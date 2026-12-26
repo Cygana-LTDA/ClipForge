@@ -37,6 +37,9 @@ internal sealed record SourceColor(string? Matrix, string? Range, bool Rgb = fal
             rgb) { Silent = !rgb && matrix is null or "unknown" };
     }
 
+    /// <summary>The marks of the composed picture, in the names of <c>setparams</c>.</summary>
+    internal (string Matrix, string Range) Tags => Converted ? ("bt709", "tv") : Rgb ? ("unknown", "unknown") : (Matrix ?? "unknown", Range ?? "unknown");
+
     /// <summary>From the table back to eight bits. In the full range FFmpeg rounds the colour down on its way to eight bits, almost a whole
     /// level; going through sixteen it does not (measured with FFmpeg 9.0).</summary>
     internal string Back => Converted ? SequenceColorPreview.Marked : Rgb ? "scale=flags=bicubic,format=gbrp" :
@@ -56,6 +59,11 @@ internal sealed record SourceColor(string? Matrix, string? Range, bool Rgb = fal
 /// <param name="Luts">The imported tables the grade names, by SHA-256.</param>
 internal sealed record GradeFile(string Name, GradeDocument Grade, int Size, IReadOnlyList<long> Clocks, IReadOnlyDictionary<string, CubeLut>? Luts = null)
 {
+    /// <summary>For a file that no grade describes by itself (<see cref="SequenceEffects"/>).</summary>
+    internal static readonly GradeDocument Nothing = new(1, 1, []);
+
+    /// <summary>Makes a file that is not the table of <see cref="Grade"/>: the light that a halo takes, or the plate of a grain.</summary>
+    internal Func<CancellationToken, byte[]>? Content { get; init; }
     internal bool Animated => Clocks.Count > 0;
     internal long Bytes => Animated ? Clocks.Count * (Picture?.Bytes ?? SequenceGrades.TableBytes(Size)) : 0;
     /// <summary>The file has the pictures of a mask, one for each clock, and no table.</summary>
@@ -76,10 +84,12 @@ internal static class SequenceGrades
 
     internal static long TableBytes(int size) => 3L * sizeof(float) * size * size * size;
 
-    /// <summary>False when the table would give every colour back: no filter is written, and the picture is the one without a grade.</summary>
-    internal static bool Acts(GradeDocument? grade) => Grading.Acts(grade);
+    /// <summary>False when every colour would come back and no light spreads: no filter is written, and the picture is the one without a grade. The grain is not
+    /// here, because it is not of the picture of a segment (<see cref="SequenceRenderPlan.Grained"/>).</summary>
+    internal static bool Acts(GradeDocument? grade) => Grading.Acts(grade) || GradeEffects.Halates(grade);
 
-    internal static bool Acts(SequenceDocument document) => Of(document).Any(Acts);
+    /// <summary>True when something of a grade is drawn, grain included.</summary>
+    internal static bool Acts(SequenceDocument document) => Of(document).Any(grade => Acts(grade) || GradeEffects.Grains(grade));
 
     /// <summary>Every grade of a document: the one of the sequence and the ones of its segments.</summary>
     internal static IEnumerable<GradeDocument> Of(SequenceDocument document) => (document.Assembly?.Segments ?? [])
@@ -96,9 +106,9 @@ internal static class SequenceGrades
     private const string Ordinary = "bt709";
 
     /// <summary>The tables of a grade, in order (<see cref="GradeStages.Of"/>), with the sizes that FFmpeg takes in the ones that move. The render, the
-    /// images and the live preview all ask here.</summary>
+    /// images and the live preview all ask here. Halation and grain are not colours, and do not change the tables nor their names.</summary>
     internal static IReadOnlyList<GradeStage> Stages(GradeDocument grade, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct = default) =>
-        [.. GradeStages.Of(grade, Find(luts), ct).Select(stage => Grading.IsAnimated(stage.Part) ? stage with { Size = Size(stage.Part, luts) } : stage)];
+        [.. GradeStages.Of(GradeEffects.Colours(grade), Find(luts), ct).Select(stage => Grading.IsAnimated(stage.Part) ? stage with { Size = Size(stage.Part, luts) } : stage)];
 
     internal static Func<string, CubeLut?> Find(IReadOnlyDictionary<string, CubeLut>? luts) => table => luts?.GetValueOrDefault(table);
 
@@ -198,7 +208,8 @@ internal static class SequenceGrades
             var path = Path.Combine(folder, file.Name);
             // The images of a board share the folder, and often the grade.
             if (File.Exists(path)) continue;
-            if (file.Animated) await WriteTablesAsync(file, path, ct);
+            if (file.Content is { } content) await File.WriteAllBytesAsync(path, await Task.Run(() => content(ct), ct), ct);
+            else if (file.Animated) await WriteTablesAsync(file, path, ct);
             else
             {
                 var key = Path.GetFileNameWithoutExtension(file.Name);
@@ -296,7 +307,7 @@ internal sealed partial record SequenceRenderPlan
     // Measuring a grade with an imported table takes tenths of a second, and the one of the sequence is in every segment. The copies made by «with» share it.
     private readonly ConcurrentDictionary<string, IReadOnlyList<GradeStage>> stages = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<GradeMaskPart, int> rangeSizes = new(ReferenceEqualityComparer.Instance);
-    private IReadOnlyList<GradeStage> StagesOf(GradeDocument grade) => stages.GetOrAdd(Grading.Signature(grade), _ => SequenceGrades.Stages(grade, Luts));
+    private IReadOnlyList<GradeStage> StagesOf(GradeDocument grade) => stages.GetOrAdd(Grading.Signature(GradeEffects.Colours(grade)), _ => SequenceGrades.Stages(grade, Luts));
 
     /// <summary>Puts the grades right after the picture of the original, before the blur, the background and the fit. All the tables follow each other in RGB:
     /// the picture only goes back to eight bits after the last one.</summary>
@@ -311,14 +322,36 @@ internal sealed partial record SequenceRenderPlan
         if (Marks is not { } marks || files is null) throw new InvalidOperationException("O trecho tem ajuste de cor, e quem monta o render não preparou as tabelas dele.");
         var enter = Enter(passes.Select(pass => pass.Grade));
         if (passes.Any(pass => GradeSteps.HasPlaces(pass.Grade))) return Masked(graph, i, source, passes, marks, enter, count, files, open, person);
-        var tables = passes.SelectMany(pass => StagesOf(pass.Grade).Select(stage => (Stage: stage, pass.Clock))).ToArray();
+        var steps = passes.SelectMany(pass => Parts(pass.Grade).SelectMany(part => part.Halation is { } halation ? [(Table: (GradeStage?)null, Halation: halation, pass.Clock)]
+            : StagesOf(part.Colours).Select(stage => (Table: (GradeStage?)stage, Halation: (GradeEffect?)null, pass.Clock)))).ToArray();
         // Only floats with haldclut: with integers in separate planes, it reads the table wrong (docs/index.html#cor-render).
-        var line = $"[{source}]{enter},format={(tables.Any(table => Grading.IsAnimated(table.Stage.Part)) ? "gbrpf32le" : "gbrp16le")}";
-        var moved = 0;
-        foreach (var (stage, clock) in tables)
-            line = Table(graph, line, !Grading.IsAnimated(stage.Part) || moved++ == 0 ? $"{i}" : $"{i}n{moved}", stage, clock, count, files, open);
+        var floats = steps.Any(step => step.Table is { } table && Grading.IsAnimated(table.Part));
+        var line = $"[{source}]{enter},format={(floats ? "gbrpf32le" : "gbrp16le")}";
+        var (moved, spread) = (0, 0);
+        foreach (var (table, halation, clock) in steps)
+            line = halation is not null ? Halo(graph, line, $"{i}h{++spread}", halation, floats, files)
+                : Table(graph, line, !Grading.IsAnimated(table!.Part) || moved++ == 0 ? $"{i}" : $"{i}n{moved}", table, clock, count, files, open);
         graph.Add($"{line},{marks.Back}[graded{i}]");
         return $"graded{i}";
+    }
+
+    /// <summary>A grade in the order it is drawn: its colours, or the two halves of them with the halo between. A part with a halo has nothing else.</summary>
+    private static IEnumerable<(GradeDocument Colours, GradeEffect? Halation)> Parts(GradeDocument grade)
+    {
+        var (before, after) = GradeEffects.Halates(grade) ? GradeEffects.Split(grade) : new(GradeEffects.Colours(grade), GradeFile.Nothing);
+        if (Grading.Acts(before)) yield return (before, null);
+        if (GradeEffects.Halates(grade)) yield return (GradeFile.Nothing, grade.Halation);
+        if (Grading.Acts(after)) yield return (after, null);
+    }
+
+    /// <summary>Spreads the light over the picture of a line of filters.</summary>
+    /// <param name="floats">The line has fractions. The filters of the halo take whole numbers only.</param>
+    /// <returns>The line, which goes on.</returns>
+    private static string Halo(List<string> graph, string line, string name, GradeEffect halation, bool floats, ICollection<GradeFile> files)
+    {
+        graph.Add($"{line}{(floats ? ",scale=flags=bicubic,format=gbrp16le" : "")}[corrected{name}]");
+        graph.AddRange(SequenceEffects.Halo(halation, $"corrected{name}", $"halo{name}", name, files));
+        return $"[halo{name}]{(floats ? "scale=flags=bicubic,format=gbrpf32le" : "null")}";
     }
 
     /// <summary>From the original to RGB. The number of bits comes after it.</summary>
@@ -356,6 +389,9 @@ internal sealed partial record SequenceRenderPlan
 
     private static string Lookup(GradeFile still) => $"lut3d=file={still.Name}:interp=tetrahedral";
 
-    /// <summary>The picture in RGB through still tables, one after the other.</summary>
-    internal static string ThroughTables(IEnumerable<GradeFile> still, bool log = false) => $"scale=flags=bicubic{(log ? LogMatrix : "")},format=gbrp16le,{string.Join(',', still.Select(Lookup))}";
+    /// <summary>The picture in RGB through still tables, one after the other. With none, it only goes to RGB.</summary>
+    internal static string ThroughTables(IEnumerable<GradeFile> still, bool log = false) => $"scale=flags=bicubic{(log ? LogMatrix : "")},format=gbrp16le{Lookups(still)}";
+
+    /// <summary>The same tables, to go on from a picture that is already in RGB. Nothing without any.</summary>
+    internal static string Lookups(IEnumerable<GradeFile> still) => string.Concat(still.Select(table => "," + Lookup(table)));
 }

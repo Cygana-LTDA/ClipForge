@@ -17,6 +17,7 @@ public static partial class Grading
     public const int MathVersion = 1;
     public const int MaxLayers = 16;
     public const int MaxCurvePoints = 16;
+    public const int MaxLayerName = 60;
     /// <summary>The name of a layer's strength among its keys.</summary>
     public const string Strength = "strength";
     private static readonly FinishParameter StrengthRange = new(1, 0, 1, "factor");
@@ -63,9 +64,11 @@ public static partial class Grading
                 converted = type.First;
                 Validate(layer, type, extent);
             }
-            catch (ArgumentException problem) { throw new ArgumentException($"Cor, camada {layer.Id}: {problem.Message}", problem); }
+            // By the name the person sees, when it is one.
+            catch (ArgumentException problem) { throw new ArgumentException($"Cor, camada {(Named(layer) ? layer.Name : layer.Id)}: {problem.Message}", problem); }
         }
         GradeSteps.Validate(grade, types);
+        GradeEffects.Validate(grade);
     }
 
     private static void Validate(GradeLayer layer, GradeLayerType type, long extent)
@@ -75,6 +78,8 @@ public static partial class Grading
             if (type.First || !type.TakesStrength) throw new ArgumentException($"{type.Name} é uma conversão e vale para a imagem inteira. Tire mask.");
             GradeMasks.Validate(mask, extent);
         }
+        if (layer.Name is not null && !Named(layer))
+            throw new ArgumentException($"name: use de 1 a {MaxLayerName} letras numa linha só, sem espaço nas pontas, ou deixe o campo de fora.");
         Choice(layer.Blend, GradeBlend.Modes, "blend");
         Choice(layer.Input, GradeBlend.Inputs, "input");
         if ((type.First || !type.TakesStrength) && (Chosen(layer.Blend, GradeBlend.Normal) ?? Chosen(layer.Input, GradeBlend.Previous)) is not null)
@@ -109,6 +114,8 @@ public static partial class Grading
         }
         type.Validate(layer);
     }
+
+    private static bool Named(GradeLayer layer) => layer.Name is { Length: >= 1 and <= MaxLayerName } name && name == name.Trim() && !name.Any(char.IsControl);
 
     private static void Choice(string? word, IReadOnlyList<string> known, string name)
     {
@@ -161,7 +168,8 @@ public static partial class Grading
         return layer with { Keys = null, Values = values, Strength = SequenceFinishing.Sample(keys.GetValueOrDefault(Strength), frame, layer.Strength) };
     }
 
-    /// <summary>The exact colour of a valid grade without keys. <see cref="GradeTable"/> is this function sampled.</summary>
+    /// <summary>The exact colour of a valid grade without keys. <see cref="GradeTable"/> is this function sampled. Halation and grain are not colours of one point and
+    /// are left out (<see cref="GradeEffects"/>).</summary>
     /// <exception cref="ArgumentException">A mask depends on more than the colour: <see cref="GradeSteps"/> divides the grade around it.</exception>
     public static GradePixel Compile(GradeDocument grade, GradeContext? context = null, GradeLayerTypes? types = null)
     {
@@ -239,6 +247,11 @@ public static partial class Grading
         }
 
         void Keys(FinishKey[] points) { foreach (var point in points) { Number(point.Frame); Number(point.Value); Word(point.Curve); } }
+        void Effect(char mark, GradeEffect effect, IReadOnlyDictionary<string, FinishParameter> known)
+        {
+            text.Append(mark);
+            Group('v', effect.Values?.Where(pair => known[pair.Key].Default != pair.Value), Number);
+        }
 
         Word(Contract);
         Number(grade.MathVersion);
@@ -269,14 +282,18 @@ public static partial class Grading
                 foreach (var point in part.Points ?? []) { text.Append('c'); Number(point.X); Number(point.Y); }
             }
         }
+        // The same rule as blend and input: a grade without them keeps the signature it had.
+        if (GradeEffects.Halates(grade)) Effect('H', grade.Halation!, GradeHalation.Parameters);
+        if (GradeEffects.Grains(grade)) Effect('G', grade.Grain!, GradeGrain.Parameters);
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 
     /// <summary>What a screen or an agent needs to offer every control: names, defaults, limits and units of each kind of layer.</summary>
     public static object Capabilities(GradeLayerTypes? types = null) => new
     {
-        contract = Contract, version = Version, mathVersion = MathVersion, maxLayers = MaxLayers, maxCurvePoints = MaxCurvePoints,
+        contract = Contract, version = Version, mathVersion = MathVersion, maxLayers = MaxLayers, maxLayerName = MaxLayerName, maxCurvePoints = MaxCurvePoints,
         SequenceFinishing.MaxKeys, strength = StrengthRange, blends = GradeBlend.Modes, inputs = GradeBlend.Inputs, masks = GradeMasks.Capabilities,
+        halation = new { values = GradeHalation.Parameters }, grain = new { values = GradeGrain.Parameters },
         types = (types ?? GradeLayerTypes.Default).ToDictionary(type => type.Name, type => new
         {
             values = type.Parameters, curves = type.Curves.ToDictionary(pair => pair.Key, pair => new

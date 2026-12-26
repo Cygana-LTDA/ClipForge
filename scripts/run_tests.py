@@ -198,7 +198,7 @@ AD_SUBJECTS: dict[str, list[str] | None] = {
     "legenda": ["legenda", "comum", "montagem", "recorte", "revisao"],
     "trilha": ["trilha", "material", "montagem"],
     "recorte": ["recorte", "legenda", "material", "montagem"],
-    "material": ["material", "comum", "legenda", "revisao"],
+    "material": ["material", "comum", "legenda", "montagem", "revisao"],
     "revisao": ["revisao", "comum", "legenda", "montagem", "recorte", "trilha"],
 }
 # The api tests that read the fixtures of a production Skill.
@@ -282,6 +282,9 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
      {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
     (r"verticalad/tests/fixtures/music-anchor/", {"core": ["--filter", "FullyQualifiedName~VerticalAdDropAnchor"]}),
     (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py"]}),
+    # the colour of the ad is the one of the Core, through a small program
+    (r"backend/tools/ClipForge\.Color/", {"core": ["--filter", "FullyQualifiedName~ColorProgram"], "vertical-ad": ["test_ad_color.py"]}),
+    (r"backend/src/ClipForge\.Core/Color/", {"vertical-ad": ["test_ad_color.py"]}),
     (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts"]}),
     (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/source-framing\.json$", {"frontend": ["tests/sequenceFraming.test.ts"]}),
     # what the API copies beside its DLL (ClipForge.Api.csproj) and runs

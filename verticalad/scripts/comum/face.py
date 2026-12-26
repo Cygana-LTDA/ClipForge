@@ -588,7 +588,7 @@ def grab_frame_samples(source: str, times: list[float], width: int = DETECT_WIDT
     says) is a missing sample, None, instead of an error."""
     fw, fh, hdr = probe_frame(source)
     h = int(round(width * fh / fw / 2) * 2)
-    chain = ([adlib.TONEMAP_HDR] if hdr else []) + [f"scale={width}:{h}:flags=area", "format=rgb24"]
+    chain = adlib.to_sdr(hdr) + [f"scale={width}:{h}:flags=area", "format=rgb24"]
     if last is None:
         last = last_frame_time(source)
 
@@ -810,9 +810,7 @@ def strip_filter(box: tuple[int, int, int], n: int, fps: float = 4.0, tile: int 
     rows = math.ceil(n / c)
     # crop first: tone-mapping a 384 px square is far cheaper than a whole 1080x1920 frame
     chain = [f"fps={fps:g}", f"crop={side}:{side}:{x}:{y}"]
-    if hdr:
-        chain.append(adlib.TONEMAP_HDR)
-    chain += [f"scale={tile}:{tile}:flags=lanczos", f"tile={c}x{rows}"]
+    chain += adlib.to_sdr(hdr) + [f"scale={tile}:{tile}:flags=lanczos", f"tile={c}x{rows}"]
     return ",".join(chain)
 
 

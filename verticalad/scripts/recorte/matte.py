@@ -218,10 +218,18 @@ class Rvm:
 
 # ------------------------------------------------------------------ frames, cuts and warm-up
 
-def normalize_vf(fps: int, size: tuple[int, int], tonemap: bool) -> str:
-    """The v2 source normalization of build.py (fps, width 1080 lanczos, then the HDR tonemap), with
-    the height written out (frame_size) so the raw frame size is known exactly."""
-    return f"fps={fps},scale={size[0]}:{size[1]}:flags=lanczos" + (f",{adlib.TONEMAP_HDR}" if tonemap else "")
+def normalize_vf(fps: int, size: tuple[int, int], tonemap: bool, convert: str = "") -> str:
+    """The v2 source normalization of build.py (fps, width 1080 lanczos, then the HDR tonemap or
+    `convert`, the conversion of the ad's grade), with the height written out (frame_size) so the raw frame size is known exactly."""
+    return ",".join([f"fps={fps}", f"scale={size[0]}:{size[1]}:flags=lanczos", *adlib.to_sdr(tonemap, convert)])
+
+
+def _with_tables(vf: str) -> str:
+    """adcolor.ready, only when a table of the ad's grade is named: a cut-out by itself asks nothing of the colour program."""
+    if "<cor-" not in vf:
+        return vf
+    import adcolor
+    return adcolor.ready(vf)
 
 
 def frame_size(src: str | Path, width: int = WIDTH) -> tuple[int, int]:
@@ -272,7 +280,8 @@ def _entry_paths(cid: str, key: str) -> dict[str, Path]:
 
 def matte_key(src: str | Path, start: float, frames: int, *, fps: int = FPS, width: int = WIDTH, tonemap: bool = False,
               ratio: float = DEFAULT_RATIO, warmup: float = DEFAULT_WARMUP, cut_threshold: float = CUT_THRESHOLD,
-              cuts: list[float] | None = None, model: Path | None = None, renew: bool = False) -> tuple[str, str, Path]:
+              cuts: list[float] | None = None, model: Path | None = None, renew: bool = False,
+              convert: str = "") -> tuple[str, str, Path]:
     """(source content id, cache key, model path) of a video matte request. The key depends only on
     the request (the detected cuts follow from it), so build.py can look a plate up without running
     the network or scdet.
@@ -289,7 +298,7 @@ def matte_key(src: str | Path, start: float, frames: int, *, fps: int = FPS, wid
     def key_of(version: str) -> str:
         return input_key(version, cid, f"{start:.4f}", frames, fps, width, bool(tonemap), ratio, warmup,
                          ["cuts", cuts] if cuts is not None else ["scdet", cut_threshold], SETTLE_PASSES,
-                         model_id, tool_stamp("ffmpeg"))
+                         model_id, tool_stamp("ffmpeg"), *([["convert", convert]] if convert else []))
     key = key_of(MATTE_VERSION)
     if not renew and cached_matte(cid, key) is None:
         for version in PREVIOUS_VERSIONS:
@@ -368,7 +377,7 @@ def frames_to_end(src: str | Path, start: float, fps: int = FPS) -> int:
 def matte_frames(src: str | Path, start: float, frames: int, *, fps: int = FPS, width: int = WIDTH,
                  tonemap: bool = False, ratio: float = DEFAULT_RATIO, warmup: float = DEFAULT_WARMUP,
                  cut_threshold: float = CUT_THRESHOLD, cuts: list[float] | None = None,
-                 model: str | os.PathLike | None = None, renew: bool = False, log=adlib.log) -> dict:
+                 model: str | os.PathLike | None = None, renew: bool = False, log=adlib.log, convert: str = "") -> dict:
     """Matte of `frames` output frames of `src` from `start` (file seconds): {"fgr", "pha", "json"
     (cache paths), "info", "cached"}. `cuts` None = scdet over the warm-up and the take. `renew`
     ignores a matte made by a previous MATTE_VERSION (matte_key)."""
@@ -376,7 +385,7 @@ def matte_frames(src: str | Path, start: float, frames: int, *, fps: int = FPS, 
         raise ValueError("o recorte precisa de ao menos 1 quadro")
     src = Path(src)
     cid, key, model = matte_key(src, start, frames, fps=fps, width=width, tonemap=tonemap, ratio=ratio, warmup=warmup,
-                                cut_threshold=cut_threshold, cuts=cuts, model=model, renew=renew)
+                                cut_threshold=cut_threshold, cuts=cuts, model=model, renew=renew, convert=convert)
     hit = cached_matte(cid, key)
     if hit:
         made = hit["info"].get("matteVersion", PREVIOUS_VERSIONS[0])
@@ -398,7 +407,7 @@ def matte_frames(src: str | Path, start: float, frames: int, *, fps: int = FPS, 
            f", bruto a {conversion['sourceFps']:g} qps: quadros descartados até {fps}" if conversion["kind"] == "drop" else "")
         + ")")
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{w0:.4f}", "-i", str(src), "-an", "-vf",
-                            f"{normalize_vf(fps, size, tonemap)},format=rgb24", "-frames:v", str(n_warm + frames),
+                            _with_tables(f"{normalize_vf(fps, size, tonemap, convert)},format=rgb24"), "-frames:v", str(n_warm + frames),
                             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
     encs = {"fgr": _encoder(tmp["fgr"], size, fps, "rgb24", "yuv444p"), "pha": _encoder(tmp["pha"], size, fps, "gray", "gray")}
     rvm = Rvm(_session(model), ratio)
@@ -456,7 +465,7 @@ def matte_frames(src: str | Path, start: float, frames: int, *, fps: int = FPS, 
         spf = (time.time() - tic) / max(1, i)
         info = {"schema": MATTE_SCHEMA, "version": 1, "source": str(src.resolve()), "sourceId": cid,
                 "start": round(start, 4), "end": round(end, 4), "fps": fps, "frames": frames, "width": size[0],
-                "height": size[1], "tonemap": bool(tonemap), "warmupFrames": n_warm, "warmStart": round(w0, 4),
+                "height": size[1], "tonemap": bool(tonemap), **({"conversion": convert} if convert else {}), "warmupFrames": n_warm, "warmStart": round(w0, 4),
                 "cuts": scanned, "innerCuts": [round(start + n / fps, 4) for n in inner], "ratio": ratio,
                 "model": model.name, "modelId": media_cache.source_id(model), "secondsPerFrame": round(spf, 3),
                 "matteVersion": MATTE_VERSION, "fpsConversion": conversion, "duplicatedFrames": repeated,
@@ -692,6 +701,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cut-threshold", type=float, default=CUT_THRESHOLD,
                     help=f"limiar do scdet com --cuts auto (padrão {CUT_THRESHOLD:g}; menor acha mais cortes)")
     ap.add_argument("--tonemap", choices=adlib.TONEMAPS, default="auto", help="HDR para SDR: auto olha o bruto")
+    ap.add_argument("--edit", metavar="EDIT.json", help="usa a conversão de HDR ou Log do grade deste anúncio, para a pessoa ter a cor da tomada")
     ap.add_argument("--fps", type=int, default=FPS, help=f"quadros por segundo da saída, o mesmo do edit (padrão {FPS})")
     ap.add_argument("--passes", type=int, default=STILL_PASSES, help=f"foto: passadas da rede (padrão {STILL_PASSES})")
     ap.add_argument("--levels", type=_pair, default=STILL_LEVELS, help="foto: alfa lo,hi (0,255 desliga)")
@@ -743,6 +753,9 @@ def main(argv: list[str] | None = None) -> int:
         frames = frames_to_end(a.source, a.start, a.fps) if a.end is None else int(round((a.end - a.start) * a.fps))
         request = dict(fps=a.fps, tonemap=hdr, ratio=a.ratio or DEFAULT_RATIO, warmup=a.warmup,
                        cut_threshold=a.cut_threshold, cuts=cuts, model=a.model, renew=a.renew)
+        if a.edit:
+            import adcolor
+            request["convert"] = adcolor.raw(a.edit, a.source, hdr, a.fps)
         with _machine_turn(a.source, a.start, frames, request) as turn:
             r = matte_frames(a.source, a.start, frames, **request)
             if turn is not None and r["cached"]:            # another run made it while this one waited

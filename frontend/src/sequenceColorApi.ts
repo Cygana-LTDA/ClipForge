@@ -1,22 +1,64 @@
 import { request, requestResponse } from './projectMedia'
-import type { Grade } from './sequenceColor'
+import type { ColorLayer, Grade } from './sequenceColor'
 import { readTables } from './sequenceColorLive'
 import type { ColorTable } from './sequenceColorLive'
 
 /** The colour routes of the sequence (docs/index.html#api-cor). `path` is `/projects/{id}/sequence`. */
 const json = { 'Content-Type': 'application/json' }
+const post = (body: string) => ({ method: 'POST', headers: json, body })
 
-export async function fetchTables(path: string, grade: string, clock: number, signal: AbortSignal): Promise<ColorTable[]> {
-  const response = await requestResponse(`${path}/color/table?frame=${clock}`, { method: 'POST', headers: json, body: grade, signal })
+/** `draft`: a conversion with fewer points, in milliseconds, for while its controls move. */
+export async function fetchTables(path: string, grade: string, clock: number, signal: AbortSignal, draft = false): Promise<ColorTable[]> {
+  const response = await requestResponse(`${path}/color/table?frame=${clock}${draft ? '&draft=true' : ''}`, { ...post(grade), signal })
   return readTables(response.headers.get('X-Color-Table-Size'), await response.arrayBuffer())
 }
 
-/** Without `grade`, the picture as it was recorded; with it, the one FFmpeg coloured. */
-export async function fetchPicture(url: string, signal: AbortSignal, grade?: string): Promise<Blob> {
-  const response = await requestResponse(url, { signal, ...(grade !== undefined && { method: 'POST', headers: json, body: grade }) })
+/** Without `colors`, the picture as it was recorded; with them, the one FFmpeg coloured: a grade, or `{ segment, sequence }`. */
+export async function fetchPicture(url: string, signal: AbortSignal, colors?: string): Promise<Blob> {
+  const response = await requestResponse(url, { signal, ...(colors !== undefined && post(colors)) })
   return response.blob()
 }
 
 /** The temperature and the tint that turn these pixels of the recording grey. The calculation is the inverse of the white of the server. */
 export const pickWhite = (path: string, body: { grade: Grade; layer: string; frame: number; pixels: number[][] }) =>
-  request<{ temperature: number; tint: number }>(`${path}/color/white`, { method: 'POST', headers: json, body: JSON.stringify(body) })
+  request<{ temperature: number; tint: number }>(`${path}/color/white`, post(JSON.stringify(body)))
+
+/** What the file of the recording says about itself, and the conversions ready to be accepted. Nobody applies them but the person. */
+export type RecordingColor = {
+  source: { transfer?: string | null; primaries?: string | null; matrix?: string | null; range?: string | null; bitDepth?: number | null; make?: string | null; model?: string | null
+    maxContentLight?: number | null; masteringPeak?: number | null; isHdr?: boolean; saysOrdinary?: boolean }
+  hint: { type: 'hdr' | 'log'; certain: boolean; reason: string; profiles: string[] } | null
+  layers: ColorLayer[]; logLayers: ColorLayer[]
+}
+export const readRecording = (path: string) => request<RecordingColor>(`${path}/color/source`)
+
+export type ColorNotice = { layerId: string | null; code: string; message: string }
+/** `size`: of the exported file, whose loss is measured. */
+export const readNotices = (path: string, grade: Grade, signal: AbortSignal, size?: number) =>
+  request<{ conversions: ColorNotice[]; export: ColorNotice[] }>(`${path}/color/notices${size ? `?size=${size}` : ''}`, { ...post(JSON.stringify(grade)), signal })
+
+export async function makeCube(path: string, grade: Grade, clock: number, size: number, licenseConfirmed: boolean): Promise<Blob> {
+  const response = await requestResponse(`${path}/color/cube?frame=${clock}&size=${size}${licenseConfirmed ? '&licenseConfirmed=true' : ''}`, post(JSON.stringify(grade)))
+  return response.blob()
+}
+
+/** Why a request failed, in words. */
+export const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+// ---- What the computer keeps for every project ----
+
+export type ColorLut = { sha256: string; fileName: string; bytes: number; is3D: boolean; size: number; title: string; creator: string; license: string
+  licenseUrl?: string | null; sourceUrl?: string | null; authorization: string; restrictions?: string | null; role: string; expects: string; produces: string; notes: string[] }
+export const listLuts = () => request<ColorLut[]>('/color/luts')
+export const retireLut = (sha256: string) => request<ColorLut>(`/color/luts/${sha256}`, { method: 'DELETE' })
+export function importLut(file: File, answers: Record<string, string | boolean | null>): Promise<ColorLut> {
+  const body = new FormData()
+  body.set('metadata', JSON.stringify(answers))
+  body.set('file', file)
+  return request<ColorLut>('/color/luts', { method: 'POST', body })
+}
+
+export type ColorStyle = { id: string; name: string; grade: Grade; missingTables: string[] }
+export const listStyles = () => request<ColorStyle[]>('/color/styles')
+export const putStyle = (id: string, change: { name?: string; grade?: Grade }) => request<ColorStyle>(`/color/styles/${id}`, { method: 'PUT', headers: json, body: JSON.stringify(change) })
+export const retireStyle = (id: string) => request<ColorStyle>(`/color/styles/${id}`, { method: 'DELETE' })

@@ -71,10 +71,11 @@ public sealed partial class SequenceReviewRenderer
     }
 
     /// <summary>The frame that <see cref="ColorFrameAsync"/> gives, for a grade with masks. The places are places of the recording, so the colour comes before the size of the screen, as in the render.</summary>
-    internal Task<byte[]> MaskedFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, GradeDocument grade, long clock, string source, string work, CancellationToken ct)
+    /// <param name="passes">Each grade with its clock: the one of the segment and, when there is one, the one of the sequence.</param>
+    internal Task<byte[]> MaskedFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, IReadOnlyList<(GradeDocument Grade, long Clock)> passes, string source, string work, CancellationToken ct)
     {
         var files = new List<GradeFile>();
-        return DrawnFrameAsync(plan, spec, source, work, files, picture => plan.Graded(picture, grade, clock, files), $"{SequenceRenderPlan.Rgb},{SequenceColorPreview.Unmarked}", ct);
+        return DrawnFrameAsync(plan, spec, source, work, files, picture => plan.Graded(picture, passes, files), $"{SequenceRenderPlan.Rgb},{SequenceColorPreview.Unmarked}", ct);
     }
 
     /// <summary>The mask of a layer in one frame: black where it does nothing and white where it does everything.</summary>
@@ -160,16 +161,17 @@ public sealed partial class SequenceReviewService
         var layer = grade.Layers.SingleOrDefault(one => one.Id == layerId) ?? throw new KeyNotFoundException($"O ajuste de cor não tem a camada {layerId}.");
         var mask = layer.Mask ?? throw new ArgumentException($"A camada {layerId} não tem máscara: ela vale para a imagem inteira.");
         var before = GradeSteps.Before(grade, layerId);
-        return await MaskedAsync(document, segmentId, frame, grade, clock, GradeMasks.UsesPerson(mask) || GradeMasks.NeedsPerson(before),
-            (plan, spec, now, source, work, token) => renderer.MaskFrameAsync(plan, spec, before, mask, now, source, work, token), ct);
+        var now = Place(document, segmentId, frame, clock).Clock;
+        return await MaskedAsync(document, segmentId, frame, [grade], GradeMasks.UsesPerson(mask) || GradeMasks.NeedsPerson(before),
+            (plan, spec, source, work, token) => renderer.MaskFrameAsync(plan, spec, before, mask, now, source, work, token), ct);
     }
 
-    private async Task<byte[]> MaskedAsync(SequenceDocument document, Guid segmentId, long frame, GradeDocument grade, long? clock, bool person,
-        Func<SequenceRenderPlan, SequenceReviewSpec, long, string, string, CancellationToken, Task<byte[]>> draw, CancellationToken ct)
+    private async Task<byte[]> MaskedAsync(SequenceDocument document, Guid segmentId, long frame, IReadOnlyList<GradeDocument> grades, bool person,
+        Func<SequenceRenderPlan, SequenceReviewSpec, string, string, CancellationToken, Task<byte[]>> draw, CancellationToken ct)
     {
-        var (track, item, now) = Place(document, segmentId, frame, clock);
-        var luts = await LutsAsync([grade], ct);
-        var converting = SequenceGrades.Converts(grade) || (document.Assembly?.Segments ?? []).Any(segment => segment.Input.Id != segmentId && SequenceGrades.Converts(segment.VideoFinish?.Settings.Grade));
+        var (track, item, _) = Place(document, segmentId, frame, null);
+        var luts = await LutsAsync(grades, ct);
+        var converting = grades.Any(SequenceGrades.Converts) || (document.Assembly?.Segments ?? []).Any(segment => segment.Input.Id != segmentId && SequenceGrades.Converts(segment.VideoFinish?.Settings.Grade));
         return await ImageAsync(document with { Broll = null, Graphics = null }, async (plan, source, work, token) =>
         {
             plan = await renderer.ReadRecordingAsync(plan, source, token) with { Luts = luts, Converting = converting, GradeCache = null };
@@ -178,7 +180,7 @@ public sealed partial class SequenceReviewService
                 var stream = plan.Document.Source.Streams.Single(one => one.Index == item.Source!.StreamIndex);
                 plan = await renderer.CutPeopleAsync(plan, one => one.People!.Files(stream, item.Source!, frame - item.Start, frame + 1 - item.Start), source, PeopleFolder(document.Source.ProjectId), work, make: false, null, token);
             }
-            return await draw(plan, new("frame", frame, frame + 1, [frame], track, item.Id, null), now, source, work, token);
+            return await draw(plan, new("frame", frame, frame + 1, [frame], track, item.Id, null), source, work, token);
         }, "Não foi possível ler este quadro do trecho.", ct);
     }
 
@@ -207,6 +209,6 @@ internal sealed partial record SequenceRenderPlan
     /// <summary>Said by who draws a grade that is not in the document yet: some segment converts the recording. Null reads the document.</summary>
     internal bool? Converting { get; init; }
 
-    internal string Graded(DecodedPicture picture, GradeDocument grade, long clock, ICollection<GradeFile> files) =>
-        Graded(picture.Graph, 0, picture.Label, [(grade, clock)], 1, files, picture.Open, picture.Person);
+    internal string Graded(DecodedPicture picture, IReadOnlyList<(GradeDocument Grade, long Clock)> passes, ICollection<GradeFile> files) =>
+        Graded(picture.Graph, 0, picture.Label, passes, 1, files, picture.Open, picture.Person);
 }

@@ -64,6 +64,9 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         if (audio)
             graph.Add(SoundBed(windowSamples));
 
+        // The last track with a picture of the original: the B-roll, the graphics and the texts are laid over its grain, and have none.
+        var filmed = tracks.LastOrDefault(track => track.Kind == "video" && track.Id != SequenceBroll.TrackId && track.Id != SequenceGraphics.TrackId);
+
         foreach (var track in tracks)
         {
             // Graphics (v5) carry no audio and no source PTS; they only exist in the composed picture.
@@ -156,6 +159,11 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                         AudioFades(fadeIn, fadeOut, length), Mix(entry?.AudioFinish, mix), label, voice, clean));
                     sound.Add($"[{label}]");
                 }
+            }
+            if (ReferenceEquals(track, filmed) && !sourceVideo && SequenceGrades.Of(Document).Any(GradeEffects.Grains))
+            {
+                args[args.IndexOf("-filter_complex_threads") + 1] = "4";
+                picture = Grained(graph, picture, track.Items.Where(item => item.Start < spec.EndFrame && item.End > spec.StartFrame && item.Source is not null), spec, grades, Open);
             }
         }
         if (video)

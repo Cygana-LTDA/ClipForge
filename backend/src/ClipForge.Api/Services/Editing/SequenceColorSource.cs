@@ -10,11 +10,19 @@ namespace ClipForge.Api.Services.Editing;
 /// kept: it takes a tenth of a second, and so the recordings of old projects have it too.</summary>
 /// <param name="Hint">Null when nothing points to HDR or Log, which is not a proof that the recording is ordinary.</param>
 /// <param name="Layers">Ready to go into a grade, one for each conversion the hint names. Nothing enters a video until somebody saves it.</param>
-public sealed record SequenceColorSource(GradeSource Source, GradeSourceHint? Hint, IReadOnlyList<GradeLayer> Layers);
+/// <param name="LogLayers">The same for every Log profile with a formula, whatever the hint says: the person may know the camera when the file does not tell.</param>
+public sealed record SequenceColorSource(GradeSource Source, GradeSourceHint? Hint, IReadOnlyList<GradeLayer> Layers, IReadOnlyList<GradeLayer> LogLayers);
 
 /// <param name="Conversions">What is probably wrong with the conversion of this recording.</param>
 /// <param name="Export">What a <c>.cube</c> of the grade leaves out.</param>
-public sealed record SequenceColorNotices(IReadOnlyList<GradeNotice> Conversions, IReadOnlyList<GradeNotice> Export);
+/// <param name="Video">What the grade costs in the finished video.</param>
+public sealed record SequenceColorNotices(IReadOnlyList<GradeNotice> Conversions, IReadOnlyList<GradeNotice> Export, IReadOnlyList<GradeNotice> Video);
+
+/// <summary>What an export should take, before anybody asks for it.</summary>
+/// <param name="Seconds">Only the order of magnitude: the wait in the queue is not in it.</param>
+/// <param name="GrainBytes">What the grain adds to the file, as is usual; 0 without grain.</param>
+/// <param name="GrainMostBytes">The same in the scenes where it weighs the most.</param>
+public sealed record SequenceExportEstimate(long Frames, double Seconds, long GrainBytes, long GrainMostBytes);
 
 public sealed partial class SequenceReviewRenderer
 {
@@ -82,21 +90,30 @@ public sealed partial class SequenceReviewService
     {
         var source = await ReadColorAsync(projectId, ct);
         var hint = GradeSources.Detect(source);
+        // The one that has no public formula asks for the table of its maker, which the person imports.
+        GradeLayer[] logs = [.. GradeLogProfiles.All.Where(profile => profile.Decode is not null).Select(profile => GradeSources.LogLayer("conversao", profile.Name, source))];
         return new(source, hint, hint switch
         {
             { Type: "hdr" } => [GradeSources.HdrLayer("conversao", source)],
-            // The one that has no public formula asks for the table of its maker, which the person imports.
-            { Type: "log" } => [.. hint.Profiles.Where(profile => GradeLogProfiles.Find(profile) is not null && profile != GradeLogProfiles.NeedsTable)
-                .Select(profile => GradeSources.LogLayer("conversao", profile, source))],
+            { Type: "log" } => [.. hint.Profiles.SelectMany(profile => logs.Where(layer => layer.Options!["profile"] == profile))],
             _ => []
-        });
+        }, logs);
+    }
+
+    internal async Task<SequenceExportEstimate> ExportEstimateAsync(SequenceDocument document, CancellationToken ct)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var size = await db.Projects.AsNoTracking().Where(row => row.Id == document.Source.ProjectId).Select(row => new { row.Width, row.Height }).SingleAsync(ct);
+        var (usual, most) = SequenceEffects.Grown(document);
+        return new(document.DurationFrames, Math.Round(SequenceReviewEstimate.Seconds(new("export", 0, document.DurationFrames, [], null, null, null), document, size.Width * (double)size.Height / 1e6)), usual, most);
     }
 
     internal async Task<SequenceColorNotices> ColorNoticesAsync(Guid projectId, GradeDocument grade, int? size, CancellationToken ct)
     {
         var source = await ReadColorAsync(projectId, ct);
         var tables = await LutsAsync([grade], ct);
-        return new(GradeNotices.Conversions(grade, source), await Task.Run(() => GradeNotices.Export(grade, SequenceGrades.Find(tables), size, ct), ct));
+        return new(GradeNotices.Conversions(grade, source), await Task.Run(() => GradeNotices.Export(grade, SequenceGrades.Find(tables), size, ct), ct),
+            SequenceEffects.SizeNotice(grade) is { } growth ? [growth] : []);
     }
 
     /// <summary>One table with the whole grade at a frame of the clock of the keys, in the text that other programs read.</summary>
@@ -122,12 +139,12 @@ public sealed partial class SequenceReviewService
     }
 
     /// <summary>The live tables of a grade that is being chosen.</summary>
-    internal async Task<(int[] Sizes, byte[] Values)> ColorTablesAsync(Guid projectId, GradeDocument grade, long clock, CancellationToken ct)
+    internal async Task<(int[] Sizes, byte[] Values)> ColorTablesAsync(Guid projectId, GradeDocument grade, long clock, CancellationToken ct, bool draft = false)
     {
         var tables = await LutsAsync([grade], ct);
         var reread = SequenceGrades.FromLog(grade) && await IsSilentAsync(projectId, ct);
         // On the pool: it is a calculation of tens of milliseconds, asked for again at every move of a control, and the browser gives up on the ones it no longer needs.
-        return await Task.Run(() => SequenceColorPreview.Tables(grade, clock, tables, ct, reread), ct);
+        return await Task.Run(() => SequenceColorPreview.Tables(grade, clock, tables, ct, reread, draft), ct);
     }
 
     /// <summary>How the tables of <see cref="ColorTablesAsync"/> join, for a grade whose masks have a place.</summary>

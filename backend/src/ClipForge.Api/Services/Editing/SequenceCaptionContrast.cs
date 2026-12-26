@@ -152,6 +152,9 @@ public sealed partial class SequenceReviewRenderer
     private async Task StillsAsync(SequenceRenderPlan plan, IReadOnlyList<long> frames, string source, string work, string output,
         string filter, string[] format, CancellationToken ct)
     {
+        // Only a picture that shows a mask with the person asks for the cut-out, and nobody waits minutes for a picture: without it, the answer says how to make it.
+        if (plan is { PeopleFolder: { } people, NeedsPeople: true })
+            plan = await CutPeopleAsync(plan, one => one.CompileStills(source, frames, filter, [], new List<GradeFile>()), source, people, work, make: false, null, ct);
         var grades = new List<GradeFile>();
         var (arguments, graph) = plan.CompileStills(source, frames, filter, ["-frames:v", $"{frames.Count}", "-threads:v", "1", .. format, output], grades);
         await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), graph, ct);
@@ -270,7 +273,7 @@ public sealed partial class SequenceReviewService
             await using var graphics = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets, document.Graphics?.Items ?? [], deadline.Token);
             var plan = new SequenceRenderPlan(document, edits.ToDictionary(row => row.Key, row => EditRevisionService.Parse(row.Value)),
                 new SequenceFonts(), visual, graphics) { Kept = Sources.KeptSource.Of(project)?.Ranges };
-            plan = await renderer.ReadRangeAsync(plan, project.SourcePath, deadline.Token) with { Luts = await LutsAsync(SequenceGrades.Of(document), deadline.Token) };
+            plan = await renderer.ReadRangeAsync(plan, project.SourcePath, deadline.Token) with { Luts = await LutsAsync(SequenceGrades.Of(document), deadline.Token), PeopleFolder = PeopleFolder(projectId) };
             return await read(plan, project.SourcePath, work, deadline.Token);
         }
         finally

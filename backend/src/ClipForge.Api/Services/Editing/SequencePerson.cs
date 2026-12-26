@@ -110,6 +110,8 @@ internal sealed partial record SequenceRenderPlan
 {
     /// <summary>Read by <see cref="SequenceReviewRenderer.CutPeopleAsync"/> when a mask uses the person.</summary>
     internal PersonCut? People { get; init; }
+    /// <summary>Where a picture of the composition looks for a cut-out that is ready. Null when <see cref="People"/> is read before the plan is drawn.</summary>
+    internal string? PeopleFolder { get; init; }
 
     /// <summary>Reads the blocks of the cut-out that a stretch of a segment needs.</summary>
     /// <param name="sampled">The filters that choose the frames of the picture.</param>

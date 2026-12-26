@@ -20,6 +20,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import adcolor
 import adlib
 import build
 import qc
@@ -74,8 +75,10 @@ def outline(row: np.ndarray, box: tuple[int, int, int, int]) -> None:
 
 
 def sample_pair(ed: adlib.Edit, take: adlib.Take, at: float, tonemap: bool) -> np.ndarray:
-    before = build.take_video_filter(ed, take, tonemap, grade="neutral")
-    after = build.take_video_filter(ed, take, tonemap)
+    # a frame in the middle of the take, for a grade whose numbers move
+    clock = int(round((take.out + at - take.video_start) * ed.fps)) if adcolor.is_document(ed.data.get("grade")) else 0
+    before = build.take_video_filter(ed, take, tonemap, colour=adcolor.plate(ed, take, tonemap, grade=adcolor.NO_LOOK, clock=clock, count=1))
+    after = build.take_video_filter(ed, take, tonemap, colour=adcolor.plate(ed, take, tonemap, clock=clock, count=1))
     thumbnail = f"scale={WIDTH}:{HEIGHT}:flags=bilinear,format=rgb24"
     # Split one decoded source so both sides show the same frame, with the production
     # HDR conversion, framing and zoom. Downscale only for the review image.
@@ -83,7 +86,7 @@ def sample_pair(ed: adlib.Edit, take: adlib.Take, at: float, tonemap: bool) -> n
              f"[raw_right]{after},{thumbnail}[right];[left][right]hstack[out]")
     result = subprocess.run(
         ["ffmpeg", "-v", "error", "-nostdin", "-filter_complex_threads", "2",
-         "-ss", f"{at:.6f}", "-i", build.take_picture(take), "-filter_complex", graph,
+         "-ss", f"{at:.6f}", "-i", build.take_picture(take), "-filter_complex", adcolor.ready(graph),
          "-map", "[out]", "-frames:v", "1", "-threads:v", "1", "-f", "rawvideo", "-"],
         capture_output=True,
     )

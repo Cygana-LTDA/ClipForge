@@ -51,6 +51,7 @@ public sealed class GradeDocumentTests
         Refused("Cor, camada a: strength: use um valor entre 0 e 1", One(new("a", "adjust", Strength: 1.2)));
         Refused("strength", One(new("a", "adjust", Strength: double.NaN)));
         Refused("de 1 a 8 partes", One(Layer(""","mask":{"parts":[]}""")));
+        foreach (var name in new[] { "", " Céu", "duas\\nlinhas", new string('x', 61) }) Refused("name: use de 1 a 60 letras", One(Layer($$""","name":"{{name}}" """)));
         Refused("blend: use normal, multiply, screen, overlay, soft-light, color, luminosity", One(Layer(""","blend":"dodge" """)));
         Refused("input: use previous, base", One(Layer(""","input":"original" """)));
         Refused("controle que não existe (brilho). Use exposure, temperature", One(Layer(""","values":{"brilho":1}""")));
@@ -74,6 +75,23 @@ public sealed class GradeDocumentTests
 
         static void Refused(string expected, GradeDocument grade) =>
             Assert.Contains(expected, Assert.Throws<ArgumentException>(() => Grading.Validate(grade, 90)).Message);
+    }
+
+    /// <summary>The name is of the person and draws nothing: with it the document only gains the field, and without it every byte is the one of before.</summary>
+    [Fact]
+    public void TheNameOfALayerIsKeptAsWrittenAndIsNotInTheSignature()
+    {
+        var text = string.Concat(Whole.Split('\n').Select(line => line.Trim()));
+        var plain = Grading.Read(text);
+        var named = plain with { Layers = [plain.Layers[0] with { Name = "Céu mais frio" }] };
+        Grading.Validate(named, 61);
+        Assert.Equal("Céu mais frio", Grading.Read(Grading.Write(named)).Layers[0].Name);
+        Assert.Equal(Grading.Signature(plain), Grading.Signature(named));
+        Assert.DoesNotContain("name", Grading.Write(plain));
+        Assert.StartsWith("Cor, camada Céu mais frio: strength", Assert.Throws<ArgumentException>(() =>
+            Grading.Validate(One(new("a", "adjust", Strength: 2, Name: "Céu mais frio")))).Message);
+        Assert.Equal(text, Grading.Write(named with { Layers = [named.Layers[0] with { Name = null }] }));
+        Assert.Equal(60, JsonSerializer.SerializeToElement(Grading.Capabilities()).GetProperty("maxLayerName").GetInt32());
     }
 
     [Theory]

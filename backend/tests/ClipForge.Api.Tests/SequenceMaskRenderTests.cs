@@ -214,6 +214,45 @@ public sealed partial class SequenceGradeRenderTests
         Same(video[(8 * Frame)..(13 * Frame)], await DrawAsync(Of(grade), 13, from: 8));
     }
 
+    // It opens the second half of a grade, where the light has already spread, and hardly changes the picture.
+    private static readonly GradeLayer Style = new("estilo", "film-emulation", Strength: .01);
+    private static readonly GradeMask Everywhere = new([new("tudo", GradeMasks.Rectangle, Values: new Dictionary<string, double> { ["width"] = 3, ["height"] = 3, ["feather"] = 0 })]);
+    /// <summary>The glow of the lamp: brighter than the black around it and darker than the lamp.</summary>
+    private static readonly GradeMask Glow = new([new("clarao", GradeMasks.Range, Values: new Dictionary<string, double> { ["lumaStart"] = .15, ["lumaEnd"] = .7, ["lumaSoftness"] = .02, ["blur"] = .001 })]);
+
+    /// <summary>The light spreads over what the corrections made, inside their masks too, and the masks after it work on the picture with the glow.</summary>
+    [Fact]
+    public async Task AMaskOnEitherSideOfTheHaloIsDrawnInItsPlace()
+    {
+        await LampAsync();
+        recording = (Width, Height);
+        kept = Path.Combine(root, "tabelas");
+        var halo = new GradeEffect(Values: new Dictionary<string, double> { ["strength"] = 60 });
+        GradeLayer lift = new("levanta", "adjust", Values: new Dictionary<string, double> { ["exposure"] = -.5 }), blue = new("azul", "adjust", Values: new Dictionary<string, double> { ["gainBlue"] = 1.6 });
+        Task<byte[]> Draw(params GradeLayer[] layers)
+        {
+            GradeDocument grade = new(1, 1, layers, halo);
+            Grading.Validate(grade);
+            return DrawAsync(Document(Cut(First, 0, 1, 0, grade)), 1);
+        }
+        static int Apart(byte[] one, byte[] two) => one.Zip(two, (a, b) => Math.Abs(a - b)).Max();
+
+        // A window over everything is the grade without a mask, before the light, after it and on both sides.
+        var plain = await Draw(lift, Style, blue);
+        Assert.InRange(Apart(plain, await Draw(lift with { Mask = Everywhere }, Style, blue with { Mask = Everywhere })), 0, 2);
+        // The base that is read after the light has the glow: put back over everything, it is the picture with the halo alone.
+        var lamp = await Draw(Style);
+        Assert.InRange(Apart(lamp, await Draw(Style, blue with { Mask = Everywhere }, new GradeLayer("volta", "adjust", Input: "base"))), 0, 2);
+        // The same range finds the glow after the light, and finds nothing in the black before it. The rim of the lamp itself is grey on both sides, so it is left out.
+        Assert.InRange(Apart(Around(lamp), Around(await Draw(blue with { Mask = Glow }, Style))), 0, 2);
+        Assert.True(Apart(Around(lamp), Around(await Draw(Style, blue with { Mask = Glow }))) > 8);
+
+        // The lamp has a radius of 16.5, and the soft edge of the mask is one point wide.
+        static byte[] Around(byte[] picture) => [.. picture.Where((_, at) => at < Width * Height
+            ? double.Hypot(at % Width - 539.5, at / Width - 959.5) > 22
+            : double.Hypot((at - Width * Height) % (Width / 2) - 269.5, (at - Width * Height) / (Width / 2) % (Height / 2) - 479.5) > 11)];
+    }
+
     /// <summary>The conversion comes first, and a mask of the segment comes before the colour of the sequence.</summary>
     [Fact]
     public async Task AMaskComesAfterTheConversionAndBeforeTheColourOfTheSequence()

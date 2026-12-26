@@ -4,7 +4,7 @@ import test from 'node:test'
 import * as color from '../src/sequenceColor.ts'
 import type { ColorCapabilities, ColorCurveSpec, ColorLayerType, ColorPoint, Grade } from '../src/sequenceColor.ts'
 import { addPoint, colorCurve, dropPoint, movePoint } from '../src/sequenceColorCurve.ts'
-import { latestOnly, readTables } from '../src/sequenceColorLive.ts'
+import { draftFirst, latestOnly, readTables, tableKeeper } from '../src/sequenceColorLive.ts'
 import { clippedShares, LEVELS, vectorPlace, vectorscope, waveform } from '../src/sequenceColorScopes.ts'
 import { readFinishing } from '../src/sequenceFinishForm.ts'
 import type { SequenceDocument, VideoFinish } from '../src/sequenceAssembly.ts'
@@ -12,8 +12,8 @@ import type { SequenceDocument, VideoFinish } from '../src/sequenceAssembly.ts'
 const spec = (min: number, max: number, standard = 0) => ({ default: standard, min, max, unit: '' })
 const type = (part: Partial<ColorLayerType> = {}): ColorLayerType => ({ values: {}, curves: {}, options: {}, grids: {}, first: false, takesStrength: true, ...part })
 const capabilities: ColorCapabilities = {
-  version: 1, mathVersion: 1, maxLayers: 16, maxCurvePoints: 16, maxKeys: 32, strength: spec(0, 1, 1), blends: ['normal'], inputs: ['previous', 'base'],
-  types: { adjust: type({ values: { exposure: spec(-4, 4) } }), sepia: type(), log: type({ first: true, takesStrength: false }) },
+  version: 1, mathVersion: 1, maxLayers: 16, maxLayerName: 60, maxCurvePoints: 16, maxKeys: 32, strength: spec(0, 1, 1), blends: ['normal'], inputs: ['previous', 'base'],
+  types: { adjust: type({ values: { exposure: spec(-4, 4) } }), sepia: type(), log: type({ first: true, takesStrength: false }), lut: type() },
 }
 const grade = (...layers: Grade['layers']): Grade => ({ version: 1, mathVersion: 1, layers })
 const exposure = capabilities.types.adjust.values.exposure
@@ -72,6 +72,83 @@ test('a conversion stays before the other layers', () => {
   const two = color.addLayer(withLog, { id: 's', type: 'sepia' }, capabilities)
   assert.deepEqual(color.moveLayer(two, 's', -1, capabilities)!.layers.map(layer => layer.id), ['log', 's', 'a'])
   assert.deepEqual(color.duplicateLayer(two, 'a').layers.map(layer => layer.id), ['log', 'a', 'a-2', 's'])
+})
+
+test('the name of the person keeps its accents, and the id stays', () => {
+  const sky = color.nameLayer({ id: 'correcao', type: 'adjust' }, '  Céu   mais frio ', 60)
+  assert.deepEqual(sky, { id: 'correcao', type: 'adjust', name: 'Céu mais frio' })
+  assert.equal(color.layerTitle(sky), 'Céu mais frio')
+  // Empty, or what it is called by itself: the document keeps its old bytes.
+  for (const text of [' ', 'Correção']) assert.deepEqual(color.nameLayer(sky, text, 60), { id: 'correcao', type: 'adjust' })
+  assert.equal(color.nameLayer(sky, 'a'.repeat(80), 60).name!.length, 60)
+  const copies = color.duplicateLayer(color.duplicateLayer(grade(sky), 'correcao'), 'correcao').layers
+  assert.deepEqual(copies.map(layer => [layer.id, layer.name]), [['correcao', 'Céu mais frio'], ['correcao-3', 'Céu mais frio 3'], ['correcao-2', 'Céu mais frio 2']])
+})
+
+const log: Grade['layers'][number] = { id: 'log', type: 'log', options: { profile: 'v-log' } }
+const technical: Grade['layers'][number] = { id: 'fabricante', type: 'lut', options: { role: 'technical' } }
+
+test('a conversion takes the place of the one there was, and the rest of the colour stays', () => {
+  const start = grade(technical, { id: 'log', type: 'adjust' })
+  const converted = color.convertGrade(start, [log], capabilities)
+  assert.deepEqual(converted.layers.map(layer => [layer.id, layer.type]), [['log-2', 'log'], ['log', 'adjust']])
+  assert.equal(color.hasConversions(converted, [log], capabilities), true)
+  assert.equal(color.hasConversions(start, [log], capabilities), false)
+  assert.deepEqual(color.addLayer(converted, technical, capabilities).layers.map(layer => layer.id), ['log-2', 'fabricante', 'log'])
+})
+
+test('the still conversion is a part of its own, and its table is asked for once', async () => {
+  const moving = grade(log, { id: 'a', type: 'adjust', keys: { exposure: [{ frame: 0, value: 1, curve: 'linear' }] } })
+  const parts = color.gradeParts(moving, capabilities)
+  assert.deepEqual(parts.map(part => [part.layers.map(layer => layer.id), color.partClock(part, 30)]), [[['log'], 0], [['a'], 30]])
+  assert.equal(color.gradeParts(grade(log, technical, { id: 'a', type: 'adjust' }), capabilities).length, 1)
+  assert.equal(color.gradeParts(grade({ id: 'a', type: 'adjust' }), capabilities).length, 1)
+
+  const asked: string[] = []
+  const table = () => [{ size: 2, values: new Float32Array(24) }]
+  const keep = tableKeeper(async text => { asked.push(text); return table() }, 200)
+  const { signal } = new AbortController()
+  const first = await keep.get('conversão', 0, signal)
+  for (const rest of ['a', 'b', 'c']) { await keep.get(rest, 0, signal); assert.equal(await keep.get('conversão', 0, signal), first) }
+  assert.deepEqual(asked, ['conversão', 'a', 'b', 'c'])
+  // 96 bytes each, with room for two: the ones that nobody used left.
+  assert.deepEqual([keep.has('conversão', 0), keep.has('c', 0), keep.has('a', 0)], [true, true, false])
+})
+
+test('one key alone, with an imported table, is sent as the number it holds', () => {
+  const key = (value: number, frame = 10) => ({ frame, value, curve: 'linear' })
+  const lut = { id: 'l', type: 'lut', options: { role: 'creative' } }
+  const one = grade({ id: 'a', type: 'adjust', values: { contrast: 5 }, keys: { exposure: [key(1)], strength: [key(.5)] } }, lut)
+  assert.deepEqual(color.gradeToSave(one), grade({ id: 'a', type: 'adjust', strength: .5, values: { contrast: 5, exposure: 1 } }, lut))
+  const two = grade({ id: 'a', type: 'adjust', keys: { exposure: [key(1), key(2, 20)] } }, lut)
+  assert.equal(color.gradeToSave(two), two)
+  const alone = grade(one.layers[0])
+  assert.equal(color.gradeToSave(alone), alone)
+})
+
+test('what the server writes by itself is not a change', () => {
+  const mine = grade({ id: 'a', type: 'adjust', values: { exposure: 1 } })
+  assert.equal(color.gradeText(grade({ type: 'adjust', id: 'a', enabled: true, strength: 1, values: { exposure: 1 } })), color.gradeText(mine))
+  assert.notEqual(color.gradeText(grade({ ...mine.layers[0], enabled: false })), color.gradeText(mine))
+  assert.notEqual(color.gradeText(grade({ ...mine.layers[0], name: 'Céu' })), color.gradeText(mine))
+  assert.equal(color.gradeText(null), null)
+})
+
+test('a style is a copy: it counts from the start of the segment and leaves the conversion of the recording', () => {
+  const mine = grade(log, { id: 'a', type: 'adjust', keys: { exposure: [{ frame: 25, value: 1, curve: 'linear' }] } })
+  const style = color.styleOf(mine, 20, false, capabilities) as Grade
+  assert.deepEqual(style.layers.map(layer => [layer.id, layer.keys?.exposure[0].frame]), [['a', 5]])
+  assert.equal((color.styleOf(mine, 20, true, capabilities) as Grade).layers.length, 2)
+  assert.match(color.styleOf(mine, 30, false, capabilities) as string, /começa antes/)
+  assert.match(color.styleOf(grade(log, { id: 'b', type: 'adjust' }), 0, false, capabilities) as string, /Não há camada/)
+
+  const there = grade(log, { id: 'a', type: 'sepia' })
+  const ids = (result: Grade | string) => (result as Grade).layers.map(layer => layer.id)
+  assert.deepEqual(ids(color.applyStyle(there, style, 'add', 0, capabilities)), ['log', 'a', 'a-2'])
+  assert.deepEqual(ids(color.applyStyle(there, style, 'replace', 0, capabilities)), ['log', 'a'])
+  // One with its own conversion takes the place of the other: two in a row would convert twice.
+  assert.deepEqual(ids(color.applyStyle(there, grade(technical), 'add', 0, capabilities)), ['fabricante', 'a'])
+  assert.match(color.applyStyle(there, style, 'add', 0, { ...capabilities, maxLayers: 2 }) as string, /seriam 3/)
 })
 
 test('what is the default is not written, and a layer nobody touched is no colour', () => {
@@ -181,6 +258,33 @@ test('a colour that does not fit another segment says why', () => {
   assert.match(color.copyRefusal(document({ settings: { keys: { contrast: [{ frame: 0, value: 1, curve: 'linear' }] } }, offset: 0 }), 's', [], moving, 0)!, /antigos/)
 })
 
+test('a segment that stopped being able to receive the colour is not sent', () => {
+  const plain = grade({ id: 'a', type: 'sepia' })
+  const old = document({ settings: { keys: { contrast: [{ frame: 0, value: 1, curve: 'linear' }] } }, offset: 0 })
+  assert.deepEqual(color.copyTargets(document(), ['s'], [], plain, 0), ['s'])
+  assert.deepEqual(color.copyTargets(old, ['s'], [], plain, 0), [])
+})
+
+test('the conversion of the recording never replaces one that the person chose', () => {
+  assert.equal(color.convertRefusal(document(), 's', [], [log], capabilities), null)
+  assert.match(color.convertRefusal(document({ settings: { grade: grade(technical) }, offset: 0 }), 's', [], [log], capabilities)!, /outra conversão/)
+})
+
+test('the colour of the sequence is the one of the batch, and its picture is the one on top', () => {
+  const base = document()
+  const whole = grade({ id: 'a', type: 'sepia' })
+  assert.equal(color.sequenceGrade(base, []), null)
+  assert.equal(color.sequenceGrade(base, [{ op: 'grade-sequence', settings: whole }]), whole)
+  assert.equal(color.sequenceGrade({ ...base, assembly: { ...base.assembly!, grade: whole } }, [{ op: 'grade-sequence', settings: null }]), null)
+
+  const track = (segmentId: string, start: number, end: number) => ({ id: 't' + segmentId, kind: 'video', items: [{ id: segmentId, segmentId, start, end }] })
+  const stacked = { ...base, tracks: [track('baixo', 0, 100), track('cima', 40, 60)],
+    segments: [{ id: 'baixo', startFrame: 0, endFrame: 100 }, { id: 'cima', startFrame: 40, endFrame: 60 }] } as unknown as SequenceDocument
+  assert.deepEqual([10, 45, 80, 400].map(at => color.pictureAt(stacked, at)), [
+    { segmentId: 'baixo', frame: 10 }, { segmentId: 'cima', frame: 5 }, { segmentId: 'baixo', frame: 80 }, { segmentId: 'baixo', frame: 99 }])
+  assert.equal(color.pictureAt({ ...stacked, tracks: [] }, 0), null)
+})
+
 // ---- The live preview ----
 
 test('the tables are read by the size the server says, one or several', () => {
@@ -215,6 +319,31 @@ test('the last request always wins, and the ones in the middle are never sent', 
   asked[3].answer('seis')
   await new Promise(setImmediate)
   assert.deepEqual(shown, ['um'])
+})
+
+test('what is slow comes first as a draft, and whole when the hand stops', async () => {
+  const asked: { input: number; whole: boolean; signal: AbortSignal; answer: (value: { result: string; draft: boolean }) => void }[] = []
+  const shown: string[] = []
+  const live = draftFirst<number, string>((input, whole, signal) => new Promise(answer => { asked.push({ input, whole, signal, answer }) }),
+    { done: (result, _, { draft }) => shown.push(result + (draft ? '?' : '')), failed: () => {} }, 10)
+  const rest = () => new Promise(resolve => setTimeout(resolve, 30))
+  live.ask(1)
+  live.ask(2)
+  asked[0].answer({ result: 'um', draft: true })
+  await rest()
+  // The second is on its way: nothing whole of the first is asked for, or the old colour would come back over the new one.
+  assert.deepEqual(asked.map(item => [item.input, item.whole]), [[1, false], [2, false]])
+  asked[1].answer({ result: 'dois', draft: true })
+  await rest()
+  assert.deepEqual([asked[2].input, asked[2].whole], [2, true])
+  // The hand moves again: the whole one is cancelled and does not hold back the next picture.
+  live.ask(3)
+  assert.deepEqual([asked[2].signal.aborted, asked[3].input, asked[3].whole], [true, 3, false])
+  asked[2].answer({ result: 'dois', draft: false })
+  asked[3].answer({ result: 'três', draft: false })
+  await rest()
+  assert.deepEqual([shown, asked.length], [['um?', 'dois?', 'três'], 4])
+  live.cancel()
 })
 
 test('the scopes count the picture', () => {

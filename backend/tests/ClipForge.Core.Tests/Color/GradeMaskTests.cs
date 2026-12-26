@@ -256,6 +256,36 @@ public sealed class GradeMaskTests
         Assert.Empty(Before("log"));
     }
 
+    /// <summary>The range of a layer that comes after the light looks at the picture with the halo, and the one of a correction at the picture without it.</summary>
+    [Fact]
+    public void WhatALayerReadsHasTheHaloOnlyWhenTheLightSpreadsBeforeIt()
+    {
+        GradeLayer style = new("estilo", "film-emulation"), off = style with { Id = "desligado", Enabled = false };
+        var grade = Grade(Offset("a", .1), off, Offset("b", .1), style, Offset("c", .1)) with { Halation = new(), Grain = new() };
+        (int Layers, bool Halo) Before(string layer) => GradeSteps.Before(grade, layer) is var read && read.Grain is null ? (read.Layers.Count, read.Halation is not null) : default;
+        Assert.Equal((0, false), Before("a"));
+        // A style that is off is asked for as if it were on: it would come after the light, and with nothing else before it.
+        Assert.Equal((1, true), Before("desligado"));
+        Assert.Equal((2, false), Before("b"));
+        Assert.Equal((3, true), Before("estilo"));
+        Assert.Equal((4, true), Before("c"));
+        grade = grade with { Halation = new(false) };
+        Assert.Equal((4, false), Before("c"));
+        // The base after the halo is the picture with it: only the conversions come before.
+        grade = Grade(new GradeLayer("log", "log", Options: new Dictionary<string, string> { ["profile"] = "s-log3" }), style, Offset("c", .1) with { Input = "base" }) with { Halation = new() };
+        Grading.Validate(grade);
+        Assert.Equal((1, true), Before("c"));
+    }
+
+    [Fact]
+    public void ThePlaceOfAPointChoosesItsColour()
+    {
+        var window = new GradeMaskPart("janela", "rectangle", Values: new Dictionary<string, double> { ["x"] = .25, ["width"] = .5, ["height"] = 3, ["feather"] = 0 });
+        var made = GradeSteps.CompileAt(Grade(Offset("a", .2, new([window]))), part => MaskWindows.Shape(part, 100, 100));
+        Assert.True(Levels(new(.6, .6, .6), made(new(.4, .4, .4), 20.5, 50)) < .001);
+        Assert.True(Levels(new(.4, .4, .4), made(new(.4, .4, .4), 80.5, 50)) < .001);
+    }
+
     /// <summary>One point where the window is worth .5, computed by hand from a picture of (.4, .4, .4).</summary>
     [Fact]
     public void TheListIsDividedAtEachMask()

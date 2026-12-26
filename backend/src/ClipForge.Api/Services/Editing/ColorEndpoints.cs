@@ -16,12 +16,13 @@ public static partial class SequenceEndpoints
         color.MapGet("/source", (Guid projectId, SequenceReviewService service, CancellationToken ct) => RunAsync(() => service.ColorSourceAsync(projectId, ct)));
         color.MapPost("/notices", (Guid projectId, JsonElement grade, int? size, SequenceReviewService service, CancellationToken ct) =>
             RunAsync(() => service.ColorNoticesAsync(projectId, SequenceColorPreview.Read(grade), size, ct))).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
-        color.MapPost("/table", (Guid projectId, JsonElement grade, long? frame, HttpResponse response, SequenceReviewService service, CancellationToken ct) => RunResultAsync(async () =>
+        color.MapPost("/table", (Guid projectId, JsonElement grade, long? frame, bool? draft, HttpResponse response, SequenceReviewService service, CancellationToken ct) => RunResultAsync(async () =>
             {
-                var asked = SequenceColorPreview.Read(grade);
-                var (sizes, values) = await service.ColorTablesAsync(projectId, asked, frame ?? 0, ct);
+                var read = SequenceColorPreview.Read(grade);
+                var (sizes, values) = await service.ColorTablesAsync(projectId, read, frame ?? 0, ct, draft == true);
+                if (SequenceEffects.Missing(read) is { Length: > 0 } missing) response.Headers[SequenceEffects.MissingHeader] = missing;
                 response.Headers[SequenceColorPreview.TableSizeHeader] = string.Join(',', sizes.Select(size => size.ToString(CultureInfo.InvariantCulture)));
-                if (await service.ColorStepsAsync(asked, ct) is { } steps) response.Headers[ColorSteps.Header] = JsonSerializer.Serialize(steps, SequenceReviewJson.Options);
+                if (await service.ColorStepsAsync(read, ct) is { } steps) response.Headers[ColorSteps.Header] = JsonSerializer.Serialize(steps, SequenceReviewJson.Options);
                 return Results.Bytes(values, "application/octet-stream");
             })).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
         color.MapPost("/skin-mask", (SkinMaskRequest skin) => RunAsync(() => Task.FromResult(skin.Mask()))).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));

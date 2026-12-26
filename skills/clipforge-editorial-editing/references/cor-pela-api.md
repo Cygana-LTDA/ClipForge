@@ -12,6 +12,26 @@ Cor é opção: sem pedido, a imagem sai como foi gravada. Quem escolhe o estilo
 
 Legenda, título, gráfico e B-roll não recebem cor. Para tratar um B-roll, prepare o arquivo antes.
 
+## Corrigir, igualar ou acertar a pele
+
+Três rotas medem a gravação e propõem números. Nada é gravado até você enviar a `operation`. [Campos e estados](../../../docs/index.html#api-cor) · [O que cada conta sabe](../../../docs/index.html#cor-automatico)
+
+| O usuário pediu | Rota, depois de `…/revisions/{id}/color/` |
+|---|---|
+| Corrigir branco, luz ou véu cinza | `auto` |
+| Deixar uma tomada com a cor de outra | `match` |
+| Acertar a pele de uma pessoa | `skin` |
+
+**Não use** sem pedido, sobre cor feita de propósito (noite, luz colorida, estilo), antes de converter HDR ou Log, nem entre tomadas sem nada em comum. Para um estilo, use o ajuste que o usuário escolheu.
+
+1. **Marque regiões.** Abra o PNG de `color/frame` e dê o quadro e o retângulo, de 0 a 1. No `auto`, algo branco ou cinza. No `match`, de duas a seis coisas que estão nas duas tomadas, paradas e em luz parecida.
+2. **Com gente na imagem, marque as peles.** `same-person` só se for a mesma pessoa. `different-people` nunca entra na conta. Sem regiões, a imagem inteira pode ficar mais parecida e o rosto, pior.
+3. **Leia `status` e conte `notes` ao usuário.** Com `needs-conversion`, ponha a conversão e peça de novo. `nothing` é uma boa resposta: não force um número.
+4. **Mostre antes e depois.** Envie `grade` a `color/frame` e olhe a pele, o branco e as sombras. Em `match`, uma região com `after` maior que `before` piorou.
+5. **Aceito?** Envie a `operation` de cada trecho pelo fluxo normal. Vários trechos cabem num lote.
+
+A pele vem em duas camadas: o branco, para a imagem toda, e o ajuste, já dentro da [máscara](mascara-de-cor.md#pele). Sem `face`, a máscara usa a pessoa recortada: peça a revisão `person-mask` do trecho antes de mostrar o quadro. Se faltam os pesos do recorte, mande em `face` a janela de `mask-follow`.
+
 ## O que é recusado
 
 | Pedido | O que fazer |
@@ -19,6 +39,7 @@ Legenda, título, gráfico e B-roll não recebem cor. Para tratar um B-roll, pre
 | Animar uma camada `hdr` ou `log` | deixe a conversão parada e anime um `adjust` depois dela |
 | `hdr`, `log` ou LUT técnica na sequência inteira | ponha a conversão em cada trecho |
 | Chave depois do fim da sequência | traga para dentro dela |
+| Máscara na sequência inteira | ponha numa camada do trecho |
 | LUT que não está no computador | peça o arquivo e importe de novo, ou tire a camada |
 
 ## LUT importada
@@ -30,6 +51,17 @@ Só um arquivo `.cube` que o usuário tem e autorizou. Você não busca nem baix
 - que cor ela espera e que cor entrega. Se ele não sabe, escreva `unknown`.
 
 Envie `file` e `metadata` a `POST /api/color/luts` e use o `sha256` devolvido em `table`, com o mesmo `role`, `expects` e `produces`. Ela serve para todos os projetos. Retirar esconde da lista e não muda vídeo salvo.
+
+## Halo e grão de filme
+
+São opções do estilo: só entram quando o usuário ou a ficha do canal pede, e sem pedido ficam fora. Vão no mesmo `grade`, em `halation` e `grain`, ao lado de `layers`, no trecho ou na sequência inteira. [Controles e limites](../../../docs/index.html#cor-halo-grao)
+
+- Os valores de fábrica são um começo discreto. Mude `strength` (halo) ou `amount` (grão) antes dos outros.
+- O halo só aparece onde há luz forte: lâmpada, janela, reflexo, sol. Numa cena sem isso, ele não muda nada.
+- O grão do trecho toma o lugar do grão da sequência. Para tirar de um trecho só, mande `"grain": {"enabled": false}` nele.
+- Legenda, título, gráfico e B-roll nunca recebem nenhum dos dois.
+- A tela ao vivo não mostra os dois. Confira com `color/frame?frame=N&final=true`, que devolve o quadro como sai no vídeo, e olhe o grão no tamanho real, sem reduzir a imagem.
+- O grão aumenta o arquivo. Mande o ajuste a `color/notices` e conte ao usuário o que vier em `video` antes de exportar.
 
 ## Estilos salvos
 

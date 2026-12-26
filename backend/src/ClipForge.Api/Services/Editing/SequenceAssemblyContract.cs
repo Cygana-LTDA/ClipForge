@@ -124,6 +124,15 @@ public static class SequenceAssemblyContract
             {
                 segment = "finish-video.settings.grade", sequence = "grade-sequence.settings", notInSequence = new[] { "hdr", "log", "lut technical", "mask" }, notAnimated = new[] { "hdr", "log" },
                 routes = new { source = "GET color/source", notices = "POST color/notices", tables = "POST color/table", cube = "POST color/cube", mask = "POST revisions/{revisionId}/segments/{segmentId}/color/mask", skinMask = "POST color/skin-mask", luts = "/api/color/luts", styles = "/api/color/styles" },
+                // They only propose; accepting is a common finish-video, which comes ready in each answer.
+                automatic = new
+                {
+                    auto = "POST revisions/{revisionId}/color/auto", match = "POST revisions/{revisionId}/color/match", skin = "POST revisions/{revisionId}/color/skin",
+                    saves = false, statuses = ColorProposals.Statuses, subjects = ColorProposals.Subjects.Keys, maxSegments = SequenceAssembler.MaxSegments, maxRegions = ColorProposals.MaxRegions,
+                    maxBytes = SequenceEndpoints.ProposalBytes,
+                    useWhen = "O usuário pediu para corrigir a cor, igualar tomadas ou acertar a pele.",
+                    avoidWhen = "Ninguém pediu cor, a cor é de propósito (noite, luz colorida, estilo), a gravação HDR ou Log ainda não foi convertida, ou as tomadas não têm nada em comum."
+                },
                 lut = new { maxBytes = CubeLut.MaxBytes, maxPoints = CubeLut.Max3D, metadata = new[] { "title", "creator", "license", "authorization", "authorized", "accessedAt", "role", "expects", "produces",
                     "sourceUrl?", "licenseUrl?", "restrictions?" } },
                 cubeSizes = new[] { 17, 33, 65, 129 }, style = new { put = new[] { "name", "grade" }, maxName = ColorStyles.MaxName }

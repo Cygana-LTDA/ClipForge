@@ -63,6 +63,25 @@ TONEMAP_HDR = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=
                "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
 
 
+def to_sdr(hdr: bool, convert: str = "") -> list[str]:
+    """The filters that turn a recording into ordinary colour: the conversion of the ad's grade (adcolor.py) or the tone mapping of
+    always, never one over the other."""
+    return [convert] if convert else [TONEMAP_HDR] if hdr else []
+
+
+def ff_value(value: str) -> str:
+    """An option value for a filtergraph given as one argv (no shell): escaped for the option
+    parser (\\ ' :) and then for the graph parser (\\ ' [ ] , ;), so a Windows path such as
+    C:/Users/.../Exo2-VF.ttf keeps its drive colon and survives spaces and apostrophes."""
+    v = value.replace("\\", "/")
+    v = re.sub(r"([\\':])", r"\\\1", v)
+    return re.sub(r"([\\'\[\],;])", r"\\\1", v)
+
+
+def vignette_filter(v: float) -> str:
+    return f"vignette=angle={v * 3.141592653589793 / 3:.4f}"
+
+
 def validate_grade_start(p, where: str) -> None:
     if not isinstance(p, dict):
         raise ValueError(f"{where} must be an object {{{', '.join(GRADE_START_KEYS)}}}")
@@ -117,8 +136,51 @@ def grade_start_parts(p: dict) -> list[str]:
     if "curve" in p:
         parts.append("curves=all='" + " ".join(f"{x:g}/{y:g}" for x, y in p["curve"]) + "'")
     if (v := asked("vignette")):
-        parts.append(f"vignette=angle={v['vignette'] * 3.141592653589793 / 3:.4f}")
+        parts.append(vignette_filter(v["vignette"]))
     return parts
+
+
+# `grade` may also be a whole `clipforge.grade`, the adjustment of the Edição (docs/index.html#cor-anuncio), with the ad's own vignette
+# beside it. Here only its shape is checked: the layers belong to the Core, which adcolor.py asks before anything is rendered.
+COLOR_DOCUMENT_KEYS = ("version", "mathVersion", "layers")
+# Also part of a clipforge.grade, and no table of colours holds them: the ad takes them only switched off.
+COLOR_DOCUMENT_EFFECTS = {"halation": "halo (halation)", "grain": "grão de filme (grain)"}
+COLOR_DOCUMENT_INSTEAD = {"preset": "o ponto de partida vira camadas adjust", "exposure": "exposure de uma camada adjust",
+                          "temperature": "temperature de uma camada adjust", "tint": "tint de uma camada adjust",
+                          "contrast": "contrast de uma camada adjust", "saturation": "saturation de uma camada adjust"}
+
+
+def is_color_document(g) -> bool:
+    return isinstance(g, dict) and any(k in g for k in COLOR_DOCUMENT_KEYS)
+
+
+def validate_color_document(g: dict) -> None:
+    mixed = [k for k in COLOR_DOCUMENT_INSTEAD if k in g]
+    if mixed:
+        raise ValueError("edit.json grade mistura os campos do anúncio com um clipforge.grade; deixe um dos dois. No clipforge.grade: "
+                         + "; ".join(f"{k} → {COLOR_DOCUMENT_INSTEAD[k]}" for k in mixed))
+    unknown = sorted(set(g) - {*COLOR_DOCUMENT_KEYS, *COLOR_DOCUMENT_EFFECTS, "vignette"})
+    if unknown:
+        raise ValueError(f"edit.json grade: unknown field(s) {', '.join(unknown)}; a clipforge.grade has {', '.join(COLOR_DOCUMENT_KEYS)}, "
+                         "and the ad adds vignette")
+    for key in COLOR_DOCUMENT_EFFECTS:
+        if g.get(key) is not None and not isinstance(g[key], dict):
+            raise ValueError(f"edit.json grade.{key} must be an object, got {g[key]!r}")
+    on = [name for key, name in COLOR_DOCUMENT_EFFECTS.items() if g.get(key) is not None and g[key].get("enabled", True) is not False]
+    if on:
+        raise ValueError(f"edit.json grade: o anúncio vertical ainda não desenha {' nem '.join(on)}. Tire do grade ou desligue com \"enabled\": false.")
+    for key in ("version", "mathVersion"):
+        if not isinstance(g.get(key), int) or isinstance(g[key], bool):
+            raise ValueError(f"edit.json grade.{key} must be a whole number, got {g.get(key)!r}")
+    if not isinstance(g.get("layers"), list) or not all(isinstance(layer, dict) for layer in g["layers"]):
+        raise ValueError("edit.json grade.layers must be a list of layers")
+    # A mask needs a picture of its own, and the ad draws tables of colours only. A layer that is off draws nothing and passes.
+    masked = next((layer for layer in g["layers"] if layer.get("mask") is not None and layer.get("enabled", True) is not False), None)
+    if masked is not None:
+        raise ValueError(f"edit.json grade: o anúncio vertical ainda não desenha máscara (mask), e a camada {masked.get('name') or masked.get('id')} tem uma. "
+                         "Tire a máscara ou desligue a camada com \"enabled\": false.")
+    if "vignette" in g and not (_is_number(g["vignette"]) and 0 <= g["vignette"] <= 1):
+        raise ValueError(f"edit.json grade.vignette must be a number in [0, 1], got {g['vignette']!r}")
 
 
 def validate_grade(g) -> None:
@@ -130,6 +192,9 @@ def validate_grade(g) -> None:
         return
     if not isinstance(g, dict):
         raise ValueError("edit.json grade must be a preset name or an object {preset, exposure, ...}")
+    if is_color_document(g):
+        validate_color_document(g)
+        return
     unknown = sorted(set(g) - set(GRADE_KEYS))
     if unknown:
         raise ValueError(f"edit.json grade: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(GRADE_KEYS)}")
@@ -150,6 +215,8 @@ def grade_filter(g) -> str:
         g = "lotus-dark"
     if isinstance(g, str):
         return GRADES[g]
+    if is_color_document(g):
+        raise ValueError("um clipforge.grade não é um filtro do FFmpeg: peça a cor por adcolor.py")
     preset = g.get("preset", "lotus-dark")
     parts = grade_start_parts(preset) if isinstance(preset, dict) else [GRADES[preset]]
 
@@ -168,7 +235,7 @@ def grade_filter(g) -> str:
         parts.append("eq=" + ":".join(x for x in (f"contrast={c:g}" if c is not None else "",
                                                   f"saturation={s:g}" if s is not None else "") if x))
     if (v := val("vignette")) is not None:
-        parts.append(f"vignette=angle={v * 3.141592653589793 / 3:.4f}")
+        parts.append(vignette_filter(v))
     return ",".join(parts) or "null"            # an empty starting point: the filter that changes nothing
 
 
@@ -259,6 +326,9 @@ def probe_count(stdout: str) -> int:
 
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
+    if any(isinstance(a, str) and "<cor-" in a for a in cmd):      # a table of a clipforge.grade, still by its name
+        import adcolor
+        cmd = adcolor.ready(cmd)
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", **kw)
     if r.returncode != 0:
         raise RuntimeError(f"command failed ({r.returncode}): {' '.join(cmd[:6])} ...\n{r.stderr[-2000:]}")
@@ -481,7 +551,7 @@ def apply_defaults(d: dict) -> dict:
     grade, frame = d.get("grade", "neutral"), d.get("frame", {})
     if frame is None and d.get("version") == 1:
         frame = {}                             # v1 reads null as absent; v2 refuses it (validate_frame)
-    return {**d, "grade": {"preset": "neutral", **grade} if isinstance(grade, dict) else grade,
+    return {**d, "grade": {"preset": "neutral", **grade} if isinstance(grade, dict) and not is_color_document(grade) else grade,
             "frame": {**NEUTRAL_FRAME, **frame} if isinstance(frame, dict) else frame}
 
 

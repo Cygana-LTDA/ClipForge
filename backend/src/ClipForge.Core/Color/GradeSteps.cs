@@ -99,33 +99,46 @@ public static class GradeSteps
         return new(steps, apart ? kept : 0);
     }
 
-    /// <summary>What makes the picture that enters a layer: the ones before it, or only the conversions when it reads the base. It is where the ranges of its mask are read.</summary>
+    /// <summary>What makes the picture that enters a layer: the ones before it, or only the conversions when it reads the base. It is where the ranges of its mask are read.
+    /// It keeps the halation when the light spreads before the layer, and never the grain, which comes after every colour.</summary>
     public static GradeDocument Before(GradeDocument grade, string layerId, GradeLayerTypes? types = null)
     {
         types ??= GradeLayerTypes.Default;
         var place = grade.Layers.TakeWhile(layer => layer.Id != layerId).Count();
         var fromBase = place < grade.Layers.Count && grade.Layers[place].Input == GradeBlend.Base;
-        return grade with { Layers = [.. grade.Layers.Take(place).Where(layer => !fromBase || types.TryGet(layer.Type, out var type) && type.First)] };
+        // The layer may be off, and its mask is asked for all the same: the halo is where it would be with the layer on.
+        var spread = GradeEffects.Halates(grade) && place < grade.Layers.Count && GradeEffects.Split(grade with
+            { Layers = [.. grade.Layers.Take(place), grade.Layers[place] with { Enabled = true, Strength = 1, Keys = null }] }).After.Layers.Count > 0;
+        return GradeEffects.Colours(grade) with { Halation = spread ? grade.Halation : null, Layers = [.. grade.Layers.Take(place).Where(layer => !fromBase || types.TryGet(layer.Type, out var type) && type.First)] };
     }
 
     /// <summary>The exact colour of one point of a grade without keys, given what each part of a mask that is not a range is worth there. What the render has to match.</summary>
     /// <param name="placed">Of a window or of the person, at the point. A cleaned or softened range depends on its neighbours and is not answered here.</param>
     public static GradePixel Compile(GradeDocument grade, Func<GradeMaskPart, double> placed, GradeContext? context = null, GradeLayerTypes? types = null)
     {
+        var made = CompileAt(grade, part => (_, _) => placed(part), context, types);
+        return colour => made(colour, 0, 0);
+    }
+
+    /// <summary>The same for every point of a picture: a colour and where it is.</summary>
+    /// <param name="placed">Of a part that is not a range, what it is worth at a place, in the units that whoever asks chooses (<see cref="MaskWindows.Shape"/>).</param>
+    public static Func<Rgb, double, double, Rgb> CompileAt(GradeDocument grade, Func<GradeMaskPart, Func<double, double, double>> placed, GradeContext? context = null, GradeLayerTypes? types = null)
+    {
         var plan = Of(grade, types);
         var parts = plan.Steps.Select(step => (Step: step, Pixel: Grading.Compile(step.Part, context, types),
-            Keys: step.Mask?.Parts.Where(part => part.Type == GradeMasks.Range).ToDictionary(part => part.Id, MaskRange.Key))).ToArray();
-        return colour =>
+            Keys: step.Mask?.Parts.Where(part => part.Type == GradeMasks.Range).ToDictionary(part => part.Id, MaskRange.Key),
+            Places: step.Mask?.Parts.Where(part => part.Type != GradeMasks.Range).ToDictionary(part => part.Id, placed))).ToArray();
+        return (colour, x, y) =>
         {
             var (now, start) = (colour, colour);
             for (var index = 0; index < parts.Length; index++)
             {
                 if (index == plan.Base) start = now;
-                var (step, pixel, keys) = parts[index];
+                var (step, pixel, keys, places) = parts[index];
                 if (parts.Length > 1) now = now.Clip();
                 var read = step.FromBase ? start.Clip() : now;
                 var made = pixel(read);
-                var part = step.Strength * (step.Mask is { } mask ? GradeMasks.Value(mask, one => keys!.TryGetValue(one.Id, out var key) ? key(read) : placed(one)) : 1);
+                var part = step.Strength * (step.Mask is { } mask ? GradeMasks.Value(mask, one => keys!.TryGetValue(one.Id, out var key) ? key(read) : places![one.Id](x, y)) : 1);
                 now = step.Mixes ? now.Mix(made.Clip(), part) : made;
             }
             return now;

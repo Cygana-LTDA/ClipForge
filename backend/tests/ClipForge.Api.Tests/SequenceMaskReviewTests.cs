@@ -131,6 +131,44 @@ public sealed partial class SequenceReviewTests
         Assert.Contains("imagem própria", await cube.Content.ReadAsStringAsync());
     }
 
+    /// <summary>The two grades of the screen, both unsaved, and the finished frame that has everything over it.</summary>
+    [Fact]
+    [Trait("Category", "Render")]
+    public async Task AMaskIsSeenUnderTheColourOfTheSequenceAndInTheFinishedFrame()
+    {
+        var (project, revision, document, factory, _, _, _) = await GradedAsync(Exposure(.1));
+        var person = new HalfPerson(_runner);
+        var paths = new AppPaths(Path.Combine(_root, "data"));
+        var reviews = Masking(factory, paths, person);
+        var segment = document.Segments[0].Id;
+        GradeDocument own = Masked(Quarter), whole = Exposure(-.5);
+        string Both(GradeDocument? one, GradeDocument? two) => $$"""{"segment":{{(one is null ? "null" : Grading.Write(one))}},"sequence":{{(two is null ? "null" : Grading.Write(two))}}}""";
+        var choice = SequenceColorPreview.ReadBoth(JsonDocument.Parse(Both(own, whole)).RootElement);
+        Assert.Contains("máscara é por trecho", Assert.Throws<ArgumentException>(() => SequenceColorPreview.ReadBoth(JsonDocument.Parse(Both(null, own)).RootElement)).Message);
+
+        // Nobody waits for the network here either, and the refusal says what to ask for.
+        Assert.Contains("person-mask", (await Assert.ThrowsAsync<SequenceMediaException>(() => reviews.FinalColorFrameAsync(document, segment, 8, choice, default))).Message);
+        await RunAsync(reviews, factory, project, revision, Request("person-mask") with { TrackId = "video", ItemId = document.Tracks.Single(track => track.Id == "video").Items.Single().Id });
+
+        async Task<int[][]> Shown(byte[] png)
+        {
+            var file = Path.Combine(_root, $"{Guid.NewGuid():N}.png");
+            await File.WriteAllBytesAsync(file, png);
+            return Quarters(await PixelBytesAsync(file, null));
+        }
+        var (alone, over) = (Expected(whole, 0), Expected(Exposure(-1.5), 0));
+        foreach (var film in new[] { false, true })
+        {
+            var chosen = film ? choice with { Segment = own with { Halation = new(Values: new Dictionary<string, double> { ["strength"] = 1 }) } } : choice;
+            foreach (var seen in new[] { await Shown(await reviews.ColorFrameAsync(document, segment, 8, chosen.Segment, null, default, whole)), await Shown(await reviews.FinalColorFrameAsync(document, segment, 8, chosen, default)) })
+            {
+                Assert.All(over.Zip(seen[0]), pair => Assert.InRange(pair.First - pair.Second, -3, 3));
+                Assert.All(seen.Skip(1), quarter => Assert.All(alone.Zip(quarter), pair => Assert.InRange(pair.First - pair.Second, -3, 3)));
+            }
+        }
+        Assert.Equal(1, person.Runs);
+    }
+
     [Fact]
     public async Task WithoutTheWeightsOrWhenCancelledNothingIsLeftBehind()
     {

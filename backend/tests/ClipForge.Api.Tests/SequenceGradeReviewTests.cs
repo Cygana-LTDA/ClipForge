@@ -104,6 +104,14 @@ public sealed partial class SequenceReviewTests
         var chosen = Exposure(-.6, .6);
         Near(Expected(chosen, 8), await PictureAsync(await client.PostAsync(frame, Json(Grading.Write(chosen)))));
         Near(Expected(chosen, 18), await PictureAsync(await client.PostAsync(frame + "&clock=18", Json(Grading.Write(chosen)))));
+        // With the one of the sequence, which comes after and counts the frames of the sequence: here the segment is at 18 of its clock and the sequence at 8.
+        var whole = new GradeDocument(1, 1, [new("tudo", "adjust", Keys: new Dictionary<string, FinishKey[]> { ["temperature"] = [new(0, 0), new(16, 60)] })]);
+        var (first, second) = (Grading.Compile(Grading.At(chosen, 18)), Grading.Compile(Grading.At(whole, 8)));
+        var both = second(first(new(Plain[0] / 255d, Plain[1] / 255d, Plain[2] / 255d)).Clip()).Clip();
+        Near([.. new[] { both.R, both.G, both.B }.Select(value => (int)Math.Round(255 * value))], await PictureAsync(await client.PostAsync(frame + "&clock=18",
+            Json($$"""{"segment":{{Grading.Write(chosen)}},"sequence":{{Grading.Write(whole)}}}"""))));
+        Near(Plain, await PictureAsync(await client.PostAsync(frame, Json("""{"segment":null,"sequence":null}"""))));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync(frame, Json("""{"segment":null,"other":null}"""))).StatusCode);
 
         var answer = await client.PostAsync($"{root}/color/table?frame=8", Json(Grading.Write(chosen)));
         Assert.Equal("36", answer.Headers.GetValues(SequenceColorPreview.TableSizeHeader).Single());

@@ -164,12 +164,18 @@ public static partial class SequenceFinishing
         // The recording is converted before anything else, and each segment already has its colour when this one arrives.
         if (grade.Layers.FirstOrDefault(layer => layer.Type is "hdr" or "log" || layer.Type == "lut" && layer.Options?.GetValueOrDefault("role") == "technical") is { } conversion)
             throw new ArgumentException($"Cor, camada {conversion.Id}: converter a gravação é por trecho. Na cor da sequência inteira, use só ajustes, estilos e LUT criativa.");
-        // The place of a mask is a place of the recording, and here each segment shows another one.
-        if (grade.Layers.FirstOrDefault(layer => layer.Mask is not null) is { } masked)
-            throw new ArgumentException($"Cor, camada {masked.Id}: máscara é por trecho, porque o lugar dela é o da gravação de cada um. Na cor da sequência inteira, tire mask.");
+        RequireNoMasks(grade);
         if (MovingGrade(grade, 0, Math.Max(length, 1)) is var moving && moving > MaxGradeFrames)
             throw new ArgumentException(FormattableString.Invariant(
                 $"A cor animada da sequência soma até {MaxGradeFrames / 1800} minuto, e aqui soma {moving / 30d:0} s. Cor parada não conta. Aproxime os quadros-chave."));
+    }
+
+    /// <summary>The place of a mask is a place of the recording, and in the grade of the sequence each segment shows another one.</summary>
+    /// <exception cref="ArgumentException">A layer has a mask.</exception>
+    public static void RequireNoMasks(GradeDocument grade)
+    {
+        if (grade.Layers.FirstOrDefault(layer => layer.Mask is not null) is { } masked)
+            throw new ArgumentException($"Cor, camada {masked.Id}: máscara é por trecho, porque o lugar dela é o da gravação de cada um. Na cor da sequência inteira, tire mask.");
     }
 
     private static long KeyExtent(IReadOnlyDictionary<string, FinishKey[]>? keys) =>

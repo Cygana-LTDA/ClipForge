@@ -86,56 +86,23 @@ internal sealed partial record SequenceRenderPlan
         var drawing = new MaskGraph(this, graph, $"{i}", passes.Any(pass => Grading.IsAnimated(pass.Grade)) ? "gbrpf32le" : "gbrp16le", count, files, open, person);
         var original = drawing.Open(source);
         var now = drawing.Add($"[{original.Take()}]{enter},format={drawing.Format}");
-        var masks = new List<MaskGraph.Mask>();
-        var everywhere = marks.Converted;
-        foreach (var (grade, clock) in passes)
-        {
-            var plan = GradeSteps.Of(grade);
-            var start = now;
-            for (var index = 0; index < plan.Steps.Count; index++)
-            {
-                if (index == plan.Base) start = now;
-                var step = plan.Steps[index];
-                var read = step.FromBase ? start : now;
-                if (!step.Mixes)
-                {
-                    now = drawing.Through(read, step.Part, clock);
-                    everywhere = true;
-                    continue;
-                }
-                var made = drawing.Through(read, step.Part, clock);
-                var mask = drawing.Draw(step.Part, step.Mask, step.Strength, read, clock);
-                if (step.Mask is null) everywhere = true;
-                else masks.Add(mask);
-                now = drawing.Mix(now, made, mask);
-            }
-        }
-        if (everywhere) return drawing.Close(now, marks.Back, $"graded{i}");
+        foreach (var (grade, clock) in passes) now = drawing.Grade(now, grade, clock);
+        if (marks.Converted || drawing.Everywhere) return drawing.Close(now, marks.Back, $"graded{i}");
 
         // To RGB and back, a hard edge of colour changes by tens of levels, and outside of the masks nobody asked for a change: there the picture is the one that arrived.
         var back = drawing.Add($"[{now.Take()}]{marks.Back}");
-        var touched = drawing.Touched(masks, marks);
+        var touched = drawing.Touched(marks);
         return drawing.Close(original, marks.Same, $"graded{i}", $"[{back.Take()}][{touched.Take()}]maskedmerge,settb=1/{Fps}");
     }
 
     /// <summary>The mask of one layer as a grey picture, also when the layer is off or would not change a colour yet.</summary>
-    /// <param name="before">What makes the picture that enters the layer.</param>
+    /// <param name="before">What makes the picture that enters the layer, with the halo when it comes before.</param>
     /// <returns>A label with 16 bits, at the size of the recording.</returns>
     internal string MaskOnly(List<string> graph, string source, GradeDocument before, GradeMask mask, long clock, ICollection<GradeFile> files, Func<string[], int> open, Func<PersonStream>? person)
     {
         var drawing = new MaskGraph(this, graph, "only", Grading.IsAnimated(before) ? "gbrpf32le" : "gbrp16le", 1, files, open, person);
         var now = drawing.Add($"[{source}]{Enter([before])},format={drawing.Format}");
-        var plan = Grading.Acts(before) ? GradeSteps.Of(before) : new([], 0);
-        var start = now;
-        for (var index = 0; index < plan.Steps.Count; index++)
-        {
-            if (index == plan.Base) start = now;
-            var step = plan.Steps[index];
-            var read = step.FromBase ? start : now;
-            var made = drawing.Through(read, step.Part, clock);
-            now = step.Mixes ? drawing.Mix(now, made, drawing.Draw(step.Part, step.Mask, step.Strength, read, clock)) : made;
-        }
-        var drawn = drawing.Draw(before, mask, 1, now, clock);
+        var drawn = drawing.Draw(before, mask, 1, drawing.Grade(now, before, clock), clock);
         return drawing.Close(drawn.Picture, "null", "mask");
     }
 
@@ -154,7 +121,10 @@ internal sealed partial record SequenceRenderPlan
         internal sealed record Mask(Pad Picture, bool Every);
 
         private readonly List<Pad> pads = [];
-        private int tables;
+        private readonly List<Mask> masks = [];
+        private int tables, halos;
+        /// <summary>Something was drawn on the whole picture, and not only inside the masks.</summary>
+        internal bool Everywhere { get; private set; }
         private readonly Lazy<PersonStream> cut = new(() => (person ?? throw new InvalidOperationException("A máscara usa a pessoa, e quem monta o render não preparou o recorte dela."))());
         private Pad? cutPad;
         internal string Format => format;
@@ -190,14 +160,46 @@ internal sealed partial record SequenceRenderPlan
             return label;
         }
 
-        internal Pad Through(Pad read, GradeDocument part, long clock)
+        /// <summary>A whole grade over a picture. The light of a halo spreads between two parts of it, and what reads the base after the halo reads the picture with it.</summary>
+        internal Pad Grade(Pad now, GradeDocument grade, long clock)
+        {
+            foreach (var (colours, halation) in Parts(grade))
+            {
+                if (halation is not null)
+                {
+                    now = Add(Halo(graph, $"[{now.Take()}]null", $"mask{name}h{halos++}", halation, format != "gbrp16le", files));
+                    Everywhere = true;
+                    continue;
+                }
+                var plan = GradeSteps.Of(colours);
+                var start = now;
+                for (var index = 0; index < plan.Steps.Count; index++)
+                {
+                    if (index == plan.Base) start = now;
+                    var step = plan.Steps[index];
+                    var read = step.FromBase ? start : now;
+                    var made = Through(read, step.Part, clock);
+                    if (step.Mixes)
+                    {
+                        var mask = Draw(step.Part, step.Mask, step.Strength, read, clock);
+                        if (step.Mask is not null) masks.Add(mask);
+                        made = Mix(now, made, mask);
+                    }
+                    Everywhere |= step.Mask is null;
+                    now = made;
+                }
+            }
+            return now;
+        }
+
+        private Pad Through(Pad read, GradeDocument part, long clock)
         {
             var line = $"[{read.Take()}]null";
             foreach (var stage in plan.StagesOf(part)) line = plan.Table(graph, line, $"mask{name}t{tables++}", stage, clock, count, files, open);
             return Add(line);
         }
 
-        internal Pad Mix(Pad below, Pad made, Mask mask) => Add($"[{below.Take()}][{made.Take()}][{Add($"[{mask.Picture.Take()}]{Grey}" +
+        private Pad Mix(Pad below, Pad made, Mask mask) => Add($"[{below.Take()}][{made.Take()}][{Add($"[{mask.Picture.Take()}]{Grey}" +
             (format == "gbrp16le" ? "" : $",format={format}")).Take()}]maskedmerge,settb=1/{Fps}");
 
         // The mask in the three planes of a picture in RGB. «format» would pass by a matrix and round.
@@ -293,7 +295,7 @@ internal sealed partial record SequenceRenderPlan
 
         /// <summary>Where some mask is more than nothing, as a mask of the picture with the marks of the original. A sample of colour belongs to four of brightness: it counts
         /// when one of them does.</summary>
-        internal Pad Touched(IReadOnlyList<Mask> masks, SourceColor marks)
+        internal Pad Touched(SourceColor marks)
         {
             var all = masks.Select(mask => masks.Count == 1 || mask.Every ? mask : new Mask(Add($"[{mask.Picture.Take()}]fps={Fps}:start_time=0,tpad=stop={count}:stop_mode=clone,trim=end_frame={count},settb=1/{Fps}"), true))
                 .Aggregate((one, two) => Blend(one, "lighten", two));

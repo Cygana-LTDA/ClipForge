@@ -1,0 +1,210 @@
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using ClipForge.Color;
+using ClipForge.Core.Color;
+
+namespace ClipForge.Core.Tests.Color;
+
+/// <summary>The program the vertical ad asks for colour (docs/index.html#cor-anuncio), by its command line and without a process.</summary>
+public sealed class ColorProgramTests : IDisposable
+{
+    private readonly string folder = Directory.CreateTempSubdirectory("clipforge-cor-").FullName;
+
+    public void Dispose() => Directory.Delete(folder, recursive: true);
+
+    private static (int Code, string Error, JsonElement Answer) Run(string input, params string[] args)
+    {
+        var (output, error) = (new StringWriter(), new StringWriter());
+        var code = ColorCommands.Run(args, new StringReader(input), output, error);
+        return (code, error.ToString(), code == 0 ? JsonDocument.Parse(output.ToString()).RootElement : default);
+    }
+
+    private JsonElement Tables(string grade, params string[] more)
+    {
+        var (code, error, answer) = Run(grade, ["tables", "-", "--out", folder, .. more]);
+        Assert.True(code == 0, error);
+        return answer;
+    }
+
+    private static string Grade(string layers) => $$"""{"version":1,"mathVersion":1,"layers":[{{layers}}]}""";
+
+    private const string Light = """{"id":"luz","type":"adjust","values":{"exposure":0.4,"saturation":1.2}}""";
+    private const string Rising = """{"id":"sobe","type":"adjust","keys":{"exposure":[{"frame":10,"value":0},{"frame":14,"value":1}]}}""";
+
+    [Fact]
+    public void Capabilities_are_those_of_the_core()
+    {
+        var (code, _, answer) = Run("", "capabilities");
+        Assert.Equal((0, ColorCommands.Version), (code, answer.GetProperty("version").GetInt32()));
+        Assert.Equal(Grading.Contract, answer.GetProperty("grade").GetProperty("contract").GetString());
+    }
+
+    [Theory]
+    [InlineData("""{"version":1,"mathVersion":1,"layers":[{"id":"a","type":"adjust","values":{"exposure":99}}]}""", "exposure")]
+    [InlineData("""{"version":1,"mathVersion":9,"layers":[]}""", "versão 9")]
+    [InlineData("nada", "clipforge.grade")]
+    [InlineData("""{"version":1,"mathVersion":1,"layers":[],"halation":{}}""", "não desenha halo (halation). Tire")]
+    [InlineData("""{"version":1,"mathVersion":1,"layers":[],"halation":{"enabled":false},"grain":{"enabled":true}}""", "não desenha grão de filme (grain). Tire")]
+    [InlineData("""{"version":1,"mathVersion":1,"layers":[{"id":"rosto","type":"adjust","mask":{"parts":[{"id":"cor","type":"range"}]}}]}""", "não desenha máscara (mask), e a camada rosto")]
+    public void A_wrong_grade_is_refused_in_portuguese(string grade, string says)
+    {
+        var (code, error, _) = Run(grade, "validate", "-");
+        Assert.Equal(ColorCommands.Refused, code);
+        Assert.Contains(says, error);
+    }
+
+    [Fact]
+    public void An_effect_or_a_mask_that_is_switched_off_passes()
+    {
+        var (code, error, _) = Run($$$"""{"version":1,"mathVersion":1,"layers":[{{{Light}}},{"id":"rosto","type":"adjust","enabled":false,"mask":{"parts":[{"id":"cor","type":"range"}]}}],"halation":{"enabled":false},"grain":{"enabled":false}}""", "validate", "-");
+        Assert.True(code == ColorCommands.Ok, error);
+    }
+
+    [Theory]
+    [InlineData("Uso:")]
+    [InlineData("Uso:", "inventado")]
+    [InlineData("--out", "tables", "-")]
+    [InlineData("--part tudo", "tables", "-", "--out", "x", "--part", "tudo")]
+    [InlineData("número inteiro", "tables", "-", "--out", "x", "--frame", "-1")]
+    [InlineData("Opção desconhecida", "tables", "-", "--out", "x", "--rapido")]
+    public void A_wrong_command_says_what_to_write(string says, params string[] args)
+    {
+        var (code, error, _) = Run(Grade(Light), args);
+        Assert.Equal(ColorCommands.Refused, code);
+        Assert.Contains(says, error);
+    }
+
+    [Fact]
+    public void A_file_that_is_not_there_is_a_failure_and_not_a_refusal() =>
+        Assert.Equal(ColorCommands.Failed, Run("", "validate", Path.Combine(folder, "nada.json")).Code);
+
+    [Fact]
+    public void A_still_grade_is_the_table_of_the_core_and_is_written_once()
+    {
+        var stage = Assert.Single(Tables(Grade(Light)).GetProperty("stages").EnumerateArray());
+        var path = Path.Combine(folder, stage.GetProperty("file").GetString()!);
+        var expected = new StringWriter();
+        GradeTable.Bake(Grading.Read(Grade(Light)), GradeTable.DefaultSize).WriteCube(expected);
+        Assert.Equal(expected.ToString(), File.ReadAllText(path));
+        Assert.Equal(0, stage.GetProperty("tables").GetInt32());
+
+        var written = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(path, written);
+        Tables(Grade(Light));
+        Assert.Equal(written, File.GetLastWriteTimeUtc(path));
+        Assert.Single(Directory.GetFiles(folder));
+    }
+
+    [Fact]
+    public void Nothing_to_change_needs_no_table()
+    {
+        Assert.Empty(Tables(Grade("""{"id":"a","type":"adjust"}""")).GetProperty("stages").EnumerateArray());
+        // Neutral numbers under a blend still draw.
+        Assert.Single(Tables(Grade("""{"id":"a","type":"adjust","blend":"multiply"}""")).GetProperty("stages").EnumerateArray());
+    }
+
+    [Fact]
+    public void A_moving_grade_has_one_table_for_each_frame_where_the_colour_changes()
+    {
+        var later = Assert.Single(Tables(Grade(Rising), "--frames", "0:40", "--later").GetProperty("stages").EnumerateArray());
+        Assert.False(later.GetProperty("ready").GetBoolean());
+        Assert.Empty(Directory.GetFiles(folder));
+
+        var stage = Assert.Single(Tables(Grade(Rising), "--frames", "0:40").GetProperty("stages").EnumerateArray());
+        Assert.Equal(later.GetProperty("file").GetString(), stage.GetProperty("file").GetString());
+        // The first frame, and then 11, 12, 13 and 14: the table of a pause is not repeated.
+        Assert.Equal((5, 36, 216), (stage.GetProperty("tables").GetInt32(), stage.GetProperty("size").GetInt32(), stage.GetProperty("side").GetInt32()));
+        Assert.Equal("if(lt(N,1),N+0,N+10)", stage.GetProperty("times").GetString());
+
+        var values = MemoryMarshal.Cast<byte, float>(File.ReadAllBytes(Path.Combine(folder, stage.GetProperty("file").GetString()!)));
+        const int points = 36 * 36 * 36;
+        Assert.Equal(5 * 3 * points, values.Length);
+        var last = GradeTable.Bake(Grading.At(Grading.Read(Grade(Rising)), 14), 36).Values.Span;
+        foreach (var point in new[] { 1, 777, points / 2, points - 1 })
+            Assert.Equal((last[3 * point + 1], last[3 * point + 2], last[3 * point]),
+                (values[12 * points + point], values[13 * points + point], values[14 * points + point]));
+    }
+
+    [Fact]
+    public void One_frame_of_a_moving_grade_is_a_still_table() =>
+        Assert.Equal(0, Assert.Single(Tables(Grade(Rising), "--frame", "12").GetProperty("stages").EnumerateArray()).GetProperty("tables").GetInt32());
+
+    [Fact]
+    public void The_conversion_can_be_asked_for_alone()
+    {
+        var (luts, entry) = Swap();
+        var answer = Tables(Grade($"{entry},{Light}"), "--part", "conversion", "--luts", luts);
+        Assert.Equal(Grading.Signature(Grading.Read(Grade(entry))), answer.GetProperty("signature").GetString());
+        var made = Through(answer, new(.2, .4, .7));
+        Assert.Equal((.7, .4, .2), (Math.Round(made.R, 4), Math.Round(made.G, 4), Math.Round(made.B, 4)));
+    }
+
+    [Fact]
+    public void The_whole_grade_is_the_look_over_the_conversion()
+    {
+        var (luts, entry) = Swap();
+        var whole = Through(Tables(Grade($"{entry},{Light}"), "--part", "all", "--luts", luts), new(.2, .4, .7));
+        var halves = GradeTable.Bake(Grading.Read(Grade(Light))).Sample(new(.7, .4, .2));
+        Assert.InRange(Math.Abs(whole.R - halves.R) + Math.Abs(whole.G - halves.G) + Math.Abs(whole.B - halves.B), 0, .004);
+    }
+
+    [Fact]
+    public void The_look_alone_is_the_grade_without_the_conversion()
+    {
+        var (luts, entry) = Swap();
+        var answer = Tables(Grade($"{entry},{Light}"), "--part", "look", "--luts", luts);
+        // The conversion of the whole grade is said all the same: whoever draws the look has to know that it was made below.
+        var conversion = answer.GetProperty("conversion");
+        Assert.Equal(("lut", "hlg", false), (conversion.GetProperty("type").GetString(), conversion.GetProperty("expects").GetString(), conversion.GetProperty("fromLog").GetBoolean()));
+        var alone = Tables(Grade(Light));
+        Assert.Equal(alone.GetProperty("signature").GetString(), answer.GetProperty("signature").GetString());
+        Assert.Equal(alone.GetProperty("stages").GetRawText(), answer.GetProperty("stages").GetRawText());
+    }
+
+    private Rgb Through(JsonElement answer, Rgb now)
+    {
+        foreach (var stage in answer.GetProperty("stages").EnumerateArray())
+            now = CubeLut.Read(File.ReadAllBytes(Path.Combine(folder, stage.GetProperty("file").GetString()!))).Sample(now);
+        return now;
+    }
+
+    /// <summary>A technical table that swaps red and blue: easy to see, and it takes no time.</summary>
+    private (string Luts, string Layer) Swap()
+    {
+        var cube = Encoding.ASCII.GetBytes("LUT_3D_SIZE 2\n0 0 0\n0 0 1\n0 1 0\n0 1 1\n1 0 0\n1 0 1\n1 1 0\n1 1 1\n");
+        var luts = Directory.CreateDirectory(Path.Combine(folder, "luts")).FullName;
+        File.WriteAllBytes(Path.Combine(luts, "troca.cube"), cube);
+        return (luts, $$"""{"id":"entrada","type":"lut","options":{"table":"{{Convert.ToHexStringLower(SHA256.HashData(cube))}}","role":"technical","expects":"hlg","produces":"bt709"} }""");
+    }
+
+    [Fact]
+    public void A_table_that_is_not_in_the_folder_says_so()
+    {
+        var grade = Grade($$"""{"id":"filme","type":"lut","options":{"table":"{{new string('a', 64)}}","role":"creative"} }""");
+        var (code, error, _) = Run(grade, "tables", "-", "--out", folder);
+        Assert.Equal(ColorCommands.Refused, code);
+        Assert.Contains("filme", error);
+    }
+
+    [Fact]
+    public void Two_shots_come_back_with_numbers_and_never_with_a_grade()
+    {
+        string Shot(string name, double gain)
+        {
+            var bytes = new byte[3 * 64 * 64];
+            for (var index = 0; index < bytes.Length; index++) bytes[index] = (byte)(gain * (30 + 160 * (index / 3 % 64) / 64));
+            var path = Path.Combine(folder, name);
+            File.WriteAllBytes(path, bytes);
+            return $$"""{"frames":{{JsonSerializer.Serialize(path)}},"width":64,"height":64}""";
+        }
+        var (code, error, answer) = Run($$"""{"reference":{{Shot("a.rgb", 1)}},"shot":{{Shot("b.rgb", .7)}} }""", "match", "-");
+        Assert.True(code == 0, error);
+        Assert.True(answer.GetProperty("comparable").GetBoolean());
+        Assert.True(answer.GetProperty("after").GetDouble() < answer.GetProperty("before").GetDouble());
+        Assert.Contains(answer.GetProperty("proposal").GetProperty("controls").EnumerateArray(), control => control.GetProperty("name").GetString() == "exposure" && control.GetProperty("value").GetDouble() > 0);
+
+        Assert.Equal(ColorCommands.Refused, Run($$"""{"reference":{{Shot("a.rgb", 1)}},"shot":{{Shot("b.rgb", .7)}},"apply":true}""", "match", "-").Code);
+    }
+}

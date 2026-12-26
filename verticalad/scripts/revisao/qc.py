@@ -10,9 +10,14 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import adcolor  # noqa: E402
 
 # ------------------------------------------------------------------ rhythm
 
@@ -267,9 +272,9 @@ def flag_takes(stats: list[dict]) -> list[dict]:
     for s in cam:
         fl = []
         if len(cam) > 1 and abs(s["luma"] - ml) > LUMA_DEV:
-            fl.append(f"luma {s['luma'] - ml:+.0f} vs mediana")
+            fl.append(f"luma {s['luma'] - ml:+.0f} {AGAINST_MEDIAN}")
         if len(cam) > 1 and ms > 0 and abs(s["saturation"] - ms) / ms > SAT_DEV:
-            fl.append(f"saturação {100 * (s['saturation'] - ms) / ms:+.0f}% vs mediana")
+            fl.append(f"saturação {100 * (s['saturation'] - ms) / ms:+.0f}% {AGAINST_MEDIAN}")
         if s["blacks"] > BLACK_MAX:
             fl.append(f"pretos estourados {s['blacks']:.1f}%")
         if s["whites"] > WHITE_MAX:
@@ -277,9 +282,54 @@ def flag_takes(stats: list[dict]) -> list[dict]:
         if len(wb) > 1 and s.get("whiteRG") is not None:
             d = max(abs(s["whiteRG"] - mrg), abs(s["whiteBG"] - mbg))
             if d > WB_DEV:
-                fl.append(f"branco R-G {s['whiteRG'] - mrg:+.0f} / B-G {s['whiteBG'] - mbg:+.0f} vs mediana")
+                fl.append(f"branco R-G {s['whiteRG'] - mrg:+.0f} / B-G {s['whiteBG'] - mbg:+.0f} {AGAINST_MEDIAN}")
         s["flags"] = fl
     return stats
+
+
+MATCH_FRAMES = 9           # of a take, for the comparison (ShotMeasure.AdvisedFrames in Core)
+AGAINST_MEDIAN = "vs mediana"
+
+
+def match_takes(video: Path, takes: list[dict], fps: int, stats: list[dict]) -> None:
+    """Adds `match` to every take whose colour differs from the others: the numbers of an `adjust` layer that would bring it closer to the
+    take nearest to the median. A suggestion to read: nothing here is written in the edit."""
+    cam = [s for s in stats if s.get("kind") != SCREEN]
+    odd = [s for s in cam if any(AGAINST_MEDIAN in f for f in s["flags"])]
+    if not odd:
+        return
+    ml, ms = (float(np.median([s[key] for s in cam])) for key in ("luma", "saturation"))
+    reference = min(cam, key=lambda s: (s in odd, abs(s["luma"] - ml) / LUMA_DEV + abs(s["saturation"] - ms) / max(ms, 1e-6) / SAT_DEV))
+    per = take_frames(takes, fps)
+
+    def frames(take_id: str) -> np.ndarray:
+        found = per[take_id]
+        return decode_frames(video, sorted({found[round(i * (len(found) - 1) / (MATCH_FRAMES - 1))] for i in range(MATCH_FRAMES)}))
+
+    model = None
+    for s in odd:
+        if s is reference:
+            continue
+        try:
+            model = frames(reference["id"]) if model is None else model
+            found = adcolor.match(model, frames(s["id"]))
+            s["match"] = {"reference": reference["id"], "comparable": bool(found["comparable"]),
+                          "controls": {c["name"]: round(float(c["value"]), 3) for c in found["proposal"]["controls"]},
+                          "before": round(float(found["before"]), 1), "after": round(float(found["after"]), 1),
+                          "notes": [str(n) for n in found["proposal"]["notes"]]}
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
+            s["match"] = {"reference": reference["id"], "error": str(e).splitlines()[0][:200] if str(e) else type(e).__name__}
+
+
+def match_text(found: dict) -> str:
+    """One sentence with the suggestion of match_takes, or with why there is none."""
+    if "error" in found:
+        return f"sem sugestão de ajuste: {found['error']}"
+    if not found["controls"]:
+        return f"comparado com {found['reference']}: " + (" ".join(found["notes"][-1:]) or "nada a propor")
+    numbers = ", ".join(f"{name} {value:g}" for name, value in found["controls"].items())
+    return (f"para aproximar de {found['reference']}, uma camada adjust com {numbers} (diferença de {found['before']:g} para {found['after']:g}); "
+            "é só sugestão, nada foi mudado")
 
 
 def color_report(video: Path, takes: list[dict], fps: int, source: str, kinds: dict[str, str] | None = None) -> dict:

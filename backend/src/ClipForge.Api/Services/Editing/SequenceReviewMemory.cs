@@ -28,6 +28,9 @@ internal static class SequenceReviewMemory
     /// <summary>The network that cuts the person out, in a turn of its own before FFmpeg: the row «matte» of job-resources.json, measured with the same program.</summary>
     private const double PersonMiB = 2714;
     internal const double PersonCpuPercent = 89;
+    // The halation keeps some seven pictures of 16 bits in each segment, also in the ones that are not being drawn yet; the grain, one plate and small change (1, 4 and
+    // 12 cuts, 26/12/2026).
+    private const double HaloMiB = 37, HaloMiBPerMegapixel = 28, GrainMiB = 40;
     // The light video of the colour preview: one input and one small encoder (167, 248 and 352 MiB in 1080p, 4K and 4K with 10 bits).
     private const double ColorSourceMiB = 140;
     private const double GraphicMiB = 30;                                   // always at the size of the screen
@@ -77,7 +80,9 @@ internal static class SequenceReviewMemory
         var held = still * holding.Length + holding.Sum(segment => document.Segments.Where(before => before.EndFrame == segment.StartFrame).Max(before => Graded(before, before.EndFrame - 1, before.EndFrame)));
         var broll = (document.Broll?.Items ?? []).Where(item => item.StartFrame < to && item.EndFrame > from)
             .Sum(item => PictureMiB + PictureMiBPerMegapixel * item.Asset.Media.Width * item.Asset.Media.Height / 1e6);
-        return BaseMiB + drawn + graded + held + broll + GraphicMiB * (document.Graphics?.Items ?? []).Count(item => item.StartFrame < to && item.EndFrame > from);
+        var grains = segments.Select(segment => SequenceEffects.Grain(document, document.Assembly?.Segments.FirstOrDefault(entry => entry.Input.Id == segment.Id))).OfType<GradeEffect>()
+            .Select(SequenceEffects.Identity).Distinct().Count();
+        return BaseMiB + drawn + graded + held + broll + GrainMiB * grains + GraphicMiB * (document.Graphics?.Items ?? []).Count(item => item.StartFrame < to && item.EndFrame > from);
 
         // The one of the segment and the one of the sequence, which go through the same RGB picture.
         GradeDocument[] Grades(SequenceSegment segment) => [.. new[] { finishes?.GetValueOrDefault(segment.Id)?.Grade, document.Assembly?.Grade }.OfType<GradeDocument>().Where(SequenceGrades.Acts)];
@@ -87,6 +92,7 @@ internal static class SequenceReviewMemory
         {
             var grades = Grades(segment);
             return grades.Length == 0 ? 0 : grades.Sum(grade => Masks(grade, end - first > 1)) + ConversionMiB * grades.Count(grade => GradeStages.Size(grade) == GradeTable.MaxSize) +
+                grades.Count(GradeEffects.Halates) * (HaloMiB + HaloMiBPerMegapixel * pixels) +
                 (Animated(segment, first, end) ? grades.Count(Grading.IsAnimated) * (MovingGradeMiB + MovingGradeMiBPerMegapixel * pixels) : GradedMiBPerMegapixel * pixels);
         }
 
