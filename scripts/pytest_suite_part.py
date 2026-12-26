@@ -73,6 +73,21 @@ def pytest_runtest_logreport(report):
         _facts["skipped"] = True
     if report.failed:
         _facts["failed"] = True
+        _facts.setdefault("error", _said(report))
+
+
+def _said(report) -> str:
+    """The message of a failure, without the code around it."""
+    crash = getattr(report.longrepr, "reprcrash", None)
+    return str(crash.message if crash else report.longrepr)[:2000]
+
+
+def pytest_collectreport(report):
+    """A file that does not load has no test that ends."""
+    if report.failed:
+        lines = [line for line in _said(report).splitlines() if line.strip()]
+        # of an import or syntax error pytest gives the whole trace as text: the error is the last line, marked «E»
+        _write(notLoaded=report.nodeid, error=next((line[1:].strip() for line in reversed(lines) if line.startswith("E ")), lines[-1] if lines else ""))
 
 
 def pytest_runtest_logfinish(nodeid):

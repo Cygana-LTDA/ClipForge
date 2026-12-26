@@ -174,4 +174,4 @@ def test_who_waits_leaves_the_queue_with_the_answer(desk, monkeypatch, capfd):
     thread.join()
     out = capfd.readouterr().out
     assert "rodou" not in out and "espero a resposta fora da fila" in out and "Também estavam na cópia: b.txt" in out
-    assert json.loads((run_tests.lock_dir() / run_tests.RUNS_LOG).read_text(encoding="utf-8"))["together"] == ["amostra"]
+    assert json.loads((run_tests.lock_dir() / run_tests.run_log.FILE).read_text(encoding="utf-8"))["together"] == ["amostra"]

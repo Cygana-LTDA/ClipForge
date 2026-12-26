@@ -1,0 +1,211 @@
+"""The log of the runs says why each one did not end clean (scripts/run_log.py). Every cause is provoked for real, in a
+temporary folder, and read back."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import changed_tests  # noqa: E402
+import run_log  # noqa: E402
+import run_tests  # noqa: E402
+from test_run_tests import _private_lock, git, own_root, script, wait_for, windows  # noqa: E402,F401
+from time_limit import Timed  # noqa: E402
+
+
+@pytest.fixture
+def ask(tmp_path, monkeypatch):
+    """ask(code of a test file, *options) -> the line of that run, as read back."""
+    own_root(tmp_path)
+    monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
+    monkeypatch.setattr(run_tests, "tools_identity", lambda *_: {})
+    monkeypatch.setattr(run_tests, "tree_state", lambda: ask.state)
+    monkeypatch.setattr(run_log, "where", lambda *_: {"folder": "x"})
+
+    def ask(code: str, *options: str) -> dict:
+        case = script(tmp_path, "test_x.py", code)
+        monkeypatch.setattr(run_tests, "SUITES", {"amostra": (run_tests.Step("pytest", str(case)),)})
+        ask.code = run_tests.main(["amostra", *options])
+        ask.line = run_log.read(run_tests.lock_dir())[-1]
+        return (ask.line.get("why") or {}).get("amostra")
+    ask.state = run_tests.TreeState("a", "d", "s")
+    return ask
+
+
+def test_a_test_that_fails_gives_its_name_and_the_first_line_of_the_error(ask, tmp_path, capfd):
+    why = ask(f"def test_a(): raise ValueError({str(tmp_path)!r} + ' sumiu\\noutra linha')\ndef test_b(): pass\n")
+    assert (why["cause"], why["code"], ask.code) == ("teste", 1, 1)
+    ((name, error),) = [(test["name"], test["error"]) for test in why["tests"]]
+    assert name.endswith("test_x.py::test_a") and error.startswith("ValueError: ") and error.endswith(" sumiu")
+    assert str(Path.home()) not in json.dumps(ask.line, ensure_ascii=False) and ask.line["cause"] == "teste"
+    output = run_tests.lock_dir() / why["output"]
+    assert "outra linha" in output.read_text(encoding="utf-8") and "outra linha" in capfd.readouterr().out     # both have it all
+    assert {"freeMiB", "beside"} <= set(ask.line["machine"]) and ask.line["where"] == {"folder": "x"}
+
+
+def test_a_clean_run_has_no_cause_and_leaves_no_output(ask):
+    assert ask("def test_a(): pass\n") is None and "cause" not in ask.line and ask.line["exit"] == 0
+    assert not list((run_tests.lock_dir() / run_log.OUTPUTS).iterdir()) and not list((run_tests.lock_dir() / run_log.OPEN).iterdir())
+
+
+def test_the_time_limit_is_a_cause_of_its_own(ask, monkeypatch):
+    monkeypatch.setattr(run_tests.time_limit, "LIMITS", dict.fromkeys(run_tests.time_limit.LIMITS, 0.1))
+    monkeypatch.setattr(run_tests.time_limit, "slowness", lambda *_: 1.0)
+    monkeypatch.setattr(run_tests, "time_alone", lambda step, args, slow, *_: slow)
+    why = ask("import time\ndef test_a(): time.sleep(.2)\n")
+    assert (why["cause"], why["code"]) == ("tempo", run_tests.TOO_SLOW) and "o limite é 0.1 s" in why["tests"][0]["error"]
+
+
+def test_a_file_that_does_not_load(ask):
+    why = ask("import nao_existe\ndef test_a(): pass\n")
+    assert why["cause"] == "compilacao" and why["tests"][0]["error"] == "ModuleNotFoundError: No module named 'nao_existe'"
+
+
+@windows
+def test_the_ram_ceiling(ask):
+    why = ask("def test_a(): bytearray(600 * 1024 * 1024)\n", "--ram-mib", "300")
+    assert why["cause"] == "memoria" and "MemoryError" in why["error"]
+
+
+def test_a_test_whose_time_ran_out(ask):
+    why = ask("import subprocess, sys\ndef test_a(): subprocess.run([sys.executable, '-c', 'import time; time.sleep(9)'], timeout=.05)\n")
+    assert why["cause"] == "prazo" and "timed out" in why["tests"][0]["error"]
+
+
+def test_a_filter_that_finds_nothing(ask):
+    why = ask("def test_a(): pass\n", "--", "-k", "nada")
+    assert (why["cause"], ask.code) == ("nada-rodou", run_tests.NO_TEST_FOUND)
+
+
+def test_what_dies_without_a_word_is_never_guessed(ask):
+    why = ask("import os\ndef test_a(): print('ultima palavra', flush=True); os._exit(3)\n", "--", "-s")
+    assert (why["cause"], why["code"]) == ("nao-identificada", 3) and why["error"].endswith("ultima palavra")
+
+
+def test_an_error_of_the_runner_and_a_cancelled_run(ask, monkeypatch):
+    def breaks(error):
+        def run_suite(*_, **__):
+            raise error
+        monkeypatch.setattr(run_tests, "run_suite", run_suite)
+    breaks(RuntimeError("quebrou"))
+    with pytest.raises(RuntimeError):
+        ask("")
+    line = run_log.read(run_tests.lock_dir())[-1]
+    assert (line["cause"], line["error"]) == ("rodador", "RuntimeError: quebrou")
+    breaks(KeyboardInterrupt())
+    assert ask("")["cause"] == "cancelado" and (ask.code, ask.line["suites"]) == (130, {"amostra": 130})
+
+
+def test_a_runner_that_was_killed_is_told_by_the_next_one(tmp_path):
+    code = """
+        import sys, time; sys.path.insert(0, sys.argv[1])
+        import run_log
+        from pathlib import Path
+        log = run_log.Log(Path(sys.argv[2]), Path.cwd(), {"asked": time.time(), "what": "x", "suites": {"core": 0}})
+        log.case("api").add("meio do caminho")
+        print("pronto", flush=True); time.sleep(60)
+    """
+    folder = tmp_path / "registro"
+    dead = subprocess.Popen([sys.executable, str(script(tmp_path, "d.py", code)), str(Path(run_log.__file__).parent), str(folder)], stdout=subprocess.PIPE)
+    try:
+        assert dead.stdout.readline().strip() == b"pronto"
+        beside = run_log.Log(folder, tmp_path, {"asked": 1.0, "what": "y"})
+        assert run_log.read(folder) == []                               # alive: nothing to tell
+    finally:
+        dead.kill()
+        dead.wait()
+    after = run_log.Log(folder, tmp_path, {"asked": 2.0, "what": "z"})
+    (line,) = run_log.read(folder)
+    assert (line["cause"], line["exit"], line["suites"]) == ("cancelado", 130, {"core": 0, "api": 130})
+    assert (folder / line["why"]["api"]["output"]).read_text(encoding="utf-8") == "meio do caminho"
+    for log in (beside, after):
+        log.end(0, suites={})
+    assert [line["what"] for line in run_log.read(folder)] == ["x", "y", "z"]
+
+
+def test_a_failure_that_does_not_come_back_over_the_same_tree_is_told_apart(ask, tmp_path):
+    comes_and_goes = f"from pathlib import Path\ndef test_a():\n  p = Path({str(tmp_path / 'ja')!r})\n  if not p.exists(): p.touch(); assert False\ndef test_b(): pass\n"
+    assert ask(comes_and_goes)["cause"] == "teste"
+    assert ask(comes_and_goes, "--", "-k", "test_a") is None            # only what failed, as the rules say
+    first, second = run_log.read(run_tests.lock_dir())
+    assert first["why"]["amostra"]["wentAway"] == second["id"]
+    (tmp_path / "ja").unlink()
+    assert ask(comes_and_goes)["cause"] == "teste"
+    ask.state = run_tests.TreeState("b", "d", "s")                      # repaired: another tree
+    ask(comes_and_goes)
+    assert "wentAway" not in run_log.read(run_tests.lock_dir())[-2]["why"]["amostra"]
+
+
+@pytest.mark.parametrize("kind, target, output, cause, says", [
+    ("dotnet", "a.csproj", "A.cs(3,1): error CS1002: ; expected [a.csproj]\nBuild FAILED", "compilacao", "error CS1002: ; expected [a.csproj]"),
+    ("npm", "build", "src/a.ts(1,1): error TS2304: Cannot find name 'x'.\nELIFECYCLE", "compilacao", "error TS2304: Cannot find name 'x'."),
+    ("npm", "lint:determinism", "a.ts: Math.random\n", "teste", None),
+    ("script", "run.ts", "golden a: ok (3 quadros)\ngolden b: FALHA golden: quadro 3\n", "teste", None),
+    ("dotnet", "a.csproj", "The active test run was aborted.", "nao-identificada", "The active test run was aborted."),
+])
+def test_what_the_output_of_each_tool_proves(tmp_path, kind, target, output, cause, says):
+    case = run_log.Case(tmp_path, tmp_path / "saida.txt")
+    case.add(output)
+    case.step_failed(kind, target)
+    why = case.why(1)
+    assert (why["cause"], why.get("error")) == (cause, says) and bool(why.get("tests")) is (cause == "teste")
+
+
+def test_an_older_line_only_tells_time_from_the_rest_and_a_cut_one_is_left_out(tmp_path):
+    old = {"asked": 1.0, "suites": {"api": 7}}
+    (tmp_path / run_log.FILE).write_text("\n".join(json.dumps(line) for line in (
+        old, {**old, "suites": {"api": 1}}, {**old, "suites": {"api": 0}}, {**old, "suites": {"api": 0}, "nothingRan": ["api"]})) + '\n{"asked": 2, "su', encoding="utf-8")
+    assert [line.get("cause") for line in run_log.read(tmp_path)] == ["tempo", "nao-identificada", None, "nada-rodou"]
+    assert run_log.read(tmp_path, since=1.5) == []
+
+
+def test_the_log_and_the_outputs_have_a_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_log, "FILE_BYTES", 300)
+    monkeypatch.setattr(run_log, "OUTPUT_BYTES", 1000)
+    monkeypatch.setattr(run_log, "OUTPUTS_BYTES", 2500)
+    for number in range(4):
+        log = run_log.Log(tmp_path, tmp_path, {"asked": float(number), "what": "x" * 200, "suites": {}})
+        log.case("api").add("começo" + "." * 5000 + "fim")
+        os.utime(log.cases["api"].output, (number, time.time() + number)) if number else None
+        log.end(1, suites={"api": 1})
+    assert [line["asked"] for line in run_log.read(tmp_path)][-1] == 3.0 and (tmp_path / "rodadas.old.jsonl").exists()
+    left = sorted((tmp_path / run_log.OUTPUTS).iterdir())
+    assert len(left) == 2 and all(1000 <= path.stat().st_size < 1100 for path in left)
+    assert left[-1].read_text(encoding="utf-8").startswith("começo") and left[-1].read_text(encoding="utf-8").endswith("fim")
+
+
+# --- whose test it is ---------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def branch(tmp_path_factory):
+    """A branch over a main that has old tests of each language."""
+    repo = tmp_path_factory.mktemp("ramo")
+    files = {"t/test_a.py": "def test_velho():\n    pass\n\n\n@mark\ndef test_mudado():\n    assert 1\n",
+             "t/a.test.ts": "test('velho', () => {\n  um();\n});\ntest('mudado', () => {\n  um();\n});\n",
+             "backend/tests/P/A.cs": "namespace N;\npublic class C\n{\n    [Fact]\n    public void Velho()\n    {\n        Um();\n    }\n\n    [Fact]\n    public void Mudado()\n    {\n        Um();\n    }\n}\n"}
+    for name, text in files.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text, encoding="utf-8")
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "x")
+    git(repo, "checkout", "-qb", "ramo")
+    (repo / "t/test_a.py").write_text(files["t/test_a.py"].replace("assert 1", "assert 2") + "\n\ndef test_novo():\n    pass\n", encoding="utf-8")
+    (repo / "t/a.test.ts").write_text(files["t/a.test.ts"][::-1].replace(";)(mu", ";)(siod", 1)[::-1], encoding="utf-8")
+    (repo / "backend/tests/P/A.cs").write_text(files["backend/tests/P/A.cs"].replace("[Fact]\n    public void Mudado", "[Theory]\n    public void Mudado"), encoding="utf-8")
+    git(repo, "commit", "-qam", "y")
+    (repo / "t/test_b.py").write_text("def test_velho(): pass\n", encoding="utf-8")       # not even added
+    return repo
+
+
+@pytest.mark.parametrize("group, name, changed", [
+    ("t/test_a.py", "test_velho", False), ("t/test_a.py", "test_mudado", True), ("t/test_a.py", "test_novo", True), ("t/test_b.py", "test_velho", True),
+    ("t/a.test.ts", "velho", False), ("t/a.test.ts", "mudado", True), ("N.C", "Velho", False), ("N.C", "Mudado", True), ("N.C", "Sumido", None)])
+def test_only_the_test_that_the_branch_made_or_changed_is_of_the_branch(branch, group, name, changed):
+    assert changed_tests.changed_here(Timed(group, name), branch) is changed

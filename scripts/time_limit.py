@@ -50,6 +50,7 @@ class Timed:
     kind: str = LOGIC
     skipped: set[str] = field(default_factory=set)      # cases
     failed: bool = False
+    error: str = ""                                     # what it said when it failed, whole
 
     @property
     def test(self) -> str:
@@ -251,6 +252,7 @@ def read_pytest(path: Path) -> list[Timed]:
         shared = event.get("shared", 0.0) + (event.get("sharedHere", 0.0) if group in existing() else 0.0)
         test.cases[bracket + case] = test.cases.get(bracket + case, 0.0) + max(0.0, event["seconds"] - shared)
         test.failed |= bool(event.get("failed"))
+        test.error = test.error or event.get("error", "")
         if event.get("skipped"):
             test.skipped.add(bracket + case)
         test.kind = RENDER if event.get("render") else PROCESS if event.get("process") or test.kind == PROCESS else test.kind
@@ -303,7 +305,9 @@ def read_trx(path: Path, twice: bool = False) -> list[Timed]:
             passes.setdefault(one.test, []).append((item.get("startTime", ""), case, seconds))
             if item.get("outcome") == "NotExecuted":
                 test.skipped.add(case)
-            test.failed |= item.get("outcome", "Passed") not in ("Passed", "NotExecuted")
+            if item.get("outcome", "Passed") not in ("Passed", "NotExecuted"):
+                test.failed = True
+                test.error = test.error or next((said.text or "" for said in item.iter() if said.tag.endswith("}Message")), "")
     for name, test in tests.items() if twice else ():
         test.cases = warm_seconds(passes[name])
     return list(tests.values())
@@ -369,9 +373,14 @@ def read_node(path: Path, root: Path) -> list[Timed]:
         test = found.setdefault((group, " > ".join(event["path"])), Timed(group, " > ".join(event["path"])))
         test.cases[""] = test.cases.get("", 0.0) + event["seconds"]
         test.failed |= bool(event.get("failed"))
+        test.error = test.error or event.get("error", "")
         if event.get("skipped"):
             test.skipped.add("")
     inside = {key for key in found if any((key[0], " > ".join(key[1].split(" > ")[:n])) in found for n in range(1, key[1].count(" > ") + 1))}
+    for group, name in inside:              # the outer one only says that one inside failed
+        outer = next(found[key] for n in range(1, name.count(" > ") + 1) if (key := (group, " > ".join(name.split(" > ")[:n]))) in found)
+        if (said := found[group, name].error) and re.match(r"\d+ subtests? failed", outer.error):
+            outer.error = f"{name.removeprefix(outer.name + ' > ')}: {said}"
     return [test for key, test in found.items() if key not in inside]
 
 
