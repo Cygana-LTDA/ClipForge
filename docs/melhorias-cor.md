@@ -43,11 +43,11 @@ A coluna do meio é o item de `docs/pendencias.md`. A última traz nomes de clas
 | S3 | 193 | `halation` e `mask` entram na placa; `grain`, no quadro composto, antes das legendas. | `adcolor.py`, `build.py`, `ClipForge.Color` |
 | S4 | 194 | Levar `GradeSources.Detect` ao programa de cor e mostrar o aviso no build e na prancha. | `ClipForge.Color`, `adcolor.py` |
 | S5 | 195 | Trocar `format=rgb24` por uma passagem em 16 bits, como a placa. Muda a chave dos recortes guardados. | `matte.py` |
-| S6 | 196 | Ler a tabela de 129 pontos uma vez por vídeo, e não por trecho. | `SequenceRenderPlan`, `SequenceGrade` |
+| S6 | 196 | Ler a tabela de 129 pontos uma vez por vídeo, e não por trecho. | `GradeGraph`, `GradeMemory` |
 | S7 | 197 | Abrir cada trecho só na sua hora, junto com o item 157. | `SequenceRenderPlan`, `SequenceReviewMemory` |
 | S8 | 198 | Medir o excesso de contraste. Avisar quando a marca muda muito entre os quadros e quando um canal passa da referência em mais de 2%. Sugerir as peles pelo detector de rosto que já existe. | `AutoColor`, `ColorMatch`, `SequenceColorMeasure` |
 | S9 | 199 | Tabela de 129 pontos para `split-toning`, `teal-orange` e curva quase vertical, só se aparecer em vídeo real. | `GradeStages` |
-| S10 | 200 | Imagem de 16 bits para a tela. O corte acima do código 940 pede outra leitura do original: só com uma gravação que o mostre. | `SequenceColorPreview`, `sequenceColorStage.ts` |
+| S10 | 200 | Imagem de 16 bits para a tela. O corte acima do código 940 pede outra leitura do original: só com uma gravação que o mostre. | `ColorFrames`, `sequenceColorStage.ts` |
 | S12 | 202 | Ler o andamento do FFmpeg no caminho de uma rodada só. `ExportPiecesAsync` já informa o dele. | `SequenceReviewRenderer` |
 | S15 | 219 | Recusa com código e dados em vez de frase; a tela escreve o texto, e `sequenceColorWords.ts` deixa de procurar por expressão regular. Número com vírgula nas mensagens que usam `FormattableString.Invariant`. | `Grading`, `ColorWarperLayer`, `SequenceFinishing.Range`, `ColorTables`, `sequenceColorWords.ts` |
 | S16 | 216 | Hoje `GradeGamut.Push` só entra com fator acima de 1. Limitar o croma também quando `hueHue` muda o matiz com fator 1. A regra do `mathVersion` vale. | `AdjustLayer.Intensity` |
