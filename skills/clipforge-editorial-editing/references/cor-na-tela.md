@@ -72,7 +72,7 @@ Em **Ajuste → Acabamento de filme**, no trecho ou na sequência inteira. São 
 
 - **Halo** é um brilho avermelhado em volta das luzes fortes. O do trecho e o da sequência se somam.
 - **Grão** é a textura do filme. Só vale um: o do trecho toma o lugar do da sequência, e **Este trecho sempre sem grão** tira os dois.
-- A prévia ao vivo não mostra nenhum dos dois. Use **Ver como sai no vídeo** e, para o grão, **Tamanho real**.
+- A prévia ao vivo não mostra nenhum dos dois, nem parada nem em movimento, e a tela avisa. Pause e use **Ver como sai no vídeo**; para o grão, **Tamanho real**.
 - O grão aumenta o arquivo. Leia o aviso ao usuário antes de gravar; em **Prévia e QC**, **Exportação MP4** mostra o tempo e o tamanho previstos.
 - Se a cor for recusada com o halo ligado, uma camada lê a imagem original depois de uma correção. Desmarque **Ler a imagem original** nela ou desligue o halo.
 - Um estilo salvo leva os dois junto, e pode ter só eles.
@@ -90,7 +90,8 @@ O losango ao lado do controle cria o primeiro quadro-chave. Vá a outro quadro e
 | Uma camada marcada como **recusada** | **Ir para a camada** mostra qual é. Uma LUT técnica não aceita mistura, imagem original, força nem máscara |
 | Refinando a cor… | A imagem já serve para escolher; a conversão exata chega em um instante |
 | Sem prévia ao vivo | O computador ou o navegador está sem WebGL2. A cor continua certa, feita pelo servidor, só que mais devagar |
-| Em movimento, a camada não aparece | A máscara dela muda a cada quadro. Pause para ver, ou gere a prévia do trecho |
+| Em movimento, o halo, o grão ou uma camada não aparece | A prévia ao vivo não desenha halo nem grão, nem, com o vídeo andando, a camada cuja máscara muda a cada quadro. Pause e use **Ver como sai no vídeo**, ou gere a prévia do trecho |
+| O painel pergunta antes de gravar, pôr no lote ou fechar | Há proposta sem aceitar, medida em curso ou rosto sendo seguido, e isso fica de fora. Leia ao usuário e espere a resposta |
 | Falta recortar a pessoa | **Recortar a pessoa**, na máscara da camada |
 | É mais curto que a animação da cor | A cópia para esse trecho não cabe. Copie uma cor parada ou ajuste as chaves |
 
