@@ -76,6 +76,18 @@ public sealed class SequenceGradeTests : IDisposable
         Assert.Equal(64, SequenceGrades.Size(new(1, 1, [new("base", "adjust", Curves: hue, Keys: new Dictionary<string, FinishKey[]> { ["exposure"] = [new(0, 0), new(10, .3)] })])));
     }
 
+    /// <summary>The screen writes one key when the first is put. It moves nothing, so the table is still, and is the one of the same number without keys.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task AKeyThatMovesNothingIsDrawnAsItsValue(int keys)
+    {
+        var files = new List<GradeFile>();
+        Compile(Document(Moving([.. Enumerable.Range(0, keys).Select(index => new FinishKey(10 * index, .5))])), new("bt709", "tv"), files);
+        await SequenceGrades.WriteAsync(files, root, null, default);
+        Assert.Equal(GradeTable.Bake(Still(.5)).ToCube(), await File.ReadAllTextAsync(Assert.Single(Directory.GetFiles(root))));
+    }
+
     [Fact]
     public async Task ATableIsKeptByItsContentAndMadeAgainWhenTheFileIsNotTheOne()
     {
