@@ -36,7 +36,7 @@ KEEP = 5                        # the reservation goes down only when the high p
 MARGIN = 1.10
 LIMIT = 1.5                     # times the row, or what the job calculated: above it, somebody has to look at the row
 MIN_S = 1.0                     # a turn shorter than this had nothing to do, or ended between two samples
-EVERY_S = 0.25
+EVERY_S = 0.5                   # a sample beside a real FFmpeg takes about 4 ms of CPU (25/12/2026): under 1% of one core
 LOCK_S = 1.0                    # for the lock of the file; after it, the measure is lost and the job goes on
 
 
