@@ -291,13 +291,17 @@ MATCH_FRAMES = 9           # of a take, for the comparison (ShotMeasure.AdvisedF
 AGAINST_MEDIAN = "vs mediana"
 
 
-def match_takes(video: Path, takes: list[dict], fps: int, stats: list[dict]) -> None:
+def match_takes(video: Path, takes: list[dict], fps: int, stats: list[dict]) -> str | None:
     """Adds `match` to every take whose colour differs from the others: the numbers of an `adjust` layer that would bring it closer to the
-    take nearest to the median. A suggestion to read: nothing here is written in the edit."""
+    take nearest to the median. A suggestion to read: nothing here is written in the edit. When the machine has no colour program yet, it is not made
+    here: nothing is compared, and the answer is the one line that says so."""
     cam = [s for s in stats if s.get("kind") != SCREEN]
     odd = [s for s in cam if any(AGAINST_MEDIAN in f for f in s["flags"])]
     if not odd:
-        return
+        return None
+    if not adcolor.is_made():
+        return (f"cor dos trechos {', '.join(s['id'] for s in odd)}: sem sugestão de ajuste, porque o programa de cor ainda não está pronto nesta máquina "
+                "e a revisão não o prepara")
     ml, ms = (float(np.median([s[key] for s in cam])) for key in ("luma", "saturation"))
     reference = min(cam, key=lambda s: (s in odd, abs(s["luma"] - ml) / LUMA_DEV + abs(s["saturation"] - ms) / max(ms, 1e-6) / SAT_DEV))
     per = take_frames(takes, fps)
@@ -319,6 +323,7 @@ def match_takes(video: Path, takes: list[dict], fps: int, stats: list[dict]) -> 
                           "notes": [str(n) for n in found["proposal"]["notes"]]}
         except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
             s["match"] = {"reference": reference["id"], "error": str(e).splitlines()[0][:200] if str(e) else type(e).__name__}
+    return None
 
 
 def match_text(found: dict) -> str:

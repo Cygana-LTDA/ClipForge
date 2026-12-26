@@ -74,6 +74,22 @@ def _dotnet() -> str:
     return found
 
 
+def _made() -> tuple[Path, str]:
+    ident = source_id()
+    return PROGRAM_DIR / ident / PROGRAM_NAME, ident
+
+
+def is_made() -> bool:
+    """False when the next question would make the program first, which takes a minute and the SDK. For who can go on without the answer: a review
+    of an old ad does not prepare a machine."""
+    if os.environ.get(PROGRAM_ENV):
+        return True                              # nothing is made with it, and program() says when it points to nothing
+    try:
+        return _made()[0].is_file()
+    except (OSError, RuntimeError):
+        return False
+
+
 @functools.lru_cache(maxsize=1)
 def program() -> tuple[Path, str]:
     """(the program, its identity). Made from the C# of this checkout the first time, with nothing downloaded, and kept for the machine."""
@@ -84,8 +100,7 @@ def program() -> tuple[Path, str]:
         # The formulas are in the Core, next to it.
         parts = [path, *([core] if (core := path.with_name("ClipForge.Core.dll")).is_file() and core != path else [])]
         return path, hashlib.sha256(b"".join(p.read_bytes() for p in parts)).hexdigest()[:32]
-    ident = source_id()
-    path = PROGRAM_DIR / ident / PROGRAM_NAME
+    path, ident = _made()
     if not path.is_file():
         _make_program(ident)
     return path, ident

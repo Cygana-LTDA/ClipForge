@@ -86,6 +86,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from fractions import Fraction
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
@@ -1736,6 +1737,25 @@ def colour_key(ed: adlib.Edit):
     return [*said, [drawn(i, k) for i, k in enumerate(ed.takes)]]
 
 
+# The digest of code_filters() when every base on disk was made. It is not a version: never write a new one here. Whoever changes a filter
+# leaves it as it is, the key of the base changes by itself and the old bases are made again.
+FILTERS_OF_ALWAYS = "49ac608e84c81bd6b86d6e911d2f00e92e5c20852a372a125152c3f475af1cd8"
+
+
+def code_filters() -> str:
+    """The filters of the base that are written in the code and that edit.json does not choose, as drawn for an invented take: the cut, the
+    sharpening, the zoom, the tone mapping, the redaction and the way of a plate into the concat."""
+    key = {"at": 0, "box": [10, 20, 300, 400]}
+    k = SimpleNamespace(frame=adlib.FRAME_DEFAULTS, zoom=1.1, video_freeze=True, redact=[{"mode": "blur", "keys": [key]}, {"mode": "fill", "keys": [key]}])
+    colour = adcolor.Colour("<under>", "<look>", moving=True)
+    drawn = [adlib.TONEMAP_HDR, redact_filter(k, 0, 30), LAYER_PLATE_VERSION, RAMP_PLATE_VERSION,
+             *(plate_join(SimpleNamespace(data={"grade": grade})) for grade in ("neutral", {"layers": []}))]
+    for version in (1, 2):
+        ed = SimpleNamespace(version=version, fps=30)
+        drawn += [_reframe_filters(ed, k, colour), _finish_filters(ed, k, colour)]
+    return hashlib.sha256(json.dumps(drawn, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
 def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageReceipt:
     """Receipt of base.mp4 and the take plates in <work> (stage_base; build.py --plan reads it too)."""
     lead_frames = int(round(ed.lead * ed.fps))
@@ -1751,7 +1771,9 @@ def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageRecei
                          ed, k, k.frames, 0)]) else [])
                      + ([{"front": front.identity()}] if (front := scene_mask.take_mask(ed, k)) else [])
                      + ([{"move": move}] if any(move := [m and m.filter() for m in scene_move.take_moves(ed, k, 0)]) else [])
-                     for k in ed.takes])
+                     for k in ed.takes],
+                    # only when a filter of the code is another one: until then every key stays as it was
+                    *([{"filters": filters}] if (filters := code_filters()) != FILTERS_OF_ALWAYS else []))
     outputs = [work / "base.mp4", *[work / f"v_{k.id}.mp4" for k in ed.takes]]
     return StageReceipt(work, "base", key, outputs + ([work / BASE_BLOCKS_MANIFEST] if blocks else []))
 

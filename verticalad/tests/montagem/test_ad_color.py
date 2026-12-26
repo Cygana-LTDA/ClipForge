@@ -643,6 +643,23 @@ def test_the_base_keeps_the_colour_of_the_plate(tmp_path, monkeypatch, fake_prog
     assert np.abs(levels(base) - levels(plate)).max() <= 1       # the 0.3 of x264, and its luck with the noise of the 8 bits
 
 
+@pytest.mark.parametrize("blocks", [False, True])
+def test_a_filter_changed_in_the_code_makes_the_bases_again(tmp_path, monkeypatch, blocks):
+    """What draws the base and is not in the edit: whoever changes it would be served the picture of before."""
+    assert build.code_filters() == build.FILTERS_OF_ALWAYS       # changed a filter? take this line out, and leave the number as it is
+    ed = ad(tmp_path, monkeypatch, {"preset": "neutral"})
+    def key():
+        return build.base_receipt(ed, tmp_path, blocks).key
+    before, finish = key(), build._finish_filters
+    with monkeypatch.context() as m:
+        m.setattr(build, "plate_join", lambda _: "setsar=1,format=yuv420p")
+        joined = key()
+    with monkeypatch.context() as m:
+        m.setattr(build, "_finish_filters", lambda *a: [f.replace("5:5:0.4", "5:5:0.5") for f in finish(*a)])
+        sharper = key()
+    assert len({before, joined, sharper}) == 3 and key() == before
+
+
 def test_an_ad_with_a_look_of_its_own_keeps_the_joint_it_had(tmp_path, monkeypatch):
     ed = ad(tmp_path, monkeypatch, {"preset": "neutral"})
     assert build.plate_join(ed) == "setsar=1"
