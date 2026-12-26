@@ -48,6 +48,7 @@ public sealed class GradeMaskTests
         Refused("só polygon tem points", """{"parts":[{"id":"j","type":"ellipse","points":[{"x":0,"y":0}]}]}""");
         Refused("lumaStart precisa ser menor", """{"parts":[{"id":"j","type":"range","values":{"lumaStart":0.8,"lumaEnd":0.2}}]}""");
         Refused("são o mesmo matiz", """{"parts":[{"id":"j","type":"range","values":{"hueStart":20,"hueEnd":20}}]}""");
+        Refused("são o mesmo matiz", """{"parts":[{"id":"j","type":"range","values":{"hueStart":360,"hueEnd":0}}]}""");
         Refused("unseen", """{"parts":[{"id":"j","type":"ellipse","unseen":[{"startFrame":9,"endFrame":3,"reason":"x"}]}]}""");
         Assert.Contains("não segue o contrato", Assert.Throws<ArgumentException>(() => Read("""{"shape":"ellipse"}""")).Message);
         var hdr = Grade(new GradeLayer("c", "hdr", Options: new Dictionary<string, string> { ["transfer"] = "hlg" }, Mask: new([Window("ellipse")])));

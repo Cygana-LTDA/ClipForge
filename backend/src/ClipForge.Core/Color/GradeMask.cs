@@ -132,7 +132,8 @@ public static class GradeMasks
         {
             foreach (var name in new[] { "saturation", "luma" })
                 if (Number(part, name + "Start") > Number(part, name + "End")) throw new ArgumentException($"{name}Start precisa ser menor ou igual a {name}End.");
-            if (Number(part, "hueStart") == Number(part, "hueEnd")) throw new ArgumentException("hueStart e hueEnd são o mesmo matiz. Abra a faixa, ou use de 0 a 360 para aceitar todos.");
+            // 0 and 360 are one hue. Only the way from 0 to 360 goes round and takes them all.
+            if (Number(part, "hueEnd") - Number(part, "hueStart") is 0 or -360) throw new ArgumentException("hueStart e hueEnd são o mesmo matiz. Abra a faixa, ou use de 0 a 360 para aceitar todos.");
         }
         if (part.Unseen is not { } gaps) return;
         if (!kind.IsWindow || gaps.Length > MaxKeys) throw new ArgumentException($"unseen é só das janelas que seguem um rosto, com até {MaxKeys} trechos.");
