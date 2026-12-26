@@ -1,3 +1,4 @@
+using System.Globalization;
 using static ClipForge.Core.Color.ProposalSolver;
 
 namespace ClipForge.Core.Color;
@@ -39,6 +40,8 @@ public static class ColorMatch
     /// <summary>How alike the framing of two shots is, -1 to 1: under the first the whole pictures show different things.</summary>
     private const double OtherFraming = .5, SameFraming = .9;
     private const double SameColour = .035;
+    /// <summary>Only for a proposal that would spoil the ends of the picture: it is the one control that bends the middle and leaves black and white in place.</summary>
+    private static readonly Knob Gamma = new("gamma", 1, .7, 1.4, .5, 2);
     /// <summary>A region that is still this different did not show the same thing.</summary>
     private const double NotTheSame = 7;
 
@@ -80,19 +83,25 @@ public static class ColorMatch
         // shirt), so it moves the white only a little.
         var onlySkin = !whole && used.All(region => region.Subject == MatchSubject.SamePerson);
         if (onlySkin) notes.Add("Só há pele marcada, então o branco muda pouco e a confiança é menor. Marque também algo branco, cinza ou uma parede que apareça nas duas tomadas.");
-        var knobs = Knobs(pairs, onlySkin);
         var pull = whole || onlySkin ? 2.5 : .7;
-        var values = Fit(knobs);
-        // The fewest controls that do the job are the easiest to read and to change. The one that brings least goes first.
-        while (knobs.Count > 0)
+        IReadOnlyList<Knob> knobs = [];
+        double[] values = [];
+        string? harm = null;
+        var given = 0d;
+        if (before >= Matched)
         {
-            var now = Total(knobs, values);
-            var (least, without, cost) = knobs.Select(knob => knobs.Where(other => other != knob).ToArray()).Select(rest => (rest, Fit(rest)))
-                .Select(option => (option.rest, option.Item2, Total(option.rest, option.Item2))).MinBy(option => option.Item3);
-            if (cost > now + LeastGain) break;
-            (knobs, values) = (least, without);
+            var free = Knobs(pairs, onlySkin);
+            (knobs, values) = Fewest(free, null);
+            var ends = new Ends(reference, shot);
+            if (ends.Past(knobs, values) > 0)
+            {
+                // Contrast turns around the middle of the scale, so less of it makes black grey. Mid-tones bring the regions closer and leave black where it is.
+                var (closest, broken) = (Total(knobs, values), ends.Harm(knobs, values));
+                (knobs, values) = Fewest([.. free.Append(Contrast).Append(Gamma).Distinct()], ends);
+                given = Total(knobs, values) - closest;
+                if (given > LeastGain) harm = broken;
+            }
         }
-        if (before < Matched) (knobs, values) = ([], []);
 
         var pixel = Through(knobs, values);
         var after = Total(knobs, values);
@@ -109,26 +118,85 @@ public static class ColorMatch
             notes.Add($"A região «{region.Name}» continua diferente. Confira se ela mostra a mesma coisa nas duas tomadas.");
         if (Math.Max(reference.Drift, shot.Drift) > .2) notes.Add("A luz muda bastante dentro de uma das tomadas. A proposta vale para a média dela.");
 
+        if (harm is not null)
+            notes.Add($"Para aproximar mais {(whole ? "a imagem" : "as marcas")}, {harm}. A proposta parou antes, e a diferença fica em {Tenth(after)}, e não em {Tenth(after - given)}. Confira as sombras e o fundo.");
         var stuck = knobs.Where((knob, i) => values[i] <= knob.Least || values[i] >= knob.Most).Any();
         if (stuck && !onlySkin) notes.Add("A diferença é maior do que esta proposta pode corrigir com cuidado. Ela foi só até o limite.");
         // What is left, and how much of the difference it still is: regions that ask for opposite things leave a good part of it.
         var confidence = (whole ? .1 + .5 * GradeSpaces.Smooth(OtherFraming, SameFraming, framing) : onlySkin ? .5 : pairs.Length > 1 ? .9 : .7)
-            * (1 - .6 * GradeSpaces.Smooth(1.5, NotTheSame, after)) * (1 - .5 * GradeSpaces.Smooth(.3, 1, after / Math.Max(before, 1e-9))) * (stuck && !onlySkin ? .5 : 1);
+            * (1 - .6 * GradeSpaces.Smooth(1.5, NotTheSame, after)) * (1 - .5 * GradeSpaces.Smooth(.3, 1, after / Math.Max(before, 1e-9))) * (stuck && !onlySkin ? .5 : 1) * (harm is null ? 1 : .6);
         return new(new([.. knobs.Select((knob, i) => new ProposedControl(knob.Name, values[i], Reason(knob, values[i]), Math.Round(confidence, 2)))], notes),
             Math.Round(before, 2), Math.Round(after, 2), results, true);
 
-        double[] Fit(IReadOnlyList<Knob> which) => Solve(which, pull, at => Errors(pairs, Through(which, at)));
+        double[] Fit(IReadOnlyList<Knob> which, Ends? ends) => Solve(which, pull, at => ends is null ? Errors(pairs, Through(which, at)) : [.. Errors(pairs, Through(which, at)), .. ends.Errors(which, at)]);
+        double Cost(IReadOnlyList<Knob> which, double[] at, Ends? ends) => Total(which, at) + (ends is null ? 0 : 100 * ends.Past(which, at));
+        // The fewest controls that do the job are the easiest to read and to change. The one that brings least goes first.
+        (IReadOnlyList<Knob> Knobs, double[] Values) Fewest(IReadOnlyList<Knob> which, Ends? ends)
+        {
+            var at = Fit(which, ends);
+            while (which.Count > 0)
+            {
+                var now = Cost(which, at, ends);
+                var (least, without, cost) = which.Select(knob => which.Where(other => other != knob).ToArray()).Select(rest => (rest, Fit(rest, ends)))
+                    .Select(option => (option.rest, option.Item2, Cost(option.rest, option.Item2, ends))).MinBy(option => option.Item3);
+                if (cost > now + LeastGain) break;
+                (which, at) = (least, without);
+            }
+            return (which, at);
+        }
         double Total(IReadOnlyList<Knob> which, double[] at) => Through(which, at) is var made ? pairs.Average(pair => Difference(pair, made)) : 0;
+    }
+
+    /// <summary>The ends of the whole shot, by its percentiles of light. Marks rarely hold the darkest and the brightest parts, so they cannot say that a proposal made
+    /// the blacks grey or cut the whites; a mean over the picture hardly notices either.</summary>
+    private sealed class Ends(ShotMeasure reference, ShotMeasure shot)
+    {
+        private static readonly double[] Percents = [1, 5, 99];
+        private const int Darks = 2;
+        /// <summary>How far past the reference an end may go, in coded light: about 5 levels of 255 in the darks, where a veil shows, and twice that in the brights.</summary>
+        private const double Dark = .02, Bright = .04;
+        private readonly double[] own = [.. Percents.Select(shot.Light.At)], theirs = [.. Percents.Select(reference.Light.At)];
+        // Framed otherwise, the dark of one picture may not be in the other: then light may move the ends, and only contrast and mid-tones are held.
+        private readonly bool alike = Framing(reference, shot, colour => colour) >= OtherFraming;
+
+        /// <summary>For each end, how much the controls take it past both the reference and where the shot already was: above it and, in the darks, below it.</summary>
+        private double[] Past(IReadOnlyList<Knob> knobs, double[] values, double part)
+        {
+            var made = Levels(knobs, values);
+            var light = Enumerable.Range(0, knobs.Count).Where(i => knobs[i] == Exposure).ToArray();
+            var from = alike ? own : Levels([.. light.Select(i => knobs[i])], [.. light.Select(i => values[i])]);
+            return [.. made.Select((level, i) => Math.Max(0, level - Math.Max(theirs[i], from[i]) - part * (i < Darks ? Dark : Bright))),
+                .. made.Take(Darks).Select((level, i) => Math.Max(0, Math.Min(theirs[i], from[i]) - part * Dark - level))];
+        }
+
+        private double[] Levels(IReadOnlyList<Knob> knobs, double[] values) => Through(knobs, values) is var pixel
+            ? [.. own.Select(level => GradeSpaces.Encode(GradeSpaces.Luminance(GradeSpaces.Decode(pixel(new(level, level, level))))))] : [];
+
+        public double Past(IReadOnlyList<Knob> knobs, double[] values) => Past(knobs, values, 1).Max();
+
+        /// <summary>For the search. It pushes back a little before the limit, so that it ends inside it.</summary>
+        public IEnumerable<double> Errors(IReadOnlyList<Knob> knobs, double[] values) => Past(knobs, values, .75).Select(over => 300 * over);
+
+        /// <summary>What these controls would do that the reference does not have.</summary>
+        public string Harm(IReadOnlyList<Knob> knobs, double[] values)
+        {
+            var past = Past(knobs, values, 1);
+            var worst = Array.IndexOf(past, past.Max());
+            return worst < Darks ? "os pretos ficariam mais claros que os da referência" : worst == Darks ? "as luzes estourariam mais que as da referência" : "as sombras ficariam mais fechadas que as da referência";
+        }
     }
 
     private static GradePixel Through(IReadOnlyList<Knob> knobs, double[] values) =>
         Pixel(knobs.Select((knob, i) => (knob.Name, values[i]))) is var pixel ? colour => pixel(colour).Clip() : null!;
+
+    private static string Tenth(double value) => value.ToString("F1", CultureInfo.GetCultureInfo("pt-BR"));
 
     private static string Reason(Knob knob, double value) => knob.Name switch
     {
         "exposure" => value > 0 ? "A tomada está mais escura que a de referência." : "A tomada está mais clara que a de referência.",
         "temperature" => value > 0 ? "A tomada está mais fria que a de referência." : "A tomada está mais quente que a de referência.",
         "tint" => value > 0 ? "A tomada está mais verde que a de referência." : "A tomada está mais magenta que a de referência.",
+        "gamma" => value > 1 ? "Os meios-tons da tomada estão mais escuros que os da referência, sem que os pretos e os brancos precisem mudar." : "Os meios-tons da tomada estão mais claros que os da referência, sem que os pretos e os brancos precisem mudar.",
         "contrast" => value > 1 ? "A tomada tem menos contraste que a de referência." : "A tomada tem mais contraste que a de referência.",
         _ => value > 1 ? "As cores da tomada estão mais fracas que as da referência." : "As cores da tomada estão mais fortes que as da referência."
     };

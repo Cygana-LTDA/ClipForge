@@ -61,6 +61,7 @@ Antes de aceitar, leia as notas ao usuário, olhe a pele em **Com a proposta** e
 | Não dá para comparar | Os enquadramentos são diferentes. Marque a mesma coisa nos dois |
 | Falta converter | **Converter e medir de novo**, ou escolha a câmera em Log |
 | A gravação pode ser Log | Pergunte ao usuário antes de aceitar; se for, converta |
+| A proposta parou antes | Aproximar mais deixaria os pretos cinzentos, as sombras fechadas ou as luzes estouradas. Mostre a imagem; não aumente os números para compensar |
 | Falta converter a gravação do outro projeto | Abra o projeto dela pelo aviso, converta, grave e use **Já gravei: ler de novo** |
 | A do outro projeto parece Log | Pergunte ao usuário. Se for, converta lá; se não for, marque **Quem gravou disse que não é Log** |
 | Não deu para medir | Leia o motivo e use **Medir de novo** |

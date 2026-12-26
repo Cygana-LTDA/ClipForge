@@ -27,7 +27,7 @@ Três rotas medem a gravação e propõem números. Nada é gravado até você e
 1. **Marque regiões.** Abra o PNG de `color/frame` e dê o quadro e o retângulo, de 0 a 1. No `auto`, algo branco ou cinza. No `match`, de duas a seis coisas que estão nas duas tomadas, paradas e em luz parecida.
 2. **Com gente na imagem, marque as peles.** `same-person` só se for a mesma pessoa. `different-people` nunca entra na conta. Sem regiões, a imagem inteira pode ficar mais parecida e o rosto, pior.
 3. **Leia `status` e conte `notes` ao usuário.** Com `needs-conversion`, ponha a conversão e peça de novo. `nothing` é uma boa resposta: não force um número.
-4. **Mostre antes e depois.** Envie `grade` a `color/frame` e olhe a pele, o branco e as sombras. Em `match`, uma região com `after` maior que `before` piorou.
+4. **Mostre antes e depois.** Envie `grade` a `color/frame` e olhe a pele, o branco e as sombras. Em `match`, uma região com `after` maior que `before` piorou. A nota «A proposta parou antes» diz o que ficou de fora para não estragar os pretos ou as luzes: conte ao usuário e não force o contraste.
 5. **Aceito?** Envie a `operation` de cada trecho pelo fluxo normal. Vários trechos cabem num lote.
 
 **Duas câmeras, dois projetos.** No `match` e no `skin`, `reference` aceita `projectId` e `revisionId` do outro projeto, que é só lido. [Regras](../../../docs/index.html#cor-outro-projeto)
@@ -35,7 +35,7 @@ Três rotas medem a gravação e propõem números. Nada é gravado até você e
 - As regiões da referência saem do `color/frame` dela, no projeto dela.
 - Se a resposta disser que falta converter, ponha a conversão naquele projeto, grave e use a versão nova. Isso muda o outro projeto: peça antes ao usuário.
 - `notLog: true` só quando o usuário disser que a gravação não é Log. Nunca suponha.
-- Se a referência veio de HDR ou de outra conversão, olhe também as sombras e o fundo: podem piorar mesmo com as peles certas.
+- Se a referência veio de HDR ou de outra conversão, olhe também o fundo que não foi marcado.
 
 A pele vem em duas camadas: o branco, para a imagem toda, e o ajuste, já dentro da [máscara](mascara-de-cor.md#pele). Sem `face`, a máscara usa a pessoa recortada: peça a revisão `person-mask` do trecho antes de mostrar o quadro. Se faltam os pesos do recorte, mande em `face` a janela de `mask-follow`.
 
