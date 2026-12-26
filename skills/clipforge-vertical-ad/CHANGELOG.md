@@ -5,6 +5,7 @@
 - **1.27.0 — a cor da Edição no anúncio (26/12/2026).** Sem escolha, tudo sai igual.
   - **`grade` aceita um `clipforge.grade`**, com camadas, quadros-chave, estilos, LUT e a conversão nova de HDR e Log, na mesma cor da Edição ([edit-json-extras.md](references/edit-json-extras.md#ajuste-de-cor-da-edição-no-grade)). `vignette` pode vir ao lado.
   - **`matte.py --edit` e `sheet.py --edit`** usam a conversão do `grade` daquele anúncio.
+  - **`cover_frames.py --edit`** dá aos quadros da capa a cor do vídeo ([capa.md](references/capa.md)).
   - **Revisão.** O trecho que destoa vem com os números que o aproximariam dos outros. Nada é aplicado.
 
 - **1.26.1 — fila e testes (25/12/2026).** `references/fila-da-maquina.md`: as três faixas de teste, a memória que cada trabalho reserva pelo que os últimos usaram e as suítes que abrem vagas durante a rodada.

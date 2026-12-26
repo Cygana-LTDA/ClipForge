@@ -417,6 +417,20 @@ def layer(ed, source, tonemap: bool, label: str) -> Colour:
     return Colour(under, "", convert)
 
 
+@dataclass(frozen=True)
+class _Loose:
+    """The only thing `plate` asks a take for when the caller says the clock."""
+    video_source: str
+
+
+def picture(ed, source, tonemap: bool, clock: int) -> str:
+    """The whole colour of a loose frame of a recording at its own size (cover_frames.py): the one its take has at frame `clock` of the ad. Without the
+    vignette, which belongs to the 1080x1920 frame of the video and not to the recording."""
+    plain, _ = split_document(ed.data["grade"])
+    colour = plate(ed, _Loose(source.id), tonemap, grade=plain, clock=clock, count=1)
+    return ",".join(p for p in (colour.under, colour.look) if p)
+
+
 def raw(edit_path, path, tonemap: bool, fps: int = 30) -> str:
     """The conversion of the grade of an edit for a recording by itself (matte.py and sheet.py), or "" when the grade does not convert it."""
     ed = adlib.load_edit(edit_path)
