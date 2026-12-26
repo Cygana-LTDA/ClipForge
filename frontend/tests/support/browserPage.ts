@@ -112,6 +112,11 @@ export async function openPage(entry: string, { width = 1366, height = 768, lang
       for (const letter of words) for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: letter, ...(type === 'keyDown' && { text: letter }) })
       await settle()
     },
+    /** Another size for the window, or none for the one it opened with. */
+    resize: async (size?: { width: number; height: number }) => {
+      await (size ? send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 1, mobile: false }) : send('Emulation.clearDeviceMetricsOverride'))
+      await settle()
+    },
     type: async (words: string) => { await send('Input.insertText', { text: words }); await settle() },
     async open(query = '') {
       await send('Page.navigate', { url: `${pathToFileURL(join(folder, 'page.html')).href}${query}` })

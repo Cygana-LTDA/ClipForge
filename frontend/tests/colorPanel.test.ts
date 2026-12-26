@@ -568,6 +568,17 @@ test('in motion the panel says what it leaves out, and a dropper waits for the s
   await page.until('window.asked.some(({ url }) => url.includes("/color/white"))')
 })
 
+test('in a narrow window the frame of the segment can still be chosen', { skip }, async () => {
+  await openPanel()
+  try {
+    for (const width of [400, 640]) {
+      await page.resize({ width, height: 800 })
+      const slider = await page.evaluate<number>('document.querySelector(".color-time input").getBoundingClientRect().width')
+      assert.ok(slider >= 150, `${width}: ${slider}`)
+    }
+  } finally { await page.resize() }
+})
+
 test('a panel that closed gives the graphics card back', { skip }, async () => {
   await page.open('')
   await page.evaluate(`(() => {
