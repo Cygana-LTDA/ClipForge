@@ -7,14 +7,18 @@ using System.Text.Json.Serialization;
 
 namespace ClipForge.Api.Services.Scheduling;
 
-/// <summary>What a job asks of the machine. API jobs are <c>long</c>; <see cref="Need"/> overrides the table.</summary>
+/// <summary>What a job asks of the machine. API jobs are <c>long</c>.</summary>
+/// <param name="Need">Calculated by the job from its own size, instead of the row of the table. What it measures corrects this
+/// calculation (<see cref="JobMemory"/>).</param>
+/// <param name="MemoryLabel">Tells apart jobs that share a row and take different memory.</param>
 public sealed record MachineRequest(
     string Kind,
     string Description,
     string Priority = TicketQueue.Long,
     double? EstimateS = null,
     MachineNeed? Need = null,
-    string? Stage = null);
+    string? Stage = null,
+    string? MemoryLabel = null);
 
 /// <summary>Folders and collaborators of a <see cref="MachineScheduler"/>. Null collaborators are loaded like the
 /// Python side does (machine.json of the folder, the versioned table, the reader chosen by the environment).</summary>
@@ -32,6 +36,13 @@ public sealed record MachineSchedulerOptions
     public JobResourceTable? Table { get; init; }
     public IMachineUsageReader? Usage { get; init; }
     public int? LogicalProcessors { get; init; }
+
+    /// <summary>The processes of the machine, for the memory each job takes. Null asks Windows, or nobody when
+    /// <c>CLIPFORGE_SCHEDULER_USAGE</c> is <c>off</c>.</summary>
+    public Func<IReadOnlyDictionary<int, ProcessMemory>>? Processes { get; init; }
+
+    /// <summary>Shorter turns had nothing to do, or ended between two readings. Only the tests change it.</summary>
+    internal double MinMeasuredSeconds { get; init; } = JobMemory.MinSeconds;
 
     /// <summary>The same folders as <c>scheduler.scheduler_dir</c>, <c>render_lock_dir</c> and
     /// <c>measure_lock_path</c>: the environment variable when set and not empty, else the per-user default.</summary>
@@ -82,6 +93,9 @@ public sealed class MachineScheduler
     private readonly ILogger? _logger;
     private readonly string _queue;
     private readonly string _renderQueue;
+    private readonly JobMemoryStore _memory;
+    private readonly Func<IReadOnlyDictionary<int, ProcessMemory>>? _processes;
+    private readonly double _minMeasuredSeconds;
 
     public MachineScheduler(MachineSchedulerOptions options, ILogger<MachineScheduler>? logger = null)
     {
@@ -95,6 +109,9 @@ public sealed class MachineScheduler
         Profile = options.Profile ?? MachineProfile.Load(Directory, options.LogicalProcessors);
         Table = options.Table ?? JobResourceTable.Load(JobResourceTable.DefaultPath());
         Usage = options.Usage ?? MachineUsageReaders.FromEnvironment(Profile);
+        _memory = new JobMemoryStore(Path.Combine(Directory, JobMemory.FileName));
+        _processes = options.Processes ?? (MachineUsageReaders.IsOff() ? null : ProcessMemoryTable.Read);
+        _minMeasuredSeconds = options.MinMeasuredSeconds;
     }
 
     /// <summary>The scheduler of this machine as the scripts see it (environment variables or the per-user folders).
@@ -123,6 +140,10 @@ public sealed class MachineScheduler
             throw new ArgumentException($"prioridade de fila desconhecida '{request.Priority}'", nameof(request));
         ct.ThrowIfCancellationRequested();
         var need = request.Need ?? ResolveNeed(request.Kind, request.Stage);
+        var (calculated, baseMiB) = (request.Need is not null, need.RamMiB);
+        var memoryKey = JobMemory.Key(request.Kind, request.Stage, request.MemoryLabel);
+        // One number from here on: the ticket, the wait reasons and the history all carry the corrected one.
+        need = need with { RamMiB = JobMemory.Reservation(baseMiB, _memory.Measures(memoryKey, calculated), calculated) };
         System.IO.Directory.CreateDirectory(_queue);
         System.IO.Directory.CreateDirectory(_renderQueue);
         var description = SchedulerFormat.Truncate(request.Description, 300);
@@ -145,16 +166,27 @@ public sealed class MachineScheduler
         {
             string? lastReason = null;
             List<MachineJob> jobs;
+            var covered = false;
+            var secondsBy = new Dictionary<string, double>();
+            var looked = started;
+            void CountWait()                    // the time between two looks goes to the reason the first one found
+            {
+                var now = Stopwatch.GetTimestamp();
+                if (lastReason is not null)
+                    secondsBy[WaitKey(lastReason)] = secondsBy.GetValueOrDefault(WaitKey(lastReason)) + Stopwatch.GetElapsedTime(looked, now).TotalSeconds;
+                looked = now;
+            }
             while (true)
             {
                 ct.ThrowIfCancellationRequested();
+                CountWait();
                 jobs = LiveJobs();
                 if (InsideAncestorTurn(jobs))
                 {
                     // Runs inside the turn of the script this process descends from: no queue, lock check nor
                     // slots (queueing behind it would wait for ever, the script waits for this process).
                     shared = FileLocks.OpenForLock(Path.Combine(RenderLockDirectory, "active.lock"));
-                    if (FileLocks.TryLockShared(shared)) { slots = new SlotSet(); break; }
+                    if (FileLocks.TryLockShared(shared)) { slots = new SlotSet(); covered = true; break; }
                     shared.Dispose();
                     shared = null;
                 }
@@ -212,7 +244,8 @@ public sealed class MachineScheduler
                 await Task.Delay(PollInterval, ct);
             }
 
-            var waited = Stopwatch.GetElapsedTime(started).TotalSeconds;
+            CountWait();
+            var waited = Stopwatch.GetElapsedTime(started, looked).TotalSeconds;
             var startedNs = SchedulerFormat.NowNs();
             info = info with { State = MachineJob.Running, Slots = slots.Names, WaitReason = null, StartedNs = startedNs, UpdatedNs = startedNs };
             SchedulerFormat.WriteJsonAtomic(SidecarPath(name), info);
@@ -225,11 +258,15 @@ public sealed class MachineScheduler
                 // as scheduler.machine_turn: the last reason it waited for (null when it started at its first look),
                 // read by the acceptance checks
                 ["waitReason"] = lastReason,
+                ["waitSecondsBy"] = secondsBy.ToDictionary(item => item.Key, item => Math.Round(item.Value, 3)),
+                ["need"] = need,
             });
             _logger?.LogInformation("{Description}: vez da máquina obtida após {Seconds:0} s ({Slots})", description, waited,
                 string.Join(", ", slots.Names));
             var lower = request.Priority == TicketQueue.Long && need.Render && Profile.LowersLongJobs;
-            var lease = new MachineLease(this, name, request.Kind, request.Stage, need, slots, shared!, ticket, bridge, waited, lower);
+            // Inside the turn of a script, that script measures the whole tree, this job included.
+            var memory = covered || _processes is null ? null : new JobMemoryAccount(memoryKey, baseMiB, calculated, new JobMemoryMeter(_processes));
+            var lease = new MachineLease(this, name, request.Kind, request.Stage, description, need, slots, shared!, ticket, bridge, waited, lower, memory);
             slots = null;
             shared = null;
             return lease;
@@ -251,12 +288,18 @@ public sealed class MachineScheduler
     {
         try
         {
-            HistoryAppend(new Dictionary<string, object?>
+            var end = new Dictionary<string, object?>
             {
                 ["event"] = "end", ["ticket"] = lease.Ticket, ["kind"] = lease.Kind, ["stage"] = lease.Stage,
                 ["pid"] = Environment.ProcessId, ["source"] = Source, ["slots"] = lease.Slots, ["t"] = SchedulerFormat.NowNs(),
                 ["durationS"] = Math.Round(runSeconds, 3),
-            });
+            };
+            if (SettleMemory(lease, runSeconds) is > 0 and var peak)
+            {
+                end["peakRamMiB"] = (long)Math.Round(peak);
+                end["reservedRamMiB"] = (long)Math.Round(lease.Need.RamMiB);
+            }
+            HistoryAppend(end);
         }
         finally
         {
@@ -266,6 +309,19 @@ public sealed class MachineScheduler
             Drop(lease.Ticket, ticket, bridge);
             _logger?.LogInformation("Vaga da máquina liberada após {Seconds:0} s ({Kind})", runSeconds, lease.Kind);
         }
+    }
+
+    /// <summary>Keeps what the job took, before its slots go to the next one, and says in the log when it was more than it had
+    /// reserved. Returns the peak in MiB; 0 when nothing was measured.</summary>
+    private double SettleMemory(MachineLease lease, double runSeconds)
+    {
+        if (lease.Memory is not { } memory) return 0;
+        var peak = memory.Meter.Stop();
+        if (peak <= 0 || memory.BaseMiB <= 0) return peak;
+        _memory.Note(memory.Key, peak, memory.BaseMiB, memory.Calculated, lease.Completed && runSeconds >= _minMeasuredSeconds);
+        if (JobMemory.Warning(peak, lease.Need.RamMiB, memory.BaseMiB, $"«{SchedulerFormat.Truncate(lease.Description, 80)}»") is { } warning)
+            _logger?.LogWarning("Agendador da máquina: {Warning}", warning);
+        return peak;
     }
 
     // ------------------------------------------------------------------ pure functions (shared fixtures)
@@ -323,6 +379,23 @@ public sealed class MachineScheduler
         var total = 0.0;                    // left to right, like Python's sum()
         foreach (var need in running) total += pick(need);
         return total;
+    }
+
+    // How each reason begins, here and in the scripts (scheduler.WAIT_KEYS): the texts carry numbers that change at every look.
+    private static readonly (string Text, string Key)[] WaitKeys =
+    [
+        ("na fila atrás de", "queue"), ("medição pesada em curso", "measurement"), ("cópia antiga", "old-copy"),
+        ("vaga de render ocupada", "old-copy"), ("vagas de CPU:", "cpu-slot"), ("GPU ocupada", "gpu-slot"),
+        ("um trabalho com a máquina inteira", "whole-machine"), ("CPU:", "cpu"), ("RAM:", "ram"), ("VRAM:", "vram"),
+    ];
+
+    /// <summary>The kind of a wait reason (<c>scheduler.wait_key</c>), which the history counts seconds by. Who lacks two resources
+    /// waits for both at once: <c>cpu+ram</c>, one kind of its own, so that the seconds of all the kinds add up to the wait.</summary>
+    public static string WaitKey(string reason)
+    {
+        var found = reason.Split("; ").SelectMany(part => WaitKeys.Where(item => part.StartsWith(item.Text, StringComparison.Ordinal)))
+            .Select(item => item.Key).Distinct().ToArray();
+        return found.Length > 0 ? string.Join('+', found) : "other";
     }
 
     /// <summary>MiB as GB with one decimal and a comma (<c>scheduler._gb</c>).</summary>
@@ -748,14 +821,16 @@ public sealed class MachineLease : IDisposable
     private readonly long _started = Stopwatch.GetTimestamp();
     private int _disposed;
 
-    internal MachineLease(MachineScheduler owner, string ticket, string kind, string? stage, MachineNeed need, SlotSet slots,
-        FileStream shared, FileStream ticketFile, FileStream bridgeFile, double waitSeconds, bool lowerProcessPriority)
+    internal MachineLease(MachineScheduler owner, string ticket, string kind, string? stage, string description, MachineNeed need, SlotSet slots,
+        FileStream shared, FileStream ticketFile, FileStream bridgeFile, double waitSeconds, bool lowerProcessPriority, JobMemoryAccount? memory)
     {
         _owner = owner;
         Ticket = ticket;
         Kind = kind;
         Stage = stage;
+        Description = description;
         Need = need;
+        Memory = memory;
         _slots = slots;
         Slots = slots.Names;
         _shared = shared;
@@ -768,13 +843,23 @@ public sealed class MachineLease : IDisposable
     public string Ticket { get; }
     public string Kind { get; }
     public string? Stage { get; }
+    public string Description { get; }
     public MachineNeed Need { get; }
+    internal JobMemoryAccount? Memory { get; }
+    internal bool Completed { get; private set; }
     public IReadOnlyList<string> Slots { get; }
     public double WaitSeconds { get; }
 
     /// <summary>A long job of a <c>render</c> row on a profile with <c>longJobPriority: belowNormal</c>: the processes it
     /// starts run «abaixo do normal».</summary>
     public bool LowerProcessPriority { get; }
+
+    /// <summary>Counts what the job starts, or null when nobody measures (<see cref="JobMemoryMeter.Current"/>).</summary>
+    public JobMemoryMeter? Meter => Memory?.Meter;
+
+    /// <summary>The work went to its end. Without this call a job counts as one that failed or was cancelled, and what it took can
+    /// only raise the next reservation: a run that stopped early must not teach that little memory is enough.</summary>
+    public void WorkCompleted() => Completed = true;
 
     public void Dispose()
     {

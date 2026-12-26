@@ -47,10 +47,14 @@ public static class MachineUsageReaders
     public static IMachineUsageReader FromEnvironment(MachineProfile profile, string? mode = null)
     {
         mode = (mode ?? System.Environment.GetEnvironmentVariable(Environment) ?? "").Trim();
-        if (mode.Equals("off", StringComparison.OrdinalIgnoreCase)) return new FixedUsageReader(Usage.None);
+        if (IsOff(mode)) return new FixedUsageReader(Usage.None);
         if (mode.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return new FileUsageReader(mode[5..]);
         return OperatingSystem.IsWindows() ? new WindowsUsageReader(profile.GpuNameHint) : new FixedUsageReader(Usage.None);
     }
+
+    /// <summary>Nothing is measured, the memory of the jobs included.</summary>
+    public static bool IsOff(string? mode = null) =>
+        (mode ?? System.Environment.GetEnvironmentVariable(Environment) ?? "").Trim().Equals("off", StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed class FixedUsageReader(Usage usage) : IMachineUsageReader

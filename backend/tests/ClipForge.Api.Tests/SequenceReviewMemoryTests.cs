@@ -144,7 +144,8 @@ public sealed class SequenceReviewMemoryTests
             SpecJson = SequenceReviewJson.Write(Asked("export", 240)) });
         await db.SaveChangesAsync();
 
-        Assert.Equal(SequenceReviewMemory.MiB(document, Asked("export", 240), 3840, 2160, "hevc"), (await JobTurn.ReadAsync(db, job, null, default)).RamMiB);
+        var read = await JobTurn.ReadAsync(db, job, null, default);
+        Assert.Equal((SequenceReviewMemory.MiB(document, Asked("export", 240), 3840, 2160, "hevc"), "sequence-export"), (read.RamMiB, read.MemoryLabel));
         row.DocumentJson = "{";
         await db.SaveChangesAsync();
         var unread = await JobTurn.ReadAsync(db, job, null, default);

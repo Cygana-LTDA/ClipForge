@@ -111,8 +111,8 @@ internal static class SchedulerFormat
     public static long NowNs() => (DateTime.UtcNow.Ticks - DateTime.UnixEpoch.Ticks) * 100;
 
     /// <summary>Atomic replace through a temporary file in the same folder; Windows refuses to replace a file a reader
-    /// holds open for a moment, so the move is retried (scheduler._write_json_atomic).</summary>
-    public static void WriteJsonAtomic(string path, object document)
+    /// holds open for a moment, so the move is retried (jobqueue.write_json_atomic). False when it never could.</summary>
+    public static bool WriteJsonAtomic(string path, object document)
     {
         var folder = Path.GetDirectoryName(path)!;
         var temporary = Path.Combine(folder, "." + Path.GetFileName(path) + "." + Guid.NewGuid().ToString("N") + ".tmp");
@@ -124,13 +124,14 @@ internal static class SchedulerFormat
                 try
                 {
                     File.Move(temporary, path, overwrite: true);
-                    return;
+                    return true;
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
                     Thread.Sleep(10);
                 }
             }
+            return false;
         }
         finally
         {
