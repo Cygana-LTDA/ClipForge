@@ -61,7 +61,7 @@ async function measured(task: string, body: Asking, signal: AbortSignal) {
     ...(suspect && { conversion: { hint: { type: 'log', reason: 'Parece Log.' }, layers: [] } }),
     ...(status === 'needs-conversion' && { conversion: { hint: { type: 'hdr', reason: 'É HDR.' }, layers: [logLayer('s-log3')] } }) }] })
 }
-// The project of another camera, `q`: two versions, and one segment that already has a colour there. With `?hdr` its recording is HDR, which only the first version converts.
+// The project of another camera, `q`: two versions, and one segment that already has a colour there. With `?hdr` its recording is HDR, which only the first version converts; with `?wide` it looks like Log.
 const theirs = (converted: boolean) => ({ durationFrames: 100, segments: [segment('x', 20, 100)], tracks: [], assembly: { grade: { version: 1, mathVersion: 1, layers: [{ id: 'visual', type: 'adjust', values: { exposure: .5 } }] }, tracks: [],
   segments: [{ input: { id: 'x' }, video: {}, videoFinish: { settings: { grade: { version: 1, mathVersion: 1, layers: [converted ? { ...logLayer('s-log3') } : { id: 'dela', type: 'adjust', values: { tint: 5 } }] } }, offset: 7 } }] } })
 const otherProject: Record<string, unknown> = {
@@ -71,7 +71,7 @@ const otherProject: Record<string, unknown> = {
   '/projects/q/sequence/revisions/q2': { revision: { id: 'q2', number: 2, name: 'Nova' }, document: theirs(false) },
   '/projects/q/sequence/revisions/q1': { revision: { id: 'q1', number: 1, name: 'Antiga' }, document: theirs(true) },
   '/projects/q/sequence/color/source': query.has('hdr') ? { source: { transfer: 'arib-std-b67' }, hint: { type: 'hdr', certain: true, reason: 'O arquivo declara HDR (HLG).', profiles: [] }, layers: [], logLayers: [] }
-    : { source: { transfer: 'bt709' }, hint: null, layers: [], logLayers: [] },
+    : { source: { transfer: query.has('wide') ? null : 'bt709' }, hint: query.has('wide') ? { type: 'log', certain: false, reason: 'A câmera é ARRI.', profiles: [] } : null, layers: [], logLayers: [] },
 }
 window.fetch = async (url, init) => {
   const path = String(url).replace(/^.*\/api/, '')

@@ -144,7 +144,7 @@ public sealed partial class SequenceReviewService
         var theirs = await SeenAsync(away?.Recording ?? recording, wanted, [.. ready.SelectMany(entry => entry.Target.Regions ?? []).Select(pair => pair.Reference)], ct);
         var reference = Whole(wanted, theirs, wanted.Grade, ct);
         var doubt = away is null && Unconverted(recording, wanted.Grade) is not null;
-        var compared = away?.Compared ?? new(wanted.Grade, document.Assembly?.Grade, false, []);
+        var compared = away?.Compared ?? new(wanted.Grade, document.Assembly?.Grade, []);
 
         var made = new List<ColorProposal>();
         foreach (var ((target, given), place) in ready.Zip(places))
@@ -218,7 +218,7 @@ public sealed partial class SequenceReviewService
             {
                 var wanted = away?.Shot ?? await ShotAsync(document, from.SegmentId, fromGrade, ct);
                 if (away is null && Unconverted(recording, wanted.Grade) is { Hint.Type: "hdr" } raw) return Waiting(shot, raw);
-                compared = away?.Compared ?? new(wanted.Grade, document.Assembly?.Grade, false, []);
+                compared = away?.Compared ?? new(wanted.Grade, document.Assembly?.Grade, []);
                 reference = Part(wanted, await SeenAsync(away?.Recording ?? recording, wanted, [from.Skin], ct, whole: false), from.Skin, wanted.Grade, ct);
             }
             var seen = await SeenAsync(recording, shot, [request.Skin, request.Neutral], ct);
@@ -280,7 +280,7 @@ public sealed partial class SequenceReviewService
             notes.Insert(0, $"{conversion.Hint!.Reason} Se for Log, falta converter antes de medir, e estes números não servem. Pergunte a quem gravou.");
         }
         // Nobody knows where the person is, so a layer that changes only them was measured in the wrong places.
-        if (conversion is not null || compared?.Unsure == true || GradeMasks.NeedsPerson(place.Prior(open)) || GradeMasks.NeedsPerson(compared?.Grade))
+        if (conversion is not null || GradeMasks.NeedsPerson(place.Prior(open)) || GradeMasks.NeedsPerson(compared?.Grade))
             layers = [.. layers.Select(entry => entry with { Controls = [.. entry.Controls.Select(control => control with { Confidence = Math.Round(control.Confidence / 2, 2) })] })];
         notes.AddRange(compared?.Notes ?? []);
         notes.AddRange(GradeNotices.Conversions(shot.Grade, recording.Marks.Source).Select(notice => notice.Message));

@@ -293,6 +293,20 @@ test('a recording of another project that is not converted is said before anythi
   assert.equal(await page.evaluate(`${button('Comparar e propor')}.disabled`), false)
 })
 
+test('a recording that looks like Log is a reference only when the person says that it is not', { skip }, async () => {
+  await openPanel(adjust, '&wide')
+  await page.click(button('Igualar (Color Match)'))
+  await elsewhere()
+  await pick('Projeto', 'q')
+  await pick('Qual trecho está com a cor certa?', 'x')
+  await page.until('document.querySelector(".color-auto").textContent.includes("Essa gravação parece Log. A câmera é ARRI.") && document.querySelector(".color-card .color-still img")')
+  assert.equal(await page.evaluate(`${button('Comparar e propor')}.disabled`), true)
+  await page.click('[...document.querySelectorAll(".color-card label")].find(item => item.textContent.startsWith("Quem gravou disse"))')
+  await page.click(button('Comparar e propor'))
+  await answered()
+  assert.deepEqual((await measured())[0].body.reference, { projectId: 'q', revisionId: 'q2', segmentId: 'x', notLog: true })
+})
+
 test('Esc leaves the marker first and the keyboard goes back to the button that opened it', { skip }, async () => {
   await openPanel(adjust)
   await page.click(button('Corrigir (Auto Color)'))

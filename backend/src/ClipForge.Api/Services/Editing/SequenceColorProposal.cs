@@ -38,9 +38,10 @@ public sealed record ColorMatchTarget([property: JsonRequired] Guid SegmentId, J
 /// <param name="Skin">Only for the skin: the one of the same person, on a frame of this segment.</param>
 /// <param name="ProjectId">Another project that has the segment, as when two cameras filmed the scene. Absent, it is of this sequence.</param>
 /// <param name="RevisionId">The version of the sequence of that project. The two come together.</param>
+/// <param name="NotLog">Whoever filmed the other project says that a recording which looks like Log is ordinary. What the file itself declares is not up to them.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ColorReference([property: JsonRequired] Guid SegmentId, JsonElement? Grade = null, ColorRegion? Skin = null,
-    Guid? ProjectId = null, Guid? RevisionId = null);
+    Guid? ProjectId = null, Guid? RevisionId = null, bool? NotLog = null);
 
 /// <param name="Segments">Absent, every segment but the one of reference.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

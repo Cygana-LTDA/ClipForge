@@ -38,8 +38,8 @@ export default function ColorReference({ auto, segments, segmentId, known, over,
   // The one that is open is not enough: it cannot be made equal to itself.
   const alone = able.length < 2
   const [other, setOther] = useState(Boolean(away) || alone)
-  const shown = away ? { source: away.source, title: `${away.title}, de ${away.project}` }
-    : reference ? { source: sourceOf(reference), title: segments.find(({ id }) => id === reference)?.title ?? '' } : null
+  const shown = away ? { source: away.source, says: `Cor certa: ${away.title}, de ${away.project}` }
+    : reference ? { source: sourceOf(reference), says: `Cor certa: ${segments.find(({ id }) => id === reference)?.title}` } : null
   return <>
     <fieldset className="color-targets"><legend>Onde está o trecho com a cor certa?</legend>
       <label className="assembly-check"><input type="radio" name="color-reference" checked={!other} disabled={alone} onChange={() => { setOther(false); auto.setReference('') }} />
@@ -59,6 +59,7 @@ function Elsewhere({ auto, known, over }: { auto: ColorAutoState; known: ColorCa
   const [projectId, setProjectId] = useState(away?.projectId ?? '')
   const [version, setVersion] = useState(away?.revisionId ?? '')
   const [chosen, setChosen] = useState(away?.segmentId ?? '')
+  const [notLog, setNotLog] = useState(Boolean(away?.notLog))
   const projects = useAnswer<Project[]>('/projects')
   const root = projectId && `/projects/${projectId}/sequence`
   const state = useAnswer<{ currentRevisionId: string | null; history: RevisionInfo[] }>(root)
@@ -72,15 +73,18 @@ function Elsewhere({ auto, known, over }: { auto: ColorAutoState; known: ColorCa
   const failed = [projects, state, revision, recording].find(({ error }) => error)
   const loading = !failed && (!projects.value || Boolean(projectId) && (!state.value || Boolean(revisionId) && (!revision.value || !recording.value)))
 
-  function choose(id: string) {
+  const shotOf = (id: string) => awayOf(project!, revision.value!, id, over)
+  function choose(id: string, sure = false) {
     setChosen(id)
-    const refused = id && awayConversion(recording.value!, revision.value!.document, id, known) === 'needed'
-    auto.setAway(id && !refused ? awayOf(project!, revision.value!, id, over) : null)
+    setNotLog(sure)
+    const missing = id && awayConversion(recording.value!, revision.value!.document, id, known)
+    auto.setAway(!id || missing === 'needed' || (missing === 'doubt' && !sure) ? null : { ...shotOf(id), ...(missing === 'doubt' && { notLog: true }) })
   }
   function restart(project: string, revisionId: string) {
     setProjectId(project)
     setVersion(revisionId)
     setChosen('')
+    setNotLog(false)
     auto.setAway(null)
   }
   return <>
@@ -94,17 +98,21 @@ function Elsewhere({ auto, known, over }: { auto: ColorAutoState; known: ColorCa
       <option value="">Escolha…</option>{segments.map(({ id, title, refusal }) => <option key={id} value={id} disabled={Boolean(refusal)}>{title}{refusal && ` (${refusal})`}</option>)}</select></label>}
     {loading && <p role="status" className="color-note">Carregando…</p>}
     {failed && <div className="color-row"><p className="color-bad" role="alert">{failed.error}</p><button type="button" className="mini-button" onClick={failed.retry}>Tentar de novo</button></div>}
-    {waits === 'needed' && <div className="color-card is-warning" role="alert"><p><strong>Falta converter essa gravação.</strong> {recording.value!.hint!.reason} <OpenProject id={projectId} />, converta este trecho em Cor e grave.</p>
-      <div className="color-row"><button type="button" className="secondary" onClick={() => { restart(projectId, ''); state.retry() }}>Já gravei: ler de novo</button></div></div>}
-    {waits === 'doubt' && <div className="color-card is-warning"><p><strong>Essa gravação pode ser Log.</strong> {recording.value!.hint!.reason} Se a imagem abaixo estiver cinzenta, converta-a antes no projeto dela.</p></div>}
-    {chosen && !waits && <p className="color-note">O outro projeto é só lido. Nada muda nele.</p>}
+    {waits && <div className="color-card is-warning" role="alert">
+      <p><strong>{waits === 'needed' ? 'Falta converter essa gravação.' : 'Essa gravação parece Log.'}</strong> {recording.value!.hint!.reason} <OpenProject id={projectId} />, converta este trecho em Cor e grave.</p>
+      <div className="color-row"><button type="button" className="secondary" onClick={() => { restart(projectId, ''); state.retry() }}>Já gravei: ler de novo</button></div>
+      {waits === 'doubt' && <>
+        {!notLog && <Still source={shotOf(chosen).source} says="Uma imagem cinzenta e sem contraste é sinal de Log." />}
+        <label className="assembly-check"><input type="checkbox" checked={notLog} onChange={event => choose(chosen, event.target.checked)} /><span>Quem gravou disse que não é Log. Usar assim mesmo.</span></label></>}
+    </div>}
+    {auto.away && <p className="color-note">O outro projeto é só lido. Nada muda nele.</p>}
   </>
 }
 
 const OpenProject = ({ id }: { id: string }) => <a href={projectPath(id)} target="_blank" rel="noreferrer">Abra esse projeto</a>
 
 /** The middle of the shot, with the colour that enters the comparison. */
-function Still({ source, title }: { source: MarkSource; title: string }) {
+function Still({ source, says }: { source: MarkSource; says: string }) {
   const { url, colors } = source.url(source.startFrame + source.at)
   const [made, setMade] = useState<{ of: string; picture?: string; error?: string } | null>(null)
   const of = `${url} ${colors ?? ''}`
@@ -120,7 +128,7 @@ function Still({ source, title }: { source: MarkSource; title: string }) {
   }, [url, colors, of])
   const now = made?.of === of ? made : null
   return <figure className="color-still">
-    {now?.picture ? <img src={now.picture} alt={`Referência: ${title}`} /> : <p role="status" className="color-note">{now?.error ?? 'Carregando a imagem…'}</p>}
-    <figcaption>Cor certa: {title}</figcaption>
+    {now?.picture ? <img src={now.picture} alt="" /> : <p role="status" className="color-note">{now?.error ?? 'Carregando a imagem…'}</p>}
+    <figcaption>{says}</figcaption>
   </figure>
 }

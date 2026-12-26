@@ -10,8 +10,7 @@ public sealed partial class SequenceReviewService
 {
     /// <summary>What was compared with, for the warnings of the answer.</summary>
     /// <param name="Whole">The colour of the whole sequence it belongs to.</param>
-    /// <param name="Unsure">It comes from another recording that may be Log and has no conversion.</param>
-    private sealed record Compared(GradeDocument Grade, GradeDocument? Whole, bool Unsure, IReadOnlyList<string> Notes);
+    private sealed record Compared(GradeDocument Grade, GradeDocument? Whole, IReadOnlyList<string> Notes);
 
     /// <summary>The shot with the right colour, and the recording it was filmed in.</summary>
     private sealed record Wanted(Recording Recording, Shot Shot, Compared Compared);
@@ -20,7 +19,8 @@ public sealed partial class SequenceReviewService
     /// <exception cref="KeyNotFoundException">The project, the version or the segment does not exist.</exception>
     private async Task<SequenceDocument?> ElsewhereAsync(SequenceDocument document, ColorReference from, CancellationToken ct)
     {
-        if (from is { ProjectId: null, RevisionId: null }) return null;
+        if (from is { ProjectId: null, RevisionId: null })
+            return from.NotLog is null ? null : throw new ArgumentException("reference: notLog só vale para um trecho de outro projeto, com projectId e revisionId.");
         if (from is not { ProjectId: { } projectId, RevisionId: { } revisionId })
             throw new ArgumentException("reference: para usar um trecho de outro projeto, envie projectId e revisionId juntos.");
         if (projectId == document.Source.ProjectId)
@@ -43,12 +43,13 @@ public sealed partial class SequenceReviewService
             var recording = await RecordingAsync(other, ct);
             var shot = await ShotAsync(other, from.SegmentId, given, ct);
             var raw = Unconverted(recording, shot.Grade)?.Hint;
-            // A curve that the file declares is certain. From the camera and the ten bits alone it is a guess, and an ordinary recording would have no way in.
-            if (raw is { Type: "hdr" } || raw is not null && string.Equals(recording.Marks.Source.Transfer, "vlog", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException($"{raw.Reason} Falta converter para cor comum. Abra a cor desse trecho no projeto dele, converta, grave e escolha a versão nova.");
+            // A curve that the file declares is certain. From the camera and the ten bits alone it is a guess, and an ordinary recording needs a way in.
+            var guess = raw is { Type: "log" } && !string.Equals(recording.Marks.Source.Transfer, "vlog", StringComparison.OrdinalIgnoreCase);
+            if (raw is not null && !(guess && from.NotLog == true))
+                throw new ArgumentException($"{raw.Reason} Falta converter para cor comum. Abra a cor desse trecho no projeto dele, converta, grave e escolha a versão nova." +
+                    (guess ? " Se quem gravou garante que não é Log, confirme isso com notLog." : ""));
             var whole = other.Assembly?.Grade;
             var notes = new List<string>();
-            if (raw is not null) notes.Add("O trecho de referência parece Log e está sem conversão. Confira antes de aceitar.");
             if (whole is not null && Grading.Acts(whole))
             {
                 // The same colour over both videos comes on its own over the proposal too, and counted here it would come twice.
@@ -59,7 +60,7 @@ public sealed partial class SequenceReviewService
                     notes.Add("O trecho de referência entrou com a cor da sequência inteira do projeto dele.");
                 }
             }
-            return new(recording, shot, new(shot.Grade, whole, raw is not null, notes));
+            return new(recording, shot, new(shot.Grade, whole, notes));
         }
         catch (ArgumentException error) { throw new ArgumentException(OfReference(error)); }
         catch (SequenceMediaException error) { throw new SequenceMediaException(OfReference(error)); }

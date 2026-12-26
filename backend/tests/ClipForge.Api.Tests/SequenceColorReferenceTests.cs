@@ -132,6 +132,7 @@ public sealed partial class SequenceReviewTests
         }
         await Refused(new { segmentId = other.First, projectId = other.Project }, HttpStatusCode.BadRequest, "projectId e revisionId juntos");
         await Refused(new { segmentId = looks.Second, projectId = looks.Project, revisionId = looks.Revision }, HttpStatusCode.BadRequest, "deste mesmo projeto");
+        await Refused(new { segmentId = looks.Second, notLog = true }, HttpStatusCode.BadRequest, "notLog só vale para um trecho de outro projeto");
         await Refused(Of(other with { Project = Guid.NewGuid() }), HttpStatusCode.NotFound, "projeto da referência não foi encontrado");
         await Refused(Of(other with { Revision = looks.Revision }), HttpStatusCode.NotFound, "não foi encontrada no projeto da referência");
         await Refused(Of(other with { First = looks.First }), HttpStatusCode.NotFound, "trecho de referência não foi encontrado");
@@ -139,6 +140,13 @@ public sealed partial class SequenceReviewTests
         await Refused(Of(other), HttpStatusCode.BadRequest, "reference.skin", "skin");
         foreach (var (route, skin) in new[] { ("match", (Dictionary<string, object>?)null), ("skin", At(3, Face)) })
             await Refused(Of(other, skin: skin), HttpStatusCode.BadRequest, "No projeto da referência: O arquivo declara HDR (HLG). Falta converter", route);
+        // What the file declares is not a question of who filmed.
+        await Refused(new { segmentId = other.First, projectId = other.Project, revisionId = other.Revision, notLog = true }, HttpStatusCode.BadRequest, "Falta converter");
+        // Ten bits in wide colours without a curve is what most Log looks like.
+        var wide = await BesideAsync(looks, TwoLooks + ",format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=unknown");
+        await Refused(Of(wide), HttpStatusCode.BadRequest, "não diz qual curva usou, mas declara cores largas (BT.2020), o que é comum em Log. Falta converter");
+        var ordinary = Assert.Single(await looks.AnswersAsync("match", new { reference = new { segmentId = wide.First, projectId = wide.Project, revisionId = wide.Revision, notLog = true }, segments = new[] { new { segmentId = looks.First } } }));
+        Assert.NotEqual("failed", ordinary.GetProperty("status").GetString());
         File.Delete(other.Source);
         await Refused(Of(other), HttpStatusCode.UnprocessableEntity, "No projeto da referência: A gravação original não está mais no lugar");
     }

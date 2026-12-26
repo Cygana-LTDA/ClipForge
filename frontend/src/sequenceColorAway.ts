@@ -10,7 +10,9 @@ import { measureRefusal } from './sequenceColorAuto.ts'
  * The shot of reference that is in another project, as when two cameras filmed the scene (docs/index.html#cor-outro-projeto). It is a saved version, which never
  * changes, and nothing here writes in that project.
  */
-export type Away = { projectId: string; project: string; revisionId: string; segmentId: string; title: string; source: MarkSource }
+export type Away = { projectId: string; project: string; revisionId: string; segmentId: string; title: string; source: MarkSource
+  /** The person said that this recording, which looks like Log, is not. */
+  notLog?: boolean }
 
 const settingsOf = (document: SequenceDocument, id: string) => currentFinish('finish-video', document, id, [])
 /** The segments of a version, by the names that its own project shows. */
@@ -36,7 +38,10 @@ export function awayOf(project: { id: string; name: string }, { revision, docume
   }
 }
 
-/** What the recording of that project still needs before it can be a reference. The server refuses what is certain; said here, nobody marks regions in vain. */
+/**
+ * What the recording of that project still needs before it can be a reference: a conversion, or in doubt the word of whoever filmed it. The server refuses without it;
+ * said here, nobody marks regions in vain.
+ */
 export function awayConversion({ hint, source }: Pick<RecordingColor, 'hint' | 'source'>, document: SequenceDocument, segmentId: string, known: ColorCapabilities): 'needed' | 'doubt' | null {
   if (!hint || settingsOf(document, segmentId)?.settings.grade?.layers.some(layer => isOn(layer) && isConversion(layer, known))) return null
   return hint.type === 'hdr' || source.transfer === 'vlog' ? 'needed' : 'doubt'
