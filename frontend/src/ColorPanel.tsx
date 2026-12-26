@@ -30,8 +30,8 @@ import { FACE, useColorAuto } from './useColorAuto'
 import { useColorLibrary } from './useColorLibrary'
 import { useSegmentWork } from './useSegmentWork'
 import { useSequenceScreen } from './useSequenceScreen'
-import { ADJUST, addLayer, adjustGroups, changeLayer, colorOperation, convertGrade, convertRefusal, copyRefusal, copyTargets, cutFinish, emptyGrade, freshIds, gradeText, gradeToSave,
-  hasConversions, hasEffects, isConversion, isOn, layerId, putEffect, layerTitle, lengthOf, newLayer, oldColors, pictureAt, sequenceGrade, setValue, shiftGrade, STRENGTH, typeName, ungrouped, usesOldColors, written } from './sequenceColor'
+import { ADJUST, addLayer, adjustGroups, asConversion, changeLayer, colorOperation, convertGrade, convertRefusal, copyRefusal, copyTargets, cutFinish, emptyGrade, freshIds, gradeText, gradeToSave,
+  hasConversions, hasEffects, isConversion, isOn, layerId, putEffect, layerTitle, lengthOf, newLayer, oldColors, pictureAt, refusalOf, sequenceGrade, setValue, shiftGrade, STRENGTH, typeName, ungrouped, usesOldColors, written } from './sequenceColor'
 import type { ColorCapabilities, ColorEffect, ColorLayer, Grade } from './sequenceColor'
 
 type Props = {
@@ -334,10 +334,9 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const offersConversion = !whole && !conversions.length && recording.value?.hint?.type === 'hdr'
   const said = notices.filter(notice => !(offersConversion && notice.code === 'hdr-not-converted'))
   const blocked = Boolean(refusal) || busy
-  // The server speaks of the fields of the document. Here it is a layer with a name and a box that can be unticked.
-  const reader = /^Cor, camada ([^:]+): com o halo ligado/.exec(refusal)?.[1]
-  const readerLayer = reader && grade.layers.find(item => item.id === reader)
-  const refused = readerLayer ? `Com o halo ligado, «${layerTitle(readerLayer)}» não pode ler a imagem original depois de uma correção, porque a imagem original não tem o halo. Desmarque «Ler a imagem original» nessa camada, em «Nome, força e mistura», ou desligue o halo.` : refusal
+  const { layer: refusedLayer, halation: refusedHalation, text: refused } = refusalOf(refusal, grade)
+  // Saved before the server refused it: the controls that would take it away are not shown for a conversion.
+  const cleaned = refusedLayer && asConversion(refusedLayer, known)
   const type = layer && known.types[layer.type]
   const editing: LayerEditing | null = layer ? { layer, clock, change, canMove: canMove && !type?.first } : null
   const specs = type ? { ...type.values, ...(type.takesStrength && { [STRENGTH]: known.strength }) } : {}
@@ -392,7 +391,9 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
             {places.map(([key, label]) => <button key={key} type="button" aria-pressed={place === key} onClick={() => go(key)}>{label}</button>)}
           </div>
           {refusal && (place !== 'adjust' || layer?.type !== 'color-warper') && <div className="color-refusal" role="alert"><p>{refused}</p>
-            {readerLayer && <button type="button" className="mini-button" onClick={() => put(putEffect(grade, 'halation', undefined))}>Desligar o halo</button>}
+            {refusedLayer && (place !== 'adjust' || refusedLayer !== layer) && !auto.task && <button type="button" className="mini-button" onClick={() => { go('adjust'); setChosen(refusedLayer.id); rest() }}>Ir para a camada</button>}
+            {cleaned && cleaned.left.length > 0 && <button type="button" className="mini-button" onClick={() => put(changeLayer(grade, refusedLayer.id, () => cleaned.layer))}>Tirar {cleaned.left.join(', ')}</button>}
+            {refusedHalation && <button type="button" className="mini-button" onClick={() => put(putEffect(grade, 'halation', undefined))}>Desligar o halo</button>}
             {restore && <button type="button" className="mini-button" onClick={restore}>Voltar à última cor aceita</button>}</div>}
           {place === 'adjust' && <>
             {whole ? <p className="color-note">Entra por cima da cor de cada trecho, no vídeo todo. Não alcança legendas, títulos, gráficos nem B-roll.
@@ -411,7 +412,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
             {receivers.length > 0 && !auto.task && <p className="color-note" role="status">Quando você gravar, a cor também muda em {receivers.map(numbered).join(', ')}. «Desfazer» volta atrás.</p>}
             {/* The layers wait while a proposal is being judged: it was measured on them. */}
             {!auto.task && <>
-            <Layers grade={grade} known={offered} chosen={layer?.id} onChoose={id => { setChosen(id); rest(); setSeesMask(false) }} onChange={(next, id) => { put(next); if (id) setChosen(id) }} onLibrary={() => go('library')} />
+            <Layers grade={grade} known={offered} chosen={layer?.id} refused={refusedLayer?.id} onChoose={id => { setChosen(id); rest(); setSeesMask(false) }} onChange={(next, id) => { put(next); if (id) setChosen(id) }} onLibrary={() => go('library')} />
             {said.length > 0 && <ul className="color-notices" role="status" aria-label="Avisos sobre a cor">{said.map((notice, index) => {
               const about = grade.layers.find(item => item.id === notice.layerId)
               return <li key={index}>{about && `${layerTitle(about)}: `}{notice.message}</li>

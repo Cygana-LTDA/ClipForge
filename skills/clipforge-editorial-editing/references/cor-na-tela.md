@@ -19,7 +19,7 @@ Quando o arquivo pede conversão, um aviso aparece no alto da aba **Ajuste**, co
 1. **Branco.** Com o **Conta-gotas do branco**, aponte algo que devia ser cinza ou branco na cena. Pele, céu e luz estourada não servem: a tela recusa ou a cor vira.
 2. **Luz.** Exposição, contraste, altas-luzes e sombras. Olhe a forma de onda e o aviso de luzes e sombras cortadas. O que já veio estourado na gravação não volta.
 3. **Rodas e curvas.** Para o que os controles simples não resolvem. Toda roda e toda curva tem campos numéricos.
-4. **Estilo**, se o usuário pedir: **Adicionar camada**. A **força** diminui o efeito, e **Ler a imagem original** faz a camada ignorar as de cima.
+4. **Estilo**, se o usuário pedir: **Adicionar camada**. A **força** diminui o efeito, e **Ler a imagem original** faz a camada ignorar as de cima, menos a conversão.
 
 Compare com **Dividir** e com **Sem a cor**, e veja o trecho inteiro em **Ver em movimento**: uma cor boa num quadro pode ser ruim no seguinte.
 
@@ -86,6 +86,7 @@ O losango ao lado do controle cria o primeiro quadro-chave. Vá a outro quadro e
 |---|---|
 | O trecho usa brilho, contraste ou saturação antigos | Os dois jeitos não andam juntos. Passar para o novo começa do zero e a cor não fica igual: confirme com o usuário |
 | Cor recusada: a imagem mostra a última aceita | Leia o motivo no controle marcado. Na malha de cor, leve mais vizinhos junto ou volte à última aceita |
+| Uma camada marcada como **recusada** | **Ir para a camada** mostra qual é. Uma LUT técnica não aceita mistura, imagem original, força nem máscara |
 | Refinando a cor… | A imagem já serve para escolher; a conversão exata chega em um instante |
 | Sem prévia ao vivo | O computador ou o navegador está sem WebGL2. A cor continua certa, feita pelo servidor, só que mais devagar |
 | Em movimento, a camada não aparece | A máscara dela muda a cada quadro. Pause para ver, ou gere a prévia do trecho |

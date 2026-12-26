@@ -521,6 +521,33 @@ test('a copy warns that the window may fall elsewhere, a .cube does not take it,
   assert.equal(await page.evaluate('document.querySelector(".color-mask")'), null)
 })
 
+const lut = (role: string, more: object = {}) => ({ id: 'tabela', type: 'lut', name: 'Filme: azul', options: { table: 'a'.repeat(64), role }, ...more })
+const joined = { blend: 'multiply', input: 'base', strength: .5, mask: { parts: [{ id: 'janela', type: 'ellipse' }] } }
+const listed = () => page.evaluate('[...document.querySelectorAll(".color-layer > details > summary")].map(item => item.firstChild.textContent.trim())')
+
+test('an imported table that becomes technical loses what a conversion does not take, in one step to undo, and the panel says what', { skip }, async () => {
+  await openPanel({ version: 1, mathVersion: 1, layers: [lut('creative', joined)] })
+  assert.deepEqual(await listed(), ['Nome, força e mistura', 'Onde esta camada age (Mask)'])
+  await page.until(`(() => { const list = document.querySelector('.color-layer > label select'); list.value = 'technical'; list.dispatchEvent(new Event('change', { bubbles: true })); return true })()`)
+  assert.deepEqual(await listed(), ['Nome da LUT'])
+  assert.match(await page.evaluate<string>('document.querySelector(".color-layer").textContent'), /saíram desta camada: o modo de mistura, «Ler a imagem original», a máscara, a força\. «Desfazer» traz de volta/)
+  await page.until('Object.keys(window.asked.filter(item => item.url.includes("/color/table")).at(-1).body.layers[0]).sort().join() === "id,name,options,type"')
+  await page.click(button('Desfazer'))
+  assert.deepEqual(await listed(), ['Nome, força e mistura', 'Onde esta camada age (Mask)'])
+  assert.equal(await page.evaluate(undo), true)
+})
+
+test('a refusal names its layer, marks it in the list and takes the person there', { skip }, async () => {
+  await openPanel({ version: 1, mathVersion: 1, layers: [lut('technical', { blend: 'multiply' }), ...adjust.layers] })
+  await page.until('document.querySelector(".color-refusal")')
+  assert.match(await page.evaluate<string>('document.querySelector(".color-refusal p").textContent'), /^«Filme: azul»: LUT técnica é uma conversão/)
+  assert.equal(await page.evaluate('[...document.querySelectorAll(".color-layers li")].filter(item => item.textContent.includes("recusada")).map(item => item.textContent.includes("Filme: azul")).join()'), 'true')
+  await page.click(button('Ir para a camada'))
+  assert.deepEqual(await listed(), ['Nome da LUT'])
+  await page.click(button('Tirar o modo de mistura'))
+  await page.until('!document.querySelector(".color-refusal")')
+})
+
 async function mark(at: string) {
   await page.click(at)
   await page.until('document.querySelector(".color-marker img")')

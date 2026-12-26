@@ -25,6 +25,7 @@ const grade: ColorCapabilities = {
       curves: { master: { minX: 0, maxX: 1, minY: 0, maxY: 1, neutral: null, ends: 'extend', minGap: .04, unitX: '', unitY: '' } } },
     'color-warper': { ...nothing, grids: { hue: { rows: 5, columns: 12, ...range(-60, 60, 0, 'deg') }, saturation: { rows: 5, columns: 12, ...range(.25, 2, 1, 'factor') } } },
     log: { ...nothing, values: { exposure: range(-4, 4) }, options: { profile: { choices: ['s-log3', 'v-log'] } }, first: true, takesStrength: false },
+    lut: { ...nothing, options: { role: { choices: ['technical', 'creative'] }, table: { choices: null } } },
   },
 } as ColorCapabilities
 const capabilities = { grade, gradeMotion: { maxFrames: 1800 }, curves: ['linear'], motion: { curves: [], maxFrames: 3600 } } as unknown as FinishCapabilities
@@ -83,6 +84,9 @@ window.fetch = async (url, init) => {
   if (otherProject[path]) return Response.json(otherProject[path])
   if (path.includes('/color/table')) {
     const asked = JSON.parse(init!.body as string) as Grade
+    // As the server says it: by the name of the layer, when it has one.
+    const wrong = asked.layers.find(({ options, blend, input, mask, enabled }) => enabled !== false && options?.role === 'technical' && (blend || input || mask))
+    if (wrong) return Response.json({ error: `Cor, camada ${wrong.name ?? wrong.id}: LUT técnica é uma conversão e não aceita blend nem input.` }, { status: 400 })
     if (asked.halation && asked.layers.some(({ input }) => input === 'base')) return Response.json({ error: `Cor, camada ${asked.layers.find(({ input }) => input === 'base')!.id}: com o halo ligado, input base não funciona.` }, { status: 400 })
     const layer = asked.layers.find(({ mask }) => mask)
     return new Response(table.slice().buffer, { headers: { 'X-Color-Table-Size': '2', ...(layer && { 'X-Color-Steps': JSON.stringify({ base: 0, steps: [{ tables: 1, fromBase: false, layer: layer.id, strength: 1 }] }) }), 'X-Color-Effects': (['halation', 'grain'] as const).filter(name => asked[name]?.enabled).join(',') } })
