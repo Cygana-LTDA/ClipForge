@@ -1,4 +1,5 @@
 using System.Globalization;
+using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
@@ -39,7 +40,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
     /// (<see cref="SequenceGrades.WriteAsync"/>); null refuses a segment with a grade.</param>
     internal (IReadOnlyList<string> Arguments, string Graph) Compile(string sourcePath, SequenceReviewSpec spec, string output,
         bool video, bool audio, bool measure, bool image, bool wave, IReadOnlyList<string>? outputArguments = null,
-        bool sourceVideo = false, bool nearWindow = false, ICollection<GradeFile>? grades = null)
+        bool sourceVideo = false, bool nearWindow = false, ICollection<GradeFile>? grades = null, string pixels = "yuv420p")
     {
         var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", measure ? "info" : "error", "-nostats",
             "-xerror", "-n", "-copyts", "-filter_complex_threads", "2" };
@@ -163,7 +164,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             // A white sentinel closes a black interval at the exclusive EOF. Trim it before encoding.
             var black = measure
                 ? $",tpad=stop=1:color=white,blackdetect=d=0:pic_th=0.98:pix_th=0.10,trim=end_frame={windowFrames}" : "";
-            graph.Add($"[{picture}]settb=1/{Fps},setpts=N,{(FullRange ? "scale=out_range=tv," : "")}format=yuv420p{captions}{black}[video]");
+            graph.Add($"[{picture}]settb=1/{Fps},setpts=N,{(FullRange ? "scale=out_range=tv," : "")}format={pixels}{captions}{black}[video]");
         }
         var music = audio ? MusicBranch(spec, args, ref nextInput) : null;
         if (music is not null)
@@ -257,23 +258,40 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             // A cut saved in full screen has the same composition as the fill/black finishing.
             var finish = entry?.VideoFinish ?? (lying ? Unfinished(edit) : edit?.Appearance is { FillsScreen: true }
                 ? new TimedFinish<VideoFinish>(SequenceService.CutFraming(layout, edit.Appearance)) : null);
-            if (finish is not null)
+            var (source, tone) = ($"raw{i}", finish is null ? "" : Tone(finish, from, to));
+            var colours = new List<(GradeDocument Grade, long Clock)>();
+            if (SequenceGrades.Acts(finish?.Settings.Grade)) colours.Add((finish!.Settings.Grade!, finish.Offset + from));
+            if (SequenceGrades.Acts(Document.Assembly?.Grade))
+            {
+                // Brightness, contrast and saturation are colour of the segment too, and the one of the sequence comes after it.
+                if (tone.Length > 0)
+                {
+                    graph.Add($"[{source}]{tone[1..]}[toned{i}]");
+                    (source, tone) = ($"toned{i}", "");
+                }
+                colours.Add((Document.Assembly!.Grade!, segment.StartFrame + from));
+            }
+            if (colours.Count > 0)
             {
                 // Going to RGB and back is most of the cost of a grade, and it divides well: 4K with a grade takes 15 to 17% longer than without
                 // one, and 22 to 28% with two threads. The pixels are the same with any number (docs/index.html#cor-render).
-                if (SequenceGrades.Acts(finish.Settings.Grade)) args[args.IndexOf("-filter_complex_threads") + 1] = "4";
-                var source = SequenceGrades.Acts(finish.Settings.Grade)
-                    ? Graded(graph, i, finish.Settings.Grade!, finish.Offset + from, to - from, grades, Open) : $"raw{i}";
-                FinishVideo(graph, i, source, finish, from, to, opacity, FadesFast(entry));
+                args[args.IndexOf("-filter_complex_threads") + 1] = "4";
+                source = Graded(graph, i, source, colours, to - from, grades, Open);
             }
+            else if (Marks is { Converted: true } marks)
+            {
+                graph.Add($"[{source}]{Rgb},{marks.Back}[graded{i}]");
+                source = $"graded{i}";
+            }
+            if (finish is not null) FinishVideo(graph, i, source, finish, from, to, opacity, FadesFast(entry), tone);
             else if (lying)
                 // The original has the shape of the screen, give or take a few lines of coding, or somebody chose to fill it
                 // (SequenceHorizontalPicture.Original): no blurred copy behind and no bars.
-                Fade(graph, i, $"[raw{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2,crop={Width}:{Height}," +
+                Fade(graph, i, $"[{source}]scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2,crop={Width}:{Height}," +
                     "setsar=1,format=yuva420p", opacity, to - from, FadesFast(entry), translucent: false, $"[layer{i}]");
             else
             {
-                graph.Add($"[raw{i}]split=2[bg{i}][fg{i}]");
+                graph.Add($"[{source}]split=2[bg{i}][fg{i}]");
                 graph.Add($"[bg{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase,crop={Width}:{Height},{HiddenBackground.Blur(Covers(layout))}[b{i}]");
                 graph.Add($"[fg{i}]crop=iw*{Num(layout.CropWidth)}:ih*{Num(layout.CropHeight)}:iw*{Num(layout.CropX)}:ih*{Num(layout.CropY)}," +
                     $"scale={Width}:{Height}:force_original_aspect_ratio=decrease," +

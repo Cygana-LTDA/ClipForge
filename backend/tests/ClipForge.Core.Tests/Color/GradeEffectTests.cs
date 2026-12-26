@@ -1,5 +1,4 @@
 using ClipForge.Core.Color;
-using ClipForge.Core.Editing;
 
 namespace ClipForge.Core.Tests.Color;
 
@@ -71,13 +70,6 @@ public sealed class GradeEffectTests
             Assert.Null(before.Halation ?? before.Grain ?? after.Halation ?? after.Grain);
             return (string.Join(' ', before.Layers.Select(layer => layer.Id)) + "|", string.Join(' ', after.Layers.Select(layer => layer.Id)));
         }
-    }
-
-    [Fact]
-    public void ASequenceRefusesWhatTheRenderDoesNotDrawYet()
-    {
-        Assert.Contains("ainda não saem no vídeo", Assert.Throws<ArgumentException>(() => SequenceFinishing.Validate(new VideoFinish(Grade: Grade(new(), null)), 30)).Message);
-        SequenceFinishing.Validate(new VideoFinish(Grade: Grade(new(false), new(false), Adjust("a"))), 30);
     }
 
     [Fact]

@@ -179,6 +179,77 @@ public sealed class CubeLutTests
         Assert.Contains("não está neste computador", Assert.Throws<ArgumentException>(() => Grading.Compile(grade)).Message);
     }
 
+    /// <summary>How far the tables of a grade, one after the other as the render applies them, are from its colours.</summary>
+    private static double Apart(GradeDocument grade, Func<string, CubeLut?> find, int count, double clock = 0)
+    {
+        var context = CubeLut.Context(find);
+        var stages = GradeStages.Of(grade, find);
+        Assert.Equal(count, stages.Count);
+        var tables = stages.Select(stage => GradeTable.Bake(Grading.At(stage.Part, clock), stage.Size, context)).ToArray();
+        var exact = Grading.Compile(Grading.At(grade, clock), context);
+        return Cube(5).Max(colour => Levels(exact(colour).Clip(), tables.Aggregate(colour, (now, table) => table.Sample(now).Clip()).Clip()));
+    }
+
+    [Theory]
+    // The layer that brings the original back comes after the file, with and without a conversion before them, and with the file itself reading it.
+    [InlineData(false, 1, "a:previous l:previous b:base")]
+    [InlineData(false, 2, "l:previous b:base l:previous")]
+    [InlineData(true, 2, "a:previous l:base")]
+    public void WhatReadsTheBaseGetsTheSamePictureWithAndWithoutTheDivision(bool converted, int count, string layers)
+    {
+        var hard = Made(25, Hard);
+        var list = layers.Split(' ').Select((word, index) =>
+        {
+            var (kind, input) = (word[0], word[2..]);
+            var layer = kind == 'l' ? Lut(hard, id: $"n{index}") with { Strength = index == 2 ? .7 : 1 }
+                : new GradeLayer($"n{index}", "adjust", Strength: kind == 'b' ? .4 : 1, Values: new Dictionary<string, double> { ["exposure"] = kind == 'b' ? .2 : -.3 });
+            return layer with { Input = input };
+        });
+        var grade = Grade([.. converted ? [Layer("hdr", "transfer=hlg", id: "h")] : Array.Empty<GradeLayer>(), .. list]);
+        Assert.InRange(Apart(grade, _ => hard, count), 0, 2);
+    }
+
+    [Theory]
+    [InlineData("multiply", 1, 2)]
+    [InlineData("color", 1, 3)]
+    [InlineData("normal", .8, .01)]
+    [InlineData("luminosity", 1, 3)]
+    public void AFileAloneInItsStageMixesAsInsideTheList(string blend, double strength, double most)
+    {
+        var hard = Made(25, Hard);
+        var adjust = new GradeLayer("a", "adjust", Values: new Dictionary<string, double> { ["contrast"] = 1.05 });
+        var alone = Lut(hard) with { Blend = blend, Strength = strength };
+        var stages = GradeStages.Of(Grade(alone, adjust), _ => hard);
+        Assert.Equal(blend == "normal", stages[0].Size == 25);
+        Assert.InRange(Apart(Grade(alone), _ => hard, 1), 0, most);
+        Assert.InRange(Apart(Grade(alone, adjust), _ => hard, 2), 0, most + .5);
+    }
+
+    [Fact]
+    public void WhatALaterLayerBringsBackFromPastWhiteIsNotCutBetweenTheStages()
+    {
+        var hard = Made(25, Hard);
+        GradeLayer Light(string id, double stops) => new(id, "adjust", Values: new Dictionary<string, double> { ["exposure"] = stops });
+        Assert.InRange(Apart(Grade(Light("up", 1), Lut(hard) with { Strength = .7 }, Light("down", -1)), _ => hard, 1), 0, 6);
+        // Without the light that goes past white, the same file has a stage of its own.
+        Assert.Equal(2, GradeStages.Of(Grade(Lut(hard) with { Strength = .7 }, Light("down", -1)), _ => hard).Count);
+    }
+
+    [Theory]
+    [InlineData("normal", "previous", null, false)]
+    [InlineData("multiply", "previous", null, true)]
+    [InlineData("normal", "base", null, true)]
+    [InlineData("multiply", "previous", 0d, false)]
+    public void ALayerWithNothingToChangeActsWhenItsBlendOrItsInputDraws(string blend, string input, double? strength, bool acts)
+    {
+        var layer = new GradeLayer("a", "adjust", Strength: strength ?? 1) { Blend = blend, Input = input };
+        Assert.Equal(acts, Grading.Acts(Grade(layer)));
+        Assert.False(Grading.Acts(Grade(layer with { Enabled = false })));
+        // A file that nobody imported yet still counts, and nothing has to be opened to know it.
+        Assert.True(Grading.Acts(Grade(Layer("lut", "table=" + new string('a', 64) + " role=creative"))));
+        Assert.False(Grading.Acts((GradeDocument?)null));
+    }
+
     [Fact]
     public void AConversionTakesMorePointsAndStandsApartOnlyWhenTheRestMoves()
     {

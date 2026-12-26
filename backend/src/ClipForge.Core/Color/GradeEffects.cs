@@ -33,11 +33,9 @@ public static class GradeEffects
     public static GradeHalves Split(GradeDocument grade)
     {
         var colours = Colours(grade);
-        var at = grade.Layers.TakeWhile(layer => !On(layer) || Corrects(layer)).Count();
+        var at = grade.Layers.TakeWhile(layer => !Grading.On(layer) || Corrects(layer)).Count();
         return new(colours with { Layers = [.. colours.Layers.Take(at)] }, colours with { Layers = [.. colours.Layers.Skip(at)] });
     }
-
-    private static bool On(GradeLayer layer) => layer.Enabled && (layer.Strength != 0 || layer.Keys?.ContainsKey(Grading.Strength) == true);
 
     private static bool Corrects(GradeLayer layer) => layer.Type == "adjust" || GradeStages.IsConversion(layer) ||
         GradeStages.IsLut(layer) && layer.Options?.GetValueOrDefault("role") == LutLayer.Technical;
@@ -50,8 +48,8 @@ public static class GradeEffects
         if (!Halates(grade)) return;
         var (before, after) = Split(grade);
         // The base is the picture from before the corrections, and the light was not spread over it.
-        if (before.Layers.Any(layer => On(layer) && !GradeStages.IsConversion(layer)) &&
-            after.Layers.FirstOrDefault(layer => On(layer) && layer.Input == GradeBlend.Base) is { } reader)
+        if (before.Layers.Any(layer => Grading.On(layer) && !GradeStages.IsConversion(layer)) &&
+            after.Layers.FirstOrDefault(layer => Grading.On(layer) && layer.Input == GradeBlend.Base) is { } reader)
             throw new ArgumentException($"Cor, camada {reader.Id}: com o halo ligado, input base não funciona depois de uma correção, porque a imagem de base não tem o halo. Use input previous ou desligue o halo.");
     }
 

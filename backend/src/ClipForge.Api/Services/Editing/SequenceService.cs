@@ -27,7 +27,7 @@ public sealed class SequenceConflictException(string message) : Exception(messag
 
 public sealed partial class SequenceService(IDbContextFactory<AppDbContext> factory, SequenceSourceReader sources, TimeProvider clock,
     ClipForge.Core.Transcripts.ITranscriptSnapshotReader snapshotReader, SequenceBrollAssets brollAssets,
-    SequenceGraphicsAssets? graphicsAssets = null, SequenceMusicAssets? musicAssets = null)
+    SequenceGraphicsAssets? graphicsAssets = null, SequenceMusicAssets? musicAssets = null, ColorLuts? luts = null)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 

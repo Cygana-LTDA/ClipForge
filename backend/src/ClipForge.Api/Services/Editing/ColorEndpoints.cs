@@ -1,0 +1,45 @@
+using System.Globalization;
+using System.Text.Json;
+using ClipForge.Core.Color;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ClipForge.Api.Services.Editing;
+
+/// <summary>The colour of a sequence and what the computer keeps for every project: imported tables and saved styles (docs/index.html#api-cor).</summary>
+public static partial class SequenceEndpoints
+{
+    private const int GradeBytes = 196_608;
+
+    private static void MapSequenceColor(RouteGroupBuilder sequence)
+    {
+        var color = sequence.MapGroup("/color");
+        color.MapGet("/source", (Guid projectId, SequenceReviewService service, CancellationToken ct) => RunAsync(() => service.ColorSourceAsync(projectId, ct)));
+        color.MapPost("/notices", (Guid projectId, JsonElement grade, int? size, SequenceReviewService service, CancellationToken ct) =>
+            RunAsync(() => service.ColorNoticesAsync(projectId, SequenceColorPreview.Read(grade), size, ct))).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
+        color.MapPost("/table", (Guid projectId, JsonElement grade, long? frame, HttpResponse response, SequenceReviewService service, CancellationToken ct) => RunResultAsync(async () =>
+            {
+                var (sizes, values) = await service.ColorTablesAsync(projectId, SequenceColorPreview.Read(grade), frame ?? 0, ct);
+                response.Headers[SequenceColorPreview.TableSizeHeader] = string.Join(',', sizes.Select(size => size.ToString(CultureInfo.InvariantCulture)));
+                return Results.Bytes(values, "application/octet-stream");
+            })).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
+        color.MapPost("/cube", (JsonElement grade, long? frame, int? size, bool? licenseConfirmed, SequenceReviewService service, CancellationToken ct) =>
+            RunResultAsync(async () => Results.File(await service.ColorCubeAsync(SequenceColorPreview.Read(grade), frame ?? 0, size, licenseConfirmed == true, ct),
+                "application/octet-stream", "cor.cube"))).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
+    }
+
+    private static void MapColorLibrary(this WebApplication app)
+    {
+        var luts = app.MapGroup("/api/color/luts");
+        luts.MapGet("", (bool? retired, ColorLuts service, CancellationToken ct) => RunAsync(() => service.ListAsync(retired == true, ct)));
+        luts.MapPost("", (HttpRequest request, ColorLuts service, CancellationToken ct) => RunAsync(() => service.ImportAsync(request, ct)))
+            .WithMetadata(new RequestSizeLimitAttribute(CubeLut.MaxBytes + 64 * 1024));
+        luts.MapGet("/{sha256}", (string sha256, ColorLuts service, CancellationToken ct) => RunAsync(() => service.GetAsync(sha256, ct)));
+        luts.MapDelete("/{sha256}", (string sha256, ColorLuts service, CancellationToken ct) => RunAsync(() => service.RetireAsync(sha256, ct)));
+        var styles = app.MapGroup("/api/color/styles");
+        styles.MapGet("", (bool? retired, ColorStyles service, CancellationToken ct) => RunAsync(() => service.ListAsync(retired == true, ct)));
+        styles.MapGet("/{id:guid}", (Guid id, ColorStyles service, CancellationToken ct) => RunAsync(() => service.GetAsync(id, ct)));
+        styles.MapPut("/{id:guid}", (Guid id, JsonElement body, ColorStyles service, CancellationToken ct) => RunAsync(() => service.PutAsync(id, body, ct)))
+            .WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
+        styles.MapDelete("/{id:guid}", (Guid id, ColorStyles service, CancellationToken ct) => RunAsync(() => service.RetireAsync(id, ct)));
+    }
+}
