@@ -114,6 +114,13 @@ public sealed partial class SequenceReviewService
     // The live tables of a Log grade ask at every move of a control, and the file does not change under it.
     private (string Path, DateTime Written, bool Silent)? asked;
 
+    /// <summary>The two numbers that turn a point of the picture grey, through the layers that come before.</summary>
+    internal async Task<ColorWhite> ColorWhiteAsync(Guid projectId, JsonElement input, CancellationToken ct)
+    {
+        var (request, grade) = SequenceColorWhite.Read(input);
+        return SequenceColorWhite.Pick(request, grade, await LutsAsync([grade], ct), SequenceGrades.FromLog(grade) && await IsSilentAsync(projectId, ct));
+    }
+
     /// <summary>The live tables of a grade that is being chosen.</summary>
     internal async Task<(int[] Sizes, byte[] Values)> ColorTablesAsync(Guid projectId, GradeDocument grade, long clock, CancellationToken ct)
     {

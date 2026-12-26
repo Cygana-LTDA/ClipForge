@@ -56,6 +56,12 @@ public sealed partial class SequenceReviewTests
         var tables = await client.PostAsync($"{color}/table", Json(Grading.Write(Table(lut.Sha256))));
         Assert.Equal($"{SequenceGrades.Size(Table(lut.Sha256))}", tables.Headers.GetValues(SequenceColorPreview.TableSizeHeader).Single());
 
+        // The dropper sees the point as it leaves the imported table: orange becomes blue, and blue asks for warmth.
+        var dropper = new GradeDocument(1, 1, [.. Table(lut.Sha256).Layers, new("ajuste", "adjust")]);
+        var white = await client.PostAsync($"{color}/white", Json($$"""{"grade":{{Grading.Write(dropper)}},"layer":"ajuste","pixels":[[140,130,120]]}"""));
+        Assert.True(white.IsSuccessStatusCode, await white.Content.ReadAsStringAsync());
+        Assert.InRange((await white.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("temperature").GetDouble(), 5, 99);
+
         var refused = await client.PostAsync($"{color}/cube", Json(Grading.Write(Table(lut.Sha256))));
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Contains("licenseConfirmed", await refused.Content.ReadAsStringAsync());
