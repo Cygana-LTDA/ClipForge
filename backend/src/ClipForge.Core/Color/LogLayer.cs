@@ -26,7 +26,7 @@ internal sealed class LogLayer : GradeLayerType
     {
         ["profile"] = new([.. GradeLogProfiles.All.Select(profile => profile.Name)]),
         // full: the value that arrives is the one of the formula. video: the camera wrote the formula in code numbers and the file was read as video range.
-        ["levels"] = new(["full", "video"])
+        ["levels"] = new(["full", "video"], "full")
     }.AsReadOnly();
 
     public override void Validate(GradeLayer layer)

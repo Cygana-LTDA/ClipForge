@@ -224,7 +224,7 @@ public static partial class Grading
 
     /// <summary>
     /// The identity of what the grade draws, for a cache: SHA-256 in lower case. It changes with any number, curve, key or
-    /// <c>mathVersion</c> that acts, and not with the order of the names, the ids, a control written at its default or a layer that is off.
+    /// <c>mathVersion</c> that acts, and not with the order of the names, the ids, a control, curve, mesh or option written as its absence means, or a layer that is off.
     /// The size of the table is not in it. For an animated grade, ask it of each <see cref="At"/>.
     /// </summary>
     public static string Signature(GradeDocument grade, GradeLayerTypes? types = null)
@@ -260,11 +260,11 @@ public static partial class Grading
             // Only when they change the picture, so that the signatures from before they existed stay.
             if (Chosen(layer.Blend, GradeBlend.Normal) is { } blend) { text.Append('b'); Word(blend); }
             if (Chosen(layer.Input, GradeBlend.Previous) is { } input) { text.Append('i'); Word(input); }
-            var defaults = types.TryGet(layer.Type, out var type) ? type.Parameters : null;
-            Group('v', layer.Values?.Where(pair => defaults?.GetValueOrDefault(pair.Key)?.Default != pair.Value), Number);
-            Group('c', layer.Curves, points => { foreach (var point in points) { Number(point.X); Number(point.Y); } });
-            Group('o', layer.Options, Word);
-            Group('g', layer.Grids, rows => { foreach (var row in rows) foreach (var value in row) Number(value); });
+            types.TryGet(layer.Type, out var type);
+            Group('v', layer.Values?.Where(pair => type?.Parameters.GetValueOrDefault(pair.Key)?.Default != pair.Value), Number);
+            Group('c', layer.Curves?.Where(pair => type?.Curves.GetValueOrDefault(pair.Key) is not { } spec || GradeLayerType.Bends(pair.Value, spec)), points => { foreach (var point in points) { Number(point.X); Number(point.Y); } });
+            Group('o', layer.Options?.Where(pair => type?.Options.GetValueOrDefault(pair.Key)?.Default != pair.Value), Word);
+            Group('g', layer.Grids?.Where(pair => type?.Grids.GetValueOrDefault(pair.Key) is not { } spec || pair.Value.Any(row => row.Any(value => value != spec.Default))), rows => { foreach (var row in rows) foreach (var value in row) Number(value); });
             Group('k', layer.Keys, points => { foreach (var point in points) { Number(point.Frame); Number(point.Value); Word(point.Curve); } });
         }
         // The same rule as blend and input: a grade without them keeps the signature it had.
