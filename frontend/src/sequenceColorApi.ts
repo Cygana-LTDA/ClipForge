@@ -1,5 +1,6 @@
 import { request, requestResponse } from './projectMedia'
 import type { ColorLayer, Grade } from './sequenceColor'
+import type { ColorProposal, Task } from './sequenceColorAuto'
 import { readTables } from './sequenceColorLive'
 import type { ColorTable } from './sequenceColorLive'
 
@@ -41,6 +42,10 @@ export async function makeCube(path: string, grade: Grade, clock: number, size: 
   const response = await requestResponse(`${path}/color/cube?frame=${clock}&size=${size}${licenseConfirmed ? '&licenseConfirmed=true' : ''}`, post(JSON.stringify(grade)))
   return response.blob()
 }
+
+/** Measures the recording and proposes numbers, for one segment at a time: so the screen can say how far it is. Leaving the request stops the reading on the server. */
+export const propose = (path: string, revisionId: string, task: Task, body: object, signal: AbortSignal) =>
+  request<{ segments: ColorProposal[] }>(`${path}/revisions/${revisionId}/color/${task}`, { ...post(JSON.stringify(body)), signal }).then(({ segments }) => segments[0])
 
 /** Why a request failed, in words. */
 export const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error))

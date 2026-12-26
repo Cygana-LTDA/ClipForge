@@ -64,7 +64,9 @@ test('the picture in the browser has the colours of FFmpeg, with one table and w
         const after = { split: 0, clipping: false }, out = {}
         stage.setTables([wild]); out.one = read(after); out.small = [...stage.read(true, ${SIDE}, ${SIDE})]
         stage.setTables([mild, wild]); out.two = read(after); out.half = read({ split: .5, clipping: false }); out.before = read({ split: 1, clipping: false })
-        out.kept = read({ split: 1, clipping: false, kept: 1 })
+        stage.setTables([mild, wild], [mild]); out.kept = read({ split: 1, clipping: false })
+        // A table of its own on the other side, as the colour of now beside a proposal.
+        stage.setTables([mild], [wild]); out.other = read({ split: .5, clipping: false }); stage.setTables([mild, wild])
         // The same table is not sent to the card again, and another one of the same size is.
         const gl = stage.canvas.getContext('webgl2'), sent = []
         for (const name of ['texImage3D', 'texSubImage3D']) { const real = gl[name].bind(gl); gl[name] = (...all) => { sent.push(all[name === 'texImage3D' ? 3 : 5]); real(...all) } }
@@ -75,7 +77,7 @@ test('the picture in the browser has the colours of FFmpeg, with one table and w
     </script>`)
     const page = execFileSync(browser, ['--headless', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--dump-dom', pathToFileURL(join(folder, 'page.html')).href],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 })
-    const shown = JSON.parse(/<pre id="answer">(.*?)<\/pre>/s.exec(page)![1]) as Record<'one' | 'two' | 'small' | 'half' | 'before' | 'kept' | 'again' | 'sent', number[]> & { error?: string; longest: number }
+    const shown = JSON.parse(/<pre id="answer">(.*?)<\/pre>/s.exec(page)![1]) as Record<'one' | 'two' | 'small' | 'half' | 'before' | 'kept' | 'other' | 'again' | 'sent', number[]> & { error?: string; longest: number }
     assert.equal(shown.error, undefined)
     assert.ok(shown.longest >= 256)
 
@@ -94,6 +96,7 @@ test('the picture in the browser has the colours of FFmpeg, with one table and w
     assert.deepEqual(shown.small, shown.one)
     assert.equal(farthest(shown.before, picture), 0)
     assert.ok(farthest(shown.kept, expected.first) <= 2, `a primeira nos dois lados: ${farthest(shown.kept, expected.first)}`)
+    assert.ok(farthest(shown.other, expected.one, [0, SIDE / 2]) <= 2 && farthest(shown.other, expected.first, [SIDE / 2, SIDE]) <= 2, 'uma tabela de cada lado')
     assert.deepEqual([shown.sent, shown.again], [[wild.size], shown.two])
     assert.equal(farthest(shown.half, picture, [0, SIDE / 2]), 0)
     assert.ok(farthest(shown.half, expected.two, [SIDE / 2, SIDE]) <= 2)

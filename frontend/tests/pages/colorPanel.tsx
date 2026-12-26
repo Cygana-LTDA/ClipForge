@@ -35,14 +35,32 @@ const document_ = {
     ...(id === 'a' && chosen && { videoFinish: { settings: { grade: chosen }, offset: 0 } }) })) },
 } as unknown as SequenceDocument
 
-declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number } }
+declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number } }
 window.asked = []
 window.saved = []
 window.questions = 0
+window.stopped = 0
 window.confirm = () => { window.questions++; return query.has('yes') }
 const table = new Float32Array(24).map((_, index) => (Math.floor(index / 3) >> index % 3) & 1)
 const picture = (() => { const canvas = document.createElement('canvas'); [canvas.width, canvas.height] = [64, 36]; canvas.getContext('2d')!.fillRect(0, 0, 9, 9); return new Promise<Blob>(done => canvas.toBlob(blob => done(blob!))) })()
 const logLayer = (profile: string) => ({ id: 'log-para-video-comum', type: 'log', options: { profile } })
+type Asking = { segmentId?: string; grade?: Grade; segments?: { segmentId: string; grade: Grade }[] }
+/** `?auto=` says how the server answers: the proposal, by default; `slow` never ends until it is cancelled; the others are the states. */
+async function measured(task: string, body: Asking, signal: AbortSignal) {
+  const mode = query.get('auto') ?? 'proposed'
+  if (mode === 'slow') return new Promise<Response>((_, fail) => signal.addEventListener('abort', () => { window.stopped++; fail(signal.reason as Error) }))
+  const { segmentId, grade: now } = body.segments?.[0] ?? { segmentId: body.segmentId!, grade: body.grade! }
+  const converted = now.layers.some(({ type }) => type === 'log')
+  const suspect = mode === 'log'
+  const status = suspect ? 'proposed' : mode === 'convert' && converted ? 'proposed' : mode === 'convert' ? 'needs-conversion' : mode
+  const layer = { id: task === 'match' ? 'igualar' : 'auto', type: 'adjust', enabled: true, strength: 1, values: { temperature: -20 } }
+  const proposed = status === 'proposed'
+  return Response.json({ segments: [{ segmentId, status, problem: status === 'failed' ? 'A gravação não abriu.' : null, confidence: proposed ? .5 : 0, regions: [], notes: [`Nota de ${status}.`],
+    layers: proposed ? [{ layer, needs: null, controls: [{ name: 'temperature', value: -20, reason: 'A imagem está quente.', confidence: .5 }] }] : [],
+    grade: proposed ? { ...now, layers: [...now.layers.filter(({ type }) => type === 'log'), layer, ...now.layers.filter(({ type }) => type !== 'log')] } : null,
+    ...(suspect && { conversion: { hint: { type: 'log', reason: 'Parece Log.' }, layers: [] } }),
+    ...(status === 'needs-conversion' && { conversion: { hint: { type: 'hdr', reason: 'É HDR.' }, layers: [logLayer('s-log3')] } }) }] })
+}
 window.fetch = async (url, init) => {
   const path = String(url).replace(/^.*\/api/, '')
   window.asked.push({ url: path, body: typeof init?.body === 'string' ? JSON.parse(init.body) : null })
@@ -50,6 +68,8 @@ window.fetch = async (url, init) => {
   if (path.includes('/color/frame')) return new Response(await picture)
   if (path.includes('/color/source')) return Response.json({ source: { transfer: query.has('log') ? null : 'bt709' }, layers: query.has('log') ? [logLayer('s-log3')] : [], logLayers: ['s-log3', 'v-log'].map(logLayer),
     hint: query.has('log') ? { type: 'log', certain: false, reason: 'A câmera é Sony.', profiles: ['s-log3'] } : null })
+  const measure = /\/color\/(auto|match|skin)$/.exec(path)
+  if (measure) return measured(measure[1], JSON.parse(init!.body as string) as Asking, init!.signal!)
   if (path.includes('/color/notices')) return Response.json({ conversions: [], export: [] })
   return Response.json([])
 }

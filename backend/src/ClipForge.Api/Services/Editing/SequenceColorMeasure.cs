@@ -218,7 +218,7 @@ public sealed partial class SequenceReviewService
     }
 
     private static ColorProposal Waiting(Shot shot, SequenceColorSource conversion) => new(shot.Segment.Id, ColorProposals.NeedsConversion, null, [], null, null, 0,
-        [$"{conversion.Hint!.Reason} Falta converter para cor comum antes de medir. Ponha uma das camadas de conversion no começo do ajuste e peça de novo."], null, null, [], [], Conversion: conversion);
+        [$"{conversion.Hint!.Reason} Falta converter para cor comum antes de medir. Converta o trecho e meça de novo."], null, null, [], [], Conversion: conversion);
 
     private ColorProposal Compose(Recording recording, Shot shot, IReadOnlyDictionary<(long, int), ColorPicture> seen, ColorPlace place, GradeProposal proposal, SequenceColorSource? conversion,
         IReadOnlyList<(string Name, string Subject, ColorRegion? Region)> marks, CancellationToken ct)
@@ -235,9 +235,9 @@ public sealed partial class SequenceReviewService
         }
         notes.AddRange(GradeNotices.Conversions(shot.Grade, recording.Marks.Source).Select(notice => notice.Message));
         if (layer is not null && shot.Grade.Layers.Skip(place.Replaces ? place.Index + 1 : place.Index).FirstOrDefault(next => next.Enabled) is { } later)
-            notes.Add($"O ajuste entra antes da camada {later.Id}. Before e after já contam as camadas que vêm depois dele.");
+            notes.Add($"O ajuste entra antes da camada {later.Name ?? later.Id}. O antes e o depois já contam as camadas que vêm depois dele.");
         if (SequenceGrades.Acts(recording.Plan.Document.Assembly?.Grade)) notes.Add("A sequência inteira tem uma cor por cima da de cada trecho. Ela não entrou nesta medida.");
-        if (layer is null && place.Replaces) notes.Add($"Sem a camada {place.Id}, que já está no ajuste, não haveria nada a propor. Confira se ela ainda serve.");
+        if (layer is null && place.Replaces) notes.Add($"Sem a camada {shot.Grade.Layers[place.Index].Name ?? place.Id}, que já está no ajuste, não haveria nada a propor. Confira se ela ainda serve.");
         var after = grade ?? shot.Grade;
         var before = ColorLook.Of(Whole(shot, seen, shot.Grade, ct));
         return new(shot.Segment.Id, layer is null ? ColorProposals.Nothing : ColorProposals.Proposed, null, layer is null ? [] : [new(layer, controls, null)], grade,

@@ -1,0 +1,107 @@
+import { useEffect, useRef, useState } from 'react'
+import { isRefusal } from './projectMedia'
+import { propose, reasonOf } from './sequenceColorApi'
+import { autoBody, basisOf, foundOn, matchBody, skinBody } from './sequenceColorAuto'
+import type { ColorProposal, Found, Marks, Pair, Region, Shot, Subject, Task } from './sequenceColorAuto'
+import type { Grade } from './sequenceColor'
+
+/** A place to be marked on the picture of a segment. */
+export type MarkPane = { segmentId: string; title: string; region?: Region }
+/** What the marker asks for: one picture, or the two of a pair. */
+export type Marking = {
+  title: string; about: string; panes: MarkPane[]
+  /** Only of a pair: what the two marks have to do with each other, and the names that are taken. */
+  pair?: { subject: Subject; name: string; taken: string[] }
+  onDone: (regions: Region[], pair: { subject: Subject; name: string }) => void
+}
+
+/**
+ * The automatic colour of the panel (docs/index.html#cor-tela): what was asked, what was marked, the reading that is running and the proposals. Nothing
+ * here changes the colour: who accepts is the person, and then the panel writes ordinary layers.
+ */
+export function useColorAuto({ path, revisionId, segmentId, order, gradeOf }: {
+  path: string; revisionId: string; segmentId: string | null
+  /** The segments that can be measured, as they come in the sequence. */
+  order: string[]; gradeOf: (id: string) => Grade
+}) {
+  const [task, setTask] = useState<Task | null>(null)
+  const [targets, setTargets] = useState<string[]>([])
+  const [marks, setMarks] = useState<Record<string, Marks>>({})
+  const [reference, setReferenceId] = useState('')
+  const [pairs, setPairs] = useState<Record<string, Pair[]>>({})
+  const [marking, setMarking] = useState<Marking | null>(null)
+  const [run, setRun] = useState<{ done: number; total: number; id: string; since: number } | null>(null)
+  const [found, setFound] = useState<Found[]>([])
+  const [looking, setLooking] = useState('')
+  const [refused, setRefused] = useState<string[]>([])
+  const [error, setError] = useState('')
+  const running = useRef<AbortController | null>(null)
+  useEffect(() => () => running.current?.abort(), [])
+
+  const shotOf = (id: string): Shot => ({ segmentId: id, grade: gradeOf(id) })
+  const others = order.filter(id => id !== segmentId)
+  // The segment of reference cannot be made equal to itself.
+  const chosen = task === 'skin' ? [segmentId!] : order.filter(id => targets.includes(id) && (task !== 'match' || id !== reference))
+
+  function cancel() {
+    running.current?.abort()
+    running.current = null
+    setRun(null)
+  }
+  function clear() { cancel(); setFound([]); setRefused([]); setError('') }
+  function open(next: Task) {
+    clear()
+    setTask(next)
+    setTargets([segmentId!])
+    // Nobody knows which one is right but the person, who may choose another. With two, there is only one.
+    const first = next === 'match' && others.length === 1 ? others[0] : ''
+    if (first !== reference) { setReferenceId(first); setPairs({}) }
+  }
+  function close() { clear(); setMarking(null); setTask(null) }
+  function setReference(id: string) {
+    setReferenceId(id)
+    setPairs({})
+    setError('')
+  }
+
+  async function measure(grades: (id: string) => Shot = shotOf) {
+    if (!task) return
+    clear()
+    const controller = new AbortController()
+    running.current = controller
+    const since = Date.now()
+    const made: Found[] = []
+    const from = task === 'match' || (task === 'skin' && reference && marks[reference]?.skin) ? grades(reference) : undefined
+    try {
+      for (const [done, id] of chosen.entries()) {
+        setRun({ done, total: chosen.length, id, since })
+        const shot = grades(id)
+        const body = task === 'auto' ? autoBody(shot, marks[id]) : task === 'match' ? matchBody(from!, shot, pairs[id] ?? [])
+          : skinBody(shot, marks[id] ?? {}, from && { ...from, skin: marks[reference].skin! })
+        let answer: ColorProposal
+        try { answer = await propose(path, revisionId, task, body, controller.signal) } catch (reason) {
+          // A request that the server refuses is about this segment. Without a server there is nothing more to ask.
+          if (controller.signal.aborted || !isRefusal(reason)) throw reason
+          answer = { segmentId: id, status: 'failed', problem: reasonOf(reason), layers: [], grade: null, confidence: 0, notes: [], regions: [] }
+        }
+        if (controller.signal.aborted) return
+        made.push(foundOn(answer, shot.grade, from?.grade))
+      }
+      setFound(made)
+      setLooking((made.find(({ grade }) => grade) ?? made[0]).answer.segmentId)
+    } catch (reason) { if (!controller.signal.aborted) setError(reasonOf(reason)) }
+    if (running.current === controller) { running.current = null; setRun(null) }
+  }
+
+  const stale = ({ answer, basis, reference: from }: Found) => basisOf(gradeOf(answer.segmentId)) !== basis || (from !== '' && basisOf(gradeOf(reference)) !== from)
+  const ready = found.filter(item => item.grade && !stale(item) && !refused.includes(item.answer.segmentId))
+  return {
+    task, open, close, targets: chosen, setTargets, marks, setMarks, reference, setReference, pairs, setPairs, marking, setMarking,
+    run, cancel, measure, found, back: clear, looking: found.find(({ answer }) => answer.segmentId === looking), look: setLooking, stale,
+    /** What «Aceitar» will accept. */
+    ready, refused, setRefused, error,
+    /** A number that the person changed before accepting. */
+    change: (id: string, grade: Grade) => setFound(now => now.map(item => (item.answer.segmentId === id ? { ...item, grade } : item))),
+  }
+}
+export type ColorAutoState = ReturnType<typeof useColorAuto>

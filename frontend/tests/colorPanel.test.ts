@@ -103,7 +103,11 @@ test('the colour of the sequence goes over the one of the segment, each with its
   await page.key('ArrowUp')
   await page.click(named('Animar: Exposição'))
   await page.evaluate(`(() => { const range = document.querySelector('.color-time input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(range, 30); range.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-  await page.until('window.asked.filter(item => item.url.includes("/color/table?frame=30")).length >= 2')
+  // A second key: with one alone nothing moves, and the frame does not matter. The click puts the control back in the middle, so it takes two steps to differ.
+  await page.click(named('Exposição'))
+  await page.key('ArrowUp')
+  await page.key('ArrowUp')
+  await page.until('new Set(window.asked.filter(item => item.url.includes("/color/table?frame=30")).map(item => item.body.layers[0].id)).size === 2')
   await page.until(`!${button('Gravar nova versão')}.disabled`)
   await page.click(button('Gravar nova versão'))
   await page.until('window.saved.length === 1')
@@ -149,4 +153,131 @@ test('the numbers of the wheels are seen whole', { skip }, async () => {
     return pen.measureText(input.value.replace('.', ',')).width > input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - arrows
   }).map(input => input.value)`)
   assert.deepEqual(cut, [])
+})
+
+// ---- The automatic colour ----
+
+const measured = () => page.evaluate<{ url: string; body: { segments: { segmentId: string; grade: { layers: { id: string }[] }; regions?: object[] }[]; reference?: { segmentId: string } } }[]>(
+  'window.asked.filter(item => /color\\/(auto|match|skin)$/.test(item.url))')
+const answered = () => page.until('document.querySelector(".color-answer")')
+const layersOf = () => page.evaluate<number>('document.querySelectorAll(".color-layers ol li").length')
+
+test('a proposal changes nothing until it is accepted, and is one step to undo in every segment', { skip }, async () => {
+  await openPanel(adjust)
+  await page.click(button('Corrigir (Auto Color)'))
+  await page.click('[...document.querySelectorAll(".color-targets label")].find(item => item.textContent === "Todos")')
+  await page.click(button('Medir e propor'))
+  await answered()
+  assert.deepEqual((await measured()).map(({ body }) => body.segments.map(({ segmentId, grade }) => [segmentId, grade.layers.length]).flat()), [['a', 1], ['b', 0], ['c', 0]])
+  assert.match(await page.evaluate<string>('document.querySelector(".color-answer").textContent'), /A imagem está quente\. Confiança média \(50%\).*Nota de proposed\./)
+  assert.equal(await page.evaluate(undo), true)
+  await page.click(button('Aceitar em 3 trechos'))
+  assert.equal(await layersOf(), 2)
+  await page.until('document.body.textContent.includes("Alterações não gravadas em 3 trechos")')
+  await page.click(button('Desfazer'))
+  assert.equal(await page.evaluate('document.body.textContent.includes("Sem alterações")'), true)
+  await page.click(button('Refazer'))
+  await page.click(button('Gravar nova versão'))
+  await page.until('window.saved.length')
+  const saved = await page.evaluate<{ segmentId: string; settings: { grade: { layers: { id: string; name?: string }[] } } }[]>('window.saved[0]')
+  assert.deepEqual(saved.map(({ segmentId, settings }) => [segmentId, settings.grade.layers.map(({ id }) => id).join()]), [['a', 'auto,correcao'], ['b', 'auto'], ['c', 'auto']])
+  assert.equal(saved[0].settings.grade.layers[0].name, 'Correção automática')
+})
+
+test('a number changed in the proposal is the one that is accepted, and what is thrown away leaves nothing', { skip }, async () => {
+  await openPanel(adjust)
+  await page.click(button('Corrigir (Auto Color)'))
+  await page.click(button('Medir e propor'))
+  await answered()
+  await page.click(named('Temperatura'))
+  await page.key('ArrowUp')
+  await page.until('document.querySelector(".color-answer").textContent.includes("a proposta era")')
+  const chosen = await value('Temperatura')
+  await page.click(button('Aceitar'))
+  assert.equal(await value('Temperatura'), chosen)
+  await page.key('z', { ctrl: true })
+  await page.click(button('Corrigir (Auto Color)'))
+  await page.click(button('Medir e propor'))
+  await answered()
+  await page.click(button('Descartar'))
+  assert.deepEqual([await layersOf(), await page.evaluate(undo)], [1, true])
+})
+
+test('cancelling a reading, by the button or by Esc, ends the request and leaves the panel open', { skip }, async () => {
+  await openPanel(adjust, '&auto=slow')
+  await page.click(button('Corrigir (Auto Color)'))
+  for (const [index, stop] of [() => page.click('document.querySelector(".color-running button")'), () => page.key('Escape')].entries()) {
+    await page.click(button('Medir e propor'))
+    await page.until('document.querySelector(".color-running progress")')
+    await stop()
+    await page.until(`window.stopped === ${index + 1} && ${button('Medir e propor')}`)
+  }
+  assert.deepEqual(await page.evaluate(`[${panel}.open, window.questions, document.querySelector('.color-answer')]`), [true, 0, null])
+})
+
+test('the marks of a match are made with the keyboard, on the two segments, and go in the request', { skip }, async () => {
+  await openPanel(adjust)
+  await page.click(button('Igualar (Color Match)'))
+  assert.equal(await page.evaluate(`${button('Comparar e propor')}.disabled`), true)
+  await page.evaluate(`(() => { const list = document.querySelector('.color-auto select'); list.value = 'b'; list.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  assert.equal(await page.evaluate('document.querySelector(".color-auto").textContent.includes("Marque a pele")'), true)
+  await page.click(named('Marcar a pele, 1'))
+  await page.until('document.querySelectorAll(".color-marker img").length === 2')
+  assert.equal(await page.evaluate(`${button('Usar as duas marcas')}.disabled`), true)
+  for (const index of [0, 1]) {
+    await page.click(`[...document.querySelectorAll('.color-mark-pane')][${index}].querySelector('.color-row button')`)
+    await page.until(`document.querySelectorAll('.color-mark-pane')[${index}].contains(document.activeElement)`)
+    await page.key('ArrowRight')
+  }
+  await page.click(button('Usar as duas marcas'))
+  await page.click(button('Comparar e propor'))
+  await answered()
+  const [{ body }] = await measured()
+  assert.equal(body.reference?.segmentId, 'b')
+  const box = { x: .46, y: .45, width: .1, height: .1 }
+  // «b» begins at frame 90 and lasts 60: its middle. The open one is at its first.
+  assert.deepEqual(body.segments[0].regions, [{ subject: 'same-person', name: 'Pele 1', reference: { ...box, frame: 120 }, shot: { ...box, frame: 0 } }])
+})
+
+test('Esc leaves the marker first and the keyboard goes back to the button that opened it', { skip }, async () => {
+  await openPanel(adjust)
+  await page.click(button('Corrigir (Auto Color)'))
+  await page.click(named('Marcar: Pele'))
+  await page.until('document.querySelector(".color-marker img")')
+  await page.key('Escape')
+  await page.until(`!document.querySelector('.color-marker') && document.activeElement === ${named('Marcar: Pele')}`)
+  assert.equal(await page.evaluate(`${panel}.open`), true)
+})
+
+test('a recording that needs to be converted is converted and measured again, in one step', { skip }, async () => {
+  await openPanel(adjust, '&auto=convert')
+  await page.click(button('Corrigir (Auto Color)'))
+  await page.click(button('Medir e propor'))
+  await page.click(button('Converter e medir de novo'))
+  await page.until('document.querySelector(".color-reasons")')
+  assert.deepEqual((await measured()).map(({ body }) => body.segments[0].grade.layers.length), [1, 2])
+  await page.click(button('Aceitar'))
+  assert.equal(await layersOf(), 3)
+})
+
+test('each answer without a proposal says what it is and always shows its notes', { skip }, async () => {
+  for (const [status, words, more] of [['nothing', 'Nada a mudar', 'Fechar'], ['not-comparable', 'Não dá para comparar', 'Marcar nos dois trechos'], ['failed', 'Não deu para medir', 'Medir de novo']]) {
+    await openPanel(adjust, `&auto=${status}`)
+    await page.click(button('Corrigir (Auto Color)'))
+    await page.click(button('Medir e propor'))
+    await answered()
+    const text = await page.evaluate<string>('document.querySelector(".color-answer").textContent')
+    assert.ok(text.includes(words) && text.includes(`Nota de ${status}.`), text)
+    assert.equal(await page.evaluate(`Boolean(${button(more)}) && !${button('Aceitar')}`), true, status)
+  }
+})
+
+test('a recording that may be Log is said to be so, and the way to the camera is one click', { skip }, async () => {
+  await openPanel(adjust, '&auto=log&log')
+  await page.click(button('Corrigir (Auto Color)'))
+  await page.click(button('Medir e propor'))
+  await answered()
+  await page.click(button('Escolher a câmera'))
+  await page.until('document.activeElement?.tagName === "SELECT" && document.activeElement.closest(".color-recorded")')
+  assert.equal(await page.evaluate(undo), true)
 })

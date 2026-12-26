@@ -239,6 +239,7 @@ const put = <K extends keyof ColorLayer>(layer: ColorLayer, key: K, group: Color
 
 /** A layer nobody touched: the one the panel opens with is not a change by itself. */
 const untouched = (layer: ColorLayer) => layer.type === ADJUST && Object.keys(layer).every(key => key === 'id' || key === 'type')
+export const isTouched = (layer: ColorLayer) => !untouched(layer)
 /**
  * The same text for the same colour. The server writes the fields in an order of its own and says the defaults, and neither is a change that the person made.
  */

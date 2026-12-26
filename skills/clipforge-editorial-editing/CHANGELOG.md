@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **1.22.0 (2026-12-26). Cor automática na tela.** Onde ficam corrigir, igualar e acertar a pele, o que marcar, como ler a proposta e o que fazer com cada resposta. Quem aceita é o usuário.
 - **Cor automática pela API (2026-12-26).** Corrigir, igualar tomadas e acertar a pele: qual rota, quando não usar, o que marcar com gente na imagem e como aceitar. O ajuste da pele espera a máscara.
 - **1.21.0 (2026-12-26, cor pela API).** Nova reference: ler como a gravação foi feita, cor do trecho e da sequência inteira, LUT importada, estilos salvos, exportar `.cube` e o que é recusado. Opção, nunca padrão.
 - **1.20.0 (2026-12-26). Cor na tela.** Nova reference: onde abrir o painel Cor, a ordem que ajuda, o que cada aviso quer dizer, copiar a cor e conferir com o quadro do FFmpeg. Estilo de cor é opção do usuário, nunca escolha da Skill.
