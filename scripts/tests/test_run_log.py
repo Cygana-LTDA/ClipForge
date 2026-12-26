@@ -120,13 +120,14 @@ def test_a_runner_that_was_killed_is_told_by_the_next_one(tmp_path):
     finally:
         dead.kill()
         dead.wait()
-    after = run_log.Log(folder, tmp_path, {"asked": 2.0, "what": "z"})
+    after = []                          # the python.exe of a .venv is a launcher: the real one lets go of the lock 1 ms after it
+    wait_for(lambda: after.append(run_log.Log(folder, tmp_path, {"asked": 2.0, "what": "z"})) or run_log.read(folder), "a trava do processo morto")
     (line,) = run_log.read(folder)
     assert (line["cause"], line["exit"], line["suites"]) == ("cancelado", 130, {"core": 0, "api": 130})
     assert (folder / line["why"]["api"]["output"]).read_text(encoding="utf-8") == "meio do caminho"
-    for log in (beside, after):
+    for log in (beside, *after):
         log.end(0, suites={})
-    assert [line["what"] for line in run_log.read(folder)] == ["x", "y", "z"]
+    assert [line["what"] for line in run_log.read(folder)] == ["x", "y", *("z" for _ in after)]        # told once
 
 
 def test_a_failure_that_does_not_come_back_over_the_same_tree_is_told_apart(ask, tmp_path):
