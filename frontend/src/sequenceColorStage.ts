@@ -4,8 +4,11 @@
  * very file in a real browser against FFmpeg.
  */
 export type StageTable = { size: number; values: Float32Array }
-/** `split`: from 0 to 1, what is to the left of it shows without colour. 0 is all with colour, 1 is all without. */
-export type StageView = { split: number; clipping: boolean }
+/**
+ * `split`: from 0 to 1, what is to the left of it shows without colour. 0 is all with colour, 1 is all without. `kept`: how many of the first tables stay on
+ * that side too, because they are not what is being compared: the colour of the segment under the one of the sequence.
+ */
+export type StageView = { split: number; clipping: boolean; kept?: number }
 
 const VERTEX = `#version 300 es
 out vec2 place;
@@ -26,6 +29,7 @@ out vec4 color;
 uniform sampler2D picture;
 uniform float split;
 uniform bool clipping;
+uniform int kept;
 ${Array.from({ length: tables }, (_, index) => `uniform sampler3D table${index};`).join('\n')}
 
 vec3 graded(sampler3D table, vec3 value) {
@@ -54,11 +58,10 @@ vec3 graded(sampler3D table, vec3 value) {
 void main() {
   ivec2 size = textureSize(picture, 0);
   vec3 value = texelFetch(picture, min(ivec2(place * vec2(size)), size - 1), 0).rgb;
-  if (place.x >= split) {
-    ${Array.from({ length: tables }, (_, index) => `value = graded(table${index}, value);`).join('\n    ')}
-    // Only after the last one: what a table left above 1 can still come back in the next.
-    value = clamp(value, 0.0, 1.0);
-  }
+  bool all = place.x >= split;
+  ${Array.from({ length: tables }, (_, index) => `if (all || ${index} < kept) value = graded(table${index}, value);`).join('\n  ')}
+  // Only after the last one: what a table left above 1 can still come back in the next.
+  value = clamp(value, 0.0, 1.0);
   if (clipping) {
     if (max(value.r, max(value.g, value.b)) > 254.5 / 255.0) value = vec3(1.0, 0.16, 0.12);
     else if (max(value.r, max(value.g, value.b)) < 0.5 / 255.0) value = vec3(0.1, 0.4, 1.0);
@@ -74,7 +77,7 @@ export class ColorStage {
   private source: TexImageSource | null = null
   private size = { width: 0, height: 0 }
   private tables: StageTable[] = []
-  private textures: { size: number; texture: WebGLTexture }[] = []
+  private textures: { size: number; texture: WebGLTexture; values: Float32Array }[] = []
   private small: { width: number; height: number; buffer: WebGLFramebuffer; texture: WebGLTexture } | null = null
   private readonly lost: (event: Event) => void
   private readonly restored: () => void
@@ -136,7 +139,10 @@ export class ColorStage {
     tables.forEach(({ size, values }, index) => {
       gl.activeTexture(gl.TEXTURE1 + index)
       const kept = this.textures[index]
+      // The conversion of a recording has 26 MB and stands still while the other controls move: what the card already has is not sent again.
+      if (kept?.values === values) return
       if (kept?.size === size) {
+        kept.values = values
         gl.bindTexture(gl.TEXTURE_3D, kept.texture)
         gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, size, size, size, gl.RGB, gl.FLOAT, values)
         return
@@ -144,7 +150,7 @@ export class ColorStage {
       if (kept) gl.deleteTexture(kept.texture)
       const texture = this.texture(gl.TEXTURE_3D)
       gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB32F, size, size, size, 0, gl.RGB, gl.FLOAT, values)
-      this.textures[index] = { size, texture }
+      this.textures[index] = { size, texture, values }
     })
   }
 
@@ -155,8 +161,8 @@ export class ColorStage {
     this.paint(view, canvas.width, canvas.height)
   }
 
-  /** A small copy of the picture for the scopes: rows from the bottom, four bytes a pixel. Null while there is no picture. */
-  read(graded: boolean, width: number, height: number): Uint8Array<ArrayBuffer> | null {
+  /** A copy of the picture for the scopes and the dropper: rows from the bottom, four bytes a pixel. Null while there is no picture. */
+  read(graded: boolean, width: number, height: number, kept = 0): Uint8Array<ArrayBuffer> | null {
     const { gl } = this
     if (!this.picture || gl.isContextLost()) return null
     if (this.small?.width !== width || this.small.height !== height) {
@@ -170,7 +176,7 @@ export class ColorStage {
       this.small = { width, height, buffer, texture }
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.small.buffer)
-    this.paint({ split: graded ? 0 : 1.1, clipping: false }, width, height)
+    this.paint({ split: graded ? 0 : 1.1, clipping: false, kept }, width, height)
     const pixels = new Uint8Array(4 * width * height)
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
@@ -187,7 +193,7 @@ export class ColorStage {
     for (const program of this.programs.values()) gl.deleteProgram(program)
   }
 
-  private paint({ split, clipping }: StageView, width: number, height: number) {
+  private paint({ split, clipping, kept = 0 }: StageView, width: number, height: number) {
     const { gl } = this
     const program = this.program(this.textures.length)
     gl.useProgram(program)
@@ -201,6 +207,7 @@ export class ColorStage {
     })
     gl.uniform1f(gl.getUniformLocation(program, 'split'), split >= 1 ? 1.1 : split)
     gl.uniform1i(gl.getUniformLocation(program, 'clipping'), clipping ? 1 : 0)
+    gl.uniform1i(gl.getUniformLocation(program, 'kept'), kept)
     gl.disable(gl.DITHER)
     gl.viewport(0, 0, width, height)
     gl.drawArrays(gl.TRIANGLES, 0, 3)

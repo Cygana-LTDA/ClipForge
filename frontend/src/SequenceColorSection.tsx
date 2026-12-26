@@ -1,11 +1,16 @@
 import { useState } from 'react'
 import ColorPanel from './ColorPanel'
+import type { Recording } from './ColorRecording'
 import type { FinishCapabilities, Operation, SequenceDocument } from './sequenceAssembly'
 import { currentFinish } from './sequenceFinishForm'
-import { batchBlocksColor, isOn, usesOldColors } from './sequenceColor'
+import { readRecording } from './sequenceColorApi'
+import { batchBlocksColor, isConversion, isOn, pictureAt, sequenceGrade, usesOldColors } from './sequenceColor'
+import type { Grade } from './sequenceColor'
 import './SequenceColor.css'
 
-/** The segments with the colour each one has, and the way into the panel (docs/index.html#cor-tela). */
+const count = (grade: Grade) => { const layers = grade.layers.filter(isOn).length; return `${layers} camada${layers === 1 ? '' : 's'}` }
+
+/** The colour of the whole sequence and the one of each segment, and the way into the panel (docs/index.html#cor-tela). */
 export default function SequenceColorSection({ path, revisionId, document, capabilities, batch, most, disabled, onSave, onStage }: {
   path: string; revisionId: string
   /** The saved version: the picture of the panel comes from it. */
@@ -14,26 +19,40 @@ export default function SequenceColorSection({ path, revisionId, document, capab
   most: number; disabled: boolean
   onSave: (operations: Operation[]) => Promise<string>; onStage: (operations: Operation[]) => void
 }) {
-  const [open, setOpen] = useState<string | null>(null)
+  /** A segment, or null for the whole sequence. */
+  const [open, setOpen] = useState<{ segmentId: string | null } | null>(null)
+  const [recording, setRecording] = useState<Recording | null>(null)
   const { grade } = capabilities ?? {}
   if (!capabilities || !grade || !document.segments.length) return null
+  const read = () => {
+    setRecording({})
+    readRecording(path).then(value => setRecording({ value }), (error: unknown) => setRecording({ error }))
+  }
   const blocked = batchBlocksColor(batch)
-  return <details className="finish-details color-section">
+  const whole = sequenceGrade(document, batch)
+  const segments = document.segments.map((segment, index) => {
+    const entry = document.assembly?.segments.find(item => item.input.id === segment.id)
+    const settings = currentFinish('finish-video', document, segment.id, batch)?.settings
+    return { segment, index, settings, blind: Boolean(entry && !entry.video) }
+  })
+  const raw = recording?.value?.hint?.type === 'hdr' ? segments.filter(({ blind, settings }) => !blind && !settings?.grade?.layers.some(layer => isOn(layer) && isConversion(layer, grade))).length : 0
+  const cannot = disabled || blocked || most < 1
+  return <details className="finish-details color-section" onToggle={event => { if (event.target === event.currentTarget && event.currentTarget.open && !recording) read() }}>
     <summary>Cor</summary>
     <p>Luz, branco, rodas, curvas e estilos, com o resultado na hora.</p>
     {blocked && <p>O lote tem uma operação que muda os trechos ou o enquadramento. Aplique ou remova essa operação antes de mexer na cor.</p>}
+    {raw > 0 && <p className="color-warning">A gravação é HDR, e {raw === 1 ? '1 trecho está' : `${raw} trechos estão`} sem conversão: as cores saem lavadas. Abra a cor de um trecho para converter {raw === 1 ? 'a gravação' : 'todos de uma vez'}.</p>}
+    <h4>A sequência inteira</h4>
+    <ul><li><span>Por cima da cor de cada trecho<small>{whole ? count(whole) : 'sem ajuste'} · não alcança legendas, títulos, gráficos e B-roll</small></span>
+      <button type="button" className="secondary" disabled={cannot || !pictureAt(document, 0)} onClick={() => setOpen({ segmentId: null })}>Abrir a cor da sequência</button></li></ul>
+    <h4>Cada trecho</h4>
     <ul>
-      {document.segments.map((segment, index) => {
-        const entry = document.assembly?.segments.find(item => item.input.id === segment.id)
-        const settings = currentFinish('finish-video', document, segment.id, batch)?.settings
-        const layers = settings?.grade?.layers.filter(isOn).length ?? 0
-        const state = entry && !entry.video ? 'sem imagem' : settings?.grade ? `${layers} camada${layers === 1 ? '' : 's'}` : usesOldColors(settings) ? 'controles antigos' : 'sem ajuste'
-        return <li key={segment.id}><span>{index + 1} · {segment.label}<small>{state}</small></span>
-          <button type="button" className="secondary" disabled={disabled || blocked || most < 1 || Boolean(entry && !entry.video)} aria-label={`Abrir a cor do trecho ${index + 1}, ${segment.label}`}
-            onClick={() => setOpen(segment.id)}>Abrir a cor</button></li>
-      })}
+      {segments.map(({ segment, index, settings, blind }) => <li key={segment.id}><span>{index + 1} · {segment.label}
+        <small>{blind ? 'sem imagem' : settings?.grade ? count(settings.grade) : usesOldColors(settings) ? 'controles antigos' : 'sem ajuste'}</small></span>
+        <button type="button" className="secondary" disabled={cannot || blind} aria-label={`Abrir a cor do trecho ${index + 1}, ${segment.label}`} onClick={() => setOpen({ segmentId: segment.id })}>Abrir a cor</button></li>)}
     </ul>
-    {open && <ColorPanel path={path} revisionId={revisionId} document={document} segmentId={open} capabilities={{ ...capabilities, grade }} batch={batch} most={most}
+    {open && <ColorPanel path={path} revisionId={revisionId} document={document} segmentId={open.segmentId} capabilities={{ ...capabilities, grade }} batch={batch} most={most}
+      recording={recording ?? {}} onReadRecording={read}
       onSave={onSave} onStage={operations => { onStage(operations); setOpen(null) }} onClose={() => setOpen(null)} />}
   </details>
 }

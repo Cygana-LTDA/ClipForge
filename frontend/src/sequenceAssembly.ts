@@ -71,6 +71,7 @@ export type FinishCapabilities = {
   framing: FramingCapabilities; voice: VoiceCapabilities
   /** Absent in an API from before the colour panel. */
   grade?: ColorCapabilities; gradeMotion?: { maxFrames: number }
+  gradeUse?: { lut: { maxBytes: number }; cubeSizes: number[]; style: { maxName: number } }
 }
 export type AssemblyEntry = {
   input: { id: string; captions: Cue[] }; video: Route | null; audio: Route | null; captionsEnabled: boolean
@@ -108,7 +109,9 @@ export type SequenceDocument = {
   original?: { width: number; height: number; fit?: string; background?: string }
   durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
   source: { projectId: string; fileName: string; sha256: string; streams: SourceStream[] }
-  assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[]; titles?: TimedTitle[]; music?: MusicBed; fastFade?: boolean }
+  assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[]; titles?: TimedTitle[]; music?: MusicBed; fastFade?: boolean
+    /** The colour of the whole sequence, after the one of each segment. */
+    grade?: Grade }
   broll?: { baseVersion: number; items: BrollPlacement[] }
   graphics?: { baseVersion: number; items: GraphicsItem[] }
 }
@@ -157,6 +160,7 @@ export type Operation =
   | { op: 'delete-title'; id: string }
   | MusicOperation
   | FadeOperation
+  | { op: 'grade-sequence'; settings: Grade | null }
   | { op: 'undo' }
 
 type Changes = { added: string[]; removed: string[]; changed: string[] }

@@ -4,6 +4,9 @@
 .color-section > ul > li > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .color-section > ul small { color: var(--workspace-muted); }
 .color-section > ul > li > button { flex: none; }
+/* A `details` does not take the gap of a grid. */
+.color-section > h4 { margin: .875rem 0 .375rem; font-size: .8125rem; }
+.color-section > .color-warning { margin-block-start: .5rem; color: var(--workspace-warning); }
 
 /* The page behind has nothing to roll while the panel covers it. */
 :root:has(.color-panel[open]) { overflow: hidden; }
@@ -25,6 +28,8 @@
 .color-preview { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: .5rem; padding: .625rem 1rem; }
 .color-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem 1rem; font-size: .8125rem; }
 .color-status { flex: 1; min-width: 9rem; color: var(--workspace-muted); font-size: .8125rem; text-align: end; }
+/* Why there is no live preview is a whole sentence: it takes a line of its own, and the buttons stay together. */
+.color-status[data-long] { flex-basis: 100%; text-align: start; }
 .color-stage { position: relative; min-height: 0; display: grid; place-items: center; container-type: size; border-radius: .5rem; background: var(--workspace-black); overflow: hidden; }
 /* As large as it fits, whatever its shape. */
 .color-picture { position: relative; width: min(100cqw, 100cqh * var(--picture-ratio, 1)); }
@@ -83,8 +88,8 @@
 .color-add li button { width: 100%; display: grid; gap: .125rem; background: none; text-align: start; }
 .color-add li button:hover { background: var(--workspace-hover); }
 .color-blend { display: grid; }
-.color-blend > summary, .color-keys > summary, .color-copy > summary { padding-block: .25rem; cursor: pointer; font-size: .8125rem; font-weight: 600; }
-.color-blend > :not(summary), .color-keys > :not(summary), .color-copy > :not(summary) { margin-block-start: .5rem; }
+.color-blend > summary, .color-keys > summary { padding-block: .25rem; cursor: pointer; font-size: .8125rem; font-weight: 600; }
+.color-blend > :not(summary), .color-keys > :not(summary) { margin-block-start: .5rem; }
 .color-blend .assembly-check span, .color-copy .assembly-check span { min-width: 0; overflow-wrap: anywhere; }
 .color-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .5rem; }
 .color-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 2px; padding: .1875rem; border-radius: .5625rem; background: var(--workspace-input); }
@@ -94,6 +99,30 @@
 .color-note { color: var(--workspace-muted); font-size: .8125rem; line-height: 1.4; }
 .color-refusal { display: grid; gap: .5rem; padding: .5rem .75rem; border-radius: .5rem; background: var(--workspace-danger-soft); font-size: .8125rem; }
 .color-mesh > .mini-button { justify-self: start; }
+.color-side-panel ul { margin: 0; padding: 0; list-style: none; }
+.color-places { position: sticky; top: -.625rem; z-index: 6; }
+.color-places button[aria-pressed="true"] { font-weight: 600; }
+/* What the recording says of itself. It only calls the eye while there is something to decide. */
+.color-card { display: grid; gap: .5rem; min-width: 0; padding: .625rem .75rem; border-radius: .5rem; background: var(--workspace-raised); box-shadow: inset 3px 0 0 var(--workspace-accent); font-size: .8125rem; line-height: 1.4; overflow-wrap: anywhere; }
+.color-card.is-quiet { box-shadow: none; background: none; padding: 0; color: var(--workspace-muted); }
+.color-card > summary, .color-skipped > summary, .color-import summary { cursor: pointer; font-weight: 600; }
+details.color-card > :not(summary) { margin-block-start: .5rem; }
+details.color-card { display: block; }
+.color-panel .color-notices { display: grid; gap: .375rem; padding: .5rem .75rem; border-radius: .5rem; background: var(--workspace-raised); color: var(--workspace-warning); font-size: .8125rem; line-height: 1.4; overflow-wrap: anywhere; }
+.color-bad { color: var(--workspace-danger); font-size: .8125rem; overflow-wrap: anywhere; }
+.color-shelves { display: grid; gap: 1.5rem; min-width: 0; }
+.color-shelves[hidden] { display: none; }
+.color-shelf { display: grid; gap: .625rem; min-width: 0; font-size: .8125rem; }
+.color-shelf > .secondary { justify-self: start; }
+.color-shelf > ul { display: grid; gap: .375rem; }
+.color-shelf > ul:not(.color-notices) > li { display: grid; gap: .3125rem; min-width: 0; padding: .5rem .625rem; border-radius: .4375rem; background: var(--workspace-raised); overflow-wrap: anywhere; }
+.color-save { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: .5rem; }
+.color-save .assembly-check { grid-column: 1 / -1; }
+.color-import { display: grid; gap: .625rem; padding: .75rem; border-radius: .5rem; background: var(--workspace-input); }
+.color-import :is(input:not([type="radio"], [type="checkbox"]), select) { width: 100%; min-width: 0; }
+.color-import fieldset { display: grid; gap: .375rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.color-import legend { padding: 0 0 .25rem; color: var(--workspace-soft); font-weight: 500; }
+.color-import details > label { margin-block-start: .5rem; }
 .color-refusal p { color: var(--workspace-danger); overflow-wrap: anywhere; }
 
 .color-controls { display: grid; gap: .5rem; }
@@ -124,7 +153,9 @@
 .color-wheel input[type="range"] { width: 100%; }
 .color-wheel-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem .375rem; width: 100%; }
 .color-wheel-numbers label { grid-template-columns: 1.375rem minmax(0, 1fr); align-items: center; gap: .125rem; font-size: .75rem; }
-.color-wheel-numbers .color-number { padding-inline: .25rem 0; }
+/* The arrows of the browser take their place even while they are hidden, and the number was cut. The keyboard has the same steps. */
+.color-panel .color-wheel-numbers .color-number { padding-inline: .25rem 0; appearance: textfield; }
+.color-wheel-numbers .color-number::-webkit-inner-spin-button { appearance: none; margin: 0; }
 
 .color-plot { padding: 1.125rem; border-radius: .5rem; background: var(--workspace-input); }
 .color-plot-box { position: relative; height: clamp(11rem, 32vh, 17rem); cursor: crosshair; touch-action: none; }

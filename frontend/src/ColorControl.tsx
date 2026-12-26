@@ -53,9 +53,11 @@ export function ColorControl({ layer, clock, change, canMove, name, spec, label 
   </div>
 }
 
-/** The keys of the controls that move in this layer, as in the other finishings of Edição. Frames are shown from the start of the segment. */
-export function ColorKeys({ layer, clock, change, offset, length, specs, capabilities, onGo }: LayerEditing & {
-  offset: number; length: number; specs: Record<string, FinishParameter>; capabilities: FinishCapabilities; onGo: (frame: number) => void
+/** The keys of the controls that move in this layer, as in the other finishings of Edição. Frames are shown from the start of the segment, or of the sequence. */
+export function ColorKeys({ layer, clock, change, offset, length, where, specs, capabilities, onGo }: LayerEditing & {
+  offset: number; length: number
+  /** Of what the frames are counted: «no trecho» or «na sequência». */
+  where: string; specs: Record<string, FinishParameter>; capabilities: FinishCapabilities; onGo: (frame: number) => void
 }) {
   const moving = Object.entries(layer.keys ?? {})
   if (!moving.length) return null
@@ -73,7 +75,7 @@ export function ColorKeys({ layer, clock, change, offset, length, specs, capabil
           const next = points[index + 1]
           const place = `quadro-chave ${index + 1} de ${controlName(name)}`
           return <div className="finish-key color-key" key={index} data-now={point.frame === clock || undefined}>
-            <label>Quadro no trecho<input type="number" min={-offset} max={length - 1} value={point.frame - offset}
+            <label>Quadro {where}<input type="number" min={-offset} max={length - 1} value={point.frame - offset}
               onChange={event => {
                 const frame = event.target.valueAsNumber + offset
                 // Two keys never share a frame: the number is taken when it is free.

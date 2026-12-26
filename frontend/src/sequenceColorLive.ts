@@ -18,6 +18,27 @@ export function readTables(header: string | null, bytes: ArrayBuffer): ColorTabl
 }
 
 /**
+ * Keeps the last tables, so that only the part of the colour that changed is made again: the conversion of a recording has 26 MB and stands still while
+ * the hand moves the rest. The same part gives the same arrays, and the graphics card does not receive them twice.
+ */
+export function tableKeeper(make: (text: string, clock: number, signal: AbortSignal) => Promise<ColorTable[]>, most = 90 * 2 ** 20) {
+  const kept = new Map<string, ColorTable[]>()
+  const weight = () => [...kept.values()].flat().reduce((sum, { values }) => sum + values.byteLength, 0)
+  const keyOf = (text: string, clock: number) => `${clock} ${text}`
+  const has = (text: string, clock: number) => kept.has(keyOf(text, clock))
+  const get = async (text: string, clock: number, signal: AbortSignal): Promise<ColorTable[]> => {
+    const key = keyOf(text, clock)
+    const tables = kept.get(key) ?? await make(text, clock, signal)
+    // Last in the map: the first one is the one that nobody has used for the longest.
+    kept.delete(key)
+    kept.set(key, tables)
+    for (const old of kept.keys()) if (kept.size > 1 && weight() > most) kept.delete(old); else break
+    return tables
+  }
+  return { get, has }
+}
+
+/**
  * The last request always wins. One runs at a time: while it runs, only the newest of the ones that came later is kept, and the others are never sent.
  * The one that runs is let to finish, so that the picture moves along with the finger, unless it takes longer than `patience`, in ms: then it is cancelled.
  * Patience has to be longer than an ordinary answer, or a drag that never stops would cancel them all and show nothing.
@@ -67,5 +88,32 @@ export function latestOnly<T, R>(run: (input: T, signal: AbortSignal) => Promise
     },
     /** Nothing that was asked before arrives any more. */
     cancel,
+  }
+}
+
+/**
+ * For what is slow to make whole: first a draft that follows the hand and, when nothing newer comes for `rest` ms, the whole one. A new request cancels a
+ * whole one that is running, and an old whole one never comes after a newer draft.
+ */
+export function draftFirst<T, R>(run: (input: T, whole: boolean, signal: AbortSignal) => Promise<{ result: R; draft: boolean }>,
+  answer: { done: (result: R, input: T, state: { draft: boolean; whole: boolean }) => void; failed: (error: unknown, input: T) => void }, rest = 120) {
+  type Ask = { input: T; whole: boolean }
+  let newest: Ask | null = null
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const live = latestOnly<Ask, { result: R; draft: boolean }>(({ input, whole }, signal) => run(input, whole, signal), {
+    done: ({ result, draft }, ask) => {
+      if (draft && ask === newest) timer = setTimeout(() => { newest = { input: ask.input, whole: true }; live.ask(newest) }, rest)
+      answer.done(result, ask.input, { draft, whole: ask.whole })
+    },
+    failed: (error, ask) => answer.failed(error, ask.input),
+  })
+  return {
+    ask(input: T) {
+      clearTimeout(timer)
+      if (newest?.whole) live.cancel()
+      newest = { input, whole: false }
+      live.ask(newest)
+    },
+    cancel() { clearTimeout(timer); newest = null; live.cancel() },
   }
 }
