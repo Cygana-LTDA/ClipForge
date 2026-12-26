@@ -53,7 +53,8 @@ public static class GradeEffects
             throw new ArgumentException($"Cor, camada {reader.Id}: com o halo ligado, input base não funciona depois de uma correção, porque a imagem de base não tem o halo. Use input previous ou desligue o halo.");
     }
 
-    internal static double Number(GradeEffect effect, IReadOnlyDictionary<string, FinishParameter> known, string name) =>
+    /// <summary>A control as written, or its default.</summary>
+    public static double Number(GradeEffect effect, IReadOnlyDictionary<string, FinishParameter> known, string name) =>
         effect.Values?.TryGetValue(name, out var value) == true ? value : known[name].Default;
 
     private static void Check(GradeEffect? effect, IReadOnlyDictionary<string, FinishParameter> known, string label)

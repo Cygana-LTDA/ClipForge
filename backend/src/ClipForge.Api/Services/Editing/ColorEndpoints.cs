@@ -18,7 +18,9 @@ public static partial class SequenceEndpoints
             RunAsync(() => service.ColorNoticesAsync(projectId, SequenceColorPreview.Read(grade), size, ct))).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
         color.MapPost("/table", (Guid projectId, JsonElement grade, long? frame, HttpResponse response, SequenceReviewService service, CancellationToken ct) => RunResultAsync(async () =>
             {
-                var (sizes, values) = await service.ColorTablesAsync(projectId, SequenceColorPreview.Read(grade), frame ?? 0, ct);
+                var read = SequenceColorPreview.Read(grade);
+                var (sizes, values) = await service.ColorTablesAsync(projectId, read, frame ?? 0, ct);
+                if (SequenceEffects.Missing(read) is { Length: > 0 } missing) response.Headers[SequenceEffects.MissingHeader] = missing;
                 response.Headers[SequenceColorPreview.TableSizeHeader] = string.Join(',', sizes.Select(size => size.ToString(CultureInfo.InvariantCulture)));
                 return Results.Bytes(values, "application/octet-stream");
             })).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));

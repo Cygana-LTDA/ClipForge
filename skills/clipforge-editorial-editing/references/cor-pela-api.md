@@ -31,6 +31,17 @@ Só um arquivo `.cube` que o usuário tem e autorizou. Você não busca nem baix
 
 Envie `file` e `metadata` a `POST /api/color/luts` e use o `sha256` devolvido em `table`, com o mesmo `role`, `expects` e `produces`. Ela serve para todos os projetos. Retirar esconde da lista e não muda vídeo salvo.
 
+## Halo e grão de filme
+
+São opções do estilo: só entram quando o usuário ou a ficha do canal pede, e sem pedido ficam fora. Vão no mesmo `grade`, em `halation` e `grain`, ao lado de `layers`, no trecho ou na sequência inteira. [Controles e limites](../../../docs/index.html#cor-halo-grao)
+
+- Os valores de fábrica são um começo discreto. Mude `strength` (halo) ou `amount` (grão) antes dos outros.
+- O halo só aparece onde há luz forte: lâmpada, janela, reflexo, sol. Numa cena sem isso, ele não muda nada.
+- O grão do trecho toma o lugar do grão da sequência. Para tirar de um trecho só, mande `"grain": {"enabled": false}` nele.
+- Legenda, título, gráfico e B-roll nunca recebem nenhum dos dois.
+- A tela ao vivo não mostra os dois. Confira com `color/frame?frame=N&final=true`, que devolve o quadro como sai no vídeo, e olhe o grão no tamanho real, sem reduzir a imagem.
+- O grão aumenta o arquivo. Mande o ajuste a `color/notices` e conte ao usuário o que vier em `video` antes de exportar.
+
 ## Estilos salvos
 
 `PUT /api/color/styles/{uuid novo}` com `name` e `grade` guarda um ajuste para usar de novo. Salve só o que o usuário pediu para salvar, com o nome que ele der. Para aplicar, leia o estilo e copie o `grade` para `finish-video` ou `grade-sequence`. O vídeo fica com a cópia: mudar ou retirar o estilo depois não muda nada nele. Se `missingTables` não vier vazio, falta importar uma LUT.
