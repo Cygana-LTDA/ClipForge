@@ -77,6 +77,24 @@ test('Ctrl+Z brings back the point of a curve that Delete took away, and the key
   assert.equal(await page.evaluate(`${named('Ponto 2 de 3')} !== undefined`), true)
 })
 
+test('the frame of a key is the one that was written, and not the one of each digit on the way', { skip }, async () => {
+  const moving = (frames: number[]) => ({ ...adjust, layers: [{ id: 'a', type: 'adjust', keys: { exposure: frames.map((frame, index) => ({ frame, value: index, curve: 'linear' })) } }] })
+  await openPanel(moving([0, 30, 60]))
+  const field = 'document.querySelectorAll(".color-key input")[4]'
+  await page.evaluate(`${field}.focus(), ${field}.select()`)
+  await page.write('15')
+  await page.key('Enter')
+  const frames = () => page.evaluate<string[]>('[...document.querySelectorAll(".color-key")].map(item => item.querySelectorAll("input")[0].value + ":" + item.querySelectorAll("input")[1].value)')
+  assert.deepEqual(await frames(), ['0:0', '15:2', '30:1'])
+  // One step to undo, and a frame past the end stops at the last one of the segment.
+  await page.click(button('Desfazer'))
+  assert.equal(await page.evaluate(undo), true)
+  await page.evaluate(`${field}.focus(), ${field}.select()`)
+  await page.write('500')
+  await page.click(named('Exposição'))
+  assert.equal((await frames())[2], '89:2')
+})
+
 test('a click on the drawing makes a point that Delete takes away', { skip }, async () => {
   await openPanel(adjust)
   await page.click(button('Curvas'))

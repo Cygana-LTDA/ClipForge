@@ -101,6 +101,11 @@ export async function openPage(entry: string, { width = 1366, height = 768 } = {
     evaluate, settle, until, key, drag, middle,
     /** `element`: an expression of the page that gives an element. */
     async click(element: string) { await drag([await middle(element)]) },
+    /** As fingers do it, one key at a time: what a field refuses, or does at each letter, is part of the test. */
+    write: async (words: string) => {
+      for (const letter of words) for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: letter, ...(type === 'keyDown' && { text: letter }) })
+      await settle()
+    },
     type: async (words: string) => { await send('Input.insertText', { text: words }); await settle() },
     async open(query = '') {
       await send('Page.navigate', { url: `${pathToFileURL(join(folder, 'page.html')).href}${query}` })

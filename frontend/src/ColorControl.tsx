@@ -23,6 +23,22 @@ export function ColorNumber({ label, value, min, max, step, disabled, onChange }
     onBlur={() => setTyped(null)} />
 }
 
+/**
+ * The frame of a key. It is taken when the person leaves the field or presses Enter, and not at each digit: the keys are kept in the order of the time, so the
+ * 1 of a 15 would already put this one in another line, and the 5 would go to the key that took its place.
+ */
+function KeyFrame({ value, min, max, taken, onChange }: { value: number; min: number; max: number; taken: readonly number[]; onChange: (frame: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null)
+  const done = (field: HTMLInputElement) => {
+    setTyped(null)
+    const frame = Math.min(max, Math.max(min, field.valueAsNumber))
+    // Two keys never share a frame: the number is taken when it is free.
+    if (typed !== null && Number.isInteger(frame) && !taken.includes(frame)) onChange(frame)
+  }
+  return <input type="number" min={min} max={max} value={typed ?? String(value)} onChange={event => setTyped(event.target.value)}
+    onBlur={event => done(event.currentTarget)} onKeyDown={event => { if (event.key === 'Enter') done(event.currentTarget) }} />
+}
+
 export function MoveButton({ name, moving, disabled, onClick }: { name: string; moving: boolean; disabled: boolean; onClick: () => void }) {
   return <button type="button" className="color-icon" aria-pressed={moving} disabled={disabled && !moving} onClick={onClick}
     aria-label={moving ? `Parar a animação: ${name}` : `Animar: ${name}`} title={moving ? 'Parar a animação e ficar com o valor deste quadro' : 'Animar: cria um quadro-chave aqui'}>
@@ -79,12 +95,7 @@ export function ColorKeys({ layer, clock, change, offset, length, where, specs, 
           const next = points[index + 1]
           const place = `quadro-chave ${index + 1} de ${controlName(name)}`
           return <div className="finish-key color-key" key={index} data-now={point.frame === clock || undefined}>
-            <label>Quadro {where}<input type="number" min={-offset} max={length - 1} value={point.frame - offset}
-              onChange={event => {
-                const frame = event.target.valueAsNumber + offset
-                // Two keys never share a frame: the number is taken when it is free.
-                if (Number.isInteger(frame) && frame >= 0 && !points.some(other => other.frame === frame)) edit(index, { frame })
-              }} /></label>
+            <label>Quadro {where}<KeyFrame value={point.frame - offset} min={-offset} max={length - 1} taken={points.map(({ frame }) => frame - offset)} onChange={frame => edit(index, { frame: frame + offset })} /></label>
             <label>Valor<ColorNumber label={`Valor do ${place}`} value={point.value} min={spec.min} max={spec.max} step={stepOf(spec)}
               onChange={value => { if (value >= spec.min && value <= spec.max) edit(index, { value }) }} /></label>
             <SequenceCurveField label="Curva até a próxima chave" value={point.curve} simple={capabilities.curves} shapes={capabilities.motion.curves}
