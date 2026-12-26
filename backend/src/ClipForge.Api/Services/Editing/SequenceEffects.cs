@@ -163,12 +163,12 @@ internal sealed partial record SequenceRenderPlan
 {
     /// <summary>The grain goes over the composed picture and not over each segment: what is held, faded or slid by a transition then gets the grain of its own
     /// frame once, and never an enlarged one.</summary>
-    /// <param name="shown">The items of the video track in the window.</param>
+    /// <param name="shown">The stretches of <see cref="Uppermost"/>.</param>
     /// <returns>The label of the picture with grain.</returns>
-    private string Grained(List<string> graph, string picture, IEnumerable<SequenceItem> shown, SequenceReviewSpec spec, ICollection<GradeFile>? files, Func<string[], int> open)
+    private string Grained(List<string> graph, string picture, IEnumerable<(SequenceItem Item, long From, long To)> shown, SequenceReviewSpec spec, ICollection<GradeFile>? files, Func<string[], int> open)
     {
         var assembly = Document.Assembly?.Segments.ToDictionary(segment => segment.Input.Id);
-        var grains = shown.Select(item => (Item: item, Grain: SequenceEffects.Grain(Document, assembly?.GetValueOrDefault(item.SegmentId))))
+        var grains = shown.Select(part => (part.From, part.To, Grain: SequenceEffects.Grain(Document, assembly?.GetValueOrDefault(part.Item.SegmentId))))
             .Where(entry => entry.Grain is not null).GroupBy(entry => SequenceEffects.Identity(entry.Grain!));
         var index = 0;
         foreach (var same in grains)
@@ -180,7 +180,7 @@ internal sealed partial record SequenceRenderPlan
             var input = open(["-threads", "1", "-protocol_whitelist", "file", "-f", "rawvideo", "-pixel_format", "yuv420p",
                 "-video_size", $"{Width + GradeGrain.Margin}x{Height + GradeGrain.Margin}", "-framerate", $"{Fps}", "-i", plate.Name]);
             var spans = new List<(long From, long To)>();
-            foreach (var (from, to) in same.Select(entry => (Math.Max(entry.Item.Start, spec.StartFrame) - spec.StartFrame, Math.Min(entry.Item.End, spec.EndFrame) - spec.StartFrame)).Order())
+            foreach (var (from, to) in same.Select(entry => (entry.From - spec.StartFrame, entry.To - spec.StartFrame)).Order())
                 if (spans.Count > 0 && from <= spans[^1].To) spans[^1] = (spans[^1].From, Math.Max(to, spans[^1].To));
                 else spans.Add((from, to));
             // The half-frame margins, as in the other layers: a time on the edge never falls to the wrong side.
@@ -191,5 +191,22 @@ internal sealed partial record SequenceRenderPlan
             picture = next;
         }
         return picture;
+    }
+
+    /// <summary>Which filmed item says the grain of each stretch of the window: the one on the highest track, because only one grain is drawn over all of them.</summary>
+    /// <param name="tracks">From the bottom to the top.</param>
+    private static List<(SequenceItem Item, long From, long To)> Uppermost(IReadOnlyList<SequenceTrack> tracks, SequenceReviewSpec spec)
+    {
+        var free = new List<(long From, long To)> { (spec.StartFrame, spec.EndFrame) };
+        var shown = new List<(SequenceItem Item, long From, long To)>();
+        foreach (var track in tracks.Reverse())
+        {
+            var items = track.Items.Where(item => item.Start < spec.EndFrame && item.End > spec.StartFrame && item.Source is not null).ToArray();
+            foreach (var item in items)
+                shown.AddRange(free.Select(gap => (item, From: Math.Max(item.Start, gap.From), To: Math.Min(item.End, gap.To))).Where(part => part.From < part.To));
+            foreach (var item in items)
+                free = [.. free.SelectMany(gap => new[] { (gap.From, To: Math.Min(gap.To, item.Start)), (From: Math.Max(gap.From, item.End), gap.To) }).Where(gap => gap.From < gap.To)];
+        }
+        return shown;
     }
 }

@@ -112,6 +112,47 @@ public sealed partial class SequenceReviewTests
         Assert.Contains("Importe o arquivo antes", unknown.Message);
     }
 
+    /// <summary>The boards of what is still not saved are drawn with the imported table, on the two sides.</summary>
+    [Fact]
+    [Trait("Category", "Render")]
+    public async Task ABoardOfAProposalHasTheImportedTable()
+    {
+        var (client, app, _, _, document, _, reviews, _) = await LibraryAsync();
+        await using var closing = app;
+        using var used = client;
+        var lut = (await (await client.PostAsync("/api/color/luts", LutUpload(Encoding.ASCII.GetBytes(Invert)))).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<ColorLut>())!;
+        var inverted = document with { Assembly = document.Assembly! with { Segments = [document.Assembly.Segments[0] with { VideoFinish = new(new(Fit: "fill", Background: "black", Grade: Table(lut.Sha256))) }] } };
+        var board = Path.Combine(_root, "proposta.png");
+        foreach (var (basis, proposed, side) in new[] { (inverted, document, 16), (document, inverted, 48) })
+        {
+            await File.WriteAllBytesAsync(board, await reviews.RenderCaptionPreviewAsync(basis, proposed, 5, default));
+            var pixels = await PixelBytesAsync(board, null, "64:56");
+            Assert.All(Plain.Zip(pixels.Skip(3 * (28 * 64 + side)).Take(3)), pair => Assert.InRange(pair.First + pair.Second, 252, 258));
+        }
+    }
+
+    /// <summary>The panel shows the original of a video that lost its imported table: it is there that the layer is taken away or changed.</summary>
+    [Fact]
+    [Trait("Category", "Render")]
+    public async Task TheOriginalIsShownWhenTheTableOfTheVideoIsNotHere()
+    {
+        var (_, _, document, _, reviews, _, _) = await GradedAsync(Exposure(.5));
+        var segment = document.Assembly!.Segments[0];
+        var absent = Table(new string('b', 64));
+        var lost = document with { Assembly = document.Assembly with { Grade = absent, Segments = [segment with { VideoFinish = segment.VideoFinish! with { Settings = segment.VideoFinish.Settings with { Grade = absent } } }] } };
+        Near(Plain, await FrameAsync(null));
+        Near(Expected(Exposure(-1), 5), await FrameAsync(Exposure(-1)));
+        // The table that is asked for is still refused by name.
+        await Assert.ThrowsAsync<SequenceMediaException>(() => FrameAsync(absent));
+
+        async Task<byte[]> FrameAsync(GradeDocument? grade)
+        {
+            var path = Path.Combine(_root, $"{Guid.NewGuid():N}.png");
+            await File.WriteAllBytesAsync(path, await reviews.ColorFrameAsync(lost, segment.Input.Id, 5, grade, null, default));
+            return await PixelBytesAsync(path, null);
+        }
+    }
+
     /// <summary>An HLG recording of ten bits, asked for as an agent does: read, converted with the layer of the answer, seen and exported.</summary>
     [Fact]
     [Trait("Category", "Render")]

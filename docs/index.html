@@ -761,6 +761,64 @@
       </ul>
       <h4 id="cor-salvos">Estilos de cor salvos</h4>
       <p>Um ajuste com nome, para usar em qualquer projeto do computador: <code>production/color-styles/</code>, registro <code>clipforge.color-style</code> v1. Aplicar é copiar as camadas para o trecho ou para a sequência. O documento não guarda de onde vieram, e mudar ou retirar o estilo não muda vídeo nenhum. Um estilo com LUT guarda a referência; <code>missingTables</code> diz quais faltam.</p>
+      <h4 id="cor-funcoes">Onde fica cada função de cor</h4>
+      <p>São 27 funções de correção e 18 de estilo. Entre parênteses, o nome em inglês, que é o usado em outros editores.</p>
+      <ul>
+        <li><strong>Na tela.</strong> O caminho começa em <em>Montagem → Cor → Abrir a cor</em>, no trecho. <em>Luz e branco</em>, <em>Rodas</em>, <em>Curvas</em> e <em>Cor</em> são partes da camada <em>Correção</em>, na aba <em>Ajuste</em>. <a href="#cor-tela">Como o painel funciona</a>.</li>
+        <li><strong>Pela API.</strong> O ajuste é um <a href="#cor"><code>clipforge.grade</code></a>: vai em <code>finish-video</code>, no trecho, ou em <code>grade-sequence</code>, na <a href="#cor-sequencia">sequência inteira</a>. <code>adjust</code> e os outros nomes são tipos de camada. Os limites de cada controle vêm de <code>GET /api/projects/{id}/sequence/capabilities</code>, em <code>finishing.grade</code>. <a href="#api-cor">Rotas</a>.</li>
+        <li><strong>No anúncio vertical.</strong> O mesmo ajuste vale para o anúncio inteiro, sem halo, grão nem máscara. <a href="#cor-anuncio">O que muda</a>.</li>
+      </ul>
+      <p><strong>Correção (Color Correction)</strong></p>
+      <div class="table-wrap"><table><thead><tr><th>Função</th><th>Na tela</th><th>Pela API</th></tr></thead><tbody>
+        <tr><td>Altas-luzes (Highlights)</td><td><em>Luz e branco</em> → <em>Altas-luzes</em></td><td><code>adjust</code>, <code>values.highlights</code></td></tr>
+        <tr><td>Sombras (Shadows)</td><td><em>Luz e branco</em> → <em>Sombras</em></td><td><code>adjust</code>, <code>values.shadows</code></td></tr>
+        <tr><td>Brancos (Whites)</td><td><em>Luz e branco</em> → <em>Brancos</em></td><td><code>adjust</code>, <code>values.whites</code></td></tr>
+        <tr><td>Pretos (Blacks)</td><td><em>Luz e branco</em> → <em>Pretos</em></td><td><code>adjust</code>, <code>values.blacks</code></td></tr>
+        <tr><td>Balanço de branco (White Balance)</td><td><em>Luz e branco</em> → <em>Conta-gotas do branco</em>, <em>Temperatura</em> e <em>Matiz do branco</em></td><td><code>adjust</code>, <code>values.temperature</code> e <code>values.tint</code>; <code>POST /color/white</code> faz o papel do conta-gotas</td></tr>
+        <tr><td>Vibração (Vibrance)</td><td><em>Cor</em> → <em>Vibração</em> e <em>Poupar a pele</em></td><td><code>adjust</code>, <code>values.vibrance</code> e <code>values.skinProtection</code></td></tr>
+        <tr><td>Meios-tons (Gamma)</td><td><em>Rodas</em> → <em>Meios-tons (Gamma)</em></td><td><code>adjust</code>, <code>values.gamma</code> e os três canais, como <code>gammaRed</code></td></tr>
+        <tr><td>Sombras da roda (Lift)</td><td><em>Rodas</em> → <em>Sombras (Lift)</em></td><td><code>adjust</code>, <code>values.lift</code> e os três canais</td></tr>
+        <tr><td>Luzes da roda (Gain)</td><td><em>Rodas</em> → <em>Luzes (Gain)</em></td><td><code>adjust</code>, <code>values.gain</code> e os três canais</td></tr>
+        <tr><td>Deslocar tudo (Offset)</td><td><em>Rodas</em> → <em>Tudo (Offset)</em></td><td><code>adjust</code>, <code>values.offset</code> e os três canais</td></tr>
+        <tr><td>Curvas de vermelho, verde e azul (RGB Curves)</td><td><em>Curvas</em> → <em>Todos os canais</em>, <em>Vermelho</em>, <em>Verde</em> ou <em>Azul</em></td><td><code>adjust</code>, <code>curves.master</code>, <code>red</code>, <code>green</code> e <code>blue</code></td></tr>
+        <tr><td>Curva de luz (Luma Curve)</td><td><em>Curvas</em> → <em>Só a luz (Luma)</em></td><td><code>adjust</code>, <code>curves.luma</code></td></tr>
+        <tr><td>Mudar o tom de uma cor (Hue vs. Hue)</td><td><em>Curvas</em> → <em>Mudar o tom de uma cor</em></td><td><code>adjust</code>, <code>curves.hueHue</code></td></tr>
+        <tr><td>Mudar a intensidade de uma cor (Hue vs. Saturation)</td><td><em>Curvas</em> → <em>Mudar a intensidade de uma cor</em></td><td><code>adjust</code>, <code>curves.hueSaturation</code></td></tr>
+        <tr><td>Mudar o brilho de uma cor (Hue vs. Luma)</td><td><em>Curvas</em> → <em>Mudar o brilho de uma cor</em></td><td><code>adjust</code>, <code>curves.hueLuma</code></td></tr>
+        <tr><td>Intensidade conforme o brilho (Luma vs. Saturation)</td><td><em>Curvas</em> → <em>Intensidade conforme o brilho</em></td><td><code>adjust</code>, <code>curves.lumaSaturation</code></td></tr>
+        <tr><td>Intensidade conforme a intensidade (Saturation vs. Saturation)</td><td><em>Curvas</em> → <em>Intensidade conforme a intensidade</em></td><td><code>adjust</code>, <code>curves.saturationSaturation</code></td></tr>
+        <tr><td>Rodas de cor (Color Wheels)</td><td><em>Rodas</em>, com quatro rodas, a luz de cada uma e os números</td><td><code>adjust</code>: os 16 valores de <code>lift</code>, <code>gamma</code>, <code>gain</code> e <code>offset</code></td></tr>
+        <tr><td>Igualar a cor de outro trecho (Color Match)</td><td><em>Automático</em> → <em>Igualar (Color Match)</em>. Só entre trechos da mesma sequência, que sai de uma gravação só</td><td><code>POST …/color/match</code></td></tr>
+        <tr><td>Correção automática (Auto Color Correction)</td><td><em>Automático</em> → <em>Corrigir (Auto Color)</em></td><td><code>POST …/color/auto</code></td></tr>
+        <tr><td>Corrigir a pele (Skin Tone Correction)</td><td><em>Automático</em> → <em>Acertar a pele</em>, para o branco. A preencher com a tela das máscaras: o ajuste só na pele</td><td><code>POST …/color/skin</code>; <code>POST /color/skin-mask</code> dá só a máscara</td></tr>
+        <tr><td>Corrigir só uma cor ou uma região (Selective Color Correction)</td><td>Uma cor: <em>Curvas</em> → <em>Mudar o tom</em>, <em>a intensidade</em> ou <em>o brilho de uma cor</em>. Uma região: a preencher com a tela das máscaras</td><td>Uma cor: <code>curves.hueHue</code>, <code>hueSaturation</code> e <code>hueLuma</code>. Uma região: <code>mask</code> na camada</td></tr>
+        <tr><td>Escolher uma parte pela cor (Color Qualifier)</td><td>A preencher com a tela das máscaras</td><td><code>mask.parts</code> com <code>type: "range"</code></td></tr>
+        <tr><td>Malha de cor (Color Warper)</td><td><em>Adicionar camada</em> → <em>Malha de cor</em></td><td>camada <code>color-warper</code>, <code>grids.hue</code> e <code>grids.saturation</code></td></tr>
+        <tr><td>Trazer as cores para dentro da tela (Gamut Mapping)</td><td>Não tem controle: acontece sozinho na conversão de HDR ou Log e quando a intensidade sobe</td><td>Faz parte de <code>hdr</code>, <code>log</code> e das saturações</td></tr>
+        <tr><td>Converter HDR em vídeo comum (Tone Mapping)</td><td>Aviso no alto do <em>Ajuste</em> → <em>Converter</em>. Depois, os controles da camada <em>HDR para vídeo comum</em></td><td><code>GET /color/source</code> dá a camada <code>hdr</code> pronta</td></tr>
+        <tr><td>Converter a cor da câmera (Log) (Color Space Transform)</td><td>Aviso no alto do <em>Ajuste</em>, ou <em>A gravação é Log?</em> → <em>Câmera e perfil da gravação</em></td><td><code>GET /color/source</code> dá as camadas <code>log</code> prontas, em <code>logLayers</code></td></tr>
+      </tbody></table></div>
+      <p><strong>Estilo (Color Grading)</strong></p>
+      <div class="table-wrap"><table><thead><tr><th>Função</th><th>Na tela</th><th>Pela API</th></tr></thead><tbody>
+        <tr><td>Tabelas de cor prontas (LUTs)</td><td><em>Estilos e LUTs</em> → <em>Importar um arquivo .cube</em> e <em>Usar como camada</em></td><td><code>POST /api/color/luts</code> e camada <code>lut</code></td></tr>
+        <tr><td>Tabela que converte a gravação (Technical LUTs)</td><td>Na importação, <em>Técnica: converte a gravação</em></td><td>camada <code>lut</code>, <code>options.role: "technical"</code></td></tr>
+        <tr><td>Tabela que dá um estilo (Creative LUTs)</td><td>Na importação, <em>Criativa: dá um estilo</em>. Aceita força</td><td>camada <code>lut</code>, <code>options.role: "creative"</code>, e <code>strength</code></td></tr>
+        <tr><td>Contraste de cinema (Cinematic Grading)</td><td><em>Adicionar camada</em> → <em>Contraste de cinema</em></td><td>camada <code>cinematic</code></td></tr>
+        <tr><td>Azul-esverdeado e laranja (Teal and Orange)</td><td><em>Adicionar camada</em> → <em>Azul-esverdeado e laranja</em></td><td>camada <code>teal-orange</code></td></tr>
+        <tr><td>Inspirado em película (Film Emulation)</td><td><em>Adicionar camada</em> → <em>Inspirado em película</em></td><td>camada <code>film-emulation</code></td></tr>
+        <tr><td>Prata retida (Bleach Bypass)</td><td><em>Adicionar camada</em> → <em>Prata retida</em></td><td>camada <code>bleach-bypass</code></td></tr>
+        <tr><td>Sépia (Sepia)</td><td><em>Adicionar camada</em> → <em>Sépia</em>, suave ou clássico</td><td>camada <code>sepia</code>, <code>options.style</code></td></tr>
+        <tr><td>Duas cores (Duotone)</td><td><em>Adicionar camada</em> → <em>Duas cores</em></td><td>camada <code>duotone</code></td></tr>
+        <tr><td>Uma cor só (Color Isolation)</td><td><em>Adicionar camada</em> → <em>Uma cor só</em></td><td>camada <code>color-isolation</code></td></tr>
+        <tr><td>Sombras e luzes tingidas (Split Toning)</td><td><em>Adicionar camada</em> → <em>Sombras e luzes tingidas</em></td><td>camada <code>split-toning</code></td></tr>
+        <tr><td>Halo (Halation)</td><td><em>Acabamento de filme</em> → <em>Halo</em>. A prévia ao vivo não o mostra: use <em>Ver como sai no vídeo</em></td><td><code>halation</code>, ao lado de <code>layers</code></td></tr>
+        <tr><td>Grão de filme (Film Grain)</td><td><em>Acabamento de filme</em> → <em>Grão de filme</em>, e <em>Tamanho real</em> para conferir</td><td><code>grain</code>, ao lado de <code>layers</code></td></tr>
+        <tr><td>Filme desbotado (Film Fade)</td><td><em>Adicionar camada</em> → <em>Filme desbotado</em></td><td>camada <code>film-fade</code></td></tr>
+        <tr><td>Ajustar uma gravação HDR (HDR Grading)</td><td>Camada <em>HDR para vídeo comum</em> → <em>Exposição</em>, <em>Altas-luzes</em>, <em>Sombras</em>, onde cada uma começa e <em>Pico da gravação</em>. O vídeo sai em cor comum: não há entrega em HDR</td><td>camada <code>hdr</code>, <code>values.exposure</code>, <code>highlights</code>, <code>highlightsStart</code>, <code>shadows</code>, <code>shadowsStart</code> e <code>peak</code></td></tr>
+        <tr><td>Cor só dentro de uma forma (Power Windows)</td><td>A preencher com a tela das máscaras</td><td><code>mask.parts</code> com <code>ellipse</code>, <code>rectangle</code>, <code>polygon</code> ou <code>gradient</code></td></tr>
+        <tr><td>Correções em etapas ligadas (Node-based Grading)</td><td>Lista de <em>Camadas</em>, com <em>Nome, força e mistura</em> → <em>Ler a imagem original</em>. Não há quadro de nós</td><td><code>layers</code>, com <code>input: "base"</code> e <code>blend</code></td></tr>
+        <tr><td>Correções em camadas (Layer-based Grading)</td><td><em>Camadas</em>: ligar, ordenar, duplicar, dar nome, força e mistura</td><td><code>layers</code>, com <code>name</code>, <code>enabled</code>, <code>strength</code> e <code>blend</code></td></tr>
+      </tbody></table></div>
       <h4 id="ritmo-edicao">Ritmo do movimento</h4>
       <p>Além das cinco curvas simples, o movimento aceita quatro com números, escritas no mesmo campo <code>curve</code>. Ritmo é uma opção: nenhuma curva é padrão nem regra de estilo, e quem não escolhe recebe o que já recebia.</p>
       <div class="table-wrap"><table><thead><tr><th>Curva</th><th>Na tela</th><th>O que faz</th></tr></thead><tbody>

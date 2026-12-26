@@ -10,7 +10,7 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
 ## Repository map
 
 - `backend/src/ClipForge.Api`: ASP.NET Core API, SQLite, jobs, process orchestration.
-- `backend/src/ClipForge.Core`: deterministic domain logic. `backend/tests`: API and Core tests.
+- `backend/src/ClipForge.Core`: deterministic domain logic. `backend/tests`: API and Core tests. `backend/tools`: the Core's colour math as a program, for the vertical ad.
 - `frontend`: React/Vite interface.
 - `animation`: animation engine (validator, frame runtime, templates, manifest); Node
   renderer in `animation/render`; fixtures shared with C# in `animation/fixtures`.

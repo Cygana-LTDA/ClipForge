@@ -302,6 +302,29 @@ def test_what_the_program_says_is_checked_before_it_enters_a_filter(monkeypatch,
         adcolor.tables(grade(LIGHT), None, "look")
 
 
+@pytest.mark.parametrize("field,value", [("kind", "screen"), ("tonemap", "on")])
+def test_a_source_that_changes_what_is_converted_makes_the_base_again(tmp_path, monkeypatch, fake_program, field, value):
+    """The person's layer has a source of its own, and what the edit says of it decides whether the grade converts it."""
+    def key(look):
+        ed = ad(tmp_path, monkeypatch, look, "layers", "auto")
+        site = ed.sources["site"]
+        site.kind, site.tonemap = "camera", "auto"
+        before = build.base_receipt(ed, tmp_path).key
+        setattr(site, field, value)
+        return before, build.base_receipt(ed, tmp_path).key
+    before, after = key(grade(LOG, LIGHT))
+    assert before != after
+    before, after = key(plates.LOOKS["adjusted"]["grade"])
+    assert before == after                              # the receipts of the ads made before stay
+
+
+def test_a_technical_table_that_is_missing_stops_the_build_at_the_check(tmp_path, monkeypatch, color_program):
+    lut = {"id": "tecnica", "type": "lut", "options": {"table": "b" * 64, "role": "technical", "expects": "s-log3-cine", "produces": "bt709"}}
+    ed = ad(tmp_path, monkeypatch, grade(lut, LIGHT), tonemap="auto", matrix="", silent=True)
+    with pytest.raises(ValueError, match="b{8}"):
+        adcolor.check(ed)
+
+
 def test_without_dotnet_the_message_says_what_to_install(monkeypatch, tmp_path):
     monkeypatch.delenv(adcolor.PROGRAM_ENV)
     monkeypatch.setattr(adcolor, "PROGRAM_DIR", tmp_path)

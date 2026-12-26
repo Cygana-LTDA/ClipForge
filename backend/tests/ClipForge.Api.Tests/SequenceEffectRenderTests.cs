@@ -126,6 +126,31 @@ public sealed partial class SequenceGradeRenderTests
         };
     }
 
+    /// <summary>The same picture on one video track, with an empty one over it and spread over two gets the same grain, in every frame.</summary>
+    [Fact]
+    public async Task TheGrainOfTwoVideoTracksIsTheOneOfASingleTrack()
+    {
+        await RecordAsync("bt709", "tv");
+        var second = new AddTrack("video-2", "video", "Vídeo 2");
+        var grained = Three(null);
+        var one = await DrawAsync(grained, 3);
+        Assert.Equal(one, await DrawAsync(Apply(grained, second), 3));
+        Assert.Equal(one, await DrawAsync(Apply(grained, second, new RouteSegment(Second, "video", "video-2")), 3));
+        // The one on the second track took its grain away: only its own frame loses it.
+        var bare = await DrawAsync(Bare(grained), 3);
+        var off = await DrawAsync(Apply(Three(new(false)), second, new RouteSegment(Second, "video", "video-2")), 3);
+        for (var frame = 0; frame < 3; frame++)
+        {
+            Range place = (frame * Frame)..((frame + 1) * Frame);
+            Assert.NotEqual(bare[place], one[place]);
+            Assert.Equal((frame == 1 ? bare : one)[place], off[place]);
+        }
+
+        static SequenceDocument Three(GradeEffect? middle) => Document(Cut(First, 0, 1, 0, null), Cut(Second, 60, 1, 1, middle is null ? null : new(1, 1, [], Grain: middle)), Cut(Third, 30, 1, 2, null)) is var made
+            ? made with { Assembly = made.Assembly! with { Grade = new(1, 1, [], Grain: new()) } } : throw new InvalidOperationException();
+        static SequenceDocument Bare(SequenceDocument document) => document with { Assembly = document.Assembly! with { Grade = null } };
+    }
+
     /// <summary>The image of the colour route against the frame that goes to the encoder: up to two levels of 255 (docs/index.html#cor-previa).</summary>
     [Theory]
     [InlineData(true, false)]

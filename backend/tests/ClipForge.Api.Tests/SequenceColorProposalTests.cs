@@ -298,6 +298,10 @@ public sealed partial class SequenceReviewTests
     [Fact]
     public async Task AKeptFrameIsNeverUsedForAnotherRecordingAndARequestCanBeCancelled()
     {
+        // The other recording is made while the first one is prepared.
+        var another = Path.Combine(_root, "outra.mkv");
+        var recording = _runner.RunAsync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", TwoLooks + ",eq=brightness=.1", "-f", "lavfi", "-i", "anullsrc=r=48000:d=2",
+            "-c:v", "libx264", "-threads:v", "1", "-c:a", "pcm_s16le", another], default);
         await using var looks = await LooksAsync();
         async Task<(string Status, string Look)[]> Ask() => [.. (await looks.AnswersAsync("auto", new { })).Select(answer => (answer.GetProperty("status").GetString()!, answer.GetProperty("before").GetRawText()))];
         var first = await Ask();
@@ -307,8 +311,8 @@ public sealed partial class SequenceReviewTests
         await stop.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => looks.Reviews.ColorAutoAsync(looks.Document, new(), stop.Token));
 
-        await _runner.RunAsync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", TwoLooks + ",eq=brightness=.1", "-f", "lavfi", "-i", "anullsrc=r=48000:d=2",
-            "-c:v", "libx264", "-threads:v", "1", "-c:a", "pcm_s16le", looks.Source], default);
+        await recording;
+        File.Move(another, looks.Source, overwrite: true);
         var other = await Ask();
         Assert.All(first.Zip(other), pair => Assert.NotEqual(pair.First.Look, pair.Second.Look));
 

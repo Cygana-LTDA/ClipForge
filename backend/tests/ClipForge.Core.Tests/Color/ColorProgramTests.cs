@@ -83,16 +83,18 @@ public sealed class ColorProgramTests : IDisposable
     [Fact]
     public void A_still_grade_is_the_table_of_the_core_and_is_written_once()
     {
-        var stage = Assert.Single(Tables(Grade(Light)).GetProperty("stages").EnumerateArray());
+        // Three tables of 65 points: these controls cost a twentieth of exposure and saturation, and also give each channel numbers of its own.
+        var grade = Grade("""{"id":"luz","type":"adjust","values":{"contrast":1.2,"liftBlue":0.1}}""");
+        var stage = Assert.Single(Tables(grade).GetProperty("stages").EnumerateArray());
         var path = Path.Combine(folder, stage.GetProperty("file").GetString()!);
         var expected = new StringWriter();
-        GradeTable.Bake(Grading.Read(Grade(Light)), GradeTable.DefaultSize).WriteCube(expected);
+        GradeTable.Bake(Grading.Read(grade), GradeTable.DefaultSize).WriteCube(expected);
         Assert.Equal(expected.ToString(), File.ReadAllText(path));
         Assert.Equal(0, stage.GetProperty("tables").GetInt32());
 
         var written = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(path, written);
-        Tables(Grade(Light));
+        Tables(grade);
         Assert.Equal(written, File.GetLastWriteTimeUtc(path));
         Assert.Single(Directory.GetFiles(folder));
     }

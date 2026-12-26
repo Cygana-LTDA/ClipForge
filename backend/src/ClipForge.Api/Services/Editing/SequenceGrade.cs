@@ -160,8 +160,12 @@ internal static class SequenceGrades
     }
 
     /// <summary>The table of one still grade. For the frame of an animated one, pass the size of the whole of it.</summary>
-    internal static GradeFile Still(GradeDocument grade, int? size = null, IReadOnlyDictionary<string, CubeLut>? luts = null) =>
-        new($"cor-{Key(grade, $"{size ?? GradeStages.Size(grade)}")}.cube", grade, size ?? GradeStages.Size(grade), [], luts);
+    internal static GradeFile Still(GradeDocument grade, int? size = null, IReadOnlyDictionary<string, CubeLut>? luts = null)
+    {
+        // The keys of a still grade hold one value each: any frame has it, and only a grade without keys has a table.
+        grade = Grading.At(grade, 0);
+        return new($"cor-{Key(grade, $"{size ?? GradeStages.Size(grade)}")}.cube", grade, size ?? GradeStages.Size(grade), [], luts);
+    }
 
     /// <summary>The tables of a stretch of an animated grade: only the frames where the colour changes, and always the first one.</summary>
     internal static GradeFile Moving(GradeDocument grade, long clock, long count, int? size = null, IReadOnlyDictionary<string, CubeLut>? luts = null)
