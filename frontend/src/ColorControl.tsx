@@ -5,7 +5,9 @@ import { controlName, isMoving, resetValue, setKeys, setValue, stepOf, STRENGTH,
 import type { ColorLayer } from './sequenceColor'
 
 /** What every control of a layer needs: the layer, where to put the changed one, and the frame on the clock of the keys. */
-export type LayerEditing = { layer: ColorLayer; clock: number; change: (layer: ColorLayer) => void; canMove: boolean }
+export type LayerEditing = { layer: ColorLayer; clock: number; change: (layer: ColorLayer) => void
+  /** Null for what can never move: then there is no button for it. */
+  canMove: boolean | null }
 
 /** A number typed by hand. What cannot be read yet stays in the field and changes nothing. */
 export function ColorNumber({ label, value, min, max, step, disabled, onChange }: {
@@ -48,7 +50,7 @@ export function ColorControl({ layer, clock, change, canMove, name, spec, label 
     <input id={id} type="range" data-gesture="" data-hue={(spec.unit === 'deg' && spec.max - spec.min > 300) || undefined} min={spec.min} max={spec.max} step={step} value={value}
       aria-valuetext={`${written(value)} ${unit}`} onChange={event => set(event.target.valueAsNumber)} onDoubleClick={reset} />
     <ColorNumber label={`${label}, valor`} value={value} min={spec.min} max={spec.max} step={step} onChange={set} />
-    <MoveButton name={label} moving={moving} disabled={!canMove} onClick={() => change(toggleMoving(layer, name, spec, clock))} />
+    {canMove === null ? <span /> : <MoveButton name={label} moving={moving} disabled={!canMove} onClick={() => change(toggleMoving(layer, name, spec, clock))} />}
     <ResetButton name={label} disabled={!moving && value === spec.default} onClick={reset} />
   </div>
 }

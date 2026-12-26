@@ -43,6 +43,17 @@ Antes de aceitar, leia as notas ao usuário, olhe a pele em **Com a proposta** e
 | A gravação pode ser Log | Pergunte ao usuário antes de aceitar; se for, converta |
 | Não deu para medir | Leia o motivo e use **Medir de novo** |
 
+## Halo e grão de filme
+
+Em **Ajuste → Acabamento de filme**, no trecho ou na sequência inteira. São opção do usuário: não ligue por conta própria.
+
+- **Halo** é um brilho avermelhado em volta das luzes fortes. O do trecho e o da sequência se somam.
+- **Grão** é a textura do filme. Só vale um: o do trecho toma o lugar do da sequência, e **Este trecho sempre sem grão** tira os dois.
+- A prévia ao vivo não mostra nenhum dos dois. Use **Ver como sai no vídeo** e, para o grão, **Tamanho real**.
+- O grão aumenta o arquivo. Leia o aviso ao usuário antes de gravar; em **Prévia e QC**, **Exportação MP4** mostra o tempo e o tamanho previstos.
+- Se a cor for recusada com o halo ligado, uma camada lê a imagem original depois de uma correção. Desmarque **Ler a imagem original** nela ou desligue o halo.
+- Um estilo salvo leva os dois junto, mas precisa de pelo menos uma camada.
+
 ## Cor que muda ao longo do trecho
 
 O losango ao lado do controle cria o primeiro quadro-chave. Vá a outro quadro e mude o valor: a tela grava outra chave ali.

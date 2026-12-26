@@ -4,14 +4,14 @@ import DragHandle from './DragHandle'
 import ColorScopes from './ColorScopes'
 import type { ScopePicture } from './ColorScopes'
 import { API, isRefusal, request } from './projectMedia'
-import { fetchPicture, fetchTables } from './sequenceColorApi'
+import { both, fetchPicture, fetchTables, reasonOf } from './sequenceColorApi'
 import { draftFirst, latestOnly, tableKeeper } from './sequenceColorLive'
 import type { ColorTable } from './sequenceColorLive'
 import { ColorStage } from './sequenceColorStage'
 import { jsonPost, reviewIsActive, reviewStatusText } from './sequenceReviewApi'
 import type { ReviewJob } from './sequenceReviewApi'
-import { clamp, gradeParts, partClock } from './sequenceColor'
-import type { ColorCapabilities, Grade } from './sequenceColor'
+import { clamp, gradeParts, missingEffects, partClock } from './sequenceColor'
+import type { ColorCapabilities, EffectName, Grade } from './sequenceColor'
 
 /** Pixels on each side of the point the dropper reads: one alone would be the noise of the sensor. */
 const DROP = 5
@@ -33,6 +33,8 @@ type Props = {
   editing: 'segment' | 'sequence'
   /** The colour of the segment as it is, beside a proposal in `grade`, with the one of the sequence over both. Left out, «before» is the recording. */
   against?: string | null
+  /** What the finished video is drawn with, saved or not: both colours, also when the one of the sequence is hidden here. */
+  video: string
   /** The slider walks over the whole sequence, whose frame `at` may have no picture. */
   timeline?: { length: number; at: number; onGo: (at: number) => void }
   /** More buttons for the picture. */
@@ -45,11 +47,9 @@ type Props = {
 type Compare = 'after' | 'split' | 'before'
 type Colors = { segment: string | null; sequence: string | null; against?: string | null; clock: number; frame: number }
 const sameColors = (a: Colors | null, b: Colors) => a !== null && a.segment === b.segment && a.against === b.against && a.sequence === b.sequence && a.clock === b.clock && a.frame === b.frame
-/** The two grades as the server draws them, in the order of the render. */
-const both = (segment: string | null, sequence: string | null) => `{"segment":${segment ?? 'null'},"sequence":${sequence ?? 'null'}}`
 
 /** The picture of the segment with the colour being chosen (docs/index.html#cor-tela). */
-export default function ColorPreview({ path, revisionId, segment, item, frame, onFrame, offset, known, grade, whole, editing, against, timeline, tools, dropping, onDrop, onCancelDrop, onAnswer }: Props) {
+export default function ColorPreview({ path, revisionId, segment, item, frame, onFrame, offset, known, grade, whole, editing, against, video: finished, timeline, tools, dropping, onDrop, onCancelDrop, onAnswer }: Props) {
   const length = segment.endFrame - segment.startFrame
   const canvas = useRef<HTMLCanvasElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -66,6 +66,9 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
   /** The conversion on the screen is the smaller one. */
   const [rough, setRough] = useState(false)
   const [answer, setAnswer] = useState<Colors | null>(null)
+  /** What the server said that no table takes: the halation looks at the neighbours and the grain at the screen. */
+  const [left, setLeft] = useState<EffectName[]>([])
+  const [wantsVideo, setWantsVideo] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [chosen, setChosen] = useState<Compare>('after')
   // A proposal opens divided, and leaves the choice of the person as it was.
@@ -146,7 +149,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
 
   // ---- The colour ----
   type Ask = Colors & { at: number }
-  type Tables = { after: ColorTable[]; before: ColorTable[] }
+  type Tables = { after: ColorTable[]; before: ColorTable[]; left: EffectName[] }
   const tables = useRef<ReturnType<typeof draftFirst<Ask, Tables>> | null>(null)
   useEffect(() => {
     const keep = tableKeeper((text, clock, signal) => fetchTables(path, text, clock, signal))
@@ -172,11 +175,13 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
     const live = draftFirst<Ask, Tables>(async (ask, whole, signal) => {
       const [segment, sequence, standing] = await Promise.all([make('segment', ask.segment, ask.clock, signal, whole), make('sequence', ask.sequence, ask.frame, signal, whole),
         ask.against === undefined ? null : make('segment', ask.against, ask.clock, signal, whole)])
-      return { result: { after: [...segment.tables, ...sequence.tables], before: standing ? [...standing.tables, ...sequence.tables] : now.current.editing === 'sequence' ? segment.tables : [] },
+      const said = (tables: ColorTable[]) => tables.flatMap(({ effects = [] }) => effects)
+      return { result: { left: missingEffects(ask.segment === null ? null : JSON.parse(ask.segment) as Grade, said(segment.tables), said(sequence.tables)), after: [...segment.tables, ...sequence.tables], before: standing ? [...standing.tables, ...sequence.tables] : now.current.editing === 'sequence' ? segment.tables : [] },
         draft: segment.draft || sequence.draft || Boolean(standing?.draft) }
     }, {
-      done: ({ after, before }, ask, { draft, whole }) => {
+      done: ({ after, before, left }, ask, { draft, whole }) => {
         setRough(draft)
+        setLeft(now => (now.join() === left.join() ? now : left))
         try { stage.current?.setTables(after, before) } catch (reason) { setPlain((reason as Error).message) }
         draw()
         // How long the hand waited, for who measures the panel in the browser.
@@ -318,6 +323,10 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
     return canvas
   }
 
+  // Without the card the pictures of the server already have the halation.
+  const missing = fromServer ? left.filter(name => name === 'grain') : left
+  const finishing = wantsVideo && missing.length > 0 && !playing && !dropping
+
   const slider = timeline ?? { length, at: frame, onGo: onFrame }
   const dividing = compare === 'split'
   const waitsPicture = !playing && shown !== picture && !failure
@@ -334,13 +343,16 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
         <button type="button" className="mini-button" onClick={onCancelDrop}>Cancelar</button></div> : <>
       <div className="color-row" role="group" aria-label="Antes e depois">
         {([['after', words.after], ['split', 'Dividir'], ['before', words.before]] as const).map(([key, label]) =>
-          <button key={key} type="button" className="mini-button" aria-pressed={compare === key} onClick={() => setCompare(key)}>{label}</button>)}
+          <button key={key} type="button" className="mini-button" aria-pressed={compare === key} disabled={finishing} onClick={() => setCompare(key)}>{label}</button>)}
       </div>
-      <button type="button" className="mini-button" aria-pressed={clipping} disabled={fromServer} onClick={() => setClipping(!clipping)}
+      <button type="button" className="mini-button" aria-pressed={clipping} disabled={fromServer || finishing} onClick={() => setClipping(!clipping)}
         title="Pinta de vermelho as luzes sem detalhe e de azul as sombras sem detalhe">Mostrar cortes de luz e sombra</button>
       {tools}
       </>}
       <p className="color-status" role="status" data-long={Boolean(plain) || undefined}>{status}</p>
+      {missing.length > 0 && !dropping && <div className="color-missing">
+        <p>{finishing ? 'Este é o quadro como sai no vídeo, com o recorte. Textos e gráficos são os da última versão gravada.' : `Esta prévia não mostra ${missing.map(name => ({ halation: 'o halo', grain: 'o grão' })[name]).join(' nem ')}.`}</p>
+        <button type="button" className="mini-button" aria-pressed={wantsVideo} onClick={() => { setPlaying(false); setWantsVideo(!wantsVideo) }}>{finishing ? 'Voltar à prévia ao vivo' : 'Ver como sai no vídeo'}</button></div>}
     </div>
     <div className="color-stage">
       <div className="color-picture" ref={box} data-dropping={dropping || undefined} style={size ? { aspectRatio: `${size.width} / ${size.height}`, '--picture-ratio': size.width / size.height } as React.CSSProperties : undefined}
@@ -370,7 +382,8 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
           text={`${Math.round(aim.x * 100)}% da largura, ${Math.round(aim.y * 100)}% da altura`} onDrag={at => setAim({ x: clamp(at.x, 0, 1), y: clamp(at.y, 0, 1) })}
           onNudge={(right, up) => setAim({ x: clamp(aim.x + right / 100, 0, 1), y: clamp(aim.y - up / 100, 0, 1) })} />}
       </div>
-      {(failure || colorFailure) && <div className="color-failure" role="alert"><p>{failure || colorFailure}</p>
+      {finishing && <FinishedFrame url={`${picture}&final=true`} colors={finished} />}
+      {!finishing && (failure || colorFailure) && <div className="color-failure" role="alert"><p>{failure || colorFailure}</p>
         <button type="button" className="secondary" onClick={() => { setFailure(''); setColorFailure(''); setAttempt(attempt + 1) }}>Tentar de novo</button></div>}
     </div>
     <div className="color-time">
@@ -382,4 +395,29 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
     {jobFailure && <p role="alert" className="color-note">{jobFailure}</p>}
     {fromServer ? <p className="color-note">A forma de onda e o vetorscópio precisam da prévia ao vivo.</p> : <ColorScopes picture={scopes} before={proposing ? 'como está' : editing === 'sequence' ? 'antes dela' : 'na gravação'} />}
   </section>
+}
+
+/** The frame as the export draws it, asked for again when the hand stops. It covers the live picture, which goes on underneath. */
+function FinishedFrame({ url, colors }: { url: string; colors: string }) {
+  const [shown, setShown] = useState({ picture: '', of: '' })
+  // The grain only shows with one point of the video for each one of the screen.
+  const [real, setReal] = useState(false)
+  const [failure, setFailure] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const wanted = `${url} ${colors}`
+  useEffect(() => {
+    const controller = new AbortController()
+    const wait = setTimeout(() => {
+      fetchPicture(url, controller.signal, colors).then(blob => { setFailure(''); setShown({ picture: URL.createObjectURL(blob), of: wanted }) },
+        (reason: unknown) => { if (!controller.signal.aborted) setFailure(reasonOf(reason).replace(/^\w+: ./, start => start.slice(-1).toUpperCase())) })
+    }, 350)
+    return () => { clearTimeout(wait); controller.abort() }
+  }, [url, colors, wanted, attempt])
+  useEffect(() => () => URL.revokeObjectURL(shown.picture), [shown.picture])
+  return <div className="color-finished">
+    {shown.picture && <><div className="color-finished-picture" data-real={real || undefined} {...(real && { tabIndex: 0, role: 'group', 'aria-label': 'Quadro em tamanho real, com rolagem' })}><img src={shown.picture} alt="Quadro do vídeo final" /></div>
+      <button type="button" className="mini-button" aria-pressed={real} onClick={() => setReal(!real)}>{real ? 'Caber na tela' : 'Tamanho real'}</button></>}
+    {failure ? <div className="color-failure" role="alert"><p>{failure}</p><button type="button" className="secondary" onClick={() => { setFailure(''); setAttempt(attempt + 1) }}>Tentar de novo</button></div>
+      : shown.of !== wanted && <p className="color-side" role="status">Fazendo o quadro do vídeo…</p>}
+  </div>
 }

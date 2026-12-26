@@ -45,7 +45,6 @@ export function Layers({ grade, known, chosen, onChoose, onChange, onLibrary }: 
         <summary className="mini-button" aria-disabled={full || undefined}>Adicionar camada</summary>
         {full ? <p>São no máximo {known.maxLayers} camadas.</p> : <ul>
           {offered.map(([type]) => <li key={type}><button type="button" onClick={() => add(type)}>{typeLabel(type)}<small>{layerTypeNames[type]?.about}</small></button></li>)}
-          {/* Halation and grain are of the whole colour, not layers: they go here as a group of their own, «Acabamento», when the sequence takes them. */}
           {known.types.lut && <li><button type="button" onClick={() => { adding.current!.open = false; onLibrary() }}>{typeLabel('lut')}<small>Escolha ou importe em «Estilos e LUTs».</small></button></li>}
         </ul>}
       </details>

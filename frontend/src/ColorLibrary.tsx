@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { importLut, putStyle, reasonOf, retireLut, retireStyle } from './sequenceColorApi'
 import type { ColorLut, ColorStyle } from './sequenceColorApi'
 import type { ColorLibraryState } from './useColorLibrary'
-import { applyStyle, controlName, isConversion, layerTitle, styleOf } from './sequenceColor'
+import { applyStyle, controlName, effectNames, isConversion, isOnEffect, layerTitle, styleOf } from './sequenceColor'
 import type { ColorCapabilities, ColorLayer, Grade } from './sequenceColor'
 
 type Props = {
@@ -94,7 +94,7 @@ function Styles({ library, grade, known, offset, whole, maxStyleName, onApply }:
           <button type="submit" className="secondary" disabled={busy || !renaming.name.trim()}>Trocar</button>
           <button type="button" className="mini-button" onClick={() => setRenaming(null)}>Cancelar</button></form>
           : <strong>{style.name}</strong>}
-        <small>{style.grade.layers.map(layerTitle).join(', ')}</small>
+        <small>{[...style.grade.layers.map(layerTitle), ...(['halation', 'grain'] as const).filter(name => isOnEffect(style.grade, name)).map(name => effectNames[name].title)].join(', ')}</small>
         {reason && <p className="color-bad">{reason}</p>}
         <div className="color-row">
           <button type="button" className="mini-button" disabled={Boolean(reason)} aria-label={`Somar «${style.name}» às camadas`} title="As camadas que já existem ficam" onClick={() => apply(style, 'add')}>Somar às camadas</button>

@@ -181,6 +181,23 @@ details.color-card { display: block; }
 .color-marker legend { padding: 0 0 .25rem; font-weight: 600; }
 
 .color-controls { display: grid; gap: .5rem; }
+
+/* Halation and grain. */
+.color-finish .color-warning { color: var(--workspace-warning); }
+.color-finish { display: grid; gap: .5rem; min-width: 0; font-size: .8125rem; }
+.color-effects > summary { padding-block: .25rem; cursor: pointer; font-weight: 600; }
+.color-effects > summary small { margin-inline-start: .375rem; color: var(--workspace-soft); font-weight: 400; }
+.color-effect { display: grid; gap: .5rem; min-width: 0; margin-block-start: .5rem; padding: .625rem; border-radius: .4375rem; background: var(--workspace-raised); }
+.color-effect fieldset { display: grid; gap: .25rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.color-effect legend { padding: 0 0 .25rem; font-weight: 600; }
+.color-missing { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; color: var(--workspace-warning); }
+.color-finished { position: absolute; inset: 0; z-index: 3; background: var(--workspace-black); }
+.color-finished-picture { position: absolute; inset: 0; }
+.color-finished-picture img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* Point by point, whatever the zoom of the screen: a stretched grain is another grain. */
+.color-finished-picture[data-real] { overflow: auto; }
+.color-finished-picture[data-real] img { width: auto; max-width: none; height: auto; margin-inline: auto; }
+.color-finished > .mini-button { position: absolute; top: .5rem; right: 1.25rem; background: var(--workspace-raised); color: var(--workspace-ink); }
 .color-control { display: grid; grid-template-columns: minmax(0, 1fr) 4.75rem 1.75rem 1.75rem; align-items: center; gap: 0 .25rem; }
 .color-control > label { grid-column: 1; display: block; font-size: .8125rem; }
 .color-control > input[type="range"] { grid-column: 1; grid-row: 2; }

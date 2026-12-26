@@ -260,8 +260,8 @@ test('a recording that needs to be converted is converted and measured again, in
   assert.equal(await layersOf(), 3)
 })
 
-test('each answer without a proposal says what it is and always shows its notes', { skip }, async () => {
-  for (const [status, words, more] of [['nothing', 'Nada a mudar', 'Fechar'], ['not-comparable', 'Não dá para comparar', 'Marcar nos dois trechos'], ['failed', 'Não deu para medir', 'Medir de novo']]) {
+for (const [status, words, more] of [['nothing', 'Nada a mudar', 'Fechar'], ['not-comparable', 'Não dá para comparar', 'Marcar nos dois trechos'], ['failed', 'Não deu para medir', 'Medir de novo']]) {
+  test(`the answer «${status}» says what it is and always shows its notes`, { skip }, async () => {
     await openPanel(adjust, `&auto=${status}`)
     await page.click(button('Corrigir (Auto Color)'))
     await page.click(button('Medir e propor'))
@@ -269,8 +269,8 @@ test('each answer without a proposal says what it is and always shows its notes'
     const text = await page.evaluate<string>('document.querySelector(".color-answer").textContent')
     assert.ok(text.includes(words) && text.includes(`Nota de ${status}.`), text)
     assert.equal(await page.evaluate(`Boolean(${button(more)}) && !${button('Aceitar')}`), true, status)
-  }
-})
+  })
+}
 
 test('a recording that may be Log is said to be so, and the way to the camera is one click', { skip }, async () => {
   await openPanel(adjust, '&auto=log&log')
@@ -280,4 +280,58 @@ test('a recording that may be Log is said to be so, and the way to the camera is
   await page.click(button('Escolher a câmera'))
   await page.until('document.activeElement?.tagName === "SELECT" && document.activeElement.closest(".color-recorded")')
   assert.equal(await page.evaluate(undo), true)
+})
+
+// ---- Halation and grain ----
+
+const effect = (words: string) => `[...document.querySelectorAll('.color-effect label')].find(item => item.textContent.startsWith(${JSON.stringify(words)}))`
+const openEffects = () => page.click('document.querySelector(".color-effects > summary")')
+
+test('halation and grain say that the live preview leaves them out and what the grain costs, and are saved without a layer', { skip }, async () => {
+  await openPanel()
+  await openEffects()
+  await page.click(effect('Halo'))
+  await page.until('document.querySelector(".color-missing")?.textContent.includes("não mostra o halo.")')
+  await page.click(effect('Grão'))
+  await page.until('document.querySelector(".color-missing").textContent.includes("o halo nem o grão") && document.querySelector(".color-finish").textContent.includes("O arquivo cresce.")')
+  await page.click(named('Força do halo'))
+  await page.key('ArrowUp')
+  await page.click(button('Gravar nova versão'))
+  await page.until('window.saved.length === 1')
+  const [[{ settings: { grade } }]] = await page.evaluate<Extract<Operation, { op: 'finish-video' }>[][]>('window.saved')
+  assert.deepEqual([grade!.layers, Object.keys(grade!.halation!.values!), grade!.grain], [[], ['strength'], { enabled: true }])
+})
+
+test('the frame of the finished video is asked for with both colours, and the live preview comes back', { skip }, async () => {
+  await openPanel({ ...adjust, halation: { enabled: true } })
+  await page.until(button('Ver como sai no vídeo'))
+  await page.click(button('Ver como sai no vídeo'))
+  await page.until('document.querySelector(".color-finished img")')
+  const [final] = await page.evaluate<{ url: string; body: { segment: { halation: object }; sequence: null } }[]>('window.asked.filter(item => item.url.includes("final=true"))')
+  assert.deepEqual([final.url.includes('clock='), Boolean(final.body.segment.halation), final.body.sequence], [false, true, null])
+  await page.click(button('Voltar à prévia ao vivo'))
+  assert.equal(await page.evaluate('document.querySelector(".color-finished")'), null)
+})
+
+test('with grain in the whole sequence, a segment takes it, has its own or refuses it', { skip }, async () => {
+  const whole = { version: 1, mathVersion: 1, layers: [], grain: { enabled: true } }
+  await openPanel(undefined, `&whole=${encodeURIComponent(JSON.stringify(whole))}`)
+  await page.until('document.querySelector(".color-missing")?.textContent.includes("o grão")')
+  await openEffects()
+  assert.equal(await page.evaluate(`${effect('O mesmo da sequência')}.control.checked`), true)
+  await page.click(effect('Este trecho sempre sem grão'))
+  await page.until('!document.querySelector(".color-missing")')
+  await page.click(button('Gravar nova versão'))
+  await page.until('window.saved.length === 1')
+  assert.deepEqual(await page.evaluate('window.saved[0][0].settings.grade.grain'), { enabled: false })
+})
+
+test('a refusal because of the halation says what to do in the words of the screen', { skip }, async () => {
+  await openPanel({ ...adjust, layers: [...adjust.layers, { id: 'x', type: 'adjust', name: 'Por cima', input: 'base', values: { tint: 4 } }] })
+  await openEffects()
+  await page.click(effect('Halo'))
+  await page.until('document.querySelector(".color-refusal")')
+  assert.match(await page.evaluate<string>('document.querySelector(".color-refusal").textContent'), /«Por cima» não pode ler a imagem original/)
+  await page.click(button('Desligar o halo'))
+  await page.until('!document.querySelector(".color-refusal")')
 })

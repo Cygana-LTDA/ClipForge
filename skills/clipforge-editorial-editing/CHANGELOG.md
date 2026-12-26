@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **1.23.0 (2026-12-26). Cor automática na tela.** Onde ficam corrigir, igualar e acertar a pele, o que marcar, como ler a proposta e o que fazer com cada resposta. Quem aceita é o usuário.
+- **1.23.0 (2026-12-26). Cor automática, halo e grão na tela.** Onde ficam corrigir, igualar e acertar a pele, o que marcar, como ler a proposta e o que fazer com cada resposta. Onde ligar halo e grão, como ver o quadro final e o que fazer com a recusa. Quem escolhe é o usuário.
 - **1.22.0 (2026-12-26, halo e grão de filme).** Como pedir os dois pela API, onde conferir o quadro final e o aviso do tamanho do arquivo. Opção, nunca padrão. Reúne a entrada sem versão logo abaixo.
 - **Cor automática pela API (2026-12-26).** Corrigir, igualar tomadas e acertar a pele: qual rota, quando não usar, o que marcar com gente na imagem e como aceitar. O ajuste da pele espera a máscara.
 - **1.21.0 (2026-12-26, cor pela API).** Nova reference: ler como a gravação foi feita, cor do trecho e da sequência inteira, LUT importada, estilos salvos, exportar `.cube` e o que é recusado. Opção, nunca padrão.

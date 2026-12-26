@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ColorAuto from './ColorAuto'
 import ColorCurves from './ColorCurves'
+import ColorEffects from './ColorEffects'
 import ColorExport from './ColorExport'
 import { Controls, LayerHeader, Layers, StyleControls } from './ColorLayers'
 import ColorLibrary from './ColorLibrary'
@@ -14,7 +15,7 @@ import { ColorKeys } from './ColorControl'
 import type { LayerEditing } from './ColorControl'
 import { gestureOf, isTyped, record, redo, seal, startHistory, undo } from './animation/documentHistory'
 import { request } from './projectMedia'
-import { pickWhite, readNotices, reasonOf } from './sequenceColorApi'
+import { both, pickWhite, readNotices, reasonOf } from './sequenceColorApi'
 import type { ColorNotice } from './sequenceColorApi'
 import { measureRefusal, panelText, withOthers } from './sequenceColorAuto'
 import type { Found, PanelColors } from './sequenceColorAuto'
@@ -24,8 +25,8 @@ import { useColorAuto } from './useColorAuto'
 import { useColorLibrary } from './useColorLibrary'
 import { useSequenceScreen } from './useSequenceScreen'
 import { ADJUST, addLayer, adjustGroups, changeLayer, colorOperation, convertGrade, convertRefusal, copyRefusal, copyTargets, cutFinish, emptyGrade, freshIds, gradeText, gradeToSave,
-  hasConversions, isConversion, isOn, layerId, layerTitle, lengthOf, newLayer, oldColors, pictureAt, sequenceGrade, setValue, shiftGrade, STRENGTH, typeName, ungrouped, usesOldColors, written } from './sequenceColor'
-import type { ColorCapabilities, ColorLayer, Grade } from './sequenceColor'
+  hasConversions, hasEffects, isConversion, isOn, layerId, putEffect, layerTitle, lengthOf, newLayer, oldColors, pictureAt, sequenceGrade, setValue, shiftGrade, STRENGTH, typeName, ungrouped, usesOldColors, written } from './sequenceColor'
+import type { ColorCapabilities, ColorEffect, ColorLayer, Grade } from './sequenceColor'
 
 type Props = {
   path: string; revisionId: string; document: SequenceDocument
@@ -72,7 +73,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const wholeSaved = useMemo(() => sequenceGrade(sequence, batch), [sequence, batch])
   const offset = current?.offset ?? 0
   const opened = (whole ? wholeSaved : current?.settings.grade) ?? null
-  const [history, setHistory] = useState(() => startHistory(panelText({ own: opened?.layers.length ? opened : addLayer(emptyGrade(known), newLayer(ADJUST, emptyGrade(known)), known), others: {} })))
+  const [history, setHistory] = useState(() => startHistory(panelText({ own: opened && (opened.layers.length || hasEffects(opened)) ? opened : addLayer(emptyGrade(known), newLayer(ADJUST, emptyGrade(known)), known), others: {} })))
   // `received`: what other segments accepted here. It is in the same history, so one step undoes a proposal in all of them.
   const { own: grade, others: received } = useMemo(() => JSON.parse(history.present) as PanelColors, [history.present])
   const kept = useMemo(() => gradeToSave(grade), [grade])
@@ -263,10 +264,14 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   }
 
   const under = whole ? current?.settings.grade ?? null : null
-  const notices = useNotices(path, grade, under, known)
+  const { notices, growth } = useNotices(path, grade, under, known)
   const offersConversion = !whole && !conversions.length && recording.value?.hint?.type === 'hdr'
   const said = notices.filter(notice => !(offersConversion && notice.code === 'hdr-not-converted'))
   const blocked = Boolean(refusal) || busy
+  // The server speaks of the fields of the document. Here it is a layer with a name and a box that can be unticked.
+  const reader = /^Cor, camada ([^:]+): com o halo ligado/.exec(refusal)?.[1]
+  const readerLayer = reader && grade.layers.find(item => item.id === reader)
+  const refused = readerLayer ? `Com o halo ligado, «${layerTitle(readerLayer)}» não pode ler a imagem original depois de uma correção, porque a imagem original não tem o halo. Desmarque «Ler a imagem original» nessa camada, em «Nome, força e mistura», ou desligue o halo.` : refusal
   const type = layer && known.types[layer.type]
   const editing: LayerEditing | null = layer ? { layer, clock, change, canMove: canMove && !type?.first } : null
   const specs = type ? { ...type.values, ...(type.takesStrength && { [STRENGTH]: known.strength }) } : {}
@@ -304,6 +309,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
           if (whole) setAt(seen.startFrame + inside); else if (seen.id === segmentId) setLocal(inside); else setLooks(now => ({ ...now, [seen.id]: inside }))
         }}
         editing={whole ? 'sequence' : 'segment'} grade={whole ? underText : view ? textOf(view.grade ?? gradeOf(seen.id)) : text} against={view?.grade ? textOf(gradeOf(seen.id)) : undefined} whole={whole ? text : withWhole ? wholeText : null}
+        video={whole ? both(underText, text) : both(view ? textOf(view.grade ?? gradeOf(seen.id)) : text, wholeText)}
         timeline={whole ? { length: sequence.durationFrames, at, onGo: setAt } : undefined}
         tools={!whole && wholeSaved && <button type="button" className="mini-button" aria-pressed={withWhole} onClick={() => setWithWhole(!withWhole)}
           aria-label="Mostrar também a cor da sequência" title="A cor da sequência inteira entra por cima desta no vídeo">Com a da sequência</button>}
@@ -316,7 +322,8 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
           <div className="color-tabs color-places" role="group" aria-label="Partes do painel">
             {places.map(([key, label]) => <button key={key} type="button" aria-pressed={place === key} onClick={() => go(key)}>{label}</button>)}
           </div>
-          {refusal && (place !== 'adjust' || layer?.type !== 'color-warper') && <div className="color-refusal" role="alert"><p>{refusal}</p>
+          {refusal && (place !== 'adjust' || layer?.type !== 'color-warper') && <div className="color-refusal" role="alert"><p>{refused}</p>
+            {readerLayer && <button type="button" className="mini-button" onClick={() => put(putEffect(grade, 'halation', undefined))}>Desligar o halo</button>}
             {restore && <button type="button" className="mini-button" onClick={restore}>Voltar à última cor aceita</button>}</div>}
           {place === 'adjust' && <>
             {whole ? <p className="color-note">Entra por cima da cor de cada trecho, no vídeo todo. Não alcança legendas, títulos, gráficos nem B-roll.
@@ -339,6 +346,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
               const about = grade.layers.find(item => item.id === notice.layerId)
               return <li key={index}>{about && `${layerTitle(about)}: `}{notice.message}</li>
             })}</ul>}
+            <ColorEffects grade={grade} known={known} whole={whole} sequence={whole ? null : wholeSaved} growth={growth} onChange={put} />
             {layer && !type && <p>Esta versão da tela não conhece o tipo «{layer.type}». A camada fica como está.</p>}
             {layer && type && editing && <div className="color-layer" key={layer.id}>
               <LayerHeader type={type} known={known} editing={editing} />
@@ -394,13 +402,13 @@ const fileName = (text: string) => layerId(text, []).slice(0, 60)
  * What the server has to say about the conversions, asked for again when the layers are others and not at every move of a control. It is only advice:
  * without an answer nothing is said. `under`: the colour of the segment that comes before the one of the sequence.
  */
-function useNotices(path: string, grade: Grade, under: Grade | null, known: ColorCapabilities) {
-  const [found, setFound] = useState<{ of: string; notices: ColorNotice[] }>({ of: '', notices: [] })
+function useNotices(path: string, grade: Grade, under: Grade | null, known: ColorCapabilities): { notices: ColorNotice[]; growth?: string } {
+  const [found, setFound] = useState<{ of: string; notices: ColorNotice[]; growth?: string }>({ of: '', notices: [] })
   // Only what the notices read, or a drag would ask at every move. The keys stay out, and the strength only says whether the layer is on.
-  const shape = JSON.stringify([under, grade].map(part => part?.layers.map(({ id, type, options, strength, enabled, values }) =>
-    ({ id, type, options, enabled, ...(strength === 0 && { strength }), ...(known.types[type]?.first && { values }) })) ?? null))
+  const shape = JSON.stringify({ grain: grade.grain, layers: [under, grade].map(part => part?.layers.map(({ id, type, options, strength, enabled, values }) =>
+    ({ id, type, options, enabled, ...(strength === 0 && { strength }), ...(known.types[type]?.first && { values }) })) ?? null) })
   useEffect(() => {
-    const [before, own] = JSON.parse(shape) as [ColorLayer[] | null, ColorLayer[]]
+    const { grain, layers: [before, own] } = JSON.parse(shape) as { grain?: ColorEffect; layers: [ColorLayer[] | null, ColorLayer[]] }
     // An untouched correction says nothing to the server, which would call it off.
     const empty = emptyGrade(known)
     const first = { ...empty, layers: before ?? [] }
@@ -409,7 +417,7 @@ function useNotices(path: string, grade: Grade, under: Grade | null, known: Colo
     if (layers.length > known.maxLayers) return
     const controller = new AbortController()
     const wait = setTimeout(() => {
-      readNotices(path, { ...empty, layers }, controller.signal).then(({ conversions }) => setFound({ of: shape, notices: conversions.flatMap(notice => {
+      readNotices(path, { ...empty, layers, ...(grain && { grain }) }, controller.signal).then(({ conversions, video }) => setFound({ of: shape, growth: video?.map(({ message }) => message).join(' '), notices: conversions.flatMap(notice => {
         if (notice.layerId === null) return [notice]
         const index = entered.findIndex(layer => layer.id === notice.layerId)
         // What is about the colour of the segment is said in its own panel.
@@ -418,7 +426,7 @@ function useNotices(path: string, grade: Grade, under: Grade | null, known: Colo
     }, 250)
     return () => { clearTimeout(wait); controller.abort() }
   }, [path, shape, known])
-  return found.of === shape ? found.notices : []
+  return found.of === shape ? found : { notices: [] }
 }
 
 /** The item of the timeline that shows a segment, whatever its track. */
