@@ -465,7 +465,10 @@ def match(reference, shot) -> dict:
 def identity(ed):
     """What the colour of the whole ad depends on, for a cache key."""
     grade = ed.data.get("grade")
-    return ["clipforge.grade", program()[1], grade] if is_document(grade) else adlib.grade_filter(grade)
+    if not is_document(grade):
+        return adlib.grade_filter(grade)
+    # What `converts` reads of a source: a recording that becomes a screen loses the conversion with nothing else changed in the edit.
+    return ["clipforge.grade", program()[1], grade, sorted([s.id, s.kind, s.tonemap] for s in ed.sources.values())]
 
 
 def check(ed) -> None:
