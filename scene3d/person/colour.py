@@ -1,6 +1,6 @@
 """The colour step of the ad over composed frames: the `grade` of the edit.json, vignette included.
 
-The filter string is adlib.grade_filter, the same one build.take_filter_parts puts over the whole composite
+The filter string comes from adcolor.py, the same choice build.take_filter_parts puts over the whole composite
 (room and person), so a board shows the light the video will have: a dark room that reads well as rendered
 can lose its detail under the ad's contrast. Not reproduced: the plate's light sharpening and the take's
 punch-in, which change neither exposure nor colour.
@@ -29,7 +29,7 @@ def grade_of(edit_path: Path) -> str:
     grade = adlib.apply_defaults(loads_strict(read_text(Path(edit_path)))).get("grade")
     if grade is not None:
         adlib.validate_grade(grade)
-    return adlib.grade_filter(grade)
+    return adlink.adcolor().finished(grade, Path(edit_path))
 
 
 def graded(frames: list[np.ndarray], grade: str) -> list[np.ndarray]:
