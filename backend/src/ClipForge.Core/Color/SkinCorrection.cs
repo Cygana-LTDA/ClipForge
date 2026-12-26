@@ -6,13 +6,17 @@ namespace ClipForge.Core.Color;
 /// <param name="HueShift">What <c>hueHue</c> gets, in degrees, the same for every hue: the mask chooses the skin, not the curve.</param>
 /// <param name="Saturation">What <c>saturation</c> gets.</param>
 /// <param name="Before">The skin as recorded.</param>
+/// <param name="Corrected">The skin after the white: what arrives at the layer of the shift, and what its mask looks for.</param>
 /// <param name="After">The skin the layers give at full strength.</param>
-public sealed record SkinProposal(GradeProposal White, double HueShift, double Saturation, SkinTone Before, SkinTone After, IReadOnlyList<string> Notes)
+public sealed record SkinProposal(GradeProposal White, double HueShift, double Saturation, SkinTone Before, SkinTone Corrected, SkinTone After, IReadOnlyList<string> Notes)
 {
     public bool HasShift => HueShift != 0 || Saturation != 1;
 
     /// <summary>The shift as a layer that must receive the mask of the skin: without it, the whole picture turns. Null when the skin is fine.</summary>
     public GradeLayer? ToLayer(string id, double strength = 1) => HasShift ? SkinCorrection.Layer(id, HueShift, Saturation, strength) : null;
+
+    /// <summary>The same shift, only on the skin (<see cref="SkinMask"/>).</summary>
+    public GradeLayer? ToLayer(string id, GradeMask mask, double strength = 1) => ToLayer(id, strength) is { } layer ? layer with { Mask = mask } : null;
 }
 
 /// <summary>Skin Tone Correction (docs/index.html#cor-automatico): the white first, then one small turn of hue and chroma for the whole shot. The brightness of the skin
@@ -73,7 +77,7 @@ public static class SkinCorrection
             var angle = made.Hue * GradeStyling.Degree;
             return [100 * (made.Chroma * Math.Cos(angle) - a), 100 * (made.Chroma * Math.Sin(angle) - b)];
         });
-        return new(proposal, found[0], found[1], before, Through(found[0], found[1]), notes);
+        return new(proposal, found[0], found[1], before, corrected, Through(found[0], found[1]), notes);
 
         IEnumerable<(string, double)> Chosen() => controls.Select(control => (control.Name, control.Value));
         SkinTone Through(double hue, double saturation)
@@ -84,7 +88,7 @@ public static class SkinCorrection
         SkinProposal Stop(string? why)
         {
             if (why is not null) notes.Add(why);
-            return new(proposal, 0, 1, before, corrected, notes);
+            return new(proposal, 0, 1, before, corrected, corrected, notes);
         }
     }
 

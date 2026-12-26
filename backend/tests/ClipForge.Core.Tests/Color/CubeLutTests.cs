@@ -276,7 +276,6 @@ public sealed class CubeLutTests
         Assert.Equal(["needs-source", "license", "animation", "layer-off", "precision"], notices.Select(notice => notice.Code));
         Assert.Contains("(exposure)", notices[2].Message);
         Assert.Equal("needs-source", Assert.Single(GradeNotices.Export(Grade(Layer("hdr", "transfer=hlg")))).Code);
-        using var mask = System.Text.Json.JsonDocument.Parse("{}");
-        Assert.Equal("mask", Assert.Single(GradeNotices.Export(new(1, 1, [new("a", "adjust", Mask: mask.RootElement)]))).Code);
+        Assert.Equal("mask", Assert.Single(GradeNotices.Export(new(1, 1, [new("a", "adjust", Mask: new([new("j", "ellipse")]))]))).Code);
     }
 }

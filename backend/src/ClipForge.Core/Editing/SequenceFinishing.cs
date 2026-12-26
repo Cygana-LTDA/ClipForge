@@ -127,6 +127,10 @@ public static partial class SequenceFinishing
             if (moving > MaxGradeFrames)
                 throw new ArgumentException(FormattableString.Invariant(
                     $"A cor animada soma até {MaxGradeFrames / 1800} minuto por trecho, e aqui soma {moving / 30d:0} s. Cor parada não conta. Divida o trecho e anime cada parte, ou aproxime os quadros-chave."));
+            foreach (var layer in grade.Layers.Where(layer => layer.Enabled && layer.Mask is not null))
+                if (SequenceCurves.MovingFrames(offset, length, layer.Mask!.Parts.SelectMany(part => part.Keys?.Values ?? []).ToArray()) is var walked and > GradeMasks.MaxMovingFrames)
+                    throw new ArgumentException(FormattableString.Invariant(
+                        $"Cor, camada {layer.Id}: as janelas em movimento somam até {GradeMasks.MaxMovingFrames / 1800} minutos por trecho, e aqui somam {walked / 30d:0} s. Divida o trecho."));
         }
         if (finish.Framing is not { } framing) return;
         // Two crops of the same picture would leave the window's size and limits ambiguous.
@@ -201,12 +205,12 @@ public static partial class SequenceFinishing
 
     /// <param name="simpleOnly">Why a parameter takes only the five simple curves; null when it takes every curve.</param>
     internal static void Validate(IReadOnlyDictionary<string, FinishKey[]>? keys,
-        IReadOnlyDictionary<string, FinishParameter> parameters, long length, Func<string, string?> simpleOnly)
+        IReadOnlyDictionary<string, FinishParameter> parameters, long length, Func<string, string?> simpleOnly, int most = MaxKeys)
     {
         if (keys is null) return;
         foreach (var (name, points) in keys)
         {
-            if (!parameters.TryGetValue(name, out var parameter) || points is not { Length: >= 1 and <= MaxKeys })
+            if (!parameters.TryGetValue(name, out var parameter) || points is not { Length: >= 1 } || points.Length > most)
                 throw new ArgumentException($"Parâmetro desconhecido ou número inválido de quadros-chave: {name}.");
             var previous = -1L;
             foreach (var point in points)

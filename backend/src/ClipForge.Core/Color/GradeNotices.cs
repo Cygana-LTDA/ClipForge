@@ -67,7 +67,7 @@ public static class GradeNotices
         foreach (var layer in grade.Layers.Where(GradeStages.Acts))
         {
             void Say(string code, string message) => notices.Add(new(layer.Id, code, message));
-            if (layer.Mask is not null) Say("mask", "A máscara não vai: uma LUT não sabe em que parte da imagem está. A camada valeria para a imagem inteira.");
+            if (GradeSteps.IsPlaced(layer)) Say("mask", "A máscara não vai: uma LUT não sabe em que parte da imagem está. A camada valeria para a imagem inteira.");
             if (layer.Keys?.Where(pair => pair.Value.Any(point => point.Value != pair.Value[0].Value)).Select(pair => pair.Key).ToArray() is { Length: > 0 } moving)
                 Say("animation", $"A animação não vai ({string.Join(", ", moving)}): uma LUT guarda um momento só.");
             if (GradeStages.IsConversion(layer) || GradeStages.IsLut(layer) && layer.Options?.GetValueOrDefault("role") == LutLayer.Technical)
@@ -77,7 +77,7 @@ public static class GradeNotices
         if (!grade.Layers.All(GradeStages.Acts)) notices.Add(new(null, "layer-off", "As camadas desligadas ou com força 0 não vão."));
         if (find is not null && grade.Layers.Any(layer => GradeStages.Acts(layer) && GradeStages.IsLut(layer)))
         {
-            var fit = GradeStages.Fold(Grading.Compile(Grading.At(grade, 0), CubeLut.Context(find)), size ?? GradeStages.Size(grade), ct);
+            var fit = GradeStages.Fold(Grading.Compile(Grading.At(GradeSteps.Everywhere(grade), 0), CubeLut.Context(find)), size ?? GradeStages.Size(grade), ct);
             if (!fit.Fits)
                 notices.Add(new(null, "precision", FormattableString.Invariant($"Uma LUT importada perde precisão ao ser juntada: até {fit.Ninetynine:F1} níveis de 255 em 99% das cores, e {fit.Worst:F1} no pior caso.")));
         }

@@ -65,11 +65,16 @@ public static partial class Grading
             }
             catch (ArgumentException problem) { throw new ArgumentException($"Cor, camada {layer.Id}: {problem.Message}", problem); }
         }
+        GradeSteps.Validate(grade);
     }
 
     private static void Validate(GradeLayer layer, GradeLayerType type, long extent)
     {
-        if (layer.Mask is not null) throw new ArgumentException("máscara (mask) ainda não existe. A camada vale para a imagem inteira.");
+        if (layer.Mask is { } mask)
+        {
+            if (type.First || !type.TakesStrength) throw new ArgumentException($"{type.Name} é uma conversão e vale para a imagem inteira. Tire mask.");
+            GradeMasks.Validate(mask, extent);
+        }
         Choice(layer.Blend, GradeBlend.Modes, "blend");
         Choice(layer.Input, GradeBlend.Inputs, "input");
         if ((type.First || !type.TakesStrength) && (Chosen(layer.Blend, GradeBlend.Normal) ?? Chosen(layer.Input, GradeBlend.Previous)) is not null)
@@ -138,16 +143,16 @@ public static partial class Grading
             : $"{kind} que não existe ({name}). Use {string.Join(", ", known.Keys)}.");
 
     /// <summary>One frame past the last key, on the clock of the keys; 0 without keys.</summary>
-    public static long KeyExtent(GradeDocument? grade) => grade?.Layers.SelectMany(layer => layer.Keys?.Values ?? [])
+    public static long KeyExtent(GradeDocument? grade) => grade?.Layers.SelectMany(layer => (layer.Keys?.Values ?? []).Concat(layer.Mask?.Parts.SelectMany(part => part.Keys?.Values ?? []) ?? []))
         .Select(points => points[^1].Frame + 1).DefaultIfEmpty().Max() ?? 0;
 
-    /// <summary>True when two frames may need different tables.</summary>
+    /// <summary>True when two frames may need different tables. A window that moves is not one: the colours stay, and only the place changes.</summary>
     public static bool IsAnimated(GradeDocument grade) =>
         grade.Layers.Any(layer => layer.Enabled && layer.Keys?.Values.Any(points => points.Any(point => point.Value != points[0].Value)) == true);
 
     /// <summary>The grade of one frame of the clock of the keys, with no keys: the controls are interpolated, never the tables.</summary>
-    public static GradeDocument At(GradeDocument grade, double frame) => grade.Layers.All(layer => layer.Keys is null) ? grade
-        : grade with { Layers = [.. grade.Layers.Select(layer => layer.Keys is { } keys ? At(layer, keys, frame) : layer)] };
+    public static GradeDocument At(GradeDocument grade, double frame) => grade.Layers.All(layer => layer.Keys is null && layer.Mask?.Parts.All(part => part.Keys is null) != false) ? grade
+        : grade with { Layers = [.. grade.Layers.Select(layer => layer.Keys is { } keys ? At(layer, keys, frame) : layer).Select(layer => layer.Mask is { } mask ? layer with { Mask = GradeMasks.At(mask, frame) } : layer)] };
 
     private static GradeLayer At(GradeLayer layer, IReadOnlyDictionary<string, FinishKey[]> keys, double frame)
     {
@@ -157,6 +162,7 @@ public static partial class Grading
     }
 
     /// <summary>The exact colour of a valid grade without keys. <see cref="GradeTable"/> is this function sampled.</summary>
+    /// <exception cref="ArgumentException">A mask depends on more than the colour: <see cref="GradeSteps"/> divides the grade around it.</exception>
     public static GradePixel Compile(GradeDocument grade, GradeContext? context = null, GradeLayerTypes? types = null)
     {
         types ??= GradeLayerTypes.Default;
@@ -167,6 +173,8 @@ public static partial class Grading
         {
             if (layer.Keys is not null) throw new ArgumentException("The grade has keys: take one frame with Grading.At before compiling.", nameof(grade));
             if (!types.TryGet(layer.Type, out var type)) throw new ArgumentException($"Unknown layer type {layer.Type}: validate the grade first.", nameof(grade));
+            if (layer.Mask is { } placed && !GradeMasks.IsColour(placed)) throw new ArgumentException($"Layer {layer.Id} has a mask that is not a colour: take the steps of the grade first.", nameof(grade));
+            var keys = layer.Mask?.Parts.ToDictionary(part => part.Id, MaskRange.Key);
             var (whole, blend, fromBase, strength) = (type.Compile(layer, context), GradeBlend.Of(layer.Blend), layer.Input == GradeBlend.Base, layer.Strength);
             if (type.First)
             {
@@ -178,9 +186,11 @@ public static partial class Grading
             steps.Add((original, below) =>
             {
                 var drawn = fromBase ? original : below;
+                // The range is read from the same picture that the layer draws.
+                var part = keys is null ? strength : strength * GradeMasks.Value(layer.Mask!, one => keys[one.Id](drawn));
                 if (whole is not null) drawn = whole(drawn);
                 if (blend is not null) drawn = blend(below, drawn);
-                return strength == 1 ? drawn : below.Mix(drawn, strength);
+                return part == 1 ? drawn : below.Mix(drawn, part);
             });
         }
         var (first, then) = (conversions.ToArray(), steps.ToArray());
@@ -217,6 +227,8 @@ public static partial class Grading
             }
         }
 
+        void Keys(FinishKey[] points) { foreach (var point in points) { Number(point.Frame); Number(point.Value); Word(point.Curve); } }
+
         Word(Contract);
         Number(grade.MathVersion);
         foreach (var layer in grade.Layers.Where(Acts))
@@ -232,7 +244,19 @@ public static partial class Grading
             Group('c', layer.Curves, points => { foreach (var point in points) { Number(point.X); Number(point.Y); } });
             Group('o', layer.Options, Word);
             Group('g', layer.Grids, rows => { foreach (var row in rows) foreach (var value in row) Number(value); });
-            Group('k', layer.Keys, points => { foreach (var point in points) { Number(point.Frame); Number(point.Value); Word(point.Curve); } });
+            Group('k', layer.Keys, Keys);
+            if (layer.Mask is not { } mask) continue;
+            text.Append(mask.Invert ? 'N' : 'M');
+            foreach (var part in mask.Parts)
+            {
+                text.Append(part.Invert ? 'n' : 'p');
+                Word(part.Type);
+                Word(part.Combine);
+                Number(part.Strength);
+                Group('v', part.Values?.Where(pair => GradeMasks.Kinds[part.Type].Values[pair.Key].Default != pair.Value), Number);
+                Group('k', part.Keys, Keys);
+                foreach (var point in part.Points ?? []) { text.Append('c'); Number(point.X); Number(point.Y); }
+            }
         }
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
@@ -241,7 +265,7 @@ public static partial class Grading
     public static object Capabilities(GradeLayerTypes? types = null) => new
     {
         contract = Contract, version = Version, mathVersion = MathVersion, maxLayers = MaxLayers, maxCurvePoints = MaxCurvePoints,
-        SequenceFinishing.MaxKeys, strength = StrengthRange, blends = GradeBlend.Modes, inputs = GradeBlend.Inputs,
+        SequenceFinishing.MaxKeys, strength = StrengthRange, blends = GradeBlend.Modes, inputs = GradeBlend.Inputs, masks = GradeMasks.Capabilities,
         types = (types ?? GradeLayerTypes.Default).ToDictionary(type => type.Name, type => new
         {
             values = type.Parameters, curves = type.Curves.ToDictionary(pair => pair.Key, pair => new
@@ -253,5 +277,6 @@ public static partial class Grading
         })
     };
 
+    internal static bool IsId(string text) => LayerId().IsMatch(text);
     [GeneratedRegex(@"\A[A-Za-z0-9_-]{1,64}\z")] private static partial Regex LayerId();
 }

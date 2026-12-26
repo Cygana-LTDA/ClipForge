@@ -1,0 +1,119 @@
+namespace ClipForge.Core.Color;
+
+/// <summary>One thing done to the picture. Without a mask, <paramref name="Part"/> takes its place. With one, the two are mixed: 0 keeps the picture and 1 is the part.</summary>
+/// <param name="Part">Layers with no mask that is not a colour, so <see cref="GradeStages.Of"/> says which tables draw them.</param>
+/// <param name="FromBase">The part reads the picture after the conversions (<see cref="GradePlan.Base"/>), and not the one of the step before.</param>
+/// <param name="Mask">Its ranges are read from the same picture as the part.</param>
+/// <param name="Strength">Multiplies the mask, or the whole picture without one. It is 1 whenever the part already carries the strength of its layer.</param>
+/// <param name="LayerId">The layer the mask belongs to.</param>
+public sealed record GradeStep(GradeDocument Part, bool FromBase = false, GradeMask? Mask = null, double Strength = 1, string? LayerId = null)
+{
+    /// <summary>The part is mixed with the picture instead of taking its place.</summary>
+    public bool Mixes => Mask is not null || Strength != 1;
+}
+
+/// <param name="Base">How many of the first steps make the picture that <c>input: base</c> reads: 1 when the conversions are a step of their own, or 0.</param>
+public sealed record GradePlan(IReadOnlyList<GradeStep> Steps, int Base);
+
+/// <summary>
+/// The order in which a grade with masks is drawn (docs/index.html#cor-mascaras). A table of colours knows no place in the picture, so the list is divided at
+/// each masked layer: what comes before is one part, the layer is another, and the mask mixes them. A grade without masks is one step, as it always was.
+/// </summary>
+/// <remarks>Between two steps the values are cut to 0–1, which is all a table covers.</remarks>
+public static class GradeSteps
+{
+    /// <summary>True when the layer needs a picture of its mask.</summary>
+    public static bool IsPlaced(GradeLayer layer) => layer.Mask is { } mask && !GradeMasks.IsColour(mask);
+    private static bool Acts(GradeLayer layer) => layer.Enabled && (layer.Strength != 0 || layer.Keys?.ContainsKey(Grading.Strength) == true);
+    public static bool HasPlaces(GradeDocument? grade) => grade?.Layers.Any(layer => Acts(layer) && IsPlaced(layer)) == true;
+
+    /// <summary>Every layer on the whole picture: what a file that knows no place, as a <c>.cube</c>, can carry.</summary>
+    internal static GradeDocument Everywhere(GradeDocument grade) => HasPlaces(grade)
+        ? grade with { Layers = [.. grade.Layers.Select(layer => IsPlaced(layer) ? layer with { Mask = null } : layer)] } : grade;
+
+    /// <summary>What a mask before a layer makes impossible: after it, the picture is no longer a function of the base, and a table has only one colour to read.</summary>
+    internal static void Validate(GradeDocument grade)
+    {
+        var placed = false;
+        foreach (var layer in grade.Layers.Where(Acts))
+        {
+            if (placed && layer.Input == GradeBlend.Base)
+            {
+                if (GradeBlend.Of(layer.Blend) is not null)
+                    throw new ArgumentException($"Cor, camada {layer.Id}: depois de uma camada com máscara, input base só aceita blend normal. Ponha esta camada antes da que tem máscara, ou use input previous.");
+                if (layer.Keys?.ContainsKey(Grading.Strength) == true)
+                    throw new ArgumentException($"Cor, camada {layer.Id}: depois de uma camada com máscara, input base não aceita força animada. Ponha esta camada antes da que tem máscara, ou use input previous.");
+            }
+            placed |= IsPlaced(layer);
+        }
+    }
+
+    /// <param name="grade">Valid. Its keys stay in the parts and in the masks.</param>
+    public static GradePlan Of(GradeDocument grade, GradeLayerTypes? types = null)
+    {
+        types ??= GradeLayerTypes.Default;
+        var acting = grade.Layers.Where(Acts).ToArray();
+        var first = Array.FindIndex(acting, IsPlaced);
+        if (first < 0) return new([new(grade)], 0);
+
+        var conversions = acting.TakeWhile(layer => types.TryGet(layer.Type, out var type) && type.First).Count();
+        var before = acting[conversions..first];
+        // The first masked layer that reads the base still has a function of it below, so one table draws both, with its blend and its strength.
+        // With nothing between them, the base is the picture that arrives.
+        var whole = acting[first].Input == GradeBlend.Base && before.Length > 0;
+        var apart = whole || acting[(first + 1)..].Any(layer => layer.Input == GradeBlend.Base);
+
+        var steps = new List<GradeStep>();
+        void Draw(IReadOnlyList<GradeLayer> layers) { if (layers.Count > 0) steps.Add(new(grade with { Layers = layers })); }
+        if (apart) Draw(acting[..conversions]);
+        var kept = steps.Count;
+        Draw(apart ? before : acting[..first]);
+        var bare = acting[first] with { Mask = null };
+        steps.Add(new(grade with { Layers = whole ? [.. before, bare] : [bare] }, whole, acting[first].Mask, 1, bare.Id));
+
+        var together = new List<GradeLayer>();
+        void Close() { Draw([.. together]); together.Clear(); }
+        foreach (var layer in acting[(first + 1)..])
+        {
+            var alone = layer with { Mask = null, Input = null };
+            if (layer.Input == GradeBlend.Base)
+            {
+                Close();
+                // Below is another picture now: the strength mixes with it, and cannot be in the table.
+                steps.Add(new(grade with { Layers = [alone with { Strength = 1 }] }, true, layer.Mask, layer.Strength, layer.Id));
+            }
+            else if (IsPlaced(layer))
+            {
+                Close();
+                steps.Add(new(grade with { Layers = [alone] }, false, layer.Mask, 1, layer.Id));
+            }
+            else together.Add(layer);
+        }
+        Close();
+        return new(steps, apart ? kept : 0);
+    }
+
+    /// <summary>The exact colour of one point of a grade without keys, given what each part of a mask that is not a range is worth there. What the render has to match.</summary>
+    /// <param name="placed">Of a window or of the person, at the point. A cleaned or softened range depends on its neighbours and is not answered here.</param>
+    public static GradePixel Compile(GradeDocument grade, Func<GradeMaskPart, double> placed, GradeContext? context = null, GradeLayerTypes? types = null)
+    {
+        var plan = Of(grade, types);
+        var parts = plan.Steps.Select(step => (Step: step, Pixel: Grading.Compile(step.Part, context, types),
+            Keys: step.Mask?.Parts.Where(part => part.Type == GradeMasks.Range).ToDictionary(part => part.Id, MaskRange.Key))).ToArray();
+        return colour =>
+        {
+            var (now, start) = (colour, colour);
+            for (var index = 0; index < parts.Length; index++)
+            {
+                if (index == plan.Base) start = now;
+                var (step, pixel, keys) = parts[index];
+                if (parts.Length > 1) now = now.Clip();
+                var read = step.FromBase ? start.Clip() : now;
+                var made = pixel(read);
+                var part = step.Strength * (step.Mask is { } mask ? GradeMasks.Value(mask, one => keys!.TryGetValue(one.Id, out var key) ? key(read) : placed(one)) : 1);
+                now = step.Mixes ? now.Mix(made.Clip(), part) : made;
+            }
+            return now;
+        };
+    }
+}
