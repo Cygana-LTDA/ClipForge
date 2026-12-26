@@ -179,6 +179,18 @@ public sealed class CubeLutTests
         Assert.Contains("não está neste computador", Assert.Throws<ArgumentException>(() => Grading.Compile(grade)).Message);
     }
 
+    /// <summary>The table that the measure made is handed over only when it is the one of the stage, point by point.</summary>
+    [Fact]
+    public void ALutThatFoldsBringsTheTableThatWasMeasured()
+    {
+        var (hard, soft) = (Made(25, Hard), Made(25, Soft));
+        var adjust = new GradeLayer("after", "adjust", Values: new Dictionary<string, double> { ["exposure"] = .3 });
+        var stage = Assert.Single(GradeStages.Of(Grade(Lut(soft), adjust), _ => soft));
+        Assert.Equal(GradeTable.Bake(stage.Part, stage.Size, CubeLut.Context(_ => soft)).Values.ToArray(), stage.Made!.Values.ToArray());
+        Assert.Null(Assert.Single(GradeStages.Of(Grade(adjust), _ => null)).Made);
+        Assert.All(GradeStages.Of(Grade(Lut(hard), adjust), _ => hard), apart => Assert.Null(apart.Made));
+    }
+
     /// <summary>A key alone, or keys that all say the same, do not move the colour: the tables are the ones of the number they hold.</summary>
     [Theory]
     [InlineData(false, 1)]
