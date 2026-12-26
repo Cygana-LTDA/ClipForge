@@ -62,8 +62,8 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         if (audio)
             graph.Add(SoundBed(windowSamples));
 
-        // The last track with a picture of the original: the B-roll, the graphics and the texts are laid over its grain, and have none.
-        var filmed = tracks.LastOrDefault(track => track.Kind == "video" && track.Id != SequenceBroll.TrackId && track.Id != SequenceGraphics.TrackId);
+        // The tracks with a picture of the original: the B-roll, the graphics and the texts are laid over the grain of the last one, and have none.
+        var filmed = tracks.Where(track => track.Kind == "video" && track.Id != SequenceBroll.TrackId && track.Id != SequenceGraphics.TrackId).ToArray();
 
         foreach (var track in tracks)
         {
@@ -157,10 +157,10 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                     sound.Add($"[{label}]");
                 }
             }
-            if (ReferenceEquals(track, filmed) && !sourceVideo && SequenceGrades.Of(Document).Any(GradeEffects.Grains))
+            if (ReferenceEquals(track, filmed.LastOrDefault()) && !sourceVideo && SequenceGrades.Of(Document).Any(GradeEffects.Grains))
             {
                 args[args.IndexOf("-filter_complex_threads") + 1] = "4";
-                picture = Grained(graph, picture, track.Items.Where(item => item.Start < spec.EndFrame && item.End > spec.StartFrame && item.Source is not null), spec, grades, Open);
+                picture = Grained(graph, picture, Uppermost(filmed, spec), spec, grades, Open);
             }
         }
         if (video)
