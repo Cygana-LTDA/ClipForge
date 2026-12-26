@@ -159,9 +159,6 @@ estão em `artifacts/cor-2026-12/entregas/`.
 
 ### Sem depender do usuário
 
-191. **Igualar a cor só funciona dentro da mesma gravação.** Um projeto da Edição tem um arquivo só. Quem filmou com duas câmeras tem dois
-    arquivos e não consegue aproximar um do outro. Até lá, dá para juntar os dois num arquivo antes de importar. Fazer: aceitar como
-    referência a imagem de outro projeto. (COR S1)
 192. **No anúncio, a cor vale para o vídeo inteiro.** Percebe-se quando uma tomada sai diferente das outras: a revisão mostra os números que a
     aproximariam, mas não há onde aplicá-los só nela. Fazer: um ajuste por tomada. (COR S2)
 193. **O anúncio recusa halo, grão e máscara.** Máscara é a cor aplicada só numa parte da imagem. O aviso aparece ao montar. Fazer quando um

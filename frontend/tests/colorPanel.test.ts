@@ -239,6 +239,74 @@ test('the marks of a match are made with the keyboard, on the two segments, and 
   assert.deepEqual(body.segments[0].regions, [{ subject: 'same-person', name: 'Pele 1', reference: { ...box, frame: 120 }, shot: { ...box, frame: 0 } }])
 })
 
+const pick = (label: string, option: string) => page.until(`(() => {
+  const list = [...document.querySelectorAll('.color-auto label')].find(item => item.firstChild.textContent === ${JSON.stringify(label)})?.querySelector('select')
+  if (![...list?.options ?? []].some(item => item.value === ${JSON.stringify(option)})) return false
+  list.value = ${JSON.stringify(option)}; list.dispatchEvent(new Event('change', { bubbles: true })); return true })()`)
+const elsewhere = () => page.click('[...document.querySelectorAll(".color-targets label")].find(item => item.textContent.startsWith("Em outro projeto"))')
+
+test('the reference may be in another project: its picture has the colours it has there, and the request names its version', { skip }, async () => {
+  await openPanel(adjust)
+  await page.click(button('Igualar (Color Match)'))
+  await elsewhere()
+  await pick('Projeto', 'q')
+  assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".color-auto label")].find(item => item.firstChild.textContent === "Projeto").querySelector("select").options.length'), 3)
+  await pick('Qual trecho está com a cor certa?', 'x')
+  await page.until('document.querySelector(".color-still img")')
+  assert.match(await page.evaluate<string>('document.querySelector(".color-auto").textContent'), /Cor certa: 1 · Trecho x, de Câmera B/)
+  await page.click(named('Marcar outra coisa, 1'))
+  await page.until('document.querySelectorAll(".color-marker img").length === 2')
+  for (const index of [0, 1]) await page.click(`[...document.querySelectorAll('.color-mark-pane')][${index}].querySelector('.color-row button')`)
+  await page.click(button('Usar as duas marcas'))
+  await page.click(button('Comparar e propor'))
+  await answered()
+  const [{ body }] = await measured()
+  assert.deepEqual(body.reference, { projectId: 'q', revisionId: 'q2', segmentId: 'x' })
+  const box = { x: .45, y: .45, width: .1, height: .1 }
+  assert.deepEqual(body.segments[0].regions, [{ subject: 'same-thing', name: 'Marca 1', reference: { ...box, frame: 60 }, shot: { ...box, frame: 0 } }])
+  const pictures = await page.evaluate<{ url: string; body: { segment: { layers: { id: string }[] }; sequence: { layers: { id: string }[] } } }[]>('window.asked.filter(item => item.url.includes("/projects/q/") && item.url.includes("/color/frame"))')
+  assert.ok(pictures.length >= 2 && pictures.every(item => item.url === '/projects/q/sequence/revisions/q2/segments/x/color/frame?frame=60&clock=47'), JSON.stringify(pictures))
+  assert.deepEqual([pictures[0].body.segment.layers[0].id, pictures[0].body.sequence.layers[0].id], ['dela', 'visual'])
+  // Back from the answer, the choice is still there, and the proposal is accepted as any other.
+  await page.click(button('Mudar as marcas'))
+  await page.until('document.querySelector(".color-still img") && document.querySelector(".color-pairs li")')
+  await page.click(button('Comparar e propor'))
+  await answered()
+  await page.click(button('Aceitar'))
+  assert.equal(await layersOf(), 2)
+  assert.deepEqual(await page.evaluate('window.asked.filter(item => item.url.startsWith("/projects/q/") && item.body && !item.url.includes("/color/frame"))'), [])
+})
+
+test('a recording of another project that is not converted is said before anything is marked, and an empty project says so', { skip }, async () => {
+  await openPanel(adjust, '&hdr')
+  await page.click(button('Igualar (Color Match)'))
+  await elsewhere()
+  await pick('Projeto', 'v')
+  await page.until('document.querySelector(".color-auto").textContent.includes("ainda não tem uma versão gravada")')
+  await pick('Projeto', 'q')
+  await pick('Qual trecho está com a cor certa?', 'x')
+  await page.until('document.querySelector(".color-auto").textContent.includes("Falta converter essa gravação. O arquivo declara HDR (HLG).")')
+  assert.deepEqual(await page.evaluate(`[${button('Comparar e propor')}.disabled, document.querySelector('.color-still')]`), [true, null])
+  await pick('Versão', 'q1')
+  await pick('Qual trecho está com a cor certa?', 'x')
+  await page.until('document.querySelector(".color-still img")')
+  assert.equal(await page.evaluate(`${button('Comparar e propor')}.disabled`), false)
+})
+
+test('a recording that looks like Log is a reference only when the person says that it is not', { skip }, async () => {
+  await openPanel(adjust, '&wide')
+  await page.click(button('Igualar (Color Match)'))
+  await elsewhere()
+  await pick('Projeto', 'q')
+  await pick('Qual trecho está com a cor certa?', 'x')
+  await page.until('document.querySelector(".color-auto").textContent.includes("Essa gravação parece Log. A câmera é ARRI.") && document.querySelector(".color-card .color-still img")')
+  assert.equal(await page.evaluate(`${button('Comparar e propor')}.disabled`), true)
+  await page.click('[...document.querySelectorAll(".color-card label")].find(item => item.textContent.startsWith("Quem gravou disse"))')
+  await page.click(button('Comparar e propor'))
+  await answered()
+  assert.deepEqual((await measured())[0].body.reference, { projectId: 'q', revisionId: 'q2', segmentId: 'x', notLog: true })
+})
+
 test('Esc leaves the marker first and the keyboard goes back to the button that opened it', { skip }, async () => {
   await openPanel(adjust)
   await page.click(button('Corrigir (Auto Color)'))
@@ -453,6 +521,49 @@ test('a copy warns that the window may fall elsewhere, a .cube does not take it,
   assert.equal(await page.evaluate('document.querySelector(".color-mask")'), null)
 })
 
+async function mark(at: string) {
+  await page.click(at)
+  await page.until('document.querySelector(".color-marker img")')
+  await page.click(`document.querySelector('.color-mark-pane .color-row button')`)
+  await page.click(button('Usar a marca'))
+}
+const skinAsked = () => page.evaluate<{ body: { skin: object; reference?: object } }[]>('window.asked.filter(item => item.url.endsWith("/color/skin"))')
+
+test('who says that the person is in another shot has to choose it, or say that none is used', { skip }, async () => {
+  await openPanel(adjust)
+  await page.click(button('Acertar a pele'))
+  await mark(named('Marcar: Pele'))
+  assert.equal(await page.evaluate(`${button('Medir e propor')}.disabled`), false)
+  await elsewhere()
+  assert.equal(await page.evaluate(`${button('Medir e propor')}.disabled`), true)
+  await page.click('[...document.querySelectorAll(".color-targets label")].find(item => item.textContent.startsWith("Não usar outro trecho"))')
+  await page.click(button('Medir e propor'))
+  await answered()
+  assert.equal('reference' in (await skinAsked())[0].body, false)
+})
+
+test('the same person may be in another project: the skin is marked on its picture, and the request names its version', { skip }, async () => {
+  await openPanel(adjust)
+  await page.click(button('Acertar a pele'))
+  await mark(named('Marcar: Pele'))
+  await elsewhere()
+  await pick('Projeto', 'q')
+  await pick('Qual trecho está com a pele certa?', 'x')
+  await page.until('document.querySelector(".color-still img")')
+  assert.match(await page.evaluate<string>('document.querySelector(".color-auto").textContent'), /Pele certa: 1 · Trecho x, de Câmera B/)
+  assert.equal(await page.evaluate(`${button('Medir e propor')}.disabled`), true)
+  await mark(named('Marcar: Pele, 1 · Trecho x, de Câmera B'))
+  await page.click(button('Medir e propor'))
+  await answered()
+  const [{ body }] = await skinAsked()
+  const box = { x: .45, y: .45, width: .1, height: .1 }
+  assert.deepEqual([body.skin, body.reference], [{ ...box, frame: 0 }, { projectId: 'q', revisionId: 'q2', segmentId: 'x', skin: { ...box, frame: 60 } }])
+  // Back from the answer the choice and its mark are still there.
+  await page.click(button('Mudar as marcas'))
+  await page.until('document.querySelector(".color-still img")')
+  assert.equal(await page.evaluate(`${button('Medir e propor')}.disabled`), false)
+})
+
 test('the skin asks where it may change, and following the face comes before the measure', { skip }, async () => {
   await openPanel(adjust)
   await page.click(button('Acertar a pele'))
@@ -460,7 +571,7 @@ test('the skin asks where it may change, and following the face comes before the
   await page.until('document.querySelector(".color-marker img")')
   await page.click(`document.querySelector('.color-mark-pane .color-row button')`)
   await page.click(button('Usar a marca'))
-  await page.click('[...document.querySelectorAll(".color-auto input[type=radio]")][1]')
+  await page.click('[...document.querySelectorAll(".color-auto input[name=skin-area]")][1]')
   await page.click(button('Medir e propor'))
   await answered()
   const [{ body }] = await page.evaluate<{ body: { person: boolean; face: { type: string; keys: object } } }[]>('window.asked.filter(item => item.url.endsWith("/color/skin"))')

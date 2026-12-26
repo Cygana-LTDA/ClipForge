@@ -406,7 +406,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
                   setConvertAll(all)
                 }} /></div>}
             {leftOld && <OldNumbers settings={current!.settings} />}
-            {!whole && <ColorAuto auto={auto} known={known} segmentId={segmentId} segments={measured} onAccept={accept} onConvert={convertAndMeasure} onCamera={toCamera}
+            {!whole && <ColorAuto auto={auto} known={known} segmentId={segmentId} segments={measured} sourceOf={markSource} over={wholeText} onAccept={accept} onConvert={convertAndMeasure} onCamera={toCamera}
               windows={windows} length={lengthOf(segment)} work={work} uncut={uncut} onCut={() => void cut()} />}
             {receivers.length > 0 && !auto.task && <p className="color-note" role="status">Quando você gravar, a cor também muda em {receivers.map(numbered).join(', ')}. «Desfazer» volta atrás.</p>}
             {/* The layers wait while a proposal is being judged: it was measured on them. */}

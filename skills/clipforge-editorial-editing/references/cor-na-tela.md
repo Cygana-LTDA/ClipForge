@@ -48,8 +48,8 @@ Em **Ajuste → Automático**. Converta HDR ou Log antes. Nada muda até **Aceit
 | Botão | Para quê | O que marcar |
 |---|---|---|
 | **Corrigir (Auto Color)** | Branco, luz e véu cinza, em um ou vários trechos | Opcional: algo branco ou cinza, se a luz for colorida |
-| **Igualar (Color Match)** | Levar trechos à cor de outro, que o usuário diz que está certo | De duas a seis coisas paradas, vistas nos dois. **Com gente, marque também a pele**: sem isso o todo pode melhorar e o rosto piorar |
-| **Acertar a pele** | Pele esverdeada ou amarelada | A pele; se houver, um branco e a mesma pessoa em outro trecho. Diga onde ela pode mudar: na pessoa inteira, só no rosto ou numa janela já desenhada, que é a escolha certa com dois rostos |
+| **Igualar (Color Match)** | Levar trechos à cor de outro, que o usuário diz que está certo. Com duas câmeras, escolha **Em outro projeto**, que é só lido | De duas a seis coisas paradas, vistas nos dois. **Com gente, marque também a pele**: sem isso o todo pode melhorar e o rosto piorar |
+| **Acertar a pele** | Pele esverdeada ou amarelada | A pele; se houver, um branco e a **mesma pessoa** em outro trecho, deste projeto ou de outro. Diga onde ela pode mudar: na pessoa inteira, só no rosto ou numa janela já desenhada, que é a escolha certa com dois rostos |
 
 Marque testa ou bochecha, sem sombra dura nem brilho. Diga **São pessoas diferentes** quando forem: a pele delas fica fora da conta.
 
@@ -61,6 +61,8 @@ Antes de aceitar, leia as notas ao usuário, olhe a pele em **Com a proposta** e
 | Não dá para comparar | Os enquadramentos são diferentes. Marque a mesma coisa nos dois |
 | Falta converter | **Converter e medir de novo**, ou escolha a câmera em Log |
 | A gravação pode ser Log | Pergunte ao usuário antes de aceitar; se for, converta |
+| Falta converter a gravação do outro projeto | Abra o projeto dela pelo aviso, converta, grave e use **Já gravei: ler de novo** |
+| A do outro projeto parece Log | Pergunte ao usuário. Se for, converta lá; se não for, marque **Quem gravou disse que não é Log** |
 | Não deu para medir | Leia o motivo e use **Medir de novo** |
 
 ## Halo e grão de filme

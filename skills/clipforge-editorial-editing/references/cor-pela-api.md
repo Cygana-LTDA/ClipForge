@@ -30,6 +30,13 @@ Três rotas medem a gravação e propõem números. Nada é gravado até você e
 4. **Mostre antes e depois.** Envie `grade` a `color/frame` e olhe a pele, o branco e as sombras. Em `match`, uma região com `after` maior que `before` piorou.
 5. **Aceito?** Envie a `operation` de cada trecho pelo fluxo normal. Vários trechos cabem num lote.
 
+**Duas câmeras, dois projetos.** No `match` e no `skin`, `reference` aceita `projectId` e `revisionId` do outro projeto, que é só lido. [Regras](../../../docs/index.html#cor-outro-projeto)
+
+- As regiões da referência saem do `color/frame` dela, no projeto dela.
+- Se a resposta disser que falta converter, ponha a conversão naquele projeto, grave e use a versão nova. Isso muda o outro projeto: peça antes ao usuário.
+- `notLog: true` só quando o usuário disser que a gravação não é Log. Nunca suponha.
+- Se a referência veio de HDR ou de outra conversão, olhe também as sombras e o fundo: podem piorar mesmo com as peles certas.
+
 A pele vem em duas camadas: o branco, para a imagem toda, e o ajuste, já dentro da [máscara](mascara-de-cor.md#pele). Sem `face`, a máscara usa a pessoa recortada: peça a revisão `person-mask` do trecho antes de mostrar o quadro. Se faltam os pesos do recorte, mande em `face` a janela de `mask-follow`.
 
 ## O que é recusado

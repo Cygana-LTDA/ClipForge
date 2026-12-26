@@ -22,8 +22,8 @@ const percent = (value: number) => `${Math.round(100 * value)}%`
 export default function ColorMarker({ marking, sourceOf, onCancel }: { marking: Marking; sourceOf: (segmentId: string) => MarkSource; onCancel: () => void }) {
   const { title, about, panes, pair, onDone } = marking
   const top = useRef<HTMLDivElement>(null)
-  const [drafts, setDrafts] = useState<Draft[]>(() => panes.map(({ segmentId, region }) => {
-    const { startFrame, length, at } = sourceOf(segmentId)
+  const [drafts, setDrafts] = useState<Draft[]>(() => panes.map(({ segmentId, region, source }) => {
+    const { startFrame, length, at } = source ?? sourceOf(segmentId)
     return { at: region ? clamp(region.frame - startFrame, 0, length - 1) : at, region }
   }))
   const [subject, setSubject] = useState<Subject>(pair?.subject ?? 'same-thing')
@@ -44,7 +44,7 @@ export default function ColorMarker({ marking, sourceOf, onCancel }: { marking: 
       <p>{about} Arraste o mouse sobre a imagem para desenhar um retângulo, ou use «Pôr a marca no meio» e as setas do teclado.</p>
     </header>
     <div className="color-marker-panes" data-two={panes.length > 1 || undefined}>
-      {panes.map((pane, index) => <MarkPicture key={pane.segmentId + index} title={pane.title} source={sourceOf(pane.segmentId)} draft={drafts[index]}
+      {panes.map((pane, index) => <MarkPicture key={pane.segmentId + index} title={pane.title} source={pane.source ?? sourceOf(pane.segmentId)} draft={drafts[index]}
         onDraft={change => setDrafts(now => now.map((draft, position) => (position === index ? change(draft) : draft)))} />)}
     </div>
     <footer>

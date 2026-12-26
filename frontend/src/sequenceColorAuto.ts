@@ -74,11 +74,15 @@ const given = (marks: Marks = {}) => ({ ...(marks.neutral && { neutral: marks.ne
 
 export type Shot = { segmentId: string; grade: Grade }
 export const autoBody = ({ segmentId, grade }: Shot, marks?: Marks) => ({ segments: [{ segmentId, grade: sent(grade), ...given(marks) }] })
-export const matchBody = (reference: Shot, { segmentId, grade }: Shot, regions: readonly Pair[]) =>
-  ({ reference: { segmentId: reference.segmentId, grade: sent(reference.grade) }, segments: [{ segmentId, grade: sent(grade), ...(regions.length > 0 && { regions }) }] })
+/** A shot of another project goes by its saved version, whose colour the server reads there. `notLog`: the person said that a recording which looks like Log is not. */
+type AwayShot = { segmentId: string; projectId: string; revisionId: string; notLog?: boolean }
+const from = (shot: Shot | AwayShot) => ('grade' in shot ? { segmentId: shot.segmentId, grade: sent(shot.grade) }
+  : { projectId: shot.projectId, revisionId: shot.revisionId, segmentId: shot.segmentId, ...(shot.notLog && { notLog: true }) })
+export const matchBody = (reference: Shot | AwayShot, { segmentId, grade }: Shot, regions: readonly Pair[]) =>
+  ({ reference: from(reference), segments: [{ segmentId, grade: sent(grade), ...(regions.length > 0 && { regions }) }] })
 /** `face`: the window that keeps the change on a face. Without one it goes to the person, cut out of the background. */
-export const skinBody = ({ segmentId, grade }: Shot, marks: Marks, reference?: Shot & { skin: Region }, face?: MaskPart) =>
-  ({ segmentId, grade: sent(grade), ...given(marks), ...(face ? { person: false, face } : { person: true }), ...(reference && { reference: { segmentId: reference.segmentId, grade: sent(reference.grade), skin: reference.skin } }) })
+export const skinBody = ({ segmentId, grade }: Shot, marks: Marks, reference?: (Shot | AwayShot) & { skin: Region }, face?: MaskPart) =>
+  ({ segmentId, grade: sent(grade), ...given(marks), ...(face ? { person: false, face } : { person: true }), ...(reference && { reference: { ...from(reference), skin: reference.skin } }) })
 
 /** Why a segment cannot be measured, or null. The three old controls and the layers do not go together. */
 export function measureRefusal(document: SequenceDocument, segmentId: string, old: boolean): string | null {
