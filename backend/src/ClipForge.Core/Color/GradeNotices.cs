@@ -62,7 +62,7 @@ public static class GradeNotices
     /// field to say what it expects.
     /// </summary>
     /// <param name="find">The imported table of a SHA-256; without it, the loss of folding one is not measured.</param>
-    /// <param name="size">The points of the file; without it, <see cref="GradeStages.Size"/>.</param>
+    /// <param name="size">The points of the file; without it, <see cref="GradeStages.Size"/>. With fewer than that, what the file loses is measured.</param>
     public static IReadOnlyList<GradeNotice> Export(GradeDocument grade, Func<string, CubeLut?>? find = null, int? size = null, CancellationToken ct = default)
     {
         var notices = new List<GradeNotice>();
@@ -79,10 +79,14 @@ public static class GradeNotices
         if (GradeEffects.Halates(grade)) notices.Add(new(null, "halation", "O halo não vai: ele depende dos pontos vizinhos, e uma LUT só conhece uma cor por vez."));
         if (GradeEffects.Grains(grade)) notices.Add(new(null, "grain", "O grão não vai: ele muda a cada quadro, e uma LUT é parada."));
         if (!grade.Layers.All(Grading.On)) notices.Add(new(null, "layer-off", "As camadas desligadas ou com força 0 não vão."));
-        if (find is not null && grade.Layers.Any(layer => Grading.On(layer) && GradeStages.IsLut(layer)))
+        var (needed, folded) = (GradeStages.Size(grade), grade.Layers.Any(layer => Grading.On(layer) && GradeStages.IsLut(layer)));
+        // A file smaller than the table of the picture bends less than the colour does, also with no imported table inside: in Log with 17 points, 14 levels.
+        if (folded ? find is not null : size < needed)
         {
-            var fit = GradeStages.Fold(Grading.Compile(Grading.At(grade, 0), CubeLut.Context(find)), size ?? GradeStages.Size(grade), ct);
-            if (!fit.Fits)
+            var fit = GradeStages.Fold(Grading.Compile(Grading.At(grade, 0), find is null ? null : CubeLut.Context(find)), size ?? needed, ct);
+            if (!folded && fit.Ninetynine > 1)
+                notices.Add(new(null, "precision", string.Create(CultureInfo.GetCultureInfo("pt-BR"), $"Com {size} pontos, o arquivo perde precisão: até {fit.Ninetynine:F1} níveis de 255 em 99% das cores, e {fit.Worst:F1} no pior caso. Com {needed}, ele sai como no vídeo.")));
+            else if (folded && !fit.Fits)
                 notices.Add(new(null, "precision", string.Create(CultureInfo.GetCultureInfo("pt-BR"), $"Uma LUT importada perde precisão ao ser juntada: até {fit.Ninetynine:F1} níveis de 255 em 99% das cores, e {fit.Worst:F1} no pior caso.")));
         }
         return notices;

@@ -425,6 +425,12 @@ public sealed class CubeLutTests
         }
         finally { CultureInfo.CurrentCulture = before; }
         Assert.Equal("needs-source", Assert.Single(GradeNotices.Export(Grade(Layer("hdr", "transfer=hlg")))).Code);
+        // A small file loses the bends of a conversion too, and the message says how many points do not.
+        var small = GradeNotices.Export(Grade(Layer("log", "profile=v-log")), _ => null, 17)[^1];
+        Assert.Equal("precision", small.Code);
+        Assert.Matches(@"^Com 17 pontos, .*até \d+,\d níveis .* Com 129, ", small.Message);
+        Assert.DoesNotContain(GradeNotices.Export(Grade(Layer("log", "profile=v-log")), _ => null, 129), notice => notice.Code == "precision");
+        Assert.Empty(GradeNotices.Export(Grade(new GradeLayer("a", "adjust", Values: new Dictionary<string, double> { ["exposure"] = .5 })), size: 17));
         using var mask = System.Text.Json.JsonDocument.Parse("{}");
         Assert.Equal("mask", Assert.Single(GradeNotices.Export(new(1, 1, [new("a", "adjust", Mask: mask.RootElement)]))).Code);
     }
