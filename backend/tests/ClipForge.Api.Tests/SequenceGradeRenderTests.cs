@@ -121,7 +121,11 @@ public sealed partial class SequenceGradeRenderTests : IDisposable
     // Where the still tables stay between two drawings, as in a project. Null computes them each time.
     private string? kept;
 
-    private async Task<byte[]> DrawAsync(SequenceDocument document, long to, SourceColor? color = null, long from = 0, Func<string, string>? change = null, params CubeLut[] luts)
+    private async Task<byte[]> DrawAsync(SequenceDocument document, long to, SourceColor? color = null, long from = 0, Func<string, string>? change = null, params CubeLut[] luts) =>
+        await DrawAsync(await PrepareAsync(document, to, color, from, change, luts), to - from);
+
+    /// <summary>All that FFmpeg receives: the arguments, and a folder with the graph and its tables.</summary>
+    private async Task<(string Folder, IReadOnlyList<string> Arguments)> PrepareAsync(SequenceDocument document, long to, SourceColor? color = null, long from = 0, Func<string, string>? change = null, params CubeLut[] luts)
     {
         var folder = Directory.CreateDirectory(Path.Combine(root, Guid.NewGuid().ToString("N"))).FullName;
         var grades = new List<GradeFile>();
@@ -130,11 +134,17 @@ public sealed partial class SequenceGradeRenderTests : IDisposable
             ["-map", "[video]", "-fps_mode", "passthrough", "-f", "rawvideo", "quadros.yuv"], grades: grades);
         await File.WriteAllTextAsync(Path.Combine(folder, "sequence.ffgraph"), change?.Invoke(graph) ?? graph);
         await SequenceGrades.WriteAsync(grades, folder, kept, default);
+        return (folder, [.. arguments]);
+    }
+
+    private async Task<byte[]> DrawAsync((string Folder, IReadOnlyList<string> Arguments) prepared, long count)
+    {
+        var (folder, arguments) = prepared;
         var command = arguments.ToList();
-        if (workers is { } count) command[command.IndexOf("-filter_complex_threads") + 1] = $"{count}";
+        if (workers is { } threads) command[command.IndexOf("-filter_complex_threads") + 1] = $"{threads}";
         await FfmpegAsync(command, folder);
         var frames = await File.ReadAllBytesAsync(Path.Combine(folder, "quadros.yuv"));
-        Assert.Equal((to - from) * Frame, frames.Length);
+        Assert.Equal(count * Frame, frames.Length);
         Directory.Delete(folder, true);
         return frames;
     }

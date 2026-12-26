@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace ClipForge.Core.Color;
 
 /// <summary>Something to show to the person. It blocks nothing.</summary>
@@ -81,7 +83,7 @@ public static class GradeNotices
         {
             var fit = GradeStages.Fold(Grading.Compile(Grading.At(grade, 0), CubeLut.Context(find)), size ?? GradeStages.Size(grade), ct);
             if (!fit.Fits)
-                notices.Add(new(null, "precision", FormattableString.Invariant($"Uma LUT importada perde precisão ao ser juntada: até {fit.Ninetynine:F1} níveis de 255 em 99% das cores, e {fit.Worst:F1} no pior caso.")));
+                notices.Add(new(null, "precision", string.Create(CultureInfo.GetCultureInfo("pt-BR"), $"Uma LUT importada perde precisão ao ser juntada: até {fit.Ninetynine:F1} níveis de 255 em 99% das cores, e {fit.Worst:F1} no pior caso.")));
         }
         return notices;
     }
