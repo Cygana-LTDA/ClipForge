@@ -157,7 +157,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
         try { stage.current?.setPicture(image, image.width, image.height) } catch (reason) { setPlain((reason as Error).message) }
         draw()
       },
-      failed: error => { setFailure((error as Error).message) },
+      failed: error => { setFailure(reasonOf(error)) },
     }, 4000)
     pictures.current = live
     return () => { live.cancel(); bitmap.current?.close(); bitmap.current = null }
@@ -212,7 +212,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
         return { tables: tables.flatMap(part => stepsOf(part, masks)), effects: tables.flat().flatMap(({ effects = [] }) => effects), draft, hidden, uncut: waiting.length > 0 }
       } catch (error) {
         // Not the colour that the hand is changing: there is no control here to blame.
-        if (which !== now.current.editing && isRefusal(error)) throw new Error(`${which === 'segment' ? 'A cor deste trecho' : 'A cor da sequência inteira'} não pôde ser feita. ${(error as Error).message}`, { cause: error })
+        if (which !== now.current.editing && isRefusal(error)) throw new Error(`${which === 'segment' ? 'A cor deste trecho' : 'A cor da sequência inteira'} não pôde ser feita. ${reasonOf(error, colour)}`, { cause: error })
         throw error
       }
     }
@@ -281,7 +281,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
         setDrawn({ before: shown[0], after: shown[1] })
       },
       // The table says why a colour was refused; here only the picture is missing.
-      failed: error => { if (!isRefusal(error)) setFailure((error as Error).message) },
+      failed: error => { if (!isRefusal(error)) setFailure(reasonOf(error)) },
     }, 8000)
     servers.current = live
     return () => { live.cancel(); servers.current = null; shown.forEach(url => URL.revokeObjectURL(url)); setDrawn({ before: '', after: '' }) }
@@ -322,7 +322,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
       // The person went on to another segment meanwhile: its picture stays where it is.
       if (now.current.segment !== segment.id) return
       setPlaying(true)
-    } catch (reason) { if (!signal.aborted) setJobFailure((reason as Error).message) } finally { if (polling.current === controller) { setJob(''); polling.current = null } }
+    } catch (reason) { if (!signal.aborted) setJobFailure(reasonOf(reason)) } finally { if (polling.current === controller) { setJob(''); polling.current = null } }
   }
   useEffect(() => {
     const player = video.current
@@ -475,7 +475,7 @@ function MaskPicture({ colour, layer, frame, clock, renewed, read }: { colour: s
         target.getContext('2d')!.drawImage(image as ImageBitmap, 0, 0)
         setState({ of, failure: '' })
       },
-      failed: (error, { of }) => setState({ of, failure: isUncut(error) ? 'Falta recortar a pessoa para ver esta máscara.' : reasonOf(error) }),
+      failed: (error, { of, colour }) => setState({ of, failure: isUncut(error) ? 'Falta recortar a pessoa para ver esta máscara.' : reasonOf(error, JSON.parse(colour) as Grade) }),
     }, 8000)
     asking.current = live
     return () => live.cancel()
@@ -499,7 +499,8 @@ function FinishedFrame({ url, colors }: { url: string; colors: string }) {
     const controller = new AbortController()
     const wait = setTimeout(() => {
       fetchPicture(url, controller.signal, colors).then(blob => { setFailure(''); setShown({ picture: URL.createObjectURL(blob), of: wanted }) },
-        (reason: unknown) => { if (!controller.signal.aborted) setFailure(isUncut(reason) ? 'Falta recortar a pessoa. Abra a máscara da camada e use «Recortar a pessoa».' : reasonOf(reason).replace(/^\w+: ./, start => start.slice(-1).toUpperCase())) })
+        (reason: unknown) => { if (!controller.signal.aborted) setFailure(isUncut(reason) ? 'Falta recortar a pessoa. Abra a máscara da camada e use «Recortar a pessoa».' 
+          : reasonOf(reason, ...Object.values(JSON.parse(colors) as Record<string, Grade | null>))) })
     }, 350)
     return () => { clearTimeout(wait); controller.abort() }
   }, [url, colors, wanted, attempt])

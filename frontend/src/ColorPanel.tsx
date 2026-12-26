@@ -27,11 +27,12 @@ import { currentFinish } from './sequenceFinishForm'
 import { addPart, changePart, followed, followProblem, heldAt, isWindow, newPart, partTitle, placedLayers, regionOf, setNumbers, usesPerson, withoutGaps } from './sequenceColorMask'
 import type { FollowReport } from './sequenceColorMask'
 import { FACE, useColorAuto } from './useColorAuto'
+import { refusalOf } from './sequenceColorWords'
 import { useColorLibrary } from './useColorLibrary'
 import { useSegmentWork } from './useSegmentWork'
 import { useSequenceScreen } from './useSequenceScreen'
 import { ADJUST, addLayer, adjustGroups, asConversion, changeLayer, colorOperation, convertGrade, convertRefusal, copyRefusal, copyTargets, cutFinish, emptyGrade, freshIds, gradeText, gradeToSave,
-  hasConversions, hasEffects, isConversion, isOn, layerId, putEffect, layerTitle, lengthOf, newLayer, oldColors, pictureAt, refusalOf, sequenceGrade, setValue, shiftGrade, STRENGTH, typeName, ungrouped, usesOldColors, written } from './sequenceColor'
+  hasConversions, hasEffects, isConversion, isOn, layerId, putEffect, layerTitle, lengthOf, newLayer, oldColors, pictureAt, sequenceGrade, setValue, shiftGrade, STRENGTH, typeName, ungrouped, usesOldColors, written } from './sequenceColor'
 import type { ColorCapabilities, ColorEffect, ColorLayer, Grade } from './sequenceColor'
 
 type Props = {
@@ -301,7 +302,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
       if (operations.length > most) throw new Error(`O lote ainda aceita ${most} ${most === 1 ? 'operação' : 'operações'}, e aqui são ${operations.length}. Aplique o que já está nele, ou mude menos trechos de uma vez.`)
       if (action === 'stage') { onStage(operations); return }
       const reason = await onSave(operations)
-      setError(reason)
+      setError(reason && reasonOf(new Error(reason), grade))
       if (!reason) { setCopies([]); setConvertAll(false); setHistory(now => record(now, panelText({ own: grade, others: {} }))) }
     } catch (reason) { setError(reasonOf(reason)) }
     setBusy(false)
@@ -335,7 +336,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
       })
       setDropNote(`Temperatura ${written(temperature)} e matiz ${written(tint)}.`)
       setDropping(false)
-    } catch (reason) { if (!controller.signal.aborted) setDropNote(reasonOf(reason)) }
+    } catch (reason) { if (!controller.signal.aborted) setDropNote(reasonOf(reason, grade)) }
   }
 
   const under = whole ? current?.settings.grade ?? null : null

@@ -1,6 +1,7 @@
 import { request, RequestError, requestResponse } from './projectMedia'
 import type { ColorLayer, Grade } from './sequenceColor'
 import type { ColorProposal, Task } from './sequenceColorAuto'
+import { reasonIn } from './sequenceColorWords'
 import { readTables } from './sequenceColorLive'
 import type { ColorSteps, ColorTable } from './sequenceColorLive'
 
@@ -63,8 +64,8 @@ export const propose = (path: string, revisionId: string, task: Task, body: obje
 export const readExportEstimate = (path: string, revisionId: string, signal: AbortSignal) =>
   request<{ frames: number; seconds: number; grainBytes: number; grainMostBytes: number }>(`${path}/revisions/${revisionId}/export-estimate`, { signal })
 
-/** Why a request failed, in words. */
-export const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+/** Why a request failed, in the words of the screen. `grades`: the colours it was about, whose layers the server may name. */
+export const reasonOf = reasonIn
 
 // ---- What the computer keeps for every project ----
 

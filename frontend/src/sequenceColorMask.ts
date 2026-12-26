@@ -212,6 +212,7 @@ export const followed = (part: MaskPart, { keys, values, unseen }: MaskPart): Ma
 }
 /** `skin`: asked from the form of the skin, where there is no window in the hand. */
 export function followProblem({ reason, message }: FollowReport, skin = false): string {
+  if (reason === 'too-many-losses') return `O rosto some e volta vezes demais neste trecho para uma janela só. ${skin ? 'Volte às camadas e divida o trecho, ou escolha «Na pessoa inteira».' : 'Divida o trecho e siga o rosto em cada parte, ou mova a janela à mão com quadros-chave.'}`
   if (skin && (reason === 'more-than-one' || reason === 'no-face')) return `${reason === 'no-face' ? 'O programa não achou o rosto sozinho.' : 'Há mais de um rosto neste trecho.'} Volte às camadas, ponha uma janela redonda no rosto certo, siga o rosto dela e depois escolha essa janela aqui.`
   return { 'more-than-one': 'Há mais de um rosto neste trecho. Vá ao primeiro quadro, ponha a janela no rosto certo e use «Seguir o rosto desta janela».',
     'no-face': 'O rosto aparece em menos de um terço do trecho. Ponha a janela nele e use «Seguir o rosto desta janela», ou mova a janela à mão com quadros-chave.',

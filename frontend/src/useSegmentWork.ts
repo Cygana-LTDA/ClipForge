@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { request } from './projectMedia'
 import { reasonOf } from './sequenceColorApi'
+import { inWords } from './sequenceColorWords'
 import { jsonPost, reviewIsActive, reviewStatusText } from './sequenceReviewApi'
 import type { ReviewJob } from './sequenceReviewApi'
 
@@ -73,6 +74,6 @@ export function useSegmentWork(path: string, revisionId: string) {
       return null
     } finally { if (running.current === now) { running.current = null; setWork(null) } }
   }
-  return { work, failure, run, cancel, fail: (mode: WorkMode, text: string) => setFailure(text ? { mode, text } : null) }
+  return { work, failure, run, cancel, fail: (mode: WorkMode, text: string) => setFailure(text ? { mode, text: inWords(text) } : null) }
 }
 export type SegmentWork = ReturnType<typeof useSegmentWork>

@@ -1,5 +1,5 @@
 import type { Operation, SequenceDocument } from './sequenceAssembly'
-import { clamp, gradeText, isTouched } from './sequenceColor.ts'
+import { clamp, gradeText, isTouched, layerTitle } from './sequenceColor.ts'
 import type { ColorLayer, Grade } from './sequenceColor'
 import type { MaskPart } from './sequenceColorMask'
 
@@ -70,19 +70,21 @@ export const MOST_PAIRS = 8
 
 /** The colour as it is now, saved or not. Without layers it says that there is none, which is not the same as leaving it out. */
 const sent = (grade: Grade): Grade => ({ ...grade, layers: grade.layers.filter(isTouched) })
+/** As it goes to be measured: the notes of the answer call a layer by its name or, without one, by its id, which nobody sees in the panel. */
+const named = (grade: Grade): Grade => { const { layers, ...rest } = sent(grade); return { ...rest, layers: layers.map(layer => (layer.name ? layer : { ...layer, name: layerTitle(layer).slice(0, 60).trim() })) } }
 const given = (marks: Marks = {}) => ({ ...(marks.neutral && { neutral: marks.neutral }), ...(marks.skin && { skin: marks.skin }) })
 
 export type Shot = { segmentId: string; grade: Grade }
-export const autoBody = ({ segmentId, grade }: Shot, marks?: Marks) => ({ segments: [{ segmentId, grade: sent(grade), ...given(marks) }] })
+export const autoBody = ({ segmentId, grade }: Shot, marks?: Marks) => ({ segments: [{ segmentId, grade: named(grade), ...given(marks) }] })
 /** A shot of another project goes by its saved version, whose colour the server reads there. `notLog`: the person said that a recording which looks like Log is not. */
 type AwayShot = { segmentId: string; projectId: string; revisionId: string; notLog?: boolean }
-const from = (shot: Shot | AwayShot) => ('grade' in shot ? { segmentId: shot.segmentId, grade: sent(shot.grade) }
+const from = (shot: Shot | AwayShot) => ('grade' in shot ? { segmentId: shot.segmentId, grade: named(shot.grade) }
   : { projectId: shot.projectId, revisionId: shot.revisionId, segmentId: shot.segmentId, ...(shot.notLog && { notLog: true }) })
 export const matchBody = (reference: Shot | AwayShot, { segmentId, grade }: Shot, regions: readonly Pair[]) =>
-  ({ reference: from(reference), segments: [{ segmentId, grade: sent(grade), ...(regions.length > 0 && { regions }) }] })
+  ({ reference: from(reference), segments: [{ segmentId, grade: named(grade), ...(regions.length > 0 && { regions }) }] })
 /** `face`: the window that keeps the change on a face. Without one it goes to the person, cut out of the background. */
 export const skinBody = ({ segmentId, grade }: Shot, marks: Marks, reference?: (Shot | AwayShot) & { skin: Region }, face?: MaskPart) =>
-  ({ segmentId, grade: sent(grade), ...given(marks), ...(face ? { person: false, face } : { person: true }), ...(reference && { reference: { ...from(reference), skin: reference.skin } }) })
+  ({ segmentId, grade: named(grade), ...given(marks), ...(face ? { person: false, face } : { person: true }), ...(reference && { reference: { ...from(reference), skin: reference.skin } }) })
 
 /** Why a segment cannot be measured, or null. The three old controls and the layers do not go together. */
 export function measureRefusal(document: SequenceDocument, segmentId: string, old: boolean): string | null {
@@ -102,7 +104,9 @@ export function adopt(mine: Grade, { grade, layers }: Pick<ColorProposal, 'grade
   return { ...mine, layers: grade.layers.map(layer => {
     const own = mine.layers.find(({ id }) => id === layer.id)
     if (own && !fresh.has(layer.id)) return own
-    const { enabled: _, strength: __, name = own?.name ?? layerNames[layer.id], ...rest } = layer
+    // The name in the answer is the title that went with the request, and not one that somebody gave.
+    const { enabled: _, strength: __, name: ___, ...rest } = layer
+    const name = own?.name ?? layerNames[layer.id]
     return { ...rest, ...(name && { name }) }
   }) }
 }

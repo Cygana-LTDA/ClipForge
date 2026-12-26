@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as color from '../src/sequenceColor.ts'
+import { refusalOf } from '../src/sequenceColorWords.ts'
 import type { ColorCapabilities, ColorCurveSpec, ColorLayerType, ColorPoint, Grade } from '../src/sequenceColor.ts'
 import { addPoint, colorCurve, dropPoint, movePoint } from '../src/sequenceColorCurve.ts'
 import { draftFirst, latestOnly, readTables, tableKeeper } from '../src/sequenceColorLive.ts'
@@ -365,11 +366,11 @@ test('only a conversion loses what belongs to a style', () => {
 
 test('a refusal of the server is about a layer by its name, and says what to do in the words of the panel', () => {
   const of = grade({ id: 'a', type: 'sepia', input: 'base' }, { ...technical, name: 'Da câmera' }, { id: 'b', type: 'adjust', name: 'Pele: fim', input: 'base' })
-  const two = color.refusalOf('Cor, camada b: com máscara, só cabe uma imagem de base, e a LUT técnica fabricante faz outra depois de uma camada que já leu a primeira. Ponha a LUT técnica antes dessas camadas, ou use input previous em uma delas.', of)
+  const two = refusalOf('Cor, camada b: com máscara, só cabe uma imagem de base, e a LUT técnica fabricante faz outra depois de uma camada que já leu a primeira. Ponha a LUT técnica antes dessas camadas, ou use input previous em uma delas.', of)
   assert.equal(two.layer?.id, 'b')
   assert.match(two.text, /^«Pele: fim» e uma camada mais acima .* a LUT técnica «Da câmera» fica entre as duas/)
-  assert.match(color.refusalOf('Cor, camada b: depois de uma camada com máscara, input base só aceita blend normal.', of).text, /«Pele: fim» só pode ler a imagem original com o modo de mistura normal/)
-  assert.deepEqual(color.refusalOf('Cor, camada Pele: fim: exposure: fora da faixa.', of), { layer: of.layers[2], text: '«Pele: fim»: exposure: fora da faixa.' })
-  assert.equal(color.refusalOf('Cor, camada b: com o halo ligado, input base não funciona.', of).halation, true)
-  assert.deepEqual(color.refusalOf('A gravação sumiu.', of), { text: 'A gravação sumiu.' })
+  assert.match(refusalOf('Cor, camada b: depois de uma camada com máscara, input base só aceita blend normal.', of).text, /«Pele: fim» só pode ler a imagem original com o modo de mistura normal/)
+  assert.deepEqual(refusalOf('Cor, camada Pele: fim: exposure: fora da faixa.', of), { layer: of.layers[2], text: '«Pele: fim»: «Exposição (Exposure)»: fora da faixa.' })
+  assert.equal(refusalOf('Cor, camada b: com o halo ligado, input base não funciona.', of).halation, true)
+  assert.deepEqual(refusalOf('A gravação sumiu.', of), { text: 'A gravação sumiu.' })
 })

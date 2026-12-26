@@ -367,24 +367,6 @@ export function asConversion(layer: ColorLayer, known: ColorCapabilities): { lay
   return { layer: put(rest, 'keys', without(layer.keys, STRENGTH)), left }
 }
 
-/** A refusal of the server in the words of the panel, with the layer that it is about. The server calls a layer by its name or by its id, and speaks of the fields of the document. */
-export function refusalOf(refusal: string, grade: Grade): { layer?: ColorLayer; halation?: boolean; text: string } {
-  const start = (word?: string) => `Cor, camada ${word}: `
-  const layer = grade.layers.find(({ id, name }) => refusal.startsWith(start(id)) || (name && refusal.startsWith(start(name))))
-  if (!layer) return { text: refusal }
-  const title = `«${layerTitle(layer)}»`
-  const said = refusal.slice(start(refusal.startsWith(start(layer.id)) ? layer.id : layer.name).length)
-  const untick = 'desmarque «Ler a imagem original», em «Nome, força e mistura»'
-  if (said.startsWith('com o halo ligado')) return { layer, halation: true, text: `Com o halo ligado, ${title} não pode ler a imagem original depois de uma correção, porque a imagem original não tem o halo. Nessa camada, ${untick}, ou desligue o halo.` }
-  if (/^(LUT técnica é uma conversão|uma LUT técnica converte)/.test(said)) return { layer, text: `${title} é uma LUT técnica: converte a imagem toda, por inteiro. Não aceita modo de mistura, «Ler a imagem original», máscara nem força.` }
-  const table = /só cabe uma imagem de base, e a LUT técnica (\S+) faz outra/.exec(said)?.[1]
-  if (table) {
-    const lut = grade.layers.find(({ id }) => id === table)
-    return { layer, text: `${title} e uma camada mais acima leem imagens originais diferentes, porque a LUT técnica ${lut ? `«${layerTitle(lut)}»` : ''} fica entre as duas. Com máscara, só cabe uma. Suba a LUT para antes delas, ou ${untick}, em uma das duas.` }
-  }
-  if (/^depois de uma camada com máscara, input base/.test(said)) return { layer, text: `Depois de uma camada com máscara, ${title} só pode ler a imagem original com o modo de mistura normal e a força parada. Suba essa camada para antes da que tem máscara, ou ${untick}.` }
-  return { layer, text: `${title}: ${said}` }
-}
 export const setEnabled = (layer: ColorLayer, on: boolean): ColorLayer => put(layer, 'enabled', on ? undefined : false)
 
 export const setGrids = (layer: ColorLayer, grids: Record<string, number[][]>, specs: Record<string, ColorGridSpec>): ColorLayer => {

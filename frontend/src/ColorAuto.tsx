@@ -8,6 +8,7 @@ import type { Conversion, Found, Marks, Pair, Task } from './sequenceColorAuto'
 import { ADJUST, changeLayer, controlName, curveChoices, layerTitle, written } from './sequenceColor'
 import type { ColorCapabilities, ColorLayer, Grade } from './sequenceColor'
 import { usesPerson } from './sequenceColorMask'
+import { inWords } from './sequenceColorWords'
 import { FACE, PERSON, hasOther } from './useColorAuto'
 import type { ColorAutoState, MarkPane, Place } from './useColorAuto'
 import { timeOf } from './useSegmentWork'
@@ -231,7 +232,7 @@ function Answer({ auto, known, segments, item, alone, onConvert, onCamera, uncut
         <p className="color-note">{reason} {confidenceText(confidence)}.{values[name] && (layer.values?.[name] ?? values[name].default) !== value && ` Você mudou: a proposta era ${written(value)}.`}</p></li>)}</ul>
     })}
     {/* Always: what could not be decided and what was assumed. The server also speaks to who has no screen, and here the reading is a button. */}
-    {notes.length > 0 && <ul className="color-notices" aria-label="O que você precisa saber">{notes.map(note => <li key={note}>{note.replace('Peça a revisão person-mask do trecho antes de ver o quadro', 'Recorte a pessoa antes de ver a imagem')}</li>)}</ul>}
+    {notes.length > 0 && <ul className="color-notices" aria-label="O que você precisa saber">{notes.map(note => <li key={note}>{inWords(note)}</li>)}</ul>}
     {(difference || regions.length > 0) && <Compared regions={regions} difference={difference} proposed={Boolean(grade)} changed={changed} />}
   </div>
 }
