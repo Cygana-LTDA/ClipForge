@@ -36,6 +36,13 @@ test('the request carries the colour that is on the screen, without the layer th
   assert.deepEqual(skinBody(shot, { skin }, { segmentId: 'b', grade: grade(mine), skin }), { segmentId: 'a', grade: grade(), skin, person: true, reference: { segmentId: 'b', grade: grade(mine), skin } })
 })
 
+test('the layers go with the title they have in the panel, so that the notes never say an id, and it does not become their name', () => {
+  const unnamed: ColorLayer = { id: 'correcao', type: 'adjust', values: { exposure: 1 } }
+  assert.equal(autoBody({ segmentId: 'a', grade: grade(unnamed) }).segments[0].grade.layers[0].name, 'Correção')
+  const back = adopt(grade(unnamed, { ...auto, id: 'propria' }), answer({ layers: [{ layer: { ...auto, id: 'propria', name: 'Propria' }, controls: [] }], grade: grade({ ...unnamed, name: 'Correção' }, { ...auto, id: 'propria', name: 'Propria' }) }))!
+  assert.deepEqual(back.layers.map(({ name }) => name), [undefined, undefined])
+})
+
 test('the skin changes in the person cut out or in the window that was chosen, and never in both without being asked', () => {
   const skin = { frame: 3, x: 0, y: 0, width: .1, height: .1 }
   const face = { id: 'rosto', type: 'ellipse', values: { x: .4 } }

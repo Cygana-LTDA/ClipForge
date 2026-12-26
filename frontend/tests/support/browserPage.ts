@@ -17,7 +17,7 @@ type Answer = { result?: { value?: unknown }; exceptionDetails?: { exception?: {
  * A page with one component, in a real browser, driven by real keys and a real mouse: what the browser itself does with Esc and with the focus is
  * exactly what no imitation of the page knows. `entry` is a module of tests/pages, built as the app is.
  */
-export async function openPage(entry: string, { width = 1366, height = 768 } = {}) {
+export async function openPage(entry: string, { width = 1366, height = 768, lang = 'pt-BR' } = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'clipforge-page-'))
   const root = fileURLToPath(new URL('../..', import.meta.url))
   const built = await build({
@@ -31,7 +31,7 @@ export async function openPage(entry: string, { width = 1366, height = 768 } = {
   writeFileSync(join(folder, 'page.css'), css)
   writeFileSync(join(folder, 'page.html'), '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><link rel="stylesheet" href="page.css"><div id="root"></div><script src="page.js"></script></html>')
 
-  const child = spawn(browser, ['--headless', '--remote-debugging-port=0', `--user-data-dir=${join(folder, 'profile')}`, `--window-size=${width},${height}`, '--lang=pt-BR',
+  const child = spawn(browser, ['--headless', '--remote-debugging-port=0', `--user-data-dir=${join(folder, 'profile')}`, `--window-size=${width},${height}`, `--lang=${lang}`,
     '--disable-gpu', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   const gone = new Promise<void>(resolve => child.once('exit', () => resolve()))
   let text = ''
@@ -92,12 +92,31 @@ export async function openPage(entry: string, { width = 1366, height = 768 } = {
     await mouse('mouseReleased', x, y)
     await settle()
   }
-  const middle = (selector: string) => evaluate<{ x: number; y: number }>(`(() => { const all = ${selector}
-    all.scrollIntoView({ block: 'nearest' }); const { left, top, width, height } = all.getBoundingClientRect(); return { x: left + width / 2, y: top + height / 2 } })()`)
+  /** Where an element is, once it stops there: an answer that arrives puts lines above it, and the click would fall on what took its place. */
+  const middle = (selector: string) => evaluate<{ x: number; y: number }>(`new Promise((done, fail) => { let last = ''
+    const look = () => { try { const all = ${selector}
+      all.scrollIntoView({ block: 'nearest' }); const { left, top, width, height } = all.getBoundingClientRect(); const now = [left, top, width, height].join()
+      if (now === last) done({ x: left + width / 2, y: top + height / 2 }); else { last = now; requestAnimationFrame(look) } } catch (error) { fail(error) } }; look() })`)
   return {
     evaluate, settle, until, key, drag, middle,
     /** `element`: an expression of the page that gives an element. */
-    async click(element: string) { await drag([await middle(element)]) },
+    async click(element: string) {
+      const { x, y } = await middle(element)
+      await mouse('mouseMoved', x, y)
+      await mouse('mousePressed', x, y, true)
+      await mouse('mouseReleased', x, y)
+      await settle()
+    },
+    /** As fingers do it, one key at a time: what a field refuses, or does at each letter, is part of the test. */
+    write: async (words: string) => {
+      for (const letter of words) for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: letter, ...(type === 'keyDown' && { text: letter }) })
+      await settle()
+    },
+    /** Another size for the window, or none for the one it opened with. */
+    resize: async (size?: { width: number; height: number }) => {
+      await (size ? send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 1, mobile: false }) : send('Emulation.clearDeviceMetricsOverride'))
+      await settle()
+    },
     type: async (words: string) => { await send('Input.insertText', { text: words }); await settle() },
     async open(query = '') {
       await send('Page.navigate', { url: `${pathToFileURL(join(folder, 'page.html')).href}${query}` })

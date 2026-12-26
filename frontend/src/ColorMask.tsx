@@ -7,7 +7,7 @@ import { addPart, asLayer, changePart, combineNames, dropKeys, fromLayer, gapRea
 import type { MaskCapabilities, MaskKind, MaskPart } from './sequenceColorMask'
 import { STRENGTH } from './sequenceColor'
 import type { ColorLayer } from './sequenceColor'
-import { timeOf } from './useSegmentWork'
+import { followTime } from './useSegmentWork'
 import type { SegmentWork } from './useSegmentWork'
 
 type Props = {
@@ -53,7 +53,7 @@ export default function ColorMask(props: Props) {
     {!mask ? <>
       <p className="color-note">Escolha uma parte da imagem, e o resto fica como está.</p>
       <ul className="color-choices">{offered.map(type => <li key={type}><button type="button" onClick={() => add(type)}>{maskNames[type]?.name ?? type}{maskNames[type] && ` (${maskNames[type].english})`}<small>{maskNames[type]?.about}</small></button></li>)}
-        {known.types.ellipse && <li><button type="button" disabled={Boolean(props.work.work)} onClick={() => onFollow(false)}>Rosto, seguido sozinho (Face Tracking)<small>Acha o rosto e faz a janela andar com ele. Leva {timeOf('mask-follow', props.length)}, mais a espera na fila.</small></button></li>}</ul>
+        {known.types.ellipse && <li><button type="button" disabled={Boolean(props.work.work)} onClick={() => onFollow(false)}>Rosto, seguido sozinho (Face Tracking)<small>Acha o rosto e faz a janela andar com ele. Leva {followTime(props.length)}, mais a espera na fila.</small></button></li>}</ul>
       <ColorWork mode="mask-follow" work={props.work} />
     </> : <>
       <div className="color-row">
@@ -97,7 +97,7 @@ function Part({ part, kind, title, first, layer, known, clock, change, offset, l
         : `Na imagem, arraste a janela ou use as setas do teclado nas alças.${kind.points ? ' Delete tira o ponto escolhido.' : ''}`}</p>
       {part.type === 'ellipse' && <>
         <div className="color-row"><button type="button" className="secondary" disabled={busy} onClick={() => onFollow(true)}>Seguir o rosto desta janela</button></div>
-        <p className="color-note">Ponha a janela no rosto antes. Ela segue o rosto <strong>deste quadro até o fim do trecho</strong>. Leva {timeOf('mask-follow', length - (clock - offset))}, mais a espera na fila. Confira depois em alguns quadros: algo que passa na frente do rosto pode desviar a janela.</p>
+        <p className="color-note">Ponha a janela no rosto antes. Ela segue o rosto <strong>deste quadro até o fim do trecho</strong>. Leva {followTime(length - (clock - offset))}, mais a espera na fila. Confira depois em alguns quadros: algo que passa na frente do rosto pode desviar a janela.</p>
         <ColorWork mode="mask-follow" work={work} />
       </>}
       <WindowKeys part={part} kind={kind} editing={editing} put={put} clock={clock} offset={offset} length={length} onGo={onGo} title={title} />
@@ -108,7 +108,7 @@ function Part({ part, kind, title, first, layer, known, clock, change, offset, l
       {!part.values && <p className="color-note">Sem apontar uma cor, a faixa pega todas.</p>}
     </>}
     {part.type === 'person' && (work.work?.mode === 'person-mask' || uncut ? <div className="color-card">
-      <p><strong>Falta recortar a pessoa neste trecho.</strong> Até lá, esta camada não aparece na prévia. Leva {timeOf('person-mask', length)}, mais a espera na fila, e é uma vez só: depois fica guardado.</p>
+      <p><strong>Falta recortar a pessoa neste trecho.</strong> Até lá, esta camada não aparece na prévia. Leva {work.personTime}, mais a espera na fila, e é uma vez só: depois fica guardado.</p>
       <ColorWork mode="person-mask" work={work} />
       {work.work?.mode !== 'person-mask' && <div className="color-row"><button type="button" className="primary" disabled={busy} onClick={onCut}>Recortar a pessoa</button></div>}
     </div> : <p className="color-note">Pega todas as pessoas que aparecem, sem separar uma da outra.</p>)}

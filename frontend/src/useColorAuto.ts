@@ -113,9 +113,10 @@ export function useColorAuto({ path, revisionId, segmentId, order, gradeOf, wind
         try { answer = await propose(path, revisionId, task, body, controller.signal) } catch (reason) {
           // A request that the server refuses is about this segment. Without a server there is nothing more to ask.
           if (controller.signal.aborted || !isRefusal(reason)) throw reason
-          answer = { segmentId: id, status: 'failed', problem: reasonOf(reason), layers: [], grade: null, confidence: 0, notes: [], regions: [] }
+          answer = { segmentId: id, status: 'failed', problem: reasonOf(reason, shot.grade), layers: [], grade: null, confidence: 0, notes: [], regions: [] }
         }
         if (controller.signal.aborted) return
+        if (answer.problem) answer = { ...answer, problem: reasonOf(new Error(answer.problem), shot.grade) }
         made.push(foundOn(answer, shot.grade, from?.grade))
       }
       setFound(made)

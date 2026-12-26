@@ -331,6 +331,28 @@ public sealed class AutoColorTests
         Assert.Contains(warm.Notes, note => note.Contains("mesma pessoa"));
     }
 
+    [Theory]
+    [InlineData(.028, 28)]
+    [InlineData(.035, 24)]
+    [InlineData(.05, 14)]
+    [InlineData(.09, 12)]
+    public void NoColourInTheMaskOfPaleSkinTurnsMoreThanTheSkinMay(double chroma, double hue)
+    {
+        // Pale skin with rosier cheeks: the curve hardly touches the first and turns the second whole.
+        static Rgb Colour(double light, double chroma, double hue) => GradeSpaces.Encode(GradeSpaces.FromOklab(new(light, chroma * Math.Cos(hue * Math.PI / 180), chroma * Math.Sin(hue * Math.PI / 180))));
+        var proposal = SkinCorrection.Propose(Measure(Scene([Colour(.78, chroma, hue), Colour(.8, chroma, hue), Colour(.76, chroma * 1.1, hue)])));
+        Assert.True(proposal.HasShift);
+        var layer = Compile(proposal.ToLayer("pele"));
+        foreach (var times in new[] { .5, 1, 1.5, 2.2 })
+        {
+            var (from, to) = (Lab(Colour(.78, chroma * times, hue)), Lab(layer(Colour(.78, chroma * times, hue))));
+            var turned = Math.Abs(Math.Atan2(from.A * to.B - from.B * to.A, from.A * to.A + from.B * to.B)) * 180 / Math.PI;
+            Assert.True(turned <= 10.5, $"{times}: {turned}, {JsonSerializer.Serialize(proposal)}");
+        }
+        // A number that is shown has to do something that can be seen.
+        Assert.True(proposal.HueShift == 0 || Math.Abs(proposal.After.Hue - proposal.Corrected.Hue) >= 1.5, JsonSerializer.Serialize(proposal));
+    }
+
     [Fact]
     public void TheWhiteComesBeforeTheSkinAndColouredLightIsNotGuessed()
     {

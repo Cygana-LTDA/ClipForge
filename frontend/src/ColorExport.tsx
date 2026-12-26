@@ -45,7 +45,7 @@ export default function ColorExport({ path, grade, clock, frame, sizes, name, di
       // The browser reads the address after the click.
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
       setNote({ text: `${name}.cube foi para a pasta de downloads do navegador.`, bad: false })
-    } catch (reason) { setNote({ text: reasonOf(reason), bad: true }) }
+    } catch (reason) { setNote({ text: reasonOf(reason, grade), bad: true }) }
     setBusy(false)
   }
   return <section className="color-shelf" aria-label="Exportar a cor">

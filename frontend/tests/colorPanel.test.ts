@@ -33,6 +33,25 @@ test('Esc asks before it throws changes away, as many times as it is pressed', {
   }
 })
 
+test('nothing changes while the version is being saved, because the panel closes with it', { skip }, async () => {
+  await openPanel(adjust, '&saving')
+  await page.click(named('Exposição'))
+  await page.key('ArrowUp')
+  const before = await value('Exposição')
+  await page.click(button('Gravar nova versão'))
+  await page.until('window.endSave')
+  await page.click(named('Exposição'))
+  await page.key('ArrowUp')
+  assert.equal(await value('Exposição'), before)
+  // Refused, the panel is as it was and can be used again.
+  await page.evaluate('window.endSave("A sequência mudou em outra janela.")')
+  await page.until('document.querySelector(".color-error")')
+  await page.click(named('Exposição'))
+  await page.key('ArrowUp')
+  await page.key('ArrowUp')
+  assert.notEqual(await value('Exposição'), before)
+})
+
 test('a drag in the mesh is one step to undo, also from a point that was not the chosen one', { skip }, async () => {
   await openPanel({ version: 1, mathVersion: 1, layers: [{ id: 'malha', type: 'color-warper' }] })
   const middle = await page.middle('document.querySelector(".color-mesh-box")')
@@ -56,6 +75,37 @@ test('Ctrl+Z brings back the point of a curve that Delete took away, and the key
   assert.equal(await page.evaluate(`${panel}.contains(document.activeElement) && document.activeElement !== ${panel}`), true)
   await page.key('z', { ctrl: true })
   assert.equal(await page.evaluate(`${named('Ponto 2 de 3')} !== undefined`), true)
+})
+
+test('a comma is the decimal point also in a browser in English, which would swallow it', { skip }, async () => {
+  const english = await openPage('colorPanel.tsx', { lang: 'en-US' })
+  try {
+    await english.open(`?grade=${encodeURIComponent(JSON.stringify(adjust))}`)
+    await english.click(named('Abrir a cor do trecho 1'))
+    const field = named('Exposição (Exposure), valor')
+    await english.until(field)
+    await english.evaluate(`${field}.focus(), ${field}.select()`)
+    await english.write('-0,5')
+    assert.equal(await english.evaluate(`${field}.value`), '-0.5')
+  } finally { await english.close() }
+})
+
+test('the frame of a key is the one that was written, and not the one of each digit on the way', { skip }, async () => {
+  const moving = (frames: number[]) => ({ ...adjust, layers: [{ id: 'a', type: 'adjust', keys: { exposure: frames.map((frame, index) => ({ frame, value: index, curve: 'linear' })) } }] })
+  await openPanel(moving([0, 30, 60]))
+  const field = 'document.querySelectorAll(".color-key input")[4]'
+  await page.evaluate(`${field}.focus(), ${field}.select()`)
+  await page.write('15')
+  await page.key('Enter')
+  const frames = () => page.evaluate<string[]>('[...document.querySelectorAll(".color-key")].map(item => item.querySelectorAll("input")[0].value + ":" + item.querySelectorAll("input")[1].value)')
+  assert.deepEqual(await frames(), ['0:0', '15:2', '30:1'])
+  // One step to undo, and a frame past the end stops at the last one of the segment.
+  await page.click(button('Desfazer'))
+  assert.equal(await page.evaluate(undo), true)
+  await page.evaluate(`${field}.focus(), ${field}.select()`)
+  await page.write('500')
+  await page.click(named('Exposição'))
+  assert.equal((await frames())[2], '89:2')
 })
 
 test('a click on the drawing makes a point that Delete takes away', { skip }, async () => {
@@ -213,6 +263,25 @@ test('cancelling a reading, by the button or by Esc, ends the request and leaves
     await page.until(`window.stopped === ${index + 1} && ${button('Medir e propor')}`)
   }
   assert.deepEqual(await page.evaluate(`[${panel}.open, window.questions, document.querySelector('.color-answer')]`), [true, 0, null])
+})
+
+test('a proposal that was not accepted, or a face being followed, is not left behind without a question', { skip }, async () => {
+  await openPanel(adjust)
+  await page.click(named('Exposição'))
+  await page.key('ArrowUp')
+  await page.click(button('Corrigir (Auto Color)'))
+  await page.click(button('Medir e propor'))
+  await answered()
+  for (const [index, words] of ['Gravar nova versão', 'Adicionar ao lote', 'Fechar'].entries()) {
+    await page.click(`document.querySelector('.color-actions').children[${2 - index}]`)
+    assert.deepEqual(await page.evaluate(`[window.questions, window.saved.length, ${panel}?.open]`), [index + 1, 0, true], words)
+  }
+  await openPanel(masked({ id: 'j', type: 'ellipse' }), '&stuck')
+  await page.until('document.querySelector(".color-window")')
+  await page.click(button('Seguir o rosto desta janela'))
+  await page.until('window.asked.some(item => item.url.endsWith("/reviews"))')
+  await page.click(button('Fechar'))
+  assert.deepEqual(await page.evaluate(`[window.questions, ${panel}?.open]`), [1, true])
 })
 
 test('the marks of a match are made with the keyboard, on the two segments, and go in the request', { skip }, async () => {
@@ -469,6 +538,68 @@ test('the dropper of a range reads the picture and puts the colour that was poin
   assert.deepEqual((await savedMask()).parts, [{ id: 'faixa-de-cor', type: 'range', values: { hueStart: 100, hueEnd: 140 } }])
 })
 
+test('a dropper that was given up changes nothing when its answer arrives', { skip }, async () => {
+  await openPanel(adjust, '&picking')
+  await openMask()
+  await page.click(choice('Faixa de cor'))
+  await page.until('document.querySelector(".color-picture[data-dropping] .drag-handle")')
+  await page.click(button('Usar o ponto marcado'))
+  await page.until('window.endPick')
+  await page.key('Escape')
+  await page.evaluate('window.endPick()')
+  await page.settle()
+  assert.deepEqual((await savedMask()).parts, [{ id: 'faixa-de-cor', type: 'range' }])
+})
+
+test('in motion the panel says what it leaves out, and a dropper waits for the still picture', { skip }, async () => {
+  await openPanel({ ...adjust, halation: { enabled: true } }, '&video')
+  await page.until('document.querySelector(".color-missing")')
+  await page.click(button('Ver em movimento'))
+  await page.until(`${button('Pausar')} && document.querySelector('.color-time output').textContent.startsWith('30 ')`)
+  assert.match(await page.evaluate<string>('document.querySelector(".color-missing")?.textContent ?? ""'), /Em movimento, .* não mostra o halo/)
+  await page.click(button('Conta-gotas do branco'))
+  await page.until('window.endPicture && document.querySelector(".color-picture[data-dropping] .drag-handle")')
+  // What is in the hand is still the picture of before it played.
+  const asked = () => page.evaluate<number>('window.asked.filter(({ url }) => url.includes("/color/white")).length')
+  await page.click(button('Usar o ponto marcado'))
+  await page.settle()
+  assert.equal(await asked(), 0)
+  await page.evaluate('window.endPicture()')
+  await page.until('window.asked.some(({ url }) => url.includes("/color/white"))')
+})
+
+test('the border of a range of colour is also said to be approximate', { skip }, async () => {
+  await openPanel(masked({ id: 'f', type: 'range', values: { hueStart: 20, hueEnd: 80 } }))
+  await page.until('document.querySelector(".color-status").textContent === "Prévia ao vivo"')
+  assert.match(await page.evaluate<string>('document.querySelector(".color-missing")?.textContent ?? ""'), /A borda da máscara é aproximada/)
+})
+
+test('in a narrow window the frame of the segment can still be chosen', { skip }, async () => {
+  await openPanel()
+  try {
+    for (const width of [400, 640]) {
+      await page.resize({ width, height: 800 })
+      const slider = await page.evaluate<number>('document.querySelector(".color-time input").getBoundingClientRect().width')
+      assert.ok(slider >= 150, `${width}: ${slider}`)
+    }
+  } finally { await page.resize() }
+})
+
+test('a panel that closed gives the graphics card back', { skip }, async () => {
+  await page.open('')
+  await page.evaluate(`(() => {
+    window.cards = new Set()
+    const made = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (...asked) { const context = made.apply(this, asked); if (asked[0] === 'webgl2' && context) window.cards.add(context); return context }
+  })()`)
+  for (let time = 1; time <= 2; time++) {
+    await page.click(named('Abrir a cor do trecho 1'))
+    await page.until(`window.cards.size === ${time} && document.querySelector('.color-status').textContent === 'Prévia ao vivo'`)
+    await page.key('Escape')
+    await page.until(`!${panel} && [...window.cards].every(card => card.isContextLost())`)
+  }
+})
+
 test('a followed window says where the face was not seen, goes there, and comes back in one step', { skip }, async () => {
   await openPanel(masked({ id: 'j', type: 'ellipse', combine: 'add', values: { x: .3, feather: .3 } }))
   await page.until('document.querySelector(".color-window")')
@@ -484,6 +615,20 @@ test('a followed window says where the face was not seen, goes there, and comes 
   assert.deepEqual([part.id, part.values, part.keys!.x.length, part.unseen!.length], ['j', { feather: .3 }, 2, 1])
   await page.click(button('Desfazer'))
   assert.equal(await page.evaluate(`${named('Mover: Janela redonda')}.getAttribute('aria-valuenow')`), '30')
+})
+
+test('a window made while the face was being looked for stays, and the one of the face enters beside it', { skip }, async () => {
+  await openPanel(adjust, '&stuck')
+  await openMask()
+  await page.click(choice('Rosto, seguido sozinho'))
+  await page.until('window.asked.some(item => item.url.endsWith("/reviews"))')
+  await page.click(choice('Janela redonda'))
+  await page.key('Escape')
+  await page.evaluate('window.worked = true')
+  await page.until('document.querySelectorAll(".color-parts li").length === 2')
+  const { parts } = await savedMask()
+  assert.equal(new Set(parts.map(({ id }) => id)).size, 2)
+  assert.deepEqual(parts.map(({ keys }) => Boolean(keys)), [false, true])
 })
 
 test('a reading that waits can be cancelled, and one without an answer says what to do', { skip }, async () => {

@@ -3,8 +3,10 @@ import { test } from 'node:test'
 import { applyStyle, gradeText, shiftGrade, styleOf } from '../src/sequenceColor.ts'
 import type { ColorCapabilities, ColorLayer, Grade } from '../src/sequenceColor.ts'
 import { lastOnes, stepsOf } from '../src/sequenceColorLive.ts'
-import { addPart, changePart, drawn, dropKeys, followed, heldAt, invertMask, isOfOneFrame, isPlaced, keyFrames, maskAsk, movePoint, needsServer, newPart, outlineOf, placedLayers, regionOf, removePart, setNumbers, sized,
+import { addPart, changePart, drawn, dropKeys, followed, heldAt, invertMask, isOfOneFrame, isPlaced, keyFrames, maskAsk, movePoint, needsServer, newPart, outlineOf, personBlocks, personTime, placedLayers, regionOf, removePart, setNumbers, sized,
   splitSide, tableGrade, togglePath, turned, withoutPerson } from '../src/sequenceColorMask.ts'
+import { videoClock } from '../src/sequenceFinishForm.ts'
+import type { SequenceDocument, VideoFinish } from '../src/sequenceAssembly.ts'
 import type { ColorMask, MaskKind, MaskPart } from '../src/sequenceColorMask.ts'
 
 const spec = (min: number, max: number, standard: number, unit = 'fraction') => ({ default: standard, min, max, unit })
@@ -16,6 +18,12 @@ const size = { width: 1000, height: 500 }
 const layer = (mask?: ColorMask, more: Partial<ColorLayer> = {}): ColorLayer => ({ id: 'a', type: 'adjust', ...more, ...(mask && { mask }) })
 const grade = (...layers: ColorLayer[]): Grade => ({ version: 1, mathVersion: 1, layers })
 const near = (actual: Record<string, number>, wanted: Record<string, number>) => { for (const [name, value] of Object.entries(wanted)) assert.ok(Math.abs(actual[name] - value) < 1e-6, `${name}: ${actual[name]} e não ${value}`) }
+
+test('a window that moves keeps the segment on the clock of its keys when only the framing changes', () => {
+  const settings = { grade: grade(layer({ parts: [{ id: 'j', type: 'ellipse', keys: { x: [{ frame: 40, value: .2, curve: 'linear' }, { frame: 130, value: .6, curve: 'linear' }] } }] })) } as VideoFinish
+  assert.deepEqual(videoClock({ settings, offset: 40 }, 60), { extent: 131, colourMoves: true })
+  assert.deepEqual(videoClock({ settings: { grade: grade(layer({ parts: [{ id: 'j', type: 'ellipse' }] })) } as VideoFinish, offset: 40 }, 60), { extent: 100, colourMoves: false })
+})
 
 test('the parts join in order, the first one begins the mask, and without parts there is no mask', () => {
   const one = addPart(layer(), newPart('ellipse', undefined))
@@ -107,6 +115,15 @@ test('the tables of an answer become steps, and a mask that is not there leaves 
   assert.deepEqual([first.tables.map(({ size }) => size), first.keeps, second.tables.map(({ size }) => size), second.keeps, second.fromBase, second.mask, second.strength], [[2], false, [3, 4], true, true, mask, .5])
   assert.deepEqual(stepsOf(tables, new Map([['a', null]]))[1], { tables: [], keeps: true })
   assert.equal(stepsOf([tables[1]], new Map()).length, 1)
+})
+
+test('the time to cut a person out counts the frames of the recording and the blocks it is read in', () => {
+  const stream = { index: 0, kind: 'video', timeBase: { numerator: 1, denominator: 1000 }, sampleRate: null }
+  const cuts = (...ranges: [number, number][]) => personBlocks({ source: { streams: [stream] }, tracks: [{ id: 'v', kind: 'video', unit: 'frame',
+    items: ranges.map(([from, to], i) => ({ id: `i${i}`, segmentId: 'a', start: 0, end: 1, text: null, source: { streamIndex: 0, startPts: from * 1000, endPts: to * 1000 } })) }] } as unknown as SequenceDocument, 'a')
+  // Three seconds over a border are two blocks, and so is what begins right after one: the second before is cut out too.
+  assert.deepEqual([cuts([2, 9]), cuts([8, 11]), cuts([10.5, 12]), cuts([0, 10]), cuts([2, 5], [6, 9]), cuts([2, 9], [31, 35])], [1, 2, 1 + 1, 1, 1, 2])
+  assert.deepEqual([personTime(1, 30), personTime(1, 60), personTime(3, 30), personTime(2, 60), personTime(1)], ['de 25 a 60 segundos', 'de 1 a 2 minutos', 'de 1 a 3 minutos', 'de 2 a 4 minutos', 'de 1 a 2 minutos'])
 })
 
 test('the last masks are kept, and the oldest one goes first', async () => {

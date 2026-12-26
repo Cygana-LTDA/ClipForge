@@ -6,7 +6,7 @@ import type { ScopePicture } from './ColorScopes'
 import { API, isRefusal, request } from './projectMedia'
 import { both, fetchPicture, fetchTables, isUncut, reasonOf } from './sequenceColorApi'
 import { draftFirst, lastOnes, latestOnly, stepsOf, tableKeeper } from './sequenceColorLive'
-import { isOfOneFrame, maskAsk, needsServer, placedLayers, tableGrade, usesPerson, withoutPerson } from './sequenceColorMask'
+import { isOfOneFrame, maskAsk, needsServer, tableGrade, usesPerson, withoutPerson } from './sequenceColorMask'
 import type { Size } from './sequenceColorMask'
 import { ColorStage, TooManyTextures } from './sequenceColorStage'
 import type { StageMask, StageStep, StageTable } from './sequenceColorStage'
@@ -157,7 +157,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
         try { stage.current?.setPicture(image, image.width, image.height) } catch (reason) { setPlain((reason as Error).message) }
         draw()
       },
-      failed: error => { setFailure((error as Error).message) },
+      failed: error => { setFailure(reasonOf(error)) },
     }, 4000)
     pictures.current = live
     return () => { live.cancel(); bitmap.current?.close(); bitmap.current = null }
@@ -212,7 +212,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
         return { tables: tables.flatMap(part => stepsOf(part, masks)), effects: tables.flat().flatMap(({ effects = [] }) => effects), draft, hidden, uncut: waiting.length > 0 }
       } catch (error) {
         // Not the colour that the hand is changing: there is no control here to blame.
-        if (which !== now.current.editing && isRefusal(error)) throw new Error(`${which === 'segment' ? 'A cor deste trecho' : 'A cor da sequência inteira'} não pôde ser feita. ${(error as Error).message}`, { cause: error })
+        if (which !== now.current.editing && isRefusal(error)) throw new Error(`${which === 'segment' ? 'A cor deste trecho' : 'A cor da sequência inteira'} não pôde ser feita. ${reasonOf(error, colour)}`, { cause: error })
         throw error
       }
     }
@@ -281,7 +281,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
         setDrawn({ before: shown[0], after: shown[1] })
       },
       // The table says why a colour was refused; here only the picture is missing.
-      failed: error => { if (!isRefusal(error)) setFailure((error as Error).message) },
+      failed: error => { if (!isRefusal(error)) setFailure(reasonOf(error)) },
     }, 8000)
     servers.current = live
     return () => { live.cancel(); servers.current = null; shown.forEach(url => URL.revokeObjectURL(url)); setDrawn({ before: '', after: '' }) }
@@ -322,7 +322,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
       // The person went on to another segment meanwhile: its picture stays where it is.
       if (now.current.segment !== segment.id) return
       setPlaying(true)
-    } catch (reason) { if (!signal.aborted) setJobFailure((reason as Error).message) } finally { if (polling.current === controller) { setJob(''); polling.current = null } }
+    } catch (reason) { if (!signal.aborted) setJobFailure(reasonOf(reason)) } finally { if (polling.current === controller) { setJob(''); polling.current = null } }
   }
   useEffect(() => {
     const player = video.current
@@ -352,7 +352,16 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
     } else void prepare()
   }
 
+  /** Where the dropper was pointed before the still picture of this frame arrived: until then the hand holds the one of another, as after the video played. */
+  const pointed = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    const at = dropping ? pointed.current : null
+    if (at && shown !== picture) return
+    pointed.current = null
+    if (at) void drop(at)
+  })
   async function drop(at: { x: number; y: number }) {
+    if (shown !== picture) { pointed.current = at; return }
     let image: ImageBitmap | OffscreenCanvas | null = bitmap.current
     // The colour of the sequence receives the picture that the one of the segment left, and the point is read from there.
     if (editing === 'sequence' && grade !== null && image) image = await underSequence(image.width, image.height)
@@ -379,9 +388,13 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
 
   // Without the card the pictures of the server already have the halation.
   const missing = fromServer ? left.filter(name => name === 'grain') : left
-  const joined = useMemo(() => grade !== null && placedLayers(JSON.parse(grade) as Grade).some(isOn), [grade])
-  // The border of a mask is only near the one of the video where the browser mixes the layers by itself.
+  const joined = useMemo(() => grade !== null && (JSON.parse(grade) as Grade).layers.some(layer => layer.mask && isOn(layer)), [grade])
+  // The border of a mask, of a window or of a colour, is only near the one of the video where the browser mixes the layers by itself: up to 12 levels of 255 in a range.
   const near = joined && !fromServer
+  const names = missing.map(name => ({ halation: 'o halo', grain: 'o grão' })[name]).join(' nem ')
+  // A video cannot wait for the server to draw each frame.
+  const moving = [crowded ? 'a imagem não acompanha a cor, porque são muitas camadas com máscara para a placa de vídeo' : '', names && `a prévia não mostra ${names}`,
+    hidden.length ? `${hidden.map(name => `«${name}»`).join(' e ')} não ${hidden.length === 1 ? 'aparece: a máscara dela muda' : 'aparecem: a máscara delas muda'} a cada quadro` : ''].filter(Boolean)
   const finishing = wantsVideo && (missing.length > 0 || near) && !playing && !dropping
 
   const slider = timeline ?? { length, at: frame, onGo: onFrame }
@@ -410,9 +423,9 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
       </>}
       <p className="color-status" role="status" data-long={Boolean(plain) || (!playing && (crowded || indirect !== null)) || undefined}>{status}</p>
       {(missing.length > 0 || near) && !dropping && !playing && <div className="color-missing">
-        <p>{finishing ? 'Este é o quadro como sai no vídeo, com o recorte. Textos e gráficos são os da última versão gravada.' : missing.length === 0 ? 'A borda da máscara é aproximada nesta prévia.' : `Esta prévia não mostra ${missing.map(name => ({ halation: 'o halo', grain: 'o grão' })[name]).join(' nem ')}.`}</p>
+        <p>{finishing ? 'Este é o quadro como sai no vídeo, com o recorte. Textos e gráficos são os da última versão gravada.' : missing.length === 0 ? 'A borda da máscara é aproximada nesta prévia.' : `Esta prévia não mostra ${names}.`}</p>
         <button type="button" className="mini-button" aria-pressed={wantsVideo} onClick={() => { setPlaying(false); setWantsVideo(!wantsVideo) }}>{finishing ? 'Voltar à prévia ao vivo' : 'Ver como sai no vídeo'}</button></div>}
-      {!dropping && hidden.length > 0 && playing && <p className="color-missing">Em movimento, {hidden.map(name => `«${name}»`).join(' e ')} não {hidden.length === 1 ? 'aparece: a máscara dela muda' : 'aparecem: a máscara delas muda'} a cada quadro. Pause para ver.</p>}
+      {moving.length > 0 && playing && <p className="color-missing">Em movimento, {moving.join('; ')}. Pause para ver.</p>}
       {!dropping && layerWithPerson && !finishing && <p className="color-missing">«{layerTitle(layerWithPerson)}» ainda não aparece: falta recortar a pessoa.</p>}
     </div>
     <div className="color-stage">
@@ -475,7 +488,7 @@ function MaskPicture({ colour, layer, frame, clock, renewed, read }: { colour: s
         target.getContext('2d')!.drawImage(image as ImageBitmap, 0, 0)
         setState({ of, failure: '' })
       },
-      failed: (error, { of }) => setState({ of, failure: isUncut(error) ? 'Falta recortar a pessoa para ver esta máscara.' : reasonOf(error) }),
+      failed: (error, { of, colour }) => setState({ of, failure: isUncut(error) ? 'Falta recortar a pessoa para ver esta máscara.' : reasonOf(error, JSON.parse(colour) as Grade) }),
     }, 8000)
     asking.current = live
     return () => live.cancel()
@@ -499,7 +512,8 @@ function FinishedFrame({ url, colors }: { url: string; colors: string }) {
     const controller = new AbortController()
     const wait = setTimeout(() => {
       fetchPicture(url, controller.signal, colors).then(blob => { setFailure(''); setShown({ picture: URL.createObjectURL(blob), of: wanted }) },
-        (reason: unknown) => { if (!controller.signal.aborted) setFailure(isUncut(reason) ? 'Falta recortar a pessoa. Abra a máscara da camada e use «Recortar a pessoa».' : reasonOf(reason).replace(/^\w+: ./, start => start.slice(-1).toUpperCase())) })
+        (reason: unknown) => { if (!controller.signal.aborted) setFailure(isUncut(reason) ? 'Falta recortar a pessoa. Abra a máscara da camada e use «Recortar a pessoa».' 
+          : reasonOf(reason, ...Object.values(JSON.parse(colors) as Record<string, Grade | null>))) })
     }, 350)
     return () => { clearTimeout(wait); controller.abort() }
   }, [url, colors, wanted, attempt])

@@ -298,6 +298,9 @@ details.color-card { display: block; }
   .color-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 46%) minmax(0, 1fr); }
   .color-preview { grid-template-rows: auto minmax(0, 1fr) auto; padding-block: .375rem; }
   .color-scopes { display: none; }
+  /* The frame goes to a line of its own when it does not fit beside the button and the number. */
+  .color-time { flex-wrap: wrap; justify-content: space-between; row-gap: .25rem; }
+  .color-time label { order: 1; flex: 1 1 18rem; }
   .color-marker { overflow: auto; grid-template-rows: auto minmax(18rem, 1fr) auto; }
   .color-marker > footer { grid-template-columns: minmax(0, 1fr); }
   .color-side-panel { border-inline-start: 0; border-block-start: 1px solid var(--workspace-line); }
