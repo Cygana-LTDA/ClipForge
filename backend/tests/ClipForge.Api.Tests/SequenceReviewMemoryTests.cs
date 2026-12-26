@@ -45,6 +45,42 @@ public sealed class SequenceReviewMemoryTests
         Assert.Equal(SequenceReviewMemory.MiB(Sequence(cuts, false, grade: Grade(false)), Asked("frame", 1, 0), width, height, codec), SequenceReviewMemory.MiB(graded, Asked("frame", 1, 0), width, height, codec));
     }
 
+    /// <summary>The same with a mask of each kind, 26/12/2026: one cut and six in 1080p, and one in 4K.</summary>
+    [Theory]
+    [InlineData("window", 455, 1428, 866)]
+    [InlineData("moving", 575, 2084, 1344)]
+    [InlineData("range", 755, 3253, 1264)]
+    [InlineData("person", 582, 2039, 1352)]
+    [InlineData("skin", 918, 4079, 1868)]
+    public void The_mask_of_a_layer_is_covered_too(string mask, double one, double six, double large)
+    {
+        foreach (var (cuts, height, measured) in new[] { (1, 1080, one), (6, 1080, six), (1, 2160, large) })
+        {
+            var masked = SequenceReviewMemory.MiB(Sequence(cuts, false, grade: Masked(mask)), Asked("export", cuts * 20), height * 16 / 9, height, "h264")!.Value;
+            // The network that cuts the person out takes its own memory first.
+            var least = mask is "person" or "skin" ? 2714 : 0;
+            Assert.InRange(masked, Math.Max(measured * 1.02, least), Math.Max(measured * 1.35, least));
+        }
+        double Seconds(GradeDocument grade) => SequenceReviewEstimate.Seconds(Asked("export", 80), Sequence(4, false, grade: grade));
+        Assert.True(Seconds(Masked(mask)) > Seconds(Grade(false)));
+        // A range with nothing to clean is in the table of the layer.
+        Assert.Equal(Seconds(Grade(false)), Seconds(Grade(false) is var plain ? plain with { Layers = [plain.Layers[0] with { Mask = new([new("faixa", "range")]) }] } : plain));
+        Assert.Equal(2714, SequenceReviewMemory.MiB(Sequence(1, false), Asked(SequenceMaskReview.PersonMode, 20), 1920, 1080, "h264"));
+    }
+
+    private static GradeDocument Masked(string mask)
+    {
+        var moving = new GradeMaskPart("janela", "ellipse", Keys: new Dictionary<string, FinishKey[]> { ["x"] = [new(0, .3), new(19, .7)] });
+        var range = new GradeMaskPart("faixa", "range", Values: new Dictionary<string, double> { ["hueStart"] = 20, ["hueEnd"] = 80, ["clean"] = 30, ["blur"] = .002 });
+        var person = new GradeMaskPart("pessoa", "person");
+        GradeMaskPart[] parts = mask switch
+        {
+            "window" => [moving with { Keys = null }], "moving" => [moving], "range" => [range], "person" => [person],
+            _ => [range, person with { Combine = "intersect" }, moving with { Combine = "intersect" }]
+        };
+        return Grade(false) is var grade ? grade with { Layers = [grade.Layers[0] with { Mask = new(parts) }] } : grade;
+    }
+
     [Fact]
     public void A_grade_takes_longer_and_the_light_video_of_the_preview_does_not_have_it()
     {

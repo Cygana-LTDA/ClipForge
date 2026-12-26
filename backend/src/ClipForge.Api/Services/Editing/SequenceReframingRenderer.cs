@@ -21,9 +21,7 @@ public sealed partial class SequenceReviewRenderer
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "reframing");
         if (manual) return new("", directory, "explicit-source-region-v1", true);
-        var configured = configuration?["Worker:PythonExecutable"] ?? "python";
-        var python = Path.IsPathFullyQualified(configured) || configured == "python" ? configured :
-            Path.GetFullPath(configured, Path.GetFullPath(Path.Combine(environment?.ContentRootPath ?? ".", "../../..")));
+        var python = Python(configuration, environment);
         if (DetectorFiles.Any(file => !File.Exists(Path.Combine(directory, file))))
             return new(python, directory, "detector-scripts-unavailable", false);
         var hashes = new List<string>();

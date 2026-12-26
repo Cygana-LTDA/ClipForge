@@ -22,6 +22,12 @@ internal static class SequenceReviewMemory
     private const double MovingGradeMiB = 12, MovingGradeMiBPerMegapixel = 42, DrawnMovingGradeMiBPerMegapixel = 30;
     // A conversion of HDR or Log has 129 points a side, and each segment opens its own copy (25 MiB more than the one of 65, measured alone).
     private const double ConversionMiB = 26;
+    // Masks (26/12/2026, 1 and 6 cuts in 1080p and 1 in 4K): each masked layer divides the picture and joins it again; what has a picture for every frame waits beside it;
+    // and the blur that cleans a range works in floats at the size it reads.
+    private const double MaskedMiBPerMegapixel = 49, FollowingMaskMiBPerMegapixel = 51, RangeMiBPerMegapixel = 12, CleanedRangeMiBPerMegapixel = 120;
+    /// <summary>The network that cuts the person out, in a turn of its own before FFmpeg: the row «matte» of job-resources.json, measured with the same program.</summary>
+    private const double PersonMiB = 2714;
+    internal const double PersonCpuPercent = 89;
     // The light video of the colour preview: one input and one small encoder (167, 248 and 352 MiB in 1080p, 4K and 4K with 10 bits).
     private const double ColorSourceMiB = 140;
     private const double GraphicMiB = 30;                                   // always at the size of the screen
@@ -33,7 +39,8 @@ internal static class SequenceReviewMemory
     /// <summary>Null when the mode does not draw this way or the size of the original is not known: the row of the kind stands.</summary>
     internal static double? MiB(SequenceDocument document, SequenceReviewSpec spec, int width, int height, string codec)
     {
-        if (width <= 0 || height <= 0 || spec.Mode is not ("frame" or "board" or "comparison" or "segment" or "export" or "qc" or SequenceColorPreview.SourceMode)) return null;
+        if (width <= 0 || height <= 0 || spec.Mode is not ("frame" or "board" or "comparison" or "segment" or "export" or "qc" or SequenceColorPreview.SourceMode or SequenceMaskReview.PersonMode)) return null;
+        if (spec.Mode == SequenceMaskReview.PersonMode) return PersonMiB;
         var megapixels = width * (double)height / 1e6 * (codec == "h264" ? 1 : DeepPicture);
         // The light video of the colour preview reads one segment and draws nothing of the composition.
         if (spec.Mode == SequenceColorPreview.SourceMode) return Math.Ceiling(Slack * (ColorSourceMiB + PictureMiBPerMegapixel * megapixels) / 10) * 10;
@@ -42,8 +49,10 @@ internal static class SequenceReviewMemory
         var windows = spec.Frames.Count > 0 ? spec.Frames.Select(frame => (From: frame, To: frame + 1))
             : pieces ? SequenceReviewRenderer.Windows(spec, SequenceReviewRenderer.UsualPieceFrames).Select(piece => (From: piece.StartFrame, To: piece.EndFrame))
             : [(From: spec.StartFrame, To: spec.EndFrame)];
-        var most = windows.Max(window => Window(document, window.From, window.To, megapixels, width * (double)height / 1e6));
-        return Math.Ceiling(Slack * (pieces ? Math.Max(most, Sound(document)) : most) / 10) * 10;
+        var most = windows.Max(window => Window(document, window.From, window.To, megapixels, width, height));
+        var drawing = Math.Ceiling(Slack * (pieces ? Math.Max(most, Sound(document)) : most) / 10) * 10;
+        // The blocks may be ready, and only the job knows: asking for less would let two of these in where one fits.
+        return SequenceGrades.Of(document).Any(GradeMasks.NeedsPerson) ? Math.Max(drawing, PersonMiB) : drawing;
     }
 
     /// <summary>The sound of an export in pieces goes out apart, with many more cuts open than a piece of picture has. Each one reads the
@@ -51,8 +60,9 @@ internal static class SequenceReviewMemory
     private static double Sound(SequenceDocument document) => SoundMiB + Math.Min(document.Segments.Count, SequenceReviewRenderer.UsualSoundCuts) *
         SoundMiBPerCutAndSecond * document.Source.DurationMicroseconds / 1e6;
 
-    private static double Window(SequenceDocument document, long from, long to, double megapixels, double pixels)
+    private static double Window(SequenceDocument document, long from, long to, double megapixels, int width, int height)
     {
+        var pixels = width * (double)height / 1e6;
         var finishes = document.Assembly?.Segments.ToDictionary(segment => segment.Input.Id, segment => segment.VideoFinish?.Settings);
         var still = PictureMiB + PictureMiBPerMegapixel * megapixels;
         var segments = document.Segments.Where(segment => segment.StartFrame < to && segment.EndFrame > from).ToArray();
@@ -76,9 +86,20 @@ internal static class SequenceReviewMemory
         double Graded(SequenceSegment segment, long first, long end)
         {
             var grades = Grades(segment);
-            return grades.Length == 0 ? 0 : ConversionMiB * grades.Count(grade => GradeStages.Size(grade) == GradeTable.MaxSize) +
+            return grades.Length == 0 ? 0 : grades.Sum(grade => Masks(grade, end - first > 1)) + ConversionMiB * grades.Count(grade => GradeStages.Size(grade) == GradeTable.MaxSize) +
                 (Animated(segment, first, end) ? grades.Count(Grading.IsAnimated) * (MovingGradeMiB + MovingGradeMiBPerMegapixel * pixels) : GradedMiBPerMegapixel * pixels);
         }
+
+        double Masks(GradeDocument grade, bool many) => GradeSteps.Placed(grade).Sum(layer =>
+        {
+            var parts = layer.Mask!.Parts.Where(part => part.Strength != 0).ToArray();
+            var following = many ? (parts.Any(part => part.Keys is not null) ? 1 : 0) + (GradeMasks.UsesPerson(layer.Mask) ? 1 : 0) : 0;
+            return (MaskedMiBPerMegapixel + FollowingMaskMiBPerMegapixel * following) * pixels + parts.Where(part => part.Type == GradeMasks.Range).Sum(part =>
+            {
+                var divide = MaskRange.Finishing(part, width, height).Divide;
+                return RangeMiBPerMegapixel * pixels + CleanedRangeMiBPerMegapixel * pixels / (divide * divide);
+            });
+        });
     }
 
     private static bool Moves(VideoFinish? finish) =>

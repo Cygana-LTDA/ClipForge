@@ -25,12 +25,18 @@ internal static class SequenceReviewEstimate
     private const double GradeTableS = 0.02;
     /// <summary>What FFmpeg takes to read the table of a conversion, 58 MB of text, in each segment that has one.</summary>
     private const double ConversionS = 0.7;
+    // Desktop, 26/12/2026, 90 frames in 1080p and in 4K: what each masked layer adds to a frame, and a range that is cleaned or softened.
+    private const double MaskedFrameS = 0.012;
+    private const double RangeFrameS = 0.02;
+    /// <summary>The network over one frame of the recording, with 30 a second. One of 60 takes twice as long.</summary>
+    private const double PersonFrameS = 0.1;
 
     /// <param name="document">Null, as when it cannot be read, takes a sequence without a grade.</param>
     internal static double Seconds(SequenceReviewSpec spec, SequenceDocument? document = null)
     {
         if (spec.Frames.Count > 0) return StartS + spec.Frames.Count * ImageS;
         var frames = Math.Max(0, spec.EndFrame - spec.StartFrame);
+        if (spec.Mode == SequenceMaskReview.PersonMode) return StartS + frames * PersonFrameS;
         if (SoundOnly(spec.Mode)) return StartS + frames * SoundFrameS;
         // The light video of the colour preview has no colour: the browser puts it.
         if (document is null || spec.Mode == SequenceColorPreview.SourceMode || !SequenceGrades.Acts(document)) return StartS + frames * PictureFrameS;
@@ -39,7 +45,12 @@ internal static class SequenceReviewEstimate
         var grades = document.Assembly!.Segments.SelectMany(segment => new[] { segment.VideoFinish?.Settings.Grade, document.Assembly.Grade }
             .OfType<GradeDocument>().Where(SequenceGrades.Acts).Select(grade => (Grade: grade, Frames: Drawn(segment)))).ToArray();
         return StartS + frames * PictureFrameS * GradedTimes + grades.Where(entry => Grading.IsAnimated(entry.Grade)).Sum(entry => entry.Frames) * GradeTableS +
-            grades.Count(entry => entry.Frames > 0 && SequenceGrades.Converts(entry.Grade)) * ConversionS;
+            grades.Count(entry => entry.Frames > 0 && SequenceGrades.Converts(entry.Grade)) * ConversionS +
+            // The cut-out is counted as if it still had to be made: whether it is ready is not in the document.
+            grades.Sum(entry => entry.Frames * (Masks(entry.Grade) + (GradeMasks.NeedsPerson(entry.Grade) ? PersonFrameS : 0)));
+
+        static double Masks(GradeDocument grade) => GradeSteps.Placed(grade)
+            .Sum(layer => MaskedFrameS + (layer.Mask!.Parts.Any(part => part.Type == GradeMasks.Range && part.Strength != 0) ? RangeFrameS : 0));
     }
 
     /// <summary>Everything the user looks at or listens to while editing: images and a stretch of at most

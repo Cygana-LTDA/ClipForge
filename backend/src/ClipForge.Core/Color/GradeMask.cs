@@ -82,7 +82,8 @@ public static class GradeMasks
     public static bool IsColour(GradeMask mask) => mask.Parts.All(part => part.Type == Range && Number(part, "clean") == 0 && Number(part, "blur") == 0);
 
     /// <summary>True when somebody has to cut the person out of the recording before this is drawn.</summary>
-    public static bool NeedsPerson(GradeDocument? grade) => grade?.Layers.Any(layer => layer.Enabled && layer.Mask?.Parts.Any(part => part.Type == Person && part.Strength != 0) == true) == true;
+    public static bool NeedsPerson(GradeDocument? grade) => grade?.Layers.Any(layer => layer.Mask is { } mask && UsesPerson(mask) && Grading.Acts(layer, grade.MathVersion)) == true;
+    public static bool UsesPerson(GradeMask mask) => mask.Parts.Any(part => part.Type == Person && part.Strength != 0);
 
     /// <exception cref="ArgumentException">With the reason in Portuguese. Nothing is corrected.</exception>
     internal static void Validate(GradeMask mask, long extent)
@@ -145,7 +146,7 @@ public static class GradeMasks
     }
 
     /// <summary>The mask of one frame of the clock of the keys, with no keys.</summary>
-    internal static GradeMask At(GradeMask mask, double frame) => mask.Parts.All(part => part.Keys is null) ? mask
+    public static GradeMask At(GradeMask mask, double frame) => mask.Parts.All(part => part.Keys is null) ? mask
         : mask with { Parts = [.. mask.Parts.Select(part => part.Keys is { } keys ? At(part, keys, frame) : part)] };
 
     private static GradeMaskPart At(GradeMaskPart part, IReadOnlyDictionary<string, FinishKey[]> keys, double frame)

@@ -40,10 +40,14 @@ internal static class SequenceColorPreview
     /// floats, little endian, red, green and blue of each point, red changing fastest. Their sizes are in <see cref="TableSizeHeader"/>, between commas.
     /// Nearly always there is one, and its size is also the cube root of a twelfth of the bytes.</summary>
     /// <param name="reread">The picture on the screen was read as BT.601 and the render reads BT.709: the first table takes one to the other.</param>
+    /// <returns>When some mask needs a picture, the tables of each of <see cref="Steps"/>, one after the other.</returns>
     internal static (int[] Sizes, byte[] Values) Tables(GradeDocument grade, long clock, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct, bool reread = false)
     {
         if (clock < 0) throw new ArgumentException("frame: informe o quadro do relógio da animação, a partir de 0.");
-        var stages = SequenceGrades.Stages(grade, luts, ct);
+        var steps = GradeSteps.HasPlaces(grade) ? GradeSteps.Of(grade).Steps : null;
+        // The other matrix is put right in the first table, and a mask in the first step would mix it with a picture that was not.
+        if (reread && steps is [{ Mixes: true }, ..]) throw new ArgumentException("A gravação está em Log e a primeira camada tem máscara. Ponha a conversão (log) antes dela, ou use a imagem do quadro.");
+        var stages = steps?.SelectMany(step => SequenceGrades.Stages(step.Part, luts, ct)).ToArray() ?? SequenceGrades.Stages(grade, luts, ct);
         var values = new byte[stages.Sum(stage => SequenceGrades.TableBytes(stage.Size))];
         var place = 0;
         foreach (var stage in stages)
@@ -56,6 +60,14 @@ internal static class SequenceColorPreview
             place += table.Length;
         }
         return ([.. stages.Select(stage => stage.Size)], values);
+    }
+
+    /// <summary>How the tables of a grade with masks join. Null without one: then they only follow each other.</summary>
+    internal static ColorSteps? Steps(GradeDocument grade, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct)
+    {
+        if (!GradeSteps.HasPlaces(grade)) return null;
+        var plan = GradeSteps.Of(grade);
+        return new(plan.Base, [.. plan.Steps.Select(step => new ColorStep(SequenceGrades.Stages(step.Part, luts, ct).Count, step.FromBase, step.Mask is null ? null : step.LayerId, step.Strength))]);
     }
 
     /// <summary>The item of the original that a segment shows at a frame of the sequence.</summary>
@@ -112,9 +124,10 @@ public sealed partial class SequenceReviewService
     /// <param name="clock">Of the keys; null takes the one the saved segment has at this frame.</param>
     internal async Task<byte[]> ColorFrameAsync(SequenceDocument document, Guid segmentId, long frame, GradeDocument? grade, long? clock, CancellationToken ct)
     {
-        var (track, item, segment) = SequenceColorPreview.Find(document, segmentId, frame);
-        if (clock < 0) throw new ArgumentException("clock: informe o quadro do relógio da animação, a partir de 0.");
-        var now = clock ?? frame - segment.StartFrame + (document.Assembly?.Segments.SingleOrDefault(entry => entry.Input.Id == segmentId)?.VideoFinish?.Offset ?? 0);
+        if (grade is not null && GradeSteps.HasPlaces(grade))
+            return await MaskedAsync(document, segmentId, frame, grade, clock, GradeMasks.NeedsPerson(grade), (plan, spec, at, source, work, token) =>
+                renderer.MaskedFrameAsync(plan, spec, grade, at, source, work, token), ct);
+        var (track, item, now) = Place(document, segmentId, frame, clock);
         var files = grade is null || !SequenceGrades.Acts(grade) ? [] : await TablesAsync(grade, now, ct);
         // Only the original is read, so nothing else of the composition is opened or checked.
         return await ImageAsync(document with { Broll = null, Graphics = null }, (plan, source, work, token) =>

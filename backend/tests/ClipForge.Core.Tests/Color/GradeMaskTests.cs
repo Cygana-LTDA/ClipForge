@@ -231,14 +231,29 @@ public sealed class GradeMaskTests
         Assert.Contains("camada b: esta máscara precisa de uma imagem própria", Assert.Throws<ArgumentException>(() => Grading.Compile(Grade(Offset("b", -.2, new([Window("ellipse")]))))).Message);
     }
 
-    /// <summary>Until the render draws the picture of a mask, an edit that asks for one is not saved.</summary>
+    /// <summary>A segment takes any mask. The whole sequence takes none: the places are the ones of the recording of each segment.</summary>
     [Fact]
-    public void AnEditTakesOnlyTheMaskThatTheRenderAlreadyDraws()
+    public void ASegmentTakesAMaskAndTheWholeSequenceDoesNot()
     {
-        void Save(GradeMask mask) => SequenceFinishing.Validate(new VideoFinish(Grade: Grade(Offset("a", .1, mask))), 90);
-        Save(new([Window("range", "add", ("hueStart", 0), ("hueEnd", 60))]));
-        Assert.Contains("camada a: esta máscara precisa de uma imagem própria", Assert.Throws<ArgumentException>(() => Save(new([Window("ellipse")]))).Message);
-        Assert.Contains("imagem própria", Assert.Throws<ArgumentException>(() => Save(new([Window("range", "add", ("blur", .01))]))).Message);
+        foreach (var part in new[] { Window("range", "add", ("hueStart", 0), ("hueEnd", 60)), Window("ellipse"), Window("range", "add", ("blur", .01)), Window("person") })
+        {
+            var grade = Grade(Offset("a", .1, new([part])));
+            SequenceFinishing.Validate(new VideoFinish(Grade: grade), 90);
+            Assert.Contains("camada a: máscara é por trecho", Assert.Throws<ArgumentException>(() => SequenceFinishing.ValidateSequence(grade, 90)).Message);
+        }
+        SequenceFinishing.ValidateSequence(Grade(Offset("a", .1)), 90);
+    }
+
+    /// <summary>What enters a layer, where the ranges of its mask are read: also when it is off.</summary>
+    [Fact]
+    public void ALayerReadsWhatComesBeforeItOrOnlyTheConversion()
+    {
+        var log = new GradeLayer("log", "log", Options: new Dictionary<string, string> { ["profile"] = "slog3" });
+        var grade = Grade(log, Offset("a", .1), Offset("b", .1) with { Enabled = false }, Offset("c", .1) with { Input = "base" });
+        string[] Before(string layer) => [.. GradeSteps.Before(grade, layer).Layers.Select(one => one.Id)];
+        Assert.Equal(["log", "a"], Before("b"));
+        Assert.Equal(["log"], Before("c"));
+        Assert.Empty(Before("log"));
     }
 
     /// <summary>One point where the window is worth .5, computed by hand from a picture of (.4, .4, .4).</summary>
@@ -321,9 +336,14 @@ public sealed class GradeMaskTests
         // Waits where the face was last seen, and is there again on the first frame that shows it.
         Assert.Equal(X(1090), X(1134));
         Assert.InRange(X(1135), .495, .515);
-        for (var frame = 1010; frame < 1080; frame++) Assert.InRange(X(frame), .3 + (frame - 1000) * .4 / 90 - .012, .3 + (frame - 1000) * .4 / 90 + .02);
+        // Also at the two ends: a face that is already walking is under the window on the first frame.
+        for (var frame = 1000; frame <= 1090; frame++) Assert.InRange(X(frame), .3 + (frame - 1000) * .4 / 90 - .012, .3 + (frame - 1000) * .4 / 90 + .02);
         // The step from one frame to the next never goes back: the trembling of the detector is gone.
         Assert.All(Enumerable.Range(1001, 85), frame => Assert.InRange(X(frame) - X(frame - 1), 0, .008));
+        // Whoever crosses the picture at one speed is followed from the first frame to the last, also where the detector did not look.
+        var crossing = MaskFollow.Plan("rosto", Enumerable.Range(0, 12).Select(index => new FollowObservation(3 + index * 8, .1 + (3 + index * 8) * .008, .3, .2 + (3 + index * 8) * .008, .5)).ToArray(), 95)!;
+        Assert.Null(crossing.Unseen);
+        Assert.All(new[] { 0, 1, 47, 94 }, frame => Assert.InRange(SequenceFinishing.Sample(crossing.Keys!["x"], frame, 0) - (.15 + frame * .008), -.003, .003));
         Assert.Null(MaskFollow.Plan("rosto", observations[..1].Concat(observations[19..26]).ToArray(), 200));
         // A blink of the detector is not a loss.
         Assert.Null(MaskFollow.Plan("rosto", [Seen(0, .5), new(8, 0, 0, 0, 0, "no-face"), Seen(16, .5)], 17)!.Unseen);

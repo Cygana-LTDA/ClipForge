@@ -28,7 +28,10 @@ public static class GradeSteps
     public static bool IsPlaced(GradeLayer layer) => layer.Mask is { } mask && !GradeMasks.IsColour(mask);
 
     /// <summary>True when drawing the grade needs the picture of some mask.</summary>
-    public static bool HasPlaces(GradeDocument? grade, GradeLayerTypes? types = null) => grade?.Layers.Any(layer => IsPlaced(layer) && Grading.Acts(layer, grade.MathVersion, types)) == true;
+    public static bool HasPlaces(GradeDocument? grade, GradeLayerTypes? types = null) => grade is not null && Placed(grade, types).Any();
+
+    /// <summary>The layers whose masks are drawn.</summary>
+    public static IEnumerable<GradeLayer> Placed(GradeDocument grade, GradeLayerTypes? types = null) => grade.Layers.Where(layer => IsPlaced(layer) && Grading.Acts(layer, grade.MathVersion, types));
 
     /// <summary>Every layer on the whole picture: what a file that knows no place, as a <c>.cube</c>, can carry.</summary>
     internal static GradeDocument Everywhere(GradeDocument grade) => HasPlaces(grade)
@@ -94,6 +97,15 @@ public static class GradeSteps
         }
         Close();
         return new(steps, apart ? kept : 0);
+    }
+
+    /// <summary>What makes the picture that enters a layer: the ones before it, or only the conversions when it reads the base. It is where the ranges of its mask are read.</summary>
+    public static GradeDocument Before(GradeDocument grade, string layerId, GradeLayerTypes? types = null)
+    {
+        types ??= GradeLayerTypes.Default;
+        var place = grade.Layers.TakeWhile(layer => layer.Id != layerId).Count();
+        var fromBase = place < grade.Layers.Count && grade.Layers[place].Input == GradeBlend.Base;
+        return grade with { Layers = [.. grade.Layers.Take(place).Where(layer => !fromBase || types.TryGet(layer.Type, out var type) && type.First)] };
     }
 
     /// <summary>The exact colour of one point of a grade without keys, given what each part of a mask that is not a range is worth there. What the render has to match.</summary>

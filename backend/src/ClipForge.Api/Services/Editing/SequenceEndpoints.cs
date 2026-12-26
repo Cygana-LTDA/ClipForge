@@ -70,6 +70,11 @@ public static partial class SequenceEndpoints
                 Results.File(await reviews.ColorFrameAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, frame,
                     SequenceColorPreview.Read(grade), clock, ct), "image/png")))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
+        group.MapPost("/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/mask", (Guid projectId, Guid revisionId, Guid segmentId, long frame, string layer, long? clock,
+            JsonElement grade, SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
+                Results.File(await reviews.MaskFrameAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, frame,
+                    SequenceColorPreview.Read(grade), layer, clock, ct), "image/png")))
+            .WithMetadata(new RequestSizeLimitAttribute(196_608));
         MapSequenceColor(group);
         app.MapColorLibrary();
         group.MapPost("/color/white", (Guid projectId, JsonElement input, SequenceReviewService reviews, CancellationToken ct) => RunAsync(() => reviews.ColorWhiteAsync(projectId, input, ct)))

@@ -123,9 +123,6 @@ public static partial class SequenceFinishing
             if (Colors.Any(name => finish.Keys?.ContainsKey(name) == true))
                 throw new ArgumentException("Use o ajuste de cor (grade) ou brilho, contraste e saturação do trecho, não os dois.");
             Grading.Validate(grade, extent);
-            // Nobody draws the picture of a mask in the render yet, and a saved edit has to be one that renders. Remove when SequenceRenderPlan takes GradeSteps.
-            if (grade.Layers.FirstOrDefault(layer => layer.Enabled && GradeSteps.IsPlaced(layer)) is { } undrawn)
-                throw new ArgumentException($"Cor, camada {undrawn.Id}: {GradeSteps.NotDrawn}");
             RequireStillConversions(grade);
             var moving = MovingGrade(grade, offset, length);
             if (moving > MaxGradeFrames)

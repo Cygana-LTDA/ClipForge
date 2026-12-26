@@ -130,6 +130,10 @@ public sealed partial class SequenceReviewService
         return await Task.Run(() => SequenceColorPreview.Tables(grade, clock, tables, ct, reread), ct);
     }
 
+    /// <summary>How the tables of <see cref="ColorTablesAsync"/> join, for a grade whose masks have a place.</summary>
+    internal async Task<ColorSteps?> ColorStepsAsync(GradeDocument grade, CancellationToken ct) =>
+        GradeSteps.HasPlaces(grade) ? SequenceColorPreview.Steps(grade, await LutsAsync([grade], ct), ct) : null;
+
     private async Task<bool> IsSilentAsync(Guid projectId, CancellationToken ct)
     {
         var path = await SourceAsync(projectId, ct);

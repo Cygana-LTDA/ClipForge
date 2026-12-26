@@ -18,10 +18,13 @@ public static partial class SequenceEndpoints
             RunAsync(() => service.ColorNoticesAsync(projectId, SequenceColorPreview.Read(grade), size, ct))).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
         color.MapPost("/table", (Guid projectId, JsonElement grade, long? frame, HttpResponse response, SequenceReviewService service, CancellationToken ct) => RunResultAsync(async () =>
             {
-                var (sizes, values) = await service.ColorTablesAsync(projectId, SequenceColorPreview.Read(grade), frame ?? 0, ct);
+                var asked = SequenceColorPreview.Read(grade);
+                var (sizes, values) = await service.ColorTablesAsync(projectId, asked, frame ?? 0, ct);
                 response.Headers[SequenceColorPreview.TableSizeHeader] = string.Join(',', sizes.Select(size => size.ToString(CultureInfo.InvariantCulture)));
+                if (await service.ColorStepsAsync(asked, ct) is { } steps) response.Headers[ColorSteps.Header] = JsonSerializer.Serialize(steps, SequenceReviewJson.Options);
                 return Results.Bytes(values, "application/octet-stream");
             })).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
+        color.MapPost("/skin-mask", (SkinMaskRequest skin) => RunAsync(() => Task.FromResult(skin.Mask()))).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
         color.MapPost("/cube", (JsonElement grade, long? frame, int? size, bool? licenseConfirmed, SequenceReviewService service, CancellationToken ct) =>
             RunResultAsync(async () => Results.File(await service.ColorCubeAsync(SequenceColorPreview.Read(grade), frame ?? 0, size, licenseConfirmed == true, ct),
                 "application/octet-stream", "cor.cube"))).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));

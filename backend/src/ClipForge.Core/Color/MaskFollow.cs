@@ -43,7 +43,10 @@ public static class MaskFollow
         }
         Miss(seen[^1].Frame + 1, length);
 
-        var paths = runs.Select(Path).ToArray();
+        // The detector looks at the middle of three frames, so the first and the last frame of a segment are never the ones it looked at.
+        var starts = observations.All(one => one.Frame >= seen[0].Frame) && seen[0].Frame is >= Grid and < 2 * Grid;
+        var ends = observations.All(one => one.Frame <= seen[^1].Frame) && length - 1 - seen[^1].Frame is >= Grid and < 2 * Grid;
+        var paths = runs.Select((run, index) => Path(run, starts && index == 0, ends && index == runs.Count - 1)).ToArray();
         var keys = new Dictionary<string, FinishKey[]>();
         // The same share of the face for every value, and one tolerance for all: what does not fit in the keys is spread, not left at the end.
         for (var tolerance = Tolerance; ; tolerance *= 1.4)
@@ -75,7 +78,8 @@ public static class MaskFollow
 
     private sealed record Track(long[] Frames, double[] X, double[] Y, double[] Width, double[] Height);
 
-    private static Track Path(List<FollowObservation> run)
+    /// <param name="before">The path goes on one step before the first observation, and <paramref name="after"/> one after the last.</param>
+    private static Track Path(List<FollowObservation> run, bool before, bool after)
     {
         var frames = new List<long>();
         for (var frame = run[0].Frame; frame < run[^1].Frame; frame += Grid) frames.Add(frame);
@@ -91,10 +95,33 @@ public static class MaskFollow
                 while (next < run.Count - 1 && run[next].Frame < frames[index]) next++;
                 path[index] = next == 0 ? steady[0] : steady[next - 1] + (steady[next] - steady[next - 1]) * (frames[index] - run[next - 1].Frame) / (run[next].Frame - run[next - 1].Frame);
             }
-            return SequenceFollow.Smooth(frames, path, smoothing);
+            return Steady(frames, path, smoothing, before ? 1 : 0, after ? 1 : 0);
         }
-        return new([.. frames], Smooth(one => one.CentreX, PlaceSmoothing), Smooth(one => one.CentreY, PlaceSmoothing),
+        long[] all = [.. before ? new[] { frames[0] - Grid } : [], .. frames, .. after ? new[] { frames[^1] + Grid } : []];
+        return new(all, Smooth(one => one.CentreX, PlaceSmoothing), Smooth(one => one.CentreY, PlaceSmoothing),
             Smooth(one => (one.Right - one.Left) * Wider, SizeSmoothing), Smooth(one => (one.Bottom - one.Top) * Taller, SizeSmoothing));
+    }
+
+    /// <summary>An average over time that does not hold back at the ends. A camera should start and stop slowly; a window that did so would leave a walking face
+    /// at the first frame, and would wait far from where it was last seen. So the path goes on past each end by the line of its last frames.</summary>
+    private static double[] Steady(IReadOnlyList<long> frames, double[] path, double smoothing, int before, int after)
+    {
+        var beyond = (int)Math.Ceiling(3 * smoothing / Grid);
+        var (first, last) = (Line(frames[0]), Line(frames[^1]));
+        var around = Enumerable.Range(1, beyond).Select(step => step * Grid).ToArray();
+        long[] longer = [.. around.Reverse().Select(away => frames[0] - away), .. frames, .. around.Select(away => frames[^1] + away)];
+        double[] whole = [.. around.Reverse().Select(away => first(-away)), .. path, .. around.Select(away => last(away))];
+        return SequenceFollow.Smooth(longer, whole, smoothing)[(beyond - before)..^(beyond - after)];
+
+        // Least squares, from an end.
+        Func<long, double> Line(long end)
+        {
+            var near = Enumerable.Range(0, path.Length).Where(index => Math.Abs(frames[index] - end) <= 2 * smoothing).ToArray();
+            var (time, value) = (near.Average(index => (double)(frames[index] - end)), near.Average(index => path[index]));
+            var spread = near.Sum(index => (frames[index] - end - time) * (frames[index] - end - time));
+            var slope = spread == 0 ? 0 : near.Sum(index => (frames[index] - end - time) * (path[index] - value)) / spread;
+            return away => value + slope * (away - time);
+        }
     }
 
     /// <summary>The places where a path bends (Ramer–Douglas–Peucker over time).</summary>
