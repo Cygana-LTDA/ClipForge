@@ -10,7 +10,7 @@ namespace ClipForge.Api.Services.Editing;
 
 public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext> factory, AppPaths paths,
     SequenceReviewRenderer renderer, ILogger<SequenceReviewService> logger, SequenceService sequences, IConfiguration configuration,
-    SequenceBrollAssets brollAssets, SequenceGraphicsAssets? graphicsAssets = null, SequenceMusicAssets? musicAssets = null)
+    SequenceBrollAssets brollAssets, SequenceGraphicsAssets? graphicsAssets = null, SequenceMusicAssets? musicAssets = null, ColorLuts? luts = null)
 {
     internal async Task<SequenceReviewJob> ScheduleAsync(Guid projectId, Guid revisionId, SequenceReviewRequest input,
         CancellationToken ct)
@@ -177,7 +177,10 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var fonts = new SequenceFonts();
         var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs, graphicsInputs) { Kept = kept?.Ranges, Music = music };
         if (!pictureless) plan = await renderer.ReadRangeAsync(plan, project.SourcePath, ct, reference?.Document) with
-            { GradeCache = paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "colors")) };
+            {
+                GradeCache = paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "colors")),
+                Luts = await LutsAsync(new[] { document, reference?.Document }.OfType<SequenceDocument>().SelectMany(SequenceGrades.Of), ct)
+            };
         var referencePlan = reference is null ? null : plan with { Document = reference.Document };
         var hasText = document.Tracks.Concat(reference?.Document.Tracks ?? [])
             .Any(t => t.Kind is "captions" or "titles" && t.Items.Count > 0);
@@ -209,6 +212,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         if (music is not null) recipe += SequenceReviewRenderer.MusicRecipe;
         if (plan.FullRange) recipe += SequenceReviewRenderer.FullRangeRecipe;
         if (plan.Color is not null) recipe += SequenceGrades.Recipe;
+        if (plan.ReadsLog || referencePlan is { ReadsLog: true }) recipe += SequenceGrades.LogRecipe;
         var divided = renderer.InPieces(document, spec);
         if (divided) recipe += SequenceReviewRenderer.PiecesRecipe;
         var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?

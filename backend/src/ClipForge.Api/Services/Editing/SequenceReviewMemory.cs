@@ -20,6 +20,8 @@ internal static class SequenceReviewMemory
     // of the original, not the bits it was recorded with. Of those that move, the one being drawn holds a few frames more than the others.
     private const double GradedMiBPerMegapixel = 8.7;
     private const double MovingGradeMiB = 12, MovingGradeMiBPerMegapixel = 42, DrawnMovingGradeMiBPerMegapixel = 30;
+    // A conversion of HDR or Log has 129 points a side, and each segment opens its own copy (25 MiB more than the one of 65, measured alone).
+    private const double ConversionMiB = 26;
     // The light video of the colour preview: one input and one small encoder (167, 248 and 352 MiB in 1080p, 4K and 4K with 10 bits).
     private const double ColorSourceMiB = 140;
     private const double GraphicMiB = 30;                                   // always at the size of the screen
@@ -67,11 +69,16 @@ internal static class SequenceReviewMemory
             .Sum(item => PictureMiB + PictureMiBPerMegapixel * item.Asset.Media.Width * item.Asset.Media.Height / 1e6);
         return BaseMiB + drawn + graded + held + broll + GraphicMiB * (document.Graphics?.Items ?? []).Count(item => item.StartFrame < to && item.EndFrame > from);
 
-        GradeDocument? Grade(SequenceSegment segment) => finishes?.GetValueOrDefault(segment.Id)?.Grade is { } grade && SequenceGrades.Acts(grade) ? grade : null;
+        // The one of the segment and the one of the sequence, which go through the same RGB picture.
+        GradeDocument[] Grades(SequenceSegment segment) => [.. new[] { finishes?.GetValueOrDefault(segment.Id)?.Grade, document.Assembly?.Grade }.OfType<GradeDocument>().Where(SequenceGrades.Acts)];
         // One frame, as in an image or in the one a transition holds, never waits for the next.
-        bool Animated(SequenceSegment segment, long first, long end) => end - first > 1 && Grade(segment) is { } grade && Grading.IsAnimated(grade);
-        double Graded(SequenceSegment segment, long first, long end) => Animated(segment, first, end) ? MovingGradeMiB + MovingGradeMiBPerMegapixel * pixels
-            : Grade(segment) is null ? 0 : GradedMiBPerMegapixel * pixels;
+        bool Animated(SequenceSegment segment, long first, long end) => end - first > 1 && Grades(segment).Any(Grading.IsAnimated);
+        double Graded(SequenceSegment segment, long first, long end)
+        {
+            var grades = Grades(segment);
+            return grades.Length == 0 ? 0 : ConversionMiB * grades.Count(grade => GradeStages.Size(grade) == GradeTable.MaxSize) +
+                (Animated(segment, first, end) ? grades.Count(Grading.IsAnimated) * (MovingGradeMiB + MovingGradeMiBPerMegapixel * pixels) : GradedMiBPerMegapixel * pixels);
+        }
     }
 
     private static bool Moves(VideoFinish? finish) =>
