@@ -145,9 +145,20 @@ public sealed class ColorProgramTests : IDisposable
     public void The_whole_grade_is_the_look_over_the_conversion()
     {
         var (luts, entry) = Swap();
-        var whole = Through(Tables(Grade($"{entry},{Light}"), "--part", "all", "--luts", luts), new(.2, .4, .7));
-        var halves = GradeTable.Bake(Grading.Read(Grade(Light))).Sample(new(.7, .4, .2));
-        Assert.InRange(Math.Abs(whole.R - halves.R) + Math.Abs(whole.G - halves.G) + Math.Abs(whole.B - halves.B), 0, .004);
+        var stage = Assert.Single(Tables(Grade($"{entry},{Light}"), "--part", "all", "--luts", luts).GetProperty("stages").EnumerateArray());
+        var size = stage.GetProperty("size").GetInt32();
+        // At the points of the table the file has the exact colour, so only their lines are read: half of the time of this test was in the others.
+        var rows = File.ReadLines(Path.Combine(folder, stage.GetProperty("file").GetString()!)).Where(line => line.Length > 0 && (char.IsAsciiDigit(line[0]) || line[0] == '-')).ToArray();
+        Assert.Equal(size * size * size, rows.Length);
+        var look = Grading.Compile(Grading.Read(Grade(Light)));
+        foreach (var (red, green, blue) in new[] { (.25, .375, .75), (.5, .5, .5), (.125, .75, .25), (0, 1, .5) })
+        {
+            int At(double value) => (int)Math.Round(value * (size - 1));
+            var whole = rows[(At(blue) * size + At(green)) * size + At(red)].Split(' ').Select(number => double.Parse(number, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            // The conversion swaps red and blue, and the look comes after it.
+            var halves = look(new(blue, green, red));
+            Assert.InRange(Math.Abs(whole[0] - halves.R) + Math.Abs(whole[1] - halves.G) + Math.Abs(whole[2] - halves.B), 0, 1e-5);
+        }
     }
 
     [Fact]
