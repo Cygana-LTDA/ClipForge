@@ -72,6 +72,8 @@ public static partial class SequenceEndpoints
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
         MapSequenceColor(group);
         app.MapColorLibrary();
+        group.MapPost("/color/white", (JsonElement input) => RunResultAsync(() => Task.FromResult(Results.Ok(SequenceColorWhite.Pick(input)))))
+            .WithMetadata(new RequestSizeLimitAttribute(196_608));
         group.MapPost("/operations/preview", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));

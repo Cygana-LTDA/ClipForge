@@ -304,10 +304,35 @@ public sealed class CubeLutTests
     }
 
     [Fact]
+    public void TheFormatOfSonyPointsToSLogWhenTheFileNamesNoCamera()
+    {
+        // The marks of an S-Log3 file of an Alpha 7S III: full range, nothing about the colour and no maker.
+        GradeSource alpha = new(Range: "pc", BitDepth: 10, Brand: "XAVC");
+        Assert.Equal(["s-log3-cine", "s-log3"], GradeSources.Detect(alpha)!.Profiles);
+        Assert.False(GradeSources.LogLayer("in", "s-log3-cine", alpha).Options!.ContainsKey("levels"));
+        Assert.Null(GradeSources.Detect(alpha with { Brand = "mp42" }));
+        Assert.Null(GradeSources.Detect(alpha with { BitDepth = 8 }));
+        Assert.Null(GradeSources.Detect(alpha with { Transfer = "bt709" }));
+    }
+
+    [Fact]
+    public void APeakTooHighForTheRecordingCostsLittle()
+    {
+        // GradeSources writes 4,000 for a PQ file that informs no peak: this is what a recording that stops at 1,000 pays for it.
+        GradePixel With(double peak) => Grading.Compile(new(1, 1, [new("a", "hdr", Options: new Dictionary<string, string> { ["transfer"] = "pq" }, Values: new Dictionary<string, double> { ["peak"] = peak })]));
+        var (low, high) = (With(1000), With(4000));
+        double Lost(double nits) => GradeHdr.PqSignal(nits) is var signal ? 255 * (low(new(signal, signal, signal)).G - high(new(signal, signal, signal)).G) : 0;
+        foreach (var nits in new[] { 1, 10, 26, 100, 203 }) Assert.InRange(Lost(nits), -.01, .01);
+        Assert.InRange(Lost(400), 0, 4);
+        Assert.InRange(Lost(1000), 0, 18);
+    }
+
+    [Fact]
     public void TheConversionOfAFileTakesItsPeakAndItsLevels()
     {
         double Peak(GradeSource source) => GradeSources.HdrLayer("in", source).Values?["peak"] ?? 1000;
-        Assert.Equal((1000, 4000, 1600, 400), (Peak(new("smpte2084")), Peak(new("smpte2084", MasteringPeak: 4000)), Peak(new("smpte2084", MaxContentLight: 1600, MasteringPeak: 4000)), Peak(new("smpte2084", MaxContentLight: 210))));
+        // A PQ file that informs nothing may bring light far above 1,000, and a peak too low cuts it.
+        Assert.Equal((4000, 4000, 1600, 400), (Peak(new("smpte2084", MaxContentLight: 0)), Peak(new("smpte2084", MasteringPeak: 4000)), Peak(new("smpte2084", MaxContentLight: 1600, MasteringPeak: 4000)), Peak(new("smpte2084", MaxContentLight: 210))));
         Assert.Equal(1000, Peak(new("arib-std-b67", MasteringPeak: 4000)));
         Grading.Validate(new(1, 1, [GradeSources.HdrLayer("in", new("arib-std-b67"))]));
         Assert.Throws<ArgumentException>(() => GradeSources.HdrLayer("in", new("bt709")));

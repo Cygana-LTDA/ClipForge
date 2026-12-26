@@ -1,6 +1,6 @@
-# Cor
+# Cor pela API
 
-Cor é opção: sem pedido, a imagem sai como foi gravada. Quem escolhe o estilo é o usuário ou a ficha do canal. O programa sugere a conversão de uma gravação HDR ou Log, e só ela, e nunca a aplica sozinho. [Camadas e controles](../../../docs/index.html#cor) · [Rotas](../../../docs/index.html#api-cor)
+Cor é opção: sem pedido, a imagem sai como foi gravada. Quem escolhe o estilo é o usuário ou a ficha do canal. O programa sugere a conversão de uma gravação HDR ou Log, e só ela, e nunca a aplica sozinho. [Camadas e controles](../../../docs/index.html#cor) · [Rotas](../../../docs/index.html#api-cor) · [O painel da tela](cor-na-tela.md)
 
 ## Na ordem
 
