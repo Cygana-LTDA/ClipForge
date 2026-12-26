@@ -28,6 +28,7 @@ public sealed class AnimationLongRenderTests(AnimationLongRenderTests.Saved save
         var (project, revision) = await sandbox.SavedAsync(400);
         var first = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "draft", default);
         var chunks = sandbox.Store.RenderChunksPath(revision.Id, "draft");
+        var before = sandbox.Processes.Limits.Count;                // of another pass over the same fixture
         var started = new TaskCompletionSource();
         sandbox.Processes.Renderer = async (_, _, _, ct) =>
         {
@@ -58,7 +59,7 @@ public sealed class AnimationLongRenderTests(AnimationLongRenderTests.Saved save
         Assert.True(meter.Reused);                                  // the reservation of a whole render is not lowered by its end
         await sandbox.SetStatusAsync(second.Id, Models.JobStatus.Completed);
 
-        Assert.Equal([chunks, chunks], sandbox.Processes.Limits.TakeLast(2).Select(call => call.ResumeDir));
+        Assert.Equal([chunks, chunks], sandbox.Processes.Limits.Skip(before).Select(call => call.ResumeDir));
         Assert.False(Directory.Exists(chunks));
         Assert.Equal(300, (await sandbox.Renderer.GetStatusAsync(second.Id, default))!.Output!.ResumedFrames);
     }

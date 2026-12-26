@@ -676,7 +676,11 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
       "worker": ["test_person_matting.py"], "api": run_tests.SCHEDULER_FILTER}),
     (["backend/src/ClipForge.Api/Services/Scheduling/JobResourceTable.cs"],
      {"scheduler": run_tests.SCHEDULER_TESTS, "api": []}),
-    (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": run_tests.SCHEDULER_TESTS, "api": []}),
+    (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": run_tests.SCHEDULER_TESTS, "api": [], "scripts": ["test_map_reads.py"]}),
+    # what a test of another module reads
+    (["backend/tests/ClipForge.Core.Tests/Fixtures/word-box.json"], {"core": [], "frontend": ["tests/sequenceWordBox.test.ts"]}),
+    (["animation/src/lint/motion.ts"], {"animation": [], "animation-render": [], "frontend": [], "scene3d": ["test_flash.py"]}),
+    (["library/index.py"], {"library": [], "vertical-ad": ["test_sfx_file.py"]}),
     # the vertical ad runs the subject that changed and the ones that import it
     (["verticalad/scripts/trilha/music.py"], {"scripts": [], "vertical-ad": ["trilha", "material", "montagem"], "motion-composer": []}),
     (["verticalad/tests/material/test_sync.py"], {"scripts": [], "vertical-ad": ["material", "comum", "legenda", "montagem", "revisao"]}),
@@ -950,7 +954,9 @@ def test_the_contract_filters_of_the_quick_level_still_name_something():
                 assert all(re.search(rf"\b(?:class|namespace|void|Task) \w*{word}", backend) for word in re.findall(r"~(\w+)", args[1])), args
             elif args:
                 files = run_tests.suite_files(suite)
-                assert all(any(f"/{arg}" in f"/{file}" for file in files) for arg in args), (suite, args)
+                for name, _, test in (arg.partition("::") for arg in args):
+                    found = [file for file in files if f"/{name}" in f"/{file}"]
+                    assert found and (not test or f"def {test}(" in (run_tests.ROOT / found[0]).read_text(encoding="utf-8")), (suite, args)
 
 
 def test_changed_and_full_do_not_mix_with_other_selections():

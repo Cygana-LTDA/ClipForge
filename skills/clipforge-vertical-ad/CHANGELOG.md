@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A validação completa roda sozinha (26/12/2026).** `references/fila-da-maquina.md`: durante um `--full`, até o teste focado espera.
+
 - **1.27.0 — a cor da Edição no anúncio (26/12/2026).** Sem escolha, tudo sai igual.
   - **`grade` aceita um `clipforge.grade`**, com camadas, quadros-chave, estilos, LUT e a conversão nova de HDR e Log, na mesma cor da Edição ([edit-json-extras.md](references/edit-json-extras.md#ajuste-de-cor-da-edição-no-grade)). `vignette` pode vir ao lado.
   - **`matte.py --edit` e `sheet.py --edit`** usam a conversão do `grade` daquele anúncio.

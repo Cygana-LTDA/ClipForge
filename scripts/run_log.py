@@ -365,6 +365,19 @@ def _lines(path: Path, last_bytes: int | None = None) -> list[dict]:
     return [line for line in found if isinstance(line, dict)]
 
 
+def alive(folder: Path) -> list[dict]:
+    """The runs of now: asked for and not ended. One that has not begun a suite (`running`) waits."""
+    found = []
+    for path in (folder / OPEN).glob("*.json"):
+        with suppress(OSError, ValueError), open(path, "r+b") as handle:
+            if jq._try_lock(handle):                    # its runner died
+                jq._unlock(handle)
+            else:
+                handle.seek(0)
+                found.append(json.loads(handle.read()))
+    return found
+
+
 def read(folder: Path, since: float = 0.0) -> list[dict]:
     """The runs asked for since then, in the order they ended, as they were written, plus:
     - `cause` in every one that did not end clean: a line of an older runner only tells SLOW from the others, so UNKNOWN;
