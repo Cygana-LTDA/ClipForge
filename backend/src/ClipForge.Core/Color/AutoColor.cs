@@ -206,7 +206,7 @@ public static class AutoColor
             Add("lift", Math.Round(Math.Max(LeastLift, (WantedBlack - left) / (1 - WantedBlack)), 3), $"O ponto mais escuro está em {Percent(left)}: há um véu cinza sobre os pretos.", .5);
 
         if (shot.Chroma < .012)
-            notes.Add("A imagem quase não tem cor. Não dá para saber se a cena é cinza ou se a gravação perdeu a cor, então a saturação ficou como está.");
+            notes.Add("A imagem quase não tem cor. Não dá para saber se a cena é cinza ou se a gravação perdeu a cor, então a saturação ficou como está. Se foi gravada em Log, falta converter antes de medir.");
         else if (made.Any(control => control.Name is "contrast" or "lift"))
         {
             var pixel = Pixel(made);
