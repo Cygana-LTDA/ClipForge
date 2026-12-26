@@ -49,7 +49,7 @@ public sealed record SkinMaskRequest([property: JsonRequired] SkinTone Skin, boo
 internal static class SequenceMaskReview
 {
     internal const string FollowMode = "mask-follow", FollowFile = "seguir-rosto.json", FollowRecipe = "mask-follow-v1", FollowSchema = "clipforge.mask-follow";
-    internal const string PersonMode = "person-mask", PersonFile = "pessoa.json", PersonReportRecipe = "person-mask-v1", PersonSchema = "clipforge.person-mask";
+    internal const string PersonMode = "person-mask", PersonFile = "pessoa.json", PersonReportRecipe = "person-mask-v1" + PersonCut.Recipe, PersonSchema = "clipforge.person-mask";
     /// <summary>Both read one segment of the original, and nothing of the composition.</summary>
     internal static bool Is(string mode) => mode is FollowMode or PersonMode;
 }

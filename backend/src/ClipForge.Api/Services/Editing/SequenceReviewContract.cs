@@ -25,12 +25,7 @@ public sealed record SequenceReviewRequest(
     internal const string AudioLevelMode = "audio-level";
     internal const string PauseMode = "pause-cut";
     internal const string VoiceComparisonMode = "voice-comparison";
-    internal static readonly string[] Modes = ["frame", "segment", "board", "audio", "comparison", "qc", "export",
-        "perception", AudioRecoveryMode, TextLegibilityMode, ReframingMode, AudioLevelMode, PauseMode, VoiceComparisonMode,
-        SequenceColorPreview.SourceMode, SequenceMaskReview.FollowMode, SequenceMaskReview.PersonMode];
-    /// <summary>The modes that render the sound of the document. The final volume reads the exported file instead.</summary>
-    internal static bool HasSound(string mode) => mode is "segment" or "audio" or "qc" or "export" or "perception" or
-        AudioRecoveryMode or PauseMode or VoiceComparisonMode;
+    internal static readonly string[] Modes = [.. SequenceReviewUses.All.Select(uses => uses.Mode)];
     internal static readonly JsonSerializerOptions RequestJson = new(JsonSerializerDefaults.Web)
     {
         AllowDuplicateProperties = false,
@@ -132,6 +127,48 @@ public sealed record SequenceReviewRequest(
             : Mode is "board" or "frame" or "comparison" ? [start] : Array.Empty<long>();
         return new(Mode, start, end, frames, TrackId, ItemId, ReferenceRevisionId, profile, ReframeRegion, audioLevel, Pause, FollowPerson == true ? true : null, framing);
     }
+}
+
+/// <summary>
+/// What one mode of review uses, said only here (docs/index.html#api-revisao-sequencia). From it come the modes a request may ask for, what
+/// the job prepares and the label that says whether a kept result still serves. A mode without a row is refused, and a row that leaves a
+/// question out does not compile. Changing an answer changes the label of what was already made in that mode, which is then made again.
+/// </summary>
+/// <param name="Recipe">How the result is made. Its number goes up when the same document would give another result.</param>
+/// <param name="Picture">Draws the composition: images, graphics, colour, masks and the person, of both versions in a comparison. The modes that read
+/// one segment of the original do have a picture, but nothing of the composition is read for it.</param>
+/// <param name="Voice">Renders the sound of the document, with the treatment of the voice.</param>
+/// <param name="Music">Has the music in its sound. The ones that look for problems in the voice go without it.</param>
+/// <param name="Reference">Shows another version beside this one.</param>
+/// <param name="Detector">Looks for faces and people in the original.</param>
+/// <param name="Person">Cuts the person out even when no grade asks for it.</param>
+/// <param name="Measure">A measure of the report that the recipe does not say, because it is shared with a mode whose result did not change.</param>
+internal sealed record SequenceReviewUses(string Mode, string Recipe, bool Picture, bool Voice, bool Music, bool Reference, bool Detector, bool Person, string? Measure)
+{
+    // The order is the one the contract shows.
+    internal static readonly SequenceReviewUses[] All =
+    [
+        new("frame", SequenceReviewRenderer.Recipe, Picture: true, Voice: false, Music: false, Reference: false, Detector: false, Person: false, Measure: null),
+        new("segment", SequenceReviewRenderer.Recipe, Picture: true, Voice: true, Music: true, Reference: false, Detector: false, Person: false, Measure: null),
+        new("board", SequenceReviewRenderer.Recipe, Picture: true, Voice: false, Music: false, Reference: false, Detector: false, Person: false, Measure: null),
+        new("audio", SequenceReviewRenderer.Recipe, Picture: false, Voice: true, Music: true, Reference: false, Detector: false, Person: false, Measure: null),
+        new("comparison", SequenceReviewRenderer.Recipe, Picture: true, Voice: false, Music: false, Reference: true, Detector: false, Person: false, Measure: null),
+        new("qc", SequenceReviewRenderer.Recipe, Picture: true, Voice: true, Music: true, Reference: false, Detector: false, Person: false, SequenceCaptionContrast.Recipe),
+        new("export", SequenceReviewRenderer.Recipe, Picture: true, Voice: true, Music: true, Reference: false, Detector: false, Person: false, Measure: null),
+        new("perception", SequenceReviewRenderer.PerceptionRecipe, Picture: true, Voice: true, Music: false, Reference: false, Detector: false, Person: false, Measure: null),
+        new(SequenceReviewRequest.AudioRecoveryMode, SequenceReviewRenderer.AudioRecoveryRecipe, Picture: false, Voice: true, Music: false, Reference: false, Detector: false, Person: false, Measure: null),
+        new(SequenceReviewRequest.TextLegibilityMode, SequenceReviewRenderer.TextLegibilityRecipe, Picture: false, Voice: false, Music: false, Reference: false, Detector: false, Person: false, Measure: null),
+        new(SequenceReviewRequest.ReframingMode, SequenceReviewRenderer.ReframingRecipe, Picture: true, Voice: false, Music: false, Reference: false, Detector: true, Person: false, Measure: null),
+        // Reads the exported file, whose own label already says the treatment of the voice. The music counts because it changes how the adjusted copy is encoded.
+        new(SequenceReviewRequest.AudioLevelMode, SequenceReviewRenderer.AudioLevelRecipe, Picture: false, Voice: false, Music: true, Reference: false, Detector: false, Person: false, Measure: null),
+        new(SequenceReviewRequest.PauseMode, SequencePause.Recipe, Picture: false, Voice: true, Music: true, Reference: false, Detector: false, Person: false, Measure: null),
+        new(SequenceReviewRequest.VoiceComparisonMode, SequenceReviewRenderer.VoiceComparisonRecipe, Picture: false, Voice: true, Music: false, Reference: false, Detector: false, Person: false, Measure: null),
+        new(SequenceColorPreview.SourceMode, SequenceColorPreview.SourceRecipe, Picture: false, Voice: false, Music: false, Reference: false, Detector: false, Person: false, Measure: null),
+        new(SequenceMaskReview.FollowMode, SequenceMaskReview.FollowRecipe, Picture: false, Voice: false, Music: false, Reference: false, Detector: true, Person: false, Measure: null),
+        new(SequenceMaskReview.PersonMode, SequenceMaskReview.PersonReportRecipe, Picture: false, Voice: false, Music: false, Reference: false, Detector: false, Person: true, Measure: null),
+    ];
+
+    internal static SequenceReviewUses Of(string mode) => All.SingleOrDefault(uses => uses.Mode == mode) ?? throw new ArgumentException("Modo de revisão desconhecido.");
 }
 
 public sealed record SequenceReviewSpec(string Mode, long StartFrame, long EndFrame, IReadOnlyList<long> Frames,

@@ -1,0 +1,216 @@
+simples | frame | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+simples | segment | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+simples | board | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+simples | audio | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+simples | comparison | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+simples ao lado de simples | comparison | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+simples | qc | sequence-1080x1920-30fps-48khz-v2 | ffmpeg + caption-contrast-v1
+simples | export | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+simples | perception | sequence-1080x1920-30fps-48khz-v2/perception-v1 | ffmpeg
+simples | audio-recovery | sequence-1080x1920-30fps-48khz-v2/audio-recovery-v1 | ffmpeg
+simples | text-legibility | sequence-1080x1920-30fps-48khz-v2/text-legibility-v1 | ffmpeg
+simples | reframing | sequence-1080x1920-30fps-48khz-v2/reframing-v1.1 | ffmpeg + detector
+simples | audio-level | sequence-1080x1920-30fps-48khz-v2/mp4-audio-level-v1 | ffmpeg
+simples | pause-cut | sequence-1080x1920-30fps-48khz-v2/pause-cut-v1 | ffmpeg
+simples | voice-comparison | sequence-1080x1920-30fps-48khz-v2/voice-comparison-v1 | ffmpeg
+simples | color-source | color-source-1280-30fps-v2 | ffmpeg
+simples | mask-follow | mask-follow-v1 | ffmpeg + detector
+simples | person-mask | person-mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+voz tratada | frame | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+voz tratada | segment | sequence-1080x1920-30fps-48khz-v2/voice-v1 | ffmpeg
+voz tratada | board | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+voz tratada | audio | sequence-1080x1920-30fps-48khz-v2/voice-v1 | ffmpeg
+voz tratada | comparison | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+simples ao lado de voz tratada | comparison | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+voz tratada | qc | sequence-1080x1920-30fps-48khz-v2/voice-v1 | ffmpeg + caption-contrast-v1
+voz tratada | export | sequence-1080x1920-30fps-48khz-v2/voice-v1 | ffmpeg
+voz tratada | perception | sequence-1080x1920-30fps-48khz-v2/perception-v1/voice-v1 | ffmpeg
+voz tratada | audio-recovery | sequence-1080x1920-30fps-48khz-v2/audio-recovery-v1/voice-v1 | ffmpeg
+voz tratada | text-legibility | sequence-1080x1920-30fps-48khz-v2/text-legibility-v1 | ffmpeg
+voz tratada | reframing | sequence-1080x1920-30fps-48khz-v2/reframing-v1.1 | ffmpeg + detector
+voz tratada | audio-level | sequence-1080x1920-30fps-48khz-v2/mp4-audio-level-v1 | ffmpeg
+voz tratada | pause-cut | sequence-1080x1920-30fps-48khz-v2/pause-cut-v1/voice-v1 | ffmpeg
+voz tratada | voice-comparison | sequence-1080x1920-30fps-48khz-v2/voice-comparison-v1/voice-v1 | ffmpeg
+voz tratada | color-source | color-source-1280-30fps-v2 | ffmpeg
+voz tratada | mask-follow | mask-follow-v1 | ffmpeg + detector
+voz tratada | person-mask | person-mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+voz limpa | frame | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+voz limpa | segment | sequence-1080x1920-30fps-48khz-v2/voice-v1/voice-cleaner-v1 | ffmpeg + <limpador de voz>
+voz limpa | board | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+voz limpa | audio | sequence-1080x1920-30fps-48khz-v2/voice-v1/voice-cleaner-v1 | ffmpeg + <limpador de voz>
+voz limpa | comparison | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+simples ao lado de voz limpa | comparison | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+voz limpa | qc | sequence-1080x1920-30fps-48khz-v2/voice-v1/voice-cleaner-v1 | ffmpeg + caption-contrast-v1 + <limpador de voz>
+voz limpa | export | sequence-1080x1920-30fps-48khz-v2/voice-v1/voice-cleaner-v1 | ffmpeg + <limpador de voz>
+voz limpa | perception | sequence-1080x1920-30fps-48khz-v2/perception-v1/voice-v1/voice-cleaner-v1 | ffmpeg + <limpador de voz>
+voz limpa | audio-recovery | sequence-1080x1920-30fps-48khz-v2/audio-recovery-v1/voice-v1/voice-cleaner-v1 | ffmpeg + <limpador de voz>
+voz limpa | text-legibility | sequence-1080x1920-30fps-48khz-v2/text-legibility-v1 | ffmpeg
+voz limpa | reframing | sequence-1080x1920-30fps-48khz-v2/reframing-v1.1 | ffmpeg + detector
+voz limpa | audio-level | sequence-1080x1920-30fps-48khz-v2/mp4-audio-level-v1 | ffmpeg
+voz limpa | pause-cut | sequence-1080x1920-30fps-48khz-v2/pause-cut-v1/voice-v1/voice-cleaner-v1 | ffmpeg + <limpador de voz>
+voz limpa | voice-comparison | sequence-1080x1920-30fps-48khz-v2/voice-comparison-v1/voice-v1/voice-cleaner-v1 | ffmpeg + <limpador de voz>
+voz limpa | color-source | color-source-1280-30fps-v2 | ffmpeg
+voz limpa | mask-follow | mask-follow-v1 | ffmpeg + detector
+voz limpa | person-mask | person-mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+música | frame | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+música | segment | sequence-1080x1920-30fps-48khz-v2/music-v1 | ffmpeg
+música | board | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+música | audio | sequence-1080x1920-30fps-48khz-v2/music-v1 | ffmpeg
+música | comparison | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+simples ao lado de música | comparison | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+música | qc | sequence-1080x1920-30fps-48khz-v2/music-v1 | ffmpeg + caption-contrast-v1
+música | export | sequence-1080x1920-30fps-48khz-v2/music-v1 | ffmpeg
+música | perception | sequence-1080x1920-30fps-48khz-v2/perception-v1 | ffmpeg
+música | audio-recovery | sequence-1080x1920-30fps-48khz-v2/audio-recovery-v1 | ffmpeg
+música | text-legibility | sequence-1080x1920-30fps-48khz-v2/text-legibility-v1 | ffmpeg
+música | reframing | sequence-1080x1920-30fps-48khz-v2/reframing-v1.1 | ffmpeg + detector
+música | audio-level | sequence-1080x1920-30fps-48khz-v2/mp4-audio-level-v1/music-v1 | ffmpeg
+música | pause-cut | sequence-1080x1920-30fps-48khz-v2/pause-cut-v1/music-v1 | ffmpeg
+música | voice-comparison | sequence-1080x1920-30fps-48khz-v2/voice-comparison-v1 | ffmpeg
+música | color-source | color-source-1280-30fps-v2 | ffmpeg
+música | mask-follow | mask-follow-v1 | ffmpeg + detector
+música | person-mask | person-mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+cor | frame | sequence-1080x1920-30fps-48khz-v2/grade-v2 | ffmpeg
+cor | segment | sequence-1080x1920-30fps-48khz-v2/grade-v2 | ffmpeg
+cor | board | sequence-1080x1920-30fps-48khz-v2/grade-v2 | ffmpeg
+cor | audio | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+cor | comparison | sequence-1080x1920-30fps-48khz-v2/grade-v2 | ffmpeg
+simples ao lado de cor | comparison | sequence-1080x1920-30fps-48khz-v2/grade-v2 | ffmpeg
+cor | qc | sequence-1080x1920-30fps-48khz-v2/grade-v2 | ffmpeg + caption-contrast-v1
+cor | export | sequence-1080x1920-30fps-48khz-v2/grade-v2 | ffmpeg
+cor | perception | sequence-1080x1920-30fps-48khz-v2/perception-v1/grade-v2 | ffmpeg
+cor | audio-recovery | sequence-1080x1920-30fps-48khz-v2/audio-recovery-v1 | ffmpeg
+cor | text-legibility | sequence-1080x1920-30fps-48khz-v2/text-legibility-v1 | ffmpeg
+cor | reframing | sequence-1080x1920-30fps-48khz-v2/reframing-v1.1/grade-v2 | ffmpeg + detector
+cor | audio-level | sequence-1080x1920-30fps-48khz-v2/mp4-audio-level-v1 | ffmpeg
+cor | pause-cut | sequence-1080x1920-30fps-48khz-v2/pause-cut-v1 | ffmpeg
+cor | voice-comparison | sequence-1080x1920-30fps-48khz-v2/voice-comparison-v1 | ffmpeg
+cor | color-source | color-source-1280-30fps-v2 | ffmpeg
+cor | mask-follow | mask-follow-v1 | ffmpeg + detector
+cor | person-mask | person-mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+cor de Log sem matriz | frame | sequence-1080x1920-30fps-48khz-v2/grade-v2/log-bt709-v1 | ffmpeg
+cor de Log sem matriz | segment | sequence-1080x1920-30fps-48khz-v2/grade-v2/log-bt709-v1 | ffmpeg
+cor de Log sem matriz | board | sequence-1080x1920-30fps-48khz-v2/grade-v2/log-bt709-v1 | ffmpeg
+cor de Log sem matriz | audio | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+cor de Log sem matriz | comparison | sequence-1080x1920-30fps-48khz-v2/grade-v2/log-bt709-v1 | ffmpeg
+simples ao lado de cor de Log sem matriz | comparison | sequence-1080x1920-30fps-48khz-v2/grade-v2/log-bt709-v1 | ffmpeg
+cor de Log sem matriz | qc | sequence-1080x1920-30fps-48khz-v2/grade-v2/log-bt709-v1 | ffmpeg + caption-contrast-v1
+cor de Log sem matriz | export | sequence-1080x1920-30fps-48khz-v2/grade-v2/log-bt709-v1 | ffmpeg
+cor de Log sem matriz | perception | sequence-1080x1920-30fps-48khz-v2/perception-v1/grade-v2/log-bt709-v1 | ffmpeg
+cor de Log sem matriz | audio-recovery | sequence-1080x1920-30fps-48khz-v2/audio-recovery-v1 | ffmpeg
+cor de Log sem matriz | text-legibility | sequence-1080x1920-30fps-48khz-v2/text-legibility-v1 | ffmpeg
+cor de Log sem matriz | reframing | sequence-1080x1920-30fps-48khz-v2/reframing-v1.1/grade-v2/log-bt709-v1 | ffmpeg + detector
+cor de Log sem matriz | audio-level | sequence-1080x1920-30fps-48khz-v2/mp4-audio-level-v1 | ffmpeg
+cor de Log sem matriz | pause-cut | sequence-1080x1920-30fps-48khz-v2/pause-cut-v1 | ffmpeg
+cor de Log sem matriz | voice-comparison | sequence-1080x1920-30fps-48khz-v2/voice-comparison-v1 | ffmpeg
+cor de Log sem matriz | color-source | color-source-1280-30fps-v2 | ffmpeg
+cor de Log sem matriz | mask-follow | mask-follow-v1 | ffmpeg + detector
+cor de Log sem matriz | person-mask | person-mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+máscara | frame | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1 | ffmpeg
+máscara | segment | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1 | ffmpeg
+máscara | board | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1 | ffmpeg
+máscara | audio | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+máscara | comparison | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1 | ffmpeg
+simples ao lado de máscara | comparison | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1 | ffmpeg
+máscara | qc | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1 | ffmpeg + caption-contrast-v1
+máscara | export | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1 | ffmpeg
+máscara | perception | sequence-1080x1920-30fps-48khz-v2/perception-v1/grade-v2/mask-v1 | ffmpeg
+máscara | audio-recovery | sequence-1080x1920-30fps-48khz-v2/audio-recovery-v1 | ffmpeg
+máscara | text-legibility | sequence-1080x1920-30fps-48khz-v2/text-legibility-v1 | ffmpeg
+máscara | reframing | sequence-1080x1920-30fps-48khz-v2/reframing-v1.1/grade-v2/mask-v1 | ffmpeg + detector
+máscara | audio-level | sequence-1080x1920-30fps-48khz-v2/mp4-audio-level-v1 | ffmpeg
+máscara | pause-cut | sequence-1080x1920-30fps-48khz-v2/pause-cut-v1 | ffmpeg
+máscara | voice-comparison | sequence-1080x1920-30fps-48khz-v2/voice-comparison-v1 | ffmpeg
+máscara | color-source | color-source-1280-30fps-v2 | ffmpeg
+máscara | mask-follow | mask-follow-v1 | ffmpeg + detector
+máscara | person-mask | person-mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+máscara da pessoa | frame | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+máscara da pessoa | segment | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+máscara da pessoa | board | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+máscara da pessoa | audio | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+máscara da pessoa | comparison | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+simples ao lado de máscara da pessoa | comparison | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+máscara da pessoa | qc | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1/person-v2 | ffmpeg + caption-contrast-v1 + <rede da pessoa>
+máscara da pessoa | export | sequence-1080x1920-30fps-48khz-v2/grade-v2/mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+máscara da pessoa | perception | sequence-1080x1920-30fps-48khz-v2/perception-v1/grade-v2/mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+máscara da pessoa | audio-recovery | sequence-1080x1920-30fps-48khz-v2/audio-recovery-v1 | ffmpeg
+máscara da pessoa | text-legibility | sequence-1080x1920-30fps-48khz-v2/text-legibility-v1 | ffmpeg
+máscara da pessoa | reframing | sequence-1080x1920-30fps-48khz-v2/reframing-v1.1/grade-v2/mask-v1/person-v2 | ffmpeg + <rede da pessoa> + detector
+máscara da pessoa | audio-level | sequence-1080x1920-30fps-48khz-v2/mp4-audio-level-v1 | ffmpeg
+máscara da pessoa | pause-cut | sequence-1080x1920-30fps-48khz-v2/pause-cut-v1 | ffmpeg
+máscara da pessoa | voice-comparison | sequence-1080x1920-30fps-48khz-v2/voice-comparison-v1 | ffmpeg
+máscara da pessoa | color-source | color-source-1280-30fps-v2 | ffmpeg
+máscara da pessoa | mask-follow | mask-follow-v1 | ffmpeg + detector
+máscara da pessoa | person-mask | person-mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+película | frame | sequence-1080x1920-30fps-48khz-v2/grade-v2/film-v1 | ffmpeg
+película | segment | sequence-1080x1920-30fps-48khz-v2/grade-v2/film-v1 | ffmpeg
+película | board | sequence-1080x1920-30fps-48khz-v2/grade-v2/film-v1 | ffmpeg
+película | audio | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+película | comparison | sequence-1080x1920-30fps-48khz-v2/grade-v2/film-v1 | ffmpeg
+simples ao lado de película | comparison | sequence-1080x1920-30fps-48khz-v2/grade-v2/film-v1 | ffmpeg
+película | qc | sequence-1080x1920-30fps-48khz-v2/grade-v2/film-v1 | ffmpeg + caption-contrast-v1
+película | export | sequence-1080x1920-30fps-48khz-v2/grade-v2/film-v1 | ffmpeg
+película | perception | sequence-1080x1920-30fps-48khz-v2/perception-v1/grade-v2/film-v1 | ffmpeg
+película | audio-recovery | sequence-1080x1920-30fps-48khz-v2/audio-recovery-v1 | ffmpeg
+película | text-legibility | sequence-1080x1920-30fps-48khz-v2/text-legibility-v1 | ffmpeg
+película | reframing | sequence-1080x1920-30fps-48khz-v2/reframing-v1.1/grade-v2/film-v1 | ffmpeg + detector
+película | audio-level | sequence-1080x1920-30fps-48khz-v2/mp4-audio-level-v1 | ffmpeg
+película | pause-cut | sequence-1080x1920-30fps-48khz-v2/pause-cut-v1 | ffmpeg
+película | voice-comparison | sequence-1080x1920-30fps-48khz-v2/voice-comparison-v1 | ffmpeg
+película | color-source | color-source-1280-30fps-v2 | ffmpeg
+película | mask-follow | mask-follow-v1 | ffmpeg + detector
+película | person-mask | person-mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+deitada | frame | sequence-1920x1080-30fps-48khz-v2 | ffmpeg
+deitada | segment | sequence-1920x1080-30fps-48khz-v2 | ffmpeg
+deitada | board | sequence-1920x1080-30fps-48khz-v2 | ffmpeg
+deitada | audio | sequence-1920x1080-30fps-48khz-v2 | ffmpeg
+deitada | comparison | sequence-1920x1080-30fps-48khz-v2 | ffmpeg
+simples ao lado de deitada | comparison | sequence-1080x1920-30fps-48khz-v2 | ffmpeg
+deitada | qc | sequence-1920x1080-30fps-48khz-v2 | ffmpeg + caption-contrast-v1
+deitada | export | sequence-1920x1080-30fps-48khz-v2/pieces-v1 | ffmpeg
+deitada | perception | sequence-1920x1080-30fps-48khz-v2/perception-v1 | ffmpeg
+deitada | audio-recovery | sequence-1920x1080-30fps-48khz-v2/audio-recovery-v1 | ffmpeg
+deitada | text-legibility | sequence-1920x1080-30fps-48khz-v2/text-legibility-v1 | ffmpeg
+deitada | reframing | sequence-1920x1080-30fps-48khz-v2/reframing-v1.1 | ffmpeg + detector
+deitada | audio-level | sequence-1920x1080-30fps-48khz-v2/mp4-audio-level-v1 | ffmpeg
+deitada | pause-cut | sequence-1920x1080-30fps-48khz-v2/pause-cut-v1 | ffmpeg
+deitada | voice-comparison | sequence-1920x1080-30fps-48khz-v2/voice-comparison-v1 | ffmpeg
+deitada | color-source | color-source-1280-30fps-v2 | ffmpeg
+deitada | mask-follow | mask-follow-v1 | ffmpeg + detector
+deitada | person-mask | person-mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+deitada em faixa cheia | frame | sequence-1920x1080-30fps-48khz-v2-tv-range-v1 | ffmpeg
+deitada em faixa cheia | segment | sequence-1920x1080-30fps-48khz-v2-tv-range-v1 | ffmpeg
+deitada em faixa cheia | board | sequence-1920x1080-30fps-48khz-v2-tv-range-v1 | ffmpeg
+deitada em faixa cheia | audio | sequence-1920x1080-30fps-48khz-v2 | ffmpeg
+deitada em faixa cheia | comparison | sequence-1920x1080-30fps-48khz-v2-tv-range-v1 | ffmpeg
+simples ao lado de deitada em faixa cheia | comparison | sequence-1080x1920-30fps-48khz-v2-tv-range-v1 | ffmpeg
+deitada em faixa cheia | qc | sequence-1920x1080-30fps-48khz-v2-tv-range-v1 | ffmpeg + caption-contrast-v1
+deitada em faixa cheia | export | sequence-1920x1080-30fps-48khz-v2-tv-range-v1/pieces-v1 | ffmpeg
+deitada em faixa cheia | perception | sequence-1920x1080-30fps-48khz-v2/perception-v1-tv-range-v1 | ffmpeg
+deitada em faixa cheia | audio-recovery | sequence-1920x1080-30fps-48khz-v2/audio-recovery-v1 | ffmpeg
+deitada em faixa cheia | text-legibility | sequence-1920x1080-30fps-48khz-v2/text-legibility-v1 | ffmpeg
+deitada em faixa cheia | reframing | sequence-1920x1080-30fps-48khz-v2/reframing-v1.1-tv-range-v1 | ffmpeg + detector
+deitada em faixa cheia | audio-level | sequence-1920x1080-30fps-48khz-v2/mp4-audio-level-v1 | ffmpeg
+deitada em faixa cheia | pause-cut | sequence-1920x1080-30fps-48khz-v2/pause-cut-v1 | ffmpeg
+deitada em faixa cheia | voice-comparison | sequence-1920x1080-30fps-48khz-v2/voice-comparison-v1 | ffmpeg
+deitada em faixa cheia | color-source | color-source-1280-30fps-v2 | ffmpeg
+deitada em faixa cheia | mask-follow | mask-follow-v1 | ffmpeg + detector
+deitada em faixa cheia | person-mask | person-mask-v1/person-v2 | ffmpeg + <rede da pessoa>
+deitada com tudo | frame | sequence-1920x1080-30fps-48khz-v2-tv-range-v1/grade-v2/log-bt709-v1/mask-v1/person-v2/film-v1 | ffmpeg + <rede da pessoa>
+deitada com tudo | segment | sequence-1920x1080-30fps-48khz-v2/voice-v1/voice-cleaner-v1/music-v1-tv-range-v1/grade-v2/log-bt709-v1/mask-v1/person-v2/film-v1 | ffmpeg + <limpador de voz> + <rede da pessoa>
+deitada com tudo | board | sequence-1920x1080-30fps-48khz-v2-tv-range-v1/grade-v2/log-bt709-v1/mask-v1/person-v2/film-v1 | ffmpeg + <rede da pessoa>
+deitada com tudo | audio | sequence-1920x1080-30fps-48khz-v2/voice-v1/voice-cleaner-v1/music-v1 | ffmpeg + <limpador de voz>
+deitada com tudo | comparison | sequence-1920x1080-30fps-48khz-v2-tv-range-v1/grade-v2/log-bt709-v1/mask-v1/person-v2/film-v1 | ffmpeg + <rede da pessoa>
+simples ao lado de deitada com tudo | comparison | sequence-1080x1920-30fps-48khz-v2-tv-range-v1/grade-v2/log-bt709-v1/mask-v1/person-v2/film-v1 | ffmpeg + <rede da pessoa>
+deitada com tudo | qc | sequence-1920x1080-30fps-48khz-v2/voice-v1/voice-cleaner-v1/music-v1-tv-range-v1/grade-v2/log-bt709-v1/mask-v1/person-v2/film-v1 | ffmpeg + caption-contrast-v1 + <limpador de voz> + <rede da pessoa>
+deitada com tudo | export | sequence-1920x1080-30fps-48khz-v2/voice-v1/voice-cleaner-v1/music-v1-tv-range-v1/grade-v2/log-bt709-v1/mask-v1/person-v2/film-v1/pieces-v1 | ffmpeg + <limpador de voz> + <rede da pessoa>
+deitada com tudo | perception | sequence-1920x1080-30fps-48khz-v2/perception-v1/voice-v1/voice-cleaner-v1-tv-range-v1/grade-v2/log-bt709-v1/mask-v1/person-v2/film-v1 | ffmpeg + <limpador de voz> + <rede da pessoa>
+deitada com tudo | audio-recovery | sequence-1920x1080-30fps-48khz-v2/audio-recovery-v1/voice-v1/voice-cleaner-v1 | ffmpeg + <limpador de voz>
+deitada com tudo | text-legibility | sequence-1920x1080-30fps-48khz-v2/text-legibility-v1 | ffmpeg
+deitada com tudo | reframing | sequence-1920x1080-30fps-48khz-v2/reframing-v1.1-tv-range-v1/grade-v2/log-bt709-v1/mask-v1/person-v2/film-v1 | ffmpeg + <rede da pessoa> + detector
+deitada com tudo | audio-level | sequence-1920x1080-30fps-48khz-v2/mp4-audio-level-v1/music-v1 | ffmpeg
+deitada com tudo | pause-cut | sequence-1920x1080-30fps-48khz-v2/pause-cut-v1/voice-v1/voice-cleaner-v1/music-v1 | ffmpeg + <limpador de voz>
+deitada com tudo | voice-comparison | sequence-1920x1080-30fps-48khz-v2/voice-comparison-v1/voice-v1/voice-cleaner-v1 | ffmpeg + <limpador de voz>
+deitada com tudo | color-source | color-source-1280-30fps-v2 | ffmpeg
+deitada com tudo | mask-follow | mask-follow-v1 | ffmpeg + detector
+deitada com tudo | person-mask | person-mask-v1/person-v2 | ffmpeg + <rede da pessoa>
