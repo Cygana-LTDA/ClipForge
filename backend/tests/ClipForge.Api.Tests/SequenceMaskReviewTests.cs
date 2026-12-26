@@ -85,7 +85,12 @@ public sealed partial class SequenceReviewTests
             Assert.All(expected.Zip(seen[0]), pair => Assert.InRange(pair.First - pair.Second, -3, 3));
             Assert.All(seen.Skip(1), quarter => Assert.All(Plain.Zip(quarter), pair => Assert.InRange(pair.First - pair.Second, -3, 3)));
         }
-        Right(await Shown(await reviews.ColorFrameAsync(document, segment, 8, grade, null, default), "tela.png"));
+        var screen = await Shown(await reviews.ColorFrameAsync(document, segment, 8, grade, null, default), "tela.png");
+        Right(screen);
+        // The frame of the finished video, before it is compressed.
+        var still = await RunAsync(reviews, factory, project, revision, Request("frame") with { StartFrame = 8 });
+        var composed = Quarters(await PixelBytesAsync(await SaveAsync(reviews, project, revision, still, "quadro.png"), null));
+        Assert.All(screen.SelectMany(quarter => quarter).Zip(composed.SelectMany(quarter => quarter)), pair => Assert.InRange(pair.First - pair.Second, -2, 2));
         var mask = await Shown(await reviews.MaskFrameAsync(document, segment, 8, grade, "base", null, default), "mascara.png");
         Assert.Equal([[255, 255, 255], [0, 0, 0], [0, 0, 0], [0, 0, 0]], mask);
         // A layer that is off, or that changes nothing yet, already has a mask to look at.

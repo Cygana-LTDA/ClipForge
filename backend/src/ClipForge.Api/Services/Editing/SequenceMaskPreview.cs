@@ -86,6 +86,8 @@ public sealed partial class SequenceReviewRenderer
     }
 
     /// <summary>Follows the only face of a segment, or the one that a region marks in its first frame, and turns what was seen into keys.</summary>
+    private const int FollowEvery = 3;
+
     internal async Task<SequenceMaskFollowReport> FollowFaceAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, ReframeDetector detector, string source, string work, Func<double, Task> progress, CancellationToken ct)
     {
         var item = plan.Tracks(spec.TrackId, spec.ItemId).SelectMany(track => track.Items).Single();
@@ -98,15 +100,29 @@ public sealed partial class SequenceReviewRenderer
         {
             var end = Math.Min(spec.EndFrame, start + SequenceReviewRequest.MaxPreviewFrames);
             var folder = Directory.CreateDirectory(Path.Combine(work, $"rosto-{start}")).FullName;
-            var bursts = SequenceReframing.Bursts(end - start, SequenceReframing.FollowStep);
-            var positions = bursts.SelectMany(burst => burst).Distinct().Order().ToArray();
+            var length = end - start;
+            // A camera may miss a nod; a window that does leaves the face outside. So the person is looked at every few frames, the first and the last included.
+            var positions = Enumerable.Range(0, (int)((length - 1) / FollowEvery) + 1).Select(index => (long)index * FollowEvery).Append(length - 1).Distinct().ToArray();
             var (width, height, found) = await ScanSourceAsync(plan, spec with { StartFrame = start, EndFrame = end }, positions, source, folder, ct);
             cuts.AddRange(found);
             if (Math.Min(width, height) < 24) return Report(null, "unsupported-aspect", "A imagem é estreita demais para procurar um rosto.");
-            // The end of one stretch is the beginning of the next: the face that was marked goes on from where it was last seen.
-            var seen = await DetectAsync(detector, start, bursts, positions, folder, place, ct);
-            samples.AddRange(seen);
-            if (place is not null) place = seen.LastOrDefault(sample => sample.Region is not null)?.Region ?? place;
+            var from = 0L;
+            if (place is null)
+            {
+                // The detector only says where a face is, in the burst that shows it best. Following it is the work of the tracker, as with a face someone marked.
+                var bursts = SequenceReframing.Bursts(length, FollowEvery * 3).Select(burst => burst.Select(frame => positions.MinBy(position => Math.Abs(position - frame))).ToArray()).ToArray();
+                var faces = await DetectAsync(detector, start, bursts, positions, folder, null, ct);
+                var best = faces.Where(sample => SequenceReframing.Sees(sample)).MaxBy(sample => sample.Confidence);
+                (place, from) = (best?.Region, (best?.Frame ?? start) - start);
+                if (best is null) samples.AddRange(faces);
+            }
+            if (place is not null)
+            {
+                var seen = await DetectAsync(detector, start, [.. positions.Select(position => new[] { position })], positions, folder, place, ct, from);
+                samples.AddRange(seen);
+                // The end of one stretch is the beginning of the next: the face goes on from where it was last seen.
+                place = seen.LastOrDefault(sample => sample.Region is not null)?.Region ?? place;
+            }
             Directory.Delete(folder, recursive: true);
             await progress((double)(end - spec.StartFrame) / (spec.EndFrame - spec.StartFrame));
         }

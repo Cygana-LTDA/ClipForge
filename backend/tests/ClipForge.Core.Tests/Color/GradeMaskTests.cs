@@ -340,10 +340,15 @@ public sealed class GradeMaskTests
         for (var frame = 1000; frame <= 1090; frame++) Assert.InRange(X(frame), .3 + (frame - 1000) * .4 / 90 - .012, .3 + (frame - 1000) * .4 / 90 + .02);
         // The step from one frame to the next never goes back: the trembling of the detector is gone.
         Assert.All(Enumerable.Range(1001, 85), frame => Assert.InRange(X(frame) - X(frame - 1), 0, .008));
-        // Whoever crosses the picture at one speed is followed from the first frame to the last, also where the detector did not look.
-        var crossing = MaskFollow.Plan("rosto", Enumerable.Range(0, 12).Select(index => new FollowObservation(3 + index * 8, .1 + (3 + index * 8) * .008, .3, .2 + (3 + index * 8) * .008, .5)).ToArray(), 95)!;
+        // Whoever crosses the picture at one speed is followed from the first frame to the last.
+        FollowObservation[] Every(long length, Func<long, double> x) => [.. Enumerable.Range(0, (int)(length - 1) / 3 + 1).Select(index => index * 3L).Append(length - 1).Distinct().Select(frame => new FollowObservation(frame, x(frame) - .05, .3, x(frame) + .05, .5))];
+        var crossing = MaskFollow.Plan("rosto", Every(95, frame => .15 + frame * .008), 95)!;
         Assert.Null(crossing.Unseen);
-        Assert.All(new[] { 0, 1, 47, 94 }, frame => Assert.InRange(SequenceFinishing.Sample(crossing.Keys!["x"], frame, 0) - (.15 + frame * .008), -.003, .003));
+        Assert.All(new[] { 0, 1, 47, 94 }, frame => Assert.InRange(SequenceFinishing.Sample(crossing.Keys!["x"], frame, 0) - (.15 + frame * .008), -.0025, .0025));
+        // A head that shakes, once in a second and a half and by its own width to each side, stays under the window.
+        double Shaking(long frame) => .5 + .1 * Math.Sin(frame * 2 * Math.PI / 45);
+        var shaking = MaskFollow.Plan("rosto", Every(180, Shaking), 180)!;
+        Assert.All(Enumerable.Range(0, 180), frame => Assert.InRange(SequenceFinishing.Sample(shaking.Keys!["x"], frame, 0) - Shaking(frame), -.012, .012));
         Assert.Null(MaskFollow.Plan("rosto", observations[..1].Concat(observations[19..26]).ToArray(), 200));
         // A blink of the detector is not a loss.
         Assert.Null(MaskFollow.Plan("rosto", [Seen(0, .5), new(8, 0, 0, 0, 0, "no-face"), Seen(16, .5)], 17)!.Unseen);

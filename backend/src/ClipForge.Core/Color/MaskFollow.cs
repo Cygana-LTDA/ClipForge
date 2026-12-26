@@ -13,8 +13,9 @@ public static class MaskFollow
     private const long Blink = 24;
     private const double BlinkTravel = .6;
     private const long Grid = 3;
-    /// <summary>Frames of the average over time. The size changes more slowly than the place, and the detector measures it worse.</summary>
-    private const double PlaceSmoothing = 7, SizeSmoothing = 20;
+    /// <summary>Frames of the average over time. The tracker moves in steps of a pixel of a small picture, which this hides, and a head that shakes once a second has to
+    /// stay under the window: 7 frames left it a quarter outside. The size changes more slowly than the place, and is measured worse.</summary>
+    private const double PlaceSmoothing = 3, SizeSmoothing = 8;
     /// <summary>What the keys may miss of the smoothed path, as a part of the face: less than the soft edge hides.</summary>
     private const double Tolerance = .02;
 
@@ -43,10 +44,7 @@ public static class MaskFollow
         }
         Miss(seen[^1].Frame + 1, length);
 
-        // The detector looks at the middle of three frames, so the first and the last frame of a segment are never the ones it looked at.
-        var starts = observations.All(one => one.Frame >= seen[0].Frame) && seen[0].Frame is >= Grid and < 2 * Grid;
-        var ends = observations.All(one => one.Frame <= seen[^1].Frame) && length - 1 - seen[^1].Frame is >= Grid and < 2 * Grid;
-        var paths = runs.Select((run, index) => Path(run, starts && index == 0, ends && index == runs.Count - 1)).ToArray();
+        var paths = runs.Select(Path).ToArray();
         var keys = new Dictionary<string, FinishKey[]>();
         // The same share of the face for every value, and one tolerance for all: what does not fit in the keys is spread, not left at the end.
         for (var tolerance = Tolerance; ; tolerance *= 1.4)
@@ -78,8 +76,7 @@ public static class MaskFollow
 
     private sealed record Track(long[] Frames, double[] X, double[] Y, double[] Width, double[] Height);
 
-    /// <param name="before">The path goes on one step before the first observation, and <paramref name="after"/> one after the last.</param>
-    private static Track Path(List<FollowObservation> run, bool before, bool after)
+    private static Track Path(List<FollowObservation> run)
     {
         var frames = new List<long>();
         for (var frame = run[0].Frame; frame < run[^1].Frame; frame += Grid) frames.Add(frame);
@@ -95,23 +92,22 @@ public static class MaskFollow
                 while (next < run.Count - 1 && run[next].Frame < frames[index]) next++;
                 path[index] = next == 0 ? steady[0] : steady[next - 1] + (steady[next] - steady[next - 1]) * (frames[index] - run[next - 1].Frame) / (run[next].Frame - run[next - 1].Frame);
             }
-            return Steady(frames, path, smoothing, before ? 1 : 0, after ? 1 : 0);
+            return Steady(frames, path, smoothing);
         }
-        long[] all = [.. before ? new[] { frames[0] - Grid } : [], .. frames, .. after ? new[] { frames[^1] + Grid } : []];
-        return new(all, Smooth(one => one.CentreX, PlaceSmoothing), Smooth(one => one.CentreY, PlaceSmoothing),
+        return new([.. frames], Smooth(one => one.CentreX, PlaceSmoothing), Smooth(one => one.CentreY, PlaceSmoothing),
             Smooth(one => (one.Right - one.Left) * Wider, SizeSmoothing), Smooth(one => (one.Bottom - one.Top) * Taller, SizeSmoothing));
     }
 
     /// <summary>An average over time that does not hold back at the ends. A camera should start and stop slowly; a window that did so would leave a walking face
     /// at the first frame, and would wait far from where it was last seen. So the path goes on past each end by the line of its last frames.</summary>
-    private static double[] Steady(IReadOnlyList<long> frames, double[] path, double smoothing, int before, int after)
+    private static double[] Steady(IReadOnlyList<long> frames, double[] path, double smoothing)
     {
         var beyond = (int)Math.Ceiling(3 * smoothing / Grid);
         var (first, last) = (Line(frames[0]), Line(frames[^1]));
         var around = Enumerable.Range(1, beyond).Select(step => step * Grid).ToArray();
         long[] longer = [.. around.Reverse().Select(away => frames[0] - away), .. frames, .. around.Select(away => frames[^1] + away)];
         double[] whole = [.. around.Reverse().Select(away => first(-away)), .. path, .. around.Select(away => last(away))];
-        return SequenceFollow.Smooth(longer, whole, smoothing)[(beyond - before)..^(beyond - after)];
+        return SequenceFollow.Smooth(longer, whole, smoothing)[beyond..^beyond];
 
         // Least squares, from an end.
         Func<long, double> Line(long end)
