@@ -30,7 +30,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var specJson = SequenceReviewJson.Write(spec);
         if (previous is not null) return Replay(previous, specJson);
         if (renderer.InPieces(document, spec))
-            SequencePiecesDisk.Require(spec.EndFrame, 0, 0, false, renderer.FreeBytes(paths.Project(projectId)));
+            SequencePiecesDisk.Require(spec.EndFrame, 0, 0, false, renderer.FreeBytes(paths.Project(projectId)), SequenceEffects.Grown(document).Most);
         if (spec.AudioLevel is { } audioLevel)
             await FindExportAsync(projectId, revisionId, audioLevel.ExportJobId, ct);
         if (spec.Pause is { } pause)
@@ -213,6 +213,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         if (plan.FullRange) recipe += SequenceReviewRenderer.FullRangeRecipe;
         if (plan.Color is not null) recipe += SequenceGrades.Recipe;
         if (plan.ReadsLog || referencePlan is { ReadsLog: true }) recipe += SequenceGrades.LogRecipe;
+        if (plan.Color is not null && (SequenceEffects.Act(document) || reference is not null && SequenceEffects.Act(reference.Document))) recipe += SequenceEffects.Recipe;
         var divided = renderer.InPieces(document, spec);
         if (divided) recipe += SequenceReviewRenderer.PiecesRecipe;
         var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?

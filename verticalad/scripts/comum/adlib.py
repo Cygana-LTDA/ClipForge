@@ -143,6 +143,8 @@ def grade_start_parts(p: dict) -> list[str]:
 # `grade` may also be a whole `clipforge.grade`, the adjustment of the Edição (docs/index.html#cor-anuncio), with the ad's own vignette
 # beside it. Here only its shape is checked: the layers belong to the Core, which adcolor.py asks before anything is rendered.
 COLOR_DOCUMENT_KEYS = ("version", "mathVersion", "layers")
+# Also part of a clipforge.grade, and no table of colours holds them: the ad takes them only switched off.
+COLOR_DOCUMENT_EFFECTS = {"halation": "halo (halation)", "grain": "grão de filme (grain)"}
 COLOR_DOCUMENT_INSTEAD = {"preset": "o ponto de partida vira camadas adjust", "exposure": "exposure de uma camada adjust",
                           "temperature": "temperature de uma camada adjust", "tint": "tint de uma camada adjust",
                           "contrast": "contrast de uma camada adjust", "saturation": "saturation de uma camada adjust"}
@@ -157,10 +159,16 @@ def validate_color_document(g: dict) -> None:
     if mixed:
         raise ValueError("edit.json grade mistura os campos do anúncio com um clipforge.grade; deixe um dos dois. No clipforge.grade: "
                          + "; ".join(f"{k} → {COLOR_DOCUMENT_INSTEAD[k]}" for k in mixed))
-    unknown = sorted(set(g) - {*COLOR_DOCUMENT_KEYS, "vignette"})
+    unknown = sorted(set(g) - {*COLOR_DOCUMENT_KEYS, *COLOR_DOCUMENT_EFFECTS, "vignette"})
     if unknown:
         raise ValueError(f"edit.json grade: unknown field(s) {', '.join(unknown)}; a clipforge.grade has {', '.join(COLOR_DOCUMENT_KEYS)}, "
                          "and the ad adds vignette")
+    for key in COLOR_DOCUMENT_EFFECTS:
+        if g.get(key) is not None and not isinstance(g[key], dict):
+            raise ValueError(f"edit.json grade.{key} must be an object, got {g[key]!r}")
+    on = [name for key, name in COLOR_DOCUMENT_EFFECTS.items() if g.get(key) is not None and g[key].get("enabled", True) is not False]
+    if on:
+        raise ValueError(f"edit.json grade: o anúncio vertical ainda não desenha {' nem '.join(on)}. Tire do grade ou desligue com \"enabled\": false.")
     for key in ("version", "mathVersion"):
         if not isinstance(g.get(key), int) or isinstance(g[key], bool):
             raise ValueError(f"edit.json grade.{key} must be a whole number, got {g.get(key)!r}")

@@ -99,6 +99,23 @@ public sealed partial class SequenceReviewTests
         Assert.Equal(expected.Notes, answer.GetProperty("notes").EnumerateArray().Select(note => note.GetString()!));
     }
 
+    /// <summary>The measure is of the colours alone, the answer says so, and accepting it keeps the effects.</summary>
+    [Fact]
+    [Trait("Category", "Render")]
+    public async Task TheHaloAndTheGrainStayOutOfTheMeasureAndTheAnswerSaysSo()
+    {
+        await using var looks = await LooksAsync();
+        async Task<JsonElement> Ask(GradeDocument grade) =>
+            Assert.Single(await looks.AnswersAsync("auto", new { segments = new[] { new { segmentId = looks.Second, grade = Node(grade), neutral = At(50, Grey) } } }));
+        static string[] Notes(JsonElement answer) => [.. answer.GetProperty("notes").EnumerateArray().Select(note => note.GetString()!)];
+        GradeDocument plain = new(1, 1, []);
+        var (bare, film) = (await Ask(plain), await Ask(plain with { Halation = new(), Grain = new() }));
+        foreach (var part in new[] { "layers", "before", "after", "regions", "confidence" }) Assert.Equal(bare.GetProperty(part).GetRawText(), film.GetProperty(part).GetRawText());
+        Assert.Equal([.. Notes(bare), "O halo e o grão de filme não entraram nesta medida, que olha só as cores. Eles continuam no vídeo."], Notes(film));
+        Assert.True(film.GetProperty("grade").TryGetProperty("halation", out _) && film.GetProperty("grade").TryGetProperty("grain", out _));
+        Assert.Equal(Notes(bare), Notes(await Ask(plain with { Halation = new(false), Grain = new(false) })));
+    }
+
     [Fact]
     [Trait("Category", "Render")]
     public async Task WhatIsForeseenIsWhatComesOutAlsoBetweenLayersAndWithKeys()

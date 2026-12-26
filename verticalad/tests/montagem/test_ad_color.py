@@ -119,6 +119,10 @@ def test_a_clipforge_grade_is_accepted_with_the_vignette_of_the_ad():
     (grade(LIGHT, exposure=0.2, contrast=1.1), "mistura .*exposure.*contrast"),
     (grade(LIGHT, brilho=1), "unknown field.*brilho"),
     (grade(LIGHT, vignette=2), "vignette"),
+    (grade(LIGHT, halation={}), "não desenha halo \\(halation\\)"),
+    (grade(LIGHT, halation={"enabled": True}, grain={"values": {"amount": 40}}), "halo .* nem grão de filme \\(grain\\)"),
+    (grade(LIGHT, halation={"enabled": False}, grain={"enabled": True}), "não desenha grão"),
+    (grade(LIGHT, grain=True), "grain must be an object"),
     ({"version": 1, "layers": []}, "mathVersion"),
     ({"version": True, "mathVersion": 1, "layers": []}, "version"),
     ({"version": 1, "mathVersion": 1, "layers": {}}, "layers"),
@@ -128,11 +132,15 @@ def test_a_grade_mixed_or_incomplete_is_refused_at_load(doc, message):
         adlib.validate_grade(doc)
 
 
+def test_a_halo_and_a_grain_that_are_off_pass():
+    adlib.validate_grade(grade(LIGHT, halation={"enabled": False, "values": {"strength": 40}}, grain={"enabled": False}))
+
+
 def test_skill_and_core_read_the_same_fixtures(tmp_path):
     folder = adlib.MODULE_DIR.parent / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
     assert adcolor.is_document(adlib.load_edit(folder / "edit-v2-color-document.json").data["grade"])
     wrong = sorted(folder.glob("edit-v2-invalid-color-document-*.json"))
-    assert len(wrong) == 3
+    assert len(wrong) == 4
     for path in wrong:
         with pytest.raises(ValueError, match="grade"):
             adlib.load_edit(path)

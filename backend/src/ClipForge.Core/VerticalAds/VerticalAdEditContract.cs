@@ -277,6 +277,8 @@ public static class VerticalAdEditContract
     private const string GradeKit = "kit:";
     // adlib.COLOR_DOCUMENT_KEYS: any of them says that the object is a clipforge.grade.
     private static readonly string[] ColorDocumentKeys = ["version", "mathVersion", "layers"];
+    // adlib.COLOR_DOCUMENT_EFFECTS: part of a clipforge.grade, and accepted here only when switched off.
+    private static readonly string[] ColorDocumentEffects = ["halation", "grain"];
     private static readonly (string Key, double Min, double Max)[] GradeStart =
         [.. GradeAdjust, ("brightness", SequenceFinishing.Video["brightness"].Min, SequenceFinishing.Video["brightness"].Max), ("gamma", 0.1, 10)];
     private static readonly string[] GradeBalance = ["shadows", "midtones", "highlights"];
@@ -700,14 +702,15 @@ public static class VerticalAdEditContract
         if (mixed.Length > 0)
             reader.Error("mixed_grade", "$.grade", $"grade mistura os campos do anúncio ({string.Join(", ", mixed)}) com um clipforge.grade. Deixe um dos dois: "
                 + "exposure, temperature, tint, contrast e saturation existem numa camada adjust.");
-        RejectUnknownProperties(reader, value, "$.grade", [.. ColorDocumentKeys, "preset", .. GradeAdjust.Select(item => item.Key)]);
+        RejectUnknownProperties(reader, value, "$.grade", [.. ColorDocumentKeys, .. ColorDocumentEffects, "preset", .. GradeAdjust.Select(item => item.Key)]);
         var dark = reader.OptionalNumber(value, vignette, "$.grade.vignette", 0, 1);
         GradeDocument? document = null;
         try
         {
-            var alone = value.EnumerateObject().Where(field => ColorDocumentKeys.Contains(field.Name)).Select(field => $"\"{field.Name}\":{field.Value.GetRawText()}");
+            var alone = value.EnumerateObject().Where(field => ColorDocumentKeys.Contains(field.Name) || ColorDocumentEffects.Contains(field.Name)).Select(field => $"\"{field.Name}\":{field.Value.GetRawText()}");
             document = Grading.Read($"{{{string.Join(',', alone)}}}");
             Grading.Validate(document);
+            GradeEffects.RequireColoursOnly(document);
         }
         catch (ArgumentException problem) { reader.Error("invalid_grade", "$.grade", problem.Message); }
         return new(Grading.Contract, null, null, null, null, null, dark, document);
