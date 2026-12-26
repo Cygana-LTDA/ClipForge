@@ -637,12 +637,14 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
             if gone:
                 return
             gone = True
+            # Out of the queue before the slot is free: who takes the slot next counts the long jobs still in the queue
+            # (_note_acquired), and this one, already done, would shorten the starvation guard by one.
             try:
+                release(queue, name, fh)
+            finally:
                 if active is not None:
                     _clear_running(queue, name)
                     _unlock(active)
-            finally:
-                release(queue, name, fh)
 
     try:
         with (queue.parent / "active.lock").open("a+b") as active:
@@ -680,7 +682,7 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
                 time.sleep(poll)
             try:
                 turn.wait_s = time.monotonic() - started
-                _note_acquired(queue, me, live)
+                _note_acquired(queue, me, live_tickets(queue, label))      # again: `live` is from before the slot was free
                 _write_running(queue, me, command)
                 _say(f"[{label}] vez obtida após {turn.wait_s:.0f} s de fila: {_description(me, 80)}")
                 ran = time.monotonic()

@@ -151,6 +151,40 @@ def test_starvation_guard_lets_the_long_job_in_after_the_cap(tmp_path):
     assert whisper_lock.bypass_count(tmp_path / "queue") == 0
 
 
+def test_a_finished_long_job_does_not_count_as_passed_over(tmp_path, monkeypatch):
+    """The guard counts the shorts that pass a waiting long job. One that ended while the short took the slot is not
+    waiting: its mark let the next long in one short too soon (1 run in 30 of the test above, 25/12/2026)."""
+    queue = tmp_path / "queue"
+    name, ticket = jobqueue.enqueue(queue, "long", "t", "long")
+    take = jobqueue._try_lock
+
+    def long_ends_first(fh):                                 # after the short looked at the queue, before the slot is its own
+        nonlocal ticket
+        if ticket is not None and Path(fh.name).name == "active.lock":
+            jobqueue.release(queue, name, ticket)
+            ticket = None
+        return take(fh)
+
+    monkeypatch.setattr(jobqueue, "_try_lock", long_ends_first)
+    with jobqueue.fifo_turn(queue, "short", poll=0.01, label="t", priority="short"):
+        assert ticket is None and jobqueue.bypass_count(queue) == 0
+
+
+def test_a_job_leaves_the_queue_before_the_slot_is_free(tmp_path, monkeypatch):
+    queue, free = tmp_path / "queue", jobqueue._unlock
+    left = []
+
+    def unlock(fh):
+        if Path(fh.name).name == "active.lock":
+            left.append(sorted(p.name for p in queue.glob("*.ticket")))
+        free(fh)
+
+    monkeypatch.setattr(jobqueue, "_unlock", unlock)
+    with jobqueue.fifo_turn(queue, "job", poll=0.01, label="t"):
+        pass
+    assert left == [[]]
+
+
 def test_long_build_releases_the_slot_between_stages(tmp_path):
     log, gate = tmp_path / "log.txt", tmp_path / "gate"
     build = subprocess.Popen([sys.executable, "-c", BUILD, str(SCRIPTS), str(log), str(gate)],
