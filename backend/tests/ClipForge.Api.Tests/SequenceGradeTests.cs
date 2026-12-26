@@ -143,13 +143,13 @@ public sealed class SequenceGradeTests : IDisposable
     }
 
     [Theory]
-    [InlineData("""{"streams":[{"pix_fmt":"yuv420p","color_range":"tv","color_space":"bt709"}]}""", "bt709", "tv", false)]
-    [InlineData("""{"streams":[{"pix_fmt":"yuvj420p"}]}""", null, "pc", false)]
-    [InlineData("""{"streams":[{"pix_fmt":"yuv420p","color_space":"reserved"}]}""", null, null, false)]
-    [InlineData("""{"streams":[{"pix_fmt":"gbrp","color_range":"pc","color_space":"gbr"}]}""", null, "pc", true)]
-    [InlineData("""{"streams":[]}""", null, null, false)]
-    public void TheMarksOfTheOriginalAreTheOnesItDeclares(string probe, string? matrix, string? range, bool rgb) =>
-        Assert.Equal(new SourceColor(matrix, range, rgb), SourceColor.Read(probe));
+    [InlineData("""{"streams":[{"pix_fmt":"yuv420p","color_range":"tv","color_space":"bt709"}]}""", "bt709", "tv", false, false)]
+    [InlineData("""{"streams":[{"pix_fmt":"yuvj420p"}]}""", null, "pc", false, true)]
+    [InlineData("""{"streams":[{"pix_fmt":"yuv420p","color_space":"reserved"}]}""", null, null, false, false)]
+    [InlineData("""{"streams":[{"pix_fmt":"gbrp","color_range":"pc","color_space":"gbr"}]}""", null, "pc", true, false)]
+    [InlineData("""{"streams":[]}""", null, null, false, true)]
+    public void TheMarksOfTheOriginalAreTheOnesItDeclares(string probe, string? matrix, string? range, bool rgb, bool silent) =>
+        Assert.Equal(new SourceColor(matrix, range, rgb) { Silent = silent }, SourceColor.Read(probe));
 
     /// <summary>What the screen receives is what the render reads, number by number.</summary>
     [Fact]

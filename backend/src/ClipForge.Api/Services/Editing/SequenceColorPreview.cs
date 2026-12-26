@@ -39,7 +39,8 @@ internal static class SequenceColorPreview
     /// <summary>The tables the render would use at one frame of the clock of the keys, in the order they are applied and one right after the other: 32-bit
     /// floats, little endian, red, green and blue of each point, red changing fastest. Their sizes are in <see cref="TableSizeHeader"/>, between commas.
     /// Nearly always there is one, and its size is also the cube root of a twelfth of the bytes.</summary>
-    internal static (int[] Sizes, byte[] Values) Tables(GradeDocument grade, long clock, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct)
+    /// <param name="reread">The picture on the screen was read as BT.601 and the render reads BT.709: the first table takes one to the other.</param>
+    internal static (int[] Sizes, byte[] Values) Tables(GradeDocument grade, long clock, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct, bool reread = false)
     {
         if (clock < 0) throw new ArgumentException("frame: informe o quadro do relógio da animação, a partir de 0.");
         var stages = SequenceGrades.Stages(grade, luts, ct);
@@ -48,7 +49,9 @@ internal static class SequenceColorPreview
         foreach (var stage in stages)
         {
             // Every machine this runs on is little endian, and so is what the browser hands to the graphics card.
-            var table = MemoryMarshal.AsBytes(GradeTable.Bake(Grading.At(stage.Part, clock), stage.Size, CubeLut.Context(SequenceGrades.Find(luts)), ct: ct).Values.Span);
+            var exact = Grading.Compile(Grading.At(stage.Part, clock), CubeLut.Context(SequenceGrades.Find(luts)));
+            var first = reread && place == 0;
+            var table = MemoryMarshal.AsBytes(GradeTable.Bake(first ? colour => exact(SequenceGrades.Reread(colour)) : exact, stage.Size, ct: ct).Values.Span);
             table.CopyTo(values.AsSpan(place));
             place += table.Length;
         }
@@ -72,13 +75,14 @@ public sealed partial class SequenceReviewRenderer
     internal async Task<byte[]> ColorFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, IReadOnlyList<GradeFile> tables, string source, string work, CancellationToken ct)
     {
         const string output = "cor.png";
+        var log = tables.Any(table => SequenceGrades.FromLog(table.Grade)) && await IsSilentAsync(source, ct);
         // Sixteen bits until the end: a conversion stretches the ten of the recording, and through eight the steps would show in a sky. The picture without
         // the grade goes the same way, so that it and its table give the one with the grade.
         var (arguments, graph) = plan.Compile(source, spec, output, video: true, audio: false, measure: false, image: true, wave: false,
             ["-map", "[still]", "-c:v", "png", "-threads:v", "1", "-frames:v", "1", "-update", "1", output], sourceVideo: true, nearWindow: true, pixels: "yuv420p16le");
         // Made smaller before the table, as the browser does with the picture it receives.
         await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), $"{graph};\n[video]{SequenceColorPreview.Fit}," +
-            $"{(tables.Count == 0 ? SequenceRenderPlan.Rgb : SequenceRenderPlan.ThroughTables(tables))},{SequenceColorPreview.Unmarked}[still]", ct);
+            $"{(tables.Count == 0 ? SequenceRenderPlan.Rgb : SequenceRenderPlan.ThroughTables(tables, log))},{SequenceColorPreview.Unmarked}[still]", ct);
         await RunGradedAsync(plan, tables, arguments, work, TimeSpan.FromMinutes(1), ct);
         return await File.ReadAllBytesAsync(Path.Combine(work, output), ct);
     }

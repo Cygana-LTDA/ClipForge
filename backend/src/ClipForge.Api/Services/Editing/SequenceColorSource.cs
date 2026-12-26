@@ -28,6 +28,10 @@ public sealed partial class SequenceReviewRenderer
         return ReadColor(probe.StandardOutput);
     }
 
+    /// <summary>True when the file has no matrix to say.</summary>
+    internal async Task<bool> IsSilentAsync(string source, CancellationToken ct) => SourceColor.Read((await runner.RunAsync("ffprobe", ["-v", "error", "-protocol_whitelist", "file",
+        "-select_streams", "V:0", "-show_entries", "stream=color_range,color_space,pix_fmt", "-of", "json", source], ct, timeout: TimeSpan.FromSeconds(30))).StandardOutput).Silent;
+
     /// <summary>The answer of ffprobe is a text of outside: what is not there, or is not a number, stays unknown.</summary>
     internal static GradeSource ReadColor(string json)
     {
@@ -46,7 +50,7 @@ public sealed partial class SequenceReviewRenderer
             IsFullRange(json) ? "pc" : Text(stream, "color_range"), Depth(),
             Tag("com.apple.quicktime.make", "com.android.manufacturer", "make", "manufacturer"),
             Tag("com.apple.quicktime.model", "com.android.model", "model"),
-            Side("max_content"), Side("max_luminance"));
+            Side("max_content"), Side("max_luminance"), Tag("major_brand"));
 
         JsonElement First(string name) => root.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array ? list.EnumerateArray().FirstOrDefault() : default;
         static IEnumerable<JsonElement> Sides(JsonElement owner) => owner.ValueKind == JsonValueKind.Object && owner.TryGetProperty("side_data_list", out var list) &&
@@ -107,20 +111,45 @@ public sealed partial class SequenceReviewService
         return await Task.Run(() => SequenceGrades.Cube(GradeTable.Bake(Grading.At(grade, clock), size ?? GradeStages.Size(grade), CubeLut.Context(SequenceGrades.Find(tables)), ct: ct), ct), ct);
     }
 
+    // The live tables of a Log grade ask at every move of a control, and the file does not change under it.
+    private (string Path, DateTime Written, bool Silent)? asked;
+
     /// <summary>The live tables of a grade that is being chosen.</summary>
-    internal async Task<(int[] Sizes, byte[] Values)> ColorTablesAsync(GradeDocument grade, long clock, CancellationToken ct)
+    internal async Task<(int[] Sizes, byte[] Values)> ColorTablesAsync(Guid projectId, GradeDocument grade, long clock, CancellationToken ct)
     {
         var tables = await LutsAsync([grade], ct);
+        var reread = SequenceGrades.FromLog(grade) && await IsSilentAsync(projectId, ct);
         // On the pool: it is a calculation of tens of milliseconds, asked for again at every move of a control, and the browser gives up on the ones it no longer needs.
-        return await Task.Run(() => SequenceColorPreview.Tables(grade, clock, tables, ct), ct);
+        return await Task.Run(() => SequenceColorPreview.Tables(grade, clock, tables, ct, reread), ct);
+    }
+
+    private async Task<bool> IsSilentAsync(Guid projectId, CancellationToken ct)
+    {
+        var path = await SourceAsync(projectId, ct);
+        var written = File.GetLastWriteTimeUtc(path);
+        if (asked is { } last && last.Path == path && last.Written == written) return last.Silent;
+        var silent = await ReadingAsync(() => renderer.IsSilentAsync(path, ct), ct);
+        asked = (path, written, silent);
+        return silent;
     }
 
     private async Task<GradeSource> ReadColorAsync(Guid projectId, CancellationToken ct)
     {
+        var path = await SourceAsync(projectId, ct);
+        return await ReadingAsync(() => renderer.ReadColorAsync(path, ct), ct);
+    }
+
+    private async Task<string> SourceAsync(Guid projectId, CancellationToken ct)
+    {
         await using var db = await factory.CreateDbContextAsync(ct);
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(row => row.Id == projectId, ct) ?? throw new KeyNotFoundException("Projeto não encontrado.");
         if (!File.Exists(project.SourcePath)) throw new SequenceMediaException("A gravação original não está mais no lugar.");
-        try { return await renderer.ReadColorAsync(project.SourcePath, ct); }
+        return project.SourcePath;
+    }
+
+    private static async Task<T> ReadingAsync<T>(Func<Task<T>> read, CancellationToken ct)
+    {
+        try { return await read(); }
         catch (Exception error) when (!ct.IsCancellationRequested && error is ProcessFailedException or JsonException or OperationCanceledException)
         {
             throw new SequenceMediaException("Não foi possível ler as marcas de cor da gravação.");

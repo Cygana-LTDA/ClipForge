@@ -193,6 +193,49 @@ public sealed partial class SequenceReviewTests
         }
     }
 
+    /// <summary>S-Log3 as an Alpha writes it, with no word about the matrix. FFmpeg would read BT.601, and only a Log grade changes that.</summary>
+    [Fact]
+    [Trait("Category", "Render")]
+    public async Task ALogRecordingThatNamesNoMatrixIsReadAsBt709InTheTableInTheImageAndInTheExport()
+    {
+        var (project, source, factory, paths, sequences) = await SetupAsync(false, "color=c=0xA07858:s=96x160:r=30:d=0.4,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le," +
+            "setparams=colorspace=unknown:color_primaries=unknown:color_trc=unknown:range=tv", "anullsrc=r=48000:d=0.4", .4);
+        var coded = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, ushort>(await DecodeAsync(source, "dez.raw", ["-frames:v", "1", "-pix_fmt", "yuv420p10le", "-f", "rawvideo"]));
+        var (light, blueward, redward) = ((coded[0] - 64) / 876d, (coded[96 * 160] - 512) / 896d, (coded[96 * 160 * 5 / 4] - 512) / 896d);
+        var grade = new GradeDocument(1, 1, [new("log", "log", Options: new Dictionary<string, string> { ["profile"] = "s-log3-cine" })]);
+        var exact = Grading.Compile(grade)(new(light + 1.5748 * redward, light - (.2126 * 1.5748 * redward + .0722 * 1.8556 * blueward) / .7152, light + 1.8556 * blueward));
+        int[] expected = [.. new[] { exact.R, exact.G, exact.B }.Select(value => (int)Math.Round(255 * Math.Clamp(value, 0, 1)))];
+
+        var segment = Guid.NewGuid();
+        var initial = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Log", [new(segment, null)]), default);
+        var saved = await sequences.AssembleAsync(project, new(SequenceAssemblyContract.Name, 1, Guid.NewGuid(), initial.Revision.Id, "Log",
+            [new SetVideoFinish(segment, new(Fit: "fill", Background: "black", Grade: grade))]), false, default);
+        var reviews = Service(factory, paths);
+        async Task<byte[]> Frame(GradeDocument? chosen)
+        {
+            var path = Path.Combine(_root, $"{Guid.NewGuid():N}.png");
+            await File.WriteAllBytesAsync(path, await reviews.ColorFrameAsync(initial.Document, segment, 4, chosen, null, default));
+            return await PixelBytesAsync(path, null);
+        }
+        Near(expected, await Frame(grade));
+        var (sizes, values) = await reviews.ColorTablesAsync(project, grade, 0, default);
+        var table = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(values).ToArray();
+        var plain = (await Frame(null)).Skip(3 * (28 * 32 + 16)).Take(3).Select(value => (int)Math.Round(value / 255d * (sizes[0] - 1))).ToArray();
+        // The nearest point of the table is near enough: two levels of the picture apart.
+        var point = 3 * (plain[0] + sizes[0] * (plain[1] + sizes[0] * plain[2]));
+        Assert.All(expected.Zip(table[point..(point + 3)]), pair => Assert.InRange(pair.Second * 255 - pair.First, -5, 5));
+
+        var job = await RunAsync(reviews, factory, project, saved.Revision!.Id, Request("export"));
+        Assert.EndsWith(SequenceGrades.LogRecipe, job.Result!.Inputs.Recipe);
+        Near(expected, await DecodeAsync(await SaveAsync(reviews, project, saved.Revision.Id, job, "log.mp4"), "log.raw",
+            ["-vf", "select=eq(n\\,4),scale=32:56,scale=flags=bicubic,format=gbrp16le,format=rgb24", "-frames:v", "1", "-f", "rawvideo"]));
+
+        // Any other grade of the same file is read as it always was.
+        var ordinary = await sequences.AssembleAsync(project, new(SequenceAssemblyContract.Name, 1, Guid.NewGuid(), saved.Revision.Id, "Comum",
+            [new SetVideoFinish(segment, new(Fit: "fill", Background: "black", Grade: Exposure(.2)))]), false, default);
+        Assert.EndsWith(SequenceGrades.Recipe, (await RunAsync(reviews, factory, project, ordinary.Revision!.Id, Request("frame", 2))).Result!.Inputs.Recipe);
+    }
+
     [Fact]
     public async Task ABadTableIsRefusedWithAMessageAndLeavesNothingBehind()
     {
@@ -238,6 +281,10 @@ public sealed partial class SequenceReviewTests
             """);
         Assert.Equal(new GradeSource("smpte2084", "bt2020", "bt2020nc", "tv", 10, "Apple", "iPhone", 1200, 1000), phone);
         Assert.Equal("hdr", GradeSources.Detect(phone)!.Type);
+        // An Alpha names itself only by the format of its file.
+        var alpha = SequenceReviewRenderer.ReadColor("""{"streams":[{"pix_fmt":"yuv422p10le","color_range":"pc","color_space":"unknown"}],"format":{"tags":{"major_brand":"XAVC"}}}""");
+        Assert.Equal("XAVC", alpha.Brand);
+        Assert.Contains("s-log3-cine", GradeSources.Detect(alpha)!.Profiles);
         // Nothing said, or said wrongly, is not known: it is not ordinary colour either.
         Assert.Equal(new GradeSource(null, null, null, null, 8, null, null, null, null), SequenceReviewRenderer.ReadColor(
             """{"streams":[{"pix_fmt":"yuv420p","color_space":"unknown","side_data_list":[{"max_content":"1/0"},{"max_luminance":"muita"}]}]}"""));

@@ -19,6 +19,9 @@ internal sealed record SourceColor(string? Matrix, string? Range, bool Rgb = fal
     /// marks of the original, a player would convert again what is already converted, and two segments cannot carry different marks.</summary>
     internal bool Converted { get; init; }
 
+    /// <summary>The file does not say its matrix. Sony writes S-Log3 so, and in BT.709 (docs/index.html#cor-render).</summary>
+    internal bool Silent { get; init; }
+
     // The names that «scale» takes. Any other is read, and written back, as FFmpeg does without a mark.
     private static readonly string[] Matrices = ["bt709", "smpte170m", "bt470bg", "fcc", "smpte240m", "bt2020nc"];
 
@@ -29,8 +32,9 @@ internal sealed record SourceColor(string? Matrix, string? Range, bool Rgb = fal
         var stream = document.RootElement.TryGetProperty("streams", out var streams) ? streams.EnumerateArray().FirstOrDefault() : default;
         string? Value(string key) => stream.ValueKind == JsonValueKind.Object && stream.TryGetProperty(key, out var value) ? value.GetString() : null;
         var (matrix, format) = (Value("color_space"), Value("pix_fmt") ?? "");
+        var rgb = matrix == "gbr" || format.StartsWith("gbr", StringComparison.Ordinal) || format.StartsWith("rgb", StringComparison.Ordinal) || format.StartsWith("bgr", StringComparison.Ordinal);
         return new(Matrices.Contains(matrix) ? matrix : null, SequenceReviewRenderer.IsFullRange(json) ? "pc" : Value("color_range") == "tv" ? "tv" : null,
-            matrix == "gbr" || format.StartsWith("gbr", StringComparison.Ordinal) || format.StartsWith("rgb", StringComparison.Ordinal) || format.StartsWith("bgr", StringComparison.Ordinal));
+            rgb) { Silent = !rgb && matrix is null or "unknown" };
     }
 
     /// <summary>From the table back to eight bits. In the full range FFmpeg rounds the colour down on its way to eight bits, almost a whole
@@ -88,6 +92,21 @@ internal static class SequenceGrades
         [.. GradeStages.Of(grade, Find(luts), ct).Select(stage => Grading.IsAnimated(stage.Part) ? stage with { Size = Size(stage.Part, luts) } : stage)];
 
     internal static Func<string, CubeLut?> Find(IReadOnlyDictionary<string, CubeLut>? luts) => table => luts?.GetValueOrDefault(table);
+
+    /// <summary>True when the recording is Log: it says so in a layer, or in the table that converts it.</summary>
+    internal static bool FromLog(GradeDocument? grade) => grade?.Layers.Any(layer => layer.Enabled && (layer.Type == "log" ||
+        layer.Type == "lut" && layer.Options is { } options && options.GetValueOrDefault("role") == "technical" && GradeLogProfiles.Find(options.GetValueOrDefault("expects") ?? "") is not null)) == true;
+
+    /// <summary>Added to the recipe when a Log recording that names no matrix is read as BT.709.</summary>
+    internal const string LogRecipe = "/log-bt709-v1";
+
+    /// <summary>From the RGB of a picture read as BT.601, which is what the screen has of a file without a matrix, to the one the render reads for a Log grade.</summary>
+    internal static Rgb Reread(Rgb read)
+    {
+        var y = .299 * read.R + .587 * read.G + .114 * read.B;
+        var (u, v) = ((read.B - y) / 1.772, (read.R - y) / 1.402);
+        return new(y + 1.5748 * v, y - (.2126 * 1.5748 * v + .0722 * 1.8556 * u) / .7152, y + 1.8556 * u);
+    }
 
     /// <summary>Points on each side of the table. An animated grade has the same size in every window, also in a still image of it,
     /// so that a preview, a piece of an export and the whole export draw the same colours.</summary>
@@ -274,7 +293,7 @@ internal sealed partial record SequenceRenderPlan
         if (Marks is not { } marks || files is null) throw new InvalidOperationException("O trecho tem ajuste de cor, e quem monta o render não preparou as tabelas dele.");
         var tables = passes.SelectMany(pass => stages.GetOrAdd(Grading.Signature(pass.Grade), _ => SequenceGrades.Stages(pass.Grade, Luts)).Select(stage => (stage.Part, stage.Size, pass.Clock))).ToArray();
         // Only floats with haldclut: with integers in separate planes, it reads the table wrong (docs/index.html#cor-render).
-        var line = $"[{source}]scale=flags=bicubic,format={(tables.Any(table => Grading.IsAnimated(table.Part)) ? "gbrpf32le" : "gbrp16le")}";
+        var line = $"[{source}]scale=flags=bicubic{(marks.Silent && passes.Any(pass => SequenceGrades.FromLog(pass.Grade)) ? LogMatrix : "")},format={(tables.Any(table => Grading.IsAnimated(table.Part)) ? "gbrpf32le" : "gbrp16le")}";
         var moved = 0;
         foreach (var (part, size, clock) in tables)
         {
@@ -303,9 +322,13 @@ internal sealed partial record SequenceRenderPlan
     /// <summary>The picture in RGB with sixteen bits. FFmpeg goes straight from video to eight bits of RGB by a shortcut that takes the colour of the nearest
     /// sample, and an edge comes out tens of levels away from the same edge through a table (docs/index.html#cor-previa).</summary>
     internal const string Rgb = "scale=flags=bicubic,format=gbrp16le";
+    private const string LogMatrix = ":in_color_matrix=bt709";
+
+    /// <summary>A grade of this document reads the original in another matrix than FFmpeg would.</summary>
+    internal bool ReadsLog => Color is { Silent: true } && SequenceGrades.Of(Document).Any(SequenceGrades.FromLog);
 
     private static string Lookup(GradeFile still) => $"lut3d=file={still.Name}:interp=tetrahedral";
 
     /// <summary>The picture in RGB through still tables, one after the other.</summary>
-    internal static string ThroughTables(IEnumerable<GradeFile> still) => $"{Rgb},{string.Join(',', still.Select(Lookup))}";
+    internal static string ThroughTables(IEnumerable<GradeFile> still, bool log = false) => $"scale=flags=bicubic{(log ? LogMatrix : "")},format=gbrp16le,{string.Join(',', still.Select(Lookup))}";
 }

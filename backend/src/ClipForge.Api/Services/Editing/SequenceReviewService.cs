@@ -212,6 +212,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         if (music is not null) recipe += SequenceReviewRenderer.MusicRecipe;
         if (plan.FullRange) recipe += SequenceReviewRenderer.FullRangeRecipe;
         if (plan.Color is not null) recipe += SequenceGrades.Recipe;
+        if (plan.ReadsLog || referencePlan is { ReadsLog: true }) recipe += SequenceGrades.LogRecipe;
         var divided = renderer.InPieces(document, spec);
         if (divided) recipe += SequenceReviewRenderer.PiecesRecipe;
         var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?
