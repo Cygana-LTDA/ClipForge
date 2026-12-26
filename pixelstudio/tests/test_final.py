@@ -2,6 +2,8 @@
 import json
 import os
 import sys
+import types
+from concurrent import futures
 from pathlib import Path
 
 import pytest
@@ -15,6 +17,34 @@ import render_  # noqa: E402
 
 class Parou(Exception):
     pass
+
+
+def test_desenhos_do_cache_nao_ensinam_que_o_final_cabe_em_menos_memoria(tmp_path, monkeypatch):
+    class Fila(futures.Executor):       # os processos que desenham, sem abrir nenhum
+        def __init__(self, *_, **__): pass
+
+        def submit(self, _, lote):
+            feito = futures.Future()
+            feito.set_result((lote[0],))
+            return feito
+
+    avisos, prontos = [], set()
+    monkeypatch.setitem(sys.modules, "scheduler", types.SimpleNamespace(note_reused=lambda: avisos.append(1)))
+    monkeypatch.setattr(futures, "ProcessPoolExecutor", Fila)
+    monkeypatch.setattr(render_, "chaves", lambda v: None)
+    monkeypatch.setattr(render_, "_arq", lambda v, K, n: n)
+    monkeypatch.setattr(render_, "_inteiro", prontos.__contains__)
+    plano = object()
+    v = types.SimpleNamespace(em=lambda t: plano, arquivo="", _linhas={})
+
+    def avisa(faltam):
+        prontos.clear()
+        prontos.update(range(faltam, 60))
+        avisos.clear()
+        render_.desenhos(v, list(range(60)), 3, mudo=True)
+        return bool(avisos)
+
+    assert [avisa(n) for n in (60, 45, 15, 0)] == [False, False, True, True]     # seis lotes, cinco, dois e nenhum, para três processos
 
 
 def test_o_final_pede_a_vez_e_a_previa_nao(tmp_path, monkeypatch):

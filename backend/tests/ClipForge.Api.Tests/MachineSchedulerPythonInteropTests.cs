@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using ClipForge.Api.Services.Scheduling;
 
 namespace ClipForge.Api.Tests;
@@ -45,6 +46,18 @@ public sealed class MachineSchedulerPythonInteropTests
         started = pathlib.Path(sys.argv[2])
         with scheduler.machine_turn(sys.argv[3], "python waiter", poll=0.05):
             started.write_text("ok", encoding="utf-8")
+        """;
+
+    private const string Learner = """
+        import pathlib, sys
+        sys.path.insert(0, sys.argv[1])
+        import job_memory
+        store, ready = job_memory.Store(pathlib.Path(sys.argv[2])), pathlib.Path(sys.argv[3])
+        assert store.note("both", 700, 1000) and store.note("k", 300, 1000, calculated=True)
+        ready.write_text("ok", encoding="utf-8")
+        for n in range(20):
+            assert store.note(f"python-{n}", 100 + n, 1000)
+        print(store.measures("both"))
         """;
 
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(60);
@@ -119,6 +132,40 @@ public sealed class MachineSchedulerPythonInteropTests
         {
             lease.Dispose();
         }
+    }
+
+    [PythonSchedulerFact]
+    public async Task Python_and_the_api_write_the_same_memory_file_and_nobody_loses_a_field_or_a_measure()
+    {
+        using var sandbox = new SchedulerSandbox();
+        var path = Path.Combine(sandbox.Root, JobMemory.FileName);
+        File.WriteAllText(path, """
+            {"schema": "clipforge.job-memory", "version": 1, "later": {"a": [1]}, "jobs": {"both": {"peaks": [900], "new": "ação", "updatedNs": 1}, "k": {"peaks": [5]}}}
+            """);
+        var store = new JobMemoryStore(path);
+        var ready = Path.Combine(sandbox.Root, "ready");
+        using var python = new PythonChild(sandbox, Learner, SchedulerRepository.Scripts, path, ready);
+        await SchedulerSandbox.WaitUntilAsync(() => File.Exists(ready) || python.HasExited, "a primeira medida do Python", 60);
+        for (var n = 0; n < 20; n++) Assert.True(store.Note($"api-{n}", 200 + n, 1000, calculated: false, whole: true));
+        Assert.True(await python.WaitForExitAsync(Wait), python.Describe());
+        Assert.True(python.ExitCode == 0, python.Describe());
+
+        Assert.True(store.Note("both", 800, 1000, calculated: false, whole: true));
+        Assert.Equal([900, 700, 800], store.Measures("both", calculated: false));
+        Assert.Equal([0.3], store.Measures("k", calculated: true));
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(1, document.RootElement.GetProperty("later").GetProperty("a")[0].GetInt32());
+        var jobs = document.RootElement.GetProperty("jobs");
+        Assert.Equal("ação", jobs.GetProperty("both").GetProperty("new").GetString());
+        Assert.Equal(5, jobs.GetProperty("k").GetProperty("peaks")[0].GetInt32());
+        foreach (var (who, first) in new[] { ("python", 100), ("api", 200) })
+            for (var n = 0; n < 20; n++) Assert.Equal([first + n], store.Measures($"{who}-{n}", calculated: false));
+
+        // And Python reads what the API wrote last.
+        using var reader = new PythonChild(sandbox, "import pathlib, sys; sys.path.insert(0, sys.argv[1]); import job_memory; print(job_memory.Store(pathlib.Path(sys.argv[2])).measures('both'))",
+            SchedulerRepository.Scripts, path);
+        Assert.True(await reader.WaitForExitAsync(Wait), reader.Describe());
+        Assert.Equal("[900, 700, 800]", reader.Output.Trim());
     }
 
     /// <summary>A Python child with the sandbox's scheduler folders and no measurement; always killed on dispose.</summary>

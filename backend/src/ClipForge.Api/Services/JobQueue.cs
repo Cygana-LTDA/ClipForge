@@ -234,7 +234,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         // render, so one browser never keeps the whole machine. A lint another job already did takes no turn at all.
         var lint = await LintTurnAsync(initialJob, stoppingToken);
         var turn = lint is null ? initialJob.Kind : JobKinds.AnimationLint;
-        var asked = lint is not null ? new JobTurn(lint.EstimateS) : await JobTurn.ReadAsync(initialDb, initialJob, animation, stoppingToken);
+        var asked = lint is not null ? new JobTurn(lint.EstimateS) : await JobTurn.ReadAsync(initialDb, initialJob, animation, configuration,
+            stoppingToken);
         // A queued job cancelled while it waits for its slot stops waiting at once. Before the machine scheduler the
         // wait only delayed other API jobs and ended in a failed claim; now the waiting job also holds a ticket in the
         // machine queue, and the strict order makes the scripts behind it wait too (docs/index.html#agendador-regras).
@@ -262,6 +263,9 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         // A long render on a profile with longJobPriority belowNormal: every process this job starts (FFmpeg, the
         // animation renderer, music.py) runs «abaixo do normal». The AsyncLocal flag stays inside this job's flow.
         JobProcessPriority.BelowNormal = resource is HeavyWorkLease { LowerProcessPriority: true };
+        // Set for every job, so that one without a turn never counts in the meter of another.
+        var machine = (resource as HeavyWorkLease)?.Machine;
+        JobMemoryMeter.Current = machine?.Meter;
         using var cancellation = new CancellationTokenSource();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, cancellation.Token);
         // The token is registered BEFORE the claim: a cancel that loses the Queued race (the job is already Running)
@@ -279,7 +283,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             await OnStageAsync(JobQueueStage.AfterClaim, id);
             await using var db = await factory.CreateDbContextAsync(stoppingToken);
             var job = await db.Jobs.SingleAsync(j => j.Id == id, stoppingToken);
-            again = await RunClaimedAsync(db, job, lint is not null, cancellation, linked.Token, stoppingToken);
+            again = await RunClaimedAsync(db, job, lint is not null, machine, cancellation, linked.Token, stoppingToken);
             if (again && cancellation.IsCancellationRequested) await CancelAsync(id, CancellationToken.None);
         }
         finally
@@ -310,8 +314,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     }
 
     /// <summary>Runs the work of a claimed job. True when the job went back to the queue for its next step.</summary>
-    private async Task<bool> RunClaimedAsync(AppDbContext db, Job job, bool lintStep, CancellationTokenSource cancellation, CancellationToken ct,
-        CancellationToken stoppingToken)
+    private async Task<bool> RunClaimedAsync(AppDbContext db, Job job, bool lintStep, MachineLease? machine, CancellationTokenSource cancellation,
+        CancellationToken ct, CancellationToken stoppingToken)
     {
         try
         {
@@ -330,6 +334,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             {
                 var timer = PipelineTimings.Start();
                 await animation.ProcessLintAsync(job.Id, ct);
+                machine?.WorkCompleted();
                 PipelineTimings.Record(job, "lint", timer.Elapsed);
                 await db.SaveChangesAsync(CancellationToken.None);
                 if (job.Kind == JobKinds.AnimationRender) return await RequeueAsync(db, job.Id);
@@ -343,6 +348,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             else if (job.Kind == JobKinds.DownloadAudio) await ProcessAudioDownloadAsync(job, ct);
             else if (job.Kind == JobKinds.DownloadReference) await ProcessReferenceDownloadAsync(job, ct);
             else throw new InvalidOperationException($"Tipo de job desconhecido: {job.Kind}");
+            machine?.WorkCompleted();
             // Once the external work and any atomic promotion have committed, a late cancellation must not turn a
             // completed result into a cancelled job. A cancel request recorded meanwhile ("Cancelamento solicitado.")
             // is cleared: the job did complete.

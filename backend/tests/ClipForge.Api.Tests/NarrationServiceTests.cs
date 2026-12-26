@@ -253,6 +253,19 @@ public sealed class NarrationServiceTests
         Assert.Equal(11, store.Worker.Finishings[^1]?.Seed);
         var latest = Assert.IsType<NarrationRevisionDetail>((await service.GetAsync(script.ProjectId, Ct)).CurrentRevision);
         Assert.Equal(new[] { true, false, true, true }, latest.Segments.Select(segment => segment.Reused));
+
+        // Nothing left to speak: the model does not open, and the next reservation must not follow what this one takes.
+        var same = await service.CreateProfileAsync(script.ProjectId,
+            new(script.Id, "voxcpm2-test", "voxcpm2:test", 1m, "en-us", Seed: 10), "same-voice", Ct);
+        var meter = JobMemoryTests.Listen();
+        await store.ProcessAsync((await service.EnqueueAsync(script.ProjectId, new(script.Id, same.Id, latest.Id), "joined", Ct)).Id);
+        latest = Assert.IsType<NarrationRevisionDetail>((await service.GetAsync(script.ProjectId, Ct)).CurrentRevision);
+        Assert.Equal(new[] { 4, 1 }, store.Worker.BatchSizes);
+        Assert.True(meter.Reused);
+        meter = JobMemoryTests.Listen();
+        await store.ProcessAsync((await service.EnqueueAsync(script.ProjectId, new(script.Id, same.Id, latest.Id, [target.ParagraphId]), "again", Ct)).Id);
+        Assert.Equal(new[] { 4, 1, 1 }, store.Worker.BatchSizes);
+        Assert.False(meter.Reused);
     }
 
     [Fact]

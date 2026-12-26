@@ -16,12 +16,18 @@ import hashlib
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
-import en_normalizer
-import ptbr_normalizer
-
 HERE = Path(__file__).resolve().parent
+# Os normalizadores são os da narração de produção (só biblioteca padrão, servem também no venv do benchmark).
+NARRATION = str(HERE.parents[3] / "worker" / "narration")
+if NARRATION not in sys.path:
+    sys.path.append(NARRATION)        # no fim: nada de lá fica na frente dos módulos do benchmark
+
+import normalize_en
+import normalize_ptbr
+
 SCHEMA = "clipforge.animation-f0.voice-corpus"
 LANGUAGES = ("pt-BR", "en")
 # docs/index.html#animacao-voz fixes the per-language composition.
@@ -31,7 +37,7 @@ LONG_MIN_WORDS = 30
 
 
 def normalizer(language: str):
-    return {"pt-BR": ptbr_normalizer, "en": en_normalizer}[language]
+    return {"pt-BR": normalize_ptbr, "en": normalize_en}[language]
 
 
 def content_hash(sentences: list[dict]) -> str:

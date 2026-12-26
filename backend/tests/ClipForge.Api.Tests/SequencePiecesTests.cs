@@ -108,9 +108,11 @@ public sealed partial class SequenceReviewTests
         var runs = new PieceRuns(_runner) { DieAt = "v001.mov" };
         var request = Request("export");
         var job = await InPieces(runs).ScheduleAsync(project, revision, request, default);
+        var meter = JobMemoryTests.Listen();
         // FFmpeg dies in the middle of the second piece, as when the application closes.
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => FinishAsync(InPieces(runs), factory, project, revision, job.Id));
         Assert.Equal(["s000.mov", "v000.mov", "v001.mov"], runs.Taken());
+        Assert.False(meter.Reused);
         var folder = Assert.Single(Directory.GetDirectories(pieces));
         Assert.Equal(["s000.mov", "s000.mov.json", "v000.mov", "v000.mov.json"], Directory.GetFiles(folder).Select(Path.GetFileName).Order());
 
@@ -119,6 +121,7 @@ public sealed partial class SequenceReviewTests
         await File.AppendAllTextAsync(Path.Combine(folder, "s000.mov"), "x");
         var done = await FinishAsync(InPieces(runs), factory, project, revision, job.Id);
         Assert.Equal(["s000.mov", "v001.mov"], runs.Taken());
+        Assert.True(meter.Reused);                                  // the piece that was ready may be the heaviest
         Assert.Equal("generated", done.CacheStatus);
         Assert.EndsWith(SequenceReviewRenderer.PiecesRecipe, done.Result!.Inputs.Recipe);
         Assert.Empty(Directory.GetDirectories(pieces));

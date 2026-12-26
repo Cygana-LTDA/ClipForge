@@ -53,6 +53,7 @@ public sealed class AnimationRendererProcess(ILogger<AnimationRendererProcess> l
         logger.LogInformation("Executando o renderer de animação ({ArgumentCount} argumentos)", arguments.Count);
         if (!process.Start()) throw new InvalidOperationException($"Não foi possível iniciar {executable}.");
         Scheduling.JobProcessPriority.Apply(process);
+        Scheduling.JobMemoryMeter.Watch(process);
         var output = Task.WhenAll(PumpAsync(process.StandardOutput, stdout), PumpAsync(process.StandardError, line =>
         {
             if (line.StartsWith(GpuNotesPrefix, StringComparison.Ordinal)) logger.LogInformation("{Line}", AnimationRendererProtocol.Bounded(line, 300));

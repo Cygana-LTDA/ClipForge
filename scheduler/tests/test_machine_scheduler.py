@@ -169,7 +169,7 @@ def test_without_machine_json_one_job_at_a_time(dirs):
     _assert_no_overlap(_events(dirs))
 
 
-def test_a_killed_holder_frees_its_slots_at_the_next_poll(dirs):
+def test_a_killed_holder_frees_its_slots_at_the_next_poll(dirs, monkeypatch):
     holder = _job(dirs, "H", need=GPU, gate=True)                     # never released by the gate
     _wait(lambda: _started(dirs, "H"), what="H start")
     waiter = _job(dirs, "W", need=GPU)
@@ -184,8 +184,10 @@ def test_a_killed_holder_frees_its_slots_at_the_next_poll(dirs):
     holder.communicate(timeout=30)
     _finish({"W": waiter})
     assert _span(_events(dirs), "W")[0] - killed < 5                  # the OS dropped the dead holder's locks
-    # its ticket is removed (with its sidecar and its bridge) by the next reader once past the creation grace
-    time.sleep(scheduler.jq.STALE_GRACE_S)
+    # its ticket is removed (with its sidecar and its bridge) by the next reader once past the creation grace: the
+    # age comes from the ticket's name, so the clock of this reader goes ahead instead of the test waiting for it
+    past_grace = time.time_ns() + int(scheduler.jq.STALE_GRACE_S * 1e9)
+    monkeypatch.setattr(scheduler.jq.time, "time_ns", lambda: past_grace)
     queue = dirs["machine"] / "queue"
     assert scheduler.live_jobs(queue) == [] and not list(queue.iterdir())
     assert scheduler.old_copy_blockers(dirs["render"] / "queue", f"{time.time_ns():020d}-1-long-{1:020d}-0.ticket") == []
@@ -316,6 +318,18 @@ def test_whisper_and_machine_nested_never_deadlock(dirs, tmp_path):
 
 # --- --measure: the lock of the benchmarks and a quiet queue (fase K) ---------------------------
 
+# `--measure` looks at the queue every 2 s, twice before the lock and twice after it. The tests of what happens around
+# a measurement call the function behind it, with a short poll; the command line itself (arguments, row on stdout, exit
+# code) is proved by test_measure_holds_the_lock_waits_for_the_running_job_and_releases.
+MEASURE = ("import sys; sys.path.insert(0, sys.argv[1]); import measure_window, scheduler\n"
+           "scheduler.jq.utf8_stdio()\n"
+           "sys.exit(measure_window.measure(sys.argv[2:], poll=0.1))\n")
+
+
+def _measure_command(*cmd: str) -> list[str]:
+    return [sys.executable, "-c", MEASURE, str(SCRIPTS), *cmd]
+
+
 def _measure_env(dirs, monkeypatch) -> Path:
     lock = dirs["machine"].parent / "heavy-measure.lock"
     monkeypatch.setenv(scheduler.MEASURE_LOCK_ENV, str(lock))
@@ -331,9 +345,8 @@ def test_a_benchmark_with_its_own_lock_runs_inside_measure(dirs, monkeypatch):
              "poll_seconds=0.1) as held:\n"
              "    print('dentro', held['owner'])\n"
              "print('trava', path.exists())\n")
-    done = subprocess.run([sys.executable, str(SCRIPTS / "scheduler.py"), "--measure", "--", sys.executable, "-c",
-                           child, str(SCRIPTS), scheduler.MEASURE_LOCK_ENV], capture_output=True, text=True,
-                          encoding="utf-8", timeout=60)
+    done = subprocess.run(_measure_command(sys.executable, "-c", child, str(SCRIPTS), scheduler.MEASURE_LOCK_ENV),
+                          capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert done.returncode == 0, done.stderr
     assert "dentro scheduler-measure" in done.stdout and "trava True" in done.stdout    # its release left it
     assert not lock.exists()
@@ -422,9 +435,8 @@ OWN_WHISPER = ("with whisper_lock.fifo_turn(pathlib.Path(sys.argv[3]), 'medido',
 def _measured(lock_flag: Path, module: str, body: str, *args: str):
     code = MEASURED.format(module=module, body=body)
     return subprocess.Popen(
-        [sys.executable, str(SCRIPTS / "scheduler.py"), "--measure", "--", sys.executable, "-c", code, str(SCRIPTS),
-         str(lock_flag), *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        _measure_command(sys.executable, "-c", code, str(SCRIPTS), str(lock_flag), *args),
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
 
 
 def _end(*processes):
@@ -509,10 +521,12 @@ def test_a_half_written_lock_goes_stale_by_the_date_of_the_file(dirs):
     assert scheduler.measure_lock_holder() is None
 
 
-def test_a_late_job_is_told_apart_by_sign_of_life(dirs, living, capsys, monkeypatch):
-    busy = subprocess.Popen([sys.executable, "-c", "while True: pass"])
+def test_a_late_job_is_told_apart_by_sign_of_life(dirs, living, capsys, monkeypatch, tmp_path):
+    up = tmp_path / "up"
+    busy = subprocess.Popen([sys.executable, "-c", "import pathlib, sys\npathlib.Path(sys.argv[1]).touch()\n"
+                             "while True: pass", str(up)])
     try:
-        time.sleep(1.0)                                              # a venv python is a launcher: let the child start
+        _wait(up.exists, what="the busy process")                    # a venv python is a launcher: let the child start
         jobs = [type("J", (), {"name": n, "ticket": type("T", (), {"pid": str(p.pid)})})() for n, p in
                 (("busy", busy), ("idle", living))]
         assert scheduler._signs_of_life(jobs) == {"busy": True, "idle": False}

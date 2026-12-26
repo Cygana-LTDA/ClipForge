@@ -1,0 +1,16 @@
+{
+  "comment": "The kind of a wait reason (scheduler.wait_key), which the history counts seconds by in `waitSecondsBy`. The texts are the ones both clients write.",
+  "cases": [
+    {"reason": "na fila atrás de 2 trabalho(s)", "key": "queue"},
+    {"reason": "medição pesada em curso (lint; mais um, desde 2026-12-25T10:00:00Z): nenhum trabalho novo começa", "key": "measurement"},
+    {"reason": "cópia antiga do script na fila à frente: build (pid 12)", "key": "old-copy"},
+    {"reason": "vaga de render ocupada por um processo sem registro (versão anterior do script)", "key": "old-copy"},
+    {"reason": "vagas de CPU: precisa de 1, 0 livre(s) de 2", "key": "cpu-slot"},
+    {"reason": "GPU ocupada por outro trabalho (uma vaga de GPU por máquina)", "key": "gpu-slot"},
+    {"reason": "um trabalho com a máquina inteira em curso não divide a máquina", "key": "whole-machine"},
+    {"reason": "CPU: 71% reservados pelos trabalhos em curso (medidos: 41%), faltam 9 pontos (limite 85%, este trabalho declara 23%)", "key": "cpu"},
+    {"reason": "CPU: 71% em uso, faltam 9 pontos (limite 85%, este trabalho declara 23%); RAM: 12,0 GB de 15,1 GB em uso, faltam 1,2 GB (limite 85%, este trabalho declara 2,0 GB)", "key": "cpu+ram"},
+    {"reason": "VRAM: 7,0 GB de 8,0 GB em uso por outros programas, acima do limite de 85% (6,8 GB)", "key": "vram"},
+    {"reason": "um motivo que ninguém conhece", "key": "other"}
+  ]
+}

@@ -1,7 +1,16 @@
 """The build takes the render slot per heavy stage (render_lock.BuildTurns, scheduler/tests/test_render_queue.py)."""
 import os
 
+import adlib
 import render_lock
+
+
+def test_words_that_came_from_the_cache_say_so_and_the_ones_whisper_heard_do_not(monkeypatch):
+    for model, reused in ((None, True), (object(), False)):
+        monkeypatch.setattr(adlib, "_model", model)
+        with render_lock.render_turn("palavras", poll=0.05) as turn:
+            adlib.words_came_ready()
+            assert turn.reused is reused
 
 
 def test_build_main_takes_the_slot_per_stage_under_the_workspace_lock(tmp_path, monkeypatch, capsys):

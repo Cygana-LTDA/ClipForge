@@ -90,6 +90,12 @@ def test_musica_longa_em_janelas_e_a_mesma(m,fica,monkeypatch):
     for x,y in [(a,b)]+[(fa[i],fb[i]) for i in fica]: d=np.abs(x-y); assert d[:,F.SR:-F.SR//2].max()<1e-4 and d.max()<.05      # nas pontas, a conta inteira emenda o fim com o começo (som/fita.py)
     assert abs(ia['lufs']-ib['lufs'])<.02 and [t['ini'] for t in ia['trechos']]==[t['ini'] for t in ib['trechos']]
     assert sum(c==2 and q>3.9 for c,q in lido)==len(fica)+1      # só a leitura final deste teste pede inteiras as faixas e a soma
+def test_filtro_em_tamanho_rapido_e_a_conta_circular_de_sempre():
+    """Um primo de amostras, com as pontas altas: emendado até um tamanho rápido, o filtro dá o mesmo som, também onde o fim encosta no começo."""
+    from som import compor as C
+    n=100003; x=np.random.default_rng(1).standard_normal((2,n))*.1+np.linspace(-.3,.3,n); assert not B._so_pequenos(n) and B._tamanho(n)%64==0 and n<=B._tamanho(n)<n*1.02
+    for y,g in ((B._k(x),B._curva_k(n)),(C.eq(x,3.,2.),C._curva_eq(n,3.,2.)),(B.filtra(x[0],C._harmonicos_do_grave),C._harmonicos_do_grave(n))):
+        z=np.fft.irfft(np.fft.rfft(x if y.ndim==2 else x[0],axis=-1)*g,n,axis=-1); assert y.shape==z.shape and np.abs(y-z).max()<10**(-100/20)
 def test_limitador_e_cliques_em_pedacos_iguais_bit_a_bit():
     from som import fita as F
     r=np.random.default_rng(3); n=F.SR*3+17; x=.3*r.standard_normal((2,n)); x[:,70000]+=5; le=lambda i,j:x[:,i:j]

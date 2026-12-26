@@ -11,8 +11,32 @@ import pytest
 
 import adlib
 import color_preview
+import frame_determinism
 
 SCRIPTS = color_preview.Path(color_preview.__file__).parent
+
+
+def test_few_frames_learn_their_memory_apart_from_the_frames_of_the_build(tmp_path, monkeypatch):
+    class Asked(Exception):
+        pass
+
+    def turn(*args, **options):
+        raise Asked(options.get("stage"), options.get("memory_label"))
+
+    (tmp_path / "source.mp4").write_bytes(b"x")
+    monkeypatch.setattr(color_preview, "render_turn", turn)
+    monkeypatch.setattr("sys.argv", ["color_preview.py", str(write_edit(tmp_path)), "--work", str(tmp_path / "build")])
+    with pytest.raises(Asked) as asked:
+        color_preview.main()
+    assert asked.value.args == ("frames", "color-preview")          # the CPU of the stage, and a memory of its own
+
+    monkeypatch.setattr(frame_determinism, "BuildTurns", turn)
+    monkeypatch.setattr(frame_determinism.adlib, "renderer_ready", lambda folder: True)
+    (tmp_path / "timing.js").write_text('window.TIMING = {"frames": 90, "fps": 30};', encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["frame_determinism.py", str(tmp_path / "overlay.html"), "--out", str(tmp_path / "out")])
+    with pytest.raises(Asked) as asked:
+        frame_determinism.main()
+    assert asked.value.args == (None, "determinism")
 
 
 def test_parse_ref():

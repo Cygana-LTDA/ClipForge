@@ -85,9 +85,10 @@ def potencia(le, i, j, p):
 
 
 def pico_real(le, n, p):
+    p = min(p, SR * 10)      # quatro vezes mais amostras: a música inteira de uma vez seria o maior gasto de memória de todos
     if n <= p:
         return B.true_peak(le(0, n))
-    return max(float(np.abs(_quatro(le(i, j))[:, (a - i) * 4:(b - i) * 4]).max()) for a, b, i, j in janelas(n, min(p, SR * 10), SR))
+    return max(float(np.abs(_quatro(le(i, j))[:, (a - i) * 4:(b - i) * 4]).max()) for a, b, i, j in janelas(n, p, SR))
 
 
 def _quatro(x):

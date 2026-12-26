@@ -743,8 +743,10 @@ def main(argv: list[str] | None = None) -> int:
         frames = frames_to_end(a.source, a.start, a.fps) if a.end is None else int(round((a.end - a.start) * a.fps))
         request = dict(fps=a.fps, tonemap=hdr, ratio=a.ratio or DEFAULT_RATIO, warmup=a.warmup,
                        cut_threshold=a.cut_threshold, cuts=cuts, model=a.model, renew=a.renew)
-        with _machine_turn(a.source, a.start, frames, request):
+        with _machine_turn(a.source, a.start, frames, request) as turn:
             r = matte_frames(a.source, a.start, frames, **request)
+            if turn is not None and r["cached"]:            # another run made it while this one waited
+                turn.reused = True
         if a.out:
             link_into(r, Path(a.out), a.overwrite)
         print(f"ok: {r['info']['frames']} quadros{' (cache)' if r['cached'] else ''} -> {a.out or r['json'].parent}")

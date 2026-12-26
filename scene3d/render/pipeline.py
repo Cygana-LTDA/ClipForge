@@ -422,7 +422,7 @@ def _relight(req: Request, data: dict, doc: Path, out: Path, run_dir: Path, cach
             cycles = profile_block("N4", frames=unit["profile"]["frames"][:1])      # the measure is made in Cycles
             work = run_dir / "light-session"
             with queue.short_turn(f"scene3d luz {doc.stem}", queue.kind_for(cycles), req.queue,
-                                  declare=_declare(cycles, budgets, ids, log)):
+                                  declare=_declare(cycles, budgets, ids, log), memory_label="light"):
                 _, session = run_unit(unit, unit["profile"], blender, work, req.timeout, log)
             made = {f.get("room"): f.get("probe") for f in session.get("rooms", []) if isinstance(f, dict)}
             for r in missing:
@@ -471,7 +471,7 @@ def _render_masks(data: dict, doc: Path, stem: str, out: Path, run_dir: Path, ca
         log(f"máscara do móvel da frente: {', '.join(missing)}")
         work = run_dir / "mask-session"
         with queue.short_turn(f"scene3d máscara {doc.stem}", queue.kind_for(unit["profile"]), req.queue,
-                              declare=_declare(unit["profile"], budgets, missing, log)):
+                              declare=_declare(unit["profile"], budgets, missing, log), memory_label="mask"):
             run_unit(unit, unit["profile"], blender, work, req.timeout, log)
         for rid in missing:
             made = work / "frames" / plan.mask_name(rid)

@@ -86,7 +86,7 @@ compatibility path and that section.
 - Stage and commit only the current task's files, and commit only when asked.
 - In a worktree shared by several agents, commit with `python scripts/commit_paths.py`
   (private index; only your files and your hunks of shared files).
-- There, `scheduler.py`, `jobqueue.py`, `run_tests.py` and `suite_parts.py` are live: edit a copy, check it, then swap it in at once.
+- There, `scheduler.py`, `jobqueue.py`, `job_memory.py`, `run_tests.py` and `suite_parts.py` are live: edit a copy, check it, then swap it in at once.
 
 ## Downloads, models and approvals
 
@@ -140,6 +140,7 @@ Pick the Skill for the task, read its `SKILL.md`, then only the references it po
 
 | Task | Skill |
 |---|---|
+| Orchestrating one or more plans with subagents («orquestração») | `clipforge-plan-orchestrator` |
 | Vertical ad from recorded footage | `clipforge-vertical-ad` |
 | 3D room in a vertical ad | `clipforge-scene3d` |
 | Narrated animation, theme to MP4 | `clipforge-animation-composer` |
@@ -155,9 +156,8 @@ Pick the Skill for the task, read its `SKILL.md`, then only the references it po
 | Narrative production end to end | `clipforge-production-end-to-end` |
 | Narrative production steps | `clipforge-production-manager`, `clipforge-opportunity-researcher`, `clipforge-video-planner`, `clipforge-research-dossier`, `clipforge-english-scriptwriter`, `clipforge-visual-asset-curator`, `clipforge-timeline-editor`, `clipforge-production-renderer`, `clipforge-publication-packager` |
 
-Before creating or changing a Skill, follow `skills/README.md` (SKILL.md as a short index,
-detail in references, sections cited by anchor); `scripts/check_skills.py` must pass. A new
-Skill gets a row here.
+Before creating or changing a Skill, follow `skills/README.md` (SKILL.md as a short index, detail in
+references, sections cited by anchor); `scripts/check_skills.py` must pass. A new Skill gets a row here.
 
 ## Validation
 

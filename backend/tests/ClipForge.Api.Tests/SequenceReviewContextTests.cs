@@ -26,7 +26,7 @@ public sealed partial class SequenceReviewTests(ITestOutputHelper output)
     public async Task CompactContextKeepsEvidenceAndRecoversConfirmedJobsThroughTheApi()
     {
         var (project, source, factory, paths, sequences) = await SetupAsync(false,
-            "color=c=0x202020:s=96x160:r=30:d=3,drawbox=c=0xe0e0e0:t=fill:enable='gte(n,30)'",
+            $"color=c=0x202020:s={CoveringSize}:r=30:d=3,drawbox=c=0xe0e0e0:t=fill:enable='gte(n,30)'",
             "aevalsrc=if(between(n\\,24000\\,47999)\\,0\\,0.8):s=48000:d=3", 3);
         var transcriptId = await SeedContextTranscriptAsync(factory, project, source);
         var segment = Guid.NewGuid();

@@ -32,6 +32,9 @@ behaves as before. A kind missing from the table counts as the whole machine (sc
 preview fits beside a build while a big room still asks for (about) the whole ceiling. The build's
 stages need nothing here: each turn passes its stage, and the row's `stages` (job-resources.json v2)
 give the measured declaration of base, frames and compose.
+
+`memory_label` (optional): another work of the same row and stage, which learns its memory apart
+(docs/index.html#reserva-de-memoria), as the few frames of color_preview.py beside the build's.
 """
 from __future__ import annotations
 
@@ -52,10 +55,10 @@ def queue_path() -> Path:
 
 def render_turn(description: str, priority: str = LONG, seniority_ns: int | None = None, poll: float = 2.0,
                 replaces: "scheduler.Seat | None" = None, stage: str | None = None, estimate_s: float | None = None,
-                kind: str = KIND, pieces: dict | None = None, declare: dict | None = None):
+                kind: str = KIND, pieces: dict | None = None, declare: dict | None = None, memory_label: str | None = None):
     return scheduler.machine_turn(kind, description, priority=priority, seniority_ns=seniority_ns, poll=poll,
                                   label="render_lock", replaces=replaces, stage=stage, estimate_s=estimate_s,
-                                  pieces=pieces, declare=declare)
+                                  pieces=pieces, declare=declare, memory_label=memory_label)
 
 
 def remaining_estimate(measured_s: list[float], weights: list[float], done: int, estimate_s: float | None = None,
@@ -123,7 +126,7 @@ class BuildTurns:
 
     def __init__(self, description: str | None = None, priority: str = LONG, poll: float = 2.0,
                  render_turns: int = 0, kind: str = KIND, weights: list[float] | None = None,
-                 estimate_s: float | None = None, declare: dict | None = None):
+                 estimate_s: float | None = None, declare: dict | None = None, memory_label: str | None = None):
         if weights is not None and (len(weights) != render_turns or any(w < 0 for w in weights)):
             raise ValueError("weights: one non-negative weight per render turn")
         self.description = description
@@ -134,6 +137,7 @@ class BuildTurns:
         self.weights = list(weights) if weights is not None else None
         self.estimate_s = estimate_s
         self.declare = scheduler.check_declare(declare)    # every turn and seat of the job (module docstring)
+        self.memory_label = memory_label
         self.seniority_ns: int | None = None
         self.stages: list[dict] = []          # {"stage", "queueS", "runS", "render"} in run order
         self.cessions = 0                     # hand-overs in a row at the boundaries (F3.5)
@@ -165,8 +169,9 @@ class BuildTurns:
         self._current = {"stage": stage, "queueS": 0.0, "runS": 0.0, "render": render}
         if render and self.description is not None:
             if self._held is not None:
-                # the cap was reached at the last boundary: this stage runs inside the kept turn
+                # the cap was reached at the last boundary: this stage runs inside the kept turn, and declares its own need
                 (self._cm, self._turn), self._held = self._held, None
+                getattr(self._turn, "next_piece", lambda stage: None)(stage)
                 self._taken += 1
                 self._started = time.monotonic()
                 return
@@ -174,7 +179,7 @@ class BuildTurns:
             boundary = self._taken > 0
             cm = render_turn(f"{self.description}: {stage}", self.priority, self.seniority_ns, self.poll,
                              replaces=seat, stage=stage, estimate_s=self._remaining_s(), kind=self.kind,
-                             pieces=self._pieces(), declare=self.declare)
+                             pieces=self._pieces(), declare=self.declare, memory_label=self.memory_label)
             turn = cm.__enter__()
             self._cm, self._turn = cm, turn
             if boundary:

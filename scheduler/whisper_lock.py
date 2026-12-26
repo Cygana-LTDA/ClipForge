@@ -17,6 +17,8 @@ usage (from the repository root):
   --audios N, --media-seconds S: how many audios the command will transcribe and how long they are in all (one
   of them is enough). The place among the machine's jobs then follows this batch (batch_seconds), not the median
   of the last transcriptions, which put a long batch in the queue as a short one. Without them, the median.
+  --model NAME: the model the command loads (medium by default). It gives the time above, and each model learns its own
+  memory (docs/index.html#reserva-de-memoria): a run of `small` must not lower what `medium` reserves.
   --log stdout | --log FILE: the queue progress (stderr by default) goes to stdout or to FILE, also
   for the wrapped command's own render turns (Windows PowerShell 5.1 shows stderr as errors).
 
@@ -133,13 +135,13 @@ def _queue_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whis
 @contextmanager
 def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whisper_lock",
               priority: str = LONG, seniority_ns: int | None = None, report_every: float = REPORT_EVERY_S,
-              replaces: tuple | None = None, estimate_s: float | None = None):
+              replaces: tuple | None = None, estimate_s: float | None = None, model: str = "medium"):
     """The Whisper queue turn of jobqueue.fifo_turn (same arguments, same Turn), then a CPU slot of
     the machine scheduler, held until the block exits (module docstring for the order). `estimate_s`:
-    batch_seconds of what will be heard."""
+    batch_seconds of what will be heard. `model`: what the block loads; its memory is learnt apart."""
     with _queue_turn(queue, command, poll, label, priority, seniority_ns, report_every, replaces) as turn:
         with scheduler.machine_turn(MACHINE_KIND, command, priority=priority, poll=poll, label=label,
-                                    nested=True, report_every=report_every, estimate_s=estimate_s):
+                                    nested=True, report_every=report_every, estimate_s=estimate_s, memory_label=model):
             yield turn
 
 
@@ -153,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--audios", type=int, help="how many audios the command will transcribe (its place in the queue)")
     ap.add_argument("--media-seconds", type=float, help="how long those audios are in all, in seconds")
     ap.add_argument("--model", choices=sorted(COST_S), default="medium",
-                    help="the model the command loads, for the estimate only (default: medium)")
+                    help="the model the command loads, for its time and its memory (default: medium)")
     ap.add_argument("--class", dest="job_class", metavar="CLASSE",
                     help=f"{', '.join(scheduler.CLASSES)}: its place in the machine queue, and of what the command "
                          f"queues (sets ${scheduler.CLASS_ENV})")
@@ -181,12 +183,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with _queue_turn(queue, subprocess.list2cmdline(cmd), args.poll) as turn:
             with scheduler.machine_turn(MACHINE_KIND, subprocess.list2cmdline(cmd), poll=args.poll,
-                                        label="whisper_lock", nested=True, estimate_s=estimate) as machine:
+                                        label="whisper_lock", nested=True, estimate_s=estimate,
+                                        memory_label=args.model) as machine:
                 # the command (ingest.py, or a build that queues by itself) runs inside both turns
                 env = {**os.environ, HELD_ENV: turn.ticket}
                 if machine.ticket:
                     env[scheduler.HELD_ENV] = machine.ticket
-                return subprocess.call(cmd, env=env)
+                code = subprocess.call(cmd, env=env)
+                machine.failed = code != 0
+                return code
     except KeyboardInterrupt:
         return 130
 

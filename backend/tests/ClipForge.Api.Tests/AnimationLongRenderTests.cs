@@ -57,7 +57,9 @@ public sealed class AnimationLongRenderTests(AnimationLongRenderTests.Saved save
         };
         var second = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "draft", default);
         Assert.NotEqual(first.Id, second.Id);
+        var meter = JobMemoryTests.Listen();
         await sandbox.Renderer.ProcessAsync(second.Id, default);
+        Assert.True(meter.Reused);                                  // the reservation of a whole render is not lowered by its end
         await sandbox.SetStatusAsync(second.Id, Models.JobStatus.Completed);
 
         Assert.Equal([chunks, chunks], sandbox.Processes.Limits.Select(call => call.ResumeDir));

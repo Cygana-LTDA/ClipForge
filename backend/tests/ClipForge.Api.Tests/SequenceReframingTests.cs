@@ -106,7 +106,7 @@ public sealed partial class SequenceReviewTests
     public async Task ReframingSamplesTheFullThirtySecondWindow()
     {
         var (project, _, factory, paths, sequences) = await SetupAsync(variable: false,
-            video: "color=c=blue:s=96x160:r=30:d=30",
+            video: $"color=c=blue:s={CoveringSize}:r=30:d=30",
             audio: "anullsrc=r=48000:cl=mono:d=30", duration: 30);
         var basis = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Original", [new(Guid.NewGuid(), null)]), default);
         var item = basis.Document.Tracks.Single(track => track.Kind == "video").Items[0];

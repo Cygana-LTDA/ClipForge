@@ -1,9 +1,8 @@
 """English text normalization applied before GPU (Qwen3-TTS, VoxCPM2) synthesis.
 
-Ported from the F0 voice benchmark
-(skills/clipforge-animation-benchmarks/scripts/voice/en_normalizer.py), the
-mirror of `normalize_ptbr`. Numbers, years, money, percentages, ordinals,
-clock times, month days and units are spelled out. `for_tts=False` keeps
+Ported from the F0 voice benchmark, which now imports this module. Mirror of
+`normalize_ptbr`: numbers, years, money, percentages, ordinals, clock times,
+month days and units are spelled out. `for_tts=False` keeps
 acronyms as written so the scoring form matches Whisper, which writes "GPU"
 rather than "G P U".
 

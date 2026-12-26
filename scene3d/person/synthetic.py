@@ -273,8 +273,10 @@ def _videos_cached(out: Path, *what) -> None:
     (out / "matte").mkdir(parents=True, exist_ok=True)
     if _from_cache(entry, out):
         return
-    with queue.short_turn("scene3d: gravação sintética", QUEUE_KIND, declare=DECLARE, stage="synthetic"):
+    with queue.short_turn("scene3d: gravação sintética", QUEUE_KIND, declare=DECLARE, stage="synthetic") as turn:
         if _from_cache(entry, out):          # another run made it while this one waited
+            if turn is not None:
+                turn.reused = True
             return
         entry.parent.mkdir(parents=True, exist_ok=True)
         tmp = entry.with_name(f".{entry.name[:12]}-{uuid.uuid4().hex[:8]}")

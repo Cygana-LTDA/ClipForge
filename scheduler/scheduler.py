@@ -24,18 +24,23 @@ Files (machine folder M = $CLIPFORGE_SCHEDULER_DIR, else %LOCALAPPDATA%\\ClipFor
   (`waiting`, `running` or `seat`), slots held, pid, source (`python` or `api`), waitReason and, for a
   job in pieces (F3.5, render_lock.BuildTurns), the optional `pieces` {done, left, cessions}, and the
   optional `label` ($CLIPFORGE_JOB_LABEL: whose job it is): display only, never part of the order (the C#
-  client ignores them). It is written before the ticket, so a
+  client ignores them). The optional `reused` is of a command inside the turn (`note_reused`). It is written before the ticket, so a
   live ticket without a readable sidecar is a job being created and counts as a waiting
   whole-machine job. The ticket name must stay readable by older copies, so every new datum goes
   here (docs/index.html#fila-recursos, «Cópias antigas dos scripts»).
+- `job-memory.json` (+ `job-memory.lock`): contract `clipforge.job-memory` v1 (job_memory.py), what the last jobs of each kind
+  took of the memory. The RAM a job declares comes from there; see «Declarations».
 - `cpu-<i>.lock` (i < cpuSlots) and `gpu.lock`: the slots, OS byte-range locks on LOCK_OFFSET. They
   are the only source of exclusivity (rule 3); the OS drops them when the holder dies (rule 4).
 - `bypass/<stem>.mark`: starvation guard (below). `history.jsonl` (+ `history.lock`): one line per
   start and end, for the estimates, `--check-history` and `--status`, plus a `hold` line when a job in
   pieces keeps its slots across a boundary (F3.5, below). A start line also keeps why the job waited
-  (`waitReason`, the last reason, null when it started at its first look; the C# client writes it too)
-  and, here, `waitReasons` (distinct, at most 8), the resolved `need`, the `label` and `beside` (3): the acceptance
-  checks read them. Readers skip events and fields they do not know.
+  (`waitReason`, the last reason, null when it started at its first look; the C# client writes
+  all of this list but what is said to be only here), `waitSecondsBy` (how long it waited for each kind of reason,
+  `wait_key`; the sum is the wait) and the resolved `need`. Only here: `waitReasons` (distinct, at most 8), the `label` and
+  `beside` (3). The acceptance checks read them. An end line has
+  `peakRamMiB`, what the job took, and `reservedRamMiB`, what it had declared when it ended; without them nobody measured
+  it. Readers skip events and fields they do not know.
 
 How a job gets its turn (`machine_turn`), checked again at every poll:
 1. Heavy measurement: while `heavy-measure.lock` exists and is not stale (3 h, the measure_lock.py
@@ -116,6 +121,12 @@ a row without its RAM or VRAM peak, or a kind not in the table, counts as the wh
 slot plus the GPU (rule 6). `cpuSlots: "all"` takes every CPU slot. CPU percent defaults to the share
 of the slots (100 x slots / cpuSlots). Rule 2: one GPU slot, not configurable. None of this touches
 the protective limits of machine.json.
+The RAM of the row is only the first guess: a turn measures what its process tree takes (job_memory.Meter) and the next job of
+the same key (kind, stage and `memory_label`) reserves the largest of the last 5 peaks and 10%, at most 1.5 times the row and,
+until there are 5, never less than the row. A job that brings its own number (`declare` with ramMiB, or `need`) calculated it from its size: that number is corrected by the
+largest used / declared of its last 5, within the same limit. Who uses more than it reserved is told so at the end, never
+stopped. Work that took ready what is heavy (a cache, a sealed output) says so (`note_reused`), and what it took can only raise
+the next reservation. scripts/run_tests.py measures its own trees and keeps its own file of the same contract (`meter=False`).
 
 Threads (rule 7): `job_threads` gives the fixed thread count of a profile (the row's `threads`, else
 logical threads / cpuSlots). It never follows the load of the moment.
@@ -139,16 +150,18 @@ import re
 import statistics
 import subprocess
 import sys
-import tempfile
 import threading
 import time
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
+import job_memory
 import jobqueue as jq
 from jobqueue import LONG, PRIORITY_PT, SHORT, _say, _try_lock, _unlock
+from jobqueue import write_json_atomic as _write_json_atomic
 from machine_usage import Usage, UsageMonitor, gpu_seconds
 
 PROFILE_SCHEMA, PROFILE_VERSION = "clipforge.machine-profile", 1
@@ -536,6 +549,20 @@ def admission(need: Need, running: list[Need], usage: Usage, profile: MachinePro
     return not reasons, reasons
 
 
+# How each reason a job waits for begins, here and in the C# client. The texts carry numbers that change at every look;
+# the keys are what the history counts seconds by (tests/fixtures/scheduler/wait-reasons.json).
+WAIT_KEYS = (("na fila atrás de", "queue"), ("medição pesada em curso", "measurement"), ("cópia antiga", "old-copy"),
+             ("vaga de render ocupada", "old-copy"), ("vagas de CPU:", "cpu-slot"), ("GPU ocupada", "gpu-slot"),
+             ("um trabalho com a máquina inteira", "whole-machine"), ("CPU:", "cpu"), ("RAM:", "ram"), ("VRAM:", "vram"))
+
+
+def wait_key(reason: str) -> str:
+    """The kind of a wait reason. A job that lacks two resources waits for both at once: `cpu+ram`, one kind of its own, so
+    that the seconds of all the kinds add up to the wait."""
+    found = [key for part in reason.split("; ") for text, key in WAIT_KEYS if part.startswith(text)]
+    return "+".join(dict.fromkeys(found)) or "other"
+
+
 # --------------------------------------------------------------------------- tickets of the machine queue
 
 @dataclass(frozen=True)
@@ -682,8 +709,9 @@ def read_info(queue: Path, name: str) -> dict | None:
 
 
 def redeclare(ticket: str, need: Need, directory: Path | None = None) -> None:
-    """A running job, seeing that more fits now than when it entered the queue, says so before it takes it: from here
-    on the others count the larger of the two in each resource. Only for the job's own ticket."""
+    """A running job, seeing that more fits now than when it entered the queue, or going on to a piece that takes more, says
+    so before it takes it: from here on the others count the larger of the two in each resource. Only for the job's own
+    ticket."""
     queue = scheduler_dir(directory) / "queue"
     info = read_info(queue, ticket) if ticket else None
     if info is None or info.get("state") != "running":
@@ -691,25 +719,6 @@ def redeclare(ticket: str, need: Need, directory: Path | None = None) -> None:
     declared = {**info["need"], **{key: max(info["need"].get(key) or 0, value) for key, value in need.to_json().items()
                                    if key in ("ramMiB", "vramMiB", "cpuPercent")}}
     _write_json_atomic(_sidecar(queue, ticket), {**info, "need": declared, "updatedNs": time.time_ns()})
-
-
-def _write_json_atomic(path: Path, data: dict) -> None:
-    """Atomic replace; Windows refuses to replace a file a reader holds open for a moment."""
-    tmp = None
-    try:
-        fd, name = tempfile.mkstemp(dir=path.parent, prefix="." + path.name + ".", suffix=".tmp")
-        tmp = Path(name)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False)
-        for _ in range(50):
-            try:
-                os.replace(tmp, path)
-                return
-            except PermissionError:
-                time.sleep(0.01)
-    finally:
-        if tmp is not None:
-            tmp.unlink(missing_ok=True)
 
 
 def _try_delete(path: Path, attempts: int = 1) -> bool:
@@ -1124,6 +1133,16 @@ class MachineTurn(jq.Turn):
     # render_lock.BuildTurns counts these at piece boundaries as hand-overs («cessões») for its cap of
     # 3 in a row; counting a wait for the machine too only makes the cap come sooner.
     passed: bool = False
+    # A command that ran in the turn can fail without an exception here: whoever reads its exit code says so, because a run
+    # that stopped early must not teach that the job needs little memory.
+    failed: bool = False
+    # What is heavy in this work was already made (`note_reused`): what it took says nothing of the next one, which may
+    # have to make it. A cached narration must not leave 130 MiB reserved for one that opens the model.
+    reused: bool = False
+    peak_mib: float | None = None       # what the job took of the RAM (note_peak, or the turn's own meter when it ends)
+    account: job_memory.Account | None = field(default=None, repr=False)
+    # render_lock.BuildTurns, when it keeps this turn for its next piece: what was measured so far is of the one that ended
+    next_piece: Callable[[str], None] = field(default=lambda stage: None, repr=False)
 
 
 @dataclass
@@ -1134,6 +1153,38 @@ class Seat:
     bridge_fh: object
     directory: Path
     render_dir: Path
+
+
+def note_peak(mib: float) -> None:
+    """The peak of who measures its own processes (`meter=False`), for the end line of the turn this thread holds."""
+    for turn in _held_stack()[-1:]:
+        turn.peak_mib = max(turn.peak_mib or 0.0, mib)
+
+
+def note_reused() -> None:
+    """Said by the work that found its heavy part already made: what this turn takes can only raise the next reservation
+    (job_memory.counts). A command that runs inside the turn of another process (whisper_lock.py) says it in the ticket of
+    that turn. Outside a turn there is nobody to tell."""
+    if stack := _held_stack():
+        stack[-1].reused = True
+        return
+    queue = scheduler_dir() / "queue"
+    held = _held_from_env(queue)
+    if held is not None and (info := read_info(queue, held.ticket)) is not None:
+        _write_json_atomic(_sidecar(queue, held.ticket), {**info, "reused": True})
+
+
+def reserved_mib(ticket: str, directory: Path | None = None) -> float:
+    """The RAM a running job declares now (`redeclare` may have raised it); 0 when it cannot be read."""
+    value = ((read_info(scheduler_dir(directory) / "queue", ticket) or {}).get("need") or {}).get("ramMiB")
+    return float(value) if _is_number(value) else 0.0
+
+
+def _turns_apart(queue: Path, pids: set[int]) -> set[int]:
+    """Those of `pids` with a running turn of their own: they asked for more than the turn around them held (_remainder)."""
+    names = [name for name in os.listdir(queue) if name.endswith(".ticket") and name.split("-")[1].isdigit()
+             and int(name.split("-")[1]) in pids]
+    return {int(name.split("-")[1]) for name in names if (read_info(queue, name) or {}).get("state") == "running"}
 
 
 def _held_stack() -> list:
@@ -1354,7 +1405,8 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
                  poll: float = 2.0, label: str = "agendador", replaces: Seat | None = None, stage: str | None = None,
                  estimate_s: float | None = None, nested: bool = False, report_every: float = jq.REPORT_EVERY_S,
                  directory: Path | None = None, render_dir: Path | None = None, need: Need | None = None,
-                 pieces: dict | None = None, declare: dict | None = None, job_class: int | None = None, guess: bool = False):
+                 pieces: dict | None = None, declare: dict | None = None, job_class: int | None = None, guess: bool = False,
+                 memory_label: str | None = None, meter: bool = True):
     """Wait for the machine slots of `kind` (module docstring) and hold them for the block.
 
     `priority` SHORT marks a preview (group 0). `seniority_ns` re-enters with an earlier place;
@@ -1364,6 +1416,9 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
     The declaration is the table row of `kind`, with its `stages` entry for `stage` and the job's own
     `declare` peaks (resolve_need), unless `need` is given. `job_class`: 1 to 4 (module docstring, «Order»),
     unless $CLIPFORGE_JOB_CLASS says another. `guess`: nobody measured `estimate_s`, so it passes nobody by it.
+    The RAM follows what the last jobs of the same key took (module docstring, «Declarations»). `memory_label` tells apart
+    works that share a row and a stage and take different memory. `meter=False`: the caller measures what it starts, says
+    it with `note_peak` and declares by its own records.
     Yields a MachineTurn; `run_s` is set when the block exits and `passed` tells whether the first look
     at the queue started it."""
     if priority not in PRIORITY_PT:
@@ -1376,7 +1431,18 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
             _say(f"[{label}] aviso: {d} foi criada dentro do pacote do app e o terminal não a vê; crie-a pelo "
                  "terminal (README, «Agendador da máquina»)")
     profile = load_profile(d)
-    need = need or resolve_need(kind, profile, stage=stage, declare=declare)
+    calculated = need is not None or "ramMiB" in (declare or {})       # by the job, from its own size: not a row
+    given, memory = need, job_memory.Store(d / job_memory.FILE)
+
+    def reserve(piece: str | None) -> tuple[Need, float]:
+        """(what this job reserves for a stage, the RAM of its row or calculation)."""
+        asked = given or resolve_need(kind, profile, stage=piece, declare=declare)
+        if not meter:
+            return asked, asked.ram_mib
+        learnt = memory.measures(job_memory.job_key(kind, piece, memory_label), calculated)
+        return replace(asked, ram_mib=job_memory.reservation(asked.ram_mib, learnt, calculated)), asked.ram_mib
+
+    need, base_mib = reserve(stage)
 
     held = _current_turn(queue)
     if held is not None:
@@ -1417,10 +1483,15 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
         started = time.monotonic()
         last_view, last_print, last_reason = None, -1e9, None
         reasons_seen: list[str] = []          # distinct wait reasons, in order (history `waitReasons`)
-        looks = 0
+        seconds_by: dict[str, float] = {}     # the time between two looks goes to the reason the first one found
+        looks, looked = 0, started
         beside = False                        # this job passes the ones ahead, none of which can start (step 3)
         while True:
             looks += 1
+            now = time.monotonic()
+            if last_reason:
+                seconds_by[wait_key(last_reason)] = seconds_by.get(wait_key(last_reason), 0.0) + now - looked
+            looked = now
             order = order_seconds(job_class, estimate_s, time.monotonic() - started)
             if order < info["estimateS"]:           # it waited long enough to go up a class
                 info = {**info, "estimateS": order, "updatedNs": time.time_ns()}
@@ -1504,6 +1575,8 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
             time.sleep(poll)
 
         turn.wait_s = time.monotonic() - started
+        if last_reason:                         # the look that started it
+            seconds_by[wait_key(last_reason)] = seconds_by.get(wait_key(last_reason), 0.0) + time.monotonic() - looked
         turn.passed = looks > 1
         turn.slots = slots.names
         info = {**info, "state": "running", "slots": slots.names, "waitReason": None, "startedNs": time.time_ns(),
@@ -1516,7 +1589,8 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
                  "estimateS": estimate_s, "jobClass": job_class, "passed": turn.passed, "need": need.to_json(),
                  # why it waited (rule 9), kept for the acceptance checks: the last reason before the start
                  # and the distinct ones (at most 8); None and [] when it started at its first look
-                 "waitReason": last_reason, "waitReasons": reasons_seen}
+                 "waitReason": last_reason, "waitReasons": reasons_seen,
+                 "waitSecondsBy": {key: round(seconds, 3) for key, seconds in seconds_by.items()}}
         if beside:
             start["beside"] = True
         if pieces is not None:
@@ -1531,17 +1605,51 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
         elif turn.wait_s >= 1:
             _say(f"[{label}] vagas da máquina obtidas após {turn.wait_s:.0f} s ({', '.join(slots.names)})")
         stack = _held_stack()
+        # this one asked for more than the turn around it holds: two turns, one process, and each counts what is its own
+        around = next((outer.account for outer in reversed(stack) if outer.account is not None), None)
+        if around is not None:
+            around.meter.pause(1)
+        if meter and os.environ.get(USAGE_ENV, "").strip().lower() != "off":
+            turn.account = job_memory.Account(memory, job_memory.job_key(kind, stage, memory_label), base_mib, calculated,
+                                              job_memory.Meter(lambda pids: _turns_apart(queue, pids)).start())
+
+        def settle(failed: bool) -> None:
+            reused = turn.reused or bool((read_info(queue, name) or {}).get("reused"))      # said here, or by a command inside
+            turn.reused = False                 # of the piece that ended, not of the next one
+            said = turn.account.settle(reserved_mib(name, d), not (failed or reused), f"«{description[:80]}»")
+            if said:
+                _say(f"[{label}] {said}")
+
+        def next_piece(piece: str) -> None:
+            if turn.account is not None:
+                settle(False)
+            turn.need, base = reserve(piece)
+            redeclare(name, turn.need, d)       # the others must count what this piece takes, not what the last one did
+            if turn.account is not None:
+                turn.account.key, turn.account.base_mib = job_memory.job_key(kind, piece, memory_label), base
+        turn.next_piece = next_piece
         stack.append(turn)
         late = _late_warning(label, description, estimate_s)
         ran = time.monotonic()
         try:
             yield turn
+        except BaseException as error:
+            turn.failed = turn.failed or not (isinstance(error, SystemExit) and error.code in (None, 0))
+            raise
         finally:
             late.cancel()
             stack.pop()
             turn.run_s = time.monotonic() - ran
+            if turn.account is not None:
+                turn.account.meter.stop()
+                settle(turn.failed)
+                turn.peak_mib = turn.account.peak_mib
+            if around is not None:
+                around.meter.pause(-1)
             end = {"event": "end", "ticket": name, "kind": kind, "stage": stage, "pid": os.getpid(),
                    "source": "python", "slots": turn.slots, "t": time.time_ns(), "durationS": round(turn.run_s, 3)}
+            if turn.peak_mib:
+                end |= {"peakRamMiB": round(turn.peak_mib), "reservedRamMiB": round(reserved_mib(name, d))}
             if info.get("label"):
                 end["label"] = info["label"]
             _history_append(d, end)

@@ -70,7 +70,7 @@ public sealed class HeavyWorkGate
     {
         var internalLease = AcquireInternal(kind, ct);
         if (_machine is null || MachineKind(kind, asked?.CpuVoice ?? false) is not { } machineKind) return internalLease;
-        return AcquireMachineAsync(internalLease, machineKind, description ?? $"API ClipForge: job {kind}", asked ?? new(), ct);
+        return AcquireMachineAsync(internalLease, machineKind, asked?.MemoryLabel ?? MemoryLabel(kind), description ?? $"API ClipForge: job {kind}", asked ?? new(), ct);
     }
 
     /// <summary>
@@ -88,7 +88,20 @@ public sealed class HeavyWorkGate
         _ => null,
     };
 
-    private async Task<IDisposable> AcquireMachineAsync(Task<IDisposable> internalLease, string machineKind, string description,
+    /// <summary>Jobs that share a row and take very different memory learn apart (docs/index.html#reserva-de-memoria): a remix of
+    /// 100 MiB must not lower what a clip of 1.8 GB reserves. Part of the keys of <c>job-memory.json</c>: a new name starts again.</summary>
+    internal static string? MemoryLabel(string kind) => kind switch
+    {
+        JobKinds.Render => "clip",
+        JobKinds.MotionRender => "motion",
+        JobKinds.NarrativeRender => "narrative",
+        JobKinds.VerticalAdMusic => "ad-music",
+        JobKinds.SourcePieces => "source-pieces",
+        JobKinds.SequenceReview => "sequence",
+        _ => null,
+    };
+
+    private async Task<IDisposable> AcquireMachineAsync(Task<IDisposable> internalLease, string machineKind, string? memoryLabel, string description,
         JobTurn asked, CancellationToken ct)
     {
         // Internal slot first, machine slots second, never the reverse: a job holding a machine ticket while it waits
@@ -101,7 +114,7 @@ public sealed class HeavyWorkGate
             var priority = asked.Preview ? TicketQueue.Short : TicketQueue.Long;
             // A row without a measure asks for the whole machine, and stays that way.
             var need = asked.RamMiB is { } ram && _machine!.ResolveNeed(machineKind) is { WholeMachine: false } row ? row with { RamMiB = ram } : null;
-            var machine = await _machine!.AcquireAsync(new MachineRequest(machineKind, description, priority, asked.EstimateS, need), ct);
+            var machine = await _machine!.AcquireAsync(new MachineRequest(machineKind, description, priority, asked.EstimateS, need, MemoryLabel: memoryLabel), ct);
             return new HeavyWorkLease(inner, machine);
         }
         catch

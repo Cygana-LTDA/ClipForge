@@ -157,6 +157,26 @@ else:
         fcntl.lockf(fh.fileno(), fcntl.LOCK_UN, 1, LOCK_OFFSET)
 
 
+def write_json_atomic(path: Path, data: dict) -> bool:
+    """Atomic replace; Windows refuses to replace a file a reader holds open for a moment. False when it never could."""
+    tmp = None
+    try:
+        fd, name = tempfile.mkstemp(dir=path.parent, prefix="." + path.name + ".", suffix=".tmp")
+        tmp = Path(name)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+        for _ in range(50):
+            try:
+                os.replace(tmp, path)
+                return True
+            except PermissionError:
+                time.sleep(0.01)
+        return False
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+
+
 def max_short_bypass() -> int:
     try:
         return max(0, int(os.environ.get("CLIPFORGE_QUEUE_MAX_SHORT_BYPASS", MAX_SHORT_BYPASS)))
@@ -637,12 +657,14 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
             if gone:
                 return
             gone = True
+            # Out of the queue before the slot is free: who takes the slot next counts the long jobs still in the queue
+            # (_note_acquired), and this one, already done, would shorten the starvation guard by one.
             try:
+                release(queue, name, fh)
+            finally:
                 if active is not None:
                     _clear_running(queue, name)
                     _unlock(active)
-            finally:
-                release(queue, name, fh)
 
     try:
         with (queue.parent / "active.lock").open("a+b") as active:
@@ -680,7 +702,7 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
                 time.sleep(poll)
             try:
                 turn.wait_s = time.monotonic() - started
-                _note_acquired(queue, me, live)
+                _note_acquired(queue, me, live_tickets(queue, label))      # again: `live` is from before the slot was free
                 _write_running(queue, me, command)
                 _say(f"[{label}] vez obtida após {turn.wait_s:.0f} s de fila: {_description(me, 80)}")
                 ran = time.monotonic()

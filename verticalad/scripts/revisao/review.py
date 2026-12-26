@@ -1386,6 +1386,7 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
         report["warnings"].append("voice not re-transcribed (--no-transcribe)")
     else:
         check_voice(ed, work, rv, problems, items, report)
+        adlib.words_came_ready()
 
     items = apply_decisions(assign_ids(items), decisions, {k.id: k.text for k in ed.takes})
     queue = {"schema": QUEUE_SCHEMA, "version": 1, "edit": str(ed.path), "video": str(video),

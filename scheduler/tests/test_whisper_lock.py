@@ -8,17 +8,25 @@ import whisper_lock
 
 SCRIPT = Path(whisper_lock.__file__).resolve()
 
-# Child: logs "<tag> start/end <time>" and sleeps, so overlaps and order are visible.
-CHILD = (
-    "import sys,time;p,tag,d=sys.argv[1],sys.argv[2],float(sys.argv[3]);"
-    "open(p,'a').write(f'{tag} start {time.perf_counter()}\\n');time.sleep(d);"
-    "open(p,'a').write(f'{tag} end {time.perf_counter()}\\n')"
-)
+# Child: logs "<tag> start/end <time>", waits for the gate file (if any) and sleeps, so overlaps and order are visible.
+CHILD = """
+import sys, time
+from pathlib import Path
+p, tag, d = sys.argv[1], sys.argv[2], float(sys.argv[3])
+gate = Path(sys.argv[4]) if len(sys.argv) > 4 else None
+open(p, "a").write(f"{tag} start {time.perf_counter()}\\n")
+until = time.monotonic() + 60
+while gate is not None and not gate.exists():
+    assert time.monotonic() < until, "the test never opened the gate"
+    time.sleep(0.02)
+time.sleep(d)
+open(p, "a").write(f"{tag} end {time.perf_counter()}\\n")
+"""
 
 
-def _spawn(lock_dir, log, tag, secs):
+def _spawn(lock_dir, log, tag, secs, gate=None):
     return subprocess.Popen([sys.executable, str(SCRIPT), "--lock-dir", str(lock_dir), "--poll", "0.1",
-                             "--", sys.executable, "-c", CHILD, str(log), tag, str(secs)],
+                             "--", sys.executable, "-c", CHILD, str(log), tag, str(secs)] + ([str(gate)] if gate else []),
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
@@ -32,11 +40,14 @@ def _wait_ticket(lock_dir, n):
 
 
 def test_fifo_and_no_overlap(tmp_path):
-    log = tmp_path / "log.txt"
+    log, gate = tmp_path / "log.txt", tmp_path / "gate"
     procs = []
-    for i, tag in enumerate(["A", "B", "C", "D"]):
-        procs.append(_spawn(tmp_path, log, tag, 6.0 if i == 0 else 0.3))
-        _wait_ticket(tmp_path, i + 1)  # enforce arrival order
+    try:
+        for i, tag in enumerate(["A", "B", "C", "D"]):
+            procs.append(_spawn(tmp_path, log, tag, 0.3, gate if i == 0 else None))
+            _wait_ticket(tmp_path, i + 1)  # enforce arrival order
+    finally:
+        gate.touch()                       # A holds its turn until the other three are in the queue
     for p in procs:
         assert p.wait(timeout=60) == 0, p.stderr.read().decode(errors="replace")
     events = [line.split() for line in log.read_text().splitlines()]

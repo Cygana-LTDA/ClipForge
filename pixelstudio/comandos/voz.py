@@ -219,7 +219,7 @@ def _vez(n,nome):
     pasta=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),'scheduler'); sys.path.insert(0,pasta)
     try: import scheduler
     finally: sys.path.remove(pasta)
-    return scheduler.machine_turn('pixelstudio-final',f'{nome}: som do pixel art')
+    return scheduler.machine_turn('pixelstudio-final',f'{nome}: som do pixel art',memory_label='som')      # a memória do som não ensina a do vídeo, que tem a mesma linha
 def _lugares(E,falas,todas):
     """{id da fala: lugar da voz} das linhas com voz: o da fala vence o do personagem. todas = as falas do roteiro, também num vídeo sem voz."""
     S=_som('espaco'); padrao={}; da_fala={}; quem={f.get('quem') for f in todas}

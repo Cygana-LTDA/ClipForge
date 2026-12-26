@@ -31,6 +31,21 @@ def test_every_file_goes_to_one_part_the_long_ones_apart_and_the_ones_that_share
     assert suite_parts.balance(["só.py"], {}, 3) == [["só.py"]]
 
 
+def test_the_long_files_go_first_and_no_piece_is_too_short_for_a_process():
+    seconds = {"a.py": 200, "b.py": 133, "c.py": 68, **{f"{n}.py": 12 for n in range(20)}}
+    cut = lambda units, slots=3: suite_parts.pieces(units, seconds, slots, 3, 20)
+    parts = cut(list(seconds))
+    took = [sum(seconds[unit] for unit in part) for part in parts]
+    assert sorted(unit for part in parts for unit in part) == sorted(seconds)
+    assert parts[0] == ["a.py"] and took == sorted(took, reverse=True)
+    assert 3 < len(parts) <= 3 * 3 + 1 and min(took) >= 20
+    assert len(cut([f"{n}.py" for n in range(4)])) == 3                 # 48 s: a part for each slot, as before
+    assert len(suite_parts.pieces(list("abcdefghi"), {}, 3, 3, 20)) == 3            # nobody timed them yet
+    assert suite_parts.pieces([], {}, 3, 3, 20) == []
+    pair = suite_parts.pieces(list(seconds), seconds, 3, 3, 20, (("a.py", "0.py"),))
+    assert pair[0] == ["0.py", "a.py"]
+
+
 def matches(expression: str, test: str) -> bool:
     """The subset of the vstest filter language the parts use."""
     def one(term: str) -> bool:
@@ -90,7 +105,7 @@ def test_a_trx_says_each_method_once_and_adds_its_cases(tmp_path):
 
 @pytest.fixture
 def suite(tmp_path, monkeypatch):
-    """Three small files, two parts at once; returns the function that runs the suite."""
+    """Three small files; returns the function that runs the suite, in three parts when nothing else is asked."""
     own_root(tmp_path)
     folder = tmp_path / "testes"
     folder.mkdir()
@@ -99,8 +114,8 @@ def suite(tmp_path, monkeypatch):
     monkeypatch.setitem(run_tests.SUITES, "amostra", (run_tests.Step("pytest", "testes"),))
     monkeypatch.setitem(run_tests.SPLITS, "amostra", run_tests.Split(3, 100, 5, ceiling_mib=1024))
     env = run_tests.child_env(sys.executable)
-    return lambda quick=False, args=(): run_tests.run_suite("amostra", list(args), sys.executable, run_tests.DEFAULT_RAM_MIB, env, None,
-                                                            root=tmp_path, quick=quick, at_once=3)
+    return lambda quick=False, args=(), at_once=3: run_tests.run_suite("amostra", list(args), sys.executable, run_tests.DEFAULT_RAM_MIB, env, None,
+                                                            root=tmp_path, quick=quick, at_once=at_once)
 
 
 def test_the_parts_are_the_suite_or_the_run_fails(suite, tmp_path, monkeypatch, capfd):
@@ -122,6 +137,47 @@ def test_the_parts_are_the_suite_or_the_run_fails(suite, tmp_path, monkeypatch, 
     assert "1 teste(s) não rodaram em nenhuma parte: testes/test_b.py::test_dois" in out
 
 
+@pytest.mark.parametrize("at_once", [1, 2])
+def test_the_suite_is_divided_the_same_whatever_fits_at_the_start(suite, monkeypatch, at_once):
+    """A slot that opens in the middle has to find a part waiting."""
+    opened = []
+
+    def run_parts(name, parts, together, cwd, ram_mib, peaks):
+        opened.append((len([part for part in parts if not part.quiet]), together, ram_mib))
+        return real(name, parts, together, cwd, ram_mib, peaks)
+
+    real = run_tests.run_parts
+    monkeypatch.setattr(run_tests, "run_parts", run_parts)
+    assert suite(at_once=at_once) == 0
+    assert opened == [(3, at_once, 1024)]
+
+
+def test_a_suite_of_a_single_part_has_the_ceiling_of_the_run():
+    assert run_tests.part_ceiling("api", run_tests.DEFAULT_RAM_MIB, 1) == run_tests.DEFAULT_RAM_MIB
+    assert run_tests.part_ceiling("api", run_tests.DEFAULT_RAM_MIB, 2) == run_tests.SPLITS["api"].ceiling_mib
+
+
+@pytest.mark.parametrize("at_once", [1, 3])
+def test_the_dotnet_suite_too(tmp_path, monkeypatch, at_once):
+    tests, opened = [f"N.C{n}.T" for n in range(20)], []
+
+    def run_process(cmd, *_):
+        for path in [arg.partition(":")[2] for arg in cmd if arg.startswith("--ListTestsTargetPath:")]:
+            Path(path).write_text("\n".join(tests), encoding="utf-8")
+        return 0
+
+    def run_parts(name, parts, together, *_):
+        opened.append((len(parts), together, sum("--filter" in part.cmd for part in parts)))
+        return {part.name: 1 for part in parts}
+
+    monkeypatch.setattr(run_tests, "run_process", run_process)
+    monkeypatch.setattr(run_tests, "run_parts", run_parts)
+    monkeypatch.setattr(run_tests, "before_the_build", lambda *_: None)
+    assert run_tests.run_suite("api", [], None, 0, {}, None, root=tmp_path, at_once=at_once) == 1
+    pieces = run_tests.SPLITS["api"].parts * run_tests.PIECES_PER_SLOT["dotnet"]
+    assert opened == [(pieces, at_once, pieces)]
+
+
 def test_a_focused_run_opens_no_parts(suite, monkeypatch):
     monkeypatch.setattr(run_tests, "run_parts", lambda *a, **k: pytest.fail("abriu partes"))
     assert suite(args=["testes/test_a.py::test_test_a"]) == 0
@@ -130,7 +186,7 @@ def test_a_focused_run_opens_no_parts(suite, monkeypatch):
 def test_the_quick_level_of_a_suite_in_parts(suite, tmp_path, monkeypatch, capfd):
     script(tmp_path / "testes", "test_b.py", "import pytest\n@pytest.mark.render\ndef test_x(): assert False\n@pytest.mark.render\ndef test_y(): assert False")
     env = run_tests.child_env(sys.executable) | {run_tests.DESELECTED_ENV: str(tmp_path / "fora")}
-    assert run_tests.run_suite("amostra", [], sys.executable, 0, env, None, root=tmp_path, quick=True, at_once=1) == 0
+    assert run_tests.run_suite("amostra", [], sys.executable, 0, env, None, root=tmp_path, quick=True, at_once=3) == 0
     assert (tmp_path / "fora").read_text().split() == ["2"]
     assert "os 4 testes da lista" in capfd.readouterr().out
 
@@ -143,6 +199,149 @@ def test_never_more_parts_together_than_what_fits_even_after_the_listing_ends(tm
     parts += [run_tests.Part(f"p{n}", [sys.executable, "-c", code], tmp_path / f"p{n}.log", dict(os.environ)) for n in range(3)]
     assert set(run_tests.run_parts("amostra", parts, 1, tmp_path, 0, run_tests.Peaks()).values()) == {0}
     assert log.read_text() == "+-" * 3
+
+
+# --- slots that open while the suite runs ----------------------------------------------------------
+
+class FakeTime:
+    """The clock of run_parts: a sleep costs nothing."""
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+FREE, FULL = 5000, 12500            # MiB in use of 15,500, limit 13,175: room for the three slots of 1,000, or for none more
+
+
+@pytest.fixture
+def slots(monkeypatch, tmp_path):
+    """run(cpu, ram): a suite of six parts of 20 s, or `takes`, and three slots over a machine where both are functions of the time.
+    `run.opened` is when each slot opened, `run.killed` the parts stopped before their end."""
+    run_tests_row = {"cpuSlots": 1, "gpu": False, "ramMiB": 3000, "vramMiB": 0, "cpuPercent": 30, "stages": {}}
+    monkeypatch.setattr(run_tests.scheduler, "load_table", lambda: {run_tests.MACHINE_KIND: run_tests_row})
+    monkeypatch.setitem(run_tests.SPLITS, "amostra", run_tests.Split(3, 1000, 10))
+    clock, alive_now, declared = FakeTime(), [], []
+
+    class Tree:
+        ram_mib = 0
+
+        def __init__(self, _):
+            self.proc = None
+
+        def start(self, cmd, *_):
+            alive_now.append(self)
+            assert len(alive_now) * 1000 <= declared[-1]                # the machine heard of it before
+            if len(alive_now) > len(run.opened):
+                run.opened.append(clock.now)
+            ends = clock.now + run.takes
+            self.proc = subprocess.Popen.__new__(subprocess.Popen)
+            self.proc.returncode, self.proc._child_created = 0, False
+            self.proc.poll = lambda: 0 if clock.now >= ends else None
+
+        def kill(self, code=1):
+            if self.proc.poll() is None:
+                run.killed.append(code)
+            alive_now.remove(self)
+
+        pids = lambda self: []
+        accounting = lambda self: (1, 0)
+        peak_commit_mib = cpu_seconds = lambda self: 0.0
+        ceiling_hit = lambda self: False
+        close = lambda self: None
+
+    def run(cpu=lambda t: 20, ram=lambda t: FREE, takes=20):
+        usage = lambda: run_tests.scheduler.Usage(cpu_percent=cpu(clock.now), ram_used_mib=ram(clock.now), ram_total_mib=15500)
+        run.opened, run.killed, run.takes = [], [], takes
+        parts = [run_tests.Part(f"p{n}", [], tmp_path / f"{n}.log", {}) for n in range(6)]
+        run.peaks = run_tests.Peaks()
+        codes = run_tests.run_parts("amostra", parts, run_tests.MachineRoom("amostra", "minha", usage=usage, clock=clock.monotonic),
+                                    tmp_path, 0, run.peaks)
+        assert codes == {f"p{n}": 0 for n in range(6)} and not run.killed
+        run.seconds = clock.now
+        return run.opened
+
+    monkeypatch.setattr(run_tests, "time", clock)
+    monkeypatch.setattr(run_tests, "ProcessTree", Tree)
+    monkeypatch.setattr(run_tests.scheduler, "redeclare", lambda ticket, need, *_: declared.append(need.ram_mib))
+    return run
+
+
+def test_a_cpu_busy_only_at_the_start_costs_seconds(slots):
+    """25/12/2026: 89% in the half second of the only look, and the whole suite in one process."""
+    assert slots() == [0, 0, 0]
+    opened = slots(cpu=lambda t, start=slots.seconds: 89 if t == start else 20)
+    assert len(opened) == 3 and opened[2] - opened[0] < 5
+    assert slots.peaks.settled == 3                                     # it teaches what three slots take
+
+
+def test_memory_tight_all_along_is_one_slot_to_the_end(slots):
+    assert slots(ram=lambda t: FULL) == [0] and slots.seconds >= 6 * 20
+
+
+def test_memory_that_frees_in_the_middle_opens_the_others(slots):
+    opened = slots(ram=lambda t: FULL if t < 30 else FREE)
+    assert len(opened) == 3 and 30 <= opened[1] < opened[2] <= 40       # free for some seconds, not for an instant
+    assert slots.peaks.settled == 1
+
+
+def test_memory_that_tightens_stops_nothing_and_opens_nothing(slots):
+    opened = slots(cpu=lambda t: 89 if t == 0 else 20, ram=lambda t: FREE if t < 3 else FULL)
+    assert len(opened) == 2 and opened[1] < 3                           # `run` says that every part went to its end
+
+
+def test_a_lone_spike_of_the_cpu_delays_nothing(slots):
+    freed = lambda t: FULL if t < 30 else FREE
+    calm = slots(cpu=lambda t: 50, ram=freed)
+    start = slots.seconds
+    spike = slots(cpu=lambda t: 100 if calm[1] <= t - start < calm[1] + 1 else 50, ram=lambda t: freed(t - start))
+    assert [t - start for t in spike] == calm
+
+
+def test_a_cpu_that_stays_full_holds_a_slot_for_a_while_not_for_ever(slots, capfd):
+    opened = slots(cpu=lambda t: 100, takes=60)
+    assert len(opened) == 3 and all(30 <= b - a <= 35 for a, b in zip(opened, opened[1:]))
+    assert "CPU: 100% em uso na média" in capfd.readouterr().out
+
+
+def test_who_waits_for_memory_in_the_queue_is_not_passed(slots, monkeypatch):
+    scheduler, waits = run_tests.scheduler, {"reason": "RAM: 12,0 GB em uso"}
+    ticket = scheduler.jq.parse_ticket(Path(f"1-{1:020d}-7-abcd.ticket"))
+    need = scheduler.Need(1, False, 6000.0, 0.0, 10.0)
+    job = lambda: scheduler.Job(ticket, {"state": "waiting", "waitReason": waits["reason"], "need": need.to_json()})
+    monkeypatch.setattr(scheduler, "live_jobs", lambda *_: [job()])
+    assert slots() == [slots.opened[0]]
+    waits["reason"] = "vagas de CPU: 2 de 2 ocupadas"                   # it does not lack memory: it would not start anyway
+    assert len(slots()) == 3
+    waits["reason"] = None                                              # it just arrived: only what fits beside it
+    assert len(slots(ram=lambda t: 4000)) == 3
+    assert len(slots(ram=lambda t: 5000)) == 2
+
+
+def test_the_memory_the_open_parts_already_have_is_not_counted_twice(slots, monkeypatch):
+    clock = FakeTime()
+    usage = lambda: run_tests.scheduler.Usage(cpu_percent=5, ram_used_mib=11500, ram_total_mib=15500)
+    opened = []
+    for mine in (0, 900):
+        room = run_tests.MachineRoom("amostra", usage=usage, clock=clock.monotonic)
+        room.begin(6)
+        for _ in range(5):
+            clock.sleep(2)
+            room.look(mine)
+        opened.append(room.open)
+    assert opened == [1, 2]                                             # 10,600 of the others, 2,000 declared, limit 13,175
+
+
+def test_a_program_that_divides_itself_is_decided_by_the_memory_alone(slots):
+    usage = lambda ram: lambda: run_tests.scheduler.Usage(cpu_percent=100, ram_used_mib=ram, ram_total_mib=15500)
+    for ram, most in ((FREE, 3), (FULL, 1)):
+        room = run_tests.MachineRoom("amostra", usage=usage(ram))
+        room.begin(3, grows=False)
+        assert room.open == most
 
 
 def test_a_part_that_does_not_start_fails_and_the_others_go_on(tmp_path, capfd):

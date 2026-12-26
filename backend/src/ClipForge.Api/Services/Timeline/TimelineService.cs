@@ -168,6 +168,7 @@ public sealed partial class TimelineService(IDbContextFactory<AppDbContext> dbFa
             return;
 
         var rendered = await renderer.RenderAsync(request, (progress, token) => ReportProgressAsync(jobId, progress, token), ct);
+        if (rendered.ReusedScenes > 0) Scheduling.JobMemoryMeter.NoteReused();      // a sealed output counts them all
         var expectedFrames = request.Scenes.Sum(row => row.FrameCount);
         var path = paths.SafeUnderRoot(rendered.AbsolutePath);
         var outputFolder = Path.Combine(paths.Root, "production", "timeline", "outputs") + Path.DirectorySeparatorChar;

@@ -168,6 +168,7 @@ public sealed partial class SequenceReviewRenderer
                 ValidatePiece(plan.Geometry, window, sound, await ProbeAsync(folder, PieceFile, ct));
                 bytes = await pieces.PutAsync(piece, made, Path.Combine(folder, PieceFile), ct);
             }
+            else Scheduling.JobMemoryMeter.NoteReused();       // nobody knows here whether it was the heavy one
             Directory.Delete(folder, recursive: true);
             return bytes;
         }

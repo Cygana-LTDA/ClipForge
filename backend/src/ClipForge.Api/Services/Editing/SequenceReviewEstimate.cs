@@ -27,7 +27,7 @@ internal static class SequenceReviewEstimate
         (spec.Frames.Count > 0 || spec.EndFrame - spec.StartFrame <= SequenceReviewRequest.MaxPreviewFrames);
 
     /// <summary>Null when the request cannot be read: the job itself says what is wrong with it, not the queue.</summary>
-    internal static async Task<(double Seconds, bool Preview, double? RamMiB)?> ReadAsync(AppDbContext db, Guid jobId, CancellationToken ct)
+    internal static async Task<(double Seconds, bool Preview, double? RamMiB, string Mode)?> ReadAsync(AppDbContext db, Guid jobId, CancellationToken ct)
     {
         var work = await db.SequenceReviewWorks.AsNoTracking().Where(w => w.JobId == jobId)
             .Select(w => new { w.SpecJson, w.RevisionId, w.Job.ProjectId }).SingleOrDefaultAsync(ct);
@@ -35,7 +35,7 @@ internal static class SequenceReviewEstimate
         {
             if (work is null) return null;
             var asked = SequenceReviewJson.Read<SequenceReviewSpec>(work.SpecJson);
-            return (Seconds(asked), IsPreview(asked), await MemoryAsync(db, work.RevisionId, work.ProjectId, asked, ct));
+            return (Seconds(asked), IsPreview(asked), await MemoryAsync(db, work.RevisionId, work.ProjectId, asked, ct), asked.Mode);
         }
         catch (Exception error) when (error is JsonException or InvalidDataException) { return null; }
     }

@@ -185,7 +185,7 @@ def sample(tmp_path, monkeypatch):
             monkeypatch.setitem(run_tests.SPLITS, "amostra", run_tests.Split(parts, 100, 5, ceiling_mib=1024))
         run.peaks = run_tests.Peaks()
         return run_tests.run_suite("amostra", [], sys.executable, 0, run_tests.child_env(sys.executable), None, root=tmp_path,
-                                   peaks=run.peaks, touched=list(touched))
+                                   peaks=run.peaks, touched=list(touched), at_once=parts or 1)
     return run
 
 
