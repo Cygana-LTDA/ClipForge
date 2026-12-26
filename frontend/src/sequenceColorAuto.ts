@@ -73,8 +73,11 @@ const given = (marks: Marks = {}) => ({ ...(marks.neutral && { neutral: marks.ne
 
 export type Shot = { segmentId: string; grade: Grade }
 export const autoBody = ({ segmentId, grade }: Shot, marks?: Marks) => ({ segments: [{ segmentId, grade: sent(grade), ...given(marks) }] })
-export const matchBody = (reference: Shot, { segmentId, grade }: Shot, regions: readonly Pair[]) =>
-  ({ reference: { segmentId: reference.segmentId, grade: sent(reference.grade) }, segments: [{ segmentId, grade: sent(grade), ...(regions.length > 0 && { regions }) }] })
+/** A shot of another project goes by its saved version, whose colour the server reads there. */
+type AwayShot = { segmentId: string; projectId: string; revisionId: string }
+export const matchBody = (reference: Shot | AwayShot, { segmentId, grade }: Shot, regions: readonly Pair[]) =>
+  ({ reference: 'grade' in reference ? { segmentId: reference.segmentId, grade: sent(reference.grade) }
+    : { projectId: reference.projectId, revisionId: reference.revisionId, segmentId: reference.segmentId }, segments: [{ segmentId, grade: sent(grade), ...(regions.length > 0 && { regions }) }] })
 export const skinBody = ({ segmentId, grade }: Shot, marks: Marks, reference?: Shot & { skin: Region }) =>
   ({ segmentId, grade: sent(grade), ...given(marks), ...(reference && { reference: { segmentId: reference.segmentId, grade: sent(reference.grade), skin: reference.skin } }) })
 

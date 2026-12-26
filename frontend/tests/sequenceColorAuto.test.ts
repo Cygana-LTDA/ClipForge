@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { acceptable, adopt, autoBody, basisOf, between, confidenceText, differenceText, foundOn, holds, matchBody, measureRefusal, moved, pairName, skinBody, wasChanged, withOthers } from '../src/sequenceColorAuto.ts'
 import type { ColorProposal } from '../src/sequenceColorAuto.ts'
-import type { ColorLayer, Grade } from '../src/sequenceColor.ts'
-import type { Operation, SequenceDocument } from '../src/sequenceAssembly.ts'
+import { awayConversion, awayOf } from '../src/sequenceColorAway.ts'
+import type { ColorCapabilities, ColorLayer, Grade } from '../src/sequenceColor.ts'
+import type { Operation, RevisionInfo, SequenceDocument } from '../src/sequenceAssembly.ts'
 
 const grade = (...layers: ColorLayer[]): Grade => ({ version: 1, mathVersion: 1, layers })
 const mine: ColorLayer = { id: 'correcao', type: 'adjust', name: 'Minha', values: { exposure: 1 } }
@@ -32,6 +33,31 @@ test('the request carries the colour that is on the screen, without the layer th
   assert.deepEqual(matchBody(shot, { segmentId: 'b', grade: grade(mine) }, [pair]), { reference: { segmentId: 'a', grade: grade() }, segments: [{ segmentId: 'b', grade: grade(mine), regions: [pair] }] })
   assert.equal('regions' in matchBody(shot, shot, []).segments[0], false)
   assert.deepEqual(skinBody(shot, { skin }, { segmentId: 'b', grade: grade(mine), skin }), { segmentId: 'a', grade: grade(), skin, reference: { segmentId: 'b', grade: grade(mine), skin } })
+})
+
+test('a shot of another project goes by its version, with the colours of its own project in the picture', () => {
+  const look = grade({ id: 'visual', type: 'adjust', values: { exposure: .5 } })
+  const document = (own: Grade | null, whole: Grade | null) => ({ segments: [{ id: 'z', label: 'Outro', startFrame: 0, endFrame: 10 }, { id: 'x', label: 'Fala', startFrame: 10, endFrame: 31 }],
+    assembly: { grade: whole, segments: [{ input: { id: 'x' }, video: {}, ...(own && { videoFinish: { settings: { grade: own }, offset: 4 } }) }] } }) as unknown as SequenceDocument
+  const made = (own: Grade | null, whole: Grade | null, over: Grade | null) => awayOf({ id: 'q', name: 'Câmera B' }, { revision: { id: 'r' } as RevisionInfo, document: document(own, whole) }, 'x', over && JSON.stringify(over))
+  const away = made(grade(mine), look, null)
+  assert.deepEqual([away.title, away.project, away.source.startFrame, away.source.length, away.source.at], ['2 · Fala', 'Câmera B', 10, 21, 10])
+  const base = '/projects/q/sequence/revisions/r/segments/x/color/frame?frame=12'
+  assert.deepEqual(away.source.url(12), { url: `${base}&clock=6`, colors: JSON.stringify({ segment: grade(mine), sequence: look }) })
+  assert.deepEqual(made(null, null, look).source.url(12), { url: base })
+  // The same colour over both videos is left out of the two sides.
+  assert.deepEqual(made(null, look, look).source.url(12), { url: base })
+  assert.deepEqual(matchBody(away, { segmentId: 'x', grade: grade(mine) }, []), { reference: { projectId: 'q', revisionId: 'r', segmentId: 'x' }, segments: [{ segmentId: 'x', grade: grade(mine) }] })
+})
+
+test('what the other recording still needs is known before anything is marked', () => {
+  const known = { types: { hdr: { first: true }, adjust: {} } } as unknown as ColorCapabilities
+  const document = (...layers: ColorLayer[]) => ({ assembly: { segments: [{ input: { id: 'x' }, videoFinish: { settings: { grade: grade(...layers) }, offset: 0 } }] } }) as unknown as SequenceDocument
+  const says = (type: 'hdr' | 'log' | null, transfer: string | null, ...layers: ColorLayer[]) =>
+    awayConversion({ hint: type && { type, certain: false, reason: '', profiles: [] }, source: { transfer } }, document(...layers), 'x', known)
+  const hdr: ColorLayer = { id: 'conversao', type: 'hdr' }
+  assert.deepEqual([says(null, 'bt709'), says('hdr', 'smpte2084', mine), says('hdr', 'smpte2084', hdr, mine), says('hdr', 'smpte2084', { ...hdr, enabled: false })], [null, 'needed', null, 'needed'])
+  assert.deepEqual([says('log', null), says('log', 'vlog'), says('log', 'vlog', { id: 'l', type: 'lut', options: { role: 'technical' } })], ['doubt', 'needed', null])
 })
 
 test('a proposal keeps my layers as they were written, and the new one has a name', () => {

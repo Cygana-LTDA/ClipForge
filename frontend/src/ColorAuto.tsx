@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ColorControl } from './ColorControl'
+import type { MarkSource } from './ColorMarker'
+import ColorReference from './ColorReference'
 import { acceptable, confidenceText, differenceText, MOST_PAIRS, pairName, statusNames, tenths, wasChanged } from './sequenceColorAuto'
 import type { Conversion, Found, Marks, Pair, Task } from './sequenceColorAuto'
 import { ADJUST, changeLayer, controlName, curveChoices, layerTitle, written } from './sequenceColor'
@@ -10,6 +12,10 @@ type Props = {
   auto: ColorAutoState; known: ColorCapabilities; segmentId: string
   /** Every segment as the person knows it. `refusal`: why it cannot be measured. */
   segments: { id: string; title: string; refusal: string | null }[]
+  /** The picture of a segment of this sequence. */
+  sourceOf: (id: string) => MarkSource
+  /** The colour of the whole sequence, as it is written in the document. */
+  over: string | null
   onAccept: (found: Found[]) => void
   /** Converts the recording in these segments and measures again. */
   onConvert: (conversion: ColorLayer, ids: string[]) => void
@@ -19,17 +25,17 @@ type Props = {
 
 const tasks: Record<Task, { button: string; title: string; about: string; measure: string }> = {
   auto: { button: 'Corrigir (Auto Color)', title: 'Corrigir branco e luz (Auto Color)', about: 'Mede cada trecho e propõe números para o branco, a luz e o contraste. Uma imagem boa não recebe nada.', measure: 'Medir e propor' },
-  match: { button: 'Igualar (Color Match)', title: 'Igualar a cor de outro trecho (Color Match)', about: 'Aproxima a cor dos trechos marcados da cor do trecho que você disser que está certo.', measure: 'Comparar e propor' },
+  match: { button: 'Igualar (Color Match)', title: 'Igualar a cor de outro trecho (Color Match)', about: 'Aproxima a cor dos trechos marcados da cor do trecho que você disser que está certo, deste projeto ou de outro.', measure: 'Comparar e propor' },
   skin: { button: 'Acertar a pele', title: 'Acertar a pele', about: 'Você marca a pele, e o programa propõe o branco que a deixa natural. Não há uma cor de pele certa: se ela já está boa, nada é proposto.', measure: 'Medir e propor' },
 }
 
 /** The automatic colour (docs/index.html#cor-tela): it measures and proposes, and the person accepts, changes or throws away. */
 export default function ColorAuto(props: Props) {
-  const { auto, segments } = props
+  const { auto } = props
   const { task, run, found, error } = auto
   if (!task) return <section className="color-auto" aria-label="Automático">
     <header><h3>Automático</h3><small>Propõe números. Nada muda até você aceitar</small></header>
-    <div className="color-row">{(Object.keys(tasks) as Task[]).filter(key => key !== 'match' || segments.filter(({ refusal }) => !refusal).length > 1).map(key =>
+    <div className="color-row">{(Object.keys(tasks) as Task[]).map(key =>
       <button key={key} type="button" className="mini-button" title={tasks[key].about} onClick={() => auto.open(key)}>{tasks[key].button}</button>)}</div>
   </section>
   return <section className="color-auto is-open" aria-label={tasks[task].title}>
@@ -71,18 +77,18 @@ function MarkButtons({ auto, title, id, names = ['neutral', 'skin'] }: { auto: C
   </span>)}</div>
 }
 
-function Form({ auto, segments, segmentId }: Props) {
-  const { task, targets, reference, pairs } = auto
+function Form({ auto, known, segments, segmentId, sourceOf, over }: Props) {
+  const { task, targets, reference, away, pairs } = auto
   const match = task === 'match'
   const able = segments.filter(({ refusal }) => !refusal)
-  const offered = segments.filter(({ id }) => !match || id !== reference)
-  const every = able.filter(({ id }) => !match || id !== reference).map(({ id }) => id)
+  const changes = ({ id }: { id: string }) => !match || Boolean(away) || id !== reference
+  const offered = segments.filter(changes)
+  const every = able.filter(changes).map(({ id }) => id)
   const all = every.length > 0 && every.every(id => targets.includes(id))
   const waits = match && !reference ? 'Escolha o trecho que está com a cor certa.' : targets.length ? '' : 'Marque pelo menos um trecho.'
   const skins = targets.some(id => pairs[id]?.some(({ subject }) => subject !== 'same-thing'))
   return <>
-    {match && <label>Qual trecho está com a cor certa?<select value={reference} onChange={event => auto.setReference(event.target.value)}>
-      <option value="">Escolha…</option>{able.map(({ id, title }) => <option key={id} value={id}>{title}{id === segmentId ? ' (este)' : ''}</option>)}</select></label>}
+    {match && <ColorReference auto={auto} segments={segments} segmentId={segmentId} known={known} over={over} sourceOf={sourceOf} />}
     {match && reference && !skins && <div className="color-card">
       <p><strong>Há gente na imagem? Marque a pele.</strong> Sem isso, a imagem inteira pode ficar mais parecida e o rosto, pior. É opcional.</p>
     </div>}
@@ -104,7 +110,7 @@ function Form({ auto, segments, segmentId }: Props) {
 
 /** The pairs of one segment: what was marked in it and in the one of reference. */
 function Pairs({ auto, id, segments }: { auto: ColorAutoState; id: string; segments: Props['segments'] }) {
-  const { reference, pairs } = auto
+  const { reference, away, pairs } = auto
   const list = pairs[id] ?? []
   const title = (segment: string) => segments.find(item => item.id === segment)!.title
   const put = (next: Pair[]) => auto.setPairs({ ...pairs, [id]: next })
@@ -114,7 +120,7 @@ function Pairs({ auto, id, segments }: { auto: ColorAutoState; id: string; segme
     const like = now ?? Object.values(pairs).map(other => other[index]).find(other => other && (other.subject !== 'same-thing') === skin && !list.some(({ name }) => name === other.name))
     const taken = list.filter((_, position) => position !== index).map(({ name }) => name)
     const subject = like?.subject ?? (skin ? 'same-person' : 'same-thing')
-    const panes: MarkPane[] = [{ segmentId: reference, title: `Cor certa: ${title(reference)}`, region: like?.reference }, { segmentId: id, title: `Vai mudar: ${title(id)}`, region: now?.shot }]
+    const panes: MarkPane[] = [{ segmentId: reference, title: `Cor certa: ${away ? `${away.title}, de ${away.project}` : title(reference)}`, region: like?.reference, source: away?.source }, { segmentId: id, title: `Vai mudar: ${title(id)}`, region: now?.shot }]
     auto.setMarking({
       title: skin ? 'Marque a pele nos dois trechos' : 'Marque a mesma coisa nos dois trechos', about: skin ? 'Testa ou bochecha, sem sombra dura nem brilho.' : 'Algo parado, em luz parecida.', panes,
       pair: { subject, name: like && like.name !== pairName(subject, taken) ? like.name : '', taken },
@@ -210,7 +216,7 @@ function Answer({ auto, known, segments, item, alone, onConvert, onCamera }: Pro
 
 function Convert({ auto, conversion, onConvert, onCamera }: { auto: ColorAutoState; conversion: Conversion; onConvert: Props['onConvert']; onCamera: () => void }) {
   // Every segment comes from the same recording, so the ones that were asked for need the same.
-  const ids = [...new Set([...auto.targets, ...(auto.task !== 'auto' && auto.reference ? [auto.reference] : [])])]
+  const ids = [...new Set([...auto.targets, ...(auto.task !== 'auto' && auto.reference && !auto.away ? [auto.reference] : [])])]
   const layer = conversion.hint?.type === 'hdr' ? conversion.layers[0] : undefined
   return <div className="color-card"><p>Sem converter para cor comum, a medida sairia errada.{ids.length > 1 && ` Os ${ids.length} trechos envolvidos recebem a conversão.`}</p>
     <div className="color-row">{layer ? <button type="button" className="primary" onClick={() => onConvert(layer, ids)}>Converter e medir de novo</button>

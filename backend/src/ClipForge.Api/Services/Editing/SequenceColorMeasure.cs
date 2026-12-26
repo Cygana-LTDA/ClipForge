@@ -50,7 +50,8 @@ public sealed partial class SequenceReviewService
 
     /// <summary>A segment with a grade, ready to be measured.</summary>
     /// <param name="Old">It has brightness, contrast or saturation of before the grade, and they are what is seen.</param>
-    private sealed record Shot(SequenceSegment Segment, IReadOnlyList<SequenceItem> Items, TimedFinish<VideoFinish>? Finish, GradeDocument Grade, bool Old, GradeContext Context)
+    /// <param name="Over">The colour of the whole sequence, only in a reference of another project. Between shots of one sequence it is over both.</param>
+    private sealed record Shot(SequenceSegment Segment, IReadOnlyList<SequenceItem> Items, TimedFinish<VideoFinish>? Finish, GradeDocument Grade, bool Old, GradeContext Context, GradeDocument? Over = null)
     {
         internal long[] Frames { get; } = ColorProposals.Spread(Items, ShotMeasure.AdvisedFrames);
 
@@ -58,10 +59,22 @@ public sealed partial class SequenceReviewService
         /// as the whole picture, and a range is neither cleaned nor softened: <see cref="Unmasked"/> says so.</summary>
         internal ShotFrame Through(ColorPicture picture, GradeDocument grade, long frame, CancellationToken ct)
         {
-            if (!Grading.Acts(grade)) return picture.Through(null, ct);
+            var own = Own(picture, grade, frame);
+            if (Over is null) return picture.ThroughAt(own, ct);
+            // Its keys count the frames of the sequence, and the tables of the video cut from 0 to 1 between the two colours.
+            var whole = Grading.Compile(Grading.At(Over, frame), Context);
+            return picture.ThroughAt((colour, x, y) => whole(own is null ? colour : Cut(own(colour, x, y))), ct);
+
+            static Rgb Cut(Rgb colour) => new(Math.Clamp(colour.R, 0, 1), Math.Clamp(colour.G, 0, 1), Math.Clamp(colour.B, 0, 1));
+        }
+
+        private Func<Rgb, double, double, Rgb>? Own(ColorPicture picture, GradeDocument grade, long frame)
+        {
+            if (!Grading.Acts(grade)) return null;
             var now = Grading.At(grade, frame - Segment.StartFrame + (Finish?.Offset ?? 0));
-            return !GradeSteps.HasPlaces(now) ? picture.Through(Grading.Compile(now, Context), ct) : picture.ThroughAt(GradeSteps.CompileAt(now, part =>
-                part.Type == GradeMasks.Person ? (_, _) => 1 : MaskWindows.Shape(part, picture.Width, picture.Height), Context), ct);
+            if (GradeSteps.HasPlaces(now)) return GradeSteps.CompileAt(now, part => part.Type == GradeMasks.Person ? (_, _) => 1 : MaskWindows.Shape(part, picture.Width, picture.Height), Context);
+            var pixel = Grading.Compile(now, Context);
+            return (colour, _, _) => pixel(colour);
         }
     }
 
@@ -99,36 +112,39 @@ public sealed partial class SequenceReviewService
         return made;
     }
 
-    /// <summary>Color Match: each segment compared with one of the same sequence, both with the colour they already have.</summary>
+    /// <summary>Color Match: each segment compared with one of the same sequence, or of another project, both with the colour they already have.</summary>
     internal async Task<IReadOnlyList<ColorProposal>> ColorMatchAsync(SequenceDocument document, ColorMatchRequest request, CancellationToken ct)
     {
         var from = request.Reference ?? throw new ArgumentException("reference: diga qual trecho tem a cor certa.");
         if (from.Skin is not null) throw new ArgumentException("reference.skin só existe no pedido de pele. Aqui, marque a pele em regions, com subject same-person.");
         var asked = ColorProposals.Check(request.Segments, target => target.SegmentId, "segments");
-        if (request.Segments is null) asked = [.. document.Segments.Where(segment => segment.Id != from.SegmentId).Select(segment => new ColorMatchTarget(segment.Id))];
-        if (asked.Any(target => target.SegmentId == from.SegmentId)) throw new ArgumentException("O trecho de referência não pode ser igualado a ele mesmo.");
+        var elsewhere = await ElsewhereAsync(document, from, ct);
+        if (request.Segments is null) asked = [.. document.Segments.Where(segment => elsewhere is not null || segment.Id != from.SegmentId).Select(segment => new ColorMatchTarget(segment.Id))];
+        if (elsewhere is null && asked.Any(target => target.SegmentId == from.SegmentId)) throw new ArgumentException("O trecho de referência não pode ser igualado a ele mesmo.");
         if (asked.Length == 0) throw new ArgumentException("A sequência só tem o trecho de referência. Não há o que igualar.");
-        var fromGrade = Given(document, from.SegmentId, from.Grade);
+        var fromGrade = Given(elsewhere ?? document, from.SegmentId, from.Grade);
         var ready = asked.Select(target => (Target: target, Grade: Given(document, target.SegmentId, target.Grade))).ToArray();
         foreach (var (target, _) in ready)
         {
             ColorProposals.Check(target.Regions);
             foreach (var pair in target.Regions ?? [])
             {
-                Inside(document, from.SegmentId, pair.Reference, $"regions, {pair.Name}, reference");
+                Inside(elsewhere ?? document, from.SegmentId, pair.Reference, $"regions, {pair.Name}, reference");
                 Inside(document, target.SegmentId, pair.Shot, $"regions, {pair.Name}, shot");
             }
         }
         var places = Placed(document, ready.Select(entry => (entry.Target.SegmentId, entry.Grade, entry.Target.LayerId ?? ColorProposals.MatchLayer, entry.Target.BeforeLayer)), last: true);
         var recording = await RecordingAsync(document, ct);
-        var wanted = await ShotAsync(document, from.SegmentId, fromGrade, ct);
-        if (Unconverted(recording, wanted.Grade) is { Hint.Type: "hdr" } raw)
+        var away = elsewhere is null ? null : await WantedAsync(document, elsewhere, from, fromGrade, ct);
+        var wanted = away?.Shot ?? await ShotAsync(document, from.SegmentId, fromGrade, ct);
+        if (away is null && Unconverted(recording, wanted.Grade) is { Hint.Type: "hdr" } raw)
             return [.. asked.Select(target => new ColorProposal(target.SegmentId, ColorProposals.NeedsConversion, null, [], null, null, 0,
                 ["O trecho de referência é uma gravação HDR sem conversão. Converta-o antes de comparar."], null, null, [], [], Conversion: raw))];
         // Everything of the reference at once: with several segments, one run of FFmpeg for it and not one for each.
-        var theirs = await SeenAsync(recording, wanted, [.. ready.SelectMany(entry => entry.Target.Regions ?? []).Select(pair => pair.Reference)], ct);
+        var theirs = await SeenAsync(away?.Recording ?? recording, wanted, [.. ready.SelectMany(entry => entry.Target.Regions ?? []).Select(pair => pair.Reference)], ct);
         var reference = Whole(wanted, theirs, wanted.Grade, ct);
-        var doubt = Unconverted(recording, wanted.Grade) is not null;
+        var doubt = away is null && Unconverted(recording, wanted.Grade) is not null;
+        var compared = away?.Compared ?? new(wanted.Grade, document.Assembly?.Grade, false, []);
 
         var made = new List<ColorProposal>();
         foreach (var ((target, given), place) in ready.Zip(places))
@@ -145,7 +161,7 @@ public sealed partial class SequenceReviewService
                 var match = ColorMatch.Propose(reference, Whole(shot, seen, prior, ct),
                     [.. measured.Select(entry => new MatchRegion(entry.Pair.Name, entry.Reference, entry.Shot, ColorProposals.Subjects[entry.Pair.Subject]))]);
                 var proposal = doubt && conversion is null ? match.Proposal with { Notes = [.. match.Proposal.Notes, "O trecho de referência parece Log e está sem conversão. Confira antes de aceitar."] } : match.Proposal;
-                var answer = Compose(recording, shot, seen, place, proposal, conversion, [.. pairs.Select(pair => (pair.Name, pair.Subject, (ColorRegion?)pair.Shot))], ct, wanted.Grade);
+                var answer = Compose(recording, shot, seen, place, proposal, conversion, [.. pairs.Select(pair => (pair.Name, pair.Subject, (ColorRegion?)pair.Shot))], ct, compared);
                 return answer with
                 {
                     Status = match.Comparable ? answer.Status : ColorProposals.NotComparable,
@@ -169,10 +185,11 @@ public sealed partial class SequenceReviewService
         ColorProposals.Check(request.Reference?.Skin, "reference.skin");
         if (request.Reference is { Skin: null }) throw new ArgumentException("reference.skin: marque a pele da mesma pessoa no trecho de referência.");
         var given = Given(document, request.SegmentId, request.Grade);
-        var fromGrade = request.Reference is { } other ? Given(document, other.SegmentId, other.Grade) : null;
+        var elsewhere = request.Reference is { } named ? await ElsewhereAsync(document, named, ct) : null;
+        var fromGrade = request.Reference is { } other ? Given(elsewhere ?? document, other.SegmentId, other.Grade) : null;
         Inside(document, request.SegmentId, request.Skin, "skin");
         Inside(document, request.SegmentId, request.Neutral, "neutral");
-        if (request.Reference is { } marked) Inside(document, marked.SegmentId, marked.Skin, "reference.skin");
+        if (request.Reference is { } marked) Inside(elsewhere ?? document, marked.SegmentId, marked.Skin, "reference.skin");
         var skinLayer = request.SkinLayerId ?? ColorProposals.SkinLayer;
         var masked = new SkinMaskRequest(new(.6, .1, 50), request.Person ?? request.Face is null, request.Face);
         // Refused before any video is read. The colours come after the measure.
@@ -187,6 +204,7 @@ public sealed partial class SequenceReviewService
         var place = Placed(document, [(request.SegmentId, bare, request.LayerId ?? ColorProposals.WhiteLayer, request.BeforeLayer)], last: false)[0];
         if (skinLayer == place.Id) throw new ArgumentException("skinLayerId e layerId precisam ser diferentes.");
         var recording = await RecordingAsync(document, ct);
+        var away = elsewhere is null ? null : await WantedAsync(document, elsewhere, request.Reference!, fromGrade, ct);
         return await AnswerAsync(request.SegmentId, async () =>
         {
             var shot = await ShotAsync(document, request.SegmentId, given, ct);
@@ -195,13 +213,13 @@ public sealed partial class SequenceReviewService
             var conversion = Unconverted(recording, prior);
             if (conversion?.Hint is { Type: "hdr" }) return Waiting(shot, conversion);
             ShotMeasure? reference = null;
-            GradeDocument? compared = null;
+            Compared? compared = null;
             if (request.Reference is { } from)
             {
-                var wanted = await ShotAsync(document, from.SegmentId, fromGrade, ct);
-                if (Unconverted(recording, wanted.Grade) is { Hint.Type: "hdr" } raw) return Waiting(shot, raw);
-                compared = wanted.Grade;
-                reference = Part(wanted, await SeenAsync(recording, wanted, [from.Skin], ct, whole: false), from.Skin, wanted.Grade, ct);
+                var wanted = away?.Shot ?? await ShotAsync(document, from.SegmentId, fromGrade, ct);
+                if (away is null && Unconverted(recording, wanted.Grade) is { Hint.Type: "hdr" } raw) return Waiting(shot, raw);
+                compared = away?.Compared ?? new(wanted.Grade, document.Assembly?.Grade, false, []);
+                reference = Part(wanted, await SeenAsync(away?.Recording ?? recording, wanted, [from.Skin], ct, whole: false), from.Skin, wanted.Grade, ct);
             }
             var seen = await SeenAsync(recording, shot, [request.Skin, request.Neutral], ct);
             var skin = SkinCorrection.Propose(Part(shot, seen, request.Skin, prior, ct)!, Whole(shot, seen, prior, ct), Part(shot, seen, request.Neutral, prior, ct), reference);
@@ -247,7 +265,7 @@ public sealed partial class SequenceReviewService
         [$"{conversion.Hint!.Reason} Falta converter para cor comum antes de medir. Converta o trecho e meça de novo."], null, null, [], [], Conversion: conversion);
 
     private ColorProposal Compose(Recording recording, Shot shot, IReadOnlyDictionary<(long, int), ColorPicture> seen, ColorPlace place, GradeProposal proposal, SequenceColorSource? conversion,
-        IReadOnlyList<(string Name, string Subject, ColorRegion? Region)> marks, CancellationToken ct, GradeDocument? compared = null,
+        IReadOnlyList<(string Name, string Subject, ColorRegion? Region)> marks, CancellationToken ct, Compared? compared = null,
         GradeDocument? bare = null, string? skinLayer = null, ColorProposedLayer? skin = null)
     {
         // What the proposal enters. It differs from the grade of the shot when the skin was measured without its old shift.
@@ -262,13 +280,14 @@ public sealed partial class SequenceReviewService
             notes.Insert(0, $"{conversion.Hint!.Reason} Se for Log, falta converter antes de medir, e estes números não servem. Pergunte a quem gravou.");
         }
         // Nobody knows where the person is, so a layer that changes only them was measured in the wrong places.
-        if (conversion is not null || GradeMasks.NeedsPerson(place.Prior(open)) || GradeMasks.NeedsPerson(compared))
+        if (conversion is not null || compared?.Unsure == true || GradeMasks.NeedsPerson(place.Prior(open)) || GradeMasks.NeedsPerson(compared?.Grade))
             layers = [.. layers.Select(entry => entry with { Controls = [.. entry.Controls.Select(control => control with { Confidence = Math.Round(control.Confidence / 2, 2) })] })];
+        notes.AddRange(compared?.Notes ?? []);
         notes.AddRange(GradeNotices.Conversions(shot.Grade, recording.Marks.Source).Select(notice => notice.Message));
         if (grade is not null && open.Layers.Skip(place.Replaces ? place.Index + 1 : place.Index).FirstOrDefault(next => next.Enabled) is { } later)
             notes.Add($"O ajuste entra antes da camada {later.Name ?? later.Id}. O antes e o depois já contam as camadas que vêm depois dele.");
-        if (Unmeasured(recording.Plan.Document, shot.Grade, compared) is { } film) notes.Add(film);
-        notes.AddRange(Unmasked(open, compared));
+        if (Unmeasured((shot.Grade, recording.Plan.Document.Assembly?.Grade), (compared?.Grade, compared?.Whole)) is { } film) notes.Add(film);
+        notes.AddRange(Unmasked(open, compared?.Grade));
         if (recording.Plan.Document.Assembly?.Grade is { } whole && Grading.Acts(whole)) notes.Add("A sequência inteira tem uma cor por cima da de cada trecho. Ela não entrou nesta medida.");
         string[] left = [.. new[] { white is null && place.Replaces ? place.Id : null, skin is null && open.Layers.Count < shot.Grade.Layers.Count ? skinLayer : null }.OfType<string>()];
         string Named(string id) => shot.Grade.Layers.FirstOrDefault(entry => entry.Id == id)?.Name ?? id;
@@ -285,11 +304,11 @@ public sealed partial class SequenceReviewService
     }
 
     /// <summary>Halation and grain are drawn over the colours and no measure sees them. Null when none of the grades has one.</summary>
-    private static string? Unmeasured(SequenceDocument document, params GradeDocument?[] grades)
+    /// <param name="shots">The grade of a segment and the one of the sequence it is in.</param>
+    private static string? Unmeasured(params (GradeDocument? Grade, GradeDocument? Whole)[] shots)
     {
         // As in the video: the glow of the sequence comes on top of the one of the segment, and a grain of the segment, also switched off, takes the place of the other.
-        var whole = document.Assembly?.Grade;
-        return (grades.Append(whole).Any(GradeEffects.Halates), grades.OfType<GradeDocument>().Any(grade => GradeGrain.Acts(grade.Grain ?? whole?.Grain))) switch
+        return (shots.Any(shot => GradeEffects.Halates(shot.Grade) || GradeEffects.Halates(shot.Whole)), shots.Any(shot => shot.Grade is { } grade && GradeGrain.Acts(grade.Grain ?? shot.Whole?.Grain))) switch
         {
             (true, true) => "O halo e o grão de filme não entraram nesta medida, que olha só as cores. Eles continuam no vídeo.",
             (true, false) => "O halo não entrou nesta medida, que olha só as cores. Ele continua no vídeo.",
