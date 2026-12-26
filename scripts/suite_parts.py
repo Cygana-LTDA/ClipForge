@@ -114,6 +114,24 @@ def read_pytest(path: Path) -> tuple[list[str], Record]:
     return collected, record
 
 
+def read_not_loaded(path: Path) -> dict[str, str]:
+    """{test file that pytest could not load: the error}."""
+    found = {}
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return found
+    for line in lines:
+        if '"notLoaded"' in line:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if "notLoaded" in event:
+                found[event["notLoaded"]] = event.get("error", "")
+    return found
+
+
 def file_seconds(record: Record) -> dict[str, float]:
     total: Counter = Counter()
     for test, seconds in record.seconds.items():

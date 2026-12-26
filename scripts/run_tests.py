@@ -41,7 +41,7 @@ What it guarantees (the agents used to make the computer unusable by testing tog
 
 Two levels of validation. --changed looks at `git status` (plus `git diff REF...HEAD` with --base,
 or the branch against main when nothing is uncommitted; or the PATHs given) and runs the suites of
-those files (CHANGE_RULES), with both sides of a shared contract, leaving out the tests marked
+those files (CHANGE_RULES, in suite_map.py), with both sides of a shared contract, leaving out the tests marked
 `render` (pytest) or [Trait("Category", "Render")] (xUnit): the files that start FFmpeg, a browser or
 Blender for real and take more than 10 s on their own (pytest.ini). It ends saying how many it left out and which suites did not run.
 A file no rule knows ends the run with code NO_RULE, unless NO_SUITE says that nothing tests it. A focused
@@ -53,8 +53,8 @@ browser: only --full or their own name runs them, never --changed, which says so
 GPU_SUITES take the whole machine and the heavy-measure lock in a turn of their own (heavy_place); the golden frames
 are drawn by software and take one CPU slot, like any other suite.
 
-A new test over its time limit fails the run with code TOO_SLOW, once it was measured again by itself (time_limit.py,
-docs/index.html#tempo-dos-testes-novos). The tests there were on 24/12/2026 have no limit.
+A new test over its time limit fails the run of who made or changed it with code TOO_SLOW, once it was measured again by
+itself (time_limit.py, docs/index.html#tempo-dos-testes-novos); it is a warning for the others and fails --full. The tests there were on 24/12/2026 have no limit.
 
 A suite that passed is not run again while nothing it could see changed (section «reuse»): the runner says that it
 reused the result, when it ran and how to run it again (--no-reuse). Failures, interrupted runs, runs whose tree
@@ -95,12 +95,19 @@ for _folder in (SCHEDULER_SCRIPTS, ROOT / "scripts"):
         sys.path.insert(0, str(_folder))
 
 import job_memory  # noqa: E402  (what each request took of the memory, and the rule of what the next one declares)
+import machine_usage  # noqa: E402
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
 import scheduler  # noqa: E402  (the machine's job queue, shared with renders and Whisper)
 import commit_paths  # noqa: E402  (beside this file)
+import changed_tests  # noqa: E402
 import deliveries  # noqa: E402
+import run_log  # noqa: E402
+import suite_map  # noqa: E402
 import suite_parts  # noqa: E402
 import time_limit  # noqa: E402
+from suite_map import (  # noqa: E402,F401  (other programs and the tests read the map from here too)
+    AD_SUBJECTS, AD_SUBJECTS_SCENE3D, AD_USERS_SCENE3D, CHANGE_RULES, FORMAT_PARITY, GPU_SUITES, NO_SUITE, RENDER_SUITES,
+    SCHEDULER_FILTER, SCHEDULER_TESTS, SCHEDULER_USERS_AD, SPLITS, SUITE_SECONDS, SUITES, Split, Step, plan_changed, render_suites_of)
 
 MACHINE_KIND = "test-suite"         # job-resources.json row
 
@@ -123,228 +130,19 @@ DOTNET_OUTPUT = "artifacts/dotnet"
 DOTNET_ENV = {"DOTNET_CLI_USE_MSBUILD_SERVER": "0", "MSBUILDDISABLENODEREUSE": "1", "UseSharedCompilation": "false"}
 
 
-@dataclass(frozen=True)
-class Step:
-    kind: str                       # pytest | dotnet | node | npm | script (a test program run by node itself)
-    target: str                     # test path, project or npm script, relative to cwd
-    cwd: str = "."
-    tests: bool = True              # False: build or lint, skipped on a focused run
-    filter: str = ""                # dotnet: always applied, joined to the filter of a focused run
-    env: tuple[tuple[str, str], ...] = ()
-
-
-SUITES: dict[str, tuple[Step, ...]] = {
-    "scripts": (Step("pytest", "scripts/tests"),),
-    "scheduler": (Step("pytest", "scheduler/tests"),),
-    "vertical-ad": (Step("pytest", "verticalad/tests"),),
-    "scene3d": (Step("pytest", "scene3d"),),
-    "pixelstudio": (Step("pytest", "pixelstudio/tests"),),
-    "library": (Step("pytest", "library/tests"),),
-    "worker": (Step("pytest", "worker/tests"),),
-    "animation-composer": (Step("pytest", "skills/clipforge-animation-composer/tests"),),
-    "motion-composer": (Step("pytest", "skills/clipforge-motion-composer/tests"),),
-    "clip-producer": (Step("pytest", "skills/clipforge-clip-producer/tests"),),
-    "animation-benchmarks": (Step("pytest", "skills/clipforge-animation-benchmarks/tests/voice"),
-                             Step("node", "skills/clipforge-animation-benchmarks/tests/render/helpers.test.mjs")),
-    "core": (Step("dotnet", "backend/tests/ClipForge.Core.Tests/ClipForge.Core.Tests.csproj"),),
-    "api": (Step("dotnet", "backend/tests/ClipForge.Api.Tests/ClipForge.Api.Tests.csproj"),),
-    "animation": (Step("npm", "build", "animation", tests=False),
-                  Step("node", "tests/**/*.test.ts", "animation"),
-                  Step("npm", "lint:determinism", "animation", tests=False)),
-    "animation-render": (Step("node", "test/unit/*.test.mjs", "animation/render"),),
-    "frontend": (Step("node", "tests/**/*.test.ts", "frontend"),       # what its `npm test` runs
-                 Step("npm", "build", "frontend", tests=False), Step("npm", "lint", "frontend", tests=False)),
-    # RENDER_SUITES. The build comes first where the test reads animation/dist: it is not versioned. The golden
-    # programs bundle the sources by themselves
-    "animation-golden": (Step("script", "tests/golden/run.ts", "animation"),
-                         Step("script", "tests/golden/tilted-text.ts", "animation", tests=False)),
-    "animation-transitions": (Step("script", "tests/golden/transitions.ts", "animation"),),
-    # tests=False: a focused run gives its files to the first step, and both steps would run them
-    "animation-integration": (Step("node", "test/integration/run.mjs", "animation/render"),
-                              Step("node", "test/integration/moved-layer/moved-layer.test.mjs", "animation/render", tests=False)),
-    "animation-e2e": (Step("npm", "build", "animation", tests=False),
-                      Step("dotnet", "backend/tests/ClipForge.Api.Tests/ClipForge.Api.Tests.csproj",
-                           filter="FullyQualifiedName~EndToEnd", env=(("CLIPFORGE_ANIMATION_E2E", "1"),))),
-}
-# The suites whose every test renders with the real browser: the `render` mark of a whole suite. Only --full, or
-# their name, runs them.
-GPU_SUITES = {"animation-transitions", "animation-integration", "animation-e2e"}
-RENDER_SUITES = {"animation-golden", *GPU_SUITES}
-# What a change should make its author run by hand (--changed names them; it never runs them).
-RENDER_SUITE_RULES: list[tuple[str, tuple[str, ...]]] = [
-    (r"animation/render/", ("animation-integration", "animation-golden", "animation-transitions", "animation-e2e")),
-    (r"animation/(?!render/|.*\.md$)", ("animation-golden", "animation-transitions", "animation-e2e")),
-    (r"backend/src/ClipForge\.Api/Services/Animation/", ("animation-e2e",)),
-    (r"backend/tests/ClipForge\.Api\.Tests/[^/]*EndToEnd", ("animation-e2e",)),
-]
-
-
 # --- two levels (docs/index.html#fila-recursos, «Suítes de teste») ------------------------------
 
 RENDER_TRAIT = '[Trait("Category", "Render")]'
 NOT_RENDER_DOTNET = "Category!=Render"
 DESELECTED_ENV = "CLIPFORGE_TEST_DESELECTED"
-SCHEDULER_FILTER = ["--filter", "FullyQualifiedName~MachineScheduler|FullyQualifiedName~JobMemoryTests"]
-SCHEDULER_TESTS = ["test_scheduler.py", "test_machine_scheduler.py", "test_job_memory.py"]
-SCHEDULER_USERS_AD = ["test_build_turns.py", "test_scene3d_mattes.py", "test_shared_cache.py", "test_render_flow.py"]
-
-# The vertical ad by subject (verticalad/scripts/<subject>, verticalad/tests/<subject>): what a change there runs, the
-# subject itself and every one whose scripts or tests import it. None = the whole suite: everything builds on `comum`,
-# and build.py (`montagem`) is imported by all the others. scripts/tests/test_ad_subjects.py reads the imports and
-# fails when one of them is not here. One step only: a subject two imports away is left to --full.
-AD_SUBJECTS: dict[str, list[str] | None] = {
-    "comum": None,
-    "montagem": None,
-    "legenda": ["legenda", "comum", "montagem", "recorte", "revisao"],
-    "trilha": ["trilha", "material", "montagem"],
-    "recorte": ["recorte", "legenda", "material", "montagem"],
-    "material": ["material", "comum", "legenda", "montagem", "revisao"],
-    "revisao": ["revisao", "comum", "legenda", "montagem", "recorte", "trilha"],
-}
-# The api tests that read the fixtures of a production Skill.
-SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests",
-                      "publication-packager": "PublicationArchiveTests"}
-# The Cenário 3D tests that go through the ad's own code (scene3d/person/adlink.py), and the subjects it uses.
-AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_edit.py", "test_feet.py", "test_fit.py",
-                    "test_front.py", "test_lint.py", "test_moves.py", "test_person.py", "test_relight.py", "test_stance.py"]
-AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
-
-# formats/formats.json and its copies in code: a change there has to prove that they still agree, and nothing else.
-# A module that starts to draw with the formats adds its own tests: the pixel art studio takes its canvas from here.
-FORMAT_USERS = {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"]}
-FORMAT_PARITY = {**FORMAT_USERS, "core": ["--filter", "FullyQualifiedName~FrameFormat"],
-                 "animation": ["tests/frame-formats.test.ts"], "frontend": ["tests/frameFormats.test.ts"]}
-
-# (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).
-# Every matching rule applies.
-CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
-    (r"backend/src/ClipForge\.Core/", {"core": None, "api": None}),
-    (r"backend/src/ClipForge\.Api/", {"api": None}),
-    (r"backend/tests/ClipForge\.Core\.Tests/", {"core": None}),
-    (r"backend/tests/Shared/", {"core": None, "api": None}),
-    (r"backend/tests/ClipForge\.Api\.Tests/", {"api": None}),
-    (r"(ClipForge\.slnx|Directory\.[^/]*\.props)$", {"core": None, "api": None}),
-    (r"frontend/", {"frontend": None}),
-    (r"animation/render/", {"animation-render": None}),
-    (r"animation/(?!render/)", {"animation": None}),
-    (r"animation/fixtures/", {"core": ["--filter", "FullyQualifiedName~Animation"]}),
-    (r"scene3d/", {"scene3d": None}),
-    (r"pixelstudio/(?!historias/|.*\.md$)", {"pixelstudio": None}),
-    # the approved stories use the studio and nothing uses them
-    (r"pixelstudio/historias/", {"pixelstudio": ["test_historias.py"]}),
-    (r"library/(?!.*\.md$)", {"library": None}),
-    # the catalogues the library reads: a change in their shape breaks its exporter
-    (r"scene3d/(library/(library\.json|catalog\.py)|validate/registry\.py|rooms/.*\.json)$", {"library": None}),
-    (r"pixelstudio/(estudio|comandos/(acervo|imagens)|acervo/.*)\.py$", {"library": None}),
-    (r"animation/scripts/(preview\.ts|lib/preview-.*)$", {"library": None}),
-    # a brand has copies in the animation, the ad and the carousel; library/brand_copies.py compares them
-    (r"animation/src/brand/.*\.ts$", {"library": None, "motion-composer": None}),
-    (r"skills/clipforge-(motion-composer)/scripts/motion_base\.py$", {"library": None}),
-    (r"(skills/clipforge-vertical-ad/brands/[^/]+/brand\.json|library/brand_copies\.py)$", {"motion-composer": None}),
-    (r"(verticalad/caption-looks\.json|skills/clipforge-vertical-ad/(brands/[^/]+/brand\.json|references/scenes\.md))$", {"library": None}),
-    (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/Narration/NarrationEngines\.cs)$", {"library": None}),
-    (r"formats/formats\.json$", FORMAT_PARITY),
-    (r"formats/.*\.py$", FORMAT_USERS),
-    (r"animation/src/frame-formats\.ts$", {"frontend": ["tests/frameFormats.test.ts"]}),       # which reads that table
-    # the voice benchmark imports the narration from here
-    (r"worker/", {"worker": None, "animation-benchmarks": None}),
-    # the real errors of yt-dlp, which Python and C# must read the same way
-    (r"worker/(tests/fixtures/ytdlp-errors\.json|youtube/)", {"api": ["--filter", "FullyQualifiedName~YtDlp"]}),
-    (r"scheduler/(?!.*\.md$)", {"scheduler": None}),
-    # what imports the queue and the locks: a break there shows where they are used, not only in their own tests
-    (r"scheduler/[^/]*\.(py|json)$", {"scripts": None, "animation-benchmarks": None, "vertical-ad": SCHEDULER_USERS_AD, "scene3d": ["test_render.py"]}),
-    # the renderer, the template, the fixtures and the brand kits (which the Skill holds) serve every subject
-    (rf"(verticalad/(?!(scripts|tests)/({'|'.join(AD_SUBJECTS)})/|covers/)|skills/clipforge-vertical-ad/)(?!.*\.md$)",
-     {"vertical-ad": None}),
-    *((rf"verticalad/(scripts|tests)/{subject}/", {"vertical-ad": runs}) for subject, runs in AD_SUBJECTS.items()),
-    (r"verticalad/covers/", {"vertical-ad": ["recorte"]}),
-    # who imports the ad from outside
-    (rf"verticalad/scripts/({'|'.join(AD_SUBJECTS_SCENE3D)})/", {"scene3d": AD_USERS_SCENE3D}),
-    (r"verticalad/scripts/trilha/", {"motion-composer": None}),
-    (r"verticalad/scripts/comum/zones\.py$", {"animation": ["tests/captions.test.ts"]}),
-    (r"verticalad/renderer/(motion|svg)\.cjs$", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
-    (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),
-    (r"skills/clipforge-(motion-composer)/(?!.*\.md$)", {"motion-composer": None}),
-    (r"skills/clipforge-(clip-producer)/(?!.*\.md$)", {"clip-producer": None}),
-    (r"skills/clipforge-animation-benchmarks/(?!.*\.md$)", {"animation-benchmarks": None}),
-    (r"skills/clipforge-editorial-selection/references/fixtures/", {"core": None}),
-    *((rf"skills/clipforge-{skill}/fixtures/", {"api": ["--filter", f"FullyQualifiedName~{tests}"]})
-      for skill, tests in SKILL_FIXTURES_API.items()),
-    (r"skills/clipforge-vertical-ad/brands/", {"scene3d": ["test_registry.py"]}),
-    # the texts that name the studio's files
-    (r"(pixelstudio/.*\.md|skills/clipforge-story-animation/.*)$", {"pixelstudio": ["test_organizacao.py"]}),
-    # contracts shared by Python and C#: both sides, even in the quick level
-    (r"scheduler/((scheduler|jobqueue|job_memory)\.py|job-resources\.json|tests/fixtures/)",
-     {"api": SCHEDULER_FILTER}),
-    (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/((Machine)?Scheduler|JobMemory))",
-     {"scheduler": SCHEDULER_TESTS}),
-    (r"verticalad/(scripts/comum/adlib\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
-     {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
-    (r"verticalad/tests/fixtures/music-anchor/", {"core": ["--filter", "FullyQualifiedName~VerticalAdDropAnchor"]}),
-    (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py"]}),
-    # the colour of the ad is the one of the Core, through a small program
-    (r"backend/tools/ClipForge\.Color/", {"core": ["--filter", "FullyQualifiedName~ColorProgram"], "vertical-ad": ["test_ad_color.py"]}),
-    (r"backend/src/ClipForge\.Core/Color/", {"vertical-ad": ["test_ad_color.py"]}),
-    # the same filters of FFmpeg in C# and in Python, with one example
-    (r"backend/(src/ClipForge\.Api/Services/Editing/Color/GradeGraph\.cs|tests/ClipForge\.Api\.Tests/Fixtures/color-filter\.json)$", {"vertical-ad": ["test_ad_color.py"]}),
-    (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/color-curves\.json$", {"frontend": ["tests/sequenceColor.test.ts"]}),
-    # the list of files of the cut-out of the person, which a test in Python compares with what person.py imports
-    (r"backend/src/ClipForge\.Api/(Services/Editing/Color/SequencePerson\.cs|ClipForge\.Api\.csproj)$", {"worker": ["test_person_matting.py"]}),
-    (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts"]}),
-    (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/source-framing\.json$", {"frontend": ["tests/sequenceFraming.test.ts"]}),
-    # what the API copies beside its DLL (ClipForge.Api.csproj) and runs
-    (r"(worker/reframing/detect|verticalad/scripts/comum/(face|adlib|capstyle))\.py$",
-     {"api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
-    # the Skill checker reads these
-    (r"(skills/|canais/|scripts/|verticalad/|scheduler/|AGENTS\.md$|docs/index\.html$|pytest\.ini$|conftest\.py$)", {"scripts": None}),
-]
-# What nothing tests, on purpose: texts for people, data and folders Git only keeps. Every other versioned file has a
-# rule above (test_run_tests.py reads the list from Git), so a new folder never passes in silence.
-NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
-                      r"|(.*/)?\.gitignore|\.gitattributes|dotnet-tools\.json)$")
 NO_RULE = 3                         # exit code: a changed file no rule knows
 NO_TEST_FOUND = 5                   # exit code: no test ran in a focused run (pytest's own number for it)
 
 
-def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
-    """({suite: focused args, [] = the whole suite}, files no rule covers)."""
-    wanted: dict[str, list[list[str] | None]] = {}
-    unmapped = []
-    for name in files:
-        path = name.replace("\\", "/")
-        matched = False
-        for pattern, suites in CHANGE_RULES:
-            if re.match(pattern, path):
-                matched = True
-                for suite, args in suites.items():
-                    wanted.setdefault(suite, []).append(args)
-        if not matched:
-            unmapped.append(path)
-    plan = {}
-    for suite in SUITES:                        # the order of SUITES
-        if suite not in wanted:
-            continue
-        focused = wanted[suite]
-        if any(args is None for args in focused):
-            plan[suite] = []
-        elif focused[0][0] == "--filter":       # several contract filters of one dotnet project
-            expressions = dict.fromkeys(args[1] for args in focused)
-            plan[suite] = ["--filter", "|".join(expressions)]
-        else:
-            plan[suite] = list(dict.fromkeys(a for args in focused for a in args))
-    return plan, unmapped
-
-
-def render_suites_of(files: list[str]) -> list[str]:
-    """The RENDER_SUITES the changed files reach, in the order of SUITES."""
-    touched = {suite for name in files for pattern, suites in RENDER_SUITE_RULES
-               if re.match(pattern, name.replace("\\", "/")) for suite in suites}
-    return [suite for suite in SUITES if suite in touched]
-
-
 def named_files(paths: list[str], root: Path = ROOT) -> list[str]:
     """The files of the paths given to --changed. A folder means what changed inside it: not committed or, with
-    nothing uncommitted there, in the commits of the branch. A path nobody knows is an error, not a pass."""
+    nothing uncommitted there, in the commits of the branch. One that is not there any more counts as deleted if git ever
+    had it: its suites still have to say that nobody misses it. A path nobody knows is an error, not a pass."""
     git_view: list[list[str]] = []
 
     def changed_in(test) -> list[str]:
@@ -371,9 +169,21 @@ def named_files(paths: list[str], root: Path = ROOT) -> list[str]:
             out += inside
         elif full.is_file() or changed_in(lambda f: f == path):
             out.append(path)
+        elif inside := changed_in(lambda f: f.startswith(path + "/")):      # a folder that was deleted or moved
+            out += inside
+        elif path != "." and once_known(path, root):
+            say(f"{path} não existe mais: conta como apagado ou movido")
+            out.append(path)
         else:
-            raise UsageError(f"não existe: {name}")
+            raise UsageError(f"não existe: {name}, e o Git nunca teve esse arquivo")
     return list(dict.fromkeys(out))
+
+
+def once_known(path: str, root: Path) -> bool:
+    try:
+        return bool(git_lines(root, "log", "-1", "--format=%H", "--", f":(literal){path}"))
+    except (OSError, subprocess.CalledProcessError):
+        return False
 
 
 def uncommitted(root: Path = ROOT) -> list[str]:
@@ -494,29 +304,6 @@ def ram_ceiling(option: int | None, e2e: bool = False) -> int:
 
 # --- suites that run in parts (docs/index.html#fila-recursos, «Suítes em partes») -----------------
 
-@dataclass(frozen=True)
-class Split:
-    """How many parts of a suite may run at once (its slots), and what each slot after the first adds to the machine. The
-    suite's row in job-resources.json is the measure of all the slots together, the first guess until this machine has
-    measured that many. The suite is divided in more parts than slots (PIECES_PER_SLOT), and MachineRoom says how many run."""
-    parts: int
-    ram_mib: int
-    cpu_percent: int
-    ceiling_mib: int = 0                        # committed memory of one part; 0: one tree, with the ceiling of the run
-    together: tuple[tuple[str, ...], ...] = ()  # files that share a preparation: always in the same part
-    by_method: tuple[str, ...] = ()             # xUnit classes too long to be one unit (a class never leaves its thread)
-
-
-SPLITS = {
-    "animation-golden": Split(4, 300, 8),     # by itself: tests/golden/run.ts --jobs
-    "vertical-ad": Split(3, 1250, 9, ceiling_mib=4096, together=(
-        ("verticalad/tests/montagem/test_build_blocks.py", "verticalad/tests/montagem/test_build_plan.py"),)),
-    "api": Split(4, 700, 13, ceiling_mib=3072, by_method=("SequenceReviewTests",)),
-    # test_sons.py stays one file: its two musics composed whole take most of the memory and never run side by side
-    "pixelstudio": Split(3, 550, 8, ceiling_mib=4096),
-    "scripts": Split(3, 100, 5, ceiling_mib=2048),
-    "scene3d": Split(3, 400, 11, ceiling_mib=3072),
-}
 PARTS_FOLDER = "artifacts/test-runs/partes"         # the log of each part, until the next run of the suite in the same lane
 # Parts for each slot, and the shortest part of pytest worth a process of its own, in seconds of test. With one per slot,
 # a slot that opens in the middle finds nothing to do. Measured on 25/12/2026: a pytest process costs 1 to 2 s besides its
@@ -1075,6 +862,7 @@ class Peaks:
     images: dict[str, set] = field(default_factory=dict)    # image name -> pids seen
     slots_mib: dict[int, float] = field(default_factory=dict)       # suite in parts: private_mib while this many slots were open
     settled: int = 0                    # the slots open when its first part ended
+    case: run_log.Case | None = None    # what the log will say of the suite, and the file with all it prints
 
     def by_slots(self, at_once: int) -> dict[int, tuple[float, bool]]:
         """{slots: (memory, whether every part of the suite ran with this many open)}. A number of slots that lasted only a
@@ -1101,15 +889,46 @@ class Peaks:
         return private
 
 
+@contextmanager
+def both_outputs(path: Path | None):
+    """(where the step writes, None for this terminal; what to call now and then to bring the news to the terminal). The step
+    writes to the file by itself, so what it printed is there even if this program dies, and nothing it leaves behind can hold
+    a pipe open."""
+    if path is None:
+        yield None, lambda: None
+        return
+    with open(path, "ab") as log, open(path, "rb") as news:
+        news.seek(0, os.SEEK_END)
+
+        def show() -> None:
+            if data := news.read():
+                try:
+                    sys.stdout.flush()
+                    sys.stdout.buffer.write(data)
+                    sys.stdout.flush()
+                except OSError:                     # the reader closed the pipe, as in `say`
+                    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+        try:
+            yield log, show
+        finally:
+            show()
+
+
 def run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, peaks: Peaks) -> int:
     """Run one step to its end inside its own tree. Ctrl+C gives the children a moment to print their
     summary (they got it too) and then kills the tree."""
+    with both_outputs(peaks.case.output if peaks.case else None) as (log, show):
+        return _run_process(cmd, cwd, env, ram_mib, peaks, log, show)
+
+
+def _run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, peaks: Peaks, log, show) -> int:
     tree = ProcessTree(ram_mib)
     try:
-        proc = tree.start(cmd, cwd, env)
+        proc = tree.start(cmd, cwd, env, log)
         try:
             while proc.poll() is None:
                 peaks.sample(tree)
+                show()
                 time.sleep(0.25)
         except KeyboardInterrupt:
             try:
@@ -1138,6 +957,8 @@ def end_tree(tree: ProcessTree, peaks: Peaks, who: str = "o passo") -> None:
     tree.kill(0 if tree.proc.returncode == 0 else 1)
     peak = tree.peak_commit_mib() or 0.0
     if tree.ceiling_hit():
+        if peaks.case:
+            peaks.case.ceiling = True
         say(f"o teto de RAM de {tree.ram_mib} MiB recusou uma alocação: falhas de memória neste passo vêm dele. "
             f"Se o uso for legítimo, suba com --ram-mib (ou {RAM_ENV}) e anote o pico")
         peak = min(peak, tree.ram_mib)      # Windows counts the refused request in the job's peak
@@ -1172,7 +993,9 @@ def run_parts(suite: str, parts: list[Part], at_once: Room | int, cwd: Path, ram
         say(f"{suite}, {part.name}: {'ok' if not code else f'FALHOU (código {code})'} em {seconds:.0f} s, "
             f"pico de {used.commit_mib:.0f} MiB. O registro dela:")
         try:
-            print(part.log.read_text(encoding="utf-8", errors="replace"), flush=True)
+            print(text := part.log.read_text(encoding="utf-8", errors="replace"), flush=True)
+            if peaks.case:
+                peaks.case.add(f"--- {part.name}\n{text}\n")
         except OSError as error:
             say(f"sem registro: {error}")
 
@@ -1189,6 +1012,8 @@ def run_parts(suite: str, parts: list[Part], at_once: Room | int, cwd: Path, ram
                         log.close()
                     tree.close()
                     say(f"{suite}, {part.name}: NÃO COMEÇOU: {error}")
+                    if peaks.case:
+                        peaks.case.broken = f"{part.name} não começou: {error}"
                     codes[part.name] = 1
                     continue
                 live.append((part, tree, log, time.monotonic()))
@@ -1197,7 +1022,7 @@ def run_parts(suite: str, parts: list[Part], at_once: Room | int, cwd: Path, ram
             peaks.commit_mib = max(peaks.commit_mib, sum(tree.peak_commit_mib() or 0.0 for _, tree, _, _ in live))
             for item in [item for item in live if item[1].proc.poll() is not None]:
                 part, tree, log, started = item
-                seconds, used = time.monotonic() - started, Peaks()
+                seconds, used = time.monotonic() - started, Peaks(case=peaks.case)
                 end_tree(tree, used, part.name)
                 live.remove(item)
                 tree.close()
@@ -1373,14 +1198,6 @@ WAITS_S = 20                    # who waits this long for the machine lets the n
 # Who runs longer than its lane is for; in the general lane, who runs at all. So two whole suites run together at the
 # most there, and only when the scheduler finds room for the second (its limits are not looser for this).
 OVERRUNS_S = {QUICK: QUICK_LANE_S, LIGHT: 2 * LIGHT_S, GENERAL: 0}
-# Seconds of a whole suite in the quick level and in full (desktop, 24/12/2026), until this machine has its own.
-SUITE_SECONDS = {
-    "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "pixelstudio": (155, 350),
-    "library": (5, 8), "worker": (25, 25), "animation-composer": (10, 10), "motion-composer": (10, 10),
-    "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
-    "animation-render": (5, 5), "frontend": (5, 5), "animation-golden": (390, 390), "animation-transitions": (35, 35),
-    "animation-integration": (140, 140), "animation-e2e": (155, 155),
-}
 
 
 def times_path(suite: str, args: list[str], quick: bool) -> Path:
@@ -1589,10 +1406,12 @@ def focused_cpu_percent(suite: str, args: list[str], renders: bool) -> float | N
 
 def asked_row(suite: str, args: list[str], profile) -> scheduler.Need:
     """The row of the suite; for a focused run of a suite in parts, what one process takes of it (the golden frames open
-    their own)."""
+    their own), more when it renders (Split.render_mib)."""
     if not args or suite not in SPLITS:
         return scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
-    return at_once_need(suite, min(golden_jobs(args), SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
+    row = at_once_need(suite, min(golden_jobs(args), SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
+    least = SPLITS[suite].render_mib
+    return replace(row, ram_mib=max(row.ram_mib, least)) if least and (renders_for_real({suite: args}) or names_a_render(suite, args)) else row
 
 
 def request_row(suite: str, args: list[str], profile, parts: int = 1) -> scheduler.Need:
@@ -2115,15 +1934,22 @@ def only_compiler():
                 jq._unlock(handle)
 
 
-def compile_first(plan: dict[str, list[str]], lane: str, env: dict[str, str], ram_mib: int, root: Path = ROOT) -> dict[str, int]:
+def compile_first(plan: dict[str, list[str]], lane: str, env: dict[str, str], ram_mib: int, root: Path = ROOT, log: run_log.Log | None = None) -> dict[str, int]:
     """{suite: code} of the suite that does not compile, found out before the run asks for its turn: an error of C# used to
     come after the whole queue (24/12/2026). At the low priority of every step, with two processes. What it compiles stays
     in the folder where the tests will look for it, so nothing is compiled twice."""
+    def built(name: str, cmd: list[str], cwd: Path) -> int:
+        case = log.case(name) if log else None
+        code = run_process(cmd, cwd, env, ram_mib, Peaks(case=case))
+        if case:
+            case.build = bool(code)
+        return code
+
     for name, args in plan.items():
         if name in TYPES_FIRST and not args:
             folder, options = TYPES_FIRST[name]
             tsc = root / folder / "node_modules" / "typescript" / "bin" / "tsc"
-            if tsc.is_file() and (code := run_process([shutil.which("node") or "node", str(tsc), *options], root / folder, env, ram_mib, Peaks())):
+            if tsc.is_file() and (code := built(name, [shutil.which("node") or "node", str(tsc), *options], root / folder)):
                 return {name: code}
     for name, args in plan.items():
         if name not in DOTNET_BUILD_MIB or "--artifacts-path" in args or "--no-build" in args:
@@ -2133,8 +1959,7 @@ def compile_first(plan: dict[str, list[str]], lane: str, env: dict[str, str], ra
                 continue
             say(f"{name}: compilo antes de entrar na fila")
             before_the_build(folder, root)
-            code = run_process(["dotnet", "build", SUITES[name][0].target, "-m:2", "-v:q", "--nologo", "--artifacts-path", str(root / DOTNET_OUTPUT / folder)],
-                               root, env, ram_mib, Peaks())
+            code = built(name, ["dotnet", "build", SUITES[name][0].target, "-m:2", "-v:q", "--nologo", "--artifacts-path", str(root / DOTNET_OUTPUT / folder)], root)
             if code:
                 return {name: code}
     return {}
@@ -2142,6 +1967,7 @@ def compile_first(plan: dict[str, list[str]], lane: str, env: dict[str, str], ra
 
 FIRST_ENV = "CLIPFORGE_RUN_TESTS_FIRST"     # 1: for who is repairing the tests, by the user's order and while it lasts
 FIRST_LABEL = "[com prioridade]"
+ORIGIN_ENV = "CLIPFORGE_TEST_ORIGIN"        # the worktree that a copy (--commit, --alone) was made from
 DELIVERY_ENV = "CLIPFORGE_TEST_DELIVERY"    # the file where --alone tells the runner of the copy what it put there
 
 
@@ -2244,9 +2070,9 @@ def heavy_place(description: str, stage: str | None = None, poll: float = 2.0, *
 
 REUSE_MAX_AGE_S = 24 * 60 * 60      # what the key cannot see (fonts, drivers, system updates) gets a day at most
 # the code running, not the files of later
-RUNNER_SHA = hashlib.sha256(b"".join(Path(file).read_bytes() for file in (__file__, suite_parts.__file__, time_limit.__file__))).hexdigest()
+RUNNER_SHA = hashlib.sha256(b"".join(Path(file).read_bytes() for file in (__file__, suite_map.__file__, suite_parts.__file__, time_limit.__file__))).hexdigest()
 # Variables that change at every run or shell and never what a test does. The RAM ceiling is in the key itself.
-NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, FIRST_ENV, DELIVERY_ENV, "CLIPFORGE_TEST_DESELECTED", suite_parts.RECORD_ENV, scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
+NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, FIRST_ENV, DELIVERY_ENV, ORIGIN_ENV, "CLIPFORGE_TEST_DESELECTED", suite_parts.RECORD_ENV, scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
                scheduler.LABEL_ENV, scheduler.CLASS_ENV, "CLIPFORGE_LOCK_OWNER"}
 ENV_PREFIXES = ("CLIPFORGE_", "PYTHON", "PYTEST_", "NODE_", "NPM_CONFIG_", "DOTNET_", "MSBUILD", "VSTEST", "NUGET_", "ASPNETCORE_")
 ENV_NAMES = {"CI", "TZ", "LANG", "LC_ALL", "CHROME_PATH"}
@@ -2269,6 +2095,11 @@ class TreeState:
     content: str
     dist: str
     stamps: str
+
+    @property
+    def short(self) -> str:
+        """For the log: two runs with the same one saw the same files."""
+        return hashlib.sha256(f"{self.content}{self.dist}".encode("utf-8")).hexdigest()[:12]
 
 
 def tree_state(root: Path = ROOT) -> TreeState | None:
@@ -2425,21 +2256,19 @@ def say_reused(suite: str, record: dict) -> None:
         "ferramentas. Para rodar de novo: --no-reuse")
 
 
-RUNS_LOG, RUNS_LOG_BYTES = "rodadas.jsonl", 1_000_000
+def machine_now(ticket: str) -> dict:
+    """For the log: the free memory when the tests began and what else the queue had running."""
+    found = {}
+    with suppress(Exception):               # only a note about the run
+        if memory := machine_usage.memory():
+            found["freeMiB"] = round(memory[0] - memory[1])
+        found["beside"] = [f"{job.info.get('kind')}: {job.info.get('stage') or ''}".strip(": ")[:60] for job in scheduler.live_jobs(scheduler.scheduler_dir() / "queue")
+                           if job.name != ticket and job.state == "running" and job.info][:5]
+    return found
 
 
-def note_run(record: dict) -> None:
-    """One line per run: when it was asked for, when it began and how it ended. The history of the scheduler does not know
-    the time in the lane nor who was tested with whom. Only for measuring, so a write that fails is no error."""
-    path = lock_dir() / RUNS_LOG
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if path.exists() and path.stat().st_size > RUNS_LOG_BYTES:
-            os.replace(path, path.with_suffix(".old.jsonl"))
-        with open(path, "a", encoding="utf-8") as stream:
-            stream.write(json.dumps(record, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
+def changed_in_this_branch(test: str) -> bool | None:
+    return changed_tests.changed_here(time_limit.Timed(*time_limit.split_name(test.partition("[")[0])), ROOT) if "::" in test or test.count(".") > 1 else None
 
 
 def say_together(suite: str, record: dict) -> None:
@@ -2475,8 +2304,9 @@ def missing_for_render() -> str | None:
 
 def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env: dict[str, str],
               report_dir: Path | None, root: Path = ROOT, quick: bool = False, lane: str = GENERAL,
-              peaks: Peaks | None = None, at_once: Room | int = 1, touched: list[str] = ()) -> int:
-    """`at_once`: how many parts of a suite of SPLITS run at the same time. `touched`: the files this run was asked about."""
+              peaks: Peaks | None = None, at_once: Room | int = 1, touched: list[str] = (), mine=None) -> int:
+    """`at_once`: how many parts of a suite of SPLITS run at the same time. `touched`: the files this run was asked about.
+    `mine`: see limit_new_tests; without it every slow new test fails the run."""
     peaks = peaks or Peaks()
     reports: list[Path] = []
     started = time.monotonic()
@@ -2486,12 +2316,13 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             in_parts = run_pytest_parts if step.kind == "pytest" else run_dotnet_parts
             with shared_output(name, step):
                 step_code = in_parts(name, index, step, python, ram_mib, env, report_dir, root, quick, lane, peaks, at_once, reports)
+            folder = root / PARTS_FOLDER / f"{name}-{lane}"
+            files = [*(folder.glob("parte-*.jsonl") if step.kind == "pytest" else (report_dir or folder).glob(f"{name}-{index}-p*.trx"))]
+            took = read_times(step, files, root)
+            tell_case(peaks.case, step, step_code, took, files)
             if not step_code:
-                folder = root / PARTS_FOLDER / f"{name}-{lane}"
-                files = folder.glob("parte-*.jsonl") if step.kind == "pytest" else (report_dir or folder).glob(f"{name}-{index}-p*.trx")
-                took = read_times(step, files, root)
                 keep_test_seconds(name, took, not quick)
-                step_code = limit_new_tests(name, step, [], took, python, ram_mib, env, root, lane, peaks, touched)
+                step_code = limit_new_tests(name, step, [], took, python, ram_mib, env, root, lane, peaks, touched, mine)
             code = code or step_code
             continue
         if args and not step.tests:
@@ -2527,6 +2358,8 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         if quick and step.kind == "pytest" and step_code == 5:
             say(f"{name}: nenhum teste rápido nesta seleção")
             step_code = 0
+        took = read_times(step, [trx or times], root) if timed else []
+        tell_case(peaks.case, step, step_code, took, [times] if timed else [])
         if step.kind == "dotnet" and "--filter" in args:        # `dotnet test` passes when the filter finds nothing
             peaks.tests = (peaks.tests or 0) + ran_tests(trx)
             if not peaks.tests and not step_code:
@@ -2546,19 +2379,20 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         if report is not None and report.exists():
             reports.append(report)
         if timed:
-            took = read_times(step, [trx or times], root)
             keep_test_seconds(name, took, not args and not quick and len([s for s in SUITES[name] if s.tests]) == 1)
             if not step_code:
                 step_code = limit_new_tests(name, step, step_args, took, python, ram_mib, env, root,
-                                            lane, peaks, touched)
+                                            lane, peaks, touched, mine)
             shutil.rmtree(scratch, ignore_errors=True)
         code = code or step_code
         if step_code not in (0, TOO_SLOW) and step.kind != "script":
             break                       # a failed build makes the next steps meaningless; test programs are independent
     seconds = time.monotonic() - started
+    if peaks.case:
+        peaks.case.nothing = peaks.tests == 0 and code in (0, 4, NO_TEST_FOUND)      # another code: it died before the first one ended
     if report_dir is not None:
         write_measure(report_dir, name, seconds, code, peaks, reports)
-    say(f"{name}: {f'FALHOU (código {code})' if code else 'NADA RODOU' if peaks.tests == 0 else 'ok'} em {seconds:.0f} s, "
+    say(f"{name}: {how_it_ended(code) if code else 'NADA RODOU' if peaks.tests == 0 else 'ok'} em {seconds:.0f} s, "
         f"pico de {peaks.commit_mib:.0f} MiB")
     return code
 
@@ -2572,8 +2406,30 @@ READ_TIMES = {"pytest": lambda path, root: time_limit.read_pytest(path), "dotnet
               "node": time_limit.read_node}
 
 
+def answers_for(test: time_limit.Timed, asked: list[str]) -> bool:
+    """Whether a delivery answers for the time of this test: its branch made or changed it and, when the run was given paths
+    (the way to work in a branch that several agents share), it is in one of them. In doubt it does. A test nobody touched
+    that got slow with the code is a warning for everyone, its author too: only --full, which charges all, fails by it."""
+    if changed_tests.changed_here(test, ROOT) is False:
+        return False
+    file = changed_tests.file_of(test, ROOT)
+    return not asked or file is None or file in asked
+
+
 def read_times(step: Step, files, root: Path) -> list[time_limit.Timed]:
     return [test for file in files for test in READ_TIMES[step.kind](file, root)]
+
+
+def tell_case(case: run_log.Case | None, step: Step, code: int, took: list[time_limit.Timed], files) -> None:
+    """What this step says to the log (run_log.py)."""
+    if case is None:
+        return
+    case.took(took)
+    if step.kind == "pytest":
+        for file in files:
+            case.not_loaded |= suite_parts.read_not_loaded(file)
+    if code:
+        case.step_failed(step.kind, step.target)
 
 
 def pytest_times(times: Path, env: dict[str, str]) -> dict[str, str]:
@@ -2583,21 +2439,32 @@ def pytest_times(times: Path, env: dict[str, str]) -> dict[str, str]:
 
 
 def limit_new_tests(name: str, step: Step, args: list[str], timed: list[time_limit.Timed], python: str | None, ram_mib: int,
-                    env: dict[str, str], root: Path, lane: str, peaks: Peaks, touched: list[str]) -> int:
+                    env: dict[str, str], root: Path, lane: str, peaks: Peaks, touched: list[str], mine=None) -> int:
     """TOO_SLOW when a new test is over its limit here and again by itself: its time is measured twice, because the machine
     may be full. Only the time of a test that passed counts: one that fails or skips itself in the second measurement
-    fails the run (1), as an error and not as slowness."""
+    fails the run (1), as an error and not as slowness. `mine(test)`: whether this run answers for it (answers_for); for a
+    test of somebody else it only warns, and measures nothing again."""
     peaks.new_tests_s += time_limit.new_seconds(timed, touched) if touched else 0.0
     kind_of = {"dotnet": lambda test: time_limit.dotnet_kind(test, root), "node": lambda test: time_limit.node_kind(test, root)}.get(step.kind)
     if name in RENDER_SUITES:
         kind_of = lambda test: time_limit.RENDER
     slow = time_limit.too_slow(timed, root, kind_of)
+    if others := [s for s in slow if mine and not mine(s.test)]:
+        slow = [s for s in slow if s not in others]
+        if peaks.case:
+            peaks.case.warned = {s.test.test: s.seconds for s in others}
+        for line in time_limit.not_yours(others):
+            say(f"{name}: {line}")
     if not slow:
         return 0
     say(f"{name}: {len(slow)} teste(s) novo(s) acima do limite de tempo; meço de novo, sozinho(s): {some([s.test.test for s in slow])}")
     before = time_limit.yardstick()
     alone = {test.test: test for test in time_alone(step, args, [s.test for s in slow], python, ram_mib, env, root, lane)}
     broken = time_limit.broken([s.test for s in slow], list(alone.values()))
+    if peaks.case:
+        for test, what in broken.items():
+            peaks.case.passed.discard(test)
+            peaks.case.failed[test] = f"passou na rodada e {what} na segunda medição" + (f": {alone[test].error}" if test in alone and alone[test].error else "")
     for test, what in broken.items():
         for line in time_limit.broken_advice(test, what):
             say(line)
@@ -2605,6 +2472,9 @@ def limit_new_tests(name: str, step: Step, args: list[str], timed: list[time_lim
     again = {s.test.test: s for s in time_limit.too_slow(list(alone.values()), root, kind_of, slower)}
     guilty = [s for s in slow if s.test.test in again and s.test.test not in broken]
     for one in guilty:
+        if peaks.case:
+            peaks.case.passed.discard(one.test.test)
+            peaks.case.slow[one.test.test] = f"{one.seconds:.1f} s na rodada, {again[one.test.test].seconds:.1f} s sozinho; o limite é {one.limit:.1f} s"
         for line in time_limit.advice(one, again[one.test.test].seconds):
             say(line)
     if not guilty and not broken:
@@ -2677,7 +2547,8 @@ def part_ceiling(suite: str, ram_mib: int, parts: int) -> int:
     return SPLITS[suite].ceiling_mib if parts > 1 and ram_mib in (DEFAULT_RAM_MIB, E2E_RAM_MIB) else ram_mib
 
 
-def judge_parts(suite: str, codes: dict[str, int], listed: list[str], records: dict[str, suite_parts.Record], folder: Path) -> int:
+def judge_parts(suite: str, codes: dict[str, int], listed: list[str], records: dict[str, suite_parts.Record], folder: Path,
+                case: run_log.Case | None = None) -> int:
     """The exit code of a suite that ran in parts: the first failure, else whether the parts were the suite."""
     failed = [part for part, code in codes.items() if code]
     problems = suite_parts.differences(listed, records)
@@ -2687,6 +2558,8 @@ def judge_parts(suite: str, codes: dict[str, int], listed: list[str], records: d
         say(f"{suite}: FALHARAM {', '.join(failed)}. O registro de cada uma está acima e em {folder}")
         return codes[failed[0]]
     if problems:
+        if case:
+            case.broken = f"as partes não são a suíte: {problems[0]}"
         return PARTS_DIFFER
     say(f"{suite}: os {len(set(listed))} testes da lista rodaram uma vez cada, em {len(records)} partes")
     return 0
@@ -2718,7 +2591,7 @@ def run_pytest_parts(name: str, index: int, step: Step, python: str, ram_mib: in
         if DESELECTED_ENV in env:                                   # one file each: two processes never write the same one
             with open(env[DESELECTED_ENV], "a", encoding="utf-8") as total:
                 total.writelines(file.read_text(encoding="utf-8") for file in sorted(folder.glob("*.fora")))
-    code = judge_parts(name, codes, suite_parts.read_pytest(folder / "lista.jsonl")[0], records, folder)
+    code = judge_parts(name, codes, suite_parts.read_pytest(folder / "lista.jsonl")[0], records, folder, peaks.case)
     if not code:
         seconds: dict[str, float] = {}
         for record in records.values():
@@ -2759,7 +2632,7 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
             reports.append(results / trx)
     codes = run_parts(name, parts, at_once, root / step.cwd, part_ceiling(name, ram_mib, len(filters)), peaks)
     records = {part.name: suite_parts.read_trx(results / f"{name}-{index}-p{number}.trx") for number, part in enumerate(parts, 1)}
-    code = judge_parts(name, codes, listed, records, folder)
+    code = judge_parts(name, codes, listed, records, folder, peaks.case)
     if not code:
         seconds: dict[str, float] = {}
         for record in records.values():
@@ -2826,6 +2699,26 @@ def renders_for_real(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
                for p in focused_files({suite: args}, root))
 
 
+def names_a_render(suite: str, args: list[str], root: Path = ROOT) -> bool:
+    """Whether a .NET filter reaches by name a class, or a test of a class, with tests of Category=Render. For the memory:
+    may_render also counts a word that is only mentioned in such a file, and «~MachineScheduler» would reserve a render."""
+    asked = [word for i, arg in enumerate(args[:-1]) if arg == "--filter" and NOT_RENDER_DOTNET not in args[i + 1]
+             for word in re.findall(r"(?<!!)[=~]([\w.]+)", args[i + 1])]
+    for step in SUITES[suite] if asked else ():
+        for path in (root / step.target).parent.rglob("*.cs") if step.kind == "dotnet" else ():
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if RENDER_TRAIT not in text:
+                continue
+            owner = "".join(re.findall(r"^namespace ([\w.]+)", text, re.M)[:1]) + "."
+            space = owner
+            for found in re.finditer(r"\bclass (\w+)|\bpublic (?:async )?(?:Task|void) (\w+)\(", text):
+                if found[1]:
+                    owner = f"{space}{found[1]}"
+                if any(word in (owner if found[1] else f"{owner}.{found[2]}") for word in asked):
+                    return True
+    return False
+
+
 def may_render(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
     """renders_for_real, and a .NET filter that names a class with tests of Category=Render without leaving them
     out. The careful reading, for the light lane only: any word of the filter found in such a file counts."""
@@ -2860,10 +2753,12 @@ def suite_need(suite: str, args: list[str], quick: bool, profile) -> scheduler.N
     row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
     if row.whole:
         return row
-    renders = bool(args) and renders_for_real({suite: args})
+    renders = bool(args) and renders_for_real({suite: args})        # a class known only by name keeps the CPU of the others
     cpu = focused_cpu_percent(suite, args, renders) if args else None
     need = replace(row, cpu_percent=row.cpu_percent if cpu is None else min(cpu, row.cpu_percent))
-    if renders:
+    if quick and args:              # the level leaves the renders out, whatever class the filter names
+        args = quick_args(SUITES[suite][0], args)
+    if renders or args and names_a_render(suite, args):
         return replace(need, ram_mib=render_need(suite, args, profile).ram_mib)
     known = [focused_ram_mib(suite, args, QUICK)] if args else declared_peaks(suite, args, quick)
     # nothing is known of a focused run: the memory of one process, never of the parts together
@@ -2907,12 +2802,17 @@ def job_class(plan: dict[str, list[str]], expected: float, quick: bool, measure:
     return 1 if short and not only_a_guess(plan, quick) else None
 
 
+def how_it_ended(code: int) -> str:
+    """Of a suite that did not end clean. Who reads only this line has to know that no test broke."""
+    return f"passou, mas acima do limite de tempo (código {code})" if code == TOO_SLOW else f"FALHOU (código {code})"
+
+
 def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: int, quick: bool,
               reused: set[str] = frozenset(), left_out: str = "", touched: list[str] = (),
               together: set[str] = frozenset()) -> None:
     """What passed and, above all, what did not run: «ok» of the quick level is not a full validation."""
-    failed = [s for s, code in results.items() if code]
-    say(f"{'FALHARAM: ' + ', '.join(failed) if failed else 'tudo ok'} "
+    failed, slow = ([s for s, code in results.items() if code and (code == TOO_SLOW) is late] for late in (False, True))
+    say(f"{'; '.join(filter(None, ['FALHARAM: ' + ', '.join(failed) if failed else '', 'passaram, mas acima do limite de tempo: ' + ', '.join(slow) if slow else ''])) or 'tudo ok'} "
         f"({', '.join(s + (' [só o contrato]' if plan[s] else '') + (' [reaproveitado]' if s in reused else ' [junto com outra entrega]' if s in together else '') for s in results)})")
     if not quick:
         if left_out:
@@ -2967,6 +2867,25 @@ def parser() -> argparse.ArgumentParser:
     return ap
 
 
+def read_options(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
+    """(the options of the runner, what goes to the tool of the suite). The switches of the runner are understood after «--»
+    too, where pytest or dotnet would refuse them with a message of their own; the other mistakes are told where they go."""
+    ap, args = parser(), []
+    if "--" in argv:
+        cut = argv.index("--")
+        argv, args = argv[:cut], argv[cut + 1:]
+    known = {name: action for action in ap._actions for name in action.option_strings if name.startswith("--") and name != "--help"}
+    moved = [arg for arg in args if arg in ("--no-reuse", "--measure")]
+    args = [arg for arg in args if arg not in moved]
+    if wrong := next((arg for arg in args if arg.partition("=")[0] in known), None):
+        raise UsageError(f"{wrong} é uma opção do rodador e vai antes do «--»: run_tests.py SUITE {wrong} -- ...")
+    options, unknown = ap.parse_known_intermixed_args([*argv, *moved])
+    if unknown:
+        raise UsageError(f"o rodador não tem a opção {unknown[0]}. O que é do pytest, do dotnet test ou do node --test vai "
+                         f"depois de «--»: run_tests.py SUITE -- {' '.join(unknown)}")
+    return options, args
+
+
 def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
     """The same request, by the runner of the commit, inside a copy of it (commit_checkout.py). The child waits for
     its turns like any other run; here only the copy is made."""
@@ -3018,6 +2937,7 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
                 ask.append("--no-reuse")
             env = child_env(python)
             env.pop(DELIVERY_ENV, None)
+            env[ORIGIN_ENV] = str(ROOT)
             if mine and not options.no_reuse and not options.measure and not options.report:
                 env[DELIVERY_ENV] = str(about)
             if (options.changed or options.full or {"library", "animation-e2e"} & set(options.suites)) \
@@ -3041,11 +2961,11 @@ def main(argv: list[str] | None = None) -> int:
         except (AttributeError, ValueError):
             pass
     argv = list(sys.argv[1:] if argv is None else argv)
-    args: list[str] = []
-    if "--" in argv:
-        cut = argv.index("--")
-        argv, args = argv[:cut], argv[cut + 1:]
-    options = parser().parse_args(argv)
+    try:
+        options, args = read_options(argv)
+    except UsageError as error:
+        say(str(error))
+        return 2
     scheduler.declare_class(parser(), options.job_class)
     if (options.take or options.take_lines or options.pick or options.patch) and not options.alone:
         say("--take, --take-lines, --pick e --patch só valem com --changed --alone")
@@ -3115,6 +3035,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             unknown = [s for s in options.suites if s not in SUITES]
             if unknown or not options.suites:
+                if unknown and len(unknown) < len(options.suites) and re.search(r"[./\\:]", unknown[0]):
+                    raise UsageError(f"{unknown[0]} não é uma suíte. Um arquivo de teste vai depois de «--»: "
+                                     f"run_tests.py {options.suites[0]} -- {unknown[0]}")
                 raise UsageError((f"suíte desconhecida: {unknown[0]}. " if unknown else "diga a suíte. ")
                                  + f"Suítes: {', '.join(SUITES)}")
             if args and len(options.suites) > 1 and any(
@@ -3156,7 +3079,7 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(signal, "SIGBREAK"):
         signal.signal(signal.SIGBREAK, signal.default_int_handler)
     what = "--changed: " if options.changed else "--full: " if options.full else ""
-    description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name})"
+    description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name if not (origin := os.environ.get(ORIGIN_ENV, '')) else f'{Path(origin).name}, em cópia'})"
     env = child_env(python_for_env)
     first = env.pop(FIRST_ENV, "") == "1"       # of this run, not of the ones its tests start
     if first:
@@ -3187,8 +3110,20 @@ def main(argv: list[str] | None = None) -> int:
                     write=may_reuse and not e2e) for (_, e2e), ram in zip(phases, ceilings)]
 
     delivery: deliveries.Delivery | None = None
+    stopped_by = problem = ""
     said_expected = False
     foreseen = {"expected": round(expected_seconds(plan, options.changed), 1), "guess": only_a_guess(plan, options.changed)}
+    log = run_log.Log(lock_dir(), ROOT, {
+        "asked": round(asked_ns / 1e9, 1), "ran": None, "ended": None, "lane": lane_of(plan, foreseen["expected"])[0], "first": first,
+        **foreseen, "what": description[:200], "suites": {}, "together": [], "reused": [],
+        "where": run_log.where(ROOT, os.environ.get(ORIGIN_ENV, ""))})
+
+    def exit_code() -> int:
+        if code := next((code for code in results.values() if code), 0):
+            return code
+        if counts and not any(count is None or count for count in counts) and not reused:
+            return NO_TEST_FOUND
+        return NO_RULE if no_rule else 0
 
     def take_answers() -> None:
         nonlocal deselected
@@ -3219,7 +3154,7 @@ def main(argv: list[str] | None = None) -> int:
         # inside the turn of another run, or measured, it compiles where it always did
         if report_dir is None and not os.environ.get(HELD_ENV, "").strip() and scheduler.measuring_tree() is None:
             waiting = {name: focused for name, focused in plan.items() if name not in results}
-            if waiting and (broken := compile_first(waiting, lane_of(waiting, expected_seconds(waiting, options.changed))[0], env, ceilings[0])):
+            if waiting and (broken := compile_first(waiting, lane_of(waiting, expected_seconds(waiting, options.changed))[0], env, ceilings[0], log=log)):
                 results |= broken
                 say(f"{', '.join(broken)}: não compila. Parei antes da fila e nenhum teste rodou")
                 return next(iter(broken.values()))
@@ -3286,22 +3221,27 @@ def main(argv: list[str] | None = None) -> int:
                             ticket_env["PYTHONPATH"] = os.pathsep.join(
                                 p for p in [str(ROOT / "scripts"), os.environ.get("PYTHONPATH", "")] if p)
                         ran_at.append(time.time())
+                        log.line.setdefault("machine", machine_now(granted[0] if heavy else granted))
                         state = tree_state() if reuse.write else None
 
-                        def run_one(name: str, focused: list[str]) -> dict:
-                            """The suite over the copy as it is now; its result goes to who runs and to `passed/`."""
+                        def run_one(name: str, focused: list[str], of_all: list[str] | None = None) -> dict:
+                            """The suite over the copy as it is now; its result goes to who runs and to `passed/`. `of_all`: the
+                            files of all the deliveries that are together in the copy."""
+                            asked = of_all or (files if options.changed and options.suites else [])
                             nonlocal state
                             counter.unlink(missing_ok=True)
                             started = time.monotonic()
-                            peaks = Peaks()
+                            peaks = Peaks(case=log.case(name))
+                            peaks.case.tree = state.short if state else ""
                             room = MachineRoom(name, ticket_env[scheduler.HELD_ENV], options.changed) if name in parts else Room(1)
                             with output_folder(name, lane) as folder:
                                 compiled = compiles(name, folder)
                                 try:
                                     code = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
                                                      quick=options.changed, lane=folder, peaks=peaks, at_once=room,
-                                                     touched=files)
+                                                     touched=files, mine=None if options.full else lambda test: answers_for(test, asked))
                                 except KeyboardInterrupt:       # it still may have shown that more is needed
+                                    peaks.case.stopped, results[name] = True, 130
                                     for slots, (used, _) in peaks.by_slots(room.open).items():
                                         keep_peak(name, focused, options.changed, used, False, compiled, slots)
                                     raise
@@ -3318,7 +3258,9 @@ def main(argv: list[str] | None = None) -> int:
                                              slots=peaks.by_slots(room.open))
                             skipped = sum(int(n) for n in counter.read_text().split()) if counter.exists() else 0
                             after = tree_state() if reuse.write else None
-                            if peaks.tests != 0 or code:        # nothing ran: there is nothing to reuse
+                            # nothing ran: there is nothing to reuse. A pass with a warning is only good for who does not
+                            # answer for that test: its author, or --full, would take it for theirs
+                            if (peaks.tests != 0 or code) and not peaks.case.warned:
                                 reuse.keep(name, focused, state, after, code, seconds, skipped)
                             state = after
                             return {"code": code, "tests": peaks.tests, "newTestsS": peaks.new_tests_s, "seconds": round(seconds, 1),
@@ -3336,7 +3278,7 @@ def main(argv: list[str] | None = None) -> int:
                                     if ready:
                                         say(f"{name}: {len(team.others) + 1} entregas numa rodada só. Junto com a minha: {some(team.files_but(mine))}")
                                         state = tree_state() if reuse.write else None
-                                        record = run_one(name, focused)
+                                        record = run_one(name, focused, team.files_but(""))
                                 if record and not record["code"]:
                                     team.answer(record)
                                     together.add(name)
@@ -3361,29 +3303,37 @@ def main(argv: list[str] | None = None) -> int:
                     machine_given(False)
     except KeyboardInterrupt:
         say("interrompido: a árvore de processos foi encerrada")
+        stopped_by = run_log.STOPPED
         return 130
+    except Exception as error:
+        stopped_by, problem = run_log.RUNNER, run_log.first_line(f"{type(error).__name__}: {error}", ROOT)
+        raise
     finally:
         if delivery is not None:
             delivery.close()
-        note_run({"asked": round(asked_ns / 1e9, 1), "ran": round(ran_at[0], 1) if ran_at else None, "ended": round(time.time(), 1),
-                  "lane": lane_of(plan, foreseen["expected"])[0], "first": first, **foreseen, "what": description[:200],
-                  "suites": results, "together": sorted(together), "reused": sorted(reused),
-                  **({"nothingRan": nothing_ran} if nothing_ran else {})})
+        code = {run_log.STOPPED: 130, run_log.RUNNER: 1}.get(stopped_by) or exit_code()
+        why = log.end(code, stopped_by or (run_log.NO_RULE if code == NO_RULE else ""), changed_in_this_branch, ran=round(ran_at[0], 1) if ran_at else None,
+                      ended=round(time.time(), 1), suites=results, together=sorted(together), reused=sorted(reused),
+                      **({"nothingRan": nothing_ran} if nothing_ran else {}),
+                      **({"slowOfOthers": late} if (late := {name: sorted(case.warned) for name, case in log.cases.items() if case.warned}) else {}), **({"error": problem} if problem else {}))
+        for name, found in why.items():
+            say(f"{name}: {run_log.CAUSES[found['cause']]}" + (f". A saída inteira fica por 7 dias em {lock_dir() / found['output']}" if "output" in found else ""))
     results = {name: results[name] for name in plan}
     if options.changed or options.full:
         summarize(results, plan, deselected, options.changed, reused, left_out, touched, together)
+    if late := [test for case in log.cases.values() for test in case.warned]:
+        say(f"aviso: {len(late)} teste(s) de outra mudança acima do limite de tempo, que não reprovam esta rodada e reprovam o --full: {some(late)}")
     if new_tests_s > time_limit.PHASE_BUDGET_S:
         say(f"aviso: os testes novos destes arquivos somam {new_tests_s:.0f} s; o orçamento de uma fase é "
             f"{time_limit.PHASE_BUDGET_S} s (docs/index.html#tempo-dos-testes-novos). Não reprova")
-    code = next((code for code in results.values() if code), 0)
-    if code and others:
+    code = exit_code()
+    if any(results.values()) and others:
         say(f"há {len(others)} arquivo(s) mexido(s) fora dos caminhos que você passou, que podem ser a causa: {some(others)}")
-    if counts and not any(count is None or count for count in counts) and not reused and not code:
+    if code == NO_TEST_FOUND and not any(results.values()):
         say("nenhum teste rodou. Isto não é um «ok»")
-        return NO_TEST_FOUND
-    if no_rule:
+    elif no_rule:
         say_no_rule(no_rule)
-    return code or (NO_RULE if no_rule else 0)
+    return code
 
 
 def some(names: list[str], limit: int = 8) -> str:
@@ -3392,7 +3342,7 @@ def some(names: list[str], limit: int = 8) -> str:
 
 def say_no_rule(files: list[str]) -> None:
     say(f"NADA testou {some(files)}: nenhuma regra conhece esse caminho. Rode a suíte dele pelo nome e peça a regra a quem "
-        "cuida de scripts/run_tests.py (CHANGE_RULES, ou NO_SUITE se for só texto)")
+        "cuida de scripts/suite_map.py (CHANGE_RULES, ou NO_SUITE se for só texto)")
 
 
 if __name__ == "__main__":

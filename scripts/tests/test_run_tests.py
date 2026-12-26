@@ -67,6 +67,12 @@ SPAWNER = """
 """
 
 
+def own_rules(monkeypatch, *rules) -> None:
+    """The rules of --changed for the suites of this test (call it after changing run_tests.SUITES)."""
+    monkeypatch.setattr(run_tests.suite_map, "SUITES", run_tests.SUITES)
+    monkeypatch.setattr(run_tests.suite_map, "CHANGE_RULES", list(rules))
+
+
 def own_root(tmp_path: Path) -> None:
     """A test file of its own, outside the repository: without an ini, pytest would take a folder
     far above the temp one as its root and try to collect it."""
@@ -658,14 +664,16 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
 @pytest.mark.parametrize("files, expected", [
     (["backend/src/ClipForge.Core/Editing/X.cs"], {"core": [], "api": []}),
     (["animation/render/lib/a.mjs"], {"animation-render": []}),
-    (["animation/src/a.ts"], {"animation": []}),
+    (["animation/src/a.ts"], {"animation": [], "animation-render": [], "frontend": []}),
+    (["animation/scripts/new-template.ts"], {"animation": []}),
+    (["verticalad/scripts/comum/media_cache.py"], {"scripts": [], "vertical-ad": [], "worker": ["test_person_matting.py"], "scene3d": run_tests.AD_USERS_SCENE3D}),
     (["animation/fixtures/x.json"], {"core": ["--filter", "FullyQualifiedName~Animation"], "animation": []}),
     (["scripts/check_skills.py"], {"scripts": []}),
     (["docs/index.html", "skills/clipforge-vertical-ad/SKILL.md"], {"scripts": []}),
     # a contract shared by Python and C# runs on both sides
     (["scheduler/job-resources.json"],
      {"scripts": [], "scheduler": [], "vertical-ad": run_tests.SCHEDULER_USERS_AD, "animation-benchmarks": [], "scene3d": ["test_render.py"],
-      "api": run_tests.SCHEDULER_FILTER}),
+      "worker": ["test_person_matting.py"], "api": run_tests.SCHEDULER_FILTER}),
     (["backend/src/ClipForge.Api/Services/Scheduling/JobResourceTable.cs"],
      {"scheduler": run_tests.SCHEDULER_TESTS, "api": []}),
     (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": run_tests.SCHEDULER_TESTS, "api": []}),
@@ -696,7 +704,7 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     (["verticalad/renderer/frames.js"], {"scripts": [], "vertical-ad": []}),
     (["skills/clipforge-vertical-ad/brands/pixel/brand.json"],
      {"scripts": [], "library": [], "vertical-ad": [], "scene3d": ["test_registry.py"], "motion-composer": []}),
-    (["animation/src/brand/lotus.guide.ts"], {"animation": [], "library": [], "motion-composer": []}),
+    (["animation/src/brand/lotus.guide.ts"], {"animation": [], "animation-render": [], "frontend": [], "library": [], "motion-composer": []}),
     (["library/brand_copies.py"], {"library": [], "motion-composer": []}),
     ([f"skills/clipforge-{'motion-composer'}/scripts/motion_base.py"],     # in parts: naming it is not using it (check_skills.py)
      {"scripts": [], "library": [], "motion-composer": []}),
@@ -710,7 +718,6 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     (["formats/formats.json"], run_tests.FORMAT_PARITY),
     (["formats/__init__.py"], {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"]}),
     (["formats/formats.json", "pixelstudio/motor/motor.py"], {**run_tests.FORMAT_PARITY, "pixelstudio": []}),
-    (["animation/src/frame-formats.ts"], {"animation": [], "frontend": ["tests/frameFormats.test.ts"]}),
     (["README.md"], {}),
 ])
 def test_changed_files_choose_their_suites(files, expected):
@@ -724,7 +731,7 @@ def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests
     files = run_tests.git_lines(run_tests.ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     _, unmapped = run_tests.plan_changed(files)
     lost = [f for f in unmapped if not run_tests.NO_SUITE.match(f)]
-    assert not lost, f"dê uma regra em CHANGE_RULES (ou NO_SUITE, se for só texto) a: {lost[:10]}"
+    assert not lost, f"dê uma regra em CHANGE_RULES, no scripts/suite_map.py (ou NO_SUITE, se for só texto) a: {lost[:10]}"
     # and the focused side of every rule points at a test that is there
     for _, suites in run_tests.CHANGE_RULES:
         for suite, args in suites.items():
@@ -801,13 +808,20 @@ def test_a_folder_means_what_changed_inside_it_and_a_wrong_path_is_refused(tmp_p
     (repo / "a" / "novo.py").write_text("x", encoding="utf-8")
     assert run_tests.named_files(["a/", str(repo / "a" / "x.py")], repo) == ["a/novo.py", "a/x.py"]
     assert run_tests.named_files(["ab.py"], repo) == ["ab.py"]              # deleted, and git knows it
+    git(repo, "checkout", "main")
+    git(repo, "merge", "work")
+    git(repo, "mv", "a/b", "a/c")
+    git(repo, "commit", "-m", "z")                                          # now main has it all: no difference left
+    assert run_tests.named_files(["ab.py", "a/b/y.py"], repo) == ["ab.py", "a/b/y.py"]
+    git(repo, "mv", "a/c", "d")
+    assert run_tests.named_files(["a/c"], repo) == ["a/c/y.py"]             # a folder that was moved, not committed
     for wrong in ("a/nada.py", "../fora.py"):
         with pytest.raises(run_tests.UsageError):
             run_tests.named_files([wrong], repo)
 
 
 def test_a_file_no_rule_knows_is_not_an_ok(sample, monkeypatch, capfd):
-    monkeypatch.setattr(run_tests, "CHANGE_RULES", [(r"mudou/", {"amostra": None})])
+    own_rules(monkeypatch, (r"mudou/", {"amostra": None}))
     monkeypatch.setattr(run_tests, "named_files", lambda paths: paths)
     monkeypatch.setattr(run_tests, "uncommitted", lambda: ["mudou/a.py", "de/outro.py"])
     assert run_tests.main(["--changed", "README.md"]) == 0
@@ -958,7 +972,7 @@ def test_the_quick_run_says_how_many_render_tests_it_left_out(tmp_path, monkeypa
     """)
     monkeypatch.setattr(run_tests, "SUITES", {"amostra": (run_tests.Step("pytest", str(case)),),
                                               "outra": (run_tests.Step("pytest", str(case)),)})
-    monkeypatch.setattr(run_tests, "CHANGE_RULES", [(r"mudou/", {"amostra": None})])
+    own_rules(monkeypatch, (r"mudou/", {"amostra": None}))
     monkeypatch.setattr(run_tests, "named_files", lambda paths: paths)
     monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
     assert run_tests.main(["--changed", "mudou/a.py"]) == 0
@@ -1014,6 +1028,27 @@ def test_a_focused_run_that_renders_for_real_queues_as_long(tmp_path, monkeypatc
     assert not long_run("api", "--filter", "Category!=Render&FullyQualifiedName~Scheduler")
     monkeypatch.setenv("CLIPFORGE_SCENE3D_E2E", "1")
     assert long_run("scene3d", "test_plan.py")
+
+
+def test_an_option_in_the_wrong_place_is_understood_or_told_where_it_goes(capsys):
+    def read(*argv):
+        options, args = run_tests.read_options(list(argv))
+        return options.suites, options.no_reuse, args
+    assert read("scripts", "--", "test_x.py", "--no-reuse") == (["scripts"], True, ["test_x.py"])
+    assert read("scripts", "--no-reuse", "--", "-k", "x") == (["scripts"], True, ["-k", "x"])
+    assert read("--changed", "a.py", "--no-reuse", "b.py") == (["a.py", "b.py"], True, [])
+    for argv, says in ((["scripts", "--", "test_x.py", "--ram-mib", "300"], "--ram-mib é uma opção do rodador e vai antes do «--»"),
+                       (["scripts", "-k", "x"], "vai depois de «--»: run_tests.py SUITE -- -k"),
+                       (["scripts", "test_x.py"], "vai depois de «--»: run_tests.py scripts -- test_x.py")):
+        assert run_tests.main(argv) == 2
+        assert says in capsys.readouterr().out
+
+
+def test_the_last_line_tells_slow_from_broken(capsys):
+    assert run_tests.how_it_ended(run_tests.TOO_SLOW) == "passou, mas acima do limite de tempo (código 7)"
+    assert run_tests.how_it_ended(1) == "FALHOU (código 1)"
+    run_tests.summarize({"core": 0, "api": 7, "scripts": 1}, {"core": [], "api": [], "scripts": []}, 0, False)
+    assert "FALHARAM: scripts; passaram, mas acima do limite de tempo: api (core, api, scripts)" in capsys.readouterr().out
 
 
 def test_a_focused_path_that_is_not_there_is_refused_before_the_queue(capsys, monkeypatch):
@@ -1302,6 +1337,25 @@ def test_a_focused_render_declares_one_part_or_what_it_took_before(no_switch, mo
     assert declared("pixelstudio", *ask) == 880
 
 
+def test_a_filter_that_names_a_class_that_renders_reserves_a_render(no_switch, monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    row = run_tests.scheduler.resolve_need(run_tests.MACHINE_KIND, run_tests.scheduler.load_profile(), stage="api").ram_mib
+    split = run_tests.SPLITS["api"]
+    slot = row - (split.parts - 1) * split.ram_mib
+    asked = lambda text: ["--filter", text]
+    first_guess = lambda text: run_tests.asked_row("api", asked(text), run_tests.scheduler.load_profile()).ram_mib
+    declared = lambda text, quick=False: run_tests.suite_need("api", asked(text), quick, run_tests.scheduler.load_profile()).ram_mib
+    assert split.render_mib > slot
+    for text in ("Category=Render", "FullyQualifiedName~SequenceGradeRenderTests", "FullyQualifiedName~SequenceReviewTests.A"):
+        assert first_guess(text) == declared(text) == split.render_mib, text
+    # a word that a render file only mentions, a class left out, and the level that leaves every render out
+    for text in ("FullyQualifiedName~MachineScheduler", "FullyQualifiedName!~SequenceGradeRenderTests", "Category!=Render&FullyQualifiedName~SequenceGradeRenderTests"):
+        assert first_guess(text) == slot and declared(text) < split.render_mib, text
+    assert declared("FullyQualifiedName~SequenceGradeRenderTests", quick=True) < split.render_mib
+    run_tests.keep_seconds("api", asked("FullyQualifiedName~SequenceGradeRenderTests"), False, 30, 0, 900, 800)
+    assert declared("FullyQualifiedName~SequenceGradeRenderTests") == 880          # what this request took, from the first time on
+
+
 # --- the memory a request declares ---------------------------------------------------------------
 
 @pytest.fixture
@@ -1395,6 +1449,19 @@ def test_a_run_says_when_it_took_more_than_it_declared_and_an_interrupted_one_st
     assert f"usou {row * 2:.0f} MiB de RAM e tinha reservado 330" in (said := takes(row * 2.0, 0)) and "precisa de revisão" in said
     ends = [line for line in run_tests.scheduler.read_history() if line["event"] == "end"]
     assert [(end["peakRamMiB"], end["reservedRamMiB"]) for end in ends] == [(300, 110), (row * 2, 330)]
+
+
+def test_every_file_the_application_loads_from_the_ad_or_the_queue_calls_the_test_that_checks_the_list():
+    root = run_tests.ROOT
+    editing = root / "backend/src/ClipForge.Api/Services/Editing"
+    names = lambda file, field: re.findall(r'"([\w./-]+\.(?:py|json))"', (editing / file).read_text(encoding="utf-8").split(f"string[] {field} =")[1].split(";")[0])
+    person, detector = names("Color/SequencePerson.cs", "Files"), names("SequenceReframingRenderer.cs", "DetectorFiles")
+    assert len(person) > 5 and len(detector) > 2
+    for path in person:
+        assert "worker" in run_tests.plan_changed([path])[0], path
+    for name in detector:
+        path = "worker/reframing/detect.py" if name == "detect.py" else f"verticalad/scripts/comum/{name}"
+        assert (root / path).is_file() and "FullyQualifiedName~SequenceReframing" in run_tests.plan_changed([path])[0]["api"][1], path
 
 
 # --- the suites that render with the real browser: only --full or their name ---------------------
@@ -1638,7 +1705,7 @@ def test_anything_the_result_depends_on_makes_it_run_again(sample, monkeypatch):
     ran("amostra")
     ran("amostra", "--", "-q")
     ran("amostra", "--ram-mib", "3000")
-    monkeypatch.setattr(run_tests, "CHANGE_RULES", [("x", {"amostra": None})])
+    own_rules(monkeypatch, ("x", {"amostra": None}))
     monkeypatch.setattr(run_tests, "named_files", lambda paths: paths)
     ran("--changed", "x")
     sample.state = run_tests.TreeState("b", "d", "s")

@@ -15,7 +15,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import deliveries  # noqa: E402
 import run_tests  # noqa: E402
-from test_run_tests import _private_lock  # noqa: E402,F401
+from test_run_tests import _private_lock, own_rules  # noqa: E402,F401
 
 
 # --- who goes with whom -------------------------------------------------------------------------
@@ -79,7 +79,7 @@ def desk(tmp_path, monkeypatch):
         monkeypatch.setattr(function, "__defaults__", tuple(mine if d == run_tests.ROOT else d for d in function.__defaults__))
     monkeypatch.setattr(run_tests, "ROOT", mine)
     monkeypatch.setattr(run_tests, "SUITES", {"amostra": (run_tests.Step("npm", "test"),)})
-    monkeypatch.setattr(run_tests, "CHANGE_RULES", [(r".*\.txt$", {"amostra": None})])
+    own_rules(monkeypatch, (r".*\.txt$", {"amostra": None}))
     monkeypatch.setattr(run_tests, "tools_identity", lambda *_: {})
     # as run_tests.tree_state sees this folder, without its dozen Git processes
     monkeypatch.setattr(run_tests, "tree_state", lambda: run_tests.TreeState(
@@ -174,4 +174,4 @@ def test_who_waits_leaves_the_queue_with_the_answer(desk, monkeypatch, capfd):
     thread.join()
     out = capfd.readouterr().out
     assert "rodou" not in out and "espero a resposta fora da fila" in out and "Também estavam na cópia: b.txt" in out
-    assert json.loads((run_tests.lock_dir() / run_tests.RUNS_LOG).read_text(encoding="utf-8"))["together"] == ["amostra"]
+    assert json.loads((run_tests.lock_dir() / run_tests.run_log.FILE).read_text(encoding="utf-8"))["together"] == ["amostra"]
