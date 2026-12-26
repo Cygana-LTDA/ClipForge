@@ -19,7 +19,7 @@ public static class MaskFollow
     /// <summary>What the keys may miss of the smoothed path, as a part of the face: less than the soft edge hides.</summary>
     private const double Tolerance = .02;
 
-    /// <summary>Null when the face was seen in fewer than a third of the observations: there is nothing to follow.</summary>
+    /// <summary>Null when the face was seen in fewer than a third of the observations, or came and went so many times that the keys of one window do not hold it.</summary>
     /// <param name="observations">Of the segment, frame 0 being its first one, and in fractions of the recording.</param>
     /// <param name="length">Of the segment, in frames.</param>
     /// <param name="offset">Of the clock of its keys.</param>
@@ -49,6 +49,8 @@ public static class MaskFollow
         // The same share of the face for every value, and one tolerance for all: what does not fit in the keys is spread, not left at the end.
         for (var tolerance = Tolerance; ; tolerance *= 1.4)
         {
+            // Past the size of the face only the ends of each stretch are left, and no tolerance takes those out.
+            if (tolerance > 1) return null;
             keys.Clear();
             foreach (var (name, value, size) in new (string, Func<Track, double[]>, Func<Track, double>)[]
                 { ("x", track => track.X, track => track.Width.Average()), ("y", track => track.Y, track => track.Height.Average()),
@@ -65,6 +67,7 @@ public static class MaskFollow
             }
             if (keys.Values.All(points => points.Length <= GradeMasks.MaxKeys)) break;
         }
+        if (gaps.Count > GradeMasks.MaxKeys) return null;
         return new(id, GradeMasks.Ellipse, Values: new Dictionary<string, double> { ["feather"] = Feather }, Keys: keys, Unseen: gaps.Count == 0 ? null : [.. gaps]);
 
         void Miss(long from, long to)

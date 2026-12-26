@@ -48,6 +48,7 @@ public sealed class GradeMaskTests
         Refused("só polygon tem points", """{"parts":[{"id":"j","type":"ellipse","points":[{"x":0,"y":0}]}]}""");
         Refused("lumaStart precisa ser menor", """{"parts":[{"id":"j","type":"range","values":{"lumaStart":0.8,"lumaEnd":0.2}}]}""");
         Refused("são o mesmo matiz", """{"parts":[{"id":"j","type":"range","values":{"hueStart":20,"hueEnd":20}}]}""");
+        Refused("são o mesmo matiz", """{"parts":[{"id":"j","type":"range","values":{"hueStart":360,"hueEnd":0}}]}""");
         Refused("unseen", """{"parts":[{"id":"j","type":"ellipse","unseen":[{"startFrame":9,"endFrame":3,"reason":"x"}]}]}""");
         Assert.Contains("não segue o contrato", Assert.Throws<ArgumentException>(() => Read("""{"shape":"ellipse"}""")).Message);
         var hdr = Grade(new GradeLayer("c", "hdr", Options: new Dictionary<string, string> { ["transfer"] = "hlg" }, Mask: new([Window("ellipse")])));
@@ -499,6 +500,15 @@ public sealed class GradeMaskTests
         Assert.Null(MaskFollow.Plan("rosto", observations[..1].Concat(observations[19..26]).ToArray(), 200));
         // A blink of the detector is not a loss.
         Assert.Null(MaskFollow.Plan("rosto", [Seen(0, .5), new(8, 0, 0, 0, 0, "no-face"), Seen(16, .5)], 17)!.Unseen);
+    }
+
+    /// <summary>Two minutes of a face that is lost and found somewhere else twice a second: more stretches than one window has keys for.</summary>
+    [Fact]
+    public async Task AFaceThatComesAndGoesTooManyTimesIsNotFollowed()
+    {
+        var observations = Enumerable.Range(0, 1200).Select(index => index % 5 == 4 ? new FollowObservation(index * 3, 0, 0, 0, 0, "subject-lost")
+            : new FollowObservation(index * 3, index / 5 % 2 * .5 + .1, .3, index / 5 % 2 * .5 + .2, .5)).ToArray();
+        Assert.Null(await Task.Run(() => MaskFollow.Plan("rosto", observations, 3600)).WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
     [Theory]

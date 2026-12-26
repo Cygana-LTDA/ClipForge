@@ -79,10 +79,10 @@ public sealed partial class SequenceReviewRenderer
     }
 
     /// <summary>The mask of a layer in one frame: black where it does nothing and white where it does everything.</summary>
-    internal Task<byte[]> MaskFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, GradeDocument before, GradeMask mask, long clock, string source, string work, CancellationToken ct)
+    internal Task<byte[]> MaskFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, GradeDocument whole, GradeDocument before, GradeMask mask, long clock, string source, string work, CancellationToken ct)
     {
         var files = new List<GradeFile>();
-        return DrawnFrameAsync(plan, spec, source, work, files, picture => plan.MaskOnly(picture.Graph, picture.Label, before, mask, clock, files, picture.Open, picture.Person),
+        return DrawnFrameAsync(plan, spec, source, work, files, picture => plan.MaskOnly(picture.Graph, picture.Label, whole, before, mask, clock, files, picture.Open, picture.Person),
             "format=gray,setparams=color_primaries=unknown:color_trc=unknown", ct);
     }
 
@@ -97,6 +97,8 @@ public sealed partial class SequenceReviewRenderer
         var cuts = new List<long>();
         if (!detector.Available) return Report(null, "detector-unavailable", "O detector de rosto não está disponível neste computador.");
         var place = spec.ReframeRegion;
+        // The picture where the face was last seen. It may be away when the next stretch begins, and the tracker would take the wall in its place for it.
+        string? before = null;
         for (var start = spec.StartFrame; start < spec.EndFrame; start += SequenceReviewRequest.MaxPreviewFrames)
         {
             var end = Math.Min(spec.EndFrame, start + SequenceReviewRequest.MaxPreviewFrames);
@@ -119,10 +121,15 @@ public sealed partial class SequenceReviewRenderer
             }
             if (place is not null)
             {
-                var seen = await DetectAsync(detector, start, [.. positions.Select(position => new[] { position })], positions, folder, place, ct, from);
+                var seen = await DetectAsync(detector, start, [.. positions.Select(position => new[] { position })], positions, folder, place, ct, from, before);
                 samples.AddRange(seen);
                 // The end of one stretch is the beginning of the next: the face goes on from where it was last seen.
-                place = seen.LastOrDefault(sample => sample.Region is not null)?.Region ?? place;
+                if (seen.LastOrDefault(sample => sample.Region is not null) is { } last)
+                {
+                    place = last.Region;
+                    before = Path.Combine(work, "rosto-visto.ppm");
+                    File.Copy(Path.Combine(folder, $"scan-{Array.BinarySearch(positions, last.Frame - start):000}.ppm"), before, overwrite: true);
+                }
             }
             Directory.Delete(folder, recursive: true);
             await progress((double)(end - spec.StartFrame) / (spec.EndFrame - spec.StartFrame));
@@ -131,6 +138,7 @@ public sealed partial class SequenceReviewRenderer
         var offset = plan.Document.Assembly?.Segments.SingleOrDefault(entry => entry.Input.Id == segment.Id)?.VideoFinish?.Offset ?? 0;
         var part = MaskFollow.Plan("rosto", SequenceReframing.Observations(samples, spec.StartFrame, manual: false), spec.EndFrame - spec.StartFrame, offset + spec.StartFrame - segment.StartFrame);
         if (part is not null) return Report(part, null, null);
+        if (samples.Count(sample => SequenceReframing.Sees(sample)) * 3 >= samples.Count) return Report(null, "too-many-losses", "O rosto some e volta vezes demais para uma janela só. Divida o trecho e siga o rosto em cada parte.");
         return samples.Count(sample => sample.Gap == "multiple-candidates") * 2 > samples.Count
             ? Report(null, "more-than-one", "Há mais de um rosto. Marque o rosto a seguir no primeiro quadro (reframeRegion).")
             : Report(null, "no-face", "O rosto aparece em menos de um terço do trecho. Desenhe a janela à mão, ou marque o rosto no primeiro quadro (reframeRegion).");
@@ -163,7 +171,7 @@ public sealed partial class SequenceReviewService
         var before = GradeSteps.Before(grade, layerId);
         var now = Place(document, segmentId, frame, clock).Clock;
         return await MaskedAsync(document, segmentId, frame, [grade], GradeMasks.UsesPerson(mask) || GradeMasks.NeedsPerson(before),
-            (plan, spec, source, work, token) => renderer.MaskFrameAsync(plan, spec, before, mask, now, source, work, token), ct);
+            (plan, spec, source, work, token) => renderer.MaskFrameAsync(plan, spec, grade, before, mask, now, source, work, token), ct);
     }
 
     private async Task<byte[]> MaskedAsync(SequenceDocument document, Guid segmentId, long frame, IReadOnlyList<GradeDocument> grades, bool person,

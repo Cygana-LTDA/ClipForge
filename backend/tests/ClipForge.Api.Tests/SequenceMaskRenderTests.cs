@@ -98,6 +98,7 @@ public sealed partial class SequenceGradeRenderTests
         ["with a blend of the base"] = List(Light(-.5), Lift(new([Top()]), .6, "screen", "base")),
         ["two masks"] = List(Lift(new([Person()])), new GradeLayer("outra", "adjust", Mask: new([Soft]), Values: new Dictionary<string, double> { ["exposure"] = -1 })),
         ["layer that moves"] = List(Swing with { Mask = new([Person(), Top(GradeMasks.Intersect)]) }),
+        ["half of what moves over what passed white"] = List(new GradeLayer("antes", "adjust", Values: new Dictionary<string, double> { ["offset"] = .2 }), Swing with { Mask = new([Top(strength: .5)]) }),
         ["still mask after what moves"] = List(Swing, Lift(new([Top()]))),
         ["strength that moves"] = List(Lift(new([Top()])) with { Keys = new Dictionary<string, FinishKey[]> { ["strength"] = [new(0, 0), new(4, 1)] } }),
         ["narrow curve"] = List(new GradeLayer("matiz", "adjust", Mask: new([Top()]), Values: new Dictionary<string, double> { ["skinHue"] = 80, ["contrast"] = 1.6 }))
@@ -151,10 +152,12 @@ public sealed partial class SequenceGradeRenderTests
         foreach (var frame in Grading.IsAnimated(grade) ? new[] { 0, 2, 4 } : [1])
             Assert.InRange(Off(video, frame, patch => GradeSteps.Compile(Grading.At(grade, frame), part => part.Type == GradeMasks.Person == OnPerson(patch) && part.Type == GradeMasks.Person ? 1
                 : part.Type != GradeMasks.Person && OnWindow(patch) ? 1 : 0, context)(Clip(Read(Patch(plain, frame, patch), Hd)))), 0, 2);
-        // The same request gives the same bytes, and a piece that opens in the middle gives the same frames.
-        Same(video, await DrawAsync(document, frames, luts: Swap));
+        // The same request gives the same bytes, and a piece that opens in the middle gives the same frames. FFmpeg spends most of a drawing reading the tables,
+        // on one processor, so the two are drawn together.
         var (half, end) = (frames / 2, frames / 2 * 2);
-        Same(video[(half * Frame)..(end * Frame)], await DrawAsync(document, end, from: half, luts: Swap));
+        var again = await Task.WhenAll(DrawAsync(document, frames, luts: Swap), DrawAsync(document, end, from: half, luts: Swap));
+        Same(video, again[0]);
+        Same(video[(half * Frame)..(end * Frame)], again[1]);
     }
 
     /// <summary>Hard edges of colour, which the way to RGB and back changes by tens of levels.</summary>

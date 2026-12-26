@@ -300,13 +300,14 @@ public sealed partial class SequenceReviewRenderer
     }
 
     private async Task<ReframeSample[]> DetectAsync(ReframeDetector detector, long start, long[][] bursts,
-        long[] positions, string work, SequenceReframeRegion? person, CancellationToken ct, long from = 0)
+        long[] positions, string work, SequenceReframeRegion? person, CancellationToken ct, long from = 0, string? before = null)
     {
         const string input = "bursts.json";
         await File.WriteAllTextAsync(Path.Combine(work, input),
             SequenceReviewJson.Write(bursts.Select(burst => burst.Select(frame => Array.BinarySearch(positions, frame)))), ct);
         string[] target = person is null ? [] : ["--follow", .. new[] { person.X, person.Y, person.Width, person.Height }
-            .Select(value => value.ToString("R", CultureInfo.InvariantCulture)), "--from", Array.BinarySearch(positions, from).ToString(CultureInfo.InvariantCulture)];
+            .Select(value => value.ToString("R", CultureInfo.InvariantCulture)), .. before is null
+                ? new[] { "--from", Array.BinarySearch(positions, from).ToString(CultureInfo.InvariantCulture) } : ["--before", before]];
         // Searching the whole picture for someone who left costs about a third of a second per frame of the scan.
         var result = await runner.RunAsync(detector.Python, ["-B", Path.Combine(detector.Directory, "detect.py"), input, .. target],
             ct, work, TimeSpan.FromMinutes(person is null ? 2 : 5));
