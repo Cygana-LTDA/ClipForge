@@ -8,6 +8,7 @@ of the whole suite: a test in no part, in two, or outside the list fails the run
 from __future__ import annotations
 
 import json
+import math
 import xml.etree.ElementTree as ET
 from collections import Counter
 from dataclasses import dataclass, field
@@ -25,8 +26,11 @@ class Record:
     seconds: dict[str, float] = field(default_factory=dict)
 
 
-def balance(units: list[str], seconds: dict[str, float], parts: int, together: tuple[tuple[str, ...], ...] = ()) -> list[list[str]]:
-    """The units in `parts` lists of similar time, the longest first. A unit nobody timed counts as the average one.
+Weighed = list[tuple[float, list[str]]]         # (seconds, units that go together)
+
+
+def weigh(units: list[str], seconds: dict[str, float], together: tuple[tuple[str, ...], ...] = ()) -> Weighed:
+    """The units with their time, the longest first. A unit nobody timed counts as the average one.
     Units of a group of `together` share a preparation and stay in the same list."""
     known = [seconds[unit] for unit in units if unit in seconds]
     guess = sum(known) / len(known) if known else 1.0
@@ -35,13 +39,37 @@ def balance(units: list[str], seconds: dict[str, float], parts: int, together: t
     groups = [group for group in groups if group] + [[unit] for unit in units if unit not in taken]
     # a floor: units of 0 s would all fall on the first list
     weight = lambda group: sum(max(seconds.get(unit, guess), 0.01) for unit in group)
-    spread: list[list[str]] = [[] for _ in range(parts)]
+    return sorted(((weight(group), group) for group in groups), key=lambda item: item[0], reverse=True)
+
+
+def spread(weighed: Weighed, parts: int) -> Weighed:
+    """The same units in `parts` lists of similar time."""
+    lists: list[list[str]] = [[] for _ in range(parts)]
     loads = [0.0] * parts
-    for group in sorted(groups, key=weight, reverse=True):
+    for weight, group in weighed:
         lightest = loads.index(min(loads))
-        spread[lightest] += group
-        loads[lightest] += weight(group)
-    return [sorted(part) for part in spread if part]
+        lists[lightest] += group
+        loads[lightest] += weight
+    return [(load, sorted(part)) for load, part in zip(loads, lists) if part]
+
+
+def balance(units: list[str], seconds: dict[str, float], parts: int, together: tuple[tuple[str, ...], ...] = ()) -> list[list[str]]:
+    return [part for _, part in spread(weigh(units, seconds, together), parts)]
+
+
+def pieces(units: list[str], seconds: dict[str, float], slots: int, per_slot: int, floor_s: float,
+           together: tuple[tuple[str, ...], ...] = ()) -> list[list[str]]:
+    """The units in pieces that wait in line for a slot, the longest first, so that the end of the suite is made of short
+    ones. The usual piece is 1/`per_slot` of what falls to each slot and never under `floor_s`, because each one costs the
+    start of a process; a suite too short for that is one piece per slot. A unit longer than a piece is one by itself."""
+    weighed = weigh(units, seconds, together)
+    total = sum(weight for weight, _ in weighed)
+    size = min(max(total / (slots * per_slot), floor_s), total / slots)
+    long = [item for item in weighed if item[0] >= size]
+    short = weighed[len(long):]
+    if short:
+        long += spread(short, max(1, math.floor(sum(weight for weight, _ in short) / size + 0.5)))
+    return [sorted(part) for _, part in sorted(long, key=lambda item: item[0], reverse=True)]
 
 
 def differences(listed: list[str], records: dict[str, Record]) -> list[str]:
