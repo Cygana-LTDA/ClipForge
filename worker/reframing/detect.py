@@ -132,12 +132,17 @@ def track(frames, region):
     return result
 
 
-def follow(bursts, folder, region, start=0):
-    """`region` is the person in the picture `start` of the scan: the ones before it are followed backwards."""
+def follow(bursts, folder, region, start=0, before=None):
+    """`region` is the person in the picture `start` of the scan: the ones before it are followed backwards. With `before`, it is the person in that
+    other picture, taken before the scan: they may be away when it begins, and what stands in their place is not them."""
     order = sorted({index for burst in bursts for index in burst})
     frames = [read_ppm(folder / f"scan-{index:03d}.ppm") for index in order]
-    at = order.index(start)
-    seen = dict(zip(order, track(frames[at::-1], region)[:0:-1] + track(frames[at:], region)))
+    if before:
+        found = track([read_ppm(before), *frames], region)[1:]
+    else:
+        at = order.index(start)
+        found = track(frames[at::-1], region)[:0:-1] + track(frames[at:], region)
+    seen = dict(zip(order, found))
     middles = [seen[burst[len(burst) // 2]] for burst in bursts]
     return [dict(region=box, confidence=round(likeness, 4), gap=None if box else "subject-lost") for box, likeness in middles]
 
@@ -148,11 +153,12 @@ def main():
     parser.add_argument("--follow", nargs=4, type=float, metavar=("X", "Y", "LARGURA", "ALTURA"),
                         help="the person to follow in the first frame, in fractions of the picture")
     parser.add_argument("--from", dest="start", type=int, default=0, metavar="IMAGEM", help="the picture of the scan where the person was marked")
+    parser.add_argument("--before", type=Path, metavar="ARQUIVO", help="the picture, taken before the scan, where the person was marked")
     args = parser.parse_args()
     bursts = json.loads(args.input.read_text(encoding="utf-8"))
     if args.follow:
         region = dict(zip(("x", "y", "width", "height"), args.follow))
-        print(json.dumps(follow(bursts, args.input.parent, region, args.start), allow_nan=False, separators=(",", ":")))
+        print(json.dumps(follow(bursts, args.input.parent, region, args.start, args.before), allow_nan=False, separators=(",", ":")))
         return
     samples = []
     previous = None

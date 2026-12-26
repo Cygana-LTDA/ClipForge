@@ -97,6 +97,8 @@ public sealed partial class SequenceReviewRenderer
         var cuts = new List<long>();
         if (!detector.Available) return Report(null, "detector-unavailable", "O detector de rosto não está disponível neste computador.");
         var place = spec.ReframeRegion;
+        // The picture where the face was last seen. It may be away when the next stretch begins, and the tracker would take the wall in its place for it.
+        string? before = null;
         for (var start = spec.StartFrame; start < spec.EndFrame; start += SequenceReviewRequest.MaxPreviewFrames)
         {
             var end = Math.Min(spec.EndFrame, start + SequenceReviewRequest.MaxPreviewFrames);
@@ -119,10 +121,15 @@ public sealed partial class SequenceReviewRenderer
             }
             if (place is not null)
             {
-                var seen = await DetectAsync(detector, start, [.. positions.Select(position => new[] { position })], positions, folder, place, ct, from);
+                var seen = await DetectAsync(detector, start, [.. positions.Select(position => new[] { position })], positions, folder, place, ct, from, before);
                 samples.AddRange(seen);
                 // The end of one stretch is the beginning of the next: the face goes on from where it was last seen.
-                place = seen.LastOrDefault(sample => sample.Region is not null)?.Region ?? place;
+                if (seen.LastOrDefault(sample => sample.Region is not null) is { } last)
+                {
+                    place = last.Region;
+                    before = Path.Combine(work, "rosto-visto.ppm");
+                    File.Copy(Path.Combine(folder, $"scan-{Array.BinarySearch(positions, last.Frame - start):000}.ppm"), before, overwrite: true);
+                }
             }
             Directory.Delete(folder, recursive: true);
             await progress((double)(end - spec.StartFrame) / (spec.EndFrame - spec.StartFrame));

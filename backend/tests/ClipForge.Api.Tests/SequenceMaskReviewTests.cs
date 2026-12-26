@@ -213,6 +213,51 @@ public sealed partial class SequenceReviewTests
         Assert.Equal(6, applied.Document.Version);
     }
 
+    /// <summary>In the place of the tracker, which has tests of its own and takes a third of a second to look for a lost face in a picture: it sees the face where it is told to.</summary>
+    private sealed class ToldTracker(IExternalProcessRunner runner, Func<int, int, bool> sees) : IExternalProcessRunner
+    {
+        internal List<(string[] Asked, byte[]? Before, byte[][] Pictures)> Runs { get; } = [];
+
+        public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? output, Action<string>? error, CancellationToken ct, string? folder = null, TimeSpan? timeout = null) =>
+            runner.RunStreamingAsync(executable, arguments, output, error, ct, folder, timeout);
+
+        public async Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? folder = null, TimeSpan? timeout = null)
+        {
+            var asked = arguments.ToArray();
+            if (!asked.Contains("--follow")) return await runner.RunAsync(executable, asked, ct, folder, timeout);
+            var pictures = await Task.WhenAll(Directory.GetFiles(folder!, "scan-*.ppm").Order(StringComparer.Ordinal).Select(file => File.ReadAllBytesAsync(file, ct)));
+            var before = Array.IndexOf(asked, "--before");
+            Runs.Add((asked, before < 0 ? null : await File.ReadAllBytesAsync(asked[before + 1], ct), pictures));
+            return new(0, JsonSerializer.Serialize(pictures.Select((_, index) => sees(Runs.Count - 1, index)
+                ? (object)new { region = new { x = .1, y = .2, width = .25, height = .5 }, confidence = .9, gap = (string?)null } : new { region = (object?)null, confidence = .1, gap = "subject-lost" })), "");
+        }
+    }
+
+    /// <summary>A long segment is looked at in stretches of thirty seconds, and the face may be away when one begins. The tracker then starts from the last picture that shows it,
+    /// and not from the wall in its place.</summary>
+    [PythonSchedulerFact]
+    [Trait("Category", "Render")]
+    public async Task TheNextStretchStartsFromTheLastPictureWithTheFace()
+    {
+        var (project, _, factory, paths, sequences) = await SetupAsync(false, "color=c=black:s=64x36:r=30:d=31,geq=lum='abs(mod(N,200)-100)+20':cb=128:cr=128", "anullsrc=r=48000:cl=mono:d=31", 31);
+        var segment = Guid.NewGuid();
+        var saved = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Rosto", [new(segment, null)], "horizontal"), default);
+        var item = saved.Document.Tracks.Single(track => track.Kind == "video").Items[0];
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Worker:PythonExecutable"] = SchedulerRepository.Python }).Build();
+        // Away in the last five pictures of the first stretch and in the first five of the second.
+        var tracker = new ToldTracker(_runner, (stretch, picture) => stretch == 0 ? picture < 296 : picture >= 5);
+        var reviews = new SequenceReviewService(factory, paths, new(tracker, configuration), NullLogger<SequenceReviewService>.Instance, OpenSequences(factory, paths), configuration, OpenBroll(factory, paths));
+        var job = await RunAsync(reviews, factory, project, saved.Revision.Id, Request("mask-follow") with { TrackId = "video", ItemId = item.Id, ReframeRegion = new(.1, .2, .25, .5) });
+        var report = SequenceReviewJson.Read<SequenceMaskFollowReport>(await File.ReadAllTextAsync(await SaveAsync(reviews, project, saved.Revision.Id, job, "rosto.json")));
+        Assert.Equal(2, tracker.Runs.Count);
+        Assert.Equal((301, true, false), (tracker.Runs[0].Pictures.Length, tracker.Runs[0].Before is null, tracker.Runs[1].Asked.Contains("--from")));
+        Assert.Equal(tracker.Runs[0].Pictures[295], tracker.Runs[1].Before);
+        Assert.NotEqual(tracker.Runs[0].Pictures[296], tracker.Runs[1].Before);
+        var gap = Assert.Single(report.Part!.Unseen!);
+        Assert.InRange(gap.StartFrame, 886, 888);
+        Assert.InRange(gap.EndFrame, 913, 915);
+    }
+
     [Fact]
     public void TheMaskOfSkinIsMadeFromTheSkinThatWasMeasured()
     {
