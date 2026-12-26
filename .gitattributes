@@ -2,3 +2,5 @@
 # o outro não vira mudança. O que precisa ficar byte a byte (fixtures com hash) está marcado com -text no
 # .gitattributes da própria pasta, que vale mais que este.
 * text=auto
+# o sh do hook não aceita CRLF
+scripts/git-hooks/* text eol=lf

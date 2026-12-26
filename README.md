@@ -353,6 +353,10 @@ Rode os testes sempre por ele: `pytest` e `dotnet test` chamados direto não ent
 na fila da máquina e disputam o computador com um render
 (`docs/index.html#fila-recursos`).
 
+Um commit do `scripts/commit_paths.py` que mexe em `skills/` ou no `AGENTS.md` passa antes pelo `check_skills.py`.
+Para o `git commit` comum fazer o mesmo (opcional, por máquina; o Git deixa de ler `.git/hooks`):
+`git config core.hooksPath scripts/git-hooks`
+
 Os testes do núcleo cobrem leitura de snapshots, índices globais, contrato de
 candidatos, mapeamento para timestamps, refinamento de boundaries,
 deduplicação e ranking determinístico. Os testes da API cobrem migrations,

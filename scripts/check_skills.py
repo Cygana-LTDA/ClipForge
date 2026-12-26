@@ -355,6 +355,9 @@ class Checker:
         for rel in self.tracked_files():
             if rel.startswith(f"skills/{ARCHIVE}/") or not rel.endswith(CODE_SUFFIXES + (".csproj",)) or CITATION_EXEMPT.search(rel):
                 continue
+            # parsing every code file costs seconds, and commit_paths.py pays it: only the files that name a script folder
+            if not any(SKILL_SCRIPTS_RE.search(line) for line in self.lines_of(rel)):
+                continue
             for n, line in self.code_lines(rel):
                 for m in SKILL_SCRIPTS_RE.finditer(line):
                     skill = m.group("path") or m.group("joined")

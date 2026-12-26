@@ -24,6 +24,10 @@ Git does not know which agent wrote a line. So a file that every task edits (SHA
 goes in says which of its lines the pattern did not match, removed ones too, a hunk that is cut says what stayed out,
 and a whole file says how many hunks it takes. A code of --list comes from the content of its hunk: when somebody changes
 that hunk, the code is refused instead of meaning another thing.
+
+commit-tree runs no hook by itself, so a commit that touches skills/ or AGENTS.md has scripts/check_skills.py run here, on a
+checkout of what is being committed: what others left unfinished in the worktree neither blocks it nor passes for it. For
+plain `git commit`, scripts/git-hooks/pre-commit asks the same (--pre-commit); it is off until core.hooksPath points there.
 """
 from __future__ import annotations
 
@@ -46,6 +50,8 @@ RETRIES = 5
 SHARED = ("AGENTS.md", "docs/index.html", "skills/README.md", "scheduler/job-resources.json")
 SHOWN_LINES = 12
 SAME_LINE = 0.6                 # how alike two lines are, from 0 to 1, to be one that changed and not one out and one in
+CHECKER = "scripts/check_skills.py"
+CHECKED = "CLIPFORGE_SKILLS_CHECKED"   # tells the pre-commit hook, run by commit() below, that the check was done
 
 
 class Refused(Exception):
@@ -321,6 +327,39 @@ def fill_index(root: Path, env: dict, head: str, files: list[str], parts: Parts)
     return [path for path in changed.decode("utf-8", "replace").split("\0") if path], notes
 
 
+def check_skills(root: Path, env: dict, paths: list[str]) -> str | None:
+    """Run the Skill checker on the index of `env` when `paths` hold a Skill or AGENTS.md: None when they do not,
+    what it found when it passes, Refused with its report when it does not."""
+    if not any(path == "AGENTS.md" or path.startswith("skills/") for path in paths):
+        return None
+    with tempfile.TemporaryDirectory(prefix="commit-skills-", ignore_cleanup_errors=True) as scratch:
+        tree = Path(scratch)
+        git(root, "checkout-index", "--all", f"--prefix={tree.as_posix()}/", env=env)
+        if not (tree / CHECKER).is_file():
+            return f"check_skills: não conferido, o commit não tem {CHECKER}"
+        # the checker lists the tracked files with git: of this index, not of the worktree's
+        own = {**env, "GIT_DIR": text(root, "rev-parse", "--absolute-git-dir"), "GIT_WORK_TREE": str(tree),
+               "PYTHONIOENCODING": "utf-8"}
+        done = subprocess.run([sys.executable, "-B", str(tree / CHECKER)], env=own, capture_output=True)
+    report = "\n".join((done.stdout + done.stderr).decode("utf-8", "replace").strip().splitlines())
+    if done.returncode:
+        raise Refused(f"o check_skills recusou o que ia ser commitado:\n{report}")
+    return report
+
+
+def pre_commit(root: Path) -> int:
+    """The same rule for plain `git commit`: GIT_INDEX_FILE, set by Git, is what goes in."""
+    if os.environ.get(CHECKED):
+        return 0
+    env = dict(os.environ)
+    if index := env.get("GIT_INDEX_FILE"):
+        env["GIT_INDEX_FILE"] = str(Path(index).resolve())
+    changed = git(root, "diff", "--cached", "--name-only", "--no-renames", "-z", env=env).stdout
+    if found := check_skills(root, env, changed.decode("utf-8", "replace").split("\0")):
+        print(found)
+    return 0
+
+
 def commit(root: Path, message: Path, files: list[str], parts: Parts, dry_run: bool) -> int:
     if git(root, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0:
         raise Refused("há um merge em andamento: termine-o com o git")
@@ -335,7 +374,11 @@ def commit(root: Path, message: Path, files: list[str], parts: Parts, dry_run: b
                 print(note)
             if dry_run:
                 print(text(root, "diff", "--cached", "--stat", head, env=env))
+            if found := check_skills(root, env, paths):
+                print(found)
+            if dry_run:
                 return 0
+            env[CHECKED] = "1"
             for hook in (["pre-commit"], ["commit-msg", "--", str(message)]):
                 git(root, "hook", "run", "--ignore-missing", *hook, env=env)
             tree = text(root, "write-tree", env=env)
@@ -382,6 +425,8 @@ def parser() -> argparse.ArgumentParser:
     add_part_options(ap)
     ap.add_argument("--list", metavar="ARQUIVO", help="numera os trechos mudados de um arquivo e sai")
     ap.add_argument("--dry-run", action="store_true", help="mostra o que entraria, sem commitar")
+    ap.add_argument("--pre-commit", action="store_true",
+                    help="confere o que o «git commit» vai levar (é o que scripts/git-hooks/pre-commit chama)")
     return ap
 
 
@@ -394,6 +439,8 @@ def main(argv: list[str] | None = None) -> int:
         root = Path(text(Path.cwd(), "rev-parse", "--show-toplevel")).resolve()
         if options.list:
             return list_hunks(root, relative(root, options.list))
+        if options.pre_commit:
+            return pre_commit(root)
         files = [relative(root, p) for p in options.paths]
         parts = asked_parts(files, options, lambda name: relative(root, name))
         if shared := [path for path in files if path in SHARED]:

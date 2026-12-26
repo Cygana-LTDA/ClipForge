@@ -1,0 +1,11 @@
+#!/bin/sh
+# Opcional: «git config core.hooksPath scripts/git-hooks» liga. A regra é a do scripts/commit_paths.py.
+root=$(git rev-parse --show-toplevel) || exit 1
+# uma worktree não tem .venv: o do checkout principal serve (o verificador usa só a biblioteca padrão)
+main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+for py in "$root/.venv/Scripts/python.exe" "$main/.venv/Scripts/python.exe" python3 python; do
+    # «python3» no Windows pode ser o atalho da loja, que não roda nada
+    "$py" -c "" >/dev/null 2>&1 && exec "$py" -B "$root/scripts/commit_paths.py" --pre-commit
+done
+echo "pre-commit: sem Python para rodar o check_skills" >&2
+exit 1

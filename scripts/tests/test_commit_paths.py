@@ -239,3 +239,78 @@ def test_equal_hunks_have_codes_of_their_own(repo, capsys):
     one, two = codes(repo, capsys)
     assert one != two and commit_paths.main(["-m", "x", "--pick", "doc.html", two]) == 0
     assert committed(repo, "doc.html") == [*DOC[:6], "igual", *DOC[6:]]
+
+
+SKILL = """---
+name: clipforge-demo
+description: Does the demo. Use it for demos.
+metadata:
+  version: "1.0.0"
+---
+
+# Demo
+"""
+BAD_SKILL = SKILL.replace("name: clipforge-demo", "name: outro")
+SCRIPTS = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def skilled(repo):
+    """The throwaway repository with the real checker and one Skill that passes it."""
+    skill = repo / "skills" / "clipforge-demo"
+    skill.mkdir(parents=True)
+    (repo / "scripts").mkdir()
+    write(skill / "SKILL.md", *SKILL.splitlines())
+    write(skill / "CHANGELOG.md", "## 1.0.0")
+    write(repo / "AGENTS.md", "## Skill routing", "`clipforge-demo`", "## Fim")
+    (repo / "scripts" / "check_skills.py").write_bytes((SCRIPTS / "check_skills.py").read_bytes())
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "skill")
+    return skill / "SKILL.md"
+
+
+def test_a_bad_skill_is_refused_with_the_message_of_the_checker(repo, skilled, capsys):
+    head = git(repo, "rev-parse", "HEAD")
+    write(skilled, *BAD_SKILL.splitlines())
+    assert commit_paths.main(["-m", "x", "skills/clipforge-demo/SKILL.md"]) == 2
+    assert "[name]" in capsys.readouterr().err and git(repo, "rev-parse", "HEAD") == head
+
+
+def test_a_good_skill_passes_beside_a_bad_one_that_is_not_committed(repo, skilled, capsys):
+    """Another agent's half-done edit is in the worktree and even staged: it is not what is being committed."""
+    write(repo / "AGENTS.md", "## Skill routing", "`clipforge-demo` `clipforge-nenhuma`", "## Fim")
+    git(repo, "add", "AGENTS.md")
+    write(skilled, *SKILL.splitlines(), "mais uma linha")
+    assert commit_paths.main(["-m", "x", "skills/clipforge-demo/SKILL.md"]) == 0, capsys.readouterr()
+    assert "check_skills: ok" in capsys.readouterr().out
+    assert committed(repo, "skills/clipforge-demo/SKILL.md")[-1] == "mais uma linha"
+
+
+def test_a_commit_without_skills_does_not_run_the_checker(repo, capsys):
+    (repo / "scripts").mkdir()
+    write(repo / "scripts" / "check_skills.py", "raise SystemExit('rodou')")
+    git(repo, "add", "scripts")
+    git(repo, "commit", "-m", "verificador que sempre recusa")
+    write(repo / "mine.py", "a = 2")
+    assert commit_paths.main(["-m", "x", "mine.py"]) == 0, capsys.readouterr()
+    assert "check_skills" not in capsys.readouterr().out
+
+
+def test_a_dry_run_says_what_the_check_found(repo, skilled, capsys):
+    head = git(repo, "rev-parse", "HEAD")
+    write(skilled, *BAD_SKILL.splitlines())
+    assert commit_paths.main(["-m", "x", "--dry-run", "skills/clipforge-demo/SKILL.md"]) == 2
+    out = capsys.readouterr()
+    assert "SKILL.md" in out.out and "[name]" in out.err and git(repo, "rev-parse", "HEAD") == head
+
+
+def test_the_optional_hook_refuses_a_plain_git_commit(repo, skilled):
+    hooks = repo / "scripts" / "git-hooks"
+    hooks.mkdir()
+    (repo / "scripts" / "commit_paths.py").write_bytes((SCRIPTS / "commit_paths.py").read_bytes())
+    (hooks / "pre-commit").write_bytes((SCRIPTS / "git-hooks" / "pre-commit").read_bytes())
+    (hooks / "pre-commit").chmod(0o755)
+    git(repo, "config", "core.hooksPath", "scripts/git-hooks")
+    write(skilled, *BAD_SKILL.splitlines())
+    done = subprocess.run(["git", "-C", str(repo), "commit", "-m", "x", "--", "skills"], capture_output=True)
+    assert done.returncode and "[name]" in done.stderr.decode("utf-8")
