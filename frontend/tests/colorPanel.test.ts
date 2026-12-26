@@ -568,6 +568,21 @@ test('in motion the panel says what it leaves out, and a dropper waits for the s
   await page.until('window.asked.some(({ url }) => url.includes("/color/white"))')
 })
 
+test('a panel that closed gives the graphics card back', { skip }, async () => {
+  await page.open('')
+  await page.evaluate(`(() => {
+    window.cards = new Set()
+    const made = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (...asked) { const context = made.apply(this, asked); if (asked[0] === 'webgl2' && context) window.cards.add(context); return context }
+  })()`)
+  for (let time = 1; time <= 2; time++) {
+    await page.click(named('Abrir a cor do trecho 1'))
+    await page.until(`window.cards.size === ${time} && document.querySelector('.color-status').textContent === 'Prévia ao vivo'`)
+    await page.key('Escape')
+    await page.until(`!${panel} && [...window.cards].every(card => card.isContextLost())`)
+  }
+})
+
 test('a followed window says where the face was not seen, goes there, and comes back in one step', { skip }, async () => {
   await openPanel(masked({ id: 'j', type: 'ellipse', combine: 'add', values: { x: .3, feather: .3 } }))
   await page.until('document.querySelector(".color-window")')

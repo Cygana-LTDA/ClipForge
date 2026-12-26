@@ -245,6 +245,9 @@ export class ColorStage {
     if (this.picture) gl.deleteTexture(this.picture)
     if (this.small) { gl.deleteFramebuffer(this.small.buffer); gl.deleteTexture(this.small.texture) }
     for (const program of this.programs.values()) gl.deleteProgram(program)
+    // The browser keeps the canvas in the memory of the card for as long as it likes, and up to 16 of them. Only of one that left the page: React in
+    // development closes a stage and makes another on the same canvas, which has one context for life.
+    setTimeout(() => { if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext() })
   }
 
   private paint({ split, clipping }: StageView, width: number, height: number) {
