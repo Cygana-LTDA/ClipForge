@@ -311,6 +311,13 @@ def test_a_source_that_changes_what_is_converted_makes_the_base_again(tmp_path, 
     assert before == after                              # the receipts of the ads made before stay
 
 
+def test_a_technical_table_that_is_missing_stops_the_build_at_the_check(tmp_path, monkeypatch, color_program):
+    lut = {"id": "tecnica", "type": "lut", "options": {"table": "b" * 64, "role": "technical", "expects": "s-log3-cine", "produces": "bt709"}}
+    ed = ad(tmp_path, monkeypatch, grade(lut, LIGHT), tonemap="auto", matrix="", silent=True)
+    with pytest.raises(ValueError, match="b{8}"):
+        adcolor.check(ed)
+
+
 def test_without_dotnet_the_message_says_what_to_install(monkeypatch, tmp_path):
     monkeypatch.delenv(adcolor.PROGRAM_ENV)
     monkeypatch.setattr(adcolor, "PROGRAM_DIR", tmp_path)

@@ -482,7 +482,7 @@ def check(ed) -> None:
         raise ValueError("edit.json grade: " + " ".join(wrong))
     for note in said["notices"]:
         adlib.log(f"! cor: {note['message']}")
-    tables(plain, luts_folder(ed.path), "look")                # an imported table that is missing says so here
+    tables(plain, luts_folder(ed.path), "all")                 # an imported table that is missing says so here, the one that converts too
     used = {k.video_source for k in ed.takes} | {ly["source"] for k in ed.takes for ly in k.layers or []}
     # A page and a room are drawn by the build, in ordinary colour. A file that is not there has its own message, in the stage that reads it.
     recorded = [s for sid, s in ed.sources.items() if sid in used and s.kind in ("camera", "screen")]
