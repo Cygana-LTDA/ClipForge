@@ -1,4 +1,4 @@
-"""The quick level runs only the subject of the vertical ad that changed and who imports it (run_tests.AD_SUBJECTS).
+"""The quick level runs only the subject of the vertical ad that changed and who imports it (suite_map.AD_SUBJECTS).
 That is safe while the table follows the imports: this file reads them and fails when a subject starts to import another
 one that the table does not know."""
 import ast
@@ -50,7 +50,7 @@ def missing(found: set[tuple[str, str, str]]) -> list[str]:
 def test_the_rule_knows_every_subject_that_imports_another():
     found = edges()
     assert len(found) > 100, "the reader of imports stopped finding them"
-    assert missing(found) == [], "atualize AD_SUBJECTS no scripts/run_tests.py"
+    assert missing(found) == [], "atualize AD_SUBJECTS no scripts/suite_map.py"
 
 
 def test_an_import_the_rule_does_not_know_is_reported():

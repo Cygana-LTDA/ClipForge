@@ -67,6 +67,12 @@ SPAWNER = """
 """
 
 
+def own_rules(monkeypatch, *rules) -> None:
+    """The rules of --changed for the suites of this test (call it after changing run_tests.SUITES)."""
+    monkeypatch.setattr(run_tests.suite_map, "SUITES", run_tests.SUITES)
+    monkeypatch.setattr(run_tests.suite_map, "CHANGE_RULES", list(rules))
+
+
 def own_root(tmp_path: Path) -> None:
     """A test file of its own, outside the repository: without an ini, pytest would take a folder
     far above the temp one as its root and try to collect it."""
@@ -724,7 +730,7 @@ def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests
     files = run_tests.git_lines(run_tests.ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     _, unmapped = run_tests.plan_changed(files)
     lost = [f for f in unmapped if not run_tests.NO_SUITE.match(f)]
-    assert not lost, f"dê uma regra em CHANGE_RULES (ou NO_SUITE, se for só texto) a: {lost[:10]}"
+    assert not lost, f"dê uma regra em CHANGE_RULES, no scripts/suite_map.py (ou NO_SUITE, se for só texto) a: {lost[:10]}"
     # and the focused side of every rule points at a test that is there
     for _, suites in run_tests.CHANGE_RULES:
         for suite, args in suites.items():
@@ -807,7 +813,7 @@ def test_a_folder_means_what_changed_inside_it_and_a_wrong_path_is_refused(tmp_p
 
 
 def test_a_file_no_rule_knows_is_not_an_ok(sample, monkeypatch, capfd):
-    monkeypatch.setattr(run_tests, "CHANGE_RULES", [(r"mudou/", {"amostra": None})])
+    own_rules(monkeypatch, (r"mudou/", {"amostra": None}))
     monkeypatch.setattr(run_tests, "named_files", lambda paths: paths)
     monkeypatch.setattr(run_tests, "uncommitted", lambda: ["mudou/a.py", "de/outro.py"])
     assert run_tests.main(["--changed", "README.md"]) == 0
@@ -958,7 +964,7 @@ def test_the_quick_run_says_how_many_render_tests_it_left_out(tmp_path, monkeypa
     """)
     monkeypatch.setattr(run_tests, "SUITES", {"amostra": (run_tests.Step("pytest", str(case)),),
                                               "outra": (run_tests.Step("pytest", str(case)),)})
-    monkeypatch.setattr(run_tests, "CHANGE_RULES", [(r"mudou/", {"amostra": None})])
+    own_rules(monkeypatch, (r"mudou/", {"amostra": None}))
     monkeypatch.setattr(run_tests, "named_files", lambda paths: paths)
     monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
     assert run_tests.main(["--changed", "mudou/a.py"]) == 0
@@ -1638,7 +1644,7 @@ def test_anything_the_result_depends_on_makes_it_run_again(sample, monkeypatch):
     ran("amostra")
     ran("amostra", "--", "-q")
     ran("amostra", "--ram-mib", "3000")
-    monkeypatch.setattr(run_tests, "CHANGE_RULES", [("x", {"amostra": None})])
+    own_rules(monkeypatch, ("x", {"amostra": None}))
     monkeypatch.setattr(run_tests, "named_files", lambda paths: paths)
     ran("--changed", "x")
     sample.state = run_tests.TreeState("b", "d", "s")

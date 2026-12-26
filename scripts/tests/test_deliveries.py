@@ -15,7 +15,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import deliveries  # noqa: E402
 import run_tests  # noqa: E402
-from test_run_tests import _private_lock  # noqa: E402,F401
+from test_run_tests import _private_lock, own_rules  # noqa: E402,F401
 
 
 # --- who goes with whom -------------------------------------------------------------------------
@@ -79,7 +79,7 @@ def desk(tmp_path, monkeypatch):
         monkeypatch.setattr(function, "__defaults__", tuple(mine if d == run_tests.ROOT else d for d in function.__defaults__))
     monkeypatch.setattr(run_tests, "ROOT", mine)
     monkeypatch.setattr(run_tests, "SUITES", {"amostra": (run_tests.Step("npm", "test"),)})
-    monkeypatch.setattr(run_tests, "CHANGE_RULES", [(r".*\.txt$", {"amostra": None})])
+    own_rules(monkeypatch, (r".*\.txt$", {"amostra": None}))
     monkeypatch.setattr(run_tests, "tools_identity", lambda *_: {})
     # as run_tests.tree_state sees this folder, without its dozen Git processes
     monkeypatch.setattr(run_tests, "tree_state", lambda: run_tests.TreeState(
