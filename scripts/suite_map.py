@@ -109,7 +109,7 @@ SUITE_SECONDS = {
 
 SCHEDULER_FILTER = ["--filter", "FullyQualifiedName~MachineScheduler|FullyQualifiedName~JobMemoryTests"]
 SCHEDULER_TESTS = ["test_scheduler.py", "test_machine_scheduler.py", "test_job_memory.py"]
-SCHEDULER_USERS_AD = ["test_build_turns.py", "test_scene3d_mattes.py", "test_shared_cache.py", "test_render_flow.py"]
+SCHEDULER_USERS_AD = ["test_build_incremental.py", "test_build_turns.py", "test_scene3d_mattes.py", "test_shared_cache.py", "test_render_flow.py"]
 
 # The vertical ad by subject (verticalad/scripts/<subject>, verticalad/tests/<subject>): what a change there runs, the
 # subject itself and every one whose scripts or tests import it. None = the whole suite: everything builds on `comum`,
@@ -135,6 +135,11 @@ AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
 # What the cut-out of the person loads from the ad and the queue: PersonCutter.Files (SequencePerson.cs), without the worker's own.
 PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/(adlib|build_cache|capstyle|media_cache))\.py",
                 r"scheduler/((scheduler|jobqueue|job_memory|machine_usage|whisper_lock)\.py|job-resources\.json)")
+
+# {example of the Core: test of the screen that reads the same one}
+SCREEN_EXAMPLES = {"caption-contrast": "captionContrast", "color-curves": "sequenceColor", "source-framing": "sequenceFraming", "word-box": "sequenceWordBox"}
+# The tests of the ad that open the documents the Core refuses or accepts.
+AD_EXAMPLES = ["test_ad_color.py", "test_caption_face_checked.py", "test_caption_hide.py", "test_layers.py", "test_picture_takes.py", "test_redact.py"]
 
 # formats/formats.json and its copies in code: a change there has to prove that they still agree, and nothing else.
 # A module that starts to draw with the formats adds its own tests: the pixel art studio takes its canvas from here.
@@ -216,12 +221,27 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Core/Color/", {"vertical-ad": ["test_ad_color.py"]}),
     # the same filters of FFmpeg in C# and in Python, with one example
     (r"backend/(src/ClipForge\.Api/Services/Editing/Color/GradeGraph\.cs|tests/ClipForge\.Api\.Tests/Fixtures/color-filter\.json)$", {"vertical-ad": ["test_ad_color.py"]}),
-    (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/color-curves\.json$", {"frontend": ["tests/sequenceColor.test.ts"]}),
+    *((rf"backend/tests/ClipForge\.Core\.Tests/Fixtures/{example}\.json$", {"frontend": [f"tests/{test}.test.ts"]}) for example, test in SCREEN_EXAMPLES.items()),
     # the list of files of the cut-out of the person, which a test in Python compares with what person.py imports
     (r"backend/src/ClipForge\.Api/(Services/Editing/Color/SequencePerson\.cs|ClipForge\.Api\.csproj)$", {"worker": ["test_person_matting.py"]}),
     (rf"({'|'.join(PERSON_FILES)})$", {"worker": ["test_person_matting.py"]}),      # one more import there needs a place in the list
     (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts"]}),
-    (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/source-framing\.json$", {"frontend": ["tests/sequenceFraming.test.ts"]}),
+    # who reads or imports a file of another module (scripts/tests/test_map_reads.py finds them)
+    (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/vertical-ad/", {"vertical-ad": AD_EXAMPLES}),
+    (r"verticalad/scripts/legenda/capcontrast\.py$", {"core": ["--filter", "FullyQualifiedName~CaptionContrast"]}),
+    (r"animation/fixtures/curves/", {"pixelstudio": ["test_movimento.py"]}),
+    (r"animation/fixtures/transcripts/", {"api": ["--filter", "FullyQualifiedName~AnimationNarrationSource"]}),
+    (r"animation/src/brand/logos\.data\.ts$", {"pixelstudio": ["test_cygana.py::test_a_forma_guardada_e_a_oficial"]}),
+    (r"animation/src/lint/motion\.ts$", {"scene3d": ["test_flash.py"]}),
+    (r"animation/examples/assets/placeholder-check\.json$", {"frontend": ["tests/playerAssets.test.ts"]}),
+    (r"frontend/src/motion/canvas\.mjs$", {"vertical-ad": ["test_motion_carousel.py"]}),
+    (r"scene3d/(fixtures/library/library\.json|pilots/pixel-escritorio/|library/catalog\.py)", {"vertical-ad": ["test_scene3d_source.py"]}),
+    (r"scene3d/(person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
+    (r"library/index\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
+    (r"scheduler/scheduler\.py$", {"pixelstudio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),
+    (r"verticalad/scripts/comum/face\.py$", {"worker": ["test_reframing_follow.py"]}),
+    # a test that starts to read another module needs a rule here
+    (r"(?!scripts/).*\btests?/.*\.(py|cs|tsx?|mjs)$", {"scripts": ["test_map_reads.py"]}),
     # what the API copies beside its DLL (ClipForge.Api.csproj) and runs
     (r"(worker/reframing/detect|verticalad/scripts/comum/(face|adlib|capstyle))\.py$",
      {"api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
