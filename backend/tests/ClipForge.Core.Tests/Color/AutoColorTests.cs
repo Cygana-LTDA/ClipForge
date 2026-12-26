@@ -185,6 +185,76 @@ public sealed class AutoColorTests
         }
     }
 
+    /// <summary>A scene with an end that nobody marks: black clothes, or a bright window.</summary>
+    private static readonly Rgb[] withBlack = [new(.93, .93, .93), new(.6, .6, .6), new(.05, .05, .05), lightSkin, new(.4, .5, .3), new(.03, .03, .03), new(.55, .65, .8), new(.75, .75, .75)];
+    private static MatchProposal Marked(ShotFrame reference, ShotFrame shot, params ShotRectangle[] areas) =>
+        ColorMatch.Propose(Measure(reference), Measure(shot), [.. areas.Select((area, i) => new MatchRegion($"região {i}", Measure(reference, area), Measure(shot, area)))]);
+    private static ShotMeasure Made(ShotFrame shot, MatchProposal match) => Measure(Through(shot, match.Proposal.ToLayer("match")));
+    private static ShotFrame Through(ShotFrame shot, GradeLayer? layer)
+    {
+        var pixel = Compile(layer);
+        return shot with { Rgb = shot.Rgb.ToArray().Chunk(3).SelectMany(at => pixel(new(at[0] / 255d, at[1] / 255d, at[2] / 255d)).Clip() is var made
+            ? new[] { (byte)Math.Round(255 * made.R), (byte)Math.Round(255 * made.G), (byte)Math.Round(255 * made.B) } : []).ToArray() };
+    }
+
+    [Fact]
+    public void AnotherToneCurveIsMatchedWithoutGreyBlacks()
+    {
+        // As a converted HDR recording: lower whites, with the blacks where they were. Less contrast alone brings the marks closer and turns black into grey.
+        var (reference, shot) = (Scene(withBlack, ("exposure", -1.3), ("gamma", 1.3)), Scene(withBlack));
+        var match = Marked(reference, shot, white, grey, skin);
+        Assert.True(match.After < .3 * match.Before, JsonSerializer.Serialize(match));
+        Assert.InRange(Made(shot, match).Light.At(5), 0, Measure(reference).Light.At(5) + .025);
+        Assert.True(Difference(reference, shot, match.Proposal.ToLayer("match")) < .4 * Difference(reference, shot));
+        Assert.Contains(match.Proposal.Controls, control => control.Name == "gamma" && control.Reason.Contains("meios-tons"));
+        // Nothing was given up, so nothing is said and the confidence stays.
+        Assert.DoesNotContain(match.Proposal.Notes, note => note.Contains("parou antes"));
+        Assert.InRange(match.Proposal.Confidence, .85, 1);
+    }
+
+    [Fact]
+    public void WhatWouldSpoilTheBlacksIsLeftOutAndSaid()
+    {
+        // The recording lost its shadows: undoing its contrast would lift all of them to one grey.
+        var (reference, shot) = (Scene(withBlack), Scene(withBlack, ("contrast", 1.4)));
+        var (marked, whole) = (Marked(reference, shot, white, grey, skin), ColorMatch.Propose(Measure(reference), Measure(shot)));
+        foreach (var match in new[] { marked, whole })
+        {
+            Assert.InRange(Made(shot, match).Light.At(5), 0, Measure(reference).Light.At(5) + .025);
+            Assert.True(match.After < match.Before, JsonSerializer.Serialize(match));
+        }
+        // The marks would be closer with grey blacks, and that is said.
+        Assert.InRange(marked.Proposal.Confidence, .1, .6);
+        Assert.Contains(marked.Proposal.Notes, note => note.Contains("os pretos ficariam mais claros que os da referência") && note.Contains("parou antes"));
+    }
+
+    [Fact]
+    public void MarksDoNotCloseTheShadowsNorCutTheLights()
+    {
+        // Between the two marks the reference has more contrast, but its shadows are open.
+        Rgb[] deep = [.. withBlack.Select(colour => colour.G < .1 ? new Rgb(.2, .2, .2) : colour)];
+        Rgb[] flat = [new(.8, .8, .8), new(.66, .66, .66), .. deep[2..]];
+        var closed = Marked(Scene(deep), Scene(flat), white, grey);
+        Assert.True(Made(Scene(flat), closed).Light.At(5) > Measure(Scene(deep)).Light.At(5) - .025, JsonSerializer.Serialize(closed));
+
+        // The marks ask for more light than the brightest part of the shot can take.
+        Rgb[] dim = [new(.9, .9, .9), .. day[1..].Select(colour => new Rgb(.6 * colour.R, .6 * colour.G, .6 * colour.B))];
+        var bright = Marked(Scene([new(.85, .85, .85), .. day[1..]]), Scene(dim), grey, skin, leaves);
+        Assert.InRange(Made(Scene(dim), bright).Light.At(99), 0, .95);
+        Assert.Contains(bright.Proposal.Notes, note => note.Contains("as luzes estourariam mais que as da referência"));
+    }
+
+    [Fact]
+    public void TheDarkOfAnotherFramingDoesNotHoldTheLight()
+    {
+        // The reference shows black clothes that are not in the shot, whose darkest part is a wall one stop too dark.
+        Rgb[] close = [.. day.Reverse()];
+        var match = ColorMatch.Propose(Measure(Scene(withBlack)), Measure(Scene(close, ("exposure", -1))),
+            [new("parede", Measure(Scene(), grey), Measure(Scene(close, ("exposure", -1)), new(.75, 0, .125, 1)))]);
+        Assert.InRange(Value(match.Proposal, "exposure"), .9, 1.1);
+        Assert.DoesNotContain(match.Proposal.Notes, note => note.Contains("parou antes"));
+    }
+
     [Fact]
     public void ShotsThatAlreadyMatchGetNothing()
     {
