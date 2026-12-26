@@ -92,8 +92,11 @@ export async function openPage(entry: string, { width = 1366, height = 768 } = {
     await mouse('mouseReleased', x, y)
     await settle()
   }
-  const middle = (selector: string) => evaluate<{ x: number; y: number }>(`(() => { const all = ${selector}
-    all.scrollIntoView({ block: 'nearest' }); const { left, top, width, height } = all.getBoundingClientRect(); return { x: left + width / 2, y: top + height / 2 } })()`)
+  /** Where an element is, once it stops there: an answer that arrives puts lines above it, and the click would fall on what took its place. */
+  const middle = (selector: string) => evaluate<{ x: number; y: number }>(`new Promise((done, fail) => { let last = ''
+    const look = () => { try { const all = ${selector}
+      all.scrollIntoView({ block: 'nearest' }); const { left, top, width, height } = all.getBoundingClientRect(); const now = [left, top, width, height].join()
+      if (now === last) done({ x: left + width / 2, y: top + height / 2 }); else { last = now; requestAnimationFrame(look) } } catch (error) { fail(error) } }; look() })`)
   return {
     evaluate, settle, until, key, drag, middle,
     /** `element`: an expression of the page that gives an element. */
