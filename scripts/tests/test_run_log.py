@@ -165,12 +165,60 @@ def test_what_the_output_of_each_tool_proves(tmp_path, kind, target, output, cau
     assert (why["cause"], why.get("error")) == (cause, says) and bool(why.get("tests")) is (cause == "teste")
 
 
+# The outputs of 26/12/2026 at 19:20, in a folder without node_modules, shortened. cmd.exe wrote in the code page of the console.
+TSC = "> tsc -p tsconfig.json\n\n'tsc' não é reconhecido como um comando interno\nou externo, um programa operável ou um arquivo em lotes.\n".encode("cp850")
+PUPPETEER = "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'puppeteer-core' imported from C:\\x\\animation\\render\\lib\\browser.mjs\n✖ failing tests:\n  'test failed'\n".encode()
+D3 = PUPPETEER.replace(b"puppeteer-core", b"d3-geo")
+
+
+@pytest.mark.parametrize("kind, target, folder, output, said, missing", [
+    ("npm", "build", "animation", TSC, "", "o programa tsc"), ("npm", "lint", "frontend", TSC, "", "o programa tsc"),
+    ("node", "test/unit/*.test.mjs", "animation/render", PUPPETEER, "test failed", "o pacote puppeteer-core"),
+    ("node", "tests/**/*.test.ts", "frontend", D3, "test failed", "o pacote d3-geo")])
+def test_a_missing_package_is_told_by_name_with_the_way_out(tmp_path, kind, target, folder, output, said, missing):
+    def why() -> dict:
+        case = run_log.Case(tmp_path, tmp_path / "saida.txt")
+        case.output.write_bytes("começo\n".encode() + output)
+        case.failed = {"a.test.mjs::a": said} if said else {}
+        case.step_failed(kind, target, folder)
+        return case.why(1)
+    assert (why()["cause"], why()["error"]) == ("falta-pacote", f"falta {missing}: {folder} está sem node_modules. "
+                                                "Rode com --commit HEAD ou --changed --alone, que usam os da pasta principal")
+    (tmp_path / folder / "node_modules").mkdir(parents=True)
+    assert why()["error"] == f"falta {missing}"                         # then that is not the reason: only what is known
+
+
+def test_a_build_that_was_not_made_is_not_a_test_that_broke(tmp_path):
+    """library, 26/12/2026 at 19:22, as pytest wrote it."""
+    case = run_log.Case(tmp_path, failed={"library/tests/test_exporters.py::test_every_icon": "FileNotFoundError: [Errno 2] No such file or directory: "
+                                          "'C:\\\\x\\\\cor-entrada\\\\animation\\\\dist\\\\animation.manifest.json'"})
+    assert case.why(1)["cause"] == "falta-pacote" and case.why(1)["error"].startswith("falta animation/dist, que não é versionada: rode «npm run build»")
+    case.failed["outro"] = "assert 1 == 2"
+    assert case.why(1)["cause"] == "teste"
+
+
+def test_an_error_that_says_nothing_is_read_from_the_output_and_a_real_one_is_never_replaced(tmp_path):
+    case = run_log.Case(tmp_path, tmp_path / "saida.txt")
+    case.output.write_bytes(D3)
+    case.failed = {"a": "test failed", "b": "1 !== 2"}
+    assert case.why(1)["cause"] == "teste"
+    case.failed = {"a": "test failed"}
+    case.output.write_bytes("SyntaxError: Unexpected token\nfim".encode())
+    assert (case.why(1)["cause"], case.why(1)["error"]) == ("compilacao", "SyntaxError: Unexpected token")
+    case.output.write_bytes("adeus: operável\n".encode("cp850"))
+    assert (case.why(1)["cause"], case.why(1)["error"]) == ("nao-identificada", "adeus: operável")
+
+
 def test_an_older_line_only_tells_time_from_the_rest_and_a_cut_one_is_left_out(tmp_path):
     old = {"asked": 1.0, "suites": {"api": 7}}
-    (tmp_path / run_log.FILE).write_text("\n".join(json.dumps(line) for line in (
+    (tmp_path / run_log.OLD_FILE).write_text("\n".join(json.dumps(line) for line in (
         old, {**old, "suites": {"api": 1}}, {**old, "suites": {"api": 0}}, {**old, "suites": {"api": 0}, "nothingRan": ["api"]})) + '\n{"asked": 2, "su', encoding="utf-8")
     assert [line.get("cause") for line in run_log.read(tmp_path)] == ["tempo", "nao-identificada", None, "nada-rodou"]
     assert run_log.read(tmp_path, since=1.5) == []
+    before = (tmp_path / run_log.OLD_FILE).read_bytes()
+    run_log.Log(tmp_path, tmp_path, {"asked": 3.0, "what": "nova", "suites": {}}).end(0)
+    assert run_log.read(tmp_path)[-1]["what"] == "nova" and len(run_log.read(tmp_path)) == 5
+    assert (tmp_path / run_log.OLD_FILE).read_bytes() == before         # the older copies cut it: nothing of ours goes there
 
 
 def test_the_log_and_the_outputs_have_a_limit(tmp_path, monkeypatch):
@@ -182,7 +230,7 @@ def test_the_log_and_the_outputs_have_a_limit(tmp_path, monkeypatch):
         log.case("api").add("começo" + "." * 5000 + "fim")
         os.utime(log.cases["api"].output, (number, time.time() + number)) if number else None
         log.end(1, suites={"api": 1})
-    assert [line["asked"] for line in run_log.read(tmp_path)][-1] == 3.0 and (tmp_path / "rodadas.old.jsonl").exists()
+    assert [line["asked"] for line in run_log.read(tmp_path)][-1] == 3.0 and (tmp_path / "rodadas-2.old.jsonl").exists()
     left = sorted((tmp_path / run_log.OUTPUTS).iterdir())
     assert len(left) == 2 and all(1000 <= path.stat().st_size < 1100 for path in left)
     assert left[-1].read_text(encoding="utf-8").startswith("começo") and left[-1].read_text(encoding="utf-8").endswith("fim")
@@ -222,6 +270,46 @@ def branch(tmp_path_factory):
     git(repo, "commit", "-qam", "y")
     (repo / "t/test_b.py").write_text("def test_velho(): pass\n", encoding="utf-8")       # not even added
     return repo
+
+
+def test_a_branch_answers_against_the_one_it_was_born_from(tmp_path, monkeypatch):
+    """The branch of an agent, born from one of integration that is ahead of main."""
+    monkeypatch.delenv(changed_tests.BASE_ENV, raising=False)
+
+    def write(name: str, *more: str) -> str:
+        (tmp_path / "test_a.py").write_text("\n\n".join(f"def {test}():\n    pass\n" for test in (name, *more)), encoding="utf-8")
+        git(tmp_path, "add", ".")
+        git(tmp_path, "commit", "-qm", name)
+        return changed_tests._git(tmp_path, "rev-parse", "HEAD").strip()
+
+    def mine(*tests: str) -> list[bool | None]:
+        changed_tests.branch_base.cache_clear()
+        return [changed_tests.changed_here(Timed("test_a.py", test), tmp_path) for test in tests]
+    git(tmp_path, "init", "-q", "-b", "main")
+    write("test_main")
+    git(tmp_path, "checkout", "-qb", "antigo")
+    git(tmp_path, "checkout", "-qb", "integracao")
+    born = write("test_main", "test_pai")
+    git(tmp_path, "checkout", "-qb", "agente")
+    assert mine("test_main", "test_pai") == [False, False]              # born now, nothing of its own
+    last = write("test_main", "test_pai", "test_meu")
+    git(tmp_path, "branch", "irmao", "integracao")
+    assert mine("test_main", "test_pai", "test_meu") == [False, False, True]
+    git(tmp_path, "checkout", "-q", "integracao")                       # asked from another folder, by the commit
+    changed_tests.branch_base.cache_clear()
+    assert changed_tests.branch_base(tmp_path, last) == born
+    git(tmp_path, "merge", "-q", "agente")
+    git(tmp_path, "checkout", "-q", "agente")
+    assert mine("test_meu") == [False]                                  # delivered
+    write("test_main", "test_pai", "test_meu", "test_novo")
+    assert mine("test_meu", "test_novo") == [False, True]
+    git(tmp_path, "checkout", "-q", "main")
+    git(tmp_path, "branch", "-D", "antigo", "irmao", "integracao", "agente")
+    assert mine("test_main") == [False]                                 # main alone: only what is not committed is new
+    monkeypatch.setenv(changed_tests.BASE_ENV, born)                    # a copy, which only has main
+    changed_tests.branch_base.cache_clear()
+    assert changed_tests.branch_base(tmp_path) == born
+    changed_tests.branch_base.cache_clear()
 
 
 @pytest.mark.parametrize("group, name, changed", [

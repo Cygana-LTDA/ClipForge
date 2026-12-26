@@ -1,7 +1,8 @@
-"""Whether a test is new or was changed in this branch, against main: who answers for its time (time_limit.py), and in the run
+"""Whether a test is new or was changed in this branch, against the one it was born from: who answers for its time (time_limit.py), and in the run
 log (run_log.py) the difference between a test somebody is still writing and one that worked and broke."""
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from functools import lru_cache
@@ -15,10 +16,26 @@ def _git(root: Path, *args: str) -> str | None:
     return None if done.returncode else done.stdout.decode("utf-8", "replace")
 
 
+BASE_ENV = "CLIPFORGE_TEST_BRANCH_BASE"      # for a run in a copy (--commit, --alone), which has no branch besides main
+
+
 @lru_cache(maxsize=4)
-def branch_base(root: Path) -> str | None:
-    """Where this branch left main; None without a main or outside Git."""
-    return (_git(root, "merge-base", "main", "HEAD") or "").strip() or None
+def branch_base(root: Path, ref: str = "HEAD") -> str | None:
+    """Where this branch left the one it was born from: of all the local branches, the point nearest to `ref`. The branch of an
+    agent is born from one of integration, far ahead of main, and does not answer for what came with it; what it already
+    delivered there is not its own any more either. Two at the same distance left from the same point, or are as good.
+    None outside Git or without another branch."""
+    if known := os.environ.get(BASE_ENV):
+        return known
+    here = (_git(root, "symbolic-ref", "--quiet", "HEAD") or "").strip()
+    found = []
+    for line in (_git(root, "for-each-ref", f"--format=%(ahead-behind:{ref}) %(refname)", "refs/heads") or "").splitlines():
+        ahead, behind, name = line.split(" ", 2)
+        # the branch itself, also when it is asked for by its commit from another folder
+        if name != here and (ref == "HEAD" or (ahead, behind) != ("0", "0")):
+            found.append((int(behind), name != "refs/heads/main", name))
+    nearest = min(found)[2] if found else "main"            # an old Git has no ahead-behind
+    return (_git(root, "merge-base", nearest, ref) or "").strip() or None
 
 
 def file_of(test: Timed, root: Path) -> str | None:
@@ -61,7 +78,7 @@ def changed_here(test: Timed, root: Path) -> bool | None:
         return None
     before = _git(root, "show", f"{base}:{name}")
     if before is None:
-        return True                                     # main has no such file
+        return True                                     # there was no such file
     try:
         now = (root / name).read_text(encoding="utf-8-sig", errors="replace")
     except OSError:

@@ -2072,7 +2072,7 @@ REUSE_MAX_AGE_S = 24 * 60 * 60      # what the key cannot see (fonts, drivers, s
 # the code running, not the files of later
 RUNNER_SHA = hashlib.sha256(b"".join(Path(file).read_bytes() for file in (__file__, suite_map.__file__, suite_parts.__file__, time_limit.__file__))).hexdigest()
 # Variables that change at every run or shell and never what a test does. The RAM ceiling is in the key itself.
-NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, FIRST_ENV, DELIVERY_ENV, ORIGIN_ENV, "CLIPFORGE_TEST_DESELECTED", suite_parts.RECORD_ENV, scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
+NEUTRAL_ENV = {changed_tests.BASE_ENV, LOCK_DIR_ENV, HELD_ENV, RAM_ENV, FIRST_ENV, DELIVERY_ENV, ORIGIN_ENV, "CLIPFORGE_TEST_DESELECTED", suite_parts.RECORD_ENV, scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
                scheduler.LABEL_ENV, scheduler.CLASS_ENV, "CLIPFORGE_LOCK_OWNER"}
 ENV_PREFIXES = ("CLIPFORGE_", "PYTHON", "PYTEST_", "NODE_", "NPM_CONFIG_", "DOTNET_", "MSBUILD", "VSTEST", "NUGET_", "ASPNETCORE_")
 ENV_NAMES = {"CI", "TZ", "LANG", "LC_ALL", "CHROME_PATH"}
@@ -2342,7 +2342,9 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             step_args = ["--jobs", str(room.open)]
         # the seconds of each test, for the limit of the new ones. A reporter the caller asked for stays alone
         timed = step.kind in READ_TIMES and not any(a.startswith("--test-reporter") for a in step_args)
-        scratch = Path(tempfile.mkdtemp(prefix="run-tests-times-")) if timed else None
+        # not `with`: when the run is stopped in the middle, the object deletes its folder as it goes, or as Python ends
+        scratch_folder = tempfile.TemporaryDirectory(prefix="run-tests-times-", ignore_cleanup_errors=True) if timed else None
+        scratch = Path(scratch_folder.name) if timed else None
         times = scratch / "times.jsonl" if timed else None
         trx = (report or scratch / report_name(name, index, step)) if step.kind == "dotnet" else None
         cmd = command_for(step, step_args, python, report or trx, root, lane, times if step.kind == "node" else None)
@@ -2383,7 +2385,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             if not step_code:
                 step_code = limit_new_tests(name, step, step_args, took, python, ram_mib, env, root,
                                             lane, peaks, touched, mine)
-            shutil.rmtree(scratch, ignore_errors=True)
+            scratch_folder.cleanup()
         code = code or step_code
         if step_code not in (0, TOO_SLOW) and step.kind != "script":
             break                       # a failed build makes the next steps meaningless; test programs are independent
@@ -2429,7 +2431,7 @@ def tell_case(case: run_log.Case | None, step: Step, code: int, took: list[time_
         for file in files:
             case.not_loaded |= suite_parts.read_not_loaded(file)
     if code:
-        case.step_failed(step.kind, step.target)
+        case.step_failed(step.kind, step.target, step.cwd)
 
 
 def pytest_times(times: Path, env: dict[str, str]) -> dict[str, str]:
@@ -2938,6 +2940,7 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
             env = child_env(python)
             env.pop(DELIVERY_ENV, None)
             env[ORIGIN_ENV] = str(ROOT)
+            env[changed_tests.BASE_ENV] = changed_tests.branch_base(ROOT, options.commit or "HEAD") or ""
             if mine and not options.no_reuse and not options.measure and not options.report:
                 env[DELIVERY_ENV] = str(about)
             if (options.changed or options.full or {"library", "animation-e2e"} & set(options.suites)) \
@@ -3082,6 +3085,8 @@ def main(argv: list[str] | None = None) -> int:
     description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name if not (origin := os.environ.get(ORIGIN_ENV, '')) else f'{Path(origin).name}, em cópia'})"
     env = child_env(python_for_env)
     first = env.pop(FIRST_ENV, "") == "1"       # of this run, not of the ones its tests start
+    for name in (ORIGIN_ENV, changed_tests.BASE_ENV):
+        env.pop(name, None)
     if first:
         description = f"{FIRST_LABEL} {description}"
     about = env.pop(DELIVERY_ENV, "")

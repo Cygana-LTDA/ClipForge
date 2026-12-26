@@ -3,10 +3,10 @@
     python scripts/run_log.py                    the runs of the last 24 h that did not end clean, and how many of each cause
     python scripts/run_log.py --hours 6 --json   every run of the period, one JSON per line, for another program
 
-From Python: `run_log.read(folder, since)`. scripts/run_tests.py writes it, in <its folder>/rodadas.jsonl
+From Python: `run_log.read(folder, since)`. scripts/run_tests.py writes it, in <its folder>/rodadas-2.jsonl
 (docs/index.html#registro-das-rodadas). The cause comes only from what the run left behind; without proof it is UNKNOWN.
 
-Every field after `reused` is new and optional: older copies of the runner write lines without them, and read none.
+Older copies of the runner write OLD_FILE, without a cause, and cut it at 1 MB: it is only read.
 """
 from __future__ import annotations
 
@@ -25,7 +25,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scheduler"))
 import jobqueue as jq  # noqa: E402
 
-FILE = "rodadas.jsonl"
+FILE = "rodadas-2.jsonl"
+# Stop reading it when no worktree has a runner from before 26/12/2026 (`git grep RUNS_LOG_BYTES <branch> -- scripts/run_tests.py` finds
+# nothing in any local branch) and its last line is older than what anybody still asks about.
+OLD_FILE = "rodadas.jsonl"
 FILE_BYTES = 10_000_000         # and the one before it: two weeks at least, at the 600 runs of 26/12/2026 (0.6 MB a day)
 OUTPUTS, OPEN = "saidas", "abertas"
 OUTPUT_BYTES = 3_000_000        # of one suite: the beginning and, above all, the end
@@ -34,9 +37,9 @@ TESTS, ERROR_CHARS = 10, 200    # kept of each suite
 _NUMBER = itertools.count(1)
 RECENT_BYTES = 2_000_000        # how far back a run looks for the failure that it did not repeat
 
-TEST, SLOW, BUILD, MEMORY, TIMEOUT, STOPPED, NOTHING, NO_RULE, RUNNER, UNKNOWN = (
-    "teste", "tempo", "compilacao", "memoria", "prazo", "cancelado", "nada-rodou", "sem-regra", "rodador", "nao-identificada")
-CAUSES = {TEST: "teste reprovou", SLOW: "passou, mas acima do limite de tempo", BUILD: "não compilou ou não carregou",
+TEST, SLOW, BUILD, MISSING, MEMORY, TIMEOUT, STOPPED, NOTHING, NO_RULE, RUNNER, UNKNOWN = (
+    "teste", "tempo", "compilacao", "falta-pacote", "memoria", "prazo", "cancelado", "nada-rodou", "sem-regra", "rodador", "nao-identificada")
+CAUSES = {TEST: "teste reprovou", SLOW: "passou, mas acima do limite de tempo", BUILD: "não compilou ou não carregou", MISSING: "falta um pacote ou programa",
           MEMORY: "faltou memória", TIMEOUT: "prazo estourado ou travou", STOPPED: "cancelado antes do fim",
           NOTHING: "nenhum teste rodou", NO_RULE: "arquivo que nenhuma regra conhece", RUNNER: "erro do próprio rodador", UNKNOWN: "causa não identificada"}
 
@@ -44,6 +47,12 @@ _TIMED_OUT = re.compile(r"TimeoutExpired|TimeoutError|TimeoutException|timed out
 _NO_MEMORY = re.compile(r"MemoryError|OutOfMemory|out of memory|std::bad_alloc|Cannot allocate memory", re.I)
 _BUILD = re.compile(r"\berror (?:CS|MSB|NETSDK|NU|TS)\d+\b.*")
 _NOT_LOADED = re.compile(r"SyntaxError.*|ERR_MODULE_NOT_FOUND.*|Cannot find module.*")
+# what Node and the shells say of a package or a command that is not installed
+_NO_PACKAGE = re.compile(r"Cannot find package '([^']+)'")
+_NO_COMMAND = re.compile(r"^'([^']+)' (?:não é reconhecido como um comando|is not recognized as an internal)|\b([\w.-]+): (?:command )?not found$", re.M)
+# the build of the animation is not versioned, and tests of other suites read it
+_NOT_BUILT = re.compile(r"(?:No such file|ENOENT|FileNotFound|DirectoryNotFound|Could not find).*animation[\\/]+dist\b", re.I | re.S)
+_SAYS_NOTHING = re.compile(r"test failed|test code failure|", re.I)      # what Node says of a file that died before its first test
 _SAID_FAILED = re.compile(r"^.*\bFALH(?:A|OU)\b.*$", re.M)         # the programs of kind `script`
 
 
@@ -65,6 +74,16 @@ def first_line(text: str, root: Path) -> str:
     return line if len(line) <= ERROR_CHARS else line[:ERROR_CHARS - 1] + "…"
 
 
+def decoded(data: bytes) -> str:
+    """The output of a suite, a line at a time: ours is UTF-8 and cmd.exe writes in the code page of the console."""
+    def line(raw: bytes) -> str:
+        for encoding in ("utf-8", "oem" if os.name == "nt" else "cp850"):
+            with suppress(UnicodeDecodeError):
+                return raw.decode(encoding)
+        return raw.decode("utf-8", "replace")
+    return "\n".join(map(line, data.replace(b"\r\n", b"\n").split(b"\n")))
+
+
 @dataclass
 class Case:
     """What one suite of a run left behind."""
@@ -79,6 +98,7 @@ class Case:
     ceiling: bool = False               # the RAM ceiling refused an allocation
     nothing: bool = False               # a focused run chose no test
     stopped: bool = False
+    folder: str = "."                   # where the step that failed ran, from the root
     broken: str = ""                    # what went wrong in the runner itself
     tree: str = ""
 
@@ -89,7 +109,7 @@ class Case:
 
     def text(self) -> str:
         try:
-            return self.output.read_text(encoding="utf-8", errors="replace") if self.output else ""
+            return decoded(self.output.read_bytes()) if self.output else ""
         except OSError:
             return ""
 
@@ -101,12 +121,23 @@ class Case:
             elif not test.skipped:
                 self.passed.add(test.test)
 
-    def step_failed(self, kind: str, target: str) -> None:
+    def missing(self, output: str) -> str:
+        """The package or the command that is not installed, by the output, and what to do; empty when it says no such thing."""
+        found = _NO_PACKAGE.search(output) or _NO_COMMAND.search(output)
+        if not found:
+            return ""
+        what = f"falta o {'pacote' if found.re is _NO_PACKAGE else 'programa'} {next(filter(None, found.groups()))}"
+        if self.folder != "." and not (self.root / self.folder / "node_modules").is_dir():
+            what += f": {self.folder} está sem node_modules. Rode com --commit HEAD ou --changed --alone, que usam os da pasta principal"
+        return what
+
+    def step_failed(self, kind: str, target: str, folder: str = ".") -> None:
         """A step ended badly: what its output proves, besides the tests that said they failed."""
+        self.folder = folder
         text = "" if self.failed else self.text()
         if kind == "npm" and target == "build" or kind == "dotnet" and _BUILD.search(text):
             self.build = True
-        elif kind == "npm":                                     # a check, like the lint
+        elif kind == "npm" and not self.missing(text):          # a check, like the lint
             self.failed[f"npm run {target}"] = last_line(text)
         elif kind == "script":
             for line in _SAID_FAILED.findall(text):
@@ -118,10 +149,16 @@ class Case:
             return None
         errors, output = [*self.failed.values(), *self.not_loaded.values()], self.text()
         named, error = self.failed, ""
+        errors = [text for text in errors if not _SAYS_NOTHING.fullmatch(text.strip())]
         if self.stopped:
             cause = STOPPED
         elif self.broken:
             cause, error = RUNNER, self.broken
+        elif not errors and (missing := self.missing(output)):
+            cause, error = MISSING, missing
+        elif errors and all(map(_NOT_BUILT.search, errors)):
+            cause = MISSING
+            error = "falta animation/dist, que não é versionada: rode «npm run build» em animation, ou com --commit HEAD ou --changed --alone"
         elif self.build:
             found = _BUILD.search(output)
             cause, error = BUILD, found[0] if found else last_line(output)
@@ -130,6 +167,9 @@ class Case:
             error = next(filter(_NO_MEMORY.search, errors), "") or "o teto de RAM da rodada recusou uma alocação" * self.ceiling
         elif self.not_loaded or errors and all(map(_NOT_LOADED.search, errors)):
             cause, named = BUILD, self.not_loaded or self.failed
+        elif self.failed and not errors:                        # the output is all there is to know
+            found = _NOT_LOADED.search(output)
+            cause, error = (BUILD, found[0]) if found else (UNKNOWN, last_line(output))
         elif self.failed:
             cause = TIMEOUT if all(map(_TIMED_OUT.search, errors)) else TEST
         elif self.slow:
@@ -261,6 +301,7 @@ class Log:
         """Write the line. `cause`: of the run itself, when it is not of a suite. `changed(test)`: whether this branch made or
         changed a test that failed."""
         self.line.update(line)
+        self.line["ended"] = self.line.get("ended") or round(time.time(), 1)         # read() puts them in this order
         why = {}
         for suite, case in self.cases.items():
             if found := case.why(self.line["suites"].get(suite, 0)):
@@ -325,10 +366,12 @@ def _lines(path: Path, last_bytes: int | None = None) -> list[dict]:
 
 
 def read(folder: Path, since: float = 0.0) -> list[dict]:
-    """The runs asked for since then, the oldest first, as they were written, plus:
+    """The runs asked for since then, in the order they ended, as they were written, plus:
     - `cause` in every one that did not end clean: a line of an older runner only tells SLOW from the others, so UNKNOWN;
     - `wentAway` in each `why` whose failure a later run did not repeat over the same tree (the id of that run)."""
-    runs = [line for name in (f"{Path(FILE).stem}.old.jsonl", FILE) for line in _lines(folder / name) if line.get("asked", 0) >= since]
+    names = [name for file in (OLD_FILE, FILE) for name in (f"{Path(file).stem}.old.jsonl", file)]
+    runs = [line for name in names for line in _lines(folder / name) if line.get("asked", 0) >= since]
+    runs.sort(key=lambda line: line.get("ended") or line.get("asked", 0))
     known = {line["id"]: line for line in runs if "id" in line}
     for line in runs:
         codes = [code for code in line.get("suites", {}).values() if code]
