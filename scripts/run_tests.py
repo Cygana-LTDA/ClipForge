@@ -184,8 +184,8 @@ RENDER_SUITE_RULES: list[tuple[str, tuple[str, ...]]] = [
 RENDER_TRAIT = '[Trait("Category", "Render")]'
 NOT_RENDER_DOTNET = "Category!=Render"
 DESELECTED_ENV = "CLIPFORGE_TEST_DESELECTED"
-SCHEDULER_FILTER = ["--filter", "FullyQualifiedName~MachineScheduler"]
-SCHEDULER_TESTS = ["test_scheduler.py", "test_machine_scheduler.py"]
+SCHEDULER_FILTER = ["--filter", "FullyQualifiedName~MachineScheduler|FullyQualifiedName~JobMemoryTests"]
+SCHEDULER_TESTS = ["test_scheduler.py", "test_machine_scheduler.py", "test_job_memory.py"]
 SCHEDULER_USERS_AD = ["test_build_turns.py", "test_scene3d_mattes.py", "test_shared_cache.py", "test_render_flow.py"]
 
 # The vertical ad by subject (verticalad/scripts/<subject>, verticalad/tests/<subject>): what a change there runs, the
@@ -276,7 +276,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # contracts shared by Python and C#: both sides, even in the quick level
     (r"scheduler/((scheduler|jobqueue|job_memory)\.py|job-resources\.json|tests/fixtures/)",
      {"api": SCHEDULER_FILTER}),
-    (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/(Machine)?Scheduler)",
+    (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/((Machine)?Scheduler|JobMemory))",
      {"scheduler": SCHEDULER_TESTS}),
     (r"verticalad/(scripts/comum/adlib\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
      {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
@@ -501,13 +501,13 @@ class Split:
 
 SPLITS = {
     "animation-golden": Split(4, 300, 8),     # by itself: tests/golden/run.ts --jobs
-    "vertical-ad": Split(3, 1250, 8, ceiling_mib=4096, together=(
+    "vertical-ad": Split(3, 1250, 9, ceiling_mib=4096, together=(
         ("verticalad/tests/montagem/test_build_blocks.py", "verticalad/tests/montagem/test_build_plan.py"),)),
-    "api": Split(4, 1000, 13, ceiling_mib=3072, by_method=("SequenceReviewTests",)),
+    "api": Split(4, 700, 13, ceiling_mib=3072, by_method=("SequenceReviewTests",)),
     # test_sons.py stays one file: its two musics composed whole take most of the memory and never run side by side
-    "pixelstudio": Split(3, 600, 11, ceiling_mib=4096),
-    "scripts": Split(3, 150, 9, ceiling_mib=2048),
-    "scene3d": Split(3, 500, 12, ceiling_mib=3072),
+    "pixelstudio": Split(3, 550, 8, ceiling_mib=4096),
+    "scripts": Split(3, 100, 5, ceiling_mib=2048),
+    "scene3d": Split(3, 400, 11, ceiling_mib=3072),
 }
 PARTS_FOLDER = "artifacts/test-runs/partes"         # the log of each part, until the next run of the suite in the same lane
 # Parts for each slot, and the shortest part of pytest worth a process of its own, in seconds of test. With one per slot,
@@ -1509,9 +1509,10 @@ def request_peaks(suite: str, args: list[str], quick: bool, parts: int = 1) -> l
 
 
 def declared_peaks(suite: str, args: list[str], quick: bool, parts: int = 1) -> list[float]:
-    """request_peaks and, when a .NET run has something to compile, the compiler, which may take more than the tests."""
+    """request_peaks or, when a .NET run has something to compile, the larger of them and of the compiler. Alone in the list:
+    one more measure would push the oldest out of the last 5, and it may be the largest."""
     peaks = request_peaks(suite, args, quick, parts)
-    return [*peaks, DOTNET_BUILD_MIB[suite]] if peaks and compiles(suite, QUICK) else peaks
+    return [max(*peaks, DOTNET_BUILD_MIB[suite])] if peaks and compiles(suite, QUICK) else peaks
 
 
 def keep_peak(suite: str, args: list[str], quick: bool, ram_mib: float, whole: bool, compiled: bool = False, parts: int = 1) -> None:
