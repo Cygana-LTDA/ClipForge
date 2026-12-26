@@ -4,9 +4,13 @@ import { propose, reasonOf } from './sequenceColorApi'
 import { autoBody, basisOf, foundOn, matchBody, skinBody } from './sequenceColorAuto'
 import type { ColorProposal, Found, Marks, Pair, Region, Shot, Subject, Task } from './sequenceColorAuto'
 import type { Grade } from './sequenceColor'
+import type { Away } from './sequenceColorAway'
+import type { MarkSource } from './ColorMarker'
 
 /** A place to be marked on the picture of a segment. */
-export type MarkPane = { segmentId: string; title: string; region?: Region }
+export type MarkPane = { segmentId: string; title: string; region?: Region
+  /** Where the picture comes from, when the segment is not of this sequence. */
+  source?: MarkSource }
 /** What the marker asks for: one picture, or the two of a pair. */
 export type Marking = {
   title: string; about: string; panes: MarkPane[]
@@ -28,6 +32,8 @@ export function useColorAuto({ path, revisionId, segmentId, order, gradeOf }: {
   const [targets, setTargets] = useState<string[]>([])
   const [marks, setMarks] = useState<Record<string, Marks>>({})
   const [reference, setReferenceId] = useState('')
+  // Set only when the reference is of another project; `reference` is then the id that it has there.
+  const [away, setAwayShot] = useState<Away | null>(null)
   const [pairs, setPairs] = useState<Record<string, Pair[]>>({})
   const [marking, setMarking] = useState<Marking | null>(null)
   const [run, setRun] = useState<{ done: number; total: number; id: string; since: number } | null>(null)
@@ -41,7 +47,7 @@ export function useColorAuto({ path, revisionId, segmentId, order, gradeOf }: {
   const shotOf = (id: string): Shot => ({ segmentId: id, grade: gradeOf(id) })
   const others = order.filter(id => id !== segmentId)
   // The segment of reference cannot be made equal to itself.
-  const chosen = task === 'skin' ? [segmentId!] : order.filter(id => targets.includes(id) && (task !== 'match' || id !== reference))
+  const chosen = task === 'skin' ? [segmentId!] : order.filter(id => targets.includes(id) && (task !== 'match' || away || id !== reference))
 
   function cancel() {
     running.current?.abort()
@@ -55,13 +61,18 @@ export function useColorAuto({ path, revisionId, segmentId, order, gradeOf }: {
     setTargets([segmentId!])
     // Nobody knows which one is right but the person, who may choose another. With two, there is only one.
     const first = next === 'match' && others.length === 1 ? others[0] : ''
-    if (first !== reference) { setReferenceId(first); setPairs({}) }
+    if (first !== reference || away) { setReferenceId(first); setAwayShot(null); setPairs({}) }
   }
   function close() { clear(); setMarking(null); setTask(null) }
   function setReference(id: string) {
     setReferenceId(id)
+    setAwayShot(null)
     setPairs({})
     setError('')
+  }
+  function setAway(shot: Away | null) {
+    setReference(shot?.segmentId ?? '')
+    setAwayShot(shot)
   }
 
   async function measure(grades: (id: string) => Shot = shotOf) {
@@ -71,12 +82,13 @@ export function useColorAuto({ path, revisionId, segmentId, order, gradeOf }: {
     running.current = controller
     const since = Date.now()
     const made: Found[] = []
-    const from = task === 'match' || (task === 'skin' && reference && marks[reference]?.skin) ? grades(reference) : undefined
+    // Of a shot of another project the screen has no colour to send, and none that can change under the proposal.
+    const from = away ? undefined : task === 'match' || (task === 'skin' && reference && marks[reference]?.skin) ? grades(reference) : undefined
     try {
       for (const [done, id] of chosen.entries()) {
         setRun({ done, total: chosen.length, id, since })
         const shot = grades(id)
-        const body = task === 'auto' ? autoBody(shot, marks[id]) : task === 'match' ? matchBody(from!, shot, pairs[id] ?? [])
+        const body = task === 'auto' ? autoBody(shot, marks[id]) : task === 'match' ? matchBody(away ?? from!, shot, pairs[id] ?? [])
           : skinBody(shot, marks[id] ?? {}, from && { ...from, skin: marks[reference].skin! })
         let answer: ColorProposal
         try { answer = await propose(path, revisionId, task, body, controller.signal) } catch (reason) {
@@ -96,7 +108,7 @@ export function useColorAuto({ path, revisionId, segmentId, order, gradeOf }: {
   const stale = ({ answer, basis, reference: from }: Found) => basisOf(gradeOf(answer.segmentId)) !== basis || (from !== '' && basisOf(gradeOf(reference)) !== from)
   const ready = found.filter(item => item.grade && !stale(item) && !refused.includes(item.answer.segmentId))
   return {
-    task, open, close, targets: chosen, setTargets, marks, setMarks, reference, setReference, pairs, setPairs, marking, setMarking,
+    path, task, open, close, targets: chosen, setTargets, marks, setMarks, reference, setReference, away, setAway, pairs, setPairs, marking, setMarking,
     run, cancel, measure, found, back: clear, looking: found.find(({ answer }) => answer.segmentId === looking), look: setLooking, stale,
     /** What «Aceitar» will accept. */
     ready, refused, setRefused, error,
