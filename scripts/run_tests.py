@@ -2342,7 +2342,9 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             step_args = ["--jobs", str(room.open)]
         # the seconds of each test, for the limit of the new ones. A reporter the caller asked for stays alone
         timed = step.kind in READ_TIMES and not any(a.startswith("--test-reporter") for a in step_args)
-        scratch = Path(tempfile.mkdtemp(prefix="run-tests-times-")) if timed else None
+        # not `with`: when the run is stopped in the middle, the object deletes its folder as it goes, or as Python ends
+        scratch_folder = tempfile.TemporaryDirectory(prefix="run-tests-times-", ignore_cleanup_errors=True) if timed else None
+        scratch = Path(scratch_folder.name) if timed else None
         times = scratch / "times.jsonl" if timed else None
         trx = (report or scratch / report_name(name, index, step)) if step.kind == "dotnet" else None
         cmd = command_for(step, step_args, python, report or trx, root, lane, times if step.kind == "node" else None)
@@ -2383,7 +2385,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             if not step_code:
                 step_code = limit_new_tests(name, step, step_args, took, python, ram_mib, env, root,
                                             lane, peaks, touched, mine)
-            shutil.rmtree(scratch, ignore_errors=True)
+            scratch_folder.cleanup()
         code = code or step_code
         if step_code not in (0, TOO_SLOW) and step.kind != "script":
             break                       # a failed build makes the next steps meaningless; test programs are independent

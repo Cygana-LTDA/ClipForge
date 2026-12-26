@@ -33,7 +33,8 @@ public sealed class ValidationTests
     [Fact]
     public void Paths_cannot_escape_storage_root()
     {
-        var root = Path.Combine(Path.GetTempPath(), "clipforge-root-" + Guid.NewGuid());
+        using var folder = new TempFolder("clipforge-root-");
+        var root = Path.Combine(folder.Path, "data");
         var paths = new AppPaths(root);
         Assert.Throws<InvalidOperationException>(() => paths.SafeUnderRoot(Path.Combine(root, "..", "outside.mp4")));
     }
@@ -89,8 +90,12 @@ public sealed class ValidationTests
     public void Video_and_external_urls_are_not_channel_urls(string url) => Assert.False(YoutubeChannelDiscoveryService.IsSupportedChannelUrl(url));
 }
 
-public sealed class YoutubeDownloadTests
+public sealed class YoutubeDownloadTests : IDisposable
 {
+    private readonly TempFolder folder = new("clipforge-service-");
+
+    public void Dispose() => folder.Dispose();
+
     [Theory]
     [InlineData("https://www.instagram.com/reel/Df28ijgS5Zy/?dmpr=tracking", MediaProviders.Instagram)]
     [InlineData("https://instagram.com/studio/p/Example_123/", MediaProviders.Instagram)]
@@ -489,9 +494,9 @@ public sealed class YoutubeDownloadTests
         finally { Directory.Delete(folder, true); }
     }
 
-    private static YoutubeDownloadService CreateService(IExternalProcessRunner runner, Dictionary<string, string?>? overrides = null)
+    private YoutubeDownloadService CreateService(IExternalProcessRunner runner, Dictionary<string, string?>? overrides = null)
     {
-        var root = Path.Combine(Path.GetTempPath(), "clipforge-service-" + Guid.NewGuid(), "data");
+        var root = Path.Combine(folder.Path, Guid.NewGuid().ToString(), "data");
         var settings = new Dictionary<string, string?>
         {
             ["Youtube:Executable"] = "python",
@@ -505,8 +510,12 @@ public sealed class YoutubeDownloadTests
     }
 }
 
-public sealed class ChannelDiscoveryTests
+public sealed class ChannelDiscoveryTests : IDisposable
 {
+    private readonly TempFolder folder = new("clipforge-discovery-service-");
+
+    public void Dispose() => folder.Dispose();
+
     [Fact]
     public async Task Discovery_ordering_works_after_sqlite_materialization()
     {
@@ -620,9 +629,9 @@ public sealed class ChannelDiscoveryTests
         finally { SqliteConnection.ClearAllPools(); if (File.Exists(file)) File.Delete(file); }
     }
 
-    private static YoutubeChannelDiscoveryService CreateDiscoveryService(IExternalProcessRunner runner)
+    private YoutubeChannelDiscoveryService CreateDiscoveryService(IExternalProcessRunner runner)
     {
-        var root = Path.Combine(Path.GetTempPath(), "clipforge-discovery-service-" + Guid.NewGuid(), "data");
+        var root = Path.Combine(folder.Path, Guid.NewGuid().ToString(), "data");
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Youtube:Executable"] = "python",

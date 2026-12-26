@@ -739,8 +739,7 @@ internal sealed class VerticalAdSandbox : IAsyncDisposable
             await app.DisposeAsync();
         }
         SqliteConnection.ClearAllPools();
-        foreach (var folder in new[] { root, outside })
-            try { folder.Delete(recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        foreach (var folder in new[] { root, outside }) TempFolder.Delete(folder.FullName);
     }
 
     private sealed class UnexpectedProcessRunner : IExternalProcessRunner
