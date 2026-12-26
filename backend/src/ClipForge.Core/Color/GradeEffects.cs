@@ -49,8 +49,7 @@ public static class GradeEffects
         return new(colours with { Layers = [.. colours.Layers.Take(at)] }, colours with { Layers = [.. colours.Layers.Skip(at)] });
     }
 
-    private static bool Corrects(GradeLayer layer) => layer.Type == "adjust" || GradeStages.IsConversion(layer) ||
-        GradeStages.IsLut(layer) && layer.Options?.GetValueOrDefault("role") == LutLayer.Technical;
+    private static bool Corrects(GradeLayer layer) => layer.Type == "adjust" || GradeStages.IsConversion(layer) || GradeStages.IsTechnical(layer);
 
     /// <exception cref="ArgumentException">With the reason in Portuguese. Nothing is corrected.</exception>
     internal static void Validate(GradeDocument grade)
@@ -59,9 +58,9 @@ public static class GradeEffects
         Check(grade.Grain, GradeGrain.Parameters, "Grão");
         if (!Halates(grade)) return;
         var (before, after) = Split(grade);
-        // The base is the picture from before the corrections, and the light was not spread over it.
-        if (before.Layers.Any(layer => Grading.On(layer) && !GradeStages.IsConversion(layer)) &&
-            after.Layers.FirstOrDefault(layer => Grading.On(layer) && layer.Input == GradeBlend.Base) is { } reader)
+        // The base is the picture from before the corrections, and the light was not spread over it. A technical table after the light makes a base that has it.
+        if (before.Layers.Skip(GradeStages.Base(before.Layers)).Any(Grading.On) &&
+            after.Layers.Where(Grading.On).TakeWhile(layer => !GradeStages.Converts(layer)).FirstOrDefault(layer => layer.Input == GradeBlend.Base) is { } reader)
             throw new ArgumentException($"Cor, camada {reader.Id}: com o halo ligado, input base não funciona depois de uma correção, porque a imagem de base não tem o halo. Use input previous ou desligue o halo.");
     }
 

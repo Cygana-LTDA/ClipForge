@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Serialization;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Core.Color;
@@ -19,7 +20,9 @@ public sealed record GradeCurveSpec(double MinX, double MaxX, double MinY, doubl
 public sealed record GradeGridSpec(int Rows, int Columns, double Default, double Min, double Max, string Unit);
 
 /// <param name="Choices">The accepted words; null when the type checks the text by itself in <see cref="GradeLayerType.Validate"/>.</param>
-public sealed record GradeOptionSpec(IReadOnlyList<string>? Choices = null);
+/// <param name="Default">What an absent option means, so that writing it down is the same picture (<see cref="Grading.Signature"/>). Null when it has to be written or when its
+/// absence says something of its own.</param>
+public sealed record GradeOptionSpec(IReadOnlyList<string>? Choices = null, [property: JsonIgnore] string? Default = null);
 
 /// <param name="MathVersion">The version the document asks for: a type whose formula changed answers to each one.</param>
 /// <param name="Asset">Something kept outside the document, by the identity written in it, such as an imported table. Core never opens files.</param>
@@ -56,8 +59,10 @@ public abstract class GradeLayerType
 
     /// <summary>Null when the curve is absent or changes nothing.</summary>
     protected GradeCurve? Curve(GradeLayer layer, string name) =>
-        layer.Curves?.GetValueOrDefault(name) is { } points && Curves[name] is var spec && points.Any(point => point.Y != (spec.Neutral ?? point.X))
-            ? new GradeCurve(points, spec) : null;
+        layer.Curves?.GetValueOrDefault(name) is { } points && Curves[name] is var spec && Bends(points, spec) ? new GradeCurve(points, spec) : null;
+
+    /// <summary>False when every point of the curve is where nothing changes.</summary>
+    internal static bool Bends(GradePoint[] points, GradeCurveSpec spec) => points.Any(point => point.Y != (spec.Neutral ?? point.X));
 
     private static class ReadOnlyDictionary<T>
     {

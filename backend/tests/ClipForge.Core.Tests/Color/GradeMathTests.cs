@@ -32,8 +32,8 @@ public sealed class GradeMathTests
         // Each control and curve appears in a reference, so that a new one without it is noticed.
         var type = GradeLayerTypes.Default.Single(known => known.Name == "adjust");
         var used = cases.SelectMany(reference => (reference.Layer.Values?.Keys ?? []).Concat(reference.Layer.Curves?.Keys ?? [])).ToHashSet();
-        string[] sameFormula = ["tint", "liftGreen", "liftBlue", "gamma", "gammaRed", "gammaGreen", "gammaBlue", "gainRed", "gainBlue", "offsetRed", "offsetGreen",
-            "green", "blue", "lumaSaturation", "saturationSaturation"];
+        // What a channel does alone is in TheControlOfAChannelMovesOnlyThatChannel.
+        string[] sameFormula = ["tint", "liftGreen", "liftBlue", "gammaRed", "gammaGreen", "gammaBlue", "gainRed", "gainBlue", "offsetRed", "offsetGreen", "green", "blue"];
         Assert.Empty(type.Parameters.Keys.Concat(type.Curves.Keys).Except(used).Except(sameFormula));
     }
 
@@ -161,6 +161,25 @@ public sealed class GradeMathTests
         Assert.True(Levels(turned, both) < 1e-6);
     }
 
+    /// <summary>The control of a channel does to it what the general one does to the three, and leaves the other two.</summary>
+    [Theory]
+    [InlineData("lift", .1)]
+    [InlineData("gamma", 1.3)]
+    [InlineData("gain", 1.2)]
+    [InlineData("offset", .1)]
+    [InlineData("curve", 0)]
+    public void TheControlOfAChannelMovesOnlyThatChannel(string name, double value)
+    {
+        var colour = new Rgb(.3, .5, .7);
+        GradePixel Of(string channel) => Grading.Compile(name == "curve" ? Adjust(curves: $$"""{"{{(channel == "" ? "master" : channel.ToLowerInvariant())}}":[{"x":0,"y":0.1},{"x":1,"y":0.8}]}""")
+            : Adjust(FormattableString.Invariant($$"""{"{{name}}{{channel}}":{{value}}}""")));
+        var all = Of("")(colour);
+        Assert.True(all.R != colour.R && all.G != colour.G && all.B != colour.B);
+        Assert.Equal(colour with { R = all.R }, Of("Red")(colour));
+        Assert.Equal(colour with { G = all.G }, Of("Green")(colour));
+        Assert.Equal(colour with { B = all.B }, Of("Blue")(colour));
+    }
+
     [Fact]
     public void ColourKeepsItsHueUnderALumaCurveAndLiftedBlackComesAsGrey()
     {
@@ -191,6 +210,31 @@ public sealed class GradeMathTests
         Assert.All(pushed.Zip(pushed.Skip(1)), pair => Assert.True(pair.Second > pair.First));
 
         static double Chroma(Rgb colour) => GradeSpaces.ToOklab(GradeSpaces.Decode(colour)) is var lab ? Math.Sqrt(lab.A * lab.A + lab.B * lab.B) : 0;
+    }
+
+    /// <summary>A colour that another hue or more light still leaves on the screen is not taken out of it by the saturation that comes with them.</summary>
+    [Theory]
+    [InlineData("hueHue", 60)]
+    [InlineData("hueHue", -30)]
+    [InlineData("hueHue", 10)]
+    [InlineData("hueLuma", 1.3)]
+    [InlineData("hueLuma", .7)]
+    public void SaturationStopsAtTheLimitOfWhereTheColourArrives(string curve, double y)
+    {
+        var points = FormattableString.Invariant($$"""{"{{curve}}":[{"x":30,"y":{{y}}}]}""");
+        var (alone, more, slightly) = (Grading.Compile(Adjust(curves: points)), Grading.Compile(Adjust("""{"saturation":2}""", points)), Grading.Compile(Adjust("""{"saturation":1.0001}""", points)));
+        var kept = 0;
+        Assert.All(Cube(17), colour =>
+        {
+            var turned = alone(colour);
+            // It starts from the colour without it, also where that one is already out.
+            Assert.True(Levels(turned, slightly(colour)) < .1, $"{colour}");
+            if (Levels(turned, turned.Clip()) > .01) return;
+            kept++;
+            var vivid = more(colour);
+            Assert.True(Levels(vivid, vivid.Clip()) < 3, $"{colour} {vivid}");
+        });
+        Assert.InRange(kept, 1000, 4913);
     }
 
     [Fact]

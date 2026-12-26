@@ -145,6 +145,35 @@ public sealed class GradeDocumentTests
         Assert.Equal("7a077428e94b903472ad80ec859d15f6311ecd3a93d1bf5535dd6151bea0ed7e", signature);
     }
 
+    /// <summary>What is written exactly as its absence means is the same picture, and must not be drawn and kept twice.</summary>
+    [Fact]
+    public void ACurveAMeshAndAnOptionAtRestAreNotInTheSignature()
+    {
+        var adjust = Layer(""","values":{"exposure":1}""");
+        Same(adjust, adjust with { Curves = new Dictionary<string, GradePoint[]> { ["master"] = [new(0, 0), new(1, 1)], ["hueSaturation"] = [new(30, 1)], ["hueHue"] = [new(30, 0)] } });
+        Dictionary<string, string> log = new() { ["profile"] = "v-log" };
+        Same(new("a", "log", Options: log), new("a", "log", Options: new Dictionary<string, string>(log) { ["levels"] = "full" }));
+        Same(new("a", "sepia"), new("a", "sepia", Options: new Dictionary<string, string> { ["style"] = "soft" }));
+        double[][] Mesh(double value) => [.. Enumerable.Range(0, 5).Select(_ => Enumerable.Repeat(value, 12).ToArray())];
+        var warped = new GradeLayer("a", "color-warper", Grids: new Dictionary<string, double[][]> { ["hue"] = Mesh(5) });
+        Same(warped, warped with { Grids = new Dictionary<string, double[][]> { ["hue"] = Mesh(5), ["saturation"] = Mesh(1) } });
+
+        // What draws something else, or has no default, still counts.
+        string[] others = [.. new GradeLayer[] { new("a", "log", Options: log), new("a", "log", Options: new Dictionary<string, string>(log) { ["levels"] = "video" }), new("a", "sepia"),
+            new("a", "sepia", Options: new Dictionary<string, string> { ["style"] = "classic" }), new("a", "hdr", Options: new Dictionary<string, string> { ["transfer"] = "hlg" }),
+            new("a", "hdr", Options: new Dictionary<string, string> { ["transfer"] = "pq" }), warped, warped with { Grids = new Dictionary<string, double[][]> { ["hue"] = Mesh(6) } },
+            adjust, adjust with { Curves = new Dictionary<string, GradePoint[]> { ["master"] = [new(0, 0), new(1, .9)] } } }.Select(Signed)];
+        Assert.Equal(others.Length, others.Distinct().Count());
+        Assert.DoesNotContain("default", JsonSerializer.SerializeToElement(Grading.Capabilities(), Web).GetProperty("types").GetProperty("sepia").GetProperty("options").GetRawText());
+
+        static void Same(GradeLayer one, GradeLayer other) => Assert.Equal(Signed(one), Signed(other));
+        static string Signed(GradeLayer layer)
+        {
+            Grading.Validate(One(layer));
+            return Grading.Signature(One(layer));
+        }
+    }
+
     [Fact]
     public void TheGradeOfASegmentIsCheckedOnTheClockOfItsKeysAndExcludesTheOldThree()
     {

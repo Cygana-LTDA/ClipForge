@@ -62,7 +62,7 @@ public static class GradeStages
     /// The tables of a valid grade, in order, each with its number of points. Normally one. An imported table is a stage of its own unless measuring shows that it
     /// folds into the others. An animated grade is not measured frame by frame: there every imported table stays apart, so that the number of
     /// stages never changes in the middle of the video, and so does a conversion that stands still, whose 129 points would be made again on every frame.
-    /// What a layer with <c>input: base</c> reads has to enter its own table: from the first layer after the conversions to the last one that reads it, nothing is divided.
+    /// What a layer with <c>input: base</c> reads has to enter its own table: from the first layer after a conversion to the last one that reads that base, nothing is divided.
     /// </summary>
     /// <remarks>Between two stages the values are cut to 0–1, which is all a table covers. When a later layer would bring back what went past these ends,
     /// everything after the conversions stays in one table.</remarks>
@@ -79,9 +79,12 @@ public static class GradeStages
         if (whole) return [new(grade, Size(grade)) { Made = made }];
 
         var first = acting.TakeWhile(IsConversion).Count();
-        var last = Array.FindLastIndex(acting, layer => layer.Input == GradeBlend.Base);
-        // Without an imported table inside, what reads the base is never divided anyway.
-        var stages = Divide(grade, acting, animated ? Still : _ => false, first, last > first && acting[first..(last + 1)].Any(IsLut) ? last : -1, find, ct);
+        // Two bases never cross: the first ends where a technical table makes the other.
+        var readers = Enumerable.Range(0, acting.Length).Where(index => acting[index].Input == GradeBlend.Base)
+            .GroupBy(index => Base(acting[..index]), (from, them) => (From: from, To: them.Last()))
+            // Without an imported table inside, what reads the base is never divided anyway.
+            .Where(range => range.To > range.From && acting[range.From..(range.To + 1)].Any(IsLut)).ToArray();
+        var stages = Divide(grade, acting, animated ? Still : _ => false, readers, find, ct);
         if (stages.Count == 1 || !acting.Skip(first).Any(IsLut)) return stages;
         var context = CubeLut.Context(find);
         var clocks = animated ? Clocks(grade) : [0];
@@ -89,7 +92,7 @@ public static class GradeStages
         {
             var parts = stages.Select(stage => Grading.Compile(Grading.At(stage.Part, clock), context)).ToArray();
             return Compare(Grading.Compile(Grading.At(grade, clock), context), colour => parts.Aggregate(colour, (now, part) => part(now.Clip())), ct).Fits;
-        }) ? stages : Divide(grade, acting, animated ? Still : _ => false, first, acting.Length - 1, find, ct);
+        }) ? stages : Divide(grade, acting, animated ? Still : _ => false, [(first, acting.Length - 1)], find, ct);
     }
 
     /// <summary>Up to five moments of an animated grade, from its first key to its last: the ones that a measure of the whole of it looks at.</summary>
@@ -102,8 +105,8 @@ public static class GradeStages
     }
 
     /// <param name="alone">The conversions that take a table of their own.</param>
-    /// <param name="last">The layers from <paramref name="first"/> to this one share a table. Negative when each may have its own.</param>
-    private static List<GradeStage> Divide(GradeDocument grade, GradeLayer[] acting, Func<GradeLayer, bool> alone, int first, int last,
+    /// <param name="ranges">The layers from the first to the last of each share a table. Outside of them each may have its own.</param>
+    private static List<GradeStage> Divide(GradeDocument grade, GradeLayer[] acting, Func<GradeLayer, bool> alone, (int From, int To)[] ranges,
         Func<string, CubeLut?> find, CancellationToken ct)
     {
         var stages = new List<GradeStage>();
@@ -118,11 +121,11 @@ public static class GradeStages
         for (var index = 0; index < acting.Length; index++)
         {
             var layer = acting[index];
-            var inside = index >= first && index <= last;
+            var inside = ranges.Any(range => index >= range.From && index <= range.To);
             // Right after the conversions, the picture that enters the table is the base.
-            if (inside && index == first || !inside && IsLut(layer)) Close();
+            if (ranges.Any(range => index == range.From) || !inside && IsLut(layer)) Close();
             together.Add(layer);
-            if (inside && index == last || !inside && (IsLut(layer) || alone(layer))) Close();
+            if (ranges.Any(range => index == range.To) || !inside && (IsLut(layer) || alone(layer))) Close();
         }
         Close();
         return stages;
@@ -152,4 +155,15 @@ public static class GradeStages
 
     internal static bool IsConversion(GradeLayer layer) => layer.Type is "hdr" or "log";
     internal static bool IsLut(GradeLayer layer) => layer.Type == "lut";
+    /// <summary>An imported table that converts the recording. It may stand anywhere in the list, but like the formulas it takes the whole picture.</summary>
+    internal static bool IsTechnical(GradeLayer layer) => IsLut(layer) && layer.Options?.GetValueOrDefault("role") == LutLayer.Technical;
+    internal static bool Converts(GradeLayer layer, GradeLayerTypes? types = null) => IsTechnical(layer) || (types ?? GradeLayerTypes.Default).TryGet(layer.Type, out var type) && type.First;
+
+    /// <summary>How many of these layers make the picture that <c>input: base</c> reads in a layer right after them: up to the last one that converts the recording. A
+    /// picture in Log or in HDR is no original to go back to, so a technical table gives a new base, with what was corrected before it.</summary>
+    internal static int Base(IReadOnlyList<GradeLayer> before, GradeLayerTypes? types = null)
+    {
+        for (var index = before.Count; index > 0; index--) if (Grading.On(before[index - 1]) && Converts(before[index - 1], types)) return index;
+        return 0;
+    }
 }

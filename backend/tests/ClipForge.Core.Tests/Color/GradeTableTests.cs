@@ -88,6 +88,20 @@ public sealed class GradeTableTests
         Assert.Equal(-.15, table.Values.Span[0], 1e-5);
     }
 
+    /// <summary>Sixteen layers at the limits, all valid, multiply each other. An infinite number in the table would spoil the colours around it.</summary>
+    [Fact]
+    public void AsManyStrongLayersAsTheContractTakesNeverLeaveTheNumbersOfATable()
+    {
+        var strong = Adjust("""{"exposure":4,"contrast":2,"gain":2,"gamma":0.5,"saturation":2}""").Layers[0];
+        var grade = new GradeDocument(1, 1, [.. Enumerable.Range(0, Grading.MaxLayers).Select(i => strong with { Id = $"l{i}" })]);
+        Grading.Validate(grade);
+        Assert.All(GradeTable.Bake(grade, 9).Values.ToArray(), value => Assert.True(float.IsFinite(value)));
+        // What went far past white still comes back.
+        GradeLayer Light(string id, double stops) => new(id, "adjust", Values: new Dictionary<string, double> { ["exposure"] = stops });
+        var back = Grading.Compile(new(1, 1, [.. Enumerable.Range(0, 16).Select(i => Light($"l{i}", i < 8 ? 4 : -4))]));
+        Assert.True(Levels(new(.7, .4, .2), back(new(.7, .4, .2))) < 1e-6);
+    }
+
     [Fact]
     public void TheSameGradeGivesTheSameBytesWithAnyNumberOfThreads()
     {

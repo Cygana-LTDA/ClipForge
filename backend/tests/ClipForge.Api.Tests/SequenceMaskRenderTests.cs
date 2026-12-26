@@ -86,6 +86,9 @@ public sealed partial class SequenceGradeRenderTests
 
     public static TheoryData<string> Joined => new(Together.Keys);
     private static readonly GradeLayer Swing = new("luz", "adjust", Keys: new Dictionary<string, FinishKey[]> { ["exposure"] = [new(0, -.6), new(4, .6)] });
+    /// <summary>A technical table that swaps red and blue: a base from before it would show at once.</summary>
+    private static readonly CubeLut Swap = CubeLut.Read("LUT_3D_SIZE 2\n0 0 0\n0 0 1\n0 1 0\n0 1 1\n1 0 0\n1 0 1\n1 1 0\n1 1 1\n"u8.ToArray());
+    private static readonly GradeLayer Technical = new("tecnica", "lut", Options: new Dictionary<string, string> { ["table"] = Swap.Sha256, ["role"] = "technical", ["expects"] = "bt709" });
     /// <summary>Every way a mask lives with the rest of a grade.</summary>
     private static readonly Dictionary<string, GradeDocument> Together = new()
     {
@@ -122,23 +125,36 @@ public sealed partial class SequenceGradeRenderTests
 
     [Theory]
     [MemberData(nameof(Joined))]
-    public async Task AMaskedLayerLivesWithTheRestOfTheGradeAsTheCoreSays(string name)
+    public Task AMaskedLayerLivesWithTheRestOfTheGradeAsTheCoreSays(string name) => AsTheCoreSays(Together[name]);
+
+    /// <summary>The base after a technical table, which is a step of its own before the mask, and one after it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task TheBaseOfATechnicalTableIsTheOneOfTheCore(bool before)
+    {
+        GradeLayer Dim(double stops) => new("meio", "adjust", Values: new Dictionary<string, double> { ["exposure"] = stops });
+        return AsTheCoreSays(before
+            ? List(Light(-.2), Technical, Dim(-.5), Lift(new([Person()]), .6, input: "base"), new GradeLayer("fim", "adjust", Input: "base", Strength: .4, Values: new Dictionary<string, double> { ["exposure"] = 1 }))
+            : List(Lift(new([Top()])), Technical, Dim(-.5), new GradeLayer("fim", "adjust", Mask: new([Person()]), Input: "base", Values: new Dictionary<string, double> { ["saturation"] = .5 })));
+    }
+
+    private async Task AsTheCoreSays(GradeDocument grade)
     {
         var plain = await PrepareAsync();
         kept = Path.Combine(root, "tabelas");
-        var grade = Together[name];
         Grading.Validate(grade);
         // Every render is a screen of 1080 by 1920: what stands still does not need many of them.
         var frames = Grading.IsAnimated(grade) ? 5 : 2;
         var document = Document(Cut(First, 0, frames, 0, grade));
-        var video = await DrawAsync(document, frames);
+        var (video, context) = (await DrawAsync(document, frames, luts: Swap), CubeLut.Context(_ => Swap));
         foreach (var frame in Grading.IsAnimated(grade) ? new[] { 0, 2, 4 } : [1])
             Assert.InRange(Off(video, frame, patch => GradeSteps.Compile(Grading.At(grade, frame), part => part.Type == GradeMasks.Person == OnPerson(patch) && part.Type == GradeMasks.Person ? 1
-                : part.Type != GradeMasks.Person && OnWindow(patch) ? 1 : 0)(Clip(Read(Patch(plain, frame, patch), Hd)))), 0, 2);
+                : part.Type != GradeMasks.Person && OnWindow(patch) ? 1 : 0, context)(Clip(Read(Patch(plain, frame, patch), Hd)))), 0, 2);
         // The same request gives the same bytes, and a piece that opens in the middle gives the same frames.
-        Same(video, await DrawAsync(document, frames));
+        Same(video, await DrawAsync(document, frames, luts: Swap));
         var (half, end) = (frames / 2, frames / 2 * 2);
-        Same(video[(half * Frame)..(end * Frame)], await DrawAsync(document, end, from: half));
+        Same(video[(half * Frame)..(end * Frame)], await DrawAsync(document, end, from: half, luts: Swap));
     }
 
     /// <summary>Hard edges of colour, which the way to RGB and back changes by tens of levels.</summary>

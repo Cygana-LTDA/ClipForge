@@ -13,6 +13,8 @@ public sealed class CubeLut
 {
     /// <summary>A table of 129 with nine digits a number still fits.</summary>
     public const int MaxBytes = 80 * 1024 * 1024;
+    /// <summary>Some programs write a whole path there. Past this it is not a title, and it would stay in memory with the table.</summary>
+    public const int MaxTitle = 1000;
     /// <summary>The specification allows 256, more than the picture can show and the table can hold.</summary>
     public const int Max3D = GradeTable.MaxSize, Max1D = 65_536;
     /// <summary>The limit of the specification for a number.</summary>
@@ -123,14 +125,17 @@ public sealed class CubeLut
             if (text[0] is (>= (byte)'A' and <= (byte)'Z') or (>= (byte)'a' and <= (byte)'z') or (byte)'_' && !IsWordNumber(text))
             {
                 var space = text.IndexOfAny((byte)' ', (byte)'\t');
-                var word = Text(space < 0 ? text : text[..space]);
+                // Cut before it is a text: it goes into the messages, and a line without spaces may have the size of the file.
+                var written = space < 0 ? text : text[..space];
+                var word = Short(written);
                 var rest = space < 0 ? default : text[(space + 1)..].Trim(" \t"u8);
                 if (filled > 0) throw Wrong(line, $"{word} aparece depois do começo da tabela");
                 if (!seen.Add(word)) throw Wrong(line, $"{word} aparece duas vezes");
                 switch (word)
                 {
                     case "TITLE":
-                        title = Encoding.UTF8.GetString(rest).Trim('"');
+                        // A letter has up to four bytes: longer than that, not even the text is made.
+                        if (rest.Length > 4 * MaxTitle + 2 || (title = Text(rest).Trim('"')).Length > MaxTitle) throw Wrong(line, $"TITLE tem mais de {MaxTitle} letras. Encurte ou apague essa linha do arquivo");
                         break;
                     case "LUT_1D_SIZE" or "LUT_3D_SIZE":
                         if (size > 0) throw Wrong(line, "o arquivo junta uma tabela 1D e uma 3D, o que este programa não lê");
@@ -153,7 +158,7 @@ public sealed class CubeLut
                         if (Numbers(rest, numbers, line) != 2) throw Wrong(line, $"{word} precisa de dois números");
                         domain = (new(numbers[0], numbers[0], numbers[0]), new(numbers[1], numbers[1], numbers[1]));
                         break;
-                    default: throw Wrong(line, $"palavra desconhecida ({(word.Length > 40 ? word[..40] + "…" : word)})");
+                    default: throw Wrong(line, $"palavra desconhecida ({word})");
                 }
                 continue;
             }
@@ -190,13 +195,14 @@ public sealed class CubeLut
             if (count == numbers.Length) return count + 1;
             // Never by the language of the machine: in Portuguese a point separates thousands.
             if (!double.TryParse(one, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent, CultureInfo.InvariantCulture, out var number))
-                throw Wrong(line, $"não é um número: {(one.Length > 40 ? Text(one[..40]) + "…" : Text(one))}");
-            if (!double.IsFinite(number) || Math.Abs(number) > Largest) throw Wrong(line, $"número sem valor ou grande demais ({(one.Length > 40 ? Text(one[..40]) + "…" : Text(one))})");
+                throw Wrong(line, $"não é um número: {Short(one)}");
+            if (!double.IsFinite(number) || Math.Abs(number) > Largest) throw Wrong(line, $"número sem valor ou grande demais ({Short(one)})");
             numbers[count++] = number;
         }
         return count;
     }
 
     private static string Text(ReadOnlySpan<byte> bytes) => Encoding.UTF8.GetString(bytes);
+    private static string Short(ReadOnlySpan<byte> bytes) => bytes.Length > 40 ? Text(bytes[..40]) + "…" : Text(bytes);
     private static ArgumentException Wrong(int line, string reason) => new($"LUT, linha {line}: {reason}.");
 }

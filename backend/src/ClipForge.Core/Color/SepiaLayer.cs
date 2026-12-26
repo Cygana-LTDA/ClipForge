@@ -19,7 +19,7 @@ internal sealed class SepiaLayer : GradeLayerType
     });
 
     /// <summary>The first word is what an absent option means.</summary>
-    public override IReadOnlyDictionary<string, GradeOptionSpec> Options { get; } = new Dictionary<string, GradeOptionSpec> { ["style"] = new([Soft, Classic]) }.AsReadOnly();
+    public override IReadOnlyDictionary<string, GradeOptionSpec> Options { get; } = new Dictionary<string, GradeOptionSpec> { ["style"] = new([Soft, Classic], Soft) }.AsReadOnly();
 
     public override void Validate(GradeLayer layer)
     {
