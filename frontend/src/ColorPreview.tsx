@@ -352,7 +352,16 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
     } else void prepare()
   }
 
+  /** Where the dropper was pointed before the still picture of this frame arrived: until then the hand holds the one of another, as after the video played. */
+  const pointed = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    const at = dropping ? pointed.current : null
+    if (at && shown !== picture) return
+    pointed.current = null
+    if (at) void drop(at)
+  })
   async function drop(at: { x: number; y: number }) {
+    if (shown !== picture) { pointed.current = at; return }
     let image: ImageBitmap | OffscreenCanvas | null = bitmap.current
     // The colour of the sequence receives the picture that the one of the segment left, and the point is read from there.
     if (editing === 'sequence' && grade !== null && image) image = await underSequence(image.width, image.height)
@@ -382,6 +391,10 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
   const joined = useMemo(() => grade !== null && placedLayers(JSON.parse(grade) as Grade).some(isOn), [grade])
   // The border of a mask is only near the one of the video where the browser mixes the layers by itself.
   const near = joined && !fromServer
+  const names = missing.map(name => ({ halation: 'o halo', grain: 'o grão' })[name]).join(' nem ')
+  // A video cannot wait for the server to draw each frame.
+  const moving = [crowded ? 'a imagem não acompanha a cor, porque são muitas camadas com máscara para a placa de vídeo' : '', names && `a prévia não mostra ${names}`,
+    hidden.length ? `${hidden.map(name => `«${name}»`).join(' e ')} não ${hidden.length === 1 ? 'aparece: a máscara dela muda' : 'aparecem: a máscara delas muda'} a cada quadro` : ''].filter(Boolean)
   const finishing = wantsVideo && (missing.length > 0 || near) && !playing && !dropping
 
   const slider = timeline ?? { length, at: frame, onGo: onFrame }
@@ -410,9 +423,9 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
       </>}
       <p className="color-status" role="status" data-long={Boolean(plain) || (!playing && (crowded || indirect !== null)) || undefined}>{status}</p>
       {(missing.length > 0 || near) && !dropping && !playing && <div className="color-missing">
-        <p>{finishing ? 'Este é o quadro como sai no vídeo, com o recorte. Textos e gráficos são os da última versão gravada.' : missing.length === 0 ? 'A borda da máscara é aproximada nesta prévia.' : `Esta prévia não mostra ${missing.map(name => ({ halation: 'o halo', grain: 'o grão' })[name]).join(' nem ')}.`}</p>
+        <p>{finishing ? 'Este é o quadro como sai no vídeo, com o recorte. Textos e gráficos são os da última versão gravada.' : missing.length === 0 ? 'A borda da máscara é aproximada nesta prévia.' : `Esta prévia não mostra ${names}.`}</p>
         <button type="button" className="mini-button" aria-pressed={wantsVideo} onClick={() => { setPlaying(false); setWantsVideo(!wantsVideo) }}>{finishing ? 'Voltar à prévia ao vivo' : 'Ver como sai no vídeo'}</button></div>}
-      {!dropping && hidden.length > 0 && playing && <p className="color-missing">Em movimento, {hidden.map(name => `«${name}»`).join(' e ')} não {hidden.length === 1 ? 'aparece: a máscara dela muda' : 'aparecem: a máscara delas muda'} a cada quadro. Pause para ver.</p>}
+      {moving.length > 0 && playing && <p className="color-missing">Em movimento, {moving.join('; ')}. Pause para ver.</p>}
       {!dropping && layerWithPerson && !finishing && <p className="color-missing">«{layerTitle(layerWithPerson)}» ainda não aparece: falta recortar a pessoa.</p>}
     </div>
     <div className="color-stage">

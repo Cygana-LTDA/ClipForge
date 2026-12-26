@@ -551,6 +551,23 @@ test('a dropper that was given up changes nothing when its answer arrives', { sk
   assert.deepEqual((await savedMask()).parts, [{ id: 'faixa-de-cor', type: 'range' }])
 })
 
+test('in motion the panel says what it leaves out, and a dropper waits for the still picture', { skip }, async () => {
+  await openPanel({ ...adjust, halation: { enabled: true } }, '&video')
+  await page.until('document.querySelector(".color-missing")')
+  await page.click(button('Ver em movimento'))
+  await page.until(`${button('Pausar')} && document.querySelector('.color-time output').textContent.startsWith('30 ')`)
+  assert.match(await page.evaluate<string>('document.querySelector(".color-missing")?.textContent ?? ""'), /Em movimento, .* não mostra o halo/)
+  await page.click(button('Conta-gotas do branco'))
+  await page.until('window.endPicture && document.querySelector(".color-picture[data-dropping] .drag-handle")')
+  // What is in the hand is still the picture of before it played.
+  const asked = () => page.evaluate<number>('window.asked.filter(({ url }) => url.includes("/color/white")).length')
+  await page.click(button('Usar o ponto marcado'))
+  await page.settle()
+  assert.equal(await asked(), 0)
+  await page.evaluate('window.endPicture()')
+  await page.until('window.asked.some(({ url }) => url.includes("/color/white"))')
+})
+
 test('a followed window says where the face was not seen, goes there, and comes back in one step', { skip }, async () => {
   await openPanel(masked({ id: 'j', type: 'ellipse', combine: 'add', values: { x: .3, feather: .3 } }))
   await page.until('document.querySelector(".color-window")')

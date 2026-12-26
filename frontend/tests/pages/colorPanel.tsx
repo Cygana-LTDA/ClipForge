@@ -40,11 +40,18 @@ const document_ = {
     ...(id === 'a' && chosen && { videoFinish: { settings: { grade: chosen }, offset: 0 } }) })) },
 } as unknown as SequenceDocument
 
-declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number; endSave?: (problem: string) => void; worked?: boolean; endPick?: () => void } }
+declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number; endSave?: (problem: string) => void; worked?: boolean; endPick?: () => void; endPicture?: () => void } }
 window.asked = []
 window.saved = []
 window.questions = 0
 window.stopped = 0
+// With `?video` a segment plays without a file: a frame of the screen is a frame of the video, and the next still picture waits for the test.
+if (query.has('video')) {
+  HTMLMediaElement.prototype.play = async () => {}
+  HTMLVideoElement.prototype.requestVideoFrameCallback = done => requestAnimationFrame(at => done(at, { mediaTime: 1 } as VideoFrameCallbackMetadata))
+  HTMLVideoElement.prototype.cancelVideoFrameCallback = id => cancelAnimationFrame(id)
+  for (const [side, size] of [['videoWidth', 64], ['videoHeight', 36]] as const) Object.defineProperty(HTMLVideoElement.prototype, side, { value: size })
+}
 window.confirm = () => { window.questions++; return query.has('yes') }
 const table = new Float32Array(24).map((_, index) => (Math.floor(index / 3) >> index % 3) & 1)
 const picture = (() => { const canvas = document.createElement('canvas'); [canvas.width, canvas.height] = [64, 36]; canvas.getContext('2d')!.fillRect(0, 0, 9, 9); return new Promise<Blob>(done => canvas.toBlob(blob => done(blob!))) })()
@@ -101,6 +108,7 @@ window.fetch = async (url, init) => {
   if (/\/reviews\/[^/]+$/.test(path)) return Response.json({ id: path.split('/').at(-1), status: window.worked ? 'completed' : 'running', progress: 40 })
   if (path.endsWith('mask-follow/artifact')) return Response.json({ startFrame: 0, endFrame: 90, observations: 30, seen: 25, cuts: [], ...(query.has('noface') ? { reason: 'more-than-one' }
     : { part: { id: 'rosto', type: 'ellipse', values: { feather: .06 }, keys: { x: [0, 60].map(frame => ({ frame, value: .3 + frame / 200, curve: 'linear' })) }, unseen: [{ startFrame: 20, endFrame: 32, reason: 'person-lost' }] } }) })
+  if (query.has('video') && path.includes('/color/frame?frame=30')) await new Promise<void>(done => { window.endPicture = done })
   if (path.includes('/color/frame')) return new Response(await picture)
   if (path.includes('/color/source')) return Response.json({ source: { transfer: query.has('log') ? null : 'bt709' }, layers: query.has('log') ? [logLayer('s-log3')] : [], logLayers: ['s-log3', 'v-log'].map(logLayer),
     hint: query.has('log') ? { type: 'log', certain: false, reason: 'A câmera é Sony.', profiles: ['s-log3'] } : null })
