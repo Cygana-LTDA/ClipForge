@@ -77,7 +77,8 @@ public sealed class GradeTableTests
     private static double Ninetynine(GradeTable table, GradePixel exact, Func<Rgb> next, int colours)
     {
         // Clipped here as the picture clips: after the interpolation.
-        return Enumerable.Range(0, colours).Select(_ => next()).Select(colour => Levels(table.Sample(colour).Clip(), exact(colour).Clip())).Order().ElementAt(colours * 99 / 100);
+        // The colours are drawn in order, so they are always the same, and compared on every processor.
+        return Enumerable.Range(0, colours).Select(_ => next()).ToArray().AsParallel().Select(colour => Levels(table.Sample(colour).Clip(), exact(colour).Clip())).Order().ElementAt(colours * 99 / 100);
     }
 
     [Fact]
