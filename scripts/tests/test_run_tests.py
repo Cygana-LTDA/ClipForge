@@ -807,6 +807,13 @@ def test_a_folder_means_what_changed_inside_it_and_a_wrong_path_is_refused(tmp_p
     (repo / "a" / "novo.py").write_text("x", encoding="utf-8")
     assert run_tests.named_files(["a/", str(repo / "a" / "x.py")], repo) == ["a/novo.py", "a/x.py"]
     assert run_tests.named_files(["ab.py"], repo) == ["ab.py"]              # deleted, and git knows it
+    git(repo, "checkout", "main")
+    git(repo, "merge", "work")
+    git(repo, "mv", "a/b", "a/c")
+    git(repo, "commit", "-m", "z")                                          # now main has it all: no difference left
+    assert run_tests.named_files(["ab.py", "a/b/y.py"], repo) == ["ab.py", "a/b/y.py"]
+    git(repo, "mv", "a/c", "d")
+    assert run_tests.named_files(["a/c"], repo) == ["a/c/y.py"]             # a folder that was moved, not committed
     for wrong in ("a/nada.py", "../fora.py"):
         with pytest.raises(run_tests.UsageError):
             run_tests.named_files([wrong], repo)
@@ -1020,6 +1027,27 @@ def test_a_focused_run_that_renders_for_real_queues_as_long(tmp_path, monkeypatc
     assert not long_run("api", "--filter", "Category!=Render&FullyQualifiedName~Scheduler")
     monkeypatch.setenv("CLIPFORGE_SCENE3D_E2E", "1")
     assert long_run("scene3d", "test_plan.py")
+
+
+def test_an_option_in_the_wrong_place_is_understood_or_told_where_it_goes(capsys):
+    def read(*argv):
+        options, args = run_tests.read_options(list(argv))
+        return options.suites, options.no_reuse, args
+    assert read("scripts", "--", "test_x.py", "--no-reuse") == (["scripts"], True, ["test_x.py"])
+    assert read("scripts", "--no-reuse", "--", "-k", "x") == (["scripts"], True, ["-k", "x"])
+    assert read("--changed", "a.py", "--no-reuse", "b.py") == (["a.py", "b.py"], True, [])
+    for argv, says in ((["scripts", "--", "test_x.py", "--ram-mib", "300"], "--ram-mib é uma opção do rodador e vai antes do «--»"),
+                       (["scripts", "-k", "x"], "vai depois de «--»: run_tests.py SUITE -- -k"),
+                       (["scripts", "test_x.py"], "vai depois de «--»: run_tests.py scripts -- test_x.py")):
+        assert run_tests.main(argv) == 2
+        assert says in capsys.readouterr().out
+
+
+def test_the_last_line_tells_slow_from_broken(capsys):
+    assert run_tests.how_it_ended(run_tests.TOO_SLOW) == "passou, mas acima do limite de tempo (código 7)"
+    assert run_tests.how_it_ended(1) == "FALHOU (código 1)"
+    run_tests.summarize({"core": 0, "api": 7, "scripts": 1}, {"core": [], "api": [], "scripts": []}, 0, False)
+    assert "FALHARAM: scripts; passaram, mas acima do limite de tempo: api (core, api, scripts)" in capsys.readouterr().out
 
 
 def test_a_focused_path_that_is_not_there_is_refused_before_the_queue(capsys, monkeypatch):

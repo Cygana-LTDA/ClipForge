@@ -141,7 +141,8 @@ NO_TEST_FOUND = 5                   # exit code: no test ran in a focused run (p
 
 def named_files(paths: list[str], root: Path = ROOT) -> list[str]:
     """The files of the paths given to --changed. A folder means what changed inside it: not committed or, with
-    nothing uncommitted there, in the commits of the branch. A path nobody knows is an error, not a pass."""
+    nothing uncommitted there, in the commits of the branch. One that is not there any more counts as deleted if git ever
+    had it: its suites still have to say that nobody misses it. A path nobody knows is an error, not a pass."""
     git_view: list[list[str]] = []
 
     def changed_in(test) -> list[str]:
@@ -168,9 +169,21 @@ def named_files(paths: list[str], root: Path = ROOT) -> list[str]:
             out += inside
         elif full.is_file() or changed_in(lambda f: f == path):
             out.append(path)
+        elif inside := changed_in(lambda f: f.startswith(path + "/")):      # a folder that was deleted or moved
+            out += inside
+        elif path != "." and once_known(path, root):
+            say(f"{path} não existe mais: conta como apagado ou movido")
+            out.append(path)
         else:
-            raise UsageError(f"não existe: {name}")
+            raise UsageError(f"não existe: {name}, e o Git nunca teve esse arquivo")
     return list(dict.fromkeys(out))
+
+
+def once_known(path: str, root: Path) -> bool:
+    try:
+        return bool(git_lines(root, "log", "-1", "--format=%H", "--", f":(literal){path}"))
+    except (OSError, subprocess.CalledProcessError):
+        return False
 
 
 def uncommitted(root: Path = ROOT) -> list[str]:
@@ -2377,7 +2390,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         peaks.case.nothing = peaks.tests == 0 and code in (0, 4, NO_TEST_FOUND)      # another code: it died before the first one ended
     if report_dir is not None:
         write_measure(report_dir, name, seconds, code, peaks, reports)
-    say(f"{name}: {f'FALHOU (código {code})' if code else 'NADA RODOU' if peaks.tests == 0 else 'ok'} em {seconds:.0f} s, "
+    say(f"{name}: {how_it_ended(code) if code else 'NADA RODOU' if peaks.tests == 0 else 'ok'} em {seconds:.0f} s, "
         f"pico de {peaks.commit_mib:.0f} MiB")
     return code
 
@@ -2765,12 +2778,17 @@ def job_class(plan: dict[str, list[str]], expected: float, quick: bool, measure:
     return 1 if short and not only_a_guess(plan, quick) else None
 
 
+def how_it_ended(code: int) -> str:
+    """Of a suite that did not end clean. Who reads only this line has to know that no test broke."""
+    return f"passou, mas acima do limite de tempo (código {code})" if code == TOO_SLOW else f"FALHOU (código {code})"
+
+
 def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: int, quick: bool,
               reused: set[str] = frozenset(), left_out: str = "", touched: list[str] = (),
               together: set[str] = frozenset()) -> None:
     """What passed and, above all, what did not run: «ok» of the quick level is not a full validation."""
-    failed = [s for s, code in results.items() if code]
-    say(f"{'FALHARAM: ' + ', '.join(failed) if failed else 'tudo ok'} "
+    failed, slow = ([s for s, code in results.items() if code and (code == TOO_SLOW) is late] for late in (False, True))
+    say(f"{'; '.join(filter(None, ['FALHARAM: ' + ', '.join(failed) if failed else '', 'passaram, mas acima do limite de tempo: ' + ', '.join(slow) if slow else ''])) or 'tudo ok'} "
         f"({', '.join(s + (' [só o contrato]' if plan[s] else '') + (' [reaproveitado]' if s in reused else ' [junto com outra entrega]' if s in together else '') for s in results)})")
     if not quick:
         if left_out:
@@ -2823,6 +2841,25 @@ def parser() -> argparse.ArgumentParser:
                     help=f"lugar na fila da máquina: {', '.join(scheduler.CLASSES)} (o mesmo que {scheduler.CLASS_ENV}). Sem "
                          "ela: teste focado e curto na frente, o resto como entrega, --measure por último")
     return ap
+
+
+def read_options(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
+    """(the options of the runner, what goes to the tool of the suite). The switches of the runner are understood after «--»
+    too, where pytest or dotnet would refuse them with a message of their own; the other mistakes are told where they go."""
+    ap, args = parser(), []
+    if "--" in argv:
+        cut = argv.index("--")
+        argv, args = argv[:cut], argv[cut + 1:]
+    known = {name: action for action in ap._actions for name in action.option_strings if name.startswith("--") and name != "--help"}
+    moved = [arg for arg in args if arg in ("--no-reuse", "--measure")]
+    args = [arg for arg in args if arg not in moved]
+    if wrong := next((arg for arg in args if arg.partition("=")[0] in known), None):
+        raise UsageError(f"{wrong} é uma opção do rodador e vai antes do «--»: run_tests.py SUITE {wrong} -- ...")
+    options, unknown = ap.parse_known_intermixed_args([*argv, *moved])
+    if unknown:
+        raise UsageError(f"o rodador não tem a opção {unknown[0]}. O que é do pytest, do dotnet test ou do node --test vai "
+                         f"depois de «--»: run_tests.py SUITE -- {' '.join(unknown)}")
+    return options, args
 
 
 def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
@@ -2900,11 +2937,11 @@ def main(argv: list[str] | None = None) -> int:
         except (AttributeError, ValueError):
             pass
     argv = list(sys.argv[1:] if argv is None else argv)
-    args: list[str] = []
-    if "--" in argv:
-        cut = argv.index("--")
-        argv, args = argv[:cut], argv[cut + 1:]
-    options = parser().parse_args(argv)
+    try:
+        options, args = read_options(argv)
+    except UsageError as error:
+        say(str(error))
+        return 2
     scheduler.declare_class(parser(), options.job_class)
     if (options.take or options.take_lines or options.pick or options.patch) and not options.alone:
         say("--take, --take-lines, --pick e --patch só valem com --changed --alone")
@@ -2974,6 +3011,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             unknown = [s for s in options.suites if s not in SUITES]
             if unknown or not options.suites:
+                if unknown and len(unknown) < len(options.suites) and re.search(r"[./\\:]", unknown[0]):
+                    raise UsageError(f"{unknown[0]} não é uma suíte. Um arquivo de teste vai depois de «--»: "
+                                     f"run_tests.py {options.suites[0]} -- {unknown[0]}")
                 raise UsageError((f"suíte desconhecida: {unknown[0]}. " if unknown else "diga a suíte. ")
                                  + f"Suítes: {', '.join(SUITES)}")
             if args and len(options.suites) > 1 and any(
@@ -3015,7 +3055,7 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(signal, "SIGBREAK"):
         signal.signal(signal.SIGBREAK, signal.default_int_handler)
     what = "--changed: " if options.changed else "--full: " if options.full else ""
-    description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name})"
+    description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name if not (origin := os.environ.get(ORIGIN_ENV, '')) else f'{Path(origin).name}, em cópia'})"
     env = child_env(python_for_env)
     first = env.pop(FIRST_ENV, "") == "1"       # of this run, not of the ones its tests start
     if first:
