@@ -11,7 +11,7 @@ import { usesPerson } from './sequenceColorMask'
 import { inWords } from './sequenceColorWords'
 import { FACE, PERSON, hasOther } from './useColorAuto'
 import type { ColorAutoState, MarkPane, Place } from './useColorAuto'
-import { timeOf } from './useSegmentWork'
+import { followTime } from './useSegmentWork'
 import type { SegmentWork } from './useSegmentWork'
 
 type Props = {
@@ -166,9 +166,9 @@ function SkinForm({ auto, known, segments, segmentId, sourceOf, over, windows, l
       <p className="color-note">Só vale para a mesma pessoa. Com outra, a pele de alguém mudaria de tom.</p></div>}
     <fieldset className="color-targets"><legend><strong>4. Onde a pele pode mudar</strong></legend>
       <label className="assembly-check"><input type="radio" name="skin-area" checked={auto.area === PERSON} onChange={() => auto.setArea(PERSON)} />
-        <span>Na pessoa inteira<small> rosto, braços e mãos, sem o fundo. Recortar a pessoa vem depois da proposta e leva {timeOf('person-mask', length)}</small></span></label>
+        <span>Na pessoa inteira<small> rosto, braços e mãos, sem o fundo. Recortar a pessoa vem depois da proposta e leva {work.personTime}</small></span></label>
       <label className="assembly-check"><input type="radio" name="skin-area" checked={auto.area === FACE} onChange={() => auto.setArea(FACE)} />
-        <span>Só no rosto<small> a janela segue o rosto. Acontece antes da medida e leva {timeOf('mask-follow', length)}, mais a espera na fila</small></span></label>
+        <span>Só no rosto<small> a janela segue o rosto. Acontece antes da medida e leva {followTime(length)}, mais a espera na fila</small></span></label>
       {windows.map(({ area, title: words }) => <label key={area} className="assembly-check"><input type="radio" name="skin-area" checked={auto.area === area} onChange={() => auto.setArea(area)} />
         <span>Na janela de {words}<small> já desenhada neste trecho</small></span></label>)}
     </fieldset>
@@ -203,7 +203,7 @@ function Results(props: Props) {
   </>
 }
 
-function Answer({ auto, known, segments, item, alone, onConvert, onCamera, uncut, onCut, work, length }: Props & { item: Found; alone: boolean }) {
+function Answer({ auto, known, segments, item, alone, onConvert, onCamera, uncut, onCut, work }: Props & { item: Found; alone: boolean }) {
   const { answer, grade } = item
   const { segmentId: id, status, problem, notes, conversion, regions, difference } = answer
   const { values } = known.types[ADJUST]
@@ -221,7 +221,7 @@ function Answer({ auto, known, segments, item, alone, onConvert, onCamera, uncut
     {status === 'not-comparable' && <div className="color-card is-warning"><p>Os dois trechos mostram a cena de jeitos diferentes. Marque a mesma coisa nos dois para o programa ter o que comparar.</p>
       <div className="color-row"><button type="button" className="secondary" onClick={auto.back}>Marcar nos dois trechos</button></div></div>}
     {grade && layers.some(({ mask }) => usesPerson(mask)) && (uncut || work.work?.mode === 'person-mask') && <div className="color-card">
-      <p><strong>Para ver a pele mudar, falta recortar a pessoa.</strong> Leva {timeOf('person-mask', length)}, mais a espera na fila, e é uma vez só. Dá para aceitar antes: a camada fica pronta e o recorte pode vir depois.</p>
+      <p><strong>Para ver a pele mudar, falta recortar a pessoa.</strong> Leva {work.personTime}, mais a espera na fila, e é uma vez só. Dá para aceitar antes: a camada fica pronta e o recorte pode vir depois.</p>
       <ColorWork mode="person-mask" work={work} />
       {work.work?.mode !== 'person-mask' && <div className="color-row"><button type="button" className="secondary" disabled={Boolean(work.work)} onClick={onCut}>Recortar a pessoa</button></div>}</div>}
     {layers.map(layer => {

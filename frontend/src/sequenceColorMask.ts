@@ -1,4 +1,4 @@
-import type { FinishKey, FinishKeys, FinishParameter } from './sequenceAssembly'
+import type { FinishKey, FinishKeys, FinishParameter, SequenceDocument } from './sequenceAssembly'
 import { clamp, layerId, setValue, tidy, toggleMoving, valueAt } from './sequenceColor.ts'
 import type { ColorLayer, Grade } from './sequenceColor'
 
@@ -38,6 +38,29 @@ export const maskScale = ({ unit }: FinishParameter) => (['fraction', 'side', 'c
 export const partTitle = (mask: ColorMask, part: MaskPart) => {
   const same = mask.parts.filter(({ type }) => type === part.type)
   return (maskNames[part.type]?.name ?? part.type) + (same.length > 1 ? ` ${same.indexOf(part) + 1}` : '')
+}
+
+// ---- How long the cut-out takes ---------------------------------------------------------------------------------------------
+
+const BLOCK_SECONDS = 10
+/** How many blocks of the recording the person is cut out in for this segment, as `PersonCut.Files` counts them: by the time of the recording, with the second before. */
+export function personBlocks(document: Pick<SequenceDocument, 'tracks' | 'source'>, segmentId: string): number {
+  const blocks = new Set<string>()
+  for (const { source } of document.tracks.filter(({ kind }) => kind === 'video').flatMap(({ items }) => items).filter(item => item.segmentId === segmentId)) {
+    const base = source && document.source?.streams.find(({ index }) => index === source.streamIndex)?.timeBase
+    if (!base) continue
+    const block = (pts: number) => Math.floor(Math.max(0, pts * base.numerator / base.denominator) / BLOCK_SECONDS)
+    for (let at = block(source.startPts - base.denominator / base.numerator); at <= block(source.endPts - 1); at++) blocks.add(`${source.streamIndex} ${at}`)
+  }
+  return Math.max(1, blocks.size)
+}
+/** Measured on this machine: from 25 to 60 seconds for each block of a recording of 30 frames per second. Every frame of the recording is cut out, and one of 60 takes twice that. */
+export function personTime(blocks: number, fps?: number): string {
+  // Without the number of the recording, both ends are said.
+  const [least, most] = [25 * blocks * Math.max(fps ?? 30, 1) / 30, 60 * blocks * Math.max(fps ?? 60, 1) / 30]
+  if (most <= 60) return `de ${Math.ceil(least / 5) * 5} a ${Math.ceil(most / 5) * 5} segundos`
+  const [from, to] = [Math.max(1, Math.round(least / 60)), Math.ceil(most / 60)]
+  return from === to ? `cerca de ${to} minutos` : `de ${from} a ${to} minutos`
 }
 
 // ---- The document ----------------------------------------------------------------------------------------------------------

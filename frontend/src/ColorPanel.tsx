@@ -24,7 +24,7 @@ import { measureRefusal, panelText, withOthers } from './sequenceColorAuto'
 import type { Found, PanelColors } from './sequenceColorAuto'
 import type { FinishCapabilities, Operation, SequenceDocument, VideoFinish } from './sequenceAssembly'
 import { currentFinish } from './sequenceFinishForm'
-import { addPart, changePart, followed, followProblem, heldAt, isWindow, newPart, partTitle, placedLayers, regionOf, setNumbers, usesPerson, withoutGaps } from './sequenceColorMask'
+import { addPart, changePart, followed, followProblem, heldAt, isWindow, newPart, partTitle, personBlocks, placedLayers, regionOf, setNumbers, usesPerson, withoutGaps } from './sequenceColorMask'
 import type { FollowReport } from './sequenceColorMask'
 import { FACE, useColorAuto } from './useColorAuto'
 import { refusalOf } from './sequenceColorWords'
@@ -104,7 +104,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const [uncut, setUncut] = useState(false)
   const [renewed, setRenewed] = useState(0)
   const [pictureSize, setPictureSize] = useState({ width: 16, height: 9 })
-  const work = useSegmentWork(path, revisionId)
+  const work = useSegmentWork(path, revisionId, personBlocks(sequence, segment.id))
   const [copies, setCopies] = useState<string[]>([])
   const [convertAll, setConvertAll] = useState(false)
   const [withWhole, setWithWhole] = useState(true)
