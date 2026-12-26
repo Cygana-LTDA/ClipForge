@@ -90,7 +90,7 @@ def test_a_trx_says_each_method_once_and_adds_its_cases(tmp_path):
 
 @pytest.fixture
 def suite(tmp_path, monkeypatch):
-    """Three small files, two parts at once; returns the function that runs the suite."""
+    """Three small files; returns the function that runs the suite, in three parts when nothing else is asked."""
     own_root(tmp_path)
     folder = tmp_path / "testes"
     folder.mkdir()
@@ -99,8 +99,8 @@ def suite(tmp_path, monkeypatch):
     monkeypatch.setitem(run_tests.SUITES, "amostra", (run_tests.Step("pytest", "testes"),))
     monkeypatch.setitem(run_tests.SPLITS, "amostra", run_tests.Split(3, 100, 5, ceiling_mib=1024))
     env = run_tests.child_env(sys.executable)
-    return lambda quick=False, args=(): run_tests.run_suite("amostra", list(args), sys.executable, run_tests.DEFAULT_RAM_MIB, env, None,
-                                                            root=tmp_path, quick=quick, at_once=3)
+    return lambda quick=False, args=(), at_once=3: run_tests.run_suite("amostra", list(args), sys.executable, run_tests.DEFAULT_RAM_MIB, env, None,
+                                                            root=tmp_path, quick=quick, at_once=at_once)
 
 
 def test_the_parts_are_the_suite_or_the_run_fails(suite, tmp_path, monkeypatch, capfd):
@@ -122,6 +122,42 @@ def test_the_parts_are_the_suite_or_the_run_fails(suite, tmp_path, monkeypatch, 
     assert "1 teste(s) não rodaram em nenhuma parte: testes/test_b.py::test_dois" in out
 
 
+@pytest.mark.parametrize("at_once", [1, 2])
+def test_the_suite_is_divided_by_the_parts_that_run_together(suite, monkeypatch, at_once):
+    """One more than fits would wait for a place and be a second wave: 3 of the 4 parts of the api, 301 s (25/12/2026)."""
+    opened = []
+
+    def run_parts(name, parts, together, cwd, ram_mib, peaks):
+        opened.append((len([part for part in parts if not part.quiet]), together, ram_mib))
+        return real(name, parts, together, cwd, ram_mib, peaks)
+
+    real = run_tests.run_parts
+    monkeypatch.setattr(run_tests, "run_parts", run_parts)
+    assert suite(at_once=at_once) == 0
+    # a single part is the whole suite, under the ceiling of the run
+    assert opened == [(at_once, at_once, 1024 if at_once > 1 else run_tests.DEFAULT_RAM_MIB)]
+
+
+@pytest.mark.parametrize("at_once", [1, 3])
+def test_the_dotnet_suite_too(tmp_path, monkeypatch, at_once):
+    tests, opened = [f"N.C{n}.T" for n in range(6)], []
+
+    def run_process(cmd, *_):
+        for path in [arg.partition(":")[2] for arg in cmd if arg.startswith("--ListTestsTargetPath:")]:
+            Path(path).write_text("\n".join(tests), encoding="utf-8")
+        return 0
+
+    def run_parts(name, parts, together, *_):
+        opened.append((len(parts), together, sum("--filter" in part.cmd for part in parts)))
+        return {part.name: 1 for part in parts}
+
+    monkeypatch.setattr(run_tests, "run_process", run_process)
+    monkeypatch.setattr(run_tests, "run_parts", run_parts)
+    monkeypatch.setattr(run_tests, "before_the_build", lambda *_: None)
+    assert run_tests.run_suite("api", [], None, 0, {}, None, root=tmp_path, at_once=at_once) == 1
+    assert opened == [(at_once, at_once, at_once if at_once > 1 else 0)]
+
+
 def test_a_focused_run_opens_no_parts(suite, monkeypatch):
     monkeypatch.setattr(run_tests, "run_parts", lambda *a, **k: pytest.fail("abriu partes"))
     assert suite(args=["testes/test_a.py::test_test_a"]) == 0
@@ -130,7 +166,7 @@ def test_a_focused_run_opens_no_parts(suite, monkeypatch):
 def test_the_quick_level_of_a_suite_in_parts(suite, tmp_path, monkeypatch, capfd):
     script(tmp_path / "testes", "test_b.py", "import pytest\n@pytest.mark.render\ndef test_x(): assert False\n@pytest.mark.render\ndef test_y(): assert False")
     env = run_tests.child_env(sys.executable) | {run_tests.DESELECTED_ENV: str(tmp_path / "fora")}
-    assert run_tests.run_suite("amostra", [], sys.executable, 0, env, None, root=tmp_path, quick=True, at_once=1) == 0
+    assert run_tests.run_suite("amostra", [], sys.executable, 0, env, None, root=tmp_path, quick=True, at_once=3) == 0
     assert (tmp_path / "fora").read_text().split() == ["2"]
     assert "os 4 testes da lista" in capfd.readouterr().out
 

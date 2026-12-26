@@ -244,7 +244,8 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"formats/formats\.json$", FORMAT_PARITY),
     (r"formats/.*\.py$", FORMAT_USERS),
     (r"animation/src/frame-formats\.ts$", {"frontend": ["tests/frameFormats.test.ts"]}),       # which reads that table
-    (r"worker/", {"worker": None}),
+    # the voice benchmark imports the narration from here
+    (r"worker/", {"worker": None, "animation-benchmarks": None}),
     # the real errors of yt-dlp, which Python and C# must read the same way
     (r"worker/(tests/fixtures/ytdlp-errors\.json|youtube/)", {"api": ["--filter", "FullyQualifiedName~YtDlp"]}),
     (r"scheduler/(?!.*\.md$)", {"scheduler": None}),
@@ -486,7 +487,8 @@ def ram_ceiling(option: int | None, e2e: bool = False) -> int:
 @dataclass(frozen=True)
 class Split:
     """How many parts of a suite may run at once, and what each part after the first adds to the machine. The suite's
-    row in job-resources.json is the measure of all of them together."""
+    row in job-resources.json is the measure of all of them together. The suite is divided by how many really run at
+    once: one more would wait for a place and be a second wave (the api in 4 with room for 3 took 301 s, 25/12/2026)."""
     parts: int
     ram_mib: int
     cpu_percent: int
@@ -500,6 +502,10 @@ SPLITS = {
     "vertical-ad": Split(3, 1250, 8, ceiling_mib=4096, together=(
         ("verticalad/tests/montagem/test_build_blocks.py", "verticalad/tests/montagem/test_build_plan.py"),)),
     "api": Split(4, 1000, 13, ceiling_mib=3072, by_method=("SequenceReviewTests",)),
+    # test_sons.py stays one file: its two musics composed whole take most of the memory and never run side by side
+    "pixelstudio": Split(3, 600, 11, ceiling_mib=4096),
+    "scripts": Split(3, 150, 9, ceiling_mib=2048),
+    "scene3d": Split(3, 500, 12, ceiling_mib=3072),
 }
 PARTS_FOLDER = "artifacts/test-runs/partes"         # the log of each part, until the next run of the suite in the same lane
 PARTS_DIFFER = 6                    # exit code: every part passed, but together they are not the suite
@@ -1403,14 +1409,20 @@ def focused_cpu_percent(suite: str, args: list[str], renders: bool) -> float | N
     return None if used is None else max(CPU_FLOOR, used * 1.25)
 
 
+def asked_row(suite: str, args: list[str], profile) -> scheduler.Need:
+    """The row of the suite; for a focused run of a suite in parts, what one process takes of it (the golden frames open
+    their own)."""
+    if not args or suite not in SPLITS:
+        return scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
+    return at_once_need(suite, min(golden_jobs(args), SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
+
+
 def render_need(suite: str, args: list[str], profile) -> scheduler.Need:
     """What a focused run that renders for real declares: never more than one part of the suite, since it is one process
     after the other, nor than what this same request took here the last time it went to the end, with a margin. Another
     request says nothing: the next file may render something larger. A run of 30 s waited 332 for the memory of the
     whole suite (24/12/2026)."""
-    row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
-    if suite in SPLITS:
-        row = at_once_need(suite, min(golden_jobs(args), SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
+    row = asked_row(suite, args, profile)
     try:
         record = json.loads(times_path(suite, args, False).read_text(encoding="utf-8"))
         # without a code: of an older runner, which also kept the runs that died at the first line
@@ -1714,8 +1726,9 @@ def light_ram_mib(plan: dict[str, list[str]], seconds: float, root: Path = ROOT)
     and is known to be small. What was never seen counts as the largest of its suite."""
     if seconds > LIGHT_S or not all(plan.values()) or may_render(plan, root):
         return None
-    table = scheduler.load_table()[MACHINE_KIND]["stages"]
-    used = [focused_ram_mib(suite, args, LIGHT) or table.get(suite, {}).get("ramMiB") or LIGHT_RAM_MIB for suite, args in plan.items()]
+    stages, profile = scheduler.load_table()[MACHINE_KIND]["stages"], scheduler.load_profile()
+    used = [focused_ram_mib(suite, args, LIGHT) or (asked_row(suite, args, profile).ram_mib if suite in stages else LIGHT_RAM_MIB)
+            for suite, args in plan.items()]
     declared = round(max(used, default=0) * 1.1)
     return declared if declared <= LIGHT_RAM_MIB else None
 
@@ -2295,7 +2308,7 @@ def missing_for_render() -> str | None:
 def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env: dict[str, str],
               report_dir: Path | None, root: Path = ROOT, quick: bool = False, lane: str = GENERAL,
               peaks: Peaks | None = None, at_once: int = 1, touched: list[str] = ()) -> int:
-    """`at_once`: how many parts of a suite of SPLITS run together. `touched`: the files this run was asked about."""
+    """`at_once`: in how many parts, all together, a suite of SPLITS runs. `touched`: the files this run was asked about."""
     peaks = peaks or Peaks()
     reports: list[Path] = []
     started = time.monotonic()
@@ -2489,9 +2502,9 @@ def parts_folder(suite: str, lane: str, root: Path) -> Path:
     return folder
 
 
-def part_ceiling(suite: str, ram_mib: int) -> int:
-    """A ceiling of its own for each part, unless the user asked for another one."""
-    return SPLITS[suite].ceiling_mib if ram_mib in (DEFAULT_RAM_MIB, E2E_RAM_MIB) else ram_mib
+def part_ceiling(suite: str, ram_mib: int, parts: int) -> int:
+    """A ceiling of its own for each part, unless the user asked for another one. A single part is the whole suite."""
+    return SPLITS[suite].ceiling_mib if parts > 1 and ram_mib in (DEFAULT_RAM_MIB, E2E_RAM_MIB) else ram_mib
 
 
 def judge_parts(suite: str, codes: dict[str, int], listed: list[str], records: dict[str, suite_parts.Record], folder: Path) -> int:
@@ -2513,7 +2526,7 @@ def run_pytest_parts(name: str, index: int, step: Step, python: str, ram_mib: in
                      root: Path, quick: bool, lane: str, peaks: Peaks, at_once: int, reports: list[Path]) -> int:
     split, folder = SPLITS[name], parts_folder(name, lane, root)
     units = suite_parts.test_files(root / step.cwd / step.target, root / step.cwd)
-    spread = suite_parts.balance(units, part_seconds(name, quick), split.parts, split.together)
+    spread = suite_parts.balance(units, part_seconds(name, quick), at_once, split.together)
     env = {**env, **dict(step.env), "PYTHONPATH": os.pathsep.join(p for p in (str(ROOT / "scripts"), env.get("PYTHONPATH", "")) if p)}
     base = [python, "-m", "pytest", "-p", "no:cacheprovider", "-p", "pytest_suite_part"]
     # pytest itself says what the suite is; it reads the files once more, beside the parts
@@ -2528,7 +2541,7 @@ def run_pytest_parts(name: str, index: int, step: Step, python: str, ram_mib: in
                           {**env, suite_parts.RECORD_ENV: str(folder / f"parte-{number}.jsonl"),
                            **({DESELECTED_ENV: str(folder / f"parte-{number}.fora")} if quick else {})}))
         say(f"{name}, {part}: {len(files)} arquivo(s), registro em {parts[-1].log}")
-    codes = run_parts(name, parts, at_once, root / step.cwd, part_ceiling(name, ram_mib), peaks)
+    codes = run_parts(name, parts, at_once, root / step.cwd, part_ceiling(name, ram_mib, at_once), peaks)
     records = {part.name: suite_parts.read_pytest(part.log.with_suffix(".jsonl"))[1] for part in parts[1:]}
     if quick:
         codes = {part: 0 if code == 5 else code for part, code in codes.items()}        # a part of render tests only
@@ -2561,7 +2574,7 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
     if code or not listed:
         say(f"{name}: não consegui a lista de testes, então não há como saber se as partes são a suíte")
         return code or PARTS_DIFFER
-    filters = suite_parts.dotnet_filters(listed, part_seconds(name, quick), split.parts, split.by_method)
+    filters = suite_parts.dotnet_filters(listed, part_seconds(name, quick), at_once, split.by_method)
     parts, results = [], report_dir or folder
     for number, expression in enumerate(filters, 1):
         trx = f"{name}-{index}-p{number}.trx"
@@ -2574,7 +2587,7 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
         say(f"{name}, {parts[-1].name}: registro em {parts[-1].log}")
         if report_dir is not None:
             reports.append(results / trx)
-    codes = run_parts(name, parts, at_once, root / step.cwd, part_ceiling(name, ram_mib), peaks)
+    codes = run_parts(name, parts, at_once, root / step.cwd, part_ceiling(name, ram_mib, at_once), peaks)
     records = {part.name: suite_parts.read_trx(results / f"{name}-{index}-p{number}.trx") for number, part in enumerate(parts, 1)}
     code = judge_parts(name, codes, listed, records, folder)
     if not code:
@@ -2680,7 +2693,8 @@ def suite_need(suite: str, args: list[str], quick: bool, profile) -> scheduler.N
     if renders:
         return replace(need, ram_mib=render_need(suite, args, profile).ram_mib)
     used = (focused_ram_mib(suite, args, QUICK) or 0) * 1.1 if args else quick_ram_mib(suite) if quick else None
-    return replace(need, ram_mib=min(row.ram_mib, round(used))) if used else need
+    # nothing is known of a focused run: the memory of one process, never of the parts together
+    return replace(need, ram_mib=min(row.ram_mib, round(used)) if used else asked_row(suite, args, profile).ram_mib)
 
 
 def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | None = None, quick: bool = False) -> dict:
@@ -3108,7 +3122,7 @@ def main(argv: list[str] | None = None) -> int:
                             at_once = 1
                             if name in parts:
                                 at_once, why = parts_to_open(name, ticket_env[scheduler.HELD_ENV])
-                                say(f"{name}: {at_once} de {SPLITS[name].parts} partes por vez"
+                                say(f"{name}: {at_once} parte(s) ao mesmo tempo, de {SPLITS[name].parts} no máximo"
                                     + (f" ({'; '.join(why)})" if why else ""))
                             with output_folder(name, lane) as folder:
                                 compiled = compiles(name, folder)

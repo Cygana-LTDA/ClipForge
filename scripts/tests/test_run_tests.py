@@ -680,7 +680,9 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
      {"scripts": [], "api": ["--filter", "FullyQualifiedName~PublicationArchiveTests"]}),
     (["backend/src/ClipForge.Core/Animation/AnimationLint.cs"], {"core": [], "api": [], "animation": ["tests/f5-close.test.ts"]}),
     (["backend/tests/ClipForge.Core.Tests/Fixtures/source-framing.json"], {"core": [], "frontend": ["tests/sequenceFraming.test.ts"]}),
-    (["worker/reframing/detect.py"], {"worker": [], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
+    # the voice benchmark imports the narration
+    (["worker/narration/narrate.py"], {"worker": [], "animation-benchmarks": []}),
+    (["worker/reframing/detect.py"], {"worker": [], "animation-benchmarks": [], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     (["verticalad/scripts/montagem/build.py"], {"scripts": [], "vertical-ad": [], "scene3d": run_tests.AD_USERS_SCENE3D}),
     (["verticalad/covers/cover.js"], {"scripts": [], "vertical-ad": ["recorte"]}),
     (["verticalad/renderer/frames.js"], {"scripts": [], "vertical-ad": []}),
@@ -1108,6 +1110,7 @@ def test_focused_suites_together_declare_the_largest_of_what_each_would_alone(no
            "stages": {"core": {"ramMiB": 400, "vramMiB": 5, "cpuPercent": 20}, "worker": {"ramMiB": 300, "vramMiB": 7, "cpuPercent": 30},
                       "pixelstudio": {"ramMiB": 3000, "vramMiB": 0, "cpuPercent": 9}}}
     monkeypatch.setattr(run_tests.scheduler, "load_table", lambda: {run_tests.MACHINE_KIND: row})
+    monkeypatch.delitem(run_tests.SPLITS, "pixelstudio")                        # the row is of one process
     monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
     monkeypatch.setattr(run_tests, "may_render", lambda plan, *_: "Render" in str(plan))
     monkeypatch.setattr(run_tests, "renders_for_real", lambda plan, *_: "Render" in str(plan))
@@ -1158,7 +1161,7 @@ def test_two_lanes_of_ordinary_suites_fit_together_in_the_machine():
     assert set(ordinary) <= set(table[run_tests.MACHINE_KIND]["stages"])
     need = {s: scheduler.resolve_need(run_tests.MACHINE_KIND, desktop, table, s) for s in ordinary}
     # the row of a suite in parts is all of them together; beside another suite it opens, and declares, what fits
-    need["api"] = run_tests.at_once_need("api", 1, desktop)
+    need |= {suite: run_tests.at_once_need(suite, 1, desktop) for suite in ("api", "scripts")}
     idle = scheduler.Usage(cpu_percent=5, ram_used_mib=7500, ram_total_mib=15500, vram_used_mib=0, vram_total_mib=8000)
     for small in ("scripts", "core", "api", "library"):
         assert scheduler.admission(need[small], [need["vertical-ad"]], idle, desktop)[0], small
@@ -1203,6 +1206,17 @@ def test_as_many_parts_as_the_free_memory_takes_even_when_the_queue_is_empty(mon
     assert (alone.ram_mib, alone.cpu_percent, alone.cpu_slots) == (2000, 20, 1)
 
 
+def test_a_focused_run_of_a_suite_in_parts_never_declares_the_parts_together(no_switch, monkeypatch):
+    """The first run of a file declared the memory of three processes to open one."""
+    row = {"cpuSlots": 1, "gpu": False, "ramMiB": 9000, "vramMiB": 0, "cpuPercent": 90,
+           "stages": {"scripts": {"ramMiB": 2900, "vramMiB": 0, "cpuPercent": 40}}}
+    monkeypatch.setattr(run_tests.scheduler, "load_table", lambda: {run_tests.MACHINE_KIND: row})
+    monkeypatch.setitem(run_tests.SPLITS, "scripts", run_tests.Split(3, 1000, 15))
+    assert run_tests.machine_need({"scripts": ["test_new.py"]}, False) == {"declare": {"ramMiB": 900}}
+    assert run_tests.light_ram_mib({"scripts": ["test_new.py"]}, 20) == 990
+    assert run_tests.machine_need({"scripts": []}, False) == {}
+
+
 def test_the_golden_frames_run_several_suites_at_a_time_and_a_focused_run_does_not(monkeypatch):
     ran = []
     monkeypatch.setattr(run_tests, "run_process", lambda cmd, *args, **kwargs: ran.append(cmd[1:]) or 0)
@@ -1231,8 +1245,10 @@ def test_a_focused_render_declares_one_part_or_what_it_took_before(no_switch, mo
     golden = run_tests.SPLITS["animation-golden"]
     assert declared("animation-golden", "--suite", "a,b") == row("animation-golden").ram_mib - 3 * golden.ram_mib
     assert declared("animation-golden", "--suite", "a,b", "--jobs", "4") == row("animation-golden").ram_mib
-    # a suite that is one process: the row until this same request went to the end here
-    ask = ["test_comandos.py"]
+    # until this same request went to the end here: one part, or the row of a suite that is one process
+    ask, split = ["test_comandos.py"], run_tests.SPLITS["pixelstudio"]
+    assert declared("pixelstudio", *ask) == row("pixelstudio").ram_mib - (split.parts - 1) * split.ram_mib
+    monkeypatch.delitem(run_tests.SPLITS, "pixelstudio")
     assert declared("pixelstudio", *ask) == row("pixelstudio").ram_mib
     run_tests.keep_seconds("pixelstudio", ask, False, 1, 1, 50, 40)             # died at the first line
     run_tests.keep_seconds("pixelstudio", ["test_sons.py"], False, 30, 0, 50, 40)
