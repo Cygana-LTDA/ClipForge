@@ -3,10 +3,10 @@
     python scripts/run_log.py                    the runs of the last 24 h that did not end clean, and how many of each cause
     python scripts/run_log.py --hours 6 --json   every run of the period, one JSON per line, for another program
 
-From Python: `run_log.read(folder, since)`. scripts/run_tests.py writes it, in <its folder>/rodadas.jsonl
+From Python: `run_log.read(folder, since)`. scripts/run_tests.py writes it, in <its folder>/rodadas-2.jsonl
 (docs/index.html#registro-das-rodadas). The cause comes only from what the run left behind; without proof it is UNKNOWN.
 
-Every field after `reused` is new and optional: older copies of the runner write lines without them, and read none.
+Older copies of the runner write OLD_FILE, without a cause, and cut it at 1 MB: it is only read.
 """
 from __future__ import annotations
 
@@ -25,7 +25,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scheduler"))
 import jobqueue as jq  # noqa: E402
 
-FILE = "rodadas.jsonl"
+FILE = "rodadas-2.jsonl"
+# Stop reading it when no worktree has a runner from before 26/12/2026 (`git grep RUNS_LOG_BYTES <branch> -- scripts/run_tests.py` finds
+# nothing in any local branch) and its last line is older than what anybody still asks about.
+OLD_FILE = "rodadas.jsonl"
 FILE_BYTES = 10_000_000         # and the one before it: two weeks at least, at the 600 runs of 26/12/2026 (0.6 MB a day)
 OUTPUTS, OPEN = "saidas", "abertas"
 OUTPUT_BYTES = 3_000_000        # of one suite: the beginning and, above all, the end
@@ -362,10 +365,12 @@ def _lines(path: Path, last_bytes: int | None = None) -> list[dict]:
 
 
 def read(folder: Path, since: float = 0.0) -> list[dict]:
-    """The runs asked for since then, the oldest first, as they were written, plus:
+    """The runs asked for since then, in the order they ended, as they were written, plus:
     - `cause` in every one that did not end clean: a line of an older runner only tells SLOW from the others, so UNKNOWN;
     - `wentAway` in each `why` whose failure a later run did not repeat over the same tree (the id of that run)."""
-    runs = [line for name in (f"{Path(FILE).stem}.old.jsonl", FILE) for line in _lines(folder / name) if line.get("asked", 0) >= since]
+    names = [name for file in (OLD_FILE, FILE) for name in (f"{Path(file).stem}.old.jsonl", file)]
+    runs = [line for name in names for line in _lines(folder / name) if line.get("asked", 0) >= since]
+    runs.sort(key=lambda line: line.get("ended") or line.get("asked", 0))
     known = {line["id"]: line for line in runs if "id" in line}
     for line in runs:
         codes = [code for code in line.get("suites", {}).values() if code]

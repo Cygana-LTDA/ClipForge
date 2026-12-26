@@ -211,10 +211,14 @@ def test_an_error_that_says_nothing_is_read_from_the_output_and_a_real_one_is_ne
 
 def test_an_older_line_only_tells_time_from_the_rest_and_a_cut_one_is_left_out(tmp_path):
     old = {"asked": 1.0, "suites": {"api": 7}}
-    (tmp_path / run_log.FILE).write_text("\n".join(json.dumps(line) for line in (
+    (tmp_path / run_log.OLD_FILE).write_text("\n".join(json.dumps(line) for line in (
         old, {**old, "suites": {"api": 1}}, {**old, "suites": {"api": 0}}, {**old, "suites": {"api": 0}, "nothingRan": ["api"]})) + '\n{"asked": 2, "su', encoding="utf-8")
     assert [line.get("cause") for line in run_log.read(tmp_path)] == ["tempo", "nao-identificada", None, "nada-rodou"]
     assert run_log.read(tmp_path, since=1.5) == []
+    before = (tmp_path / run_log.OLD_FILE).read_bytes()
+    run_log.Log(tmp_path, tmp_path, {"asked": 3.0, "what": "nova", "suites": {}}).end(0)
+    assert run_log.read(tmp_path)[-1]["what"] == "nova" and len(run_log.read(tmp_path)) == 5
+    assert (tmp_path / run_log.OLD_FILE).read_bytes() == before         # the older copies cut it: nothing of ours goes there
 
 
 def test_the_log_and_the_outputs_have_a_limit(tmp_path, monkeypatch):
@@ -226,7 +230,7 @@ def test_the_log_and_the_outputs_have_a_limit(tmp_path, monkeypatch):
         log.case("api").add("começo" + "." * 5000 + "fim")
         os.utime(log.cases["api"].output, (number, time.time() + number)) if number else None
         log.end(1, suites={"api": 1})
-    assert [line["asked"] for line in run_log.read(tmp_path)][-1] == 3.0 and (tmp_path / "rodadas.old.jsonl").exists()
+    assert [line["asked"] for line in run_log.read(tmp_path)][-1] == 3.0 and (tmp_path / "rodadas-2.old.jsonl").exists()
     left = sorted((tmp_path / run_log.OUTPUTS).iterdir())
     assert len(left) == 2 and all(1000 <= path.stat().st_size < 1100 for path in left)
     assert left[-1].read_text(encoding="utf-8").startswith("começo") and left[-1].read_text(encoding="utf-8").endswith("fim")
