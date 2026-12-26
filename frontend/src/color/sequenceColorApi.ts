@@ -60,10 +60,6 @@ export async function makeCube(path: string, grade: Grade, clock: number, size: 
 export const propose = (path: string, revisionId: string, task: Task, body: object, signal: AbortSignal) =>
   request<{ segments: ColorProposal[] }>(`${path}/revisions/${revisionId}/color/${task}`, { ...post(JSON.stringify(body)), signal }).then(({ segments }) => segments[0])
 
-/** What an export of a saved version should take. The bytes are only what the grain adds. */
-export const readExportEstimate = (path: string, revisionId: string, signal: AbortSignal) =>
-  request<{ frames: number; seconds: number; grainBytes: number; grainMostBytes: number }>(`${path}/revisions/${revisionId}/export-estimate`, { signal })
-
 /** Why a request failed, in the words of the screen. `grades`: the colours it was about, whose layers the server may name. */
 export const reasonOf = reasonIn
 

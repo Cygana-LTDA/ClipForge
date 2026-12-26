@@ -1,5 +1,6 @@
 import type { AssemblyEntry, FinishKey, FinishKeys, FinishParameter, Operation, SequenceDocument, VideoFinish } from '../sequenceAssembly'
 import { currentFinish } from '../sequenceFinishForm.ts'
+import type { CurrentFinish } from '../sequenceFinishForm'
 import { plainMask, shiftMask, withoutGaps } from './sequenceColorMask.ts'
 import type { ColorMask, MaskCapabilities } from './sequenceColorMask'
 import { progress } from '../sequenceFraming.ts'
@@ -559,6 +560,17 @@ export const copyTargets = (document: SequenceDocument, copies: readonly string[
 
 /** Everything that moves along the time: the controls of the layers and the windows of their masks. */
 export const keysOf = (grade: Grade): FinishKey[][] => grade.layers.flatMap(({ keys, mask }) => [keys, ...mask?.parts.map(part => part.keys) ?? []].flatMap(group => Object.values(group ?? {})))
+
+/**
+ * Where the animation of the picture of a segment ends, on its own clock, and whether its colour moves there: a preset of framing changes the rest, and
+ * the colour, with its windows, has to stay on the clock where its keys are.
+ */
+export function videoClock(image: CurrentFinish<VideoFinish> | undefined, length: number): { extent: number; colourMoves: boolean } {
+  const { keys, framing, grade } = image?.settings ?? {}
+  const colour = grade ? keysOf(grade) : []
+  const frames = [...Object.values(keys ?? {}), framing?.points ?? [], ...colour].flatMap(points => points.map(({ frame }) => frame + 1))
+  return { extent: frames.reduce((last, frame) => Math.max(last, frame), length + (image?.offset ?? 0)), colourMoves: colour.length > 0 }
+}
 
 /** The keys count from the start of each segment, wherever it is on its own clock. */
 export function shiftGrade(grade: Grade, by: number): Grade {

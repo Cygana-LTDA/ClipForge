@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
-import { readExportEstimate } from './color/sequenceColorApi'
+import { request } from './projectMedia'
+
+/** What an export of a saved version should take. The bytes are only what the grain adds. */
+const readExportEstimate = (path: string, revisionId: string, signal: AbortSignal) =>
+  request<{ frames: number; seconds: number; grainBytes: number; grainMostBytes: number }>(`${path}/revisions/${revisionId}/export-estimate`, { signal })
 
 const megabytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1e6))} MB`
 const time = (seconds: number) => (seconds < 90 ? `${Math.max(1, Math.round(seconds))} segundos` : `${Math.round(seconds / 60)} minutos`)

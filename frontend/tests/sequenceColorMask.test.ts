@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyStyle, gradeText, shiftGrade, styleOf } from '../src/color/sequenceColor.ts'
+import { applyStyle, gradeText, shiftGrade, styleOf, videoClock } from '../src/color/sequenceColor.ts'
 import type { ColorCapabilities, ColorLayer, Grade } from '../src/color/sequenceColor.ts'
 import { lastOnes, stepsOf } from '../src/color/sequenceColorLive.ts'
 import { addPart, changePart, drawn, dropKeys, followed, heldAt, invertMask, isOfOneFrame, isPlaced, keyFrames, maskAsk, movePoint, needsServer, newPart, outlineOf, personBlocks, personTime, placedLayers, regionOf, removePart, setNumbers, sized,
   splitSide, tableGrade, togglePath, turned, withoutPerson } from '../src/color/sequenceColorMask.ts'
-import { videoClock } from '../src/sequenceFinishForm.ts'
 import type { SequenceDocument, VideoFinish } from '../src/sequenceAssembly.ts'
 import type { ColorMask, MaskKind, MaskPart } from '../src/color/sequenceColorMask.ts'
 

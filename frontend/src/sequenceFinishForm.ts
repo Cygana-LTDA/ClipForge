@@ -1,4 +1,3 @@
-import { keysOf } from './color/sequenceColor.ts'
 import type { FinishKeys, FinishType, Operation, SequenceDocument, TextFinish, TimedTitle, VideoFinish } from './sequenceAssembly'
 import type { Grade } from './color/sequenceColor'
 import type { SourceFraming } from './sequenceFraming'
@@ -27,17 +26,6 @@ export function currentFinish<K extends keyof SegmentFinishes>(op: K, document: 
     const { settings, preserveClock } = operation as { settings: SegmentFinishes[K] | null; preserveClock?: boolean }
     return settings ? { settings, offset: preserveClock ? current?.offset ?? 0 : 0 } : undefined
   }, saved)
-}
-
-/**
- * Where the animation of the picture of a segment ends, on its own clock, and whether its colour moves there: a preset of framing changes the rest, and
- * the colour, with its windows, has to stay on the clock where its keys are.
- */
-export function videoClock(image: CurrentFinish<VideoFinish> | undefined, length: number): { extent: number; colourMoves: boolean } {
-  const { keys, framing, grade } = image?.settings ?? {}
-  const colour = grade ? keysOf(grade) : []
-  const frames = [...Object.values(keys ?? {}), framing?.points ?? [], ...colour].flatMap(points => points.map(({ frame }) => frame + 1))
-  return { extent: frames.reduce((last, frame) => Math.max(last, frame), length + (image?.offset ?? 0)), colourMoves: colour.length > 0 }
 }
 
 const string = (data: FormData, key: string) => String(data.get(key) ?? '')
