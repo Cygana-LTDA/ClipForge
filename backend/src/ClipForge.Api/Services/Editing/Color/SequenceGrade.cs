@@ -75,6 +75,9 @@ internal static class SequenceGrades
     /// <summary>Added to the recipe of a result with a grade. Bump when the filters, the size of the tables or the way they are written change.
     /// The formulas have their own version, inside the document.</summary>
     internal const string Recipe = "/grade-v2";
+    /// <summary>In the name of each table, with its grade and its size. Bump only when the same grade and size give other bytes: a new way to choose the size gives another
+    /// name by itself, and the tables that a project keeps go on serving.</summary>
+    private const string TableRecipe = "/grade-v1";
 
     /// <summary>False when every colour would come back and no light spreads: no filter is written, and the picture is the one without a grade. The grain is not
     /// here, because it is not of the picture of a segment (<see cref="GradeGraph.Grained"/>).</summary>
@@ -137,7 +140,7 @@ internal static class SequenceGrades
         return new($"cor-{Key(grade, $"{points} {clock} {count}")}.f32", grade, points, [.. GradeMotion.Frames(grade, clock, count)], luts);
     }
 
-    private static string Key(GradeDocument grade, string rest) => SequenceReviewService.Hash($"{Recipe}\n{Grading.Signature(grade)}\n{rest}")[..32];
+    private static string Key(GradeDocument grade, string rest) => SequenceReviewService.Hash($"{TableRecipe}\n{Grading.Signature(grade)}\n{rest}")[..32];
 
     /// <summary>Writes the files a graph names, in the folder where FFmpeg runs.</summary>
     /// <param name="cache">The still tables of the project; null computes them and leaves nothing behind.</param>
