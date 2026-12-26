@@ -1,12 +1,16 @@
 # Cor na tela
 
-Use quando o usuário quiser corrigir a cor de um trecho ou dar um estilo a ele. As contas e os limites estão em [Ajuste de cor](../../../docs/index.html#cor); o painel, em [Painel Cor na Edição](../../../docs/index.html#cor-tela).
+Use quando o usuário quiser corrigir a cor de um trecho ou da sequência inteira, converter uma gravação HDR ou Log, ou usar estilos e LUTs. As contas e os limites estão em [Ajuste de cor](../../../docs/index.html#cor); o painel, em [Painel Cor na Edição](../../../docs/index.html#cor-tela).
 
 **O estilo é do usuário.** Mostre opções lado a lado e espere a escolha. Nunca aplique um estilo por conta própria nem diga que um deles é o certo.
 
 ## Abra o painel
 
-Em **Montagem → Cor**, escolha o trecho. A imagem é a da gravação, antes do recorte e do encaixe. Nada muda no vídeo até **Gravar nova versão** ou **Adicionar ao lote**.
+Em **Montagem → Cor**, escolha o trecho, ou **Abrir a cor da sequência** para uma cor por cima de todos. A da sequência não alcança legendas, títulos, gráficos nem B-roll. A imagem é a da gravação, antes do recorte e do encaixe. Nada muda no vídeo até **Gravar nova versão** ou **Adicionar ao lote**.
+
+## Gravação HDR ou Log
+
+Quando o arquivo pede conversão, um aviso aparece no alto da aba **Ajuste**, com o motivo. Em Log, pergunte ao usuário qual perfil estava ligado na câmera e escolha esse. **Converter os N trechos** põe a conversão em todos os da mesma gravação. Converta antes de qualquer outro ajuste. Se o arquivo é Log e não avisou, abra **A gravação é Log?**.
 
 ## Uma ordem que ajuda
 
@@ -27,12 +31,25 @@ O losango ao lado do controle cria o primeiro quadro-chave. Vá a outro quadro e
 |---|---|
 | O trecho usa brilho, contraste ou saturação antigos | Os dois jeitos não andam juntos. Passar para o novo começa do zero e a cor não fica igual: confirme com o usuário |
 | Cor recusada: a imagem mostra a última aceita | Leia o motivo no controle marcado. Na malha de cor, leve mais vizinhos junto ou volte à última aceita |
+| Refinando a cor… | A imagem já serve para escolher; a conversão exata chega em um instante |
 | Sem prévia ao vivo | O computador ou o navegador está sem WebGL2. A cor continua certa, feita pelo servidor, só que mais devagar |
 | É mais curto que a animação da cor | A cópia para esse trecho não cabe. Copie uma cor parada ou ajuste as chaves |
 
+## Estilos e LUTs
+
+Na aba **Estilos e LUTs**:
+
+- **Guardar** salva o ajuste atual com o nome que o usuário der. **Somar às camadas** e **Trocar as camadas** copiam o estilo para cá; mudar o estilo depois não muda vídeo nenhum.
+- **Importar um arquivo .cube** pergunta quem fez, a licença, a autorização, se é técnica ou criativa e o que ela espera e entrega. Responda com as palavras do usuário e use «Não sei» quando ele não souber.
+- **Retirar** esconde da lista. Vídeo salvo não muda.
+
 ## Copie para outros trechos
 
-Em **Copiar esta cor para outros trechos**, marque os trechos antes de gravar. A cor deles é trocada, não somada. Trechos gravados com outra luz pedem conferência um a um.
+Na aba **Copiar e exportar**, em **Copiar esta cor para outros trechos**, marque os trechos antes de gravar. A cor deles é trocada, não somada. Trechos gravados com outra luz pedem conferência um a um.
+
+## Leve a cor para outro programa
+
+Em **Exportar .cube**, leia ao usuário o que fica de fora. Com LUT importada, só marque a confirmação da licença depois de ele dizer que ela deixa repassar.
 
 ## Confira antes de entregar
 

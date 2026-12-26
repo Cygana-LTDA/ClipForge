@@ -23,6 +23,7 @@ public sealed record GradeDocument([property: JsonRequired] int Version, [proper
 /// <param name="Blend">How the result joins the picture below: one of <see cref="GradeBlend.Modes"/>. Absent is <c>normal</c>.</param>
 /// <param name="Input">What the layer reads, one of <see cref="GradeBlend.Inputs"/>: absent or <c>previous</c>, the result of the layer before it; <c>base</c>, the
 /// picture as it reached the list, already converted from HDR or Log.</param>
+/// <param name="Name">What the person calls the layer, with the accents and spaces that an id does not take. It draws nothing and is not in the signature.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GradeLayer([property: JsonRequired] string Id, [property: JsonRequired] string Type, bool Enabled = true, double Strength = 1,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, double>? Values = null,
@@ -32,7 +33,8 @@ public sealed record GradeLayer([property: JsonRequired] string Id, [property: J
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, FinishKey[]>? Keys = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Mask = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Blend = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Input = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Input = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Name = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GradePoint([property: JsonRequired] double X, [property: JsonRequired] double Y);

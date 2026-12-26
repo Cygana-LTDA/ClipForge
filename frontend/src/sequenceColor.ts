@@ -8,7 +8,10 @@ import { progress } from './sequenceFraming.ts'
  */
 export type ColorPoint = { x: number; y: number }
 export type ColorLayer = {
-  id: string; type: string; enabled?: boolean; strength?: number
+  id: string; type: string
+  /** What the person calls it. Without one, the screen makes a title from the id. */
+  name?: string
+  enabled?: boolean; strength?: number
   values?: Record<string, number>; curves?: Record<string, ColorPoint[]>; options?: Record<string, string>
   grids?: Record<string, number[][]>; keys?: FinishKeys; mask?: unknown; blend?: string; input?: string
 }
@@ -28,7 +31,7 @@ export type ColorLayerType = {
   first: boolean; takesStrength: boolean
 }
 export type ColorCapabilities = {
-  version: number; mathVersion: number; maxLayers: number; maxCurvePoints: number; maxKeys: number
+  version: number; mathVersion: number; maxLayers: number; maxLayerName: number; maxCurvePoints: number; maxKeys: number
   strength: FinishParameter; blends: string[]; inputs: string[]; types: Record<string, ColorLayerType>
 }
 
@@ -71,7 +74,10 @@ const controlNames: Record<string, string> = {
   crossover: 'Sombras frias e luzes quentes', density: 'Densidade das cores fortes', peak: 'Pico da gravação', highlightsStart: 'Onde começam as luzes',
   shadowsStart: 'Onde começam as sombras', strength: 'Força', style: 'Tipo', soft: 'Suave', classic: 'Clássico', transfer: 'Tipo de HDR', profile: 'Perfil da câmera',
   levels: 'Níveis do arquivo', full: 'Faixa cheia', video: 'Faixa de vídeo', role: 'Uso da LUT', technical: 'Técnica: converte a gravação', creative: 'Criativa: dá um estilo',
-  expects: 'O que ela espera', produces: 'O que ela entrega', table: 'Identidade do arquivo', bt709: 'Cor comum (BT.709)', unknown: 'Não sei', hlg: 'HLG', pq: 'PQ',
+  'apple-log': 'Apple Log', 'apple-log-2': 'Apple Log 2', 's-log3': 'Sony S-Log3 com S-Gamut3', 's-log3-cine': 'Sony S-Log3 com S-Gamut3.Cine', 'v-log': 'Panasonic V-Log',
+  'c-log2': 'Canon Log 2', 'c-log3': 'Canon Log 3', 'd-log': 'DJI D-Log', 'd-log-m': 'DJI D-Log M', 'f-log2': 'Fujifilm F-Log2', logc3: 'ARRI LogC3 (EI 800)', logc4: 'ARRI LogC4',
+  'bmd-film-gen5': 'Blackmagic Film Gen 5',
+  expects: 'O que ela espera', produces: 'O que ela entrega', table: 'Identidade do arquivo', bt709: 'Cor comum (BT.709)', unknown: 'Não sei', hlg: 'HDR (HLG)', pq: 'HDR (PQ)',
   lift: 'Sombras (Lift)', gamma: 'Meios-tons (Gamma)', gain: 'Luzes (Gain)', offset: 'Tudo (Offset)',
 }
 const channels: Record<string, string> = { Red: 'vermelho', Green: 'verde', Blue: 'azul' }
@@ -129,15 +135,16 @@ export const written = (value: number) => String(tidy(value)).replace('.', ',')
 export const emptyGrade = ({ version, mathVersion }: ColorCapabilities): Grade => ({ version, mathVersion, layers: [] })
 export const isOn = (layer: ColorLayer) => layer.enabled !== false
 
-/** The id is the only name a layer has in the contract, and it takes letters, numbers, hyphen and underscore. */
+/** The id takes letters, numbers, hyphen and underscore, and stays the same while the layer lives: the name of the person is another field. */
 export function layerId(text: string, taken: readonly string[]): string {
   const base = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'camada'
   let id = base
   for (let copy = 2; taken.includes(id); copy++) id = `${base}-${copy}`
   return id
 }
-/** The id has no accents; a layer nobody renamed takes them back from the name of its type. */
-export function layerTitle({ id, type }: ColorLayer): string {
+/** The id has no accents; a layer nobody named takes them back from the name of its type. */
+export function layerTitle({ id, type, name }: ColorLayer): string {
+  if (name) return name
   const [, base, copy] = /^(.*?)(?:-(\d+))?$/.exec(id)!
   if (base === layerId(typeName(type), [])) return typeName(type) + (copy ? ` ${copy}` : '')
   const text = id.replace(/[-_]+/g, ' ').trim()
@@ -146,11 +153,50 @@ export function layerTitle({ id, type }: ColorLayer): string {
 
 export const newLayer = (type: string, grade: Grade): ColorLayer => ({ id: layerId(typeName(type), grade.layers.map(layer => layer.id)), type })
 
-/** A conversion goes after the other conversions, and everything else on top of the list. */
-export function addLayer(grade: Grade, layer: ColorLayer, { types }: ColorCapabilities): Grade {
-  const at = types[layer.type]?.first ? grade.layers.filter(item => types[item.type]?.first).length : grade.layers.length
+/** As it was typed, without the blanks at the ends. Nothing, or the title the layer has by itself, takes the name away. */
+export function nameLayer(layer: ColorLayer, text: string, most: number): ColorLayer {
+  const { name: _, ...plain } = layer
+  const name = text.replace(/\s+/g, ' ').trim().slice(0, most).trim()
+  return name && name !== layerTitle(plain) ? { ...plain, name } : plain
+}
+/** Layers from elsewhere, with ids that do not repeat the ones that are here. */
+export function freshIds(layers: readonly ColorLayer[], grade: Grade): ColorLayer[] {
+  const taken = grade.layers.map(layer => layer.id)
+  return layers.map(layer => {
+    const id = taken.includes(layer.id) ? layerId(layer.id.replace(/-\d+$/, ''), taken) : layer.id
+    taken.push(id)
+    return { ...structuredClone(layer), id }
+  })
+}
+
+/** What turns the recording into ordinary colour: a formula of this program, or an imported table whose maker says so. */
+export const isConversion = (layer: ColorLayer, { types }: ColorCapabilities) => Boolean(types[layer.type]?.first) || (layer.type === 'lut' && layer.options?.role === 'technical')
+
+/** A formula goes after the other formulas, a technical table right after them, and everything else on top of the list. */
+export function addLayer(grade: Grade, layer: ColorLayer, known: ColorCapabilities): Grade {
+  const at = isConversion(layer, known) ? grade.layers.filter(item => known.types[item.type]?.first).length : grade.layers.length
   return { ...grade, layers: [...grade.layers.slice(0, at), layer, ...grade.layers.slice(at)] }
 }
+
+/** The grade with these conversions in the place of the ones it had. */
+export function convertGrade(grade: Grade, conversions: readonly ColorLayer[], known: ColorCapabilities): Grade {
+  const rest = { ...grade, layers: grade.layers.filter(layer => !isConversion(layer, known)) }
+  return { ...rest, layers: [...freshIds(conversions, rest), ...rest.layers] }
+}
+
+/**
+ * The parts whose tables are asked for apart. The one of a conversion has 26 MB and takes tenths of a second, and stands still while the hand moves the
+ * other layers. The server also divides here when the colour moves along the time (docs/index.html#cor-previa).
+ */
+export function gradeParts(grade: Grade, known: ColorCapabilities): Grade[] {
+  const first = grade.layers.filter(layer => known.types[layer.type]?.first)
+  const rest = grade.layers.filter(layer => !known.types[layer.type]?.first)
+  // A technical table after a formula of Log would be taken for the first of the picture, and the first one also puts the matrix right.
+  if (!first.length || !rest.length || rest.some(layer => isConversion(layer, known))) return [grade]
+  return [{ ...grade, layers: first }, steady({ ...grade, layers: rest })]
+}
+/** The frame only matters to a grade that moves: without keys, the same table serves the whole video. */
+export const partClock = (grade: Grade, clock: number) => (grade.layers.some(layer => layer.keys) ? clock : 0)
 
 /** Null where the layer cannot go: past an end, or between a conversion and what comes after it. */
 export function moveLayer(grade: Grade, id: string, by: -1 | 1, { types }: ColorCapabilities): Grade | null {
@@ -165,7 +211,13 @@ export function moveLayer(grade: Grade, id: string, by: -1 | 1, { types }: Color
 export function duplicateLayer(grade: Grade, id: string): Grade {
   const at = grade.layers.findIndex(layer => layer.id === id)
   if (at < 0) return grade
-  const copy = { ...structuredClone(grade.layers[at]), id: layerId(id.replace(/-\d+$/, ''), grade.layers.map(layer => layer.id)) }
+  const [copy] = freshIds([grade.layers[at]], grade)
+  if (copy.name) {
+    const base = copy.name.replace(/ \d+$/, '')
+    let count = 2
+    while (grade.layers.some(layer => layer.name === `${base} ${count}`)) count++
+    copy.name = `${base.slice(0, 56).trim()} ${count}`
+  }
   return { ...grade, layers: [...grade.layers.slice(0, at + 1), copy, ...grade.layers.slice(at + 1)] }
 }
 
@@ -186,8 +238,31 @@ const put = <K extends keyof ColorLayer>(layer: ColorLayer, key: K, group: Color
 
 /** A layer nobody touched: the one the panel opens with is not a change by itself. */
 const untouched = (layer: ColorLayer) => layer.type === ADJUST && Object.keys(layer).every(key => key === 'id' || key === 'type')
+/**
+ * The same text for the same colour. The server writes the fields in an order of its own and says the defaults, and neither is a change that the person made.
+ */
+export function gradeText(grade: Grade | null): string | null {
+  const plain = ({ id, type, name, enabled, strength, values, curves, options, grids, keys, mask, blend, input }: ColorLayer): ColorLayer =>
+    JSON.parse(JSON.stringify({ id, type, name, enabled: enabled === false ? false : undefined, strength: strength === 1 ? undefined : strength, values, curves, options, grids, keys, mask, blend, input },
+      (_, value: unknown) => value ?? undefined)) as ColorLayer
+  return grade && JSON.stringify({ version: grade.version, mathVersion: grade.mathVersion, layers: grade.layers.map(plain) })
+}
+/**
+ * With an imported table, keys that do not move anything are written as the number they hold: the colour is the same, and `GradeStages.Of` refuses to
+ * measure such a grade, in the preview and in the render. The first key of an animation is always like this. Goes away when the server takes them.
+ */
+export function steady(grade: Grade): Grade {
+  const on = grade.layers.filter(isOn)
+  const moves = on.some(layer => Object.values(layer.keys ?? {}).some(points => points.some(point => point.value !== points[0].value)))
+  if (moves || !on.some(layer => layer.type === 'lut') || !on.some(layer => layer.keys)) return grade
+  return { ...grade, layers: grade.layers.map(({ keys, ...layer }) => {
+    const { [STRENGTH]: strength, ...values } = Object.fromEntries(Object.entries(keys ?? {}).map(([name, points]) => [name, points[0].value]))
+    return { ...layer, ...(strength !== undefined && { strength }), ...(Object.keys(values).length > 0 && { values: { ...layer.values, ...values } }) }
+  }) }
+}
+
 /** What is written in the segment. Null takes the colour away. */
-export const gradeToSave = (grade: Grade): Grade | null => (grade.layers.every(untouched) ? null : grade)
+export const gradeToSave = (grade: Grade): Grade | null => (grade.layers.every(untouched) ? null : steady(grade))
 
 // ---- Values and keys ---------------------------------------------------------------------------------------------------
 
@@ -363,6 +438,60 @@ export function colorOperation(document: SequenceDocument, segmentId: string, ba
   }
 }
 
+/** The segment on top at a frame of the sequence, and the frame inside it. In a gap, the nearest picture there is. Null when no segment has a picture. */
+export function pictureAt(document: SequenceDocument, at: number): { segmentId: string; frame: number } | null {
+  let best: { segmentId: string; frame: number; far: number } | null = null
+  // The tracks go up in the order of the document, so among the ones that show this frame the last one is on top.
+  for (const track of document.tracks) if (track.kind === 'video') for (const item of track.items) {
+    const segment = document.segments.find(candidate => candidate.id === item.segmentId)
+    if (!segment || item.assetId) continue
+    const near = clamp(at, item.start, item.end - 1)
+    const far = Math.abs(near - at)
+    if (!best || far < best.far || far === 0) best = { segmentId: segment.id, frame: near - segment.startFrame, far }
+  }
+  return best && { segmentId: best.segmentId, frame: best.frame }
+}
+
+/** The colour of the whole sequence with what the batch already changed. */
+export const sequenceGrade = (document: SequenceDocument, batch: Operation[]): Grade | null =>
+  batch.reduce<Grade | null>((grade, operation) => (operation.op === 'grade-sequence' ? operation.settings : grade), document.assembly?.grade ?? null)
+
+/** Why the conversion of the recording cannot enter a segment, or null. One that is already there is a choice of the person, and is never replaced from here. */
+export function convertRefusal(document: SequenceDocument, segmentId: string, batch: Operation[], conversions: readonly ColorLayer[], known: ColorCapabilities): string | null {
+  const entry = document.assembly?.segments.find(item => item.input.id === segmentId)
+  if (entry && !entry.video) return 'não tem imagem'
+  const settings = currentFinish('finish-video', document, segmentId, batch)?.settings
+  if (usesOldColors(settings)) return 'usa brilho, contraste ou saturação antigos: abra a cor dele e passe para o ajuste novo'
+  if (settings?.grade?.layers.some(layer => isConversion(layer, known))) return 'já tem outra conversão: abra a cor dele para trocar'
+  return convertGrade(settings?.grade ?? emptyGrade(known), conversions, known).layers.length > known.maxLayers ? `já tem ${known.maxLayers} camadas` : null
+}
+/** True when the segment already has exactly these conversions, whatever their ids. */
+export function hasConversions(grade: Grade | null | undefined, conversions: readonly ColorLayer[], known: ColorCapabilities): boolean {
+  const plain = (layers: readonly ColorLayer[]) => gradeText({ ...emptyGrade(known), layers: layers.map(layer => ({ ...layer, id: '' })) })
+  return plain((grade?.layers ?? []).filter(layer => isConversion(layer, known))) === plain(conversions)
+}
+
+// ---- Styles ------------------------------------------------------------------------------------------------------------
+
+/** What is kept as a style. The keys count from the start of the segment, so that the style enters any other; `text` says why it cannot. */
+export function styleOf(grade: Grade | null, offset: number, withConversion: boolean, known: ColorCapabilities): Grade | string {
+  const layers = (grade?.layers ?? []).filter(layer => !untouched(layer) && (withConversion || !isConversion(layer, known)))
+  if (!layers.length) return 'Não há camada para guardar. Faça um ajuste primeiro.'
+  const style = shiftGrade({ ...grade!, layers }, -offset)
+  return style.layers.some(layer => Object.values(layer.keys ?? {}).some(points => points[0].frame < 0)) ? 'A animação desta cor começa antes do trecho. Traga os quadros-chave para dentro dele.' : style
+}
+
+/** The layers of a style copied into a grade. The conversion of the recording stays unless the style brings its own. `text` says why it does not fit. */
+export function applyStyle(grade: Grade, style: Grade, how: 'add' | 'replace', offset: number, known: ColorCapabilities): Grade | string {
+  const [own, brought] = [grade.layers.filter(layer => !untouched(layer)), shiftGrade(style, offset).layers]
+  const kept = own.filter(layer => (isConversion(layer, known) ? !brought.some(other => isConversion(other, known)) : how === 'add'))
+  const base = { ...grade, layers: kept }
+  const fresh = freshIds(brought, base)
+  const conversions = fresh.filter(layer => isConversion(layer, known))
+  const layers = [...conversions, ...kept, ...fresh.filter(layer => !conversions.includes(layer))]
+  return layers.length > known.maxLayers ? `São no máximo ${known.maxLayers} camadas, e com este estilo seriam ${layers.length}.` : { ...grade, layers }
+}
+
 export const lengthOf = ({ startFrame, endFrame }: { startFrame: number; endFrame: number }) => endFrame - startFrame
 
 /** Why the colour cannot be copied to a segment as it is, or null. */
@@ -377,6 +506,10 @@ export function copyRefusal(document: SequenceDocument, segmentId: string, batch
   const first = Math.min(...(grade?.layers ?? []).flatMap(layer => Object.values(layer.keys ?? {}).flatMap(points => points.map(point => point.frame))))
   return first - clockHere + (current?.offset ?? 0) < 0 ? 'começa antes da animação da cor' : null
 }
+
+/** The segments marked to receive the colour that still can. One that was marked and stopped being able shows its reason and is not sent. */
+export const copyTargets = (document: SequenceDocument, copies: readonly string[], batch: Operation[], grade: Grade | null, clockHere: number): string[] =>
+  copies.filter(id => copyRefusal(document, id, batch, grade, clockHere) === null)
 
 /** The keys count from the start of each segment, wherever it is on its own clock. */
 export function shiftGrade(grade: Grade, by: number): Grade {

@@ -67,9 +67,12 @@ public static partial class SequenceEndpoints
                 Results.File(await reviews.ColorFrameAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, frame, null, null, ct), "image/png")));
         group.MapPost("/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame", (Guid projectId, Guid revisionId, Guid segmentId, long frame, long? clock,
             JsonElement grade, SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
-                Results.File(await reviews.ColorFrameAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, frame,
-                    SequenceColorPreview.Read(grade), clock, ct), "image/png")))
-            .WithMetadata(new RequestSizeLimitAttribute(196_608));
+            {
+                var (own, whole) = SequenceColorPreview.ReadBoth(grade);
+                return Results.File(await reviews.ColorFrameAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, frame, own, clock, ct, whole), "image/png");
+            }))
+            // Two grades, each as large as one may be.
+            .WithMetadata(new RequestSizeLimitAttribute(2 * GradeBytes));
         MapSequenceColor(group);
         MapColorProposals(group);
         app.MapColorLibrary();

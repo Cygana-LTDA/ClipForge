@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import DragHandle from './DragHandle'
 import { ColorNumber } from './ColorControl'
 import { curveChoices, setCurve, written } from './sequenceColor'
@@ -17,6 +17,14 @@ export default function ColorCurves({ layer, specs, most, change }: {
   const [chosen, setChosen] = useState(-1)
   const [note, setNote] = useState('')
   const box = useRef<HTMLDivElement>(null)
+  const adding = useRef<HTMLButtonElement>(null)
+  /** The point that the click made takes the keyboard as soon as it is on the page, so that Delete and the arrows are about it. */
+  const born = useRef(false)
+  useEffect(() => {
+    if (!born.current) return
+    born.current = false
+    box.current?.querySelectorAll<HTMLElement>('.drag-handle')[chosen]?.focus({ preventScroll: true })
+  }, [chosen, layer])
   const spec = specs[name]
   const points = useMemo(() => layer.curves?.[name] ?? [], [layer, name])
   const words = curveChoices[name] ?? { name, x: 'Entrada', y: 'Saída' }
@@ -32,6 +40,7 @@ export default function ColorCurves({ layer, specs, most, change }: {
   function add(at: ColorPoint) {
     const added = addPoint(points, at, spec, most)
     if (!added) {
+      born.current = false
       setNote(points.length >= most ? `Uma curva tem no máximo ${most} pontos.` : 'Não cabe outro ponto aqui: os vizinhos estão perto demais.')
       return
     }
@@ -50,7 +59,12 @@ export default function ColorCurves({ layer, specs, most, change }: {
     const x = spec.ends === 'around' ? spec.minX + (middle - spec.minX) % (spec.maxX - spec.minX) : Math.min(middle, spec.maxX)
     add({ x, y: Math.min(spec.maxY, Math.max(spec.minY, colorCurve(drawn, spec)(x))) })
   }
-  const remove = (index: number) => { put(dropPoint(points, index, spec)); setChosen(-1) }
+  function remove(index: number) {
+    put(dropPoint(points, index, spec))
+    setChosen(-1)
+    // The point that had the keyboard is gone, and the page would have it instead: Ctrl+Z and the arrows would stop answering.
+    adding.current?.focus({ preventScroll: true })
+  }
   const step = (range: number) => (range > 10 ? 1 : .01)
   const say = (point: ColorPoint) => `${words.x} ${written(point.x)}${spec.unitX === 'deg' ? '°' : ''}, ${words.y.toLowerCase()} ${written(point.y)}${spec.unitY === 'deg' ? '°' : ''}`
   return <div className="color-curves">
@@ -60,6 +74,8 @@ export default function ColorCurves({ layer, specs, most, change }: {
     <div className="color-plot" data-around={spec.ends === 'around' || undefined}>
       <div className="color-plot-box" ref={box} onPointerDown={event => {
         if (event.button !== 0) return
+        event.preventDefault()
+        born.current = true
         const { left, top, width, height } = event.currentTarget.getBoundingClientRect()
         add({ x: spec.minX + (event.clientX - left) / width * (spec.maxX - spec.minX), y: spec.maxY - (event.clientY - top) / height * (spec.maxY - spec.minY) })
       }}>
@@ -77,7 +93,7 @@ export default function ColorCurves({ layer, specs, most, change }: {
     </div>
     {note && <p role="status" className="color-note">{note}</p>}
     <div className="color-row">
-      <button type="button" className="mini-button" disabled={points.length >= most} onClick={addInTheMiddle}>Adicionar ponto</button>
+      <button type="button" ref={adding} className="mini-button" aria-disabled={points.length >= most || undefined} onClick={addInTheMiddle}>Adicionar ponto</button>
       <button type="button" className="mini-button" disabled={!points.length} onClick={() => { put(null); setChosen(-1) }}>Zerar esta curva</button>
     </div>
     {points.length > 0 ? <ol className="color-points">

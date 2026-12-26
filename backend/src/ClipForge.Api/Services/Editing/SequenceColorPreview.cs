@@ -17,6 +17,8 @@ internal static class SequenceColorPreview
     /// <summary>Two frames a second to land on when the user jumps along the video.</summary>
     internal const int KeyframeInterval = 15;
     internal const string SourceRecipe = "color-source-1280-30fps-v2", SourceFile = "cor-fonte.mp4", SourceMode = "color-source";
+    /// <summary>A sixtieth of the calculation and of the bytes of 129 points: tenths of a second become a few milliseconds.</summary>
+    internal const int DraftSize = 33;
     internal const string TableSizeHeader = "X-Color-Table-Size";
 
     internal static readonly string Fit = $"scale=w='min({Side},iw)':h='min({Side},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=area";
@@ -36,14 +38,28 @@ internal static class SequenceColorPreview
         return read;
     }
 
+    /// <summary>What a segment is drawn with: its own grade, or both grades as <c>{ segment, sequence }</c>, in the order of the render. Either may be null.</summary>
+    internal static (GradeDocument? Segment, GradeDocument? Sequence) ReadBoth(JsonElement body)
+    {
+        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("segment", out _) && !body.TryGetProperty("sequence", out _)) return (Read(body), null);
+        if (body.EnumerateObject().FirstOrDefault(field => field.Name is not ("segment" or "sequence")) is { Value.ValueKind: not JsonValueKind.Undefined } other)
+            throw new ArgumentException($"Envie só segment e sequence, sem {other.Name}.");
+        return (One("segment"), One("sequence"));
+
+        GradeDocument? One(string name) => body.TryGetProperty(name, out var grade) && grade.ValueKind != JsonValueKind.Null ? Read(grade) : null;
+    }
+
     /// <summary>The tables the render would use at one frame of the clock of the keys, in the order they are applied and one right after the other: 32-bit
     /// floats, little endian, red, green and blue of each point, red changing fastest. Their sizes are in <see cref="TableSizeHeader"/>, between commas.
     /// Nearly always there is one, and its size is also the cube root of a twelfth of the bytes.</summary>
+    /// <param name="draft">For the moment in which the hand moves a control of the conversion itself: its table has <see cref="DraftSize"/> points, not 129.</param>
     /// <param name="reread">The picture on the screen was read as BT.601 and the render reads BT.709: the first table takes one to the other.</param>
-    internal static (int[] Sizes, byte[] Values) Tables(GradeDocument grade, long clock, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct, bool reread = false)
+    internal static (int[] Sizes, byte[] Values) Tables(GradeDocument grade, long clock, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct, bool reread = false, bool draft = false)
     {
         if (clock < 0) throw new ArgumentException("frame: informe o quadro do relógio da animação, a partir de 0.");
         var stages = SequenceGrades.Stages(grade, luts, ct);
+        // An imported table keeps its points: with others, its corners would be cut.
+        if (draft) stages = [.. stages.Select(stage => SequenceGrades.Tables(stage.Part).Any() ? stage : stage with { Size = stage.Size == GradeTable.MaxSize ? DraftSize : stage.Size })];
         var values = new byte[stages.Sum(stage => SequenceGrades.TableBytes(stage.Size))];
         var place = 0;
         foreach (var stage in stages)
@@ -110,20 +126,22 @@ public sealed partial class SequenceReviewService
     /// <summary>A frame of a segment without its grade, or with the one that is being chosen.</summary>
     /// <param name="frame">Of the sequence.</param>
     /// <param name="clock">Of the keys; null takes the one the saved segment has at this frame.</param>
-    internal async Task<byte[]> ColorFrameAsync(SequenceDocument document, Guid segmentId, long frame, GradeDocument? grade, long? clock, CancellationToken ct)
+    /// <param name="whole">The grade of the sequence, which comes after the one of the segment and whose keys count the frames of the sequence.</param>
+    internal async Task<byte[]> ColorFrameAsync(SequenceDocument document, Guid segmentId, long frame, GradeDocument? grade, long? clock, CancellationToken ct, GradeDocument? whole = null)
     {
         var (track, item, segment) = SequenceColorPreview.Find(document, segmentId, frame);
         if (clock < 0) throw new ArgumentException("clock: informe o quadro do relógio da animação, a partir de 0.");
         var now = clock ?? frame - segment.StartFrame + (document.Assembly?.Segments.SingleOrDefault(entry => entry.Input.Id == segmentId)?.VideoFinish?.Offset ?? 0);
-        var files = grade is null || !SequenceGrades.Acts(grade) ? [] : await TablesAsync(grade, now, ct);
+        IReadOnlyList<GradeFile> files = [.. await TablesAsync(grade, now, ct), .. await TablesAsync(whole, frame, ct)];
         // Only the original is read, so nothing else of the composition is opened or checked.
         return await ImageAsync(document with { Broll = null, Graphics = null }, (plan, source, work, token) =>
             renderer.ColorFrameAsync(plan, new("frame", frame, frame + 1, [frame], track, item.Id, null), files, source, work, token),
             "Não foi possível ler este quadro do trecho.", ct);
     }
 
-    private async Task<IReadOnlyList<GradeFile>> TablesAsync(GradeDocument grade, long clock, CancellationToken ct)
+    private async Task<IReadOnlyList<GradeFile>> TablesAsync(GradeDocument? grade, long clock, CancellationToken ct)
     {
+        if (grade is null || !SequenceGrades.Acts(grade)) return [];
         var luts = await LutsAsync([grade], ct);
         return [.. SequenceGrades.Stages(grade, luts, ct).Select(stage => SequenceGrades.Still(Grading.At(stage.Part, clock), stage.Size, luts))];
     }
