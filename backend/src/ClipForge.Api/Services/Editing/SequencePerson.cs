@@ -170,6 +170,7 @@ public sealed partial class SequenceReviewRenderer
         for (var index = 0; index < missing.Count; index++)
         {
             var block = missing[index];
+            SequencePiecesDisk.RequirePerson(PersonCut.Size(people.Recording), missing.Count - index, FreeBytes(work));
             var stream = plan.Document.Source.Streams.Single(one => one.Index == block.Stream);
             var bytes = await cutter.RunAsync(source, stream, plan.Document.Source.OriginMicroseconds, PersonCut.Range(stream, block.Block), PersonCut.Size(people.Recording), work, ct);
             // An empty file says that the network has nothing to look at there, and is not asked again.

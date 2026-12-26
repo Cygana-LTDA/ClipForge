@@ -290,6 +290,23 @@ public sealed partial class SequenceReviewTests
     }
 
     [Fact]
+    public async Task ACutOutThatDoesNotFitInTheDiskIsRefusedBeforeTheNetworkRuns()
+    {
+        var (project, revision, document, factory, _, _, _) = await GradedAsync(Masked(Quarter));
+        var (person, paths, free) = (new HalfPerson(_runner), new AppPaths(Path.Combine(_root, "data")), 1_000_000_000L);
+        var reviews = new SequenceReviewService(factory, paths, new(_runner, cutter: new(person)) { FreeBytes = _ => free }, NullLogger<SequenceReviewService>.Instance,
+            OpenSequences(factory, paths), new ConfigurationBuilder().Build(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
+        var ask = Request("person-mask") with { TrackId = "video", ItemId = document.Tracks.Single(track => track.Id == "video").Items.Single().Id };
+        var refused = await Assert.ThrowsAsync<SequenceDiskException>(() => RunAsync(reviews, factory, project, revision, ask));
+        Assert.Contains("1,0 GB livres", refused.Message);
+        Assert.Contains("Libere pelo menos 0,1 GB", refused.Message);
+        Assert.Equal(0, person.Runs);
+        free = 2_000_000_000;
+        await RunAsync(reviews, factory, project, revision, ask with { RequestId = Guid.NewGuid() });
+        Assert.Equal(1, person.Runs);
+    }
+
+    [Fact]
     public void TheMaskOfSkinIsMadeFromTheSkinThatWasMeasured()
     {
         var face = new GradeMaskPart("rosto", "ellipse");
