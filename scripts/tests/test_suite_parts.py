@@ -7,6 +7,7 @@ import signal
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -113,7 +114,11 @@ def suite(tmp_path, monkeypatch):
         script(folder, f"{name}.py", f"def test_{name}(): print('sou {name}')")
     monkeypatch.setitem(run_tests.SUITES, "amostra", (run_tests.Step("pytest", "testes"),))
     monkeypatch.setitem(run_tests.SPLITS, "amostra", run_tests.Split(3, 100, 5, ceiling_mib=1024))
-    env = run_tests.child_env(sys.executable)
+    # What each of the four processes spends besides its test: plugins these files do not use, and up to 0.25 s until the runner
+    # looks again and sees that it ended.
+    env = run_tests.child_env(sys.executable) | {"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}
+    sleep = time.sleep
+    monkeypatch.setattr(run_tests.time, "sleep", lambda seconds: sleep(min(seconds, 0.02)))
     return lambda quick=False, args=(), at_once=3: run_tests.run_suite("amostra", list(args), sys.executable, run_tests.DEFAULT_RAM_MIB, env, None,
                                                             root=tmp_path, quick=quick, at_once=at_once)
 
