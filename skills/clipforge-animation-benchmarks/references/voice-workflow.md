@@ -262,7 +262,7 @@ a new panel with a new order: never do it while the user is still answering the 
 & .venv\Scripts\python.exe scripts/run_tests.py animation-benchmarks
 ```
 
-They cover the normalizers (with a num2words cross-check that is skipped when
-num2words is absent; it is installed in `venv-cpu`), WER/CER, corpus
+They cover WER/CER, corpus
 validation and hashing, job planning and resumability, loudness gain, panel
-selection and blinding, score aggregation and the lock.
+selection and blinding, score aggregation and the lock. The text normalizers are the ones of the
+narration, `worker/narration/normalize_{ptbr,en}.py`, tested in `worker/tests/test_narration_text.py`.

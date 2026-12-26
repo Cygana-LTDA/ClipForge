@@ -1,7 +1,6 @@
 """Brazilian Portuguese text normalization applied before GPU (Qwen3-TTS, VoxCPM2) synthesis.
 
-Ported from the F0 voice benchmark
-(skills/clipforge-animation-benchmarks/scripts/voice/ptbr_normalizer.py).
+Ported from the F0 voice benchmark, which now imports this module.
 docs/index.html#animacao-voz requires numbers, dates, R$, acronyms,
 ordinals and times to be expanded *before* synthesis: the model must never
 guess how to read "1.299,90" or "14h30". The module is pure Python so the

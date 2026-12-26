@@ -10,10 +10,17 @@ keeps a human listening panel.
 from __future__ import annotations
 
 import re
+import sys
 import unicodedata
+from pathlib import Path
 
-import en_normalizer
-import ptbr_normalizer
+# Os normalizadores são os da narração de produção (só biblioteca padrão, servem também no venv do benchmark).
+NARRATION = str(Path(__file__).resolve().parents[4] / "worker" / "narration")
+if NARRATION not in sys.path:
+    sys.path.append(NARRATION)        # no fim: nada de lá fica na frente dos módulos do benchmark
+
+import normalize_en
+import normalize_ptbr
 
 # Spelling variants that are equally correct and must not count as errors.
 ALIASES = {
@@ -26,9 +33,9 @@ ALIASES = {
 
 def scoring_form(text: str, language: str) -> str:
     if language == "pt-BR":
-        return ptbr_normalizer.normalize(text, for_tts=False)
+        return normalize_ptbr.normalize(text, for_tts=False)
     if language == "en":
-        return en_normalizer.normalize(text, for_tts=False)
+        return normalize_en.normalize(text, for_tts=False)
     raise ValueError(f"Unsupported language: {language}")
 
 

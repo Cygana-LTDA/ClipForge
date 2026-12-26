@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Um normalizador de texto só (25/12/2026).** `corpus.py` e `textmetrics.py` importam `worker/narration/normalize_{ptbr,en}.py`; as cópias `en_normalizer.py` e `ptbr_normalizer.py` (mesmo código) e o `tests/voice/test_normalizers.py`, igual a testes de `worker/tests/test_narration_text.py`, saíram.
+
 - **0.1.10 (2026-12-25).** `references/render-results.md` gains the measure of 1 to 120 copies of a pattern, with and without shadow, from which the limit of `motion.pattern` comes.
 
 - **0.1.9 (23/12/2026).** **The tests run through `scripts/run_tests.py` (23/12/2026).** `references/voice-workflow.md` no longer calls pytest directly.

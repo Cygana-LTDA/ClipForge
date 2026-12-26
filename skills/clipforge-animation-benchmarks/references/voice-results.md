@@ -46,7 +46,7 @@ panel. How to rerun everything: [voice-workflow.md](voice-workflow.md).
   `3091c0dc004ecf0042dff4871b94c2cae35948942ba99427a428186ba0592301`:
   30 sentences per language (10 narrative, 5 emotion/character, 5 numbers,
   5 long, 5 hooks of 3–8 words). Numbers, dates, R$, ordinals, times, units
-  and acronyms are expanded by `ptbr_normalizer.py` / `en_normalizer.py`;
+  and acronyms are expanded by `worker/narration/normalize_ptbr.py` / `normalize_en.py`;
   each sentence keeps `raw`, the TTS `text` and the scoring `reference`.
 - 3 seeds per sentence per voice (seeds 1–3), plus a determinism probe
   (1 narrative, 1 numbers, 1 hook re-generated with seed 1 at the end of the
