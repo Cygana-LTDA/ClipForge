@@ -201,12 +201,12 @@ public sealed partial class SequenceReviewTests
         var job = await RunAsync(reviews, factory, project, saved.Revision.Id, Request("mask-follow") with { TrackId = "video", ItemId = item.Id, ReframeRegion = new(60 / 640d, .25, 80 / 640d, 120 / 360d) });
         var report = SequenceReviewJson.Read<SequenceMaskFollowReport>(await File.ReadAllTextAsync(await SaveAsync(reviews, project, saved.Revision.Id, job, "rosto.json")));
         Assert.Equal((null, report.Observations), (report.Reason, report.Seen));
-        // The tracker looks at a small picture and slips by up to an eighth of the box.
+        // The tracker looks at a small picture and slips by some pixels of it: less than a tenth of the box.
         var part = report.Part!;
         foreach (var frame in new[] { 0, 5, 20, 40, 44 })
         {
             var now = GradeMasks.At(new([part]), frame).Parts[0];
-            Assert.InRange(GradeMasks.Number(now, "x") - (60 + 140 * frame / 30d + 40) / 640, -.0165, .0165);
+            Assert.InRange(GradeMasks.Number(now, "x") - (60 + 140 * frame / 30d + 40) / 640, -.01, .01);
             Assert.InRange(GradeMasks.Number(now, "y") - 150 / 360d, -.015, .015);
         }
         var applied = await sequences.AssembleAsync(project, Batch(saved.Revision.Id, "Rosto", new SetVideoFinish(segment, new(Grade: Masked(new([part]))))), false, default);
