@@ -1,5 +1,7 @@
 using System.Text.Json;
 using ClipForge.Api.Data;
+using ClipForge.Core.Color;
+using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services.Editing;
@@ -17,9 +19,24 @@ internal static class SequenceReviewEstimate
     private const double PictureFrameS = 0.07;
     private const double SoundFrameS = 0.01;        // not measured: the sound alone, without drawing a frame
 
-    internal static double Seconds(SequenceReviewSpec spec) => StartS + (spec.Frames.Count > 0
-        ? spec.Frames.Count * ImageS
-        : Math.Max(0, spec.EndFrame - spec.StartFrame) * (SoundOnly(spec.Mode) ? SoundFrameS : PictureFrameS));
+    // Desktop, 26/12/2026, 90 frames in 1080p and in 4K: a grade makes the drawing 4 to 23% longer, and writing the tables of an animated
+    // one takes 1 to 23 ms each.
+    private const double GradedTimes = 1.2;
+    private const double GradeTableS = 0.02;
+
+    /// <param name="document">Null, as when it cannot be read, takes a sequence without a grade.</param>
+    internal static double Seconds(SequenceReviewSpec spec, SequenceDocument? document = null)
+    {
+        if (spec.Frames.Count > 0) return StartS + spec.Frames.Count * ImageS;
+        var frames = Math.Max(0, spec.EndFrame - spec.StartFrame);
+        if (SoundOnly(spec.Mode)) return StartS + frames * SoundFrameS;
+        // The light video of the colour preview has no colour: the browser puts it.
+        if (document is null || spec.Mode == SequenceColorPreview.SourceMode || !SequenceGrades.Acts(document)) return StartS + frames * PictureFrameS;
+        var starts = document.Segments.ToDictionary(segment => segment.Id);
+        var tables = document.Assembly!.Segments.Where(segment => segment.VideoFinish?.Settings.Grade is { } grade && SequenceGrades.Acts(grade) && Grading.IsAnimated(grade))
+            .Select(segment => starts[segment.Input.Id]).Sum(segment => Math.Max(0, Math.Min(spec.EndFrame, segment.EndFrame) - Math.Max(spec.StartFrame, segment.StartFrame)));
+        return StartS + frames * PictureFrameS * GradedTimes + tables * GradeTableS;
+    }
 
     /// <summary>Everything the user looks at or listens to while editing: images and a stretch of at most
     /// <see cref="SequenceReviewRequest.MaxPreviewFrames"/>. The export and its check draw the whole sequence.</summary>
@@ -35,18 +52,24 @@ internal static class SequenceReviewEstimate
         {
             if (work is null) return null;
             var asked = SequenceReviewJson.Read<SequenceReviewSpec>(work.SpecJson);
-            return (Seconds(asked), IsPreview(asked), await MemoryAsync(db, work.RevisionId, work.ProjectId, asked, ct), asked.Mode);
+            var document = await DocumentAsync(db, work.RevisionId, ct);
+            return (Seconds(asked, document), IsPreview(asked), await MemoryAsync(db, document, work.ProjectId, asked, ct), asked.Mode);
         }
         catch (Exception error) when (error is JsonException or InvalidDataException) { return null; }
     }
 
-    private static async Task<double?> MemoryAsync(AppDbContext db, Guid revisionId, Guid? projectId, SequenceReviewSpec asked, CancellationToken ct)
+    private static async Task<SequenceDocument?> DocumentAsync(AppDbContext db, Guid revisionId, CancellationToken ct)
     {
         var row = await db.EditingSequenceRevisions.AsNoTracking().SingleOrDefaultAsync(r => r.Id == revisionId, ct);
-        var size = await db.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => new { p.Width, p.Height, p.VideoCodec }).SingleOrDefaultAsync(ct);
-        if (row is null || size is null) return null;
-        try { return SequenceReviewMemory.MiB(SequenceService.ToRevision(row).Document, asked, size.Width, size.Height, size.VideoCodec); }
+        try { return row is null ? null : SequenceService.ToRevision(row).Document; }
         catch (Exception error) when (error is JsonException or InvalidDataException) { return null; }
+    }
+
+    private static async Task<double?> MemoryAsync(AppDbContext db, SequenceDocument? document, Guid? projectId, SequenceReviewSpec asked, CancellationToken ct)
+    {
+        if (document is null) return null;
+        var size = await db.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => new { p.Width, p.Height, p.VideoCodec }).SingleOrDefaultAsync(ct);
+        return size is null ? null : SequenceReviewMemory.MiB(document, asked, size.Width, size.Height, size.VideoCodec);
     }
 
     private static bool SoundOnly(string mode) => mode is "audio" or SequenceReviewRequest.AudioRecoveryMode or

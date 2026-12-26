@@ -2,6 +2,7 @@ using System.Text.Json;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,6 +26,41 @@ public sealed class SequenceReviewMemoryTests
     public void The_declaration_covers_what_was_measured_without_asking_for_much_more(int width, int height, int cuts, bool moving, double measured,
         string codec = "h264") =>
         Assert.InRange(SequenceReviewMemory.MiB(Sequence(cuts, moving), Asked("export", cuts * 20), width, height, codec)!.Value, measured * 1.05, measured * 1.35);
+
+    /// <summary>The same cuts with a grade that stands still or moves, 26/12/2026.</summary>
+    [Theory]
+    [InlineData(1920, 1080, 4, false, 564)]
+    [InlineData(1920, 1080, 12, false, 1174)]
+    [InlineData(3840, 2160, 12, false, 2827)]
+    [InlineData(3840, 2160, 12, false, 3948, "hevc")]
+    [InlineData(1920, 1080, 12, true, 2213)]
+    [InlineData(3840, 2160, 4, true, 2216)]
+    [InlineData(3840, 2160, 12, true, 6233)]
+    [InlineData(3840, 2160, 12, true, 7038, "hevc")]
+    public void The_colour_of_a_segment_is_covered_too(int width, int height, int cuts, bool animated, double measured, string codec = "h264")
+    {
+        var graded = Sequence(cuts, false, grade: Grade(animated));
+        Assert.InRange(SequenceReviewMemory.MiB(graded, Asked("export", cuts * 20), width, height, codec)!.Value, measured * 1.05, measured * 1.35);
+        // An image draws one frame, which waits for no other.
+        Assert.Equal(SequenceReviewMemory.MiB(Sequence(cuts, false, grade: Grade(false)), Asked("frame", 1, 0), width, height, codec), SequenceReviewMemory.MiB(graded, Asked("frame", 1, 0), width, height, codec));
+    }
+
+    [Fact]
+    public void A_grade_takes_longer_and_the_light_video_of_the_preview_does_not_have_it()
+    {
+        double Of(SequenceDocument? document, string mode) => SequenceReviewEstimate.Seconds(Asked(mode, 80), document);
+        var (still, moving) = (Sequence(4, false, grade: Grade(false)), Sequence(4, false, grade: Grade(true)));
+        Assert.Equal(Of(null, "export"), Of(Sequence(4, false), "export"));
+        Assert.True(Of(moving, "export") > Of(still, "export") && Of(still, "export") > Of(null, "export"));
+        Assert.Equal(Of(null, "color-source"), Of(moving, "color-source"));
+        Assert.Equal(Of(null, "audio"), Of(moving, "audio"));
+        foreach (var (width, height, codec, measured) in new[] { (1920, 1080, "h264", 167), (3840, 2160, "h264", 248), (3840, 2160, "hevc", 352) })
+            Assert.InRange(SequenceReviewMemory.MiB(moving, Asked("color-source", 80), width, height, codec)!.Value, measured * 1.05, measured * 1.35);
+    }
+
+    private static GradeDocument Grade(bool animated) => new(1, 1, [animated
+        ? new("base", "adjust", Keys: new Dictionary<string, FinishKey[]> { ["exposure"] = [new(0, 0), new(19, .5)] })
+        : new("base", "adjust", Values: new Dictionary<string, double> { ["exposure"] = .5 })]);
 
     /// <summary>Twelve cuts of twenty frames, eleven of them with a transition of four that holds a frame of the one before.</summary>
     [Theory]
@@ -150,7 +186,7 @@ public sealed class SequenceReviewMemoryTests
         await db.SaveChangesAsync();
         var unread = await JobTurn.ReadAsync(db, job, null, null, default);
         Assert.Null(unread.RamMiB);
-        Assert.NotNull(unread.EstimateS);               // the time does not depend on the sequence
+        Assert.NotNull(unread.EstimateS);               // a time is still given
     }
 
     [Theory]
@@ -175,14 +211,14 @@ public sealed class SequenceReviewMemoryTests
     }
 
     /// <summary>Cuts of twenty frames, one after the other.</summary>
-    private static SequenceDocument Sequence(int cuts, bool moving, FinishTransition? transition = null)
+    private static SequenceDocument Sequence(int cuts, bool moving, FinishTransition? transition = null, GradeDocument? grade = null)
     {
         var source = new SequenceSource(Guid.NewGuid(), "fonte.mp4", new string('a', 64), 0, 60_000_000, [new(0, "video", new(1, 15_360), 0, 921_600, null)]);
         var inputs = Enumerable.Range(0, cuts).Select(index =>
             new SequenceSegmentInput(Guid.NewGuid(), null, null, "Corte", index, index + 2 / 3m, null, [])).ToArray();
         var document = SequenceProjection.Build(Guid.NewGuid(), "Teste", source, inputs);
-        if (!moving && transition is null) return document;
-        var finish = new TimedFinish<VideoFinish>(new(Blur: moving ? 4 : 0, Framing: moving ? new([new(0, .5, .5)]) : null, Transition: transition));
+        if (!moving && transition is null && grade is null) return document;
+        var finish = new TimedFinish<VideoFinish>(new(Blur: moving ? 4 : 0, Framing: moving ? new([new(0, .5, .5)]) : null, Transition: transition, Grade: grade));
         return document with { Assembly = new(document.DurationFrames, SequenceAssembler.DefaultTracks,
             document.Segments.Select((segment, index) => new AssemblySegment(inputs[index], segment.StartFrame, null, null, false, VideoFinish: finish)).ToArray()) };
     }

@@ -346,12 +346,13 @@ public sealed partial class SequenceReviewRenderer
     {
         if (frames.Length == 0) return [];
         var outputs = new[] { "-map", "[stills]", "-fps_mode", "passthrough", "-c:v", "png", "-threads:v", "1", side + "-%03d.png" };
+        var grades = new List<GradeFile>();
         var (args, graph) = plan.Compile(sourcePath, spec, "", video: true, audio: false, measure: false, image: false,
-            wave: false, outputArguments: outputs);
+            wave: false, outputArguments: outputs, grades: grades);
         await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), graph +
             $";\n[video]select='{Select(frames.Select(frame => frame - spec.StartFrame))}',scale={plan.Width / 4}:{plan.Height / 4}:flags=area[stills]", ct);
         await plan.WriteTextAsync(spec, work, ct);
-        await runner.RunAsync("ffmpeg", args, ct, work, TimeSpan.FromMinutes(4));
+        await RunGradedAsync(plan, grades, args, work, TimeSpan.FromMinutes(4), ct);
         if (Directory.EnumerateFiles(work, side + "-*.png").Count() != frames.Length)
             throw new InvalidDataException("A composição não cobriu os quadros de evidência.");
         var artifacts = new Dictionary<long, SequenceReviewArtifact>();

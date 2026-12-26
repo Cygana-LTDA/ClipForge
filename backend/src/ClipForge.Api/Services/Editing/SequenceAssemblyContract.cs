@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ClipForge.Core;
+using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
@@ -116,6 +117,7 @@ public static class SequenceAssemblyContract
                     SequenceWordCaptions.MinEnterScale } },
             maxTimedTitles = SequenceTitles.MaxItems, maxTitleFade = SequenceTitles.MaxFade,
             // The curves with a rhythm, where they are taken: they are written like the simple ones, in the same field.
+            grade = Grading.Capabilities(), gradeMotion = new { maxFrames = SequenceFinishing.MaxGradeFrames },
             motion = new { curves = SequenceCurves.Shapes, maxFrames = SequenceCurves.MaxMovingFrames, live = SequenceLive.Parameters,
                 video = SequenceFinishing.Video.Keys, framing = true, zoom = true, title = true },
             framing = new { SequenceFraming.MaxPoints, SequenceFraming.MinSize, SequenceFraming.MinAspect,

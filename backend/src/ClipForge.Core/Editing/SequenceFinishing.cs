@@ -35,6 +35,8 @@ public static partial class SequenceFinishing
     public const int MaxKeys = 12;
     public const int MaxTransition = 60;
     public const int MaxAnimatedTitle = 300;
+    /// <summary>One minute. Each frame of an animated grade has its own colour table, and up to 95 MB of them are on the disk for each second.</summary>
+    public const int MaxGradeFrames = 1800;
     /// <summary>The curves whose arithmetic is written in the filter text. <see cref="SequenceCurves"/> has the shaped ones.</summary>
     public static IReadOnlyList<string> Curves { get; } = Array.AsReadOnly(new[] { "hold", "linear", "ease-in", "ease-out", "ease-in-out" });
     public static IReadOnlyList<string> Transitions { get; } = Array.AsReadOnly(new[] { "dissolve", "slide-left", "slide-right", "dip-black", "dip-white" });
@@ -121,6 +123,10 @@ public static partial class SequenceFinishing
             if (Colors.Any(name => finish.Keys?.ContainsKey(name) == true))
                 throw new ArgumentException("Use o ajuste de cor (grade) ou brilho, contraste e saturação do trecho, não os dois.");
             Grading.Validate(grade, extent);
+            var moving = SequenceCurves.MovingFrames(offset, length, grade.Layers.Where(layer => layer.Enabled).SelectMany(layer => layer.Keys?.Values ?? []).ToArray());
+            if (moving > MaxGradeFrames)
+                throw new ArgumentException(FormattableString.Invariant(
+                    $"A cor animada soma até {MaxGradeFrames / 1800} minuto por trecho, e aqui soma {moving / 30d:0} s. Cor parada não conta. Divida o trecho e anime cada parte, ou aproxime os quadros-chave."));
         }
         if (finish.Framing is not { } framing) return;
         // Two crops of the same picture would leave the window's size and limits ambiguous.
