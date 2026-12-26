@@ -13,12 +13,17 @@ export const browser = process.env.CHROME_PATH ?? (existsSync(installed) ? (JSON
 
 type Answer = { result?: { value?: unknown }; exceptionDetails?: { exception?: { description?: string }; text: string } }
 
-/**
- * A page with one component, in a real browser, driven by real keys and a real mouse: what the browser itself does with Esc and with the focus is
- * exactly what no imitation of the page knows. `entry` is a module of tests/pages, built as the app is.
- */
-export async function openPage(entry: string, { width = 1366, height = 768, lang = 'pt-BR' } = {}) {
-  const folder = mkdtempSync(join(tmpdir(), 'clipforge-page-'))
+/** What a page waits for something before it says that it did not happen. Only a test that fails takes this long: a page is ten times slower on a full machine, and that is not a failure. */
+const patience = 15_000
+
+const bundles = new Map<string, Promise<{ code: string; css: string }>>()
+/** Built once for all the pages of a file of tests. */
+function bundled(entry: string) {
+  if (!bundles.has(entry)) bundles.set(entry, bundle(entry))
+  return bundles.get(entry)!
+}
+
+async function bundle(entry: string) {
   const root = fileURLToPath(new URL('../..', import.meta.url))
   const built = await build({
     root, configFile: false, logLevel: 'silent', plugins: [react()], define: { 'process.env.NODE_ENV': '"production"' },
@@ -27,12 +32,23 @@ export async function openPage(entry: string, { width = 1366, height = 768, lang
   const files = (Array.isArray(built) ? built : [built]).flatMap(result => ('output' in result ? result.output : []))
   const code = files.flatMap(file => (file.type === 'chunk' ? [file.code] : [])).join('\n')
   const css = files.flatMap(file => (file.type === 'asset' && file.fileName.endsWith('.css') ? [String(file.source)] : [])).join('\n')
+  return { code, css }
+}
+
+/**
+ * A page with one component, in a real browser, driven by real keys and a real mouse: what the browser itself does with Esc and with the focus is
+ * exactly what no imitation of the page knows. `entry` is a module of tests/pages, built as the app is.
+ */
+export async function openPage(entry: string, { width = 1366, height = 768, lang = 'pt-BR' } = {}) {
+  const { code, css } = await bundled(entry)
+  const folder = mkdtempSync(join(tmpdir(), 'clipforge-page-'))
   writeFileSync(join(folder, 'page.js'), code)
   writeFileSync(join(folder, 'page.css'), css)
   writeFileSync(join(folder, 'page.html'), '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><link rel="stylesheet" href="page.css"><div id="root"></div><script src="page.js"></script></html>')
 
+  // Without a limit of frames, waiting for the page to draw takes what the drawing takes, and not the next sixtieth of a second: the 48 tests of the colour panel went from 21 s to 10.
   const child = spawn(browser, ['--headless', '--remote-debugging-port=0', `--user-data-dir=${join(folder, 'profile')}`, `--window-size=${width},${height}`, `--lang=${lang}`,
-    '--disable-gpu', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+    '--disable-gpu', '--disable-frame-rate-limit', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   const gone = new Promise<void>(resolve => child.once('exit', () => resolve()))
   let text = ''
   const address = await new Promise<string>((resolve, reject) => {
@@ -70,9 +86,14 @@ export async function openPage(entry: string, { width = 1366, height = 768, lang
   /** Until the page has drawn what the last act caused. */
   const settle = () => evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))))')
   async function until(expression: string) {
-    const answer = await evaluate<boolean>(`new Promise(done => { const end = performance.now() + 2000
-      const look = () => { const now = ${expression}; if (now || performance.now() > end) done(Boolean(now)); else requestAnimationFrame(look) }; look() })`)
+    const answer = await evaluate<boolean>(`new Promise((done, fail) => { const end = performance.now() + ${patience}
+      const look = () => { let now, late = performance.now() > end
+        // An element that the expression reads may not be there yet.
+        try { now = ${expression} } catch (error) { if (late) return fail(error) }
+        if (now || late) done(Boolean(now)); else requestAnimationFrame(look) }; look() })`)
     if (!answer) throw new Error(`Não aconteceu na página: ${expression}`)
+    // What one part of the page shows reaches the others in its next drawing.
+    await settle()
   }
   const codes: Record<string, number> = { Escape: 27, Delete: 46, Enter: 13, Tab: 9, ArrowUp: 38, ArrowRight: 39 }
   async function key(name: string, { ctrl = false, shift = false } = {}) {
@@ -92,9 +113,10 @@ export async function openPage(entry: string, { width = 1366, height = 768, lang
     await mouse('mouseReleased', x, y)
     await settle()
   }
-  /** Where an element is, once it stops there: an answer that arrives puts lines above it, and the click would fall on what took its place. */
-  const middle = (selector: string) => evaluate<{ x: number; y: number }>(`new Promise((done, fail) => { let last = ''
+  /** Where an element is, once it is there and stops: an answer that arrives puts lines above it, and the click would fall on what took its place. */
+  const middle = (selector: string) => evaluate<{ x: number; y: number }>(`new Promise((done, fail) => { let last = ''; const end = performance.now() + ${patience}
     const look = () => { try { const all = ${selector}
+      if (!all && performance.now() < end) return void requestAnimationFrame(look)
       all.scrollIntoView({ block: 'nearest' }); const { left, top, width, height } = all.getBoundingClientRect(); const now = [left, top, width, height].join()
       if (now === last) done({ x: left + width / 2, y: top + height / 2 }); else { last = now; requestAnimationFrame(look) } } catch (error) { fail(error) } }; look() })`)
   return {
