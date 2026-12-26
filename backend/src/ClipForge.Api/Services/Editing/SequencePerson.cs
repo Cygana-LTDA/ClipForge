@@ -14,7 +14,7 @@ namespace ClipForge.Api.Services.Editing;
 internal sealed record PersonCut(SequenceSource Source, (int Width, int Height) Recording, IReadOnlyDictionary<(int Stream, long Block), string?> Blocks)
 {
     /// <summary>Bump when the way the network is run changes. Its weights are pinned below.</summary>
-    internal const string Recipe = "/person-v1";
+    internal const string Recipe = "/person-v2";
     /// <summary>The file the vertical ad already uses (<c>verticalad/scripts/recorte/matte.py</c>), which the program checks before it runs.</summary>
     internal const string WeightsSha256 = "88d4531297118f595bf2fd60f6f566aec2e559393802d1f436c380f0cbbd2828";
     internal const int BlockSeconds = 10;
