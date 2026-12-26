@@ -268,6 +268,46 @@ def branch(tmp_path_factory):
     return repo
 
 
+def test_a_branch_answers_against_the_one_it_was_born_from(tmp_path, monkeypatch):
+    """The branch of an agent, born from one of integration that is ahead of main."""
+    monkeypatch.delenv(changed_tests.BASE_ENV, raising=False)
+
+    def write(name: str, *more: str) -> str:
+        (tmp_path / "test_a.py").write_text("\n\n".join(f"def {test}():\n    pass\n" for test in (name, *more)), encoding="utf-8")
+        git(tmp_path, "add", ".")
+        git(tmp_path, "commit", "-qm", name)
+        return changed_tests._git(tmp_path, "rev-parse", "HEAD").strip()
+
+    def mine(*tests: str) -> list[bool | None]:
+        changed_tests.branch_base.cache_clear()
+        return [changed_tests.changed_here(Timed("test_a.py", test), tmp_path) for test in tests]
+    git(tmp_path, "init", "-q", "-b", "main")
+    write("test_main")
+    git(tmp_path, "checkout", "-qb", "antigo")
+    git(tmp_path, "checkout", "-qb", "integracao")
+    born = write("test_main", "test_pai")
+    git(tmp_path, "checkout", "-qb", "agente")
+    assert mine("test_main", "test_pai") == [False, False]              # born now, nothing of its own
+    last = write("test_main", "test_pai", "test_meu")
+    git(tmp_path, "branch", "irmao", "integracao")
+    assert mine("test_main", "test_pai", "test_meu") == [False, False, True]
+    git(tmp_path, "checkout", "-q", "integracao")                       # asked from another folder, by the commit
+    changed_tests.branch_base.cache_clear()
+    assert changed_tests.branch_base(tmp_path, last) == born
+    git(tmp_path, "merge", "-q", "agente")
+    git(tmp_path, "checkout", "-q", "agente")
+    assert mine("test_meu") == [False]                                  # delivered
+    write("test_main", "test_pai", "test_meu", "test_novo")
+    assert mine("test_meu", "test_novo") == [False, True]
+    git(tmp_path, "checkout", "-q", "main")
+    git(tmp_path, "branch", "-D", "antigo", "irmao", "integracao", "agente")
+    assert mine("test_main") == [False]                                 # main alone: only what is not committed is new
+    monkeypatch.setenv(changed_tests.BASE_ENV, born)                    # a copy, which only has main
+    changed_tests.branch_base.cache_clear()
+    assert changed_tests.branch_base(tmp_path) == born
+    changed_tests.branch_base.cache_clear()
+
+
 @pytest.mark.parametrize("group, name, changed", [
     ("t/test_a.py", "test_velho", False), ("t/test_a.py", "test_mudado", True), ("t/test_a.py", "test_novo", True), ("t/test_b.py", "test_velho", True),
     ("t/a.test.ts", "velho", False), ("t/a.test.ts", "mudado", True), ("N.C", "Velho", False), ("N.C", "Mudado", True), ("N.C", "Sumido", None)])
