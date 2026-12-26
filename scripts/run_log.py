@@ -301,6 +301,7 @@ class Log:
         """Write the line. `cause`: of the run itself, when it is not of a suite. `changed(test)`: whether this branch made or
         changed a test that failed."""
         self.line.update(line)
+        self.line["ended"] = self.line.get("ended") or round(time.time(), 1)         # read() puts them in this order
         why = {}
         for suite, case in self.cases.items():
             if found := case.why(self.line["suites"].get(suite, 0)):
