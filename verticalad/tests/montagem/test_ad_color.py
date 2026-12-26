@@ -12,6 +12,7 @@ import adcolor
 import adlib
 import build
 import color_preview
+import cover_frames
 import matte
 import paperedit
 import plate_commands as plates
@@ -330,6 +331,69 @@ def test_the_sheet_of_a_recording_shows_the_conversion_of_the_ad(tmp_path, monke
     assert convert in made and adlib.TONEMAP_HDR not in made
 
 
+# ------------------------------------------------------------------ the frames of a cover
+
+def cover(monkeypatch, ed, *args: str, source: str = "cam.mp4") -> tuple[int, list[list[str]]]:
+    """(exit code, the commands of FFmpeg, with <pasta> for the folder) of cover_frames.py over a source of an ad."""
+    made = []
+    monkeypatch.setattr(adlib, "ffprobe_json", lambda path: {"format": {"duration": "9.0"}})
+    monkeypatch.setattr(adlib, "run", lambda cmd, **_: made.append([str(a).replace("\\", "/").replace(ed.path.parent.as_posix(), "<pasta>") for a in cmd]))
+    code = cover_frames.main([str(ed.path.parent / source), "--out", str(ed.path.parent / "capa"), *args])
+    return code, made
+
+
+BT2446A = "libplacebo=tonemapping=bt.2446a:colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv:format=yuv420p"
+
+
+@pytest.mark.parametrize("transfer,vf", [("hlg", BT2446A), ("", "null")])
+@pytest.mark.parametrize("look", ["lotus-dark", {"preset": "neutral", "exposure": 0.3, "vignette": 0.5}])
+def test_the_cover_of_an_ad_with_a_look_of_its_own_keeps_every_argument_of_ffmpeg(tmp_path, monkeypatch, look, transfer, vf):
+    # The program is out of reach in this test, as in the one of the plates.
+    for i, more in enumerate(([], ["--edit"])):
+        ed = ad(tmp_path / str(i), monkeypatch, look, tonemap="auto", transfer=transfer)
+        named = more and [*more, str(ed.path)]
+        assert cover(monkeypatch, ed, "--pick", "0.8", *named) == (0, [
+            ["ffmpeg", "-v", "error", "-ss", "0.800", "-i", "<pasta>/cam.mp4", "-frames:v", "1", "-vf", vf, "<pasta>/capa/rosto-0.8s.png"]])
+        assert cover(monkeypatch, ed, "--from", "1", "--to", "2", "--count", "2", *named) == (0, [
+            *(["ffmpeg", "-v", "error", "-y", "-ss", f"{n + 1}.000", "-i", "<pasta>/cam.mp4", "-frames:v", "1", "-vf", f"{vf},scale=270:-2",
+               f"<pasta>/capa/_cell0{n}.png"] for n in range(2)),
+            ["ffmpeg", "-v", "error", "-y", "-i", "<pasta>/capa/_cell00.png", "-i", "<pasta>/capa/_cell01.png", "-filter_complex",
+             "xstack=inputs=2:layout=0_0|w0_0:fill=black", "<pasta>/capa/prancha.jpg"]])
+        info = json.loads((ed.path.parent / "capa" / "prancha.json").read_text(encoding="utf-8"))
+        assert list(info) == ["source", "hdr", "columns", "rows", "times"]
+
+
+def test_the_cover_asks_for_the_colour_of_the_ad(tmp_path, monkeypatch, fake_program, capsys):
+    ed = ad(tmp_path, monkeypatch, grade(HLG, LIGHT, vignette=0.5), tonemap="auto", matrix="bt2020nc", transfer="hlg")
+    code, ((*_, vf, _),) = cover(monkeypatch, ed, "--pick", "0.8", "--edit", str(ed.path))
+    # Conversion and look in one table, as in the plate; the vignette belongs to the frame of the video.
+    assert code == 0 and vf.count("lut3d") == 1 and WHOLE in vf and "tonemap" not in vf and "vignette" not in vf
+    # Without a conversion in the grade, the recording takes the tone mapping of the ad, not the one of the old covers.
+    old = ad(tmp_path / "b", monkeypatch, grade(LIGHT), tonemap="auto", matrix="bt2020nc", transfer="hlg")
+    _, cells = cover(monkeypatch, old, "--from", "0", "--to", "1", "--count", "2", "--edit", str(old.path))
+    assert all(cell[-2].startswith(adlib.TONEMAP_HDR + ",") and LOOK in cell[-2] and cell[-2].endswith(",scale=270:-2") for cell in cells[:2])
+    assert cover(monkeypatch, ed, "--pick", "1", "--edit", str(ed.path), source="base.mp4") == (2, [])
+    assert "tire o --edit" in capsys.readouterr().err
+    wrong = ad(tmp_path / "c", monkeypatch, grade(LOG, HLG), tonemap="auto", matrix="bt2020nc", transfer="hlg")
+    assert cover(monkeypatch, wrong, "--pick", "1", "--edit", str(wrong.path)) == (2, [])
+    assert "HLG" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("shape,second,frame", [
+    ("plain", 0.5, 6), ("plain", 1.0, 21), ("plain", 0.42, 4), ("plain", 1.46, 35), ("plain", 1.6, None), ("plain", 0.2, None),
+    ("freeze", 0.0, 6), ("slow", 0.0, 3), ("slow", 0.68, 35), ("slow", 0.8, None)])
+def test_the_cover_of_a_colour_that_moves_has_the_one_of_its_instant(tmp_path, monkeypatch, fake_program, capsys, shape, second, frame):
+    """The take shows 0.5 to 1.5 s of the camera from frame 6 on, after an intro that shows the 3 frames before it; the site is shown at half the speed, those 3 frames too."""
+    ed = ad(tmp_path, monkeypatch, grade(RISING), shape)
+    source = "cam" if shape == "plain" else "site"
+    assert cover_frames.shown_at(ed, source, second) == frame
+    fake_program.clear()
+    code, _ = cover(monkeypatch, ed, "--pick", str(second), "--edit", str(ed.path), source=f"{source}.mp4")
+    asked = [args[args.index("--frames") + 1] for args, _ in fake_program if args[0] == "tables"]
+    assert code == 0 and f"{30 if frame is None else frame}:1" in asked
+    assert ("não aparece no vídeo" in capsys.readouterr().out) == (frame is None)
+
+
 def test_the_real_program_refuses_a_wrong_layer_in_portuguese(color_program):
     with pytest.raises(ValueError, match="luz.*exposure"):
         adcolor.described(grade({**LIGHT, "values": {"exposure": 99}}))
@@ -464,6 +528,20 @@ def test_the_plate_has_the_colour_of_the_core(tmp_path, real_tables, plain_plate
     name, = adcolor.TOKEN.findall(" ".join(str(a) for a in plates.arguments(ed)))
     expected = coded_of(sample(adcolor.tables_folder() / name, rgb_of(levels(tmp_path / "cam.mp4", pix), matrix)))
     assert np.abs(made - expected).max() <= 2
+
+
+@needs_ffmpeg
+@pytest.mark.render
+@pytest.mark.parametrize("layers,tags,pix,matrix", [([LIGHT], SDR_TAGS, "yuv420p", "bt709"), ([HLG, LIGHT], HLG_TAGS, "yuv420p10le", "bt2020")],
+                         ids=["ordinary", "hlg"])
+def test_the_cover_and_the_plate_have_the_same_colour(tmp_path, real_tables, plain_plates, layers, tags, pix, matrix):
+    ed, made = plain_plates(tmp_path, layers, tags, pix, matrix)
+    assert cover_frames.main([str(tmp_path / "cam.mp4"), "--out", str(tmp_path), "--pick", "0", "--edit", str(ed.path)]) == 0
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(tmp_path / "rosto-0s.png"), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                         capture_output=True, check=True).stdout
+    middle = np.frombuffer(raw, np.uint8).reshape(H, W, 3)[CELL // 2::CELL, CELL // 2::CELL] / 255
+    # The PNG has only the colours of the screen: what the plate codes past them is compared clipped, as a player shows it.
+    assert np.abs(middle - np.clip(rgb_of(made, "bt709"), 0, 1)).max() * 255 <= 2.5
 
 
 @needs_ffmpeg

@@ -8,6 +8,8 @@ Detalhe do passo 9 do [SKILL.md](../SKILL.md#fluxo): `cover_frames.py`, `vertica
 & .venv\Scripts\python.exe verticalad/scripts/recorte/cover_frames.py "<bruto>" --out <pasta>/capa/work --pick 2.58
 node verticalad/covers/cover.js <pasta>/capa/capa.json --guias
 ```
+**Cor do vídeo na capa.** Se o `grade` do anúncio é o ajuste da Edição (`clipforge.grade`), acrescente `--edit <pasta>/edit.json` aos comandos do bruto: o quadro sai com a conversão e o visual do vídeo, no instante em que ele aparece. A vinheta fica de fora, porque é do quadro 9:16. Com um visual do próprio anúncio, `--edit` não muda nada. O `base.mp4` já tem a cor e vai sem `--edit`.
+
 O `capa.json` aceita `brand`, `image` (o quadro do `--pick`) ou `base` + `at`, `face` [x, y] nos pixels da imagem, `zoom` (1,5), `offset`, `logo`, `logoH`, `kicker`, `lines` (`*palavra*` vira pílula), `out` e `outAbs`. Exemplo: `artifacts/vertical-ad/pixel-mesmo-problema/capa/capa.json`. Nada é sobrescrito.
 - **Foto do iPhone (HEIC):** `cover_frames.py <foto.HEIC> --out <pasta>` grava o PNG em tamanho cheio (a grade de blocos não aceita filtro no FFmpeg 9.1); o `cover.js` também aceita o HEIC direto em `image`.
 - **Pessoa recortada sobre um fundo** (react de site): `"cutout": true` recorta a foto com `matte.py --still` (ou `{"ratio": 0.18, "levels": [170, 240]}`, os valores da capa da Cygana); `background` é uma imagem ou um vídeo (quadro em `bgAt` s), desenhado com 1080 de largura sob a foto e deslocado por `bgOffset` [x, y].

@@ -371,6 +371,16 @@ public sealed class CubeLutTests
         var notices = GradeNotices.Export(Grade(Lut(hard, "technical"), adjust, new GradeLayer("off", "adjust", Enabled: false)), _ => hard);
         Assert.Equal(["needs-source", "license", "animation", "layer-off", "precision"], notices.Select(notice => notice.Code));
         Assert.Contains("(exposure)", notices[2].Message);
+        // With a comma, whatever the language of the machine.
+        var before = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            var precision = GradeNotices.Export(Grade(Lut(hard, "technical"), adjust), _ => hard)[^1];
+            Assert.Equal("precision", precision.Code);
+            Assert.Matches(@"até \d+,\d níveis de 255 em 99% das cores, e \d+,\d no pior caso\.$", precision.Message);
+        }
+        finally { CultureInfo.CurrentCulture = before; }
         Assert.Equal("needs-source", Assert.Single(GradeNotices.Export(Grade(Layer("hdr", "transfer=hlg")))).Code);
         Assert.Equal("mask", Assert.Single(GradeNotices.Export(new(1, 1, [new("a", "adjust", Mask: new([new("j", "ellipse")]))]))).Code);
     }
