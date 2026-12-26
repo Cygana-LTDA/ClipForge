@@ -66,7 +66,7 @@ internal static class SequenceColorPreview
         var stages = steps?.SelectMany(step => SequenceGrades.Stages(step.Part, luts, ct)).ToArray() ?? SequenceGrades.Stages(grade, luts, ct);
         // An imported table keeps its points: with others, its corners would be cut.
         if (draft) stages = [.. stages.Select(stage => SequenceGrades.Tables(stage.Part).Any() ? stage : stage with { Size = stage.Size == GradeTable.MaxSize ? DraftSize : stage.Size })];
-        var values = new byte[stages.Sum(stage => SequenceGrades.TableBytes(stage.Size))];
+        var values = new byte[stages.Sum(stage => GradeMotion.Bytes(stage.Size))];
         var place = 0;
         foreach (var stage in stages)
         {

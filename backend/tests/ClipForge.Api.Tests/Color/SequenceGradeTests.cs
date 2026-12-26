@@ -71,17 +71,45 @@ public sealed class SequenceGradeTests : IDisposable
     {
         var moving = SequenceGrades.Moving(Moving([new(3, 0), new(6, .6), new(20, .6), new(22, 0)]), 0, 30);
         Assert.Equal([0, 4, 5, 6, 21, 22], moving.Clocks);
-        Assert.Equal("if(lt(N,1),N+0,if(lt(N,4),N+3,N+17))", SequenceGrades.Times(moving));
+        Assert.Equal("if(lt(N,1),N+0,if(lt(N,4),N+3,N+17))", GradeMotion.Times(moving.Clocks));
         Assert.Equal(6 * 12 * 36 * 36 * 36, moving.Bytes);
         // The window of a preview has its own first table, whatever the animation is doing there.
         Assert.Equal([12], SequenceGrades.Moving(moving.Grade, 12, 5).Clocks);
 
         // Two hundred pauses: FFmpeg refuses an expression a hundred levels deep.
         var steps = Enumerable.Range(0, 200).Select(index => new FinishKey(index * 5, index % 2 * .5 + .1, "hold")).ToArray();
-        var times = SequenceGrades.Times(SequenceGrades.Moving(Moving(steps), 0, 1000));
+        var times = GradeMotion.Times(SequenceGrades.Moving(Moving(steps), 0, 1000).Clocks);
         var (deep, deepest) = (0, 0);
         foreach (var letter in times) deepest = Math.Max(deepest, deep += letter switch { '(' => 1, ')' => -1, _ => 0 });
         Assert.InRange(deepest, 1, 18);
+    }
+
+    /// <summary>The vertical ad writes the same filters in Python, and test_ad_color.py reads the same example: whoever changes one of the two changes the example, and the other side fails.</summary>
+    [Fact]
+    public void TheFiltersOfFfmpegAreTheOnesOfTheVerticalAd()
+    {
+        var example = JsonDocument.Parse(File.ReadAllText(RepositoryRoot.PathOf("backend", "tests", "ClipForge.Api.Tests", "Fixtures", "color-filter.json"))).RootElement;
+        string Text(params string[] path) => path.Aggregate(example, (now, name) => now.GetProperty(name)).GetString()!;
+        (string[] Lines, GradeFile File, IReadOnlyList<string> Arguments) Made(GradeDocument grade, SourceColor color)
+        {
+            var files = new List<GradeFile>();
+            var (arguments, graph) = Compile(Document(grade), color, files);
+            return (graph.Split(";\n"), Assert.Single(files), arguments);
+        }
+
+        foreach (var back in example.GetProperty("back").EnumerateObject())
+        {
+            var made = Made(Still(.5), new(back.Name == "" ? null : back.Name, "tv"));
+            Assert.Contains(made.Lines, line => line.StartsWith($"[raw0]{Text("still").Replace("{table}", made.File.Name)},{back.Value.GetString()},setparams=", StringComparison.Ordinal));
+        }
+        var log = Made(new(1, 1, [new("log", "log", Options: new Dictionary<string, string> { ["profile"] = "s-log3-cine" })]), new(null, null) { Silent = true, Converted = true });
+        Assert.Contains(log.Lines, line => line.StartsWith($"[raw0]{Text("stillFromLog").Replace("{table}", log.File.Name)},{Text("back", "bt709")},setparams=", StringComparison.Ordinal));
+
+        var moving = Made(Moving([new(0, 0), new(5, .6)]), new("bt709", "tv"));
+        Assert.Contains($"[raw0]{Text("moving", "picture")}[plain0]", moving.Lines);
+        Assert.Contains(moving.Lines, line => line.EndsWith($"{Text("moving", "tablesClock").Replace("{times}", GradeMotion.Times(moving.File.Clocks))}[tables0]", StringComparison.Ordinal));
+        Assert.Contains(moving.Lines, line => line.StartsWith($"[plain0][tables0]{Text("moving", "apply")},", StringComparison.Ordinal) && line.Contains(Text("back", "bt709"), StringComparison.Ordinal));
+        Assert.Equal(Text("moving", "tablesFormat"), moving.Arguments[moving.Arguments.ToList().IndexOf("-pixel_format") + 1]);
     }
 
     /// <summary>The small table where it is enough, and the same one in every window of the segment.</summary>
@@ -159,7 +187,7 @@ public sealed class SequenceGradeTests : IDisposable
         var plan = new SequenceRenderPlan(Document(Moving([new(0, 0), new(5, .6)])), new Dictionary<Guid, EditDocument>()) { Color = new("bt709", "tv") };
         await Assert.ThrowsAnyAsync<Exception>(() => new SequenceReviewRenderer(runner).RenderAsync(plan, null, new("segment", 0, 10, [], null, null, null),
             "fonte.mp4", root, _ => Task.CompletedTask, default));
-        Assert.Equal(6 * SequenceGrades.TableBytes(36), runner.Tables);
+        Assert.Equal(6 * GradeMotion.Bytes(36), runner.Tables);
         Assert.Empty(Directory.GetFiles(root, "*.f32"));
     }
 

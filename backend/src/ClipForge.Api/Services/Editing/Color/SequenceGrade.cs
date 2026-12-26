@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using ClipForge.Core.Color;
@@ -63,7 +62,7 @@ internal sealed record GradeFile(string Name, GradeDocument Grade, int Size, IRe
     /// <summary>Makes a file that is not the table of <see cref="Grade"/>: the light that a halo takes, or the plate of a grain.</summary>
     internal Func<CancellationToken, byte[]>? Content { get; init; }
     internal bool Animated => Clocks.Count > 0;
-    internal long Bytes => Animated ? Clocks.Count * (Picture?.Bytes ?? SequenceGrades.TableBytes(Size)) : 0;
+    internal long Bytes => Animated ? Clocks.Count * (Picture?.Bytes ?? GradeMotion.Bytes(Size)) : 0;
     /// <summary>The file has the pictures of a mask, one for each clock, and no table.</summary>
     internal MaskPicture? Picture { get; init; }
     /// <summary>The table is of this, and not of the colours of the grade.</summary>
@@ -75,12 +74,10 @@ internal static class SequenceGrades
 {
     /// <summary>Added to the recipe of a result with a grade. Bump when the filters, the size of the tables or the way they are written change.
     /// The formulas have their own version, inside the document.</summary>
-    internal const string Recipe = "/grade-v1";
-    /// <summary>FFmpeg takes one table a frame only as a picture whose side is a cube: 36 points or 64 (level 6 or 8 of <c>haldclut</c>). Only an imported
-    /// table that moves, with corners of its own, asks for the ones above: 81, 100 or 121.</summary>
-    internal const int SmallSize = 36, LargeSize = 64;
-
-    internal static long TableBytes(int size) => 3L * sizeof(float) * size * size * size;
+    internal const string Recipe = "/grade-v2";
+    /// <summary>In the name of each table, with its grade and its size. Bump only when the same grade and size give other bytes: a new way to choose the size gives another
+    /// name by itself, and the tables that a project keeps go on serving.</summary>
+    private const string TableRecipe = "/grade-v1";
 
     /// <summary>False when every colour would come back and no light spreads: no filter is written, and the picture is the one without a grade. The grain is not
     /// here, because it is not of the picture of a segment (<see cref="GradeGraph.Grained"/>).</summary>
@@ -106,7 +103,7 @@ internal static class SequenceGrades
     /// <summary>The tables of a grade, in order (<see cref="GradeStages.Of"/>), with the sizes that FFmpeg takes in the ones that move. The render, the
     /// images and the live preview all ask here. Halation and grain are not colours, and do not change the tables nor their names.</summary>
     internal static IReadOnlyList<GradeStage> Stages(GradeDocument grade, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct = default) =>
-        [.. GradeStages.Of(GradeEffects.Colours(grade), Find(luts), ct).Select(stage => Grading.IsAnimated(stage.Part) ? stage with { Size = Size(stage.Part, luts) } : stage)];
+        [.. GradeStages.Of(GradeEffects.Colours(grade), Find(luts), ct).Select(stage => Grading.IsAnimated(stage.Part) ? stage with { Size = Size(stage.Part, luts, ct) } : stage)];
 
     internal static Func<string, CubeLut?> Find(IReadOnlyDictionary<string, CubeLut>? luts) => table => luts?.GetValueOrDefault(table);
 
@@ -125,37 +122,8 @@ internal static class SequenceGrades
         return new(y + 1.5748 * v, y - (.2126 * 1.5748 * v + .0722 * 1.8556 * u) / .7152, y + 1.8556 * u);
     }
 
-    /// <summary>Points on each side of the table. An animated grade has the same size in every window, also in a still image of it,
-    /// so that a preview, a piece of an export and the whole export draw the same colours.</summary>
-    internal static int Size(GradeDocument grade, IReadOnlyDictionary<string, CubeLut>? luts = null)
-    {
-        if (!Grading.IsAnimated(grade)) return GradeStages.Size(grade);
-        // Measured, not deduced from the names of the controls: a kind of layer added later chooses well by itself.
-        int[] sizes = Tables(grade).Any() ? [SmallSize, LargeSize, 81, 100, 121] : [SmallSize, LargeSize];
-        var context = CubeLut.Context(Find(luts));
-        var moments = GradeStages.Clocks(grade).Select(clock => Grading.Compile(Grading.At(grade, clock), context)).ToArray();
-        return sizes[..^1].FirstOrDefault(size => !moments.Any(exact => Misses(exact, size)), sizes[^1]);
-    }
-
-    /// <summary>True when more than one colour in a hundred would be off by more than a level in 255 with a table of this size: the promise of
-    /// the large one (docs/index.html#cor). A narrow curve of hue or a strong gamma asks for it.</summary>
-    private static bool Misses(GradePixel exact, int size)
-    {
-        const int colours = 8000;
-        var table = GradeTable.Bake(exact, size);
-        var off = 0;
-        for (var index = 1; index <= colours; index++)
-        {
-            // Spread without a pattern (the steps come from the root of x⁴ = x + 1): a regular grid falls in step with the points of the
-            // table, where it is always right, and missed a narrow curve of green.
-            Rgb colour = new(index * .8191725133961645 % 1, index * .6710436067037893 % 1, index * .5497004779019703 % 1);
-            var (right, given) = (exact(colour), table.Sample(colour));
-            if (Off(right.R, given.R) || Off(right.G, given.G) || Off(right.B, given.B)) off++;
-        }
-        return off > colours / 100;
-
-        static bool Off(double right, double given) => Math.Abs(Math.Clamp(right, 0, 1) - Math.Clamp(given, 0, 1)) > 1 / 255d;
-    }
+    /// <summary>Points on each side of the table (<see cref="GradeMotion.Size"/>), the same in every window of an animated grade and in a still image of it.</summary>
+    internal static int Size(GradeDocument grade, IReadOnlyDictionary<string, CubeLut>? luts = null, CancellationToken ct = default) => GradeMotion.Size(grade, Find(luts), ct);
 
     /// <summary>The table of one still grade. For the frame of an animated one, pass the size of the whole of it.</summary>
     internal static GradeFile Still(GradeDocument grade, int? size = null, IReadOnlyDictionary<string, CubeLut>? luts = null)
@@ -168,36 +136,11 @@ internal static class SequenceGrades
     /// <summary>The tables of a stretch of an animated grade: only the frames where the colour changes, and always the first one.</summary>
     internal static GradeFile Moving(GradeDocument grade, long clock, long count, int? size = null, IReadOnlyDictionary<string, CubeLut>? luts = null)
     {
-        var clocks = new List<long>();
-        string? before = null;
-        for (var frame = clock; frame < clock + count; frame++)
-        {
-            var now = Grading.Signature(Grading.At(grade, frame));
-            if (now != before) clocks.Add(frame);
-            before = now;
-        }
         var points = size ?? Size(grade, luts);
-        return new($"cor-{Key(grade, $"{points} {clock} {count}")}.f32", grade, points, clocks, luts);
+        return new($"cor-{Key(grade, $"{points} {clock} {count}")}.f32", grade, points, [.. GradeMotion.Frames(grade, clock, count)], luts);
     }
 
-    private static string Key(GradeDocument grade, string rest) => SequenceReviewService.Hash($"{Recipe}\n{Grading.Signature(grade)}\n{rest}")[..32];
-
-    /// <summary>The frame of each table, as the time FFmpeg shows it: tables in a row differ by one frame, and each pause adds its length.</summary>
-    internal static string Times(GradeFile file)
-    {
-        var runs = new List<(int First, long Shift)>();
-        for (var index = 0; index < file.Clocks.Count; index++)
-            if (file.Clocks[index] - file.Clocks[0] - index is var shift && (runs.Count == 0 || runs[^1].Shift != shift)) runs.Add((index, shift));
-        return Tree(CollectionsMarshal.AsSpan(runs));
-
-        // Balanced: FFmpeg refuses an expression a hundred levels deep.
-        static string Tree(ReadOnlySpan<(int First, long Shift)> runs)
-        {
-            if (runs.Length == 1) return FormattableString.Invariant($"N+{runs[0].Shift}");
-            var half = runs.Length / 2;
-            return FormattableString.Invariant($"if(lt(N,{runs[half].First}),{Tree(runs[..half])},{Tree(runs[half..])})");
-        }
-    }
+    private static string Key(GradeDocument grade, string rest) => SequenceReviewService.Hash($"{TableRecipe}\n{Grading.Signature(grade)}\n{rest}")[..32];
 
     /// <summary>Writes the files a graph names, in the folder where FFmpeg runs.</summary>
     /// <param name="cache">The still tables of the project; null computes them and leaves nothing behind.</param>
@@ -238,32 +181,12 @@ internal static class SequenceGrades
         return memory.ToArray();
     }
 
-    // One picture of 32-bit floats for each table, its planes in the order of FFmpeg: green, blue and red.
     private static async Task WriteTablesAsync(GradeFile file, string path, CancellationToken ct)
     {
-        var points = file.Size * file.Size * file.Size;
-        var picture = new float[3 * points];
         await using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 0, useAsync: true);
-        if (file.Picture is { } mask)
-        {
-            foreach (var clock in file.Clocks) await stream.WriteAsync(mask.Draw(clock, ct), ct);
-            return;
-        }
-        var bytes = new byte[picture.Length * sizeof(float)];
-        var context = CubeLut.Context(Find(file.Luts));
-        foreach (var clock in file.Clocks)
-        {
-            var values = GradeTable.Bake(Grading.At(file.Grade, clock), file.Size, context, ct: ct).Values;
-            Planes(values.Span, picture);
-            Buffer.BlockCopy(picture, 0, bytes, 0, bytes.Length);
-            await stream.WriteAsync(bytes, ct);
-        }
-
-        void Planes(ReadOnlySpan<float> values, float[] target)
-        {
-            for (var index = 0; index < points; index++)
-                (target[index], target[points + index], target[2 * points + index]) = (values[3 * index + 1], values[3 * index + 2], values[3 * index]);
-        }
+        var pictures = file.Picture is { } mask ? file.Clocks.Select(clock => (ReadOnlyMemory<byte>)mask.Draw(clock, ct))
+            : GradeMotion.Pictures(file.Grade, file.Clocks, file.Size, CubeLut.Context(Find(file.Luts)), ct);
+        foreach (var picture in pictures) await stream.WriteAsync(picture, ct);
     }
 
     /// <summary>The tables of a long animated grade take gigabytes, and nobody reads them after the run.</summary>

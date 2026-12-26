@@ -129,6 +129,19 @@ public sealed class ColorProgramTests : IDisposable
                 (values[12 * points + point], values[13 * points + point], values[14 * points + point]));
     }
 
+    /// <summary>The ad keeps the picture that a table drew by the name of the table, so the name has to be the content, all of it.</summary>
+    [Fact]
+    public void The_name_of_a_moving_file_is_its_content()
+    {
+        string File(string grade, string frames, params string[] more) => Assert.Single(Tables(Grade(grade), ["--frames", frames, .. more]).GetProperty("stages").EnumerateArray()).GetProperty("file").GetString()!;
+        var name = File(Rising, "0:40");
+        Assert.Equal($"cor-{Convert.ToHexStringLower(SHA256.HashData(System.IO.File.ReadAllBytes(Path.Combine(folder, name))))[..32]}-36.f32", name);
+        // The same colours later in the ad are the same file, and one frame of another colour is another.
+        Assert.Equal(name, File(Rising.Replace("10,", "20,").Replace("14,", "24,"), "0:40", "--later"));
+        Assert.NotEqual(name, File(Rising.Replace("""{"frame":14""", """{"frame":13,"value":0.7},{"frame":14"""), "0:40", "--later"));
+        Assert.Equal(name, Path.GetFileName(Assert.Single(Directory.GetFiles(folder))));
+    }
+
     [Fact]
     public void One_frame_of_a_moving_grade_is_a_still_table() =>
         Assert.Equal(0, Assert.Single(Tables(Grade(Rising), "--frame", "12").GetProperty("stages").EnumerateArray()).GetProperty("tables").GetInt32());

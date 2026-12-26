@@ -40,8 +40,8 @@ NO_LOOK = object()               # `grade` of `plate`: only what turns the recor
 TOKEN = re.compile(r"<(cor-[0-9a-f]{32}-\d+\.(?:cube|f32))>")
 UNUSED_DAYS = {".f32": 1, ".cube": 30}      # a moving table takes gigabytes; the plate it drew is what stays
 # What FFmpeg calls a matrix in ffprobe -> in `scale`.
-MATRICES = {"bt709": "bt709", "smpte170m": "smpte170m", "bt470bg": "bt470", "smpte240m": "smpte240m", "fcc": "fcc",
-            "bt2020nc": "bt2020", "bt2020c": "bt2020"}
+MATRICES = {"bt709": "bt709", "smpte170m": "smpte170m", "bt470bg": "bt470bg", "smpte240m": "smpte240m", "fcc": "fcc",
+            "bt2020nc": "bt2020nc", "bt2020c": "bt2020"}
 TRANSFERS = {"arib-std-b67": "hlg", "smpte2084": "pq"}
 AS_BT709 = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
 TYPE_NAMES = {"hdr": "de HDR", "log": "de Log", "lut": "por LUT técnica"}
@@ -463,12 +463,14 @@ def match(reference, shot) -> dict:
 
 
 def identity(ed):
-    """What the colour of the whole ad depends on, for a cache key."""
+    """What the edit says of the colour of the whole ad, for a cache key. With a clipforge.grade it is not everything: the formulas are in the program, and
+    who keeps a picture adds the filters that drew it (build.colour_key), which name each table by its content. The version of the program
+    does not enter: most changes of the Core leave the tables as they were."""
     grade = ed.data.get("grade")
     if not is_document(grade):
         return adlib.grade_filter(grade)
     # What `converts` reads of a source: a recording that becomes a screen loses the conversion with nothing else changed in the edit.
-    return ["clipforge.grade", program()[1], grade, sorted([s.id, s.kind, s.tonemap] for s in ed.sources.values())]
+    return ["clipforge.grade", grade, sorted([s.id, s.kind, s.tonemap] for s in ed.sources.values())]
 
 
 def check(ed) -> None:
