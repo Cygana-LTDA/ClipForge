@@ -21,6 +21,7 @@ import SequenceZoomPreview from './SequenceZoomPreview'
 import SequenceCaptionPreview from './SequenceCaptionPreview'
 import SequenceBrollEditor, { SequenceBrollPreview } from './SequenceBrollEditor'
 import SequenceGraphicsEditor, { SequenceGraphicsPreview } from './SequenceGraphicsEditor'
+import SequenceColorSection from './SequenceColorSection'
 import SequenceMusicEditor from './SequenceMusicEditor'
 import { musicNote } from './sequenceMusic'
 import { finishingOn } from './sequenceFormat'
@@ -132,13 +133,14 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
   const placed = new Set(operations.flatMap(operation => operation.op === 'put-graphics' ? [operation.id] : []))
   const proposedGraphics = preview?.result.document.graphics?.items.filter(item => placed.has(item.id)) ?? []
 
-  async function send(action: 'preview' | 'apply') {
+  /** `steps`: another panel may write its own operations at once, while nothing waits in the batch. The answer is why it was not done. */
+  async function send(action: 'preview' | 'apply', steps = operations): Promise<string> {
     const from = readLocation()
     setBusy(action)
     setError('')
     const body = {
       contract: 'clipforge.sequence-operations', version: 1, expectedCurrentRevisionId: basis.revision.id,
-      name: operationName.trim(), operations,
+      name: operationName.trim(), operations: steps,
     }
     const content = JSON.stringify(body)
     if (latest.current?.content !== content) latest.current = { content, requestId: crypto.randomUUID() }
@@ -150,14 +152,16 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
       })
       if (action === 'preview') setPreview({ result, body: payload })
       else if (result.revision) {
-        for (const operation of operations) onActivity('command', operation.op, basis.revision.id)
+        for (const operation of steps) onActivity('command', operation.op, basis.revision.id)
         await onSaved(result.revision.id, from)
       }
     } catch (reason) {
       if (isRefusal(reason)) onActivity('refusal', `${action}-batch`, basis.revision.id)
-      setError((reason as Error).message)
+      if (steps === operations) setError((reason as Error).message)
+      return (reason as Error).message
     }
     finally { setBusy('') }
+    return ''
   }
 
   function update(steps: Operation[]) {
@@ -199,6 +203,9 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
         document={draft} clips={clips} path={`${path}/revisions/${basis.revision.id}/transcripts`}
         finishing={finishing} zoom={capabilities?.zoom} batch={preview ? [] : operations}
         canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
+      <SequenceColorSection path={path} revisionId={basis.revision.id} document={basis.document} capabilities={finishing} batch={operations}
+        most={50 - operations.length} disabled={Boolean(busy)} onStage={steps => update([...operations, ...steps])}
+        onSave={steps => operationName.trim() ? send('apply', steps) : Promise.resolve('Dê um nome à montagem antes de gravar.')} />
       <SequenceBrollEditor path={path} items={draft.broll?.items ?? []} duration={draft.durationFrames}
         canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
       <SequenceMusicEditor path={path} document={draft} capabilities={capabilities?.music} batch={preview ? [] : operations}

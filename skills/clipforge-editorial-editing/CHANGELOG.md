@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **1.20.0 (2026-12-26). Cor na tela.** Nova reference: onde abrir o painel Cor, a ordem que ajuda, o que cada aviso quer dizer, copiar a cor e conferir com o quadro do FFmpeg. Estilo de cor é opção do usuário, nunca escolha da Skill.
 - **1.19.0 (2026-12-25).** Reúne as entradas sem versão logo abaixo, até a versão anterior.
 - **Vídeo deitado longo (2026-12-25).** A exportação sai em pedaços e continua depois de uma queda. A capa da variante por conta também funciona na tela deitada.
 - **Quando marcar a região da pessoa (2026-12-25).** Também com alguém de lado, com a mão no rosto ou muita pele à mostra, e com que campos; e o que fazer com `internal-cut`. Veio de um teste com gravação real.

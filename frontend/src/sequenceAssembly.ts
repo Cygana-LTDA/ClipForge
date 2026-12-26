@@ -1,6 +1,7 @@
 import type { FrameFormatName } from './frameFormats'
 import type { WordHighlight } from './sequenceWordBox'
 import type { FramingCapabilities } from './SequenceFramingFields'
+import type { ColorCapabilities, Grade } from './sequenceColor'
 import type { FadeOperation } from './sequenceFade'
 import type { SourceFraming } from './sequenceFraming'
 import type { PictureFit } from './sequenceFormat'
@@ -42,6 +43,8 @@ export type VideoFinish = {
   keys?: FinishKeys; framing?: SourceFraming
   /** Repetition and tremble, written by an agent. The form shows them and sends them back untouched. */
   live?: Record<string, { repeat?: object; wobble?: object; frames?: number }>
+  /** The colour, which has its own panel (docs/index.html#cor-tela). */
+  grade?: Grade
 }
 export type FinishType = {
   font: string; size: number; bold: boolean; color: string; align: string; outline: number
@@ -66,6 +69,8 @@ export type FinishCapabilities = {
     box: { maxRadius: number; maxPadding: number; maxBorder: number; maxMoveFrames: number; maxOvershoot: number; minEnterScale: number } }
   videoPresets: Record<string, VideoFinish>; textPresets: Record<string, FinishType>; mixPresets: Record<string, TrackMix>
   framing: FramingCapabilities; voice: VoiceCapabilities
+  /** Absent in an API from before the colour panel. */
+  grade?: ColorCapabilities; gradeMotion?: { maxFrames: number }
 }
 export type AssemblyEntry = {
   input: { id: string; captions: Cue[] }; video: Route | null; audio: Route | null; captionsEnabled: boolean
