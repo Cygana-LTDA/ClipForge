@@ -75,6 +75,28 @@ public sealed class SequenceEffectTests
         Assert.Equal(2, arguments.Count(argument => argument.StartsWith("grao-", StringComparison.Ordinal)));
     }
 
+    /// <summary>One grain over everything filmed, whatever the video track: the segment on top says which, also when it says none.</summary>
+    [Fact]
+    public void TheGrainCoversEveryVideoTrack()
+    {
+        GradeDocument plain = new(1, 1, []), grain = plain with { Grain = new() };
+        var whole = Compile(Second([plain, plain, plain]), 90);
+        Assert.DoesNotContain("enable=", Assert.Single(whole.Graph.Split(";\n"), line => line.Contains("lut2=", StringComparison.Ordinal)));
+        // The second track has only the middle segment, and then a grain of its own switched off.
+        Assert.Equal(whole.Graph.Split("lut2=").Length, Compile(Second([plain, plain, plain], routed: true), 90).Graph.Split("lut2=").Length);
+        var off = Compile(Second([plain, plain with { Grain = new(false) }, plain], routed: true), 90).Graph;
+        Assert.Equal("between(t,(0-0.5)/30,(30-0.5)/30)+between(t,(60-0.5)/30,(90-0.5)/30)", off.Split("lut2=")[1].Split("enable='")[1].Split('\'')[0]);
+
+        SequenceDocument Second(GradeDocument[] grades, bool routed = false)
+        {
+            var document = Build(grades, false);
+            var assembly = document.Assembly! with { Grade = grain };
+            AssemblyOperation[] operations = [new AddTrack("video-2", "video", "Vídeo 2"), .. routed ? [new RouteSegment(SequenceEffectTests.Second, "video", "video-2")] : Array.Empty<AssemblyOperation>()];
+            assembly = SequenceAssembler.Apply(assembly, operations, false, new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>());
+            return SequenceAssembler.Project(document, "Cor", assembly);
+        }
+    }
+
     [Fact]
     public void TheLiveTablesHaveTheColoursAndSayWhatIsMissing()
     {
