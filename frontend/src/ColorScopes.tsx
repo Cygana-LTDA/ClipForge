@@ -10,8 +10,8 @@ const marks = ([['R', 191, 0, 0], ['Y', 191, 191, 0], ['G', 0, 191, 0], ['C', 0,
 /** Skin of any tone falls near this line: only the light and the intensity change. */
 const SKIN = 123 * Math.PI / 180
 
-/** The waveform and the vectorscope of the picture on the screen, and how much of it has no detail left. */
-export default function ColorScopes({ picture }: { picture: ScopePicture | null }) {
+/** The waveform and the vectorscope of the picture on the screen, and how much of it has no detail left. `before`: what it is compared with, in words. */
+export default function ColorScopes({ picture, before }: { picture: ScopePicture | null; before: string }) {
   const wave = useRef<HTMLCanvasElement>(null)
   const vector = useRef<HTMLCanvasElement>(null)
   const [channels, setChannels] = useState<'luma' | 'rgb'>('luma')
@@ -62,8 +62,8 @@ export default function ColorScopes({ picture }: { picture: ScopePicture | null 
         </svg></div>
     </figure>
     <p className="color-clipped" aria-live="off">
-      <span data-warn={(now && then && now.lights > then.lights + .002) || undefined}>Luzes cortadas: {now ? shareText(now.lights) : '…'}<small> (na gravação: {then ? shareText(then.lights) : '…'})</small></span>
-      <span data-warn={(now && then && now.shadows > then.shadows + .002) || undefined}>Sombras cortadas: {now ? shareText(now.shadows) : '…'}<small> (na gravação: {then ? shareText(then.shadows) : '…'})</small></span>
+      <span data-warn={(now && then && now.lights > then.lights + .002) || undefined}>Luzes cortadas: {now ? shareText(now.lights) : '…'}<small> ({before}: {then ? shareText(then.lights) : '…'})</small></span>
+      <span data-warn={(now && then && now.shadows > then.shadows + .002) || undefined}>Sombras cortadas: {now ? shareText(now.shadows) : '…'}<small> ({before}: {then ? shareText(then.shadows) : '…'})</small></span>
     </p>
   </div>
 }

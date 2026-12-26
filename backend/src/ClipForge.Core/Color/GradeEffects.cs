@@ -25,6 +25,15 @@ public static class GradeEffects
     /// <summary>True when the picture gets grain.</summary>
     public static bool Grains(GradeDocument? grade) => GradeGrain.Acts(grade?.Grain);
 
+    /// <summary>For who draws a grade only with tables of colours, as the vertical ad does (docs/index.html#cor-anuncio): an effect that is switched on would be lost without
+    /// a word. The same rule as <c>adlib.validate_color_document</c>.</summary>
+    /// <exception cref="ArgumentException">With what to take out, in Portuguese.</exception>
+    public static void RequireColoursOnly(GradeDocument grade)
+    {
+        var on = new[] { (Effect: grade.Halation, Name: "halo (halation)"), (Effect: grade.Grain, Name: "grão de filme (grain)") }.Where(entry => entry.Effect is { Enabled: true }).Select(entry => entry.Name).ToArray();
+        if (on.Length > 0) throw new ArgumentException($"O anúncio vertical ainda não desenha {string.Join(" nem ", on)}. Tire do grade ou desligue com \"enabled\": false.");
+    }
+
     /// <summary>The same grade with colours only.</summary>
     public static GradeDocument Colours(GradeDocument grade) => grade.Halation is null && grade.Grain is null ? grade : grade with { Halation = null, Grain = null };
 

@@ -35,6 +35,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import adcolor  # noqa: E402
 import adlib  # noqa: E402
 import build  # noqa: E402
 import capstyle  # noqa: E402
@@ -81,21 +82,22 @@ def caption_box(ed: adlib.Edit, k: adlib.Take) -> dict:
     return {"y": y, "size": size, "top": int(round(y - half)), "bottom": int(round(y + half))}
 
 
-def compose_frame(ed: adlib.Edit, k: adlib.Take, out: Path, mask: Path) -> None:
+def compose_frame(ed: adlib.Edit, k: adlib.Take, out: Path, mask: Path, clock: int | None = None) -> None:
     """One frame of the plate (image + layers + grade + zoom) to `out`, and the layers' alpha placed
-    on the 1080x1920 frame to `mask` (black where no layer covers)."""
+    on the 1080x1920 frame to `mask` (black where no layer covers). `clock`: the frame of the ad it is, for a grade that moves."""
     tonemap = build.wants_tonemap(k.video_tonemap, lambda: adlib.is_hdr(build.take_picture(k)))
     plans = build.layer_plans(ed, k, 1, 0)
     src = build.take_picture(k)
+    colour = adcolor.plate(ed, k, tonemap, clock=clock, count=1, split=bool(plans))
     if not plans:
-        vf = build.take_video_filter(ed, k, tonemap)
+        vf = build.take_video_filter(ed, k, tonemap, colour=colour)
         adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{k.video_start:.4f}", "-i", src, "-frames:v", "1",
                    "-vf", vf, "-update", "1", str(out)])
         adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=1080x1920", "-frames:v", "1",
                    "-pix_fmt", "gray", "-update", "1", str(mask)])
         return
     front = scene_mask.take_mask(ed, k)
-    graph = build.layered_graph(ed, k, tonemap, plans, "", front)
+    graph = build.layered_graph(ed, k, tonemap, plans, "", front, colour)
     # every layer also goes, as its alpha, onto a black frame at the same x, y
     marks = ["color=c=black:s=1080x1920,format=gray[m0]"]
     for j, p in enumerate(plans):
@@ -148,6 +150,7 @@ def layout_test(edit: str | Path, take: str, times: list[float] | None = None, c
     ed = adlib.load_edit(edit)
     if ed.version >= 2:
         build.check_v2_sources(ed)
+    adcolor.check(ed)
     k = ed.take(take)
     if k.video_ramp:
         raise ValueError(f"take {take}: rampa de velocidade não tem teste de layout (as camadas também não aceitam)")
@@ -167,7 +170,7 @@ def layout_test(edit: str | Path, take: str, times: list[float] | None = None, c
     frames, report = [], []
     for t in times:
         f, m = out / f"{take}-{t:.2f}s.png", out / f".{take}-{t:.2f}s-alpha.png"
-        compose_frame(ed, shifted(k, t, ed.fps), f, m)
+        compose_frame(ed, shifted(k, t, ed.fps), f, m, int(round((k.out + t) * ed.fps)))
         cover = band_cover(read_gray(m), box)
         m.unlink(missing_ok=True)
         frames.append(f)

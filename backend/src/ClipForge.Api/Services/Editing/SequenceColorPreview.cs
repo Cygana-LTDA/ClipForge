@@ -17,6 +17,8 @@ internal static class SequenceColorPreview
     /// <summary>Two frames a second to land on when the user jumps along the video.</summary>
     internal const int KeyframeInterval = 15;
     internal const string SourceRecipe = "color-source-1280-30fps-v2", SourceFile = "cor-fonte.mp4", SourceMode = "color-source";
+    /// <summary>A sixtieth of the calculation and of the bytes of 129 points: tenths of a second become a few milliseconds.</summary>
+    internal const int DraftSize = 33;
     internal const string TableSizeHeader = "X-Color-Table-Size";
 
     internal static readonly string Fit = $"scale=w='min({Side},iw)':h='min({Side},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=area";
@@ -36,14 +38,28 @@ internal static class SequenceColorPreview
         return read;
     }
 
+    /// <summary>What a segment is drawn with: its own grade, or both grades as <c>{ segment, sequence }</c>, in the order of the render. Either may be null.</summary>
+    internal static SequenceColorChoice ReadBoth(JsonElement body)
+    {
+        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("segment", out _) && !body.TryGetProperty("sequence", out _)) return new(Read(body), null, false);
+        if (body.EnumerateObject().FirstOrDefault(field => field.Name is not ("segment" or "sequence")) is { Value.ValueKind: not JsonValueKind.Undefined } other)
+            throw new ArgumentException($"Envie só segment e sequence, sem {other.Name}.");
+        return new(One("segment"), One("sequence"), true);
+
+        GradeDocument? One(string name) => body.TryGetProperty(name, out var grade) && grade.ValueKind != JsonValueKind.Null ? Read(grade) : null;
+    }
+
     /// <summary>The tables the render would use at one frame of the clock of the keys, in the order they are applied and one right after the other: 32-bit
     /// floats, little endian, red, green and blue of each point, red changing fastest. Their sizes are in <see cref="TableSizeHeader"/>, between commas.
     /// Nearly always there is one, and its size is also the cube root of a twelfth of the bytes.</summary>
+    /// <param name="draft">For the moment in which the hand moves a control of the conversion itself: its table has <see cref="DraftSize"/> points, not 129.</param>
     /// <param name="reread">The picture on the screen was read as BT.601 and the render reads BT.709: the first table takes one to the other.</param>
-    internal static (int[] Sizes, byte[] Values) Tables(GradeDocument grade, long clock, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct, bool reread = false)
+    internal static (int[] Sizes, byte[] Values) Tables(GradeDocument grade, long clock, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct, bool reread = false, bool draft = false)
     {
         if (clock < 0) throw new ArgumentException("frame: informe o quadro do relógio da animação, a partir de 0.");
         var stages = SequenceGrades.Stages(grade, luts, ct);
+        // An imported table keeps its points: with others, its corners would be cut.
+        if (draft) stages = [.. stages.Select(stage => SequenceGrades.Tables(stage.Part).Any() ? stage : stage with { Size = stage.Size == GradeTable.MaxSize ? DraftSize : stage.Size })];
         var values = new byte[stages.Sum(stage => SequenceGrades.TableBytes(stage.Size))];
         var place = 0;
         foreach (var stage in stages)
@@ -68,6 +84,10 @@ internal static class SequenceColorPreview
     }
 }
 
+/// <summary>The colours that are being chosen for a segment and are not saved yet.</summary>
+/// <param name="Whole">Both were given, and a null one is no colour. If not, the one of the sequence was not spoken of, and the finished video keeps the saved one.</param>
+internal sealed record SequenceColorChoice(GradeDocument? Segment, GradeDocument? Sequence, bool Whole);
+
 /// <summary>A grade at one frame, ready to be drawn over a still picture.</summary>
 /// <param name="Halation">Null when no light spreads; everything is then in <paramref name="Tables"/>.</param>
 /// <param name="After">What is applied over the halo.</param>
@@ -76,11 +96,11 @@ internal sealed record SequenceColorLook(IReadOnlyList<GradeFile> Tables, GradeE
 public sealed partial class SequenceReviewRenderer
 {
     /// <summary>One frame of the original as a segment shows it, before the crop and the fit, with a grade or without any.</summary>
-    /// <param name="look">With nothing in it, leaves the colours of the original.</param>
-    internal async Task<byte[]> ColorFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, SequenceColorLook look, string source, string work, CancellationToken ct)
+    /// <param name="looks">Drawn one over the other: the one of the segment and the one of the sequence. With nothing in them, the colours of the original stay.</param>
+    internal async Task<byte[]> ColorFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, IReadOnlyList<SequenceColorLook> looks, string source, string work, CancellationToken ct)
     {
         const string output = "cor.png";
-        List<GradeFile> tables = [.. look.Tables, .. look.After];
+        List<GradeFile> tables = [.. looks.SelectMany(look => look.Tables.Concat(look.After))];
         var log = tables.Any(table => SequenceGrades.FromLog(table.Grade)) && await IsSilentAsync(source, ct);
         // Sixteen bits until the end: a conversion stretches the ten of the recording, and through eight the steps would show in a sky. The picture without
         // the grade goes the same way, so that it and its table give the one with the grade.
@@ -89,10 +109,23 @@ public sealed partial class SequenceReviewRenderer
         // Made smaller before the table, as the browser does with the picture it receives. With a halo it is made smaller at the end: a small lamp loses its light
         // when it shrinks, and the glow here has to be the one of the video. It also goes through the eight bits and the halved chroma of the video, which show on the
         // hard edge of a lamp.
-        var drawn = look.Halation is not { } halation ? $"[video]{SequenceColorPreview.Fit},{SequenceRenderPlan.ThroughTables(look.Tables, log)},{SequenceColorPreview.Unmarked}[still]"
-            : string.Join(";\n", [$"[video]{SequenceRenderPlan.ThroughTables(look.Tables, log)}[corrected]", .. SequenceEffects.Halo(halation, "corrected", "halo", "", tables),
-                $"[halo]{SequenceRenderPlan.ThroughTables(look.After)},{SequenceColorPreview.Marked},{SequenceColorPreview.Fit},{SequenceRenderPlan.Rgb},{SequenceColorPreview.Unmarked}[still]"]);
-        await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), $"{graph};\n{drawn}", ct);
+        var drawn = new List<string> { graph };
+        if (looks.All(look => look.Halation is null)) drawn.Add($"[video]{SequenceColorPreview.Fit},{SequenceRenderPlan.ThroughTables(tables, log)},{SequenceColorPreview.Unmarked}[still]");
+        else
+        {
+            var line = $"[video]{SequenceRenderPlan.ThroughTables([], log)}";
+            foreach (var look in looks)
+            {
+                line += SequenceRenderPlan.Lookups(look.Tables);
+                if (look.Halation is not { } halation) continue;
+                var name = $"h{drawn.Count}";
+                drawn.Add($"{line}[corrected{name}]");
+                drawn.AddRange(SequenceEffects.Halo(halation, $"corrected{name}", $"halo{name}", name, tables));
+                line = $"[halo{name}]null{SequenceRenderPlan.Lookups(look.After)}";
+            }
+            drawn.Add($"{line},{SequenceColorPreview.Marked},{SequenceColorPreview.Fit},{SequenceRenderPlan.Rgb},{SequenceColorPreview.Unmarked}[still]");
+        }
+        await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), string.Join(";\n", drawn), ct);
         await RunGradedAsync(plan, tables, arguments, work, TimeSpan.FromMinutes(1), ct);
         return await File.ReadAllBytesAsync(Path.Combine(work, output), ct);
     }
@@ -120,35 +153,40 @@ public sealed partial class SequenceReviewService
     /// <summary>A frame of a segment without its grade, or with the one that is being chosen.</summary>
     /// <param name="frame">Of the sequence.</param>
     /// <param name="clock">Of the keys; null takes the one the saved segment has at this frame.</param>
-    internal async Task<byte[]> ColorFrameAsync(SequenceDocument document, Guid segmentId, long frame, GradeDocument? grade, long? clock, CancellationToken ct)
+    /// <param name="whole">The grade of the sequence, which comes after the one of the segment and whose keys count the frames of the sequence.</param>
+    internal async Task<byte[]> ColorFrameAsync(SequenceDocument document, Guid segmentId, long frame, GradeDocument? grade, long? clock, CancellationToken ct, GradeDocument? whole = null)
     {
         var (track, item, segment) = SequenceColorPreview.Find(document, segmentId, frame);
         if (clock < 0) throw new ArgumentException("clock: informe o quadro do relógio da animação, a partir de 0.");
         var now = clock ?? frame - segment.StartFrame + (document.Assembly?.Segments.SingleOrDefault(entry => entry.Input.Id == segmentId)?.VideoFinish?.Offset ?? 0);
-        var look = grade is null || !SequenceGrades.Acts(grade) ? new([], null, []) : await LookAsync(grade, now, ct);
+        SequenceColorLook[] looks = [await LookAsync(grade, now, ct), await LookAsync(whole, frame, ct)];
         // Only the original is read, so nothing else of the composition is opened or checked.
         return await ImageAsync(document with { Broll = null, Graphics = null }, (plan, source, work, token) =>
-            renderer.ColorFrameAsync(plan, new("frame", frame, frame + 1, [frame], track, item.Id, null), look, source, work, token),
+            renderer.ColorFrameAsync(plan, new("frame", frame, frame + 1, [frame], track, item.Id, null), looks, source, work, token),
             "Não foi possível ler este quadro do trecho.", ct);
     }
 
     /// <summary>The same frame as the finished video has it, with everything over it: the only image that shows the grain, which belongs to the screen and not to the recording.
     /// It is drawn by the graph of the export.</summary>
-    /// <param name="grade">The one that is being chosen; null keeps the saved ones.</param>
-    /// <param name="whole">It is the grade of the sequence, and not the one of the segment.</param>
-    internal async Task<byte[]> FinalColorFrameAsync(SequenceDocument document, Guid segmentId, long frame, GradeDocument? grade, bool whole, CancellationToken ct)
+    /// <param name="chosen">What is being chosen; null keeps the saved ones.</param>
+    internal async Task<byte[]> FinalColorFrameAsync(SequenceDocument document, Guid segmentId, long frame, SequenceColorChoice? chosen, CancellationToken ct)
     {
         SequenceColorPreview.Find(document, segmentId, frame);
-        if (grade is not null)
+        if (chosen is not null)
         {
             var assembly = document.Assembly ?? throw new ArgumentException("final: este trecho ainda não foi aberto na montagem. Grave uma versão da sequência antes.");
-            var segment = assembly.Segments.Single(entry => entry.Input.Id == segmentId);
-            // By the operation that would save it, so a grade that shows here is one that can be saved.
-            AssemblyOperation choice = whole ? new SetSequenceGrade(grade)
-                : new SetVideoFinish(segmentId, (segment.VideoFinish?.Settings ?? await FramingAsync(document, segmentId, ct)) with { Grade = grade }, segment.VideoFinish is not null);
-            assembly = SequenceAssembler.Apply(assembly, [choice], document.Source.Streams.Any(stream => stream.Kind == "audio"),
-                new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>(), ct);
-            document = document with { Assembly = assembly };
+            var finish = assembly.Segments.Single(entry => entry.Input.Id == segmentId).VideoFinish;
+            // By the operations that would save it, so a grade that shows here is one that can be saved.
+            var choices = new List<AssemblyOperation>();
+            if (chosen.Segment is not null || finish?.Settings.Grade is not null)
+                choices.Add(new SetVideoFinish(segmentId, (finish?.Settings ?? await FramingAsync(document, segmentId, ct)) with { Grade = chosen.Segment }, finish is not null));
+            if (chosen.Whole && (chosen.Sequence is not null || assembly.Grade is not null)) choices.Add(new SetSequenceGrade(chosen.Sequence));
+            if (choices.Count > 0)
+                document = document with
+                {
+                    Assembly = SequenceAssembler.Apply(assembly, choices, document.Source.Streams.Any(stream => stream.Kind == "audio"),
+                        new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>(), ct)
+                };
         }
         return await FinishedFrameAsync(document, frame, ct);
     }
@@ -162,8 +200,9 @@ public sealed partial class SequenceReviewService
         return SequenceService.SegmentFraming(EditRevisionService.Parse(rows[edit]), document);
     }
 
-    private async Task<SequenceColorLook> LookAsync(GradeDocument grade, long clock, CancellationToken ct)
+    private async Task<SequenceColorLook> LookAsync(GradeDocument? grade, long clock, CancellationToken ct)
     {
+        if (grade is null || !SequenceGrades.Acts(grade)) return new([], null, []);
         var luts = await LutsAsync([grade], ct);
         if (!GradeEffects.Halates(grade)) return new(Tables(grade), null, []);
         var (before, after) = GradeEffects.Split(grade);

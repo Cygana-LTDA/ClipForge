@@ -362,5 +362,8 @@ internal sealed partial record SequenceRenderPlan
     private static string Lookup(GradeFile still) => $"lut3d=file={still.Name}:interp=tetrahedral";
 
     /// <summary>The picture in RGB through still tables, one after the other. With none, it only goes to RGB.</summary>
-    internal static string ThroughTables(IEnumerable<GradeFile> still, bool log = false) => $"scale=flags=bicubic{(log ? LogMatrix : "")},format=gbrp16le{string.Concat(still.Select(table => "," + Lookup(table)))}";
+    internal static string ThroughTables(IEnumerable<GradeFile> still, bool log = false) => $"scale=flags=bicubic{(log ? LogMatrix : "")},format=gbrp16le{Lookups(still)}";
+
+    /// <summary>The same tables, to go on from a picture that is already in RGB. Nothing without any.</summary>
+    internal static string Lookups(IEnumerable<GradeFile> still) => string.Concat(still.Select(table => "," + Lookup(table)));
 }

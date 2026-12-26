@@ -79,23 +79,44 @@ public sealed partial class SequenceGradeRenderTests
         Assert.NotEqual(drawn[..(Width * Height)], drawn[Frame..(Frame + Width * Height)]);
     }
 
-    /// <summary>With both, over an animated grade and a transition: two runs, one of them with a single thread, and any stretch drawn alone.</summary>
+    /// <summary>With both, over an animated grade and a transition: two runs, one of them with a single thread.</summary>
     [Fact]
-    public async Task TheFilmIsTheSameInEveryRunAndInEveryPiece()
+    public async Task TheFilmIsTheSameInEveryRun()
+    {
+        var document = await MovingFilmAsync();
+        var whole = await DrawAsync(document, 12);
+        workers = 1;
+        Assert.Equal(whole, await DrawAsync(document, 12));
+    }
+
+    /// <summary>One stretch crosses the cut, and the other begins inside the transition.</summary>
+    [Fact]
+    public async Task TheFilmIsTheSameInEveryPiece()
+    {
+        var document = await MovingFilmAsync();
+        var whole = await DrawAsync(document, 12);
+        Assert.Equal(whole[(4 * Frame)..(8 * Frame)], await DrawAsync(document, 8, from: 4));
+        Assert.Equal(whole[(8 * Frame)..], await DrawAsync(document, 12, from: 8));
+    }
+
+    private async Task<SequenceDocument> MovingFilmAsync()
     {
         await RecordAsync("bt709", "tv");
         var moving = Film with { Layers = [Moving.Layers[0], Film.Layers[1]] };
-        var document = Document(Cut(First, 0, 10, 0, moving), Cut(Second, 60, 8, 10, Film with { Grain = new(false) }, new("dissolve", 4)));
+        var document = Document(Cut(First, 0, 6, 0, moving), Cut(Second, 60, 6, 6, Film with { Grain = new(false) }, new("dissolve", 4)));
+        return document with { Assembly = document.Assembly! with { Grade = new(1, 1, [], Grain: new()) } };
+    }
+
+    /// <summary>A segment that took its grain away has none, also under the one of the sequence.</summary>
+    [Fact]
+    public async Task ASegmentWithoutGrainHasNoneAndTheOneBesideItDoes()
+    {
+        await RecordAsync("bt709", "tv");
+        var document = Document(Cut(First, 0, 2, 0, Film), Cut(Second, 60, 2, 2, Film with { Grain = new(false) }));
         document = document with { Assembly = document.Assembly! with { Grade = new(1, 1, [], Grain: new()) } };
-        var whole = await DrawAsync(document, 18);
-        workers = 1;
-        Assert.Equal(whole, await DrawAsync(document, 18));
-        workers = null;
-        Assert.Equal(whole[(8 * Frame)..(12 * Frame)], await DrawAsync(document, 12, from: 8));
-        Assert.Equal(whole[(12 * Frame)..], await DrawAsync(document, 18, from: 12));
-        // The second segment took its grain away, and the first one has it over the same colours.
-        var bare = await DrawAsync(document with { Assembly = Without(document.Assembly!) }, 18);
-        Assert.Equal(bare[(10 * Frame)..], whole[(10 * Frame)..]);
+        var whole = await DrawAsync(document, 4);
+        var bare = await DrawAsync(document with { Assembly = Without(document.Assembly!) }, 4);
+        Assert.Equal(bare[(2 * Frame)..], whole[(2 * Frame)..]);
         Assert.NotEqual(bare[..Frame], whole[..Frame]);
 
         static SequenceAssembly Without(SequenceAssembly assembly) => assembly with
@@ -106,20 +127,31 @@ public sealed partial class SequenceGradeRenderTests
     }
 
     /// <summary>The image of the colour route against the frame that goes to the encoder: up to two levels of 255 (docs/index.html#cor-previa).</summary>
-    [Fact]
-    public async Task ThePreviewHasTheHaloOfTheVideo()
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ThePreviewHasTheHaloOfTheVideo(bool segment, bool sequence)
     {
         await LampAsync();
-        var grade = Film with { Grain = null };
-        var video = await DrawAsync(Document(Cut(First, 0, 1, 0, grade)), 1);
+        var grade = Film with { Grain = null, Halation = segment ? Film.Halation : null };
+        GradeDocument whole = new(1, 1, [new("tudo", "adjust", Values: new Dictionary<string, double> { ["temperature"] = -20 })],
+            sequence ? new(Values: new Dictionary<string, double> { ["strength"] = 30, ["hue"] = 200 }) : null);
+        var both = Document(Cut(First, 0, 1, 0, grade));
+        var video = await DrawAsync(both with { Assembly = both.Assembly! with { Grade = whole } }, 1);
         var renderer = new SequenceReviewRenderer(runner);
-        var (before, after) = GradeEffects.Split(grade);
-        IReadOnlyList<GradeFile> Table(GradeDocument part) => [.. SequenceGrades.Stages(part, null).Select(stage => SequenceGrades.Still(stage.Part, stage.Size))];
+        SequenceColorLook Look(GradeDocument chosen)
+        {
+            if (chosen.Halation is null) return new(Table(chosen), null, []);
+            var (before, after) = GradeEffects.Split(chosen);
+            return new(Table(before), chosen.Halation, Table(after));
+        }
+        IReadOnlyList<GradeFile> Table(GradeDocument part) => !Grading.Acts(part) ? [] : [.. SequenceGrades.Stages(part, null).Select(stage => SequenceGrades.Still(stage.Part, stage.Size))];
         var document = Document(Cut(First, 0, 1, 0, null));
         var item = document.Tracks.Single(track => track.Id == "video").Items.Single();
         var work = Directory.CreateDirectory(Path.Combine(root, "previa")).FullName;
         var picture = await renderer.ColorFrameAsync(new(document, new Dictionary<Guid, EditDocument>()), new("frame", 0, 1, [0], "video", item.Id, null),
-            new(Table(before), grade.Halation, Table(after)), Path.Combine(root, "fonte.mp4"), work, default);
+            [Look(grade), Look(whole)], Path.Combine(root, "fonte.mp4"), work, default);
         await File.WriteAllBytesAsync(Path.Combine(work, "previa.png"), picture);
         // The frame of the video, at the size of the image and seen as a player shows it.
         await FfmpegAsync(["-i", "previa.png", "-f", "rawvideo", "-pix_fmt", "rgb24", "previa.rgb"], work);

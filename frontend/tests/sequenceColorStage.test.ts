@@ -41,7 +41,7 @@ test('the picture in the browser has the colours of FFmpeg, with one table and w
     const ffmpeg = (names: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${SIDE}x${SIDE}`, '-i', '-',
       '-vf', ['format=gbrp16le', ...names.map(name => `lut3d=file=${name}.cube:interp=tetrahedral`), 'format=rgb24'].join(','), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
     { cwd: folder, input: picture })
-    const expected = { one: ffmpeg(['wild']), two: ffmpeg(['mild', 'wild']) }
+    const expected = { one: ffmpeg(['wild']), two: ffmpeg(['mild', 'wild']), first: ffmpeg(['mild']) }
 
     const module = stripTypeScriptTypes(readFileSync(new URL('../src/sequenceColorStage.ts', import.meta.url), 'utf8'))
     const text = (bytes: Uint8Array) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64')
@@ -64,13 +64,18 @@ test('the picture in the browser has the colours of FFmpeg, with one table and w
         const after = { split: 0, clipping: false }, out = {}
         stage.setTables([wild]); out.one = read(after); out.small = [...stage.read(true, ${SIDE}, ${SIDE})]
         stage.setTables([mild, wild]); out.two = read(after); out.half = read({ split: .5, clipping: false }); out.before = read({ split: 1, clipping: false })
+        out.kept = read({ split: 1, clipping: false, kept: 1 })
+        // The same table is not sent to the card again, and another one of the same size is.
+        const gl = stage.canvas.getContext('webgl2'), sent = []
+        for (const name of ['texImage3D', 'texSubImage3D']) { const real = gl[name].bind(gl); gl[name] = (...all) => { sent.push(all[name === 'texImage3D' ? 3 : 5]); real(...all) } }
+        stage.setTables([mild, { size: wild.size, values: wild.values.slice() }]); out.again = read(after); out.sent = sent
         out.longest = stage.longestTable
         answer.textContent = JSON.stringify(out)
       } catch (error) { answer.textContent = JSON.stringify({ error: String(error) }) }
     </script>`)
     const page = execFileSync(browser, ['--headless', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--dump-dom', pathToFileURL(join(folder, 'page.html')).href],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 })
-    const shown = JSON.parse(/<pre id="answer">(.*?)<\/pre>/s.exec(page)![1]) as Record<'one' | 'two' | 'small' | 'half' | 'before', number[]> & { error?: string; longest: number }
+    const shown = JSON.parse(/<pre id="answer">(.*?)<\/pre>/s.exec(page)![1]) as Record<'one' | 'two' | 'small' | 'half' | 'before' | 'kept' | 'again' | 'sent', number[]> & { error?: string; longest: number }
     assert.equal(shown.error, undefined)
     assert.ok(shown.longest >= 256)
 
@@ -88,6 +93,8 @@ test('the picture in the browser has the colours of FFmpeg, with one table and w
     assert.ok(farthest(shown.two, expected.two) <= 2, `duas tabelas: ${farthest(shown.two, expected.two)}`)
     assert.deepEqual(shown.small, shown.one)
     assert.equal(farthest(shown.before, picture), 0)
+    assert.ok(farthest(shown.kept, expected.first) <= 2, `a primeira nos dois lados: ${farthest(shown.kept, expected.first)}`)
+    assert.deepEqual([shown.sent, shown.again], [[wild.size], shown.two])
     assert.equal(farthest(shown.half, picture, [0, SIDE / 2]), 0)
     assert.ok(farthest(shown.half, expected.two, [SIDE / 2, SIDE]) <= 2)
   } finally { rmSync(folder, { recursive: true, force: true, maxRetries: 5 }) }

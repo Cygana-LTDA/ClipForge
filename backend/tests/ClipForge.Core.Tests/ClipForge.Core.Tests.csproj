@@ -28,6 +28,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\ClipForge.Core\ClipForge.Core.csproj" />
+    <!-- The colour program is only the Core with a command line: its tests are cheap and live here. -->
+    <ProjectReference Include="..\..\tools\ClipForge.Color\ClipForge.Color.csproj" />
   </ItemGroup>
 
   <ItemGroup>

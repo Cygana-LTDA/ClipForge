@@ -77,6 +77,9 @@ export default function ColorMesh({ layer, specs, refusal, change, onRestore }: 
     <div className="color-disc color-mesh-box" ref={box}
       onPointerDown={event => {
         if (event.button !== 0) return
+        // The handle is what `data-gesture` marks: with the keyboard in it, one drag is one step to undo. Without the first line the browser would take it away again.
+        event.preventDefault()
+        event.currentTarget.querySelector<HTMLElement>('.drag-handle')?.focus({ preventScroll: true })
         const chosen = nearest(...under(event))
         setPoint(chosen)
         dragging.current = { start: grids, point: chosen }

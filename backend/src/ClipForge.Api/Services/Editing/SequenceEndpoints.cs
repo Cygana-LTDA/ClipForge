@@ -68,21 +68,22 @@ public static partial class SequenceEndpoints
             (Guid projectId, Guid revisionId, Guid segmentId, long frame, bool? final, SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
             {
                 var document = (await service.GetRevisionAsync(projectId, revisionId, ct)).Document;
-                return Results.File(final == true ? await reviews.FinalColorFrameAsync(document, segmentId, frame, null, false, ct)
+                return Results.File(final == true ? await reviews.FinalColorFrameAsync(document, segmentId, frame, null, ct)
                     : await reviews.ColorFrameAsync(document, segmentId, frame, null, null, ct), "image/png");
             }));
         group.MapPost("/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame", (Guid projectId, Guid revisionId, Guid segmentId, long frame, long? clock,
-            bool? final, bool? sequence, JsonElement grade, SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
+            bool? final, JsonElement grade, SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
             {
                 if (final == true && clock is not null) throw new ArgumentException("clock: com final=true, o relógio é o do trecho naquele quadro. Tire clock.");
-                if (final != true && sequence == true) throw new ArgumentException("sequence: só vale com final=true.");
                 var document = (await service.GetRevisionAsync(projectId, revisionId, ct)).Document;
-                var chosen = SequenceColorPreview.Read(grade);
-                return Results.File(final == true ? await reviews.FinalColorFrameAsync(document, segmentId, frame, chosen, sequence == true, ct)
-                    : await reviews.ColorFrameAsync(document, segmentId, frame, chosen, clock, ct), "image/png");
+                var chosen = SequenceColorPreview.ReadBoth(grade);
+                return Results.File(final == true ? await reviews.FinalColorFrameAsync(document, segmentId, frame, chosen, ct)
+                    : await reviews.ColorFrameAsync(document, segmentId, frame, chosen.Segment, clock, ct, chosen.Sequence), "image/png");
             }))
-            .WithMetadata(new RequestSizeLimitAttribute(196_608));
+            // Two grades, each as large as one may be.
+            .WithMetadata(new RequestSizeLimitAttribute(2 * GradeBytes));
         MapSequenceColor(group);
+        MapColorProposals(group);
         app.MapColorLibrary();
         group.MapPost("/color/white", (Guid projectId, JsonElement input, SequenceReviewService reviews, CancellationToken ct) => RunAsync(() => reviews.ColorWhiteAsync(projectId, input, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));

@@ -1,23 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ColorCurves from './ColorCurves'
-import ColorMesh from './ColorMesh'
+import ColorExport from './ColorExport'
+import { Controls, LayerHeader, Layers, StyleControls } from './ColorLayers'
+import ColorLibrary from './ColorLibrary'
 import ColorPreview from './ColorPreview'
+import ColorRecording from './ColorRecording'
+import type { Recording } from './ColorRecording'
 import ColorWheels from './ColorWheels'
-import { ColorControl, ColorKeys } from './ColorControl'
+import { ColorKeys } from './ColorControl'
 import type { LayerEditing } from './ColorControl'
 import { gestureOf, isTyped, record, redo, seal, startHistory, undo } from './animation/documentHistory'
 import { request } from './projectMedia'
-import { pickWhite } from './sequenceColorApi'
-import type { FinishCapabilities, FinishParameter, Operation, SequenceDocument, VideoFinish } from './sequenceAssembly'
+import { pickWhite, readNotices, reasonOf } from './sequenceColorApi'
+import type { ColorNotice } from './sequenceColorApi'
+import type { FinishCapabilities, Operation, SequenceDocument, VideoFinish } from './sequenceAssembly'
 import { currentFinish } from './sequenceFinishForm'
+import { useColorLibrary } from './useColorLibrary'
 import { useSequenceScreen } from './useSequenceScreen'
-import { ADJUST, addLayer, adjustGroups, blendNames, changeLayer, colorOperation, controlName, copyRefusal, cutFinish, duplicateLayer, emptyGrade, gradeToSave, isOn, layerId,
-  layerTitle, layerTypeNames, lengthOf, moveLayer, newLayer, oldColors, removeLayer, setChoice, setEnabled, setOption, setValue, shiftGrade, STRENGTH, typeLabel, typeName,
-  ungrouped, usesOldColors, written } from './sequenceColor'
-import type { ColorCapabilities, ColorLayer, ColorLayerType, Grade } from './sequenceColor'
+import { ADJUST, addLayer, adjustGroups, changeLayer, colorOperation, convertGrade, convertRefusal, copyRefusal, copyTargets, cutFinish, emptyGrade, freshIds, gradeText, gradeToSave,
+  hasConversions, isConversion, layerId, layerTitle, lengthOf, newLayer, oldColors, pictureAt, sequenceGrade, setValue, shiftGrade, STRENGTH, typeName, ungrouped, usesOldColors, written } from './sequenceColor'
+import type { ColorCapabilities, ColorLayer, Grade } from './sequenceColor'
 
 type Props = {
-  path: string; revisionId: string; document: SequenceDocument; segmentId: string; capabilities: FinishCapabilities & { grade: ColorCapabilities }
+  path: string; revisionId: string; document: SequenceDocument
+  /** Null is the colour of the whole sequence, which comes after the one of each segment. */
+  segmentId: string | null
+  capabilities: FinishCapabilities & { grade: ColorCapabilities }
+  recording: Recording; onReadRecording: () => void
   /** Operations already in the batch, which the document does not show. */
   batch: Operation[]; most: number
   /** Writes a new version with these operations only; the answer is why it did not. */
@@ -38,42 +47,66 @@ async function framingOf(document: SequenceDocument, segmentId: string, batch: O
 
 const tabs = [['light', 'Luz e branco'], ['wheels', 'Rodas'], ['curves', 'Curvas'], ['intensity', 'Cor']] as const
 type Tab = typeof tabs[number][0]
+type Place = 'adjust' | 'library' | 'out'
+const DEFAULT_CUBES = [17, 33, 65, 129]
 
-/** The colour of a segment, over the whole window (docs/index.html#cor-tela). Every number that leaves here goes in the document, and the server makes the colour. */
-export default function ColorPanel({ path, revisionId, document: sequence, segmentId, capabilities, batch, most, onSave, onStage, onClose }: Props) {
-  const { grade: known } = capabilities
+/** The colour of a segment or of the whole sequence, over the whole window (docs/index.html#cor-tela). Every number that leaves here goes in the document, and the server makes the colour. */
+export default function ColorPanel({ path, revisionId, document: sequence, segmentId, capabilities, recording, onReadRecording, batch, most, onSave, onStage, onClose }: Props) {
+  const { grade: known, gradeUse } = capabilities
+  const whole = segmentId === null
   const { format } = useSequenceScreen()
   const dialog = useRef<HTMLDialogElement>(null)
-  const current = useMemo(() => currentFinish('finish-video', sequence, segmentId, batch), [sequence, segmentId, batch])
-  const segment = sequence.segments.find(item => item.id === segmentId)!
+  const [at, setAt] = useState(0)
+  const [local, setLocal] = useState(0)
+  // In the whole sequence the picture is the one of the segment under the slider.
+  const shown = whole ? pictureAt(sequence, at)! : { segmentId, frame: local }
+  const segment = sequence.segments.find(item => item.id === shown.segmentId)!
+  const { frame } = shown
+  const current = useMemo(() => currentFinish('finish-video', sequence, shown.segmentId, batch), [sequence, shown.segmentId, batch])
+  const wholeSaved = useMemo(() => sequenceGrade(sequence, batch), [sequence, batch])
   const offset = current?.offset ?? 0
-  const length = lengthOf(segment)
-  const opened = current?.settings.grade ?? null
+  const opened = (whole ? wholeSaved : current?.settings.grade) ?? null
   const [history, setHistory] = useState(() => startHistory(JSON.stringify(opened?.layers.length ? opened : addLayer(emptyGrade(known), newLayer(ADJUST, emptyGrade(known)), known))))
   const grade = useMemo(() => JSON.parse(history.present) as Grade, [history.present])
   const kept = useMemo(() => gradeToSave(grade), [grade])
   const text = useMemo(() => kept && JSON.stringify(kept), [kept])
   const [chosen, setChosen] = useState(() => grade.layers.at(-1)?.id ?? '')
+  const [place, setPlace] = useState<Place>('adjust')
+  const [visited, setVisited] = useState(false)
   const [tab, setTab] = useState<Tab>('light')
-  const [frame, setFrame] = useState(0)
   const [leftOld, setLeftOld] = useState(false)
   const [refusal, setRefusal] = useState('')
   const [accepted, setAccepted] = useState<string | null>(null)
   const [dropping, setDropping] = useState(false)
   const [dropNote, setDropNote] = useState('')
   const [copies, setCopies] = useState<string[]>([])
+  const [convertAll, setConvertAll] = useState(false)
+  const [withWhole, setWithWhole] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const reading = useRef<AbortController | null>(null)
+  const closing = useRef(false)
 
-  const hasOld = usesOldColors(current?.settings) && !opened && !leftOld
+  const hasOld = !whole && usesOldColors(current?.settings) && !opened && !leftOld
   // The last layer can be taken away too: then there is none.
   const layer = grade.layers.find(item => item.id === chosen) ?? grade.layers.at(-1)
-  const changed = text !== (opened ? JSON.stringify(opened) : null)
-  const dirty = changed || copies.length > 0
-  const clock = offset + frame
-  const canMove = !capabilities.gradeMotion || length <= capabilities.gradeMotion.maxFrames
-  const others = sequence.segments.filter(item => item.id !== segmentId)
+  const changed = gradeText(kept) !== gradeText(opened)
+  const others = whole ? [] : sequence.segments.filter(item => item.id !== segmentId)
+  const targets = whole ? [] : copyTargets(sequence, copies, batch, kept, offset)
+  const conversions = grade.layers.filter(item => isConversion(item, known))
+  // Every segment comes from the one recording of the project. One that receives the whole colour already receives the conversion with it.
+  const numbered = (id: string) => { const index = sequence.segments.findIndex(item => item.id === id); return `${index + 1} · ${sequence.segments[index].label}` }
+  const waiting = others.filter(({ id }) => !targets.includes(id) && !(conversions.length && hasConversions(currentFinish('finish-video', sequence, id, batch)?.settings.grade, conversions, known)))
+    .map(({ id }) => ({ id, reason: convertRefusal(sequence, id, batch, conversions, known) }))
+  const convertible = waiting.filter(item => !item.reason)
+  const toConvert = convertAll && conversions.length ? convertible : []
+  const dirty = changed || targets.length > 0 || toConvert.length > 0
+  const clock = whole ? segment.startFrame + frame : offset + frame
+  const span = whole ? { offset: 0, length: sequence.durationFrames } : { offset, length: lengthOf(segment) }
+  const canMove = whole || !capabilities.gradeMotion || span.length <= capabilities.gradeMotion.maxFrames
+  const library = useColorLibrary(visited)
+  // A technical table converts the recording, and that is of each segment.
+  const offered = useMemo(() => (whole ? { ...known, types: Object.fromEntries(Object.entries(known.types).filter(([, type]) => !type.first)) } : known), [whole, known])
 
   useEffect(() => { dialog.current?.showModal() }, [])
   useEffect(() => () => reading.current?.abort(), [])
@@ -84,23 +117,69 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  const put = (next: Grade) => { setError(''); setHistory(now => record(now, JSON.stringify(next), gestureOf(document.activeElement))) }
+  function put(next: Grade) {
+    setError('')
+    // Read now: by the time React runs the change, the element that made it may be gone.
+    const gesture = gestureOf(document.activeElement)
+    setHistory(now => record(now, JSON.stringify(next), gesture))
+  }
   const change = (next: ColorLayer) => put(changeLayer(grade, layer?.id ?? '', () => next))
-  const close = () => { if (!busy && (!dirty || window.confirm('Descartar as alterações não salvas?'))) onClose() }
+  function close() {
+    if (busy || (dirty && !window.confirm('Descartar as alterações não salvas?'))) return
+    closing.current = true
+    onClose()
+  }
+  const go = (next: Place) => { setPlace(next); setDropping(false); if (next === 'library') setVisited(true) }
+
+  // On the window: when the element with the keyboard goes away, the page has it and the panel would hear nothing.
+  const pressed = useRef<(event: KeyboardEvent) => void>(() => {})
+  useEffect(() => {
+    pressed.current = event => {
+      if (event.defaultPrevented) return
+      if (event.key === 'Escape') {
+        // Here and not in `onCancel`: the browser lets a page refuse a second Esc only on the key itself.
+        event.preventDefault()
+        if (event.repeat) return
+        if (dropping) setDropping(false); else close()
+        return
+      }
+      if (!(event.ctrlKey || event.metaKey) || isTyped(event.target instanceof Element ? event.target : null)) return
+      const key = event.key.toLowerCase()
+      if (key !== 'z' && key !== 'y') return
+      event.preventDefault()
+      if (!busy) setHistory(key === 'y' || event.shiftKey ? redo : undo)
+    }
+  })
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => pressed.current(event)
+    const up = (event: KeyboardEvent) => { if (!isTyped(event.target instanceof Element ? event.target : null)) setHistory(seal) }
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
+  }, [])
 
   async function finish(action: 'save' | 'stage') {
     setBusy(true)
     setError('')
     try {
-      const operations: Operation[] = changed ? [colorOperation(sequence, segmentId, batch, kept, await framingOf(sequence, segmentId, batch, format))] : []
-      for (const id of copies) {
-        const there = currentFinish('finish-video', sequence, id, batch)?.offset ?? 0
-        operations.push(colorOperation(sequence, id, batch, kept && shiftGrade(kept, there - offset), await framingOf(sequence, id, batch, format)))
+      const operations: Operation[] = []
+      if (whole) { if (changed) operations.push({ op: 'grade-sequence', settings: kept }) } else {
+        if (changed) operations.push(colorOperation(sequence, segmentId, batch, kept, await framingOf(sequence, segmentId, batch, format)))
+        for (const id of targets) {
+          const there = currentFinish('finish-video', sequence, id, batch)?.offset ?? 0
+          operations.push(colorOperation(sequence, id, batch, kept && shiftGrade(kept, there - offset), await framingOf(sequence, id, batch, format)))
+        }
+        for (const { id } of toConvert) {
+          const there = currentFinish('finish-video', sequence, id, batch)?.settings.grade ?? emptyGrade(known)
+          operations.push(colorOperation(sequence, id, batch, convertGrade(there, conversions, known), await framingOf(sequence, id, batch, format)))
+        }
       }
-      if (operations.length > most) throw new Error('O lote tem no máximo 50 operações. Aplique o que já está nele, ou copie a cor para menos trechos.')
+      if (operations.length > most) throw new Error(`O lote ainda aceita ${most} ${most === 1 ? 'operação' : 'operações'}, e aqui são ${operations.length}. Aplique o que já está nele, ou mude menos trechos de uma vez.`)
       if (action === 'stage') { onStage(operations); return }
-      setError(await onSave(operations))
-    } catch (reason) { setError((reason as Error).message) }
+      const reason = await onSave(operations)
+      setError(reason)
+      if (!reason) { setCopies([]); setConvertAll(false) }
+    } catch (reason) { setError(reasonOf(reason)) }
     setBusy(false)
   }
 
@@ -114,33 +193,40 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
       const { temperature, tint } = await pickWhite(path, { grade, layer: layer.id, frame: clock, pixels })
       if (controller.signal.aborted) return
       const { values } = known.types[layer.type]
-      change(setValue(setValue(layer, 'temperature', temperature, values.temperature, clock), 'tint', tint, values.tint, clock))
+      // Over the colour of now: a control may have moved while the server was answering.
+      setHistory(now => record(now, JSON.stringify(changeLayer(JSON.parse(now.present) as Grade, layer.id, item =>
+        setValue(setValue(item, 'temperature', temperature, values.temperature, clock), 'tint', tint, values.tint, clock)))))
       setDropNote(`Temperatura ${written(temperature)} e matiz ${written(tint)}.`)
       setDropping(false)
-    } catch (reason) { if (!controller.signal.aborted) setDropNote((reason as Error).message) }
+    } catch (reason) { if (!controller.signal.aborted) setDropNote(reasonOf(reason)) }
   }
 
+  const under = whole ? current?.settings.grade ?? null : null
+  const notices = useNotices(path, grade, under, known)
+  const offersConversion = !whole && !conversions.length && recording.value?.hint?.type === 'hdr'
+  const said = notices.filter(notice => !(offersConversion && notice.code === 'hdr-not-converted'))
   const blocked = Boolean(refusal) || busy
   const type = layer && known.types[layer.type]
-  const editing: LayerEditing | null = layer ? { layer, clock, change, canMove } : null
+  const editing: LayerEditing | null = layer ? { layer, clock, change, canMove: canMove && !type?.first } : null
   const specs = type ? { ...type.values, ...(type.takesStrength && { [STRENGTH]: known.strength }) } : {}
-  return <dialog ref={dialog} className="color-panel" aria-labelledby="color-title" onCancel={event => { event.preventDefault(); if (dropping) setDropping(false); else close() }}
+  const underText = useMemo(() => under && JSON.stringify(under), [under])
+  const wholeText = useMemo(() => wholeSaved && JSON.stringify(wholeSaved), [wholeSaved])
+  const restore = accepted ? () => put(JSON.parse(accepted) as Grade) : undefined
+  const places: [Place, string][] = [['adjust', 'Ajuste'], ['library', 'Estilos e LUTs'], ['out', others.length ? 'Copiar e exportar' : 'Exportar']]
+  return <dialog ref={dialog} className="color-panel" aria-labelledby="color-title"
+    // Ways of closing that are not a key, as the gesture of a phone. The one of a file field also comes up to here, and is only of that field.
+    onCancel={event => { if (event.target !== event.currentTarget) return; event.preventDefault(); if (dropping) setDropping(false); else close() }}
+    // A browser may close it all the same. With changes inside, it comes back.
+    onClose={event => { if (event.target === event.currentTarget && !closing.current) dialog.current?.showModal() }}
     // One drag, or one key held, is one step to undo.
-    onPointerUp={() => setHistory(seal)} onKeyUp={event => { if (!isTyped(event.target as Element)) setHistory(seal) }}
-    onKeyDown={event => {
-      if (!(event.ctrlKey || event.metaKey) || isTyped(event.target as Element)) return
-      const key = event.key.toLowerCase()
-      if (key !== 'z' && key !== 'y') return
-      event.preventDefault()
-      setHistory(key === 'y' || event.shiftKey ? redo : undo)
-    }}>
+    onPointerUp={() => setHistory(seal)}>
     <header className="color-header">
-      <h2 id="color-title">Cor <small>{segment.label} · {(length / 30).toFixed(1).replace('.', ',')} s</small></h2>
+      <h2 id="color-title">{whole ? 'Cor da sequência inteira' : 'Cor'} <small>{whole ? `${sequence.segments.length} ${sequence.segments.length === 1 ? 'trecho' : 'trechos'}` : segment.label} · {(span.length / 30).toFixed(1).replace('.', ',')} s</small></h2>
       <div className="color-row">
         <button type="button" className="mini-button" disabled={!history.past.length || busy} onClick={() => setHistory(undo)}>Desfazer</button>
         <button type="button" className="mini-button" disabled={!history.future.length || busy} onClick={() => setHistory(redo)}>Refazer</button>
       </div>
-      <p role="status">{busy ? 'Gravando…' : refusal ? 'Cor recusada: a imagem mostra a última aceita' : dirty ? 'Alterações não gravadas' : 'Sem alterações'}</p>
+      <p role="status">{busy ? 'Gravando…' : refusal ? 'Cor recusada: a imagem mostra a última aceita' : dirty ? `Alterações não gravadas${targets.length + toConvert.length ? ` em ${Number(changed) + targets.length + toConvert.length} trechos` : ''}` : 'Sem alterações'}</p>
       <div className="color-row color-actions">
         <button type="button" className="secondary" disabled={busy} onClick={close}>Fechar</button>
         <button type="button" className={batch.length ? 'primary' : 'secondary'} disabled={!dirty || blocked || hasOld} onClick={() => void finish('stage')}
@@ -150,51 +236,118 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
     </header>
     {error && <p role="alert" className="color-error">{error}</p>}
     <div className="color-body">
-      <ColorPreview path={path} revisionId={revisionId} segment={segment} item={itemOf(sequence, segmentId)} frame={frame} onFrame={value => setFrame(Math.min(length - 1, Math.max(0, value)))} offset={offset} grade={text}
+      <ColorPreview path={path} revisionId={revisionId} segment={segment} item={itemOf(sequence, segment.id)} frame={frame} offset={offset} known={known}
+        onFrame={value => { const inside = Math.min(lengthOf(segment) - 1, Math.max(0, value)); if (whole) setAt(segment.startFrame + inside); else setLocal(inside) }}
+        editing={whole ? 'sequence' : 'segment'} grade={whole ? underText : text} whole={whole ? text : withWhole ? wholeText : null}
+        timeline={whole ? { length: sequence.durationFrames, at, onGo: setAt } : undefined}
+        tools={!whole && wholeSaved && <button type="button" className="mini-button" aria-pressed={withWhole} onClick={() => setWithWhole(!withWhole)}
+          aria-label="Mostrar também a cor da sequência" title="A cor da sequência inteira entra por cima desta no vídeo">Com a da sequência</button>}
         dropping={dropping} onDrop={pixels => void drop(pixels)} onCancelDrop={() => { setDropping(false); setDropNote('') }}
         onAnswer={(answered, reason) => { setRefusal(reason); if (!reason) setAccepted(answered) }} />
       <div className="color-side-panel">
         {hasOld ? <OldColors settings={current!.settings} onLeave={() => setLeftOld(true)} onClose={onClose} /> : <>
-          {leftOld && <OldNumbers settings={current!.settings} />}
-          <Layers grade={grade} known={known} chosen={layer?.id} onChoose={id => { setChosen(id); setDropping(false) }} onChange={(next, id) => { put(next); if (id) setChosen(id) }} />
-          {layer && !type && <p>Esta versão da tela não conhece o tipo «{layer.type}». A camada fica como está.</p>}
-          {refusal && layer?.type !== 'color-warper' && <div className="color-refusal" role="alert"><p>{refusal}</p>
-            {accepted && <button type="button" className="mini-button" onClick={() => put(JSON.parse(accepted) as Grade)}>Voltar à última cor aceita</button>}</div>}
-          {layer && type && editing && <div className="color-layer" key={layer.id}>
-            <LayerHeader layer={layer} type={type} grade={grade} known={known} editing={editing} onRename={id => { put(changeLayer(grade, layer.id, item => ({ ...item, id }))); setChosen(id) }} />
-            {layer.type === ADJUST ? <>
-              <div className="color-tabs" role="group" aria-label="Controles da correção">
-                {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
-              </div>
-              {tab === 'light' && <>
-                <div className="color-white">
-                  <button type="button" className="mini-button" aria-pressed={dropping} onClick={() => { setDropping(!dropping); setDropNote('') }}>Conta-gotas do branco</button>
-                  <p role="status">{dropNote || 'Aponte algo que devia ser cinza ou branco.'}</p>
+          <div className="color-tabs color-places" role="group" aria-label="Partes do painel">
+            {places.map(([key, label]) => <button key={key} type="button" aria-pressed={place === key} onClick={() => go(key)}>{label}</button>)}
+          </div>
+          {refusal && (place !== 'adjust' || layer?.type !== 'color-warper') && <div className="color-refusal" role="alert"><p>{refusal}</p>
+            {restore && <button type="button" className="mini-button" onClick={restore}>Voltar à última cor aceita</button>}</div>}
+          {place === 'adjust' && <>
+            {whole ? <p className="color-note">Entra por cima da cor de cada trecho, no vídeo todo. Não alcança legendas, títulos, gráficos nem B-roll.
+              {!current?.settings.grade && usesOldColors(current?.settings) && ' O trecho na tela usa brilho e contraste antigos, que a prévia não mostra.'}</p> :
+              <ColorRecording recording={recording} conversions={conversions} others={convertible.length} skipped={waiting.filter(item => item.reason).map(item => `${numbered(item.id)}: ${item.reason}`)}
+                all={convertAll} onAll={setConvertAll} onRetry={onReadRecording} onLibrary={() => go('library')}
+                onConvert={(conversion, all) => {
+                  const entered = { ...conversion, id: layerId(typeName(conversion.type), grade.layers.map(item => item.id)) }
+                  put(convertGrade(grade, [entered], known))
+                  setChosen(entered.id)
+                  setConvertAll(all)
+                }} />}
+            {leftOld && <OldNumbers settings={current!.settings} />}
+            {/* The automatic colour goes here, before the layers it will make. */}
+            <Layers grade={grade} known={offered} chosen={layer?.id} onChoose={id => { setChosen(id); setDropping(false) }} onChange={(next, id) => { put(next); if (id) setChosen(id) }} onLibrary={() => go('library')} />
+            {said.length > 0 && <ul className="color-notices" role="status" aria-label="Avisos sobre a cor">{said.map((notice, index) => {
+              const about = grade.layers.find(item => item.id === notice.layerId)
+              return <li key={index}>{about && `${layerTitle(about)}: `}{notice.message}</li>
+            })}</ul>}
+            {layer && !type && <p>Esta versão da tela não conhece o tipo «{layer.type}». A camada fica como está.</p>}
+            {layer && type && editing && <div className="color-layer" key={layer.id}>
+              <LayerHeader type={type} known={known} editing={editing} />
+              {layer.type === ADJUST ? <>
+                <div className="color-tabs" role="group" aria-label="Controles da correção">
+                  {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
                 </div>
-                <Controls names={adjustGroups.white} specs={type.values} editing={editing} />
-                <Controls names={adjustGroups.light} specs={type.values} editing={editing} />
-              </>}
-              {tab === 'wheels' && <ColorWheels {...editing} specs={type.values} />}
-              {tab === 'curves' && <ColorCurves layer={layer} specs={type.curves} most={known.maxCurvePoints} change={change} />}
-              {tab === 'intensity' && <Controls names={[...adjustGroups.intensity, ...ungrouped(type)]} specs={type.values} editing={editing} />}
-            </> : <StyleControls type={type} known={known} editing={editing} refusal={refusal} onRestore={accepted ? () => put(JSON.parse(accepted) as Grade) : undefined} />}
-            <ColorKeys {...editing} offset={offset} length={length} specs={specs} capabilities={capabilities} onGo={setFrame} />
-            {!canMove && <p className="color-note">Só um trecho de até {Math.round(capabilities.gradeMotion!.maxFrames / 30)} segundos pode ter a cor animada. Divida o trecho para animar.</p>}
+                {tab === 'light' && <>
+                  <div className="color-white">
+                    <button type="button" className="mini-button" aria-pressed={dropping} onClick={() => { setDropping(!dropping); setDropNote('') }}>Conta-gotas do branco</button>
+                    <p role="status">{dropNote || 'Aponte algo que devia ser cinza ou branco.'}</p>
+                  </div>
+                  <Controls names={adjustGroups.white} specs={type.values} editing={editing} />
+                  <Controls names={adjustGroups.light} specs={type.values} editing={editing} />
+                </>}
+                {tab === 'wheels' && <ColorWheels {...editing} specs={type.values} />}
+                {tab === 'curves' && <ColorCurves layer={layer} specs={type.curves} most={known.maxCurvePoints} change={change} />}
+                {tab === 'intensity' && <Controls names={[...adjustGroups.intensity, ...ungrouped(type)]} specs={type.values} editing={editing} />}
+              </> : <StyleControls type={type} known={known} editing={editing} refusal={refusal} onRestore={restore} />}
+              <ColorKeys {...editing} offset={span.offset} length={span.length} where={whole ? 'na sequência' : 'no trecho'} specs={specs} capabilities={capabilities} onGo={whole ? setAt : setLocal} />
+              {!canMove && <p className="color-note">Só um trecho de até {Math.round(capabilities.gradeMotion!.maxFrames / 30)} segundos pode ter a cor animada. Divida o trecho para animar.</p>}
+            </div>}
+          </>}
+          {/* It stays while hidden: a form half filled is not lost by looking at a control. */}
+          {visited && <div className="color-shelves" hidden={place !== 'library'}>
+            <ColorLibrary library={library} grade={grade} known={known} offset={span.offset} whole={whole} maxStyleName={gradeUse?.style.maxName ?? 80} maxFileBytes={gradeUse?.lut.maxBytes ?? 2 ** 26}
+              onApply={next => { put(next); setChosen(next.layers.at(-1)?.id ?? '') }}
+              onUse={entry => { const entered = { ...entry, id: layerId(typeName(entry.type), grade.layers.map(item => item.id)) }; put(addLayer(grade, entered, known)); setChosen(entered.id) }} />
           </div>}
-          {others.length > 0 && <details className="color-copy">
-            <summary>Copiar esta cor para outros trechos</summary>
-            <p>A cor destes trechos é trocada por esta quando você gravar.</p>
-            {others.map(other => {
-              const reason = copyRefusal(sequence, other.id, batch, kept, offset)
-              return <label key={other.id} className="assembly-check"><input type="checkbox" checked={copies.includes(other.id) && !reason} disabled={Boolean(reason)}
-                onChange={event => setCopies(event.target.checked ? [...copies, other.id] : copies.filter(id => id !== other.id))} />
-                <span>{sequence.segments.indexOf(other) + 1} · {other.label}{reason && <small> ({reason})</small>}</span></label>
-            })}
-          </details>}
+          {place === 'out' && <div className="color-shelves">
+            {others.length > 0 && <section className="color-shelf color-copy" aria-label="Copiar esta cor para outros trechos">
+              <h3>Copiar esta cor para outros trechos</h3>
+              <p className="color-note">A cor inteira dos trechos marcados é trocada por esta quando você gravar.</p>
+              {others.map(other => {
+                const reason = copyRefusal(sequence, other.id, batch, kept, offset)
+                return <label key={other.id} className="assembly-check"><input type="checkbox" checked={copies.includes(other.id) && !reason} disabled={Boolean(reason)}
+                  onChange={event => setCopies(event.target.checked ? [...copies, other.id] : copies.filter(id => id !== other.id))} />
+                  <span>{numbered(other.id)}{reason && <small> ({copies.includes(other.id) ? 'não recebe mais' : 'não recebe'}: {reason})</small>}</span></label>
+              })}
+            </section>}
+            <ColorExport path={path} grade={kept} clock={clock} frame={whole ? at : frame} sizes={gradeUse?.cubeSizes ?? DEFAULT_CUBES} name={fileName(whole ? 'cor da sequência' : `cor ${segment.label}`)} disabled={blocked} />
+          </div>}
         </>}
       </div>
     </div>
   </dialog>
+}
+
+const fileName = (text: string) => layerId(text, []).slice(0, 60)
+
+/**
+ * What the server has to say about the conversions, asked for again when the layers are others and not at every move of a control. It is only advice:
+ * without an answer nothing is said. `under`: the colour of the segment that comes before the one of the sequence.
+ */
+function useNotices(path: string, grade: Grade, under: Grade | null, known: ColorCapabilities) {
+  const [found, setFound] = useState<{ of: string; notices: ColorNotice[] }>({ of: '', notices: [] })
+  // Only what the notices read, or a drag would ask at every move. The keys stay out, and the strength only says whether the layer is on.
+  const shape = JSON.stringify([under, grade].map(part => part?.layers.map(({ id, type, options, strength, enabled, values }) =>
+    ({ id, type, options, enabled, ...(strength === 0 && { strength }), ...(known.types[type]?.first && { values }) })) ?? null))
+  useEffect(() => {
+    const [before, own] = JSON.parse(shape) as [ColorLayer[] | null, ColorLayer[]]
+    // An untouched correction says nothing to the server, which would call it off.
+    const empty = emptyGrade(known)
+    const first = { ...empty, layers: before ?? [] }
+    const entered = freshIds(own, first)
+    const layers = [...first.layers, ...entered]
+    if (layers.length > known.maxLayers) return
+    const controller = new AbortController()
+    const wait = setTimeout(() => {
+      readNotices(path, { ...empty, layers }, controller.signal).then(({ conversions }) => setFound({ of: shape, notices: conversions.flatMap(notice => {
+        if (notice.layerId === null) return [notice]
+        const index = entered.findIndex(layer => layer.id === notice.layerId)
+        // What is about the colour of the segment is said in its own panel.
+        return index < 0 ? [] : [{ ...notice, layerId: own[index].id }]
+      }) }), () => {})
+    }, 250)
+    return () => { clearTimeout(wait); controller.abort() }
+  }, [path, shape, known])
+  return found.of === shape ? found.notices : []
 }
 
 /** The item of the timeline that shows a segment, whatever its track. */
@@ -204,96 +357,6 @@ function itemOf(document: SequenceDocument, segmentId: string) {
     if (item) return { trackId: track.id, itemId: item.id }
   }
   return null
-}
-
-function Controls({ names, specs, editing }: { names: readonly string[]; specs: Record<string, FinishParameter>; editing: LayerEditing }) {
-  return <div className="color-controls">{names.filter(name => specs[name]).map(name => <ColorControl key={name} {...editing} name={name} spec={specs[name]} />)}</div>
-}
-
-/** Every other type: what the API says it has becomes fields, so a new one needs nothing here. */
-function StyleControls({ type, known, editing, refusal, onRestore }: { type: ColorLayerType; known: ColorCapabilities; editing: LayerEditing; refusal: string; onRestore?: () => void }) {
-  const { layer, change } = editing
-  const { hue, saturation } = type.grids
-  return <>
-    {Object.entries(type.options).map(([name, { choices }]) => choices ? <label key={name}>{controlName(name)}
-      <select value={layer.options?.[name] ?? choices[0]} onChange={event => change(setOption(layer, name, event.target.value === choices[0] && layer.options?.[name] === undefined ? null : event.target.value))}>
-        {choices.map(choice => <option key={choice} value={choice}>{controlName(choice)}</option>)}
-      </select></label> : <p key={name} className="color-note">{controlName(name)}: <code>{layer.options?.[name] ?? 'não informado'}</code></p>)}
-    <Controls names={Object.keys(type.values)} specs={type.values} editing={editing} />
-    {Object.keys(type.curves).length > 0 && <ColorCurves layer={layer} specs={type.curves} most={known.maxCurvePoints} change={change} />}
-    {hue && saturation && <ColorMesh layer={layer} specs={{ hue, saturation }} refusal={refusal} change={change} onRestore={onRestore} />}
-  </>
-}
-
-function LayerHeader({ layer, type, grade, known, editing, onRename }: {
-  layer: ColorLayer; type: ColorLayerType; grade: Grade; known: ColorCapabilities; editing: LayerEditing; onRename: (id: string) => void
-}) {
-  const [name, setName] = useState(layerTitle(layer))
-  const rename = () => {
-    const id = layerId(name, grade.layers.filter(item => item !== layer).map(item => item.id))
-    // Typing the same words again is not a change.
-    if (name.trim() && name.trim() !== layerTitle(layer) && id !== layer.id) onRename(id)
-    else setName(layerTitle(layer))
-  }
-  if (type.first) return <p className="color-note">{layerTypeNames[layer.type]?.about ?? ''} Fica antes das outras camadas e vale por inteiro.</p>
-  return <details className="color-blend">
-    <summary>Nome, força e mistura</summary>
-    <label>Nome da camada<input value={name} maxLength={60} onChange={event => setName(event.target.value)} onBlur={rename}
-      onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); rename() } }} /></label>
-    {type.takesStrength && <ColorControl {...editing} name={STRENGTH} spec={known.strength} />}
-    <div className="color-pair">
-      <label>Modo de mistura<select value={layer.blend ?? known.blends[0]} onChange={event => editing.change(setChoice(layer, 'blend', event.target.value, known.blends[0]))}>
-        {known.blends.map(blend => <option key={blend} value={blend}>{blendNames[blend] ?? blend}</option>)}
-      </select></label>
-      <label className="assembly-check"><input type="checkbox" checked={(layer.input ?? known.inputs[0]) !== known.inputs[0]}
-        onChange={event => editing.change(setChoice(layer, 'input', event.target.checked ? known.inputs[1] : known.inputs[0], known.inputs[0]))} />
-        <span>Ler a imagem original<small> em vez do resultado das camadas acima</small></span></label>
-    </div>
-  </details>
-}
-
-function Layers({ grade, known, chosen, onChoose, onChange }: {
-  grade: Grade; known: ColorCapabilities; chosen?: string; onChoose: (id: string) => void
-  /** `id`: the layer to go to. */
-  onChange: (grade: Grade, id?: string) => void
-}) {
-  const adding = useRef<HTMLDetailsElement>(null)
-  const full = grade.layers.length >= known.maxLayers
-  const at = grade.layers.findIndex(layer => layer.id === chosen)
-  const [up, down] = chosen ? [moveLayer(grade, chosen, -1, known), moveLayer(grade, chosen, 1, known)] : [null, null]
-  // A conversion of the recording and an imported table start from a file or from how it was recorded, which this list cannot ask.
-  const offered = Object.entries(known.types).filter(([, type]) => !type.first && Object.values(type.options).every(option => option.choices))
-  const add = (type: string) => {
-    const layer = newLayer(type, grade)
-    onChange(addLayer(grade, layer, known), layer.id)
-    adding.current!.open = false
-  }
-  const remove = () => {
-    const next = removeLayer(grade, chosen!)
-    onChange(next, next.layers[Math.max(0, at - 1)]?.id)
-  }
-  return <section className="color-layers" aria-label="Camadas">
-    <header><h3>Camadas</h3><small>De cima para baixo, na ordem em que entram</small></header>
-    {!grade.layers.length && <p className="color-note">Nenhuma camada: o trecho fica sem ajuste de cor.</p>}
-    <ol>
-      {grade.layers.map(layer => <li key={layer.id} data-chosen={layer.id === chosen || undefined} data-off={!isOn(layer) || undefined}>
-        <input type="checkbox" checked={isOn(layer)} aria-label={`Ligar a camada ${layerTitle(layer)}`} onChange={event => onChange(changeLayer(grade, layer.id, item => setEnabled(item, event.target.checked)))} />
-        <button type="button" aria-pressed={layer.id === chosen} onClick={() => onChoose(layer.id)}>{layerTitle(layer)}{layerTitle(layer) !== typeName(layer.type) && <small>{typeName(layer.type)}</small>}</button>
-      </li>)}
-    </ol>
-    <div className="color-row">
-      <details className="color-add" ref={adding} onKeyDown={event => { if (event.key === 'Escape' && adding.current?.open) { event.preventDefault(); event.stopPropagation(); adding.current.open = false } }}>
-        <summary className="mini-button" aria-disabled={full || undefined}>Adicionar camada</summary>
-        {full ? <p>São no máximo {known.maxLayers} camadas.</p> : <ul>
-          {offered.map(([type]) => <li key={type}><button type="button" onClick={() => add(type)}>{typeLabel(type)}<small>{layerTypeNames[type]?.about}</small></button></li>)}
-        </ul>}
-      </details>
-      <button type="button" className="mini-button" disabled={!up} aria-label="Subir a camada" title="Subir: entra antes" onClick={() => onChange(up!)}>↑</button>
-      <button type="button" className="mini-button" disabled={!down} aria-label="Descer a camada" title="Descer: entra depois" onClick={() => onChange(down!)}>↓</button>
-      <button type="button" className="mini-button" disabled={at < 0 || full} onClick={() => { const next = duplicateLayer(grade, chosen!); onChange(next, next.layers[at + 1].id) }}>Duplicar</button>
-      <button type="button" className="mini-button" disabled={at < 0} onClick={remove}>Apagar</button>
-    </div>
-  </section>
 }
 
 const oldNames: Record<string, string> = { brightness: 'brilho', contrast: 'contraste', saturation: 'saturação' }

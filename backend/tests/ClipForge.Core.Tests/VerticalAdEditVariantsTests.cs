@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ClipForge.Core.Color;
 using ClipForge.Core.VerticalAds;
 
 namespace ClipForge.Core.Tests;
@@ -111,6 +112,46 @@ public sealed class VerticalAdEditVariantsTests
         var result = Parse(doc);
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.Path == path && error.Code == code);
+    }
+
+    [Fact]
+    public void Grade_can_be_a_whole_clipforge_grade_with_the_vignette_of_the_ad_beside_it()
+    {
+        var edit = VerticalAdEditContract.Parse(VerticalAdEditContractTests.Read("edit-v2-color-document.json")).Require();
+        Assert.Equal((Grading.Contract, 0.5, null), (edit.Grade, edit.GradeSettings.Vignette, edit.GradeSettings.Exposure));
+        Assert.Equal("adjust", Assert.Single(edit.GradeSettings.Document!.Layers).Type);
+
+        // `defaults` fills what is absent, and nothing is absent in a clipforge.grade.
+        var doc = Irisac();
+        doc["defaults"] = "neutral";
+        doc["grade"] = JsonNode.Parse("""{"version":1,"mathVersion":1,"layers":[]}""");
+        Assert.Equal(Grading.Contract, Parse(doc).Require().Grade);
+    }
+
+    [Theory]
+    [InlineData("edit-v2-invalid-color-document-mixed.json", "mixed_grade", "$.grade")]
+    [InlineData("edit-v2-invalid-color-document-unknown-key.json", "unknown_property", "$.grade.brilho")]
+    [InlineData("edit-v2-invalid-color-document-without-layers.json", "invalid_grade", "$.grade")]
+    [InlineData("edit-v2-invalid-color-document-film.json", "invalid_grade", "$.grade")]
+    public void A_clipforge_grade_mixed_or_incomplete_is_rejected(string fixture, string code, string path) =>
+        Assert.Contains(VerticalAdEditContract.Parse(VerticalAdEditContractTests.Read(fixture)).Errors, error => error.Path == path && error.Code == code);
+
+    [Fact]
+    public void The_halo_and_the_grain_of_a_clipforge_grade_pass_only_switched_off()
+    {
+        var doc = Irisac();
+        doc["grade"] = JsonNode.Parse("""{"version":1,"mathVersion":1,"layers":[],"halation":{"enabled":false},"grain":{"enabled":false}}""");
+        Assert.True(Parse(doc).IsValid);
+        doc["grade"]!["grain"]!["enabled"] = true;
+        Assert.Contains(Parse(doc).Errors, error => error.Code == "invalid_grade" && error.Message.Contains("anúncio vertical ainda não desenha grão de filme"));
+    }
+
+    [Fact]
+    public void The_layers_of_a_clipforge_grade_are_validated_by_the_core()
+    {
+        var doc = Irisac();
+        doc["grade"] = JsonNode.Parse("""{"version":1,"mathVersion":1,"layers":[{"id":"luz","type":"adjust","values":{"exposure":99}}]}""");
+        Assert.Contains(Parse(doc).Errors, error => error.Code == "invalid_grade" && error.Message.Contains("luz") && error.Message.Contains("exposure"));
     }
 
     private static JsonObject WithHook(JsonObject hook)
