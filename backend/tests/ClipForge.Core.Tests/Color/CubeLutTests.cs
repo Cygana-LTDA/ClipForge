@@ -1,0 +1,267 @@
+using System.Globalization;
+using System.Text;
+using ClipForge.Core.Color;
+using ClipForge.Core.Editing;
+using static ClipForge.Core.Tests.Color.GradeInputTests;
+using static ClipForge.Core.Tests.Color.GradeMathTests;
+
+namespace ClipForge.Core.Tests.Color;
+
+/// <summary>Imported tables, the stages they need and the notices about them (docs/index.html#cor-entrada).</summary>
+public sealed class CubeLutTests
+{
+    private const string Two = "0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n";
+    private static CubeLut Read(string text) => CubeLut.Read(Encoding.UTF8.GetBytes(text));
+    private static string Line(Rgb colour) => string.Create(CultureInfo.InvariantCulture, $"{colour.R:R} {colour.G:R} {colour.B:R}\n");
+
+    /// <summary>A file of any size and domain that holds the given colours at its points.</summary>
+    private static CubeLut Made(int size, GradePixel pixel, double min = 0, double max = 1)
+    {
+        var text = new StringBuilder(FormattableString.Invariant($"DOMAIN_MIN {min} {min} {min}\nLUT_3D_SIZE {size}\nDOMAIN_MAX {max} {max} {max}\n"));
+        double At(int i) => min + (max - min) * i / (size - 1);
+        for (var b = 0; b < size; b++) for (var g = 0; g < size; g++) for (var r = 0; r < size; r++) text.Append(Line(pixel(new(At(r), At(g), At(b)))));
+        return Read(text.ToString());
+    }
+
+    private static readonly Rgb Asked = new(64 / 255d, 128 / 255d, 193 / 255d);
+
+    [Theory]
+    // Each of these gives a wrong colour in FFmpeg 9 with no error, except the first.
+    [InlineData(0, 1)]
+    [InlineData(-.5, 1.5)]
+    [InlineData(0, 1.5)]
+    public void AnIdentityWithAnyDomainGivesTheColourItReceived(double min, double max)
+    {
+        var lut = Made(17, colour => colour, min, max);
+        Assert.True(Levels(Asked, lut.Sample(Asked)) < 1e-3);
+        var range = Read(FormattableString.Invariant($"LUT_3D_SIZE 2\nLUT_3D_INPUT_RANGE {min} {max}\n") + Two);
+        Assert.True(Levels(new((Asked.R - min) / (max - min), (Asked.G - min) / (max - min), (Asked.B - min) / (max - min)), range.Sample(Asked)) < 1e-3);
+    }
+
+    [Fact]
+    public void ADomainNarrowerThanThePictureHoldsItsEndsAndEachChannelMayHaveItsOwn()
+    {
+        Assert.Equal(new Rgb(.25, .5, .5), Made(3, colour => colour, 0, .5).Sample(new(.25, .5, .9)));
+        var own = Read("LUT_3D_SIZE 2\nDOMAIN_MIN 0 0.5 0\nDOMAIN_MAX 1 1 2\n" + Two);
+        Assert.True(Levels(new(.4, .5, .3), own.Sample(new(.4, .75, .6))) < 1e-3);
+    }
+
+    [Fact]
+    public void CurvesAreReadInStraightLinesPerChannel()
+    {
+        var lut = Read("LUT_1D_SIZE 3\n0 0 1\n0.25 0.5 0.5\n1 1 0\n");
+        Assert.False(lut.Is3D);
+        Assert.True(Levels(new(.125, .25, .75), lut.Sample(new(.25, .25, .25))) < 1e-3);
+        Assert.True(Levels(new(1, 1, 0), lut.Sample(new(1, 2, 1))) < 1e-3);
+    }
+
+    [Fact]
+    public void WindowsLinesCommentsTitleAndByteOrderMarkAreAcceptedAndTheHashIsOfTheFile()
+    {
+        var text = "\uFEFF# comentário\r\nTITLE \"Céu azul\"\r\n\r\nLUT_3D_SIZE 2\r\n" + Two.Replace("\n", "\r\n").TrimEnd();
+        var lut = Read(text);
+        Assert.Equal(("Céu azul", 2), (lut.Title, lut.Size));
+        Assert.Contains("Windows", Assert.Single(lut.Notes));
+        Assert.Empty(Read("LUT_3D_SIZE 2\n" + Two).Notes);
+        Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text))), lut.Sha256);
+    }
+
+    [Fact]
+    public void NumbersAreReadTheSameWayInPortuguese()
+    {
+        var before = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new("pt-BR");
+            Assert.Equal(new Rgb(0, .125, 1), Read("LUT_1D_SIZE 2\n0.000 1.25e-1 1\n1 1 1\n").Sample(new(0, 0, 0)));
+            Assert.Contains("linha 2", Assert.Throws<ArgumentException>(() => Read("LUT_1D_SIZE 2\n0,5 0 0\n1 1 1\n")).Message);
+        }
+        finally { CultureInfo.CurrentCulture = before; }
+    }
+
+    [Theory]
+    [InlineData("LUT_1D_SIZE 2\n0 0 0\nnan 1 1\n", "linha 3", "sem valor")]
+    [InlineData("LUT_1D_SIZE 2\n0 0 0\n1 -NaN 1\n", "linha 3", "")]
+    [InlineData("LUT_1D_SIZE 2\n0 0 inf\n1 1 1\n", "linha 2", "")]
+    [InlineData("LUT_1D_SIZE 2\n0 0 1e999\n1 1 1\n", "linha 2", "grande demais")]
+    [InlineData("LUT_1D_SIZE 2\n0 0 1e38\n1 1 1\n", "linha 2", "grande demais")]
+    [InlineData("LUT_1D_SIZE 2\n0 0 0\n1 1 1\n1 1 1\n", "linha 4", "a mais")]
+    [InlineData("LUT_1D_SIZE 3\n0 0 0\n1 1 1\n", "linha 3", "termina cedo")]
+    [InlineData("LUT_1D_SIZE 2\n0 0\n1 1 1\n", "linha 2", "três números")]
+    [InlineData("LUT_1D_SIZE 2\n0 0 0 0\n1 1 1\n", "linha 2", "três números")]
+    [InlineData("LUT_1D_SIZE 2\n0 0 0x1\n1 1 1\n", "linha 2", "não é um número")]
+    [InlineData("LUT_1D_SIZE 2\nLUT_1D_SIZE 2\n0 0 0\n1 1 1\n", "linha 2", "duas vezes")]
+    [InlineData("DOMAIN_MIN 0 0 0\nDOMAIN_MIN 0 0 0\nLUT_1D_SIZE 2\n0 0 0\n1 1 1\n", "linha 2", "duas vezes")]
+    [InlineData("LUT_1D_SIZE 2\nLUT_3D_SIZE 2\n0 0 0\n1 1 1\n", "linha 2", "1D e uma 3D")]
+    [InlineData("LUT_1D_SIZE 2\nGAMMA 2\n0 0 0\n1 1 1\n", "linha 2", "desconhecida (GAMMA)")]
+    [InlineData("LUT_1D_SIZE 2\n0 0 0\nTITLE \"x\"\n1 1 1\n", "linha 3", "depois do começo")]
+    [InlineData("0 0 0\nLUT_1D_SIZE 2\n1 1 1\n", "linha 1", "antes")]
+    [InlineData("LUT_3D_SIZE 1\n0 0 0\n", "linha 1", "de 2 a 129")]
+    [InlineData("LUT_3D_SIZE 256\n0 0 0\n", "linha 1", "de 2 a 129")]
+    [InlineData("LUT_1D_SIZE 70000\n0 0 0\n", "linha 1", "65536")]
+    [InlineData("LUT_1D_SIZE 2.5\n0 0 0\n", "linha 1", "inteiro")]
+    [InlineData("LUT_1D_SIZE 2\nDOMAIN_MIN 0 0\n0 0 0\n1 1 1\n", "linha 2", "três números")]
+    [InlineData("LUT_1D_SIZE 2\nDOMAIN_MIN 0 nan 0\n0 0 0\n1 1 1\n", "linha 2", "")]
+    [InlineData("LUT_1D_SIZE 2\nDOMAIN_MIN 0 0 0\nLUT_1D_INPUT_RANGE 0 1\n0 0 0\n1 1 1\n", "linha 3", "duas formas")]
+    [InlineData("LUT_1D_SIZE 2\nDOMAIN_MAX 1 0 1\n0 0 0\n1 1 1\n", "domínio", "menor que o máximo")]
+    [InlineData("LUT_1D_SIZE 2\nLUT_3D_INPUT_RANGE 0 1\n0 0 0\n1 1 1\n", "domínio", "")]
+    [InlineData("", "tamanho", "")]
+    [InlineData("# nada\n", "tamanho", "")]
+    [InlineData("LUT_1D_SIZE 2\n0 0 0\0\n1 1 1\n", "não é uma LUT", "")]
+    public void ADefectIsRefusedWithItsLine(string text, string where, string why)
+    {
+        var message = Assert.Throws<ArgumentException>(() => Read(text)).Message;
+        Assert.Contains(where, message);
+        Assert.Contains(why, message);
+    }
+
+    [Fact]
+    public void AFileTooLargeIsNotRead() =>
+        Assert.Contains("MB", Assert.Throws<ArgumentException>(() => CubeLut.Read(new byte[CubeLut.MaxBytes + 1])).Message);
+
+    /// <summary>A conversion with a hard cut, as the tables of the makers have.</summary>
+    private static readonly GradePixel Hard = colour => new Rgb(Cut(1.5 * colour.R - .3 * colour.G), Cut(1.4 * colour.G - .2 * colour.B), Cut(1.5 * colour.B - .3 * colour.R));
+    private static double Cut(double value) => Math.Clamp((Math.Pow(10, 2.2 * value) - 2) / 60, 0, 1);
+    private static readonly GradePixel Soft = colour => new Rgb(colour.R + .05 * colour.R * (1 - colour.B), colour.G, colour.B + .04 * (1 - colour.R));
+
+    [Theory]
+    [InlineData(17, true, 17)]
+    [InlineData(33, true, 33)]
+    [InlineData(25, false, 25)]
+    [InlineData(32, false, 32)]
+    public void AConversionTableFoldsOnlyWhenItsPointsAreAlsoPointsOfTheTable(int size, bool fits, int exact)
+    {
+        var lut = Made(size, Hard);
+        var fit = GradeStages.Fold(lut);
+        Assert.Equal(fits, fit.Fits);
+        if (fits) Assert.True(fit.Worst < .01, $"{fit}"); else Assert.True(fit.Worst > 3, $"{fit}");
+        Assert.Equal(exact, lut.ExactSize());
+        Assert.True(GradeStages.Fold(lut, size: exact).Worst < .01);
+    }
+
+    [Fact]
+    public void ASoftStyleFoldsWithAnySizeAndAnOddDomainFindsItsPoints()
+    {
+        Assert.True(GradeStages.Fold(Made(25, Soft)).Fits);
+        // From -0.5 to 1.5 in 33 points, 0 to 1 holds 17 of them.
+        var odd = Made(33, colour => Hard(colour), -.5, 1.5);
+        Assert.Equal(17, odd.ExactSize());
+        Assert.True(GradeStages.Fold(odd, size: 17).Worst < .01);
+        // The colour stops changing at 0.7, which is a point of a table of 11; no table has one at 0.7003.
+        var ends = Read("LUT_3D_SIZE 2\nDOMAIN_MAX 0.7 0.7 0.7\n" + Two);
+        Assert.Equal(11, ends.ExactSize());
+        Assert.True(GradeStages.Fold(ends, size: 11).Worst < .01);
+        Assert.Equal(CubeLut.Max3D, Read("LUT_3D_SIZE 2\nDOMAIN_MAX 0.7003 0.7003 0.7003\n" + Two).ExactSize());
+    }
+
+    private static GradeLayer Lut(CubeLut lut, string role = "creative", string more = "", string id = "lut") => Layer("lut", $"table={lut.Sha256} role={role}{more}", id: id);
+
+    [Fact]
+    public void ALutThatDoesNotFoldBecomesAStageAndTheStagesGiveTheExactColour()
+    {
+        var (hard, soft) = (Made(25, Hard), Made(25, Soft));
+        CubeLut? Find(string sha256) => sha256 == hard.Sha256 ? hard : sha256 == soft.Sha256 ? soft : null;
+        var adjust = new GradeLayer("after", "adjust", Values: new Dictionary<string, double> { ["exposure"] = .3 });
+        Assert.Single(GradeStages.Of(Grade(adjust), Find));
+        Assert.Equal(65, Assert.Single(GradeStages.Of(Grade(Lut(soft), adjust), Find)).Size);
+
+        var grade = Grade(Lut(hard, "technical"), adjust);
+        var stages = GradeStages.Of(grade, Find);
+        Assert.Equal([25, 65], stages.Select(stage => stage.Size));
+        var tables = stages.Select(stage => GradeTable.Bake(stage.Part, stage.Size, CubeLut.Context(Find))).ToArray();
+        var exact = Grading.Compile(grade, CubeLut.Context(Find));
+        Assert.All(Cube(7), colour => Assert.True(Levels(exact(colour).Clip(), tables[1].Sample(tables[0].Sample(colour)).Clip()) < 1.5));
+
+        // Animated, the number of tables cannot depend on the frame.
+        var moving = Grade(Lut(soft), adjust with { Values = null, Keys = new Dictionary<string, FinishKey[]> { ["exposure"] = [new(0, 0), new(30, 1)] } });
+        Assert.Equal(2, GradeStages.Of(moving, Find).Count);
+        Assert.Contains("não está neste computador", Assert.Throws<ArgumentException>(() => GradeStages.Of(grade, _ => null)).Message);
+        Assert.Contains("não está neste computador", Assert.Throws<ArgumentException>(() => Grading.Compile(grade)).Message);
+    }
+
+    [Fact]
+    public void OnlyAStyleHasStrength()
+    {
+        var lut = Read("LUT_3D_SIZE 2\n" + Two.Replace('1', '0'));
+        var context = CubeLut.Context(_ => lut);
+        Assert.True(Levels(new(.3, .2, .1), Grading.Compile(Grade(Lut(lut) with { Strength = .5 }), context)(new(.6, .4, .2))) < 1e-3);
+        void Refused(GradeLayer layer, string word) => Assert.Contains(word, Assert.Throws<ArgumentException>(() => Grading.Validate(new(1, 1, [layer]))).Message);
+        Refused(Lut(lut, "technical") with { Strength = .5 }, "não tem força");
+        Refused(Lut(lut, "technical") with { Keys = new Dictionary<string, FinishKey[]> { ["strength"] = [new(0, 1)] } }, "não tem força");
+        Refused(Layer("lut", "table=abc role=creative"), "SHA-256");
+        Refused(Layer("lut", "table=" + lut.Sha256), "role");
+        Refused(Lut(lut, "style"), "technical, creative");
+        Refused(Lut(lut, more: " expects=x"), "expects");
+    }
+
+    [Theory]
+    [InlineData("arib-std-b67", "bt2020", 10, "", "", "hdr", true, "")]
+    [InlineData("smpte2084", null, 10, "", "", "hdr", true, "")]
+    [InlineData("smpte2084", "smpte432", 10, "", "", "hdr", false, "")]
+    [InlineData("vlog", "vgamut", 10, "", "", "log", false, "v-log")]
+    [InlineData("unknown", "bt2020", 10, "Apple", "iPhone 15 Pro", "log", false, "apple-log")]
+    [InlineData(null, null, 10, "SONY", "ILCE-7SM3", "log", false, "s-log3-cine,s-log3")]
+    [InlineData(null, null, 10, "", "DJI Mavic 3", "log", false, "d-log-m,d-log")]
+    [InlineData(null, null, 12, "ARRI", "ALEXA 35", "log", false, "logc4")]
+    [InlineData(null, "bt2020", 10, null, null, "log", false, "")]
+    [InlineData("bt709", "bt709", 10, "Sony", "", null, false, "")]
+    [InlineData(null, null, 8, "Sony", "", null, false, "")]
+    [InlineData(null, null, null, null, null, null, false, "")]
+    public void TheMarksOfTheFileSayHdrAndOnlySuggestLog(string? transfer, string? primaries, int? bits, string? make, string? model, string? type, bool certain, string profiles)
+    {
+        var hint = GradeSources.Detect(new(transfer, primaries, BitDepth: bits, Make: make, Model: model));
+        Assert.Equal(type, hint?.Type);
+        if (hint is null) return;
+        Assert.Equal((certain, profiles), (hint.Certain, string.Join(",", hint.Profiles)));
+        Assert.NotEmpty(hint.Reason);
+        Assert.All(hint.Profiles, name => Assert.NotNull(GradeLogProfiles.Find(name)));
+    }
+
+    [Fact]
+    public void TheConversionOfAFileTakesItsPeakAndItsLevels()
+    {
+        double Peak(GradeSource source) => GradeSources.HdrLayer("in", source).Values?["peak"] ?? 1000;
+        Assert.Equal((1000, 4000, 1600, 400), (Peak(new("smpte2084")), Peak(new("smpte2084", MasteringPeak: 4000)), Peak(new("smpte2084", MaxContentLight: 1600, MasteringPeak: 4000)), Peak(new("smpte2084", MaxContentLight: 210))));
+        Assert.Equal(1000, Peak(new("arib-std-b67", MasteringPeak: 4000)));
+        Grading.Validate(new(1, 1, [GradeSources.HdrLayer("in", new("arib-std-b67"))]));
+        Assert.Throws<ArgumentException>(() => GradeSources.HdrLayer("in", new("bt709")));
+        Assert.Equal("video", GradeSources.LogLayer("in", "s-log3", new(Range: "tv")).Options!["levels"]);
+        Assert.False(GradeSources.LogLayer("in", "s-log3", new(Range: "pc")).Options!.ContainsKey("levels"));
+        Assert.False(GradeSources.LogLayer("in", "logc3", new(Range: "tv")).Options!.ContainsKey("levels"));
+    }
+
+    [Fact]
+    public void AConversionMadeTwiceMissingOrForAnotherRecordingIsNoticed()
+    {
+        var lut = Read("LUT_3D_SIZE 2\n" + Two);
+        var (hlg, log) = (Layer("hdr", "transfer=hlg", id: "h"), Layer("log", "profile=v-log", id: "l"));
+        string Codes(GradeSource? source, params GradeLayer[] layers) => string.Join(",", GradeNotices.Conversions(Grade(layers), source).Select(notice => notice.Code));
+        var fileHlg = new GradeSource("arib-std-b67");
+        Assert.Equal("", Codes(null) + Codes(new("bt709"), new GradeLayer("a", "adjust")) + Codes(fileHlg, hlg, new GradeLayer("a", "adjust"), Lut(lut)));
+        Assert.Equal("hdr-not-converted", Codes(fileHlg));
+        Assert.Equal("wrong-input,hdr-not-converted", Codes(fileHlg, Lut(lut)));
+        Assert.Equal("converted-twice", Codes(null, log, Lut(lut, "technical")));
+        Assert.Equal("converted-twice", Codes(fileHlg, hlg, log));
+        Assert.Equal("converted-twice", Codes(null, Lut(lut, "technical", id: "x"), Lut(lut, "technical", id: "y")));
+        Assert.Equal("source-ordinary", Codes(new("bt709"), log));
+        Assert.Equal("wrong-source", Codes(fileHlg, log));
+        Assert.Equal("wrong-source", Codes(fileHlg, Layer("hdr", "transfer=pq")));
+        Assert.Equal("conversion-late", Codes(null, new GradeLayer("a", "adjust"), Lut(lut, "technical")));
+        Assert.Equal("not-ordinary", Codes(null, Lut(lut, "technical", " expects=v-log produces=hlg")));
+        Assert.Equal("", Codes(new("bt709"), log with { Enabled = false }));
+    }
+
+    [Fact]
+    public void TheExportSaysWhatACubeLeavesOut()
+    {
+        var hard = Made(25, Hard);
+        var adjust = new GradeLayer("a", "adjust", Keys: new Dictionary<string, FinishKey[]> { ["exposure"] = [new(0, 0), new(30, 1)], ["tint"] = [new(0, 1)] });
+        Assert.Empty(GradeNotices.Export(Grade(new GradeLayer("a", "adjust"))));
+        var notices = GradeNotices.Export(Grade(Lut(hard, "technical"), adjust, new GradeLayer("off", "adjust", Enabled: false)), _ => hard);
+        Assert.Equal(["needs-source", "license", "animation", "layer-off", "precision"], notices.Select(notice => notice.Code));
+        Assert.Contains("(exposure)", notices[2].Message);
+        Assert.Equal("needs-source", Assert.Single(GradeNotices.Export(Grade(Layer("hdr", "transfer=hlg")))).Code);
+        using var mask = System.Text.Json.JsonDocument.Parse("{}");
+        Assert.Equal("mask", Assert.Single(GradeNotices.Export(new(1, 1, [new("a", "adjust", Mask: mask.RootElement)]))).Code);
+    }
+}
