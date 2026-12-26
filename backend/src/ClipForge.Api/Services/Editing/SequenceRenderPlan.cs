@@ -1,4 +1,5 @@
 using System.Globalization;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
@@ -112,7 +113,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                         if (picture != "base" || item.Id != spec.ItemId || localTo - localFrom != windowFrames)
                             throw new InvalidOperationException("A amostra de origem exige um único item de vídeo cobrindo a janela.");
                         picture = DecodeVideo(item, localFrom, localTo, nodeIndex++);
-                        if (draw is not null) picture = draw(new(graph, picture, Open, () => Person(graph, item, streams, segment, localFrom, localTo, Sampled(item, localFrom, localTo), Open)));
+                        if (draw is not null) picture = draw(new(graph, picture, Open, () => PersonCut.Draw(People, graph, item, streams, segment, localFrom, localTo, Sampled(item, localFrom, localTo), Open)));
                         continue;
                     }
                     var transition = entry?.VideoFinish?.Settings.Transition;
@@ -163,7 +164,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             if (ReferenceEquals(track, filmed.LastOrDefault()) && !sourceVideo && SequenceGrades.Of(Document).Any(GradeEffects.Grains))
             {
                 args[args.IndexOf("-filter_complex_threads") + 1] = "4";
-                picture = Grained(graph, picture, Uppermost(filmed, spec), spec, grades, Open);
+                picture = Grades.Grained(graph, picture, Document, Uppermost(filmed, spec), spec, grades, Open);
             }
         }
         if (video)
@@ -293,11 +294,11 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 // Going to RGB and back is most of the cost of a grade, and it divides well: 4K with a grade takes 15 to 17% longer than without
                 // one, and 22 to 28% with two threads. The pixels are the same with any number (docs/index.html#cor-render).
                 args[args.IndexOf("-filter_complex_threads") + 1] = "4";
-                source = Graded(graph, i, source, colours, to - from, grades, Open, () => Person(graph, item, streams, segment, from, to, Sampled(item, from, to), Open));
+                source = Grades.Graded(graph, i, source, colours, to - from, grades, Open, () => PersonCut.Draw(People, graph, item, streams, segment, from, to, Sampled(item, from, to), Open));
             }
             else if (Marks is { Converted: true } marks)
             {
-                graph.Add($"[{source}]{Rgb},{marks.Back}[graded{i}]");
+                graph.Add($"[{source}]{GradeGraph.Rgb},{marks.Back}[graded{i}]");
                 source = $"graded{i}";
             }
             if (finish is not null) FinishVideo(graph, i, source, finish, from, to, opacity, FadesFast(entry), tone);

@@ -14,6 +14,7 @@ using ClipForge.Api.Services.Timeline;
 using ClipForge.Api.Services.VerticalAds;
 using ClipForge.Api.Services.Motion;
 using ClipForge.Api.Services.Animation;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Api.Services.Library;
 using ClipForge.Api.Services.Scheduling;
 using ClipForge.Api.Services.Sources;
@@ -85,6 +86,8 @@ internal static class ClipForgeServices
         services.AddSingleton<VoiceCleaner>();
         services.AddSingleton<SequenceReviewRenderer>();
         services.AddSingleton<SequenceReviewService>();
+        services.AddSingleton<SequenceColorService>();
+        services.AddSingleton<SequenceColorMeasure>();
         services.AddSingleton<SequenceAccountVariantMedia>();
         services.AddSingleton<SequenceAccountVariantService>();
         services.AddSingleton<ClipProductionService>();

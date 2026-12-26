@@ -15,6 +15,7 @@ using ClipForge.Api.Services.Timeline;
 using ClipForge.Api.Services.VerticalAds;
 using ClipForge.Api.Services.Motion;
 using ClipForge.Api.Services.Animation;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Api.Services.Library;
 using ClipForge.Api.Services.Scheduling;
 using ClipForge.Api.Services.Sources;

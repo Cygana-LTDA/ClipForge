@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyStyle, effectFrom, effectLayer, effectSpecs, gradeParts, gradeText, gradeToSave, missingEffects, putEffect, setValue, styleOf } from '../src/sequenceColor.ts'
-import type { ColorCapabilities, Grade } from '../src/sequenceColor.ts'
+import { applyStyle, effectFrom, effectLayer, effectSpecs, gradeParts, gradeText, gradeToSave, missingEffects, putEffect, setValue, styleOf } from '../src/color/sequenceColor.ts'
+import type { ColorCapabilities, Grade } from '../src/color/sequenceColor.ts'
 
 const spec = (min: number, max: number, standard: number, unit = '%') => ({ default: standard, min, max, unit })
 const type = { values: {}, curves: {}, options: {}, grids: {}, first: false, takesStrength: true }

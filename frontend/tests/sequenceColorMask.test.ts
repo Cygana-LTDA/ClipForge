@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyStyle, gradeText, shiftGrade, styleOf } from '../src/sequenceColor.ts'
-import type { ColorCapabilities, ColorLayer, Grade } from '../src/sequenceColor.ts'
-import { lastOnes, stepsOf } from '../src/sequenceColorLive.ts'
+import { applyStyle, gradeText, shiftGrade, styleOf, videoClock } from '../src/color/sequenceColor.ts'
+import type { ColorCapabilities, ColorLayer, Grade } from '../src/color/sequenceColor.ts'
+import { lastOnes, stepsOf } from '../src/color/sequenceColorLive.ts'
 import { addPart, changePart, drawn, dropKeys, followed, heldAt, invertMask, isOfOneFrame, isPlaced, keyFrames, maskAsk, movePoint, needsServer, newPart, outlineOf, personBlocks, personTime, placedLayers, regionOf, removePart, setNumbers, sized,
-  splitSide, tableGrade, togglePath, turned, withoutPerson } from '../src/sequenceColorMask.ts'
-import { videoClock } from '../src/sequenceFinishForm.ts'
+  splitSide, tableGrade, togglePath, turned, withoutPerson } from '../src/color/sequenceColorMask.ts'
 import type { SequenceDocument, VideoFinish } from '../src/sequenceAssembly.ts'
-import type { ColorMask, MaskKind, MaskPart } from '../src/sequenceColorMask.ts'
+import type { ColorMask, MaskKind, MaskPart } from '../src/color/sequenceColorMask.ts'
 
 const spec = (min: number, max: number, standard: number, unit = 'fraction') => ({ default: standard, min, max, unit })
 const box = { x: spec(-.5, 1.5, .5), y: spec(-.5, 1.5, .5), width: spec(.005, 3, .4), height: spec(.005, 3, .4), rotation: spec(-180, 180, 0, 'deg'), feather: spec(0, 2, .1, 'side') }

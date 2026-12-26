@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
 
@@ -245,7 +246,7 @@ public sealed partial class SequenceReviewService
             : ImageAsync(document, (plan, source, work, token) => renderer.FinishedFrameAsync(plan, frame, source, work, token),
                 "Não foi possível montar este quadro.", ct);
 
-    private async Task<byte[]> ImageAsync(SequenceDocument document, Func<SequenceRenderPlan, string, string, CancellationToken, Task<byte[]>> read,
+    internal async Task<byte[]> ImageAsync(SequenceDocument document, Func<SequenceRenderPlan, string, string, CancellationToken, Task<byte[]>> read,
         string failure, CancellationToken ct)
     {
         try { return await OverPictureAsync(document, read, ct); }
@@ -273,7 +274,7 @@ public sealed partial class SequenceReviewService
             await using var graphics = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets, document.Graphics?.Items ?? [], deadline.Token);
             var plan = new SequenceRenderPlan(document, edits.ToDictionary(row => row.Key, row => EditRevisionService.Parse(row.Value)),
                 new SequenceFonts(), visual, graphics) { Kept = Sources.KeptSource.Of(project)?.Ranges };
-            plan = await renderer.ReadRangeAsync(plan, project.SourcePath, deadline.Token) with { Luts = await LutsAsync(SequenceGrades.Of(document), deadline.Token), PeopleFolder = PeopleFolder(projectId) };
+            plan = await renderer.ReadRangeAsync(plan, project.SourcePath, deadline.Token) with { Luts = await ColorLuts.OpenAsync(luts, SequenceGrades.Of(document), deadline.Token), PeopleFolder = PersonCut.Folder(paths, projectId) };
             return await read(plan, project.SourcePath, work, deadline.Token);
         }
         finally

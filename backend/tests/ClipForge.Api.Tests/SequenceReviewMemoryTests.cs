@@ -2,6 +2,7 @@ using System.Text.Json;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
@@ -76,7 +77,7 @@ public sealed class SequenceReviewMemoryTests
         var grade = new GradeDocument(1, 1, [Grade(false).Layers[0] with { Mask = mask }, new("camera", "lut", Options: new Dictionary<string, string> { ["role"] = "technical", ["expects"] = "v-log" })]);
         var graph = new List<string>();
         new SequenceRenderPlan(Sequence(1, false), new Dictionary<Guid, EditDocument>()) { Recording = (1920, 1080), Color = new(null, null) { Silent = true } }
-            .MaskOnly(graph, "in", grade, GradeSteps.Before(grade, grade.Layers[0].Id), mask, 0, [], _ => 1, null);
+            .Grades.MaskOnly(graph, "in", grade, GradeSteps.Before(grade, grade.Layers[0].Id), mask, 0, [], _ => 1, null);
         Assert.Contains(graph, line => line.Contains("scale=flags=bicubic:in_color_matrix=bt709"));
     }
 

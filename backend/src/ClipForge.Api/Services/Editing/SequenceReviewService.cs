@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Editing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
     SequenceReviewRenderer renderer, ILogger<SequenceReviewService> logger, SequenceService sequences, IConfiguration configuration,
     SequenceBrollAssets brollAssets, SequenceGraphicsAssets? graphicsAssets = null, SequenceMusicAssets? musicAssets = null, ColorLuts? luts = null)
 {
+    private readonly ColorFrames colorFrames = new(renderer);
+
     internal async Task<SequenceReviewJob> ScheduleAsync(Guid projectId, Guid revisionId, SequenceReviewRequest input,
         CancellationToken ct)
     {
@@ -179,7 +182,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         if (!pictureless) plan = await renderer.ReadRangeAsync(plan, project.SourcePath, ct, reference?.Document) with
             {
                 GradeCache = paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "colors")),
-                Luts = await LutsAsync(new[] { document, reference?.Document }.OfType<SequenceDocument>().SelectMany(SequenceGrades.Of), ct)
+                Luts = await ColorLuts.OpenAsync(luts, new[] { document, reference?.Document }.OfType<SequenceDocument>().SelectMany(SequenceGrades.Of), ct)
             };
         var referencePlan = reference is null ? null : plan with { Document = reference.Document };
         var hasText = document.Tracks.Concat(reference?.Document.Tracks ?? [])
@@ -269,7 +272,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 {
                     foreach (var side in new[] { one, referencePlan is null ? null : one with { Document = referencePlan.Document } }.OfType<SequenceRenderPlan>())
                         side.Compile(project.SourcePath, window, "", video: true, audio: false, measure: false, image: false, wave: false, [], grades: new List<GradeFile>());
-                }, project.SourcePath, PeopleFolder(projectId), scratch, make: true, share => Progress(20 + (int)(20 * share)), ct);
+                }, project.SourcePath, PersonCut.Folder(paths, projectId), scratch, make: true, share => Progress(20 + (int)(20 * share)), ct);
                 if (referencePlan is not null) referencePlan = referencePlan with { People = plan.People };
             }
             if (voiced)
@@ -296,8 +299,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 (name, type) = await WriteReportAsync(publish, SequenceMaskReview.FollowFile, await renderer.FollowFaceAsync(plan, spec, detector!, project.SourcePath, scratch,
                     share => Progress(20 + (int)(75 * share)), ct), ct);
             else if (spec.Mode == SequenceMaskReview.PersonMode)
-                (name, type) = await WriteReportAsync(publish, SequenceMaskReview.PersonFile, await renderer.CutPersonAsync(plan with { Recording = await renderer.RecordingAsync(plan, project.SourcePath, ct) },
-                    spec, project.SourcePath, PeopleFolder(projectId), scratch, share => Progress(20 + (int)(75 * share)), ct), ct);
+                (name, type) = await WriteReportAsync(publish, SequenceMaskReview.PersonFile, await colorFrames.CutPersonAsync(plan with { Recording = await renderer.RecordingAsync(plan, project.SourcePath, ct) },
+                    spec, project.SourcePath, PersonCut.Folder(paths, projectId), scratch, share => Progress(20 + (int)(75 * share)), ct), ct);
             else if (detector is not null)
             {
                 name = "reenquadramento.json";
@@ -335,7 +338,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             }
             else
             {
-                (name, type) = spec.Mode == SequenceColorPreview.SourceMode ? await renderer.ColorSourceAsync(plan, spec, project.SourcePath, scratch, ct)
+                (name, type) = spec.Mode == SequenceColorPreview.SourceMode ? await colorFrames.ColorSourceAsync(plan, spec, project.SourcePath, scratch, ct)
                     : divided ? await ExportPiecesAsync(signature)
                     : await renderer.RenderAsync(plan, referencePlan, spec, project.SourcePath, scratch, Progress, ct);
                 File.Move(Path.Combine(scratch, name), Path.Combine(publish, name));
@@ -427,7 +430,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         }
     }
 
-    private static async Task<Dictionary<Guid, EditRevision>> ReadRenderEditsAsync(AppDbContext db, Guid projectId,
+    internal static async Task<Dictionary<Guid, EditRevision>> ReadRenderEditsAsync(AppDbContext db, Guid projectId,
         Guid[] editIds, CancellationToken ct)
     {
         var edits = await db.EditRevisions.AsNoTracking().Where(r => editIds.Contains(r.Id) && r.Clip.ProjectId == projectId)
@@ -474,7 +477,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             if (file.Length != receipt.Artifact.Bytes || file.Length == 0 || await HashAsync(file, ct) != receipt.Artifact.Sha256)
                 return false;
             file.Position = 0;
-            if (receipt.Spec.Mode == SequenceMaskReview.PersonMode && !await PersonStillThereAsync(file, receipt, ct)) return false;
+            if (receipt.Spec.Mode == SequenceMaskReview.PersonMode && !await PersonCut.StillThereAsync(file, PersonCut.Folder(paths, receipt.ProjectId), ct)) return false;
             if (receipt.Spec.Mode == "perception")
             {
                 var report = await ReadPerceptionReportAsync(file, receipt, ct);
@@ -546,7 +549,9 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         return Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), receipt.Artifact.Name);
     }
 
-    private void RemoveScratch(string path)
+    private void RemoveScratch(string path) => RemoveScratch(path, logger);
+
+    internal static void RemoveScratch(string path, ILogger logger)
     {
         try { if (Directory.Exists(path)) Directory.Delete(path, recursive: true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

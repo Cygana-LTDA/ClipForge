@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
 using System.Security.Cryptography;
+using ClipForge.Api.Services.Editing.Color;
+using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
@@ -16,6 +18,14 @@ public sealed partial class SequenceReviewRenderer
     private const double CutScore = .30;
     private sealed record Candidate(SequenceTrack Track, SequenceItem Item, SequenceSegment Segment);
     private sealed record Detection(SequenceReframeRegion? Region, double? Confidence, string? Gap);
+
+    /// <summary>The Python of the application, which has what the detector and the cut-out of the person need.</summary>
+    internal static string Python(IConfiguration? configuration, IWebHostEnvironment? environment)
+    {
+        var configured = configuration?["Worker:PythonExecutable"] ?? "python";
+        return Path.IsPathFullyQualified(configured) || configured == "python" ? configured :
+            Path.GetFullPath(configured, Path.GetFullPath(Path.Combine(environment?.ContentRootPath ?? ".", "../../..")));
+    }
 
     internal async Task<ReframeDetector> ReframeDetectorAsync(bool manual, CancellationToken ct)
     {
@@ -384,5 +394,68 @@ public sealed partial class SequenceReviewRenderer
         // can exceed that depth on a valid 900-frame window.
         var middle = frames.Length / 2;
         return $"({Select(frames[..middle])}+{Select(frames[middle..])})";
+    }
+
+    /// <summary>Frames between two looks at a face that is followed.</summary>
+    private const int FollowEvery = 3;
+
+    /// <summary>Follows the only face of a segment, or the one that a region marks in its first frame, and turns what was seen into keys.</summary>
+    internal async Task<SequenceMaskFollowReport> FollowFaceAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, ReframeDetector detector, string source, string work, Func<double, Task> progress, CancellationToken ct)
+    {
+        var item = plan.Tracks(spec.TrackId, spec.ItemId).SelectMany(track => track.Items).Single();
+        var segment = plan.Document.Segments.Single(one => one.Id == item.SegmentId);
+        var samples = new List<ReframeSample>();
+        var cuts = new List<long>();
+        if (!detector.Available) return Report(null, "detector-unavailable", "O detector de rosto não está disponível neste computador.");
+        var place = spec.ReframeRegion;
+        // The picture where the face was last seen. It may be away when the next stretch begins, and the tracker would take the wall in its place for it.
+        string? before = null;
+        // A stretch begins on the last frame of the one before: a cut is seen between two frames, and it may fall right there.
+        for (long start = spec.StartFrame, end = 0; end < spec.EndFrame; start = end - 1)
+        {
+            end = Math.Min(spec.EndFrame, start + SequenceReviewRequest.MaxPreviewFrames);
+            var folder = Directory.CreateDirectory(Path.Combine(work, $"rosto-{start}")).FullName;
+            var length = end - start;
+            // A camera may miss a nod; a window that does leaves the face outside. So the person is looked at every few frames, the first and the last included.
+            var positions = Enumerable.Range(0, (int)((length - 1) / FollowEvery) + 1).Select(index => (long)index * FollowEvery).Append(length - 1).Distinct().ToArray();
+            var (width, height, found) = await ScanSourceAsync(plan, spec with { StartFrame = start, EndFrame = end }, positions, source, folder, ct);
+            cuts.AddRange(found);
+            if (Math.Min(width, height) < 24) return Report(null, "unsupported-aspect", "A imagem é estreita demais para procurar um rosto.");
+            var from = 0L;
+            if (place is null)
+            {
+                // The detector only says where a face is, in the burst that shows it best. Following it is the work of the tracker, as with a face someone marked.
+                var bursts = SequenceReframing.Bursts(length, FollowEvery * 3).Select(burst => burst.Select(frame => positions.MinBy(position => Math.Abs(position - frame))).ToArray()).ToArray();
+                var faces = await DetectAsync(detector, start, bursts, positions, folder, null, ct);
+                var best = faces.Where(sample => SequenceReframing.Sees(sample)).MaxBy(sample => sample.Confidence);
+                (place, from) = (best?.Region, (best?.Frame ?? start) - start);
+                if (best is null) samples.AddRange(faces);
+            }
+            if (place is not null)
+            {
+                var seen = await DetectAsync(detector, start, [.. positions.Select(position => new[] { position })], positions, folder, place, ct, from, before);
+                samples.AddRange(seen.Where(sample => samples.Count == 0 || sample.Frame > samples[^1].Frame));
+                // The end of one stretch is the beginning of the next: the face goes on from where it was last seen.
+                if (seen.LastOrDefault(sample => sample.Region is not null) is { } last)
+                {
+                    place = last.Region;
+                    before = Path.Combine(work, "rosto-visto.ppm");
+                    File.Copy(Path.Combine(folder, $"scan-{Array.BinarySearch(positions, last.Frame - start):000}.ppm"), before, overwrite: true);
+                }
+            }
+            Directory.Delete(folder, recursive: true);
+            await progress((double)(end - spec.StartFrame) / (spec.EndFrame - spec.StartFrame));
+        }
+        if (cuts.Count > 0) return Report(null, "internal-cut", "A gravação muda de cena dentro do trecho. Divida o trecho nesse quadro e siga o rosto em cada parte.");
+        var offset = plan.Document.Assembly?.Segments.SingleOrDefault(entry => entry.Input.Id == segment.Id)?.VideoFinish?.Offset ?? 0;
+        var part = MaskFollow.Plan("rosto", SequenceReframing.Observations(samples, spec.StartFrame, manual: false), spec.EndFrame - spec.StartFrame, offset + spec.StartFrame - segment.StartFrame);
+        if (part is not null) return Report(part, null, null);
+        if (samples.Count(sample => SequenceReframing.Sees(sample)) * 3 >= samples.Count) return Report(null, "too-many-losses", "O rosto some e volta vezes demais para uma janela só. Divida o trecho e siga o rosto em cada parte.");
+        return samples.Count(sample => sample.Gap == "multiple-candidates") * 2 > samples.Count
+            ? Report(null, "more-than-one", "Há mais de um rosto. Marque o rosto a seguir no primeiro quadro (reframeRegion).")
+            : Report(null, "no-face", "O rosto aparece em menos de um terço do trecho. Desenhe a janela à mão, ou marque o rosto no primeiro quadro (reframeRegion).");
+
+        SequenceMaskFollowReport Report(GradeMaskPart? part, string? reason, string? message) => new(SequenceMaskReview.FollowSchema, 1, segment.Id, item.Id, spec.StartFrame, spec.EndFrame,
+            samples.Count, samples.Count(sample => SequenceReframing.Sees(sample)), part, reason, message, cuts);
     }
 }

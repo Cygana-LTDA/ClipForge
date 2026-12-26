@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **1.27.1 (2026-12-26). O que a prévia em movimento não mostra.** Nem halo, nem grão, nem a camada cuja máscara muda a cada quadro, e a tela avisa. Gravar, pôr no lote ou fechar com proposta sem aceitar ou rosto sendo seguido pergunta antes.
 - **1.27.0 (2026-12-26). Igualar sem lavar os pretos.** A proposta não passa dos pretos nem das luzes da referência, e pode usar meios-tons (`gamma`). O que fazer com a nota «A proposta parou antes».
 - **1.26.0 (2026-12-26). Máscara de cor na tela.** Qual parte escolher para o rosto, a roupa, o fundo ou a pele, ver a máscara antes da cor, conferir o rosto seguido e o que vai ou não junto ao copiar e exportar. Um estilo pode ter só halo ou grão. **Acertar a pele** também aceita a mesma pessoa em outro projeto.
 - **1.25.0 (2026-12-26). Igualar duas câmeras em dois projetos.** A referência pode ser um trecho de outro projeto, na tela e na API: de onde saem as marcas, o que fazer quando falta converter e por que `notLog` é resposta do usuário.

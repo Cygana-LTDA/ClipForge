@@ -3,6 +3,7 @@ using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Animation;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Api.Services.Narration;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Scheduling;

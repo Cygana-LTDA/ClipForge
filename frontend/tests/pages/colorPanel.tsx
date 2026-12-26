@@ -4,8 +4,8 @@
  */
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import SequenceColorSection from '../../src/SequenceColorSection'
-import type { ColorCapabilities, Grade } from '../../src/sequenceColor'
+import SequenceColorSection from '../../src/color/SequenceColorSection'
+import type { ColorCapabilities, Grade } from '../../src/color/sequenceColor'
 import type { FinishCapabilities, Operation, SequenceDocument } from '../../src/sequenceAssembly'
 import '../../src/index.css'
 import '../../src/App.css'

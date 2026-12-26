@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Grade } from '../src/sequenceColor.ts'
-import { followProblem } from '../src/sequenceColorMask.ts'
-import { inWords, reasonIn } from '../src/sequenceColorWords.ts'
+import type { Grade } from '../src/color/sequenceColor.ts'
+import { followProblem } from '../src/color/sequenceColorMask.ts'
+import { inWords, reasonIn } from '../src/color/sequenceColorWords.ts'
 
 const grade: Grade = { version: 1, mathVersion: 1, layers: [{ id: 'correcao', type: 'adjust', mask: { parts: [{ id: 'faixa-de-cor', type: 'range' }, { id: 'faixa-de-cor-2', type: 'range' }] } }] }
 const said = (message: string) => reasonIn(new Error(message), null, grade)

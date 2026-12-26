@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using ClipForge.Api.Services.Editing.Color;
 
 namespace ClipForge.Api.Services.Editing;
 
