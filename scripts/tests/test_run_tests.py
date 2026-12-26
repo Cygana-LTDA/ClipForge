@@ -1337,6 +1337,25 @@ def test_a_focused_render_declares_one_part_or_what_it_took_before(no_switch, mo
     assert declared("pixelstudio", *ask) == 880
 
 
+def test_a_filter_that_names_a_class_that_renders_reserves_a_render(no_switch, monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    row = run_tests.scheduler.resolve_need(run_tests.MACHINE_KIND, run_tests.scheduler.load_profile(), stage="api").ram_mib
+    split = run_tests.SPLITS["api"]
+    slot = row - (split.parts - 1) * split.ram_mib
+    asked = lambda text: ["--filter", text]
+    first_guess = lambda text: run_tests.asked_row("api", asked(text), run_tests.scheduler.load_profile()).ram_mib
+    declared = lambda text, quick=False: run_tests.suite_need("api", asked(text), quick, run_tests.scheduler.load_profile()).ram_mib
+    assert split.render_mib > slot
+    for text in ("Category=Render", "FullyQualifiedName~SequenceGradeRenderTests", "FullyQualifiedName~SequenceReviewTests.A"):
+        assert first_guess(text) == declared(text) == split.render_mib, text
+    # a word that a render file only mentions, a class left out, and the level that leaves every render out
+    for text in ("FullyQualifiedName~MachineScheduler", "FullyQualifiedName!~SequenceGradeRenderTests", "Category!=Render&FullyQualifiedName~SequenceGradeRenderTests"):
+        assert first_guess(text) == slot and declared(text) < split.render_mib, text
+    assert declared("FullyQualifiedName~SequenceGradeRenderTests", quick=True) < split.render_mib
+    run_tests.keep_seconds("api", asked("FullyQualifiedName~SequenceGradeRenderTests"), False, 30, 0, 900, 800)
+    assert declared("FullyQualifiedName~SequenceGradeRenderTests") == 880          # what this request took, from the first time on
+
+
 # --- the memory a request declares ---------------------------------------------------------------
 
 @pytest.fixture

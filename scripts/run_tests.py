@@ -1406,10 +1406,12 @@ def focused_cpu_percent(suite: str, args: list[str], renders: bool) -> float | N
 
 def asked_row(suite: str, args: list[str], profile) -> scheduler.Need:
     """The row of the suite; for a focused run of a suite in parts, what one process takes of it (the golden frames open
-    their own)."""
+    their own), more when it renders (Split.render_mib)."""
     if not args or suite not in SPLITS:
         return scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
-    return at_once_need(suite, min(golden_jobs(args), SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
+    row = at_once_need(suite, min(golden_jobs(args), SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
+    least = SPLITS[suite].render_mib
+    return replace(row, ram_mib=max(row.ram_mib, least)) if least and (renders_for_real({suite: args}) or names_a_render(suite, args)) else row
 
 
 def request_row(suite: str, args: list[str], profile, parts: int = 1) -> scheduler.Need:
@@ -2697,6 +2699,26 @@ def renders_for_real(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
                for p in focused_files({suite: args}, root))
 
 
+def names_a_render(suite: str, args: list[str], root: Path = ROOT) -> bool:
+    """Whether a .NET filter reaches by name a class, or a test of a class, with tests of Category=Render. For the memory:
+    may_render also counts a word that is only mentioned in such a file, and «~MachineScheduler» would reserve a render."""
+    asked = [word for i, arg in enumerate(args[:-1]) if arg == "--filter" and NOT_RENDER_DOTNET not in args[i + 1]
+             for word in re.findall(r"(?<!!)[=~]([\w.]+)", args[i + 1])]
+    for step in SUITES[suite] if asked else ():
+        for path in (root / step.target).parent.rglob("*.cs") if step.kind == "dotnet" else ():
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if RENDER_TRAIT not in text:
+                continue
+            owner = "".join(re.findall(r"^namespace ([\w.]+)", text, re.M)[:1]) + "."
+            space = owner
+            for found in re.finditer(r"\bclass (\w+)|\bpublic (?:async )?(?:Task|void) (\w+)\(", text):
+                if found[1]:
+                    owner = f"{space}{found[1]}"
+                if any(word in (owner if found[1] else f"{owner}.{found[2]}") for word in asked):
+                    return True
+    return False
+
+
 def may_render(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
     """renders_for_real, and a .NET filter that names a class with tests of Category=Render without leaving them
     out. The careful reading, for the light lane only: any word of the filter found in such a file counts."""
@@ -2731,10 +2753,12 @@ def suite_need(suite: str, args: list[str], quick: bool, profile) -> scheduler.N
     row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
     if row.whole:
         return row
-    renders = bool(args) and renders_for_real({suite: args})
+    renders = bool(args) and renders_for_real({suite: args})        # a class known only by name keeps the CPU of the others
     cpu = focused_cpu_percent(suite, args, renders) if args else None
     need = replace(row, cpu_percent=row.cpu_percent if cpu is None else min(cpu, row.cpu_percent))
-    if renders:
+    if quick and args:              # the level leaves the renders out, whatever class the filter names
+        args = quick_args(SUITES[suite][0], args)
+    if renders or args and names_a_render(suite, args):
         return replace(need, ram_mib=render_need(suite, args, profile).ram_mib)
     known = [focused_ram_mib(suite, args, QUICK)] if args else declared_peaks(suite, args, quick)
     # nothing is known of a focused run: the memory of one process, never of the parts together

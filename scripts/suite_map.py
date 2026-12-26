@@ -76,6 +76,7 @@ class Split:
     parts: int
     ram_mib: int
     cpu_percent: int
+    render_mib: int = 0                         # one process that renders for real, when that is more than its slot
     ceiling_mib: int = 0                        # committed memory of one part; 0: one tree, with the ceiling of the run
     together: tuple[tuple[str, ...], ...] = ()  # files that share a preparation: always in the same part
     by_method: tuple[str, ...] = ()             # xUnit classes too long to be one unit (a class never leaves its thread)
@@ -85,7 +86,9 @@ SPLITS = {
     "animation-golden": Split(4, 300, 8),     # by itself: tests/golden/run.ts --jobs
     "vertical-ad": Split(3, 1250, 9, ceiling_mib=4096, together=(
         ("verticalad/tests/montagem/test_build_blocks.py", "verticalad/tests/montagem/test_build_plan.py"),)),
-    "api": Split(4, 700, 13, ceiling_mib=3072, by_method=("SequenceReviewTests",)),
+    # of 183 focused runs (25 and 26/12/2026) the heaviest render took 2,029 MiB, and 30 went over what they had reserved,
+    # most of them requests never seen, which took their slot (1,000) as the first guess
+    "api": Split(4, 700, 13, render_mib=2250, ceiling_mib=3072, by_method=("SequenceReviewTests",)),
     # test_sons.py stays one file: its two musics composed whole take most of the memory and never run side by side
     "pixelstudio": Split(3, 550, 8, ceiling_mib=4096),
     "scripts": Split(3, 100, 5, ceiling_mib=2048),
