@@ -100,7 +100,12 @@ public sealed class PersonCutter(IExternalProcessRunner runner, IConfiguration? 
         {
             throw new SequenceMediaException("O recorte de pessoa falhou neste trecho. Tente de novo, ou tire a parte person da máscara.");
         }
-        finally { File.Delete(output); }
+        finally
+        {
+            // The folder of the job goes away with what is in it. What ended the run is what has to be heard, and not a file that the stopped program still holds.
+            try { File.Delete(output); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
 
         static string Text(long number) => number.ToString(CultureInfo.InvariantCulture);
     }

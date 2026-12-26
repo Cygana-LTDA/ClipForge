@@ -273,6 +273,22 @@ public sealed partial class SequenceReviewTests
         Assert.Equal(("internal-cut", 900L), (report.Reason, Assert.Single(report.Cuts)));
     }
 
+    /// <summary>The program that was stopped may still hold its file for a moment. Whoever cancelled hears that, and not that a file is in use.</summary>
+    [Fact]
+    public async Task CancellingTheCutOutIsStillACancellationWhenItsFileIsInUse()
+    {
+        using var stop = new CancellationTokenSource();
+        await using var held = new FileStream(Path.Combine(_root, "pessoa.nut"), FileMode.Create, FileAccess.Write, FileShare.None);
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new PersonCutter(new Stopped()).RunAsync("fonte.mkv", new(0, "video", new(1, 30), 0, 300, null), 0, (0, 300), (32, 56), _root, stop.Token));
+    }
+
+    private sealed class Stopped : IExternalProcessRunner
+    {
+        public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? output, Action<string>? error, CancellationToken ct, string? folder = null, TimeSpan? timeout = null) => throw new NotSupportedException();
+        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? folder = null, TimeSpan? timeout = null) => Task.FromCanceled<ProcessResult>(ct);
+    }
+
     [Fact]
     public void TheMaskOfSkinIsMadeFromTheSkinThatWasMeasured()
     {
