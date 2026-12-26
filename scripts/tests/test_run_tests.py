@@ -664,14 +664,16 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
 @pytest.mark.parametrize("files, expected", [
     (["backend/src/ClipForge.Core/Editing/X.cs"], {"core": [], "api": []}),
     (["animation/render/lib/a.mjs"], {"animation-render": []}),
-    (["animation/src/a.ts"], {"animation": []}),
+    (["animation/src/a.ts"], {"animation": [], "animation-render": [], "frontend": []}),
+    (["animation/scripts/new-template.ts"], {"animation": []}),
+    (["verticalad/scripts/comum/media_cache.py"], {"scripts": [], "vertical-ad": [], "worker": ["test_person_matting.py"], "scene3d": run_tests.AD_USERS_SCENE3D}),
     (["animation/fixtures/x.json"], {"core": ["--filter", "FullyQualifiedName~Animation"], "animation": []}),
     (["scripts/check_skills.py"], {"scripts": []}),
     (["docs/index.html", "skills/clipforge-vertical-ad/SKILL.md"], {"scripts": []}),
     # a contract shared by Python and C# runs on both sides
     (["scheduler/job-resources.json"],
      {"scripts": [], "scheduler": [], "vertical-ad": run_tests.SCHEDULER_USERS_AD, "animation-benchmarks": [], "scene3d": ["test_render.py"],
-      "api": run_tests.SCHEDULER_FILTER}),
+      "worker": ["test_person_matting.py"], "api": run_tests.SCHEDULER_FILTER}),
     (["backend/src/ClipForge.Api/Services/Scheduling/JobResourceTable.cs"],
      {"scheduler": run_tests.SCHEDULER_TESTS, "api": []}),
     (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": run_tests.SCHEDULER_TESTS, "api": []}),
@@ -702,7 +704,7 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     (["verticalad/renderer/frames.js"], {"scripts": [], "vertical-ad": []}),
     (["skills/clipforge-vertical-ad/brands/pixel/brand.json"],
      {"scripts": [], "library": [], "vertical-ad": [], "scene3d": ["test_registry.py"], "motion-composer": []}),
-    (["animation/src/brand/lotus.guide.ts"], {"animation": [], "library": [], "motion-composer": []}),
+    (["animation/src/brand/lotus.guide.ts"], {"animation": [], "animation-render": [], "frontend": [], "library": [], "motion-composer": []}),
     (["library/brand_copies.py"], {"library": [], "motion-composer": []}),
     ([f"skills/clipforge-{'motion-composer'}/scripts/motion_base.py"],     # in parts: naming it is not using it (check_skills.py)
      {"scripts": [], "library": [], "motion-composer": []}),
@@ -716,7 +718,6 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     (["formats/formats.json"], run_tests.FORMAT_PARITY),
     (["formats/__init__.py"], {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"]}),
     (["formats/formats.json", "pixelstudio/motor/motor.py"], {**run_tests.FORMAT_PARITY, "pixelstudio": []}),
-    (["animation/src/frame-formats.ts"], {"animation": [], "frontend": ["tests/frameFormats.test.ts"]}),
     (["README.md"], {}),
 ])
 def test_changed_files_choose_their_suites(files, expected):
@@ -1429,6 +1430,19 @@ def test_a_run_says_when_it_took_more_than_it_declared_and_an_interrupted_one_st
     assert f"usou {row * 2:.0f} MiB de RAM e tinha reservado 330" in (said := takes(row * 2.0, 0)) and "precisa de revisão" in said
     ends = [line for line in run_tests.scheduler.read_history() if line["event"] == "end"]
     assert [(end["peakRamMiB"], end["reservedRamMiB"]) for end in ends] == [(300, 110), (row * 2, 330)]
+
+
+def test_every_file_the_application_loads_from_the_ad_or_the_queue_calls_the_test_that_checks_the_list():
+    root = run_tests.ROOT
+    editing = root / "backend/src/ClipForge.Api/Services/Editing"
+    names = lambda file, field: re.findall(r'"([\w./-]+\.(?:py|json))"', (editing / file).read_text(encoding="utf-8").split(f"string[] {field} =")[1].split(";")[0])
+    person, detector = names("Color/SequencePerson.cs", "Files"), names("SequenceReframingRenderer.cs", "DetectorFiles")
+    assert len(person) > 5 and len(detector) > 2
+    for path in person:
+        assert "worker" in run_tests.plan_changed([path])[0], path
+    for name in detector:
+        path = "worker/reframing/detect.py" if name == "detect.py" else f"verticalad/scripts/comum/{name}"
+        assert (root / path).is_file() and "FullyQualifiedName~SequenceReframing" in run_tests.plan_changed([path])[0]["api"][1], path
 
 
 # --- the suites that render with the real browser: only --full or their name ---------------------

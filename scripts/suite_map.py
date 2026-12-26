@@ -129,6 +129,10 @@ AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_
                     "test_front.py", "test_lint.py", "test_moves.py", "test_person.py", "test_relight.py", "test_stance.py"]
 AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
 
+# What the cut-out of the person loads from the ad and the queue: PersonCutter.Files (SequencePerson.cs), without the worker's own.
+PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/(adlib|build_cache|capstyle|media_cache))\.py",
+                r"scheduler/((scheduler|jobqueue|job_memory|machine_usage|whisper_lock)\.py|job-resources\.json)")
+
 # formats/formats.json and its copies in code: a change there has to prove that they still agree, and nothing else.
 # A module that starts to draw with the formats adds its own tests: the pixel art studio takes its canvas from here.
 FORMAT_USERS = {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"]}
@@ -147,6 +151,9 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"frontend/", {"frontend": None}),
     (r"animation/render/", {"animation-render": None}),
     (r"animation/(?!render/)", {"animation": None}),
+    # the screen plays the engine's own sources (@clipforge/animation) and the renderer lints with them
+    (r"animation/src/", {"frontend": None, "animation-render": None}),
+    (r"animation/fixtures/render-input/", {"animation-render": None}),
     (r"animation/fixtures/", {"core": ["--filter", "FullyQualifiedName~Animation"]}),
     (r"scene3d/", {"scene3d": None}),
     (r"pixelstudio/(?!historias/|.*\.md$)", {"pixelstudio": None}),
@@ -165,7 +172,6 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/Narration/NarrationEngines\.cs)$", {"library": None}),
     (r"formats/formats\.json$", FORMAT_PARITY),
     (r"formats/.*\.py$", FORMAT_USERS),
-    (r"animation/src/frame-formats\.ts$", {"frontend": ["tests/frameFormats.test.ts"]}),       # which reads that table
     # the voice benchmark imports the narration from here
     (r"worker/", {"worker": None, "animation-benchmarks": None}),
     # the real errors of yt-dlp, which Python and C# must read the same way
@@ -210,6 +216,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/color-curves\.json$", {"frontend": ["tests/sequenceColor.test.ts"]}),
     # the list of files of the cut-out of the person, which a test in Python compares with what person.py imports
     (r"backend/src/ClipForge\.Api/(Services/Editing/Color/SequencePerson\.cs|ClipForge\.Api\.csproj)$", {"worker": ["test_person_matting.py"]}),
+    (rf"({'|'.join(PERSON_FILES)})$", {"worker": ["test_person_matting.py"]}),      # one more import there needs a place in the list
     (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts"]}),
     (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/source-framing\.json$", {"frontend": ["tests/sequenceFraming.test.ts"]}),
     # what the API copies beside its DLL (ClipForge.Api.csproj) and runs
