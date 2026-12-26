@@ -78,8 +78,9 @@ public static class GradeMasks
     internal static bool IsWindow(GradeMaskPart part) => Kinds[part.Type].IsWindow;
     public static double Number(GradeMaskPart part, string name) => part.Values is { } values && values.TryGetValue(name, out var value) ? value : Kinds[part.Type].Values[name].Default;
 
-    /// <summary>True when the mask is a function of the colour alone, with nothing cleaned or softened: the table of the layer carries it, and no image is made.</summary>
-    public static bool IsColour(GradeMask mask) => mask.Parts.All(part => part.Type == Range && Number(part, "clean") == 0 && Number(part, "blur") == 0);
+    /// <summary>True when the mask is a function of the colour alone, with nothing cleaned or softened: the table of the layer carries it, and no image is made.
+    /// A part with no strength does not count, whatever its type, so that the picture is the one it would be without it.</summary>
+    public static bool IsColour(GradeMask mask) => mask.Parts.All(part => part.Strength == 0 || part.Type == Range && Number(part, "clean") == 0 && Number(part, "blur") == 0);
 
     /// <summary>True when somebody has to cut the person out of the recording before this is drawn.</summary>
     public static bool NeedsPerson(GradeDocument? grade) => grade?.Layers.Any(layer => layer.Mask is { } mask && UsesPerson(mask) && Grading.Acts(layer, grade.MathVersion)) == true;
@@ -169,11 +170,11 @@ public static class GradeMasks
         _ => Math.Max(before, strength * value)
     };
 
-    /// <summary>The exact mask, given what each part is worth at this place.</summary>
+    /// <summary>The exact mask, given what each part is worth at this place. A part with no strength is not asked for.</summary>
     public static double Value(GradeMask mask, Func<GradeMaskPart, double> value)
     {
         var made = 0d;
-        foreach (var part in mask.Parts) made = Join(made, part.Invert ? 1 - value(part) : value(part), part.Combine, part.Strength);
+        foreach (var part in mask.Parts) if (part.Strength != 0) made = Join(made, part.Invert ? 1 - value(part) : value(part), part.Combine, part.Strength);
         return mask.Invert ? 1 - made : made;
     }
 

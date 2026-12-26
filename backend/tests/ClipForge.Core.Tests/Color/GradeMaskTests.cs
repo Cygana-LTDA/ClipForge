@@ -90,6 +90,42 @@ public sealed class GradeMaskTests
         Assert.Equal(signatures[1], Grading.Signature(Grade(Offset("a", .1, new([Window("ellipse", "add", ("x", .5)) with { Id = "other", Unseen = [new(0, 3, "no-face")] }])))));
     }
 
+    /// <summary>A part with no strength draws nothing, so with it the colour, the way the list is divided and the signature are the ones without it.</summary>
+    [Fact]
+    public void APartWithNoStrengthIsAsIfItWereNotThere()
+    {
+        var range = Window("range", "add", ("hueStart", 0), ("hueEnd", 60), ("hueSoftness", 30));
+        foreach (var kept in new[] { range, Window("rectangle", "add", ("width", .5)) })
+            foreach (var idle in new[] { Window("ellipse", "intersect"), Window("person", "subtract"), Window("gradient") with { Invert = true, Keys = new Dictionary<string, FinishKey[]> { ["y"] = [new(0, 0), new(9, 1)] } } })
+                foreach (var invert in new[] { false, true })
+                {
+                    GradeDocument Of(params GradeMaskPart[] parts) => Grade(Offset("a", .1), Offset("b", -.2, new(parts, invert)));
+                    var (plain, more) = (Of(kept), Of(kept, idle with { Strength = 0 }));
+                    Grading.Validate(more);
+                    Assert.Equal(Grading.Signature(plain), Grading.Signature(more));
+                    Assert.NotEqual(Grading.Signature(plain), Grading.Signature(Of(kept, idle with { Strength = .5 })));
+                    Assert.Equal(GradeSteps.Of(plain).Steps.Count, GradeSteps.Of(more).Steps.Count);
+                    foreach (var colour in new Rgb[] { new(.7, .3, .25), new(.25, .6, .3) })
+                        Assert.Equal(GradeSteps.Compile(plain, _ => .3)(colour), GradeSteps.Compile(more, _ => .3)(colour));
+                }
+    }
+
+    /// <summary>The limit between layers is also there on both sides of a mask, and inside the table of a range.</summary>
+    [Fact]
+    public void StrongLayersAroundAMaskNeverLeaveTheNumbersOfATable()
+    {
+        var strong = new GradeLayer("l", "adjust", Values: Values(("exposure", 4), ("contrast", 2), ("gain", 2), ("gamma", .5), ("saturation", 2)));
+        foreach (var part in new[] { Window("ellipse"), Window("range", "add", ("hueStart", 0), ("hueEnd", 60)) })
+        {
+            var grade = Grade([.. Enumerable.Range(0, Grading.MaxLayers).Select(i => strong with { Id = $"l{i}", Mask = i is 7 or 12 ? new([part]) : null })]);
+            Grading.Validate(grade);
+            foreach (var step in GradeSteps.Of(grade).Steps) Assert.All(GradeTable.Bake(step.Part, 5).Values.ToArray(), value => Assert.True(float.IsFinite(value)));
+            var made = GradeSteps.Compile(grade, _ => .5);
+            foreach (var colour in new Rgb[] { new(1, .5, .2), new(0, 0, 0), new(.2, .9, .4) })
+                Assert.True(made(colour) is var one && double.IsFinite(one.R) && double.IsFinite(one.G) && double.IsFinite(one.B));
+        }
+    }
+
     /// <summary>A recording of 200 by 100, so the shorter side is 100. Points at the centre, on the edge and at the two ends of the passage.</summary>
     [Fact]
     public void EachWindowIsWhereItsNumbersSay()

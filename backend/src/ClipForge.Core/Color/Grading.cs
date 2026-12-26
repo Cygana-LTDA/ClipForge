@@ -190,7 +190,7 @@ public static partial class Grading
                 if (whole is not null) conversions.Add(strength == 1 ? whole : colour => colour.Mix(whole(colour), strength));
                 continue;
             }
-            var keys = layer.Mask?.Parts.ToDictionary(part => part.Id, MaskRange.Key);
+            var keys = layer.Mask?.Parts.Where(part => part.Strength != 0).ToDictionary(part => part.Id, MaskRange.Key);
             // With nothing to change, the layer is here because it is multiplied by the picture or brings the original back.
             steps.Add((original, below) =>
             {
@@ -235,7 +235,7 @@ public static partial class Grading
 
     /// <summary>
     /// The identity of what the grade draws, for a cache: SHA-256 in lower case. It changes with any number, curve, key or
-    /// <c>mathVersion</c> that acts, and not with the order of the names, the ids, a control, curve, mesh or option written as its absence means, or a layer that is off.
+    /// <c>mathVersion</c> that acts, and not with the order of the names, the ids, a control, curve, mesh or option written as its absence means, a part of a mask with no strength, or a layer that is off.
     /// The size of the table is not in it. For an animated grade, ask it of each <see cref="At"/>.
     /// </summary>
     public static string Signature(GradeDocument grade, GradeLayerTypes? types = null)
@@ -280,7 +280,7 @@ public static partial class Grading
             Group('k', layer.Keys, Keys);
             if (layer.Mask is not { } mask) continue;
             text.Append(mask.Invert ? 'N' : 'M');
-            foreach (var part in mask.Parts)
+            foreach (var part in mask.Parts.Where(part => part.Strength != 0))
             {
                 text.Append(part.Invert ? 'n' : 'p');
                 Word(part.Type);
