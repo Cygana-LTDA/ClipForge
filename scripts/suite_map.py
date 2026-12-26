@@ -237,6 +237,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"frontend/src/motion/canvas\.mjs$", {"vertical-ad": ["test_motion_carousel.py"]}),
     (r"scene3d/(fixtures/library/library\.json|pilots/pixel-escritorio/|library/catalog\.py)", {"vertical-ad": ["test_scene3d_source.py"]}),
     (r"scene3d/(person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
+    (r"backend/src/ClipForge\.Api/appsettings\.json$", {"scripts": ["test_ffmpeg_version.py"]}),
     (r"library/index\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
     (r"scheduler/scheduler\.py$", {"pixelstudio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),
     (r"verticalad/scripts/comum/face\.py$", {"worker": ["test_reframing_follow.py"]}),
