@@ -540,7 +540,7 @@ test('an imported table that becomes technical loses what a conversion does not 
 test('a refusal names its layer, marks it in the list and takes the person there', { skip }, async () => {
   await openPanel({ version: 1, mathVersion: 1, layers: [lut('technical', { blend: 'multiply' }), ...adjust.layers] })
   await page.until('document.querySelector(".color-refusal")')
-  assert.match(await page.evaluate<string>('document.querySelector(".color-refusal p").textContent'), /^«Filme: azul»: LUT técnica é uma conversão/)
+  assert.match(await page.evaluate<string>('document.querySelector(".color-refusal p").textContent'), /^«Filme: azul» é uma LUT técnica: converte a imagem toda/)
   assert.equal(await page.evaluate('[...document.querySelectorAll(".color-layers li")].filter(item => item.textContent.includes("recusada")).map(item => item.textContent.includes("Filme: azul")).join()'), 'true')
   await page.click(button('Ir para a camada'))
   assert.deepEqual(await listed(), ['Nome da LUT'])

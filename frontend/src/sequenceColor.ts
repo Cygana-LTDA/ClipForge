@@ -376,6 +376,7 @@ export function refusalOf(refusal: string, grade: Grade): { layer?: ColorLayer; 
   const said = refusal.slice(start(refusal.startsWith(start(layer.id)) ? layer.id : layer.name).length)
   const untick = 'desmarque «Ler a imagem original», em «Nome, força e mistura»'
   if (said.startsWith('com o halo ligado')) return { layer, halation: true, text: `Com o halo ligado, ${title} não pode ler a imagem original depois de uma correção, porque a imagem original não tem o halo. Nessa camada, ${untick}, ou desligue o halo.` }
+  if (/^(LUT técnica é uma conversão|uma LUT técnica converte)/.test(said)) return { layer, text: `${title} é uma LUT técnica: converte a imagem toda, por inteiro. Não aceita modo de mistura, «Ler a imagem original», máscara nem força.` }
   const table = /só cabe uma imagem de base, e a LUT técnica (\S+) faz outra/.exec(said)?.[1]
   if (table) {
     const lut = grade.layers.find(({ id }) => id === table)
