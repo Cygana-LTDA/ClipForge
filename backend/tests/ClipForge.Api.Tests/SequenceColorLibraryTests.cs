@@ -90,6 +90,13 @@ public sealed partial class SequenceReviewTests
         (await client.DeleteAsync($"/api/color/styles/{id}")).EnsureSuccessStatusCode();
         Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/color/styles"))!);
 
+        // Halation and grain are a look by themselves. Off, they are nothing to keep.
+        var film = await (await Put(Guid.NewGuid(), """{"name":"Só filme","grade":{"version":1,"mathVersion":1,"layers":[],"halation":{},"grain":{"values":{"amount":30}}}}""")).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(30, film.GetProperty("grade").GetProperty("grain").GetProperty("values").GetProperty("amount").GetDouble());
+        var nothing = await Put(Guid.NewGuid(), """{"name":"Nada","grade":{"version":1,"mathVersion":1,"layers":[],"grain":{"enabled":false}}}""");
+        Assert.Equal(HttpStatusCode.BadRequest, nothing.StatusCode);
+        Assert.Contains("grão ligado", await nothing.Content.ReadAsStringAsync());
+
         // Out of the list, and still in the video that uses it.
         (await client.DeleteAsync($"/api/color/luts/{lut.Sha256}")).EnsureSuccessStatusCode();
         Assert.Empty((await client.GetFromJsonAsync<ColorLut[]>("/api/color/luts"))!);

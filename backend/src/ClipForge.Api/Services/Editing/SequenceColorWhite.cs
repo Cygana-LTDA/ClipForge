@@ -42,14 +42,16 @@ internal static class SequenceColorWhite
     /// <param name="reread">The picture of the screen was read as BT.601 and the render reads BT.709, as in <see cref="SequenceColorPreview.Tables"/>.</param>
     internal static ColorWhite Pick(ColorWhiteRequest request, GradeDocument grade, IReadOnlyDictionary<string, CubeLut>? luts, bool reread)
     {
-        Rgb Recorded(int[] pixel)
-        {
-            Rgb read = new(pixel[0] / 255d, pixel[1] / 255d, pixel[2] / 255d);
-            if (!reread) return read;
-            read = SequenceGrades.Reread(read);
-            return new(Math.Clamp(read.R, 0, 1), Math.Clamp(read.G, 0, 1), Math.Clamp(read.B, 0, 1));
-        }
-        var (temperature, tint) = GradeWhitePicker.Pick([.. request.Pixels.Select(Recorded)], grade, request.Layer, request.Frame, CubeLut.Context(SequenceGrades.Find(luts)));
+        var (temperature, tint) = GradeWhitePicker.Pick([.. request.Pixels.Select(pixel => Recorded(pixel, reread))], grade, request.Layer, request.Frame, CubeLut.Context(SequenceGrades.Find(luts)));
         return new(temperature, tint);
+    }
+
+    /// <summary>A pixel of the screen as the render reads the recording.</summary>
+    internal static Rgb Recorded(int[] pixel, bool reread)
+    {
+        Rgb read = new(pixel[0] / 255d, pixel[1] / 255d, pixel[2] / 255d);
+        if (!reread) return read;
+        read = SequenceGrades.Reread(read);
+        return new(Math.Clamp(read.R, 0, 1), Math.Clamp(read.G, 0, 1), Math.Clamp(read.B, 0, 1));
     }
 }

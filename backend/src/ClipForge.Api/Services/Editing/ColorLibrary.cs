@@ -249,7 +249,8 @@ public sealed class ColorStyles(AppPaths paths, ColorLuts luts, TimeProvider clo
         if (input.Name is not null && (name!.Length is 0 or > MaxName || name.Any(char.IsControl)))
             throw new ArgumentException($"name: dê ao estilo um nome de 1 a {MaxName} letras.");
         var grade = input.Grade is { ValueKind: not JsonValueKind.Null } given ? SequenceColorPreview.Read(given) : null;
-        if (grade?.Layers.Count == 0) throw new ArgumentException("grade: um estilo precisa de pelo menos uma camada de cor.");
+        if (grade is { Layers.Count: 0, Halation: not { Enabled: true }, Grain: not { Enabled: true } })
+            throw new ArgumentException("grade: um estilo precisa de pelo menos uma camada de cor, do halo ou do grão ligado.");
         if (grade is not null && luts.Missing(grade) is [var missing, ..])
             throw new ArgumentException($"grade: a LUT {missing[..12]}… não está neste computador. Importe o arquivo antes de guardar o estilo.");
         await writing.WaitAsync(ct);
