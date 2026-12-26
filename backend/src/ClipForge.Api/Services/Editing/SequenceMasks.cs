@@ -200,8 +200,12 @@ internal sealed partial record SequenceRenderPlan
             return Add(line);
         }
 
-        private Pad Mix(Pad below, Pad made, Mask mask) => Add($"[{below.Take()}][{made.Take()}][{Add($"[{mask.Picture.Take()}]{Grey}" +
-            (format == "gbrp16le" ? "" : $",format={format}")).Take()}]maskedmerge,settb=1/{Fps}");
+        /// <summary>Joined in 16 bits also when the tables move: fractions keep what passes white, and half of a colour far above it would come out white. A still grade,
+        /// the browser and the Core cut from 0 to 1 before they mix (docs/index.html#cor-mascaras).</summary>
+        private Pad Mix(Pad below, Pad made, Mask mask) => Add($"[{Whole(below).Take()}][{Whole(made).Take()}][{Add($"[{mask.Picture.Take()}]{Grey}").Take()}]maskedmerge,settb=1/{Fps}" +
+            (format == "gbrp16le" ? "" : $",scale=flags=bicubic,format={format}"));
+
+        private Pad Whole(Pad picture) => format == "gbrp16le" ? picture : Add($"[{picture.Take()}]scale=flags=bicubic,format=gbrp16le");
 
         // The mask in the three planes of a picture in RGB. «format» would pass by a matrix and round.
         private const string Grey = "mergeplanes=format=gbrp16le:map0s=0:map0p=0:map1s=0:map1p=0:map2s=0:map2p=0";
