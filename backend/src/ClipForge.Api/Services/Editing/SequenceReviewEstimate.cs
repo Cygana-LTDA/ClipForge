@@ -26,8 +26,12 @@ internal static class SequenceReviewEstimate
     /// <summary>What FFmpeg takes to read the table of a conversion, 58 MB of text, in each segment that has one.</summary>
     private const double ConversionS = 0.7;
 
+    // The same clips, on top of what they took with only colours: the halation works at the size of the original, and the grain at the size of the screen.
+    private const double HaloMegapixelS = .007, GrainFrameS = .011, PlateS = .2;
+
     /// <param name="document">Null, as when it cannot be read, takes a sequence without a grade.</param>
-    internal static double Seconds(SequenceReviewSpec spec, SequenceDocument? document = null)
+    /// <param name="megapixels">Of the original.</param>
+    internal static double Seconds(SequenceReviewSpec spec, SequenceDocument? document = null, double megapixels = 2.07)
     {
         if (spec.Frames.Count > 0) return StartS + spec.Frames.Count * ImageS;
         var frames = Math.Max(0, spec.EndFrame - spec.StartFrame);
@@ -38,7 +42,10 @@ internal static class SequenceReviewEstimate
         long Drawn(AssemblySegment segment) => Math.Max(0, Math.Min(spec.EndFrame, starts[segment.Input.Id].EndFrame) - Math.Max(spec.StartFrame, starts[segment.Input.Id].StartFrame));
         var grades = document.Assembly!.Segments.SelectMany(segment => new[] { segment.VideoFinish?.Settings.Grade, document.Assembly.Grade }
             .OfType<GradeDocument>().Where(SequenceGrades.Acts).Select(grade => (Grade: grade, Frames: Drawn(segment)))).ToArray();
-        return StartS + frames * PictureFrameS * GradedTimes + grades.Where(entry => Grading.IsAnimated(entry.Grade)).Sum(entry => entry.Frames) * GradeTableS +
+        var grained = document.Assembly.Segments.Select(segment => (Grain: SequenceEffects.Grain(document, segment), Frames: Drawn(segment))).Where(entry => entry.Grain is not null && entry.Frames > 0).ToArray();
+        var film = grades.Where(entry => GradeEffects.Halates(entry.Grade)).Sum(entry => entry.Frames) * megapixels * HaloMegapixelS + grained.Sum(entry => entry.Frames) * GrainFrameS +
+            grained.DistinctBy(entry => SequenceEffects.Identity(entry.Grain!)).Count() * PlateS;
+        return StartS + film + frames * PictureFrameS * (grades.Length > 0 ? GradedTimes : 1) + grades.Where(entry => Grading.IsAnimated(entry.Grade)).Sum(entry => entry.Frames) * GradeTableS +
             grades.Count(entry => entry.Frames > 0 && SequenceGrades.Converts(entry.Grade)) * ConversionS;
     }
 
@@ -57,7 +64,9 @@ internal static class SequenceReviewEstimate
             if (work is null) return null;
             var asked = SequenceReviewJson.Read<SequenceReviewSpec>(work.SpecJson);
             var document = await DocumentAsync(db, work.RevisionId, ct);
-            return (Seconds(asked, document), IsPreview(asked), await MemoryAsync(db, document, work.ProjectId, asked, ct), asked.Mode);
+            var size = await db.Projects.AsNoTracking().Where(p => p.Id == work.ProjectId).Select(p => new { p.Width, p.Height, p.VideoCodec }).SingleOrDefaultAsync(ct);
+            return (size is { Width: > 0, Height: > 0 } ? Seconds(asked, document, size.Width * (double)size.Height / 1e6) : Seconds(asked, document), IsPreview(asked),
+                document is null || size is null ? null : SequenceReviewMemory.MiB(document, asked, size.Width, size.Height, size.VideoCodec), asked.Mode);
         }
         catch (Exception error) when (error is JsonException or InvalidDataException) { return null; }
     }
@@ -67,13 +76,6 @@ internal static class SequenceReviewEstimate
         var row = await db.EditingSequenceRevisions.AsNoTracking().SingleOrDefaultAsync(r => r.Id == revisionId, ct);
         try { return row is null ? null : SequenceService.ToRevision(row).Document; }
         catch (Exception error) when (error is JsonException or InvalidDataException) { return null; }
-    }
-
-    private static async Task<double?> MemoryAsync(AppDbContext db, SequenceDocument? document, Guid? projectId, SequenceReviewSpec asked, CancellationToken ct)
-    {
-        if (document is null) return null;
-        var size = await db.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => new { p.Width, p.Height, p.VideoCodec }).SingleOrDefaultAsync(ct);
-        return size is null ? null : SequenceReviewMemory.MiB(document, asked, size.Width, size.Height, size.VideoCodec);
     }
 
     private static bool SoundOnly(string mode) => mode is "audio" or SequenceReviewRequest.AudioRecoveryMode or

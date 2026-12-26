@@ -45,11 +45,20 @@ public sealed class ColorProgramTests : IDisposable
     [InlineData("""{"version":1,"mathVersion":1,"layers":[{"id":"a","type":"adjust","values":{"exposure":99}}]}""", "exposure")]
     [InlineData("""{"version":1,"mathVersion":9,"layers":[]}""", "versão 9")]
     [InlineData("nada", "clipforge.grade")]
+    [InlineData("""{"version":1,"mathVersion":1,"layers":[],"halation":{}}""", "não desenha halo (halation). Tire")]
+    [InlineData("""{"version":1,"mathVersion":1,"layers":[],"halation":{"enabled":false},"grain":{"enabled":true}}""", "não desenha grão de filme (grain). Tire")]
     public void A_wrong_grade_is_refused_in_portuguese(string grade, string says)
     {
         var (code, error, _) = Run(grade, "validate", "-");
         Assert.Equal(ColorCommands.Refused, code);
         Assert.Contains(says, error);
+    }
+
+    [Fact]
+    public void An_effect_that_is_switched_off_passes()
+    {
+        var (code, error, _) = Run($$$"""{"version":1,"mathVersion":1,"layers":[{{{Light}}}],"halation":{"enabled":false},"grain":{"enabled":false}}""", "validate", "-");
+        Assert.True(code == ColorCommands.Ok, error);
     }
 
     [Theory]

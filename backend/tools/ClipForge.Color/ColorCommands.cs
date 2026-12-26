@@ -108,6 +108,7 @@ public static class ColorCommands
     {
         var grade = Grading.Read(ReadText(file, input));
         Grading.Validate(grade);
+        GradeEffects.RequireColoursOnly(grade);
         return grade;
     }
 

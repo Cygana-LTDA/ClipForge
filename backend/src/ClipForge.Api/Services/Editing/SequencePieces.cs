@@ -78,16 +78,17 @@ internal static class SequencePiecesDisk
     /// <param name="ready">Frames whose picture is ready.</param>
     /// <param name="readyBytes">The size of those on the disk.</param>
     /// <param name="soundReady">The sound is written before the picture.</param>
-    internal static long Needed(long frames, long ready, long readyBytes, bool soundReady)
+    /// <param name="grain">What the grain may add to the whole picture (<see cref="SequenceEffects.Grown"/>).</param>
+    internal static long Needed(long frames, long ready, long readyBytes, bool soundReady, long grain = 0)
     {
-        var frame = ready == 0 ? FrameBytes : readyBytes / ready + 1;
+        var frame = ready == 0 ? FrameBytes + grain / Math.Max(1, frames) : readyBytes / ready + 1;
         return (frames - ready) * frame + (soundReady ? 0 : frames * SoundBytes) + frames * frame;
     }
 
     /// <exception cref="SequenceDiskException">It does not fit.</exception>
-    internal static void Require(long frames, long ready, long readyBytes, bool soundReady, long free)
+    internal static void Require(long frames, long ready, long readyBytes, bool soundReady, long free, long grain = 0)
     {
-        var needed = Needed(frames, ready, readyBytes, soundReady) + Reserve;
+        var needed = Needed(frames, ready, readyBytes, soundReady, grain) + Reserve;
         if (free < needed)
             throw new SequenceDiskException($"Não há espaço em disco para exportar este vídeo: ele pode usar até {Gigabytes(needed)} e há {Gigabytes(free)} livres. " +
                 $"Libere pelo menos {Gigabytes(needed - free)} e peça de novo.");
@@ -138,7 +139,8 @@ public sealed partial class SequenceReviewRenderer
     {
         const string name = "sequencia.mp4";
         var frames = spec.EndFrame - spec.StartFrame;
-        SequencePiecesDisk.Require(frames, 0, 0, false, FreeBytes(work));
+        var grain = SequenceEffects.Grown(plan.Document).Most;
+        SequencePiecesDisk.Require(frames, 0, 0, false, FreeBytes(work), grain);
         var canvas = await CanvasColorAsync(plan, source, ct);
         var sounds = new List<string>();
         foreach (var window in SoundWindows(plan.Document, spec))
@@ -150,13 +152,13 @@ public sealed partial class SequenceReviewRenderer
         var (ready, readyBytes, pictures) = (0L, 0L, new List<string>());
         foreach (var window in Windows(spec, PieceFrames))
         {
-            SequencePiecesDisk.Require(frames, ready, readyBytes, true, FreeBytes(work));
+            SequencePiecesDisk.Require(frames, ready, readyBytes, true, FreeBytes(work), grain);
             pictures.Add($"v{pictures.Count:000}.mov");
             readyBytes += await PieceAsync(pictures[^1], window, sound: false);
             ready += window.EndFrame - window.StartFrame;
             await progress(30 + (int)(50 * ready / frames));
         }
-        SequencePiecesDisk.Require(frames, ready, readyBytes, true, FreeBytes(work));
+        SequencePiecesDisk.Require(frames, ready, readyBytes, true, FreeBytes(work), grain);
         await runner.RunAsync("ffmpeg", ["-hide_banner", "-nostdin", "-loglevel", "error", "-xerror", "-n",
             .. await ListAsync("pictures.txt", pictures), .. await ListAsync("sounds.txt", sounds), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
             .. SequenceRenderPlan.SoundCodec(SequenceRenderPlan.HeardMusic(plan.Document, spec) is not null), "-movflags", "+faststart",

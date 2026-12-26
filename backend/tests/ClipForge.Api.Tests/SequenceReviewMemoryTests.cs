@@ -58,6 +58,23 @@ public sealed class SequenceReviewMemoryTests
             Assert.InRange(SequenceReviewMemory.MiB(moving, Asked("color-source", 80), width, height, codec)!.Value, measured * 1.05, measured * 1.35);
     }
 
+    /// <summary>Cuts of twenty frames with the halation, and with the grain too, 26/12/2026.</summary>
+    [Theory]
+    [InlineData(1920, 1080, 4, 968)]
+    [InlineData(1920, 1080, 12, 2149)]
+    [InlineData(3840, 2160, 4, 2332)]
+    [InlineData(3840, 2160, 12, 5754)]
+    public void The_halation_and_the_grain_are_covered_too(int width, int height, int cuts, double measured)
+    {
+        var film = Sequence(cuts, false, grade: new(1, 1, [], new(), new()));
+        Assert.InRange(SequenceReviewMemory.MiB(film, Asked("export", cuts * 20), width, height, "h264")!.Value, measured * 1.05, measured * 1.35);
+        double Seconds(GradeDocument? grade, double megapixels) => SequenceReviewEstimate.Seconds(Asked("export", cuts * 20), Sequence(cuts, false, grade: grade), megapixels);
+        var colours = Grade(false);
+        Assert.True(Seconds(null, 2) < Seconds(new(1, 1, [], Grain: new()), 2) && Seconds(colours, 2) < Seconds(colours with { Halation = new() }, 2));
+        Assert.True(Seconds(colours with { Halation = new() }, 2) < Seconds(colours with { Halation = new() }, 8));
+        Assert.Equal(Seconds(colours, 2), Seconds(colours, 8));
+    }
+
     private static GradeDocument Grade(bool animated) => new(1, 1, [animated
         ? new("base", "adjust", Keys: new Dictionary<string, FinishKey[]> { ["exposure"] = [new(0, 0), new(19, .5)] })
         : new("base", "adjust", Values: new Dictionary<string, double> { ["exposure"] = .5 })]);

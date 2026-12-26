@@ -55,7 +55,7 @@ public sealed partial class SequenceReviewService
         internal long[] Frames { get; } = ColorProposals.Spread(Items, ShotMeasure.AdvisedFrames);
 
         /// <summary>The exact colours of a grade at a frame of the sequence; null when it changes none.</summary>
-        internal GradePixel? At(GradeDocument grade, long frame) => SequenceGrades.Acts(grade) ? Grading.Compile(Grading.At(grade, frame - Segment.StartFrame + (Finish?.Offset ?? 0)), Context) : null;
+        internal GradePixel? At(GradeDocument grade, long frame) => Grading.Acts(grade) ? Grading.Compile(Grading.At(grade, frame - Segment.StartFrame + (Finish?.Offset ?? 0)), Context) : null;
     }
 
     /// <summary>Auto Color for one segment, several or all of them.</summary>
@@ -138,7 +138,7 @@ public sealed partial class SequenceReviewService
                 var match = ColorMatch.Propose(reference, Whole(shot, seen, prior, ct),
                     [.. measured.Select(entry => new MatchRegion(entry.Pair.Name, entry.Reference, entry.Shot, ColorProposals.Subjects[entry.Pair.Subject]))]);
                 var proposal = doubt && conversion is null ? match.Proposal with { Notes = [.. match.Proposal.Notes, "O trecho de referência parece Log e está sem conversão. Confira antes de aceitar."] } : match.Proposal;
-                var answer = Compose(recording, shot, seen, place, proposal, conversion, [.. pairs.Select(pair => (pair.Name, pair.Subject, (ColorRegion?)pair.Shot))], ct);
+                var answer = Compose(recording, shot, seen, place, proposal, conversion, [.. pairs.Select(pair => (pair.Name, pair.Subject, (ColorRegion?)pair.Shot))], ct, wanted.Grade);
                 return answer with
                 {
                     Status = match.Comparable ? answer.Status : ColorProposals.NotComparable,
@@ -178,16 +178,18 @@ public sealed partial class SequenceReviewService
             var conversion = Unconverted(recording, prior);
             if (conversion?.Hint is { Type: "hdr" }) return Waiting(shot, conversion);
             ShotMeasure? reference = null;
+            GradeDocument? compared = null;
             if (request.Reference is { } from)
             {
                 var wanted = await ShotAsync(document, from.SegmentId, fromGrade, ct);
                 if (Unconverted(recording, wanted.Grade) is { Hint.Type: "hdr" } raw) return Waiting(shot, raw);
+                compared = wanted.Grade;
                 reference = Part(wanted, await SeenAsync(recording, wanted, [from.Skin], ct, whole: false), from.Skin, wanted.Grade, ct);
             }
             var seen = await SeenAsync(recording, shot, [request.Skin, request.Neutral], ct);
             var skin = SkinCorrection.Propose(Part(shot, seen, request.Skin, prior, ct)!, Whole(shot, seen, prior, ct), Part(shot, seen, request.Neutral, prior, ct), reference);
             var answer = Compose(recording, shot, seen, place, skin.White with { Notes = [.. skin.White.Notes, .. skin.Notes] }, conversion,
-                [("skin", "skin", request.Skin), ("neutral", "neutral", request.Neutral)], ct);
+                [("skin", "skin", request.Skin), ("neutral", "neutral", request.Neutral)], ct, compared);
             return answer with { Skin = new(skin.Before, skin.After), Layers = [.. answer.Layers, .. Shift(skin, skinLayer, reference is not null)],
                 Status = skin.HasShift ? ColorProposals.Proposed : answer.Status,
                 Notes = skin.HasShift ? [.. answer.Notes, "O ajuste de pele precisa de uma máscara que o ClipForge ainda não aplica. Sem ela, a imagem inteira mudaria de cor. Ele vem à parte e não está no ajuste pronto."] : answer.Notes };
@@ -221,7 +223,7 @@ public sealed partial class SequenceReviewService
         [$"{conversion.Hint!.Reason} Falta converter para cor comum antes de medir. Converta o trecho e meça de novo."], null, null, [], [], Conversion: conversion);
 
     private ColorProposal Compose(Recording recording, Shot shot, IReadOnlyDictionary<(long, int), ColorPicture> seen, ColorPlace place, GradeProposal proposal, SequenceColorSource? conversion,
-        IReadOnlyList<(string Name, string Subject, ColorRegion? Region)> marks, CancellationToken ct)
+        IReadOnlyList<(string Name, string Subject, ColorRegion? Region)> marks, CancellationToken ct, GradeDocument? compared = null)
     {
         var layer = proposal.ToLayer(place.Id);
         var grade = layer is null ? null : place.With(shot.Grade, layer);
@@ -236,7 +238,8 @@ public sealed partial class SequenceReviewService
         notes.AddRange(GradeNotices.Conversions(shot.Grade, recording.Marks.Source).Select(notice => notice.Message));
         if (layer is not null && shot.Grade.Layers.Skip(place.Replaces ? place.Index + 1 : place.Index).FirstOrDefault(next => next.Enabled) is { } later)
             notes.Add($"O ajuste entra antes da camada {later.Name ?? later.Id}. O antes e o depois já contam as camadas que vêm depois dele.");
-        if (SequenceGrades.Acts(recording.Plan.Document.Assembly?.Grade)) notes.Add("A sequência inteira tem uma cor por cima da de cada trecho. Ela não entrou nesta medida.");
+        if (Unmeasured(recording.Plan.Document, shot.Grade, compared) is { } film) notes.Add(film);
+        if (recording.Plan.Document.Assembly?.Grade is { } whole && Grading.Acts(whole)) notes.Add("A sequência inteira tem uma cor por cima da de cada trecho. Ela não entrou nesta medida.");
         if (layer is null && place.Replaces) notes.Add($"Sem a camada {shot.Grade.Layers[place.Index].Name ?? place.Id}, que já está no ajuste, não haveria nada a propor. Confira se ela ainda serve.");
         var after = grade ?? shot.Grade;
         var before = ColorLook.Of(Whole(shot, seen, shot.Grade, ct));
@@ -246,6 +249,20 @@ public sealed partial class SequenceReviewService
             [.. marks.Where(mark => mark.Region is not null).Select(mark => new ColorRegionLook(mark.Name, mark.Subject, mark.Region!.Frame,
                 ColorLook.Of(Part(shot, seen, mark.Region, shot.Grade, ct)!).Rgb, ColorLook.Of(Part(shot, seen, mark.Region, after, ct)!).Rgb))],
             shot.Frames, Conversion: conversion);
+    }
+
+    /// <summary>Halation and grain are drawn over the colours and no measure sees them. Null when none of the grades has one.</summary>
+    private static string? Unmeasured(SequenceDocument document, params GradeDocument?[] grades)
+    {
+        // As in the video: the glow of the sequence comes on top of the one of the segment, and a grain of the segment, also switched off, takes the place of the other.
+        var whole = document.Assembly?.Grade;
+        return (grades.Append(whole).Any(GradeEffects.Halates), grades.OfType<GradeDocument>().Any(grade => GradeGrain.Acts(grade.Grain ?? whole?.Grain))) switch
+        {
+            (true, true) => "O halo e o grão de filme não entraram nesta medida, que olha só as cores. Eles continuam no vídeo.",
+            (true, false) => "O halo não entrou nesta medida, que olha só as cores. Ele continua no vídeo.",
+            (false, true) => "O grão de filme não entrou nesta medida, que olha só as cores. Ele continua no vídeo.",
+            _ => null
+        };
     }
 
     /// <summary>The operation that saves the grade. A finish replaces the whole of the one before, so everything that is there goes back with it, as the screen does.</summary>

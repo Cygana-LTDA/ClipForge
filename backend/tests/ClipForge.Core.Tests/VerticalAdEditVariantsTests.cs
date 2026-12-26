@@ -132,8 +132,19 @@ public sealed class VerticalAdEditVariantsTests
     [InlineData("edit-v2-invalid-color-document-mixed.json", "mixed_grade", "$.grade")]
     [InlineData("edit-v2-invalid-color-document-unknown-key.json", "unknown_property", "$.grade.brilho")]
     [InlineData("edit-v2-invalid-color-document-without-layers.json", "invalid_grade", "$.grade")]
+    [InlineData("edit-v2-invalid-color-document-film.json", "invalid_grade", "$.grade")]
     public void A_clipforge_grade_mixed_or_incomplete_is_rejected(string fixture, string code, string path) =>
         Assert.Contains(VerticalAdEditContract.Parse(VerticalAdEditContractTests.Read(fixture)).Errors, error => error.Path == path && error.Code == code);
+
+    [Fact]
+    public void The_halo_and_the_grain_of_a_clipforge_grade_pass_only_switched_off()
+    {
+        var doc = Irisac();
+        doc["grade"] = JsonNode.Parse("""{"version":1,"mathVersion":1,"layers":[],"halation":{"enabled":false},"grain":{"enabled":false}}""");
+        Assert.True(Parse(doc).IsValid);
+        doc["grade"]!["grain"]!["enabled"] = true;
+        Assert.Contains(Parse(doc).Errors, error => error.Code == "invalid_grade" && error.Message.Contains("anúncio vertical ainda não desenha grão de filme"));
+    }
 
     [Fact]
     public void The_layers_of_a_clipforge_grade_are_validated_by_the_core()

@@ -67,6 +67,7 @@ public static partial class Grading
             // By the name the person sees, when it is one.
             catch (ArgumentException problem) { throw new ArgumentException($"Cor, camada {(Named(layer) ? layer.Name : layer.Id)}: {problem.Message}", problem); }
         }
+        GradeEffects.Validate(grade);
     }
 
     private static void Validate(GradeLayer layer, GradeLayerType type, long extent)
@@ -162,7 +163,8 @@ public static partial class Grading
         return layer with { Keys = null, Values = values, Strength = SequenceFinishing.Sample(keys.GetValueOrDefault(Strength), frame, layer.Strength) };
     }
 
-    /// <summary>The exact colour of a valid grade without keys. <see cref="GradeTable"/> is this function sampled.</summary>
+    /// <summary>The exact colour of a valid grade without keys. <see cref="GradeTable"/> is this function sampled. Halation and grain are not colours of one point and
+    /// are left out (<see cref="GradeEffects"/>).</summary>
     public static GradePixel Compile(GradeDocument grade, GradeContext? context = null, GradeLayerTypes? types = null)
     {
         types ??= GradeLayerTypes.Default;
@@ -234,6 +236,12 @@ public static partial class Grading
             }
         }
 
+        void Effect(char mark, GradeEffect effect, IReadOnlyDictionary<string, FinishParameter> known)
+        {
+            text.Append(mark);
+            Group('v', effect.Values?.Where(pair => known[pair.Key].Default != pair.Value), Number);
+        }
+
         Word(Contract);
         Number(grade.MathVersion);
         foreach (var layer in grade.Layers.Where(On))
@@ -251,6 +259,9 @@ public static partial class Grading
             Group('g', layer.Grids, rows => { foreach (var row in rows) foreach (var value in row) Number(value); });
             Group('k', layer.Keys, points => { foreach (var point in points) { Number(point.Frame); Number(point.Value); Word(point.Curve); } });
         }
+        // The same rule as blend and input: a grade without them keeps the signature it had.
+        if (GradeEffects.Halates(grade)) Effect('H', grade.Halation!, GradeHalation.Parameters);
+        if (GradeEffects.Grains(grade)) Effect('G', grade.Grain!, GradeGrain.Parameters);
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 
@@ -259,6 +270,7 @@ public static partial class Grading
     {
         contract = Contract, version = Version, mathVersion = MathVersion, maxLayers = MaxLayers, maxLayerName = MaxLayerName, maxCurvePoints = MaxCurvePoints,
         SequenceFinishing.MaxKeys, strength = StrengthRange, blends = GradeBlend.Modes, inputs = GradeBlend.Inputs,
+        halation = new { values = GradeHalation.Parameters }, grain = new { values = GradeGrain.Parameters },
         types = (types ?? GradeLayerTypes.Default).ToDictionary(type => type.Name, type => new
         {
             values = type.Parameters, curves = type.Curves.ToDictionary(pair => pair.Key, pair => new

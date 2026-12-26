@@ -15,7 +15,14 @@ public sealed record SequenceColorSource(GradeSource Source, GradeSourceHint? Hi
 
 /// <param name="Conversions">What is probably wrong with the conversion of this recording.</param>
 /// <param name="Export">What a <c>.cube</c> of the grade leaves out.</param>
-public sealed record SequenceColorNotices(IReadOnlyList<GradeNotice> Conversions, IReadOnlyList<GradeNotice> Export);
+/// <param name="Video">What the grade costs in the finished video.</param>
+public sealed record SequenceColorNotices(IReadOnlyList<GradeNotice> Conversions, IReadOnlyList<GradeNotice> Export, IReadOnlyList<GradeNotice> Video);
+
+/// <summary>What an export should take, before anybody asks for it.</summary>
+/// <param name="Seconds">Only the order of magnitude: the wait in the queue is not in it.</param>
+/// <param name="GrainBytes">What the grain adds to the file, as is usual; 0 without grain.</param>
+/// <param name="GrainMostBytes">The same in the scenes where it weighs the most.</param>
+public sealed record SequenceExportEstimate(long Frames, double Seconds, long GrainBytes, long GrainMostBytes);
 
 public sealed partial class SequenceReviewRenderer
 {
@@ -93,11 +100,20 @@ public sealed partial class SequenceReviewService
         }, logs);
     }
 
+    internal async Task<SequenceExportEstimate> ExportEstimateAsync(SequenceDocument document, CancellationToken ct)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var size = await db.Projects.AsNoTracking().Where(row => row.Id == document.Source.ProjectId).Select(row => new { row.Width, row.Height }).SingleAsync(ct);
+        var (usual, most) = SequenceEffects.Grown(document);
+        return new(document.DurationFrames, Math.Round(SequenceReviewEstimate.Seconds(new("export", 0, document.DurationFrames, [], null, null, null), document, size.Width * (double)size.Height / 1e6)), usual, most);
+    }
+
     internal async Task<SequenceColorNotices> ColorNoticesAsync(Guid projectId, GradeDocument grade, int? size, CancellationToken ct)
     {
         var source = await ReadColorAsync(projectId, ct);
         var tables = await LutsAsync([grade], ct);
-        return new(GradeNotices.Conversions(grade, source), await Task.Run(() => GradeNotices.Export(grade, SequenceGrades.Find(tables), size, ct), ct));
+        return new(GradeNotices.Conversions(grade, source), await Task.Run(() => GradeNotices.Export(grade, SequenceGrades.Find(tables), size, ct), ct),
+            SequenceEffects.SizeNotice(grade) is { } growth ? [growth] : []);
     }
 
     /// <summary>One table with the whole grade at a frame of the clock of the keys, in the text that other programs read.</summary>
