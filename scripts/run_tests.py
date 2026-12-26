@@ -28,6 +28,7 @@ What it guarantees (the agents used to make the computer unusable by testing tog
   a queue with an OS lock, released by the system when its runner dies. Inside a lane the shorter runs pass ahead of
   the longer ones, at most jobqueue.MAX_SHORT_BYPASS in a row. A run that waits long for the machine, takes longer than
   its lane is for or, in the general one, got its place in the machine lets the next one in, one at a time (lane_for_who_waits);
+- a --full has no other test run beside it (full_alone.py): who arrives waits outside the lanes until it ends;
 - a place in the machine scheduler (kind `test-suite`, long priority), so a run and a render never
   fight for RAM, and the lanes only run together when they fit; the lane comes first, the machine second;
 - priority below normal for the whole process tree;
@@ -83,7 +84,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from collections import deque
-from contextlib import contextmanager, nullcontext, suppress
+from contextlib import ExitStack, contextmanager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -101,6 +102,7 @@ import scheduler  # noqa: E402  (the machine's job queue, shared with renders an
 import commit_paths  # noqa: E402  (beside this file)
 import changed_tests  # noqa: E402
 import deliveries  # noqa: E402
+import full_alone  # noqa: E402
 import run_log  # noqa: E402
 import suite_map  # noqa: E402
 import suite_parts  # noqa: E402
@@ -3154,8 +3156,13 @@ def main(argv: list[str] | None = None) -> int:
                     reused.add(name)
                     deselected += int(record.get("deselected") or 0)
 
+    company = ExitStack()
     try:
         take_what_passed()
+        if len(results) < len(plan) and not os.environ.get(HELD_ENV, "").strip() and scheduler.measuring_tree() is None:
+            if waited := company.enter_context(full_alone.door(lock_dir(), options.full, say)):
+                log.line["fullS"] = round(waited, 1)
+                take_what_passed()
         # inside the turn of another run, or measured, it compiles where it always did
         if report_dir is None and not os.environ.get(HELD_ENV, "").strip() and scheduler.measuring_tree() is None:
             waiting = {name: focused for name, focused in plan.items() if name not in results}
@@ -3314,6 +3321,7 @@ def main(argv: list[str] | None = None) -> int:
         stopped_by, problem = run_log.RUNNER, run_log.first_line(f"{type(error).__name__}: {error}", ROOT)
         raise
     finally:
+        company.close()
         if delivery is not None:
             delivery.close()
         code = {run_log.STOPPED: 130, run_log.RUNNER: 1}.get(stopped_by) or exit_code()
