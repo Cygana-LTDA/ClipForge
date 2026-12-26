@@ -130,7 +130,9 @@ def test_tema_de_qualquer_duracao(m):
 def test_trecho_curto(m,antes): x,_,info=trecho(m); assert igual(impressao(x),antes['trecho/'+m]) and abs(info['lufs']+16)<1 and B.true_peak(x)<=10**(-1.5/20)+1e-6
 @pytest.mark.render
 @pytest.mark.parametrize('m',MUSICAS)
-def test_musica_inteira(m,antes): x,_,info=C.compor(sons.modulo(m).partitura(),tempos(m)); assert igual(impressao(x,50),antes['musica/'+m]) and abs(info['lufs']-FM[m]['medido']['volume_lufs'])<.2
+def test_musica_inteira(m,antes):
+    with C.composta(sons.modulo(m).partitura(),tempos(m)) as (le,n,_,info): x=le(0,n)      # só a música: compor() traria junto cada instrumento inteiro, centenas de MB
+    assert igual(impressao(x,50),antes['musica/'+m]) and abs(info['lufs']-FM[m]['medido']['volume_lufs'])<.2
 
 # comandos ----------------------------------------------------------------------------------------------------------------------
 def test_comandos(tmp_path,capsys):

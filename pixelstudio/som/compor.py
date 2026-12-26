@@ -182,11 +182,17 @@ def automacao(le, n, mapa):
 
 def eq(x, lado, ar):
     """Tira o grave inútil, abre `lado` dB entre 1 e 4 kHz para a voz e devolve `ar` dB acima de ~5 kHz."""
-    f = np.fft.rfftfreq(x.shape[1], 1 / SR)
+    return B.filtra(x, lambda n: _curva_eq(n, lado, ar))
+
+
+@lru_cache(maxsize=1)      # na orquestra, a mesma para todos os instrumentos
+def _curva_eq(n, lado, ar):
+    f = np.fft.rfftfreq(n, 1 / SR)
     o = np.log2(np.maximum(f, 1) / 2100)
     g = 10 ** (-lado * np.exp(-(o / .95) ** 2) / 20) / np.sqrt(1 + (34 / np.maximum(f, 1)) ** 6)
     g *= 10 ** (ar / 20 / (1 + (5000 / np.maximum(f, 1)) ** 4))
-    return np.fft.irfft(np.fft.rfft(x, axis=1) * g, x.shape[1], axis=1)
+    g.flags.writeable = False
+    return g
 
 
 @contextmanager
@@ -509,18 +515,23 @@ def _timbre(inst, y, pico, ini, a):
         y = S.amplificador(y, 2.4 if inst == "surf" else 1.6, 6.2, .35 if inst == "surf" else .75, ini, pico, a)
     if inst in ("baixo", "surdo", "bumbo", "triangulo"):      # o celular não toca 60 Hz: os harmônicos fazem o ouvido completar a nota
         p = pico + 1e-9
-        f = np.fft.rfftfreq(len(y), 1 / SR)
-        g = np.fft.irfft(np.fft.rfft(y) / (1 + (f / 260) ** 4) ** .5, len(y))
+        g = B.filtra(y, lambda n: 1 / (1 + (np.fft.rfftfreq(n, 1 / SR) / 260) ** 4) ** .5)
         h = np.tanh(4.2 * g / p + .5) - np.tanh(.5)
-        y = y + p * (.22 if inst == "triangulo" else .50) * np.fft.irfft(np.fft.rfft(h) * (f / 190) ** 3 / (1 + (f / 190) ** 3) / (1 + (f / 1500) ** 2), len(y))
+        y = y + p * (.22 if inst == "triangulo" else .50) * B.filtra(h, _harmonicos_do_grave)
     return y
+
+
+def _harmonicos_do_grave(n):
+    f = np.fft.rfftfreq(n, 1 / SR)
+    return (f / 190) ** 3 / (1 + (f / 190) ** 3) / (1 + (f / 1500) ** 2)
 
 
 def _celular(x):
     """Alto-falante de telefone: nada abaixo de 450 Hz nem acima de 3,6 kHz, um pouco esmagado."""
-    f = np.fft.rfftfreq(x.shape[1], 1 / SR)
-    g = 1 / np.sqrt(1 + (450 / np.maximum(f, 1)) ** 8) / np.sqrt(1 + (f / 3600) ** 10) * (1 + .9 * np.exp(-(np.log2(np.maximum(f, 1) / 1700) / .5) ** 2))
-    y = np.fft.irfft(np.fft.rfft(x.mean(0)) * g, x.shape[1]) * 1.5
+    def g(n):
+        f = np.fft.rfftfreq(n, 1 / SR)
+        return 1 / np.sqrt(1 + (450 / np.maximum(f, 1)) ** 8) / np.sqrt(1 + (f / 3600) ** 10) * (1 + .9 * np.exp(-(np.log2(np.maximum(f, 1) / 1700) / .5) ** 2))
+    y = B.filtra(x.mean(0), g) * 1.5
     return np.stack([y, y])
 
 
