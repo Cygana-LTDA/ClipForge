@@ -24,7 +24,8 @@ public sealed record SequenceReviewRequest(
     internal const string PauseMode = "pause-cut";
     internal const string VoiceComparisonMode = "voice-comparison";
     internal static readonly string[] Modes = ["frame", "segment", "board", "audio", "comparison", "qc", "export",
-        "perception", AudioRecoveryMode, TextLegibilityMode, ReframingMode, AudioLevelMode, PauseMode, VoiceComparisonMode];
+        "perception", AudioRecoveryMode, TextLegibilityMode, ReframingMode, AudioLevelMode, PauseMode, VoiceComparisonMode,
+        SequenceColorPreview.SourceMode];
     /// <summary>The modes that render the sound of the document. The final volume reads the exported file instead.</summary>
     internal static bool HasSound(string mode) => mode is "segment" or "audio" or "qc" or "export" or "perception" or
         AudioRecoveryMode or PauseMode or VoiceComparisonMode;
@@ -94,16 +95,20 @@ public sealed record SequenceReviewRequest(
             if (Mode == ReframingMode && (track.Kind != "video" || track.Id == SequenceBroll.TrackId))
                 throw new ArgumentException("Selecione um item ou uma faixa de vídeo do original para o reenquadramento.");
         }
+        var alone = Mode == SequenceColorPreview.SourceMode ? document.Tracks.Where(track => track.Id == TrackId && track.Kind == "video" && track.Id != SequenceBroll.TrackId)
+            .SelectMany(track => track.Items).SingleOrDefault(item => item.Id == ItemId && item.Source is not null)
+            ?? throw new ArgumentException("Selecione um item de vídeo do original para a prévia de cor.") : null;
         if (Mode == "export" && (StartFrame is not null || EndFrame is not null))
             throw new ArgumentException("A exportação usa a sequência inteira.");
-        var start = StartFrame ?? 0;
-        var duration = Math.Min(document.DurationFrames, referenceLength ?? long.MaxValue);
+        var start = StartFrame ?? alone?.Start ?? 0;
+        var duration = alone?.End ?? Math.Min(document.DurationFrames, referenceLength ?? long.MaxValue);
+        if (start < alone?.Start) throw new ArgumentException("A janela da prévia de cor começa antes do trecho.");
         if (start < 0 || start >= duration)
             throw new ArgumentException("O quadro inicial está fora da janela disponível.");
         if (Mode is ("frame" or "comparison") && EndFrame is not null)
             throw new ArgumentException("Informe apenas o quadro inicial para uma imagem.");
         var limited = Mode is "audio" or "segment" or "perception" or AudioRecoveryMode or TextLegibilityMode or ReframingMode or AudioLevelMode or
-            VoiceComparisonMode;
+            VoiceComparisonMode or SequenceColorPreview.SourceMode;
         var end = Mode switch
         {
             "frame" or "comparison" => start + 1,

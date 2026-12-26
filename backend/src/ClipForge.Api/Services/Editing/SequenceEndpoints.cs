@@ -62,6 +62,22 @@ public static class SequenceEndpoints
         group.MapGet("/revisions/{revisionId:guid}/segments/{segmentId:guid}/caption-background",
             (Guid projectId, Guid revisionId, Guid segmentId, SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
                 Results.File(await reviews.CaptionBackgroundAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, ct), "image/jpeg")));
+        group.MapGet("/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame",
+            (Guid projectId, Guid revisionId, Guid segmentId, long frame, SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
+                Results.File(await reviews.ColorFrameAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, frame, null, null, ct), "image/png")));
+        group.MapPost("/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame", (Guid projectId, Guid revisionId, Guid segmentId, long frame, long? clock,
+            JsonElement grade, SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
+                Results.File(await reviews.ColorFrameAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, frame,
+                    SequenceColorPreview.Read(grade), clock, ct), "image/png")))
+            .WithMetadata(new RequestSizeLimitAttribute(196_608));
+        // On the pool: it is a calculation of tens of milliseconds, asked for again at every move of a control, and the browser gives up on the ones it no longer needs.
+        group.MapPost("/color/table", (JsonElement grade, long? frame, HttpResponse response, CancellationToken ct) => RunResultAsync(async () =>
+            {
+                var read = SequenceColorPreview.Read(grade);
+                var (size, values) = await Task.Run(() => SequenceColorPreview.Table(read, frame ?? 0, ct), ct);
+                response.Headers[SequenceColorPreview.TableSizeHeader] = $"{size}";
+                return Results.Bytes(values, "application/octet-stream");
+            })).WithMetadata(new RequestSizeLimitAttribute(196_608));
         group.MapPost("/operations/preview", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));

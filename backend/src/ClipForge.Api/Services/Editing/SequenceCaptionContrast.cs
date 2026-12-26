@@ -152,10 +152,11 @@ public sealed partial class SequenceReviewRenderer
     private async Task StillsAsync(SequenceRenderPlan plan, IReadOnlyList<long> frames, string source, string work, string output,
         string filter, string[] format, CancellationToken ct)
     {
-        var (arguments, graph) = plan.CompileStills(source, frames, filter, ["-frames:v", $"{frames.Count}", "-threads:v", "1", .. format, output]);
+        var grades = new List<GradeFile>();
+        var (arguments, graph) = plan.CompileStills(source, frames, filter, ["-frames:v", $"{frames.Count}", "-threads:v", "1", .. format, output], grades);
         await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), graph, ct);
         await plan.WriteTextAsync(new("frame", frames.Min(), frames.Max() + 1, frames, null, null, null), work, ct);
-        await runner.RunAsync("ffmpeg", arguments, ct, work, TimeSpan.FromMinutes(1));
+        await RunGradedAsync(plan, grades, arguments, work, TimeSpan.FromMinutes(1), ct);
     }
 }
 
@@ -163,7 +164,8 @@ internal sealed partial record SequenceRenderPlan
 {
     /// <summary>Several frames, in the given order, from one FFmpeg call. Each one keeps the graph it would have alone, so the
     /// pixels are the same; what they share is the reading of the video, which is what takes time.</summary>
-    internal (IReadOnlyList<string> Arguments, string Graph) CompileStills(string source, IReadOnlyList<long> frames, string filter, IReadOnlyList<string> output)
+    internal (IReadOnlyList<string> Arguments, string Graph) CompileStills(string source, IReadOnlyList<long> frames, string filter, IReadOnlyList<string> output,
+        ICollection<GradeFile>? grades = null)
     {
         var arguments = new List<string>();
         var graphs = new List<string>();
@@ -171,7 +173,7 @@ internal sealed partial record SequenceRenderPlan
         for (var index = 0; index < frames.Count; index++)
         {
             var (own, graph) = Compile(source, new("frame", frames[index], frames[index] + 1, [frames[index]], null, null, null),
-                "", true, false, false, true, false, []);
+                "", true, false, false, true, false, [], grades: grades);
             var list = own.ToList();
             var from = list.IndexOf("-filter_complex_threads") + 2;
             if (index == 0) arguments.AddRange(list[..from]);

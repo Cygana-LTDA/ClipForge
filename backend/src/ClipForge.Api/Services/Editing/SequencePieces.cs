@@ -93,6 +93,15 @@ internal static class SequencePiecesDisk
                 $"Libere pelo menos {Gigabytes(needed - free)} e peça de novo.");
     }
 
+    /// <summary>The colour tables of an animated grade, one for each frame that changes, exist only while their window is drawn.</summary>
+    /// <exception cref="SequenceDiskException">They do not fit.</exception>
+    internal static void RequireTables(long bytes, long free)
+    {
+        if (bytes > 0 && free < bytes + Reserve)
+            throw new SequenceDiskException($"Não há espaço em disco para a cor animada deste vídeo: ela usa até {Gigabytes(bytes + Reserve)} durante o render e há {Gigabytes(free)} livres. " +
+                $"Libere pelo menos {Gigabytes(bytes + Reserve - free)} ou encurte a animação de cor.");
+    }
+
     // Rounded up, so that the number asked for is always enough.
     private static string Gigabytes(long bytes) => (Math.Ceiling(bytes / 1e8) / 10).ToString("0.0", CultureInfo.GetCultureInfo("pt-BR")) + " GB";
 }
@@ -160,11 +169,12 @@ public sealed partial class SequenceReviewRenderer
         {
             var folder = Path.Combine(work, piece);
             Directory.CreateDirectory(folder);
-            var arguments = await PreparePieceAsync(plan, window, source, canvas, sound, folder, ct);
+            var grades = new List<GradeFile>();
+            var arguments = await PreparePieceAsync(plan, window, source, canvas, sound, folder, ct, grades);
             var made = await MadeFromAsync(arguments, folder, ct);
             if (await pieces.FindAsync(piece, made, ct) is not { } bytes)
             {
-                await runner.RunAsync("ffmpeg", arguments, ct, folder, TimeSpan.FromHours(4));
+                await RunGradedAsync(plan, grades, arguments, folder, TimeSpan.FromHours(4), ct);
                 ValidatePiece(plan.Geometry, window, sound, await ProbeAsync(folder, PieceFile, ct));
                 bytes = await pieces.PutAsync(piece, made, Path.Combine(folder, PieceFile), ct);
             }
@@ -203,11 +213,11 @@ public sealed partial class SequenceReviewRenderer
     /// <summary>Writes what the command of a piece reads and returns it. The picture is the one of any export: only the sound changes,
     /// because an AAC cannot be cut and joined without a gap.</summary>
     internal static async Task<IReadOnlyList<string>> PreparePieceAsync(SequenceRenderPlan plan, SequenceReviewSpec window, string source,
-        string canvas, bool sound, string folder, CancellationToken ct)
+        string canvas, bool sound, string folder, CancellationToken ct, ICollection<GradeFile>? grades = null)
     {
         // Opened at the start of each cut, one take of 20 minutes would be decoded whole for the 30 seconds of its last piece.
         var (arguments, graph) = plan.Compile(source, window, PieceFile, video: !sound, audio: sound, measure: false, image: false, wave: false,
-            sound ? ["-map", "[audio]", "-c:a", "pcm_f32le", "-f", "mov", PieceFile] : null, nearWindow: !sound);
+            sound ? ["-map", "[audio]", "-c:a", "pcm_f32le", "-f", "mov", PieceFile] : null, nearWindow: !sound, grades: grades);
         if (sound) await plan.WriteMusicAsync(window, folder, ct);
         else
         {

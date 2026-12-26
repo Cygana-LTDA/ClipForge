@@ -35,9 +35,11 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         .Where(t => track is null || t.Id == track)
         .Select(t => item is null ? t : t with { Items = t.Items.Where(i => i.Id == item).ToArray() });
 
+    /// <param name="grades">Receives the colour tables the graph names. Whoever runs FFmpeg writes them in its folder first
+    /// (<see cref="SequenceGrades.WriteAsync"/>); null refuses a segment with a grade.</param>
     internal (IReadOnlyList<string> Arguments, string Graph) Compile(string sourcePath, SequenceReviewSpec spec, string output,
         bool video, bool audio, bool measure, bool image, bool wave, IReadOnlyList<string>? outputArguments = null,
-        bool sourceVideo = false, bool nearWindow = false)
+        bool sourceVideo = false, bool nearWindow = false, ICollection<GradeFile>? grades = null)
     {
         var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", measure ? "info" : "error", "-nostats",
             "-xerror", "-n", "-copyts", "-filter_complex_threads", "2" };
@@ -206,6 +208,12 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             return nextInput++;
         }
 
+        int Open(string[] input)
+        {
+            args.AddRange(input);
+            return nextInput++;
+        }
+
         int CleanInputFor(CleanStretch stretch)
         {
             args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-i", CleanFile(stretch)]);
@@ -250,7 +258,14 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             var finish = entry?.VideoFinish ?? (lying ? Unfinished(edit) : edit?.Appearance is { FillsScreen: true }
                 ? new TimedFinish<VideoFinish>(SequenceService.CutFraming(layout, edit.Appearance)) : null);
             if (finish is not null)
-                FinishVideo(graph, i, finish, from, to, opacity, FadesFast(entry));
+            {
+                // Going to RGB and back is most of the cost of a grade, and it divides well: 4K with a grade takes 15 to 17% longer than without
+                // one, and 22 to 28% with two threads. The pixels are the same with any number (docs/index.html#cor-render).
+                if (SequenceGrades.Acts(finish.Settings.Grade)) args[args.IndexOf("-filter_complex_threads") + 1] = "4";
+                var source = SequenceGrades.Acts(finish.Settings.Grade)
+                    ? Graded(graph, i, finish.Settings.Grade!, finish.Offset + from, to - from, grades, Open) : $"raw{i}";
+                FinishVideo(graph, i, source, finish, from, to, opacity, FadesFast(entry));
+            }
             else if (lying)
                 // The original has the shape of the screen, give or take a few lines of coding, or somebody chose to fill it
                 // (SequenceHorizontalPicture.Original): no blurred copy behind and no bars.

@@ -83,11 +83,12 @@ public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner
     private async Task<ProcessResult> RenderGraphAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, string source,
         string work, string output, bool image = false, bool wave = false, bool measure = false, CancellationToken ct = default)
     {
-        var (arguments, graph) = plan.Compile(source, spec, output, !wave, !image, measure, image, wave);
+        var grades = new List<GradeFile>();
+        var (arguments, graph) = plan.Compile(source, spec, output, !wave, !image, measure, image, wave, grades: grades);
         await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), graph, ct);
         if (!wave) await plan.WriteTextAsync(spec, work, ct);
         if (!image) await plan.WriteMusicAsync(spec, work, ct);
-        return await runner.RunAsync("ffmpeg", arguments, ct, work, TimeSpan.FromHours(4));
+        return await RunGradedAsync(plan, grades, arguments, work, TimeSpan.FromHours(4), ct);
     }
 
     private Task<ProcessResult> RunAsync(IEnumerable<string> arguments, string work, CancellationToken ct) =>

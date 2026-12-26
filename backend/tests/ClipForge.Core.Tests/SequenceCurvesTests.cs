@@ -104,6 +104,19 @@ public sealed class SequenceCurvesTests
         SequenceFinishing.Validate(Moving("x", [new(0, 0, "ease-out"), new(8999, 100)]), Length);
     }
 
+    /// <summary>Each frame of a moving colour has its own table on the disk. Time standing still has none.</summary>
+    [Fact]
+    public void AnAnimatedColourTakesOneMinuteOfTheVisibleSegment()
+    {
+        static VideoFinish Coloured(bool enabled, params FinishKey[] keys) =>
+            new(Grade: new(1, 1, [new("base", "adjust", enabled, Keys: new Dictionary<string, FinishKey[]> { ["exposure"] = keys })]));
+        SequenceFinishing.Validate(Coloured(true, new(0, 0), new(1800, .5)), Length);
+        Refused("A cor animada soma até 1 minuto por trecho, e aqui soma 200 s.", () => SequenceFinishing.Validate(Coloured(true, new(0, 0), new(6000, .5)), Length));
+        SequenceFinishing.Validate(Coloured(true, new(0, 0), new(900, .5), new(8000, .5), new(8900, 0)), Length);
+        SequenceFinishing.Validate(Coloured(false, new(0, 0), new(6000, .5)), Length);
+        SequenceFinishing.Validate(Coloured(true, new(0, 0), new(6000, .5)), 1500, 3000, Coloured(true, new(0, 0), new(6000, .5)));
+    }
+
     private static VideoFinish Moving(string name, FinishKey[] keys) => new(Keys: new Dictionary<string, FinishKey[]> { [name] = keys });
 
     private static void Refused(string expected, Action validate) =>

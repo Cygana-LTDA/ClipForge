@@ -163,8 +163,9 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var actualHash = kept is null ? fileHash : fileHash == kept.FileSha256 ? kept.Source.Sha256 : null;
         if (actualHash != document.Source.Sha256)
             throw new SequenceMediaException("O SHA-256 do original mudou desde a montagem. As saídas anteriores continuam vinculadas aos bytes originais.");
+        // The colour preview does have a picture, but only the one of the original: nothing of the composition is read for it.
         var pictureless = spec.Mode is "audio" or SequenceReviewRequest.AudioRecoveryMode or SequenceReviewRequest.PauseMode or
-            SequenceReviewRequest.TextLegibilityMode or SequenceReviewRequest.VoiceComparisonMode;
+            SequenceReviewRequest.TextLegibilityMode or SequenceReviewRequest.VoiceComparisonMode or SequenceColorPreview.SourceMode;
         var visual = pictureless ? [] :
             (document.Broll?.Items ?? []).Concat(reference?.Document.Broll?.Items ?? []).ToArray();
         await using var visualInputs = await brollAssets.VerifyAsync(visual, ct);
@@ -175,7 +176,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         await using var music = await OpenMusicAsync(db, projectId, document, spec, ct);
         var fonts = new SequenceFonts();
         var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs, graphicsInputs) { Kept = kept?.Ranges, Music = music };
-        if (!pictureless) plan = await renderer.ReadRangeAsync(plan, project.SourcePath, ct);
+        if (!pictureless) plan = await renderer.ReadRangeAsync(plan, project.SourcePath, ct, reference?.Document) with
+            { GradeCache = paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "colors")) };
         var referencePlan = reference is null ? null : plan with { Document = reference.Document };
         var hasText = document.Tracks.Concat(reference?.Document.Tracks ?? [])
             .Any(t => t.Kind is "captions" or "titles" && t.Items.Count > 0);
@@ -195,6 +197,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             SequenceReviewRequest.AudioRecoveryMode => SequenceReviewRenderer.AudioRecoveryRecipe,
             SequenceReviewRequest.PauseMode => SequencePause.Recipe,
             SequenceReviewRequest.VoiceComparisonMode => SequenceReviewRenderer.VoiceComparisonRecipe,
+            SequenceColorPreview.SourceMode => SequenceColorPreview.SourceRecipe,
             _ => SequenceReviewRenderer.Recipe
         });
         // Only the modes with sound follow the treatment of the voice, and only when there is one: every other recipe, and the results
@@ -205,6 +208,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         if (cleaned) recipe += SequenceReviewRenderer.VoiceCleanerRecipe;
         if (music is not null) recipe += SequenceReviewRenderer.MusicRecipe;
         if (plan.FullRange) recipe += SequenceReviewRenderer.FullRangeRecipe;
+        if (plan.Color is not null) recipe += SequenceGrades.Recipe;
         var divided = renderer.InPieces(document, spec);
         if (divided) recipe += SequenceReviewRenderer.PiecesRecipe;
         var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?
@@ -302,7 +306,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             }
             else
             {
-                (name, type) = divided ? await ExportPiecesAsync(signature)
+                (name, type) = spec.Mode == SequenceColorPreview.SourceMode ? await renderer.ColorSourceAsync(plan, spec, project.SourcePath, scratch, ct)
+                    : divided ? await ExportPiecesAsync(signature)
                     : await renderer.RenderAsync(plan, referencePlan, spec, project.SourcePath, scratch, Progress, ct);
                 File.Move(Path.Combine(scratch, name), Path.Combine(publish, name));
             }
@@ -506,7 +511,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
     {
         if (receipt.Artifact.Name is not ("quadro.png" or "prancha.png" or "comparacao.png" or "audio.wav" or
             "sequencia.mp4" or "trecho.mp4" or "qc.json" or "percepcao.json" or "recuperacao-de-audio.json" or "legibilidade.json"
-            or "reenquadramento.json" or SequenceReviewRenderer.AudioLevelManifest or SequencePause.Manifest or SequenceReviewRenderer.VoiceComparisonManifest))
+            or "reenquadramento.json" or SequenceReviewRenderer.AudioLevelManifest or SequencePause.Manifest or SequenceReviewRenderer.VoiceComparisonManifest or SequenceColorPreview.SourceFile))
             throw new InvalidDataException("Nome de artefato de revisão inválido.");
         return Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), receipt.Artifact.Name);
     }

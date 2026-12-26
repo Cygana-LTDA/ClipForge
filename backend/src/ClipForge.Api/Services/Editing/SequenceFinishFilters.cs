@@ -4,7 +4,8 @@ namespace ClipForge.Api.Services.Editing;
 
 internal sealed partial record SequenceRenderPlan
 {
-    private void FinishVideo(List<string> graph, int i, TimedFinish<VideoFinish> finish,
+    /// <param name="source">The label of the picture: the original, or what the grade made of it.</param>
+    private void FinishVideo(List<string> graph, int i, string source, TimedFinish<VideoFinish> finish,
         long from, long to, string opacity, bool fast)
     {
         var settings = finish.Settings;
@@ -19,7 +20,7 @@ internal sealed partial record SequenceRenderPlan
             ? $",eq=brightness='{Color("brightness")}':contrast='{Color("contrast")}':saturation='{Color("saturation")}':eval=frame" : "";
         var soft = settings.Blur > 0 ? $",gblur=sigma={Num(settings.Blur)}" : "";
         var background = settings.Background == "blur";
-        graph.Add($"[raw{i}]null{color}{soft}" + (background ? $",split=2[bg{i}][fg{i}]" : $"[fg{i}]"));
+        graph.Add($"[{source}]null{color}{soft}" + (background ? $",split=2[bg{i}][fg{i}]" : $"[fg{i}]"));
         if (background)
             graph.Add($"[bg{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2," +
                 $"crop={Width}:{Height},{HiddenBackground.Blur(HiddenBackground.ByFinish(Picture, settings, Width, Height))},format=yuva420p[b{i}]");
