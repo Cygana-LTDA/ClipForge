@@ -288,6 +288,21 @@ public sealed class GradeStyleTests
         Same(black, more(black));
     }
 
+    /// <summary>The tint of a layer before leaves channels a hair above zero. A single table with one colour that is not a number spoils a corner of the picture.</summary>
+    [Theory]
+    [InlineData("split-toning", -70)]
+    [InlineData("teal-orange", -70)]
+    [InlineData("teal-orange", 70)]
+    public void FilmEmulationAfterATintIsAlwaysAColour(string before, double crossover)
+    {
+        var grade = new GradeDocument(1, 1, [new("a", before), new("b", "film-emulation", Values: new Dictionary<string, double> { ["crossover"] = crossover })]);
+        Grading.Validate(grade);
+        foreach (var value in GradeTable.Bake(grade).Values.Span) Assert.InRange(value, -.5f, 1.5f);
+        // Nearer and nearer to black there is no jump.
+        var pixel = Style("film-emulation", ("crossover", crossover));
+        for (var power = 1; power < 40; power++) Assert.InRange(pixel(Grey(Math.Pow(10, -power))) is var made ? Math.Max(made.R, made.B) : 0, 0, 2 * Math.Pow(10, -power));
+    }
+
     /// <summary>Whoever writes the texts: inspired by film, never the name of one.</summary>
     [Fact]
     public void NoNameOfAFilmIsUsed() => Assert.All(GradeLayerTypes.Default, type =>
