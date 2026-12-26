@@ -612,7 +612,7 @@ class Take:
     # a blur or a solid fill, keyframed in output seconds from the take start (build.redact_filter)
     redact: list | None = None
     # takes[].layers normalized by validate_layers, None when absent (v2): images composed OVER the
-    # take's image in the plate (build.layer_plan), e.g. the presenter cut out (matte.py) over a site
+    # take's image in the plate (layer_plan.LayerPlan), e.g. the presenter cut out (matte.py) over a site
     # in full screen (Cygana react of 07/12, which needed a hand-made "placa" per take)
     layers: list | None = None
     # takes[].caption.faceChecked (capstyle.validate_face_checked): {"by", "at", "note"?} of the person

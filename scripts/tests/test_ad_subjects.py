@@ -86,6 +86,20 @@ def test_a_script_that_imports_another_folder_calls_adpaths_first():
     assert wrong == []
 
 
+def test_the_room_and_the_plan_of_the_person_do_not_load_the_assembler():
+    """The room needs where the person stands (layer_plan.py), not build.py. The pilot makes a whole ad."""
+    users = {p.name for p in (REPO / "scene3d").rglob("*.py") if "tests" not in p.parts and "adlink.build()" in p.read_text(encoding="utf-8")}
+    assert users == {"pilot.py"}
+    known, seen, left = modules("scripts"), set(), ["layer_plan"]
+    while left:
+        name = left.pop()
+        seen.add(name)
+        tree = ast.parse((AD / "scripts" / known[name] / f"{name}.py").read_text(encoding="utf-8-sig"))
+        loaded = ast.Module([n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))], [])        # inside a function it loads later
+        left += [m for m in imported(ast.unparse(loaded)) if m in known and m not in seen]
+    assert "adlib" in seen and "build" not in seen
+
+
 def test_the_scene_tests_that_use_the_ad_are_in_the_rule():
     """Cenário 3D reaches the ad through scene3d/person/adlink.py. The e2e files start Blender: only by name."""
     uses = re.compile(r"\b(adlink|adlib|capface)\b")
