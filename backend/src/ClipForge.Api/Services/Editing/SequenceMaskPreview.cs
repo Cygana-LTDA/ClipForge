@@ -99,9 +99,10 @@ public sealed partial class SequenceReviewRenderer
         var place = spec.ReframeRegion;
         // The picture where the face was last seen. It may be away when the next stretch begins, and the tracker would take the wall in its place for it.
         string? before = null;
-        for (var start = spec.StartFrame; start < spec.EndFrame; start += SequenceReviewRequest.MaxPreviewFrames)
+        // A stretch begins on the last frame of the one before: a cut is seen between two frames, and it may fall right there.
+        for (long start = spec.StartFrame, end = 0; end < spec.EndFrame; start = end - 1)
         {
-            var end = Math.Min(spec.EndFrame, start + SequenceReviewRequest.MaxPreviewFrames);
+            end = Math.Min(spec.EndFrame, start + SequenceReviewRequest.MaxPreviewFrames);
             var folder = Directory.CreateDirectory(Path.Combine(work, $"rosto-{start}")).FullName;
             var length = end - start;
             // A camera may miss a nod; a window that does leaves the face outside. So the person is looked at every few frames, the first and the last included.
@@ -122,7 +123,7 @@ public sealed partial class SequenceReviewRenderer
             if (place is not null)
             {
                 var seen = await DetectAsync(detector, start, [.. positions.Select(position => new[] { position })], positions, folder, place, ct, from, before);
-                samples.AddRange(seen);
+                samples.AddRange(seen.Where(sample => samples.Count == 0 || sample.Frame > samples[^1].Frame));
                 // The end of one stretch is the beginning of the next: the face goes on from where it was last seen.
                 if (seen.LastOrDefault(sample => sample.Region is not null) is { } last)
                 {

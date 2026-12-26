@@ -258,6 +258,21 @@ public sealed partial class SequenceReviewTests
         Assert.InRange(gap.EndFrame, 913, 915);
     }
 
+    /// <summary>The scene changes on the very frame where the second stretch used to begin.</summary>
+    [PythonSchedulerFact]
+    [Trait("Category", "Render")]
+    public async Task ACutBetweenTwoStretchesIsSeen()
+    {
+        var (project, _, factory, paths, sequences) = await SetupAsync(false, "color=c=black:s=64x36:r=30:d=31,geq=lum='if(lt(N,900),40,200)':cb=128:cr=128", "anullsrc=r=48000:cl=mono:d=31", 31);
+        var saved = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Rosto", [new(Guid.NewGuid(), null)], "horizontal"), default);
+        var item = saved.Document.Tracks.Single(track => track.Kind == "video").Items[0];
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Worker:PythonExecutable"] = SchedulerRepository.Python }).Build();
+        var reviews = new SequenceReviewService(factory, paths, new(new ToldTracker(_runner, (_, _) => true), configuration), NullLogger<SequenceReviewService>.Instance, OpenSequences(factory, paths), configuration, OpenBroll(factory, paths));
+        var job = await RunAsync(reviews, factory, project, saved.Revision.Id, Request("mask-follow") with { TrackId = "video", ItemId = item.Id, ReframeRegion = new(.1, .2, .25, .5) });
+        var report = SequenceReviewJson.Read<SequenceMaskFollowReport>(await File.ReadAllTextAsync(await SaveAsync(reviews, project, saved.Revision.Id, job, "rosto.json")));
+        Assert.Equal(("internal-cut", 900L), (report.Reason, Assert.Single(report.Cuts)));
+    }
+
     [Fact]
     public void TheMaskOfSkinIsMadeFromTheSkinThatWasMeasured()
     {
