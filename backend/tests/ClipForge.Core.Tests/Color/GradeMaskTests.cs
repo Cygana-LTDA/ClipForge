@@ -228,7 +228,17 @@ public sealed class GradeMaskTests
         Assert.True(Levels(new(.6, .2, .15), made(red)) < 1e-6);
         Assert.True(Levels(new(.35, .7, .4), made(green)) < 1e-6);
         Assert.True(GradeSteps.HasPlaces(Grade(Offset("b", -.2, new([range.Parts[0] with { Values = Values(("hueEnd", 60), ("clean", 10)) }])))));
-        Assert.Contains("mask", Assert.Throws<ArgumentException>(() => Grading.Compile(Grade(Offset("b", -.2, new([Window("ellipse")]))))).Message);
+        Assert.Contains("camada b: esta máscara precisa de uma imagem própria", Assert.Throws<ArgumentException>(() => Grading.Compile(Grade(Offset("b", -.2, new([Window("ellipse")]))))).Message);
+    }
+
+    /// <summary>Until the render draws the picture of a mask, an edit that asks for one is not saved.</summary>
+    [Fact]
+    public void AnEditTakesOnlyTheMaskThatTheRenderAlreadyDraws()
+    {
+        void Save(GradeMask mask) => SequenceFinishing.Validate(new VideoFinish(Grade: Grade(Offset("a", .1, mask))), 90);
+        Save(new([Window("range", "add", ("hueStart", 0), ("hueEnd", 60))]));
+        Assert.Contains("camada a: esta máscara precisa de uma imagem própria", Assert.Throws<ArgumentException>(() => Save(new([Window("ellipse")]))).Message);
+        Assert.Contains("imagem própria", Assert.Throws<ArgumentException>(() => Save(new([Window("range", "add", ("blur", .01))]))).Message);
     }
 
     /// <summary>One point where the window is worth .5, computed by hand from a picture of (.4, .4, .4).</summary>

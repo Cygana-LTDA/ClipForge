@@ -22,6 +22,8 @@ public sealed record GradePlan(IReadOnlyList<GradeStep> Steps, int Base);
 /// <remarks>Between two steps the values are cut to 0–1, which is all a table covers.</remarks>
 public static class GradeSteps
 {
+    internal const string NotDrawn = "esta máscara precisa de uma imagem própria, e uma tabela de cor não a leva. Por enquanto só vale a máscara de faixa de cor, sem limpeza (clean) nem suavização (blur).";
+
     /// <summary>True when the layer needs a picture of its mask.</summary>
     public static bool IsPlaced(GradeLayer layer) => layer.Mask is { } mask && !GradeMasks.IsColour(mask);
     private static bool Acts(GradeLayer layer) => layer.Enabled && (layer.Strength != 0 || layer.Keys?.ContainsKey(Grading.Strength) == true);

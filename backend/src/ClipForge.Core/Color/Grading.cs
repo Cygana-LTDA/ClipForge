@@ -173,7 +173,7 @@ public static partial class Grading
         {
             if (layer.Keys is not null) throw new ArgumentException("The grade has keys: take one frame with Grading.At before compiling.", nameof(grade));
             if (!types.TryGet(layer.Type, out var type)) throw new ArgumentException($"Unknown layer type {layer.Type}: validate the grade first.", nameof(grade));
-            if (layer.Mask is { } placed && !GradeMasks.IsColour(placed)) throw new ArgumentException($"Layer {layer.Id} has a mask that is not a colour: take the steps of the grade first.", nameof(grade));
+            if (layer.Mask is { } placed && !GradeMasks.IsColour(placed)) throw new ArgumentException($"Cor, camada {layer.Id}: {GradeSteps.NotDrawn}");
             var keys = layer.Mask?.Parts.ToDictionary(part => part.Id, MaskRange.Key);
             var (whole, blend, fromBase, strength) = (type.Compile(layer, context), GradeBlend.Of(layer.Blend), layer.Input == GradeBlend.Base, layer.Strength);
             if (type.First)
