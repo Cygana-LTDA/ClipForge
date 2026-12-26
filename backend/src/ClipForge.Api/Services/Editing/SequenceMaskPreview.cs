@@ -79,10 +79,10 @@ public sealed partial class SequenceReviewRenderer
     }
 
     /// <summary>The mask of a layer in one frame: black where it does nothing and white where it does everything.</summary>
-    internal Task<byte[]> MaskFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, GradeDocument before, GradeMask mask, long clock, string source, string work, CancellationToken ct)
+    internal Task<byte[]> MaskFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, GradeDocument whole, GradeDocument before, GradeMask mask, long clock, string source, string work, CancellationToken ct)
     {
         var files = new List<GradeFile>();
-        return DrawnFrameAsync(plan, spec, source, work, files, picture => plan.MaskOnly(picture.Graph, picture.Label, before, mask, clock, files, picture.Open, picture.Person),
+        return DrawnFrameAsync(plan, spec, source, work, files, picture => plan.MaskOnly(picture.Graph, picture.Label, whole, before, mask, clock, files, picture.Open, picture.Person),
             "format=gray,setparams=color_primaries=unknown:color_trc=unknown", ct);
     }
 
@@ -164,7 +164,7 @@ public sealed partial class SequenceReviewService
         var before = GradeSteps.Before(grade, layerId);
         var now = Place(document, segmentId, frame, clock).Clock;
         return await MaskedAsync(document, segmentId, frame, [grade], GradeMasks.UsesPerson(mask) || GradeMasks.NeedsPerson(before),
-            (plan, spec, source, work, token) => renderer.MaskFrameAsync(plan, spec, before, mask, now, source, work, token), ct);
+            (plan, spec, source, work, token) => renderer.MaskFrameAsync(plan, spec, grade, before, mask, now, source, work, token), ct);
     }
 
     private async Task<byte[]> MaskedAsync(SequenceDocument document, Guid segmentId, long frame, IReadOnlyList<GradeDocument> grades, bool person,

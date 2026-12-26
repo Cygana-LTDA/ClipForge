@@ -96,12 +96,13 @@ internal sealed partial record SequenceRenderPlan
     }
 
     /// <summary>The mask of one layer as a grey picture, also when the layer is off or would not change a colour yet.</summary>
+    /// <param name="whole">The grade that the render draws. How it reads the recording may depend on what comes after the layer.</param>
     /// <param name="before">What makes the picture that enters the layer, with the halo when it comes before.</param>
     /// <returns>A label with 16 bits, at the size of the recording.</returns>
-    internal string MaskOnly(List<string> graph, string source, GradeDocument before, GradeMask mask, long clock, ICollection<GradeFile> files, Func<string[], int> open, Func<PersonStream>? person)
+    internal string MaskOnly(List<string> graph, string source, GradeDocument whole, GradeDocument before, GradeMask mask, long clock, ICollection<GradeFile> files, Func<string[], int> open, Func<PersonStream>? person)
     {
         var drawing = new MaskGraph(this, graph, "only", Grading.IsAnimated(before) ? "gbrpf32le" : "gbrp16le", 1, files, open, person);
-        var now = drawing.Add($"[{source}]{Enter([before])},format={drawing.Format}");
+        var now = drawing.Add($"[{source}]{Enter([whole])},format={drawing.Format}");
         var drawn = drawing.Draw(before, mask, 1, drawing.Grade(now, before, clock), clock);
         return drawing.Close(drawn.Picture, "null", "mask");
     }
