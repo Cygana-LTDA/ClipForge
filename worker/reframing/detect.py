@@ -94,6 +94,12 @@ def grid(cx, cy, dx, dy, step, w, h):
             if 0 <= x < w and 0 <= y < h]
 
 
+def share(start, end, side):
+    """A start and a length in parts of a side. The rounding of the two may pass the edge, and whoever reads the answer refuses the whole of it."""
+    first, length = start / side, (end - start) / side
+    return first, length if first + length <= 1 else 1 - first
+
+
 def track(frames, region):
     """One (region, likeness) per frame for the person inside `region` in the first one. A lost person stays
     lost until something looks enough like them: another person is never taken in their place on purpose."""
@@ -121,7 +127,8 @@ def track(frames, region):
                 recent = flat(recent * .85 + flat(patch(frame, cx, cy, size, shape)) * .15)
         left, right = max(0.0, cx - shape[1] * size / 2), min(float(w), cx + shape[1] * size / 2)
         top, bottom = max(0.0, cy - shape[0] * size / 2), min(float(h), cy + shape[0] * size / 2)
-        result.append((dict(x=left / w, y=top / h, width=(right - left) / w, height=(bottom - top) / h), min(1.0, score)))
+        (x, width), (y, height) = share(left, right, w), share(top, bottom, h)
+        result.append((dict(x=x, y=y, width=width, height=height), min(1.0, score)))
     return result
 
 

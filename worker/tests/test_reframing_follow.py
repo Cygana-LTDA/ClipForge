@@ -53,6 +53,14 @@ def test_a_person_marked_in_the_middle_is_followed_to_both_ends(tmp_path):
     assert all(abs(centre((item["region"],)) - (x + 8)) <= 3 for item, x in zip(seen, path))
 
 
+def test_a_person_cut_by_the_edge_of_the_picture_never_passes_it():
+    start = 35 - 65 * 1.0447565625000002 / 2
+    assert start / 68 + (68 - start) / 68 > 1
+    first, length = detect.share(start, 68.0, 68)
+    assert first + length == 1 and abs(length - (68 - start) / 68) < 1e-15
+    assert detect.share(17.0, 34.0, 68) == (.25, .25)
+
+
 def test_the_command_reads_the_scan_and_reports_one_observation_per_burst(tmp_path, monkeypatch, capsys):
     for index, x in enumerate([10, 13, 16, None, None, None]):
         header = f"P6\n{W} {H}\n255\n".encode()
