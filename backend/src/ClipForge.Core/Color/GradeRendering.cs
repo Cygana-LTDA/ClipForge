@@ -18,13 +18,14 @@ internal sealed class GradeRendering
 
     /// <summary>Distance from the start of a zone to its full effect. With 2 stops at most, the picture never turns over: 1 - 1.5 × 2 / 4 is still positive.</summary>
     private const double Zone = 4;
-    /// <summary>Inside this part of the way to the edge of BT.709 no colour is pressed.</summary>
-    private const double GamutKnee = .5;
-    /// <summary>The chroma, in OKLab, from which a colour that does not fit goes darker rather than paler.</summary>
-    private const double Vivid = .2;
-    /// <summary>Above this luma, just past diffuse white, colour fades towards white. It is what film and the eye do, and it is also what the table needs: near
-    /// white the screen has almost no colour left, and the edge of the gamut passes between two points of the table (error of 2 levels, against 0.7).</summary>
-    private const double Fading = .7;
+    /// <summary>Inside this part of the way to the edge of BT.709 no colour is pressed. A colour up to 85% of what the screen has keeps at least 95% of its chroma,
+    /// and a table of 129 points still follows the bend. Lower, it washes out colours that already fit; higher, the table starts to miss them.</summary>
+    private const double GamutKnee = .76;
+    /// <summary>How much the distance along the line weighs against the chroma at the colour's own lightness.</summary>
+    private const double Along = .75;
+    /// <summary>The chroma, in OKLab, from which a colour that does not fit goes darker rather than paler. A sunset is bright and has little more than this:
+    /// going paler would turn it white.</summary>
+    private const double Vivid = .1;
     private const double Gamma = 2.4;
     /// <summary>Report BT.2446-0 §3.1, target of 100 cd/m².</summary>
     private static readonly double sdr = Range(100);
@@ -88,10 +89,10 @@ internal sealed class GradeRendering
         var (red, green, blue) = (Math.Pow(scaled.R, 1 / Gamma), Math.Pow(scaled.G, 1 / Gamma), Math.Pow(scaled.B, 1 / Gamma));
         var luma = GradeHdr.Luminance(new(red, green, blue));
         var tone = Tone(luma, hdr);
-        // Table 2: less colour, because a darker picture looks more saturated, and darker reds. Cb and Cr are written as differences.
-        var factor = tone / (1.1 * luma);
-        var up = Math.Clamp((tone - Fading) / (1 - Fading), 0, 1);
-        factor *= 1 - up * up;
+        // Table 2, Cb and Cr written as differences: darker reds, and the colour follows the brightness. The Report also divides the colour by 1.1, because a
+        // picture made for a dark room at 100 cd/m² looks more saturated. That is left out on purpose: on a phone it only looks washed out, and
+        // without it the chroma meets the one of libplacebo and of FFmpeg's perceptual scale (docs/index.html#cor-entrada).
+        var factor = tone / luma;
         var (blueness, redness) = ((blue - luma) * factor, (red - luma) * factor);
         var adjusted = tone - Math.Max(.1 * redness / 1.4746, 0);
         var picture = new Rgb(Linear(adjusted + redness), Linear(adjusted - (.2627 * redness + .0593 * blueness) / .6780), Linear(adjusted + blueness));
@@ -116,15 +117,24 @@ internal sealed class GradeRendering
         var middle = .5 + (lab.L - .5) / (1 + chroma * chroma / (Vivid * Vivid));
         var hue = Math.Atan2(lab.B, lab.A);
 
-        // How far along the line the screen ends, as a part of the way to the colour.
-        var (inside, outside) = (0d, 1 / GamutKnee);
-        if (Holds(outside)) return light;
+        // How near the edge the colour is: 1 at it, more outside. Outside, only the distance along the line matters. Inside, the line alone would press a light yellow
+        // that fits (6% of its chroma at 85% of the limit), and the chroma at its own lightness alone would turn too sharply for the table, so both count.
+        var limit = GradeGamut.Limit(lab.L, hue);
+        var own = limit > 0 ? chroma / limit : double.PositiveInfinity;
+        var fits = own <= 1;
+        // Inside, neither part is above 1, so below these two the product cannot reach the knee.
+        if (own <= Math.Pow(GamutKnee, 1 / (1 - Along))) return light;
+        var (inside, outside) = fits ? (1d, 1 / Math.Pow(GamutKnee, 1 / Along)) : (0d, 1d);
+        if (fits && Holds(outside)) return light;
         for (var i = 0; i < 20; i++)
         {
             var part = (inside + outside) / 2;
             if (Holds(part)) inside = part; else outside = part;
         }
-        var way = Knee(1 / Math.Max(inside, 1e-9), GamutKnee) * inside;
+        var line = 1 / Math.Max(inside, 1e-9);
+        var used = fits ? Math.Pow(own, 1 - Along) * Math.Pow(line, Along) : line;
+        if (used <= GamutKnee) return light;
+        var way = Knee(used, GamutKnee) / used;
         return GradeSpaces.FromOklab(new(middle + way * (lab.L - middle), lab.A * way, lab.B * way));
 
         bool Holds(double part) => part * chroma <= GradeGamut.Limit(middle + part * (lab.L - middle), hue);

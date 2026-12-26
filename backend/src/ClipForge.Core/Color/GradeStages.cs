@@ -42,31 +42,45 @@ public static class GradeStages
         return new(errors[count * 99 / 100], errors[^1]);
     }
 
+    /// <summary>The points a table of this grade needs: 129 with a conversion of the recording in it, 65 without. Near white the screen has almost no colour left, so
+    /// the edge of its gamut turns sharply there, and one step of a table of 65 in Log covers more light than the same step in HLG.</summary>
+    public static int Size(GradeDocument grade) => grade.Layers.Any(layer => Acts(layer) && IsConversion(layer)) ? GradeTable.MaxSize : GradeTable.DefaultSize;
+
     /// <summary>
-    /// The tables of a valid grade, in order. A grade with no imported table is always one. Otherwise it is one only if measuring shows that it fits;
-    /// if not, each imported table is a stage of its own, with the number of points that repeats it. An animated grade is not measured frame by
-    /// frame: there every imported table stays apart, so that the number of stages never changes in the middle of the video.
+    /// The tables of a valid grade, in order, each with its number of points. Normally one. An imported table is a stage of its own unless measuring shows that it
+    /// folds into the others. An animated grade is not measured frame by frame: there every imported table stays apart, so that the number of
+    /// stages never changes in the middle of the video, and so does a conversion that stands still, whose 129 points would be made again on every frame.
     /// </summary>
     /// <param name="find">The imported table of a SHA-256.</param>
     public static IReadOnlyList<GradeStage> Of(GradeDocument grade, Func<string, CubeLut?> find, CancellationToken ct = default)
     {
         var acting = grade.Layers.Where(Acts).ToArray();
-        if (!acting.Any(IsLut) || !Grading.IsAnimated(grade) && Fold(Grading.Compile(Grading.At(grade, 0), CubeLut.Context(find)), ct: ct).Fits)
-            return [new(grade, GradeTable.DefaultSize)];
+        var animated = Grading.IsAnimated(grade);
+        bool Still(GradeLayer layer) => IsConversion(layer) && !Grading.IsAnimated(grade with { Layers = [layer] });
+        var whole = animated ? !acting.Any(IsLut) && !acting.Any(Still)
+            : !acting.Any(IsLut) || Fold(Grading.Compile(grade, CubeLut.Context(find)), Size(grade), ct).Fits;
+        if (whole) return [new(grade, Size(grade))];
 
         var stages = new List<GradeStage>();
         var together = new List<GradeLayer>();
         void Close()
         {
-            if (together.Count > 0) stages.Add(new(grade with { Layers = [.. together] }, GradeTable.DefaultSize));
+            if (together.Count == 0) return;
+            var part = grade with { Layers = [.. together] };
+            stages.Add(new(part, Size(part)));
             together.Clear();
         }
         foreach (var layer in acting)
         {
-            if (!IsLut(layer)) { together.Add(layer); continue; }
-            Close();
-            var lut = find(layer.Options!["table"]) ?? throw new ArgumentException($"Cor, camada {layer.Id}: a LUT não está neste computador. Importe o arquivo de novo.");
-            stages.Add(new(grade with { Layers = [layer] }, lut.ExactSize()));
+            if (IsLut(layer))
+            {
+                Close();
+                var lut = find(layer.Options!["table"]) ?? throw new ArgumentException($"Cor, camada {layer.Id}: a LUT não está neste computador. Importe o arquivo de novo.");
+                stages.Add(new(grade with { Layers = [layer] }, lut.ExactSize()));
+                continue;
+            }
+            together.Add(layer);
+            if (animated && Still(layer)) Close();
         }
         Close();
         return stages;
@@ -74,5 +88,6 @@ public static class GradeStages
 
     /// <summary>The same question as the one of <see cref="Grading.Compile"/>.</summary>
     internal static bool Acts(GradeLayer layer) => layer.Enabled && (layer.Strength != 0 || layer.Keys?.ContainsKey(Grading.Strength) == true);
+    internal static bool IsConversion(GradeLayer layer) => layer.Type is "hdr" or "log";
     internal static bool IsLut(GradeLayer layer) => layer.Type == "lut";
 }

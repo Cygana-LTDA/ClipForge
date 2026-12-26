@@ -17,6 +17,7 @@ public sealed class GradeInputTests
     }
     private static Rgb Grey(double level) => new(level, level, level);
     private static Rgb Light(Rgb coded) => new(Math.Pow(coded.R, 2.4), Math.Pow(coded.G, 2.4), Math.Pow(coded.B, 2.4));
+    private static Rgb Coded(Rgb light) => new(Math.Pow(Math.Max(light.R, 0), 1 / 2.4), Math.Pow(Math.Max(light.G, 0), 1 / 2.4), Math.Pow(Math.Max(light.B, 0), 1 / 2.4));
     private static double Hue(Rgb light) => GradeSpaces.ToOklab(light) is var lab ? Math.Atan2(lab.B, lab.A) * 180 / Math.PI : 0;
 
     [Theory]
@@ -100,6 +101,48 @@ public sealed class GradeInputTests
     }
 
     [Fact]
+    public void AColourTheScreenHasKeepsItsChroma()
+    {
+        for (var hue = 0; hue < 360; hue += 2)
+            for (var light = .05; light < .995; light += .02)
+            {
+                var (sin, cos) = Math.SinCos(hue * Math.PI / 180);
+                var limit = GradeGamut.Limit(light, Math.Atan2(sin, cos));
+                Rgb Fitted(double part) => GradeRendering.Fit(GradeSpaces.FromOklab(new(light, part * limit * cos, part * limit * sin)));
+                double Kept(double part) => GradeSpaces.ToOklab(Fitted(part)) is var after ? Math.Sqrt(after.A * after.A + after.B * after.B) / (part * limit) : 0;
+                Assert.InRange(Kept(.6), .98, 1 + 1e-5);
+                Assert.InRange(Kept(.85), .95, 1 + 1e-5);
+                // Next to black and to white the screen has so little colour that these steps are already less than a level.
+                if (light is < .1 or > .95) continue;
+                // Past the edge it is pressed, not cut: the screen has it, and a different colour in is still a different one out. It may be darker instead of
+                // having more chroma, which is what the moving grey is for.
+                foreach (var (one, two) in new[] { (Fitted(1), Fitted(1.2)), (Fitted(1.2), Fitted(1.6)) })
+                {
+                    Assert.True(Levels(Coded(two), Coded(two).Clip()) < 1, $"{hue} {light}: {Coded(two)}");
+                    Assert.True(Levels(Coded(one), Coded(two)) > .5, $"{hue} {light}: {Coded(one)} {Coded(two)}");
+                }
+            }
+    }
+
+    [Theory]
+    // Light of the scene in BT.709, how bright, and the OKLab chroma measured in FFmpeg 9 with scale intent=perceptual and with libplacebo bt.2446a.
+    [InlineData(1, .02, .02, .265, .171, .172)]
+    [InlineData(1, .35, .02, .265, .120, .118)]
+    [InlineData(.75, .45, .32, .265, .048, .050)]
+    [InlineData(.03, .8, .05, .265, .177, .177)]
+    [InlineData(1, .02, .02, .7, .221, .223)]
+    [InlineData(1, .35, .02, .7, .151, .155)]
+    [InlineData(1.9, 1, .42, .583, .095, .095)]
+    [InlineData(.12, .32, 1, .371, .128, .132)]
+    public void AColourOfASceneIsAsVividAsInTheReferences(double red, double green, double blue, double bright, double scale, double placebo)
+    {
+        var light = GradePrimaries.Bt709.To(GradePrimaries.Bt2020).Times(new Rgb(red, green, blue)).Times(bright);
+        var signal = new Rgb(GradeHdr.HlgSignal(Math.Min(light.R, 1)), GradeHdr.HlgSignal(Math.Min(light.G, 1)), GradeHdr.HlgSignal(Math.Min(light.B, 1)));
+        var shown = GradeSpaces.ToOklab(Light(Grading.Compile(Grade(Layer("hdr", "transfer=hlg")))(signal)));
+        Assert.InRange(Math.Sqrt(shown.A * shown.A + shown.B * shown.B), .9 * Math.Min(scale, placebo), 1.1 * Math.Max(scale, placebo));
+    }
+
+    [Fact]
     public void HighlightsAndShadowsStartWhereAskedAndLeaveTheOtherSideAlone()
     {
         double At(string values, double stops)
@@ -175,9 +218,9 @@ public sealed class GradeInputTests
     }
 
     /// <summary>Colours that a scene has: anything BT.709 can show, from 7 stops under full light to the brightest the recording takes.</summary>
-    private static double Ninetynine(GradeLayer layer, Func<Rgb, Rgb> record, double brightest, int size = 65)
+    private static double Ninetynine(GradeLayer layer, Func<Rgb, Rgb> record, double brightest)
     {
-        var (exact, random) = (Grading.Compile(Grade(layer)), new Random(1));
+        var (exact, random, size) = (Grading.Compile(Grade(layer)), new Random(1), GradeStages.Size(Grade(layer)));
         return Enumerable.Range(0, 5000).Select(_ =>
         {
             var light = brightest * Math.Pow(2, -11 * random.NextDouble());
@@ -219,12 +262,13 @@ public sealed class GradeInputTests
     }
 
     [Theory, MemberData(nameof(Formulas))]
-    public void TheTableOfALogRecordingMissesByOneLevelAtMost(string name)
+    public void TheTableOfALogRecordingMissesByAboutOneLevel(string name)
     {
         var profile = GradeLogProfiles.Find(name)!;
         var camera = GradePrimaries.Bt709.To(profile.Primaries);
-        // These two spend few numbers on each stop of the shadows, and there a very saturated colour misses by more (docs/index.html#cor-entrada).
-        var limit = name switch { "c-log3" => 2.6, "logc4" => 1.8, _ => 1 };
+        // These four spend few numbers on each stop, and a very saturated colour misses by a little more, also with 129 points (docs/index.html#cor-entrada).
+        // With 200,000 colours the others stay at 0.96 or less; the 5,000 of a quick test move that by up to 0.1.
+        var limit = name switch { "c-log3" => 1.7, "logc4" => 1.4, "c-log2" => 1.35, "bmd-film-gen5" => 1.15, _ => 1.05 };
         Assert.InRange(Ninetynine(Layer("log", "profile=" + name), light =>
         {
             var seen = camera.Times(light);
