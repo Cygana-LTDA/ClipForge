@@ -13,6 +13,8 @@ public sealed class CubeLut
 {
     /// <summary>A table of 129 with nine digits a number still fits.</summary>
     public const int MaxBytes = 80 * 1024 * 1024;
+    /// <summary>Some programs write a whole path there. Past this it is not a title, and it would stay in memory with the table.</summary>
+    public const int MaxTitle = 1000;
     /// <summary>The specification allows 256, more than the picture can show and the table can hold.</summary>
     public const int Max3D = GradeTable.MaxSize, Max1D = 65_536;
     /// <summary>The limit of the specification for a number.</summary>
@@ -132,7 +134,8 @@ public sealed class CubeLut
                 switch (word)
                 {
                     case "TITLE":
-                        title = Encoding.UTF8.GetString(rest).Trim('"');
+                        // A letter has up to four bytes: longer than that, not even the text is made.
+                        if (rest.Length > 4 * MaxTitle + 2 || (title = Text(rest).Trim('"')).Length > MaxTitle) throw Wrong(line, $"TITLE tem mais de {MaxTitle} letras. Encurte ou apague essa linha do arquivo");
                         break;
                     case "LUT_1D_SIZE" or "LUT_3D_SIZE":
                         if (size > 0) throw Wrong(line, "o arquivo junta uma tabela 1D e uma 3D, o que este programa não lê");

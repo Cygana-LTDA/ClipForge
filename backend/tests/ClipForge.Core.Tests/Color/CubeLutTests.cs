@@ -127,6 +127,15 @@ public sealed class CubeLutTests
     }
 
     [Fact]
+    public void ATitleHasALimit()
+    {
+        CubeLut Titled(int letters) => Read($"TITLE \"{new string('é', letters)}\"\nLUT_1D_SIZE 2\n0 0 0\n1 1 1\n");
+        Assert.Equal(CubeLut.MaxTitle, Titled(CubeLut.MaxTitle).Title!.Length);
+        foreach (var letters in new[] { CubeLut.MaxTitle + 1, 100_000 })
+            Assert.Contains("LUT, linha 1: TITLE tem mais de 1000 letras", Assert.Throws<ArgumentException>(() => Titled(letters)).Message);
+    }
+
+    [Fact]
     public void AFileTooLargeIsNotRead() =>
         Assert.Contains("MB", Assert.Throws<ArgumentException>(() => CubeLut.Read(new byte[CubeLut.MaxBytes + 1])).Message);
 
