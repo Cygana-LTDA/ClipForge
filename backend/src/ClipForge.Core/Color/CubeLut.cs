@@ -123,7 +123,9 @@ public sealed class CubeLut
             if (text[0] is (>= (byte)'A' and <= (byte)'Z') or (>= (byte)'a' and <= (byte)'z') or (byte)'_' && !IsWordNumber(text))
             {
                 var space = text.IndexOfAny((byte)' ', (byte)'\t');
-                var word = Text(space < 0 ? text : text[..space]);
+                // Cut before it is a text: it goes into the messages, and a line without spaces may have the size of the file.
+                var written = space < 0 ? text : text[..space];
+                var word = Short(written);
                 var rest = space < 0 ? default : text[(space + 1)..].Trim(" \t"u8);
                 if (filled > 0) throw Wrong(line, $"{word} aparece depois do começo da tabela");
                 if (!seen.Add(word)) throw Wrong(line, $"{word} aparece duas vezes");
@@ -153,7 +155,7 @@ public sealed class CubeLut
                         if (Numbers(rest, numbers, line) != 2) throw Wrong(line, $"{word} precisa de dois números");
                         domain = (new(numbers[0], numbers[0], numbers[0]), new(numbers[1], numbers[1], numbers[1]));
                         break;
-                    default: throw Wrong(line, $"palavra desconhecida ({(word.Length > 40 ? word[..40] + "…" : word)})");
+                    default: throw Wrong(line, $"palavra desconhecida ({word})");
                 }
                 continue;
             }
@@ -190,13 +192,14 @@ public sealed class CubeLut
             if (count == numbers.Length) return count + 1;
             // Never by the language of the machine: in Portuguese a point separates thousands.
             if (!double.TryParse(one, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent, CultureInfo.InvariantCulture, out var number))
-                throw Wrong(line, $"não é um número: {(one.Length > 40 ? Text(one[..40]) + "…" : Text(one))}");
-            if (!double.IsFinite(number) || Math.Abs(number) > Largest) throw Wrong(line, $"número sem valor ou grande demais ({(one.Length > 40 ? Text(one[..40]) + "…" : Text(one))})");
+                throw Wrong(line, $"não é um número: {Short(one)}");
+            if (!double.IsFinite(number) || Math.Abs(number) > Largest) throw Wrong(line, $"número sem valor ou grande demais ({Short(one)})");
             numbers[count++] = number;
         }
         return count;
     }
 
     private static string Text(ReadOnlySpan<byte> bytes) => Encoding.UTF8.GetString(bytes);
+    private static string Short(ReadOnlySpan<byte> bytes) => bytes.Length > 40 ? Text(bytes[..40]) + "…" : Text(bytes);
     private static ArgumentException Wrong(int line, string reason) => new($"LUT, linha {line}: {reason}.");
 }

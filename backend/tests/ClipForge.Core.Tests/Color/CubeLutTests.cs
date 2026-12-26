@@ -115,6 +115,17 @@ public sealed class CubeLutTests
         Assert.Contains(why, message);
     }
 
+    [Theory]
+    [InlineData("LUT_1D_SIZE 2\n0 0 0\n", "depois do começo")]
+    [InlineData("LUT_1D_SIZE 2\n", "desconhecida")]
+    [InlineData("LUT_1D_SIZE 2\n0 0 9", "não é um número")]
+    public void AMessageNeverCarriesALineOfTheFile(string start, string why)
+    {
+        var message = Assert.Throws<ArgumentException>(() => Read(start + new string('x', 100_000) + "\n")).Message;
+        Assert.Contains(why, message);
+        Assert.InRange(message.Length, 1, 200);
+    }
+
     [Fact]
     public void AFileTooLargeIsNotRead() =>
         Assert.Contains("MB", Assert.Throws<ArgumentException>(() => CubeLut.Read(new byte[CubeLut.MaxBytes + 1])).Message);
