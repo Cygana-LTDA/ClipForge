@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.26.1 — fila e testes (25/12/2026).** `references/fila-da-maquina.md`: as três faixas de teste, a memória que cada trabalho reserva pelo que os últimos usaram e as suítes que abrem vagas durante a rodada.
+
 - **1.26.0 — os quatro pontos que ainda eram fixos (25/12/2026).** Sem escolha, tudo sai igual.
   - **Efeito de arquivo.** `sfx` com `"type": "file"` toca uma gravação da pasta do vídeo ou um som da biblioteca, com dono e licença ([edit-json-extras.md](references/edit-json-extras.md#efeito-de-arquivo-sfx-com-type-file)).
   - **Trilha gerada.** `--scale` aceita qualquer lista de semitons, `--chords` qualquer número de acordes, por grau ou nota por nota, e o andamento vai até 400 BPM; fora de 50 a 200, aviso. `cadence` e `final` no `clima.json` ([trilha.md](references/trilha.md)).

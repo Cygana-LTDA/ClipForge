@@ -21,8 +21,8 @@ alterada passa pela prova: dois pedidos bem diferentes, a agentes sem contexto, 
 
 Entre parênteses, a data e o resultado do que já se conferiu; linha sem data nunca foi conferida. O que passou por inteiro sai.
 
-- Memória dos renders narrativo, de revisão e de remix e do Whisper `medium`, com um trabalho real da API
-  (`scheduler.py --measure`), que pode subir a RAM declarada (18/12: medidos com mídia e fala sintéticas).
+- Memória dos renders narrativo, de revisão e de remix e do Whisper `medium`, com um trabalho real da API (18/12: medidos com mídia e
+  fala sintéticas). Desde 25/12 cada trabalho se mede sozinho: basta usar e olhar o `job-memory.json` do agendador e os avisos no log.
 - O limite de 15 min do `--measure` numa medição real; o teto de RAM com Blender na árvore; Ctrl+C do `run_tests.py` num
   console de verdade (22/12: passou no `whisper_lock.py` e no `build.py`).
 - Desligar a máquina com trava e fila ocupadas (22/12: passou com processos falsos); dois benchmarks disputando a mesma trava

@@ -192,7 +192,8 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
     conferir o plano do anúncio sem gerar vídeo ficaram de fora.
 117. **Conferir se a fila de testes ficou mais rápida no dia a dia.** Pedido do usuário, em 24/12/2026, para não esquecer. A partir de
     26/12, com um ou dois dias de uso, comparar a espera e dizer a ele o resultado, bom ou ruim. As melhorias são de 24/12: a
-    segunda rodada entra quando cabe, entregas à espera rodam juntas e o `--changed` pede a memória que usou da última vez. Antes: 109 s
+    segunda rodada entra quando cabe, entregas à espera rodam juntas e o `--changed` pede a memória que já usou. Em 25/12 entraram mais: suítes
+    em partes, reserva de memória que aprende com o uso e a música do pixel art mais rápida. O número de 26/12 mede tudo junto. Antes: 109 s
     de espera média por rodada na máquina (9:35 a 15:35). Logo depois da primeira melhoria subiu para 157 s, num período curto e com os
     ensaios do agente no meio, então não serve de conclusão. Registros: `~/.cache/clipforge/run-tests/rodadas.jsonl` (espera
     total de cada rodada) e `%LOCALAPPDATA%\ClipForge\scheduler\history.jsonl` (só a da máquina). Se não melhorou, começar pela
@@ -204,9 +205,8 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
     mas a memória que ele usa nunca foi registrada. Conferir na próxima vez que alguém o rodar, sem rodar só para isso.
 161. **Reserva de memória que se ajusta sozinha: o que falta.** Pedido do usuário em 25/12/2026. Os scripts, as suítes de teste e a API já
     medem o que usam, reservam pelos últimos 5 picos e avisam quando passam (`docs/index.html#reserva-de-memoria`). Faltam:
-    - medir, com a máquina parada, as linhas provisórias de `pixelstudio`, `scripts` e `scene3d` em `job-resources.json`: o
-      limite de 1,5 vez parte delas. A de `animation-integration` também: em 25/12, com o lint em quatro navegadores, ela usou
-      5.116 MiB e reservava 4.160;
+    - medir, com a máquina parada, a linha de `animation-integration`: em 25/12, com o lint em quatro navegadores, ela usou
+      5.116 MiB e reservava 4.160. E a `api` com quatro vagas, que nunca couberam: a linha dela é uma conta a partir de três;
     - conferir a medida em trabalhos de verdade: um render e uma narração pela API, uma transcrição, um Blender e um anúncio. Os testes
       medem processos reais, mas pequenos. A linha `whisper-api` (1.050 MiB) já foi passada uma vez, com 1.596;
     - separar os renders da API em `queue_waits.py`: o histórico não leva o rótulo, então corte, carrossel, narrativa e música de anúncio

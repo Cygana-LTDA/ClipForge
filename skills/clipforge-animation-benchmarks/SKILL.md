@@ -2,7 +2,7 @@
 name: clipforge-animation-benchmarks
 description: Mede no desktop de render as escolhas do motor de animação (GPU do Chrome, captura, formato de quadro, workers, codificador AMF) e da voz. Use só para refazer as medições depois de trocar driver, Chrome, máquina ou modelo; não renderiza peças nem muda código de produto.
 metadata:
-  version: "0.1.10"
+  version: "0.1.11"
 ---
 
 # Benchmarks do motor de animação (F0)

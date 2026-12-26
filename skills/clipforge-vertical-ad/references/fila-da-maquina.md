@@ -90,17 +90,20 @@ Vale para qualquer agente, em qualquer Skill.
   baixa pacotes e só roda com o OK do usuário. Não crie junção de `node_modules`: uma limpeza
   recursiva a segue até a checkout principal.
 - **Testes.** `python scripts/run_tests.py <suíte> [-- arquivo]`: abaixo do normal e com teto de
-  RAM (`--list`, `--status`). Há duas faixas na máquina, com um pedido por vez em cada: a rápida, para
-  o que não renderiza e deve acabar em até 2 min, e a geral. Uma rodada focada não espera um
+  RAM (`--list`, `--status`). Há três faixas na máquina, com um pedido por vez em cada: a leve, para o
+  teste focado de até 1 min e pouca memória; a rápida, para o que não renderiza e deve acabar em até 2 min; e a geral. Uma rodada focada não espera um
   `--changed` ou um `--full`: rode só o arquivo que está mexendo. Antes da fila ele diz o tempo previsto, somado
-  dos testes pedidos; «palpite» quer dizer que algum deles nunca rodou aqui, e o pedido não passa à frente. Ao terminar uma mudança,
-  (erro de compilação do C# aparece em segundos, antes da fila),
+  dos testes pedidos; «palpite» quer dizer que algum deles nunca rodou aqui, e o pedido não passa à frente. Erro de compilação do C# aparece em segundos, antes da fila. Ao terminar uma mudança,
   `--changed <caminhos seus>` roda as suítes do que você mexeu (no anúncio, só o assunto e quem o
   importa), sem os testes de render (a marca
   `render` vai no arquivo que usa FFmpeg, navegador ou Blender e leva mais de 10 s sozinho);
   `--full` é de quem coordena. Pytest ou `dotnet test` chamados direto ficam fora da fila.
-  Cada execução também toma a vaga `test-suite` do agendador, com os picos medidos da suíte: uma
-  suíte pequena roda ao lado de um render; ponta a ponta (E2E) toma a máquina inteira.
+  Cada execução também toma a vaga `test-suite` do agendador, com a memória que aquele mesmo pedido já usou aqui: uma
+  suíte pequena roda ao lado de um render; ponta a ponta (E2E) toma a máquina inteira. As suítes longas rodam em partes e
+  abrem mais vagas durante a rodada, quando a memória deixa (`docs/index.html#suites-em-partes`).
+- **Memória que cada trabalho reserva.** Vem do que os últimos do mesmo tipo usaram, nos scripts e na API; a linha da tabela é só o
+  ponto de partida (`docs/index.html#reserva-de-memoria`). O aviso «usou X MiB e tinha reservado Y» não para nada: a próxima
+  reserva já sobe. Se ele pedir revisão da linha, conte a quem coordena.
 - **Acentos.** O `--status` do `scheduler.py`, do `render_lock.py` e do `whisper_lock.py` sai em
   UTF-8. Para os outros scripts num pipe ou no Git Bash, defina `PYTHONUTF8=1`
   (`export PYTHONUTF8=1` ou `$env:PYTHONUTF8 = '1'`).
@@ -148,7 +151,7 @@ Vale para qualquer agente, em qualquer Skill.
 
 ### Bloco para o pedido de cada agente
 
-Quem coordena cola isto no pedido de cada frente e troca `<frente>`:
+Para implementar planos no código, o pedido completo está na Skill `clipforge-plan-orchestrator`. Num lote de vídeos, quem coordena cola isto no pedido de cada frente e troca `<frente>`:
 
 ```text
 - Temporário só em %USERPROFILE%\.cache\clipforge\<trabalho>\<frente>\, uma pasta por frente.
