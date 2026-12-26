@@ -8,7 +8,7 @@ import { SegmentVoiceFields, TrackVoiceFields } from './SequenceVoiceFields'
 import { currentMix, soundTrackOf, voiceChoice } from './sequenceVoice'
 import { currentFinish, videoClock } from './sequenceFinishForm'
 import type { CurrentFinish, FinishOperation } from './sequenceFinishForm'
-import { oldColors } from './sequenceColor'
+import { oldColors } from './color/sequenceColor'
 import { useSequenceScreen } from './useSequenceScreen'
 import type { AssemblyEntry, FinishCapabilities, FinishKeys, FinishParameter, FinishType,
   Operation, Segment, SequenceDocument, TextFinish, TrackMix, VideoFinish } from './sequenceAssembly'

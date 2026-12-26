@@ -1,6 +1,6 @@
-import { keysOf } from './sequenceColor.ts'
+import { keysOf } from './color/sequenceColor.ts'
 import type { FinishKeys, FinishType, Operation, SequenceDocument, TextFinish, TimedTitle, VideoFinish } from './sequenceAssembly'
-import type { Grade } from './sequenceColor'
+import type { Grade } from './color/sequenceColor'
 import type { SourceFraming } from './sequenceFraming'
 import type { WordHighlight } from './sequenceWordBox'
 import type { AudioFinish, VoiceFinish } from './sequenceVoice'

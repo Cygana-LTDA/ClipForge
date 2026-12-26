@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import DragHandle from './DragHandle'
+import DragHandle from '../DragHandle'
 import { ColorNumber } from './ColorControl'
 import { curveChoices, setCurve, written } from './sequenceColor'
 import type { ColorCurveSpec, ColorLayer, ColorPoint } from './sequenceColor'

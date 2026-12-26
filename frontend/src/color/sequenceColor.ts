@@ -1,8 +1,8 @@
-import type { AssemblyEntry, FinishKey, FinishKeys, FinishParameter, Operation, SequenceDocument, VideoFinish } from './sequenceAssembly'
-import { currentFinish } from './sequenceFinishForm.ts'
+import type { AssemblyEntry, FinishKey, FinishKeys, FinishParameter, Operation, SequenceDocument, VideoFinish } from '../sequenceAssembly'
+import { currentFinish } from '../sequenceFinishForm.ts'
 import { plainMask, shiftMask, withoutGaps } from './sequenceColorMask.ts'
 import type { ColorMask, MaskCapabilities } from './sequenceColorMask'
-import { progress } from './sequenceFraming.ts'
+import { progress } from '../sequenceFraming.ts'
 
 /**
  * The document `clipforge.grade` as the screen edits it (docs/index.html#cor-tela). Names, limits and defaults come from the

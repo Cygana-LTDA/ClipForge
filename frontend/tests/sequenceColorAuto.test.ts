@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { acceptable, adopt, autoBody, basisOf, between, confidenceText, differenceText, foundOn, holds, matchBody, measureRefusal, moved, pairName, skinBody, wasChanged, withOthers } from '../src/sequenceColorAuto.ts'
-import type { ColorProposal } from '../src/sequenceColorAuto.ts'
-import { awayConversion, awayOf } from '../src/sequenceColorAway.ts'
-import type { ColorCapabilities, ColorLayer, Grade } from '../src/sequenceColor.ts'
+import { acceptable, adopt, autoBody, basisOf, between, confidenceText, differenceText, foundOn, holds, matchBody, measureRefusal, moved, pairName, skinBody, wasChanged, withOthers } from '../src/color/sequenceColorAuto.ts'
+import type { ColorProposal } from '../src/color/sequenceColorAuto.ts'
+import { awayConversion, awayOf } from '../src/color/sequenceColorAway.ts'
+import type { ColorCapabilities, ColorLayer, Grade } from '../src/color/sequenceColor.ts'
 import type { Operation, RevisionInfo, SequenceDocument } from '../src/sequenceAssembly.ts'
 
 const grade = (...layers: ColorLayer[]): Grade => ({ version: 1, mathVersion: 1, layers })

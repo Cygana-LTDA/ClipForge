@@ -1,7 +1,7 @@
 import type { FrameFormatName } from './frameFormats'
 import type { WordHighlight } from './sequenceWordBox'
 import type { FramingCapabilities } from './SequenceFramingFields'
-import type { ColorCapabilities, Grade } from './sequenceColor'
+import type { ColorCapabilities, Grade } from './color/sequenceColor'
 import type { FadeOperation } from './sequenceFade'
 import type { SourceFraming } from './sequenceFraming'
 import type { PictureFit } from './sequenceFormat'

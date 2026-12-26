@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { readExportEstimate } from './sequenceColorApi'
+import { readExportEstimate } from './color/sequenceColorApi'
 
 const megabytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1e6))} MB`
 const time = (seconds: number) => (seconds < 90 ? `${Math.max(1, Math.round(seconds))} segundos` : `${Math.round(seconds / 60)} minutos`)

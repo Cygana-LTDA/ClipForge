@@ -43,7 +43,7 @@ test('the picture in the browser has the colours of FFmpeg, with one table and w
     { cwd: folder, input: picture })
     const expected = { one: ffmpeg(['wild']), two: ffmpeg(['mild', 'wild']), first: ffmpeg(['mild']) }
 
-    const module = stripTypeScriptTypes(readFileSync(new URL('../src/sequenceColorStage.ts', import.meta.url), 'utf8'))
+    const module = stripTypeScriptTypes(readFileSync(new URL('../src/color/sequenceColorStage.ts', import.meta.url), 'utf8'))
     const text = (bytes: Uint8Array) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64')
     writeFileSync(join(folder, 'page.html'), `<!doctype html><pre id="answer"></pre><script type="module">${module}
       const bytes = value => Uint8Array.from(atob(value), letter => letter.charCodeAt(0))

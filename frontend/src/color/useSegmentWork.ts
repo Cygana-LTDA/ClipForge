@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { request } from './projectMedia'
-import type { Project } from './projectMedia'
+import { request } from '../projectMedia'
+import type { Project } from '../projectMedia'
 import { reasonOf } from './sequenceColorApi'
 import { personTime } from './sequenceColorMask'
 import { inWords } from './sequenceColorWords'
-import { jsonPost, reviewIsActive, reviewStatusText } from './sequenceReviewApi'
-import type { ReviewJob } from './sequenceReviewApi'
+import { jsonPost, reviewIsActive, reviewStatusText } from '../sequenceReviewApi'
+import type { ReviewJob } from '../sequenceReviewApi'
 
 export type WorkMode = 'mask-follow' | 'person-mask'
 export type WorkSpan = { trackId: string; itemId: string; startFrame: number; endFrame: number; reframeRegion?: { x: number; y: number; width: number; height: number } }

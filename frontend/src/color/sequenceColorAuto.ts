@@ -1,4 +1,4 @@
-import type { Operation, SequenceDocument } from './sequenceAssembly'
+import type { Operation, SequenceDocument } from '../sequenceAssembly'
 import { clamp, gradeText, isTouched, layerTitle } from './sequenceColor.ts'
 import type { ColorLayer, Grade } from './sequenceColor'
 import type { MaskPart } from './sequenceColorMask'

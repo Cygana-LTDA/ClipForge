@@ -1,4 +1,4 @@
-import type { FinishKey, FinishKeys, FinishParameter, SequenceDocument } from './sequenceAssembly'
+import type { FinishKey, FinishKeys, FinishParameter, SequenceDocument } from '../sequenceAssembly'
 import { clamp, layerId, setValue, tidy, toggleMoving, valueAt } from './sequenceColor.ts'
 import type { ColorLayer, Grade } from './sequenceColor'
 

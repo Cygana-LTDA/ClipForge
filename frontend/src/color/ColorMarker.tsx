@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import DragHandle from './DragHandle'
+import DragHandle from '../DragHandle'
 import { fetchPicture, reasonOf } from './sequenceColorApi'
 import { between, holds, moved, pairName, subjectNames } from './sequenceColorAuto'
 import type { Region, Subject } from './sequenceColorAuto'
