@@ -214,9 +214,14 @@ public sealed class CubeLutTests
     /// <summary>How far the tables of a grade, one after the other as the render applies them, are from its colours.</summary>
     private static double Apart(GradeDocument grade, Func<string, CubeLut?> find, int count, double clock = 0)
     {
-        var context = CubeLut.Context(find);
         var stages = GradeStages.Of(grade, find);
         Assert.Equal(count, stages.Count);
+        return Apart(grade, find, stages, clock);
+    }
+
+    private static double Apart(GradeDocument grade, Func<string, CubeLut?> find, IReadOnlyList<GradeStage> stages, double clock = 0)
+    {
+        var context = CubeLut.Context(find);
         var tables = stages.Select(stage => GradeTable.Bake(Grading.At(stage.Part, clock), stage.Size, context)).ToArray();
         var exact = Grading.Compile(Grading.At(grade, clock), context);
         return Cube(5).Max(colour => Levels(exact(colour).Clip(), tables.Aggregate(colour, (now, table) => table.Sample(now).Clip()).Clip()));
@@ -242,19 +247,25 @@ public sealed class CubeLutTests
     }
 
     [Theory]
-    [InlineData("multiply", 1, 2)]
-    [InlineData("color", 1, 3)]
-    [InlineData("normal", .8, .01)]
-    [InlineData("luminosity", 1, 3)]
-    public void AFileAloneInItsStageMixesAsInsideTheList(string blend, double strength, double most)
+    [InlineData("multiply", 1, 2, false)]
+    [InlineData("multiply", 1, 2.5, true)]
+    [InlineData("color", 1, 3, false)]
+    [InlineData("color", 1, 3.5, true)]
+    [InlineData("normal", .8, .01, false)]
+    [InlineData("normal", .8, .51, true)]
+    [InlineData("luminosity", 1, 3, false)]
+    [InlineData("luminosity", 1, 3.5, true)]
+    public void AFileAloneInItsStageMixesAsInsideTheList(string blend, double strength, double most, bool followed)
     {
         var hard = Made(25, Hard);
         var adjust = new GradeLayer("a", "adjust", Values: new Dictionary<string, double> { ["contrast"] = 1.05 });
         var alone = Lut(hard) with { Blend = blend, Strength = strength };
-        var stages = GradeStages.Of(Grade(alone, adjust), _ => hard);
-        Assert.Equal(blend == "normal", stages[0].Size == 25);
-        Assert.InRange(Apart(Grade(alone), _ => hard, 1), 0, most);
-        Assert.InRange(Apart(Grade(alone, adjust), _ => hard, 2), 0, most + .5);
+        var grade = followed ? Grade(alone, adjust) : Grade(alone);
+        // Finding the stages is most of the time of this test, so it is done once.
+        var stages = GradeStages.Of(grade, _ => hard);
+        Assert.Equal(followed ? 2 : 1, stages.Count);
+        if (followed) Assert.Equal(blend == "normal", stages[0].Size == 25);
+        Assert.InRange(Apart(grade, _ => hard, stages), 0, most);
     }
 
     [Fact]
