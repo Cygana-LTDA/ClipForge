@@ -124,6 +124,28 @@ public sealed partial class SequenceReviewTests
         }
     }
 
+    /// <summary>The panel shows the original of a video that lost its imported table: it is there that the layer is taken away or changed.</summary>
+    [Fact]
+    [Trait("Category", "Render")]
+    public async Task TheOriginalIsShownWhenTheTableOfTheVideoIsNotHere()
+    {
+        var (_, _, document, _, reviews, _, _) = await GradedAsync(Exposure(.5));
+        var segment = document.Assembly!.Segments[0];
+        var absent = Table(new string('b', 64));
+        var lost = document with { Assembly = document.Assembly with { Grade = absent, Segments = [segment with { VideoFinish = segment.VideoFinish! with { Settings = segment.VideoFinish.Settings with { Grade = absent } } }] } };
+        Near(Plain, await FrameAsync(null));
+        Near(Expected(Exposure(-1), 5), await FrameAsync(Exposure(-1)));
+        // The table that is asked for is still refused by name.
+        await Assert.ThrowsAsync<SequenceMediaException>(() => FrameAsync(absent));
+
+        async Task<byte[]> FrameAsync(GradeDocument? grade)
+        {
+            var path = Path.Combine(_root, $"{Guid.NewGuid():N}.png");
+            await File.WriteAllBytesAsync(path, await reviews.ColorFrameAsync(lost, segment.Input.Id, 5, grade, null, default));
+            return await PixelBytesAsync(path, null);
+        }
+    }
+
     /// <summary>An HLG recording of ten bits, asked for as an agent does: read, converted with the layer of the answer, seen and exported.</summary>
     [Fact]
     [Trait("Category", "Render")]

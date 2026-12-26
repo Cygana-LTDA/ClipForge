@@ -161,11 +161,17 @@ public sealed partial class SequenceReviewService
         if (clock < 0) throw new ArgumentException("clock: informe o quadro do relógio da animação, a partir de 0.");
         var now = clock ?? frame - segment.StartFrame + (document.Assembly?.Segments.SingleOrDefault(entry => entry.Input.Id == segmentId)?.VideoFinish?.Offset ?? 0);
         SequenceColorLook[] looks = [await LookAsync(grade, now, ct), await LookAsync(whole, frame, ct)];
-        // Only the original is read, so nothing else of the composition is opened or checked.
-        return await ImageAsync(document with { Broll = null, Graphics = null }, (plan, source, work, token) =>
+        // Only the original is read, so nothing else of the composition is opened or checked: a saved colour whose imported table is not here has to be seen to be changed.
+        return await ImageAsync(document with { Broll = null, Graphics = null, Assembly = Uncoloured(document.Assembly) }, (plan, source, work, token) =>
             renderer.ColorFrameAsync(plan, new("frame", frame, frame + 1, [frame], track, item.Id, null), looks, source, work, token),
             "Não foi possível ler este quadro do trecho.", ct);
     }
+
+    private static SequenceAssembly? Uncoloured(SequenceAssembly? assembly) => assembly is null ? null : assembly with
+    {
+        Grade = null,
+        Segments = [.. assembly.Segments.Select(segment => segment.VideoFinish is { } finish ? segment with { VideoFinish = finish with { Settings = finish.Settings with { Grade = null } } } : segment)]
+    };
 
     /// <summary>The same frame as the finished video has it, with everything over it: the only image that shows the grain, which belongs to the screen and not to the recording.
     /// It is drawn by the graph of the export.</summary>
