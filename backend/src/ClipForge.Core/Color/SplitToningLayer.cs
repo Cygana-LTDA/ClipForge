@@ -10,9 +10,9 @@ internal sealed class SplitToningLayer : GradeLayerType
 
     public override IReadOnlyDictionary<string, FinishParameter> Parameters { get; } = SequenceFinishing.Parameters(new()
     {
-        ["shadowHue"] = new(260, 0, 360, "deg"), ["shadowAmount"] = new(30, 0, 100, "percent"),
-        ["highlightHue"] = new(70, 0, 360, "deg"), ["highlightAmount"] = new(35, 0, 100, "percent"),
-        ["balance"] = new(0, -100, 100, "percent"), ["blending"] = new(50, 0, 100, "percent")
+        ["shadowHue"] = new(260, 0, 360, "deg"), ["shadowAmount"] = new(20, 0, 100, "percent"),
+        ["highlightHue"] = new(70, 0, 360, "deg"), ["highlightAmount"] = new(20, 0, 100, "percent"),
+        ["balance"] = new(0, -100, 100, "percent"), ["blending"] = new(100, 0, 100, "percent")
     });
 
     public override GradePixel? Compile(GradeLayer layer, GradeContext context)

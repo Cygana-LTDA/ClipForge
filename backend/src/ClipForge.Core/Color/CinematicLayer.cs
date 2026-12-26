@@ -19,10 +19,10 @@ internal sealed class CinematicLayer : GradeLayerType
 
     public override IReadOnlyDictionary<string, FinishParameter> Parameters { get; } = SequenceFinishing.Parameters(new()
     {
-        ["contrast"] = new(35, 0, 100, "percent"), ["shoulder"] = new(40, 0, 100, "percent"),
-        ["shadowHue"] = new(245, 0, 360, "deg"), ["shadowAmount"] = new(20, 0, 100, "percent"),
-        ["highlightHue"] = new(75, 0, 360, "deg"), ["highlightAmount"] = new(20, 0, 100, "percent"),
-        ["endsDesaturation"] = new(40, 0, 100, "percent")
+        ["contrast"] = new(25, 0, 100, "percent"), ["shoulder"] = new(40, 0, 100, "percent"),
+        ["shadowHue"] = new(245, 0, 360, "deg"), ["shadowAmount"] = new(10, 0, 100, "percent"),
+        ["highlightHue"] = new(75, 0, 360, "deg"), ["highlightAmount"] = new(15, 0, 100, "percent"),
+        ["endsDesaturation"] = new(20, 0, 100, "percent")
     });
 
     public override GradePixel? Compile(GradeLayer layer, GradeContext context)

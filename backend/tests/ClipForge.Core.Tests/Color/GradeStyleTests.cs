@@ -91,7 +91,7 @@ public sealed class GradeStyleTests
         var pixel = Style("split-toning", ("shadowHue", 230), ("shadowAmount", 100), ("highlightHue", 70), ("highlightAmount", 100));
         foreach (var kept in new[] { black, middle, white }) Same(kept, pixel(kept));
         // At half force: at 100 the darkest blues reach the end of the screen, and coming back turns them a little.
-        var half = Style("split-toning", ("shadowHue", 230), ("shadowAmount", 50), ("highlightHue", 70), ("highlightAmount", 50));
+        var half = Style("split-toning", ("shadowHue", 230), ("shadowAmount", 50), ("highlightHue", 70), ("highlightAmount", 50), ("blending", 50));
         var (dark, bright) = (half(Grey(.25)), half(Grey(.75)));
         Assert.Equal(230, Hue(dark), .5);
         Assert.Equal(70, Hue(bright), .5);
@@ -145,6 +145,24 @@ public sealed class GradeStyleTests
         // Another centre protects another colour.
         var foliage = Colour(.6, .055, 90);
         Same(foliage, Style("adjust", ("vibrance", 100), ("skinProtection", 100), ("skinHue", 90))(foliage));
+    }
+
+    /// <summary>The starting point of a style that is not meant to recolour people leaves skin, light or dark, looking like skin.</summary>
+    [Theory]
+    [InlineData("film-emulation", 1.15, 5)]
+    [InlineData("cinematic", 1.15, 9)]
+    [InlineData("split-toning", 1.2, 8)]
+    [InlineData("teal-orange", 1.15, 8)]
+    public void AtTheDefaultsSkinStaysSkin(string name, double mostChroma, double mostTurn)
+    {
+        var pixel = Style(name);
+        foreach (var (light, chroma, hue) in new[] { (.4, .046, 41d), (.43, .07, 48), (.57, .06, 42), (.57, .1, 48), (.73, .07, 28), (.8, .05, 55) })
+        {
+            var made = pixel(Colour(light, chroma, hue));
+            Assert.InRange(Chroma(made) / chroma, .8, mostChroma);
+            Assert.InRange(Hue(made) - hue, -mostTurn, mostTurn);
+            Assert.True(Lab(made).L > light - .04);
+        }
     }
 
     [Fact]

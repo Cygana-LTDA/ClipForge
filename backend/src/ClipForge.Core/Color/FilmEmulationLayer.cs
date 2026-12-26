@@ -25,8 +25,8 @@ internal sealed class FilmEmulationLayer : GradeLayerType
 
     public override IReadOnlyDictionary<string, FinishParameter> Parameters { get; } = SequenceFinishing.Parameters(new()
     {
-        ["exposure"] = new(0, -2, 2, "stops"), ["contrast"] = new(50, 0, 100, "percent"),
-        ["crossover"] = new(40, -100, 100, "percent"), ["density"] = new(30, 0, 100, "percent")
+        ["exposure"] = new(0, -2, 2, "stops"), ["contrast"] = new(20, 0, 100, "percent"),
+        ["crossover"] = new(25, -100, 100, "percent"), ["density"] = new(5, 0, 100, "percent")
     });
 
     public override GradePixel? Compile(GradeLayer layer, GradeContext context)
