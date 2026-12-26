@@ -136,10 +136,12 @@ public sealed partial class SequenceGradeRenderTests
         foreach (var frame in Grading.IsAnimated(grade) ? new[] { 0, 2, 4 } : [1])
             Assert.InRange(Off(video, frame, patch => GradeSteps.Compile(Grading.At(grade, frame), part => part.Type == GradeMasks.Person == OnPerson(patch) && part.Type == GradeMasks.Person ? 1
                 : part.Type != GradeMasks.Person && OnWindow(patch) ? 1 : 0)(Clip(Read(Patch(plain, frame, patch), Hd)))), 0, 2);
-        // The same request gives the same bytes, and a piece that opens in the middle gives the same frames.
-        Same(video, await DrawAsync(document, frames));
+        // The same request gives the same bytes, and a piece that opens in the middle gives the same frames. FFmpeg spends most of a drawing reading the tables,
+        // on one processor, so the two are drawn together.
         var (half, end) = (frames / 2, frames / 2 * 2);
-        Same(video[(half * Frame)..(end * Frame)], await DrawAsync(document, end, from: half));
+        var again = await Task.WhenAll(DrawAsync(document, frames), DrawAsync(document, end, from: half));
+        Same(video, again[0]);
+        Same(video[(half * Frame)..(end * Frame)], again[1]);
     }
 
     /// <summary>Hard edges of colour, which the way to RGB and back changes by tens of levels.</summary>
