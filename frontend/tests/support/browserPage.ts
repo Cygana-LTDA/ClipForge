@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -106,7 +107,8 @@ export async function openPage(entry: string, { width = 1366, height = 768 } = {
       socket.close()
       child.kill()
       await gone
-      rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+      // The helpers of the browser let go of the profile a moment later. `rmSync` of Node 26 gives up at the first refusal on Windows, whatever the retries.
+      await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
     },
   }
 }
