@@ -131,6 +131,7 @@ public sealed partial class SequenceReviewRenderer
         var offset = plan.Document.Assembly?.Segments.SingleOrDefault(entry => entry.Input.Id == segment.Id)?.VideoFinish?.Offset ?? 0;
         var part = MaskFollow.Plan("rosto", SequenceReframing.Observations(samples, spec.StartFrame, manual: false), spec.EndFrame - spec.StartFrame, offset + spec.StartFrame - segment.StartFrame);
         if (part is not null) return Report(part, null, null);
+        if (samples.Count(sample => SequenceReframing.Sees(sample)) * 3 >= samples.Count) return Report(null, "too-many-losses", "O rosto some e volta vezes demais para uma janela só. Divida o trecho e siga o rosto em cada parte.");
         return samples.Count(sample => sample.Gap == "multiple-candidates") * 2 > samples.Count
             ? Report(null, "more-than-one", "Há mais de um rosto. Marque o rosto a seguir no primeiro quadro (reframeRegion).")
             : Report(null, "no-face", "O rosto aparece em menos de um terço do trecho. Desenhe a janela à mão, ou marque o rosto no primeiro quadro (reframeRegion).");

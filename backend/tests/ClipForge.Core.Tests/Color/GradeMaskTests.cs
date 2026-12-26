@@ -398,6 +398,15 @@ public sealed class GradeMaskTests
         Assert.Null(MaskFollow.Plan("rosto", [Seen(0, .5), new(8, 0, 0, 0, 0, "no-face"), Seen(16, .5)], 17)!.Unseen);
     }
 
+    /// <summary>Two minutes of a face that is lost and found somewhere else twice a second: more stretches than one window has keys for.</summary>
+    [Fact]
+    public async Task AFaceThatComesAndGoesTooManyTimesIsNotFollowed()
+    {
+        var observations = Enumerable.Range(0, 1200).Select(index => index % 5 == 4 ? new FollowObservation(index * 3, 0, 0, 0, 0, "subject-lost")
+            : new FollowObservation(index * 3, index / 5 % 2 * .5 + .1, .3, index / 5 % 2 * .5 + .2, .5)).ToArray();
+        Assert.Null(await Task.Run(() => MaskFollow.Plan("rosto", observations, 3600)).WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
     [Theory]
     [InlineData(.93, .80, .72)]
     [InlineData(.78, .58, .48)]
