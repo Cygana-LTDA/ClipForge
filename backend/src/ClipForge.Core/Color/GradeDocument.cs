@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using ClipForge.Core.Editing;
 
@@ -22,7 +21,7 @@ public sealed record GradeDocument([property: JsonRequired] int Version, [proper
 /// <param name="Strength">From 0, the picture as it arrived, to 1.</param>
 /// <param name="Keys">Animated controls, by the name they have in <paramref name="Values"/>, and <c>strength</c>. Same keys, curves and clock as the
 /// ones of the picture (<see cref="VideoFinish"/>). A control is either still or animated, never written in both places.</param>
-/// <param name="Mask">Reserved: declared so that it is refused in Portuguese until something draws it. There is no <c>stage</c>: where a layer acts belongs to its type (<see cref="GradeLayerType.First"/>), and a
+/// <param name="Mask">Where the layer acts; absent, the whole picture. There is no <c>stage</c>: where a layer acts belongs to its type (<see cref="GradeLayerType.First"/>), and a
 /// field could only contradict it.</param>
 /// <param name="Blend">How the result joins the picture below: one of <see cref="GradeBlend.Modes"/>. Absent is <c>normal</c>.</param>
 /// <param name="Input">What the layer reads, one of <see cref="GradeBlend.Inputs"/>: absent or <c>previous</c>, the result of the layer before it; <c>base</c>, the
@@ -35,7 +34,7 @@ public sealed record GradeLayer([property: JsonRequired] string Id, [property: J
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Options = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, double[][]>? Grids = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, FinishKey[]>? Keys = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Mask = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GradeMask? Mask = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Blend = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Input = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Name = null);

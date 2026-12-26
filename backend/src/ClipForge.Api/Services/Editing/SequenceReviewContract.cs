@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
@@ -25,7 +26,7 @@ public sealed record SequenceReviewRequest(
     internal const string VoiceComparisonMode = "voice-comparison";
     internal static readonly string[] Modes = ["frame", "segment", "board", "audio", "comparison", "qc", "export",
         "perception", AudioRecoveryMode, TextLegibilityMode, ReframingMode, AudioLevelMode, PauseMode, VoiceComparisonMode,
-        SequenceColorPreview.SourceMode];
+        SequenceColorPreview.SourceMode, SequenceMaskReview.FollowMode, SequenceMaskReview.PersonMode];
     /// <summary>The modes that render the sound of the document. The final volume reads the exported file instead.</summary>
     internal static bool HasSound(string mode) => mode is "segment" or "audio" or "qc" or "export" or "perception" or
         AudioRecoveryMode or PauseMode or VoiceComparisonMode;
@@ -68,8 +69,8 @@ public sealed record SequenceReviewRequest(
             throw new ArgumentException("O perfil de texto só se aplica à revisão de legibilidade.");
         var profile = Mode == TextLegibilityMode ? TextProfile ?? SequenceReelsProfile.For(document.Geometry) : null;
         profile?.Validate(document.Geometry);
-        if (ReframeRegion is not null && (Mode != ReframingMode || ItemId is null || !ReframeRegion.IsValid))
-            throw new ArgumentException("Uma região de interesse válida exige o modo reenquadramento e um item de vídeo.");
+        if (ReframeRegion is not null && (Mode is not (ReframingMode or SequenceMaskReview.FollowMode) || ItemId is null || !ReframeRegion.IsValid))
+            throw new ArgumentException("Uma região de interesse válida exige o modo reenquadramento ou seguir rosto (mask-follow) e um item de vídeo.");
         if (FollowPerson == true && Mode != ReframingMode)
             throw new ArgumentException("Seguir a pessoa exige o modo reenquadramento.");
         var framing = SequenceHorizontalPerson.Require(document.Format, Mode == ReframingMode, FollowPerson == true, PersonFraming);
@@ -95,14 +96,14 @@ public sealed record SequenceReviewRequest(
             if (Mode == ReframingMode && (track.Kind != "video" || track.Id == SequenceBroll.TrackId))
                 throw new ArgumentException("Selecione um item ou uma faixa de vídeo do original para o reenquadramento.");
         }
-        var alone = Mode == SequenceColorPreview.SourceMode ? document.Tracks.Where(track => track.Id == TrackId && track.Kind == "video" && track.Id != SequenceBroll.TrackId)
+        var alone = Mode == SequenceColorPreview.SourceMode || SequenceMaskReview.Is(Mode) ? document.Tracks.Where(track => track.Id == TrackId && track.Kind == "video" && track.Id != SequenceBroll.TrackId)
             .SelectMany(track => track.Items).SingleOrDefault(item => item.Id == ItemId && item.Source is not null)
-            ?? throw new ArgumentException("Selecione um item de vídeo do original para a prévia de cor.") : null;
+            ?? throw new ArgumentException(Mode == SequenceColorPreview.SourceMode ? "Selecione um item de vídeo do original para a prévia de cor." : "Selecione um item de vídeo do original para a máscara de cor.") : null;
         if (Mode == "export" && (StartFrame is not null || EndFrame is not null))
             throw new ArgumentException("A exportação usa a sequência inteira.");
         var start = StartFrame ?? alone?.Start ?? 0;
         var duration = alone?.End ?? Math.Min(document.DurationFrames, referenceLength ?? long.MaxValue);
-        if (start < alone?.Start) throw new ArgumentException("A janela da prévia de cor começa antes do trecho.");
+        if (start < alone?.Start) throw new ArgumentException("A janela começa antes do trecho.");
         if (start < 0 || start >= duration)
             throw new ArgumentException("O quadro inicial está fora da janela disponível.");
         if (Mode is ("frame" or "comparison") && EndFrame is not null)
@@ -119,6 +120,8 @@ public sealed record SequenceReviewRequest(
             throw new ArgumentException("O fim exclusivo deve ficar depois do início e dentro da revisão.");
         if (limited && end - start > MaxPreviewFrames)
             throw new ArgumentException("Este modo de revisão aceita até 900 quadros por pedido.");
+        if (Mode == SequenceMaskReview.FollowMode && end - start > GradeMasks.MaxMovingFrames)
+            throw new ArgumentException($"Seguir o rosto aceita até {GradeMasks.MaxMovingFrames / 1800} minutos por pedido, que é o que uma janela pode se mover. Divida o trecho ou informe startFrame e endFrame.");
         if (Mode == VoiceComparisonMode && !new SequenceRenderPlan(document, new Dictionary<Guid, EditDocument>())
                 .Voices(start, end, TrackId, ItemId).Any())
             throw new ArgumentException("Nenhum som desta janela tem tratamento de voz. Ligue o tratamento em um trecho ou na faixa antes de comparar.");

@@ -113,7 +113,7 @@ public sealed class HeavyWorkGate
         {
             var priority = asked.Preview ? TicketQueue.Short : TicketQueue.Long;
             // A row without a measure asks for the whole machine, and stays that way.
-            var need = asked.RamMiB is { } ram && _machine!.ResolveNeed(machineKind) is { WholeMachine: false } row ? row with { RamMiB = ram } : null;
+            var need = asked.RamMiB is { } ram && _machine!.ResolveNeed(machineKind) is { WholeMachine: false } row ? row with { RamMiB = ram, CpuPercent = asked.CpuPercent ?? row.CpuPercent } : null;
             var machine = await _machine!.AcquireAsync(new MachineRequest(machineKind, description, priority, asked.EstimateS, need, MemoryLabel: memoryLabel), ct);
             return new HeavyWorkLease(inner, machine);
         }

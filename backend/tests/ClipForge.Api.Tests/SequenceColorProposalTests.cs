@@ -205,24 +205,70 @@ public sealed partial class SequenceReviewTests
         Foreseen(ready.GetProperty("regions")[0].GetProperty("after"), await ShownAsync(looks, looks.First, 9, ready.GetProperty("grade")), box);
     }
 
+    /// <summary>A window that is already in the grade changes only its part of the measure, as in the picture.</summary>
     [Fact]
-    public async Task TheShiftOfTheSkinComesApartUntilThereIsAMask()
+    [Trait("Category", "Render")]
+    public async Task TheWindowsOfTheLayersBeforeAreInTheMeasureAndThePersonIsSaidToBeOutOfIt()
+    {
+        await using var looks = await LooksAsync();
+        GradeLayer Lift(params GradeMaskPart[] parts) => new("rosto", "adjust", Name: "Clarear o rosto", Values: new Dictionary<string, double> { ["exposure"] = .8 }, Mask: new(parts));
+        var window = new GradeMaskPart("j", "rectangle", Keys: new Dictionary<string, FinishKey[]> { ["x"] = [new(0, 0), new(19, .2)] },
+            Values: new Dictionary<string, double> { ["y"] = .125, ["width"] = .4, ["height"] = .25, ["feather"] = 0 });
+        async Task<JsonElement> Ask(GradeDocument grade) => Assert.Single(await looks.AnswersAsync("auto", new { segments = new[] { new { segmentId = looks.First, grade = Node(grade), neutral = At(19, Grey), skin = At(19, Face) } } }));
+        GradeDocument masked = new(1, 1, [Lift(window)]);
+        var answer = await Ask(masked);
+        Assert.Equal(["rosto", "auto"], answer.GetProperty("grade").GetProperty("layers").EnumerateArray().Select(layer => layer.GetProperty("id").GetString()));
+        var (before, after) = (await ShownAsync(looks, looks.First, 19, JsonDocument.Parse(Grading.Write(masked)).RootElement), await ShownAsync(looks, looks.First, 19, answer.GetProperty("grade")));
+        foreach (var (region, box) in answer.GetProperty("regions").EnumerateArray().Zip([Grey, Face]))
+        {
+            Foreseen(region.GetProperty("before"), before, box);
+            Foreseen(region.GetProperty("after"), after, box);
+        }
+        Assert.DoesNotContain(answer.GetProperty("notes").EnumerateArray(), note => note.GetString()!.Contains("medida não"));
+
+        var unsure = await Ask(new(1, 1, [Lift(new GradeMaskPart("p", "person"))]));
+        Assert.Contains(unsure.GetProperty("notes").EnumerateArray(), note => note.GetString()!.Contains("não separa a pessoa do fundo. Com a máscara de pessoa (Clarear o rosto)"));
+        Assert.True(unsure.GetProperty("confidence").GetDouble() <= .5);
+        var soft = await Ask(new(1, 1, [Lift(new GradeMaskPart("f", "range", Values: new Dictionary<string, double> { ["lumaStart"] = .5, ["clean"] = 30 }))]));
+        Assert.Contains(soft.GetProperty("notes").EnumerateArray(), note => note.GetString()!.Contains("não conta a limpeza"));
+    }
+
+    [Fact]
+    [Trait("Category", "Render")]
+    public async Task TheShiftOfTheSkinComesInItsMaskRightAfterTheWhite()
     {
         await using var looks = await LooksAsync();
         // Skin turned to green, compared with the same person before.
         GradeDocument sick = new(1, 1, [new("verde", "adjust", Curves: new Dictionary<string, GradePoint[]> { ["hueHue"] = [new(0, 9)] })]);
         var answer = Assert.Single(await looks.AnswersAsync("skin", new { segmentId = looks.First, grade = Node(sick), skin = At(10, Face), reference = new { segmentId = looks.First, skin = At(10, Face) } }));
         var shift = Assert.Single(answer.GetProperty("layers").EnumerateArray(), layer => layer.GetProperty("layer").GetProperty("id").GetString() == "pele");
-        Assert.Equal("mask", shift.GetProperty("needs").GetString());
+        static string[] Texts(JsonElement list, string field) => [.. list.EnumerateArray().Select(entry => entry.GetProperty(field).GetString()!)];
+        Assert.Equal(["range", "person"], Texts(shift.GetProperty("layer").GetProperty("mask").GetProperty("parts"), "type"));
         var turn = Assert.Single(shift.GetProperty("controls").EnumerateArray(), control => control.GetProperty("name").GetString() == "hueHue");
         // The limit of ten degrees is of the skin; the number of the control that gives them can be a little larger.
         Assert.InRange(turn.GetProperty("value").GetDouble(), -25, -1);
         double Hue(string side) => answer.GetProperty("skin").GetProperty(side).GetProperty("hue").GetDouble();
         Assert.InRange(Hue("before") - Hue("after"), 5, 10.5);
         Assert.NotEmpty(turn.GetProperty("reason").GetString()!);
-        Assert.Contains(answer.GetProperty("notes").EnumerateArray(), note => note.GetString()!.Contains("precisa de uma máscara"));
-        if (answer.GetProperty("grade") is { ValueKind: JsonValueKind.Object } grade)
-            Assert.DoesNotContain(grade.GetProperty("layers").EnumerateArray(), layer => layer.GetProperty("id").GetString() == "pele");
+        Assert.Contains(answer.GetProperty("notes").EnumerateArray(), note => note.GetString()!.Contains("revisão person-mask"));
+        Assert.Equal("proposed", answer.GetProperty("status").GetString());
+        // Whatever was proposed is in the grade, in the same order, right after what was there.
+        Assert.Equal(["verde", .. Texts(JsonSerializer.SerializeToElement(answer.GetProperty("layers").EnumerateArray().Select(entry => entry.GetProperty("layer"))), "id")], Texts(answer.GetProperty("grade").GetProperty("layers"), "id"));
+
+        // With a window on the face nobody has to be cut out, so the screen already shows what was foreseen.
+        var face = new { id = "rosto", type = "rectangle", values = new { x = .2, y = .125, width = .5, height = .26, feather = 0 } };
+        async Task<JsonElement> Again(JsonNode grade) => Assert.Single(await looks.AnswersAsync("skin", new { segmentId = looks.First, grade, face, skin = At(10, Face), reference = new { segmentId = looks.First, skin = At(10, Face) } }));
+        var inside = await Again(Node(sick));
+        var made = inside.GetProperty("grade");
+        Assert.Equal(["range", "rectangle"], Texts(made.GetProperty("layers").EnumerateArray().Last().GetProperty("mask").GetProperty("parts"), "type"));
+        Assert.Contains(inside.GetProperty("notes").EnumerateArray(), note => note.GetString()!.Contains("Braços e mãos ficam de fora"));
+        Foreseen(inside.GetProperty("regions")[0].GetProperty("after"), await ShownAsync(looks, looks.First, 10, made), Face);
+        // Asked again over the answer, the old shift is not measured and nothing doubles.
+        Assert.Equal(made.GetRawText(), (await Again(JsonNode.Parse(made.GetRawText())!)).GetProperty("grade").GetRawText());
+
+        var nowhere = await looks.AskAsync("skin", new { segmentId = looks.First, person = false, skin = At(10, Face) });
+        Assert.Equal(HttpStatusCode.BadRequest, nowhere.StatusCode);
+        Assert.Contains("pessoa recortada ou de uma janela", await nowhere.Content.ReadAsStringAsync());
     }
 
     /// <summary>A segment of before the grade: it is seen as it is, and it does not get two colours at once.</summary>

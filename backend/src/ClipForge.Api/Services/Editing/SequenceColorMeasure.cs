@@ -54,8 +54,15 @@ public sealed partial class SequenceReviewService
     {
         internal long[] Frames { get; } = ColorProposals.Spread(Items, ShotMeasure.AdvisedFrames);
 
-        /// <summary>The exact colours of a grade at a frame of the sequence; null when it changes none.</summary>
-        internal GradePixel? At(GradeDocument grade, long frame) => Grading.Acts(grade) ? Grading.Compile(Grading.At(grade, frame - Segment.StartFrame + (Finish?.Offset ?? 0)), Context) : null;
+        /// <summary>A frame of the sequence with the exact colours of a grade. The windows of a mask are where they are in the video. A person was not cut out for this and counts
+        /// as the whole picture, and a range is neither cleaned nor softened: <see cref="Unmasked"/> says so.</summary>
+        internal ShotFrame Through(ColorPicture picture, GradeDocument grade, long frame, CancellationToken ct)
+        {
+            if (!Grading.Acts(grade)) return picture.Through(null, ct);
+            var now = Grading.At(grade, frame - Segment.StartFrame + (Finish?.Offset ?? 0));
+            return !GradeSteps.HasPlaces(now) ? picture.Through(Grading.Compile(now, Context), ct) : picture.ThroughAt(GradeSteps.CompileAt(now, part =>
+                part.Type == GradeMasks.Person ? (_, _) => 1 : MaskWindows.Shape(part, picture.Width, picture.Height), Context), ct);
+        }
     }
 
     /// <summary>Auto Color for one segment, several or all of them.</summary>
@@ -153,7 +160,7 @@ public sealed partial class SequenceReviewService
         return made;
     }
 
-    /// <summary>Skin: the white of the shot, which can be used now, and the shift of the skin, which waits for a mask.</summary>
+    /// <summary>Skin: the white of the shot and, right after it, the shift of the skin inside its mask.</summary>
     internal async Task<ColorProposal> ColorSkinAsync(SequenceDocument document, ColorSkinRequest request, CancellationToken ct)
     {
         if (request.Skin is null) throw new ArgumentException("skin: marque a pele, de preferência na testa e nas bochechas.");
@@ -166,15 +173,25 @@ public sealed partial class SequenceReviewService
         Inside(document, request.SegmentId, request.Skin, "skin");
         Inside(document, request.SegmentId, request.Neutral, "neutral");
         if (request.Reference is { } marked) Inside(document, marked.SegmentId, marked.Skin, "reference.skin");
-        var place = Placed(document, [(request.SegmentId, given, request.LayerId ?? ColorProposals.WhiteLayer, request.BeforeLayer)], last: false)[0];
         var skinLayer = request.SkinLayerId ?? ColorProposals.SkinLayer;
+        var masked = new SkinMaskRequest(new(.6, .1, 50), request.Person ?? request.Face is null, request.Face);
+        // Refused before any video is read. The colours come after the measure.
+        masked.Mask();
+        // The skin is measured without the shift of the last time, wherever it is, and gets a new one.
+        var bare = given ?? Saved(document, request.SegmentId)?.Settings.Grade ?? Plain;
+        if (bare.Layers.FirstOrDefault(layer => layer.Id == skinLayer) is { } old)
+        {
+            if (old.Type != "adjust") throw new ArgumentException($"A camada {skinLayer} é do tipo {old.Type}, e a proposta é uma camada adjust. Use outro skinLayerId.");
+            bare = bare with { Layers = [.. bare.Layers.Where(layer => layer != old)] };
+        }
+        var place = Placed(document, [(request.SegmentId, bare, request.LayerId ?? ColorProposals.WhiteLayer, request.BeforeLayer)], last: false)[0];
         if (skinLayer == place.Id) throw new ArgumentException("skinLayerId e layerId precisam ser diferentes.");
         var recording = await RecordingAsync(document, ct);
         return await AnswerAsync(request.SegmentId, async () =>
         {
             var shot = await ShotAsync(document, request.SegmentId, given, ct);
             Changeable(shot);
-            var prior = place.Prior(shot.Grade);
+            var prior = place.Prior(bare);
             var conversion = Unconverted(recording, prior);
             if (conversion?.Hint is { Type: "hdr" }) return Waiting(shot, conversion);
             ShotMeasure? reference = null;
@@ -189,24 +206,31 @@ public sealed partial class SequenceReviewService
             var seen = await SeenAsync(recording, shot, [request.Skin, request.Neutral], ct);
             var skin = SkinCorrection.Propose(Part(shot, seen, request.Skin, prior, ct)!, Whole(shot, seen, prior, ct), Part(shot, seen, request.Neutral, prior, ct), reference);
             var answer = Compose(recording, shot, seen, place, skin.White with { Notes = [.. skin.White.Notes, .. skin.Notes] }, conversion,
-                [("skin", "skin", request.Skin), ("neutral", "neutral", request.Neutral)], ct, compared);
-            return answer with { Skin = new(skin.Before, skin.After), Layers = [.. answer.Layers, .. Shift(skin, skinLayer, reference is not null)],
-                Status = skin.HasShift ? ColorProposals.Proposed : answer.Status,
-                Notes = skin.HasShift ? [.. answer.Notes, "O ajuste de pele precisa de uma máscara que o ClipForge ainda não aplica. Sem ela, a imagem inteira mudaria de cor. Ele vem à parte e não está no ajuste pronto."] : answer.Notes };
+                [("skin", "skin", request.Skin), ("neutral", "neutral", request.Neutral)], ct, compared,
+                bare, skinLayer, Shift(skin, skinLayer, masked, reference is not null));
+            return answer with { Skin = new(skin.Before, skin.After), Notes = skin.HasShift ? [.. answer.Notes, .. About(masked)] : answer.Notes };
         }, ct);
+
+        static IEnumerable<string> About(SkinMaskRequest mask)
+        {
+            if (mask.Person)
+                yield return "O ajuste de pele muda só as cores da pele, dentro do recorte da pessoa. Peça a revisão person-mask do trecho antes de ver o quadro, e confira a máscara: cabelo e roupa de cor parecida " +
+                    "podem entrar junto. A medida do depois não separa a pessoa do fundo.";
+            if (mask.Face is not null) yield return "O ajuste de pele vale dentro da janela do rosto. Braços e mãos ficam de fora.";
+        }
     }
 
-    /// <summary>The shift of the skin as a layer. This is where the mask enters: once a layer takes one (docs/melhorias-cor.md, stage 8), the layer leaves here with it, without
-    /// <see cref="ColorProposedLayer.Needs"/>, and <see cref="Compose"/> puts it in the grade right after the white. Before that, it may not be used.</summary>
-    private static ColorProposedLayer[] Shift(SkinProposal skin, string id, bool compared)
+    /// <summary>The shift of the skin as a layer with its mask, which looks for the skin as the white leaves it. Null when the skin is fine.</summary>
+    private static ColorProposedLayer? Shift(SkinProposal skin, string id, SkinMaskRequest mask, bool compared)
     {
-        if (skin.ToLayer(id) is not { } layer) return [];
+        if (!skin.HasShift) return null;
+        var layer = skin.ToLayer(id, (mask with { Skin = skin.Corrected }).Mask())!;
         // The limits of skin only say that something is off; the same person in another shot says where it should be.
         var confidence = compared ? .7 : .5;
         var controls = new List<ProposedControl>();
         if (skin.HueShift != 0) controls.Add(new("hueHue", skin.HueShift, FormattableString.Invariant($"Leva o matiz da pele de {skin.Before.Hue:F0}° para {skin.After.Hue:F0}°, contando o ajuste de branco."), confidence));
         if (skin.Saturation != 1) controls.Add(new("saturation", skin.Saturation, skin.Saturation > 1 ? "A pele está com pouca cor para o brilho que tem." : "A pele está com cor demais para o brilho que tem.", confidence));
-        return [new(layer, controls, ColorProposals.Mask)];
+        return new(layer, controls);
     }
 
     /// <summary>One answer for a segment. What is wrong in it does not take the others away.</summary>
@@ -223,28 +247,37 @@ public sealed partial class SequenceReviewService
         [$"{conversion.Hint!.Reason} Falta converter para cor comum antes de medir. Converta o trecho e meça de novo."], null, null, [], [], Conversion: conversion);
 
     private ColorProposal Compose(Recording recording, Shot shot, IReadOnlyDictionary<(long, int), ColorPicture> seen, ColorPlace place, GradeProposal proposal, SequenceColorSource? conversion,
-        IReadOnlyList<(string Name, string Subject, ColorRegion? Region)> marks, CancellationToken ct, GradeDocument? compared = null)
+        IReadOnlyList<(string Name, string Subject, ColorRegion? Region)> marks, CancellationToken ct, GradeDocument? compared = null,
+        GradeDocument? bare = null, string? skinLayer = null, ColorProposedLayer? skin = null)
     {
-        var layer = proposal.ToLayer(place.Id);
-        var grade = layer is null ? null : place.With(shot.Grade, layer);
+        // What the proposal enters. It differs from the grade of the shot when the skin was measured without its old shift.
+        var open = bare ?? shot.Grade;
+        var white = proposal.ToLayer(place.Id);
+        ColorProposedLayer[] layers = [.. new[] { white is null ? null : new(white, proposal.Controls), skin }.OfType<ColorProposedLayer>()];
+        var grade = layers.Length == 0 ? null : place.With(open, [.. layers.Select(entry => entry.Layer)]);
         var notes = new List<string>(proposal.Notes);
-        var controls = proposal.Controls;
         if (conversion is not null)
         {
             // Not certain, so it is measured all the same: a recording of ten bits that says nothing may be ordinary.
             notes.Insert(0, $"{conversion.Hint!.Reason} Se for Log, falta converter antes de medir, e estes números não servem. Pergunte a quem gravou.");
-            controls = [.. controls.Select(control => control with { Confidence = Math.Round(control.Confidence / 2, 2) })];
         }
+        // Nobody knows where the person is, so a layer that changes only them was measured in the wrong places.
+        if (conversion is not null || GradeMasks.NeedsPerson(place.Prior(open)) || GradeMasks.NeedsPerson(compared))
+            layers = [.. layers.Select(entry => entry with { Controls = [.. entry.Controls.Select(control => control with { Confidence = Math.Round(control.Confidence / 2, 2) })] })];
         notes.AddRange(GradeNotices.Conversions(shot.Grade, recording.Marks.Source).Select(notice => notice.Message));
-        if (layer is not null && shot.Grade.Layers.Skip(place.Replaces ? place.Index + 1 : place.Index).FirstOrDefault(next => next.Enabled) is { } later)
+        if (grade is not null && open.Layers.Skip(place.Replaces ? place.Index + 1 : place.Index).FirstOrDefault(next => next.Enabled) is { } later)
             notes.Add($"O ajuste entra antes da camada {later.Name ?? later.Id}. O antes e o depois já contam as camadas que vêm depois dele.");
         if (Unmeasured(recording.Plan.Document, shot.Grade, compared) is { } film) notes.Add(film);
+        notes.AddRange(Unmasked(open, compared));
         if (recording.Plan.Document.Assembly?.Grade is { } whole && Grading.Acts(whole)) notes.Add("A sequência inteira tem uma cor por cima da de cada trecho. Ela não entrou nesta medida.");
-        if (layer is null && place.Replaces) notes.Add($"Sem a camada {shot.Grade.Layers[place.Index].Name ?? place.Id}, que já está no ajuste, não haveria nada a propor. Confira se ela ainda serve.");
+        string[] left = [.. new[] { white is null && place.Replaces ? place.Id : null, skin is null && open.Layers.Count < shot.Grade.Layers.Count ? skinLayer : null }.OfType<string>()];
+        string Named(string id) => shot.Grade.Layers.FirstOrDefault(entry => entry.Id == id)?.Name ?? id;
+        foreach (var id in left)
+            notes.Add(grade is null ? $"Sem a camada {Named(id)}, que já está no ajuste, não haveria nada a propor. Confira se ela ainda serve." : $"A camada {Named(id)}, que estava no ajuste, saiu dele: medindo sem ela, não há o que corrigir ali.");
         var after = grade ?? shot.Grade;
         var before = ColorLook.Of(Whole(shot, seen, shot.Grade, ct));
-        return new(shot.Segment.Id, layer is null ? ColorProposals.Nothing : ColorProposals.Proposed, null, layer is null ? [] : [new(layer, controls, null)], grade,
-            grade is null ? null : Accept(recording, shot, grade), controls.Count == 0 ? 0 : Math.Round(controls.Min(control => control.Confidence), 2), notes,
+        return new(shot.Segment.Id, grade is null ? ColorProposals.Nothing : ColorProposals.Proposed, null, layers, grade,
+            grade is null ? null : Accept(recording, shot, grade), layers.Length == 0 ? 0 : Math.Round(layers.SelectMany(entry => entry.Controls).Min(control => control.Confidence), 2), notes,
             before, grade is null ? before : ColorLook.Of(Whole(shot, seen, after, ct)),
             [.. marks.Where(mark => mark.Region is not null).Select(mark => new ColorRegionLook(mark.Name, mark.Subject, mark.Region!.Frame,
                 ColorLook.Of(Part(shot, seen, mark.Region, shot.Grade, ct)!).Rgb, ColorLook.Of(Part(shot, seen, mark.Region, after, ct)!).Rgb))],
@@ -265,6 +298,18 @@ public sealed partial class SequenceReviewService
         };
     }
 
+    /// <summary>What a measure does not see in the masks of the grades it goes through.</summary>
+    private static IEnumerable<string> Unmasked(params GradeDocument?[] grades)
+    {
+        var parts = grades.OfType<GradeDocument>().SelectMany(grade => GradeSteps.Placed(grade)).Select(layer => (Name: layer.Name ?? layer.Id, Mask: layer.Mask!)).ToArray();
+        if (Named(GradeMasks.UsesPerson) is { } person)
+            yield return $"A medida não separa a pessoa do fundo. Com a máscara de pessoa ({person}), ela contou como se a pessoa ocupasse a imagem inteira. Confira no quadro.";
+        if (Named(mask => mask.Parts.Any(part => part.Type == GradeMasks.Range && part.Strength != 0 && (GradeMasks.Number(part, "clean") > 0 || GradeMasks.Number(part, "blur") > 0))) is { } range)
+            yield return $"A medida não conta a limpeza nem a borda macia da faixa de cor ({range}). No vídeo, o contorno da máscara muda um pouco.";
+
+        string? Named(Func<GradeMask, bool> asks) => string.Join(", ", parts.Where(part => asks(part.Mask)).Select(part => part.Name).Distinct()) is { Length: > 0 } names ? names : null;
+    }
+
     /// <summary>The operation that saves the grade. A finish replaces the whole of the one before, so everything that is there goes back with it, as the screen does.</summary>
     private static SetVideoFinish Accept(Recording recording, Shot shot, GradeDocument grade)
     {
@@ -283,10 +328,10 @@ public sealed partial class SequenceReviewService
     private static SequenceColorSource? Unconverted(Recording recording, GradeDocument prior) => recording.Marks.Hint is not null && !SequenceGrades.Converts(prior) ? recording.Marks : null;
 
     private ShotMeasure Whole(Shot shot, IReadOnlyDictionary<(long, int), ColorPicture> seen, GradeDocument grade, CancellationToken ct) =>
-        ShotMeasure.Of([.. shot.Frames.Select(frame => seen[(frame, ShotMeasure.AdvisedSide)].Through(shot.At(grade, frame), ct))], ct: ct);
+        ShotMeasure.Of([.. shot.Frames.Select(frame => shot.Through(seen[(frame, ShotMeasure.AdvisedSide)], grade, frame, ct))], ct: ct);
 
     private static ShotMeasure? Part(Shot shot, IReadOnlyDictionary<(long, int), ColorPicture> seen, ColorRegion? region, GradeDocument grade, CancellationToken ct) => region is null ? null
-        : ShotMeasure.Of([seen[(region.Frame, ColorProposals.RegionSide)].Through(shot.At(grade, region.Frame), ct).Within(new ShotRectangle(region.X, region.Y, region.Width, region.Height))], ct: ct);
+        : ShotMeasure.Of([shot.Through(seen[(region.Frame, ColorProposals.RegionSide)], grade, region.Frame, ct).Within(new ShotRectangle(region.X, region.Y, region.Width, region.Height))], ct: ct);
 
     private static GradeDocument? Given(SequenceDocument document, Guid segmentId, JsonElement? grade)
     {

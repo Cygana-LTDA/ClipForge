@@ -30,7 +30,7 @@ Três rotas medem a gravação e propõem números. Nada é gravado até você e
 4. **Mostre antes e depois.** Envie `grade` a `color/frame` e olhe a pele, o branco e as sombras. Em `match`, uma região com `after` maior que `before` piorou.
 5. **Aceito?** Envie a `operation` de cada trecho pelo fluxo normal. Vários trechos cabem num lote.
 
-O ajuste da pele vem com `needs: "mask"`. O ClipForge ainda não aplica máscara: não ponha essa camada no vídeo, porque ela mudaria a imagem inteira. O branco que vem junto pode ser usado.
+A pele vem em duas camadas: o branco, para a imagem toda, e o ajuste, já dentro da [máscara](mascara-de-cor.md#pele). Sem `face`, a máscara usa a pessoa recortada: peça a revisão `person-mask` do trecho antes de mostrar o quadro. Se faltam os pesos do recorte, mande em `face` a janela de `mask-follow`.
 
 ## O que é recusado
 
@@ -39,6 +39,7 @@ O ajuste da pele vem com `needs: "mask"`. O ClipForge ainda não aplica máscara
 | Animar uma camada `hdr` ou `log` | deixe a conversão parada e anime um `adjust` depois dela |
 | `hdr`, `log` ou LUT técnica na sequência inteira | ponha a conversão em cada trecho |
 | Chave depois do fim da sequência | traga para dentro dela |
+| Máscara na sequência inteira | ponha numa camada do trecho |
 | LUT que não está no computador | peça o arquivo e importe de novo, ou tire a camada |
 
 ## LUT importada

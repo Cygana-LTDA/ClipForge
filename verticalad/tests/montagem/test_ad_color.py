@@ -21,6 +21,7 @@ import sheet
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 LIGHT = {"id": "luz", "type": "adjust", "values": {"exposure": 0.4, "saturation": 1.2}}
 HLG = {"id": "hdr", "type": "hdr", "options": {"transfer": "hlg"}}
+MASK = {"parts": [{"id": "rosto", "type": "ellipse"}]}
 LOG = {"id": "log", "type": "log", "options": {"profile": "s-log3-cine"}}
 RISING = {"id": "sobe", "type": "adjust", "keys": {"exposure": [{"frame": 0, "value": 0}, {"frame": 30, "value": 1}]}}
 
@@ -124,6 +125,8 @@ def test_a_clipforge_grade_is_accepted_with_the_vignette_of_the_ad():
     (grade(LIGHT, halation={"enabled": True}, grain={"values": {"amount": 40}}), "halo .* nem grão de filme \\(grain\\)"),
     (grade(LIGHT, halation={"enabled": False}, grain={"enabled": True}), "não desenha grão"),
     (grade(LIGHT, grain=True), "grain must be an object"),
+    (grade({**LIGHT, "mask": MASK}), "não desenha máscara \\(mask\\), e a camada " + LIGHT["id"]),
+    (grade({**LIGHT, "enabled": True, "name": "Rosto", "mask": MASK}), "a camada Rosto tem uma"),
     ({"version": 1, "layers": []}, "mathVersion"),
     ({"version": True, "mathVersion": 1, "layers": []}, "version"),
     ({"version": 1, "mathVersion": 1, "layers": {}}, "layers"),
@@ -137,11 +140,15 @@ def test_a_halo_and_a_grain_that_are_off_pass():
     adlib.validate_grade(grade(LIGHT, halation={"enabled": False, "values": {"strength": 40}}, grain={"enabled": False}))
 
 
+def test_a_mask_passes_on_a_layer_that_is_off():
+    adlib.validate_grade(grade(LIGHT, {**LIGHT, "id": "rosto", "enabled": False, "mask": MASK}))
+
+
 def test_skill_and_core_read_the_same_fixtures(tmp_path):
     folder = adlib.MODULE_DIR.parent / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
     assert adcolor.is_document(adlib.load_edit(folder / "edit-v2-color-document.json").data["grade"])
     wrong = sorted(folder.glob("edit-v2-invalid-color-document-*.json"))
-    assert len(wrong) == 4
+    assert len(wrong) == 5
     for path in wrong:
         with pytest.raises(ValueError, match="grade"):
             adlib.load_edit(path)

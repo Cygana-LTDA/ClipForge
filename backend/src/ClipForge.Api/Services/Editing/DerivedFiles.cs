@@ -7,7 +7,12 @@ namespace ClipForge.Api.Services.Editing;
 /// <param name="extension">With its dot. Nothing else in the folder is touched.</param>
 internal sealed class DerivedFiles(string folder, string extension, long maxBytes)
 {
-    internal async Task<byte[]?> ReadAsync(string key, CancellationToken ct)
+    internal async Task<byte[]?> ReadAsync(string key, CancellationToken ct) => (await OpenAsync(key, ct))?.Bytes;
+
+    /// <summary>Where the file is, already checked, for a program that reads it by itself.</summary>
+    internal async Task<string?> FindAsync(string key, CancellationToken ct) => (await OpenAsync(key, ct))?.Path;
+
+    private async Task<(string Path, byte[] Bytes)?> OpenAsync(string key, CancellationToken ct)
     {
         if (!Directory.Exists(folder)) return null;
         foreach (var path in Directory.EnumerateFiles(folder, $"{key}-*{extension}"))
@@ -18,7 +23,7 @@ internal sealed class DerivedFiles(string folder, string extension, long maxByte
                 if (Path.GetFileName(path) == Name(key, bytes))
                 {
                     File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
-                    return bytes;
+                    return (path, bytes);
                 }
                 File.Delete(path);
             }

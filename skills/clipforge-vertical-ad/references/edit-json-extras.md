@@ -87,7 +87,7 @@ Em `grade.preset`, um objeto no lugar do nome começa da imagem gravada, sem loo
 - **É opção.** Os pontos de partida do anúncio seguem iguais, e um vídeo pronto não muda. Trocar um pelo outro muda a cor: compare antes com `color_preview.py`.
 - **Camadas e faixas:** a lista completa sai de `ClipForge.Color capabilities`; a regra está em `docs/index.html#cor`.
 - **Sem misturar.** Dos campos do anúncio, só `vignette` (0 a 1) fica ao lado das camadas. `preset`, `exposure` e os outros são erro, com o controle de `adjust` que os substitui.
-- **Sem halo e sem grão.** O anúncio ainda não desenha `halation` nem `grain`: ligados, o ajuste é recusado. Num ajuste copiado da Edição, tire os dois ou use `"enabled": false`.
+- **Sem halo, sem grão e sem máscara.** O anúncio ainda não desenha `halation`, `grain` nem a `mask` de uma camada: ligados, o ajuste é recusado. Num ajuste copiado da Edição, tire o campo ou use `"enabled": false` (na máscara, na camada dela).
 - **HDR e Log.** Sem camada de conversão, o HDR do iPhone é convertido como sempre. Com `hdr`, `log` ou LUT técnica, a conversão nova toma o lugar da antiga na fonte daquele tipo. O build para quando uma fonte ficaria sem conversão, seria convertida duas vezes ou é de outro tipo. `log` vale para toda fonte `camera` com `tonemap` diferente de `off`: marque `"tonemap": "off"` na que não é Log.
 - **Quadros-chave:** `keys` conta os quadros do anúncio, com 0 no primeiro.
 - **LUT:** ponha o `.cube` em `luts/`, ao lado do `edit.json`, e escreva o SHA-256 do arquivo em `options.table`.
