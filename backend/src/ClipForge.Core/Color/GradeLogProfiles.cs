@@ -11,7 +11,7 @@ namespace ClipForge.Core.Color;
 public sealed record GradeLogProfile(string Name, string Label, GradePrimaries Primaries, Func<double, double>? Decode, Func<double, double>? Encode,
     bool Checked, string Source, bool CodeNumbers = false);
 
-/// <summary>The Log formulas this program knows (docs/index.html#cor-entrada). None was tested with a real recording yet.</summary>
+/// <summary>The Log formulas this program knows. docs/index.html#cor-entrada says which ones met a real recording.</summary>
 public static class GradeLogProfiles
 {
     public const string NeedsTable = "d-log-m";
