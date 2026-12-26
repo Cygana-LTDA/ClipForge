@@ -35,7 +35,6 @@ máquina.
 
 | # | Problema | Solução proposta | Arquivos |
 |---|---|---|---|
-| S1 | Igualar a cor só compara trechos da mesma gravação, porque o projeto tem um original só. Duas câmeras em dois arquivos ficam de fora. | Aceitar como referência a medida (`ShotMeasure`) de um trecho de outro projeto, já com a cor dele. | `SequenceColorMeasure.cs`, `SequenceColorProposal.cs`, `ColorAuto.tsx` |
 | S2 | No anúncio, o `grade` vale para o vídeo inteiro. O `review.py` calcula os números da tomada que destoa, e não há onde pô-los. | `grade` opcional por tomada no `edit.json`, aplicado antes do geral. | `adcolor.py`, `build.py`, `VerticalAdEditContract.cs` |
 | S3 | O anúncio recusa `halation`, `grain` e `mask`. | Quando um anúncio pedir. O halo e a máscara entram na placa; o grão, no quadro composto, antes das legendas. | `adcolor.py`, `build.py`, `backend/tools/ClipForge.Color` |
 | S4 | O anúncio não avisa que uma fonte parece ser Log. | Levar `GradeSources.Detect` ao programa de cor e mostrar o aviso no build e na prancha. | `backend/tools/ClipForge.Color`, `adcolor.py` |
