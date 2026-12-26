@@ -366,7 +366,8 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
       </div>
     </header>
     {error && <p role="alert" className="color-error">{error}</p>}
-    <div className="color-body">
+    {/* What was changed now would not be in the version that is being written, and the panel closes with it. */}
+    <div className="color-body" inert={busy}>
       <div className="color-view" inert={Boolean(auto.marking)}>
       <ColorPreview path={path} revisionId={revisionId} segment={seen} item={itemOf(sequence, seen.id)} frame={frameOf(seen.id)} offset={offsetOf(seen.id)} known={known}
         onFrame={value => {

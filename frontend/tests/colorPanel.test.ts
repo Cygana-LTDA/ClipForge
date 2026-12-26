@@ -33,6 +33,25 @@ test('Esc asks before it throws changes away, as many times as it is pressed', {
   }
 })
 
+test('nothing changes while the version is being saved, because the panel closes with it', { skip }, async () => {
+  await openPanel(adjust, '&saving')
+  await page.click(named('Exposição'))
+  await page.key('ArrowUp')
+  const before = await value('Exposição')
+  await page.click(button('Gravar nova versão'))
+  await page.until('window.endSave')
+  await page.click(named('Exposição'))
+  await page.key('ArrowUp')
+  assert.equal(await value('Exposição'), before)
+  // Refused, the panel is as it was and can be used again.
+  await page.evaluate('window.endSave("A sequência mudou em outra janela.")')
+  await page.until('document.querySelector(".color-error")')
+  await page.click(named('Exposição'))
+  await page.key('ArrowUp')
+  await page.key('ArrowUp')
+  assert.notEqual(await value('Exposição'), before)
+})
+
 test('a drag in the mesh is one step to undo, also from a point that was not the chosen one', { skip }, async () => {
   await openPanel({ version: 1, mathVersion: 1, layers: [{ id: 'malha', type: 'color-warper' }] })
   const middle = await page.middle('document.querySelector(".color-mesh-box")')

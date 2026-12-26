@@ -40,7 +40,7 @@ const document_ = {
     ...(id === 'a' && chosen && { videoFinish: { settings: { grade: chosen }, offset: 0 } }) })) },
 } as unknown as SequenceDocument
 
-declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number } }
+declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number; endSave?: (problem: string) => void } }
 window.asked = []
 window.saved = []
 window.questions = 0
@@ -111,7 +111,8 @@ window.fetch = async (url, init) => {
 function Page() {
   const [batch, setBatch] = useState<Operation[]>([])
   return <div className="app-shell"><SequenceColorSection path="/projects/p/sequence" revisionId="r" document={document_} capabilities={capabilities} batch={batch} most={50} disabled={false}
-    onSave={async operations => { window.saved.push(operations); return '' }} onStage={operations => setBatch([...batch, ...operations])} /></div>
+    // With `?saving` the server answers when the test says so.
+    onSave={async operations => { window.saved.push(operations); return query.has('saving') ? new Promise(done => { window.endSave = done }) : '' }} onStage={operations => setBatch([...batch, ...operations])} /></div>
 }
 createRoot(document.getElementById('root')!).render(<Page />)
 document.fonts.ready.then(() => { document.querySelector('details')!.open = true; window.ready = true })
