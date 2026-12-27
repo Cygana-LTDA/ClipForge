@@ -3,9 +3,9 @@ import type { FormEvent } from 'react'
 import {
   listProductions, loadPendingProduction, productionPath, readProduction, readProductionPlanSource,
   storePendingProduction, verifyProductionMutation,
-} from './productionApi'
+} from './base/productionApi'
 import { ProductionApiError } from '../shared/productionMediaApi'
-import type { Brief, PendingMutation, ProductionDetail, ProductionMutation, ProductionPlanSource, ProductionState } from './productionApi'
+import type { Brief, PendingMutation, ProductionDetail, ProductionMutation, ProductionPlanSource, ProductionState } from './base/productionApi'
 import { navigate } from '../shared/navigation'
 import ProductionEditorialWorkspace from './editorial/ProductionEditorialWorkspace'
 import NarrationVoiceTest from './narration/NarrationVoiceTest'
