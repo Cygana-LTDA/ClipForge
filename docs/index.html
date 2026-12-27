@@ -794,7 +794,7 @@
         <li><strong>Halo e grão.</strong> O anúncio ainda não desenha <a href="#cor-halo-grao"><code>halation</code> e <code>grain</code></a>: ligados, o <code>edit.json</code> e o programa de cor recusam o ajuste; com <code>"enabled": false</code>, ele passa. A camada ligada com <a href="#cor-mascaras"><code>mask</code></a> é recusada do mesmo jeito, também quando a máscara é só uma faixa de cor; desligada, passa.</li>
         <li><strong>LUT importada.</strong> É achada pelo SHA-256 entre os <code>.cube</code> da pasta <code>luts</code> ao lado do <code>edit.json</code>.</li>
         <li><strong>Trecho que destoa.</strong> O <code>review.py</code> compara o trecho acusado com o mais próximo da mediana, por <a href="#cor-automatico">ColorMatch</a>, e escreve os números que os aproximariam, ou por que não dá para comparar. Nada é gravado no <code>edit.json</code>. A revisão nunca prepara o programa de cor: se ele ainda não está pronto na máquina, ela segue sem a sugestão e diz em uma linha qual comando o prepara (<code>adcolor.py</code>).</li>
-        <li><strong>Filtro mudado no código.</strong> A chave da base guarda o que o <code>edit.json</code> pede. Os filtros escritos no <code>build.py</code> (corte, nitidez, zoom, tonemap, tarja, montagem das camadas e <code>plate_join</code>) e os de cada camada (<code>LayerPlan</code>, com luz, sombra, movimento e máscara da sala) têm o resumo guardado em <code>FILTERS_OF_ALWAYS</code>. Eles são desenhados para um trecho e camadas inventados. Enquanto são os de sempre, nada entra na chave e as bases prontas valem. Quem muda um deles não mexe no número: a chave muda sozinha e a base é refeita.</li>
+        <li><strong>Filtro mudado no código.</strong> A chave da base guarda o que o <code>edit.json</code> pede. Os filtros escritos no código (<code>plate_filters.py</code>: corte, nitidez, zoom, tonemap, tarja, montagem das camadas e <code>plate_join</code>) e os de cada camada (<code>LayerPlan</code>, com luz, sombra, movimento e máscara da sala) têm o resumo guardado em <code>FILTERS_OF_ALWAYS</code>. Eles são desenhados para um trecho e camadas inventados. Enquanto são os de sempre, nada entra na chave e as bases prontas valem. Quem muda um deles não mexe no número: a chave muda sozinha e a base é refeita.</li>
       </ul>
       <h4 id="cor-sequencia">Cor da sequência inteira</h4>
       <p>O campo opcional <code>grade</code> da montagem, no mesmo contrato <code>clipforge.grade</code>, vale para todos os trechos. A operação é <code>grade-sequence</code>; <code>settings: null</code> tira. Sem ele, nada é gravado, e documento antigo conserva bytes, assinatura e filtros.</p>
@@ -1089,6 +1089,25 @@
       <p><strong>Determinismo.</strong> Voz, trilha e efeitos são cortados no mesmo fim antes da mixagem, e o áudio da entrega termina com a imagem: dois builds do mesmo documento dão o mesmo PCM. A interface vem do Chromium, que não é uma função exata do tempo: a tolerância entre dois renders é de 45 dB de PSNR por quadro. <code>frame_determinism.py</code> mede a configuração em uso e as alternativas, sem trocar o padrão.</p>
       <p><strong>Interface e prévia.</strong> A biblioteca <code>template/scenes</code> desenha cada cena como função pura do tempo. As cores vêm do kit e de variáveis <code>--scn*</code>, que o vídeo troca com <code>opts.colors</code> ou <code>Scenes.colors</code>; sem escolha, vale o valor dos vídeos já aprovados. Cenas com o mesmo <code>slot</code> se revezam: a saída de uma termina quando a seguinte entra. A prévia escolhe os quadros pela ordem capa, inícios de trecho, tela final, fim de cada cena, último quadro e glitch, e diz quais ficaram de fora.</p>
       <p><strong>Trecho sem som.</strong> Um trecho de fala com pico abaixo de −70 dB para o build com o nome do trecho e a fonte. A exceção é o rascunho com palavras sintéticas (<a href="#contratos">contratos</a>).</p>
+      <h4 id="anuncio-arquivos">Arquivos da montagem</h4>
+      <p>Em <code>verticalad/scripts/montagem</code>, cada assunto tem o seu arquivo, e o build usa uma etapa de cada. As ligações vão num sentido só: nenhum deles importa o <code>build.py</code>. Um teste que troca uma função a troca no arquivo onde ela mora.</p>
+      <div class="table-wrap"><table><thead><tr><th>Arquivo</th><th>Do que cuida</th></tr></thead><tbody>
+        <tr><td><code>build.py</code></td><td>A entrada: lê o comando e chama as etapas na ordem. Nenhum outro arquivo do programa o importa.</td></tr>
+        <tr><td><code>buildplan.py</code></td><td>O <code>--plan</code>: o que o build refaria, e por quê.</td></tr>
+        <tr><td><code>ad_files.py</code></td><td>O arquivo bruto de cada trecho e as trocas de arquivo que todas as etapas usam.</td></tr>
+        <tr><td><code>take_speech.py</code>, <code>words_stage.py</code></td><td>O áudio e as palavras de cada trecho; a etapa que faz delas os tempos e a legenda.</td></tr>
+        <tr><td><code>ad_timing.py</code></td><td>O <code>timing.js</code>: onde cada trecho cai no anúncio.</td></tr>
+        <tr><td><code>overlay_folder.py</code>, <code>ui_frames.py</code></td><td>A pasta da interface (modelo, kit, cena do vídeo); os quadros dela.</td></tr>
+        <tr><td><code>site_source.py</code>, <code>scene3d_source.py</code></td><td>Página gravada e sala 3D usadas como fonte.</td></tr>
+        <tr><td><code>plate_filters.py</code>, <code>speed_ramp.py</code>, <code>layer_plan.py</code></td><td>Os filtros da imagem de um trecho; a mudança de velocidade; o lugar de cada camada.</td></tr>
+        <tr><td><code>take_plates.py</code>, <code>base_stage.py</code></td><td>A imagem pronta de cada trecho, com a chave do cache; a junção delas na base.</td></tr>
+        <tr><td><code>cached_blocks.py</code></td><td>O <code>--blocks</code>: pedaços de vídeo guardados e emendados sem recodificar.</td></tr>
+        <tr><td><code>ad_sound.py</code></td><td>Voz, trilha, efeitos e mixagem. A troca de trilha usa as mesmas funções.</td></tr>
+        <tr><td><code>final_video.py</code>, <code>compose_stage.py</code>, <code>ad_delivery.py</code></td><td>A imagem final; a etapa que a publica; o caminho da entrega e os stems.</td></tr>
+        <tr><td><code>range_preview.py</code></td><td>O <code>--range</code>: só um trecho, sem tocar na entrega.</td></tr>
+        <tr><td><code>build_stages.py</code></td><td>Os nomes das etapas, o tempo de cada uma e o que a entrega recusa.</td></tr>
+      </tbody></table></div>
+      <p>Efeitos sonoros, voz de fundo, texto de página e luz, máscara, sombra e câmera das cenas têm arquivos próprios na mesma pasta.</p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
