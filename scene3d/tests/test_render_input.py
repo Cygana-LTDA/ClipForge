@@ -201,3 +201,21 @@ def test_a_screen_comes_once_per_room():
     data["screens"] = [{"room": "rack", "prop": "tela", "material": {}, "sequence": {}}] * 2
     issues = [(i.code, i.path) for i in validate_render_input(data) if i.path.startswith("/screens/1")]
     assert issues == [("id.duplicate", "/screens/1/prop")]
+
+
+def test_the_range_ends_with_the_scene():
+    for past, want in ((0, []), (1, [("value.out_of_range", "/profile/range")])):
+        data = load_json(FIXTURES / "render-input" / "valid" / "delivery-N7.json")
+        data["profile"]["range"] = [data["totalFrames"] - 10, data["totalFrames"] + past]
+        assert [(i.code, i.path) for i in validate_render_input(data)] == want
+
+
+def test_only_a_person_in_a_layer_follows_the_soles():
+    data = load_json(FIXTURES / "render-input" / "valid" / "proof-N4.json")
+    room = data["rooms"][0]
+    follow = {"eye": [0, 1.4, 1], "rows": [[0, 1], [1, 1]], "scale": [1] * room["frames"]}
+    for mode, want in (("layer", []), ("card", ["só no modo layer"])):
+        data["people"] = [{"room": room["id"], "slot": "leon", "mode": mode, "sequence": {},
+                           "material": {"slot": "leon", "mode": mode, "frames": room["frames"], "follow": follow}}]
+        said = [i.message for i in validate_render_input(data) if i.path == "/people/0/material/follow"]
+        assert said == want

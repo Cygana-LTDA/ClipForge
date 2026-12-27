@@ -8,12 +8,18 @@ An extra or missing issue fails. Never edit a fixture to make a test pass.
 import copy
 import dataclasses
 import json
+from pathlib import Path
 
 import pytest
 
 from scene3d.validate import registry as R
+from scene3d.validate.assets import check_budget
 from scene3d.validate.document import validate_document, validate_file
+from scene3d.validate.edit import EditInfo, EditTake
+from scene3d.validate.issues import Issues
 from scene3d.validate.resolve import event_frames
+from scene3d.validate.scene import ResolvedRoom
+from scene3d.validate.timing import SceneTime, lay_rooms
 
 from .conftest import FIXTURES, load_json
 
@@ -237,3 +243,32 @@ def test_rules_of_the_whole_scene(context):
         d["timing"]["takes"] = ["R1"]
         d["camera"]["inset"] = 2.0          # 2 m from each wall of a room 3.2 m wide: nowhere to go
     assert codes("dolly-three-rooms.json", alone) == [("camera.path_invalid", "/rooms/0/size")]
+
+
+def test_a_unit_may_end_in_the_last_u_of_the_rack(context):
+    slots = R.PROCEDURAL_PROPS["rack-19-aberto"]["slots"]
+    for slot, want in ((slots - 1, []), (slots, [("prop.slot_overflow", "/rooms/0/props/2/slot")])):
+        doc = load_json(FIXTURES / "documents" / "valid" / "procedural-rack.json")
+        doc["rooms"][0]["props"][2]["slot"] = slot                   # two units high
+        res = validate_document(doc, edit=context["edit"], library=context["library"])
+        assert [(i.code, i.path) for i in res.issues if i.severity == "error"] == want
+
+
+@pytest.mark.parametrize("off, ok", [(-2, False), (-1, True), (0, True), (1, True), (2, False)])
+def test_the_rooms_may_miss_the_takes_by_one_frame(off, ok):
+    edit = EditInfo(path=Path("edit.json"), fps=30, intro_frames=0,
+                    takes=[EditTake(id="R1", index=0, frames=90, audio="mute", words=[])])
+    iss = Issues()
+    room = ResolvedRoom(index=0, id="sala", take="R1", start_frame=0, frames=90 + off, events=[], assets=[], budget={}, data={})
+    assert lay_rooms(iss, [room], SceneTime(edit, ["R1"])) == 90 + off
+    assert [(i.code, i.path) for i in iss.items] == ([] if ok else [("timing.total_mismatch", "/rooms")])
+
+
+@pytest.mark.parametrize("over, fits, said", [
+    (-1, True, []), (1, True, [("warning", "budget.vram_near_limit")]), (None, False, [("error", "budget.vram_exceeded")])])
+def test_the_memory_of_a_room_warns_near_the_limit_and_refuses_past_it(over, fits, said):
+    limit = R.ROOM_BUDGET["texture2k"]
+    used = limit["error"] + 1 if over is None else limit["warning"] + over
+    iss = Issues()
+    assert check_budget(iss, "/rooms/0", "sala", {"texture2k": used, "triangles": 0}) is fits
+    assert [(i.severity, i.code) for i in iss.items] == said
