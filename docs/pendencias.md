@@ -294,7 +294,6 @@ aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as 
     - A ordem em que a mudança de velocidade junta os quadros ainda depende de uma versão trocada à mão. O resto do som e da imagem já
       percebe sozinho quando o código muda. (`RAMP_PLATE_VERSION`, `speed_ramp.py`)
     - Quatro gravações de arquivo parecidas com a gravação segura continuam à parte. (`ad_delivery.py`, `music.py`, `ingest.py`, `site_source.py`)
-    - Duas sobras sem uso: `HOTWORDS_DEFAULT` e `word_levels`. (`comum/speech.py`)
     - Mexer no som chama 289 testes em vez de 1.595, mas eles ainda montam anúncios completos e levam quase o mesmo tempo. (`AD_BUILD_FILES`)
     - O guia do pedido está no limite de tamanho: antes de acrescentar algo, é preciso tirar ou mudar de arquivo. (`edit-json.md`, 8.000 tokens)
 242. **Pastas da tela: o que sobrou.** Os arquivos já estão em pastas por assunto (`docs/index.html#tela-pastas`).

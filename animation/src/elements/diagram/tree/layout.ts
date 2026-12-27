@@ -107,11 +107,6 @@ export function layeredNodes({ parents, depth, slot, leaves }: TreeSlots, area: 
   }));
 }
 
-/** Height of the whole tree, px. */
-export function treeHeight(layout: Extract<TreeLayout, { ok: true }>): number {
-  return layout.nodes.reduce((max, n) => Math.max(max, n.top + n.height), 0) - layout.nodes.reduce((min, n) => Math.min(min, n.top), Infinity);
-}
-
 export interface TreeTiming {
   /** Frames between the start of one node and the next. */
   stagger: number;

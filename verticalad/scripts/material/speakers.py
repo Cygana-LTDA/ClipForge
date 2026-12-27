@@ -303,7 +303,7 @@ def refine_phrases(words: list[dict], phrases: list[list[dict]], a: np.ndarray, 
 
 
 def measure_levels(words: list[dict], a: np.ndarray, sr: int, offset: float = 0.0, min_span: float = MIN_LEVEL_SPAN) -> None:
-    """RMS dB of each word (as speech.word_levels), but over at least ``min_span`` seconds centred
+    """RMS dB of each word, over at least ``min_span`` seconds centred
     on the word: Whisper emits zero-length words (Cygana "pessoa" 36.28-36.28), which measured
     -99 dB and became "off-camera" whatever their real level."""
     for w in words:
