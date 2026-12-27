@@ -142,7 +142,7 @@ def test_texto_cai_livre_nao_atravessa_rosto_e_cai_segue_igual(tmp_path):
     chega = lambda p, t: any("CAFÉ" in a for a in olha(v, p, t))  # noqa: E731
     assert chega(v.planos[0], 0.01) and not chega(v.planos[0], 0.5)
     assert not any(chega(v.planos[1], t) for t in (0.01, 0.09, 0.17, 0.5))
-    q = [v._queda(p, p.textos[0], 0) for p in v.planos[1:3]]
+    q = [v.letreiros.queda(p, p.textos[0], 0) for p in v.planos[1:3]]
     assert q[0] < 40 and q[1] == 40      # sem rosto no caminho, é o mesmo 'cai'
     assert (v.cena(v.planos[2], 0.05) == v.cena(v.planos[3], 0.05)).all()
 

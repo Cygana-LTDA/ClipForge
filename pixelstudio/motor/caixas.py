@@ -42,3 +42,22 @@ def _pedaco(p,t,folga=0):
     if not getattr(p,'janela',None): return T
     n,i,div=p.janela; dx,dy,a,b=efeitos.janelas(n,div,[_centro(p,t)]*n)[i]; a,b=int(a),int(b); f=folga+(efeitos.FOLGA_DIAG if folga and div=='diag' else 0); a+=f*(i>0); b-=f*(i<n-1)
     return formato.Area(T.x0,max(a,T.y0)+dy,T.x1,min(b,T.y1)+dy) if div=='h' else formato.Area(max(a,T.x0)+dx,T.y0,min(b,T.x1)+dx,T.y1)
+# para onde aponta um balão ou um efeito: um ator, um ponto do mundo ou um pixel
+def _cara(p,em,t,info):
+    """A caixa do rosto para onde o balão aponta: a do ator, ou o ponto, que não tem tamanho. None se não está em cena."""
+    em=valor(em,t,p)
+    if isinstance(em,str): a=next((a for a in info['atores'] if a['nome']==em or a['nome'].startswith(em)),None); return a and rosto(a,info)
+    X,Y=(info['cam'].ve(em) if len(em)==3 and info['cam'] is not None else em)[:2]; return X,Y,X,Y
+def _ponto(p,em,t,info):
+    """Ponto da tela (col, lin, profundidade): cabeça de um ator, ponto do mundo ou pixel."""
+    if em is None: return None
+    em=valor(em,t,p)
+    if isinstance(em,str):
+        for a in info['atores']:
+            if a['nome']==em or a['nome'].startswith(em):
+                if a.get('rosto'): b=a['rosto']; return (b[0]+b[2])/2,b[1],0.      # com mão na frente ou deitado, o alto do desenho não é a cabeça
+                if a.get('close'): x0,y0,m=a['tela']; l,c=np.where(m); k=l<l.min()+30; return x0+c[k].mean(),y0+l.min(),0.
+                X,Y,z=info['cam'].ve(a['p']); l,c=np.where(a['m']); k=l<l.min()+14; return X-a['ancora'][0]+c[k].mean(),Y-a['ancora'][1]+l.min(),z
+        return None
+    if len(em)==3 and info['cam'] is not None: return info['cam'].ve(em)
+    return em[0],em[1],0.

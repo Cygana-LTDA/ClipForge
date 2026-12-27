@@ -29,11 +29,11 @@ def mede(pasta):
     for n,p in L.items():
         a=v.cena(p,.6); R['legenda '+n]=dict(onde=onde(a,v.legenda(a,p,.6)),rostos=caras(p,.6),fica=len({v.linha_legenda(p,t) for t in np.linspace(0,p.dur,9)}))
     for n,p in B.items():
-        q=p.quadros[0] if p.quadros else p; v.cena(q,.6); info=v.info; R['balão '+n]=dict(caixas=[[float(k) for k in v._caixa_balao(q,b,.6,v._cara(q,b.alvo,.6,info))] for b in q.baloes],rostos=caras(q,.6),area=list(caixas._pedaco(q,.6,10)))
+        q=p.quadros[0] if p.quadros else p; v.cena(q,.6); info=v.info; R['balão '+n]=dict(caixas=[[float(k) for k in v.letreiros._caixa_balao(q,b,.6,caixas._cara(q,b.alvo,.6,info))] for b in q.baloes],rostos=caras(q,.6),area=list(caixas._pedaco(q,.6,10)))
     for n,x in T.items():
         p=Plano(dur=2.,textos=x,legenda=False).monta({}); R['texto '+n]=onde(v.cena(Plano(dur=2.,legenda=False).monta({}),1.9),v.cena(p,1.9))
     for n,c in dict(celular=celular([(0,'ele','Chegou?'),(.2,'eu','Agora mesmo.'),(.4,'ele','A impressora continua sem achar a rede.')]),papel=papel('CHECKLIST','|'.join(['+ conferir o backup','- trocar a senha']*5),carimbo='APROVADO'),recado=lambda t:recado('VOLTO JÁ'),tela=tela_cheia('erro')).items():
-        m=c(2.)[1]; p=Plano(dur=3.,sobre=Sobre(c),legenda=False).monta({}); R['cartela '+n]=[*m.shape,*v._meio(p.sobre[0],p,1.)]
+        m=c(2.)[1]; p=Plano(dur=3.,sobre=Sobre(c),legenda=False).monta({}); R['cartela '+n]=[*m.shape,*v.letreiros._meio(p.sobre[0],p,1.)]
     for m,k in (('pixel',{}),('lotus',{}),('padaria',dict(nome='PADARIA AURORA DO BAIRRO NOVO'))): p=cartao_final(m,linha='Uma linha bem comprida que ainda cabe embaixo do nome, em duas',dur=3.,**k).monta({}); a=v.cena(p,2.9); R['cartão '+m]=onde(np.zeros_like(a)+a[0,0],a)
     F=estudio.Fala(dict(id='x',quem='pixel',texto='Pneumoultramicroscopicossilicovulcanoconióticos',dur_s=1.))
     R['recusas']=[recusa(lambda:Plano(dur=1.,textos=Texto('UM TEXTO QUE NUNCA ACABA '*12)).monta({})),recusa(lambda:Plano(dur=1.,baloes=Balao(LONGA+' '+LONGA,(200,100))).monta({})),recusa(lambda:Plano(falas=['x']).monta({'x':F})),
