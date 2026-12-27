@@ -193,12 +193,10 @@ internal sealed record ColorPlace(string Id, int Index, bool Replaces)
             if (layers[there].Type != "adjust") throw new ArgumentException($"A camada {id} é do tipo {layers[there].Type}, e a proposta é uma camada adjust. Use outro layerId.");
             return new(id, there, true);
         }
-        var converted = layers.TakeWhile(Converts).Count();
+        var converted = layers.TakeWhile(layer => GradeStages.Converts(layer)).Count();
         if (before is null) return new(id, last ? layers.Count : converted + layers.Skip(converted).TakeWhile(layer => layer.Type == "adjust").Count(), false);
         if (Find(before) is not (>= 0 and var next)) throw new ArgumentException($"beforeLayer: a camada {before} não está neste ajuste.");
         return next >= converted ? new(id, next, false) : throw new ArgumentException("beforeLayer: a conversão da gravação vem antes de qualquer ajuste.");
-
-        static bool Converts(GradeLayer layer) => layer.Type is "hdr" or "log" || layer.Type == "lut" && layer.Options?.GetValueOrDefault("role") == "technical";
     }
 
     /// <summary>What reaches the proposal.</summary>

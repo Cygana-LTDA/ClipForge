@@ -158,7 +158,8 @@ public static class GradeStages
     internal static bool IsLut(GradeLayer layer) => layer.Type == "lut";
     /// <summary>An imported table that converts the recording. It may stand anywhere in the list, but like the formulas it takes the whole picture.</summary>
     internal static bool IsTechnical(GradeLayer layer) => IsLut(layer) && layer.Options?.GetValueOrDefault("role") == LutLayer.Technical;
-    internal static bool Converts(GradeLayer layer, GradeLayerTypes? types = null) => IsTechnical(layer) || (types ?? GradeLayerTypes.Default).TryGet(layer.Type, out var type) && type.First;
+    /// <summary>It takes the place of a conversion: before the adjustments and over the whole picture. Whether it converts a recording is <see cref="GradeConversion.Of"/>.</summary>
+    public static bool Converts(GradeLayer layer, GradeLayerTypes? types = null) => IsTechnical(layer) || (types ?? GradeLayerTypes.Default).TryGet(layer.Type, out var type) && type.First;
 
     /// <summary>How many of these layers make the picture that <c>input: base</c> reads in a layer right after them: up to the last one that converts the recording. A
     /// picture in Log or in HDR is no original to go back to, so a technical table gives a new base, with what was corrected before it.</summary>

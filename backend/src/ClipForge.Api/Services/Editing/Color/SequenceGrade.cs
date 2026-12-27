@@ -95,10 +95,7 @@ internal static class SequenceGrades
         grade.Layers.Where(layer => layer.Type == "lut" && layer.Enabled).Select(layer => layer.Options?.GetValueOrDefault("table")).OfType<string>();
 
     /// <summary>True when the picture leaves the grade in ordinary colour and did not arrive in it.</summary>
-    internal static bool Converts(GradeDocument? grade) => grade?.Layers.Any(layer => layer.Enabled && (layer.Type is "hdr" or "log" ||
-        layer.Type == "lut" && layer.Options is { } options && options.GetValueOrDefault("role") == "technical" &&
-            options.GetValueOrDefault("expects") != Ordinary && options.GetValueOrDefault("produces") is null or Ordinary)) == true;
-    private const string Ordinary = "bt709";
+    internal static bool Converts(GradeDocument? grade) => GradeConversion.In(grade).Any(conversion => conversion.Ordinary);
 
     /// <summary>The tables of a grade, in order (<see cref="GradeStages.Of"/>), with the sizes that FFmpeg takes in the ones that move. The render, the
     /// images and the live preview all ask here. Halation and grain are not colours, and do not change the tables nor their names.</summary>
@@ -108,8 +105,7 @@ internal static class SequenceGrades
     internal static Func<string, CubeLut?> Find(IReadOnlyDictionary<string, CubeLut>? luts) => table => luts?.GetValueOrDefault(table);
 
     /// <summary>True when the recording is Log: it says so in a layer, or in the table that converts it.</summary>
-    internal static bool FromLog(GradeDocument? grade) => grade?.Layers.Any(layer => layer.Enabled && (layer.Type == "log" ||
-        layer.Type == "lut" && layer.Options is { } options && options.GetValueOrDefault("role") == "technical" && GradeLogProfiles.Find(options.GetValueOrDefault("expects") ?? "") is not null)) == true;
+    internal static bool FromLog(GradeDocument? grade) => GradeConversion.In(grade).Any(conversion => conversion.FromLog);
 
     /// <summary>Added to the recipe when a Log recording that names no matrix is read as BT.709.</summary>
     internal const string LogRecipe = "/log-bt709-v1";

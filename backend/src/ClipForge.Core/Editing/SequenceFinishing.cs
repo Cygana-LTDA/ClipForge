@@ -151,7 +151,7 @@ public static partial class SequenceFinishing
     /// <exception cref="ArgumentException">A conversion of the recording has controls that change along the time.</exception>
     public static void RequireStillConversions(GradeDocument grade)
     {
-        if (grade.Layers.FirstOrDefault(layer => layer.Type is "hdr" or "log" && Grading.IsAnimated(grade with { Layers = [layer] })) is { } moving)
+        if (grade.Layers.FirstOrDefault(layer => GradeStages.IsConversion(layer) && Grading.IsAnimated(grade with { Layers = [layer] })) is { } moving)
             throw EditRefusal.OfLayer(EditRefusal.ConversionMoves, moving.Id, $"a conversão da gravação ({moving.Type}) não pode ser animada. Deixe-a parada e anime um ajuste depois dela.");
     }
 
@@ -163,7 +163,7 @@ public static partial class SequenceFinishing
         if (Grading.KeyExtent(grade) is var extent && extent > Math.Max(length, Grading.KeyExtent(inherited)))
             throw new ArgumentException($"A animação da cor da sequência vai até o quadro {extent - 1}, e a sequência tem {length} quadros. Traga os quadros-chave para dentro dela.");
         // The recording is converted before anything else, and each segment already has its colour when this one arrives.
-        if (grade.Layers.FirstOrDefault(layer => layer.Type is "hdr" or "log" || layer.Type == "lut" && layer.Options?.GetValueOrDefault("role") == "technical") is { } conversion)
+        if (grade.Layers.FirstOrDefault(layer => GradeStages.Converts(layer)) is { } conversion)
             throw EditRefusal.OfLayer(EditRefusal.ConversionOnWhole, conversion.Id, "converter a gravação é por trecho. Na cor da sequência inteira, use só ajustes, estilos e LUT criativa.");
         RequireNoMasks(grade);
         if (MovingGrade(grade, 0, Math.Max(length, 1)) is var moving && moving > MaxGradeFrames)
