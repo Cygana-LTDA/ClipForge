@@ -1,6 +1,7 @@
 """Safe zones per destination (zones.py), their use in the preview sheet, and the caption baseline
 of the template (moved from y 1250 to y 1180 on 2026-12-02 so it clears the ads' bottom line)."""
 import re
+from types import SimpleNamespace
 
 import pytest
 
@@ -25,11 +26,34 @@ def test_destinations_have_the_researched_zones():
     assert zones.DEFAULT_DESTINATIONS == tuple(adlib.DESTINATIONS)
 
 
-def test_reels_only_mask_matches_the_historical_review_mask():
+def test_reels_only_mask_is_the_one_of_the_sheets_before_destinations_existed():
     boxes = re.findall(r"drawbox=[^,]+", zones.mask_filter(["reels"]))
-    assert ",".join(boxes) == review.MASK
+    assert boxes == ["drawbox=x=0:y=0:w=1080:h=220:color=red@0.28:t=fill", "drawbox=x=0:y=1500:w=1080:h=420:color=red@0.28:t=fill",
+                     "drawbox=x=940:y=1000:w=140:h=500:color=red@0.28:t=fill"]
     assert zones.mask_filter(["reels"]).startswith("format=rgba,")      # alpha blends in RGBA, not YUV
     assert "red@0.12" in zones.mask_filter(zones.DEFAULT_DESTINATIONS)
+
+
+@pytest.mark.parametrize("dests", [["reels"], ["tiktok", "shorts"]])
+def test_the_sheets_of_the_preview_and_of_the_review_shade_the_same_zones(tmp_path, monkeypatch, dests):
+    class SheetMade(Exception):
+        pass
+
+    def run(command):
+        if command[-1].endswith("sheet.png"):
+            raise SheetMade(command[command.index("-vf") + 1])
+        return SimpleNamespace(stdout="60")
+
+    monkeypatch.setattr(review.media_tools, "run", run)
+    monkeypatch.setattr(review.media_tools, "ffprobe_json", lambda path: {"streams": [{"codec_type": "video", "width": 1080, "height": 1920}]})
+    monkeypatch.setattr(review, "load_timing", lambda ed, work: {})
+    monkeypatch.setattr(review.subprocess, "run", lambda *a, **k: SimpleNamespace(stderr="I: -14.0 LUFS Peak: -1.0 dBFS"))
+    edit = SimpleNamespace(total_frames=60, total=2.0, fps=30, takes=[], data={})
+    with pytest.raises(SheetMade) as made:
+        review.run_review(edit, tmp_path, tmp_path, SimpleNamespace(destinations=",".join(dests), video="entrega.mp4"))
+    timing = {"fps": 30, "frames": 60, "endCard": 1.5, "total": 2.0, "takes": [{"id": "R1", "out": 0.5, "end": 1.5}], "glitch": []}
+    preview_sheet = preview.build_filter([{"frame": 10, "t": 0.333, "reason": ""}], 30, timing, True, dests=dests)
+    assert zones.mask_filter(dests) in str(made.value) and zones.mask_filter(dests) in preview_sheet
 
 
 def test_unknown_destination_is_an_error():

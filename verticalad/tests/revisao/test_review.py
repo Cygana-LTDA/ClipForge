@@ -202,9 +202,8 @@ def _edge_case(tmp_path, monkeypatch, env, words, **smap):
     if words is not None:
         doc = {"schema": "clipforge.speaker-map", "version": 1, "source": str(raw), "words": words, **smap}
         (tmp_path / "speakers.json").write_text(json.dumps(doc), encoding="utf-8")
-    take = SimpleNamespace(id="R4", audio="voice", start=3.0, end=6.0, out=0.0, out_end=3.0)
-    ed = SimpleNamespace(takes=[take], path=tmp_path / "edit.json", source=str(raw), data={})
-    monkeypatch.setattr(review, "take_source", lambda ed, take: raw)
+    take = SimpleNamespace(id="R4", audio="voice", source_path=raw, start=3.0, end=6.0, out=0.0, out_end=3.0)
+    ed = SimpleNamespace(takes=[take], path=tmp_path / "edit.json", data={})
     monkeypatch.setattr(review.speech, "extract_wav", lambda *a, **k: None)
     monkeypatch.setattr(review.speech, "read_wav", lambda p: (None, 16000))
     monkeypatch.setattr(review.speech, "envelope", lambda a, sr, step: np.array(env, float))
