@@ -302,6 +302,15 @@ aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as 
     - Os campos de legenda da montagem ainda moram no arquivo da montagem. (`SequenceAssemblyEditor.tsx`, 476 linhas)
     - Três imagens não são usadas por ninguém: vieram do modelo de site e podem sair. (`frontend/src/assets`)
     - Uma parte registrada sozinha pode não compilar, e o registro aceita. (`commit_paths.py`)
+243. **Sete arquivos grandes para dividir só quando alguém já for mexer neles** (usuário, 27/12/2026). Funcionam e não têm pressa. O relatório fica só
+    nesta máquina, em `artifacts/modularidade-2026-12/arquivos-grandes.md`.
+    - Tela de editar animação: um bloco de cerca de 520 linhas junta abrir, desfazer, conferir, salvar e desenhar. É a que mais merece, mas nenhum
+      teste abre essa tela: criar um antes. (`AnimationWorkspace.tsx`)
+    - Render da animação e download do YouTube: vistos só por cima. Ler antes de decidir se vale. (`AnimationRendering.cs`, `YoutubeDownloadService.cs`)
+    - Testes da API: sete assuntos num arquivo só; separar por assunto. (`CoreTests.cs`)
+    - Roteiro de corte em papel: leitura, cálculo e desenho juntos. (`paperedit.py`)
+    - Quem fala no vídeo: a função principal calcula e imprime o relatório junto. (`speakers.py`)
+    - Uma cena da animação: uma função de 561 linhas, que dá para partir em etapas. (`handoff/logic.ts`, `handoffModel`)
 
 ## Melhorias pedidas pelos agentes
 
