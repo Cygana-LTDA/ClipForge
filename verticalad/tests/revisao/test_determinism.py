@@ -12,11 +12,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import ad_delivery
 import ad_files
 import ad_sound
 import ad_timing
 import adlib
-import build
 import frame_determinism
 import sfx
 
@@ -108,8 +108,8 @@ def test_the_end_of_the_mix_is_never_dropped(tmp_path):
 def test_the_delivery_keeps_every_frame_and_its_audio_ends_with_the_picture(tmp_path, seconds):
     ffmpeg("-f", "lavfi", "-i", f"color=black:s=64x64:r={FPS}", "-frames:v", 77, "-c:v", "libx264", "-pix_fmt", "yuv420p", tmp_path / "v.mp4")
     ffmpeg("-f", "lavfi", "-i", f"sine=f=300:r=48000:d={seconds}", "-ac", "2", "-c:a", "pcm_s16le", tmp_path / "mix.wav")
-    a = build.mux_delivery(tmp_path / "v.mp4", tmp_path / "mix.wav", tmp_path / "a.mp4")
-    b = build.mux_delivery(tmp_path / "v.mp4", tmp_path / "mix.wav", tmp_path / "b.mp4")
+    a = ad_delivery.mux_delivery(tmp_path / "v.mp4", tmp_path / "mix.wav", tmp_path / "a.mp4")
+    b = ad_delivery.mux_delivery(tmp_path / "v.mp4", tmp_path / "mix.wav", tmp_path / "b.mp4")
     assert ad_files.count_frames(a) == 77
     streams = {s["codec_type"]: s for s in adlib.ffprobe_json(str(a))["streams"]}
     assert float(streams["audio"]["duration"]) == pytest.approx(77 / FPS, abs=0.001)

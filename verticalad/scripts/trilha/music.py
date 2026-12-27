@@ -791,7 +791,7 @@ def update_stems(work: Path, before: dict, *, output: Path, mdir: Path, track_id
 
 
 def mux(video: Path, audio: Path, out: Path) -> None:
-    """Fallback for build.mux_delivery (same settings) while build.py does not expose it: video
+    """Fallback for ad_delivery.mux_delivery (same settings) while build.py does not expose it: video
     bitstream copied untouched, AAC 256k/48 kHz, +faststart, -shortest."""
     run(["ffmpeg", "-v", "error", "-n", "-i", str(video), "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0",
          "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-shortest",
@@ -805,9 +805,9 @@ def video_md5(path: Path) -> str:
 
 def cmd_apply(args) -> int:
     # imported here: scan must keep working while the files of the build are being edited
+    import ad_delivery
     import ad_sound
     import ad_timing
-    import build
 
     t0 = time.monotonic()
     out = Path(args.output).resolve()
@@ -832,7 +832,7 @@ def cmd_apply(args) -> int:
             raise SystemExit(f"stems.json total {stems.get('total')} != edit total {ed.total:.4f}: the edit changed after the render")
     else:
         # workspaces rendered before stems existed: the delivered MP4 is the video source (-map 0:v)
-        video = build.delivered_path(ed); voice = work / "voice.wav"; sfx = work / "sfx.wav"
+        video = ad_delivery.delivered_path(ed); voice = work / "voice.wav"; sfx = work / "sfx.wav"
     for p in (video, voice, sfx):
         if not p.is_file():
             raise SystemExit(f"missing input: {p}")
@@ -872,7 +872,7 @@ def cmd_apply(args) -> int:
         ad_sound.mix_tracks(voice, mdir / "music.wav", sfx, mix, mdir / "mix.wav", run=run, on_measured=lambda: progress(60))
         progress(80)
         # one mux for builds and remixes: a delivery with a new track is muxed exactly like the original
-        getattr(build, "mux_delivery", mux)(video, mdir / "mix.wav", partial)
+        getattr(ad_delivery, "mux_delivery", mux)(video, mdir / "mix.wav", partial)
         progress(90)
         _, lufs, tp = ebur128(partial)
         same = video_md5(partial) == video_md5(video)

@@ -8,6 +8,7 @@ import sys
 import numpy as np
 import pytest
 
+import ad_delivery
 import ad_files
 import ad_sound
 import adlib
@@ -103,7 +104,7 @@ def test_the_sample_ad_runs_from_start_to_end(tmp_path, monkeypatch, final_quali
     monkeypatch.setattr(sys, "argv", ["build.py", str(edit), "--work", str(tmp_path / "work"), "--no-whisper", "--allow-synthetic-words"])
     build.main()
     ed = adlib.load_edit(edit)
-    out, cover = build.output_paths(ed)
+    out, cover = ad_delivery.output_paths(ed)
     info = adlib.probe_source(str(out))
     assert (info["width"], info["height"]) == (1080, 1920) and ad_files.count_frames(out) == ed.total_frames
     assert cover.is_file()

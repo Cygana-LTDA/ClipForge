@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_delivery
 import ad_sound
 import ad_timing
 import adlib
@@ -39,6 +40,7 @@ import scene3d_source
 import site_source
 import take_plates
 import take_speech
+import ui_frames
 import words_stage
 from build_cache import file_stamp, write_json
 
@@ -233,7 +235,7 @@ class Plan:
         total = ed.total_frames
         if overlay_dir is None:
             return {"action": "depends", "dependsOn": dep, "frames": total}
-        receipt = build.frames_receipt(ed, work, overlay=overlay_dir)
+        receipt = ui_frames.frames_receipt(ed, work, overlay=overlay_dir)
         complete = len(list((work / "ov").glob("o_*.png"))) == total
         if complete and receipt.matches():
             return {"action": "reuse", "why": "recibo confere", "frames": total}
@@ -250,9 +252,9 @@ class Plan:
 
     def compose(self, ed: adlib.Edit, v: str, work: Path, timing: dict | None, timing_dep: str | None,
                 base: dict | None, segments: list[dict] | None, frames: dict | None) -> dict:
-        out, _ = build.output_paths(ed, self.args.output, self.args.cover_output)
+        out, _ = ad_delivery.output_paths(ed, self.args.output, self.args.cover_output)
         item = {"output": str(out), "remux": True}
-        warnings = build.old_delivery_warnings(ed, self.args.output, self.args.cover_output)
+        warnings = ad_delivery.old_delivery_warnings(ed, self.args.output, self.args.cover_output)
         if warnings:
             item["warnings"] = warnings
         if out.exists() and not self.args.overwrite:

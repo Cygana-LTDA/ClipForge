@@ -75,11 +75,11 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_delivery
 import ad_files
 import ad_sound
 import ad_timing
@@ -95,8 +95,9 @@ import scheduler
 import site_source
 import take_plates
 import take_speech
+import ui_frames
 import words_stage
-from build_cache import StageReceipt, content_hash, file_stamp, input_key, tool_stamp, tree_content, workspace_lock, write_json
+from build_cache import StageReceipt, file_stamp, input_key, tool_stamp, workspace_lock, write_json
 from render_lock import BuildTurns, LONG, SHORT
 
 STAGES = ["words", "overlay", "base", "audio", "frames", "compose"]
@@ -107,36 +108,6 @@ RENDER_STAGES = {"base", "frames", "compose"}
 X264_FINAL = ["-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p"]
 # the x264 options alone left primaries "unknown"; tag BT.709 in the bitstream instead
 BT709_BSF = "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1"
-STEMS_SCHEMA = "clipforge.vertical-ad-stems"
-
-
-def old_delivery(ed: adlib.Edit, p: str) -> Path | None:
-    """The file a relative `output` / `cover.output` names from the repository root, where these paths
-    started until 2026-12-24, when it exists and is not the file the path names today."""
-    old = ad_files.REPO / p
-    if Path(p).is_absolute() or not old.is_file() or old.resolve() == ed.rel(p).resolve():
-        return None
-    return old
-
-
-def delivered_path(ed: adlib.Edit) -> Path:
-    """The MP4 this edit already delivered, to be read: at its place, or at the old one when only that
-    exists (a video built before the change)."""
-    p = ed.data["output"]
-    q = Path(p)
-    if q.is_absolute():
-        return q
-    return ed.rel(p) if ed.rel(p).is_file() else old_delivery(ed, p) or ed.rel(p)
-
-
-def old_delivery_warnings(ed: adlib.Edit, output: str | None = None, cover_output: str | None = None) -> list[str]:
-    """What to say before a build whose edit.json already delivered to the old place. Nothing is moved,
-    deleted or replaced there; the paths of the command line never changed meaning."""
-    cover = (ed.data.get("cover") or {}).get("output")
-    asked = [("output", ed.data["output"], output), ("cover.output", cover, cover_output)]
-    return [f"{field} relativo agora parte da pasta do edit.json: vai para {ed.rel(p).resolve()}. Já existe um arquivo no "
-            f"lugar antigo, {old.resolve()}, e ele fica como está"
-            for field, p, override in asked if p and not override and (old := old_delivery(ed, p))]
 
 
 def synthetic_refusal(ed: adlib.Edit, work: Path, stages: list[str], allowed: bool) -> str | None:
@@ -153,154 +124,6 @@ def synthetic_refusal(ed: adlib.Edit, work: Path, stages: list[str], allowed: bo
         return ("as palavras são sintéticas (words.json com synthetic: true): o vídeo não pode ser entregue. Grave a fala e "
                 "rode a etapa words; para um rascunho, passe --allow-synthetic-words")
     return None
-
-
-# ------------------------------------------------------------------ frames / compose
-
-def frames_receipt(ed: adlib.Edit, work: Path, overlay: Path | None = None) -> StageReceipt:
-    """Receipt of the full UI render in <work>/ov: valid while the overlay folder, the renderer,
-    node and the browser are the ones that produced it. The range preview reads it to reuse frames.
-    `overlay`: the overlay folder to key (build.py --plan passes the one its dry run assembled)."""
-    renderer = adlib.MODULE_DIR / "renderer"
-    frames = [work / "ov" / f"o_{i:04d}.png" for i in range(ed.total_frames)]
-    dependencies = work / ".build-cache" / "frame-dependencies.json"
-    # Same candidates as frames.js's browserPath(). When that executable changes, its
-    # screenshots and font rendering must be regenerated even if the overlay bytes stayed put.
-    browsers = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
-                "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-                "C:/Program Files/Microsoft/Edge/Application/msedge.exe"]
-    key = input_key("frames-v1", ed.fps, ed.total_frames, tree_content(overlay or work / "overlay"),
-                    [content_hash(renderer / name) for name in ("frames.js", "probe.js", "package-lock.json")],
-                    tool_stamp("node"), [file_stamp(Path(path)) if path else None for path in browsers],
-                    *adlib.browser_args(ed))
-    return StageReceipt(work, "frames", key, [work / "rects.json", work / "frames-sigs.json", dependencies, *frames])
-
-
-def stage_frames(ed: adlib.Edit, work: Path, workers: int, reuse: Path | None = None):
-    """UI frames + rects.json (element boxes per frame: safe zones and rhythm in review.py) +
-    frames-sigs.json (what each frame paints). `reuse`: a work folder whose frames with an identical
-    signature are copied instead of rendered: the main version's for a hook, or `work` itself with
-    --blocks (the previous ov/ stays in place until the new render is complete)."""
-    renderer = adlib.MODULE_DIR / "renderer"
-    ov = work / "ov"
-    dependencies = work / ".build-cache" / "frame-dependencies.json"
-    receipt = frames_receipt(ed, work)
-    if len(list(ov.glob("o_*.png"))) == ed.total_frames and receipt.matches():
-        adlib.log(f"frames: {ed.total_frames} quadros de interface reaproveitados")
-        scheduler.note_reused()
-        return
-    if not adlib.renderer_ready(renderer):
-        raise RuntimeError(adlib.renderer_missing(renderer))
-    receipt.invalidate()
-    adlib.log(f"frames: renderizando {ed.total_frames} quadros de interface")
-    dependencies.parent.mkdir(parents=True, exist_ok=True)
-    dependencies.unlink(missing_ok=True)
-    # Render into temp names and publish only a complete render: an interrupted or failed render
-    # used to leave a half-filled ov/ that compose or the range preview could pick up. Leftovers of
-    # a killed run are ours to remove (the workspace lock is held).
-    for stale in [*work.glob(".ov-*.partial"), *work.glob(".ov-*.old")]:
-        shutil.rmtree(stale, ignore_errors=True)
-    token = f"{os.getpid()}-{time.monotonic_ns()}"
-    tmp_ov = work / f".ov-{token}.partial"           # frames.js creates it
-    tmp_files = {work / "rects.json": work / f".rects-{token}.partial.json",
-                 work / "frames-sigs.json": work / f".frames-sigs-{token}.partial.json",
-                 dependencies: dependencies.with_name(f".{dependencies.stem}-{token}.partial.json")}
-    cmd = ["node", str(renderer / "frames.js"), str(work / "overlay" / "overlay.html"), str(tmp_ov), "--fps", str(ed.fps),
-           "--frames", str(ed.total_frames), "--workers", str(workers),
-           "--rects", str(tmp_files[work / "rects.json"]), "--sigs", str(tmp_files[work / "frames-sigs.json"]),
-           "--cache-dependencies", str(tmp_files[dependencies]), *adlib.browser_args(ed)]
-    if reuse and (reuse / "frames-sigs.json").exists() and (reuse / "ov").is_dir():
-        cmd += ["--reuse-from", str(reuse / "ov"), "--reuse-sigs", str(reuse / "frames-sigs.json")]
-    try:
-        subprocess.run(cmd, check=True)
-        n = len(list(tmp_ov.glob("o_*.png")))
-        if n != ed.total_frames:
-            raise RuntimeError(f"rendered {n} frames, expected {ed.total_frames}")
-        empty = [p.name for p in tmp_ov.glob("o_*.png") if p.stat().st_size == 0]
-        if empty:
-            raise RuntimeError(f"frames.js wrote {len(empty)} empty frame(s) ({empty[0]}...)")
-        missing = [p.name for p in tmp_files.values() if not p.is_file()]
-        if missing:
-            raise RuntimeError(f"frames.js did not write {', '.join(missing)}")
-        _swap_folder(tmp_ov, ov)
-        for final, tmp in tmp_files.items():
-            os.replace(tmp, final)
-    finally:
-        shutil.rmtree(tmp_ov, ignore_errors=True)
-        for tmp in tmp_files.values():
-            tmp.unlink(missing_ok=True)
-    if json.loads(dependencies.read_text(encoding="utf-8"))["allAssetsTracked"] is True:
-        receipt.save()
-    else:
-        adlib.log("frames: reuso desativado para ativos fora da pasta overlay")
-
-
-def _swap_folder(new: Path, dest: Path) -> None:
-    """Replace folder `dest` with `new` (same parent). Windows cannot atomically replace a non-empty
-    folder, so the old one is first renamed aside; if the second rename fails it is put back. A
-    reader holding a file open in `dest` makes the first rename fail, and `dest` stays intact."""
-    old = None
-    if dest.exists():
-        old = dest.with_name(f".{dest.name}-{os.getpid()}-{time.monotonic_ns()}.old")
-        try:
-            os.replace(dest, old)
-        except OSError as e:
-            raise RuntimeError(f"{dest} está em uso (feche o programa que lê esses quadros) e não foi trocado: {e}") from e
-    try:
-        os.replace(new, dest)
-    except OSError:
-        if old is not None:
-            os.replace(old, dest)
-        raise
-    if old is not None:
-        shutil.rmtree(old, ignore_errors=True)
-
-
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-
-
-def png_format(path: Path) -> tuple[int, int]:
-    """(bit depth, colour type) from the IHDR chunk, which the PNG spec requires to come first:
-    bytes 24 and 25 of the file. Colour type 2 = RGB, 6 = RGBA."""
-    with open(path, "rb") as f:
-        head = f.read(26)
-    if len(head) < 26 or head[:8] != PNG_SIGNATURE or head[12:16] != b"IHDR":
-        raise ValueError(f"{path} is not a PNG with a leading IHDR chunk")
-    return head[24], head[25]
-
-
-def _frame_to_rgba(src: Path, dst: Path) -> None:
-    if png_format(src) == (8, 6):
-        try:
-            os.link(src, dst)          # unchanged frame: a hard link avoids copying ~700 PNGs
-        except OSError:
-            shutil.copy2(src, dst)
-    else:
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-pix_fmt", "rgba", str(dst)])
-
-
-def normalize_overlay_frames(ov: Path, dest: Path, workers: int = 8) -> Path:
-    """Return a folder whose o_NNNN.png frames are all 8-bit RGBA.
-
-    Chrome writes fully opaque screenshots (intro, end card) as rgb24 PNGs and the rest as rgba. The
-    image2 demuxer then changes pixel format mid-sequence, FFmpeg re-initialises the filtergraph and
-    the overlay restarts: one black frame where the format flips (Shiva Labs, frame 630, start of the
-    end card) and the UI layer one frame late from the intro on. A single pixel format avoids the
-    reinit. The renderer's folder `ov` is never modified: a mixed sequence is rebuilt in `dest`
-    (rgba frames hard-linked, the others converted losslessly); a uniform rgba sequence is used as is.
-    """
-    frames = sorted(ov.glob("o_*.png"))
-    if not frames:
-        raise FileNotFoundError(f"no o_*.png frames in {ov}")
-    if all(png_format(f) == (8, 6) for f in frames):
-        return ov
-    if dest.exists():
-        shutil.rmtree(dest)        # dest is a derived folder owned by this function, never `ov`
-    dest.mkdir(parents=True)
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        list(pool.map(lambda f: _frame_to_rgba(f, dest / f.name), frames))
-    adlib.log(f"overlay frames normalized to rgba in {dest}")
-    return dest
 
 
 def compose_graph(glitch: str, color: str | None, head: str = "") -> str:
@@ -335,52 +158,6 @@ def encode_video(base: Path, ov_dir: Path, fps: int, glitch: list, out: Path, st
     return out
 
 
-def mux_delivery(video: Path, mix: Path, out: Path) -> Path:
-    """Delivered MP4 = the stems video copied as is + the mix as AAC 256k/48 kHz. No frame is
-    re-encoded, so a new mix (music.py) cannot shift or alter the picture. The audio is padded or
-    cut to the exact length of the picture: a mix a few samples short of it (ed.total rounded to 4
-    decimals, e.g. 1153 frames = 38.43333 s -> 38.4333 s) made -shortest drop the last 2 frames, and
-    an endless apad under -shortest left the last AAC packets to the muxer's timing."""
-    out.parent.mkdir(parents=True, exist_ok=True)
-    v = next(s for s in adlib.ffprobe_json(str(video))["streams"] if s.get("codec_type") == "video")
-    samples = round(float(Fraction(int(v["duration_ts"])) * Fraction(v["time_base"]) * 48000))
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(mix), "-map", "0:v", "-map", "1:a",
-               "-c:v", "copy", "-af", f"aresample=48000,{ad_sound.fixed_length(samples)}", "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
-               "-movflags", "+faststart", str(out)])
-    return out
-
-
-def write_stems_manifest(work: Path, *, fps: int, frames: int, total: float, mix: dict, output: Path,
-                         video: str = "stems/video.mp4", voice: str = "voice.wav", sfx: str = "sfx.wav") -> Path:
-    """Write <work>/stems/stems.json (clipforge.vertical-ad-stems v1). Paths other than `output` are
-    relative to the work folder. Written to a temp file and replaced so a reader (the app) never
-    sees a half-written manifest."""
-    doc = {"schema": STEMS_SCHEMA, "version": 1, "video": video, "voice": voice, "sfx": sfx,
-           "fps": int(fps), "frames": int(frames), "total": round(float(total), 4),
-           "mix": {k: mix[k] for k in ad_sound.MIX_DEFAULTS}, "output": str(Path(output).resolve()),
-           "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-    path = work / "stems" / "stems.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
-    return path
-
-
-def output_paths(ed: adlib.Edit, output: str | None = None, cover_output: str | None = None) -> tuple[Path, Path | None]:
-    """Delivery and cover paths: CLI overrides (relative to the current directory) win over
-    edit.json (relative to its own folder). The regression renders elsewhere this way without
-    editing the approved edit.json."""
-    d = ed.data
-    out = Path(output).resolve() if output else ed.rel(d["output"]).resolve()
-    cover = d.get("cover")
-    if cover_output:
-        if not cover or "at" not in cover:
-            raise ValueError("--cover-output needs cover.at in edit.json")
-        return out, Path(cover_output).resolve()
-    return out, (ed.rel(cover["output"]).resolve() if cover else None)
-
-
 def compose_receipt(ed: adlib.Edit, work: Path, timing: dict, plan: list[dict] | None) -> StageReceipt:
     """Receipt of stems/video.mp4. Block mode (`plan`): the key is the list of block keys, each one
     exactly what its frames depend on; single pass: base.mp4 and the UI PNGs by file stamp."""
@@ -398,7 +175,7 @@ def compose_receipt(ed: adlib.Edit, work: Path, timing: dict, plan: list[dict] |
 def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | None = None, cover_output: str | None = None,
                   *, cache: Path | None = None, blocks: bool = False):
     d = ed.data
-    out, cpath = output_paths(ed, output, cover_output)
+    out, cpath = ad_delivery.output_paths(ed, output, cover_output)
     if out.exists() and not overwrite:
         raise FileExistsError(f"{out} exists; deliveries are numbered, pick a new name or pass --overwrite")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -426,12 +203,12 @@ def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | Non
             n = encode_blocks(ed, work, plan, tmp_video)
         else:
             adlib.log("compose: codificando imagem final")
-            ov = normalize_overlay_frames(ov_dir, work / "ov_rgba")
+            ov = ui_frames.normalize_overlay_frames(ov_dir, work / "ov_rgba")
             encode_video(base, ov, ed.fps, t["glitch"], tmp_video, color=adlib.overlay_color(ed))
             n = ad_files.count_frames(tmp_video)
         if n != ed.total_frames:
             raise RuntimeError(f"stems/video.mp4 has {n} frames, expected {ed.total_frames}")
-        mux_delivery(stems_video if reuse_video else tmp_video, work / "mix.wav", tmp_out)
+        ad_delivery.mux_delivery(stems_video if reuse_video else tmp_video, work / "mix.wav", tmp_out)
         m = ad_files.count_frames(tmp_out)
         if m != n:
             raise RuntimeError(f"{out.name}: {m} frames after muxing, the stems video has {n}")
@@ -446,7 +223,7 @@ def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | Non
         if tmp_video is not None:
             tmp_video.unlink(missing_ok=True)
             tmp_video.with_name(tmp_video.stem + "_untagged.mp4").unlink(missing_ok=True)
-    write_stems_manifest(work, fps=ed.fps, frames=ed.total_frames, total=ed.total, mix=ad_sound.mix_settings(d), output=out)
+    ad_delivery.write_stems_manifest(work, fps=ed.fps, frames=ed.total_frames, total=ed.total, mix=ad_sound.mix_settings(d), output=out)
     if cpath:
         if not cpath.exists() or overwrite:
             cpath.parent.mkdir(parents=True, exist_ok=True)
@@ -529,7 +306,7 @@ def _block_overlay(ov: Path, f0: int, f1: int, dest: Path) -> None:
     """o_<f0>..o_<f1-1>.png as 8-bit RGBA in `dest` (normalize_overlay_frames, per block)."""
     dest.mkdir(parents=True)
     with ThreadPoolExecutor(max_workers=8) as pool:
-        list(pool.map(lambda i: _frame_to_rgba(ov / f"o_{i:04d}.png", dest / f"o_{i:04d}.png"), range(f0, f1)))
+        list(pool.map(lambda i: ui_frames.frame_to_rgba(ov / f"o_{i:04d}.png", dest / f"o_{i:04d}.png"), range(f0, f1)))
 
 
 def encode_blocks(ed: adlib.Edit, work: Path, plan: list[dict], out: Path) -> int:
@@ -668,7 +445,7 @@ def range_ui_frames(ed: adlib.Edit, work: Path, workers: int, f0: int, f1: int, 
     ov.mkdir(parents=True, exist_ok=True)
     names = [f"o_{i:04d}.png" for i in range(f0, f1)]
     full = work / "ov"
-    if len(list(full.glob("o_*.png"))) == ed.total_frames and frames_receipt(ed, work).matches():
+    if len(list(full.glob("o_*.png"))) == ed.total_frames and ui_frames.frames_receipt(ed, work).matches():
         for name in names:
             ad_files.link_or_copy(full / name, ov / name)
         adlib.log(f"range: {len(names)} quadros de interface reaproveitados do render completo")
@@ -705,14 +482,14 @@ def render_range(ed: adlib.Edit, work: Path, cache: Path | None, spec: str, work
     try:
         adlib.log(f"range: quadros {f0}-{f1 - 1} ({f0 / ed.fps:.3f}-{f1 / ed.fps:.3f} s) de {ed.total_frames}")
         base = range_base(ed, work, cache, f0, f1, folder)
-        ov = normalize_overlay_frames(range_ui_frames(ed, work, workers, f0, f1, folder), folder / "ov_rgba")
+        ov = ui_frames.normalize_overlay_frames(range_ui_frames(ed, work, workers, f0, f1, folder), folder / "ov_rgba")
         t0 = f0 / ed.fps
         glitch = [[round(x - t0, 4), round(y - t0, 4)] for x, y in t["glitch"] if y > t0 and x < f1 / ed.fps]
         video = encode_video(base, ov, ed.fps, glitch, folder / "video.mp4", start_number=f0, color=adlib.overlay_color(ed))
         wav = folder / "mix.wav"
         adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(mix), "-af",
                    f"atrim=start={t0:.6f}:end={f1 / ed.fps:.6f},asetpts=PTS-STARTPTS", "-c:a", "pcm_s16le", str(wav)])
-        mux_delivery(video, wav, tmp_out)
+        ad_delivery.mux_delivery(video, wav, tmp_out)
         n = ad_files.count_frames(tmp_out)
         if n != f1 - f0:
             raise RuntimeError(f"{out.name}: {n} frames, expected {f1 - f0}")
@@ -850,7 +627,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                     warned.add(warning)
                     adlib.log(f"! cor: {warning}")
         if "compose" in stages and getattr(args, "range", None) is None:
-            for warning in old_delivery_warnings(ed, args.output, args.cover_output):
+            for warning in ad_delivery.old_delivery_warnings(ed, args.output, args.cover_output):
                 adlib.log(f"! {warning}")
         if any(s.kind == "site" for s in ed.sources.values()) and set(stages) & {"overlay", "base", "frames", "compose"}:
             site_source.ensure_sites(ed)
@@ -895,11 +672,11 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             elif st == "frames":
                 # hooks copy the main version's identical frames; with --blocks the main version
                 # copies its own previous ones (frames.js checks page code and browser first)
-                stage_frames(ed, work, args.workers, reuse=root if v != "main" else (work if block_mode else None))
+                ui_frames.stage_frames(ed, work, args.workers, reuse=root if v != "main" else (work if block_mode else None))
             elif st == "compose":
                 stage_compose(ed, work, args.overwrite, args.output, args.cover_output, **block_mode, **compose_cache)
                 if scenes["rendered"]:
-                    scene3d_source.write_scene3d_credits(ed, output_paths(ed, args.output, args.cover_output)[0], scenes["rendered"])
+                    scene3d_source.write_scene3d_credits(ed, ad_delivery.output_paths(ed, args.output, args.cover_output)[0], scenes["rendered"])
             turns.end()
             elapsed = time.perf_counter() - started
             note_stage_time(work, st, receipt_before, elapsed, ed.total_frames, bool(block_mode))

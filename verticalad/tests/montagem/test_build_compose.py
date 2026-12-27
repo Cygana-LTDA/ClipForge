@@ -10,10 +10,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import ad_delivery
 import ad_files
 import ad_sound
 import adlib
 import build
+import ui_frames
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
                                 reason="ffmpeg/ffprobe not on PATH")
@@ -36,7 +38,7 @@ def png_bytes(pixels: np.ndarray) -> bytes:
 
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
-    return (build.PNG_SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, ctype, 0, 0, 0))
+    return (ui_frames.PNG_SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, ctype, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(rows.tobytes(), 1)) + chunk(b"IEND", b""))
 
 
@@ -103,18 +105,18 @@ def probe(path: Path) -> dict:
 def test_png_format_reads_ihdr(tmp_path):
     write_png(tmp_path / "a.png", np.zeros((4, 4, 3), np.uint8))
     write_png(tmp_path / "b.png", np.zeros((4, 4, 4), np.uint8))
-    assert build.png_format(tmp_path / "a.png") == (8, 2)
-    assert build.png_format(tmp_path / "b.png") == (8, 6)
+    assert ui_frames.png_format(tmp_path / "a.png") == (8, 2)
+    assert ui_frames.png_format(tmp_path / "b.png") == (8, 6)
     (tmp_path / "c.png").write_bytes(b"not a png at all, just bytes")
     with pytest.raises(ValueError):
-        build.png_format(tmp_path / "c.png")
+        ui_frames.png_format(tmp_path / "c.png")
 
 
 def test_normalize_keeps_uniform_rgba_sequence(tmp_path):
     ov = tmp_path / "ov"; ov.mkdir()
     for i in range(3):
         write_png(ov / f"o_{i:04d}.png", np.zeros((8, 8, 4), np.uint8))
-    assert build.normalize_overlay_frames(ov, tmp_path / "ov_rgba") == ov
+    assert ui_frames.normalize_overlay_frames(ov, tmp_path / "ov_rgba") == ov
     assert not (tmp_path / "ov_rgba").exists()
 
 
@@ -135,7 +137,7 @@ def test_compose_mixed_rgb24_rgba_sequence_has_no_black_frame_and_no_delay(tmp_p
 
     # the renderer's folder is untouched; the normalized copy is all rgba
     assert {f.name: f.read_bytes() for f in (work / "ov").iterdir()} == before
-    assert {build.png_format(f) for f in (work / "ov_rgba").iterdir()} == {(8, 6)}
+    assert {ui_frames.png_format(f) for f in (work / "ov_rgba").iterdir()} == {(8, 6)}
 
 
 def test_compose_writes_stems_and_remuxes_delivery(tmp_path):
@@ -238,7 +240,7 @@ def test_compose_mux_failure_keeps_previous_stems(tmp_path, monkeypatch):
     def broken_mux(video, mix, dest):
         Path(dest).write_bytes(b"half a file")
         raise RuntimeError("ffmpeg died while muxing")
-    monkeypatch.setattr(build, "mux_delivery", broken_mux)
+    monkeypatch.setattr(ad_delivery, "mux_delivery", broken_mux)
     with pytest.raises(RuntimeError, match="ffmpeg died"):
         build.stage_compose(ed, work, True, output=str(out), cover_output=str(tmp_path / "deliv" / "capa.png"))
     _assert_untouched(files, work, out)
@@ -252,20 +254,20 @@ def test_compose_success_leaves_no_temp_files(tmp_path):
     assert sorted(p.name for p in (work / "stems").iterdir()) == ["stems.json", "video.mp4"]
     assert sorted(p.name for p in out.parent.iterdir()) == ["capa.png", "out.mp4"]
     assert ad_files.count_frames(work / "stems" / "video.mp4") == TOTAL_F == ad_files.count_frames(out)
-    assert json.loads((work / "stems" / "stems.json").read_text(encoding="utf-8"))["schema"] == build.STEMS_SCHEMA
+    assert json.loads((work / "stems" / "stems.json").read_text(encoding="utf-8"))["schema"] == ad_delivery.STEMS_SCHEMA
 
 
 def test_output_paths_overrides(tmp_path):
     ed, _ = make_workspace(tmp_path)
-    out, cover = build.output_paths(ed)
+    out, cover = ad_delivery.output_paths(ed)
     folder = ed.path.parent.resolve()
     assert out == folder / "never/used.mp4" and cover == folder / "never/used.png"
-    out, cover = build.output_paths(ed, str(tmp_path / "o.mp4"), str(tmp_path / "c.png"))
+    out, cover = ad_delivery.output_paths(ed, str(tmp_path / "o.mp4"), str(tmp_path / "c.png"))
     assert (out, cover) == (tmp_path / "o.mp4", tmp_path / "c.png")
     del ed.data["cover"]
-    assert build.output_paths(ed, str(tmp_path / "o.mp4"))[1] is None
+    assert ad_delivery.output_paths(ed, str(tmp_path / "o.mp4"))[1] is None
     with pytest.raises(ValueError):
-        build.output_paths(ed, None, str(tmp_path / "c.png"))
+        ad_delivery.output_paths(ed, None, str(tmp_path / "c.png"))
 
 
 def test_a_file_at_the_old_place_is_named_and_left_alone(tmp_path, monkeypatch):
@@ -273,16 +275,16 @@ def test_a_file_at_the_old_place_is_named_and_left_alone(tmp_path, monkeypatch):
     ed, _ = make_workspace(tmp_path)
     monkeypatch.setattr(ad_files, "REPO", tmp_path / "repo")
     old = tmp_path / "repo" / "never" / "used.mp4"
-    new = build.output_paths(ed)[0]
-    assert build.old_delivery_warnings(ed) == [] and build.delivered_path(ed).resolve() == new
+    new = ad_delivery.output_paths(ed)[0]
+    assert ad_delivery.old_delivery_warnings(ed) == [] and ad_delivery.delivered_path(ed).resolve() == new
     old.parent.mkdir(parents=True)
     old.write_bytes(b"entregue")
-    [warning] = build.old_delivery_warnings(ed)
+    [warning] = ad_delivery.old_delivery_warnings(ed)
     assert str(old.resolve()) in warning and str(new) in warning
-    assert build.delivered_path(ed) == old                       # review.py and music.py still find it
-    assert build.old_delivery_warnings(ed, output="x.mp4") == []
+    assert ad_delivery.delivered_path(ed) == old                       # review.py and music.py still find it
+    assert ad_delivery.old_delivery_warnings(ed, output="x.mp4") == []
     new.parent.mkdir(parents=True)
     new.write_bytes(b"novo")
-    assert build.delivered_path(ed).resolve() == new and old.read_bytes() == b"entregue"
+    assert ad_delivery.delivered_path(ed).resolve() == new and old.read_bytes() == b"entregue"
     ed.data["output"] = str(old)                                 # an absolute path is the same file as before
-    assert build.old_delivery_warnings(ed) == [] and build.output_paths(ed)[0] == old.resolve()
+    assert ad_delivery.old_delivery_warnings(ed) == [] and ad_delivery.output_paths(ed)[0] == old.resolve()

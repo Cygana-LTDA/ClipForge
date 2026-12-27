@@ -23,6 +23,7 @@ import media_cache
 import overlay_folder
 import review
 import scene3d_source
+import ui_frames
 import words_stage
 
 REPO = adlib.MODULE_DIR.parent
@@ -261,7 +262,7 @@ def test_plan_says_a_room_is_still_to_render(tmp_path):
     assert scene3d_source.scene3d_status(adlib.load_edit(_edit(tmp_path, takes=plain))) == []
 
 # the file each stage lives in: replacing the function there is what run_build sees
-STAGE_FILES = [(words_stage, "stage_words"), (overlay_folder, "stage_overlay"), (base_stage, "stage_base"), (build, "stage_frames"), (build, "stage_compose")]
+STAGE_FILES = [(words_stage, "stage_words"), (overlay_folder, "stage_overlay"), (base_stage, "stage_base"), (ui_frames, "stage_frames"), (build, "stage_compose")]
 
 
 def test_run_build_renders_the_scene_after_words_and_before_the_first_render_stage(tmp_path, monkeypatch):

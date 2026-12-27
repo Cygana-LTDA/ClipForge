@@ -11,6 +11,7 @@ import adlib
 import build
 import overlay_folder
 import preview
+import ui_frames
 from test_caption_fit import group, overlay_workspace, real_page
 
 CASES = json.loads((Path(__file__).parents[1] / "fixtures" / "overlay" / "browser.json").read_text(encoding="utf-8"))["cases"]
@@ -38,8 +39,8 @@ def test_only_software_changes_the_command_and_the_receipt(tmp_path, monkeypatch
     monkeypatch.setattr(subprocess, "run", run)
     for mode in ("absent", "gpu", "software"):
         ed.data["overlay"] = {"timeline": "timeline.js", **({} if mode == "absent" else {"browser": mode})}
-        keys[mode] = build.frames_receipt(ed, work).key
-        for go in (lambda: build.stage_frames(ed, work, 1), lambda: build.range_ui_frames(ed, work, 1, 0, 2, tmp_path / "r"),
+        keys[mode] = ui_frames.frames_receipt(ed, work).key
+        for go in (lambda: ui_frames.stage_frames(ed, work, 1), lambda: build.range_ui_frames(ed, work, 1, 0, 2, tmp_path / "r"),
                    lambda: preview.render_ui(work / "overlay" / "overlay.html", tmp_path / "p", 30, [1], None, adlib.browser_args(ed))):
             with pytest.raises(RuntimeError, match="stop"):
                 go()
