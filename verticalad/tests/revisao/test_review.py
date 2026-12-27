@@ -202,9 +202,8 @@ def _edge_case(tmp_path, monkeypatch, env, words, **smap):
     if words is not None:
         doc = {"schema": "clipforge.speaker-map", "version": 1, "source": str(raw), "words": words, **smap}
         (tmp_path / "speakers.json").write_text(json.dumps(doc), encoding="utf-8")
-    take = SimpleNamespace(id="R4", audio="voice", start=3.0, end=6.0, out=0.0, out_end=3.0)
-    ed = SimpleNamespace(takes=[take], path=tmp_path / "edit.json", source=str(raw), data={})
-    monkeypatch.setattr(review, "take_source", lambda ed, take: raw)
+    take = SimpleNamespace(id="R4", audio="voice", source_path=raw, start=3.0, end=6.0, out=0.0, out_end=3.0)
+    ed = SimpleNamespace(takes=[take], path=tmp_path / "edit.json", data={})
     monkeypatch.setattr(review.speech, "extract_wav", lambda *a, **k: None)
     monkeypatch.setattr(review.speech, "read_wav", lambda p: (None, 16000))
     monkeypatch.setattr(review.speech, "envelope", lambda a, sr, step: np.array(env, float))
@@ -249,6 +248,29 @@ def test_cut_edge_agreement_and_disagreement_name_both_reasons(tmp_path, monkeyp
 def test_cut_edge_ignores_a_map_of_another_window(tmp_path, monkeypatch):
     items, report = _edge_case(tmp_path, monkeypatch, _env(-60.0), SAID + DICTATED, window={"start": 0.0, "end": 5.0})
     assert items == [] and len(report["cutEdgeEvidence"]["maps"]) == 1
+
+
+def test_a_cut_that_goes_on_in_the_next_take_is_not_a_cut_edge(tmp_path, monkeypatch):
+    """Two takes of the same recording, one ending where the other starts, are one speech (AtomX M1 -> M2): only the outer sides are heard."""
+    raw, other = tmp_path / "raw.MOV", tmp_path / "other.MOV"
+    for file in (raw, other):
+        file.write_bytes(b"raw")
+    monkeypatch.setattr(review.speech, "extract_wav", lambda *a, **k: None)
+    monkeypatch.setattr(review.speech, "read_wav", lambda path: (None, 16000))
+    monkeypatch.setattr(review.speech, "envelope", lambda a, sr, step: np.full(180, -30.0))
+    monkeypatch.setattr(review, "edge_offscreen", lambda env, cut, side, floor, threshold: (0.1, -37.0))      # a voice beside every cut
+
+    def sides(second_start: float, second=raw) -> list[tuple[str, str]]:
+        takes = [SimpleNamespace(id=name, audio="voice", source_path=source, start=start, end=start + 3.0, out=0.0, out_end=3.0)
+                 for name, source, start in (("M1", raw, 3.0), ("M2", second, second_start))]
+        items = []
+        review.check_cut_edges(SimpleNamespace(takes=takes, path=tmp_path / "edit.json", data={}), tmp_path / "build" / "review", items, {})
+        return [(item["take"], "start" if "antes do início" in item["heard"] else "end") for item in items]
+
+    assert sides(6.0) == [("M1", "start"), ("M2", "end")]
+    apart = [("M1", "start"), ("M1", "end"), ("M2", "start"), ("M2", "end")]
+    assert sides(6.5) == apart                              # a piece was left out between them
+    assert sides(6.0, other) == apart                       # the same second, in another recording
 
 
 def test_cover_motion_needs_change_on_both_sides():

@@ -157,6 +157,49 @@ def test_components_and_fill_holes():
     assert not face.fill_holes(ring)[0, 0]
 
 
+def _walk(m):
+    """The regions of a mask the slow and obvious way, pixel by pixel: in the order of their first pixel."""
+    left, out = {tuple(p) for p in np.argwhere(m).tolist()}, []
+    while left:
+        todo, region = [min(left)], []
+        left.remove(todo[0])
+        while todo:
+            y, x = todo.pop()
+            region.append([y, x])
+            for p in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if p in left:
+                    left.remove(p)
+                    todo.append(p)
+        out.append(sorted(region))
+    return out
+
+
+def _masks():
+    yy, xx = np.mgrid[:16, :23]
+    rings = np.maximum(abs(yy - 8), abs(xx - 11)) % 2 == 0
+    comb = (xx % 3 == 0) | (yy == 15)                      # many regions that turn out to be one in the last row
+    yield from (yy < 0, yy >= 0, yy % 2 == 0, xx % 3 == 0, (yy + xx) % 2 == 0, (yy % 4 < 2) & (xx % 4 < 2), rings, ~rings, comb, ~comb)
+    rng = np.random.default_rng(27)
+    for fill in np.linspace(0.05, 0.95, 40):
+        yield rng.random(rng.integers(1, 24, 2)) < fill
+
+
+def test_regions_are_those_of_a_walk_pixel_by_pixel():
+    """Same regions, in the same order (the first of two equal ones wins in _best_blob), touching by a side and never by a corner."""
+    for m in _masks():
+        regions = _walk(m)
+        assert [c.tolist() for c in face.components(m)] == regions
+        assert [len(ys) for ys, _ in face.blobs(m, 4)] == [len(r) for r in regions if len(r) >= 4]
+        lab, n = face.label(m)
+        assert n == len(regions) and [int(lab[r[0][0], r[0][1]]) for r in regions] == list(range(1, n + 1))
+        h, w = m.shape
+        filled = m.copy()
+        for r in _walk(~m):
+            if not any(y in (0, h - 1) or x in (0, w - 1) for y, x in r):
+                filled[tuple(np.array(r).T)] = True
+        assert (face.fill_holes(m) == filled).all()
+
+
 def _scene(n=9, w=180, h=320, face_xy=(90, 130), wood=True, seed=0):
     """Static camera: wall (+ skin-coloured wood panel), dark body, a skin face that moves a few px."""
     rng = np.random.default_rng(seed)

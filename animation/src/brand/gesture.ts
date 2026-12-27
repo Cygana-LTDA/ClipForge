@@ -50,11 +50,6 @@ export function gestureStart(move: BrandMove, index: number, count: number): num
   return (gestureRanks(count, move.gesture.order)[index] ?? 0) * move.gesture.staggerFrames;
 }
 
-/** Frames from the start of a part until it rests. */
-export function gestureLength(move: BrandMove): number {
-  return move.motion.enterFrames;
-}
-
 const RAD = Math.PI / 180;
 
 /** Angle (degrees, y down) each part of a `radial` group comes from: spread around the center. */

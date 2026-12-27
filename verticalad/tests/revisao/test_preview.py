@@ -171,11 +171,6 @@ def test_build_filter_rejects_unsorted_entries():
         preview.build_filter([{"frame": 9, "t": 0.3}, {"frame": 3, "t": 0.1}], 30, TIMING, True, mask=MASK)
 
 
-def test_review_mask_is_read_from_review_py():
-    m = preview.review_mask()
-    assert m.startswith("drawbox=") and "x=940:y=1000" in m
-
-
 def test_grid():
     assert preview.grid(12) == (6, 2)
     assert preview.grid(13) == (6, 3)

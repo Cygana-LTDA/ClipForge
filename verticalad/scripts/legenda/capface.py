@@ -119,63 +119,6 @@ REFRAME_STEPS = [round(1.0 + 0.05 * i, 2) for i in range(21)]   # frame.scale x 
 
 # ---------------------------------------------------------------- face and neck (pure numpy)
 
-def label(mask: np.ndarray) -> tuple[np.ndarray, int]:
-    """4-connected labels of a boolean mask (0 = background) and their count. Union-find over the
-    horizontal runs of each row: face.components walks pixels in Python and took ~2 s per frame on
-    a wall the skin box accepts; runs are a few dozen per row."""
-    h, w = mask.shape
-    d = np.diff(np.pad(mask.astype(np.int8), ((0, 0), (1, 1))), axis=1)
-    rows, x0s = np.nonzero(d == 1)            # row-major order: runs sorted by row, then x
-    _, x1s = np.nonzero(d == -1)              # run i covers [x0s[i], x1s[i]) of row rows[i]
-    n = len(rows)
-    parent = list(range(n))
-
-    def find(i):
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
-    starts = np.searchsorted(rows, np.arange(h + 1))
-    for y in range(1, h):
-        i, a1, j, b1 = starts[y - 1], starts[y], starts[y], starts[y + 1]
-        while i < a1 and j < b1:
-            if x0s[i] < x1s[j] and x0s[j] < x1s[i]:
-                ri, rj = find(i), find(j)
-                if ri != rj:
-                    parent[max(ri, rj)] = min(ri, rj)
-            if x1s[i] < x1s[j]:
-                i += 1
-            else:
-                j += 1
-    lab = np.zeros((h, w), np.int32)
-    ids: dict[int, int] = {}
-    for i in range(n):
-        r = find(i)
-        lab[rows[i], x0s[i]:x1s[i]] = ids.setdefault(r, len(ids) + 1)
-    return lab, len(ids)
-
-
-def fill_holes(mask: np.ndarray) -> np.ndarray:
-    """face.fill_holes (background regions not touching the border become mask) with run labels."""
-    lab, _ = label(~mask)
-    border = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
-    return mask | ((lab > 0) & ~np.isin(lab, border))
-
-
-def blobs(mask: np.ndarray, min_area: int) -> list[tuple[np.ndarray, np.ndarray]]:
-    """(ys, xs) of every component with at least min_area pixels."""
-    lab, n = label(mask)
-    if not n:
-        return []
-    ys, xs = np.nonzero(lab)
-    ls = lab[ys, xs]
-    order = np.argsort(ls, kind="stable")
-    ys, xs, ls = ys[order], xs[order], ls[order]
-    cuts = np.searchsorted(ls, np.arange(1, n + 2))
-    return [(ys[a:b], xs[a:b]) for a, b in zip(cuts[:-1], cuts[1:]) if b - a >= min_area]
-
-
 def _rows(ys: np.ndarray, xs: np.ndarray) -> dict:
     """{row: (x min, x max)} of a point set."""
     out = {}
@@ -250,7 +193,7 @@ def _own_skin(c: dict, ys, xs, cr, cb, shape, min_area: int) -> dict:
         return c
     m = np.zeros(shape, bool)
     m[ys[keep], xs[keep]] = True
-    parts = blobs(m, min_area)
+    parts = face.blobs(m, min_area)
     if not parts:
         return c
     ys2, xs2 = max(parts, key=lambda b: len(b[0]))
@@ -324,10 +267,10 @@ def _seeded(img: np.ndarray, model, step: int, min_area: int) -> dict | None:
     the seed point, or None."""
     mask, _, seed = model
     band = BAND / step
-    clean = fill_holes(face.erode(face.dilate(mask, 1), 1))
+    clean = face.fill_holes(face.erode(face.dilate(mask, 1), 1))
     sx, sy = seed[0] / step, seed[1] / step
     best = None
-    for ys, xs in blobs(clean, min_area):
+    for ys, xs in face.blobs(clean, min_area):
         near = float(np.min(np.hypot(ys - sy, xs - sx)))
         if best is None or near < best[0]:
             best = (near, ys, xs)
@@ -403,9 +346,9 @@ def person_boxes(img: np.ndarray, seed=None, step: int = STEP, faces=None, matte
         return None if c is None else _boxes(c, "edit", step, {"skinRef": list(model[1])}, matte)
     _, cb, cr = face.ycbcr(img)
     skin = face.skin_mask(img) if matte is None else face.skin_mask(img) & matte
-    loose = fill_holes(face.erode(face.dilate(skin, 1), 1))
+    loose = face.fill_holes(face.erode(face.dilate(skin, 1), 1))
     auto = []
-    for ys, xs in blobs(loose, min_area):
+    for ys, xs in face.blobs(loose, min_area):
         top = ys <= ys.min() + 0.25 * (ys.max() - ys.min())
         keep = np.abs(xs - float(np.median(xs[top]))) <= band
         c = _candidate(ys[keep], xs[keep], cr, cb) if keep.sum() >= min_area else None

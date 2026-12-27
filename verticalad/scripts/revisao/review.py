@@ -77,17 +77,13 @@ import qc
 import safearea
 import zones
 from ad_delivery import delivered_path
-from ad_files import take_source as build_take_source
+from ad_files import take_source
 from ad_sound import bus_filter, mix_settings, wav_samples
 from ad_timing import load_timing
 from take_speech import WHISPER_TAG, valid_cached_words
 from build_cache import input_key, tool_stamp
 from safe_write import new_temp, write_json
 
-# Reels-only mask of the sheets before destinations existed (== zones.mask_filter(["reels"])); the
-# sheets now use zones.mask_filter(<edit destinations>).
-MASK = ("drawbox=x=0:y=0:w=1080:h=220:color=red@0.28:t=fill,drawbox=x=0:y=1500:w=1080:h=420:color=red@0.28:t=fill,"
-        "drawbox=x=940:y=1000:w=140:h=500:color=red@0.28:t=fill")
 RENDERER = module_home.MODULE_DIR / "renderer"
 
 QUEUE_SCHEMA = "clipforge.listening-queue"
@@ -572,15 +568,6 @@ def format_switches(ov: Path, frames: int) -> list[int]:
     return [i for i in range(1, frames) if kinds[i] != kinds[i - 1]]
 
 
-def take_source(ed: adlib.Edit, tid: str) -> Path:
-    """Raw media of a take: v2 edits name a source per take, v1 edits have one `source`."""
-    d = ed.data
-    if "sources" in d:
-        t = next(t for t in d["takes"] if t["id"] == tid)
-        return ed.rel(d["sources"][t["source"]]["file"])
-    return ed.rel(d["source"])
-
-
 def glitch_frames(timing: dict, fps: int) -> set[int]:
     s = set()
     for a, b in timing.get("glitch", []):
@@ -687,7 +674,7 @@ def take_levels(k, ww: list[dict], voice: np.ndarray, sr: int, rv: Path) -> list
     voice.wav gates and compresses, which shrinks the gap to a background voice); voice.wav when
     the raw file cannot be read."""
     try:
-        wav = speech.extract_wav(str(build_take_source(k)), rv / "background16k.wav", k.start, k.end - k.start)
+        wav = speech.extract_wav(take_source(k), rv / "background16k.wav", k.start, k.end - k.start)
         a, asr = speech.read_wav(wav)
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError):
         a, asr = voice[int(round(k.out * sr)):int(round(k.out_end * sr))], sr
@@ -795,7 +782,7 @@ NEAR_LSB = 4
 
 def take_identity(k) -> list | None:
     try:
-        return [media_cache.source_id(build_take_source(k)), f"{k.start:.4f}", f"{k.end - k.start:.4f}"]
+        return [media_cache.source_id(take_source(k)), f"{k.start:.4f}", f"{k.end - k.start:.4f}"]
     except (OSError, ValueError, RuntimeError):
         return None
 
@@ -929,13 +916,13 @@ def check_cut_edges(ed, rv: Path, items: list, report: dict):
     for n_take, k in enumerate(ed.takes):
         if k.audio != "voice":
             continue  # no speech in a B-roll take, so no dictation can leak through its cuts
-        src = take_source(ed, k.id)
+        src = Path(take_source(k))
         prev = ed.takes[n_take - 1] if n_take else None
         nxt = ed.takes[n_take + 1] if n_take + 1 < len(ed.takes) else None
         # contiguous takes (AtomX M1 -> M2 at 135.35 s) continue the presenter's own speech: the
         # audio across that cut is not dictation, so that side is not checked
-        joined = {"start": prev is not None and take_source(ed, prev.id) == src and abs(prev.end - k.start) < 0.05,
-                  "end": nxt is not None and take_source(ed, nxt.id) == src and abs(k.end - nxt.start) < 0.05}
+        joined = {"start": prev is not None and prev.source_path == src and abs(prev.end - k.start) < 0.05,
+                  "end": nxt is not None and nxt.source_path == src and abs(k.end - nxt.start) < 0.05}
         if not src.exists():
             report.setdefault("warnings", []).append(f"cut edges of {k.id} not checked: {src} missing")
             continue

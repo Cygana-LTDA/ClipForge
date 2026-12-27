@@ -15,7 +15,6 @@ import numpy as np
 import media_tools
 
 SR = 16000          # analysis sample rate
-HOTWORDS_DEFAULT = ""
 
 
 def wav_command(src: str, out: Path, start: float | None, dur: float | None, sr: int) -> list[str]:
@@ -116,11 +115,6 @@ def words_came_ready() -> None:
         import adpaths  # noqa: F401  (scheduler/ on sys.path)
         from scheduler import note_reused
         note_reused()
-
-
-def word_levels(words: list[dict], a: np.ndarray, sr: int, offset: float = 0.0) -> None:
-    for w in words:
-        w["db"] = round(db(a[int((w["start"] - offset) * sr):int((w["end"] - offset) * sr)]), 1)
 
 
 def norm(s: str) -> str:

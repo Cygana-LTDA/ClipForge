@@ -78,21 +78,6 @@ FONTS = ("C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/arial.ttf", "C:/Windo
 _ANCHOR_RE = re.compile(r"""\bword\(\s*(['"])(.+?)\1\s*,\s*(['"])(.+?)\3\s*(?:,\s*(\d+)\s*)?\)""")
 
 
-def review_mask() -> str:
-    """MASK from review.py, read with ast instead of imported.
-
-    review.py stays the single source of the Reels zones (preview and review sheets must agree),
-    but importing it would also import build.py; reading the literal keeps the preview usable and
-    testable while those modules are being edited, and fails loudly if MASK stops being a literal.
-    """
-    import ast
-    tree = ast.parse((Path(__file__).with_name("review.py")).read_text(encoding="utf-8"))
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "MASK" for t in node.targets):
-            return ast.literal_eval(node.value)
-    raise RuntimeError("review.py has no literal MASK")
-
-
 def load_timing_js(path: Path) -> dict:
     """window.TIMING = {...}; as written by words_stage.stage_words (module_home.write_js)."""
     return json.loads(path.read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))

@@ -53,8 +53,6 @@ public static partial class TicketQueue
     [GeneratedRegex(@"^([0-9]+)-([0-9]+)(?:-(short|long)-([0-9]+)-([0-9]+))?\.ticket\z", RegexOptions.CultureInvariant)]
     private static partial Regex TicketPattern();
 
-    public static bool IsTicketName(string name) => TicketPattern().IsMatch(name);
-
     public static QueueTicket Parse(string path)
     {
         var name = System.IO.Path.GetFileName(path);
