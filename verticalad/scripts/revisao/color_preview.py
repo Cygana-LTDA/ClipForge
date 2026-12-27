@@ -20,9 +20,11 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_files
 import adcolor
 import adlib
-import build
+import layer_plan
+import plate_filters
 import qc
 from render_lock import SHORT, render_turn
 
@@ -77,8 +79,8 @@ def outline(row: np.ndarray, box: tuple[int, int, int, int]) -> None:
 def sample_pair(ed: adlib.Edit, take: adlib.Take, at: float, tonemap: bool) -> np.ndarray:
     # a frame in the middle of the take, for a grade whose numbers move
     clock = int(round((take.out + at - take.video_start) * ed.fps)) if adcolor.is_document(ed.data.get("grade")) else 0
-    before = build.take_video_filter(ed, take, tonemap, colour=adcolor.plate(ed, take, tonemap, grade=adcolor.NO_LOOK, clock=clock, count=1))
-    after = build.take_video_filter(ed, take, tonemap, colour=adcolor.plate(ed, take, tonemap, clock=clock, count=1))
+    before = plate_filters.take_video_filter(ed, take, tonemap, colour=adcolor.plate(ed, take, tonemap, grade=adcolor.NO_LOOK, clock=clock, count=1))
+    after = plate_filters.take_video_filter(ed, take, tonemap, colour=adcolor.plate(ed, take, tonemap, clock=clock, count=1))
     thumbnail = f"scale={WIDTH}:{HEIGHT}:flags=bilinear,format=rgb24"
     # Split one decoded source so both sides show the same frame, with the production
     # HDR conversion, framing and zoom. Downscale only for the review image.
@@ -86,7 +88,7 @@ def sample_pair(ed: adlib.Edit, take: adlib.Take, at: float, tonemap: bool) -> n
              f"[raw_right]{after},{thumbnail}[right];[left][right]hstack[out]")
     result = subprocess.run(
         ["ffmpeg", "-v", "error", "-nostdin", "-filter_complex_threads", "2",
-         "-ss", f"{at:.6f}", "-i", build.take_picture(take), "-filter_complex", adcolor.ready(graph),
+         "-ss", f"{at:.6f}", "-i", ad_files.take_picture(take), "-filter_complex", adcolor.ready(graph),
          "-map", "[out]", "-frames:v", "1", "-threads:v", "1", "-f", "rawvideo", "-"],
         capture_output=True,
     )
@@ -109,10 +111,10 @@ def write_preview(ed: adlib.Edit, takes: list[adlib.Take], review: Path, refs: d
     rows, measurements = [], []
     is_hdr = {}
     for take in takes:
-        source = build.take_picture(take)
+        source = ad_files.take_picture(take)
         if take.video_tonemap == "auto" and source not in is_hdr:
             is_hdr[source] = adlib.is_hdr(source)
-        tonemap = build.wants_tonemap(take.video_tonemap, is_hdr.get(source, False))
+        tonemap = layer_plan.wants_tonemap(take.video_tonemap, is_hdr.get(source, False))
         at = take.video_start + (take.end - take.start) / 2
         row = sample_pair(ed, take, at, tonemap)
         entry = {

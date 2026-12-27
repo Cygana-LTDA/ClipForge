@@ -1,4 +1,4 @@
-"""build.stage_music endings (2026-12-02): music.file as a catalog id, generated tracks (musicgen)
+"""ad_sound.stage_music endings (2026-12-02): music.file as a catalog id, generated tracks (musicgen)
 that already fit the video keep their cadence (no fade-out), and `"ending": "outro"` places a
 generated track's outro so its final hit lands on the last frame. Licensed tracks keep the exact
 historical filter strings."""
@@ -10,9 +10,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import ad_sound
 import adlib
-import build
-import music
+import track_catalog
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="ffmpeg not on PATH")
 
@@ -55,37 +55,37 @@ def test_licensed_tracks_keep_the_historical_filters(tmp_path):
     ending = {"start": 20.0, "at": "end-0.5", "gainDb": 6, "fadeOutAfter": 3.47, "fadeDur": 0.6}
     ed = _edit(tmp_path, {"file": "t.wav", "license": "x", "dropAt": 2.0, "dropOn": "R1", "bpm": 120, "ending": ending})
     m = ed.data["music"]
-    fc, _ = build.music_filter(ed, m, _tr(bpm=120))
+    fc, _ = ad_sound.music_filter(ed, m, _tr(bpm=120))
     start, xf = 2.0 - 1.0, ed.end_card - 0.5
     bar = 2.0; pos = start + xf; es = pos + round((20.0 - pos) / bar) * bar
     assert fc == (f"[0]atrim={start:.3f}:{start + ed.total + 1:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.06,afade=t=out:st={xf:.3f}:d=0.55[m1];"
                   f"[0]atrim={es:.3f}:{es + ed.total:.3f},asetpts=PTS-STARTPTS,volume=6dB,afade=t=in:d=0.4,afade=t=out:st=3.47:d=0.6,"
                   f"adelay={int(xf * 1000)}|{int(xf * 1000)}[m2];[m1][m2]amix=inputs=2:normalize=0,atrim=0:{ed.total:.4f},aresample=48000[m]")
-    fc, _ = build.music_filter(ed, {**m, "ending": None}, _tr())
+    fc, _ = ad_sound.music_filter(ed, {**m, "ending": None}, _tr())
     assert fc == (f"[0]atrim={start:.3f}:{start + ed.total + 1:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.06,"
                   f"afade=t=out:st={ed.total - 1.0:.3f}:d=1.0,atrim=0:{ed.total:.4f},aresample=48000[m]")
 
 
 def test_generated_track_fitted_to_the_video_has_no_fade(tmp_path):
     ed = _edit(tmp_path, {"file": "t.wav", "license": "x", "dropAt": 1.0, "dropOn": "R1"})   # start = 0
-    fc, msg = build.music_filter(ed, ed.data["music"], _tr(generated=True, dropAt=1.0, duration=ed.total + 0.02))
+    fc, msg = ad_sound.music_filter(ed, ed.data["music"], _tr(generated=True, dropAt=1.0, duration=ed.total + 0.02))
     assert "afade=t=out" not in fc and "cadence" in msg
     # a generated track of another length still fades; a licensed one always does
-    assert "afade=t=out" in build.music_filter(ed, ed.data["music"], _tr(generated=True, dropAt=1.0, duration=ed.total + 3))[0]
-    assert "afade=t=out" in build.music_filter(ed, ed.data["music"], _tr(dropAt=1.0, duration=ed.total))[0]
+    assert "afade=t=out" in ad_sound.music_filter(ed, ed.data["music"], _tr(generated=True, dropAt=1.0, duration=ed.total + 3))[0]
+    assert "afade=t=out" in ad_sound.music_filter(ed, ed.data["music"], _tr(dropAt=1.0, duration=ed.total))[0]
 
 
 def test_outro_splice_places_the_final_hit_on_the_last_frame(tmp_path):
     ed = _edit(tmp_path, {"file": "t.wav", "license": "x", "dropAt": 1.0, "dropOn": "R1", "ending": "outro"})
-    fc, _ = build.music_filter(ed, ed.data["music"], _tr(generated=True, dropAt=1.0, outroAt=10.0, duration=11.5))
+    fc, _ = ad_sound.music_filter(ed, ed.data["music"], _tr(generated=True, dropAt=1.0, outroAt=10.0, duration=11.5))
     xf = ed.total - 1.5
     assert f"atrim=0:{xf:.4f},afade=t=out:st={xf - 0.02:.4f}:d=0.02[m1]" in fc
     assert f"[0]atrim=10.0000,asetpts=PTS-STARTPTS,afade=t=in:d=0.02,adelay={int(round(xf * 1000))}|" in fc
     assert "volume=" not in fc and "d=0.55" not in fc                       # no bar snapping, no long fade
     with pytest.raises(ValueError, match="needs outroAt"):
-        build.music_filter(ed, ed.data["music"], _tr(generated=True, dropAt=1.0))
+        ad_sound.music_filter(ed, ed.data["music"], _tr(generated=True, dropAt=1.0))
     with pytest.raises(ValueError, match="before the drop"):
-        build.music_filter(ed, ed.data["music"], _tr(generated=True, dropAt=1.0, outroAt=2.0, duration=10.0))
+        ad_sound.music_filter(ed, ed.data["music"], _tr(generated=True, dropAt=1.0, outroAt=2.0, duration=10.0))
 
 
 @pytest.mark.parametrize("block,msg", [
@@ -105,21 +105,21 @@ def test_catalog_id_and_generated_note_fill_the_track_metadata(tmp_path, monkeyp
     lib.mkdir()
     _tone(lib / "gen.wav", [(440, 2.0)])
     (lib / "gen - licença.txt").write_text(GEN_NOTE.format(outro=1.5), encoding="utf-8")
-    (lib / music.CATALOG_NAME).write_text(json.dumps({"schema": music.CATALOG_SCHEMA, "version": 1, "tracks": [
+    (lib / track_catalog.CATALOG_NAME).write_text(json.dumps({"schema": track_catalog.CATALOG_SCHEMA, "version": 1, "tracks": [
         {"id": "gen", "file": "gen.wav", "licenseNote": "gen - licença.txt", "origin": "generated", "bpm": 120, "dropAt": 1.0, "outroAt": 1.5}]}),
         encoding="utf-8")
-    monkeypatch.setattr(music, "DEFAULT_DIR", lib)
+    monkeypatch.setattr(track_catalog, "DEFAULT_DIR", lib)
     ed = _edit(tmp_path, {"file": "gen", "license": "gerada", "dropOn": "R1"})
-    tr = build.music_track(ed, ed.data["music"])
+    tr = ad_sound.music_track(ed, ed.data["music"])
     assert tr["path"] == lib / "gen.wav" and tr["generated"] and (tr["bpm"], tr["dropAt"], tr["outroAt"]) == (120, 1.0, 1.5)
     assert abs(tr["duration"] - 2.0) < 0.01
     # a file path: dropAt/outroAt from the note, bpm only when the edit writes it (historical rule)
     ed = _edit(tmp_path, {"file": str(lib / "gen.wav"), "license": "gerada", "dropOn": "R1"})
-    monkeypatch.setattr(music, "DEFAULT_DIR", tmp_path / "none")
-    tr = build.music_track(ed, ed.data["music"])
+    monkeypatch.setattr(track_catalog, "DEFAULT_DIR", tmp_path / "none")
+    tr = ad_sound.music_track(ed, ed.data["music"])
     assert tr["generated"] and tr["bpm"] is None and tr["dropAt"] == 1.0 and tr["outroAt"] == 1.5
     with pytest.raises(ValueError, match="catalog id"):
-        build.music_track(ed, {"file": "nope", "dropOn": "R1"})
+        ad_sound.music_track(ed, {"file": "nope", "dropOn": "R1"})
 
 
 @needs_ffmpeg
@@ -129,7 +129,7 @@ def test_stage_music_outro_ends_on_the_outro(tmp_path):
     (tmp_path / "gen - licença.txt").write_text(GEN_NOTE.format(outro=6.0), encoding="utf-8")
     ed = _edit(tmp_path, {"file": "gen.wav", "license": "gerada", "dropAt": 1.0, "dropOn": "R1", "ending": "outro"})
     assert abs(ed.total - 4.0) < 1e-9
-    build.stage_music(ed, ed.data["music"], tmp_path)
+    ad_sound.stage_music(ed, ed.data["music"], tmp_path)
     a, sr = adlib.read_wav(tmp_path / "music.wav")
     assert abs(len(a) / sr - ed.total) < 0.01
 
@@ -147,12 +147,12 @@ def test_stage_music_warns_while_a_generated_track_is_not_approved(tmp_path, cap
     note = tmp_path / "gen - licença.txt"
     note.write_text(GEN_NOTE.format(outro=6.0), encoding="utf-8")
     ed = _edit(tmp_path, {"file": "gen.wav", "license": "gerada", "dropAt": 1.0, "dropOn": "R1", "ending": "outro"})
-    assert build.music_track(ed, ed.data["music"])["approved"] is False
-    build.stage_music(ed, ed.data["music"], tmp_path)
+    assert ad_sound.music_track(ed, ed.data["music"])["approved"] is False
+    ad_sound.stage_music(ed, ed.data["music"], tmp_path)
     assert "sem aprovação" in capsys.readouterr().out
     note.write_text(GEN_NOTE.format(outro=6.0).replace("Aprovação: pendente", "Aprovação: Leon, 02/12/2026"), encoding="utf-8")
-    assert build.music_track(ed, ed.data["music"])["approved"] is True
-    build.stage_music(ed, ed.data["music"], tmp_path)
+    assert ad_sound.music_track(ed, ed.data["music"])["approved"] is True
+    ad_sound.stage_music(ed, ed.data["music"], tmp_path)
     assert "sem aprovação" not in capsys.readouterr().out
 
 
@@ -160,7 +160,7 @@ def test_drop_rounded_to_milliseconds_still_lands_on_its_anchor(tmp_path):
     # musicgen --edit writes dropAt with 3 decimals (17.333 for an anchor at 17.3333...): rounding,
     # not a drop before the anchor (Pixel «O chamado que todo T.I. recebe», 07/12/2026)
     ed = _edit(tmp_path, {"file": "t.wav", "license": "x", "dropAt": 1.0, "dropOn": "R1"})
-    fc, _ = build.music_filter(ed, ed.data["music"], _tr(generated=True, dropAt=0.9995, duration=ed.total + 0.02))
+    fc, _ = ad_sound.music_filter(ed, ed.data["music"], _tr(generated=True, dropAt=0.9995, duration=ed.total + 0.02))
     assert "atrim=0.000:" in fc
     with pytest.raises(ValueError, match="earlier than the anchor"):
-        build.music_filter(ed, ed.data["music"], _tr(dropAt=0.99))
+        ad_sound.music_filter(ed, ed.data["music"], _tr(dropAt=0.99))

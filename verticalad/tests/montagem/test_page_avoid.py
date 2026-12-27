@@ -12,11 +12,12 @@ from pathlib import Path
 
 import pytest
 
+import ad_timing
 import adlib
-import build
+import overlay_folder
 import pagetext
 
-MODULE = Path(build.__file__).resolve().parents[2]
+MODULE = adlib.MODULE_DIR
 TEMPLATE = MODULE / "template"
 FPS = 30
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="node not on PATH")
@@ -56,7 +57,7 @@ def _timing(ed):
     t = {"fps": ed.fps, "frames": ed.total_frames, "intro": ed.intro,
          "takes": [{"id": k.id, "out": round(k.out, 4), "end": round(k.out_end, 4), "src": [k.start, round(k.end, 4)],
                     "zoom": k.zoom} for k in ed.takes]}
-    return build.add_picture_timing(ed, t)
+    return ad_timing.add_picture_timing(ed, t)
 
 
 # The line at page y 778-811 scrolls up through the seal at output y 380-440 (page y ~127-147 + scrollY)
@@ -186,7 +187,7 @@ def test_rendered_page_follows_the_scroll_and_review_flags_only_the_raw_seal(tmp
     adlib.write_js(ov / "captions.js", "CAPS", [])
     adlib.write_js(ov / "hook.js", "HOOK", {"id": None, "title": None})
     (ov / "timeline.js").write_text(TIMELINE, encoding="utf-8")
-    build.stage_overlay_data(ed, ov)
+    overlay_folder.stage_overlay_data(ed, ov)
     rects = tmp_path / "rects.json"
     r = subprocess.run(["node", str(MODULE / "renderer" / "frames.js"), str(ov / "overlay.html"), str(tmp_path / "probe"),
                         "--fps", "30", "--frames", str(ed.total_frames), "--probe-only", "--rects", str(rects)],

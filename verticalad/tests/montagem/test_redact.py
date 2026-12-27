@@ -13,8 +13,10 @@ import numpy as np
 import pytest
 
 import adlib
-import build
+import base_stage
+import plate_filters
 import preview
+import take_plates
 
 
 def _doc(takes, version=2, brand="shiva-labs"):
@@ -45,7 +47,7 @@ def test_redact_is_normalized_and_optional(tmp_path):
     r1, r2 = ed.takes
     assert r1.redact == [{"mode": "blur", "keys": [{"at": 0.0, "box": [100.0, 300.0, 200.0, 150.0]},
                                                    {"at": 0.8, "box": [500.0, 900.0, 400.0, 300.0]}]}]
-    assert r2.redact is None and build.redact_filter(r2, 0, 30) == ""
+    assert r2.redact is None and plate_filters.redact_filter(r2, 0, 30) == ""
 
 
 def test_redact_is_accepted_in_v1(tmp_path):
@@ -97,12 +99,12 @@ def test_filter_expression_matches_the_interpolation():
     # the FFmpeg expression (plate time t = n / fps, lead frames first) evaluated in Python
     r = adlib.validate_redact([MOVING], "R1")[0]
     lead, fps = 3, 30
-    expr = build._keyed_expr(r["keys"], lambda b: b[0], lead, fps)
+    expr = plate_filters._keyed_expr(r["keys"], lambda b: b[0], lead, fps)
     env = {"lt": lambda a, b: float(a < b), "gte": lambda a, b: float(a >= b), "round": round}
     for n in (0, 3, 10, 15, 27, 40):
         want = adlib.redact_box_at(r, (n - lead) / fps)[0]
         assert eval(expr, {}, {**env, "t": n / fps}) == round(want)
-    assert build.redact_filter(SimpleNamespace(redact=[r]), lead, fps).startswith("setpts=N/(30*TB),split=3")
+    assert plate_filters.redact_filter(SimpleNamespace(redact=[r]), lead, fps).startswith("setpts=N/(30*TB),split=3")
 
 
 def test_redact_changes_the_base_key_only_when_present(tmp_path, monkeypatch):
@@ -114,15 +116,15 @@ def test_redact_changes_the_base_key_only_when_present(tmp_path, monkeypatch):
         raise Stop
 
     keys = []
-    monkeypatch.setattr(build, "input_key", lambda *a: keys.append(json.dumps(a, default=str)) or "k")
-    monkeypatch.setattr(build, "StageReceipt", receipt)
+    monkeypatch.setattr(base_stage, "input_key", lambda *a: keys.append(json.dumps(a, default=str)) or "k")
+    monkeypatch.setattr(base_stage, "StageReceipt", receipt)
     for redact in (None, [MOVING], [{**MOVING, "mode": "fill"}]):
         take = {**R1} if redact else {k: v for k, v in R1.items() if k != "redact"}
         if redact:
             take["redact"] = redact
         ed = _load(tmp_path, [take])
         with pytest.raises(Stop):
-            build.stage_base(ed, tmp_path / "work", tmp_path / "cache")
+            base_stage.stage_base(ed, tmp_path / "work", tmp_path / "cache")
     assert len(set(keys)) == 3 and "redact" not in keys[0]
 
 
@@ -168,7 +170,7 @@ def _plates(tmp_path, takes, brand="shiva-labs"):
     _source(tmp_path / "src.mp4")
     ed = _load(tmp_path, takes, brand=brand)
     outs = {i: work / f"v_{k.id}.mp4" for i, k in enumerate(ed.takes)}
-    build.build_plates(ed, work, None, outs)
+    take_plates.build_plates(ed, work, None, outs)
     return ed, outs
 
 
@@ -253,7 +255,7 @@ def test_changing_a_box_re_encodes_only_that_plate(tmp_path, monkeypatch):
     def plates(redact):
         ed = _load(tmp_path, [{**R1, "redact": redact}, other])
         encodes.clear()
-        build.build_plates(ed, work, cache, {0: work / "v_R1.mp4", 1: work / "v_R2.mp4"})
+        take_plates.build_plates(ed, work, cache, {0: work / "v_R1.mp4", 1: work / "v_R2.mp4"})
         return len(encodes)
 
     assert plates([MOVING]) == 2

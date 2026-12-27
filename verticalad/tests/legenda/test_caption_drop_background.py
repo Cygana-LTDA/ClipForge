@@ -11,8 +11,9 @@ import pytest
 
 import adlib
 import bgvoice
-import build
 import review
+import take_speech
+import words_stage
 from test_voice_background import _wav
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not on PATH")
@@ -49,11 +50,11 @@ def _load(tmp_path, captions=None):
 def _words_stage(tmp_path, monkeypatch, captions=None):
     tmp_path.mkdir(exist_ok=True)
     ed = _load(tmp_path, captions)
-    monkeypatch.setattr(build, "extract_take_wav", lambda k, out, sr, cache: out)
+    monkeypatch.setattr(take_speech, "extract_take_wav", lambda k, out, sr, cache: out)
     monkeypatch.setattr(adlib, "read_wav", lambda p: (_audio(), SR))
-    monkeypatch.setattr(build, "cached_transcription", lambda k, a, hot, lang, cache: [
+    monkeypatch.setattr(take_speech, "cached_transcription", lambda k, a, hot, lang, cache: [
         {"text": " " + w, "start": s, "end": e} for w, s, e, _ in SPOKEN])
-    build.stage_words(ed, tmp_path)
+    words_stage.stage_words(ed, tmp_path)
     return ed, (tmp_path / "captions.js").read_bytes(), (tmp_path / "timing.js").read_bytes()
 
 
@@ -87,7 +88,7 @@ def test_drop_background_leaves_the_word_out_of_the_caption_only(tmp_path, monke
 
 def test_the_dropped_word_still_closes_the_group_before_it():
     words = [{"text": "um", "group": None}, {"text": "fundo.", "group": None, "background": True}, {"text": "dois", "group": None}]
-    shown = build.caption_words(words)
+    shown = words_stage.caption_words(words)
     assert [w["text"] for w in shown] == ["um", "dois"] and shown[0].get("close") is True
     assert "close" not in words[0]                            # the take's words are not touched
 

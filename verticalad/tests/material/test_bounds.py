@@ -12,8 +12,8 @@ import pytest
 
 import adlib
 import bounds
-import build
 import media_cache
+import take_speech
 
 SR = bounds.SR
 
@@ -189,7 +189,7 @@ def test_cli_falls_back_to_the_shared_whisper_cache(tmp_path, capsys):
     (work / "words.json").write_text(json.dumps({"R1": [["x", 0.0, 0.1]]}), encoding="utf-8")
     ed = adlib.load_edit(edit)
     k = ed.takes[0]
-    shared, meta = build.shared_words(k, "", "pt")
+    shared, meta = take_speech.shared_words(k, "", "pt")
     media_cache.write_entry_json(shared, {**meta, "words": [{**w, "start": max(0.0, w["start"] - k.start), "end": w["end"] - k.start}
                                                              for w in PAUSED_WORDS]})
     assert bounds.main([str(edit), "--work", str(work), "--json", str(tmp_path / "b.json")]) == 0

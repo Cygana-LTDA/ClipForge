@@ -4,8 +4,8 @@ import json
 import pytest
 
 import adlib
-import build
 import caption_options as co
+import overlay_folder
 from test_caption_fit import group, overlay_workspace, real_page
 
 KITS = {p.parent.name: json.loads(p.read_text(encoding="utf-8"))["colors"] for p in adlib.BRANDS_DIR.glob("*/brand.json")}
@@ -38,7 +38,7 @@ def test_the_words_are_grouped_again_for_each_look():
 @real_page
 def test_the_sheet_and_the_fields_are_written_without_touching_the_overlay(tmp_path, capsys):
     ed, work = overlay_workspace(tmp_path, [group(["Um", "dois", "três"], t0=0.5, k=[1])])
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
     looks = tmp_path / "looks.json"
     looks.write_text(json.dumps({"looks": [{"id": "a", "name": "Esquerda", "captions": {"maxWords": 2, "style": {"align": "left", "color": "@accentLight"}}}]}), encoding="utf-8")
     before = (work / "overlay" / "captions.js").read_bytes()

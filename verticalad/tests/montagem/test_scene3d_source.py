@@ -14,12 +14,21 @@ from types import SimpleNamespace
 
 import pytest
 
+import ad_files
+import ad_sound
 import adlib
+import base_stage
 import build
+import build_stages
+import compose_stage
 import media_cache
+import overlay_folder
 import review
+import scene3d_source
+import ui_frames
+import words_stage
 
-REPO = Path(build.__file__).resolve().parents[3]
+REPO = adlib.MODULE_DIR.parent
 PILOT = REPO / "scene3d" / "pilots" / "pixel-escritorio"
 needs_ffmpeg = pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="ffmpeg not on PATH")
 
@@ -87,7 +96,7 @@ def test_edits_without_the_kind_keep_their_sources(tmp_path):
     ed = adlib.load_edit(_edit(tmp_path, scene={"file": "sala.mp4", "tonemap": "off", "kind": "screen"}))
     s = ed.sources["SALA"]
     assert (s.kind, s.scene3d, s.path) == ("screen", None, tmp_path / "sala.mp4")
-    assert not build.scene3d_status(ed)
+    assert not scene3d_source.scene3d_status(ed)
 
 
 def _scene(total=90, covered=("R1",), start=15, edit_takes=None, rooms=(), library=None):
@@ -99,22 +108,22 @@ def _scene(total=90, covered=("R1",), start=15, edit_takes=None, rooms=(), libra
 
 def test_the_scene_range_runs_from_frame_zero_to_the_last_frame_shown(tmp_path):
     ed = adlib.load_edit(_edit(tmp_path))
-    assert build.scene3d_frames(ed, "SALA", _scene()) == 60                       # R1: 2 s from frame 0
+    assert scene3d_source.scene3d_frames(ed, "SALA", _scene()) == 60                       # R1: 2 s from frame 0
     # a covered take must show its own place in the scene (its words drive the room's events)
     late = adlib.load_edit(_edit(tmp_path, takes=[
         {"id": "R1", "source": "CAM", "start": 1.0, "end": 3.0, "text": "a", "picture": {"source": "SALA", "start": 0.5}}]))
     with pytest.raises(ValueError, match="starts at 0.000 s of scene SALA"):
-        build.scene3d_frames(late, "SALA", _scene())
+        scene3d_source.scene3d_frames(late, "SALA", _scene())
     frozen = adlib.load_edit(_edit(tmp_path, takes=[
         {"id": "R1", "source": "CAM", "start": 1.0, "end": 3.0, "text": "a", "picture": {"source": "SALA", "start": 0.0, "freeze": True}}]))
     with pytest.raises(ValueError, match="real time"):
-        build.scene3d_frames(frozen, "SALA", _scene())
+        scene3d_source.scene3d_frames(frozen, "SALA", _scene())
     # a take outside the scene may show any part of it (a hook reusing the room)
     other = adlib.load_edit(_edit(tmp_path, takes=[
         {"id": "H", "source": "CAM", "start": 0.0, "end": 1.0, "text": "a", "picture": {"source": "SALA", "start": 1.5}}]))
-    assert build.scene3d_frames(other, "SALA", _scene()) == 75
+    assert scene3d_source.scene3d_frames(other, "SALA", _scene()) == 75
     with pytest.raises(ValueError, match="up to frame 75, but it has 60"):
-        build.scene3d_frames(other, "SALA", _scene(total=60))
+        scene3d_source.scene3d_frames(other, "SALA", _scene(total=60))
 
 
 def test_the_pilot_scene_resolves_against_the_edit_that_shows_it(tmp_path):
@@ -129,10 +138,10 @@ def test_the_pilot_scene_resolves_against_the_edit_that_shows_it(tmp_path):
     edit["sources"]["SALA"] = dict(SCENE)
     (tmp_path / "edit.json").write_text(json.dumps(edit), encoding="utf-8")
     ed = adlib.load_edit(tmp_path / "edit.json")
-    sc = build.resolve_scene3d(ed, "SALA")
+    sc = scene3d_source.resolve_scene3d(ed, "SALA")
     assert sc.covered_takes == ["R1"] and sc.total_frames == ed.take("R1").frames
-    assert build.scene3d_frames(ed, "SALA", sc) == sc.total_frames
-    cmd = build.scene3d_command(ed, "SALA", sc.total_frames, tmp_path / "words.json")
+    assert scene3d_source.scene3d_frames(ed, "SALA", sc) == sc.total_frames
+    cmd = scene3d_source.scene3d_command(ed, "SALA", sc.total_frames, tmp_path / "words.json")
     assert cmd[1:3] == ["-m", "scene3d.render"]
     assert cmd[cmd.index("--edit") + 1] == str(ed.path) and cmd[cmd.index("--profile") + 1] == "N6"
     assert cmd[cmd.index("--range") + 1] == f"0:{sc.total_frames}" and cmd[-2:] == ["--words", str(tmp_path / "words.json")]
@@ -140,7 +149,7 @@ def test_the_pilot_scene_resolves_against_the_edit_that_shows_it(tmp_path):
     edit["takes"][0]["id"] = "R9"
     (tmp_path / "edit.json").write_text(json.dumps(edit), encoding="utf-8")
     with pytest.raises(ValueError, match="inválido contra este edit.*ref.take_unknown"):
-        build.resolve_scene3d(adlib.load_edit(tmp_path / "edit.json"), "SALA")
+        scene3d_source.resolve_scene3d(adlib.load_edit(tmp_path / "edit.json"), "SALA")
 
 
 def _fake_render(frames_written=None, mangle=None):
@@ -171,21 +180,21 @@ def _fake_render(frames_written=None, mangle=None):
 @needs_ffmpeg
 def test_build_renders_the_scene_once_and_keeps_an_unchanged_video(tmp_path, monkeypatch):
     ed = adlib.load_edit(_edit(tmp_path))
-    monkeypatch.setattr(build, "resolve_scene3d", lambda ed, sid: _scene(total=60))
+    monkeypatch.setattr(scene3d_source, "resolve_scene3d", lambda ed, sid: _scene(total=60))
     run, calls = _fake_render()
-    monkeypatch.setattr(build, "_run_scene3d", run)
+    monkeypatch.setattr(scene3d_source, "_run_scene3d", run)
     words = tmp_path / "words.json"
     words.write_text("{}", encoding="utf-8")
-    done = build.ensure_scene3d(ed, words)
+    done = scene3d_source.ensure_scene3d(ed, words)
     s = ed.sources["SALA"]
     assert [d["frames"] for d in done] == [60] and done[0]["rendered"] == ["R1"]
     assert calls[0][calls[0].index("--words") + 1] == str(words)
-    assert build.count_frames(s.path) == 60
+    assert ad_files.count_frames(s.path) == 60
     side = json.loads(s.path.with_suffix(".render.json").read_text(encoding="utf-8"))
     assert side["source"] == "SALA" and side["sha256"] == done[0]["sha256"]
     stamp = s.path.stat().st_mtime_ns
-    assert build.scene3d_status(ed)[0]["status"] == "check"
-    build.ensure_scene3d(adlib.load_edit(_edit(tmp_path)), None)            # same pixels: file untouched
+    assert scene3d_source.scene3d_status(ed)[0]["status"] == "check"
+    scene3d_source.ensure_scene3d(adlib.load_edit(_edit(tmp_path)), None)            # same pixels: file untouched
     assert s.path.stat().st_mtime_ns == stamp and "--words" not in calls[1]
 
 
@@ -199,11 +208,11 @@ def test_build_renders_the_scene_once_and_keeps_an_unchanged_video(tmp_path, mon
 ])
 def test_the_render_output_is_checked_before_it_is_used(tmp_path, monkeypatch, mangle, frames, msg):
     ed = adlib.load_edit(_edit(tmp_path))
-    monkeypatch.setattr(build, "resolve_scene3d", lambda ed, sid: _scene(total=60))
+    monkeypatch.setattr(scene3d_source, "resolve_scene3d", lambda ed, sid: _scene(total=60))
     run, _ = _fake_render(frames_written=frames, mangle=mangle)
-    monkeypatch.setattr(build, "_run_scene3d", run)
+    monkeypatch.setattr(scene3d_source, "_run_scene3d", run)
     with pytest.raises(RuntimeError, match=msg.replace("(", r"\(").replace(")", r"\)")):
-        build.ensure_scene3d(ed, None)
+        scene3d_source.ensure_scene3d(ed, None)
     assert not ed.sources["SALA"].path.exists()
 
 
@@ -216,7 +225,7 @@ def test_render_lines_the_build_stdout_cannot_encode_do_not_stop_the_build(monke
     monkeypatch.setattr(sys, "stdout", out)
     child = ("import os, sys; assert os.environ['PYTHONIOENCODING'] == 'utf-8'; "
              "sys.stdout.write('sala R1 \u2192 pronto \ufffd Cen\u00e1rio\\n')")
-    build._run_scene3d([sys.executable, "-c", child], dict(__import__("os").environ))
+    scene3d_source._run_scene3d([sys.executable, "-c", child], dict(__import__("os").environ))
     out.flush()
     assert "scene3d: sala R1 ? pronto ? Cenário" in out.buffer.getvalue().decode("cp1252")
 
@@ -236,35 +245,38 @@ def test_a_cancelled_build_lets_the_render_clean_up_before_stopping_it(tmp_path,
 
     monkeypatch.setattr(adlib, "log", interrupted)
     with pytest.raises(KeyboardInterrupt):
-        build._run_scene3d([sys.executable, "-c", child], dict(__import__("os").environ))
+        scene3d_source._run_scene3d([sys.executable, "-c", child], dict(__import__("os").environ))
     assert marker.read_text() == "ok"
     # a render that does not stop within the grace period is terminated, never waited for forever
-    monkeypatch.setattr(build, "SCENE3D_CANCEL_GRACE_S", 0.5)
+    monkeypatch.setattr(scene3d_source, "SCENE3D_CANCEL_GRACE_S", 0.5)
     marker.unlink()
     slow = child.replace("time.sleep(1.0)", "time.sleep(30)")
     with pytest.raises(KeyboardInterrupt):
-        build._run_scene3d([sys.executable, "-c", slow], dict(__import__("os").environ))
+        scene3d_source._run_scene3d([sys.executable, "-c", slow], dict(__import__("os").environ))
     assert not marker.exists()
 
 
 def test_plan_says_a_room_is_still_to_render(tmp_path):
     ed = adlib.load_edit(_edit(tmp_path))
-    assert build.scene3d_status(ed) == [{"source": "SALA", "status": "render", "file": str(ed.sources["SALA"].path),
-                                         "why": "sala ainda não renderizada"}]
+    assert scene3d_source.scene3d_status(ed) == [{"source": "SALA", "status": "render", "file": str(ed.sources["SALA"].path),
+                                                  "why": "sala ainda não renderizada"}]
     plain = [{"id": "R1", "source": "CAM", "start": 0.0, "end": 1.0, "text": "a"}]
-    assert build.scene3d_status(adlib.load_edit(_edit(tmp_path, takes=plain))) == []
+    assert scene3d_source.scene3d_status(adlib.load_edit(_edit(tmp_path, takes=plain))) == []
+
+# the file each stage lives in: replacing the function there is what run_build sees
+STAGE_FILES = [(words_stage, "stage_words"), (overlay_folder, "stage_overlay"), (base_stage, "stage_base"), (ui_frames, "stage_frames"), (compose_stage, "stage_compose")]
 
 
 def test_run_build_renders_the_scene_after_words_and_before_the_first_render_stage(tmp_path, monkeypatch):
     ed = adlib.load_edit(_edit(tmp_path))
     order = []
-    monkeypatch.setattr(build, "ensure_scene3d", lambda e, words: order.append(("scene3d", e is ed, words.name)))
-    for name in ("stage_words", "stage_overlay", "stage_base", "stage_frames", "stage_compose"):
-        monkeypatch.setattr(build, name, lambda *a, _n=name, **k: order.append(_n))
-    monkeypatch.setattr(build, "audio_with_reuse", lambda *a, **k: order.append("audio"))
+    monkeypatch.setattr(scene3d_source, "ensure_scene3d", lambda e, words: order.append(("scene3d", e is ed, words.name)))
+    for owner, name in STAGE_FILES:
+        monkeypatch.setattr(owner, name, lambda *a, _n=name, **k: order.append(_n))
+    monkeypatch.setattr(ad_sound, "audio_with_reuse", lambda *a, **k: order.append("audio"))
     args = SimpleNamespace(edit=str(ed.path), workers=1, overwrite=True, output=None, cover_output=None, range=None,
                            no_whisper=False, blocks=False)
-    build.run_build(ed, tmp_path / "work", ["main"], build.STAGES, args)
+    build.run_build(ed, tmp_path / "work", ["main"], build_stages.STAGES, args)
     assert order == ["stage_words", "stage_overlay", ("scene3d", True, "words.json"), "stage_base", "audio",
                      "stage_frames", "stage_compose"]
     order.clear()
@@ -296,10 +308,10 @@ def test_the_room_is_asked_before_the_first_render_stage_even_without_base(tmp_p
         assert not any(ev[0] == "begin" and ev[2] for ev in events), "a sala foi pedida com uma vez de render tomada"
         events.append("scene3d")
 
-    monkeypatch.setattr(build, "ensure_scene3d", scene)
-    for name in ("stage_words", "stage_overlay", "stage_base", "stage_frames", "stage_compose"):
-        monkeypatch.setattr(build, name, lambda *a, _n=name, **k: events.append(_n))
-    monkeypatch.setattr(build, "audio_with_reuse", lambda *a, **k: events.append("audio"))
+    monkeypatch.setattr(scene3d_source, "ensure_scene3d", scene)
+    for owner, name in STAGE_FILES:
+        monkeypatch.setattr(owner, name, lambda *a, _n=name, **k: events.append(_n))
+    monkeypatch.setattr(ad_sound, "audio_with_reuse", lambda *a, **k: events.append("audio"))
     args = SimpleNamespace(edit=str(ed.path), workers=1, overwrite=True, output=None, cover_output=None, range=None,
                            no_whisper=False, blocks=False)
     build.run_build(ed, tmp_path / "work", ["main"], ["frames", "compose"], args, _Turns(events))
@@ -328,26 +340,26 @@ def test_the_room_reaches_the_last_frame_any_hook_shows(tmp_path, monkeypatch):
               "takes": [HOOK_TAKES[0], {"id": "R2", "source": "CAM", "start": 3.0, "end": 4.0, "text": "viu",
                                         "picture": {"source": "SALA", "start": 1.5}}]}]
     ed = adlib.load_edit(_edit(tmp_path, takes=HOOK_TAKES, hooks=hooks))
-    assert build.scene3d_frames(ed, "SALA", _scene(total=75)) == 60                # the main edit alone
-    monkeypatch.setattr(build, "resolve_scene3d", lambda ed, sid: _scene(total=75))
+    assert scene3d_source.scene3d_frames(ed, "SALA", _scene(total=75)) == 60                # the main edit alone
+    monkeypatch.setattr(scene3d_source, "resolve_scene3d", lambda ed, sid: _scene(total=75))
     run, calls = _fake_render()
-    monkeypatch.setattr(build, "_run_scene3d", run)
-    done = build.ensure_scene3d(ed, None)
+    monkeypatch.setattr(scene3d_source, "_run_scene3d", run)
+    done = scene3d_source.ensure_scene3d(ed, None)
     assert [d["frames"] for d in done] == [75] and calls[0][calls[0].index("--range") + 1] == "0:75"
     assert calls[0][calls[0].index("--edit") + 1] == str(ed.path)                 # timed by the main edit
     hook = adlib.load_edit(ed.path, hook="sala")
     assert hook.sources["SALA"].path == ed.sources["SALA"].path                    # one video for every version
-    assert build.count_frames(ed.sources["SALA"].path) == 75
+    assert ad_files.count_frames(ed.sources["SALA"].path) == 75
     # a room only a hook shows is still rendered
     only_hook = [dict(HOOK_TAKES[0], picture=None), *HOOK_TAKES[1:]]
     only_hook[0].pop("picture")
     ed2 = adlib.load_edit(_edit(tmp_path, takes=only_hook, hooks=hooks))
-    assert not build.scene3d_uses(ed2, "SALA")
-    assert [d["frames"] for d in build.ensure_scene3d(ed2, None)] == [75]
+    assert not scene3d_source.scene3d_uses(ed2, "SALA")
+    assert [d["frames"] for d in scene3d_source.ensure_scene3d(ed2, None)] == [75]
     # a hook that shows the scene past its end is refused like the main edit
-    monkeypatch.setattr(build, "resolve_scene3d", lambda ed, sid: _scene(total=60))
+    monkeypatch.setattr(scene3d_source, "resolve_scene3d", lambda ed, sid: _scene(total=60))
     with pytest.raises(ValueError, match="up to frame 75, but it has 60"):
-        build.ensure_scene3d(ed, None)
+        scene3d_source.ensure_scene3d(ed, None)
 
 
 def test_a_hook_cannot_re_time_a_take_the_room_follows(tmp_path, monkeypatch):
@@ -356,14 +368,14 @@ def test_a_hook_cannot_re_time_a_take_the_room_follows(tmp_path, monkeypatch):
     retimed = [{"id": "sala", "title": [["Olha"]],
                 "takes": [dict(HOOK_TAKES[0], start=1.2, end=3.2)]}]
     ed = adlib.load_edit(_edit(tmp_path, takes=HOOK_TAKES, hooks=retimed))
-    monkeypatch.setattr(build, "resolve_scene3d", lambda ed, sid: _scene(total=60))
-    monkeypatch.setattr(build, "_run_scene3d", lambda cmd, env: pytest.fail("render pedido para um gancho inválido"))
+    monkeypatch.setattr(scene3d_source, "resolve_scene3d", lambda ed, sid: _scene(total=60))
+    monkeypatch.setattr(scene3d_source, "_run_scene3d", lambda cmd, env: pytest.fail("render pedido para um gancho inválido"))
     with pytest.raises(ValueError, match="hook sala: take R1 shows scene SALA, whose room follows the words"):
-        build.ensure_scene3d(ed, None)
+        scene3d_source.ensure_scene3d(ed, None)
     camera = [{"id": "cam", "title": [["Olha"]],
                "takes": [{"id": "R1", "source": "CAM", "start": 1.2, "end": 3.2, "text": "olha a sala"}]}]
     ed = adlib.load_edit(_edit(tmp_path, takes=HOOK_TAKES, hooks=camera))
-    build.scene3d_hook_check(ed, adlib.load_edit(ed.path, hook="cam"), "SALA", _scene(total=60))
+    scene3d_source.scene3d_hook_check(ed, adlib.load_edit(ed.path, hook="cam"), "SALA", _scene(total=60))
 
 
 def test_colour_review_treats_scene_takes_as_screens(tmp_path, monkeypatch):
@@ -381,7 +393,7 @@ def test_colour_review_treats_scene_takes_as_screens(tmp_path, monkeypatch):
 
 
 def _fixture_library():
-    build._scene3d_lib()
+    scene3d_source._scene3d_lib()
     from scene3d.library.catalog import load_library
     return load_library(REPO / "scene3d" / "fixtures" / "library" / "library.json")
 
@@ -392,17 +404,17 @@ def test_cc_by_credits_go_next_to_the_delivery(tmp_path, monkeypatch):
     lib = _fixture_library()
     scene = _scene(rooms=[SimpleNamespace(assets=["test_desk", "test_monitor_ccby"]),
                           SimpleNamespace(assets=["test_monitor_ccby"])], library=lib)
-    credits = build.scene3d_credits(scene)
+    credits = scene3d_source.scene3d_credits(scene)
     assert [c["asset"] for c in credits] == ["test_monitor_ccby"]
     ed = adlib.load_edit(_edit(tmp_path))
     logs = []
     monkeypatch.setattr(adlib, "log", logs.append)
     delivery = tmp_path / "out" / "001.mp4"
-    path = build.write_scene3d_credits(ed, delivery, [{"source": "SALA", "profile": "N7", "credits": credits}])
+    path = scene3d_source.write_scene3d_credits(ed, delivery, [{"source": "SALA", "profile": "N7", "credits": credits}])
     assert path == tmp_path / "out" / "001.creditos.txt"
     assert "«Monitor de teste», de Autor Fictício" in path.read_text(encoding="utf-8")
     assert any("crédito pendente (entrega N7)" in line for line in logs)
     # a room of CC0 assets needs no credit: no file
-    assert build.scene3d_credits(_scene(rooms=[SimpleNamespace(assets=["test_desk"])], library=lib)) == []
-    assert build.write_scene3d_credits(ed, tmp_path / "out" / "002.mp4", [{"credits": []}]) is None
+    assert scene3d_source.scene3d_credits(_scene(rooms=[SimpleNamespace(assets=["test_desk"])], library=lib)) == []
+    assert scene3d_source.write_scene3d_credits(ed, tmp_path / "out" / "002.mp4", [{"credits": []}]) is None
     assert not (tmp_path / "out" / "002.creditos.txt").exists()

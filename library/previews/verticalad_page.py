@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "verticalad/scripts"))
 import adpaths  # noqa: E402,F401
 import adlib  # noqa: E402
-import build  # noqa: E402
 import caption_options  # noqa: E402
 import capstyle  # noqa: E402
+import overlay_folder  # noqa: E402
 import preview  # noqa: E402
 
 SAMPLES = Path(__file__).with_name("verticalad_samples.js")
@@ -46,7 +46,7 @@ def _page(folder: Path, scenes: list[str], looks: list[dict]) -> Path:
         shutil.copy2(kit_folder / name, folder / name)
     font = kit_folder / kit["font"]["file"]
     shutil.copy2(font, folder / font.name)
-    (folder / "brand.css").write_text(build.brand_css(kit["colors"], font.name), encoding="utf-8")
+    (folder / "brand.css").write_text(overlay_folder.brand_css(kit["colors"], font.name), encoding="utf-8")
     end = (len(scenes) + len(looks)) * SECONDS
     adlib.write_js(folder / "timing.js", "TIMING", {"takes": [], "words": {}, "endCard": end + 60, "total": end + 60})
     adlib.write_js(folder / "captions.js", "CAPS", [_caption(look, (len(scenes) + i) * SECONDS) for i, look in enumerate(looks)])

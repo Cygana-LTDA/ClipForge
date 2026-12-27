@@ -72,7 +72,7 @@ def take_moves(ed, k, lead: int) -> list[LayerMove | None]:
             return out
         room = next((r for r in doc["rooms"] if r.get("take") == k.id), None)
         people = [(p.get("mode", "layer"), p["mark"]) for p in (room or {}).get("cast") or []]
-        # the take shows its room from the first frame (build.scene3d_frames); layout_test.py asks for a later
+        # the take shows its room from the first frame (scene3d_source.scene3d_frames); layout_test.py asks for a later
         # frame of it with a moved copy of the take
         take = next((t for t in ed.takes if t.id == k.id), k)
         at = int(round((k.video_start - take.video_start) * ed.fps)) - lead

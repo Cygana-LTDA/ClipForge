@@ -10,17 +10,22 @@ import pytest
 
 import adcolor
 import adlib
-import build
+import base_stage
+import cached_blocks
 import color_preview
 import cover_frames
 import layer_plan
 import matte
 import paperedit
 import plate_commands as plates
+import plate_filters
+import range_preview
 import scene_light
 import scene_mask
 import scene_move
 import sheet
+import speed_ramp
+import take_plates
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 LIGHT = {"id": "luz", "type": "adjust", "values": {"exposure": 0.4, "saturation": 1.2}}
@@ -104,7 +109,7 @@ def test_the_same_ad_keeps_what_the_other_tools_draw(tmp_path, monkeypatch):
     assert adcolor.plate(ed, k, True) == adcolor.Colour(adlib.TONEMAP_HDR, old)
     assert adcolor.layer(ed, ed.sources["cam"], True, "x") == adcolor.Colour(adlib.TONEMAP_HDR, "")
     assert adcolor.identity(ed) == adcolor.finished(ed.data["grade"], ed.path) == old
-    assert paperedit.thumb_filter(ed, k, True) == f"{build.take_video_filter(ed, k, True)},scale={paperedit.THUMB_W}:{paperedit.THUMB_H}:flags=bicubic"
+    assert paperedit.thumb_filter(ed, k, True) == f"{plate_filters.take_video_filter(ed, k, True)},scale={paperedit.THUMB_W}:{paperedit.THUMB_H}:flags=bicubic"
     assert matte.normalize_vf(30, (1080, 1920), True) == f"fps=30,scale=1080:1920:flags=lanczos,{adlib.TONEMAP_HDR}"
     adcolor.check(ed)
 
@@ -252,18 +257,18 @@ def test_the_keys_count_the_frames_of_the_ad(tmp_path, monkeypatch, fake_program
 
 def test_a_held_picture_is_repeated_before_the_colour_that_moves(tmp_path, monkeypatch, fake_program):
     made = text(ad(tmp_path, monkeypatch, grade(RISING), "freeze"))
-    assert made.count(build.FREEZE_LOOP) == 1 and made.index(build.FREEZE_LOOP) < made.index("movie=")
+    assert made.count(plate_filters.FREEZE_LOOP) == 1 and made.index(plate_filters.FREEZE_LOOP) < made.index("movie=")
     made = text(ad(tmp_path, monkeypatch, grade(LIGHT), "freeze"))
-    assert made.count(build.FREEZE_LOOP) == 1 and made.index(LOOK) < made.index(build.FREEZE_LOOP)
+    assert made.count(plate_filters.FREEZE_LOOP) == 1 and made.index(LOOK) < made.index(plate_filters.FREEZE_LOOP)
     made = text(ad(tmp_path, monkeypatch, grade(RISING), "layers-freeze"))
-    assert build.FREEZE_LOOP in made.split("[b0]")[0] and build.FREEZE_LOOP not in made[made.rindex("overlay="):]
+    assert plate_filters.FREEZE_LOOP in made.split("[b0]")[0] and plate_filters.FREEZE_LOOP not in made[made.rindex("overlay="):]
 
 
 def test_a_colour_that_moves_goes_over_the_frames_a_ramp_picked(tmp_path, monkeypatch, fake_program):
     ed = ad(tmp_path, monkeypatch, grade(RISING), "slow")
     seen = {}
-    monkeypatch.setattr(build, "ramp_plate", lambda ed, k, src, vf, frames, ramp, tmp, dst, post_vf="": seen.update(vf=vf, post=post_vf))
-    next(iter(build.plate_jobs(ed, tmp_path, {0})))[4](tmp_path / "x.mp4")
+    monkeypatch.setattr(speed_ramp, "ramp_plate", lambda ed, k, src, vf, frames, ramp, tmp, dst, post_vf="": seen.update(vf=vf, post=post_vf))
+    next(iter(take_plates.plate_jobs(ed, tmp_path, {0})))[4](tmp_path / "x.mp4")
     assert "movie=" not in seen["vf"] and "movie=" in seen["post"] and seen["post"].index("movie=") < seen["post"].index("unsharp")
 
 
@@ -329,9 +334,9 @@ def test_a_source_that_changes_what_is_converted_makes_the_base_again(tmp_path, 
         ed = ad(tmp_path, monkeypatch, look, "layers", "auto")
         site = ed.sources["site"]
         site.kind, site.tonemap = "camera", "auto"
-        before = build.base_receipt(ed, tmp_path).key
+        before = base_stage.base_receipt(ed, tmp_path).key
         setattr(site, field, value)
-        return before, build.base_receipt(ed, tmp_path).key
+        return before, base_stage.base_receipt(ed, tmp_path).key
     before, after = key(grade(LOG, LIGHT))
     assert before != after
     before, after = key(plates.LOOKS["adjusted"]["grade"])
@@ -343,13 +348,13 @@ def test_a_source_that_changes_what_is_converted_makes_the_base_again(tmp_path, 
 def test_the_base_is_kept_by_the_tables_and_not_by_the_version_of_the_program(tmp_path, monkeypatch, fake_program, layers, shape, made):
     """Another program that makes the same tables keeps the base, and one that makes another table of the same grade does not."""
     ed = ad(tmp_path, monkeypatch, grade(*layers), shape, "auto", **({"matrix": "bt2020nc", "transfer": "hlg"} if HLG in layers else {}))
-    before = build.base_receipt(ed, tmp_path).key
+    before = base_stage.base_receipt(ed, tmp_path).key
     monkeypatch.setattr(adcolor, "program", lambda: (None, "outro programa"))
-    assert build.base_receipt(ed, tmp_path).key == before
+    assert base_stage.base_receipt(ed, tmp_path).key == before
     answer = adcolor.ask
     monkeypatch.setattr(adcolor, "ask", lambda args, doc: json.loads(json.dumps(answer(args, doc)).replace(made, made.replace("0", "1") if "0" in made else made.replace("e", "f"))))
     monkeypatch.setattr(adcolor, "program", lambda: (None, "mais um programa"))
-    assert build.base_receipt(ed, tmp_path).key != before
+    assert base_stage.base_receipt(ed, tmp_path).key != before
 
 
 def test_a_technical_table_that_is_missing_stops_the_build_at_the_check(tmp_path, monkeypatch, color_program):
@@ -539,7 +544,7 @@ def draw(ed, folder, name: str):
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(adlib, "run", lambda args, *a, **k: run(
             [*args[:args.index("libx264")], "ffv1", "-pix_fmt", "yuv420p", args[-1]] if "libx264" in args else args, *a, **k))
-        build.build_plates(ed, folder / "work", None, {0: out})
+        take_plates.build_plates(ed, folder / "work", None, {0: out})
     return levels(out)
 
 
@@ -638,11 +643,11 @@ def test_the_base_keeps_the_colour_of_the_plate(tmp_path, monkeypatch, fake_prog
     (tmp_path / "cam.mp4").touch()
     ed, plate = real(tmp_path, grade(LIGHT), tonemap="off"), tmp_path / "placa.mkv"
     record(plate, patches(), SDR_TAGS, "yuv420p", "bt709", ed.takes[0].frames)
-    monkeypatch.setattr(build, "build_plates", lambda _ed, _work, _cache, outs: [shutil.copy(plate, out) for out in outs.values()])
+    monkeypatch.setattr(take_plates, "build_plates", lambda _ed, _work, _cache, outs: [shutil.copy(plate, out) for out in outs.values()])
     if way == "range":
-        base = build.range_base(ed, tmp_path, None, 0, 1, tmp_path)
+        base = range_preview.range_base(ed, tmp_path, None, 0, 1, tmp_path)
     else:
-        build.stage_base(ed, tmp_path, None, blocks=way == "blocks")
+        base_stage.stage_base(ed, tmp_path, None, blocks=way == "blocks")
         base = tmp_path / "base.mp4"
     assert np.abs(levels(base) - levels(plate)).max() <= 1       # the 0.3 of x264, and its luck with the noise of the 8 bits
 
@@ -670,14 +675,14 @@ SWAP, ADD, CONVERT = "Troque o grade inteiro por um ajuste de cor da área Ediç
 def test_a_recording_that_seems_log_is_told_only_when_nothing_converts_it(tmp_path, monkeypatch, fake_program, look, tonemap, way):
     told, answer = {"type": "log", "reason": "A câmera é Sony.", "profiles": [{"name": "s-log3", "label": "Sony S-Log3"}]}, adcolor.ask
     ed = filmed(tmp_path, monkeypatch, look, SONY, tonemap)
-    before = build.base_receipt(ed, tmp_path).key, repr(ed)
+    before = base_stage.base_receipt(ed, tmp_path).key, repr(ed)
     monkeypatch.setattr(adcolor, "ask", lambda args, doc: told if args[0] == "hint" else answer(args, doc))
     said = adcolor.log_warnings(ed)
     assert len(said) == (way is not None)
     if way:
         assert "cam" in said[0] and "parece ser Log. A câmera é Sony." in said[0] and "É só um aviso" in said[0] and "Se não for, não mude nada." in said[0]
         assert [w for w in (SWAP, ADD, CONVERT) if w in said[0]] == [way] and ("Sony S-Log3 (s-log3)" in said[0]) == (way != CONVERT)
-    assert (build.base_receipt(ed, tmp_path).key, repr(ed)) == before
+    assert (base_stage.base_receipt(ed, tmp_path).key, repr(ed)) == before
 
 
 def test_the_question_about_log_never_stops_the_ad(tmp_path, monkeypatch):
@@ -706,14 +711,14 @@ def test_nobody_asks_only_about_what_the_edition_never_calls_log():
 @pytest.mark.parametrize("blocks", [False, True])
 def test_a_filter_changed_in_the_code_makes_the_bases_again(tmp_path, monkeypatch, blocks):
     """What draws the base and is not in the edit: whoever changes it would be served the picture of before."""
-    assert build.code_filters() == build.FILTERS_OF_ALWAYS       # changed a filter? take this line out, and leave the number as it is
+    assert base_stage.code_filters() == base_stage.FILTERS_OF_ALWAYS       # changed a filter? take this line out, and leave the number as it is
     ed = ad(tmp_path, monkeypatch, {"preset": "neutral"})
     def key():
-        return build.base_receipt(ed, tmp_path, blocks).key
+        return base_stage.base_receipt(ed, tmp_path, blocks).key
     before, seen_ = key(), []
     # {function that writes a filter: (a piece of what it writes, another in its place)}
-    changes = {(build, "plate_join"): ("setsar=1", "setsar=1,format=yuv420p"), (build, "_finish_filters"): ("5:5:0.4", "5:5:0.5"),
-               (build, "layered_graph"): ("format=yuv444[", "format=yuv420["), (layer_plan.LayerPlan, "chain"): ("format=yuva444p", "format=yuva420p"),
+    changes = {(plate_filters, "plate_join"): ("setsar=1", "setsar=1,format=yuv420p"), (plate_filters, "finish_filters"): ("5:5:0.4", "5:5:0.5"),
+               (plate_filters, "layered_graph"): ("format=yuv444[", "format=yuv420["), (layer_plan.LayerPlan, "chain"): ("format=yuva444p", "format=yuva420p"),
                (layer_plan.LayerPlan, "contact_chain"): ("bicubic", "bilinear"), (layer_plan, "feather_mask"): ("255*", "250*"),
                (scene_light, "chain"): ("neighbor", "bilinear"), (scene_move, "full_frame"): ("black@0", "white@0"),
                (scene_move.LayerMove, "filter"): ("cubic", "linear"), (scene_mask, "merge_chain"): ("format=gray", "format=gray16le")}
@@ -733,8 +738,8 @@ def test_a_filter_changed_in_the_code_makes_the_bases_again(tmp_path, monkeypatc
 
 def test_an_ad_with_a_look_of_its_own_keeps_the_joint_it_had(tmp_path, monkeypatch):
     ed = ad(tmp_path, monkeypatch, {"preset": "neutral"})
-    assert build.plate_join(ed) == "setsar=1"
-    assert "[1]setsar=1[s1];" in build.base_block(ed, 0, 3, tmp_path / "cam.mp4")[1]
+    assert plate_filters.plate_join(ed) == "setsar=1"
+    assert "[1]setsar=1[s1];" in cached_blocks.base_block(ed, 0, 3, tmp_path / "cam.mp4")[1]
 
 
 @needs_ffmpeg

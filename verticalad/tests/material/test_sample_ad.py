@@ -8,10 +8,15 @@ import sys
 import numpy as np
 import pytest
 
+import ad_delivery
+import ad_files
+import ad_sound
 import adlib
 import build
-import music
+import track_catalog
 import sample_ad
+import take_speech
+import words_stage
 
 FIXTURE = adlib.MODULE_DIR / "tests" / "fixtures" / "ad" / "edit.json"
 EXAMPLES = sorted((adlib.MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "examples").glob("*/edit.json"))
@@ -66,13 +71,13 @@ def test_every_input_of_the_examples_is_made_and_the_words_need_no_whisper(tmp_p
         assert adlib.overlay_color(made) == adlib.overlay_color(adlib.load_edit(edit)) == ("bt709" if edit == FIXTURE else None)
         work = out / "work"
         work.mkdir()
-        assert build.missing_words(made, work / "cache") == []
-        build.stage_words(made, work, work / "cache", cache_only=True)
+        assert take_speech.missing_words(made, work / "cache") == []
+        words_stage.stage_words(made, work, work / "cache", cache_only=True)
         assert json.loads((work / "words.json").read_text(encoding="utf-8"))["synthetic"] is True
         if made.data.get("music"):
-            track = build.music_track(made, made.data["music"])
-            assert track["generated"] and track["approved"] is False and music.find_note(track["path"])
-            build.music_filter(made, made.data["music"], track)
+            track = ad_sound.music_track(made, made.data["music"])
+            assert track["generated"] and track["approved"] is False and track_catalog.find_note(track["path"])
+            ad_sound.music_filter(made, made.data["music"], track)
         assert {p: p.read_bytes() for p in edit.parent.iterdir()} == before
 
 
@@ -99,9 +104,9 @@ def test_the_sample_ad_runs_from_start_to_end(tmp_path, monkeypatch, final_quali
     monkeypatch.setattr(sys, "argv", ["build.py", str(edit), "--work", str(tmp_path / "work"), "--no-whisper", "--allow-synthetic-words"])
     build.main()
     ed = adlib.load_edit(edit)
-    out, cover = build.output_paths(ed)
+    out, cover = ad_delivery.output_paths(ed)
     info = adlib.probe_source(str(out))
-    assert (info["width"], info["height"]) == (1080, 1920) and build.count_frames(out) == ed.total_frames
+    assert (info["width"], info["height"]) == (1080, 1920) and ad_files.count_frames(out) == ed.total_frames
     assert cover.is_file()
     # the interface is in the delivery: the caption's row is not the one of the plate under it
     def row(video, t):

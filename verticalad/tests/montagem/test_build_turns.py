@@ -15,12 +15,13 @@ def test_words_that_came_from_the_cache_say_so_and_the_ones_whisper_heard_do_not
 
 def test_build_main_takes_the_slot_per_stage_under_the_workspace_lock(tmp_path, monkeypatch, capsys):
     import build
+    import build_stages
     from build_cache import _try_lock, _unlock
     seen = []
 
     def fake_run_build(main_ed, root, versions, stages, args, turns):
         for st in stages:
-            turns.begin(st, render=st in build.RENDER_STAGES)
+            turns.begin(st, render=st in build_stages.RENDER_STAGES)
             tickets = list(render_lock.queue_path().glob("*.ticket"))
             with (root / ".build.lock").open("a+b") as fh:
                 free = _try_lock(fh)
@@ -33,7 +34,7 @@ def test_build_main_takes_the_slot_per_stage_under_the_workspace_lock(tmp_path, 
         hook_ids = []
 
     monkeypatch.setattr(build, "run_build", fake_run_build)
-    monkeypatch.setattr(build.adlib, "load_edit", lambda *a, **k: Edit())
+    monkeypatch.setattr(adlib, "load_edit", lambda *a, **k: Edit())
     monkeypatch.setattr("sys.argv", ["build.py", "edit.json", "--work", str(tmp_path / "w"),
                                      "--stages", "words,base,audio,frames"])
     build.main()

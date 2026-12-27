@@ -7,10 +7,13 @@ import subprocess
 import numpy as np
 import pytest
 
+import ad_files
 import adlib
-import build
+import base_stage
 import contact_shadow
+import layer_plan
 import media_cache
+import take_plates
 from test_layer_matte import FPS, _bar_matte
 from test_layers import _doc, _solid
 
@@ -128,7 +131,7 @@ def room_edit(tmp_path, contact, start=0.3, lead=0.0):
 
 def plate(ed, tmp_path, name):
     out = tmp_path / f"{name}.mp4"
-    (_, _, _, key, encode), = build.plate_jobs(ed, tmp_path, {0})
+    (_, _, _, key, encode), = take_plates.plate_jobs(ed, tmp_path, {0})
     encode(out)
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-f", "rawvideo", "-pix_fmt", "gray", "-"],
                          capture_output=True, check=True).stdout
@@ -154,7 +157,7 @@ def test_the_plate_gets_the_shadow_under_the_person_only_when_the_scene_asks(tmp
 @needs_ffmpeg
 def test_only_the_shadow_field_changes_the_base_receipt(tmp_path):
     def key(contact):
-        return build.base_receipt(room_edit(tmp_path, contact), tmp_path).key
+        return base_stage.base_receipt(room_edit(tmp_path, contact), tmp_path).key
     off = key(None)
     assert key(False) == off
     assert len({off, key(True), key({"strength": 0.3})}) == 3
@@ -164,13 +167,13 @@ def test_only_the_shadow_field_changes_the_base_receipt(tmp_path):
 def test_the_first_shadow_is_held_while_the_recording_has_not_started(tmp_path):
     ed = room_edit(tmp_path, True, start=0.0, lead=0.1)                 # the lead shows frames before the file
     k = ed.takes[0]
-    plan, = build.layer_plans(ed, k, k.frames + 3, 3)
+    plan, = layer_plan.layer_plans(ed, k, k.frames + 3, 3)
     assert plan.pad == 3
-    assert build.count_frames(plan.contact_video(plan.folder["pha"])) == k.frames + 3
+    assert ad_files.count_frames(plan.contact_video(plan.folder["pha"])) == k.frames + 3
 
 
 @needs_ffmpeg
 def test_a_wrong_switch_is_refused_with_the_take(tmp_path):
     ed = room_edit(tmp_path, {"strength": 9})
     with pytest.raises(ValueError, match="scene.json: contactShadow do take R1.strength"):
-        build.layer_plans(ed, ed.takes[0], 30, 0)
+        layer_plan.layer_plans(ed, ed.takes[0], 30, 0)

@@ -43,13 +43,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib  # noqa: E402
+import track_catalog  # noqa: E402
 
-REPO = adlib.MODULE_DIR.parent
-DEFAULT_DIR = REPO / "Clips" / "_trilhas"
-CATALOG_NAME = "catalogo.json"
-CATALOG_SCHEMA = "clipforge.track-catalog"
 STEMS_SCHEMA = "clipforge.vertical-ad-stems"
-AUDIO_EXT = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac"}
 AN_SR = 22050
 HOP = 512
 FPS_ENV = AN_SR / HOP          # onset-envelope frames per second (~43.07)
@@ -492,94 +488,7 @@ def confidence(m: dict, declared: dict | None = None) -> str:
     return assess(m, declared)["text"]
 
 
-# ---------------------------------------------------------------- licence notes / catalog
-
-def find_note(audio: Path) -> Path | None:
-    exact = audio.with_name(f"{audio.stem} - licença.txt")
-    if exact.exists():
-        return exact
-    for p in sorted(audio.parent.glob(f"{audio.stem} - licen*.txt")):
-        return p
-    return None
-
-
-PLATFORM_NAMES = ("instagram", "facebook", "tiktok", "youtube", "ads")
-
-
-def _num(text: str, label: str) -> float | None:
-    m = re.search(rf"^\s*{label}\s*:\s*(-?\d+(?:[.,]\d+)?)", text, re.M | re.I)
-    return float(m.group(1).replace(",", ".")) if m else None
-
-
-def parse_note(text: str) -> dict:
-    """Licence note -> catalog metadata. Additive fields (v1 readers ignore them):
-    origin     "generated" when the "Origem:" line says the track was made by code (musicgen),
-               "licensed" for any other note (a track without a note gets None in the scan)
-    platforms  names from a "Plataformas:" line (instagram, facebook, tiktok, youtube, ads), else None
-    approved   False when an "Aprovação:" line says "pendente", True for any other text, None without the line
-    bpm / dropAt / outroAt  only for generated tracks: the exact values the generator wrote
-               ("BPM:", "Virada:", "Final:")
-    derivedFrom  only when the note has a "Derivada de: <id>" line (musicgen --from-track): the
-               track this one is a reajuste of
-    dropOn     only when the note has an "Âncora da virada: <anchor>" line (musicgen --edit/--drop-on,
-               inherited by --from-track): the edit anchor the drop was fitted to; music.py apply
-               uses it after --drop-on and the edit's music.dropOn"""
-    out = {"title": None, "author": None, "sourceUrl": None, "contentIdFree": None,
-           "origin": "licensed", "platforms": None, "approved": None}
-    m = re.search(r'^\s*Faixa:\s*"([^"]+)"\s*,\s*de\s+(.+?)\s*$', text, re.M | re.I)
-    if m:
-        out["title"], out["author"] = m.group(1).strip(), m.group(2).strip()
-    for key, field in (("T[ií]tulo", "title"), ("Autor|Artista", "author")):
-        m = re.search(rf"^\s*(?:{key})\s*:\s*(.+?)\s*$", text, re.M | re.I)
-        if m and not out[field]:
-            out[field] = m.group(1).strip().strip('"')
-    m = re.search(r"^\s*(?:P[aá]gina|URL|Fonte|Link)\s*:\s*(https?://\S+)", text, re.M | re.I) or re.search(r"https?://\S+", text)
-    if m:
-        out["sourceUrl"] = m.group(1) if m.lastindex else m.group(0)
-    m = re.search(r"^\s*Content ID\s*:\s*(.+)$", text, re.M | re.I)
-    if m:
-        v = m.group(1).lower()
-        # "a página não mostrava 'Content ID Registered'" -> free; a bare "registered" -> not free
-        if re.search(r"\bn[ãa]o\b|\bsem\b|\bnot\b|\bno\b", v):
-            out["contentIdFree"] = True
-        elif "registered" in v or "registrad" in v:
-            out["contentIdFree"] = False
-    m = re.search(r"^\s*Origem\s*:\s*(.+)$", text, re.M | re.I)
-    if m and re.search(r"gerad[ao] por c[óo]digo|musicgen|generated", m.group(1), re.I):
-        out["origin"] = "generated"
-    m = re.search(r"^\s*Plataformas?\s*:\s*(.+)$", text, re.M | re.I)
-    if m:
-        found = [p for p in PLATFORM_NAMES if re.search(rf"\b{p}\b", m.group(1), re.I)]
-        out["platforms"] = found or None
-    m = re.search(r"^\s*Aprova[çc][ãa]o\s*:\s*(.+)$", text, re.M | re.I)
-    if m:
-        out["approved"] = not re.search(r"pendente|pending|n[ãa]o aprovad", m.group(1), re.I)
-    if out["origin"] == "generated":
-        out["bpm"], out["dropAt"], out["outroAt"] = _num(text, "BPM"), _num(text, "Virada"), _num(text, "Final")
-    m = re.search(r"^\s*Derivada de\s*:\s*([^\s(]+)", text, re.M | re.I)
-    if m:
-        out["derivedFrom"] = m.group(1)
-    m = re.search(r"^\s*[ÂA]ncora da virada\s*:\s*([^\s(]+)", text, re.M | re.I)
-    if m:
-        out["dropOn"] = m.group(1)
-    return out
-
-
-def load_catalog(path: Path) -> dict:
-    d = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(d, dict) or d.get("schema") != CATALOG_SCHEMA or d.get("version") != 1 or not isinstance(d.get("tracks"), list):
-        raise ValueError(f"{path}: not a {CATALOG_SCHEMA} v1 document")
-    ids = set()
-    for t in d["tracks"]:
-        if not isinstance(t, dict) or not isinstance(t.get("id"), str) or not isinstance(t.get("file"), str):
-            raise ValueError(f"{path}: every track needs string 'id' and 'file'")
-        if Path(t["file"]).name != t["file"]:
-            raise ValueError(f"{path}: track {t['id']}: 'file' must be a file name inside the catalog folder")
-        if t["id"] in ids:
-            raise ValueError(f"{path}: duplicate track id {t['id']}")
-        ids.add(t["id"])
-    return d
-
+# ---------------------------------------------------------------- catalog
 
 def write_atomic(path: Path, obj) -> None:
     tmp = path.with_name(f".{path.name}.tmp-{os.getpid()}")
@@ -588,13 +497,13 @@ def write_atomic(path: Path, obj) -> None:
 
 
 def new_catalog() -> dict:
-    return {"schema": CATALOG_SCHEMA, "version": 1, "tracks": []}
+    return {"schema": track_catalog.CATALOG_SCHEMA, "version": 1, "tracks": []}
 
 
 def scan_track(cat: dict, f: Path) -> dict:
     """Measure one audio file and create/update its catalog entry (in place); returns the entry."""
-    note = find_note(f)
-    meta = parse_note(note.read_text(encoding="utf-8", errors="replace")) if note else {"origin": None}
+    note = track_catalog.find_note(f)
+    meta = track_catalog.parse_note(note.read_text(encoding="utf-8", errors="replace")) if note else {"origin": None}
     generated = meta.get("origin") == "generated"
     try:
         m = analyze(f, meta.get("dropAt") if generated else None)
@@ -653,12 +562,12 @@ def measure_check(m: dict | None, a: dict | None) -> dict:
 
 
 def cmd_scan(args) -> int:
-    folder = Path(args.dir).resolve() if args.dir else DEFAULT_DIR
+    folder = Path(args.dir).resolve() if args.dir else track_catalog.DEFAULT_DIR
     if not folder.is_dir():
         raise SystemExit(f"folder not found: {folder}")
-    cpath = folder / CATALOG_NAME
-    cat = load_catalog(cpath) if cpath.exists() else new_catalog()
-    files = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in AUDIO_EXT and not p.name.startswith("."))
+    cpath = folder / track_catalog.CATALOG_NAME
+    cat = track_catalog.load_catalog(cpath) if cpath.exists() else new_catalog()
+    files = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in track_catalog.AUDIO_EXT and not p.name.startswith("."))
     for i, f in enumerate(files):
         scan_track(cat, f)
         progress(100 * (i + 1) / max(1, len(files)))
@@ -674,8 +583,8 @@ def register(folder: Path, files: list[Path]) -> dict:
     """Add/update only `files` in folder/catalogo.json (musicgen.py --register); every other entry
     is kept as it is. Returns the catalog."""
     folder = Path(folder).resolve()
-    cpath = folder / CATALOG_NAME
-    cat = load_catalog(cpath) if cpath.exists() else new_catalog()
+    cpath = folder / track_catalog.CATALOG_NAME
+    cat = track_catalog.load_catalog(cpath) if cpath.exists() else new_catalog()
     for f in files:
         f = Path(f).resolve()
         if f.parent != folder:
@@ -691,7 +600,7 @@ def register(folder: Path, files: list[Path]) -> dict:
 def resolve_track(spec: str, folder: Path, drop_at: float | None) -> dict:
     """-> {id, path, licenseNote, bpm, dropAt}; refuses tracks without a licence note."""
     p = Path(spec)
-    looks_like_file = p.suffix.lower() in AUDIO_EXT or os.sep in spec or "/" in spec
+    looks_like_file = p.suffix.lower() in track_catalog.AUDIO_EXT or os.sep in spec or "/" in spec
     if looks_like_file:
         p = p.resolve()
         if not p.is_file():
@@ -700,10 +609,10 @@ def resolve_track(spec: str, folder: Path, drop_at: float | None) -> dict:
         tid = p.stem
     else:
         tid = spec
-    cpath = folder / CATALOG_NAME
+    cpath = folder / track_catalog.CATALOG_NAME
     entry = None
     if cpath.exists():
-        entry = next((t for t in load_catalog(cpath)["tracks"] if t["id"] == tid), None)
+        entry = next((t for t in track_catalog.load_catalog(cpath)["tracks"] if t["id"] == tid), None)
     if entry is None and not looks_like_file:
         raise SystemExit(f"track '{tid}' is not in {cpath}; run music.py scan first")
     path = folder / entry["file"] if entry else p
@@ -715,7 +624,7 @@ def resolve_track(spec: str, folder: Path, drop_at: float | None) -> dict:
         if not note.is_file():
             raise SystemExit(f"track '{tid}': licence note {note.name} listed in the catalog is missing")
     elif entry is None:
-        note = find_note(path)
+        note = track_catalog.find_note(path)
     if note is None:
         raise SystemExit(f"track '{tid}' has no licence note (licenseNote null): it cannot be applied. "
                          "Only music the user licensed goes into a delivery.")
@@ -727,7 +636,7 @@ def resolve_track(spec: str, folder: Path, drop_at: float | None) -> dict:
         adlib.log(f"{tid}: not in a catalog, measured now: {bpm} BPM, drop {da} s")
     if not isinstance(da, (int, float)) or da < 0:
         raise SystemExit(f"track '{tid}': invalid dropAt {da!r}")
-    meta = parse_note(note.read_text(encoding="utf-8", errors="replace"))
+    meta = track_catalog.parse_note(note.read_text(encoding="utf-8", errors="replace"))
     origin = entry.get("origin", meta["origin"]) if entry else meta["origin"]
     approved = entry.get("approved", meta["approved"]) if entry else meta["approved"]
     if origin == "generated" and approved is not True:
@@ -779,10 +688,10 @@ def update_stems(work: Path, before: dict, *, output: Path, mdir: Path, track_id
         adlib.log("! stems/stems.json mudou durante o apply; manifesto mantido (revise a remixagem com --video)")
         return False
     rel = lambda p: Path(os.path.relpath(p, work)).as_posix()
-    import build
+    import ad_sound
     now.update({"output": str(Path(output).resolve()), "music": rel(mdir / "music.wav"), "mixAudio": rel(mdir / "mix.wav"),
                 "apply": rel(mdir / "apply.json"), "trackId": track_id,
-                "mix": {k: mix[k] for k in build.MIX_DEFAULTS if k in mix}, "remixedAt": now_iso()})
+                "mix": {k: mix[k] for k in ad_sound.MIX_DEFAULTS if k in mix}, "remixedAt": now_iso()})
     sp = work / "stems" / "stems.json"
     tmp = sp.with_name(f".{sp.name}.tmp-{os.getpid()}")
     tmp.write_text(json.dumps(now, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -791,7 +700,7 @@ def update_stems(work: Path, before: dict, *, output: Path, mdir: Path, track_id
 
 
 def mux(video: Path, audio: Path, out: Path) -> None:
-    """Fallback for build.mux_delivery (same settings) while build.py does not expose it: video
+    """Fallback for ad_delivery.mux_delivery (same settings) while build.py does not expose it: video
     bitstream copied untouched, AAC 256k/48 kHz, +faststart, -shortest."""
     run(["ffmpeg", "-v", "error", "-n", "-i", str(video), "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0",
          "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-shortest",
@@ -804,7 +713,10 @@ def video_md5(path: Path) -> str:
 
 
 def cmd_apply(args) -> int:
-    import build  # imported here: scan must keep working while build.py is being edited
+    # imported here: scan must keep working while the files of the build are being edited
+    import ad_delivery
+    import ad_sound
+    import ad_timing
 
     t0 = time.monotonic()
     out = Path(args.output).resolve()
@@ -818,8 +730,8 @@ def cmd_apply(args) -> int:
     work = Path(args.work).resolve()
     if not (work / "timing.js").exists():
         raise SystemExit(f"{work / 'timing.js'} not found: run the build first (anchors need the word timings)")
-    build.load_timing(ed, work)
-    folder = Path(args.dir).resolve() if args.dir else DEFAULT_DIR
+    ad_timing.load_timing(ed, work)
+    folder = Path(args.dir).resolve() if args.dir else track_catalog.DEFAULT_DIR
     tr = resolve_track(args.track, folder, args.drop_at)
 
     stems = load_stems(work)
@@ -829,7 +741,7 @@ def cmd_apply(args) -> int:
             raise SystemExit(f"stems.json total {stems.get('total')} != edit total {ed.total:.4f}: the edit changed after the render")
     else:
         # workspaces rendered before stems existed: the delivered MP4 is the video source (-map 0:v)
-        video = build.delivered_path(ed); voice = work / "voice.wav"; sfx = work / "sfx.wav"
+        video = ad_delivery.delivered_path(ed); voice = work / "voice.wav"; sfx = work / "sfx.wav"
     for p in (video, voice, sfx):
         if not p.is_file():
             raise SystemExit(f"missing input: {p}")
@@ -861,15 +773,15 @@ def cmd_apply(args) -> int:
     try:
         if partial.exists():
             partial.unlink()           # stale partial from a hard-killed earlier run (always ours)
-        build.stage_music(ed, m, mdir)
+        ad_sound.stage_music(ed, m, mdir)
         progress(35)
-        mix = build.mix_settings(ed.data)
-        # same graph and two-pass loudnorm as a fresh build (build.mix_tracks is the only copy);
+        mix = ad_sound.mix_settings(ed.data)
+        # same graph and two-pass loudnorm as a fresh build (ad_sound.mix_tracks is the only copy);
         # `run` keeps FFmpeg killable on cancel
-        build.mix_tracks(voice, mdir / "music.wav", sfx, mix, mdir / "mix.wav", run=run, on_measured=lambda: progress(60))
+        ad_sound.mix_tracks(voice, mdir / "music.wav", sfx, mix, mdir / "mix.wav", run=run, on_measured=lambda: progress(60))
         progress(80)
         # one mux for builds and remixes: a delivery with a new track is muxed exactly like the original
-        getattr(build, "mux_delivery", mux)(video, mdir / "mix.wav", partial)
+        getattr(ad_delivery, "mux_delivery", mux)(video, mdir / "mix.wav", partial)
         progress(90)
         _, lufs, tp = ebur128(partial)
         same = video_md5(partial) == video_md5(video)

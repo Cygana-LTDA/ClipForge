@@ -13,8 +13,11 @@ import numpy as np
 import pytest
 
 import adlib
-import build
+import base_stage
+import layer_plan
 import matte
+import plate_filters
+import take_plates
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 CORE_FIXTURES = adlib.MODULE_DIR.parent / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
@@ -101,19 +104,19 @@ def test_filter_parts_join_back_into_the_plate_filter(tmp_path):
         ed = _load(tmp_path, takes, grade=grade)
         for k in ed.takes:
             for hdr in (False, True):
-                pre, post = build.take_filter_parts(ed, k, hdr)
-                assert ",".join(pre + post) == build.take_video_filter(ed, k, hdr)
+                pre, post = plate_filters.take_filter_parts(ed, k, hdr)
+                assert ",".join(pre + post) == plate_filters.take_video_filter(ed, k, hdr)
                 assert pre[-1].startswith("crop=1080:1920") and post[-1] == "setsar=1"
 
 
 def test_feather_number_fades_only_the_edges_inside_the_frame():
     layer = {"feather": 220, "x": -30, "y": 922}
     # 1080x1920 at 0.52 = 562x998: left edge off the frame, bottom on the frame border
-    assert build.feather_edges(layer, (1080, 1920), (562, 998)) == {"left": 0, "right": 220, "top": 220, "bottom": 0}
-    assert build.feather_edges({**layer, "feather": 0}, (1080, 1920), (562, 998)) == dict.fromkeys(adlib.LAYER_FEATHER_EDGES, 0)
+    assert layer_plan.feather_edges(layer, (1080, 1920), (562, 998)) == {"left": 0, "right": 220, "top": 220, "bottom": 0}
+    assert layer_plan.feather_edges({**layer, "feather": 0}, (1080, 1920), (562, 998)) == dict.fromkeys(adlib.LAYER_FEATHER_EDGES, 0)
     explicit = {"left": 0, "right": 220, "top": 0, "bottom": 0}
-    assert build.feather_edges({**layer, "feather": explicit}, (1080, 1920), (562, 998)) == explicit
-    assert build.feather_mask(dict.fromkeys(adlib.LAYER_FEATHER_EDGES, 0), (1080, 1920), 30, "m") is None
+    assert layer_plan.feather_edges({**layer, "feather": explicit}, (1080, 1920), (562, 998)) == explicit
+    assert layer_plan.feather_mask(dict.fromkeys(adlib.LAYER_FEATHER_EDGES, 0), (1080, 1920), 30, "m") is None
 
 
 def test_layers_change_the_base_key_only_when_present(tmp_path, monkeypatch):
@@ -124,13 +127,13 @@ def test_layers_change_the_base_key_only_when_present(tmp_path, monkeypatch):
         raise Stop
 
     keys = []
-    monkeypatch.setattr(build, "input_key", lambda *a: keys.append(json.dumps(a, default=str)) or "k")
-    monkeypatch.setattr(build, "StageReceipt", receipt)
+    monkeypatch.setattr(base_stage, "input_key", lambda *a: keys.append(json.dumps(a, default=str)) or "k")
+    monkeypatch.setattr(base_stage, "StageReceipt", receipt)
     plain = {k: v for k, v in R1.items() if k != "layers"}
     for take in (plain, R1, {**R1, "layers": [{**FACE, "x": 0}]}):
         ed = _load(tmp_path, [take])
         with pytest.raises(Stop):
-            build.stage_base(ed, tmp_path / "work", tmp_path / "cache")
+            base_stage.stage_base(ed, tmp_path / "work", tmp_path / "cache")
     assert len(set(keys)) == 3 and "layers" not in keys[0]
 
 
@@ -169,7 +172,7 @@ def _plates(tmp_path, takes, cache=None, **kw):
         _solid(tmp_path / "cam.mp4", "0xF0F0F0")
     ed = _load(tmp_path, takes, **kw)
     outs = {i: work / f"v_{k.id}.mp4" for i, k in enumerate(ed.takes)}
-    build.build_plates(ed, work, cache, outs)
+    take_plates.build_plates(ed, work, cache, outs)
     return ed, outs
 
 

@@ -2,6 +2,7 @@
 That is safe while the table follows the imports: this file reads them and fails when a subject starts to import another
 one that the table does not know."""
 import ast
+import functools
 import re
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ import suite_map  # noqa: E402
 
 AD = REPO / "verticalad"
 SUBJECTS = list(suite_map.AD_SUBJECTS)
+ASSEMBLER = re.compile(r"adlink\.(take_speech|plate_filters)\(\)")         # the files of the assembler that adlink.py hands over
 OWN_FILE = re.compile(r"(?:[\w-]+/)*([\w-]+)\.py")
 
 
@@ -20,6 +22,7 @@ def modules(kind: str) -> dict[str, str]:
     return {p.stem: p.parent.name for s in SUBJECTS for p in (AD / kind / s).glob("*.py")}
 
 
+@functools.lru_cache(maxsize=None)              # one reading a file, for all the tests here
 def imported(source: str) -> set[str]:
     """Names a file imports, at the top or inside a function, and the scripts it names as "x.py" to read or run them."""
     tree, out = ast.parse(source), set()
@@ -61,6 +64,61 @@ def test_an_import_the_rule_does_not_know_is_reported():
     assert imported('"""music.py is another file."""') == set()
 
 
+def sources() -> dict[str, str]:
+    """{module name: text} of the scripts and of the tests, with the helpers at the root of the tests. conftest.py serves them all."""
+    files = [p for kind in ("scripts", "tests") for s in SUBJECTS for p in (AD / kind / s).glob("*.py")] + list((AD / "tests").glob("*.py"))
+    return {p.stem: p.read_text(encoding="utf-8-sig") for p in files if p.stem != "conftest"}
+
+
+def called_for(used: str, texts: dict[str, str], only_in: dict[tuple[str, str], set[str]]) -> set[str]:
+    """The test files that a change in this file of the build has to call: the ones that import it, or a script or test that does.
+    Of a script that uses it in a few functions (only_in), the ones that name them."""
+    import_it = lambda module: {name for name, text in texts.items() if module in text and module in imported(text)}
+    users = import_it(used)
+    wanted = {name for name in users if name.startswith("test_")}
+    for user in users:
+        some = only_in.get((used, user))
+        wanted |= {name for name in import_it(user) if name.startswith("test_")
+                   and (some is None or re.search(rf"\b({'|'.join(some)})\b", texts[name]))}
+    return {f"{name}.py" for name in wanted}
+
+
+def where_used(used: str, text: str) -> set[str]:
+    """The functions of a script that use a module or a name taken from it; "" is the body of the file."""
+    tree, mine = ast.parse(text), {used}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and n.module == used or isinstance(n, ast.Import):
+            mine |= {a.asname or a.name for a in n.names if isinstance(n, ast.ImportFrom) or a.name == used}
+    return {getattr(n, "name", "") for n in tree.body if not isinstance(n, (ast.Import, ast.ImportFrom))
+            if any(isinstance(x, ast.Name) and x.id in mine for x in ast.walk(n))}
+
+
+def test_a_file_of_the_build_calls_the_tests_that_go_through_it():
+    texts = sources()
+    late = [f"{used}: falta {name}" for used, runs in suite_map.AD_BUILD_FILES.items()
+            for name in sorted(called_for(used, texts, suite_map.AD_USED_ONLY_IN) - set(runs))]
+    assert not late, "atualize AD_BUILD_FILES no scripts/suite_map.py:\n" + "\n".join(late)
+    assert {name.removesuffix(".py") for runs in suite_map.AD_BUILD_FILES.values() for name in runs} <= texts.keys()
+    for (used, user), functions in suite_map.AD_USED_ONLY_IN.items():
+        assert where_used(used, texts[user]) == functions, f"{user}.py: outra função usa o {used}.py; reveja AD_USED_ONLY_IN"
+    small = {"test_a": "import sound", "mix": "from sound import cut\ndef apply(): cut()\ndef scan(): pass", "test_b": "import mix\nmix.apply()",
+             "test_c": "import mix\nmix.scan()", "test_d": "import test_a", "test_e": ""}
+    assert where_used("sound", small["mix"]) == {"apply"} and where_used("sound", "import sound\nX = sound.X") == {""}
+    assert called_for("sound", small, {}) == {"test_a.py", "test_b.py", "test_c.py", "test_d.py"}
+    assert called_for("sound", small, {("sound", "mix"): {"apply"}}) == {"test_a.py", "test_b.py", "test_d.py"}
+
+
+def test_a_change_in_the_sound_leaves_the_picture_alone_and_two_files_call_everything():
+    ask = lambda *names: suite_map.plan_changed([f"verticalad/{name}.py" for name in names])[0]["vertical-ad"]
+    sound = ask("scripts/montagem/ad_sound")
+    assert "test_voice_sync.py" in sound and not {"test_layers.py", "test_ad_color.py", "test_caption_style.py", "test_musicgen.py"} & set(sound)
+    assert ask("scripts/montagem/ad_sound", "tests/montagem/test_voice_sync") == sound
+    assert ask("scripts/montagem/ad_sound", "scripts/montagem/ui_frames") == ask("scripts/montagem/take_plates") == ask("scripts/montagem/novo") == []
+    alone, texts = [f"test_{name}" for name in suite_map.AD_BUILD_TESTS], sources().values()
+    shared = [name for name in alone for text in texts if name in text and name in imported(text)]
+    assert not shared, "outro teste importa este: ele não pode chamar só a si"
+
+
 def test_every_file_of_the_ad_has_a_subject_and_a_name_of_its_own():
     assert sorted(p.name for p in (AD / "scripts").iterdir() if p.is_dir() and p.name != "__pycache__") == sorted(SUBJECTS)
     assert [p.name for p in (AD / "scripts").glob("*.py")] == ["adpaths.py"]
@@ -88,7 +146,7 @@ def test_a_script_that_imports_another_folder_calls_adpaths_first():
 
 def test_the_room_and_the_plan_of_the_person_do_not_load_the_assembler():
     """The room needs where the person stands (layer_plan.py), not build.py. The pilot makes a whole ad."""
-    users = {p.name for p in (REPO / "scene3d").rglob("*.py") if "tests" not in p.parts and "adlink.build()" in p.read_text(encoding="utf-8")}
+    users = {p.name for p in (REPO / "scene3d").rglob("*.py") if "tests" not in p.parts and ASSEMBLER.search(p.read_text(encoding="utf-8"))}
     assert users == {"pilot.py"}
     seen = loaded_with({"layer_plan"})
     assert "adlib" in seen and "build" not in seen
@@ -110,10 +168,10 @@ def test_only_the_scene_tests_that_open_the_assembler_run_for_it():
     """A change in build.py runs two files of the Cenário 3D. The rest of what the room reads of `montagem` still runs them all."""
     scene = REPO / "scene3d"
     named = set(re.findall(r"^    import (\w+) as m$", (scene / "person" / "adlink.py").read_text(encoding="utf-8"), re.M))
-    room = loaded_with(named - {"build"})
+    room = loaded_with(named - {"take_speech", "plate_filters"})
     assembled = {name for name, subject in modules("scripts").items() if subject == "montagem"} - room
     assert set(suite_map.AD_ASSEMBLER) == assembled and {"layer_plan", "contact_shadow", "scene_light", "scene_move"} <= room
-    opens = re.compile(r"adlink\.build\(\)|\bimport [^\n]*\bpilot\b")
+    opens = re.compile(ASSEMBLER.pattern + r"|\bimport [^\n]*\bpilot\b")
     users = {p.name for p in (scene / "tests").glob("test_*.py") if "e2e" not in p.name and opens.search(p.read_text(encoding="utf-8"))}
     assert users == set(suite_map.AD_ASSEMBLER_USERS_SCENE3D)
 

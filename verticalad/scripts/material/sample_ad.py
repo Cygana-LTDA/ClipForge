@@ -31,8 +31,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib  # noqa: E402
-import build  # noqa: E402
 import media_cache  # noqa: E402
+import take_speech  # noqa: E402
 
 MARK = "sample-ad.json"                    # in --out: this folder was made here and may be made again
 FPS, W, H = 30, 1080, 1920
@@ -236,7 +236,7 @@ def seed_words(edit: Path) -> None:
     ed = adlib.load_edit(edit)
     versions = [ed, *(adlib.load_edit(edit, hook=h) for h in ed.hook_ids)]
     for k in (k for v in versions for k in v.takes if k.audio == "voice"):
-        entry, meta = build.shared_words(k, ed.data.get("hotwords", ""), ed.data.get("language", "pt"))
+        entry, meta = take_speech.shared_words(k, ed.data.get("hotwords", ""), ed.data.get("language", "pt"))
         media_cache.write_entry_json(entry, {**meta, "synthetic": True, "words": spaced_words(k.text, k.end - k.start)})
 
 

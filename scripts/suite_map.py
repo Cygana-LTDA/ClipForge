@@ -124,6 +124,34 @@ AD_SUBJECTS: dict[str, list[str] | None] = {
     "material": ["material", "comum", "legenda", "montagem", "revisao"],
     "revisao": ["revisao", "comum", "legenda", "montagem", "recorte", "trilha"],
 }
+# The files of the build (`montagem`) that do not call the whole suite: they call the files of real builds, which go through all of
+# it, and every test that imports the file, or a script or test that does. Measured on 27/12/2026, from 1,595 tests to 145-289:
+# 55 to 72 s one after the other, and 94 s for ad_sound, in one process of 1.2 GiB; the whole suite took 111 s in parts of 4.6 GiB
+# in all, or 233 s with the memory taken. ad_sound is here for that memory and because the sound does not call the tests of the
+# picture. The other files gain too little and stay with the whole suite: range_preview took 85 s, and the rest would take more.
+# Two of these files changed at once are the whole suite too (plan_changed).
+# scripts/tests/test_ad_subjects.py reads the imports and fails when a test is not here. One step only, as above.
+AD_REAL_BUILDS = ("build_blocks", "build_compose", "build_incremental", "build_plan", "build_range", "render_flow", "sample_ad", "scene3d_source")
+AD_IN_PROCESS_BUILDS = ("build_turns", "edit_variants", "raw_4k60", "shared_cache", "synthetic_words")
+AD_BUILD_FILES: dict[str, list[str]] = {name: [f"test_{test}.py" for test in (*AD_REAL_BUILDS, *tests)] for name, tests in {
+    "ad_sound": (*AD_IN_PROCESS_BUILDS, "broll_takes", "build_music_endings", "capgroups", "caption_face_strict", "determinism", "music",
+                 "music_anchor", "music_anchor_cases", "music_stems", "overlay_color", "overlay_folder", "qc", "review_stems_music",
+                 "review_video", "voice_sync"),
+    "build_stages": AD_IN_PROCESS_BUILDS,
+    "compose_stage": (*AD_IN_PROCESS_BUILDS, "overlay_color", "overlay_folder"),
+    "final_video": ("ad_color", "overlay_browser", "overlay_color", "quick_media"),
+    "scene3d_source": (*AD_IN_PROCESS_BUILDS, "scene3d_mattes"),
+    "site_source": (*AD_IN_PROCESS_BUILDS, "scene3d_mattes", "site_source"),
+    "ui_frames": (*AD_IN_PROCESS_BUILDS, "ad_color", "overlay_browser", "overlay_color", "overlay_folder", "quick_media"),
+}.items()}
+AD_BUILD_FILE = re.compile(rf"verticalad/scripts/montagem/({'|'.join(AD_BUILD_FILES)})\.py$")
+# {(file, script that imports it): the only functions there that use it}. The tests of the script that name none of them are not
+# called: music.py and review.py do much more than mix, and their other tests (captions, colour, the musics made by code) never
+# reach the sound of the build.
+AD_USED_ONLY_IN = {("ad_sound", "music"): {"cmd_apply", "update_stems"}, ("ad_sound", "review"): {"check_audio_gap", "music_of_delivery"}}
+# Tests of `montagem` that no other file imports: a change in one of them, with the file it tests, runs only itself.
+AD_BUILD_TESTS = ("ad_color", "build_incremental", "build_music_endings", "build_plan", "build_range", "build_turns", "overlay_browser",
+                  "overlay_color", "overlay_folder", "scene3d_mattes", "scene3d_source", "site_source", "voice_sync")
 # The api tests that read the fixtures of a production Skill.
 SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests",
                       "publication-packager": "PublicationArchiveTests"}
@@ -133,7 +161,10 @@ AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_
 AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
 # What only build.py uses inside `montagem`. The room reads the plan of the person (layer_plan.py) and not the program that puts the ad
 # together: only the pilot and the colour of the board open it. A new file of `montagem` that is not here runs them all.
-AD_ASSEMBLER = ("build", "buildplan", "bgvoice", "pagetext", "scene_mask", "sfx", "sfxfile")
+AD_ASSEMBLER = ("ad_delivery", "ad_files", "ad_sound", "ad_timing", "base_stage", "bgvoice", "build", "build_stages", "buildplan",
+                "cached_blocks", "compose_stage", "final_video", "overlay_folder", "pagetext", "plate_filters", "range_preview",
+                "scene3d_source", "scene_mask", "sfx", "sfxfile", "site_source", "speed_ramp", "take_plates", "take_speech",
+                "ui_frames", "words_stage")
 AD_ASSEMBLER_USERS_SCENE3D = ["test_boards.py", "test_fit.py"]
 
 # What the cut-out of the person loads from the ad and the queue: PersonCutter.Files (SequencePerson.cs), without the worker's own.
@@ -228,7 +259,10 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # the renderer, the template, the fixtures and the brand kits (which the Skill holds) serve every subject
     (rf"(verticalad/(?!(scripts|tests)/({'|'.join(AD_SUBJECTS)})/|covers/)|skills/clipforge-vertical-ad/)(?!.*\.md$)",
      {"vertical-ad": None}),
-    *((rf"verticalad/(scripts|tests)/{subject}/", {"vertical-ad": runs}) for subject, runs in AD_SUBJECTS.items()),
+    *((rf"(?!{AD_BUILD_FILE.pattern}|verticalad/tests/montagem/test_({'|'.join(AD_BUILD_TESTS)})\.py$)verticalad/(scripts|tests)/{subject}/",
+       {"vertical-ad": runs}) for subject, runs in AD_SUBJECTS.items()),
+    *((rf"verticalad/scripts/montagem/{name}\.py$", {"vertical-ad": tests}) for name, tests in AD_BUILD_FILES.items()),
+    *((rf"verticalad/tests/montagem/test_{name}\.py$", {"vertical-ad": [f"test_{name}.py"]}) for name in AD_BUILD_TESTS),
     (r"verticalad/covers/", {"vertical-ad": ["recorte"]}),
     # who imports the ad from outside
     (rf"verticalad/scripts/(?!montagem/({'|'.join(AD_ASSEMBLER)})\.py$)({'|'.join(AD_SUBJECTS_SCENE3D)})/", {"scene3d": AD_USERS_SCENE3D}),
@@ -318,8 +352,9 @@ def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
                     wanted.setdefault(suite, []).append(args)
         if not matched:
             unmapped.append(path)
-    if len({name for name in files if RUNNER_PART.match(name.replace("\\", "/"))}) > 1:
-        wanted["scripts"].append(None)
+    for one, suite in ((RUNNER_PART, "scripts"), (AD_BUILD_FILE, "vertical-ad")):
+        if len({name for name in files if one.match(name.replace("\\", "/"))}) > 1:
+            wanted[suite].append(None)
     plan = {}
     for suite in SUITES:                        # the order of SUITES
         if suite not in wanted:

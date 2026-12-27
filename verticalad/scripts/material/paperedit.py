@@ -11,7 +11,7 @@ appears and who speaks, the script excerpt, the picture (source, cutaway, ramp o
 cutaway, a zoom, "fala ≠ legenda" when the heard words and the caption words differ, and warnings.
 
 Frames (no render needed). Each thumbnail is ONE frame decoded from the raw file with a fast seek
-(-ss before -i) through the take's own plate filter, build.take_video_filter: v2 normalization,
+(-ss before -i) through the take's own plate filter, plate_filters.take_video_filter: v2 normalization,
 HDR tonemap (as `tonemap` and the probe decide), grade, frame (scale/crop) and zoom. For a cutaway
 the frame comes from picture.source; for a ramp from the source time of that output frame
 (adlib.ramp_times, nearest real frame, no motion interpolation); a freeze has its one held frame.
@@ -83,9 +83,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_files  # noqa: E402
 import adcolor  # noqa: E402
 import adlib  # noqa: E402
-import build  # noqa: E402
+import layer_plan  # noqa: E402
+import plate_filters  # noqa: E402
 from build_cache import file_stamp, input_key, tool_stamp  # noqa: E402
 
 AUDIO_MODE = {"voice": "", "ambient": "som ambiente", "mute": "mudo"}
@@ -237,7 +239,7 @@ def _resolve_file(text: str, base: Path) -> set[Path]:
     q = Path(text)
     if q.is_absolute():
         return {q.resolve()}
-    return {(r / q).resolve() for r in (Path.cwd(), build.REPO, base)}
+    return {(r / q).resolve() for r in (Path.cwd(), ad_files.REPO, base)}
 
 
 @dataclass
@@ -396,11 +398,11 @@ def shown_clock(ed: adlib.Edit, k: adlib.Take, label: str) -> int:
 
 
 def fit_problem(ed: adlib.Edit, k: adlib.Take, probe: dict) -> str | None:
-    """The crop check of build.check_v2_sources as a warning instead of an exception: the paper
+    """The crop check of take_plates.check_v2_sources as a warning instead of an exception: the paper
     edit still has to show every other take."""
     w, h = probe["width"], probe["height"]
     if ed.version >= 2:
-        w, h = build.normalized_size(w, h)
+        w, h = layer_plan.normalized_size(w, h)
     sc, cx, cy = float(k.frame["scale"]), int(k.frame["cropX"]), int(k.frame["cropY"])
     sw, sh = int(w * sc), int(h * sc)
     if cx + 1080 > sw or cy + 1920 > sh:
@@ -409,8 +411,8 @@ def fit_problem(ed: adlib.Edit, k: adlib.Take, probe: dict) -> str | None:
 
 
 def thumb_filter(ed: adlib.Edit, k: adlib.Take, hdr: bool, clock: int | None = None) -> str:
-    tonemap = build.wants_tonemap(k.video_tonemap, hdr)
-    vf = build.take_video_filter(ed, k, tonemap, colour=adcolor.plate(ed, k, tonemap, clock=clock, count=1))
+    tonemap = layer_plan.wants_tonemap(k.video_tonemap, hdr)
+    vf = plate_filters.take_video_filter(ed, k, tonemap, colour=adcolor.plate(ed, k, tonemap, clock=clock, count=1))
     return f"{vf},scale={THUMB_W}:{THUMB_H}:flags=bicubic"
 
 

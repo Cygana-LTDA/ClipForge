@@ -37,6 +37,7 @@ def test_build_serializes_heavy_stages_and_releases_after_failure(tmp_path):
 import sys, time
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
+import base_stage
 import build
 log, gate = map(Path, sys.argv[2:4])
 mode = sys.argv[4]
@@ -59,7 +60,7 @@ def job(ed, work, cache):
         with log.open("a") as out:
             out.write("first fail\n")
         raise RuntimeError("simulated failed render")
-build.stage_base = job
+base_stage.stage_base = job
 sys.argv = ["build.py", *sys.argv[5:]]
 build.main()
 """
@@ -68,7 +69,7 @@ build.main()
 
     def spawn(mode):
         return subprocess.Popen(
-            [sys.executable, "-c", child, str(Path(color_preview.build.__file__).parent), str(events), str(gate), mode, str(edit),
+            [sys.executable, "-c", child, str(adlib.MODULE_DIR / "scripts" / "montagem"), str(events), str(gate), mode, str(edit),
              "--work", str(tmp_path / mode), "--stages", "base"],
             env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )

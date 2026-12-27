@@ -11,8 +11,9 @@ from pathlib import Path
 import pytest
 
 import adlib
-import build
+import overlay_folder
 import safearea
+import words_stage
 import zones
 
 CENTRE, Y0, Y1 = 540, 1140, 1222
@@ -149,7 +150,7 @@ def overlay_workspace(tmp_path, caps, fit=False):
 def test_capfit_measures_the_real_caption_line(tmp_path):
     caps = [group(["Oi"], t0=0.5), group(["Tá,", "mas", "o", "que", "que", "aparece", "agora"], t0=2.0, k=[5])]
     ed, work = overlay_workspace(tmp_path, caps)
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
     boxes = safearea.capfit_measure(work / "overlay" / "overlay.html", tmp_path / "scratch")(caps)
     small, wide = boxes
     # centred on x 540 around y 1180 (template #cap), the long group much wider than the short one
@@ -177,7 +178,7 @@ def test_the_words_stage_warns_about_a_caption_that_leaves_the_frame(tmp_path, t
         (tmp_path / "timeline.js").unlink()
     elif timeline == "broken":
         (tmp_path / "timeline.js").write_text("throw new Error('sem a palavra');", encoding="utf-8")
-    lines = build.cut_caption_lines(ed, work)
+    lines = words_stage.cut_caption_lines(ed, work)
     assert len(lines) == 2 and lines[0].startswith("! legenda sai da tela: R1, 2.00 a ")
     assert int(lines[0].split("» tem ")[1].split(" px")[0]) > 1500          # the whole line, words outside included
     broken = lines[0].split(" -> «")[1].rstrip("»")
@@ -188,10 +189,10 @@ def test_the_words_stage_warns_about_a_caption_that_leaves_the_frame(tmp_path, t
 def test_the_width_check_opens_no_browser_for_short_or_fitted_captions(tmp_path, monkeypatch):
     monkeypatch.setattr(safearea, "capfit_measure", lambda *a, **k: pytest.fail("browser"))
     ed, work = words_workspace(tmp_path, [group(["Uma", "legenda", "curta"], t0=1.0)])
-    assert build.cut_caption_lines(ed, work) == []
+    assert words_stage.cut_caption_lines(ed, work) == []
     adlib.write_js(work / "captions.js", "CAPS", [group(WIDE, t0=2.0)])
     ed.data["captions"] = {"fitSafe": True}
-    assert build.cut_caption_lines(ed, work) == []
+    assert words_stage.cut_caption_lines(ed, work) == []
 
 
 def test_the_words_stage_never_fails_because_of_the_width(tmp_path, monkeypatch):
@@ -199,23 +200,23 @@ def test_the_words_stage_never_fails_because_of_the_width(tmp_path, monkeypatch)
         raise RuntimeError("sem navegador")
     monkeypatch.setattr(safearea, "capfit_measure", no_browser)
     ed, work = words_workspace(tmp_path, [group(WIDE, t0=2.0)])
-    assert build.cut_caption_lines(ed, work) == ["! largura da legenda não medida: sem navegador"]
+    assert words_stage.cut_caption_lines(ed, work) == ["! largura da legenda não medida: sem navegador"]
 
 
 @real_page
 def test_fitsafe_rewrites_only_the_overlay_captions(tmp_path):
     caps = [group(["Tá,", "mas", "o", "que", "que", "aparece", "agora"], t0=2.0, k=[5])]
     ed, work = overlay_workspace(tmp_path, caps, fit=True)
-    words_stage = (work / "captions.js").read_bytes()
-    build.stage_overlay(ed, work)
+    grouped = (work / "captions.js").read_bytes()
+    overlay_folder.stage_overlay(ed, work)
     fitted = safearea.read_caps(work / "overlay" / "captions.js")
     assert len(fitted) > 1 and " ".join(map(safearea.caption_text, fitted)) == safearea.caption_text(caps[0])
-    assert (work / "captions.js").read_bytes() == words_stage               # the words stage's groups stay
+    assert (work / "captions.js").read_bytes() == grouped               # the words stage's groups stay
     boxes = safearea.capfit_measure(work / "overlay" / "overlay.html", tmp_path / "scratch")(fitted)
     assert all(safearea.overflow(b, ["tiktok"])[0] == 0 for b in boxes)
     # without the opt-in the overlay keeps the words stage's captions byte for byte
     off = tmp_path / "off"
     off.mkdir()
     ed2, work2 = overlay_workspace(off, caps)
-    build.stage_overlay(ed2, work2)
+    overlay_folder.stage_overlay(ed2, work2)
     assert (work2 / "overlay" / "captions.js").read_bytes() == (work2 / "captions.js").read_bytes()

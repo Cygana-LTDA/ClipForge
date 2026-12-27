@@ -27,9 +27,23 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_delivery
+import ad_sound
+import ad_timing
 import adlib
-import build
+import base_stage
+import build_stages
+import cached_blocks
+import compose_stage
+import final_video
 import media_cache
+import overlay_folder
+import scene3d_source
+import site_source
+import take_plates
+import take_speech
+import ui_frames
+import words_stage
 from build_cache import file_stamp, write_json
 
 PLAN_FILE = "plan.json"
@@ -84,17 +98,17 @@ class Plan:
             if k.audio != "voice":
                 takes.append({"take": k.id, "status": "none", "why": f"sem fala ({k.audio})"})
                 continue
-            words, status = build.lookup_words(k, hot, lang, self.cache, promote=False)
+            words, status = take_speech.lookup_words(k, hot, lang, self.cache, promote=False)
             if words is not None:
                 takes.append({"take": k.id, "status": status})
                 continue
-            entry, meta = build.shared_words(k, hot, lang)
+            entry, meta = take_speech.shared_words(k, hot, lang)
             if entry in self.planned_words:
                 takes.append({"take": k.id, "status": "planned", "why": f"transcrita antes neste build ({self.planned_words[entry]})"})
             else:
                 self.planned_words[entry] = v
                 takes.append({"take": k.id, "status": "whisper",
-                              "why": build.words_reason(k, entry, meta)})
+                              "why": take_speech.words_reason(k, entry, meta)})
             whisper.append(k.id)
         item = {"action": "run", "why": "etapa sem recibo: reescreve timing.js e captions.js a cada build",
                 "takes": takes, "whisper": [t["take"] for t in takes if t["status"] == "whisper"]}
@@ -103,14 +117,14 @@ class Plan:
         pcm = {}
         for k in ed.takes:
             if k.audio == "voice":
-                pcm[k.id], _ = build.cached_take_pcm(k, adlib.SR, self.cache)
+                pcm[k.id], _ = take_speech.cached_take_pcm(k, adlib.SR, self.cache)
         missing = [kid for kid, f in pcm.items() if f is None]
         if missing:
             return item, f"words (áudio 16 kHz fora do cache: {', '.join(missing)})"
         try:
             with quiet():
-                build._words_stage(ed, tmp, self.cache, take_wav=lambda k: pcm[k.id],
-                                   take_words=lambda k, a: build.lookup_words(k, hot, lang, self.cache, promote=False)[0])
+                words_stage.write_words(ed, tmp, self.cache, take_wav=lambda k: pcm[k.id],
+                                        take_words=lambda k, a: take_speech.lookup_words(k, hot, lang, self.cache, promote=False)[0])
         except Exception as e:  # the build would stop here too: say so instead of planning past it
             item["error"] = f"a etapa words falharia: {e}"
             return item, "words (a etapa falharia)"
@@ -132,7 +146,7 @@ class Plan:
             shutil.copy2(timing_dir / name, dry / name)
         try:
             with quiet():
-                build.stage_overlay(ed, dry, fit_captions=False)
+                overlay_folder.stage_overlay(ed, dry, fit_captions=False)
         except Exception as e:
             item["error"] = f"a etapa overlay falharia: {e}"
             return item, None, "overlay (a etapa falharia)"
@@ -146,8 +160,8 @@ class Plan:
 
     def base(self, ed: adlib.Edit, v: str, work: Path) -> tuple[dict, list[dict] | None]:
         """(plan item, base segments for the compose blocks: keys None where still unknown)."""
-        receipt = build.base_receipt(ed, work, self.blocks)
-        manifest = build.load_base_blocks(ed, work) if self.blocks else None
+        receipt = base_stage.base_receipt(ed, work, self.blocks)
+        manifest = cached_blocks.load_base_blocks(ed, work) if self.blocks else None
         matches = receipt.matches()
         if matches and (not self.blocks or manifest is not None):
             return {"action": "reuse", "why": "recibo confere"}, manifest
@@ -155,9 +169,9 @@ class Plan:
                receipt_why(receipt, "fontes, cortes, enquadramento, cor, redact, camadas ou ffmpeg"))
         plates, files = [], {}
         with quiet():
-            jobs = list(build.plate_jobs(ed, work, set(range(len(ed.takes)))))
+            jobs = list(take_plates.plate_jobs(ed, work, set(range(len(ed.takes)))))
         for i, k, src, key_args, _ in jobs:
-            cid, cached, legacy = build.plate_paths(src, key_args, self.cache)
+            cid, cached, legacy = take_plates.plate_paths(src, key_args, self.cache)
             files[i] = None
             if media_cache.has_file(cached):
                 plates.append({"take": k.id, "status": "shared"})
@@ -170,26 +184,26 @@ class Plan:
             else:
                 self.planned_plates[cached] = v
                 # as in build_plates, which asks after the earlier plates of the build were published
-                reason = "corte, enquadramento ou cor novos" if cid in self.planned_sources else build.plate_miss_reason(cid)
+                reason = "corte, enquadramento ou cor novos" if cid in self.planned_sources else take_plates.plate_miss_reason(cid)
                 self.planned_sources.add(cid)
                 plates.append({"take": k.id, "status": "encode", "why": reason})
         item = {"action": "redo", "why": why, "plates": plates}
         if not self.blocks:
             return item, None
-        folder = build.blocks_folder(work, self.cache, create=False)
+        folder = cached_blocks.blocks_folder(work, self.cache, create=False)
         segments, blocks = [], []
-        for seg, start, n in build.base_segments(ed):
+        for seg, start, n in cached_blocks.base_segments(ed):
             if n == 0:
                 continue
-            label = build._segment_label(ed, seg)
+            label = cached_blocks.segment_label(ed, seg)
             key = path = None
             if isinstance(seg, int) and files[seg] is None:
                 blocks.append({"segment": label, "frames": n, "status": "depends",
                                "dependsOn": f"base (placa {label} ainda a codificar)"})
             else:
-                _, _, key = build.base_block(ed, seg, n, files[seg] if isinstance(seg, int) else None)
+                _, _, key = cached_blocks.base_block(ed, seg, n, files[seg] if isinstance(seg, int) else None)
                 path = folder / f"base-{key}.mp4"
-                if build.cached_block(path, n) is not None:
+                if cached_blocks.cached_block(path, n) is not None:
                     blocks.append({"segment": label, "frames": n, "status": "reuse"})
                 elif path in self.planned_blocks:
                     blocks.append({"segment": label, "frames": n, "status": "planned"})
@@ -210,12 +224,12 @@ class Plan:
             self.rng_known = False
             return {"action": "depends", "dependsOn": timing_dep or "audio de uma versão anterior (efeitos em sequência)"}
         with quiet():
-            *_, receipt = build.audio_inputs(ed, work, self.cache)
+            *_, receipt = ad_sound.audio_inputs(ed, work, self.cache)
         if receipt.matches():
             return {"action": "reuse", "why": "recibo confere"}
         pcm = []
         for k in ed.takes:
-            _, status = build.cached_take_pcm(k, 48000, self.cache)
+            _, status = take_speech.cached_take_pcm(k, 48000, self.cache)
             pcm.append({"take": k.id, "status": status or "extract"})
         return {"action": "redo", "why": receipt_why(receipt, "cortes, âncoras, trilha, efeitos ou mix"), "pcm": pcm}
 
@@ -223,7 +237,7 @@ class Plan:
         total = ed.total_frames
         if overlay_dir is None:
             return {"action": "depends", "dependsOn": dep, "frames": total}
-        receipt = build.frames_receipt(ed, work, overlay=overlay_dir)
+        receipt = ui_frames.frames_receipt(ed, work, overlay=overlay_dir)
         complete = len(list((work / "ov").glob("o_*.png"))) == total
         if complete and receipt.matches():
             return {"action": "reuse", "why": "recibo confere", "frames": total}
@@ -240,9 +254,9 @@ class Plan:
 
     def compose(self, ed: adlib.Edit, v: str, work: Path, timing: dict | None, timing_dep: str | None,
                 base: dict | None, segments: list[dict] | None, frames: dict | None) -> dict:
-        out, _ = build.output_paths(ed, self.args.output, self.args.cover_output)
+        out, _ = ad_delivery.output_paths(ed, self.args.output, self.args.cover_output)
         item = {"output": str(out), "remux": True}
-        warnings = build.old_delivery_warnings(ed, self.args.output, self.args.cover_output)
+        warnings = ad_delivery.old_delivery_warnings(ed, self.args.output, self.args.cover_output)
         if warnings:
             item["warnings"] = warnings
         if out.exists() and not self.args.overwrite:
@@ -255,7 +269,7 @@ class Plan:
         frames_action = frames["action"] if frames is not None else "reuse"
         if self.blocks:
             if base is None or base["action"] == "reuse":
-                segments = build.load_base_blocks(ed, work)
+                segments = cached_blocks.load_base_blocks(ed, work)
             if segments is None:
                 item["note"] = "base.mp4 não foi montada por blocos para esta edição: codificação única"
             else:
@@ -266,7 +280,7 @@ class Plan:
             return {**item, "action": "redo", "why": "os quadros de interface serão refeitos"}
         if frames_action == "depends":
             return {**item, "action": "depends", "dependsOn": frames["dependsOn"]}
-        receipt = build.compose_receipt(ed, work, timing, None)
+        receipt = compose_stage.compose_receipt(ed, work, timing, None)
         if receipt.matches():
             return {**item, "action": "reuse", "why": "recibo confere: só o remux da entrega"}
         return {**item, "action": "redo", "why": receipt_why(receipt, "base.mp4, quadros de interface, glitch ou ffmpeg")}
@@ -277,8 +291,8 @@ class Plan:
             names = [work / "ov" / f"o_{i:04d}.png" for i in range(ed.total_frames)]
             if all(p.is_file() for p in names):
                 with ThreadPoolExecutor(max_workers=8) as pool:
-                    digests = list(pool.map(build.file_digest, names))
-        plan = build.compose_blocks(ed, segments, digests, timing, build.blocks_folder(work, self.cache, create=False))
+                    digests = list(pool.map(cached_blocks.file_digest, names))
+        plan = final_video.compose_blocks(ed, segments, digests, timing, cached_blocks.blocks_folder(work, self.cache, create=False))
         blocks, keys_known = [], True
         for b in plan:
             n = b["f1"] - b["f0"]
@@ -288,7 +302,7 @@ class Plan:
                 seg = next(s for s in segments if s["start"] <= b["f0"] < s["start"] + s["frames"])
                 entry.update(status="depends", dependsOn=(f"base (bloco {seg['segment']})" if seg["key"] is None else
                                                           (frames or {}).get("dependsOn") or "frames (quadros de interface a renderizar)"))
-            elif build.cached_block(b["file"], n) is not None:
+            elif cached_blocks.cached_block(b["file"], n) is not None:
                 entry["status"] = "reuse"
             elif b["file"] in self.planned_blocks:
                 entry["status"] = "planned"
@@ -301,7 +315,7 @@ class Plan:
             out = {"action": "redo", "why": "blocos a recodificar"}
         elif not keys_known:
             out = {"action": "depends", "dependsOn": next(e["dependsOn"] for e in blocks if e["status"] == "depends")}
-        elif build.compose_receipt(ed, work, timing, plan).matches():
+        elif compose_stage.compose_receipt(ed, work, timing, plan).matches():
             out = {"action": "reuse", "why": "recibo confere: só o remux da entrega"}
         else:
             out = {"action": "redo", "why": "todos os blocos em cache: só a junção"}
@@ -324,7 +338,7 @@ class Plan:
         overlay_dir, overlay_dep = None, None
         # sources.<id>.kind "site": ensure_sites records them before overlay and base read the video and
         # its scroll.json; a recording to make leaves both depending on it
-        sites = build.site_status(ed) if set(st) & {"overlay", "base", "frames", "compose"} else []
+        sites = site_source.site_status(ed) if set(st) & {"overlay", "base", "frames", "compose"} else []
         site_dep = None
         if sites:
             todo = [x for x in sites if x["status"] == "record"]
@@ -340,17 +354,17 @@ class Plan:
             overlay_dir = work / "overlay"
         else:
             overlay_dep = "overlay (pasta ausente)"
-        # sources.<id>.kind "scene3d": build.ensure_scene3d asks the Cenário 3D render before the first
+        # sources.<id>.kind "scene3d": scene3d_source.ensure_scene3d asks the Cenário 3D render before the first
         # render stage of the run (base, frames or compose); only that render knows its per-take cache, so
         # an existing room video is a «check», a missing one a render base depends on
-        scenes = build.scene3d_status(ed) if build.RENDER_STAGES.intersection(st) else []
+        scenes = scene3d_source.scene3d_status(ed) if build_stages.RENDER_STAGES.intersection(st) else []
         if scenes:
             todo = [x for x in scenes if x["status"] == "render"]
             out["scene3d"] = {"action": "redo" if todo else "check", "scenes": scenes,
                               "why": "; ".join(f"{x['source']}: {x['why']}" for x in scenes)}
             if todo and not site_dep:
                 site_dep = f"scene3d ({', '.join(x['source'] for x in todo)} a renderizar)"
-        timing = build.load_timing(ed, timing_dir) if timing_dir is not None else None
+        timing = ad_timing.load_timing(ed, timing_dir) if timing_dir is not None else None
         base = segments = frames = None
         if "base" in st and site_dep:
             out["base"] = base = {"action": "depends", "dependsOn": site_dep}
@@ -363,7 +377,7 @@ class Plan:
             out["frames"] = frames = self.frames(ed, v, work, overlay_dir, overlay_dep)
         if "compose" in st:
             out["compose"] = self.compose(ed, v, work, timing, timing_dep, base, segments, frames)
-        refused = build.synthetic_refusal(ed, timing_dir or work, st, bool(getattr(self.args, "allow_synthetic_words", False)))
+        refused = build_stages.synthetic_refusal(ed, timing_dir or work, st, bool(getattr(self.args, "allow_synthetic_words", False)))
         if refused:
             out[next(s for s in ("compose", "frames", "base") if s in out)]["error"] = refused
         return {"version": v, "work": str(work), "stages": out, "estimate": estimate(work, ed, out)}
@@ -372,14 +386,14 @@ class Plan:
 def estimate(work: Path, ed: adlib.Edit, stages: dict) -> dict:
     """Rough seconds from the last rebuild of each stage in this folder, scaled by the frame count."""
     try:
-        times = json.loads((work / ".build-cache" / build.TIMES_FILE).read_text(encoding="utf-8"))
+        times = json.loads((work / ".build-cache" / build_stages.TIMES_FILE).read_text(encoding="utf-8"))
     except (OSError, UnicodeError, ValueError):
         times = {}
     if not isinstance(times, dict):
         times = {}
     redo, maybe, missing = {}, {}, []
     for st, item in stages.items():
-        if st not in build.TIMED_STAGES or item.get("action") not in ("redo", "depends"):
+        if st not in build_stages.TIMED_STAGES or item.get("action") not in ("redo", "depends"):
             continue
         t = times.get(st)
         if not isinstance(t, dict) or not t.get("seconds") or not t.get("frames"):

@@ -12,9 +12,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import ad_delivery
+import ad_files
+import ad_sound
+import ad_timing
 import adlib
-import build
 import frame_determinism
+import sfx
 
 FPS = 30
 
@@ -57,16 +61,16 @@ def test_two_builds_have_identical_audio(tmp_path, monkeypatch, music):
     noisy_voice(tmp_path / "raw.wav", 2.0)
     # the track is shorter than the video plus its start: the mix meets an input that ends early
     ffmpeg("-f", "lavfi", "-i", "aevalsrc='0.2*sin(2*PI*220*t)|0.2*sin(2*PI*331*t)':s=44100:d=3.4", "-c:a", "pcm_s16le", tmp_path / "t.wav")
-    monkeypatch.setattr(build, "load_timing", lambda ed, work: {})
+    monkeypatch.setattr(ad_timing, "load_timing", lambda ed, work: {})
     results = []
     for name in ("a", "b"):
         ed = edit(tmp_path, **music)
         work = tmp_path / name
         work.mkdir()
-        build.sfxlib._rng = np.random.default_rng(7)      # each real build is a new process
-        build.stage_audio(ed, work)
+        sfx._rng = np.random.default_rng(7)      # each real build is a new process
+        ad_sound.stage_audio(ed, work)
         results.append({f: pcm(work / f) for f in ("voice.wav", "music.wav", "sfx.wav", "mix.wav")})
-        assert len(results[-1]["mix.wav"]) // 4 == build.wav_samples(work / "voice.wav") == round(round(ed.total, 4) * 48000)
+        assert len(results[-1]["mix.wav"]) // 4 == ad_sound.wav_samples(work / "voice.wav") == round(round(ed.total, 4) * 48000)
     for f in results[0]:
         assert results[0][f] == results[1][f], f"{f} differs between two builds"
 
@@ -76,11 +80,11 @@ def test_the_mix_ends_with_the_voice_whatever_the_other_inputs_do(tmp_path):
     noisy_voice(tmp_path / "v.wav", 1.5)
     ffmpeg("-f", "lavfi", "-i", "sine=f=300:r=48000:d=4", "-ac", "2", tmp_path / "long.wav")
     ffmpeg("-f", "lavfi", "-i", "sine=f=300:r=48000:d=0.4", "-ac", "2", tmp_path / "short.wav")
-    n = build.wav_samples(tmp_path / "v.wav")
+    n = ad_sound.wav_samples(tmp_path / "v.wav")
     assert n == 72000
     for music, sfx in (("long", "short"), ("short", "long")):
-        out = build.mix_tracks(tmp_path / "v.wav", tmp_path / f"{music}.wav", tmp_path / f"{sfx}.wav", {}, tmp_path / "mix.wav")
-        assert build.wav_samples(out) == n
+        out = ad_sound.mix_tracks(tmp_path / "v.wav", tmp_path / f"{music}.wav", tmp_path / f"{sfx}.wav", {}, tmp_path / "mix.wav")
+        assert ad_sound.wav_samples(out) == n
 
 
 @ffmpeg_test
@@ -91,7 +95,7 @@ def test_the_end_of_the_mix_is_never_dropped(tmp_path):
     ffmpeg("-i", tmp_path / "v.wav", "-af", f"apad=whole_dur={seconds}", tmp_path / "voice.wav")
     ffmpeg("-f", "lavfi", "-i", f"sine=f=300:r=48000:d={seconds}", "-ac", "2", tmp_path / "music.wav")
     ffmpeg("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", seconds, tmp_path / "sfx.wav")
-    mixes = {pcm(build.mix_tracks(tmp_path / "voice.wav", tmp_path / "music.wav", tmp_path / "sfx.wav", {}, tmp_path / "mix.wav"))
+    mixes = {pcm(ad_sound.mix_tracks(tmp_path / "voice.wav", tmp_path / "music.wav", tmp_path / "sfx.wav", {}, tmp_path / "mix.wav"))
              for _ in range(8)}
     assert len(mixes) == 1
     samples = np.abs(np.frombuffer(mixes.pop(), "<i2").reshape(-1, 2).astype(int)).max(axis=1)
@@ -104,9 +108,9 @@ def test_the_end_of_the_mix_is_never_dropped(tmp_path):
 def test_the_delivery_keeps_every_frame_and_its_audio_ends_with_the_picture(tmp_path, seconds):
     ffmpeg("-f", "lavfi", "-i", f"color=black:s=64x64:r={FPS}", "-frames:v", 77, "-c:v", "libx264", "-pix_fmt", "yuv420p", tmp_path / "v.mp4")
     ffmpeg("-f", "lavfi", "-i", f"sine=f=300:r=48000:d={seconds}", "-ac", "2", "-c:a", "pcm_s16le", tmp_path / "mix.wav")
-    a = build.mux_delivery(tmp_path / "v.mp4", tmp_path / "mix.wav", tmp_path / "a.mp4")
-    b = build.mux_delivery(tmp_path / "v.mp4", tmp_path / "mix.wav", tmp_path / "b.mp4")
-    assert build.count_frames(a) == 77
+    a = ad_delivery.mux_delivery(tmp_path / "v.mp4", tmp_path / "mix.wav", tmp_path / "a.mp4")
+    b = ad_delivery.mux_delivery(tmp_path / "v.mp4", tmp_path / "mix.wav", tmp_path / "b.mp4")
+    assert ad_files.count_frames(a) == 77
     streams = {s["codec_type"]: s for s in adlib.ffprobe_json(str(a))["streams"]}
     assert float(streams["audio"]["duration"]) == pytest.approx(77 / FPS, abs=0.001)
     assert a.read_bytes() == b.read_bytes()

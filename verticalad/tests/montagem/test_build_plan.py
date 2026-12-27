@@ -14,6 +14,7 @@ import pytest
 import adlib
 import build
 import media_cache
+import take_speech
 from test_build_blocks import built, cli, setup, write_edit  # noqa: F401 (built and setup are fixtures)
 
 pytestmark = [pytest.mark.render,
@@ -126,6 +127,16 @@ def blocks_done(log: str) -> tuple[set, set]:
     reused = set() if m.group(1) == "nenhum" else set(m.group(1).split(", "))
     encoded = set() if m.group(2) == "nenhum" else {x.split(" (")[0] for x in m.group(2).split("; ")}
     return reused, encoded
+
+
+def test_the_plan_says_which_takes_redo_words_will_hear_again(built, monkeypatch, capsys):
+    tmp, calls, _ = built
+    monkeypatch.setattr(take_speech, "_redo_takes", frozenset())          # what main() remembers ends with this test
+    stages, log = plan(monkeypatch, capsys, tmp, tmp / "edit.json", tmp / "build", tmp / "002.mp4", calls, "--blocks", "--redo-words", "R2")
+    assert stages["words"]["whisper"] == ["R2"]
+    assert {t["take"]: t.get("why") for t in stages["words"]["takes"]}["R2"] == "pedido em --redo-words"
+    assert "R2 Whisper (pedido em --redo-words)" in log
+    assert stages["base"]["action"] == "reuse" and {stages[s]["action"] for s in ("audio", "frames", "compose")} == {"depends"}
 
 
 def test_plan_with_blocks_names_the_plates_and_blocks_a_change_touches(built, monkeypatch, capsys):

@@ -8,7 +8,7 @@ import types
 
 import pytest
 
-import build
+import ad_sound
 import review
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not on PATH")
@@ -38,7 +38,7 @@ def test_stems_music_and_mix_of_the_remix_win(tmp_path):
     _stems(tmp_path, music="music/t2/music.wav", mixAudio="music/t2/mix.wav", trackId="t2", mix={"musicDb": -14})
     p, mix, src = review.music_of_delivery(_ed({"musicDb": -5}), tmp_path)
     assert p == tmp_path / "music" / "t2" / "music.wav" and src == "stems/stems.json"
-    assert mix["musicDb"] == -14 and set(build.MIX_DEFAULTS) <= set(mix)     # defaults still filled
+    assert mix["musicDb"] == -14 and set(ad_sound.MIX_DEFAULTS) <= set(mix)     # defaults still filled
 
 
 def test_missing_remix_track_falls_back_with_a_warning(tmp_path):

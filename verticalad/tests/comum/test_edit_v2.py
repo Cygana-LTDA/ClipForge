@@ -9,8 +9,11 @@ from pathlib import Path
 import pytest
 
 import adlib
-import build
+import base_stage
+import layer_plan
 import migrate_edit
+import plate_filters
+import take_plates
 
 REPO = adlib.MODULE_DIR.parent
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "edit-v2"
@@ -153,7 +156,7 @@ def _capture_base(ed, monkeypatch, hdr, work):
         return R()
     monkeypatch.setattr(adlib, "run", fake_run)
     monkeypatch.setattr(adlib, "is_hdr", lambda p: hdr)
-    build.stage_base(ed, work)
+    base_stage.stage_base(ed, work)
     return cmds
 
 
@@ -177,7 +180,7 @@ def test_v1_base_commands_are_unchanged(key, monkeypatch, tmp_path):
 def test_v2_filter_normalizes_then_uses_take_frame_and_face(tmp_path):
     ed = adlib.load_edit(_write(tmp_path, _v2(takes=[
         {"id": "R1", "source": "A", "start": 0, "end": 1, "zoom": 1.1, "frame": {"cropX": 10, "face": [400, 600]}}])))
-    vf = build.take_video_filter(ed, ed.takes[0], tonemap=True)
+    vf = plate_filters.take_video_filter(ed, ed.takes[0], tonemap=True)
     parts = vf.split(",")
     assert parts[:2] == ["fps=30", "scale=1080:-2:flags=lanczos"]
     assert vf.index(adlib.TONEMAP_HDR) < vf.index("scale=iw*1.1:ih*1.1:flags=lanczos")
@@ -192,10 +195,10 @@ def test_v1_and_migrated_v2_share_the_reframe_for_1080_wide_sources(tmp_path):
     doc = migrate_edit.migrate(json.loads((tmp_path / "edit.json").read_text(encoding="utf-8")), tmp_path, tmp_path, 1080)
     v2 = adlib.load_edit(_write(tmp_path, doc, "edit-v2.json"))
     for a, b in zip(v1.takes, v2.takes):
-        f1 = build.take_video_filter(v1, a, tonemap=False).split(",")
-        f2 = build.take_video_filter(v2, b, tonemap=False).split(",")
+        f1 = plate_filters.take_video_filter(v1, a, tonemap=False).split(",")
+        f2 = plate_filters.take_video_filter(v2, b, tonemap=False).split(",")
         # v1 = reframe + fps + zoom; v2 = fps + normalize + reframe + zoom
-        assert f2[:2] == build.normalize_filters(30)
+        assert f2[:2] == layer_plan.normalize_filters(30)
         assert [x for x in f1 if x != "fps=30"] == f2[2:]
 
 
@@ -234,7 +237,7 @@ def test_probe_source_applies_rotation(synthetic_sources):
     p = adlib.probe_source(str(synthetic_sources / "rot4k60.mp4"))
     assert (p["width"], p["height"]) == (2160, 3840) and abs(abs(p["rotation"]) - 90) == 0
     assert round(p["fps"]) == 60 and not p["hdr"]
-    assert build.normalized_size(p["width"], p["height"]) == (1080, 1920)
+    assert layer_plan.normalized_size(p["width"], p["height"]) == (1080, 1920)
     q = adlib.probe_source(str(synthetic_sources / "hd30.mp4"))
     assert (q["width"], q["height"], round(q["fps"])) == (1080, 1920, 30)
 
@@ -249,7 +252,7 @@ def test_v2_base_normalizes_4k60_and_hd30_to_same_plate(synthetic_sources, tmp_p
     ed = adlib.load_edit(_write(tmp_path, doc))
     work = tmp_path / "work"
     work.mkdir()
-    build.stage_base(ed, work)                      # raises if base.mp4 != total_frames
+    base_stage.stage_base(ed, work)                      # raises if base.mp4 != total_frames
     lead = int(round(ed.lead * ed.fps))
     for i, k in enumerate(ed.takes):
         s = _probe_stream(work / f"v_{k.id}.mp4")
@@ -264,13 +267,13 @@ def test_v2_crop_outside_the_normalized_plate_is_an_error(synthetic_sources, tmp
               takes=[{"id": "R1", "source": "H", "start": 0.1, "end": 0.5}])
     ed = adlib.load_edit(_write(tmp_path, doc))
     with pytest.raises(ValueError, match="does not fit"):
-        build.stage_base(ed, tmp_path)
+        base_stage.stage_base(ed, tmp_path)
 
 
 def test_v2_missing_source_file_is_an_error(tmp_path):
     ed = adlib.load_edit(_write(tmp_path, _v2()))
     with pytest.raises(FileNotFoundError, match="sources.A"):
-        build.check_v2_sources(ed)
+        take_plates.check_v2_sources(ed)
 
 
 # ------------------------------------------------------------------ migration

@@ -9,10 +9,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import ad_files
 import adlib
 import build
 import media_cache
 import scheduler
+import sfx
+import take_speech
 from build_cache import workspace_lock
 from test_build_compose import write_png
 
@@ -82,7 +85,8 @@ def test_build_cli_reuses_words_audio_base_and_overlay_when_inputs_allow(tmp_pat
     monkeypatch.setattr(subprocess, "run", run)
 
     reused = []             # each stage that took its heavy part ready, and whether it said so inside its turn of the machine
-    monkeypatch.setattr(build, "note_reused", lambda: reused.append(bool(scheduler.holding_turn())))
+    monkeypatch.setattr(adlib, "words_came_ready", lambda: None)       # the words say it by themselves, outside these turns
+    monkeypatch.setattr(scheduler, "note_reused", lambda: reused.append(bool(scheduler.holding_turn())))
 
     def build_revision(name, stages=None):
         reused.clear()
@@ -90,10 +94,10 @@ def test_build_cli_reuses_words_audio_base_and_overlay_when_inputs_allow(tmp_pat
         args = ["build.py", str(edit), "--work", str(work), "--output", str(dest)]
         if stages:
             args += ["--stages", stages]
-        monkeypatch.setattr(build.sfxlib, "_rng", np.random.default_rng(7))  # separate CLI invocation
+        monkeypatch.setattr(sfx, "_rng", np.random.default_rng(7))  # separate CLI invocation
         monkeypatch.setattr("sys.argv", args)
         build.main()
-        assert build.count_frames(dest) == 18
+        assert ad_files.count_frames(dest) == 18
         return capsys.readouterr().out
 
     first = build_revision("first")
@@ -132,14 +136,14 @@ def test_whisper_invalidates_replaced_source_with_same_size_and_mtime(tmp_path, 
     monkeypatch.setattr(adlib, "transcribe", lambda *a: calls.append(1) or words())
     cache = tmp_path / "cache"
     take = edit.takes[0]
-    assert build.cached_transcription(take, None, "Oi", "pt", cache) == words()
+    assert take_speech.cached_transcription(take, None, "Oi", "pt", cache) == words()
     old = raw.stat()
     replacement = raw.with_suffix(".replacement")
     replacement.write_bytes(b"raw B")
     os.utime(replacement, ns=(old.st_atime_ns, old.st_mtime_ns))
     os.replace(replacement, raw)
     assert raw.stat().st_size == old.st_size and raw.stat().st_mtime_ns == old.st_mtime_ns
-    assert build.cached_transcription(take, None, "Oi", "pt", cache) == words()
+    assert take_speech.cached_transcription(take, None, "Oi", "pt", cache) == words()
     assert len(calls) == 2
 
     # Entries now live in the shared cache (media_cache.root()), one folder per source content.
@@ -147,7 +151,7 @@ def test_whisper_invalidates_replaced_source_with_same_size_and_mtime(tmp_path, 
     assert len(entries) == 2 and not list(cache.glob("words-*.json"))
     for entry in entries:
         entry.write_text('{"not": "a transcript"}', encoding="utf-8")
-    assert build.cached_transcription(take, None, "Oi", "pt", cache) == words()
+    assert take_speech.cached_transcription(take, None, "Oi", "pt", cache) == words()
     assert len(calls) == 3
 
 

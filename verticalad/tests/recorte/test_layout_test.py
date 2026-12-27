@@ -12,8 +12,8 @@ import numpy as np
 import pytest
 
 import adlib
-import build
 import layout_test
+import take_plates
 from test_layers import _doc, _frames, _matte_folder, _solid
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
@@ -70,7 +70,7 @@ def test_frames_equal_the_plate_and_follow_the_layer_in_time(tmp_path):
     ed = adlib.load_edit(edit)
     work = tmp_path / "work"
     work.mkdir()
-    build.build_plates(ed, work, None, {0: work / "v_R1.mp4"})
+    take_plates.build_plates(ed, work, None, {0: work / "v_R1.mp4"})
     plate = _frames(work / "v_R1.mp4")
     lead = int(round(ed.lead * ed.fps))
     for t, img in ((0.2, early), (0.8, late)):

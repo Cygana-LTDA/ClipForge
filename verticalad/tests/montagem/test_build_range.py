@@ -10,8 +10,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import ad_files
 import adlib
 import build
+import cached_blocks
+import range_preview
+import sfx
 from test_build_compose import write_png
 
 FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
@@ -52,11 +56,11 @@ def load(tmp_path, words=True):
 
 def test_range_accepts_seconds_and_anchors(tmp_path):
     ed = load(tmp_path)
-    assert build.parse_range(ed, "0:0.5") == (0.0, 0.5)
-    assert build.parse_range(ed, "R1:R2+0.1") == pytest.approx((0.2, 0.8))
-    assert build.parse_range(ed, "R1:tudo:end") == pytest.approx((0.45, 1.1))     # 'R1:tudo' is one anchor
-    assert build.parse_range(ed, "R1:tudo..total") == pytest.approx((0.45, 1.3))
-    assert build.parse_range(ed, "0.1..R2") == pytest.approx((0.1, 0.7))
+    assert range_preview.parse_range(ed, "0:0.5") == (0.0, 0.5)
+    assert range_preview.parse_range(ed, "R1:R2+0.1") == pytest.approx((0.2, 0.8))
+    assert range_preview.parse_range(ed, "R1:tudo:end") == pytest.approx((0.45, 1.1))     # 'R1:tudo' is one anchor
+    assert range_preview.parse_range(ed, "R1:tudo..total") == pytest.approx((0.45, 1.3))
+    assert range_preview.parse_range(ed, "0.1..R2") == pytest.approx((0.1, 0.7))
 
 
 @pytest.mark.parametrize("spec,msg", [
@@ -68,24 +72,24 @@ def test_range_accepts_seconds_and_anchors(tmp_path):
 ])
 def test_invalid_ranges_are_errors(tmp_path, spec, msg):
     with pytest.raises(ValueError, match=msg):
-        build.parse_range(load(tmp_path), spec)
+        range_preview.parse_range(load(tmp_path), spec)
 
 
 def test_range_frames_round_and_clip(tmp_path):
     ed = load(tmp_path)                      # 39 frames: intro 6, R1 15, R2 12, end 6
     assert ed.total_frames == 39
-    assert build.range_frames(ed, 0.0, 0.5) == (0, 15)
-    assert build.range_frames(ed, 0.51, 9.0) == (15, 39)
+    assert range_preview.range_frames(ed, 0.0, 0.5) == (0, 15)
+    assert range_preview.range_frames(ed, 0.51, 9.0) == (15, 39)
     with pytest.raises(ValueError, match="after the end"):
-        build.range_frames(ed, 2.0, 3.0)
+        range_preview.range_frames(ed, 2.0, 3.0)
     with pytest.raises(ValueError, match="shorter than one frame"):
-        build.range_frames(ed, 0.5, 0.51)
+        range_preview.range_frames(ed, 0.5, 0.51)
 
 
 def test_base_segments_follow_stage_base(tmp_path):
     ed = load(tmp_path)
     # the 0.1 s lead (3 frames) moves from the intro black to the first plate
-    assert build.base_segments(ed) == [("intro", 0, 3), (0, 3, 18), (1, 21, 12), ("end", 33, 6)]
+    assert cached_blocks.base_segments(ed) == [("intro", 0, 3), (0, 3, 18), (1, 21, 12), ("end", 33, 6)]
 
 
 def decode(path: Path, w=54, h=96) -> np.ndarray:
@@ -147,7 +151,7 @@ def test_range_preview_matches_the_full_render(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(subprocess, "run", run)
 
     def cli(*extra):
-        monkeypatch.setattr(build.sfxlib, "_rng", np.random.default_rng(7))
+        monkeypatch.setattr(sfx, "_rng", np.random.default_rng(7))
         monkeypatch.setattr("sys.argv", ["build.py", str(edit), "--work", str(work), *extra])
         build.main()
         return capsys.readouterr().out
@@ -162,7 +166,7 @@ def test_range_preview_matches_the_full_render(tmp_path, monkeypatch, capsys):
     log = cli("--range", "R1+0.2:R2+0.2")
     preview = work / "preview" / "range-0.40-0.90.mp4"
     assert preview.is_file() and "reaproveitados do render completo" in log
-    assert build.count_frames(preview) == 15
+    assert ad_files.count_frames(preview) == 15
     got, ref = decode(preview), decode(full)[12:27]
     assert np.abs(got - ref).mean() < 3.0
     # shifted by one frame the difference is clearly larger: the range is frame-exact
@@ -181,7 +185,7 @@ def test_range_preview_matches_the_full_render(tmp_path, monkeypatch, capsys):
     (tmp_path / "timeline.js").write_text("// range v2", encoding="utf-8")
     log = cli("--range", "0:0.3", "--stages", "overlay,base,audio,frames,compose")
     assert node_calls[-1] == ("range", 9) and "renderizando 9 quadros" in log
-    assert build.count_frames(work / "preview" / "range-0.00-0.30.mp4") == 9
+    assert ad_files.count_frames(work / "preview" / "range-0.00-0.30.mp4") == 9
     assert not (tmp_path / "entrega.mp4").exists()
 
 

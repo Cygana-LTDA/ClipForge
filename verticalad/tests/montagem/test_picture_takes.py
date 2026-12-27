@@ -10,8 +10,11 @@ from types import SimpleNamespace
 
 import pytest
 
+import ad_files
 import adlib
-import build
+import base_stage
+import speed_ramp
+import take_plates
 
 
 def _doc(takes, version=2):
@@ -41,11 +44,11 @@ def test_picture_moves_only_the_image(tmp_path):
     k, nxt = ed.takes
     assert k.picture == {"source": "TI", "start": 0.6167}
     assert (k.source, k.video_source) == ("CLI", "TI")
-    assert build.take_source(k).endswith("cliente.mov")          # audio, words and captions
-    assert build.take_picture(k).endswith("ti.mov")              # plate
+    assert ad_files.take_source(k).endswith("cliente.mov")          # audio, words and captions
+    assert ad_files.take_picture(k).endswith("ti.mov")              # plate
     assert k.video_start == pytest.approx(0.6167) and k.start == pytest.approx(0.40)
     # without picture nothing changes
-    assert nxt.picture is None and build.take_picture(nxt) == build.take_source(nxt) and nxt.video_start == nxt.start
+    assert nxt.picture is None and ad_files.take_picture(nxt) == ad_files.take_source(nxt) and nxt.video_start == nxt.start
 
 
 @pytest.mark.parametrize("picture,msg", [
@@ -75,16 +78,16 @@ def test_sources_used_only_as_picture_are_probed_and_cropped_against(tmp_path, m
     monkeypatch.setattr(adlib, "probe_source", lambda f: {"width": sizes[f.split("\\")[-1].split("/")[-1]][0],
                                                           "height": sizes[f.split("\\")[-1].split("/")[-1]][1], "fps": 30.0,
                                                           "hdr": False, "videoStart": 0.0, "audioStart": 0.0})
-    probes = build.check_v2_sources(ed)
+    probes = take_plates.check_v2_sources(ed)
     assert set(probes) == {"CLI", "TI"}
     ed.takes[0].frame = {**ed.takes[0].frame, "scale": 1.0, "cropX": 50}
     with pytest.raises(ValueError, match="source TI"):
-        build.check_v2_sources(ed)
+        take_plates.check_v2_sources(ed)
 
 
 def test_base_cuts_the_plate_from_the_picture(tmp_path, monkeypatch):
     ed = _load(tmp_path, [LINE, ANSWER])
-    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": True}})
+    monkeypatch.setattr(take_plates, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": True}})
     calls = []
 
     def run(cmd, *a, **kw):
@@ -92,7 +95,7 @@ def test_base_cuts_the_plate_from_the_picture(tmp_path, monkeypatch):
         return SimpleNamespace(stdout=str(ed.total_frames), returncode=0)
 
     monkeypatch.setattr(adlib, "run", run)
-    build.stage_base(ed, tmp_path)
+    base_stage.stage_base(ed, tmp_path)
     plates = [c for c in calls if "-an" in c]
     assert len(plates) == 2
     first = plates[0]
@@ -112,10 +115,10 @@ def test_freeze_holds_the_picture_frame(tmp_path, monkeypatch):
     k = ed.takes[0]
     assert k.video_freeze and k.picture == {"source": "TI", "start": 0.45, "freeze": True}
     assert not ed.takes[1].video_freeze
-    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
+    monkeypatch.setattr(take_plates, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
     calls = []
     monkeypatch.setattr(adlib, "run", lambda cmd, *a, **kw: calls.append(cmd) or SimpleNamespace(stdout=str(ed.total_frames)))
-    build.stage_base(ed, tmp_path)
+    base_stage.stage_base(ed, tmp_path)
     first = [c for c in calls if "-an" in c][0]
     assert float(first[first.index("-ss") + 1]) == pytest.approx(0.45)          # no lead before the still
     assert first[first.index("-vf") + 1].endswith(",loop=loop=-1:size=1:start=0")
@@ -169,9 +172,9 @@ def test_ease_in_ramp_times_are_unchanged():
 def test_fast_ramp_loads(tmp_path):
     ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0.3, "end": 1.9, "speed": {"from": 2}}}, ANSWER])
     assert ed.takes[0].video_ramp == {"end": 1.9, "from": 2.0, "to": 1.0}
-    assert build.ramp_is_native(ed.takes[0].video_ramp)
-    assert not build.ramp_is_native({"end": 1, "from": 0.08, "to": 1.0})
-    assert not build.ramp_is_native({"end": 1, "from": 2.0, "to": 0.5})      # slows below 1x
+    assert speed_ramp.ramp_is_native(ed.takes[0].video_ramp)
+    assert not speed_ramp.ramp_is_native({"end": 1, "from": 0.08, "to": 1.0})
+    assert not speed_ramp.ramp_is_native({"end": 1, "from": 2.0, "to": 0.5})      # slows below 1x
 
 
 @pytest.mark.parametrize("picture,msg", [
@@ -199,7 +202,7 @@ def test_base_builds_a_ramp_plate(tmp_path, monkeypatch):
     ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0.0, "end": 0.3, "speed": {"from": 0.1}}}, ANSWER])
     k = ed.takes[0]
     assert k.video_ramp == {"end": 0.3, "from": 0.1, "to": 1.0} and not k.video_freeze
-    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
+    monkeypatch.setattr(take_plates, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
     calls = []
 
     def run(cmd, *a, **kw):
@@ -213,7 +216,7 @@ def test_base_builds_a_ramp_plate(tmp_path, monkeypatch):
         return SimpleNamespace(stdout=str(ed.total_frames), stderr="")
 
     monkeypatch.setattr(adlib, "run", run)
-    build.stage_base(ed, tmp_path)
+    base_stage.stage_base(ed, tmp_path)
     interp = next(c for c in calls if c[-1].endswith("f%05d.png"))
     assert interp[interp.index("-i") + 1].endswith("ti.mov") and "minterpolate=fps=240" in interp[interp.index("-vf") + 1]
     enc = next(c for c in calls if "-framerate" in c)
@@ -230,7 +233,7 @@ def test_fast_ramp_plate_picks_native_frames_by_time(tmp_path, monkeypatch):
     # reach the picker, and each output frame takes the native frame nearest to its ramp time
     ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0.0, "end": 1.5, "speed": {"from": 2}}}, ANSWER])
     k = ed.takes[0]
-    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
+    monkeypatch.setattr(take_plates, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
     calls = []
     pts = [i / 60 + 0.004 for i in range(100)]
 
@@ -248,7 +251,7 @@ def test_fast_ramp_plate_picks_native_frames_by_time(tmp_path, monkeypatch):
         return SimpleNamespace(stdout=str(ed.total_frames), stderr=err)
 
     monkeypatch.setattr(adlib, "run", run)
-    build.stage_base(ed, tmp_path)
+    base_stage.stage_base(ed, tmp_path)
     dec = next(c for c in calls if c[-1].endswith("f%05d.png"))
     vf = dec[dec.index("-vf") + 1]
     assert "minterpolate" not in vf and "fps=30" not in vf.split(",")
@@ -262,16 +265,16 @@ def test_fast_ramp_plate_picks_native_frames_by_time(tmp_path, monkeypatch):
 def test_ramp_plates_do_not_reuse_v1_cache(tmp_path, monkeypatch):
     # plates cached before the duplicate-frame fix must be rebuilt, not linked
     ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0.0, "end": 0.3, "speed": {"from": 0.1}}}, ANSWER])
-    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
+    monkeypatch.setattr(take_plates, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
     keys = []
-    real = build.input_key
-    monkeypatch.setattr(build, "input_key", lambda *a: keys.append(a) or real(*a))
-    monkeypatch.setattr(build, "ramp_plate", lambda *a, **kw: Path(a[-1]).write_bytes(b"p"))
+    real = take_plates.input_key
+    monkeypatch.setattr(take_plates, "input_key", lambda *a: keys.append(a) or real(*a))
+    monkeypatch.setattr(speed_ramp, "ramp_plate", lambda *a, **kw: Path(a[-1]).write_bytes(b"p"))
     # the shared plate cache (media_cache) keys plates by the source CONTENT, so the raws must exist
     for s in ed.sources.values():
         s.path.write_bytes(b"raw " + s.path.name.encode())
     (tmp_path / "cache").mkdir()
-    build.build_plates(ed, tmp_path, tmp_path / "cache", {0: tmp_path / "v_R3.mp4"})
+    take_plates.build_plates(ed, tmp_path, tmp_path / "cache", {0: tmp_path / "v_R3.mp4"})
     plate = next(a for a in keys if a[0] == "plate-v2")
     assert any(isinstance(x, str) and x.startswith("ramp-v2:") for x in plate[-1])
 
@@ -287,14 +290,14 @@ def test_constant_speed_loads_as_a_flat_ramp(tmp_path):
     k = ed.takes[0]
     assert k.picture["speed"] == {"from": 8.0, "to": 8.0}
     assert k.video_ramp == {"end": pytest.approx(2.0 + 8 * 28 / 30), "from": 8.0, "to": 8.0}
-    assert build.ramp_is_native(k.video_ramp)
+    assert speed_ramp.ramp_is_native(k.video_ramp)
     times = adlib.ramp_times(28, 30, 8 * 28 / 30, 8.0, 8.0)
     assert times == pytest.approx([8 * n / 30 for n in range(28)])
     # the end computed from the take's own (unrounded) length is within one output frame: accepted
     _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 2.0, "end": 2.0 + 8 * (1.32 - 0.40), "speed": 8}}, ANSWER])
     # constant slow motion is allowed too (interpolated like a slow ramp)
-    assert not build.ramp_is_native(_load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0, "end": 0.5 * 28 / 30,
-                                                                          "speed": 0.5}}, ANSWER]).takes[0].video_ramp)
+    assert not speed_ramp.ramp_is_native(_load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0, "end": 0.5 * 28 / 30,
+                                                                               "speed": 0.5}}, ANSWER]).takes[0].video_ramp)
 
 
 def test_constant_speed_times_land_on_end_with_the_lead():
@@ -308,7 +311,7 @@ def test_fast_native_ramps_go_past_4x(tmp_path):
     dur = 28 / 30
     # 12x easing down to 1x: covers between 6.5 x and 12 x the duration
     ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0, "end": 10 * dur, "speed": {"from": 12}}}, ANSWER])
-    assert ed.takes[0].video_ramp["from"] == 12.0 and build.ramp_is_native(ed.takes[0].video_ramp)
+    assert ed.takes[0].video_ramp["from"] == 12.0 and speed_ramp.ramp_is_native(ed.takes[0].video_ramp)
     times = adlib.ramp_times(28, 30, 10 * dur, 12.0, 1.0)
     steps = [(b - a) * 30 for a, b in zip(times, times[1:])]
     assert steps[0] == pytest.approx(12.0) and steps[-1] < 2.0

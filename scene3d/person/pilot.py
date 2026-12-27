@@ -95,13 +95,13 @@ def prepare(out: Path, *, audio: Path | None = None, transcript: Path | None = N
     # words: Whisper words relative to the take audio, aligned to the take text's tokens like the
     # ad does (adlib.align_text), so words.json has one entry per token of the text
     adlib = adlink.adlib()
-    build = adlink.build()
     media_cache = adlink.media_cache()
+    take_speech = adlink.take_speech()
     ww = [{"text": w["text"], "start": float(w["start"]), "end": float(w["end"]), "p": float(w.get("probability", 0.95))}
           for w in json.loads((out / "gravacao" / "whisper.json").read_text(encoding="utf-8"))]
     ed = adlib.load_edit(str(out / "edit.json"))
     k = next(t for t in ed.takes if t.id == TAKE)
-    shared, meta = build.shared_words(k, ed.data.get("hotwords", ""), ed.data.get("language", "pt"))
+    shared, meta = take_speech.shared_words(k, ed.data.get("hotwords", ""), ed.data.get("language", "pt"))
     # without a transcript the times were spaced from the text: the mark keeps them out of an approval and
     # of the ad's delivery, in the shared cache (the build reads it) and in words.json
     mark = {} if heard else {"synthetic": True}

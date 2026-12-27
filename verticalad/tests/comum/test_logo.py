@@ -10,7 +10,7 @@ import json
 import pytest
 
 import adlib
-import build
+import overlay_folder
 
 BRANDS = adlib.BRANDS_DIR
 
@@ -26,13 +26,13 @@ def _overlay(tmp_path, brand, **extra):
     for f in ("timing.js", "captions.js"):
         (work / f).write_text("window.X = {};\n", encoding="utf-8")
     ed = adlib.load_edit(tmp_path / "edit.json")
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
     return work / "overlay"
 
 
 def _brand_css(brand):
     kit = json.loads((BRANDS / brand / "brand.json").read_text(encoding="utf-8"))
-    return build.brand_css(kit["colors"], (BRANDS / brand / kit["font"]["file"]).name)
+    return overlay_folder.brand_css(kit["colors"], (BRANDS / brand / kit["font"]["file"]).name)
 
 
 @pytest.mark.parametrize("brand", ["atomx", "cygana", "irisac", "pixel"])
@@ -53,7 +53,7 @@ def test_shiva_labs_shows_the_all_red_logo_on_dark_by_default(tmp_path):
     assert (ov / "logos" / "red.svg").read_bytes() == red
     assert sorted(p.name for p in (ov / "logos").iterdir()) == ["color.svg", "red.svg", "symbol.svg", "vertical.svg"]
     css = (ov / "brand.css").read_text(encoding="utf-8")
-    assert css == _brand_css("shiva-labs") + build.LOGO_VARIANT_CSS
+    assert css == _brand_css("shiva-labs") + overlay_folder.LOGO_VARIANT_CSS
     # the red glows move away from the red logo: dark halo on the flash, end glow lower
     assert "#logoFlash>div{background:radial-gradient(circle,rgba(var(--bgRgb)" in css and "at 50% 62%" in css
 
@@ -67,7 +67,7 @@ def test_the_edit_pins_the_light_logo_of_the_approved_shiva_videos(tmp_path):
 def test_the_edit_chooses_any_logo_of_the_kit(tmp_path):
     ov = _overlay(tmp_path, "pixel", logo="horizontalVermelha")
     assert (ov / "logo-vertical.svg").read_bytes() == (BRANDS / "pixel" / "logo-horizontal-vermelha.svg").read_bytes()
-    assert (ov / "brand.css").read_text(encoding="utf-8").endswith(build.LOGO_VARIANT_CSS)
+    assert (ov / "brand.css").read_text(encoding="utf-8").endswith(overlay_folder.LOGO_VARIANT_CSS)
 
 
 def test_a_logo_the_kit_does_not_have_is_an_error(tmp_path):
@@ -84,8 +84,8 @@ def test_stale_logos_of_another_kit_are_removed(tmp_path):
 def test_kit_on_dark_must_name_a_logo(tmp_path):
     ed = adlib.load_edit(_edit_file(tmp_path))
     with pytest.raises(ValueError, match="logos.onDark 'vermelho'"):
-        build.overlay_logo_key(ed, {"vertical": "a.svg", "symbol": "b.svg", "onDark": "vermelho"})
-    assert build.overlay_logo_key(ed, {"vertical": "a.svg", "symbol": "b.svg"}) == "vertical"
+        overlay_folder.overlay_logo_key(ed, {"vertical": "a.svg", "symbol": "b.svg", "onDark": "vermelho"})
+    assert overlay_folder.overlay_logo_key(ed, {"vertical": "a.svg", "symbol": "b.svg"}) == "vertical"
 
 
 def _edit_file(tmp_path, **extra):

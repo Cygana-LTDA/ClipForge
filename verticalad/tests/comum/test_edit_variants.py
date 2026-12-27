@@ -4,14 +4,19 @@ small synthetic source and skip without FFmpeg."""
 import json
 import shutil
 import subprocess
-from pathlib import Path
 
 import numpy as np
 import pytest
 
+import ad_sound
+import ad_timing
 import adlib
+import base_stage
 import build
 import media_cache
+import overlay_folder
+import plate_filters
+import take_speech
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="ffmpeg not on PATH")
 
@@ -105,7 +110,7 @@ def test_invalid_grades_are_rejected(tmp_path, g, msg):
 
 def test_take_filter_uses_the_grade_object(tmp_path):
     ed = _load(tmp_path, _doc(grade={"preset": "lotus-dark", "exposure": -0.3}))
-    vf = build.take_video_filter(ed, ed.takes[0], tonemap=False)
+    vf = plate_filters.take_video_filter(ed, ed.takes[0], tonemap=False)
     assert adlib.GRADES["lotus-dark"] + ",exposure=exposure=-0.3,unsharp" in vf
 
 
@@ -198,7 +203,7 @@ def _overlay(tmp_path, ed):
     for f in ("timing.js", "captions.js"):
         (work / f).write_text("window.X = {};\n", encoding="utf-8")
     (tmp_path / "timeline.js").write_text("// timeline\n", encoding="utf-8")
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
     return (work / "overlay" / "hook.js").read_text(encoding="utf-8")
 
 
@@ -216,13 +221,13 @@ def test_whisper_words_are_cached_per_take(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(adlib, "transcribe", lambda a, hot, lang: calls.append(1) or [{"text": "Quem", "start": 0.0, "end": 0.2, "p": 1.0}])
     k = ed.takes[0]
-    w1 = build.cached_transcription(k, None, "", "pt", tmp_path / "cache")
-    w2 = build.cached_transcription(k, None, "", "pt", tmp_path / "cache")
+    w1 = take_speech.cached_transcription(k, None, "", "pt", tmp_path / "cache")
+    w2 = take_speech.cached_transcription(k, None, "", "pt", tmp_path / "cache")
     assert w1 == w2 and len(calls) == 1
-    build.cached_transcription(k, None, "IRISAC", "pt", tmp_path / "cache")     # other hotwords: new entry
+    take_speech.cached_transcription(k, None, "IRISAC", "pt", tmp_path / "cache")     # other hotwords: new entry
     assert len(calls) == 2
     src.write_bytes(b"changed raw")                                            # a changed raw file invalidates
-    build.cached_transcription(k, None, "", "pt", tmp_path / "cache")
+    take_speech.cached_transcription(k, None, "", "pt", tmp_path / "cache")
     assert len(calls) == 3
 
 
@@ -239,17 +244,17 @@ def test_base_and_audio_without_end_card(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
     cache = tmp_path / "cache"
-    build.stage_base(ed, work, cache)                       # raises unless base.mp4 has total_frames
+    base_stage.stage_base(ed, work, cache)                       # raises unless base.mp4 has total_frames
     # plates go to the shared cache (media_cache.root()); the per-folder cache is only read
     assert len(list((media_cache.root() / "plates").rglob("*.mp4"))) == 2 and not list(cache.glob("plate-*.mp4"))
     first = (work / "v_R1.mp4").stat().st_size
-    build.stage_base(ed, work, cache)                       # second run: plates come from the cache
+    base_stage.stage_base(ed, work, cache)                       # second run: plates come from the cache
     assert (work / "v_R1.mp4").stat().st_size == first
     for k in ed.takes:
         k.words = [{"text": "x", "start": k.out, "end": k.out + 0.1}]
     (work / "timing.js").write_text("window.TIMING = " + json.dumps({"words": {k.id: [["x", k.out, k.out + 0.1]] for k in ed.takes}}) + ";",
                                     encoding="utf-8")
-    build.stage_audio(ed, work)
+    ad_sound.stage_audio(ed, work)
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(work / "mix.wav")],
                                capture_output=True, text=True, check=True).stdout)
     assert abs(dur - ed.total) < 0.03
@@ -278,17 +283,17 @@ def test_build_main_runs_each_version_in_its_own_folder(tmp_path, monkeypatch):
 
 def test_safe_layout_only_when_the_edit_declares_covering_destinations(tmp_path):
     # approved edits have no `destinations`: historical layout (timing.js unchanged)
-    assert build.layout_keys(_load(tmp_path, _doc())) == {}
-    assert build.layout_keys(_load(tmp_path, _doc(destinations=["reels"]))) == {}
+    assert ad_timing.layout_keys(_load(tmp_path, _doc())) == {}
+    assert ad_timing.layout_keys(_load(tmp_path, _doc(destinations=["reels"]))) == {}
     for dest in (["meta-ads"], ["tiktok"], ["reels", "shorts"], ["reels", "meta-ads", "tiktok", "shorts"]):
-        assert build.layout_keys(_load(tmp_path, _doc(destinations=dest))) == {"safeLayout": True}
+        assert ad_timing.layout_keys(_load(tmp_path, _doc(destinations=dest))) == {"safeLayout": True}
     # hook versions keep the edit's destinations
     doc = _doc(destinations=["tiktok"], hooks=[{"id": "B", "title": [["Outro"]]}])
-    assert build.layout_keys(_load(tmp_path, doc, hook="B")) == {"safeLayout": True}
+    assert ad_timing.layout_keys(_load(tmp_path, doc, hook="B")) == {"safeLayout": True}
 
 
 def test_template_safe_layout_rules_stay_inside_the_common_area():
-    tpl = Path(build.__file__).resolve().parents[2] / "template"
+    tpl = adlib.MODULE_DIR / "template"
     html = (tpl / "overlay.html").read_text(encoding="utf-8")
     eng = (tpl / "engine.js").read_text(encoding="utf-8")
     assert "body.safe-layout #hook{top:305px !important}" in html            # >= 288 (Shorts top)

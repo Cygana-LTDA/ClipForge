@@ -59,10 +59,17 @@ def layer_plan():
     return m
 
 
-def build():
-    """The program that puts the ad together. Only the pilot, which makes a whole ad, needs it."""
+def take_speech():
+    """The words of a take and their place in the cache. Only the pilot, which makes a whole ad, needs them."""
     scripts_on_path()
-    import build as m
+    import take_speech as m
+    return m
+
+
+def plate_filters():
+    """The filters of the ad's plate, to compare a board with."""
+    scripts_on_path()
+    import plate_filters as m
     return m
 
 

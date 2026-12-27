@@ -35,11 +35,14 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_files  # noqa: E402
 import adcolor  # noqa: E402
 import adlib  # noqa: E402
-import build  # noqa: E402
 import capstyle  # noqa: E402
+import layer_plan  # noqa: E402
+import plate_filters  # noqa: E402
 import scene_mask  # noqa: E402
+import take_plates  # noqa: E402
 
 LAYOUT_SCHEMA = "clipforge.vertical-ad-layout"
 COVER_WARN = 0.02           # fraction of the caption band under the layers that is reported
@@ -85,19 +88,19 @@ def caption_box(ed: adlib.Edit, k: adlib.Take) -> dict:
 def compose_frame(ed: adlib.Edit, k: adlib.Take, out: Path, mask: Path, clock: int | None = None) -> None:
     """One frame of the plate (image + layers + grade + zoom) to `out`, and the layers' alpha placed
     on the 1080x1920 frame to `mask` (black where no layer covers). `clock`: the frame of the ad it is, for a grade that moves."""
-    tonemap = build.wants_tonemap(k.video_tonemap, lambda: adlib.is_hdr(build.take_picture(k)))
-    plans = build.layer_plans(ed, k, 1, 0)
-    src = build.take_picture(k)
+    tonemap = layer_plan.wants_tonemap(k.video_tonemap, lambda: adlib.is_hdr(ad_files.take_picture(k)))
+    plans = layer_plan.layer_plans(ed, k, 1, 0)
+    src = ad_files.take_picture(k)
     colour = adcolor.plate(ed, k, tonemap, clock=clock, count=1, split=bool(plans))
     if not plans:
-        vf = build.take_video_filter(ed, k, tonemap, colour=colour)
+        vf = plate_filters.take_video_filter(ed, k, tonemap, colour=colour)
         adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{k.video_start:.4f}", "-i", src, "-frames:v", "1",
                    "-vf", vf, "-update", "1", str(out)])
         adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=1080x1920", "-frames:v", "1",
                    "-pix_fmt", "gray", "-update", "1", str(mask)])
         return
     front = scene_mask.take_mask(ed, k)
-    graph = build.layered_graph(ed, k, tonemap, plans, "", front, colour)
+    graph = plate_filters.layered_graph(ed, k, tonemap, plans, "", front, colour)
     # every layer also goes, as its alpha, onto a black frame at the same x, y
     marks = ["color=c=black:s=1080x1920,format=gray[m0]"]
     for j, p in enumerate(plans):
@@ -149,7 +152,7 @@ def layout_test(edit: str | Path, take: str, times: list[float] | None = None, c
                 out: Path | None = None) -> dict:
     ed = adlib.load_edit(edit)
     if ed.version >= 2:
-        build.check_v2_sources(ed)
+        take_plates.check_v2_sources(ed)
     adcolor.check(ed)
     k = ed.take(take)
     if k.video_ramp:

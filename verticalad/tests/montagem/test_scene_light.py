@@ -5,8 +5,11 @@ import json
 import numpy as np
 import pytest
 
-import build
+import adlib
+import base_stage
+import layer_plan
 import scene_light
+import take_plates
 from test_contact_shadow import _solid, needs_ffmpeg, plate, room_edit
 
 pytestmark = pytest.mark.render       # FFmpeg de verdade: fora da validação rápida
@@ -36,7 +39,7 @@ def edit_with(tmp_path, relight, gains=None, contact=None, start=0, **kw):
 
 @needs_ffmpeg
 def test_the_person_darkens_with_the_room(tmp_path, monkeypatch):
-    monkeypatch.setattr(build.adlib, "grade_filter", lambda g: "null")      # the grade is no straight line
+    monkeypatch.setattr(adlib, "grade_filter", lambda g: "null")      # the grade is no straight line
     _, plain = plate(edit_with(tmp_path, None), tmp_path, "sem")
     _, lit = plate(edit_with(tmp_path, True, DARK), tmp_path, "com")
     body = np.s_[800:1200, 500:580]
@@ -52,7 +55,7 @@ def test_the_person_darkens_with_the_room(tmp_path, monkeypatch):
 @needs_ffmpeg
 def test_the_contact_shadow_goes_with_the_light(tmp_path):
     ed = edit_with(tmp_path, True, DARK, contact=True)
-    plan, = build.layer_plans(ed, ed.takes[0], ed.takes[0].frames, 0)
+    plan, = layer_plan.layer_plans(ed, ed.takes[0], ed.takes[0].frames, 0)
     video = plan.contact_video(plan.folder["pha"])
     import subprocess
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-f", "rawvideo", "-pix_fmt", "gray", "-"],
@@ -67,8 +70,8 @@ def test_the_contact_shadow_goes_with_the_light(tmp_path):
 def test_only_a_light_that_changes_enters_the_keys(tmp_path):
     def keys(*args, **kw):
         ed = edit_with(tmp_path, *args, **kw)
-        (_, _, _, key, _), = build.plate_jobs(ed, tmp_path, {0})
-        return build.base_receipt(ed, tmp_path).key, json.dumps(key)
+        (_, _, _, key, _), = take_plates.plate_jobs(ed, tmp_path, {0})
+        return base_stage.base_receipt(ed, tmp_path).key, json.dumps(key)
     off = keys(None)
     assert keys(False, DARK) == off and keys(True, [[55, 255, 255, 255]]) == off
     assert len({off, keys(True, DARK), keys(True, DARK[::-1]), keys(True)}) == 4
@@ -76,7 +79,7 @@ def test_only_a_light_that_changes_enters_the_keys(tmp_path):
 
 @needs_ffmpeg
 def test_without_the_measure_the_plate_stops(tmp_path):
-    (_, _, _, _, encode), = build.plate_jobs(edit_with(tmp_path, True), tmp_path, {0})
+    (_, _, _, _, encode), = take_plates.plate_jobs(edit_with(tmp_path, True), tmp_path, {0})
     with pytest.raises(scene_light.LightMissing, match="não deixou a medida"):
         encode(tmp_path / "x.mp4")
 
