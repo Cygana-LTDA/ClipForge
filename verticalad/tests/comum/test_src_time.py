@@ -1,7 +1,7 @@
 """Raw time under the image in the overlay (2026-12-09, Shiva Switch part 2, improvement 3).
 
 The boot stopwatch of that video rebuilt the output -> raw mapping by hand (a SEG table in
-timeline.js) and interpolated straight over a curved ramp. build.add_picture_timing now writes the
+timeline.js) and interpolated straight over a curved ramp. ad_timing.add_picture_timing now writes the
 image curve of every take into TIMING (TIMING.lead, TIMING.takes[i].picture) and engine.js
 srcTime(t) maps an output time to {take, source, time}. These tests pin srcTime to the frames the
 plates use (build_plates / ramp_plate: adlib.ramp_times over the take plus the intro lead, the
@@ -12,8 +12,8 @@ import subprocess
 
 import pytest
 
+import ad_timing
 import adlib
-import build
 
 ENGINE = adlib.MODULE_DIR / "template" / "engine.js"
 FPS = 30
@@ -48,7 +48,7 @@ def _timing(ed):
     t = {"fps": ed.fps, "frames": ed.total_frames, "intro": ed.intro,
          "takes": [{"id": k.id, "out": round(k.out, 4), "end": round(k.out_end, 4), "src": [k.start, round(k.end, 4)],
                     "zoom": k.zoom} for k in ed.takes]}
-    return build.add_picture_timing(ed, t)
+    return ad_timing.add_picture_timing(ed, t)
 
 
 def _expected(ed):
@@ -166,18 +166,18 @@ def test_overlay_stage_refreshes_only_the_picture_curve(tmp_path):
     timing = _timing(ed)
     adlib.write_js(path, "TIMING", timing)
     before = path.read_bytes()
-    build.refresh_picture_timing(ed, path)
+    ad_timing.refresh_picture_timing(ed, path)
     assert path.read_bytes() == before                                         # unchanged: same bytes
     # picture.speed changed after the words stage (no word moves): --stages overlay hands the new curve
     doc = json.loads((tmp_path / "edit.json").read_text(encoding="utf-8"))
     doc["takes"][2]["picture"].update({"end": 10.0 + 6 * 2.5, "speed": 6})
     (tmp_path / "edit.json").write_text(json.dumps(doc), encoding="utf-8")
-    build.refresh_picture_timing(adlib.load_edit(tmp_path / "edit.json"), path)
+    ad_timing.refresh_picture_timing(adlib.load_edit(tmp_path / "edit.json"), path)
     new = json.loads(path.read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))
     assert new["takes"][2]["picture"]["speed"] == {"from": 6.0, "to": 6.0}
     assert {k: v for k, v in new.items() if k != "takes"} == {k: v for k, v in timing.items() if k != "takes"}
     # a timing.js written before 2026-12-09 (no lead) is left alone
     adlib.write_js(path, "TIMING", {"fps": 30, "takes": [{"id": k.id} for k in ed.takes]})
     old = path.read_bytes()
-    build.refresh_picture_timing(ed, path)
+    ad_timing.refresh_picture_timing(ed, path)
     assert path.read_bytes() == old

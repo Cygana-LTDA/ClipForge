@@ -35,6 +35,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_files  # noqa: E402
 import adcolor  # noqa: E402
 import adlib  # noqa: E402
 import build  # noqa: E402
@@ -86,9 +87,9 @@ def caption_box(ed: adlib.Edit, k: adlib.Take) -> dict:
 def compose_frame(ed: adlib.Edit, k: adlib.Take, out: Path, mask: Path, clock: int | None = None) -> None:
     """One frame of the plate (image + layers + grade + zoom) to `out`, and the layers' alpha placed
     on the 1080x1920 frame to `mask` (black where no layer covers). `clock`: the frame of the ad it is, for a grade that moves."""
-    tonemap = layer_plan.wants_tonemap(k.video_tonemap, lambda: adlib.is_hdr(build.take_picture(k)))
+    tonemap = layer_plan.wants_tonemap(k.video_tonemap, lambda: adlib.is_hdr(ad_files.take_picture(k)))
     plans = layer_plan.layer_plans(ed, k, 1, 0)
-    src = build.take_picture(k)
+    src = ad_files.take_picture(k)
     colour = adcolor.plate(ed, k, tonemap, clock=clock, count=1, split=bool(plans))
     if not plans:
         vf = build.take_video_filter(ed, k, tonemap, colour=colour)

@@ -805,6 +805,7 @@ def video_md5(path: Path) -> str:
 
 def cmd_apply(args) -> int:
     # imported here: scan must keep working while the files of the build are being edited
+    import ad_timing
     import build
 
     t0 = time.monotonic()
@@ -819,7 +820,7 @@ def cmd_apply(args) -> int:
     work = Path(args.work).resolve()
     if not (work / "timing.js").exists():
         raise SystemExit(f"{work / 'timing.js'} not found: run the build first (anchors need the word timings)")
-    build.load_timing(ed, work)
+    ad_timing.load_timing(ed, work)
     folder = Path(args.dir).resolve() if args.dir else DEFAULT_DIR
     tr = resolve_track(args.track, folder, args.drop_at)
 

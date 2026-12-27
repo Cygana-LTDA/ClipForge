@@ -14,12 +14,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import ad_files
 import adlib
 import build
 import media_cache
 import preview
 import review
 import scheduler
+import take_speech
 from build_cache import file_stamp, input_key, tool_stamp
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")
@@ -96,7 +98,7 @@ def test_caption_changes_never_ask_for_whisper(change, tmp_path, monkeypatch):
     run_words(write_edit(tmp_path), tmp_path / "work")
     assert whisper.calls == 3
     edit = write_edit(tmp_path, takes=[{**t, "text": texts.get(t["id"], t["text"])} for t in TAKES], **extra)
-    assert build.missing_words(adlib.load_edit(edit), tmp_path / "work" / "cache") == []      # what build.py --plan prints
+    assert take_speech.missing_words(adlib.load_edit(edit), tmp_path / "work" / "cache") == []      # what build.py --plan prints
     run_words(edit, tmp_path / "work", cache_only=True)
     assert whisper.calls == 3
     caps = json.loads((tmp_path / "work" / "captions.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))
@@ -109,9 +111,9 @@ def test_hotwords_and_bounds_do_ask_for_whisper(tmp_path, monkeypatch):
     FakeWhisper(monkeypatch)
     run_words(write_edit(tmp_path), tmp_path / "work")
     cache = tmp_path / "work" / "cache"
-    assert build.missing_words(adlib.load_edit(write_edit(tmp_path, hotwords="Pixel")), cache) == ["R1", "R2", "R3"]
+    assert take_speech.missing_words(adlib.load_edit(write_edit(tmp_path, hotwords="Pixel")), cache) == ["R1", "R2", "R3"]
     moved = [{**TAKES[0], "end": 0.9}, *TAKES[1:]]
-    assert build.missing_words(adlib.load_edit(write_edit(tmp_path, takes=moved)), cache) == ["R1"]
+    assert take_speech.missing_words(adlib.load_edit(write_edit(tmp_path, takes=moved)), cache) == ["R1"]
 
 @needs_ffmpeg
 def test_second_work_folder_reuses_words_and_audio_and_logs_it(tmp_path, monkeypatch, capsys):
@@ -185,10 +187,10 @@ def test_legacy_per_folder_entries_still_hit_and_are_promoted(tmp_path, monkeypa
     legacy.mkdir(parents=True)
     old_words = [{"text": "antigo", "start": 0.05, "end": 0.3, "p": 1.0}]
     for k in ed.takes:      # entries exactly as the build before the shared cache wrote them
-        key = input_key("words-medium-novad-v2", build.take_audio_key(k), tool_stamp("ffmpeg"), "", "pt")
+        key = input_key("words-medium-novad-v2", take_speech.take_audio_key(k), tool_stamp("ffmpeg"), "", "pt")
         (legacy / f"words-{key}.json").write_text(json.dumps(old_words), encoding="utf-8")
-        pcm = legacy / f"pcm-{input_key('take-pcm-v1', build.take_audio_key(k), 16000, tool_stamp('ffmpeg'))}.wav"
-        adlib.extract_wav(build.take_source(k), pcm, k.start, k.end - k.start)
+        pcm = legacy / f"pcm-{input_key('take-pcm-v1', take_speech.take_audio_key(k), 16000, tool_stamp('ffmpeg'))}.wav"
+        adlib.extract_wav(ad_files.take_source(k), pcm, k.start, k.end - k.start)
     whisper = FakeWhisper(monkeypatch)
     run_words(edit, work)
     assert whisper.calls == 0
@@ -212,10 +214,10 @@ def test_cache_only_words_report_legacy_entries_as_legacy(tmp_path, monkeypatch,
     legacy = tmp_path / "antigo" / "cache"
     legacy.mkdir(parents=True)
     for k in ed.takes:
-        key = input_key("words-medium-novad-v2", build.take_audio_key(k), tool_stamp("ffmpeg"), "", "pt")
+        key = input_key("words-medium-novad-v2", take_speech.take_audio_key(k), tool_stamp("ffmpeg"), "", "pt")
         (legacy / f"words-{key}.json").write_text(json.dumps([{"text": "a", "start": 0.05, "end": 0.3, "p": 1.0}]), encoding="utf-8")
     whisper = FakeWhisper(monkeypatch)
-    assert build.missing_words(ed, legacy) == []
+    assert take_speech.missing_words(ed, legacy) == []
     assert not list(media_cache.root().rglob("words/**/*.json"))      # the check promoted nothing
     run_words(edit, tmp_path / "antigo", cache_only=True)
     assert whisper.calls == 0
@@ -260,7 +262,7 @@ def test_plates_are_shared_by_content_and_legacy_plates_hit(tmp_path, monkeypatc
     legacy.mkdir(parents=True)
     for k, cmd in zip(ed.takes, encodes):
         # old key: the exact FFmpeg arguments (ffmpeg -v error -y <args> <dst>) + the path stamp
-        key = input_key("plate-v2", tool_stamp("ffmpeg"), file_stamp(Path(build.take_picture(k))), cmd[4:-1])
+        key = input_key("plate-v2", tool_stamp("ffmpeg"), file_stamp(Path(ad_files.take_picture(k))), cmd[4:-1])
         shutil.copyfile(tmp_path / "w1" / f"v_{k.id}.mp4", legacy / f"plate-{key}.mp4")
     build.stage_base(ed, tmp_path / "w3", legacy)
     assert len(encodes) == 2
@@ -273,7 +275,7 @@ def test_cache_only_words_refuse_whisper(tmp_path, monkeypatch, capsys):
     make_raw(tmp_path / "raw.mp4")
     whisper = FakeWhisper(monkeypatch)
     edit = write_edit(tmp_path)
-    with pytest.raises(build.WordsNotCached) as e:
+    with pytest.raises(take_speech.WordsNotCached) as e:
         run_words(edit, tmp_path / "w", cache_only=True)
     assert e.value.takes == ["R1", "R2", "R3"] and whisper.calls == 0
     assert not (tmp_path / "w" / "timing.js").exists()
@@ -282,7 +284,7 @@ def test_cache_only_words_refuse_whisper(tmp_path, monkeypatch, capsys):
         build.main()
     assert "R1, R2, R3" in str(exit_.value) and "whisper_lock.py" in str(exit_.value)
     run_words(edit, tmp_path / "w")
-    assert build.missing_words(adlib.load_edit(edit), tmp_path / "w" / "cache") == []
+    assert take_speech.missing_words(adlib.load_edit(edit), tmp_path / "w" / "cache") == []
     run_words(edit, tmp_path / "w2", cache_only=True)
     assert whisper.calls == 3
 
@@ -303,9 +305,9 @@ def test_a_wrong_words_entry_is_transcribed_once_and_replaced(bad, tmp_path, mon
     whisper = FakeWhisper(monkeypatch)
     edit = write_edit(tmp_path)
     ed = run_words(edit, tmp_path / "w")
-    entry, meta = build.shared_words(ed.takes[1], "", "pt")
+    entry, meta = take_speech.shared_words(ed.takes[1], "", "pt")
     entry.write_text(BAD_ENTRIES[bad](json.loads(entry.read_text(encoding="utf-8"))), encoding="utf-8")
-    assert build.missing_words(ed, tmp_path / "w" / "cache") == ["R2"]                     # what --no-whisper and --plan say
+    assert take_speech.missing_words(ed, tmp_path / "w" / "cache") == ["R2"]                     # what --no-whisper and --plan say
     capsys.readouterr()
     run_words(edit, tmp_path / "w")
     assert whisper.calls == 4 and f"transcritas: R2 (entrada do cache {bad})" in capsys.readouterr().out
@@ -328,7 +330,7 @@ def test_no_speech_is_never_remembered_and_says_what_to_do(tmp_path, monkeypatch
 def test_redo_words_replaces_only_the_takes_asked_and_the_log_gives_the_command(tmp_path, monkeypatch, capsys):
     make_raw(tmp_path / "raw.mp4")
     whisper = FakeWhisper(monkeypatch, [{"text": "outra", "start": 0.05, "end": 0.2, "p": 1.0}, {"text": "coisa", "start": 0.25, "end": 0.5, "p": 1.0}])
-    monkeypatch.setattr(build, "_redo_takes", frozenset())
+    monkeypatch.setattr(take_speech, "_redo_takes", frozenset())
     edit = write_edit(tmp_path, takes=TAKES[:2])
     run = lambda *more: (monkeypatch.setattr("sys.argv", ["build.py", str(edit), "--work", str(tmp_path / "w"), "--stages", "words", *more]),
                          build.main())
@@ -340,7 +342,7 @@ def test_redo_words_replaces_only_the_takes_asked_and_the_log_gives_the_command(
     run("--redo-words", "R1")
     log = capsys.readouterr().out
     assert whisper.calls == 3 and "transcritas: R1 (pedido em --redo-words)" in log and "take R1: menos" not in log
-    monkeypatch.setattr(build, "_redo_takes", frozenset())
+    monkeypatch.setattr(take_speech, "_redo_takes", frozenset())
     run("--no-whisper")
     assert whisper.calls == 3 and "take R1: menos" not in capsys.readouterr().out          # the new words are the cached ones
     for more, why in ((["--redo-words", "R9"], "R9 não é trecho com fala"), (["--redo-words", "R1", "--no-whisper"], "sem --no-whisper")):

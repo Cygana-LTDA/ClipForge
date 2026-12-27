@@ -240,9 +240,9 @@ def take_words(ed, k, work: Path) -> tuple[list[dict], str | None]:
         if tk and words and tk.get("src") and abs(tk["src"][0] - k.start) < 1e-3 and abs(tk["src"][1] - k.end) < 1e-3:
             return [{"text": w[0], "start": k.start + w[1] - tk["out"], "end": k.start + w[2] - tk["out"]} for w in words], "words.json"
     try:
-        import build
+        import take_speech
         d = ed.data
-        words, status = build.lookup_words(k, d.get("hotwords", ""), d.get("language", "pt"), work / "cache", promote=False)
+        words, status = take_speech.lookup_words(k, d.get("hotwords", ""), d.get("language", "pt"), work / "cache", promote=False)
     except Exception:            # an unreadable source: energy only
         words, status = None, None
     if words:

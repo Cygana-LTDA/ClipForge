@@ -10,6 +10,7 @@ import pytest
 import adlib
 import build
 import review
+import take_speech
 
 
 def _doc(takes):
@@ -58,10 +59,10 @@ def test_take_gain_levels_speech_only(tmp_path):
 def test_words_stage_skips_whisper_for_broll(tmp_path, monkeypatch):
     ed = _load(tmp_path, [SPEECH, {"id": "B1", "start": 2.0, "end": 3.0, "audio": "ambient"}])
     seen = []
-    monkeypatch.setattr(build, "extract_take_wav", lambda k, out, sr, cache: seen.append(k.id) or out)
+    monkeypatch.setattr(take_speech, "extract_take_wav", lambda k, out, sr, cache: seen.append(k.id) or out)
     # a faint room tone (-60 dB): a voice take with no sound at all is an error (test_synthetic_words)
     monkeypatch.setattr(adlib, "read_wav", lambda p: (__import__("numpy").full(16000, .001, "float32"), 16000))
-    monkeypatch.setattr(build, "cached_transcription", lambda k, a, hot, lang, cache: [
+    monkeypatch.setattr(take_speech, "cached_transcription", lambda k, a, hot, lang, cache: [
         {"text": "Chamado", "start": 0.1, "end": 0.5}, {"text": "bom", "start": 0.5, "end": 0.9}])
     build.stage_words(ed, tmp_path)
     assert seen == ["R1"]

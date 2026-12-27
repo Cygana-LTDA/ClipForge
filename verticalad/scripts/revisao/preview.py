@@ -123,9 +123,10 @@ def ensure_timing(ed: adlib.Edit, edit_arg: str, root: Path, work: Path, hook: s
     if why is not None:
         # heavy imports only on this path
         import build
+        import take_speech
         from build_cache import workspace_lock
         cache = root / "cache"                        # per-folder legacy cache, as in build.run_build
-        missing = build.missing_words(ed, cache)
+        missing = take_speech.missing_words(ed, cache)
         if not missing:
             adlib.log(f"prévia: {why}; regenerando palavras e overlay só do cache, sem Whisper")
             with workspace_lock(root):                # a build of this folder may be writing it
@@ -133,7 +134,7 @@ def ensure_timing(ed: adlib.Edit, edit_arg: str, root: Path, work: Path, hook: s
                 build.stage_overlay(ed, work)
         elif blocking:
             raise SystemExit(f"{why}, e {', '.join(missing)} não têm palavras em cache. Rode a etapa words pela fila do Whisper:\n  "
-                             + build.whisper_command(edit_arg, str(root), len(missing)) + (f" --hook {hook}" if hook else ""))
+                             + take_speech.whisper_command(edit_arg, str(root), len(missing)) + (f" --hook {hook}" if hook else ""))
         else:
             adlib.log(f"! prévia: {why}; {', '.join(missing)} sem palavras em cache: legendas desatualizadas "
                       "até rodar a etapa words pela fila do Whisper")

@@ -11,6 +11,7 @@ import pytest
 import adlib
 import build
 import media_cache
+import take_speech
 from test_shared_cache import TAKES, FakeWhisper, write_edit
 
 pytestmark = [pytest.mark.render, pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")]
@@ -27,7 +28,7 @@ def silent(tmp_path):
 def seed(edit, work):
     """What the pilot leaves in the shared cache: words nobody said."""
     ed = adlib.load_edit(edit)
-    entry, meta = build.shared_words(ed.takes[0], "", "pt")
+    entry, meta = take_speech.shared_words(ed.takes[0], "", "pt")
     words = [{"text": "Oi", "start": 0.05, "end": 0.25, "p": 1.0}, {"text": "tudo", "start": 0.3, "end": 0.5, "p": 1.0}]
     media_cache.write_entry_json(entry, {**meta, "synthetic": True, "words": words})
     work.mkdir(parents=True, exist_ok=True)

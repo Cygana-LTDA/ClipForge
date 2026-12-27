@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import ad_files
 import adlib
 import build
 import sfx
@@ -163,7 +164,7 @@ def test_range_preview_matches_the_full_render(tmp_path, monkeypatch, capsys):
     log = cli("--range", "R1+0.2:R2+0.2")
     preview = work / "preview" / "range-0.40-0.90.mp4"
     assert preview.is_file() and "reaproveitados do render completo" in log
-    assert build.count_frames(preview) == 15
+    assert ad_files.count_frames(preview) == 15
     got, ref = decode(preview), decode(full)[12:27]
     assert np.abs(got - ref).mean() < 3.0
     # shifted by one frame the difference is clearly larger: the range is frame-exact
@@ -182,7 +183,7 @@ def test_range_preview_matches_the_full_render(tmp_path, monkeypatch, capsys):
     (tmp_path / "timeline.js").write_text("// range v2", encoding="utf-8")
     log = cli("--range", "0:0.3", "--stages", "overlay,base,audio,frames,compose")
     assert node_calls[-1] == ("range", 9) and "renderizando 9 quadros" in log
-    assert build.count_frames(work / "preview" / "range-0.00-0.30.mp4") == 9
+    assert ad_files.count_frames(work / "preview" / "range-0.00-0.30.mp4") == 9
     assert not (tmp_path / "entrega.mp4").exists()
 
 

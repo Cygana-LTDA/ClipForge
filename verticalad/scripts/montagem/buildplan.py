@@ -27,9 +27,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_timing
 import adlib
 import build
 import media_cache
+import take_speech
 from build_cache import file_stamp, write_json
 
 PLAN_FILE = "plan.json"
@@ -84,17 +86,17 @@ class Plan:
             if k.audio != "voice":
                 takes.append({"take": k.id, "status": "none", "why": f"sem fala ({k.audio})"})
                 continue
-            words, status = build.lookup_words(k, hot, lang, self.cache, promote=False)
+            words, status = take_speech.lookup_words(k, hot, lang, self.cache, promote=False)
             if words is not None:
                 takes.append({"take": k.id, "status": status})
                 continue
-            entry, meta = build.shared_words(k, hot, lang)
+            entry, meta = take_speech.shared_words(k, hot, lang)
             if entry in self.planned_words:
                 takes.append({"take": k.id, "status": "planned", "why": f"transcrita antes neste build ({self.planned_words[entry]})"})
             else:
                 self.planned_words[entry] = v
                 takes.append({"take": k.id, "status": "whisper",
-                              "why": build.words_reason(k, entry, meta)})
+                              "why": take_speech.words_reason(k, entry, meta)})
             whisper.append(k.id)
         item = {"action": "run", "why": "etapa sem recibo: reescreve timing.js e captions.js a cada build",
                 "takes": takes, "whisper": [t["take"] for t in takes if t["status"] == "whisper"]}
@@ -103,14 +105,14 @@ class Plan:
         pcm = {}
         for k in ed.takes:
             if k.audio == "voice":
-                pcm[k.id], _ = build.cached_take_pcm(k, adlib.SR, self.cache)
+                pcm[k.id], _ = take_speech.cached_take_pcm(k, adlib.SR, self.cache)
         missing = [kid for kid, f in pcm.items() if f is None]
         if missing:
             return item, f"words (áudio 16 kHz fora do cache: {', '.join(missing)})"
         try:
             with quiet():
                 build._words_stage(ed, tmp, self.cache, take_wav=lambda k: pcm[k.id],
-                                   take_words=lambda k, a: build.lookup_words(k, hot, lang, self.cache, promote=False)[0])
+                                   take_words=lambda k, a: take_speech.lookup_words(k, hot, lang, self.cache, promote=False)[0])
         except Exception as e:  # the build would stop here too: say so instead of planning past it
             item["error"] = f"a etapa words falharia: {e}"
             return item, "words (a etapa falharia)"
@@ -215,7 +217,7 @@ class Plan:
             return {"action": "reuse", "why": "recibo confere"}
         pcm = []
         for k in ed.takes:
-            _, status = build.cached_take_pcm(k, 48000, self.cache)
+            _, status = take_speech.cached_take_pcm(k, 48000, self.cache)
             pcm.append({"take": k.id, "status": status or "extract"})
         return {"action": "redo", "why": receipt_why(receipt, "cortes, âncoras, trilha, efeitos ou mix"), "pcm": pcm}
 
@@ -350,7 +352,7 @@ class Plan:
                               "why": "; ".join(f"{x['source']}: {x['why']}" for x in scenes)}
             if todo and not site_dep:
                 site_dep = f"scene3d ({', '.join(x['source'] for x in todo)} a renderizar)"
-        timing = build.load_timing(ed, timing_dir) if timing_dir is not None else None
+        timing = ad_timing.load_timing(ed, timing_dir) if timing_dir is not None else None
         base = segments = frames = None
         if "base" in st and site_dep:
             out["base"] = base = {"action": "depends", "dependsOn": site_dep}

@@ -59,6 +59,13 @@ def layer_plan():
     return m
 
 
+def take_speech():
+    """The words of a take and their place in the cache. Only the pilot, which makes a whole ad, needs them."""
+    scripts_on_path()
+    import take_speech as m
+    return m
+
+
 def build():
     """The program that puts the ad together. Only the pilot, which makes a whole ad, needs it."""
     scripts_on_path()

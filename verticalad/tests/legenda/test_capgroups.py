@@ -13,6 +13,7 @@ import adlib
 import build
 import capgroups
 import capstyle
+import take_speech
 from test_broll_takes import _doc
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "captions" / "captions-v1.json"
@@ -108,9 +109,9 @@ def test_the_edit_takes_only_true_or_false(tmp_path):
 def run_words(tmp_path, monkeypatch, takes, **extra):
     ed = _load(tmp_path, takes, **extra)
     heard = "o servidor caiu e ninguém viu e".split()
-    monkeypatch.setattr(build, "extract_take_wav", lambda k, out, sr, cache: out)
+    monkeypatch.setattr(take_speech, "extract_take_wav", lambda k, out, sr, cache: out)
     monkeypatch.setattr(adlib, "read_wav", lambda p: (np.full(32000, .001, np.float32), 16000))
-    monkeypatch.setattr(build, "cached_transcription", lambda k, a, hot, lang, cache: [
+    monkeypatch.setattr(take_speech, "cached_transcription", lambda k, a, hot, lang, cache: [
         {"text": w, "start": .1 + i * .2, "end": .25 + i * .2} for i, w in enumerate(heard)])
     build.stage_words(ed, tmp_path)
     caps = json.loads((tmp_path / "captions.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))

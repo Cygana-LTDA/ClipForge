@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+import ad_timing
 import adlib
 import build
 import pagetext
@@ -169,7 +170,7 @@ def _timing(ed):
     t = {"fps": ed.fps, "frames": ed.total_frames, "intro": ed.intro,
          "takes": [{"id": k.id, "out": round(k.out, 4), "end": round(k.out_end, 4), "src": [k.start, round(k.end, 4)],
                     "zoom": k.zoom} for k in ed.takes]}
-    return build.add_picture_timing(ed, t)
+    return ad_timing.add_picture_timing(ed, t)
 
 
 @needs_node

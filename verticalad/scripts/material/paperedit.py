@@ -83,6 +83,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_files  # noqa: E402
 import adcolor  # noqa: E402
 import adlib  # noqa: E402
 import build  # noqa: E402
@@ -238,7 +239,7 @@ def _resolve_file(text: str, base: Path) -> set[Path]:
     q = Path(text)
     if q.is_absolute():
         return {q.resolve()}
-    return {(r / q).resolve() for r in (Path.cwd(), build.REPO, base)}
+    return {(r / q).resolve() for r in (Path.cwd(), ad_files.REPO, base)}
 
 
 @dataclass

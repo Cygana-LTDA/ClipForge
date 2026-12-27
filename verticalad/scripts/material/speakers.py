@@ -56,7 +56,7 @@ from build_cache import input_key
 
 SCHEMA = "clipforge.speaker-map"
 VERSION = 1
-WHISPER = "words-medium-novad-v2"     # build.WHISPER_TAG (a test compares them); importing build here is a cycle
+WHISPER = "words-medium-novad-v2"     # take_speech.WHISPER_TAG (a test compares them)
 # Lavalier presenter words sit around -17..-28 dB and the off-camera dictation around -32..-48 dB
 # in the Lote 30-11 and IRISAC raws. A quiet group whose centre is still above -30 dB is the
 # presenter's own softer words, not a second voice (Pixel IMG_0016 was split in half without this).

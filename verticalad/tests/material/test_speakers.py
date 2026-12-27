@@ -417,9 +417,9 @@ def test_a_presenter_reply_inside_the_chat_stays_the_presenters():
 
 
 def test_region_cache_transcribes_a_region_once(tmp_path, monkeypatch):
-    import build
     import numpy as np
-    assert speakers.WHISPER == build.WHISPER_TAG              # the same decoder settings as the takes' words
+    import take_speech
+    assert speakers.WHISPER == take_speech.WHISPER_TAG              # the same decoder settings as the takes' words
     raw = tmp_path / "raw.MOV"
     raw.write_bytes(b"not a video, only an identity")
     calls = []

@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import ad_files
 import adlib
 import build
 import media_cache
@@ -227,7 +228,7 @@ def test_caption_fix_reencodes_only_that_take(built, monkeypatch, capsys):
     edit, work = tmp / "edit.json", tmp / "build"
     assert "base: 5 blocos; reaproveitados: nenhum" in first
     assert "compose: 7 blocos; reaproveitados 0" in first
-    assert build.count_frames(tmp / "001.mp4") == TOTAL
+    assert ad_files.count_frames(tmp / "001.mp4") == TOTAL
 
     # the single pass of the same edit, in its own work folder, for quality and sync
     single = cli(monkeypatch, capsys, edit, tmp / "single", tmp / "single.mp4")
@@ -282,7 +283,7 @@ def test_cut_that_shifts_later_frames(built, monkeypatch, capsys):
     log = cli(monkeypatch, capsys, edit, work, tmp / "002.mp4", "--blocks")
     assert "recodificados: R1 " in log                       # base: only the shortened plate
     assert "reaproveitados 5: abertura, R2, R3.1, R3.2, tela final; recodificados 1: R1 " in log
-    assert build.count_frames(tmp / "002.mp4") == TOTAL - 6
+    assert ad_files.count_frames(tmp / "002.mp4") == TOTAL - 6
     build.check_timeline(tmp / "002.mp4", TOTAL - 6)
     a, b = decode(tmp / "001.mp4"), decode(tmp / "002.mp4")
     assert np.array_equal(a[36:], b[30:])                    # R2 onwards, shifted by 6 frames
@@ -325,7 +326,7 @@ def test_failure_mid_encode_keeps_previous_outputs(built, monkeypatch, capsys):
     log = cli(monkeypatch, capsys, edit, work, out, "--blocks", "--overwrite")
     # the block finished before the failure was published and is reused now
     assert "reaproveitados 4:" in log and "recodificados 3:" in log
-    assert build.count_frames(out) == TOTAL
+    assert ad_files.count_frames(out) == TOTAL
 
 
 def test_base_rebuild_touches_only_the_changed_plate(built_base, monkeypatch, capsys):

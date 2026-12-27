@@ -20,6 +20,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_files
 import adcolor
 import adlib
 import build
@@ -87,7 +88,7 @@ def sample_pair(ed: adlib.Edit, take: adlib.Take, at: float, tonemap: bool) -> n
              f"[raw_right]{after},{thumbnail}[right];[left][right]hstack[out]")
     result = subprocess.run(
         ["ffmpeg", "-v", "error", "-nostdin", "-filter_complex_threads", "2",
-         "-ss", f"{at:.6f}", "-i", build.take_picture(take), "-filter_complex", adcolor.ready(graph),
+         "-ss", f"{at:.6f}", "-i", ad_files.take_picture(take), "-filter_complex", adcolor.ready(graph),
          "-map", "[out]", "-frames:v", "1", "-threads:v", "1", "-f", "rawvideo", "-"],
         capture_output=True,
     )
@@ -110,7 +111,7 @@ def write_preview(ed: adlib.Edit, takes: list[adlib.Take], review: Path, refs: d
     rows, measurements = [], []
     is_hdr = {}
     for take in takes:
-        source = build.take_picture(take)
+        source = ad_files.take_picture(take)
         if take.video_tonemap == "auto" and source not in is_hdr:
             is_hdr[source] = adlib.is_hdr(source)
         tonemap = layer_plan.wants_tonemap(take.video_tonemap, is_hdr.get(source, False))

@@ -13,6 +13,7 @@ import adlib
 import bgvoice
 import build
 import review
+import take_speech
 from test_voice_background import _wav
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not on PATH")
@@ -49,9 +50,9 @@ def _load(tmp_path, captions=None):
 def _words_stage(tmp_path, monkeypatch, captions=None):
     tmp_path.mkdir(exist_ok=True)
     ed = _load(tmp_path, captions)
-    monkeypatch.setattr(build, "extract_take_wav", lambda k, out, sr, cache: out)
+    monkeypatch.setattr(take_speech, "extract_take_wav", lambda k, out, sr, cache: out)
     monkeypatch.setattr(adlib, "read_wav", lambda p: (_audio(), SR))
-    monkeypatch.setattr(build, "cached_transcription", lambda k, a, hot, lang, cache: [
+    monkeypatch.setattr(take_speech, "cached_transcription", lambda k, a, hot, lang, cache: [
         {"text": " " + w, "start": s, "end": e} for w, s, e, _ in SPOKEN])
     build.stage_words(ed, tmp_path)
     return ed, (tmp_path / "captions.js").read_bytes(), (tmp_path / "timing.js").read_bytes()

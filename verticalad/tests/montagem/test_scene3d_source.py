@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import ad_files
 import adlib
 import build
 import media_cache
@@ -180,7 +181,7 @@ def test_build_renders_the_scene_once_and_keeps_an_unchanged_video(tmp_path, mon
     s = ed.sources["SALA"]
     assert [d["frames"] for d in done] == [60] and done[0]["rendered"] == ["R1"]
     assert calls[0][calls[0].index("--words") + 1] == str(words)
-    assert build.count_frames(s.path) == 60
+    assert ad_files.count_frames(s.path) == 60
     side = json.loads(s.path.with_suffix(".render.json").read_text(encoding="utf-8"))
     assert side["source"] == "SALA" and side["sha256"] == done[0]["sha256"]
     stamp = s.path.stat().st_mtime_ns
@@ -340,7 +341,7 @@ def test_the_room_reaches_the_last_frame_any_hook_shows(tmp_path, monkeypatch):
     assert calls[0][calls[0].index("--edit") + 1] == str(ed.path)                 # timed by the main edit
     hook = adlib.load_edit(ed.path, hook="sala")
     assert hook.sources["SALA"].path == ed.sources["SALA"].path                    # one video for every version
-    assert build.count_frames(ed.sources["SALA"].path) == 75
+    assert ad_files.count_frames(ed.sources["SALA"].path) == 75
     # a room only a hook shows is still rendered
     only_hook = [dict(HOOK_TAKES[0], picture=None), *HOOK_TAKES[1:]]
     only_hook[0].pop("picture")

@@ -90,6 +90,8 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_files
+import ad_timing
 import adcolor
 import adlib
 import capgroups
@@ -99,16 +101,15 @@ import scene_light
 import scene_mask
 import scene_move
 import scheduler
-from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool_stamp,
-                         tree_content, workspace_lock, write_json)
 import sfx as sfxlib
 import sfxfile
+import take_speech
+from build_cache import StageReceipt, content_hash, file_stamp, input_key, tool_stamp, tree_content, workspace_lock, write_json
 from layer_plan import LayerPlan, invented_layers, layer_plans, normalize_filters, normalized_size, take_contact_shadows, wants_tonemap
-from render_lock import LONG, SHORT, BuildTurns, render_turn
+from render_lock import BuildTurns, LONG, SHORT, render_turn
 
 STAGES = ["words", "overlay", "base", "audio", "frames", "compose"]
 RENDER_STAGES = {"base", "frames", "compose"}
-REPO = adlib.MODULE_DIR.parent
 
 # Mix defaults shared by stage_audio and the stems manifest (music.py remixes with the same values).
 # musicDb -11 puts the ducked music ~19-21 dB under the voice (measured on the approved voices with
@@ -134,7 +135,7 @@ def mix_settings(d: dict) -> dict:
 def old_delivery(ed: adlib.Edit, p: str) -> Path | None:
     """The file a relative `output` / `cover.output` names from the repository root, where these paths
     started until 2026-12-24, when it exists and is not the file the path names today."""
-    old = REPO / p
+    old = ad_files.REPO / p
     if Path(p).is_absolute() or not old.is_file() or old.resolve() == ed.rel(p).resolve():
         return None
     return old
@@ -169,136 +170,11 @@ def loudness(path: Path) -> float:
     return float(m[-1])
 
 
-# ------------------------------------------------------------------ words / captions
-
-def valid_cached_words(words) -> bool:
-    return isinstance(words, list) and all(
-        isinstance(word, dict) and isinstance(word.get("text"), str) and all(
-            type(word.get(f)) in (int, float) and math.isfinite(word[f]) for f in ("start", "end")
-        ) and 0 <= word["start"] <= word["end"]
-        for word in words
-    )
-
-
-# Tag of the Whisper model and decoding options of adlib.transcribe. Bump it when either changes:
-# it is the only part of the words keys that names them.
-WHISPER_TAG = "words-medium-novad-v2"
-# Shared-cache key generation (media_cache); bump to orphan every shared entry of one kind.
-SHARED_KEY = "shared-v1"
-
-
-class WordsNotCached(RuntimeError):
-    """The words stage ran cache-only (build.py --no-whisper, preview.py) and these voice takes
-    have no cached Whisper words."""
-
-    def __init__(self, takes: list[str]):
-        self.takes = list(takes)
-        super().__init__(f"tomadas sem palavras em cache: {', '.join(self.takes)}")
-
-
-_whisper_forbidden = False
-# build.py --redo-words: take ids whose cached words are ignored, and the entries already redone in this run (a hook
-# shares the take of the main version: it is transcribed once).
-_redo_takes: frozenset[str] = frozenset()
-_redone: set[str] = set()
-
-
-def take_interval(k: adlib.Take) -> tuple[str, str]:
-    return f"{k.start:.4f}", f"{k.end - k.start:.4f}"
-
-
-def legacy_words_path(k: adlib.Take, hot: str, lang: str, cache: Path) -> Path:
-    """Per-folder entry of builds before the shared cache (key: source path/inode stamp). Only read:
-    a hit is promoted to the shared cache so existing workspaces never transcribe again."""
-    key = input_key(WHISPER_TAG, take_audio_key(k), tool_stamp("ffmpeg"), hot, lang)
-    return cache / f"words-{key}.json"
-
-
-def shared_words(k: adlib.Take, hot: str, lang: str) -> tuple[Path, dict]:
-    """(entry path, metadata) of a take's words in the shared cache. The key is the source CONTENT,
-    the take interval, the FFmpeg that extracts the 16 kHz audio and the Whisper settings."""
-    cid = media_cache.source_id(take_source(k))
-    start, duration = take_interval(k)
-    key = input_key(WHISPER_TAG, SHARED_KEY, cid, start, duration, tool_stamp("ffmpeg"), hot, lang)
-    meta = {"version": media_cache.WORDS_VERSION, "source": cid, "start": start, "duration": duration,
-            "hotwords": hot, "language": lang, "model": WHISPER_TAG}
-    return media_cache.entry("words", cid, key, ".json"), meta
-
-
-def entry_problem(path: Path, meta: dict) -> str | None:
-    """Why an existing words entry cannot be used, or None (also when there is no file). An entry like this is
-    transcribed again and replaced: publish() keeps the first file, so it used to be transcribed in every build
-    (unreadable) or to stop every build at the same take (no words)."""
-    if not path.exists():
-        return None
-    words = media_cache.read_words_entry(path)
-    if not valid_cached_words(words):
-        return "entrada do cache ilegível"
-    if not words:
-        return "entrada do cache sem palavras"
-    doc = json.loads(path.read_text(encoding="utf-8"))
-    if isinstance(doc, dict) and any(doc[field] != value for field, value in meta.items() if field in doc):
-        return "entrada do cache de outro trecho"
-    return None
-
-
-def must_redo(k: adlib.Take, entry: Path) -> bool:
-    return k.id in _redo_takes and entry.name not in _redone
-
-
-def words_reason(k: adlib.Take, entry: Path, meta: dict) -> str:
-    """Why the take goes to Whisper, for the reuse summary and --plan."""
-    if must_redo(k, entry):
-        return "pedido em --redo-words"
-    return entry_problem(entry, meta) or media_cache.words_miss_reason(meta["source"], meta["start"], meta["duration"])
-
-
-def lookup_words(k: adlib.Take, hot: str, lang: str, cache: Path, promote: bool = True) -> tuple[list | None, str | None]:
-    """(words, "shared" | "legacy") from the caches without transcribing, or (None, None).
-    `promote=False` only looks: missing_words() runs before the stage, and promoting there made
-    the stage itself report legacy folder entries as "shared" (seen on the real Pixel cache)."""
-    shared, meta = shared_words(k, hot, lang)
-    if must_redo(k, shared):
-        return None, None
-    problem = entry_problem(shared, meta)
-    words = None if problem else media_cache.read_words_entry(shared)
-    if words:
-        return words, "shared"
-    words = media_cache.read_words_entry(legacy_words_path(k, hot, lang, cache))
-    if words and valid_cached_words(words):
-        if promote:
-            (media_cache.replace_entry_json if problem else media_cache.write_entry_json)(shared, {**meta, "words": words})
-        return words, "legacy"
-    return None, None
-
-
-def synthetic_words(k: adlib.Take, hot: str, lang: str) -> bool:
-    """The take's cached words were written evenly spaced from the text by the Cenário 3D pilot
-    (`synthetic: true` in the shared entry), not heard by Whisper: good for a draft of a room before
-    the recording exists, never a temporal authority (docs/index.html#contratos)."""
-    entry, meta = shared_words(k, hot, lang)
-    if must_redo(k, entry) or entry_problem(entry, meta):
-        return False                       # about to be replaced by what Whisper hears
-    try:
-        doc = json.loads(entry.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return isinstance(doc, dict) and doc.get("synthetic") is True
-
-
-def words_file_synthetic(work: Path) -> bool:
-    try:
-        doc = json.loads((work / "words.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return isinstance(doc, dict) and doc.get("synthetic") is True
-
-
 def synthetic_refusal(ed: adlib.Edit, work: Path, stages: list[str], allowed: bool) -> str | None:
     """Why these stages must not run over synthetic words, or None. A room at N7 (the delivery profile)
     is refused always: its events would follow times nobody said. A finished MP4 needs
     --allow-synthetic-words, which only a draft has a reason to pass."""
-    if not words_file_synthetic(work):
+    if not take_speech.words_file_synthetic(work):
         return None
     rooms = [sid for sid, s in ed.sources.items() if s.kind == "scene3d" and s.scene3d["profile"] == "N7" and scene3d_uses(ed, sid)]
     if rooms and RENDER_STAGES.intersection(stages):
@@ -310,103 +186,6 @@ def synthetic_refusal(ed: adlib.Edit, work: Path, stages: list[str], allowed: bo
     return None
 
 
-def has_sound(k: adlib.Take, wav: Path, synthetic: bool = False) -> bool:
-    """False for a silent voice take over synthetic words (a draft before the recording). Any other
-    silent voice take stops here with its reason: further on it was «could not measure loudness» or
-    a loudnorm error about measured_I=-inf that named no take."""
-    peak = adlib.peak_db(adlib.read_wav(wav)[0])
-    if peak >= adlib.SILENT_PEAK_DB:
-        return True
-    if synthetic:
-        return False
-    raise RuntimeError(f"o take {k.id} não tem som: pico de {peak:.0f} dB entre {k.start:.2f} e {k.end:.2f} s de "
-                       f"{Path(take_source(k)).name} (o mínimo é {adlib.SILENT_PEAK_DB:.0f} dB). Confira o áudio da gravação; "
-                       'se ninguém fala no trecho, use "audio": "mute" ou "ambient"')
-
-
-def missing_words(ed: adlib.Edit, cache: Path) -> list[str]:
-    """Voice takes of the edit whose Whisper words are in no cache (shared or this folder's)."""
-    d = ed.data
-    hot, lang = d.get("hotwords", ""), d.get("language", "pt")
-    return [k.id for k in ed.takes if k.audio == "voice" and lookup_words(k, hot, lang, cache, promote=False)[0] is None]
-
-
-def cached_transcription(k: adlib.Take, a, hot: str, lang: str, cache: Path | None) -> list[dict]:
-    """Whisper words of one take, cached in the shared cache (media_cache; key: source content,
-    take times, hotwords, language, model). Re-running `words` after editing only the take text,
-    building a hook or a sibling edit of the same raws in another work folder does not transcribe
-    again. Entries of the old per-folder <cache>/words-*.json still hit and are promoted."""
-    if cache is None:
-        media_cache.note(k.id, "words", "processed", "sem cache")
-        return adlib.transcribe(a, hot, lang)
-    words, status = lookup_words(k, hot, lang, cache)
-    if words is not None:
-        adlib.log(f"take {k.id}: Whisper do cache {'compartilhado' if status == 'shared' else 'da pasta (promovido ao compartilhado)'}")
-        media_cache.note(k.id, "words", status)
-        return words
-    if _whisper_forbidden:
-        raise WordsNotCached([k.id])
-    shared, meta = shared_words(k, hot, lang)
-    reason = words_reason(k, shared, meta)
-    wrong = must_redo(k, shared) or entry_problem(shared, meta) is not None
-    ww = adlib.transcribe(a, hot, lang)
-    if ww:                                 # «nobody speaks» is an error of the stage, never something to remember
-        (media_cache.replace_entry_json if wrong else media_cache.write_entry_json)(shared, {**meta, "words": ww})
-        _redone.add(shared.name)
-    media_cache.note(k.id, "words", "processed", reason)
-    return ww
-
-
-def take_audio_key(k: adlib.Take) -> list:
-    # Path/inode identity: keys of the per-folder legacy entries and of the audio stage receipt.
-    # Keep it unchanged, or existing receipts and legacy entries stop matching.
-    return [file_stamp(Path(take_source(k))), f"{k.start:.4f}", f"{k.end - k.start:.4f}"]
-
-
-def take_pcm_paths(k: adlib.Take, sr: int, cache: Path) -> tuple[Path, Path]:
-    """(shared entry, legacy per-folder entry) of a take's audio at `sr` Hz."""
-    cid = media_cache.source_id(take_source(k))
-    start, duration = take_interval(k)
-    shared = media_cache.entry("pcm", cid, input_key("take-pcm-v1", SHARED_KEY, cid, start, duration, sr, tool_stamp("ffmpeg")), ".wav")
-    return shared, cache / f"pcm-{input_key('take-pcm-v1', take_audio_key(k), sr, tool_stamp('ffmpeg'))}.wav"
-
-
-def cached_take_pcm(k: adlib.Take, sr: int, cache: Path) -> tuple[Path | None, str | None]:
-    """(file, "shared" | "legacy") of a take's cached audio at `sr` Hz without extracting or
-    promoting it, or (None, None)."""
-    shared, legacy = take_pcm_paths(k, sr, cache)
-    if media_cache.has_file(shared):
-        return shared, "shared"
-    if file_stamp(legacy) is not None:
-        return legacy, "legacy"
-    return None, None
-
-
-def extract_take_wav(k: adlib.Take, out: Path, sr: int, cache: Path | None) -> Path:
-    if cache is None:
-        out.unlink(missing_ok=True)      # may still be a hard link to a cache entry: never write through it
-        media_cache.note(k.id, f"pcm{sr}", "processed", "sem cache")
-        return adlib.extract_wav(take_source(k), out, k.start, k.end - k.start, sr=sr)
-    shared, legacy = take_pcm_paths(k, sr, cache)
-    if media_cache.has_file(shared):
-        adlib.log(f"take {k.id}: áudio {sr} Hz do cache compartilhado")
-        media_cache.note(k.id, f"pcm{sr}", "shared")
-    elif file_stamp(legacy) is not None:
-        media_cache.adopt(legacy, shared)
-        adlib.log(f"take {k.id}: áudio {sr} Hz do cache da pasta (promovido ao compartilhado)")
-        media_cache.note(k.id, f"pcm{sr}", "legacy")
-    else:
-        tmp = media_cache.temp_for(shared)
-        try:
-            adlib.extract_wav(take_source(k), tmp, k.start, k.end - k.start, sr=sr)
-            media_cache.publish(tmp, shared)
-        finally:
-            tmp.unlink(missing_ok=True)
-        media_cache.note(k.id, f"pcm{sr}", "processed")
-    _link_or_copy(shared, out)
-    return out
-
-
 def stage_words(ed: adlib.Edit, work: Path, cache: Path | None = None, cache_only: bool = False):
     """Words stage with the reuse summary. cache_only: never load Whisper; fail with WordsNotCached
     (listing every voice take without cached words) before writing anything."""
@@ -414,15 +193,15 @@ def stage_words(ed: adlib.Edit, work: Path, cache: Path | None = None, cache_onl
     if cache_only:
         if cache is None:
             raise ValueError("cache_only needs the cache")
-        missing = missing_words(ed, cache)
+        missing = take_speech.missing_words(ed, cache)
         if missing:
-            raise WordsNotCached(missing)
-    forbidden, _whisper_forbidden = _whisper_forbidden, cache_only
+            raise take_speech.WordsNotCached(missing)
+    forbidden, take_speech.whisper_forbidden = take_speech.whisper_forbidden, cache_only
     try:
         with media_cache.reuse_scope(work, "words", adlib.log):
             _words_stage(ed, work, cache)
     finally:
-        _whisper_forbidden = forbidden
+        take_speech.whisper_forbidden = forbidden
 
 
 def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_wav=None, take_words=None):
@@ -443,15 +222,15 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_
             all_words[k.id] = []
             adlib.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  sem fala ({k.audio})")
             continue
-        wav = take_wav(k) if take_wav else extract_take_wav(k, work / f"take_{k.id}16k.wav", adlib.SR, cache)
-        fake = cache is not None and synthetic_words(k, hot, d.get("language", "pt"))
+        wav = take_wav(k) if take_wav else take_speech.extract_take_wav(k, work / f"take_{k.id}16k.wav", adlib.SR, cache)
+        fake = cache is not None and take_speech.synthetic_words(k, hot, d.get("language", "pt"))
         synthetic = synthetic or fake
-        has_sound(k, wav, fake)                # before Whisper: a silent take ends as «no speech recognized»
+        take_speech.has_sound(k, wav, fake)                # before Whisper: a silent take ends as «no speech recognized»
         a, sr = adlib.read_wav(wav)
-        ww = take_words(k, a) if take_words else cached_transcription(k, a, hot, d.get("language", "pt"), cache)
+        ww = take_words(k, a) if take_words else take_speech.cached_transcription(k, a, hot, d.get("language", "pt"), cache)
         if not ww:
             raise RuntimeError(f"take {k.id}: o Whisper não ouviu fala entre {k.start:.2f} e {k.end:.2f} s de "
-                               f"{Path(take_source(k)).name}. Confira start e end; se ninguém fala no trecho, use "
+                               f"{Path(ad_files.take_source(k)).name}. Confira start e end; se ninguém fala no trecho, use "
                                '"audio": "mute" ou "ambient"')
         tokens = adlib.parse_marked_text(k.text) if k.text else [{"text": w["text"], "kw": False, "group": None} for w in ww]
         extra_kw = {adlib.norm(x) for x in next(t for t in d["takes"] if t["id"] == k.id).get("keywords", [])}
@@ -480,7 +259,7 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_
         if k.text and not fake and words_disagree(ww, tokens):
             adlib.log(f"! take {k.id}: menos da metade das palavras ouvidas está no text («{k.text}»), e os tempos da legenda "
                       f"saem errados. Confira start, end e text; se estiverem certos, refaça a transcrição guardada:\n  "
-                      + redo_command(ed, work, [k.id]))
+                      + take_speech.redo_command(ed, work, [k.id]))
 
     # caption groups: '|' breaks in the take text win; otherwise greedy <= maxWords, breaking at
     # punctuation. Groups never cross a sentence end or a take boundary.
@@ -510,8 +289,8 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_
     if ed.variant != "ad" or ed.end_card_mode != "card" or ed.hook:
         # additive keys, only when they differ from the approved ad (timing.js of ads is unchanged)
         timing.update({"variant": ed.variant, "endCardMode": ed.end_card_mode, "hook": (ed.hook or {}).get("id")})
-    timing.update(layout_keys(ed))
-    add_picture_timing(ed, timing)
+    timing.update(ad_timing.layout_keys(ed))
+    ad_timing.add_picture_timing(ed, timing)
     # `synthetic` is additive and only there when true: every reader looks takes up by id
     words_doc = {**timing["words"], "synthetic": True} if synthetic else timing["words"]
     if synthetic:
@@ -610,77 +389,6 @@ def caption_words(words: list[dict]) -> list[dict]:
         elif shown and re.search(r"[.!?]$", w["text"]):
             shown[-1] = {**shown[-1], "close": True}
     return shown
-
-
-# Destinations whose covered zones the template's historical layout breaks: the intro title at
-# y 228 (top band 269-288), the brand flash at x 40 (side margins 65/120) and the end card (500 px
-# button + ring and a one-line sub-line past x 780, under TikTok's buttons). See references/style.md.
-SAFE_LAYOUT_DESTINATIONS = {"meta-ads", "tiktok", "shorts"}
-
-
-def layout_keys(ed: adlib.Edit) -> dict:
-    """timing.js keys for the template layout. `safeLayout` (engine.js adds body.safe-layout and the
-    overlay.html rules move title, brand flash and end card inside x 120-780 x y 288-1248) only when
-    the edit DECLARES `destinations` with Meta ads, TikTok or Shorts. Edits without the field (every
-    video approved before 2026-12-02) keep the historical layout and render byte-identically, even
-    though review.py checks them against the four default destinations."""
-    declared = ed.data.get("destinations")
-    if declared and SAFE_LAYOUT_DESTINATIONS & set(declared):
-        return {"safeLayout": True}
-    return {}
-
-
-def take_picture_timing(k: adlib.Take) -> dict:
-    """TIMING.takes[i].picture: where the take's IMAGE comes from, exactly as build_plates cuts it.
-    {"source", "start"} for every take (its own source and start when it has no takes[].picture),
-    plus "freeze": true or "end" + "speed" {"from", "to"} (from == to: constant speed). The values
-    are the edit's own floats, unrounded, so engine.js srcTime(t) lands on the plate's frame times."""
-    pic = {"source": k.video_source, "start": k.video_start}
-    if k.video_freeze:
-        pic["freeze"] = True
-    ramp = k.video_ramp
-    if ramp:
-        pic["end"] = ramp["end"]
-        pic["speed"] = {"from": ramp["from"], "to": ramp["to"]}
-    return pic
-
-
-def add_picture_timing(ed: adlib.Edit, timing: dict) -> dict:
-    """Source time of every output frame for the overlay (2026-12-09, Shiva Switch part 2: the boot
-    stopwatch rebuilt the output -> raw mapping by hand and interpolated straight over a curved
-    ramp). Adds TIMING.lead (the intro frames shown by the first plate, seconds) and
-    TIMING.takes[i].picture (take_picture_timing); engine.js srcTime(t) reads them."""
-    timing["lead"] = int(round(ed.lead * ed.fps)) / ed.fps
-    by_id = {k.id: k for k in ed.takes}
-    for t in timing["takes"]:
-        t["picture"] = take_picture_timing(by_id[t["id"]])
-    return timing
-
-
-def refresh_picture_timing(ed: adlib.Edit, path: Path) -> None:
-    """Rewrite the overlay's timing.js only when its picture keys no longer match the edit: a
-    changed picture.speed or picture.start needs no words stage (it moves no word), but --stages
-    overlay must still hand the new curve to the page. Untouched files keep their bytes, and so
-    does a timing.js written before these keys existed (no "lead"): the words stage adds them."""
-    try:
-        timing = json.loads(path.read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))
-    except (ValueError, IndexError):
-        return
-    if not isinstance(timing, dict) or "lead" not in timing:
-        return
-    if [t.get("id") for t in timing.get("takes", [])] != [k.id for k in ed.takes]:
-        return                      # stale takes: preview/build regenerate the words stage first
-    before = json.dumps(timing, sort_keys=True)
-    add_picture_timing(ed, timing)
-    if json.dumps(timing, sort_keys=True) != before:
-        adlib.write_js(path, "TIMING", timing)
-
-
-def load_timing(ed: adlib.Edit, work: Path):
-    t = json.loads((work / "timing.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))
-    for k in ed.takes:
-        k.words = [{"text": w[0], "start": w[1], "end": w[2]} for w in t["words"][k.id]]
-    return t
 
 
 # ------------------------------------------------------------------ overlay folder
@@ -845,21 +553,6 @@ def site_spec(ed: adlib.Edit, sid: str) -> dict:
     return {**s.site, "out": s.path.name, "duration": duration, "fps": ed.fps, "overwrite": True}
 
 
-def adopt_old_video(video: Path, *beside: str) -> None:
-    """A site or room video is looked for only under media_cache.root() (its path is also where the
-    build writes it), but it may still be in the old cache folder of a checkout. Link it, and the files
-    `beside` it (suffixes that replace .mp4), into the current root, so a site is not recorded again
-    from a page that may have changed since. The old folder is never written: every writer of these
-    files renames a new file over the link."""
-    if media_cache.has_file(video):
-        return
-    names = [video.name, *(video.stem + x for x in beside)]
-    old = [media_cache.lookup(Path(video.parent.name) / n) for n in names]
-    if all(media_cache.has_file(p) for p in old):
-        for p, n in zip(reversed(old), reversed(names)):       # the video last: it is what marks the entry
-            media_cache.adopt(p, video.with_name(n))
-
-
 def ensure_sites(ed: adlib.Edit) -> None:
     """sources.<id>.kind "site": records every site the takes show with renderer/site.cjs into the
     shared media cache (adlib.site_video_path), before the stages that read it (base cuts the plate
@@ -874,7 +567,7 @@ def ensure_sites(ed: adlib.Edit) -> None:
         if not adlib.renderer_ready(renderer):
             raise RuntimeError(f"sources.{sid}: {adlib.renderer_missing(renderer)}")
         s.path.parent.mkdir(parents=True, exist_ok=True)
-        adopt_old_video(s.path, ".scroll.json")
+        ad_files.adopt_old_video(s.path, ".scroll.json")
         spec_file = s.path.with_suffix(".spec.json")
         tmp = spec_file.with_name(f"{spec_file.name}.{os.getpid()}.tmp")
         tmp.write_text(json.dumps(site_spec(ed, sid), ensure_ascii=False, indent=1), encoding="utf-8")
@@ -962,8 +655,8 @@ def scene3d_uses(ed: adlib.Edit, sid: str) -> bool:
 def _scene3d_lib():
     """The Cenário 3D's pure-Python validator (repository root `scene3d/`), imported only when an edit
     has a scene3d source: edits without one never load it."""
-    if str(REPO) not in sys.path:
-        sys.path.insert(0, str(REPO))
+    if str(ad_files.REPO) not in sys.path:
+        sys.path.insert(0, str(ad_files.REPO))
     from scene3d.validate.document import validate_file
     from scene3d.validate.edit import load_edit as load_scene_edit
     return validate_file, load_scene_edit
@@ -1106,7 +799,7 @@ def _run_scene3d(cmd: list[str], env: dict) -> None:
     encoding with replacement before logging: when the build's stdout is a pipe on Windows it is cp1252,
     and one character it cannot encode (an arrow, a U+FFFD) would otherwise abort the build mid-render."""
     env = {**env, "PYTHONIOENCODING": "utf-8"}
-    proc = subprocess.Popen(cmd, cwd=str(REPO), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    proc = subprocess.Popen(cmd, cwd=str(ad_files.REPO), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace")
     out_enc = getattr(sys.stdout, "encoding", None) or "utf-8"
     tail: list[str] = []
@@ -1157,7 +850,7 @@ def ensure_scene3d(ed: adlib.Edit, words: Path | None) -> list[dict]:
                 _scene3d_auto_mattes(v, sid, scene)
         cmd = scene3d_command(ed, sid, end, words if words is not None and words.is_file() else None)
         adlib.log(f"source {sid}: cena {s.scene3d['document'].name}, perfil {s.scene3d['profile']}, quadros 0-{end}")
-        adopt_old_video(s.path)
+        ad_files.adopt_old_video(s.path)
         env = dict(os.environ)
         if media_cache.root() != media_cache.DEFAULT_DIR:
             # only an explicit folder is passed on: naming the default one would turn off the old cache
@@ -1180,7 +873,7 @@ def ensure_scene3d(ed: adlib.Edit, words: Path | None) -> list[dict]:
         digest = hashlib.sha256(mp4.read_bytes()).hexdigest()
         if digest != manifest.get("sha256"):
             raise RuntimeError(f"sources.{sid}: {mp4} does not match the SHA-256 of its manifest")
-        frames = count_frames(mp4)
+        frames = ad_files.count_frames(mp4)
         if frames != end:
             raise RuntimeError(f"sources.{sid}: {mp4} has {frames} frames, expected {end}")
         current = hashlib.sha256(s.path.read_bytes()).hexdigest() if s.path.is_file() else None
@@ -1296,7 +989,7 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
         adlib.log(f"! scenes.shape.text {text:g}: confira os textos na prévia; a esteira, o fluxograma e o que tem altura fixa não crescem com a letra")
     for f in ("timing.js", "captions.js"):
         shutil.copy2(work / f, ov / f)
-    refresh_picture_timing(ed, ov / "timing.js")
+    ad_timing.refresh_picture_timing(ed, ov / "timing.js")
     import capstyle
     if capstyle.hidden_takes(ed):
         # takes[].caption.hide: the hidden takes' groups leave overlay/captions.js (the words stage's
@@ -1341,25 +1034,6 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
         for line in safearea.fit_overlay_captions(ed, work):
             adlib.log(line)
     adlib.log(f"overlay folder ready: {ov}")
-
-
-# ------------------------------------------------------------------ base plate
-
-def take_source(k: adlib.Take) -> str:
-    """Raw file of a take (v1: the single `source`; v2: sources[takes[].source].file)."""
-    if k.source_path is None:
-        raise ValueError(f"take {k.id}: edit.json has no source for it (v1 needs `source`)")
-    return str(k.source_path)
-
-
-def take_picture(k: adlib.Take) -> str:
-    """Raw file the take's IMAGE is cut from: takes[].picture.source when the take is a cutaway,
-    else the take's own source. Audio, words and captions always come from take_source()."""
-    if k.picture:
-        if k.video_path is None:
-            raise ValueError(f"take {k.id}: picture source {k.picture['source']} has no file")
-        return str(k.video_path)
-    return take_source(k)
 
 
 FREEZE_LOOP = "loop=loop=-1:size=1:start=0"
@@ -1546,17 +1220,6 @@ def check_v2_sources(ed: adlib.Edit) -> dict:
     return probes
 
 
-def _link_or_copy(src: Path, dst: Path) -> None:
-    if dst.exists():
-        if src.samefile(dst):
-            return
-        dst.unlink()
-    try:
-        os.link(src, dst)
-    except OSError:
-        shutil.copy2(src, dst)
-
-
 RAMP_FPS = 240   # motion-interpolated frames per second a slow-motion ramp picks from
 # Cache version of ramp plates (plate key). v1 plates were assembled with the concat demuxer
 # (`duration 1/fps`, then fps=): the PNGs entered at 25 fps and fps= patched them back, repeating
@@ -1682,7 +1345,7 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
         seq = tmp_dir / "seq"
         seq.mkdir()
         for n, i in enumerate(picks):
-            _link_or_copy(hi[i], seq / f"s{n:05d}.png")
+            ad_files.link_or_copy(hi[i], seq / f"s{n:05d}.png")
         adlib.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(ed.fps), "-start_number", "0",
                    "-i", str(seq / "s%05d.png"), "-frames:v", str(frames),
                    *(["-vf", f"format=yuv420p,{post_vf}"] if post_vf else []), "-an", "-c:v", "libx264",
@@ -1761,8 +1424,8 @@ def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageRecei
     lead_frames = int(round(ed.lead * ed.fps))
     key = input_key("base-blocks-v1" if blocks else "base-v1", tool_stamp("ffmpeg"), ed.version, ed.fps, ed.intro_frames, lead_frames,
                     ed.end_frames, ed.total_frames, colour_key(ed),
-                    [[k.id, file_stamp(Path(take_source(k))), k.start, k.frames, k.frame, k.zoom, k.tonemap]
-                     + ([k.picture, file_stamp(Path(take_picture(k)))] if k.picture else [])
+                    [[k.id, file_stamp(Path(ad_files.take_source(k))), k.start, k.frames, k.frame, k.zoom, k.tonemap]
+                     + ([k.picture, file_stamp(Path(ad_files.take_picture(k)))] if k.picture else [])
                      # only when present, so the base key of edits without redact is unchanged
                      + ([{"redact": k.redact, "fill": redact_fill_color(ed)}] if k.redact else [])
                      + ([{"layers": k.layers, "files": layer_stamps(ed, k)}] if k.layers else [])
@@ -1826,7 +1489,7 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
         filt.append(f"[{n + 1}]format=yuv420p,setsar=1,trim=end_frame={ed.end_frames}[s{n + 1}]")
     segs = n + 2 if ed.end_frames else n + 1      # endCard "none": the last take is the last frame
     filt.append("".join(f"[s{i}]" for i in range(segs)) + f"concat=n={segs}:v=1:a=0,fps={ed.fps}[v]")
-    target = _temp_sibling(output) if receipt else output
+    target = ad_files.temp_sibling(output) if receipt else output
     try:
         adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "[v]",
                    "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(target)])
@@ -1876,7 +1539,7 @@ def build_plates(ed: adlib.Edit, work: Path, cache: Path | None, outs: dict[int,
             finally:
                 tmp.unlink(missing_ok=True)
             media_cache.note(k.id, "plate", "processed", reason)
-        _link_or_copy(cached, out)
+        ad_files.link_or_copy(cached, out)
 
 
 def plate_paths(src: str, key_args: list, cache: Path) -> tuple[str, Path, Path]:
@@ -1884,7 +1547,7 @@ def plate_paths(src: str, key_args: list, cache: Path) -> tuple[str, Path, Path]
     CONTENT instead of its path, and the path itself masked in the arguments, so a copied or renamed
     raw hits; every other argument stays in the key."""
     cid = media_cache.source_id(src)
-    cached = media_cache.entry("plates", cid, input_key("plate-v2", SHARED_KEY, tool_stamp("ffmpeg"), cid,
+    cached = media_cache.entry("plates", cid, input_key("plate-v2", ad_files.SHARED_KEY, tool_stamp("ffmpeg"), cid,
                                                         ["<source>" if a == src else a for a in key_args]), ".mp4")
     legacy = cache / f"plate-{input_key('plate-v2', tool_stamp('ffmpeg'), file_stamp(Path(src)), key_args)}.mp4"
     return cid, cached, legacy
@@ -1906,13 +1569,13 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
         if k.video_source in probes:
             return probes[k.video_source]["hdr"]
         if k.video_source not in hdr_cache:
-            hdr_cache[k.video_source] = adlib.is_hdr(take_picture(k))
+            hdr_cache[k.video_source] = adlib.is_hdr(ad_files.take_picture(k))
         return hdr_cache[k.video_source]
 
     for i, k in enumerate(ed.takes):
         if i not in indexes:
             continue
-        src = take_picture(k)
+        src = ad_files.take_picture(k)
         lf = lead_frames if i == 0 else 0
         ramp = k.video_ramp
         tonemap = wants_tonemap(k.video_tonemap, lambda: hdr_of(k))
@@ -2033,7 +1696,7 @@ def audio_inputs(ed: adlib.Edit, work: Path, cache: Path | None):
         music_inputs = [file_stamp(track["path"]), music_filter(ed, m, track)[0]] if track else None
         sfx_inputs = [[t, pan, hashlib.sha256(samples.tobytes()).hexdigest()] for t, samples, pan in evs]
         key = input_key("audio-v1", tool_stamp("ffmpeg"), ed.fps, ed.intro, ed.end_frames, ed.total,
-                        [[k.id, k.frames, take_audio_key(k)] + ([k.audio] if k.audio != "voice" else []) for k in ed.takes],
+                        [[k.id, k.frames, take_speech.take_audio_key(k)] + ([k.audio] if k.audio != "voice" else []) for k in ed.takes],
                         mix, music_inputs, sfx_inputs)
         mix_outputs = [work / f for f in ("voice.wav", "music.wav", "sfx.wav", "mix.wav")]
         receipt = StageReceipt(work, "audio", key, [*audio_takes, *mix_outputs])
@@ -2041,7 +1704,7 @@ def audio_inputs(ed: adlib.Edit, work: Path, cache: Path | None):
 
 
 def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
-    load_timing(ed, work)
+    ad_timing.load_timing(ed, work)
     mix, m, track, evs, audio_takes, receipt = audio_inputs(ed, work, cache)
     if receipt is not None:
         if receipt.matches():
@@ -2053,14 +1716,14 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
         adlib.log("audio: reconstruindo voz, trilha, efeitos e mix")
     # voice: every speech take matched to -20 LUFS first (take_voice_gain)
     chains, ins = [], []
-    synthetic = words_file_synthetic(work)
+    synthetic = take_speech.words_file_synthetic(work)
     for i, (k, out) in enumerate(zip(ed.takes, audio_takes)):
         # each take is cut from its own raw file at the same -ss as its video (stage_base), so a
         # take's voice and picture come from the same file timeline (v2: no concat offset to add)
-        w = extract_take_wav(k, out, 48000, cache)
+        w = take_speech.extract_take_wav(k, out, 48000, cache)
         ins += ["-i", str(w)]
         dur = k.frames / ed.fps
-        if k.audio == "voice" and not has_sound(k, w, synthetic):
+        if k.audio == "voice" and not take_speech.has_sound(k, w, synthetic):
             adlib.log(f"! take {k.id} sem som: nível da voz não ajustado (palavras sintéticas)")
             gain = "volume=0.00dB"
         else:
@@ -2450,21 +2113,6 @@ def normalize_overlay_frames(ov: Path, dest: Path, workers: int = 8) -> Path:
     return dest
 
 
-def count_frames(path: Path) -> int:
-    r = adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets",
-                   "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(path)])
-    return adlib.probe_count(r.stdout)
-
-
-def _temp_sibling(path: Path) -> Path:
-    """Unique temp path in the same folder (same volume, so os.replace is atomic), keeping the
-    extension FFmpeg uses to pick the muxer. The file is created empty; ffmpeg -y overwrites it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=f".{path.stem}.", suffix=f".partial{path.suffix}", dir=str(path.parent))
-    os.close(fd)
-    return Path(tmp)
-
-
 def compose_graph(glitch: str, color: str | None, head: str = "") -> str:
     """The one graph that puts the UI layer ([1]) over the plate ([0]), for the single pass, the range preview and the
     blocks. `head`: filters of the plate before the glitch; `glitch`: when it is on. `color` (overlay.color) None keeps the
@@ -2564,7 +2212,7 @@ def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | Non
     if out.exists() and not overwrite:
         raise FileExistsError(f"{out} exists; deliveries are numbered, pick a new name or pass --overwrite")
     out.parent.mkdir(parents=True, exist_ok=True)
-    t = load_timing(ed, work)
+    t = ad_timing.load_timing(ed, work)
     # Item 5: the picture is encoded once into stems/video.mp4; the delivery is only a remux of it
     # with mix.wav, so music.py can swap the audio without touching frames.
     ov_dir = work / "ov"
@@ -2577,8 +2225,8 @@ def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | Non
     plan = compose_block_plan(ed, work, t, cache) if blocks else None
     receipt = compose_receipt(ed, work, t, plan)
     reuse_video = receipt.matches()
-    tmp_video = None if reuse_video else _temp_sibling(stems_video)
-    tmp_out = _temp_sibling(out)
+    tmp_video = None if reuse_video else ad_files.temp_sibling(stems_video)
+    tmp_out = ad_files.temp_sibling(out)
     try:
         if reuse_video:
             n = ed.total_frames  # The receipt is only written after the frame count is confirmed.
@@ -2590,11 +2238,11 @@ def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | Non
             adlib.log("compose: codificando imagem final")
             ov = normalize_overlay_frames(ov_dir, work / "ov_rgba")
             encode_video(base, ov, ed.fps, t["glitch"], tmp_video, color=adlib.overlay_color(ed))
-            n = count_frames(tmp_video)
+            n = ad_files.count_frames(tmp_video)
         if n != ed.total_frames:
             raise RuntimeError(f"stems/video.mp4 has {n} frames, expected {ed.total_frames}")
         mux_delivery(stems_video if reuse_video else tmp_video, work / "mix.wav", tmp_out)
-        m = count_frames(tmp_out)
+        m = ad_files.count_frames(tmp_out)
         if m != n:
             raise RuntimeError(f"{out.name}: {m} frames after muxing, the stems video has {n}")
         # Delivery first: on Windows a player holding the old MP4 makes os.replace fail, and that
@@ -2714,10 +2362,10 @@ def cached_block(path: Path, frames: int) -> dict | None:
 def publish_block(path: Path, frames: int, encode) -> dict:
     """Run `encode(tmp)` into a temp sibling of `path`, validate it (frame count, non-empty, SPS/PPS
     readable) and only then move it into place and write its metadata."""
-    tmp = _temp_sibling(path)
+    tmp = ad_files.temp_sibling(path)
     try:
         encode(tmp)
-        got = count_frames(tmp)
+        got = ad_files.count_frames(tmp)
         if got != frames or not tmp.stat().st_size:
             raise RuntimeError(f"block {path.name}: {got} frames, expected {frames}")
         meta = {"frames": frames, "bytes": tmp.stat().st_size, "extradata": stream_extradata(tmp)}
@@ -2735,7 +2383,7 @@ def join_blocks(files: list[Path], metas: list[dict], frames: int, out: Path, ex
         # Never happens with identical encoder settings; a stream copy would decode garbage after
         # the first joint, so stop instead of delivering it.
         raise RuntimeError(f"blocks have different SPS/PPS ({len(extradata)} variants): delete {files[0].parent} and build again")
-    lst = _temp_sibling(out.with_suffix(".txt"))
+    lst = ad_files.temp_sibling(out.with_suffix(".txt"))
     try:
         # paths are absolute; the concat syntax escapes a quote as '\''. Each block declares its
         # exact length (frames / fps): the demuxer otherwise places the next block at the end of
@@ -2747,7 +2395,7 @@ def join_blocks(files: list[Path], metas: list[dict], frames: int, out: Path, ex
                    "-c", "copy", *extra, str(out)])
     finally:
         lst.unlink(missing_ok=True)
-    n = count_frames(out)
+    n = ad_files.count_frames(out)
     if n != frames:
         raise RuntimeError(f"{out.name}: {n} frames after joining the blocks, expected {frames}")
     check_timeline(out, frames)
@@ -2802,7 +2450,7 @@ def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list
             reused.append(label)
         segments.append({"segment": label, "start": start, "frames": n, "key": key, "file": str(path)})
         metas.append(meta)
-    target = _temp_sibling(output)
+    target = ad_files.temp_sibling(output)
     t0 = time.perf_counter()
     try:
         join_blocks([Path(s["file"]) for s in segments], metas, ed.total_frames, target, [], ed.fps)
@@ -3048,7 +2696,7 @@ def range_base(ed: adlib.Edit, work: Path, cache: Path | None, f0: int, f1: int,
     out = folder / "base.mp4"
     adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "[v]",
                "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(out)])
-    n = count_frames(out)
+    n = ad_files.count_frames(out)
     if n != f1 - f0:
         raise RuntimeError(f"range base has {n} frames, expected {f1 - f0}")
     return out
@@ -3063,7 +2711,7 @@ def range_ui_frames(ed: adlib.Edit, work: Path, workers: int, f0: int, f1: int, 
     full = work / "ov"
     if len(list(full.glob("o_*.png"))) == ed.total_frames and frames_receipt(ed, work).matches():
         for name in names:
-            _link_or_copy(full / name, ov / name)
+            ad_files.link_or_copy(full / name, ov / name)
         adlib.log(f"range: {len(names)} quadros de interface reaproveitados do render completo")
         return ov
     renderer = adlib.MODULE_DIR / "renderer"
@@ -3081,7 +2729,7 @@ def range_ui_frames(ed: adlib.Edit, work: Path, workers: int, f0: int, f1: int, 
 
 def render_range(ed: adlib.Edit, work: Path, cache: Path | None, spec: str, workers: int) -> Path:
     """<work>/preview/range-<a>-<b>.mp4 for --range `spec` (see the section comment above)."""
-    t = load_timing(ed, work)                 # words for anchors, glitch windows for the compose
+    t = ad_timing.load_timing(ed, work)                 # words for anchors, glitch windows for the compose
     a, b = parse_range(ed, spec)
     f0, f1 = range_frames(ed, a, b)
     mix = work / "mix.wav"
@@ -3094,7 +2742,7 @@ def render_range(ed: adlib.Edit, work: Path, cache: Path | None, spec: str, work
         shutil.rmtree(folder)                 # a previous interrupted preview of the same range
     folder.mkdir(parents=True)
     out = preview / f"{name}.mp4"
-    tmp_out = _temp_sibling(out)
+    tmp_out = ad_files.temp_sibling(out)
     try:
         adlib.log(f"range: quadros {f0}-{f1 - 1} ({f0 / ed.fps:.3f}-{f1 / ed.fps:.3f} s) de {ed.total_frames}")
         base = range_base(ed, work, cache, f0, f1, folder)
@@ -3106,7 +2754,7 @@ def render_range(ed: adlib.Edit, work: Path, cache: Path | None, spec: str, work
         adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(mix), "-af",
                    f"atrim=start={t0:.6f}:end={f1 / ed.fps:.6f},asetpts=PTS-STARTPTS", "-c:a", "pcm_s16le", str(wav)])
         mux_delivery(video, wav, tmp_out)
-        n = count_frames(tmp_out)
+        n = ad_files.count_frames(tmp_out)
         if n != f1 - f0:
             raise RuntimeError(f"{out.name}: {n} frames, expected {f1 - f0}")
         os.replace(tmp_out, out)              # a preview of the same range is replaced on purpose
@@ -3171,7 +2819,7 @@ def main():
         if st not in STAGES:
             raise SystemExit(f"unknown stage {st}")
     if args.redo_words is not None:
-        set_redo(main_ed, [t.strip() for t in args.redo_words.split(",") if t.strip()], stages, args.no_whisper)
+        take_speech.set_redo(main_ed, [t.strip() for t in args.redo_words.split(",") if t.strip()], stages, args.no_whisper)
     if args.plan:
         if args.range is not None:
             raise SystemExit("--plan describes the full build; it takes no --range")
@@ -3188,38 +2836,11 @@ def main():
     try:
         with workspace_lock(root), turns:
             run_build(main_ed, root, versions, stages, args, turns)
-    except WordsNotCached as e:
-        raise SystemExit(f"--no-whisper: {e}. Rode a etapa words pela fila do Whisper:\n  {whisper_command(args.edit, args.work, len(e.takes))}")
+    except take_speech.WordsNotCached as e:
+        raise SystemExit(f"--no-whisper: {e}. Rode a etapa words pela fila do Whisper:\n  {take_speech.whisper_command(args.edit, args.work, len(e.takes))}")
     finally:
         if turns.stages:
             adlib.log(f"tempos: {turns.summary()}")
-
-
-def set_redo(ed: adlib.Edit, takes: list[str], stages: list[str], no_whisper: bool) -> None:
-    """--redo-words: remember which takes to transcribe again, or stop saying what is wrong with the request."""
-    global _redo_takes
-    voices = {k.id for v in (ed, *(adlib.load_edit(ed.path, hook=h) for h in ed.hook_ids)) for k in v.takes if k.audio == "voice"}
-    unknown = [t for t in takes if t not in voices]
-    if unknown or not takes:
-        raise SystemExit(f"--redo-words: {', '.join(unknown) or 'nenhum trecho'} não é trecho com fala deste edit ({', '.join(sorted(voices))})")
-    if "words" not in stages or no_whisper:
-        raise SystemExit("--redo-words transcreve de novo: rode com a etapa words e sem --no-whisper")
-    _redo_takes = frozenset(takes)
-    _redone.clear()
-
-
-def redo_command(ed: adlib.Edit, work: Path, takes: list[str]) -> str:
-    """The queued command that transcribes these takes again over the cached words."""
-    root, hook = (work.parents[1], f" --hook {ed.hook['id']}") if ed.hook else (work, "")
-    return f"{whisper_command(str(ed.path), str(root), len(takes))} --redo-words {','.join(takes)}{hook}"
-
-
-def whisper_command(edit: str, work: str, audios: int) -> str:
-    """The queued words command for a message (SKILL.md: everything that loads Whisper goes
-    through whisper_lock.py). `audios`: the takes it will hear, which give its place in the queue."""
-    python = r".venv\Scripts\python.exe"
-    return (f'{python} "{adpaths.SCHEDULER / "whisper_lock.py"}" --audios {audios} -- {python} '
-            f'"{Path(__file__).resolve()}" "{edit}" --work "{work}" --stages words,overlay')
 
 
 def audio_with_reuse(ed: adlib.Edit, work: Path, cache: Path | None) -> None:

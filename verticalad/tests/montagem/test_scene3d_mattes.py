@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import ad_files
 import build
 import matte
 import media_cache
@@ -119,19 +120,19 @@ def old_cache(tmp_path, monkeypatch):
 def test_a_video_of_the_old_cache_is_linked_and_never_written_back(tmp_path, old_cache):
     video = media_cache.root() / "site" / "k.mp4"
     assert video.is_relative_to(tmp_path / "home")
-    build.adopt_old_video(video, ".scroll.json")
+    ad_files.adopt_old_video(video, ".scroll.json")
     assert video.read_bytes() == b"rolagem aprovada" and build.site_scroll_json(video).is_file()
     new = video.with_name("new")
     new.write_bytes(b"outra")
     new.replace(video)                              # how site.cjs and ensure_scene3d publish
-    build.adopt_old_video(video, ".scroll.json")
+    ad_files.adopt_old_video(video, ".scroll.json")
     assert video.read_bytes() == b"outra" and (old_cache / "k.mp4").read_bytes() == b"rolagem aprovada"
 
 
 def test_an_incomplete_old_entry_is_left_alone(old_cache):
     (old_cache / "k.scroll.json").unlink()
     video = media_cache.root() / "site" / "k.mp4"
-    build.adopt_old_video(video, ".scroll.json")
+    ad_files.adopt_old_video(video, ".scroll.json")
     assert not video.exists()
 
 

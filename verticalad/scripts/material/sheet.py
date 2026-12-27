@@ -37,9 +37,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_files  # noqa: E402
 import adcolor  # noqa: E402
 import adlib  # noqa: E402
-import build  # noqa: E402
 import layer_plan  # noqa: E402
 from adlib import ff_value  # noqa: E402
 
@@ -191,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--width", type=int, default=270, help="thumbnail width (default 270)")
     ap.add_argument("--cols", type=int, default=6, help="frames per row (default 6)")
     ap.add_argument("--rows", type=int, default=5, help="rows per page (default 5)")
-    ap.add_argument("--work", default=str(build.REPO / "artifacts" / "vertical-ad" / "_sheets"),
+    ap.add_argument("--work", default=str(ad_files.REPO / "artifacts" / "vertical-ad" / "_sheets"),
                     help="the sheets go to WORK/sheets (default artifacts/vertical-ad/_sheets)")
     ap.add_argument("--brand", help="brand kit whose font labels the frames (default: a kit font of the Skill)")
     ap.add_argument("--font", help="font file for the labels (overrides --brand)")

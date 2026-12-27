@@ -8,9 +8,11 @@ import subprocess
 import numpy as np
 import pytest
 
+import ad_timing
 import adlib
 import build
 import media_cache
+import take_speech
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="ffmpeg not on PATH")
 
@@ -215,13 +217,13 @@ def test_whisper_words_are_cached_per_take(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(adlib, "transcribe", lambda a, hot, lang: calls.append(1) or [{"text": "Quem", "start": 0.0, "end": 0.2, "p": 1.0}])
     k = ed.takes[0]
-    w1 = build.cached_transcription(k, None, "", "pt", tmp_path / "cache")
-    w2 = build.cached_transcription(k, None, "", "pt", tmp_path / "cache")
+    w1 = take_speech.cached_transcription(k, None, "", "pt", tmp_path / "cache")
+    w2 = take_speech.cached_transcription(k, None, "", "pt", tmp_path / "cache")
     assert w1 == w2 and len(calls) == 1
-    build.cached_transcription(k, None, "IRISAC", "pt", tmp_path / "cache")     # other hotwords: new entry
+    take_speech.cached_transcription(k, None, "IRISAC", "pt", tmp_path / "cache")     # other hotwords: new entry
     assert len(calls) == 2
     src.write_bytes(b"changed raw")                                            # a changed raw file invalidates
-    build.cached_transcription(k, None, "", "pt", tmp_path / "cache")
+    take_speech.cached_transcription(k, None, "", "pt", tmp_path / "cache")
     assert len(calls) == 3
 
 
@@ -277,13 +279,13 @@ def test_build_main_runs_each_version_in_its_own_folder(tmp_path, monkeypatch):
 
 def test_safe_layout_only_when_the_edit_declares_covering_destinations(tmp_path):
     # approved edits have no `destinations`: historical layout (timing.js unchanged)
-    assert build.layout_keys(_load(tmp_path, _doc())) == {}
-    assert build.layout_keys(_load(tmp_path, _doc(destinations=["reels"]))) == {}
+    assert ad_timing.layout_keys(_load(tmp_path, _doc())) == {}
+    assert ad_timing.layout_keys(_load(tmp_path, _doc(destinations=["reels"]))) == {}
     for dest in (["meta-ads"], ["tiktok"], ["reels", "shorts"], ["reels", "meta-ads", "tiktok", "shorts"]):
-        assert build.layout_keys(_load(tmp_path, _doc(destinations=dest))) == {"safeLayout": True}
+        assert ad_timing.layout_keys(_load(tmp_path, _doc(destinations=dest))) == {"safeLayout": True}
     # hook versions keep the edit's destinations
     doc = _doc(destinations=["tiktok"], hooks=[{"id": "B", "title": [["Outro"]]}])
-    assert build.layout_keys(_load(tmp_path, doc, hook="B")) == {"safeLayout": True}
+    assert ad_timing.layout_keys(_load(tmp_path, doc, hook="B")) == {"safeLayout": True}
 
 
 def test_template_safe_layout_rules_stay_inside_the_common_area():

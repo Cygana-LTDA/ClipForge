@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import ad_files
 import adlib
 import build
 
@@ -41,11 +42,11 @@ def test_picture_moves_only_the_image(tmp_path):
     k, nxt = ed.takes
     assert k.picture == {"source": "TI", "start": 0.6167}
     assert (k.source, k.video_source) == ("CLI", "TI")
-    assert build.take_source(k).endswith("cliente.mov")          # audio, words and captions
-    assert build.take_picture(k).endswith("ti.mov")              # plate
+    assert ad_files.take_source(k).endswith("cliente.mov")          # audio, words and captions
+    assert ad_files.take_picture(k).endswith("ti.mov")              # plate
     assert k.video_start == pytest.approx(0.6167) and k.start == pytest.approx(0.40)
     # without picture nothing changes
-    assert nxt.picture is None and build.take_picture(nxt) == build.take_source(nxt) and nxt.video_start == nxt.start
+    assert nxt.picture is None and ad_files.take_picture(nxt) == ad_files.take_source(nxt) and nxt.video_start == nxt.start
 
 
 @pytest.mark.parametrize("picture,msg", [

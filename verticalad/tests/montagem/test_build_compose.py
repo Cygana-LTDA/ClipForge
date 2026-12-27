@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import ad_files
 import adlib
 import build
 
@@ -82,7 +83,7 @@ def make_workspace(tmp: Path) -> tuple[adlib.Edit, Path]:
     adlib.run(["ffmpeg", "-v", "error", "-y", "-filter_complex",
                f"{seg('black', INTRO_F)}[a];{seg(g, TAKE_F)}[b];{seg('black', END_F)}[c];[a][b][c]concat=n=3:v=1:a=0,format=yuv420p[v]",
                "-map", "[v]", "-c:v", "libx264", "-crf", "12", str(work / "base.mp4")])
-    assert build.count_frames(work / "base.mp4") == TOTAL_F
+    assert ad_files.count_frames(work / "base.mp4") == TOTAL_F
     adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:r=48000",
                "-t", f"{ed.total:.4f}", "-ac", "2", "-c:a", "pcm_s16le", str(work / "mix.wav")])
     make_overlay(work / "ov")
@@ -146,14 +147,14 @@ def test_compose_writes_stems_and_remuxes_delivery(tmp_path):
     vs = probe(video)["streams"]
     assert [s["codec_type"] for s in vs] == ["video"]
     assert vs[0]["color_primaries"] == "bt709" and vs[0]["color_transfer"] == "bt709"
-    assert build.count_frames(video) == TOTAL_F
+    assert ad_files.count_frames(video) == TOTAL_F
 
     os_ = probe(out)["streams"]
     v = next(s for s in os_ if s["codec_type"] == "video")
     a = next(s for s in os_ if s["codec_type"] == "audio")
     assert a["codec_name"] == "aac" and a["sample_rate"] == "48000"
     assert v["color_primaries"] == "bt709"
-    assert build.count_frames(out) == TOTAL_F
+    assert ad_files.count_frames(out) == TOTAL_F
     # the delivered picture is the stems bitstream copied, not re-encoded
     pk = lambda p: subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=size",
                                    "-of", "csv=p=0", str(p)], capture_output=True, text=True, check=True).stdout
@@ -196,7 +197,7 @@ def _assert_untouched(files: dict, work: Path, out: Path) -> None:
 
 
 def _count_frames_off_by_one(match):
-    real = build.count_frames
+    real = ad_files.count_frames
 
     def fake(path):
         n = real(path)
@@ -212,7 +213,7 @@ def test_compose_delivery_frame_mismatch_is_an_error_and_keeps_previous_render(t
     if not overwrite:
         out.parent.mkdir(parents=True)
     # the muxed delivery (wherever it is written) loses a frame; the stems video is fine
-    monkeypatch.setattr(build, "count_frames", _count_frames_off_by_one(lambda p: p.parent == out.parent))
+    monkeypatch.setattr(ad_files, "count_frames", _count_frames_off_by_one(lambda p: p.parent == out.parent))
     with pytest.raises(RuntimeError, match="after muxing"):
         build.stage_compose(ed, work, overwrite, output=str(out), cover_output=str(tmp_path / "deliv" / "capa.png"))
     _assert_untouched(files, work, out)
@@ -223,7 +224,7 @@ def test_compose_stems_frame_mismatch_keeps_previous_stems(tmp_path, monkeypatch
     out = tmp_path / "deliv" / "out.mp4"
     out.parent.mkdir(parents=True)
     files = _seed_previous_render(work)
-    monkeypatch.setattr(build, "count_frames", _count_frames_off_by_one(lambda p: p.parent == work / "stems"))
+    monkeypatch.setattr(ad_files, "count_frames", _count_frames_off_by_one(lambda p: p.parent == work / "stems"))
     with pytest.raises(RuntimeError, match="frames, expected"):
         build.stage_compose(ed, work, False, output=str(out), cover_output=str(tmp_path / "deliv" / "capa.png"))
     _assert_untouched(files, work, out)
@@ -250,7 +251,7 @@ def test_compose_success_leaves_no_temp_files(tmp_path):
     build.stage_compose(ed, work, True, output=str(out), cover_output=str(cover))
     assert sorted(p.name for p in (work / "stems").iterdir()) == ["stems.json", "video.mp4"]
     assert sorted(p.name for p in out.parent.iterdir()) == ["capa.png", "out.mp4"]
-    assert build.count_frames(work / "stems" / "video.mp4") == TOTAL_F == build.count_frames(out)
+    assert ad_files.count_frames(work / "stems" / "video.mp4") == TOTAL_F == ad_files.count_frames(out)
     assert json.loads((work / "stems" / "stems.json").read_text(encoding="utf-8"))["schema"] == build.STEMS_SCHEMA
 
 
@@ -270,7 +271,7 @@ def test_output_paths_overrides(tmp_path):
 def test_a_file_at_the_old_place_is_named_and_left_alone(tmp_path, monkeypatch):
     """Until 2026-12-24 a relative output started at the repository root."""
     ed, _ = make_workspace(tmp_path)
-    monkeypatch.setattr(build, "REPO", tmp_path / "repo")
+    monkeypatch.setattr(ad_files, "REPO", tmp_path / "repo")
     old = tmp_path / "repo" / "never" / "used.mp4"
     new = build.output_paths(ed)[0]
     assert build.old_delivery_warnings(ed) == [] and build.delivered_path(ed).resolve() == new

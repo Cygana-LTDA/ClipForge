@@ -12,6 +12,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import ad_files
+import ad_timing
 import adlib
 import build
 import frame_determinism
@@ -58,7 +60,7 @@ def test_two_builds_have_identical_audio(tmp_path, monkeypatch, music):
     noisy_voice(tmp_path / "raw.wav", 2.0)
     # the track is shorter than the video plus its start: the mix meets an input that ends early
     ffmpeg("-f", "lavfi", "-i", "aevalsrc='0.2*sin(2*PI*220*t)|0.2*sin(2*PI*331*t)':s=44100:d=3.4", "-c:a", "pcm_s16le", tmp_path / "t.wav")
-    monkeypatch.setattr(build, "load_timing", lambda ed, work: {})
+    monkeypatch.setattr(ad_timing, "load_timing", lambda ed, work: {})
     results = []
     for name in ("a", "b"):
         ed = edit(tmp_path, **music)
@@ -107,7 +109,7 @@ def test_the_delivery_keeps_every_frame_and_its_audio_ends_with_the_picture(tmp_
     ffmpeg("-f", "lavfi", "-i", f"sine=f=300:r=48000:d={seconds}", "-ac", "2", "-c:a", "pcm_s16le", tmp_path / "mix.wav")
     a = build.mux_delivery(tmp_path / "v.mp4", tmp_path / "mix.wav", tmp_path / "a.mp4")
     b = build.mux_delivery(tmp_path / "v.mp4", tmp_path / "mix.wav", tmp_path / "b.mp4")
-    assert build.count_frames(a) == 77
+    assert ad_files.count_frames(a) == 77
     streams = {s["codec_type"]: s for s in adlib.ffprobe_json(str(a))["streams"]}
     assert float(streams["audio"]["duration"]) == pytest.approx(77 / FPS, abs=0.001)
     assert a.read_bytes() == b.read_bytes()

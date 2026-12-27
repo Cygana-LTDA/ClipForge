@@ -8,10 +8,12 @@ import sys
 import numpy as np
 import pytest
 
+import ad_files
 import adlib
 import build
 import music
 import sample_ad
+import take_speech
 
 FIXTURE = adlib.MODULE_DIR / "tests" / "fixtures" / "ad" / "edit.json"
 EXAMPLES = sorted((adlib.MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "examples").glob("*/edit.json"))
@@ -66,7 +68,7 @@ def test_every_input_of_the_examples_is_made_and_the_words_need_no_whisper(tmp_p
         assert adlib.overlay_color(made) == adlib.overlay_color(adlib.load_edit(edit)) == ("bt709" if edit == FIXTURE else None)
         work = out / "work"
         work.mkdir()
-        assert build.missing_words(made, work / "cache") == []
+        assert take_speech.missing_words(made, work / "cache") == []
         build.stage_words(made, work, work / "cache", cache_only=True)
         assert json.loads((work / "words.json").read_text(encoding="utf-8"))["synthetic"] is True
         if made.data.get("music"):
@@ -101,7 +103,7 @@ def test_the_sample_ad_runs_from_start_to_end(tmp_path, monkeypatch, final_quali
     ed = adlib.load_edit(edit)
     out, cover = build.output_paths(ed)
     info = adlib.probe_source(str(out))
-    assert (info["width"], info["height"]) == (1080, 1920) and build.count_frames(out) == ed.total_frames
+    assert (info["width"], info["height"]) == (1080, 1920) and ad_files.count_frames(out) == ed.total_frames
     assert cover.is_file()
     # the interface is in the delivery: the caption's row is not the one of the plate under it
     def row(video, t):

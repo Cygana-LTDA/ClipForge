@@ -7,6 +7,7 @@ import subprocess
 import numpy as np
 import pytest
 
+import ad_files
 import adlib
 import build
 import contact_shadow
@@ -167,7 +168,7 @@ def test_the_first_shadow_is_held_while_the_recording_has_not_started(tmp_path):
     k = ed.takes[0]
     plan, = layer_plan.layer_plans(ed, k, k.frames + 3, 3)
     assert plan.pad == 3
-    assert build.count_frames(plan.contact_video(plan.folder["pha"])) == k.frames + 3
+    assert ad_files.count_frames(plan.contact_video(plan.folder["pha"])) == k.frames + 3
 
 
 @needs_ffmpeg

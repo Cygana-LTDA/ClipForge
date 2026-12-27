@@ -1172,10 +1172,10 @@ def edit_fit(edit: str, work: str, drop_on: str | None, inherited: str | None = 
     Anchor: --drop-on > the edit's music.dropOn > `inherited` (the original's, --from-track) > the
     last take, the same order as music.py apply. An inherited anchor that is not in this edit is an
     error (ValueError): it belongs to another cut."""
+    import ad_timing
     import adlib
-    import build
     ed = adlib.load_edit(edit)
-    build.load_timing(ed, Path(work).resolve())
+    ad_timing.load_timing(ed, Path(work).resolve())
     spec = drop_on or (ed.data.get("music") or {}).get("dropOn") or inherited or ed.takes[-1].id
     try:
         at = adlib.resolve(ed, spec)
