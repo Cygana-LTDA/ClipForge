@@ -65,16 +65,17 @@ def block_keys(ed: adlib.Edit, tmp_path: Path) -> list[str]:
     return [*(s["key"] for s in base), *(b["key"] for b in plan), compose_stage.compose_receipt(ed, tmp_path, {}, plan).key]
 
 
-def plate_key(ed: adlib.Edit, tmp_path: Path) -> str:
-    """Of the plates, by what take_plates.plate_paths puts in their keys. Not the ones that open the recording: layers and a clipforge.grade."""
+def ramp_key(ed: adlib.Edit, tmp_path: Path) -> str:
+    """Of what the plates that change speed have in their keys beyond the arguments of FFmpeg, which say every filter by themselves. The plates
+    that open the recording to be asked stay out: layers and a clipforge.grade."""
     jobs = [args for _, _, _, args, _ in take_plates.plate_jobs(ed, tmp_path, {i for i, k in enumerate(ed.takes) if not k.layers})] \
         if not adcolor.is_document(ed.data.get("grade")) else []
-    return input_key(json.dumps(jobs, default=str).replace(json.dumps(str(tmp_path))[1:-1], "<pasta>"))
+    return input_key([[a for a in args if isinstance(a, dict) or str(a).startswith("ramp-")] for args in jobs])
 
 
 def all_keys(ed: adlib.Edit, tmp_path: Path) -> list[str]:
     return [sound_key(ed, tmp_path), *(base_stage.base_receipt(ed, tmp_path, blocks).key for blocks in (False, True)),
-            compose_stage.compose_receipt(ed, tmp_path, {"glitch": [[1.0, 1.2]]}, None).key, input_key(block_keys(ed, tmp_path)), plate_key(ed, tmp_path)]
+            compose_stage.compose_receipt(ed, tmp_path, {"glitch": [[1.0, 1.2]]}, None).key, input_key(block_keys(ed, tmp_path)), ramp_key(ed, tmp_path)]
 
 
 # {what is guarded: (module, the name in it, the digest of when everything on disk was made, the function that draws the code of today)}
@@ -216,7 +217,7 @@ def test_a_command_of_the_picture_changed_in_the_code_makes_only_what_it_draws_a
     def keys():
         plan = final_video.compose_blocks(ed, segment, ["quadro"] * ed.total_frames, timing, tmp_path)
         return {"base": base_stage.base_receipt(ed, tmp_path, True).key, "block": cached_blocks.base_block(ed, 0, 30, Path("v.mp4"))[2],
-                "plate": plate_key(ed, tmp_path), "picture": compose_stage.compose_receipt(ed, tmp_path, timing, None).key,
+                "plate": ramp_key(ed, tmp_path), "picture": compose_stage.compose_receipt(ed, tmp_path, timing, None).key,
                 "picture block": plan[0]["key"], "picture of blocks": compose_stage.compose_receipt(ed, tmp_path, timing, plan).key}
     before, ((owner, name), sees) = keys(), PICTURE[what]
     seen = {*sees.split(), *(("picture block", "picture of blocks") if "picture" in sees else ())}
