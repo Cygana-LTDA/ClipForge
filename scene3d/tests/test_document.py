@@ -6,10 +6,12 @@ context (edit.json, test catalog) and compare the issues as a SET of (severity, 
 An extra or missing issue fails. Never edit a fixture to make a test pass.
 """
 import copy
+import dataclasses
 import json
 
 import pytest
 
+from scene3d.validate import registry as R
 from scene3d.validate.document import validate_document, validate_file
 from scene3d.validate.resolve import event_frames
 
@@ -190,3 +192,48 @@ def test_one_run_names_every_problem_in_the_order_of_the_document(context):
         ("type.invalid", "/rooms/1/cast"),
         ("ref.parent_unknown", "/rooms/2/props/0/parent"),
         ("ref.word_out_of_range", "/rooms/2/events/0/at/word")]
+
+
+def _twice(items):
+    items.append(copy.deepcopy(items[0]))
+
+
+def _no_take(room):
+    del room["take"]
+    room.update(duration=2.0, cast=[], events=[{"at": {"take": None, "word": 0}, "do": "off", "target": "rack"}])
+
+
+ONE_CHANGE = [          # rules of a room no fixture of documents/invalid breaks alone
+    ("a U de cima já tem dono", lambda r: (r["props"][1].update(slot=4), r["props"][2].update(slot=3)),
+     [("prop.slot_overlap", "/rooms/0/props/2/slot")]),
+    ("cabos do rack com slot", lambda r: r["props"][5].update(slot=1), [("prop.mount_mismatch", "/rooms/0/props/5/slot")]),
+    ("objeto solto sem at", lambda r: r["props"][7].pop("at"), [("field.required", "/rooms/0/props/7/at")]),
+    ("sala sem take, evento em palavra", _no_take, [("event.take_mismatch", "/rooms/0/events/0/at/take")]),
+    ("a mesma pessoa duas vezes", lambda r: _twice(r["cast"]), [("id.duplicate", "/rooms/0/cast/1/slot")]),
+    ("a mesma luz duas vezes", lambda r: _twice(r["lights"]), [("id.duplicate", "/rooms/0/lights/1/preset")]),
+    ("tamanho errado não acusa quem está dentro", lambda r: r.update(size=[1, 1, 1]), [("value.out_of_range", "/rooms/0/size")]),
+]
+
+
+@pytest.mark.parametrize("change, want", [c[1:] for c in ONE_CHANGE], ids=[c[0] for c in ONE_CHANGE])
+def test_one_wrong_thing_in_a_room_gives_one_issue(change, want, context):
+    doc = load_json(FIXTURES / "documents" / "valid" / "procedural-rack.json")
+    change(doc["rooms"][0])
+    res = validate_document(doc, edit=context["edit"], library=context["library"])
+    assert [(i.code, i.path) for i in res.issues] == want
+
+
+def test_rules_of_the_whole_scene(context):
+    def codes(name, change, edit=context["edit"]):
+        doc = load_json(FIXTURES / "documents" / "valid" / name)
+        change(doc)
+        res = validate_document(doc, edit=edit, library=context["library"])
+        return [(i.code, i.path) for i in res.issues if i.severity == "error"]
+    assert codes("pilot-layer.json", lambda d: None, dataclasses.replace(context["edit"], fps=25)) == [("edit.invalid", "/timing/edit")]
+    assert codes("pilot-layer.json", lambda d: d.update(rooms=d["rooms"] * (R.MAX_ROOMS + 1)))[0] == ("value.out_of_range", "/rooms")
+
+    def alone(d):
+        d.update(rooms=d["rooms"][:1])
+        d["timing"]["takes"] = ["R1"]
+        d["camera"]["inset"] = 2.0          # 2 m from each wall of a room 3.2 m wide: nowhere to go
+    assert codes("dolly-three-rooms.json", alone) == [("camera.path_invalid", "/rooms/0/size")]

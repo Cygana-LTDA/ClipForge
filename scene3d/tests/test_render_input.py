@@ -180,3 +180,24 @@ def test_one_run_names_every_problem_in_the_order_of_the_input():
         ("value.invalid", "/screens/1/material/start"),
         ("type.invalid", "/screens/1/material/size"),
         ("type.invalid", "/screens/1/sequence")]
+
+
+def test_the_takes_may_miss_the_scene_by_one_frame():
+    for extra, want in ((1, []), (2, [("timing.total_mismatch", "/takes")])):
+        data = load_json(FIXTURES / "render-input" / "valid" / "proof-N4.json")
+        data["takes"][-1]["frames"] += extra
+        assert [(i.code, i.path) for i in validate_render_input(data)] == want
+
+
+def test_an_event_starts_inside_its_room():
+    data = load_json(FIXTURES / "render-input" / "valid" / "proof-N4.json")
+    room = data["rooms"][0]
+    room["events"][0].update(frame=room["frames"], frames=None)
+    assert [(i.code, i.path) for i in validate_render_input(data)] == [("value.invalid", "/rooms/0/events/0/frame")]
+
+
+def test_a_screen_comes_once_per_room():
+    data = load_json(FIXTURES / "render-input" / "valid" / "proof-N4.json")
+    data["screens"] = [{"room": "rack", "prop": "tela", "material": {}, "sequence": {}}] * 2
+    issues = [(i.code, i.path) for i in validate_render_input(data) if i.path.startswith("/screens/1")]
+    assert issues == [("id.duplicate", "/screens/1/prop")]
