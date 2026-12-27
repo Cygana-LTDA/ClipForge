@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { navigate, projectPath, workspacePaths } from './navigation'
 import { formatTime, request } from './projectMedia'
 import type { Project } from './projectMedia'
+import EditingShell from './EditingShell'
 import ProjectEditor from './ProjectEditor'
 import './EditingStudio.css'
 
@@ -28,7 +29,7 @@ export default function EditingStudio({ projectId }: { projectId?: string }) {
   }, [loadProjects])
 
   const selected = projects?.find(project => project.id.toLowerCase() === projectId)
-  return <div className="app-shell">
+  return <EditingShell>
     <main className={projectId && 'editing-main'}>
       <header className="topbar editing-header">
         {projectId && <a className="back-link" href={workspacePaths.editing}>← Escolher outro projeto</a>}
@@ -59,5 +60,5 @@ export default function EditingStudio({ projectId }: { projectId?: string }) {
         </ul>}
       </section>}
     </main>
-  </div>
+  </EditingShell>
 }

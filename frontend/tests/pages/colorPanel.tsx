@@ -4,6 +4,7 @@
  */
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import EditingShell from '../../src/EditingShell'
 import SequenceColorSection from '../../src/color/SequenceColorSection'
 import type { ColorCapabilities, Grade } from '../../src/color/sequenceColor'
 import type { FinishCapabilities, Operation, SequenceDocument } from '../../src/sequenceAssembly'
@@ -120,9 +121,9 @@ window.fetch = async (url, init) => {
 
 function Page() {
   const [batch, setBatch] = useState<Operation[]>([])
-  return <div className="app-shell"><SequenceColorSection path="/projects/p/sequence" revisionId="r" document={document_} capabilities={capabilities} batch={batch} most={50} disabled={false}
+  return <EditingShell><label>Outro número da Edição<input id="other" type="number" step="any" /></label><SequenceColorSection path="/projects/p/sequence" revisionId="r" document={document_} capabilities={capabilities} batch={batch} most={50} disabled={false}
     // With `?saving` the server answers when the test says so.
-    onSave={async operations => { window.saved.push(operations); return query.has('saving') ? new Promise(done => { window.endSave = done }) : null }} onStage={operations => setBatch([...batch, ...operations])} /></div>
+    onSave={async operations => { window.saved.push(operations); return query.has('saving') ? new Promise(done => { window.endSave = done }) : null }} onStage={operations => setBatch([...batch, ...operations])} /></EditingShell>
 }
 createRoot(document.getElementById('root')!).render(<Page />)
 document.fonts.ready.then(() => { document.querySelector('details')!.open = true; window.ready = true })

@@ -81,6 +81,10 @@ test('a comma is the decimal point also in a browser in English, which would swa
   const english = await openPage('colorPanel.tsx', { lang: 'en-US' })
   try {
     await english.open(`?grade=${encodeURIComponent(JSON.stringify(adjust))}`)
+    // Every number of Edição, and not only the ones of the colour.
+    await english.evaluate('document.querySelector("#other").focus()')
+    await english.write('1,5')
+    assert.equal(await english.evaluate('document.querySelector("#other").value'), '1.5')
     await english.click(named('Abrir a cor do trecho 1'))
     const field = named('Exposição (Exposure), valor')
     await english.until(field)
