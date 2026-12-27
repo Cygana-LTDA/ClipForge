@@ -27,7 +27,7 @@ from moveis import *
 from io_ import write
 from movimento_ import QPS,FPS,SUAVE,valor,curva_de,Movimento,Caminho,Tremor
 from atuacao_ import ANDAM,corpo,nome_acao
-import atuacao_ as _atuacao, letreiro_ as _letreiro      # com _, como tudo que é só do estúdio: nome sem _ aqui vira nome solto em todo vídeo
+import atuacao_ as _atuacao, letreiro_ as _letreiro, legenda_ as _legenda      # com _, como tudo que é só do estúdio: nome sem _ aqui vira nome solto em todo vídeo
 def _cor(h): return hexs(h)[0]
 MARCA={ # placa da legenda, letra, bloco da palavra atual, letra dela, cor da marca
  'lotus':dict(placa='#111219',letra='#EFE7CB',bloco='#EB7B88',sobre='#111219',cor='#C9303A'),'pixel':dict(placa='#111219',letra='#F3ECD6',bloco='#BE1622',sobre='#FFFFFF',cor='#BE1622'),
@@ -182,7 +182,7 @@ class Video:
     falas = arquivo .json da pasta do vídeo ou lista; sem ele, procura <nome>.falas.json e <marca>.falas.json na pasta e em ../roteiros.
     alvo = (mínimo, máximo) em segundos: `planos` e `confere` avisam fora dele. legenda='auto' vale para todo plano que não disser a sua."""
     def __init__(s,marca,falas=None,nome=None,pasta=None,titulo=None,estilo=None,alvo=None,legenda=True):
-        s.marca=marca; s.nome=nome or marca; q=inspect.stack()[1].filename; s.arquivo=os.path.abspath(q); s.pasta=pasta or os.path.dirname(s.arquivo); s.planos=[]; s.pronto=False; s.estilo=estilo_de(marca,estilo); s.alvo=alvo; s.anota=False; s.tab={}; s.legenda_padrao=legenda; s._linhas={}; s.letreiros=_letreiro.Letreiros(s._linhas)
+        s.marca=marca; s.nome=nome or marca; q=inspect.stack()[1].filename; s.arquivo=os.path.abspath(q); s.pasta=pasta or os.path.dirname(s.arquivo); s.planos=[]; s.pronto=False; s.estilo=estilo_de(marca,estilo); s.alvo=alvo; s.anota=False; s.tab={}; s.legenda_padrao=legenda; s._linhas={}; s.letreiros=_letreiro.Letreiros(s._linhas); s.legendas=_legenda.Legendas(s.planos,s.letreiros,s._linhas)
         if not pasta and os.path.dirname(s.arquivo)==A: s.pasta=os.path.join(tempfile.gettempdir(),'pixelstudio',s.nome); os.makedirs(s.pasta,exist_ok=True)      # demo.py: nada do que é produzido fica no repositório
         formato.confere(s.pasta,os.path.dirname(s.arquivo))
         if falas is None: falas=next((c for d in (s.pasta,os.path.join(s.pasta,'..','roteiros')) for n in (s.nome,marca) for c in [os.path.join(d,n+'.falas.json')] if os.path.exists(c)),None)
@@ -307,73 +307,17 @@ class Video:
         """Com `anota` ligado (confere), guarda onde o efeito esconde o que havia embaixo. O efeito é desenhado sobre a cena e sobre a cena com as cores trocadas:
         onde as duas saem iguais, nada do fundo passou. Tinta de luz, sombra e tremor deixam o fundo passar e não contam."""
         A,B=F(img.copy()),F((img+.5)%1); info['tapa'].append((tipo,(np.abs(A-img).max(-1)>.02)&(np.abs(A-B).max(-1)<.2)))
-    # --- legenda
-    def paginas(s,F):
-        """Divide a fala em telas de até 2 linhas, do mesmo tamanho e de preferência numa pausa: nunca sobra uma palavra sozinha."""
-        P=F.texto.split(); cabe,tam=efeitos.LEG.cabe,efeitos.LETRA['p']; dobro=fonte.VEZES[tam]; L=fonte.quebra(F.texto,cabe,tam)
-        def duas(a,b):
-            # quebra equilibrada, de preferência na pontuação e nunca depois de palavra curta de ligação
-            lg=lambda i,j:fonte.largura(' '.join(P[i:j]),tam)
-            if lg(a,b)<=cabe: return [list(range(a,b))]
-            c=min((c for c in range(a+1,b) if lg(a,c)<=cabe and lg(c,b)<=cabe),key=lambda c:abs(lg(a,c)-lg(c,b))-(45*dobro if P[c-1][-1] in '.!?…,;:' else 0)+(22*dobro if len(P[c-1].strip('.,'))<=2 else 0)); return [list(range(a,c)),list(range(c,b))]
-        if len(L)<=2: return [duas(0,len(P))]
-        w=[fonte.largura(q,tam)+efeitos.LEG.esp for q in P]; k=(len(L)+1)//2; cab=lambda a,b:len(fonte.quebra(' '.join(P[a:b]),cabe,tam))<=2; n=len(P); alvo=sum(w)/k; INF=1e9; T={(0,0):(0.,())}
-        for q in range(1,k+2):
-            for b in range(1,n+1):
-                m=min(((T[q-1,a][0]+((sum(w[a:b])-alvo)/alvo)**2+(0 if b==n or P[b-1][-1] in '.!?…' else .06 if P[b-1][-1] in ',;:' else .25),T[q-1,a][1]+((a,b),)) for a in range(b) if (q-1,a) in T and cab(a,b)),default=None)
-                if m: T[q,b]=m
-        cortes=next(T[q,n][1] for q in (k,k+1) if (q,n) in T); return [duas(a,b) for a,b in cortes]
-    def _pagina(s,F,u):
-        """(página da fala no segundo u, índice da palavra atual)."""
-        atual=max([i for i,(a,b) in enumerate(F.palavras) if a<=u+.04] or [0]); return next(q for q in s.paginas(F) if any(atual in l for l in q)),atual
-    def linha_legenda(s,p,t):
-        """A linha da tela em que a legenda começa no instante t (efeitos.LEG.y se o plano não disser)."""
-        y=valor(p.legenda.get('y',_padrao(188)),t,p) if isinstance(p.legenda,dict) else _padrao(188)
-        if y is None:      # deitada: a área de legenda do formato, a não ser que ali esteja o rosto de alguém
-            if ('area',p.i) not in s._linhas: s._linhas['area',p.i]=s._linha_livre(p,antes=False) if s._no_rosto(p) else efeitos.LEG.y
-            return s._linhas['area',p.i]
-        if not isinstance(y,str): return y
-        if y!='auto': raise ValueError(f"legenda y={y!r}: use um número ou 'auto'")
-        if p.i not in s._linhas: s._linhas[p.i]=s._linha_livre(p)
-        return s._linhas[p.i]
-    def _caixas_da_fala(s,p,passo=.25):
-        """[(segundo do plano, caixa da legenda se ela começasse na linha 0, linhas dela)] a cada `passo` segundos de fala."""
-        k=p.legenda if isinstance(p.legenda,dict) else {}
-        for F,ta,tb,ini in p.trechos:
-            P=F.texto.split()
-            for u in np.linspace(ta,tb-1e-3,max(2,int(np.ceil((tb-ta)/passo))+1)): pg=s._pagina(F,u)[0]; yield ini+u-ta,efeitos.caixa_legenda([[P[i] for i in l] for l in pg],int(k.get('x',efeitos.LEG.x)),0),len(pg)
-    def _no_rosto(s,p):
-        """A legenda na linha de sempre cobriria o rosto de alguém durante a fala? Olha uma vez por segundo: cada olhada desenha quem está em cena, e isto vale para todo plano com fala."""
-        y=efeitos.LEG.y; return any(f and caixas.toca((x0,y0+y,x1,y1+y),f) for t,(x0,y0,x1,y1),_ in s._caixas_da_fala(p,1.) for _,f,_ in caixas.na_tela(_atuacao.onde_estao(p,t),p.divisao))
-    def _linha_livre(s,p,antes=True):
-        """A linha em que a legenda menos cobre rosto, mão e letra durante o plano inteiro. É uma só: legenda que muda de lugar no meio da fala é pior de ler.
-        Se a linha do plano anterior cobre tão pouco quanto a melhor, fica ela. Fica dentro da área de texto (na vertical, entre as linhas 26 e 265, onde a rede não põe botões)."""
-        k=p.legenda if isinstance(p.legenda,dict) else {}; G=efeitos.LEG; A=list(s._caixas_da_fala(p)); C=[]; placas=[]; nome=G.nome if k.get('nome') else 0; topo=G.area.y0+G.cima+nome
-        for t,(x0,_,x1,_),n in A:
-            info=_atuacao.onde_estao(p,t); N=caixas.na_tela(info,p.divisao); placas=s._placas_em(p,t,info) if len(A)<4 or len(C)%max(1,len(A)//3)==0 else placas; C.append((x0,x1,n,[f for _,f,_ in N if f],[m for *_,M in N for m in M],s.letreiros.escrito(p,t,info)+placas))
-        def cobre(y):
-            L=[]
-            for x0,x1,n,R,M,T in C:
-                q=(x0-1,y-G.cima-1-nome,x1+1,y+G.alto+G.baixo+1+(n-1)*G.passo); L.append(sum(4*caixas.toca(q,r)+20*caixas.parte(q,r)+caixas.toca((q[0],q[1]-6,q[2],q[3]+4),r) for r in R)+sum(3*caixas.parte(q,m)+.8*caixas.toca(q,m) for m in M)+sum(8*caixas.parte(b,q) for b in T))
-            return float(max(L)+np.mean(L))
-        if not C: return G.y
-        Y={y:cobre(y) for y in range(topo,G.area.y1-G.alto-G.baixo+1-G.passo*(max(n for _,_,n,*_ in C)-1))}; antes=s._linha_antes(p) if antes else None
-        if antes in Y and Y[antes]<=min(Y.values())+1e-6: return antes
-        return min(Y,key=lambda y:Y[y]+abs(y-G.y)*.004+(.3 if y<formato.escolhe(150,H//2) else 0))      # sem plano anterior que sirva: perto da linha de sempre, e embaixo antes de em cima
-    def _linha_antes(s,p):
-        """A linha em que acabou a legenda do último plano com fala antes deste; None se não houver."""
-        q=next((q for q in reversed(s.planos[:p.i]) if q.trechos and q.legenda is not False),None); return None if q is None else int(round(s.linha_legenda(q,q.dur)))
     def _placas_em(s,p,t,info):
         """Caixas do que se lê nas peças da sala: letra, tela e cartaz. Custa montar a geometria, então a legenda só pergunta em poucos instantes. O que toma quase
         metade da tela é fundo, e não texto: não conta."""
         return [] if p.quadros or p.sala is None or p.close else [q[-1] for q in s.fundo(sala(p.sala),info['cam'],_redondo(valor(p.estado,t,p)))['letras'] if q[4]>.3 and (q[-1][2]-q[-1][0])*(q[-1][3]-q[-1][1])<.45*W*H]
+    def linha_legenda(s,p,t):
+        """A linha da tela em que a legenda do plano começa no segundo t dele."""
+        return s.legendas.linha(p,t,s._placas_em)
     def legenda(s,img,p,t):
-        if p.legenda is False: return img
-        k=p.legenda if isinstance(p.legenda,dict) else {}
-        at=p.falando(t) or [(F,tb-1e-3) for F,ta,tb,ini in p.trechos if 0<=t-(ini+tb-ta)<.18 and tb>=F.dur-1e-6][-1:]
-        for F,u in at[:1]:
-            P=F.texto.split(); pg,atual=s._pagina(F,u); img=img.copy(); y=s.linha_legenda(p,t); x0=k.get('x',efeitos.LEG.x)
-            s._leg=efeitos.legenda(img,[[P[i] for i in l] for l in pg],[[i==atual for i in l] for l in pg],int(x0),int(y),{a:_cor(s.estilo[a]) for a in NEUTRO},k.get('nome'))
+        """A imagem com a legenda por cima. Onde ela caiu fica em `_leg`, para o `confere`. As cores vão a cada vez porque há vídeo que troca `v.estilo` depois de criado."""
+        img,caixa=s.legendas.desenha(img,p,t,{a:_cor(s.estilo[a]) for a in NEUTRO},s._placas_em)
+        if caixa is not None: s._leg=caixa
         return img
     def main(s,argv=None): import render_; return render_.main(s,argv)
 def _redondo(x):

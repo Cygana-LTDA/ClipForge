@@ -28,7 +28,7 @@ Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`
 | Quadro-chave, `Caminho`, `Tremor`; a curva escrita em texto | `motor/movimento_.py`; `motor/curvas.py` |
 | O que a pessoa faz a cada segundo, como a ação vira desenho, onde ela cai na tela; a câmera do plano | `motor/atuacao_.py` |
 | Texto, balão ou `Sobre` | `motor/letreiro_.py` (onde fica) e `motor/efeitos.py` (desenho) |
-| Regra de legenda | `motor/efeitos.py` (desenho) e `estudio.py` (quando e onde aparece) |
+| Legenda | `motor/legenda_.py` (como a fala se divide e em que linha fica) e `motor/efeitos.py` (desenho) |
 | Aviso de `confere` | `motor/render_.py` |
 | Peça de roupa, cabelo ou traço que serve a várias pessoas | `gente/rosto_elenco.py` (close) e `gente/gente_corpo.py` (corpo inteiro) |
 | Comando | `comandos/`, com o nome no quadro acima |

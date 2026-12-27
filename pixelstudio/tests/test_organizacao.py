@@ -86,7 +86,7 @@ def test_um_modulo_por_arquivo():
 
 
 # cache: a base inteira, só o que o vídeo importou do acervo, e nunca um comando
-MUDA = ("estudio.py", "motor/movimento_.py", "motor/atuacao_.py", "motor/letreiro_.py", "motor/fonte.py", "motor/moveis.py", "gente/gente_poses.py", "gente/rosto_gente.py", "acervo/lugares/sala_pixel.py", "acervo/lugares/padaria.py",
+MUDA = ("estudio.py", "motor/movimento_.py", "motor/atuacao_.py", "motor/letreiro_.py", "motor/legenda_.py", "motor/fonte.py", "motor/moveis.py", "gente/gente_poses.py", "gente/rosto_gente.py", "acervo/lugares/sala_pixel.py", "acervo/lugares/padaria.py",
         "acervo/objetos/padaria.py", "acervo/objetos/rede.py", "acervo/personagens/casa.py", "acervo/acoes/andar.py", "acervo/efeitos/clima.py")
 NAO_MUDA = ("comandos/acervo.py", "comandos/folha.py", "comandos/novo.py", "comandos/voz.py", "motor/render_.py", "demo.py", "exemplo_ambiente.py", "acervo/lugares/galpao.py", "acervo/objetos/galpao.py", "acervo/efeitos/extras.py")
 
