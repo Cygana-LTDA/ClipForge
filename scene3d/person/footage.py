@@ -241,7 +241,3 @@ def env_overrides(pairs: list[str] | None) -> dict:
             raise ValueError(f"--matte {text!r}: {p} não tem matte.json")
         out[take.strip()] = p
     return out
-
-
-def sha_cache_clear() -> None:
-    _SHA.clear()

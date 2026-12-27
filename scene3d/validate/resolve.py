@@ -195,12 +195,3 @@ def frame_cache_key(take_hash_hex: str, profile: dict, frame_in_take: int,
     material = {"schema": FRAME_KEY_SCHEMA, "take": take_hash_hex, "profile": profile_for_key(profile),
                 "blender": blender_version, "builder": builder_version, "frame": frame_in_take}
     return hashlib.sha256(canonical_json(material)).hexdigest()
-
-
-def room_at(scene: ResolvedScene, frame: int) -> tuple[ResolvedRoom, int]:
-    """(room, frame inside it) of a scene frame."""
-    for r in scene.rooms:
-        if r.start_frame <= frame < r.end_frame:
-            return r, frame - r.start_frame
-    raise ResolveError(f"quadro {frame} fora da cena (0 a {scene.total_frames - 1})")
-
