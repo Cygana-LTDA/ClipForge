@@ -1,0 +1,113 @@
+using ClipForge.Api.Data;
+using ClipForge.Api.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace ClipForge.Api.Services;
+
+/// <summary>The video of a cut (<see cref="JobKinds.Render"/>).</summary>
+public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderValidationService renderValidation)
+{
+    internal JobDefinition Definition => new(JobKinds.Render, JobLane.Renders, RunAsync)
+    {
+        Demand = new(JobWeight.Slot, "api-ffmpeg-render", "clip"),
+        CleanupAsync = MarkFailedAsync,
+    };
+
+    /// <summary>A cut that was edited again belongs to its newer job, and keeps the status of that one.</summary>
+    private static async Task MarkFailedAsync(AppDbContext db, Job job, string status, string error, CancellationToken ct)
+    {
+        if (status != JobStatus.Failed || job.ClipId is not { } clipId) return;
+        var clip = await db.Clips.FindAsync([clipId], ct);
+        if (clip is null || clip.CurrentEditRevisionId != job.EditRevisionId) return;
+        clip.Status = "failed";
+        clip.ErrorMessage = error;
+    }
+
+    private async Task RunAsync(AppDbContext db, Job job, CancellationToken ct)
+    {
+        var clip = await db.Clips.Include(c => c.Project).FirstOrDefaultAsync(c => c.Id == job.ClipId, ct) ?? throw new InvalidOperationException("Corte não encontrado.");
+        clip.Status = "rendering"; clip.ErrorMessage = null; await db.SaveChangesAsync(ct);
+        var editRevision = job.EditRevisionId is Guid revisionId
+            ? await db.EditRevisions.AsNoTracking().FirstOrDefaultAsync(item => item.Id == revisionId && item.ClipId == clip.Id, ct)
+                ?? throw new InvalidOperationException("A revisão de edição usada pelo job não existe mais.")
+            : null;
+        var edit = editRevision is null ? null : EditRevisionService.Parse(editRevision);
+        if (edit is not null) EditRevisionService.Validate(edit, clip.Project.DurationSeconds);
+        var folder = editRevision is null
+            ? paths.Clip(clip.Id)
+            : Path.Combine(paths.Clip(clip.Id), "revisions", editRevision.Id.ToString("N"));
+        Directory.CreateDirectory(folder);
+        var temporaryOutput = Path.Combine(folder, "rendering.mp4");
+        var output = paths.ClipOutput(clip.Project.Name, clip.SequenceNumber, clip.Title);
+        var start = edit?.StartSeconds ?? clip.StartSeconds;
+        var end = edit?.EndSeconds ?? clip.EndSeconds;
+        var ass = Path.Combine(folder, "captions-and-motion.ass");
+        var captionOptions = edit is null ? CaptionStyles.ParseOptions(clip.CaptionStyleOptionsJson) : edit.Captions.StyleOptions;
+        var captionStyle = edit?.Captions.Style ?? clip.CaptionStyle;
+        // A saved edit is the whole document: without the field it is a classic cut, whatever the cut was created with.
+        var appearance = edit is null ? ClipAppearance.Parse(clip.AppearanceJson) : edit.Appearance;
+        var captionsExpected = edit is null ? clip.SubtitlesEnabled : edit.Captions is { Enabled: true, Cues.Count: > 0 };
+        var transcriptJsonPath = editRevision is null ? clip.Project.TranscriptJsonPath
+            : captionsExpected ? await FindEditTranscriptPathAsync(db, clip.ProjectId, editRevision.CreatedAt, ct) : null;
+        var captionsGenerated = await TranscriptService.CreateAnimatedClipAssAsync(
+            transcriptJsonPath,
+            ass,
+            start,
+            end,
+            clip.SequenceNumber,
+            clip.Title,
+            ct,
+            captionsExpected,
+            captionStyle,
+            captionOptions,
+            edit?.Captions.Cues,
+            appearance);
+        if (captionsExpected && !captionsGenerated)
+            throw new InvalidOperationException("As legendas foram solicitadas, mas não há palavras oficiais no intervalo do corte.");
+        Sources.KeptSource.Of(clip.Project)?.Require((decimal)start, (decimal)end);
+        var renderTimer = PipelineTimings.Start();
+        var picture = await media.ReadPictureAsync(clip.Project.SourcePath, start, end, appearance, ct);
+        if (edit is null)
+            await media.RenderVerticalAsync(clip.Project.SourcePath, temporaryOutput, clip.StartSeconds, clip.EndSeconds, ass, ct, appearance, picture);
+        else
+            await media.RenderEditAsync(clip.Project.SourcePath, temporaryOutput, edit, ass, clip.Project.HasAudio, ct, picture);
+        PipelineTimings.Record(job, "render", renderTimer.Elapsed);
+        var validationTimer = PipelineTimings.Start();
+        await renderValidation.ValidateAsync(temporaryOutput, end - start, clip.Project.HasAudio,
+            captionsExpected, ass, captionStyle, captionOptions, ct, appearance);
+        PipelineTimings.Record(job, "validation", validationTimer.Elapsed);
+        await db.Entry(clip).ReloadAsync(ct);
+        if (clip.CurrentEditRevisionId == job.EditRevisionId)
+        {
+            File.Move(temporaryOutput, output, true);
+            clip.OutputPath = output;
+            clip.Status = "completed";
+            clip.ErrorMessage = null;
+        }
+        else
+        {
+            File.Delete(temporaryOutput);
+            var currentRenderPending = await db.Jobs.AsNoTracking().AnyAsync(item =>
+                item.Id != job.Id && item.ClipId == clip.Id && item.Kind == JobKinds.Render &&
+                item.EditRevisionId == clip.CurrentEditRevisionId &&
+                (item.Status == JobStatus.Queued || item.Status == JobStatus.Running), ct);
+            clip.Status = currentRenderPending ? "queued" : clip.OutputPath is not null ? "completed" : "draft";
+            clip.ErrorMessage = null;
+        }
+        job.Progress = 95;
+    }
+
+    private static async Task<string?> FindEditTranscriptPathAsync(
+        AppDbContext db, Guid projectId, DateTimeOffset editCreatedAt, CancellationToken ct)
+    {
+        var revisions = await db.TranscriptRevisions.AsNoTracking()
+            .Where(revision => revision.ProjectId == projectId)
+            .Select(revision => new { revision.Id, revision.CreatedAt, revision.JsonPath, revision.IsWordAnalysisCompatible }).ToListAsync(ct);
+        // Edit v1 does not store word timings. Only the latest compatible immutable transcript
+        // available at the time of the edit may supply optional karaoke timing.
+        var matching = revisions.Where(revision => revision.CreatedAt <= editCreatedAt)
+            .OrderByDescending(revision => revision.CreatedAt).ThenBy(revision => revision.Id)
+            .FirstOrDefault();
+        return matching is { IsWordAnalysisCompatible: true } ? matching.JsonPath : null;
+    }
+}

@@ -1,4 +1,3 @@
-using ClipForge.Api.Models;
 using ClipForge.Api.Services.Scheduling;
 
 namespace ClipForge.Api.Services;
@@ -32,7 +31,7 @@ public sealed record JobQueueOptions
 /// Whisper and Kokoro share one reservation because both load large models.
 /// </summary>
 /// <remarks>
-/// An animation render (<see cref="JobKinds.AnimationRender"/>) runs five headless-shell workers plus FFmpeg and
+/// An animation render (<see cref="JobWeight.Whole"/>) runs five headless-shell workers plus FFmpeg and
 /// saturates the CPU, so it takes every slot (docs/index.html#animacao-backend): it never runs beside another render or a
 /// transcription. The speech reservation still wins: a waiting transcription blocks a new animation render and gets
 /// the first slot an animation releases. A waiting animation render is not overtaken by single-slot renders (they
@@ -62,44 +61,19 @@ public sealed class HeavyWorkGate
     }
 
     /// <summary>
-    /// Waits for the internal slot of <paramref name="kind"/> and, with a machine scheduler, for its machine slots.
+    /// Waits for the internal slot of <paramref name="demand"/> and, with a machine scheduler, for its machine slots.
     /// The returned lease is a <see cref="HeavyWorkLease"/> when the machine was asked.
     /// </summary>
+    /// <param name="demand">Null for a job that takes no slot: it starts at once.</param>
     /// <param name="asked">What was asked of this job, beyond its kind: its time, whether it is a preview, which voice, its memory.</param>
-    internal Task<IDisposable> AcquireAsync(string kind, CancellationToken ct, string? description = null, JobTurn? asked = null)
+    internal Task<IDisposable> AcquireAsync(JobDemand? demand, CancellationToken ct, string? description = null, JobTurn? asked = null)
     {
-        var internalLease = AcquireInternal(kind, ct);
-        if (_machine is null || MachineKind(kind, asked?.CpuVoice ?? false) is not { } machineKind) return internalLease;
-        return AcquireMachineAsync(internalLease, machineKind, asked?.MemoryLabel ?? MemoryLabel(kind), description ?? $"API ClipForge: job {kind}", asked ?? new(), ct);
+        if (demand is null) return Task.FromResult<IDisposable>(NoopLease.Instance);
+        var internalLease = AcquireInternal(demand.Weight, ct);
+        if (_machine is null) return internalLease;
+        var machineRow = asked?.MachineRow ?? demand.MachineRow;
+        return AcquireMachineAsync(internalLease, machineRow, asked?.MemoryLabel ?? demand.MemoryLabel, description ?? $"API ClipForge: {machineRow}", asked ?? new(), ct);
     }
-
-    /// <summary>
-    /// The row of <c>job-resources.json</c> for an API job kind (before the internal normalization), or null for kinds
-    /// that take no slot. A narration asks for the GPU unless its voice is known to run on the CPU (<see cref="JobTurn.CpuVoice"/>).
-    /// </summary>
-    internal static string? MachineKind(string kind, bool cpuVoice = false) => kind switch
-    {
-        JobKinds.Transcribe or JobKinds.NarrationTranscribe or JobKinds.NarrationTestTranscribe => "whisper-api",
-        JobKinds.Narrate or JobKinds.NarrationTest => cpuVoice ? "narration-kokoro" : "narration-gpu",
-        JobKinds.Render or JobKinds.NarrativeRender or JobKinds.VerticalAdMusic or JobKinds.MotionRender or JobKinds.SequenceReview
-            or JobKinds.SourcePieces => "api-ffmpeg-render",
-        JobKinds.AnimationRender => "animation-render",
-        JobKinds.AnimationLint => "animation-lint",
-        _ => null,
-    };
-
-    /// <summary>Jobs that share a row and take very different memory learn apart (docs/index.html#reserva-de-memoria): a remix of
-    /// 100 MiB must not lower what a clip of 1.8 GB reserves. Part of the keys of <c>job-memory.json</c>: a new name starts again.</summary>
-    internal static string? MemoryLabel(string kind) => kind switch
-    {
-        JobKinds.Render => "clip",
-        JobKinds.MotionRender => "motion",
-        JobKinds.NarrativeRender => "narrative",
-        JobKinds.VerticalAdMusic => "ad-music",
-        JobKinds.SourcePieces => "source-pieces",
-        JobKinds.SequenceReview => "sequence",
-        _ => null,
-    };
 
     private async Task<IDisposable> AcquireMachineAsync(Task<IDisposable> internalLease, string machineKind, string? memoryLabel, string description,
         JobTurn asked, CancellationToken ct)
@@ -124,30 +98,17 @@ public sealed class HeavyWorkGate
         }
     }
 
-    private Task<IDisposable> AcquireInternal(string kind, CancellationToken ct)
+    private Task<IDisposable> AcquireInternal(JobWeight weight, CancellationToken ct)
     {
-        // Narration (Kokoro on the CPU or a GPU TTS process) and the Whisper pass over its WAV share the speech
-        // reservation, so they never run beside each other or beside a media transcription.
-        if (kind is JobKinds.Narrate or JobKinds.NarrationTranscribe or JobKinds.NarrationTest or JobKinds.NarrationTestTranscribe)
-            kind = JobKinds.Transcribe;
-        // A vertical-ad remix (two loudnorm passes + an AAC mux) is lighter than a render but still FFmpeg CPU work,
-        // so it takes a render slot: it never runs beside two renders and still yields to a waiting transcription.
-        // The animation lint is one browser on the GPU: one slot too, unlike the animation render.
-        if (kind is JobKinds.NarrativeRender or JobKinds.VerticalAdMusic or JobKinds.MotionRender or JobKinds.SequenceReview
-            or JobKinds.SourcePieces or JobKinds.AnimationLint)
-            kind = JobKinds.Render;
-        if (kind is not (JobKinds.Render or JobKinds.Transcribe or JobKinds.AnimationRender))
-            return Task.FromResult<IDisposable>(NoopLease.Instance);
-
         lock (_sync)
         {
-            if (CanGrantImmediately(kind))
+            if (CanGrantImmediately(weight))
             {
-                Activate(kind);
-                return Task.FromResult<IDisposable>(new Lease(this, kind));
+                Activate(weight);
+                return Task.FromResult<IDisposable>(new Lease(this, weight));
             }
 
-            var waiter = new Waiter(kind);
+            var waiter = new Waiter(weight);
             waiter.Node = _waiters.AddLast(waiter);
             if (ct.CanBeCanceled)
                 waiter.Cancellation = ct.Register(() => Cancel(waiter, ct));
@@ -161,23 +122,23 @@ public sealed class HeavyWorkGate
         lock (_sync) return (_activeRenders, _activeTranscriptions, _waiters.Count);
     }
 
-    /// <summary>Slots a lease of <paramref name="kind"/> occupies: all of them for an animation render, one otherwise.</summary>
-    private int Weight(string kind) => kind == JobKinds.AnimationRender ? _slots : 1;
+    /// <summary>Slots a lease of <paramref name="weight"/> occupies.</summary>
+    private int Slots(JobWeight weight) => weight == JobWeight.Whole ? _slots : 1;
 
-    private bool CanGrantImmediately(string kind)
+    private bool CanGrantImmediately(JobWeight weight)
     {
-        if (_activeRenders + _activeTranscriptions + Weight(kind) > _slots) return false;
-        if (kind == "transcribe") return _activeTranscriptions == 0;
-        return !_waiters.Any(waiter => waiter.Kind is "transcribe" or JobKinds.AnimationRender);
+        if (_activeRenders + _activeTranscriptions + Slots(weight) > _slots) return false;
+        if (weight == JobWeight.Speech) return _activeTranscriptions == 0;
+        return !_waiters.Any(waiter => waiter.Weight is JobWeight.Speech or JobWeight.Whole);
     }
 
-    private void Release(string kind)
+    private void Release(JobWeight weight)
     {
         List<Waiter> granted = [];
         lock (_sync)
         {
-            if (kind == "transcribe") _activeTranscriptions--;
-            else _activeRenders -= Weight(kind);
+            if (weight == JobWeight.Speech) _activeTranscriptions--;
+            else _activeRenders -= Slots(weight);
             GrantWaiters(granted);
         }
         Complete(granted);
@@ -206,25 +167,25 @@ public sealed class HeavyWorkGate
             var node = _waiters.First;
             if (_activeTranscriptions == 0)
             {
-                var transcription = _waiters.FirstOrDefault(waiter => waiter.Kind == "transcribe");
+                var transcription = _waiters.FirstOrDefault(waiter => waiter.Weight == JobWeight.Speech);
                 if (transcription is not null) node = transcription.Node;
             }
             if (node is null) break;
             var waiter = node.Value;
-            if (waiter.Kind == "transcribe" && _activeTranscriptions > 0) break;
+            if (waiter.Weight == JobWeight.Speech && _activeTranscriptions > 0) break;
             // Strict order: a waiter that does not fit (an animation render needs every slot) keeps the ones behind it waiting.
-            if (_activeRenders + _activeTranscriptions + Weight(waiter.Kind) > _slots) break;
+            if (_activeRenders + _activeTranscriptions + Slots(waiter.Weight) > _slots) break;
             _waiters.Remove(node);
             waiter.Node = null;
-            Activate(waiter.Kind);
+            Activate(waiter.Weight);
             granted.Add(waiter);
         }
     }
 
-    private void Activate(string kind)
+    private void Activate(JobWeight weight)
     {
-        if (kind == "transcribe") _activeTranscriptions++;
-        else _activeRenders += Weight(kind);
+        if (weight == JobWeight.Speech) _activeTranscriptions++;
+        else _activeRenders += Slots(weight);
     }
 
     private void Complete(IEnumerable<Waiter> waiters)
@@ -232,23 +193,23 @@ public sealed class HeavyWorkGate
         foreach (var waiter in waiters)
         {
             waiter.Cancellation.Dispose();
-            waiter.Completion.TrySetResult(new Lease(this, waiter.Kind));
+            waiter.Completion.TrySetResult(new Lease(this, waiter.Weight));
         }
     }
 
-    private sealed class Waiter(string kind)
+    private sealed class Waiter(JobWeight weight)
     {
-        public string Kind { get; } = kind;
+        public JobWeight Weight { get; } = weight;
         public TaskCompletionSource<IDisposable> Completion { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         public LinkedListNode<Waiter>? Node { get; set; }
         public CancellationTokenRegistration Cancellation { get; set; }
     }
 
-    private sealed class Lease(HeavyWorkGate owner, string kind) : IDisposable
+    private sealed class Lease(HeavyWorkGate owner, JobWeight weight) : IDisposable
     {
         private HeavyWorkGate? _owner = owner;
-        public void Dispose() => Interlocked.Exchange(ref _owner, null)?.Release(kind);
+        public void Dispose() => Interlocked.Exchange(ref _owner, null)?.Release(weight);
     }
 
     private sealed class NoopLease : IDisposable

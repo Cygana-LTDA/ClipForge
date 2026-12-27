@@ -9,7 +9,10 @@ public static class MotionEndpoints
 {
     public static IServiceCollection AddMotion(this IServiceCollection services) =>
         services.AddSingleton(provider => MotionTools.From(provider.GetRequiredService<IWebHostEnvironment>()))
-            .AddSingleton<MotionStore>().AddSingleton<MotionRendering>();
+            .AddSingleton<MotionStore>().AddSingleton<MotionRendering>()
+            .AddSingleton(provider => new JobDefinition(JobKinds.MotionRender, JobLane.NarrativeRenders,
+                (_, job, ct) => provider.GetRequiredService<MotionRendering>().ProcessAsync(job.Id, ct))
+                { Demand = new(JobWeight.Slot, "api-ffmpeg-render", "motion") });
 
     public static void MapMotion(this WebApplication app)
     {

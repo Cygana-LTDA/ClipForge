@@ -142,11 +142,7 @@ public sealed class ClipProductionPipelineTests
             var configuration = new ConfigurationBuilder().AddInMemoryCollection().Build();
             var runner = new FailingProcessRunner();
             var media = new MediaService(runner);
-            var queue = new JobQueue(factory, paths, media, new TranscriptService(runner, paths, configuration),
-                new TranscriptRevisionService(factory, configuration, NullLogger<TranscriptRevisionService>.Instance),
-                new YoutubeDownloadService(runner, paths, configuration), new DownloadedVideoStorage(paths, configuration),
-                new TranscriptionAudioCache(media, paths, NullLogger<TranscriptionAudioCache>.Instance),
-                new RenderValidationService(media), new DownloadProgressStore(), configuration, NullLogger<JobQueue>.Instance);
+            var queue = new JobQueue(factory, [], new DownloadProgressStore(), configuration, NullLogger<JobQueue>.Instance);
             var service = new ClipProductionService(factory, queue);
             var requests = new CreateClipRequest[]
             {

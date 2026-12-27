@@ -217,13 +217,10 @@ public sealed class DownloadBatchServiceTests
             var paths = new AppPaths(Path.Combine(root, "data"));
             var factory = Factory();
             var progress = new DownloadProgressStore();
-            var media = new MediaService(Runner);
             var youtube = new YoutubeDownloadService(Runner, paths, configuration);
             var videos = new DownloadedVideoStorage(paths, configuration);
-            var queue = new JobQueue(factory, paths, media, new TranscriptService(Runner, paths, configuration),
-                new TranscriptRevisionService(factory, configuration, NullLogger<TranscriptRevisionService>.Instance),
-                youtube, videos, new TranscriptionAudioCache(media, paths, NullLogger<TranscriptionAudioCache>.Instance),
-                new RenderValidationService(media), progress, configuration, NullLogger<JobQueue>.Instance);
+            // Never started: what is asked here is what enters the queue.
+            var queue = new JobQueue(factory, [], progress, configuration, NullLogger<JobQueue>.Instance);
             return (paths, factory, progress, youtube, videos, queue);
         }
 

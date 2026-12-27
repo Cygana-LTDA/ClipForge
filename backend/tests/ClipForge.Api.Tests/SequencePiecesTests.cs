@@ -177,17 +177,8 @@ public sealed partial class SequenceReviewTests
         Assert.Empty(Directory.GetDirectories(pieces));
         Assert.Empty(Directory.GetDirectories(Path.Combine(paths.Project(project), "sequence-review", "work")));
 
-        JobQueue Queue(SequenceReviewService reviews)
-        {
-            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-                { ["Youtube:DownloadDirectory"] = Path.Combine(_root, "originais") }).Build();
-            var media = new MediaService(_runner);
-            return new(factory, paths, media, new TranscriptService(_runner, paths, configuration),
-                new TranscriptRevisionService(factory, configuration, NullLogger<TranscriptRevisionService>.Instance),
-                new YoutubeDownloadService(_runner, paths, configuration), new DownloadedVideoStorage(paths, configuration),
-                new TranscriptionAudioCache(media, paths, NullLogger<TranscriptionAudioCache>.Instance), new RenderValidationService(media),
-                new DownloadProgressStore(), configuration, NullLogger<JobQueue>.Instance, sequenceReview: reviews);
-        }
+        JobQueue Queue(SequenceReviewService reviews) => new(factory, [SequenceReviewQueue.Definition(reviews)], new DownloadProgressStore(),
+            new ConfigurationBuilder().Build(), NullLogger<JobQueue>.Instance);
     }
 
     [Fact]
