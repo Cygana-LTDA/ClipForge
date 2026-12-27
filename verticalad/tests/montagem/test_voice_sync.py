@@ -1,4 +1,4 @@
-"""mix.voiceSync: the voice filters hold the sound back 30 ms, and the field gives them back (build.voice_chain)."""
+"""mix.voiceSync: the voice filters hold the sound back 30 ms, and the field gives them back (ad_sound.voice_chain)."""
 import json
 import subprocess
 from pathlib import Path
@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import ad_sound
 import adlib
-import build
 
 CASES = json.loads((Path(__file__).parents[1] / "fixtures" / "overlay" / "mix-voice.json").read_text(encoding="utf-8"))["cases"]
 
@@ -29,7 +29,7 @@ def test_the_voice_comes_out_when_it_came_in_at_any_rate(rate, held):
 
     def heard(sync):
         pcm = ["-f", "f32le", "-ar", str(rate), "-ac", "1"]
-        out = subprocess.run(["ffmpeg", "-v", "error", *pcm, "-i", "-", "-af", build.voice_chain(sync, rate), *pcm, "-"],
+        out = subprocess.run(["ffmpeg", "-v", "error", *pcm, "-i", "-", "-af", ad_sound.voice_chain(sync, rate), *pcm, "-"],
                              input=said.astype("<f4").tobytes(), capture_output=True, check=True).stdout
         sound = np.frombuffer(out, "<f4")
         match = np.fft.irfft(np.fft.rfft(sound, 2 * rate) * np.conj(np.fft.rfft(said, 2 * rate)))

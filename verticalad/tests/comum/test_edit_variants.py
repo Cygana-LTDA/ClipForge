@@ -8,6 +8,7 @@ import subprocess
 import numpy as np
 import pytest
 
+import ad_sound
 import ad_timing
 import adlib
 import build
@@ -250,7 +251,7 @@ def test_base_and_audio_without_end_card(tmp_path):
         k.words = [{"text": "x", "start": k.out, "end": k.out + 0.1}]
     (work / "timing.js").write_text("window.TIMING = " + json.dumps({"words": {k.id: [["x", k.out, k.out + 0.1]] for k in ed.takes}}) + ";",
                                     encoding="utf-8")
-    build.stage_audio(ed, work)
+    ad_sound.stage_audio(ed, work)
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(work / "mix.wav")],
                                capture_output=True, text=True, check=True).stdout)
     assert abs(dur - ed.total) < 0.03

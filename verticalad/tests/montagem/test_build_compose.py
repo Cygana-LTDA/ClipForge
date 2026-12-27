@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 import ad_files
+import ad_sound
 import adlib
 import build
 
@@ -164,7 +165,7 @@ def test_compose_writes_stems_and_remuxes_delivery(tmp_path):
     assert st["schema"] == "clipforge.vertical-ad-stems" and st["version"] == 1
     assert (st["video"], st["voice"], st["sfx"]) == ("stems/video.mp4", "voice.wav", "sfx.wav")
     assert (st["fps"], st["frames"], st["total"]) == (FPS, TOTAL_F, round(ed.total, 4))
-    assert st["mix"] == build.MIX_DEFAULTS
+    assert st["mix"] == ad_sound.MIX_DEFAULTS
     assert Path(st["output"]) == out.resolve()
     assert st["createdAt"].endswith("Z")
     assert cover.is_file()

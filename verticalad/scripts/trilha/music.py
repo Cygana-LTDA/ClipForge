@@ -779,10 +779,10 @@ def update_stems(work: Path, before: dict, *, output: Path, mdir: Path, track_id
         adlib.log("! stems/stems.json mudou durante o apply; manifesto mantido (revise a remixagem com --video)")
         return False
     rel = lambda p: Path(os.path.relpath(p, work)).as_posix()
-    import build
+    import ad_sound
     now.update({"output": str(Path(output).resolve()), "music": rel(mdir / "music.wav"), "mixAudio": rel(mdir / "mix.wav"),
                 "apply": rel(mdir / "apply.json"), "trackId": track_id,
-                "mix": {k: mix[k] for k in build.MIX_DEFAULTS if k in mix}, "remixedAt": now_iso()})
+                "mix": {k: mix[k] for k in ad_sound.MIX_DEFAULTS if k in mix}, "remixedAt": now_iso()})
     sp = work / "stems" / "stems.json"
     tmp = sp.with_name(f".{sp.name}.tmp-{os.getpid()}")
     tmp.write_text(json.dumps(now, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -805,6 +805,7 @@ def video_md5(path: Path) -> str:
 
 def cmd_apply(args) -> int:
     # imported here: scan must keep working while the files of the build are being edited
+    import ad_sound
     import ad_timing
     import build
 
@@ -863,12 +864,12 @@ def cmd_apply(args) -> int:
     try:
         if partial.exists():
             partial.unlink()           # stale partial from a hard-killed earlier run (always ours)
-        build.stage_music(ed, m, mdir)
+        ad_sound.stage_music(ed, m, mdir)
         progress(35)
-        mix = build.mix_settings(ed.data)
-        # same graph and two-pass loudnorm as a fresh build (build.mix_tracks is the only copy);
+        mix = ad_sound.mix_settings(ed.data)
+        # same graph and two-pass loudnorm as a fresh build (ad_sound.mix_tracks is the only copy);
         # `run` keeps FFmpeg killable on cancel
-        build.mix_tracks(voice, mdir / "music.wav", sfx, mix, mdir / "mix.wav", run=run, on_measured=lambda: progress(60))
+        ad_sound.mix_tracks(voice, mdir / "music.wav", sfx, mix, mdir / "mix.wav", run=run, on_measured=lambda: progress(60))
         progress(80)
         # one mux for builds and remixes: a delivery with a new track is muxed exactly like the original
         getattr(build, "mux_delivery", mux)(video, mdir / "mix.wav", partial)

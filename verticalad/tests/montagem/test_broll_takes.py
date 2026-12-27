@@ -7,6 +7,7 @@ import json
 
 import pytest
 
+import ad_sound
 import adlib
 import build
 import review
@@ -50,9 +51,9 @@ def test_take_gain_levels_speech_only(tmp_path):
                           {"id": "B2", "start": 4.0, "end": 4.5, "audio": "mute"}])
     measured = []
     meas = lambda w: measured.append(w) or -32.5
-    assert build.take_voice_gain(ed.takes[0], "a.wav", meas) == "volume=12.50dB"
-    assert build.take_voice_gain(ed.takes[1], "b.wav", meas) == "volume=0.00dB"
-    assert build.take_voice_gain(ed.takes[2], "c.wav", meas) == "volume=0"
+    assert ad_sound.take_voice_gain(ed.takes[0], "a.wav", meas) == "volume=12.50dB"
+    assert ad_sound.take_voice_gain(ed.takes[1], "b.wav", meas) == "volume=0.00dB"
+    assert ad_sound.take_voice_gain(ed.takes[2], "c.wav", meas) == "volume=0"
     assert measured == ["a.wav"]          # B-roll is never measured, so a silent take cannot fail
 
 

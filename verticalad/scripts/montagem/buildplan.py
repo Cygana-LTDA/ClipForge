@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_sound
 import ad_timing
 import adlib
 import build
@@ -212,7 +213,7 @@ class Plan:
             self.rng_known = False
             return {"action": "depends", "dependsOn": timing_dep or "audio de uma versão anterior (efeitos em sequência)"}
         with quiet():
-            *_, receipt = build.audio_inputs(ed, work, self.cache)
+            *_, receipt = ad_sound.audio_inputs(ed, work, self.cache)
         if receipt.matches():
             return {"action": "reuse", "why": "recibo confere"}
         pcm = []

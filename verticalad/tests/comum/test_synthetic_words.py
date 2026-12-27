@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import ad_sound
 import adlib
 import build
 import media_cache
@@ -53,7 +54,7 @@ def test_the_audio_stage_names_the_silent_take_too(silent):
     del doc["synthetic"]
     (work / "words.json").write_text(json.dumps(doc), encoding="utf-8")
     with pytest.raises(RuntimeError, match="o take R1 não tem som"):
-        build.stage_audio(ed, work, work / "cache")
+        ad_sound.stage_audio(ed, work, work / "cache")
 
 
 def test_synthetic_words_build_a_draft_and_mark_words_json(silent, capsys):
@@ -63,10 +64,10 @@ def test_synthetic_words_build_a_draft_and_mark_words_json(silent, capsys):
     doc = json.loads((work / "words.json").read_text(encoding="utf-8"))
     assert doc["synthetic"] is True and [w[0] for w in doc["R1"]] == ["Oi", "tudo"]
     assert "synthetic" not in json.loads((work / "timing.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))["words"]
-    build.stage_audio(ed, work, work / "cache")
+    ad_sound.stage_audio(ed, work, work / "cache")
     log = capsys.readouterr().out
     assert "take R1 sem som: nível da voz não ajustado" in log and "mixagem sem som nenhum" in log
-    assert build.wav_samples(work / "mix.wav") == build.wav_samples(work / "voice.wav")
+    assert ad_sound.wav_samples(work / "mix.wav") == ad_sound.wav_samples(work / "voice.wav")
 
 
 def test_real_words_leave_words_json_as_it_was(tmp_path, monkeypatch):

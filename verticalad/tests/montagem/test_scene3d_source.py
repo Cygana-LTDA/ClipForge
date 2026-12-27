@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 import ad_files
+import ad_sound
 import adlib
 import build
 import media_cache
@@ -265,7 +266,7 @@ def test_run_build_renders_the_scene_after_words_and_before_the_first_render_sta
     monkeypatch.setattr(build, "ensure_scene3d", lambda e, words: order.append(("scene3d", e is ed, words.name)))
     for owner, name in STAGE_FILES:
         monkeypatch.setattr(owner, name, lambda *a, _n=name, **k: order.append(_n))
-    monkeypatch.setattr(build, "audio_with_reuse", lambda *a, **k: order.append("audio"))
+    monkeypatch.setattr(ad_sound, "audio_with_reuse", lambda *a, **k: order.append("audio"))
     args = SimpleNamespace(edit=str(ed.path), workers=1, overwrite=True, output=None, cover_output=None, range=None,
                            no_whisper=False, blocks=False)
     build.run_build(ed, tmp_path / "work", ["main"], build.STAGES, args)
@@ -303,7 +304,7 @@ def test_the_room_is_asked_before_the_first_render_stage_even_without_base(tmp_p
     monkeypatch.setattr(build, "ensure_scene3d", scene)
     for owner, name in STAGE_FILES:
         monkeypatch.setattr(owner, name, lambda *a, _n=name, **k: events.append(_n))
-    monkeypatch.setattr(build, "audio_with_reuse", lambda *a, **k: events.append("audio"))
+    monkeypatch.setattr(ad_sound, "audio_with_reuse", lambda *a, **k: events.append("audio"))
     args = SimpleNamespace(edit=str(ed.path), workers=1, overwrite=True, output=None, cover_output=None, range=None,
                            no_whisper=False, blocks=False)
     build.run_build(ed, tmp_path / "work", ["main"], ["frames", "compose"], args, _Turns(events))

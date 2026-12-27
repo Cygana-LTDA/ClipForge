@@ -75,8 +75,9 @@ import qc
 import safearea
 import zones
 from ad_files import take_source as build_take_source
+from ad_sound import bus_filter, mix_settings, wav_samples
 from ad_timing import load_timing
-from build import bus_filter, delivered_path, mix_settings, wav_samples
+from build import delivered_path
 from take_speech import WHISPER_TAG, valid_cached_words
 from build_cache import input_key, tool_stamp
 
