@@ -24,8 +24,7 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
 - `canais`: the style step every creative Skill runs first, and the channel files (`canais/README.md`).
 - `radar`: Content Radar instructions and package model.
 - `scheduler`: the machine's job queue, shared by all. `scripts`: setup, startup, `run_tests.py`, `check_skills.py`.
-- `docs/index.html#<anchor>`: architecture, contracts and API; `docs/pendencias.md`: open items
-  (`docs/fora-dos-planos.md`: those outside every plan).
+- `docs/index.html#<anchor>`: architecture, contracts and API; `docs/pendencias.md`: open items (plans: `docs/planos/`).
 - `voices/`: the user's voice references (gitignored except its README).
 
 ## Reading the architecture reference by anchor

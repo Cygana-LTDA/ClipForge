@@ -41,5 +41,5 @@ export const FAMILY_DONT: string[] = [
 export const GESTURE_NOTE = 'O gesto da marca é código (o kit em animation/src/brand): os elementos novos o aplicam sozinhos, e nenhuma prop pede curva ou percurso.';
 
 export function familySources(kit: string): string[] {
-  return ['docs/identidade-animacao-lotus.md', `animation/src/brand/${kit}.ts`, 'animation/src/brand/lotus-family.ts', `skills/clipforge-vertical-ad/brands/${kit}/brand.json`];
+  return ['docs/planos/identidade-animacao-lotus.md', `animation/src/brand/${kit}.ts`, 'animation/src/brand/lotus-family.ts', `skills/clipforge-vertical-ad/brands/${kit}/brand.json`];
 }

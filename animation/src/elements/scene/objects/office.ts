@@ -1,4 +1,4 @@
-/** Objects of the support desk as solids (docs/identidade-animacao-lotus.md, "Ambientes"): sizes in px of the table. */
+/** Objects of the support desk as solids (docs/planos/identidade-animacao-lotus.md, "Ambientes"): sizes in px of the table. */
 import type { Pt } from '../../diagram/path.ts';
 import { disc, line, rect, times, type Mark, type Rect } from '../perspective/marks.ts';
 import { cylinder, slab, type At, type Solid, type Tones } from '../perspective/solid.ts';

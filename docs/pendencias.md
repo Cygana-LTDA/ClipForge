@@ -11,7 +11,7 @@ itens pelo número.
 Material enviado e ainda sem resposta aparece como «à espera da resposta»: não conta como aprovado.
 As imagens e os vídeos citados ficam em `artifacts/`, fora do Git.
 
-Decisão sobre peça já feita e trabalho em outro lugar ficam em `docs/fora-dos-planos.md`.
+Decisão sobre peça já feita e trabalho em outro lugar ficam em `docs/planos/fora-dos-planos.md`.
 
 Escolha criativa ou de marca (estilo, cor, texto, padrão dos vídeos novos) não é pendência daqui: o ClipForge é a ferramenta, e
 quem decide é o pedido ou o repositório da marca (usuário, 24/12/2026). Aqui só entra o que falta para o sistema permitir a escolha.
@@ -20,7 +20,7 @@ Quem lê com o Markdown formatado vê a numeração seguida, sem os saltos. Ao r
 
 ## Cenário 3D
 
-O que falta: `docs/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3d`.
+O que falta: `docs/planos/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3d`.
 
 ### Sem depender do usuário
 
@@ -46,8 +46,8 @@ mudou. Vídeo pronto não muda.
 
 ## Voz clonada
 
-O que falta, causas medidas e correções A1 a A7: `docs/melhorias-voz-clonada.md`. O que gravar:
-`docs/roteiro-gravacao-voz.md` (o usuário disse que esse roteiro está errado: não usar até ele corrigir). As ferramentas:
+O que falta, causas medidas e correções A1 a A7: `docs/planos/melhorias-voz-clonada.md`. O que gravar:
+`docs/planos/roteiro-gravacao-voz.md` (o usuário disse que esse roteiro está errado: não usar até ele corrigir). As ferramentas:
 `skills/clipforge-narration-producer/references/voice-base.md`.
 
 **Decisão do usuário (19/12):** gravar uma base de referência boa antes de otimizar mais o código da
@@ -78,7 +78,7 @@ A pronúncia dos estrangeirismos não é bloqueio: decisão de 21/12, corrigir p
 
 ## Produção
 
-O que falta: `docs/melhorias-producao.md`.
+O que falta: `docs/planos/melhorias-producao.md`.
 
 ### Produção narrativa
 
@@ -108,8 +108,8 @@ intervalo e arrastar a janela no celular. (PRO S37)
 
 ## Motor de animação
 
-O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
-`docs/identidade-animacao-lotus.md`.
+O que falta: `docs/planos/melhorias-motor-animacao.md`. Valores por marca:
+`docs/planos/identidade-animacao-lotus.md`.
 
 ### Peças e padrões
 
@@ -151,7 +151,7 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 ## Correção de cor
 
-O que falta no plano, com o caminho técnico: `docs/melhorias-cor.md`. Onde fica cada função na tela: `docs/index.html#cor-funcoes`. As
+O que falta no plano, com o caminho técnico: `docs/planos/melhorias-cor.md`. Onde fica cada função na tela: `docs/index.html#cor-funcoes`. As
 imagens citadas estão em `artifacts/cor-2026-12/entregas/`. O visual da cor foi aprovado em 27/12/2026.
 
 «Nível» é um passo de cor numa escala de 255, do preto ao branco. Até 2, quase ninguém vê a diferença.
@@ -238,7 +238,7 @@ Um trecho de 10 segundos basta em cada caso.
 
 ## Skills e contexto dos agentes
 
-O que falta: `docs/melhorias-skills-contexto.md`.
+O que falta: `docs/planos/melhorias-skills-contexto.md`.
 
 ### Decisões do usuário
 
@@ -250,7 +250,7 @@ O que falta: `docs/melhorias-skills-contexto.md`.
 
 ## Organização e biblioteca
 
-O que falta: `docs/melhorias-organizacao.md`.
+O que falta: `docs/planos/melhorias-organizacao.md`.
 
 67. **Onde estão as trilhas.** A pasta `Clips/_trilhas`, com o `catalogo.json` que a API lê, não existe na máquina de mesa. Em
     qual notebook ela está? (ORG S20)
@@ -366,10 +366,6 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
     - o desenho de uma gravação HDR leva de 8 a 10 s, com limite de 15.
 
     Fazer: diminuir a preparação de cada um, sem aumentar limite.
-236. **Posso mandar para a Lixeira as pastas de teste antigas?** São cerca de 4.600 na pasta temporária do Windows, desde 09/11, quase todas vazias.
-    Os testes já apagam as que criam. Continuam a sobrar alguns arquivos pequenos do próprio .NET.
-    - Opções: mandar para a Lixeira ou deixar.
-    - Recomendação: mandar, com os testes parados. (`clipforge-*` em `%TEMP%`)
 241. **Proteções dos testes: o que elas não pegam.** São as que evitam a fila parada de 26/12:
     - uma pasta com o rodador antigo não espera a validação completa e não grava a causa da falha. Passa quando a pasta receber a versão nova;
     - o teste lento é cobrado de quem o criou. Se outra linha de trabalho nesta máquina já tem aquele commit, só a validação completa cobra;

@@ -160,7 +160,7 @@ nos quatro kits [C]). `animation/fonts/` só tem Caveat e JetBrains Mono.
 - Essa posição é a **régua de anúncio**: a área livre ao mesmo tempo em Reels, Meta Ads, TikTok e Shorts (x 120 a 780,
   y 288 a 1248, de `verticalad/scripts/comum/zones.py`) [C]. O lint do motor usa a **régua orgânica**, mais
   larga (x 70 a 880, legenda até y 1460) [C]. As duas valem; a legenda das marcas segue a de anúncio, que cabe nas duas.
-  Detalhe em [`docs/index.html#animacao-legendas`](index.html#animacao-legendas).
+  Detalhe em [`docs/index.html#animacao-legendas`](../index.html#animacao-legendas).
 - A cor da pílula depende da superfície e da fase da história [D]. Contraste entre parênteses [C]:
 
 | Superfície | Fase do problema | Fase da solução |
@@ -226,13 +226,13 @@ processo, exclamação em série e gesto de outro braço.
 ## Ambientes
 
 Cada marca tem um lugar, uma superfície que domina e objetos do seu ofício [D 21/12]. A superfície do motor é a prop
-`surface` de `texture.brand-ground` ([`docs/index.html#animacao-catalogo`](index.html#animacao-catalogo)). «Descanso» é a
+`surface` de `texture.brand-ground` ([`docs/index.html#animacao-catalogo`](../index.html#animacao-catalogo)). «Descanso» é a
 superfície que alterna com a principal, para o olho não cansar. Todos os ambientes são cenas **em perspectiva**: objetos
 sólidos sobre um plano, vistos por uma câmera que se move devagar. A perspectiva é [D 22/12: «Perspectiva»]; o ângulo e o
 movimento de cada câmera, na tabela, são [P]. A mesa da Pixel (`scene.support-desk`), a bancada da Shiva Labs
 (`scene.repair-bench`), a sala da AtomX (`scene.network-room`), o estúdio da Cygana (`scene.light-studio`), o balcão do
 IRISAC (`scene.reception-counter`) e a mesa da Lotus (`scene.meeting-table`) estão no motor; como montar outra cena está em
-[`elements-perspective.md`](../skills/clipforge-animation-engine/references/elements-perspective.md).
+[`elements-perspective.md`](../../skills/clipforge-animation-engine/references/elements-perspective.md).
 
 | Marca | Lugar | Superfície que domina | Descanso | Câmera | Palavra-chave |
 |---|---|---|---|---|---|

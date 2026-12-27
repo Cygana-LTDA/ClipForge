@@ -2,7 +2,7 @@ import type { BrandGuideSource } from './guide.ts';
 import { GESTURE_NOTE } from './lotus-family.guide.ts';
 import { MATH_FONT_USES } from './math-fonts.ts';
 
-/** Guide of the IRISAC kit (docs/identidade-animacao-lotus.md, "IRISAC: convergir"): own palette and typeface. */
+/** Guide of the IRISAC kit (docs/planos/identidade-animacao-lotus.md, "IRISAC: convergir"): own palette and typeface. */
 export const irisacGuide: BrandGuideSource = {
   brand: 'irisac',
   summary:
@@ -54,5 +54,5 @@ export const irisacGuide: BrandGuideSource = {
     { id: 'keyword-pill.scene', versions: [2], use: 'Gancho com pílula na palavra-chave sobre B-roll do projeto.' },
     { id: 'tech-stage.scene', versions: [3], use: 'Explicação narrada do produto, com mockup.' },
   ],
-  sources: ['docs/identidade-animacao-lotus.md', 'animation/src/brand/irisac.ts', 'skills/clipforge-vertical-ad/brands/irisac/brand.json'],
+  sources: ['docs/planos/identidade-animacao-lotus.md', 'animation/src/brand/irisac.ts', 'skills/clipforge-vertical-ad/brands/irisac/brand.json'],
 };

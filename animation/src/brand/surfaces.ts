@@ -22,7 +22,7 @@ export function darkSurface(light: { texture: number; glow: number; topLight?: n
     shadow: '#000000',
     keyword: light.keyword ?? 'color',
     block: { fill: 'facet', ink: 'fg' },
-    // Decision of 21/12/2026 (docs/identidade-animacao-lotus.md, "Texto cinético e legenda").
+    // Decision of 21/12/2026 (docs/planos/identidade-animacao-lotus.md, "Texto cinético e legenda").
     caption: { problem: { fill: 'accentHi', ink: 'bg' }, solution: { fill: light.solution ?? 'accent', ink: 'fg' } },
     texture: { color: 'fg', alpha: light.texture },
     glow: { color: 'accent', alpha: light.glow },
@@ -32,7 +32,7 @@ export function darkSurface(light: { texture: number; glow: number; topLight?: n
 }
 
 /**
- * A light ground (docs/identidade-animacao-lotus.md, "Ambientes"): black ink, white cards, no glow. What
+ * A light ground (docs/planos/identidade-animacao-lotus.md, "Ambientes"): black ink, white cards, no glow. What
  * changes from one brand to another comes in `own`.
  */
 export function lightSurface(own: Pick<BrandSurface, 'ground' | 'plane' | 'shadow'> & Partial<BrandSurface>): BrandSurface {

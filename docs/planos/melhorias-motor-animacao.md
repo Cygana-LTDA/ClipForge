@@ -2,7 +2,7 @@
 
 Só o que ainda não foi implementado. O que está pronto está descrito em `docs/index.html#motor-animacao` (e nas
 `#animacao-*`) e nas Skills `clipforge-animation-engine` e `clipforge-animation-composer`; os valores por marca, em
-`docs/identidade-animacao-lotus.md`; como criar um elemento, em
+`docs/planos/identidade-animacao-lotus.md`; como criar um elemento, em
 `skills/clipforge-animation-engine/references/new-template.md`; as decisões do usuário, em `docs/pendencias.md`.
 Quando um item for feito, apague-o aqui no mesmo commit; quando não sobrar nenhum, apague o
 arquivo. A numeração não é refeita, porque `docs/pendencias.md` cita os itens pelo número: um número que falta já foi
@@ -10,7 +10,7 @@ feito ou descartado.
 
 ## Elementos e templates que entram quando uma peça pedir
 
-`docs/identidade-animacao-lotus.md` diz por que nenhuma marca usa estes itens hoje.
+`docs/planos/identidade-animacao-lotus.md` diz por que nenhuma marca usa estes itens hoje.
 
 | Item | Desenho escolhido | Esforço |
 |---|---|---|
@@ -36,7 +36,7 @@ feito ou descartado.
 | S46 | As salas vetoriais estão prontas, documentadas e guardadas como peças. O personagem que andava nelas saiu em 23/12, por decisão do usuário. | Se uma história pedir gente nessas salas, levar o personagem de pixel art (S42). | `animation/src/elements/scene/perspective/` |
 | S62 | Os exemplos de Lottie e fórmula: prontos, à espera da resposta. | Refazer, em versão nova, o que ele recusar. | documentos de exemplo |
 | S64 | Séries reais para os gráficos fora do DataSound. | Com cada série com fonte, fazer uma peça para aprovação. | documentos novos |
-| S66 | Os manuais 2027 não estão guardados num lugar só. | Pasta única fora do Git com os seis PDFs, com o SHA-256 citado pelos kits. | `animation/src/brand/`, `docs/identidade-animacao-lotus.md` |
+| S66 | Os manuais 2027 não estão guardados num lugar só. | Pasta única fora do Git com os seis PDFs, com o SHA-256 citado pelos kits. | `animation/src/brand/`, `docs/planos/identidade-animacao-lotus.md` |
 | S67 | Roupas em pixel art à espera: polo da Lotus, segunda roupa de maçom, macacão ou jaleco na Shiva Labs. | Com a resposta, refazer o que ele recusar; todas continuam na biblioteca para escolher por vídeo. | `pixelstudio/acervo/personagens/` |
 | S69 | Os cinco vídeos de história não têm voz: são três por vídeo, com mulheres e uma criança, e a voz clonada é uma só. | Com as vozes definidas, gravar ou gerar, ajustar o tempo dos planos (o limite é 50 s) e mixar. Depende da S60. | `pixelstudio/comandos/voz.py`, `artifacts/melhorias-2026-12/historias/` |
 

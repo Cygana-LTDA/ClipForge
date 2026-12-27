@@ -7,7 +7,7 @@ export type ClientName = (typeof CLIENTS)[number];
 /** Talking is not asked for: it comes from the words. */
 const MOODS = ['worried', 'listening', 'relieved'] as const;
 
-/** Floor below the feet and head at 1160 px: the place of the character in docs/identidade-animacao-lotus.md. */
+/** Floor below the feet and head at 1160 px: the place of the character in docs/planos/identidade-animacao-lotus.md. */
 export const CLIENT_PLACE = { x: 610, y: 1760, height: 1160 } as const;
 
 /**

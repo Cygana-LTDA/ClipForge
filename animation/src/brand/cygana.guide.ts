@@ -1,7 +1,7 @@
 import type { BrandGuideSource } from './guide.ts';
 import { EXO2_USES, FAMILY_COLORS, FAMILY_DO, FAMILY_DONT, familySources, GESTURE_NOTE } from './lotus-family.guide.ts';
 
-/** Guide of the Cygana kit (docs/identidade-animacao-lotus.md, "Cygana: abrir o olho"). */
+/** Guide of the Cygana kit (docs/planos/identidade-animacao-lotus.md, "Cygana: abrir o olho"). */
 export const cyganaGuide: BrandGuideSource = {
   brand: 'cygana',
   summary:

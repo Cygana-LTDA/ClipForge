@@ -18,7 +18,7 @@
 
 - A Cygana é a software house do grupo, e «não se mexe na sexta» é a superstição mais querida de quem faz sistema.
 - O slogan é «Chega de adivinhações»: o olho passa dois dias tentando adivinhar o que quer dizer «ajuste rápido». O problema da história é o slogan, sem ninguém explicar.
-- O logotipo é um olho, e o gesto da marca no motor de animação é **abrir o olho** (`docs/identidade-animacao-lotus.md`). Aqui ele vira a piscada.
+- O logotipo é um olho, e o gesto da marca no motor de animação é **abrir o olho** (`docs/planos/identidade-animacao-lotus.md`). Aqui ele vira a piscada.
 - O corpo com mãos e pés soltos não é enfeite: é o que resolve a história.
 
 ## Elenco

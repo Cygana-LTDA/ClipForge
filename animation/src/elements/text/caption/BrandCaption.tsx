@@ -14,7 +14,7 @@ import type { CaptionPropsV2, CaptionTone } from './manifest.ts';
 /**
  * Caption in the type of the brand (text.caption v2): bare words (`phrase`), or the pill of a phase of the
  * story, with the pair of colors of the surface it is on. It enters the same way in every brand: a caption
- * is read, so it has no gesture of its own (docs/identidade-animacao-lotus.md).
+ * is read, so it has no gesture of its own (docs/planos/identidade-animacao-lotus.md).
  */
 export function BrandCaption({ props, rules, tone }: { props: CaptionPropsV2; rules: ChunkRules; tone?: CaptionTone }) {
   const { frame, durationInFrames, absoluteFrame } = useFrameInfo();

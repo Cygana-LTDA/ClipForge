@@ -6,7 +6,7 @@ export const SIGN_OFF_LOGOS = ['primary', 'symbol'] as const;
  * `brand.sign-off` v1: the end of a piece. The approved vector logo of the document's brand is on
  * screen, still, from frame 0 (a hard cut); the slogan and the site come after it with the brand's
  * gesture. There is no color, opacity, rotation or effect prop for the logo on purpose: the manuals
- * forbid them (docs/identidade-animacao-lotus.md, "Logotipo").
+ * forbid them (docs/planos/identidade-animacao-lotus.md, "Logotipo").
  *
  * A published version is immutable (references/new-template.md, "Versões").
  */

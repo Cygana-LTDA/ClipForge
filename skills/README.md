@@ -30,7 +30,7 @@ Base: a orientação da Anthropic para Skills
    o que o código cita: um comentário aponta uma seção como `references/<arquivo>.md «Título»`
    (ou `references/<arquivo>.md, "Título"`), o título precisa ser um cabeçalho do arquivo (pode
    ser só o começo dele), e todo caminho `skills/<skill>/(references|scripts)/…` citado em
-   qualquer arquivo precisa existir. `CHANGELOG.md`, os planos `docs/melhorias-*.md` e
+   qualquer arquivo precisa existir. `CHANGELOG.md`, os planos em `docs/planos/` e
    `docs/pendencias.md` ficam de fora: registram nomes de outra época.
 7. **O que é comum a várias Skills vira uma reference compartilhada**, citada por todas,
    nunca uma cópia (exemplo: a fila da máquina em

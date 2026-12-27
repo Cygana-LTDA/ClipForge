@@ -1,4 +1,4 @@
-/** Objects of the light studio as bodies (docs/identidade-animacao-lotus.md, "Ambientes"): sizes in px of the stage. */
+/** Objects of the light studio as bodies (docs/planos/identidade-animacao-lotus.md, "Ambientes"): sizes in px of the stage. */
 import type { Pt } from '../../diagram/path.ts';
 import { box, disk, facing, join, lying, moved, on, prism, shadowMarks, swung, type Body, type Light, type Material, type Plane } from '../perspective/body.ts';
 import { dashed } from '../perspective/dashes.ts';

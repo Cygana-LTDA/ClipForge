@@ -14,7 +14,7 @@ from library.paths import ROOT
 
 KITS = ROOT / "skills/clipforge-vertical-ad/brands"
 PUBLISHED = "valor antigo do kit, mantido porque documentos e peças aprovadas podem citar o token; peça nova usa facet, accentHi e problemInk"
-ROOMS = "a cor dominante da marca nas cenas, em docs/identidade-animacao-lotus.md, e não o vermelho comum da família"
+ROOMS = "a cor dominante da marca nas cenas, em docs/planos/identidade-animacao-lotus.md, e não o vermelho comum da família"
 
 # {(place, brand, field): (value there, reason)}
 DECLARED = {

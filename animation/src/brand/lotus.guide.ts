@@ -95,7 +95,7 @@ export const lotusGuide: BrandGuideSource = {
   ],
   sources: [
     'animation/src/brand/lotus.ts',
-    'docs/identidade-animacao-lotus.md',
+    'docs/planos/identidade-animacao-lotus.md',
     'animation/src/brand/pixel.ts',
     'skills/clipforge-vertical-ad/brands/pixel/brand.json',
     'docs/index.html',

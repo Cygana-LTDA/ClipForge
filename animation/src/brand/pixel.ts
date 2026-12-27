@@ -26,7 +26,7 @@ export const pixel: Brand = {
     lightGray: '#DDDDDD', // Cinza Claro
     // Functional "system error / blue screen" color of the kit, never a brand color.
     problem: '#0078D7',
-    // Manual swatches with the names every kit has (docs/identidade-animacao-lotus.md): new pieces use these.
+    // Manual swatches with the names every kit has (docs/planos/identidade-animacao-lotus.md): new pieces use these.
     facet: '#AC151F', // Vermelho Faceta
     problemInk: '#0A0A0A', // Preto, text on accentHi
     // Saturated data palette of the DataSound template (docs/index.html#animacao-catalogo,

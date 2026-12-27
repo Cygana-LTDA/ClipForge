@@ -1,7 +1,7 @@
 # Marca em movimento: gesto, fundo e assinatura
 
 Cada marca tem um jeito de se mover. A identidade (de onde vêm os números, o que cada manual manda)
-está em [`docs/identidade-animacao-lotus.md`](../../../docs/identidade-animacao-lotus.md); aqui fica como
+está em [`docs/planos/identidade-animacao-lotus.md`](../../../docs/planos/identidade-animacao-lotus.md); aqui fica como
 usar no documento.
 
 Conteúdo:

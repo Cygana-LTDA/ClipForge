@@ -1,4 +1,4 @@
-/** Objects of the meeting table of the Lotus Squad (docs/identidade-animacao-lotus.md, "Ambientes"): sizes in px of the table. */
+/** Objects of the meeting table of the Lotus Squad (docs/planos/identidade-animacao-lotus.md, "Ambientes"): sizes in px of the table. */
 import type { Pt } from '../../diagram/path.ts';
 import { box, facing, join, lying, moved, prism, shadowMarks, type Body, type Hull, type Light, type Material, type Plane } from '../perspective/body.ts';
 import { cable } from '../perspective/cable.ts';

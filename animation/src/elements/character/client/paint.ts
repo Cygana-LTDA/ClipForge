@@ -1,4 +1,4 @@
-/** The figure of a client at a moment, cut out on its own canvas (docs/identidade-animacao-lotus.md, «Lugar do personagem»). */
+/** The figure of a client at a moment, cut out on its own canvas (docs/planos/identidade-animacao-lotus.md, «Lugar do personagem»). */
 import { clamp, lerp, type Ctx } from './cast/canvas.ts';
 import type { Look, Pose } from './cast/look.ts';
 import { pixelPerson } from './cast/pixel-person.ts';
