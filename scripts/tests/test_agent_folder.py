@@ -11,7 +11,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import agent_folder as af  # noqa: E402
+import jobqueue as jq  # noqa: E402
 import run_log  # noqa: E402
+import scheduler  # noqa: E402
 
 
 def git(repo: Path, *args: str) -> str:
@@ -122,3 +124,25 @@ def test_who_waits_now_is_read_from_the_open_runs(tmp_path):
     assert run_log.alive(tmp_path)[0]["running"] == "api" and af.in_line(tmp_path, time.time()) == []
     log.end(0)
     assert run_log.alive(tmp_path) == []
+
+
+def test_who_waits_for_the_machine_is_in_line_too_and_counts_once(tmp_path):
+    log, queue, now, held = tmp_path / "log", scheduler.scheduler_dir() / "queue", time.time(), []
+
+    def job(what: str, waited_s: float, state: str = "waiting") -> None:
+        name, handle = jq.enqueue(queue, what, seniority_ns=int((now - waited_s) * 1e9))
+        held.append((name, handle))
+        (queue / name).with_suffix(".job.json").write_text(json.dumps({"schema": scheduler.TICKET_SCHEMA, "state": state, "description": what}), encoding="utf-8")
+
+    run = run_log.Log(log, tmp_path, {"asked": now - 90, "what": "scripts (dois)", "suites": {}})
+    try:
+        job("chegou agora", 5)
+        job("render que roda", 300, "running")
+        assert af.in_line(log, now) == ["scripts (dois)"]
+        job("render que espera", 300)
+        job("scripts (dois)", 90)                       # the same run, in the queue of the tests and in the one of the machine
+        assert af.in_line(log, now) == ["scripts (dois)", "render que espera"]
+    finally:
+        run.end(0)
+        for name, handle in held:
+            jq.release(queue, name, handle)

@@ -23,7 +23,7 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
 - `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
 - `canais`: the style step every creative Skill runs first, and the channel files (`canais/README.md`).
 - `radar`: Content Radar instructions and package model.
-- `scheduler`: the machine's job queue, shared by all. `scripts`: setup, startup, `run_tests.py`, `check_skills.py`.
+- `scheduler`: the machine's job queue, shared by all. `scripts`: setup, startup, `run_tests.py` (its parts in `testrunner/`), `check_skills.py`.
 - `docs/index.html#<anchor>`: architecture, contracts and API; `docs/pendencias.md`: open items (plans: `docs/planos/`).
 - `voices/`: the user's voice references (gitignored except its README).
 
@@ -85,7 +85,7 @@ compatibility path and that section.
 - Stage and commit only the current task's files, and commit only when asked.
 - In a worktree shared by several agents, commit with `python scripts/commit_paths.py`
   (private index; only your files and your hunks of shared files).
-- There, `scheduler.py`, `jobqueue.py`, `job_memory.py`, `run_tests.py`, `suite_map.py`, `run_log.py`, `changed_tests.py` and `suite_parts.py` are live: edit a copy, check it, then swap it in at once.
+- There, the queue and the runner are live, with all they import: `scheduler/*.py`, `run_tests.py`, `testrunner/`, `suite_map.py`, `suite_parts.py`, `changed_tests.py`, `time_limit.py`, `run_log.py`, `deliveries.py`, `full_alone.py`, `commit_checkout.py` and `commit_paths.py`. Edit a copy, check it, then swap it in at once.
 
 ## Downloads, models and approvals
 

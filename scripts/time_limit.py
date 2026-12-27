@@ -158,6 +158,12 @@ def charged_seconds(timed: Timed, cases: list[str] | None | bool) -> float:
     return sum(unknown[:gained])            # some may be old ones with another text: the slow ones get the doubt
 
 
+def new_part(test: Timed, root: Path, renamed: dict[str, str], known: dict) -> float:
+    """The seconds of a test that are new, wherever the list has it."""
+    place = listed_as(test.group, test.name, root, renamed, known)
+    return charged_seconds(test, known[place[0]][place[1]] if place else False)
+
+
 def too_slow(timed: list[Timed], root: Path, kind_of=None, slower: float = 1.0) -> list[Slow]:
     """The new tests over their limit. `kind_of(Timed)` is only asked about a test over the smallest one; `slower` is how
     many times slower than the desktop this machine is now."""
@@ -168,8 +174,7 @@ def too_slow(timed: list[Timed], root: Path, kind_of=None, slower: float = 1.0) 
         if cases is not False and charged_seconds(test, cases) <= LIMITS[LOGIC] or sum(test.cases.values()) <= LIMITS[LOGIC]:
             continue
         written = written or exceptions()
-        place = listed_as(test.group, test.name, root, written[1], known)
-        seconds = charged_seconds(test, known[place[0]][place[1]] if place else False)
+        seconds = new_part(test, root, written[1], known)
         limit = LIMITS[kind_of(test) if kind_of else test.kind]
         item = written[0].get(test.test)
         problem = problem_of(item) if item else ""
@@ -180,11 +185,12 @@ def too_slow(timed: list[Timed], root: Path, kind_of=None, slower: float = 1.0) 
     return found
 
 
-def new_seconds(timed: list[Timed], touched: list[str]) -> float:
+def new_seconds(timed: list[Timed], touched: list[str], root: Path) -> float:
     """Of the files this run was asked about, how long the new tests take together: the budget of a phase."""
     known, stems = existing(), {Path(name).stem for name in touched}
     mine = lambda group: group in touched or not is_file(group) and group.rpartition(".")[2] in stems
-    return sum(charged_seconds(test, known.get(test.group, {}).get(test.name, False)) for test in timed if mine(test.group))
+    renamed = exceptions()[1]
+    return sum(new_part(test, root, renamed, known) for test in timed if mine(test.group))
 
 
 def broken(slow: list[Timed], alone: list[Timed]) -> dict[str, str]:

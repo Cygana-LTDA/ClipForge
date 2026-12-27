@@ -31,7 +31,8 @@ import urllib.request
 from pathlib import Path
 
 import commit_checkout as cc
-import run_tests as rt
+from testrunner import common, process_tree
+import jobqueue as jq
 
 READY_S = 120.0
 
@@ -59,22 +60,22 @@ class Watch:
     """The processes above this one. The first that dies means that whoever asked is gone."""
 
     def __init__(self):
-        parents = rt.jq._parent_pids()
-        self.above = [pid for pid in rt.jq.ancestors(os.getpid(), parents) if pid in parents]
+        parents = jq._parent_pids()
+        self.above = [pid for pid in jq.ancestors(os.getpid(), parents) if pid in parents]
 
     def gone(self) -> bool:
-        alive = rt.jq._parent_pids()
+        alive = jq._parent_pids()
         return bool(alive) and any(pid not in alive for pid in self.above)
 
 
 class Servers:
     def __init__(self, minutes: float):
-        self.trees: list[tuple[str, rt.ProcessTree]] = []
+        self.trees: list[tuple[str, process_tree.ProcessTree]] = []
         self.deadline = time.monotonic() + minutes * 60
         self.watch = Watch()
 
     def start(self, name: str, cmd: list[str], cwd: Path, env: dict[str, str]) -> None:
-        tree = rt.ProcessTree(0)
+        tree = process_tree.ProcessTree(0)
         self.trees.append((name, tree))
         tree.start(cmd, cwd, env)
 
@@ -90,7 +91,7 @@ class Servers:
         until = time.monotonic() + READY_S
         while time.monotonic() < until:
             if reason := self.why_stop():
-                raise rt.UsageError(f"{name} não subiu: {reason}")
+                raise common.UsageError(f"{name} não subiu: {reason}")
             try:
                 urllib.request.urlopen(url, timeout=2).close()
                 return
@@ -98,7 +99,7 @@ class Servers:
                 return                                  # it answers
             except OSError:
                 time.sleep(0.3)
-        raise rt.UsageError(f"{name} não respondeu em {READY_S:.0f} s: {url}")
+        raise common.UsageError(f"{name} não respondeu em {READY_S:.0f} s: {url}")
 
     def hold(self, command: list[str], env: dict[str, str]) -> int:
         """Wait for the command, or for the reason to stop."""
@@ -109,7 +110,7 @@ class Servers:
             time.sleep(0.5)
         if command and mine.proc.poll() is not None:
             return mine.proc.returncode
-        rt.say(f"encerrando: {reason}")
+        common.say(f"encerrando: {reason}")
         return 1 if "terminou" in reason or command else 0
 
     def close(self) -> None:
@@ -127,20 +128,20 @@ def animation_dist(root: Path, copy: Path) -> None:
 
 
 def api(options: argparse.Namespace, command: list[str], servers: Servers) -> int:
-    python = rt.find_python()
-    main_root = rt.main_checkout()
+    python = common.find_python()
+    main_root = common.main_checkout()
     started = time.monotonic()
-    with cc.temporary(rt.lock_dir().parent / "dev-server", "api", rt.jq._try_lock, rt.jq._unlock) as outer:
+    with cc.temporary(common.lock_dir().parent / "dev-server", "api", jq._try_lock, jq._unlock) as outer:
         try:
             copy = outer / "repo"
             copy.mkdir()
-            cc.copy_worktree(rt.ROOT, copy)
-            animation_dist(rt.ROOT, copy)
-            missing = cc.node_modules(copy, [rt.ROOT] + ([main_root] if main_root else []))
+            cc.copy_worktree(common.ROOT, copy)
+            animation_dist(common.ROOT, copy)
+            missing = cc.node_modules(copy, [common.ROOT] + ([main_root] if main_root else []))
             if options.web and "frontend" in missing:
-                raise rt.UsageError("falta frontend/node_modules para este package-lock.json")
+                raise common.UsageError("falta frontend/node_modules para este package-lock.json")
             port, web = options.port or free_port(), free_port() if options.web else None
-            env = {**rt.child_env(python), "Urls": f"http://127.0.0.1:{port}", "Worker__PythonExecutable": python,
+            env = {**common.child_env(python), "Urls": f"http://127.0.0.1:{port}", "Worker__PythonExecutable": python,
                    # the variables win, to try a yt-dlp before it reaches the shared .venv (youtube_trial.py)
                    "Youtube__Executable": os.environ.get("Youtube__Executable") or python,
                    "Youtube__DownloadTempRoot": os.environ.get("Youtube__DownloadTempRoot") or str(outer / "downloads"),
@@ -156,7 +157,7 @@ def api(options: argparse.Namespace, command: list[str], servers: Servers) -> in
                 servers.start("a tela", [shutil.which("npm") or "npm", "run", "dev", "--", "--host", "127.0.0.1", "--port",
                                          str(web), "--strictPort"], copy / "frontend", env)
                 servers.wait_ready("a tela", env["CLIPFORGE_WEB_URL"])
-            rt.say(f"pronto em {time.monotonic() - started:.0f} s, com banco vazio: API {env['CLIPFORGE_API_URL']}"
+            common.say(f"pronto em {time.monotonic() - started:.0f} s, com banco vazio: API {env['CLIPFORGE_API_URL']}"
                    + (f" · tela {env['CLIPFORGE_WEB_URL']}" if web else ""))
             spoken = {"{api}": env["CLIPFORGE_API_URL"], "{web}": env.get("CLIPFORGE_WEB_URL", "{web}")}
             return servers.hold([spoken.get(word, word) for word in command], env)
@@ -188,23 +189,23 @@ def main(argv: list[str] | None = None) -> int:
     servers = Servers(options.minutes)
     try:
         if options.port and port_busy(options.port):
-            raise rt.UsageError(f"a porta {options.port} já está em uso: feche quem a usa ou escolha outra")
+            raise common.UsageError(f"a porta {options.port} já está em uso: feche quem a usa ou escolha outra")
         if options.kind == "api":
             return api(options, command, servers)
         if not command:
-            raise rt.UsageError("diga o comando do servidor depois de «--»")
+            raise common.UsageError("diga o comando do servidor depois de «--»")
         servers.start("o servidor", [shutil.which(command[0]) or command[0], *command[1:]], Path.cwd(), dict(os.environ))
         while not port_busy(options.port):
             if reason := servers.why_stop():
-                raise rt.UsageError(f"o servidor não abriu a porta {options.port}: {reason}")
+                raise common.UsageError(f"o servidor não abriu a porta {options.port}: {reason}")
             time.sleep(0.3)
-        rt.say(f"pronto: http://127.0.0.1:{options.port}")
+        common.say(f"pronto: http://127.0.0.1:{options.port}")
         return servers.hold([], {})
-    except (rt.UsageError, cc.CheckoutError, OSError, subprocess.SubprocessError) as error:
-        rt.say(str(error))
+    except (common.UsageError, cc.CheckoutError, OSError, subprocess.SubprocessError) as error:
+        common.say(str(error))
         return 2
     except KeyboardInterrupt:
-        rt.say("encerrado")
+        common.say("encerrado")
         return 130
     finally:
         servers.close()

@@ -312,7 +312,7 @@ def test_the_free_slot_goes_to_the_short_tests_while_a_whole_machine_job_waits_f
 
 
 def test_a_job_without_a_slot_waits_only_for_memory_and_never_joins_a_whole_machine_job(tmp_path):
-    """The light test runs: seconds long, one at a time, beside any suite (run_tests.py, «lanes»)."""
+    """The light test runs: seconds long, one at a time, beside any suite (scripts/testrunner/lanes.py)."""
     profile = scheduler.MachineProfile(cpu_slots=2)
     light = scheduler.Need(0, False, 900.0, 0.0, 0.0)
     suite = scheduler.Need(2, False, 3000.0, 0.0, 90.0)
