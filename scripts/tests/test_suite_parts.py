@@ -16,7 +16,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import builds, commands, common, execution, process_tree, reserves, timing  # noqa: E402
+from testrunner import builds, commands, common, execution, process_tree, reserves, rooms, timing  # noqa: E402
 import scheduler  # noqa: E402
 import suite_map  # noqa: E402
 import suite_parts  # noqa: E402
@@ -285,7 +285,7 @@ def slots(monkeypatch, tmp_path):
         run.opened, run.killed, run.takes = [], [], takes
         parts = [execution.Part(f"p{n}", [], tmp_path / f"{n}.log", {}) for n in range(6)]
         run.peaks = execution.Peaks()
-        codes = execution.run_parts("amostra", parts, run_tests.MachineRoom("amostra", "minha", usage=usage, clock=clock.monotonic),
+        codes = execution.run_parts("amostra", parts, rooms.MachineRoom("amostra", "minha", usage=usage, clock=clock.monotonic),
                                     tmp_path, 0, run.peaks)
         assert codes == {f"p{n}": 0 for n in range(6)} and not run.killed
         run.seconds = clock.now
@@ -353,7 +353,7 @@ def test_the_memory_the_open_parts_already_have_is_not_counted_twice(slots, monk
     usage = lambda: scheduler.Usage(cpu_percent=5, ram_used_mib=11500, ram_total_mib=15500)
     opened = []
     for mine in (0, 900):
-        room = run_tests.MachineRoom("amostra", usage=usage, clock=clock.monotonic)
+        room = rooms.MachineRoom("amostra", usage=usage, clock=clock.monotonic)
         room.begin(6)
         for _ in range(5):
             clock.sleep(2)
@@ -365,7 +365,7 @@ def test_the_memory_the_open_parts_already_have_is_not_counted_twice(slots, monk
 def test_a_program_that_divides_itself_is_decided_by_the_memory_alone(slots):
     usage = lambda ram: lambda: scheduler.Usage(cpu_percent=100, ram_used_mib=ram, ram_total_mib=15500)
     for ram, most in ((FREE, 3), (FULL, 1)):
-        room = run_tests.MachineRoom("amostra", usage=usage(ram))
+        room = rooms.MachineRoom("amostra", usage=usage(ram))
         room.begin(3, grows=False)
         assert room.open == most
 

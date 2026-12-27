@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import builds, changes, commands, common, execution, lanes, rendering, reserves, timing  # noqa: E402
+from testrunner import builds, changes, commands, common, execution, lanes, rendering, reserves, rooms, timing  # noqa: E402
 import job_memory  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import scheduler  # noqa: E402
@@ -1263,7 +1263,7 @@ def test_as_many_parts_as_the_free_memory_takes_even_when_the_queue_is_empty(mon
     monkeypatch.setitem(suite_map.SPLITS, "scripts", suite_map.Split(4, 1000, 10))
     def begin(ticket=""):
         capsys.readouterr()
-        (room := run_tests.MachineRoom("scripts", ticket)).begin(9)
+        (room := rooms.MachineRoom("scripts", ticket)).begin(9)
         return room.open, capsys.readouterr().out
     fit = lambda **usage: (machine(monkeypatch, tmp_path, **usage), begin())[1]
     parts, said = fit(ramUsedMiB=5000)                      # the limit is 85%: 13175 MiB
