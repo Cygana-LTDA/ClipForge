@@ -16,7 +16,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import builds, commands, common, execution, process_tree, timing  # noqa: E402
+from testrunner import builds, commands, common, execution, process_tree, reserves, timing  # noqa: E402
 import scheduler  # noqa: E402
 import suite_map  # noqa: E402
 import suite_parts  # noqa: E402
@@ -83,7 +83,7 @@ def test_a_test_in_no_part_in_two_or_out_of_the_list_is_said_by_name():
 def test_the_split_of_every_suite_points_at_what_exists():
     profile = scheduler.MachineProfile(cpu_slots=2)
     for suite, split in suite_map.SPLITS.items():
-        one = run_tests.at_once_need(suite, 1, profile)
+        one = reserves.at_once_need(suite, 1, profile)
         assert one.ram_mib >= split.ram_mib / 2 and one.cpu_percent > 0, f"{suite}: a linha é das {split.parts} partes juntas"
         assert commands.splits(suite, []) and not commands.splits(suite, ["x"])
         steps = [step for step in suite_map.SUITES[suite] if step.tests]
