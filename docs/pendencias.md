@@ -268,8 +268,6 @@ aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as 
 
 ### Para uma próxima rodada
 
-230. **O programa que roda os testes ainda é grande demais.** O mapa de testes já saiu para um arquivo próprio, mas ele continua com cerca de 3.350
-    linhas e é dos que mais mudam. Fazer: não acrescentar recursos e tirar uma parte por vez. (`scripts/run_tests.py`; item 7)
 231. **Qualquer mudança no programa central roda os testes dele todos.** Mexer na narração roda também os de cor. Separar os da Edição, que levam a
     maior parte do tempo, não resolve sozinho: eles alcançam 245 dos 307 arquivos do programa, e quase toda mudança continuaria a chamá-los.
     Fazer: primeiro diminuir essas ligações. Não apagar testes de vídeo. (`CHANGE_RULES` em `scripts/suite_map.py`, suíte `api`; item 8)
@@ -388,6 +386,10 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
     - a conferência do mapa de testes não vê caminho montado aos pedaços nem quem lê uma pasta inteira (`test_map_reads.py`);
     - a que segura a cor separada do resto não vê uma ligação escrita só com `var` (`ColorBoundaryTests`);
     - todo agente precisa mexer no mapa de testes, e um espera o outro (`scripts/suite_map.py`);
+    - um teste sem fim do .NET, do Node ou marcado `render` não tem prazo. Os outros do Python param em 10 minutos (`HANGS_S` em
+      `scripts/pytest_suite_part.py`), depois de um que girou duas horas em 27/12;
+    - `test_suite_map.py` lê testes em C#, mas mudar um deles não o chama;
+    - o aviso de testes novos soma 69 s de entregas já aceitas depois de 24/12: refazer a lista. (`scripts/test-time/existing.json`)
     - os limites do sinal que diz se cabe mais um agente vieram de um dia só. A partir de 02/01/2027, com uma semana de registro, refazer a conta.
       (`scripts/agent_folder.py`)
 169. **Trabalho curto preso atrás de longo, com várias produções ao mesmo tempo.** Em 26/12: 7 s de trabalho esperaram 12 min, 1 min esperou 14 e
