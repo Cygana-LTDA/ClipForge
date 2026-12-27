@@ -152,14 +152,14 @@ FORMAT_PARITY = {**FORMAT_USERS, "core": ["--filter", "FullyQualifiedName~FrameF
                  "animation": ["tests/frame-formats.test.ts"], "frontend": ["tests/frameFormats.test.ts"]}
 
 # The test runner by part (scripts/testrunner): the test files that a change there runs, the ones of the part itself and of
-# every part, program or test that imports it, besides RUNNER_ALWAYS. None = the whole suite: every part uses `common`.
+# every part, program or test that imports it, besides RUNNER_ALWAYS. None = the whole suite: every part uses `common`, and the
+# 13 files that use `execution` take longer one after the other (91 s) than the whole suite in parts (68 s, 27/12/2026).
 # scripts/tests/test_testrunner_parts.py reads the imports and fails when one of them is not here. One step only, as in the
 # ad: a part two imports away is left to --full.
 RUNNER_PARTS: dict[str, list[str] | None] = {
     "common": None,
     "process_tree": ["runner_execution", "suite_parts", "dev_server"],
-    "execution": ["runner_execution", "runner_outputs", "runner_reporting", "runner_reserves", "runner_rooms", "runner_rounds",
-                  "runner_suite_run", "suite_parts", "time_limit", "commit_checkout"],
+    "execution": None,
     "changes": ["runner_changes", "runner_kept_results", "runner_rounds", "suite_map", "commit_checkout"],
     "commands": ["runner_commands", "runner_outputs", "runner_rendering", "runner_reserves", "runner_rounds", "runner_suite_run",
                  "runner_timing", "suite_map", "suite_parts"],
