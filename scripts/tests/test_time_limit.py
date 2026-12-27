@@ -12,7 +12,6 @@ import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
-import run_tests  # noqa: E402
 from testrunner import common, execution, new_tests, rendering, suite_run  # noqa: E402
 import changed_tests  # noqa: E402
 import suite_map  # noqa: E402

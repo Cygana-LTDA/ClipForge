@@ -15,7 +15,6 @@ import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
-import run_tests  # noqa: E402
 from testrunner import builds, commands, common, execution, process_tree, reserves, rooms, suite_run, timing  # noqa: E402
 import scheduler  # noqa: E402
 import suite_map  # noqa: E402
