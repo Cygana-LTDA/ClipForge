@@ -8,7 +8,8 @@ using static ClipForge.Api.Tests.SequenceReviewTests;
 
 namespace ClipForge.Api.Tests;
 
-/// <summary>What the API refuses about colours, in words and in the data that the screen reads. Nothing here changes a project, so all the tests ask the same ones.</summary>
+/// <summary>What the API refuses about colours, in words and in the data that the screen reads. Nothing here changes a project, so all the tests ask the same
+/// ones. The recordings are real: FFmpeg makes them once, and reads them again at each request that measures.</summary>
 public sealed class SequenceColorRefusalTests(SequenceColorRefusalTests.Projects projects) : IClassFixture<SequenceColorRefusalTests.Projects>
 {
     /// <summary>A sequence, and the two of another camera that cannot be its reference: one in HDR and one that looks like Log.</summary>

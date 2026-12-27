@@ -509,7 +509,7 @@ public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITest
     [Fact]
     public async Task AnExportGoesOnWhenItsProgressCannotBeWritten()
     {
-        var (project, _, factory, paths, sequences) = await SetupAsync(false, $"color=c=blue:s={CoveringSize}:r=30:d=1.2");
+        var (project, _, factory, paths, sequences) = await SetupAsync(false, $"color=c=blue:s={CoveringSize}:r=30:d=0.4", "anullsrc=r=48000:d=0.4", .4);
         var revision = (await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Andamento", [new(Guid.NewGuid(), null)]), default)).Revision.Id;
         foreach (var cancels in new[] { true, false })
         {
@@ -562,7 +562,7 @@ public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITest
         public async Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput, Action<string>? onStandardError,
             CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
         {
-            onStandardOutput?.Invoke("frame=10");
+            onStandardOutput?.Invoke("frame=6");
             while (!reported()) await Task.Delay(1, ct);
             return await real.RunStreamingAsync(executable, arguments, onStandardOutput, onStandardError, ct, workingDirectory, timeout);
         }
