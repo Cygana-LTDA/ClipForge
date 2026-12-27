@@ -55,6 +55,21 @@ public sealed partial class SequenceReviewRenderer
 
 public sealed partial class SequenceReviewService
 {
+    /// <summary>The mix without and with the treatment of the voice.</summary>
+    private sealed class VoiceComparisonSteps : ReviewSteps
+    {
+        internal override async Task<(string Name, string Type)> MakeAsync(ReviewRun run) => await run.WriteReportAsync(SequenceReviewRenderer.VoiceComparisonManifest,
+            await run.Renderer.CompareVoiceAsync(run.Plan, run.Spec, run.RevisionId, run.Signature, run.Source, run.Scratch, run.Publish, run.ProgressAsync, run.Ct));
+
+        internal override async Task<bool> IsWholeAsync(SequenceReviewService service, SequenceReviewReceipt receipt, Stream file, CancellationToken ct)
+        {
+            var report = await ReadVoiceComparisonAsync(file, receipt, ct);
+            await using (await service.OpenRecoveryWaveAsync(receipt, report.Before, ct)) { }
+            await using (await service.OpenRecoveryWaveAsync(receipt, report.After, ct)) { }
+            return true;
+        }
+    }
+
     internal async Task<(FileStream Stream, SequenceReviewArtifact Artifact)> OpenVoiceComparisonAsync(Guid projectId, Guid revisionId,
         Guid jobId, string side, CancellationToken ct)
     {

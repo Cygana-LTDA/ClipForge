@@ -4,6 +4,33 @@ namespace ClipForge.Api.Services.Editing;
 
 public sealed partial class SequenceReviewService
 {
+    /// <summary>A proposal of framing that follows a face, the person or the region of the request.</summary>
+    private sealed class ReframingSteps : ReviewSteps
+    {
+        internal override bool KnowsTheRegion(SequenceReviewSpec spec) => spec.ReframeRegion is not null && spec.FollowPerson != true;
+
+        // The evidence shows the whole composition, whatever was asked about.
+        internal override SequenceReviewSpec PeopleWindow(SequenceReviewSpec spec) => spec with { TrackId = null, ItemId = null };
+
+        internal override async Task<(string Name, string Type)> MakeAsync(ReviewRun run) => await run.WriteReportAsync("reenquadramento.json",
+            await run.Renderer.ReframeAsync(run.Plan, run.Assembly(), run.Spec, run.Detector!, run.RevisionId, run.Signature,
+                run.Source, run.Scratch, run.Publish, run.ProgressAsync, run.Ct, run.Spec.PersonFraming));
+
+        internal override async Task<bool> IsWholeAsync(SequenceReviewService service, SequenceReviewReceipt receipt, Stream file, CancellationToken ct)
+        {
+            var report = await ReadReframeReportAsync(file, receipt, ct);
+            foreach (var evidence in report.Evidence)
+            {
+                await using (await service.OpenReframeImageAsync(receipt, evidence.Frame, "current", evidence.Current, ct)) { }
+                if (evidence.Source is { } source)
+                    await using (await service.OpenReframeImageAsync(receipt, evidence.Frame, "source", source, ct)) { }
+                if (evidence.Proposed is { } proposed)
+                    await using (await service.OpenReframeImageAsync(receipt, evidence.Frame, "proposed", proposed, ct)) { }
+            }
+            return true;
+        }
+    }
+
     internal async Task<(FileStream Stream, SequenceReviewArtifact Artifact)> OpenReframeEvidenceAsync(
         Guid projectId, Guid revisionId, Guid jobId, long frame, string side, CancellationToken ct)
     {
