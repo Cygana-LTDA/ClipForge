@@ -15,7 +15,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import deliveries  # noqa: E402
 import run_tests  # noqa: E402
-from testrunner import common  # noqa: E402
+from testrunner import common, lanes  # noqa: E402
 import run_log  # noqa: E402
 import suite_map  # noqa: E402
 from test_run_tests import _private_lock, own_rules  # noqa: E402,F401
@@ -162,7 +162,7 @@ def test_who_is_being_tested_waits_out_of_the_queue_and_is_free_when_the_other_d
 
 def test_who_waits_leaves_the_queue_with_the_answer(desk, monkeypatch, capfd):
     run, other, _ = desk
-    monkeypatch.setattr(run_tests, "test_turn", partial(turn := run_tests.test_turn, poll=0.05))
+    monkeypatch.setattr(lanes, "test_turn", partial(turn := lanes.test_turn, poll=0.05))
     monkeypatch.setattr(deliveries.Delivery.__init__, "__defaults__", (0.05,))
     leader = other("lider", b="2")
     assert leader.start()

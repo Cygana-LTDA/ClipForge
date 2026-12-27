@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import builds, changes, commands, common, execution, rendering, timing  # noqa: E402
+from testrunner import builds, changes, commands, common, execution, lanes, rendering, timing  # noqa: E402
 import job_memory  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import scheduler  # noqa: E402
@@ -188,7 +188,8 @@ HOLDER = """
     import sys, time
     sys.path.insert(0, sys.argv[1])
     import run_tests
-    with run_tests.test_turn("holder", short=False, lane=sys.argv[3], poll=0.05):
+    from testrunner import lanes
+    with lanes.test_turn("holder", short=False, lane=sys.argv[3], poll=0.05):
         open(sys.argv[2], "w").write("ok")
         time.sleep(120)
 """
@@ -220,9 +221,9 @@ def test_a_second_run_waits_and_the_lock_of_a_dead_runner_is_released(tmp_path, 
 
 @pytest.mark.parametrize("outside, inside", [("geral", "geral"), ("rapida", "geral"), ("geral", "rapida")])
 def test_a_run_started_by_a_running_test_goes_on_inside_its_turn(monkeypatch, outside, inside):
-    with run_tests.test_turn("fora", False, outside) as outer:
+    with lanes.test_turn("fora", False, outside) as outer:
         monkeypatch.setenv(common.HELD_ENV, outer)
-        with run_tests.test_turn("dentro", False, inside, poll=0.05) as inner:
+        with lanes.test_turn("dentro", False, inside, poll=0.05) as inner:
             assert inner == outer
 
 
@@ -274,13 +275,13 @@ def test_only_a_small_focused_run_that_renders_nothing_is_light(no_switch, monke
     seconds, keep = timing.expected_seconds, run_tests.keep_seconds
     light = lambda plan: run_tests.light_ram_mib(plan, seconds(plan, False))
     file = {"scripts": ["test_run_tests.py"]}
-    assert 0 < light(file) <= run_tests.LIGHT_RAM_MIB
+    assert 0 < light(file) <= lanes.LIGHT_RAM_MIB
     assert light({"scripts": []}) is None                               # a whole suite never is
     keep("scripts", ["test_run_tests.py"], False, 20, 0, 5000, 100)     # what it used, not what it committed
     assert light(file) == 110
     keep("scripts", ["test_other.py"], False, 20, 0, 5000, 3000)
     assert light(file) == 110 and light({"scripts": ["test_new.py"]}) is None   # never seen: the largest of its suite
-    keep("scripts", ["test_run_tests.py"], False, run_tests.LIGHT_S + 1, 0, 100, 100)
+    keep("scripts", ["test_run_tests.py"], False, lanes.LIGHT_S + 1, 0, 100, 100)
     assert light(file) is None
     # a render mark, unless the run leaves those tests out
     assert light({"pixelstudio": ["test_sons.py"]}) is None
@@ -341,7 +342,7 @@ def test_a_light_run_goes_beside_a_whole_suite_with_every_slot_taken(tmp_path, m
     monkeypatch.setattr(suite_map, "SUITES", {"amostra": (suite_map.Step("pytest", str(case)),)})
     monkeypatch.setenv(common.PYTHON_ENV, sys.executable)
     run_tests.keep_seconds("amostra", [str(case)], False, 5, 0, 300, 200)
-    with run_tests.test_turn("suíte inteira", False), run_tests.test_turn("outra", False, common.QUICK), \
+    with lanes.test_turn("suíte inteira", False), lanes.test_turn("outra", False, common.QUICK), \
             somebody_with_the_machine(scheduler.load_profile().cpu_slots, 3000):
         started = time.monotonic()
         assert run_tests.main(["amostra", "--", str(case)]) == 0, capfd.readouterr()
@@ -350,10 +351,10 @@ def test_a_light_run_goes_beside_a_whole_suite_with_every_slot_taken(tmp_path, m
 
 LANE_RUN = """
     import sys; sys.path.insert(0, sys.argv[1]); import run_tests as r
-    from testrunner import common, timing
+    from testrunner import common, lanes, timing
     from functools import partial
-    r.WAITS_S = 0.3
-    r.test_turn, r.scheduler.machine_turn = partial(r.test_turn, poll=0.1), partial(r.scheduler.machine_turn, poll=0.1)
+    lanes.WAITS_S = 0.3
+    lanes.test_turn, r.scheduler.machine_turn = partial(lanes.test_turn, poll=0.1), partial(r.scheduler.machine_turn, poll=0.1)
     r.suite_map.SUITES = {sys.argv[4]: (r.suite_map.Step("pytest", sys.argv[2]),)}
     r.lane_of = lambda *a: (common.QUICK, True)
     timing.expected_seconds = lambda *a: 5.0
@@ -378,7 +379,7 @@ def test_a_run_that_finds_no_room_in_the_machine_gives_its_lane_to_the_next(tmp_
         return subprocess.Popen([sys.executable, "-c", textwrap.dedent(LANE_RUN), str(SCRIPTS), str(case), str(ram), name],
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
 
-    queue = run_tests.lane_queue(common.QUICK)
+    queue = lanes.lane_queue(common.QUICK)
     with somebody_with_the_machine(1, 100):
         big = ask("grande", 4000)
         try:
@@ -396,13 +397,13 @@ def test_a_run_that_finds_no_room_in_the_machine_gives_its_lane_to_the_next(tmp_
 
 
 def test_a_run_past_the_time_of_its_lane_lets_the_next_in_and_goes_on(monkeypatch, capfd):
-    monkeypatch.setattr(run_tests, "OVERRUNS_S", {common.QUICK: 0.1})
-    queue, said = run_tests.lane_queue(common.QUICK), []
+    monkeypatch.setattr(lanes, "OVERRUNS_S", {common.QUICK: 0.1})
+    queue, said = lanes.lane_queue(common.QUICK), []
 
     @contextmanager
     def run(name):
-        with run_tests.test_turn(name, True, common.QUICK, poll=0.05) as ticket, \
-                run_tests.lane_for_who_waits(ticket, common.QUICK, name, poll=0.05) as machine_given:
+        with lanes.test_turn(name, True, common.QUICK, poll=0.05) as ticket, \
+                lanes.lane_for_who_waits(ticket, common.QUICK, name, poll=0.05) as machine_given:
             machine_given(True)
             yield ticket
 
@@ -420,23 +421,23 @@ def test_a_run_past_the_time_of_its_lane_lets_the_next_in_and_goes_on(monkeypatc
             assert (queue / second).is_file()                           # one at a time out of the lane
             jq.release(queue, other, handle)
             monkeypatch.setenv(common.HELD_ENV, first)               # what a test of the first run would start
-            with run_tests.test_turn("filha", True, common.QUICK) as inner:
+            with lanes.test_turn("filha", True, common.QUICK) as inner:
                 assert inner == first and inner.let_go is None
             monkeypatch.delenv(common.HELD_ENV)
     assert capfd.readouterr().out.count("vai para o próximo") == 1
-    assert not list((queue.parent / run_tests.OUT_OF_THE_LANE).iterdir())
+    assert not list((queue.parent / lanes.OUT_OF_THE_LANE).iterdir())
 
 
 def test_who_waits_for_the_machine_leaves_the_quick_lane_with_another_already_out(monkeypatch, capfd):
     """One run waited 33 minutes out of the lane, and the next two kept it 20 minutes each with short ones behind (24/12/2026)."""
-    monkeypatch.setattr(run_tests, "WAITS_S", 0.05)
-    lane, queue = common.QUICK, run_tests.lane_queue(common.QUICK)
+    monkeypatch.setattr(lanes, "WAITS_S", 0.05)
+    lane, queue = common.QUICK, lanes.lane_queue(common.QUICK)
     until = time.monotonic() + 5                                        # without a place out, the next would wait for ever
 
     @contextmanager
     def run(name):
-        with run_tests.test_turn(name, True, lane, poll=0.02, leave=lambda: time.monotonic() > until) as ticket, \
-                run_tests.lane_for_who_waits(ticket, lane, name, poll=0.02):
+        with lanes.test_turn(name, True, lane, poll=0.02, leave=lambda: time.monotonic() > until) as ticket, \
+                lanes.lane_for_who_waits(ticket, lane, name, poll=0.02):
             yield ticket
 
     job = scheduler.Job(jq.parse_ticket(Path(f"{time.time_ns():020d}-{os.getpid()}-long-{time.time_ns():020d}-0.ticket")),
@@ -444,7 +445,7 @@ def test_who_waits_for_the_machine_leaves_the_quick_lane_with_another_already_ou
     monkeypatch.setattr(scheduler, "live_jobs", lambda *_: [job])
     with run("primeira"), run("segunda"), run("terceira") as third:
         assert (queue / third).is_file()                                # nobody behind it: it keeps the lane
-        run_tests.lane_status(lane)
+        lanes.lane_status(lane)
     out = "".join(capfd.readouterr())
     assert out.count("vai para o próximo") == 2
     for said in ("cedeu a faixa, há 0 s", ": primeira — espera a máquina: RAM: faltam 0,5 GB", ": segunda — espera", "tem a vez, pid"):
@@ -453,12 +454,12 @@ def test_who_waits_for_the_machine_leaves_the_quick_lane_with_another_already_ou
 
 def test_the_general_lane_lets_a_second_run_in_and_never_a_third(monkeypatch):
     """Six whole suites waited one by one with half of the memory free (24/12/2026). What fits is for the scheduler."""
-    lane, queue = common.GENERAL, run_tests.lane_queue(common.GENERAL)
+    lane, queue = common.GENERAL, lanes.lane_queue(common.GENERAL)
 
     @contextmanager
     def run(name):
-        with run_tests.test_turn(name, False, lane, poll=0.05) as ticket, \
-                run_tests.lane_for_who_waits(ticket, lane, name, poll=0.05) as machine_given:
+        with lanes.test_turn(name, False, lane, poll=0.05) as ticket, \
+                lanes.lane_for_who_waits(ticket, lane, name, poll=0.05) as machine_given:
             yield ticket, machine_given
 
     with run("primeira") as (first, given):
@@ -501,12 +502,12 @@ def test_every_suite_has_a_first_guess_of_its_time():
 
 def test_a_long_run_is_passed_a_limited_number_of_times(monkeypatch):
     """The short runs of a lane go first, but the queue goes back to arrival order after the cap."""
-    queue = run_tests.lane_queue(common.QUICK)
+    queue = lanes.lane_queue(common.QUICK)
     # one second older: the Windows clock moves in ticks, and two tickets of the same tick are not «older»
     name, handle = jq.enqueue(queue, "longa", priority=jq.LONG, seniority_ns=time.time_ns() - 10**9)
     try:
         for turn in range(jq.MAX_SHORT_BYPASS):
-            with run_tests.test_turn(f"curta {turn}", True, common.QUICK, poll=0.01):
+            with lanes.test_turn(f"curta {turn}", True, common.QUICK, poll=0.01):
                 pass
         late = jq.parse_ticket(queue / f"{time.time_ns():020d}-1-short-{time.time_ns():020d}-0.ticket")
         assert [t.name for t in jq.ahead_of(late, jq.live_tickets(queue), jq.shorts_first(queue))] == [name]
@@ -515,19 +516,19 @@ def test_a_long_run_is_passed_a_limited_number_of_times(monkeypatch):
 
 
 def test_the_run_with_priority_passes_the_short_ones_and_the_long_one_keeps_its_turn():
-    queue, second = run_tests.lane_queue(common.QUICK), 10**9
+    queue, second = lanes.lane_queue(common.QUICK), 10**9
     now = time.time_ns()
-    assert run_tests.first_place(queue) is None                         # nobody waits
+    assert lanes.first_place(queue) is None                         # nobody waits
     seats = [jq.enqueue(queue, name, priority=kind, seniority_ns=now - age * second)
              for name, kind, age in (("curta", jq.SHORT, 5), ("longa", jq.LONG, 9), ("outra curta", jq.SHORT, 3))]
     try:
-        mine = jq.enqueue(queue, "minha", priority=jq.SHORT, seniority_ns=run_tests.first_place(queue))
+        mine = jq.enqueue(queue, "minha", priority=jq.SHORT, seniority_ns=lanes.first_place(queue))
         seats.append(mine)
         ticket, live = jq.parse_ticket(queue / mine[0]), jq.live_tickets(queue)
         assert jq.ahead_of(ticket, live, True) == []
         assert [t.name for t in jq.ahead_of(ticket, live, False)] == [seats[1][0]]      # after three passes: the long one
         seats.append(jq.enqueue(queue, "curta de antes da longa", priority=jq.SHORT, seniority_ns=now - 20 * second))
-        assert run_tests.first_place(queue) == now - 9 * second + 1     # still behind the long one
+        assert lanes.first_place(queue) == now - 9 * second + 1     # still behind the long one
     finally:
         for name, handle in seats:
             jq.release(queue, name, handle)
@@ -1027,7 +1028,7 @@ def test_a_measured_run_does_not_wait_for_the_test_queue(tmp_path, monkeypatch):
     lock.parent.mkdir(parents=True, exist_ok=True)
     lock.write_text(json.dumps({"owner": "scheduler-measure", "pid": os.getpid()}), encoding="utf-8")
     with jq.fifo_turn(common.lock_dir() / "queue", "outra execução", label="run_tests"):
-        with run_tests.test_turn("medida", short=True, poll=0.01) as ticket:
+        with lanes.test_turn("medida", short=True, poll=0.01) as ticket:
             assert ticket == ""
 
 
@@ -1075,7 +1076,7 @@ def test_the_last_line_tells_slow_from_broken(capsys):
 
 
 def test_a_focused_path_that_is_not_there_is_refused_before_the_queue(capsys, monkeypatch):
-    monkeypatch.setattr(run_tests, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
+    monkeypatch.setattr(lanes, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
     assert run_tests.main(["scripts", "--", "nao_existe.py", "-k", "x"]) == 2
     assert "não existe: nao_existe.py" in capsys.readouterr().out
     # a file of the suite's tests folder, written without it, is found; an option's value is not a path
@@ -1540,7 +1541,7 @@ def test_every_animation_end_to_end_test_is_in_its_suite_and_marked_render():
 def test_the_full_level_says_what_it_could_not_run_and_the_name_alone_is_refused(monkeypatch, capsys):
     monkeypatch.setattr(rendering, "missing_for_render", lambda: "o navegador")
     monkeypatch.setattr(suite_map, "SUITES", {"animation-golden": suite_map.SUITES["animation-golden"]})
-    monkeypatch.setattr(run_tests, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
+    monkeypatch.setattr(lanes, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
     assert run_tests.main(["animation-golden"]) == 2
     assert "falta o navegador" in capsys.readouterr().out
     assert run_tests.main(["--full"]) == 0
@@ -1732,7 +1733,7 @@ def test_a_result_that_passed_is_reused_and_said_so(sample, monkeypatch, capfd):
     assert run_tests.main(["amostra"]) == 0 and sample.runs() == 1
     assert "REAPROVEITADO" not in capfd.readouterr().out
     with monkeypatch.context() as m:
-        m.setattr(run_tests, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
+        m.setattr(lanes, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
         assert run_tests.main(["amostra"]) == 0
         # the whole suite asked by name is what --full runs
         assert run_tests.main(["--full"]) == 0
@@ -1805,16 +1806,16 @@ def test_a_tree_that_changed_during_the_run_or_an_interrupted_run_is_not_reused(
 
 
 def test_who_waited_in_the_queue_looks_again_when_its_turn_comes(sample, monkeypatch, capfd):
-    real = run_tests.test_turn
+    real = lanes.test_turn
 
     @contextmanager
     def after_an_equal_run(*args, **kwargs):
-        monkeypatch.setattr(run_tests, "test_turn", real)
+        monkeypatch.setattr(lanes, "test_turn", real)
         assert run_tests.main(["amostra"]) == 0             # the run it was waiting for
         with real(*args, **kwargs) as ticket:
             yield ticket
 
-    monkeypatch.setattr(run_tests, "test_turn", after_an_equal_run)
+    monkeypatch.setattr(lanes, "test_turn", after_an_equal_run)
     assert run_tests.main(["amostra"]) == 0
     assert sample.runs() == 1 and "REAPROVEITADO" in capfd.readouterr().out
 
@@ -1927,7 +1928,7 @@ def compiler(monkeypatch):
 def test_what_does_not_compile_never_enters_the_queue(compiler, monkeypatch, capfd):
     """Three agents waited for the whole queue to read an error of C# (24/12/2026)."""
     compiler.code = 1
-    monkeypatch.setattr(run_tests, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
+    monkeypatch.setattr(lanes, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
     assert run_tests.main(["core", "--no-reuse", "--", "--filter", "FullyQualifiedName~X"]) == 1
     assert [cmd[:2] for cmd in compiler.commands] == [["dotnet", "build"]]
     assert "não compila. Parei antes da fila" in capfd.readouterr().out
