@@ -26,7 +26,7 @@ from salas_ import sala, ambiente, AMBIENTES
 from moveis import *
 from io_ import write
 from movimento_ import QPS,FPS,SUAVE,valor,curva_de,Movimento,Caminho,Tremor
-from atuacao_ import ANDAM,corpo,nome_acao
+from atuacao_ import ANDAM,corpo,nome_acao,_gente      # _gente: o som de um vídeo já feito pede este nome aqui para medir o passo; sem ele o script não abre
 import atuacao_ as _atuacao, letreiro_ as _letreiro, legenda_ as _legenda      # com _, como tudo que é só do estúdio: nome sem _ aqui vira nome solto em todo vídeo
 def _cor(h): return hexs(h)[0]
 MARCA={ # placa da legenda, letra, bloco da palavra atual, letra dela, cor da marca

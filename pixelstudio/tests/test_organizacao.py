@@ -62,8 +62,8 @@ curva_de curvas efeitos estilo_de hashlib inspect json math nome_acao os re sala
 
 
 def test_os_nomes_que_o_video_recebe():
-    """Nem de menos, que quebra vídeo pronto, nem de mais, que troca em silêncio um nome dele."""
-    saida = filho("import sys; sys.path.insert(0,sys.argv[1]); N={}; exec('from estudio import *',N); import moveis; print(*sorted(set(N)-set(vars(moveis))))", BASE)
+    """Nem de menos, que quebra vídeo pronto, nem de mais, que troca em silêncio um nome dele. `_gente` não vai no *, mas o script de som de um vídeo já feito o pede pelo nome."""
+    saida = filho("import sys; sys.path.insert(0,sys.argv[1]); from estudio import _gente; N={}; exec('from estudio import *',N); import moveis,gente; assert _gente() is gente; print(*sorted(set(N)-set(vars(moveis))))", BASE)
     assert saida.split() == PORTA
 
 
