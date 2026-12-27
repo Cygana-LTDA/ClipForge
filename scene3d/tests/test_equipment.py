@@ -56,7 +56,7 @@ def test_cabling_bound_holds_for_the_worst_cords():
 
 
 def test_budget_enters_the_room(context):
-    from scene3d.validate.document import room_budget
+    from scene3d.validate.assets import room_budget
     lib = context["library"]
     b = room_budget(lib, "sala-servidor", [], [], ["rack-19", "servidor-1u", "servidor-1u"])
     assert b["triangles"] == R.KITS["sala-servidor"]["triangles"] + 1900 + 2 * 110

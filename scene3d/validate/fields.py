@@ -87,3 +87,11 @@ class Checker:
             self.iss.error(code, path + pointer(key), f"{v!r} não é um de: {', '.join(allowed)}")
             return None
         return v
+
+    def items(self, obj, key, path, most: int, what: str) -> list:
+        """An optional list of up to `most` things; [] when it is not one, so nothing in it is judged."""
+        found = obj.get(key, [])
+        if not isinstance(found, list) or len(found) > most:
+            self.iss.error("type.invalid", path + pointer(key), f"lista de até {most} {what}")
+            return []
+        return found

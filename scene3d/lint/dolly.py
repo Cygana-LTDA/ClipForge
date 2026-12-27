@@ -141,7 +141,7 @@ def layout(camera: dict, rooms: list) -> list[RoomPath]:
 
 
 def scene_paths(scene) -> dict[str, RoomPath]:
-    """{room id: path} of a resolved scene (validate.document.ResolvedScene); {} for other rigs."""
+    """{room id: path} of a resolved scene (validate.scene.ResolvedScene); {} for other rigs."""
     camera = scene.data["camera"]
     if not is_dolly(camera):
         return {}

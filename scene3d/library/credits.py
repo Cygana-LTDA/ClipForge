@@ -74,7 +74,7 @@ def credit_uses(scene) -> list[tuple[str, object, str, object]]:
 
 
 def scene_asset_ids(scene) -> list[str]:
-    """Catalog assets of a validated scene (scene3d.validate.document.ResolvedScene), room by room."""
+    """Catalog assets of a validated scene (scene3d.validate.scene.ResolvedScene), room by room."""
     ids = []
     for room in scene.rooms:
         ids += [a for a in room.assets if a not in ids]

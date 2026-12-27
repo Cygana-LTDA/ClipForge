@@ -30,6 +30,7 @@ from scene3d.validate.edit import EditInfo, EditTake
 from scene3d.validate.fields import check_fields, is_number, is_vec3, refuse_unknown
 from scene3d.validate.issues import (Issue, Issues, StrictJsonError, ValidationFailed, loads_strict, pointer,
                                      read_text)
+from scene3d.validate.scene import inside_room
 
 from . import positions
 
@@ -354,7 +355,7 @@ def _check_places(data: dict, library, iss: Issues) -> None:
         at = place.get("at", [0, 0, 0])
         if not is_vec3(at):
             iss.error("type.invalid", p + "/at", "precisa ser [x, y, z] em metros")
-        elif "at" in place and "parent" not in place and not document.inside_room(at, data["size"]):
+        elif "at" in place and "parent" not in place and not inside_room(at, data["size"]):
             iss.error("room.position_out_of_bounds", p + "/at", "o lugar fica fora da sala")
         for k in ("rotation", "scale", "slot"):
             if k in place and not is_number(place[k]):

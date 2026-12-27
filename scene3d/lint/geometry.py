@@ -35,7 +35,7 @@ from scene3d.builder import looks, plan
 from scene3d.library import credits
 from scene3d.validate import front, moves
 from scene3d.validate import registry as R
-from scene3d.validate.document import ResolvedScene
+from scene3d.validate.scene import ResolvedScene
 
 from . import collision, dolly, flash, text
 from .projection import NEAR_M, camera_at

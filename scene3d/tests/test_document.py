@@ -148,3 +148,45 @@ def test_a_planned_rig_without_builder_is_refused(context, monkeypatch):
     doc["camera"]["rig"] = "orbita"
     res = validate_document(doc, edit=context["edit"], library=context["library"])
     assert ("error", "ref.rig_unknown", "/camera/rig") in {i.trio() for i in res.issues}
+
+
+def test_one_run_names_every_problem_in_the_order_of_the_document(context):
+    """Whoever fixes a scene reads the list from top to bottom: the parts of a room come in one order, and
+    a wrong part never hides the ones after it."""
+    doc = load_json(FIXTURES / "documents" / "valid" / "three-rooms.json")
+    doc.update(title=7, extra=1)
+    doc["timing"]["takes"] = ["R1", "R2"]
+    doc["look"]["seed"] = -1
+    doc["camera"]["tilt"] = 90
+    rack, corridor, office = doc["rooms"]
+    rack.update(id="X Y", take="B9")
+    rack["surfaces"]["walls"] = "test_desk"
+    rack["props"][1]["slot"] = 99
+    rack["lights"][0]["at"] = [9, 0, 0]
+    rack["events"][0]["target"] = "nada"
+    rack["cast"][0]["mode"] = "voz"
+    corridor["take"] = "B1"
+    corridor["size"] = [1, 1, 1]
+    corridor["cast"] = {}
+    office["props"][0].update(parent="mesa", slot=1)
+    office["events"][0]["at"]["word"] = 70
+    res = validate_document(doc, edit=context["edit"], library=context["library"])
+    assert [(i.code, i.path) for i in res.issues] == [
+        ("field.unknown", "/extra"),
+        ("type.invalid", "/title"),
+        ("timing.takes_not_contiguous", "/timing/takes"),
+        ("value.out_of_range", "/look/seed"),
+        ("value.out_of_range", "/camera/tilt"),
+        ("id.invalid", "/rooms/0/id"),
+        ("ref.take_unknown", "/rooms/0/take"),
+        ("asset.kind_mismatch", "/rooms/0/surfaces/walls"),
+        ("value.out_of_range", "/rooms/0/props/1/slot"),
+        ("room.position_out_of_bounds", "/rooms/0/lights/0/at"),
+        ("ref.target_unknown", "/rooms/0/events/0/target"),
+        ("value.invalid", "/rooms/0/cast/0/mode"),
+        ("cast.take_mismatch", "/rooms/0/cast/0/take"),
+        ("value.out_of_range", "/rooms/1/size"),
+        ("room.take_and_duration", "/rooms/1"),
+        ("type.invalid", "/rooms/1/cast"),
+        ("ref.parent_unknown", "/rooms/2/props/0/parent"),
+        ("ref.word_out_of_range", "/rooms/2/events/0/at/word")]

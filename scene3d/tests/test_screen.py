@@ -182,7 +182,7 @@ def test_e2e_the_video_advances(piece, tmp_path):
 def test_the_screen_counts_in_the_room_budget():
     """One 960 x 538 frame of the video on the card, about 0.12 of a 2k texture, per screen."""
     from scene3d.library.catalog import load_library
-    from scene3d.validate.document import room_budget
+    from scene3d.validate.assets import room_budget
     lib = load_library(FIXTURES / "library" / "library.json")
     plain, one, two = (room_budget(lib, "sala-servidor", [], [], [CART], [CART] * n) for n in range(3))
     w, h = frame_size(CART)

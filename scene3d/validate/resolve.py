@@ -25,9 +25,9 @@ import hashlib
 
 from . import moves
 from . import registry as R
-from .document import ResolvedRoom, ResolvedScene
 from .fields import is_integer
 from .issues import canonical_json
+from .scene import ResolvedRoom, ResolvedScene
 from .screen import screens_of
 
 TAKE_HASH_SCHEMA = "scene3d-take-hash/1"
