@@ -247,7 +247,7 @@ def music_track(ed: adlib.Edit, m: dict) -> dict:
     (no folder, no audio extension). bpm, dropAt and outroAt written in the edit win; missing ones
     come from the catalog entry, then from the licence note (musicgen writes the exact values).
     `generated` is true when the catalog entry or the note says origin "generated" (musicgen)."""
-    import music as musiclib          # music.py imports build only inside apply: no import cycle
+    import music as musiclib          # music.py imports this file only inside its commands: no import cycle
     spec = str(m["file"])
     entry = None
     if Path(spec).suffix.lower() not in musiclib.AUDIO_EXT and "/" not in spec and "\\" not in spec:
