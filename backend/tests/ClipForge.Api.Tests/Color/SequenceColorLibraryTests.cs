@@ -14,9 +14,9 @@ namespace ClipForge.Api.Tests;
 /// <summary>What the API offers around a grade: the marks of the recording, the imported tables, the saved styles, the file for other programs.</summary>
 public sealed partial class SequenceReviewTests
 {
-    private const string Invert = "TITLE \"Inverte\"\nLUT_3D_SIZE 2\n1 1 1\n0 1 1\n1 0 1\n0 0 1\n1 1 0\n0 1 0\n1 0 0\n0 0 0\n";
+    internal const string Invert = "TITLE \"Inverte\"\nLUT_3D_SIZE 2\n1 1 1\n0 1 1\n1 0 1\n0 0 1\n1 1 0\n0 1 0\n1 0 0\n0 0 0\n";
 
-    private static MultipartFormDataContent LutUpload(byte[] bytes, string name = "inverte.cube", Action<JsonObject>? change = null, string? metadata = null)
+    internal static MultipartFormDataContent LutUpload(byte[] bytes, string name = "inverte.cube", Action<JsonObject>? change = null, string? metadata = null)
     {
         var fields = JsonSerializer.SerializeToNode(new { title = "Inverte", creator = "Teste", license = "Feita no teste", authorization = "A pessoa informou que pode usar",
             authorized = true, accessedAt = "2026-12-26", role = "creative", expects = "bt709", produces = "bt709" })!.AsObject();
@@ -24,7 +24,7 @@ public sealed partial class SequenceReviewTests
         return new() { { new StringContent(metadata ?? fields.ToJsonString(), Encoding.UTF8, "application/json"), "metadata" }, { new ByteArrayContent(bytes), "file", name } };
     }
 
-    private static GradeDocument Table(string sha256) => new(1, 1, [new("estilo", "lut", Options: new Dictionary<string, string> { ["table"] = sha256, ["role"] = "creative" })]);
+    internal static GradeDocument Table(string sha256) => new(1, 1, [new("estilo", "lut", Options: new Dictionary<string, string> { ["table"] = sha256, ["role"] = "creative" })]);
 
     private async Task<(HttpClient Client, IAsyncDisposable App, Guid Project, Guid Revision, SequenceDocument Document, SequenceService Sequences, SequenceReviewService Reviews, Factory Factory)> LibraryAsync()
     {

@@ -45,10 +45,15 @@ test('every code of the server has a sentence, and every sentence a code', () =>
   assert.deepEqual([...knownRefusals].sort(), codes.sort())
 })
 
-test('no sentence shows a name of the document', () => {
-  for (const code of knownRefusals) {
-    const said = text(code, { control: 'contrastPivot', from: 'hueStart', to: 'hueEnd', min: 0, max: 1, gap: 1, minutes: 5, seconds: 300, table: 'x', what: 'blend', reason: 'Parece Log.', profile: 'DJI D-Log M', sentence: 'Escolha.' }, { layer: 'correcao', ...(code.startsWith('mask-') && { part: 'faixa-de-cor' }) })
-    assert.doesNotMatch(said, /\b(blend|input|strength|grade|mask|person|undefined|NaN)\b|[a-z][A-Z]/, code)
+test('the data that the server really sends make the sentence of each case, with no gap and no name of the document', () => {
+  // The tests of the server produce the same data from the same colours (backend/tests/Shared/RefusalCases.cs).
+  const { cases } = JSON.parse(readFileSync(new URL('../../backend/tests/Shared/edit-refusals.json', import.meta.url), 'utf8')) as { cases: { name: string; grade?: Grade; refusal: Data; says: string }[] }
+  assert.deepEqual([...new Set(cases.map(({ refusal }) => refusal.code))].sort(), [...knownRefusals].sort())
+  for (const { name, grade: colours, refusal, says } of cases) {
+    const said = refusalOf({ message: 'Do servidor.', refusal }, colours ?? { version: 1, mathVersion: 1, layers: [] })
+    assert.equal(said.text, says, `${refusal.code}: ${name}`)
+    assert.doesNotMatch(said.text, /\b(blend|input|strength|grade|mask|person|undefined|null|NaN)\b|[a-z][A-Z]/, name)
+    if (said.mesh) assert.ok(Number.isInteger(said.mesh.row) && Number.isInteger(said.mesh.column), name)
   }
 })
 

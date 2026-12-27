@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\RepositoryRoot.cs" Link="Shared\RepositoryRoot.cs" />
+    <Compile Include="..\Shared\RefusalCases.cs" Link="Shared\RefusalCases.cs" />
     <Compile Include="..\Shared\MeasuredTwice.cs" Link="Shared\MeasuredTwice.cs" />
     <AssemblyAttribute Include="Xunit.TestCaseOrdererAttribute">
       <_Parameter1>ClipForge.Tests.Shared.MeasuredTwice</_Parameter1>

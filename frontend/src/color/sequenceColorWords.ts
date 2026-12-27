@@ -28,7 +28,7 @@ const sentences: Record<string, (about: About) => string> = {
   'request-field': ({ values }) => String(values.sentence),
   'out-of-range': ({ values: { control, axis: letter, unit }, name, number }) => (control === 'points' ? 'um canto da janela está longe demais da imagem. Traga-o para perto dela.'
     : `${name(String(control))}${axis(String(control), letter)}: use um valor entre ${number('min')} e ${number('max')}${unit === '%' ? '%' : ''}.`),
-  'curve-passes': ({ values, name, number }) => `${name(String(values.control))}: entre dois quadros-chave, o valor passa do limite, que vai de ${number('min')} a ${number('max')}. Use uma passagem que não passe do ponto, ou afaste os valores do limite.`,
+  'curve-passes': ({ values, name, number }) => `${name(String(values.control))}: entre dois quadros-chave, o valor passa do limite, que vai de ${number('min')} a ${number('max')}${values.unit === '%' ? '%' : ''}. Use uma passagem que não passe do ponto, ou afaste os valores do limite.`,
   'still-and-moving': ({ values, name }) => `${name(String(values.control))} está parado e animado ao mesmo tempo. Deixe só um dos dois.`,
   'keys-count': ({ values, name, number }) => `${name(String(values.control))}: use até ${number('max')} quadros-chave.`,
   'keys-place': ({ values, name }) => `${name(String(values.control))}: os quadros-chave precisam ficar dentro do trecho, um só em cada quadro.`,

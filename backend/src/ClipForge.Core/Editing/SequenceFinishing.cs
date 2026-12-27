@@ -260,7 +260,7 @@ public static partial class SequenceFinishing
                 Range(point.Value, parameter, name);
                 previous = point.Frame;
             }
-            SequenceCurves.RequireRange(points, parameter.Min, parameter.Max, name);
+            SequenceCurves.RequireRange(points, parameter.Min, parameter.Max, name, parameter.Unit);
         }
     }
 
