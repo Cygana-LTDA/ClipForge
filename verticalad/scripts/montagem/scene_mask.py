@@ -24,7 +24,7 @@ class MaskMissing(RuntimeError):
 
 def _room_with_front(document: Path, take_id: str) -> str | None:
     """Id of the take's room when some furniture of it covers the person. An unreadable document is None:
-    build.ensure_scene3d refuses it with the reason."""
+    scene3d_source.ensure_scene3d refuses it with the reason."""
     try:
         rooms = json.loads(document.read_text(encoding="utf-8")).get("rooms") or []
         room = next((r for r in rooms if r.get("take") == take_id), None)

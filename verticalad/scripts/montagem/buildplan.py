@@ -33,6 +33,8 @@ import adlib
 import build
 import media_cache
 import overlay_folder
+import scene3d_source
+import site_source
 import take_speech
 import words_stage
 from build_cache import file_stamp, write_json
@@ -329,7 +331,7 @@ class Plan:
         overlay_dir, overlay_dep = None, None
         # sources.<id>.kind "site": ensure_sites records them before overlay and base read the video and
         # its scroll.json; a recording to make leaves both depending on it
-        sites = build.site_status(ed) if set(st) & {"overlay", "base", "frames", "compose"} else []
+        sites = site_source.site_status(ed) if set(st) & {"overlay", "base", "frames", "compose"} else []
         site_dep = None
         if sites:
             todo = [x for x in sites if x["status"] == "record"]
@@ -345,10 +347,10 @@ class Plan:
             overlay_dir = work / "overlay"
         else:
             overlay_dep = "overlay (pasta ausente)"
-        # sources.<id>.kind "scene3d": build.ensure_scene3d asks the Cenário 3D render before the first
+        # sources.<id>.kind "scene3d": scene3d_source.ensure_scene3d asks the Cenário 3D render before the first
         # render stage of the run (base, frames or compose); only that render knows its per-take cache, so
         # an existing room video is a «check», a missing one a render base depends on
-        scenes = build.scene3d_status(ed) if build.RENDER_STAGES.intersection(st) else []
+        scenes = scene3d_source.scene3d_status(ed) if build.RENDER_STAGES.intersection(st) else []
         if scenes:
             todo = [x for x in scenes if x["status"] == "render"]
             out["scene3d"] = {"action": "redo" if todo else "check", "scenes": scenes,

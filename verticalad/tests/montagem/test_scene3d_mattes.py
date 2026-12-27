@@ -12,11 +12,12 @@ from types import SimpleNamespace
 import pytest
 
 import ad_files
-import build
 import matte
 import media_cache
 import render_lock
+import scene3d_source
 import scheduler
+import site_source
 
 
 class Plan:
@@ -35,10 +36,10 @@ class Plan:
 @pytest.fixture
 def room(tmp_path, monkeypatch):
     plan = Plan()
-    monkeypatch.setattr(build, "layer_plans", lambda *a: [plan])
+    monkeypatch.setattr(scene3d_source, "layer_plans", lambda *a: [plan])
     take = SimpleNamespace(id="R1", video_source="SALA", layers=[{}], frames=30)
     ed = SimpleNamespace(lead=0.0, fps=30, takes=[take], path=tmp_path / "video" / "edit.json")
-    return plan, lambda: build._scene3d_auto_mattes(ed, "SALA", SimpleNamespace(covered_takes=["R1"]))
+    return plan, lambda: scene3d_source._scene3d_auto_mattes(ed, "SALA", SimpleNamespace(covered_takes=["R1"]))
 
 
 def in_time(work, seconds=20):
@@ -99,7 +100,7 @@ def test_a_matte_under_a_turn_of_the_parent_process_does_not_queue(room, monkeyp
 def test_a_cached_matte_asks_for_no_turn(room, monkeypatch):
     plan, make = room
     monkeypatch.setattr(matte, "cached_matte", lambda cid, key: {"cached": True})
-    monkeypatch.setattr(build, "render_turn", lambda *a, **k: pytest.fail("queued for a cached matte"))
+    monkeypatch.setattr(scene3d_source, "render_turn", lambda *a, **k: pytest.fail("queued for a cached matte"))
     make()
     assert plan.held == [[]]
 
@@ -121,7 +122,7 @@ def test_a_video_of_the_old_cache_is_linked_and_never_written_back(tmp_path, old
     video = media_cache.root() / "site" / "k.mp4"
     assert video.is_relative_to(tmp_path / "home")
     ad_files.adopt_old_video(video, ".scroll.json")
-    assert video.read_bytes() == b"rolagem aprovada" and build.site_scroll_json(video).is_file()
+    assert video.read_bytes() == b"rolagem aprovada" and site_source.site_scroll_json(video).is_file()
     new = video.with_name("new")
     new.write_bytes(b"outra")
     new.replace(video)                              # how site.cjs and ensure_scene3d publish
@@ -139,10 +140,10 @@ def test_an_incomplete_old_entry_is_left_alone(old_cache):
 def test_the_plan_reads_the_old_recording_without_linking_it(old_cache, monkeypatch):
     video = media_cache.root() / "site" / "k.mp4"
     source = SimpleNamespace(kind="site", path=video)
-    monkeypatch.setattr(build, "site_uses", lambda ed, sid: True)
-    monkeypatch.setattr(build, "site_spec", lambda ed, sid: {"duration": 1.0, "fps": 30})
+    monkeypatch.setattr(site_source, "site_uses", lambda ed, sid: True)
+    monkeypatch.setattr(site_source, "site_spec", lambda ed, sid: {"duration": 1.0, "fps": 30})
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stdout="h\n"))
     (old_cache / "k.scroll.json").write_text(json.dumps(
         {"specHash": "h", "frames": 30, "video": {"bytes": len(b"rolagem aprovada")}}), encoding="utf-8")
-    item, = build.site_status(SimpleNamespace(sources={"W": source}))
+    item, = site_source.site_status(SimpleNamespace(sources={"W": source}))
     assert item["status"] == "reuse" and Path(item["file"]).parent == old_cache and not video.exists()

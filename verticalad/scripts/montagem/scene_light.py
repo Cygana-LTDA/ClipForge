@@ -27,7 +27,7 @@ def luma(gain) -> float:
 
 def follows(document: Path, take_id: str) -> tuple[str, list[tuple[str, bool]]]:
     """(room id, [(slot, follows the light)]) of the people of a take, in cast order. An unreadable document
-    has none: build.ensure_scene3d refuses it with the reason."""
+    has none: scene3d_source.ensure_scene3d refuses it with the reason."""
     try:
         rooms = json.loads(document.read_text(encoding="utf-8")).get("rooms") or []
         room = next((r for r in rooms if r.get("take") == take_id), None)

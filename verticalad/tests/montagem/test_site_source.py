@@ -13,12 +13,12 @@ from pathlib import Path
 import pytest
 
 import adlib
-import build
 import layer_plan
 import media_cache
 import overlay_folder
 import pagetext
 import review
+import site_source
 
 MODULE = adlib.MODULE_DIR
 FIXTURE = MODULE / "tests" / "fixtures" / "site" / "index.html"
@@ -120,14 +120,14 @@ def test_a_take_cannot_cut_its_sound_from_a_site(tmp_path):
 
 def test_recording_covers_the_takes_and_the_last_key(tmp_path):
     ed = adlib.load_edit(_edit(tmp_path))
-    spec = build.site_spec(ed, "W")
+    spec = site_source.site_spec(ed, "W")
     assert spec["duration"] == 3.0 and spec["fps"] == 30 and spec["overwrite"] is True      # last key 1.5 + 1 s
     assert spec["out"] == ed.sources["W"].path.name and spec["targets"] == SITE["targets"]
     long = [{"id": "S0", "source": "C", "start": 0.0, "end": 1.0, "picture": {"source": "W", "start": 4.2}, "audio": "mute"}]
-    assert build.site_spec(adlib.load_edit(_edit(tmp_path, takes=long)), "W")["duration"] == 6.0     # 5.2 + 0.5 s
+    assert site_source.site_spec(adlib.load_edit(_edit(tmp_path, takes=long)), "W")["duration"] == 6.0     # 5.2 + 0.5 s
     ramp = [{"id": "S0", "source": "C", "start": 0.0, "end": 1.0, "audio": "mute",
              "picture": {"source": "W", "start": 0.0, "end": 7.0, "speed": 7}}]
-    assert build.site_spec(adlib.load_edit(_edit(tmp_path, takes=ramp)), "W")["duration"] == 8.0
+    assert site_source.site_spec(adlib.load_edit(_edit(tmp_path, takes=ramp)), "W")["duration"] == 8.0
 
 
 LAYERED = [{"id": "S0", "source": "C", "start": 0.0, "end": 1.0, "text": "olha esse site",
@@ -136,19 +136,19 @@ LAYERED = [{"id": "S0", "source": "C", "start": 0.0, "end": 1.0, "text": "olha e
 
 def test_site_as_a_layer_is_recorded_for_the_layer_span(tmp_path):
     ed = adlib.load_edit(_edit(tmp_path, takes=LAYERED))
-    assert build.site_uses(ed, "W") and not ed.is_screen(ed.take("S0"))      # the take still shows the camera
-    assert build.site_needed_seconds(ed, "W") == pytest.approx(5.0)
-    assert build.site_spec(ed, "W")["duration"] == 6.0                        # 4.0 + 1 s of take + 0.5 s, ceil
+    assert site_source.site_uses(ed, "W") and not ed.is_screen(ed.take("S0"))      # the take still shows the camera
+    assert site_source.site_needed_seconds(ed, "W") == pytest.approx(5.0)
+    assert site_source.site_spec(ed, "W")["duration"] == 6.0                        # 4.0 + 1 s of take + 0.5 s, ceil
     plain = [{"id": "S0", "source": "C", "start": 0.0, "end": 1.0, "text": "a"}]
-    assert not build.site_uses(adlib.load_edit(_edit(tmp_path, takes=plain)), "W")
+    assert not site_source.site_uses(adlib.load_edit(_edit(tmp_path, takes=plain)), "W")
 
 
 def test_plan_says_a_site_is_still_to_record(tmp_path):
     ed = adlib.load_edit(_edit(tmp_path))
-    assert build.site_status(ed) == [{"source": "W", "status": "record", "file": str(ed.sources["W"].path),
-                                      "why": "rolagem ainda não gravada"}]
+    assert site_source.site_status(ed) == [{"source": "W", "status": "record", "file": str(ed.sources["W"].path),
+                                            "why": "rolagem ainda não gravada"}]
     plain = [{"id": "S0", "source": "C", "start": 0.0, "end": 1.0, "text": "a"}]
-    assert build.site_status(adlib.load_edit(_edit(tmp_path, takes=plain))) == []
+    assert site_source.site_status(adlib.load_edit(_edit(tmp_path, takes=plain))) == []
 
 
 def test_colour_review_treats_site_takes_as_screens(tmp_path, monkeypatch):
@@ -184,7 +184,7 @@ def test_a_site_asks_for_the_renderer_modules_before_recording(tmp_path, monkeyp
     monkeypatch.setattr(adlib, "renderer_ready", lambda r: asked.append(r.name) or False)
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("node ran without its modules"))
     with pytest.raises(RuntimeError, match="sources.W: faltam os módulos .* npm install"):
-        build.ensure_sites(ed)
+        site_source.ensure_sites(ed)
     assert asked == ["renderer"]
 
 
@@ -214,7 +214,7 @@ def test_build_records_the_site_once_and_hands_its_page_to_the_overlay(tmp_path,
     w = ed.sources["W"]
     with pytest.raises(FileNotFoundError, match="run the build"):
         pagetext.load_pages(ed)
-    build.ensure_sites(ed)
+    site_source.ensure_sites(ed)
     sj = w.path.with_name(w.path.stem + ".scroll.json")
     doc = json.loads(sj.read_text(encoding="utf-8"))
     assert doc["frames"] == 3 * fps and doc["url"] == w.file and "cta" in doc["targets"]
@@ -222,14 +222,14 @@ def test_build_records_the_site_once_and_hands_its_page_to_the_overlay(tmp_path,
     probe = adlib.probe_source(str(w.path))
     assert (probe["width"], probe["height"]) == (1080, 1920)
     stamp = (w.path.stat().st_mtime_ns, sj.stat().st_mtime_ns)
-    build.ensure_sites(adlib.load_edit(_edit(tmp_path, fps=fps)))                 # unchanged: not recorded again
+    site_source.ensure_sites(adlib.load_edit(_edit(tmp_path, fps=fps)))                 # unchanged: not recorded again
     assert (w.path.stat().st_mtime_ns, sj.stat().st_mtime_ns) == stamp
-    assert [x["status"] for x in build.site_status(ed)] == ["reuse"]      # build.py --plan agrees
+    assert [x["status"] for x in site_source.site_status(ed)] == ["reuse"]      # build.py --plan agrees
     longer = [{**t, "end": 4.0} if t["id"] == "S0" else {**t, "start": 4.0, "end": 4.5}
               for t in json.loads((tmp_path / "edit.json").read_text(encoding="utf-8"))["takes"]]
-    assert build.site_status(adlib.load_edit(_edit(tmp_path, fps=fps, takes=longer)))[0]["why"] == "spec ou duração mudou"
+    assert site_source.site_status(adlib.load_edit(_edit(tmp_path, fps=fps, takes=longer)))[0]["why"] == "spec ou duração mudou"
     (tmp_path / "mock" / "index.html").write_text(FIXTURE.read_text(encoding="utf-8") + "<!-- x -->", encoding="utf-8")
-    assert build.site_status(ed)[0]["why"] == "arquivo local da página mudou"
+    assert site_source.site_status(ed)[0]["why"] == "arquivo local da página mudou"
     shutil.copy2(FIXTURE, tmp_path / "mock" / "index.html")
     # the page reaches the overlay under the source id, with no overlay.data entry
     ov = tmp_path / "ov"
