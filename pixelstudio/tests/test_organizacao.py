@@ -56,6 +56,17 @@ def test_nome_antigo_das_pecas():
         "print([n for n in AMBIENTES if n=='padaria_pronta'],callable(padaria.forno),'contra' in efeitos.EFEITOS,'varrer' in gente.ACOES)", BASE)
 
 
+# o que os vídeos recebem de estudio.py, além dos móveis de motor/moveis.py: há história fora do repositório que usa estes nomes, então nenhum sai, nem o que o estúdio deixou de usar
+PORTA = """A AMBIENTES ANDAM Ator Balao Caminho Close Efeito FPS Fala MARCA Movimento NEUTRO Plano QPS SUAVE Sobre Solto Texto Tremor Video ambiente bisect caixas cartao_final claro corpo
+curva_de curvas efeitos estilo_de hashlib inspect json math nome_acao os re sala silabas subprocess tempfile time valor""".split()
+
+
+def test_os_nomes_que_o_video_recebe():
+    """Nem de menos, que quebra vídeo pronto, nem de mais, que troca em silêncio um nome dele."""
+    saida = filho("import sys; sys.path.insert(0,sys.argv[1]); N={}; exec('from estudio import *',N); import moveis; print(*sorted(set(N)-set(vars(moveis))))", BASE)
+    assert saida.split() == PORTA
+
+
 def test_qualquer_arquivo_pode_ser_o_primeiro(tmp_path):
     """A base e o acervo se importam um ao outro: nenhuma ordem de import pode deixar uma lista pela metade."""
     for m in ("gente_poses", "gente_objetos", "rosto", "gente_elenco", "cartelas", "acervo.personagens.casa", "acervo.acoes.andar", "acervo.efeitos.cartelas", "acervo.objetos.na_mao_papel"):
@@ -75,7 +86,7 @@ def test_um_modulo_por_arquivo():
 
 
 # cache: a base inteira, só o que o vídeo importou do acervo, e nunca um comando
-MUDA = ("estudio.py", "motor/fonte.py", "motor/moveis.py", "gente/gente_poses.py", "gente/rosto_gente.py", "acervo/lugares/sala_pixel.py", "acervo/lugares/padaria.py",
+MUDA = ("estudio.py", "motor/movimento_.py", "motor/fonte.py", "motor/moveis.py", "gente/gente_poses.py", "gente/rosto_gente.py", "acervo/lugares/sala_pixel.py", "acervo/lugares/padaria.py",
         "acervo/objetos/padaria.py", "acervo/objetos/rede.py", "acervo/personagens/casa.py", "acervo/acoes/andar.py", "acervo/efeitos/clima.py")
 NAO_MUDA = ("comandos/acervo.py", "comandos/folha.py", "comandos/novo.py", "comandos/voz.py", "motor/render_.py", "demo.py", "exemplo_ambiente.py", "acervo/lugares/galpao.py", "acervo/objetos/galpao.py", "acervo/efeitos/extras.py")
 

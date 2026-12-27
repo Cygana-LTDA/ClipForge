@@ -15,6 +15,7 @@ A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
 import numpy as np, caixas, formato, efeitos
 from formato import W,H,ZOOM
 from io_ import write
+from movimento_ import valor,_eh_chaves
 QPS=12; TRAVA=os.path.join(tempfile.gettempdir(),'pixelstudio-render.lock')      # uma por máquina, fora do repositório
 BAIXA=dict(creationflags=0x4000) if os.name=='nt' else {}
 def baixa_prioridade():
@@ -255,7 +256,6 @@ def folha(v,saida=None,t0=0.,t1=None,n=24,procs=2,zoom=None,cols=None,passo=None
 # a folha que se aprova antes de animar ------------------------------------------------------------------------------------
 def instante(v,p):
     """O segundo do plano que melhor o resume: longe das transições, com fala no meio, ação já feita e letra já escrita. Plano(chave=...) manda."""
-    from estudio import valor,_eh_chaves
     from gente import NOMES,PROPRIOS,acoes_de
     ult=p.dur-1/QPS
     if p.chave is not None: return min(max(p.quando(p.chave),0.),ult)
@@ -304,7 +304,6 @@ def quadros(v,saida=None,p0=1,p1=None,procs=2,cols=formato.escolhe(3,2),zoom=for
 # conferência ----------------------------------------------------------------------------------------------------------
 def _constantes(x):
     """Os valores que dá para saber sem rodar: o fixo ou o de cada quadro-chave."""
-    from estudio import _eh_chaves
     return [q for k in x for q in _constantes(k[1])] if _eh_chaves(x) else [] if callable(x) or x is None else [x]
 def revisa(v):
     """O que dá para acusar sem desenhar nada: duração fora do alvo, fala esquecida, palavra que não cabe, expressão ou ação que não existe."""
@@ -372,7 +371,7 @@ def _miuda(letra):
 def desliza(v,p):
     """[(nome, ação, começo, metros)] de quem muda de lugar numa ação que não dá passos, com os pés à vista. Salto (a altura também muda) não conta, nem Ator(desliza_ok=True)
     ou Ator(anda='parado'...), em que o vídeo pediu para não andar."""
-    from estudio import valor,sala,_redondo
+    from estudio import sala,_redondo
     import gente; R=[]; S=sala(p.sala)
     for a in p.atores:
         PA=gente.PASSO.get(a.quem,{})
