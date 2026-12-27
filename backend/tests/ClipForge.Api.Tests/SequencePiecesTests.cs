@@ -239,11 +239,14 @@ public sealed partial class SequenceReviewTests
             return names;
         }
 
-        public async Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct,
-            string? workingDirectory = null, TimeSpan? timeout = null)
+        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct,
+            string? workingDirectory = null, TimeSpan? timeout = null) => RunStreamingAsync(executable, arguments, null, null, ct, workingDirectory, timeout);
+
+        public async Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput,
+            Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
         {
             var piece = executable == "ffmpeg" ? Path.GetFileName(workingDirectory) : null;
-            if (piece?.EndsWith(".mov", StringComparison.Ordinal) != true) return await inner.RunAsync(executable, arguments, ct, workingDirectory, timeout);
+            if (piece?.EndsWith(".mov", StringComparison.Ordinal) != true) return await inner.RunStreamingAsync(executable, arguments, onStandardOutput, onStandardError, ct, workingDirectory, timeout);
             taken.Add(piece);
             using var death = CancellationTokenSource.CreateLinkedTokenSource(ct);
             if (piece == DieAt)
@@ -251,14 +254,10 @@ public sealed partial class SequenceReviewTests
                 DieAt = null;
                 death.CancelAfter(100);
             }
-            var result = await inner.RunAsync(executable, arguments, death.Token, workingDirectory, timeout);
+            var result = await inner.RunStreamingAsync(executable, arguments, onStandardOutput, onStandardError, death.Token, workingDirectory, timeout);
             After(piece);
             return result;
         }
-
-        public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput,
-            Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
-            inner.RunStreamingAsync(executable, arguments, onStandardOutput, onStandardError, ct, workingDirectory, timeout);
     }
 }
 

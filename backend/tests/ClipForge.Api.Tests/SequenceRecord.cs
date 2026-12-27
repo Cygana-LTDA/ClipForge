@@ -142,7 +142,7 @@ internal static partial class SequenceRecord
 
         public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput,
             Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
-            RunAsync(executable, arguments, ct, workingDirectory, timeout);
+            RunAsync(executable, arguments.Skip(FfmpegProgress.Arguments.Length), ct, workingDirectory, timeout);     // how it is followed is not what it draws
 
         public async Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct,
             string? workingDirectory = null, TimeSpan? timeout = null)

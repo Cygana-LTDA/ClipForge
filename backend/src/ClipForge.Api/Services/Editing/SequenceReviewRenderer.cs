@@ -11,6 +11,10 @@ public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner
     private readonly PersonCutter cutter = cutter ?? new(runner, configuration, environment);
     internal IExternalProcessRunner Runner => runner;
 
+    /// <summary>FFmpeg over a stretch of <paramref name="frames"/>, saying which part of it is drawn.</summary>
+    internal Task DrawAsync(IReadOnlyList<string> arguments, long frames, Func<double, Task> drawn, string work, TimeSpan timeout, CancellationToken ct) =>
+        FfmpegProgress.RunAsync(runner, arguments, new(frames, false, drawn), work, timeout, ct);
+
     // Bump when filter, measurement or encoding semantics change. The value belongs in the cache signature.
     internal const string Recipe = "sequence-1080x1920-30fps-48khz-v2";
 
@@ -27,7 +31,8 @@ public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner
     }
 
     internal async Task<(string Name, string Type)> RenderAsync(SequenceRenderPlan plan, SequenceRenderPlan? reference,
-        SequenceReviewSpec spec, string sourcePath, string work, Func<int, Task> progress, CancellationToken ct)
+        SequenceReviewSpec spec, string sourcePath, string work, Func<int, Task> progress, CancellationToken ct,
+        int from = ProgressSpan.Prepared)
     {
         switch (spec.Mode)
         {
@@ -40,7 +45,7 @@ public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner
                 {
                     await RenderGraphAsync(plan, AtFrame(spec, spec.Frames[index]), sourcePath, work,
                         $"frame-{index:00}.png", image: true, ct: ct);
-                    await progress(25 + 60 * (index + 1) / spec.Frames.Count);
+                    await new ProgressSpan(progress, from, 85).AtAsync((index + 1d) / spec.Frames.Count);
                 }
                 var columns = Math.Min(4, spec.Frames.Count);
                 var rows = (spec.Frames.Count + columns - 1) / columns;
@@ -69,12 +74,15 @@ public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner
             default:
                 var qc = spec.Mode == "qc";
                 var name = spec.Mode == "export" ? "sequencia.mp4" : "trecho.mp4";
-                var log = await RenderGraphAsync(plan, spec, sourcePath, work, name, measure: qc, ct: ct);
-                await progress(85);
+                // The check still draws the texts to measure them, after the movie.
+                var drawing = new ProgressSpan(progress, from, qc ? 75 : ProgressSpan.Drawn);
+                var log = await RenderGraphAsync(plan, spec, sourcePath, work, name, measure: qc, watch: new(spec.EndFrame - spec.StartFrame, false, drawing.AtAsync), ct: ct);
+                await drawing.AtAsync(1);
                 var streams = await ProbeAsync(work, name, ct);
                 ValidateMovie(plan.Geometry, spec, streams);
                 if (!qc) return (name, "video/mp4");
                 var contrast = await MeasureContrastAsync(plan, sourcePath, work, spec.StartFrame, spec.EndFrame, ct);
+                await progress(ProgressSpan.Drawn);
                 var report = SequenceQuality.Inspect(plan, spec, log.StandardError, streams, contrast);
                 await File.WriteAllTextAsync(Path.Combine(work, "qc.json"), SequenceReviewJson.Write(report), ct);
                 return ("qc.json", "application/json");
@@ -85,14 +93,14 @@ public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner
         spec with { StartFrame = frame, EndFrame = frame + 1 };
 
     private async Task<ProcessResult> RenderGraphAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, string source,
-        string work, string output, bool image = false, bool wave = false, bool measure = false, CancellationToken ct = default)
+        string work, string output, bool image = false, bool wave = false, bool measure = false, DrawWatch? watch = null, CancellationToken ct = default)
     {
         var grades = new List<GradeFile>();
         var (arguments, graph) = plan.Compile(source, spec, output, !wave, !image, measure, image, wave, grades: grades);
         await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), graph, ct);
         if (!wave) await plan.WriteTextAsync(spec, work, ct);
         if (!image) await plan.WriteMusicAsync(spec, work, ct);
-        return await RunGradedAsync(plan, grades, arguments, work, TimeSpan.FromHours(4), ct);
+        return await RunGradedAsync(plan, grades, arguments, work, TimeSpan.FromHours(4), ct, watch);
     }
 
     private Task<ProcessResult> RunAsync(IEnumerable<string> arguments, string work, CancellationToken ct) =>

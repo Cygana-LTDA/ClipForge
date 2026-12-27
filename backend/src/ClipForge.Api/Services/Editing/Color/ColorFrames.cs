@@ -60,7 +60,7 @@ internal sealed class ColorFrames(SequenceReviewRenderer renderer)
     }
 
     /// <summary>A light video of the original as a segment shows it, without colour, text or sound, for the browser to colour.</summary>
-    internal async Task<(string Name, string Type)> ColorSourceAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, string source, string work, CancellationToken ct)
+    internal async Task<(string Name, string Type)> ColorSourceAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, string source, string work, Func<double, Task> progress, CancellationToken ct)
     {
         const string name = SequenceColorPreview.SourceFile;
         // From one matrix to another FFmpeg passes by RGB on its own, in eight bits and with the colour of the nearest sample: a third of the picture was off by
@@ -70,7 +70,7 @@ internal sealed class ColorFrames(SequenceReviewRenderer renderer)
             ["-map", "[light]", "-c:v", "libx264", "-threads:v", "2", "-preset", "veryfast", "-crf", "20", "-g", $"{SequenceColorPreview.KeyframeInterval}",
                 "-fps_mode", "passthrough", "-movflags", "+faststart", name], sourceVideo: true, nearWindow: true, pixels: ordinary ? "yuv420p" : "yuv420p16le");
         await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), $"{graph};\n[video]{SequenceColorPreview.Fit},{(ordinary ? "" : GradeGraph.Rgb + ",")}{SequenceColorPreview.Marked}[light]", ct);
-        await renderer.Runner.RunAsync("ffmpeg", arguments, ct, work, TimeSpan.FromMinutes(10));
+        await renderer.DrawAsync(arguments, spec.EndFrame - spec.StartFrame, progress, work, TimeSpan.FromMinutes(10), ct);
         if (await renderer.ProbeAsync(work, name, ct) is not [{ Kind: "video", Codec: "h264" } video] || video.Frames != spec.EndFrame - spec.StartFrame)
             throw new InvalidDataException("O vídeo leve do trecho não cobre os quadros solicitados.");
         return (name, "video/mp4");

@@ -7,18 +7,22 @@ public sealed partial class SequenceReviewRenderer
 {
     /// <summary>Runs a compiled plan with the colour tables it names. The tables of an animated grade go away with the run, also when it
     /// fails or is cancelled.</summary>
+    /// <param name="watch">Told how much of the frames is ready while they are drawn. Null for what takes a moment.</param>
     /// <exception cref="SequenceDiskException">The tables do not fit.</exception>
     internal async Task<ProcessResult> RunGradedAsync(SequenceRenderPlan plan, IReadOnlyCollection<GradeFile> grades, IReadOnlyList<string> arguments,
-        string work, TimeSpan timeout, CancellationToken ct)
+        string work, TimeSpan timeout, CancellationToken ct, DrawWatch? watch = null)
     {
-        if (grades.Count == 0) return await runner.RunAsync("ffmpeg", arguments, ct, work, timeout);
+        if (grades.Count == 0) return await DrawAsync();
         SequencePiecesDisk.RequireTables(grades.DistinctBy(file => file.Name).Sum(file => file.Bytes), FreeBytes(work));
         try
         {
             await SequenceGrades.WriteAsync(grades, work, plan.GradeCache, ct);
-            return await runner.RunAsync("ffmpeg", arguments, ct, work, timeout);
+            return await DrawAsync();
         }
         finally { SequenceGrades.RemoveMoving(grades, work); }
+
+        Task<ProcessResult> DrawAsync() => watch is null ? runner.RunAsync("ffmpeg", arguments, ct, work, timeout)
+            : FfmpegProgress.RunAsync(runner, arguments, watch, work, timeout, ct);
     }
 
     /// <summary>Some twenty minutes of recording at 60 frames a second.</summary>

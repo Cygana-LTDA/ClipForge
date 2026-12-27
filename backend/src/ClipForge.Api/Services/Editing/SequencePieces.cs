@@ -152,39 +152,39 @@ public sealed partial class SequenceReviewRenderer
     /// the picture is copied and the sound is encoded once. The AAC is the one of an export in one run, byte for byte.
     /// </summary>
     internal async Task<(string Name, string Type)> ExportPiecesAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, string source,
-        string work, SequencePieces pieces, Func<int, Task> progress, CancellationToken ct)
+        string work, SequencePieces pieces, Func<int, Task> progress, CancellationToken ct, int from = ProgressSpan.Prepared)
     {
         const string name = "sequencia.mp4";
         var frames = spec.EndFrame - spec.StartFrame;
         var grain = SequenceEffects.Grown(plan.Document).Most;
         SequencePiecesDisk.Require(frames, 0, 0, false, FreeBytes(work), grain);
         var canvas = await CanvasColorAsync(plan, source, ct);
+        // The sound is quick; the picture is nearly all of the wait.
+        var (hearing, drawing) = (new ProgressSpan(progress, from, from + 10), new ProgressSpan(progress, from + 10, ProgressSpan.Drawn));
         var sounds = new List<string>();
         foreach (var window in SoundWindows(plan.Document, spec))
         {
             sounds.Add($"s{sounds.Count:000}.mov");
-            await PieceAsync(sounds[^1], window, sound: true);
+            await PieceAsync(sounds[^1], window, sound: true, hearing);
         }
-        await progress(30);
         var (ready, readyBytes, pictures) = (0L, 0L, new List<string>());
         foreach (var window in Windows(spec, PieceFrames))
         {
             SequencePiecesDisk.Require(frames, ready, readyBytes, true, FreeBytes(work), grain);
             pictures.Add($"v{pictures.Count:000}.mov");
-            readyBytes += await PieceAsync(pictures[^1], window, sound: false);
+            readyBytes += await PieceAsync(pictures[^1], window, sound: false, drawing);
             ready += window.EndFrame - window.StartFrame;
-            await progress(30 + (int)(50 * ready / frames));
         }
         SequencePiecesDisk.Require(frames, ready, readyBytes, true, FreeBytes(work), grain);
         await runner.RunAsync("ffmpeg", ["-hide_banner", "-nostdin", "-loglevel", "error", "-xerror", "-n",
             .. await ListAsync("pictures.txt", pictures), .. await ListAsync("sounds.txt", sounds), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
             .. SequenceRenderPlan.SoundCodec(SequenceRenderPlan.HeardMusic(plan.Document, spec) is not null), "-movflags", "+faststart",
             Path.Combine(work, name)], ct, pieces.Folder, TimeSpan.FromHours(1));
-        await progress(85);
+        await progress(94);
         ValidateMovie(plan.Geometry, spec, await ProbeAsync(work, name, ct));
         return (name, "video/mp4");
 
-        async Task<long> PieceAsync(string piece, SequenceReviewSpec window, bool sound)
+        async Task<long> PieceAsync(string piece, SequenceReviewSpec window, bool sound, ProgressSpan span)
         {
             var folder = Path.Combine(work, piece);
             Directory.CreateDirectory(folder);
@@ -193,13 +193,17 @@ public sealed partial class SequenceReviewRenderer
             var made = await MadeFromAsync(arguments, folder, ct);
             if (await pieces.FindAsync(piece, made, ct) is not { } bytes)
             {
-                await RunGradedAsync(plan, grades, arguments, folder, TimeSpan.FromHours(4), ct);
+                await RunGradedAsync(plan, grades, arguments, folder, TimeSpan.FromHours(4), ct, new(window.EndFrame - window.StartFrame, sound,
+                    share => ReachedAsync(window.StartFrame + share * (window.EndFrame - window.StartFrame))));
                 ValidatePiece(plan.Geometry, window, sound, await ProbeAsync(folder, PieceFile, ct));
                 bytes = await pieces.PutAsync(piece, made, Path.Combine(folder, PieceFile), ct);
             }
             else Scheduling.JobMemoryMeter.NoteReused();       // nobody knows here whether it was the heavy one
             Directory.Delete(folder, recursive: true);
+            await ReachedAsync(window.EndFrame);
             return bytes;
+
+            Task ReachedAsync(double frame) => span.AtAsync((frame - spec.StartFrame) / frames);
         }
 
         async Task<string[]> ListAsync(string list, IEnumerable<string> names)
