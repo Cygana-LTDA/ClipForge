@@ -67,7 +67,7 @@ public sealed partial class SequenceReviewTests
 
         // A screen does not wait for the network: it is told what to ask for.
         var refused = await Assert.ThrowsAsync<SequenceMediaException>(() => colors.ColorFrameAsync(document, segment, 8, grade, null, default));
-        Assert.Contains("person-mask", refused.Message);
+        Uncut(refused);
         Assert.Equal(0, person.Runs);
         var item = document.Tracks.Single(track => track.Id == "video").Items.Single();
         var ask = Request("person-mask") with { TrackId = "video", ItemId = item.Id };
@@ -150,7 +150,7 @@ public sealed partial class SequenceReviewTests
         Assert.Contains("máscara é por trecho", Assert.Throws<ArgumentException>(() => SequenceColorPreview.ReadBoth(JsonDocument.Parse(Both(null, own)).RootElement)).Message);
 
         // Nobody waits for the network here either, and the refusal says what to ask for.
-        Assert.Contains("person-mask", (await Assert.ThrowsAsync<SequenceMediaException>(() => colors.FinalColorFrameAsync(document, segment, 8, choice, default))).Message);
+        Uncut(await Assert.ThrowsAsync<SequenceMediaException>(() => colors.FinalColorFrameAsync(document, segment, 8, choice, default)));
         await RunAsync(reviews, factory, project, revision, Request("person-mask") with { TrackId = "video", ItemId = document.Tracks.Single(track => track.Id == "video").Items.Single().Id });
 
         async Task<int[][]> Shown(byte[] png)
@@ -290,6 +290,14 @@ public sealed partial class SequenceReviewTests
     {
         public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? output, Action<string>? error, CancellationToken ct, string? folder = null, TimeSpan? timeout = null) => throw new NotSupportedException();
         public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? folder = null, TimeSpan? timeout = null) => Task.FromCanceled<ProcessResult>(ct);
+    }
+
+    /// <summary>The refusal says as data which review makes the cut-out. The sentence is for a person.</summary>
+    private static void Uncut(Exception refused)
+    {
+        var told = EditRefusal.Find(refused)!;
+        Assert.Equal((EditRefusal.PersonMissing, "person-mask"), (told.Code, told.Values!["review"]));
+        Assert.Contains("Recorte a pessoa", refused.Message);
     }
 
     [Fact]

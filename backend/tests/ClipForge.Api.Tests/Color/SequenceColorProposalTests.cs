@@ -250,7 +250,7 @@ public sealed partial class SequenceReviewTests
         double Hue(string side) => answer.GetProperty("skin").GetProperty(side).GetProperty("hue").GetDouble();
         Assert.InRange(Hue("before") - Hue("after"), 5, 10.5);
         Assert.NotEmpty(turn.GetProperty("reason").GetString()!);
-        Assert.Contains(answer.GetProperty("notes").EnumerateArray(), note => note.GetString()!.Contains("revisão person-mask"));
+        Assert.Contains(answer.GetProperty("notes").EnumerateArray(), note => note.GetString()!.Contains("Recorte a pessoa antes de ver a imagem"));
         Assert.Equal("proposed", answer.GetProperty("status").GetString());
         // Whatever was proposed is in the grade, in the same order, right after what was there.
         Assert.Equal(["verde", .. Texts(JsonSerializer.SerializeToElement(answer.GetProperty("layers").EnumerateArray().Select(entry => entry.GetProperty("layer"))), "id")], Texts(answer.GetProperty("grade").GetProperty("layers"), "id"));
