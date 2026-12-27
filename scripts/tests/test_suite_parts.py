@@ -16,7 +16,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import common  # noqa: E402
+from testrunner import common, process_tree  # noqa: E402
 import scheduler  # noqa: E402
 import suite_map  # noqa: E402
 import suite_parts  # noqa: E402
@@ -218,7 +218,7 @@ def test_never_more_parts_together_than_what_fits_even_after_the_listing_ends(tm
         peak_commit_mib = lambda self: 0.0
 
     monkeypatch.setattr(run_tests, "time", clock)
-    monkeypatch.setattr(run_tests, "ProcessTree", Tree)
+    monkeypatch.setattr(process_tree, "ProcessTree", Tree)
     monkeypatch.setattr(run_tests, "end_tree", lambda *_: None)
     monkeypatch.setattr(run_tests.Peaks, "sample", lambda *_: 0.0)
     takes = {"lista": 1, "p0": 3, "p1": 3, "p2": 3}                     # the listing ends in the middle of the first part
@@ -292,7 +292,7 @@ def slots(monkeypatch, tmp_path):
         return run.opened
 
     monkeypatch.setattr(run_tests, "time", clock)
-    monkeypatch.setattr(run_tests, "ProcessTree", Tree)
+    monkeypatch.setattr(process_tree, "ProcessTree", Tree)
     monkeypatch.setattr(scheduler, "redeclare", lambda ticket, need, *_: declared.append(need.ram_mib))
     return run
 

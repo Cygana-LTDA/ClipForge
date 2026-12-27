@@ -32,7 +32,7 @@ from pathlib import Path
 
 import commit_checkout as cc
 import run_tests as rt
-from testrunner import common
+from testrunner import common, process_tree
 import jobqueue as jq
 
 READY_S = 120.0
@@ -71,12 +71,12 @@ class Watch:
 
 class Servers:
     def __init__(self, minutes: float):
-        self.trees: list[tuple[str, rt.ProcessTree]] = []
+        self.trees: list[tuple[str, process_tree.ProcessTree]] = []
         self.deadline = time.monotonic() + minutes * 60
         self.watch = Watch()
 
     def start(self, name: str, cmd: list[str], cwd: Path, env: dict[str, str]) -> None:
-        tree = rt.ProcessTree(0)
+        tree = process_tree.ProcessTree(0)
         self.trees.append((name, tree))
         tree.start(cmd, cwd, env)
 
