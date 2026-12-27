@@ -63,7 +63,6 @@ internal static class ClipForgeServices
         services.AddSingleton<DownloadImportCoordinator>();
         services.AddSingleton<DownloadBatchService>();
         services.AddHostedService(sp => sp.GetRequiredService<DownloadBatchService>());
-        services.AddHttpClient("youtube-feed", client => client.Timeout = TimeSpan.FromSeconds(30));
         services.AddSingleton<ITranscriptSnapshotReader, TranscriptSnapshotReader>();
         services.AddSingleton<ICandidateParserValidator, CandidateParserValidator>();
         services.AddSingleton<IBoundaryRefiner, BoundaryRefiner>();

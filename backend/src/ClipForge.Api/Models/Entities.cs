@@ -456,14 +456,9 @@ public static class MediaProviders
     public const string Vimeo = "vimeo";
     public const string Dailymotion = "dailymotion";
 }
+// The channel monitor is gone; the columns of its rows, kept in old databases, still hold these values.
 public static class DiscoveryStates { public const string Discovered = "discovered"; public const string Approved = "approved"; public const string Ignored = "ignored"; }
 public static class DiscoveredMediaTypes { public const string Video = "video"; public const string Short = "short"; public const string Live = "live"; public const string Replay = "replay"; public const string Unknown = "unknown"; }
-public static class DiscoveryOrdering
-{
-    public static IOrderedEnumerable<DiscoveredMedia> Order(IEnumerable<DiscoveredMedia> media) => media
-        .OrderByDescending(item => item.Priority)
-        .ThenByDescending(item => item.PublishedAt ?? item.FirstDiscoveredAt);
-}
 
 public sealed record CaptionStyleOptions(string? FontName = null, string? TextColor = null, string? HighlightColor = null, int? FontSize = null, string? Position = null);
 public sealed record CreateClipRequest(string? Title, double StartSeconds, double EndSeconds, bool SubtitlesEnabled = true,
@@ -478,11 +473,6 @@ public static class DownloadFormats
 
 public sealed record YoutubeDownloadRequest(string Url, string? Quality, bool AuthorizationConfirmed, string AuthorizationType, string? AuthorizationNotes,
     string Format = DownloadFormats.Video, double? StartSeconds = null, double? EndSeconds = null);
-public sealed record ChannelPreviewRequest(string Url, bool IncludeShorts = false, int Limit = 30);
-public sealed record CreateMonitoredChannelRequest(string Url, string? CreatorName, bool IncludeShorts = false, int PollIntervalMinutes = 45, int MinimumDurationSeconds = 0);
-public sealed record UpdateMonitoredChannelRequest(bool IsActive, bool IncludeShorts, int PollIntervalMinutes, int MinimumDurationSeconds);
-public sealed record DecideDiscoveryRequest(string State);
-public sealed record ApproveDiscoveryRequest(string Quality, bool AuthorizationConfirmed, string AuthorizationType, string AuthorizationNotes);
 public sealed record UpdateCandidateReviewRequest(string State, double StartSeconds, double EndSeconds,
     bool SubtitlesEnabled = true, string CaptionStyle = CaptionStyles.Karaoke, CaptionStyleOptions? CaptionStyleOptions = null,
     ClipAppearance? Appearance = null);
@@ -526,23 +516,4 @@ public sealed record JobDto(Guid Id, string Kind, string Status, Guid? ProjectId
         download is null ? j.Progress : (int)Math.Round(download.Percent), j.ErrorMessage, j.CreatedAt, j.StartedAt, j.CompletedAt,
         download?.Stage, download?.DownloadedBytes, download?.TotalBytes, download?.SpeedBytesPerSecond, download?.EtaSeconds, download?.ActivityAt,
         PipelineTimings.Read(j.StageTimingsJson));
-}
-
-public sealed record ChannelPreviewDto(string Provider, string ExternalChannelId, string CanonicalUrl, string Name, IReadOnlyList<DiscoveredMediaPreviewDto> Items, IReadOnlyList<string> Warnings);
-public sealed record DiscoveredMediaPreviewDto(string ExternalMediaId, string Url, string Title, string? ThumbnailUrl, double? DurationSeconds, DateTimeOffset? PublishedAt, string MediaType, string LiveStatus);
-public sealed record MonitoredChannelDto(Guid Id, Guid CreatorId, string CreatorName, string Provider, string ExternalChannelId, string CanonicalUrl, string Name,
-    bool IsActive, int PollIntervalMinutes, bool IncludeShorts, int MinimumDurationSeconds, DateTimeOffset NextPollAt, DateTimeOffset? LastAttemptAt,
-    DateTimeOffset? LastSuccessAt, string? LastError, int ConsecutiveFailures)
-{
-    public static MonitoredChannelDto From(MonitoredChannel channel) => new(channel.Id, channel.CreatorId, channel.Creator.Name, channel.Provider,
-        channel.ExternalChannelId, channel.CanonicalUrl, channel.Name, channel.IsActive, channel.PollIntervalMinutes, channel.IncludeShorts,
-        channel.MinimumDurationSeconds, channel.NextPollAt, channel.LastAttemptAt, channel.LastSuccessAt, channel.LastError, channel.ConsecutiveFailures);
-}
-public sealed record DiscoveredMediaDto(Guid Id, Guid MonitoredChannelId, string ChannelName, string Provider, string ExternalMediaId, string Url, string Title,
-    string? ThumbnailUrl, double? DurationSeconds, DateTimeOffset? PublishedAt, string MediaType, string LiveStatus, string EditorialState, int Priority,
-    string PriorityReason, DateTimeOffset FirstDiscoveredAt, DateTimeOffset LastSeenAt, Guid? ProjectId, Guid? LastJobId, string? DownloadStatus)
-{
-    public static DiscoveredMediaDto From(DiscoveredMedia media) => new(media.Id, media.MonitoredChannelId, media.MonitoredChannel.Name, media.Provider,
-        media.ExternalMediaId, media.Url, media.Title, media.ThumbnailUrl, media.DurationSeconds, media.PublishedAt, media.MediaType, media.LiveStatus,
-        media.EditorialState, media.Priority, media.PriorityReason, media.FirstDiscoveredAt, media.LastSeenAt, media.ProjectId, media.LastJobId, media.LastJob?.Status);
 }

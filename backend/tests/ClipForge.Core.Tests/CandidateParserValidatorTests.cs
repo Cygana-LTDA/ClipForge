@@ -29,22 +29,6 @@ public sealed class CandidateParserValidatorTests
         Assert.Equal(8, candidate.Scores.HookStrength);
     }
 
-    [Fact]
-    public void Published_json_schema_is_valid_and_closed()
-    {
-        using var document = JsonDocument.Parse(CandidateJsonContract.JsonSchema);
-
-        Assert.Equal(CandidateJsonContract.SchemaVersion,
-            document.RootElement.GetProperty("properties").GetProperty("schemaVersion").GetProperty("const").GetInt32());
-        Assert.False(document.RootElement.GetProperty("additionalProperties").GetBoolean());
-        Assert.False(document.RootElement.GetProperty("properties").GetProperty("candidates")
-            .GetProperty("items").GetProperty("additionalProperties").GetBoolean());
-
-        using var limited = JsonDocument.Parse(CandidateJsonContract.JsonSchemaForMaximumCandidates(3));
-        Assert.Equal(3, limited.RootElement.GetProperty("properties").GetProperty("candidates")
-            .GetProperty("maxItems").GetInt32());
-    }
-
     [Theory]
     [InlineData("not json")]
     [InlineData("```json\n{\"schemaVersion\":2,\"candidates\":[]}\n```")]
@@ -238,7 +222,7 @@ public sealed class CandidateParserValidatorTests
             new TranscriptWordSnapshot(1, 9.9, 10, "ending", 1)
         };
         var snapshot = new TranscriptSnapshot(1, "en", 10, [], words, "hash", true, null);
-        var chunk = new TranscriptChunk(0, 0, 1, 0, 10, 2, words);
+        var chunk = new WordRange(0, 1);
         var options = TestOptions() with
         {
             MinimumDurationSeconds = 0,
@@ -397,7 +381,7 @@ public sealed class CandidateParserValidatorTests
     private static CandidateValidationResult Parse(
         string response,
         TranscriptSnapshot snapshot,
-        TranscriptChunk chunk,
+        WordRange chunk,
         CandidateValidationOptions? options = null) =>
         new CandidateParserValidator().ParseAndValidate(response, snapshot, chunk, options ?? TestOptions());
 
@@ -435,12 +419,11 @@ public sealed class CandidateParserValidatorTests
         Assert.Contains(result.Errors, error => error.Code == code && (path is null || error.Path == path));
     }
 
-    private static async Task<(TranscriptSnapshot Snapshot, TranscriptChunk Chunk)> Context()
+    private static async Task<(TranscriptSnapshot Snapshot, WordRange Chunk)> Context()
     {
         var path = TranscriptSnapshotParserTests.Fixture("transcript-current.json");
         var snapshot = TranscriptSnapshotParserTests.Read(
             await TranscriptSnapshotParserTests.CurrentSource(path));
-        var chunk = new TranscriptChunker().Chunk(snapshot, new(10, 4, 100, 2, 0.6))[1];
-        return (snapshot, chunk);
+        return (snapshot, new(3, 14));
     }
 }

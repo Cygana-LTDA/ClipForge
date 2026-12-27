@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace ClipForge.Core.Transcripts;
 
@@ -13,89 +12,6 @@ public static class CandidateJsonContract
     public const int MaximumHookLength = 400;
     public const int MaximumJustificationLength = 500;
     public const int MaximumEvidenceItems = 4;
-
-    public const string JsonSchema = """
-        {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["schemaVersion", "candidates"],
-          "properties": {
-            "schemaVersion": { "const": 2 },
-            "candidates": {
-              "type": "array",
-              "maxItems": 20,
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["startWordIndex", "endWordIndex", "title", "hook", "narrativeRecipe", "narrativeElements", "evidence", "justification", "scores"],
-                "properties": {
-                  "startWordIndex": { "type": "integer", "minimum": 0 },
-                  "endWordIndex": { "type": "integer", "minimum": 0 },
-                  "title": { "type": "string", "minLength": 1, "maxLength": 120 },
-                  "hook": { "type": "string", "minLength": 1, "maxLength": 400 },
-                  "narrativeRecipe": {
-                    "type": "string",
-                    "enum": ["storytelling", "humor_stream", "informative", "tutorial", "other"]
-                  },
-                  "narrativeElements": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["hook", "context", "development", "payoff", "selfContainment", "clarity"],
-                    "properties": {
-                      "hook": { "type": "string", "enum": ["present", "absent", "notApplicable"] },
-                      "context": { "type": "string", "enum": ["present", "absent", "notApplicable"] },
-                      "development": { "type": "string", "enum": ["present", "absent", "notApplicable"] },
-                      "payoff": { "type": "string", "enum": ["present", "absent", "notApplicable"] },
-                      "selfContainment": { "type": "string", "enum": ["present", "absent", "notApplicable"] },
-                      "clarity": { "type": "string", "enum": ["present", "absent", "notApplicable"] }
-                    }
-                  },
-                  "evidence": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 4,
-                    "items": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "required": ["startWordIndex", "endWordIndex"],
-                      "properties": {
-                        "startWordIndex": { "type": "integer", "minimum": 0 },
-                        "endWordIndex": { "type": "integer", "minimum": 0 }
-                      }
-                    }
-                  },
-                  "justification": { "type": "string", "minLength": 1, "maxLength": 500 },
-                  "scores": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["hookStrength", "selfContainment", "payoff", "clarity", "value", "pacing", "contentFit"],
-                    "properties": {
-                      "hookStrength": { "type": "number", "minimum": 0, "maximum": 10 },
-                      "selfContainment": { "type": "number", "minimum": 0, "maximum": 10 },
-                      "payoff": { "type": "number", "minimum": 0, "maximum": 10 },
-                      "clarity": { "type": "number", "minimum": 0, "maximum": 10 },
-                      "value": { "type": "number", "minimum": 0, "maximum": 10 },
-                      "pacing": { "type": "number", "minimum": 0, "maximum": 10 },
-                      "contentFit": { "type": "number", "minimum": 0, "maximum": 10 }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-        """;
-
-    public static string JsonSchemaForMaximumCandidates(int maximumCandidates)
-    {
-        if (maximumCandidates is <= 0 or > MaximumCandidates)
-            throw new ArgumentOutOfRangeException(nameof(maximumCandidates));
-        var root = JsonNode.Parse(JsonSchema)?.AsObject()
-            ?? throw new InvalidOperationException("O schema de candidatos é inválido.");
-        root["properties"]!.AsObject()["candidates"]!.AsObject()["maxItems"] = maximumCandidates;
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
-    }
 }
 
 public sealed record CandidateValidationOptions(
@@ -174,7 +90,7 @@ public interface ICandidateParserValidator
     CandidateValidationResult ParseAndValidate(
         string response,
         TranscriptSnapshot snapshot,
-        TranscriptChunk chunk,
+        WordRange window,
         CandidateValidationOptions? options = null);
 }
 
@@ -192,12 +108,11 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
     public CandidateValidationResult ParseAndValidate(
         string response,
         TranscriptSnapshot snapshot,
-        TranscriptChunk chunk,
+        WordRange window,
         CandidateValidationOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(response);
         ArgumentNullException.ThrowIfNull(snapshot);
-        ArgumentNullException.ThrowIfNull(chunk);
         snapshot.EnsureWordAnalysisCompatible();
         options ??= new();
         ValidateOptions(options);
@@ -253,7 +168,7 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
             var index = 0;
             foreach (var element in candidatesElement.EnumerateArray())
             {
-                ValidateCandidate(element, index, snapshot, chunk, options, validated, errors);
+                ValidateCandidate(element, index, snapshot, window, options, validated, errors);
                 index++;
             }
 
@@ -269,7 +184,7 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
         JsonElement element,
         int sourceIndex,
         TranscriptSnapshot snapshot,
-        TranscriptChunk chunk,
+        WordRange window,
         CandidateValidationOptions options,
         List<ValidatedCandidate> validated,
         List<CandidateValidationError> errors)
@@ -309,14 +224,14 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
             errors.Add(new("index_inverted", path, "endWordIndex deve ser maior ou igual a startWordIndex."));
             return;
         }
-        if (start < chunk.StartWordIndex || end > chunk.EndWordIndex)
+        if (start < window.StartWordIndex || end > window.EndWordIndex)
         {
             errors.Add(new("index_out_of_chunk", path, "O intervalo deve pertencer integralmente ao chunk informado."));
             return;
         }
 
         var wordRange = new WordRange(start, end);
-        var timeRange = WordTimestampMapper.Map(snapshot, wordRange, chunk);
+        var timeRange = WordTimestampMapper.Map(snapshot, wordRange, window);
         if (timeRange.DurationSeconds < options.MinimumDurationSeconds ||
             timeRange.DurationSeconds > options.MaximumDurationSeconds)
         {

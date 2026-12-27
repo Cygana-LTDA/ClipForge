@@ -4,7 +4,6 @@ using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace ClipForge.Api.Tests;
 
@@ -88,17 +87,6 @@ public sealed class YtDlpFailureTests : IDisposable
         Assert.Equal(YtDlpFailures.NotStartedMessage, (await Assert.ThrowsAsync<YtDlpException>(() => youtube.GetMetadataAsync(Url, default))).Message);
     }
 
-    [Fact]
-    public async Task A_refused_channel_shows_the_same_message()
-    {
-        var runner = new Runner(_ => throw Failed(Output("bot check, straight apostrophe")));
-        var channels = new YoutubeChannelDiscoveryService(runner, Paths(), Settings(), null!, Youtube(runner), Options.Create(new DiscoveryOptions()));
-
-        var failure = await Assert.ThrowsAsync<YtDlpException>(() => channels.PreviewAsync("https://www.youtube.com/@canal", false, 5, default));
-
-        Assert.Equal(YtDlpFailures.RefusedMessage, failure.Message);
-    }
-
     private static void AssertSafe(string message)
     {
         foreach (var word in new[] { "cookie", "python", "--", "\\", "://", ".venv", "Traceback" })
@@ -112,8 +100,7 @@ public sealed class YtDlpFailureTests : IDisposable
         ["Youtube:Executable"] = "python",
         ["Youtube:DownloadTempRoot"] = Path.Combine(_root, "partials")
     }).Build();
-    private YoutubeDownloadService Youtube(Func<string[], ProcessResult> ytDlp) => Youtube(new Runner(ytDlp));
-    private YoutubeDownloadService Youtube(IExternalProcessRunner runner) => new(runner, Paths(), Settings(), _log);
+    private YoutubeDownloadService Youtube(Func<string[], ProcessResult> ytDlp) => new(new Runner(ytDlp), Paths(), Settings(), _log);
 
     private sealed class Runner(Func<string[], ProcessResult> ytDlp) : IExternalProcessRunner
     {

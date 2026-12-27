@@ -175,17 +175,9 @@ public sealed class AnalysisExchangeService(
             throw Rejected("A transcrição local mudou desde a exportação.",
                 [new("hash_mismatch", "$.transcriptContentHash", "O hash do arquivo local não corresponde ao pacote.")]);
 
-        var fullTranscript = new TranscriptChunk(
-            0,
-            0,
-            snapshot.Words.Count - 1,
-            snapshot.Words[0].StartSeconds,
-            snapshot.Words[^1].EndSeconds,
-            0,
-            snapshot.Words);
         var options = reference.Limits?.Apply(ValidationOptions) ?? ValidationOptions;
         var validation = candidateValidator.ParseAndValidate(
-            reference.CandidateDocumentJson, snapshot, fullTranscript, options);
+            reference.CandidateDocumentJson, snapshot, new(0, snapshot.Words.Count - 1), options);
         if (!validation.IsValid && !validation.HasUsableCandidateSubset)
             throw Rejected("Nenhum lote seguro pôde ser importado.", PrefixCandidateDocument(validation.Errors));
 

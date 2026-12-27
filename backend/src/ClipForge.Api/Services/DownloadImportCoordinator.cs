@@ -18,7 +18,7 @@ public sealed class DownloadImportCoordinator(
     IOptions<StorageOptions> storageOptions)
 {
     public async Task<DownloadImportResult> CreateAsync(string url, string quality, string authorizationType, string? authorizationNotes,
-        Guid? discoveryId, CancellationToken ct, double? startSeconds = null, double? endSeconds = null)
+        CancellationToken ct, double? startSeconds = null, double? endSeconds = null)
     {
         if (string.IsNullOrWhiteSpace(authorizationType)) throw new ArgumentException("Informe o tipo de autorização.");
         if (!DownloadQualities.All.Contains(quality)) throw new ArgumentException("Qualidade de download inválida.");
@@ -43,16 +43,11 @@ public sealed class DownloadImportCoordinator(
             {
                 var active = await db.Jobs.FirstOrDefaultAsync(j => j.ProjectId == existing.Id && j.Kind == JobKinds.Download &&
                     (j.Status == JobStatus.Queued || j.Status == JobStatus.Running), ct);
-                if (active is not null)
-                {
-                    await LinkDiscoveryAsync(db, discoveryId, existing.Id, active.Id, ct);
-                    return new(active, false);
-                }
+                if (active is not null) return new(active, false);
                 if (File.Exists(existing.SourcePath))
                 {
                     var jobs = await db.Jobs.Where(j => j.ProjectId == existing.Id && j.Kind == JobKinds.Download).ToListAsync(ct);
                     var latest = jobs.MaxBy(j => j.CreatedAt);
-                    await LinkDiscoveryAsync(db, discoveryId, existing.Id, latest?.Id, ct);
                     return new(latest ?? Job.Create(JobKinds.Download, existing.Id), true);
                 }
             }
@@ -85,11 +80,6 @@ public sealed class DownloadImportCoordinator(
             try
             {
                 db.Projects.Add(project); db.Jobs.Add(job);
-                if (discoveryId is { } discovered)
-                {
-                    var media = await db.DiscoveredMedia.FirstOrDefaultAsync(m => m.Id == discovered, ct) ?? throw new InvalidOperationException("Descoberta não encontrada.");
-                    media.EditorialState = DiscoveryStates.Approved; media.DecidedAt = DateTimeOffset.UtcNow; media.ProjectId = project.Id; media.LastJobId = job.Id;
-                }
                 await db.SaveChangesAsync(ct); queue.Enqueue(job.Id);
                 return new(job, false);
             }
@@ -153,14 +143,6 @@ public sealed class DownloadImportCoordinator(
         var available = new DriveInfo(root).AvailableFreeSpace;
         if (available < storageOptions.Value.MinimumFreeSpaceBytes)
             throw new InvalidOperationException($"Espaço livre insuficiente. Reserve ao menos {storageOptions.Value.MinimumFreeSpaceBytes / (1024 * 1024 * 1024d):0.#} GB para downloads.");
-    }
-
-    private static async Task LinkDiscoveryAsync(AppDbContext db, Guid? discoveryId, Guid projectId, Guid? jobId, CancellationToken ct)
-    {
-        if (discoveryId is not { } mediaId) return;
-        var media = await db.DiscoveredMedia.FirstOrDefaultAsync(m => m.Id == mediaId, ct) ?? throw new InvalidOperationException("Descoberta não encontrada.");
-        media.EditorialState = DiscoveryStates.Approved; media.DecidedAt = DateTimeOffset.UtcNow; media.ProjectId = projectId; media.LastJobId = jobId;
-        await db.SaveChangesAsync(ct);
     }
 }
 

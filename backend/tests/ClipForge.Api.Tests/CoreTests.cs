@@ -7,7 +7,6 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 
 namespace ClipForge.Api.Tests;
 
@@ -75,19 +74,6 @@ public sealed class ValidationTests
     [InlineData("https://www.twitch.tv/clipforge")]
     [InlineData("https://example.com/videos/123456789")]
     public void Twitch_channels_and_external_urls_are_rejected(string url) => Assert.False(YoutubeDownloadService.IsSupportedTwitchUrl(url));
-
-    [Theory]
-    [InlineData("https://www.youtube.com/@clipforge")]
-    [InlineData("https://youtube.com/channel/UC123")]
-    [InlineData("https://www.youtube.com/c/ClipForge/videos")]
-    [InlineData("@clipforge")]
-    public void Youtube_channel_urls_are_accepted_separately(string url) => Assert.True(YoutubeChannelDiscoveryService.IsSupportedChannelUrl(url));
-
-    [Theory]
-    [InlineData("https://www.youtube.com/watch?v=abc")]
-    [InlineData("https://youtu.be/abc")]
-    [InlineData("https://example.com/@clipforge")]
-    public void Video_and_external_urls_are_not_channel_urls(string url) => Assert.False(YoutubeChannelDiscoveryService.IsSupportedChannelUrl(url));
 }
 
 public sealed class YoutubeDownloadTests : IDisposable
@@ -518,139 +504,6 @@ public sealed class YoutubeDownloadTests : IDisposable
     }
 }
 
-public sealed class ChannelDiscoveryTests : IDisposable
-{
-    private readonly TempFolder folder = new("clipforge-discovery-service-");
-
-    public void Dispose() => folder.Dispose();
-
-    [Fact]
-    public async Task Discovery_ordering_works_after_sqlite_materialization()
-    {
-        var file = Path.Combine(Path.GetTempPath(), $"clipforge-discovery-order-{Guid.NewGuid():N}.db");
-        try
-        {
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={file}").Options;
-            await using var db = new AppDbContext(options); await db.Database.MigrateAsync();
-            var channel = new MonitoredChannel { Id = Guid.NewGuid(), Creator = new Creator { Id = Guid.NewGuid(), Name = "Criador" }, Name = "Canal", ExternalChannelId = "UC-order", CanonicalUrl = "https://youtube.com/channel/UC-order" };
-            db.DiscoveredMedia.AddRange(
-                new DiscoveredMedia { Id = Guid.NewGuid(), MonitoredChannel = channel, ExternalMediaId = "older", Title = "Older", Url = "https://youtube.com/watch?v=older", Priority = 50, PublishedAt = DateTimeOffset.UtcNow.AddDays(-2) },
-                new DiscoveredMedia { Id = Guid.NewGuid(), MonitoredChannel = channel, ExternalMediaId = "priority", Title = "Priority", Url = "https://youtube.com/watch?v=priority", Priority = 100, PublishedAt = DateTimeOffset.UtcNow.AddDays(-3) },
-                new DiscoveredMedia { Id = Guid.NewGuid(), MonitoredChannel = channel, ExternalMediaId = "newer", Title = "Newer", Url = "https://youtube.com/watch?v=newer", Priority = 50, PublishedAt = DateTimeOffset.UtcNow.AddDays(-1) });
-            await db.SaveChangesAsync();
-
-            var materialized = await db.DiscoveredMedia.AsNoTracking().OrderByDescending(item => item.Priority).Take(500).ToListAsync();
-            var ordered = DiscoveryOrdering.Order(materialized).Select(item => item.ExternalMediaId).ToArray();
-
-            Assert.Equal(["priority", "newer", "older"], ordered);
-        }
-        finally { SqliteConnection.ClearAllPools(); if (File.Exists(file)) File.Delete(file); }
-    }
-
-    [Fact]
-    public void Flat_playlist_lines_tolerate_missing_metadata_and_invalid_json()
-    {
-        Assert.True(YoutubeChannelDiscoveryService.TryParseFlatItem(
-            """{"id":"abc","title":"Vídeo","channel_id":"UC1","channel":"Canal","url":"https://www.youtube.com/watch?v=abc"}""",
-            "videos", out var item, out var channelId, out var channelName, out var canonical));
-        Assert.Equal("abc", item.ExternalMediaId); Assert.Null(item.DurationSeconds); Assert.Equal("unknown", item.LiveStatus);
-        Assert.Equal(DiscoveredMediaTypes.Video, item.MediaType); Assert.Equal("UC1", channelId); Assert.Equal("Canal", channelName);
-        Assert.Equal("https://www.youtube.com/channel/UC1", canonical);
-        Assert.False(YoutubeChannelDiscoveryService.TryParseFlatItem("not json", "videos", out _, out _, out _, out _));
-    }
-
-    [Fact]
-    public async Task Missing_tab_keeps_valid_results_and_records_warning()
-    {
-        var json = """{"id":"video-1","title":"Válido","channel_id":"UC1","channel":"Canal","url":"https://www.youtube.com/watch?v=video-1","duration":700}""";
-        var runner = new StubProcessRunner((_, arguments, _) => arguments.Any(a => a.EndsWith("/streams", StringComparison.Ordinal))
-            ? Task.FromException<ProcessResult>(new InvalidOperationException("aba inexistente"))
-            : Task.FromResult(new ProcessResult(0, json, "")));
-        var service = CreateDiscoveryService(runner);
-
-        var preview = await service.PreviewAsync("https://www.youtube.com/@canal", false, 30, default);
-
-        Assert.Single(preview.Items); Assert.Equal("video-1", preview.Items[0].ExternalMediaId);
-        Assert.Single(preview.Warnings); Assert.Contains("streams", preview.Warnings[0]);
-        Assert.All(runner.Calls.Where(c => c.Executable == "python"), call => { Assert.Contains("--flat-playlist", call.Arguments); Assert.Contains("--playlist-end", call.Arguments); });
-    }
-
-    [Fact]
-    public async Task Discovery_propagates_cancellation_without_network()
-    {
-        using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
-        var runner = new StubProcessRunner((_, _, ct) => Task.FromCanceled<ProcessResult>(ct));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CreateDiscoveryService(runner).PreviewAsync(
-            "https://www.youtube.com/@canal", false, 30, cancellation.Token));
-    }
-
-    [Fact]
-    public async Task Repeated_polls_upsert_without_starting_any_pipeline()
-    {
-        var file = Path.Combine(Path.GetTempPath(), $"clipforge-discovery-{Guid.NewGuid():N}.db");
-        try
-        {
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={file}").Options;
-            Guid channelId;
-            await using (var db = new AppDbContext(options))
-            {
-                await db.Database.MigrateAsync();
-                var creator = new Creator { Id = Guid.NewGuid(), Name = "Criador" };
-                var channel = new MonitoredChannel { Id = Guid.NewGuid(), Creator = creator, Name = "Canal", ExternalChannelId = "UC1", CanonicalUrl = "https://youtube.com/channel/UC1", NextPollAt = DateTimeOffset.UtcNow };
-                channelId = channel.Id; db.MonitoredChannels.Add(channel); await db.SaveChangesAsync();
-            }
-            var source = new StubDiscoverySource([
-                new("video-1", "https://youtube.com/watch?v=video-1", "Primeiro título", null, 900, DateTimeOffset.UtcNow, DiscoveredMediaTypes.Video, "not_live")]);
-            var manager = new ChannelDiscoveryManager(new TestDbContextFactory(options), source, Options.Create(new DiscoveryOptions()), TimeProvider.System, NullLogger<ChannelDiscoveryManager>.Instance);
-
-            await manager.PollAsync(channelId, true, default);
-            source.Items = [new("video-1", "https://youtube.com/watch?v=video-1", "Título atualizado", null, 900, DateTimeOffset.UtcNow, DiscoveredMediaTypes.Video, "not_live")];
-            await manager.PollAsync(channelId, true, default);
-
-            await using var verification = new AppDbContext(options);
-            var media = await verification.DiscoveredMedia.SingleAsync();
-            Assert.Equal("Título atualizado", media.Title); Assert.Equal(100, media.Priority); Assert.Equal(2, await verification.DiscoveryPolls.CountAsync());
-            Assert.False(await verification.Projects.AnyAsync()); Assert.False(await verification.Jobs.AnyAsync()); Assert.False(await verification.Clips.AnyAsync());
-        }
-        finally { SqliteConnection.ClearAllPools(); if (File.Exists(file)) File.Delete(file); }
-    }
-
-    [Fact]
-    public async Task Failed_poll_is_audited_and_schedules_backoff()
-    {
-        var file = Path.Combine(Path.GetTempPath(), $"clipforge-backoff-{Guid.NewGuid():N}.db");
-        try
-        {
-            var dbOptions = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={file}").Options;
-            var channel = new MonitoredChannel { Id = Guid.NewGuid(), Creator = new Creator { Id = Guid.NewGuid(), Name = "Criador" }, Name = "Canal", ExternalChannelId = "UC2", CanonicalUrl = "https://youtube.com/channel/UC2", PollIntervalMinutes = 30 };
-            await using (var db = new AppDbContext(dbOptions)) { await db.Database.MigrateAsync(); db.MonitoredChannels.Add(channel); await db.SaveChangesAsync(); }
-            var source = new StubDiscoverySource([]) { Failure = new InvalidOperationException("feed indisponível") };
-            var manager = new ChannelDiscoveryManager(new TestDbContextFactory(dbOptions), source, Options.Create(new DiscoveryOptions()), TimeProvider.System, NullLogger<ChannelDiscoveryManager>.Instance);
-
-            await Assert.ThrowsAsync<InvalidOperationException>(() => manager.PollAsync(channel.Id, true, default));
-
-            await using var verification = new AppDbContext(dbOptions);
-            var stored = await verification.MonitoredChannels.SingleAsync(); var poll = await verification.DiscoveryPolls.SingleAsync();
-            Assert.Equal(1, stored.ConsecutiveFailures); Assert.Contains("indisponível", stored.LastError); Assert.True(stored.NextPollAt > stored.LastAttemptAt?.AddMinutes(30));
-            Assert.Equal("failed", poll.Status); Assert.Contains("indisponível", poll.ErrorMessage);
-        }
-        finally { SqliteConnection.ClearAllPools(); if (File.Exists(file)) File.Delete(file); }
-    }
-
-    private YoutubeChannelDiscoveryService CreateDiscoveryService(IExternalProcessRunner runner)
-    {
-        var root = Path.Combine(folder.Path, Guid.NewGuid().ToString(), "data");
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["Youtube:Executable"] = "python",
-            ["Youtube:UsePythonModule"] = "true"
-        }).Build();
-        var paths = new AppPaths(root);
-        var youtube = new YoutubeDownloadService(runner, paths, configuration);
-        return new(runner, paths, configuration, new StubHttpClientFactory(), youtube, Options.Create(new DiscoveryOptions()));
-    }
-}
-
 public sealed class PersistenceTests
 {
     [Fact]
@@ -757,6 +610,20 @@ public sealed class TranscriptRevisionTests
             Assert.False(await db.TranscriptRevisions.AnyAsync());
             Assert.False(await db.MonitoredChannels.AnyAsync());
             Assert.False(await db.AnalysisInferenceAttempts.AnyAsync());
+
+            // The channel monitor is gone, but old databases have its rows: the tables still store and return them.
+            db.MonitoredChannels.Add(new MonitoredChannel
+            {
+                Id = Guid.NewGuid(), Creator = new Creator { Id = Guid.NewGuid(), Name = "Criador" }, Name = "Canal", ExternalChannelId = "UC1",
+                Media = [new DiscoveredMedia { Id = Guid.NewGuid(), ExternalMediaId = "video-1", Title = "Vídeo", Priority = 100 }],
+                Polls = [new DiscoveryPoll { Id = Guid.NewGuid(), Source = "atom", Status = "completed", ItemsFound = 1 }]
+            });
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            var channel = await db.MonitoredChannels.Include(c => c.Creator).Include(c => c.Media).Include(c => c.Polls).SingleAsync();
+            Assert.Equal(("Canal", "Criador"), (channel.Name, channel.Creator.Name));
+            Assert.Equal(("video-1", 100), (Assert.Single(channel.Media).ExternalMediaId, channel.Media[0].Priority));
+            Assert.Equal(("completed", 1), (Assert.Single(channel.Polls).Status, channel.Polls[0].ItemsFound));
         }
         finally { SqliteConnection.ClearAllPools(); Directory.Delete(folder, true); }
     }
@@ -1263,22 +1130,4 @@ file sealed class TestDbContextFactory(DbContextOptions<AppDbContext> options) :
 {
     public AppDbContext CreateDbContext() => new(options);
     public Task<AppDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) => Task.FromResult(CreateDbContext());
-}
-
-file sealed class StubDiscoverySource(IReadOnlyList<DiscoveredMediaPreviewDto> items) : IChannelDiscoverySource
-{
-    public IReadOnlyList<DiscoveredMediaPreviewDto> Items { get; set; } = items;
-    public Exception? Failure { get; set; }
-    public Task<ChannelPreviewDto> PreviewAsync(string url, bool includeShorts, int limit, CancellationToken ct)
-    {
-        if (Failure is not null) return Task.FromException<ChannelPreviewDto>(Failure);
-        return Task.FromResult(new ChannelPreviewDto(MediaProviders.Youtube, "UC", url, "Canal", Items, []));
-    }
-    public Task<IReadOnlyList<DiscoveredMediaPreviewDto>> ReadFeedAsync(string externalChannelId, CancellationToken ct)
-        => Failure is null ? Task.FromResult(Items) : Task.FromException<IReadOnlyList<DiscoveredMediaPreviewDto>>(Failure);
-}
-
-file sealed class StubHttpClientFactory : IHttpClientFactory
-{
-    public HttpClient CreateClient(string name) => new(new HttpClientHandler());
 }
