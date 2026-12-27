@@ -58,7 +58,8 @@ def colour_key(ed: adlib.Edit):
 
 # The digest of code_filters() when every base on disk was made. It is not a version: never write a new one here. Whoever changes a filter
 # leaves it as it is, the key of the base changes by itself and the old bases are made again. The one exception is code_filters() starting to
-# look at a filter that did not change: the digest is another, the pictures are the same, and the new digest is written here.
+# look at a filter that did not change: the digest is another, the pictures are the same, and the new digest is written here. That holds only while
+# no filter was ever changed, TODAY equal to ALWAYS in test_code_in_keys.py: after a change, a new digest here makes the old files count again.
 FILTERS_OF_ALWAYS = "f7431778f1f1bcd1a2dccba1fd4df9ef26908c6d77b8b9fff7e5ddc7bc9551ef"
 
 

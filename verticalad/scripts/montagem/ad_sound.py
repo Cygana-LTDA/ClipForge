@@ -106,7 +106,8 @@ def music_command(track: Path, graph: str, out: Path) -> list[str]:
 
 
 # The digest of code_sound() when every sound on disk was made. Like base_stage.FILTERS_OF_ALWAYS: whoever changes a filter leaves it as it is,
-# the key changes by itself and the sound is made again; it is only written anew when code_sound() starts to look at something that did not change.
+# the key changes by itself and the sound is made again; it is only written anew when code_sound() starts to look at something that did not change,
+# and only if no filter of the sound was ever changed (TODAY equal to ALWAYS in test_code_in_keys.py).
 SOUND_OF_ALWAYS = "9444d41bb909095cabdb790192ba8170ed3e42be3b88bc40843365a6c048d9a0"
 
 

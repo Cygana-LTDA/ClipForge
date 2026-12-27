@@ -95,7 +95,9 @@ def test_the_digest_of_always_is_never_another(what):
     assert getattr(module, name) == digest, (
         f"{module.__name__}.{name} não se troca: é o resumo do código que fez o que já está guardado em cada máquina. Com outro número ali, o que "
         "foi feito com o filtro de antes volta a valer em silêncio. Mudou um filtro? Deixe este número como está: a chave muda sozinha e o anúncio "
-        "é refeito; só escreva o resumo novo em TODAY, neste arquivo. A única exceção é o resumo passar a olhar mais coisas sem nenhum filtro mudar.")
+        "é refeito; só escreva o resumo novo em TODAY, neste arquivo. A única exceção é o resumo passar a olhar mais coisas "
+        "sem nenhum filtro mudar, e só enquanto TODAY for igual a ALWAYS: se um filtro já mudou alguma vez, trocar este número também traz o antigo "
+        "de volta, e o resumo novo vai só em TODAY.")
 
 
 @pytest.mark.parametrize("what", ALWAYS)
