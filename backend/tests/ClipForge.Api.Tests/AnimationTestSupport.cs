@@ -28,6 +28,19 @@ internal sealed class AnimationSandbox : IDisposable
     public TestDbFactory Factory { get; }
     public AnimationRendering Renderer { get; }
 
+    /// <summary>Made once for the process: creating every table again was a good part of the time of each test.</summary>
+    private static readonly Lazy<byte[]> EmptyDatabase = new(() =>
+    {
+        var folder = Directory.CreateTempSubdirectory("clipforge-animation-db-").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "empty.db");
+            using (var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={path};Pooling=False").Options)) db.Database.EnsureCreated();
+            return File.ReadAllBytes(path);
+        }
+        finally { Directory.Delete(folder, true); }
+    });
+
     public AnimationSandbox(Action<DbContextOptionsBuilder<AppDbContext>>? configure = null)
     {
         Directory.CreateDirectory(RepositoryRoot);
@@ -58,7 +71,7 @@ internal sealed class AnimationSandbox : IDisposable
             .UseSqlite("Data Source=" + Path.Combine(Folder, "test.db") + ";Pooling=False;Foreign Keys=False");
         configure?.Invoke(options);
         Factory = new TestDbFactory(options.Options);
-        using (var db = Factory.CreateDbContext()) db.Database.EnsureCreated();
+        File.WriteAllBytes(Path.Combine(Folder, "test.db"), EmptyDatabase.Value);
         Renderer = new AnimationRendering(Store, Tools, Factory, Processes, Processes, Progress);
     }
 
