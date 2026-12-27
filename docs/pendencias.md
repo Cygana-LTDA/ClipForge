@@ -276,13 +276,6 @@ aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as 
 
 ### Quando alguém mexer ali
 
-233. **Três lugares ainda concentram coisa demais.**
-    - O distribuidor de trabalhos conhece todos os tipos pelo nome, e o tipo decide também a ordem, a retomada e a limpeza. Um tipo novo obriga a
-      mexer nele. (`JobQueue.cs`; item 11)
-    - O passo a passo das conferências da Edição ainda se divide por tipo. A etiqueta que diz se um resultado guardado serve já sai de uma tabela.
-      (`SequenceReviewService.ProcessAsync`; item 5)
-    - Os kits de marca (cores, fontes e logotipos) moram na Skill do anúncio e são lidos por seis módulos. A documentação já diz que é exceção.
-      (`skills/clipforge-vertical-ad/brands`; item 12)
 239. **Pedido de anúncio: o que a conferência ainda deixa passar.** O programa que monta e o aplicativo já leem os mesmos exemplos. Faltam quatro
     casos, e em todos o erro aparece tarde ou só de um lado:
     - a imagem acelerada que não cobre o trecho inteiro: o aplicativo aceita, e a montagem recusa;

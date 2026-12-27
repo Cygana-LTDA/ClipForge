@@ -421,3 +421,13 @@ public sealed partial class SequenceReviewRenderer
         Guid revisionId, string signature, string work, Func<int, Task> progress, CancellationToken ct) =>
         SequenceTextLegibility.InspectAsync(runner, plan, spec, revisionId, signature, work, progress, ct);
 }
+
+public sealed partial class SequenceReviewService
+{
+    /// <summary>Size, contrast, safe area and reading time of the text.</summary>
+    private sealed class TextLegibilitySteps : ReviewSteps
+    {
+        internal override async Task<(string Name, string Type)> MakeAsync(ReviewRun run) => await run.WriteReportAsync("legibilidade.json",
+            await run.Renderer.MeasureTextAsync(run.Plan, run.Spec, run.RevisionId, run.Signature, run.Scratch, run.ProgressAsync, run.Ct));
+    }
+}

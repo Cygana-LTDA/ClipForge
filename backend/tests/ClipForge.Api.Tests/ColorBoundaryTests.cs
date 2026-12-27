@@ -18,6 +18,7 @@ public sealed partial class ColorBoundaryTests
         "Services/Editing/SequenceAssemblyContract.cs: ColorEndpoints ColorProposals ColorStyles",
         "Services/Editing/SequenceAssemblyService.cs: SequenceGrades",
         "Services/Editing/SequenceCaptionContrast.cs: ColorLuts GradeFile PersonCut SequenceGrades",
+        "Services/Editing/SequenceColorReview.cs: PersonCut SequenceMaskReview",
         "Services/Editing/SequenceEndpoints.cs: ColorEndpoints",
         "Services/Editing/SequenceGradedRenderer.cs: GradeFile PersonCut SequenceGrades",
         "Services/Editing/SequenceOperationPreview.cs: ColorLuts SequenceGrades",
@@ -29,11 +30,12 @@ public sealed partial class ColorBoundaryTests
         "Services/Editing/SequenceReviewContract.cs: SequenceColorPreview SequenceMaskReview",
         "Services/Editing/SequenceReviewEstimate.cs: SequenceColorPreview SequenceEffects SequenceGrades SequenceMaskReview",
         "Services/Editing/SequenceReviewMemory.cs: SequenceColorPreview SequenceEffects SequenceGrades SequenceMaskReview",
+        "Services/Editing/SequenceReviewQueue.cs: SequenceMaskReview",
         "Services/Editing/SequenceReviewRenderer.cs: GradeFile PersonCutter",
         "Services/Editing/SequenceReviewService.cs: ColorFrames ColorLuts GradeFile PersonCut SequenceColorPreview SequenceEffects SequenceGrades SequenceMaskReview SequenceMasks",
+        "Services/Editing/SequenceReviewSteps.cs: SequenceColorPreview SequenceMaskReview",
         "Services/Editing/SequenceService.cs: ColorLuts",
         "Services/Editing/SequenceSourceRange.cs: SequenceGrades SourceColor",
-        "Services/JobTurn.cs: SequenceMaskReview",
     ];
 
     /// <summary>What the colour uses of the rest of Edição, by file.</summary>

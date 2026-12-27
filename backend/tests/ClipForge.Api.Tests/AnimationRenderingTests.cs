@@ -383,16 +383,11 @@ public sealed class AnimationRenderingTests
             null, null, [], list);
     }
 
-    internal static JobQueue Queue(AnimationSandbox sandbox, Services.Scheduling.MachineScheduler? machine = null)
+    internal static JobQueue Queue(AnimationSandbox sandbox, Services.Scheduling.MachineScheduler? machine = null, params JobDefinition[] more)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection().Build();
-        var media = new MediaService(sandbox.Processes);
-        return new JobQueue(sandbox.Factory, sandbox.Paths, media, new TranscriptService(sandbox.Processes, sandbox.Paths, configuration),
-            new TranscriptRevisionService(sandbox.Factory, configuration, NullLogger<TranscriptRevisionService>.Instance),
-            new YoutubeDownloadService(sandbox.Processes, sandbox.Paths, configuration), new DownloadedVideoStorage(sandbox.Paths, configuration),
-            new TranscriptionAudioCache(media, sandbox.Paths, NullLogger<TranscriptionAudioCache>.Instance),
-            new RenderValidationService(media), sandbox.Progress, configuration, NullLogger<JobQueue>.Instance, animation: sandbox.Renderer,
-            machineScheduler: machine);
+        return new JobQueue(sandbox.Factory, [AnimationJobs.Render(sandbox.Renderer), AnimationJobs.Lint(sandbox.Renderer), .. more], sandbox.Progress, configuration,
+            NullLogger<JobQueue>.Instance, machine);
     }
 
     internal static async Task<string> WaitForStatusAsync(AnimationSandbox sandbox, Guid id)

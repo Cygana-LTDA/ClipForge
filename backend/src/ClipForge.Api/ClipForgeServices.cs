@@ -55,10 +55,16 @@ internal static class ClipForgeServices
         services.AddSingleton<TranscriptService>();
         services.AddSingleton<TranscriptRevisionService>();
         services.AddSingleton<YoutubeDownloadService>();
+        // Each kind of job is described beside the services that make it (docs/index.html#fila-tipos), and the queue follows the description.
+        services.AddSingleton<TranscriptionJob>().AddSingleton(sp => sp.GetRequiredService<TranscriptionJob>().Definition);
+        services.AddSingleton<ClipRenderJob>().AddSingleton(sp => sp.GetRequiredService<ClipRenderJob>().Definition);
         services.AddSingleton<YtDlpHealthStore>();
         services.AddHostedService<YtDlpHealthMonitor>();
         services.AddSingleton<DownloadedVideoStorage>();
         services.AddSingleton<DownloadProgressStore>();
+        services.AddSingleton<DownloadJobs>();
+        services.AddSingleton(sp => sp.GetRequiredService<DownloadJobs>().Video);
+        services.AddSingleton(sp => sp.GetRequiredService<DownloadJobs>().Audio);
         services.AddSingleton<DownloadCoordinator>();
         services.AddSingleton<DownloadImportCoordinator>();
         services.AddSingleton<DownloadBatchService>();
@@ -68,11 +74,14 @@ internal static class ClipForgeServices
         services.AddSingleton<IBoundaryRefiner, BoundaryRefiner>();
         services.AddSingleton<ICandidateDeduplicator, CandidateDeduplicator>();
         services.AddSingleton<AnalysisExchangeService>();
+        services.AddSingleton(RetiredAnalysisJob.Definition);
         services.AddSingleton<CandidateReviewService>();
         services.AddSingleton<EditorialQualityService>();
         services.AddSingleton<EditRevisionService>();
         services.AddSingleton<SequenceSourceReader>();
         services.AddSingleton<SourcePiecesWriter>();
+        services.AddSingleton(sp => new JobDefinition(JobKinds.SourcePieces, JobLane.Renders, sp.GetRequiredService<SourcePiecesWriter>().ProcessAsync)
+            { Demand = new(JobWeight.Slot, "api-ffmpeg-render", "source-pieces") });
         services.AddSingleton<SourcePiecesService>();
         services.AddSingleton<LocalSourceImporter>();
         services.AddSingleton<SequenceService>();
@@ -85,6 +94,7 @@ internal static class ClipForgeServices
         services.AddSingleton<VoiceCleaner>();
         services.AddSingleton<SequenceReviewRenderer>();
         services.AddSingleton<SequenceReviewService>();
+        services.AddSingleton(sp => SequenceReviewQueue.Definition(sp.GetRequiredService<SequenceReviewService>()));
         services.AddSingleton<SequenceColorService>();
         services.AddSingleton<SequenceColorMeasure>();
         services.AddSingleton<SequenceAccountVariantMedia>();
@@ -102,14 +112,22 @@ internal static class ClipForgeServices
         services.AddSingleton<ResearchDossierService>();
         services.AddSingleton<RadarStore>();
         services.AddSingleton<RadarReferenceService>();
+        services.AddSingleton<RadarReferenceDownload>().AddSingleton(sp => sp.GetRequiredService<RadarReferenceDownload>().Definition);
         services.AddHostedService(sp => sp.GetRequiredService<RadarReferenceService>());
         services.AddSingleton<EnglishScriptService>();
         services.AddSingleton<INarrationWorker, NarrationWorker>();
         services.AddSingleton<INarrationTranscriber, WhisperNarrationTranscriber>();
         services.AddSingleton<NarrationService>();
+        services.AddSingleton(sp => NarrationJobs.Narrate(sp.GetRequiredService<NarrationService>()));
+        services.AddSingleton(sp => NarrationJobs.Transcribe(sp.GetRequiredService<NarrationService>(), sp.GetRequiredService<IConfiguration>()));
+        services.AddSingleton(sp => NarrationJobs.Test(sp.GetRequiredService<NarrationService>()));
+        services.AddSingleton(sp => NarrationJobs.TestTranscribe(sp.GetRequiredService<NarrationService>(), sp.GetRequiredService<IConfiguration>()));
         services.AddVisualAssets();
         services.AddSingleton<INarrativeRenderer, NarrativeRenderer>();
         services.AddSingleton<TimelineService>();
+        services.AddSingleton(sp => new JobDefinition(JobKinds.NarrativeRender, JobLane.NarrativeRenders,
+            (_, job, ct) => sp.GetRequiredService<TimelineService>().ProcessJobAsync(job.Id, ct))
+            { Demand = new(JobWeight.Slot, "api-ffmpeg-render", "narrative") });
         services.AddSingleton<IApprovedTimelineOutput>(sp => sp.GetRequiredService<TimelineService>());
         services.AddProductionPublication();
         services.AddVerticalAds(configuration);

@@ -7,6 +7,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# The brand kits live in the Skill of the ad, and the manifest of the animation cites their fonts (docs/index.html#kits-de-marca).
+KITS = "skills/clipforge-vertical-ad/brands"
 
 
 def main_checkout(root: Path = ROOT) -> Path:

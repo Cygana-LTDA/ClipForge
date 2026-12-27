@@ -173,11 +173,7 @@ public sealed partial class SequenceReviewTests
     {
         var configuration = new ConfigurationBuilder().Build();
         var media = new MediaService(_runner);
-        var queue = new JobQueue(factory, paths, media, new TranscriptService(_runner, paths, configuration),
-            new TranscriptRevisionService(factory, configuration, NullLogger<TranscriptRevisionService>.Instance),
-            new YoutubeDownloadService(_runner, paths, configuration), Downloads(paths),
-            new TranscriptionAudioCache(media, paths, NullLogger<TranscriptionAudioCache>.Instance), new RenderValidationService(media),
-            new DownloadProgressStore(), configuration, NullLogger<JobQueue>.Instance);
+        var queue = new JobQueue(factory, [], new DownloadProgressStore(), configuration, NullLogger<JobQueue>.Instance);
         return new(factory, paths, Downloads(paths), queue, TimeProvider.System, NullLogger<SourcePiecesService>.Instance);
     }
 

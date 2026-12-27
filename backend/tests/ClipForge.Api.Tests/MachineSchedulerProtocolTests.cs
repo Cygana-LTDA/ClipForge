@@ -349,21 +349,10 @@ public sealed class MachineSchedulerHeavyWorkGateTests
     [Fact]
     public void Api_job_kinds_map_to_the_rows_of_the_table()
     {
-        Assert.Equal("whisper-api", HeavyWorkGate.MachineKind(JobKinds.Transcribe));
-        Assert.Equal("whisper-api", HeavyWorkGate.MachineKind(JobKinds.NarrationTranscribe));
-        Assert.Equal("narration-gpu", HeavyWorkGate.MachineKind(JobKinds.Narrate));
-        Assert.Equal("narration-gpu", HeavyWorkGate.MachineKind(JobKinds.NarrationTest));
-        Assert.Equal("narration-kokoro", HeavyWorkGate.MachineKind(JobKinds.Narrate, cpuVoice: true));
-        Assert.Equal("narration-kokoro", HeavyWorkGate.MachineKind(JobKinds.NarrationTest, cpuVoice: true));
-        Assert.Equal("whisper-api", HeavyWorkGate.MachineKind(JobKinds.NarrationTestTranscribe));
-        foreach (var kind in new[] { JobKinds.Render, JobKinds.NarrativeRender, JobKinds.VerticalAdMusic, JobKinds.MotionRender, JobKinds.SequenceReview })
-            Assert.Equal("api-ffmpeg-render", HeavyWorkGate.MachineKind(kind));
-        Assert.Equal("animation-render", HeavyWorkGate.MachineKind(JobKinds.AnimationRender));
-        Assert.Equal("animation-lint", HeavyWorkGate.MachineKind(JobKinds.AnimationLint));
-        Assert.Null(HeavyWorkGate.MachineKind(JobKinds.Download));
         var table = SchedulerSandbox.RealTable();
-        foreach (var kind in new[] { "whisper-api", "narration-gpu", "narration-kokoro", "api-ffmpeg-render", "animation-render", "animation-lint" })
-            Assert.NotNull(table.Row(kind));
+        foreach (var job in JobTestSupport.All)
+            foreach (var name in new[] { job.Demand?.MachineRow, job.FirstStep?.Demand.MachineRow }.OfType<string>().Append("narration-kokoro"))
+                Assert.NotNull(table.Row(name));
     }
 
     [Fact]
@@ -470,7 +459,7 @@ public sealed class MachineSchedulerJobQueueTests
             db.SequenceReviewWorks.Add(new() { Job = job, JobId = job.Id, RevisionId = Guid.NewGuid(), RequestId = Guid.NewGuid(), SpecJson = SequenceReviewJson.Write(asked) });
             await db.SaveChangesAsync();
         }
-        var queue = Queue(animation, machine.Create(table: SchedulerSandbox.RealTable()));
+        var queue = Queue(animation, machine.Create(table: SchedulerSandbox.RealTable()), JobTestSupport.All.Single(one => one.Kind == JobKinds.SequenceReview));
         await queue.StartAsync(default);
         try
         {
@@ -544,8 +533,8 @@ public sealed class MachineSchedulerJobQueueTests
                 RequestId = "c", DocumentJson = JsonSerializer.Serialize(test, ProductionJson.Options), CreatedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync();
         foreach (var job in new[] { narrate, listen })
-            Assert.Equal(new JobTurn(CpuVoice: cpu, MemoryLabel: cpu ? null : model), await JobTurn.ReadAsync(db, job, null, null, default));
-        Assert.Equal(new JobTurn(), await JobTurn.ReadAsync(db, Job.Create(JobKinds.Narrate), null, null, default));      // nothing saved: the careful row
+            Assert.Equal(new JobTurn(MachineRow: cpu ? "narration-kokoro" : null, MemoryLabel: cpu ? null : model), await JobTestSupport.TurnAsync(db, job));
+        Assert.Equal(new JobTurn(), await JobTestSupport.TurnAsync(db, Job.Create(JobKinds.Narrate)));      // nothing saved: the careful row
     }
 
     [Fact]
@@ -572,7 +561,7 @@ public sealed class MachineSchedulerJobQueueTests
         {
             var labels = new List<string>();
             foreach (var job in new[] { media, spoken, heard })
-                labels.Add((await JobTurn.ReadAsync(db, job, null, new ConfigurationBuilder().AddInMemoryCollection(settings).Build(), default)).MemoryLabel ?? "");
+                labels.Add((await JobTestSupport.TurnAsync(db, job, new ConfigurationBuilder().AddInMemoryCollection(settings).Build())).MemoryLabel ?? "");
             return [.. labels];
         }
         Assert.Equal(["small.en", "medium", "small.en"], await Labels());
@@ -580,15 +569,5 @@ public sealed class MachineSchedulerJobQueueTests
         Assert.Equal(["small.en", "", "small.en"], await Labels());
     }
 
-    internal static JobQueue Queue(AnimationSandbox sandbox, MachineScheduler scheduler)
-    {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection().Build();
-        var media = new MediaService(sandbox.Processes);
-        return new JobQueue(sandbox.Factory, sandbox.Paths, media, new TranscriptService(sandbox.Processes, sandbox.Paths, configuration),
-            new TranscriptRevisionService(sandbox.Factory, configuration, NullLogger<TranscriptRevisionService>.Instance),
-            new YoutubeDownloadService(sandbox.Processes, sandbox.Paths, configuration), new DownloadedVideoStorage(sandbox.Paths, configuration),
-            new TranscriptionAudioCache(media, sandbox.Paths, NullLogger<TranscriptionAudioCache>.Instance),
-            new RenderValidationService(media), sandbox.Progress, configuration, NullLogger<JobQueue>.Instance, animation: sandbox.Renderer,
-            machineScheduler: scheduler);
-    }
+    internal static JobQueue Queue(AnimationSandbox sandbox, MachineScheduler scheduler, params JobDefinition[] more) => AnimationRenderingTests.Queue(sandbox, scheduler, more);
 }

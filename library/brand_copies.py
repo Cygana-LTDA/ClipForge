@@ -10,9 +10,10 @@ The tests are two, because only a Skill reads its own scripts: `library/tests/te
 import json
 import subprocess
 
+from library import paths
 from library.paths import ROOT
 
-KITS = ROOT / "skills/clipforge-vertical-ad/brands"
+KITS = ROOT / paths.KITS
 PUBLISHED = "valor antigo do kit, mantido porque documentos e peças aprovadas podem citar o token; peça nova usa facet, accentHi e problemInk"
 ROOMS = "a cor dominante da marca nas cenas, em docs/planos/identidade-animacao-lotus.md, e não o vermelho comum da família"
 

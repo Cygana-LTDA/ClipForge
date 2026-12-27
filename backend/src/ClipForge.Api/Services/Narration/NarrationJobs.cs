@@ -1,0 +1,79 @@
+using System.Text.Json;
+using ClipForge.Api.Models;
+using ClipForge.Api.Services.Production;
+using Microsoft.EntityFrameworkCore;
+
+namespace ClipForge.Api.Services.Narration;
+
+/// <summary>The jobs of the narration in the queue: the voice and the Whisper pass over it, of a production and of a voice test.</summary>
+internal static class NarrationJobs
+{
+    // One worker for the four: the Whisper pass queued by a narration job starts only after that job (and its TTS process) finished.
+    private static readonly JobLane Lane = new("narrations");
+    // The gate counts them all as speech, so they never run beside each other or beside a media transcription. The voice asks for the
+    // graphics card, unless it is known to run on the CPU (Voice).
+    private static readonly JobDemand VoiceDemand = new(JobWeight.Speech, "narration-gpu");
+    private static readonly JobDemand WhisperDemand = new(JobWeight.Speech, "whisper-api");
+
+    internal static JobDefinition Narrate(NarrationService narration) => new(JobKinds.Narrate, Lane, (_, job, ct) => narration.ProcessJobAsync(job.Id, ct))
+    {
+        Demand = VoiceDemand,
+        TurnAsync = async (db, job, ct) => Voice(Of<NarrationVoiceProfileDocument>(await db.Set<NarrationWork>().AsNoTracking()
+            .Where(work => work.JobId == job.Id)
+            .Join(db.Set<NarrationProfile>(), work => work.ProfileId, profile => profile.Id, (_, profile) => profile.DocumentJson)
+            .SingleOrDefaultAsync(ct), profile => profile)),
+        // Saved with the published revision.
+        FollowUpsAsync = narration.QueuedTranscriptionJobsAsync,
+    };
+
+    internal static JobDefinition Transcribe(NarrationService narration, IConfiguration configuration) =>
+        new(JobKinds.NarrationTranscribe, Lane, (_, job, ct) => narration.ProcessTranscriptionJobAsync(job.Id, ct))
+        {
+            Demand = WhisperDemand,
+            TurnAsync = async (db, job, ct) => Whisper(configuration, Of<NarrationVoiceProfileDocument>(await db.Set<NarrationTranscriptionWork>().AsNoTracking()
+                .Where(work => work.JobId == job.Id)
+                .Join(db.Set<NarrationRevision>(), work => work.NarrationRevisionId, revision => revision.Id, (_, revision) => revision.ProfileId)
+                .Join(db.Set<NarrationProfile>(), id => id, profile => profile.Id, (_, profile) => profile.DocumentJson)
+                .SingleOrDefaultAsync(ct), profile => profile)),
+        };
+
+    internal static JobDefinition Test(NarrationService narration) => new(JobKinds.NarrationTest, Lane, (_, job, ct) => narration.ProcessTestJobAsync(job.Id, ct))
+    {
+        Demand = VoiceDemand,
+        TurnAsync = async (db, job, ct) => Voice(Of<NarrationTestDocument>(await db.Set<NarrationTest>().AsNoTracking()
+            .Where(test => test.JobId == job.Id).Select(test => test.DocumentJson).SingleOrDefaultAsync(ct), test => test.Profile)),
+        FollowUpsAsync = async (id, ct) => await narration.QueuedTestTranscriptionJobAsync(id, ct) is { } pass ? [pass] : [],
+    };
+
+    internal static JobDefinition TestTranscribe(NarrationService narration, IConfiguration configuration) =>
+        new(JobKinds.NarrationTestTranscribe, Lane, (_, job, ct) => narration.ProcessTestTranscriptionJobAsync(job.Id, ct))
+        {
+            Demand = WhisperDemand,
+            TurnAsync = async (db, job, ct) => Whisper(configuration, Of<NarrationTestDocument>(await db.Set<NarrationTest>().AsNoTracking()
+                .Where(test => test.TranscriptionJobId == job.Id).Select(test => test.DocumentJson).SingleOrDefaultAsync(ct), test => test.Profile)),
+        };
+
+    /// <summary>The Whisper models take different memory, so each learns by itself: a configuration that goes
+    /// back to a larger one must not find the reservation of the smaller.</summary>
+    private static JobTurn Whisper(IConfiguration configuration, NarrationVoiceProfileDocument? profile)
+    {
+        if (profile?.Language is not { } language) return new();
+        try { return new(MemoryLabel: WhisperNarrationTranscriber.SelectFor(configuration, language).Model); }
+        catch (InvalidOperationException) { return new(); }            // a model that cannot be used: the job says so
+    }
+
+    /// <summary>A voice by Kokoro runs on the CPU, and the row of the GPU voices asks for 9.7 GB and the card. The voices of the card share a row and
+    /// one takes twice the memory of the other, so each model learns by itself.</summary>
+    private static JobTurn Voice(NarrationVoiceProfileDocument? profile) => new(
+        MachineRow: profile?.ModelId == NarrationEngines.KokoroModelId ? "narration-kokoro" : null,
+        MemoryLabel: profile?.ModelId is { } modelId && NarrationEngines.IsGpu(modelId) ? modelId : null);
+
+    private static NarrationVoiceProfileDocument? Of<T>(string? json, Func<T, NarrationVoiceProfileDocument> profile) where T : class
+    {
+        try
+        {
+            return json is not null && JsonSerializer.Deserialize<T>(json, ProductionJson.Options) is { } document ? profile(document) : null;
+        }
+        catch (JsonException) { return null; }
+    }
+}

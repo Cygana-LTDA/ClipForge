@@ -5,10 +5,10 @@ import json
 from pathlib import Path
 
 from ..contract import BRAND_RULE, item
+from ..paths import KITS
 from . import Export, channel, tags
 
 MODULE = "brands"
-KITS = "skills/clipforge-vertical-ad/brands"
 
 
 def _kits(root: Path) -> list[Path]:

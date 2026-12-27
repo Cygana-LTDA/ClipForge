@@ -63,27 +63,11 @@ public sealed class LegacyAnalysisCompatibilityTests
                 await setup.SaveChangesAsync();
             }
 
-            var paths = new AppPaths(root);
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Youtube:DownloadDirectory"] = Path.Combine(root, "videos")
             }).Build();
-            var runner = new UnexpectedProcessRunner();
-            var media = new MediaService(runner);
-            var queue = new JobQueue(
-                factory,
-                paths,
-                media,
-                new TranscriptService(runner, paths, configuration),
-                new TranscriptRevisionService(factory, configuration,
-                    NullLogger<TranscriptRevisionService>.Instance),
-                new YoutubeDownloadService(runner, paths, configuration),
-                new DownloadedVideoStorage(paths, configuration),
-                new TranscriptionAudioCache(media, paths, NullLogger<TranscriptionAudioCache>.Instance),
-                new RenderValidationService(media),
-                new DownloadProgressStore(),
-                configuration,
-                NullLogger<JobQueue>.Instance);
+            var queue = new JobQueue(factory, JobTestSupport.All, new DownloadProgressStore(), configuration, NullLogger<JobQueue>.Instance);
 
             await queue.StartAsync(default);
             await queue.StopAsync(default);
@@ -111,17 +95,5 @@ public sealed class LegacyAnalysisCompatibilityTests
         public AppDbContext CreateDbContext() => new(options);
         public Task<AppDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(CreateDbContext());
-    }
-
-    private sealed class UnexpectedProcessRunner : IExternalProcessRunner
-    {
-        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments,
-            CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
-            throw new InvalidOperationException("Legacy analysis recovery must not start a process.");
-
-        public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments,
-            Action<string>? onStandardOutput, Action<string>? onStandardError, CancellationToken ct,
-            string? workingDirectory = null, TimeSpan? timeout = null) =>
-            throw new InvalidOperationException("Legacy analysis recovery must not start a process.");
     }
 }

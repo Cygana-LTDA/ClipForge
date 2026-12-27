@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ClipForge.Api.Models;
 using ClipForge.Api.Services.Production;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Net.Http.Headers;
@@ -17,6 +18,11 @@ public static class VerticalAdModule
         services.AddSingleton<VerticalAdListeningService>();
         services.AddSingleton<IVerticalAdMusicRunner, VerticalAdMusicProcessRunner>();
         services.AddSingleton<VerticalAdMusicService>();
+        // Lighter than a render (two loudnorm passes and an AAC mux), but still FFmpeg work on the CPU, so it takes a render slot: it never runs
+        // beside two renders and still yields to a waiting transcription.
+        services.AddSingleton(sp => new JobDefinition(JobKinds.VerticalAdMusic, new JobLane("vertical-ad-music"),
+            (_, job, ct) => sp.GetRequiredService<VerticalAdMusicService>().ProcessJobAsync(job.Id, ct))
+            { Demand = new(JobWeight.Slot, "api-ffmpeg-render", "ad-music") });
         return services;
     }
 

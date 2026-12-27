@@ -67,6 +67,9 @@ public sealed class SequenceReviewLabelTests
         Assert.Equal(["frame", "segment", "board", "audio", "comparison", "qc", "export", "perception", "audio-recovery", "text-legibility", "reframing",
             "audio-level", "pause-cut", "voice-comparison", "color-source", "mask-follow", "person-mask"], SequenceReviewRequest.Modes);
         Assert.Throws<ArgumentException>(() => SequenceReviewUses.Of("novo"));
+        // And its steps: without them the request would only fail in the queue.
+        Assert.Equal(SequenceReviewRequest.Modes.Order(), SequenceReviewService.ReviewSteps.Modes.Order());
+        Assert.All(SequenceReviewRequest.Modes, mode => Assert.NotNull(SequenceReviewService.ReviewSteps.Of(mode)));
         // The queue reads jobs that another version may have kept.
         Assert.Null(SequenceReviewUses.Find("novo"));
         Assert.Equal(["audio", "audio-recovery", "audio-level", "pause-cut", "voice-comparison"], SequenceReviewUses.All.Where(uses => uses.SoundOnly).Select(uses => uses.Mode));

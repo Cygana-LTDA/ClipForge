@@ -28,7 +28,9 @@ public static class AnimationEndpoints
             // GPT/Claude exchange (F6): clipforge.animation-package export and clipforge.animation-import.
             .AddSingleton<AnimationExchange>()
             .AddSingleton<IAnimationRendererProcess, AnimationRendererProcess>()
-            .AddSingleton<AnimationRendering>();
+            .AddSingleton<AnimationRendering>()
+            .AddSingleton(provider => AnimationJobs.Render(provider.GetRequiredService<AnimationRendering>()))
+            .AddSingleton(provider => AnimationJobs.Lint(provider.GetRequiredService<AnimationRendering>()));
 
     public static void MapAnimation(this WebApplication app)
     {

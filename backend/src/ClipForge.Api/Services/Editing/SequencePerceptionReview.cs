@@ -32,6 +32,21 @@ public sealed record SequencePerceptionView(SequencePerceptionReport Report, IRe
 
 public sealed partial class SequenceReviewService
 {
+    /// <summary>Changes of scene, silences and gaps, with the frames that show them.</summary>
+    private sealed class PerceptionSteps : ReviewSteps
+    {
+        internal override async Task<(string Name, string Type)> MakeAsync(ReviewRun run) => await run.WriteReportAsync("percepcao.json",
+            await run.Renderer.PerceiveAsync(run.Plan, run.Spec, run.RevisionId, run.Signature, run.Source, run.Scratch, run.Publish, run.ProgressAsync, run.Ct));
+
+        internal override async Task<bool> IsWholeAsync(SequenceReviewService service, SequenceReviewReceipt receipt, Stream file, CancellationToken ct)
+        {
+            var report = await ReadPerceptionReportAsync(file, receipt, ct);
+            foreach (var evidence in report.Frames)
+                await using (await service.OpenEvidenceAsync(receipt, evidence, ct)) { }
+            return true;
+        }
+    }
+
     internal async Task<SequencePerceptionView> ListAlertsAsync(Guid projectId, Guid revisionId, Guid jobId, CancellationToken ct)
     {
         var report = (await LoadPerceptionAsync(projectId, revisionId, jobId, ct)).Report;

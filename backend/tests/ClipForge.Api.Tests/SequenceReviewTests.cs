@@ -511,12 +511,14 @@ public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITest
     {
         var (project, _, factory, paths, sequences) = await SetupAsync(false, $"color=c=blue:s={CoveringSize}:r=30:d=0.4", "anullsrc=r=48000:d=0.4", .4);
         var revision = (await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Andamento", [new(Guid.NewGuid(), null)]), default)).Revision.Id;
+        // The programs are asked for their version once: the two exports are of the same machine.
+        var versions = new Dictionary<string, ProcessResult>();
         foreach (var cancels in new[] { true, false })
         {
             using var cancel = new CancellationTokenSource();
             var busy = new BusyInTheMiddle(cancels ? cancel : null);
             var warnings = new List<string>();
-            var reviews = new SequenceReviewService(factory, paths, new(new Announcing(_runner, () => busy.Refused > 0)), new Warnings(warnings), sequences,
+            var reviews = new SequenceReviewService(factory, paths, new(new Announcing(_runner, () => busy.Refused > 0, versions)), new Warnings(warnings), sequences,
                 new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
             var asked = await reviews.ScheduleAsync(project, revision, Request("export"), default);
             await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
@@ -554,10 +556,15 @@ public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITest
     }
 
     /// <summary>The real FFmpeg, after a first line that is only over when it was reported: a video this short may say nothing between its two ends.</summary>
-    private sealed class Announcing(IExternalProcessRunner real, Func<bool> reported) : IExternalProcessRunner
+    private sealed class Announcing(IExternalProcessRunner real, Func<bool> reported, Dictionary<string, ProcessResult> versions) : IExternalProcessRunner
     {
-        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
-            real.RunAsync(executable, arguments, ct, workingDirectory, timeout);
+        public async Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
+        {
+            var asked = arguments.ToArray();
+            if (asked is ["-version"] && versions.TryGetValue(executable, out var said)) return said;
+            var result = await real.RunAsync(executable, asked, ct, workingDirectory, timeout);
+            return asked is ["-version"] ? versions[executable] = result : result;
+        }
 
         public async Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput, Action<string>? onStandardError,
             CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
