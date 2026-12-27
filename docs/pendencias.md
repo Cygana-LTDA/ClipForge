@@ -363,7 +363,9 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
 201. **Testes perto do limite de tempo.** Podem reprovar na validação completa sem defeito nenhum, quando a máquina está cheia:
     - `ReframingPreservesHistorical…` e `TheOldControlsCount…`: o teste é curto, e o que pesa é a partida do .NET;
     - `AFileAloneInItsStage…` soma de 2,2 a 2,5 s nos oito casos, com limite de 3;
-    - o desenho de uma gravação HDR leva de 8 a 10 s, com limite de 15.
+    - o desenho de uma gravação HDR leva de 8 a 10 s, com limite de 15;
+    - `the marks of a match are made with the keyboard…` (`colorPanel.test.ts`) esperou 15 s por uma imagem com a máquina cheia, em 27/12, e passou
+      sozinho em 0,3 s. Achar por que a imagem não chega, em vez de esperar mais.
 
     Fazer: diminuir a preparação de cada um, sem aumentar limite.
 241. **Proteções dos testes: o que elas não pegam.** São as que evitam a fila parada de 26/12:
