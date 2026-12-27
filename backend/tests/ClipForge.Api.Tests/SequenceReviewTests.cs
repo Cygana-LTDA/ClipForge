@@ -460,7 +460,7 @@ public sealed partial class SequenceReviewTests : IAsyncLifetime
         return (projectId, source, factory, paths, OpenSequences(factory, paths));
     }
 
-    private SequenceReviewService Service(Factory factory, AppPaths paths) => new(factory, paths, new(_runner),
+    private SequenceReviewService Service(Factory factory, AppPaths paths, IExternalProcessRunner? runner = null) => new(factory, paths, new(runner ?? _runner),
         NullLogger<SequenceReviewService>.Instance, OpenSequences(factory, paths),
         new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
 

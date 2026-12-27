@@ -568,6 +568,19 @@ test('in motion the panel says what it leaves out, and a dropper waits for the s
   await page.until('window.asked.some(({ url }) => url.includes("/color/white"))')
 })
 
+test('giving up the preparation of the light video stops it on the server, and it can be asked for again', { skip }, async () => {
+  await openPanel(adjust, '&stuck')
+  const asked = (end: string) => `window.asked.filter(({ url }) => url.endsWith(${JSON.stringify(end)})).length`
+  for (let time = 1; time <= 2; time++) {
+    await page.click(button('Ver em movimento'))
+    await page.until(`${button('Cancelar o preparo')} && ${asked('/reviews')} === ${time}`)
+    await page.click(button('Cancelar o preparo'))
+    await page.until(`${asked('/jobs/color-source/cancel')} === ${time}`)
+    assert.equal(await page.evaluate(`Boolean(${button('Cancelar o preparo')})`), false)
+  }
+  assert.equal(await page.evaluate(`${button('Ver em movimento')}.disabled`), false)
+})
+
 test('the border of a range of colour is also said to be approximate', { skip }, async () => {
   await openPanel(masked({ id: 'f', type: 'range', values: { hueStart: 20, hueEnd: 80 } }))
   await page.until('document.querySelector(".color-status").textContent === "Prévia ao vivo"')
