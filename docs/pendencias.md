@@ -338,20 +338,9 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
 45. **Testes de sequência e de montagem: o que sobrou.** Falta o desfoque em tamanho menor, que muda um pouco o tom do fundo e não
     foi aprovado. Guardar o resultado do FFmpeg e
     conferir o plano do anúncio sem gerar vídeo ficaram de fora.
-117. **Conferir se a fila de testes ficou mais rápida no dia a dia.** Pedido do usuário, em 24/12/2026, para não esquecer. A partir de
-    26/12, com um ou dois dias de uso, comparar a espera e dizer a ele o resultado, bom ou ruim. As melhorias são de 24/12: a
-    segunda rodada entra quando cabe, entregas à espera rodam juntas e o `--changed` pede a memória que já usou. Em 25/12 entraram mais: suítes
-    em partes, reserva de memória que aprende com o uso e a música do pixel art mais rápida. O número de 26/12 mede tudo junto. Antes: 109 s
-    de espera média por rodada na máquina (9:35 a 15:35). Logo depois da primeira melhoria subiu para 157 s, num período curto e com os
-    ensaios do agente no meio, então não serve de conclusão. Registros: `~/.cache/clipforge/run-tests/rodadas-2.jsonl`
-    (espera total de cada rodada e, se falhou, a causa; as rodadas antigas estão em `rodadas.jsonl`, sem a causa) e
-    `%LOCALAPPDATA%\ClipForge\scheduler\history.jsonl` (só a da máquina). Se não melhorou, começar pela
-    memória: em 254 dos 408 minutos de espera daquele dia ela estava entre os motivos. A tabela da fila real de um dia inteiro fica
-    para 26/12, sempre com a mesma régua: `python scripts/queue_waits.py 2026-12-26T09:00 2026-12-26T18:00` (começo e fim). Para
-    comparar, `2026-12-24T12:38 2026-12-24T20:38`, antes da segunda leva de melhorias: 597 trabalhos, espera média de 120 s e
-    mediana de 8 s; os curtos, 86 e 5 s; os pedidos na tela, 58 e 0 s. Das 198 esperas de mais de 60 s, 40 tinham a memória entre os motivos.
-    Falta a medida de um pedido: `vertical-ad -- -m render` declara 1.200 MiB, uma parte da suíte, pela regra dos renders focados,
-    mas a memória que ele usa nunca foi registrada. Conferir na próxima vez que alguém o rodar, sem rodar só para isso.
+117. **Memória do teste de anúncio que gera vídeo.** A fila ficou mais rápida, e o usuário já sabe (27/12). Falta uma medida: `vertical-ad -- -m render`
+    declara 1.200 MiB, uma parte da suíte, pela regra dos renders focados, mas a memória que ele usa nunca foi registrada. Conferir na próxima
+    vez que alguém o rodar, sem rodar só para isso. Para comparar a espera de dois dias: `python scripts/queue_waits.py COMEÇO FIM`.
 161. **Reserva de memória que se ajusta sozinha: o que falta.** Pedido do usuário em 25/12/2026. Os scripts, as suítes de teste e a API já
     medem o que usam, reservam pelos últimos 5 picos e avisam quando passam (`docs/index.html#reserva-de-memoria`). A reserva para em uma vez e
     meia a linha da tabela. Quem usa mais termina normalmente, mas a máquina pode ficar sem memória com outro trabalho junto. Faltam:
@@ -373,7 +362,7 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
       `--take`, mesmo quando um agente só mexeu. E ele olha a pasta em que foi chamado, não a pasta em que ele está.
 201. **Testes perto do limite de tempo.** Podem reprovar na validação completa sem defeito nenhum, quando a máquina está cheia:
     - `ReframingPreservesHistorical…` e `TheOldControlsCount…`: o teste é curto, e o que pesa é a partida do .NET;
-    - `AFileAloneInItsStage…` soma 2,5 s nos oito casos, com limite de 3;
+    - `AFileAloneInItsStage…` soma de 2,2 a 2,5 s nos oito casos, com limite de 3;
     - o desenho de uma gravação HDR leva de 8 a 10 s, com limite de 15.
 
     Fazer: diminuir a preparação de cada um, sem aumentar limite.
@@ -390,9 +379,10 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
     - os limites do sinal que diz se cabe mais um agente vieram de um dia só. A partir de 02/01/2027, com uma semana de registro, refazer a conta.
       (`scripts/agent_folder.py`)
 169. **Trabalho curto preso atrás de longo, com várias produções ao mesmo tempo.** Em 26/12: 7 s de trabalho esperaram 12 min, 1 min esperou 14 e
-    20 s esperaram 5 min 31 s. Nos trabalhos da cor, um teste de 5 s esperou até 4 min. Medir junto com o item 117. Além da espera:
+    20 s esperaram 5 min 31 s. Nos trabalhos da cor, um teste de 5 s esperou até 4 min. Além da espera:
     - a transcrição da narração ocupa a vaga da placa de vídeo, e os agentes relatam que o Whisper roda no processador;
-    - o `composer.py` só mostra «queued 0%», e `waitReason` vem vazio: falta dizer o lugar na fila ou o que ocupa a vaga;
+    - o `composer.py` só mostra «queued 0%». O motivo da espera já existe em `GET /api/jobs/{id}` e na tela, mas a rota que ele consulta
+      (`/api/animation/renders/{id}/wait`) não o preenche;
     - a estimativa do `narrate` apareceu como 40.000 s;
     - desenho em navegador, sem placa, não tem linha própria: a mais parecida reserva 86% do processador e o trabalho usou 8%. Falta também
       declarar processador e memória medidos na chamada;
@@ -442,7 +432,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 186. **Erros e avisos que não ajudam.**
     - `Close(nome=...)` é ignorado sem aviso, e a boca para de falar. O `Ator` aceita o mesmo argumento.
     - Vídeo criado num arquivo auxiliar derruba o render com «processo encerrado de repente», sem dizer que a variável `v` não foi achada.
-    - Script fora do `video.py` falha se `PIXELSTUDIO_FORMATO` não estiver definido ou se `_aplica` e `monta` não vierem antes, e o erro não diz o
+    - Script fora do `video.py` falha se `_aplica` e `monta` não vierem antes, e o erro não diz o
       que fazer.
     - A folga das falas esticou três planos sem avisar.
     - `letra_tela` com a largura da peça dá um erro interno do NumPy.
@@ -488,7 +478,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     - Rótulos do `curiosity.scene` são pequenos e de tamanho fixo.
 179. **Gráficos e DataSound.**
     - O título da métrica escolhe o corpo pelo número de letras e deixa palavra solta na segunda linha (conferido: `MetricView.tsx:68`).
-    - `data.line-chart` não esconde a moldura, e o `motion.zoom-pulse` numa série sobreposta a amplia junto.
+    - `data.line-chart` esconde a escala e o eixo, mas não as linhas da grade, e o `motion.zoom-pulse` numa série sobreposta a amplia junto.
     - `data.sprite-swarm` abre buracos quando a grade não fecha, e o tamanho do ponto depende da caixa.
     - O layout `safe` do DataSound gera dois avisos fixos por métrica, que escondem os que importam.
     - Só um `audio.sonify` por documento: comparar dois sons exige dois projetos e dois renders da mesma imagem.
@@ -496,9 +486,8 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     - O ícone `baby` sorri, e em assunto triste falta uma versão neutra. O kit `atomx` não tem cores `data.*`.
 180. **Movimento e formas.**
     - `media.ken-burns` não desliza com zoom 1, e a descrição do foco parece um deslocamento.
-    - `motion.zoom-pulse` cresce a partir do meio, sem ponto fixo.
     - `basic.block` sempre entra com animação: falta um retângulo parado. Dois retângulos encostados mostram uma emenda.
-    - `diagram.curved-arrow` sempre desacelera no fim (`diagram/draw.ts:25`), e o número tem 28 px fixos (conferido: `CurvedArrow.tsx:58`).
+    - `diagram.curved-arrow` sempre desacelera no fim (`diagram/draw.ts:25`), e o número tem tamanho fixo, 28 px na vertical e 40 na horizontal (conferido: `CurvedArrow.tsx:58`).
     - `diagram.tree` não abre cada folha numa palavra.
     - O gesto da Lotus calcula o ângulo pelo índice, e não pela posição do bloco (conferido: `radialAngle`, em `brand/gesture.ts`).
 189. **Cenas prontas.**
@@ -525,9 +514,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     pede calcular a curva à mão: a tela não faz essa conta.
 ### Material de teste e ferramentas
 
-30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
-133. **Fim de linha misturado.** Na cópia de trabalho há arquivos em CRLF e em LF, até vizinhos, e o `sed -i` troca um pelo outro.
-    Falta uma regra única em `.gitattributes`.
+30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência: falta escolher a referência em cada pedido. (VOZ S2)
 
 ### Edição
 
@@ -558,7 +545,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     - Pronto quando 0,3 s e 0,6 s saem no quadro certo, sem repetir fala, sem estalo e sem buraco de volume, em −14 LUFS e até −1,5 dBTP.
     - No fim, antes e depois para o usuário ouvir: a aprovação do som é dele. O item 106 se decide junto.
 237. **«Cortes do projeto», a parte antiga: três defeitos pequenos.** Já eram assim antes da cor:
-    - a barra pula de 5% para 95%, sem mostrar o andamento. A exportação da sequência já mostra (`MediaService`);
+    - a barra pula de 5% para 95%, sem mostrar o andamento (`JobQueue`). A exportação da sequência já mostra;
     - o cartão do corte diz «queued», em inglês, e a contagem diz «1 cortes» (`ProjectEditor`);
     - em «Novo corte», o início e o fim só aceitam décimos de segundo.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
