@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using ClipForge.Api.Models;
@@ -172,30 +173,53 @@ public sealed class JobMemoryTests : IDisposable
     }
 
     /// <summary>The three places that start a process, each in a job of its own, at the same time and with a real process that takes
-    /// 60 MiB: the launcher of the venv is the child, and the interpreter that takes the memory descends from it.</summary>
+    /// 60 MiB: the launcher of the venv is the child, and the interpreter that takes the memory descends from it. They stay until the
+    /// meter of each job has read its own: on a full machine a reading comes late, and one that is missed is allowed, not tested here.</summary>
     [PythonSchedulerFact]
     public async Task A_real_child_counts_in_its_own_job_and_the_api_in_none()
     {
         var ballast = new byte[200 << 20];                  // of the API: were it counted, the peaks would show it
         Array.Fill(ballast, (byte)1);
-        var script = Path.Combine(_sandbox.Root, "child.py");
-        File.WriteAllText(script, "import time\nx = b'ab' * (30 << 20)\ntime.sleep(0.8)\n");
-        string[] arguments = ["-I", script];
+        var (script, go) = (Path.Combine(_sandbox.Root, "child.py"), Path.Combine(_sandbox.Root, "go"));
+        File.WriteAllText(script, """
+            import os, sys, time
+            x = b'ab' * (30 << 20)
+            open(sys.argv[1] + ".tmp", "w").write(str(os.getpid()))
+            os.replace(sys.argv[1] + ".tmp", sys.argv[1])
+            end = time.monotonic() + 60
+            while not os.path.exists(sys.argv[2]) and time.monotonic() < end: time.sleep(0.02)
+            """);
+        string Ready(string label) => Path.Combine(_sandbox.Root, label + ".pid");
+        string[] Arguments(string label) => ["-I", script, Ready(label), go];
+        var patience = TimeSpan.FromSeconds(90);            // longer than the children wait: they end by themselves
         var python = SchedulerRepository.Python;
-        var scheduler = _sandbox.Create(MachineProfile.SafeDefault with { CpuSlots = 3 }, processes: ProcessMemoryTable.Read);
+        var meters = new ConcurrentDictionary<JobMemoryMeter, string>();
+        var read = new ConcurrentDictionary<string, bool>();
+        IReadOnlyDictionary<int, ProcessMemory> Read()
+        {
+            var table = ProcessMemoryTable.Read();
+            // Each meter reads in the flow of its own job, so Current says whose table this one is.
+            if (JobMemoryMeter.Current is { } meter && meters.TryGetValue(meter, out var label) && File.Exists(Ready(label))
+                && table.TryGetValue(int.Parse(File.ReadAllText(Ready(label))), out var child) && child.PrivateMiB >= 60 && read.TryAdd(label, true) && read.Count == 3)
+                File.WriteAllText(go, "");
+            return table;
+        }
+        // With three slots each job would declare a third of the processor, and the last one would wait for the others to end.
+        var scheduler = _sandbox.Create(MachineProfile.SafeDefault with { CpuSlots = 4 }, processes: Read);
         async Task Job(string label, Func<Task> run)
         {
             using var lease = await scheduler.AcquireAsync(new MachineRequest("one", label, MemoryLabel: label), default);
+            meters[lease.Meter!] = label;
             JobMemoryMeter.Current = lease.Meter;
             await run();
             lease.WorkCompleted();
         }
         await Task.WhenAll(
-            Job("processes", () => new ProcessRunner(NullLogger<ProcessRunner>.Instance).RunAsync(python, arguments, default)),
+            Job("processes", () => new ProcessRunner(NullLogger<ProcessRunner>.Instance).RunAsync(python, Arguments("processes"), default)),
             Job("animation", () => new AnimationRendererProcess(NullLogger<AnimationRendererProcess>.Instance)
-                .RunAsync(python, arguments, _sandbox.Root, _ => { }, _ => { }, Wait, default)),
+                .RunAsync(python, Arguments("animation"), _sandbox.Root, _ => { }, _ => { }, patience, default)),
             Job("music", () => new VerticalAdMusicProcessRunner(NullLogger<VerticalAdMusicProcessRunner>.Instance)
-                .RunAsync(new(python, arguments, _sandbox.Root, Wait), _ => { }, default)));
+                .RunAsync(new(python, Arguments("music"), _sandbox.Root, patience), _ => { }, default)));
         GC.KeepAlive(ballast);
         var learnt = _sandbox.Learnt();
         Assert.Equal(["one//animation", "one//music", "one//processes"], learnt.Keys.Order(StringComparer.Ordinal));
