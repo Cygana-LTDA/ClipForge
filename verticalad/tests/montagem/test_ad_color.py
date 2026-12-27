@@ -23,6 +23,7 @@ import scene_mask
 import scene_move
 import sheet
 import speed_ramp
+import take_plates
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 LIGHT = {"id": "luz", "type": "adjust", "values": {"exposure": 0.4, "saturation": 1.2}}
@@ -265,7 +266,7 @@ def test_a_colour_that_moves_goes_over_the_frames_a_ramp_picked(tmp_path, monkey
     ed = ad(tmp_path, monkeypatch, grade(RISING), "slow")
     seen = {}
     monkeypatch.setattr(speed_ramp, "ramp_plate", lambda ed, k, src, vf, frames, ramp, tmp, dst, post_vf="": seen.update(vf=vf, post=post_vf))
-    next(iter(build.plate_jobs(ed, tmp_path, {0})))[4](tmp_path / "x.mp4")
+    next(iter(take_plates.plate_jobs(ed, tmp_path, {0})))[4](tmp_path / "x.mp4")
     assert "movie=" not in seen["vf"] and "movie=" in seen["post"] and seen["post"].index("movie=") < seen["post"].index("unsharp")
 
 
@@ -541,7 +542,7 @@ def draw(ed, folder, name: str):
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(adlib, "run", lambda args, *a, **k: run(
             [*args[:args.index("libx264")], "ffv1", "-pix_fmt", "yuv420p", args[-1]] if "libx264" in args else args, *a, **k))
-        build.build_plates(ed, folder / "work", None, {0: out})
+        take_plates.build_plates(ed, folder / "work", None, {0: out})
     return levels(out)
 
 
@@ -640,7 +641,7 @@ def test_the_base_keeps_the_colour_of_the_plate(tmp_path, monkeypatch, fake_prog
     (tmp_path / "cam.mp4").touch()
     ed, plate = real(tmp_path, grade(LIGHT), tonemap="off"), tmp_path / "placa.mkv"
     record(plate, patches(), SDR_TAGS, "yuv420p", "bt709", ed.takes[0].frames)
-    monkeypatch.setattr(build, "build_plates", lambda _ed, _work, _cache, outs: [shutil.copy(plate, out) for out in outs.values()])
+    monkeypatch.setattr(take_plates, "build_plates", lambda _ed, _work, _cache, outs: [shutil.copy(plate, out) for out in outs.values()])
     if way == "range":
         base = build.range_base(ed, tmp_path, None, 0, 1, tmp_path)
     else:

@@ -17,6 +17,7 @@ import build
 import layer_plan
 import matte
 import plate_filters
+import take_plates
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 CORE_FIXTURES = adlib.MODULE_DIR.parent / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
@@ -171,7 +172,7 @@ def _plates(tmp_path, takes, cache=None, **kw):
         _solid(tmp_path / "cam.mp4", "0xF0F0F0")
     ed = _load(tmp_path, takes, **kw)
     outs = {i: work / f"v_{k.id}.mp4" for i, k in enumerate(ed.takes)}
-    build.build_plates(ed, work, cache, outs)
+    take_plates.build_plates(ed, work, cache, outs)
     return ed, outs
 
 

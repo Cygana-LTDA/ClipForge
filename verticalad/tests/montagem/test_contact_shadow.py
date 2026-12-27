@@ -13,6 +13,7 @@ import build
 import contact_shadow
 import layer_plan
 import media_cache
+import take_plates
 from test_layer_matte import FPS, _bar_matte
 from test_layers import _doc, _solid
 
@@ -130,7 +131,7 @@ def room_edit(tmp_path, contact, start=0.3, lead=0.0):
 
 def plate(ed, tmp_path, name):
     out = tmp_path / f"{name}.mp4"
-    (_, _, _, key, encode), = build.plate_jobs(ed, tmp_path, {0})
+    (_, _, _, key, encode), = take_plates.plate_jobs(ed, tmp_path, {0})
     encode(out)
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-f", "rawvideo", "-pix_fmt", "gray", "-"],
                          capture_output=True, check=True).stdout

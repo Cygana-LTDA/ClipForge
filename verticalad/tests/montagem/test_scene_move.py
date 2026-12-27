@@ -11,6 +11,7 @@ import adlib
 import build
 import layer_matte
 import scene_move
+import take_plates
 from test_contact_shadow import needs_ffmpeg, plate, room_edit
 
 pytestmark = pytest.mark.render       # FFmpeg de verdade: fora da validação rápida
@@ -73,7 +74,7 @@ def test_the_contact_shadow_grows_with_her(tmp_path, monkeypatch):
 def test_only_the_push_in_enters_the_keys(tmp_path):
     def keys(camera):
         ed = moving_edit(tmp_path, camera)
-        (_, _, _, key, _), = build.plate_jobs(ed, tmp_path, {0})
+        (_, _, _, key, _), = take_plates.plate_jobs(ed, tmp_path, {0})
         return build.base_receipt(ed, tmp_path).key, json.dumps(key)
     off = keys(None)
     assert keys({**PUSH, "rig": "static"}) == off and keys({**PUSH, "rig": "orbit", "pivot": -1.5}) == off

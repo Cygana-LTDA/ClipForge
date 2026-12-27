@@ -35,6 +35,7 @@ import media_cache
 import overlay_folder
 import scene3d_source
 import site_source
+import take_plates
 import take_speech
 import words_stage
 from build_cache import file_stamp, write_json
@@ -162,9 +163,9 @@ class Plan:
                receipt_why(receipt, "fontes, cortes, enquadramento, cor, redact, camadas ou ffmpeg"))
         plates, files = [], {}
         with quiet():
-            jobs = list(build.plate_jobs(ed, work, set(range(len(ed.takes)))))
+            jobs = list(take_plates.plate_jobs(ed, work, set(range(len(ed.takes)))))
         for i, k, src, key_args, _ in jobs:
-            cid, cached, legacy = build.plate_paths(src, key_args, self.cache)
+            cid, cached, legacy = take_plates.plate_paths(src, key_args, self.cache)
             files[i] = None
             if media_cache.has_file(cached):
                 plates.append({"take": k.id, "status": "shared"})
@@ -177,7 +178,7 @@ class Plan:
             else:
                 self.planned_plates[cached] = v
                 # as in build_plates, which asks after the earlier plates of the build were published
-                reason = "corte, enquadramento ou cor novos" if cid in self.planned_sources else build.plate_miss_reason(cid)
+                reason = "corte, enquadramento ou cor novos" if cid in self.planned_sources else take_plates.plate_miss_reason(cid)
                 self.planned_sources.add(cid)
                 plates.append({"take": k.id, "status": "encode", "why": reason})
         item = {"action": "redo", "why": why, "plates": plates}

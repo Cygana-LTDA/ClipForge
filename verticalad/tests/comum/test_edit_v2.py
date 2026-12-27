@@ -13,6 +13,7 @@ import build
 import layer_plan
 import migrate_edit
 import plate_filters
+import take_plates
 
 REPO = adlib.MODULE_DIR.parent
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "edit-v2"
@@ -272,7 +273,7 @@ def test_v2_crop_outside_the_normalized_plate_is_an_error(synthetic_sources, tmp
 def test_v2_missing_source_file_is_an_error(tmp_path):
     ed = adlib.load_edit(_write(tmp_path, _v2()))
     with pytest.raises(FileNotFoundError, match="sources.A"):
-        build.check_v2_sources(ed)
+        take_plates.check_v2_sources(ed)
 
 
 # ------------------------------------------------------------------ migration

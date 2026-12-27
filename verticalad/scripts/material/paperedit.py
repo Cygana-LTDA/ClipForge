@@ -398,7 +398,7 @@ def shown_clock(ed: adlib.Edit, k: adlib.Take, label: str) -> int:
 
 
 def fit_problem(ed: adlib.Edit, k: adlib.Take, probe: dict) -> str | None:
-    """The crop check of build.check_v2_sources as a warning instead of an exception: the paper
+    """The crop check of take_plates.check_v2_sources as a warning instead of an exception: the paper
     edit still has to show every other take."""
     w, h = probe["width"], probe["height"]
     if ed.version >= 2:

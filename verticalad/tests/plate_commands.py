@@ -3,7 +3,7 @@ as it was before it could read a clipforge.grade are in fixtures/edit-v2/plate-c
 import json
 
 import adlib
-import build
+import take_plates
 
 FACE = {"source": "cam", "matte": "auto", "scale": 0.52, "x": -30, "y": 922, "feather": {"right": 220}, "alpha": [120, 235]}
 LOOKS = {
@@ -59,7 +59,7 @@ def fake_probes(monkeypatch, hdr: bool = False) -> None:
 
 def arguments(ed) -> list:
     """The arguments of the first plate, with the names of the sources instead of their paths."""
-    _, _, _, key, _ = next(iter(build.plate_jobs(ed, ed.path.parent / "work", {0})))
+    _, _, _, key, _ = next(iter(take_plates.plate_jobs(ed, ed.path.parent / "work", {0})))
     names = {str(s.path): f"<{sid}>" for sid, s in ed.sources.items()}
     return [names.get(a, a) if isinstance(a, str) else a for a in key if not isinstance(a, list)]
 

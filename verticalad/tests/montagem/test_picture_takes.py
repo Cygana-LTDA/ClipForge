@@ -14,6 +14,7 @@ import ad_files
 import adlib
 import build
 import speed_ramp
+import take_plates
 
 
 def _doc(takes, version=2):
@@ -77,16 +78,16 @@ def test_sources_used_only_as_picture_are_probed_and_cropped_against(tmp_path, m
     monkeypatch.setattr(adlib, "probe_source", lambda f: {"width": sizes[f.split("\\")[-1].split("/")[-1]][0],
                                                           "height": sizes[f.split("\\")[-1].split("/")[-1]][1], "fps": 30.0,
                                                           "hdr": False, "videoStart": 0.0, "audioStart": 0.0})
-    probes = build.check_v2_sources(ed)
+    probes = take_plates.check_v2_sources(ed)
     assert set(probes) == {"CLI", "TI"}
     ed.takes[0].frame = {**ed.takes[0].frame, "scale": 1.0, "cropX": 50}
     with pytest.raises(ValueError, match="source TI"):
-        build.check_v2_sources(ed)
+        take_plates.check_v2_sources(ed)
 
 
 def test_base_cuts_the_plate_from_the_picture(tmp_path, monkeypatch):
     ed = _load(tmp_path, [LINE, ANSWER])
-    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": True}})
+    monkeypatch.setattr(take_plates, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": True}})
     calls = []
 
     def run(cmd, *a, **kw):
@@ -114,7 +115,7 @@ def test_freeze_holds_the_picture_frame(tmp_path, monkeypatch):
     k = ed.takes[0]
     assert k.video_freeze and k.picture == {"source": "TI", "start": 0.45, "freeze": True}
     assert not ed.takes[1].video_freeze
-    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
+    monkeypatch.setattr(take_plates, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
     calls = []
     monkeypatch.setattr(adlib, "run", lambda cmd, *a, **kw: calls.append(cmd) or SimpleNamespace(stdout=str(ed.total_frames)))
     build.stage_base(ed, tmp_path)
@@ -201,7 +202,7 @@ def test_base_builds_a_ramp_plate(tmp_path, monkeypatch):
     ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0.0, "end": 0.3, "speed": {"from": 0.1}}}, ANSWER])
     k = ed.takes[0]
     assert k.video_ramp == {"end": 0.3, "from": 0.1, "to": 1.0} and not k.video_freeze
-    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
+    monkeypatch.setattr(take_plates, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
     calls = []
 
     def run(cmd, *a, **kw):
@@ -232,7 +233,7 @@ def test_fast_ramp_plate_picks_native_frames_by_time(tmp_path, monkeypatch):
     # reach the picker, and each output frame takes the native frame nearest to its ramp time
     ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0.0, "end": 1.5, "speed": {"from": 2}}}, ANSWER])
     k = ed.takes[0]
-    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
+    monkeypatch.setattr(take_plates, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
     calls = []
     pts = [i / 60 + 0.004 for i in range(100)]
 
@@ -264,16 +265,16 @@ def test_fast_ramp_plate_picks_native_frames_by_time(tmp_path, monkeypatch):
 def test_ramp_plates_do_not_reuse_v1_cache(tmp_path, monkeypatch):
     # plates cached before the duplicate-frame fix must be rebuilt, not linked
     ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0.0, "end": 0.3, "speed": {"from": 0.1}}}, ANSWER])
-    monkeypatch.setattr(build, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
+    monkeypatch.setattr(take_plates, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
     keys = []
-    real = build.input_key
-    monkeypatch.setattr(build, "input_key", lambda *a: keys.append(a) or real(*a))
+    real = take_plates.input_key
+    monkeypatch.setattr(take_plates, "input_key", lambda *a: keys.append(a) or real(*a))
     monkeypatch.setattr(speed_ramp, "ramp_plate", lambda *a, **kw: Path(a[-1]).write_bytes(b"p"))
     # the shared plate cache (media_cache) keys plates by the source CONTENT, so the raws must exist
     for s in ed.sources.values():
         s.path.write_bytes(b"raw " + s.path.name.encode())
     (tmp_path / "cache").mkdir()
-    build.build_plates(ed, tmp_path, tmp_path / "cache", {0: tmp_path / "v_R3.mp4"})
+    take_plates.build_plates(ed, tmp_path, tmp_path / "cache", {0: tmp_path / "v_R3.mp4"})
     plate = next(a for a in keys if a[0] == "plate-v2")
     assert any(isinstance(x, str) and x.startswith("ramp-v2:") for x in plate[-1])
 

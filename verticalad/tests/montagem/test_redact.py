@@ -16,6 +16,7 @@ import adlib
 import build
 import plate_filters
 import preview
+import take_plates
 
 
 def _doc(takes, version=2, brand="shiva-labs"):
@@ -169,7 +170,7 @@ def _plates(tmp_path, takes, brand="shiva-labs"):
     _source(tmp_path / "src.mp4")
     ed = _load(tmp_path, takes, brand=brand)
     outs = {i: work / f"v_{k.id}.mp4" for i, k in enumerate(ed.takes)}
-    build.build_plates(ed, work, None, outs)
+    take_plates.build_plates(ed, work, None, outs)
     return ed, outs
 
 
@@ -254,7 +255,7 @@ def test_changing_a_box_re_encodes_only_that_plate(tmp_path, monkeypatch):
     def plates(redact):
         ed = _load(tmp_path, [{**R1, "redact": redact}, other])
         encodes.clear()
-        build.build_plates(ed, work, cache, {0: work / "v_R1.mp4", 1: work / "v_R2.mp4"})
+        take_plates.build_plates(ed, work, cache, {0: work / "v_R1.mp4", 1: work / "v_R2.mp4"})
         return len(encodes)
 
     assert plates([MOVING]) == 2

@@ -38,11 +38,11 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_files  # noqa: E402
 import adcolor  # noqa: E402
 import adlib  # noqa: E402
-import build  # noqa: E402
 import capstyle  # noqa: E402
 import layer_plan  # noqa: E402
 import plate_filters  # noqa: E402
 import scene_mask  # noqa: E402
+import take_plates  # noqa: E402
 
 LAYOUT_SCHEMA = "clipforge.vertical-ad-layout"
 COVER_WARN = 0.02           # fraction of the caption band under the layers that is reported
@@ -152,7 +152,7 @@ def layout_test(edit: str | Path, take: str, times: list[float] | None = None, c
                 out: Path | None = None) -> dict:
     ed = adlib.load_edit(edit)
     if ed.version >= 2:
-        build.check_v2_sources(ed)
+        take_plates.check_v2_sources(ed)
     adcolor.check(ed)
     k = ed.take(take)
     if k.video_ramp:

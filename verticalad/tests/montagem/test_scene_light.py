@@ -9,6 +9,7 @@ import adlib
 import build
 import layer_plan
 import scene_light
+import take_plates
 from test_contact_shadow import _solid, needs_ffmpeg, plate, room_edit
 
 pytestmark = pytest.mark.render       # FFmpeg de verdade: fora da validação rápida
@@ -69,7 +70,7 @@ def test_the_contact_shadow_goes_with_the_light(tmp_path):
 def test_only_a_light_that_changes_enters_the_keys(tmp_path):
     def keys(*args, **kw):
         ed = edit_with(tmp_path, *args, **kw)
-        (_, _, _, key, _), = build.plate_jobs(ed, tmp_path, {0})
+        (_, _, _, key, _), = take_plates.plate_jobs(ed, tmp_path, {0})
         return build.base_receipt(ed, tmp_path).key, json.dumps(key)
     off = keys(None)
     assert keys(False, DARK) == off and keys(True, [[55, 255, 255, 255]]) == off
@@ -78,7 +79,7 @@ def test_only_a_light_that_changes_enters_the_keys(tmp_path):
 
 @needs_ffmpeg
 def test_without_the_measure_the_plate_stops(tmp_path):
-    (_, _, _, _, encode), = build.plate_jobs(edit_with(tmp_path, True), tmp_path, {0})
+    (_, _, _, _, encode), = take_plates.plate_jobs(edit_with(tmp_path, True), tmp_path, {0})
     with pytest.raises(scene_light.LightMissing, match="não deixou a medida"):
         encode(tmp_path / "x.mp4")
 

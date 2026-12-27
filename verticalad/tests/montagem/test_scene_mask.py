@@ -10,6 +10,7 @@ import pytest
 import build
 import layer_matte
 import scene_mask
+import take_plates
 from test_contact_shadow import needs_ffmpeg, plate, room_edit
 
 pytestmark = pytest.mark.render       # FFmpeg de verdade: fora da validação rápida
@@ -58,7 +59,7 @@ def test_the_counter_covers_the_person(tmp_path, contact):
 def test_only_furniture_in_front_changes_the_keys(tmp_path):
     def keys(props, **kw):
         ed = edit_with(tmp_path, props, **kw)
-        (_, _, _, key, _), = build.plate_jobs(ed, tmp_path, {0})
+        (_, _, _, key, _), = take_plates.plate_jobs(ed, tmp_path, {0})
         return build.base_receipt(ed, tmp_path).key, json.dumps(key)
     off = keys([])
     assert keys([{**COUNTER[0], "front": False}]) == off
@@ -69,7 +70,7 @@ def test_only_furniture_in_front_changes_the_keys(tmp_path):
 @needs_ffmpeg
 def test_a_missing_or_changed_mask_stops_the_plate(tmp_path):
     ed = edit_with(tmp_path, COUNTER, mask=False)
-    (_, _, _, _, encode), = build.plate_jobs(ed, tmp_path, {0})
+    (_, _, _, _, encode), = take_plates.plate_jobs(ed, tmp_path, {0})
     with pytest.raises(scene_mask.MaskMissing, match="não deixou a máscara"):
         encode(tmp_path / "x.mp4")
     ed = edit_with(tmp_path, COUNTER)
