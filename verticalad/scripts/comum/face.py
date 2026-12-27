@@ -41,7 +41,6 @@ import json
 import math
 import os
 import subprocess
-from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -279,51 +278,69 @@ def erode(m: np.ndarray, r: int) -> np.ndarray:
     return box_mean(m, r) > 1 - 1e-9 if r > 0 else m.copy()
 
 
-def fill_holes(m: np.ndarray) -> np.ndarray:
+def label(mask: np.ndarray) -> tuple[np.ndarray, int]:
+    """4-connected labels of a boolean mask (0 = background), numbered by the first pixel of each
+    region in reading order, and their count. Union-find over the horizontal runs of each row: a
+    walk pixel by pixel in Python took ~2 s per frame on a wall the skin box accepts; runs are a few
+    dozen per row."""
+    h, w = mask.shape
+    d = np.diff(np.pad(mask.astype(np.int8), ((0, 0), (1, 1))), axis=1)
+    rows, x0s = np.nonzero(d == 1)            # row-major order: runs sorted by row, then x
+    _, x1s = np.nonzero(d == -1)              # run i covers [x0s[i], x1s[i]) of row rows[i]
+    n = len(rows)
+    parent = list(range(n))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    starts = np.searchsorted(rows, np.arange(h + 1)).tolist()
+    rows, x0s, x1s = rows.tolist(), x0s.tolist(), x1s.tolist()     # plain ints: the loops below read them one by one
+    for y in range(1, h):
+        i, a1, j, b1 = starts[y - 1], starts[y], starts[y], starts[y + 1]
+        while i < a1 and j < b1:
+            if x0s[i] < x1s[j] and x0s[j] < x1s[i]:
+                ri, rj = find(i), find(j)
+                if ri != rj:
+                    parent[max(ri, rj)] = min(ri, rj)
+            if x1s[i] < x1s[j]:
+                i += 1
+            else:
+                j += 1
+    lab = np.zeros((h, w), np.int32)
+    ids: dict[int, int] = {}
+    for i in range(n):
+        r = find(i)
+        lab[rows[i], x0s[i]:x1s[i]] = ids.setdefault(r, len(ids) + 1)
+    return lab, len(ids)
+
+
+def fill_holes(mask: np.ndarray) -> np.ndarray:
     """Fill regions of False not connected to the border (the still cheeks inside a moving head)."""
-    h, w = m.shape
-    outside = np.zeros_like(m, dtype=bool)
-    q = deque()
-    for y in range(h):
-        for x in (0, w - 1):
-            if not m[y, x] and not outside[y, x]:
-                outside[y, x] = True
-                q.append((y, x))
-    for x in range(w):
-        for y in (0, h - 1):
-            if not m[y, x] and not outside[y, x]:
-                outside[y, x] = True
-                q.append((y, x))
-    while q:
-        cy, cx = q.popleft()
-        for ny, nx in ((cy + 1, cx), (cy - 1, cx), (cy, cx + 1), (cy, cx - 1)):
-            if 0 <= ny < h and 0 <= nx < w and not m[ny, nx] and not outside[ny, nx]:
-                outside[ny, nx] = True
-                q.append((ny, nx))
-    return ~outside
+    lab, _ = label(~mask)
+    border = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+    return mask | ((lab > 0) & ~np.isin(lab, border))
 
 
-def components(m: np.ndarray) -> list[np.ndarray]:
-    """4-connected components of a boolean mask as arrays of (y, x) points."""
-    h, w = m.shape
-    seen = np.zeros_like(m, dtype=bool)
-    out = []
-    ys, xs = np.nonzero(m)
-    for y0, x0 in zip(ys.tolist(), xs.tolist()):
-        if seen[y0, x0]:
-            continue
-        seen[y0, x0] = True
-        q = deque([(y0, x0)])
-        pts = []
-        while q:
-            cy, cx = q.popleft()
-            pts.append((cy, cx))
-            for ny, nx in ((cy + 1, cx), (cy - 1, cx), (cy, cx + 1), (cy, cx - 1)):
-                if 0 <= ny < h and 0 <= nx < w and m[ny, nx] and not seen[ny, nx]:
-                    seen[ny, nx] = True
-                    q.append((ny, nx))
-        out.append(np.array(pts))
-    return out
+def blobs(mask: np.ndarray, min_area: int = 1) -> list[tuple[np.ndarray, np.ndarray]]:
+    """(ys, xs) of every 4-connected component with at least min_area pixels, in the order of label;
+    the pixels of each one in reading order."""
+    lab, n = label(mask)
+    if not n:
+        return []
+    ys, xs = np.nonzero(lab)
+    ls = lab[ys, xs]
+    order = np.argsort(ls, kind="stable")
+    ys, xs, ls = ys[order], xs[order], ls[order]
+    cuts = np.searchsorted(ls, np.arange(1, n + 2))
+    return [(ys[a:b], xs[a:b]) for a, b in zip(cuts[:-1], cuts[1:]) if b - a >= min_area]
+
+
+def components(mask: np.ndarray) -> list[np.ndarray]:
+    """blobs as one array of (y, x) points each."""
+    return [np.stack(points, axis=1) for points in blobs(mask)]
 
 
 def _best_blob(mask: np.ndarray) -> tuple[float, float, float] | None:

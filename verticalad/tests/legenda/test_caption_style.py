@@ -11,6 +11,7 @@ import pytest
 
 import adlib
 import capface
+import face
 import capstyle
 import module_home
 import overlay_folder
@@ -201,7 +202,7 @@ def test_label_and_free_centres():
     m = np.zeros((6, 8), bool)
     m[1:3, 1:3] = True
     m[4:6, 5:8] = True
-    lab, n = capface.label(m)
+    lab, n = face.label(m)
     assert n == 2 and len({lab[1, 1], lab[5, 7]}) == 2
     assert capface.safe_band(DESTS) == (288, 1248)
     free = capface.free_centres(300, 60, 540, [[300, 600, 780, 1000], [460, 1000, 620, 1100]], DESTS)
