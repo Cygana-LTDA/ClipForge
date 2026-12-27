@@ -222,7 +222,7 @@ public sealed class CandidateParserValidatorTests
             new TranscriptWordSnapshot(1, 9.9, 10, "ending", 1)
         };
         var snapshot = new TranscriptSnapshot(1, "en", 10, [], words, "hash", true, null);
-        var chunk = new TranscriptChunk(0, 0, 1, 0, 10, 2, words);
+        var chunk = new WordRange(0, 1);
         var options = TestOptions() with
         {
             MinimumDurationSeconds = 0,
@@ -381,7 +381,7 @@ public sealed class CandidateParserValidatorTests
     private static CandidateValidationResult Parse(
         string response,
         TranscriptSnapshot snapshot,
-        TranscriptChunk chunk,
+        WordRange chunk,
         CandidateValidationOptions? options = null) =>
         new CandidateParserValidator().ParseAndValidate(response, snapshot, chunk, options ?? TestOptions());
 
@@ -419,11 +419,11 @@ public sealed class CandidateParserValidatorTests
         Assert.Contains(result.Errors, error => error.Code == code && (path is null || error.Path == path));
     }
 
-    private static async Task<(TranscriptSnapshot Snapshot, TranscriptChunk Chunk)> Context()
+    private static async Task<(TranscriptSnapshot Snapshot, WordRange Chunk)> Context()
     {
         var path = TranscriptSnapshotParserTests.Fixture("transcript-current.json");
         var snapshot = TranscriptSnapshotParserTests.Read(
             await TranscriptSnapshotParserTests.CurrentSource(path));
-        return (snapshot, TranscriptSnapshotParserTests.Chunk(snapshot, 3, 14));
+        return (snapshot, new(3, 14));
     }
 }

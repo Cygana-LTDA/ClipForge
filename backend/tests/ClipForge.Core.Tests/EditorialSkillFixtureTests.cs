@@ -36,8 +36,6 @@ public sealed class EditorialSkillFixtureTests
             transcript.GetProperty("contentHash").GetString()!,
             true,
             null);
-        var chunk = new TranscriptChunk(
-            0, 0, words.Length - 1, words[0].StartSeconds, words[^1].EndSeconds, 0, words);
 
         var importJson = File.ReadAllText(Fixture($"{fixtureName}.expected-candidate-import.json"));
         var envelope = CandidateImportEnvelopeParser.Parse(importJson);
@@ -57,7 +55,7 @@ public sealed class EditorialSkillFixtureTests
             limits.GetProperty("minimumSpeechCoverageRatio").GetDouble(),
             MaximumCandidates: limits.GetProperty("maximumCandidates").GetInt32());
         var validation = new CandidateParserValidator().ParseAndValidate(
-            envelope.Reference.CandidateDocumentJson, snapshot, chunk, options);
+            envelope.Reference.CandidateDocumentJson, snapshot, new(0, words.Length - 1), options);
 
         Assert.True(validation.IsValid, Describe(validation.Errors));
         Assert.NotEmpty(validation.Candidates);

@@ -28,10 +28,9 @@ public sealed class WordTimingAndBoundaryTests
     public async Task Range_from_another_chunk_is_rejected()
     {
         var snapshot = await ReadCurrent();
-        var chunk = TranscriptSnapshotParserTests.Chunk(snapshot, 0, 8);
 
         var error = Assert.Throws<ArgumentException>(() =>
-            WordTimestampMapper.Map(snapshot, new(3, 14), chunk));
+            WordTimestampMapper.Map(snapshot, new(3, 14), new(0, 8)));
 
         Assert.Contains("janela", error.Message, StringComparison.OrdinalIgnoreCase);
     }

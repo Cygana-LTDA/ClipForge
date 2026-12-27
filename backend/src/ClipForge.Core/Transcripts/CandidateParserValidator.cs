@@ -90,7 +90,7 @@ public interface ICandidateParserValidator
     CandidateValidationResult ParseAndValidate(
         string response,
         TranscriptSnapshot snapshot,
-        TranscriptChunk chunk,
+        WordRange window,
         CandidateValidationOptions? options = null);
 }
 
@@ -108,12 +108,11 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
     public CandidateValidationResult ParseAndValidate(
         string response,
         TranscriptSnapshot snapshot,
-        TranscriptChunk chunk,
+        WordRange window,
         CandidateValidationOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(response);
         ArgumentNullException.ThrowIfNull(snapshot);
-        ArgumentNullException.ThrowIfNull(chunk);
         snapshot.EnsureWordAnalysisCompatible();
         options ??= new();
         ValidateOptions(options);
@@ -169,7 +168,7 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
             var index = 0;
             foreach (var element in candidatesElement.EnumerateArray())
             {
-                ValidateCandidate(element, index, snapshot, chunk, options, validated, errors);
+                ValidateCandidate(element, index, snapshot, window, options, validated, errors);
                 index++;
             }
 
@@ -185,7 +184,7 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
         JsonElement element,
         int sourceIndex,
         TranscriptSnapshot snapshot,
-        TranscriptChunk chunk,
+        WordRange window,
         CandidateValidationOptions options,
         List<ValidatedCandidate> validated,
         List<CandidateValidationError> errors)
@@ -225,14 +224,14 @@ public sealed class CandidateParserValidator : ICandidateParserValidator
             errors.Add(new("index_inverted", path, "endWordIndex deve ser maior ou igual a startWordIndex."));
             return;
         }
-        if (start < chunk.StartWordIndex || end > chunk.EndWordIndex)
+        if (start < window.StartWordIndex || end > window.EndWordIndex)
         {
             errors.Add(new("index_out_of_chunk", path, "O intervalo deve pertencer integralmente ao chunk informado."));
             return;
         }
 
         var wordRange = new WordRange(start, end);
-        var timeRange = WordTimestampMapper.Map(snapshot, wordRange, chunk);
+        var timeRange = WordTimestampMapper.Map(snapshot, wordRange, window);
         if (timeRange.DurationSeconds < options.MinimumDurationSeconds ||
             timeRange.DurationSeconds > options.MaximumDurationSeconds)
         {
