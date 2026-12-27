@@ -713,26 +713,22 @@ def test_nobody_asks_only_about_what_the_edition_never_calls_log():
 
 @pytest.mark.parametrize("blocks", [False, True])
 def test_a_filter_changed_in_the_code_makes_the_bases_again(tmp_path, monkeypatch, blocks):
-    """What draws the base and is not in the edit: whoever changes it would be served the picture of before."""
-    assert base_stage.code_filters() == base_stage.FILTERS_OF_ALWAYS       # changed a filter? take this line out, and leave the number as it is
+    """What draws the base and is not in the edit: whoever changes it would be served the picture of before. That none
+    changes by accident is in test_code_in_keys.py."""
     ed = ad(tmp_path, monkeypatch, {"preset": "neutral"})
     def key():
         return base_stage.base_receipt(ed, tmp_path, blocks).key
     before, seen_ = key(), []
-    # {function that writes a filter: (a piece of what it writes, another in its place)}
-    changes = {(plate_filters, "plate_join"): ("setsar=1", "setsar=1,format=yuv420p"), (plate_filters, "finish_filters"): ("5:5:0.4", "5:5:0.5"),
-               (plate_filters, "layered_graph"): ("format=yuv444[", "format=yuv420["), (layer_plan.LayerPlan, "chain"): ("format=yuva444p", "format=yuva420p"),
-               (layer_plan.LayerPlan, "contact_chain"): ("bicubic", "bilinear"), (layer_plan, "feather_mask"): ("255*", "250*"),
-               (scene_light, "chain"): ("neighbor", "bilinear"), (scene_move, "full_frame"): ("black@0", "white@0"),
-               (scene_move.LayerMove, "filter"): ("cubic", "linear"), (scene_mask, "merge_chain"): ("format=gray", "format=gray16le")}
-    for (owner, name), (old, new) in changes.items():
+    changes = [(plate_filters, "plate_join"), (plate_filters, "finish_filters"), (plate_filters, "layered_graph"), (layer_plan.LayerPlan, "chain"),
+               (layer_plan.LayerPlan, "contact_chain"), (layer_plan, "feather_mask"), (scene_light, "chain"), (scene_move, "full_frame"),
+               (scene_move.LayerMove, "filter"), (scene_mask, "merge_chain")]
+    for owner, name in changes:          # whatever each one writes today, with a piece more
         writes = getattr(owner, name)
 
         def other(*a, **more):
             text = writes(*a, **more)
-            changed = [f.replace(old, new) for f in text] if isinstance(text, list) else text and text.replace(old, new)
-            seen_.append(name) if changed != text else None
-            return changed
+            seen_.append(name) if text else None
+            return [*text, "<another>"] if isinstance(text, list) else text and f"{text}<another>"
         with monkeypatch.context() as m:
             m.setattr(owner, name, other)
             assert key() != before and seen_ and seen_[-1] == name, name
