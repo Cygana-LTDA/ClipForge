@@ -154,7 +154,8 @@ FORMAT_PARITY = {**FORMAT_USERS, "core": ["--filter", "FullyQualifiedName~FrameF
 # The test runner by part (scripts/testrunner): the test files that a change there runs, the ones of the part itself and of
 # every part, program or test that imports it, besides RUNNER_ALWAYS. None = the whole suite: every part uses `common`, and
 # the files of `execution` and of `suite_run` take longer one after the other (91 and 76 s) than the whole suite in parts (69 s,
-# 27/12/2026). So do those of half the pairs of parts, so a change in two of them is the whole suite too (plan_changed).
+# 27/12/2026). So do those of half the pairs of parts, so a change in two of them is the whole suite too (plan_changed). Not with
+# the memory taken: the parts go one at a time then, and the whole suite took 232 s against 143 s of the files of `suite_run`.
 # scripts/tests/test_testrunner_parts.py reads the imports and fails when one of them is not here. One step only, as in the
 # ad: a part two imports away is left to --full.
 RUNNER_PARTS: dict[str, list[str] | None] = {
