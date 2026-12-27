@@ -44,6 +44,7 @@ CAUSES = {TEST: "teste reprovou", SLOW: "passou, mas acima do limite de tempo", 
           NOTHING: "nenhum teste rodou", NO_RULE: "arquivo que nenhuma regra conhece", RUNNER: "erro do próprio rodador", UNKNOWN: "causa não identificada"}
 
 _TIMED_OUT = re.compile(r"TimeoutExpired|TimeoutError|TimeoutException|timed out|test timed out|execution timed out", re.I)
+_HUNG = re.compile(r"^Timeout \([\d:.]+\)!$", re.M)         # of pytest_suite_part.py, with the lines each thread was in
 _NO_MEMORY = re.compile(r"MemoryError|OutOfMemory|out of memory|std::bad_alloc|Cannot allocate memory", re.I)
 _BUILD = re.compile(r"\berror (?:CS|MSB|NETSDK|NU|TS)\d+\b.*")
 _NOT_LOADED = re.compile(r"SyntaxError.*|ERR_MODULE_NOT_FOUND.*|Cannot find module.*")
@@ -176,6 +177,9 @@ class Case:
             cause, named = SLOW, self.slow
         elif self.nothing:
             cause = NOTHING
+        elif hung := _HUNG.search(output):
+            test = re.search(r"\bin (test_\w+)", output[hung.end():])
+            cause, error = TIMEOUT, f"{test[1] if test else 'um teste'} não acabou no prazo, e a rodada foi encerrada"
         else:
             cause, error = UNKNOWN, last_line(output)
         found = {"cause": cause, "code": code}

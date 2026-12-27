@@ -44,7 +44,8 @@ def fake(monkeypatch):
             peaks.sample(Tree())
         peaks.commit_mib, peaks.cpu_seconds, peaks.total_processes = 900.0, 2.0, 3
         return 7
-    monkeypatch.setattr(tests, "process_info", lambda pid: ("python.exe", 512.0, 400.0))
+    from testrunner import process_tree            # measure_turn.runner() found its folder
+    monkeypatch.setattr(process_tree, "process_info", lambda pid: ("python.exe", 512.0, 400.0))
     monkeypatch.setattr(tests, "run_process", run_process)
     monkeypatch.setattr(machine_usage, "ProcessVram", Vram)
     monkeypatch.setattr(measure_turn, "BESIDE_EVERY_S", 0.0)

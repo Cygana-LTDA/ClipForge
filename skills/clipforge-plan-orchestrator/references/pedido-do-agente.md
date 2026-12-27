@@ -32,7 +32,7 @@ Copie no pedido, tirando o que não se aplica:
 - Não abra outros agentes.
 ```
 
-Quem mexe em `scheduler.py`, `jobqueue.py`, `run_tests.py` ou `suite_parts.py` recebe também: «edite uma cópia, confira nela e troque todos de uma vez; outras sessões estão usando esses arquivos».
+Quem mexe em `scheduler.py`, `jobqueue.py`, `run_tests.py`, `scripts/testrunner/` ou `suite_parts.py` recebe também: «edite uma cópia, confira nela e troque todos de uma vez; outras sessões estão usando esses arquivos».
 
 ## Agente que só pesquisa ou mede
 

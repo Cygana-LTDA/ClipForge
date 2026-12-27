@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **O rodador em partes (27/12/2026).** O pedido de quem mexe nos arquivos vivos cita também `scripts/testrunner/`, a pasta com as partes do `run_tests.py`.
+
 ## 0.2.1 — 26/12/2026
 
 - **O sinal não barra o primeiro agente pelo passado.** Sem ninguém escrevendo em outra pasta, as esperas e as falhas da última hora só avisam. No primeiro dia de uso, 7 de 84 rodadas já

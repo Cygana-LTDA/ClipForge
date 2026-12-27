@@ -26,7 +26,7 @@ def _fake(ran, codes=None):
 
 
 def test_each_suite_runs_alone_under_measure_and_the_table_is_written(tmp_path, monkeypatch):
-    monkeypatch.setattr(measure_suites.run_tests, "find_python", lambda: "py")
+    monkeypatch.setattr(measure_suites.common, "find_python", lambda: "py")
     ran: list[str] = []
     monkeypatch.setattr(measure_suites, "execute", _fake(ran, {"core": 1}))
     assert measure_suites.main(["scripts", "core", "--saida", str(tmp_path)]) == 1
@@ -40,7 +40,7 @@ def test_each_suite_runs_alone_under_measure_and_the_table_is_written(tmp_path, 
 
 
 def test_a_measured_suite_is_not_measured_again_unless_asked(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(measure_suites.run_tests, "find_python", lambda: "py")
+    monkeypatch.setattr(measure_suites.common, "find_python", lambda: "py")
     ran: list[str] = []
     monkeypatch.setattr(measure_suites, "execute", _fake(ran))
     assert measure_suites.main(["scripts", "--saida", str(tmp_path)]) == 0

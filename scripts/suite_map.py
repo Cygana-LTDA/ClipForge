@@ -1,7 +1,7 @@
 """The map of the tests: which suites there are, what each one runs and which of them a changed file calls. Data and the two
 functions that read it; scripts/run_tests.py runs them (docs/index.html#fila-recursos, «Suítes de teste»).
 
-A new folder gets a rule in CHANGE_RULES, or a place in NO_SUITE when nothing tests it: test_run_tests.py reads the files
+A new folder gets a rule in CHANGE_RULES, or a place in NO_SUITE when nothing tests it: test_suite_map.py reads the files
 from Git and fails while one has neither.
 """
 from __future__ import annotations
@@ -151,6 +151,40 @@ FORMAT_USERS = {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py
 FORMAT_PARITY = {**FORMAT_USERS, "core": ["--filter", "FullyQualifiedName~FrameFormat"],
                  "animation": ["tests/frame-formats.test.ts"], "frontend": ["tests/frameFormats.test.ts"]}
 
+# The test runner by part (scripts/testrunner): the test files that a change there runs, the ones of the part itself and of
+# every part, program or test that imports it, besides RUNNER_ALWAYS. None = the whole suite: every part uses `common`, and
+# the files of `execution` and of `suite_run` take longer one after the other (91 and 76 s) than the whole suite in parts (69 s,
+# 27/12/2026). So do those of half the pairs of parts, so a change in two of them is the whole suite too (plan_changed). Not with
+# the memory taken: the parts go one at a time then, and the whole suite took 232 s against 143 s of the files of `suite_run`.
+# scripts/tests/test_testrunner_parts.py reads the imports and fails when one of them is not here. One step only, as in the
+# ad: a part two imports away is left to --full.
+RUNNER_PARTS: dict[str, list[str] | None] = {
+    "common": None,
+    "process_tree": ["runner_execution", "suite_parts", "dev_server"],
+    "execution": None,
+    "changes": ["runner_changes", "runner_kept_results", "runner_rounds", "suite_map", "commit_checkout"],
+    "commands": ["runner_commands", "runner_outputs", "runner_rendering", "runner_reserves", "runner_rounds", "runner_suite_run",
+                 "runner_timing", "suite_map", "suite_parts"],
+    "rendering": ["runner_rendering", "runner_reporting", "runner_reserves", "runner_rounds", "runner_timing", "suite_map", "time_limit"],
+    "builds": ["runner_builds", "runner_outputs", "runner_reserves", "runner_rounds", "runner_suite_run", "runner_timing", "suite_parts"],
+    "timing": ["runner_timing", "runner_reserves", "runner_rounds", "runner_suite_run", "suite_parts"],
+    "lanes": ["runner_lanes", "runner_outputs", "runner_reserves", "runner_rounds", "deliveries", "full_alone"],
+    "reserves": ["runner_reserves", "runner_rendering", "runner_rooms", "runner_rounds", "runner_timing", "suite_parts"],
+    "rooms": ["runner_rooms", "runner_rounds", "suite_parts"],
+    "machine_turns": ["runner_machine_turns", "runner_rooms", "runner_rounds"],
+    "outputs": ["runner_outputs", "runner_rounds", "runner_suite_run"],
+    "kept_results": ["runner_kept_results", "runner_outputs", "runner_rounds", "deliveries", "run_log"],
+    "reporting": ["runner_reporting", "runner_rounds", "runner_suite_run"],
+    "new_tests": ["runner_rounds", "runner_suite_run", "run_log", "time_limit"],
+    "suite_run": None,
+    "copies": ["commit_checkout", "deliveries"],
+    "rounds": ["runner_rounds", "deliveries", "full_alone", "run_log"],
+}
+RUNNER_PART = re.compile(r"scripts/testrunner/\w+\.py$")
+# The entry program, which imports the parts, how they are divided, and the checker of the anchors that their comments cite.
+RUNNER_ALWAYS = ["test_run_tests.py", "test_testrunner_parts.py", "test_check_skills.py::test_repository_follows_the_standard"]
+RUNNER_TESTS = sorted({name for tests in RUNNER_PARTS.values() for name in tests or () if name.startswith("runner_")} | {"runner_common"})
+
 # (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).
 # Every matching rule applies.
 CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
@@ -254,11 +288,16 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # what the API copies beside its DLL (ClipForge.Api.csproj) and runs
     (r"(worker/reframing/detect|verticalad/scripts/comum/(face|adlib|capstyle))\.py$",
      {"api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
+    *((rf"scripts/testrunner/{part}\.py$", {"scripts": tests and [*(f"test_{name}.py" for name in tests), *RUNNER_ALWAYS]})
+      for part, tests in RUNNER_PARTS.items()),
+    *((rf"scripts/tests/test_{name}\.py$", {"scripts": [f"test_{name}.py", "test_map_reads.py"]}) for name in RUNNER_TESTS),
+    # scheduler.py --measure-turn runs its command as the tests run theirs
+    (r"scripts/testrunner/(common|execution|process_tree)\.py$", {"scheduler": ["test_measure_turn.py"]}),
     # the Skill checker reads these
-    (r"(skills/|canais/|scripts/|verticalad/|scheduler/|AGENTS\.md$|docs/index\.html$|pytest\.ini$|conftest\.py$)", {"scripts": None}),
+    (rf"(skills/|canais/|scripts/(?!testrunner/({'|'.join(RUNNER_PARTS)})\.py$|tests/test_({'|'.join(RUNNER_TESTS)})\.py$)|verticalad/|scheduler/|AGENTS\.md$|docs/index\.html$|pytest\.ini$|conftest\.py$)", {"scripts": None}),
 ]
 # What nothing tests, on purpose: texts for people, data and folders Git only keeps. Every other versioned file has a
-# rule above (test_run_tests.py reads the list from Git), so a new folder never passes in silence.
+# rule above (test_suite_map.py reads the list from Git), so a new folder never passes in silence.
 # the packages of the exchange are what the user exported from the screen: the tests of it have their own, in animation/fixtures
 NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
                       r"|(.*/)?\.gitignore|\.gitattributes|dotnet-tools\.json"
@@ -279,6 +318,8 @@ def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
                     wanted.setdefault(suite, []).append(args)
         if not matched:
             unmapped.append(path)
+    if len({name for name in files if RUNNER_PART.match(name.replace("\\", "/"))}) > 1:
+        wanted["scripts"].append(None)
     plan = {}
     for suite in SUITES:                        # the order of SUITES
         if suite not in wanted:

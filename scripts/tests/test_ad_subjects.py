@@ -8,11 +8,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
-import run_tests  # noqa: E402
 import suite_map  # noqa: E402
 
 AD = REPO / "verticalad"
-SUBJECTS = list(run_tests.AD_SUBJECTS)
+SUBJECTS = list(suite_map.AD_SUBJECTS)
 OWN_FILE = re.compile(r"(?:[\w-]+/)*([\w-]+)\.py")
 
 
@@ -45,7 +44,7 @@ def edges(root: Path = AD) -> set[tuple[str, str, str]]:
 
 def missing(found: set[tuple[str, str, str]]) -> list[str]:
     return sorted(f"{used}: falta {user} ({why})" for used, user, why in found
-                  if (runs := run_tests.AD_SUBJECTS[used]) is not None and user not in runs)
+                  if (runs := suite_map.AD_SUBJECTS[used]) is not None and user not in runs)
 
 
 def test_the_rule_knows_every_subject_that_imports_another():
@@ -68,7 +67,7 @@ def test_every_file_of_the_ad_has_a_subject_and_a_name_of_its_own():
     assert [p.name for p in (AD / "tests").glob("test_*.py")] == []            # outside a subject no rule would pick it
     files = [p for kind in ("scripts", "tests") for s in SUBJECTS for p in (AD / kind / s).glob("*.py")]
     assert len({p.stem for p in files}) == len(files)                          # they are imported by name
-    for s, runs in run_tests.AD_SUBJECTS.items():
+    for s, runs in suite_map.AD_SUBJECTS.items():
         assert runs is None or (runs[0] == s and set(runs) <= set(SUBJECTS))
     text = (AD / "scripts" / "adpaths.py").read_text(encoding="utf-8")
     assert all(f'"{s}"' in text for s in SUBJECTS)
@@ -124,6 +123,6 @@ def test_the_scene_tests_that_use_the_ad_are_in_the_rule():
     uses = re.compile(r"\b(adlink|adlib|capface)\b")
     found = {p.name for p in (REPO / "scene3d" / "tests").glob("test_*.py")
              if "e2e" not in p.name and uses.search(p.read_text(encoding="utf-8"))}
-    assert found <= set(run_tests.AD_USERS_SCENE3D)
+    assert found <= set(suite_map.AD_USERS_SCENE3D)
     named = set(re.findall(r"^    import (\w+) as m$", (REPO / "scene3d" / "person" / "adlink.py").read_text(encoding="utf-8"), re.M))
-    assert named and {modules("scripts")[m] for m in named} <= set(run_tests.AD_SUBJECTS_SCENE3D)
+    assert named and {modules("scripts")[m] for m in named} <= set(suite_map.AD_SUBJECTS_SCENE3D)
