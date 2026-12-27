@@ -162,7 +162,7 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
                 return item with { Status = Submitted, JobId = job.Id };
             }
 
-            var result = await imports.CreateAsync(item.Url, item.Quality!, item.AuthorizationType!, item.AuthorizationNotes, null, ct,
+            var result = await imports.CreateAsync(item.Url, item.Quality!, item.AuthorizationType!, item.AuthorizationNotes, ct,
                 item.StartSeconds, item.EndSeconds);
             return result.AlreadyImported
                 ? item with { Status = Existing, ProjectId = result.Job.ProjectId }

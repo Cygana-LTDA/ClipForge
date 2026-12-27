@@ -33,7 +33,7 @@ public static class DownloadEndpoints
                         Results.Accepted($"/api/jobs/{audioJob.Id}", JobDto.From(audioJob));
                 }
                 if (input.Format != DownloadFormats.Video) return Results.BadRequest(new { error = "Formato de download inválido." });
-                var result = await imports.CreateAsync(input.Url, input.Quality ?? "", input.AuthorizationType, input.AuthorizationNotes, null, ct,
+                var result = await imports.CreateAsync(input.Url, input.Quality ?? "", input.AuthorizationType, input.AuthorizationNotes, ct,
                     input.StartSeconds, input.EndSeconds);
                 return result.AlreadyImported
                     ? Results.Conflict(new { error = "Este vídeo já foi importado.", projectId = result.Job.ProjectId })

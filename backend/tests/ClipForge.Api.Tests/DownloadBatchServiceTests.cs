@@ -91,7 +91,7 @@ public sealed class DownloadBatchServiceTests
     {
         await using var fixture = await Fixture.CreateAsync();
         var youtube = fixture.Imports();
-        Task<DownloadImportResult> Create(double? start, double? end) => youtube.CreateAsync(YoutubeUrl, "best", "Licença aberta", null, null, default, start, end);
+        Task<DownloadImportResult> Create(double? start, double? end) => youtube.CreateAsync(YoutubeUrl, "best", "Licença aberta", null, default, start, end);
         var part = await Create(4, 9.5);
         Assert.Equal(part.Job.Id, (await Create(4, 9.5)).Job.Id);
         Assert.NotEqual(part.Job.Id, (await Create(10, 15)).Job.Id);
