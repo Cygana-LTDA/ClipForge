@@ -129,6 +129,10 @@ def png_format(path: Path) -> tuple[int, int]:
     return head[24], head[25]
 
 
+def rgba_command(src: Path, dst: Path) -> list[str]:
+    return ["ffmpeg", "-v", "error", "-y", "-i", str(src), "-pix_fmt", "rgba", str(dst)]
+
+
 def frame_to_rgba(src: Path, dst: Path) -> None:
     if png_format(src) == (8, 6):
         try:
@@ -136,7 +140,7 @@ def frame_to_rgba(src: Path, dst: Path) -> None:
         except OSError:
             shutil.copy2(src, dst)
     else:
-        media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-pix_fmt", "rgba", str(dst)])
+        media_tools.run(rgba_command(src, dst))
 
 
 def normalize_overlay_frames(ov: Path, dest: Path, workers: int = 8) -> Path:

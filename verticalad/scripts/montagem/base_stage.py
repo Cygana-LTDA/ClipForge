@@ -59,12 +59,13 @@ def colour_key(ed: adlib.Edit):
 # The digest of code_filters() when every base on disk was made. It is not a version: never write a new one here. Whoever changes a filter
 # leaves it as it is, the key of the base changes by itself and the old bases are made again. The one exception is code_filters() starting to
 # look at a filter that did not change: the digest is another, the pictures are the same, and the new digest is written here.
-FILTERS_OF_ALWAYS = "2517d6fffc8b4e2e4f49c0a65207fbe94943fe4bafaf8193c2d565dd2c6c67b7"
+FILTERS_OF_ALWAYS = "f7431778f1f1bcd1a2dccba1fd4df9ef26908c6d77b8b9fff7e5ddc7bc9551ef"
 
 
 def code_filters() -> str:
     """The filters of the base that are written in the code and that edit.json does not choose, as drawn for an invented take: the cut, the
-    sharpening, the zoom, the tone mapping, the redaction, the layers, the joining of the plates, in one pass or in blocks, and the compression of both."""
+    sharpening, the zoom, the tone mapping, the redaction, the layers, the change of speed,
+    the joining of the plates, in one pass or in blocks, and the compression of both."""
     key = {"at": 0, "box": [10, 20, 300, 400]}
     k = SimpleNamespace(frame=adlib.FRAME_DEFAULTS, zoom=1.1, video_freeze=True, redact=[{"mode": "blur", "keys": [key]}, {"mode": "fill", "keys": [key]}])
     colour = adcolor.Colour("<under>", "<look>", moving=True)
@@ -79,8 +80,10 @@ def code_filters() -> str:
     for end_frames in (0, 30):
         ed = SimpleNamespace(fps=30, intro_frames=15, lead=0.1, end_frames=end_frames, data={"grade": "neutral"})
         drawn.append(base_command(ed, plates, Path("<base>")))
-    drawn += [cached_blocks.block_command(*cached_blocks.block_graph(ed, seg, 30, plates[0]), 30, Path("<block>")) for seg in (0, "end")]
-    return code_digest([*drawn, plate_filters.PLATE_X264])
+    drawn += [*cached_blocks.drawn_blocks(), plate_filters.PLATE_X264]
+    drawn += [cached_blocks.join_line("<block>", 30, 30), cached_blocks.join_command(Path("<list>"), [], Path("<base>")),
+              speed_ramp.RAMP_PLATE_VERSION, *speed_ramp.drawn_ramp()]
+    return code_digest(drawn)
 
 
 def base_command(ed: adlib.Edit, parts: list[Path], out: Path) -> list[str]:

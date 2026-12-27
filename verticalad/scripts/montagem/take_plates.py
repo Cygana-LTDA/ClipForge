@@ -13,7 +13,7 @@ import plate_filters
 import scene_mask
 import scheduler
 import speed_ramp
-from build_cache import file_stamp, input_key, tool_stamp
+from build_cache import file_stamp, input_key, other_code, tool_stamp
 from layer_plan import layer_plans, normalized_size, wants_tonemap
 
 
@@ -169,7 +169,8 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
                     "-filter_complex", graph, "-map", "[v]", "-frames:v", str(k.frames + lf),
                     "-an", *plate_filters.PLATE_X264]
         # plates are cached by their exact FFmpeg arguments and source file (hooks reuse the body)
-        key_args = args + ([f"{speed_ramp.RAMP_PLATE_VERSION}:{speed_ramp.RAMP_FPS}", ramp] if ramp else [])
+        key_args = args + ([f"{speed_ramp.RAMP_PLATE_VERSION}:{speed_ramp.RAMP_FPS}", ramp,
+                             *other_code(speed_ramp.code_ramp(), speed_ramp.RAMP_OF_ALWAYS)] if ramp else [])
         if redact_vf and ramp:
             key_args += [f"redact:{redact_vf}"]
         if post_look:

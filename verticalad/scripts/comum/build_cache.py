@@ -39,6 +39,11 @@ def code_digest(drawn: list) -> str:
     return hashlib.sha256(json.dumps(drawn, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
+def other_code(now: str, always: str) -> list:
+    """The piece of a key that says the code draws another way. Nothing while it is the way of always, so the keys already made stand."""
+    return [] if now == always else [{"code": now}]
+
+
 def content_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 

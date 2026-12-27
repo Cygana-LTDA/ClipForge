@@ -14,13 +14,14 @@ import cached_blocks
 import media_tools
 import scheduler
 import ui_frames
-from build_cache import input_key, tool_stamp
+from build_cache import code_digest, input_key, other_code, tool_stamp
 
 # Delivery video encode. stems/video.mp4 is encoded once with these options; every delivered MP4
 # (with or without music) is a remux of it, so changing them changes every future delivery.
 X264_FINAL = ["-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p"]
 # the x264 options alone left primaries "unknown"; tag BT.709 in the bitstream instead
 BT709_BSF = "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1"
+TAGS = ["-bsf:v", BT709_BSF, "-movflags", "+faststart"]
 
 
 def compose_graph(glitch: str, color: str | None, head: str = "") -> str:
@@ -37,20 +38,46 @@ def compose_graph(glitch: str, color: str | None, head: str = "") -> str:
             f"[b][1]overlay=format=auto:eof_action=pass,{back}format=yuv420p[v]")
 
 
+def glitch_on(glitch: list) -> str:
+    return "+".join(f"between(t,{a},{b})" for a, b in glitch) or "0"
+
+
+def picture_command(base: Path, ov_dir: Path, fps: int, start_number: int, graph: str, out: Path, frames: int | None = None) -> list[str]:
+    """The encode of the final picture: whole, or the `frames` of one block."""
+    return ["ffmpeg", "-v", "error", "-y", "-i", str(base), "-framerate", str(fps), "-start_number", str(start_number), "-i", str(ov_dir / "o_%04d.png"),
+            "-filter_complex", graph, "-map", "[v]", *(["-frames:v", str(frames)] if frames else []), "-r", str(fps), *X264_FINAL, "-an", str(out)]
+
+
+def tag_command(src: Path, out: Path) -> list[str]:
+    return ["ffmpeg", "-v", "error", "-y", "-i", str(src), "-c", "copy", *TAGS, str(out)]
+
+
+# The digest of code_picture() when every final picture on disk was made. Like base_stage.FILTERS_OF_ALWAYS: whoever changes the graph or a command
+# leaves it as it is.
+PICTURE_OF_ALWAYS = "4932d811c8120255e509a672bf0bc8f7768a6a62f3b162c67c2b781c5088604c"
+
+
+def code_picture() -> str:
+    """How the code puts the interface over the base and encodes the final picture, whole and in blocks, as drawn for an invented ad."""
+    base, ov, out = Path("<base>"), Path("<ov>"), Path("<out>")
+    drawn = [ui_frames.rgba_command(Path("<frame>"), out), tag_command(base, out), cached_blocks.join_line("<block>", 30, 30),
+             cached_blocks.join_command(Path("<list>"), TAGS, out)]
+    for color in (None, "bt709"):
+        drawn += [picture_command(base, ov, 30, 0, compose_graph(glitch_on([[1.0, 1.5], [2.0, 2.5]]), color), out),
+                  picture_command(base, ov, 30, 5, compose_block_filter(0, 30, [3, 4, 9], color), out, 30)]
+    return code_digest(drawn)
+
+
 def encode_video(base: Path, ov_dir: Path, fps: int, glitch: list, out: Path, start_number: int = 0,
                  color: str | None = None) -> Path:
     """base plate + glitch windows + UI layer -> H.264 video WITHOUT audio, BT.709 tagged.
     `ov_dir` must hold a single-format sequence (see normalize_overlay_frames). `start_number` is
     the first o_NNNN.png (the range preview keeps the absolute frame numbers of the full video;
     `glitch` is then in seconds from that frame)."""
-    gl = "+".join(f"between(t,{a},{b})" for a, b in glitch) or "0"
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.stem + "_untagged.mp4")
-    media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(base), "-framerate", str(fps), "-start_number", str(start_number),
-                     "-i", str(ov_dir / "o_%04d.png"), "-filter_complex",
-                     compose_graph(gl, color),
-                     "-map", "[v]", "-r", str(fps), *X264_FINAL, "-an", str(tmp)])
-    media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-c", "copy", "-bsf:v", BT709_BSF, "-movflags", "+faststart", str(out)])
+    media_tools.run(picture_command(base, ov_dir, fps, start_number, compose_graph(glitch_on(glitch), color), tmp))
+    media_tools.run(tag_command(tmp, out))
     tmp.unlink()
     return out
 
@@ -107,6 +134,7 @@ def compose_blocks(ed: adlib.Edit, segments: list[dict], digests: list[str] | No
     blocks come back with key and file None."""
     glitched = glitch_frames(timing["glitch"], ed.fps, ed.total_frames)
     cap = max(1, cached_blocks.BLOCK_SECONDS * ed.fps)
+    code = other_code(code_picture(), PICTURE_OF_ALWAYS)
     plan = []
     for s in segments:
         parts = range(0, s["frames"], cap)
@@ -116,7 +144,7 @@ def compose_blocks(ed: adlib.Edit, segments: list[dict], digests: list[str] | No
             filt = compose_block_filter(lo, hi, [f - f0 for f in range(f0, f1) if f in glitched], adlib.overlay_color(ed))
             key = None
             if s["key"] is not None and digests is not None:
-                key = input_key("compose-block-v1", tool_stamp("ffmpeg"), ed.fps, X264_FINAL, filt, s["key"], digests[f0:f1])
+                key = input_key("compose-block-v1", tool_stamp("ffmpeg"), ed.fps, X264_FINAL, filt, s["key"], digests[f0:f1], *code)
             plan.append({"label": s["segment"] + (f".{j + 1}" if len(parts) > 1 else ""), "f0": f0, "f1": f1,
                          "base": Path(s["file"]) if s.get("file") else None, "filter": filt, "key": key,
                          "file": folder / f"video-{key}.mp4" if key else None})
@@ -148,16 +176,14 @@ def encode_blocks(ed: adlib.Edit, work: Path, plan: list[dict], out: Path) -> in
         try:
             _block_overlay(work / "ov", b["f0"], b["f1"], frames_dir)
             meta = cached_blocks.publish_block(b["file"], n, lambda tmp, b=b, n=n, frames_dir=frames_dir: media_tools.run(
-                ["ffmpeg", "-v", "error", "-y", "-i", str(b["base"]), "-framerate", str(ed.fps),
-                 "-start_number", str(b["f0"]), "-i", str(frames_dir / "o_%04d.png"), "-filter_complex", b["filter"],
-                 "-map", "[v]", "-frames:v", str(n), "-r", str(ed.fps), *X264_FINAL, "-an", str(tmp)]))
+                picture_command(b["base"], frames_dir, ed.fps, b["f0"], b["filter"], tmp, n)))
         finally:
             shutil.rmtree(frames_dir, ignore_errors=True)
         metas.append(meta)
         encoded.append(f"{b['label']} (quadros {b['f0']}-{b['f1'] - 1}, {time.perf_counter() - t0:.1f} s)")
         media_tools.log(f"compose: bloco {b['label']} recodificado (quadros {b['f0']}-{b['f1'] - 1}) em {time.perf_counter() - t0:.1f} s")
     t0 = time.perf_counter()
-    cached_blocks.join_blocks([b["file"] for b in plan], metas, ed.total_frames, out, ["-bsf:v", BT709_BSF, "-movflags", "+faststart"], ed.fps)
+    cached_blocks.join_blocks([b["file"] for b in plan], metas, ed.total_frames, out, TAGS, ed.fps)
     if not encoded:
         scheduler.note_reused()
     media_tools.log(f"compose: {len(plan)} blocos; reaproveitados {len(reused)}: {', '.join(reused) or 'nenhum'}; "

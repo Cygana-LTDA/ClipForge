@@ -1,4 +1,4 @@
-"""The sound and the base kept from another build notice when the code draws them another way, and only then: with the code of today every key
+"""The sound, the base and the final picture kept from another build notice when the code draws them another way, and only then: with the code of today every key
 is the one of the builds already made. The filters of the base are in test_ad_color.py."""
 import json
 import re
@@ -8,27 +8,39 @@ import numpy as np
 import pytest
 
 import ad_sound
+import adcolor
 import adlib
 import base_stage
 import cached_blocks
+import compose_stage
+import final_video
+import media_tools
 import plate_filters
 import sfx
 import sfxfile
 import speech
+import speed_ramp
+import take_plates
 import take_speech
+import ui_frames
+from build_cache import input_key
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
 TRACK = {"path": Path("trilha.wav"), "id": "trilha", "generated": False, "approved": True, "duration": 60.0, "bpm": 120.0, "dropAt": 20.0, "outroAt": 55.0}
-# {example: (key of the sound, key of the base, key of the base by blocks)}, made by the program of before the keys looked at the code. A number
-# here never changes, not even with a filter: another one means that every sound or every base on every machine is made again.
+# {example: the keys of all_keys()}, made by the program of before the keys looked at the code. A number
+# here never changes, not even with a filter: another one means that every sound, base or final picture on every machine is made again.
 KEYS = json.loads((Path(__file__).parents[1] / "fixtures" / "edit-v2" / "stage-keys.json").read_text(encoding="utf-8"))["keys"]
 
 
 def example(name: str, tmp_path: Path, monkeypatch) -> adlib.Edit:
     """An example with its words in place. The files it names are not here: each stamp is its name, and the track and the effects are invented."""
-    for module in (ad_sound, base_stage, take_speech):
-        monkeypatch.setattr(module, "file_stamp", lambda path: [Path(path).name])
+    for module in (ad_sound, base_stage, cached_blocks, compose_stage, final_video, take_speech):
         monkeypatch.setattr(module, "tool_stamp", lambda tool: [tool])
+        if hasattr(module, "file_stamp"):
+            monkeypatch.setattr(module, "file_stamp", lambda path: [Path(path).name])
+    monkeypatch.setattr(cached_blocks, "file_digest", lambda path: Path(path).name)
+    monkeypatch.setattr(take_plates, "check_v2_sources", lambda ed: {name: {"hdr": False} for name in ed.sources})
+    monkeypatch.setattr(media_tools, "is_hdr", lambda path: False)
     monkeypatch.setattr(ad_sound, "music_track", lambda ed, m: TRACK)
     monkeypatch.setattr(sfx, "expand", lambda ev, at, until: [(at, np.zeros(4))])
     monkeypatch.setattr(sfxfile, "samples", lambda ed, ev, at, until: np.zeros(4))
@@ -44,10 +56,34 @@ def sound_key(ed: adlib.Edit, tmp_path: Path) -> str:
     return ad_sound.audio_inputs(ed, tmp_path, tmp_path / "cache")[-1].key
 
 
+def block_keys(ed: adlib.Edit, tmp_path: Path) -> list[str]:
+    """Of the blocks of the base, and of the final picture made of them."""
+    base = [{"segment": str(seg), "start": start, "frames": n, "file": "bloco.mp4",
+             "key": cached_blocks.base_block(ed, seg, n, Path(f"v_{seg}.mp4") if isinstance(seg, int) else None)[2]}
+            for seg, start, n in cached_blocks.base_segments(ed) if n]
+    plan = final_video.compose_blocks(ed, base, ["quadro"] * ed.total_frames, {"glitch": [[1.0, 1.2]]}, tmp_path)
+    return [*(s["key"] for s in base), *(b["key"] for b in plan), compose_stage.compose_receipt(ed, tmp_path, {}, plan).key]
+
+
+def plate_key(ed: adlib.Edit, tmp_path: Path) -> str:
+    """Of the plates, by what take_plates.plate_paths puts in their keys. Not the ones that open the recording: layers and a clipforge.grade."""
+    jobs = [args for _, _, _, args, _ in take_plates.plate_jobs(ed, tmp_path, {i for i, k in enumerate(ed.takes) if not k.layers})] \
+        if not adcolor.is_document(ed.data.get("grade")) else []
+    return input_key(json.dumps(jobs, default=str).replace(json.dumps(str(tmp_path))[1:-1], "<pasta>"))
+
+
+def all_keys(ed: adlib.Edit, tmp_path: Path) -> list[str]:
+    return [sound_key(ed, tmp_path), *(base_stage.base_receipt(ed, tmp_path, blocks).key for blocks in (False, True)),
+            compose_stage.compose_receipt(ed, tmp_path, {"glitch": [[1.0, 1.2]]}, None).key, input_key(block_keys(ed, tmp_path)), plate_key(ed, tmp_path)]
+
+
 # {what is guarded: (module, the name in it, the digest of when everything on disk was made, the function that draws the code of today)}
 ALWAYS = {"the sound": (ad_sound, "SOUND_OF_ALWAYS", "9444d41bb909095cabdb790192ba8170ed3e42be3b88bc40843365a6c048d9a0", "code_sound"),
           "the sound of a recording": (take_speech, "WAV_OF_ALWAYS", "fe56157e830d808f049f58aafc33a1fdc75263bc366ace42dd68c93d3a44ae2b", "code_wav"),
-          "the base": (base_stage, "FILTERS_OF_ALWAYS", "2517d6fffc8b4e2e4f49c0a65207fbe94943fe4bafaf8193c2d565dd2c6c67b7", "code_filters")}
+          "the base": (base_stage, "FILTERS_OF_ALWAYS", "f7431778f1f1bcd1a2dccba1fd4df9ef26908c6d77b8b9fff7e5ddc7bc9551ef", "code_filters"),
+          "a block of the base": (cached_blocks, "BLOCK_OF_ALWAYS", "517abaa58a2155d34c9452129ba8a36273aeba0194e91db02af3c50de347885c", "code_block"),
+          "a change of speed": (speed_ramp, "RAMP_OF_ALWAYS", "9c0f11047645c28f2f9d17d00c2b94f88fabe8a12cd8a178a039843f8e214688", "code_ramp"),
+          "the final picture": (final_video, "PICTURE_OF_ALWAYS", "4932d811c8120255e509a672bf0bc8f7768a6a62f3b162c67c2b781c5088604c", "code_picture")}
 # What the code draws today. It is the digest of always until somebody changes a filter, and then that one is written here: {**..., "the sound": "<digest>"}.
 TODAY = {what: digest for what, (_, _, digest, _) in ALWAYS.items()}
 
@@ -74,7 +110,7 @@ def test_with_the_code_of_always_every_key_is_the_one_of_the_builds_already_made
     for module, _, digest, draws in ALWAYS.values():         # a filter changed on purpose changes every key: here it is what the edit asks that counts
         monkeypatch.setattr(module, draws, lambda digest=digest: digest)
     ed = example(name, tmp_path, monkeypatch)
-    assert [sound_key(ed, tmp_path), *(base_stage.base_receipt(ed, tmp_path, blocks).key for blocks in (False, True))] == KEYS[name], (
+    assert all_keys(ed, tmp_path) == KEYS[name], (
         "esta chave é a de um anúncio já feito com este edit.json: outra o refaz em cada máquina. Campo novo só entra na chave quando o edit o usa.")
 
 
@@ -160,3 +196,31 @@ def test_the_compression_and_the_joining_of_the_base_count_too(blocks, tmp_path,
             m.setattr(owner, name, other)
             assert key() != before, name
     assert key() == before
+
+
+# {what is changed: (module, name), what sees it: the base, the block of the base, the plate that changes speed, the final picture}
+PICTURE = {"the encode of a block": ((cached_blocks, "block_command"), "base block"), "the list of the joining": ((cached_blocks, "join_line"), "base picture"),
+           "the joining of the blocks": ((cached_blocks, "join_command"), "base picture"), "the frames in between": ((speed_ramp, "smooth_command"), "base plate"),
+           "the frames of the recording": ((speed_ramp, "native_command"), "base plate"), "the frames picked": ((speed_ramp, "picked_command"), "base plate"),
+           "the order of the frames": ((speed_ramp, "sequence_command"), "base plate"), "the graph of the interface": ((final_video, "compose_graph"), "picture"),
+           "the encode of the final picture": ((final_video, "picture_command"), "picture"), "its tags": ((final_video, "tag_command"), "picture"),
+           "the frames of the interface": ((ui_frames, "rgba_command"), "picture")}
+
+
+@pytest.mark.parametrize("what", PICTURE)
+def test_a_command_of_the_picture_changed_in_the_code_makes_only_what_it_draws_again(what, tmp_path, monkeypatch):
+    ed = example("edit-v2-picture-speed.json", tmp_path, monkeypatch)
+    timing = {"glitch": [[1.0, 1.2]]}
+    segment = [{"segment": "R1", "start": 0, "frames": ed.total_frames, "key": "k", "file": "bloco.mp4"}]
+
+    def keys():
+        plan = final_video.compose_blocks(ed, segment, ["quadro"] * ed.total_frames, timing, tmp_path)
+        return {"base": base_stage.base_receipt(ed, tmp_path, True).key, "block": cached_blocks.base_block(ed, 0, 30, Path("v.mp4"))[2],
+                "plate": plate_key(ed, tmp_path), "picture": compose_stage.compose_receipt(ed, tmp_path, timing, None).key,
+                "picture block": plan[0]["key"], "picture of blocks": compose_stage.compose_receipt(ed, tmp_path, timing, plan).key}
+    before, ((owner, name), sees) = keys(), PICTURE[what]
+    seen = {*sees.split(), *(("picture block", "picture of blocks") if "picture" in sees else ())}
+    with monkeypatch.context() as m:
+        m.setattr(owner, name, another(getattr(owner, name)))
+        assert {key for key, value in keys().items() if value != before[key]} == seen
+    assert keys() == before

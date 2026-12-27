@@ -25,7 +25,7 @@ import sfxfile
 import speech
 import take_speech
 import track_catalog
-from build_cache import StageReceipt, code_digest, file_stamp, input_key, tool_stamp
+from build_cache import StageReceipt, code_digest, file_stamp, input_key, other_code, tool_stamp
 from safe_write import write_text
 
 # Mix defaults shared by stage_audio and the stems manifest (music.py remixes with the same values).
@@ -174,7 +174,7 @@ def audio_inputs(ed: adlib.Edit, work: Path, cache: Path | None):
                         [[k.id, k.frames, take_speech.take_audio_key(k)] + ([k.audio] if k.audio != "voice" else []) for k in ed.takes],
                         mix, music_inputs, sfx_inputs,
                         # only when the code makes another sound: until then every key stays as it was
-                        *([{"code": code}] if (code := code_sound()) != SOUND_OF_ALWAYS else []))
+                        *other_code(code_sound(), SOUND_OF_ALWAYS))
         mix_outputs = [work / f for f in ("voice.wav", "music.wav", "sfx.wav", "mix.wav")]
         receipt = StageReceipt(work, "audio", key, [*audio_takes, *mix_outputs])
     return mix, m, track, evs, audio_takes, receipt

@@ -13,7 +13,7 @@ import adlib
 import media_cache
 import media_tools
 import speech
-from build_cache import code_digest, file_stamp, input_key, tool_stamp
+from build_cache import code_digest, file_stamp, input_key, other_code, tool_stamp
 
 
 def valid_cached_words(words) -> bool:
@@ -201,7 +201,7 @@ def code_wav() -> str:
 
 def take_pcm_paths(k: adlib.Take, sr: int, cache: Path) -> tuple[Path, Path]:
     """(shared entry, legacy per-folder entry) of a take's audio at `sr` Hz."""
-    other = [{"code": code}] if (code := code_wav()) != WAV_OF_ALWAYS else []
+    other = other_code(code_wav(), WAV_OF_ALWAYS)
     cid = media_cache.source_id(ad_files.take_source(k))
     start, duration = take_interval(k)
     shared = media_cache.entry("pcm", cid, input_key("take-pcm-v1", ad_files.SHARED_KEY, cid, start, duration, sr, tool_stamp("ffmpeg"), *other), ".wav")

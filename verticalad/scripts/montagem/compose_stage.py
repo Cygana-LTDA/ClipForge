@@ -14,20 +14,22 @@ import final_video
 import media_tools
 import scheduler
 import ui_frames
-from build_cache import StageReceipt, file_stamp, input_key, tool_stamp
+from build_cache import StageReceipt, file_stamp, input_key, other_code, tool_stamp
 
 
 def compose_receipt(ed: adlib.Edit, work: Path, timing: dict, plan: list[dict] | None) -> StageReceipt:
     """Receipt of stems/video.mp4. Block mode (`plan`): the key is the list of block keys, each one
     exactly what its frames depend on; single pass: base.mp4 and the UI PNGs by file stamp."""
+    code = other_code(final_video.code_picture(), final_video.PICTURE_OF_ALWAYS)
     if plan is not None:
         key = input_key("compose-blocks-v1", tool_stamp("ffmpeg"), ed.fps, ed.total_frames, final_video.BT709_BSF,
-                        [b["key"] for b in plan])
+                        [b["key"] for b in plan], *code)
     else:
         key = input_key("compose-v1", tool_stamp("ffmpeg"), ed.fps, ed.total_frames, timing["glitch"],
                         final_video.X264_FINAL, final_video.BT709_BSF, file_stamp(work / "base.mp4"),
                         [file_stamp(p) for p in sorted((work / "ov").glob("o_*.png"))],
-                        *filter(None, [adlib.overlay_color(ed)]))      # absent: the key of before the field
+                        *filter(None, [adlib.overlay_color(ed)]),      # absent: the key of before the field
+                        *code)
     return StageReceipt(work, "compose", key, [work / "stems" / "video.mp4"])
 
 

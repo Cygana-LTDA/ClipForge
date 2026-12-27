@@ -12,6 +12,7 @@ import adcolor
 import adlib
 import media_tools
 import plate_filters
+from build_cache import code_digest
 
 RAMP_FPS = 240   # motion-interpolated frames per second a slow-motion ramp picks from
 # Cache version of ramp plates (plate key). v1 plates were assembled with the concat demuxer
@@ -64,6 +65,51 @@ def _select_expr(indices: list[int]) -> str:
     return "+".join(terms)
 
 
+def times_command(cut: list[str]) -> list[str]:
+    """Only decodes: showinfo says the time of every frame."""
+    return ["ffmpeg", "-hide_banner", "-nostats", "-v", "info", *cut, "-vf", "showinfo", "-fps_mode", "passthrough", "-f", "null", "-"]
+
+
+def picked_filter(keep: list[int], vf: str, fps: int) -> str:
+    return adcolor.ready(f"select='{_select_expr(keep)}',{_without_fps(vf, fps)}")
+
+
+def picked_command(cut: list[str], script: Path, out: Path) -> list[str]:
+    return ["ffmpeg", "-v", "error", "-y", *cut, "-/filter:v", str(script), "-fps_mode", "passthrough", str(out)]
+
+
+def native_command(cut: list[str], vf: str, fps: int, out: Path) -> list[str]:
+    return ["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-y", *cut, "-vf", f"{_without_fps(vf, fps)},showinfo", "-fps_mode", "passthrough", str(out)]
+
+
+def smooth_command(cut: list[str], vf: str, out: Path) -> list[str]:
+    return ["ffmpeg", "-v", "error", "-y", *cut, "-vf", f"{vf},minterpolate=fps={RAMP_FPS}:mi_mode=mci:mc_mode=aobmc:vsbmc=1", str(out)]
+
+
+def sequence_command(seq: Path, fps: int, frames: int, post_vf: str, dst: Path) -> list[str]:
+    return ["ffmpeg", "-v", "error", "-y", "-framerate", str(fps), "-start_number", "0", "-i", str(seq / "s%05d.png"), "-frames:v", str(frames),
+            *(["-vf", f"format=yuv420p,{post_vf}"] if post_vf else []), "-an", *plate_filters.PLATE_X264, str(dst)]
+
+
+def drawn_ramp() -> list:
+    """The commands of a picture that changes speed, and which frames it picks, for an invented take."""
+    cut, vf, out = ["<cut>"], "<before>,fps=30,<after>", Path("<frames>")
+    picks = nearest_frames([0.0, 0.05, 0.1, 9.0], [0.0, 0.04, 0.06, 0.2])
+    return [times_command(cut), picked_filter([1, 2, 3, 7], vf, 30), picked_command(cut, Path("<script>"), out), native_command(cut, vf, 30, out),
+            smooth_command(cut, vf, out), *[sequence_command(Path("<seq>"), 30, 12, post, Path("<plate>")) for post in ("", "<post>")],
+            picks, [round(t, 6) for lo, hi, span in ((0.5, 3.0, 0.6), (3.0, 0.5, 0.9), (2.0, 2.0, 0.8)) for t in adlib.ramp_times(12, 30, span, lo, hi)]]
+
+
+# The digest of code_ramp() when every plate on disk was made. Like base_stage.FILTERS_OF_ALWAYS: whoever changes a command leaves it as it is.
+# RAMP_PLATE_VERSION is for what this does not see: how the picked frames are put in order.
+RAMP_OF_ALWAYS = "9c0f11047645c28f2f9d17d00c2b94f88fabe8a12cd8a178a039843f8e214688"
+
+
+def code_ramp() -> str:
+    """How the code changes the speed of a picture, which the key of the plate sees only as RAMP_FPS."""
+    return code_digest(drawn_ramp())
+
+
 def _sparse_native_frames(k: adlib.Take, vf: str, fps: int, times: list[float], cut: list[str],
                           tmp_dir: Path) -> tuple[list[Path], list[int]]:
     """(PNG per distinct picked frame, index into them per output frame) for a native ramp faster
@@ -73,8 +119,7 @@ def _sparse_native_frames(k: adlib.Take, vf: str, fps: int, times: list[float], 
     fps= keeps the timestamps), the picks are made on those times exactly as in the <= 4x path, and
     a second pass selects just those frames by number before the plate filter. Both passes cut the
     same span with the same options, so `n` of select counts the same frames showinfo listed."""
-    r = media_tools.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", *cut, "-vf", "showinfo",
-                         "-fps_mode", "passthrough", "-f", "null", "-"])
+    r = media_tools.run(times_command(cut))
     # (time, frame number) sorted by time; select's n is showinfo's n (decode output order)
     frames = sorted((float(m.group(2)), int(m.group(1))) for m in _SHOWINFO_PTS.finditer(r.stderr or ""))
     if not frames:
@@ -83,9 +128,8 @@ def _sparse_native_frames(k: adlib.Take, vf: str, fps: int, times: list[float], 
     keep = sorted(set(picks))
     # the select list can be thousands of characters: FFmpeg 7+ reads the option from a file (-/opt)
     script = tmp_dir / "select.txt"
-    script.write_text(adcolor.ready(f"select='{_select_expr(keep)}',{_without_fps(vf, fps)}"), encoding="utf-8")
-    media_tools.run(["ffmpeg", "-v", "error", "-y", *cut, "-/filter:v", str(script), "-fps_mode", "passthrough",
-                     str(tmp_dir / "f%05d.png")])
+    script.write_text(picked_filter(keep, vf, fps), encoding="utf-8")
+    media_tools.run(picked_command(cut, script, tmp_dir / "f%05d.png"))
     hi = sorted(tmp_dir.glob("f*.png"))
     if len(hi) != len(keep):
         raise RuntimeError(f"take {k.id}: ffmpeg wrote {len(hi)} ramp frames, {len(keep)} were selected")
@@ -116,18 +160,14 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
         elif native:
             # passthrough: one PNG per decoded frame, no fps= resampling; showinfo gives each
             # frame's time after the seek, so a variable-rate phone file is picked by time, not index
-            r = media_tools.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-y", *cut,
-                                 "-vf", f"{_without_fps(vf, ed.fps)},showinfo", "-fps_mode", "passthrough",
-                                 str(tmp_dir / "f%05d.png")])
+            r = media_tools.run(native_command(cut, vf, ed.fps, tmp_dir / "f%05d.png"))
             hi = sorted(tmp_dir.glob("f*.png"))
             pts = sorted(float(m.group(2)) for m in _SHOWINFO_PTS.finditer(r.stderr or ""))
             if hi and len(pts) != len(hi):
                 raise RuntimeError(f"take {k.id}: ffmpeg wrote {len(hi)} ramp frames but reported {len(pts)} times")
             picks = nearest_frames(times, pts)
         else:
-            media_tools.run(["ffmpeg", "-v", "error", "-y", *cut,
-                             "-vf", f"{vf},minterpolate=fps={RAMP_FPS}:mi_mode=mci:mc_mode=aobmc:vsbmc=1",
-                             str(tmp_dir / "f%05d.png")])
+            media_tools.run(smooth_command(cut, vf, tmp_dir / "f%05d.png"))
             hi = sorted(tmp_dir.glob("f*.png"))
             picks = [min(len(hi) - 1, round(t * RAMP_FPS)) for t in times]
         if not hi:
@@ -139,9 +179,6 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
         seq.mkdir()
         for n, i in enumerate(picks):
             ad_files.link_or_copy(hi[i], seq / f"s{n:05d}.png")
-        media_tools.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(ed.fps), "-start_number", "0",
-                         "-i", str(seq / "s%05d.png"), "-frames:v", str(frames),
-                         *(["-vf", f"format=yuv420p,{post_vf}"] if post_vf else []), "-an",
-                         *plate_filters.PLATE_X264, str(dst)])
+        media_tools.run(sequence_command(seq, ed.fps, frames, post_vf, dst))
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

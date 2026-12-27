@@ -138,11 +138,11 @@ AD_BUILD_FILES: dict[str, list[str]] = {name: [f"test_{test}.py" for test in (*A
                  "determinism", "music", "music_anchor", "music_anchor_cases", "music_stems", "overlay_color", "overlay_folder", "qc",
                  "review_stems_music", "review_video", "voice_sync"),
     "build_stages": AD_IN_PROCESS_BUILDS,
-    "compose_stage": (*AD_IN_PROCESS_BUILDS, "overlay_color", "overlay_folder"),
-    "final_video": ("ad_color", "overlay_browser", "overlay_color", "quick_media"),
+    "compose_stage": (*AD_IN_PROCESS_BUILDS, "code_in_keys", "overlay_color", "overlay_folder"),
+    "final_video": ("ad_color", "code_in_keys", "overlay_browser", "overlay_color", "quick_media"),
     "scene3d_source": (*AD_IN_PROCESS_BUILDS, "scene3d_mattes"),
     "site_source": (*AD_IN_PROCESS_BUILDS, "scene3d_mattes", "site_source"),
-    "ui_frames": (*AD_IN_PROCESS_BUILDS, "ad_color", "overlay_browser", "overlay_color", "overlay_folder", "quick_media"),
+    "ui_frames": (*AD_IN_PROCESS_BUILDS, "ad_color", "code_in_keys", "overlay_browser", "overlay_color", "overlay_folder", "quick_media"),
 }.items()}
 AD_BUILD_FILE = re.compile(rf"verticalad/scripts/montagem/({'|'.join(AD_BUILD_FILES)})\.py$")
 # {(file, script that imports it): the only functions there that use it}. The tests of the script that name none of them are not
