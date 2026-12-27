@@ -291,9 +291,10 @@ aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as 
     (`picture.speed`, `overlay` e `brand`; `cases-edit.json`, `VerticalAdEditContract.cs`, `adlib.py`; item 1)
 240. **Programa que monta o anúncio: o que sobrou da divisão.** Ele já está em arquivos por assunto (`docs/index.html#anuncio-arquivos`).
     - Mudar um filtro da pessoa recortada refaz também a base de anúncio que não tem pessoa recortada. Só custa tempo.
-    - Ao contrário, mudar a compressão do vídeo ou a emenda dos trechos no código não refaz a base guardada, que sairia com o jeito antigo. Quem
-      mudar precisa trocar a chave à mão. (`FILTERS_OF_ALWAYS` não vê o x264 nem o grafo do concat; `base_stage.py`, `plate_filters.py`)
-    - Mudar o filtro que limpa a voz também não refaz o som guardado. (`ad_sound.py`, `take_speech.py`)
+    - A ordem em que a mudança de velocidade junta os quadros ainda depende de uma versão trocada à mão. O resto do som e da imagem já
+      percebe sozinho quando o código muda. (`RAMP_PLATE_VERSION`, `speed_ramp.py`)
+    - Quatro gravações de arquivo parecidas com a gravação segura continuam à parte. (`ad_delivery.py`, `music.py`, `ingest.py`, `site_source.py`)
+    - Duas sobras sem uso: `HOTWORDS_DEFAULT` e `word_levels`. (`comum/speech.py`)
     - Mexer no som chama 289 testes em vez de 1.595, mas eles ainda montam anúncios completos e levam quase o mesmo tempo. (`AD_BUILD_FILES`)
     - O guia do pedido está no limite de tamanho: antes de acrescentar algo, é preciso tirar ou mudar de arquivo. (`edit-json.md`, 8.000 tokens)
 242. **Pastas da tela: o que sobrou.** Os arquivos já estão em pastas por assunto (`docs/index.html#tela-pastas`).
@@ -414,6 +415,9 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
 119. **Estalo de 1 ms em vídeo da Edição sem música: corrigir muda o som de hoje.** O codificador AAC do FFmpeg pode criar um pico
     curto acima do teto. Com música já está corrigido (`-aac_pns 0`). Sem música, usar a mesma opção muda o arquivo de som de todo
     vídeo novo; na fala da prova o estalo não apareceu. Medir em vídeos reais e perguntar ao usuário antes de mudar.
+244. **Gravar numa pasta sem permissão pode girar sem fim, fora do anúncio.** No Windows, o Python tenta outro nome sem parar em vez de dar o
+    erro. No anúncio já foi corrigido (`verticalad/scripts/comum/safe_write.py`). Falta na fila (`scheduler/jobqueue.py`, em dois lugares) e na
+    biblioteca de vozes (`worker/narration/voicebase/manifest.py`). Só acontece se a pasta perder a permissão de gravar.
 
 ### Estúdio em pixel art
 
