@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import changes, common  # noqa: E402
+from testrunner import changes, common, execution  # noqa: E402
 import job_memory  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import scheduler  # noqa: E402
@@ -440,7 +440,7 @@ def test_who_waits_for_the_machine_leaves_the_quick_lane_with_another_already_ou
             yield ticket
 
     job = scheduler.Job(jq.parse_ticket(Path(f"{time.time_ns():020d}-{os.getpid()}-long-{time.time_ns():020d}-0.ticket")),
-                                  {"state": "waiting", "waitReason": "RAM: faltam 0,5 GB"})
+                        {"state": "waiting", "waitReason": "RAM: faltam 0,5 GB"})
     monkeypatch.setattr(scheduler, "live_jobs", lambda *_: [job])
     with run("primeira"), run("segunda"), run("terceira") as third:
         assert (queue / third).is_file()                                # nobody behind it: it keeps the lane
@@ -578,8 +578,8 @@ def test_the_children_run_below_normal_priority(tmp_path):
         k.GetPriorityClass.argtypes = [ctypes.c_void_p]
         open(sys.argv[1], "w").write(str(k.GetPriorityClass(k.GetCurrentProcess())))
     """)
-    assert run_tests.run_process([sys.executable, str(code), str(out)], tmp_path, common.child_env(),
-                                 0, run_tests.Peaks()) == 0
+    assert execution.run_process([sys.executable, str(code), str(out)], tmp_path, common.child_env(),
+                                 0, execution.Peaks()) == 0
     assert int(out.read_text()) == subprocess.BELOW_NORMAL_PRIORITY_CLASS
 
 
@@ -587,8 +587,8 @@ def test_the_children_run_below_normal_priority(tmp_path):
 def test_what_a_step_leaves_behind_is_killed(tmp_path, capsys):
     pids = tmp_path / "pids"
     cmd = [sys.executable, str(script(tmp_path, "spawn.py", SPAWNER)), str(pids), "0"]
-    peaks = run_tests.Peaks()
-    assert run_tests.run_process(cmd, tmp_path, common.child_env(), 0, peaks) == 0
+    peaks = execution.Peaks()
+    assert execution.run_process(cmd, tmp_path, common.child_env(), 0, peaks) == 0
     child, grandchild = pids_from(pids)
     wait_for(lambda: not alive(grandchild), "o neto morrer")
     assert "deixou para trás" in capsys.readouterr().out
@@ -600,13 +600,13 @@ RUNNER = """
     sys.path.insert(0, sys.argv[1])
     import signal
     import run_tests
-    from testrunner import common
+    from testrunner import common, execution
     from pathlib import Path
     if hasattr(signal, "SIGBREAK"):
         signal.signal(signal.SIGBREAK, signal.default_int_handler)
     try:
-        run_tests.run_process([sys.executable, sys.argv[2], sys.argv[3], "120"], Path(sys.argv[4]),
-                              common.child_env(), 0, run_tests.Peaks())
+        execution.run_process([sys.executable, sys.argv[2], sys.argv[3], "120"], Path(sys.argv[4]),
+                              common.child_env(), 0, execution.Peaks())
     except KeyboardInterrupt:
         sys.exit(130)
 """
@@ -644,8 +644,8 @@ def test_the_ram_ceiling_refuses_the_allocation_and_says_so(tmp_path, capsys):
         except MemoryError:
             raise SystemExit(3)
     """)
-    peaks = run_tests.Peaks()
-    assert run_tests.run_process([sys.executable, str(code)], tmp_path, common.child_env(), 300, peaks) == 3
+    peaks = execution.Peaks()
+    assert execution.run_process([sys.executable, str(code)], tmp_path, common.child_env(), 300, peaks) == 3
     assert "teto de RAM de 300 MiB" in capsys.readouterr().out
     assert peaks.commit_mib <= 300
 
@@ -868,7 +868,7 @@ def test_a_filter_that_finds_nothing_is_not_an_ok(monkeypatch, capfd):
         return 0
 
     monkeypatch.setattr(run_tests, "compiles", lambda *a: False)            # no build ahead of the queue
-    monkeypatch.setattr(run_tests, "run_process", run_process)
+    monkeypatch.setattr(execution, "run_process", run_process)
     ask = ["core", "api", "--no-reuse", "--", "--filter", "FullyQualifiedName~X"]
     assert run_tests.main(ask) == common.NO_TEST_FOUND
     assert "nenhum teste rodou" in capfd.readouterr().out
@@ -948,7 +948,7 @@ def test_a_focused_run_where_nothing_ran_is_not_an_ok_nor_reused(sample, monkeyp
         Path(env[suite_parts.RECORD_ENV]).write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
         return 0
 
-    monkeypatch.setattr(run_tests, "run_process", run_process)
+    monkeypatch.setattr(execution, "run_process", run_process)
     assert run_tests.main(["amostra", "--", "-q"]) == code
     out = capfd.readouterr().out
     assert ("NADA RODOU" in out and "NENHUM teste rodou" in out) == bool(code)
@@ -1321,7 +1321,7 @@ def test_a_focused_run_of_a_suite_in_parts_never_declares_the_parts_together(no_
 
 def test_the_golden_frames_run_several_suites_at_a_time_and_a_focused_run_does_not(monkeypatch):
     ran = []
-    monkeypatch.setattr(run_tests, "run_process", lambda cmd, *args, **kwargs: ran.append(cmd[1:]) or 0)
+    monkeypatch.setattr(execution, "run_process", lambda cmd, *args, **kwargs: ran.append(cmd[1:]) or 0)
     run_tests.run_suite("animation-golden", [], None, 0, {}, None, at_once=3)
     run_tests.run_suite("animation-golden", ["--suite", "story"], None, 0, {}, None, at_once=3)
     assert ran == [["tests/golden/run.ts", "--jobs", "3"], ["tests/golden/tilted-text.ts"], ["tests/golden/run.ts", "--suite", "story"]]
@@ -1405,14 +1405,14 @@ def test_one_part_does_not_teach_the_size_of_three(three_parts, monkeypatch):
 
 def test_a_run_that_changed_its_slots_only_teaches_that_more_is_needed(three_parts):
     def ran(settled, code=0, **slots):
-        peaks = run_tests.Peaks(private_mib=9000, slots_mib={int(n[1:]): mib for n, mib in slots.items()}, settled=settled)
+        peaks = execution.Peaks(private_mib=9000, slots_mib={int(n[1:]): mib for n, mib in slots.items()}, settled=settled)
         run_tests.keep_seconds("scripts", [], False, 30, code, 5000, 9000, slots=peaks.by_slots(1))
         return [three_parts(n) for n in (1, 2, 3)]
     assert ran(1, s1=400, s2=500, s3=600) == [1000, 2000, 3000]     # the third opened near the end: it says nothing of three
     assert ran(1, s1=300, s2=2400) == [1000, 2640, 3000]            # but this much was needed
     assert ran(3, 1, s3=600) == [1000, 2640, 3000]                  # it failed
     assert ran(3, s1=100, s2=200, s3=1500) == [1000, 2640, 1650]    # seconds after the start, before any part ended
-    assert run_tests.Peaks(private_mib=70).by_slots(2) == {2: (70, True)}       # one program that divides itself
+    assert execution.Peaks(private_mib=70).by_slots(2) == {2: (70, True)}       # one program that divides itself
 
 
 def test_the_largest_of_the_last_five_and_a_failure_never_lowers_it(three_parts):
@@ -1460,7 +1460,7 @@ def test_a_run_says_when_it_took_more_than_it_declared_and_an_interrupted_one_st
             if code is None:
                 raise KeyboardInterrupt
             return code
-        monkeypatch.setattr(run_tests, "run_process", run_process)
+        monkeypatch.setattr(execution, "run_process", run_process)
         run_tests.main(["amostra", "--no-reuse"])
         return capsys.readouterr().out
     row = scheduler.load_table()[common.MACHINE_KIND]["ramMiB"]
@@ -1514,7 +1514,7 @@ def test_a_golden_that_fails_does_not_hide_the_next_program_but_a_failed_build_s
         ran.append(cmd[2] if cmd[1] == "run" else cmd[1])
         return codes.get(ran[-1], 0)
 
-    monkeypatch.setattr(run_tests, "run_process", run_process)
+    monkeypatch.setattr(execution, "run_process", run_process)
     run = lambda suite: run_tests.run_suite(suite, [], None, 0, {}, None)
     codes["tests/golden/run.ts"] = 1
     assert run("animation-golden") == 1 and ran == ["tests/golden/run.ts", "tests/golden/tilted-text.ts"]
@@ -1920,7 +1920,7 @@ def compiler(monkeypatch):
     """The commands of the builds, with nothing compiled yet and a compiler that only answers `code`."""
     ran = SimpleNamespace(code=0, commands=[], stale={"api", "core"})
     monkeypatch.setattr(run_tests, "compiles", lambda suite, lane, *a: suite in ran.stale)
-    monkeypatch.setattr(run_tests, "run_process", lambda cmd, *a, **k: ran.commands.append(cmd) or ran.code)
+    monkeypatch.setattr(execution, "run_process", lambda cmd, *a, **k: ran.commands.append(cmd) or ran.code)
     return ran
 
 

@@ -16,7 +16,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import common, process_tree  # noqa: E402
+from testrunner import common, execution, process_tree  # noqa: E402
 import scheduler  # noqa: E402
 import suite_map  # noqa: E402
 import suite_parts  # noqa: E402
@@ -155,8 +155,8 @@ def test_the_suite_is_divided_the_same_whatever_fits_at_the_start(suite, monkeyp
         opened.append((len([part for part in parts if not part.quiet]), together, ram_mib))
         return real(name, parts, together, cwd, ram_mib, peaks)
 
-    real = run_tests.run_parts
-    monkeypatch.setattr(run_tests, "run_parts", run_parts)
+    real = execution.run_parts
+    monkeypatch.setattr(execution, "run_parts", run_parts)
     assert suite(at_once=at_once) == 0
     assert opened == [(3, at_once, 1024)]
 
@@ -179,8 +179,8 @@ def test_the_dotnet_suite_too(tmp_path, monkeypatch, at_once):
         opened.append((len(parts), together, sum("--filter" in part.cmd for part in parts)))
         return {part.name: 1 for part in parts}
 
-    monkeypatch.setattr(run_tests, "run_process", run_process)
-    monkeypatch.setattr(run_tests, "run_parts", run_parts)
+    monkeypatch.setattr(execution, "run_process", run_process)
+    monkeypatch.setattr(execution, "run_parts", run_parts)
     monkeypatch.setattr(run_tests, "before_the_build", lambda *_: None)
     assert run_tests.run_suite("api", [], None, 0, {}, None, root=tmp_path, at_once=at_once) == 1
     pieces = suite_map.SPLITS["api"].parts * run_tests.PIECES_PER_SLOT["dotnet"]
@@ -188,7 +188,7 @@ def test_the_dotnet_suite_too(tmp_path, monkeypatch, at_once):
 
 
 def test_a_focused_run_opens_no_parts(suite, monkeypatch):
-    monkeypatch.setattr(run_tests, "run_parts", lambda *a, **k: pytest.fail("abriu partes"))
+    monkeypatch.setattr(execution, "run_parts", lambda *a, **k: pytest.fail("abriu partes"))
     assert suite(args=["testes/test_a.py::test_test_a"]) == 0
 
 
@@ -217,13 +217,13 @@ def test_never_more_parts_together_than_what_fits_even_after_the_listing_ends(tm
         close = lambda self: live.remove(self.name)
         peak_commit_mib = lambda self: 0.0
 
-    monkeypatch.setattr(run_tests, "time", clock)
+    monkeypatch.setattr(execution, "time", clock)
     monkeypatch.setattr(process_tree, "ProcessTree", Tree)
-    monkeypatch.setattr(run_tests, "end_tree", lambda *_: None)
-    monkeypatch.setattr(run_tests.Peaks, "sample", lambda *_: 0.0)
+    monkeypatch.setattr(execution, "end_tree", lambda *_: None)
+    monkeypatch.setattr(execution.Peaks, "sample", lambda *_: 0.0)
     takes = {"lista": 1, "p0": 3, "p1": 3, "p2": 3}                     # the listing ends in the middle of the first part
-    parts = [run_tests.Part(name, [name, seconds], tmp_path / name, {}, quiet=name == "lista") for name, seconds in takes.items()]
-    assert run_tests.run_parts("amostra", parts, 1, tmp_path, 0, run_tests.Peaks()) == dict.fromkeys(takes, 0)
+    parts = [execution.Part(name, [name, seconds], tmp_path / name, {}, quiet=name == "lista") for name, seconds in takes.items()]
+    assert execution.run_parts("amostra", parts, 1, tmp_path, 0, execution.Peaks()) == dict.fromkeys(takes, 0)
     assert together == [["lista"], ["lista", "p0"], ["p1"], ["p2"]]
 
 
@@ -283,15 +283,15 @@ def slots(monkeypatch, tmp_path):
     def run(cpu=lambda t: 20, ram=lambda t: FREE, takes=20):
         usage = lambda: scheduler.Usage(cpu_percent=cpu(clock.now), ram_used_mib=ram(clock.now), ram_total_mib=15500)
         run.opened, run.killed, run.takes = [], [], takes
-        parts = [run_tests.Part(f"p{n}", [], tmp_path / f"{n}.log", {}) for n in range(6)]
-        run.peaks = run_tests.Peaks()
-        codes = run_tests.run_parts("amostra", parts, run_tests.MachineRoom("amostra", "minha", usage=usage, clock=clock.monotonic),
+        parts = [execution.Part(f"p{n}", [], tmp_path / f"{n}.log", {}) for n in range(6)]
+        run.peaks = execution.Peaks()
+        codes = execution.run_parts("amostra", parts, run_tests.MachineRoom("amostra", "minha", usage=usage, clock=clock.monotonic),
                                     tmp_path, 0, run.peaks)
         assert codes == {f"p{n}": 0 for n in range(6)} and not run.killed
         run.seconds = clock.now
         return run.opened
 
-    monkeypatch.setattr(run_tests, "time", clock)
+    monkeypatch.setattr(execution, "time", clock)
     monkeypatch.setattr(process_tree, "ProcessTree", Tree)
     monkeypatch.setattr(scheduler, "redeclare", lambda ticket, need, *_: declared.append(need.ram_mib))
     return run
@@ -371,9 +371,9 @@ def test_a_program_that_divides_itself_is_decided_by_the_memory_alone(slots):
 
 
 def test_a_part_that_does_not_start_fails_and_the_others_go_on(tmp_path, capfd):
-    ok = run_tests.Part("parte 2 de 2", [sys.executable, "-c", "print('rodei')"], tmp_path / "2.log", common.child_env())
-    lost = run_tests.Part("parte 1 de 2", [str(tmp_path / "nada.exe")], tmp_path / "1.log", common.child_env())
-    assert run_tests.run_parts("amostra", [lost, ok], 1, tmp_path, 0, run_tests.Peaks()) == {"parte 1 de 2": 1, "parte 2 de 2": 0}
+    ok = execution.Part("parte 2 de 2", [sys.executable, "-c", "print('rodei')"], tmp_path / "2.log", common.child_env())
+    lost = execution.Part("parte 1 de 2", [str(tmp_path / "nada.exe")], tmp_path / "1.log", common.child_env())
+    assert execution.run_parts("amostra", [lost, ok], 1, tmp_path, 0, execution.Peaks()) == {"parte 1 de 2": 1, "parte 2 de 2": 0}
     out = capfd.readouterr().out
     assert "parte 1 de 2: NÃO COMEÇOU" in out and "rodei" in out
 
@@ -383,14 +383,14 @@ RUNNER = """
     from pathlib import Path
     sys.path.insert(0, sys.argv[1])
     import run_tests
-    from testrunner import common
+    from testrunner import common, execution
     if hasattr(signal, "SIGBREAK"):
         signal.signal(signal.SIGBREAK, signal.default_int_handler)
     here = Path(sys.argv[3])
-    parts = [run_tests.Part(f"parte {n}", [sys.executable, sys.argv[2], str(here / f"pids{n}"), "120"], here / f"{n}.log",
+    parts = [execution.Part(f"parte {n}", [sys.executable, sys.argv[2], str(here / f"pids{n}"), "120"], here / f"{n}.log",
                             common.child_env()) for n in (1, 2)]
     try:
-        run_tests.run_parts("amostra", parts, 2, here, 0, run_tests.Peaks())
+        execution.run_parts("amostra", parts, 2, here, 0, execution.Peaks())
     except KeyboardInterrupt:
         sys.exit(130)
 """

@@ -5,9 +5,9 @@ work. This one waits its turn like any job and counts only the command's own pro
 beside it. The two are not the same measure: beside others the command shares the CPU, so it takes longer and uses
 a smaller share of the machine. The result says who ran beside it; for a clean number, use `--measure`.
 
-The tree is the runner's (scripts/run_tests.py, ProcessTree and Peaks: a Windows Job Object, so a child that ended
-between two samples still counts). It runs below the normal priority, as the tests and the long renders do. That
-module is imported only here and only when measuring: the queue itself depends on nothing outside this folder.
+The tree is the test runner's (scripts/testrunner/execution.py, run_process and Peaks: a Windows Job Object, so a child
+that ended between two samples still counts). It runs below the normal priority, as the tests and the long renders do.
+That module is imported only here and only when measuring: the queue itself depends on nothing outside this folder.
 """
 from __future__ import annotations
 
@@ -30,12 +30,12 @@ BESIDE_EVERY_S = 1.0                     # the queue folder is read from disk: n
 
 
 def runner():
-    """scripts/run_tests.py, for its process tree."""
+    """scripts/testrunner/execution.py, for its process tree."""
     folder = str(Path(__file__).resolve().parents[1] / "scripts")
     if folder not in sys.path:
         sys.path.append(folder)
-    import run_tests
-    return run_tests
+    from testrunner import execution
+    return execution
 
 
 def beside(directory: Path, mine: str, pids) -> list[str]:

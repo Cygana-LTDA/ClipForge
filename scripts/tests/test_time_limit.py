@@ -13,7 +13,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import common  # noqa: E402
+from testrunner import common, execution  # noqa: E402
 import changed_tests  # noqa: E402
 import suite_map  # noqa: E402
 import time_limit  # noqa: E402
@@ -163,7 +163,7 @@ def test_the_second_dotnet_measurement_leaves_out_the_cold_start_and_nothing_els
 @pytest.mark.parametrize("code", [0, 1])
 def test_a_dotnet_program_that_fails_without_naming_a_test_blames_the_ones_it_ran(tmp_path, monkeypatch, code):
     own_root(tmp_path)
-    monkeypatch.setattr(run_tests, "run_process", lambda cmd, cwd, env, *_: code if env[time_limit.TWICE_ENV] == "1" else 9)
+    monkeypatch.setattr(execution, "run_process", lambda cmd, cwd, env, *_: code if env[time_limit.TWICE_ENV] == "1" else 9)
     monkeypatch.setattr(time_limit, "read_trx", lambda _, twice: [Timed("N.C", "M", {"": 0.1})])
     (test,) = run_tests.time_alone(suite_map.Step("dotnet", "a.csproj"), [], [Timed("N.C", "M")], None, 0, {}, tmp_path, "geral")
     assert test.failed == bool(code)
@@ -188,7 +188,7 @@ def sample(tmp_path, monkeypatch):
         monkeypatch.setitem(suite_map.SUITES, "amostra", (suite_map.Step(kind, "t" if kind == "pytest" else f"t/{file}"),))
         if parts:
             monkeypatch.setitem(suite_map.SPLITS, "amostra", suite_map.Split(parts, 100, 5, ceiling_mib=1024))
-        run.peaks = run_tests.Peaks()
+        run.peaks = execution.Peaks()
         return run_tests.run_suite("amostra", [], sys.executable, 0, common.child_env(sys.executable), None, root=tmp_path,
                                    peaks=run.peaks, touched=list(touched), at_once=parts or 1)
     return run
@@ -231,7 +231,7 @@ def test_a_run_stopped_in_the_middle_leaves_no_folder(sample, tmp_path, monkeypa
         raise KeyboardInterrupt
     (place := tmp_path / "temp").mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(place))
-    monkeypatch.setattr(run_tests, "run_process", stopped)
+    monkeypatch.setattr(execution, "run_process", stopped)
     with pytest.raises(KeyboardInterrupt) as error:
         sample("pytest", "test_a.py", SLOW)
     error.value.__traceback__ = None            # what still held the run
@@ -259,7 +259,7 @@ def test_what_breaks_at_once_the_second_time_is_an_error_not_a_quick_test(sample
     script(tmp_path / "t", "test_b.py", "import pytest\ndef test_a(): assert False\ndef test_c(): pytest.skip()\n")
     slow = [Timed("t/test_b.py", name, {"": 9}, time_limit.PROCESS) for name in ("test_a", "test_c")]
     step, env = suite_map.Step("pytest", "t"), common.child_env(sys.executable)
-    assert run_tests.limit_new_tests("amostra", step, [], slow, sys.executable, 0, env, tmp_path, "geral", run_tests.Peaks(), []) == 1
+    assert run_tests.limit_new_tests("amostra", step, [], slow, sys.executable, 0, env, tmp_path, "geral", execution.Peaks(), []) == 1
     out = capfd.readouterr().out
     for test, said in (("test_a", "falhou"), ("test_c", "foi pulado")):
         assert f"ERRO na segunda medição: t/test_b.py::{test}\n" in out and f"passou na rodada e {said}" in out

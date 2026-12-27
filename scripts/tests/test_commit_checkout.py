@@ -15,7 +15,7 @@ import commit_checkout as cc  # noqa: E402
 import commit_paths  # noqa: E402
 import deliveries  # noqa: E402
 import run_tests  # noqa: E402
-from testrunner import changes, common  # noqa: E402
+from testrunner import changes, common, execution  # noqa: E402
 import jobqueue as jq  # noqa: E402
 
 
@@ -194,7 +194,7 @@ def test_the_request_goes_to_the_runner_of_the_commit(monkeypatch, tmp_path):
         yield tmp_path, git(common.ROOT, "rev-parse", ref), []
 
     monkeypatch.setattr(cc, "kept_checkout", fake)
-    monkeypatch.setattr(run_tests, "run_process", lambda cmd, cwd, env, *a: ran.append((cmd, cwd, env)) or 7)
+    monkeypatch.setattr(execution, "run_process", lambda cmd, cwd, env, *a: ran.append((cmd, cwd, env)) or 7)
     assert run_tests.main(["--commit", "HEAD", "core", "--no-reuse", "--", "--filter", "X"]) == 7
     cmd, cwd, env = ran[-1]
     assert cmd[1:] == [str(tmp_path / "scripts" / "run_tests.py"), "core", "--no-reuse", "--", "--filter", "X"] and cwd == tmp_path
@@ -241,7 +241,7 @@ def shared(tmp_path, monkeypatch):
     monkeypatch.setattr(changes.named_files, "__defaults__", (repo,))
     monkeypatch.setattr(common, "find_python", lambda: sys.executable)
     monkeypatch.setattr(common, "lock_dir", lambda: tmp_path / "home")
-    monkeypatch.setattr(run_tests, "run_process", child)
+    monkeypatch.setattr(execution, "run_process", child)
     monkeypatch.setattr(common, "main_checkout", lambda: None)
     monkeypatch.chdir(repo)
 
