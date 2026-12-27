@@ -86,10 +86,12 @@ public static class GradeMasks
     public static bool NeedsPerson(GradeDocument? grade) => grade?.Layers.Any(layer => layer.Mask is { } mask && UsesPerson(mask) && Grading.Acts(layer, grade.MathVersion)) == true;
     public static bool UsesPerson(GradeMask mask) => mask.Parts.Any(part => part.Type == Person && part.Strength != 0);
 
+    private static readonly FinishParameter PartStrength = new(1, 0, 1, "factor");
+
     /// <exception cref="ArgumentException">With the reason in Portuguese. Nothing is corrected.</exception>
     internal static void Validate(GradeMask mask, long extent)
     {
-        if (mask.Parts is not { Count: >= 1 and <= MaxParts } parts) throw new ArgumentException($"máscara: use de 1 a {MaxParts} partes, ou tire o campo mask.");
+        if (mask.Parts is not { Count: >= 1 and <= MaxParts } parts) throw EditRefusal.Of(EditRefusal.MaskParts, $"máscara: use de 1 a {MaxParts} partes, ou tire o campo mask.", ("max", MaxParts));
         var ids = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < parts.Count; index++)
         {
@@ -97,7 +99,7 @@ public static class GradeMasks
             if (part?.Id is null || !Grading.IsId(part.Id) || !ids.Add(part.Id))
                 throw new ArgumentException("máscara: cada parte precisa de um id só dela, de 1 a 64 letras, números, hífen ou sublinhado.");
             try { Validate(part, index, extent); }
-            catch (ArgumentException problem) { throw new ArgumentException($"máscara, parte {part.Id}: {problem.Message}", problem); }
+            catch (ArgumentException problem) { throw EditRefusal.Carry(new ArgumentException($"máscara, parte {part.Id}: {problem.Message}", problem), problem, part: part.Id); }
         }
     }
 
@@ -105,36 +107,36 @@ public static class GradeMasks
     {
         if (part.Type is null || !Kinds.TryGetValue(part.Type, out var kind)) throw new ArgumentException($"tipo desconhecido ({part.Type}). Use {string.Join(", ", Kinds.Keys)}.");
         if (!Combinations.Contains(part.Combine)) throw new ArgumentException($"combine: use {string.Join(", ", Combinations)}.");
-        if (index == 0 && part.Combine != Add) throw new ArgumentException($"a primeira parte começa a máscara e só pode somar ({Add}). Para o contrário dela, use invert.");
-        SequenceFinishing.Range(part.Strength, 0, 1, Grading.Strength);
+        if (index == 0 && part.Combine != Add) throw EditRefusal.Of(EditRefusal.MaskStarts, $"a primeira parte começa a máscara e só pode somar ({Add}). Para o contrário dela, use invert.");
+        SequenceFinishing.Range(part.Strength, PartStrength, Grading.Strength);
         foreach (var (name, value) in part.Values ?? new Dictionary<string, double>())
         {
             if (!kind.Values.TryGetValue(name, out var parameter)) throw new ArgumentException($"controle que não existe ({name}). Use {string.Join(", ", kind.Values.Keys)}.");
-            SequenceFinishing.Range(value, parameter.Min, parameter.Max, name);
+            SequenceFinishing.Range(value, parameter, name);
         }
         if (part.Keys is { } keys)
         {
             if (!kind.IsWindow) throw new ArgumentException("só as janelas aceitam quadros-chave.");
             foreach (var name in keys.Keys)
-                if (part.Values?.ContainsKey(name) == true) throw new ArgumentException($"{name} está parado e animado ao mesmo tempo. Deixe em um lugar só.");
+                if (part.Values?.ContainsKey(name) == true) throw EditRefusal.Of(EditRefusal.StillAndMoving, $"{name} está parado e animado ao mesmo tempo. Deixe em um lugar só.", ("control", name));
             SequenceFinishing.Validate(keys, kind.Values, extent, _ => null, MaxKeys);
         }
         if (part.Type == Polygon)
         {
-            if (part.Points is not { Length: >= MinPoints and <= MaxPoints } points || points.Contains(null!)) throw new ArgumentException($"informe de {MinPoints} a {MaxPoints} pontos em points.");
+            if (part.Points is not { Length: >= MinPoints and <= MaxPoints } points || points.Contains(null!)) throw EditRefusal.Of(EditRefusal.MaskPoints, $"informe de {MinPoints} a {MaxPoints} pontos em points.", ("min", MinPoints), ("max", MaxPoints));
             foreach (var point in points)
             {
-                SequenceFinishing.Range(point.X, -1, 2, "points, x");
-                SequenceFinishing.Range(point.Y, -1, 2, "points, y");
+                SequenceFinishing.Range(point.X, -1, 2, "points", axis: "x");
+                SequenceFinishing.Range(point.Y, -1, 2, "points", axis: "y");
             }
         }
         else if (part.Points is not null) throw new ArgumentException($"só {Polygon} tem points.");
         if (part.Type == Range)
         {
             foreach (var name in new[] { "saturation", "luma" })
-                if (Number(part, name + "Start") > Number(part, name + "End")) throw new ArgumentException($"{name}Start precisa ser menor ou igual a {name}End.");
+                if (Number(part, name + "Start") > Number(part, name + "End")) throw EditRefusal.Of(EditRefusal.MaskOrder, $"{name}Start precisa ser menor ou igual a {name}End.", ("from", name + "Start"), ("to", name + "End"));
             // 0 and 360 are one hue. Only the way from 0 to 360 goes round and takes them all.
-            if (Number(part, "hueEnd") - Number(part, "hueStart") is 0 or -360) throw new ArgumentException("hueStart e hueEnd são o mesmo matiz. Abra a faixa, ou use de 0 a 360 para aceitar todos.");
+            if (Number(part, "hueEnd") - Number(part, "hueStart") is 0 or -360) throw EditRefusal.Of(EditRefusal.MaskHue, "hueStart e hueEnd são o mesmo matiz. Abra a faixa, ou use de 0 a 360 para aceitar todos.");
         }
         if (part.Unseen is not { } gaps) return;
         if (!kind.IsWindow || gaps.Length > MaxKeys) throw new ArgumentException($"unseen é só das janelas que seguem um rosto, com até {MaxKeys} trechos.");
@@ -182,7 +184,7 @@ public static class GradeMasks
     /// <summary>The names, limits and defaults, for a screen or an agent.</summary>
     internal static object Capabilities => new
     {
-        MaxParts, combine = Combinations, strength = new FinishParameter(1, 0, 1, "factor"), MaxKeys, MaxMovingFrames,
+        MaxParts, combine = Combinations, strength = PartStrength, MaxKeys, MaxMovingFrames,
         types = Kinds.Values.ToDictionary(kind => kind.Name, kind => new
         {
             values = kind.Values, keys = kind.IsWindow, points = kind.Name == Polygon ? new { min = MinPoints, max = MaxPoints } : null

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import DragHandle from '../DragHandle'
 import { ColorNumber } from './ColorControl'
-import { meshHome, meshRows, MESH_RIM, moveMesh, refusedMeshPoint, setGrids, stepOf, written } from './sequenceColor'
+import { meshHome, meshRows, MESH_RIM, moveMesh, setGrids, stepOf, written } from './sequenceColor'
 import type { ColorGridSpec, ColorLayer, MeshPoint } from './sequenceColor'
 
 type Grids = { hue: number[][]; saturation: number[][] }
@@ -19,10 +19,12 @@ const ringNames = ['quase cinza', 'fraca', 'média', 'forte', 'muito forte']
  * The mesh of the Color Warper on the circle of the colours: around is the hue and away from the middle is the intensity. A point goes with its
  * neighbours, because one alone soon passes over the next. The server decides what folds, and here the refusal becomes something to do.
  */
-export default function ColorMesh({ layer, specs, refusal, change, onRestore }: {
+export default function ColorMesh({ layer, specs, refusal, refused, change, onRestore }: {
   layer: ColorLayer; specs: { hue: ColorGridSpec; saturation: ColorGridSpec }
   /** Why the server refused what is drawn, when it did. */
-  refusal: string; change: (layer: ColorLayer) => void
+  refusal: string
+  /** The point that folds, when that is why. */
+  refused?: MeshPoint; change: (layer: ColorLayer) => void
   /** Back to the last colour the server took, when there is one. */
   onRestore?: () => void
 }) {
@@ -41,7 +43,6 @@ export default function ColorMesh({ layer, specs, refusal, change, onRestore }: 
     return place(home.hue + grids.hue[row][column], home.chroma * grids.saturation[row][column])
   }
   const own = { hue: grids.hue[point.row][point.column], saturation: grids.saturation[point.row][point.column] }
-  const refused = refusal ? refusedMeshPoint(refusal) : null
   const farthest = Math.max(rows, columns / 2)
 
   function move(step: Move, neighbours = reach) {

@@ -3,7 +3,6 @@ import { request } from '../projectMedia'
 import type { Project } from '../projectMedia'
 import { reasonOf } from './sequenceColorApi'
 import { personTime } from './sequenceColorMask'
-import { inWords } from './sequenceColorWords'
 import { GAVE_UP, runColorJob } from './colorJob'
 import { reviewStatusText } from '../sequenceReviewApi'
 
@@ -60,6 +59,6 @@ export function useSegmentWork(path: string, revisionId: string, blocks: number)
       return null
     } finally { if (running.current === now) { running.current = null; setWork(null) } }
   }
-  return { work, failure, personTime: personTime(blocks, fps), run, cancel, fail: (mode: WorkMode, text: string) => setFailure(text ? { mode, text: inWords(text) } : null) }
+  return { work, failure, personTime: personTime(blocks, fps), run, cancel, fail: (mode: WorkMode, text: string) => setFailure(text ? { mode, text } : null) }
 }
 export type SegmentWork = ReturnType<typeof useSegmentWork>

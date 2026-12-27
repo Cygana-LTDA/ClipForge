@@ -1,3 +1,5 @@
+using ClipForge.Core.Editing;
+
 namespace ClipForge.Core.Color;
 
 /// <summary>
@@ -25,8 +27,9 @@ internal sealed class ColorWarperLayer : GradeLayerType
     {
         if (Read(layer) is not { } mesh || mesh.Tightest() is not { Room: < LeastRoom } fold) return;
         var (ring, column) = mesh.Blame(fold.Hue, fold.Chroma);
-        throw new ArgumentException(FormattableString.Invariant(
-            $"a malha dobra perto do matiz {fold.Hue:0}° e do croma {fold.Chroma:0.00}: uma cor passaria por cima da outra. Recue o ponto da linha {ring + 1}, coluna {column + 1} (matiz {column * ColumnDegrees:0}°, croma {(ring + 1) * RingChroma:0.00}), ou leve os vizinhos junto."));
+        throw EditRefusal.Of(EditRefusal.MeshFolds, EditRefusal.Say(
+            $"a malha dobra perto do matiz {fold.Hue:0}° e do croma {fold.Chroma:0.00}: uma cor passaria por cima da outra. Recue o ponto da linha {ring + 1}, coluna {column + 1} (matiz {column * ColumnDegrees:0}°, croma {(ring + 1) * RingChroma:0.00}), ou leve os vizinhos junto."),
+            ("row", ring), ("column", column));
     }
 
     public override GradePixel? Compile(GradeLayer layer, GradeContext context)

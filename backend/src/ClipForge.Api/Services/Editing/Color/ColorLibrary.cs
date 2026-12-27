@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.VisualAssets;
 using ClipForge.Core.Color;
+using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing.Color;
 
@@ -255,12 +256,12 @@ public sealed class ColorStyles(AppPaths paths, ColorLuts luts, TimeProvider clo
         if (id == Guid.Empty) throw new ArgumentException("Informe um UUID novo para o estilo.");
         var name = input.Name?.Trim();
         if (input.Name is not null && (name!.Length is 0 or > MaxName || name.Any(char.IsControl)))
-            throw new ArgumentException($"name: dê ao estilo um nome de 1 a {MaxName} letras.");
+            throw EditRefusal.Field("name", $"Dê ao estilo um nome de 1 a {MaxName} letras.");
         var grade = input.Grade is { ValueKind: not JsonValueKind.Null } given ? SequenceColorPreview.Read(given) : null;
         if (grade is { Layers.Count: 0, Halation: not { Enabled: true }, Grain: not { Enabled: true } })
-            throw new ArgumentException("grade: um estilo precisa de pelo menos uma camada de cor, do halo ou do grão ligado.");
+            throw EditRefusal.Field("grade", "Um estilo precisa de pelo menos uma camada de cor, do halo ou do grão ligado.");
         if (grade is not null && luts.Missing(grade) is [var missing, ..])
-            throw new ArgumentException($"grade: a LUT {missing[..12]}… não está neste computador. Importe o arquivo antes de guardar o estilo.");
+            throw EditRefusal.Of(EditRefusal.LutMissing, $"grade: a LUT {missing[..12]}… não está neste computador. Importe o arquivo antes de guardar o estilo.");
         await writing.WaitAsync(ct);
         try
         {

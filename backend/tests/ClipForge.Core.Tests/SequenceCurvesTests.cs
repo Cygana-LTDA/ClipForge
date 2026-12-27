@@ -48,7 +48,7 @@ public sealed class SequenceCurvesTests
         Assert.Equal(110, Enumerable.Range(43, 18).Max(frame => SequenceFinishing.Sample(stamp, frame, 0)), 9);
         // It never passes the end, so it fits where the end is the limit.
         SequenceFinishing.Validate(Moving("opacity", [new(0, 0, "bounce(3,0.5)"), new(30, 1)]), Length);
-        Refused("leva o valor a 1.1", () => SequenceFinishing.Validate(Moving("opacity", [new(0, 0, "elastic(1,0.1)"), new(30, 1)]), Length));
+        Refused("leva o valor a 1,1", () => SequenceFinishing.Validate(Moving("opacity", [new(0, 0, "elastic(1,0.1)"), new(30, 1)]), Length));
 
         static double[] Values(FinishKey[] keys, params int[] frames) => frames.Select(frame => Math.Round(SequenceFinishing.Sample(keys, frame, 0), 9)).ToArray();
     }
@@ -81,7 +81,7 @@ public sealed class SequenceCurvesTests
     {
         // The highest point of this curve is 18.9% beyond the end.
         const string beyond = "bezier(0.3,0,0.3,1.8)";
-        Refused("leva o valor a 2.1", () => SequenceFinishing.Validate(Moving("scaleX", [new(0, 1, beyond), new(30, 1.95)]), Length));
+        Refused("leva o valor a 2,1", () => SequenceFinishing.Validate(Moving("scaleX", [new(0, 1, beyond), new(30, 1.95)]), Length));
         Refused("Centro horizontal", () => SequenceFinishing.Validate(new VideoFinish(Framing: new([new(0, 0, .5, beyond), new(30, .95, .5)])), Length));
         SequenceFinishing.Validate(Moving("scaleX", [new(0, 1, beyond), new(30, 1.5)]), Length);
         // Nothing moves between equal values, so nothing passes them.

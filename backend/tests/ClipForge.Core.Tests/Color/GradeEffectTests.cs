@@ -39,7 +39,7 @@ public sealed class GradeEffectTests
     public void WhatIsWrongIsRefusedWithTheReason()
     {
         Refused("Halo: controle que não existe (brilho). Use threshold, size, strength, hue, saturation", Grade(Effect(("brilho", 1)), null));
-        Refused("Halo: size: use um valor entre 0.2 e 3", Grade(Effect(("size", 4)), null));
+        Refused("Halo: size: use um valor entre 0,2 e 3", Grade(Effect(("size", 4)), null));
         Refused("Grão: amount: use um valor entre 0 e 100", Grade(null, Effect(("amount", double.NaN))));
         // Checked even when it is off: the numbers are kept for later.
         Refused("Grão: size", Grade(null, Effect(("size", 0)) with { Enabled = false }));

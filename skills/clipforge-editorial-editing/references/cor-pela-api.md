@@ -49,6 +49,8 @@ A pele vem em duas camadas: o branco, para a imagem toda, e o ajuste, já dentro
 | Máscara na sequência inteira | ponha numa camada do trecho |
 | LUT que não está no computador | peça o arquivo e importe de novo, ou tire a camada |
 
+A resposta traz em `refusal` o código, a camada, a parte da máscara e os limites: corrija por eles, e não pelo texto de `error` ([os campos](../../../docs/index.html#cor-recusas)).
+
 ## LUT importada
 
 Só um arquivo `.cube` que o usuário tem e autorizou. Você não busca nem baixa. Antes de importar, pergunte o que o arquivo não diz:

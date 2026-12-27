@@ -47,8 +47,8 @@ public static class SequenceCurves
                 var value = from.Value + (to.Value - from.Value) * turn.Value;
                 // Rounding noise of the turn, not a real excess.
                 if (value >= min - 1e-9 && value <= max + 1e-9) continue;
-                throw new ArgumentException(FormattableString.Invariant(
-                    $"{name}: a curva {from.Curve} leva o valor a {value:0.####} perto do quadro {from.Frame + (to.Frame - from.Frame) * turn.U:0}, fora de {min} a {max}. Use uma curva que não passe do ponto ou afaste os valores do limite."));
+                throw EditRefusal.Of(EditRefusal.CurvePasses, EditRefusal.Say(
+                    $"{name}: a curva {from.Curve} leva o valor a {value:0.####} perto do quadro {from.Frame + (to.Frame - from.Frame) * turn.U:0}, fora de {min} a {max}. Use uma curva que não passe do ponto ou afaste os valores do limite."), ("control", name), ("frame", Math.Round(from.Frame + (to.Frame - from.Frame) * turn.U)), ("min", min), ("max", max));
             }
         }
     }

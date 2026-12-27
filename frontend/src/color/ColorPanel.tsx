@@ -44,7 +44,7 @@ type Props = {
   /** Operations already in the batch, which the document does not show. */
   batch: Operation[]; most: number
   /** Writes a new version with these operations only; the answer is why it did not. */
-  onSave: (operations: Operation[]) => Promise<string>
+  onSave: (operations: Operation[]) => Promise<Error | null>
   onStage: (operations: Operation[]) => void
   onClose: () => void
 }
@@ -93,7 +93,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const [visited, setVisited] = useState(false)
   const [tab, setTab] = useState<Tab>('light')
   const [leftOld, setLeftOld] = useState(false)
-  const [refusal, setRefusal] = useState('')
+  const [refusal, setRefusal] = useState<Error | null>(null)
   const [accepted, setAccepted] = useState<string | null>(null)
   const [dropping, setDropping] = useState<false | 'white' | 'range'>(false)
   const [dropNote, setDropNote] = useState('')
@@ -302,7 +302,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
       if (operations.length > most) throw new Error(`O lote ainda aceita ${most} ${most === 1 ? 'operação' : 'operações'}, e aqui são ${operations.length}. Aplique o que já está nele, ou mude menos trechos de uma vez.`)
       if (action === 'stage') { onStage(operations); return }
       const reason = await onSave(operations)
-      setError(reason && reasonOf(new Error(reason), grade))
+      setError(reason ? reasonOf(reason, grade) : '')
       if (!reason) { setCopies([]); setConvertAll(false); setHistory(now => record(now, panelText({ own: grade, others: {} }))) }
     } catch (reason) { setError(reasonOf(reason)) }
     setBusy(false)
@@ -344,7 +344,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const offersConversion = !whole && !conversions.length && recording.value?.hint?.type === 'hdr'
   const said = notices.filter(notice => !(offersConversion && notice.code === 'hdr-not-converted'))
   const blocked = Boolean(refusal) || busy
-  const { layer: refusedLayer, halation: refusedHalation, text: refused } = refusalOf(refusal, grade)
+  const { layer: refusedLayer, halation: refusedHalation, mesh: refusedPoint, text: refused } = refusal ? refusalOf(refusal, grade) : { text: '' }
   // Saved before the server refused it: the controls that would take it away are not shown for a conversion.
   const cleaned = refusedLayer && asConversion(refusedLayer, known)
   const type = layer && known.types[layer.type]
@@ -451,7 +451,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
                 {tab === 'wheels' && <ColorWheels {...editing} specs={type.values} />}
                 {tab === 'curves' && <ColorCurves layer={layer} specs={type.curves} most={known.maxCurvePoints} change={change} />}
                 {tab === 'intensity' && <Controls names={[...adjustGroups.intensity, ...ungrouped(type)]} specs={type.values} editing={editing} />}
-              </> : <StyleControls type={type} known={known} editing={editing} refusal={refusal} onRestore={restore} />}
+              </> : <StyleControls type={type} known={known} editing={editing} refusal={refused} refused={refusedPoint} onRestore={restore} />}
               <ColorKeys {...editing} offset={span.offset} length={span.length} where={whole ? 'na sequência' : 'no trecho'} specs={specs} capabilities={capabilities} onGo={whole ? setAt : setLocal} />
               {!canMove && <p className="color-note">Só um trecho de até {Math.round(capabilities.gradeMotion!.maxFrames / 30)} segundos pode ter a cor animada. Divida o trecho para animar.</p>}
             </div>}

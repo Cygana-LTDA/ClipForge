@@ -92,6 +92,7 @@ public sealed record ColorSkinLook(SkinTone Before, SkinTone After);
 /// <summary>What a segment gets. Nothing is saved: <see cref="Operation"/> is a common <c>finish-video</c>, for whoever accepts.</summary>
 /// <param name="Status">One of the names in <see cref="ColorProposals"/>.</param>
 /// <param name="Problem">Why there is no proposal, when the segment could not be read or measured.</param>
+/// <param name="Refusal">The same reason as data, for a screen with names of its own.</param>
 /// <param name="Grade">The whole grade of the segment with the proposal in its place. Null when there is nothing to change.</param>
 /// <param name="Operation">Ready for a batch of operations, with everything the segment already has.</param>
 /// <param name="Notes">To be shown always: what could not be decided and what was assumed.</param>
@@ -101,7 +102,8 @@ public sealed record ColorProposal(Guid SegmentId, string Status, string? Proble
     double Confidence, IReadOnlyList<string> Notes, ColorLook? Before, ColorLook? After, IReadOnlyList<ColorRegionLook> Regions, IReadOnlyList<long> Frames,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ColorDifference? Difference = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceColorSource? Conversion = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ColorSkinLook? Skin = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ColorSkinLook? Skin = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EditRefusal? Refusal = null);
 
 public sealed record ColorProposalList(Guid RevisionId, IReadOnlyList<ColorProposal> Segments);
 
@@ -131,7 +133,7 @@ internal static class ColorProposals
         if (region is null) return;
         // Written so that a NaN is refused too.
         if (!(region.X >= 0 && region.Y >= 0 && region.Width > 0 && region.Height > 0 && region.X + region.Width <= 1 + 1e-9 && region.Y + region.Height <= 1 + 1e-9))
-            throw new ArgumentException($"{name}: a região marcada precisa ficar dentro da imagem. Use de 0 a 1, com largura e altura maiores que zero.");
+            throw EditRefusal.Field(name, "A região marcada precisa ficar dentro da imagem. Use de 0 a 1, com largura e altura maiores que zero.");
     }
 
     internal static T[] Check<T>(T[]? targets, Func<T, Guid> of, string name)
@@ -145,15 +147,15 @@ internal static class ColorProposals
     internal static void Check(ColorMatchPair[]? pairs)
     {
         if (pairs is null) return;
-        if (pairs.Length > MaxRegions || pairs.Contains(null)) throw new ArgumentException($"regions: marque até {MaxRegions} pares de regiões por trecho.");
+        if (pairs.Length > MaxRegions || pairs.Contains(null)) throw EditRefusal.Field("regions", $"Marque até {MaxRegions} pares de regiões por trecho.");
         foreach (var pair in pairs)
         {
-            if (pair.Name is not { Length: >= 1 and <= MaxName } || string.IsNullOrWhiteSpace(pair.Name)) throw new ArgumentException($"regions: dê a cada par um nome de 1 a {MaxName} letras.");
+            if (pair.Name is not { Length: >= 1 and <= MaxName } || string.IsNullOrWhiteSpace(pair.Name)) throw EditRefusal.Field("regions", $"Dê a cada par um nome de 1 a {MaxName} letras.");
             if (!Subjects.ContainsKey(pair.Subject ?? "")) throw new ArgumentException($"regions, {pair.Name}: em subject, use {string.Join(", ", Subjects.Keys)}.");
             Check(pair.Reference, $"regions, {pair.Name}, reference");
             Check(pair.Shot, $"regions, {pair.Name}, shot");
         }
-        if (pairs.DistinctBy(pair => pair.Name).Count() != pairs.Length) throw new ArgumentException("regions: cada par precisa de um nome só dele.");
+        if (pairs.DistinctBy(pair => pair.Name).Count() != pairs.Length) throw EditRefusal.Field("regions", "Cada par precisa de um nome só dele.");
     }
 
     /// <summary>Frames in the middle of equal parts of what the segment shows.</summary>

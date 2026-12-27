@@ -19,7 +19,7 @@ internal sealed class HdrLayer : GradeLayerType
     public override void Validate(GradeLayer layer)
     {
         if (layer.Options?.ContainsKey("transfer") != true)
-            throw new ArgumentException("diga em transfer como a gravação HDR foi feita: hlg ou pq. O arquivo traz essa marca.");
+            throw EditRefusal.Of(EditRefusal.OptionMissing, "diga em transfer como a gravação HDR foi feita: hlg ou pq. O arquivo traz essa marca.", ("control", "transfer"));
     }
 
     public override GradePixel Compile(GradeLayer layer, GradeContext context)

@@ -29,7 +29,7 @@ export default function ColorExport({ path, grade, clock, frame, sizes, name, di
     // The loss of an imported table is measured, which takes a while: only after the hand stops.
     const wait = setTimeout(() => {
       readNotices(path, JSON.parse(text) as Grade, controller.signal, size).then(found => setAnswer({ of: asked, notices: found.export, error: '' }),
-        (reason: unknown) => { if (!controller.signal.aborted) setAnswer({ of: asked, notices: [], error: reasonOf(reason) }) })
+        (reason: unknown) => { if (!controller.signal.aborted) setAnswer({ of: asked, notices: [], error: reasonOf(reason, JSON.parse(text) as Grade) }) })
     }, 300)
     return () => { clearTimeout(wait); controller.abort() }
   }, [path, text, size, asked])
@@ -57,7 +57,7 @@ export default function ColorExport({ path, grade, clock, frame, sizes, name, di
       </select></label>
       {moving && <p>A cor se move. O arquivo leva a do quadro {frame}, que está na tela.</p>}
       {!ready ? <p className="color-note" role="status">Conferindo o que fica de fora…</p> : answer.error ? <p className="color-bad" role="alert">{answer.error}</p> : answer.notices.length > 0 ? <>
-        <p>O que saber antes:</p><ul className="color-notices">{answer.notices.map((notice, index) => <li key={index}>{title(notice.layerId)}{notice.message}</li>)}</ul></>
+        <p>O que saber antes:</p><ul className="color-notices">{answer.notices.map((notice, index) => <li key={index}>{title(notice.layerId)}{notice.code === 'animation' ? 'A animação não vai: uma LUT guarda um momento só.' : notice.message}</li>)}</ul></>
         : <p className="color-note">Nada fica de fora: a tabela leva a cor inteira.</p>}
       {imported && <label className="assembly-check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
         <span>Conferi: a licença da LUT importada deixa repassar o resultado</span></label>}

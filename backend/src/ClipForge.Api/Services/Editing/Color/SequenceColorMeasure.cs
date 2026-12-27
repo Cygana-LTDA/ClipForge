@@ -85,7 +85,7 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
     /// <summary>Color Match: each segment compared with one of the same sequence, or of another project, both with the colour they already have.</summary>
     internal async Task<IReadOnlyList<ColorProposal>> ColorMatchAsync(SequenceDocument document, ColorMatchRequest request, CancellationToken ct)
     {
-        var from = request.Reference ?? throw new ArgumentException("reference: diga qual trecho tem a cor certa.");
+        var from = request.Reference ?? throw EditRefusal.Field("reference", "Diga qual trecho tem a cor certa.");
         if (from.Skin is not null) throw new ArgumentException("reference.skin só existe no pedido de pele. Aqui, marque a pele em regions, com subject same-person.");
         var asked = ColorProposals.Check(request.Segments, target => target.SegmentId, "segments");
         var elsewhere = await ElsewhereAsync(document, from, ct);
@@ -149,11 +149,11 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
     /// <summary>Skin: the white of the shot and, right after it, the shift of the skin inside its mask.</summary>
     internal async Task<ColorProposal> ColorSkinAsync(SequenceDocument document, ColorSkinRequest request, CancellationToken ct)
     {
-        if (request.Skin is null) throw new ArgumentException("skin: marque a pele, de preferência na testa e nas bochechas.");
+        if (request.Skin is null) throw EditRefusal.Field("skin", "Marque a pele, de preferência na testa e nas bochechas.");
         ColorProposals.Check(request.Skin, "skin");
         ColorProposals.Check(request.Neutral, "neutral");
         ColorProposals.Check(request.Reference?.Skin, "reference.skin");
-        if (request.Reference is { Skin: null }) throw new ArgumentException("reference.skin: marque a pele da mesma pessoa no trecho de referência.");
+        if (request.Reference is { Skin: null }) throw EditRefusal.Field("reference.skin", "Marque a pele da mesma pessoa no trecho de referência.");
         var given = Given(document, request.SegmentId, request.Grade);
         var elsewhere = request.Reference is { } named ? await ElsewhereAsync(document, named, ct) : null;
         var fromGrade = request.Reference is { } other ? Given(elsewhere ?? document, other.SegmentId, other.Grade) : null;
@@ -202,7 +202,7 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
         static IEnumerable<string> About(SkinMaskRequest mask)
         {
             if (mask.Person)
-                yield return "O ajuste de pele muda só as cores da pele, dentro do recorte da pessoa. Peça a revisão person-mask do trecho antes de ver o quadro, e confira a máscara: cabelo e roupa de cor parecida " +
+                yield return "O ajuste de pele muda só as cores da pele, dentro do recorte da pessoa. Recorte a pessoa antes de ver a imagem, e confira a máscara: cabelo e roupa de cor parecida " +
                     "podem entrar junto. A medida do depois não separa a pessoa do fundo.";
             if (mask.Face is not null) yield return "O ajuste de pele vale dentro da janela do rosto. Braços e mãos ficam de fora.";
         }
@@ -227,7 +227,7 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
         try { return await make(); }
         catch (Exception error) when (error is ArgumentException or SequenceMediaException)
         {
-            return new(segmentId, ColorProposals.Failed, error.Message, [], null, null, 0, [], null, null, [], []);
+            return new(segmentId, ColorProposals.Failed, error.Message, [], null, null, 0, [], null, null, [], [], Refusal: EditRefusal.Find(error));
         }
     }
 
@@ -310,7 +310,7 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
 
     private static void Changeable(Shot shot)
     {
-        if (shot.Old) throw new ArgumentException("Este trecho usa os controles antigos de brilho, contraste e saturação, que não convivem com o ajuste de cor. Passe-os para o ajuste, ou envie em grade o ajuste que entra no lugar deles.");
+        if (shot.Old) throw EditRefusal.Of(EditRefusal.OldControls, "Este trecho usa os controles antigos de brilho, contraste e saturação, que não convivem com o ajuste de cor. Passe-os para o ajuste, ou envie em grade o ajuste que entra no lugar deles.");
     }
 
     /// <summary>What the recording asks for and the layers before the measure do not give; null when they give it or nothing points to it.</summary>
@@ -332,7 +332,7 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
     {
         if (region is null) return;
         try { SequenceColorPreview.Find(document, segmentId, region.Frame); }
-        catch (ArgumentException problem) { throw new ArgumentException($"{name}: {problem.Message}"); }
+        catch (ArgumentException problem) { throw EditRefusal.Carry(new ArgumentException($"{name}: {problem.Message}", problem), problem); }
     }
 
     /// <summary>The place of each proposal, with the names tried before any video is read.</summary>
@@ -464,8 +464,8 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
             // A curve that the file declares is certain. From the camera and the ten bits alone it is a guess, and an ordinary recording needs a way in.
             var guess = raw is { Type: "log" } && !string.Equals(recording.Marks.Source.Transfer, "vlog", StringComparison.OrdinalIgnoreCase);
             if (raw is not null && !(guess && from.NotLog == true))
-                throw new ArgumentException($"{raw.Reason} Falta converter para cor comum. Abra a cor desse trecho no projeto dele, converta, grave e escolha a versão nova." +
-                    (guess ? " Se quem gravou garante que não é Log, confirme isso com notLog." : ""));
+                throw EditRefusal.Of(EditRefusal.ReferenceUnconverted, $"{raw.Reason} Falta converter para cor comum. Abra a cor desse trecho no projeto dele, converta, grave e escolha a versão nova." +
+                    (guess ? " Se quem gravou garante que não é Log, confirme isso com notLog." : ""), ("reason", raw.Reason), ("guess", guess));
             var whole = other.Assembly?.Grade;
             var notes = new List<string>();
             if (whole is not null && Grading.Acts(whole))
@@ -480,8 +480,8 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
             }
             return new(recording, shot, new(shot.Grade, whole, notes));
         }
-        catch (ArgumentException error) { throw new ArgumentException(OfReference(error)); }
-        catch (SequenceMediaException error) { throw new SequenceMediaException(OfReference(error)); }
+        catch (ArgumentException error) { throw EditRefusal.Carry(new ArgumentException(OfReference(error), error), error, away: true); }
+        catch (SequenceMediaException error) { throw EditRefusal.Carry(new SequenceMediaException(OfReference(error)), error, away: true); }
     }
 
     private static string OfReference(Exception error) => $"No projeto da referência: {error.Message}";

@@ -44,11 +44,13 @@ internal sealed record PersonCut(SequenceSource Source, (int Width, int Height) 
         for (var block = (long)Math.Floor(first / (BlockSeconds * ticks)); block <= (long)Math.Floor(last / (BlockSeconds * ticks)); block++)
             if (Blocks.TryGetValue((stream.Index, block), out var file)) { if (file is not null) files.Add(file); }
             else if (Asked is { } asked) asked.Add((stream.Index, block));
-            else throw new SequenceMediaException(NotReady);
+            else throw NotReady();
         return files;
     }
 
-    internal const string NotReady = "A máscara usa a pessoa, e ela ainda não foi recortada neste trecho. Peça a revisão person-mask do trecho e tente de novo.";
+    private const string Uncut = "A máscara usa a pessoa, e ela ainda não foi recortada neste trecho. Recorte a pessoa e tente de novo.";
+    /// <summary>Whoever reads it finds in the data the review that makes the cut-out.</summary>
+    internal static SequenceMediaException NotReady() => EditRefusal.With(new SequenceMediaException(Uncut), EditRefusal.PersonMissing, ("review", SequenceMaskReview.PersonMode));
 
     private static decimal Ticks(SequenceSourceStream stream) => (decimal)stream.TimeBase.Denominator / stream.TimeBase.Numerator;
 
@@ -79,7 +81,7 @@ internal sealed record PersonCut(SequenceSource Source, (int Width, int Height) 
     /// <param name="sampled">The filters that choose the frames of the picture.</param>
     internal static PersonStream Draw(PersonCut? cut, List<string> graph, SequenceItem item, IReadOnlyDictionary<int, SequenceSourceStream> streams, SequenceSegment segment, long from, long to, string sampled, Func<string[], int> open)
     {
-        var people = cut ?? throw new SequenceMediaException(NotReady);
+        var people = cut ?? throw NotReady();
         var (stream, lead) = (streams[item.Source!.StreamIndex], item.Start - segment.StartFrame);
         var (width, height) = Size(people.Recording);
         var label = $"person{graph.Count}";
@@ -100,7 +102,7 @@ public sealed class PersonCutter(IExternalProcessRunner runner, IConfiguration? 
         "verticalad/scripts/comum/build_cache.py", "verticalad/scripts/comum/capstyle.py", "verticalad/scripts/comum/media_cache.py", "scheduler/scheduler.py", "scheduler/jobqueue.py",
         "scheduler/job_memory.py", "scheduler/machine_usage.py", "scheduler/whisper_lock.py", "scheduler/job-resources.json"];
     private const int NoWeights = 3;
-    private const string WayOut = @"Eles ficam em %USERPROFILE%\.cache\clipforge\rvm\rvm_mobilenetv3_fp32.onnx, e o ClipForge nunca os baixa sozinho. Enquanto isso, tire a parte person da máscara ou use uma janela.";
+    private const string WayOut = @"Eles ficam em %USERPROFILE%\.cache\clipforge\rvm\rvm_mobilenetv3_fp32.onnx, e o ClipForge nunca os baixa sozinho. Enquanto isso, tire a pessoa da máscara ou use uma janela.";
     /// <summary>Some 600 frames, each in a tenth of a second on this desktop, and in a full second on a slow and busy machine.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(20);
 
@@ -129,7 +131,7 @@ public sealed class PersonCutter(IExternalProcessRunner runner, IConfiguration? 
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new SequenceMediaException("O recorte de pessoa passou do tempo-limite. Tente de novo com a máquina mais livre."); }
         catch (Exception error) when (error is ProcessFailedException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException or FileNotFoundException)
         {
-            throw new SequenceMediaException("O recorte de pessoa falhou neste trecho. Tente de novo, ou tire a parte person da máscara.");
+            throw new SequenceMediaException("O recorte de pessoa falhou neste trecho. Tente de novo, ou tire a pessoa da máscara.");
         }
         finally
         {

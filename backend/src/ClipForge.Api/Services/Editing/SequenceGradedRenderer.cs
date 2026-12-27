@@ -44,7 +44,7 @@ public sealed partial class SequenceReviewRenderer
         foreach (var block in asked.Distinct().Order())
             if (await kept.FindAsync(people.Key(block), ct) is { } path) ready[block] = Named(path);
             else missing.Add(block);
-        if (missing.Count > 0 && !make) throw new SequenceMediaException(PersonCut.NotReady);
+        if (missing.Count > 0 && !make) throw PersonCut.NotReady();
         for (var index = 0; index < missing.Count; index++)
         {
             var block = missing[index];

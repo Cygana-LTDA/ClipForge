@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ClipForge.Core.Editing;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Editing.Color;
@@ -234,6 +235,13 @@ public static class SequenceEndpoints
     internal static Task<IResult> RunAsync<T>(Func<Task<T>> operation) =>
         RunResultAsync(async () => Results.Ok(await operation()));
 
+    /// <summary>The message, and beside it what it says as data, for a screen with names of its own (docs/index.html#cor-recusas).</summary>
+    private sealed record Refused(string Error, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EditRefusal? Refusal);
+    private sealed record RefusedOperation(string Error, int OperationIndex, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EditRefusal? Refusal)
+    {
+        public string Code => "invalid_operation";
+    }
+
     internal static async Task<IResult> RunResultAsync(Func<Task<IResult>> operation)
     {
         try { return await operation(); }
@@ -242,13 +250,12 @@ public static class SequenceEndpoints
             { code = "invalid_montage", error = error.Problems[0].Sentence, problems = error.Problems }); }
         catch (AssemblyOperationException error) when (error.InnerException is SequenceChoiceException choice) { return Results.BadRequest(new
             { code = "invalid_operation", error = $"Operação {error.Index + 1}: {error.Message}", operationIndex = error.Index, choice.Field, choice.Reason, choice.Accepts }); }
-        catch (AssemblyOperationException error) { return Results.BadRequest(new
-            { code = "invalid_operation", error = $"Operação {error.Index + 1}: {error.Message}", operationIndex = error.Index }); }
+        catch (AssemblyOperationException error) { return Results.BadRequest(new RefusedOperation($"Operação {error.Index + 1}: {error.Message}", error.Index, EditRefusal.Find(error))); }
         catch (SequenceChoiceException error) { return Results.BadRequest(new { code = "invalid_choice", error = error.Message, error.Field, error.Reason, error.Accepts }); }
-        catch (ArgumentException error) { return Results.BadRequest(new { error = error.Message }); }
-        catch (KeyNotFoundException error) { return Results.NotFound(new { error = error.Message }); }
+        catch (ArgumentException error) { return Results.BadRequest(new Refused(error.Message, EditRefusal.Find(error))); }
+        catch (KeyNotFoundException error) { return Results.NotFound(new Refused(error.Message, EditRefusal.Find(error))); }
         catch (SequenceConflictException error) { return Results.Conflict(new { error = error.Message }); }
-        catch (SequenceMediaException error) { return Results.UnprocessableEntity(new { error = error.Message }); }
+        catch (SequenceMediaException error) { return Results.UnprocessableEntity(new Refused(error.Message, EditRefusal.Find(error))); }
         catch (Production.ProductionRequestException error) { return Results.Json(new { code = error.Code, error = error.Message }, statusCode: error.StatusCode); }
         catch (TranscriptValidationException error) { return Results.UnprocessableEntity(new { error = error.Message }); }
     }

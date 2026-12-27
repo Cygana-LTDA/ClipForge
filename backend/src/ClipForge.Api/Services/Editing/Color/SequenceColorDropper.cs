@@ -1,4 +1,5 @@
 using ClipForge.Core.Color;
+using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing.Color;
 
@@ -15,7 +16,7 @@ internal static class SequenceColorDropper
     /// <param name="reread">The picture of the screen was read as BT.601 and the render reads BT.709, as in <see cref="SequenceColorPreview.Tables"/>.</param>
     internal static ColorRange Pick(ColorWhiteRequest request, GradeDocument grade, IReadOnlyDictionary<string, CubeLut>? luts, bool reread)
     {
-        if (grade.Layers.All(layer => layer.Id != request.Layer)) throw new ArgumentException($"Cor: a camada {request.Layer} não está neste ajuste.");
+        if (grade.Layers.All(layer => layer.Id != request.Layer)) throw EditRefusal.Of(EditRefusal.LayerMissing, $"Cor: a camada {request.Layer} não está neste ajuste.");
         // Nobody here knows on which side of another mask the point is, nor how much of the halo falls on it: both are left out, as in the dropper of the white.
         var before = GradeSteps.Before(grade, request.Layer);
         before = before with { Halation = null, Layers = [.. before.Layers.Where(layer => !GradeSteps.IsPlaced(layer))] };

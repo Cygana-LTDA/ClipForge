@@ -38,12 +38,12 @@ public sealed class SequenceColorService(IDbContextFactory<AppDbContext> factory
     /// <summary>One table with the whole grade at a frame of the clock of the keys, in the text that other programs read.</summary>
     internal async Task<byte[]> ColorCubeAsync(GradeDocument grade, long clock, int? size, bool licenseConfirmed, CancellationToken ct)
     {
-        if (clock < 0) throw new ArgumentException("frame: informe o quadro do relógio da animação, a partir de 0.");
-        if (size is not (null or 17 or 33 or 65 or 129)) throw new ArgumentException("size: use 17, 33, 65 ou 129 pontos. A maioria dos programas lê 33 e 65.");
+        if (clock < 0) throw EditRefusal.Field("frame", "Informe o quadro do relógio da animação, a partir de 0.");
+        if (size is not (null or 17 or 33 or 65 or 129)) throw EditRefusal.Field("size", "Use 17, 33, 65 ou 129 pontos. A maioria dos programas lê 33 e 65.");
         if (!Grading.Acts(grade)) throw new ArgumentException("Este ajuste não muda nenhuma cor. Não há o que exportar.");
         var tables = await ColorLuts.OpenAsync(luts, [grade], ct);
         if (tables.Count > 0 && !licenseConfirmed)
-            throw new ArgumentException("O ajuste contém uma LUT importada. Confira se a licença dela deixa repassar e peça de novo com licenseConfirmed=true.");
+            throw EditRefusal.Of(EditRefusal.LutLicense, "O ajuste contém uma LUT importada. Confira se a licença dela deixa repassar e peça de novo com licenseConfirmed=true.");
         return await Task.Run(() => SequenceGrades.Cube(GradeTable.Bake(Grading.At(grade, clock), size ?? GradeStages.Size(grade), CubeLut.Context(SequenceGrades.Find(tables)), ct: ct), ct), ct);
     }
 
@@ -143,7 +143,7 @@ public sealed class SequenceColorService(IDbContextFactory<AppDbContext> factory
         SequenceColorPreview.Find(document, segmentId, frame);
         if (chosen is not null)
         {
-            var assembly = document.Assembly ?? throw new ArgumentException("final: este trecho ainda não foi aberto na montagem. Grave uma versão da sequência antes.");
+            var assembly = document.Assembly ?? throw EditRefusal.Field("final", "Este trecho ainda não foi aberto na montagem. Grave uma versão da sequência antes.");
             var finish = assembly.Segments.Single(entry => entry.Input.Id == segmentId).VideoFinish;
             // By the operations that would save it, so a grade that shows here is one that can be saved.
             var choices = new List<AssemblyOperation>();
@@ -185,7 +185,7 @@ public sealed class SequenceColorService(IDbContextFactory<AppDbContext> factory
     /// <param name="layerId">It may be off, or not change anything yet.</param>
     internal async Task<byte[]> MaskFrameAsync(SequenceDocument document, Guid segmentId, long frame, GradeDocument grade, string layerId, long? clock, CancellationToken ct)
     {
-        var layer = grade.Layers.SingleOrDefault(one => one.Id == layerId) ?? throw new KeyNotFoundException($"O ajuste de cor não tem a camada {layerId}.");
+        var layer = grade.Layers.SingleOrDefault(one => one.Id == layerId) ?? throw EditRefusal.With(new KeyNotFoundException($"O ajuste de cor não tem a camada {layerId}."), EditRefusal.LayerMissing);
         var mask = layer.Mask ?? throw new ArgumentException($"A camada {layerId} não tem máscara: ela vale para a imagem inteira.");
         var before = GradeSteps.Before(grade, layerId);
         var now = Place(document, segmentId, frame, clock).Clock;
@@ -214,7 +214,7 @@ public sealed class SequenceColorService(IDbContextFactory<AppDbContext> factory
     private static (string Track, SequenceItem Item, long Clock) Place(SequenceDocument document, Guid segmentId, long frame, long? clock)
     {
         var (track, item, segment) = SequenceColorPreview.Find(document, segmentId, frame);
-        if (clock < 0) throw new ArgumentException("clock: informe o quadro do relógio da animação, a partir de 0.");
+        if (clock < 0) throw EditRefusal.Field("clock", "Informe o quadro do relógio da animação, a partir de 0.");
         return (track, item, clock ?? frame - segment.StartFrame + (document.Assembly?.Segments.SingleOrDefault(entry => entry.Input.Id == segmentId)?.VideoFinish?.Offset ?? 0));
     }
 }

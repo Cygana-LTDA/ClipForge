@@ -49,7 +49,7 @@ type Props = {
   /** The person of this segment has to be cut out before the whole picture can be seen. `renewed` is another number after that was done. */
   onUncut?: (uncut: boolean) => void; renewed?: number
   /** The server took the grade that is being chosen, or refused it and said why. */
-  onAnswer: (grade: string | null, refusal: string) => void
+  onAnswer: (grade: string | null, refusal: Error | null) => void
 }
 
 type Compare = 'after' | 'split' | 'before'
@@ -234,11 +234,11 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
         if (canvas.current && !whole) canvas.current.dataset.waited = (performance.now() - ask.at).toFixed(1)
         setColorFailure('')
         setAnswer(ask)
-        answered.current(chosen(ask), '')
+        answered.current(chosen(ask), null)
       },
       failed: (error, ask) => {
         // A refusal is about the colour, and who says it is the control that caused it. Anything else is the connection.
-        if (isRefusal(error)) { setColorFailure(''); setAnswer(ask); answered.current(chosen(ask), (error as Error).message) } else setColorFailure((error as Error).message)
+        if (isRefusal(error)) { setColorFailure(''); setAnswer(ask); answered.current(chosen(ask), error as Error) } else setColorFailure((error as Error).message)
       },
     })
     tables.current = live

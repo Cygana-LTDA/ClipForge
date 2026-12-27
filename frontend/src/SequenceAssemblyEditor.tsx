@@ -134,7 +134,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
   const proposedGraphics = preview?.result.document.graphics?.items.filter(item => placed.has(item.id)) ?? []
 
   /** `steps`: another panel may write its own operations at once, while nothing waits in the batch. The answer is why it was not done. */
-  async function send(action: 'preview' | 'apply', steps = operations): Promise<string> {
+  async function send(action: 'preview' | 'apply', steps = operations): Promise<Error | null> {
     const from = readLocation()
     setBusy(action)
     setError('')
@@ -158,10 +158,10 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
     } catch (reason) {
       if (isRefusal(reason)) onActivity('refusal', `${action}-batch`, basis.revision.id)
       if (steps === operations) setError((reason as Error).message)
-      return (reason as Error).message
+      return reason as Error
     }
     finally { setBusy('') }
-    return ''
+    return null
   }
 
   function update(steps: Operation[]) {
@@ -205,7 +205,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
         canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
       <SequenceColorSection path={path} revisionId={basis.revision.id} document={basis.document} capabilities={finishing} batch={operations}
         most={50 - operations.length} disabled={Boolean(busy)} onStage={steps => update([...operations, ...steps])}
-        onSave={steps => operationName.trim() ? send('apply', steps) : Promise.resolve('Dê um nome à montagem antes de gravar.')} />
+        onSave={steps => operationName.trim() ? send('apply', steps) : Promise.resolve(new Error('Dê um nome à montagem antes de gravar.'))} />
       <SequenceBrollEditor path={path} items={draft.broll?.items ?? []} duration={draft.durationFrames}
         canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
       <SequenceMusicEditor path={path} document={draft} capabilities={capabilities?.music} batch={preview ? [] : operations}

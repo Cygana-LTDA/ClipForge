@@ -1,5 +1,6 @@
 import type { Operation, SequenceDocument } from '../sequenceAssembly'
 import { clamp, gradeText, isTouched, layerTitle } from './sequenceColor.ts'
+import type { RequestError } from '../projectMedia'
 import type { ColorLayer, Grade } from './sequenceColor'
 import type { MaskPart } from './sequenceColorMask'
 
@@ -22,6 +23,8 @@ type Difference = { before: number; after: number }
 export type Conversion = { hint: { type: 'hdr' | 'log'; reason: string } | null; layers: ColorLayer[] }
 export type ColorProposal = {
   segmentId: string; status: 'proposed' | 'nothing' | 'not-comparable' | 'needs-conversion' | 'failed'; problem: string | null
+  /** The problem as data. */
+  refusal?: RequestError['refusal']
   layers: { layer: ColorLayer; controls: ProposedControl[] }[]
   grade: Grade | null; confidence: number; notes: string[]
   regions: { name: string; subject: string; before: number[]; after: number[]; reference?: number[]; difference?: Difference }[]

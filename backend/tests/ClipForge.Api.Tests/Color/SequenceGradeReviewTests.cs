@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json.Nodes;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
 using ClipForge.Api.Services.Editing.Color;
@@ -165,6 +166,14 @@ public sealed partial class SequenceReviewTests
             Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
             Assert.Contains(message, await refused.Content.ReadAsStringAsync());
         }
+        // Beside the message goes what the screen needs to say it with its own names, also when the grade is inside a batch.
+        const string dark = """{"version":1,"mathVersion":1,"layers":[{"id":"a","type":"adjust","values":{"exposure":99}}]}""";
+        const string told = """{"code":"out-of-range","layer":"a","values":{"control":"exposure","min":-4,"max":4,"unit":"stops"}}""";
+        var answers = new[] { await client.PostAsync($"{root}/color/table", Json(dark)), await client.PostAsync($"{root}/operations/preview", Json($$$"""
+            {"contract":"clipforge.sequence-operations","version":1,"requestId":"{{{Guid.NewGuid()}}}","expectedCurrentRevisionId":"{{{revision}}}","name":"Cor","operations":[{"op":"grade-sequence","settings":{{{dark}}}}]}
+            """)) };
+        foreach (var body in await Task.WhenAll(answers.Select(async refused => JsonNode.Parse(await refused.Content.ReadAsStringAsync())!)))
+            Assert.Equal(told, body["refusal"]!.ToJsonString());
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(frame + "0000")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{root}/revisions/{revision}/segments/{Guid.NewGuid()}/color/frame?frame=8")).StatusCode);
     }

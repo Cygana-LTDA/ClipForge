@@ -152,7 +152,7 @@ public static class GradeStages
         return best;
     }
 
-    internal static ArgumentException Missing(string layerId) => new($"Cor, camada {layerId}: a LUT não está neste computador. Importe o arquivo de novo.");
+    internal static ArgumentException Missing(string layerId) => EditRefusal.OfLayer(EditRefusal.LutMissing, layerId, "a LUT não está neste computador. Importe o arquivo de novo.");
 
     internal static bool IsConversion(GradeLayer layer) => layer.Type is "hdr" or "log";
     internal static bool IsLut(GradeLayer layer) => layer.Type == "lut";

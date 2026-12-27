@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ClipForge.Core.Editing;
 
 namespace ClipForge.Core.Color;
 
@@ -21,17 +22,17 @@ internal sealed partial class LutLayer : GradeLayerType
     public override void Validate(GradeLayer layer)
     {
         if (layer.Options?.GetValueOrDefault("table") is not { } table || !Sha256().IsMatch(table))
-            throw new ArgumentException("diga em table qual LUT importada usar, pelo SHA-256 do arquivo (64 letras minúsculas e números).");
+            throw EditRefusal.Of(EditRefusal.OptionMissing, "diga em table qual LUT importada usar, pelo SHA-256 do arquivo (64 letras minúsculas e números).", ("control", "table"));
         if (layer.Options.GetValueOrDefault("role") is not { } role)
-            throw new ArgumentException($"diga em role se a LUT é técnica ({Technical}: converte a gravação) ou criativa ({Creative}: dá um estilo). O arquivo não traz essa informação.");
+            throw EditRefusal.Of(EditRefusal.OptionMissing, $"diga em role se a LUT é técnica ({Technical}: converte a gravação) ou criativa ({Creative}: dá um estilo). O arquivo não traz essa informação.", ("control", "role"));
         if (role == Technical && (layer.Strength != 1 || layer.Keys?.ContainsKey(Grading.Strength) == true))
-            throw new ArgumentException("uma LUT técnica converte a gravação e não tem força. Tire strength ou desligue a camada.");
+            throw EditRefusal.Of(EditRefusal.ConversionTakes, "uma LUT técnica converte a gravação e não tem força. Tire strength ou desligue a camada.", ("what", Grading.Strength));
     }
 
     public override GradePixel Compile(GradeLayer layer, GradeContext context)
     {
         var table = layer.Options!["table"];
-        return context.Asset?.Invoke(table) ?? throw new ArgumentException($"Cor, camada {layer.Id}: a LUT {table[..12]}… não está neste computador. Importe o arquivo de novo.");
+        return context.Asset?.Invoke(table) ?? throw EditRefusal.OfLayer(EditRefusal.LutMissing, layer.Id, $"a LUT {table[..12]}… não está neste computador. Importe o arquivo de novo.");
     }
 
     [GeneratedRegex(@"\A[0-9a-f]{64}\z")] private static partial Regex Sha256();

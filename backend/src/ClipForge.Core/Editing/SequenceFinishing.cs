@@ -121,7 +121,7 @@ public static partial class SequenceFinishing
         {
             // Both would correct the same picture, and nobody could say in which order.
             if (Colors.Any(name => finish.Keys?.ContainsKey(name) == true))
-                throw new ArgumentException("Use o ajuste de cor (grade) ou brilho, contraste e saturação do trecho, não os dois.");
+                throw EditRefusal.Of(EditRefusal.OldControls, "Use o ajuste de cor (grade) ou brilho, contraste e saturação do trecho, não os dois.");
             Grading.Validate(grade, extent);
             RequireStillConversions(grade);
             var moving = MovingGrade(grade, offset, length);
@@ -130,8 +130,9 @@ public static partial class SequenceFinishing
                     $"A cor animada soma até {MaxGradeFrames / 1800} minuto por trecho, e aqui soma {moving / 30d:0} s. Cor parada não conta. Divida o trecho e anime cada parte, ou aproxime os quadros-chave."));
             foreach (var layer in grade.Layers.Where(layer => layer.Enabled && layer.Mask is not null))
                 if (SequenceCurves.MovingFrames(offset, length, layer.Mask!.Parts.SelectMany(part => part.Keys?.Values ?? []).ToArray()) is var walked and > GradeMasks.MaxMovingFrames)
-                    throw new ArgumentException(FormattableString.Invariant(
-                        $"Cor, camada {layer.Id}: as janelas em movimento somam até {GradeMasks.MaxMovingFrames / 1800} minutos por trecho, e aqui somam {walked / 30d:0} s. Divida o trecho."));
+                    throw EditRefusal.OfLayer(EditRefusal.MaskMoves, layer.Id, EditRefusal.Say(
+                        $"as janelas em movimento somam até {GradeMasks.MaxMovingFrames / 1800} minutos por trecho, e aqui somam {walked / 30d:0} s. Divida o trecho."),
+                        ("minutes", GradeMasks.MaxMovingFrames / 1800), ("seconds", Math.Round(walked / 30d)));
         }
         if (finish.Framing is not { } framing) return;
         // Two crops of the same picture would leave the window's size and limits ambiguous.
@@ -151,7 +152,7 @@ public static partial class SequenceFinishing
     public static void RequireStillConversions(GradeDocument grade)
     {
         if (grade.Layers.FirstOrDefault(layer => layer.Type is "hdr" or "log" && Grading.IsAnimated(grade with { Layers = [layer] })) is { } moving)
-            throw new ArgumentException($"Cor, camada {moving.Id}: a conversão da gravação ({moving.Type}) não pode ser animada. Deixe-a parada e anime um ajuste depois dela.");
+            throw EditRefusal.OfLayer(EditRefusal.ConversionMoves, moving.Id, $"a conversão da gravação ({moving.Type}) não pode ser animada. Deixe-a parada e anime um ajuste depois dela.");
     }
 
     /// <param name="length">Frames of the sequence, which are the clock of the keys.</param>
@@ -163,7 +164,7 @@ public static partial class SequenceFinishing
             throw new ArgumentException($"A animação da cor da sequência vai até o quadro {extent - 1}, e a sequência tem {length} quadros. Traga os quadros-chave para dentro dela.");
         // The recording is converted before anything else, and each segment already has its colour when this one arrives.
         if (grade.Layers.FirstOrDefault(layer => layer.Type is "hdr" or "log" || layer.Type == "lut" && layer.Options?.GetValueOrDefault("role") == "technical") is { } conversion)
-            throw new ArgumentException($"Cor, camada {conversion.Id}: converter a gravação é por trecho. Na cor da sequência inteira, use só ajustes, estilos e LUT criativa.");
+            throw EditRefusal.OfLayer(EditRefusal.ConversionOnWhole, conversion.Id, "converter a gravação é por trecho. Na cor da sequência inteira, use só ajustes, estilos e LUT criativa.");
         RequireNoMasks(grade);
         if (MovingGrade(grade, 0, Math.Max(length, 1)) is var moving && moving > MaxGradeFrames)
             throw new ArgumentException(FormattableString.Invariant(
@@ -175,7 +176,7 @@ public static partial class SequenceFinishing
     public static void RequireNoMasks(GradeDocument grade)
     {
         if (grade.Layers.FirstOrDefault(layer => layer.Mask is not null) is { } masked)
-            throw new ArgumentException($"Cor, camada {masked.Id}: máscara é por trecho, porque o lugar dela é o da gravação de cada um. Na cor da sequência inteira, tire mask.");
+            throw EditRefusal.OfLayer(EditRefusal.MaskOnWhole, masked.Id, "máscara é por trecho, porque o lugar dela é o da gravação de cada um. Na cor da sequência inteira, tire mask.");
     }
 
     private static long KeyExtent(IReadOnlyDictionary<string, FinishKey[]>? keys) =>
@@ -248,15 +249,15 @@ public static partial class SequenceFinishing
         foreach (var (name, points) in keys)
         {
             if (!parameters.TryGetValue(name, out var parameter) || points is not { Length: >= 1 } || points.Length > most)
-                throw new ArgumentException($"Parâmetro desconhecido ou número inválido de quadros-chave: {name}.");
+                throw EditRefusal.Of(EditRefusal.KeysCount, $"Parâmetro desconhecido ou número inválido de quadros-chave: {name}.", ("control", name), ("max", most));
             var previous = -1L;
             foreach (var point in points)
             {
                 if (point is null || point.Frame <= previous || point.Frame >= length)
-                    throw new ArgumentException($"Quadros-chave de {name} devem ser únicos, crescentes e internos ao trecho.");
+                    throw EditRefusal.Of(EditRefusal.KeysPlace, $"Quadros-chave de {name} devem ser únicos, crescentes e internos ao trecho.", ("control", name));
                 if (SequenceCurves.Shaped(point.Curve) is not null && simpleOnly(name) is { } reason)
                     SequenceCurves.RequireSimple(point.Curve, name, reason);
-                Range(point.Value, parameter.Min, parameter.Max, name);
+                Range(point.Value, parameter, name);
                 previous = point.Frame;
             }
             SequenceCurves.RequireRange(points, parameter.Min, parameter.Max, name);
@@ -288,10 +289,15 @@ public static partial class SequenceFinishing
     internal static IReadOnlyDictionary<string, FinishParameter> Parameters(Dictionary<string, FinishParameter> parameters) =>
         new ReadOnlyDictionary<string, FinishParameter>(parameters);
 
-    internal static void Range(double value, double min, double max, string name)
+    internal static void Range(double value, FinishParameter parameter, string name) => Range(value, parameter.Min, parameter.Max, name, parameter.Unit);
+
+    /// <param name="unit">For a screen that shows this control in another scale, such as a part of a whole in percentage.</param>
+    /// <param name="axis">Of a point of a curve or of a window.</param>
+    internal static void Range(double value, double min, double max, string name, string unit = "", string? axis = null)
     {
         if (!double.IsFinite(value) || value < min || value > max)
-            throw new ArgumentException(FormattableString.Invariant($"{name}: use um valor entre {min} e {max}."));
+            throw EditRefusal.Of(EditRefusal.OutOfRange, EditRefusal.Say($"{name}{(axis is null ? "" : ", " + axis)}: use um valor entre {min} e {max}."),
+                [("control", name), ("min", min), ("max", max), .. unit == "" ? [] : new (string, object)[] { ("unit", unit) }, .. axis is null ? [] : new (string, object)[] { ("axis", axis) }]);
     }
 
     [GeneratedRegex(@"\A[A-Za-z0-9 _-]+\z")] private static partial Regex FontName();

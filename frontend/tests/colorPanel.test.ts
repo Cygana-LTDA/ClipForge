@@ -44,7 +44,7 @@ test('nothing changes while the version is being saved, because the panel closes
   await page.key('ArrowUp')
   assert.equal(await value('Exposição'), before)
   // Refused, the panel is as it was and can be used again.
-  await page.evaluate('window.endSave("A sequência mudou em outra janela.")')
+  await page.evaluate('window.endSave(new Error("A sequência mudou em outra janela."))')
   await page.until('document.querySelector(".color-error")')
   await page.click(named('Exposição'))
   await page.key('ArrowUp')

@@ -62,7 +62,7 @@ internal sealed class AdjustLayer : GradeLayerType
     {
         // Falling faster than one degree per degree, the curve would send two hues past each other.
         if (Curve(layer, "hueHue") is { SteepestFall: < -.95 })
-            throw new ArgumentException("hueHue: a curva desce tão depressa que um matiz passaria por cima do outro. Diminua o deslocamento ou afaste os pontos.");
+            throw EditRefusal.Of(EditRefusal.HueFolds, "hueHue: a curva desce tão depressa que um matiz passaria por cima do outro. Diminua o deslocamento ou afaste os pontos.", ("control", "hueHue"));
     }
 
     public override GradePixel? Compile(GradeLayer layer, GradeContext context)

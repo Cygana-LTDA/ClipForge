@@ -436,12 +436,6 @@ export function moveMesh(start: { hue: number[][]; saturation: number[][] }, poi
   return { hue: move('hue'), saturation: move('saturation') }
 }
 
-/** Line and column of the message that refuses a mesh, counted from 0. */
-export function refusedMeshPoint(message: string): MeshPoint | null {
-  const [, row, column] = /linha (\d+), coluna (\d+)/.exec(message) ?? []
-  return row ? { row: Number(row) - 1, column: Number(column) - 1 } : null
-}
-
 // ---- The segment -------------------------------------------------------------------------------------------------------
 
 /** The three colour controls the finishing always had. The API refuses them together with a grade. */

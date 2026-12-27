@@ -61,7 +61,7 @@ public sealed class GradeDocumentTests
         Refused("master: use de 2 a 16 pontos", One(Layer(""","curves":{"master":[{"x":0,"y":0}]}""")));
         Refused("master: use de 2 a 16 pontos", One(Layer(""","curves":{"master":[null,{"x":0,"y":0}]}""")));
         Refused("master, y: use um valor entre 0 e 1", One(Layer(""","curves":{"master":[{"x":0,"y":0},{"x":1,"y":1.1}]}""")));
-        Refused("da esquerda para a direita, com pelo menos 0.04", One(Layer(""","curves":{"master":[{"x":0.5,"y":0},{"x":0.5,"y":1}]}""")));
+        Refused("da esquerda para a direita, com pelo menos 0,04", One(Layer(""","curves":{"master":[{"x":0.5,"y":0},{"x":0.5,"y":1}]}""")));
         Refused("com pelo menos 35 entre um e outro", One(Layer(""","curves":{"hueLuma":[{"x":20,"y":1},{"x":49,"y":0.7}]}""")));
         Refused("também na volta do círculo", One(Layer(""","curves":{"hueLuma":[{"x":10,"y":1},{"x":100,"y":1},{"x":345,"y":0.7}]}""")));
         Refused("360 e 0 são o mesmo lugar", One(Layer(""","curves":{"hueLuma":[{"x":360,"y":1}]}""")));
