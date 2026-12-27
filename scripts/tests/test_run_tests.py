@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import builds, changes, commands, common, execution, lanes, machine_turns, rendering, reserves, rooms, timing  # noqa: E402
+from testrunner import builds, changes, commands, common, execution, lanes, machine_turns, outputs, rendering, reserves, rooms, timing  # noqa: E402
 import job_memory  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import scheduler  # noqa: E402
@@ -463,17 +463,17 @@ def test_the_general_lane_lets_a_second_run_in_and_never_a_third(monkeypatch):
 def test_two_runs_of_one_lane_never_write_in_the_same_folder(monkeypatch):
     monkeypatch.setattr(builds, "compiles", lambda suite, lane: True)     # not what this checkout has compiled
     quick, second = common.QUICK, f"{common.QUICK}-2"
-    with run_tests.output_folder("api", quick) as api, run_tests.output_folder("core", quick) as core, \
-            run_tests.output_folder("vertical-ad", quick) as ad:
+    with outputs.output_folder("api", quick) as api, outputs.output_folder("core", quick) as core, \
+            outputs.output_folder("vertical-ad", quick) as ad:
         assert (api, core, ad) == (quick, second, quick)                # the .NET suites build the same projects
-    with run_tests.output_folder("core", quick) as core:
+    with outputs.output_folder("core", quick) as core:
         assert core == quick
     entered = threading.Event()
 
     def golden():
-        with run_tests.output_folder("animation-golden", quick, poll=0.02):
+        with outputs.output_folder("animation-golden", quick, poll=0.02):
             entered.set()
-    with run_tests.output_folder("animation-golden", quick):            # a program that writes where it wants: alone
+    with outputs.output_folder("animation-golden", quick):            # a program that writes where it wants: alone
         (other := threading.Thread(target=golden)).start()
         assert not entered.wait(0.2)
     other.join(5)
@@ -540,14 +540,14 @@ def test_a_build_waits_for_who_reads_its_folder_and_readers_do_not_wait_for_each
         raise Waited
 
     monkeypatch.setattr(time, "sleep", sleep)
-    with run_tests.shared_output("library", read), run_tests.shared_output("animation-e2e", suite_map.SUITES["animation-e2e"][1]):
-        with run_tests.shared_output("frontend", suite_map.SUITES["frontend"][1]), \
-                run_tests.shared_output("scripts", suite_map.SUITES["scripts"][0]):
+    with outputs.shared_output("library", read), outputs.shared_output("animation-e2e", suite_map.SUITES["animation-e2e"][1]):
+        with outputs.shared_output("frontend", suite_map.SUITES["frontend"][1]), \
+                outputs.shared_output("scripts", suite_map.SUITES["scripts"][0]):
             assert not waited
         with pytest.raises(Waited):
-            with run_tests.shared_output("animation", build):
+            with outputs.shared_output("animation", build):
                 pytest.fail("recompilou o que a biblioteca está lendo")
-    with run_tests.shared_output("animation", build):
+    with outputs.shared_output("animation", build):
         assert len(waited) == 1
 
 
@@ -1677,7 +1677,7 @@ def test_nothing_reads_the_folder_the_tree_hash_leaves_out():
                             "--", "*.py", "*.cs", "*.ts", "*.tsx", "*.mjs", "*.js", "*.cjs", "*.json", "*.ps1", "*.csproj"],
                            capture_output=True, text=True).stdout.split()
     assert "scripts/run_tests.py" in found, "a busca não acha nem o que está lá"
-    assert set(found) <= {"scripts/run_tests.py", "scripts/tests/test_run_tests.py"}, found
+    assert set(found) <= {"scripts/run_tests.py", "scripts/testrunner/outputs.py", "scripts/tests/test_run_tests.py"}, found
     inside = [p for p in (common.ROOT / "frontend" / "tests").rglob("*.ts") if "/dist" in p.read_text(encoding="utf-8")]
     assert not inside, inside
 
@@ -1919,7 +1919,7 @@ def test_what_does_not_compile_never_enters_the_queue(compiler, monkeypatch, cap
 
 
 def test_the_build_ahead_of_the_queue_goes_where_the_tests_look_and_only_when_needed(compiler):
-    ahead = lambda plan: run_tests.compile_first(plan, common.QUICK, {}, 0)
+    ahead = lambda plan: outputs.compile_first(plan, common.QUICK, {}, 0)
     assert ahead({"scripts": [], "api": []}) == {} and len(compiler.commands) == 1
     cmd = compiler.commands.pop()
     assert "-m:2" in cmd and cmd[-1] == str(common.ROOT / common.DOTNET_OUTPUT / common.QUICK)
@@ -1928,19 +1928,19 @@ def test_the_build_ahead_of_the_queue_goes_where_the_tests_look_and_only_when_ne
 
 
 def test_no_build_goes_ahead_beside_a_measurement_or_another_build(compiler, monkeypatch):
-    ahead = lambda: run_tests.compile_first({"api": []}, common.QUICK, {}, 0)
+    ahead = lambda: outputs.compile_first({"api": []}, common.QUICK, {}, 0)
     with monkeypatch.context() as patch:
         patch.setattr(scheduler, "measure_lock_holder", lambda: {"pid": 1})
         assert ahead() == {} and not compiler.commands
-    monkeypatch.setattr(run_tests, "BUILD_WAIT_S", 0.1)
-    with run_tests.only_compiler() as first:
+    monkeypatch.setattr(outputs, "BUILD_WAIT_S", 0.1)
+    with outputs.only_compiler() as first:
         assert first and ahead() == {} and not compiler.commands
     assert ahead() == {} and compiler.commands
 
 
 def test_the_types_are_checked_ahead_only_for_the_whole_suite(compiler, tmp_path):
     tsc = tmp_path / "animation" / "node_modules" / "typescript" / "bin" / "tsc"
-    ahead = lambda args: run_tests.compile_first({"animation": args}, common.QUICK, {}, 0, tmp_path)
+    ahead = lambda args: outputs.compile_first({"animation": args}, common.QUICK, {}, 0, tmp_path)
     compiler.code = 2
     assert ahead([]) == {}                                              # no packages here: its build will say so
     tsc.parent.mkdir(parents=True)
@@ -1951,8 +1951,8 @@ def test_the_types_are_checked_ahead_only_for_the_whole_suite(compiler, tmp_path
 
 def test_a_net_suite_takes_the_folder_of_any_lane_where_nothing_is_left_to_compile(monkeypatch):
     monkeypatch.setattr(builds, "compiles", lambda suite, lane: lane != common.LIGHT)
-    with run_tests.output_folder("api", common.GENERAL) as one, run_tests.output_folder("core", common.GENERAL) as two, \
-            run_tests.output_folder("core", common.GENERAL) as three, run_tests.output_folder("api", common.GENERAL, wait=False) as none:
+    with outputs.output_folder("api", common.GENERAL) as one, outputs.output_folder("core", common.GENERAL) as two, \
+            outputs.output_folder("core", common.GENERAL) as three, outputs.output_folder("api", common.GENERAL, wait=False) as none:
         assert (one, two, three, none) == (common.LIGHT, common.GENERAL, f"{common.GENERAL}-2", None)
 
 
