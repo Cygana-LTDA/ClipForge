@@ -297,6 +297,11 @@ aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as 
       mudar precisa trocar a chave à mão. (`FILTERS_OF_ALWAYS` não vê o x264 nem o grafo do concat)
     - A prancha e o recorte da pessoa ainda pedem funções ao arquivo grande. (`build.X` em `sheet.py` e `layer_matte.py`; item 4)
     - O guia do pedido está no limite de tamanho: antes de acrescentar algo, é preciso tirar ou mudar de arquivo. (`edit-json.md`, 8.000 tokens)
+242. **Pastas da tela: o que sobrou.** Os arquivos já estão em pastas por assunto (`docs/index.html#tela-pastas`).
+    - Os testes da tela continuam todos numa pasta só, porque o mapa de testes cita sete deles pelo caminho. (`frontend/tests`, `scripts/suite_map.py`)
+    - Os campos de legenda da montagem ainda moram no arquivo da montagem. (`SequenceAssemblyEditor.tsx`, 476 linhas)
+    - Três imagens não são usadas por ninguém: vieram do modelo de site e podem sair. (`frontend/src/assets`)
+    - Uma parte registrada sozinha pode não compilar, e o registro aceita. (`commit_paths.py`)
 
 ## Melhorias pedidas pelos agentes
 
