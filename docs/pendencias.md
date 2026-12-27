@@ -152,8 +152,7 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 ## Correção de cor
 
 O que falta no plano, com o caminho técnico: `docs/melhorias-cor.md`. Onde fica cada função na tela: `docs/index.html#cor-funcoes`. As
-imagens citadas estão em `artifacts/cor-2026-12/entregas/`. As perguntas para você estão juntas, em «Decisões do usuário», logo abaixo da
-lista de trabalho.
+imagens citadas estão em `artifacts/cor-2026-12/entregas/`. O visual da cor foi aprovado em 27/12/2026.
 
 «Nível» é um passo de cor numa escala de 255, do preto ao branco. Até 2, quase ninguém vê a diferença.
 
@@ -222,34 +221,6 @@ lista de trabalho.
     - cancelar a medida da cor automática no meio da leitura.
 
     (COR, «A conferir»)
-
-### Decisões do usuário
-
-206. **Corrigir a mudança de cor na abertura também nos anúncios de visual antigo?** Quando a tomada se junta à abertura preta, a cor muda em média
-    1,6 nível, e até 22 numa cor viva. Com a cor nova isso já não acontece.
-    - Opções: corrigir em todos ou deixar o visual antigo como está.
-    - Recomendação: deixar como está. Um anúncio já aprovado sairia um pouco diferente se fosse refeito. Os vídeos prontos não mudam em nenhum dos
-      casos. (COR S14)
-207. **Guardar ou apagar as gravações baixadas para os testes?** São 773 MB numa pasta temporária, que o Windows pode limpar, e cinco arquivos na sua
-    pasta Downloads, 609 MB: quatro imagens da ARRI e um vídeo da Sony. As licenças não deixam publicar.
-    - Opções: guardar tudo numa pasta fixa fora do projeto, guardar só o principal ou apagar tudo.
-    - Recomendação: mandar para a Lixeira. O visual da cor foi aprovado em 27/12/2026, e era por isso que elas ficavam.
-209. **Duas funções ficaram mais simples que nos programas grandes. Está bom assim?** «HDR Grading» ajusta uma gravação HDR, mas o vídeo sai em cor
-    comum. «Node-based Grading» é uma lista de camadas, e não um desenho de caixas ligadas.
-    - Opções: ficar assim ou pedir a versão completa de uma delas, ou das duas.
-    - Recomendação: ficar assim. A primeira pediria uma tela HDR para você aprovar; a segunda mudaria o jeito de usar, e não a cor do vídeo.
-208. **Autorizar o download do OpenColorIO?** É um programa livre de cor, de cerca de 4 MB. Serviria só para conferir as contas nos testes; os vídeos
-    não dependem dele.
-    - Opções: autorizar ou dispensar.
-    - Recomendação: dispensar por agora. As conversões já foram conferidas com gravações reais da ARRI e da Sony.
-210. **Podemos tirar da sua lista de funcionalidades as funções de cor que ficaram prontas?** Em
-    `docs/funcionalidades_edicao_casos_de_uso.md`, as seções 10 e 11 ainda trazem as 45 como faltando, seis delas com «Cobertura parcial». A
-    regra da lista manda tirar o que terminou. O arquivo é seu e não foi mexido.
-    - Opções: nós tiramos as prontas, nós só corrigimos as marcas ou você mesmo mexe.
-    - Recomendação: tirarmos as prontas agora, porque o visual da cor foi aprovado em 27/12/2026. As duas do item 209 ficam na lista se você quiser as versões completas.
-211. **Podemos apagar o arquivo vazio `nul`** da pasta principal do projeto? Foi criado em 26/12 às 11h45, e não se sabe por qual programa.
-    - Opções: apagar ou deixar.
-    - Recomendação: apagar. Ele está vazio, e o nome atrapalha alguns programas do Windows.
 
 ### Materiais que faltam para conferir
 

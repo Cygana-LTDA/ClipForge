@@ -5,7 +5,7 @@ cada uma das 45 funções, em `docs/index.html#cor-funcoes`; como usar, na Skill
 que a pessoa percebe, e as perguntas ao usuário estão em `docs/pendencias.md`, «Correção de cor»: aqui fica só o caminho técnico. Quando um
 item for feito, apague-o aqui e lá no mesmo commit. A numeração não é refeita, porque `docs/pendencias.md` cita os itens pelo número.
 
-A lista das 45 funções é do usuário (26/12/2026) e fica fora do Git. Pesquisa, fórmulas e medidas estão em `artifacts/cor-2026-12/`, só nesta
+As 45 funções saíram da lista do usuário em 27/12/2026, já prontas. Pesquisa, fórmulas e medidas estão em `artifacts/cor-2026-12/`, só nesta
 máquina.
 
 ## Decisões que continuam valendo
@@ -16,10 +16,10 @@ máquina.
 | Organização | Lista de camadas em ordem, com máscara, força e mistura. Sem quadro de nós |
 | HDR | A gravação HDR vira vídeo comum. O programa não entrega HDR |
 | Log | O programa sugere e a pessoa confirma, nunca em silêncio |
-| Anúncio vertical | A cor nova é opcional. Anúncio sem ela sai com os mesmos filtros de antes |
+| Anúncio vertical | A cor nova é opcional. Anúncio sem ela sai com os mesmos filtros de antes, também na junção com a abertura |
 | Estilos | São opções com força de 0 a 100%. O programa não escolhe nenhum |
 
-HDR e organização têm uma pergunta em aberto ao usuário (item 209 das pendências). Até a resposta, vale a tabela.
+O usuário confirmou HDR, organização e o anúncio antigo em 27/12/2026, no mesmo dia em que aprovou o visual da cor.
 
 ## Regras para quem mexer na cor
 
@@ -35,8 +35,6 @@ HDR e organização têm uma pergunta em aberto ao usuário (item 209 das pendê
 
 A coluna do meio é o item de `docs/pendencias.md`. A última traz nomes de classe ou de arquivo, sem a pasta.
 
-### Sem depender do usuário
-
 | # | Pendência | Caminho técnico | Onde |
 |---|---|---|---|
 | S2 | 192 | `grade` opcional por tomada no `edit.json`, aplicado antes do geral. Os números já saem de `qc.match_takes`. | `adcolor.py`, `build.py`, `VerticalAdEditContract` |
@@ -50,12 +48,6 @@ A coluna do meio é o item de `docs/pendencias.md`. A última traz nomes de clas
 | S16 | 216 | Hoje `GradeGamut.Push` só entra com fator acima de 1. Limitar o croma também quando `hueHue` muda o matiz com fator 1 foi medido e recusado: muda 13,8% das cores, até 59 níveis, e os estilos salvos. Só com um `mathVersion` novo. | `AdjustLayer.Intensity` |
 | S17 | 217 | Peso menor da parte `range` no escuro foi medido e recusado: enfraquece a pele escura. Tentar estabilizar o matiz perto do preto, com prova em pele escura. | `GradeMasks` |
 
-### Dependem de uma resposta do usuário
-
-| # | Pendência | Caminho técnico |
-|---|---|---|
-| S14 | 206 | Com o sim, usar `plate_join` também nos anúncios de visual antigo. Refeitos, deixam de sair com os mesmos bytes. |
-
 ### A conferir
 
 A lista está nas pendências, itens 203 e 204, e as gravações reais que faltam, nos itens 212 a 215. O que passar por inteiro sai de lá.
@@ -63,6 +55,7 @@ A lista está nas pendências, itens 203 e 204, e as gravações reais que falta
 ## O que fica de fora
 
 - **Entregar em HDR.** Pede outra prévia, outro caminho para as legendas e uma tela HDR para aprovar.
+- **OpenColorIO** para conferir as contas. As conversões já foram conferidas com gravações reais da ARRI e da Sony.
 - **Quadro de nós.** O documento pode virar grafo depois sem perder nada.
 - **Cor em B-roll e em imagens inseridas.** O contrato delas é outro. Entra se o usuário pedir.
 - **Modelos novos** (MediaPipe, SAM 2.1) e redes neurais para igualar cores.

@@ -1,9 +1,9 @@
 ## O que está nesta lista
 
-**Só o que o ClipForge ainda não tem, ou tem em parte.** O que já está pronto saiu da lista em 24/12/2026, a pedido do usuário; ao terminar uma
-funcionalidade, tire o item daqui. São 415 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 797 sem cobertura. «Vale incluir» traz o que outros programas acrescentam à mesma função.
+**Só o que o ClipForge ainda não tem, ou tem em parte.** O que já está pronto saiu da lista em 24/12/2026, a pedido do usuário; as 45 funções de cor (seções 10 e 11) saíram em 27/12/2026, depois de aprovadas; ao terminar uma
+funcionalidade, tire o item daqui. São 409 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 758 sem cobertura. «Vale incluir» traz o que outros programas acrescentam à mesma função.
 
-O que já existe está descrito em: [Sequência e acabamento](index.html#sequencia-edicao) · [Prévia, QC e percepção](index.html#api-revisao-sequencia) · [Escuta A/B de redução de ruído](index.html#api-recuperacao-audio-sequencia) · [Tratamento de voz](index.html#tratamento-voz-sequencia) · [Legenda por palavra](index.html#legenda-por-palavra) · [Motor de animação](index.html#motor-animacao) · [Estúdio de pixel art](index.html#estudio-pixel) · [Cenário 3D](index.html#cenario-3d) · [Anúncios verticais](index.html#composicoes-verticais) · [Produção narrativa](index.html#producao-narrativa) · [Biblioteca](index.html#biblioteca)
+O que já existe está descrito em: [Sequência e acabamento](index.html#sequencia-edicao) · [Cor](index.html#cor-funcoes) · [Prévia, QC e percepção](index.html#api-revisao-sequencia) · [Escuta A/B de redução de ruído](index.html#api-recuperacao-audio-sequencia) · [Tratamento de voz](index.html#tratamento-voz-sequencia) · [Legenda por palavra](index.html#legenda-por-palavra) · [Motor de animação](index.html#motor-animacao) · [Estúdio de pixel art](index.html#estudio-pixel) · [Cenário 3D](index.html#cenario-3d) · [Anúncios verticais](index.html#composicoes-verticais) · [Produção narrativa](index.html#producao-narrativa) · [Biblioteca](index.html#biblioteca)
 
 # **1. Timeline e manipulação de clipes**
 
@@ -488,108 +488,6 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Parallax Effect:** simulação de profundidade pela movimentação independente de camadas.  
   **Cobertura parcial no ClipForge.** As cenas em perspectiva do motor têm profundidade quando a câmera anda. Não separa planos de uma foto.  
   **Caso de uso:** Dar profundidade a uma imagem estática separando fundo e primeiro plano.
-
-# **10. Correção de cor — Color Correction**
-
-- **Highlights:** ajuste das regiões mais iluminadas.  
-  **Caso de uso:** Recuperar detalhes de nuvens, janelas ou reflexos quando o material permite.
-- **Shadows:** ajuste das regiões escuras.  
-  **Caso de uso:** Revelar detalhes em roupas escuras ou regiões pouco iluminadas.
-- **Whites:** controle dos tons próximos ao branco.  
-  **Caso de uso:** Ajustar o ponto branco para dar brilho sem perder informação desnecessariamente.
-- **Blacks:** controle dos tons próximos ao preto.  
-  **Caso de uso:** Ajustar o ponto preto para obter profundidade sem esmagar sombras.
-- **White Balance:** neutralização das dominantes de cor.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Temperatura e matiz no anúncio, com medida do branco na revisão.  
-  **Caso de uso:** Fazer objetos neutros parecerem neutros e manter cores consistentes.
-- **Vibrance:** ajuste seletivo da saturação.  
-  **Caso de uso:** Valorizar cores pouco saturadas preservando melhor as já intensas.
-- **Gamma:** ajuste dos tons médios.  
-  **Caso de uso:** Clarear rostos e tons médios sem alterar igualmente os extremos.
-- **Lift:** controle predominante das regiões escuras.  
-  **Caso de uso:** Ajustar a aparência das sombras e dos pretos.
-- **Gain:** controle predominante das regiões claras.  
-  **Caso de uso:** Controlar a intensidade e a coloração das áreas mais claras.
-- **Offset:** alteração global dos níveis de cor.  
-  **Caso de uso:** Compensar uma dominante cromática ou mudança global de exposição.
-- **RGB Curves:** controle tonal individual dos canais vermelho, verde e azul.  
-  **Caso de uso:** Corrigir uma dominante de cor somente em determinadas regiões tonais.
-- **Luma Curve:** controle da distribuição de luminosidade.  
-  **Caso de uso:** Construir contraste personalizado sem alterar diretamente a tonalidade das cores.
-- **Hue vs. Hue:** substituição seletiva de tonalidades.  
-  **Caso de uso:** Mudar a cor de um produto ou cenário sem afetar todas as outras cores.
-- **Hue vs. Saturation:** ajuste de saturação por tonalidade.  
-  **Caso de uso:** Reduzir o verde exagerado de uma vegetação sem dessaturar o restante.
-- **Hue vs. Luma:** ajuste de luminosidade por tonalidade.  
-  **Caso de uso:** Clarear um objeto azul sem elevar a luminosidade global.
-- **Luma vs. Saturation:** ajuste de saturação por luminosidade.  
-  **Caso de uso:** Reduzir cores excessivas em sombras ou altas luzes.
-- **Saturation vs. Saturation:** ajuste seletivo conforme o nível original de saturação.  
-  **Caso de uso:** Controlar cores muito saturadas preservando as regiões mais discretas.
-- **Color Wheels:** manipulação das cores por regiões tonais.  
-  **Caso de uso:** Criar equilíbrio cromático independente nas sombras, meios-tons e luzes.
-- **Color Match:** correspondência de cores entre imagens.  
-  **Cobertura parcial no ClipForge.** O anúncio vertical avisa quando a cor de um trecho destoa. A correção é manual.  
-  **Caso de uso:** Fazer câmeras diferentes parecerem parte da mesma gravação.
-- **Auto Color Correction:** correção automática de cor.  
-  **Caso de uso:** Obter uma base visual equilibrada rapidamente antes de ajustes manuais.
-- **Skin Tone Correction:** ajuste específico dos tons de pele.  
-  **Caso de uso:** Corrigir dominantes na pele sem alterar desnecessariamente o cenário.
-- **Selective Color Correction:** correção de regiões ou cores específicas.  
-  **Caso de uso:** Ajustar apenas o objeto, região ou cor que apresenta problema.
-- **Color Qualifier:** seleção de pixels por características cromáticas.  
-  **Caso de uso:** Selecionar uma faixa de cor para corrigir pele, céu ou um produto.
-- **Color Warper:** manipulação de relações cromáticas por meio de uma malha.  
-  **Caso de uso:** Refinar várias relações de cor simultaneamente com controle visual.
-- **Gamut Mapping:** adaptação das cores entre espaços cromáticos.  
-  **Caso de uso:** Evitar cores fora das capacidades do dispositivo ou padrão de destino.
-- **Tone Mapping:** adaptação da faixa dinâmica.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. HDR do celular convertido para SDR no anúncio.  
-  **Caso de uso:** Preservar a aparência de altas luzes ao converter HDR para SDR.
-- **Color Space Transform:** conversão entre espaços de cor.  
-  **Cobertura parcial no ClipForge.** O anúncio vertical converte HDR de celular para a cor comum. Gravação em Log não é convertida.  
-  **Caso de uso:** Converter material Log ou de outra câmera para um espaço de trabalho comum.
-
-# **11. Estilização de cor — Color Grading**
-
-- **LUTs:** aplicação de tabelas de transformação de cores.  
-  **Caso de uso:** Aplicar uma transformação cromática padronizada a várias tomadas.
-- **Technical LUTs:** conversão técnica entre perfis e espaços de cor.  
-  **Caso de uso:** Converter uma gravação Log para um espaço de cor de visualização adequado.
-- **Creative LUTs:** aplicação de estilos cromáticos.  
-  **Caso de uso:** Aplicar rapidamente uma estética de marca ou referência visual.
-- **Cinematic Grading:** construção de estilos visuais cinematográficos.  
-  **Cobertura parcial no ClipForge.** O anúncio vertical tem um visual escuro pronto e ajustes por cima. Não há outros estilos.  
-  **Caso de uso:** Construir uma atmosfera visual coerente com o gênero e a narrativa.
-- **Teal and Orange:** estilização baseada em contraste entre tons azulados e alaranjados.  
-  **Caso de uso:** Separar visualmente tons de pele quentes de cenários frios.
-- **Film Emulation:** simulação das características cromáticas de películas.  
-  **Caso de uso:** Reproduzir a aparência de filmes analógicos em gravações digitais.
-- **Bleach Bypass:** simulação de contraste elevado e baixa saturação.  
-  **Caso de uso:** Criar uma aparência áspera, dramática ou industrial.
-- **Sepia:** aplicação de tonalidades amarronzadas.  
-  **Caso de uso:** Evocar fotografias antigas ou lembranças históricas.
-- **Duotone:** estilização utilizando duas cores predominantes.  
-  **Caso de uso:** Construir peças gráficas com uma paleta reduzida e identidade forte.
-- **Color Isolation:** preservação seletiva de determinadas cores.  
-  **Caso de uso:** Destacar um objeto colorido em um cenário dessaturado.
-- **Split Toning:** aplicação de tonalidades diferentes em sombras e realces.  
-  **Caso de uso:** Criar atmosferas contrastantes, como sombras frias e luzes quentes.
-- **Halation:** simulação de dispersão luminosa nas áreas de alto brilho.  
-  **Caso de uso:** Reproduzir halos luminosos característicos de certas películas.
-- **Film Grain:** simulação de granulação de película.  
-  **Cobertura parcial no ClipForge.** O motor de animação põe grão ajustável. A Edição não.  
-  **Caso de uso:** Adicionar textura orgânica e reduzir a aparência excessivamente digital.
-- **Film Fade:** simulação de contraste reduzido e pretos elevados.  
-  **Caso de uso:** Criar uma estética suave, nostálgica ou desbotada.
-- **HDR Grading:** manipulação de imagens com alta faixa dinâmica.  
-  **Caso de uso:** Preservar e estilizar detalhes em luzes intensas e sombras de uma entrega HDR.
-- **Power Windows:** aplicação localizada de correções por máscaras.  
-  **Caso de uso:** Iluminar um rosto ou escurecer um fundo sem alterar toda a imagem.
-- **Node-based Grading:** organização das correções em nós conectados.  
-  **Caso de uso:** Separar correções técnicas e criativas em etapas controláveis e reutilizáveis.
-- **Layer-based Grading:** organização das correções em camadas.  
-  **Caso de uso:** Organizar ajustes em camadas que possam ser modificadas individualmente.
 
 # **12. Instrumentos de análise de imagem**
 
