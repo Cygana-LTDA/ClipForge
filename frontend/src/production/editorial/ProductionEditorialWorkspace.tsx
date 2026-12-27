@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { ProductionApiError } from './productionApi'
+import { ProductionApiError } from '../productionApi'
 import {
   editorialExportPath, mutateEditorial, previewResearch, previewScript, readResearch, readResearchRevision, readScript, readScriptRevision,
 } from './productionEditorialApi'

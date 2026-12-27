@@ -1,4 +1,4 @@
-import { mediaPost, mediaRequest, productionMediaApi } from './shared/productionMediaApi'
+import { mediaPost, mediaRequest, productionMediaApi } from '../../shared/productionMediaApi'
 
 export type TimelineMotion = 'none' | 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right'
 export type TimelineTransition = 'cut' | 'dip'

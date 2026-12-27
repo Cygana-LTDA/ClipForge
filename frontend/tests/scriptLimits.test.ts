@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { frameFormat } from '../src/shared/frameFormats.ts'
-import { scriptLimits, scriptTextProblem } from '../src/scriptLimits.ts'
+import { scriptLimits, scriptTextProblem } from '../src/production/editorial/scriptLimits.ts'
 
 test('the limits are the ones of EnglishScriptLimitsTests', () => {
   assert.deepEqual(scriptLimits(), { blocks: 80, paragraphs: 400 })

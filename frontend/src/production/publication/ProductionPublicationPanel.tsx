@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { isDefinitiveMediaError, productionMediaError } from './shared/productionMediaApi'
+import { isDefinitiveMediaError, productionMediaError } from '../../shared/productionMediaApi'
 import { getApprovedProvenance, getPublication, getPublicationProposals, packageUrl, thumbnailUrl, writePublication } from './productionPublicationApi'
 import type { EditorialChecklist, PublicationDocument, PublicationIntent, PublicationOperation, PublicationProposals, PublicationProvenance, PublicationState, ScriptPlace } from './productionPublicationApi'
 import PublicationChapters from './ProductionPublicationChapters'
-import './shared/ProductionMediaPanels.css'
+import '../../shared/ProductionMediaPanels.css'
 
 const checklistItems: { key: keyof EditorialChecklist; label: string }[] = [
   { key: 'copyright', label: 'Verifiquei direitos, licenças e atribuições.' },

@@ -9,7 +9,7 @@ import './shared/ProductionStudio.css'
 import './Workspace.css'
 
 const Editing = lazy(() => import('./EditingStudio'))
-const Narrative = lazy(() => import('./ProductionStudio'))
+const Narrative = lazy(() => import('./production/ProductionStudio'))
 const Opportunities = lazy(() => import('./opportunities/OpportunityStudio'))
 const Planning = lazy(() => import('./planning/VideoPlanningStudio'))
 const Motion = lazy(() => import('./motion/MotionStudio'))

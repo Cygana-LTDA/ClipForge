@@ -1,4 +1,4 @@
-import { ProductionApiError } from './productionApi'
+import { ProductionApiError } from '../productionApi'
 
 export type EditorialStage = 'research' | 'script'
 export type EditorialDecision = 'approved' | 'rejected'

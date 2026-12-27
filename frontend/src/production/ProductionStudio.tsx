@@ -5,14 +5,14 @@ import {
   storePendingProduction, verifyProductionMutation,
 } from './productionApi'
 import type { Brief, PendingMutation, ProductionDetail, ProductionMutation, ProductionPlanSource, ProductionState } from './productionApi'
-import { navigate } from './shared/navigation'
-import ProductionEditorialWorkspace from './ProductionEditorialWorkspace'
-import NarrationVoiceTest from './NarrationVoiceTest'
-import ProductionNarrationPanel from './ProductionNarrationPanel'
-import ProductionVisualAssetsPanel from './ProductionVisualAssetsPanel'
-import ProductionTimelinePanel from './ProductionTimelinePanel'
-import ProductionPublicationPanel from './ProductionPublicationPanel'
-import './shared/ProductionStudio.css'
+import { navigate } from '../shared/navigation'
+import ProductionEditorialWorkspace from './editorial/ProductionEditorialWorkspace'
+import NarrationVoiceTest from './narration/NarrationVoiceTest'
+import ProductionNarrationPanel from './narration/ProductionNarrationPanel'
+import ProductionVisualAssetsPanel from './assets/ProductionVisualAssetsPanel'
+import ProductionTimelinePanel from './timeline/ProductionTimelinePanel'
+import ProductionPublicationPanel from './publication/ProductionPublicationPanel'
+import '../shared/ProductionStudio.css'
 
 const emptyBrief: Brief = { title: '', audience: '', language: 'en', format: '16:9', targetDurationSeconds: 600 }
 const stageLabels = {

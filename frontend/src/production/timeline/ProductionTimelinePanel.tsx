@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isDefinitiveMediaError, productionMediaError } from './shared/productionMediaApi'
+import { isDefinitiveMediaError, productionMediaError } from '../../shared/productionMediaApi'
 import {
   applyTimelineCommand, cancelTimelineJob, readTimeline, readTimelineRevision, readTimelineTemplate,
   simulateTimelineJob, timelineDocumentUrl, timelineTime, timelineVideoUrl,
@@ -8,12 +8,12 @@ import type {
   TimelineCommand, TimelineDecision, TimelineDocument, TimelineJob, TimelineMode,
   TimelineOutput, TimelineRenderPlan, TimelineRevision, TimelineState, TimelineTemplate,
 } from './productionTimelineApi'
-import { useActivityArea, useEditorActivity } from './shared/editorActivity'
+import { useActivityArea, useEditorActivity } from '../../shared/editorActivity'
 import { timelineEdits } from './timelineEdits'
-import JobWaitReason from './shared/JobWaitReason'
-import EditorActivityStatus from './shared/EditorActivityStatus'
+import JobWaitReason from '../../shared/JobWaitReason'
+import EditorActivityStatus from '../../shared/EditorActivityStatus'
 import ProductionTimelineEditor from './ProductionTimelineEditor'
-import './shared/ProductionMediaPanels.css'
+import '../../shared/ProductionMediaPanels.css'
 import './ProductionTimelinePanel.css'
 
 const labels = { preview: 'Prévia', final: 'Vídeo final' }

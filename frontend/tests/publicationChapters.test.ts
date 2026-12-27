@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addChapter, chapterPlaces, moveChapter } from '../src/publicationChapters.ts'
+import { addChapter, chapterPlaces, moveChapter } from '../src/production/publication/publicationChapters.ts'
 
 const places = ['a', 'b', 'c', 'd'].map(id => ({ paragraphId: id, sectionTitle: `Bloco <${id}>`, excerpt: id }))
 const chapter = (paragraphId: string) => ({ paragraphId, title: paragraphId })
