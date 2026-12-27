@@ -19,7 +19,7 @@ import build
 import media_cache
 import review
 
-REPO = Path(build.__file__).resolve().parents[3]
+REPO = adlib.MODULE_DIR.parent
 PILOT = REPO / "scene3d" / "pilots" / "pixel-escritorio"
 needs_ffmpeg = pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="ffmpeg not on PATH")
 
@@ -254,13 +254,16 @@ def test_plan_says_a_room_is_still_to_render(tmp_path):
     plain = [{"id": "R1", "source": "CAM", "start": 0.0, "end": 1.0, "text": "a"}]
     assert build.scene3d_status(adlib.load_edit(_edit(tmp_path, takes=plain))) == []
 
+# the file each stage lives in: replacing the function there is what run_build sees
+STAGE_FILES = [(build, "stage_words"), (build, "stage_overlay"), (build, "stage_base"), (build, "stage_frames"), (build, "stage_compose")]
+
 
 def test_run_build_renders_the_scene_after_words_and_before_the_first_render_stage(tmp_path, monkeypatch):
     ed = adlib.load_edit(_edit(tmp_path))
     order = []
     monkeypatch.setattr(build, "ensure_scene3d", lambda e, words: order.append(("scene3d", e is ed, words.name)))
-    for name in ("stage_words", "stage_overlay", "stage_base", "stage_frames", "stage_compose"):
-        monkeypatch.setattr(build, name, lambda *a, _n=name, **k: order.append(_n))
+    for owner, name in STAGE_FILES:
+        monkeypatch.setattr(owner, name, lambda *a, _n=name, **k: order.append(_n))
     monkeypatch.setattr(build, "audio_with_reuse", lambda *a, **k: order.append("audio"))
     args = SimpleNamespace(edit=str(ed.path), workers=1, overwrite=True, output=None, cover_output=None, range=None,
                            no_whisper=False, blocks=False)
@@ -297,8 +300,8 @@ def test_the_room_is_asked_before_the_first_render_stage_even_without_base(tmp_p
         events.append("scene3d")
 
     monkeypatch.setattr(build, "ensure_scene3d", scene)
-    for name in ("stage_words", "stage_overlay", "stage_base", "stage_frames", "stage_compose"):
-        monkeypatch.setattr(build, name, lambda *a, _n=name, **k: events.append(_n))
+    for owner, name in STAGE_FILES:
+        monkeypatch.setattr(owner, name, lambda *a, _n=name, **k: events.append(_n))
     monkeypatch.setattr(build, "audio_with_reuse", lambda *a, **k: events.append("audio"))
     args = SimpleNamespace(edit=str(ed.path), workers=1, overwrite=True, output=None, cover_output=None, range=None,
                            no_whisper=False, blocks=False)

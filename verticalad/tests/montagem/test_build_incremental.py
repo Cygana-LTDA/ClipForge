@@ -13,6 +13,7 @@ import adlib
 import build
 import media_cache
 import scheduler
+import sfx
 from build_cache import workspace_lock
 from test_build_compose import write_png
 
@@ -82,7 +83,8 @@ def test_build_cli_reuses_words_audio_base_and_overlay_when_inputs_allow(tmp_pat
     monkeypatch.setattr(subprocess, "run", run)
 
     reused = []             # each stage that took its heavy part ready, and whether it said so inside its turn of the machine
-    monkeypatch.setattr(build, "note_reused", lambda: reused.append(bool(scheduler.holding_turn())))
+    monkeypatch.setattr(adlib, "words_came_ready", lambda: None)       # the words say it by themselves, outside these turns
+    monkeypatch.setattr(scheduler, "note_reused", lambda: reused.append(bool(scheduler.holding_turn())))
 
     def build_revision(name, stages=None):
         reused.clear()
@@ -90,7 +92,7 @@ def test_build_cli_reuses_words_audio_base_and_overlay_when_inputs_allow(tmp_pat
         args = ["build.py", str(edit), "--work", str(work), "--output", str(dest)]
         if stages:
             args += ["--stages", stages]
-        monkeypatch.setattr(build.sfxlib, "_rng", np.random.default_rng(7))  # separate CLI invocation
+        monkeypatch.setattr(sfx, "_rng", np.random.default_rng(7))  # separate CLI invocation
         monkeypatch.setattr("sys.argv", args)
         build.main()
         assert build.count_frames(dest) == 18

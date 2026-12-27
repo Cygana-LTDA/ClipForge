@@ -14,6 +14,7 @@ import pytest
 
 import adlib
 import build
+import layer_plan
 import matte
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
@@ -109,11 +110,11 @@ def test_filter_parts_join_back_into_the_plate_filter(tmp_path):
 def test_feather_number_fades_only_the_edges_inside_the_frame():
     layer = {"feather": 220, "x": -30, "y": 922}
     # 1080x1920 at 0.52 = 562x998: left edge off the frame, bottom on the frame border
-    assert build.feather_edges(layer, (1080, 1920), (562, 998)) == {"left": 0, "right": 220, "top": 220, "bottom": 0}
-    assert build.feather_edges({**layer, "feather": 0}, (1080, 1920), (562, 998)) == dict.fromkeys(adlib.LAYER_FEATHER_EDGES, 0)
+    assert layer_plan.feather_edges(layer, (1080, 1920), (562, 998)) == {"left": 0, "right": 220, "top": 220, "bottom": 0}
+    assert layer_plan.feather_edges({**layer, "feather": 0}, (1080, 1920), (562, 998)) == dict.fromkeys(adlib.LAYER_FEATHER_EDGES, 0)
     explicit = {"left": 0, "right": 220, "top": 0, "bottom": 0}
-    assert build.feather_edges({**layer, "feather": explicit}, (1080, 1920), (562, 998)) == explicit
-    assert build.feather_mask(dict.fromkeys(adlib.LAYER_FEATHER_EDGES, 0), (1080, 1920), 30, "m") is None
+    assert layer_plan.feather_edges({**layer, "feather": explicit}, (1080, 1920), (562, 998)) == explicit
+    assert layer_plan.feather_mask(dict.fromkeys(adlib.LAYER_FEATHER_EDGES, 0), (1080, 1920), 30, "m") is None
 
 
 def test_layers_change_the_base_key_only_when_present(tmp_path, monkeypatch):

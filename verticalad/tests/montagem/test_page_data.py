@@ -18,7 +18,7 @@ import adlib
 import build
 import pagetext
 
-MODULE = Path(build.__file__).resolve().parents[2]
+MODULE = adlib.MODULE_DIR
 TEMPLATE = MODULE / "template"
 FPS = 30
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="node not on PATH")

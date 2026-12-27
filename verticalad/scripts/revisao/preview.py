@@ -121,7 +121,8 @@ def ensure_timing(ed: adlib.Edit, edit_arg: str, root: Path, work: Path, hook: s
     the preview refused until the words stage was run again by hand."""
     why, blocking = timing_divergence(ed, work)
     if why is not None:
-        import build                                  # heavy import only on this path
+        # heavy imports only on this path
+        import build
         from build_cache import workspace_lock
         cache = root / "cache"                        # per-folder legacy cache, as in build.run_build
         missing = build.missing_words(ed, cache)

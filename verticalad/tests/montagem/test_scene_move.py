@@ -7,6 +7,7 @@ import subprocess
 import numpy as np
 import pytest
 
+import adlib
 import build
 import layer_matte
 import scene_move
@@ -38,7 +39,7 @@ def expected(n, frames):
 
 @needs_ffmpeg
 def test_the_person_grows_about_the_centre_without_shaking(tmp_path, monkeypatch):
-    monkeypatch.setattr(build.adlib, "grade_filter", lambda g: "null")
+    monkeypatch.setattr(adlib, "grade_filter", lambda g: "null")
     ed = moving_edit(tmp_path, PUSH)
     frames = ed.takes[0].frames
     _, got = plate(ed, tmp_path, "anda")
@@ -60,7 +61,7 @@ def test_the_person_grows_about_the_centre_without_shaking(tmp_path, monkeypatch
 
 @needs_ffmpeg
 def test_the_contact_shadow_grows_with_her(tmp_path, monkeypatch):
-    monkeypatch.setattr(build.adlib, "grade_filter", lambda g: "null")
+    monkeypatch.setattr(adlib, "grade_filter", lambda g: "null")
     ed = moving_edit(tmp_path, PUSH, contact=True)
     _, got = plate(ed, tmp_path, "sombra")
     sole = int(960 + (SOLE - 960) * expected(len(got) - 1, len(got)))
@@ -122,7 +123,7 @@ def test_the_boards_draw_what_the_plate_draws(tmp_path, monkeypatch):
     from scene3d.person import composite
     from scene3d.person.footage import Footage
     from scene3d.validate import moves
-    monkeypatch.setattr(build.adlib, "grade_filter", lambda g: "null")
+    monkeypatch.setattr(adlib, "grade_filter", lambda g: "null")
     ed = moving_edit(tmp_path, PUSH, start=0.0)
     n = ed.takes[0].frames
     _, got = plate(ed, tmp_path, "placa")

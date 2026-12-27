@@ -4,6 +4,7 @@ The matte (RVM) fills the CPU for minutes: made before the first render stage, i
 scheduler for its own turn (docs/index.html#fila-recursos), and never for one it would have to wait
 for itself to give back."""
 import json
+import subprocess
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -139,7 +140,7 @@ def test_the_plan_reads_the_old_recording_without_linking_it(old_cache, monkeypa
     source = SimpleNamespace(kind="site", path=video)
     monkeypatch.setattr(build, "site_uses", lambda ed, sid: True)
     monkeypatch.setattr(build, "site_spec", lambda ed, sid: {"duration": 1.0, "fps": 30})
-    monkeypatch.setattr(build.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stdout="h\n"))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stdout="h\n"))
     (old_cache / "k.scroll.json").write_text(json.dumps(
         {"specHash": "h", "frames": 30, "video": {"bytes": len(b"rolagem aprovada")}}), encoding="utf-8")
     item, = build.site_status(SimpleNamespace(sources={"W": source}))

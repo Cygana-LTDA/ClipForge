@@ -303,14 +303,14 @@ def test_color_overrides_replace_kit_values_and_rgb_variables():
 
 def test_a_colour_the_kit_lacks_is_accepted_and_named(monkeypatch):
     said = []
-    monkeypatch.setattr(build.adlib, "log", said.append)
+    monkeypatch.setattr(adlib, "log", said.append)
     assert build.apply_color_overrides(KIT, {"mint": "#9FE8C7"}) == {**KIT, "mint": "#9FE8C7"}
     assert len(said) == 1 and "mint" in said[0]
     build.apply_color_overrides(KIT, {"problem": "#F2A93B"})
     assert len(said) == 1
     for key in ("font", "accentRgb", "a b", "1a", ""):
         with pytest.raises(ValueError, match="cannot name a colour"):
-            build.adlib.validate_optional_fields({"colors": {key: "#F2A93B"}})
+            adlib.validate_optional_fields({"colors": {key: "#F2A93B"}})
 
 
 def _edit(tmp_path, **extra):
@@ -429,7 +429,7 @@ def test_problem_colour_is_the_manual_pink_with_readable_ink(name):
 
 
 def test_problem_ink_is_optional_and_the_template_falls_back_to_white():
-    tpl = Path(build.__file__).resolve().parents[2] / "template"
+    tpl = adlib.MODULE_DIR / "template"
     assert ".pill.g{background:var(--problem);color:var(--problemInk,#fff)}" in (tpl / "overlay.html").read_text(encoding="utf-8")
     assert "var(--problemInk,#fff)" in (tpl / "scenes" / "checklist.js").read_text(encoding="utf-8")
     css = build.brand_css({k: v for k, v in _kit("atomx")["colors"].items() if k != "problemInk"}, "Exo 2")

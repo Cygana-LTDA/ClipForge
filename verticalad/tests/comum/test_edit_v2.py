@@ -10,6 +10,7 @@ import pytest
 
 import adlib
 import build
+import layer_plan
 import migrate_edit
 
 REPO = adlib.MODULE_DIR.parent
@@ -195,7 +196,7 @@ def test_v1_and_migrated_v2_share_the_reframe_for_1080_wide_sources(tmp_path):
         f1 = build.take_video_filter(v1, a, tonemap=False).split(",")
         f2 = build.take_video_filter(v2, b, tonemap=False).split(",")
         # v1 = reframe + fps + zoom; v2 = fps + normalize + reframe + zoom
-        assert f2[:2] == build.normalize_filters(30)
+        assert f2[:2] == layer_plan.normalize_filters(30)
         assert [x for x in f1 if x != "fps=30"] == f2[2:]
 
 
@@ -234,7 +235,7 @@ def test_probe_source_applies_rotation(synthetic_sources):
     p = adlib.probe_source(str(synthetic_sources / "rot4k60.mp4"))
     assert (p["width"], p["height"]) == (2160, 3840) and abs(abs(p["rotation"]) - 90) == 0
     assert round(p["fps"]) == 60 and not p["hdr"]
-    assert build.normalized_size(p["width"], p["height"]) == (1080, 1920)
+    assert layer_plan.normalized_size(p["width"], p["height"]) == (1080, 1920)
     q = adlib.probe_source(str(synthetic_sources / "hd30.mp4"))
     assert (q["width"], q["height"], round(q["fps"])) == (1080, 1920, 30)
 

@@ -7,17 +7,19 @@ without Node, ffmpeg, Chrome/Edge or the renderer's node_modules."""
 import json
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
 import adlib
 import build
+import layer_plan
 import media_cache
 import pagetext
 import review
 
-MODULE = Path(build.__file__).resolve().parents[2]
+MODULE = adlib.MODULE_DIR
 FIXTURE = MODULE / "tests" / "fixtures" / "site" / "index.html"
 
 
@@ -179,7 +181,7 @@ def test_a_site_asks_for_the_renderer_modules_before_recording(tmp_path, monkeyp
     ed = adlib.load_edit(_edit(tmp_path))
     asked = []
     monkeypatch.setattr(adlib, "renderer_ready", lambda r: asked.append(r.name) or False)
-    monkeypatch.setattr(build.subprocess, "run", lambda *a, **k: pytest.fail("node ran without its modules"))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("node ran without its modules"))
     with pytest.raises(RuntimeError, match="sources.W: faltam os módulos .* npm install"):
         build.ensure_sites(ed)
     assert asked == ["renderer"]
@@ -239,6 +241,6 @@ def test_build_records_the_site_once_and_hands_its_page_to_the_overlay(tmp_path,
     # the same recording works as a takes[].layers source: the plate composes the cached video
     led = adlib.load_edit(_edit(tmp_path, fps=fps, takes=[{**LAYERED[0], "layers": [{"source": "W", "start": 0.5, "scale": 0.5, "x": 40, "y": 900}]}]))
     k = led.take("S0")
-    plan = build.LayerPlan(led, k, 0, k.layers[0], k.frames, 0, 1)
+    plan = layer_plan.LayerPlan(led, k, 0, k.layers[0], k.frames, 0, 1)
     assert plan.size == (1080, 1920) and plan.shown == (540, 960)
     assert plan.resolve() == {"<layer0.source>": str(led.sources["W"].path)}

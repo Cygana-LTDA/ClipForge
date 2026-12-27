@@ -10,6 +10,7 @@ import pytest
 import adlib
 import build
 import contact_shadow
+import layer_plan
 import media_cache
 from test_layer_matte import FPS, _bar_matte
 from test_layers import _doc, _solid
@@ -164,7 +165,7 @@ def test_only_the_shadow_field_changes_the_base_receipt(tmp_path):
 def test_the_first_shadow_is_held_while_the_recording_has_not_started(tmp_path):
     ed = room_edit(tmp_path, True, start=0.0, lead=0.1)                 # the lead shows frames before the file
     k = ed.takes[0]
-    plan, = build.layer_plans(ed, k, k.frames + 3, 3)
+    plan, = layer_plan.layer_plans(ed, k, k.frames + 3, 3)
     assert plan.pad == 3
     assert build.count_frames(plan.contact_video(plan.folder["pha"])) == k.frames + 3
 
@@ -173,4 +174,4 @@ def test_the_first_shadow_is_held_while_the_recording_has_not_started(tmp_path):
 def test_a_wrong_switch_is_refused_with_the_take(tmp_path):
     ed = room_edit(tmp_path, {"strength": 9})
     with pytest.raises(ValueError, match="scene.json: contactShadow do take R1.strength"):
-        build.layer_plans(ed, ed.takes[0], 30, 0)
+        layer_plan.layer_plans(ed, ed.takes[0], 30, 0)

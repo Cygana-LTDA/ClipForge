@@ -15,6 +15,7 @@ import pytest
 import adlib
 import build
 import frame_determinism
+import sfx
 
 FPS = 30
 
@@ -63,7 +64,7 @@ def test_two_builds_have_identical_audio(tmp_path, monkeypatch, music):
         ed = edit(tmp_path, **music)
         work = tmp_path / name
         work.mkdir()
-        build.sfxlib._rng = np.random.default_rng(7)      # each real build is a new process
+        sfx._rng = np.random.default_rng(7)      # each real build is a new process
         build.stage_audio(ed, work)
         results.append({f: pcm(work / f) for f in ("voice.wav", "music.wav", "sfx.wav", "mix.wav")})
         assert len(results[-1]["mix.wav"]) // 4 == build.wav_samples(work / "voice.wav") == round(round(ed.total, 4) * 48000)

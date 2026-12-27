@@ -14,11 +14,12 @@ import pytest
 
 import adlib
 import build
+import layer_plan
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 
 W, H, STEP, SRC_FPS, FPS = 1280, 32, 8, 60, 30   # minterpolate needs 32 px
-# the plate filter of a v2 take starts with the output-rate fps= step (build.normalize_filters)
+# the plate filter of a v2 take starts with the output-rate fps= step (layer_plan.normalize_filters)
 VF = f"fps={FPS},setsar=1"
 
 

@@ -23,6 +23,7 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import adcolor
 import adlib
 import build
+import layer_plan
 import qc
 from render_lock import SHORT, render_turn
 
@@ -112,7 +113,7 @@ def write_preview(ed: adlib.Edit, takes: list[adlib.Take], review: Path, refs: d
         source = build.take_picture(take)
         if take.video_tonemap == "auto" and source not in is_hdr:
             is_hdr[source] = adlib.is_hdr(source)
-        tonemap = build.wants_tonemap(take.video_tonemap, is_hdr.get(source, False))
+        tonemap = layer_plan.wants_tonemap(take.video_tonemap, is_hdr.get(source, False))
         at = take.video_start + (take.end - take.start) / 2
         row = sample_pair(ed, take, at, tonemap)
         entry = {

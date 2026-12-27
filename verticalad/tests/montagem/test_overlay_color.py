@@ -10,6 +10,7 @@ import pytest
 
 import adlib
 import build
+from build_cache import file_stamp, input_key, tool_stamp
 from test_build_compose import FPS, H, W, make_workspace, pytestmark, write_png  # noqa: F401 (needs FFmpeg)
 
 CASES = json.loads((Path(__file__).parents[1] / "fixtures" / "overlay" / "color.json").read_text(encoding="utf-8"))["cases"]
@@ -37,8 +38,8 @@ def test_without_the_field_the_graph_and_the_keys_are_the_old_ones(tmp_path):
     ed, work = make_workspace(tmp_path)
     timing = {"glitch": []}
     segments = [{"segment": "R1", "start": 0, "frames": ed.total_frames, "key": "k", "file": "b.mp4"}]
-    old = build.input_key("compose-v1", build.tool_stamp("ffmpeg"), ed.fps, ed.total_frames, [], build.X264_FINAL, build.BT709_BSF,
-                          build.file_stamp(work / "base.mp4"), [build.file_stamp(p) for p in sorted((work / "ov").glob("o_*.png"))])
+    old = input_key("compose-v1", tool_stamp("ffmpeg"), ed.fps, ed.total_frames, [], build.X264_FINAL, build.BT709_BSF,
+                          file_stamp(work / "base.mp4"), [file_stamp(p) for p in sorted((work / "ov").glob("o_*.png"))])
     keys = {}
     for color in (None, "bt709"):
         ed.data["overlay"] = {"timeline": "timeline.js", **({"color": color} if color else {})}

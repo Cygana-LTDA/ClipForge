@@ -11,7 +11,7 @@ drawtext and drawgrid. On Windows, drawtext without fontfile fails with «Fontco
 sheet came out empty, and that FFmpeg no longer takes -vsync (-fps_mode replaced it).
 
 Every sampled frame goes through what the build does to a v2 source before frame.scale/crop
-(build.NORMALIZE_WIDTH plate, adlib.TONEMAP_HDR when build.wants_tonemap says so), then gets:
+(layer_plan.NORMALIZE_WIDTH plate, adlib.TONEMAP_HDR when layer_plan.wants_tonemap says so), then gets:
 - its raw time in seconds at the top left («83.40 s», ready for takes[].start/end), drawn with a
   font of the Skill (a brand kit font, or --font) passed as fontfile, never through fontconfig;
 - with --grid N, lines every N px of the 1080-wide plate and their values on the bottom and
@@ -40,6 +40,7 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import adcolor  # noqa: E402
 import adlib  # noqa: E402
 import build  # noqa: E402
+import layer_plan  # noqa: E402
 from adlib import ff_value  # noqa: E402
 
 TIME_SIZE = 64            # px on the 1080-wide plate (16 px on a 270-wide thumbnail)
@@ -109,7 +110,7 @@ def frame_filters(plate: tuple[int, int], tonemap: bool, offset: float, every: f
     # the first frame of each `every` window (frame times are not exact multiples: +0.5 ms)
     win = f"floor((t+0.0005)/{every:g})"
     vf = [f"select='isnan(prev_selected_t)+gte({win},floor((prev_selected_t+0.0005)/{every:g})+1)'",
-          f"scale={build.NORMALIZE_WIDTH}:-2:flags=lanczos", *adlib.to_sdr(tonemap, convert)]
+          f"scale={layer_plan.NORMALIZE_WIDTH}:-2:flags=lanczos", *adlib.to_sdr(tonemap, convert)]
     if grid:
         vf.append(f"drawgrid=w={grid}:h={grid}:t=2:c=white@0.45")
         step = grid * max(1, round(GRID_LABEL_MIN / grid))
@@ -129,8 +130,8 @@ def make_sheets(src: Path, work: Path, *, every: float = 4.0, rng: str | None = 
                 tonemap: str = "auto", edit: str | None = None) -> dict:
     if every <= 0:
         raise SystemExit("sheet: --every must be > 0")
-    if not 90 <= width <= build.NORMALIZE_WIDTH:
-        raise SystemExit(f"sheet: --width must be 90-{build.NORMALIZE_WIDTH}")
+    if not 90 <= width <= layer_plan.NORMALIZE_WIDTH:
+        raise SystemExit(f"sheet: --width must be 90-{layer_plan.NORMALIZE_WIDTH}")
     if grid is not None and not 20 <= grid <= 1000:
         raise SystemExit("sheet: --grid must be 20-1000 px")
     if cols < 1 or rows < 1:
@@ -145,8 +146,8 @@ def make_sheets(src: Path, work: Path, *, every: float = 4.0, rng: str | None = 
         raise SystemExit(f"sheet: {src} has no duration")
     a, b = parse_range(rng, duration)
     times = sample_times(a, b, every)
-    plate = build.normalized_size(probe["width"], probe["height"])
-    tm = build.wants_tonemap(tonemap, probe["hdr"])
+    plate = layer_plan.normalized_size(probe["width"], probe["height"])
+    tm = layer_plan.wants_tonemap(tonemap, probe["hdr"])
     fnt = find_font(brand, font)
 
     out_dir = work / "sheets"

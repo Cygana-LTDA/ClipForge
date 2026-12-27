@@ -12,6 +12,7 @@ import pytest
 
 import adlib
 import build
+import sfx
 from test_build_compose import write_png
 
 FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
@@ -147,7 +148,7 @@ def test_range_preview_matches_the_full_render(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(subprocess, "run", run)
 
     def cli(*extra):
-        monkeypatch.setattr(build.sfxlib, "_rng", np.random.default_rng(7))
+        monkeypatch.setattr(sfx, "_rng", np.random.default_rng(7))
         monkeypatch.setattr("sys.argv", ["build.py", str(edit), "--work", str(work), *extra])
         build.main()
         return capsys.readouterr().out

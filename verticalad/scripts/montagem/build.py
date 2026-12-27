@@ -98,16 +98,13 @@ import media_cache
 import scene_light
 import scene_mask
 import scene_move
+import scheduler
 from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool_stamp,
                          tree_content, workspace_lock, write_json)
 import sfx as sfxlib
 import sfxfile
 from layer_plan import LayerPlan, invented_layers, layer_plans, normalize_filters, normalized_size, take_contact_shadows, wants_tonemap
-# Not used here: build.<name> is how the older scripts (sheet.py, layer_matte.py) and tests ask for them. Take this line out
-# when they import layer_plan.
-from layer_plan import NORMALIZE_WIDTH, feather_edges, feather_mask  # noqa: F401
 from render_lock import LONG, SHORT, BuildTurns, render_turn
-from scheduler import note_reused
 
 STAGES = ["words", "overlay", "base", "audio", "frames", "compose"]
 RENDER_STAGES = {"base", "frames", "compose"}
@@ -1081,7 +1078,7 @@ def _matte_turn(plan: "LayerPlan", what: str):
         return
     with render_turn(what, kind=mattelib.JOB_KIND):
         if mattelib.cached_matte(cid, key):     # another build made it while this one waited
-            note_reused()
+            scheduler.note_reused()
         yield
 
 
@@ -1802,7 +1799,7 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
         # block mode also needs the segment files compose reads (cache/blocks may have been deleted)
         if receipt.matches() and (not blocks or load_base_blocks(ed, work) is not None):
             adlib.log("base: montagem de imagem reaproveitada")
-            note_reused()
+            scheduler.note_reused()
             return
         receipt.invalidate()
         adlib.log("base: reconstruindo montagem de imagem" + (" por blocos" if blocks else ""))
@@ -1863,12 +1860,12 @@ def build_plates(ed: adlib.Edit, work: Path, cache: Path | None, outs: dict[int,
         if media_cache.has_file(cached):
             adlib.log(f"take {k.id}: plate from cache")
             media_cache.note(k.id, "plate", "shared")
-            note_reused()                    # it may be the heavy one (4K HDR), whatever is left to encode
+            scheduler.note_reused()                    # it may be the heavy one (4K HDR), whatever is left to encode
         elif file_stamp(legacy) is not None:
             media_cache.adopt(legacy, cached)
             adlib.log(f"take {k.id}: plate from cache (pasta, promovida ao compartilhado)")
             media_cache.note(k.id, "plate", "legacy")
-            note_reused()
+            scheduler.note_reused()
         else:
             reason = plate_miss_reason(cid)
             # out can still be a hard link to a previous grade. Never let FFmpeg truncate it.
@@ -2337,7 +2334,7 @@ def stage_frames(ed: adlib.Edit, work: Path, workers: int, reuse: Path | None = 
     receipt = frames_receipt(ed, work)
     if len(list(ov.glob("o_*.png"))) == ed.total_frames and receipt.matches():
         adlib.log(f"frames: {ed.total_frames} quadros de interface reaproveitados")
-        note_reused()
+        scheduler.note_reused()
         return
     if not adlib.renderer_ready(renderer):
         raise RuntimeError(adlib.renderer_missing(renderer))
@@ -2586,7 +2583,7 @@ def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | Non
         if reuse_video:
             n = ed.total_frames  # The receipt is only written after the frame count is confirmed.
             adlib.log("compose: imagem final reaproveitada, apenas remux")
-            note_reused()
+            scheduler.note_reused()
         elif plan is not None:
             n = encode_blocks(ed, work, plan, tmp_video)
         else:
@@ -2815,7 +2812,7 @@ def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list
     write_json(work / BASE_BLOCKS_MANIFEST, {"base": file_stamp(output), "fps": ed.fps, "frames": ed.total_frames,
                                             "segments": segments})
     if not encoded:
-        note_reused()                      # one block encoded takes what the whole picture would
+        scheduler.note_reused()                      # one block encoded takes what the whole picture would
     adlib.log(f"base: {len(segments)} blocos; reaproveitados: {', '.join(reused) or 'nenhum'}; "
               f"recodificados: {'; '.join(encoded) or 'nenhum'}; junção {time.perf_counter() - t0:.1f} s; "
               f"total {time.perf_counter() - started:.1f} s")
@@ -2944,7 +2941,7 @@ def encode_blocks(ed: adlib.Edit, work: Path, plan: list[dict], out: Path) -> in
     t0 = time.perf_counter()
     join_blocks([b["file"] for b in plan], metas, ed.total_frames, out, ["-bsf:v", BT709_BSF, "-movflags", "+faststart"], ed.fps)
     if not encoded:
-        note_reused()
+        scheduler.note_reused()
     adlib.log(f"compose: {len(plan)} blocos; reaproveitados {len(reused)}: {', '.join(reused) or 'nenhum'}; "
               f"recodificados {len(encoded)}: {'; '.join(encoded) or 'nenhum'}; junção {time.perf_counter() - t0:.1f} s; "
               f"total {time.perf_counter() - started:.1f} s")

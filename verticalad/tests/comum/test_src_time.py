@@ -9,14 +9,13 @@ freeze, the lead sought earlier at real speed), running the real engine.js in No
 import json
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
 import adlib
 import build
 
-ENGINE = Path(build.__file__).resolve().parents[2] / "template" / "engine.js"
+ENGINE = adlib.MODULE_DIR / "template" / "engine.js"
 FPS = 30
 
 # Runs engine.js as the page does (globals, window === globalThis) and prints srcTime of every frame.

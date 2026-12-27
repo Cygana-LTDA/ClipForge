@@ -804,7 +804,8 @@ def video_md5(path: Path) -> str:
 
 
 def cmd_apply(args) -> int:
-    import build  # imported here: scan must keep working while build.py is being edited
+    # imported here: scan must keep working while the files of the build are being edited
+    import build
 
     t0 = time.monotonic()
     out = Path(args.output).resolve()

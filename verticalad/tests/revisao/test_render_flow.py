@@ -68,7 +68,7 @@ build.main()
 
     def spawn(mode):
         return subprocess.Popen(
-            [sys.executable, "-c", child, str(Path(color_preview.build.__file__).parent), str(events), str(gate), mode, str(edit),
+            [sys.executable, "-c", child, str(adlib.MODULE_DIR / "scripts" / "montagem"), str(events), str(gate), mode, str(edit),
              "--work", str(tmp_path / mode), "--stages", "base"],
             env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )

@@ -11,9 +11,9 @@ import numpy as np
 import pytest
 
 import adlib
-import build
 import capface
 import layer_matte
+import layer_plan
 import matte
 from test_layers import _doc, _solid
 
@@ -118,7 +118,7 @@ def test_auto_matte_is_read_only_from_the_cache(tmp_path, monkeypatch):
     assert capface.take_matte(ed, k, tmp_path, [f0], (360, 640)) == {}            # no finished matte: as before
     # the plate's request: the cache entry the build would have published
     lf = int(round(ed.lead * FPS))
-    plan = build.layer_plans(ed, k, k.frames + lf, lf)[0]
+    plan = layer_plan.layer_plans(ed, k, k.frames + lf, lf)[0]
     want = plan.identity(k)[1]
     seen = []
 

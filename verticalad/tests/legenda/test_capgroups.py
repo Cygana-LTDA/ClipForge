@@ -105,7 +105,7 @@ def test_the_edit_takes_only_true_or_false(tmp_path):
         _load(tmp_path, [{"id": "R1", "start": 0.0, "end": 1.0}], captions={"joinShort": "sim"})
 
 
-def words_stage(tmp_path, monkeypatch, takes, **extra):
+def run_words(tmp_path, monkeypatch, takes, **extra):
     ed = _load(tmp_path, takes, **extra)
     heard = "o servidor caiu e ninguém viu e".split()
     monkeypatch.setattr(build, "extract_take_wav", lambda k, out, sr, cache: out)
@@ -120,7 +120,7 @@ def words_stage(tmp_path, monkeypatch, takes, **extra):
 def test_the_words_stage_writes_captions_json_beside_captions_js(tmp_path, monkeypatch):
     takes = [{"id": "R1", "start": 0.0, "end": 2.0, "keywords": ["servidor"]}, {"id": "B1", "start": 2.0, "end": 3.0, "audio": "mute"},
              {"id": "R2", "start": 4.0, "end": 6.0, "text": "o *servidor|caiu e ninguém|viu e", "caption": {"hide": True}}]
-    ed, caps, doc = words_stage(tmp_path, monkeypatch, takes)
+    ed, caps, doc = run_words(tmp_path, monkeypatch, takes)
     assert doc["joinShort"] is False and doc["maxWords"] == 3 and doc["frames"] == ed.total_frames and "synthetic" not in doc
     assert [[w["text"] for w in g["words"]] for g in doc["groups"]] == [[w[0] for w in c["w"]] for c in caps]
     assert [(g["start"], g["end"]) for g in doc["groups"]] == [(c["w"][0][1], c["end"]) for c in caps]
@@ -132,7 +132,7 @@ def test_the_words_stage_writes_captions_json_beside_captions_js(tmp_path, monke
 
 
 def test_join_short_in_the_edit_reaches_the_overlay_without_a_warning(tmp_path, monkeypatch):
-    ed, caps, doc = words_stage(tmp_path, monkeypatch, [{"id": "R1", "start": 0.0, "end": 2.0}], captions={"joinShort": True})
+    ed, caps, doc = run_words(tmp_path, monkeypatch, [{"id": "R1", "start": 0.0, "end": 2.0}], captions={"joinShort": True})
     assert doc["joinShort"] is True
     assert [" ".join(w[0] for w in c["w"]) for c in caps] == ["o servidor caiu", "e ninguém viu e"]
     assert capstyle.groups_over_max_words(ed, caps) == []         # the extra connective is the option's own
@@ -140,7 +140,7 @@ def test_join_short_in_the_edit_reaches_the_overlay_without_a_warning(tmp_path, 
 
 def test_index_skips_the_background_words_left_out(tmp_path, monkeypatch):
     monkeypatch.setattr(build, "background_tokens", lambda *a: {1})
-    _, _, doc = words_stage(tmp_path, monkeypatch, [{"id": "R1", "start": 0.0, "end": 2.0}], captions={"dropBackground": True})
+    _, _, doc = run_words(tmp_path, monkeypatch, [{"id": "R1", "start": 0.0, "end": 2.0}], captions={"dropBackground": True})
     assert [w["index"] for g in doc["groups"] for w in g["words"]] == [0, 2, 3, 4, 5, 6]
 
 

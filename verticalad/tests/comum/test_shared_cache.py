@@ -19,7 +19,8 @@ import build
 import media_cache
 import preview
 import review
-from build_cache import input_key, tool_stamp
+import scheduler
+from build_cache import file_stamp, input_key, tool_stamp
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")
 
@@ -61,7 +62,7 @@ class FakeWhisper:
         return [dict(w) for w in self.words]
 
 
-def words_stage(edit: Path, work: Path, **kw):
+def run_words(edit: Path, work: Path, **kw):
     ed = adlib.load_edit(edit)
     work.mkdir(parents=True, exist_ok=True)
     build.stage_words(ed, work, work / "cache", **kw)
@@ -92,11 +93,11 @@ def test_caption_changes_never_ask_for_whisper(change, tmp_path, monkeypatch):
     texts, extra, first_group = CAPTION_CHANGES[change]
     make_raw(tmp_path / "raw.mp4")
     whisper = FakeWhisper(monkeypatch, [{"text": "oi", "start": 0.05, "end": 0.2, "p": 1.0}, {"text": "tudo", "start": 0.25, "end": 0.5, "p": 1.0}])
-    words_stage(write_edit(tmp_path), tmp_path / "work")
+    run_words(write_edit(tmp_path), tmp_path / "work")
     assert whisper.calls == 3
     edit = write_edit(tmp_path, takes=[{**t, "text": texts.get(t["id"], t["text"])} for t in TAKES], **extra)
     assert build.missing_words(adlib.load_edit(edit), tmp_path / "work" / "cache") == []      # what build.py --plan prints
-    words_stage(edit, tmp_path / "work", cache_only=True)
+    run_words(edit, tmp_path / "work", cache_only=True)
     assert whisper.calls == 3
     caps = json.loads((tmp_path / "work" / "captions.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))
     assert " ".join(w[0] for w in caps[0]["w"]) == first_group
@@ -106,7 +107,7 @@ def test_caption_changes_never_ask_for_whisper(change, tmp_path, monkeypatch):
 def test_hotwords_and_bounds_do_ask_for_whisper(tmp_path, monkeypatch):
     make_raw(tmp_path / "raw.mp4")
     FakeWhisper(monkeypatch)
-    words_stage(write_edit(tmp_path), tmp_path / "work")
+    run_words(write_edit(tmp_path), tmp_path / "work")
     cache = tmp_path / "work" / "cache"
     assert build.missing_words(adlib.load_edit(write_edit(tmp_path, hotwords="Pixel")), cache) == ["R1", "R2", "R3"]
     moved = [{**TAKES[0], "end": 0.9}, *TAKES[1:]]
@@ -117,13 +118,13 @@ def test_second_work_folder_reuses_words_and_audio_and_logs_it(tmp_path, monkeyp
     make_raw(tmp_path / "raw.mp4")
     whisper = FakeWhisper(monkeypatch)
     edit = write_edit(tmp_path)
-    words_stage(edit, tmp_path / "parte1")
+    run_words(edit, tmp_path / "parte1")
     assert whisper.calls == 3
     first = capsys.readouterr().out
     assert "reaproveitamento (words): palavras transcritas: R1, R2, R3 (fonte nova)" in first
     assert reuse(tmp_path / "parte1")[("R2", "words")] == ("processed", "fonte nova")
 
-    words_stage(edit, tmp_path / "curto")                     # a sibling edit in another work folder
+    run_words(edit, tmp_path / "curto")                     # a sibling edit in another work folder
     assert whisper.calls == 3
     out = capsys.readouterr().out
     assert "palavras reaproveitadas: R1, R2, R3 (cache compartilhado)" in out
@@ -141,11 +142,11 @@ def test_second_work_folder_reuses_words_and_audio_and_logs_it(tmp_path, monkeyp
 def test_only_the_take_with_a_new_start_is_transcribed(tmp_path, monkeypatch, capsys):
     make_raw(tmp_path / "raw.mp4")
     whisper = FakeWhisper(monkeypatch)
-    words_stage(write_edit(tmp_path), tmp_path / "v1")
+    run_words(write_edit(tmp_path), tmp_path / "v1")
     moved = [dict(t) for t in TAKES]
     moved[1]["start"] = 0.9                                   # R2 starts earlier, same end
     capsys.readouterr()
-    words_stage(write_edit(tmp_path / "v2", raw=str(tmp_path / "raw.mp4"), takes=moved), tmp_path / "v2w")
+    run_words(write_edit(tmp_path / "v2", raw=str(tmp_path / "raw.mp4"), takes=moved), tmp_path / "v2w")
     assert whisper.calls == 4
     out = capsys.readouterr().out
     assert "palavras reaproveitadas: R1, R3 (cache compartilhado) · transcritas: R2 (início novo)" in out
@@ -156,11 +157,11 @@ def test_only_the_take_with_a_new_start_is_transcribed(tmp_path, monkeypatch, ca
 def test_copied_and_renamed_raw_hits_and_a_modified_raw_misses(tmp_path, monkeypatch):
     make_raw(tmp_path / "raw.mp4")
     whisper = FakeWhisper(monkeypatch)
-    words_stage(write_edit(tmp_path), tmp_path / "w1")
+    run_words(write_edit(tmp_path), tmp_path / "w1")
     copy = tmp_path / "outro" / "copia renomeada.mp4"
     copy.parent.mkdir()
     shutil.copyfile(tmp_path / "raw.mp4", copy)
-    words_stage(write_edit(tmp_path / "outro", raw="copia renomeada.mp4"), tmp_path / "w2")
+    run_words(write_edit(tmp_path / "outro", raw="copia renomeada.mp4"), tmp_path / "w2")
     assert whisper.calls == 3
 
     # same size and mtime, different bytes: a different content id, every take is transcribed
@@ -169,7 +170,7 @@ def test_copied_and_renamed_raw_hits_and_a_modified_raw_misses(tmp_path, monkeyp
     data[-1] ^= 0xFF
     copy.write_bytes(bytes(data))
     os.utime(copy, ns=(st.st_atime_ns, st.st_mtime_ns))
-    words_stage(write_edit(tmp_path / "outro", raw="copia renomeada.mp4"), tmp_path / "w3")
+    run_words(write_edit(tmp_path / "outro", raw="copia renomeada.mp4"), tmp_path / "w3")
     assert whisper.calls == 6
     assert reuse(tmp_path / "w3")[("R1", "words")] == ("processed", "fonte nova")
 
@@ -189,14 +190,14 @@ def test_legacy_per_folder_entries_still_hit_and_are_promoted(tmp_path, monkeypa
         pcm = legacy / f"pcm-{input_key('take-pcm-v1', build.take_audio_key(k), 16000, tool_stamp('ffmpeg'))}.wav"
         adlib.extract_wav(build.take_source(k), pcm, k.start, k.end - k.start)
     whisper = FakeWhisper(monkeypatch)
-    words_stage(edit, work)
+    run_words(edit, work)
     assert whisper.calls == 0
     out = capsys.readouterr().out
     assert "palavras reaproveitadas: R1, R2, R3 (cache antigo da pasta)" in out
     assert reuse(work)[("R2", "pcm16000")] == ("legacy", None)
     assert json.loads((work / "words.json").read_text(encoding="utf-8"))["R1"][0][0] == "Oi"
     # promoted: a new work folder now hits the shared cache with the same words
-    words_stage(edit, tmp_path / "novo")
+    run_words(edit, tmp_path / "novo")
     assert whisper.calls == 0 and reuse(tmp_path / "novo")[("R3", "words")] == ("shared", None)
     assert len(list((media_cache.root() / "words").rglob("*.json"))) == 3
 
@@ -216,7 +217,7 @@ def test_cache_only_words_report_legacy_entries_as_legacy(tmp_path, monkeypatch,
     whisper = FakeWhisper(monkeypatch)
     assert build.missing_words(ed, legacy) == []
     assert not list(media_cache.root().rglob("words/**/*.json"))      # the check promoted nothing
-    words_stage(edit, tmp_path / "antigo", cache_only=True)
+    run_words(edit, tmp_path / "antigo", cache_only=True)
     assert whisper.calls == 0
     assert reuse(tmp_path / "antigo")[("R1", "words")] == ("legacy", None)
     assert "palavras reaproveitadas: R1, R2, R3 (cache antigo da pasta)" in capsys.readouterr().out
@@ -237,7 +238,7 @@ def test_plates_are_shared_by_content_and_legacy_plates_hit(tmp_path, monkeypatc
         return real(cmd, **kw)
     monkeypatch.setattr(adlib, "run", run)
     ready = []
-    monkeypatch.setattr(build, "note_reused", lambda: ready.append(1))
+    monkeypatch.setattr(scheduler, "note_reused", lambda: ready.append(1))
     (tmp_path / "w1").mkdir()
     build.stage_base(ed, tmp_path / "w1", tmp_path / "w1" / "cache")
     assert len(encodes) == 2 and not ready
@@ -259,7 +260,7 @@ def test_plates_are_shared_by_content_and_legacy_plates_hit(tmp_path, monkeypatc
     legacy.mkdir(parents=True)
     for k, cmd in zip(ed.takes, encodes):
         # old key: the exact FFmpeg arguments (ffmpeg -v error -y <args> <dst>) + the path stamp
-        key = input_key("plate-v2", tool_stamp("ffmpeg"), build.file_stamp(Path(build.take_picture(k))), cmd[4:-1])
+        key = input_key("plate-v2", tool_stamp("ffmpeg"), file_stamp(Path(build.take_picture(k))), cmd[4:-1])
         shutil.copyfile(tmp_path / "w1" / f"v_{k.id}.mp4", legacy / f"plate-{key}.mp4")
     build.stage_base(ed, tmp_path / "w3", legacy)
     assert len(encodes) == 2
@@ -273,16 +274,16 @@ def test_cache_only_words_refuse_whisper(tmp_path, monkeypatch, capsys):
     whisper = FakeWhisper(monkeypatch)
     edit = write_edit(tmp_path)
     with pytest.raises(build.WordsNotCached) as e:
-        words_stage(edit, tmp_path / "w", cache_only=True)
+        run_words(edit, tmp_path / "w", cache_only=True)
     assert e.value.takes == ["R1", "R2", "R3"] and whisper.calls == 0
     assert not (tmp_path / "w" / "timing.js").exists()
     monkeypatch.setattr("sys.argv", ["build.py", str(edit), "--work", str(tmp_path / "w"), "--stages", "words", "--no-whisper"])
     with pytest.raises(SystemExit) as exit_:
         build.main()
     assert "R1, R2, R3" in str(exit_.value) and "whisper_lock.py" in str(exit_.value)
-    words_stage(edit, tmp_path / "w")
+    run_words(edit, tmp_path / "w")
     assert build.missing_words(adlib.load_edit(edit), tmp_path / "w" / "cache") == []
-    words_stage(edit, tmp_path / "w2", cache_only=True)
+    run_words(edit, tmp_path / "w2", cache_only=True)
     assert whisper.calls == 3
 
 
@@ -301,15 +302,15 @@ def test_a_wrong_words_entry_is_transcribed_once_and_replaced(bad, tmp_path, mon
     make_raw(tmp_path / "raw.mp4")
     whisper = FakeWhisper(monkeypatch)
     edit = write_edit(tmp_path)
-    ed = words_stage(edit, tmp_path / "w")
+    ed = run_words(edit, tmp_path / "w")
     entry, meta = build.shared_words(ed.takes[1], "", "pt")
     entry.write_text(BAD_ENTRIES[bad](json.loads(entry.read_text(encoding="utf-8"))), encoding="utf-8")
     assert build.missing_words(ed, tmp_path / "w" / "cache") == ["R2"]                     # what --no-whisper and --plan say
     capsys.readouterr()
-    words_stage(edit, tmp_path / "w")
+    run_words(edit, tmp_path / "w")
     assert whisper.calls == 4 and f"transcritas: R2 (entrada do cache {bad})" in capsys.readouterr().out
     assert json.loads(entry.read_text(encoding="utf-8")) == {**meta, "words": whisper.words}
-    words_stage(edit, tmp_path / "w", cache_only=True)
+    run_words(edit, tmp_path / "w", cache_only=True)
     assert whisper.calls == 4
 
 
@@ -319,7 +320,7 @@ def test_no_speech_is_never_remembered_and_says_what_to_do(tmp_path, monkeypatch
     monkeypatch.setattr(adlib, "transcribe", lambda *a, **k: [])
     edit = write_edit(tmp_path)
     with pytest.raises(RuntimeError, match=r"take R1: o Whisper não ouviu fala entre 0\.20 e 0\.80 s de raw\.mp4.*\"mute\""):
-        words_stage(edit, tmp_path / "w")
+        run_words(edit, tmp_path / "w")
     assert not list((media_cache.root() / "words").rglob("*.json"))
 
 
@@ -569,7 +570,7 @@ def test_preview_regenerates_diverging_timing_from_cached_words(tmp_path, monkey
     whisper = FakeWhisper(monkeypatch)
     edit = write_edit(tmp_path)
     work = tmp_path / "w"
-    ed = words_stage(edit, work)
+    ed = run_words(edit, work)
     build.stage_overlay(ed, work)
     assert whisper.calls == 3
     whisper.calls = 0

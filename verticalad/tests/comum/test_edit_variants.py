@@ -4,7 +4,6 @@ small synthetic source and skip without FFmpeg."""
 import json
 import shutil
 import subprocess
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -288,7 +287,7 @@ def test_safe_layout_only_when_the_edit_declares_covering_destinations(tmp_path)
 
 
 def test_template_safe_layout_rules_stay_inside_the_common_area():
-    tpl = Path(build.__file__).resolve().parents[2] / "template"
+    tpl = adlib.MODULE_DIR / "template"
     html = (tpl / "overlay.html").read_text(encoding="utf-8")
     eng = (tpl / "engine.js").read_text(encoding="utf-8")
     assert "body.safe-layout #hook{top:305px !important}" in html            # >= 288 (Shorts top)

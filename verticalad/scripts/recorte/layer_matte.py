@@ -120,9 +120,9 @@ def provider(ed, k, work, frames, size) -> dict | None:
     layers = [(i, l) for i, l in enumerate(getattr(k, "layers", None) or []) if l.get("matte")]
     if not layers or not frames:
         return None
-    import build
+    import layer_plan
     lf = _lead_frames(ed, k)
-    plans = {p.i: p for p in build.layer_plans(ed, k, k.frames + lf, lf)}
+    plans = {p.i: p for p in layer_plan.layer_plans(ed, k, k.frames + lf, lf)}
     first = int(round(k.out * ed.fps))
     rel = {f: f - first for f in frames if 0 <= f - first < k.frames}
     if not rel:
@@ -146,7 +146,7 @@ def provider(ed, k, work, frames, size) -> dict | None:
         # plate frame p = r + lf; the layer's frame p - pad (the tpad clone holds the first one)
         idx = {f: base + max(0, r + lf - plan.pad) for f, r in rel.items()}
         got = decode_gray(pha, list(idx.values()), plan.size)
-        edges = build.feather_edges(plan.layer, plan.size, plan.shown)
+        edges = layer_plan.feather_edges(plan.layer, plan.size, plan.shown)
         for f, j in idx.items():
             if j not in got:
                 continue

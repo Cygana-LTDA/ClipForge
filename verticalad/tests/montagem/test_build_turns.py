@@ -33,7 +33,7 @@ def test_build_main_takes_the_slot_per_stage_under_the_workspace_lock(tmp_path, 
         hook_ids = []
 
     monkeypatch.setattr(build, "run_build", fake_run_build)
-    monkeypatch.setattr(build.adlib, "load_edit", lambda *a, **k: Edit())
+    monkeypatch.setattr(adlib, "load_edit", lambda *a, **k: Edit())
     monkeypatch.setattr("sys.argv", ["build.py", "edit.json", "--work", str(tmp_path / "w"),
                                      "--stages", "words,base,audio,frames"])
     build.main()

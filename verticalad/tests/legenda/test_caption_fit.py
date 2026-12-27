@@ -206,11 +206,11 @@ def test_the_words_stage_never_fails_because_of_the_width(tmp_path, monkeypatch)
 def test_fitsafe_rewrites_only_the_overlay_captions(tmp_path):
     caps = [group(["Tá,", "mas", "o", "que", "que", "aparece", "agora"], t0=2.0, k=[5])]
     ed, work = overlay_workspace(tmp_path, caps, fit=True)
-    words_stage = (work / "captions.js").read_bytes()
+    grouped = (work / "captions.js").read_bytes()
     build.stage_overlay(ed, work)
     fitted = safearea.read_caps(work / "overlay" / "captions.js")
     assert len(fitted) > 1 and " ".join(map(safearea.caption_text, fitted)) == safearea.caption_text(caps[0])
-    assert (work / "captions.js").read_bytes() == words_stage               # the words stage's groups stay
+    assert (work / "captions.js").read_bytes() == grouped               # the words stage's groups stay
     boxes = safearea.capfit_measure(work / "overlay" / "overlay.html", tmp_path / "scratch")(fitted)
     assert all(safearea.overflow(b, ["tiktok"])[0] == 0 for b in boxes)
     # without the opt-in the overlay keeps the words stage's captions byte for byte
