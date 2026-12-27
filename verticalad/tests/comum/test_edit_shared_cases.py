@@ -96,22 +96,28 @@ def test_each_object_takes_the_fields_of_the_file(load, place):
     target = at(doc, place["at"])
     assert answer(load, doc) == ""
 
-    def said(name, value):
+    def said(names, value):
         before = dict(target)
-        target[name] = value
+        target.update(dict.fromkeys(names, value))
         try:
             return answer(load, doc)
         finally:
             target.clear()
             target.update(before)
 
+    def strangers(names, value):
+        text = said(names, value)
+        return text.startswith(stranger.replace(NOBODY, ", ".join(names))) if stranger else not text
+
     known = set()
     for value in ([{"?": 0}], 1):
-        stranger = said(NOBODY, value)
-        for name in NAMES:
-            text = said(name, value)
-            if text if not stranger else not text.startswith(stranger.replace(NOBODY, name)):
-                known.add(name)
+        stranger = said([NOBODY], value)
+        # Most names are strangers, and are asked together first. One that is there already is asked alone, because the group would change it,
+        # and so is every name where the refusal does not say which it refuses: a stranger would hide the known one beside it.
+        size = 16 if not stranger or NOBODY in stranger else 1
+        new = [name for name in NAMES if name not in known and name not in target]
+        groups = [some for i in range(0, len(new), size) if not strangers(some := new[i:i + size], value)]
+        known.update(name for name in [*sum(groups, []), *(set(NAMES) & set(target) - known)] if not strangers([name], value))
     assert sorted(known) == place["fields"]
 
 
