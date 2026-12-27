@@ -12,6 +12,7 @@ The limits come from the 625 runs of 26/12/2026, in windows of one hour every ha
 - TROUBLED, runs over the time limit: at most 7% with one or two folders, 10 to 23% with five or more;
 - WRITERS: with two no run waited; with three, two windows of three were bad;
 - ROOM_MIB: nine in ten test runs of that day took up to 1,392 MiB.
+With nobody writing in another folder, WAITED and TROUBLED only warn: they tell of work that ended, and the first agent competes with no one.
 """
 from __future__ import annotations
 
@@ -103,7 +104,12 @@ def signal(runs: list[dict], waiting: list[str], at_work: list[str], room_mib: f
         f"rodadas da última hora que esperaram mais de {LONG_WAIT_S} s: {part(late)}, limite {WAITED:.0%}",
         f"rodadas que passaram do tempo, do prazo ou da memória: {part(bad)}, limite {TROUBLED:.0%}",
         "memória livre até o limite da fila: " + ("não deu para medir" if room_mib is None else f"{room_mib:.0f} MiB, mínimo {ROOM_MIB}")]
-    checks = [len(at_work) >= WRITERS, bool(waiting), over(late, WAITED), over(bad, TROUBLED), room_mib is not None and room_mib < ROOM_MIB]
+    slow, troubled = over(late, WAITED), over(bad, TROUBLED)
+    if not at_work:
+        for line, wrong in ((2, slow), (3, troubled)):
+            account[line] += "; só aviso: ninguém está escrevendo em outra pasta, então o agente novo não disputa com ninguém" if wrong else ""
+        slow = troubled = False
+    checks = [len(at_work) >= WRITERS, bool(waiting), slow, troubled, room_mib is not None and room_mib < ROOM_MIB]
     return [line for line, wrong in zip(account, checks) if wrong], account
 
 
