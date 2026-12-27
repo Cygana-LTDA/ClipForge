@@ -31,23 +31,6 @@ import time_limit  # noqa: E402
 windows = pytest.mark.skipif(os.name != "nt", reason="Job Object do Windows")
 
 
-@pytest.fixture(autouse=True)
-def _private_lock(tmp_path_factory, monkeypatch):
-    """A test never waits behind the run that is running it, nor behind the machine's real queue."""
-    directory = tmp_path_factory.mktemp("run-tests-lock")
-    monkeypatch.setenv(common.LOCK_DIR_ENV, str(directory))
-    monkeypatch.delenv(common.HELD_ENV, raising=False)
-    monkeypatch.delenv(common.RAM_ENV, raising=False)
-    # the machine scheduler too: a private queue, no measurement, no real measure lock
-    machine = tmp_path_factory.mktemp("run-tests-machine")
-    monkeypatch.setenv("CLIPFORGE_SCHEDULER_DIR", str(machine / "scheduler"))
-    monkeypatch.setenv("CLIPFORGE_RENDER_LOCK_DIR", str(machine / "render-lock"))
-    monkeypatch.setenv("CLIPFORGE_HEAVY_MEASURE_LOCK", str(machine / "no-heavy-measure.lock"))
-    monkeypatch.setenv("CLIPFORGE_SCHEDULER_USAGE", "off")
-    monkeypatch.delenv(scheduler.HELD_ENV, raising=False)
-    return directory
-
-
 def alive(pid: int) -> bool:
     return pid in jq._parent_pids()
 

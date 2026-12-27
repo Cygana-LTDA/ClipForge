@@ -18,7 +18,7 @@ import changed_tests  # noqa: E402
 import run_log  # noqa: E402
 import suite_map  # noqa: E402
 import time_limit  # noqa: E402
-from test_run_tests import _private_lock, git, own_root, script, wait_for, windows  # noqa: E402,F401
+from test_run_tests import git, own_root, script, wait_for, windows  # noqa: E402,F401
 from time_limit import Timed  # noqa: E402
 
 

@@ -18,7 +18,7 @@ import run_tests  # noqa: E402
 from testrunner import common, lanes  # noqa: E402
 import run_log  # noqa: E402
 import suite_map  # noqa: E402
-from test_run_tests import _private_lock, own_rules  # noqa: E402,F401
+from test_run_tests import own_rules  # noqa: E402,F401
 
 
 # --- who goes with whom -------------------------------------------------------------------------
