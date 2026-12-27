@@ -22,6 +22,7 @@ def mede(pasta):
            partida=Plano(falas=['longa'],quadros=[Plano(close=Close('pixel')),Plano(close=Close('atomx'))]))
     B=dict(curto=Plano(dur=1.,close=dois(),baloes=Balao('Oi!','pixel')),longo=Plano(dur=1.,close=Close('pixel'),baloes=Balao('Eu avisei que a rede ia cair, mas vocês preferiram terminar o café','pixel')),
            pares=Plano(dur=1.,close=dois(),baloes=[Balao('Será?','pixel',tipo='pensa'),Balao('AGORA!','atomx',tipo='grito')]),
+           tres=Plano(dur=1.,close=[*dois(),Close('shiva')],baloes=Balao('Oi!','atomx')),
            no_quadro=Plano(dur=1.,quadros=[Plano(close=Close('pixel'),baloes=Balao('Oi!','pixel')),Plano(close=Close('atomx'))]))
     T={'titulo':Texto('OI'),'titulo longo':Texto('O DIA EM QUE A IMPRESSORA RESOLVEU PEDIR DEMISSÃO'),'pequeno':Texto('às oito da manhã',tam='p'),'placa':Texto('TRÊS DIAS DEPOIS',fundo='#BE1622'),'no canto':Texto('uma etiqueta comprida perto da margem',tam='p',x=90,y=200,fundo='#BE1622')}
     for p in [*L.values(),*B.values()]: v.plano(p)
@@ -39,6 +40,7 @@ def mede(pasta):
     R['recusas']=[recusa(lambda:Plano(dur=1.,textos=Texto('UM TEXTO QUE NUNCA ACABA '*12)).monta({})),recusa(lambda:Plano(dur=1.,baloes=Balao(LONGA+' '+LONGA,(200,100))).monta({})),recusa(lambda:Plano(falas=['x']).monta({'x':F})),
                   recusa(lambda:papel('LISTA','|'.join(['- mais uma coisa para fazer hoje']*30))),recusa(lambda:celular([(0,'ele',LONGA*3)]))]
     R['mais longos']=[recusa(lambda:Plano(dur=1.,baloes=Balao(LONGA[:87],(200,100))).monta({}))]
+    R['alturas']=[atuacao_._onde_close(p,p.close[0],0.)[1] for p in (Plano(dur=1.,close=q).monta({}) for q in (Close('pixel'),dois(),Close('pixel',escala=2.)))]
     R['letra']=[efeitos.LEG.alto*formato.ZOOM/1080]
     return R
 
@@ -57,6 +59,8 @@ def test_arranjo_da_tela_deitada(tmp_path):
         elif n.startswith(('texto','cartão')): assert dentro(q,TEXTO,3),(n,q)      # 3 = o contorno e a sombra da letra
         elif n.startswith('cartela'): h,w,x,y=q; assert h<=244 and w>=150 and w>h and (x,y)==(240,135),(n,q)
     assert R['texto titulo longo'][2]-R['texto titulo longo'][0]>300 and R['cartela papel'][1]>400      # usam a largura
+    b,=R['balão tres']['caixas']; assert not any(caixas.toca((b[0]-5,b[1]-5,b[2]+5,b[3]+5),o) for o in R['balão tres']['rostos'])      # com a tela cheia de gente, cobre cabelo e roupa, mas nem encosta num rosto
+    assert R['alturas']==[184,184,232.5]      # rosto maior desce o pescoço, para o alto da cabeça ficar na mesma linha
     r=R['legenda partida']['rostos']; assert len(r)==2 and r[0][2]<240<r[1][0]
     a,b,c,d,e=R['recusas']; assert 'encurte' in a and 'dois balões' in b and 'Pneumo' in c and 'duas folhas' in d and 'divida' in e and R['mais longos']==[None]
 
