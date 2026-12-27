@@ -31,7 +31,6 @@ import urllib.request
 from pathlib import Path
 
 import commit_checkout as cc
-import run_tests as rt
 from testrunner import common, process_tree
 import jobqueue as jq
 

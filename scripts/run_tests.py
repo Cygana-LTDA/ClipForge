@@ -68,7 +68,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import difflib
 import hashlib
 import itertools
 import json
@@ -92,7 +91,7 @@ from pathlib import Path
 if str(Path(__file__).resolve().parent) not in sys.path:        # imported from another folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from testrunner import changes, common, execution  # noqa: E402  (first: it finds the folders of the others)
+from testrunner import changes, commands, common, execution  # noqa: E402  (first: it finds the folders of the others)
 import job_memory  # noqa: E402  (what each request took of the memory, and the rule of what the next one declares)
 import machine_usage  # noqa: E402
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
@@ -112,19 +111,6 @@ SLOWEST = 20
 # --- two levels (docs/index.html#fila-recursos, «Suítes de teste») ------------------------------
 
 RENDER_TRAIT = '[Trait("Category", "Render")]'
-NOT_RENDER_DOTNET = "Category!=Render"
-
-
-def quick_args(step: Step, args: list[str]) -> list[str]:
-    """The step's arguments without the render tests."""
-    if step.kind == "pytest":
-        return [*args, "-m", "not render"]
-    if step.kind == "dotnet":
-        if "--filter" in args:
-            at = args.index("--filter") + 1
-            return [*args[:at], f"({args[at]})&{NOT_RENDER_DOTNET}", *args[at + 1:]]
-        return [*args, "--filter", NOT_RENDER_DOTNET]
-    return args
 
 
 def dotnet_render_marks(suite: str, root: Path = common.ROOT) -> int:
@@ -146,11 +132,6 @@ PARTS_FOLDER = "artifacts/test-runs/partes"         # the log of each part, unti
 # 4 parts and 138 in 8; with room for the 4 (not measured) it is one more start for each slot.
 PIECES_PER_SLOT = {"pytest": 3, "dotnet": 2}
 PIECE_S = 20
-
-
-def splits(suite: str, args: list[str]) -> bool:
-    """Only the whole suite runs in parts: a focused run is one process, as it was."""
-    return suite in suite_map.SPLITS and not args
 
 
 def at_once_need(suite: str, parts: int, profile, quick: bool | None = None) -> scheduler.Need:
@@ -257,213 +238,6 @@ class MachineRoom(execution.Room):
                    + (f" ({'; '.join(busy)}, e isso só deixa os testes mais lentos)" if busy else ""))
 
 
-# --------------------------------------------------------------------------- commands
-
-# Options whose value is the next argument: that value is never read as the focused test path.
-VALUE_OPTIONS = {"-k", "-m", "-c", "-p", "-o", "--ignore", "--deselect", "--rootdir", "--confcutdir",
-                  "--filter", "--artifacts-path", "--results-directory", "--logger", "-s", "--settings"}
-
-
-def focus(step: Step, args: list[str], root: Path = common.ROOT) -> tuple[list[str], bool]:
-    """(args with test paths made relative to the step's folder, whether a path replaces the default
-    target). A path may be written from the repository root, the step's folder or the suite's folder."""
-    base = root / step.cwd
-    bases = [root, base]
-    if step.kind == "pytest":
-        bases += [base / step.target, base / step.target / "tests"]
-    elif step.kind == "node":
-        bases.append(base / step.target.split("*", 1)[0])
-    out, targeted, value_next = [], False, False
-    for arg in args:
-        head, sep, tail = arg.partition("::")
-        if not value_next and head and not head.startswith("-"):
-            found = next((b / head for b in bases if (b / head).exists()), None)
-            if found is None and step.kind == "pytest" and head.endswith(".py"):       # tests split by subject
-                found = next((p / head for p in sorted((base / step.target).glob("*/")) if (p / head).is_file()), None)
-            if found is not None:
-                arg = os.path.relpath(found, base).replace("\\", "/") + sep + tail
-                targeted = True
-        value_next = arg in VALUE_OPTIONS and (step.kind == "dotnet" or arg != "-s")   # -s is a flag there
-        out.append(arg)
-    return out, targeted
-
-
-def missing_paths(plan: dict[str, list[str]], root: Path = common.ROOT) -> list[str]:
-    """Focused arguments that name a test file that is not there: said before waiting for the queue."""
-    missing = []
-    for suite, args in plan.items():
-        steps = [s for s in suite_map.SUITES[suite] if s.tests and s.kind in ("pytest", "node")]
-        value_next = False
-        for arg in args if steps else []:
-            head = arg.partition("::")[0]
-            is_path = (not value_next and not head.startswith("-") and not any(c in head for c in "*?[")
-                       and (head.endswith((".py", ".ts", ".mjs", ".js")) or "::" in arg))
-            value_next = arg in VALUE_OPTIONS and arg != "-s"
-            if is_path and not any(focus(step, [arg], root)[1] for step in steps):
-                missing.append(arg)
-    return missing
-
-
-# node reads the value of these from the next argument too, where it would look like the name of a file
-_NODE_VALUES = {"--test-name-pattern", "--test-skip-pattern", "--test-reporter", "--test-reporter-destination",
-                "--test-timeout", "--test-concurrency"}
-
-
-def one_spelling(args: list[str]) -> list[str]:
-    """`--filter=X` as two arguments and the options of node as one: the rest of this file reads only these."""
-    out: list[str] = []
-    rest = iter(args)
-    for arg in rest:
-        if arg.startswith(("--filter=", "--filter:")):
-            out += ["--filter", arg[len("--filter="):]]
-        elif arg in _NODE_VALUES:
-            value = next(rest, None)
-            if value is None:
-                raise common.UsageError(f"{arg} está sem valor")
-            out.append(f"{arg}={value}")
-        else:
-            out.append(arg)
-    return out
-
-
-def suite_files(suite: str, root: Path = common.ROOT) -> list[str]:
-    """The test files of the pytest and node steps of a suite, from the root of the repository."""
-    found: set[str] = set()
-    for step in suite_map.SUITES[suite]:
-        base = root / step.cwd
-        if step.kind == "node":
-            found |= {os.path.relpath(path, root) for path in base.glob(step.target) if "node_modules" not in path.parts}
-        elif step.kind == "pytest" and (base / step.target).is_dir():
-            found |= {os.path.relpath(base / name, root) for name in suite_parts.test_files(base / step.target, base)}
-        elif step.kind == "pytest":
-            found.add(step.target)
-    return sorted(name.replace("\\", "/") for name in found)
-
-
-def file_stem(name: str) -> str:
-    """What people call a test file: `captions` for captions.test.ts, `fit` for test_fit.py."""
-    stem = re.sub(r"(\.test)?\.(py|ts|mjs|js)$", "", name.rpartition("/")[2].lower()).replace("-", "_")
-    return stem.removeprefix("test_").removesuffix("_test")
-
-
-def alike(word: str, names, limit: int = 5) -> list[str]:
-    """The names that contain the word, or are written almost like it."""
-    known = {name.lower(): name for name in names}
-    inside = sorted((name for name in known if word.lower() in name), key=len)
-    close = difflib.get_close_matches(word.lower(), known, limit, 0.6)
-    return [known[name] for name in dict.fromkeys(inside + close)][:limit]
-
-
-def maybe(names: list[str]) -> str:
-    return f". Parecidos: {', '.join(names)}" if names else ""
-
-
-def alike_files(name: str, files: list[str]) -> list[str]:
-    stems: dict[str, list[str]] = {}
-    for file in files:
-        stems.setdefault(file_stem(file), []).append(file)
-    return [file for stem in alike(file_stem(name.replace("\\", "/")), stems) for file in stems[stem]][:5]
-
-
-def short_names(suite: str, args: list[str], root: Path = common.ROOT) -> tuple[list[str], list[str]]:
-    """(args with every name of a test file or folder written whole, what to say about it). node ignores a name it does
-    not find when another one is there, and without one the whole suite ran in its place: both ended in «ok»
-    (24/12/2026). So a name that is not of one file is an error here, and node only gets files."""
-    steps = [step for step in suite_map.SUITES[suite] if step.tests and step.kind in ("pytest", "node")]
-    if not steps:
-        if args and not args[0].startswith("-") and any(step.kind == "script" for step in suite_map.SUITES[suite]):
-            raise common.UsageError(f"{suite} não recebe nome solto: {args[0]}. O conjunto vai em --suite")
-        return args, []
-    out, notes, value_next, files = [], [], False, None
-    for arg in args:
-        head, sep, tail = arg.partition("::")
-        if value_next or head.startswith("-") or not head:
-            value_next = not value_next and arg in VALUE_OPTIONS and arg != "-s"
-            out.append(arg)
-            continue
-        files = suite_files(suite, root) if files is None else files
-        found = {name for step in steps for name in [focus(step, [head], root)[0][0]] if focus(step, [head], root)[1]
-                 for name in [os.path.relpath(root / step.cwd / name, root).replace("\\", "/")]}
-        whole = next((name for name in sorted(found) if (root / name).is_file()), None)
-        if whole is not None:
-            if whole.endswith((".ts", ".mjs", ".js")):
-                if sep:
-                    raise common.UsageError(f"o node não escolhe teste com «::»: use {head} --test-name-pattern={tail or 'NOME'}")
-                if whole not in files and ".test." not in whole:
-                    raise common.UsageError(f"{arg} não é um arquivo de teste{maybe(alike_files(head, files))}")
-            out.append(arg)
-            continue
-        if any(char in head for char in "*?["):
-            chosen = [file for file in files if any(Path(file).match(pattern) for pattern in (head, f"**/{head}"))]
-        else:
-            # a folder only counts with tests of this suite inside: every suite sees the folders of the repository
-            folders = [folder for folder in dict.fromkeys([*sorted(found), *(f"{Path(step.cwd, step.target.split('*', 1)[0]).as_posix()}/{head}" for step in steps)])
-                       if any(file.startswith(folder.rstrip("/") + "/") for file in files)]
-            if folders:
-                folder = folders[0].rstrip("/")
-                inside = [file for file in files if file.startswith(folder + "/")]
-                out += inside if inside[0].endswith((".ts", ".mjs", ".js")) else [folder]
-                continue
-            stem = file_stem(head.replace("\\", "/"))
-            chosen = [file for file in files if file_stem(file) == stem] or [file for file in files if stem in file_stem(file)]
-            if len(chosen) > 1:
-                raise common.UsageError(f"«{arg}» serve para {len(chosen)} arquivos de teste de {suite}: {common.some(chosen)}. Escreva o nome de um, ou de cada um")
-        if not chosen:
-            raise common.UsageError(f"«{arg}» não é nenhum arquivo de teste de {suite}{maybe(alike_files(head, files))}")
-        out += [file + sep + tail for file in chosen] if not chosen[0].endswith((".ts", ".mjs", ".js")) or not sep else chosen
-        notes.append(f"«{arg}» é {common.some(chosen)}")
-    return out, notes
-
-
-def meant_for(step: Step, args: list[str], root: Path = common.ROOT) -> bool:
-    """Whether the files named are of this step's tool: a suite may have pytest and node."""
-    files = [arg.partition("::")[0] for arg in focus(step, args, root)[0] if not arg.startswith("-")]
-    kinds = {"py" if name.endswith(".py") else "js" for name in files if name.endswith((".py", ".ts", ".mjs", ".js"))}
-    return step.kind not in ("pytest", "node") or not kinds or ("py" if step.kind == "pytest" else "js") in kinds
-
-
-def command_for(step: Step, args: list[str], python: str | None, report: Path | None = None,
-                root: Path = common.ROOT, lane: str | None = None, times: Path | None = None) -> list[str]:
-    """The command line of a step. `report` (--measure) is the file for the per-test times; `lane` picks the
-    output folder of a .NET build; `times` is where node writes what the time limit of new tests reads."""
-    if step.kind == "npm":
-        npm = shutil.which("npm") or "npm"
-        return [npm, "run", step.target]
-    if step.kind == "script":
-        return [shutil.which("node") or "node", step.target, *args]
-    if step.kind == "dotnet":
-        if step.filter:
-            at = args.index("--filter") + 1 if "--filter" in args else 0
-            args = [*args[:at], f"({step.filter})&({args[at]})", *args[at + 1:]] if at else [*args, "--filter", step.filter]
-        cmd = ["dotnet", "test", step.target, "-m:2"]
-        if report is not None:
-            cmd += ["--logger", f"trx;LogFileName={report.name}", "--results-directory", str(report.parent)]
-        if lane is not None and "--artifacts-path" not in args:
-            cmd += ["--artifacts-path", str(root / common.DOTNET_OUTPUT / lane)]
-        return cmd + args
-    args, targeted = focus(step, args, root)
-    if step.kind == "pytest":
-        cmd = [python, "-m", "pytest", *([] if targeted else [step.target]), *args]
-        if report is not None:
-            cmd += ["--durations=0", f"--junitxml={report}"]
-        return cmd
-    # node: every option must come before the files, or the test file receives it
-    options = [a for a in args if a.startswith("-")]
-    files = [a for a in args if not a.startswith("-")]
-    cmd = [shutil.which("node") or "node", "--test", *options]
-    if report is not None or times is not None:
-        cmd += ["--test-reporter=spec", "--test-reporter-destination=stdout"]
-    if report is not None:
-        cmd += ["--test-reporter=junit", f"--test-reporter-destination={report}"]
-    if times is not None:
-        cmd += [f"--test-reporter={time_limit.NODE_REPORTER}", f"--test-reporter-destination={times}"]
-    return cmd + (files if targeted else [step.target, *files])
-
-
-def report_name(suite: str, index: int, step: Step) -> str:
-    return f"{suite}-{index}.{'trx' if step.kind == 'dotnet' else 'xml'}"
-
-
 # --------------------------------------------------------------------------- measurement report
 
 def test_times(report: Path) -> list[tuple[str, float]]:
@@ -514,32 +288,6 @@ def focused_count(step: Step, times: Path) -> tuple[int, int] | None:
             continue
         ran, skipped = ran + (not event.get("skipped")), skipped + bool(event.get("skipped"))
     return ran, skipped
-
-
-_FILTER_WORDS = {"and", "or", "not", "FullyQualifiedName", "Name", "DisplayName", "ClassName", "Category", "Render"}
-
-
-def alike_tests(suite: str, step: Step, args: list[str], root: Path = common.ROOT) -> list[str]:
-    """Names of tests written almost like the ones that the filter of a focused run asks for."""
-    asked = [arg.partition("=")[2] for arg in args if arg.startswith("--test-name-pattern=")]
-    asked += [args[i + 1] for i, arg in enumerate(args[:-1]) if arg in ("-k", "--filter")]
-    asked += [arg.rpartition("::")[2] for arg in args if "::" in arg and not arg.startswith("-")]
-    if step.kind == "node":
-        words = asked
-    else:
-        words = [part for text in asked for word in re.findall(r"[\w.]+", text) for part in [word.rpartition(".")[2]] if part and part not in _FILTER_WORDS]
-    if step.kind == "dotnet":
-        files, named = (root / step.target).parent.rglob("*.cs"), r"\bclass (\w+)|\b(?:void|Task) (\w+)\("
-    else:
-        chosen = [root / step.cwd / arg.partition("::")[0] for arg in focus(step, args, root)[0]]
-        files = [path for path in chosen if path.is_file()] or [root / name for name in suite_files(suite, root)]
-        named = r"^\s*(?:async )?def (test_\w+)" if step.kind == "pytest" else r"""\b(?:test|it|describe)\(\s*['"`](.+?)['"`],"""
-    names: set[str] = set()
-    for path in files if words else ():
-        if not {"bin", "obj"} & set(path.parts):
-            names |= {name for found in re.finditer(named, path.read_text(encoding="utf-8-sig", errors="replace"), re.M)
-                      for name in found.groups() if name}
-    return list(dict.fromkeys(name for word in words for name in alike(word, names)))[:5]
 
 
 def slowest_table(times: list[tuple[str, float]], limit: int = SLOWEST) -> str:
@@ -706,7 +454,7 @@ def memory_key(suite: str, args: list[str], quick: bool, parts: int = 1) -> str:
     """One per request and, for a suite in parts, per number of slots open, which may change along the run. With an
     end-to-end switch on, the same words run other tests."""
     return job_memory.job_key(common.MACHINE_KIND, suite, times_path(suite, args, quick).stem.removeprefix(f"{suite}-")
-                              + (f"-partes-{parts}" if splits(suite, args) else "") + ("-e2e" if e2e_switch_on() else ""))
+                              + (f"-partes-{parts}" if commands.splits(suite, args) else "") + ("-e2e" if e2e_switch_on() else ""))
 
 
 def record_ram_mib(suite: str, record: dict) -> float | None:
@@ -721,7 +469,7 @@ def request_peaks(suite: str, args: list[str], quick: bool, parts: int = 1) -> l
     """What the last runs of this same request took, up to 5; empty when it never ran here."""
     if peaks := request_memory().measures(memory_key(suite, args, quick, parts)):
         return peaks
-    if splits(suite, args):
+    if commands.splits(suite, args):
         return []                                   # the record does not say how many parts it is of
     try:
         record = json.loads(times_path(suite, args, quick).read_text(encoding="utf-8"))
@@ -808,7 +556,7 @@ def asked_row(suite: str, args: list[str], profile) -> scheduler.Need:
     their own), more when it renders (Split.render_mib)."""
     if not args or suite not in suite_map.SPLITS:
         return scheduler.resolve_need(common.MACHINE_KIND, profile, stage=suite)
-    row = at_once_need(suite, min(golden_jobs(args), suite_map.SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
+    row = at_once_need(suite, min(commands.golden_jobs(args), suite_map.SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
     least = suite_map.SPLITS[suite].render_mib
     return replace(row, ram_mib=max(row.ram_mib, least)) if least and (renders_for_real({suite: args}) or names_a_render(suite, args)) else row
 
@@ -818,7 +566,7 @@ def request_row(suite: str, args: list[str], profile, parts: int = 1) -> schedul
     parts together, or of a focused run."""
     if suite == "animation-integration" and one_browser({suite: args}):
         return ONE_BROWSER_NEED
-    return at_once_need(suite, parts, profile) if splits(suite, args) else asked_row(suite, args, profile)
+    return at_once_need(suite, parts, profile) if commands.splits(suite, args) else asked_row(suite, args, profile)
 
 
 def render_need(suite: str, args: list[str], profile) -> scheduler.Need:
@@ -885,23 +633,13 @@ GOLDEN_SET_S = 12
 GOLDEN_FRAME_S = 0.6
 
 
-def option_values(args: list[str], option: str) -> list[str]:
-    """What a program of kind `script` gets in an option, its commas apart."""
-    return [value for i, arg in enumerate(args[:-1]) if arg == option for value in args[i + 1].split(",") if value]
-
-
-def golden_jobs(args: list[str]) -> int:
-    value = next(iter(option_values(args, "--jobs")), "1")
-    return min(max(int(value), 1), 8) if value.isdecimal() else 1
-
-
 def golden_seconds(args: list[str]) -> float | None:
     """The sum of the sets of --suite, each by what it took alone; None when the request is of all of them."""
-    names = list(dict.fromkeys(option_values(args, "--suite")))
-    if frames := option_values(args, "--frames"):
+    names = list(dict.fromkeys(commands.option_values(args, "--suite")))
+    if frames := commands.option_values(args, "--frames"):
         return max(3.0, len(frames) * GOLDEN_FRAME_S) if names else None
     alone = [known_seconds("animation-golden", ["--suite", name], False) or GOLDEN_SET_S for name in names]
-    return max(sum(alone) / golden_jobs(args), max(alone)) if alone else None
+    return max(sum(alone) / commands.golden_jobs(args), max(alone)) if alone else None
 
 
 # --- what a focused run nobody made before should take: the tests it chooses, each by what it took the last time ---
@@ -1020,7 +758,7 @@ def chosen_tests(step: Step, args: list[str], known: dict[str, tuple[float, bool
         if step.filter:
             only(dotnet_choice(step.filter, known, root))
         return tests, sure and bool(tests)
-    args, _ = focus(step, args, root)
+    args, _ = commands.focus(step, args, root)
     places, value_of = [], ""
     for arg in args:
         option, _, value = arg.partition("=")
@@ -1036,7 +774,7 @@ def chosen_tests(step: Step, args: list[str], known: dict[str, tuple[float, bool
                 sure = False
         elif not value_of and not arg.startswith("-"):
             places.append(re.sub(r"\[.*", "", ("" if step.cwd == "." else step.cwd + "/") + arg).rstrip("/"))
-        value_of = arg if arg in VALUE_OPTIONS and arg != "-s" else ""
+        value_of = arg if arg in commands.VALUE_OPTIONS and arg != "-s" else ""
     if places:
         inside = lambda place, test: test == place or test.startswith((place + "::", place + "/"))
         sure = sure and all(any(inside(place, test) for test in known) for place in places)
@@ -1048,7 +786,7 @@ def seconds_by_test(suite: str, args: list[str], quick: bool, root: Path = commo
     """(what the tests that a focused run chooses take, whether all of them are known)."""
     known, total, sure = known_tests(suite, quick), 0.0, False
     for step in suite_map.SUITES.get(suite, ()):
-        if not step.tests or step.kind not in START_S or not meant_for(step, args, root):
+        if not step.tests or step.kind not in START_S or not commands.meant_for(step, args, root):
             continue
         tests, all_known = chosen_tests(step, args, known, root)
         groups: dict[str, float] = {}
@@ -1089,7 +827,7 @@ def foresee(suite: str, args: list[str], quick: bool, root: Path = common.ROOT) 
     seconds, sure = seconds_by_test(suite, args, quick, root)
     if sure:
         return seconds + building, False
-    if renders_for_real({suite: args}, root) and not names_one_test(args):
+    if renders_for_real({suite: args}, root) and not commands.names_one_test(args):
         return whole, True
     return max(min(guess_seconds(suite), whole), seconds + building), True
 
@@ -1100,11 +838,6 @@ def expected_seconds(plan: dict[str, list[str]], quick: bool, root: Path = commo
 
 def only_a_guess(plan: dict[str, list[str]], quick: bool, root: Path = common.ROOT) -> bool:
     return any(foresee(suite, args, quick, root)[1] for suite, args in plan.items())
-
-
-def names_one_test(args: list[str]) -> bool:
-    """Whether the arguments point at tests by name, not at a file or a class of them."""
-    return any("::" in arg or arg == "-k" or arg.startswith("--test-name-pattern") for arg in args)
 
 
 def light_ram_mib(plan: dict[str, list[str]], seconds: float, root: Path = common.ROOT) -> float | None:
@@ -1124,7 +857,7 @@ def lane_of(plan: dict[str, list[str]], seconds: float, root: Path = common.ROOT
     if light_ram_mib(plan, seconds, root) is not None:
         return common.LIGHT, seconds <= LIGHT_S / 2
     # tests asked by name are a few, even of a file marked `render`: 3 of seconds waited 20 minutes behind whole suites
-    few = all(names_one_test(args) for args in plan.values()) and not suite_map.RENDER_SUITES & set(plan) and not end_to_end(plan, root)
+    few = all(commands.names_one_test(args) for args in plan.values()) and not suite_map.RENDER_SUITES & set(plan) and not end_to_end(plan, root)
     if seconds <= QUICK_LANE_S and (few or not renders_for_real(plan, root)):
         return common.QUICK, seconds <= QUICK_FIRST_S
     return common.GENERAL, seconds <= GENERAL_FIRST_S
@@ -1716,7 +1449,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
     started = time.monotonic()
     code = 0
     for index, step in enumerate(suite_map.SUITES[name]):
-        if step.kind in ("pytest", "dotnet") and splits(name, args):
+        if step.kind in ("pytest", "dotnet") and commands.splits(name, args):
             in_parts = run_pytest_parts if step.kind == "pytest" else run_dotnet_parts
             with shared_output(name, step):
                 step_code = in_parts(name, index, step, python, ram_mib, env, report_dir, root, quick, lane, peaks, at_once, reports)
@@ -1732,15 +1465,15 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         if args and not step.tests:
             common.say(f"{name}: execução focada, pulei «{step.kind} {step.target}»")
             continue
-        if args and not meant_for(step, args, root):
+        if args and not commands.meant_for(step, args, root):
             continue
-        report = report_dir / report_name(name, index, step) if report_dir and step.kind not in ("npm", "script") else None
+        report = report_dir / commands.report_name(name, index, step) if report_dir and step.kind not in ("npm", "script") else None
         step_args = args if step.tests else []
         if step.kind == "dotnet" and not {"--artifacts-path", "--no-build"} & set(step_args):
             before_the_build(lane, root)
         if quick and step.tests:
-            step_args = quick_args(step, step_args)
-        if step.kind == "script" and step.tests and splits(name, args):
+            step_args = commands.quick_args(step, step_args)
+        if step.kind == "script" and step.tests and commands.splits(name, args):
             room = at_once if isinstance(at_once, execution.Room) else execution.Room(at_once)
             room.begin(suite_map.SPLITS[name].parts, grows=False)
             step_args = ["--jobs", str(room.open)]
@@ -1750,8 +1483,8 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         scratch_folder = tempfile.TemporaryDirectory(prefix="run-tests-times-", ignore_cleanup_errors=True) if timed else None
         scratch = Path(scratch_folder.name) if timed else None
         times = scratch / "times.jsonl" if timed else None
-        trx = (report or scratch / report_name(name, index, step)) if step.kind == "dotnet" else None
-        cmd = command_for(step, step_args, python, report or trx, root, lane, times if step.kind == "node" else None)
+        trx = (report or scratch / commands.report_name(name, index, step)) if step.kind == "dotnet" else None
+        cmd = commands.command_for(step, step_args, python, report or trx, root, lane, times if step.kind == "node" else None)
         step_env = {**env, **dict(step.env)}
         if step.kind == "pytest":
             cmd += ["-p", "pytest_suite_part"]
@@ -1770,7 +1503,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             peaks.tests = (peaks.tests or 0) + ran_tests(trx)
             if not peaks.tests and not step_code:
                 common.say(f"{name}: o filtro não achou NENHUM teste nesta suíte (ele procura o nome da classe, que pode não ser o do arquivo)"
-                           + maybe(alike_tests(name, step, args, root)))
+                           + commands.maybe(commands.alike_tests(name, step, args, root)))
         # in the quick level the render tests are out on purpose, and nothing may be left
         if args and not quick and step.kind in ("pytest", "node") and not {"--collect-only", "--co"} & set(args):
             count = focused_count(step, times) if timed else None
@@ -1781,7 +1514,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             # pytest: 4 is a name it did not find, 5 a selection that left nothing
             if step.kind == "pytest" and step_code in (4, 5) or not step_code and count is not None and not count[0]:
                 common.say(f"{name}: NENHUM teste rodou: " + (f"os {count[1]} escolhidos se pularam" if count and count[1] else
-                    f"«{subprocess.list2cmdline(step_args)}» não achou nenhum{maybe(alike_tests(name, step, args, root))}"))
+                    f"«{subprocess.list2cmdline(step_args)}» não achou nenhum{commands.maybe(commands.alike_tests(name, step, args, root))}"))
         if report is not None and report.exists():
             reports.append(report)
         if timed:
@@ -1910,7 +1643,7 @@ def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python
         node does not find one of them."""
         chosen = [test for test in slow if test.group == file]
         for options in ([time_limit.node_pattern(test.name) for test in chosen], []):
-            cmd = command_for(replace(step, target=""), options, None, None, root, None, times)[:-1]
+            cmd = commands.command_for(replace(step, target=""), options, None, None, root, None, times)[:-1]
             found = measure([*cmd, str(root / file)], chosen)
             if {test.test for test in chosen} <= {test.test for test in found}:
                 break
@@ -1924,7 +1657,7 @@ def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python
         if "--filter" in args:
             at = args.index("--filter")
             args = [*args[:at], *args[at + 2:]]
-        cmd = [*command_for(step, [*args, "--filter", chosen], None, trx, root, lane), "--no-build"]
+        cmd = [*commands.command_for(step, [*args, "--filter", chosen], None, trx, root, lane), "--no-build"]
         env[time_limit.TWICE_ENV] = "1"         # by itself, a test would pay for the start of the process
     try:
         if step.kind == "node":
@@ -2009,7 +1742,7 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
     if code:
         return code
     dll, listing = output / "bin" / project / "debug" / f"{project}.dll", folder / "lista.txt"
-    level = [f"--TestCaseFilter:{NOT_RENDER_DOTNET}"] if quick else []
+    level = [f"--TestCaseFilter:{commands.NOT_RENDER_DOTNET}"] if quick else []
     code = execution.run_process(["dotnet", "vstest", str(dll), "--ListFullyQualifiedTests", f"--ListTestsTargetPath:{listing}", *level],
                                  root / step.cwd, env, ram_mib, peaks)
     listed = suite_parts.read_dotnet_list(listing)
@@ -2021,7 +1754,7 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
     for number, expression in enumerate(filters, 1):
         trx = f"{name}-{index}-p{number}.trx"
         if quick:
-            expression = f"({expression})&{NOT_RENDER_DOTNET}" if expression else NOT_RENDER_DOTNET
+            expression = f"({expression})&{commands.NOT_RENDER_DOTNET}" if expression else commands.NOT_RENDER_DOTNET
         parts.append(execution.Part(f"parte {number} de {len(filters)}",
                                     ["dotnet", "test", str(dll), *(["--filter", expression] if expression else []),
                                      "--logger", f"trx;LogFileName={trx}", "--results-directory", str(results)],
@@ -2052,7 +1785,7 @@ def e2e_switch_on() -> bool:
 def focused_files(plan: dict[str, list[str]], root: Path = common.ROOT) -> list[Path]:
     """The pytest files named by the arguments of the plan."""
     paths = [root / step.cwd / arg.partition("::")[0] for suite, args in plan.items() for step in suite_map.SUITES[suite]
-             if step.kind == "pytest" for arg in focus(step, args, root)[0]]
+             if step.kind == "pytest" for arg in commands.focus(step, args, root)[0]]
     return [p for p in paths if p.suffix == ".py" and p.is_file()]
 
 
@@ -2101,7 +1834,7 @@ def renders_for_real(plan: dict[str, list[str]], root: Path = common.ROOT) -> bo
 def names_a_render(suite: str, args: list[str], root: Path = common.ROOT) -> bool:
     """Whether a .NET filter reaches by name a class, or a test of a class, with tests of Category=Render. For the memory:
     may_render also counts a word that is only mentioned in such a file, and «~MachineScheduler» would reserve a render."""
-    asked = [word for i, arg in enumerate(args[:-1]) if arg == "--filter" and NOT_RENDER_DOTNET not in args[i + 1]
+    asked = [word for i, arg in enumerate(args[:-1]) if arg == "--filter" and commands.NOT_RENDER_DOTNET not in args[i + 1]
              for word in re.findall(r"(?<!!)[=~]([\w.]+)", args[i + 1])]
     for step in suite_map.SUITES[suite] if asked else ():
         for path in (root / step.target).parent.rglob("*.cs") if step.kind == "dotnet" else ():
@@ -2124,7 +1857,7 @@ def may_render(plan: dict[str, list[str]], root: Path = common.ROOT) -> bool:
     if renders_for_real(plan, root):
         return True
     for suite, args in plan.items():
-        words = {word.rpartition(".")[2] for i, arg in enumerate(args[:-1]) if arg == "--filter" and NOT_RENDER_DOTNET not in args[i + 1]
+        words = {word.rpartition(".")[2] for i, arg in enumerate(args[:-1]) if arg == "--filter" and commands.NOT_RENDER_DOTNET not in args[i + 1]
                  for word in re.findall(r"[\w.]+", args[i + 1])} - {"FullyQualifiedName", "Name", "DisplayName", "ClassName"}
         for step in suite_map.SUITES[suite] if words else ():
             for path in (root / step.target).parent.rglob("*.cs") if step.kind == "dotnet" else ():
@@ -2156,7 +1889,7 @@ def suite_need(suite: str, args: list[str], quick: bool, profile) -> scheduler.N
     cpu = focused_cpu_percent(suite, args, renders) if args else None
     need = replace(row, cpu_percent=row.cpu_percent if cpu is None else min(cpu, row.cpu_percent))
     if quick and args:              # the level leaves the renders out, whatever class the filter names
-        args = quick_args(suite_map.SUITES[suite][0], args)
+        args = commands.quick_args(suite_map.SUITES[suite][0], args)
     if renders or args and names_a_render(suite, args):
         return replace(need, ram_mib=render_need(suite, args, profile).ram_mib)
     known = [focused_ram_mib(suite, args, common.QUICK)] if args else declared_peaks(suite, args, quick)
@@ -2445,13 +2178,13 @@ def main(argv: list[str] | None = None) -> int:
                 raise common.UsageError("argumentos depois de «--» valem para uma suíte só, ou para as de .NET juntas (api core)")
             if args and not any(step.tests for step in suite_map.SUITES[options.suites[0]]):
                 raise common.UsageError(f"a suíte {options.suites[0]} não tem testes para focar")
-            args = one_spelling(args)
+            args = commands.one_spelling(args)
             plan = {name: args for name in options.suites}
-            if lost := missing_paths(plan):
+            if lost := commands.missing_paths(plan):
                 raise common.UsageError(f"não existe: {', '.join(lost)} (caminho a partir da raiz, da pasta da suíte ou "
-                                        f"da pasta de testes dela){maybe(alike_files(lost[0].partition('::')[0], suite_files(options.suites[0])))}")
+                                        f"da pasta de testes dela){commands.maybe(commands.alike_files(lost[0].partition('::')[0], commands.suite_files(options.suites[0])))}")
             for name in options.suites if args else ():
-                plan[name], notes = short_names(name, args)
+                plan[name], notes = commands.short_names(name, args)
                 for note in notes:
                     common.say(note)
             args = plan[options.suites[0]]
@@ -2600,7 +2333,7 @@ def main(argv: list[str] | None = None) -> int:
                     heavy = takes_heavy_lock(todo)
                     place = heavy_place if heavy else machine_place
                     # it enters the queue with one slot, and declares each other one when it opens (MachineRoom)
-                    parts = {name: 1 for name, focused in todo.items() if splits(name, focused)}
+                    parts = {name: 1 for name, focused in todo.items() if commands.splits(name, focused)}
                     seconds = expected_seconds(todo, options.changed)
                     with place(description, stage, estimate_s=seconds,
                                job_class=job_class(todo, seconds, options.changed, options.measure),

@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import changes, common, execution  # noqa: E402
+from testrunner import changes, commands, common, execution  # noqa: E402
 import job_memory  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import scheduler  # noqa: E402
@@ -114,33 +114,33 @@ def test_a_focused_path_replaces_the_default_target_from_any_starting_folder():
     step = suite_map.SUITES["scripts"][0]
     for written in ("test_run_tests.py", "scripts/tests/test_run_tests.py", "tests/test_run_tests.py"):
         root_relative = written if written != "tests/test_run_tests.py" else "scripts/tests/test_run_tests.py"
-        cmd = run_tests.command_for(step, [root_relative, "-q"], "py")
+        cmd = commands.command_for(step, [root_relative, "-q"], "py")
         assert cmd == ["py", "-m", "pytest", "scripts/tests/test_run_tests.py", "-q"]
-    node_id = run_tests.command_for(step, ["test_run_tests.py::test_x"], "py")
+    node_id = commands.command_for(step, ["test_run_tests.py::test_x"], "py")
     assert node_id[-1] == "scripts/tests/test_run_tests.py::test_x"
 
 
 def test_a_filter_keeps_the_default_target_and_option_values_are_not_paths():
     step = suite_map.SUITES["scripts"][0]
-    assert run_tests.command_for(step, ["-k", "tests"], "py")[3:] == ["scripts/tests", "-k", "tests"]
-    ignored = run_tests.command_for(step, ["--ignore", "scripts/tests/test_run_tests.py"], "py")
+    assert commands.command_for(step, ["-k", "tests"], "py")[3:] == ["scripts/tests", "-k", "tests"]
+    ignored = commands.command_for(step, ["--ignore", "scripts/tests/test_run_tests.py"], "py")
     assert ignored[3:] == ["scripts/tests", "--ignore", "scripts/tests/test_run_tests.py"]
-    dotnet = run_tests.command_for(suite_map.SUITES["core"][0], ["--filter", "Name~X"], None)
+    dotnet = commands.command_for(suite_map.SUITES["core"][0], ["--filter", "Name~X"], None)
     assert dotnet[:2] == ["dotnet", "test"] and dotnet[-2:] == ["--filter", "Name~X"]
 
 
 def test_node_options_go_before_the_files():
     step = suite_map.SUITES["animation"][1]
-    cmd = run_tests.command_for(step, [], None)
+    cmd = commands.command_for(step, [], None)
     assert cmd[1:] == ["--test", "tests/**/*.test.ts"]
-    focused = run_tests.command_for(step, ["animation/tests/nothing.test.ts", "--test-name-pattern=a"], None)
+    focused = commands.command_for(step, ["animation/tests/nothing.test.ts", "--test-name-pattern=a"], None)
     assert focused[1:3] == ["--test", "--test-name-pattern=a"]
 
 
 def test_measure_asks_each_runner_for_per_test_times(tmp_path):
-    assert any(a.startswith("--junitxml=") for a in run_tests.command_for(
+    assert any(a.startswith("--junitxml=") for a in commands.command_for(
         suite_map.SUITES["scripts"][0], [], "py", tmp_path / "r.xml"))
-    assert "trx;LogFileName=r.trx" in run_tests.command_for(suite_map.SUITES["core"][0], [], None, tmp_path / "r.trx")
+    assert "trx;LogFileName=r.trx" in commands.command_for(suite_map.SUITES["core"][0], [], None, tmp_path / "r.trx")
 
 
 def test_the_frontend_suite_runs_its_tests_before_the_build():
@@ -290,7 +290,7 @@ def test_only_a_small_focused_run_that_renders_nothing_is_light(no_switch, monke
     named = "FullyQualifiedName~SequenceReviewTests"
     assert light({"api": ["--filter", named]}) is None
     monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: suite == "api")
-    assert light({"api": ["--filter", f"{named}&{run_tests.NOT_RENDER_DOTNET}"]}) == round(run_tests.DOTNET_BUILD_MIB["api"] * 1.1)
+    assert light({"api": ["--filter", f"{named}&{commands.NOT_RENDER_DOTNET}"]}) == round(run_tests.DOTNET_BUILD_MIB["api"] * 1.1)
     monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
     ask = ["--filter", "FullyQualifiedName~MachineSchedulerFixture"]
     keep("api", ask, False, 20, 0, 985, 850, compiled=True)             # says nothing of a run that does not compile
@@ -536,7 +536,7 @@ def test_the_run_with_priority_passes_the_short_ones_and_the_long_one_keeps_its_
 def test_each_lane_compiles_dotnet_into_its_own_folder():
     step = suite_map.SUITES["core"][0]
     output = lambda lane, *args: (lambda cmd: cmd[cmd.index("--artifacts-path") + 1])(
-        run_tests.command_for(step, list(args), None, lane=lane))
+        commands.command_for(step, list(args), None, lane=lane))
     assert output(common.QUICK) != output(common.GENERAL)
     assert Path(output(common.QUICK)).is_relative_to(common.ROOT)       # tests find the root above the DLL
     assert output(common.QUICK, "--artifacts-path", "minha") == "minha"
@@ -749,7 +749,7 @@ def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests
     # and the focused side of every rule points at a test that is there
     for _, suites in suite_map.CHANGE_RULES:
         for suite, args in suites.items():
-            assert not run_tests.missing_paths({suite: args or []}), suite
+            assert not commands.missing_paths({suite: args or []}), suite
             for name in "|".join(args[1:]).split("|") if args and args[0] == "--filter" else []:
                 word = name.partition("~")[2]
                 tests = [f for f in files if f.startswith("backend/tests/") and word in Path(f).stem]
@@ -770,9 +770,9 @@ def test_two_contract_filters_of_one_project_are_joined():
 
 def test_the_quick_level_leaves_the_render_tests_out_of_both_runners():
     pytest_step, dotnet_step = suite_map.SUITES["scripts"][0], suite_map.SUITES["api"][0]
-    assert run_tests.quick_args(pytest_step, ["a.py"]) == ["a.py", "-m", "not render"]
-    assert run_tests.quick_args(dotnet_step, []) == ["--filter", "Category!=Render"]
-    assert run_tests.quick_args(dotnet_step, ["--filter", "A|B"]) == ["--filter", "(A|B)&Category!=Render"]
+    assert commands.quick_args(pytest_step, ["a.py"]) == ["a.py", "-m", "not render"]
+    assert commands.quick_args(dotnet_step, []) == ["--filter", "Category!=Render"]
+    assert commands.quick_args(dotnet_step, ["--filter", "A|B"]) == ["--filter", "(A|B)&Category!=Render"]
 
 
 def git(repo: Path, *args: str) -> None:
@@ -888,7 +888,7 @@ def node_suite(tmp_path, monkeypatch):
                                               "py": (suite_map.Step("pytest", "py/tests"),),
                                               "both": (suite_map.Step("pytest", "py/tests"), suite_map.Step("node", "tests/captions.test.ts", "web")),
                                               "quadros": (suite_map.Step("script", "run.ts", "web"),)})
-    return lambda suite, *args: run_tests.short_names(suite, list(args), tmp_path)[0]
+    return lambda suite, *args: commands.short_names(suite, list(args), tmp_path)[0]
 
 
 def test_a_short_name_becomes_the_one_file_it_names(node_suite):
@@ -917,15 +917,15 @@ def test_a_name_of_no_test_file_is_refused(node_suite, suite, args, says):
 
 def test_each_tool_of_a_suite_gets_only_its_own_files(node_suite, monkeypatch):
     pytest_step, node_step = suite_map.SUITES["both"]
-    assert [run_tests.meant_for(step, ["test_fit.py", "-q"]) for step in (pytest_step, node_step)] == [True, False]
-    assert [run_tests.meant_for(step, ["captions.test.ts"]) for step in (pytest_step, node_step)] == [False, True]
-    assert run_tests.meant_for(pytest_step, ["-q"]) and run_tests.meant_for(node_step, ["-q"])
+    assert [commands.meant_for(step, ["test_fit.py", "-q"]) for step in (pytest_step, node_step)] == [True, False]
+    assert [commands.meant_for(step, ["captions.test.ts"]) for step in (pytest_step, node_step)] == [False, True]
+    assert commands.meant_for(pytest_step, ["-q"]) and commands.meant_for(node_step, ["-q"])
 
 
 def test_every_spelling_of_a_filter_is_the_same_filter():
-    assert run_tests.one_spelling(["--filter=A=b", "-q", "--test-name-pattern", "x y"]) == ["--filter", "A=b", "-q", "--test-name-pattern=x y"]
+    assert commands.one_spelling(["--filter=A=b", "-q", "--test-name-pattern", "x y"]) == ["--filter", "A=b", "-q", "--test-name-pattern=x y"]
     with pytest.raises(common.UsageError, match="sem valor"):
-        run_tests.one_spelling(["--test-name-pattern"])
+        commands.one_spelling(["--test-name-pattern"])
 
 
 def test_what_ran_is_counted_without_the_skipped_and_the_empty_files(tmp_path):
@@ -959,7 +959,7 @@ def test_a_focused_run_where_nothing_ran_is_not_an_ok_nor_reused(sample, monkeyp
 def test_a_filter_that_finds_nothing_suggests_names():
     step = suite_map.SUITES["scripts"][0]
     asked = ["test_run_tests.py", "-k", "every_spelling_of_the_filter"]
-    assert "test_every_spelling_of_a_filter_is_the_same_filter" in run_tests.alike_tests("scripts", step, asked)
+    assert "test_every_spelling_of_a_filter_is_the_same_filter" in commands.alike_tests("scripts", step, asked)
 
 
 def test_the_contract_filters_of_the_quick_level_still_name_something():
@@ -970,7 +970,7 @@ def test_the_contract_filters_of_the_quick_level_still_name_something():
             if args and args[0] == "--filter":
                 assert all(re.search(rf"\b(?:class|namespace|void|Task) \w*{word}", backend) for word in re.findall(r"~(\w+)", args[1])), args
             elif args:
-                files = run_tests.suite_files(suite)
+                files = commands.suite_files(suite)
                 for name, _, test in (arg.partition("::") for arg in args):
                     found = [file for file in files if f"/{name}" in f"/{file}"]
                     assert found and (not test or f"def {test}(" in (common.ROOT / found[0]).read_text(encoding="utf-8")), (suite, args)
@@ -1079,9 +1079,9 @@ def test_a_focused_path_that_is_not_there_is_refused_before_the_queue(capsys, mo
     assert run_tests.main(["scripts", "--", "nao_existe.py", "-k", "x"]) == 2
     assert "não existe: nao_existe.py" in capsys.readouterr().out
     # a file of the suite's tests folder, written without it, is found; an option's value is not a path
-    assert run_tests.missing_paths({"scene3d": ["test_document.py::test_x", "-s", "-k", "a.py"]}) == []
-    assert run_tests.missing_paths({"scene3d": ["-s", "nada.py"]}) == ["nada.py"]
-    assert run_tests.missing_paths({"animation-benchmarks": ["test_corpus.py"], "api": ["--filter", "A.ts"]}) == []
+    assert commands.missing_paths({"scene3d": ["test_document.py::test_x", "-s", "-k", "a.py"]}) == []
+    assert commands.missing_paths({"scene3d": ["-s", "nada.py"]}) == ["nada.py"]
+    assert commands.missing_paths({"animation-benchmarks": ["test_corpus.py"], "api": ["--filter", "A.ts"]}) == []
 
 
 def test_only_an_end_to_end_run_takes_the_whole_machine_and_the_wider_ceiling(monkeypatch):
@@ -1503,8 +1503,8 @@ def test_the_render_suites_never_enter_the_quick_level_and_it_says_so(monkeypatc
 def test_the_end_to_end_suite_turns_its_switch_on_and_keeps_its_filter():
     step = suite_map.SUITES["animation-e2e"][1]
     assert dict(step.env) == {"CLIPFORGE_ANIMATION_E2E": "1"}
-    assert run_tests.command_for(step, [], None)[-2:] == ["--filter", "FullyQualifiedName~EndToEnd"]
-    assert run_tests.command_for(step, ["--filter", "A|B"], None)[-2:] == ["--filter", "(FullyQualifiedName~EndToEnd)&(A|B)"]
+    assert commands.command_for(step, [], None)[-2:] == ["--filter", "FullyQualifiedName~EndToEnd"]
+    assert commands.command_for(step, ["--filter", "A|B"], None)[-2:] == ["--filter", "(FullyQualifiedName~EndToEnd)&(A|B)"]
 
 
 def test_a_golden_that_fails_does_not_hide_the_next_program_but_a_failed_build_stops(monkeypatch):
