@@ -1,5 +1,5 @@
 import type { MotionCurve } from '@clipforge/animation'
-import { changeCurve, readCurve } from '../sequenceCurves.ts'
+import { changeCurve, readCurve } from '../shared/sequenceCurves.ts'
 
 /**
  * What can be dragged on the drawing of a curve, and the text each drag writes. The curve itself is always the one of the

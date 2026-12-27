@@ -14,7 +14,7 @@ O Studio é a interface do motor de animação no frontend
 (v2 em documentos novos; v1 abre e salva igual): tudo o que o Studio faz, um agente também faz pela API, e vice-versa.
 
 Código: `frontend/src/animation/`. Rota registrada em
-`frontend/src/navigation.ts` e `frontend/src/Workspace.tsx`.
+`frontend/src/shared/navigation.ts` e `frontend/src/Workspace.tsx`.
 
 ## O que o Studio oferece
 

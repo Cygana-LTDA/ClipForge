@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import type { ValidationIssue } from '@clipforge/animation'
-import type { FrameFormat } from '../frameFormats'
+import type { FrameFormat } from '../shared/frameFormats'
 import { animationApi, isAbort } from './animationApi'
 import type { AnimationProject, AnimationRevision } from './animationApi'
 import {

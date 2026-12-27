@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { TimelineDocument } from '../src/productionTimelineApi.ts'
-import { timelineEdits } from '../src/timelineEdits.ts'
+import type { TimelineDocument } from '../src/production/timeline/productionTimelineApi.ts'
+import { timelineEdits } from '../src/production/timeline/timelineEdits.ts'
 
 const scene = (paragraphId: string, change = {}) => ({
   paragraphId, visualSelectionId: 's', visualAssetId: 'a', sourceInMilliseconds: 0, imageMotion: 'none', transition: 'cut',

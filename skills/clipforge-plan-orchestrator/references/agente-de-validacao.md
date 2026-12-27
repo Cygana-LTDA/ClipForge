@@ -18,7 +18,8 @@ Ele lê a resposta destes, não refaz a conta:
 | Assunto | Quem confere |
 |---|---|
 | Teste que lê arquivo de outro módulo fora do mapa | `scripts/tests/test_map_reads.py` |
-| Ligação nova entre a cor e o resto da Edição | `ColorBoundaryTests` (suíte `api`) e `colorBoundary.test.ts` (suíte `frontend`) |
+| Ligação nova entre a cor e o resto da Edição | `ColorBoundaryTests` (suíte `api`) e `folderBoundary.test.ts` (suíte `frontend`) |
+| Arquivo solto ou ligação proibida entre as pastas da tela | `folderBoundary.test.ts` (suíte `frontend`) |
 | Assunto do anúncio que passou a usar outro | `scripts/tests/test_ad_subjects.py` |
 | Teste novo acima do limite de tempo | o próprio `run_tests.py` |
 | Causa das falhas, e a que vai e volta | `python scripts/run_log.py` |

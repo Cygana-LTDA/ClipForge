@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test, { beforeEach, mock } from 'node:test'
-import { ActivitySession, setActivityEnabled } from '../src/activitySession.ts'
-import { savedCommands } from '../src/clipEdits.ts'
-import type { EditDocument } from '../src/clipEdits.ts'
+import { ActivitySession, setActivityEnabled } from '../src/shared/activitySession.ts'
+import { savedCommands } from '../src/clip/clipEdits.ts'
+import type { EditDocument } from '../src/clip/clipEdits.ts'
 
 type Sent = { url: string; keepalive: boolean; body: { surface: string; sessionId: string; projectId: string; events: { sequence: number; at: string; kind: string; command?: string; revisionId?: string }[] } }
 let sent: Sent[]

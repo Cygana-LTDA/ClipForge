@@ -6,7 +6,7 @@ import { FRAME_FORMATS, blankComposition, exampleComposition } from './defaults'
 import type { FrameFormat } from './defaults'
 import type { Project, Workspace } from './types'
 import './motion.css'
-import { navigate } from '../navigation'
+import { navigate } from '../shared/navigation'
 
 export const motionPath = '/motion'
 

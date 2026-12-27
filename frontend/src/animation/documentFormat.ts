@@ -1,8 +1,8 @@
 import type { AnimationManifest, CatalogEntry } from '@clipforge/animation'
 // By relative path, like frameFormats.ts: frontend/tests runs this file in Node, which does not know the alias.
 import { entryForFormat } from '../../../animation/src/manifest/entry-formats.ts'
-import { frameFormat, frameFormatForSize } from '../frameFormats.ts'
-import type { FrameFormat, FrameFormatName } from '../frameFormats.ts'
+import { frameFormat, frameFormatForSize } from '../shared/frameFormats.ts'
+import type { FrameFormat, FrameFormatName } from '../shared/frameFormats.ts'
 
 /**
  * The video format of an animation in the Studio (docs/index.html#formato-video). It is chosen when the animation is

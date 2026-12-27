@@ -5,7 +5,7 @@ import type { ColorCapabilities, ColorLayer, Grade } from '../src/color/sequence
 import { lastOnes, stepsOf } from '../src/color/sequenceColorLive.ts'
 import { addPart, changePart, drawn, dropKeys, followed, heldAt, invertMask, isOfOneFrame, isPlaced, keyFrames, maskAsk, movePoint, needsServer, newPart, outlineOf, personBlocks, personTime, placedLayers, regionOf, removePart, setNumbers, sized,
   splitSide, tableGrade, togglePath, turned, withoutPerson } from '../src/color/sequenceColorMask.ts'
-import type { SequenceDocument, VideoFinish } from '../src/sequenceAssembly.ts'
+import type { SequenceDocument, VideoFinish } from '../src/sequence/base/sequenceAssembly.ts'
 import type { ColorMask, MaskKind, MaskPart } from '../src/color/sequenceColorMask.ts'
 
 const spec = (min: number, max: number, standard: number, unit = 'fraction') => ({ default: standard, min, max, unit })

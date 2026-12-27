@@ -1,5 +1,5 @@
 import type { AnimationManifest } from '@clipforge/animation'
-import type { FrameFormat } from '../frameFormats'
+import type { FrameFormat } from '../shared/frameFormats'
 import { asArr, asObj, describeRule, elementLayer, entryKey, findEntry, requiredBlanks } from './documentModel'
 import type { Obj } from './documentModel'
 import { EntryOptions, UnavailableNote } from './EntryOptions'

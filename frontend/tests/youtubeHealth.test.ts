@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ffmpegNotice, youtubeNotice } from '../src/youtubeHealth.ts'
-import type { YoutubeHealth } from '../src/youtubeHealth.ts'
+import { ffmpegNotice, youtubeNotice } from '../src/projects/youtubeHealth.ts'
+import type { YoutubeHealth } from '../src/projects/youtubeHealth.ts'
 
 const at = '2026-12-25T13:00:00+00:00'
 const seen = (health?: YoutubeHealth | null, installed = true, note?: string) =>

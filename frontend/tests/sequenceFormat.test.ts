@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { FinishCapabilities } from '../src/sequenceAssembly.ts'
-import { frameFormat } from '../src/frameFormats.ts'
-import { boardWidth, finishingOn, framingAspects, offeredFormats, pictureChoices, pictureKey, restingCaption, sequenceScreen, tooLongToExport } from '../src/sequenceFormat.ts'
-import type { ScreenLimits, SequenceFormats } from '../src/sequenceFormat.ts'
-import { framedPicture } from '../src/sequenceFraming.ts'
-import { readFinishing } from '../src/sequenceFinishForm.ts'
+import type { FinishCapabilities } from '../src/sequence/base/sequenceAssembly.ts'
+import { frameFormat } from '../src/shared/frameFormats.ts'
+import { boardWidth, finishingOn, framingAspects, offeredFormats, pictureChoices, pictureKey, restingCaption, sequenceScreen, tooLongToExport } from '../src/sequence/base/sequenceFormat.ts'
+import type { ScreenLimits, SequenceFormats } from '../src/sequence/base/sequenceFormat.ts'
+import { framedPicture } from '../src/sequence/framing/sequenceFraming.ts'
+import { readFinishing } from '../src/sequence/base/sequenceFinishForm.ts'
 
 const wide = { default: 0, min: -1920, max: 1920, unit: 'px' }
 const limits = {

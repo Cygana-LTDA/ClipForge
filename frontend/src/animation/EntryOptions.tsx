@@ -1,5 +1,5 @@
 import type { CatalogEntry } from '@clipforge/animation'
-import type { FrameFormat } from '../frameFormats'
+import type { FrameFormat } from '../shared/frameFormats'
 import { groupEntries } from './documentFormat'
 import { entryKey } from './documentModel'
 

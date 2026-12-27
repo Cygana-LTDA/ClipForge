@@ -3,7 +3,7 @@ import ColorCurves from './ColorCurves'
 import ColorMesh from './ColorMesh'
 import { ColorControl } from './ColorControl'
 import type { LayerEditing } from './ColorControl'
-import type { FinishParameter } from '../sequenceAssembly'
+import type { FinishParameter } from '../sequence/base/sequenceAssembly'
 import { addLayer, asConversion, blendNames, changeLayer, controlName, duplicateLayer, isConversion, isOn, layerTitle, layerTypeNames, moveLayer, nameLayer, newLayer, removeLayer, setChoice, setEnabled,
   setOption, STRENGTH, typeLabel, typeName } from './sequenceColor'
 import type { ColorCapabilities, ColorLayerType, Grade, MeshPoint } from './sequenceColor'

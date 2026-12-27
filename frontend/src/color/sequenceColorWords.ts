@@ -1,4 +1,4 @@
-import type { RequestError } from '../projectMedia'
+import type { RequestError } from '../shared/projectMedia'
 import { controlName, curveChoices, effectNames, layerTitle, written } from './sequenceColor.ts'
 import type { ColorLayer, EffectName, Grade, MeshPoint } from './sequenceColor'
 import { maskControlNames, maskScale, partTitle } from './sequenceColorMask.ts'

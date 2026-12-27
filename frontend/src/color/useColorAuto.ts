@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { isRefusal, RequestError } from '../projectMedia'
+import { isRefusal, RequestError } from '../shared/projectMedia'
 import { propose, reasonOf } from './sequenceColorApi'
 import { autoBody, basisOf, foundOn, matchBody, skinBody } from './sequenceColorAuto'
 import type { ColorProposal, Found, Marks, Pair, Region, Shot, Subject, Task } from './sequenceColorAuto'
