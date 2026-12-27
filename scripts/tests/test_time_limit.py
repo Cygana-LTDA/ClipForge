@@ -13,7 +13,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import common, execution, rendering  # noqa: E402
+from testrunner import common, execution, new_tests, rendering  # noqa: E402
 import changed_tests  # noqa: E402
 import suite_map  # noqa: E402
 import time_limit  # noqa: E402
@@ -165,7 +165,7 @@ def test_a_dotnet_program_that_fails_without_naming_a_test_blames_the_ones_it_ra
     own_root(tmp_path)
     monkeypatch.setattr(execution, "run_process", lambda cmd, cwd, env, *_: code if env[time_limit.TWICE_ENV] == "1" else 9)
     monkeypatch.setattr(time_limit, "read_trx", lambda _, twice: [Timed("N.C", "M", {"": 0.1})])
-    (test,) = run_tests.time_alone(suite_map.Step("dotnet", "a.csproj"), [], [Timed("N.C", "M")], None, 0, {}, tmp_path, "geral")
+    (test,) = new_tests.time_alone(suite_map.Step("dotnet", "a.csproj"), [], [Timed("N.C", "M")], None, 0, {}, tmp_path, "geral")
     assert test.failed == bool(code)
 
 
@@ -182,7 +182,7 @@ def sample(tmp_path, monkeypatch):
 
     def run(kind, file, code, written=(), parts=0, touched=(), again=False):
         if not again:                       # each process costs half a second: only one test measures twice for real
-            monkeypatch.setattr(run_tests, "time_alone", lambda step, args, slow, *_: slow)
+            monkeypatch.setattr(new_tests, "time_alone", lambda step, args, slow, *_: slow)
         monkeypatch.setattr(time_limit, "exceptions", lambda: ({item["test"]: item for item in written}, {}))
         script(tmp_path / "t", file, code)
         monkeypatch.setitem(suite_map.SUITES, "amostra", (suite_map.Step(kind, "t" if kind == "pytest" else f"t/{file}"),))
@@ -222,7 +222,7 @@ def test_a_slow_test_of_somebody_else_is_a_warning_and_is_not_measured_again(sam
     (True, ["t/test_a.py"], True), (True, ["t/test_b.py"], False)])     # of another agent of the same branch
 def test_who_answers_for_a_slow_test(monkeypatch, changed, asked, answers):
     monkeypatch.setattr(changed_tests, "changed_here", lambda *_: changed)
-    assert run_tests.answers_for(Timed("t/test_a.py", "test_x"), asked) is answers
+    assert new_tests.answers_for(Timed("t/test_a.py", "test_x"), asked) is answers
 
 
 def test_a_run_stopped_in_the_middle_leaves_no_folder(sample, tmp_path, monkeypatch):
@@ -259,7 +259,7 @@ def test_what_breaks_at_once_the_second_time_is_an_error_not_a_quick_test(sample
     script(tmp_path / "t", "test_b.py", "import pytest\ndef test_a(): assert False\ndef test_c(): pytest.skip()\n")
     slow = [Timed("t/test_b.py", name, {"": 9}, time_limit.PROCESS) for name in ("test_a", "test_c")]
     step, env = suite_map.Step("pytest", "t"), common.child_env(sys.executable)
-    assert run_tests.limit_new_tests("amostra", step, [], slow, sys.executable, 0, env, tmp_path, "geral", execution.Peaks(), []) == 1
+    assert new_tests.limit_new_tests("amostra", step, [], slow, sys.executable, 0, env, tmp_path, "geral", execution.Peaks(), []) == 1
     out = capfd.readouterr().out
     for test, said in (("test_a", "falhou"), ("test_c", "foi pulado")):
         assert f"ERRO na segunda medição: t/test_b.py::{test}\n" in out and f"passou na rodada e {said}" in out
@@ -315,7 +315,7 @@ def node_alone(tmp_path):
         for file, code in files.items():
             script(tmp_path / "t", file, "import { describe, test } from 'node:test';\n" + code)
         chosen = [Timed(*time_limit.split_name(name)) for name in names]
-        return {test.test: test for test in run_tests.time_alone(suite_map.Step("node", "t/*.mjs"), [], chosen, None, 0,
+        return {test.test: test for test in new_tests.time_alone(suite_map.Step("node", "t/*.mjs"), [], chosen, None, 0,
                                                                  {**common.child_env(sys.executable), **env}, tmp_path, "geral")}
     return alone
 
@@ -346,9 +346,9 @@ def test_each_repetition_of_the_renderer_test_writes_in_a_folder_of_its_own(node
     """The renderer refuses a work folder that is not empty: 18 tests passed and the second measurement said they failed."""
     first = tmp_path / "saida"
     (first / "draft").mkdir(parents=True)                                       # what the run itself left there
-    code = "const {{ mkdirSync }} = await import('node:fs');\ntest('{0}', () => {{ mkdirSync(process.env.%s + '/draft'); }});" % run_tests.RENDER_OUT_ENV
-    code = code.replace("mkdirSync(process", "mkdirSync(process.env.%s); mkdirSync(process" % run_tests.RENDER_OUT_ENV)
-    found = node_alone({"a.mjs": code.format("a"), "b.mjs": code.format("b")}, "t/a.mjs::a", "t/b.mjs::b", **{run_tests.RENDER_OUT_ENV: str(first)})
+    code = "const {{ mkdirSync }} = await import('node:fs');\ntest('{0}', () => {{ mkdirSync(process.env.%s + '/draft'); }});" % new_tests.RENDER_OUT_ENV
+    code = code.replace("mkdirSync(process", "mkdirSync(process.env.%s); mkdirSync(process" % new_tests.RENDER_OUT_ENV)
+    found = node_alone({"a.mjs": code.format("a"), "b.mjs": code.format("b")}, "t/a.mjs::a", "t/b.mjs::b", **{new_tests.RENDER_OUT_ENV: str(first)})
     assert not any(test.failed for test in found.values()) and len(found) == 2
     assert sorted(folder.name for folder in tmp_path.glob("saida*")) == ["saida", "saida-2", "saida-3"]
 

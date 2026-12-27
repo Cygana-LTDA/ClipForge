@@ -13,7 +13,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import run_tests  # noqa: E402
-from testrunner import common, kept_results  # noqa: E402
+from testrunner import common, kept_results, new_tests  # noqa: E402
 import changed_tests  # noqa: E402
 import run_log  # noqa: E402
 import suite_map  # noqa: E402
@@ -60,7 +60,7 @@ def test_a_clean_run_has_no_cause_and_leaves_no_output(ask):
 def test_the_time_limit_is_a_cause_of_its_own(ask, monkeypatch):
     monkeypatch.setattr(time_limit, "LIMITS", dict.fromkeys(time_limit.LIMITS, 0.1))
     monkeypatch.setattr(time_limit, "slowness", lambda *_: 1.0)
-    monkeypatch.setattr(run_tests, "time_alone", lambda step, args, slow, *_: slow)
+    monkeypatch.setattr(new_tests, "time_alone", lambda step, args, slow, *_: slow)
     why = ask("import time\ndef test_a(): time.sleep(.2)\n")
     assert (why["cause"], why["code"]) == ("tempo", common.TOO_SLOW) and "o limite é 0.1 s" in why["tests"][0]["error"]
 
@@ -242,8 +242,8 @@ def test_the_log_and_the_outputs_have_a_limit(tmp_path, monkeypatch):
 def test_a_pass_with_the_slow_test_of_somebody_else_is_told_and_never_reused(ask, monkeypatch, capfd):
     """Its author, over the same tree, would take that «ok» for theirs, and so would --full."""
     monkeypatch.setattr(time_limit, "LIMITS", dict.fromkeys(time_limit.LIMITS, 0.1))
-    monkeypatch.setattr(run_tests, "answers_for", lambda *_: False)
-    monkeypatch.setattr(run_tests, "time_alone", lambda step, args, slow, *_: slow)
+    monkeypatch.setattr(new_tests, "answers_for", lambda *_: False)
+    monkeypatch.setattr(new_tests, "time_alone", lambda step, args, slow, *_: slow)
     code = "import time\ndef test_a(): time.sleep(.2)\n"
     assert ask(code) is None and ask.code == 0 and len(ask.line["slowOfOthers"]["amostra"]) == 1
     assert "reprovam o --full" in capfd.readouterr().out
