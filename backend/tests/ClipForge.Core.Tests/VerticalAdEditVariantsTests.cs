@@ -311,7 +311,7 @@ public sealed class VerticalAdEditVariantsTests
     public void Picture_speed_accepts_a_constant_and_fast_native_ramps()
     {
         // Shiva 09/12: a ~60 s boot on a black screen. A ramp that never goes below 1x picks native frames
-        // (build.ramp_is_native), so it may reach RampMaxNativeSpeed; a number is a constant speed (from == to).
+        // (speed_ramp.ramp_is_native), so it may reach RampMaxNativeSpeed; a number is a constant speed (from == to).
         var doc = JsonNode.Parse(VerticalAdEditContractTests.Read("edit-v2-pixel.json"))!.AsObject();
         var take = doc["takes"]!.AsArray()[0]!.AsObject();
         JsonObject Picture(JsonNode speed) => new() { ["source"] = "B", ["start"] = 10, ["end"] = 60, ["speed"] = speed };

@@ -188,7 +188,7 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
         Assert.Equal("red", edit.Logo);
         Assert.Null(VerticalAdEditContract.Parse(Read("edit-v2-pixel.json")).Require().Logo);
 
-        // build.overlay_logo_key: the kit decides which names exist (onDark is not a logo)
+        // overlay_folder.overlay_logo_key: the kit decides which names exist (onDark is not a logo)
         Assert.Empty(VerticalAdEditContract.ValidateLogo(edit, ["vertical", "symbol", "red", "color"]));
         var error = Assert.Single(VerticalAdEditContract.ValidateLogo(edit, ["vertical", "symbol"]));
         Assert.Equal("unknown_logo", error.Code);
@@ -196,7 +196,7 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData("mint", null)]          // not in the kit: a colour of this video (build.apply_color_overrides)
+    [InlineData("mint", null)]          // not in the kit: a colour of this video (overlay_folder.apply_color_overrides)
     [InlineData("font", "invalid_color_key")]
     [InlineData("accentRgb", "invalid_color_key")]
     [InlineData("a b", "invalid_color_key")]
