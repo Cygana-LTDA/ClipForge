@@ -1,4 +1,5 @@
-"""Test runner that keeps this computer usable (docs/index.html#fila-recursos, «Suítes de teste»).
+"""Test runner that keeps this computer usable (docs/index.html#fila-recursos, «Suítes de teste»). Here are the
+arguments, the choice of the suites and the order of the steps; each step is a part of scripts/testrunner/.
 
 usage (from anywhere; the standard library is enough, any Python can start it):
   python scripts/run_tests.py SUITE [SUITE ...]        the whole suite(s), one at a time
@@ -22,12 +23,12 @@ usage (from anywhere; the standard library is enough, any Python can start it):
   --no-reuse                                           run again what already passed with this same tree
 
 What it guarantees (the agents used to make the computer unusable by testing together):
-- three lanes on the machine, shared by every worktree, that let one run in at a time (section «lanes»): the
+- three lanes on the machine, shared by every worktree, that let one run in at a time (testrunner/lanes.py): the
   light one takes a focused run of seconds that is known to be small and runs beside anything; the quick one
   what renders nothing for real and is expected to end within QUICK_LANE_S; the general one the rest. Each lane is
   a queue with an OS lock, released by the system when its runner dies. Inside a lane the shorter runs pass ahead of
   the longer ones, at most jobqueue.MAX_SHORT_BYPASS in a row. A run that waits long for the machine, takes longer than
-  its lane is for or, in the general one, got its place in the machine lets the next one in, one at a time (lane_for_who_waits);
+  its lane is for or, in the general one, got its place in the machine lets the next one in, one at a time (lanes.lane_for_who_waits);
 - a --full has no other test run beside it (full_alone.py): who arrives waits outside the lanes until it ends;
 - a place in the machine scheduler (kind `test-suite`, long priority), so a run and a render never
   fight for RAM, and the lanes only run together when they fit; the lane comes first, the machine second;
@@ -47,17 +48,17 @@ those files (CHANGE_RULES, in suite_map.py), with both sides of a shared contrac
 Blender for real and take more than 10 s on their own (pytest.ini). It ends saying how many it left out and which suites did not run.
 A file no rule knows ends the run with code NO_RULE, unless NO_SUITE says that nothing tests it. A focused
 run where no test ran fails too, in every tool: `dotnet test` and node alone would call it a pass. A short name of a file
-(`captions`) is found (short_names); one that finds none, or more than one, is refused before the queue.
+(`captions`) is found (commands.short_names); one that finds none, or more than one, is refused before the queue.
 
 The suites of RENDER_SUITES (golden frames, transitions, renderer integration, animation end to end) drive a real
 browser: only --full or their own name runs them, never --changed, which says so. They run after the others. Those of
-GPU_SUITES take the whole machine and the heavy-measure lock in a turn of their own (heavy_place); the golden frames
+GPU_SUITES take the whole machine and the heavy-measure lock in a turn of their own (machine_turns.heavy_place); the golden frames
 are drawn by software and take one CPU slot, like any other suite.
 
 A new test over its time limit fails the run of who made or changed it with code TOO_SLOW, once it was measured again by
 itself (time_limit.py, docs/index.html#tempo-dos-testes-novos); it is a warning for the others and fails --full. The tests there were on 24/12/2026 have no limit.
 
-A suite that passed is not run again while nothing it could see changed (section «reuse»): the runner says that it
+A suite that passed is not run again while nothing it could see changed (testrunner/kept_results.py): the runner says that it
 reused the result, when it ran and how to run it again (--no-reuse). Failures, interrupted runs, runs whose tree
 changed meanwhile and RENDER_SUITES are never reused.
 
@@ -67,31 +68,22 @@ Python: $CLIPFORGE_TEST_PYTHON, else the .venv of this checkout, else the .venv 
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
 import signal
 import subprocess
 import sys
-import tempfile
-import time
-from contextlib import ExitStack, suppress
+from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 
 if str(Path(__file__).resolve().parent) not in sys.path:        # imported from another folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from testrunner import builds, changes, commands, common, copies, execution, kept_results, lanes, machine_turns, new_tests, outputs, rendering, reporting, reserves, rooms, suite_run, timing  # noqa: E402  (first: it finds the folders of the others)
-import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
+from testrunner import changes, commands, common, copies, lanes, rendering, rounds  # noqa: E402  (first: it finds the folders of the others)
+import commit_paths  # noqa: E402
 import scheduler  # noqa: E402  (the machine's job queue, shared with renders and Whisper)
-import commit_paths  # noqa: E402  (beside this file)
-import changed_tests  # noqa: E402
-import deliveries  # noqa: E402
-import full_alone  # noqa: E402
-import run_log  # noqa: E402
 import suite_map  # noqa: E402
-import time_limit  # noqa: E402
 
 
 def parser() -> argparse.ArgumentParser:
@@ -146,15 +138,107 @@ def read_options(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
     return options, args
 
 
+def chosen_by_change(options: argparse.Namespace) -> rounds.Request | int:
+    """The suites that --changed calls, or the exit code when there is nothing to run."""
+    others: list[str] = []
+    if options.suites:
+        files, origin = changes.named_files(options.suites), "caminhos informados"
+        try:
+            others = [f for f in changes.uncommitted() if f not in files]
+        except (OSError, subprocess.CalledProcessError):
+            pass                                # only for a hint after a failure
+    else:
+        files, origin = changes.changed_files(options.base)
+    plan, unmapped = suite_map.plan_changed(files)
+    no_rule = [f for f in unmapped if not suite_map.NO_SUITE.match(f)]
+    common.say(f"{len(files)} arquivo(s) ({origin}): "
+               + (", ".join(f"{s}{' (só o contrato)' if a else ''}" for s, a in plan.items()) or "nenhuma suíte"))
+    if texts := [f for f in unmapped if f not in no_rule]:
+        common.say(f"nada a testar: {common.some(texts)}")
+    if no_rule:
+        rounds.say_no_rule(no_rule)
+    if not plan:
+        return common.NO_RULE if no_rule else 0
+    if left := {s for s in plan if s in suite_map.RENDER_SUITES}:
+        raise common.UsageError(f"CHANGE_RULES não pode escolher suíte de render: {', '.join(left)}")
+    return rounds.Request(options, [], plan, files, suite_map.render_suites_of(files), no_rule, others)
+
+
+def chosen_by_name(options: argparse.Namespace, args: list[str]) -> rounds.Request:
+    unknown = [s for s in options.suites if s not in suite_map.SUITES]
+    if unknown or not options.suites:
+        if unknown and len(unknown) < len(options.suites) and re.search(r"[./\\:]", unknown[0]):
+            raise common.UsageError(f"{unknown[0]} não é uma suíte. Um arquivo de teste vai depois de «--»: "
+                                    f"run_tests.py {options.suites[0]} -- {unknown[0]}")
+        raise common.UsageError((f"suíte desconhecida: {unknown[0]}. " if unknown else "diga a suíte. ")
+                                + f"Suítes: {', '.join(suite_map.SUITES)}")
+    if args and len(options.suites) > 1 and any(
+            step.tests and step.kind != "dotnet" for s in options.suites for step in suite_map.SUITES[s]):
+        raise common.UsageError("argumentos depois de «--» valem para uma suíte só, ou para as de .NET juntas (api core)")
+    if args and not any(step.tests for step in suite_map.SUITES[options.suites[0]]):
+        raise common.UsageError(f"a suíte {options.suites[0]} não tem testes para focar")
+    args = commands.one_spelling(args)
+    plan = {name: args for name in options.suites}
+    if lost := commands.missing_paths(plan):
+        alike = commands.maybe(commands.alike_files(lost[0].partition('::')[0], commands.suite_files(options.suites[0])))
+        raise common.UsageError(f"não existe: {', '.join(lost)} (caminho a partir da raiz, da pasta da suíte ou "
+                                f"da pasta de testes dela){alike}")
+    for name in options.suites if args else ():
+        plan[name], notes = commands.short_names(name, args)
+        for note in notes:
+            common.say(note)
+    return rounds.Request(options, plan[options.suites[0]], plan)
+
+
+def read_request(options: argparse.Namespace, args: list[str]) -> rounds.Request | int:
+    """What to run, checked before any queue; or the exit code when there is nothing to run."""
+    if options.changed and options.full:
+        raise common.UsageError("escolha --changed ou --full")
+    if options.base and not options.changed:
+        raise common.UsageError("--base só vale com --changed")
+    if (options.changed or options.full) and args:
+        raise common.UsageError("«--» não vale com --changed nem com --full")
+    if options.full and options.suites:
+        raise common.UsageError("--full roda todas as suítes: não diga quais")
+    if options.changed:
+        request = chosen_by_change(options)
+        if isinstance(request, int):
+            return request
+    elif options.full:
+        request = rounds.Request(options, [], {name: [] for name in suite_map.SUITES})
+    else:
+        request = chosen_by_name(options, args)
+    plan = request.plan
+    if any(name in suite_map.RENDER_SUITES for name in plan) and (lacks := rendering.missing_for_render()):
+        if not options.full:
+            raise common.UsageError(f"falta {lacks}: {', '.join(s for s in plan if s in suite_map.RENDER_SUITES)} não pode rodar aqui")
+        request.left_out = lacks
+        request.plan = {name: args for name, args in plan.items() if name not in suite_map.RENDER_SUITES}
+    if any(step.kind == "pytest" for s in request.plan for step in suite_map.SUITES[s]):
+        request.python = request.python_for_env = common.find_python()
+    else:
+        with suppress(common.UsageError):
+            request.python_for_env = common.find_python()
+    if options.measure or options.report:
+        request.report_dir = (options.report or common.ROOT / "artifacts" / "test-runs" /
+                              datetime.now().strftime("%Y%m%d-%H%M%S")).resolve()
+        request.report_dir.mkdir(parents=True, exist_ok=True)
+    return request
+
+
+def ctrl_break_is_ctrl_c() -> None:
+    if hasattr(signal, "SIGBREAK"):
+        signal.signal(signal.SIGBREAK, signal.default_int_handler)
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")     # a pipe on Windows is cp1252
         except (AttributeError, ValueError):
             pass
-    argv = list(sys.argv[1:] if argv is None else argv)
     try:
-        options, args = read_options(argv)
+        options, args = read_options(list(sys.argv[1:] if argv is None else argv))
     except common.UsageError as error:
         common.say(str(error))
         return 2
@@ -163,8 +247,7 @@ def main(argv: list[str] | None = None) -> int:
         common.say("--take, --take-lines, --pick e --patch só valem com --changed --alone")
         return 2
     if options.commit or options.alone:
-        if hasattr(signal, "SIGBREAK"):
-            signal.signal(signal.SIGBREAK, signal.default_int_handler)
+        ctrl_break_is_ctrl_c()
         try:
             return copies.run_on_commit(options, args)
         except common.UsageError as error:
@@ -185,360 +268,16 @@ def main(argv: list[str] | None = None) -> int:
         except OSError:                                         # `--status | head` closed the pipe
             sys.stdout = open(os.devnull, "w", encoding="utf-8")
         return 0
-    touched: list[str] = []
-    files: list[str] = []
-    new_tests_s = 0.0
-    no_rule: list[str] = []
-    others: list[str] = []
-    left_out = ""
     try:
-        if options.changed and options.full:
-            raise common.UsageError("escolha --changed ou --full")
-        if options.base and not options.changed:
-            raise common.UsageError("--base só vale com --changed")
-        if (options.changed or options.full) and args:
-            raise common.UsageError("«--» não vale com --changed nem com --full")
-        if options.full and options.suites:
-            raise common.UsageError("--full roda todas as suítes: não diga quais")
-        if options.changed:
-            if options.suites:
-                files, origin = changes.named_files(options.suites), "caminhos informados"
-                try:
-                    others = [f for f in changes.uncommitted() if f not in files]
-                except (OSError, subprocess.CalledProcessError):
-                    pass                                # only for a hint after a failure
-            else:
-                files, origin = changes.changed_files(options.base)
-            plan, unmapped = suite_map.plan_changed(files)
-            no_rule = [f for f in unmapped if not suite_map.NO_SUITE.match(f)]
-            touched = suite_map.render_suites_of(files)
-            common.say(f"{len(files)} arquivo(s) ({origin}): "
-                       + (", ".join(f"{s}{' (só o contrato)' if a else ''}" for s, a in plan.items()) or "nenhuma suíte"))
-            if texts := [f for f in unmapped if f not in no_rule]:
-                common.say(f"nada a testar: {common.some(texts)}")
-            if no_rule:
-                say_no_rule(no_rule)
-            if not plan:
-                return common.NO_RULE if no_rule else 0
-            if left := {s for s in plan if s in suite_map.RENDER_SUITES}:
-                raise common.UsageError(f"CHANGE_RULES não pode escolher suíte de render: {', '.join(left)}")
-        elif options.full:
-            plan = {name: [] for name in suite_map.SUITES}
-        else:
-            unknown = [s for s in options.suites if s not in suite_map.SUITES]
-            if unknown or not options.suites:
-                if unknown and len(unknown) < len(options.suites) and re.search(r"[./\\:]", unknown[0]):
-                    raise common.UsageError(f"{unknown[0]} não é uma suíte. Um arquivo de teste vai depois de «--»: "
-                                            f"run_tests.py {options.suites[0]} -- {unknown[0]}")
-                raise common.UsageError((f"suíte desconhecida: {unknown[0]}. " if unknown else "diga a suíte. ")
-                                        + f"Suítes: {', '.join(suite_map.SUITES)}")
-            if args and len(options.suites) > 1 and any(
-                    step.tests and step.kind != "dotnet" for s in options.suites for step in suite_map.SUITES[s]):
-                raise common.UsageError("argumentos depois de «--» valem para uma suíte só, ou para as de .NET juntas (api core)")
-            if args and not any(step.tests for step in suite_map.SUITES[options.suites[0]]):
-                raise common.UsageError(f"a suíte {options.suites[0]} não tem testes para focar")
-            args = commands.one_spelling(args)
-            plan = {name: args for name in options.suites}
-            if lost := commands.missing_paths(plan):
-                raise common.UsageError(f"não existe: {', '.join(lost)} (caminho a partir da raiz, da pasta da suíte ou "
-                                        f"da pasta de testes dela){commands.maybe(commands.alike_files(lost[0].partition('::')[0], commands.suite_files(options.suites[0])))}")
-            for name in options.suites if args else ():
-                plan[name], notes = commands.short_names(name, args)
-                for note in notes:
-                    common.say(note)
-            args = plan[options.suites[0]]
-        if any(name in suite_map.RENDER_SUITES for name in plan) and (left_out := rendering.missing_for_render() or ""):
-            if not options.full:
-                raise common.UsageError(f"falta {left_out}: {', '.join(s for s in plan if s in suite_map.RENDER_SUITES)} não pode rodar aqui")
-            plan = {name: args for name, args in plan.items() if name not in suite_map.RENDER_SUITES}
-        kinds = {step.kind for s in plan for step in suite_map.SUITES[s]}
-        python = common.find_python() if "pytest" in kinds else None
-        if python is None:
-            try:
-                python_for_env = common.find_python()          # C# tests that call the real scripts
-            except common.UsageError:
-                python_for_env = None
-        else:
-            python_for_env = python
-        report_dir = None
-        if options.measure or options.report:
-            report_dir = (options.report or common.ROOT / "artifacts" / "test-runs" /
-                          datetime.now().strftime("%Y%m%d-%H%M%S")).resolve()
-            report_dir.mkdir(parents=True, exist_ok=True)
+        request = read_request(options, args)
+        if isinstance(request, int):
+            return request
+        ctrl_break_is_ctrl_c()
+        this_round = rounds.Round(request)
     except common.UsageError as error:
         common.say(str(error))
         return 2
-    if hasattr(signal, "SIGBREAK"):
-        signal.signal(signal.SIGBREAK, signal.default_int_handler)
-    what = "--changed: " if options.changed else "--full: " if options.full else ""
-    description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({common.ROOT.name if not (origin := os.environ.get(common.ORIGIN_ENV, '')) else f'{Path(origin).name}, em cópia'})"
-    env = common.child_env(python_for_env)
-    first = env.pop(common.FIRST_ENV, "") == "1"       # of this run, not of the ones its tests start
-    for name in (common.ORIGIN_ENV, changed_tests.BASE_ENV):
-        env.pop(name, None)
-    if first:
-        description = f"{common.FIRST_LABEL} {description}"
-    about = env.pop(common.DELIVERY_ENV, "")
-    e2e_switched = rendering.e2e_switch_on()
-    try:
-        # the suites that render run last, in a machine turn of their own: the others keep fitting beside a render
-        groups = (set(suite_map.SUITES) - suite_map.RENDER_SUITES, suite_map.RENDER_SUITES - suite_map.GPU_SUITES, suite_map.GPU_SUITES)
-        phases = [(part, rendering.end_to_end(part)) for part in ({s: a for s, a in plan.items() if s in group} for group in groups) if part]
-        ceilings = [common.ram_ceiling(options.ram_mib, e2e) for _, e2e in phases]
-    except common.UsageError as error:
-        common.say(str(error))
-        return 2
-    mode = "focada" if args else "completa" if options.full else "rapida" if options.changed else ""
-    results: dict[str, int] = {}
-    counts: list[int | None] = []
-    reused: set[str] = set()
-    together: set[str] = set()
-    deselected = 0
-    asked_ns = time.time_ns()
-    ran_at: list[float] = []
-    nothing_ran: list[str] = []
-    # a measurement wants the run itself; an end-to-end switch depends on the GPU and on files outside the tree
-    may_reuse = not e2e_switched and any(kept_results.Reuse.allowed(s, a) for s, a in plan.items())
-    identity = kept_results.tools_identity(python_for_env, env) if may_reuse else {}
-    reuses = [kept_results.Reuse(identity, options.changed, ram, read=may_reuse and not options.no_reuse and report_dir is None and not e2e,
-                                 write=may_reuse and not e2e) for (_, e2e), ram in zip(phases, ceilings)]
-
-    delivery: deliveries.Delivery | None = None
-    stopped_by = problem = ""
-    said_expected = False
-    foreseen = {"expected": round(timing.expected_seconds(plan, options.changed), 1), "guess": timing.only_a_guess(plan, options.changed)}
-    log = run_log.Log(common.lock_dir(), common.ROOT, {
-        "asked": round(asked_ns / 1e9, 1), "ran": None, "ended": None, "lane": reserves.lane_of(plan, foreseen["expected"])[0], "first": first,
-        **foreseen, "what": description[:200], "suites": {}, "together": [], "reused": [],
-        "where": run_log.where(common.ROOT, os.environ.get(common.ORIGIN_ENV, ""))})
-
-    def exit_code() -> int:
-        if code := next((code for code in results.values() if code), 0):
-            return code
-        if counts and not any(count is None or count for count in counts) and not reused:
-            return common.NO_TEST_FOUND
-        return common.NO_RULE if no_rule else 0
-
-    def take_answers() -> None:
-        nonlocal deselected
-        for name, record in delivery.answers().items():
-            if name in plan and name not in results:
-                kept_results.say_together(name, record)
-                results[name] = 0
-                together.add(name)
-                deselected += record["deselected"]
-
-    def called() -> bool:
-        """Whether there is something better than waiting for the turn: somebody tests my change, or has."""
-        return delivery.claimed() or bool(delivery.answers().keys() - results.keys())
-
-    def take_what_passed() -> None:
-        nonlocal deselected
-        state = kept_results.tree_state() if any(r.read for r in reuses) else None
-        for (part, _), reuse in zip(phases, reuses):
-            for name, focused in part.items():
-                if name not in results and (record := reuse.find(name, focused, state)):
-                    kept_results.say_reused(name, record)
-                    results[name] = 0
-                    reused.add(name)
-                    deselected += int(record.get("deselected") or 0)
-
-    company = ExitStack()
-    try:
-        take_what_passed()
-        if len(results) < len(plan) and not os.environ.get(common.HELD_ENV, "").strip() and scheduler.measuring_tree() is None:
-            if waited := company.enter_context(full_alone.door(common.lock_dir(), options.full, common.say)):
-                log.line["fullS"] = round(waited, 1)
-                take_what_passed()
-        # inside the turn of another run, or measured, it compiles where it always did
-        if report_dir is None and not os.environ.get(common.HELD_ENV, "").strip() and scheduler.measuring_tree() is None:
-            waiting = {name: focused for name, focused in plan.items() if name not in results}
-            if waiting and (broken := outputs.compile_first(waiting, reserves.lane_of(waiting, timing.expected_seconds(waiting, options.changed))[0], env, ceilings[0], log=log)):
-                results |= broken
-                common.say(f"{', '.join(broken)}: não compila. Parei antes da fila e nenhum teste rodou")
-                return next(iter(broken.values()))
-        if about and options.changed and len(results) < len(plan):
-            delivery = deliveries.Delivery(common.lock_dir() / "entregas", common.ROOT, {**json.loads(Path(about).read_text(encoding="utf-8")),
-                                           "level": f"rapida {ceilings[0]}"}, {n: a for n, a in plan.items() if n not in results})
-        while waiting := {name: focused for name, focused in plan.items() if name not in results}:
-            if delivery is not None:
-                if delivery.claimed():
-                    common.say("outra rodada está testando a minha mudança junto com a dela: espero a resposta fora da fila")
-                    delivery.wait()
-                known = len(results)
-                take_answers()
-                if len(results) != known:
-                    continue
-            expected = timing.expected_seconds(waiting, options.changed)
-            lane, short = reserves.lane_of(waiting, expected)
-            guess = timing.only_a_guess(waiting, options.changed)
-            if not said_expected and any(waiting.values()):
-                common.say(f"tempo previsto: {expected:.0f} s" + (", só um palpite, porque há teste pedido que nunca rodou aqui: não passa à frente de quem espera" if guess else ""))
-                said_expected = True
-            short = short and not guess             # what nobody timed does not pass ahead as a short run
-            light = reserves.light_ram_mib(waiting, expected) if lane == common.LIGHT else None
-            with suppress(jq.Left), lanes.test_turn(description, short, lane, first=first, asked_ns=asked_ns,
-                                                    leave=called if delivery is not None else None) as ticket, \
-                    lanes.lane_for_who_waits(ticket, lane, description) as machine_given:
-                if delivery is not None:
-                    take_answers()
-                take_what_passed()                  # the run this one waited for may have been the same
-                for (part, e2e), ram_mib, reuse in zip(phases, ceilings, reuses):
-                    todo = {name: focused for name, focused in part.items() if name not in results}
-                    if not todo:
-                        continue
-                    # the first word is the suite (its row in the table); the whole label keys the history
-                    stage = f"{next(iter(todo)) if len(todo) == 1 else '+'.join(todo)} {mode}".strip()
-                    heavy = rendering.takes_heavy_lock(todo)
-                    place = machine_turns.heavy_place if heavy else machine_turns.machine_place
-                    # it enters the queue with one slot, and declares each other one when it opens (MachineRoom)
-                    parts = {name: 1 for name, focused in todo.items() if commands.splits(name, focused)}
-                    seconds = timing.expected_seconds(todo, options.changed)
-                    with place(description, stage, estimate_s=seconds,
-                               job_class=reserves.job_class(todo, seconds, options.changed, options.measure),
-                               guess=timing.only_a_guess(todo, options.changed),
-                               **({"need": scheduler.Need(0, False, light, 0.0, 0.0)} if light is not None
-                                  else reserves.machine_need(todo, e2e, parts, options.changed))) as granted, \
-                            tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
-                        if delivery is not None:
-                            if not delivery.start():
-                                break               # who got the machine first is testing my change: its answer comes sooner
-                            take_answers()
-                            todo = {name: focused for name, focused in todo.items() if name not in results}
-                        machine_given(True)
-                        ticket_env = {common.HELD_ENV: ticket}
-                        if heavy:
-                            ticket_env |= {scheduler.HELD_ENV: granted[0], scheduler.MEASURE_HELD_ENV: str(granted[1])}
-                            # the integration test would write into the main checkout of a worktree
-                            env.setdefault(new_tests.RENDER_OUT_ENV, str(
-                                common.ROOT / "artifacts" / "test-runs" / f"{datetime.now():%Y%m%d-%H%M%S}-animation-integration"))
-                        else:
-                            ticket_env[scheduler.HELD_ENV] = granted
-                        counter = Path(scratch) / "deselected"
-                        if options.changed:
-                            ticket_env[common.DESELECTED_ENV] = str(counter)
-                            ticket_env["PYTHONPATH"] = os.pathsep.join(
-                                p for p in [str(common.ROOT / "scripts"), os.environ.get("PYTHONPATH", "")] if p)
-                        ran_at.append(time.time())
-                        log.line.setdefault("machine", machine_turns.machine_now(granted[0] if heavy else granted))
-                        state = kept_results.tree_state() if reuse.write else None
-
-                        def run_one(name: str, focused: list[str], of_all: list[str] | None = None) -> dict:
-                            """The suite over the copy as it is now; its result goes to who runs and to `passed/`. `of_all`: the
-                            files of all the deliveries that are together in the copy."""
-                            asked = of_all or (files if options.changed and options.suites else [])
-                            nonlocal state
-                            counter.unlink(missing_ok=True)
-                            started = time.monotonic()
-                            peaks = execution.Peaks(case=log.case(name))
-                            peaks.case.tree = state.short if state else ""
-                            room = rooms.MachineRoom(name, ticket_env[scheduler.HELD_ENV], options.changed) if name in parts else execution.Room(1)
-                            with outputs.output_folder(name, lane) as folder:
-                                compiled = builds.compiles(name, folder)
-                                try:
-                                    code = suite_run.run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
-                                                               quick=options.changed, lane=folder, peaks=peaks, at_once=room,
-                                                               touched=files, mine=None if options.full else lambda test: new_tests.answers_for(test, asked))
-                                except KeyboardInterrupt:       # it still may have shown that more is needed
-                                    peaks.case.stopped, results[name] = True, 130
-                                    for slots, (used, _) in peaks.by_slots(room.open).items():
-                                        reserves.keep_peak(name, focused, options.changed, used, False, compiled, slots)
-                                    raise
-                                finally:
-                                    scheduler.note_peak(peaks.private_mib)
-                                    reserves.warn_over(name, focused, room.open, peaks.private_mib, ticket_env[scheduler.HELD_ENV])
-                            seconds = time.monotonic() - started
-                            if peaks.tests == 0:
-                                nothing_ran.append(name)
-                            else:                               # a filter that found nothing took no time
-                                reserves.keep_seconds(name, focused, options.changed, seconds, code, peaks.commit_mib,
-                                                      peaks.private_mib, compiled,
-                                                      100 * peaks.cpu_seconds / seconds / (os.cpu_count() or 1) if seconds else 0.0,
-                                                      slots=peaks.by_slots(room.open))
-                            skipped = sum(int(n) for n in counter.read_text().split()) if counter.exists() else 0
-                            after = kept_results.tree_state() if reuse.write else None
-                            # nothing ran: there is nothing to reuse. A pass with a warning is only good for who does not
-                            # answer for that test: its author, or --full, would take it for theirs
-                            if (peaks.tests != 0 or code) and not peaks.case.warned:
-                                reuse.keep(name, focused, state, after, code, seconds, skipped)
-                            state = after
-                            return {"code": code, "tests": peaks.tests, "newTestsS": peaks.new_tests_s, "seconds": round(seconds, 1),
-                                    "deselected": skipped, "finished": time.time()}
-
-                        def run_together(name: str, focused: list[str]) -> dict | None:
-                            """The same suite for who else waits for it (deliveries.py); None when it proved nothing."""
-                            nonlocal state
-                            team = delivery and delivery.gather(name, focused, lambda file: name in suite_map.plan_changed([file])[0])
-                            if not team:
-                                return None
-                            mine, record = delivery.name, None
-                            try:
-                                with team.mounted() as ready:
-                                    if ready:
-                                        common.say(f"{name}: {len(team.others) + 1} entregas numa rodada só. Junto com a minha: {common.some(team.files_but(mine))}")
-                                        state = kept_results.tree_state() if reuse.write else None
-                                        record = run_one(name, focused, team.files_but(""))
-                                if record and not record["code"]:
-                                    team.answer(record)
-                                    together.add(name)
-                                    kept_results.say_together(name, {**record, "with": team.files_but(mine)})
-                                    return record
-                                common.say(f"{name}: " + ("falhou com as entregas juntas, o que não diz de quem é: rodo de novo só com a minha"
-                                                          if record else "as entregas não couberam numa cópia só: rodo a minha sozinha"))
-                                team.keep_apart()
-                                team.let_go()                   # they need not wait for the second run
-                                state = kept_results.tree_state() if reuse.write else None
-                                return run_one(name, focused)
-                            finally:
-                                team.let_go()
-                                state = kept_results.tree_state() if reuse.write else None       # what the next suite will see
-
-                        for name, focused in todo.items():
-                            record = run_together(name, focused) or run_one(name, focused)
-                            results[name] = record["code"]
-                            counts.append(record["tests"])
-                            new_tests_s += record["newTestsS"]
-                            deselected += record["deselected"]
-                    machine_given(False)
-    except KeyboardInterrupt:
-        common.say("interrompido: a árvore de processos foi encerrada")
-        stopped_by = run_log.STOPPED
-        return 130
-    except Exception as error:
-        stopped_by, problem = run_log.RUNNER, run_log.first_line(f"{type(error).__name__}: {error}", common.ROOT)
-        raise
-    finally:
-        company.close()
-        if delivery is not None:
-            delivery.close()
-        code = {run_log.STOPPED: 130, run_log.RUNNER: 1}.get(stopped_by) or exit_code()
-        why = log.end(code, stopped_by or (run_log.NO_RULE if code == common.NO_RULE else ""), new_tests.changed_in_this_branch, ran=round(ran_at[0], 1) if ran_at else None,
-                      ended=round(time.time(), 1), suites=results, together=sorted(together), reused=sorted(reused),
-                      **({"nothingRan": nothing_ran} if nothing_ran else {}),
-                      **({"slowOfOthers": late} if (late := {name: sorted(case.warned) for name, case in log.cases.items() if case.warned}) else {}), **({"error": problem} if problem else {}))
-        for name, found in why.items():
-            common.say(f"{name}: {run_log.CAUSES[found['cause']]}" + (f". A saída inteira fica por 7 dias em {common.lock_dir() / found['output']}" if "output" in found else ""))
-    results = {name: results[name] for name in plan}
-    if options.changed or options.full:
-        reporting.summarize(results, plan, deselected, options.changed, reused, left_out, touched, together)
-    if late := [test for case in log.cases.values() for test in case.warned]:
-        common.say(f"aviso: {len(late)} teste(s) de outra mudança acima do limite de tempo, que não reprovam esta rodada e reprovam o --full: {common.some(late)}")
-    if new_tests_s > time_limit.PHASE_BUDGET_S:
-        common.say(f"aviso: os testes novos destes arquivos somam {new_tests_s:.0f} s; o orçamento de uma fase é "
-                   f"{time_limit.PHASE_BUDGET_S} s (docs/index.html#tempo-dos-testes-novos). Não reprova")
-    code = exit_code()
-    if any(results.values()) and others:
-        common.say(f"há {len(others)} arquivo(s) mexido(s) fora dos caminhos que você passou, que podem ser a causa: {common.some(others)}")
-    if code == common.NO_TEST_FOUND and not any(results.values()):
-        common.say("nenhum teste rodou. Isto não é um «ok»")
-    elif no_rule:
-        say_no_rule(no_rule)
-    return code
-
-
-def say_no_rule(files: list[str]) -> None:
-    common.say(f"NADA testou {common.some(files)}: nenhuma regra conhece esse caminho. Rode a suíte dele pelo nome e peça a regra a quem "
-               "cuida de scripts/suite_map.py (CHANGE_RULES, ou NO_SUITE se for só texto)")
+    return this_round.run()
 
 
 if __name__ == "__main__":
