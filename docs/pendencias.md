@@ -225,11 +225,6 @@ lista de trabalho.
 
 ### Decisões do usuário
 
-205. **As entregas de cor estão aprovadas?** Nada foi aprovado ainda. Em `artifacts/cor-2026-12/entregas/`, comece por `estilos/`, `prova-real/`
-    (câmeras de verdade), `duas-gravacoes/`, `mascaras/`, `halo-grao/` e `anuncio/`. As telas estão em `tela/`.
-    - Opções: aprovar tudo, aprovar por pasta ou dizer o que mudar.
-    - Recomendação: responder por pasta. Em `prova-real/01`, veja a pele clara: ela sai com 20% a 35% mais cor que na conversão da
-      fabricante, a ARRI.
 206. **Corrigir a mudança de cor na abertura também nos anúncios de visual antigo?** Quando a tomada se junta à abertura preta, a cor muda em média
     1,6 nível, e até 22 numa cor viva. Com a cor nova isso já não acontece.
     - Opções: corrigir em todos ou deixar o visual antigo como está.
@@ -238,7 +233,7 @@ lista de trabalho.
 207. **Guardar ou apagar as gravações baixadas para os testes?** São 773 MB numa pasta temporária, que o Windows pode limpar, e cinco arquivos na sua
     pasta Downloads, 609 MB: quatro imagens da ARRI e um vídeo da Sony. As licenças não deixam publicar.
     - Opções: guardar tudo numa pasta fixa fora do projeto, guardar só o principal ou apagar tudo.
-    - Recomendação: guardar numa pasta fixa até a cor ser aprovada, porque servem para repetir a prova, e depois apagar.
+    - Recomendação: mandar para a Lixeira. O visual da cor foi aprovado em 27/12/2026, e era por isso que elas ficavam.
 209. **Duas funções ficaram mais simples que nos programas grandes. Está bom assim?** «HDR Grading» ajusta uma gravação HDR, mas o vídeo sai em cor
     comum. «Node-based Grading» é uma lista de camadas, e não um desenho de caixas ligadas.
     - Opções: ficar assim ou pedir a versão completa de uma delas, ou das duas.
@@ -251,7 +246,7 @@ lista de trabalho.
     `docs/funcionalidades_edicao_casos_de_uso.md`, as seções 10 e 11 ainda trazem as 45 como faltando, seis delas com «Cobertura parcial». A
     regra da lista manda tirar o que terminou. O arquivo é seu e não foi mexido.
     - Opções: nós tiramos as prontas, nós só corrigimos as marcas ou você mesmo mexe.
-    - Recomendação: tirarmos as prontas depois da sua resposta ao item 205. As duas do item 209 ficam na lista se você quiser as versões completas.
+    - Recomendação: tirarmos as prontas agora, porque o visual da cor foi aprovado em 27/12/2026. As duas do item 209 ficam na lista se você quiser as versões completas.
 211. **Podemos apagar o arquivo vazio `nul`** da pasta principal do projeto? Foi criado em 26/12 às 11h45, e não se sabe por qual programa.
     - Opções: apagar ou deixar.
     - Recomendação: apagar. Ele está vazio, e o nome atrapalha alguns programas do Windows.
