@@ -96,6 +96,13 @@ public sealed class TranscriptSnapshotParserTests
 
     internal static TranscriptSnapshot Read(TranscriptRevisionSource source) => TranscriptSnapshotParser.Parse(source, File.ReadAllBytes(source.JsonPath));
 
+    /// <summary>The words from <paramref name="start"/> to <paramref name="end"/>, inclusive, as a window of the transcript.</summary>
+    internal static TranscriptChunk Chunk(TranscriptSnapshot snapshot, int start, int end)
+    {
+        var words = snapshot.Words.Skip(start).Take(end - start + 1).ToArray();
+        return new(0, start, end, words[0].StartSeconds, words[^1].EndSeconds, 0, words);
+    }
+
     internal static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
 
     internal static async Task<TranscriptRevisionSource> CurrentSource(string path)

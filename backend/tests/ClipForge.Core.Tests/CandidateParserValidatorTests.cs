@@ -440,7 +440,6 @@ public sealed class CandidateParserValidatorTests
         var path = TranscriptSnapshotParserTests.Fixture("transcript-current.json");
         var snapshot = TranscriptSnapshotParserTests.Read(
             await TranscriptSnapshotParserTests.CurrentSource(path));
-        var chunk = new TranscriptChunker().Chunk(snapshot, new(10, 4, 100, 2, 0.6))[1];
-        return (snapshot, chunk);
+        return (snapshot, TranscriptSnapshotParserTests.Chunk(snapshot, 3, 14));
     }
 }
