@@ -300,8 +300,9 @@ def match_takes(video: Path, takes: list[dict], fps: int, stats: list[dict]) -> 
     if not odd:
         return None
     if not adcolor.is_made():
-        return (f"cor dos trechos {', '.join(s['id'] for s in odd)}: sem sugestão de ajuste, porque o programa de cor ainda não está pronto nesta máquina "
-                "e a revisão não o prepara")
+        return (f"cor dos trechos {', '.join(s['id'] for s in odd)}: sem sugestão de ajuste, porque o programa de cor ainda não está pronto nesta máquina. "
+                f"Para ter a sugestão, prepare-o uma vez com python \"{adcolor.__file__}\" e repita a revisão. Leva cerca de um minuto, não baixa nada e usa o "
+                "SDK do .NET 10, o mesmo do ClipForge. Sem isso, a revisão vale igual.")
     ml, ms = (float(np.median([s[key] for s in cam])) for key in ("luma", "saturation"))
     reference = min(cam, key=lambda s: (s in odd, abs(s["luma"] - ml) / LUMA_DEV + abs(s["saturation"] - ms) / max(ms, 1e-6) / SAT_DEV))
     per = take_frames(takes, fps)

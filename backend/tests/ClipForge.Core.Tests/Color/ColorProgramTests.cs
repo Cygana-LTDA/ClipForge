@@ -70,6 +70,25 @@ public sealed class ColorProgramTests : IDisposable
         Assert.Equal(profiles, answer.TryGetProperty("profiles", out var named) ? string.Join(',', named.EnumerateArray().Select(one => one.GetProperty("name").GetString())) : null);
     }
 
+    /// <summary>The ad does not ask about these (adcolor.py, NO_DOUBT and EIGHT_BITS). One of them called Log here would go by with no warning.</summary>
+    [Fact]
+    public void What_the_ad_never_asks_about_is_never_log()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "vertical-ad", "never-log.json");
+        using var shared = JsonDocument.Parse(File.ReadAllText(path));
+        string[] Values(string name) => [.. shared.RootElement.GetProperty(name).EnumerateArray().Select(value => value.GetString()!)];
+        string? Type(string stream)
+        {
+            var (code, error, answer) = Run("""{"format":{"tags":{"major_brand":"XAVC"}},"streams":[""" + stream + "]}", "hint", "-");
+            Assert.True(code == ColorCommands.Ok, error);
+            return answer.TryGetProperty("type", out var said) ? said.GetString() : null;
+        }
+
+        Assert.Equal("log", Type("""{"pix_fmt":"yuv422p10le"}"""));       // of this camera, everything else would be
+        Assert.All(Values("transfers"), transfer => Assert.NotEqual("log", Type($$"""{"pix_fmt":"yuv422p10le","color_transfer":"{{transfer}}"}""")));
+        Assert.All(Values("pixelFormats"), format => Assert.NotEqual("log", Type($$"""{"pix_fmt":"{{format}}"}""")));
+    }
+
     [Theory]
     [InlineData("[]", "ffprobe")]
     [InlineData("nada", "não pôde ser lido")]

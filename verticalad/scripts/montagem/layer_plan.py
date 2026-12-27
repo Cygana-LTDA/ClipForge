@@ -298,6 +298,24 @@ class LayerPlan:
         return files
 
 
+def invented_layers(full: bool) -> list[LayerPlan]:
+    """A picture and a cut-out person that exist nowhere, for build.code_filters() to draw: a filter of the layers changed in the code is
+    seen there. `full`: with everything a layer may have (feather, alpha, shadow, light, move, a held start), or with nothing. No file is
+    opened, so __init__ stays out: an attribute that chain() starts to read has to be here too."""
+    move, light = scene_move.LayerMove.__new__(scene_move.LayerMove), scene_light.PersonLight.__new__(scene_light.PersonLight)
+    vars(move).update(frames=60, at=-5, gain=0.1)
+    plans = []
+    for i, matte in enumerate((None, "<folder>" if full else "auto")):
+        p = LayerPlan.__new__(LayerPlan)
+        placed = {"x": 40, "y": -30, "scale": 0.5, "feather": 24 if full else 0, "alpha": [20, 235] if full else None}
+        vars(p).update(i=i, layer=placed, fps=30, frames=50, pad=10 if full else 0, seek=0.0, size=(1080, 1920), shown=(540, 960), matte=matte,
+                       folder={"info": {}} if full and matte else None, offset=7, colour=adcolor.Colour("<under>" if full else "", ""), first_input=1 + i,
+                       contact={"strength": 1} if full and matte else None, light=light if full and matte else None, move=move if full and matte else None,
+                       token={name: f"<{name}>" for name in ("src", "fgr", "pha", "contact", "light")})
+        plans.append(p)
+    return plans
+
+
 def take_contact_shadows(ed: adlib.Edit, k: adlib.Take) -> list[dict | None]:
     """contact_shadow.settings per takes[].layers entry. The switch is in the scene document of the room
     the take shows (`cast[].contactShadow`, docs/index.html#cenario-3d-pessoa): the n-th person of the

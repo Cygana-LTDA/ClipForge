@@ -309,6 +309,17 @@ def _hint(path: str, stamp) -> str:
     return json.dumps(ask(["hint", "-"], {"streams": film, "format": probe.get("format") or {}}) if film and in_doubt(film[0]) else {})
 
 
+def _way_out(document: bool, converts_hdr: bool, named: str) -> str:
+    """What to do with a recording in Log, which depends on the grade: a look of the ad takes no layer beside it, and an ad converts one kind only."""
+    layer = f"uma camada log com o perfil que estava ligado na câmera{', como ' + named if named else ''}, ou a tabela (LUT) do fabricante"
+    if converts_hdr:
+        return "o grade já converte HDR, e só cabe uma conversão por anúncio. Converta a gravação antes, em outro programa, e use o arquivo convertido."
+    if document:
+        return f"ponha no grade, antes das outras camadas, {layer}."
+    return (f"o visual deste anúncio não aceita a conversão ao lado dele. Troque o grade inteiro por um ajuste de cor da área Edição que comece por {layer}. "
+            "O visual muda: compare os dois antes.")
+
+
 def log_warnings(ed) -> list[str]:
     """A recording of the ad that seems to be Log and that nothing converts, one line for each. Only a warning: no file tells Log for sure, so the
     ad comes out as it was asked, and a question that fails stops nothing."""
@@ -325,8 +336,8 @@ def log_warnings(ed) -> list[str]:
                 continue
             named = " ou ".join(f"{p['label']} ({p['name']})" for p in hint["profiles"])
             out.append(f"a gravação {source.id} ({source.path.name}) parece ser Log. {hint['reason']} Log guarda mais luz e aparece cinzento até ser convertido, e nada "
-                       f"neste anúncio o converte. Se ela for Log, ponha no grade uma camada log com o perfil que estava ligado na câmera"
-                       f"{', como ' + named if named else ''}, ou a tabela (LUT) do fabricante. É só um aviso: o anúncio sai como foi pedido.")
+                       f"neste anúncio o converte. Se ela for Log: {_way_out(is_document(grade), bool(conversion), named)} Se não for, não mude nada. É só um "
+                       "aviso: ele volta a aparecer, e o anúncio sai como foi pedido.")
         except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
             out.append(f"não deu para conferir se a gravação {source.id} ({source.path.name}) é Log: {str(e).splitlines()[0][:200] if str(e) else type(e).__name__}")
     return out
@@ -550,3 +561,10 @@ def check(ed) -> None:
         kind = said["conversion"]
         raise ValueError(f"edit.json grade: a camada {kind['layerId']} converte a gravação {TYPE_NAMES[kind['type']]}, e nenhuma fonte do vídeo é "
                          "desse tipo. Tire a camada, ou marque a fonte com \"tonemap\": \"on\" se o arquivo não diz o que é.")
+
+
+if __name__ == "__main__":             # the way to have the program ready without a new colour in any ad: the review asks for it (qc.match_takes)
+    try:
+        print(f"programa de cor pronto: {program()[0]}")
+    except (OSError, RuntimeError, subprocess.SubprocessError) as problem:
+        raise SystemExit(str(problem))

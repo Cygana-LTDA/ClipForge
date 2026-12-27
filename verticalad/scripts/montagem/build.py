@@ -102,7 +102,7 @@ from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool
                          tree_content, workspace_lock, write_json)
 import sfx as sfxlib
 import sfxfile
-from layer_plan import LayerPlan, layer_plans, normalize_filters, normalized_size, take_contact_shadows, wants_tonemap
+from layer_plan import LayerPlan, invented_layers, layer_plans, normalize_filters, normalized_size, take_contact_shadows, wants_tonemap
 # Not used here: build.<name> is how the older scripts (sheet.py, layer_matte.py) and tests ask for them. Take this line out
 # when they import layer_plan.
 from layer_plan import NORMALIZE_WIDTH, feather_edges, feather_mask  # noqa: F401
@@ -1738,13 +1738,14 @@ def colour_key(ed: adlib.Edit):
 
 
 # The digest of code_filters() when every base on disk was made. It is not a version: never write a new one here. Whoever changes a filter
-# leaves it as it is, the key of the base changes by itself and the old bases are made again.
-FILTERS_OF_ALWAYS = "49ac608e84c81bd6b86d6e911d2f00e92e5c20852a372a125152c3f475af1cd8"
+# leaves it as it is, the key of the base changes by itself and the old bases are made again. The one exception is code_filters() starting to
+# look at a filter that did not change: the digest is another, the pictures are the same, and the new digest is written here.
+FILTERS_OF_ALWAYS = "a74c9528951b45122965c91f197656855f8251452809f9dbf54373fb6184537d"
 
 
 def code_filters() -> str:
     """The filters of the base that are written in the code and that edit.json does not choose, as drawn for an invented take: the cut, the
-    sharpening, the zoom, the tone mapping, the redaction and the way of a plate into the concat."""
+    sharpening, the zoom, the tone mapping, the redaction, the layers and the way of a plate into the concat."""
     key = {"at": 0, "box": [10, 20, 300, 400]}
     k = SimpleNamespace(frame=adlib.FRAME_DEFAULTS, zoom=1.1, video_freeze=True, redact=[{"mode": "blur", "keys": [key]}, {"mode": "fill", "keys": [key]}])
     colour = adcolor.Colour("<under>", "<look>", moving=True)
@@ -1753,6 +1754,8 @@ def code_filters() -> str:
     for version in (1, 2):
         ed = SimpleNamespace(version=version, fps=30)
         drawn += [_reframe_filters(ed, k, colour), _finish_filters(ed, k, colour)]
+    # the mask of the room (`front`) is only asked whether it is there
+    drawn += [layered_graph(ed, k, False, invented_layers(full), "<redact>", front=full, colour=colour) for full in (True, False)]
     return hashlib.sha256(json.dumps(drawn, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 

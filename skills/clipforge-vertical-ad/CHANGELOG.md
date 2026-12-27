@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-- **Avisos e pedido do anúncio (26/12/2026).** Nenhum anúncio que já funciona muda.
-  - **Log sem conversão.** O build avisa quando uma gravação parece Log e nada a converte ([edit-json-extras.md](references/edit-json-extras.md#ajuste-de-cor-da-edição-no-grade)).
-  - **Revisão.** Sem o programa de cor pronto na máquina, a revisão segue sem a sugestão de ajuste e diz isso, sem compilar nada.
-  - **Pedido v1.** `cropX` ou `cropY` com fração de pixel é recusado, como na v2; antes a fração era cortada em silêncio.
+- **Avisos e pedido do anúncio (26/12/2026).** O vídeo de quem já funciona não muda. Só um pedido v1 com `cropX` ou `cropY` em fração de pixel deixa de abrir.
+  - **Log sem conversão.** O build avisa quando uma gravação parece Log e nada a converte, e diz o que fazer com o `grade` daquele anúncio ([edit-json-extras.md](references/edit-json-extras.md#ajuste-de-cor-da-edição-no-grade)).
+  - **Revisão.** Sem o programa de cor pronto na máquina, a revisão segue sem a sugestão de ajuste, sem compilar nada, e dá o comando que o prepara.
+  - **Pedido v1.** `cropX` ou `cropY` com fração de pixel é recusado, como na v2; antes a fração era cortada em silêncio. Para o vídeo sair igual, escreva o número sem a fração.
 
 - **A validação completa roda sozinha (26/12/2026).** `references/fila-da-maquina.md`: durante um `--full`, até o teste focado espera.
 

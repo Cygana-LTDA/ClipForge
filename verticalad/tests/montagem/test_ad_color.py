@@ -13,9 +13,13 @@ import adlib
 import build
 import color_preview
 import cover_frames
+import layer_plan
 import matte
 import paperedit
 import plate_commands as plates
+import scene_light
+import scene_mask
+import scene_move
 import sheet
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
@@ -656,18 +660,23 @@ def filmed(tmp_path, monkeypatch, look, probe, tonemap="auto"):
     return ed
 
 
-@pytest.mark.parametrize("look,tonemap,warned", [
-    ({"preset": "neutral"}, "auto", True), ({"preset": "neutral"}, "off", True), ({"preset": "neutral"}, "on", False), (grade(LIGHT), "auto", True),
-    (grade(LOG, LIGHT), "auto", False), (grade(LOG, LIGHT), "off", False), (grade(HLG, LIGHT), "auto", True)])
-def test_a_recording_that_seems_log_is_told_only_when_nothing_converts_it(tmp_path, monkeypatch, fake_program, look, tonemap, warned):
+# what the warning says to do, which is not the same for every grade
+SWAP, ADD, CONVERT = "Troque o grade inteiro por um ajuste de cor da área Edição", "ponha no grade, antes das outras camadas", "Converta a gravação antes"
+
+
+@pytest.mark.parametrize("look,tonemap,way", [
+    ({"preset": "neutral"}, "auto", SWAP), ({"preset": "neutral"}, "off", SWAP), ({"preset": "neutral"}, "on", None), (grade(LIGHT), "auto", ADD),
+    (grade(LOG, LIGHT), "auto", None), (grade(LOG, LIGHT), "off", None), (grade(HLG, LIGHT), "auto", CONVERT)])
+def test_a_recording_that_seems_log_is_told_only_when_nothing_converts_it(tmp_path, monkeypatch, fake_program, look, tonemap, way):
     told, answer = {"type": "log", "reason": "A câmera é Sony.", "profiles": [{"name": "s-log3", "label": "Sony S-Log3"}]}, adcolor.ask
     ed = filmed(tmp_path, monkeypatch, look, SONY, tonemap)
     before = build.base_receipt(ed, tmp_path).key, repr(ed)
     monkeypatch.setattr(adcolor, "ask", lambda args, doc: told if args[0] == "hint" else answer(args, doc))
     said = adcolor.log_warnings(ed)
-    assert len(said) == warned
-    if warned:
-        assert "cam" in said[0] and "parece ser Log. A câmera é Sony." in said[0] and "Sony S-Log3 (s-log3)" in said[0] and "É só um aviso" in said[0]
+    assert len(said) == (way is not None)
+    if way:
+        assert "cam" in said[0] and "parece ser Log. A câmera é Sony." in said[0] and "É só um aviso" in said[0] and "Se não for, não mude nada." in said[0]
+        assert [w for w in (SWAP, ADD, CONVERT) if w in said[0]] == [way] and ("Sony S-Log3 (s-log3)" in said[0]) == (way != CONVERT)
     assert (build.base_receipt(ed, tmp_path).key, repr(ed)) == before
 
 
@@ -683,9 +692,15 @@ def test_the_question_about_log_never_stops_the_ad(tmp_path, monkeypatch):
 def test_the_program_tells_log_as_the_edition_does(tmp_path, monkeypatch, color_program):
     said, = adcolor.log_warnings(filmed(tmp_path, monkeypatch, {"preset": "neutral"}, SONY))
     assert "e a câmera é Sony, que tem o S-Log3." in said and "(s-log3-cine)" in said
-    # and it has nothing to tell of the recordings about which nobody asks
-    for marks in ({"pix_fmt": adcolor.EIGHT_BITS[0]}, {"pix_fmt": "yuv422p10le", "color_transfer": adcolor.NO_DOUBT[0]}):
-        assert adcolor.ask(["hint", "-"], {**SONY, "streams": [marks]}).get("type") is None
+
+
+def test_nobody_asks_only_about_what_the_edition_never_calls_log():
+    """The two lists repeat a rule of the Core to save a question. ColorProgramTests.cs asks the program about every value of the same file."""
+    shared = json.loads((adcolor.REPO / "backend/tests/ClipForge.Core.Tests/Fixtures/vertical-ad/never-log.json").read_text(encoding="utf-8"))
+    assert (sorted(adcolor.NO_DOUBT), sorted(adcolor.EIGHT_BITS)) == (sorted(shared["transfers"]), sorted(shared["pixelFormats"]))
+    assert not any(adcolor.in_doubt({"pix_fmt": "yuv420p10le", "color_transfer": t}) for t in shared["transfers"])
+    assert not any(adcolor.in_doubt({"pix_fmt": p}) for p in shared["pixelFormats"])
+    assert adcolor.in_doubt({"pix_fmt": "yuv420p", "color_transfer": "vlog"}) and adcolor.in_doubt({"pix_fmt": "yuv420p10le"})
 
 
 @pytest.mark.parametrize("blocks", [False, True])
@@ -695,14 +710,25 @@ def test_a_filter_changed_in_the_code_makes_the_bases_again(tmp_path, monkeypatc
     ed = ad(tmp_path, monkeypatch, {"preset": "neutral"})
     def key():
         return build.base_receipt(ed, tmp_path, blocks).key
-    before, finish = key(), build._finish_filters
-    with monkeypatch.context() as m:
-        m.setattr(build, "plate_join", lambda _: "setsar=1,format=yuv420p")
-        joined = key()
-    with monkeypatch.context() as m:
-        m.setattr(build, "_finish_filters", lambda *a: [f.replace("5:5:0.4", "5:5:0.5") for f in finish(*a)])
-        sharper = key()
-    assert len({before, joined, sharper}) == 3 and key() == before
+    before, seen_ = key(), []
+    # {function that writes a filter: (a piece of what it writes, another in its place)}
+    changes = {(build, "plate_join"): ("setsar=1", "setsar=1,format=yuv420p"), (build, "_finish_filters"): ("5:5:0.4", "5:5:0.5"),
+               (build, "layered_graph"): ("format=yuv444[", "format=yuv420["), (layer_plan.LayerPlan, "chain"): ("format=yuva444p", "format=yuva420p"),
+               (layer_plan.LayerPlan, "contact_chain"): ("bicubic", "bilinear"), (layer_plan, "feather_mask"): ("255*", "250*"),
+               (scene_light, "chain"): ("neighbor", "bilinear"), (scene_move, "full_frame"): ("black@0", "white@0"),
+               (scene_move.LayerMove, "filter"): ("cubic", "linear"), (scene_mask, "merge_chain"): ("format=gray", "format=gray16le")}
+    for (owner, name), (old, new) in changes.items():
+        writes = getattr(owner, name)
+
+        def other(*a, **more):
+            text = writes(*a, **more)
+            changed = [f.replace(old, new) for f in text] if isinstance(text, list) else text and text.replace(old, new)
+            seen_.append(name) if changed != text else None
+            return changed
+        with monkeypatch.context() as m:
+            m.setattr(owner, name, other)
+            assert key() != before and seen_ and seen_[-1] == name, name
+    assert key() == before
 
 
 def test_an_ad_with_a_look_of_its_own_keeps_the_joint_it_had(tmp_path, monkeypatch):
