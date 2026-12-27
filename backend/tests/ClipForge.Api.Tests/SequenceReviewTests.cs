@@ -505,6 +505,79 @@ public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITest
         return await service.ReadAsync(projectId, revisionId, jobId, default);
     }
 
+    /// <summary>The bar is written many times, and a database that is busy for a moment does not cost the video. Who cancels meanwhile is still heard.</summary>
+    [Fact]
+    public async Task AnExportGoesOnWhenItsProgressCannotBeWritten()
+    {
+        var (project, _, factory, paths, sequences) = await SetupAsync(false, $"color=c=blue:s={CoveringSize}:r=30:d=1.2");
+        var revision = (await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Andamento", [new(Guid.NewGuid(), null)]), default)).Revision.Id;
+        foreach (var cancels in new[] { true, false })
+        {
+            using var cancel = new CancellationTokenSource();
+            var busy = new BusyInTheMiddle(cancels ? cancel : null);
+            var warnings = new List<string>();
+            var reviews = new SequenceReviewService(factory, paths, new(new Announcing(_runner, () => busy.Refused > 0)), new Warnings(warnings), sequences,
+                new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
+            var asked = await reviews.ScheduleAsync(project, revision, Request("export"), default);
+            await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(new SqliteConnectionStringBuilder { DataSource = factory.Path, Pooling = false }.ToString()).AddInterceptors(busy).Options);
+            var job = await db.Jobs.SingleAsync(one => one.Id == asked.Id);
+            if (cancels)
+            {
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reviews.ProcessAsync(db, job, cancel.Token));
+                continue;
+            }
+            await reviews.ProcessAsync(db, job, default);
+            Assert.True(busy.Refused > 0);
+            Assert.Contains("não foi gravado", Assert.Single(warnings));
+            // What could not be written then was written with the next step, before the end of the job.
+            Assert.InRange((await reviews.ReadAsync(project, revision, job.Id, default)).Progress, ProgressSpan.Drawn, 99);
+            job.Status = JobStatus.Completed;
+            await db.SaveChangesAsync();
+            await using var video = (await reviews.OpenAsync(project, revision, job.Id, default)).Stream;
+            Assert.True(video.Length > 0);
+        }
+    }
+
+    private sealed class BusyInTheMiddle(CancellationTokenSource? cancel) : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        public int Refused { get; private set; }
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData data,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken ct = default)
+        {
+            if (data.Context!.ChangeTracker.Entries<Job>().All(entry => entry.Entity.Progress is <= ProgressSpan.Prepared or >= ProgressSpan.Drawn)) return new(result);
+            Refused++;
+            cancel?.Cancel();
+            throw new DbUpdateException("O banco está ocupado.");
+        }
+    }
+
+    /// <summary>The real FFmpeg, after a first line that is only over when it was reported: a video this short may say nothing between its two ends.</summary>
+    private sealed class Announcing(IExternalProcessRunner real, Func<bool> reported) : IExternalProcessRunner
+    {
+        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
+            real.RunAsync(executable, arguments, ct, workingDirectory, timeout);
+
+        public async Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput, Action<string>? onStandardError,
+            CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
+        {
+            onStandardOutput?.Invoke("frame=10");
+            while (!reported()) await Task.Delay(1, ct);
+            return await real.RunStreamingAsync(executable, arguments, onStandardOutput, onStandardError, ct, workingDirectory, timeout);
+        }
+    }
+
+    private sealed class Warnings(List<string> said) : Microsoft.Extensions.Logging.ILogger<SequenceReviewService>
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel level) => true;
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel level, Microsoft.Extensions.Logging.EventId id, TState state, Exception? error, Func<TState, Exception?, string> text)
+        {
+            if (level >= Microsoft.Extensions.Logging.LogLevel.Warning) said.Add(text(state, error));
+        }
+    }
+
     private async Task<string> SaveAsync(SequenceReviewService service, Guid projectId, Guid revisionId, SequenceReviewJob job, string name)
     {
         var artifact = await service.OpenAsync(projectId, revisionId, job.Id, default);
