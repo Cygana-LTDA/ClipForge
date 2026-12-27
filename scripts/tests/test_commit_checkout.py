@@ -15,7 +15,7 @@ import commit_checkout as cc  # noqa: E402
 import commit_paths  # noqa: E402
 import deliveries  # noqa: E402
 import run_tests  # noqa: E402
-from testrunner import common  # noqa: E402
+from testrunner import changes, common  # noqa: E402
 import jobqueue as jq  # noqa: E402
 
 
@@ -238,7 +238,7 @@ def shared(tmp_path, monkeypatch):
         return 0
 
     monkeypatch.setattr(common, "ROOT", repo)
-    monkeypatch.setattr(run_tests.named_files, "__defaults__", (repo,))
+    monkeypatch.setattr(changes.named_files, "__defaults__", (repo,))
     monkeypatch.setattr(common, "find_python", lambda: sys.executable)
     monkeypatch.setattr(common, "lock_dir", lambda: tmp_path / "home")
     monkeypatch.setattr(run_tests, "run_process", child)

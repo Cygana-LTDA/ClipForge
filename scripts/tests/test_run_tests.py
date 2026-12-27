@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import common  # noqa: E402
+from testrunner import changes, common  # noqa: E402
 import job_memory  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import scheduler  # noqa: E402
@@ -742,7 +742,7 @@ def test_changed_files_choose_their_suites(files, expected):
 
 def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests():
     # the new ones too: whoever creates a file finds out before the commit
-    files = run_tests.git_lines(common.ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    files = changes.git_lines(common.ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     _, unmapped = suite_map.plan_changed(files)
     lost = [f for f in unmapped if not suite_map.NO_SUITE.match(f)]
     assert not lost, f"dê uma regra em CHANGE_RULES, no scripts/suite_map.py (ou NO_SUITE, se for só texto) a: {lost[:10]}"
@@ -803,11 +803,11 @@ def test_changed_reads_git_status_and_falls_back_to_the_branch(tmp_path):
     git(repo, "mv", "b.py", "c.py")
     (repo / "pasta nova").mkdir()
     (repo / "pasta nova" / "d.py").write_text("x", encoding="utf-8")
-    files, origin = run_tests.changed_files(None, repo)
+    files, origin = changes.changed_files(None, repo)
     assert files == ["a.py", "b.py", "c.py", "pasta nova/d.py"] and origin == "arquivos não commitados"
     git(repo, "add", ".")
     git(repo, "commit", "-m", "y")
-    files, origin = run_tests.changed_files(None, repo)
+    files, origin = changes.changed_files(None, repo)
     assert files == ["a.py", "c.py", "pasta nova/d.py"] and "desde o main" in origin
 
 
@@ -821,30 +821,30 @@ def test_a_folder_means_what_changed_inside_it_and_a_wrong_path_is_refused(tmp_p
     git(repo, "commit", "-m", "x")
     git(repo, "checkout", "-b", "work")
     with pytest.raises(common.UsageError, match="nada mudou em a"):
-        run_tests.named_files(["a"], repo)
+        changes.named_files(["a"], repo)
     (repo / "a" / "b" / "y.py").write_text("2", encoding="utf-8")
     (repo / "ab.py").unlink()
     git(repo, "commit", "-am", "y")
-    assert run_tests.named_files(["a"], repo) == ["a/b/y.py"]               # from the commits of the branch
+    assert changes.named_files(["a"], repo) == ["a/b/y.py"]               # from the commits of the branch
     (repo / "a" / "novo.py").write_text("x", encoding="utf-8")
-    assert run_tests.named_files(["a/", str(repo / "a" / "x.py")], repo) == ["a/novo.py", "a/x.py"]
-    assert run_tests.named_files(["ab.py"], repo) == ["ab.py"]              # deleted, and git knows it
+    assert changes.named_files(["a/", str(repo / "a" / "x.py")], repo) == ["a/novo.py", "a/x.py"]
+    assert changes.named_files(["ab.py"], repo) == ["ab.py"]              # deleted, and git knows it
     git(repo, "checkout", "main")
     git(repo, "merge", "work")
     git(repo, "mv", "a/b", "a/c")
     git(repo, "commit", "-m", "z")                                          # now main has it all: no difference left
-    assert run_tests.named_files(["ab.py", "a/b/y.py"], repo) == ["ab.py", "a/b/y.py"]
+    assert changes.named_files(["ab.py", "a/b/y.py"], repo) == ["ab.py", "a/b/y.py"]
     git(repo, "mv", "a/c", "d")
-    assert run_tests.named_files(["a/c"], repo) == ["a/c/y.py"]             # a folder that was moved, not committed
+    assert changes.named_files(["a/c"], repo) == ["a/c/y.py"]             # a folder that was moved, not committed
     for wrong in ("a/nada.py", "../fora.py"):
         with pytest.raises(common.UsageError):
-            run_tests.named_files([wrong], repo)
+            changes.named_files([wrong], repo)
 
 
 def test_a_file_no_rule_knows_is_not_an_ok(sample, monkeypatch, capfd):
     own_rules(monkeypatch, (r"mudou/", {"amostra": None}))
-    monkeypatch.setattr(run_tests, "named_files", lambda paths: paths)
-    monkeypatch.setattr(run_tests, "uncommitted", lambda: ["mudou/a.py", "de/outro.py"])
+    monkeypatch.setattr(changes, "named_files", lambda paths: paths)
+    monkeypatch.setattr(changes, "uncommitted", lambda: ["mudou/a.py", "de/outro.py"])
     assert run_tests.main(["--changed", "README.md"]) == 0
     assert "nada a testar: README.md" in capfd.readouterr().out
     assert run_tests.main(["--changed", "pasta/nova.py"]) == common.NO_RULE and sample.runs() == 0
@@ -996,7 +996,7 @@ def test_the_quick_run_says_how_many_render_tests_it_left_out(tmp_path, monkeypa
     monkeypatch.setattr(suite_map, "SUITES", {"amostra": (suite_map.Step("pytest", str(case)),),
                                               "outra": (suite_map.Step("pytest", str(case)),)})
     own_rules(monkeypatch, (r"mudou/", {"amostra": None}))
-    monkeypatch.setattr(run_tests, "named_files", lambda paths: paths)
+    monkeypatch.setattr(changes, "named_files", lambda paths: paths)
     monkeypatch.setenv(common.PYTHON_ENV, sys.executable)
     assert run_tests.main(["--changed", "mudou/a.py"]) == 0
     out = capfd.readouterr().out
@@ -1755,7 +1755,7 @@ def test_anything_the_result_depends_on_makes_it_run_again(sample, monkeypatch):
     ran("amostra", "--", "-q")
     ran("amostra", "--ram-mib", "3000")
     own_rules(monkeypatch, ("x", {"amostra": None}))
-    monkeypatch.setattr(run_tests, "named_files", lambda paths: paths)
+    monkeypatch.setattr(changes, "named_files", lambda paths: paths)
     ran("--changed", "x")
     sample.state = run_tests.TreeState("b", "d", "s")
     ran("amostra")

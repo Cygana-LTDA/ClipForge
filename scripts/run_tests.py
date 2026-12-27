@@ -92,7 +92,7 @@ from pathlib import Path
 if str(Path(__file__).resolve().parent) not in sys.path:        # imported from another folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from testrunner import common  # noqa: E402  (first: it finds the folders of the others)
+from testrunner import changes, common  # noqa: E402  (first: it finds the folders of the others)
 import job_memory  # noqa: E402  (what each request took of the memory, and the rule of what the next one declares)
 import machine_usage  # noqa: E402
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
@@ -116,85 +116,6 @@ SLOWEST = 20
 
 RENDER_TRAIT = '[Trait("Category", "Render")]'
 NOT_RENDER_DOTNET = "Category!=Render"
-
-
-def named_files(paths: list[str], root: Path = common.ROOT) -> list[str]:
-    """The files of the paths given to --changed. A folder means what changed inside it: not committed or, with
-    nothing uncommitted there, in the commits of the branch. One that is not there any more counts as deleted if git ever
-    had it: its suites still have to say that nobody misses it. A path nobody knows is an error, not a pass."""
-    git_view: list[list[str]] = []
-
-    def changed_in(test) -> list[str]:
-        if not git_view:
-            git_view.extend([uncommitted(root), []])
-            try:
-                base = git_lines(root, "merge-base", "main", "HEAD")[0].strip()
-                git_view[1] = git_lines(root, "diff", "--name-only", "--no-renames", "-z", f"{base}...HEAD")
-            except (OSError, subprocess.CalledProcessError, IndexError):
-                pass                                    # no main here: only what is not committed
-        return next((hit for view in git_view if (hit := [f for f in view if test(f)])), [])
-
-    out = []
-    for name in paths:
-        full = Path(os.path.normpath(root / name))
-        try:
-            path = full.relative_to(root).as_posix()
-        except ValueError:
-            raise common.UsageError(f"{name} está fora do repositório") from None
-        if full.is_dir():
-            inside = changed_in(lambda f: path == "." or f.startswith(path + "/"))
-            if not inside:
-                raise common.UsageError(f"nada mudou em {name}: nem sem commit, nem nos commits do ramo")
-            out += inside
-        elif full.is_file() or changed_in(lambda f: f == path):
-            out.append(path)
-        elif inside := changed_in(lambda f: f.startswith(path + "/")):      # a folder that was deleted or moved
-            out += inside
-        elif path != "." and once_known(path, root):
-            common.say(f"{path} não existe mais: conta como apagado ou movido")
-            out.append(path)
-        else:
-            raise common.UsageError(f"não existe: {name}, e o Git nunca teve esse arquivo")
-    return list(dict.fromkeys(out))
-
-
-def once_known(path: str, root: Path) -> bool:
-    try:
-        return bool(git_lines(root, "log", "-1", "--format=%H", "--", f":(literal){path}"))
-    except (OSError, subprocess.CalledProcessError):
-        return False
-
-
-def uncommitted(root: Path = common.ROOT) -> list[str]:
-    files, entries = [], iter(git_lines(root, "status", "--porcelain=v1", "-z", "--untracked-files=all"))
-    for entry in entries:
-        files.append(entry[3:])
-        if entry[0] in "RC":
-            files.append(next(entries))                 # the old name of a rename
-    return files
-
-
-def git_lines(root: Path, *args: str) -> list[str]:
-    out = subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True).stdout
-    return [part for part in out.decode("utf-8", "replace").split("\0") if part]
-
-
-def changed_files(base: str | None, root: Path = common.ROOT) -> tuple[list[str], str]:
-    """(files, where they came from): what is not committed; with `base`, also what the commits since
-    it changed; with nothing uncommitted and no base, what the branch changed against main."""
-    try:
-        files = uncommitted(root)
-        origin = "arquivos não commitados"
-        if base is None and not files:
-            base = git_lines(root, "merge-base", "main", "HEAD")[0].strip()
-            origin = "commits do ramo desde o main"
-        elif base is not None:
-            origin += f" e commits desde {base}"
-        if base is not None:
-            files += git_lines(root, "diff", "--name-only", "-z", f"{base}...HEAD")
-    except (OSError, subprocess.CalledProcessError, IndexError) as error:
-        raise common.UsageError(f"não consegui ler o que mudou pelo git ({error}): diga os caminhos depois de --changed") from error
-    return sorted(set(files)), origin
 
 
 def quick_args(step: Step, args: list[str]) -> list[str]:
@@ -2031,15 +1952,15 @@ def tree_state(root: Path = common.ROOT) -> TreeState | None:
 
     try:
         # HEAD, the index, what differs from both and the new files; then the content of every one of them
-        for part in (git_lines(root, "rev-parse", "HEAD"), git_lines(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")):
+        for part in (changes.git_lines(root, "rev-parse", "HEAD"), changes.git_lines(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")):
             content.update("\0".join(part).encode("utf-8") + b"\n")
-        for name in sorted(set(git_lines(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"))):
+        for name in sorted(set(changes.git_lines(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"))):
             path = root / name
             if path.is_file():
                 add(name, content, path)
             else:                                           # deleted, or another checkout inside this one
                 content.update(f"{name}\0-\n".encode("utf-8"))
-        ignored = git_lines(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
+        ignored = changes.git_lines(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
         for name in sorted(ignored):
             if GENERATED & set(Path(name).parts):
                 continue
@@ -2050,7 +1971,7 @@ def tree_state(root: Path = common.ROOT) -> TreeState | None:
         for file in sorted((root / DIST).rglob("*")):
             if file.is_file():
                 dist.update(f"{file.relative_to(root)}\0{hashlib.sha256(file.read_bytes()).hexdigest()}\n".encode("utf-8"))
-        for lock in sorted(git_lines(root, "ls-files", "-z", "--", "*package-lock.json")):
+        for lock in sorted(changes.git_lines(root, "ls-files", "-z", "--", "*package-lock.json")):
             installed = (root / lock).parent / "node_modules" / ".package-lock.json"      # what npm really installed
             content.update(f"{lock}\0{hashlib.sha256(installed.read_bytes()).hexdigest() if installed.is_file() else '-'}\n"
                            .encode("utf-8"))
@@ -2795,7 +2716,7 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
     parts = bool(options.take or options.take_lines or options.pick or options.patch)
     if options.alone and (options.commit or options.base or not options.changed or not (options.suites or parts)):
         raise common.UsageError("--alone vale com --changed e os seus caminhos, sem --commit nem --base")
-    mine = named_files(options.suites) if options.alone else []
+    mine = changes.named_files(options.suites) if options.alone else []
     python = common.find_python()
     main_root = common.main_checkout()
     started = time.monotonic()
@@ -2911,13 +2832,13 @@ def main(argv: list[str] | None = None) -> int:
             raise common.UsageError("--full roda todas as suítes: não diga quais")
         if options.changed:
             if options.suites:
-                files, origin = named_files(options.suites), "caminhos informados"
+                files, origin = changes.named_files(options.suites), "caminhos informados"
                 try:
-                    others = [f for f in uncommitted() if f not in files]
+                    others = [f for f in changes.uncommitted() if f not in files]
                 except (OSError, subprocess.CalledProcessError):
                     pass                                # only for a hint after a failure
             else:
-                files, origin = changed_files(options.base)
+                files, origin = changes.changed_files(options.base)
             plan, unmapped = suite_map.plan_changed(files)
             no_rule = [f for f in unmapped if not suite_map.NO_SUITE.match(f)]
             touched = suite_map.render_suites_of(files)
