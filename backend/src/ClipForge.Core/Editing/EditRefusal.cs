@@ -57,7 +57,8 @@ public sealed record EditRefusal(string Code,
     public const string ReferenceUnconverted = "reference-unconverted";
 
     private const string Key = "clipforge.refusal";
-    private static readonly CultureInfo Brazilian = CultureInfo.GetCultureInfo("pt-BR");
+    // Not asked of the system: the colour program of the vertical ad runs without the cultures (InvariantGlobalization), and there «pt-BR» does not exist.
+    private static readonly NumberFormatInfo Brazilian = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "." };
 
     /// <summary>The refusal that an exception, or the one that caused it, carries. Null when it only has its message.</summary>
     public static EditRefusal? Find(Exception? error)

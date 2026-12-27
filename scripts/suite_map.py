@@ -240,6 +240,8 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"animation/src/brand/logos\.data\.ts$", {"pixelstudio": ["test_cygana.py::test_a_forma_guardada_e_a_oficial"]}),
     (r"animation/src/lint/motion\.ts$", {"scene3d": ["test_flash.py"]}),
     (r"animation/examples/assets/placeholder-check\.json$", {"frontend": ["tests/playerAssets.test.ts"]}),
+    # the sentences of the screen for each reason of the server
+    (r"backend/src/ClipForge\.Core/Editing/EditRefusal\.cs$", {"frontend": ["tests/sequenceColorWords.test.ts"]}),
     (r"frontend/src/motion/canvas\.mjs$", {"vertical-ad": ["test_motion_carousel.py"]}),
     (r"scene3d/(fixtures/library/library\.json|pilots/pixel-escritorio/|library/catalog\.py)", {"vertical-ad": ["test_scene3d_source.py"]}),
     (r"scene3d/(person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
