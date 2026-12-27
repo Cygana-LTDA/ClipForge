@@ -6,9 +6,9 @@ import { chosenAppearance, classicAppearance } from './clipAppearance'
 import ClipAppearanceFields from './ClipAppearanceFields'
 import ClipEditor from './ClipEditor'
 import EditingSequence from './EditingSequence'
-import JobWaitReason from './JobWaitReason'
-import { API, formatTime, request } from './projectMedia'
-import type { CaptionStyle, CaptionStyleOptions, Job, Project } from './projectMedia'
+import JobWaitReason from './shared/JobWaitReason'
+import { API, formatTime, request } from './shared/projectMedia'
+import type { CaptionStyle, CaptionStyleOptions, Job, Project } from './shared/projectMedia'
 
 type Transcript = { language: string; wordTimestamps?: boolean; segments: { start: number; end: number; text: string }[] }
 

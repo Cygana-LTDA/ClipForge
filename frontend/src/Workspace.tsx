@@ -3,9 +3,9 @@ import type { MouseEvent, ReactNode } from 'react'
 import App from './App'
 import Radar from './radar/RadarRoute'
 import Ads from './VerticalAdsRoute'
-import { navigate, readLocation, resolveRoute, subscribeLocation, workspacePaths } from './navigation'
-import type { WorkspaceRoute, WorkspaceSection } from './navigation'
-import './ProductionStudio.css'
+import { navigate, readLocation, resolveRoute, subscribeLocation, workspacePaths } from './shared/navigation'
+import type { WorkspaceRoute, WorkspaceSection } from './shared/navigation'
+import './shared/ProductionStudio.css'
 import './Workspace.css'
 
 const Editing = lazy(() => import('./EditingStudio'))

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatBytes, intervalProblem, readClock } from '../src/sourceTime.ts'
+import { formatBytes, intervalProblem, readClock } from '../src/shared/sourceTime.ts'
 
 test('a time is read as a clock or as seconds, and a typing mistake is not guessed', () => {
   assert.equal(readClock('1:02:03,5'), 3723.5)

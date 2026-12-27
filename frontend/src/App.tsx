@@ -5,9 +5,9 @@ import DownloadBatchPanel from './DownloadBatchPanel'
 import LocalSourceForm from './LocalSourceForm'
 import ProjectFrame from './ProjectFrame'
 import ProjectLibrary from './ProjectLibrary'
-import { projectPath, workspacePaths } from './navigation'
-import { API, formatTime, request } from './projectMedia'
-import type { Project } from './projectMedia'
+import { projectPath, workspacePaths } from './shared/navigation'
+import { API, formatTime, request } from './shared/projectMedia'
+import type { Project } from './shared/projectMedia'
 
 const LOCAL_AUTHORIZATION_TYPE = 'Uso próprio'
 

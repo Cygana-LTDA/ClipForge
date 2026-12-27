@@ -1,4 +1,4 @@
-import { request } from '../projectMedia'
+import { request } from '../shared/projectMedia'
 import { reasonOf } from './sequenceColorApi'
 import { jsonPost, reviewIsActive } from '../sequenceReviewApi'
 import type { ReviewJob } from '../sequenceReviewApi'

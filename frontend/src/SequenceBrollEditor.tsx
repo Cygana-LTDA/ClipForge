@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { API, request, requestResponse } from './projectMedia'
+import { API, request, requestResponse } from './shared/projectMedia'
 import { boardWidth, pictureKey } from './sequenceFormat'
 import { useSequenceScreen } from './useSequenceScreen'
 import SequencePictureFit from './SequencePictureFit'

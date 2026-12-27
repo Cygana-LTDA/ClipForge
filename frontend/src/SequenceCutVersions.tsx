@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { request } from './projectMedia'
+import { request } from './shared/projectMedia'
 
 type ClipRevision = { id: string; revisionNumber: number; isCurrent: boolean }
 

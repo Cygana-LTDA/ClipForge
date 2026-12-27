@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { request } from './projectMedia'
+import { request } from './shared/projectMedia'
 import type { TranscriptPin } from './sequenceAssembly'
 
 type Transcript = { id: string; contentHash: string; wordCount: number; isCurrent: boolean }

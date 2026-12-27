@@ -2,7 +2,7 @@ import { Component, memo, useCallback, useEffect, useLayoutEffect, useRef, useSt
 import type { CSSProperties, ReactNode } from 'react'
 import { AD_FREE_AREA, CAPTION_LIMIT_Y, CONSERVATIVE_MARGINS, Composition, MINIMUM_MARGINS, components, createWaapiAdapter, findActiveScene } from '@clipforge/animation'
 import type { RenderEnvironment, ResolvedComposition } from '@clipforge/animation'
-import type { FrameArea, FrameFormat } from '../frameFormats'
+import type { FrameArea, FrameFormat } from '../shared/frameFormats'
 import { clock } from './documentModel'
 import type { StageView } from './layerClock'
 

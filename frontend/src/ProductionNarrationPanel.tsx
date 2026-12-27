@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import JobWaitReason from './JobWaitReason'
+import JobWaitReason from './shared/JobWaitReason'
 import { followNarrationModels, narrationCheckingText } from './narrationModels'
-import { compactSeconds, isDefinitiveMediaError, productionMediaApi, productionMediaError } from './productionMediaApi'
+import { compactSeconds, isDefinitiveMediaError, productionMediaApi, productionMediaError } from './shared/productionMediaApi'
 import {
   cancelNarration, narrationAudio, narrationJobActive, previewNarration, readNarration, readNarrationModels, readNarrationRevision, transcriptionActive,
   voiceLanguageLabels, voiceOptions, writeNarration,
@@ -12,7 +12,7 @@ import type {
   NarrationSegment, NarrationState, NarrationTranscriptStatus, PendingNarration, VoiceOption,
 } from './productionNarrationApi'
 import type { ProductionLanguage } from './productionApi'
-import './ProductionMediaPanels.css'
+import './shared/ProductionMediaPanels.css'
 
 const jobLabels: Record<string, string> = {
   queued: 'Na fila', running: 'Em execução', cancelling: 'Cancelando', cancel_requested: 'Cancelamento solicitado',

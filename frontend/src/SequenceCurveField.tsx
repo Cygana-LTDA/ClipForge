@@ -1,8 +1,8 @@
 import { useId, useState } from 'react'
-import CurveNumberFields from './CurveNumberFields'
+import CurveNumberFields from './shared/CurveNumberFields'
 import CurveEditor from './animation/CurveEditor'
 import type { CurveStretch } from './animation/CurveEditor'
-import { curveKind, curveNames, curveOfKind, shapedKinds } from './sequenceCurves'
+import { curveKind, curveNames, curveOfKind, shapedKinds } from './shared/sequenceCurves'
 import { editingCurve } from './sequenceFraming'
 
 /** Choice of a curve. `shapes` are the ones with numbers, where the parameter takes them; the sound does not. */

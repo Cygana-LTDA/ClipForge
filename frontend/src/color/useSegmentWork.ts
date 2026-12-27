@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { request } from '../projectMedia'
-import type { Project } from '../projectMedia'
+import { request } from '../shared/projectMedia'
+import type { Project } from '../shared/projectMedia'
 import { reasonOf } from './sequenceColorApi'
 import { personTime } from './sequenceColorMask'
 import { GAVE_UP, runColorJob } from './colorJob'

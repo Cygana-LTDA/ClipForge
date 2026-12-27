@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { request } from './projectMedia'
+import { request } from './shared/projectMedia'
 
 /** What an export of a saved version should take. The bytes are only what the grain adds. */
 const readExportEstimate = (path: string, revisionId: string, signal: AbortSignal) =>

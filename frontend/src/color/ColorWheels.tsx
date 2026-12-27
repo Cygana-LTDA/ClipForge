@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import DragHandle from '../DragHandle'
+import DragHandle from '../shared/DragHandle'
 import { ColorNumber, MoveButton, ResetButton } from './ColorControl'
 import type { LayerEditing } from './ColorControl'
 import type { FinishParameter } from '../sequenceAssembly'

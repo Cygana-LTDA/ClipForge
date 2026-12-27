@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { trackName } from './sequenceAssembly'
 import SequenceCurveField from './SequenceCurveField'
-import { curveNames } from './sequenceCurves'
+import { curveNames } from './shared/sequenceCurves'
 import SequenceFramingFields from './SequenceFramingFields'
 import SequenceHighlightFields from './SequenceHighlightFields'
 import { SegmentVoiceFields, TrackVoiceFields } from './SequenceVoiceFields'

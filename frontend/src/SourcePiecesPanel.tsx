@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { formatTime, request } from './projectMedia'
-import JobWaitReason from './JobWaitReason'
-import { formatBytes, intervalProblem, readClock } from './sourceTime'
+import { formatTime, request } from './shared/projectMedia'
+import JobWaitReason from './shared/JobWaitReason'
+import { formatBytes, intervalProblem, readClock } from './shared/sourceTime'
 
 type Range = { startSeconds: number; endSeconds: number }
 type Release = {

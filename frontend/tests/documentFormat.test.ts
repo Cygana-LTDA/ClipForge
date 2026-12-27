@@ -3,7 +3,7 @@ import test from 'node:test'
 import type { AnimationManifest, CatalogEntry } from '../../animation/src/manifest/types.ts'
 import { formatChange, formatLabel, formatOfText, groupEntries, importFormatChange, limitLabel, manifestForFormat } from '../src/animation/documentFormat.ts'
 import { clock, starterDocument } from '../src/animation/documentModel.ts'
-import { frameFormat } from '../src/frameFormats.ts'
+import { frameFormat } from '../src/shared/frameFormats.ts'
 
 const vertical = frameFormat()
 const horizontal = frameFormat('horizontal')

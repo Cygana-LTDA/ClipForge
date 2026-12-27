@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FrameFormat } from '../frameFormats'
+import type { FrameFormat } from '../shared/frameFormats'
 import { animationApi, errorText, isAbort } from './animationApi'
 import { sizeLabel } from './documentFormat'
 

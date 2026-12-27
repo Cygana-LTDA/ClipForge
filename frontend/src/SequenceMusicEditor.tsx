@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { API, request } from './projectMedia'
+import { API, request } from './shared/projectMedia'
 import type { Operation, SequenceDocument } from './sequenceAssembly'
 import SequenceAssetImport, { AssetCredits } from './SequenceAssetImport'
 import { assetSeconds, currentMusic, musicProblem, musicSeconds, musicStart, readMusic, secondsOf, withoutWords } from './sequenceMusic'

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { API, request } from './projectMedia'
+import { API, request } from './shared/projectMedia'
 import type { BrollAsset, SequenceRevision } from './sequenceAssembly'
 import { AssetCredits } from './SequenceAssetImport'
 import { jsonPost } from './sequenceReviewApi'

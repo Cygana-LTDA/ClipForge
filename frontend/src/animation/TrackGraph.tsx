@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { trackAt, trackTurns } from '@clipforge/animation'
 import type { Track } from '@clipforge/animation'
-import DragHandle from '../DragHandle'
+import DragHandle from '../shared/DragHandle'
 import { asObj } from './documentModel'
 import { frameFor, graphView, holdsTime, holdsValue, onGrid, pointAtFrame, pointAtValue, valueStep } from './trackPoints'
 import type { GraphView } from './trackPoints'

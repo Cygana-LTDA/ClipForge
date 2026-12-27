@@ -11,9 +11,9 @@ import {
   listPlans, planningError, planPath, planStatusLabels, readPlan,
 } from './videoPlanningApi'
 import type { DraftStatus, PlanDocument, PlanDetail, PlanFilters, PlanStatus, PlanSummary } from './videoPlanningApi'
-import './ProductionStudio.css'
+import './shared/ProductionStudio.css'
 import './VideoPlanningStudio.css'
-import { navigate } from './navigation'
+import { navigate } from './shared/navigation'
 
 const states = Object.keys(planStatusLabels) as PlanStatus[]
 const emptyFilters: PlanFilters = { q: '', status: '', series: '', targetFrom: '', targetTo: '' }

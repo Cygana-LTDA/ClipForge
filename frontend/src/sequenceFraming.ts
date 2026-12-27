@@ -4,7 +4,7 @@
  */
 import { fitCurve, parseCurve } from '../../animation/src/time/curve.ts'
 import type { CurveParse } from '../../animation/src/time/curve.ts'
-import { frameFormat } from './frameFormats.ts'
+import { frameFormat } from './shared/frameFormats.ts'
 
 export type FramingPoint = { frame: number; x: number; y: number; curve: string }
 export type SourceFraming = { points: FramingPoint[]; size: number; aspect: number }

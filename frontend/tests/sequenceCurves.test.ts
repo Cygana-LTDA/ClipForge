@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseCurve } from '../../animation/src/time/curve.ts'
-import { changeCurve, curveKind, curveNames, curveNumbers, curveOfKind, readCurve, shapedKinds } from '../src/sequenceCurves.ts'
+import { changeCurve, curveKind, curveNames, curveNumbers, curveOfKind, readCurve, shapedKinds } from '../src/shared/sequenceCurves.ts'
 
 const announced = ['bezier(x1,y1,x2,y2)', 'speed(a,b)', 'elastic(n,força)', 'bounce(n,altura)']
 

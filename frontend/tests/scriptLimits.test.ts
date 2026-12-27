@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { frameFormat } from '../src/frameFormats.ts'
+import { frameFormat } from '../src/shared/frameFormats.ts'
 import { scriptLimits, scriptTextProblem } from '../src/scriptLimits.ts'
 
 test('the limits are the ones of EnglishScriptLimitsTests', () => {

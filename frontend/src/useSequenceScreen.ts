@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { request } from './projectMedia'
+import { request } from './shared/projectMedia'
 import type { FinishCapabilities, ZoomCapabilities } from './sequenceAssembly'
 import { sequenceScreen } from './sequenceFormat'
 import type { SequenceFormats } from './sequenceFormat'

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { API, request } from './projectMedia'
+import { API, request } from './shared/projectMedia'
 import type { Operation } from './sequenceAssembly'
 import type { ReviewJob } from './sequenceReviewApi'
 import type { AudioProfile as Profile } from './sequenceFormat'

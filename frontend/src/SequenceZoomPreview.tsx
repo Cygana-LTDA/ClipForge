@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { requestResponse } from './projectMedia'
+import { requestResponse } from './shared/projectMedia'
 import { boardWidth } from './sequenceFormat'
 import { useSequenceScreen } from './useSequenceScreen'
 import type { ZoomPreview } from './sequenceAssembly'

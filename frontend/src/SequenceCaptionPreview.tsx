@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { requestResponse } from './projectMedia'
+import { requestResponse } from './shared/projectMedia'
 import type { CaptionPreview } from './sequenceAssembly'
 import { useSequenceScreen } from './useSequenceScreen'
 

@@ -1,4 +1,4 @@
-import { ProductionApiError } from './productionApi'
+import { ProductionApiError } from '../productionApi'
 
 export const productionMediaApi = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 

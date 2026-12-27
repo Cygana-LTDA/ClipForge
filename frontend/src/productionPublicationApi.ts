@@ -1,4 +1,4 @@
-import { mediaPost, mediaRequest, productionMediaApi } from './productionMediaApi'
+import { mediaPost, mediaRequest, productionMediaApi } from './shared/productionMediaApi'
 
 export type ThumbnailProposal = { paragraphId: string; overlay: string | null; direction: string }
 export type PublicationChapter = { paragraphId: string; title: string }

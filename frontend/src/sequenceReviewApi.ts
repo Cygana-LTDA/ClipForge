@@ -1,4 +1,4 @@
-import type { FrameFormatName } from './frameFormats'
+import type { FrameFormatName } from './shared/frameFormats'
 
 export const reviewModes = {
   frame: 'Quadro',

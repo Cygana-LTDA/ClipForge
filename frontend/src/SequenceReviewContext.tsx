@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { API, request } from './projectMedia'
+import { API, request } from './shared/projectMedia'
 import type { AssemblyResult, RevisionInfo, SequenceRevision } from './sequenceAssembly'
 import { useSequenceScreen } from './useSequenceScreen'
 import { jsonPost, reviewIsActive, reviewModeName, reviewStatusText } from './sequenceReviewApi'

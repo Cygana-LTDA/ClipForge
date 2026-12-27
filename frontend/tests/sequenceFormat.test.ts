@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { FinishCapabilities } from '../src/sequenceAssembly.ts'
-import { frameFormat } from '../src/frameFormats.ts'
+import { frameFormat } from '../src/shared/frameFormats.ts'
 import { boardWidth, finishingOn, framingAspects, offeredFormats, pictureChoices, pictureKey, restingCaption, sequenceScreen, tooLongToExport } from '../src/sequenceFormat.ts'
 import type { ScreenLimits, SequenceFormats } from '../src/sequenceFormat.ts'
 import { framedPicture } from '../src/sequenceFraming.ts'

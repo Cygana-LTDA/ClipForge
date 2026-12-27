@@ -17,13 +17,13 @@ const USED_BY_THE_REST: Record<string, string> = {
 const USED_BY_THE_COLOR: Record<string, string> = {
   'SequenceCurveField': 'SequenceCurveField',
   'sequenceAssembly': 'AssemblyEntry FinishCapabilities FinishKey FinishKeys FinishParameter Operation RevisionInfo SequenceDocument SequenceRevision VideoFinish',
-  'DragHandle': 'BoxPlace DragHandle',
+  'shared/DragHandle': 'BoxPlace DragHandle',
   'animation/documentHistory': 'gestureOf isTyped record redo seal startHistory undo',
-  'projectMedia': 'API Project RequestError isRefusal request requestResponse',
+  'shared/projectMedia': 'API Project RequestError isRefusal request requestResponse',
   'sequenceFinishForm': 'CurrentFinish currentFinish',
   'useSequenceScreen': 'useSequenceScreen',
   'sequenceReviewApi': 'ReviewJob jsonPost reviewIsActive reviewStatusText',
-  'navigation': 'projectPath',
+  'shared/navigation': 'projectPath',
   'sequenceFraming': 'progress',
 }
 

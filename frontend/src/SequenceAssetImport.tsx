@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { request } from './projectMedia'
+import { request } from './shared/projectMedia'
 
 /** Credit of an authorized file, the same for an image, a video and a music. */
 export type AssetCredit = { title: string; creator: string; license: string; authorization: string; accessedAt: string

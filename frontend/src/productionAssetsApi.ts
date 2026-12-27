@@ -1,4 +1,4 @@
-import { mediaPost, mediaRequest, productionMediaApi, productionMediaPath } from './productionMediaApi'
+import { mediaPost, mediaRequest, productionMediaApi, productionMediaPath } from './shared/productionMediaApi'
 
 export type AssetKind = 'image' | 'video'
 /** New assets are always 'local'; the other two are read from assets saved before those searches were removed. */

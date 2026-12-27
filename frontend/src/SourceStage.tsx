@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from 'react'
-import { API } from './projectMedia'
+import { API } from './shared/projectMedia'
 import type { PicturePoint } from './sequenceFraming'
 
 export type Picture = { width: number; height: number }

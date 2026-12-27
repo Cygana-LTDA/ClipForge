@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { API, request } from './projectMedia'
+import { API, request } from './shared/projectMedia'
 import type { Operation } from './sequenceAssembly'
 import SourceStage from './SourceStage'
 import { regionBetween } from './sequenceFraming'

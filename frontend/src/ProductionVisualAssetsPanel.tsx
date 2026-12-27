@@ -6,8 +6,8 @@ import {
 import type {
   AssetLocalImport, AssetReviewFlag, AssetScene, AssetSelection, LocalVisualAsset, VisualAssetCredits, VisualAssetsState,
 } from './productionAssetsApi'
-import { isDefinitiveMediaError, productionMediaError } from './productionMediaApi'
-import './ProductionMediaPanels.css'
+import { isDefinitiveMediaError, productionMediaError } from './shared/productionMediaApi'
+import './shared/ProductionMediaPanels.css'
 
 const providerNames = { local: 'Acervo local', pexels: 'Pexels', pixabay: 'Pixabay' }
 const flagNames: Record<AssetReviewFlag, string> = { brand: 'Marca visível', identifiable_person: 'Pessoa identificável', sensitive: 'Conteúdo sensível' }

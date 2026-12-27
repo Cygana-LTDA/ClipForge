@@ -1,4 +1,4 @@
-import type { FrameFormatName } from './frameFormats'
+import type { FrameFormatName } from './shared/frameFormats'
 import type { WordHighlight } from './sequenceWordBox'
 import type { FramingCapabilities } from './SequenceFramingFields'
 import type { ColorCapabilities, Grade } from './color/sequenceColor'

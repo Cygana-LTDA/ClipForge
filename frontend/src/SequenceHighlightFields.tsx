@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FinishCapabilities, FinishType } from './sequenceAssembly'
 import { formColors, medianColor, weakPairs, weakText } from './captionContrast'
-import { requestResponse } from './projectMedia'
+import { requestResponse } from './shared/projectMedia'
 import { readHighlight } from './sequenceFinishForm'
 import { entranceScale, placeWords } from './sequenceWordBox'
 import type { WordHighlight } from './sequenceWordBox'

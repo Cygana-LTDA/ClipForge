@@ -1,5 +1,5 @@
-import { frameFormat } from './frameFormats.ts'
-import type { FrameFormat } from './frameFormats.ts'
+import { frameFormat } from './shared/frameFormats.ts'
+import type { FrameFormat } from './shared/frameFormats.ts'
 
 /**
  * How long a script may be. The API decides (EnglishScriptLimits.cs) and does not publish the numbers, so this is the same

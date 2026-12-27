@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { downloadAuthorizationTypes } from './downloadBatchApi'
-import { projectPath } from './navigation'
-import { request } from './projectMedia'
-import type { Project } from './projectMedia'
+import { projectPath } from './shared/navigation'
+import { request } from './shared/projectMedia'
+import type { Project } from './shared/projectMedia'
 
 /** Uses a video where it is on this computer (docs/index.html#fonte-local). */
 export default function LocalSourceForm({ onVideoAvailable }: { onVideoAvailable: () => void | Promise<void> }) {

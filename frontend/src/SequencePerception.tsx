@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
-import { API, request } from './projectMedia'
-import { navigate } from './navigation'
+import { API, request } from './shared/projectMedia'
+import { navigate } from './shared/navigation'
 import { useSequenceScreen } from './useSequenceScreen'
 
 const kinds = { scene_cut: 'Mudança de cena', silence: 'Silêncio', video_gap: 'Lacuna de vídeo', audio_gap: 'Lacuna de áudio' }

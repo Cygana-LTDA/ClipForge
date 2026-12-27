@@ -9,10 +9,10 @@ import {
   isPendingItem, listVerticalAds, readVerticalAd, seconds, verticalAdError, verticalAdPath, verticalAdsPath,
 } from './verticalAdsApi'
 import type { VerticalAdDetail, VerticalAdSummary } from './verticalAdsApi'
-import './ProductionStudio.css'
-import './ProductionMediaPanels.css'
+import './shared/ProductionStudio.css'
+import './shared/ProductionMediaPanels.css'
 import './VerticalAdsStudio.css'
-import { replaceLocation } from './navigation'
+import { replaceLocation } from './shared/navigation'
 
 const tabs = [
   { id: 'escuta', label: 'Escuta assistida' },

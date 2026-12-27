@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
-import JobWaitReason from '../JobWaitReason'
+import JobWaitReason from '../shared/JobWaitReason'
 import { API, json, request } from './api'
 import { FONT_FAMILIES, FPS, transformAt } from './canvas.mjs'
 import MotionAudio from './MotionAudio'

@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import JobWaitReason from './JobWaitReason'
+import JobWaitReason from './shared/JobWaitReason'
 import { followNarrationModels, narrationCheckingText } from './narrationModels'
-import { compactSeconds, isDefinitiveMediaError, productionMediaError } from './productionMediaApi'
+import { compactSeconds, isDefinitiveMediaError, productionMediaError } from './shared/productionMediaApi'
 import {
   cancelNarration, createNarrationTest, deleteNarrationTest, narrationJobActive, narrationTestAudio, narrationTestLimits, narrationTestTexts, readNarrationModels,
   readNarrationTests, voiceLanguageLabels, voiceOptions,
 } from './productionNarrationApi'
 import type { NarrationLanguage, NarrationModel, NarrationTest, NarrationTestRequest } from './productionNarrationApi'
-import './ProductionMediaPanels.css'
+import './shared/ProductionMediaPanels.css'
 
 const statusLabels: Record<string, string> = {
   queued: 'Na fila', running: 'Gerando', cancelling: 'Cancelando', cancel_requested: 'Cancelamento solicitado', cancelled: 'Cancelado',

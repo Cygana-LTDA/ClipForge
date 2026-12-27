@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { API, request } from './projectMedia'
+import { API, request } from './shared/projectMedia'
 
 type Side = 'before' | 'after'
 /** What the listening uses of clipforge.sequence-voice-comparison v1 (docs/index.html#api-comparacao-voz-sequencia). */

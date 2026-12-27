@@ -2,8 +2,8 @@
  * The screen of a sequence in Edição (docs/index.html#formato-sequencia). The first version chooses it and the others keep it;
  * a document that says nothing is vertical. Sizes come from the shared table; the limits of each screen come from the API.
  */
-import { frameFormat, FRAME_FORMATS } from './frameFormats.ts'
-import type { FrameFormat, FrameFormatName } from './frameFormats.ts'
+import { frameFormat, FRAME_FORMATS } from './shared/frameFormats.ts'
+import type { FrameFormat, FrameFormatName } from './shared/frameFormats.ts'
 import type { FinishCapabilities } from './sequenceAssembly'
 
 /** How a picture that does not have the shape of the screen enters it (docs/index.html#original-deitado). */
