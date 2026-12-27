@@ -78,6 +78,7 @@ import media_cache  # noqa: E402
 import media_tools  # noqa: E402
 import module_home  # noqa: E402
 from build_cache import input_key, tool_stamp  # noqa: E402
+from safe_write import new_temp  # noqa: E402
 
 REPO = module_home.MODULE_DIR.parent
 MODEL_NAME = "rvm_mobilenetv3_fp32.onnx"
@@ -170,10 +171,7 @@ def download_model(dest: Path | None = None, url: str = MODEL_URL, sha256: str =
     dest = Path(dest)
     if dest.is_file():
         return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".part", dir=str(dest.parent))
-    os.close(fd)
-    tmp = Path(tmp)
+    tmp = new_temp(dest.parent, f".{dest.name}.", ".part")
     try:
         h = hashlib.sha256()
         with urllib.request.urlopen(url, timeout=60) as r, open(tmp, "wb") as f:

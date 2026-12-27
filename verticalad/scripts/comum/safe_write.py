@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
+import secrets
 import time
 from pathlib import Path
 
@@ -14,14 +14,20 @@ TRIES = 50
 WAIT_S = 0.01
 
 
+def new_temp(folder: Path, prefix: str, suffix: str) -> Path:
+    """A new empty file in `folder`, with a name nobody has. Not tempfile: on Windows it takes a folder without permission for a name in use
+    and tries two billion others. Here the refusal is the error, at once."""
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{prefix}{os.getpid()}-{secrets.token_hex(4)}{suffix}"
+    open(path, "x").close()
+    return path
+
+
 def write_text(path: Path, text: str) -> None:
     """`path` with `text` in it, or the error of the write and the file of before. Nothing temporary is left."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    tmp = Path(name)
+    tmp = new_temp(path.parent, f".{path.name}.", ".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
+        tmp.write_text(text, encoding="utf-8")
         for left in reversed(range(TRIES)):
             try:
                 os.replace(tmp, path)

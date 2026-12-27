@@ -58,7 +58,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import wave
 from datetime import datetime, timezone
 from pathlib import Path
@@ -83,7 +82,7 @@ from ad_sound import bus_filter, mix_settings, wav_samples
 from ad_timing import load_timing
 from take_speech import WHISPER_TAG, valid_cached_words
 from build_cache import input_key, tool_stamp
-from safe_write import write_json
+from safe_write import new_temp, write_json
 
 # Reels-only mask of the sheets before destinations existed (== zones.mask_filter(["reels"])); the
 # sheets now use zones.mask_filter(<edit destinations>).
@@ -769,9 +768,8 @@ class TakeClip:
             if self.sr == speech.SR:
                 self._a16 = self.samples
             else:
-                fd, name = tempfile.mkstemp(prefix=".voice-take.", suffix=".wav", dir=str(self.tmp_dir))
-                os.close(fd)
-                src, out = Path(name), Path(name).with_suffix(".16k.wav")
+                src = new_temp(Path(self.tmp_dir), ".voice-take.", ".wav")
+                out = src.with_suffix(".16k.wav")
                 try:
                     with wave.open(str(src), "wb") as w:
                         w.setnchannels(1); w.setsampwidth(2); w.setframerate(self.sr)

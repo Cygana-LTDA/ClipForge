@@ -4,7 +4,6 @@ destination, frame count.
 import os
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -13,6 +12,7 @@ import adlib
 import media_cache
 import media_tools
 import module_home
+import safe_write
 
 REPO = module_home.MODULE_DIR.parent
 
@@ -72,7 +72,4 @@ def count_frames(path: Path) -> int:
 def temp_sibling(path: Path) -> Path:
     """Unique temp path in the same folder (same volume, so os.replace is atomic), keeping the
     extension FFmpeg uses to pick the muxer. The file is created empty; ffmpeg -y overwrites it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=f".{path.stem}.", suffix=f".partial{path.suffix}", dir=str(path.parent))
-    os.close(fd)
-    return Path(tmp)
+    return safe_write.new_temp(path.parent, f".{path.stem}.", f".partial{path.suffix}")

@@ -1,6 +1,9 @@
 """safe_write.py: a file is replaced whole, a reader that holds it for a moment is waited for, and one that never lets go is an error."""
 import json
 import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -61,6 +64,29 @@ def test_a_reader_that_never_lets_go_is_the_error_of_windows(tmp_path, held):
         safe_write.write_text(path, "depois")
     assert sum(waits) < 1 and len(waits) == safe_write.TRIES - 1
     assert path.read_text(encoding="utf-8") == "antes" and [f.name for f in tmp_path.iterdir()] == ["review.json"]
+
+
+# In a program of its own, which the test ends: whoever goes back to tempfile makes it try two billion names in a folder without permission.
+REFUSED = """import sys; from pathlib import Path; sys.path.insert(0, r'{scripts}')
+import adpaths, ad_files, media_cache, safe_write
+file = Path(sys.argv[1]) / 'review.json'
+for write in (lambda: safe_write.write_text(file, 'x'), lambda: media_cache.temp_for(file), lambda: ad_files.temp_sibling(file)):
+    try: write(); print('gravou')
+    except PermissionError: print('recusado')
+"""
+
+
+@pytest.mark.skipif(os.name != "nt", reason="tempfile only insists on Windows")
+def test_a_folder_without_permission_is_an_error_at_once(tmp_path):
+    code = REFUSED.format(scripts=Path(safe_write.__file__).resolve().parents[1])
+    rule = ["icacls", str(tmp_path)]
+    subprocess.run([*rule, "/deny", "*S-1-1-0:(WD)"], check=True, capture_output=True)       # Everyone: no new files
+    try:
+        r = subprocess.run([sys.executable, "-c", code, str(tmp_path)], capture_output=True, text=True, timeout=15)
+    finally:
+        subprocess.run([*rule, "/remove:d", "*S-1-1-0"], check=True, capture_output=True)
+    assert r.stdout.split() == ["recusado"] * 3, r.stderr
+    assert not list(tmp_path.iterdir())
 
 
 def test_another_error_is_not_waited_for(tmp_path, held, monkeypatch):

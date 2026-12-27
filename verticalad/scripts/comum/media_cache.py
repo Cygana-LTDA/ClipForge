@@ -39,13 +39,13 @@ import json
 import os
 import shutil
 import stat
-import tempfile
 import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 import module_home
+import safe_write
 
 REPO = Path(__file__).resolve().parents[3]
 DEFAULT_DIR = Path.home() / ".cache" / "clipforge" / "vertical-ad"
@@ -227,10 +227,7 @@ def source_folders(kind: str, cid: str) -> list[Path]:
 def temp_for(dest: Path) -> Path:
     """Unique temp path next to `dest` (same volume, so publishing is atomic), keeping the
     extension FFmpeg uses to pick the muxer."""
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=f".{dest.stem}.", suffix=f".partial{dest.suffix}", dir=str(dest.parent))
-    os.close(fd)
-    return Path(tmp)
+    return safe_write.new_temp(dest.parent, f".{dest.stem}.", f".partial{dest.suffix}")
 
 
 def publish(tmp: Path, dest: Path) -> Path:
