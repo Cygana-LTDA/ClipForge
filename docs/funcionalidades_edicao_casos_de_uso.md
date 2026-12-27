@@ -1,7 +1,7 @@
 ## O que está nesta lista
 
 **Só o que o ClipForge ainda não tem, ou tem em parte.** O que já está pronto saiu da lista em 24/12/2026, a pedido do usuário; ao terminar uma
-funcionalidade, tire o item daqui. São 290 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 531 sem cobertura. «Vale incluir» traz o que outros programas acrescentam à mesma função.
+funcionalidade, tire o item daqui. São 415 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 797 sem cobertura. «Vale incluir» traz o que outros programas acrescentam à mesma função.
 
 O que já existe está descrito em: [Sequência e acabamento](index.html#sequencia-edicao) · [Prévia, QC e percepção](index.html#api-revisao-sequencia) · [Escuta A/B de redução de ruído](index.html#api-recuperacao-audio-sequencia) · [Tratamento de voz](index.html#tratamento-voz-sequencia) · [Legenda por palavra](index.html#legenda-por-palavra) · [Motor de animação](index.html#motor-animacao) · [Estúdio de pixel art](index.html#estudio-pixel) · [Cenário 3D](index.html#cenario-3d) · [Anúncios verticais](index.html#composicoes-verticais) · [Produção narrativa](index.html#producao-narrativa) · [Biblioteca](index.html#biblioteca)
 
@@ -247,7 +247,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Cut on Action:** corte realizado durante um movimento.  
   **Caso de uso:** Trocar de câmera durante um gesto para disfarçar a mudança de tomada.
 - **Beat Cutting:** sincronização dos cortes com batidas musicais.  
-  **Cobertura parcial no ClipForge.** No anúncio vertical, a virada da música cai na palavra escolhida. Os cortes não se alinham às batidas.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, a virada da música cai na palavra escolhida, e a trilha gerada pode escolher o andamento para os cortes informados caírem na batida. O corte não se move para a batida de uma música pronta.  
   **Caso de uso:** Aumentar a sensação de ritmo em trailers e montagens musicais.
 - **Silence Cutting:** remoção de intervalos sem fala.  
   **Cobertura parcial no ClipForge.** A partir de um alerta de silêncio, o editor pode revisar uma proposta de encurtamento entre duas palavras indexadas, ajustar a margem nas bordas e ouvir o A/B antes de aplicar o corte.  
@@ -905,7 +905,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 # **17. Edição e manipulação de áudio**
 
 - **Audio Mixer:** controle centralizado de múltiplas fontes sonoras.  
-  **Cobertura parcial no ClipForge.** Mixagem da sequência com ganho, balanço e silêncio por faixa.  
+  **Cobertura parcial no ClipForge.** Mixagem da sequência com ganho, balanço e silêncio por faixa. No pixel art, a música tem volume, posição e sala por instrumento, escritos em código.  
   **Caso de uso:** Equilibrar todas as fontes sonoras e conferir seus níveis em um único local.
 - **Mono Conversion:** conversão para áudio mono.  
   **Caso de uso:** Centralizar uma fala ou preparar uma faixa compatível com saída mono.
@@ -915,7 +915,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** Cada trecho tem entrada e saída suaves, sem estalo. Os dois sons ainda não se cruzam sozinhos.  
   **Caso de uso:** Unir trechos sonoros evitando estalos e mudanças perceptíveis.
 - **Audio Automation:** registro e reprodução de alterações de parâmetros ao longo do tempo.  
-  **Cobertura parcial no ClipForge.** A automação da sequência cobre ganho e balanço.  
+  **Cobertura parcial no ClipForge.** A automação da sequência cobre ganho e balanço. Dentro da música criada, os ajustes são automáticos, sem curva para desenhar.  
   **Caso de uso:** Registrar ajustes de mixagem que devem variar ao longo da cena.
 - **Peak Normalization:** normalização baseada nos picos.  
   **Caso de uso:** Ajustar o pico máximo de um clipe sem necessariamente uniformizar o volume percebido.
@@ -964,9 +964,10 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** Corte de graves do tratamento de voz: 24 dB por oitava, de 60 a 150 Hz, só na voz da sequência.  
   **Caso de uso:** Remover ruídos graves de manuseio de microfone ou vibrações.
 - **Low-pass Filter:** remoção de frequências acima de determinado limite.  
-  **Cobertura parcial no ClipForge.** O estúdio de pixel art abafa a voz conforme a distância. A Edição não tem o controle.  
+  **Cobertura parcial no ClipForge.** O estúdio de pixel art abafa a voz conforme a distância. A Edição não tem o controle. Um trecho da música do pixel art também pode soar como celular.  
   **Caso de uso:** Atenuar chiados agudos ou simular uma fonte abafada.
 - **Band-pass Filter:** preservação de uma faixa específica.  
+  **Cobertura parcial no ClipForge.** No pixel art, um trecho da música ou alguns efeitos podem soar como celular ou alto-falante pequeno. A faixa é fixa.  
   **Caso de uso:** Simular som de telefone ou isolar uma região sonora útil.
 - **Notch Filter:** remoção de uma faixa estreita de frequência.  
   **Caso de uso:** Eliminar um zumbido localizado em frequência específica.
@@ -1023,11 +1024,12 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Instrument Isolation:** isolamento de instrumentos.  
   **Caso de uso:** Isolar um instrumento para análise, edição ou remix autorizado.
 - **Reverb:** simulação de reverberação.  
-  **Cobertura parcial no ClipForge.** O estúdio de pixel art põe a voz e os efeitos dentro de um lugar com eco. A Edição não tem.  
+  **Cobertura parcial no ClipForge.** O estúdio de pixel art põe a voz e os efeitos dentro de um lugar com eco. A Edição não tem. Cada instrumento da música do pixel art tem o seu lugar na sala, e a trilha do anúncio usa um eco pronto.  
   **Caso de uso:** Simular um espaço acústico e integrar sons gravados separadamente.
 - **Delay:** repetição temporal do áudio.  
   **Caso de uso:** Criar repetições rítmicas ou sensação de profundidade.
 - **Echo:** geração de ecos.  
+  **Cobertura parcial no ClipForge.** Só no chip do pixel art e no arpejo da trilha do anúncio.  
   **Caso de uso:** Simular reflexões sonoras distintas, como uma voz em uma caverna.
 - **Chorus:** simulação de múltiplas fontes sonoras.  
   **Caso de uso:** Dar sensação de múltiplas vozes ou maior espessura a um instrumento.
@@ -1038,14 +1040,17 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Distortion:** distorção do sinal.  
   **Caso de uso:** Criar sons agressivos, saturados ou deliberadamente degradados.
 - **Saturation:** simulação de saturação harmônica.  
+  **Cobertura parcial no ClipForge.** Só na guitarra surf do pixel art e no bumbo do anúncio, sem controle livre.  
   **Caso de uso:** Acrescentar calor ou presença harmônica a uma gravação.
 - **Stereo Widening:** ampliação da sensação espacial estéreo.  
   **Caso de uso:** Ampliar a sensação de largura do campo estéreo, verificando compatibilidade mono.
 - **Spatial Audio:** posicionamento de fontes em espaço sonoro.  
+  **Cobertura parcial no ClipForge.** No pixel art, voz e instrumentos têm lado e distância em estéreo. Não há som em volta.  
   **Caso de uso:** Posicionar sons de forma imersiva em relação ao espectador.
 - **Surround Sound:** mixagem multicanal.  
   **Caso de uso:** Produzir uma mixagem destinada a cinema ou reprodução multicanal.
 - **Voice Changer:** modificação das características de uma voz.&#x20;  
+  **Cobertura parcial no ClipForge.** No pixel art, a voz pode ganhar um toque de robô, com força escolhida.  
   **Caso de uso:** Criar vozes de personagens ou aplicar uma estilização vocal.
 
   [image](https://www.google.com/s2/favicons?domain=https://www.blackmagicdesign.com\&sz=32)
@@ -1060,9 +1065,10 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** O programa mede o andamento e a virada da música. Não mostra cada batida.  
   **Caso de uso:** Localizar batidas para posicionar cortes ou mudanças visuais no ritmo da música.
 - **BPM Detection:** identificação do andamento musical.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Andamento medido em cada faixa do catálogo.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Andamento medido em cada faixa do catálogo. No pixel art, o andamento da música composta já sai da partitura.  
   **Caso de uso:** Selecionar faixas com andamento adequado ou ajustar a montagem ao tempo musical.
 - **Beat Markers:** geração de marcadores nas batidas.  
+  **Cobertura parcial no ClipForge.** A música composta no pixel art grava o pulso de cada trecho num arquivo. A Edição não o lê.  
   **Caso de uso:** Marcar posições precisas na timeline para sincronizar movimentos e cortes.
 - **Downbeat Detection:** identificação do início dos compassos.  
   **Caso de uso:** Sincronizar mudanças estruturais com o início dos compassos musicais.
@@ -1087,7 +1093,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Audio Fingerprinting:** identificação de gravações por características acústicas.  
   **Caso de uso:** Reconhecer uma gravação já conhecida ou localizar duplicatas acústicas.
 - **Automatic Beat Sync:** sincronização de elementos visuais com batidas.  
-  **Cobertura parcial no ClipForge.** No anúncio vertical, a virada da música cai na palavra escolhida. Cortes e transições não acompanham as batidas.  
+  **Cobertura parcial no ClipForge.** A música gerada se ajusta ao vídeo: no anúncio, aos cortes informados; no pixel art, aos planos e às falas. Cortes e transições não se movem para seguir uma música pronta.  
   **Caso de uso:** Sincronizar cortes e transições com uma música sem alinhar cada evento manualmente.
 - **Audio-reactive Animation:** animações controladas por propriedades do áudio.  
   **Vale incluir:** o volume ou uma faixa do som movendo qualquer coisa da cena 3D (Blender 5.2, a versão instalada).  
@@ -1095,7 +1101,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Audio-driven Keyframes:** geração de keyframes a partir de sinais sonoros.  
   **Caso de uso:** Converter a amplitude do áudio em controle de escala, opacidade ou outros parâmetros.
 - **Music Remix:** adaptação da duração de uma música preservando sua estrutura.  
-  **Cobertura parcial no ClipForge.** Uma música gerada pelo próprio programa pode ser refeita em outra duração. Músicas prontas não.  
+  **Cobertura parcial no ClipForge.** Uma música gerada pelo próprio programa pode ser refeita em outra duração. Músicas prontas não. Vale no anúncio e no pixel art.  
   **Caso de uso:** Encurtar ou prolongar uma trilha musical mantendo uma estrutura musical coerente.
 - **Music Loop Detection:** identificação de regiões adequadas para repetição.  
   **Caso de uso:** Encontrar pontos adequados para repetir uma música sem transição evidente.
@@ -1104,7 +1110,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Spectrogram:** representação temporal das frequências.  
   **Caso de uso:** Localizar ruídos específicos observando quando e em quais frequências aparecem.
 - **Peak Meter:** monitoramento dos picos de áudio.  
-  **Cobertura parcial no ClipForge.** QC informa o pico de amostra da mixagem em dBFS.  
+  **Cobertura parcial no ClipForge.** QC informa o pico de amostra da mixagem em dBFS. O ajuste de volume da Edição e o comando de som do pixel art também medem o pico real.  
   **Caso de uso:** Conferir se os sinais estão próximos do limite de amplitude.
 - **Phase Meter:** análise das relações de fase entre canais.  
   **Caso de uso:** Detectar possíveis cancelamentos ou incompatibilidade entre os canais estéreo.
@@ -1374,7 +1380,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** No anúncio e no pixel art, o efeito cai no tempo da palavra ou da ação escolhida. O programa não escolhe os momentos sozinho.  
   **Caso de uso:** Inserir impactos, notificações ou efeitos nos momentos narrativos adequados.
 - **Automatic Music Selection:** seleção de músicas com base no contexto.  
-  **Cobertura parcial no ClipForge.** O catálogo guarda andamento, virada e licença de cada música. A escolha ainda é da pessoa ou do agente.  
+  **Cobertura parcial no ClipForge.** O catálogo guarda andamento, virada e licença de cada música. A escolha ainda é da pessoa ou do agente. No pixel art, a ficha traz gênero, clima, tom e cenas para que a música serve, com busca por palavra.  
   **Caso de uso:** Encontrar trilhas compatíveis com ritmo, atmosfera e restrições de uso do projeto.
 - **Automatic Color Matching:** uniformização automática das cores.  
   **Caso de uso:** Reduzir diferenças cromáticas entre tomadas antes da revisão manual.
@@ -1410,7 +1416,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** Personagens em pixel art contam a história com voz. Não há apresentador realista.  
   **Caso de uso:** Produzir apresentações com personagens virtuais sem uma filmagem convencional.
 - **Generative Music:** geração de música.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Trilha criada por código, na duração do vídeo.  
+  **Cobertura parcial no ClipForge.** Existe no anúncio vertical e no pixel art, fora da Edição. No anúncio, a pessoa escolhe clima, tom e acordes. No pixel art, alguém escreve as notas, e o programa toca com instrumentos calculados. Não há tela para compor. O detalhe está na seção 32.  
   **Caso de uso:** Gerar trilhas adequadas à duração e atmosfera de uma montagem, verificando os direitos de uso.
 - **OCR:** extração de textos presentes nos quadros.  
   **Caso de uso:** Encontrar informações, legendas embutidas ou elementos textuais presentes no vídeo.
@@ -1811,7 +1817,7 @@ nenhum foi testado. «(não confirmado)» marca o que veio só de busca ou de te
   **Onde existe:** Motion Canvas, Canvas Commons; PowerPoint (marca dentro do áudio ou do vídeo).  
   **Caso de uso:** A narração foi regravada mais devagar, e basta arrastar os marcos para o gráfico voltar ao tempo certo.
 - **Aviso preso a um quadro (Events):** um quadro da animação carrega um som ou uma informação, que vai junto quando a velocidade muda.  
-  **Cobertura parcial no ClipForge.** No pixel art, cada som fica preso a um plano ou a uma fala. Ele não acompanha um quadro da ação, como o pé no chão.  
+  **Cobertura parcial no ClipForge.** No pixel art, cada som fica preso a um plano ou a uma fala. Ele não acompanha um quadro da ação, como o pé no chão. O som também pode repetir no pulso da música.  
   **Onde existe:** Spine (menos na edição Essential), Live2D, Pixelorama (só a informação).  
   **Caso de uso:** O som do passo toca quando o pé encosta no chão, na caminhada lenta e na corrida.
 
@@ -2543,3 +2549,1868 @@ A linha «Dá para fazer por código no Blender» é uma **avaliação sem teste
   **Onde existe:** Houdini 22.  
   **Dá para fazer por código no Blender:** em parte. Há corpos rígidos e juntas, mas o boneco precisa ser montado por script.  
   **Caso de uso:** Num vídeo de humor, uma rajada arremessa o boneco.
+
+# **32. Criação de música e som**
+
+O que os programas feitos para criar música, efeitos e som de jogo oferecem e que falta aqui, ou existe em parte. As seções 17 a 19 cuidam de editar, tratar e medir som; esta cuida de criar. Pesquisa de 26/12/2026, pelas páginas e manuais dos programas; nenhum foi testado. «(não confirmado)» marca o que veio só de busca ou de terceiros.
+
+**O que já existe.** O estúdio de pixel art toca partituras escritas em código, com 43 instrumentos calculados, e tem 56 efeitos prontos. O anúncio vertical cria trilha eletrônica por clima, tom e acordes. A Edição não cria: importa a música e a mistura. Ninguém avaliou de ouvido todos esses sons.
+
+**Peso** é uma sugestão para quem quer fazer trilha e efeitos completos: essencial, útil ou raro. A linha «Dá para fazer por código» só aparece quando a resposta não é um simples sim. É **avaliação sem teste**, para um programa local em Python e FFmpeg.
+
+**No jogo, quem toca é a engine.** Nas funções de jogo, o papel do ClipForge é gerar os arquivos e as regras e deixar ouvir um ensaio.
+
+**Decisões que são do usuário:** usar gravações de instrumentos, que o estúdio hoje não usa; baixar qualquer modelo de inteligência artificial; e ter som em tempo real, que é outro tipo de sistema. Serviços pela internet aparecem só como exemplo de onde a função existe, porque o ClipForge roda no computador da pessoa.
+
+## Escrever as notas
+
+- **Grade de notas (Piano Roll):** a pessoa desenha a música em uma grade, em que a altura é o som mais agudo ou mais grave e a largura é o tempo que ele dura.  
+  **Onde existe:** Ableton Live, FL Studio, Bitwig, Reaper, Reason, LMMS, GarageBand, FamiStudio.  
+  **Dá para fazer por código:** em parte, porque guardar e mudar notas é fácil, mas a grade para arrastar exige uma tela própria.  
+  **Peso:** essencial.  
+  **Caso de uso:** Corrigir a terceira nota do tema do vilão, que soou alegre demais, sem refazer o resto.
+- **Escrever a música como texto (Mini-notation / TinyNotation):** uma linha curta de texto descreve notas, pausas, repetições e acordes.  
+  **Cobertura parcial no ClipForge.** No pixel art, a melodia já se escreve numa linha de texto, com acento, nota curta e pausa. É um arquivo Python, e cada linha serve a um instrumento.  
+  **Onde existe:** Strudel, TidalCycles, music21, Renoise.  
+  **Peso:** essencial.  
+  **Caso de uso:** Pedir «quatro notas, a última longa» e receber a vinheta sem abrir uma tela de música.
+- **Escrever nota por nota, com a música parada (Step Input / Step Recording):** a pessoa toca uma tecla de cada vez e o programa avança sozinho para o próximo ponto.  
+  **Onde existe:** Ableton Live, Reaper, LMMS, Cubase.  
+  **Peso:** útil.  
+  **Caso de uso:** Quem não toca piano escreve uma fuga rápida para o chefe, uma nota por vez.
+- **Tocar com o teclado do computador ou um teclado musical (MIDI Input):** as teclas viram notas gravadas, com a força de cada toque quando o aparelho mede isso.  
+  **Onde existe:** Ableton Live, Reaper, MuseScore, Renoise, FamiStudio, Furnace.  
+  **Dá para fazer por código:** em parte, porque exige biblioteca de MIDI e resposta rápida do som.  
+  **Peso:** útil.  
+  **Caso de uso:** O amigo que toca piano cria a música da casa improvisando, e ela fica editável.
+- **Cortar, juntar e completar notas (Split / Chop / Join / Legato):** uma nota longa vira várias curtas, várias viram uma, ou cada nota se estica até encostar na próxima.  
+  **Onde existe:** Ableton Live, FL Studio, Reason.  
+  **Peso:** essencial.  
+  **Caso de uso:** Transformar um acorde parado em batidas curtas para dar pressa a uma contagem regressiva.
+- **Achar notas por regra (Find and Select / Logical Edit):** o programa seleciona de uma vez todas as notas fracas, curtas, fora da escala ou de certa altura.  
+  **Onde existe:** Ableton Live, FL Studio, Reason.  
+  **Peso:** útil.  
+  **Caso de uso:** Baixar só os pratos que estão cansando no combate, sem tocar no bumbo.
+- **Calar uma nota sem apagar (Deactivate / Mute Note):** a nota continua escrita, mas não toca até ser ligada de novo.  
+  **Onde existe:** Ableton Live, FL Studio, Reason.  
+  **Peso:** útil.  
+  **Caso de uso:** Testar a vinheta sem a nota final e trazê-la de volta se fizer falta.
+- **Ver outra parte ao fundo (Ghost Notes / Layered Editing):** as notas de outro instrumento aparecem apagadas atrás das que a pessoa está escrevendo.  
+  **Onde existe:** FL Studio, Bitwig, LMMS.  
+  **Dá para fazer por código:** em parte, porque depende da tela da grade de notas.  
+  **Peso:** útil.  
+  **Caso de uso:** Escrever o baixo da vila vendo a melodia da flauta, para os dois não brigarem.
+- **Editar vários trechos juntos (Multi-clip Editing):** notas de vários trechos ou instrumentos ficam na mesma tela e mudam de uma vez.  
+  **Onde existe:** Ableton Live, Bitwig.  
+  **Peso:** útil.  
+  **Caso de uso:** Subir meio tom no piano, no baixo e nas cordas da abertura com um só gesto.
+- **Força de cada nota (Velocity):** cada nota guarda se foi tocada fraca ou forte, e dá para desenhar, limitar ou criar uma subida.  
+  **Cobertura parcial no ClipForge.** Cada nota do pixel art já tem um número de força. Falta desenhar uma subida ou mudar a força de várias de uma vez.  
+  **Onde existe:** Ableton Live, FL Studio, Reason, Logic Pro.  
+  **Peso:** essencial.  
+  **Caso de uso:** Fazer o piano começar quase sussurrado e crescer até o nome do produto aparecer.
+- **Subir, descer e inverter a melodia (Transpose / Invert / Reverse):** as notas mudam de altura juntas, viram de cabeça para baixo ou tocam de trás para a frente.  
+  **Onde existe:** Ableton Live, FL Studio, Renoise, Reason, Strudel.  
+  **Peso:** essencial.  
+  **Caso de uso:** O tema do herói tocado ao contrário vira a música do sonho em que ele se perde.
+- **Esticar ou apertar um trecho de notas (Note Stretch / Scale Tempo):** um grupo de notas passa a durar o dobro, a metade ou o tempo exato pedido.  
+  **Onde existe:** Ableton Live, Reason, Renoise, Cubase.  
+  **Peso:** essencial.  
+  **Caso de uso:** A frase musical sobrou dois segundos depois do corte e precisa terminar junto com ele.
+- **Mudar muitos valores de uma vez (MIDI Transform / Advanced Edit):** soma, multiplica, limita ou cria uma passagem gradual em notas, força e controles.  
+  **Onde existe:** Logic Pro, Renoise, FL Studio, Cubase.  
+  **Peso:** útil.  
+  **Caso de uso:** Deixar toda a trilha da fase noturna mais fraca e curta com uma regra só.
+- **Embaralhar o que já existe (Recombine / Alter Notes):** altura, ritmo ou força trocam de lugar entre as notas, sem criar material estranho à música.  
+  **Onde existe:** Ableton Live, Reason, TidalCycles.  
+  **Peso:** útil.  
+  **Caso de uso:** Criar três versões aparentadas da mesma vinheta para três episódios.
+- **Enfeites de nota (Ornament / Flam / Grace Notes):** notas rapidíssimas entram antes da principal, como faz um baterista ou flautista.  
+  **Onde existe:** Ableton Live, FL Studio, MuseScore.  
+  **Peso:** útil.  
+  **Caso de uso:** A flauta da taverna ganha enfeites e soa como música de festa antiga.
+- **Encher o espaço entre duas notas (Connect):** o programa cria notas de passagem para ligar uma nota à outra.  
+  **Onde existe:** Ableton Live.  
+  **Peso:** raro.  
+  **Caso de uso:** Um tema de quatro notas vira uma linha corrida para a cena de perseguição.
+- **Tocar o acorde como violão (Strum):** as notas do acorde entram uma depois da outra, para cima ou para baixo.  
+  **Cobertura parcial no ClipForge.** O pixel art já atrasa as cordas de um acorde, nos dois sentidos, em cordas dedilhadas, piano, vibrafone e celesta. Falta na trilha do anúncio.  
+  **Onde existe:** Ableton Live, FL Studio, Bitwig, Cubase, LMMS.  
+  **Peso:** útil.  
+  **Caso de uso:** O bardo da taverna toca acordes que parecem dedilhados, e não apertados de uma vez.
+- **Jeito de tocar a nota (Articulation):** notas ligadas, soltas ou bem curtas, mudando a duração de cada uma.  
+  **Cobertura parcial no ClipForge.** No pixel art, a nota pode ser ligada, curta, com palheta ou beliscada, conforme o instrumento. Falta uma lista única de jeitos de tocar que valha para todos.  
+  **Onde existe:** Ableton Live, FL Studio, MuseScore.  
+  **Peso:** útil.  
+  **Caso de uso:** A mesma melodia curtinha para o trecho cômico e ligada para o emocional.
+- **Trocar o jeito do instrumento na escrita (Expression Maps / Sound Variations):** a pessoa escreve «arco» ou «beliscado», e o instrumento troca para a gravação certa.  
+  **Onde existe:** Cubase, Dorico.  
+  **Dá para fazer por código:** em parte, porque exige um instrumento com gravações de cada jeito.  
+  **Peso:** útil.  
+  **Caso de uso:** As cordas passam de arco longo a notas beliscadas quando o jogador entra escondido.
+
+## Ritmo e jeito de tocar
+
+- **Pôr as notas no tempo (Quantize):** notas tortas vão para o ponto certo da batida, por inteiro ou só um pouco.  
+  **Cobertura parcial no ClipForge.** As notas já nascem no ponto certo. Falta acertar algo tocado ou importado.  
+  **Onde existe:** Ableton Live, FL Studio, Reaper, Reason, Bitwig, Renoise.  
+  **Peso:** essencial.  
+  **Caso de uso:** Acertar uma palminha gravada fora do tempo sem deixá-la robótica.
+- **Pôr o áudio no tempo (Audio Quantize):** o mesmo acerto, feito em uma gravação de verdade, esticando pedaços dela.  
+  **Onde existe:** Ableton Live, Reason.  
+  **Dá para fazer por código:** em parte, porque achar os ataques é viável, mas esticar sem defeito depende de um bom algoritmo.  
+  **Peso:** útil.  
+  **Caso de uso:** Acertar o violão que um amigo gravou no celular com a batida da abertura.
+- **Balanço (Swing / Shuffle):** uma nota sim, uma não atrasa um pouco, e o ritmo reto ganha gingado.  
+  **Cobertura parcial no ClipForge.** No pixel art, cada trecho tem um suingue, de reto a tercina. Falta mudar no meio do trecho e usar na trilha do anúncio.  
+  **Onde existe:** FL Studio, Bitwig, Reason, MuseScore, Strudel.  
+  **Peso:** essencial.  
+  **Caso de uso:** Dar clima descontraído de jazz a um vídeo de cozinha.
+- **Copiar o jeito de tocar de outra música (Groove Template / Extract Groove):** o programa mede o tempo e a força de um trecho e aplica esse jeito em outro.  
+  **Cobertura parcial no ClipForge.** A música do pixel art já sai com pequenos erros de tempo e força, em quantidade fixa. Falta escolher a quantidade ou copiar o jeito de outra gravação.  
+  **Onde existe:** Ableton Live, Reason, FL Studio.  
+  **Dá para fazer por código:** em parte, porque notas são fáceis; tirar o jeito de uma gravação depende de achar bem cada ataque.  
+  **Peso:** útil.  
+  **Caso de uso:** Fazer o tambor criado no computador andar igual ao batuque gravado pela equipe.
+- **Acento que se repete (Accent):** algumas batidas ficam um pouco mais fortes em intervalos regulares.  
+  **Cobertura parcial no ClipForge.** No pixel art, a primeira nota de cada quatro sai mais forte, sempre com o mesmo peso.  
+  **Onde existe:** Bitwig, Ableton Live.  
+  **Peso:** útil.  
+  **Caso de uso:** Marcar o primeiro tempo de cada compasso para os cortes caírem sobre ele.
+- **Bateria por quadradinhos (Step Sequencer):** o tempo é dividido em casas, e a pessoa acende as que devem soar.  
+  **Cobertura parcial no ClipForge.** No pixel art, a batida já se escreve como um desenho de letras e pontos. No anúncio, os padrões são fixos por clima. Falta a tela de casas.  
+  **Onde existe:** FL Studio, Logic Pro, Reason, Cubase, BandLab.  
+  **Peso:** essencial.  
+  **Caso de uso:** Criar em um minuto a batida de um vídeo curto.
+- **Gerador de ritmo (Rhythm Generator / Beat Map):** cria uma batida a partir de densidade, acentos e divisão do tempo.  
+  **Onde existe:** Ableton Live, Reason.  
+  **Peso:** essencial.  
+  **Caso de uso:** Criar batidas parecidas, mas não iguais, para cinco salas do mesmo castelo.
+- **Batidas espalhadas por igual (Euclidean Rhythm):** a pessoa diz quantas batidas cabem em quantos espaços, e elas se distribuem da forma mais regular.  
+  **Onde existe:** Ableton Live, Strudel, TidalCycles.  
+  **Peso:** útil.  
+  **Caso de uso:** Três batidas em oito espaços dão o passo da caravana no deserto.
+- **Chance de cada nota tocar (Note Probability / Chance):** uma nota pode tocar sempre, às vezes ou quase nunca a cada volta.  
+  **Onde existe:** Ableton Live, Bitwig, Renoise, Strudel, TidalCycles.  
+  **Peso:** essencial.  
+  **Caso de uso:** A música da floresta toca por meia hora sem repetir exatamente a mesma volta.
+- **Nota que só toca em certas voltas (Recurrence / Conditional Trig):** a nota aparece só na primeira volta, na quarta, ou quando outra não tocou.  
+  **Onde existe:** Bitwig, Strudel.  
+  **Peso:** útil.  
+  **Caso de uso:** O sino entra só na última das quatro voltas, avisando que o bloco vai mudar.
+- **Grupo em que só uma nota é sorteada (Play One / Random Choice):** entre várias opções escritas, o programa escolhe uma por vez.  
+  **Onde existe:** Ableton Live, Strudel, TidalCycles.  
+  **Peso:** útil.  
+  **Caso de uso:** O pássaro da mata responde com um de quatro cantos.
+- **Sorteio que dá para repetir (Random Seed):** o acaso tem um número; com o mesmo número, a música sai idêntica.  
+  **Cobertura parcial no ClipForge.** A mesma entrada dá sempre o mesmo som. No anúncio, a pessoa escolhe a semente; no comando do pixel art, ainda não.  
+  **Onde existe:** Sonic Pi, Bitwig, FL Studio, Strudel.  
+  **Peso:** essencial.  
+  **Caso de uso:** Refazer meses depois a trilha de um episódio, agora com 10 segundos a mais.
+- **Acaso suave (Perlin Noise / Smooth Random):** o valor muda sozinho, sem pulos, como o vento.  
+  **Onde existe:** TidalCycles, Strudel.  
+  **Peso:** útil.  
+  **Caso de uso:** O som do vento cresce e diminui sem um padrão que se perceba.
+- **Nota que se repete sozinha (Note Repeat / Ratchet / Bouncing):** uma nota vira várias, iguais, aceleradas ou como uma bola quicando.  
+  **Cobertura parcial no ClipForge.** A lista de efeitos do pixel art já repete e acelera um som. Notas de música, não.  
+  **Onde existe:** Bitwig, Renoise, TidalCycles.  
+  **Peso:** útil.  
+  **Caso de uso:** O tambor acelera até o corte que revela o resultado.
+- **Mudança só de vez em quando (Every / Sometimes):** uma regra, como «toque ao contrário», vale a cada tantas voltas ou às vezes.  
+  **Onde existe:** TidalCycles, Strudel.  
+  **Peso:** útil.  
+  **Caso de uso:** A cada quatro voltas, a música da loja ganha uma virada diferente.
+- **Virada automática no fim do ciclo (Fills / Rhythmic Variation):** o ritmo fica mais cheio perto da troca de trecho, preenchendo os silêncios.  
+  **Onde existe:** SuperCollider, Bitwig.  
+  **Peso:** útil.  
+  **Caso de uso:** Anunciar que o próximo item da lista vai entrar.
+- **Voltas de tamanhos diferentes (Polymeter):** cada instrumento repete em um comprimento, e o encontro entre eles vai mudando.  
+  **Onde existe:** Strudel, FL Studio, Logic Pro.  
+  **Peso:** útil.  
+  **Caso de uso:** O quebra-cabeça hipnotiza, porque cinco notas giram contra um ritmo de oito.
+- **Curva que controla um valor (Signals / Pattern LFO):** uma onda desenhada sobe e desce a força, a altura ou outro ajuste das notas.  
+  **Onde existe:** Strudel, Ableton Live, FL Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** O fundo «respira» devagar embaixo da narração.
+
+## Escalas e acordes
+
+- **Só notas que combinam (Scale / Snap to Scale):** a pessoa escolhe um clima ou escala, e o programa destaca ou corrige as notas que não pertencem a ela.  
+  **Cobertura parcial no ClipForge.** A trilha do anúncio aceita quatro escalas por nome ou uma lista própria. O pixel art não confere escala.  
+  **Onde existe:** Ableton Live, FL Studio, Cubase, Bitwig, Reason, Strudel.  
+  **Peso:** essencial.  
+  **Caso de uso:** Alguém sem estudo musical escreve uma melodia alegre sem nota errada.
+- **Subir por degraus da escala (Diatonic Transpose):** a melodia muda de altura e continua dentro do tom, em vez de só deslizar.  
+  **Onde existe:** Ableton Live, Cubase, Strudel.  
+  **Peso:** útil.  
+  **Caso de uso:** Criar a segunda voz do hino da vila a partir da primeira.
+- **Acordes prontos (Chord Stamp / Chord Tool):** um clique põe o acorde inteiro, ou uma nota só vira um acorde.  
+  **Cobertura parcial no ClipForge.** No anúncio, o acorde sai pelo grau da escala, um por compasso. No pixel art, é escrito nota por nota. Nenhum dos dois entende «Am7».  
+  **Onde existe:** FL Studio, Ableton Live, Reason, Bitwig.  
+  **Peso:** essencial.  
+  **Caso de uso:** Montar a base de uma abertura em poucos cliques, sem saber formar acordes.
+- **Botões de acorde (Chord Pads):** cada botão guarda um acorde; a pessoa toca vários até achar a ordem que gosta.  
+  **Onde existe:** Cubase.  
+  **Dá para fazer por código:** em parte, porque os acordes são simples, mas tocar na hora pede uma tela com som imediato.  
+  **Peso:** útil.  
+  **Caso de uso:** Experimentar ao vivo a sequência da tela de título, tocando seis botões.
+- **Linha de acordes que manda em todos (Chord Track):** os acordes ficam em uma faixa própria, e os instrumentos se ajustam quando ela muda.  
+  **Cobertura parcial no ClipForge.** No anúncio, baixo, fundo e arpejo seguem os acordes informados. No pixel art, cada parte é escrita à mão.  
+  **Onde existe:** Fender Studio Pro, Logic Pro, Cubase.  
+  **Peso:** essencial.  
+  **Caso de uso:** O tema feliz da vila vira triste depois do incêndio trocando só a linha de acordes.
+- **Descobrir os acordes de uma música (Chord Detection / Chord ID):** o programa ouve um áudio ou lê as notas e escreve quais acordes estão ali.  
+  **Onde existe:** Fender Studio Pro, Logic Pro.  
+  **Dá para fazer por código:** em parte, porque com notas escritas é viável, mas em áudio misturado o acerto varia.  
+  **Peso:** útil.  
+  **Caso de uso:** Descobrir os acordes de uma trilha licenciada para compor uma vinheta que combine com ela.
+- **Descobrir o tom (Key Detection):** diz em que tom a música está e com quanta certeza.  
+  **Cobertura parcial no ClipForge.** O pixel art descobre o tom da música que ele mesmo compôs, pela partitura. De um áudio pronto, não.  
+  **Onde existe:** music21, Fender Studio Pro, FL Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** Escolher a segunda música do vídeo para a troca entre elas não soar estranha.
+- **Sugerir o próximo acorde (Chord Assistant):** o programa mostra opções que combinam com o que já foi escrito, das óbvias às ousadas.  
+  **Onde existe:** Cubase, Fender Studio Pro, FL Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** Sair do ciclo de sempre e achar uma virada inquietante para o corredor escuro.
+- **Criar a sequência de acordes inteira (Chord Progression Generator):** a pessoa escolhe tom e quão comum ou ousada quer a harmonia, e recebe quatro ou mais acordes.  
+  **Onde existe:** FL Studio, Logic Pro.  
+  **Peso:** essencial.  
+  **Caso de uso:** Gerar cinco bases diferentes para o episódio e escolher a melhor de ouvido.
+- **Acordes que combinam com a melodia (Harmonize / Analyze):** a melodia já existe, e o programa procura os acordes que cabem embaixo dela.  
+  **Onde existe:** FL Studio, Bitwig.  
+  **Peso:** útil.  
+  **Caso de uso:** A melodia assobiada no celular ganha acompanhamento.
+- **Passagem suave entre acordes (Voicing / Adaptive Voicing):** as notas de um acorde andam o mínimo possível até o próximo, como faz um pianista.  
+  **Onde existe:** Cubase, Strudel, FL Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** O fundo de cordas de um documentário muda de acorde sem dar saltos.
+- **Aviso de choque entre vozes (Voice-leading Check):** confere se duas melodias andam coladas ou se cruzam de um jeito que a tradição evita.  
+  **Onde existe:** music21.  
+  **Peso:** raro.  
+  **Caso de uso:** Revisar o coral da catedral antes de gerar o som final.
+- **Outras afinações (Microtuning / Tuning Systems):** a música usa notas que ficam entre as teclas do piano, como em várias culturas.  
+  **Onde existe:** Ableton Live, Bitwig, LMMS.  
+  **Peso:** útil.  
+  **Caso de uso:** O povo antigo do jogo tem uma música que soa afinada, mas de outro mundo.
+- **Ler e escrever acordes por graus (Roman Numerals / Nashville):** o acorde é escrito pela função que tem no tom, e a mesma sequência serve em qualquer tom.  
+  **Cobertura parcial no ClipForge.** A trilha do anúncio aceita acordes por grau. O pixel art, não.  
+  **Onde existe:** FL Studio, Logic Pro, music21, Cubase.  
+  **Peso:** útil.  
+  **Caso de uso:** Guardar «a sequência da esperança» e usá-la em vídeos de tons diferentes.
+
+## Criar ideias e variar um tema
+
+- **Gerador de melodia (Riff Machine / Seed / Shape):** o programa inventa uma melodia dentro dos limites que a pessoa escolheu.  
+  **Onde existe:** FL Studio, Ableton Live, Waveform.  
+  **Peso:** essencial.  
+  **Caso de uso:** Pedir dez ideias de vinheta e guardar as duas que ficam na cabeça.
+- **Acorde que vira melodia rápida (Arpeggiator):** as notas do acorde tocam uma por vez, subindo, descendo ou em ordem sorteada.  
+  **Cobertura parcial no ClipForge.** Há acorde aberto e troca rápida de notas do chip no pixel art, e um arpejo pronto por clima no anúncio. Falta escolher sentido, oitavas e ritmo sobre qualquer acorde.  
+  **Onde existe:** Ableton Live, FL Studio, Bitwig, Reason, Strudel.  
+  **Peso:** essencial.  
+  **Caso de uso:** Três notas viram o brilho corrido da fase de cristal.
+- **Criar uma variação do que já existe (Pattern Mutator):** o programa muda um pouco altura, tempo e força, mantendo a ideia reconhecível.  
+  **Cobertura parcial no ClipForge.** No anúncio, a mesma faixa sai com outra semente, outro tom ou outra duração. No pixel art, a variação é escrita à mão.  
+  **Onde existe:** Reason.  
+  **Peso:** essencial.  
+  **Caso de uso:** O tema do herói aparece em sete regiões com pequenas diferenças.
+- **Frases que sabem quem vem depois (Phrase Network / Markov):** cada trecho tem uma lista do que pode segui-lo, e a ordem é sorteada sem quebrar a música.  
+  **Onde existe:** SuperCollider, TidalCycles.  
+  **Peso:** útil.  
+  **Caso de uso:** Montar uma exploração longa com oito frases que nunca se ligam mal.
+- **Músicos virtuais (Session Players / Drummer):** baterista, baixista e tecladista criam a parte deles seguindo os acordes e o estilo pedido.  
+  **Cobertura parcial no ClipForge.** O anúncio monta sozinho bateria, baixo e acompanhamento, em três climas com arranjo parecido. Não há músicos de outros estilos.  
+  **Onde existe:** Logic Pro, GarageBand.  
+  **Dá para fazer por código:** em parte, porque dá para criar padrões por estilo, mas soar como músico real exige muita referência.  
+  **Peso:** útil.  
+  **Caso de uso:** Quem só escreveu os acordes recebe uma banda completa para a abertura.
+- **Ideias prontas para começar (SongStarter / Loop Starter):** o programa entrega um ponto de partida musical para a pessoa modificar.  
+  **Cobertura parcial no ClipForge.** O anúncio tem três climas prontos e aceita um próprio, em arquivo. O pixel art começa de uma partitura vazia ou de uma das duas músicas do acervo.  
+  **Onde existe:** BandLab, FL Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** Sair da folha em branco com três ideias para a abertura.
+- **Continuar a frase (Continue):** dado um começo, o programa escreve os próximos compassos, até 32.  
+  **Onde existe:** Magenta Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** Quatro notas aprovadas viram a melodia inteira da introdução.
+- **Misturar duas ideias (Interpolate):** o programa cria até 16 passos entre dois ritmos ou duas melodias.  
+  **Onde existe:** Magenta Studio.  
+  **Dá para fazer por código:** em parte, por regras fica mais simples.  
+  **Peso:** útil.  
+  **Caso de uso:** O tema do herói vira aos poucos o tema do vilão.
+- **Mudar o estilo e manter a música (Cover / Remix):** a melodia e a estrutura ficam, e mudam instrumentos e estilo, com um controle de fidelidade.  
+  **Onde existe:** ACE-Step 1.5.  
+  **Peso:** essencial.  
+  **Caso de uso:** O tema da vila vira versão de caixinha de música para a lembrança.
+- **Refazer só um pedaço (Repaint / Inpainting):** escolhe-se do segundo 20 ao 35, e só isso muda.  
+  **Onde existe:** Locais: ACE-Step 1.5 (3 a 90 segundos), Stable Audio 3; internet: ElevenLabs.  
+  **Peso:** essencial.  
+  **Caso de uso:** O solo não agradou, e o resto da faixa aprovada fica igual.
+- **Mudar uma nota sem refazer a música (Incremental Render):** só o pedaço mudado é calculado de novo, e o resto fica como estava.  
+  **Cobertura parcial no ClipForge.** Hoje a música inteira é calculada de novo a cada mudança. Um tema de 20 segundos levou de 10 a 14 segundos.  
+  **Peso:** essencial.  
+  **Caso de uso:** Ajustar a última nota do tema da vila e ouvir o resultado em um instante.
+- **Esticar a música além do fim (Extend / Continuation):** o programa ouve o final e escreve mais.  
+  **Cobertura parcial no ClipForge.** A música feita no programa pode ser refeita em outra duração. Ela é recalculada inteira, e música pronta não se estende.  
+  **Onde existe:** Locais: Stable Audio 3, MusicGen; internet: Suno e Udio (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** A cena ganhou vinte segundos, e a trilha acompanha.
+- **Juntar um instrumento novo (Lego / Add Layer):** dá-se a música, pede-se bateria, e ela vem no mesmo ritmo e harmonia.  
+  **Onde existe:** ACE-Step 1.5, só no modelo «base».  
+  **Peso:** essencial.  
+  **Caso de uso:** A camada de combate nasce por cima da faixa de exploração.
+- **Bateria tirada de outro ritmo (Drumify):** o ritmo de qualquer parte vira uma levada.  
+  **Onde existe:** Magenta Studio.  
+  **Peso:** raro.  
+  **Caso de uso:** A métrica da fala do narrador dá o desenho da percussão.
+- **Pedido curto que vira pedido completo (Query Rewriting):** a pessoa escreve uma frase, e o programa completa estilo, andamento e partes.  
+  **Onde existe:** ACE-Step 1.5.  
+  **Peso:** útil.  
+  **Caso de uso:** «Música de loja tranquila» vira uma ficha que a pessoa confere antes de gerar.
+
+## Montar a música
+
+- **Padrão que se repete e muda em um lugar só (Pattern / Alias / Instance):** o trecho é escrito uma vez e usado muitas; corrigir um corrige todos, ou a pessoa solta uma cópia.  
+  **Cobertura parcial no ClipForge.** No pixel art, um bloco repete, e o motor contínuo reusa um trecho pelo nome, dentro da mesma partitura.  
+  **Onde existe:** FL Studio, Renoise, FamiStudio, BeepBox.  
+  **Peso:** essencial.  
+  **Caso de uso:** Trocar uma nota do baixo e ouvir a correção em todas as voltas da fase.
+- **Lista de partes com nome (Arranger Track / Blocks / Sections):** introdução, tema, refrão e final viram blocos que se arrastam e se repetem.  
+  **Cobertura parcial no ClipForge.** A partitura do pixel art já tem blocos e trechos com nome, em código. Falta a tela para arrastar.  
+  **Onde existe:** Fender Studio Pro, Cubase, Reason, Renoise.  
+  **Peso:** essencial.  
+  **Caso de uso:** Tirar o segundo refrão para a trilha caber em 45 segundos.
+- **Mudar a força de cada bloco (Section Energy):** cada parte da música tem nível de energia e instrumentos próprios (não confirmado).  
+  **Cobertura parcial no ClipForge.** O anúncio segue sempre a mesma forma: abertura, levada, subida, virada e fecho. Não se escolhe a força de cada parte.  
+  **Onde existe:** Soundraw (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** Enquanto a pessoa fala, o bloco é leve; no fim do vídeo, é cheio.
+- **Grade de trechos para disparar (Session View / Clip Launcher):** os trechos ficam em uma grade, e a pessoa toca qualquer combinação sem sair do ritmo.  
+  **Onde existe:** Ableton Live, Bitwig, Logic Pro, FL Studio, Waveform.  
+  **Dá para fazer por código:** em parte, porque gerar as combinações é simples, mas tocar na hora pede um motor em tempo real.  
+  **Peso:** útil.  
+  **Caso de uso:** Descobrir quais camadas funcionam juntas em calma, perigo e luta.
+- **Conjunto de trechos que entram juntos (Scenes):** uma linha da grade reúne o que cada instrumento toca, e pode ter velocidade própria.  
+  **Onde existe:** Ableton Live, Bitwig.  
+  **Peso:** útil.  
+  **Caso de uso:** Guardar «exploração», «suspeita» e «ataque» como três estados da mesma música.
+- **O que toca depois, por regra ou sorte (Follow Actions):** quando um trecho acaba, vem o próximo, um sorteado ou o mesmo de novo.  
+  **Onde existe:** Ableton Live.  
+  **Peso:** útil.  
+  **Caso de uso:** Testar por uma hora como a trilha da vila se comporta sem alguém apertando botões.
+- **Gravar a improvisação como música (Session to Arrangement):** tudo o que a pessoa disparou e mexeu vira uma linha do tempo pronta para corrigir.  
+  **Onde existe:** Ableton Live.  
+  **Dá para fazer por código:** em parte, porque depende de tocar em tempo real.  
+  **Peso:** raro.  
+  **Caso de uso:** Improvisar a trilha assistindo ao corte e depois limpar os erros.
+- **Rascunho ao lado da música (Scratch Pad):** uma área separada para testar outra ordem sem estragar a versão principal.  
+  **Onde existe:** Fender Studio Pro.  
+  **Peso:** útil.  
+  **Caso de uso:** Tentar um final mais curto enquanto o original continua a salvo.
+- **Mexer no tempo de todas as faixas (Insert / Delete / Duplicate Time):** abrir, tirar ou repetir um pedaço da música empurra tudo o que vem depois.  
+  **Onde existe:** Ableton Live, FL Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** Abrir dois compassos no meio da música, porque a narração ganhou uma frase.
+- **Marcas na linha do tempo da música (Locators / Time Markers):** pontos com nome para saltar, repetir ou trocar de compasso.  
+  **Cobertura parcial no ClipForge.** Os marcos do pixel art prendem a música a planos e falas. Falta marcar um ponto da própria música e levá-lo para fora.  
+  **Onde existe:** Ableton Live, FL Studio, Reaper.  
+  **Peso:** essencial.  
+  **Caso de uso:** Marcar início da volta, entrada do coro e saída para o time do jogo usar.
+- **Vários arranjos no mesmo projeto (Arrangements / Project Alternatives):** versão curta, longa e sem bateria convivem com os mesmos instrumentos.  
+  **Cobertura parcial no ClipForge.** Tema do pixel art e trilha do anúncio saem em outra duração. Falta guardar versões curta, longa e sem melodia no mesmo projeto.  
+  **Onde existe:** FL Studio, Logic Pro, Cubase.  
+  **Peso:** essencial.  
+  **Caso de uso:** Entregar 15, 30 e 60 segundos da mesma trilha.
+- **Versões guardadas de uma faixa (Track Versions / Track Alternatives):** só um instrumento tem versões A, B e C, e a pessoa troca enquanto ouve.  
+  **Onde existe:** Logic Pro, Cubase.  
+  **Peso:** útil.  
+  **Caso de uso:** Comparar três baixos para o mesmo tema sem copiar o projeto inteiro.
+- **Projeto dentro do projeto (Subprojects):** uma peça pronta entra como um item só e se atualiza quando o original muda.  
+  **Onde existe:** Reaper.  
+  **Peso:** útil.  
+  **Caso de uso:** Cada música do documentário fica em um arquivo, e o filme inteiro mostra todas.
+- **Juntar partes de outro projeto (Merge Songs / Import Tracks):** traz faixas, instrumentos ou trechos de outra música para a atual.  
+  **Onde existe:** Ableton Live, FamiStudio.  
+  **Peso:** útil.  
+  **Caso de uso:** Reusar o tema da primeira fase dentro da música do final.
+- **Separar e juntar vozes (Implode / Explode / Extract Notes):** um acorde é dividido entre vários instrumentos, ou várias partes viram uma só.  
+  **Onde existe:** MuseScore, Reason.  
+  **Peso:** útil.  
+  **Caso de uso:** O acorde do piano vira trio de cordas para a cena final.
+- **Biblioteca de frases e padrões próprios (Phrases / Pattern Browser / Live Clips):** trechos bons ficam guardados com o instrumento e são reutilizados.  
+  **Cobertura parcial no ClipForge.** O acervo guarda músicas inteiras, com ficha e busca. Falta guardar frases, levadas e trechos.  
+  **Onde existe:** Renoise, Logic Pro, Ableton Live.  
+  **Peso:** essencial.  
+  **Caso de uso:** Guardar o motivo de quatro notas do vilão e usá-lo em várias cenas.
+- **Qualquer instrumento na mesma música (One Engine):** todos os instrumentos do programa podem tocar juntos na mesma peça.  
+  **Cobertura parcial no ClipForge.** O pixel art tem dois motores. Chip e bateria tocam em um; arco, clarinete e celesta, no outro. Uma música não junta os dois grupos.  
+  **Peso:** essencial.  
+  **Caso de uso:** No tema do chefe, os violoncelos tocam por cima da bateria e do som de chip.
+- **Compor sem vídeo (Standalone Project):** a música existe sozinha, com duração, compassos e partes próprias.  
+  **Cobertura parcial no ClipForge.** O pixel art já compõe o tema de uma música só com a duração, de 8 a 90 segundos. A partitura completa ainda pede os tempos de um vídeo.  
+  **Peso:** essencial.  
+  **Caso de uso:** A trilha de uma fase é composta antes de existir qualquer cena.
+
+## Andamento e encaixe na imagem
+
+- **Velocidade que muda no caminho (Tempo Map / Tempo Automation):** a música acelera, desacelera ou salta de velocidade em pontos escolhidos.  
+  **Cobertura parcial no ClipForge.** No pixel art, cada trecho tem o próprio andamento, sempre constante. Falta acelerar ou segurar aos poucos.  
+  **Onde existe:** Ableton Live, Logic Pro, Reaper, Renoise, Furnace.  
+  **Peso:** essencial.  
+  **Caso de uso:** A trilha acelera quando faltam dez segundos para a ponte cair.
+- **Trocar o compasso no meio (Time Signature Changes):** a contagem passa, por exemplo, de quatro para três tempos em um trecho.  
+  **Onde existe:** Ableton Live, FL Studio, Reaper, MuseScore.  
+  **Peso:** útil.  
+  **Caso de uso:** A valsa entra só na cena do baile e depois volta ao ritmo normal.
+- **Desacelerar uma frase com expressão (Time Warp / Rubato):** as notas de um trecho seguem uma curva de velocidade, sem mudar o resto.  
+  **Onde existe:** Ableton Live, Cubase.  
+  **Peso:** útil.  
+  **Caso de uso:** As últimas notas da vinheta vão parando com o logotipo.
+- **Marcar a velocidade batendo o dedo (Tap Tempo):** a pessoa bate no ritmo que imagina, e o programa calcula o número.  
+  **Onde existe:** Ableton Live, Logic Pro, LMMS, Reason.  
+  **Peso:** útil.  
+  **Caso de uso:** Bater o passo do personagem para a música andar junto com a caminhada.
+- **Clique para tocar junto (Metronome / Count-in):** um som marca o tempo e conta antes de a gravação começar.  
+  **Onde existe:** Ableton Live, Reason, MuseScore.  
+  **Peso:** útil.  
+  **Caso de uso:** Gravar palmas no tempo certo para a trilha do tutorial.
+- **Música que segue o músico (Smart Tempo / Tempo Follower):** a pessoa toca sem clique, e o projeto aprende a velocidade dela.  
+  **Onde existe:** Logic Pro, Ableton Live, Cubase.  
+  **Dá para fazer por código:** em parte, porque medir batidas é viável, mas ritmo livre erra com frequência.  
+  **Peso:** útil.  
+  **Caso de uso:** O violão gravado de forma livre vira a base, e o resto da banda o acompanha.
+- **Compor vendo o vídeo (Scoring to Picture):** o vídeo roda junto da música, com o tempo da cena à vista.  
+  **Onde existe:** Ableton Live, Logic Pro, Dorico.  
+  **Dá para fazer por código:** em parte, porque juntar o som ao vídeo é com FFmpeg, mas ver e escrever junto pede tela.  
+  **Peso:** essencial.  
+  **Caso de uso:** Escrever a trilha do trailer enquanto se vê cada corte.
+- **Lista de onde entra música (Spotting Notes):** a equipe decide e escreve onde cada música começa, acaba e por quê (não confirmado).  
+  **Onde existe:** Prática de cinema, em livro da Packt (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** No curta de quatro minutos, há música em três momentos e silêncio na revelação.
+- **Pontos que a música precisa acertar (Hit Points / Markers):** marcam-se os instantes importantes da cena, e os mais importantes recebem destaque.  
+  **Cobertura parcial no ClipForge.** No pixel art, a música já se prende a planos e falas. Falta marcar um ponto qualquer da cena e dizer quais importam mais.  
+  **Onde existe:** Dorico, Logic Pro (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** O logotipo aparece aos 12,4 segundos e pede um acorde forte.
+- **Velocidade que faz tudo cair na hora (Find Tempo / Hit Points):** a pessoa marca os momentos da cena, e o programa procura a velocidade que põe batidas fortes neles.  
+  **Cobertura parcial no ClipForge.** No anúncio, o andamento pode ser escolhido para os cortes informados caírem na batida. No pixel art, cada trecho ajusta o andamento para caber entre dois marcos. Falta fazer isso para um vídeo qualquer.  
+  **Onde existe:** Dorico.  
+  **Peso:** essencial.  
+  **Caso de uso:** A porta fecha, o susto e o título caem em batidas fortes sem cortar a música.
+- **Pontos tirados dos cortes do vídeo (Movie Scene Markers):** as trocas de plano viram marcas automáticas (não confirmado).  
+  **Onde existe:** Logic Pro (não confirmado).  
+  **Peso:** útil.  
+  **Caso de uso:** Um anúncio de 22 cortes já chega marcado para a trilha.
+- **Refazer o encaixe quando a montagem muda (ReConform):** compara-se o corte velho com o novo, e o som é levado para os lugares certos.  
+  **Cobertura parcial no ClipForge.** No pixel art, música e efeitos se refazem com os tempos novos do vídeo. A Edição não tem isso.  
+  **Onde existe:** Nuendo.  
+  **Peso:** essencial.  
+  **Caso de uso:** O diretor tirou três segundos da cena, e os efeitos continuam no ponto.
+- **Escolher o tamanho exato do final (Play Count / Render Length):** o arquivo sai com duas voltas, com 90 segundos ou com a cauda do som inteira.  
+  **Onde existe:** FamiStudio.  
+  **Peso:** essencial.  
+  **Caso de uso:** Gerar a mesma música com duas voltas para o álbum e com uma para o jogo.
+- **Andar junto com outros programas (Ableton Link / MIDI Clock / Timecode) — só informação:** dois programas ou aparelhos ficam na mesma batida.  
+  **Por que só informação:** depende de tocar ao vivo em rede, e o ClipForge gera arquivos.  
+  **Onde existe:** Ableton Live, Cubase, Sonic Pi, Reaper.  
+  **Peso:** raro.  
+  **Caso de uso:** Testar a música no computador ao lado enquanto o jogo roda.
+
+## Expressão ao longo da música
+
+- **Mudança presa ao trecho (Clip Envelopes / Modulation):** o trecho leva a própria variação para onde for, e ela pode ter outro tamanho de volta.  
+  **Onde existe:** Ableton Live.  
+  **Peso:** útil.  
+  **Caso de uso:** Uma volta de dois segundos ganha uma variação lenta de dezesseis e não cansa.
+- **Expressão em cada nota (MPE / Note Expression):** altura, brilho e pressão mudam dentro de uma nota, e não no instrumento todo.  
+  **Onde existe:** Ableton Live, Bitwig, Cubase.  
+  **Peso:** útil.  
+  **Caso de uso:** A nota longa do violino treme só no fim, quando a personagem desiste.
+- **Escorregar de uma nota a outra (Glide / Slide / Portamento):** a altura desliza, em vez de saltar.  
+  **Cobertura parcial no ClipForge.** Existe no arco, nos sopros e no chip do pixel art, escrito nota por nota.  
+  **Onde existe:** FL Studio, Ableton Live, FamiStudio, Renoise, Bitwig.  
+  **Peso:** essencial.  
+  **Caso de uso:** A queda do personagem ganha um som que desce até o chão.
+- **Tremer a nota (Vibrato / Tremolo):** altura ou volume balançam devagar ou rápido.  
+  **Cobertura parcial no ClipForge.** O tremor de altura é uma opção da nota em alguns instrumentos do pixel art. O de volume só existe no amplificador da guitarra.  
+  **Onde existe:** Renoise, FamiStudio.  
+  **Peso:** útil.  
+  **Caso de uso:** A serra musical do vídeo de terror balança e incomoda.
+- **Efeito escrito na nota (Tracker Effect Commands):** uma letra e um número ao lado da nota mandam cortar, atrasar, repetir ou tocar ao contrário.  
+  **Onde existe:** Renoise, FamiStudio.  
+  **Peso:** útil.  
+  **Caso de uso:** Criar uma batida quebrada de fase de esgoto sem mexer em efeito nenhum.
+- **Respeitar o limite de um videogame antigo (Channel / Chip Limits):** o programa só deixa usar as vozes e os sons que aquele aparelho tinha.  
+  **Cobertura parcial no ClipForge.** O pixel art tem pulso, triângulo e ruído, mas não limita quantas vozes tocam juntas nem imita um aparelho específico.  
+  **Onde existe:** FamiStudio, Furnace.  
+  **Dá para fazer por código:** em parte, porque imitar ondas simples é fácil, mas copiar cada chip com fidelidade não é.  
+  **Peso:** útil.  
+  **Caso de uso:** Um jogo em pixel art soa como um cartucho de verdade.
+
+## Tocar e gravar
+
+- **Ouvir enquanto muda (Real-time Editing / Live Coding):** a música continua tocando, e a mudança entra sem parar.  
+  **Cobertura parcial no ClipForge.** O pixel art toca um efeito na hora, só no Windows. Música só se ouve depois de o arquivo inteiro ficar pronto.  
+  **Onde existe:** Sonic Pi, Renoise, Reaper, BeepBox.  
+  **Dá para fazer por código:** em parte, porque gerar de novo só o trecho mudado aproxima, mas não é instantâneo.  
+  **Peso:** essencial.  
+  **Caso de uso:** Achar a força certa do tambor sem apertar tocar a cada tentativa.
+- **Gravar várias faixas (Multitrack Recording):** voz e instrumentos entram em faixas separadas, juntos ou um por vez.  
+  **Onde existe:** Reaper, Ableton Live, Logic Pro, GarageBand, BandLab.  
+  **Dá para fazer por código:** em parte, porque o FFmpeg grava microfone, mas acertar o atraso e ouvir junto dá trabalho.  
+  **Peso:** útil.  
+  **Caso de uso:** Gravar violão, voz e palmas da vinheta em três faixas que podem ser corrigidas.
+- **Gravar por cima, em camadas (Overdub / Loop Recording):** o trecho se repete, e cada volta acrescenta algo.  
+  **Onde existe:** Ableton Live, Reaper, Bitwig.  
+  **Dá para fazer por código:** em parte, porque exige som em tempo real.  
+  **Peso:** útil.  
+  **Caso de uso:** Montar a batida da tribo com palma, pé e voz, uma camada por volta.
+- **Gravar só o pedaço errado (Punch-in / Punch-out):** a gravação liga e desliga sozinha nos pontos marcados.  
+  **Onde existe:** Ableton Live, Reaper.  
+  **Dá para fazer por código:** em parte, porque trocar o pedaço é fácil, mas gravar junto da música pede tempo real.  
+  **Peso:** útil.  
+  **Caso de uso:** Refazer apenas o verso que saiu desafinado.
+- **Montar a melhor versão com várias tentativas (Comping / Take Lanes):** as tentativas ficam empilhadas, e a pessoa escolhe a melhor parte de cada uma.  
+  **Onde existe:** Ableton Live, Logic Pro, Reaper, Reason, Bitwig.  
+  **Peso:** útil.  
+  **Caso de uso:** Unir o começo da tentativa 2 com o final da 5 na música cantada do canal.
+- **Salvar o que já foi tocado (Capture MIDI / Flashback / Retrospective Record):** a pessoa tocou algo bom sem gravar, e o programa recupera.  
+  **Onde existe:** Ableton Live, Logic Pro, FL Studio, Reaper, Waveform.  
+  **Dá para fazer por código:** em parte, porque exige um programa ouvindo o tempo todo.  
+  **Peso:** raro.  
+  **Caso de uso:** O tema principal nasceu no aquecimento e não se perdeu.
+- **Afinar o canto nota por nota (Pitch Editing / Flex Pitch / NewTone):** a voz gravada aparece como notas que se arrastam para o lugar certo.  
+  **Onde existe:** Logic Pro, FL Studio, Reason.  
+  **Dá para fazer por código:** em parte, porque achar a altura de uma voz só é viável, mas mudar sem som artificial é difícil.  
+  **Peso:** útil.  
+  **Caso de uso:** Corrigir uma palavra desafinada sem regravar a música de abertura.
+- **Ligar edições de várias faixas (Linked Tracks / Edit Groups):** cortar uma gravação corta igual todas as que foram feitas juntas.  
+  **Onde existe:** Ableton Live, Reaper.  
+  **Peso:** útil.  
+  **Caso de uso:** Tirar um erro da banda ao vivo sem perder o encaixe entre os microfones.
+
+## Do som para as notas
+
+- **Assobiar ou cantar e receber as notas (Audio to MIDI, Melody):** a melodia feita com a boca vira notas que qualquer instrumento toca.  
+  **Onde existe:** Ableton Live, FL Studio, Basic Pitch.  
+  **Dá para fazer por código:** em parte. O Basic Pitch é aberto e roda no computador, mas precisa de download autorizado, e a página dele cita Python 3.7 a 3.11.  
+  **Peso:** essencial.  
+  **Caso de uso:** A pessoa assobia no celular e recebe o tema tocado por cordas.
+- **Tirar os acordes de uma gravação (Audio to MIDI, Harmony):** várias notas ao mesmo tempo são separadas e escritas.  
+  **Onde existe:** Ableton Live, Fender Studio Pro, Basic Pitch.  
+  **Dá para fazer por código:** em parte, porque sobram e faltam notas, principalmente com vários instrumentos juntos.  
+  **Peso:** útil.  
+  **Caso de uso:** Transformar o piano gravado na sala em partitura editável.
+- **Tirar o ritmo de uma gravação (Audio to MIDI, Drums):** bumbo, caixa e prato de um áudio viram notas separadas.  
+  **Onde existe:** Ableton Live, Fender Studio Pro.  
+  **Dá para fazer por código:** em parte, porque achar ataques é simples, mas dizer qual tambor é cada um erra.  
+  **Peso:** útil.  
+  **Caso de uso:** Batucar na mesa e ouvir a batida com tambores gigantes.
+- **Cortar um som em pedaços tocáveis (Slicing):** o áudio é fatiado nas batidas, e cada fatia vira uma nota.  
+  **Onde existe:** Ableton Live, Bitwig, Reason, Strudel, LMMS.  
+  **Peso:** útil.  
+  **Caso de uso:** Refazer a ordem de uma batida gravada para acompanhar os cortes.
+- **Áudio que acompanha a velocidade da música (Warp / Flex Time):** o som estica ou encolhe em pontos marcados, sem mudar a altura.  
+  **Onde existe:** Ableton Live, Logic Pro, Reaper, Reason.  
+  **Dá para fazer por código:** em parte, porque o FFmpeg estica por inteiro; com vários pontos a qualidade cai.  
+  **Peso:** essencial.  
+  **Caso de uso:** Usar uma volta de violão mais lenta dentro de uma trilha mais rápida.
+- **Escolher como o som é esticado (Warp Modes):** um modo cuida de bateria, outro de voz, outro de fundos longos.  
+  **Onde existe:** Ableton Live, Reaper.  
+  **Dá para fazer por código:** em parte, porque cada tipo pede um método; o de fundos longos é o mais viável.  
+  **Peso:** útil.  
+  **Caso de uso:** Alongar o rugido do monstro até virar um ambiente sombrio.
+- **Trocar a nota pelo som pronto (Bounce / Freeze):** o instrumento vira áudio, para o computador respirar ou para mexer nele como som.  
+  **Cobertura parcial no ClipForge.** As faixas do pixel art já saem em arquivos. Falta trazê-las de volta como material da música.  
+  **Onde existe:** Ableton Live, Logic Pro, FL Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** Tocar ao contrário o coral criado por notas para a sala amaldiçoada.
+- **Fazer a banda para uma voz (Complete / Vocal2BGM):** uma linha cantada ou tocada recebe acompanhamento.  
+  **Onde existe:** ACE-Step 1.5, só no modelo «base».  
+  **Dá para fazer por código:** em parte, notas da voz e acordes por regra.  
+  **Peso:** útil.  
+  **Caso de uso:** A pessoa cantarola o tema no celular, e sai um arranjo.
+
+## Letra e canto
+
+- **Letra presa às notas (Lyrics on Notes):** cada sílaba fica embaixo da nota em que é cantada e anda junto com ela.  
+  **Onde existe:** MuseScore, Fender Studio Pro, Cubase.  
+  **Peso:** útil.  
+  **Caso de uso:** Ajustar a canção de ninar do jogo sem a letra sair do lugar.
+- **Letra que acende na hora (Lyric Display / Karaoke):** a linha ou palavra em curso fica destacada durante a música.  
+  **Onde existe:** Fender Studio Pro.  
+  **Peso:** útil.  
+  **Caso de uso:** Publicar o clipe da música com a letra acompanhando a voz.
+- **Cantor virtual (Singing Voice Synthesis):** a pessoa escreve notas e letra, e uma voz de computador canta.  
+  **Onde existe:** Cubase, OpenUtau, DiffSinger.  
+  **Dá para fazer por código:** em parte, porque exige um modelo de voz; idioma, licença e autorização da voz precisam ser conferidos.  
+  **Peso:** útil.  
+  **Caso de uso:** Uma personagem canta o tema final sem contratar cantora para o protótipo.
+- **Ajustar a voz cantada (Vibrato, Breath and Pitch Curves):** a pessoa muda tremor, energia, sopro e deslize da voz sintética.  
+  **Onde existe:** OpenUtau, DiffSinger.  
+  **Dá para fazer por código:** em parte, porque depende do que o modelo de voz aceita.  
+  **Peso:** raro.  
+  **Caso de uso:** Fazer a voz da abertura começar quase falada e terminar aberta.
+
+## Partitura e troca de arquivos
+
+- **Ver e escrever em partitura (Notation):** as notas aparecem no papel de música, com sinais de volume, ligação e respiração.  
+  **Onde existe:** MuseScore, Dorico, Reaper, Cubase.  
+  **Dá para fazer por código:** em parte, porque dá para escrever MusicXML com music21; o desenho bonito sai em outro programa.  
+  **Peso:** útil.  
+  **Caso de uso:** Mandar a trilha a uma violinista que vai gravar por cima da versão do computador.
+- **Folha de cada músico (Parts):** da partitura completa sai uma folha para cada instrumento.  
+  **Onde existe:** MuseScore, Dorico.  
+  **Dá para fazer por código:** em parte, porque separar é simples, e o MuseScore exporta por linha de comando.  
+  **Peso:** raro.  
+  **Caso de uso:** Entregar ao trio de cordas só o que cada um toca no tema do jogo.
+- **Números para violão e baixo (Tablature):** a música mostra corda e casa, sem exigir leitura de partitura.  
+  **Onde existe:** MuseScore.  
+  **Dá para fazer por código:** em parte, porque escolher a melhor posição da mão exige regras.  
+  **Peso:** raro.  
+  **Caso de uso:** Ensinar a música do canal em um vídeo de violão.
+- **Partitura em vídeo (Score Video Export):** sai um vídeo com a partitura andando junto do som.  
+  **Onde existe:** MuseScore.  
+  **Dá para fazer por código:** em parte, porque usa o MuseScore ou uma animação própria com os tempos das notas.  
+  **Peso:** raro.  
+  **Caso de uso:** Publicar a composição com as notas passando na tela.
+- **Revisor de partitura (Proofreading):** aponta sinais repetidos, fora do lugar ou faltando.  
+  **Onde existe:** Dorico.  
+  **Dá para fazer por código:** em parte, porque só regras simples são viáveis.  
+  **Peso:** raro.  
+  **Caso de uso:** Achar erros antes de pagar a sessão com a orquestra.
+- **Trocar notas com outros programas (Standard MIDI File):** um arquivo leva notas, tempo e instrumentos, mas não leva o som.  
+  **Onde existe:** Ableton Live, FL Studio, LMMS, MuseScore, FamiStudio, music21.  
+  **Peso:** essencial.  
+  **Caso de uso:** Entregar o tema a um músico que vai refazê-lo no programa dele.
+- **Trocar partituras (MusicXML):** leva a partitura de um programa a outro, com mais detalhe que o MIDI.  
+  **Onde existe:** MuseScore, Dorico, Cubase, Logic Pro, Reaper, music21.  
+  **Peso:** útil.  
+  **Caso de uso:** Abrir no MuseScore a música criada aqui para imprimir.
+- **Levar o projeto inteiro a outro programa (DAWproject):** vão faixas, notas, áudio, automação e volumes, em formato aberto.  
+  **Onde existe:** Bitwig, Fender Studio Pro, Cubase.  
+  **Dá para fazer por código:** em parte, porque o formato é aberto, mas efeitos próprios precisam ir como áudio.  
+  **Peso:** útil.  
+  **Caso de uso:** Começar por código e passar a trilha a um produtor no Cubase.
+- **Arquivo para tocar em videogame antigo (NSF / VGM / ROM) — só informação:** a música sai no formato que o aparelho ou emulador entende.  
+  **Por que só informação:** exige o programa de cada aparelho; FamiStudio e Furnace já fazem.  
+  **Onde existe:** FamiStudio, Furnace.  
+  **Peso:** raro.  
+  **Caso de uso:** Lançar a trilha do jogo em um cartucho de brinde.
+- **A música inteira em um link ou texto (URL / Text Project):** o projeto cabe em texto, que se copia, compara e guarda.  
+  **Cobertura parcial no ClipForge.** A partitura do pixel art e o clima do anúncio já são texto. Falta um formato só, que sirva aos dois e a uma tela.  
+  **Onde existe:** BeepBox, FamiStudio, Strudel.  
+  **Peso:** essencial.  
+  **Caso de uso:** Guardar a receita da trilha junto do roteiro do episódio.
+- **Ver a música tocar (Pianoroll / Scope / Highlight):** notas, ondas e o texto que está soando aparecem em movimento.  
+  **Onde existe:** Strudel, FamiStudio, Furnace.  
+  **Peso:** útil.  
+  **Caso de uso:** Mostrar no vídeo as notas caindo, no estilo dos canais de música de jogo antigo.
+- **Projeto guardado na internet e passado adiante (Cloud Sync / Sharing):** a música abre em vários aparelhos e pode ser compartilhada com outra pessoa.  
+  **Onde existe:** BandLab, GarageBand.  
+  **Dá para fazer por código:** em parte, porque arquivos de texto facilitam a troca; edição ao mesmo tempo pede servidor.  
+  **Peso:** raro.  
+  **Caso de uso:** Uma pessoa da equipe começa a trilha no celular, e o outro recebe para continuar.
+
+## Criar timbre
+
+- **Som por corte de filtro (Síntese subtrativa):** parte de uma onda rica, como serra ou quadrada, e tira o que sobra com um filtro até achar o timbre.  
+  **Cobertura parcial no ClipForge.** O anúncio usa cinco ondas com corte de agudos, em valores de cada clima. O pixel art não tem.  
+  **Onde existe:** Surge XT, Vital, Phase Plant, Ableton Analog e Drift.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, o baixo grave e pulsante do tema de uma fase de perseguição.
+- **Som por ondas que mexem em outras ondas (Síntese FM):** uma onda faz outra tremer tão rápido que nasce um timbre novo, metálico, de sino ou de piano elétrico.  
+  **Onde existe:** Dexed (modelo do DX7), Surge XT (FM2 e FM3), Ableton Operator, Phase Plant, Decent Sampler.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, o sininho cristalino que toca quando o preço aparece na tela.
+- **Tabela de ondas que se transforma (Síntese wavetable):** o som passeia por uma fila de formatos de onda, e o timbre muda enquanto a nota dura.  
+  **Onde existe:** Vital, Serum 2, Surge XT, Phase Plant, Ableton Wavetable.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, um portal que vai mudando de cor sonora enquanto se abre.
+- **Criar a própria tabela de ondas (Wavetable editor):** desenha ondas, ou transforma uma gravação ou até um texto em tabela de ondas.  
+  **Onde existe:** Vital, Phase Plant, Surge XT (carrega áudio como tabela).  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, a palavra da marca vira o timbre do som de abertura do canal.
+- **Torcer a onda enquanto toca (Warp, sync e largura de pulso):** dobra, espreme ou reinicia a onda para achar timbres agressivos ou nasais.  
+  **Cobertura parcial no ClipForge.** Só a largura do pulso, no chip do pixel art.  
+  **Onde existe:** Vital, Serum 2, Phase Plant.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, a arma que carrega fica mais rasgada a cada segundo.
+- **Som feito de grãos (Síntese granular):** corta uma gravação em pedacinhos minúsculos e os espalha, formando nuvens e texturas.  
+  **Onde existe:** Phase Plant, Serum 2, GameSynth (Particles), Ableton Grain Delay, Surge XT (Nimbus).  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, um sussurro gravado vira a neblina sonora de uma floresta assombrada.
+- **Soma de tons puros (Síntese aditiva):** escolhe a força de cada harmônico, um por um, para montar o timbre.  
+  **Cobertura parcial no ClipForge.** Arco e sopros do pixel art nascem de harmônicos somados, sem controle para a pessoa.  
+  **Onde existe:** Ableton Operator (16 a 64 parciais), Decent Sampler (barras de órgão).  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, um órgão suave sob a narração de uma aula de história.
+- **Refazer o som pelo espectro (Síntese espectral, ressíntese):** desmonta uma gravação em frequências e a remonta mais longa, mais aguda ou congelada.  
+  **Onde existe:** Serum 2, Ableton Spectral Time e Spectral Resonator.  
+  **Dá para fazer por código:** em parte, dá para fazer com análise em janelas; ataques podem borrar.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, o grito do vilão congela no ar quando o tempo para.
+- **Instrumento simulado pela física (Modelagem física):** calcula corda, tubo, placa ou pele vibrando, sem usar gravação.  
+  **Cobertura parcial no ClipForge.** O pixel art calcula cordas, arco, flauta, clarinete, vibrafone, metais com surdina e percussão. Só tocam pela partitura.  
+  **Onde existe:** Pianoteq, Chromaphone 3, Ableton Collision, Tension e Electric, Surge XT (String).  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, o marimbão de uma vila responde diferente a cada força de toque.
+- **Excitar um objeto e ouvir a ressonância (Exciter e resonator):** escolhe o que bate, como baqueta ou ruído, e o que vibra, como viga, corda, prato ou tubo.  
+  **Cobertura parcial no ClipForge.** A conta existe dentro dos efeitos prontos do pixel art. Falta escolher o que bate e o que vibra.  
+  **Onde existe:** Ableton Collision e Corpus, Chromaphone 3, Surge XT (Resonator).  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, a mesma batida em madeira, metal e vidro, só trocando o material.
+- **Ruído com cor (Noise generator):** gera chiado branco, rosa, marrom ou afinado, base de vento, mar, chuva e pratos.  
+  **Cobertura parcial no ClipForge.** Existe por dentro dos efeitos, sem opção para a pessoa.  
+  **Onde existe:** Audacity, Phase Plant, Surge XT, Ableton Analog.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, um fundo marrom bem baixo para tirar o silêncio seco de uma narração gravada em casa.
+- **Tom, varredura e sinal de telefone (Tone, chirp, DTMF):** gera um tom puro, um tom que sobe ou desce e os bipes de discagem.  
+  **Onde existe:** Audacity.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, o bipe que cobre um palavrão ou os toques de um telefone antigo numa esquete.
+- **Misturar fontes no mesmo instrumento (Layering):** junta vários geradores ou instrumentos na mesma nota, cada um com seu volume.  
+  **Cobertura parcial no ClipForge.** A partitura toca vários instrumentos juntos, mas não guarda a combinação como um instrumento.  
+  **Onde existe:** Phase Plant, Ableton Racks, Chromaphone 3, Surge XT (Dual).  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, piano com um coro discreto por baixo na abertura emocional.
+- **Dividir o teclado (Key split):** os graves tocam um instrumento e os agudos, outro.  
+  **Onde existe:** Surge XT, Ableton Racks, Chromaphone 3.  
+  **Peso:** raro.  
+  **Caso de uso:** No jogo, baixo à esquerda e flauta à direita para testar o tema rapidamente.
+- **Um som multiplicando outro (Ring modulation):** multiplica dois sons e cria tons estranhos, metálicos ou robóticos.  
+  **Onde existe:** Surge XT, Phase Plant, Serum 2, Ableton Shifter.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, a voz do drone inimigo.
+- **Criar um timbre parecido com uma gravação (Genopatch):** a pessoa dá um som, e o programa procura ajustes de sintetizador que soem parecido.  
+  **Onde existe:** Synplant 2.  
+  **Dá para fazer por código:** em parte, dá para buscar ajustes por tentativa e comparação de espectro; o acerto varia.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, chegar perto do bipe de uma referência e depois variar à vontade.
+- **Montar o próprio gerador ligando blocos (Modular patching):** liga blocos de som, controle e efeito num diagrama e cria um sintetizador novo.  
+  **Onde existe:** GameSynth (mais de 130 módulos), Phase Plant.  
+  **Dá para fazer por código:** em parte, por arquivo de texto com os blocos; tela de ligar fios é outro trabalho.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, um motor de nave em que velocidade e dano mudam o ronco.
+- **Leve desafino e calor analógico (Drift, character):** cada nota sai um pouco diferente, como em aparelhos antigos.  
+  **Cobertura parcial no ClipForge.** O grupo de cordas do pixel art já toca um pouco fora um do outro. Falta para os outros sons.  
+  **Onde existe:** Surge XT.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, o fundo de um vídeo nostálgico dos anos 80 sem soar duro.
+- **Bumbo sintetizado (Kick synth):** controla a queda da altura, o corpo grave e o clique do começo.  
+  **Cobertura parcial no ClipForge.** Existe no anúncio, com valores de cada clima.  
+  **Onde existe:** DrumSynth Live, Ableton DS Kick, Microtonic.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, bumbo com corpo que também aparece no alto-falante do celular.
+- **Caixa, chimbal, palma e pratos (Drum synth):** mistura tom e ruído com quedas próprias para cada peça.  
+  **Cobertura parcial no ClipForge.** No anúncio, palma, caixa e chimbal eletrônicos. No pixel art, percussão acústica. Os padrões do anúncio são fixos.  
+  **Onde existe:** Ableton DS, DrumSynth Live, Microtonic, Audacity (Risset Drum).  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, bateria eletrônica da corrida feita sem nenhuma gravação.
+- **Um som por tecla, com ajuste próprio (Drum rack):** cada peça tem volume, lado, efeito e envio separados.  
+  **Onde existe:** Ableton Drum Rack, DrumSynth Live, Leap.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, baixar só o chimbal que briga com a letra «s» do locutor.
+- **Processador de bateria (Drum buss):** junta compressão, ataque, sujeira e reforço de grave num só controle.  
+  **Onde existe:** Ableton Drum Buss.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, tambores de batalha que soam enormes sem aumentar o volume.
+
+## Dar movimento ao timbre
+
+- **Começo, meio e fim da nota (Envelope ADSR):** define quão rápido o som entra, quanto cai, onde se sustenta e quanto demora para sumir.  
+  **Cobertura parcial no ClipForge.** Entrada e saída da nota existem em cada som do programa, com valores fixos ou no arquivo de clima do anúncio.  
+  **Onde existe:** Surge XT, Phase Plant, Ableton Drift, SFZ.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, o mesmo timbre serve de clique seco no menu e de fundo longo no mapa.
+- **Curva desenhada ponto a ponto (MSEG):** desenha uma curva livre, com quantos pontos quiser, para volume, altura ou filtro.  
+  **Cobertura parcial no ClipForge.** Existe por dentro do pixel art, só para quem escreve código.  
+  **Onde existe:** Surge XT, Phase Plant (Curve), Vital (LFO desenhado), Ableton Shaper.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, o rugido que cresce, engasga e volta, seguindo a animação da boca.
+- **Movimento que se repete (LFO):** uma onda lenta balança altura, volume, filtro ou lado, sozinha.  
+  **Onde existe:** Surge XT, Vital, Phase Plant, Ableton, LabChirp.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, a luz de alarme pulsa e a sirene oscila no mesmo ritmo.
+- **Som que anda de um lado para o outro (Auto-pan):** o som passeia entre esquerda e direita num ritmo escolhido.  
+  **Cobertura parcial no ClipForge.** A lista de efeitos leva um fundo de um lado ao outro uma vez. Falta repetir o movimento.  
+  **Onde existe:** Ableton Auto Pan-Tremolo.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, moscas em volta do jogador na caverna.
+- **Passos de controle (Step sequencer de modulação):** em vez de curva, uma fila de degraus muda o filtro ou a altura a cada tempo.  
+  **Onde existe:** Surge XT (16 passos), Saturn 2 (XLFO).  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, o fundo eletrônico «abre e fecha» no ritmo dos cortes.
+- **Acaso controlado (Random, sample and hold):** valores sorteados, dentro de um limite, mexem no som para ele não soar igual.  
+  **Onde existe:** Vital (ruído Perlin), Phase Plant, Surge XT.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, o painel da nave solta bipes sem padrão reconhecível.
+- **Ligar qualquer controle a qualquer parâmetro (Matriz de modulação):** escolhe a origem, o destino e a força, por exemplo «força do toque abre o filtro».  
+  **Onde existe:** Surge XT, Vital, Phase Plant, Ableton Wavetable, Saturn 2.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, quanto mais forte a pancada, mais brilhante e mais longa.
+- **Um botão que mexe em vários (Macros):** um controle com nome, como «tensão», move vários ajustes ao mesmo tempo.  
+  **Onde existe:** Surge XT (8), Phase Plant (8), Ableton Racks (até 16), Chromaphone 3, liftFX.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, um só controle «mais urgente» para o fundo de um anúncio de última chance.
+- **Guardar e trocar estados do som (Snapshots, macro variations):** salva combinações de ajustes e pula de uma para outra.  
+  **Onde existe:** Ableton Racks, Decent Sampler.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, o mesmo motor em «parado», «correndo» e «avariado».
+- **Passar de um timbre a outro (Morphing):** transforma aos poucos um som em outro.  
+  **Onde existe:** Pianoteq (entre instrumentos), DrumSynth Live, bfxr 2 (Transfxr).  
+  **Dá para fazer por código:** em parte, misturar ajustes é fácil; misturar gravações diferentes exige análise de espectro.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, a voz humana vira a da criatura durante a transformação.
+- **O volume de um som mexendo em outro (Envelope follower):** mede a força de um áudio e usa isso para mover filtro, efeito ou volume de outro.  
+  **Onde existe:** Ableton Envelope Follower, Phase Plant (Audio Follower), Saturn 2.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, o fundo eletrônico abre o brilho só quando o locutor se cala.
+- **Filtro que se move (Auto filter, wah):** o corte de grave ou agudo anda com o tempo, com o toque ou com um pedal.  
+  **Cobertura parcial no ClipForge.** A subida antes da virada do anúncio abre o filtro sozinha. O trompete e o trombone do pixel art têm wah. Falta em qualquer som.  
+  **Onde existe:** Ableton Auto Filter, Audacity (Wahwah), Surge XT, Pianoteq.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, a música abafada «abre» exatamente na revelação do produto.
+- **Filtros de caráter (Comb, formante, notch, passa-tudo):** filtros que dão sabor de tubo, vogal ou metal, e não só cortam.  
+  **Onde existe:** Surge XT, Ableton Meld, Phase Plant.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, uma máquina que parece pronunciar vogais.
+- **Várias cópias desafinadas (Unison):** toca a mesma nota em várias cópias levemente diferentes e o som fica largo e cheio.  
+  **Cobertura parcial no ClipForge.** A trilha do anúncio e o grupo de cordas do pixel art já somam cópias desafinadas, em número fixo.  
+  **Onde existe:** Vital, Phase Plant, Surge XT, Ableton Wavetable e Tension.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, o acorde enorme na virada de um anúncio.
+- **Uma voz só ou várias (Mono, poly, prioridade):** decide se notas novas cortam as anteriores e quantas soam juntas.  
+  **Onde existe:** Surge XT, DrumSynth Live, SFZ.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, tiros rápidos não se empilham até estourar o som.
+- **Ver o som enquanto mexe (Osciloscópio, curva do filtro):** mostra a onda, o filtro e o movimento em tempo real.  
+  **Onde existe:** Vital, Surge XT, Decent Sampler.  
+  **Dá para fazer por código:** em parte, gráfico parado é fácil; ao vivo pede tela própria.  
+  **Peso:** raro.  
+  **Caso de uso:** No jogo, descobrir por que o tiro tem um estalo no começo.
+
+## Instrumentos feitos de gravações
+
+- **Tocar uma gravação como nota (Sampler):** coloca uma gravação no teclado, e ela sobe ou desce de altura conforme a nota.  
+  **Onde existe:** Kontakt, Decent Sampler, Ableton Sampler e Simpler, Phase Plant.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, um copo batendo vira o instrumento da música da taverna.
+- **Mapa de gravações no teclado (Zones, key mapping):** diz qual gravação toca em cada nota e em que nota ela foi gravada.  
+  **Onde existe:** Kontakt, Decent Sampler, Ableton Sampler, SFZ.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, sete notas gravadas de uma kalimba cobrem o teclado inteiro.
+- **Ler bibliotecas livres (SFZ, SoundFont, DLS):** abre instrumentos prontos em formatos abertos e toca com eles.  
+  **Onde existe:** sforzando, FluidSynth, Decent Sampler (formato próprio).  
+  **Dá para fazer por código:** em parte, FluidSynth resolve SoundFont como programa separado; SFZ simples pode ser lido em Python.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, usar a orquestra VSCO 2 CE, em domínio público, no tema do reino.
+- **Biblioteca de orquestra livre de direitos (Sample library CC0):** gravações reais de instrumentos que podem ser usadas sem pagar nem citar.  
+  **Onde existe:** VSCO 2 Community Edition.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, cordas de verdade num anúncio, sem reclamação de direito autoral.
+- **Montar instrumento a partir de arquivos (Auto-map, detectar nota):** joga uma pasta de gravações, e o programa descobre nota, força e ordem de cada uma.  
+  **Onde existe:** Decent Sampler, Kontakt (pelo nome do arquivo).  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, dez garrafas gravadas na cozinha viram o instrumento da vinheta.
+- **Camadas de força (Velocity layers):** o toque fraco usa uma gravação, e o forte, outra.  
+  **Onde existe:** Kontakt, Decent Sampler, SFZ, Ableton Sampler.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, o piano começa sussurrado e termina forte sem parecer só mais alto.
+- **Passagem suave entre camadas (Velocity crossfade):** mistura duas camadas vizinhas para a troca não ser percebida.  
+  **Onde existe:** SFZ, Kontakt, Ableton Sampler e Racks.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, as cordas crescem devagar por oito segundos sem degrau.
+- **Alternar gravações da mesma nota (Round robin):** cada repetição usa outra gravação, em ordem ou sorteada, e some o «efeito metralhadora».  
+  **Cobertura parcial no ClipForge.** A lista de efeitos já alterna entre vários sons quando repete. Falta o mesmo em instrumento musical e em sons soltos.  
+  **Onde existe:** Decent Sampler, Kontakt, SFZ.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, dez passos seguidos na pedra sem dois iguais.
+- **Ligação real entre notas (Legato):** usa um som próprio para a passagem de uma nota a outra, em vez de reiniciar o ataque.  
+  **Cobertura parcial no ClipForge.** Arco e sopros calculados já ligam as notas sem novo ataque. Falta com gravações.  
+  **Onde existe:** SFZ, Decent Sampler, Surge XT.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, a melodia de flauta do cemitério soa soprada de uma vez.
+- **Som ao soltar (Release trigger):** toca o abafador, o clique ou a cauda quando a nota termina.  
+  **Onde existe:** SFZ, Decent Sampler, Kontakt.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, o piano ganha o ruído íntimo das teclas numa cena de quarto.
+- **Um som que cala outro (Choke group):** o chimbal fechado interrompe o aberto, por exemplo.  
+  **Cobertura parcial no ClipForge.** A lista de efeitos cala sons durante um plano. Falta um som calar outro.  
+  **Onde existe:** Ableton Drum Rack, Decent Sampler, SFZ, DrumSynth Live.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, a nova fala do robô corta o bipe anterior.
+- **Pedal e ressonância das outras cordas (Sustain, sympathetic resonance):** as cordas soltas vibram junto quando o pedal está apertado.  
+  **Onde existe:** Pianoteq, Surge XT (pedal).  
+  **Dá para fazer por código:** em parte, o pedal é simples; a ressonância convincente pede bom modelo.  
+  **Peso:** raro.  
+  **Caso de uso:** No vídeo, piano solo exposto, sem outros instrumentos para esconder a falta de vida.
+- **Misturar microfones perto e longe (Mic positions):** controla quanto se ouve do instrumento de perto, da sala e do ambiente.  
+  **Cobertura parcial no ClipForge.** No pixel art, a distância até o instrumento muda o som, mas fica fixa na música toda. Falta com gravações.  
+  **Onde existe:** Pianoteq (até 5 ou 8, conforme a edição), Decent Sampler.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, a banda soa perto no palco e distante quando se sai do bar.
+- **Estado do instrumento e ruídos mecânicos (Condition, noises):** vai de novo a gasto, com barulho de tecla, pedal e martelo.  
+  **Cobertura parcial no ClipForge.** O chiado do dedo na corda já existe no pixel art, automático.  
+  **Onde existe:** Pianoteq, Ableton Electric.  
+  **Dá para fazer por código:** em parte, desafinar e somar ruído é fácil; realismo depende do modelo.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, o piano desafinado de um saloon abandonado.
+- **Sustentar a nota com laço (Sample loop com crossfade):** repete um pedaço da gravação sem emenda para a nota durar quanto precisar.  
+  **Onde existe:** Decent Sampler, Kontakt, Ableton Sampler, SFZ.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, uma gravação de coro de três segundos segura um acorde de vinte.
+- **Gravar um teclado inteiro sozinho (Auto sampler):** toca e grava cada nota de um aparelho, apara, acha o laço e monta o instrumento.  
+  **Onde existe:** Decent Sampler.  
+  **Dá para fazer por código:** em parte, a preparação dá; gravar exige aparelho ligado.  
+  **Peso:** raro.  
+  **Caso de uso:** No jogo, guardar o timbre de um teclado emprestado antes de devolvê-lo.
+- **Tocar ao contrário (Reverse):** inverte a gravação para criar sucção, tensão ou estranheza.  
+  **Onde existe:** Audacity, Ableton Looper, Gross Beat.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, o prato invertido que «puxa» para o corte.
+- **Esticar ao extremo (Paulstretch):** transforma segundos em minutos sem mudar a altura e cria um fundo parado e etéreo.  
+  **Onde existe:** Audacity.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, a canção de ninar da personagem, irreconhecível, vira o ambiente do pesadelo.
+
+## Criar efeitos sonoros
+
+- **Gerador por categoria (moeda, tiro, pulo, explosão, dano):** clica no tipo e recebe um efeito novo e pronto a cada clique.  
+  **Cobertura parcial no ClipForge.** O anúncio cria oito tipos de som, como clique, sopro e impacto. Falta o botão que sorteia um novo a cada vez e os tipos de jogo, como moeda, tiro e dano.  
+  **Onde existe:** jsfxr, bfxr, ChipTone, LabChirp.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, sons de um protótipo inteiro em dez minutos.
+- **Descrever e receber um efeito (Text-to-SFX):** escreve-se «porta de ferro batendo num túnel», e sai o som.  
+  **Onde existe:** Locais: Stable Audio 3 Small SFX, Stable Audio Open, AudioGen; internet: ElevenLabs.  
+  **Dá para fazer por código:** em parte, só com pesos autorizados.  
+  **Peso:** útil.  
+  **Caso de uso:** O rugido de uma criatura que não existe em gravação nenhuma.
+- **Mudar um pouco (Mutate):** parte de um som de que se gostou e cria um parente próximo.  
+  **Onde existe:** jsfxr, bfxr, LabChirp, Microtonic.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, três versões do pulo para três personagens.
+- **Travar o que está bom (Lock):** protege ajustes escolhidos enquanto o resto é sorteado.  
+  **Onde existe:** bfxr, liftFX, Ableton Racks.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, manter a duração do tiro e sortear só o timbre.
+- **Fábrica de variações (Batch Variations):** um modelo de som gera dezenas de versões parecidas em arquivos separados.  
+  **Cobertura parcial no ClipForge.** O pixel art tem 83 variações, todas escritas à mão. No teste, mudar o sorteio do passo quase não mudou o som. Falta pedir «vinte parecidos».  
+  **Onde existe:** GameSynth (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** Um golpe aprovado vira 24 arquivos para o jogo sortear.
+- **Receita do som em texto (Preset serializado):** o som vira um texto curto que pode ser copiado, guardado e refeito.  
+  **Cobertura parcial no ClipForge.** Cada efeito é uma função em Python. Falta uma receita curta, que se copie e se ajuste sem mexer em código.  
+  **Onde existe:** jsfxr (JSON, link), bfxr.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, a receita fica junto do código e pesa quase nada.
+- **Modelo com versões (Preset):** várias versões herdam a mesma receita e mudam só alguns valores.  
+  **Cobertura parcial no ClipForge.** Os sons do pixel art têm variantes que usam a mesma função. Falta criar uma versão nova sem escrever código.  
+  **Onde existe:** Unreal MetaSounds.  
+  **Peso:** útil.  
+  **Caso de uso:** Uma receita de porta gera porta de madeira, de ferro e de cofre; corrigir a receita corrige as três.
+- **Um som montado de partes (Event Instrument / Layered Event):** começo, corpo e fim vêm de listas separadas e se combinam na hora.  
+  **Cobertura parcial no ClipForge.** Dá para somar sons no mesmo instante da lista ou montar um em código. Falta guardar a combinação e trocar cada parte.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** Três estalos, quatro explosões e três caudas dão 36 disparos diferentes.
+- **Batida entre materiais (Impact / Contact):** escolhe objeto, material e força e recebe pancada, raspão ou queda.  
+  **Cobertura parcial no ClipForge.** Há coco, frasco, papel, tecla e peça que encaixa, todos prontos. Falta escolher objeto, material e força.  
+  **Onde existe:** GameSynth, Nemisindo (Impact, Metal Impact).  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, a mesma caixa cai em madeira, gelo e metal.
+- **Passagem de ar (Whoosh):** gera o vento de espada, objeto ou letreiro que cruza a tela.  
+  **Cobertura parcial no ClipForge.** O anúncio tem um sopro pronto, e o pixel art tem a peça por dentro. Falta seguir a velocidade do que cruza a tela.  
+  **Onde existe:** GameSynth, Nemisindo.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, o título entra varrendo e o som acompanha a velocidade.
+- **Desenhar o som com a mão (Sketch pad):** risca na tela, e a velocidade e o caminho do traço viram o movimento do som.  
+  **Onde existe:** GameSynth, Reformer Pro (Dynamic Input).  
+  **Dá para fazer por código:** em parte, a curva dá para receber; desenhar pede tela.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, riscar o voo do logotipo e ouvir exatamente aquele voo.
+- **Som guiado pela animação ou pelo vídeo (Foley sincronizado):** toca o vídeo junto ou lê a curva da animação, e o som segue o movimento.  
+  **Cobertura parcial no ClipForge.** Os sons seguem planos e falas. Não seguem a curva do movimento.  
+  **Onde existe:** GameSynth.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, a porta 3D range conforme o ângulo real dela na cena.
+- **Passos (Footsteps):** escolhe piso, calçado, ritmo e firmeza, e cada pisada sai diferente.  
+  **Cobertura parcial no ClipForge.** O pixel art tem três passos feitos para cenas. Falta escolher piso, calçado e ritmo.  
+  **Onde existe:** GameSynth, Nemisindo, bfxr (Footsteppr).  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, correr na grama, andar na lama e pisar em metal com o mesmo personagem.
+- **Foley tocado por voz ou microfone (Input replacement):** a pessoa faz «tch, tch» no microfone, e saem folhas, couro ou armadura no mesmo ritmo.  
+  **Onde existe:** Reformer Pro.  
+  **Dá para fazer por código:** em parte, trocar cada ataque por um trecho parecido é possível com o áudio já gravado.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, sonorizar as roupas de uma luta imitando os movimentos com a boca.
+- **Clima e natureza (Chuva, vento, trovão, mar, fogo):** escolhe força e superfície, e o som não se repete.  
+  **Cobertura parcial no ClipForge.** O pixel art tem chuva, trovão, mar e outros prontos. Falta controlar a força e fazer o tempo piorar aos poucos.  
+  **Onde existe:** GameSynth (Weather), Nemisindo.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, a chuva engrossa aos poucos até a tempestade.
+- **Fundo contínuo de lugar (Ambience, drone):** gera sala, cidade, caverna ou zumbido que dura o tempo que precisar.  
+  **Cobertura parcial no ClipForge.** O pixel art tem oito fundos que repetem sem estalo, de 4 a 13,5 segundos. Falta um fundo longo, que não volte sempre igual.  
+  **Onde existe:** Reformer Pro (Continuous Mode), Nemisindo (Night Scene, Fan), GameSynth.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, o quarto noturno de uma história narrada, sem fundo digitalmente vazio.
+- **Copiar o fundo de outra gravação (Ambience match):** aprende o ruído do lugar e o põe nos buracos deixados pelos cortes.  
+  **Onde existe:** iZotope RX (não confirmado em página aberta).  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, tapar o silêncio que ficou onde a tosse foi cortada.
+- **Motor e máquina (Engine):** gera carro, moto, helicóptero ou ventilador que muda com rotação e carga.  
+  **Onde existe:** GameSynth (vendido à parte), Nemisindo.  
+  **Dá para fazer por código:** em parte, máquina simples sim; carro realista é difícil.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, o kart acelera e o ronco sobe de verdade, não só o tom.
+- **Sons de tela (UI sounds):** cliques, avisos, sucesso e erro que parecem da mesma família.  
+  **Cobertura parcial no ClipForge.** Há clique, tique, sino, falha, botão e «certo», espalhados entre anúncio e pixel art. Falta uma família que combine.  
+  **Onde existe:** jsfxr (Click, Blip), GameSynth (Retro), Nemisindo (Beep, Alert).  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, passar, confirmar e cancelar no menu com o mesmo timbre e notas diferentes.
+- **Subida, queda e estouro de tensão (Riser, downlifter, bass drop):** cresce até um instante marcado, em compassos ou segundos.  
+  **Cobertura parcial no ClipForge.** A trilha do anúncio cria subida e impacto dentro da faixa. O impacto também sai solto; a subida, não.  
+  **Onde existe:** liftFX, Audacity (Chirp).  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, oito segundos de subida que terminam no quadro da revelação.
+- **Som antigo de videogame (Chiptune, bit e taxa baixos):** usa pulso, triângulo e ruído e reduz a qualidade de propósito.  
+  **Cobertura parcial no ClipForge.** As vozes de chip tocam só na partitura do pixel art. Falta usá-las para criar efeitos.  
+  **Onde existe:** jsfxr, bfxr, ChipTone, GameSynth (Retro).  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, fase de lembrança com som de console de 8 bits.
+- **Repetir, picotar e acelerar o efeito (Retrigger, arpejo):** o som se repete dentro dele mesmo ou salta entre alturas.  
+  **Cobertura parcial no ClipForge.** A lista de efeitos repete e acelera, e o chip troca notas depressa. Falta dentro de um efeito qualquer.  
+  **Onde existe:** jsfxr, GameSynth (Retro), DrumSynth Live.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, o prêmio que sobe quatro notas ao ser coletado.
+- **Passagem com aproximação e afastamento (Doppler):** o carro chega agudo, passa e sai grave, com o pico no instante escolhido.  
+  **Onde existe:** Sound Particles Doppler, Surge XT (Rotary, caso simples).  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, a moto cruza a tela da esquerda para a direita.
+- **Ar e distância (Air absorption):** quanto mais longe, menos agudo e menos força.  
+  **Cobertura parcial no ClipForge.** O pixel art abafa a voz pela distância, em metros. Os efeitos só têm lugares prontos.  
+  **Onde existe:** Sound Particles Air.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, o tiro distante soa abafado e chega fraco.
+- **Efeito sonoro feito como música curta (SFX from Song):** um trecho muito curto, escrito com notas, sai como efeito do jogo.  
+  **Onde existe:** FamiStudio.  
+  **Peso:** essencial.  
+  **Caso de uso:** Moeda, pulo e dano usam os mesmos sons da trilha e combinam com ela.
+- **Vários acontecimentos num pedido (Sound Sequence):** os sons são descritos em ordem e saem numa gravação só.  
+  **Onde existe:** Internet: ElevenLabs.  
+  **Peso:** raro.  
+  **Caso de uso:** «Passos no cascalho, depois a porta abre» para uma cena de cinco segundos.
+
+## Sons que não cansam
+
+- **Não repetir o último (Avoid Repeating Last / Shuffle):** o sorteio não escolhe o que acabou de tocar, ou só repete depois de usar todos.  
+  **Onde existe:** Godot, Unity, FMOD Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** A espada bate dez vezes, e nenhum choque sai igual ao anterior.
+- **Tocar em ordem (Sequence Container):** as versões saem uma depois da outra; no FMOD a ordem pode valer para o jogo todo.  
+  **Cobertura parcial no ClipForge.** A lista de efeitos já passa de um som ao outro em ordem, dentro de um plano.  
+  **Onde existe:** Godot, Unity, FMOD Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** O personagem diz a fala 1, depois a 2, depois a 3, mesmo em conversas separadas.
+- **Peso no sorteio (Weight / Play Percentage):** algumas versões saem mais que outras.  
+  **Onde existe:** Godot, FMOD Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** O grito raro do monstro sai uma vez em vinte.
+- **Pequena mudança de tom e volume (Pitch / Volume Randomization):** cada repetição sai um pouco mais aguda, grave, forte ou fraca.  
+  **Onde existe:** Godot, Unity, FMOD Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** Cinquenta moedas caem num vídeo de promoção e não soam como cópia.
+- **Intervalo sorteado (Delay / Offset Randomization):** a pausa entre um som e outro varia entre um mínimo e um máximo.  
+  **Onde existe:** Unity, FMOD Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** A coruja canta entre 8 e 25 segundos depois da última vez.
+- **Repetição em passo fixo (Pulse Trigger):** o som dispara em ritmo constante, sem esperar o anterior acabar.  
+  **Cobertura parcial no ClipForge.** A lista de efeitos já repete em passo fixo, dentro de um plano.  
+  **Onde existe:** Unity.  
+  **Peso:** útil.  
+  **Caso de uso:** A metralhadora solta um tiro a cada 90 milésimos de segundo, com caudas que se somam.
+- **Chance de tocar (Trigger Probability):** o som às vezes não toca, de propósito.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** Só um em cada quatro passos faz a armadura tilintar.
+- **Número de repetições fixo ou sorteado (Play Count / Loop Count):** diz-se quantas vezes o som ou a lista repete.  
+  **Onde existe:** Unity, FMOD Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** O telefone toca de três a cinco vezes numa cena.
+- **Espalhar sons no tempo e no espaço (Scatterer):** o programa solta sons de uma lista em momentos, volumes e lugares sorteados.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** Uma fogueira nasce de estalos soltos em volta do ouvinte, por cima de uma base contínua.
+- **Ambiente que se monta sozinho (Soundscape):** regras escolhem os sons do lugar enquanto o jogador anda.  
+  **Onde existe:** Unreal.  
+  **Peso:** útil.  
+  **Caso de uso:** Perto da água entram sapos; na clareira, insetos; à noite, a lista muda.
+- **Som calculado na hora, sem gravação (Procedural Audio):** vento, chuva ou motor nascem de contas, com controles para mudar o caráter.  
+  **Cobertura parcial no ClipForge.** Vários efeitos do pixel art já nascem de contas. Falta o controle que a pessoa mexe, como a força da chuva.  
+  **Onde existe:** Unreal MetaSounds, FMOD Studio com módulos da Le Sound.  
+  **Peso:** útil.  
+  **Caso de uso:** A chuva passa de garoa a temporal num só controle, sem trocar de arquivo.
+
+## Música que muda com o jogo
+
+- **Camadas que entram e saem (Vertical Layering):** várias faixas da mesma música tocam juntas, e o jogo sobe ou desce o volume de cada uma.  
+  **Cobertura parcial no ClipForge.** O pixel art grava um arquivo por instrumento, todos do mesmo tamanho. No teste, a soma passou do limite em 2,7 dB. Falta agrupar em camadas e garantir a soma.  
+  **Onde existe:** Godot (até 32 faixas), CRI ADX.  
+  **Peso:** essencial.  
+  **Caso de uso:** Na exploração só tocam as cordas; quando o inimigo aparece, entram os tambores sem a música recomeçar.
+- **Um número que manda na intensidade (Intensity Parameter / RTPC / AISAC):** um único valor, como o perigo de 0 a 100, decide quantas camadas soam e com que força.  
+  **Onde existe:** CRI ADX, FMOD Studio, Wwise (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** O perigo sobe de 20 para 80 enquanto o jogador foge, e a música cresce junto, sem saltos.
+- **Trechos trocados conforme a cena (Horizontal Re-sequencing):** a música é cortada em blocos completos, e o jogo escolhe qual vem depois.  
+  **Onde existe:** Godot, FMOD Studio, CRI ADX.  
+  **Peso:** essencial.  
+  **Caso de uso:** Vila, floresta e luta são três blocos do mesmo tema, e a ordem depende de onde o jogador anda.
+- **Música presa ao estado do jogo (State / Selector / Labeled Parameter):** cada situação tem um nome, como «furtivo» ou «combate», e a música troca quando o nome muda.  
+  **Onde existe:** CRI ADX, FMOD Studio, Wwise (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** O jogador é descoberto, o estado passa de «furtivo» para «combate» e a faixa certa entra.
+- **Troca na batida ou no compasso (Quantized Transition):** o pedido de mudança espera a próxima batida ou o próximo compasso, para não cortar a música no meio.  
+  **Onde existe:** Godot, FMOD Studio, Unreal Quartz, CRI ADX.  
+  **Peso:** essencial.  
+  **Caso de uso:** O chefe aparece no meio de um compasso, e a música de luta entra só no começo do seguinte.
+- **Portas de saída e de chegada (Transition Marker / Destination Marker):** marcas na música dizem de onde se pode sair e em que ponto se pode cair.  
+  **Onde existe:** FMOD Studio, Wwise com pontos de entrada e saída (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** A melodia só pode ser interrompida no fim da frase, e a próxima começa depois da introdução.
+- **Trecho de passagem (Transition Timeline / Filler Clip / Transition Segment):** um pedaço curto liga uma música à outra.  
+  **Onde existe:** Godot, FMOD Studio, Wwise (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** Um rufar de dois compassos leva da calma para a luta.
+- **Tabela de passagens entre todas as músicas (Transition Matrix):** para cada par de trechos, uma regra diz quando sair, onde entrar e como misturar; «qualquer um» serve de regra geral.  
+  **Onde existe:** Godot, Wwise (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** De qualquer música para «derrota», o corte é imediato; o resto espera o compasso.
+- **Jeito de misturar na troca (Fade Mode):** escolhe-se se a nova sobe, a velha desce, as duas se cruzam ou nada disso, com duração em batidas.  
+  **Onde existe:** Godot.  
+  **Peso:** essencial.  
+  **Caso de uso:** A música da loja some em quatro batidas enquanto a da rua sobe.
+- **Continuar do mesmo ponto (Same Position):** a música nova começa no mesmo segundo em que a outra estava.  
+  **Onde existe:** Godot.  
+  **Peso:** útil.  
+  **Caso de uso:** Ao entrar na caverna, a versão abafada do tema continua a mesma melodia.
+- **Retomar de onde parou (Previous Position / Return to Hold):** depois de uma interrupção, a música anterior volta do ponto em que estava, ou o jogo lembra qual era.  
+  **Onde existe:** Godot.  
+  **Dá para fazer por código:** em parte, simula aqui, mas quem retoma é o jogo.  
+  **Peso:** útil.  
+  **Caso de uso:** Acaba uma luta curta, e o tema da floresta volta de onde parou, sem repetir a introdução.
+- **Passar sozinho para o próximo (Auto-advance):** quando um trecho acaba, outro já escolhido começa.  
+  **Onde existe:** Godot.  
+  **Peso:** útil.  
+  **Caso de uso:** A fanfarra de vitória termina e entra a música do placar.
+- **Segurar até o jogo liberar (Sustain Point / Key Off):** a música para num ponto e só segue quando algo acontece.  
+  **Onde existe:** FMOD Studio.  
+  **Dá para fazer por código:** em parte, exige um trecho que aguente repetir.  
+  **Peso:** útil.  
+  **Caso de uso:** Uma nota tensa fica suspensa enquanto a porta não abre.
+- **Região que puxa a música (Magnet Region):** quando a condição vale, a música salta de onde estiver para essa parte.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** raro.  
+  **Caso de uso:** Com a vida quase no fim, qualquer trecho pula para o de alerta no próximo compasso.
+- **Introdução uma vez e depois repetição (Intro + Loop):** a abertura toca só no começo, e a volta recai num ponto mais adiante.  
+  **Onde existe:** Godot (ponto de retorno), FMOD Studio (região de repetição).  
+  **Peso:** essencial.  
+  **Caso de uso:** O tema do chefe abre com um coro e depois repete só a parte de luta.
+- **Repetição que acaba quando a condição muda (Conditional Loop):** o trecho repete enquanto uma regra for verdadeira e depois segue para o final.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** A música do elevador repete até a cabine chegar e então toca o fecho.
+- **Repetição com cauda (Pre-entry / Post-exit / Tail):** o eco do fim continua soando por cima do novo começo, e notas de antes do compasso podem entrar mais cedo.  
+  **Cobertura parcial no ClipForge.** Os fundos de efeito repetem sem estalo. A música, não: ela morre no fim e deixa um buraco. Um teste em cópia mostrou que o conserto é possível.  
+  **Onde existe:** Wwise (não confirmado); o Reaper grava a sobra depois do fim.  
+  **Peso:** essencial.  
+  **Caso de uso:** A última batida do prato não é cortada quando a música volta ao início.
+- **Toque curto por cima da música (Stinger):** uma frase de um ou dois segundos marca um acontecimento e combina com a música que toca.  
+  **Cobertura parcial no ClipForge.** O anúncio tem impacto e sopro soltos. Falta a frase curta no tom da música.  
+  **Onde existe:** Reactional Music, Wwise (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** O jogador acha um segredo, e quatro notas soam no tom do tema atual.
+- **Efeito sonoro no ritmo da música (Quantized SFX):** o efeito espera a próxima batida, para parecer parte da trilha.  
+  **Cobertura parcial no ClipForge.** A lista do pixel art já repete um som no pulso da música, em vídeo. Falta esperar a próxima batida.  
+  **Onde existe:** Reactional Music, Unreal Quartz.  
+  **Peso:** útil.  
+  **Caso de uso:** Num jogo de ritmo, o tiro solta o som na batida seguinte.
+- **Escolhas em cadeia com sorte e prioridade (Logic Points / Probability):** várias saídas ficam no mesmo ponto; vence a primeira cuja regra vale, ou uma chance sorteada.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** A cada oito compassos há 30% de chance de entrar um solo, salvo em combate.
+- **Aviso da batida para o resto do jogo (Beat Callback):** a música avisa o jogo a cada batida ou compasso.  
+  **Cobertura parcial no ClipForge.** O pixel art grava num arquivo o pulso de cada trecho. Falta a lista de batidas em formato que outro programa leia.  
+  **Onde existe:** Unreal Quartz.  
+  **Peso:** útil.  
+  **Caso de uso:** As luzes da boate e os passos dos figurantes seguem o compasso.
+- **Andamento e compasso guardados com a música (Tempo Marker / BPM, Beat Count, Bar Beats):** o arquivo leva quantas batidas por minuto, quantas batidas ao todo e quantas por compasso.  
+  **Cobertura parcial no ClipForge.** O programa sabe o andamento do que compôs e o guarda em arquivo ao lado. Falta contar batidas e compassos.  
+  **Onde existe:** Godot, FMOD Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** A trilha chega ao jogo já com 120 batidas por minuto e 64 batidas, e as trocas funcionam sem ajuste à mão.
+- **Música que se compõe enquanto toca (Generative / Procedural Music):** regras escolhem notas e ritmos na hora, em vez de tocar uma gravação fixa.  
+  **Cobertura parcial no ClipForge.** O programa cria música por regras no anúncio, antes de tocar. Música que muda ao vivo depende da engine.  
+  **Onde existe:** Unreal MetaSounds, Reactional Music.  
+  **Peso:** útil.  
+  **Caso de uso:** Uma tela de menu aberta por uma hora nunca repete a mesma melodia.
+- **Silêncio com duração marcada (Silence Instrument):** uma pausa entra na lista como se fosse um som.  
+  **Cobertura parcial no ClipForge.** O motor contínuo do pixel art aceita silêncio marcado dentro da música. Falta entre músicas, com duração sorteada.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** Depois de cada música da floresta há de um a três minutos só de vento.
+- **Mais de um relógio musical (Quartz Clocks) — só informação:** partes diferentes do jogo seguem andamentos próprios, com precisão de amostra.  
+  **Por que só informação:** a precisão ao vivo é da engine do jogo.  
+  **Onde existe:** Unreal Quartz.  
+  **Peso:** raro.  
+  **Caso de uso:** A rajada da arma segue um relógio, e a música segue outro.
+
+## Números do jogo que mexem no som
+
+- **Valor contínuo, em degraus ou por nome (Continuous / Discrete / Labeled Parameter):** a pessoa cria um controle do tipo que a situação pede.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** A chuva vai de 0 a 1; o piso é «grama», «pedra» ou «madeira».
+- **Mudança com inércia (Seek Speed):** o valor não salta: sobe e desce na velocidade escolhida, que pode ser diferente em cada sentido.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** A tensão sobe em um segundo e leva dez para baixar.
+- **Valor que anda sozinho (Parameter Velocity):** o número cresce ou cai numa velocidade fixa até o limite.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** raro.  
+  **Caso de uso:** O alarme fica mais agudo a cada segundo sem que o jogo mande nada.
+- **Medidas prontas do espaço (Built-in Parameters):** distância, direção, altura e velocidade entram sem o jogo calcular.  
+  **Onde existe:** FMOD Studio.  
+  **Dá para fazer por código:** em parte, a posição vem do jogo ou da cena.  
+  **Peso:** útil.  
+  **Caso de uso:** O trovão ganha grave quando está perto e só ronco quando está longe.
+- **Curva entre o número e o som (Automation Curve):** desenha-se como um valor vira volume, tom ou efeito.  
+  **Onde existe:** FMOD Studio, CRI ADX.  
+  **Peso:** essencial.  
+  **Caso de uso:** De 0 a 50 de perigo quase nada muda; depois disso, os metais entram depressa.
+- **Tom que segue o valor (Autopitch):** o som fica mais agudo ou grave conforme o número, a partir de um ponto de referência.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** O motor sobe de tom com a rotação, usando quatro gravações emendadas.
+
+## Som no espaço do jogo
+
+- **Perder força com a distância (Distance Attenuation):** escolhe-se a curva e as distâncias em que o som enfraquece e some.  
+  **Cobertura parcial no ClipForge.** O pixel art enfraquece a voz pela distância. Falta escolher a curva e usar em qualquer som.  
+  **Onde existe:** Godot, FMOD Studio, Unreal.  
+  **Peso:** essencial.  
+  **Caso de uso:** O rádio é ouvido na sala e desaparece no fim do corredor.
+- **Som que tem frente (Emission Cone):** o som fica mais fraco para quem está atrás da fonte.  
+  **Onde existe:** Godot.  
+  **Peso:** raro.  
+  **Caso de uso:** O alto-falante da estação é claro de frente e fraco pelas costas.
+- **Parede no caminho (Occlusion / Obstruction):** um obstáculo tira volume e agudos.  
+  **Onde existe:** Unreal, Wwise (não confirmado).  
+  **Dá para fazer por código:** em parte, o filtro sim; saber da parede é do jogo.  
+  **Peso:** útil.  
+  **Caso de uso:** A conversa atrás da porta é um murmúrio até a porta abrir.
+- **Área que muda o som (Audio Area / Reverb Zone):** ao entrar num lugar, os sons passam pelo efeito dele.  
+  **Cobertura parcial no ClipForge.** O pixel art tem lugares prontos para voz e efeitos, escolhidos por cena. Falta passar de um a outro.  
+  **Onde existe:** Godot.  
+  **Peso:** essencial.  
+  **Caso de uso:** Debaixo d'água, tudo fica abafado; na igreja, tudo ecoa.
+- **Salas ligadas por portas (Rooms and Portals) — só informação:** o som do cômodo vizinho sai pela porta e contorna o canto (não confirmado).  
+  **Por que só informação:** precisa da planta do jogo em tempo real.  
+  **Onde existe:** Wwise (não confirmado).  
+  **Peso:** raro.  
+  **Caso de uso:** A festa vem do vão da porta, e não de dentro da parede.
+- **Som em outro aparelho (Port Bus) — só informação:** parte do som sai no controle, no fone pessoal ou vira vibração.  
+  **Por que só informação:** depende do console.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** raro.  
+  **Caso de uso:** O telefone do personagem toca no alto-falante do controle.
+
+## Efeitos de acabamento
+
+- **Ordem livre e corrente salva (Effect rack, preset de cadeia):** arrasta a ordem dos efeitos, divide em caminhos paralelos e salva a corrente.  
+  **Onde existe:** Ableton Racks, Phase Plant, Chromaphone 3.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, a «voz de rádio» da série aplicada com um nome.
+- **Eco de um lugar real (Convolution reverb):** usa a «assinatura» gravada de uma igreja, túnel ou alto-falante.  
+  **Cobertura parcial no ClipForge.** O programa calcula salas próprias. Falta abrir a gravação de um lugar real.  
+  **Onde existe:** Ableton Hybrid Reverb, Surge XT, Pianoteq, Decent Sampler, Sound Forge (Acoustic Mirror).  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, pôr a narração dentro de uma catedral sem ir até lá.
+- **Eco no ritmo da música (Tempo-synced delay):** as repetições caem na colcheia ou na semínima, mesmo se o andamento mudar.  
+  **Cobertura parcial no ClipForge.** O arranjo do anúncio tem um eco no tempo da música, pronto por clima. Falta escolher em qualquer som.  
+  **Onde existe:** Ableton Delay, Decent Sampler.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, a última palavra do slogan repete no compasso.
+- **Reverb que abre espaço para a voz (Ducking no reverb):** o eco abaixa enquanto a pessoa fala e aparece nas pausas.  
+  **Onde existe:** FabFilter Pro-R 2, Ableton Echo.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, a fala do narrador continua clara dentro da caverna.
+- **Reverb congelado (Freeze):** segura a cauda do eco para sempre, como um fundo.  
+  **Onde existe:** FabFilter Pro-R 2, Ableton Hybrid Reverb.  
+  **Peso:** raro.  
+  **Caso de uso:** No jogo, a última nota fica suspensa na tela de derrota.
+- **Reverb com brilho de oitava (Shimmer):** a cauda sobe uma oitava e soa celestial.  
+  **Onde existe:** Ableton Hybrid Reverb.  
+  **Peso:** raro.  
+  **Caso de uso:** No jogo, o santuário de cura.
+- **Tempo de eco por frequência (Decay rate EQ):** o grave morre logo e o agudo continua, ou o contrário.  
+  **Onde existe:** FabFilter Pro-R 2.  
+  **Peso:** raro.  
+  **Caso de uso:** No vídeo, sala grande sem embolar a música.
+- **Baixar outro som pela batida ou pela voz (Sidechain):** um som controla o volume de outro, para abrir espaço ou bombear.  
+  **Cobertura parcial no ClipForge.** O bumbo já abaixa baixo e música no anúncio, e a música já cede à fala e a efeitos. Falta escolher quem abaixa quem.  
+  **Onde existe:** Ableton Compressor, FabFilter Pro-C 3, Neutron.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, o fundo afunda a cada bumbo e a energia aumenta.
+- **Compressão paralela (Dry/wet, New York):** mistura o som natural com uma cópia bem apertada.  
+  **Onde existe:** Ableton Drum Buss (dry/wet).  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, bateria cheia sem perder o ataque.
+- **Compressão para cima (Upward):** levanta o que está baixo sem mexer nos picos.  
+  **Onde existe:** Neutron (Density), FabFilter Pro-C 3, Ableton Multiband Dynamics.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, detalhes de papel e respiração aparecem num vídeo de relaxamento.
+- **EQ que age só quando precisa (Dynamic EQ):** corta uma frequência apenas nos momentos em que ela passa do limite.  
+  **Onde existe:** FabFilter Pro-Q 4, Neutron (Sculptor).  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, a flauta só perde o apito nas notas em que ele incomoda.
+- **Tirar o choque entre dois sons (Unmask):** acha onde a música cobre a voz e abre espaço só naquelas frequências.  
+  **Cobertura parcial no ClipForge.** A música do pixel art já abre espaço na região da voz, com curva pronta. Falta medir o choque e tratar música importada.  
+  **Onde existe:** Neutron, FabFilter Pro-Q 4 (mostra a colisão).  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, a letra do cantor e o locutor deixam de disputar a mesma região.
+- **Copiar o equilíbrio de outra música (EQ match):** mede uma referência e aplica a mesma balança de grave e agudo.  
+  **Onde existe:** FabFilter Pro-Q 4.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, todos os episódios soam da mesma família.
+- **EQ separado para centro e lados (Mid/side):** mexe na voz, que fica no centro, sem tocar no que está aberto dos lados.  
+  **Onde existe:** FabFilter Pro-Q 4, RX 11, Neutron, Ableton Limiter.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, tirar grave só dos lados para o celular não embolar.
+- **Moldar o ataque e a cauda (Transient shaper):** deixa a batida mais seca ou mais macia sem depender do volume.  
+  **Onde existe:** NI Transient Master, Neutron, Ableton Drum Buss.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, a pancada da marreta ganha ponta sem ficar mais alta.
+- **Cortar picos sem compressor (Clipper, soft clip):** apara a ponta da onda para ganhar volume.  
+  **Onde existe:** Neutron, Ableton Limiter (Soft Clip).  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, explosão forte que não passa do teto.
+- **Reduzir a qualidade de propósito (Bitcrush, downsample):** menos bits e menos amostras deixam o som áspero e antigo.  
+  **Onde existe:** Ableton Redux, Decent Sampler, Saturn 2.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, a mensagem de rádio corrompida.
+- **Dar brilho criando harmônicos (Exciter):** cria agudos que não existiam, em vez de só aumentar.  
+  **Onde existe:** Surge XT, Neutron.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, gravação abafada de celular fica mais presente.
+- **Reforçar o grave que o celular não toca (Bass enhancement):** cria harmônicos do grave para o ouvido completar o que falta.  
+  **Cobertura parcial no ClipForge.** A música do pixel art já ganha harmônicos do grave, sem controle.  
+  **Onde existe:** Ableton Drum Buss (Boom); FFmpeg (virtualbass).  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, o baixo existe até no alto-falante do telefone.
+- **Sujeira por faixa (Multiband saturation):** esquenta o médio e deixa o grave limpo.  
+  **Onde existe:** FabFilter Saturn 2.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, a guitarra do chefe pesada sem borrar o bumbo.
+- **Amplificador e caixa (Amp, cabinet):** simula o amplificador de guitarra e o alto-falante dele.  
+  **Cobertura parcial no ClipForge.** Só na guitarra surf do pixel art.  
+  **Onde existe:** Ableton Amp, Cabinet e Pedal, Pianoteq, Chromaphone 3.  
+  **Dá para fazer por código:** em parte, distorção e caixa simples dão; realismo depende da gravação da caixa.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, guitarra de estrada num anúncio de carro.
+- **Fita, vinil e rádio velho (Tape, vinyl, lo-fi):** acrescenta chiado, estalo e altura instável de aparelho antigo.  
+  **Cobertura parcial no ClipForge.** Há som de celular e de alto-falante pequeno no pixel art. Falta chiado, disco e fita.  
+  **Onde existe:** Surge XT (Tape), Ableton Vinyl Distortion, Kontakt (Wow/Flutter).  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, a lembrança de infância toca como disco gasto.
+- **Voz que fala pelo instrumento (Vocoder):** a boca de um som molda o timbre de outro.  
+  **Cobertura parcial no ClipForge.** O pixel art põe a voz em uma nota só, como robô. Falta seguir uma melodia ou um instrumento.  
+  **Onde existe:** Audacity, Ableton, Surge XT.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, o computador da nave canta os avisos.
+- **Alto-falante giratório (Rotary):** simula a caixa de órgão que roda.  
+  **Onde existe:** Surge XT.  
+  **Peso:** raro.  
+  **Caso de uso:** No vídeo, órgão de igreja num clipe retrô.
+- **Mudar frequências sem manter a harmonia (Frequency shifter):** desloca tudo por um valor fixo e soa estranho.  
+  **Onde existe:** Ableton Shifter, Surge XT.  
+  **Peso:** raro.  
+  **Caso de uso:** No jogo, a voz do espelho, quase igual e errada.
+- **Dobrar uma voz (Doubler):** cria cópias com atraso e altura levemente diferentes.  
+  **Onde existe:** Ableton Phaser-Flanger (modo doubler).  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, a entidade fala como se fossem três.
+- **Picote, repetição e disco riscado (Stutter, gate, scratch):** repete pedaços, corta no ritmo ou arrasta o tempo.  
+  **Onde existe:** Ableton Beat Repeat, Gross Beat, Decent Sampler, Leap.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, a imagem falha, e a música falha junto.
+- **Parada de fita ou toca-discos (Tape stop):** a música perde velocidade e altura até parar.  
+  **Onde existe:** Serum 2 (Rate).  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, a cena congela na piada e a música «desliga».
+
+## Misturar
+
+- **Fotos da mistura (Snapshots):** guarda-se um conjunto de volumes e efeitos e passa-se de um para outro.  
+  **Onde existe:** Unity, FMOD Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** No menu de pausa a música abafa e os efeitos somem; ao voltar, tudo retorna.
+- **Foto que soma ou substitui, com força (Blending / Overriding Snapshot, Intensity):** uma mudança pode se juntar à atual ou tomar o lugar dela, de 0 a 100%.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** A explosão tira 2 dB do ambiente em qualquer situação; o desmaio troca a mistura inteira.
+- **Um controle para vários grupos (VCA):** um só botão muda o volume de grupos que não passam pelo mesmo caminho.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** O controle «efeitos» do menu mexe em armas, passos e interface.
+- **Envio antes ou depois do volume (Pre/post fader):** decide se baixar a faixa também baixa o eco dela.  
+  **Onde existe:** Ableton.  
+  **Peso:** raro.  
+  **Caso de uso:** No jogo, o personagem se afasta, a voz some e o eco fica.
+- **Mapa visual da mixagem (Visual mixer):** cada som é um ponto: para os lados muda o lado, para cima, o volume.  
+  **Onde existe:** Neutron.  
+  **Dá para fazer por código:** em parte, a conta é simples; a tela é outro trabalho.  
+  **Peso:** raro.  
+  **Caso de uso:** No vídeo, arrumar oito faixas olhando para um palco.
+- **Ponto de partida automático (Mix assistant):** escuta as faixas e propõe volume, lado, EQ e compressão.  
+  **Onde existe:** Neutron, RX (Repair Assistant).  
+  **Dá para fazer por código:** em parte, regras por medição dão um começo; o gosto continua da pessoa.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, um rascunho de mixagem para quem nunca mixou.
+- **Limpar o que não se ouve (Conditioning por faixa):** tira grave inútil e deslocamento da onda antes de somar.  
+  **Onde existe:** FFmpeg (dcshift, highpass).  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, vinte camadas de ambiente param de roubar volume.
+- **O importante empurra o resto (HDR Audio):** sons mais fortes tiram os fracos da frente por um instante (não confirmado).  
+  **Onde existe:** Wwise (não confirmado).  
+  **Peso:** raro.  
+  **Caso de uso:** Depois da granada, os passos somem por meio segundo.
+- **Ouvir só o que o efeito mudou (Delta):** toca a diferença entre antes e depois.  
+  **Onde existe:** Neutron, FabFilter Pro-L 2 (compara em volume igual).  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, descobrir se o limpador está comendo o fim das palavras.
+
+## Finalizar
+
+- **Volume percebido no alvo (Loudness, LUFS):** acerta o volume que o ouvido sente e o teto de cada destino.  
+  **Cobertura parcial no ClipForge.** A Edição já deixa escolher o volume final. Trilha do anúncio, música do pixel art e animação têm valor fixo ou outra medida.  
+  **Onde existe:** Youlean, FabFilter Pro-L 2, RX 11, Audacity, Sound Forge.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, o Reels não sai mais baixo que o anterior.
+- **Limitador com pico real (True peak limiter):** segura o topo inclusive entre as amostras, para não estourar ao converter.  
+  **Cobertura parcial no ClipForge.** Age sozinho nas músicas do programa e é opcional na Edição. Não protege cada faixa separada nem os efeitos soltos.  
+  **Onde existe:** FabFilter Pro-L 2, Ableton Limiter.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, trilha alta que não racha no fone barato.
+- **Volume ao longo do tempo (Momentary, short-term, LRA, PLR):** mostra se há trecho baixo demais, além da média.  
+  **Onde existe:** Youlean.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, descobrir que o meio do documentário some no ônibus.
+- **Como fica em cada serviço (Streaming preview):** ouve o ajuste que Spotify, YouTube e outros farão no volume.  
+  **Onde existe:** RX 11.  
+  **Dá para fazer por código:** em parte, simular o ganho é simples; as regras mudam e precisam de fonte atual.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, saber se a plataforma vai abaixar a trilha antes de publicar.
+- **Comparar com referência no mesmo volume (Reference):** alterna entre a própria música e uma referência, sem a mais alta ganhar.  
+  **Onde existe:** Ozone 12 (Reference, visto só em busca), Pro-L 2 (ganho igualado).  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, conferir se o tema de batalha tem o peso do jogo admirado.
+- **Maximizar com caráter (Maximizer):** sobe o volume final escolhendo quão limpo ou agressivo.  
+  **Onde existe:** Ozone 12, FabFilter Pro-L 2 (8 algoritmos).  
+  **Dá para fazer por código:** em parte, limitador simples sim; igualar os comerciais é difícil.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, trailer com impacto, trilha de exploração com respiro.
+- **Equilíbrio automático de tom (Stabilizer, tonal balance):** compara a música com a média de um estilo e corrige aos poucos.  
+  **Onde existe:** Ozone 12, Neutron (Tonal Balance Control).  
+  **Dá para fazer por código:** em parte, exige curvas de referência próprias.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, dez trilhas geradas ficam com brilho parecido.
+- **Controle do grave (Bass control):** acerta corpo, soco e sustentação dos graves.  
+  **Onde existe:** Ozone 12, Ableton Drum Buss (Boom).  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, o grave treme na TV e não some no portátil.
+- **Refazer picos esmagados (Unlimiter):** devolve vida a música que já veio apertada demais.  
+  **Onde existe:** Ozone 12 Advanced, Ableton (expansão para cima).  
+  **Dá para fazer por código:** em parte, a expansão simples dá; a versão por aprendizado de máquina, não.  
+  **Peso:** raro.  
+  **Caso de uso:** No vídeo, usar faixa antiga sem cansar o ouvido.
+- **Mexer num instrumento da música pronta (Stem EQ, rebalance):** separa voz, baixo, bateria e resto e ajusta cada um.  
+  **Onde existe:** Ozone 12, RX 11.  
+  **Dá para fazer por código:** em parte, depende de um separador por IA.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, abaixar só a bateria da faixa licenciada sob a fala.
+- **Conferir em uma caixa só (Mono check):** ouve e mede o que some quando esquerda e direita se juntam.  
+  **Onde existe:** Sound Forge, Ableton Utility, SPAN.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, a guitarra aberta desaparece no celular, e dá tempo de corrigir.
+
+## Exportar
+
+- **Uma faixa por instrumento (Stems / Per-channel Export):** cada parte sai em um arquivo do mesmo tamanho.  
+  **Cobertura parcial no ClipForge.** O pixel art já grava um arquivo por instrumento. O anúncio não. Falta juntar em grupos e garantir que a soma não estoure.  
+  **Onde existe:** Reaper, FamiStudio, Furnace, FL Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** O jogo liga a bateria só quando o inimigo está perto.
+- **Exportar por trechos marcados (Region Render / Batch):** cada região com nome vira um arquivo, tudo de uma vez.  
+  **Cobertura parcial no ClipForge.** O comando grava todos os efeitos de uma vez. Falta fazer o mesmo com várias músicas, trechos e versões.  
+  **Onde existe:** Reaper.  
+  **Peso:** essencial.  
+  **Caso de uso:** Tirar vinte vinhetas de vitória e derrota do mesmo projeto.
+- **Escolher que faixas vão em cada região (Render Matrix):** uma grade diz quais instrumentos saem em cada trecho.  
+  **Onde existe:** Reaper.  
+  **Peso:** útil.  
+  **Caso de uso:** Do mesmo projeto saem a trilha completa e a versão só com cordas.
+- **Nome automático dos arquivos (Wildcards):** o nome é montado com projeto, região, número e versão.  
+  **Onde existe:** Reaper, Render Blocks.  
+  **Peso:** essencial.  
+  **Caso de uso:** Saem «passo_neve_01» a «passo_neve_08» sem digitar nada.
+- **Acertar volume no lote (Batch Normalize):** cada arquivo sai no nível pedido, por volume percebido ou por pico.  
+  **Onde existe:** Reaper.  
+  **Peso:** essencial.  
+  **Caso de uso:** Trinta falas de três atores chegam com o mesmo volume.
+- **Aparar silêncio e suavizar as pontas (Trim, Pad, Fade):** o vazio do começo e do fim some, com entrada e saída suaves.  
+  **Onde existe:** Reaper, Godot só corta.  
+  **Peso:** essencial.  
+  **Caso de uso:** O clique do botão responde na hora, sem 80 milésimos de silêncio antes.
+- **Cortar um arquivo por marcas (Export by labels):** marca trechos numa gravação e salva cada um com nome.  
+  **Onde existe:** Audacity, Sound Forge (marcas de voz).  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, vinte falas gravadas de uma vez viram vinte arquivos.
+- **Conferir antes de gravar (Dry Run / Render Statistics):** o programa mede tudo sem criar arquivos.  
+  **Cobertura parcial no ClipForge.** O comando do pixel art mede volume, pico e estalos de arquivos prontos. Falta medir o lote antes de gravar.  
+  **Onde existe:** Reaper.  
+  **Peso:** útil.  
+  **Caso de uso:** Dois efeitos estourados aparecem no relatório antes da entrega.
+- **Pontos de repetição dentro do WAV (Loop Points / smpl):** o arquivo diz onde a volta começa e acaba.  
+  **Onde existe:** Godot lê do WAV.  
+  **Peso:** essencial.  
+  **Caso de uso:** O motor do carro repete só o meio, sem ajuste no motor de jogo.
+- **Pontos de repetição no OGG (Loop Offset / LOOPSTART):** a volta é guardada na importação ou numa etiqueta do arquivo; a etiqueta não é igual em todo motor (não confirmado).  
+  **Onde existe:** Godot na importação; RPG Maker por etiqueta (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** A música de 3 MB repete a partir do segundo 12.
+- **Repetição de trás para a frente (Ping-pong / Backward Loop):** o som vai e volta, ou repete invertido.  
+  **Onde existe:** Godot, só em WAV.  
+  **Peso:** raro.  
+  **Caso de uso:** Um zumbido curto de máquina vira som contínuo sem emenda dura.
+- **Formato certo para cada uso (Format Choice):** WAV para sons curtos e repetidos; OGG para música, fala e efeitos longos.  
+  **Cobertura parcial no ClipForge.** O pixel art grava WAV de 16 bits, e o anúncio, de 24. Não há saída em OGG, FLAC ou MP3 para música e efeitos.  
+  **Onde existe:** Godot.  
+  **Peso:** essencial.  
+  **Caso de uso:** Passos em WAV, trilha em OGG, tudo decidido por regra.
+- **Qualidade por aparelho e por arquivo (Platform Encoding):** cada plataforma tem seu tipo de compressão, com exceção para um som específico.  
+  **Onde existe:** FMOD Studio.  
+  **Dá para fazer por código:** em parte, OGG e Opus sim; formatos de console não.  
+  **Peso:** útil.  
+  **Caso de uso:** No celular o ambiente é mais comprimido, mas a voz não.
+- **Diminuir sem ninguém notar (Force Mono / Max Rate):** passa-se para um canal ou menos detalhe quando não faz falta.  
+  **Onde existe:** Godot, Unity (não confirmado).  
+  **Peso:** útil.  
+  **Caso de uso:** Duzentas falas passam a mono e ocupam metade.
+- **Carregar inteiro ou aos poucos (Load Type / Streaming):** sons curtos ficam na memória; músicas longas são lidas do disco.  
+  **Onde existe:** FMOD Studio separa os dois tipos; Unity (não confirmado).  
+  **Dá para fazer por código:** em parte, só marcar na lista.  
+  **Peso:** útil.  
+  **Caso de uso:** A trilha de seis minutos não ocupa a memória da fase.
+- **Etiquetas dentro do arquivo (Embedded Metadata):** título, autor, licença e descrição viajam com o som.  
+  **Cobertura parcial no ClipForge.** Os dados ficam em ficha ou nota ao lado do arquivo. Nada viaja dentro dele.  
+  **Onde existe:** Reaper.  
+  **Peso:** essencial.  
+  **Caso de uso:** Seis meses depois, ainda se sabe de onde veio o rangido.
+- **Marcas gravadas no arquivo (Embedded Markers / Cues):** nomes e tempos importantes viajam dentro do som.  
+  **Onde existe:** Reaper.  
+  **Peso:** útil.  
+  **Caso de uso:** A narração leva a marca «mostra o mapa», e a animação obedece.
+- **Nome e categoria padronizados (UCS):** grava no arquivo o tipo de som, para qualquer programa de busca entender.  
+  **Cobertura parcial no ClipForge.** O acervo tem ficha própria por som. Falta o código de categoria que outros programas entendem.  
+  **Onde existe:** GameSynth.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, achar «porta, madeira, ranger» entre dois mil arquivos.
+- **Música e efeitos sem fala (M&E):** uma versão completa, sem diálogo, serve para dublar (não confirmado).  
+  **Cobertura parcial no ClipForge.** Voz, música e mistura do anúncio já ficam separadas para troca. Falta em outros módulos.  
+  **Onde existe:** Exigência da Netflix (não confirmado).  
+  **Peso:** útil.  
+  **Caso de uso:** O vídeo ganha versão em espanhol sem refazer o som.
+- **Levar a música direto para a Edição (Send to Timeline):** a música feita aqui entra na sequência já com nome, licença e andamento.  
+  **Cobertura parcial no ClipForge.** O WAV do pixel art pode ser importado na Edição à mão, escrevendo a licença de novo. Falta o caminho direto.  
+  **Peso:** útil.  
+  **Caso de uso:** O tema do canal vai do estúdio para o vídeo da semana sem exportar e importar.
+
+## Pacote para a engine
+
+- **Som chamado por nome (Event):** o jogo pede «porta/abrir», e quem faz o som muda tudo sem mexer no código.  
+  **Onde existe:** FMOD Studio.  
+  **Dá para fazer por código:** em parte, gerar a lista de nomes e arquivos.  
+  **Peso:** essencial.  
+  **Caso de uso:** Trocar a gravação da porta não exige chamar o programador.
+- **Lugar vago para o jogo preencher (Programmer Instrument):** o tratamento fica pronto, e o arquivo é escolhido na hora.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** A mesma receita de rádio serve a duzentas falas.
+- **Pacotes de som (Banks):** os sons são reunidos por fase, para carregar e soltar da memória juntos.  
+  **Onde existe:** FMOD Studio.  
+  **Dá para fazer por código:** em parte, pasta e lista sim; o formato fechado do FMOD não.  
+  **Peso:** útil.  
+  **Caso de uso:** A fase do gelo carrega só o pacote do gelo.
+- **Atualizar regras sem baixar os sons (Separate Asset Banks):** ajustes e gravações ficam em arquivos separados.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** raro.  
+  **Caso de uso:** Uma correção de volume chega aos jogadores com poucos quilobytes.
+- **Falas trocadas por idioma (Audio Tables / Localization):** a mesma chave aponta para o arquivo do idioma escolhido.  
+  **Onde existe:** FMOD Studio (a troca por idioma não foi confirmada).  
+  **Peso:** útil.  
+  **Caso de uso:** «saudacao_01» toca em português ou em inglês sem mudar a cena.
+- **Limite de cópias ao mesmo tempo (Max Instances / Polyphony / Concurrency):** decide-se quantas vezes o mesmo som pode soar junto.  
+  **Onde existe:** FMOD Studio, Godot, Unreal.  
+  **Peso:** essencial.  
+  **Caso de uso:** Cem moedas caem, mas só oito tilintam.
+- **Quem sai quando lota (Voice Stealing):** corta-se o mais antigo, o mais distante ou o mais fraco, ou não se aceita o novo.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** Na batalha cheia, somem os tiros de longe, nunca o do jogador.
+- **Importância de cada som (Priority):** os mais importantes nunca são cortados.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** A fala da missão passa na frente de qualquer passarinho.
+- **Descanso entre dois disparos (Cooldown):** um tempo mínimo impede que o mesmo som dispare colado.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** Dez itens pegos no mesmo instante não viram um chiado.
+- **Teto de memória por pacote (Memory Budget):** cada fase tem um limite, e a lista mostra o que passou.  
+  **Onde existe:** FMOD Studio mede por pacote; o teto como regra não foi confirmado.  
+  **Peso:** útil.  
+  **Caso de uso:** A fase da cidade pode ter 40 MB de som, e o relatório aponta três ambientes grandes demais.
+- **Medidor de gasto (Profiler: CPU, Memory, Voices):** mostra quanto o som usa de processador, memória e vozes.  
+  **Onde existe:** FMOD Studio.  
+  **Dá para fazer por código:** em parte, conta sons por cena; o gasto real é no jogo.  
+  **Peso:** útil.  
+  **Caso de uso:** Acha-se a cena em que quarenta sons tocam sem ninguém ouvir.
+- **Um som que comanda outros (Command Instrument):** ao tocar, ele liga, para ou muda outro som.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** raro.  
+  **Caso de uso:** A morte do chefe para o ambiente e chama a foto de mistura «vitória».
+- **Volumes separados para quem joga (Volume Categories):** a pessoa regula ou cala música, vozes, efeitos, ambiente, narração e conversa.  
+  **Onde existe:** Pedido no guia do Xbox; Unity e FMOD Studio dão o meio.  
+  **Dá para fazer por código:** em parte, entregar faixas separadas; o menu é do jogo.  
+  **Peso:** essencial.  
+  **Caso de uso:** Quem ouve mal baixa a música e mantém os passos do inimigo.
+- **Som que segue mudo e volta (Virtual Voice) — só informação:** o som fraco para de gastar processamento, mas o tempo dele continua.  
+  **Por que só informação:** é trabalho da engine.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** O rádio distante volta no ponto certo da música quando o jogador chega perto.
+
+## Ouvir e testar
+
+- **Mesa de ensaio (Sandbox / Soundcaster):** tocam-se vários sons e mexe-se nos números como se o jogo estivesse rodando.  
+  **Onde existe:** FMOD Studio, Wwise (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** Ouvir chuva, passos e música de luta juntos antes de o jogo existir.
+- **Ensaio de repetição longa (Looped Listening):** a emenda toca muitas vezes seguidas, para achar estalo e cansaço.  
+  **Onde existe:** webMUSHRA repete trechos no teste; Unity tem repetição sem fim.  
+  **Peso:** essencial.  
+  **Caso de uso:** Dez minutos da mesma volta mostram que o prato incomoda.
+- **Gravar a partida e ouvir de novo com outro som (Simulate Playback):** os pedidos do jogo ficam gravados, e a partida é refeita com a versão nova.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** essencial.  
+  **Caso de uso:** A mesma luta de dois minutos é ouvida com três trilhas diferentes.
+- **Ouvir na biblioteca antes de escolher (Library Preview):** a pessoa clica no som ou na música da lista e escuta ali mesmo.  
+  **Cobertura parcial no ClipForge.** A tela Acervo lista e procura músicas e sons, mas não toca nenhum. A Edição toca a música que foi importada nela.  
+  **Peso:** essencial.  
+  **Caso de uso:** Escolher entre quinze fundos de chuva sem abrir quinze arquivos.
+- **Achar defeito sozinho (Find clipping, clicks):** marca onde o som estourou, estalou ou ficou mudo.  
+  **Cobertura parcial no ClipForge.** O pixel art acha estalos em arquivos. Falta marcar som estourado, silêncio e arquivo mudo num lote.  
+  **Onde existe:** Audacity, Sound Forge.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, revisar quinhentos efeitos sem ouvir todos.
+- **Medir quanto o som se repete (Repetition Metric):** conta-se quantas vezes o mesmo trecho volta por minuto e quão parecidas são as versões.  
+  **Onde existe:** Não confirmado em nenhum programa.  
+  **Peso:** essencial.  
+  **Caso de uso:** O relatório avisa que o passo 3 tocou 41 vezes em cinco minutos.
+- **Comparar sem saber qual é qual (Blind A/B):** duas versões tocam sem nome, com troca instantânea.  
+  **Onde existe:** webMUSHRA.  
+  **Peso:** essencial.  
+  **Caso de uso:** Escolher entre a trilha feita por regras e a feita por modelo sem torcida.
+- **Volume igual na comparação (Loudness-matched Comparison):** as versões são niveladas antes, porque a mais alta costuma parecer melhor (não confirmado).  
+  **Onde existe:** Não confirmado em nenhum programa.  
+  **Peso:** essencial.  
+  **Caso de uso:** A mixagem nova só vence se for melhor, e não por estar 3 dB acima.
+- **Dar nota a cada qualidade (MUSHRA / Likert):** avaliam-se várias versões com notas ou perguntas, e o resultado vira tabela.  
+  **Onde existe:** webMUSHRA.  
+  **Peso:** útil.  
+  **Caso de uso:** Duas pessoas da equipe dão nota para «medo» e «cansaço» em seis temas.
+- **Eliminar por rodadas (Ranking by Elimination):** sai a pior a cada vez, até sobrar a preferida.  
+  **Onde existe:** webMUSHRA.  
+  **Peso:** útil.  
+  **Caso de uso:** De oito vinhetas chega-se a uma em poucos minutos.
+- **Guardar o gosto e o motivo (Taste Memory):** cada aprovação ou recusa fica com a razão e pesa na próxima geração.  
+  **Cobertura parcial no ClipForge.** O acervo guarda as palavras de quem aprovou. Falta guardar o motivo das recusas e usá-lo na próxima vez.  
+  **Onde existe:** Não confirmado em nenhum programa.  
+  **Peso:** essencial.  
+  **Caso de uso:** «Sino agudo demais» recusado hoje não volta na semana seguinte.
+- **Ajustar com o jogo aberto (Live Update) — só informação:** a mudança feita no programa de som é ouvida na hora no jogo.  
+  **Por que só informação:** falta escolher a engine do jogo.  
+  **Onde existe:** FMOD Studio.  
+  **Peso:** útil.  
+  **Caso de uso:** Baixar o grito do monstro enquanto alguém joga.
+
+## Timbres e biblioteca
+
+- **Banco de timbres com nome (Preset browser):** abre categorias e escolhe um som pronto como ponto de partida.  
+  **Cobertura parcial no ClipForge.** O acervo tem 56 efeitos e duas músicas com ficha. Falta um banco de timbres para usar em músicas novas.  
+  **Onde existe:** Surge XT (mais de 3.500), Kontakt, Ableton, liftFX.  
+  **Peso:** essencial.  
+  **Caso de uso:** No vídeo, escolher «piano íntimo» sem saber o que é filtro.
+- **Busca por nome, autor e categoria (Search, tags, filters):** digita e filtra por tipo, instrumento ou clima.  
+  **Cobertura parcial no ClipForge.** O acervo procura por palavra, tipo e canal. Falta filtrar por duração e andamento.  
+  **Onde existe:** Surge XT, Ableton, Kontakt, XO.  
+  **Peso:** essencial.  
+  **Caso de uso:** No jogo, achar «vento leve» entre centenas de fundos.
+- **Ouvir no andamento do projeto (Preview in sync):** testa o som já na velocidade da música atual.  
+  **Onde existe:** Ableton.  
+  **Dá para fazer por código:** em parte, gerar a prévia dá; troca instantânea pede tela.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, ouvir três baterias por cima da trilha sem importar nenhuma.
+- **Sortear um ponto de partida (Random patch):** carrega ou inventa um timbre qualquer para sair do branco.  
+  **Onde existe:** Surge XT, Ableton Racks, jsfxr, Microtonic.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, descobrir por acaso o som do artefato principal.
+- **Conferir se o instrumento está inteiro (Validate preset):** avisa se falta gravação ou se um caminho está errado.  
+  **Onde existe:** Decent Sampler.  
+  **Peso:** útil.  
+  **Caso de uso:** No jogo, o instrumento aberto no computador do parceiro toca igual.
+
+## Planejar e guardar direitos
+
+- **Planilha de sons (Asset List):** uma linha por som: nome, função, gatilho, volta, prioridade, dono e estado (não confirmado).  
+  **Cobertura parcial no ClipForge.** O pixel art tem a lista de efeitos de cada vídeo. Falta a planilha do projeto, com o que falta, quem faz e o que foi aprovado.  
+  **Onde existe:** Prática de estúdio, em artigo e modelos (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** A tela mostra 84 sons pedidos, 60 prontos e 7 reprovados.
+- **Folha de músicas usadas (Cue Sheet):** uma tabela lista cada música, tempo de entrada e saída, duração, uso, autores, editoras e porcentagens.  
+  **Onde existe:** GBH e redes de TV.  
+  **Peso:** útil.  
+  **Caso de uso:** O documentário entrega a lista, e os autores recebem direitos.
+- **Número para cada entrada de música (Cue Number):** cada música tem um código por parte do filme e ordem, como 1m1 (não confirmado).  
+  **Onde existe:** Prática de cinema, em livro da Packt (não confirmado).  
+  **Peso:** útil.  
+  **Caso de uso:** «2m3, versão 4» diz sem dúvida qual arquivo está aprovado.
+- **Ficha de origem de cada som (Provenance Record):** cada arquivo guarda de onde veio, quem fez, licença, data, link, prova e o que foi mudado.  
+  **Cobertura parcial no ClipForge.** Acervo, trilha do anúncio e música da Edição guardam a origem. O WAV do pixel art sai sem ela.  
+  **Onde existe:** Não confirmado em nenhum programa.  
+  **Peso:** essencial.  
+  **Caso de uso:** Antes de publicar o jogo, acham-se em um minuto os sons sem prova.
+- **Licença por plano e por data (License Tier):** o mesmo serviço dá direitos diferentes conforme o plano no dia em que o som foi feito.  
+  **Cobertura parcial no ClipForge.** A Edição só aceita música com licença e autorização preenchidas. Falta conferir plano, data e uso em jogo.  
+  **Onde existe:** AIVA, Suno, Soundraw.  
+  **Peso:** essencial.  
+  **Caso de uso:** Uma música do plano grátis é barrada antes de entrar num jogo pago.
+- **Lista de créditos pronta (Attribution List):** o programa junta os autores que precisam ser citados (não confirmado).  
+  **Onde existe:** Exigência da licença CC BY, vista em fórum do Freesound (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** A tela de créditos do jogo já traz os quinze autores dos ambientes.
+- **Selo de origem no arquivo (Content Credentials / C2PA):** o som leva um registro assinado de como foi feito (não confirmado para áudio aqui).  
+  **Onde existe:** Padrão C2PA, com WAV, MP3 e FLAC (não confirmado).  
+  **Dá para fazer por código:** em parte, precisa de biblioteca e certificado próprios.  
+  **Peso:** útil.  
+  **Caso de uso:** Quem recebe a trilha confere que ela veio de um gerador.
+- **Marca inaudível (Audio Watermark):** um sinal escondido permite reconhecer depois que o som é gerado.  
+  **Onde existe:** AudioSeal, da Meta.  
+  **Dá para fazer por código:** em parte, exige modelo com pesos autorizados.  
+  **Peso:** raro.  
+  **Caso de uso:** Um trecho que circula sem crédito é reconhecido como gerado.
+- **Declarar o uso de IA (AI Disclosure):** a lista do que foi gerado sai pronta para a loja ou a plataforma (não confirmado).  
+  **Onde existe:** Steam pede essa declaração (não confirmado).  
+  **Peso:** essencial.  
+  **Caso de uso:** Na publicação, já se sabe quais sons vieram de modelo e quais de regra.
+- **Procurar semelhança com obra conhecida (Copyright Screening):** compara-se o som com gravações identificadas, para achar cópia.  
+  **Onde existe:** Usado na limpeza dos dados do Stable Audio Open.  
+  **Dá para fazer por código:** em parte, só contra o próprio catálogo; obra conhecida exige serviço externo.  
+  **Peso:** útil.  
+  **Caso de uso:** O tema principal passa por uma conferência antes do lançamento.
+
+## Acessibilidade do som
+
+- **Legenda de som (Sound Captions):** sons importantes aparecem escritos, como «porta range».  
+  **Onde existe:** Guia do Xbox; Minecraft, Gears 5.  
+  **Peso:** essencial.  
+  **Caso de uso:** Quem joga sem som sabe que há passos atrás.
+- **Seta de onde vem o som (Directional Caption):** a legenda mostra o lado da fonte.  
+  **Onde existe:** Guia do Xbox; Minecraft, Far Cry New Dawn.  
+  **Peso:** essencial.  
+  **Caso de uso:** «< galho quebra» avisa que o perigo está à esquerda.
+- **Aviso da mudança da música (Music Caption):** o texto conta o que a trilha comunica, como «a música fica tensa».  
+  **Onde existe:** Guia do Xbox; Gears 5.  
+  **Peso:** útil.  
+  **Caso de uso:** No vídeo, quem é surdo percebe que o suspense começou.
+- **Escolher que legendas aparecem (Caption Categories):** conversa, falas de fundo e ruídos são ligados em separado.  
+  **Onde existe:** Guia do Xbox; The Outer Worlds.  
+  **Dá para fazer por código:** em parte, entregar separadas; o menu é do jogo.  
+  **Peso:** útil.  
+  **Caso de uso:** A pessoa quer ver os ruídos, mas não a conversa dos figurantes.
+- **Baixar o jogo para o leitor de tela (Assistive Audio Ducking) — só informação:** quando o leitor fala, o som do jogo diminui.  
+  **Por que só informação:** depende do jogo e do aparelho.  
+  **Onde existe:** Guia do Xbox.  
+  **Peso:** útil.  
+  **Caso de uso:** O menu lido em voz alta não disputa com a trilha.
+
+## Gerar com inteligência artificial
+
+Tudo aqui depende de baixar um modelo, com autorização, e de placa de vídeo. Pelas páginas lidas em 26/12/2026, a ficha do ACE-Step 1.5 (MIT) libera o uso comercial da música, e o HeartMuLa usa a licença Apache 2.0; os pesos de MusicGen, AudioGen, JASCO e MMAudio proíbem uso comercial. Confira de novo antes de baixar.
+
+- **Descrever e receber música (Text-to-Music):** escreve-se estilo, clima e instrumentos, e sai uma faixa pronta.  
+  **Cobertura parcial no ClipForge.** A trilha por código não usa modelo e não entende descrição livre.  
+  **Onde existe:** Locais: ACE-Step 1.5, Stable Audio 3, HeartMuLa, MusicGen; internet: ElevenLabs.  
+  **Dá para fazer por código:** em parte, só com pesos autorizados e placa de vídeo.  
+  **Peso:** útil.  
+  **Caso de uso:** Cinco esboços de tema para a cidade noturna, antes de compor o definitivo.
+- **Canção com letra (Lyrics-to-Song):** a letra escrita sai cantada, em muitas línguas.  
+  **Onde existe:** Locais: ACE-Step 1.5, HeartMuLa; internet: ElevenLabs.  
+  **Dá para fazer por código:** em parte, só com modelo; voz por regras não convence.  
+  **Peso:** raro.  
+  **Caso de uso:** A abertura do jogo tem um refrão com o nome da cidade.
+- **Imitar o clima de um áudio (Audio Reference):** um exemplo dá timbre e atmosfera, sem copiar a melodia.  
+  **Onde existe:** Local: ACE-Step 1.5; internet: ElevenLabs.  
+  **Dá para fazer por código:** em parte, medir e aproximar cor e volume; o resto exige modelo.  
+  **Peso:** útil.  
+  **Caso de uso:** Um trecho próprio aprovado guia as outras dez faixas do jogo.
+- **Costurar duas músicas (Join by Repaint):** o trecho da emenda é refeito para uma passar para a outra.  
+  **Onde existe:** ACE-Step 1.5.  
+  **Peso:** útil.  
+  **Caso de uso:** Menu e primeira fase viram uma peça só no trailer.
+- **Dar melodia, acordes ou bateria como guia (Melody / Chord / Drum Conditioning):** o modelo segue o que foi dado e completa o resto.  
+  **Onde existe:** MusicGen Melody, JASCO.  
+  **Peso:** útil.  
+  **Caso de uso:** A melodia do tema fica igual em dez arranjos.
+- **Várias respostas de uma vez (Batch Generation):** saem até oito versões do mesmo pedido, com nota automática de qualidade.  
+  **Onde existe:** ACE-Step 1.5.  
+  **Peso:** essencial.  
+  **Caso de uso:** Oito viradas, a nota descarta quatro e a pessoa escolhe entre as outras.
+- **Ensinar o próprio estilo (LoRA / Finetune):** poucas músicas próprias ajustam o modelo ao som do projeto.  
+  **Onde existe:** Locais: ACE-Step 1.5, Stable Audio 3; internet: ElevenLabs.  
+  **Dá para fazer por código:** em parte, só com pesos, placa e músicas com direitos.  
+  **Peso:** raro.  
+  **Caso de uso:** Oito temas próprios fazem as novas faixas soarem do mesmo jogo.
+- **Som criado a partir das imagens (Video-to-Audio / Foley):** o modelo olha o vídeo e faz passos e batidas no tempo certo.  
+  **Onde existe:** MMAudio.  
+  **Dá para fazer por código:** em parte, regras ligam som a ação marcada; os pesos não permitem uso comercial.  
+  **Peso:** útil.  
+  **Caso de uso:** Uma animação muda recebe um rascunho de ruídos para guiar a versão final.
+- **Ler uma música e devolver a ficha (Audio Understanding):** o programa diz andamento, tom, compasso e descrição.  
+  **Cobertura parcial no ClipForge.** O programa mede andamento e virada de um arquivo. Tom e descrição, não.  
+  **Onde existe:** ACE-Step 1.5.  
+  **Dá para fazer por código:** em parte, andamento e tom sim; descrição só com modelo.  
+  **Peso:** útil.  
+  **Caso de uso:** Trinta faixas licenciadas entram no catálogo já descritas.
+- **Conferir se o som bate com o pedido (Text-Audio Alignment / CLAP):** um modelo mede quanto o áudio combina com a descrição.  
+  **Onde existe:** HeartCLAP.  
+  **Dá para fazer por código:** em parte, exige pesos autorizados; não mede gosto.  
+  **Peso:** útil.  
+  **Caso de uso:** De quarenta versões de «vento frio», as que soam como mar ficam no fim da fila.
+- **Tocar o modelo ao vivo (Live Generation) — só informação:** a música nunca para e muda em cerca de 0,2 segundo conforme texto, som ou notas.  
+  **Por que só informação:** seria uma IA rodando junto com o jogo.  
+  **Onde existe:** Magenta RealTime 2.  
+  **Peso:** raro.  
+  **Caso de uso:** Uma instalação ou transmissão em que o público muda a trilha.
