@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
@@ -9,12 +10,13 @@ using ClipForge.Core.Transcripts;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Xunit.Abstractions;
 
 namespace ClipForge.Api.Tests;
 
 // The tests here start the real FFmpeg on tiny sources. Category=Render, which leaves a test out of the quick level
 // (run_tests.py --changed), goes on each one that takes 5 s or more, never on the class: the short ones stay in it.
-public sealed partial class SequenceReviewTests : IAsyncLifetime
+public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITestOutputHelper output) : IClassFixture<MigratedDatabase>, IAsyncLifetime
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"clipforge-review-{Guid.NewGuid():N}");
     private readonly ProcessRunner _runner = new(NullLogger<ProcessRunner>.Instance);
@@ -447,17 +449,29 @@ public sealed partial class SequenceReviewTests : IAsyncLifetime
         var source = Path.Combine(_root, "pulse.mkv");
         video ??= "color=c=blue:s=96x160:r=30:d=1.2,drawbox=c=red:t=fill:enable='gte(n,12)'";
         if (variable) video += ",select='not(mod(n,2))+not(mod(n,5))'";
-        await _runner.RunAsync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", video, "-f", "lavfi", "-i",
+        await RecordAsync(["-v", "error", "-f", "lavfi", "-i", video, "-f", "lavfi", "-i",
             audio ?? "aevalsrc=if(gte(t\\,0.4)\\,0.9*sin(2*PI*440*t)\\,0):s=48000:d=1.2",
-            "-fps_mode", variable ? "vfr" : "cfr", "-c:v", "libx264", "-threads:v", "1", "-c:a", "pcm_s16le", source], default);
+            "-fps_mode", variable ? "vfr" : "cfr", "-c:v", "libx264", "-threads:v", "1", "-c:a", "pcm_s16le"], source);
         var paths = new AppPaths(Path.Combine(_root, "data"));
         var factory = new Factory(Path.Combine(paths.Root, "database", "legacy.db"));
         var projectId = Guid.NewGuid();
+        migrated.CopyTo(factory.Path);
         await using var db = factory.CreateDbContext();
-        await db.Database.MigrateAsync();
         db.Projects.Add(new() { Id = projectId, Name = "Pulso sintético", OriginalFileName = "pulse.mkv", SourcePath = source, DurationSeconds = duration });
         await db.SaveChangesAsync();
         return (projectId, source, factory, paths, OpenSequences(factory, paths));
+    }
+
+    private static readonly ConcurrentDictionary<string, byte[]> Recordings = new();
+
+    /// <summary>The recording of a test, made by FFmpeg once for all the tests that ask for the same one: many change only what is done with it. A second
+    /// recording inside a test is not taken from here, so that no two of them are the same file.</summary>
+    private async Task RecordAsync(string[] arguments, string path)
+    {
+        var asked = string.Join('\n', arguments);
+        if (Recordings.TryGetValue(asked, out var made)) { await File.WriteAllBytesAsync(path, made); return; }
+        await _runner.RunAsync("ffmpeg", [.. arguments, path], default);
+        Recordings[asked] = await File.ReadAllBytesAsync(path);
     }
 
     private SequenceReviewService Service(Factory factory, AppPaths paths, IExternalProcessRunner? runner = null) => new(factory, paths, new(runner ?? _runner),

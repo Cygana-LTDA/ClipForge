@@ -19,7 +19,7 @@ using Xunit.Abstractions;
 
 namespace ClipForge.Api.Tests;
 
-public sealed partial class SequenceReviewTests(ITestOutputHelper output)
+public sealed partial class SequenceReviewTests
 {
     [Fact]
     [Trait("Category", "Render")]

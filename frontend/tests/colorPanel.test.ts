@@ -1,15 +1,11 @@
 import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
+import { after, test } from 'node:test'
 import type { Operation } from '../src/sequenceAssembly.ts'
 import { browser, openPage } from './support/browserPage.ts'
 
 /** The colour panel under real keys and a real mouse (docs/index.html#cor-tela). */
 let page: Awaited<ReturnType<typeof openPage>>
 const skip = !browser && 'o navegador da animação não está instalado'
-if (browser) {
-  before(async () => { page = await openPage('colorPanel.tsx') })
-  after(() => page?.close())
-}
 
 const button = (words: string) => `[...document.querySelectorAll('button, summary')].find(item => item.textContent.trim() === ${JSON.stringify(words)} && item.checkVisibility())`
 const named = (label: string) => `[...document.querySelectorAll('[aria-label]')].find(item => item.getAttribute('aria-label').startsWith(${JSON.stringify(label)}))`
@@ -22,6 +18,12 @@ async function openPanel(grade?: object, more = '') {
 }
 const value = (label: string) => page.evaluate<string>(`${named(label)}.value`)
 const undo = `${button('Desfazer')}.disabled`
+if (browser) {
+  // Here and not in `before`, whose time enters the first test. The panel opens once for the same reason: the first time takes the browser twice as long.
+  page = await openPage('colorPanel.tsx')
+  after(() => page.close())
+  await openPanel()
+}
 
 test('Esc asks before it throws changes away, as many times as it is pressed', { skip }, async () => {
   await openPanel()

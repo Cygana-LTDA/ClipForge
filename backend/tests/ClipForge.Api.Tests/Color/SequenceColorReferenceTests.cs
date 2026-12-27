@@ -120,17 +120,11 @@ public sealed partial class SequenceReviewTests
     }
 
     [Fact]
-    public async Task AReferenceThatIsNotThereOrIsNotConvertedIsRefusedInWords()
+    public async Task AReferenceThatIsNotThereIsRefusedInWords()
     {
         await using var looks = await LooksAsync();
         var other = await BesideAsync(looks, Hlg);
-        async Task Refused(object reference, HttpStatusCode status, string message, string route = "match", params object[] regions)
-        {
-            object body = route == "match" ? new { reference, segments = new[] { new { segmentId = looks.First, regions } } } : new { segmentId = looks.First, skin = At(3, Face), reference };
-            var answer = await looks.AskAsync(route, body);
-            var text = JsonNode.Parse(await answer.Content.ReadAsStringAsync())!["error"]!.ToString();
-            Assert.True((status, true) == (answer.StatusCode, text.Contains(message)), $"{answer.StatusCode}: {text}");
-        }
+        Task Refused(object reference, HttpStatusCode status, string message, string route = "match", params object[] regions) => RefusedAsync(looks, reference, status, message, route, regions);
         await Refused(new { segmentId = other.First, projectId = other.Project }, HttpStatusCode.BadRequest, "projectId e revisionId juntos");
         await Refused(new { segmentId = looks.Second, projectId = looks.Project, revisionId = looks.Revision }, HttpStatusCode.BadRequest, "deste mesmo projeto");
         await Refused(new { segmentId = looks.Second, notLog = true }, HttpStatusCode.BadRequest, "notLog só vale para um trecho de outro projeto");
@@ -139,16 +133,38 @@ public sealed partial class SequenceReviewTests
         await Refused(Of(other with { First = looks.First }), HttpStatusCode.NotFound, "trecho de referência não foi encontrado");
         await Refused(Of(other), HttpStatusCode.BadRequest, "regions, parede, reference", "match", Same("parede", Grey, reference: 60));
         await Refused(Of(other), HttpStatusCode.BadRequest, "reference.skin", "skin");
+        File.Delete(other.Source);
+        await Refused(Of(other), HttpStatusCode.UnprocessableEntity, "No projeto da referência: A gravação original não está mais no lugar");
+    }
+
+    [Fact]
+    public async Task AReferenceThatIsNotConvertedIsRefusedInWords()
+    {
+        await using var looks = await LooksAsync();
+        var other = await BesideAsync(looks, Hlg);
+        Task Refused(object reference, HttpStatusCode status, string message, string route = "match") => RefusedAsync(looks, reference, status, message, route);
         foreach (var (route, skin) in new[] { ("match", (Dictionary<string, object>?)null), ("skin", At(3, Face)) })
             await Refused(Of(other, skin: skin), HttpStatusCode.BadRequest, "No projeto da referência: O arquivo declara HDR (HLG). Falta converter", route);
         // What the file declares is not a question of who filmed.
         await Refused(new { segmentId = other.First, projectId = other.Project, revisionId = other.Revision, notLog = true }, HttpStatusCode.BadRequest, "Falta converter");
-        // Ten bits in wide colours without a curve is what most Log looks like.
+    }
+
+    /// <summary>Ten bits in wide colours without a curve is what most Log looks like.</summary>
+    [Fact]
+    public async Task AReferenceThatLooksLikeLogIsRefusedUntilSomebodySaysThatItIsNot()
+    {
+        await using var looks = await LooksAsync();
         var wide = await BesideAsync(looks, TwoLooks + ",format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=unknown");
-        await Refused(Of(wide), HttpStatusCode.BadRequest, "não diz qual curva usou, mas declara cores largas (BT.2020), o que é comum em Log. Falta converter");
+        await RefusedAsync(looks, Of(wide), HttpStatusCode.BadRequest, "não diz qual curva usou, mas declara cores largas (BT.2020), o que é comum em Log. Falta converter", "match");
         var ordinary = Assert.Single(await looks.AnswersAsync("match", new { reference = new { segmentId = wide.First, projectId = wide.Project, revisionId = wide.Revision, notLog = true }, segments = new[] { new { segmentId = looks.First } } }));
         Assert.NotEqual("failed", ordinary.GetProperty("status").GetString());
-        File.Delete(other.Source);
-        await Refused(Of(other), HttpStatusCode.UnprocessableEntity, "No projeto da referência: A gravação original não está mais no lugar");
+    }
+
+    private static async Task RefusedAsync(Looks looks, object reference, HttpStatusCode status, string message, string route, params object[] regions)
+    {
+        object body = route == "match" ? new { reference, segments = new[] { new { segmentId = looks.First, regions } } } : new { segmentId = looks.First, skin = At(3, Face), reference };
+        var answer = await looks.AskAsync(route, body);
+        var text = JsonNode.Parse(await answer.Content.ReadAsStringAsync())!["error"]!.ToString();
+        Assert.True((status, true) == (answer.StatusCode, text.Contains(message)), $"{answer.StatusCode}: {text}");
     }
 }
