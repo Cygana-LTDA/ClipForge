@@ -24,7 +24,7 @@ const USED_BY_THE_COLOR: Record<string, string> = {
   'sequence/base/useSequenceScreen': 'useSequenceScreen',
   'sequence/base/sequenceReviewApi': 'ReviewJob jsonPost reviewIsActive reviewStatusText',
   'shared/navigation': 'projectPath',
-  'sequence/framing/sequenceFraming': 'progress',
+  'sequence/base/sequenceEasing': 'progress',
 }
 
 type Link = { from: string; module: string; names: string[] }

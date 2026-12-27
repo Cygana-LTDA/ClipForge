@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { request } from '../../shared/projectMedia'
-import { readCaptionLayout } from '../base/sequenceAssembly'
+import { readCaptionLayout } from './sequenceCaptionForms'
 import type { CaptionLayout, CaptionPosition } from '../base/sequenceAssembly'
 import type { FrameFormat } from '../../shared/frameFormats'
 import { restingCaption } from '../base/sequenceFormat'

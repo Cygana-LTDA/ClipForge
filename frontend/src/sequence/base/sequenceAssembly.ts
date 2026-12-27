@@ -1,6 +1,6 @@
 import type { FrameFormatName } from '../../shared/frameFormats'
 import type { WordHighlight } from '../captions/sequenceWordBox'
-import type { FramingCapabilities } from '../framing/SequenceFramingFields'
+import type { FramingCapabilities } from '../framing/sequenceFraming'
 import type { ColorCapabilities, Grade } from '../../color/sequenceColor'
 import type { FadeOperation } from '../finish/sequenceFade'
 import type { SourceFraming } from '../framing/sequenceFraming'
@@ -178,23 +178,3 @@ export const trackLabels: Record<TrackKind, string> = {
 }
 export const trackName = (document: SequenceDocument, id: string, kind: TrackKind) =>
   id === brollTrackId ? 'B-roll' : id === graphicsTrackId ? 'Gráficos' : document.assembly?.tracks.find(track => track.id === id)?.name ?? trackLabels[kind]
-
-export function readCaptionLayout(data: FormData, segmentId: string, cueId: string): CaptionLayout {
-  const placement = data.get('layoutPlacement')
-  return {
-    op: 'layout-caption', segmentId, cueId, text: String(data.get('layoutText') ?? ''),
-    ...(placement === 'set' && { position: { x: Number(data.get('layoutX')), y: Number(data.get('layoutY')) } }),
-    ...(placement === 'clear' && { clearPosition: true }),
-  }
-}
-
-export function readWordCaptions(data: FormData, segmentId: string, range: boolean): WordCaptions {
-  const transcriptRevisionId = String(data.get('transcriptRevisionId') ?? '')
-  if (!transcriptRevisionId) throw new Error('Escolha uma revisão de transcrição disponível.')
-  return {
-    op: 'word-captions', segmentId, transcriptRevisionId, contentHash: String(data.get('contentHash') ?? ''),
-    maxWords: Number(data.get('maxWords')),
-    ...(range && { startWordIndex: Number(data.get('startWordIndex')), endWordIndex: Number(data.get('endWordIndex')) }),
-    ...(data.has('wordPlacement') && { position: { x: Number(data.get('wordX')), y: Number(data.get('wordY')) } }),
-  }
-}

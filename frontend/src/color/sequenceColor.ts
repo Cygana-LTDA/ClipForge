@@ -3,7 +3,7 @@ import { currentFinish } from '../sequence/base/sequenceFinishForm.ts'
 import type { CurrentFinish } from '../sequence/base/sequenceFinishForm'
 import { plainMask, shiftMask, withoutGaps } from './sequenceColorMask.ts'
 import type { ColorMask, MaskCapabilities } from './sequenceColorMask'
-import { progress } from '../sequence/framing/sequenceFraming.ts'
+import { progress } from '../sequence/base/sequenceEasing.ts'
 
 /**
  * The document `clipforge.grade` as the screen edits it (docs/index.html#cor-tela). Names, limits and defaults come from the

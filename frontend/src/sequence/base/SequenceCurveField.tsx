@@ -3,7 +3,7 @@ import CurveNumberFields from '../../shared/CurveNumberFields'
 import CurveEditor from '../../animation/CurveEditor'
 import type { CurveStretch } from '../../animation/CurveEditor'
 import { curveKind, curveNames, curveOfKind, shapedKinds } from '../../shared/sequenceCurves'
-import { editingCurve } from '../framing/sequenceFraming'
+import { editingCurve } from './sequenceEasing'
 
 /** Choice of a curve. `shapes` are the ones with numbers, where the parameter takes them; the sound does not. */
 export default function SequenceCurveField({ label, value, simple, shapes = [], none, stretch, onChange }: {

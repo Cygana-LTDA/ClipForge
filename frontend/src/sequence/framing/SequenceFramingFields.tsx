@@ -4,11 +4,10 @@ import SourceStage from './SourceStage'
 import type { Picture, StageMedia } from './SourceStage'
 import type { Segment } from '../base/sequenceAssembly'
 import { framedPicture, framingWindow, grabWindow, holdWindow, placePoint } from './sequenceFraming'
-import type { FramingPoint, PicturePoint, SourceFraming } from './sequenceFraming'
+import type { FramingCapabilities, FramingPoint, PicturePoint, SourceFraming } from './sequenceFraming'
 import { framingAspects } from '../base/sequenceFormat'
 import { useSequenceScreen } from '../base/useSequenceScreen'
 
-export type FramingCapabilities = { maxPoints: number; minSize: number; minAspect: number; maxAspect: number; canvasAspect: number }
 const round = (value: number) => Math.round(value * 10_000) / 10_000
 
 /** Framing on the source: the window is drawn over the original and, beside it, what the render cuts out at that frame. */
