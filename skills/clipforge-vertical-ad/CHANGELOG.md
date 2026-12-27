@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Avisos e pedido do anúncio (26/12/2026).** O vídeo de quem já funciona não muda. Só um pedido v1 com `cropX` ou `cropY` em fração de pixel deixa de abrir.
+  - **Log sem conversão.** O build avisa quando uma gravação parece Log e nada a converte, e diz o que fazer com o `grade` daquele anúncio ([edit-json-extras.md](references/edit-json-extras.md#ajuste-de-cor-da-edição-no-grade)).
+  - **Revisão.** Sem o programa de cor pronto na máquina, a revisão segue sem a sugestão de ajuste, sem compilar nada, e dá o comando que o prepara.
+  - **Pedido v1.** `cropX` ou `cropY` com fração de pixel é recusado, como na v2; antes a fração era cortada em silêncio. Para o vídeo sair igual, escreva o número sem a fração.
+
+- **A validação completa roda sozinha (26/12/2026).** `references/fila-da-maquina.md`: durante um `--full`, até o teste focado espera.
+
+- **1.27.0 — a cor da Edição no anúncio (26/12/2026).** Sem escolha, tudo sai igual.
+  - **`grade` aceita um `clipforge.grade`**, com camadas, quadros-chave, estilos, LUT e a conversão nova de HDR e Log, na mesma cor da Edição ([edit-json-extras.md](references/edit-json-extras.md#ajuste-de-cor-da-edição-no-grade)). `vignette` pode vir ao lado.
+  - **`matte.py --edit` e `sheet.py --edit`** usam a conversão do `grade` daquele anúncio.
+  - **Halo, grão de filme e camada com máscara** ligados no ajuste são recusados: o anúncio ainda não os desenha.
+  - **`cover_frames.py --edit`** dá aos quadros da capa a cor do vídeo ([capa.md](references/capa.md)).
+  - **Revisão.** O trecho que destoa vem com os números que o aproximariam dos outros. Nada é aplicado.
+
 - **1.26.1 — fila e testes (25/12/2026).** `references/fila-da-maquina.md`: as três faixas de teste, a memória que cada trabalho reserva pelo que os últimos usaram e as suítes que abrem vagas durante a rodada.
 
 - **1.26.0 — os quatro pontos que ainda eram fixos (25/12/2026).** Sem escolha, tudo sai igual.

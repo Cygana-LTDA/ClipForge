@@ -5,7 +5,7 @@ capface.MATTE_PROVIDER (theme «rosto») takes a callable (ed, take, work, frame
 head comes from the matte. This module is the default provider. For each takes[].layers entry with
 `matte` it reads the alpha the plate used:
 - a matte.py --out folder: the folder itself;
-- "auto": the shared-cache entry of the plate's exact request (build.LayerPlan.identity), only if
+- "auto": the shared-cache entry of the plate's exact request (layer_plan.LayerPlan.identity), only if
   it already exists. The caption check never runs RVM: without a finished matte the take is
   analysed as before, by the skin alone.
 The alpha gets the layer's `alpha` levels and `feather`, its `scale` and `x`/`y`, then the take's
@@ -69,7 +69,7 @@ def _smooth(d: np.ndarray, f: int) -> np.ndarray:
 
 def shaped_alpha(a: np.ndarray, layer: dict, edges: dict) -> np.ndarray:
     """Alpha 0-1 of the layer's source frame after the `alpha` levels and the `feather` mask, as in
-    build.LayerPlan.chain (lut, then blend multiply)."""
+    layer_plan.LayerPlan.chain (lut, then blend multiply)."""
     out = a.astype(np.float32)
     if layer.get("alpha"):
         lo, hi = layer["alpha"]

@@ -1,7 +1,7 @@
 """The person layer over a rendered room frame, and her alpha in output coordinates (numpy).
 
 Used by the boards, the card test and the checks. It reproduces the geometry of the ad's plate
-(build.LayerPlan: the matte frame scaled to `shown`, placed at (x, y), the `alpha` levels, alpha
+(layer_plan.LayerPlan: the matte frame scaled to `shown`, placed at (x, y), the `alpha` levels, alpha
 over in straight alpha, and the contact shadow of `cast[].contactShadow` under her, from the same
 contact_shadow.py) but NOT the ad's punch-in nor its sharpening; the grade and its vignette are a step
 apart, over the finished frame (colour.py). So a board made here says «composição aproximada»; the ad's
@@ -113,7 +113,7 @@ def _grow(a: np.ndarray, size: tuple[int, int]) -> np.ndarray:
 
 def with_contact(base: np.ndarray, alpha: np.ndarray, x: int, y: int, contact: dict) -> np.ndarray:
     """The room frame darkened under the feet of the layer whose `alpha` goes at (x, y). Computed on a
-    frame about 360 px wide, like the ad's plate (build.CONTACT_SHADOW_SCALE): the drawing is soft and
+    frame about 360 px wide, like the ad's plate (layer_plan.CONTACT_SHADOW_SCALE): the drawing is soft and
     follows the person's height, not the pixels."""
     H, W = base.shape[:2]
     full = np.zeros((H, W), np.float32)

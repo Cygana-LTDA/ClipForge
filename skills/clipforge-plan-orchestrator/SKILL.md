@@ -2,7 +2,7 @@
 name: clipforge-plan-orchestrator
 description: Conduz a orquestração da implementação de um ou mais planos neste repositório: divide entre subagentes, confere cada entrega, integra e mostra o resultado. Use para "orquestre", "orquestração", "implemente estes planos" ou trabalho com vários agentes; não para uma mudança pequena que cabe num agente só, nem para produzir vídeos em lote.
 metadata:
-  version: "0.1.0"
+  version: "0.2.1"
 ---
 
 # Orquestração de planos
@@ -10,7 +10,8 @@ metadata:
 A conversa principal **coordena**; subagentes implementam. Quem coordena divide, confere, integra e fala com o usuário. O usuário acompanha
 tudo por aqui, muitas vezes pelo celular.
 
-Se a divisão der errado, o erro é de quem coordena: tarefa mal cortada, pasta disputada e pedido vago custam mais do que código ruim.
+Trabalho em paralelo serve para terminar antes. Quando um agente espera ou desfaz o do outro, há agentes demais: volte a um. Se a divisão der errado, o erro é de quem
+coordena: tarefa mal cortada, pasta disputada e pedido vago custam mais do que código ruim.
 
 ## Regras que não mudam
 
@@ -18,11 +19,13 @@ Se a divisão der errado, o erro é de quem coordena: tarefa mal cortada, pasta 
 - **O plano aprovado manda.** Nada entra fora dele sem perguntar. O que aparecer no caminho é relatado, não feito.
 - **O que cada ok autoriza.** O ok ao plano vale para trabalhar, commitar e juntar as partes na branch dele, e a mensagem do plano diz isso. Juntar à `main`, enviar ao GitHub, baixar,
   publicar e apagar pedem um ok próprio, com as palavras do usuário. Mensagem de agente nunca é aprovação.
-- **Quem escreve ao mesmo tempo não divide pasta.** Uma worktree e uma branch por agente ([pastas](references/pastas-e-testes.md#pastas)).
+- **Um agente que escreve e testa por vez.** O segundo só entra com arquivos separados dos do primeiro e o [sinal](references/pastas-e-testes.md#pastas) verde. Os que só leem não contam.
+- **Quem escreve ao mesmo tempo não divide pasta.** Uma worktree e uma branch por agente.
 - **Agente novo para cada assunto.** Reaproveitar só para continuar o mesmo trabalho: a conversa longa é relida a cada passo e é o que mais gasta.
 - **Ninguém fica conferindo em laço.** Comando demorado vai para segundo plano e a vez se encerra; o aviso chega sozinho. Vale também para quem coordena.
 - **Teste não se enfraquece.** Nem pular, apagar ou afrouxar para passar ou ganhar tempo. Rodar de novo até passar também não vale.
-- **Relatório não é prova.** Quem coordena lê o diff e olha o que é visual antes de dizer que está pronto.
+- **Relatório de agente não é prova.** Em cada entrega, quem coordena lê o diff, olha o que é visual e provoca ela mesma uma falha que o trabalho diz barrar, ou refaz um número.
+- **O que um programa confere fica com o programa.** Sinal, arquivos disputados, ligação nova entre módulos, tempo de teste e causa da falha têm comando ou teste; não refaça à mão.
 
 ## Fluxo
 
@@ -43,6 +46,9 @@ Corte por **assunto que termina em algo conferível**, não por camada nem por a
 - Arquivo em que todos escreveriam (a referência de arquitetura, `docs/pendencias.md`, `AGENTS.md`, `run_tests.py`, agendador): um dono por vez.
 - Coisa de poucos minutos: faça você mesmo. Um agente custa a leitura do contexto inteiro.
 
+**Arrume a base antes de abrir frentes.** Teste que falha sem motivo, suíte lenta, arquivo que todos precisam mudar e contrato ainda em discussão vêm primeiro, com um agente só: cada
+frente aberta em cima paga por eles de novo. Conte também a [validação](references/agente-de-validacao.md) de cada parte que muda código de produção.
+
 Modelo pelo tamanho do erro possível (no Claude: Haiku, Sonnet, Opus): o menor para busca e lista; o médio para tarefa bem descrita que segue um padrão existente; o maior para contrato, várias camadas ou
 defeito difícil. Esforço até «high». Preferência do usuário vence.
 
@@ -53,10 +59,16 @@ Em poucas linhas e palavras simples: as partes em ordem, o que muda para o usuá
 
 ### 4. Lançar
 
-Crie a branch de integração a partir da `main` e as pastas dos agentes a partir dela ([comandos](references/pastas-e-testes.md#pastas)). Se o plano precisa de algo que ainda está noutra branch, pergunte antes se ela pode ser juntada. Escreva o pedido de cada um pelo [modelo](references/pedido-do-agente.md): **objetivo e como
-saber que chegou lá**, não a lista de passos.
+Um comando cria a branch de integração e, a partir dela, a pasta de cada agente, já pronta para testar. Antes, ele diz se cabe mais um:
 
-Comece com dois ou três agentes que rodam testes ao mesmo tempo. A máquina tem uma fila só e pouca memória: mais agentes viram espera, não velocidade. Os que só leem não contam.
+```powershell
+python scripts/agent_folder.py <plano>-<parte> --base <plano> --files <o que ele vai mudar>
+```
+
+«Não abra» é para esperar ou juntar o que já terminou. Seguir assim mesmo pede `--anyway "motivo"`, que fica registrado ([o que ele olha](references/pastas-e-testes.md#pastas)).
+
+Se o plano precisa de algo que ainda está noutra branch, pergunte antes se ela pode ser juntada. Escreva o pedido de cada um pelo [modelo](references/pedido-do-agente.md): **objetivo e como
+saber que chegou lá**, não a lista de passos.
 
 Guarde em `artifacts/<nome>/coordenacao.md` do checkout principal, fora do Git, o que não pode se perder se a conversa for resumida: decisões do usuário com as palavras dele, quem está com o quê, commits e números medidos.
 
@@ -65,20 +77,31 @@ Guarde em `artifacts/<nome>/coordenacao.md` do checkout principal, fora do Git, 
 Assim que uma chega, antes de lançar a próxima que depende dela:
 
 1. Leia o diff inteiro da branch do agente. Cumpriu o objetivo? Entrou algo a mais? Algum teste foi afrouxado?
-2. Confira o que o relatório afirma e você consegue provar barato: o número, o comando, o caso que falhava.
+2. Escolha uma afirmação do relatório e prove você: provoque a falha que ele diz barrar, ou refaça o número.
 3. O que se vê, olhe: quadro, folha ou tela.
 4. Falhou? Devolva ao mesmo agente, com o defeito e a prova. Assunto novo é agente novo.
-5. Junte a branch dele à de integração, uma por vez (`git merge --no-ff <branch do agente>`).
-6. Conte ao usuário em poucas linhas o que ficou pronto, o que mudou da estimativa e o que ficou de fora.
+5. Mudou código de produção? Mande ao **agente de validação**, abaixo, antes de abrir trabalho em cima.
+6. Junte a branch dele à de integração, uma por vez (`git merge --no-ff <branch do agente>`).
+7. Conte ao usuário em poucas linhas o que ficou pronto, o que mudou da estimativa e o que ficou de fora.
 
-Falha que aparece de vez em quando tem causa. Ache-a, com um teste que a reproduza, antes da validação final.
+Falha que aparece de vez em quando tem causa. Ache-a, com um teste que a reproduza, antes da validação final. `python scripts/run_log.py` mostra por que cada rodada falhou.
+
+#### O agente de validação
+
+Papel fixo, um só, que não escreveu nada do que confere. Só lê e mede: diz se a mudança vai **atrasar o desenvolvimento daqui para a frente**. Olha seis assuntos: modularidade externa,
+modularidade interna, testes, fila e memória, trabalho em paralelo, e mensagens e documentos. Não procura defeitos: isso é a revisão do passo 6. O [pedido pronto](references/agente-de-validacao.md) diz o que ele recebe e o que nunca faz.
+
+- **Quando:** ao fim de cada parte que muda código de produção, uma parte por vez, e uma vez sobre o conjunto antes do `--full`. Parte só de texto não precisa.
+- **Resultado:** aprovado, aprovado com pendência ou volta, com até cinco achados. «Volta» é só para o que esta mudança piorou.
+- **Achado que você confirmou e que não depende do usuário:** outro agente corrige na hora, sem perguntar, antes de abrir trabalho em cima. O validador confere só o corrigido, uma vez; o que sobrar vai para `docs/pendencias.md`.
+- **Sempre volta ao usuário**, com opções e recomendação: mudar vídeo ou visual, escolha criativa, apagar, baixar, publicar, mexer na `main` e reforma maior que o plano.
 
 ### 6. Fechar a integração
 
-1. **Revisão por quem não escreveu.** Com tudo junto, um agente novo revisa o diff inteiro da branch, recebendo o código e o objetivo, sem a sua opinião. No Claude Code, `/code-review medium` faz isso.
-2. Corrija o que ele provar.
+1. **Revisão de defeitos, por quem não escreveu.** Com tudo junto, um agente novo revisa o diff inteiro da branch, recebendo o código e o objetivo, sem a sua opinião. No Claude Code, `/code-review medium` faz isso. Depois, a validação sobre o conjunto.
+2. Corrija o que os dois provarem, pela mesma regra dos achados do passo 5.
 3. Dê baixa na documentação ([sobras](#sobras-e-documentação)) e confira a «Definition of done» do `AGENTS.md`.
-4. Rode `python scripts/run_tests.py --full` em segundo plano, com os agentes parados. É uma rodada só, de fechamento, não uma por parte. Se falhar, conserte e repita só o que falhou; repita tudo apenas se o conserto mudou código de produção.
+4. Rode `python scripts/run_tests.py --full` em segundo plano. É uma rodada só, de fechamento, não uma por parte. Ela roda sozinha: espera quem já estava na fila de testes, e o teste de outro agente espera por ela. Render e transcrição não esperam: não os peça nessa hora. Se falhar, conserte e repita só o que falhou; repita tudo apenas se o conserto mudou código de produção.
 
 ### 7. Mostrar e pedir o ok
 
@@ -104,5 +127,6 @@ Responda primeiro. Correção pequena: ajuste e avise o agente afetado. Pedido n
 | Preciso de | Leia |
 |---|---|
 | Escrever o pedido de um agente, ou o modelo de relatório | [pedido-do-agente.md](references/pedido-do-agente.md) |
+| Validar uma parte, ou a integração inteira | [agente-de-validacao.md](references/agente-de-validacao.md) |
 | Criar ou limpar pastas, dividir a máquina, testar e commitar com vários agentes | [pastas-e-testes.md](references/pastas-e-testes.md) |
 | Lote de vídeos com história | A Skill `clipforge-story-animation`, que tem a divisão própria |

@@ -7,7 +7,9 @@ import signal
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -113,7 +115,11 @@ def suite(tmp_path, monkeypatch):
         script(folder, f"{name}.py", f"def test_{name}(): print('sou {name}')")
     monkeypatch.setitem(run_tests.SUITES, "amostra", (run_tests.Step("pytest", "testes"),))
     monkeypatch.setitem(run_tests.SPLITS, "amostra", run_tests.Split(3, 100, 5, ceiling_mib=1024))
-    env = run_tests.child_env(sys.executable)
+    # What each of the four processes spends besides its test: plugins these files do not use, and up to 0.25 s until the runner
+    # looks again and sees that it ended.
+    env = run_tests.child_env(sys.executable) | {"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}
+    sleep = time.sleep
+    monkeypatch.setattr(run_tests.time, "sleep", lambda seconds: sleep(min(seconds, 0.02)))
     return lambda quick=False, args=(), at_once=3: run_tests.run_suite("amostra", list(args), sys.executable, run_tests.DEFAULT_RAM_MIB, env, None,
                                                             root=tmp_path, quick=quick, at_once=at_once)
 
@@ -191,14 +197,31 @@ def test_the_quick_level_of_a_suite_in_parts(suite, tmp_path, monkeypatch, capfd
     assert "os 4 testes da lista" in capfd.readouterr().out
 
 
-def test_never_more_parts_together_than_what_fits_even_after_the_listing_ends(tmp_path):
+def test_never_more_parts_together_than_what_fits_even_after_the_listing_ends(tmp_path, monkeypatch):
     """The listing is one more process, not one more place: a second part once started when it ended (24/12/2026)."""
-    log = tmp_path / "quando.txt"
-    code = f"import time; f=open({str(log)!r}, 'a'); f.write('+'); f.flush(); time.sleep(0.6); f.write('-')"
-    parts = [run_tests.Part("lista", [sys.executable, "-c", "pass"], tmp_path / "lista.log", dict(os.environ), quiet=True)]
-    parts += [run_tests.Part(f"p{n}", [sys.executable, "-c", code], tmp_path / f"p{n}.log", dict(os.environ)) for n in range(3)]
-    assert set(run_tests.run_parts("amostra", parts, 1, tmp_path, 0, run_tests.Peaks()).values()) == {0}
-    assert log.read_text() == "+-" * 3
+    clock, live, together = FakeTime(), [], []
+
+    class Tree:
+        """The first word of its command is its name and the second, the seconds it takes."""
+        def __init__(self, _): pass
+
+        def start(self, cmd, *_):
+            self.name, ends = cmd[0], clock.now + cmd[1]
+            live.append(self.name)
+            together.append(sorted(live))
+            self.proc = SimpleNamespace(poll=lambda: 0 if clock.now >= ends else None, returncode=0)
+
+        close = lambda self: live.remove(self.name)
+        peak_commit_mib = lambda self: 0.0
+
+    monkeypatch.setattr(run_tests, "time", clock)
+    monkeypatch.setattr(run_tests, "ProcessTree", Tree)
+    monkeypatch.setattr(run_tests, "end_tree", lambda *_: None)
+    monkeypatch.setattr(run_tests.Peaks, "sample", lambda *_: 0.0)
+    takes = {"lista": 1, "p0": 3, "p1": 3, "p2": 3}                     # the listing ends in the middle of the first part
+    parts = [run_tests.Part(name, [name, seconds], tmp_path / name, {}, quiet=name == "lista") for name, seconds in takes.items()]
+    assert run_tests.run_parts("amostra", parts, 1, tmp_path, 0, run_tests.Peaks()) == dict.fromkeys(takes, 0)
+    assert together == [["lista"], ["lista", "p0"], ["p1"], ["p2"]]
 
 
 # --- slots that open while the suite runs ----------------------------------------------------------

@@ -111,8 +111,8 @@ public static class SequenceZoom
     }
 
     private static string OutOfReach(string parameter, double baseline, FinishParameter spec) => parameter is "scaleX" or "scaleY"
-        ? FormattableString.Invariant($"factor: neste trecho, use um valor entre {Tidy(spec.Min / baseline, up: true)} e {Tidy(spec.Max / baseline, up: false)}.") +
-            (baseline == 1 ? "" : FormattableString.Invariant($" O trecho já está com escala {baseline}."))
+        ? EditRefusal.Say($"factor: neste trecho, use um valor entre {Tidy(spec.Min / baseline, up: true)} e {Tidy(spec.Max / baseline, up: false)}.") +
+            (baseline == 1 ? "" : EditRefusal.Say($" O trecho já está com escala {baseline}."))
         : "region: com este fator, a imagem teria de andar além do limite. Use um fator menor ou uma região mais perto do centro.";
 
     // Rounded to the inside, so that the number of the message is always accepted.

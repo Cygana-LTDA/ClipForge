@@ -135,7 +135,7 @@ def folder_footage(folder: Path, edit: Path | None = None, take: str | None = No
         if i is None or i not in cut:
             raise ValueError(f"o take {take} não tem camada com matte" + ("" if i is None else f" em layers[{i}]"))
         shown = tuple(max(2, int(round(v * layers[i]["scale"] / 2)) * 2) for v in size)
-        feather = adlink.build().feather_edges(layers[i], size, shown)
+        feather = adlink.layer_plan().feather_edges(layers[i], size, shown)
     return Footage(take=take or "", layer=layer or 0, fgr=found["fgr"], pha=found["pha"], base=0, pad=0, lead=0,
                    frames=int(found["info"]["frames"]), size=size, shown=size, x=0, y=0, alpha=None,
                    origin="folder", feather=feather), found["info"]

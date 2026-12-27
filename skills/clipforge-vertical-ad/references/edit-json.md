@@ -21,11 +21,11 @@ A v2 (vários brutos e enquadramento por trecho) está em [edit-json-fontes.md](
 | `source` | Só v1. Bruto (MOV/MP4). A rotação é aplicada pelo decoder. Em v2 é proibido: use `sources`. |
 | `language`, `hotwords` | Idioma e termos que ajudam o Whisper (marca, termos do roteiro). |
 | `fps` | 30. |
-| `frame` | `scale` (1.2), `cropX`/`cropY` do recorte 1080×1920 depois da escala, `face` [x, y] no quadro de saída (centro dos zooms). Em v1, `scale` é relativo ao bruto decodificado; em v2, ao quadro normalizado de 1080 px de largura. Opcional em v1 e v2 (campos ausentes usam `adlib.FRAME_DEFAULTS`: scale 1.2, cropX 0, cropY 220, face [648, 690]). Em v2, `adlib.load_edit` recusa chaves desconhecidas em `frame`, `takes[].frame` e `sources.<id>`, e `null` no lugar desses objetos ou de seus campos (não é tipo aceito); em v1 o `frame` global não é validado. |
+| `frame` | `scale` (1.2), `cropX`/`cropY` do recorte 1080×1920 depois da escala, `face` [x, y] no quadro de saída (centro dos zooms). Em v1, `scale` é relativo ao bruto decodificado; em v2, ao quadro normalizado de 1080 px de largura. Opcional em v1 e v2 (campos ausentes usam `adlib.FRAME_DEFAULTS`: scale 1.2, cropX 0, cropY 220, face [648, 690]). Em v2, `adlib.load_edit` recusa chaves desconhecidas em `frame`, `takes[].frame` e `sources.<id>`, e `null` no lugar desses objetos ou de seus campos (não é tipo aceito); em v1, eles valem como ausentes. |
 | `tonemap` | `auto` (detecta HLG/PQ), `on` ou `off`. Em v2 é o padrão das fontes sem `tonemap` próprio. |
 | `defaults` | Opcional. `"neutral"`: o que faltar em `grade` vale `neutral`, e em `frame`, escala 1 sem corte. Sem o campo (ou `"historical"`), valem os padrões dos primeiros vídeos, e por isso um `edit.json` antigo não muda. Não preenche mais nada. |
 | `review` | Opcional. Os limites dos avisos do `review.py` que o estilo pede: `rhythm` (`{"minGap": s, "maxGap": s}` ou `"off"`), `glitchMax` (número ou `"off"`) e `musicUnderVoiceDb` (6 a 60). Sem o campo: 1,2 s, 4 s, 2 e 18 dB. Só muda o aviso, nunca o vídeo. |
-| `grade` | `neutral`, `lotus-dark` (o look da Lotus, que sai quando faltam `grade` e `defaults`: declare um dos dois), `kit:<nome>` (um ponto de partida do kit da marca), ou um objeto com ponto de partida e ajustes aplicados depois do preset (seção [Cor](#cor-grade-como-objeto)). |
+| `grade` | `neutral`, `lotus-dark` (o look da Lotus, que sai quando faltam `grade` e `defaults`: declare um dos dois), `kit:<nome>` (um ponto de partida do kit da marca), ou um objeto com ponto de partida e ajustes ([Cor](#cor-grade-como-objeto)). Ou [o ajuste de cor da Edição](edit-json-extras.md#ajuste-de-cor-da-edição-no-grade). |
 | `variant` | Opcional. `ad` (padrão) ou `organic` (tela final curta ou loop; seção [Variante](#variante-orgânica-e-loop)). |
 | `destinations` | Opcional. Lista de `reels`, `meta-ads`, `tiktok`, `shorts` (padrão: os quatro). Define as áreas seguras que a prévia desenha e o `review.py` confere ([limites-do-programa.md](limites-do-programa.md#áreas-seguras-por-destino)). Quando o edit **declara** o campo com `meta-ads`, `tiktok` ou `shorts`, o template usa o layout seguro (título em y 305, flash da marca em x 130, tela final compacta; `TIMING.safeLayout`, `END_BTN_Y` = 978). Sem o campo (vídeos aprovados até 02/12/2026), o layout histórico continua igual. Declare-o em todo vídeo novo. |
 | `hooks` | Opcional. Aberturas alternativas sobre o mesmo miolo; cada uma vira uma entrega ([Ganchos](edit-json-extras.md#ganchos-hooks)). |
@@ -83,7 +83,7 @@ Os ajustes entram depois do preset, nesta ordem, e só os diferentes do neutro g
 
 Campo desconhecido ou valor fora da faixa é erro (nunca é limitado em silêncio). Confira o efeito com `review.py --summary` (luma, pretos/brancos estourados, saturação e branco R−G/B−G por trecho; aviso quando o branco tem dominante) em vez de FFmpeg avulso.
 
-Outro ponto de partida, escrito no vídeo ou no kit da marca, com brilho, gama, balanço por tom e curva: [edit-json-extras.md](edit-json-extras.md#ponto-de-partida-de-cor-preset-como-objeto).
+Outro ponto de partida, no vídeo ou no kit, com brilho, gama, balanço e curva: [edit-json-extras.md](edit-json-extras.md#ponto-de-partida-de-cor-preset-como-objeto).
 
 ## Variante orgânica e loop
 

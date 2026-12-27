@@ -108,20 +108,25 @@ def cited_options(markdown: str) -> list[tuple[int, str | None, str]]:
 
 
 @lru_cache(maxsize=None)
+def text_of(path: Path) -> str:
+    return path.read_text(encoding="utf-8-sig")
+
+
+@lru_cache(maxsize=None)
 def script_paths() -> dict[str, list[Path]]:
     paths: dict[str, list[Path]] = {}
     for root in (SKILLS, VERTICAL_AD, SCHEDULER, REPO / "scripts", REPO / "worker", REPO / "animation", REPO / "pixelstudio"):
         for pattern in ("*.py", "*.cjs", "*.js"):
             for p in root.rglob(pattern):
                 if not {"node_modules", "dist", "tests", "_arquivadas"} & set(p.parts) \
-                        and "_movido" not in p.read_text(encoding="utf-8-sig"):          # the old addresses have no options
+                        and "_movido" not in text_of(p):          # the old addresses have no options
                     paths.setdefault(p.name, []).append(p)
     return paths
 
 
 @lru_cache(maxsize=None)
 def options_of(path: Path) -> set[str]:
-    source = path.read_text(encoding="utf-8-sig")
+    source = text_of(path)
     if path.suffix == ".py" and add_argument_calls(source):
         return script_options(source)
     return set(OPTION_RE.findall(source))                # Node scripts and hand-written parsing
@@ -137,6 +142,9 @@ def citation_problems(doc: Path, scripts: dict[str, list[Path]], skill: Path) ->
         else:
             found = scripts.get(name, [])
             candidates = [p for p in found if skill in p.parents] or found
+        # The scripts that write the option go first: reading the code of the hundreds that do not took 1,6 s, and it is
+        # only needed to say that nobody has it.
+        candidates = sorted(candidates, key=lambda p: option not in text_of(p))
         if candidates and not any(option in options_of(p) for p in candidates):
             problems.append(f"{doc.name}:{line}: {option} não existe em {name or 'nenhum script'}")
     return problems

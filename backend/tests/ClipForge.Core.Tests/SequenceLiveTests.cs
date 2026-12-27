@@ -79,7 +79,7 @@ public sealed class SequenceLiveTests
             ["x"] = new(Wobble: Hand, Frames: Length), ["rotation"] = new(Wobble: Hand with { Amount = .5 }, Frames: Length)
         }, Keys: new Dictionary<string, FinishKey[]> { ["scaleX"] = [new(0, scale)], ["scaleY"] = [new(0, scale)] });
         if (accepted) SequenceFinishing.Validate(finish, Length);
-        else Assert.Contains("scaleX e scaleY a partir de 1.04", Assert.Throws<ArgumentException>(() => SequenceFinishing.Validate(finish, Length)).Message);
+        else Assert.Contains("scaleX e scaleY a partir de 1,04", Assert.Throws<ArgumentException>(() => SequenceFinishing.Validate(finish, Length)).Message);
     }
 
     private static VideoFinish Finish(string name, LiveMotion live, FinishKey[]? keys = null) => new(

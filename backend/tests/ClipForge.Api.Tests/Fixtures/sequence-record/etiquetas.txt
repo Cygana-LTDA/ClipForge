@@ -1,0 +1,242 @@
+sequência = sequence-1080x1920-30fps-48khz-v2
+sequência deitada = sequence-1920x1080-30fps-48khz-v2
+percepção = /perception-v1
+ruído = /audio-recovery-v1
+leitura do texto = /text-legibility-v1
+reenquadramento = /reframing-v1.1
+volume final = /mp4-audio-level-v1
+pausas = /pause-cut-v1
+comparação da voz = /voice-comparison-v1
+fonte da cor = color-source-1280-30fps-v2
+máscara que segue = mask-follow-v1
+recorte da pessoa = person-mask-v1
+voz = /voice-v1
+voz limpa = /voice-cleaner-v1
+música = /music-v1
+faixa cheia = -tv-range-v1
+cor = /grade-v2
+Log = /log-bt709-v1
+máscara = /mask-v1
+pessoa = /person-v2
+película = /film-v1
+pedaços = /pieces-v1
+contraste da legenda = caption-contrast-v1
+rede do limpador = 75e11fa16445f560cb6b021521ddb89e89270d13b83089705d98776f58fd7915
+rede da pessoa = 88d4531297118f595bf2fd60f6f566aec2e559393802d1f436c380f0cbbd2828
+
+simples | frame | <sequência> | ffmpeg
+simples | segment | <sequência> | ffmpeg
+simples | board | <sequência> | ffmpeg
+simples | audio | <sequência> | ffmpeg
+simples | comparison | <sequência> | ffmpeg
+simples ao lado de simples | comparison | <sequência> | ffmpeg
+simples | qc | <sequência> | ffmpeg + <contraste da legenda>
+simples | export | <sequência> | ffmpeg
+simples | perception | <sequência><percepção> | ffmpeg
+simples | audio-recovery | <sequência><ruído> | ffmpeg
+simples | text-legibility | <sequência><leitura do texto> | ffmpeg
+simples | reframing | <sequência><reenquadramento> | ffmpeg + detector
+simples | audio-level | <sequência><volume final> | ffmpeg
+simples | pause-cut | <sequência><pausas> | ffmpeg
+simples | voice-comparison | <sequência><comparação da voz> | ffmpeg
+simples | color-source | <fonte da cor> | ffmpeg
+simples | mask-follow | <máscara que segue> | ffmpeg + detector
+simples | person-mask | <recorte da pessoa><pessoa> | ffmpeg + <rede da pessoa>
+voz tratada | frame | <sequência> | ffmpeg
+voz tratada | segment | <sequência><voz> | ffmpeg
+voz tratada | board | <sequência> | ffmpeg
+voz tratada | audio | <sequência><voz> | ffmpeg
+voz tratada | comparison | <sequência> | ffmpeg
+simples ao lado de voz tratada | comparison | <sequência> | ffmpeg
+voz tratada | qc | <sequência><voz> | ffmpeg + <contraste da legenda>
+voz tratada | export | <sequência><voz> | ffmpeg
+voz tratada | perception | <sequência><percepção><voz> | ffmpeg
+voz tratada | audio-recovery | <sequência><ruído><voz> | ffmpeg
+voz tratada | text-legibility | <sequência><leitura do texto> | ffmpeg
+voz tratada | reframing | <sequência><reenquadramento> | ffmpeg + detector
+voz tratada | audio-level | <sequência><volume final> | ffmpeg
+voz tratada | pause-cut | <sequência><pausas><voz> | ffmpeg
+voz tratada | voice-comparison | <sequência><comparação da voz><voz> | ffmpeg
+voz tratada | color-source | <fonte da cor> | ffmpeg
+voz tratada | mask-follow | <máscara que segue> | ffmpeg + detector
+voz tratada | person-mask | <recorte da pessoa><pessoa> | ffmpeg + <rede da pessoa>
+voz limpa | frame | <sequência> | ffmpeg
+voz limpa | segment | <sequência><voz><voz limpa> | ffmpeg + <rede do limpador>
+voz limpa | board | <sequência> | ffmpeg
+voz limpa | audio | <sequência><voz><voz limpa> | ffmpeg + <rede do limpador>
+voz limpa | comparison | <sequência> | ffmpeg
+simples ao lado de voz limpa | comparison | <sequência> | ffmpeg
+voz limpa | qc | <sequência><voz><voz limpa> | ffmpeg + <contraste da legenda> + <rede do limpador>
+voz limpa | export | <sequência><voz><voz limpa> | ffmpeg + <rede do limpador>
+voz limpa | perception | <sequência><percepção><voz><voz limpa> | ffmpeg + <rede do limpador>
+voz limpa | audio-recovery | <sequência><ruído><voz><voz limpa> | ffmpeg + <rede do limpador>
+voz limpa | text-legibility | <sequência><leitura do texto> | ffmpeg
+voz limpa | reframing | <sequência><reenquadramento> | ffmpeg + detector
+voz limpa | audio-level | <sequência><volume final> | ffmpeg
+voz limpa | pause-cut | <sequência><pausas><voz><voz limpa> | ffmpeg + <rede do limpador>
+voz limpa | voice-comparison | <sequência><comparação da voz><voz><voz limpa> | ffmpeg + <rede do limpador>
+voz limpa | color-source | <fonte da cor> | ffmpeg
+voz limpa | mask-follow | <máscara que segue> | ffmpeg + detector
+voz limpa | person-mask | <recorte da pessoa><pessoa> | ffmpeg + <rede da pessoa>
+música | frame | <sequência> | ffmpeg
+música | segment | <sequência><música> | ffmpeg
+música | board | <sequência> | ffmpeg
+música | audio | <sequência><música> | ffmpeg
+música | comparison | <sequência> | ffmpeg
+simples ao lado de música | comparison | <sequência> | ffmpeg
+música | qc | <sequência><música> | ffmpeg + <contraste da legenda>
+música | export | <sequência><música> | ffmpeg
+música | perception | <sequência><percepção> | ffmpeg
+música | audio-recovery | <sequência><ruído> | ffmpeg
+música | text-legibility | <sequência><leitura do texto> | ffmpeg
+música | reframing | <sequência><reenquadramento> | ffmpeg + detector
+música | audio-level | <sequência><volume final><música> | ffmpeg
+música | pause-cut | <sequência><pausas><música> | ffmpeg
+música | voice-comparison | <sequência><comparação da voz> | ffmpeg
+música | color-source | <fonte da cor> | ffmpeg
+música | mask-follow | <máscara que segue> | ffmpeg + detector
+música | person-mask | <recorte da pessoa><pessoa> | ffmpeg + <rede da pessoa>
+cor | frame | <sequência><cor> | ffmpeg
+cor | segment | <sequência><cor> | ffmpeg
+cor | board | <sequência><cor> | ffmpeg
+cor | audio | <sequência> | ffmpeg
+cor | comparison | <sequência><cor> | ffmpeg
+simples ao lado de cor | comparison | <sequência><cor> | ffmpeg
+cor | qc | <sequência><cor> | ffmpeg + <contraste da legenda>
+cor | export | <sequência><cor> | ffmpeg
+cor | perception | <sequência><percepção><cor> | ffmpeg
+cor | audio-recovery | <sequência><ruído> | ffmpeg
+cor | text-legibility | <sequência><leitura do texto> | ffmpeg
+cor | reframing | <sequência><reenquadramento><cor> | ffmpeg + detector
+cor | audio-level | <sequência><volume final> | ffmpeg
+cor | pause-cut | <sequência><pausas> | ffmpeg
+cor | voice-comparison | <sequência><comparação da voz> | ffmpeg
+cor | color-source | <fonte da cor> | ffmpeg
+cor | mask-follow | <máscara que segue> | ffmpeg + detector
+cor | person-mask | <recorte da pessoa><pessoa> | ffmpeg + <rede da pessoa>
+cor de Log sem matriz | frame | <sequência><cor><Log> | ffmpeg
+cor de Log sem matriz | segment | <sequência><cor><Log> | ffmpeg
+cor de Log sem matriz | board | <sequência><cor><Log> | ffmpeg
+cor de Log sem matriz | audio | <sequência> | ffmpeg
+cor de Log sem matriz | comparison | <sequência><cor><Log> | ffmpeg
+simples ao lado de cor de Log sem matriz | comparison | <sequência><cor><Log> | ffmpeg
+cor de Log sem matriz | qc | <sequência><cor><Log> | ffmpeg + <contraste da legenda>
+cor de Log sem matriz | export | <sequência><cor><Log> | ffmpeg
+cor de Log sem matriz | perception | <sequência><percepção><cor><Log> | ffmpeg
+cor de Log sem matriz | audio-recovery | <sequência><ruído> | ffmpeg
+cor de Log sem matriz | text-legibility | <sequência><leitura do texto> | ffmpeg
+cor de Log sem matriz | reframing | <sequência><reenquadramento><cor><Log> | ffmpeg + detector
+cor de Log sem matriz | audio-level | <sequência><volume final> | ffmpeg
+cor de Log sem matriz | pause-cut | <sequência><pausas> | ffmpeg
+cor de Log sem matriz | voice-comparison | <sequência><comparação da voz> | ffmpeg
+cor de Log sem matriz | color-source | <fonte da cor> | ffmpeg
+cor de Log sem matriz | mask-follow | <máscara que segue> | ffmpeg + detector
+cor de Log sem matriz | person-mask | <recorte da pessoa><pessoa> | ffmpeg + <rede da pessoa>
+máscara | frame | <sequência><cor><máscara> | ffmpeg
+máscara | segment | <sequência><cor><máscara> | ffmpeg
+máscara | board | <sequência><cor><máscara> | ffmpeg
+máscara | audio | <sequência> | ffmpeg
+máscara | comparison | <sequência><cor><máscara> | ffmpeg
+simples ao lado de máscara | comparison | <sequência><cor><máscara> | ffmpeg
+máscara | qc | <sequência><cor><máscara> | ffmpeg + <contraste da legenda>
+máscara | export | <sequência><cor><máscara> | ffmpeg
+máscara | perception | <sequência><percepção><cor><máscara> | ffmpeg
+máscara | audio-recovery | <sequência><ruído> | ffmpeg
+máscara | text-legibility | <sequência><leitura do texto> | ffmpeg
+máscara | reframing | <sequência><reenquadramento><cor><máscara> | ffmpeg + detector
+máscara | audio-level | <sequência><volume final> | ffmpeg
+máscara | pause-cut | <sequência><pausas> | ffmpeg
+máscara | voice-comparison | <sequência><comparação da voz> | ffmpeg
+máscara | color-source | <fonte da cor> | ffmpeg
+máscara | mask-follow | <máscara que segue> | ffmpeg + detector
+máscara | person-mask | <recorte da pessoa><pessoa> | ffmpeg + <rede da pessoa>
+máscara da pessoa | frame | <sequência><cor><máscara><pessoa> | ffmpeg + <rede da pessoa>
+máscara da pessoa | segment | <sequência><cor><máscara><pessoa> | ffmpeg + <rede da pessoa>
+máscara da pessoa | board | <sequência><cor><máscara><pessoa> | ffmpeg + <rede da pessoa>
+máscara da pessoa | audio | <sequência> | ffmpeg
+máscara da pessoa | comparison | <sequência><cor><máscara><pessoa> | ffmpeg + <rede da pessoa>
+simples ao lado de máscara da pessoa | comparison | <sequência><cor><máscara><pessoa> | ffmpeg + <rede da pessoa>
+máscara da pessoa | qc | <sequência><cor><máscara><pessoa> | ffmpeg + <contraste da legenda> + <rede da pessoa>
+máscara da pessoa | export | <sequência><cor><máscara><pessoa> | ffmpeg + <rede da pessoa>
+máscara da pessoa | perception | <sequência><percepção><cor><máscara><pessoa> | ffmpeg + <rede da pessoa>
+máscara da pessoa | audio-recovery | <sequência><ruído> | ffmpeg
+máscara da pessoa | text-legibility | <sequência><leitura do texto> | ffmpeg
+máscara da pessoa | reframing | <sequência><reenquadramento><cor><máscara><pessoa> | ffmpeg + <rede da pessoa> + detector
+máscara da pessoa | audio-level | <sequência><volume final> | ffmpeg
+máscara da pessoa | pause-cut | <sequência><pausas> | ffmpeg
+máscara da pessoa | voice-comparison | <sequência><comparação da voz> | ffmpeg
+máscara da pessoa | color-source | <fonte da cor> | ffmpeg
+máscara da pessoa | mask-follow | <máscara que segue> | ffmpeg + detector
+máscara da pessoa | person-mask | <recorte da pessoa><pessoa> | ffmpeg + <rede da pessoa>
+película | frame | <sequência><cor><película> | ffmpeg
+película | segment | <sequência><cor><película> | ffmpeg
+película | board | <sequência><cor><película> | ffmpeg
+película | audio | <sequência> | ffmpeg
+película | comparison | <sequência><cor><película> | ffmpeg
+simples ao lado de película | comparison | <sequência><cor><película> | ffmpeg
+película | qc | <sequência><cor><película> | ffmpeg + <contraste da legenda>
+película | export | <sequência><cor><película> | ffmpeg
+película | perception | <sequência><percepção><cor><película> | ffmpeg
+película | audio-recovery | <sequência><ruído> | ffmpeg
+película | text-legibility | <sequência><leitura do texto> | ffmpeg
+película | reframing | <sequência><reenquadramento><cor><película> | ffmpeg + detector
+película | audio-level | <sequência><volume final> | ffmpeg
+película | pause-cut | <sequência><pausas> | ffmpeg
+película | voice-comparison | <sequência><comparação da voz> | ffmpeg
+película | color-source | <fonte da cor> | ffmpeg
+película | mask-follow | <máscara que segue> | ffmpeg + detector
+película | person-mask | <recorte da pessoa><pessoa> | ffmpeg + <rede da pessoa>
+deitada | frame | <sequência deitada> | ffmpeg
+deitada | segment | <sequência deitada> | ffmpeg
+deitada | board | <sequência deitada> | ffmpeg
+deitada | audio | <sequência deitada> | ffmpeg
+deitada | comparison | <sequência deitada> | ffmpeg
+simples ao lado de deitada | comparison | <sequência> | ffmpeg
+deitada | qc | <sequência deitada> | ffmpeg + <contraste da legenda>
+deitada | export | <sequência deitada><pedaços> | ffmpeg
+deitada | perception | <sequência deitada><percepção> | ffmpeg
+deitada | audio-recovery | <sequência deitada><ruído> | ffmpeg
+deitada | text-legibility | <sequência deitada><leitura do texto> | ffmpeg
+deitada | reframing | <sequência deitada><reenquadramento> | ffmpeg + detector
+deitada | audio-level | <sequência deitada><volume final> | ffmpeg
+deitada | pause-cut | <sequência deitada><pausas> | ffmpeg
+deitada | voice-comparison | <sequência deitada><comparação da voz> | ffmpeg
+deitada | color-source | <fonte da cor> | ffmpeg
+deitada | mask-follow | <máscara que segue> | ffmpeg + detector
+deitada | person-mask | <recorte da pessoa><pessoa> | ffmpeg + <rede da pessoa>
+deitada em faixa cheia | frame | <sequência deitada><faixa cheia> | ffmpeg
+deitada em faixa cheia | segment | <sequência deitada><faixa cheia> | ffmpeg
+deitada em faixa cheia | board | <sequência deitada><faixa cheia> | ffmpeg
+deitada em faixa cheia | audio | <sequência deitada> | ffmpeg
+deitada em faixa cheia | comparison | <sequência deitada><faixa cheia> | ffmpeg
+simples ao lado de deitada em faixa cheia | comparison | <sequência><faixa cheia> | ffmpeg
+deitada em faixa cheia | qc | <sequência deitada><faixa cheia> | ffmpeg + <contraste da legenda>
+deitada em faixa cheia | export | <sequência deitada><faixa cheia><pedaços> | ffmpeg
+deitada em faixa cheia | perception | <sequência deitada><percepção><faixa cheia> | ffmpeg
+deitada em faixa cheia | audio-recovery | <sequência deitada><ruído> | ffmpeg
+deitada em faixa cheia | text-legibility | <sequência deitada><leitura do texto> | ffmpeg
+deitada em faixa cheia | reframing | <sequência deitada><reenquadramento><faixa cheia> | ffmpeg + detector
+deitada em faixa cheia | audio-level | <sequência deitada><volume final> | ffmpeg
+deitada em faixa cheia | pause-cut | <sequência deitada><pausas> | ffmpeg
+deitada em faixa cheia | voice-comparison | <sequência deitada><comparação da voz> | ffmpeg
+deitada em faixa cheia | color-source | <fonte da cor> | ffmpeg
+deitada em faixa cheia | mask-follow | <máscara que segue> | ffmpeg + detector
+deitada em faixa cheia | person-mask | <recorte da pessoa><pessoa> | ffmpeg + <rede da pessoa>
+deitada com tudo | frame | <sequência deitada><faixa cheia><cor><Log><máscara><pessoa><película> | ffmpeg + <rede da pessoa>
+deitada com tudo | segment | <sequência deitada><voz><voz limpa><música><faixa cheia><cor><Log><máscara><pessoa><película> | ffmpeg + <rede do limpador> + <rede da pessoa>
+deitada com tudo | board | <sequência deitada><faixa cheia><cor><Log><máscara><pessoa><película> | ffmpeg + <rede da pessoa>
+deitada com tudo | audio | <sequência deitada><voz><voz limpa><música> | ffmpeg + <rede do limpador>
+deitada com tudo | comparison | <sequência deitada><faixa cheia><cor><Log><máscara><pessoa><película> | ffmpeg + <rede da pessoa>
+simples ao lado de deitada com tudo | comparison | <sequência><faixa cheia><cor><Log><máscara><pessoa><película> | ffmpeg + <rede da pessoa>
+deitada com tudo | qc | <sequência deitada><voz><voz limpa><música><faixa cheia><cor><Log><máscara><pessoa><película> | ffmpeg + <contraste da legenda> + <rede do limpador> + <rede da pessoa>
+deitada com tudo | export | <sequência deitada><voz><voz limpa><música><faixa cheia><cor><Log><máscara><pessoa><película><pedaços> | ffmpeg + <rede do limpador> + <rede da pessoa>
+deitada com tudo | perception | <sequência deitada><percepção><voz><voz limpa><faixa cheia><cor><Log><máscara><pessoa><película> | ffmpeg + <rede do limpador> + <rede da pessoa>
+deitada com tudo | audio-recovery | <sequência deitada><ruído><voz><voz limpa> | ffmpeg + <rede do limpador>
+deitada com tudo | text-legibility | <sequência deitada><leitura do texto> | ffmpeg
+deitada com tudo | reframing | <sequência deitada><reenquadramento><faixa cheia><cor><Log><máscara><pessoa><película> | ffmpeg + <rede da pessoa> + detector
+deitada com tudo | audio-level | <sequência deitada><volume final><música> | ffmpeg
+deitada com tudo | pause-cut | <sequência deitada><pausas><voz><voz limpa><música> | ffmpeg + <rede do limpador>
+deitada com tudo | voice-comparison | <sequência deitada><comparação da voz><voz><voz limpa> | ffmpeg + <rede do limpador>
+deitada com tudo | color-source | <fonte da cor> | ffmpeg
+deitada com tudo | mask-follow | <máscara que segue> | ffmpeg + detector
+deitada com tudo | person-mask | <recorte da pessoa><pessoa> | ffmpeg + <rede da pessoa>

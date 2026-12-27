@@ -1,0 +1,127 @@
+"""A test that reads or imports a file of another module is called when that file changes (scripts/suite_map.py): what the
+map does not know only fails in --full, in front of somebody who changed neither (26/12/2026).
+
+Only the text is read: paths written with `/`, Path.Combine, PathOf or a relative string, and the imports of Python. A path put together in
+another way passes unseen."""
+import ast
+import posixpath
+import re
+import subprocess
+import sys
+from functools import lru_cache
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts"))
+import suite_map  # noqa: E402
+
+# Tests that write the paths of the repository without reading what is there.
+ONLY_NAMED = {
+    "test_run_tests.py": "asks the map about paths, and makes repositories of its own",
+    "test_commit_checkout.py": "makes a repository of its own", "test_agent_folder.py": "makes a repository of its own",
+    "AnimationLintQueueTests.cs": "deletes the renderer of a sandbox", "AnimationTestSupport.cs": "a brand guide with the name of its source"}
+BY_NAME = re.compile(r"e2e|EndToEnd|/(golden|integration)/")       # need Blender or a browser: RENDER_SUITE_RULES or their name
+RENDERS = re.compile(r"^pytestmark = .*\bmark\.render\b", re.M)      # nor does --changed run a whole file with the mark
+
+
+def code_of_suites(files: set[str]):
+    """(suite, file) of the code of every suite, helpers too."""
+    for suite, steps in suite_map.SUITES.items():
+        for step in steps if suite not in suite_map.RENDER_SUITES else ():
+            folder = posixpath.normpath(posixpath.join(step.cwd, re.split(r"\*|[^/]*$", step.target)[0])) if step.kind != "pytest" else step.target
+            kinds = {"pytest": ".py", "dotnet": ".cs", "node": (".ts", ".tsx", ".mjs")}.get(step.kind)
+            for name in files if kinds else ():
+                if name.startswith(folder + "/") and name.endswith(kinds) and (kinds != ".py" or "test" in name.removeprefix(folder.partition("/")[0])) \
+                        and not BY_NAME.search(name) and Path(name).name not in ONLY_NAMED:
+                    yield suite, name
+
+
+def python_reads(source: str) -> set[str]:
+    """Paths joined with `/`, from the root (what comes before the first text is taken for it), «folder/*» for one with a
+    part only known when it runs or for a glob, and the modules it imports, as «a/b.py»."""
+    tree, known, out = ast.parse(source), {}, set()
+
+    def path(node) -> str:
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            left, right = path(node.left), node.right
+            text = right.value if isinstance(right, ast.Constant) and isinstance(right.value, str) else known.get(right.id) if isinstance(right, ast.Name) else None
+            return left if left.endswith("*") else f"{left}/{text or '*'}".strip("/")
+        return known.get(node.id, "") if isinstance(node, ast.Name) else ""
+
+    nodes = list(ast.walk(tree))
+    for node in nodes:
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.BinOp):
+            known[node.targets[0].id] = path(node.value)
+    begun = {id(node.left) for node in nodes if isinstance(node, ast.BinOp)}
+    for node in nodes:
+        if isinstance(node, ast.BinOp) and id(node) not in begun:
+            out.add(path(node))
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("glob", "rglob", "iterdir"):
+            which = node.args[0].value if node.args and isinstance(node.args[0], ast.Constant) else ""
+            out.add(f"{path(node.func.value)}/*{posixpath.splitext(which)[1]}")
+        elif isinstance(node, ast.Import):
+            out |= {f"{name.name.replace('.', '/')}.py" for name in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            out |= {f"{'/'.join([node.module.replace('.', '/'), *more])}.py" for more in ([], *([name.name] for name in node.names))}
+    return out
+
+
+def reads(name: str, source: str) -> set[str]:
+    if name.endswith(".py"):
+        return python_reads(source)
+    if name.endswith(".cs"):
+        return {"/".join(re.findall(r'"([^"\n]*)"', found)) for found in re.findall(r'(?:Combine|PathOf|Fixture)\([^"\n]*("[^"\n]*"(?:\s*,\s*"[^"\n]*")*)', source)}
+    return {posixpath.normpath(posixpath.join(posixpath.dirname(name), found)) for found in re.findall(r"""['"`](\.\.?/[^'"`\n]*)['"`]""", source)}
+
+
+@lru_cache(maxsize=None)
+def called(changed: str) -> dict[str, list[str]]:
+    return suite_map.plan_changed([changed])[0]
+
+
+def missing(suite: str, name: str, source: str, files: set[str], by_module: dict[str, str]) -> set[str]:
+    """What this test reads of another module and would change without calling it."""
+    found = set()
+    for path in reads(name, source):
+        folder, some, kind = path.partition("*")
+        there = [path] if path in files and "/" in path else [by_module[path]] if path in by_module and name.endswith(".py") else \
+            [file for file in files if file.startswith(folder) and file.endswith(kind)] if some and folder.count("/") > 1 else []
+        found |= {path for file in there if file.split("/")[0] != name.split("/")[0] and not calls(file, suite, name)}
+    return found
+
+
+def calls(changed: str, suite: str, name: str) -> bool:
+    args = called(changed).get(suite)
+    if not args:
+        return args is not None                                     # not in the plan, or the whole suite
+    if args[0] == "--filter":                                       # by class; a helper serves the classes that are there
+        return not name.endswith("Tests.cs") or any(term.partition("~")[2] in Path(name).stem for term in args[1].split("|"))
+    return any(Path(name).stem.split(".")[0] in arg or f"/{arg}/" in name for arg in args)
+
+
+def everything() -> tuple[set[str], dict[str, str]]:
+    """The versioned files, and {"module.py": path} of the folders the tests put in sys.path."""
+    listed = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z", "--cached", "--others", "--exclude-standard"], capture_output=True, check=True)
+    files = {name for name in listed.stdout.decode("utf-8").split("\0") if name and (REPO / name).is_file()}
+    return files, {Path(name).name: name for name in files if re.match(r"(scheduler|worker|verticalad/scripts)/(?!.*tests/).*\.py$", name)}
+
+
+def test_a_test_is_called_by_the_files_of_other_modules_that_it_reads():
+    files, by_module = everything()
+    ours = list(code_of_suites(files))
+    assert len(ours) > 300, "the reader of the suites stopped finding them"
+    gone = sorted(f"{path} é lido por {name}: a suíte {suite} não roda quando ele muda" for suite, name in ours
+                  if not RENDERS.search(source := (REPO / name).read_text(encoding="utf-8-sig")) for path in missing(suite, name, source, files, by_module))
+    assert not gone, "\n".join([
+        "acrescente a regra em CHANGE_RULES (scripts/suite_map.py), só com o arquivo de teste que lê; sem ela, a quebra só aparece",
+        "no --full, para outra pessoa. Se o teste só escreve o caminho sem ler: ONLY_NAMED, neste arquivo, com o motivo.", *gone])
+
+
+def test_the_ways_of_reading_that_are_seen():
+    python = 'import scheduler\nfrom scene3d.library import catalog\nBASE = ROOT / "a" / "b"\nx = BASE / "c.json"\ny = BASE / f"{n}.json"\nz = (ROOT / "d/e").glob("*.py")\n'
+    assert {"scheduler.py", "scene3d/library.py", "scene3d/library/catalog.py", "a/b/c.json", "a/b/*", "d/e/*.py"} <= reads("t.py", python)
+    assert reads("x/t.cs", 'File.ReadAllText(Path.Combine(root, "a", "b.json"));') == {"a/b.json"}
+    assert reads("x/tests/t.ts", "readFileSync(new URL('../../a/b.json', import.meta.url))") == {"a/b.json"}
+    files = {"animation/src/lint/motion.ts", "docs/x.html"}
+    outside = missing("worker", "worker/tests/test_x.py", 'ROOT / "docs" / "x.html"', files, {})
+    assert outside == {"docs/x.html"} and missing("frontend", "frontend/tests/x.test.ts", "'../../animation/src/lint/motion.ts'", files, {}) == set()

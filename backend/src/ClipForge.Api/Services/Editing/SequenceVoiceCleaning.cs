@@ -109,9 +109,9 @@ public sealed partial class SequenceReviewRenderer
     {
         var stretches = plan.CleanStretches(plan.Voices(startFrame, endFrame, trackId, itemId));
         if (stretches.Count == 0) return plan;
-        Directory.CreateDirectory(cache);
+        var kept = new DerivedFiles(cache, ".wav", MaxCleanedBytes);
         Directory.CreateDirectory(work);
-        ForgetOldest(cache);
+        kept.ForgetOldest();
         var pending = stretches.SelectMany(s => s.Source.Blocks(s.From, s.To).Select(block => (s.Source, s.LimitDb, block))).ToHashSet();
         var total = pending.Count;
         IAsyncDisposable? held = null;
@@ -161,13 +161,13 @@ public sealed partial class SequenceReviewRenderer
         async Task<VoicePcm> BlockAsync(CleanSource from, double limitDb, long block)
         {
             var key = CleanKey(plan.Document.Source.Sha256, from, limitDb, block);
-            var known = await ReadCleanAsync(cache, key, ct);
+            var known = await kept.ReadAsync(key, ct) is { } bytes ? VoicePcm.Read(bytes) : null;
             if (known is null)
             {
                 // Checked once, on the first block that has to be made, and held until the last.
                 held ??= await cleaner.HoldAsync(ct);
                 known = await CleanBlockAsync(from, limitDb, block);
-                await KeepCleanAsync(cache, key, known, work, ct);
+                await kept.KeepAsync(key, known.ToWave(), work, ct);
             }
             if (pending.Remove((from, limitDb, block))) await progress(1 - (double)pending.Count / total);
             return known;
@@ -257,51 +257,5 @@ public sealed partial class SequenceReviewRenderer
         var (from, to) = ReadRange(source, block);
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(FormattableString.Invariant(
             $"{VoiceCleanerRecipe}\n{VoiceCleaner.Sha256}\n{original}\n{source.Stream}\n{source.Rate}\n{from}\n{to}\n{source.BlockStart(block)}\n{limitDb:0.##}"))))[..32];
-    }
-
-    // The name carries the hash of the content, so a file that was cut short or changed is never taken for the voice.
-    private static async Task<VoicePcm?> ReadCleanAsync(string cache, string key, CancellationToken ct)
-    {
-        foreach (var path in Directory.EnumerateFiles(cache, key + "-*.wav"))
-        {
-            try
-            {
-                var bytes = await File.ReadAllBytesAsync(path, ct);
-                if (Path.GetFileName(path) == CleanName(key, bytes) && VoicePcm.Read(bytes) is { } pcm)
-                {
-                    File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
-                    return pcm;
-                }
-                File.Delete(path);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        }
-        return null;
-    }
-
-    private static async Task KeepCleanAsync(string cache, string key, VoicePcm pcm, string work, CancellationToken ct)
-    {
-        var bytes = pcm.ToWave();
-        var target = Path.Combine(cache, CleanName(key, bytes));
-        // Written in the folder of the job, which is emptied whatever happens, and put in place at once.
-        var partial = Path.Combine(work, "limpo.parcial");
-        await File.WriteAllBytesAsync(partial, bytes, ct);
-        try { File.Move(partial, target, overwrite: true); }
-        // Another job of the project made the same block and is reading it.
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException && File.Exists(target)) { File.Delete(partial); }
-    }
-
-    private static string CleanName(string key, byte[] bytes) => $"{key}-{Convert.ToHexStringLower(SHA256.HashData(bytes))[..32]}.wav";
-
-    private static void ForgetOldest(string cache)
-    {
-        var files = new DirectoryInfo(cache).GetFiles("*.wav").OrderByDescending(file => file.LastWriteTimeUtc).ToArray();
-        var size = 0L;
-        foreach (var file in files)
-        {
-            if ((size += file.Length) <= MaxCleanedBytes) continue;
-            try { file.Delete(); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        }
     }
 }

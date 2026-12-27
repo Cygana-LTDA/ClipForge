@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using ClipForge.Api.Services.Editing.Color;
 
 namespace ClipForge.Api.Services.Editing;
 
@@ -49,11 +50,12 @@ public sealed partial class SequenceReviewRenderer
 
         async Task PassAsync(bool audio, string measurement, string[] outputs)
         {
+            var grades = new List<GradeFile>();
             var (arguments, graph) = plan.Compile(sourcePath, spec, "", video: true, audio, measure: false, image: false,
-                wave: false, outputArguments: outputs);
+                wave: false, outputArguments: outputs, grades: grades);
             await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), graph + ";\n" + measurement, ct);
             await plan.WriteTextAsync(spec, work, ct);
-            await runner.RunAsync("ffmpeg", arguments, ct, work, TimeSpan.FromMinutes(10));
+            await RunGradedAsync(plan, grades, arguments, work, TimeSpan.FromMinutes(10), ct);
         }
     }
 }

@@ -8,6 +8,7 @@ Conteúdo:
 - [Final da trilha](#final-da-trilha): licenciada, gerada sob medida e `"ending": "outro"`;
 - [Efeito de arquivo](#efeito-de-arquivo-sfx-com-type-file): uma gravação ou um som da biblioteca no `sfx`;
 - [Ponto de partida de cor](#ponto-de-partida-de-cor-preset-como-objeto): o do vídeo ou do kit, em `grade.preset`;
+- [Ajuste de cor da Edição](#ajuste-de-cor-da-edição-no-grade): camadas, quadros-chave, LUT, HDR e Log em `grade`;
 - [Tarja e desfoque (`redact`)](#tarja-e-desfoque-redact);
 - [Arquivos gerados na pasta de trabalho](#arquivos-gerados-na-pasta-de-trabalho);
 - [Trocar a trilha depois (`music.py apply`)](#trocar-a-trilha-depois-musicpy-apply): catálogo, `measureCheck` e `apply`.
@@ -71,6 +72,27 @@ Em `grade.preset`, um objeto no lugar do nome começa da imagem gravada, sem loo
 - **Ordem:** `exposure`, `temperature`, `tint`, contraste com saturação, gama e brilho, balanço por tom, curva e vinheta. Os ajustes ao lado do `preset` entram depois.
 - **Do kit:** `"grade": "kit:estudio"`, ou `{"preset": "kit:estudio", "exposure": 0.1}`, usa o objeto `grades.estudio` do `brand.json` ([brands/README.md](../brands/README.md)). Nome que o kit não tem é erro, com a lista dos que ele tem.
 - **`lotus-dark` por extenso**, para partir dele e mudar um pedaço: `{"contrast": 1.12, "saturation": 1.12, "gamma": 0.92, "brightness": -0.02, "shadows": [-0.04, 0, 0.05], "midtones": [0.03, -0.01, -0.03], "highlights": [0.04, 0, -0.03], "curve": [[0, 0], [0.25, 0.2], [0.6, 0.6], [1, 0.97]], "vignette": 0.714}`.
+
+## Ajuste de cor da Edição no `grade`
+
+`grade` aceita um `clipforge.grade` inteiro, o mesmo da área Edição, com a mesma cor nos dois lugares:
+
+```json
+"grade": {"version": 1, "mathVersion": 1, "layers": [
+  {"id": "hdr", "type": "hdr", "options": {"transfer": "hlg"}},
+  {"id": "luz", "type": "adjust", "values": {"exposure": 0.3, "saturation": 1.1}}
+], "vignette": 0.5}
+```
+
+- **É opção.** Os pontos de partida do anúncio seguem iguais, e um vídeo pronto não muda. Trocar um pelo outro muda a cor: compare antes com `color_preview.py`.
+- **Camadas e faixas:** a lista completa sai de `ClipForge.Color capabilities`; a regra está em `docs/index.html#cor`.
+- **Sem misturar.** Dos campos do anúncio, só `vignette` (0 a 1) fica ao lado das camadas. `preset`, `exposure` e os outros são erro, com o controle de `adjust` que os substitui.
+- **Sem halo, sem grão e sem máscara.** O anúncio ainda não desenha `halation`, `grain` nem a `mask` de uma camada: ligados, o ajuste é recusado. Num ajuste copiado da Edição, tire o campo ou use `"enabled": false` (na máscara, na camada dela).
+- **HDR e Log.** Sem camada de conversão, o HDR do iPhone é convertido como sempre. Com `hdr`, `log` ou LUT técnica, a conversão nova toma o lugar da antiga na fonte daquele tipo. O build para quando uma fonte ficaria sem conversão, seria convertida duas vezes ou é de outro tipo. `log` vale para toda fonte `camera` com `tonemap` diferente de `off`: marque `"tonemap": "off"` na que não é Log. O build avisa quando uma gravação parece Log e nada a converte; é só aviso, e quem sabe o perfil é quem gravou: pergunte, não escolha. A saída depende do `grade`: com `preset` ou campos do anúncio, troque o `grade` inteiro por um `clipforge.grade` que comece pela camada `log`; com `clipforge.grade`, ponha-a antes das outras; com conversão de HDR, só cabe uma, e a gravação é convertida antes, fora daqui. Se não é Log, nada precisa mudar.
+- **Quadros-chave:** `keys` conta os quadros do anúncio, com 0 no primeiro.
+- **LUT:** ponha o `.cube` em `luts/`, ao lado do `edit.json`, e escreva o SHA-256 do arquivo em `options.table`.
+- **Pessoa recortada:** com `"matte": "auto"` ela sai na cor da tomada. Uma pasta feita antes da conversão nova é recusada; refaça com `matte.py <bruto> --edit <edit.json> --out <pasta>`. O `sheet.py --edit <edit.json>` mostra o bruto já com essa conversão.
+- **Primeira vez:** o build compila o programa de cor em segundos, sem baixar nada. Precisa do SDK do .NET 10, o mesmo do ClipForge. A revisão não o compila: para ela sugerir ajustes num anúncio sem `clipforge.grade`, rode antes `python verticalad/scripts/comum/adcolor.py`.
 
 ## Tarja e desfoque (`redact`)
 

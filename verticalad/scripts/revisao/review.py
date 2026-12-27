@@ -1188,6 +1188,8 @@ def check_color(ed, work: Path, video: Path, timing: dict, report: dict):
         report["color"] = {"source": source, "takes": [], "error": str(e)[:300]}
         report["warnings"].append(f"cor por trecho não medida: {str(e)[:120]}")
         return
+    if said := qc.match_takes(src, timing["takes"], ed.fps, c["takes"]):
+        report["warnings"].append(said)
     report["color"] = c
     if c.get("cast"):
         report["warnings"].append(c["cast"])
@@ -1196,6 +1198,8 @@ def check_color(ed, work: Path, video: Path, timing: dict, report: dict):
         if t["flags"]:
             hint = screen_hint(ed, takes[t["id"]], t["flags"]) if t["id"] in takes else None
             report["warnings"].append(f"cor do trecho {t['id']}: {'; '.join(t['flags'])}" + (f" ({hint})" if hint else ""))
+        if "match" in t:
+            report["warnings"].append(f"cor do trecho {t['id']}: {qc.match_text(t['match'])}")
     adlib.log("colour per take: " + ", ".join(f"{t['id']} Y{t['luma']:.0f} S{t['saturation']:.2f}" + (" tela" if t.get("kind") == "screen" else "")
                                            for t in c["takes"])
               + (f"; white R-G {c['white']['rg']:+.1f} B-G {c['white']['bg']:+.1f}" if c.get("white") else ""))

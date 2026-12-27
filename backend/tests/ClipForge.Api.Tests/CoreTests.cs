@@ -33,7 +33,8 @@ public sealed class ValidationTests
     [Fact]
     public void Paths_cannot_escape_storage_root()
     {
-        var root = Path.Combine(Path.GetTempPath(), "clipforge-root-" + Guid.NewGuid());
+        using var folder = new TempFolder("clipforge-root-");
+        var root = Path.Combine(folder.Path, "data");
         var paths = new AppPaths(root);
         Assert.Throws<InvalidOperationException>(() => paths.SafeUnderRoot(Path.Combine(root, "..", "outside.mp4")));
     }
@@ -89,8 +90,12 @@ public sealed class ValidationTests
     public void Video_and_external_urls_are_not_channel_urls(string url) => Assert.False(YoutubeChannelDiscoveryService.IsSupportedChannelUrl(url));
 }
 
-public sealed class YoutubeDownloadTests
+public sealed class YoutubeDownloadTests : IDisposable
 {
+    private readonly TempFolder folder = new("clipforge-service-");
+
+    public void Dispose() => folder.Dispose();
+
     [Theory]
     [InlineData("https://www.instagram.com/reel/Df28ijgS5Zy/?dmpr=tracking", MediaProviders.Instagram)]
     [InlineData("https://instagram.com/studio/p/Example_123/", MediaProviders.Instagram)]
@@ -368,6 +373,7 @@ public sealed class YoutubeDownloadTests
         var folder = Path.Combine(Path.GetTempPath(), "clipforge-resume-" + Guid.NewGuid());
         Directory.CreateDirectory(folder);
         var streamCalls = 0;
+        var clock = new ManualClock();
         var runner = new StubProcessRunner(
             (_, _, _) => Task.FromResult(new ProcessResult(0, "deno 2.5.0\n", "")),
             streamWithCallbacks: async (_, arguments, onOutput, onError, ct) =>
@@ -376,6 +382,10 @@ public sealed class YoutubeDownloadTests
                 if (streamCalls == 1)
                 {
                     onOutput?.Invoke("""{"phase":"download","progress":{"status":"downloading","downloaded_bytes":72,"total_bytes":100,"_percent":72.0}}""");
+                    clock.Advance(TimeSpan.FromSeconds(44));
+                    Assert.False(ct.IsCancellationRequested);
+                    clock.Advance(TimeSpan.FromSeconds(1));
+                    Assert.True(ct.IsCancellationRequested);
                     await Task.Delay(Timeout.InfiniteTimeSpan, ct);
                 }
                 var output = DownloadOutputPath(arguments);
@@ -389,9 +399,9 @@ public sealed class YoutubeDownloadTests
         {
             var service = CreateService(runner, new()
             {
-                ["Youtube:DownloadInactivityTimeoutSeconds"] = "0.05",
+                ["Youtube:DownloadInactivityTimeoutSeconds"] = "45",
                 ["Youtube:DownloadAttempts"] = "2"
-            });
+            }, clock);
 
             var result = await service.DownloadAsync("https://youtu.be/abc123", "1080p", folder, reported.Add, default);
 
@@ -432,6 +442,7 @@ public sealed class YoutubeDownloadTests
         var destination = Path.Combine(folder, "videos", "abc123.mp4");
         Directory.CreateDirectory(folder);
         var streamCalls = 0;
+        var clock = new ManualClock();
         var runner = new StubProcessRunner(
             (_, _, _) => Task.FromResult(new ProcessResult(0, "deno 2.5.0\n", "")),
             streamWithCallbacks: async (_, arguments, onOutput, onError, ct) =>
@@ -439,7 +450,9 @@ public sealed class YoutubeDownloadTests
                 streamCalls++;
                 onOutput?.Invoke("""{"phase":"download","progress":{"status":"finished","downloaded_bytes":100,"total_bytes":100,"_percent":100.0}}""");
                 onError?.Invoke("""{"phase":"postprocess","progress":{"status":"started","postprocessor":"Merger"}}""");
-                await Task.Delay(150, ct);
+                clock.Advance(TimeSpan.FromSeconds(899));                       // twenty times what a transfer may stay silent
+                ct.ThrowIfCancellationRequested();
+                await Task.Yield();
                 var output = DownloadOutputPath(arguments);
                 Directory.CreateDirectory(Path.GetDirectoryName(output)!);
                 File.WriteAllBytes(output, [0, 1, 2, 3]);
@@ -450,10 +463,10 @@ public sealed class YoutubeDownloadTests
         {
             var service = CreateService(runner, new()
             {
-                ["Youtube:DownloadInactivityTimeoutSeconds"] = "0.05",
-                ["Youtube:PostprocessInactivityTimeoutSeconds"] = "1",
+                ["Youtube:DownloadInactivityTimeoutSeconds"] = "45",
+                ["Youtube:PostprocessInactivityTimeoutSeconds"] = "900",
                 ["Youtube:DownloadAttempts"] = "1"
-            });
+            }, clock);
 
             var result = await service.DownloadToFileAsync("https://youtu.be/abc123", "1080p", destination, _ => { }, default);
 
@@ -489,9 +502,9 @@ public sealed class YoutubeDownloadTests
         finally { Directory.Delete(folder, true); }
     }
 
-    private static YoutubeDownloadService CreateService(IExternalProcessRunner runner, Dictionary<string, string?>? overrides = null)
+    private YoutubeDownloadService CreateService(IExternalProcessRunner runner, Dictionary<string, string?>? overrides = null, TimeProvider? clock = null)
     {
-        var root = Path.Combine(Path.GetTempPath(), "clipforge-service-" + Guid.NewGuid(), "data");
+        var root = Path.Combine(folder.Path, Guid.NewGuid().ToString(), "data");
         var settings = new Dictionary<string, string?>
         {
             ["Youtube:Executable"] = "python",
@@ -501,12 +514,16 @@ public sealed class YoutubeDownloadTests
         if (overrides is not null)
             foreach (var pair in overrides) settings[pair.Key] = pair.Value;
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-        return new(runner, new AppPaths(root), configuration);
+        return new(runner, new AppPaths(root), configuration, clock: clock);
     }
 }
 
-public sealed class ChannelDiscoveryTests
+public sealed class ChannelDiscoveryTests : IDisposable
 {
+    private readonly TempFolder folder = new("clipforge-discovery-service-");
+
+    public void Dispose() => folder.Dispose();
+
     [Fact]
     public async Task Discovery_ordering_works_after_sqlite_materialization()
     {
@@ -620,9 +637,9 @@ public sealed class ChannelDiscoveryTests
         finally { SqliteConnection.ClearAllPools(); if (File.Exists(file)) File.Delete(file); }
     }
 
-    private static YoutubeChannelDiscoveryService CreateDiscoveryService(IExternalProcessRunner runner)
+    private YoutubeChannelDiscoveryService CreateDiscoveryService(IExternalProcessRunner runner)
     {
-        var root = Path.Combine(Path.GetTempPath(), "clipforge-discovery-service-" + Guid.NewGuid(), "data");
+        var root = Path.Combine(folder.Path, Guid.NewGuid().ToString(), "data");
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Youtube:Executable"] = "python",

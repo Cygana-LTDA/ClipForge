@@ -48,7 +48,7 @@ public sealed class SequenceCurvesTests
         Assert.Equal(110, Enumerable.Range(43, 18).Max(frame => SequenceFinishing.Sample(stamp, frame, 0)), 9);
         // It never passes the end, so it fits where the end is the limit.
         SequenceFinishing.Validate(Moving("opacity", [new(0, 0, "bounce(3,0.5)"), new(30, 1)]), Length);
-        Refused("leva o valor a 1.1", () => SequenceFinishing.Validate(Moving("opacity", [new(0, 0, "elastic(1,0.1)"), new(30, 1)]), Length));
+        Refused("leva o valor a 1,1", () => SequenceFinishing.Validate(Moving("opacity", [new(0, 0, "elastic(1,0.1)"), new(30, 1)]), Length));
 
         static double[] Values(FinishKey[] keys, params int[] frames) => frames.Select(frame => Math.Round(SequenceFinishing.Sample(keys, frame, 0), 9)).ToArray();
     }
@@ -81,7 +81,7 @@ public sealed class SequenceCurvesTests
     {
         // The highest point of this curve is 18.9% beyond the end.
         const string beyond = "bezier(0.3,0,0.3,1.8)";
-        Refused("leva o valor a 2.1", () => SequenceFinishing.Validate(Moving("scaleX", [new(0, 1, beyond), new(30, 1.95)]), Length));
+        Refused("leva o valor a 2,1", () => SequenceFinishing.Validate(Moving("scaleX", [new(0, 1, beyond), new(30, 1.95)]), Length));
         Refused("Centro horizontal", () => SequenceFinishing.Validate(new VideoFinish(Framing: new([new(0, 0, .5, beyond), new(30, .95, .5)])), Length));
         SequenceFinishing.Validate(Moving("scaleX", [new(0, 1, beyond), new(30, 1.5)]), Length);
         // Nothing moves between equal values, so nothing passes them.
@@ -102,6 +102,19 @@ public sealed class SequenceCurvesTests
         SequenceFinishing.Validate(Moving("x", [new(0, 0, curve), new(6000, 100)]), 3000, 2500, Moving("x", [new(0, 0, curve), new(6000, 100)]));
         // The simple curves never had this limit.
         SequenceFinishing.Validate(Moving("x", [new(0, 0, "ease-out"), new(8999, 100)]), Length);
+    }
+
+    /// <summary>Each frame of a moving colour has its own table on the disk. Time standing still has none.</summary>
+    [Fact]
+    public void AnAnimatedColourTakesOneMinuteOfTheVisibleSegment()
+    {
+        static VideoFinish Coloured(bool enabled, params FinishKey[] keys) =>
+            new(Grade: new(1, 1, [new("base", "adjust", enabled, Keys: new Dictionary<string, FinishKey[]> { ["exposure"] = keys })]));
+        SequenceFinishing.Validate(Coloured(true, new(0, 0), new(1800, .5)), Length);
+        Refused("A cor animada soma até 1 minuto por trecho, e aqui soma 200 s.", () => SequenceFinishing.Validate(Coloured(true, new(0, 0), new(6000, .5)), Length));
+        SequenceFinishing.Validate(Coloured(true, new(0, 0), new(900, .5), new(8000, .5), new(8900, 0)), Length);
+        SequenceFinishing.Validate(Coloured(false, new(0, 0), new(6000, .5)), Length);
+        SequenceFinishing.Validate(Coloured(true, new(0, 0), new(6000, .5)), 1500, 3000, Coloured(true, new(0, 0), new(6000, .5)));
     }
 
     private static VideoFinish Moving(string name, FinishKey[] keys) => new(Keys: new Dictionary<string, FinishKey[]> { [name] = keys });

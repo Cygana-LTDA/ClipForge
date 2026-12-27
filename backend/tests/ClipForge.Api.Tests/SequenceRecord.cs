@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Tests;
@@ -21,7 +22,12 @@ internal sealed record RecordWindow(string Name, string Mode, long? Start = null
 }
 
 internal sealed record RecordCase(string Name, SequenceDocument Document, IReadOnlyDictionary<Guid, EditDocument> Edits,
-    IReadOnlyList<RecordWindow> Windows);
+    IReadOnlyList<RecordWindow> Windows)
+{
+    /// <summary>What the review service reads before a grade is drawn, given the plan and a folder. Such a case is only compiled: the tables of a grade, which are of
+    /// the Core, take a second to calculate, and their last digits belong to the processor. Their names already say what is in them.</summary>
+    internal Func<SequenceRenderPlan, string, SequenceRenderPlan>? Prepare { get; init; }
+}
 
 /// <summary>
 /// The text a sequence sends to FFmpeg (arguments, graph and ASS files), written down before the horizontal format and the voice
@@ -38,6 +44,25 @@ internal static partial class SequenceRecord
 
     internal static string Folder => RepositoryRoot.PathOf("backend", "tests", "ClipForge.Api.Tests", "Fixtures", "sequence-record");
 
+    private static readonly string? Recording = Environment.GetEnvironmentVariable(RecordVariable);
+
+    internal static string Recorded(string name)
+    {
+        var path = Path.Combine(Folder, name);
+        return File.Exists(path) ? File.ReadAllText(path) : throw new FileNotFoundException(
+            $"Falta o registro {name}. Grave numa pasta vazia com {RecordVariable} e copie só o arquivo do caso novo.");
+    }
+
+    internal static void Keep(string name, string text)
+    {
+        if (string.IsNullOrEmpty(Recording)) return;
+        Directory.CreateDirectory(Recording);
+        File.WriteAllText(Path.Combine(Recording, name), text);
+    }
+
+    internal static void FailAfterRecording() =>
+        Assert.True(string.IsNullOrEmpty(Recording), $"Gravado em {Recording}. Isto não é uma verificação: rode de novo sem {RecordVariable}.");
+
     internal static async Task<string> CaptureAsync(RecordCase item, string folder)
     {
         await using var broll = new SequenceBrollInputs();
@@ -51,7 +76,8 @@ internal static partial class SequenceRecord
         foreach (var window in item.Windows)
         {
             var work = Directory.CreateDirectory(Path.Combine(folder, window.Name)).FullName;
-            foreach (var (name, text) in await CaptureAsync(plan, window, work)) sections.Add(($"{window.Name} / {name}", Neutral(text)));
+            var parts = item.Prepare is { } prepare ? Compiled(prepare(plan, folder), window) : await CaptureAsync(plan, window, work);
+            foreach (var (name, text) in parts) sections.Add(($"{window.Name} / {name}", Neutral(text)));
         }
         return string.Concat(sections.Select(section => $"{Heading}{section.Name}\n{section.Text}\n"));
 
@@ -65,6 +91,17 @@ internal static partial class SequenceRecord
         // Only the temporary folder and the separator of this system. Everything else is compared as it is.
         string Neutral(string text) => LocalPath().Replace(text.Replace(folder, "<pasta>", StringComparison.Ordinal),
             path => path.Value.Replace('\\', '/'));
+    }
+
+    private static List<(string Name, string Text)> Compiled(SequenceRenderPlan plan, RecordWindow window)
+    {
+        var spec = new SequenceReviewRequest(SequenceReviewRequest.Contract, 1, new Guid(1, 0, 0, new byte[8]), window.Mode, window.Start, window.End,
+            window.Board, window.Track, window.Item, null).Resolve(plan.Document, null);
+        var files = new List<GradeFile>();
+        var (arguments, graph) = window.Mode == "board" ? plan.CompileStills("fonte.mp4", spec.Frames, "tile=5x1", ["-frames:v", "1", "prancha.png"], files)
+            : plan.Compile("fonte.mp4", spec, "saida", video: true, audio: window.Mode != "frame", measure: false, image: window.Mode == "frame", wave: false, grades: files);
+        return [("argumentos", string.Join('\n', arguments)), ("grafo", graph),
+            ("tabelas", string.Join('\n', files.Select(file => $"{file.Name} {file.Size} {file.Bytes} [{string.Join(' ', file.Clocks)}]")))];
     }
 
     private static async Task<List<(string Name, string Text)>> CaptureAsync(SequenceRenderPlan plan, RecordWindow window, string work)
@@ -105,7 +142,7 @@ internal static partial class SequenceRecord
 
         public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput,
             Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
-            RunAsync(executable, arguments, ct, workingDirectory, timeout);
+            RunAsync(executable, arguments.Skip(FfmpegProgress.Arguments.Length), ct, workingDirectory, timeout);     // how it is followed is not what it draws
 
         public async Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct,
             string? workingDirectory = null, TimeSpan? timeout = null)

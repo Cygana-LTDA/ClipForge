@@ -9,8 +9,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace ClipForge.Api.Services;
 
 public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPaths paths, IConfiguration configuration,
-    ILogger<YoutubeDownloadService>? logger = null, YtDlpHealthStore? health = null)
+    ILogger<YoutubeDownloadService>? logger = null, YtDlpHealthStore? health = null, TimeProvider? clock = null)
 {
+    private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly ILogger logger = logger ?? NullLogger<YoutubeDownloadService>.Instance;
     private static readonly Regex FfmpegDurationPattern = new(
         @"Duration:\s*(?<hours>\d+):(?<minutes>\d{2}):(?<seconds>\d{2}(?:\.\d+)?)",
@@ -117,11 +118,26 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         return
         [
             DownloaderStatus(ytDlp.Found, ytDlp.Version),
-            new("FFmpeg", true, ffmpeg.Found, ffmpeg.Version, null),
-            new("ffprobe", true, ffprobe.Found, ffprobe.Version, null),
+            new("FFmpeg", true, ffmpeg.Found, ffmpeg.Version, AnotherVersion("FFmpeg", ffmpeg.Version)),
+            new("ffprobe", true, ffprobe.Found, ffprobe.Version, AnotherVersion("ffprobe", ffprobe.Version)),
             new("Deno", false, deno.Found, deno.Version, "Runtime JavaScript recomendado"),
             new("Node.js", !deno.Found, node.Found, node.Version, deno.Found ? "Fallback compatível" : "Fallback JavaScript em uso")
         ];
+    }
+
+    /// <summary>Only a warning, never a refusal: another version usually works, and one that does not is hard to recognise by its error.
+    /// The number of the tested one is written once, in <c>Ffmpeg:TestedVersion</c>. <c>scripts/ffmpeg-version.ps1</c> reads the same place, and
+    /// <c>scripts/tests/ffmpeg-versions.json</c> holds both to the same sentences.</summary>
+    private string? AnotherVersion(string program, string? installed)
+    {
+        var tested = configuration["Ffmpeg:TestedVersion"];
+        // «ffmpeg version 9.0-full_build-www.gyan.dev Copyright…»: what comes after the hyphen says who built it.
+        if (string.IsNullOrWhiteSpace(tested) || installed is null) return null;
+        if (installed.Split(' ', StringSplitOptions.RemoveEmptyEntries) is not [_, "version", var version, ..])
+            return $"Não consegui ler a versão do {program}. O ClipForge foi testado com o {tested}.";
+        var number = version.Split('-')[0];
+        return number == tested ? null : $"Este computador tem o {program} {(number is "N" or "" ? version : number)}, e o ClipForge foi testado com o {tested}. " +
+            "Pode funcionar normalmente. Se um vídeo der erro ou sair diferente, comece por aqui.";
     }
 
     private DependencyStatus DownloaderStatus(bool found, string? version)
@@ -269,10 +285,10 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                 // remains healthy. Preserve the requested quality and codec, but use
                 // the fragment-retryable HLS representation after the first stall.
                 var arguments = BuildArguments(preferResilientYoutubeHls: provider == MediaProviders.Youtube && attempt > 1);
-                using var inactivity = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 var currentStage = "downloading";
                 var currentInactivityTimeout = startupInactivityTimeout;
-                inactivity.CancelAfter(currentInactivityTimeout);
+                using var inactivity = new CancellationTokenSource(currentInactivityTimeout, clock);
+                using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct, inactivity.Token);
                 void HandleLine(string line)
                 {
                     if (section is null && TryParseFfmpegDuration(line, out var duration)) ffmpegDurationSeconds = duration;
@@ -289,7 +305,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                 try
                 {
                     var result = await runner.RunStreamingAsync(invocation.Executable, arguments, HandleLine, HandleLine,
-                        inactivity.Token, paths.RepositoryRoot, TimeSpan.FromHours(12));
+                        stop.Token, paths.RepositoryRoot, TimeSpan.FromHours(12));
                     if (provider == MediaProviders.Youtube)
                     {
                         if (YtDlpFailures.HasBrokenSolver(result.StandardError))

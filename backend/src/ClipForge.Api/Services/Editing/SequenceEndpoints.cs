@@ -1,6 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ClipForge.Core.Editing;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Editing.Color;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 using TranscriptValidationException = ClipForge.Core.Transcripts.TranscriptValidationException;
@@ -59,9 +61,12 @@ public static class SequenceEndpoints
                 Guid? jobId, SequenceReviewService reviews, SequenceService sequences, CancellationToken ct) =>
                 RunAsync(() => reviews.ReadContextAsync(projectId, revisionId,
                     new(startFrame, endFrame, baseRevisionId, transcriptId, jobId), sequences, ct)));
+        group.MapGet("/revisions/{revisionId:guid}/export-estimate", (Guid projectId, Guid revisionId, SequenceService service, SequenceReviewService reviews, CancellationToken ct) =>
+            RunAsync(async () => await reviews.ExportEstimateAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, ct)));
         group.MapGet("/revisions/{revisionId:guid}/segments/{segmentId:guid}/caption-background",
             (Guid projectId, Guid revisionId, Guid segmentId, SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
                 Results.File(await reviews.CaptionBackgroundAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, ct), "image/jpeg")));
+        ColorEndpoints.Map(app, group);
         group.MapPost("/operations/preview", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
@@ -227,10 +232,17 @@ public static class SequenceEndpoints
         group.WithMetadata(new RequestSizeLimitAttribute(32_768));
     }
 
-    private static Task<IResult> RunAsync<T>(Func<Task<T>> operation) =>
+    internal static Task<IResult> RunAsync<T>(Func<Task<T>> operation) =>
         RunResultAsync(async () => Results.Ok(await operation()));
 
-    private static async Task<IResult> RunResultAsync(Func<Task<IResult>> operation)
+    /// <summary>The message, and beside it what it says as data, for a screen with names of its own (docs/index.html#cor-recusas).</summary>
+    private sealed record Refused(string Error, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EditRefusal? Refusal);
+    private sealed record RefusedOperation(string Error, int OperationIndex, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EditRefusal? Refusal)
+    {
+        public string Code => "invalid_operation";
+    }
+
+    internal static async Task<IResult> RunResultAsync(Func<Task<IResult>> operation)
     {
         try { return await operation(); }
         // The first problem stays in «error», where every client already looks; the list is for fixing them in one go.
@@ -238,13 +250,12 @@ public static class SequenceEndpoints
             { code = "invalid_montage", error = error.Problems[0].Sentence, problems = error.Problems }); }
         catch (AssemblyOperationException error) when (error.InnerException is SequenceChoiceException choice) { return Results.BadRequest(new
             { code = "invalid_operation", error = $"Operação {error.Index + 1}: {error.Message}", operationIndex = error.Index, choice.Field, choice.Reason, choice.Accepts }); }
-        catch (AssemblyOperationException error) { return Results.BadRequest(new
-            { code = "invalid_operation", error = $"Operação {error.Index + 1}: {error.Message}", operationIndex = error.Index }); }
+        catch (AssemblyOperationException error) { return Results.BadRequest(new RefusedOperation($"Operação {error.Index + 1}: {error.Message}", error.Index, EditRefusal.Find(error))); }
         catch (SequenceChoiceException error) { return Results.BadRequest(new { code = "invalid_choice", error = error.Message, error.Field, error.Reason, error.Accepts }); }
-        catch (ArgumentException error) { return Results.BadRequest(new { error = error.Message }); }
-        catch (KeyNotFoundException error) { return Results.NotFound(new { error = error.Message }); }
+        catch (ArgumentException error) { return Results.BadRequest(new Refused(error.Message, EditRefusal.Find(error))); }
+        catch (KeyNotFoundException error) { return Results.NotFound(new Refused(error.Message, EditRefusal.Find(error))); }
         catch (SequenceConflictException error) { return Results.Conflict(new { error = error.Message }); }
-        catch (SequenceMediaException error) { return Results.UnprocessableEntity(new { error = error.Message }); }
+        catch (SequenceMediaException error) { return Results.UnprocessableEntity(new Refused(error.Message, EditRefusal.Find(error))); }
         catch (Production.ProductionRequestException error) { return Results.Json(new { code = error.Code, error = error.Message }, statusCode: error.StatusCode); }
         catch (TranscriptValidationException error) { return Results.UnprocessableEntity(new { error = error.Message }); }
     }

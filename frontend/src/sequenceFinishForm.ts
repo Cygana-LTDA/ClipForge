@@ -1,4 +1,5 @@
 import type { FinishKeys, FinishType, Operation, SequenceDocument, TextFinish, TimedTitle, VideoFinish } from './sequenceAssembly'
+import type { Grade } from './color/sequenceColor'
 import type { SourceFraming } from './sequenceFraming'
 import type { WordHighlight } from './sequenceWordBox'
 import type { AudioFinish, VoiceFinish } from './sequenceVoice'
@@ -44,6 +45,8 @@ export function readFinishing(op: FinishOperation['op'], segmentId: string, data
         blur: number(data, 'blur'), keys,
         ...(checked(data, 'framing') ? { framing: JSON.parse(string(data, 'framing')) as SourceFraming } :
           { crop: { left: number(data, 'left'), top: number(data, 'top'), right: number(data, 'right'), bottom: number(data, 'bottom') } }),
+        // The colour has its own panel; this operation replaces the whole group and gives it back as it was.
+        ...(checked(data, 'grade') && { grade: JSON.parse(string(data, 'grade')) as Grade }),
         ...(checked(data, 'live') && { live: JSON.parse(string(data, 'live')) as VideoFinish['live'] }),
         ...(kind && { transition: { kind, frames: number(data, 'transitionFrames'), curve: string(data, 'transitionCurve') } }),
       } }

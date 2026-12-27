@@ -1,0 +1,299 @@
+"""The map of the tests: which suites there are, what each one runs and which of them a changed file calls. Data and the two
+functions that read it; scripts/run_tests.py runs them (docs/index.html#fila-recursos, «Suítes de teste»).
+
+A new folder gets a rule in CHANGE_RULES, or a place in NO_SUITE when nothing tests it: test_run_tests.py reads the files
+from Git and fails while one has neither.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Step:
+    kind: str                       # pytest | dotnet | node | npm | script (a test program run by node itself)
+    target: str                     # test path, project or npm script, relative to cwd
+    cwd: str = "."
+    tests: bool = True              # False: build or lint, skipped on a focused run
+    filter: str = ""                # dotnet: always applied, joined to the filter of a focused run
+    env: tuple[tuple[str, str], ...] = ()
+
+
+SUITES: dict[str, tuple[Step, ...]] = {
+    "scripts": (Step("pytest", "scripts/tests"),),
+    "scheduler": (Step("pytest", "scheduler/tests"),),
+    "vertical-ad": (Step("pytest", "verticalad/tests"),),
+    "scene3d": (Step("pytest", "scene3d"),),
+    "pixelstudio": (Step("pytest", "pixelstudio/tests"),),
+    "library": (Step("pytest", "library/tests"),),
+    "worker": (Step("pytest", "worker/tests"),),
+    "animation-composer": (Step("pytest", "skills/clipforge-animation-composer/tests"),),
+    "motion-composer": (Step("pytest", "skills/clipforge-motion-composer/tests"),),
+    "clip-producer": (Step("pytest", "skills/clipforge-clip-producer/tests"),),
+    "animation-benchmarks": (Step("pytest", "skills/clipforge-animation-benchmarks/tests/voice"),
+                             Step("node", "skills/clipforge-animation-benchmarks/tests/render/helpers.test.mjs")),
+    "core": (Step("dotnet", "backend/tests/ClipForge.Core.Tests/ClipForge.Core.Tests.csproj"),),
+    "api": (Step("dotnet", "backend/tests/ClipForge.Api.Tests/ClipForge.Api.Tests.csproj"),),
+    "animation": (Step("npm", "build", "animation", tests=False),
+                  Step("node", "tests/**/*.test.ts", "animation"),
+                  Step("npm", "lint:determinism", "animation", tests=False)),
+    "animation-render": (Step("node", "test/unit/*.test.mjs", "animation/render"),),
+    "frontend": (Step("node", "tests/**/*.test.ts", "frontend"),       # what its `npm test` runs
+                 Step("npm", "build", "frontend", tests=False), Step("npm", "lint", "frontend", tests=False)),
+    # RENDER_SUITES. The build comes first where the test reads animation/dist: it is not versioned. The golden
+    # programs bundle the sources by themselves
+    "animation-golden": (Step("script", "tests/golden/run.ts", "animation"),
+                         Step("script", "tests/golden/tilted-text.ts", "animation", tests=False)),
+    "animation-transitions": (Step("script", "tests/golden/transitions.ts", "animation"),),
+    # tests=False: a focused run gives its files to the first step, and both steps would run them
+    "animation-integration": (Step("node", "test/integration/run.mjs", "animation/render"),
+                              Step("node", "test/integration/moved-layer/moved-layer.test.mjs", "animation/render", tests=False)),
+    "animation-e2e": (Step("npm", "build", "animation", tests=False),
+                      Step("dotnet", "backend/tests/ClipForge.Api.Tests/ClipForge.Api.Tests.csproj",
+                           filter="FullyQualifiedName~EndToEnd", env=(("CLIPFORGE_ANIMATION_E2E", "1"),))),
+}
+# The suites whose every test renders with the real browser: the `render` mark of a whole suite. Only --full, or
+# their name, runs them.
+GPU_SUITES = {"animation-transitions", "animation-integration", "animation-e2e"}
+RENDER_SUITES = {"animation-golden", *GPU_SUITES}
+# What a change should make its author run by hand (--changed names them; it never runs them).
+RENDER_SUITE_RULES: list[tuple[str, tuple[str, ...]]] = [
+    (r"animation/render/", ("animation-integration", "animation-golden", "animation-transitions", "animation-e2e")),
+    (r"animation/(?!render/|.*\.md$)", ("animation-golden", "animation-transitions", "animation-e2e")),
+    (r"backend/src/ClipForge\.Api/Services/Animation/", ("animation-e2e",)),
+    (r"backend/tests/ClipForge\.Api\.Tests/[^/]*EndToEnd", ("animation-e2e",)),
+]
+
+
+# --- how a suite is divided and how long it takes ---
+
+@dataclass(frozen=True)
+class Split:
+    """How many parts of a suite may run at once (its slots), and what each slot after the first adds to the machine. The
+    suite's row in job-resources.json is the measure of all the slots together, the first guess until this machine has
+    measured that many. The suite is divided in more parts than slots (PIECES_PER_SLOT), and MachineRoom says how many run."""
+    parts: int
+    ram_mib: int
+    cpu_percent: int
+    render_mib: int = 0                         # one process that renders for real, when that is more than its slot
+    ceiling_mib: int = 0                        # committed memory of one part; 0: one tree, with the ceiling of the run
+    together: tuple[tuple[str, ...], ...] = ()  # files that share a preparation: always in the same part
+    by_method: tuple[str, ...] = ()             # xUnit classes too long to be one unit (a class never leaves its thread)
+
+
+SPLITS = {
+    "animation-golden": Split(4, 300, 8),     # by itself: tests/golden/run.ts --jobs
+    "vertical-ad": Split(3, 1250, 9, ceiling_mib=4096, together=(
+        ("verticalad/tests/montagem/test_build_blocks.py", "verticalad/tests/montagem/test_build_plan.py"),)),
+    # of 183 focused runs (25 and 26/12/2026) the heaviest render took 2,029 MiB, and 30 went over what they had reserved,
+    # most of them requests never seen, which took their slot (1,000) as the first guess
+    "api": Split(4, 700, 13, render_mib=2250, ceiling_mib=3072, by_method=("SequenceReviewTests",)),
+    # test_sons.py stays one file: its two musics composed whole take most of the memory and never run side by side
+    "pixelstudio": Split(3, 550, 8, ceiling_mib=4096),
+    "scripts": Split(3, 100, 5, ceiling_mib=2048),
+    "scene3d": Split(3, 400, 11, ceiling_mib=3072),
+}
+
+# Seconds of a whole suite in the quick level and in full (desktop, 24/12/2026), until this machine has its own.
+SUITE_SECONDS = {
+    "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "pixelstudio": (155, 350),
+    "library": (5, 8), "worker": (25, 25), "animation-composer": (10, 10), "motion-composer": (10, 10),
+    "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
+    "animation-render": (5, 5), "frontend": (5, 5), "animation-golden": (390, 390), "animation-transitions": (35, 35),
+    "animation-integration": (140, 140), "animation-e2e": (155, 155),
+}
+
+
+# --- what a change runs ---
+
+SCHEDULER_FILTER = ["--filter", "FullyQualifiedName~MachineScheduler|FullyQualifiedName~JobMemoryTests"]
+SCHEDULER_TESTS = ["test_scheduler.py", "test_machine_scheduler.py", "test_job_memory.py"]
+SCHEDULER_USERS_AD = ["test_build_incremental.py", "test_build_turns.py", "test_scene3d_mattes.py", "test_shared_cache.py", "test_render_flow.py"]
+
+# The vertical ad by subject (verticalad/scripts/<subject>, verticalad/tests/<subject>): what a change there runs, the
+# subject itself and every one whose scripts or tests import it. None = the whole suite: everything builds on `comum`,
+# and build.py (`montagem`) is imported by all the others. scripts/tests/test_ad_subjects.py reads the imports and
+# fails when one of them is not here. One step only: a subject two imports away is left to --full.
+AD_SUBJECTS: dict[str, list[str] | None] = {
+    "comum": None,
+    "montagem": None,
+    "legenda": ["legenda", "comum", "montagem", "recorte", "revisao"],
+    "trilha": ["trilha", "material", "montagem"],
+    "recorte": ["recorte", "legenda", "material", "montagem"],
+    "material": ["material", "comum", "legenda", "montagem", "revisao"],
+    "revisao": ["revisao", "comum", "legenda", "montagem", "recorte", "trilha"],
+}
+# The api tests that read the fixtures of a production Skill.
+SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests",
+                      "publication-packager": "PublicationArchiveTests"}
+# The Cenário 3D tests that go through the ad's own code (scene3d/person/adlink.py), and the subjects it uses.
+AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_edit.py", "test_feet.py", "test_fit.py",
+                    "test_front.py", "test_lint.py", "test_moves.py", "test_person.py", "test_relight.py", "test_stance.py"]
+AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
+# What only build.py uses inside `montagem`. The room reads the plan of the person (layer_plan.py) and not the program that puts the ad
+# together: only the pilot and the colour of the board open it. A new file of `montagem` that is not here runs them all.
+AD_ASSEMBLER = ("build", "buildplan", "bgvoice", "pagetext", "scene_mask", "sfx", "sfxfile")
+AD_ASSEMBLER_USERS_SCENE3D = ["test_boards.py", "test_fit.py"]
+
+# What the cut-out of the person loads from the ad and the queue: PersonCutter.Files (SequencePerson.cs), without the worker's own.
+PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/(adlib|build_cache|capstyle|media_cache))\.py",
+                r"scheduler/((scheduler|jobqueue|job_memory|machine_usage|whisper_lock)\.py|job-resources\.json)")
+
+# {example of the Core: test of the screen that reads the same one}
+SCREEN_EXAMPLES = {"caption-contrast": "captionContrast", "color-curves": "sequenceColor", "source-framing": "sequenceFraming", "word-box": "sequenceWordBox"}
+# The tests of the ad that open the documents the Core refuses or accepts.
+AD_EXAMPLES = ["test_ad_color.py", "test_edit_shared_cases.py", "test_caption_face_checked.py", "test_caption_hide.py", "test_layers.py", "test_picture_takes.py", "test_redact.py"]
+
+# formats/formats.json and its copies in code: a change there has to prove that they still agree, and nothing else.
+# A module that starts to draw with the formats adds its own tests: the pixel art studio takes its canvas from here.
+FORMAT_USERS = {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"]}
+FORMAT_PARITY = {**FORMAT_USERS, "core": ["--filter", "FullyQualifiedName~FrameFormat"],
+                 "animation": ["tests/frame-formats.test.ts"], "frontend": ["tests/frameFormats.test.ts"]}
+
+# (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).
+# Every matching rule applies.
+CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
+    (r"backend/src/ClipForge\.Core/", {"core": None, "api": None}),
+    (r"backend/src/ClipForge\.Api/", {"api": None}),
+    (r"backend/tests/ClipForge\.Core\.Tests/", {"core": None}),
+    (r"backend/tests/Shared/", {"core": None, "api": None}),
+    (r"backend/tests/ClipForge\.Api\.Tests/", {"api": None}),
+    (r"(ClipForge\.slnx|Directory\.[^/]*\.props)$", {"core": None, "api": None}),
+    (r"frontend/", {"frontend": None}),
+    (r"animation/render/", {"animation-render": None}),
+    (r"animation/(?!render/)", {"animation": None}),
+    # the screen plays the engine's own sources (@clipforge/animation) and the renderer lints with them
+    (r"animation/src/", {"frontend": None, "animation-render": None}),
+    (r"animation/fixtures/render-input/", {"animation-render": None}),
+    (r"animation/fixtures/", {"core": ["--filter", "FullyQualifiedName~Animation"]}),
+    (r"scene3d/", {"scene3d": None}),
+    (r"pixelstudio/(?!historias/|.*\.md$)", {"pixelstudio": None}),
+    # the approved stories use the studio and nothing uses them
+    (r"pixelstudio/historias/", {"pixelstudio": ["test_historias.py"]}),
+    (r"library/(?!.*\.md$)", {"library": None}),
+    # the catalogues the library reads: a change in their shape breaks its exporter
+    (r"scene3d/(library/(library\.json|catalog\.py)|validate/registry\.py|rooms/.*\.json)$", {"library": None}),
+    (r"pixelstudio/(estudio|comandos/(acervo|imagens)|acervo/.*)\.py$", {"library": None}),
+    (r"animation/scripts/(preview\.ts|lib/preview-.*)$", {"library": None}),
+    # a brand has copies in the animation, the ad and the carousel; library/brand_copies.py compares them
+    (r"animation/src/brand/.*\.ts$", {"library": None, "motion-composer": None}),
+    (r"skills/clipforge-(motion-composer)/scripts/motion_base\.py$", {"library": None}),
+    (r"(skills/clipforge-vertical-ad/brands/[^/]+/brand\.json|library/brand_copies\.py)$", {"motion-composer": None}),
+    (r"(verticalad/caption-looks\.json|skills/clipforge-vertical-ad/(brands/[^/]+/brand\.json|references/scenes\.md))$", {"library": None}),
+    (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/Narration/NarrationEngines\.cs)$", {"library": None}),
+    (r"formats/formats\.json$", FORMAT_PARITY),
+    (r"formats/.*\.py$", FORMAT_USERS),
+    # the voice benchmark imports the narration from here
+    (r"worker/", {"worker": None, "animation-benchmarks": None}),
+    # the real errors of yt-dlp, which Python and C# must read the same way
+    (r"worker/(tests/fixtures/ytdlp-errors\.json|youtube/)", {"api": ["--filter", "FullyQualifiedName~YtDlp"]}),
+    (r"scheduler/(?!.*\.md$)", {"scheduler": None}),
+    # what imports the queue and the locks: a break there shows where they are used, not only in their own tests
+    (r"scheduler/[^/]*\.(py|json)$", {"scripts": None, "animation-benchmarks": None, "vertical-ad": SCHEDULER_USERS_AD, "scene3d": ["test_render.py"]}),
+    # the renderer, the template, the fixtures and the brand kits (which the Skill holds) serve every subject
+    (rf"(verticalad/(?!(scripts|tests)/({'|'.join(AD_SUBJECTS)})/|covers/)|skills/clipforge-vertical-ad/)(?!.*\.md$)",
+     {"vertical-ad": None}),
+    *((rf"verticalad/(scripts|tests)/{subject}/", {"vertical-ad": runs}) for subject, runs in AD_SUBJECTS.items()),
+    (r"verticalad/covers/", {"vertical-ad": ["recorte"]}),
+    # who imports the ad from outside
+    (rf"verticalad/scripts/(?!montagem/({'|'.join(AD_ASSEMBLER)})\.py$)({'|'.join(AD_SUBJECTS_SCENE3D)})/", {"scene3d": AD_USERS_SCENE3D}),
+    (rf"verticalad/scripts/montagem/({'|'.join(AD_ASSEMBLER)})\.py$", {"scene3d": AD_ASSEMBLER_USERS_SCENE3D}),
+    (r"verticalad/scripts/trilha/", {"motion-composer": None}),
+    (r"verticalad/scripts/comum/zones\.py$", {"animation": ["tests/captions.test.ts"]}),
+    (r"verticalad/renderer/(motion|svg)\.cjs$", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
+    (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),
+    (r"skills/clipforge-(motion-composer)/(?!.*\.md$)", {"motion-composer": None}),
+    (r"skills/clipforge-(clip-producer)/(?!.*\.md$)", {"clip-producer": None}),
+    (r"skills/clipforge-animation-benchmarks/(?!.*\.md$)", {"animation-benchmarks": None}),
+    (r"skills/clipforge-editorial-selection/references/fixtures/", {"core": None}),
+    *((rf"skills/clipforge-{skill}/fixtures/", {"api": ["--filter", f"FullyQualifiedName~{tests}"]})
+      for skill, tests in SKILL_FIXTURES_API.items()),
+    (r"skills/clipforge-vertical-ad/brands/", {"scene3d": ["test_registry.py"]}),
+    # the texts that name the studio's files
+    (r"(pixelstudio/.*\.md|skills/clipforge-story-animation/.*)$", {"pixelstudio": ["test_organizacao.py"]}),
+    # contracts shared by Python and C#: both sides, even in the quick level
+    (r"scheduler/((scheduler|jobqueue|job_memory)\.py|job-resources\.json|tests/fixtures/)",
+     {"api": SCHEDULER_FILTER}),
+    (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/((Machine)?Scheduler|JobMemory))",
+     {"scheduler": SCHEDULER_TESTS}),
+    (r"verticalad/(scripts/comum/(adlib|capstyle)\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
+     {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
+    (r"verticalad/tests/fixtures/music-anchor/", {"core": ["--filter", "FullyQualifiedName~VerticalAdDropAnchor"]}),
+    (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py", "test_edit_shared_cases.py"]}),
+    # the colour of the ad is the one of the Core, through a small program
+    (r"backend/tools/ClipForge\.Color/", {"core": ["--filter", "FullyQualifiedName~ColorProgram"], "vertical-ad": ["test_ad_color.py"]}),
+    (r"backend/src/ClipForge\.Core/Color/", {"vertical-ad": ["test_ad_color.py"]}),
+    # the same filters of FFmpeg in C# and in Python, with one example
+    (r"backend/(src/ClipForge\.Api/Services/Editing/Color/GradeGraph\.cs|tests/ClipForge\.Api\.Tests/Fixtures/color-filter\.json)$", {"vertical-ad": ["test_ad_color.py"]}),
+    *((rf"backend/tests/ClipForge\.Core\.Tests/Fixtures/{example}\.json$", {"frontend": [f"tests/{test}.test.ts"]}) for example, test in SCREEN_EXAMPLES.items()),
+    # the list of files of the cut-out of the person, which a test in Python compares with what person.py imports
+    (r"backend/src/ClipForge\.Api/(Services/Editing/Color/SequencePerson\.cs|ClipForge\.Api\.csproj)$", {"worker": ["test_person_matting.py"]}),
+    (rf"({'|'.join(PERSON_FILES)})$", {"worker": ["test_person_matting.py"]}),      # one more import there needs a place in the list
+    (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts"]}),
+    # who reads or imports a file of another module (scripts/tests/test_map_reads.py finds them)
+    (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/vertical-ad/", {"vertical-ad": AD_EXAMPLES}),
+    (r"verticalad/scripts/legenda/capcontrast\.py$", {"core": ["--filter", "FullyQualifiedName~CaptionContrast"]}),
+    (r"animation/fixtures/curves/", {"pixelstudio": ["test_movimento.py"]}),
+    (r"scripts/tests/ffmpeg-versions\.json$", {"api": ["--filter", "FullyQualifiedName~YtDlpHealth"], "scripts": ["test_ffmpeg_version.py"]}),
+    (r"animation/fixtures/transcripts/", {"api": ["--filter", "FullyQualifiedName~AnimationNarrationSource"]}),
+    (r"animation/src/brand/logos\.data\.ts$", {"pixelstudio": ["test_cygana.py::test_a_forma_guardada_e_a_oficial"]}),
+    (r"animation/src/lint/motion\.ts$", {"scene3d": ["test_flash.py"]}),
+    (r"animation/examples/assets/placeholder-check\.json$", {"frontend": ["tests/playerAssets.test.ts"]}),
+    # the sentences of the screen for each reason of the server
+    (r"backend/(src/ClipForge\.Core/Editing/EditRefusal\.cs|tests/Shared/edit-refusals\.json)$", {"frontend": ["tests/sequenceColorWords.test.ts"]}),
+    (r"frontend/src/motion/canvas\.mjs$", {"vertical-ad": ["test_motion_carousel.py"]}),
+    (r"scene3d/(fixtures/library/library\.json|pilots/pixel-escritorio/|library/catalog\.py)", {"vertical-ad": ["test_scene3d_source.py"]}),
+    (r"scene3d/(person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
+    (r"backend/src/ClipForge\.Api/appsettings\.json$", {"scripts": ["test_ffmpeg_version.py"]}),
+    (r"library/index\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
+    (r"scheduler/scheduler\.py$", {"pixelstudio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),
+    (r"verticalad/scripts/comum/face\.py$", {"worker": ["test_reframing_follow.py"]}),
+    # a test that starts to read another module needs a rule here
+    (r"(?!scripts/).*\btests?/.*\.(py|cs|tsx?|mjs)$", {"scripts": ["test_map_reads.py"]}),
+    # what the API copies beside its DLL (ClipForge.Api.csproj) and runs
+    (r"(worker/reframing/detect|verticalad/scripts/comum/(face|adlib|capstyle))\.py$",
+     {"api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
+    # the Skill checker reads these
+    (r"(skills/|canais/|scripts/|verticalad/|scheduler/|AGENTS\.md$|docs/index\.html$|pytest\.ini$|conftest\.py$)", {"scripts": None}),
+]
+# What nothing tests, on purpose: texts for people, data and folders Git only keeps. Every other versioned file has a
+# rule above (test_run_tests.py reads the list from Git), so a new folder never passes in silence.
+NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
+                      r"|(.*/)?\.gitignore|\.gitattributes|dotnet-tools\.json)$")
+
+
+def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
+    """({suite: focused args, [] = the whole suite}, files no rule covers)."""
+    wanted: dict[str, list[list[str] | None]] = {}
+    unmapped = []
+    for name in files:
+        path = name.replace("\\", "/")
+        matched = False
+        for pattern, suites in CHANGE_RULES:
+            if re.match(pattern, path):
+                matched = True
+                for suite, args in suites.items():
+                    wanted.setdefault(suite, []).append(args)
+        if not matched:
+            unmapped.append(path)
+    plan = {}
+    for suite in SUITES:                        # the order of SUITES
+        if suite not in wanted:
+            continue
+        focused = wanted[suite]
+        if any(args is None for args in focused):
+            plan[suite] = []
+        elif focused[0][0] == "--filter":       # several contract filters of one dotnet project
+            expressions = dict.fromkeys(args[1] for args in focused)
+            plan[suite] = ["--filter", "|".join(expressions)]
+        else:
+            plan[suite] = list(dict.fromkeys(a for args in focused for a in args))
+    return plan, unmapped
+
+
+def render_suites_of(files: list[str]) -> list[str]:
+    """The RENDER_SUITES the changed files reach, in the order of SUITES."""
+    touched = {suite for name in files for pattern, suites in RENDER_SUITE_RULES
+               if re.match(pattern, name.replace("\\", "/")) for suite in suites}
+    return [suite for suite in SUITES if suite in touched]

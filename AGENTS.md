@@ -10,7 +10,7 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
 ## Repository map
 
 - `backend/src/ClipForge.Api`: ASP.NET Core API, SQLite, jobs, process orchestration.
-- `backend/src/ClipForge.Core`: deterministic domain logic. `backend/tests`: API and Core tests.
+- `backend/src/ClipForge.Core`: deterministic domain logic. `backend/tests`: API and Core tests. `backend/tools`: the Core's colour math as a program, for the vertical ad.
 - `frontend`: React/Vite interface.
 - `animation`: animation engine (validator, frame runtime, templates, manifest); Node
   renderer in `animation/render`; fixtures shared with C# in `animation/fixtures`.
@@ -86,7 +86,7 @@ compatibility path and that section.
 - Stage and commit only the current task's files, and commit only when asked.
 - In a worktree shared by several agents, commit with `python scripts/commit_paths.py`
   (private index; only your files and your hunks of shared files).
-- There, `scheduler.py`, `jobqueue.py`, `job_memory.py`, `run_tests.py` and `suite_parts.py` are live: edit a copy, check it, then swap it in at once.
+- There, `scheduler.py`, `jobqueue.py`, `job_memory.py`, `run_tests.py`, `suite_map.py`, `run_log.py`, `changed_tests.py` and `suite_parts.py` are live: edit a copy, check it, then swap it in at once.
 
 ## Downloads, models and approvals
 
@@ -166,7 +166,7 @@ Run tests only through `python scripts/run_tests.py` (three lanes, low priority,
 ```powershell
 python scripts/run_tests.py scene3d -- test_x.py   # while iterating: one suite, focused (code 5: no test ran)
 python scripts/run_tests.py --changed              # every agent: the suites of what changed
-python scripts/run_tests.py --full                 # whoever coordinates, once, before integrating
+python scripts/run_tests.py --full                 # whoever coordinates, once, before integrating; every other test run waits for it
 ```
 
 `--changed [paths]` leaves out the tests marked `render` / `Category=Render` and says so: it is
@@ -183,7 +183,7 @@ and arguments are the same; the runner says so, and `--no-reuse` runs it again.
 - `pixelstudio/`: its suite; a change in the base must keep the approved rooms and cast pixel-identical.
 - Skills or this file: `scripts/tests` runs `scripts/check_skills.py`.
 - Add or update tests for behavior changes; never weaken an assertion to make a change pass.
-- A new test over 1 s (3 s if it starts a process, 15 s if `render`) fails the run; the exception, with its reason, goes in `scripts/test-time/exceptions.json`.
+- A new test over 1 s (3 s if it starts a process, 15 s if `render`) fails the run of who made or changed it, and `--full`; the exception, with its reason, goes in `scripts/test-time/exceptions.json`.
 
 ## Documentation
 

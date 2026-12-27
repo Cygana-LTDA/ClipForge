@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
 
@@ -152,10 +153,14 @@ public sealed partial class SequenceReviewRenderer
     private async Task StillsAsync(SequenceRenderPlan plan, IReadOnlyList<long> frames, string source, string work, string output,
         string filter, string[] format, CancellationToken ct)
     {
-        var (arguments, graph) = plan.CompileStills(source, frames, filter, ["-frames:v", $"{frames.Count}", "-threads:v", "1", .. format, output]);
+        // Only a picture that shows a mask with the person asks for the cut-out, and nobody waits minutes for a picture: without it, the answer says how to make it.
+        if (plan is { PeopleFolder: { } people, NeedsPeople: true })
+            plan = await CutPeopleAsync(plan, one => one.CompileStills(source, frames, filter, [], new List<GradeFile>()), source, people, work, make: false, null, ct);
+        var grades = new List<GradeFile>();
+        var (arguments, graph) = plan.CompileStills(source, frames, filter, ["-frames:v", $"{frames.Count}", "-threads:v", "1", .. format, output], grades);
         await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), graph, ct);
         await plan.WriteTextAsync(new("frame", frames.Min(), frames.Max() + 1, frames, null, null, null), work, ct);
-        await runner.RunAsync("ffmpeg", arguments, ct, work, TimeSpan.FromMinutes(1));
+        await RunGradedAsync(plan, grades, arguments, work, TimeSpan.FromMinutes(1), ct);
     }
 }
 
@@ -163,7 +168,8 @@ internal sealed partial record SequenceRenderPlan
 {
     /// <summary>Several frames, in the given order, from one FFmpeg call. Each one keeps the graph it would have alone, so the
     /// pixels are the same; what they share is the reading of the video, which is what takes time.</summary>
-    internal (IReadOnlyList<string> Arguments, string Graph) CompileStills(string source, IReadOnlyList<long> frames, string filter, IReadOnlyList<string> output)
+    internal (IReadOnlyList<string> Arguments, string Graph) CompileStills(string source, IReadOnlyList<long> frames, string filter, IReadOnlyList<string> output,
+        ICollection<GradeFile>? grades = null)
     {
         var arguments = new List<string>();
         var graphs = new List<string>();
@@ -171,7 +177,7 @@ internal sealed partial record SequenceRenderPlan
         for (var index = 0; index < frames.Count; index++)
         {
             var (own, graph) = Compile(source, new("frame", frames[index], frames[index] + 1, [frames[index]], null, null, null),
-                "", true, false, false, true, false, []);
+                "", true, false, false, true, false, [], grades: grades);
             var list = own.ToList();
             var from = list.IndexOf("-filter_complex_threads") + 2;
             if (index == 0) arguments.AddRange(list[..from]);
@@ -240,7 +246,7 @@ public sealed partial class SequenceReviewService
             : ImageAsync(document, (plan, source, work, token) => renderer.FinishedFrameAsync(plan, frame, source, work, token),
                 "Não foi possível montar este quadro.", ct);
 
-    private async Task<byte[]> ImageAsync(SequenceDocument document, Func<SequenceRenderPlan, string, string, CancellationToken, Task<byte[]>> read,
+    internal async Task<byte[]> ImageAsync(SequenceDocument document, Func<SequenceRenderPlan, string, string, CancellationToken, Task<byte[]>> read,
         string failure, CancellationToken ct)
     {
         try { return await OverPictureAsync(document, read, ct); }
@@ -268,7 +274,7 @@ public sealed partial class SequenceReviewService
             await using var graphics = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets, document.Graphics?.Items ?? [], deadline.Token);
             var plan = new SequenceRenderPlan(document, edits.ToDictionary(row => row.Key, row => EditRevisionService.Parse(row.Value)),
                 new SequenceFonts(), visual, graphics) { Kept = Sources.KeptSource.Of(project)?.Ranges };
-            plan = await renderer.ReadRangeAsync(plan, project.SourcePath, deadline.Token);
+            plan = await renderer.ReadRangeAsync(plan, project.SourcePath, deadline.Token) with { Luts = await ColorLuts.OpenAsync(luts, SequenceGrades.Of(document), deadline.Token), PeopleFolder = PersonCut.Folder(paths, projectId) };
             return await read(plan, project.SourcePath, work, deadline.Token);
         }
         finally

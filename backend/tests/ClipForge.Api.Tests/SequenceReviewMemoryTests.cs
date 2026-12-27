@@ -2,6 +2,8 @@ using System.Text.Json;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services.Editing.Color;
+using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,6 +27,117 @@ public sealed class SequenceReviewMemoryTests
     public void The_declaration_covers_what_was_measured_without_asking_for_much_more(int width, int height, int cuts, bool moving, double measured,
         string codec = "h264") =>
         Assert.InRange(SequenceReviewMemory.MiB(Sequence(cuts, moving), Asked("export", cuts * 20), width, height, codec)!.Value, measured * 1.05, measured * 1.35);
+
+    /// <summary>The same cuts with a grade that stands still or moves, 26/12/2026.</summary>
+    [Theory]
+    [InlineData(1920, 1080, 4, false, 564)]
+    [InlineData(1920, 1080, 12, false, 1174)]
+    [InlineData(3840, 2160, 12, false, 2827)]
+    [InlineData(3840, 2160, 12, false, 3948, "hevc")]
+    [InlineData(1920, 1080, 12, true, 2213)]
+    [InlineData(3840, 2160, 4, true, 2216)]
+    [InlineData(3840, 2160, 12, true, 6233)]
+    [InlineData(3840, 2160, 12, true, 7038, "hevc")]
+    public void The_colour_of_a_segment_is_covered_too(int width, int height, int cuts, bool animated, double measured, string codec = "h264")
+    {
+        var graded = Sequence(cuts, false, grade: Grade(animated));
+        Assert.InRange(SequenceReviewMemory.MiB(graded, Asked("export", cuts * 20), width, height, codec)!.Value, measured * 1.05, measured * 1.35);
+        // An image draws one frame, which waits for no other.
+        Assert.Equal(SequenceReviewMemory.MiB(Sequence(cuts, false, grade: Grade(false)), Asked("frame", 1, 0), width, height, codec), SequenceReviewMemory.MiB(graded, Asked("frame", 1, 0), width, height, codec));
+    }
+
+    /// <summary>The same with a mask of each kind, 26/12/2026: one cut and six in 1080p, and one in 4K.</summary>
+    [Theory]
+    [InlineData("window", 455, 1428, 866)]
+    [InlineData("moving", 575, 2084, 1344)]
+    [InlineData("range", 755, 3253, 1264)]
+    [InlineData("person", 582, 2039, 1352)]
+    [InlineData("skin", 918, 4079, 1868)]
+    public void The_mask_of_a_layer_is_covered_too(string mask, double one, double six, double large)
+    {
+        foreach (var (cuts, height, measured) in new[] { (1, 1080, one), (6, 1080, six), (1, 2160, large) })
+        {
+            var masked = SequenceReviewMemory.MiB(Sequence(cuts, false, grade: Masked(mask)), Asked("export", cuts * 20), height * 16 / 9, height, "h264")!.Value;
+            // The network that cuts the person out takes its own memory first.
+            var least = mask is "person" or "skin" ? 2714 : 0;
+            Assert.InRange(masked, Math.Max(measured * 1.02, least), Math.Max(measured * 1.35, least));
+        }
+        double Seconds(GradeDocument grade) => SequenceReviewEstimate.Seconds(Asked("export", 80), Sequence(4, false, grade: grade));
+        Assert.True(Seconds(Masked(mask)) > Seconds(Grade(false)));
+        // A range with nothing to clean is in the table of the layer.
+        Assert.Equal(Seconds(Grade(false)), Seconds(Grade(false) is var plain ? plain with { Layers = [plain.Layers[0] with { Mask = new([new("faixa", "range")]) }] } : plain));
+        Assert.Equal(2714, SequenceReviewMemory.MiB(Sequence(1, false), Asked(SequenceMaskReview.PersonMode, 20), 1920, 1080, "h264"));
+    }
+
+    /// <summary>The render reads a silent Log recording in BT.709 because of a technical table that comes after the masked layer, and the picture of the mask reads the same.</summary>
+    [Fact]
+    public void The_mask_of_a_layer_before_a_technical_table_reads_the_recording_as_the_render_does()
+    {
+        var mask = new GradeMask([new("faixa", "range", Values: new Dictionary<string, double> { ["hueStart"] = 20, ["hueEnd"] = 80, ["blur"] = .002 })]);
+        var grade = new GradeDocument(1, 1, [Grade(false).Layers[0] with { Mask = mask }, new("camera", "lut", Options: new Dictionary<string, string> { ["role"] = "technical", ["expects"] = "v-log" })]);
+        var graph = new List<string>();
+        new SequenceRenderPlan(Sequence(1, false), new Dictionary<Guid, EditDocument>()) { Recording = (1920, 1080), Color = new(null, null) { Silent = true } }
+            .Grades.MaskOnly(graph, "in", grade, GradeSteps.Before(grade, grade.Layers[0].Id), mask, 0, [], _ => 1, null);
+        Assert.Contains(graph, line => line.Contains("scale=flags=bicubic:in_color_matrix=bt709"));
+    }
+
+    /// <summary>The sequence counts 30 frames a second, and the network looks at every one the recording has.</summary>
+    [Fact]
+    public void The_cut_out_of_a_faster_recording_takes_longer()
+    {
+        double Extra(string mode, SequenceDocument? document, double fps) => SequenceReviewEstimate.Seconds(Asked(mode, 80), document, fps: fps) - SequenceReviewEstimate.Seconds(Asked(mode, 80), document);
+        Assert.Equal(8, Extra(SequenceMaskReview.PersonMode, null, 60), 6);
+        Assert.Equal(8, Extra("export", Sequence(4, false, grade: Masked("person")), 60), 6);
+        Assert.Equal(0, Extra("export", Sequence(4, false, grade: Masked("window")), 60));
+        Assert.Equal(0, Extra(SequenceMaskReview.PersonMode, null, 0));
+    }
+
+    private static GradeDocument Masked(string mask)
+    {
+        var moving = new GradeMaskPart("janela", "ellipse", Keys: new Dictionary<string, FinishKey[]> { ["x"] = [new(0, .3), new(19, .7)] });
+        var range = new GradeMaskPart("faixa", "range", Values: new Dictionary<string, double> { ["hueStart"] = 20, ["hueEnd"] = 80, ["clean"] = 30, ["blur"] = .002 });
+        var person = new GradeMaskPart("pessoa", "person");
+        GradeMaskPart[] parts = mask switch
+        {
+            "window" => [moving with { Keys = null }], "moving" => [moving], "range" => [range], "person" => [person],
+            _ => [range, person with { Combine = "intersect" }, moving with { Combine = "intersect" }]
+        };
+        return Grade(false) is var grade ? grade with { Layers = [grade.Layers[0] with { Mask = new(parts) }] } : grade;
+    }
+
+    [Fact]
+    public void A_grade_takes_longer_and_the_light_video_of_the_preview_does_not_have_it()
+    {
+        double Of(SequenceDocument? document, string mode) => SequenceReviewEstimate.Seconds(Asked(mode, 80), document);
+        var (still, moving) = (Sequence(4, false, grade: Grade(false)), Sequence(4, false, grade: Grade(true)));
+        Assert.Equal(Of(null, "export"), Of(Sequence(4, false), "export"));
+        Assert.True(Of(moving, "export") > Of(still, "export") && Of(still, "export") > Of(null, "export"));
+        Assert.Equal(Of(null, "color-source"), Of(moving, "color-source"));
+        Assert.Equal(Of(null, "audio"), Of(moving, "audio"));
+        foreach (var (width, height, codec, measured) in new[] { (1920, 1080, "h264", 167), (3840, 2160, "h264", 248), (3840, 2160, "hevc", 352) })
+            Assert.InRange(SequenceReviewMemory.MiB(moving, Asked("color-source", 80), width, height, codec)!.Value, measured * 1.05, measured * 1.35);
+    }
+
+    /// <summary>Cuts of twenty frames with the halation, and with the grain too, 26/12/2026.</summary>
+    [Theory]
+    [InlineData(1920, 1080, 4, 968)]
+    [InlineData(1920, 1080, 12, 2149)]
+    [InlineData(3840, 2160, 4, 2332)]
+    [InlineData(3840, 2160, 12, 5754)]
+    public void The_halation_and_the_grain_are_covered_too(int width, int height, int cuts, double measured)
+    {
+        var film = Sequence(cuts, false, grade: new(1, 1, [], new(), new()));
+        Assert.InRange(SequenceReviewMemory.MiB(film, Asked("export", cuts * 20), width, height, "h264")!.Value, measured * 1.05, measured * 1.35);
+        double Seconds(GradeDocument? grade, double megapixels) => SequenceReviewEstimate.Seconds(Asked("export", cuts * 20), Sequence(cuts, false, grade: grade), megapixels);
+        var colours = Grade(false);
+        Assert.True(Seconds(null, 2) < Seconds(new(1, 1, [], Grain: new()), 2) && Seconds(colours, 2) < Seconds(colours with { Halation = new() }, 2));
+        Assert.True(Seconds(colours with { Halation = new() }, 2) < Seconds(colours with { Halation = new() }, 8));
+        Assert.Equal(Seconds(colours, 2), Seconds(colours, 8));
+    }
+
+    private static GradeDocument Grade(bool animated) => new(1, 1, [animated
+        ? new("base", "adjust", Keys: new Dictionary<string, FinishKey[]> { ["exposure"] = [new(0, 0), new(19, .5)] })
+        : new("base", "adjust", Values: new Dictionary<string, double> { ["exposure"] = .5 })]);
 
     /// <summary>Twelve cuts of twenty frames, eleven of them with a transition of four that holds a frame of the one before.</summary>
     [Theory]
@@ -150,7 +263,7 @@ public sealed class SequenceReviewMemoryTests
         await db.SaveChangesAsync();
         var unread = await JobTurn.ReadAsync(db, job, null, null, default);
         Assert.Null(unread.RamMiB);
-        Assert.NotNull(unread.EstimateS);               // the time does not depend on the sequence
+        Assert.NotNull(unread.EstimateS);               // a time is still given
     }
 
     [Theory]
@@ -175,14 +288,14 @@ public sealed class SequenceReviewMemoryTests
     }
 
     /// <summary>Cuts of twenty frames, one after the other.</summary>
-    private static SequenceDocument Sequence(int cuts, bool moving, FinishTransition? transition = null)
+    private static SequenceDocument Sequence(int cuts, bool moving, FinishTransition? transition = null, GradeDocument? grade = null)
     {
         var source = new SequenceSource(Guid.NewGuid(), "fonte.mp4", new string('a', 64), 0, 60_000_000, [new(0, "video", new(1, 15_360), 0, 921_600, null)]);
         var inputs = Enumerable.Range(0, cuts).Select(index =>
             new SequenceSegmentInput(Guid.NewGuid(), null, null, "Corte", index, index + 2 / 3m, null, [])).ToArray();
         var document = SequenceProjection.Build(Guid.NewGuid(), "Teste", source, inputs);
-        if (!moving && transition is null) return document;
-        var finish = new TimedFinish<VideoFinish>(new(Blur: moving ? 4 : 0, Framing: moving ? new([new(0, .5, .5)]) : null, Transition: transition));
+        if (!moving && transition is null && grade is null) return document;
+        var finish = new TimedFinish<VideoFinish>(new(Blur: moving ? 4 : 0, Framing: moving ? new([new(0, .5, .5)]) : null, Transition: transition, Grade: grade));
         return document with { Assembly = new(document.DurationFrames, SequenceAssembler.DefaultTracks,
             document.Segments.Select((segment, index) => new AssemblySegment(inputs[index], segment.StartFrame, null, null, false, VideoFinish: finish)).ToArray()) };
     }

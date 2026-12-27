@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **1.27.1 (2026-12-26). O que a prévia em movimento não mostra.** Nem halo, nem grão, nem a camada cuja máscara muda a cada quadro, e a tela avisa. Gravar, pôr no lote ou fechar com proposta sem aceitar ou rosto sendo seguido pergunta antes.
+- **1.27.0 (2026-12-26). Igualar sem lavar os pretos.** A proposta não passa dos pretos nem das luzes da referência, e pode usar meios-tons (`gamma`). O que fazer com a nota «A proposta parou antes».
+- **1.26.0 (2026-12-26). Máscara de cor na tela.** Qual parte escolher para o rosto, a roupa, o fundo ou a pele, ver a máscara antes da cor, conferir o rosto seguido e o que vai ou não junto ao copiar e exportar. Um estilo pode ter só halo ou grão. **Acertar a pele** também aceita a mesma pessoa em outro projeto.
+- **1.25.0 (2026-12-26). Igualar duas câmeras em dois projetos.** A referência pode ser um trecho de outro projeto, na tela e na API: de onde saem as marcas, o que fazer quando falta converter e por que `notLog` é resposta do usuário.
+- **1.24.0 (2026-12-26). Cor automática, halo e grão na tela.** Onde ficam corrigir, igualar e acertar a pele, o que marcar, como ler a proposta e o que fazer com cada resposta. Onde ligar halo e grão, como ver o quadro final e o que fazer com a recusa. Quem escolhe é o usuário.
+- **1.23.0 (2026-12-26, máscara de cor).** Nova reference: janela, faixa de cor, pessoa e pele pela API, seguir o rosto, ver a máscara antes da cor e o que é recusado. O ajuste de pele da rota `color/skin` já vem dentro da máscara. Opção, nunca padrão.
+- **1.22.0 (2026-12-26, halo e grão de filme).** Como pedir os dois pela API, onde conferir o quadro final e o aviso do tamanho do arquivo. Opção, nunca padrão. Reúne a entrada sem versão logo abaixo.
+- **Cor automática pela API (2026-12-26).** Corrigir, igualar tomadas e acertar a pele: qual rota, quando não usar, o que marcar com gente na imagem e como aceitar.
+- **1.21.0 (2026-12-26, cor pela API).** Nova reference: ler como a gravação foi feita, cor do trecho e da sequência inteira, LUT importada, estilos salvos, exportar `.cube` e o que é recusado. Opção, nunca padrão.
+- **1.20.0 (2026-12-26). Cor na tela.** Nova reference: onde abrir o painel Cor, a ordem que ajuda, o que cada aviso quer dizer, copiar a cor e conferir com o quadro do FFmpeg. Estilo de cor é opção do usuário, nunca escolha da Skill.
 - **1.19.0 (2026-12-25).** Reúne as entradas sem versão logo abaixo, até a versão anterior.
 - **Vídeo deitado longo (2026-12-25).** A exportação sai em pedaços e continua depois de uma queda. A capa da variante por conta também funciona na tela deitada.
 - **Quando marcar a região da pessoa (2026-12-25).** Também com alguém de lado, com a mão no rosto ou muita pele à mostra, e com que campos; e o que fazer com `internal-cut`. Veio de um teste com gravação real.

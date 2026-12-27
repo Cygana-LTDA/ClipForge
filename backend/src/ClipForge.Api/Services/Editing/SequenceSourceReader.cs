@@ -59,7 +59,10 @@ public sealed class SequenceSourceReader(IExternalProcessRunner runner)
     /// <summary>The size of the first frame as it is shown. A phone writes a standing video as a lying one with a rotation, and a photo
     /// says its turn only in the frame, so the frame is asked as well as the stream.</summary>
     /// <param name="what">How the message names the file.</param>
-    internal async Task<PictureShape> ReadShapeAsync(string path, string what, CancellationToken ct)
+    internal Task<PictureShape> ReadShapeAsync(string path, string what, CancellationToken ct) => ReadShapeAsync(runner, path, what, squared: true, ct);
+
+    /// <param name="squared">False leaves the pixels as they are stored, only turned.</param>
+    internal static async Task<PictureShape> ReadShapeAsync(IExternalProcessRunner runner, string path, string what, bool squared, CancellationToken ct)
     {
         try
         {
@@ -70,7 +73,7 @@ public sealed class SequenceSourceReader(IExternalProcessRunner runner)
             var stream = json.RootElement.GetProperty("streams").EnumerateArray().First();
             var frame = json.RootElement.TryGetProperty("frames", out var frames) ? frames.EnumerateArray().FirstOrDefault() : default;
             return PictureShape.From(stream.GetProperty("width").GetInt32(), stream.GetProperty("height").GetInt32(),
-                Rotation(stream) ?? Rotation(frame) ?? 0, PixelAspect(stream) ?? PixelAspect(frame));
+                Rotation(stream) ?? Rotation(frame) ?? 0, squared ? PixelAspect(stream) ?? PixelAspect(frame) : null);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {

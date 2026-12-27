@@ -1,4 +1,6 @@
 using System.Globalization;
+using ClipForge.Api.Services.Editing.Color;
+using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
@@ -35,9 +37,13 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         .Where(t => track is null || t.Id == track)
         .Select(t => item is null ? t : t with { Items = t.Items.Where(i => i.Id == item).ToArray() });
 
+    /// <param name="grades">Receives the colour tables the graph names. Whoever runs FFmpeg writes them in its folder first
+    /// (<see cref="SequenceGrades.WriteAsync"/>); null refuses a segment with a grade.</param>
+    /// <param name="draw">With <paramref name="sourceVideo"/>, what is put on the picture as soon as it is decoded. It returns the label of the new one.</param>
     internal (IReadOnlyList<string> Arguments, string Graph) Compile(string sourcePath, SequenceReviewSpec spec, string output,
         bool video, bool audio, bool measure, bool image, bool wave, IReadOnlyList<string>? outputArguments = null,
-        bool sourceVideo = false, bool nearWindow = false)
+        bool sourceVideo = false, bool nearWindow = false, ICollection<GradeFile>? grades = null, string pixels = "yuv420p",
+        Func<DecodedPicture, string>? draw = null)
     {
         var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", measure ? "info" : "error", "-nostats",
             "-xerror", "-n", "-copyts", "-filter_complex_threads", "2" };
@@ -58,6 +64,9 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             graph.Add($"color=c=black:s={Width}x{Height}:r={Fps},trim=end_frame={windowFrames},setsar=1[base]");
         if (audio)
             graph.Add(SoundBed(windowSamples));
+
+        // The tracks with a picture of the original: the B-roll, the graphics and the texts are laid over the grain of the last one, and have none.
+        var filmed = tracks.Where(track => track.Kind == "video" && track.Id != SequenceBroll.TrackId && track.Id != SequenceGraphics.TrackId).ToArray();
 
         foreach (var track in tracks)
         {
@@ -104,6 +113,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                         if (picture != "base" || item.Id != spec.ItemId || localTo - localFrom != windowFrames)
                             throw new InvalidOperationException("A amostra de origem exige um único item de vídeo cobrindo a janela.");
                         picture = DecodeVideo(item, localFrom, localTo, nodeIndex++);
+                        if (draw is not null) picture = draw(new(graph, picture, Open, () => PersonCut.Draw(People, graph, item, streams, segment, localFrom, localTo, Sampled(item, localFrom, localTo), Open)));
                         continue;
                     }
                     var transition = entry?.VideoFinish?.Settings.Transition;
@@ -151,6 +161,11 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                     sound.Add($"[{label}]");
                 }
             }
+            if (ReferenceEquals(track, filmed.LastOrDefault()) && !sourceVideo && SequenceGrades.Of(Document).Any(GradeEffects.Grains))
+            {
+                args[args.IndexOf("-filter_complex_threads") + 1] = "4";
+                picture = Grades.Grained(graph, picture, Document, Uppermost(filmed, spec), spec, grades, Open);
+            }
         }
         if (video)
         {
@@ -161,7 +176,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             // A white sentinel closes a black interval at the exclusive EOF. Trim it before encoding.
             var black = measure
                 ? $",tpad=stop=1:color=white,blackdetect=d=0:pic_th=0.98:pix_th=0.10,trim=end_frame={windowFrames}" : "";
-            graph.Add($"[{picture}]settb=1/{Fps},setpts=N,{(FullRange ? "scale=out_range=tv," : "")}format=yuv420p{captions}{black}[video]");
+            graph.Add($"[{picture}]settb=1/{Fps},setpts=N,{(FullRange && pixels.Length > 0 ? "scale=out_range=tv," : "")}{(pixels.Length > 0 ? $"format={pixels}" : "null")}{captions}{black}[video]");
         }
         var music = audio ? MusicBranch(spec, args, ref nextInput) : null;
         if (music is not null)
@@ -206,6 +221,12 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             return nextInput++;
         }
 
+        int Open(string[] input)
+        {
+            args.AddRange(input);
+            return nextInput++;
+        }
+
         int CleanInputFor(CleanStretch stretch)
         {
             args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-i", CleanFile(stretch)]);
@@ -216,16 +237,22 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         {
             var segment = segments[item.SegmentId];
             var range = item.Source!;
-            var stream = streams[range.StreamIndex];
             // A held frame is asked for before the segment it belongs to is drawn. From the same input, FFmpeg would read that segment
             // to its end and keep every decoded frame of it, at the size of the original, until each one was drawn.
             var input = held ? OpenOriginal(segment, from) : InputFor(segment);
-            var lead = item.Start - segment.StartFrame;
-            graph.Add($"[{input}:{stream.Index}]settb={stream.TimeBase.Numerator}/{stream.TimeBase.Denominator}," +
-                $"trim=end_pts={range.EndPts},setpts=PTS-({range.StartPts}),fps=fps={Fps}:start_time=0:round=up," +
-                $"tpad=start={lead}:start_mode=clone:stop={item.End - item.Start}:stop_mode=clone," +
-                $"trim=start_frame={from}:end_frame={to},setpts=PTS-STARTPTS,{SquarePixels}setsar=1[raw{i}]");
+            graph.Add($"[{input}:{range.StreamIndex}]{Sampled(item, from, to)},{SquarePixels}setsar=1[raw{i}]");
             return $"raw{i}";
+        }
+
+        // The frames of the original that a segment shows, by their times. The cut-out of the person passes by here too, and stays with the picture.
+        string Sampled(SequenceItem item, long from, long to)
+        {
+            var range = item.Source!;
+            var stream = streams[range.StreamIndex];
+            return $"settb={stream.TimeBase.Numerator}/{stream.TimeBase.Denominator}," +
+                $"trim=end_pts={range.EndPts},setpts=PTS-({range.StartPts}),fps=fps={Fps}:start_time=0:round=up," +
+                $"tpad=start={item.Start - segments[item.SegmentId].StartFrame}:start_mode=clone:stop={item.End - item.Start}:stop_mode=clone," +
+                $"trim=start_frame={from}:end_frame={to},setpts=PTS-STARTPTS";
         }
 
         string VideoLayer(SequenceItem item, long from, long to, FinishTransition? transition = null, bool held = false)
@@ -249,16 +276,40 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             // A cut saved in full screen has the same composition as the fill/black finishing.
             var finish = entry?.VideoFinish ?? (lying ? Unfinished(edit) : edit?.Appearance is { FillsScreen: true }
                 ? new TimedFinish<VideoFinish>(SequenceService.CutFraming(layout, edit.Appearance)) : null);
-            if (finish is not null)
-                FinishVideo(graph, i, finish, from, to, opacity, FadesFast(entry));
+            var (source, tone) = ($"raw{i}", finish is null ? "" : Tone(finish, from, to));
+            var colours = new List<(GradeDocument Grade, long Clock)>();
+            if (SequenceGrades.Acts(finish?.Settings.Grade)) colours.Add((finish!.Settings.Grade!, finish.Offset + from));
+            if (SequenceGrades.Acts(Document.Assembly?.Grade))
+            {
+                // Brightness, contrast and saturation are colour of the segment too, and the one of the sequence comes after it.
+                if (tone.Length > 0)
+                {
+                    graph.Add($"[{source}]{tone[1..]}[toned{i}]");
+                    (source, tone) = ($"toned{i}", "");
+                }
+                colours.Add((Document.Assembly!.Grade!, segment.StartFrame + from));
+            }
+            if (colours.Count > 0)
+            {
+                // Going to RGB and back is most of the cost of a grade, and it divides well: 4K with a grade takes 15 to 17% longer than without
+                // one, and 22 to 28% with two threads. The pixels are the same with any number (docs/index.html#cor-render).
+                args[args.IndexOf("-filter_complex_threads") + 1] = "4";
+                source = Grades.Graded(graph, i, source, colours, to - from, grades, Open, () => PersonCut.Draw(People, graph, item, streams, segment, from, to, Sampled(item, from, to), Open));
+            }
+            else if (Marks is { Converted: true } marks)
+            {
+                graph.Add($"[{source}]{GradeGraph.Rgb},{marks.Back}[graded{i}]");
+                source = $"graded{i}";
+            }
+            if (finish is not null) FinishVideo(graph, i, source, finish, from, to, opacity, FadesFast(entry), tone);
             else if (lying)
                 // The original has the shape of the screen, give or take a few lines of coding, or somebody chose to fill it
                 // (SequenceHorizontalPicture.Original): no blurred copy behind and no bars.
-                Fade(graph, i, $"[raw{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2,crop={Width}:{Height}," +
+                Fade(graph, i, $"[{source}]scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2,crop={Width}:{Height}," +
                     "setsar=1,format=yuva420p", opacity, to - from, FadesFast(entry), translucent: false, $"[layer{i}]");
             else
             {
-                graph.Add($"[raw{i}]split=2[bg{i}][fg{i}]");
+                graph.Add($"[{source}]split=2[bg{i}][fg{i}]");
                 graph.Add($"[bg{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase,crop={Width}:{Height},{HiddenBackground.Blur(Covers(layout))}[b{i}]");
                 graph.Add($"[fg{i}]crop=iw*{Num(layout.CropWidth)}:ih*{Num(layout.CropHeight)}:iw*{Num(layout.CropX)}:ih*{Num(layout.CropY)}," +
                     $"scale={Width}:{Height}:force_original_aspect_ratio=decrease," +

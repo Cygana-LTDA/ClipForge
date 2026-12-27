@@ -17,3 +17,7 @@ export function youtubeNotice(dependencies: Dependency[]): YoutubeNotice | null 
   // Refused, offline, unknown and whatever a newer API may say: none is a defect the user can fix here.
   return { tone: 'neutral', text: health.message, at }
 }
+
+/** The program that cuts and writes the videos is not the tested version. The API only sends a note when it differs. */
+export const ffmpegNotice = (dependencies: Dependency[]): string | null =>
+  dependencies.find(item => item.name === 'FFmpeg')?.note ?? null

@@ -3,6 +3,7 @@ using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Animation;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Api.Services.Narration;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Scheduling;
@@ -21,9 +22,10 @@ namespace ClipForge.Api.Services;
 /// <param name="CpuVoice">A narration by Kokoro, on the CPU: the row of the GPU voices asks for 9.7 GB and the card.</param>
 /// <param name="RamMiB">Memory of this job, calculated from what was asked, before what the last ones really took corrects it
 /// (<see cref="JobMemory"/>); null keeps the one of the row.</param>
+/// <param name="CpuPercent">Of the machine, for a job that takes much more than the others of its kind; null keeps the one of the row.</param>
 /// <param name="MemoryLabel">Which of the jobs of its kind it learns from, when they take different memory.</param>
 internal sealed record JobTurn(double? EstimateS = null, bool Preview = false, bool CpuVoice = false, double? RamMiB = null,
-    string? MemoryLabel = null)
+    string? MemoryLabel = null, double? CpuPercent = null)
 {
     internal static async Task<JobTurn> ReadAsync(AppDbContext db, Job job, AnimationRendering? animation, IConfiguration? configuration,
         CancellationToken ct)
@@ -32,7 +34,8 @@ internal sealed record JobTurn(double? EstimateS = null, bool Preview = false, b
         {
             case JobKinds.SequenceReview:
                 return await SequenceReviewEstimate.ReadAsync(db, job.Id, ct) is { } review ?
-                    new(review.Seconds, review.Preview, RamMiB: review.RamMiB, MemoryLabel: $"sequence-{review.Mode}") : new();
+                    new(review.Seconds, review.Preview, RamMiB: review.RamMiB, MemoryLabel: $"sequence-{review.Mode}",
+                        CpuPercent: review.Mode == SequenceMaskReview.PersonMode ? SequenceReviewMemory.PersonCpuPercent : null) : new();
             case JobKinds.AnimationRender when animation is not null:
                 return new(await animation.RenderEstimateAsync(job.Id, ct));
             case JobKinds.Narrate:

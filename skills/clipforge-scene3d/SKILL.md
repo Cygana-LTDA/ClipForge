@@ -206,7 +206,7 @@ Valem para quem mexe no código de `scene3d/`, não para a autoria de uma peça.
   O N2 mistura o som dos takes a partir das fontes do `edit.json` (FFmpeg, conferido pelo
   ffprobe); fonte ausente é erro, nunca animatic mudo sem `--no-audio`.
 - **Pessoa.** Nunca é modelada: é o recorte RVM do anúncio (`matte.py`), ligado ao elenco
-  pelo `build.layer_plans` do próprio anúncio (`scene3d/person/footage.py`), nunca por uma
+  pelo `layer_plan.py` do próprio anúncio (`scene3d/person/footage.py`), nunca por uma
   cópia das regras dele. O comando de render nunca roda o RVM: camada `"auto"` sem recorte
   em cache é «sem gravação». O `clipforge.vertical-ad-edit` não muda
   (`docs/index.html#cenario-3d-pessoa`).

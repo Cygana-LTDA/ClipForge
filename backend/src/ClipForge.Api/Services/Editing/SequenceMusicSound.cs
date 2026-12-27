@@ -36,7 +36,7 @@ internal sealed partial record SequenceRenderPlan
     /// comparison of the treatment) go without it, because it would cover the silences and the noise they look for.
     /// </summary>
     internal static MusicBed? HeardMusic(SequenceDocument document, SequenceReviewSpec spec) =>
-        spec.Mode is "audio" or "segment" or "qc" or "export" or SequenceReviewRequest.PauseMode &&
+        SequenceReviewUses.Of(spec.Mode).Music &&
         spec.TrackId is null or SequenceMusic.TrackId ? document.Assembly?.Music : null;
 
     /// <summary>

@@ -94,6 +94,12 @@ def grid(cx, cy, dx, dy, step, w, h):
             if 0 <= x < w and 0 <= y < h]
 
 
+def share(start, end, side):
+    """A start and a length in parts of a side. The rounding of the two may pass the edge, and whoever reads the answer refuses the whole of it."""
+    first, length = start / side, (end - start) / side
+    return first, length if first + length <= 1 else 1 - first
+
+
 def track(frames, region):
     """One (region, likeness) per frame for the person inside `region` in the first one. A lost person stays
     lost until something looks enough like them: another person is never taken in their place on purpose."""
@@ -121,13 +127,22 @@ def track(frames, region):
                 recent = flat(recent * .85 + flat(patch(frame, cx, cy, size, shape)) * .15)
         left, right = max(0.0, cx - shape[1] * size / 2), min(float(w), cx + shape[1] * size / 2)
         top, bottom = max(0.0, cy - shape[0] * size / 2), min(float(h), cy + shape[0] * size / 2)
-        result.append((dict(x=left / w, y=top / h, width=(right - left) / w, height=(bottom - top) / h), min(1.0, score)))
+        (x, width), (y, height) = share(left, right, w), share(top, bottom, h)
+        result.append((dict(x=x, y=y, width=width, height=height), min(1.0, score)))
     return result
 
 
-def follow(bursts, folder, region):
+def follow(bursts, folder, region, start=0, before=None):
+    """`region` is the person in the picture `start` of the scan: the ones before it are followed backwards. With `before`, it is the person in that
+    other picture, taken before the scan: they may be away when it begins, and what stands in their place is not them."""
     order = sorted({index for burst in bursts for index in burst})
-    seen = dict(zip(order, track([read_ppm(folder / f"scan-{index:03d}.ppm") for index in order], region)))
+    frames = [read_ppm(folder / f"scan-{index:03d}.ppm") for index in order]
+    if before:
+        found = track([read_ppm(before), *frames], region)[1:]
+    else:
+        at = order.index(start)
+        found = track(frames[at::-1], region)[:0:-1] + track(frames[at:], region)
+    seen = dict(zip(order, found))
     middles = [seen[burst[len(burst) // 2]] for burst in bursts]
     return [dict(region=box, confidence=round(likeness, 4), gap=None if box else "subject-lost") for box, likeness in middles]
 
@@ -137,11 +152,13 @@ def main():
     parser.add_argument("input", type=Path)
     parser.add_argument("--follow", nargs=4, type=float, metavar=("X", "Y", "LARGURA", "ALTURA"),
                         help="the person to follow in the first frame, in fractions of the picture")
+    parser.add_argument("--from", dest="start", type=int, default=0, metavar="IMAGEM", help="the picture of the scan where the person was marked")
+    parser.add_argument("--before", type=Path, metavar="ARQUIVO", help="the picture, taken before the scan, where the person was marked")
     args = parser.parse_args()
     bursts = json.loads(args.input.read_text(encoding="utf-8"))
     if args.follow:
         region = dict(zip(("x", "y", "width", "height"), args.follow))
-        print(json.dumps(follow(bursts, args.input.parent, region), allow_nan=False, separators=(",", ":")))
+        print(json.dumps(follow(bursts, args.input.parent, region, args.start, args.before), allow_nan=False, separators=(",", ":")))
         return
     samples = []
     previous = None

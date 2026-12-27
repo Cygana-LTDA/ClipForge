@@ -21,6 +21,7 @@ import SequenceZoomPreview from './SequenceZoomPreview'
 import SequenceCaptionPreview from './SequenceCaptionPreview'
 import SequenceBrollEditor, { SequenceBrollPreview } from './SequenceBrollEditor'
 import SequenceGraphicsEditor, { SequenceGraphicsPreview } from './SequenceGraphicsEditor'
+import SequenceColorSection from './color/SequenceColorSection'
 import SequenceMusicEditor from './SequenceMusicEditor'
 import { musicNote } from './sequenceMusic'
 import { finishingOn } from './sequenceFormat'
@@ -42,10 +43,10 @@ const labels: Record<Operation['op'], string> = {
   'put-broll': 'Inserir ou editar B-roll', 'delete-broll': 'Remover inserção de B-roll',
   'put-graphics': 'Inserir ou editar gráfico', 'delete-graphics': 'Remover gráfico',
   'put-title': 'Título com tempo próprio', 'delete-title': 'Remover título com tempo próprio',
-  'put-music': 'Pôr música sob a fala', 'delete-music': 'Tirar a música',
+  'put-music': 'Pôr música sob a fala', 'delete-music': 'Tirar a música', 'grade-sequence': 'Cor da sequência inteira',
 }
 const withSegment = (op: Operation['op']) => op !== 'insert' && op !== 'add-track' && op !== 'undo' && op !== 'mix-track' &&
-  op !== 'put-title' && op !== 'delete-title' && op !== 'fast-fade'
+  op !== 'put-title' && op !== 'delete-title' && op !== 'fast-fade' && op !== 'grade-sequence'
 const needsFinishing = (op: Operation['op']) => isFinishing(op) || op === 'put-title' || op === 'word-captions'
 const value = (data: FormData, name: string) => String(data.get(name) ?? '')
 const number = (data: FormData, name: string) => Number(value(data, name))
@@ -132,13 +133,14 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
   const placed = new Set(operations.flatMap(operation => operation.op === 'put-graphics' ? [operation.id] : []))
   const proposedGraphics = preview?.result.document.graphics?.items.filter(item => placed.has(item.id)) ?? []
 
-  async function send(action: 'preview' | 'apply') {
+  /** `steps`: another panel may write its own operations at once, while nothing waits in the batch. The answer is why it was not done. */
+  async function send(action: 'preview' | 'apply', steps = operations): Promise<Error | null> {
     const from = readLocation()
     setBusy(action)
     setError('')
     const body = {
       contract: 'clipforge.sequence-operations', version: 1, expectedCurrentRevisionId: basis.revision.id,
-      name: operationName.trim(), operations,
+      name: operationName.trim(), operations: steps,
     }
     const content = JSON.stringify(body)
     if (latest.current?.content !== content) latest.current = { content, requestId: crypto.randomUUID() }
@@ -150,14 +152,16 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
       })
       if (action === 'preview') setPreview({ result, body: payload })
       else if (result.revision) {
-        for (const operation of operations) onActivity('command', operation.op, basis.revision.id)
+        for (const operation of steps) onActivity('command', operation.op, basis.revision.id)
         await onSaved(result.revision.id, from)
       }
     } catch (reason) {
       if (isRefusal(reason)) onActivity('refusal', `${action}-batch`, basis.revision.id)
-      setError((reason as Error).message)
+      if (steps === operations) setError((reason as Error).message)
+      return reason as Error
     }
     finally { setBusy('') }
+    return null
   }
 
   function update(steps: Operation[]) {
@@ -199,6 +203,9 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
         document={draft} clips={clips} path={`${path}/revisions/${basis.revision.id}/transcripts`}
         finishing={finishing} zoom={capabilities?.zoom} batch={preview ? [] : operations}
         canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
+      <SequenceColorSection path={path} revisionId={basis.revision.id} document={basis.document} capabilities={finishing} batch={operations}
+        most={50 - operations.length} disabled={Boolean(busy)} onStage={steps => update([...operations, ...steps])}
+        onSave={steps => operationName.trim() ? send('apply', steps) : Promise.resolve(new Error('Dê um nome à montagem antes de gravar.'))} />
       <SequenceBrollEditor path={path} items={draft.broll?.items ?? []} duration={draft.durationFrames}
         canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
       <SequenceMusicEditor path={path} document={draft} capabilities={capabilities?.music} batch={preview ? [] : operations}
@@ -286,9 +293,9 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
   }))
   const hasAudio = document.source.streams.some(stream => stream.kind === 'audio')
   const titles = document.assembly?.titles ?? []
-  // The panels of B-roll, graphics and music have their own fields.
+  // The panels of B-roll, graphics, music and colour have their own fields.
   const offered = (Object.keys(labels) as Operation['op'][]).filter(type => type !== 'put-broll' && type !== 'delete-broll' &&
-    type !== 'put-graphics' && type !== 'delete-graphics' && type !== 'put-music' && type !== 'delete-music' && (type !== 'undo' || canUndo))
+    type !== 'put-graphics' && type !== 'delete-graphics' && type !== 'put-music' && type !== 'delete-music' && type !== 'grade-sequence' && (type !== 'undo' || canUndo))
   const canQueue = (!withSegment(op) || Boolean(selected)) && (op !== 'split' || length > 1) &&
     ((op !== 'delete-caption' && op !== 'layout-caption') || cues.length > 0) && (op !== 'undo' || canUndo) && (!needsFinishing(op) || Boolean(finishing)) &&
     (op !== 'delete-title' || titles.length > 0) &&

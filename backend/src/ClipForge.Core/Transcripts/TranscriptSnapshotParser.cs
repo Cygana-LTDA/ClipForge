@@ -3,31 +3,15 @@ using System.Text.Json;
 
 namespace ClipForge.Core.Transcripts;
 
-public interface ITranscriptSnapshotReader
-{
-    Task<TranscriptSnapshot> ReadAsync(TranscriptRevisionSource revision, CancellationToken cancellationToken = default);
-}
-
-public sealed class TranscriptSnapshotReader : ITranscriptSnapshotReader
+/// <summary>Reads a revision from the bytes of its JSON, which who has the disk brings (docs/index.html#arquitetura).</summary>
+public static class TranscriptSnapshotParser
 {
     private const int SupportedSchemaVersion = 1;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    public async Task<TranscriptSnapshot> ReadAsync(
-        TranscriptRevisionSource revision,
-        CancellationToken cancellationToken = default)
+    public static TranscriptSnapshot Parse(TranscriptRevisionSource revision, byte[] content)
     {
         ValidateRevision(revision);
-
-        byte[] content;
-        try
-        {
-            content = await File.ReadAllBytesAsync(revision.JsonPath, cancellationToken);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            throw new TranscriptValidationException("Não foi possível ler o JSON da revisão de transcrição.", exception);
-        }
 
         var actualHash = Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
         if (!string.IsNullOrWhiteSpace(revision.ContentHash) &&
@@ -101,7 +85,8 @@ public sealed class TranscriptSnapshotReader : ITranscriptSnapshotReader
             incompatibilityReason);
     }
 
-    private static void ValidateRevision(TranscriptRevisionSource revision)
+    /// <summary>What can be refused before the file is opened.</summary>
+    public static void ValidateRevision(TranscriptRevisionSource revision)
     {
         if (revision.SchemaVersion != SupportedSchemaVersion)
             throw new TranscriptValidationException($"Versão de schema de transcrição não suportada: {revision.SchemaVersion}.");

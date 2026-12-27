@@ -1,3 +1,4 @@
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
 
@@ -82,7 +83,10 @@ public sealed partial class SequenceReviewService
         var fonts = new SequenceFonts();
         await using var graphics = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets,
             (document.Graphics?.Items ?? []).Concat(reference?.Graphics?.Items ?? []), ct);
-        var plan = await renderer.ReadRangeAsync(new(document, parsed, fonts, visual, graphics) { Kept = kept?.Ranges }, sourcePath, ct);
+        var plan = await renderer.ReadRangeAsync(new(document, parsed, fonts, visual, graphics) { Kept = kept?.Ranges }, sourcePath, ct, reference) with
+        {
+            Luts = await ColorLuts.OpenAsync(luts, new[] { document, reference }.OfType<SequenceDocument>().SelectMany(SequenceGrades.Of), ct)
+        };
         var referencePlan = reference is null ? null : plan with { Document = reference };
         // The compiled proposal lives only in this request. The board uses the same
         // renderer as saved reviews, and only this request's temporary files are removed.

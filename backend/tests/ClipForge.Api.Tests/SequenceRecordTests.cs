@@ -21,7 +21,7 @@ public sealed class SequenceRecordTests : IDisposable
     private const string RenderFile = "render-quadros-e-som.txt";
     private readonly string folder = Directory.CreateTempSubdirectory("clipforge-record-").FullName;
 
-    public static TheoryData<string> Names => [.. SequenceRecordCases.Names, .. SequenceRecordCases.HorizontalNames, .. SequenceRecordCases.FadeNames, .. SequenceRecordCases.PictureNames];
+    public static TheoryData<string> Names => [.. SequenceRecordCases.Names, .. SequenceRecordCases.HorizontalNames, .. SequenceRecordCases.FadeNames, .. SequenceRecordCases.PictureNames, .. SequenceRecordCases.ColorNames];
 
     [Theory]
     [MemberData(nameof(Names))]
@@ -30,17 +30,17 @@ public sealed class SequenceRecordTests : IDisposable
         var item = SequenceRecordCases.Build(name);
         var document = JsonSerializer.Serialize(item.Document, StoredJson);
         var text = await SequenceRecord.CaptureAsync(item, folder);
-        Record(name + ".json", document);
-        Record(name + ".txt", text);
-        Record(FontsFile, SequenceRecord.Fonts());
-        FailAfterRecording();
+        SequenceRecord.Keep(name + ".json", document);
+        SequenceRecord.Keep(name + ".txt", text);
+        SequenceRecord.Keep(FontsFile, SequenceRecord.Fonts());
+        SequenceRecord.FailAfterRecording();
 
         var problems = new List<string>();
-        if (SequenceRecord.DocumentDifference(Recorded(name + ".json"), document) is { } change) problems.Add(change);
-        problems.AddRange(SequenceRecord.Differences(Recorded(name + ".txt"), text, item.Document));
+        if (SequenceRecord.DocumentDifference(SequenceRecord.Recorded(name + ".json"), document) is { } change) problems.Add(change);
+        problems.AddRange(SequenceRecord.Differences(SequenceRecord.Recorded(name + ".txt"), text, item.Document));
         if (problems.Count == 0) return;
         // The word captions are laid out with the widths of the installed fonts, the one thing here that belongs to the machine.
-        var fonts = Recorded(FontsFile) == SequenceRecord.Fonts() ? "" :
+        var fonts = SequenceRecord.Recorded(FontsFile) == SequenceRecord.Fonts() ? "" :
             "\nAtenção: as fontes desta máquina têm medidas diferentes das do registro. As posições nas legendas podem vir daí, e não do código.";
         Assert.Fail($"A sequência «{name}» não sai mais como no registro.\n  {string.Join("\n  ", problems)}{fonts}\n" +
             "Se a mudança não era a intenção, ache a causa. O registro não se regrava para o teste passar.");
@@ -53,7 +53,7 @@ public sealed class SequenceRecordTests : IDisposable
         var versions = new SortedSet<int>();
         foreach (var name in SequenceRecordCases.Names)
         {
-            var stored = Recorded(name + ".json");
+            var stored = SequenceRecord.Recorded(name + ".json");
             using var json = JsonDocument.Parse(stored);
             var row = new EditingSequenceRevision { SequenceId = json.RootElement.GetProperty("sequenceId").GetGuid(), Name = name, DocumentJson = stored };
             var document = SequenceService.ToRevision(row).Document;
@@ -71,7 +71,7 @@ public sealed class SequenceRecordTests : IDisposable
     [InlineData("v3-textos", "\\pos(481.841018006,1500)", "\\pos(480.571018006,1500)", "exportacao / words.ass", "trecho «Caixa cheia»")]
     public void AChangedMeasureIsReportedWithItsWindowAndItsStretch(string name, string was, string isNow, string part, string stretch)
     {
-        var recorded = Recorded(name + ".txt");
+        var recorded = SequenceRecord.Recorded(name + ".txt");
         Assert.Contains(was, recorded);
         var problems = SequenceRecord.Differences(recorded, recorded.Replace(was, isNow, StringComparison.Ordinal), SequenceRecordCases.Build(name).Document);
         var problem = Assert.Single(problems, item => item.StartsWith(part + ":", StringComparison.Ordinal));
@@ -116,9 +116,9 @@ public sealed class SequenceRecordTests : IDisposable
 
         var tool = (await runner.RunAsync("ffmpeg", ["-version"], default)).StandardOutput.Split('\n')[0].Split(" Copyright")[0].Trim();
         string[] now = [tool, .. frames, .. sound];
-        Record(RenderFile, string.Join('\n', now) + "\n");
-        FailAfterRecording();
-        var recorded = Recorded(RenderFile).TrimEnd('\n').Split('\n');
+        SequenceRecord.Keep(RenderFile, string.Join('\n', now) + "\n");
+        SequenceRecord.FailAfterRecording();
+        var recorded = SequenceRecord.Recorded(RenderFile).TrimEnd('\n').Split('\n');
         var changed = now.Skip(1).Except(recorded.Skip(1)).Select(line => line.Split(':')[0]).ToArray();
         if (changed.Length == 0 && now.Length == recorded.Length) return;
         Assert.Fail($"{changed.Length} de {now.Length - 1} trechos do render saem diferentes do registro: {string.Join(", ", changed)}.\n" +
@@ -143,25 +143,6 @@ public sealed class SequenceRecordTests : IDisposable
     // The options SequenceService writes revisions with. They are private there, and a copy here could drift from them.
     private static readonly JsonSerializerOptions StoredJson = (JsonSerializerOptions)typeof(SequenceService)
         .GetField("Json", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
-
-    private static string Recorded(string name)
-    {
-        var path = Path.Combine(SequenceRecord.Folder, name);
-        return File.Exists(path) ? File.ReadAllText(path) : throw new FileNotFoundException(
-            $"Falta o registro {name}. Grave numa pasta vazia com {SequenceRecord.RecordVariable} e copie só o arquivo do caso novo.");
-    }
-
-    private static readonly string? Recording = Environment.GetEnvironmentVariable(SequenceRecord.RecordVariable);
-
-    private static void Record(string name, string text)
-    {
-        if (string.IsNullOrEmpty(Recording)) return;
-        Directory.CreateDirectory(Recording);
-        File.WriteAllText(Path.Combine(Recording, name), text);
-    }
-
-    private static void FailAfterRecording() =>
-        Assert.True(string.IsNullOrEmpty(Recording), $"Gravado em {Recording}. Isto não é uma verificação: rode de novo sem {SequenceRecord.RecordVariable}.");
 
     public void Dispose()
     {

@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $venv = Join-Path $repo '.venv'
 
@@ -6,6 +6,7 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw '.NET SDK 1
 if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw 'Python 3.12 não encontrado.' }
 if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { throw 'FFmpeg não encontrado.' }
 if (-not (Get-Command ffprobe -ErrorAction SilentlyContinue)) { throw 'ffprobe não encontrado.' }
+& (Join-Path $PSScriptRoot 'ffmpeg-version.ps1')
 $deno = Get-Command deno -ErrorAction SilentlyContinue
 $node = Get-Command node -ErrorAction SilentlyContinue
 if (-not $deno -and -not $node) { throw 'Instale Deno 2+ (recomendado) ou Node.js para o yt-dlp processar vídeos do YouTube.' }

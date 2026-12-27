@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
@@ -78,19 +79,45 @@ internal static class SequencePiecesDisk
     /// <param name="ready">Frames whose picture is ready.</param>
     /// <param name="readyBytes">The size of those on the disk.</param>
     /// <param name="soundReady">The sound is written before the picture.</param>
-    internal static long Needed(long frames, long ready, long readyBytes, bool soundReady)
+    /// <param name="grain">What the grain may add to the whole picture (<see cref="SequenceEffects.Grown"/>).</param>
+    internal static long Needed(long frames, long ready, long readyBytes, bool soundReady, long grain = 0)
     {
-        var frame = ready == 0 ? FrameBytes : readyBytes / ready + 1;
+        var frame = ready == 0 ? FrameBytes + grain / Math.Max(1, frames) : readyBytes / ready + 1;
         return (frames - ready) * frame + (soundReady ? 0 : frames * SoundBytes) + frames * frame;
     }
 
     /// <exception cref="SequenceDiskException">It does not fit.</exception>
-    internal static void Require(long frames, long ready, long readyBytes, bool soundReady, long free)
+    internal static void Require(long frames, long ready, long readyBytes, bool soundReady, long free, long grain = 0)
     {
-        var needed = Needed(frames, ready, readyBytes, soundReady) + Reserve;
+        var needed = Needed(frames, ready, readyBytes, soundReady, grain) + Reserve;
         if (free < needed)
             throw new SequenceDiskException($"Não há espaço em disco para exportar este vídeo: ele pode usar até {Gigabytes(needed)} e há {Gigabytes(free)} livres. " +
                 $"Libere pelo menos {Gigabytes(needed - free)} e peça de novo.");
+    }
+
+    /// <summary>The colour tables of an animated grade, one for each frame that changes, exist only while their window is drawn.</summary>
+    /// <exception cref="SequenceDiskException">They do not fit.</exception>
+    internal static void RequireTables(long bytes, long free)
+    {
+        if (bytes > 0 && free < bytes + Reserve)
+            throw new SequenceDiskException($"Não há espaço em disco para a cor animada deste vídeo: ela usa até {Gigabytes(bytes + Reserve)} durante o render e há {Gigabytes(free)} livres. " +
+                $"Libere pelo menos {Gigabytes(bytes + Reserve - free)} ou encurte a animação de cor.");
+    }
+
+    /// <summary>A mask that is kept, for a frame: one gigabyte holds some twenty minutes at 60 frames a second.</summary>
+    private const long MaskBytes = 15_000;
+
+    /// <summary>The cut-out of the person writes the masks of a block with nothing compressed, and then keeps the block small.</summary>
+    /// <param name="blocks">The ones still to be made.</param>
+    /// <param name="rate">Frames a second of the recording. Null counts 60, for a file that does not say.</param>
+    /// <exception cref="SequenceDiskException">They do not fit.</exception>
+    internal static void RequirePerson((int Width, int Height) mask, int blocks, double? rate, long free)
+    {
+        var frames = (long)Math.Ceiling((rate ?? 60) * PersonCut.BlockSeconds);
+        var needed = frames * mask.Width * mask.Height + blocks * frames * MaskBytes + Reserve;
+        if (free < needed)
+            throw new SequenceDiskException($"Não há espaço em disco para recortar a pessoa deste trecho: o recorte pode usar até {Gigabytes(needed)} e há {Gigabytes(free)} livres. " +
+                $"Libere pelo menos {Gigabytes(needed - free)} e peça de novo. O que já foi recortado continua guardado.");
     }
 
     // Rounded up, so that the number asked for is always enough.
@@ -125,52 +152,58 @@ public sealed partial class SequenceReviewRenderer
     /// the picture is copied and the sound is encoded once. The AAC is the one of an export in one run, byte for byte.
     /// </summary>
     internal async Task<(string Name, string Type)> ExportPiecesAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, string source,
-        string work, SequencePieces pieces, Func<int, Task> progress, CancellationToken ct)
+        string work, SequencePieces pieces, Func<int, Task> progress, CancellationToken ct, int from = ProgressSpan.Prepared)
     {
         const string name = "sequencia.mp4";
         var frames = spec.EndFrame - spec.StartFrame;
-        SequencePiecesDisk.Require(frames, 0, 0, false, FreeBytes(work));
+        var grain = SequenceEffects.Grown(plan.Document).Most;
+        SequencePiecesDisk.Require(frames, 0, 0, false, FreeBytes(work), grain);
         var canvas = await CanvasColorAsync(plan, source, ct);
+        // The sound is quick; the picture is nearly all of the wait.
+        var (hearing, drawing) = (new ProgressSpan(progress, from, from + 10), new ProgressSpan(progress, from + 10, ProgressSpan.Drawn));
         var sounds = new List<string>();
         foreach (var window in SoundWindows(plan.Document, spec))
         {
             sounds.Add($"s{sounds.Count:000}.mov");
-            await PieceAsync(sounds[^1], window, sound: true);
+            await PieceAsync(sounds[^1], window, sound: true, hearing);
         }
-        await progress(30);
         var (ready, readyBytes, pictures) = (0L, 0L, new List<string>());
         foreach (var window in Windows(spec, PieceFrames))
         {
-            SequencePiecesDisk.Require(frames, ready, readyBytes, true, FreeBytes(work));
+            SequencePiecesDisk.Require(frames, ready, readyBytes, true, FreeBytes(work), grain);
             pictures.Add($"v{pictures.Count:000}.mov");
-            readyBytes += await PieceAsync(pictures[^1], window, sound: false);
+            readyBytes += await PieceAsync(pictures[^1], window, sound: false, drawing);
             ready += window.EndFrame - window.StartFrame;
-            await progress(30 + (int)(50 * ready / frames));
         }
-        SequencePiecesDisk.Require(frames, ready, readyBytes, true, FreeBytes(work));
+        SequencePiecesDisk.Require(frames, ready, readyBytes, true, FreeBytes(work), grain);
         await runner.RunAsync("ffmpeg", ["-hide_banner", "-nostdin", "-loglevel", "error", "-xerror", "-n",
             .. await ListAsync("pictures.txt", pictures), .. await ListAsync("sounds.txt", sounds), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
             .. SequenceRenderPlan.SoundCodec(SequenceRenderPlan.HeardMusic(plan.Document, spec) is not null), "-movflags", "+faststart",
             Path.Combine(work, name)], ct, pieces.Folder, TimeSpan.FromHours(1));
-        await progress(85);
+        await progress(94);
         ValidateMovie(plan.Geometry, spec, await ProbeAsync(work, name, ct));
         return (name, "video/mp4");
 
-        async Task<long> PieceAsync(string piece, SequenceReviewSpec window, bool sound)
+        async Task<long> PieceAsync(string piece, SequenceReviewSpec window, bool sound, ProgressSpan span)
         {
             var folder = Path.Combine(work, piece);
             Directory.CreateDirectory(folder);
-            var arguments = await PreparePieceAsync(plan, window, source, canvas, sound, folder, ct);
+            var grades = new List<GradeFile>();
+            var arguments = await PreparePieceAsync(plan, window, source, canvas, sound, folder, ct, grades);
             var made = await MadeFromAsync(arguments, folder, ct);
             if (await pieces.FindAsync(piece, made, ct) is not { } bytes)
             {
-                await runner.RunAsync("ffmpeg", arguments, ct, folder, TimeSpan.FromHours(4));
+                await RunGradedAsync(plan, grades, arguments, folder, TimeSpan.FromHours(4), ct, new(window.EndFrame - window.StartFrame, sound,
+                    share => ReachedAsync(window.StartFrame + share * (window.EndFrame - window.StartFrame))));
                 ValidatePiece(plan.Geometry, window, sound, await ProbeAsync(folder, PieceFile, ct));
                 bytes = await pieces.PutAsync(piece, made, Path.Combine(folder, PieceFile), ct);
             }
             else Scheduling.JobMemoryMeter.NoteReused();       // nobody knows here whether it was the heavy one
             Directory.Delete(folder, recursive: true);
+            await ReachedAsync(window.EndFrame);
             return bytes;
+
+            Task ReachedAsync(double frame) => span.AtAsync((frame - spec.StartFrame) / frames);
         }
 
         async Task<string[]> ListAsync(string list, IEnumerable<string> names)
@@ -203,11 +236,11 @@ public sealed partial class SequenceReviewRenderer
     /// <summary>Writes what the command of a piece reads and returns it. The picture is the one of any export: only the sound changes,
     /// because an AAC cannot be cut and joined without a gap.</summary>
     internal static async Task<IReadOnlyList<string>> PreparePieceAsync(SequenceRenderPlan plan, SequenceReviewSpec window, string source,
-        string canvas, bool sound, string folder, CancellationToken ct)
+        string canvas, bool sound, string folder, CancellationToken ct, ICollection<GradeFile>? grades = null)
     {
         // Opened at the start of each cut, one take of 20 minutes would be decoded whole for the 30 seconds of its last piece.
         var (arguments, graph) = plan.Compile(source, window, PieceFile, video: !sound, audio: sound, measure: false, image: false, wave: false,
-            sound ? ["-map", "[audio]", "-c:a", "pcm_f32le", "-f", "mov", PieceFile] : null, nearWindow: !sound);
+            sound ? ["-map", "[audio]", "-c:a", "pcm_f32le", "-f", "mov", PieceFile] : null, nearWindow: !sound, grades: grades);
         if (sound) await plan.WriteMusicAsync(window, folder, ct);
         else
         {
@@ -250,6 +283,7 @@ public sealed partial class SequenceReviewRenderer
     /// </summary>
     internal async Task<string> CanvasColorAsync(SequenceRenderPlan plan, string source, CancellationToken ct)
     {
+        if (plan.Marks is { Converted: true }) return ",format=color_spaces=bt709:color_ranges=tv";
         string? matrix = null, range = plan.FullRange ? "pc" : null;
         var pictures = plan.Document.Tracks.Where(track => track.Id == SequenceBroll.TrackId).SelectMany(track => track.Items)
             .Select(item => plan.VisualInputs!.PathFor(plan.Document.Broll!.Items.Single(broll => broll.Id == item.SegmentId).Asset.Media)).Distinct();

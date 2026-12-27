@@ -37,7 +37,8 @@ public static class SequenceCurves
         Pairs(keys).Any(pair => pair.From.Value != pair.To.Value && !SequenceFinishing.Curves.Contains(pair.From.Curve));
 
     /// <summary>Refuses a curve that passes its two ends and takes the value out of the range, with the number it reaches.</summary>
-    internal static void RequireRange(FinishKey[] keys, double min, double max, string name)
+    /// <param name="unit">As in <see cref="SequenceFinishing.Range(double, double, double, string, string, string?)"/>.</param>
+    internal static void RequireRange(FinishKey[] keys, double min, double max, string name, string unit = "")
     {
         foreach (var (from, to) in Pairs(keys))
         {
@@ -47,8 +48,9 @@ public static class SequenceCurves
                 var value = from.Value + (to.Value - from.Value) * turn.Value;
                 // Rounding noise of the turn, not a real excess.
                 if (value >= min - 1e-9 && value <= max + 1e-9) continue;
-                throw new ArgumentException(FormattableString.Invariant(
-                    $"{name}: a curva {from.Curve} leva o valor a {value:0.####} perto do quadro {from.Frame + (to.Frame - from.Frame) * turn.U:0}, fora de {min} a {max}. Use uma curva que não passe do ponto ou afaste os valores do limite."));
+                throw EditRefusal.Of(EditRefusal.CurvePasses, EditRefusal.Say(
+                    $"{name}: a curva {from.Curve} leva o valor a {value:0.####} perto do quadro {from.Frame + (to.Frame - from.Frame) * turn.U:0}, fora de {min} a {max}. Use uma curva que não passe do ponto ou afaste os valores do limite."),
+                    [("control", name), ("frame", Math.Round(from.Frame + (to.Frame - from.Frame) * turn.U)), ("min", min), ("max", max), .. unit == "" ? [] : new (string, object)[] { ("unit", unit) }]);
             }
         }
     }

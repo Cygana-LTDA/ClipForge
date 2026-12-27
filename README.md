@@ -15,7 +15,8 @@ validados integralmente contra a revisão local.
 - .NET SDK 10;
 - Python 3.12;
 - Node.js 24 ou mais novo, com npm;
-- FFmpeg e ffprobe no `PATH`;
+- FFmpeg e ffprobe no `PATH` (a preparação avisa, sem parar, quando a versão
+  não é a testada);
 - Deno 2+ recomendado para yt-dlp; Node.js é o fallback.
 
 O modelo Whisper padrão é `small.en`, executado localmente em CPU/int8. O

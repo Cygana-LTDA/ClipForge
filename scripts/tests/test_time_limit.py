@@ -1,6 +1,7 @@
 """Tests for the time limit of new tests (scripts/time_limit.py and the runner's limit_new_tests)."""
 from __future__ import annotations
 
+import gc
 import json
 import shutil
 import sys
@@ -198,6 +199,41 @@ def test_a_slow_new_test_fails_the_run(sample, capfd):
     out = capfd.readouterr().out
     assert "teste novo lento: t/test_a.py::test_lento" in out and out.count("teste novo lento") == 1
     assert 0.3 <= sample.peaks.new_tests_s < 0.6                            # the budget counts the new ones
+
+
+def test_a_slow_test_of_somebody_else_is_a_warning_and_is_not_measured_again(sample, monkeypatch, capfd):
+    real = run_tests.run_suite
+    monkeypatch.setattr(run_tests, "run_suite", lambda *args, **more: real(*args, **more, mine=lambda test: test.name != "test_lento"))
+    assert sample("pytest", "test_a.py", SLOW + "def test_meu(): time.sleep(.3)\n") == run_tests.TOO_SLOW
+    out = capfd.readouterr().out
+    assert "aviso: teste acima do limite" in out and "t/test_a.py::test_lento: 0,3 s, limite de 0,2 s" in out
+    assert "1 teste(s) novo(s) acima do limite de tempo; meço de novo, sozinho(s): t/test_a.py::test_meu" in out
+    assert "teste novo lento: t/test_a.py::test_meu" in out and "teste novo lento: t/test_a.py::test_lento" not in out
+
+
+@pytest.mark.parametrize("changed, asked, answers", [
+    (False, [], False),                         # it was in main as it is: slow because of the code, or of a merge
+    (False, ["t/test_a.py"], False),            # another test of the file changed
+    (True, [], True), (None, [], True),         # in doubt it does
+    (True, ["t/test_a.py"], True), (True, ["t/test_b.py"], False)])     # of another agent of the same branch
+def test_who_answers_for_a_slow_test(monkeypatch, changed, asked, answers):
+    monkeypatch.setattr(run_tests.changed_tests, "changed_here", lambda *_: changed)
+    assert run_tests.answers_for(Timed("t/test_a.py", "test_x"), asked) is answers
+
+
+def test_a_run_stopped_in_the_middle_leaves_no_folder(sample, tmp_path, monkeypatch):
+    def stopped(*_):
+        assert list(place.iterdir())
+        raise KeyboardInterrupt
+    (place := tmp_path / "temp").mkdir()
+    monkeypatch.setattr(run_tests.tempfile, "tempdir", str(place))
+    monkeypatch.setattr(run_tests, "run_process", stopped)
+    with pytest.raises(KeyboardInterrupt) as error:
+        sample("pytest", "test_a.py", SLOW)
+    error.value.__traceback__ = None            # what still held the run
+    del error
+    gc.collect()
+    assert not list(place.iterdir())
 
 
 def test_an_exception_lets_it_pass(sample):

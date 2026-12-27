@@ -15,6 +15,9 @@ export const reviewModes = {
   reframing: 'Reenquadramento assistido 9:16',
   perception: 'Percepção assistida',
   export: 'Exportação MP4',
+  'color-source': 'Vídeo leve para o painel Cor',
+  'mask-follow': 'Seguir o rosto, para o painel Cor',
+  'person-mask': 'Recorte da pessoa, para o painel Cor',
 } as const
 
 export type ReviewMode = keyof typeof reviewModes

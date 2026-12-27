@@ -18,6 +18,7 @@ import SequenceVoiceComparison from './SequenceVoiceComparison'
 import SequenceAccountVariants from './SequenceAccountVariants'
 import { tooLongToExport } from './sequenceFormat'
 import { readPersonFraming } from './sequencePerson'
+import SequenceExportEstimate from './SequenceExportEstimate'
 import SequencePersonFields from './SequencePersonFields'
 import { useSequenceScreen } from './useSequenceScreen'
 type Finding = { code: string; severity: string; unit: string; start: number; end: number; evidence: string; trackId?: string; itemId?: string }
@@ -194,7 +195,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
     return url.href
   }
 
-  const offered = (Object.keys(reviewModes) as Mode[]).filter(key => key !== 'pause-cut')
+  const offered = (Object.keys(reviewModes) as Mode[]).filter(key => !['pause-cut', 'color-source', 'mask-follow', 'person-mask'].includes(key))
   const option = (key: Mode) => <option key={key} value={key}>{reviewModeName(key, format.name)}</option>
   const tooLong = mode === 'export' ? tooLongToExport(screen, document.durationFrames) : null
   const maxPreviewEnd = Math.min(document.durationFrames, Number(start) + 900)
@@ -261,6 +262,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
       {audioLevelReview && <AudioLevelFields path={path.split('/revisions/')[0] + '/capabilities'}
         jobs={jobs?.filter(entry => entry.spec.mode === 'export' && entry.result) ?? []}
         exportJobId={exportJobId} setExportJobId={setExportJobId} adjustment={adjustment} setAdjustment={setAdjustment} />}
+      {mode === 'export' && !tooLong && <SequenceExportEstimate path={path.split('/revisions/')[0]} revisionId={revision.revision.id} />}
       {tooLong && <p role="status" className="sequence-refused">{tooLong}</p>}
       <button type="submit" disabled={pending || tooLong !== null}>{pending ? 'Enviando…' : mode === 'export' ? 'Gerar MP4' : 'Executar revisão'}</button>
     </form> : <p>Monte ao menos um intervalo para gerar uma prévia.</p>}

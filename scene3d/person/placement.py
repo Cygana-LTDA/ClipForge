@@ -2,7 +2,7 @@
 
 The ad composes the person as a 2D layer: the matte frame (W x H, normalized to 1080 px wide)
 scaled to `shown` and placed with its top-left corner at (x, y) of the 1080x1920 output
-(build.LayerPlan). The room is rendered by a camera with the lint's model
+(layer_plan.LayerPlan). The room is rendered by a camera with the lint's model
 (scene3d.lint.projection). For the room to carry the person's shadow (layer mode) or to show her
 as a card (card mode), the builder needs a plane in the room that projects EXACTLY onto that
 layer rectangle. layer_plane() builds it:

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Core.VerticalAds;
@@ -165,10 +166,11 @@ public sealed record VerticalAdCover(VerticalAdAnchor At, string Output);
 /// <c>grade</c>: a preset name, or an object <c>{preset, exposure, temperature, tint, contrast, saturation, vignette}</c>
 /// whose adjustments are applied after the preset (<c>adlib.grade_filter</c>). Absent adjustments are null.
 /// <c>Preset</c> is <c>lotus-dark</c>, <c>neutral</c>, <c>kit:&lt;name&gt;</c> (a starting point of the brand kit) or
-/// <c>custom</c>, for one written in the video itself.
+/// <c>custom</c>, for one written in the video itself. It is also <c>clipforge.grade</c>, when the field holds a whole adjustment of the
+/// Edição (docs/index.html#cor-anuncio): then <paramref name="Document"/> is it, and of the ad's own fields only the vignette may come beside.
 /// </summary>
 public sealed record VerticalAdGrade(string Preset, double? Exposure, double? Temperature, double? Tint, double? Contrast,
-    double? Saturation, double? Vignette);
+    double? Saturation, double? Vignette, GradeDocument? Document = null);
 
 /// <summary>
 /// One alternative opening (<c>hooks[]</c>): the main edit with its opening takes, intro and cover replaced and the
@@ -273,6 +275,10 @@ public static class VerticalAdEditContract
         [("exposure", -2, 2), ("temperature", -100, 100), ("tint", -100, 100), ("contrast", 0.5, 2), ("saturation", 0, 2), ("vignette", 0, 1)];
     // adlib.GRADE_START: the adjustments, plus the parts of an own starting point. Brightness has the range of the Edição area.
     private const string GradeKit = "kit:";
+    // adlib.COLOR_DOCUMENT_KEYS: any of them says that the object is a clipforge.grade.
+    private static readonly string[] ColorDocumentKeys = ["version", "mathVersion", "layers"];
+    // adlib.COLOR_DOCUMENT_EFFECTS: part of a clipforge.grade, and accepted here only when switched off.
+    private static readonly string[] ColorDocumentEffects = ["halation", "grain"];
     private static readonly (string Key, double Min, double Max)[] GradeStart =
         [.. GradeAdjust, ("brightness", SequenceFinishing.Video["brightness"].Min, SequenceFinishing.Video["brightness"].Max), ("gamma", 0.1, 10)];
     private static readonly string[] GradeBalance = ["shadows", "midtones", "highlights"];
@@ -681,10 +687,33 @@ public static class VerticalAdEditContract
             reader.Error("invalid_type", "$.grade", "grade deve ser o nome de um preset ou um objeto {preset, exposure, ...}.");
             return new(absent, null, null, null, null, null, null);
         }
+        if (ColorDocumentKeys.Any(key => value.TryGetProperty(key, out _))) return ReadColorDocument(reader, value);
         RejectUnknownProperties(reader, value, "$.grade", ["preset", .. GradeAdjust.Select(item => item.Key)]);
         var preset = ReadGradePreset(reader, value, "preset", "$.grade.preset") ?? absent;
         var values = GradeAdjust.Select(item => reader.OptionalNumber(value, item.Key, $"$.grade.{item.Key}", item.Min, item.Max)).ToArray();
         return new(preset, values[0], values[1], values[2], values[3], values[4], values[5]);
+    }
+
+    /// <summary><c>adlib.validate_color_document</c>, plus the layers, which only the Core knows.</summary>
+    private static VerticalAdGrade ReadColorDocument(ContractReader reader, JsonElement value)
+    {
+        const string vignette = "vignette";
+        var mixed = value.EnumerateObject().Select(field => field.Name).Where(name => name == "preset" || name != vignette && GradeAdjust.Any(item => item.Key == name)).ToArray();
+        if (mixed.Length > 0)
+            reader.Error("mixed_grade", "$.grade", $"grade mistura os campos do anúncio ({string.Join(", ", mixed)}) com um clipforge.grade. Deixe um dos dois: "
+                + "exposure, temperature, tint, contrast e saturation existem numa camada adjust.");
+        RejectUnknownProperties(reader, value, "$.grade", [.. ColorDocumentKeys, .. ColorDocumentEffects, "preset", .. GradeAdjust.Select(item => item.Key)]);
+        var dark = reader.OptionalNumber(value, vignette, "$.grade.vignette", 0, 1);
+        GradeDocument? document = null;
+        try
+        {
+            var alone = value.EnumerateObject().Where(field => ColorDocumentKeys.Contains(field.Name) || ColorDocumentEffects.Contains(field.Name)).Select(field => $"\"{field.Name}\":{field.Value.GetRawText()}");
+            document = Grading.Read($"{{{string.Join(',', alone)}}}");
+            Grading.Validate(document);
+            GradeEffects.RequireColoursOnly(document);
+        }
+        catch (ArgumentException problem) { reader.Error("invalid_grade", "$.grade", problem.Message); }
+        return new(Grading.Contract, null, null, null, null, null, dark, document);
     }
 
     private static string? ReadGradePreset(ContractReader reader, JsonElement obj, string name, string path)
@@ -1098,7 +1127,9 @@ public static class VerticalAdEditContract
             if (start is not null && end is not null && end <= start)
                 reader.Error("end_before_start", path + ".end", "end deve ser maior que start.");
             var zoom = reader.OptionalNumber(item, "zoom", path + ".zoom", 0, 4, exclusiveMinimum: true) ?? 1.0;
-            var text = reader.OptionalString(item, "text", path + ".text", 2000);
+            // adlib: a blank text is a take without words, and that is how takes without speech are often written.
+            var text = item.TryGetProperty("text", out var said) && said.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(said.GetString())
+                ? null : reader.OptionalString(item, "text", path + ".text", 2000);
             var keywords = new List<string>();
             if (reader.OptionalArray(item, "keywords", path + ".keywords") is { } words)
             {

@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core;
+using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
@@ -66,6 +68,7 @@ public static class SequenceAssemblyContract
             ["captions"] = ["segmentId", "enabled"],
             ["put-caption"] = ["segmentId", "cueId", "text", "fromFrame + toFrame?"],
             ["fast-fade"] = ["segmentId | null", "fast | null"],
+            ["grade-sequence"] = ["settings | null"],
             ["layout-caption"] = ["segmentId", "cueId", "text?", "position?", "clearPosition?"],
             ["delete-caption"] = ["segmentId", "cueId"], ["undo"] = [],
             ["word-captions"] = ["segmentId", "transcriptRevisionId", "contentHash", "maxWords", "startWordIndex + endWordIndex?", "position?", "texts?"],
@@ -116,6 +119,27 @@ public static class SequenceAssemblyContract
                     SequenceWordCaptions.MinEnterScale } },
             maxTimedTitles = SequenceTitles.MaxItems, maxTitleFade = SequenceTitles.MaxFade,
             // The curves with a rhythm, where they are taken: they are written like the simple ones, in the same field.
+            grade = Grading.Capabilities(), gradeMotion = new { maxFrames = SequenceFinishing.MaxGradeFrames },
+            // Where a grade goes, and the routes around it. The ones that begin with /api belong to the computer; the others, to the project.
+            gradeUse = new
+            {
+                segment = "finish-video.settings.grade", sequence = "grade-sequence.settings", notInSequence = new[] { "hdr", "log", "lut technical", "mask" }, notAnimated = new[] { "hdr", "log" },
+                routes = new { source = "GET color/source", notices = "POST color/notices", tables = "POST color/table", cube = "POST color/cube", mask = "POST revisions/{revisionId}/segments/{segmentId}/color/mask", skinMask = "POST color/skin-mask", luts = "/api/color/luts", styles = "/api/color/styles" },
+                // They only propose; accepting is a common finish-video, which comes ready in each answer.
+                automatic = new
+                {
+                    auto = "POST revisions/{revisionId}/color/auto", match = "POST revisions/{revisionId}/color/match", skin = "POST revisions/{revisionId}/color/skin",
+                    saves = false, statuses = ColorProposals.Statuses, subjects = ColorProposals.Subjects.Keys, maxSegments = SequenceAssembler.MaxSegments, maxRegions = ColorProposals.MaxRegions,
+                    maxBytes = ColorEndpoints.ProposalBytes,
+                    // The reference of match and skin may be a saved shot of another project, which is only read.
+                    referenceElsewhere = new[] { "projectId", "revisionId", "notLog" },
+                    useWhen = "O usuário pediu para corrigir a cor, igualar tomadas ou acertar a pele.",
+                    avoidWhen = "Ninguém pediu cor, a cor é de propósito (noite, luz colorida, estilo), a gravação HDR ou Log ainda não foi convertida, ou as tomadas não têm nada em comum."
+                },
+                lut = new { maxBytes = CubeLut.MaxBytes, maxPoints = CubeLut.Max3D, metadata = new[] { "title", "creator", "license", "authorization", "authorized", "accessedAt", "role", "expects", "produces",
+                    "sourceUrl?", "licenseUrl?", "restrictions?" } },
+                cubeSizes = new[] { 17, 33, 65, 129 }, style = new { put = new[] { "name", "grade" }, maxName = ColorStyles.MaxName }
+            },
             motion = new { curves = SequenceCurves.Shapes, maxFrames = SequenceCurves.MaxMovingFrames, live = SequenceLive.Parameters,
                 video = SequenceFinishing.Video.Keys, framing = true, zoom = true, title = true },
             framing = new { SequenceFraming.MaxPoints, SequenceFraming.MinSize, SequenceFraming.MinAspect,

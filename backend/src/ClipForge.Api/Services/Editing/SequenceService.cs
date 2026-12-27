@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,8 +27,8 @@ public sealed record SequenceState(Guid? Id, Guid? CurrentRevisionId, IReadOnlyL
 public sealed class SequenceConflictException(string message) : Exception(message);
 
 public sealed partial class SequenceService(IDbContextFactory<AppDbContext> factory, SequenceSourceReader sources, TimeProvider clock,
-    ClipForge.Core.Transcripts.ITranscriptSnapshotReader snapshotReader, SequenceBrollAssets brollAssets,
-    SequenceGraphicsAssets? graphicsAssets = null, SequenceMusicAssets? musicAssets = null)
+    ITranscriptSnapshotReader snapshotReader, SequenceBrollAssets brollAssets,
+    SequenceGraphicsAssets? graphicsAssets = null, SequenceMusicAssets? musicAssets = null, ColorLuts? luts = null)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
