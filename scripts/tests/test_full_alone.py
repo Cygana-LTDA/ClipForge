@@ -14,7 +14,7 @@ import run_tests  # noqa: E402
 from testrunner import common, lanes  # noqa: E402
 import run_log  # noqa: E402
 import jobqueue as jq  # noqa: E402
-from test_run_tests import sample, wait_for  # noqa: E402,F401
+from runner_support import sample, wait_for  # noqa: E402,F401
 
 
 @pytest.fixture

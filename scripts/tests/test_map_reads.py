@@ -15,9 +15,12 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 import suite_map  # noqa: E402
 
-# Tests that write the paths of the repository without reading what is there.
+# Tests that write the paths of the repository without reading what is there, and the ones of the map, which read all of it.
 ONLY_NAMED = {
-    "test_run_tests.py": "asks the map about paths, and makes repositories of its own",
+    "test_suite_map.py": "asks the map about paths, and reads the tests of every suite: it would run at each change",
+    "test_runner_kept_results.py": "looks for one folder in every file, and makes repositories of its own",
+    "test_runner_builds.py": "makes a repository of its own", "test_runner_rendering.py": "makes a repository of its own",
+    "test_runner_timing.py": "asks for the name of a test of the animation",
     "test_commit_checkout.py": "makes a repository of its own", "test_agent_folder.py": "makes a repository of its own",
     "AnimationLintQueueTests.cs": "deletes the renderer of a sandbox", "AnimationTestSupport.cs": "a brand guide with the name of its source"}
 BY_NAME = re.compile(r"e2e|EndToEnd|/(golden|integration)/")       # need Blender or a browser: RENDER_SUITE_RULES or their name

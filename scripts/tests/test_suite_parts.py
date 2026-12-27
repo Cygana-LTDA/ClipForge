@@ -20,7 +20,7 @@ import scheduler  # noqa: E402
 import suite_map  # noqa: E402
 import suite_parts  # noqa: E402
 from suite_parts import Record  # noqa: E402
-from test_run_tests import SPAWNER, alive, own_root, pids_from, script, wait_for, windows  # noqa: E402,F401
+from runner_support import SPAWNER, alive, own_root, pids_from, script, wait_for, windows  # noqa: E402,F401
 
 
 # --- who goes where -----------------------------------------------------------------------------

@@ -1,0 +1,213 @@
+"""The map of the tests (scripts/suite_map.py): what each suite runs and which ones a changed file calls."""
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from testrunner import changes, commands, common, rendering  # noqa: E402
+import run_tests  # noqa: E402
+import scheduler  # noqa: E402
+import suite_map  # noqa: E402
+
+
+def test_every_suite_points_at_something_that_exists():
+    for name, steps in suite_map.SUITES.items():
+        for step in steps:
+            base = common.ROOT / step.cwd
+            if step.kind == "npm":
+                assert f'"{step.target}"' in (base / "package.json").read_text(encoding="utf-8"), name
+            else:
+                assert (base / step.target.split("*", 1)[0]).exists(), f"{name}: {step.target}"
+
+
+def test_both_dotnet_projects_cap_xunit_at_two_threads():
+    for project in ("ClipForge.Core.Tests", "ClipForge.Api.Tests"):
+        folder = common.ROOT / "backend" / "tests" / project
+        assert '"maxParallelThreads": 2' in (folder / "xunit.runner.json").read_text(encoding="utf-8")
+        assert 'Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest"' in \
+            (folder / f"{project}.csproj").read_text(encoding="utf-8-sig")
+
+
+def test_the_frontend_suite_runs_its_tests_before_the_build():
+    steps = suite_map.SUITES["frontend"]
+    assert [(s.kind, s.target, s.tests) for s in steps] == [
+        ("node", "tests/**/*.test.ts", True), ("npm", "build", False), ("npm", "lint", False)]
+    scripts = json.loads((common.ROOT / "frontend" / "package.json").read_text(encoding="utf-8"))["scripts"]
+    assert scripts["test"] == f'node --test "{steps[0].target}"'          # the two stay the same command
+
+
+def test_every_suite_has_a_first_guess_of_its_time():
+    assert set(suite_map.SUITE_SECONDS) == set(suite_map.SUITES)
+
+
+@pytest.mark.parametrize("files, expected", [
+    (["backend/src/ClipForge.Core/Editing/X.cs"], {"core": [], "api": []}),
+    (["animation/render/lib/a.mjs"], {"animation-render": []}),
+    (["animation/src/a.ts"], {"animation": [], "animation-render": [], "frontend": []}),
+    (["animation/scripts/new-template.ts"], {"animation": []}),
+    (["verticalad/scripts/comum/media_cache.py"], {"scripts": [], "vertical-ad": [], "worker": ["test_person_matting.py"], "scene3d": suite_map.AD_USERS_SCENE3D}),
+    (["animation/fixtures/x.json"], {"core": ["--filter", "FullyQualifiedName~Animation"], "animation": []}),
+    (["scripts/check_skills.py"], {"scripts": []}),
+    (["docs/index.html", "skills/clipforge-vertical-ad/SKILL.md"], {"scripts": []}),
+    # a contract shared by Python and C# runs on both sides
+    (["scheduler/job-resources.json"],
+     {"scripts": [], "scheduler": [], "vertical-ad": suite_map.SCHEDULER_USERS_AD, "animation-benchmarks": [], "scene3d": ["test_render.py"],
+      "worker": ["test_person_matting.py"], "api": suite_map.SCHEDULER_FILTER}),
+    (["backend/src/ClipForge.Api/Services/Scheduling/JobResourceTable.cs"],
+     {"scheduler": suite_map.SCHEDULER_TESTS, "api": []}),
+    (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": suite_map.SCHEDULER_TESTS, "api": [], "scripts": ["test_map_reads.py"]}),
+    # what a test of another module reads
+    (["backend/tests/ClipForge.Core.Tests/Fixtures/word-box.json"], {"core": [], "frontend": ["tests/sequenceWordBox.test.ts"]}),
+    (["animation/src/lint/motion.ts"], {"animation": [], "animation-render": [], "frontend": [], "scene3d": ["test_flash.py"]}),
+    (["library/index.py"], {"library": [], "vertical-ad": ["test_sfx_file.py"]}),
+    # the vertical ad runs the subject that changed and the ones that import it
+    (["verticalad/scripts/trilha/music.py"], {"scripts": [], "vertical-ad": ["trilha", "material", "montagem"], "motion-composer": []}),
+    (["verticalad/tests/material/test_sync.py"], {"scripts": [], "vertical-ad": ["material", "comum", "legenda", "montagem", "revisao"]}),
+    (["canais/lotus.md"], {"scripts": []}),
+    (["skills/clipforge-story-animation/SKILL.md"], {"scripts": [], "pixelstudio": ["test_organizacao.py"]}),
+    (["pixelstudio/README.md"], {"pixelstudio": ["test_organizacao.py"]}),
+    (["pixelstudio/historias/shiva-plantao/video.py"], {"pixelstudio": ["test_historias.py"]}),
+    (["pixelstudio/historias/shiva-plantao/LEIA.md"], {"pixelstudio": ["test_historias.py", "test_organizacao.py"]}),
+    (["skills/clipforge-publication-packager/fixtures/a.json"],
+     {"scripts": [], "api": ["--filter", "FullyQualifiedName~PublicationArchiveTests"]}),
+    (["backend/tools/ClipForge.Color/ColorTables.cs"], {"core": ["--filter", "FullyQualifiedName~ColorProgram"], "vertical-ad": ["test_ad_color.py"]}),
+    (["backend/src/ClipForge.Core/Color/Grading.cs"], {"core": [], "api": [], "vertical-ad": ["test_ad_color.py"]}),
+    (["backend/src/ClipForge.Api/Services/Editing/Color/GradeGraph.cs"], {"api": [], "vertical-ad": ["test_ad_color.py"]}),
+    (["backend/tests/ClipForge.Api.Tests/Fixtures/color-filter.json"], {"api": [], "vertical-ad": ["test_ad_color.py"]}),
+    (["backend/tests/ClipForge.Core.Tests/Fixtures/color-curves.json"], {"core": [], "frontend": ["tests/sequenceColor.test.ts"]}),
+    (["backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs"], {"api": [], "worker": ["test_person_matting.py"]}),
+    (["backend/src/ClipForge.Api/ClipForge.Api.csproj"], {"api": [], "worker": ["test_person_matting.py"]}),
+    (["backend/src/ClipForge.Core/Animation/AnimationLint.cs"], {"core": [], "api": [], "animation": ["tests/f5-close.test.ts"]}),
+    (["backend/tests/ClipForge.Core.Tests/Fixtures/source-framing.json"], {"core": [], "frontend": ["tests/sequenceFraming.test.ts"]}),
+    # the voice benchmark imports the narration
+    (["worker/narration/narrate.py"], {"worker": [], "animation-benchmarks": []}),
+    (["worker/reframing/detect.py"], {"worker": [], "animation-benchmarks": [], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
+    # the room opens build.py in two files only, and the plan of the person in all of them
+    (["verticalad/scripts/montagem/build.py"], {"scripts": [], "vertical-ad": [], "scene3d": ["test_boards.py", "test_fit.py"]}),
+    (["verticalad/scripts/montagem/layer_plan.py"], {"scripts": [], "vertical-ad": [], "scene3d": suite_map.AD_USERS_SCENE3D}),
+    (["verticalad/scripts/montagem/scene_move.py"], {"scripts": [], "vertical-ad": [], "scene3d": suite_map.AD_USERS_SCENE3D}),
+    (["verticalad/covers/cover.js"], {"scripts": [], "vertical-ad": ["recorte"]}),
+    (["verticalad/renderer/frames.js"], {"scripts": [], "vertical-ad": []}),
+    (["skills/clipforge-vertical-ad/brands/pixel/brand.json"],
+     {"scripts": [], "library": [], "vertical-ad": [], "scene3d": ["test_registry.py"], "motion-composer": []}),
+    (["animation/src/brand/lotus.guide.ts"], {"animation": [], "animation-render": [], "frontend": [], "library": [], "motion-composer": []}),
+    (["library/brand_copies.py"], {"library": [], "motion-composer": []}),
+    ([f"skills/clipforge-{'motion-composer'}/scripts/motion_base.py"],     # in parts: naming it is not using it (check_skills.py)
+     {"scripts": [], "library": [], "motion-composer": []}),
+    (["pixelstudio/estudio.py"], {"pixelstudio": [], "library": []}),
+    (["pixelstudio/comandos/imagens.py"], {"pixelstudio": [], "library": []}),
+    (["animation/scripts/lib/preview-plan.ts"], {"animation": [], "library": []}),
+    (["animation/scripts/preview.ts"], {"animation": [], "library": []}),
+    (["skills/clipforge-clip-producer/tests/test_produce_clips.py"], {"scripts": [], "clip-producer": []}),
+    (["verticalad/README.md"], {"scripts": []}),
+    # the shared video formats: only the tests that compare the copies, never a whole suite
+    (["formats/formats.json"], suite_map.FORMAT_PARITY),
+    (["formats/__init__.py"], {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"]}),
+    (["formats/formats.json", "pixelstudio/motor/motor.py"], {**suite_map.FORMAT_PARITY, "pixelstudio": []}),
+    (["README.md"], {}),
+])
+def test_changed_files_choose_their_suites(files, expected):
+    plan, unmapped = suite_map.plan_changed(files)
+    assert plan == expected
+    assert unmapped == (files if not expected else [])
+
+
+def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests():
+    # the new ones too: whoever creates a file finds out before the commit
+    files = changes.git_lines(common.ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    _, unmapped = suite_map.plan_changed(files)
+    lost = [f for f in unmapped if not suite_map.NO_SUITE.match(f)]
+    assert not lost, f"dê uma regra em CHANGE_RULES, no scripts/suite_map.py (ou NO_SUITE, se for só texto) a: {lost[:10]}"
+    # and the focused side of every rule points at a test that is there
+    for _, suites in suite_map.CHANGE_RULES:
+        for suite, args in suites.items():
+            assert not commands.missing_paths({suite: args or []}), suite
+            for name in "|".join(args[1:]).split("|") if args and args[0] == "--filter" else []:
+                word = name.partition("~")[2]
+                tests = [f for f in files if f.startswith("backend/tests/") and word in Path(f).stem]
+                assert tests, f"nenhum arquivo de teste de .NET lembra {word}"
+
+
+@pytest.mark.parametrize("name, free", [
+    ("clipforge-animation-package_meu-video_rev2_pt-BR.json", True), ("clipforge-animation-package.json", False), ("outro.json", False),
+    ("animation/clipforge-animation-package_a_rev1_en.json", False)])
+def test_only_the_exported_packages_at_the_root_need_no_suite(name, free):
+    assert bool(suite_map.NO_SUITE.match(name)) is free
+
+
+def test_two_contract_filters_of_one_project_are_joined():
+    plan, _ = suite_map.plan_changed(["animation/fixtures/a.json", "verticalad/scripts/comum/adlib.py"])
+    assert plan["core"] == ["--filter", "FullyQualifiedName~Animation|FullyQualifiedName~VerticalAdEdit"]
+
+
+def test_the_contract_runs_every_class_that_reads_its_fixtures():
+    tests = Path(run_tests.__file__).parents[1] / "backend" / "tests" / "ClipForge.Api.Tests"
+    readers = {path.stem for path in tests.glob("*.cs") if "SchedulerRepository.Fixtures" in path.read_text(encoding="utf-8")}
+    named = [part.removeprefix("FullyQualifiedName~") for part in suite_map.SCHEDULER_FILTER[1].split("|")]
+    assert "JobMemoryTests" in readers and all(any(name in reader for name in named) for reader in readers)
+    folder = Path(scheduler.__file__).parent / "tests"
+    assert {path.name for path in folder.glob("test_*.py") if '/ "fixtures" / "scheduler"' in path.read_text(encoding="utf-8")} \
+        <= set(suite_map.SCHEDULER_TESTS)
+
+
+def test_the_contract_filters_of_the_quick_level_still_name_something():
+    """`--changed` runs them beside whole suites, so one that finds nothing would not be seen there."""
+    backend = "".join(path.read_text(encoding="utf-8-sig") for path in (common.ROOT / "backend" / "tests").glob("*/**/*.cs"))
+    for _, suites in suite_map.CHANGE_RULES:
+        for suite, args in suites.items():
+            if args and args[0] == "--filter":
+                assert all(re.search(rf"\b(?:class|namespace|void|Task) \w*{word}", backend) for word in re.findall(r"~(\w+)", args[1])), args
+            elif args:
+                files = commands.suite_files(suite)
+                for name, _, test in (arg.partition("::") for arg in args):
+                    found = [file for file in files if f"/{name}" in f"/{file}"]
+                    assert found and (not test or f"def {test}(" in (common.ROOT / found[0]).read_text(encoding="utf-8")), (suite, args)
+
+
+def test_every_file_the_application_loads_from_the_ad_or_the_queue_calls_the_test_that_checks_the_list():
+    root = common.ROOT
+    editing = root / "backend/src/ClipForge.Api/Services/Editing"
+    names = lambda file, field: re.findall(r'"([\w./-]+\.(?:py|json))"', (editing / file).read_text(encoding="utf-8").split(f"string[] {field} =")[1].split(";")[0])
+    person, detector = names("Color/SequencePerson.cs", "Files"), names("SequenceReframingRenderer.cs", "DetectorFiles")
+    assert len(person) > 5 and len(detector) > 2
+    for path in person:
+        assert "worker" in suite_map.plan_changed([path])[0], path
+    for name in detector:
+        path = "worker/reframing/detect.py" if name == "detect.py" else f"verticalad/scripts/comum/{name}"
+        assert (root / path).is_file() and "FullyQualifiedName~SequenceReframing" in suite_map.plan_changed([path])[0]["api"][1], path
+
+
+def test_the_end_to_end_suite_turns_its_switch_on_and_keeps_its_filter():
+    step = suite_map.SUITES["animation-e2e"][1]
+    assert dict(step.env) == {"CLIPFORGE_ANIMATION_E2E": "1"}
+    assert commands.command_for(step, [], None)[-2:] == ["--filter", "FullyQualifiedName~EndToEnd"]
+    assert commands.command_for(step, ["--filter", "A|B"], None)[-2:] == ["--filter", "(FullyQualifiedName~EndToEnd)&(A|B)"]
+
+
+def test_every_animation_end_to_end_test_is_in_its_suite_and_marked_render():
+    """A filter that matches nothing passes: a renamed class would leave the suite without a word."""
+    tests = common.ROOT / "backend" / "tests" / "ClipForge.Api.Tests"
+    found = 0
+    for source in tests.glob("*.cs"):
+        lines = source.read_text(encoding="utf-8-sig").splitlines()
+        for number, line in enumerate(lines):
+            if line.strip().startswith("[AnimationEndToEndFact]"):
+                found += 1
+                assert "EndToEnd" in source.stem and f"class {source.stem}" in "\n".join(lines), source.name
+                assert rendering.RENDER_TRAIT in "\n".join(lines[number - 1:number + 2]), f"{source.name}:{number + 1}"
+    assert found >= 4
+
+
+def test_a_catalogue_the_library_reads_also_runs_the_library():
+    own = {"scene3d/library/library.json": "scene3d", "pixelstudio/acervo/objetos/casa.py": "pixelstudio",
+           "verticalad/caption-looks.json": "vertical-ad", "skills/clipforge-vertical-ad/references/scenes.md": "scripts",
+           "skills/clipforge-vertical-ad/brands/pixel/brand.json": "vertical-ad",
+           "backend/src/ClipForge.Api/Services/Narration/NarrationEngines.cs": "api"}
+    for path, suite in own.items():
+        assert (common.ROOT / path).parent.is_dir(), path
+        plan, _ = suite_map.plan_changed([path])
+        assert plan["library"] == [] and suite in plan, path
+    assert "library" not in suite_map.plan_changed(["scene3d/render/run.py", "pixelstudio/gente/gente.py", "library/README.md"])[0]

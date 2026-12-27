@@ -16,7 +16,7 @@ from testrunner import common, execution, new_tests, rendering, suite_run  # noq
 import changed_tests  # noqa: E402
 import suite_map  # noqa: E402
 import time_limit  # noqa: E402
-from test_run_tests import own_root, script  # noqa: E402,F401
+from runner_support import own_root, script  # noqa: E402,F401
 from time_limit import Timed, case_mark  # noqa: E402
 
 OLD = {"t/test_a.py": {"test_velho": [], "test_casos": [case_mark("[1]"), case_mark("[2]")], "test_mudou": []},

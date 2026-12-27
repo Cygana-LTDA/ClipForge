@@ -1,7 +1,7 @@
 """The map of the tests: which suites there are, what each one runs and which of them a changed file calls. Data and the two
 functions that read it; scripts/run_tests.py runs them (docs/index.html#fila-recursos, «Suítes de teste»).
 
-A new folder gets a rule in CHANGE_RULES, or a place in NO_SUITE when nothing tests it: test_run_tests.py reads the files
+A new folder gets a rule in CHANGE_RULES, or a place in NO_SUITE when nothing tests it: test_suite_map.py reads the files
 from Git and fails while one has neither.
 """
 from __future__ import annotations
@@ -258,7 +258,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"(skills/|canais/|scripts/|verticalad/|scheduler/|AGENTS\.md$|docs/index\.html$|pytest\.ini$|conftest\.py$)", {"scripts": None}),
 ]
 # What nothing tests, on purpose: texts for people, data and folders Git only keeps. Every other versioned file has a
-# rule above (test_run_tests.py reads the list from Git), so a new folder never passes in silence.
+# rule above (test_suite_map.py reads the list from Git), so a new folder never passes in silence.
 # the packages of the exchange are what the user exported from the screen: the tests of it have their own, in animation/fixtures
 NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
                       r"|(.*/)?\.gitignore|\.gitattributes|dotnet-tools\.json"

@@ -44,7 +44,7 @@ GENERATED = {"node_modules", "bin", "obj", "__pycache__", ".pytest_cache", "arti
 DIST = "animation/dist"             # ignored, and read by suites that do not build it
 REBUILDS_DIST = {"animation"}       # its first step builds it: the old content does not matter
 
-# Written by the `frontend` suite itself and read by no test (test_run_tests.py looks for one): dated in the key, it
+# Written by the `frontend` suite itself and read by no test (test_runner_kept_results.py looks for one): dated in the key, it
 # threw away every result that had passed, at each run of that suite.
 WRITTEN_ONLY = ("frontend/dist",)
 
