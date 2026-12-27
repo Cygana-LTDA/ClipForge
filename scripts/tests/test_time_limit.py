@@ -13,7 +13,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import common, execution, new_tests, rendering  # noqa: E402
+from testrunner import common, execution, new_tests, rendering, suite_run  # noqa: E402
 import changed_tests  # noqa: E402
 import suite_map  # noqa: E402
 import time_limit  # noqa: E402
@@ -189,7 +189,7 @@ def sample(tmp_path, monkeypatch):
         if parts:
             monkeypatch.setitem(suite_map.SPLITS, "amostra", suite_map.Split(parts, 100, 5, ceiling_mib=1024))
         run.peaks = execution.Peaks()
-        return run_tests.run_suite("amostra", [], sys.executable, 0, common.child_env(sys.executable), None, root=tmp_path,
+        return suite_run.run_suite("amostra", [], sys.executable, 0, common.child_env(sys.executable), None, root=tmp_path,
                                    peaks=run.peaks, touched=list(touched), at_once=parts or 1)
     return run
 
@@ -206,8 +206,8 @@ def test_a_slow_new_test_fails_the_run(sample, capfd):
 
 
 def test_a_slow_test_of_somebody_else_is_a_warning_and_is_not_measured_again(sample, monkeypatch, capfd):
-    real = run_tests.run_suite
-    monkeypatch.setattr(run_tests, "run_suite", lambda *args, **more: real(*args, **more, mine=lambda test: test.name != "test_lento"))
+    real = suite_run.run_suite
+    monkeypatch.setattr(suite_run, "run_suite", lambda *args, **more: real(*args, **more, mine=lambda test: test.name != "test_lento"))
     assert sample("pytest", "test_a.py", SLOW + "def test_meu(): time.sleep(.3)\n") == common.TOO_SLOW
     out = capfd.readouterr().out
     assert "aviso: teste acima do limite" in out and "t/test_a.py::test_lento: 0,3 s, limite de 0,2 s" in out

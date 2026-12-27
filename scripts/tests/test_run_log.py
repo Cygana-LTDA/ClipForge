@@ -13,7 +13,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import run_tests  # noqa: E402
-from testrunner import common, kept_results, new_tests  # noqa: E402
+from testrunner import common, kept_results, new_tests, suite_run  # noqa: E402
 import changed_tests  # noqa: E402
 import run_log  # noqa: E402
 import suite_map  # noqa: E402
@@ -95,7 +95,7 @@ def test_an_error_of_the_runner_and_a_cancelled_run(ask, monkeypatch):
     def breaks(error):
         def run_suite(*_, **__):
             raise error
-        monkeypatch.setattr(run_tests, "run_suite", run_suite)
+        monkeypatch.setattr(suite_run, "run_suite", run_suite)
     breaks(RuntimeError("quebrou"))
     with pytest.raises(RuntimeError):
         ask("")

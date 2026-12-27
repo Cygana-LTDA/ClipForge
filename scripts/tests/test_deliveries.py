@@ -15,7 +15,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import deliveries  # noqa: E402
 import run_tests  # noqa: E402
-from testrunner import common, kept_results, lanes  # noqa: E402
+from testrunner import common, kept_results, lanes, suite_run  # noqa: E402
 import run_log  # noqa: E402
 import suite_map  # noqa: E402
 from test_run_tests import own_rules  # noqa: E402,F401
@@ -89,7 +89,7 @@ def desk(tmp_path, monkeypatch):
     monkeypatch.setattr(kept_results, "tree_state", lambda: kept_results.TreeState(
         repr([(p.name, p.read_text()) for p in sorted(mine.glob("*.txt"))]), "", ""))
     # the suite: it fails when the numbers of the copy add up to 10
-    monkeypatch.setattr(run_tests, "run_suite", lambda *_, **__: print("rodou") or int(
+    monkeypatch.setattr(suite_run, "run_suite", lambda *_, **__: print("rodou") or int(
         sum(int((mine / name).read_text()) for name in ("a.txt", "b.txt")) >= 10))
     waiting = []
 

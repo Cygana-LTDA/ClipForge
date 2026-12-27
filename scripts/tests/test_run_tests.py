@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import builds, changes, commands, common, execution, kept_results, lanes, machine_turns, outputs, rendering, reporting, reserves, rooms, timing  # noqa: E402
+from testrunner import builds, changes, commands, common, execution, kept_results, lanes, machine_turns, outputs, rendering, reporting, reserves, rooms, suite_run, timing  # noqa: E402
 import job_memory  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import scheduler  # noqa: E402
@@ -1307,8 +1307,8 @@ def test_a_focused_run_of_a_suite_in_parts_never_declares_the_parts_together(no_
 def test_the_golden_frames_run_several_suites_at_a_time_and_a_focused_run_does_not(monkeypatch):
     ran = []
     monkeypatch.setattr(execution, "run_process", lambda cmd, *args, **kwargs: ran.append(cmd[1:]) or 0)
-    run_tests.run_suite("animation-golden", [], None, 0, {}, None, at_once=3)
-    run_tests.run_suite("animation-golden", ["--suite", "story"], None, 0, {}, None, at_once=3)
+    suite_run.run_suite("animation-golden", [], None, 0, {}, None, at_once=3)
+    suite_run.run_suite("animation-golden", ["--suite", "story"], None, 0, {}, None, at_once=3)
     assert ran == [["tests/golden/run.ts", "--jobs", "3"], ["tests/golden/tilted-text.ts"], ["tests/golden/run.ts", "--suite", "story"]]
 
 
@@ -1500,7 +1500,7 @@ def test_a_golden_that_fails_does_not_hide_the_next_program_but_a_failed_build_s
         return codes.get(ran[-1], 0)
 
     monkeypatch.setattr(execution, "run_process", run_process)
-    run = lambda suite: run_tests.run_suite(suite, [], None, 0, {}, None)
+    run = lambda suite: suite_run.run_suite(suite, [], None, 0, {}, None)
     codes["tests/golden/run.ts"] = 1
     assert run("animation-golden") == 1 and ran == ["tests/golden/run.ts", "tests/golden/tilted-text.ts"]
     codes["build"] = 2
@@ -1767,23 +1767,23 @@ def test_a_failure_is_never_reused_and_takes_the_old_pass_with_it(sample):
 
 
 def test_a_tree_that_changed_during_the_run_or_an_interrupted_run_is_not_reused(sample, monkeypatch, capfd):
-    real = run_tests.run_suite
+    real = suite_run.run_suite
 
     def touches(*args, **kwargs):
         code = real(*args, **kwargs)
         sample.state = kept_results.TreeState("a", "d", "outra hora")     # edited and put back
         return code
 
-    monkeypatch.setattr(run_tests, "run_suite", touches)
+    monkeypatch.setattr(suite_run, "run_suite", touches)
     assert run_tests.main(["amostra"]) == 0
     assert "a árvore mudou durante a rodada" in capfd.readouterr().out
 
     def interrupted(*args, **kwargs):
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(run_tests, "run_suite", interrupted)
+    monkeypatch.setattr(suite_run, "run_suite", interrupted)
     assert run_tests.main(["amostra"]) == 130
-    monkeypatch.setattr(run_tests, "run_suite", real)
+    monkeypatch.setattr(suite_run, "run_suite", real)
     assert run_tests.main(["amostra"]) == 0 and sample.runs() == 2
     sample.state = None                                     # a tree that could not be read
     assert run_tests.main(["amostra"]) == 0 and sample.runs() == 3

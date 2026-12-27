@@ -16,7 +16,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import builds, commands, common, execution, process_tree, reserves, rooms, timing  # noqa: E402
+from testrunner import builds, commands, common, execution, process_tree, reserves, rooms, suite_run, timing  # noqa: E402
 import scheduler  # noqa: E402
 import suite_map  # noqa: E402
 import suite_parts  # noqa: E402
@@ -123,7 +123,7 @@ def suite(tmp_path, monkeypatch):
     env = common.child_env(sys.executable) | {"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}
     sleep = time.sleep
     monkeypatch.setattr(time, "sleep", lambda seconds: sleep(min(seconds, 0.02)))
-    return lambda quick=False, args=(), at_once=3: run_tests.run_suite("amostra", list(args), sys.executable, common.DEFAULT_RAM_MIB, env, None,
+    return lambda quick=False, args=(), at_once=3: suite_run.run_suite("amostra", list(args), sys.executable, common.DEFAULT_RAM_MIB, env, None,
                                                             root=tmp_path, quick=quick, at_once=at_once)
 
 
@@ -162,8 +162,8 @@ def test_the_suite_is_divided_the_same_whatever_fits_at_the_start(suite, monkeyp
 
 
 def test_a_suite_of_a_single_part_has_the_ceiling_of_the_run():
-    assert run_tests.part_ceiling("api", common.DEFAULT_RAM_MIB, 1) == common.DEFAULT_RAM_MIB
-    assert run_tests.part_ceiling("api", common.DEFAULT_RAM_MIB, 2) == suite_map.SPLITS["api"].ceiling_mib
+    assert suite_run.part_ceiling("api", common.DEFAULT_RAM_MIB, 1) == common.DEFAULT_RAM_MIB
+    assert suite_run.part_ceiling("api", common.DEFAULT_RAM_MIB, 2) == suite_map.SPLITS["api"].ceiling_mib
 
 
 @pytest.mark.parametrize("at_once", [1, 3])
@@ -182,8 +182,8 @@ def test_the_dotnet_suite_too(tmp_path, monkeypatch, at_once):
     monkeypatch.setattr(execution, "run_process", run_process)
     monkeypatch.setattr(execution, "run_parts", run_parts)
     monkeypatch.setattr(builds, "before_the_build", lambda *_: None)
-    assert run_tests.run_suite("api", [], None, 0, {}, None, root=tmp_path, at_once=at_once) == 1
-    pieces = suite_map.SPLITS["api"].parts * run_tests.PIECES_PER_SLOT["dotnet"]
+    assert suite_run.run_suite("api", [], None, 0, {}, None, root=tmp_path, at_once=at_once) == 1
+    pieces = suite_map.SPLITS["api"].parts * suite_run.PIECES_PER_SLOT["dotnet"]
     assert opened == [(pieces, at_once, pieces)]
 
 
@@ -195,7 +195,7 @@ def test_a_focused_run_opens_no_parts(suite, monkeypatch):
 def test_the_quick_level_of_a_suite_in_parts(suite, tmp_path, monkeypatch, capfd):
     script(tmp_path / "testes", "test_b.py", "import pytest\n@pytest.mark.render\ndef test_x(): assert False\n@pytest.mark.render\ndef test_y(): assert False")
     env = common.child_env(sys.executable) | {common.DESELECTED_ENV: str(tmp_path / "fora")}
-    assert run_tests.run_suite("amostra", [], sys.executable, 0, env, None, root=tmp_path, quick=True, at_once=3) == 0
+    assert suite_run.run_suite("amostra", [], sys.executable, 0, env, None, root=tmp_path, quick=True, at_once=3) == 0
     assert (tmp_path / "fora").read_text().split() == ["2"]
     assert "os 4 testes da lista" in capfd.readouterr().out
 
