@@ -1,4 +1,4 @@
-"""The parts of scripts/run_tests.py, one subject each; who uses whom is in docs/index.html#fila-recursos.
+"""The parts of scripts/run_tests.py, one subject each; who uses whom is in docs/index.html#rodador-por-dentro.
 
 A part calls another by the name of its module (`builds.compiles(...)`, never `from testrunner.builds import compiles`): a test
 that replaces a name there replaces it for everybody, and one that looks for it in the wrong part fails at once. No part
