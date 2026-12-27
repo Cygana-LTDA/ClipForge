@@ -250,6 +250,29 @@ def test_cut_edge_ignores_a_map_of_another_window(tmp_path, monkeypatch):
     assert items == [] and len(report["cutEdgeEvidence"]["maps"]) == 1
 
 
+def test_a_cut_that_goes_on_in_the_next_take_is_not_a_cut_edge(tmp_path, monkeypatch):
+    """Two takes of the same recording, one ending where the other starts, are one speech (AtomX M1 -> M2): only the outer sides are heard."""
+    raw, other = tmp_path / "raw.MOV", tmp_path / "other.MOV"
+    for file in (raw, other):
+        file.write_bytes(b"raw")
+    monkeypatch.setattr(review.speech, "extract_wav", lambda *a, **k: None)
+    monkeypatch.setattr(review.speech, "read_wav", lambda path: (None, 16000))
+    monkeypatch.setattr(review.speech, "envelope", lambda a, sr, step: np.full(180, -30.0))
+    monkeypatch.setattr(review, "edge_offscreen", lambda env, cut, side, floor, threshold: (0.1, -37.0))      # a voice beside every cut
+
+    def sides(second_start: float, second=raw) -> list[tuple[str, str]]:
+        takes = [SimpleNamespace(id=name, audio="voice", source_path=source, start=start, end=start + 3.0, out=0.0, out_end=3.0)
+                 for name, source, start in (("M1", raw, 3.0), ("M2", second, second_start))]
+        items = []
+        review.check_cut_edges(SimpleNamespace(takes=takes, path=tmp_path / "edit.json", data={}), tmp_path / "build" / "review", items, {})
+        return [(item["take"], "start" if "antes do início" in item["heard"] else "end") for item in items]
+
+    assert sides(6.0) == [("M1", "start"), ("M2", "end")]
+    apart = [("M1", "start"), ("M1", "end"), ("M2", "start"), ("M2", "end")]
+    assert sides(6.5) == apart                              # a piece was left out between them
+    assert sides(6.0, other) == apart                       # the same second, in another recording
+
+
 def test_cover_motion_needs_change_on_both_sides():
     still = np.zeros((5, 8, 8, 3), np.float32)
     fading = still.copy()
