@@ -98,3 +98,10 @@ def test_the_map_in_the_architecture_is_the_one_of_the_imports():
     rows = re.findall(r"<tr><td><code>(\w+)</code></td><td>.*?</td><td>(.*?)</td></tr>", section)
     written = {part: set(re.findall(r"<code>(\w+)</code>", uses)) for part, uses in rows}
     assert written == {part: parts_of(read(path)) for part, path in PARTS.items()}
+
+
+def test_the_architecture_says_where_the_tests_of_a_part_without_a_file_are():
+    after = read(REPO / "docs" / "index.html").partition('id="rodador-por-dentro"')[2].partition("</table>")[2].partition("</p>")[0]
+    elsewhere = dict(re.findall(r"<code>(\w+)</code> em <code>(test_\w+\.py)</code>", after))
+    assert elsewhere.keys() == {part for part in PARTS if f"test_runner_{part}.py" not in TESTS}
+    assert set(elsewhere.values()) <= TESTS.keys()
