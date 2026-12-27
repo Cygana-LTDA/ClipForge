@@ -33,6 +33,7 @@ from pathlib import Path
 
 from scene3d.validate import registry as R
 from scene3d.validate.edit import load_edit, text_words
+from scene3d.validate.fields import is_vec3
 from scene3d.validate.issues import loads_strict, read_text
 
 
@@ -201,10 +202,6 @@ def _the(op: dict, kinds: tuple) -> tuple[str, object]:
     return given[0], op[given[0]]
 
 
-def _is_vec3(v) -> bool:
-    return isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)
-
-
 def _drop_empty(room: dict, key: str) -> None:
     # adding and then removing gives back the same room (and the same take hash)
     if room.get(key) == []:
@@ -313,7 +310,7 @@ def _op_move(room: dict, op: dict, text_of, notes: list) -> None:
     if not {"to", "by", "rotation"} & set(op):
         raise AuthorError("move: diga 'to', 'by' ou 'rotation'")
     for k in ("to", "by"):
-        if k in op and not _is_vec3(op[k]):
+        if k in op and not is_vec3(op[k]):
             raise AuthorError(f"move: {k!r} precisa ser [x, y, z] em metros")
     if "to" in op:
         item["at"] = list(op["to"])

@@ -32,6 +32,7 @@ from scene3d.library.fetch import sha256_file
 from . import registry as R
 from .document import validate_file
 from .edit import EditError, load_edit, load_words
+from .fields import check_fields, is_integer, is_number, is_vec3
 from .issues import Issues, ValidationFailed, pointer
 from .resolve import ResolveError, event_frames, take_hash
 
@@ -72,7 +73,7 @@ _ASSET_FILE = {"path", "role", "sha256", "bytes"}
 
 
 def _follow_problem(follow: dict, frames) -> str | None:
-    number = lambda v, low, high: isinstance(v, (int, float)) and not isinstance(v, bool) and low <= v <= high
+    number = lambda v, low, high: is_number(v) and low <= v <= high
     eye, rows, scale = follow["eye"], follow["rows"], follow["scale"]
     if not (isinstance(eye, list) and len(eye) == 3 and all(number(v, -1000, 1000) for v in eye)):
         return "eye: a câmera, [x, y, z]"
@@ -84,10 +85,6 @@ def _follow_problem(follow: dict, frames) -> str | None:
     if not (isinstance(scale, list) and len(scale) == frames and all(number(v, 0.5, 2) for v in scale)):
         return "scale: um número de 0,5 a 2 por quadro do take"
     return None
-
-
-def _is_int(v) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool)
 
 
 def _abs_path(v) -> bool:
@@ -227,22 +224,13 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
     iss = Issues()
 
     def fields(obj, allowed, required, path) -> bool:
-        if not isinstance(obj, dict):
-            iss.error("type.invalid", path, "precisa ser objeto")
-            return False
-        for k in obj:
-            if k not in allowed:
-                iss.error("field.unknown", path + pointer(k), f"campo desconhecido {k!r}")
-        for k in sorted(required):
-            if k not in obj:
-                iss.error("field.required", path + pointer(k), f"campo obrigatório {k!r}")
-        return True
+        return check_fields(iss, obj, allowed, required, path)
 
     def int_field(obj, key, path, lo, hi=None) -> int | None:
         v = obj.get(key)
         if key not in obj:
             return None
-        if not _is_int(v) or v < lo or (hi is not None and v > hi):
+        if not is_integer(v) or v < lo or (hi is not None and v > hi):
             iss.error("value.invalid", path + pointer(key), f"inteiro de {lo}" + (f" a {hi}" if hi is not None else " em diante"))
             return None
         return v
@@ -265,7 +253,7 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
     if data.get("schema") != SCHEMA:
         iss.error("schema.mismatch", "/schema", f"precisa ser {SCHEMA!r}")
         return iss.items
-    if not _is_int(data.get("version")) or data.get("version") != VERSION:
+    if not is_integer(data.get("version")) or data.get("version") != VERSION:
         iss.error("version.unsupported", "/version", f"versão suportada: {VERSION}")
         return iss.items
     for k in ("document", "edit", "words", "library"):
@@ -378,7 +366,7 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
                               f"{pid} usa {k} = {spec[k]!r} (registry.PROFILES); o perfil não se ajusta por input")
             if sel == "frames" and "frames" in prof:
                 fr = prof["frames"]
-                if not (isinstance(fr, list) and fr and all(_is_int(x) for x in fr)):
+                if not (isinstance(fr, list) and fr and all(is_integer(x) for x in fr)):
                     iss.error("type.invalid", "/profile/frames", "lista não vazia de quadros")
                 elif fr != sorted(set(fr)):
                     iss.error("value.invalid", "/profile/frames", "quadros em ordem crescente, sem repetição")
@@ -392,7 +380,7 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
                                       f"{pid}: no máximo {spec['maxFrames']} quadros por take; a sala {rid} tem {k}")
             if sel == "range" and "range" in prof:
                 rg = prof["range"]
-                if not (isinstance(rg, list) and len(rg) == 2 and all(_is_int(x) for x in rg)):
+                if not (isinstance(rg, list) and len(rg) == 2 and all(is_integer(x) for x in rg)):
                     iss.error("type.invalid", "/profile/range", "[primeiro, fim) em quadros da cena")
                 elif not (0 <= rg[0] < rg[1] <= (total if total is not None else rg[1])):
                     iss.error("value.out_of_range", "/profile/range", f"0 <= primeiro < fim <= {total}")
@@ -439,7 +427,7 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
                 continue
             if f.get("role") not in FILE_ROLES:
                 iss.error("value.invalid", fp + "/role", f"papel do arquivo: {', '.join(FILE_ROLES)}")
-            if not _is_int(f.get("bytes")) or f["bytes"] <= 0:
+            if not is_integer(f.get("bytes")) or f["bytes"] <= 0:
                 iss.error("value.invalid", fp + "/bytes", "inteiro positivo")
             file_ref({"path": f.get("path"), "sha256": f.get("sha256")}, fp)
 
@@ -469,11 +457,9 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
                     if not isinstance(m.get(k), str) or not SHA256.match(m[k]):
                         iss.error("value.invalid", pp + f"/material/{k}", "SHA-256 em hexadecimal minúsculo")
                 plane = m.get("plane")
-                if not (isinstance(plane, list) and len(plane) == 4 and all(
-                        isinstance(c, list) and len(c) == 3 and all(isinstance(v, (int, float)) and not isinstance(v, bool)
-                                                                   for v in c) for c in plane)):
+                if not (isinstance(plane, list) and len(plane) == 4 and all(is_vec3(c) for c in plane)):
                     iss.error("type.invalid", pp + "/material/plane", "quatro cantos [x, y, z]")
-                if not _is_int(m.get("frames")) or (p.get("room") in room_frames and m["frames"] != room_frames[p["room"]][1]):
+                if not is_integer(m.get("frames")) or (p.get("room") in room_frames and m["frames"] != room_frames[p["room"]][1]):
                     iss.error("value.invalid", pp + "/material/frames", "os quadros do take da sala")
                 if "follow" in m and fields(m["follow"], _FOLLOW, _FOLLOW, pp + "/material/follow"):
                     wrong = _follow_problem(m["follow"], m.get("frames")) or (
@@ -507,13 +493,13 @@ def validate_render_input(data, *, check_files: bool = False) -> list:
                     iss.error("value.invalid", sp + "/material/prop", "o material é de outro objeto")
                 if not isinstance(m.get("video"), str) or not SHA256.match(m["video"]):
                     iss.error("value.invalid", sp + "/material/video", "SHA-256 em hexadecimal minúsculo")
-                if not _is_int(m.get("frames")) or m["frames"] != room_frames[room][1]:
+                if not is_integer(m.get("frames")) or m["frames"] != room_frames[room][1]:
                     iss.error("value.invalid", sp + "/material/frames", "os quadros da sala")
                 for k in ("start", "end"):
                     v = m.get(k)
-                    if not (k == "end" and v is None) and (isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0):
+                    if not (k == "end" and v is None) and (not is_number(v) or v < 0):
                         iss.error("value.invalid", sp + f"/material/{k}", "segundos do vídeo, a partir de 0")
-                if not (isinstance(m.get("size"), list) and len(m["size"]) == 2 and all(_is_int(v) and v > 0 for v in m["size"])):
+                if not (isinstance(m.get("size"), list) and len(m["size"]) == 2 and all(is_integer(v) and v > 0 for v in m["size"])):
                     iss.error("type.invalid", sp + "/material/size", "[largura, altura] em px")
             file_ref(s.get("sequence"), sp + "/sequence")
     return iss.items

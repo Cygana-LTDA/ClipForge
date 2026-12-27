@@ -26,6 +26,7 @@ import hashlib
 from . import moves
 from . import registry as R
 from .document import ResolvedRoom, ResolvedScene
+from .fields import is_integer
 from .issues import canonical_json
 from .screen import screens_of
 
@@ -189,7 +190,7 @@ def profile_for_key(profile: dict) -> dict:
 
 def frame_cache_key(take_hash_hex: str, profile: dict, frame_in_take: int,
                     blender_version: str = R.BLENDER_VERSION, builder_version: str = R.BUILDER_VERSION) -> str:
-    if not (isinstance(frame_in_take, int) and not isinstance(frame_in_take, bool) and frame_in_take >= 0):
+    if not (is_integer(frame_in_take) and frame_in_take >= 0):
         raise ValueError("frame_in_take precisa ser inteiro >= 0")
     material = {"schema": FRAME_KEY_SCHEMA, "take": take_hash_hex, "profile": profile_for_key(profile),
                 "blender": blender_version, "builder": builder_version, "frame": frame_in_take}

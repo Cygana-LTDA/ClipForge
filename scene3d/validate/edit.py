@@ -22,6 +22,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .fields import is_number
 from .issues import StrictJsonError, loads_strict, read_text
 
 EDIT_SCHEMA = "clipforge.vertical-ad-edit"
@@ -75,7 +76,7 @@ def text_words(text: str) -> list[str]:
 
 
 def _number(v, what: str) -> float:
-    if isinstance(v, bool) or not isinstance(v, (int, float)):
+    if not is_number(v):
         raise EditError(f"{what} precisa ser número")
     return float(v)
 
@@ -216,8 +217,7 @@ def load_words(path: Path, edit: EditInfo) -> dict[str, list[float]]:
         take_out = k.start_frame / edit.fps
         starts = []
         for j, w in enumerate(ws):
-            if not (isinstance(w, list) and len(w) >= 2 and isinstance(w[1], (int, float))
-                    and not isinstance(w[1], bool)):
+            if not (isinstance(w, list) and len(w) >= 2 and is_number(w[1])):
                 raise EditError(f"words.json: palavra {j} do take {k.id} malformada")
             starts.append(float(w[1]) - take_out)
         out[k.id] = starts

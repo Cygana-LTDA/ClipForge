@@ -30,6 +30,7 @@ from scene3d.library.imagesize import TEXTURE_2K_PIXELS
 from . import front, moves, parametric, screen
 from . import registry as R
 from .edit import EditError, EditInfo, load_edit
+from .fields import Checker, is_integer, is_number
 from .issues import Issues, StrictJsonError, loads_strict, pointer, read_text
 
 SCHEMA = "clipforge.scene3d-document"
@@ -106,63 +107,6 @@ class DocumentResult:
 
 # ---------------------------------------------------------------- small checks
 
-def _is_num(v) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
-
-
-def _is_int(v) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool)
-
-
-class _Checker:
-    def __init__(self):
-        self.iss = Issues()
-
-    def fields(self, obj, allowed, required, path) -> bool:
-        if not isinstance(obj, dict):
-            self.iss.error("type.invalid", path, "precisa ser objeto")
-            return False
-        for k in obj:
-            if k not in allowed:
-                self.iss.error("field.unknown", path + pointer(k), f"campo desconhecido {k!r}")
-        for k in sorted(required):
-            if k not in obj:
-                self.iss.error("field.required", path + pointer(k), f"campo obrigatório {k!r}")
-        return True
-
-    def number(self, obj, key, path, lo, hi, required=True, integer=False) -> float | None:
-        if key not in obj:
-            return None
-        v = obj[key]
-        p = path + pointer(key)
-        if not (_is_int(v) if integer else _is_num(v)):
-            self.iss.error("type.invalid", p, "precisa ser inteiro" if integer else "precisa ser número")
-            return None
-        if v < lo or v > hi:
-            self.iss.error("value.out_of_range", p, f"fora da faixa [{lo}, {hi}]: {v}")
-            return None
-        return float(v) if not integer else v
-
-    def vec3(self, obj, key, path) -> list[float] | None:
-        if key not in obj:
-            return None
-        v = obj[key]
-        p = path + pointer(key)
-        if not (isinstance(v, list) and len(v) == 3 and all(_is_num(x) for x in v)):
-            self.iss.error("type.invalid", p, "precisa ser [x, y, z] em metros")
-            return None
-        return [float(x) for x in v]
-
-    def enum(self, obj, key, path, allowed, code="value.invalid") -> str | None:
-        if key not in obj:
-            return None
-        v = obj[key]
-        if v not in allowed or not isinstance(v, str):
-            self.iss.error(code, path + pointer(key), f"{v!r} não é um de: {', '.join(allowed)}")
-            return None
-        return v
-
-
 def inside_room(p: list[float], size: list[float], eps: float = 1e-6) -> bool:
     w, d, h = size
     return (-w / 2 - eps <= p[0] <= w / 2 + eps and -eps <= p[1] <= h + eps and -d - eps <= p[2] <= eps)
@@ -183,7 +127,7 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
     `edit` and `library` may be passed by the caller (tests, render-input builder); otherwise the
     edit comes from `timing.edit` relative to `doc_path`'s folder and the library is the
     repository catalog. Returns every issue found (not only the first)."""
-    c = _Checker()
+    c = Checker()
     iss = c.iss
     if isinstance(source, (bytes, bytearray)):
         source = bytes(source).decode("utf-8-sig")
@@ -201,7 +145,7 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
     if data.get("schema") != SCHEMA and "schema" in data:
         iss.error("schema.mismatch", "/schema", f"precisa ser {SCHEMA!r}")
         return DocumentResult(iss.items, None)
-    if "version" in data and (not _is_int(data["version"]) or data["version"] != VERSION):
+    if "version" in data and (not is_integer(data["version"]) or data["version"] != VERSION):
         iss.error("version.unsupported", "/version", f"versão suportada: {VERSION}")
         return DocumentResult(iss.items, None)
     if "brand" in data:
@@ -213,7 +157,7 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
     frame = data.get("frame")
     if "frame" in data and c.fields(frame, {"width", "height", "fps"}, {"width", "height", "fps"}, "/frame"):
         for k, want in R.FRAME.items():
-            if k in frame and (not _is_int(frame[k]) or frame[k] != want):
+            if k in frame and (not is_integer(frame[k]) or frame[k] != want):
                 iss.error("value.invalid", pointer("frame", k), f"o quadro é fixo em 1080x1920 a 30 fps ({k} = {want})")
 
     # library
@@ -300,7 +244,7 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
                 # F3: the dolly camera stands outside the rooms, in front of their open fourth
                 # walls, so the partition can come forward and end in the pillar (scene3d.lint.dolly)
                 d = camera.get("distance")
-                if _is_num(d) and R.CAMERA_DISTANCE_RANGE_M[0] <= d < R.DOLLY["minDistance"]:
+                if is_number(d) and R.CAMERA_DISTANCE_RANGE_M[0] <= d < R.DOLLY["minDistance"]:
                     iss.error("value.out_of_range", "/camera/distance",
                               f"no deslize lateral a câmera fica fora das salas: distance >= {R.DOLLY['minDistance']} m")
                 c.number(camera, "inset", "/camera", *R.DOLLY["insetRange"])
@@ -448,7 +392,7 @@ def _check_dolly(iss: Issues, scene: ResolvedScene) -> bool:
     return ok
 
 
-def _asset_ref(c: _Checker, library: Library, aid, path: str, kind: str | tuple) -> str | None:
+def _asset_ref(c: Checker, library: Library, aid, path: str, kind: str | tuple) -> str | None:
     kinds = (kind,) if isinstance(kind, str) else kind
     if not isinstance(aid, str) or not ASSET_RE.match(aid):
         c.iss.error("id.invalid", path, "id de asset inválido")
@@ -466,7 +410,7 @@ def _asset_ref(c: _Checker, library: Library, aid, path: str, kind: str | tuple)
     return aid
 
 
-def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, room, i: int,
+def _room(c: Checker, library: Library, edit: EditInfo | None, covered: list, room, i: int,
           room_ids: set, bound_takes: dict, env_asset: str | None) -> ResolvedRoom | None:
     iss = c.iss
     p = pointer("rooms", i)
@@ -683,7 +627,7 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
             dur = R.EVENT_ACTIONS[do]["duration"]
         at = ev.get("at")
         seconds = word = None
-        if _is_num(at):
+        if is_number(at):
             if at < 0 or (duration_s is not None and at >= duration_s):
                 iss.error("event.out_of_room", ep + "/at", f"{at} s fica fora da sala (0 a {duration_s} s)")
             else:
@@ -694,7 +638,7 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
                 if wt != take or take is None:
                     iss.error("event.take_mismatch", ep + "/at/take",
                               f"o evento ancora no take da própria sala ({take!r}); {wt!r} não serve")
-                elif not _is_int(wi):
+                elif not is_integer(wi):
                     iss.error("type.invalid", ep + "/at/word", "índice da palavra, inteiro a partir de 0")
                 elif edit is not None:
                     k = edit.take(wt)
@@ -753,7 +697,7 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
                         assets=assets, budget=budget, data=room)
 
 
-def _check_contact(c: _Checker, person: dict, cp: str) -> None:
+def _check_contact(c: Checker, person: dict, cp: str) -> None:
     """`contactShadow`: true, false or {strength, direction}. The same rule as the ad's
     contact_shadow.settings, which draws it (a test compares them): this package imports no numpy."""
     value = person.get("contactShadow")
@@ -764,7 +708,7 @@ def _check_contact(c: _Checker, person: dict, cp: str) -> None:
         c.fields(value, {"strength", "direction"}, set(), p)
         c.number(value, "strength", p, 0, 1)
         way = value.get("direction", [0, 0])
-        if not (isinstance(way, list) and len(way) == 2 and all(_is_num(v) and -1 <= v <= 1 for v in way)):
+        if not (isinstance(way, list) and len(way) == 2 and all(is_number(v) and -1 <= v <= 1 for v in way)):
             c.iss.error("value.invalid", p + "/direction", "precisa ser [x, y], de -1 a 1 (direita e para a câmera)")
     else:
         c.iss.error("type.invalid", cp + "/contactShadow", "precisa ser true, false ou {strength, direction}")
@@ -773,7 +717,7 @@ def _check_contact(c: _Checker, person: dict, cp: str) -> None:
                     "a sombra de contato é da pessoa em camada; no cartão a sombra já é da sala")
 
 
-def _check_relight(c: _Checker, person: dict, cp: str) -> None:
+def _check_relight(c: Checker, person: dict, cp: str) -> None:
     """`relight`: true or false. The room stays the same, so the field is not in the take hash; the approval
     covers it (scene3d/approval/hashes.py)."""
     if "relight" in person and not isinstance(person["relight"], bool):
@@ -783,14 +727,14 @@ def _check_relight(c: _Checker, person: dict, cp: str) -> None:
                     "acompanhar a luz da sala é da pessoa em camada; tire relight ou use mode layer")
 
 
-def _check_recorded_width(c: _Checker, person: dict, cp: str) -> None:
+def _check_recorded_width(c: Checker, person: dict, cp: str) -> None:
     """`recordedWidth`: px of the recording as filmed, written by `scene3d.person fit` for the N0's
     `person.enlarged`. It changes no pixel: neither the take hash nor the approval covers it."""
     if "recordedWidth" not in person:
         return
     low, high = R.RECORDED_WIDTH_RANGE_PX
     value = person["recordedWidth"]
-    if isinstance(value, bool) or not isinstance(value, int):
+    if not is_integer(value):
         c.iss.error("type.invalid", cp + "/recordedWidth", "precisa ser um número inteiro de px")
     elif not low <= value <= high:
         c.iss.error("value.out_of_range", cp + "/recordedWidth", f"precisa ficar entre {low} e {high} px")

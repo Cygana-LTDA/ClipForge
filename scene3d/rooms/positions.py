@@ -28,6 +28,7 @@ import math
 from scene3d.author.ops import AuthorError, item_id
 from scene3d.lint import boxes, collision
 from scene3d.validate import registry as R
+from scene3d.validate.fields import is_number, unknown_fields
 
 FIELDS = {"against_wall", "along", "height", "gap", "on_surface", "offset", "facing", "clear_of_mark"}
 LIGHT_FIELDS = {"on_surface", "offset", "height"}
@@ -43,7 +44,8 @@ class PositionError(AuthorError):
 
 
 def _num(v) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    # finite too: the place is worked out from it here, before any validator sees the numbers it gives
+    return is_number(v) and math.isfinite(v)
 
 
 def _check(item: dict, where: str, allowed: set) -> dict:
@@ -54,9 +56,8 @@ def _check(item: dict, where: str, allowed: set) -> dict:
         raise PositionError(code, f"{where}/position{field}", f"{item_id(item)}: {message}")
     if not isinstance(rule, dict) or not rule:
         bad("type.invalid", "position precisa ser um objeto com a regra")
-    for k in rule:
-        if k not in allowed:
-            bad("field.unknown", f"campo desconhecido {k!r}", f"/{k}")
+    for k, message in unknown_fields(rule, allowed):       # stops at the first; the field goes in the path unescaped
+        bad("field.unknown", message, f"/{k}")
     wall, surface = "against_wall" in rule, "on_surface" in rule
     if wall and surface:
         bad("position.conflict", "against_wall ou on_surface, um dos dois")

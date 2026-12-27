@@ -30,7 +30,7 @@ def _video_path(v) -> bool:
 
 
 def check(c, prop: dict, kind: str | None, path: str) -> None:
-    """Checks the `screen` of one prop. `c` is document._Checker, `kind` its procedural kind."""
+    """Checks the `screen` of one prop. `c` is fields.Checker, `kind` its procedural kind."""
     if "screen" not in prop:
         return
     iss, p, s = c.iss, path + "/screen", prop["screen"]

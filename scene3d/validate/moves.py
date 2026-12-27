@@ -156,7 +156,7 @@ def feet_seen(camera: dict, mark, frames: int, width: int = 1080, height: int = 
 
 
 def check_fields(c, camera: dict) -> None:
-    """Ranges of the fields only these rigs have. `c` is document._Checker."""
+    """Ranges of the fields only these rigs have. `c` is fields.Checker."""
     if not is_move(camera):
         return
     c.number(camera, "travel", "/camera", *R.MOVES["travelRange"])

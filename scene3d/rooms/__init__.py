@@ -27,6 +27,7 @@ from scene3d.author.ops import AuthorError, apply_room_ops, dependents, item_id
 from scene3d.validate import registry as R
 from scene3d.validate import document
 from scene3d.validate.edit import EditInfo, EditTake
+from scene3d.validate.fields import check_fields, is_number, is_vec3, refuse_unknown
 from scene3d.validate.issues import (Issue, Issues, StrictJsonError, ValidationFailed, loads_strict, pointer,
                                      read_text)
 
@@ -230,10 +231,6 @@ def _probe(data: dict, room: dict, library) -> list[Issue]:
     return out
 
 
-def _is_num(v) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
-
-
 def validate_file(path: Path, library=None) -> tuple[dict | None, list[Issue]]:
     """(data, issues) of a base room file; its name must be `<id>.room.json`."""
     try:
@@ -257,11 +254,7 @@ def validate(data, library=None) -> list[Issue]:
     if data.get("version") != VERSION or isinstance(data.get("version"), bool):
         iss.error("version.unsupported", "/version", f"versão suportada: {VERSION}")
         return iss.items
-    for k in data:
-        if k not in _TOP:
-            iss.error("field.unknown", pointer(k), f"campo desconhecido {k!r}")
-    for k in sorted(_REQUIRED - set(data)):
-        iss.error("field.required", pointer(k), f"campo obrigatório {k!r}")
+    check_fields(iss, data, _TOP, _REQUIRED, "")
     if "id" in data and not (isinstance(data["id"], str) and _ID.match(data["id"])):
         iss.error("id.invalid", "/id", "minúsculas, dígitos e '-', até 32")
     if "brand" in data and data["brand"] not in R.BRANDS:
@@ -298,10 +291,8 @@ def validate(data, library=None) -> list[Issue]:
 
 
 def _check_about(about: dict, iss: Issues) -> None:
-    for k in about:
-        if k not in _ABOUT:
-            iss.error("field.unknown", pointer("about", k), f"campo desconhecido {k!r}")
-    for k in _ABOUT:
+    refuse_unknown(iss, about, _ABOUT, "/about")
+    for k in _ABOUT:                       # a missing label is reported in its place among the wrong ones
         lines = about.get(k)
         if k not in about:
             iss.error("field.required", pointer("about", k), f"campo obrigatório {k!r}")
@@ -348,9 +339,7 @@ def _check_places(data: dict, library, iss: Issues) -> None:
         if not isinstance(place, dict):
             iss.error("type.invalid", p, "precisa ser objeto")
             continue
-        for k in place:
-            if k not in _PLACE:
-                iss.error("field.unknown", p + pointer(k), f"campo desconhecido {k!r}")
+        refuse_unknown(iss, place, _PLACE, p)          # what is missing depends on `position`, below
         if "position" in place:
             # tried with the smallest box there is: the object of the piece is only known later
             hero = {"id": name, "procedural": "caixa", "dims": R.PROCEDURAL_PROPS["caixa"]["dims"]["min"],
@@ -363,12 +352,12 @@ def _check_places(data: dict, library, iss: Issues) -> None:
         if "at" not in place and "parent" not in place:
             iss.error("field.required", p + "/at", "lugar sem parent precisa de 'at'")
         at = place.get("at", [0, 0, 0])
-        if not (isinstance(at, list) and len(at) == 3 and all(_is_num(v) for v in at)):
+        if not is_vec3(at):
             iss.error("type.invalid", p + "/at", "precisa ser [x, y, z] em metros")
         elif "at" in place and "parent" not in place and not document.inside_room(at, data["size"]):
             iss.error("room.position_out_of_bounds", p + "/at", "o lugar fica fora da sala")
         for k in ("rotation", "scale", "slot"):
-            if k in place and not _is_num(place[k]):
+            if k in place and not is_number(place[k]):
                 iss.error("type.invalid", p + pointer(k), "precisa ser número")
         if "parent" in place and place["parent"] not in used:
             iss.error("ref.parent_unknown", p + "/parent", f"a sala-base não tem o objeto {place['parent']!r}")

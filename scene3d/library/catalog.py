@@ -77,6 +77,7 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import urlparse
 
 from scene3d.validate import registry as R
+from scene3d.validate.fields import check_fields, is_integer, is_number, is_vec3
 from scene3d.validate.issues import Issues, StrictJsonError, loads_strict, pointer, read_text
 
 LIBRARY_SCHEMA = "clipforge.scene3d-library"
@@ -252,37 +253,8 @@ class LibraryError(ValueError):
         super().__init__("catálogo inválido:\n" + "\n".join("  " + i.line() for i in issues))
 
 
-def _is_int(v) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool)
-
-
-def _is_num(v) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
-
-
-def _vec3(v) -> bool:
-    return isinstance(v, list) and len(v) == 3 and all(_is_num(x) for x in v)
-
-
-def _check_fields(obj, allowed, required, path, iss: Issues) -> bool:
-    if not isinstance(obj, dict):
-        iss.error("type.invalid", path, "precisa ser objeto")
-        return False
-    for k in obj:
-        if k not in allowed:
-            iss.error("field.unknown", pointer(*_split(path), k), f"campo desconhecido {k!r}")
-    for k in sorted(required):
-        if k not in obj:
-            iss.error("field.required", pointer(*_split(path), k), f"campo obrigatório {k!r}")
-    return True
-
-
-def _split(path: str) -> list[str]:
-    return [p for p in path.split("/") if p] if path else []
-
-
 def _check_file(f, path: str, iss: Issues) -> AssetFile | None:
-    if not _check_fields(f, _FILE_FIELDS | _FILE_OPTIONAL, _FILE_FIELDS, path, iss):
+    if not check_fields(iss, f, _FILE_FIELDS | _FILE_OPTIONAL, _FILE_FIELDS, path):
         return None
     ok = True
     if "map" in f and (f.get("role") != "texture" or f.get("map") not in MATERIAL_MAPS):
@@ -291,7 +263,7 @@ def _check_file(f, path: str, iss: Issues) -> AssetFile | None:
     archive = None
     if "archive" in f:
         arc = f["archive"]
-        if _check_fields(arc, _ARCHIVE_FIELDS, _ARCHIVE_FIELDS, path + "/archive", iss):
+        if check_fields(iss, arc, _ARCHIVE_FIELDS, _ARCHIVE_FIELDS, path + "/archive"):
             member = arc.get("member")
             # the name inside the zip, folders with '/' (Sketchfab zips keep source/ and textures/).
             # fetch reads only this member and writes it to the catalog `path`, never to a path
@@ -301,7 +273,7 @@ def _check_file(f, path: str, iss: Issues) -> AssetFile | None:
                     or any(part in ("", ".", "..") for part in member.split("/")):
                 iss.error("value.invalid", path + "/archive/member", "caminho relativo dentro do zip, com '/', sem '..'")
                 ok = False
-            if not _is_int(arc.get("bytes")) or arc.get("bytes") <= 0:
+            if not is_integer(arc.get("bytes")) or arc.get("bytes") <= 0:
                 iss.error("value.invalid", path + "/archive/bytes", "tamanho do zip em bytes, inteiro positivo")
                 ok = False
             if not isinstance(arc.get("sha256"), str) or not SHA256.match(arc.get("sha256")):
@@ -330,7 +302,7 @@ def _check_file(f, path: str, iss: Issues) -> AssetFile | None:
         what = "a página do modelo, num destes hosts" if manual is True else "URL https de um destes hosts"
         iss.error("value.invalid", path + "/url", f"{what}: {', '.join(hosts)}")
         ok = False
-    if not _is_int(f.get("bytes")) or f.get("bytes") <= 0:
+    if not is_integer(f.get("bytes")) or f.get("bytes") <= 0:
         iss.error("value.invalid", path + "/bytes", "tamanho em bytes, inteiro positivo")
         ok = False
     if not isinstance(f.get("sha256"), str) or not SHA256.match(f.get("sha256")):
@@ -341,7 +313,7 @@ def _check_file(f, path: str, iss: Issues) -> AssetFile | None:
 
 def parse_library(data, path: Path | None = None) -> Library:
     iss = Issues()
-    if not _check_fields(data, {"schema", "version", "assets"}, {"schema", "version", "assets"}, "", iss):
+    if not check_fields(iss, data, {"schema", "version", "assets"}, {"schema", "version", "assets"}, ""):
         raise LibraryError(iss.items)
     if data.get("schema") != LIBRARY_SCHEMA:
         iss.error("schema.mismatch", "/schema", f"precisa ser {LIBRARY_SCHEMA!r}")
@@ -355,7 +327,7 @@ def parse_library(data, path: Path | None = None) -> Library:
     seen_paths: dict[str, list] = {}         # path -> [(file, raw asset)] of the entries that use it
     for i, a in enumerate(assets):
         p = pointer("assets", i)
-        if not _check_fields(a, _ASSET_FIELDS, _ASSET_REQUIRED, p, iss):
+        if not check_fields(iss, a, _ASSET_FIELDS, _ASSET_REQUIRED, p):
             continue
         aid = a.get("id")
         if not isinstance(aid, str) or not ASSET_ID.match(aid):
@@ -369,13 +341,13 @@ def parse_library(data, path: Path | None = None) -> Library:
         if not isinstance(a.get("title"), str) or not a.get("title"):
             iss.error("type.invalid", p + "/title", "título é texto não vazio")
         lic = a.get("license")
-        if _check_fields(lic, _LICENSE_FIELDS, _LICENSE_FIELDS, p + "/license", iss):
+        if check_fields(iss, lic, _LICENSE_FIELDS, _LICENSE_FIELDS, p + "/license"):
             if not isinstance(lic.get("id"), str) or not lic.get("id"):
                 iss.error("type.invalid", p + "/license/id", "identificador SPDX da licença")
             if not isinstance(lic.get("url"), str) or not lic["url"].startswith("https://"):
                 iss.error("value.invalid", p + "/license/url", "URL https da licença")
         src = a.get("source")
-        if _check_fields(src, _SOURCE_FIELDS, _SOURCE_FIELDS, p + "/source", iss):
+        if check_fields(iss, src, _SOURCE_FIELDS, _SOURCE_FIELDS, p + "/source"):
             if not isinstance(src.get("name"), str) or not isinstance(src.get("page"), str) \
                     or not src["page"].startswith("https://"):
                 iss.error("value.invalid", p + "/source", "name e page (URL https) da origem")
@@ -400,17 +372,17 @@ def parse_library(data, path: Path | None = None) -> Library:
             if first is None or first is a or "rescales" in first or first.get("scale") == a.get("scale"):
                 iss.error("value.invalid", p + "/rescales", "id de outra entrada do mesmo modelo, com outro 'scale'")
         scale, size, tile = a.get("scale"), a.get("size"), a.get("tile")
-        if "scale" in a and (not _is_num(scale) or not MODEL_SCALE_RANGE[0] <= scale <= MODEL_SCALE_RANGE[1]):
+        if "scale" in a and (not is_number(scale) or not MODEL_SCALE_RANGE[0] <= scale <= MODEL_SCALE_RANGE[1]):
             iss.error("value.invalid", p + "/scale", f"escala de {MODEL_SCALE_RANGE[0]} a {MODEL_SCALE_RANGE[1]}")
         if "size" in a:
-            if not _vec3(size) or any(x <= 0 for x in size):
+            if not is_vec3(size) or any(x <= 0 for x in size):
                 iss.error("value.invalid", p + "/size", "[largura, profundidade, altura] em metros")
             elif any(not MODEL_SIZE_MIN_M <= x <= hi for x, hi in zip(size, MODEL_SIZE_MAX_M)):
                 iss.error("asset.size_implausible", p + "/size",
                           f"{size} m depois da escala: um objeto de sala mede de {MODEL_SIZE_MIN_M} m até "
                           f"{list(MODEL_SIZE_MAX_M)} m [largura, profundidade, altura], a maior sala; "
                           f"confira a unidade do modelo e o 'scale'")
-        if "tile" in a and (not _is_num(tile) or not MATERIAL_TILE_RANGE_M[0] <= tile <= MATERIAL_TILE_RANGE_M[1]):
+        if "tile" in a and (not is_number(tile) or not MATERIAL_TILE_RANGE_M[0] <= tile <= MATERIAL_TILE_RANGE_M[1]):
             iss.error("value.invalid", p + "/tile", f"metros por repetição, de {MATERIAL_TILE_RANGE_M[0]} a {MATERIAL_TILE_RANGE_M[1]}")
         nodes = a.get("nodes")
         if "nodes" in a and (not isinstance(nodes, list) or not nodes or len(set(map(str, nodes))) != len(nodes)
@@ -422,11 +394,11 @@ def parse_library(data, path: Path | None = None) -> Library:
                                or len(set(exclude)) != len(exclude)):
             iss.error("value.invalid", p + "/exclude", "lista não vazia de nomes de nós do glTF a tirar, sem repetição")
         text = a.get("text")
-        if "text" in a and _check_fields(text, _TEXT_FIELDS, _TEXT_REQUIRED, p + "/text", iss):
+        if "text" in a and check_fields(iss, text, _TEXT_FIELDS, _TEXT_REQUIRED, p + "/text"):
             if not isinstance(text.get("brand"), bool):
                 iss.error("type.invalid", p + "/text/brand", "true quando o texto é marca de terceiros")
             g = text.get("glyph")
-            if not _is_num(g) or not TEXT_GLYPH_RANGE_M[0] <= g <= TEXT_GLYPH_RANGE_M[1]:
+            if not is_number(g) or not TEXT_GLYPH_RANGE_M[0] <= g <= TEXT_GLYPH_RANGE_M[1]:
                 iss.error("value.invalid", p + "/text/glyph",
                           f"altura da maior letra em metros, de {TEXT_GLYPH_RANGE_M[0]} a {TEXT_GLYPH_RANGE_M[1]}")
             if not isinstance(text.get("note"), str) or not text.get("note"):
@@ -434,17 +406,17 @@ def parse_library(data, path: Path | None = None) -> Library:
             if "facing" in text:
                 _check_text_facing(text["facing"], g, p + "/text/facing", iss)
         slots = a.get("slots")
-        if "slots" in a and _check_fields(slots, _SLOTS_FIELDS, _SLOTS_FIELDS, p + "/slots", iss):
-            if not _is_int(slots.get("count")) or slots["count"] < 1:
+        if "slots" in a and check_fields(iss, slots, _SLOTS_FIELDS, _SLOTS_FIELDS, p + "/slots"):
+            if not is_integer(slots.get("count")) or slots["count"] < 1:
                 iss.error("value.invalid", p + "/slots/count", "número de encaixes, inteiro positivo")
             for k in ("first", "step"):
-                if k in slots and not _vec3(slots[k]):
+                if k in slots and not is_vec3(slots[k]):
                     iss.error("value.invalid", p + f"/slots/{k}", "[x, y, z] em metros, nos eixos do documento")
         budget = a.get("budget")
-        if _check_fields(budget, _BUDGET_FIELDS, _BUDGET_FIELDS, p + "/budget", iss):
-            if "texture2k" in budget and (not _is_num(budget["texture2k"]) or budget["texture2k"] < 0):
+        if check_fields(iss, budget, _BUDGET_FIELDS, _BUDGET_FIELDS, p + "/budget"):
+            if "texture2k" in budget and (not is_number(budget["texture2k"]) or budget["texture2k"] < 0):
                 iss.error("value.invalid", p + "/budget/texture2k", "equivalentes 2k, número não negativo")
-            if "triangles" in budget and (not _is_int(budget["triangles"]) or budget["triangles"] < 0):
+            if "triangles" in budget and (not is_integer(budget["triangles"]) or budget["triangles"] < 0):
                 iss.error("value.invalid", p + "/budget/triangles", "triângulos, inteiro não negativo")
         files_raw = a.get("files")
         files = []
@@ -522,11 +494,11 @@ def _check_text_facing(facing, glyph, p: str, iss: Issues) -> None:
         if axis not in TEXT_AXES:
             iss.error("value.invalid", p + pointer(axis), f"eixo local do modelo: um de {', '.join(TEXT_AXES)}")
             ok = False
-        elif not _is_num(g) or not TEXT_GLYPH_RANGE_M[0] <= g <= TEXT_GLYPH_RANGE_M[1]:
+        elif not is_number(g) or not TEXT_GLYPH_RANGE_M[0] <= g <= TEXT_GLYPH_RANGE_M[1]:
             iss.error("value.invalid", p + pointer(axis),
                       f"altura da maior letra em metros, de {TEXT_GLYPH_RANGE_M[0]} a {TEXT_GLYPH_RANGE_M[1]}")
             ok = False
-    if ok and _is_num(glyph) and max(facing.values()) != glyph:
+    if ok and is_number(glyph) and max(facing.values()) != glyph:
         iss.error("text.facing_mismatch", p, f"a maior letra dos lados ({max(facing.values()):g}) precisa ser o glyph ({glyph:g})")
 
 
@@ -548,7 +520,7 @@ def _check_attribution(a: dict, lic, p: str, iss: Issues) -> dict:
         iss.error("field.required", p + "/attribution",
                   f"{lid} pede crédito: 'attribution' com título e autor como a fonte mostra")
         return {}
-    if not _check_fields(att, _ATTRIBUTION_FIELDS, _ATTRIBUTION_REQUIRED, p + "/attribution", iss):
+    if not check_fields(iss, att, _ATTRIBUTION_FIELDS, _ATTRIBUTION_REQUIRED, p + "/attribution"):
         return {}
     ok = True
     for k in ("title", "author", "notice"):

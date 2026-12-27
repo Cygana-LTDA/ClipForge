@@ -19,7 +19,7 @@ def prop_size(prop: dict) -> tuple[float, float, float]:
 
 
 def check(c, prop: dict, kind: str | None, path: str, material_ref) -> str | None:
-    """Checks `dims` and `surface` of one prop. `c` is document._Checker, `kind` the prop's procedural
+    """Checks `dims` and `surface` of one prop. `c` is fields.Checker, `kind` the prop's procedural
     kind and `material_ref(value, path)` the validator's reference to a catalog material. Returns the
     `surface` asset when it is good, for the room's assets."""
     given = [k for k in ("dims", "surface") if k in prop]
