@@ -749,6 +749,13 @@ def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests
                 assert tests, f"nenhum arquivo de teste de .NET lembra {word}"
 
 
+@pytest.mark.parametrize("name, free", [
+    ("clipforge-animation-package_meu-video_rev2_pt-BR.json", True), ("clipforge-animation-package.json", False), ("outro.json", False),
+    ("animation/clipforge-animation-package_a_rev1_en.json", False)])
+def test_only_the_exported_packages_at_the_root_need_no_suite(name, free):
+    assert bool(run_tests.NO_SUITE.match(name)) is free
+
+
 def test_two_contract_filters_of_one_project_are_joined():
     plan, _ = run_tests.plan_changed(["animation/fixtures/a.json", "verticalad/scripts/comum/adlib.py"])
     assert plan["core"] == ["--filter", "FullyQualifiedName~Animation|FullyQualifiedName~VerticalAdEdit"]
@@ -1643,6 +1650,33 @@ def test_the_tree_hash_sees_everything_a_test_can_see(tmp_path):
     back = run_tests.tree_state(repo)
     assert back.content == after.content and back.stamps != after.stamps
     assert run_tests.tree_state(tmp_path / "nada") is None
+
+
+def test_the_tree_hash_does_not_go_into_another_copy_of_the_repository(tmp_path, monkeypatch):
+    git(tmp_path, "init", "-b", "main")
+    (tmp_path / ".gitignore").write_text(".claude/\nmodelos/\n", encoding="utf-8")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-m", "x")
+    copy, model = tmp_path / ".claude" / "worktrees" / "copia", tmp_path / "modelos" / "voz"
+    for file in (copy / "scripts" / "run_tests.py", copy / "docs" / "a.md", model / ".git" / "HEAD", model / "pesos.bin",
+                 tmp_path / "modelos" / "node_modules" / "x.js", tmp_path / ".claude" / "settings.local.json"):
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("1", encoding="utf-8")
+    (copy / ".git").write_text("gitdir: x", encoding="utf-8")
+    seen, scandir = [], os.scandir
+    monkeypatch.setattr(os, "scandir", lambda path=".": seen.append(Path(path)) or scandir(path))
+    base = run_tests.tree_state(tmp_path)
+    assert model in seen and not [path for path in seen if path.is_relative_to(copy) or "node_modules" in path.parts]
+
+    (copy / "docs" / "a.md").write_text("outro", encoding="utf-8")
+    (copy / "novo.py").write_text("x", encoding="utf-8")
+    (tmp_path / "modelos" / "node_modules" / "x.js").write_text("outro", encoding="utf-8")
+    assert run_tests.tree_state(tmp_path) == base
+    for file in (model / "pesos.bin", tmp_path / ".claude" / "settings.local.json"):         # one that came with a .git is still a model
+        file.write_text("outro", encoding="utf-8")
+        after = run_tests.tree_state(tmp_path)
+        assert after.content != base.content, file
+        base = after
 
 
 def test_nothing_reads_the_folder_the_tree_hash_leaves_out():

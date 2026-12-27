@@ -2090,6 +2090,28 @@ REBUILDS_DIST = {"animation"}       # its first step builds it: the old content 
 WRITTEN_ONLY = ("frontend/dist",)
 
 
+def another_checkout(folder: Path) -> bool:
+    """A copy of this repository inside this one, like those of .claude/worktrees. A model that came with its own .git is not one."""
+    return (folder / ".git").exists() and (folder / "scripts" / "run_tests.py").is_file()
+
+
+def ignored_files(root: Path, name: str) -> list[Path]:
+    """The files of something that Git ignores and a test may read. What is generated and other copies of the repository are cut
+    before going in: eight copies were 131,000 files at each reading, and a change in one threw away the results of this one."""
+    def left_out(path: Path) -> bool:
+        return path.name in GENERATED or path.relative_to(root).as_posix() in (DIST, *WRITTEN_ONLY) or another_checkout(path)
+    top = root / name
+    if not top.is_dir():
+        return [top] if top.is_file() else []
+    if left_out(top):
+        return []
+    found = []
+    for base, folders, files in os.walk(top):
+        folders[:] = [folder for folder in folders if not left_out(Path(base, folder))]
+        found += [path for file in files if file not in GENERATED and (path := Path(base, file)).is_file()]
+    return sorted(found)
+
+
 @dataclass(frozen=True)
 class TreeState:
     """What the tests can see of the checkout. `content` and `dist` go to the key; `stamps` (size and time of every
@@ -2126,16 +2148,12 @@ def tree_state(root: Path = ROOT) -> TreeState | None:
                 content.update(f"{name}\0-\n".encode("utf-8"))
         ignored = git_lines(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
         for name in sorted(ignored):
-            path = root / name
-            if GENERATED & set(Path(name).parts) or name.rstrip("/") in WRITTEN_ONLY:
+            if GENERATED & set(Path(name).parts):
                 continue
             # a voice, a model, a recording: too large to read each time, dated instead
-            for file in sorted(path.rglob("*")) if path.is_dir() else [path]:
-                inside = file.relative_to(root)
-                if file.is_file() and not GENERATED & set(inside.parts) \
-                        and not any(inside.is_relative_to(folder) for folder in (DIST, *WRITTEN_ONLY)):
-                    info = file.stat()
-                    content.update(f"{inside}\0{info.st_size}\0{info.st_mtime_ns}\n".encode("utf-8"))
+            for file in ignored_files(root, name):
+                info = file.stat()
+                content.update(f"{file.relative_to(root)}\0{info.st_size}\0{info.st_mtime_ns}\n".encode("utf-8"))
         for file in sorted((root / DIST).rglob("*")):
             if file.is_file():
                 dist.update(f"{file.relative_to(root)}\0{hashlib.sha256(file.read_bytes()).hexdigest()}\n".encode("utf-8"))

@@ -259,8 +259,10 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
 ]
 # What nothing tests, on purpose: texts for people, data and folders Git only keeps. Every other versioned file has a
 # rule above (test_run_tests.py reads the list from Git), so a new folder never passes in silence.
+# the packages of the exchange are what the user exported from the screen: the tests of it have their own, in animation/fixtures
 NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
-                      r"|(.*/)?\.gitignore|\.gitattributes|dotnet-tools\.json)$")
+                      r"|(.*/)?\.gitignore|\.gitattributes|dotnet-tools\.json"
+                      r"|clipforge-animation-package_[^/]+_rev\d+_[^/]+\.json)$")
 
 
 def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
