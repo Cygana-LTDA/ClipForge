@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import builds, changes, commands, common, execution, kept_results, lanes, machine_turns, outputs, rendering, reserves, rooms, timing  # noqa: E402
+from testrunner import builds, changes, commands, common, execution, kept_results, lanes, machine_turns, outputs, rendering, reporting, reserves, rooms, timing  # noqa: E402
 import job_memory  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import scheduler  # noqa: E402
@@ -160,8 +160,8 @@ def test_slowest_table_and_both_report_formats(tmp_path):
     trx = tmp_path / "r.trx"
     trx.write_text('<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010"><Results>'
                    '<UnitTestResult testName="C.T" duration="00:01:02.5000000"/></Results></TestRun>', encoding="utf-8")
-    assert run_tests.test_times(trx) == [("C.T", 62.5)]
-    table = run_tests.slowest_table(run_tests.test_times(junit), limit=1)
+    assert reporting.test_times(trx) == [("C.T", 62.5)]
+    table = reporting.slowest_table(reporting.test_times(junit), limit=1)
     assert "2 teste(s), 4.0 s somados" in table and "75%" in table and "m::slow" in table and "fast" not in table
 
 
@@ -916,15 +916,15 @@ def test_every_spelling_of_a_filter_is_the_same_filter():
 def test_what_ran_is_counted_without_the_skipped_and_the_empty_files(tmp_path):
     lines = tmp_path / "times.jsonl"
     node, py = suite_map.Step("node", "x"), suite_map.Step("pytest", "x")
-    assert run_tests.focused_count(node, lines) is None
+    assert reporting.focused_count(node, lines) is None
     write = lambda *events: lines.write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
     empty = {"file": "C:\\a\\tests\\b.test.ts", "path": ["tests\\b.test.ts"], "seconds": 0.1}
     write(empty)
-    assert run_tests.focused_count(node, lines) == (0, 0)
+    assert reporting.focused_count(node, lines) == (0, 0)
     write(empty, {**empty, "path": ["grupo", "um"]}, {**empty, "path": ["dois"], "skipped": True})
-    assert run_tests.focused_count(node, lines) == (1, 1)
+    assert reporting.focused_count(node, lines) == (1, 1)
     write({"collected": ["a"]}, {"ended": "a", "seconds": 0}, {"ended": "b", "seconds": 0, "skipped": True})
-    assert run_tests.focused_count(py, lines) == (1, 1)
+    assert reporting.focused_count(py, lines) == (1, 1)
 
 
 @pytest.mark.parametrize("events, code", [([], 5), ([{"ended": "a", "seconds": 0, "skipped": True}], 5), ([{"ended": "a", "seconds": 0}], 0)])
@@ -1053,9 +1053,9 @@ def test_an_option_in_the_wrong_place_is_understood_or_told_where_it_goes(capsys
 
 
 def test_the_last_line_tells_slow_from_broken(capsys):
-    assert run_tests.how_it_ended(common.TOO_SLOW) == "passou, mas acima do limite de tempo (código 7)"
-    assert run_tests.how_it_ended(1) == "FALHOU (código 1)"
-    run_tests.summarize({"core": 0, "api": 7, "scripts": 1}, {"core": [], "api": [], "scripts": []}, 0, False)
+    assert reporting.how_it_ended(common.TOO_SLOW) == "passou, mas acima do limite de tempo (código 7)"
+    assert reporting.how_it_ended(1) == "FALHOU (código 1)"
+    reporting.summarize({"core": 0, "api": 7, "scripts": 1}, {"core": [], "api": [], "scripts": []}, 0, False)
     assert "FALHARAM: scripts; passaram, mas acima do limite de tempo: api (core, api, scripts)" in capsys.readouterr().out
 
 
@@ -1479,7 +1479,7 @@ def test_the_render_suites_never_enter_the_quick_level_and_it_says_so(monkeypatc
     assert plan and not suite_map.RENDER_SUITES & set(plan)
     assert suite_map.render_suites_of(changed) == ["animation-golden", "animation-transitions", "animation-integration", "animation-e2e"]
     assert suite_map.render_suites_of(["animation/README.md", "scene3d/a.py"]) == []
-    run_tests.summarize({"animation": 0}, {"animation": []}, 0, True, touched=["animation-golden"])
+    reporting.summarize({"animation": 0}, {"animation": []}, 0, True, touched=["animation-golden"])
     out = capsys.readouterr().out
     assert "só o --full roda: animation-golden, animation-transitions, animation-integration, animation-e2e" in out
     assert "O que mudou passa por animation-golden" in out

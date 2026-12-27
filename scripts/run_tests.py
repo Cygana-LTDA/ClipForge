@@ -77,7 +77,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import xml.etree.ElementTree as ET
 from contextlib import ExitStack, suppress
 from dataclasses import replace
 from datetime import datetime
@@ -86,7 +85,7 @@ from pathlib import Path
 if str(Path(__file__).resolve().parent) not in sys.path:        # imported from another folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from testrunner import builds, changes, commands, common, execution, kept_results, lanes, machine_turns, outputs, rendering, reserves, rooms, timing  # noqa: E402  (first: it finds the folders of the others)
+from testrunner import builds, changes, commands, common, execution, kept_results, lanes, machine_turns, outputs, rendering, reporting, reserves, rooms, timing  # noqa: E402  (first: it finds the folders of the others)
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
 import scheduler  # noqa: E402  (the machine's job queue, shared with renders and Whisper)
 import commit_paths  # noqa: E402  (beside this file)
@@ -98,7 +97,6 @@ import suite_map  # noqa: E402
 import suite_parts  # noqa: E402
 import time_limit  # noqa: E402
 from suite_map import Step  # noqa: E402
-SLOWEST = 20
 
 
 # --- suites that run in parts (docs/index.html#fila-recursos, «Suítes em partes») -----------------
@@ -110,91 +108,6 @@ PARTS_FOLDER = "artifacts/test-runs/partes"         # the log of each part, unti
 # 4 parts and 138 in 8; with room for the 4 (not measured) it is one more start for each slot.
 PIECES_PER_SLOT = {"pytest": 3, "dotnet": 2}
 PIECE_S = 20
-
-
-# --------------------------------------------------------------------------- measurement report
-
-def test_times(report: Path) -> list[tuple[str, float]]:
-    """[(test, seconds)] of a junit XML (pytest, node) or a TRX (dotnet)."""
-    root = ET.parse(report).getroot()
-    if root.tag.endswith("TestRun"):
-        out = []
-        for result in root.iter():
-            if result.tag.endswith("UnitTestResult") and result.get("duration"):
-                hours, minutes, seconds = result.get("duration").split(":")
-                out.append((result.get("testName", "?"), int(hours) * 3600 + int(minutes) * 60 + float(seconds)))
-        return out
-    out = []
-    for case in root.iter("testcase"):
-        name = f"{case.get('classname', '')}::{case.get('name', '?')}".strip(":")
-        out.append((name, float(case.get("time") or 0)))
-    return out
-
-
-def ran_tests(report: Path) -> int:
-    """How many tests of a TRX ran, without the skipped ones; no file means none."""
-    try:
-        return sum(1 for item in ET.parse(report).getroot().iter()
-                   if item.tag.endswith("UnitTestResult") and item.get("outcome") != "NotExecuted")
-    except (OSError, ET.ParseError):
-        return 0
-
-
-def focused_count(step: Step, times: Path) -> tuple[int, int] | None:
-    """(tests that ran, tests that skipped themselves) of a focused run of pytest or node, by the lines that the
-    plugin and the reporter write; None when there is no file. node calls a file where no test was chosen a test that
-    passed, with the name of the file."""
-    try:
-        lines = times.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return None
-    ran = skipped = 0
-    for line in lines:
-        try:
-            event = json.loads(line)
-        except ValueError:
-            continue
-        if step.kind == "node":
-            path = event.get("path") or []
-            if len(path) == 1 and Path(path[0]).name == Path(event.get("file") or "").name:
-                continue
-        elif "ended" not in event:
-            continue
-        ran, skipped = ran + (not event.get("skipped")), skipped + bool(event.get("skipped"))
-    return ran, skipped
-
-
-def slowest_table(times: list[tuple[str, float]], limit: int = SLOWEST) -> str:
-    total = sum(t for _, t in times)
-    top = sorted(times, key=lambda item: item[1], reverse=True)[:limit]
-    share = 100 * sum(t for _, t in top) / total if total else 0
-    lines = [f"{len(times)} teste(s), {total:.1f} s somados; os {len(top)} mais lentos são {share:.0f}% do tempo:"]
-    lines += [f"  {i:2d}. {seconds:8.2f} s  {name}" for i, (name, seconds) in enumerate(top, 1)]
-    return "\n".join(lines)
-
-
-def write_measure(directory: Path, suite: str, seconds: float, code: int, peaks: execution.Peaks, reports: list[Path]) -> None:
-    times: list[tuple[str, float]] = []
-    for report in reports:
-        try:
-            times += test_times(report)
-        except (OSError, ET.ParseError, ValueError) as error:
-            common.say(f"sem tempos por teste em {report.name}: {error}")
-    images = {name: len(pids) for name, pids in sorted(peaks.images.items())}
-    cpu_percent = 100 * peaks.cpu_seconds / seconds / (os.cpu_count() or 1) if seconds else 0
-    summary = {"suite": suite, "exitCode": code, "seconds": round(seconds, 1), "treeCpuPercent": round(cpu_percent, 1),
-               "peakCommitMiB": round(peaks.commit_mib), "peakWorkingSetMiB": round(peaks.working_set_mib), "peakPrivateMiB": round(peaks.private_mib),
-               "peakProcesses": peaks.processes, "totalProcesses": peaks.total_processes, "processesByImage": images,
-               "slowest": [{"test": n, "seconds": round(s, 3)} for n, s in
-                           sorted(times, key=lambda item: item[1], reverse=True)[:SLOWEST]],
-               "tests": len(times), "testSeconds": round(sum(s for _, s in times), 1)}
-    (directory / f"{suite}.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
-    common.say(f"medição de {suite}: {seconds:.0f} s de relógio, pico de {peaks.commit_mib:.0f} MiB comprometidos "
-               f"({peaks.working_set_mib:.0f} MiB residentes, {peaks.private_mib:.0f} sem o que dividem), {cpu_percent:.0f}% da CPU em média, {peaks.processes} processo(s) juntos, "
-               f"{peaks.total_processes} no total: {', '.join(f'{n} ×{c}' for n, c in images.items()) or '-'}")
-    if times:
-        print(slowest_table(times), flush=True)
-    common.say(f"arquivos da medição em {directory}")
 
 
 def changed_in_this_branch(test: str) -> bool | None:
@@ -262,13 +175,13 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         took = read_times(step, [trx or times], root) if timed else []
         tell_case(peaks.case, step, step_code, took, [times] if timed else [])
         if step.kind == "dotnet" and "--filter" in args:        # `dotnet test` passes when the filter finds nothing
-            peaks.tests = (peaks.tests or 0) + ran_tests(trx)
+            peaks.tests = (peaks.tests or 0) + reporting.ran_tests(trx)
             if not peaks.tests and not step_code:
                 common.say(f"{name}: o filtro não achou NENHUM teste nesta suíte (ele procura o nome da classe, que pode não ser o do arquivo)"
                            + commands.maybe(commands.alike_tests(name, step, args, root)))
         # in the quick level the render tests are out on purpose, and nothing may be left
         if args and not quick and step.kind in ("pytest", "node") and not {"--collect-only", "--co"} & set(args):
-            count = focused_count(step, times) if timed else None
+            count = reporting.focused_count(step, times) if timed else None
             if count is not None:
                 peaks.tests = (peaks.tests or 0) + count[0]
             elif not timed and not step_code:
@@ -292,8 +205,8 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
     if peaks.case:
         peaks.case.nothing = peaks.tests == 0 and code in (0, 4, common.NO_TEST_FOUND)      # another code: it died before the first one ended
     if report_dir is not None:
-        write_measure(report_dir, name, seconds, code, peaks, reports)
-    common.say(f"{name}: {how_it_ended(code) if code else 'NADA RODOU' if peaks.tests == 0 else 'ok'} em {seconds:.0f} s, "
+        reporting.write_measure(report_dir, name, seconds, code, peaks, reports)
+    common.say(f"{name}: {reporting.how_it_ended(code) if code else 'NADA RODOU' if peaks.tests == 0 else 'ok'} em {seconds:.0f} s, "
                f"pico de {peaks.commit_mib:.0f} MiB")
     return code
 READ_TIMES = {"pytest": lambda path, root: time_limit.read_pytest(path), "dotnet": lambda path, root: time_limit.read_trx(path),
@@ -535,38 +448,6 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
                 seconds[unit] = seconds.get(unit, 0.0) + took
         timing.keep_part_seconds(name, quick, seconds)
     return code
-
-
-def how_it_ended(code: int) -> str:
-    """Of a suite that did not end clean. Who reads only this line has to know that no test broke."""
-    return f"passou, mas acima do limite de tempo (código {code})" if code == common.TOO_SLOW else f"FALHOU (código {code})"
-
-
-def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: int, quick: bool,
-              reused: set[str] = frozenset(), left_out: str = "", touched: list[str] = (),
-              together: set[str] = frozenset()) -> None:
-    """What passed and, above all, what did not run: «ok» of the quick level is not a full validation."""
-    failed, slow = ([s for s, code in results.items() if code and (code == common.TOO_SLOW) is late] for late in (False, True))
-    common.say(f"{'; '.join(filter(None, ['FALHARAM: ' + ', '.join(failed) if failed else '', 'passaram, mas acima do limite de tempo: ' + ', '.join(slow) if slow else ''])) or 'tudo ok'} "
-               f"({', '.join(s + (' [só o contrato]' if plan[s] else '') + (' [reaproveitado]' if s in reused else ' [junto com outra entrega]' if s in together else '') for s in results)})")
-    if not quick:
-        if left_out:
-            common.say(f"validação INCOMPLETA: {', '.join(s for s in suite_map.SUITES if s in suite_map.RENDER_SUITES)} não rodaram, falta {left_out}")
-        else:
-            common.say("validação completa das suítes. Os testes ligados por variável de ambiente (Blender do Cenário 3D, "
-                       "narração na GPU, aceites do agendador) continuam à parte")
-        return
-    marks = sum(rendering.dotnet_render_marks(s) for s in plan)
-    common.say(f"validação RÁPIDA, não é a completa. Pulados por serem de render (FFmpeg, navegador ou Blender de "
-               f"verdade): {deselected} teste(s) do pytest e {marks} marca(s) «Category=Render» do .NET")
-    missing = [s for s in suite_map.SUITES if s not in plan and s not in suite_map.RENDER_SUITES]
-    if missing:
-        common.say(f"suítes que não rodaram: {', '.join(missing)}. Antes de integrar, quem coordena roda --full")
-    render = [s for s in suite_map.SUITES if s in suite_map.RENDER_SUITES]
-    if render:
-        common.say(f"suítes de render, que só o --full roda: {', '.join(render)}"
-                   + (f". O que mudou passa por {', '.join(touched)}: se mexeu no renderer, no runtime ou no visual, rode-as pelo nome"
-                      if touched else ""))
 
 
 def parser() -> argparse.ArgumentParser:
@@ -1064,7 +945,7 @@ def main(argv: list[str] | None = None) -> int:
             common.say(f"{name}: {run_log.CAUSES[found['cause']]}" + (f". A saída inteira fica por 7 dias em {common.lock_dir() / found['output']}" if "output" in found else ""))
     results = {name: results[name] for name in plan}
     if options.changed or options.full:
-        summarize(results, plan, deselected, options.changed, reused, left_out, touched, together)
+        reporting.summarize(results, plan, deselected, options.changed, reused, left_out, touched, together)
     if late := [test for case in log.cases.values() for test in case.warned]:
         common.say(f"aviso: {len(late)} teste(s) de outra mudança acima do limite de tempo, que não reprovam esta rodada e reprovam o --full: {common.some(late)}")
     if new_tests_s > time_limit.PHASE_BUDGET_S:
