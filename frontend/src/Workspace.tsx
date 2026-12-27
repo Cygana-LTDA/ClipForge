@@ -2,7 +2,7 @@ import { Component, lazy, Suspense, useEffect, useRef, useState, useSyncExternal
 import type { MouseEvent, ReactNode } from 'react'
 import App from './App'
 import Radar from './radar/RadarRoute'
-import Ads from './VerticalAdsRoute'
+import Ads from './verticalad/VerticalAdsRoute'
 import { navigate, readLocation, resolveRoute, subscribeLocation, workspacePaths } from './shared/navigation'
 import type { WorkspaceRoute, WorkspaceSection } from './shared/navigation'
 import './shared/ProductionStudio.css'
