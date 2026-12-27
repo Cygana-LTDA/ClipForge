@@ -21,6 +21,19 @@ def test_the_two_readers_take_the_same_mix(case):
             adlib.validate_optional_fields({"mix": case["value"]})
 
 
+def test_the_clean_up_of_the_voice_keeps_the_numbers_of_the_approved_videos():
+    # another number here changes the voice of every video already made, and the key of the audio stage does not hold the chain
+    plain = ad_sound.voice_chain()
+    assert plain == ("highpass=f=85,afftdn=nr=12:nf=-40:tn=1,equalizer=f=220:t=q:w=1.0:g=-2,equalizer=f=3200:t=q:w=1.2:g=2.5,"
+                     "equalizer=f=9000:t=h:g=1.5,agate=threshold=0.012:ratio=2:attack=5:release=180:range=0.35,"
+                     "acompressor=threshold=-20dB:ratio=3:attack=6:release=90:makeup=2,alimiter=limit=0.9:level=false")
+    synced = ad_sound.voice_chain(True)
+    for added in ("apad=pad_len=1200,", "atrim=start_sample=1200,asetpts=PTS-STARTPTS,", ":latency=1"):
+        assert added in synced
+        synced = synced.replace(added, "")
+    assert synced == plain                                                  # the switch only gives the time back
+
+
 @pytest.mark.parametrize("rate, held", [(48000, 1439), (44100, 1321)])
 def test_the_voice_comes_out_when_it_came_in_at_any_rate(rate, held):
     # a new FFmpeg that holds another number of samples fails here
