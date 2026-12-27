@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import builds, changes, commands, common, execution, lanes, machine_turns, outputs, rendering, reserves, rooms, timing  # noqa: E402
+from testrunner import builds, changes, commands, common, execution, kept_results, lanes, machine_turns, outputs, rendering, reserves, rooms, timing  # noqa: E402
 import job_memory  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import scheduler  # noqa: E402
@@ -525,7 +525,7 @@ def test_each_lane_compiles_dotnet_into_its_own_folder():
     assert output(common.QUICK) != output(common.GENERAL)
     assert Path(output(common.QUICK)).is_relative_to(common.ROOT)       # tests find the root above the DLL
     assert output(common.QUICK, "--artifacts-path", "minha") == "minha"
-    assert "artifacts" in run_tests.GENERATED
+    assert "artifacts" in kept_results.GENERATED
 
 
 def test_a_build_waits_for_who_reads_its_folder_and_readers_do_not_wait_for_each_other(monkeypatch):
@@ -1436,8 +1436,8 @@ def test_a_run_says_when_it_took_more_than_it_declared_and_an_interrupted_one_st
     case = script(tmp_path, "test_sample.py", "def test_ok(): pass\n")
     monkeypatch.setattr(suite_map, "SUITES", {"amostra": (suite_map.Step("pytest", str(case)),)})
     monkeypatch.setenv(common.PYTHON_ENV, sys.executable)
-    monkeypatch.setattr(run_tests, "tools_identity", lambda *a: {})
-    monkeypatch.setattr(run_tests, "tree_state", lambda: run_tests.TreeState("a", "d", "s"))     # reading the whole repository takes most of the test
+    monkeypatch.setattr(kept_results, "tools_identity", lambda *a: {})
+    monkeypatch.setattr(kept_results, "tree_state", lambda: kept_results.TreeState("a", "d", "s"))     # reading the whole repository takes most of the test
 
     def takes(mib, code):
         def run_process(cmd, cwd, env, ram_mib, peaks):
@@ -1591,12 +1591,12 @@ def test_the_tree_hash_sees_everything_a_test_can_see(tmp_path):
     (dist / "runtime.js").write_text("1", encoding="utf-8")
     git(repo, "add", ".")
     git(repo, "commit", "-m", "x")
-    base = run_tests.tree_state(repo)
-    assert base == run_tests.tree_state(repo)
+    base = kept_results.tree_state(repo)
+    assert base == kept_results.tree_state(repo)
     seen = {base.content}
 
     def changed(what: str) -> None:
-        state = run_tests.tree_state(repo)
+        state = kept_results.tree_state(repo)
         assert state.content not in seen, what
         seen.add(state.content)
 
@@ -1619,28 +1619,28 @@ def test_the_tree_hash_sees_everything_a_test_can_see(tmp_path):
     (repo / "a.py").unlink()
     changed("arquivo apagado")
 
-    before = run_tests.tree_state(repo)
+    before = kept_results.tree_state(repo)
     (dist / "runtime.js").write_text("2", encoding="utf-8")
-    after = run_tests.tree_state(repo)
+    after = kept_results.tree_state(repo)
     assert after.content == before.content and after.dist != before.dist
     (repo / "artifacts").mkdir()
     (repo / "artifacts" / "log.txt").write_text("x", encoding="utf-8")
-    assert run_tests.tree_state(repo) == after              # what the tests only write
+    assert kept_results.tree_state(repo) == after              # what the tests only write
 
     # what the frontend's build writes is not a reason to run anything again; its sources are
     built = repo / "frontend" / "dist"
     built.mkdir(parents=True)
     (built / "index.html").write_text("1", encoding="utf-8")
-    assert run_tests.tree_state(repo) == after
+    assert kept_results.tree_state(repo) == after
     (repo / "frontend" / "app.ts").write_text("1", encoding="utf-8")
     changed("fonte do frontend")
-    after = run_tests.tree_state(repo)
+    after = kept_results.tree_state(repo)
 
     lock = repo / "package-lock.json"                       # edited and put back during a run: same content, other time
     os.utime(lock, ns=(1, 1))
-    back = run_tests.tree_state(repo)
+    back = kept_results.tree_state(repo)
     assert back.content == after.content and back.stamps != after.stamps
-    assert run_tests.tree_state(tmp_path / "nada") is None
+    assert kept_results.tree_state(tmp_path / "nada") is None
 
 
 def test_the_tree_hash_does_not_go_into_another_copy_of_the_repository(tmp_path, monkeypatch):
@@ -1656,28 +1656,28 @@ def test_the_tree_hash_does_not_go_into_another_copy_of_the_repository(tmp_path,
     (copy / ".git").write_text("gitdir: x", encoding="utf-8")
     seen, scandir = [], os.scandir
     monkeypatch.setattr(os, "scandir", lambda path=".": seen.append(Path(path)) or scandir(path))
-    base = run_tests.tree_state(tmp_path)
+    base = kept_results.tree_state(tmp_path)
     assert model in seen and not [path for path in seen if path.is_relative_to(copy) or "node_modules" in path.parts]
 
     (copy / "docs" / "a.md").write_text("outro", encoding="utf-8")
     (copy / "novo.py").write_text("x", encoding="utf-8")
     (tmp_path / "modelos" / "node_modules" / "x.js").write_text("outro", encoding="utf-8")
-    assert run_tests.tree_state(tmp_path) == base
+    assert kept_results.tree_state(tmp_path) == base
     for file in (model / "pesos.bin", tmp_path / ".claude" / "settings.local.json"):         # one that came with a .git is still a model
         file.write_text("outro", encoding="utf-8")
-        after = run_tests.tree_state(tmp_path)
+        after = kept_results.tree_state(tmp_path)
         assert after.content != base.content, file
         base = after
 
 
 def test_nothing_reads_the_folder_the_tree_hash_leaves_out():
     """A test that starts to read frontend/dist has to take it out of WRITTEN_ONLY: its result depends on it."""
-    assert run_tests.WRITTEN_ONLY == ("frontend/dist",)
+    assert kept_results.WRITTEN_ONLY == ("frontend/dist",)
     found = subprocess.run(["git", "-C", str(common.ROOT), "grep", "-l", "-i", "-E", "--untracked", r"""frontend[]/\\"', )(]+dist""",
                             "--", "*.py", "*.cs", "*.ts", "*.tsx", "*.mjs", "*.js", "*.cjs", "*.json", "*.ps1", "*.csproj"],
                            capture_output=True, text=True).stdout.split()
-    assert "scripts/run_tests.py" in found, "a busca não acha nem o que está lá"
-    assert set(found) <= {"scripts/run_tests.py", "scripts/testrunner/outputs.py", "scripts/tests/test_run_tests.py"}, found
+    assert "scripts/testrunner/kept_results.py" in found, "a busca não acha nem o que está lá"
+    assert set(found) <= {"scripts/testrunner/kept_results.py", "scripts/testrunner/outputs.py", "scripts/tests/test_run_tests.py"}, found
     inside = [p for p in (common.ROOT / "frontend" / "tests").rglob("*.ts") if "/dist" in p.read_text(encoding="utf-8")]
     assert not inside, inside
 
@@ -1697,7 +1697,7 @@ def sample(tmp_path, monkeypatch):
     """)
 
     class Sample:
-        state = run_tests.TreeState("a", "d", "s")
+        state = kept_results.TreeState("a", "d", "s")
         fail = tmp_path / "fail"
 
         def runs(self) -> int:
@@ -1706,7 +1706,7 @@ def sample(tmp_path, monkeypatch):
     it = Sample()
     monkeypatch.setattr(suite_map, "SUITES", {"amostra": (suite_map.Step("pytest", str(case)),)})
     monkeypatch.setenv(common.PYTHON_ENV, sys.executable)
-    monkeypatch.setattr(run_tests, "tree_state", lambda: it.state)
+    monkeypatch.setattr(kept_results, "tree_state", lambda: it.state)
     monkeypatch.setattr(common, "tool_answer", lambda *a: "x")
     for switch in [k for k in os.environ if rendering.E2E_SWITCH.fullmatch(k)]:
         monkeypatch.delenv(switch)
@@ -1742,9 +1742,9 @@ def test_anything_the_result_depends_on_makes_it_run_again(sample, monkeypatch):
     own_rules(monkeypatch, ("x", {"amostra": None}))
     monkeypatch.setattr(changes, "named_files", lambda paths: paths)
     ran("--changed", "x")
-    sample.state = run_tests.TreeState("b", "d", "s")
+    sample.state = kept_results.TreeState("b", "d", "s")
     ran("amostra")
-    sample.state = run_tests.TreeState("b", "e", "s")
+    sample.state = kept_results.TreeState("b", "e", "s")
     ran("amostra")
     monkeypatch.setenv("CLIPFORGE_FFMPEG", "outro")
     ran("amostra")
@@ -1752,7 +1752,7 @@ def test_anything_the_result_depends_on_makes_it_run_again(sample, monkeypatch):
     ran("amostra")
     ran("amostra", "--", "--tb=short")                      # an argument that is not only a choice of tests
     ran("amostra", "--", "--tb=short")
-    monkeypatch.setattr(time, "time", lambda now=time.time: now() + run_tests.REUSE_MAX_AGE_S + 60)
+    monkeypatch.setattr(time, "time", lambda now=time.time: now() + kept_results.REUSE_MAX_AGE_S + 60)
     ran("amostra")
 
 
@@ -1771,7 +1771,7 @@ def test_a_tree_that_changed_during_the_run_or_an_interrupted_run_is_not_reused(
 
     def touches(*args, **kwargs):
         code = real(*args, **kwargs)
-        sample.state = run_tests.TreeState("a", "d", "outra hora")     # edited and put back
+        sample.state = kept_results.TreeState("a", "d", "outra hora")     # edited and put back
         return code
 
     monkeypatch.setattr(run_tests, "run_suite", touches)
@@ -1805,7 +1805,7 @@ def test_who_waited_in_the_queue_looks_again_when_its_turn_comes(sample, monkeyp
 
 
 def test_what_renders_with_the_gpu_and_what_is_measured_always_runs(sample, monkeypatch, tmp_path):
-    assert not any(run_tests.Reuse.allowed(suite, []) for suite in suite_map.RENDER_SUITES)
+    assert not any(kept_results.Reuse.allowed(suite, []) for suite in suite_map.RENDER_SUITES)
     assert run_tests.main(["amostra"]) == 0
     assert run_tests.main(["amostra", "--measure", "--report", str(tmp_path / "m")]) == 0 and sample.runs() == 2
     monkeypatch.setenv("CLIPFORGE_SCENE3D_E2E", "1")
@@ -1814,9 +1814,9 @@ def test_what_renders_with_the_gpu_and_what_is_measured_always_runs(sample, monk
 
 def test_only_arguments_that_choose_tests_of_the_tree_allow_reuse(tmp_path):
     for fine in ([], ["a.py::test_x", "-k", "--lf", "-q"], ["--filter", "A|B"], ["--test-name-pattern=a"]):
-        assert run_tests.reusable_args(fine), fine
+        assert kept_results.reusable_args(fine), fine
     for unsafe in (["--lf"], ["-s"], ["--junitxml=x.xml"], [str(tmp_path / "fora.py")], ["../fora.py"], ["-p", "x"]):
-        assert not run_tests.reusable_args(unsafe), unsafe
+        assert not kept_results.reusable_args(unsafe), unsafe
 
 
 # --- the library reads the catalogues of the other modules ------------------------------------------

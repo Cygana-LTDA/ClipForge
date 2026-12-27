@@ -15,7 +15,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import deliveries  # noqa: E402
 import run_tests  # noqa: E402
-from testrunner import common, lanes  # noqa: E402
+from testrunner import common, kept_results, lanes  # noqa: E402
 import run_log  # noqa: E402
 import suite_map  # noqa: E402
 from test_run_tests import own_rules  # noqa: E402,F401
@@ -84,9 +84,9 @@ def desk(tmp_path, monkeypatch):
     monkeypatch.setattr(common, "ROOT", mine)
     monkeypatch.setattr(suite_map, "SUITES", {"amostra": (suite_map.Step("npm", "test"),)})
     own_rules(monkeypatch, (r".*\.txt$", {"amostra": None}))
-    monkeypatch.setattr(run_tests, "tools_identity", lambda *_: {})
+    monkeypatch.setattr(kept_results, "tools_identity", lambda *_: {})
     # as run_tests.tree_state sees this folder, without its dozen Git processes
-    monkeypatch.setattr(run_tests, "tree_state", lambda: run_tests.TreeState(
+    monkeypatch.setattr(kept_results, "tree_state", lambda: kept_results.TreeState(
         repr([(p.name, p.read_text()) for p in sorted(mine.glob("*.txt"))]), "", ""))
     # the suite: it fails when the numbers of the copy add up to 10
     monkeypatch.setattr(run_tests, "run_suite", lambda *_, **__: print("rodou") or int(

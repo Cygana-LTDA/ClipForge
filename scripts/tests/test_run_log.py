@@ -13,7 +13,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import run_tests  # noqa: E402
-from testrunner import common  # noqa: E402
+from testrunner import common, kept_results  # noqa: E402
 import changed_tests  # noqa: E402
 import run_log  # noqa: E402
 import suite_map  # noqa: E402
@@ -27,8 +27,8 @@ def ask(tmp_path, monkeypatch):
     """ask(code of a test file, *options) -> the line of that run, as read back."""
     own_root(tmp_path)
     monkeypatch.setenv(common.PYTHON_ENV, sys.executable)
-    monkeypatch.setattr(run_tests, "tools_identity", lambda *_: {})
-    monkeypatch.setattr(run_tests, "tree_state", lambda: ask.state)
+    monkeypatch.setattr(kept_results, "tools_identity", lambda *_: {})
+    monkeypatch.setattr(kept_results, "tree_state", lambda: ask.state)
     monkeypatch.setattr(run_log, "where", lambda *_: {"folder": "x"})
 
     def ask(code: str, *options: str) -> dict:
@@ -37,7 +37,7 @@ def ask(tmp_path, monkeypatch):
         ask.code = run_tests.main(["amostra", *options])
         ask.line = run_log.read(common.lock_dir())[-1]
         return (ask.line.get("why") or {}).get("amostra")
-    ask.state = run_tests.TreeState("a", "d", "s")
+    ask.state = kept_results.TreeState("a", "d", "s")
     return ask
 
 
