@@ -31,6 +31,8 @@ O que falta: `docs/planos/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3
    trabalho real da API, que pode subir a RAM: `scheduler.py --measure`. (SKI, «A conferir»)
 16. **Um endereço do catálogo.** A URL do `.bin` do `painted_wooden_cabinet` segue o padrão da Poly Haven, mas não foi baixada
     por ela. Conferir no próximo download autorizado. (C3D S30)
+245. **Criar sala com um objeto de destaque que não existe** (`--hero`) para com um erro interno, em vez de dizer quais objetos existem. É
+    antigo. (`scene3d/author/__init__.py`)
 
 ### Decisões do usuário
 
