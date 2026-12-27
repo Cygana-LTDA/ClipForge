@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import './AssetLibrary.css'
 import { facetChoices, facetLabel, facets, facetValue, noFilters, visibleItems } from './assetFilters'
 import type { Facet, LibraryAnswer, LibraryItem, LibrarySearch } from './assetFilters'
-import { API, request } from './shared/projectMedia'
+import { API, request } from '../shared/projectMedia'
 
 const facetNames: Record<Facet, string> = { kind: 'Tipo', style: 'Estilo', owner: 'Dono', license: 'Licença' }
 const page = 60             // hundreds of pictures at once would make a phone wait for what nobody scrolled to

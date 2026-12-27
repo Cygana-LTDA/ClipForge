@@ -14,7 +14,7 @@ const Opportunities = lazy(() => import('./OpportunityStudio'))
 const Planning = lazy(() => import('./VideoPlanningStudio'))
 const Motion = lazy(() => import('./motion/MotionStudio'))
 const Animation = lazy(() => import('./animation/AnimationStudio'))
-const AssetLibrary = lazy(() => import('./AssetLibrary'))
+const AssetLibrary = lazy(() => import('./library/AssetLibrary'))
 
 const labels: Record<WorkspaceSection, string> = {
   projects: 'Projetos',
