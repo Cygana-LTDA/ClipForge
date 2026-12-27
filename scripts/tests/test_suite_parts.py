@@ -16,7 +16,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import builds, commands, common, execution, process_tree  # noqa: E402
+from testrunner import builds, commands, common, execution, process_tree, timing  # noqa: E402
 import scheduler  # noqa: E402
 import suite_map  # noqa: E402
 import suite_parts  # noqa: E402
@@ -131,7 +131,7 @@ def test_the_parts_are_the_suite_or_the_run_fails(suite, tmp_path, monkeypatch, 
     assert suite() == 0
     out = capfd.readouterr().out
     assert "os 3 testes da lista rodaram uma vez cada, em 3 partes" in out
-    assert set(run_tests.part_seconds("amostra", False)) == {f"testes/test_{x}.py" for x in "abc"}      # the next balance
+    assert set(timing.part_seconds("amostra", False)) == {f"testes/test_{x}.py" for x in "abc"}      # the next balance
     # a file that no part received
     with monkeypatch.context() as m:
         m.setattr(suite_parts, "test_files", lambda *a: ["testes/test_a.py", "testes/test_b.py"])

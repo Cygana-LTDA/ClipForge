@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import builds, changes, commands, common, execution, rendering  # noqa: E402
+from testrunner import builds, changes, commands, common, execution, rendering, timing  # noqa: E402
 import job_memory  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import scheduler  # noqa: E402
@@ -235,7 +235,7 @@ def no_switch(monkeypatch):
 
 
 def lane(plan: dict, quick: bool = False, root: Path = common.ROOT) -> tuple[str, bool]:
-    return run_tests.lane_of(plan, run_tests.expected_seconds(plan, quick, root), root)
+    return run_tests.lane_of(plan, timing.expected_seconds(plan, quick, root), root)
 
 
 def test_what_was_asked_for_chooses_the_lane(no_switch):
@@ -264,14 +264,14 @@ def test_the_lane_follows_what_the_same_request_took_before(no_switch):
     run_tests.keep_seconds("scene3d", ask["scene3d"], False, 400, 0)
     assert lane(ask) == (common.GENERAL, False)
     run_tests.keep_seconds("scene3d", ask["scene3d"], False, 3, 1)      # stopped at the first line: says nothing
-    assert run_tests.known_seconds("scene3d", ask["scene3d"], False) == 400
+    assert timing.known_seconds("scene3d", ask["scene3d"], False) == 400
     run_tests.keep_seconds("scene3d", ask["scene3d"], False, 50, 0)
     assert lane(ask) == (common.QUICK, False)
     assert lane({"scene3d": ["test_plan.py", "-q"]}) == (common.QUICK, True)
 
 
 def test_only_a_small_focused_run_that_renders_nothing_is_light(no_switch, monkeypatch, tmp_path):
-    seconds, keep = run_tests.expected_seconds, run_tests.keep_seconds
+    seconds, keep = timing.expected_seconds, run_tests.keep_seconds
     light = lambda plan: run_tests.light_ram_mib(plan, seconds(plan, False))
     file = {"scripts": ["test_run_tests.py"]}
     assert 0 < light(file) <= run_tests.LIGHT_RAM_MIB
@@ -350,13 +350,13 @@ def test_a_light_run_goes_beside_a_whole_suite_with_every_slot_taken(tmp_path, m
 
 LANE_RUN = """
     import sys; sys.path.insert(0, sys.argv[1]); import run_tests as r
-    from testrunner import common
+    from testrunner import common, timing
     from functools import partial
     r.WAITS_S = 0.3
     r.test_turn, r.scheduler.machine_turn = partial(r.test_turn, poll=0.1), partial(r.scheduler.machine_turn, poll=0.1)
     r.suite_map.SUITES = {sys.argv[4]: (r.suite_map.Step("pytest", sys.argv[2]),)}
     r.lane_of = lambda *a: (common.QUICK, True)
-    r.expected_seconds = lambda *a: 5.0
+    timing.expected_seconds = lambda *a: 5.0
     r.light_ram_mib = lambda *a: None
     r.machine_need = lambda *a: {"need": r.scheduler.Need(1, False, float(sys.argv[3]), 0.0, 5.0)}
     sys.exit(r.main([sys.argv[4], "--no-reuse"]))
@@ -1119,10 +1119,10 @@ def test_the_browser_that_compares_its_own_frames_takes_the_card_and_one_slot():
 
 def test_the_class_of_a_run_in_the_machine_queue(monkeypatch):
     focused = {"scripts": ["test_x.py"]}
-    monkeypatch.setattr(run_tests, "only_a_guess", lambda plan, quick: True)
+    monkeypatch.setattr(timing, "only_a_guess", lambda plan, quick: True)
     assert run_tests.job_class(focused, 30.0, False, False) is None                 # nobody knows that it is short
     assert run_tests.job_class(focused, 30.0, False, True) == 4
-    monkeypatch.setattr(run_tests, "only_a_guess", lambda plan, quick: False)
+    monkeypatch.setattr(timing, "only_a_guess", lambda plan, quick: False)
     assert run_tests.job_class(focused, 30.0, False, False) == 1
     assert run_tests.job_class(focused, 300.0, False, False) is None
     assert run_tests.job_class({"scripts": []}, 30.0, False, False) is None
@@ -1232,7 +1232,7 @@ def test_focused_suites_together_declare_the_largest_of_what_each_would_alone(no
 
 def test_a_record_without_the_memory_in_use_does_not_count_what_was_committed(monkeypatch):
     monkeypatch.setattr(builds, "compiles", lambda suite, lane: False)
-    old = run_tests.times_path("worker", ["test_velho.py"], False)
+    old = timing.times_path("worker", ["test_velho.py"], False)
     old.parent.mkdir(parents=True, exist_ok=True)
     old.write_text(json.dumps({"seconds": 9, "args": ["test_velho.py"], "commitMiB": 2718}), encoding="utf-8")
     assert run_tests.focused_ram_mib("worker", ["test_velho.py"], common.QUICK) is None
@@ -1328,12 +1328,12 @@ def test_the_golden_frames_run_several_suites_at_a_time_and_a_focused_run_does_n
 
 
 def test_golden_sets_are_expected_to_take_what_each_one_took():
-    expected = lambda *args: run_tests.expected_seconds({"animation-golden": list(args)}, False)
+    expected = lambda *args: timing.expected_seconds({"animation-golden": list(args)}, False)
     run_tests.keep_seconds("animation-golden", ["--suite", "story"], False, 15, 0)
-    assert expected("--suite", "nova") == run_tests.GOLDEN_SET_S
-    assert expected("--suite", "story,nova,story", "--update") == 15 + run_tests.GOLDEN_SET_S
+    assert expected("--suite", "nova") == timing.GOLDEN_SET_S
+    assert expected("--suite", "story,nova,story", "--update") == 15 + timing.GOLDEN_SET_S
     assert expected("--suite", "story,nova", "--jobs", "2") == 15               # never less than the longest one
-    assert expected("--suite", "nova", "--frames", ",".join("1" * 100)) == 100 * run_tests.GOLDEN_FRAME_S
+    assert expected("--suite", "nova", "--frames", ",".join("1" * 100)) == 100 * timing.GOLDEN_FRAME_S
     assert expected("--jobs", "2") == expected() == suite_map.SUITE_SECONDS["animation-golden"][1]
 
 
@@ -1400,7 +1400,7 @@ def test_one_part_does_not_teach_the_size_of_three(three_parts, monkeypatch):
     keep(4000, 2)
     assert three_parts(2) == 3000                                               # 1.5 times the row of two parts
     monkeypatch.setenv("CLIPFORGE_ANIMATION_E2E", "1")                          # the same words, other tests
-    assert three_parts(2) == 2000 and run_tests.known_seconds("scripts", [], False) == 30
+    assert three_parts(2) == 2000 and timing.known_seconds("scripts", [], False) == 30
 
 
 def test_a_run_that_changed_its_slots_only_teaches_that_more_is_needed(three_parts):
@@ -1433,7 +1433,7 @@ def test_the_largest_of_the_last_five_and_a_failure_never_lowers_it(three_parts)
 
 def test_an_older_runner_beside_this_one_changes_nothing_that_was_learnt(three_parts):
     ask = ["test_a.py"]
-    record = lambda **fields: (path := run_tests.times_path("scripts", ask, False)).parent.mkdir(parents=True, exist_ok=True) or \
+    record = lambda **fields: (path := timing.times_path("scripts", ask, False)).parent.mkdir(parents=True, exist_ok=True) or \
         path.write_text(json.dumps({"seconds": 9, "args": ask, **fields}), encoding="utf-8")
     record(ramMiB=300, code=0)
     assert run_tests.request_peaks("scripts", ask, False) == [300]              # until there is one of this runner
@@ -1442,7 +1442,7 @@ def test_an_older_runner_beside_this_one_changes_nothing_that_was_learnt(three_p
     record(ramMiB=50, code=0)
     assert run_tests.request_peaks("scripts", ask, False) == [400]
     # a suite in parts: the record does not say of how many it is
-    run_tests.times_path("scripts", [], True).write_text(json.dumps({"seconds": 9, "args": [], "ramMiB": 70, "code": 0}), encoding="utf-8")
+    timing.times_path("scripts", [], True).write_text(json.dumps({"seconds": 9, "args": [], "ramMiB": 70, "code": 0}), encoding="utf-8")
     assert run_tests.request_peaks("scripts", [], True, 3) == []
 
 
@@ -1856,14 +1856,14 @@ def timed(group: str, **tests: float) -> list:
 
 
 def foresee(suite: str, *args: str) -> tuple[float, bool]:
-    seconds, guess = run_tests.foresee(suite, list(args), False)
-    return seconds - (run_tests.START_S[suite_map.SUITES[suite][-1 if suite != "animation" else 1].kind]), guess
+    seconds, guess = timing.foresee(suite, list(args), False)
+    return seconds - (timing.START_S[suite_map.SUITES[suite][-1 if suite != "animation" else 1].kind]), guess
 
 
 def test_a_dotnet_filter_is_expected_to_take_the_tests_it_chooses(monkeypatch):
     """404 s of `Sequence|Editing|Montage` went in as 30 (24/12/2026)."""
     monkeypatch.setattr(builds, "compiles", lambda *a: False)
-    run_tests.keep_test_seconds("api", [*timed("N.SequenceMontageTests", Um=300, Dois_render=60), *timed("N.EditingTests", Tres=40), *timed("N.Outra", Quatro=9)], True)
+    timing.keep_test_seconds("api", [*timed("N.SequenceMontageTests", Um=300, Dois_render=60), *timed("N.EditingTests", Tres=40), *timed("N.Outra", Quatro=9)], True)
     ask = lambda expression: foresee("api", "--filter", expression)
     assert ask("FullyQualifiedName~Sequence|FullyQualifiedName~Editing") == (360, False)    # two classes at a time, never less than one
     assert ask("FullyQualifiedName~Sequence&Category!=Render") == (300, False)
@@ -1875,42 +1875,42 @@ def test_a_dotnet_filter_is_expected_to_take_the_tests_it_chooses(monkeypatch):
 
 def test_a_class_counts_by_the_last_run_in_parts_until_its_tests_are_timed(monkeypatch):
     monkeypatch.setattr(builds, "compiles", lambda *a: False)
-    monkeypatch.setattr(run_tests, "part_seconds", lambda suite, quick: {"N.EditingTests": 70.0, "N.Outra": 50.0})
-    run_tests.keep_test_seconds("api", timed("N.Outra", Quatro=9), False)
+    monkeypatch.setattr(timing, "part_seconds", lambda suite, quick: {"N.EditingTests": 70.0, "N.Outra": 50.0})
+    timing.keep_test_seconds("api", timed("N.Outra", Quatro=9), False)
     assert foresee("api", "--filter", "FullyQualifiedName~Editing") == (70, False)
     assert foresee("api", "--filter", "FullyQualifiedName~Outra") == (9, False)
 
 
 def test_a_file_of_pytest_or_of_node_is_expected_to_take_its_tests():
     file = "scripts/tests/test_run_tests.py"
-    run_tests.keep_test_seconds("scripts", [*timed(file, test_a=20, test_b=5, test_c_render=70), *timed("scripts/tests/test_deliveries.py", test_a=3)], True)
+    timing.keep_test_seconds("scripts", [*timed(file, test_a=20, test_b=5, test_c_render=70), *timed("scripts/tests/test_deliveries.py", test_a=3)], True)
     assert foresee("scripts", "test_run_tests.py") == (95, False)
     assert foresee("scripts", f"{file}::test_a") == (20, False)
     assert foresee("scripts", "test_run_tests.py", "-k", "test_a or test_c", "-m", "not render") == (20, False)
     assert foresee("scripts", "-k", "not test_c") == (28, False)
     assert foresee("scripts", "test_run_tests.py", "test_commit_paths.py")[1]
     node = sorted((common.ROOT / "animation" / "tests").glob("*.test.ts"))[0].relative_to(common.ROOT).as_posix()
-    run_tests.keep_test_seconds("animation", [*timed(node, um=2), *timed(node, **{"grupo > dois": 4})], True)
+    timing.keep_test_seconds("animation", [*timed(node, um=2), *timed(node, **{"grupo > dois": 4})], True)
     assert foresee("animation", node) == (6, False) and foresee("animation", node, "--test-name-pattern=^grupo dois$") == (4, False)
 
 
 def test_what_nobody_timed_is_a_guess_as_long_as_the_long_runs_of_its_suite():
-    assert run_tests.foresee("scripts", ["test_run_tests.py"], False) == (run_tests.UNKNOWN_FOCUS_S, True)
+    assert timing.foresee("scripts", ["test_run_tests.py"], False) == (timing.UNKNOWN_FOCUS_S, True)
     for index, seconds in enumerate((5, 10, 50, 70)):
         run_tests.keep_seconds("scripts", [f"test_{index}.py"], False, seconds, 0)
-    assert run_tests.foresee("scripts", ["test_run_tests.py"], False) == (70, True)
-    assert run_tests.foresee("scripts", ["test_1.py"], False) == (10, False)        # this same request, the last time
-    assert not run_tests.only_a_guess({"scripts": []}, False) and run_tests.only_a_guess({"scripts": [], "core": ["x"]}, False)
+    assert timing.foresee("scripts", ["test_run_tests.py"], False) == (70, True)
+    assert timing.foresee("scripts", ["test_1.py"], False) == (10, False)        # this same request, the last time
+    assert not timing.only_a_guess({"scripts": []}, False) and timing.only_a_guess({"scripts": [], "core": ["x"]}, False)
 
 
 def test_the_time_of_each_test_is_kept_from_the_ones_that_passed():
-    run_tests.keep_test_seconds("scripts", timed("a.py", test_a=1, test_b=2), True)
+    timing.keep_test_seconds("scripts", timed("a.py", test_a=1, test_b=2), True)
     failed, skipped = timed("a.py", test_a=9, test_b=9)
     failed.failed, skipped.skipped = True, True
-    run_tests.keep_test_seconds("scripts", [failed, skipped, *timed("b.py", test_c=3)], False)
-    assert {test: took[0] for test, took in run_tests.known_tests("scripts").items()} == {"a.py::test_a": 1, "a.py::test_b": 2, "b.py::test_c": 3}
-    run_tests.keep_test_seconds("scripts", timed("b.py", test_c=4), True)           # the whole suite: the others are gone
-    assert list(run_tests.known_tests("scripts")) == ["b.py::test_c"]
+    timing.keep_test_seconds("scripts", [failed, skipped, *timed("b.py", test_c=3)], False)
+    assert {test: took[0] for test, took in timing.known_tests("scripts").items()} == {"a.py::test_a": 1, "a.py::test_b": 2, "b.py::test_c": 3}
+    timing.keep_test_seconds("scripts", timed("b.py", test_c=4), True)           # the whole suite: the others are gone
+    assert list(timing.known_tests("scripts")) == ["b.py::test_c"]
 
 
 # --- what does not compile is said before the queue ---------------------------------------------
