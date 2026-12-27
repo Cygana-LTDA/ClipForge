@@ -304,9 +304,23 @@ public sealed partial class SequenceReviewTests
         Assert.Contains("1,0 GB livres", refused.Message);
         Assert.Contains("Libere pelo menos 0,1 GB", refused.Message);
         Assert.Equal(0, person.Runs);
-        free = 2_000_000_000;
+        // Counted at 60 frames a second, this recording of 30 would still not fit.
+        free = 1_010_000_000;
+        Assert.Throws<SequenceDiskException>(() => SequencePiecesDisk.RequirePerson((90, 160), 1, null, free));
         await RunAsync(reviews, factory, project, revision, ask with { RequestId = Guid.NewGuid() });
         Assert.Equal(1, person.Runs);
+    }
+
+    /// <summary>Two blocks of 1280 × 720: 10 s with nothing compressed, and the two kept. A file that does not say its frames is counted at 60.</summary>
+    [Theory]
+    [InlineData(30d, 1_285_480_000L)]
+    [InlineData(null, 1_570_960_000L)]
+    [InlineData(60d, 1_570_960_000L)]
+    [InlineData(120d, 2_141_920_000L)]
+    public void TheRoomOfTheCutOutFollowsTheFramesOfTheRecording(double? rate, long needed)
+    {
+        SequencePiecesDisk.RequirePerson((1280, 720), 2, rate, needed);
+        Assert.Throws<SequenceDiskException>(() => SequencePiecesDisk.RequirePerson((1280, 720), 2, rate, needed - 1));
     }
 
     [Fact]

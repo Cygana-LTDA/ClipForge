@@ -107,13 +107,13 @@ internal static class SequencePiecesDisk
     /// <summary>A mask that is kept, for a frame: one gigabyte holds some twenty minutes at 60 frames a second.</summary>
     private const long MaskBytes = 15_000;
 
-    /// <summary>The cut-out of the person writes the masks of a block with nothing compressed, and then keeps the block small. A recording of 60 frames a second is counted,
-    /// because the sequence does not know how many this one has.</summary>
+    /// <summary>The cut-out of the person writes the masks of a block with nothing compressed, and then keeps the block small.</summary>
     /// <param name="blocks">The ones still to be made.</param>
+    /// <param name="rate">Frames a second of the recording. Null counts 60, for a file that does not say.</param>
     /// <exception cref="SequenceDiskException">They do not fit.</exception>
-    internal static void RequirePerson((int Width, int Height) mask, int blocks, long free)
+    internal static void RequirePerson((int Width, int Height) mask, int blocks, double? rate, long free)
     {
-        const long frames = 60 * PersonCut.BlockSeconds;
+        var frames = (long)Math.Ceiling((rate ?? 60) * PersonCut.BlockSeconds);
         var needed = frames * mask.Width * mask.Height + blocks * frames * MaskBytes + Reserve;
         if (free < needed)
             throw new SequenceDiskException($"Não há espaço em disco para recortar a pessoa deste trecho: o recorte pode usar até {Gigabytes(needed)} e há {Gigabytes(free)} livres. " +
