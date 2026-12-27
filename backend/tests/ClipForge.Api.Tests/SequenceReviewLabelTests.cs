@@ -1,4 +1,3 @@
-using System.Text;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
 using ClipForge.Api.Services.Editing.Color;
@@ -11,7 +10,10 @@ namespace ClipForge.Api.Tests;
 /// The label that says whether a kept result still serves, in every mode and with every thing that can enter it, as it was on 26/12/2026.
 /// A line that changes makes the user wait again for what was ready.
 /// </summary>
-/// <remarks>Never record again to make a change pass. A new mode, or a recipe whose number went up on purpose, changes only its own lines.</remarks>
+/// <remarks>The recipes are written once, at the top of the file, and the lines cite them: a number that goes up on purpose changes one line, and a
+/// new mode only adds its own. What is compared is the whole label, with every citation written out. Never record again to make a change pass.
+/// After one made on purpose, record with <see cref="SequenceRecord.RecordVariable"/> pointing at an empty folder, copy the file, and see in the
+/// diff that nothing else moved.</remarks>
 public sealed class SequenceReviewLabelTests
 {
     private const string RecordFile = "etiquetas.txt";
@@ -19,12 +21,44 @@ public sealed class SequenceReviewLabelTests
     [Fact]
     public void EveryModeKeepsTheLabelOfWhatWasAlreadyMade()
     {
-        var recorded = File.ReadAllText(Path.Combine(SequenceRecord.Folder, RecordFile)).ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
         var now = Lines().ToArray();
+        var recipes = Recipes();
+        SequenceRecord.Keep(RecordFile, string.Join('\n', [.. recipes.Select(recipe => $"{recipe.Name} = {recipe.Text}"), "", .. now.Select(line => Cite(line, recipes))]) + "\n");
+        SequenceRecord.FailAfterRecording();
+
+        var parts = SequenceRecord.Recorded(RecordFile).ReplaceLineEndings("\n").Split("\n\n", 2);
+        var written = parts[0].Split('\n').Select(line => line.Split(" = ", 2)).Select(pair => (Name: pair[0], Text: pair[1])).ToArray();
+        var recorded = parts[1].Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => written.Aggregate(line, (text, recipe) => text.Replace($"<{recipe.Name}>", recipe.Text, StringComparison.Ordinal))).ToArray();
+        var moved = written.Except(recipes).Select(recipe => $"  a receita «{recipe.Name}» era {recipe.Text}");
         var changed = now.Except(recorded).Select(line => $"  agora:    {line}").Concat(recorded.Except(now).Select(line => $"  registro: {line}")).ToArray();
-        Assert.True(changed.Length == 0, $"A etiqueta mudou em {changed.Length} linhas, e o que já estava pronto seria refeito:\n{string.Join('\n', changed.Take(12))}");
+        Assert.True(changed.Length == 0, $"A etiqueta mudou em {Math.Max(now.Except(recorded).Count(), recorded.Except(now).Count())} linhas, e o que já estava pronto seria refeito:\n{string.Join('\n', moved.Concat(changed.Take(12)))}");
         Assert.Equal(recorded, now);
     }
+
+    /// <summary>What a label is made of. Only the file is written with these names; a recipe that is missing here stays written out in its lines.</summary>
+    private static (string Name, string Text)[] Recipes()
+    {
+        const string all = SequenceReviewRenderer.Recipe;
+        return
+        [
+            ("sequência", all), ("sequência deitada", all.Replace("1080x1920", "1920x1080")),
+            ("percepção", Own(SequenceReviewRenderer.PerceptionRecipe)), ("ruído", Own(SequenceReviewRenderer.AudioRecoveryRecipe)),
+            ("leitura do texto", Own(SequenceReviewRenderer.TextLegibilityRecipe)), ("reenquadramento", Own(SequenceReviewRenderer.ReframingRecipe)),
+            ("volume final", Own(SequenceReviewRenderer.AudioLevelRecipe)), ("pausas", Own(SequencePause.Recipe)),
+            ("comparação da voz", Own(SequenceReviewRenderer.VoiceComparisonRecipe)), ("fonte da cor", SequenceColorPreview.SourceRecipe),
+            ("máscara que segue", SequenceMaskReview.FollowRecipe), ("recorte da pessoa", SequenceMaskReview.PersonReportRecipe[..^PersonCut.Recipe.Length]),
+            ("voz", SequenceReviewRenderer.VoiceRecipe), ("voz limpa", SequenceReviewRenderer.VoiceCleanerRecipe), ("música", SequenceReviewRenderer.MusicRecipe),
+            ("faixa cheia", SequenceReviewRenderer.FullRangeRecipe), ("cor", SequenceGrades.Recipe), ("Log", SequenceGrades.LogRecipe), ("máscara", SequenceMasks.Recipe),
+            ("pessoa", PersonCut.Recipe), ("película", SequenceEffects.Recipe), ("pedaços", SequenceReviewRenderer.PiecesRecipe),
+            ("contraste da legenda", SequenceCaptionContrast.Recipe), ("rede do limpador", VoiceCleaner.Sha256), ("rede da pessoa", PersonCut.WeightsSha256),
+        ];
+
+        static string Own(string recipe) => recipe[all.Length..];
+    }
+
+    private static string Cite(string line, IEnumerable<(string Name, string Text)> recipes) =>
+        recipes.OrderByDescending(recipe => recipe.Text.Length).Aggregate(line, (text, recipe) => text.Replace(recipe.Text, $"<{recipe.Name}>", StringComparison.Ordinal));
 
     [Fact]
     public void AModeIsAcceptedOnlyWithItsRow()
@@ -33,6 +67,10 @@ public sealed class SequenceReviewLabelTests
         Assert.Equal(["frame", "segment", "board", "audio", "comparison", "qc", "export", "perception", "audio-recovery", "text-legibility", "reframing",
             "audio-level", "pause-cut", "voice-comparison", "color-source", "mask-follow", "person-mask"], SequenceReviewRequest.Modes);
         Assert.Throws<ArgumentException>(() => SequenceReviewUses.Of("novo"));
+        // The queue reads jobs that another version may have kept.
+        Assert.Null(SequenceReviewUses.Find("novo"));
+        Assert.Equal(["audio", "audio-recovery", "audio-level", "pause-cut", "voice-comparison"], SequenceReviewUses.All.Where(uses => uses.SoundOnly).Select(uses => uses.Mode));
+        Assert.Equal(["frame", "segment", "board", "comparison", "qc", "export", "color-source", "person-mask"], SequenceReviewUses.All.Where(uses => uses.Weighed).Select(uses => uses.Mode));
     }
 
     private static IEnumerable<string> Lines()
@@ -56,8 +94,7 @@ public sealed class SequenceReviewLabelTests
         if (uses.Picture) plan = prepare(plan);
         var found = SequenceReviewService.Found.In(uses, spec, plan, other is null ? null : plan with { Document = other }, SequenceReviewRenderer.InPieces(document, spec, 60));
         var tools = SequenceReviewService.Tools(uses, found, "ffmpeg", uses.Detector ? "detector" : null);
-        return $"{name} | {mode} | {SequenceReviewService.Recipe(uses, document, found)} | " +
-            new StringBuilder(tools).Replace(VoiceCleaner.Sha256, "<limpador de voz>").Replace(PersonCut.WeightsSha256, "<rede da pessoa>").Replace("\n", " + ");
+        return $"{name} | {mode} | {SequenceReviewService.Recipe(uses, document, found)} | {tools.Replace("\n", " + ")}";
     }
 }
 

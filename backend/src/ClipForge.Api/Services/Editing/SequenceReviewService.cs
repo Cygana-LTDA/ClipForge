@@ -137,15 +137,14 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 "O MP4 de exportação está ausente ou alterado.", ct);
             // The confirmed export already binds all render dependencies. Measurement must
             // follow those bytes even when the original media is no longer online.
-            var scored = document.Assembly?.Music is not null;
-            var heard = new Found(Music: scored);
+            var heard = Found.In(uses, spec, new SequenceRenderPlan(document, new Dictionary<Guid, EditDocument>()), null, pieces: false);
             var audioInputs = export.Inputs with { Recipe = Recipe(uses, document, heard),
                 ReferenceSha256 = export.Signature, ReferenceArtifactSha256 = export.Artifact.Sha256,
                 ToolsSha256 = Hash(Tools(uses, heard, await renderer.ToolIdentityAsync(ct), null)) };
             await PublishAsync(audioInputs, async (signature, publish) =>
             {
                 var report = await renderer.ReviewAudioLevelAsync(spec, document, work.RevisionId,
-                    signature, export, exportPath, scratch, publish, Progress, ct, scored);
+                    signature, export, exportPath, scratch, publish, Progress, ct, heard.Music);
                 movie.Position = 0;
                 if (await HashAsync(movie, ct) != export.Artifact.Sha256)
                     throw new SequenceMediaException("O MP4 de exportação foi alterado durante a leitura.");
