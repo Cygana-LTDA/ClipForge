@@ -64,7 +64,7 @@ def limit_new_tests(name: str, step: Step, args: list[str], timed: list[time_lim
     may be full. Only the time of a test that passed counts: one that fails or skips itself in the second measurement
     fails the run (1), as an error and not as slowness. `mine(test)`: whether this run answers for it (answers_for); for a
     test of somebody else it only warns, and measures nothing again."""
-    peaks.new_tests_s += time_limit.new_seconds(timed, touched) if touched else 0.0
+    peaks.new_tests_s += time_limit.new_seconds(timed, touched, root) if touched else 0.0
     kind_of = {"dotnet": lambda test: time_limit.dotnet_kind(test, root), "node": lambda test: time_limit.node_kind(test, root)}.get(step.kind)
     if name in suite_map.RENDER_SUITES:
         kind_of = lambda test: time_limit.RENDER

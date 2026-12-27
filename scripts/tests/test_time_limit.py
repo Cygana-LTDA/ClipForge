@@ -73,6 +73,18 @@ def test_a_test_that_moved_is_the_same_and_one_with_another_name_needs_the_line(
     assert rules("t/test_a.py", "test_outro_nome", 9, renamed={"t/test_a.py::test_outro_nome": "t/test_a.py::test_nunca_houve"})
 
 
+def test_the_budget_of_a_phase_does_not_count_a_test_that_only_moved(rules, tmp_path):
+    """The tests of the runner went to files of their own, and 39 s of old ones were announced as new (27/12/2026)."""
+    rules("t/test_a.py", "test_velho", 0)                                   # no exception and no other name
+    (tmp_path / "t").mkdir()
+    old = script(tmp_path / "t", "test_a.py", "def test_mudou(): pass")
+    ran = [Timed("t/test_b.py", "test_mudou", {"": 9}), Timed("t/test_b.py", "test_novo", {"": 2}), Timed("t/test_c.py", "test_alheio", {"": 5})]
+    budget = lambda: time_limit.new_seconds(ran, ["t/test_b.py"], tmp_path)
+    assert budget() == 11                                                   # a copy: the old one is still there
+    old.write_text("", encoding="utf-8")
+    assert budget() == 2
+
+
 def test_an_exception_needs_its_limit_and_its_reason(rules):
     item = {"test": "t/test_a.py::test_novo", "limitS": 5, "reason": "só o arquivo inteiro mostra o corte"}
     ask = lambda seconds, **change: rules("t/test_a.py", "test_novo", seconds, written=[{**item, **change}])
