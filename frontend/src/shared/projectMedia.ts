@@ -1,4 +1,4 @@
-import type { ClipAppearance } from '../clipAppearance'
+import type { ClipAppearance } from '../clip/clipAppearance'
 
 export const API = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 

@@ -1,14 +1,14 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import AutomationPanel from './AutomationPanel'
-import CandidateReviewPanel from './CandidateReviewPanel'
-import { chosenAppearance, classicAppearance } from './clipAppearance'
-import ClipAppearanceFields from './ClipAppearanceFields'
-import ClipEditor from './ClipEditor'
-import EditingSequence from './sequence/EditingSequence'
-import JobWaitReason from './shared/JobWaitReason'
-import { API, formatTime, request } from './shared/projectMedia'
-import type { CaptionStyle, CaptionStyleOptions, Job, Project } from './shared/projectMedia'
+import AutomationPanel from '../clip/AutomationPanel'
+import CandidateReviewPanel from '../clip/CandidateReviewPanel'
+import { chosenAppearance, classicAppearance } from '../clip/clipAppearance'
+import ClipAppearanceFields from '../clip/ClipAppearanceFields'
+import ClipEditor from '../clip/ClipEditor'
+import EditingSequence from '../sequence/EditingSequence'
+import JobWaitReason from '../shared/JobWaitReason'
+import { API, formatTime, request } from '../shared/projectMedia'
+import type { CaptionStyle, CaptionStyleOptions, Job, Project } from '../shared/projectMedia'
 
 type Transcript = { language: string; wordTimestamps?: boolean; segments: { start: number; end: number; text: string }[] }
 

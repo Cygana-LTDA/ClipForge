@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { chosenAppearance, classicAppearance, clipPicture } from '../src/clipAppearance.ts'
-import { savedCommands } from '../src/clipEdits.ts'
-import type { EditDocument } from '../src/clipEdits.ts'
+import { chosenAppearance, classicAppearance, clipPicture } from '../src/clip/clipAppearance.ts'
+import { savedCommands } from '../src/clip/clipEdits.ts'
+import type { EditDocument } from '../src/clip/clipEdits.ts'
 
 const whole = { scale: 1, positionX: 0, positionY: 0, cropX: 0, cropY: 0, cropWidth: 1, cropHeight: 1 }
 

@@ -4,9 +4,9 @@ import { boxStyle, chosenAppearance, classicAppearance, clipPicture } from './cl
 import ClipAppearanceFields from './ClipAppearanceFields'
 import { savedCommands } from './clipEdits'
 import type { CaptionCue, CaptionStyle, CaptionStyleOptions, EditDocument } from './clipEdits'
-import { editorClientHeader, useActivityArea, useEditorActivity } from './shared/editorActivity'
-import EditorActivityStatus from './shared/EditorActivityStatus'
-import { API, isRefusal, request } from './shared/projectMedia'
+import { editorClientHeader, useActivityArea, useEditorActivity } from '../shared/editorActivity'
+import EditorActivityStatus from '../shared/EditorActivityStatus'
+import { API, isRefusal, request } from '../shared/projectMedia'
 import './ClipEditor.css'
 
 const captionStyleLabels: Record<CaptionStyle, string> = { karaoke: 'Karaoke', minimal: 'Minimalista', tiktok: 'TikTok', gaming: 'Gaming', mrbeast: 'MrBeast', clean: 'Clean', custom: 'Personalizado' }

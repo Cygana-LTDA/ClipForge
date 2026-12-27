@@ -4,7 +4,7 @@
  */
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import EditingShell from '../../src/EditingShell'
+import EditingShell from '../../src/editing/EditingShell'
 import SequenceColorSection from '../../src/color/SequenceColorSection'
 import type { ColorCapabilities, Grade } from '../../src/color/sequenceColor'
 import type { FinishCapabilities, Operation, SequenceDocument } from '../../src/sequence/base/sequenceAssembly'

@@ -8,7 +8,7 @@ import type { WorkspaceRoute, WorkspaceSection } from './shared/navigation'
 import './shared/ProductionStudio.css'
 import './Workspace.css'
 
-const Editing = lazy(() => import('./EditingStudio'))
+const Editing = lazy(() => import('./editing/EditingStudio'))
 const Narrative = lazy(() => import('./production/ProductionStudio'))
 const Opportunities = lazy(() => import('./opportunities/OpportunityStudio'))
 const Planning = lazy(() => import('./planning/VideoPlanningStudio'))
