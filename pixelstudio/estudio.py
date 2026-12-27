@@ -194,6 +194,7 @@ class Video:
         if p.legenda is True and isinstance(s.legenda_padrao,str): p.legenda=dict(y=s.legenda_padrao)      # fica no plano: assim entra na chave do cache dele
         s.planos.append(p); s.pronto=False; return p
     def monta(s):
+        s.legendas.planos=s.planos      # um vídeo pode trocar a lista inteira (v.planos=[...]), e a legenda olha o plano anterior nela
         if s.pronto: return s
         t=0.
         for i,p in enumerate(s.planos): p.ini=t; p.i=i; p.monta(s.tab); t+=p.dur
