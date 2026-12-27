@@ -17,7 +17,7 @@ import ad_grade
 import capstyle
 import media_tools
 import speech
-from field_check import is_number
+from field_check import is_number, refuse_unknown
 
 # ---------------------------------------------------------------- edit.json
 
@@ -292,9 +292,7 @@ SFX_LIBRARY_ID = re.compile(r"[a-z0-9-]+/(sound|track)/[A-Za-z0-9][A-Za-z0-9._:@
 
 def validate_sfx_file(ev: dict, where: str) -> None:
     """Shape of a `"type": "file"` effect. Mirrored by VerticalAdEditContract.ReadSfxFile."""
-    unknown = sorted(set(ev) - set(SFX_FILE_KEYS))
-    if unknown:
-        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(SFX_FILE_KEYS)}")
+    refuse_unknown(ev, SFX_FILE_KEYS, where)
     if ("file" in ev) == ("library" in ev):
         raise ValueError(f"{where}: an effect of type \"file\" needs `file` (inside the folder of edit.json) or `library` (an id), one of them")
     if "library" in ev:
@@ -351,9 +349,7 @@ MUSIC_UNDER_VOICE_DB = (6.0, 60.0)
 def validate_review(v) -> dict:
     if not isinstance(v, dict):
         raise ValueError("edit.json review must be an object {rhythm, glitchMax, musicUnderVoiceDb}")
-    unknown = sorted(set(v) - {"rhythm", "glitchMax", "musicUnderVoiceDb"})
-    if unknown:
-        raise ValueError(f"edit.json review: unknown field(s) {', '.join(unknown)}; allowed: rhythm, glitchMax, musicUnderVoiceDb")
+    refuse_unknown(v, ("rhythm", "glitchMax", "musicUnderVoiceDb"), "edit.json review")
     r = v.get("rhythm", "off")
     if r != "off":
         if not isinstance(r, dict) or not r or set(r) - set(REVIEW_RANGES):
@@ -385,9 +381,7 @@ def validate_scenes(v) -> dict:
     multipliers for the letters, corners, lines and shadows of every scene. Mirrored by VerticalAdEditContract."""
     if not isinstance(v, dict):
         raise ValueError("edit.json scenes must be an object {\"fitSafe\": true}")
-    unknown = sorted(set(v) - {"fitSafe", "shape"})
-    if unknown:
-        raise ValueError(f"edit.json scenes: unknown field(s) {', '.join(unknown)}; allowed: fitSafe, shape")
+    refuse_unknown(v, ("fitSafe", "shape"), "edit.json scenes")
     if "fitSafe" in v and not isinstance(v["fitSafe"], bool):
         raise ValueError(f"edit.json scenes.fitSafe must be true or false, got {v['fitSafe']!r}")
     if "shape" in v:
@@ -521,9 +515,7 @@ def validate_hooks(d: dict) -> list[dict]:
         where = f"edit.json hooks[{i}]"
         if not isinstance(h, dict):
             raise ValueError(f"{where} must be an object")
-        unknown = sorted(set(h) - set(HOOK_KEYS))
-        if unknown:
-            raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(HOOK_KEYS)}")
+        refuse_unknown(h, HOOK_KEYS, where)
         hid = h.get("id")
         if not isinstance(hid, str) or not ID_RE.match(hid) or hid in RESERVED_HOOK_IDS:
             raise ValueError(f"{where}.id must match {ID_RE.pattern} and not be {', '.join(RESERVED_HOOK_IDS)}, got {hid!r}")
@@ -578,9 +570,7 @@ def validate_frame(fr, where: str) -> dict:
     otherwise be ignored and the take rendered with the inherited crop."""
     if not isinstance(fr, dict):
         raise ValueError(f"{where} must be an object {{scale, cropX, cropY, face}}")
-    unknown = sorted(set(fr) - set(FRAME_KEYS))
-    if unknown:
-        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(FRAME_KEYS)}")
+    refuse_unknown(fr, FRAME_KEYS, where)
     if "scale" in fr and not (is_number(fr["scale"]) and fr["scale"] > 0):
         raise ValueError(f"{where}.scale must be a number > 0, got {fr['scale']!r}")
     for key in ("cropX", "cropY"):
@@ -631,10 +621,8 @@ def validate_site_source(sid: str, s: dict, ed_dir: Path) -> dict:
     """sources.<id> with "kind": "site": a page renderer/site.cjs records scrolling (the same rules as
     its spec, references/edit-json-fontes.md «Fonte site»). Returns the site.cjs spec fields, url resolved."""
     where = f"edit.json sources.{sid}"
-    unknown = sorted(set(s) - set(SITE_KEYS))
-    if unknown:
-        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)} for a site source "
-                         f"(allowed: {', '.join(SITE_KEYS)}; the video is recorded by the build, there is no `file`)")
+    refuse_unknown(s, SITE_KEYS, where, f" for a site source (allowed: {', '.join(SITE_KEYS)}; "
+                   "the video is recorded by the build, there is no `file`)")
     url = s.get("url")
     if not isinstance(url, str) or not url.strip():
         raise ValueError(f"{where}.url must be the page's URL or a local .html path")
@@ -653,9 +641,7 @@ def validate_site_source(sid: str, s: dict, ed_dir: Path) -> dict:
         w = f"{where}.scroll[{i}]"
         if not isinstance(k, dict):
             raise ValueError(f"{w} must be an object {{\"t\", \"y\"}}")
-        bad = sorted(set(k) - {"t", "y", "text", "offset"})
-        if bad:
-            raise ValueError(f"{w}: unknown field(s) {', '.join(bad)}")
+        refuse_unknown(k, ("t", "y", "text", "offset"), w, "")
         if not is_number(k.get("t")) or k["t"] < 0 or not math.isfinite(k["t"]):
             raise ValueError(f"{w}.t must be seconds >= 0")
         if k["t"] <= last:
@@ -717,10 +703,8 @@ def validate_scene3d_source(sid: str, s: dict, ed_dir: Path) -> dict:
     vertical ad never imports scene3d at load time); here only the shape. Returns
     {"document": resolved Path, "profile"}."""
     where = f"edit.json sources.{sid}"
-    unknown = sorted(set(s) - set(SCENE3D_KEYS))
-    if unknown:
-        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)} for a scene3d source "
-                         f"(allowed: {', '.join(SCENE3D_KEYS)}; the video is rendered by the build, there is no `file`)")
+    refuse_unknown(s, SCENE3D_KEYS, where, f" for a scene3d source (allowed: {', '.join(SCENE3D_KEYS)}; "
+                   "the video is rendered by the build, there is no `file`)")
     doc = s.get("document")
     if not isinstance(doc, str) or not doc.strip():
         raise ValueError(f"{where}.document must be the path of the scene document (.json) relative to edit.json")
@@ -775,9 +759,7 @@ def _load_sources(d: dict, ed_dir: Path, dups: dict, edit_path: Path | None = No
             # the render is SDR BT.709 (scene3d/render/encode.py): never tonemapped
             out[sid] = Source(sid, s["document"].strip(), video, "off", kind="scene3d", kind_declared=True, scene3d=sc)
             continue
-        unknown = sorted(set(s) - {"file", "tonemap", "kind"})
-        if unknown:
-            raise ValueError(f"edit.json sources.{sid}: unknown field(s) {', '.join(unknown)}")
+        refuse_unknown(s, ("file", "tonemap", "kind"), f"edit.json sources.{sid}", "")
         f = s.get("file")
         if not isinstance(f, str) or not f.strip():
             raise ValueError(f"edit.json sources.{sid}.file must be a non-empty path relative to edit.json")
@@ -840,10 +822,8 @@ def validate_picture(pic, tid: str, sources: dict) -> dict:
     a ~60 s boot on a black screen), stored as {"from": 8, "to": 8}."""
     if not isinstance(pic, dict):
         raise ValueError(f"take {tid}: picture must be an object with source and start")
-    extra = set(pic) - {"source", "start", "freeze", "end", "speed"}
-    if extra:
-        raise ValueError(f"take {tid}: picture has unknown field(s) {', '.join(sorted(extra))} "
-                         "(allowed: source, start, freeze, end, speed)")
+    refuse_unknown(pic, ("source", "start", "freeze", "end", "speed"), f"take {tid}: picture",
+                   " (allowed: source, start, freeze, end, speed)", " has unknown field(s)")
     if "freeze" in pic and not isinstance(pic["freeze"], bool):
         raise ValueError(f"take {tid}: picture.freeze must be true or false")
     sid = pic.get("source")
@@ -1004,9 +984,7 @@ def validate_redact(v, tid: str, duration: float | None = None) -> list[dict]:
         rw = f"{where}[{i}]"
         if not isinstance(r, dict):
             raise ValueError(f"{rw} deve ser um objeto {{mode, keys}}")
-        unknown = sorted(set(r) - set(REDACT_KEYS))
-        if unknown:
-            raise ValueError(f"{rw}: campo(s) desconhecido(s) {', '.join(unknown)}; permitidos: {', '.join(REDACT_KEYS)}")
+        refuse_unknown(r, REDACT_KEYS, rw, f"; permitidos: {', '.join(REDACT_KEYS)}", ": campo(s) desconhecido(s)")
         mode = r.get("mode")
         if mode not in REDACT_MODES:
             raise ValueError(f"{rw}.mode {mode!r} desconhecido; use {' ou '.join(REDACT_MODES)}")
@@ -1085,9 +1063,7 @@ def validate_layers(v, tid: str, sources: dict, take_source: str, take_start: fl
         lw = f"{where}[{i}]"
         if not isinstance(ly, dict):
             raise ValueError(f"{lw} deve ser um objeto {{source, matte?, scale?, x?, y?, ...}}")
-        unknown = sorted(set(ly) - set(LAYER_KEYS))
-        if unknown:
-            raise ValueError(f"{lw}: campo(s) desconhecido(s) {', '.join(unknown)}; permitidos: {', '.join(LAYER_KEYS)}")
+        refuse_unknown(ly, LAYER_KEYS, lw, f"; permitidos: {', '.join(LAYER_KEYS)}", ": campo(s) desconhecido(s)")
         sid = ly.get("source")
         if not isinstance(sid, str) or sid not in sources:
             raise ValueError(f"{lw}.source {sid!r} não está declarada em `sources` ({', '.join(sources)})")
@@ -1135,9 +1111,7 @@ def validate_layers(v, tid: str, sources: dict, take_source: str, take_start: fl
                     raise ValueError(f"{lw}.feather deve ir de 0 a {OUTPUT_H} px, veio {f!r}")
                 layer["feather"] = int(f)
             elif isinstance(f, dict) and f:
-                bad = sorted(set(f) - set(LAYER_FEATHER_EDGES))
-                if bad:
-                    raise ValueError(f"{lw}.feather: borda(s) desconhecida(s) {', '.join(bad)}; use {', '.join(LAYER_FEATHER_EDGES)}")
+                refuse_unknown(f, LAYER_FEATHER_EDGES, f"{lw}.feather", f"; use {', '.join(LAYER_FEATHER_EDGES)}", ": borda(s) desconhecida(s)")
                 for e, px in f.items():
                     if not _whole(px) or not 0 <= px <= OUTPUT_H:
                         raise ValueError(f"{lw}.feather.{e} deve ser um número inteiro de 0 a {OUTPUT_H} px, veio {px!r}")

@@ -8,7 +8,7 @@ import json
 import re
 
 import module_home
-from field_check import is_number
+from field_check import is_number, refuse_unknown
 
 # Colour presets applied after the HDR->SDR conversion. "lotus-dark" is the approved IRISAC 003
 # look: dark, contrasty, warm skin, vignette (closer to the reference ad than a neutral grade).
@@ -47,9 +47,7 @@ def vignette_filter(v: float) -> str:
 def validate_grade_start(p, where: str) -> None:
     if not isinstance(p, dict):
         raise ValueError(f"{where} must be an object {{{', '.join(GRADE_START_KEYS)}}}")
-    unknown = sorted(set(p) - set(GRADE_START_KEYS))
-    if unknown:
-        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(GRADE_START_KEYS)}")
+    refuse_unknown(p, GRADE_START_KEYS, where)
     for key, (lo, hi, _) in GRADE_START.items():
         if key in p and not (is_number(p[key]) and lo <= p[key] <= hi):
             raise ValueError(f"{where}.{key} must be {lo:g} to {hi:g}, got {p[key]!r}")
@@ -121,10 +119,8 @@ def validate_color_document(g: dict) -> None:
     if mixed:
         raise ValueError("edit.json grade mistura os campos do anúncio com um clipforge.grade; deixe um dos dois. No clipforge.grade: "
                          + "; ".join(f"{k} → {COLOR_DOCUMENT_INSTEAD[k]}" for k in mixed))
-    unknown = sorted(set(g) - {*COLOR_DOCUMENT_KEYS, *COLOR_DOCUMENT_EFFECTS, "vignette"})
-    if unknown:
-        raise ValueError(f"edit.json grade: unknown field(s) {', '.join(unknown)}; a clipforge.grade has {', '.join(COLOR_DOCUMENT_KEYS)}, "
-                         "and the ad adds vignette")
+    refuse_unknown(g, (*COLOR_DOCUMENT_KEYS, *COLOR_DOCUMENT_EFFECTS, "vignette"), "edit.json grade",
+                   f"; a clipforge.grade has {', '.join(COLOR_DOCUMENT_KEYS)}, and the ad adds vignette")
     for key in COLOR_DOCUMENT_EFFECTS:
         if g.get(key) is not None and not isinstance(g[key], dict):
             raise ValueError(f"edit.json grade.{key} must be an object, got {g[key]!r}")
@@ -157,9 +153,7 @@ def validate_grade(g) -> None:
     if is_color_document(g):
         validate_color_document(g)
         return
-    unknown = sorted(set(g) - set(GRADE_KEYS))
-    if unknown:
-        raise ValueError(f"edit.json grade: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(GRADE_KEYS)}")
+    refuse_unknown(g, GRADE_KEYS, "edit.json grade")
     if isinstance(g.get("preset"), dict):
         validate_grade_start(g["preset"], "edit.json grade.preset")
     elif not isinstance(g.get("preset", ""), str) or g.get("preset", "lotus-dark") not in GRADES:

@@ -58,6 +58,8 @@ from __future__ import annotations
 
 import re
 
+from field_check import is_number, refuse_unknown
+
 STYLE_KEYS = ("y", "size", "outline", "shadow", "box", "color", "weight", "case", "align", "x", "enter", "keyword")
 CASES = ("upper", "lower", "none")
 ALIGN_X = {"center": 540, "left": 120, "right": 780}      # the default x of each
@@ -96,12 +98,8 @@ SHADOW_PRESETS = {
 }
 
 
-def _num(v) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
-
-
 def _in(v, lo: float, hi: float) -> bool:
-    return _num(v) and lo <= v <= hi
+    return is_number(v) and lo <= v <= hi
 
 
 def validate_style(st, where: str) -> dict:
@@ -109,11 +107,9 @@ def validate_style(st, where: str) -> dict:
     are errors: a typo such as `Y` would otherwise leave the caption where it was."""
     if not isinstance(st, dict):
         raise ValueError(f"{where} must be an object {{{', '.join(STYLE_KEYS)}}}")
-    unknown = sorted(set(st) - set(STYLE_KEYS))
-    if unknown:
-        per_take = [x for x in ("faceChecked", "hide") if x in unknown]
-        hint = f" ({' and '.join(per_take)} only exist{'s' if len(per_take) == 1 else ''} in takes[].caption)" if per_take else ""
-        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(STYLE_KEYS)}{hint}")
+    per_take = [x for x in ("faceChecked", "hide") if x in st]
+    hint = f" ({' and '.join(per_take)} only exist{'s' if len(per_take) == 1 else ''} in takes[].caption)" if per_take else ""
+    refuse_unknown(st, STYLE_KEYS, where, f"; allowed: {', '.join(STYLE_KEYS)}{hint}")
     if "y" in st and not _in(st["y"], *Y_RANGE):
         raise ValueError(f"{where}.y must be the caption centre in output pixels, {Y_RANGE[0]:.0f}-{Y_RANGE[1]:.0f}, got {st['y']!r}")
     if "size" in st and not _in(st["size"], *SIZE_RANGE):
@@ -123,7 +119,7 @@ def validate_style(st, where: str) -> dict:
         if o != "none":
             if not isinstance(o, dict) or set(o) - {"width", "color"} or "width" not in o:
                 raise ValueError(f"{where}.outline must be \"none\" or {{\"width\": px, \"color\": \"#RRGGBB[AA]\"}}")
-            if not (_num(o["width"]) and OUTLINE_WIDTH[0] < o["width"] <= OUTLINE_WIDTH[1]):
+            if not (is_number(o["width"]) and OUTLINE_WIDTH[0] < o["width"] <= OUTLINE_WIDTH[1]):
                 raise ValueError(f"{where}.outline.width must be > 0 and <= {OUTLINE_WIDTH[1]:.0f} px (use \"none\" for no outline)")
             if "color" in o and not (isinstance(o["color"], str) and COLOR_RE.match(o["color"])):
                 raise ValueError(f"{where}.outline.color must be \"#RRGGBB\" or \"#RRGGBBAA\", got {o['color']!r}")
@@ -133,9 +129,7 @@ def validate_style(st, where: str) -> dict:
             if s not in SHADOW_PRESETS:
                 raise ValueError(f"{where}.shadow must be one of {', '.join(SHADOW_PRESETS)} or an object {{x, y, blur, color}}")
         elif isinstance(s, dict):
-            extra = set(s) - {"x", "y", "blur", "color"}
-            if extra:
-                raise ValueError(f"{where}.shadow: unknown field(s) {', '.join(sorted(extra))}; allowed: x, y, blur, color")
+            refuse_unknown(s, ("x", "y", "blur", "color"), f"{where}.shadow")
             for k in ("x", "y"):
                 if k in s and not _in(s[k], *SHADOW_OFFSET):
                     raise ValueError(f"{where}.shadow.{k} must be {SHADOW_OFFSET[0]:.0f} to {SHADOW_OFFSET[1]:.0f} px")
@@ -150,12 +144,10 @@ def validate_style(st, where: str) -> dict:
         if b != "none":
             if not isinstance(b, dict):
                 raise ValueError(f"{where}.box must be \"none\" or an object {{color, opacity, padding, radius}}")
-            extra = set(b) - set(BOX_KEYS)
-            if extra:
-                raise ValueError(f"{where}.box: unknown field(s) {', '.join(sorted(extra))}; allowed: {', '.join(BOX_KEYS)}")
+            refuse_unknown(b, BOX_KEYS, f"{where}.box")
             if "color" in b and not (isinstance(b["color"], str) and BOX_COLOR_RE.match(b["color"])):
                 raise ValueError(f"{where}.box.color must be \"#RRGGBB\" (the alpha is box.opacity), got {b['color']!r}")
-            if "opacity" in b and not (_num(b["opacity"]) and BOX_OPACITY[0] < b["opacity"] <= BOX_OPACITY[1]):
+            if "opacity" in b and not (is_number(b["opacity"]) and BOX_OPACITY[0] < b["opacity"] <= BOX_OPACITY[1]):
                 raise ValueError(f"{where}.box.opacity must be > 0 and <= 1 (use \"none\" for no box)")
             if "padding" in b and not _in(b["padding"], *BOX_PADDING):
                 raise ValueError(f"{where}.box.padding must be {BOX_PADDING[0]:.0f} to {BOX_PADDING[1]:.0f} px")
@@ -184,9 +176,7 @@ def _validate_keyword(kw, where: str) -> None:
     look = kw.get("look") if isinstance(kw, dict) else None
     if not isinstance(look, str) or look not in KEYWORD_KEYS:
         raise ValueError(f"{where} must be {{\"look\": \"pill\", color, ink, radius}} or {{\"look\": \"text\", \"color\": \"#RRGGBB\"}}")
-    extra = set(kw) - set(KEYWORD_KEYS[look])
-    if extra:
-        raise ValueError(f"{where}: unknown field(s) {', '.join(sorted(extra))} for look {look}; allowed: {', '.join(KEYWORD_KEYS[look])}")
+    refuse_unknown(kw, KEYWORD_KEYS[look], where, f" for look {look}; allowed: {', '.join(KEYWORD_KEYS[look])}")
     if look == "text" and "color" not in kw:
         raise ValueError(f"{where}.color is required with look text: without it the keyword looks like any other word")
     for key in ("color", "ink"):
@@ -351,9 +341,7 @@ def validate_face_checked(fc, where: str) -> dict:
     import datetime
     if not isinstance(fc, dict):
         raise ValueError(f"{where} must be {{\"by\": \"<who checked>\", \"at\": \"YYYY-MM-DD\"}}")
-    unknown = sorted(set(fc) - set(FACE_CHECK_KEYS))
-    if unknown:
-        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(FACE_CHECK_KEYS)}")
+    refuse_unknown(fc, FACE_CHECK_KEYS, where)
     def text(v, limit: int) -> bool:          # the C# ContractReader.ReadString rules
         return isinstance(v, str) and bool(v.strip()) and len(v) <= limit and "\0" not in v
 
