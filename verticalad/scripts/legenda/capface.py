@@ -511,7 +511,7 @@ def reframe_options(top_y: float, bottom_y: float, ref: tuple[float, float], fra
                     cap_h: float, dests) -> list[dict]:
     """frame changes that make room for the caption below the neck or above the head.
 
-    The base plate is scale=iw*S then crop=1080:1920:cropX:cropY (build.take_video_filter), with
+    The base plate is scale=iw*S then crop=1080:1920:cropX:cropY (plate_filters.take_video_filter), with
     the per-take zoom centred on frame.face. Scaling by r and moving the crop maps an output point
     p to ref' + (p - ref) * r, where ref is frame.face (ref' its new place), so head and neck grow
     around the face and the crop chooses where it lands. For each side, the smallest r in

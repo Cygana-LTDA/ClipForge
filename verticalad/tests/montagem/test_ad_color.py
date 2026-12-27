@@ -17,10 +17,12 @@ import layer_plan
 import matte
 import paperedit
 import plate_commands as plates
+import plate_filters
 import scene_light
 import scene_mask
 import scene_move
 import sheet
+import speed_ramp
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 LIGHT = {"id": "luz", "type": "adjust", "values": {"exposure": 0.4, "saturation": 1.2}}
@@ -104,7 +106,7 @@ def test_the_same_ad_keeps_what_the_other_tools_draw(tmp_path, monkeypatch):
     assert adcolor.plate(ed, k, True) == adcolor.Colour(adlib.TONEMAP_HDR, old)
     assert adcolor.layer(ed, ed.sources["cam"], True, "x") == adcolor.Colour(adlib.TONEMAP_HDR, "")
     assert adcolor.identity(ed) == adcolor.finished(ed.data["grade"], ed.path) == old
-    assert paperedit.thumb_filter(ed, k, True) == f"{build.take_video_filter(ed, k, True)},scale={paperedit.THUMB_W}:{paperedit.THUMB_H}:flags=bicubic"
+    assert paperedit.thumb_filter(ed, k, True) == f"{plate_filters.take_video_filter(ed, k, True)},scale={paperedit.THUMB_W}:{paperedit.THUMB_H}:flags=bicubic"
     assert matte.normalize_vf(30, (1080, 1920), True) == f"fps=30,scale=1080:1920:flags=lanczos,{adlib.TONEMAP_HDR}"
     adcolor.check(ed)
 
@@ -252,17 +254,17 @@ def test_the_keys_count_the_frames_of_the_ad(tmp_path, monkeypatch, fake_program
 
 def test_a_held_picture_is_repeated_before_the_colour_that_moves(tmp_path, monkeypatch, fake_program):
     made = text(ad(tmp_path, monkeypatch, grade(RISING), "freeze"))
-    assert made.count(build.FREEZE_LOOP) == 1 and made.index(build.FREEZE_LOOP) < made.index("movie=")
+    assert made.count(plate_filters.FREEZE_LOOP) == 1 and made.index(plate_filters.FREEZE_LOOP) < made.index("movie=")
     made = text(ad(tmp_path, monkeypatch, grade(LIGHT), "freeze"))
-    assert made.count(build.FREEZE_LOOP) == 1 and made.index(LOOK) < made.index(build.FREEZE_LOOP)
+    assert made.count(plate_filters.FREEZE_LOOP) == 1 and made.index(LOOK) < made.index(plate_filters.FREEZE_LOOP)
     made = text(ad(tmp_path, monkeypatch, grade(RISING), "layers-freeze"))
-    assert build.FREEZE_LOOP in made.split("[b0]")[0] and build.FREEZE_LOOP not in made[made.rindex("overlay="):]
+    assert plate_filters.FREEZE_LOOP in made.split("[b0]")[0] and plate_filters.FREEZE_LOOP not in made[made.rindex("overlay="):]
 
 
 def test_a_colour_that_moves_goes_over_the_frames_a_ramp_picked(tmp_path, monkeypatch, fake_program):
     ed = ad(tmp_path, monkeypatch, grade(RISING), "slow")
     seen = {}
-    monkeypatch.setattr(build, "ramp_plate", lambda ed, k, src, vf, frames, ramp, tmp, dst, post_vf="": seen.update(vf=vf, post=post_vf))
+    monkeypatch.setattr(speed_ramp, "ramp_plate", lambda ed, k, src, vf, frames, ramp, tmp, dst, post_vf="": seen.update(vf=vf, post=post_vf))
     next(iter(build.plate_jobs(ed, tmp_path, {0})))[4](tmp_path / "x.mp4")
     assert "movie=" not in seen["vf"] and "movie=" in seen["post"] and seen["post"].index("movie=") < seen["post"].index("unsharp")
 
@@ -712,8 +714,8 @@ def test_a_filter_changed_in_the_code_makes_the_bases_again(tmp_path, monkeypatc
         return build.base_receipt(ed, tmp_path, blocks).key
     before, seen_ = key(), []
     # {function that writes a filter: (a piece of what it writes, another in its place)}
-    changes = {(build, "plate_join"): ("setsar=1", "setsar=1,format=yuv420p"), (build, "_finish_filters"): ("5:5:0.4", "5:5:0.5"),
-               (build, "layered_graph"): ("format=yuv444[", "format=yuv420["), (layer_plan.LayerPlan, "chain"): ("format=yuva444p", "format=yuva420p"),
+    changes = {(plate_filters, "plate_join"): ("setsar=1", "setsar=1,format=yuv420p"), (plate_filters, "finish_filters"): ("5:5:0.4", "5:5:0.5"),
+               (plate_filters, "layered_graph"): ("format=yuv444[", "format=yuv420["), (layer_plan.LayerPlan, "chain"): ("format=yuva444p", "format=yuva420p"),
                (layer_plan.LayerPlan, "contact_chain"): ("bicubic", "bilinear"), (layer_plan, "feather_mask"): ("255*", "250*"),
                (scene_light, "chain"): ("neighbor", "bilinear"), (scene_move, "full_frame"): ("black@0", "white@0"),
                (scene_move.LayerMove, "filter"): ("cubic", "linear"), (scene_mask, "merge_chain"): ("format=gray", "format=gray16le")}
@@ -733,7 +735,7 @@ def test_a_filter_changed_in_the_code_makes_the_bases_again(tmp_path, monkeypatc
 
 def test_an_ad_with_a_look_of_its_own_keeps_the_joint_it_had(tmp_path, monkeypatch):
     ed = ad(tmp_path, monkeypatch, {"preset": "neutral"})
-    assert build.plate_join(ed) == "setsar=1"
+    assert plate_filters.plate_join(ed) == "setsar=1"
     assert "[1]setsar=1[s1];" in build.base_block(ed, 0, 3, tmp_path / "cam.mp4")[1]
 
 

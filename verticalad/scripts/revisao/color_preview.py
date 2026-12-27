@@ -23,8 +23,8 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_files
 import adcolor
 import adlib
-import build
 import layer_plan
+import plate_filters
 import qc
 from render_lock import SHORT, render_turn
 
@@ -79,8 +79,8 @@ def outline(row: np.ndarray, box: tuple[int, int, int, int]) -> None:
 def sample_pair(ed: adlib.Edit, take: adlib.Take, at: float, tonemap: bool) -> np.ndarray:
     # a frame in the middle of the take, for a grade whose numbers move
     clock = int(round((take.out + at - take.video_start) * ed.fps)) if adcolor.is_document(ed.data.get("grade")) else 0
-    before = build.take_video_filter(ed, take, tonemap, colour=adcolor.plate(ed, take, tonemap, grade=adcolor.NO_LOOK, clock=clock, count=1))
-    after = build.take_video_filter(ed, take, tonemap, colour=adcolor.plate(ed, take, tonemap, clock=clock, count=1))
+    before = plate_filters.take_video_filter(ed, take, tonemap, colour=adcolor.plate(ed, take, tonemap, grade=adcolor.NO_LOOK, clock=clock, count=1))
+    after = plate_filters.take_video_filter(ed, take, tonemap, colour=adcolor.plate(ed, take, tonemap, clock=clock, count=1))
     thumbnail = f"scale={WIDTH}:{HEIGHT}:flags=bilinear,format=rgb24"
     # Split one decoded source so both sides show the same frame, with the production
     # HDR conversion, framing and zoom. Downscale only for the review image.

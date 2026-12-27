@@ -14,6 +14,7 @@ import adlib
 import build
 import media_cache
 import overlay_folder
+import plate_filters
 import take_speech
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="ffmpeg not on PATH")
@@ -108,7 +109,7 @@ def test_invalid_grades_are_rejected(tmp_path, g, msg):
 
 def test_take_filter_uses_the_grade_object(tmp_path):
     ed = _load(tmp_path, _doc(grade={"preset": "lotus-dark", "exposure": -0.3}))
-    vf = build.take_video_filter(ed, ed.takes[0], tonemap=False)
+    vf = plate_filters.take_video_filter(ed, ed.takes[0], tonemap=False)
     assert adlib.GRADES["lotus-dark"] + ",exposure=exposure=-0.3,unsharp" in vf
 
 

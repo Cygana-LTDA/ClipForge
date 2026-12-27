@@ -1,4 +1,4 @@
-"""build.ramp_plate on a real FFmpeg run (2026-12-09, Cygana 08/12 notes, difficulties 1-2).
+"""speed_ramp.ramp_plate on a real FFmpeg run (2026-12-09, Cygana 08/12 notes, difficulties 1-2).
 
 The source is a synthetic 60 fps strip where a bright block moves 8 px per source frame, so the
 block position of every plate frame says which source time it shows. Before the fix the plate was
@@ -13,8 +13,8 @@ import numpy as np
 import pytest
 
 import adlib
-import build
 import layer_plan
+import speed_ramp
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 
@@ -48,7 +48,7 @@ def _plate(tmp_path, start, end, frames, lo, hi):
     k = SimpleNamespace(id="R1", video_start=start)
     dst = tmp_path / "plate.mp4"
     ramp = {"end": end, "from": lo, "to": hi}
-    build.ramp_plate(ed, k, str(src), VF, frames, ramp, tmp_path / "ramp_R1", dst)
+    speed_ramp.ramp_plate(ed, k, str(src), VF, frames, ramp, tmp_path / "ramp_R1", dst)
     assert not (tmp_path / "ramp_R1").exists()
     return _positions(dst), adlib.ramp_times(frames, FPS, end - start, lo, hi)
 
@@ -76,7 +76,7 @@ def test_slow_ramp_interpolates_without_repeats_or_skips(tmp_path):
     assert len(pos) == frames
     # the processed span is resampled to 30 fps before minterpolate, so the picked time is
     # quantized to 1/RAMP_FPS from the first 30 fps frame
-    want = np.array([STEP * SRC_FPS * (start + round(t * build.RAMP_FPS) / build.RAMP_FPS) + STEP / 2 for t in times])
+    want = np.array([STEP * SRC_FPS * (start + round(t * speed_ramp.RAMP_FPS) / speed_ramp.RAMP_FPS) + STEP / 2 for t in times])
     assert np.abs(pos - want).max() < 1.5
     steps = np.diff(pos)
     assert steps.min() > 0.5 * STEP * SRC_FPS * 0.25 / FPS     # never a repeated frame
@@ -85,7 +85,7 @@ def test_slow_ramp_interpolates_without_repeats_or_skips(tmp_path):
 
 
 def _sparse_calls(monkeypatch):
-    """Wrap adlib.run and count the PNGs the select pass of build._sparse_native_frames writes."""
+    """Wrap adlib.run and count the PNGs the select pass of speed_ramp._sparse_native_frames writes."""
     calls, written = [], []
     real = adlib.run
 
@@ -130,4 +130,4 @@ def test_fast_native_ramp_past_4x_eases_down_without_repeats(tmp_path, monkeypat
 
 
 def test_select_expression_merges_consecutive_frames():
-    assert build._select_expr([3, 5, 6, 7, 9]) == "eq(n,3)+between(n,5,7)+eq(n,9)"
+    assert speed_ramp._select_expr([3, 5, 6, 7, 9]) == "eq(n,3)+between(n,5,7)+eq(n,9)"

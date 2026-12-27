@@ -12,6 +12,7 @@ import adlib
 import build
 import layer_plan
 import migrate_edit
+import plate_filters
 
 REPO = adlib.MODULE_DIR.parent
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "edit-v2"
@@ -178,7 +179,7 @@ def test_v1_base_commands_are_unchanged(key, monkeypatch, tmp_path):
 def test_v2_filter_normalizes_then_uses_take_frame_and_face(tmp_path):
     ed = adlib.load_edit(_write(tmp_path, _v2(takes=[
         {"id": "R1", "source": "A", "start": 0, "end": 1, "zoom": 1.1, "frame": {"cropX": 10, "face": [400, 600]}}])))
-    vf = build.take_video_filter(ed, ed.takes[0], tonemap=True)
+    vf = plate_filters.take_video_filter(ed, ed.takes[0], tonemap=True)
     parts = vf.split(",")
     assert parts[:2] == ["fps=30", "scale=1080:-2:flags=lanczos"]
     assert vf.index(adlib.TONEMAP_HDR) < vf.index("scale=iw*1.1:ih*1.1:flags=lanczos")
@@ -193,8 +194,8 @@ def test_v1_and_migrated_v2_share_the_reframe_for_1080_wide_sources(tmp_path):
     doc = migrate_edit.migrate(json.loads((tmp_path / "edit.json").read_text(encoding="utf-8")), tmp_path, tmp_path, 1080)
     v2 = adlib.load_edit(_write(tmp_path, doc, "edit-v2.json"))
     for a, b in zip(v1.takes, v2.takes):
-        f1 = build.take_video_filter(v1, a, tonemap=False).split(",")
-        f2 = build.take_video_filter(v2, b, tonemap=False).split(",")
+        f1 = plate_filters.take_video_filter(v1, a, tonemap=False).split(",")
+        f2 = plate_filters.take_video_filter(v2, b, tonemap=False).split(",")
         # v1 = reframe + fps + zoom; v2 = fps + normalize + reframe + zoom
         assert f2[:2] == layer_plan.normalize_filters(30)
         assert [x for x in f1 if x != "fps=30"] == f2[2:]

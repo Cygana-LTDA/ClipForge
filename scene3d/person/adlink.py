@@ -66,10 +66,10 @@ def take_speech():
     return m
 
 
-def build():
-    """The program that puts the ad together. Only the pilot, which makes a whole ad, needs it."""
+def plate_filters():
+    """The filters of the ad's plate, to compare a board with."""
     scripts_on_path()
-    import build as m
+    import plate_filters as m
     return m
 
 

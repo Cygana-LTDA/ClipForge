@@ -41,6 +41,7 @@ import adlib  # noqa: E402
 import build  # noqa: E402
 import capstyle  # noqa: E402
 import layer_plan  # noqa: E402
+import plate_filters  # noqa: E402
 import scene_mask  # noqa: E402
 
 LAYOUT_SCHEMA = "clipforge.vertical-ad-layout"
@@ -92,14 +93,14 @@ def compose_frame(ed: adlib.Edit, k: adlib.Take, out: Path, mask: Path, clock: i
     src = ad_files.take_picture(k)
     colour = adcolor.plate(ed, k, tonemap, clock=clock, count=1, split=bool(plans))
     if not plans:
-        vf = build.take_video_filter(ed, k, tonemap, colour=colour)
+        vf = plate_filters.take_video_filter(ed, k, tonemap, colour=colour)
         adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{k.video_start:.4f}", "-i", src, "-frames:v", "1",
                    "-vf", vf, "-update", "1", str(out)])
         adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=1080x1920", "-frames:v", "1",
                    "-pix_fmt", "gray", "-update", "1", str(mask)])
         return
     front = scene_mask.take_mask(ed, k)
-    graph = build.layered_graph(ed, k, tonemap, plans, "", front, colour)
+    graph = plate_filters.layered_graph(ed, k, tonemap, plans, "", front, colour)
     # every layer also goes, as its alpha, onto a black frame at the same x, y
     marks = ["color=c=black:s=1080x1920,format=gray[m0]"]
     for j, p in enumerate(plans):

@@ -14,6 +14,7 @@ import pytest
 
 import adlib
 import build
+import plate_filters
 import preview
 
 
@@ -45,7 +46,7 @@ def test_redact_is_normalized_and_optional(tmp_path):
     r1, r2 = ed.takes
     assert r1.redact == [{"mode": "blur", "keys": [{"at": 0.0, "box": [100.0, 300.0, 200.0, 150.0]},
                                                    {"at": 0.8, "box": [500.0, 900.0, 400.0, 300.0]}]}]
-    assert r2.redact is None and build.redact_filter(r2, 0, 30) == ""
+    assert r2.redact is None and plate_filters.redact_filter(r2, 0, 30) == ""
 
 
 def test_redact_is_accepted_in_v1(tmp_path):
@@ -97,12 +98,12 @@ def test_filter_expression_matches_the_interpolation():
     # the FFmpeg expression (plate time t = n / fps, lead frames first) evaluated in Python
     r = adlib.validate_redact([MOVING], "R1")[0]
     lead, fps = 3, 30
-    expr = build._keyed_expr(r["keys"], lambda b: b[0], lead, fps)
+    expr = plate_filters._keyed_expr(r["keys"], lambda b: b[0], lead, fps)
     env = {"lt": lambda a, b: float(a < b), "gte": lambda a, b: float(a >= b), "round": round}
     for n in (0, 3, 10, 15, 27, 40):
         want = adlib.redact_box_at(r, (n - lead) / fps)[0]
         assert eval(expr, {}, {**env, "t": n / fps}) == round(want)
-    assert build.redact_filter(SimpleNamespace(redact=[r]), lead, fps).startswith("setpts=N/(30*TB),split=3")
+    assert plate_filters.redact_filter(SimpleNamespace(redact=[r]), lead, fps).startswith("setpts=N/(30*TB),split=3")
 
 
 def test_redact_changes_the_base_key_only_when_present(tmp_path, monkeypatch):

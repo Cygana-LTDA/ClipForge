@@ -13,6 +13,7 @@ import pytest
 import ad_files
 import adlib
 import build
+import speed_ramp
 
 
 def _doc(takes, version=2):
@@ -170,9 +171,9 @@ def test_ease_in_ramp_times_are_unchanged():
 def test_fast_ramp_loads(tmp_path):
     ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0.3, "end": 1.9, "speed": {"from": 2}}}, ANSWER])
     assert ed.takes[0].video_ramp == {"end": 1.9, "from": 2.0, "to": 1.0}
-    assert build.ramp_is_native(ed.takes[0].video_ramp)
-    assert not build.ramp_is_native({"end": 1, "from": 0.08, "to": 1.0})
-    assert not build.ramp_is_native({"end": 1, "from": 2.0, "to": 0.5})      # slows below 1x
+    assert speed_ramp.ramp_is_native(ed.takes[0].video_ramp)
+    assert not speed_ramp.ramp_is_native({"end": 1, "from": 0.08, "to": 1.0})
+    assert not speed_ramp.ramp_is_native({"end": 1, "from": 2.0, "to": 0.5})      # slows below 1x
 
 
 @pytest.mark.parametrize("picture,msg", [
@@ -267,7 +268,7 @@ def test_ramp_plates_do_not_reuse_v1_cache(tmp_path, monkeypatch):
     keys = []
     real = build.input_key
     monkeypatch.setattr(build, "input_key", lambda *a: keys.append(a) or real(*a))
-    monkeypatch.setattr(build, "ramp_plate", lambda *a, **kw: Path(a[-1]).write_bytes(b"p"))
+    monkeypatch.setattr(speed_ramp, "ramp_plate", lambda *a, **kw: Path(a[-1]).write_bytes(b"p"))
     # the shared plate cache (media_cache) keys plates by the source CONTENT, so the raws must exist
     for s in ed.sources.values():
         s.path.write_bytes(b"raw " + s.path.name.encode())
@@ -288,14 +289,14 @@ def test_constant_speed_loads_as_a_flat_ramp(tmp_path):
     k = ed.takes[0]
     assert k.picture["speed"] == {"from": 8.0, "to": 8.0}
     assert k.video_ramp == {"end": pytest.approx(2.0 + 8 * 28 / 30), "from": 8.0, "to": 8.0}
-    assert build.ramp_is_native(k.video_ramp)
+    assert speed_ramp.ramp_is_native(k.video_ramp)
     times = adlib.ramp_times(28, 30, 8 * 28 / 30, 8.0, 8.0)
     assert times == pytest.approx([8 * n / 30 for n in range(28)])
     # the end computed from the take's own (unrounded) length is within one output frame: accepted
     _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 2.0, "end": 2.0 + 8 * (1.32 - 0.40), "speed": 8}}, ANSWER])
     # constant slow motion is allowed too (interpolated like a slow ramp)
-    assert not build.ramp_is_native(_load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0, "end": 0.5 * 28 / 30,
-                                                                          "speed": 0.5}}, ANSWER]).takes[0].video_ramp)
+    assert not speed_ramp.ramp_is_native(_load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0, "end": 0.5 * 28 / 30,
+                                                                               "speed": 0.5}}, ANSWER]).takes[0].video_ramp)
 
 
 def test_constant_speed_times_land_on_end_with_the_lead():
@@ -309,7 +310,7 @@ def test_fast_native_ramps_go_past_4x(tmp_path):
     dur = 28 / 30
     # 12x easing down to 1x: covers between 6.5 x and 12 x the duration
     ed = _load(tmp_path, [{**LINE, "picture": {"source": "TI", "start": 0, "end": 10 * dur, "speed": {"from": 12}}}, ANSWER])
-    assert ed.takes[0].video_ramp["from"] == 12.0 and build.ramp_is_native(ed.takes[0].video_ramp)
+    assert ed.takes[0].video_ramp["from"] == 12.0 and speed_ramp.ramp_is_native(ed.takes[0].video_ramp)
     times = adlib.ramp_times(28, 30, 10 * dur, 12.0, 1.0)
     steps = [(b - a) * 30 for a, b in zip(times, times[1:])]
     assert steps[0] == pytest.approx(12.0) and steps[-1] < 2.0

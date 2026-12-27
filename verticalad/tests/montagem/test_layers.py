@@ -16,6 +16,7 @@ import adlib
 import build
 import layer_plan
 import matte
+import plate_filters
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 CORE_FIXTURES = adlib.MODULE_DIR.parent / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
@@ -102,8 +103,8 @@ def test_filter_parts_join_back_into_the_plate_filter(tmp_path):
         ed = _load(tmp_path, takes, grade=grade)
         for k in ed.takes:
             for hdr in (False, True):
-                pre, post = build.take_filter_parts(ed, k, hdr)
-                assert ",".join(pre + post) == build.take_video_filter(ed, k, hdr)
+                pre, post = plate_filters.take_filter_parts(ed, k, hdr)
+                assert ",".join(pre + post) == plate_filters.take_video_filter(ed, k, hdr)
                 assert pre[-1].startswith("crop=1080:1920") and post[-1] == "setsar=1"
 
 

@@ -65,7 +65,7 @@ def is_page(doc) -> bool:
 def page_takes(ed: adlib.Edit, data: dict) -> dict:
     """window.DATA_TAKES: for every take whose IMAGE source (takes[].picture or its own) has a site
     scroll in DATA under the source id: the page name and the take's effective frame (scale, crop,
-    face) and zoom, the values build.take_video_filter cuts the plate with."""
+    face) and zoom, the values plate_filters.take_video_filter cuts the plate with."""
     out = {}
     for k in ed.takes:
         if is_page(data.get(k.video_source)):
