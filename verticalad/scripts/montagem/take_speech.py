@@ -13,7 +13,7 @@ import adlib
 import media_cache
 import media_tools
 import speech
-from build_cache import file_stamp, input_key, tool_stamp
+from build_cache import code_digest, file_stamp, input_key, tool_stamp
 
 
 def valid_cached_words(words) -> bool:
@@ -190,12 +190,22 @@ def take_audio_key(k: adlib.Take) -> list:
     return [file_stamp(Path(ad_files.take_source(k))), f"{k.start:.4f}", f"{k.end - k.start:.4f}"]
 
 
+# The digest of code_wav() when every recording on disk was cut. Like base_stage.FILTERS_OF_ALWAYS: whoever changes the command leaves it as it is.
+WAV_OF_ALWAYS = "fe56157e830d808f049f58aafc33a1fdc75263bc366ace42dd68c93d3a44ae2b"
+
+
+def code_wav() -> str:
+    """How the code takes the sound of a take out of its recording, which edit.json does not choose."""
+    return code_digest(speech.wav_command("<recording>", Path("<wav>"), 1.0, 2.0, 48000))
+
+
 def take_pcm_paths(k: adlib.Take, sr: int, cache: Path) -> tuple[Path, Path]:
     """(shared entry, legacy per-folder entry) of a take's audio at `sr` Hz."""
+    other = [{"code": code}] if (code := code_wav()) != WAV_OF_ALWAYS else []
     cid = media_cache.source_id(ad_files.take_source(k))
     start, duration = take_interval(k)
-    shared = media_cache.entry("pcm", cid, input_key("take-pcm-v1", ad_files.SHARED_KEY, cid, start, duration, sr, tool_stamp("ffmpeg")), ".wav")
-    return shared, cache / f"pcm-{input_key('take-pcm-v1', take_audio_key(k), sr, tool_stamp('ffmpeg'))}.wav"
+    shared = media_cache.entry("pcm", cid, input_key("take-pcm-v1", ad_files.SHARED_KEY, cid, start, duration, sr, tool_stamp("ffmpeg"), *other), ".wav")
+    return shared, cache / f"pcm-{input_key('take-pcm-v1', take_audio_key(k), sr, tool_stamp('ffmpeg'), *other)}.wav"
 
 
 def cached_take_pcm(k: adlib.Take, sr: int, cache: Path) -> tuple[Path | None, str | None]:

@@ -11,6 +11,7 @@ import ad_files
 import adcolor
 import adlib
 import media_tools
+import plate_filters
 
 RAMP_FPS = 240   # motion-interpolated frames per second a slow-motion ramp picks from
 # Cache version of ramp plates (plate key). v1 plates were assembled with the concat demuxer
@@ -140,7 +141,7 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
             ad_files.link_or_copy(hi[i], seq / f"s{n:05d}.png")
         media_tools.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(ed.fps), "-start_number", "0",
                          "-i", str(seq / "s%05d.png"), "-frames:v", str(frames),
-                         *(["-vf", f"format=yuv420p,{post_vf}"] if post_vf else []), "-an", "-c:v", "libx264",
-                         "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(dst)])
+                         *(["-vf", f"format=yuv420p,{post_vf}"] if post_vf else []), "-an",
+                         *plate_filters.PLATE_X264, str(dst)])
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

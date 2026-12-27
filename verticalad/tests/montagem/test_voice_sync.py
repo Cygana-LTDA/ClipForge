@@ -22,7 +22,7 @@ def test_the_two_readers_take_the_same_mix(case):
 
 
 def test_the_clean_up_of_the_voice_keeps_the_numbers_of_the_approved_videos():
-    # another number here changes the voice of every video already made, and the key of the audio stage does not hold the chain
+    # another number here changes the voice of every video already made: the key of the sound sees it (test_code_in_keys.py) and a new build makes it again
     plain = ad_sound.voice_chain()
     assert plain == ("highpass=f=85,afftdn=nr=12:nf=-40:tn=1,equalizer=f=220:t=q:w=1.0:g=-2,equalizer=f=3200:t=q:w=1.2:g=2.5,"
                      "equalizer=f=9000:t=h:g=1.5,agate=threshold=0.012:ratio=2:attack=5:release=180:range=0.35,"

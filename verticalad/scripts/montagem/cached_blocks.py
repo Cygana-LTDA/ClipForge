@@ -156,19 +156,30 @@ def segment_label(ed: adlib.Edit, seg) -> str:
     return ed.takes[seg].id if isinstance(seg, int) else {"intro": "abertura", "end": "tela final"}[seg]
 
 
-def base_block(ed: adlib.Edit, seg, n: int, plate: Path | None) -> tuple[list[str], str, str]:
-    """(FFmpeg inputs, filter, cache key) of one base block: take plate `plate` (keyed by its bytes)
-    for a take segment, colour black for 'intro'/'end'."""
+def block_graph(ed: adlib.Edit, seg, n: int, plate: Path | None) -> tuple[list[str], str]:
+    """(FFmpeg inputs, filter) of one base block."""
     fps = ed.fps
     if isinstance(seg, int):
         inputs = ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={fps}:d=1", "-i", str(plate)]
         filt = (f"[0]format=yuv420p,setsar=1,trim=end_frame=0[s0];[1]{plate_filters.plate_join(ed)}[s1];"
                 f"[s0][s1]concat=n=2:v=1:a=0,fps={fps}[v]")
-        source = ["plate", file_digest(plate)]
     else:
         inputs = ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={fps}:d={n / fps + 1}"]
         filt = f"[0]format=yuv420p,setsar=1,trim=end_frame={n},fps={fps}[v]"
-        source = ["black"]
+    return inputs, filt
+
+
+def block_command(inputs: list[str], filt: str, n: int, out: Path) -> list[str]:
+    return ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", filt, "-map", "[v]", "-frames:v", str(n),
+            *BASE_X264, "-bsf:v", BASE_VUI_BSF, "-an", str(out)]
+
+
+def base_block(ed: adlib.Edit, seg, n: int, plate: Path | None) -> tuple[list[str], str, str]:
+    """(FFmpeg inputs, filter, cache key) of one base block: take plate `plate` (keyed by its bytes)
+    for a take segment, colour black for 'intro'/'end'."""
+    fps = ed.fps
+    inputs, filt = block_graph(ed, seg, n, plate)
+    source = ["plate", file_digest(plate)] if isinstance(seg, int) else ["black"]
     return inputs, filt, input_key("base-block-v1", tool_stamp("ffmpeg"), fps, n, filt, BASE_X264, BASE_VUI_BSF, source)
 
 
@@ -193,9 +204,7 @@ def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list
         meta = cached_block(path, n)
         if meta is None:
             t0 = time.perf_counter()
-            meta = publish_block(path, n, lambda tmp, inputs=inputs, filt=filt, n=n: media_tools.run(
-                ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", filt, "-map", "[v]", "-frames:v", str(n),
-                 *BASE_X264, "-bsf:v", BASE_VUI_BSF, "-an", str(tmp)]))
+            meta = publish_block(path, n, lambda tmp, inputs=inputs, filt=filt, n=n: media_tools.run(block_command(inputs, filt, n, tmp)))
             encoded.append(f"{label} ({n} quadros, {time.perf_counter() - t0:.1f} s)")
         else:
             reused.append(label)

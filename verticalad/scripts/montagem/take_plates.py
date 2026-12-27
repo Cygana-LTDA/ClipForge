@@ -157,7 +157,7 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
         # (+ the intro lead) frames whatever the source frame rate.
         args = ["-ss", f"{k.video_start - lf_seek:.4f}", "-i", src, "-frames:v", str(k.frames + lf),
                 "-vf", f"{vf},{redact_vf}" if redact_vf and not ramp else vf,
-                "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
+                "-an", *plate_filters.PLATE_X264]
         plans = layer_plans(ed, k, k.frames + lf, lf) if k.layers else []
         front = scene_mask.take_mask(ed, k) if plans else None
         if plans:
@@ -167,7 +167,7 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
             args = ["-ss", f"{k.video_start - lf_seek:.4f}", "-i", src, *[a for p in plans for a in p.inputs],
                     *(front.inputs(ed.fps) if front else []),
                     "-filter_complex", graph, "-map", "[v]", "-frames:v", str(k.frames + lf),
-                    "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
+                    "-an", *plate_filters.PLATE_X264]
         # plates are cached by their exact FFmpeg arguments and source file (hooks reuse the body)
         key_args = args + ([f"{speed_ramp.RAMP_PLATE_VERSION}:{speed_ramp.RAMP_FPS}", ramp] if ramp else [])
         if redact_vf and ramp:

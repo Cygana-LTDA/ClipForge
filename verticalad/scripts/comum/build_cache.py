@@ -34,6 +34,11 @@ def input_key(*values) -> str:
     return hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
+def code_digest(drawn: list) -> str:
+    """Of what the code draws and no document asks for: filters and commands, made for an invented ad."""
+    return hashlib.sha256(json.dumps(drawn, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
 def content_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 

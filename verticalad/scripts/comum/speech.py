@@ -18,7 +18,7 @@ SR = 16000          # analysis sample rate
 HOTWORDS_DEFAULT = ""
 
 
-def extract_wav(src: str, out: Path, start: float | None = None, dur: float | None = None, sr: int = SR) -> Path:
+def wav_command(src: str, out: Path, start: float | None, dur: float | None, sr: int) -> list[str]:
     cmd = ["ffmpeg", "-v", "error", "-y"]
     if start is not None:
         cmd += ["-ss", f"{start:.4f}"]
@@ -26,7 +26,11 @@ def extract_wav(src: str, out: Path, start: float | None = None, dur: float | No
     if dur is not None:
         cmd += ["-t", f"{dur:.4f}"]
     cmd += ["-vn", "-ac", "1", "-ar", str(sr), "-c:a", "pcm_s16le", str(out)]
-    media_tools.run(cmd)
+    return cmd
+
+
+def extract_wav(src: str, out: Path, start: float | None = None, dur: float | None = None, sr: int = SR) -> Path:
+    media_tools.run(wav_command(src, out, start, dur, sr))
     return out
 
 

@@ -1,8 +1,6 @@
 """The base stage: intro black, the plates of the takes and end black in base.mp4, with the receipt that says when it is
 still good.
 """
-import hashlib
-import json
 import os
 import sys
 from pathlib import Path
@@ -24,7 +22,7 @@ import scene_move
 import scheduler
 import speed_ramp
 import take_plates
-from build_cache import StageReceipt, file_stamp, input_key, tool_stamp
+from build_cache import StageReceipt, code_digest, file_stamp, input_key, tool_stamp
 from layer_plan import invented_layers, take_contact_shadows, wants_tonemap
 
 
@@ -61,12 +59,12 @@ def colour_key(ed: adlib.Edit):
 # The digest of code_filters() when every base on disk was made. It is not a version: never write a new one here. Whoever changes a filter
 # leaves it as it is, the key of the base changes by itself and the old bases are made again. The one exception is code_filters() starting to
 # look at a filter that did not change: the digest is another, the pictures are the same, and the new digest is written here.
-FILTERS_OF_ALWAYS = "a74c9528951b45122965c91f197656855f8251452809f9dbf54373fb6184537d"
+FILTERS_OF_ALWAYS = "2517d6fffc8b4e2e4f49c0a65207fbe94943fe4bafaf8193c2d565dd2c6c67b7"
 
 
 def code_filters() -> str:
     """The filters of the base that are written in the code and that edit.json does not choose, as drawn for an invented take: the cut, the
-    sharpening, the zoom, the tone mapping, the redaction, the layers and the way of a plate into the concat."""
+    sharpening, the zoom, the tone mapping, the redaction, the layers, the joining of the plates, in one pass or in blocks, and the compression of both."""
     key = {"at": 0, "box": [10, 20, 300, 400]}
     k = SimpleNamespace(frame=adlib.FRAME_DEFAULTS, zoom=1.1, video_freeze=True, redact=[{"mode": "blur", "keys": [key]}, {"mode": "fill", "keys": [key]}])
     colour = adcolor.Colour("<under>", "<look>", moving=True)
@@ -77,7 +75,31 @@ def code_filters() -> str:
         drawn += [plate_filters.reframe_filters(ed, k, colour), plate_filters.finish_filters(ed, k, colour)]
     # the mask of the room (`front`) is only asked whether it is there
     drawn += [plate_filters.layered_graph(ed, k, False, invented_layers(full), "<redact>", front=full, colour=colour) for full in (True, False)]
-    return hashlib.sha256(json.dumps(drawn, ensure_ascii=False).encode("utf-8")).hexdigest()
+    plates = [Path("<plate 0>"), Path("<plate 1>")]
+    for end_frames in (0, 30):
+        ed = SimpleNamespace(fps=30, intro_frames=15, lead=0.1, end_frames=end_frames, data={"grade": "neutral"})
+        drawn.append(base_command(ed, plates, Path("<base>")))
+    drawn += [cached_blocks.block_command(*cached_blocks.block_graph(ed, seg, 30, plates[0]), 30, Path("<block>")) for seg in (0, "end")]
+    return code_digest([*drawn, plate_filters.PLATE_X264])
+
+
+def base_command(ed: adlib.Edit, parts: list[Path], out: Path) -> list[str]:
+    """base.mp4 in a single pass: the black of the intro, less the frames the first plate brings (its lead), the plates and the black of the end card."""
+    inputs, filt = [], []
+    n_intro = ed.intro_frames - int(round(ed.lead * ed.fps))
+    inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={n_intro / ed.fps + 1}"]
+    for p in parts:
+        inputs += ["-i", str(p)]
+    n = len(parts)
+    filt.append(f"[0]format=yuv420p,setsar=1,trim=end_frame={n_intro}[s0]")
+    for i in range(n):
+        filt.append(f"[{i + 1}]{plate_filters.plate_join(ed)}[s{i + 1}]")
+    if ed.end_frames:
+        inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={ed.end_frames / ed.fps + 1}"]
+        filt.append(f"[{n + 1}]format=yuv420p,setsar=1,trim=end_frame={ed.end_frames}[s{n + 1}]")
+    segs = n + 2 if ed.end_frames else n + 1      # endCard "none": the last take is the last frame
+    filt.append("".join(f"[s{i}]" for i in range(segs)) + f"concat=n={segs}:v=1:a=0,fps={ed.fps}[v]")
+    return ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "[v]", *cached_blocks.BASE_X264, str(out)]
 
 
 def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageReceipt:
@@ -106,7 +128,6 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
     """base.mp4 = intro black + take plates + end black. Single pass (default): one concat-filter
     encode of the whole timeline. `blocks` (build.py --blocks): one cached encode per segment, joined
     by stream copy (base_from_blocks), so a changed plate re-encodes only its own segment."""
-    lead_frames = int(round(ed.lead * ed.fps))
     output = work / "base.mp4"
     parts = [work / f"v_{k.id}.mp4" for k in ed.takes]
     manifest = work / cached_blocks.BASE_BLOCKS_MANIFEST
@@ -129,24 +150,9 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
         if receipt:
             receipt.save()
         return
-    inputs, filt = [], []
-    n_intro = ed.intro_frames - lead_frames
-    inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={n_intro / ed.fps + 1}"]
-    for p in parts:
-        inputs += ["-i", str(p)]
-    n = len(parts)
-    filt.append(f"[0]format=yuv420p,setsar=1,trim=end_frame={n_intro}[s0]")
-    for i in range(n):
-        filt.append(f"[{i + 1}]{plate_filters.plate_join(ed)}[s{i + 1}]")
-    if ed.end_frames:
-        inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={ed.end_frames / ed.fps + 1}"]
-        filt.append(f"[{n + 1}]format=yuv420p,setsar=1,trim=end_frame={ed.end_frames}[s{n + 1}]")
-    segs = n + 2 if ed.end_frames else n + 1      # endCard "none": the last take is the last frame
-    filt.append("".join(f"[s{i}]" for i in range(segs)) + f"concat=n={segs}:v=1:a=0,fps={ed.fps}[v]")
     target = ad_files.temp_sibling(output) if receipt else output
     try:
-        media_tools.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "[v]",
-                         "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(target)])
+        media_tools.run(base_command(ed, parts, target))
         frames = media_tools.probe_count(media_tools.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
                                                           "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0",
                                                           str(target)]).stdout)

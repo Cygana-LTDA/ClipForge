@@ -134,9 +134,9 @@ AD_SUBJECTS: dict[str, list[str] | None] = {
 AD_REAL_BUILDS = ("build_blocks", "build_compose", "build_incremental", "build_plan", "build_range", "render_flow", "sample_ad", "scene3d_source")
 AD_IN_PROCESS_BUILDS = ("build_turns", "edit_variants", "raw_4k60", "shared_cache", "synthetic_words")
 AD_BUILD_FILES: dict[str, list[str]] = {name: [f"test_{test}.py" for test in (*AD_REAL_BUILDS, *tests)] for name, tests in {
-    "ad_sound": (*AD_IN_PROCESS_BUILDS, "broll_takes", "build_music_endings", "capgroups", "caption_face_strict", "determinism", "music",
-                 "music_anchor", "music_anchor_cases", "music_stems", "overlay_color", "overlay_folder", "qc", "review_stems_music",
-                 "review_video", "voice_sync"),
+    "ad_sound": (*AD_IN_PROCESS_BUILDS, "broll_takes", "build_music_endings", "capgroups", "caption_face_strict", "code_in_keys",
+                 "determinism", "music", "music_anchor", "music_anchor_cases", "music_stems", "overlay_color", "overlay_folder", "qc",
+                 "review_stems_music", "review_video", "voice_sync"),
     "build_stages": AD_IN_PROCESS_BUILDS,
     "compose_stage": (*AD_IN_PROCESS_BUILDS, "overlay_color", "overlay_folder"),
     "final_video": ("ad_color", "overlay_browser", "overlay_color", "quick_media"),
@@ -150,8 +150,8 @@ AD_BUILD_FILE = re.compile(rf"verticalad/scripts/montagem/({'|'.join(AD_BUILD_FI
 # reach the sound of the build.
 AD_USED_ONLY_IN = {("ad_sound", "music"): {"cmd_apply", "update_stems"}, ("ad_sound", "review"): {"check_audio_gap", "music_of_delivery"}}
 # Tests of `montagem` that no other file imports: a change in one of them, with the file it tests, runs only itself.
-AD_BUILD_TESTS = ("ad_color", "build_incremental", "build_music_endings", "build_plan", "build_range", "build_turns", "overlay_browser",
-                  "overlay_color", "overlay_folder", "scene3d_mattes", "scene3d_source", "site_source", "voice_sync")
+AD_BUILD_TESTS = ("ad_color", "build_incremental", "build_music_endings", "build_plan", "build_range", "build_turns", "code_in_keys",
+                  "overlay_browser", "overlay_color", "overlay_folder", "scene3d_mattes", "scene3d_source", "site_source", "voice_sync")
 # The api tests that read the fixtures of a production Skill.
 SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests",
                       "publication-packager": "PublicationArchiveTests"}

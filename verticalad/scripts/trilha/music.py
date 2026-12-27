@@ -756,6 +756,7 @@ def cmd_apply(args) -> int:
             raise
         raise SystemExit(f"the track's drop anchor {drop_on_spec!r} ({tr['licenseNote']}) does not resolve in this edit: "
                          f"{e}; pass --drop-on") from None
+    ad_sound.warn_old_sound(work)
     media_tools.log(f"virada em {drop_on_spec} ({drop_on:.3f} s; âncora: {drop_on_from})")
     m = {"file": str(tr["path"]), "dropAt": tr["dropAt"], "dropOn": drop_on_spec}
     if tr["bpm"]:

@@ -15,6 +15,7 @@ import scene_mask
 from layer_plan import LayerPlan, normalize_filters
 
 FREEZE_LOOP = "loop=loop=-1:size=1:start=0"
+PLATE_X264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
 
 
 def take_video_filter(ed: adlib.Edit, k: adlib.Take, tonemap: bool, *, grade=None, colour: adcolor.Colour | None = None) -> str:
