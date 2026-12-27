@@ -635,6 +635,19 @@ test('giving up the preparation of the light video stops it on the server, and i
   assert.equal(await page.evaluate(`${button('Ver em movimento')}.disabled`), false)
 })
 
+test('a server that does not take the cancelling is said, by the light video and by the work of a mask', { skip }, async () => {
+  const words = 'Não deu para cancelar, e o trabalho continua no computador até terminar. Motivo: O banco está ocupado.'
+  await openPanel(adjust, '&stuck&deaf')
+  await page.click(button('Ver em movimento'))
+  await page.click(button('Cancelar o preparo'))
+  await page.until(`document.querySelector(".color-preview").textContent.includes(${JSON.stringify(words)})`)
+  await openPanel(masked({ id: 'p', type: 'person' }), '&stuck&deaf')
+  await page.click(button('Recortar a pessoa'))
+  await page.until('document.querySelector(".color-running button")')
+  await page.click('document.querySelector(".color-running button")')
+  await page.until(`document.querySelector(".color-bad")?.textContent === ${JSON.stringify(words)}`)
+})
+
 test('the border of a range of colour is also said to be approximate', { skip }, async () => {
   await openPanel(masked({ id: 'f', type: 'range', values: { hueStart: 20, hueEnd: 80 } }))
   await page.until('document.querySelector(".color-status").textContent === "Prévia ao vivo"')

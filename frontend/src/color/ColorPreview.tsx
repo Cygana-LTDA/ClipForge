@@ -306,7 +306,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
       const current = await runColorJob(path, revisionId, {
         mode: 'color-source', trackId: item.trackId, itemId: item.itemId,
         startFrame: segment.startFrame + start, endFrame: Math.min(segment.endFrame, segment.startFrame + start + LONGEST),
-      }, signal, ({ status, progress }) => setJob(reviewStatusText(status, progress)))
+      }, signal, ({ status, progress }) => setJob(reviewStatusText(status, progress)), setJobFailure)
       if (current.status !== 'completed') throw new Error(current.error ?? 'O vídeo do trecho não ficou pronto.')
       const file = await fetch(`${API}${path}/revisions/${revisionId}/reviews/${current.id}/artifact`, { signal })
       if (!file.ok) throw new Error('O vídeo do trecho não abriu.')

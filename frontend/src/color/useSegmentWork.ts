@@ -51,7 +51,7 @@ export function useSegmentWork(path: string, revisionId: string, blocks: number)
     setWork({ mode, since, text: 'Na fila', progress: 0 })
     try {
       const job = await runColorJob(path, revisionId, { mode, ...span }, signal,
-        ({ status, progress }) => setWork({ mode, since, text: reviewStatusText(status, progress), progress }))
+        ({ status, progress }) => setWork({ mode, since, text: reviewStatusText(status, progress), progress }), text => setFailure({ mode, text }))
       if (job.status !== 'completed') throw new Error(job.error ?? (job.status === 'cancelled' ? 'O trabalho foi cancelado.' : 'O trabalho não terminou.'))
       return await request<T>(`${path}/revisions/${revisionId}/reviews/${job.id}/artifact`, { signal })
     } catch (reason) {

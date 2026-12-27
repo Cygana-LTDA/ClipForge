@@ -105,6 +105,7 @@ window.fetch = async (url, init) => {
   // With `?picking` the colour under the dropper arrives when the test says so.
   if (path.includes('/color/range') && query.has('picking')) await new Promise<void>((done, fail) => { window.endPick = done; init!.signal?.addEventListener('abort', () => fail(init!.signal!.reason as Error)) })
   if (path.includes('/color/range')) return Response.json({ values: { hueStart: 100, hueEnd: 140 } })
+  if (query.has('deaf') && path.endsWith('/cancel')) return Response.json({ error: 'O banco está ocupado.' }, { status: 500 })
   if (path.endsWith('/reviews')) return Response.json({ id: (JSON.parse(init!.body as string) as { mode: string }).mode, status: query.has('stuck') ? 'running' : 'completed', progress: 40 })
   if (/\/reviews\/[^/]+$/.test(path)) return Response.json({ id: path.split('/').at(-1), status: window.worked ? 'completed' : 'running', progress: 40 })
   if (path.endsWith('mask-follow/artifact')) return Response.json({ startFrame: 0, endFrame: 90, observations: 30, seen: 25, cuts: [], ...(query.has('noface') ? { reason: 'more-than-one' }
