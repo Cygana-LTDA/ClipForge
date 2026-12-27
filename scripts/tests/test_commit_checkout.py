@@ -251,15 +251,24 @@ def shared(tmp_path, monkeypatch):
     return repo, alone
 
 
+# What these options take: my file whole and my line of the page. The copy and the commit are compared with the same text, each in its own test,
+# because the two together are 46 Git processes.
+ASKED = ["a.py", "--take-lines", "docs/index.html", "minha"]
+TAKEN = ["a = 2", "linha 1", "minha 2", *(f"linha {n}" for n in range(3, 8))]
+
+
 def test_the_copy_gets_what_the_commit_with_the_same_options_takes(shared, capfd):
-    repo, alone = shared
-    asked = ["a.py", "--take-lines", "docs/index.html", "minha"]
-    code, copied, paths, announced = alone(*asked)
+    _, alone = shared
+    code, copied, paths, announced = alone(*ASKED)
     assert code == 0 and paths == ["a.py", "docs/index.html"] == list(announced), capfd.readouterr()
-    assert b"minha 2" in copied["docs/index.html"] and b"alheia" not in copied["docs/index.html"]
-    assert commit_paths.main(["-m", "x", *asked]) == 0
-    tested = b"".join(copied[name] for name in paths).decode("utf-8").splitlines()
-    assert tested == git(repo, "show", *(f"HEAD:{name}" for name in paths)).splitlines()
+    assert b"".join(copied[name] for name in paths).decode("utf-8").splitlines() == TAKEN
+
+
+def test_the_commit_takes_what_the_copy_with_the_same_options_got(shared):
+    repo, _ = shared
+    assert commit_paths.main(["-m", "x", *ASKED]) == 0
+    assert git(repo, "show", "--format=", "--name-only", "HEAD").split() == ["a.py", "docs/index.html"]
+    assert git(repo, "show", "HEAD:a.py", "HEAD:docs/index.html").splitlines() == TAKEN
 
 
 def test_the_copy_takes_the_lines_chosen_by_the_codes_of_the_list(shared, capfd):
