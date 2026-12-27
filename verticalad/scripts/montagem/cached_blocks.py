@@ -13,7 +13,8 @@ import adlib
 import media_tools
 import plate_filters
 import scheduler
-from build_cache import file_stamp, input_key, tool_stamp, write_json
+from build_cache import file_stamp, input_key, tool_stamp
+from safe_write import write_json
 
 # Block mode (build.py --blocks, or CLIPFORGE_VERTICAL_AD_BLOCKS=1): see BLOCK_SECONDS.
 BLOCKS_ENV = "CLIPFORGE_VERTICAL_AD_BLOCKS"

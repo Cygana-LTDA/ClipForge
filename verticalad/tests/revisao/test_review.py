@@ -159,14 +159,6 @@ def test_invalid_decisions_are_rejected(doc):
         review.validate_decisions(doc)
 
 
-def test_atomic_write_replaces_without_leftovers(tmp_path):
-    p = tmp_path / "review" / "listen.json"
-    review.write_json_atomic(p, {"a": "ç"})
-    review.write_json_atomic(p, {"a": 2})
-    assert json.loads(p.read_text(encoding="utf-8")) == {"a": 2}
-    assert [f.name for f in p.parent.iterdir()] == ["listen.json"]
-
-
 # ---------------------------------------------------------------- cut edges and cover
 
 def test_edge_offscreen_finds_dictation_and_ignores_presenter_breath_and_noise():

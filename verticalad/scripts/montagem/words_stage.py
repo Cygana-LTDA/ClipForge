@@ -22,7 +22,7 @@ import module_home
 import overlay_folder
 import speech
 import take_speech
-from build_cache import write_json
+from safe_write import write_json
 
 
 def stage_words(ed: adlib.Edit, work: Path, cache: Path | None = None, cache_only: bool = False):

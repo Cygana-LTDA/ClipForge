@@ -38,7 +38,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -54,6 +53,7 @@ import gaze as gazelib
 import ingest
 import media_cache
 from build_cache import input_key
+from safe_write import write_json
 
 SCHEMA = "clipforge.speaker-map"
 VERSION = 1
@@ -553,12 +553,6 @@ def motion_check(phrases: list[dict], still: float = MOUTH_STILL, moving: float 
     return notes
 
 
-def write_json_atomic(path: Path, obj) -> None:
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("source", help="raw video or audio")
@@ -740,7 +734,7 @@ def main():
         out["mouthMotion"] = {"fps": MOTION_FPS, "baselineLuma": round(motion["baseline"], 3),
                               "unit": "mean |frame diff| in the mouth box, smoothed 1/3 s, / the window's 25th percentile "
                                       "(1.0 = as still as usual)"}
-    write_json_atomic(work / "speakers.json", out)
+    write_json(work / "speakers.json", out, indent=1)
 
     if pitch is not None:
         media_tools.log(f"\nby pitch: split={str(pitch['split']).lower()}, low ~{pitch['low']} Hz, high ~{pitch['high']} Hz, "

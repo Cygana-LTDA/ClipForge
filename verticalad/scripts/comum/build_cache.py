@@ -1,16 +1,15 @@
 """Local receipts for completed stages of a vertical-ad build."""
 import hashlib
 import json
-import os
 import shutil
 import stat
 import sys
-import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import safe_write
 from whisper_lock import _try_lock, _unlock
 
 
@@ -43,18 +42,6 @@ def tree_content(root: Path) -> list:
     return [[p.relative_to(root).as_posix(), content_hash(p)] for p in sorted(root.rglob("*")) if p.is_file()]
 
 
-def write_json(path: Path, data) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    tmp = Path(name)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False)
-        os.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
-
-
 class StageReceipt:
     def __init__(self, work: Path, stage: str, key: str, outputs: list[Path]):
         self.path = work / ".build-cache" / f"{stage}.json"
@@ -76,7 +63,7 @@ class StageReceipt:
         snapshot = self._snapshot()
         if snapshot is None:
             raise RuntimeError(f"{self.path.stem}: cannot cache incomplete outputs")
-        write_json(self.path, snapshot)
+        safe_write.write_json(self.path, snapshot)
 
     def _snapshot(self) -> dict | None:
         outputs = [file_stamp(path) for path in self.outputs]

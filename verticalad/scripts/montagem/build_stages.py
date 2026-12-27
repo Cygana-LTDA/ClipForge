@@ -9,7 +9,8 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import adlib
 import scene3d_source
 import take_speech
-from build_cache import file_stamp, write_json
+from build_cache import file_stamp
+from safe_write import write_json
 
 STAGES = ["words", "overlay", "base", "audio", "frames", "compose"]
 RENDER_STAGES = {"base", "frames", "compose"}

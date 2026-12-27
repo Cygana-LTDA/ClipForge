@@ -90,6 +90,7 @@ import layer_plan  # noqa: E402
 import media_tools  # noqa: E402
 import plate_filters  # noqa: E402
 from build_cache import file_stamp, input_key, tool_stamp  # noqa: E402
+from safe_write import write_text  # noqa: E402
 
 AUDIO_MODE = {"voice": "", "ambient": "som ambiente", "mute": "mudo"}
 COLUMNS = ["#", "Quadros", "No vídeo", "Trecho", "Aparece", "Fala", "Roteiro", "Imagem", "Voz", "Fala ouvida",
@@ -941,12 +942,6 @@ def render_sheet(ed, table: list[dict], words, note, out: Path, stats=None, ev=N
 
 
 # ------------------------------------------------------------------ main
-
-def write_text(path: Path, text: str) -> None:
-    tmp = path.with_name(f".{path.name}.tmp-{os.getpid()}")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)
-
 
 FORMATS = {"md": {"md"}, "html": {"html"}, "png": {"png"}, "both": {"md", "html"}, "all": {"md", "html", "png"}}
 

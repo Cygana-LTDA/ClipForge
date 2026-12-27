@@ -37,6 +37,10 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+from safe_write import write_json  # noqa: E402
+
 
 def dur(p: Path) -> float:
     return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
@@ -67,12 +71,6 @@ def wait_ready(paths: list[Path], timeout: float, poll: float = 1.0, log=print) 
             log("aguardando: " + ", ".join(str(p) for p in missing))
             said = True
         time.sleep(poll)
-
-
-def write_json_atomic(path: Path, obj) -> None:
-    tmp = part_of(path)
-    tmp.write_text(json.dumps(obj, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
 
 
 def plate_filter(n: int, scale: float, x: int, y: int, feather: int, alpha_lo: int, alpha_hi: int) -> str:
@@ -152,13 +150,13 @@ def main(argv: list[str] | None = None) -> int:
         tmp.unlink(missing_ok=True)
         raise
     scroll = site.with_name(site.name[:-len(site.suffix)] + ".scroll.json") if site.suffix else None
-    write_json_atomic(out.with_suffix(".json"), {
+    write_json(out.with_suffix(".json"), {
         "plate": str(out.resolve()), "site": str(site.resolve()),
         "siteScroll": str(scroll.resolve()) if scroll and scroll.is_file() else None,
         "matte": str(m.resolve()), "source": info["source"], "sourceStart": info["start"],
         "sourceEnd": info["end"], "frames": n, "duration": round(t, 3),
         "face": {"scale": a.scale, "x": a.x, "y": a.y, "feather": a.feather,
-                 "alphaLo": a.alpha_lo, "alphaHi": a.alpha_hi}})
+                 "alphaLo": a.alpha_lo, "alphaHi": a.alpha_hi}}, indent=1)
     print(f"ok: {out} ({n} quadros, {t:.2f}s)")
     return 0
 

@@ -192,13 +192,6 @@ def test_phrase_level_ignores_unmeasured_words():
     assert speakers.group_phrases(words)[0]["db"] == -20.0
 
 
-def test_write_json_atomic(tmp_path):
-    p = tmp_path / "speakers.json"
-    speakers.write_json_atomic(p, {"schema": speakers.SCHEMA, "text": "ação"})
-    assert json.loads(p.read_text(encoding="utf-8"))["text"] == "ação"
-    assert not (tmp_path / "speakers.json.tmp").exists()
-
-
 # ---------------------------------------------------------------- takes.py
 
 def _map(tmp_path, source, **kw):

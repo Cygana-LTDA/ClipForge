@@ -168,7 +168,7 @@ AD_ASSEMBLER = ("ad_delivery", "ad_files", "ad_sound", "ad_timing", "base_stage"
 AD_ASSEMBLER_USERS_SCENE3D = ["test_boards.py", "test_fit.py"]
 
 # What the cut-out of the person loads from the ad and the queue: PersonCutter.Files (SequencePerson.cs), without the worker's own.
-PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/(build_cache|media_cache|media_tools|module_home))\.py",
+PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/(build_cache|media_cache|media_tools|module_home|safe_write))\.py",
                 r"scheduler/((scheduler|jobqueue|job_memory|machine_usage|whisper_lock)\.py|job-resources\.json)")
 
 # {example of the Core: test of the screen that reads the same one}

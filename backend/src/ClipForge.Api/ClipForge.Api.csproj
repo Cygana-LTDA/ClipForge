@@ -28,7 +28,7 @@
     <None Include="../../../worker/matting/person.py" Link="person/worker/matting/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../../verticalad/scripts/adpaths.py" Link="person/verticalad/scripts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../../verticalad/scripts/recorte/matte.py" Link="person/verticalad/scripts/recorte/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="../../../verticalad/scripts/comum/build_cache.py;../../../verticalad/scripts/comum/media_cache.py;../../../verticalad/scripts/comum/media_tools.py;../../../verticalad/scripts/comum/module_home.py"
+    <None Include="../../../verticalad/scripts/comum/build_cache.py;../../../verticalad/scripts/comum/media_cache.py;../../../verticalad/scripts/comum/media_tools.py;../../../verticalad/scripts/comum/module_home.py;../../../verticalad/scripts/comum/safe_write.py"
       Link="person/verticalad/scripts/comum/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../../scheduler/scheduler.py;../../../scheduler/jobqueue.py;../../../scheduler/job_memory.py;../../../scheduler/machine_usage.py;../../../scheduler/whisper_lock.py;../../../scheduler/job-resources.json"
       Link="person/scheduler/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

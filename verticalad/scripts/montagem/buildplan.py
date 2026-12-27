@@ -46,7 +46,8 @@ import take_plates
 import take_speech
 import ui_frames
 import words_stage
-from build_cache import file_stamp, write_json
+from build_cache import file_stamp
+from safe_write import write_json
 
 PLAN_FILE = "plan.json"
 PLAN_VERSION = 1

@@ -45,6 +45,7 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import adlib  # noqa: E402
 import media_tools  # noqa: E402
 import track_catalog  # noqa: E402
+from safe_write import write_json  # noqa: E402
 
 STEMS_SCHEMA = "clipforge.vertical-ad-stems"
 AN_SR = 22050
@@ -491,12 +492,6 @@ def confidence(m: dict, declared: dict | None = None) -> str:
 
 # ---------------------------------------------------------------- catalog
 
-def write_atomic(path: Path, obj) -> None:
-    tmp = path.with_name(f".{path.name}.tmp-{os.getpid()}")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
-
-
 def new_catalog() -> dict:
     return {"schema": track_catalog.CATALOG_SCHEMA, "version": 1, "tracks": []}
 
@@ -575,7 +570,7 @@ def cmd_scan(args) -> int:
     for t in cat["tracks"]:
         if not (folder / t["file"]).exists():
             media_tools.log(f"! {t['id']}: {t['file']} não existe mais na pasta; entrada mantida")
-    write_atomic(cpath, cat)
+    write_json(cpath, cat, indent=2, end="\n")
     media_tools.log(f"catálogo: {cpath} ({len(cat['tracks'])} faixas)")
     return 0
 
@@ -591,7 +586,7 @@ def register(folder: Path, files: list[Path]) -> dict:
         if f.parent != folder:
             raise ValueError(f"{f} is not inside {folder}")
         scan_track(cat, f)
-    write_atomic(cpath, cat)
+    write_json(cpath, cat, indent=2, end="\n")
     media_tools.log(f"catálogo: {cpath} ({len(cat['tracks'])} faixas)")
     return cat
 
@@ -809,7 +804,7 @@ def cmd_apply(args) -> int:
     manifest = {**res, "dropOnAnchor": drop_on_spec, "dropOnFrom": drop_on_from, "trackStart": round(tr["dropAt"] - drop_on, 3), "bpm": tr["bpm"],
                 "licenseNote": tr["licenseNote"], "origin": tr["origin"], "approved": tr["approved"], "edit": str(ed.path), "video": str(video), "videoSource": "stems" if stems else "delivered",
                 "stemsUpdated": stems_updated, "mix": mix, "videoPacketsIdentical": same, "seconds": round(elapsed, 2), "createdAt": now_iso()}
-    write_atomic(mdir / "apply.json", manifest)
+    write_json(mdir / "apply.json", manifest, indent=2, end="\n")
     media_tools.log(f"wrote {out} ({lufs} LUFS, TP {tp} dBFS, {elapsed:.1f} s, video packets identical)")
     progress(100)
     if args.json:

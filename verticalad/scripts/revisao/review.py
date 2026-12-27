@@ -83,6 +83,7 @@ from ad_sound import bus_filter, mix_settings, wav_samples
 from ad_timing import load_timing
 from take_speech import WHISPER_TAG, valid_cached_words
 from build_cache import input_key, tool_stamp
+from safe_write import write_json
 
 # Reels-only mask of the sheets before destinations existed (== zones.mask_filter(["reels"])); the
 # sheets now use zones.mask_filter(<edit destinations>).
@@ -421,21 +422,6 @@ def apply_decisions(items: list[dict], decisions: list[dict], take_texts: dict[s
             ok = any(_contains(norm_tokens(t), want) for t in texts)
         it["resolved"] = bool(ok)
     return items
-
-
-def write_json_atomic(path: Path, obj) -> None:
-    """tmp file in the same folder + os.replace, so the API never reads a half-written queue."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(obj, f, ensure_ascii=False, indent=1)
-            f.write("\n")
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
 
 
 # ---------------------------------------------------------------- cut edges (pure)
@@ -1403,11 +1389,11 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
              "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
              "items": [{"id": it["id"], "kind": it["kind"], "take": it["take"], "start": it["start"], "end": it["end"],
                         "expected": it["expected"], "heard": it["heard"], "note": it["note"], "resolved": it["resolved"]} for it in items]}
-    write_json_atomic(rv / "listen.json", queue)
+    write_json(rv / "listen.json", queue, indent=1, end="\n")
     report["problems"] = problems
     report["listening"] = {"path": str(rv / "listen.json"), "total": len(items), "pending": sum(not it["resolved"] for it in items)}
     report["sheets"] = [str(rv / f) for f in ("sheet.png", "cuts.png", "compare.png", "caption-face.png") if (rv / f).exists()]
-    write_json_atomic(rv / "review.json", report)
+    write_json(rv / "review.json", report, indent=1, end="\n")
     for it in queue["items"]:
         media_tools.log(f"listen {it['id']:<16} {it['start']:6.2f}-{it['end']:6.2f} {'ok ' if it['resolved'] else '...'} "
                         f"{it['expected']!s} -> {it['heard']!s}")
