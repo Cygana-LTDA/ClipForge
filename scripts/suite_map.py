@@ -152,8 +152,9 @@ FORMAT_PARITY = {**FORMAT_USERS, "core": ["--filter", "FullyQualifiedName~FrameF
                  "animation": ["tests/frame-formats.test.ts"], "frontend": ["tests/frameFormats.test.ts"]}
 
 # The test runner by part (scripts/testrunner): the test files that a change there runs, the ones of the part itself and of
-# every part, program or test that imports it, besides RUNNER_ALWAYS. None = the whole suite: every part uses `common`, and the
-# 13 files that use `execution` take longer one after the other (91 s) than the whole suite in parts (68 s, 27/12/2026).
+# every part, program or test that imports it, besides RUNNER_ALWAYS. None = the whole suite: every part uses `common`, and
+# the files of `execution` and of `suite_run` take longer one after the other (91 and 76 s) than the whole suite in parts (69 s,
+# 27/12/2026). So do those of half the pairs of parts, so a change in two of them is the whole suite too (plan_changed).
 # scripts/tests/test_testrunner_parts.py reads the imports and fails when one of them is not here. One step only, as in the
 # ad: a part two imports away is left to --full.
 RUNNER_PARTS: dict[str, list[str] | None] = {
@@ -174,10 +175,11 @@ RUNNER_PARTS: dict[str, list[str] | None] = {
     "kept_results": ["runner_kept_results", "runner_outputs", "runner_rounds", "deliveries", "run_log"],
     "reporting": ["runner_reporting", "runner_rounds", "runner_suite_run"],
     "new_tests": ["runner_rounds", "runner_suite_run", "run_log", "time_limit"],
-    "suite_run": ["runner_suite_run", "runner_rounds", "deliveries", "run_log", "suite_parts", "time_limit"],
+    "suite_run": None,
     "copies": ["commit_checkout", "deliveries"],
     "rounds": ["runner_rounds", "deliveries", "full_alone", "run_log"],
 }
+RUNNER_PART = re.compile(r"scripts/testrunner/\w+\.py$")
 # The entry program, which imports the parts, how they are divided, and the checker of the anchors that their comments cite.
 RUNNER_ALWAYS = ["test_run_tests.py", "test_testrunner_parts.py", "test_check_skills.py::test_repository_follows_the_standard"]
 RUNNER_TESTS = sorted({name for tests in RUNNER_PARTS.values() for name in tests or () if name.startswith("runner_")} | {"runner_common"})
@@ -315,6 +317,8 @@ def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
                     wanted.setdefault(suite, []).append(args)
         if not matched:
             unmapped.append(path)
+    if len({name for name in files if RUNNER_PART.match(name.replace("\\", "/"))}) > 1:
+        wanted["scripts"].append(None)
     plan = {}
     for suite in SUITES:                        # the order of SUITES
         if suite not in wanted:

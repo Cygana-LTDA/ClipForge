@@ -77,6 +77,15 @@ def test_a_change_in_a_part_calls_the_tests_of_who_uses_it():
                   {"prog": {"b"}}) == {"test_runner_a.py", "test_x.py"}
 
 
+def test_two_parts_at_once_call_the_whole_suite_and_a_part_with_its_own_test_does_not():
+    """Their files run one after the other: together they took longer than the whole suite, which runs in parts."""
+    ask = lambda *paths: suite_map.plan_changed(list(paths))[0]["scripts"]
+    assert ask("scripts/testrunner/lanes.py", "scripts/testrunner/builds.py") == ask("scripts\\testrunner\\lanes.py", "scripts/testrunner/builds.py") == []
+    alone = ask("scripts/testrunner/lanes.py")
+    assert alone and ask("scripts/testrunner/lanes.py", "scripts/testrunner/lanes.py") == alone
+    assert set(ask("scripts/testrunner/lanes.py", "scripts/tests/test_runner_lanes.py")) == {*alone, "test_map_reads.py"}
+
+
 def test_a_file_of_these_tests_calls_itself_and_the_rest_of_scripts_calls_everything():
     ask = lambda path: suite_map.plan_changed([path])[0]["scripts"]
     for name in TESTS:
