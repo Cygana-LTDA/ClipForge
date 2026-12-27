@@ -30,7 +30,7 @@ const { pathToFileURL } = require('url');
 
 const MODULE = path.resolve(__dirname, '..');
 const ROOT = path.resolve(MODULE, '..');
-const BRANDS = path.join(ROOT, 'skills', 'clipforge-vertical-ad', 'brands');   // the same as adlib.BRANDS_DIR
+const BRANDS = path.join(ROOT, 'skills', 'clipforge-vertical-ad', 'brands');   // the same as module_home.BRANDS_DIR
 const puppeteer = require(path.join(MODULE, 'renderer/node_modules/puppeteer-core'));
 const { look } = require('./look.js');
 

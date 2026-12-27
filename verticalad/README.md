@@ -2,12 +2,12 @@
 
 O programa que monta os anúncios a partir da gravação. O fluxo de trabalho, os contratos do `edit.json` e as regras
 editoriais estão na Skill [`clipforge-vertical-ad`](../skills/clipforge-vertical-ad/SKILL.md), que também guarda os
-kits de marca (`brands/`) e os exemplos (`examples/`). A pasta dos kits está escrita em `adlib.BRANDS_DIR` e no
+kits de marca (`brands/`) e os exemplos (`examples/`). A pasta dos kits está escrita em `module_home.BRANDS_DIR` e no
 `covers/cover.js`; um teste compara os dois.
 
 | Pasta | O que tem |
 |---|---|
-| `scripts/comum/` | `adlib` (documento, FFmpeg, cor), estilo de legenda, zonas seguras, rosto, caches, migração do `edit.json`. |
+| `scripts/comum/` | `adlib` (regras do `edit.json`) e as ferramentas que todos usam ([mapa](../docs/index.html#anuncio-arquivos)): FFmpeg, fala, cor, estilo de legenda, zonas seguras, rosto, caches, migração. |
 | `scripts/montagem/` | `build.py` (a entrada), um arquivo por etapa e por assunto ([mapa](../docs/index.html#anuncio-arquivos)), efeitos sonoros, voz de fundo, texto de página, luz, máscara, sombra e câmera das cenas. |
 | `scripts/legenda/` | Agrupamento, legenda × rosto, contraste, área segura. |
 | `scripts/trilha/` | `track_catalog.py` (leitura do catálogo e da nota de licença), `music.py` (medição e troca) e `musicgen.py` (trilha por código). |
