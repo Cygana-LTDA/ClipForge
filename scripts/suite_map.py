@@ -230,6 +230,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/vertical-ad/", {"vertical-ad": AD_EXAMPLES}),
     (r"verticalad/scripts/legenda/capcontrast\.py$", {"core": ["--filter", "FullyQualifiedName~CaptionContrast"]}),
     (r"animation/fixtures/curves/", {"pixelstudio": ["test_movimento.py"]}),
+    (r"scripts/tests/ffmpeg-versions\.json$", {"api": ["--filter", "FullyQualifiedName~YtDlpHealth"], "scripts": ["test_ffmpeg_version.py"]}),
     (r"animation/fixtures/transcripts/", {"api": ["--filter", "FullyQualifiedName~AnimationNarrationSource"]}),
     (r"animation/src/brand/logos\.data\.ts$", {"pixelstudio": ["test_cygana.py::test_a_forma_guardada_e_a_oficial"]}),
     (r"animation/src/lint/motion\.ts$", {"scene3d": ["test_flash.py"]}),

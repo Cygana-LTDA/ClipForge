@@ -126,12 +126,15 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
     }
 
     /// <summary>Only a warning, never a refusal: another version usually works, and one that does not is hard to recognise by its error.
-    /// The number of the tested one is written once, in <c>Ffmpeg:TestedVersion</c>; <c>scripts/ffmpeg-version.ps1</c> reads the same place and says the same.</summary>
+    /// The number of the tested one is written once, in <c>Ffmpeg:TestedVersion</c>. <c>scripts/ffmpeg-version.ps1</c> reads the same place, and
+    /// <c>scripts/tests/ffmpeg-versions.json</c> holds both to the same sentences.</summary>
     private string? AnotherVersion(string program, string? installed)
     {
         var tested = configuration["Ffmpeg:TestedVersion"];
         // «ffmpeg version 9.0-full_build-www.gyan.dev Copyright…»: what comes after the hyphen says who built it.
-        if (string.IsNullOrWhiteSpace(tested) || installed?.Split(' ') is not [_, "version", var version, ..]) return null;
+        if (string.IsNullOrWhiteSpace(tested) || installed is null) return null;
+        if (installed.Split(' ', StringSplitOptions.RemoveEmptyEntries) is not [_, "version", var version, ..])
+            return $"Não consegui ler a versão do {program}. O ClipForge foi testado com o {tested}.";
         var number = version.Split('-')[0];
         return number == tested ? null : $"Este computador tem o {program} {(number is "N" or "" ? version : number)}, e o ClipForge foi testado com o {tested}. " +
             "Pode funcionar normalmente. Se um vídeo der erro ou sair diferente, comece por aqui.";

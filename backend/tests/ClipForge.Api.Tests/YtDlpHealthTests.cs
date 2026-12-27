@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ClipForge.Api.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -118,20 +119,22 @@ public sealed class YtDlpHealthTests : IDisposable
         Assert.Null((await Diagnosis()).Health);
     }
 
-    [Theory]
-    [InlineData("ffmpeg version 9.0-full_build-www.gyan.dev Copyright (c) 2000-2026", null)]
-    [InlineData("ffmpeg version 9.0 Copyright (c) 2000-2026", null)]
-    [InlineData("ffmpeg version 9.1.2-essentials_build Copyright (c) 2000-2027", "9.1.2")]
-    [InlineData("ffmpeg version N-118000-gabc123 Copyright (c) 2000-2026", "N-118000-gabc123")]
-    [InlineData("something else", null)]
-    public async Task Another_FFmpeg_is_a_warning_with_both_versions_and_never_a_missing_program(string installed, string? named)
+    /// <summary>The same examples as <c>scripts/tests/test_ffmpeg_version.py</c>: the setup and the application say the same.</summary>
+    [Fact]
+    public async Task Another_FFmpeg_is_a_warning_with_both_versions_and_never_a_missing_program()
     {
-        _settings["Ffmpeg:TestedVersion"] = "9.0";
-        _runner.Version = installed;
-        var status = (await Youtube().CheckDependenciesAsync(default)).Single(item => item.Name == "FFmpeg");
-        Assert.Equal((true, installed), (status.Installed, status.Version));
-        if (named is null) Assert.Null(status.Note);
-        else Assert.StartsWith($"Este computador tem o FFmpeg {named}, e o ClipForge foi testado com o 9.0.", status.Note);
+        var examples = JsonNode.Parse(File.ReadAllText(RepositoryRoot.PathOf("scripts", "tests", "ffmpeg-versions.json")))!;
+        _settings["Ffmpeg:TestedVersion"] = (string)examples["tested"]!;
+        foreach (var example in examples["cases"]!.AsArray())
+        {
+            _runner.Version = (string)example!["line"]!;
+            var found = await Youtube().CheckDependenciesAsync(default);
+            foreach (var program in new[] { "FFmpeg", "ffprobe" })
+            {
+                var status = found.Single(item => item.Name == program);
+                Assert.Equal((true, _runner.Version, ((string?)example["says"])?.Replace("PROGRAMA", program)), (status.Installed, status.Version, status.Note));
+            }
+        }
     }
 
     [Fact]
