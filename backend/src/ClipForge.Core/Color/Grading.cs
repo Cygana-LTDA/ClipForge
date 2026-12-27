@@ -49,7 +49,7 @@ public static partial class Grading
         if (grade.Version != Version) throw new ArgumentException($"Cor: este programa lê a versão {Version} do ajuste, e este é da versão {grade.Version}.");
         if (grade.MathVersion != MathVersion)
             throw new ArgumentException($"Cor: este programa conhece a conta de cor versão {MathVersion}, e o ajuste pede a versão {grade.MathVersion}.");
-        if (grade.Layers is null || grade.Layers.Count > MaxLayers) throw new ArgumentException($"Cor: informe até {MaxLayers} camadas.");
+        if (grade.Layers is null || grade.Layers.Count > MaxLayers) throw EditRefusal.Of(EditRefusal.TooManyLayers, $"Cor: informe até {MaxLayers} camadas.", ("max", MaxLayers));
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var converted = true;
         foreach (var layer in grade.Layers)
@@ -60,12 +60,12 @@ public static partial class Grading
             {
                 if (!types.TryGet(layer.Type, out var type))
                     throw new ArgumentException($"tipo desconhecido ({layer.Type}). Use {string.Join(", ", types.Select(known => known.Name))}.");
-                if (type.First && !converted) throw new ArgumentException($"{type.Name} converte a gravação e precisa vir antes das outras camadas.");
+                if (type.First && !converted) throw EditRefusal.Of(EditRefusal.ConversionLate, $"{type.Name} converte a gravação e precisa vir antes das outras camadas.");
                 converted = type.First;
                 Validate(layer, type, extent);
             }
             // By the name the person sees, when it is one.
-            catch (ArgumentException problem) { throw new ArgumentException($"Cor, camada {(Named(layer) ? layer.Name : layer.Id)}: {problem.Message}", problem); }
+            catch (ArgumentException problem) { throw EditRefusal.Carry(new ArgumentException($"Cor, camada {(Named(layer) ? layer.Name : layer.Id)}: {problem.Message}", problem), problem, layer.Id); }
         }
         GradeSteps.Validate(grade, types);
         GradeEffects.Validate(grade);
@@ -77,7 +77,7 @@ public static partial class Grading
         var (converts, called) = GradeStages.IsTechnical(layer) ? (true, "LUT técnica") : (type.First || !type.TakesStrength, type.Name);
         if (layer.Mask is { } mask)
         {
-            if (converts) throw new ArgumentException($"{called} é uma conversão e vale para a imagem inteira. Tire mask.");
+            if (converts) throw EditRefusal.Of(EditRefusal.ConversionTakes, $"{called} é uma conversão e vale para a imagem inteira. Tire mask.", ("what", "mask"));
             GradeMasks.Validate(mask, extent);
         }
         if (layer.Name is not null && !Named(layer))
@@ -85,15 +85,15 @@ public static partial class Grading
         Choice(layer.Blend, GradeBlend.Modes, "blend");
         Choice(layer.Input, GradeBlend.Inputs, "input");
         if (converts && (Chosen(layer.Blend, GradeBlend.Normal) ?? Chosen(layer.Input, GradeBlend.Previous)) is not null)
-            throw new ArgumentException($"{called} é uma conversão e não aceita blend nem input. Tire os dois, ou deixe blend normal e input previous.");
-        SequenceFinishing.Range(layer.Strength, StrengthRange.Min, StrengthRange.Max, Strength);
+            throw EditRefusal.Of(EditRefusal.ConversionTakes, $"{called} é uma conversão e não aceita blend nem input. Tire os dois, ou deixe blend normal e input previous.", ("what", "blend"));
+        SequenceFinishing.Range(layer.Strength, StrengthRange, Strength);
         if (!type.TakesStrength && (layer.Strength != 1 || layer.Keys?.ContainsKey(Strength) == true))
-            throw new ArgumentException($"{type.Name} é uma conversão e não tem força. Tire strength ou desligue a camada.");
+            throw EditRefusal.Of(EditRefusal.ConversionTakes, $"{type.Name} é uma conversão e não tem força. Tire strength ou desligue a camada.", ("what", Strength));
 
         foreach (var (name, value) in layer.Values ?? new Dictionary<string, double>())
         {
             var parameter = Known(type.Parameters, name, "controle");
-            SequenceFinishing.Range(value, parameter.Min, parameter.Max, name);
+            SequenceFinishing.Range(value, parameter, name);
         }
         foreach (var (name, points) in layer.Curves ?? new Dictionary<string, GradePoint[]>()) Validate(name, points, Known(type.Curves, name, "curva"));
         foreach (var (name, text) in layer.Options ?? new Dictionary<string, string>())
@@ -110,7 +110,7 @@ public static partial class Grading
         {
             foreach (var name in keys.Keys)
                 if (layer.Values?.ContainsKey(name) == true || name == Strength && layer.Strength != 1)
-                    throw new ArgumentException($"{name} está parado e animado ao mesmo tempo. Deixe em um lugar só.");
+                    throw EditRefusal.Of(EditRefusal.StillAndMoving, $"{name} está parado e animado ao mesmo tempo. Deixe em um lugar só.", ("control", name));
             var animated = new Dictionary<string, FinishParameter>(type.Parameters) { [Strength] = StrengthRange };
             SequenceFinishing.Validate(keys, animated, extent, _ => null);
         }
@@ -132,18 +132,19 @@ public static partial class Grading
         // One point is a level all over the curve; between two ends that go on, a line needs two.
         var least = spec.Ends == GradeCurveEnds.Extend ? 2 : 1;
         if (points is null || points.Length < least || points.Length > MaxCurvePoints || points.Contains(null!))
-            throw new ArgumentException($"{name}: use de {least} a {MaxCurvePoints} pontos.");
+            throw EditRefusal.Of(EditRefusal.CurvePoints, $"{name}: use de {least} a {MaxCurvePoints} pontos.", ("control", name), ("min", least), ("max", MaxCurvePoints));
         var around = spec.Ends == GradeCurveEnds.Around;
         for (var i = 0; i < points.Length; i++)
         {
-            SequenceFinishing.Range(points[i].X, spec.MinX, spec.MaxX, $"{name}, x");
-            SequenceFinishing.Range(points[i].Y, spec.MinY, spec.MaxY, $"{name}, y");
+            SequenceFinishing.Range(points[i].X, spec.MinX, spec.MaxX, name, axis: "x");
+            SequenceFinishing.Range(points[i].Y, spec.MinY, spec.MaxY, name, axis: "y");
             if (around && points[i].X == spec.MaxX)
-                throw new ArgumentException(FormattableString.Invariant($"{name}: {spec.MaxX} e {spec.MinX} são o mesmo lugar. Use {spec.MinX}."));
+                throw EditRefusal.Of(EditRefusal.CurveEnds, EditRefusal.Say($"{name}: {spec.MaxX} e {spec.MinX} são o mesmo lugar. Use {spec.MinX}."), ("control", name), ("min", spec.MinX), ("max", spec.MaxX));
             var gap = i > 0 ? points[i].X - points[i - 1].X : around && points.Length > 1 ? points[0].X + spec.MaxX - spec.MinX - points[^1].X : double.MaxValue;
             // The subtraction of two written numbers may miss the gap by a rounding.
             if (gap < spec.MinGap - 1e-9)
-                throw new ArgumentException(FormattableString.Invariant($"{name}: os pontos devem ir da esquerda para a direita, com pelo menos {spec.MinGap} entre um e outro{(around ? ", também na volta do círculo" : "")}."));
+                throw EditRefusal.Of(EditRefusal.CurveGap, EditRefusal.Say($"{name}: os pontos devem ir da esquerda para a direita, com pelo menos {spec.MinGap} entre um e outro{(around ? ", também na volta do círculo" : "")}."),
+                    ("control", name), ("gap", spec.MinGap), ("around", around));
         }
     }
 

@@ -100,10 +100,10 @@ public sealed class ColorWarperTests
 
     [Theory]
     // The point passes its neighbour, two points cross, and a ring falls inside the one before it.
-    [InlineData("hue", 1, 2, 45, 0, "linha 2, coluna 3 (matiz 60°, croma 0.12)")]
+    [InlineData("hue", 1, 2, 45, 0, "linha 2, coluna 3 (matiz 60°, croma 0,12)")]
     [InlineData("hue", 0, 8, 25, -25, "linha 1, coluna")]
-    [InlineData("saturation", 1, 3, .3, 1, "linha 2, coluna 4 (matiz 90°, croma 0.12)")]
-    [InlineData("saturation", 0, 0, 2, 1, "linha 1, coluna 1 (matiz 0°, croma 0.06)")]
+    [InlineData("saturation", 1, 3, .3, 1, "linha 2, coluna 4 (matiz 90°, croma 0,12)")]
+    [InlineData("saturation", 0, 0, 2, 1, "linha 1, coluna 1 (matiz 0°, croma 0,06)")]
     public void AFoldIsRefusedAndTheMessageSaysWhichPointToTakeBack(string grid, int ring, int column, double value, double next, string point)
     {
         var moved = Grid(grid == "hue" ? 0 : 1, (ring, column, value), (ring, column + 1, next));

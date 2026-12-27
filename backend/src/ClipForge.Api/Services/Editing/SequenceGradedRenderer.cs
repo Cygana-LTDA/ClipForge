@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Globalization;
 using ClipForge.Api.Services.Editing.Color;
 
 namespace ClipForge.Api.Services.Editing;
@@ -7,18 +9,22 @@ public sealed partial class SequenceReviewRenderer
 {
     /// <summary>Runs a compiled plan with the colour tables it names. The tables of an animated grade go away with the run, also when it
     /// fails or is cancelled.</summary>
+    /// <param name="watch">Told how much of the frames is ready while they are drawn. Null for what takes a moment.</param>
     /// <exception cref="SequenceDiskException">The tables do not fit.</exception>
     internal async Task<ProcessResult> RunGradedAsync(SequenceRenderPlan plan, IReadOnlyCollection<GradeFile> grades, IReadOnlyList<string> arguments,
-        string work, TimeSpan timeout, CancellationToken ct)
+        string work, TimeSpan timeout, CancellationToken ct, DrawWatch? watch = null)
     {
-        if (grades.Count == 0) return await runner.RunAsync("ffmpeg", arguments, ct, work, timeout);
+        if (grades.Count == 0) return await DrawAsync();
         SequencePiecesDisk.RequireTables(grades.DistinctBy(file => file.Name).Sum(file => file.Bytes), FreeBytes(work));
         try
         {
             await SequenceGrades.WriteAsync(grades, work, plan.GradeCache, ct);
-            return await runner.RunAsync("ffmpeg", arguments, ct, work, timeout);
+            return await DrawAsync();
         }
         finally { SequenceGrades.RemoveMoving(grades, work); }
+
+        Task<ProcessResult> DrawAsync() => watch is null ? runner.RunAsync("ffmpeg", arguments, ct, work, timeout)
+            : FfmpegProgress.RunAsync(runner, arguments, watch, work, timeout, ct);
     }
 
     /// <summary>Some twenty minutes of recording at 60 frames a second.</summary>
@@ -40,11 +46,12 @@ public sealed partial class SequenceReviewRenderer
         foreach (var block in asked.Distinct().Order())
             if (await kept.FindAsync(people.Key(block), ct) is { } path) ready[block] = Named(path);
             else missing.Add(block);
-        if (missing.Count > 0 && !make) throw new SequenceMediaException(PersonCut.NotReady);
+        if (missing.Count > 0 && !make) throw PersonCut.NotReady();
+        var rate = missing.Count > 0 ? await FrameRateAsync(source, missing[0].Stream, ct) : null;
         for (var index = 0; index < missing.Count; index++)
         {
             var block = missing[index];
-            SequencePiecesDisk.RequirePerson(PersonCut.Size(people.Recording), missing.Count - index, FreeBytes(work));
+            SequencePiecesDisk.RequirePerson(PersonCut.Size(people.Recording), missing.Count - index, rate, FreeBytes(work));
             var stream = plan.Document.Source.Streams.Single(one => one.Index == block.Stream);
             var bytes = await cutter.RunAsync(source, stream, plan.Document.Source.OriginMicroseconds, PersonCut.Range(stream, block.Block), PersonCut.Size(people.Recording), work, ct);
             // An empty file says that the network has nothing to look at there, and is not asked again.
@@ -55,5 +62,18 @@ public sealed partial class SequenceReviewRenderer
         return plan with { People = people with { Blocks = ready } };
 
         static string? Named(string path) => new FileInfo(path).Length == 0 ? null : path;
+    }
+
+    /// <summary>Frames a second of the recording. It only says how much room to ask for, so a file that does not tell, or tells nonsense, stops nothing: null.</summary>
+    private async Task<double?> FrameRateAsync(string source, int stream, CancellationToken ct)
+    {
+        try
+        {
+            var probe = await runner.RunAsync("ffprobe", ["-v", "error", "-protocol_whitelist", "file", "-select_streams", stream.ToString(CultureInfo.InvariantCulture),
+                "-show_entries", "stream=avg_frame_rate", "-of", "csv=p=0", source], ct, timeout: TimeSpan.FromSeconds(30));
+            return probe.StandardOutput.Trim().Split('/') is [var frames, var seconds] && double.TryParse(frames, CultureInfo.InvariantCulture, out var count) &&
+                double.TryParse(seconds, CultureInfo.InvariantCulture, out var time) && count / time is > 0 and <= 1000 and var rate ? rate : null;
+        }
+        catch (Exception error) when (error is ProcessFailedException or Win32Exception || error is OperationCanceledException && !ct.IsCancellationRequested) { return null; }
     }
 }

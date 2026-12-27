@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
@@ -9,12 +10,13 @@ using ClipForge.Core.Transcripts;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Xunit.Abstractions;
 
 namespace ClipForge.Api.Tests;
 
 // The tests here start the real FFmpeg on tiny sources. Category=Render, which leaves a test out of the quick level
 // (run_tests.py --changed), goes on each one that takes 5 s or more, never on the class: the short ones stay in it.
-public sealed partial class SequenceReviewTests : IAsyncLifetime
+public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITestOutputHelper output) : IClassFixture<MigratedDatabase>, IAsyncLifetime
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"clipforge-review-{Guid.NewGuid():N}");
     private readonly ProcessRunner _runner = new(NullLogger<ProcessRunner>.Instance);
@@ -447,20 +449,32 @@ public sealed partial class SequenceReviewTests : IAsyncLifetime
         var source = Path.Combine(_root, "pulse.mkv");
         video ??= "color=c=blue:s=96x160:r=30:d=1.2,drawbox=c=red:t=fill:enable='gte(n,12)'";
         if (variable) video += ",select='not(mod(n,2))+not(mod(n,5))'";
-        await _runner.RunAsync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", video, "-f", "lavfi", "-i",
+        await RecordAsync(["-v", "error", "-f", "lavfi", "-i", video, "-f", "lavfi", "-i",
             audio ?? "aevalsrc=if(gte(t\\,0.4)\\,0.9*sin(2*PI*440*t)\\,0):s=48000:d=1.2",
-            "-fps_mode", variable ? "vfr" : "cfr", "-c:v", "libx264", "-threads:v", "1", "-c:a", "pcm_s16le", source], default);
+            "-fps_mode", variable ? "vfr" : "cfr", "-c:v", "libx264", "-threads:v", "1", "-c:a", "pcm_s16le"], source);
         var paths = new AppPaths(Path.Combine(_root, "data"));
         var factory = new Factory(Path.Combine(paths.Root, "database", "legacy.db"));
         var projectId = Guid.NewGuid();
+        migrated.CopyTo(factory.Path);
         await using var db = factory.CreateDbContext();
-        await db.Database.MigrateAsync();
         db.Projects.Add(new() { Id = projectId, Name = "Pulso sintético", OriginalFileName = "pulse.mkv", SourcePath = source, DurationSeconds = duration });
         await db.SaveChangesAsync();
         return (projectId, source, factory, paths, OpenSequences(factory, paths));
     }
 
-    private SequenceReviewService Service(Factory factory, AppPaths paths) => new(factory, paths, new(_runner),
+    private static readonly ConcurrentDictionary<string, byte[]> Recordings = new();
+
+    /// <summary>The recording of a test, made by FFmpeg once for all the tests that ask for the same one: many change only what is done with it. A second
+    /// recording inside a test is not taken from here, so that no two of them are the same file.</summary>
+    private async Task RecordAsync(string[] arguments, string path)
+    {
+        var asked = string.Join('\n', arguments);
+        if (Recordings.TryGetValue(asked, out var made)) { await File.WriteAllBytesAsync(path, made); return; }
+        await _runner.RunAsync("ffmpeg", [.. arguments, path], default);
+        Recordings[asked] = await File.ReadAllBytesAsync(path);
+    }
+
+    private SequenceReviewService Service(Factory factory, AppPaths paths, IExternalProcessRunner? runner = null) => new(factory, paths, new(runner ?? _runner),
         NullLogger<SequenceReviewService>.Instance, OpenSequences(factory, paths),
         new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
 
@@ -489,6 +503,79 @@ public sealed partial class SequenceReviewTests : IAsyncLifetime
         job.Status = JobStatus.Completed;
         await db.SaveChangesAsync();
         return await service.ReadAsync(projectId, revisionId, jobId, default);
+    }
+
+    /// <summary>The bar is written many times, and a database that is busy for a moment does not cost the video. Who cancels meanwhile is still heard.</summary>
+    [Fact]
+    public async Task AnExportGoesOnWhenItsProgressCannotBeWritten()
+    {
+        var (project, _, factory, paths, sequences) = await SetupAsync(false, $"color=c=blue:s={CoveringSize}:r=30:d=0.4", "anullsrc=r=48000:d=0.4", .4);
+        var revision = (await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Andamento", [new(Guid.NewGuid(), null)]), default)).Revision.Id;
+        foreach (var cancels in new[] { true, false })
+        {
+            using var cancel = new CancellationTokenSource();
+            var busy = new BusyInTheMiddle(cancels ? cancel : null);
+            var warnings = new List<string>();
+            var reviews = new SequenceReviewService(factory, paths, new(new Announcing(_runner, () => busy.Refused > 0)), new Warnings(warnings), sequences,
+                new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
+            var asked = await reviews.ScheduleAsync(project, revision, Request("export"), default);
+            await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(new SqliteConnectionStringBuilder { DataSource = factory.Path, Pooling = false }.ToString()).AddInterceptors(busy).Options);
+            var job = await db.Jobs.SingleAsync(one => one.Id == asked.Id);
+            if (cancels)
+            {
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reviews.ProcessAsync(db, job, cancel.Token));
+                continue;
+            }
+            await reviews.ProcessAsync(db, job, default);
+            Assert.True(busy.Refused > 0);
+            Assert.Contains("não foi gravado", Assert.Single(warnings));
+            // What could not be written then was written with the next step, before the end of the job.
+            Assert.InRange((await reviews.ReadAsync(project, revision, job.Id, default)).Progress, ProgressSpan.Drawn, 99);
+            job.Status = JobStatus.Completed;
+            await db.SaveChangesAsync();
+            await using var video = (await reviews.OpenAsync(project, revision, job.Id, default)).Stream;
+            Assert.True(video.Length > 0);
+        }
+    }
+
+    private sealed class BusyInTheMiddle(CancellationTokenSource? cancel) : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        public int Refused { get; private set; }
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData data,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken ct = default)
+        {
+            if (data.Context!.ChangeTracker.Entries<Job>().All(entry => entry.Entity.Progress is <= ProgressSpan.Prepared or >= ProgressSpan.Drawn)) return new(result);
+            Refused++;
+            cancel?.Cancel();
+            throw new DbUpdateException("O banco está ocupado.");
+        }
+    }
+
+    /// <summary>The real FFmpeg, after a first line that is only over when it was reported: a video this short may say nothing between its two ends.</summary>
+    private sealed class Announcing(IExternalProcessRunner real, Func<bool> reported) : IExternalProcessRunner
+    {
+        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
+            real.RunAsync(executable, arguments, ct, workingDirectory, timeout);
+
+        public async Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput, Action<string>? onStandardError,
+            CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
+        {
+            onStandardOutput?.Invoke("frame=6");
+            while (!reported()) await Task.Delay(1, ct);
+            return await real.RunStreamingAsync(executable, arguments, onStandardOutput, onStandardError, ct, workingDirectory, timeout);
+        }
+    }
+
+    private sealed class Warnings(List<string> said) : Microsoft.Extensions.Logging.ILogger<SequenceReviewService>
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel level) => true;
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel level, Microsoft.Extensions.Logging.EventId id, TState state, Exception? error, Func<TState, Exception?, string> text)
+        {
+            if (level >= Microsoft.Extensions.Logging.LogLevel.Warning) said.Add(text(state, error));
+        }
     }
 
     private async Task<string> SaveAsync(SequenceReviewService service, Guid projectId, Guid revisionId, SequenceReviewJob job, string name)

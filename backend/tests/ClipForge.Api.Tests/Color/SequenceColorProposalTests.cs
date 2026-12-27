@@ -14,16 +14,16 @@ namespace ClipForge.Api.Tests;
 public sealed partial class SequenceReviewTests
 {
     // Seven colours under a warm light, slowly brighter; in the second half the same things, darker and colder.
-    private const string TwoLooks = "color=c=0x8A8272:s=96x160:r=30:d=2,drawbox=x=0:y=0:w=40:h=40:c=0xB98E70:t=fill,drawbox=x=48:y=0:w=48:h=40:c=0xE0D8BC:t=fill," +
+    internal const string TwoLooks = "color=c=0x8A8272:s=96x160:r=30:d=2,drawbox=x=0:y=0:w=40:h=40:c=0xB98E70:t=fill,drawbox=x=48:y=0:w=48:h=40:c=0xE0D8BC:t=fill," +
         "drawbox=x=0:y=48:w=40:h=40:c=0x2A2620:t=fill,drawbox=x=48:y=48:w=48:h=40:c=0x5C7A4A:t=fill,drawbox=x=0:y=96:w=40:h=60:c=0x405A8C:t=fill," +
         "eq=brightness='0.02*t':eval=frame,colorchannelmixer=rr=.72:gg=.8:bb=.95:enable='gte(n,30)'";
-    private static readonly Dictionary<string, object> Grey = Box(.55, .7, .4, .25), White = Box(.55, .05, .4, .15), Face = Box(.05, .05, .3, .15), Green = Box(.55, .35, .4, .15);
+    internal static readonly Dictionary<string, object> Grey = Box(.55, .7, .4, .25), White = Box(.55, .05, .4, .15), Face = Box(.05, .05, .3, .15), Green = Box(.55, .35, .4, .15);
 
     private static Dictionary<string, object> Box(double x, double y, double width, double height) => new() { ["x"] = x, ["y"] = y, ["width"] = width, ["height"] = height };
-    private static Dictionary<string, object> At(long frame, Dictionary<string, object> box) => new(box) { ["frame"] = frame };
+    internal static Dictionary<string, object> At(long frame, Dictionary<string, object> box) => new(box) { ["frame"] = frame };
     private static JsonNode Node(GradeDocument grade) => JsonNode.Parse(Grading.Write(grade))!;
 
-    private sealed record Looks(Guid Project, Guid Revision, SequenceDocument Document, Guid First, Guid Second, string Source, SequenceService Sequences, IServiceProvider Services, HttpClient Client, IAsyncDisposable App)
+    internal sealed record Looks(Guid Project, Guid Revision, SequenceDocument Document, Guid First, Guid Second, string Source, SequenceService Sequences, IServiceProvider Services, HttpClient Client, IAsyncDisposable App)
         : IAsyncDisposable
     {
         internal string Root => $"/api/projects/{Project}/sequence/revisions/{Revision}";
@@ -42,7 +42,7 @@ public sealed partial class SequenceReviewTests
         }
     }
 
-    private async Task<Looks> LooksAsync(string video = TwoLooks)
+    internal async Task<Looks> LooksAsync(string video = TwoLooks)
     {
         var (project, source, factory, paths, sequences) = await SetupAsync(false, video, "anullsrc=r=48000:d=2", 2);
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
@@ -172,7 +172,7 @@ public sealed partial class SequenceReviewTests
         Assert.Contains(whole.GetProperty("notes").EnumerateArray(), note => note.GetString()!.Contains("Sem regiões marcadas"));
     }
 
-    private const string Hlg = "color=c=0x9A7048:s=96x160:r=30:d=2,drawbox=x=48:y=0:w=48:h=80:c=0x808080:t=fill,scale=out_color_matrix=bt2020nc:out_range=tv,format=yuv420p10le," +
+    internal const string Hlg = "color=c=0x9A7048:s=96x160:r=30:d=2,drawbox=x=48:y=0:w=48:h=80:c=0x808080:t=fill,scale=out_color_matrix=bt2020nc:out_range=tv,format=yuv420p10le," +
         "setparams=color_trc=arib-std-b67:color_primaries=bt2020:colorspace=bt2020nc:range=tv";
 
     [Fact]
@@ -250,7 +250,7 @@ public sealed partial class SequenceReviewTests
         double Hue(string side) => answer.GetProperty("skin").GetProperty(side).GetProperty("hue").GetDouble();
         Assert.InRange(Hue("before") - Hue("after"), 5, 10.5);
         Assert.NotEmpty(turn.GetProperty("reason").GetString()!);
-        Assert.Contains(answer.GetProperty("notes").EnumerateArray(), note => note.GetString()!.Contains("revisão person-mask"));
+        Assert.Contains(answer.GetProperty("notes").EnumerateArray(), note => note.GetString()!.Contains("Recorte a pessoa antes de ver a imagem"));
         Assert.Equal("proposed", answer.GetProperty("status").GetString());
         // Whatever was proposed is in the grade, in the same order, right after what was there.
         Assert.Equal(["verde", .. Texts(JsonSerializer.SerializeToElement(answer.GetProperty("layers").EnumerateArray().Select(entry => entry.GetProperty("layer"))), "id")], Texts(answer.GetProperty("grade").GetProperty("layers"), "id"));

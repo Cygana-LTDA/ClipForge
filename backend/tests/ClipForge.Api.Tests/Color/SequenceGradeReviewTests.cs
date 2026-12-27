@@ -1,11 +1,13 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json.Nodes;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
 using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
+using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
 
@@ -86,6 +88,41 @@ public sealed partial class SequenceReviewTests
         Assert.Equal(table, Assert.Single(Directory.GetFiles(Path.Combine(folder, "colors"))));
     }
 
+    /// <summary>Two windows ask for the same light video. Each one waits for a work of its own, so who gives up takes nothing from the other.</summary>
+    [Fact]
+    [Trait("Category", "Render")]
+    public async Task GivingUpTheLightVideoCleansItsFilesAndLeavesTheOtherRequestAlone()
+    {
+        var (project, revision, document, factory, _, _, folder) = await GradedAsync(Exposure(.5));
+        var ask = Request("color-source") with { TrackId = "video", ItemId = document.Tracks.Single(track => track.Id == "video").Items.Single().Id };
+        using var gaveUp = new CancellationTokenSource();
+        var reviews = Service(factory, new AppPaths(Path.Combine(_root, "data")), new Halfway(_runner, gaveUp));
+        var (left, kept) = (await reviews.ScheduleAsync(project, revision, ask, default), await reviews.ScheduleAsync(project, revision, ask with { RequestId = Guid.NewGuid() }, default));
+        Assert.NotEqual(left.Id, kept.Id);
+        await using (var db = factory.CreateDbContext())
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await reviews.ProcessAsync(db, await db.Jobs.SingleAsync(row => row.Id == left.Id), gaveUp.Token));
+        Assert.DoesNotContain(Directory.GetFiles(folder, "*", SearchOption.AllDirectories), path => path.EndsWith(".mp4", StringComparison.Ordinal));
+        Assert.Empty(Directory.GetDirectories(Path.Combine(folder, "work")));
+
+        var done = await FinishAsync(reviews, factory, project, revision, kept.Id);
+        Near(Plain, await PixelBytesAsync(await SaveAsync(reviews, project, revision, done, "leve.mp4"), 20));
+    }
+
+    /// <summary>The person gives up when FFmpeg already wrote a part of the first light video.</summary>
+    private sealed class Halfway(ProcessRunner inner, CancellationTokenSource gaveUp) : IExternalProcessRunner
+    {
+        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? folder = null, TimeSpan? timeout = null) =>
+            inner.RunAsync(executable, arguments, ct, folder, timeout);
+
+        public async Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? output, Action<string>? error, CancellationToken ct, string? folder = null, TimeSpan? timeout = null)
+        {
+            if (gaveUp.IsCancellationRequested) return await inner.RunStreamingAsync(executable, arguments, output, error, ct, folder, timeout);
+            await File.WriteAllTextAsync(Path.Combine(folder!, SequenceColorPreview.SourceFile), "metade", ct);
+            await gaveUp.CancelAsync();
+            throw new OperationCanceledException(ct);
+        }
+    }
+
     /// <summary>The picture without the grade, the light video of it and the picture FFmpeg coloured, as the screen asks for them.</summary>
     [Fact]
     [Trait("Category", "Render")]
@@ -129,6 +166,14 @@ public sealed partial class SequenceReviewTests
             Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
             Assert.Contains(message, await refused.Content.ReadAsStringAsync());
         }
+        // Beside the message goes what the screen needs to say it with its own names, also when the grade is inside a batch.
+        const string dark = """{"version":1,"mathVersion":1,"layers":[{"id":"a","type":"adjust","values":{"exposure":99}}]}""";
+        const string told = """{"code":"out-of-range","layer":"a","values":{"control":"exposure","min":-4,"max":4,"unit":"stops"}}""";
+        var answers = new[] { await client.PostAsync($"{root}/color/table", Json(dark)), await client.PostAsync($"{root}/operations/preview", Json($$$"""
+            {"contract":"clipforge.sequence-operations","version":1,"requestId":"{{{Guid.NewGuid()}}}","expectedCurrentRevisionId":"{{{revision}}}","name":"Cor","operations":[{"op":"grade-sequence","settings":{{{dark}}}}]}
+            """)) };
+        foreach (var body in await Task.WhenAll(answers.Select(async refused => JsonNode.Parse(await refused.Content.ReadAsStringAsync())!)))
+            Assert.Equal(told, body["refusal"]!.ToJsonString());
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(frame + "0000")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{root}/revisions/{revision}/segments/{Guid.NewGuid()}/color/frame?frame=8")).StatusCode);
     }

@@ -3,9 +3,8 @@ import { request } from '../projectMedia'
 import type { Project } from '../projectMedia'
 import { reasonOf } from './sequenceColorApi'
 import { personTime } from './sequenceColorMask'
-import { inWords } from './sequenceColorWords'
-import { jsonPost, reviewIsActive, reviewStatusText } from '../sequenceReviewApi'
-import type { ReviewJob } from '../sequenceReviewApi'
+import { GAVE_UP, runColorJob } from './colorJob'
+import { reviewStatusText } from '../sequenceReviewApi'
 
 export type WorkMode = 'mask-follow' | 'person-mask'
 export type WorkSpan = { trackId: string; itemId: string; startFrame: number; endFrame: number; reframeRegion?: { x: number; y: number; width: number; height: number } }
@@ -26,52 +25,40 @@ export function useSegmentWork(path: string, revisionId: string, blocks: number)
   useEffect(() => { request<Partial<Project>>(path.replace(/\/sequence$/, '')).then(({ fps: rate }) => setFps(rate || undefined), () => {}) }, [path])
   const [work, setWork] = useState<{ mode: WorkMode; since: number; text: string; progress: number } | null>(null)
   const [failure, setFailure] = useState<{ mode: WorkMode; text: string } | null>(null)
-  const running = useRef<{ mode: WorkMode; controller: AbortController; id: string } | null>(null)
-  const stop = (id: string) => void request(`/jobs/${id}/cancel`, { method: 'POST' }).catch(() => {})
+  const running = useRef<{ mode: WorkMode; controller: AbortController } | null>(null)
 
   // A cut-out goes on without the panel, because it is kept for the next time. Nobody would be here to receive a face.
   useEffect(() => () => {
     const now = running.current
-    now?.controller.abort()
-    if (now?.id && now.mode === 'mask-follow') stop(now.id)
+    now?.controller.abort(now.mode === 'mask-follow' ? GAVE_UP : undefined)
   }, [])
 
   function cancel() {
     const now = running.current
     running.current = null
-    now?.controller.abort()
-    if (now?.id) stop(now.id)
+    now?.controller.abort(GAVE_UP)
     setWork(null)
   }
 
   /** The answer of the reading, or null when it was stopped or failed: then `failure` says why. */
   async function run<T>(mode: WorkMode, span: WorkSpan): Promise<T | null> {
     cancel()
-    const now = { mode, controller: new AbortController(), id: '' }
+    const now = { mode, controller: new AbortController() }
     running.current = now
     const { signal } = now.controller
     const since = Date.now()
     setFailure(null)
     setWork({ mode, since, text: 'Na fila', progress: 0 })
     try {
-      const reviews = `${path}/revisions/${revisionId}/reviews`
-      // Without the signal: a request that was already on its way makes a work, and its id is needed to stop it.
-      let job = await request<ReviewJob>(reviews, jsonPost({ schema: 'clipforge.sequence-review', version: 1, requestId: crypto.randomUUID(), mode, ...span }))
-      now.id = job.id
-      if (signal.aborted) { stop(job.id); return null }
-      while (reviewIsActive(job)) {
-        setWork({ mode, since, text: reviewStatusText(job.status, job.progress), progress: job.progress })
-        await new Promise(resolve => setTimeout(resolve, 500))
-        signal.throwIfAborted()
-        job = await request<ReviewJob>(`${reviews}/${job.id}`, { signal })
-      }
+      const job = await runColorJob(path, revisionId, { mode, ...span }, signal,
+        ({ status, progress }) => setWork({ mode, since, text: reviewStatusText(status, progress), progress }), text => setFailure({ mode, text }))
       if (job.status !== 'completed') throw new Error(job.error ?? (job.status === 'cancelled' ? 'O trabalho foi cancelado.' : 'O trabalho não terminou.'))
-      return await request<T>(`${reviews}/${job.id}/artifact`, { signal })
+      return await request<T>(`${path}/revisions/${revisionId}/reviews/${job.id}/artifact`, { signal })
     } catch (reason) {
       if (!signal.aborted) setFailure({ mode, text: reasonOf(reason) })
       return null
     } finally { if (running.current === now) { running.current = null; setWork(null) } }
   }
-  return { work, failure, personTime: personTime(blocks, fps), run, cancel, fail: (mode: WorkMode, text: string) => setFailure(text ? { mode, text: inWords(text) } : null) }
+  return { work, failure, personTime: personTime(blocks, fps), run, cancel, fail: (mode: WorkMode, text: string) => setFailure(text ? { mode, text } : null) }
 }
 export type SegmentWork = ReturnType<typeof useSegmentWork>

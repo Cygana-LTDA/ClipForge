@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ClipForge.Core.Color;
+using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing.Color;
 
@@ -34,7 +35,7 @@ internal static class SequenceColorWhite
         catch (JsonException) { throw new ArgumentException("Conta-gotas: envie grade, layer e pixels, com os três valores de cada pixel de 0 a 255."); }
         if (request.Pixels is not { Length: > 0 and <= MaxPixels } || request.Pixels.Any(pixel => pixel is not { Length: 3 } || pixel.Any(value => value is < 0 or > 255)))
             throw new ArgumentException($"Conta-gotas: envie de 1 a {MaxPixels} pixels, com os três valores de cada um de 0 a 255.");
-        if (request.Frame < 0) throw new ArgumentException("frame: informe o quadro do relógio da animação, a partir de 0.");
+        if (request.Frame < 0) throw EditRefusal.Field("frame", "Informe o quadro do relógio da animação, a partir de 0.");
         return (request, SequenceColorPreview.Read(request.Grade));
     }
 

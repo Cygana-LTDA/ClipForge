@@ -3,15 +3,15 @@ import type { ReactNode } from 'react'
 import DragHandle from '../DragHandle'
 import ColorScopes from './ColorScopes'
 import type { ScopePicture } from './ColorScopes'
-import { API, isRefusal, request } from '../projectMedia'
+import { API, isRefusal } from '../projectMedia'
 import { both, fetchPicture, fetchTables, isUncut, reasonOf } from './sequenceColorApi'
 import { draftFirst, lastOnes, latestOnly, stepsOf, tableKeeper } from './sequenceColorLive'
 import { isOfOneFrame, maskAsk, needsServer, tableGrade, usesPerson, withoutPerson } from './sequenceColorMask'
 import type { Size } from './sequenceColorMask'
 import { ColorStage, TooManyTextures } from './sequenceColorStage'
 import type { StageMask, StageStep, StageTable } from './sequenceColorStage'
-import { jsonPost, reviewIsActive, reviewStatusText } from '../sequenceReviewApi'
-import type { ReviewJob } from '../sequenceReviewApi'
+import { GAVE_UP, runColorJob } from './colorJob'
+import { reviewStatusText } from '../sequenceReviewApi'
 import { clamp, gradeParts, isOn, layerTitle, missingEffects, partClock } from './sequenceColor'
 import type { ColorCapabilities, EffectName, Grade } from './sequenceColor'
 
@@ -49,7 +49,7 @@ type Props = {
   /** The person of this segment has to be cut out before the whole picture can be seen. `renewed` is another number after that was done. */
   onUncut?: (uncut: boolean) => void; renewed?: number
   /** The server took the grade that is being chosen, or refused it and said why. */
-  onAnswer: (grade: string | null, refusal: string) => void
+  onAnswer: (grade: string | null, refusal: Error | null) => void
 }
 
 type Compare = 'after' | 'split' | 'before'
@@ -234,11 +234,11 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
         if (canvas.current && !whole) canvas.current.dataset.waited = (performance.now() - ask.at).toFixed(1)
         setColorFailure('')
         setAnswer(ask)
-        answered.current(chosen(ask), '')
+        answered.current(chosen(ask), null)
       },
       failed: (error, ask) => {
         // A refusal is about the colour, and who says it is the control that caused it. Anything else is the connection.
-        if (isRefusal(error)) { setColorFailure(''); setAnswer(ask); answered.current(chosen(ask), (error as Error).message) } else setColorFailure((error as Error).message)
+        if (isRefusal(error)) { setColorFailure(''); setAnswer(ask); answered.current(chosen(ask), error as Error) } else setColorFailure((error as Error).message)
       },
     })
     tables.current = live
@@ -290,6 +290,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
 
   // ---- In motion: a light video without colour, coloured here ----
   const polling = useRef<AbortController | null>(null)
+  // Closing the panel only stops waiting: the light video is kept for when it opens again.
   useEffect(() => () => polling.current?.abort(), [])
   useEffect(() => () => { if (clip) URL.revokeObjectURL(clip.url) }, [clip])
   async function prepare() {
@@ -302,19 +303,12 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
     setJobFailure('')
     setJob('Na fila')
     try {
-      const reviews = `${path}/revisions/${revisionId}/reviews`
-      let current = await request<ReviewJob>(reviews, { ...jsonPost({
-        schema: 'clipforge.sequence-review', version: 1, requestId: crypto.randomUUID(), mode: 'color-source', trackId: item.trackId, itemId: item.itemId,
+      const current = await runColorJob(path, revisionId, {
+        mode: 'color-source', trackId: item.trackId, itemId: item.itemId,
         startFrame: segment.startFrame + start, endFrame: Math.min(segment.endFrame, segment.startFrame + start + LONGEST),
-      }), signal })
-      while (reviewIsActive(current)) {
-        setJob(reviewStatusText(current.status, current.progress))
-        await new Promise(resolve => setTimeout(resolve, 700))
-        signal.throwIfAborted()
-        current = await request<ReviewJob>(`${reviews}/${current.id}`, { signal })
-      }
+      }, signal, ({ status, progress }) => setJob(reviewStatusText(status, progress)), setJobFailure)
       if (current.status !== 'completed') throw new Error(current.error ?? 'O vídeo do trecho não ficou pronto.')
-      const file = await fetch(`${API}${reviews}/${current.id}/artifact`, { signal })
+      const file = await fetch(`${API}${path}/revisions/${revisionId}/reviews/${current.id}/artifact`, { signal })
       if (!file.ok) throw new Error('O vídeo do trecho não abriu.')
       const url = URL.createObjectURL(await file.blob())
       if (signal.aborted) { URL.revokeObjectURL(url); return }
@@ -464,7 +458,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
     </div>
     <div className="color-time">
       {!plain && <button type="button" className="secondary" disabled={!item || lost || Boolean(job)} onClick={play}>{playing ? 'Pausar' : timeline ? 'Ver este trecho em movimento' : 'Ver em movimento'}</button>}
-      {job && <button type="button" className="mini-button" onClick={() => { polling.current?.abort(); polling.current = null; setJob('') }}>Cancelar o preparo</button>}
+      {job && <button type="button" className="mini-button" onClick={() => { polling.current?.abort(GAVE_UP); polling.current = null; setJob('') }}>Cancelar o preparo</button>}
       <label>{timeline ? 'Quadro da sequência' : 'Quadro do trecho'}<input type="range" min={0} max={slider.length - 1} step={1} value={slider.at} onChange={event => { setPlaying(false); slider.onGo(event.target.valueAsNumber) }} /></label>
       <output>{slider.at} de {slider.length - 1} · {(slider.at / 30).toFixed(2).replace('.', ',')} s</output>
     </div>

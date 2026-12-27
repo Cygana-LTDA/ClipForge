@@ -4,6 +4,7 @@
  */
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import EditingShell from '../../src/EditingShell'
 import SequenceColorSection from '../../src/color/SequenceColorSection'
 import type { ColorCapabilities, Grade } from '../../src/color/sequenceColor'
 import type { FinishCapabilities, Operation, SequenceDocument } from '../../src/sequenceAssembly'
@@ -40,7 +41,7 @@ const document_ = {
     ...(id === 'a' && chosen && { videoFinish: { settings: { grade: chosen }, offset: 0 } }) })) },
 } as unknown as SequenceDocument
 
-declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number; endSave?: (problem: string) => void; worked?: boolean; endPick?: () => void; endPicture?: () => void } }
+declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number; endSave?: (problem: Error | null) => void; worked?: boolean; endPick?: () => void; endPicture?: () => void } }
 window.asked = []
 window.saved = []
 window.questions = 0
@@ -93,17 +94,18 @@ window.fetch = async (url, init) => {
     const asked = JSON.parse(init!.body as string) as Grade
     // As the server says it: by the name of the layer, when it has one.
     const wrong = asked.layers.find(({ options, blend, input, mask, enabled }) => enabled !== false && options?.role === 'technical' && (blend || input || mask))
-    if (wrong) return Response.json({ error: `Cor, camada ${wrong.name ?? wrong.id}: LUT técnica é uma conversão e não aceita blend nem input.` }, { status: 400 })
-    if (asked.halation && asked.layers.some(({ input }) => input === 'base')) return Response.json({ error: `Cor, camada ${asked.layers.find(({ input }) => input === 'base')!.id}: com o halo ligado, input base não funciona.` }, { status: 400 })
+    if (wrong) return Response.json({ error: 'Do servidor.', refusal: { code: 'conversion-takes', layer: wrong.id, values: { what: 'blend' } } }, { status: 400 })
+    if (asked.halation && asked.layers.some(({ input }) => input === 'base')) return Response.json({ error: 'Do servidor.', refusal: { code: 'base-under-halation', layer: asked.layers.find(({ input }) => input === 'base')!.id } }, { status: 400 })
     const layer = asked.layers.find(({ mask }) => mask)
     return new Response(table.slice().buffer, { headers: { 'X-Color-Table-Size': '2', ...(layer && { 'X-Color-Steps': JSON.stringify({ base: 0, steps: [{ tables: 1, fromBase: false, layer: layer.id, strength: 1 }] }) }), 'X-Color-Effects': (['halation', 'grain'] as const).filter(name => asked[name]?.enabled).join(',') } })
   }
   // The cut-out exists after its review ran, as in the server.
   if (path.includes('/color/mask')) return init!.body!.toString().includes('"person"') && !window.asked.some(({ body }) => (body as { mode?: string } | null)?.mode === 'person-mask')
-    ? Response.json({ error: 'A pessoa deste trecho ainda não foi recortada. Peça a revisão person-mask.' }, { status: 422 }) : new Response(await picture)
+    ? Response.json({ error: 'Do servidor.', refusal: { code: 'person-missing', values: { review: 'person-mask' } } }, { status: 422 }) : new Response(await picture)
   // With `?picking` the colour under the dropper arrives when the test says so.
   if (path.includes('/color/range') && query.has('picking')) await new Promise<void>((done, fail) => { window.endPick = done; init!.signal?.addEventListener('abort', () => fail(init!.signal!.reason as Error)) })
   if (path.includes('/color/range')) return Response.json({ values: { hueStart: 100, hueEnd: 140 } })
+  if (query.has('deaf') && path.endsWith('/cancel')) return Response.json({ error: 'O banco está ocupado.' }, { status: 500 })
   if (path.endsWith('/reviews')) return Response.json({ id: (JSON.parse(init!.body as string) as { mode: string }).mode, status: query.has('stuck') ? 'running' : 'completed', progress: 40 })
   if (/\/reviews\/[^/]+$/.test(path)) return Response.json({ id: path.split('/').at(-1), status: window.worked ? 'completed' : 'running', progress: 40 })
   if (path.endsWith('mask-follow/artifact')) return Response.json({ startFrame: 0, endFrame: 90, observations: 30, seen: 25, cuts: [], ...(query.has('noface') ? { reason: 'more-than-one' }
@@ -120,9 +122,13 @@ window.fetch = async (url, init) => {
 
 function Page() {
   const [batch, setBatch] = useState<Operation[]>([])
-  return <div className="app-shell"><SequenceColorSection path="/projects/p/sequence" revisionId="r" document={document_} capabilities={capabilities} batch={batch} most={50} disabled={false}
+  // As the fields of Edição that keep a number and not what was typed (ClipEditor.tsx).
+  const [kept, setKept] = useState(0)
+  return <EditingShell><label>Outro número da Edição<input id="other" type="number" step="any" /></label>
+    <label>Número guardado<input id="kept" type="number" step="any" value={kept} onChange={event => setKept(Number(event.target.value))} /></label><output id="number">{kept}</output>
+    <SequenceColorSection path="/projects/p/sequence" revisionId="r" document={document_} capabilities={capabilities} batch={batch} most={50} disabled={false}
     // With `?saving` the server answers when the test says so.
-    onSave={async operations => { window.saved.push(operations); return query.has('saving') ? new Promise(done => { window.endSave = done }) : '' }} onStage={operations => setBatch([...batch, ...operations])} /></div>
+    onSave={async operations => { window.saved.push(operations); return query.has('saving') ? new Promise(done => { window.endSave = done }) : null }} onStage={operations => setBatch([...batch, ...operations])} /></EditingShell>
 }
 createRoot(document.getElementById('root')!).render(<Page />)
 document.fonts.ready.then(() => { document.querySelector('details')!.open = true; window.ready = true })

@@ -20,7 +20,7 @@ public sealed partial class SequenceReviewTests
         "drawbox=x=0:y=48:w=40:h=40:c=0x2A2620:t=fill,drawbox=x=48:y=48:w=48:h=40:c=0x5C7A4A:t=fill,drawbox=x=0:y=96:w=40:h=60:c=0x405A8C:t=fill,colorchannelmixer=rr=.72:gg=.8:bb=.95";
 
     /// <summary>The project of another recording, with one segment and the colours it was given there.</summary>
-    private async Task<Looks> BesideAsync(Looks looks, string video, GradeDocument? grade = null, GradeDocument? whole = null, Guid? segment = null)
+    internal async Task<Looks> BesideAsync(Looks looks, string video, GradeDocument? grade = null, GradeDocument? whole = null, Guid? segment = null)
     {
         var (project, first) = (Guid.NewGuid(), segment ?? Guid.NewGuid());
         var source = Path.Combine(_root, $"{project:N}.mkv");
@@ -38,9 +38,9 @@ public sealed partial class SequenceReviewTests
         return looks with { Project = project, Revision = saved.Revision.Id, Document = saved.Document, First = first, Second = first, Source = source };
     }
 
-    private static object Of(Looks other, GradeDocument? grade = null, Dictionary<string, object>? skin = null) => new Dictionary<string, object?>
+    internal static object Of(Looks other, GradeDocument? grade = null, Dictionary<string, object>? skin = null) => new Dictionary<string, object?>
         { ["projectId"] = other.Project, ["revisionId"] = other.Revision, ["segmentId"] = other.First, ["grade"] = grade is null ? null : Node(grade), ["skin"] = skin };
-    private static object Same(string name, Dictionary<string, object> box, long reference = 40, long shot = 10) => new { name, subject = "same-thing", reference = At(reference, box), shot = At(shot, box) };
+    internal static object Same(string name, Dictionary<string, object> box, long reference = 40, long shot = 10) => new { name, subject = "same-thing", reference = At(reference, box), shot = At(shot, box) };
     private static JsonElement Element(GradeDocument? segment, GradeDocument? sequence) => JsonSerializer.SerializeToElement(new { segment = segment is null ? null : Node(segment), sequence = sequence is null ? null : Node(sequence) });
     private static string[] NotesOf(JsonElement answer) => [.. answer.GetProperty("notes").EnumerateArray().Select(note => note.GetString()!)];
 
@@ -117,38 +117,5 @@ public sealed partial class SequenceReviewTests
         var here = await Ask(new { segmentId = looks.First, skin = At(10, Face) });
         Assert.Equal("proposed", here.GetProperty("status").GetString());
         Assert.Equal(here.GetRawText(), (await Ask(Of(other, skin: At(10, Face)))).GetRawText());
-    }
-
-    [Fact]
-    public async Task AReferenceThatIsNotThereOrIsNotConvertedIsRefusedInWords()
-    {
-        await using var looks = await LooksAsync();
-        var other = await BesideAsync(looks, Hlg);
-        async Task Refused(object reference, HttpStatusCode status, string message, string route = "match", params object[] regions)
-        {
-            object body = route == "match" ? new { reference, segments = new[] { new { segmentId = looks.First, regions } } } : new { segmentId = looks.First, skin = At(3, Face), reference };
-            var answer = await looks.AskAsync(route, body);
-            var text = JsonNode.Parse(await answer.Content.ReadAsStringAsync())!["error"]!.ToString();
-            Assert.True((status, true) == (answer.StatusCode, text.Contains(message)), $"{answer.StatusCode}: {text}");
-        }
-        await Refused(new { segmentId = other.First, projectId = other.Project }, HttpStatusCode.BadRequest, "projectId e revisionId juntos");
-        await Refused(new { segmentId = looks.Second, projectId = looks.Project, revisionId = looks.Revision }, HttpStatusCode.BadRequest, "deste mesmo projeto");
-        await Refused(new { segmentId = looks.Second, notLog = true }, HttpStatusCode.BadRequest, "notLog só vale para um trecho de outro projeto");
-        await Refused(Of(other with { Project = Guid.NewGuid() }), HttpStatusCode.NotFound, "projeto da referência não foi encontrado");
-        await Refused(Of(other with { Revision = looks.Revision }), HttpStatusCode.NotFound, "não foi encontrada no projeto da referência");
-        await Refused(Of(other with { First = looks.First }), HttpStatusCode.NotFound, "trecho de referência não foi encontrado");
-        await Refused(Of(other), HttpStatusCode.BadRequest, "regions, parede, reference", "match", Same("parede", Grey, reference: 60));
-        await Refused(Of(other), HttpStatusCode.BadRequest, "reference.skin", "skin");
-        foreach (var (route, skin) in new[] { ("match", (Dictionary<string, object>?)null), ("skin", At(3, Face)) })
-            await Refused(Of(other, skin: skin), HttpStatusCode.BadRequest, "No projeto da referência: O arquivo declara HDR (HLG). Falta converter", route);
-        // What the file declares is not a question of who filmed.
-        await Refused(new { segmentId = other.First, projectId = other.Project, revisionId = other.Revision, notLog = true }, HttpStatusCode.BadRequest, "Falta converter");
-        // Ten bits in wide colours without a curve is what most Log looks like.
-        var wide = await BesideAsync(looks, TwoLooks + ",format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=unknown");
-        await Refused(Of(wide), HttpStatusCode.BadRequest, "não diz qual curva usou, mas declara cores largas (BT.2020), o que é comum em Log. Falta converter");
-        var ordinary = Assert.Single(await looks.AnswersAsync("match", new { reference = new { segmentId = wide.First, projectId = wide.Project, revisionId = wide.Revision, notLog = true }, segments = new[] { new { segmentId = looks.First } } }));
-        Assert.NotEqual("failed", ordinary.GetProperty("status").GetString());
-        File.Delete(other.Source);
-        await Refused(Of(other), HttpStatusCode.UnprocessableEntity, "No projeto da referência: A gravação original não está mais no lugar");
     }
 }

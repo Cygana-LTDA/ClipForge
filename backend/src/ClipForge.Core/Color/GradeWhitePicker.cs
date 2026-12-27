@@ -1,3 +1,5 @@
+using ClipForge.Core.Editing;
+
 namespace ClipForge.Core.Color;
 
 /// <summary>The inverse of <see cref="GradeWhite"/>, for a dropper: which temperature and tint turn a patch that should be grey into grey
@@ -36,7 +38,7 @@ public static class GradeWhitePicker
     private static GradePixel Before(GradeDocument grade, string layerId, double clock, GradeContext? context)
     {
         var index = grade.Layers.ToList().FindIndex(layer => layer.Id == layerId);
-        if (index < 0) throw new ArgumentException($"Cor: a camada {layerId} não está neste ajuste.");
+        if (index < 0) throw EditRefusal.Of(EditRefusal.LayerMissing, $"Cor: a camada {layerId} não está neste ajuste.");
         if (grade.Layers[index].Type != "adjust") throw new ArgumentException("O conta-gotas escreve temperatura e matiz, que só existem numa camada adjust.");
         var before = grade.Layers.Take(index).ToArray();
         if (grade.Layers[index].Input == GradeBlend.Base) before = before[..GradeStages.Base(before)];

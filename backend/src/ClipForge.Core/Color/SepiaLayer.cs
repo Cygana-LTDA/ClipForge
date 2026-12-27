@@ -24,7 +24,7 @@ internal sealed class SepiaLayer : GradeLayerType
     public override void Validate(GradeLayer layer)
     {
         if (IsClassic(layer) && (layer.Values?.Count > 0 || layer.Keys?.Keys.Any(name => name != Grading.Strength) == true))
-            throw new ArgumentException("a sépia clássica é uma conta fixa e só tem força. Tire hue e amount ou use style soft.");
+            throw EditRefusal.Of(EditRefusal.ClassicSepia, "a sépia clássica é uma conta fixa e só tem força. Tire hue e amount ou use style soft.");
     }
 
     public override GradePixel Compile(GradeLayer layer, GradeContext context)

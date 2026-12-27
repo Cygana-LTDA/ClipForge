@@ -35,7 +35,7 @@ export const pickRange = (path: string, body: { grade: Grade; layer: string; fra
   request<{ values: Record<string, number> }>(`${path}/color/range`, post(JSON.stringify(body))).then(({ values }) => values)
 
 /** The picture cannot be made yet because the person was not cut out of this segment. It is a work to ask for, and not a colour that was refused. */
-export const isUncut = (error: unknown) => error instanceof RequestError && error.status === 422 && error.message.includes('person-mask')
+export const isUncut = (error: unknown) => error instanceof RequestError && error.refusal?.code === 'person-missing'
 
 /** What the file of the recording says about itself, and the conversions ready to be accepted. Nobody applies them but the person. */
 export type RecordingColor = {

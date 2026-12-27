@@ -59,10 +59,10 @@ internal static class SequenceColorPreview
     /// <returns>When some mask needs a picture, the tables of each of <see cref="Steps"/>, one after the other.</returns>
     internal static (int[] Sizes, byte[] Values) Tables(GradeDocument grade, long clock, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct, bool reread = false, bool draft = false)
     {
-        if (clock < 0) throw new ArgumentException("frame: informe o quadro do relógio da animação, a partir de 0.");
+        if (clock < 0) throw EditRefusal.Field("frame", "Informe o quadro do relógio da animação, a partir de 0.");
         var steps = GradeSteps.HasPlaces(grade) ? GradeSteps.Of(grade).Steps : null;
         // The other matrix is put right in the first table, and a mask in the first step would mix it with a picture that was not.
-        if (reread && steps is [{ Mixes: true }, ..]) throw new ArgumentException("A gravação está em Log e a primeira camada tem máscara. Ponha a conversão (log) antes dela, ou use a imagem do quadro.");
+        if (reread && steps is [{ Mixes: true }, ..]) throw EditRefusal.Of(EditRefusal.LogUnderMask, "A gravação está em Log e a primeira camada tem máscara. Ponha a conversão (log) antes dela, ou use a imagem do quadro.");
         var stages = steps?.SelectMany(step => SequenceGrades.Stages(step.Part, luts, ct)).ToArray() ?? SequenceGrades.Stages(grade, luts, ct);
         // An imported table keeps its points: with others, its corners would be cut.
         if (draft) stages = [.. stages.Select(stage => SequenceGrades.Tables(stage.Part).Any() ? stage : stage with { Size = stage.Size == GradeTable.MaxSize ? DraftSize : stage.Size })];
@@ -95,7 +95,7 @@ internal static class SequenceColorPreview
         var segment = document.Segments.SingleOrDefault(item => item.Id == segmentId) ?? throw new KeyNotFoundException("Trecho não encontrado nesta versão.");
         return document.Tracks.Where(track => track.Kind == "video" && track.Id != SequenceBroll.TrackId).SelectMany(track => track.Items.Select(item => (track.Id, item, segment)))
             .FirstOrDefault(entry => entry.item.SegmentId == segmentId && entry.item.Source is not null && entry.item.Start <= frame && frame < entry.item.End) is { item: not null } found
-            ? found : throw new ArgumentException($"frame: escolha um quadro de {segment.StartFrame} a {segment.EndFrame - 1}, onde este trecho tem imagem.");
+            ? found : throw EditRefusal.Field("frame", $"Escolha um quadro de {segment.StartFrame} a {segment.EndFrame - 1}, onde este trecho tem imagem.");
     }
 }
 

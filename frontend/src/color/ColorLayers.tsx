@@ -6,7 +6,7 @@ import type { LayerEditing } from './ColorControl'
 import type { FinishParameter } from '../sequenceAssembly'
 import { addLayer, asConversion, blendNames, changeLayer, controlName, duplicateLayer, isConversion, isOn, layerTitle, layerTypeNames, moveLayer, nameLayer, newLayer, removeLayer, setChoice, setEnabled,
   setOption, STRENGTH, typeLabel, typeName } from './sequenceColor'
-import type { ColorCapabilities, ColorLayerType, Grade } from './sequenceColor'
+import type { ColorCapabilities, ColorLayerType, Grade, MeshPoint } from './sequenceColor'
 
 /** The list of the layers and what every layer has (docs/index.html#cor-tela). */
 export function Layers({ grade, known, chosen, refused, onChoose, onChange, onLibrary }: {
@@ -89,7 +89,7 @@ export function Controls({ names, specs, editing }: { names: readonly string[]; 
 }
 
 /** Every type but the correction: what the API says it has becomes fields, so a new one needs nothing here. */
-export function StyleControls({ type, known, editing, refusal, onRestore }: { type: ColorLayerType; known: ColorCapabilities; editing: LayerEditing; refusal: string; onRestore?: () => void }) {
+export function StyleControls({ type, known, editing, refusal, refused, onRestore }: { type: ColorLayerType; known: ColorCapabilities; editing: LayerEditing; refusal: string; refused?: MeshPoint; onRestore?: () => void }) {
   const { layer, change } = editing
   const { hue, saturation } = type.grids
   // What a change of role took away. It is said here because the controls that would show it are gone with it.
@@ -107,6 +107,6 @@ export function StyleControls({ type, known, editing, refusal, onRestore }: { ty
     {left.length > 0 && isConversion(layer, known) && <p className="color-note" role="status">Uma LUT técnica converte a imagem toda. Por isso {left.length === 1 ? 'saiu' : 'saíram'} desta camada: {left.join(', ')}. «Desfazer» traz de volta.</p>}
     <Controls names={Object.keys(type.values)} specs={type.values} editing={editing} />
     {Object.keys(type.curves).length > 0 && <ColorCurves layer={layer} specs={type.curves} most={known.maxCurvePoints} change={change} />}
-    {hue && saturation && <ColorMesh layer={layer} specs={{ hue, saturation }} refusal={refusal} change={change} onRestore={onRestore} />}
+    {hue && saturation && <ColorMesh layer={layer} specs={{ hue, saturation }} refusal={refusal} refused={refused} change={change} onRestore={onRestore} />}
   </>
 }

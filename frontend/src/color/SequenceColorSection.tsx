@@ -21,7 +21,7 @@ export default function SequenceColorSection({ path, revisionId, document, capab
   document: SequenceDocument; capabilities?: FinishCapabilities; batch: Operation[]
   /** Operations the batch still takes. */
   most: number; disabled: boolean
-  onSave: (operations: Operation[]) => Promise<string>; onStage: (operations: Operation[]) => void
+  onSave: (operations: Operation[]) => Promise<Error | null>; onStage: (operations: Operation[]) => void
 }) {
   /** A segment, or null for the whole sequence. */
   const [open, setOpen] = useState<{ segmentId: string | null } | null>(null)

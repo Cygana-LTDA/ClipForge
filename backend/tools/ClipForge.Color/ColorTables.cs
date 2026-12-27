@@ -9,29 +9,14 @@ namespace ClipForge.Color;
 /// <summary>Which layers are asked for. In an ad with a person cut out, the conversion of the recording goes under the cut-out and the look over the finished picture.</summary>
 public enum ColorPart { All, Conversion, Look }
 
-/// <param name="Type">The type of the layer: <c>hdr</c>, <c>log</c> or <c>lut</c>.</param>
-/// <param name="Expects">What the recording has to be: <c>hlg</c>, <c>pq</c>, a Log profile, or null when the layer does not say.</param>
-public sealed record ColorConversion(string LayerId, string Type, string? Expects)
+/// <summary>What the ad is told of a <see cref="GradeConversion"/>, which decides.</summary>
+public sealed record ColorConversion(string LayerId, string Type, string? Expects, bool FromLog)
 {
-    /// <summary>The recording is Log: a file of it that names no matrix is read as BT.709 (docs/index.html#cor-render).</summary>
-    public bool FromLog => GradeLogProfiles.Find(Expects) is not null;
-
     /// <summary>The conversions that open the list. A technical table says what it expects; one made for ordinary video converts no recording.</summary>
-    internal static int Count(IReadOnlyList<GradeLayer> acting) => acting.TakeWhile(layer => From(layer) is not null).Count();
+    internal static int Count(IReadOnlyList<GradeLayer> acting) => acting.TakeWhile(layer => GradeConversion.Of(layer) is not null).Count();
 
-    public static ColorConversion? Of(GradeDocument grade) => ColorTables.Acting(grade).Select(From).FirstOrDefault(found => found is not null);
-
-    private static ColorConversion? From(GradeLayer layer)
-    {
-        string? Option(string name) => layer.Options?.GetValueOrDefault(name);
-        return layer.Type switch
-        {
-            "hdr" => new(layer.Id, "hdr", Option("transfer")),
-            "log" => new(layer.Id, "log", Option("profile")),
-            "lut" when Option("role") == "technical" && Option("expects") != "bt709" => new(layer.Id, "lut", Option("expects") is "unknown" ? null : Option("expects")),
-            _ => null
-        };
-    }
+    public static ColorConversion? Of(GradeDocument grade) => ColorTables.Acting(grade).Select(GradeConversion.Of).OfType<GradeConversion>()
+        .Select(found => new ColorConversion(found.LayerId, found.Type, found.Expects, found.FromLog)).FirstOrDefault();
 }
 
 /// <summary>One file that FFmpeg reads.</summary>

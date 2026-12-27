@@ -54,27 +54,27 @@ public static class GradeEffects
     /// <exception cref="ArgumentException">With the reason in Portuguese. Nothing is corrected.</exception>
     internal static void Validate(GradeDocument grade)
     {
-        Check(grade.Halation, GradeHalation.Parameters, "Halo");
-        Check(grade.Grain, GradeGrain.Parameters, "Grão");
+        Check(grade.Halation, GradeHalation.Parameters, "Halo", "halation");
+        Check(grade.Grain, GradeGrain.Parameters, "Grão", "grain");
         if (!Halates(grade)) return;
         var (before, after) = Split(grade);
         // The base is the picture from before the corrections, and the light was not spread over it. A technical table after the light makes a base that has it.
         if (before.Layers.Skip(GradeStages.Base(before.Layers)).Any(Grading.On) &&
             after.Layers.Where(Grading.On).TakeWhile(layer => !GradeStages.Converts(layer)).FirstOrDefault(layer => layer.Input == GradeBlend.Base) is { } reader)
-            throw new ArgumentException($"Cor, camada {reader.Id}: com o halo ligado, input base não funciona depois de uma correção, porque a imagem de base não tem o halo. Use input previous ou desligue o halo.");
+            throw EditRefusal.OfLayer(EditRefusal.BaseUnderHalation, reader.Id, $"com o halo ligado, input base não funciona depois de uma correção, porque a imagem de base não tem o halo. Use input previous ou desligue o halo.");
     }
 
     /// <summary>A control as written, or its default.</summary>
     public static double Number(GradeEffect effect, IReadOnlyDictionary<string, FinishParameter> known, string name) =>
         effect.Values?.TryGetValue(name, out var value) == true ? value : known[name].Default;
 
-    private static void Check(GradeEffect? effect, IReadOnlyDictionary<string, FinishParameter> known, string label)
+    private static void Check(GradeEffect? effect, IReadOnlyDictionary<string, FinishParameter> known, string label, string effectName)
     {
         foreach (var (name, value) in effect?.Values ?? new Dictionary<string, double>())
         {
             if (!known.TryGetValue(name, out var parameter)) throw new ArgumentException($"{label}: controle que não existe ({name}). Use {string.Join(", ", known.Keys)}.");
-            try { SequenceFinishing.Range(value, parameter.Min, parameter.Max, name); }
-            catch (ArgumentException problem) { throw new ArgumentException($"{label}: {problem.Message}", problem); }
+            try { SequenceFinishing.Range(value, parameter, name); }
+            catch (ArgumentException problem) { throw EditRefusal.Carry(new ArgumentException($"{label}: {problem.Message}", problem), problem, part: effectName); }
         }
     }
 }

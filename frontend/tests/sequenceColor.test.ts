@@ -208,8 +208,6 @@ test('a point of the mesh takes its neighbours along, less and less, around the 
   assert.equal(moved.saturation[2][0], 1.5)
   assert.equal(color.moveMesh(flat, { row: 2, column: 0 }, { hue: 10, saturation: 1 }, 0, specs).hue[2][1], 0)
   assert.equal(color.setGrids({ id: 'm', type: 'color-warper' }, flat, specs).grids, undefined)
-  assert.deepEqual(color.refusedMeshPoint('a malha dobra na linha 3, coluna 12.'), { row: 2, column: 11 })
-  assert.equal(color.refusedMeshPoint('outra coisa'), null)
 })
 
 // ---- The segment ----
@@ -366,11 +364,12 @@ test('only a conversion loses what belongs to a style', () => {
 
 test('a refusal of the server is about a layer by its name, and says what to do in the words of the panel', () => {
   const of = grade({ id: 'a', type: 'sepia', input: 'base' }, { ...technical, name: 'Da câmera' }, { id: 'b', type: 'adjust', name: 'Pele: fim', input: 'base' })
-  const two = refusalOf('Cor, camada b: com máscara, só cabe uma imagem de base, e a LUT técnica fabricante faz outra depois de uma camada que já leu a primeira. Ponha a LUT técnica antes dessas camadas, ou use input previous em uma delas.', of)
+  const refused = (code: string, values?: Record<string, string | number>, layer = 'b') => refusalOf({ message: 'Do servidor.', refusal: { code, layer, values } }, of)
+  const two = refused('two-bases', { table: technical.id })
   assert.equal(two.layer?.id, 'b')
   assert.match(two.text, /^«Pele: fim» e uma camada mais acima .* a LUT técnica «Da câmera» fica entre as duas/)
-  assert.match(refusalOf('Cor, camada b: depois de uma camada com máscara, input base só aceita blend normal.', of).text, /«Pele: fim» só pode ler a imagem original com o modo de mistura normal/)
-  assert.deepEqual(refusalOf('Cor, camada Pele: fim: exposure: fora da faixa.', of), { layer: of.layers[2], text: '«Pele: fim»: «Exposição (Exposure)»: fora da faixa.' })
-  assert.equal(refusalOf('Cor, camada b: com o halo ligado, input base não funciona.', of).halation, true)
-  assert.deepEqual(refusalOf('A gravação sumiu.', of), { text: 'A gravação sumiu.' })
+  assert.match(refused('base-after-mask').text, /«Pele: fim» só pode ler a imagem original com o modo de mistura normal/)
+  assert.deepEqual(refused('out-of-range', { control: 'exposure', min: -4, max: 4, unit: 'stops' }), { layer: of.layers[2], text: '«Pele: fim»: «Exposição (Exposure)»: use um valor entre -4 e 4.' })
+  assert.equal(refused('base-under-halation').halation, true)
+  assert.deepEqual(refusalOf({ message: 'A gravação sumiu.' }, of), { text: 'A gravação sumiu.' })
 })

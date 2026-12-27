@@ -10,10 +10,13 @@ export type Job = { id: string; kind: string; status: string; progress: number; 
 
 export class RequestError extends Error {
   readonly status: number
+  /** Why the server refused, as data (docs/index.html#cor-recusas). The message is for who wrote the request; a screen makes its sentence from here. */
+  readonly refusal?: { code: string; layer?: string; part?: string; away?: boolean; values?: Record<string, string | number | boolean> }
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, refusal?: RequestError['refusal']) {
     super(message)
     this.status = status
+    this.refusal = refusal
   }
 }
 
@@ -30,7 +33,7 @@ export async function requestResponse(url: string, init?: RequestInit): Promise<
   const response = await fetch(`${API}${url}`, init)
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
-    throw new RequestError(response.status, body.error || body.detail || `Falha na requisição (${response.status})`)
+    throw new RequestError(response.status, body.error || body.detail || `Falha na requisição (${response.status})`, body.refusal)
   }
   return response
 }

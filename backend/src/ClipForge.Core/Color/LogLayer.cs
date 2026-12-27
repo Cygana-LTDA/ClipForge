@@ -31,9 +31,9 @@ internal sealed class LogLayer : GradeLayerType
 
     public override void Validate(GradeLayer layer)
     {
-        var name = layer.Options?.GetValueOrDefault("profile") ?? throw new ArgumentException("diga em profile em qual Log a câmera gravou.");
+        var name = layer.Options?.GetValueOrDefault("profile") ?? throw EditRefusal.Of(EditRefusal.OptionMissing, "diga em profile em qual Log a câmera gravou.", ("control", "profile"));
         if (GradeLogProfiles.Find(name) is { Decode: null } profile)
-            throw new ArgumentException($"{profile.Label} não tem fórmula publicada pelo fabricante. Importe a LUT que ele oferece e use uma camada lut com role technical.");
+            throw EditRefusal.Of(EditRefusal.LogFormula, $"{profile.Label} não tem fórmula publicada pelo fabricante. Importe a LUT que ele oferece e use uma camada lut com role technical.", ("profile", profile.Label));
     }
 
     public override GradePixel Compile(GradeLayer layer, GradeContext context)

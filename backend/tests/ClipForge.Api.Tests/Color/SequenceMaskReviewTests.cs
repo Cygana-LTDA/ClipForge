@@ -67,7 +67,7 @@ public sealed partial class SequenceReviewTests
 
         // A screen does not wait for the network: it is told what to ask for.
         var refused = await Assert.ThrowsAsync<SequenceMediaException>(() => colors.ColorFrameAsync(document, segment, 8, grade, null, default));
-        Assert.Contains("person-mask", refused.Message);
+        Uncut(refused);
         Assert.Equal(0, person.Runs);
         var item = document.Tracks.Single(track => track.Id == "video").Items.Single();
         var ask = Request("person-mask") with { TrackId = "video", ItemId = item.Id };
@@ -150,7 +150,7 @@ public sealed partial class SequenceReviewTests
         Assert.Contains("máscara é por trecho", Assert.Throws<ArgumentException>(() => SequenceColorPreview.ReadBoth(JsonDocument.Parse(Both(null, own)).RootElement)).Message);
 
         // Nobody waits for the network here either, and the refusal says what to ask for.
-        Assert.Contains("person-mask", (await Assert.ThrowsAsync<SequenceMediaException>(() => colors.FinalColorFrameAsync(document, segment, 8, choice, default))).Message);
+        Uncut(await Assert.ThrowsAsync<SequenceMediaException>(() => colors.FinalColorFrameAsync(document, segment, 8, choice, default)));
         await RunAsync(reviews, factory, project, revision, Request("person-mask") with { TrackId = "video", ItemId = document.Tracks.Single(track => track.Id == "video").Items.Single().Id });
 
         async Task<int[][]> Shown(byte[] png)
@@ -292,6 +292,14 @@ public sealed partial class SequenceReviewTests
         public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? folder = null, TimeSpan? timeout = null) => Task.FromCanceled<ProcessResult>(ct);
     }
 
+    /// <summary>The refusal says as data which review makes the cut-out. The sentence is for a person.</summary>
+    private static void Uncut(Exception refused)
+    {
+        var told = EditRefusal.Find(refused)!;
+        Assert.Equal((EditRefusal.PersonMissing, "person-mask"), (told.Code, told.Values!["review"]));
+        Assert.Contains("Recorte a pessoa", refused.Message);
+    }
+
     [Fact]
     public async Task ACutOutThatDoesNotFitInTheDiskIsRefusedBeforeTheNetworkRuns()
     {
@@ -304,9 +312,23 @@ public sealed partial class SequenceReviewTests
         Assert.Contains("1,0 GB livres", refused.Message);
         Assert.Contains("Libere pelo menos 0,1 GB", refused.Message);
         Assert.Equal(0, person.Runs);
-        free = 2_000_000_000;
+        // Counted at 60 frames a second, this recording of 30 would still not fit.
+        free = 1_010_000_000;
+        Assert.Throws<SequenceDiskException>(() => SequencePiecesDisk.RequirePerson((90, 160), 1, null, free));
         await RunAsync(reviews, factory, project, revision, ask with { RequestId = Guid.NewGuid() });
         Assert.Equal(1, person.Runs);
+    }
+
+    /// <summary>Two blocks of 1280 × 720: 10 s with nothing compressed, and the two kept. A file that does not say its frames is counted at 60.</summary>
+    [Theory]
+    [InlineData(30d, 1_285_480_000L)]
+    [InlineData(null, 1_570_960_000L)]
+    [InlineData(60d, 1_570_960_000L)]
+    [InlineData(120d, 2_141_920_000L)]
+    public void TheRoomOfTheCutOutFollowsTheFramesOfTheRecording(double? rate, long needed)
+    {
+        SequencePiecesDisk.RequirePerson((1280, 720), 2, rate, needed);
+        Assert.Throws<SequenceDiskException>(() => SequencePiecesDisk.RequirePerson((1280, 720), 2, rate, needed - 1));
     }
 
     [Fact]

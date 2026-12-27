@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Security.Cryptography;
 using System.Text;
 using ClipForge.Api.Data;
@@ -108,6 +109,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
     internal async Task ProcessAsync(AppDbContext db, Job job, CancellationToken ct)
     {
         var projectId = job.ProjectId!.Value;
+        // One warning for each job: the bar moves many times.
+        var warned = false;
         var work = await db.SequenceReviewWorks.SingleAsync(w => w.JobId == job.Id, ct);
         var spec = SequenceReviewJson.Read<SequenceReviewSpec>(work.SpecJson);
         var sealedFolder = ResultFolder(projectId, job.Id);
@@ -226,6 +229,9 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         await PublishAsync(inputs, async (signature, publish) =>
         {
             string name, type;
+            // Each preparation that this request has takes an equal part of the bar, so that the second does not stand where the first ended.
+            var cutting = new ProgressSpan(Progress, ProgressSpan.Prepared, found.CleanVoice ? 30 : 40);
+            var drawnFrom = found.Person || found.CleanVoice ? 40 : ProgressSpan.Prepared;
             // Only the picture of a whole stretch pays for looking at the file. The pixels are the same with or without it, so
             // it stays out of the signature.
             if (uses.Picture) plan = await renderer.ReadPictureAsync(plan, spec, project.SourcePath, ct);
@@ -237,7 +243,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 {
                     foreach (var side in new[] { one, referencePlan is null ? null : one with { Document = referencePlan.Document } }.OfType<SequenceRenderPlan>())
                         side.Compile(project.SourcePath, window, "", video: true, audio: false, measure: false, image: false, wave: false, [], grades: new List<GradeFile>());
-                }, project.SourcePath, PersonCut.Folder(paths, projectId), scratch, make: true, share => Progress(20 + (int)(20 * share)), ct);
+                }, project.SourcePath, PersonCut.Folder(paths, projectId), scratch, make: true, cutting.AtAsync, ct);
                 if (referencePlan is not null) referencePlan = referencePlan with { People = plan.People };
             }
             if (found.Voice)
@@ -303,9 +309,10 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             }
             else
             {
-                (name, type) = spec.Mode == SequenceColorPreview.SourceMode ? await colorFrames.ColorSourceAsync(plan, spec, project.SourcePath, scratch, ct)
-                    : divided ? await ExportPiecesAsync(signature)
-                    : await renderer.RenderAsync(plan, referencePlan, spec, project.SourcePath, scratch, Progress, ct);
+                (name, type) = spec.Mode == SequenceColorPreview.SourceMode ? await colorFrames.ColorSourceAsync(plan, spec, project.SourcePath, scratch,
+                        new ProgressSpan(Progress, drawnFrom, ProgressSpan.Drawn).AtAsync, ct)
+                    : divided ? await ExportPiecesAsync(signature, drawnFrom)
+                    : await renderer.RenderAsync(plan, referencePlan, spec, project.SourcePath, scratch, Progress, ct, drawnFrom);
                 File.Move(Path.Combine(scratch, name), Path.Combine(publish, name));
             }
             try
@@ -328,13 +335,13 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         // Only once the video is sealed: until then the pieces are the work that an interruption would lose.
         if (divided) RemoveScratch(PiecesFolder(projectId, work.Signature!));
 
-        async Task<(string Name, string Type)> ExportPiecesAsync(string signature)
+        async Task<(string Name, string Type)> ExportPiecesAsync(string signature, int drawnFrom)
         {
             var folder = PiecesFolder(projectId, signature);
             SequencePieces.RemoveOld(Path.GetDirectoryName(folder)!, folder, DateTimeOffset.UtcNow, RemoveScratch);
             try
             {
-                return await renderer.ExportPiecesAsync(plan, spec, project.SourcePath, scratch, new(folder), Progress, ct);
+                return await renderer.ExportPiecesAsync(plan, spec, project.SourcePath, scratch, new(folder), Progress, ct, drawnFrom);
             }
             catch (Exception error) when (error is SequenceDiskException or InvalidDataException ||
                 error is ProcessFailedException or IOException && renderer.FreeBytes(scratch) < DiskFullBytes)
@@ -350,7 +357,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         Task<SequenceRenderPlan> CleanAsync(SequenceRenderPlan side, long from, long to, string? track, string? item) =>
             renderer.CleanVoicesAsync(side, from, to, track, item, project.SourcePath,
                 paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "voices")), scratch,
-                share => Progress(20 + (int)(20 * share)), ct);
+                new ProgressSpan(Progress, found.Person ? 30 : ProgressSpan.Prepared, 40).AtAsync, ct);
 
         async Task PublishAsync(SequenceReviewInputs executionInputs, Func<string, string, Task<(string Name, string Type)>> generate)
         {
@@ -368,7 +375,9 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 return;
             }
             work.Signature = signature;
-            await Progress(20);
+            job.Progress = Math.Max(job.Progress, 20);
+            // Not as in Progress: what is saved here is also what the video is known by after an interruption.
+            await db.SaveChangesAsync(ct);
             try
             {
                 var publish = Path.Combine(scratch, "result");
@@ -390,8 +399,17 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
 
         async Task Progress(int progress)
         {
-            job.Progress = progress;
-            await db.SaveChangesAsync(ct);
+            // It never goes back: steps with a bar of their own may start before the point where another one ended.
+            job.Progress = Math.Max(job.Progress, progress);
+            try { await db.SaveChangesAsync(ct); }
+            // An hour of drawing is not lost because the bar could not be written: the row stays changed, and the next step writes it. A row that is no longer
+            // there is another matter. The end of the job is written by the queue, and that one has to work.
+            catch (Exception error) when (error is DbUpdateException and not DbUpdateConcurrencyException or DbException)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!warned) logger.LogWarning(error, "O progresso do trabalho {JobId} não foi gravado. O trabalho continua.", job.Id);
+                warned = true;
+            }
         }
     }
 

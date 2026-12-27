@@ -1,3 +1,5 @@
+using ClipForge.Core.Editing;
+
 namespace ClipForge.Core.Color;
 
 /// <summary>One thing done to the picture. Without a mask, <paramref name="Part"/> takes its place. With one, the two are mixed: 0 keeps the picture and 1 is the part.</summary>
@@ -47,9 +49,9 @@ public static class GradeSteps
             if (placed && layer.Input == GradeBlend.Base)
             {
                 if (GradeBlend.Of(layer.Blend) is not null)
-                    throw new ArgumentException($"Cor, camada {layer.Id}: depois de uma camada com máscara, input base só aceita blend normal. Ponha esta camada antes da que tem máscara, ou use input previous.");
+                    throw EditRefusal.OfLayer(EditRefusal.BaseAfterMask, layer.Id, "depois de uma camada com máscara, input base só aceita blend normal. Ponha esta camada antes da que tem máscara, ou use input previous.");
                 if (layer.Keys?.ContainsKey(Grading.Strength) == true)
-                    throw new ArgumentException($"Cor, camada {layer.Id}: depois de uma camada com máscara, input base não aceita força animada. Ponha esta camada antes da que tem máscara, ou use input previous.");
+                    throw EditRefusal.OfLayer(EditRefusal.BaseAfterMask, layer.Id, "depois de uma camada com máscara, input base não aceita força animada. Ponha esta camada antes da que tem máscara, ou use input previous.");
             }
             placed |= IsPlaced(layer);
             // The picture that a technical table makes is a new base, and no mask divided what comes after it.
@@ -80,8 +82,8 @@ public static class GradeSteps
             var (older, newer) = (Divide(grade, acting[..made], types), Divide(grade, acting[made..], types));
             var reads = newer.Steps.FirstOrDefault(step => step.FromBase);
             if (reads is not null && older.Steps.Any(step => step.FromBase))
-                throw new ArgumentException($"Cor, camada {reads.LayerId}: com máscara, só cabe uma imagem de base, e a LUT técnica {acting[made - 1].Id} faz outra depois de uma camada que já leu a primeira. " +
-                    "Ponha a LUT técnica antes dessas camadas, ou use input previous em uma delas.");
+                throw EditRefusal.OfLayer(EditRefusal.TwoBases, reads.LayerId!, $"com máscara, só cabe uma imagem de base, e a LUT técnica {acting[made - 1].Id} faz outra depois de uma camada que já leu a primeira. " +
+                    "Ponha a LUT técnica antes dessas camadas, ou use input previous em uma delas.", ("table", acting[made - 1].Id));
             return new([.. older.Steps, .. newer.Steps], reads is null ? older.Base : older.Steps.Count + newer.Base);
         }
 

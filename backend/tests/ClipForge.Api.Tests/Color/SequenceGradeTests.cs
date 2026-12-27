@@ -300,13 +300,14 @@ public sealed class SequenceGradeTests : IDisposable
     {
         public long Tables { get; private set; }
 
-        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
+        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
+            RunStreamingAsync(executable, arguments, null, null, ct, workingDirectory, timeout);
+
+        public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput, Action<string>? onStandardError,
+            CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
         {
             Tables = Directory.GetFiles(workingDirectory!, "*.f32").Sum(path => new FileInfo(path).Length);
             return Task.FromException<ProcessResult>(error);
         }
-
-        public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput, Action<string>? onStandardError,
-            CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) => throw new NotSupportedException();
     }
 }

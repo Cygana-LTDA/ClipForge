@@ -89,7 +89,7 @@ public static class SequenceLive
             var amount = live.Wobble?.Amount ?? 0;
             var (low, high) = (steady.Min() - amount, steady.Max() + amount);
             if (low < range.Min - 1e-9 || high > range.Max + 1e-9)
-                throw new ArgumentException(FormattableString.Invariant($"{name}: com a repetição ou o tremor, o valor vai de {low:0.####} a {high:0.####}, fora de {range.Min} a {range.Max}."));
+                throw new ArgumentException(EditRefusal.Say($"{name}: com a repetição ou o tremor, o valor vai de {low:0.####} a {high:0.####}, fora de {range.Min} a {range.Max}."));
         }
         RequireCovered(finish, geometry);
     }
@@ -110,7 +110,7 @@ public static class SequenceLive
             var angle = Amount("rotation") * Math.PI / 180;
             var needed = Math.Cos(angle) + Math.Max((double)geometry.Height / geometry.Width, (double)geometry.Width / geometry.Height) * Math.Sin(angle)
                 + Math.Max(2 * Amount("x") / geometry.Width, 2 * Amount("y") / geometry.Height) + Math.Max(Amount("scaleX"), Amount("scaleY"));
-            throw new ArgumentException(FormattableString.Invariant(
+            throw new ArgumentException(EditRefusal.Say(
                 $"O tremor mostraria a borda da imagem no quadro {frame}. Dê folga com scaleX e scaleY a partir de {Math.Ceiling(needed * 100) / 100:0.00}, ou diminua amount."));
         }
 

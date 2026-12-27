@@ -1,15 +1,11 @@
 import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
+import { after, test } from 'node:test'
 import type { Operation } from '../src/sequenceAssembly.ts'
 import { browser, openPage } from './support/browserPage.ts'
 
 /** The colour panel under real keys and a real mouse (docs/index.html#cor-tela). */
 let page: Awaited<ReturnType<typeof openPage>>
 const skip = !browser && 'o navegador da animação não está instalado'
-if (browser) {
-  before(async () => { page = await openPage('colorPanel.tsx') })
-  after(() => page?.close())
-}
 
 const button = (words: string) => `[...document.querySelectorAll('button, summary')].find(item => item.textContent.trim() === ${JSON.stringify(words)} && item.checkVisibility())`
 const named = (label: string) => `[...document.querySelectorAll('[aria-label]')].find(item => item.getAttribute('aria-label').startsWith(${JSON.stringify(label)}))`
@@ -22,6 +18,12 @@ async function openPanel(grade?: object, more = '') {
 }
 const value = (label: string) => page.evaluate<string>(`${named(label)}.value`)
 const undo = `${button('Desfazer')}.disabled`
+if (browser) {
+  // Here and not in `before`, whose time enters the first test. The panel opens once for the same reason: the first time takes the browser twice as long.
+  page = await openPage('colorPanel.tsx')
+  after(() => page.close())
+  await openPanel()
+}
 
 test('Esc asks before it throws changes away, as many times as it is pressed', { skip }, async () => {
   await openPanel()
@@ -44,7 +46,7 @@ test('nothing changes while the version is being saved, because the panel closes
   await page.key('ArrowUp')
   assert.equal(await value('Exposição'), before)
   // Refused, the panel is as it was and can be used again.
-  await page.evaluate('window.endSave("A sequência mudou em outra janela.")')
+  await page.evaluate('window.endSave(new Error("A sequência mudou em outra janela."))')
   await page.until('document.querySelector(".color-error")')
   await page.click(named('Exposição'))
   await page.key('ArrowUp')
@@ -77,16 +79,68 @@ test('Ctrl+Z brings back the point of a curve that Delete took away, and the key
   assert.equal(await page.evaluate(`${named('Ponto 2 de 3')} !== undefined`), true)
 })
 
+/** What a field of numbers shows, which is not its `value`: that one always has a point. */
+const shown = (field: string) => `(${field}.select(), getSelection().toString())`
+
+/** A field that keeps `Number(value)` and shows it again at each letter: what the field says halfway is what it becomes. */
+async function numbersAreKept(there: Awaited<ReturnType<typeof openPage>>, comma: string) {
+  const field = 'document.querySelector("#kept")'
+  const is = async (text: string) => {
+    assert.equal(await there.evaluate('document.querySelector("#number").textContent'), text.replace(',', '.'))
+    assert.equal(await there.evaluate(shown(field)), text.replace(',', comma))
+  }
+  for (const text of ['1,5', '0,35', '12,25']) {
+    await there.evaluate(`${field}.focus(), ${field}.select()`)
+    await there.write(text)
+    await is(text)
+  }
+  // A digit less, and then a comma in the middle of a number that was already there.
+  await there.evaluate(`${field}.select(), getSelection().collapseToEnd()`)
+  await there.key('Backspace')
+  await is('12,2')
+  await there.evaluate(`${field}.focus(), ${field}.select()`)
+  await there.write('125')
+  await there.key('Home')
+  await there.key('ArrowRight')
+  await there.write(',')
+  await is('1,25')
+}
+
+test('a comma stays as it was typed in a browser in Portuguese, which reads it', { skip }, async () => {
+  const stays = async (field: string) => {
+    await page.evaluate(`${field}.focus(), ${field}.select()`)
+    await page.write('-0,7')
+    assert.equal(await page.evaluate(shown(field)), '-0,7')
+    assert.equal(await page.evaluate(`${field}.value`), '-0.7')
+    await page.evaluate(`${field}.blur()`)
+    await page.settle()
+    assert.equal(await page.evaluate(shown(field)), '-0,7')
+  }
+  // One that only the browser touches, before the panel covers it, and the one of the colour, which writes its number again at each letter.
+  await page.open(`?grade=${encodeURIComponent(JSON.stringify(adjust))}`)
+  await stays('document.querySelector("#other")')
+  await numbersAreKept(page, ',')
+  await page.click(named('Abrir a cor do trecho 1'))
+  await page.until(`${panel}?.open`)
+  await stays(named('Exposição (Exposure), valor'))
+})
+
 test('a comma is the decimal point also in a browser in English, which would swallow it', { skip }, async () => {
   const english = await openPage('colorPanel.tsx', { lang: 'en-US' })
   try {
     await english.open(`?grade=${encodeURIComponent(JSON.stringify(adjust))}`)
+    // Every number of Edição, and not only the ones of the colour.
+    await english.evaluate('document.querySelector("#other").focus()')
+    await english.write('1,5')
+    assert.equal(await english.evaluate('document.querySelector("#other").value'), '1.5')
+    await numbersAreKept(english, '.')
     await english.click(named('Abrir a cor do trecho 1'))
     const field = named('Exposição (Exposure), valor')
     await english.until(field)
     await english.evaluate(`${field}.focus(), ${field}.select()`)
     await english.write('-0,5')
     assert.equal(await english.evaluate(`${field}.value`), '-0.5')
+    assert.equal(await english.evaluate(shown(field)), '-0.5')
   } finally { await english.close() }
 })
 
@@ -566,6 +620,32 @@ test('in motion the panel says what it leaves out, and a dropper waits for the s
   assert.equal(await asked(), 0)
   await page.evaluate('window.endPicture()')
   await page.until('window.asked.some(({ url }) => url.includes("/color/white"))')
+})
+
+test('giving up the preparation of the light video stops it on the server, and it can be asked for again', { skip }, async () => {
+  await openPanel(adjust, '&stuck')
+  const asked = (end: string) => `window.asked.filter(({ url }) => url.endsWith(${JSON.stringify(end)})).length`
+  for (let time = 1; time <= 2; time++) {
+    await page.click(button('Ver em movimento'))
+    await page.until(`${button('Cancelar o preparo')} && ${asked('/reviews')} === ${time}`)
+    await page.click(button('Cancelar o preparo'))
+    await page.until(`${asked('/jobs/color-source/cancel')} === ${time}`)
+    assert.equal(await page.evaluate(`Boolean(${button('Cancelar o preparo')})`), false)
+  }
+  assert.equal(await page.evaluate(`${button('Ver em movimento')}.disabled`), false)
+})
+
+test('a server that does not take the cancelling is said, by the light video and by the work of a mask', { skip }, async () => {
+  const words = 'Não deu para cancelar, e o trabalho continua no computador até terminar. Motivo: O banco está ocupado.'
+  await openPanel(adjust, '&stuck&deaf')
+  await page.click(button('Ver em movimento'))
+  await page.click(button('Cancelar o preparo'))
+  await page.until(`document.querySelector(".color-preview").textContent.includes(${JSON.stringify(words)})`)
+  await openPanel(masked({ id: 'p', type: 'person' }), '&stuck&deaf')
+  await page.click(button('Recortar a pessoa'))
+  await page.until('document.querySelector(".color-running button")')
+  await page.click('document.querySelector(".color-running button")')
+  await page.until(`document.querySelector(".color-bad")?.textContent === ${JSON.stringify(words)}`)
 })
 
 test('the border of a range of colour is also said to be approximate', { skip }, async () => {

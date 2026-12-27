@@ -313,7 +313,7 @@ public sealed partial class SequenceService
             // Nothing checked its layers yet.
             if (grade?.Layers is not { } layers || layers.Contains(null!)) continue;
             if ((luts?.Missing(grade) ?? []).FirstOrDefault(table => !known.Contains(table)) is { } missing)
-                throw new AssemblyOperationException(index, $"A LUT {missing[..Math.Min(12, missing.Length)]}… não está neste computador. Importe o arquivo antes de usá-la.");
+                throw EditRefusal.With(new AssemblyOperationException(index, $"A LUT {missing[..Math.Min(12, missing.Length)]}… não está neste computador. Importe o arquivo antes de usá-la."), EditRefusal.LutMissing);
         }
     }
 
