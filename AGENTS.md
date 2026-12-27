@@ -85,7 +85,7 @@ compatibility path and that section.
 - Stage and commit only the current task's files, and commit only when asked.
 - In a worktree shared by several agents, commit with `python scripts/commit_paths.py`
   (private index; only your files and your hunks of shared files).
-- There, `scheduler.py`, `jobqueue.py`, `job_memory.py`, `run_tests.py`, every file of `testrunner/`, `suite_map.py`, `run_log.py`, `changed_tests.py` and `suite_parts.py` are live: edit a copy, check it, then swap it in at once.
+- There, the queue and the runner are live, with all they import: `scheduler/*.py`, `run_tests.py`, `testrunner/`, `suite_map.py`, `suite_parts.py`, `changed_tests.py`, `time_limit.py`, `run_log.py`, `deliveries.py`, `full_alone.py`, `commit_checkout.py` and `commit_paths.py`. Edit a copy, check it, then swap it in at once.
 
 ## Downloads, models and approvals
 
