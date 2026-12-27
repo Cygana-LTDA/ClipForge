@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 import music
+import track_catalog
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts" / "trilha"
 FPS, TOTAL = 30, 8.0
@@ -80,14 +81,14 @@ def test_musicgen_writes_the_anchor_in_the_note_and_the_catalog(fitted):
     assert fitted["info"]["dropOn"] == "T1:mundo" and fitted["info"]["dropAt"] == pytest.approx(1.6, abs=1e-6)
     note = (fitted["tracks"] / "ancorada - licença.txt").read_text(encoding="utf-8")
     assert "\nÂncora da virada: T1:mundo (" in note
-    assert music.parse_note(note)["dropOn"] == "T1:mundo"
+    assert track_catalog.parse_note(note)["dropOn"] == "T1:mundo"
     assert entry(fitted["tracks"], "ancorada")["dropOn"] == "T1:mundo"
 
 
 def test_note_without_anchor_has_no_drop_on():
-    meta = music.parse_note("Origem: gerada por código\nBPM: 120\nVirada: 5.000 s\n")
+    meta = track_catalog.parse_note("Origem: gerada por código\nBPM: 120\nVirada: 5.000 s\n")
     assert "dropOn" not in meta
-    assert music.parse_note("Ancora da virada: R9:máquina (sem acento no rótulo)\n")["dropOn"] == "R9:máquina"
+    assert track_catalog.parse_note("Ancora da virada: R9:máquina (sem acento no rótulo)\n")["dropOn"] == "R9:máquina"
 
 
 def test_apply_lands_the_drop_on_the_track_anchor(fitted):

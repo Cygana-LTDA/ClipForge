@@ -13,7 +13,7 @@ import ad_files
 import ad_sound
 import adlib
 import build
-import music
+import track_catalog
 import sample_ad
 import take_speech
 import words_stage
@@ -76,7 +76,7 @@ def test_every_input_of_the_examples_is_made_and_the_words_need_no_whisper(tmp_p
         assert json.loads((work / "words.json").read_text(encoding="utf-8"))["synthetic"] is True
         if made.data.get("music"):
             track = ad_sound.music_track(made, made.data["music"])
-            assert track["generated"] and track["approved"] is False and music.find_note(track["path"])
+            assert track["generated"] and track["approved"] is False and track_catalog.find_note(track["path"])
             ad_sound.music_filter(made, made.data["music"], track)
         assert {p: p.read_bytes() for p in edit.parent.iterdir()} == before
 

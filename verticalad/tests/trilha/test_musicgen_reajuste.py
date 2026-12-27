@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 import music
+import track_catalog
 import musicgen as mg
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "trilha" / "musicgen.py"
@@ -56,7 +57,7 @@ def test_approval_is_inherited_only_from_an_approved_original_at_almost_the_same
     src = {"id": "musicgen-a", "bpm": 120.0, "approved": True, "duration": 11.0, "dropAt": 3.0}
     same = {"bpm": 121.5, "duration": 9.0, "dropAt": 2.0}                       # +1.25%
     assert mg.approval_text(src, same) == "herdada de musicgen-a, mesmos parâmetros, só a duração mudou"
-    assert music.parse_note(f"Origem: gerada por código\nAprovação: {mg.approval_text(src, same)}\n")["approved"] is True
+    assert track_catalog.parse_note(f"Origem: gerada por código\nAprovação: {mg.approval_text(src, same)}\n")["approved"] is True
     moved = mg.approval_text(src, {**same, "bpm": 126.0})                       # +5%
     assert moved.startswith("pendente") and "+5.0%" in moved
     pending = mg.approval_text({**src, "approved": False}, same)
@@ -113,7 +114,7 @@ def test_reajuste_of_a_pending_track_stays_pending_and_keeps_the_old_drop(tmp_pa
     assert new["dropAt"] == 4.0 and new["derivedFrom"] == "orig"             # no --drop-at: the original's drop
     text = (tmp_path / "curta - licença.txt").read_text(encoding="utf-8")
     assert "Aprovação: pendente (orig também não foi aprovada" in text
-    assert music.parse_note(text)["approved"] is False and music.parse_note(text)["derivedFrom"] == "orig"
+    assert track_catalog.parse_note(text)["approved"] is False and track_catalog.parse_note(text)["derivedFrom"] == "orig"
 
 
 def test_reajuste_refuses_what_it_cannot_inherit(tmp_path):

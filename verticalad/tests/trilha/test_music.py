@@ -154,17 +154,17 @@ def test_scan_refuses_invalid_catalog(tmp_path):
 
 def test_parse_note_origin_platforms_approval():
     sys.path.insert(0, str(SCRIPT.parent))
-    import music as mu
-    lic = mu.parse_note('Faixa: "X", de Y\nLicença: Pixabay Content License\n')
+    import track_catalog
+    lic = track_catalog.parse_note('Faixa: "X", de Y\nLicença: Pixabay Content License\n')
     assert (lic["origin"], lic["platforms"], lic["approved"]) == ("licensed", None, None)
-    gen = mu.parse_note('Faixa: "Tech Pulse 120 BPM (seed 1)", de ClipForge musicgen\n'
+    gen = track_catalog.parse_note('Faixa: "Tech Pulse 120 BPM (seed 1)", de ClipForge musicgen\n'
                         "Origem: gerada por código (ClipForge musicgen), uso livre em todas as plataformas e anúncios\n"
                         "Plataformas: instagram, facebook, tiktok, youtube, ads\nContent ID: sem registro\n"
                         "BPM: 120.0\nVirada: 5.000 s\nFinal: 26.000 s (cadência)\nAprovação: pendente (ouça)\n")
     assert gen["origin"] == "generated" and gen["platforms"] == ["instagram", "facebook", "tiktok", "youtube", "ads"]
     assert (gen["bpm"], gen["dropAt"], gen["outroAt"]) == (120.0, 5.0, 26.0)
     assert gen["approved"] is False and gen["contentIdFree"] is True and gen["sourceUrl"] is None
-    ok = mu.parse_note("Origem: gerada por código\nAprovação: aprovada pelo usuário em 02/12/2026\n")
+    ok = track_catalog.parse_note("Origem: gerada por código\nAprovação: aprovada pelo usuário em 02/12/2026\n")
     assert ok["approved"] is True
 
 

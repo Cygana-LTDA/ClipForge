@@ -18,6 +18,7 @@ import media_cache
 import sfx as sfxlib
 import sfxfile
 import take_speech
+import track_catalog
 from build_cache import StageReceipt, file_stamp, input_key, tool_stamp
 
 # Mix defaults shared by stage_audio and the stems manifest (music.py remixes with the same values).
@@ -247,27 +248,26 @@ def music_track(ed: adlib.Edit, m: dict) -> dict:
     (no folder, no audio extension). bpm, dropAt and outroAt written in the edit win; missing ones
     come from the catalog entry, then from the licence note (musicgen writes the exact values).
     `generated` is true when the catalog entry or the note says origin "generated" (musicgen)."""
-    import music as musiclib          # music.py imports this file only inside its commands: no import cycle
     spec = str(m["file"])
     entry = None
-    if Path(spec).suffix.lower() not in musiclib.AUDIO_EXT and "/" not in spec and "\\" not in spec:
-        cpath = musiclib.DEFAULT_DIR / musiclib.CATALOG_NAME
+    if Path(spec).suffix.lower() not in track_catalog.AUDIO_EXT and "/" not in spec and "\\" not in spec:
+        cpath = track_catalog.DEFAULT_DIR / track_catalog.CATALOG_NAME
         if not cpath.exists():
             raise ValueError(f"music.file {spec!r} is a catalog id but {cpath} does not exist (run music.py scan)")
-        entry = next((t for t in musiclib.load_catalog(cpath)["tracks"] if t["id"] == spec), None)
+        entry = next((t for t in track_catalog.load_catalog(cpath)["tracks"] if t["id"] == spec), None)
         if entry is None:
             raise ValueError(f"music.file {spec!r} is not a track of {cpath}")
-        path = musiclib.DEFAULT_DIR / entry["file"]
+        path = track_catalog.DEFAULT_DIR / entry["file"]
     else:
         path = ed.rel(spec)
-        cpath = path.parent / musiclib.CATALOG_NAME
+        cpath = path.parent / track_catalog.CATALOG_NAME
         if cpath.exists():
-            entry = next((t for t in musiclib.load_catalog(cpath)["tracks"] if t["id"] == path.stem), None)
+            entry = next((t for t in track_catalog.load_catalog(cpath)["tracks"] if t["id"] == path.stem), None)
     if not path.is_file():
         raise FileNotFoundError(f"music.file: {path} not found")
-    from_catalog = entry is not None and "/" not in spec and "\\" not in spec and Path(spec).suffix.lower() not in musiclib.AUDIO_EXT
-    note = musiclib.find_note(path)
-    meta = musiclib.parse_note(note.read_text(encoding="utf-8", errors="replace")) if note else {}
+    from_catalog = entry is not None and "/" not in spec and "\\" not in spec and Path(spec).suffix.lower() not in track_catalog.AUDIO_EXT
+    note = track_catalog.find_note(path)
+    meta = track_catalog.parse_note(note.read_text(encoding="utf-8", errors="replace")) if note else {}
     entry = entry or {}
     info = {"path": path, "id": entry.get("id", path.stem),
             "generated": "generated" in (entry.get("origin"), meta.get("origin")),

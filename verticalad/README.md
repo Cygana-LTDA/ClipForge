@@ -10,7 +10,7 @@ kits de marca (`brands/`) e os exemplos (`examples/`). A pasta dos kits está es
 | `scripts/comum/` | `adlib` (documento, FFmpeg, cor), estilo de legenda, zonas seguras, rosto, caches, migração do `edit.json`. |
 | `scripts/montagem/` | `build.py` (a entrada), um arquivo por etapa e por assunto ([mapa](../docs/index.html#anuncio-arquivos)), efeitos sonoros, voz de fundo, texto de página, luz, máscara, sombra e câmera das cenas. |
 | `scripts/legenda/` | Agrupamento, legenda × rosto, contraste, área segura. |
-| `scripts/trilha/` | `music.py` (catálogo e troca) e `musicgen.py` (trilha por código). |
+| `scripts/trilha/` | `track_catalog.py` (leitura do catálogo e da nota de licença), `music.py` (medição e troca) e `musicgen.py` (trilha por código). |
 | `scripts/recorte/` | `matte.py` (pessoa recortada), camadas, placas, quadros de capa, teste de leiaute. |
 | `scripts/material/` | Entrada do material, roteiro, folha de quadros, vozes, olhar, sincronia, paper edit. |
 | `scripts/revisao/` | `review.py`, `preview.py`, prévia de cor, qualidade, determinismo dos quadros. |

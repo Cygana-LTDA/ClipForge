@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 import music
+import track_catalog
 import musicgen as mg
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "trilha" / "musicgen.py"
@@ -124,7 +125,7 @@ def test_cli_cuts_chooses_and_prints_the_tempo_and_keeps_the_cuts_on_the_beat(tm
     assert "aviso" not in r.stderr
     note = (tmp_path / "trilha - licença.txt").read_text(encoding="utf-8")
     assert "Cortes na batida: 6.000, 9.000 s" in note and "Acentos: 9.000 s" in note
-    meta = music.parse_note(note)                                          # o catálogo continua lendo a nota
+    meta = track_catalog.parse_note(note)                                          # o catálogo continua lendo a nota
     assert meta["bpm"] == 120 and meta["dropAt"] == 6.0
     x, _ = mg.render("punchy", duration=12, drop_at=6, bpm=120, seed=2, hits=[9.0])
     a, _ = mg.read_wav(out)
