@@ -1,6 +1,6 @@
-import type { SequenceDocument, SequenceRevision } from '../sequenceAssembly'
+import type { SequenceDocument, SequenceRevision } from '../sequence/base/sequenceAssembly'
 import type { MarkSource } from './ColorMarker'
-import { currentFinish } from '../sequenceFinishForm.ts'
+import { currentFinish } from '../sequence/base/sequenceFinishForm.ts'
 import { gradeText, gradeToSave, isConversion, isOn, lengthOf, sequenceGrade, usesOldColors } from './sequenceColor.ts'
 import type { ColorCapabilities, Grade } from './sequenceColor'
 import type { RecordingColor } from './sequenceColorApi'

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { formColors, medianColor, weakPairs, weakText } from '../src/captionContrast.ts'
-import type { CaptionColors } from '../src/captionContrast.ts'
+import { formColors, medianColor, weakPairs, weakText } from '../src/sequence/captions/captionContrast.ts'
+import type { CaptionColors } from '../src/sequence/captions/captionContrast.ts'
 
 type Case = { name: string; colors: CaptionColors; video: string; weak: string[] }
 const cases = JSON.parse(readFileSync(new URL('../../backend/tests/ClipForge.Core.Tests/Fixtures/caption-contrast.json', import.meta.url), 'utf8')) as Case[]

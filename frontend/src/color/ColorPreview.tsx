@@ -11,7 +11,7 @@ import type { Size } from './sequenceColorMask'
 import { ColorStage, TooManyTextures } from './sequenceColorStage'
 import type { StageMask, StageStep, StageTable } from './sequenceColorStage'
 import { GAVE_UP, runColorJob } from './colorJob'
-import { reviewStatusText } from '../sequenceReviewApi'
+import { reviewStatusText } from '../sequence/base/sequenceReviewApi'
 import { clamp, gradeParts, isOn, layerTitle, missingEffects, partClock } from './sequenceColor'
 import type { ColorCapabilities, EffectName, Grade } from './sequenceColor'
 

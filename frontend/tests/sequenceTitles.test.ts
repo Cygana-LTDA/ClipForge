@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readTitle } from '../src/sequenceFinishForm.ts'
+import { readTitle } from '../src/sequence/base/sequenceFinishForm.ts'
 
 function form(changes: Record<string, string> = {}) {
   const data = new FormData()

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cameraFields, describeCamera, describeEnlargement, readPersonFraming } from '../src/sequencePerson.ts'
+import { cameraFields, describeCamera, describeEnlargement, readPersonFraming } from '../src/sequence/framing/sequencePerson.ts'
 
 function form(fields: Record<string, string>) {
   const data = new FormData()

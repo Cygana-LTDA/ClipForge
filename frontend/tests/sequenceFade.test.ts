@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { SequenceDocument } from '../src/sequenceAssembly.ts'
-import { currentFade, fadeNote, readFade } from '../src/sequenceFade.ts'
+import type { SequenceDocument } from '../src/sequence/base/sequenceAssembly.ts'
+import { currentFade, fadeNote, readFade } from '../src/sequence/finish/sequenceFade.ts'
 
 const document = { assembly: { tracks: [], fastFade: true, segments: [{ input: { id: 'a' }, fastFade: false }, { input: { id: 'b' } }] } } as unknown as SequenceDocument
 

@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import DragHandle from '../shared/DragHandle'
 import { ColorNumber, MoveButton, ResetButton } from './ColorControl'
 import type { LayerEditing } from './ColorControl'
-import type { FinishParameter } from '../sequenceAssembly'
+import type { FinishParameter } from '../sequence/base/sequenceAssembly'
 import { controlName, isMoving, resetValue, setValue, stepOf, toggleMoving, valueAt, wheelChannels, wheelNumbers, wheelPlace, wheelReach, wheels, written } from './sequenceColor'
 import type { ColorLayer } from './sequenceColor'
 

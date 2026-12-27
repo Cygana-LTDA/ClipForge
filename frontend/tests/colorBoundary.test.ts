@@ -9,22 +9,22 @@ import test from 'node:test'
  * Only the imports are read.
  */
 const USED_BY_THE_REST: Record<string, string> = {
-  'sequenceAssembly.ts < color/sequenceColor': 'ColorCapabilities Grade',
-  'SequenceAssemblyEditor.tsx < color/SequenceColorSection': 'SequenceColorSection',
-  'SequenceFinishFields.tsx < color/sequenceColor': 'oldColors videoClock',
-  'sequenceFinishForm.ts < color/sequenceColor': 'Grade',
+  'sequence/base/sequenceAssembly.ts < color/sequenceColor': 'ColorCapabilities Grade',
+  'sequence/SequenceAssemblyEditor.tsx < color/SequenceColorSection': 'SequenceColorSection',
+  'sequence/finish/SequenceFinishFields.tsx < color/sequenceColor': 'oldColors videoClock',
+  'sequence/base/sequenceFinishForm.ts < color/sequenceColor': 'Grade',
 }
 const USED_BY_THE_COLOR: Record<string, string> = {
-  'SequenceCurveField': 'SequenceCurveField',
-  'sequenceAssembly': 'AssemblyEntry FinishCapabilities FinishKey FinishKeys FinishParameter Operation RevisionInfo SequenceDocument SequenceRevision VideoFinish',
+  'sequence/base/SequenceCurveField': 'SequenceCurveField',
+  'sequence/base/sequenceAssembly': 'AssemblyEntry FinishCapabilities FinishKey FinishKeys FinishParameter Operation RevisionInfo SequenceDocument SequenceRevision VideoFinish',
   'shared/DragHandle': 'BoxPlace DragHandle',
   'animation/documentHistory': 'gestureOf isTyped record redo seal startHistory undo',
   'shared/projectMedia': 'API Project RequestError isRefusal request requestResponse',
-  'sequenceFinishForm': 'CurrentFinish currentFinish',
-  'useSequenceScreen': 'useSequenceScreen',
-  'sequenceReviewApi': 'ReviewJob jsonPost reviewIsActive reviewStatusText',
+  'sequence/base/sequenceFinishForm': 'CurrentFinish currentFinish',
+  'sequence/base/useSequenceScreen': 'useSequenceScreen',
+  'sequence/base/sequenceReviewApi': 'ReviewJob jsonPost reviewIsActive reviewStatusText',
   'shared/navigation': 'projectPath',
-  'sequenceFraming': 'progress',
+  'sequence/framing/sequenceFraming': 'progress',
 }
 
 type Link = { from: string; module: string; names: string[] }

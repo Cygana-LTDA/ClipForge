@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
-import type { Operation } from '../src/sequenceAssembly.ts'
+import type { Operation } from '../src/sequence/base/sequenceAssembly.ts'
 import { browser, openPage } from './support/browserPage.ts'
 
 /** The colour panel under real keys and a real mouse (docs/index.html#cor-tela). */

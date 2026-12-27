@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { fitCurve } from '../../animation/src/time/curve.ts'
-import { editingCurve, framedPicture, framingWindow, grabWindow, holdWindow, placePoint, progress, regionBetween } from '../src/sequenceFraming.ts'
-import type { FramingWindow, SourceFraming } from '../src/sequenceFraming.ts'
-import { readFinishing } from '../src/sequenceFinishForm.ts'
+import { editingCurve, framedPicture, framingWindow, grabWindow, holdWindow, placePoint, progress, regionBetween } from '../src/sequence/framing/sequenceFraming.ts'
+import type { FramingWindow, SourceFraming } from '../src/sequence/framing/sequenceFraming.ts'
+import { readFinishing } from '../src/sequence/base/sequenceFinishForm.ts'
 
 type Case = { name: string; source: [number, number]; framing: SourceFraming; windows: (FramingWindow & { frame: number })[] }
 const cases = JSON.parse(readFileSync(new URL('../../backend/tests/ClipForge.Core.Tests/Fixtures/source-framing.json', import.meta.url), 'utf8')) as Case[]

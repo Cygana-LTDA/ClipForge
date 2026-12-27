@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readWordCaptions } from '../src/sequenceAssembly.ts'
-import { readFinishing } from '../src/sequenceFinishForm.ts'
+import { readWordCaptions } from '../src/sequence/base/sequenceAssembly.ts'
+import { readFinishing } from '../src/sequence/base/sequenceFinishForm.ts'
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData()

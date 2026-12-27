@@ -1,7 +1,7 @@
 import { request } from '../shared/projectMedia'
 import { reasonOf } from './sequenceColorApi'
-import { jsonPost, reviewIsActive } from '../sequenceReviewApi'
-import type { ReviewJob } from '../sequenceReviewApi'
+import { jsonPost, reviewIsActive } from '../sequence/base/sequenceReviewApi'
+import type { ReviewJob } from '../sequence/base/sequenceReviewApi'
 
 /** Why a wait is aborted when the person gave the work up: the server stops too. Aborted without it, the work goes on and is kept for the next time. */
 export const GAVE_UP = 'gave-up'
