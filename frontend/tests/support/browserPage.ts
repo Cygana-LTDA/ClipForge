@@ -95,7 +95,7 @@ export async function openPage(entry: string, { width = 1366, height = 768, lang
     // What one part of the page shows reaches the others in its next drawing.
     await settle()
   }
-  const codes: Record<string, number> = { Escape: 27, Delete: 46, Enter: 13, Tab: 9, ArrowUp: 38, ArrowRight: 39 }
+  const codes: Record<string, number> = { Escape: 27, Delete: 46, Backspace: 8, Home: 36, Enter: 13, Tab: 9, ArrowUp: 38, ArrowRight: 39 }
   async function key(name: string, { ctrl = false, shift = false } = {}) {
     const press = { key: name, code: name.length === 1 ? `Key${name.toUpperCase()}` : name, windowsVirtualKeyCode: codes[name] ?? name.toUpperCase().charCodeAt(0), modifiers: (ctrl ? 2 : 0) + (shift ? 8 : 0) }
     await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...press })

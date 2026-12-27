@@ -121,7 +121,11 @@ window.fetch = async (url, init) => {
 
 function Page() {
   const [batch, setBatch] = useState<Operation[]>([])
-  return <EditingShell><label>Outro número da Edição<input id="other" type="number" step="any" /></label><SequenceColorSection path="/projects/p/sequence" revisionId="r" document={document_} capabilities={capabilities} batch={batch} most={50} disabled={false}
+  // As the fields of Edição that keep a number and not what was typed (ClipEditor.tsx).
+  const [kept, setKept] = useState(0)
+  return <EditingShell><label>Outro número da Edição<input id="other" type="number" step="any" /></label>
+    <label>Número guardado<input id="kept" type="number" step="any" value={kept} onChange={event => setKept(Number(event.target.value))} /></label><output id="number">{kept}</output>
+    <SequenceColorSection path="/projects/p/sequence" revisionId="r" document={document_} capabilities={capabilities} batch={batch} most={50} disabled={false}
     // With `?saving` the server answers when the test says so.
     onSave={async operations => { window.saved.push(operations); return query.has('saving') ? new Promise(done => { window.endSave = done }) : null }} onStage={operations => setBatch([...batch, ...operations])} /></EditingShell>
 }

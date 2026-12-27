@@ -82,6 +82,30 @@ test('Ctrl+Z brings back the point of a curve that Delete took away, and the key
 /** What a field of numbers shows, which is not its `value`: that one always has a point. */
 const shown = (field: string) => `(${field}.select(), getSelection().toString())`
 
+/** A field that keeps `Number(value)` and shows it again at each letter: what the field says halfway is what it becomes. */
+async function numbersAreKept(there: Awaited<ReturnType<typeof openPage>>, comma: string) {
+  const field = 'document.querySelector("#kept")'
+  const is = async (text: string) => {
+    assert.equal(await there.evaluate('document.querySelector("#number").textContent'), text.replace(',', '.'))
+    assert.equal(await there.evaluate(shown(field)), text.replace(',', comma))
+  }
+  for (const text of ['1,5', '0,35', '12,25']) {
+    await there.evaluate(`${field}.focus(), ${field}.select()`)
+    await there.write(text)
+    await is(text)
+  }
+  // A digit less, and then a comma in the middle of a number that was already there.
+  await there.evaluate(`${field}.select(), getSelection().collapseToEnd()`)
+  await there.key('Backspace')
+  await is('12,2')
+  await there.evaluate(`${field}.focus(), ${field}.select()`)
+  await there.write('125')
+  await there.key('Home')
+  await there.key('ArrowRight')
+  await there.write(',')
+  await is('1,25')
+}
+
 test('a comma stays as it was typed in a browser in Portuguese, which reads it', { skip }, async () => {
   const stays = async (field: string) => {
     await page.evaluate(`${field}.focus(), ${field}.select()`)
@@ -95,6 +119,7 @@ test('a comma stays as it was typed in a browser in Portuguese, which reads it',
   // One that only the browser touches, before the panel covers it, and the one of the colour, which writes its number again at each letter.
   await page.open(`?grade=${encodeURIComponent(JSON.stringify(adjust))}`)
   await stays('document.querySelector("#other")')
+  await numbersAreKept(page, ',')
   await page.click(named('Abrir a cor do trecho 1'))
   await page.until(`${panel}?.open`)
   await stays(named('Exposição (Exposure), valor'))
@@ -108,6 +133,7 @@ test('a comma is the decimal point also in a browser in English, which would swa
     await english.evaluate('document.querySelector("#other").focus()')
     await english.write('1,5')
     assert.equal(await english.evaluate('document.querySelector("#other").value'), '1.5')
+    await numbersAreKept(english, '.')
     await english.click(named('Abrir a cor do trecho 1'))
     const field = named('Exposição (Exposure), valor')
     await english.until(field)
