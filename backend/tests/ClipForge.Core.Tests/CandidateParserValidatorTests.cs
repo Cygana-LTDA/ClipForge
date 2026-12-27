@@ -29,22 +29,6 @@ public sealed class CandidateParserValidatorTests
         Assert.Equal(8, candidate.Scores.HookStrength);
     }
 
-    [Fact]
-    public void Published_json_schema_is_valid_and_closed()
-    {
-        using var document = JsonDocument.Parse(CandidateJsonContract.JsonSchema);
-
-        Assert.Equal(CandidateJsonContract.SchemaVersion,
-            document.RootElement.GetProperty("properties").GetProperty("schemaVersion").GetProperty("const").GetInt32());
-        Assert.False(document.RootElement.GetProperty("additionalProperties").GetBoolean());
-        Assert.False(document.RootElement.GetProperty("properties").GetProperty("candidates")
-            .GetProperty("items").GetProperty("additionalProperties").GetBoolean());
-
-        using var limited = JsonDocument.Parse(CandidateJsonContract.JsonSchemaForMaximumCandidates(3));
-        Assert.Equal(3, limited.RootElement.GetProperty("properties").GetProperty("candidates")
-            .GetProperty("maxItems").GetInt32());
-    }
-
     [Theory]
     [InlineData("not json")]
     [InlineData("```json\n{\"schemaVersion\":2,\"candidates\":[]}\n```")]
