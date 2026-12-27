@@ -800,6 +800,7 @@
       </ul>
       <h4 id="cor-salvos">Estilos de cor salvos</h4>
       <p>Um ajuste com nome, para usar em qualquer projeto do computador: <code>production/color-styles/</code>, registro <code>clipforge.color-style</code> v1. Aplicar é copiar as camadas para o trecho ou para a sequência. O documento não guarda de onde vieram, e mudar ou retirar o estilo não muda vídeo nenhum. Um estilo com LUT guarda a referência; <code>missingTables</code> diz quais faltam.</p>
+      <p id="cor-acervo-trava"><strong>Dois ClipForges sobre os mesmos dados.</strong> Só um de cada vez mexe nos registros de LUT e de estilo. A trava é do sistema operacional, em <code>writing.lock</code> e <code>touching.lock</code>, vazios, ao lado dos registros (<code>ColorTurn</code>, com a mesma trava do agendador). Se um programa fecha ou cai, a trava dele se solta sozinha; o arquivo que fica não quer dizer nada. O outro espera até 5 s e então recusa com 409, dizendo que há outro ClipForge aberto.</p>
       <h4 id="cor-funcoes">Onde fica cada função de cor</h4>
       <p>São 27 funções de correção e 18 de estilo. Entre parênteses, o nome em inglês, que é o usado em outros editores.</p>
       <ul>
