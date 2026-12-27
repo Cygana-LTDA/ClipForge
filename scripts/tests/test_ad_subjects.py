@@ -2,6 +2,7 @@
 That is safe while the table follows the imports: this file reads them and fails when a subject starts to import another
 one that the table does not know."""
 import ast
+import functools
 import re
 import sys
 from pathlib import Path
@@ -21,6 +22,7 @@ def modules(kind: str) -> dict[str, str]:
     return {p.stem: p.parent.name for s in SUBJECTS for p in (AD / kind / s).glob("*.py")}
 
 
+@functools.lru_cache(maxsize=None)              # one reading a file, for all the tests here
 def imported(source: str) -> set[str]:
     """Names a file imports, at the top or inside a function, and the scripts it names as "x.py" to read or run them."""
     tree, out = ast.parse(source), set()
@@ -71,12 +73,12 @@ def sources() -> dict[str, str]:
 def called_for(used: str, texts: dict[str, str], only_in: dict[tuple[str, str], set[str]]) -> set[str]:
     """The test files that a change in this file of the build has to call: the ones that import it, or a script or test that does.
     Of a script that uses it in a few functions (only_in), the ones that name them."""
-    uses = {name: imported(text) for name, text in texts.items()}
-    users = {name for name, names in uses.items() if used in names}
+    import_it = lambda module: {name for name, text in texts.items() if module in text and module in imported(text)}
+    users = import_it(used)
     wanted = {name for name in users if name.startswith("test_")}
     for user in users:
         some = only_in.get((used, user))
-        wanted |= {name for name, names in uses.items() if name.startswith("test_") and user in names
+        wanted |= {name for name in import_it(user) if name.startswith("test_")
                    and (some is None or re.search(rf"\b({'|'.join(some)})\b", texts[name]))}
     return {f"{name}.py" for name in wanted}
 
@@ -112,8 +114,9 @@ def test_a_change_in_the_sound_leaves_the_picture_alone_and_two_files_call_every
     assert "test_voice_sync.py" in sound and not {"test_layers.py", "test_ad_color.py", "test_caption_style.py", "test_musicgen.py"} & set(sound)
     assert ask("scripts/montagem/ad_sound", "tests/montagem/test_voice_sync") == sound
     assert ask("scripts/montagem/ad_sound", "scripts/montagem/ui_frames") == ask("scripts/montagem/take_plates") == ask("scripts/montagem/novo") == []
-    shared = {name for text in sources().values() for name in imported(text)}
-    assert not {f"test_{name}" for name in suite_map.AD_BUILD_TESTS} & shared, "outro teste importa este: ele não pode chamar só a si"
+    alone, texts = [f"test_{name}" for name in suite_map.AD_BUILD_TESTS], sources().values()
+    shared = [name for name in alone for text in texts if name in text and name in imported(text)]
+    assert not shared, "outro teste importa este: ele não pode chamar só a si"
 
 
 def test_every_file_of_the_ad_has_a_subject_and_a_name_of_its_own():
