@@ -2,7 +2,7 @@
 name: clipforge-plan-orchestrator
 description: Conduz a orquestração da implementação de um ou mais planos neste repositório: divide entre subagentes, confere cada entrega, integra e mostra o resultado. Use para "orquestre", "orquestração", "implemente estes planos" ou trabalho com vários agentes; não para uma mudança pequena que cabe num agente só, nem para produzir vídeos em lote.
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # Orquestração de planos

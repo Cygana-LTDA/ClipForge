@@ -28,8 +28,8 @@ def runs(count: int, waited: int = 0, **line) -> list[dict]:
     (runs(100, 6), [], ["a"], 5000, "6 de 100 (6%)"),
     (runs(3, 1), [], ["a"], 5000, None),                                # one run says nothing
     (runs(100, 60, fullS=299), [], ["a"], 5000, None),                  # they waited for a complete validation, as they should
-    (runs(100, 11, cause="tempo", ran=1001.0), [], [], 5000, "passaram do tempo"),
-    (runs(100, 11, cause="teste", ran=1001.0), [], [], 5000, None),     # a test somebody is still writing
+    (runs(100, 11, cause="tempo", ran=1001.0), [], ["a"], 5000, "passaram do tempo"),
+    (runs(100, 11, cause="teste", ran=1001.0), [], ["a"], 5000, None),     # a test somebody is still writing
     ([], ["api"], ["a"], 5000, "na fila"),
     ([], [], ["a", "b"], 5000, "escrevendo agora: 2"),
     ([], [], [], 900, "900 MiB"),
@@ -37,6 +37,14 @@ def runs(count: int, waited: int = 0, **line) -> list[dict]:
 def test_the_signal(log, waiting, at_work, room, words):
     why, account = af.signal(log, waiting, at_work, room)
     assert len(account) == 5 and (words in why[0] if words else why == [])
+
+
+def test_with_nobody_writing_the_last_hour_only_warns_and_what_happens_now_still_stops():
+    log = runs(84, 7) + runs(20, 12, cause="tempo", ran=1001.0)                              # 7 of 84 waited, the red of the first day of use
+    why, account = af.signal(log, [], [], 5000)
+    assert why == [] and [("só aviso: ninguém está escrevendo" in line) for line in account] == [False, False, True, True, False]
+    assert len(af.signal(log, [], ["a"], 5000)[0]) == 2
+    assert [line.split(":")[0] for line in af.signal(log, ["api"], [], 900)[0]] == ["na fila há mais de 60 s", "memória livre até o limite da fila"]
 
 
 @pytest.fixture
