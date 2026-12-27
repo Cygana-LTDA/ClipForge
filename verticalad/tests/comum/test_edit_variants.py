@@ -11,6 +11,7 @@ import pytest
 import ad_sound
 import ad_timing
 import adlib
+import base_stage
 import build
 import media_cache
 import overlay_folder
@@ -243,11 +244,11 @@ def test_base_and_audio_without_end_card(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
     cache = tmp_path / "cache"
-    build.stage_base(ed, work, cache)                       # raises unless base.mp4 has total_frames
+    base_stage.stage_base(ed, work, cache)                       # raises unless base.mp4 has total_frames
     # plates go to the shared cache (media_cache.root()); the per-folder cache is only read
     assert len(list((media_cache.root() / "plates").rglob("*.mp4"))) == 2 and not list(cache.glob("plate-*.mp4"))
     first = (work / "v_R1.mp4").stat().st_size
-    build.stage_base(ed, work, cache)                       # second run: plates come from the cache
+    base_stage.stage_base(ed, work, cache)                       # second run: plates come from the cache
     assert (work / "v_R1.mp4").stat().st_size == first
     for k in ed.takes:
         k.words = [{"text": "x", "start": k.out, "end": k.out + 0.1}]

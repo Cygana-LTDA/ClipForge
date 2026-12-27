@@ -10,7 +10,9 @@ import pytest
 
 import adcolor
 import adlib
+import base_stage
 import build
+import cached_blocks
 import color_preview
 import cover_frames
 import layer_plan
@@ -332,9 +334,9 @@ def test_a_source_that_changes_what_is_converted_makes_the_base_again(tmp_path, 
         ed = ad(tmp_path, monkeypatch, look, "layers", "auto")
         site = ed.sources["site"]
         site.kind, site.tonemap = "camera", "auto"
-        before = build.base_receipt(ed, tmp_path).key
+        before = base_stage.base_receipt(ed, tmp_path).key
         setattr(site, field, value)
-        return before, build.base_receipt(ed, tmp_path).key
+        return before, base_stage.base_receipt(ed, tmp_path).key
     before, after = key(grade(LOG, LIGHT))
     assert before != after
     before, after = key(plates.LOOKS["adjusted"]["grade"])
@@ -346,13 +348,13 @@ def test_a_source_that_changes_what_is_converted_makes_the_base_again(tmp_path, 
 def test_the_base_is_kept_by_the_tables_and_not_by_the_version_of_the_program(tmp_path, monkeypatch, fake_program, layers, shape, made):
     """Another program that makes the same tables keeps the base, and one that makes another table of the same grade does not."""
     ed = ad(tmp_path, monkeypatch, grade(*layers), shape, "auto", **({"matrix": "bt2020nc", "transfer": "hlg"} if HLG in layers else {}))
-    before = build.base_receipt(ed, tmp_path).key
+    before = base_stage.base_receipt(ed, tmp_path).key
     monkeypatch.setattr(adcolor, "program", lambda: (None, "outro programa"))
-    assert build.base_receipt(ed, tmp_path).key == before
+    assert base_stage.base_receipt(ed, tmp_path).key == before
     answer = adcolor.ask
     monkeypatch.setattr(adcolor, "ask", lambda args, doc: json.loads(json.dumps(answer(args, doc)).replace(made, made.replace("0", "1") if "0" in made else made.replace("e", "f"))))
     monkeypatch.setattr(adcolor, "program", lambda: (None, "mais um programa"))
-    assert build.base_receipt(ed, tmp_path).key != before
+    assert base_stage.base_receipt(ed, tmp_path).key != before
 
 
 def test_a_technical_table_that_is_missing_stops_the_build_at_the_check(tmp_path, monkeypatch, color_program):
@@ -645,7 +647,7 @@ def test_the_base_keeps_the_colour_of_the_plate(tmp_path, monkeypatch, fake_prog
     if way == "range":
         base = build.range_base(ed, tmp_path, None, 0, 1, tmp_path)
     else:
-        build.stage_base(ed, tmp_path, None, blocks=way == "blocks")
+        base_stage.stage_base(ed, tmp_path, None, blocks=way == "blocks")
         base = tmp_path / "base.mp4"
     assert np.abs(levels(base) - levels(plate)).max() <= 1       # the 0.3 of x264, and its luck with the noise of the 8 bits
 
@@ -673,14 +675,14 @@ SWAP, ADD, CONVERT = "Troque o grade inteiro por um ajuste de cor da área Ediç
 def test_a_recording_that_seems_log_is_told_only_when_nothing_converts_it(tmp_path, monkeypatch, fake_program, look, tonemap, way):
     told, answer = {"type": "log", "reason": "A câmera é Sony.", "profiles": [{"name": "s-log3", "label": "Sony S-Log3"}]}, adcolor.ask
     ed = filmed(tmp_path, monkeypatch, look, SONY, tonemap)
-    before = build.base_receipt(ed, tmp_path).key, repr(ed)
+    before = base_stage.base_receipt(ed, tmp_path).key, repr(ed)
     monkeypatch.setattr(adcolor, "ask", lambda args, doc: told if args[0] == "hint" else answer(args, doc))
     said = adcolor.log_warnings(ed)
     assert len(said) == (way is not None)
     if way:
         assert "cam" in said[0] and "parece ser Log. A câmera é Sony." in said[0] and "É só um aviso" in said[0] and "Se não for, não mude nada." in said[0]
         assert [w for w in (SWAP, ADD, CONVERT) if w in said[0]] == [way] and ("Sony S-Log3 (s-log3)" in said[0]) == (way != CONVERT)
-    assert (build.base_receipt(ed, tmp_path).key, repr(ed)) == before
+    assert (base_stage.base_receipt(ed, tmp_path).key, repr(ed)) == before
 
 
 def test_the_question_about_log_never_stops_the_ad(tmp_path, monkeypatch):
@@ -709,10 +711,10 @@ def test_nobody_asks_only_about_what_the_edition_never_calls_log():
 @pytest.mark.parametrize("blocks", [False, True])
 def test_a_filter_changed_in_the_code_makes_the_bases_again(tmp_path, monkeypatch, blocks):
     """What draws the base and is not in the edit: whoever changes it would be served the picture of before."""
-    assert build.code_filters() == build.FILTERS_OF_ALWAYS       # changed a filter? take this line out, and leave the number as it is
+    assert base_stage.code_filters() == base_stage.FILTERS_OF_ALWAYS       # changed a filter? take this line out, and leave the number as it is
     ed = ad(tmp_path, monkeypatch, {"preset": "neutral"})
     def key():
-        return build.base_receipt(ed, tmp_path, blocks).key
+        return base_stage.base_receipt(ed, tmp_path, blocks).key
     before, seen_ = key(), []
     # {function that writes a filter: (a piece of what it writes, another in its place)}
     changes = {(plate_filters, "plate_join"): ("setsar=1", "setsar=1,format=yuv420p"), (plate_filters, "finish_filters"): ("5:5:0.4", "5:5:0.5"),
@@ -737,7 +739,7 @@ def test_a_filter_changed_in_the_code_makes_the_bases_again(tmp_path, monkeypatc
 def test_an_ad_with_a_look_of_its_own_keeps_the_joint_it_had(tmp_path, monkeypatch):
     ed = ad(tmp_path, monkeypatch, {"preset": "neutral"})
     assert plate_filters.plate_join(ed) == "setsar=1"
-    assert "[1]setsar=1[s1];" in build.base_block(ed, 0, 3, tmp_path / "cam.mp4")[1]
+    assert "[1]setsar=1[s1];" in cached_blocks.base_block(ed, 0, 3, tmp_path / "cam.mp4")[1]
 
 
 @needs_ffmpeg

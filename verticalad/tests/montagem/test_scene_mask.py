@@ -7,7 +7,7 @@ import subprocess
 import numpy as np
 import pytest
 
-import build
+import base_stage
 import layer_matte
 import scene_mask
 import take_plates
@@ -60,7 +60,7 @@ def test_only_furniture_in_front_changes_the_keys(tmp_path):
     def keys(props, **kw):
         ed = edit_with(tmp_path, props, **kw)
         (_, _, _, key, _), = take_plates.plate_jobs(ed, tmp_path, {0})
-        return build.base_receipt(ed, tmp_path).key, json.dumps(key)
+        return base_stage.base_receipt(ed, tmp_path).key, json.dumps(key)
     off = keys([])
     assert keys([{**COUNTER[0], "front": False}]) == off
     assert keys([{"id": "caixa", "procedural": "caixa", "parent": "balcao", "front": True}]) == off

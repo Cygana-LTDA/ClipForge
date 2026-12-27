@@ -12,7 +12,7 @@ import pytest
 
 import ad_files
 import adlib
-import build
+import base_stage
 import speed_ramp
 import take_plates
 
@@ -95,7 +95,7 @@ def test_base_cuts_the_plate_from_the_picture(tmp_path, monkeypatch):
         return SimpleNamespace(stdout=str(ed.total_frames), returncode=0)
 
     monkeypatch.setattr(adlib, "run", run)
-    build.stage_base(ed, tmp_path)
+    base_stage.stage_base(ed, tmp_path)
     plates = [c for c in calls if "-an" in c]
     assert len(plates) == 2
     first = plates[0]
@@ -118,7 +118,7 @@ def test_freeze_holds_the_picture_frame(tmp_path, monkeypatch):
     monkeypatch.setattr(take_plates, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
     calls = []
     monkeypatch.setattr(adlib, "run", lambda cmd, *a, **kw: calls.append(cmd) or SimpleNamespace(stdout=str(ed.total_frames)))
-    build.stage_base(ed, tmp_path)
+    base_stage.stage_base(ed, tmp_path)
     first = [c for c in calls if "-an" in c][0]
     assert float(first[first.index("-ss") + 1]) == pytest.approx(0.45)          # no lead before the still
     assert first[first.index("-vf") + 1].endswith(",loop=loop=-1:size=1:start=0")
@@ -216,7 +216,7 @@ def test_base_builds_a_ramp_plate(tmp_path, monkeypatch):
         return SimpleNamespace(stdout=str(ed.total_frames), stderr="")
 
     monkeypatch.setattr(adlib, "run", run)
-    build.stage_base(ed, tmp_path)
+    base_stage.stage_base(ed, tmp_path)
     interp = next(c for c in calls if c[-1].endswith("f%05d.png"))
     assert interp[interp.index("-i") + 1].endswith("ti.mov") and "minterpolate=fps=240" in interp[interp.index("-vf") + 1]
     enc = next(c for c in calls if "-framerate" in c)
@@ -251,7 +251,7 @@ def test_fast_ramp_plate_picks_native_frames_by_time(tmp_path, monkeypatch):
         return SimpleNamespace(stdout=str(ed.total_frames), stderr=err)
 
     monkeypatch.setattr(adlib, "run", run)
-    build.stage_base(ed, tmp_path)
+    base_stage.stage_base(ed, tmp_path)
     dec = next(c for c in calls if c[-1].endswith("f%05d.png"))
     vf = dec[dec.index("-vf") + 1]
     assert "minterpolate" not in vf and "fps=30" not in vf.split(",")

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 import adlib
-import build
+import base_stage
 import layer_plan
 import scene_light
 import take_plates
@@ -71,7 +71,7 @@ def test_only_a_light_that_changes_enters_the_keys(tmp_path):
     def keys(*args, **kw):
         ed = edit_with(tmp_path, *args, **kw)
         (_, _, _, key, _), = take_plates.plate_jobs(ed, tmp_path, {0})
-        return build.base_receipt(ed, tmp_path).key, json.dumps(key)
+        return base_stage.base_receipt(ed, tmp_path).key, json.dumps(key)
     off = keys(None)
     assert keys(False, DARK) == off and keys(True, [[55, 255, 255, 255]]) == off
     assert len({off, keys(True, DARK), keys(True, DARK[::-1]), keys(True)}) == 4

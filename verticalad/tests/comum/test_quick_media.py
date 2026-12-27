@@ -7,6 +7,7 @@ import pytest
 
 import adlib
 import build
+import cached_blocks
 import quick_media
 
 
@@ -18,7 +19,7 @@ def test_a_delivery_never_hears_of_the_shortcuts():
     # what the program asks for is untouched, also while the shortcut is on
     assert subprocess.Popen is quick_media.Popen
     assert build.X264_FINAL[-6:] == ["-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p"]
-    assert build.BASE_X264[2:6] == ["-preset", "medium", "-crf", "12"]
+    assert cached_blocks.BASE_X264[2:6] == ["-preset", "medium", "-crf", "12"]
 
 
 def test_final_quality_opens_the_real_processes(final_quality):

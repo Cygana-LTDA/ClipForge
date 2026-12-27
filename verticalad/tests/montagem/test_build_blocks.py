@@ -19,6 +19,7 @@ import pytest
 import ad_files
 import adlib
 import build
+import cached_blocks
 import media_cache
 import sfx
 from build_cache import file_stamp
@@ -132,8 +133,8 @@ def prepare(monkeypatch, tmp: Path, calls: list) -> None:
     monkeypatch.setenv("CLIPFORGE_WHISPER_LOCK_DIR", str(tmp / "whisper-lock"))
     monkeypatch.setenv(media_cache.ENV, str(tmp / "va-cache"))      # copied with the folder that links to it
     monkeypatch.setattr(media_cache, "_ids", {})
-    monkeypatch.delenv(build.BLOCKS_ENV, raising=False)
-    monkeypatch.setattr(build, "BLOCK_SECONDS", 1)
+    monkeypatch.delenv(cached_blocks.BLOCKS_ENV, raising=False)
+    monkeypatch.setattr(cached_blocks, "BLOCK_SECONDS", 1)
     monkeypatch.setattr(adlib, "transcribe", fake_words)
     fake_renderer(monkeypatch, tmp / "skill", calls)
 
@@ -260,7 +261,7 @@ def test_caption_fix_reencodes_only_that_take(built, monkeypatch, capsys):
 
     # same frame count, duration, timestamps and audio: the A/V sync of the delivery is kept
     for p in (tmp / "001.mp4", tmp / "002.mp4", work / "stems" / "video.mp4"):
-        build.check_timeline(p, TOTAL)
+        cached_blocks.check_timeline(p, TOTAL)
     for p in (tmp / "001.mp4", tmp / "002.mp4"):
         v, au = stream(p, "video"), stream(p, "audio")
         sv, sa = stream(tmp / "single.mp4", "video"), stream(tmp / "single.mp4", "audio")
@@ -284,7 +285,7 @@ def test_cut_that_shifts_later_frames(built, monkeypatch, capsys):
     assert "recodificados: R1 " in log                       # base: only the shortened plate
     assert "reaproveitados 5: abertura, R2, R3.1, R3.2, tela final; recodificados 1: R1 " in log
     assert ad_files.count_frames(tmp / "002.mp4") == TOTAL - 6
-    build.check_timeline(tmp / "002.mp4", TOTAL - 6)
+    cached_blocks.check_timeline(tmp / "002.mp4", TOTAL - 6)
     a, b = decode(tmp / "001.mp4"), decode(tmp / "002.mp4")
     assert np.array_equal(a[36:], b[30:])                    # R2 onwards, shifted by 6 frames
 
@@ -360,7 +361,7 @@ def test_compose_without_block_base_falls_back_to_single_pass(setup, monkeypatch
     cli(monkeypatch, capsys, edit, work, tmp / "001.mp4")                    # single pass
     log = cli(monkeypatch, capsys, edit, work, tmp / "002.mp4", "--blocks", "--stages", "compose")
     assert "não foi montada por blocos" in log and "compose: imagem final reaproveitada" in log
-    monkeypatch.setenv(build.BLOCKS_ENV, "1")                                # machine default
+    monkeypatch.setenv(cached_blocks.BLOCKS_ENV, "1")                                # machine default
     log = cli(monkeypatch, capsys, edit, work, tmp / "003.mp4", "--stages", "base,compose")
     assert "base: reconstruindo montagem de imagem por blocos" in log and "compose: 7 blocos" in log
     log = cli(monkeypatch, capsys, edit, work, tmp / "004.mp4", "--no-blocks", "--stages", "base,compose")
@@ -411,7 +412,7 @@ def test_check_timeline_rejects_a_gap(setup):
     adlib.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x64:r=30:d=0.5",
                "-vf", "select='not(eq(n\\,7))'", "-fps_mode", "passthrough", "-c:v", "libx264", str(a)])
     with pytest.raises(RuntimeError, match="not continuous|expected"):
-        build.check_timeline(a, 14)
+        cached_blocks.check_timeline(a, 14)
 
 
 def test_join_ignores_a_short_last_frame_in_a_block(setup):
@@ -434,7 +435,7 @@ def test_join_ignores_a_short_last_frame_in_a_block(setup):
                                        str(p)], capture_output=True, text=True).stdout) for p in files]
     assert durations[0] < 10 / 30 - 1e-4                      # the defect is really in the block
     out = tmp / "joined.mp4"
-    build.join_blocks(files, metas, 22, out, [], 30)          # check_timeline inside: one step, from 0
+    cached_blocks.join_blocks(files, metas, 22, out, [], 30)          # check_timeline inside: one step, from 0
 
 
 def test_every_test_gets_the_first_build_untouched_and_a_changed_mold_stops_the_suite(tmp_path):

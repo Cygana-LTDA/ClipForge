@@ -16,6 +16,7 @@ import pytest
 
 import ad_files
 import adlib
+import base_stage
 import build
 import media_cache
 import overlay_folder
@@ -244,7 +245,7 @@ def test_plates_are_shared_by_content_and_legacy_plates_hit(tmp_path, monkeypatc
     ready = []
     monkeypatch.setattr(scheduler, "note_reused", lambda: ready.append(1))
     (tmp_path / "w1").mkdir()
-    build.stage_base(ed, tmp_path / "w1", tmp_path / "w1" / "cache")
+    base_stage.stage_base(ed, tmp_path / "w1", tmp_path / "w1" / "cache")
     assert len(encodes) == 2 and not ready
     assert reuse(tmp_path / "w1", "plates")[("R1", "plate")] == ("processed", "fonte nova")
 
@@ -254,7 +255,7 @@ def test_plates_are_shared_by_content_and_legacy_plates_hit(tmp_path, monkeypatc
     ed2 = adlib.load_edit(write_edit(copy, raw="bruto.mp4", takes=takes))
     (tmp_path / "w2").mkdir()
     capsys.readouterr()
-    build.stage_base(ed2, tmp_path / "w2", tmp_path / "w2" / "cache")
+    base_stage.stage_base(ed2, tmp_path / "w2", tmp_path / "w2" / "cache")
     assert len(encodes) == 2 and ready              # what this one takes must not lower what the next base reserves
     assert "placas reaproveitadas: R1, R2 (cache compartilhado)" in capsys.readouterr().out
 
@@ -266,7 +267,7 @@ def test_plates_are_shared_by_content_and_legacy_plates_hit(tmp_path, monkeypatc
         # old key: the exact FFmpeg arguments (ffmpeg -v error -y <args> <dst>) + the path stamp
         key = input_key("plate-v2", tool_stamp("ffmpeg"), file_stamp(Path(ad_files.take_picture(k))), cmd[4:-1])
         shutil.copyfile(tmp_path / "w1" / f"v_{k.id}.mp4", legacy / f"plate-{key}.mp4")
-    build.stage_base(ed, tmp_path / "w3", legacy)
+    base_stage.stage_base(ed, tmp_path / "w3", legacy)
     assert len(encodes) == 2
     assert reuse(tmp_path / "w3", "plates")[("R2", "plate")] == ("legacy", None)
     assert len(list((media_cache.root() / "plates").rglob("*.mp4"))) == 2

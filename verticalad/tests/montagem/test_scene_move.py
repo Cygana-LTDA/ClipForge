@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 import adlib
-import build
+import base_stage
 import layer_matte
 import scene_move
 import take_plates
@@ -75,7 +75,7 @@ def test_only_the_push_in_enters_the_keys(tmp_path):
     def keys(camera):
         ed = moving_edit(tmp_path, camera)
         (_, _, _, key, _), = take_plates.plate_jobs(ed, tmp_path, {0})
-        return build.base_receipt(ed, tmp_path).key, json.dumps(key)
+        return base_stage.base_receipt(ed, tmp_path).key, json.dumps(key)
     off = keys(None)
     assert keys({**PUSH, "rig": "static"}) == off and keys({**PUSH, "rig": "orbit", "pivot": -1.5}) == off
     assert len({off, keys(PUSH), keys({**PUSH, "travel": 0.3})}) == 3

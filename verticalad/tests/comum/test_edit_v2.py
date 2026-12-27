@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 import adlib
-import build
+import base_stage
 import layer_plan
 import migrate_edit
 import plate_filters
@@ -156,7 +156,7 @@ def _capture_base(ed, monkeypatch, hdr, work):
         return R()
     monkeypatch.setattr(adlib, "run", fake_run)
     monkeypatch.setattr(adlib, "is_hdr", lambda p: hdr)
-    build.stage_base(ed, work)
+    base_stage.stage_base(ed, work)
     return cmds
 
 
@@ -252,7 +252,7 @@ def test_v2_base_normalizes_4k60_and_hd30_to_same_plate(synthetic_sources, tmp_p
     ed = adlib.load_edit(_write(tmp_path, doc))
     work = tmp_path / "work"
     work.mkdir()
-    build.stage_base(ed, work)                      # raises if base.mp4 != total_frames
+    base_stage.stage_base(ed, work)                      # raises if base.mp4 != total_frames
     lead = int(round(ed.lead * ed.fps))
     for i, k in enumerate(ed.takes):
         s = _probe_stream(work / f"v_{k.id}.mp4")
@@ -267,7 +267,7 @@ def test_v2_crop_outside_the_normalized_plate_is_an_error(synthetic_sources, tmp
               takes=[{"id": "R1", "source": "H", "start": 0.1, "end": 0.5}])
     ed = adlib.load_edit(_write(tmp_path, doc))
     with pytest.raises(ValueError, match="does not fit"):
-        build.stage_base(ed, tmp_path)
+        base_stage.stage_base(ed, tmp_path)
 
 
 def test_v2_missing_source_file_is_an_error(tmp_path):

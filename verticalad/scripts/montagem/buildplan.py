@@ -30,7 +30,9 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_sound
 import ad_timing
 import adlib
+import base_stage
 import build
+import cached_blocks
 import media_cache
 import overlay_folder
 import scene3d_source
@@ -154,8 +156,8 @@ class Plan:
 
     def base(self, ed: adlib.Edit, v: str, work: Path) -> tuple[dict, list[dict] | None]:
         """(plan item, base segments for the compose blocks: keys None where still unknown)."""
-        receipt = build.base_receipt(ed, work, self.blocks)
-        manifest = build.load_base_blocks(ed, work) if self.blocks else None
+        receipt = base_stage.base_receipt(ed, work, self.blocks)
+        manifest = cached_blocks.load_base_blocks(ed, work) if self.blocks else None
         matches = receipt.matches()
         if matches and (not self.blocks or manifest is not None):
             return {"action": "reuse", "why": "recibo confere"}, manifest
@@ -184,20 +186,20 @@ class Plan:
         item = {"action": "redo", "why": why, "plates": plates}
         if not self.blocks:
             return item, None
-        folder = build.blocks_folder(work, self.cache, create=False)
+        folder = cached_blocks.blocks_folder(work, self.cache, create=False)
         segments, blocks = [], []
-        for seg, start, n in build.base_segments(ed):
+        for seg, start, n in cached_blocks.base_segments(ed):
             if n == 0:
                 continue
-            label = build._segment_label(ed, seg)
+            label = cached_blocks.segment_label(ed, seg)
             key = path = None
             if isinstance(seg, int) and files[seg] is None:
                 blocks.append({"segment": label, "frames": n, "status": "depends",
                                "dependsOn": f"base (placa {label} ainda a codificar)"})
             else:
-                _, _, key = build.base_block(ed, seg, n, files[seg] if isinstance(seg, int) else None)
+                _, _, key = cached_blocks.base_block(ed, seg, n, files[seg] if isinstance(seg, int) else None)
                 path = folder / f"base-{key}.mp4"
-                if build.cached_block(path, n) is not None:
+                if cached_blocks.cached_block(path, n) is not None:
                     blocks.append({"segment": label, "frames": n, "status": "reuse"})
                 elif path in self.planned_blocks:
                     blocks.append({"segment": label, "frames": n, "status": "planned"})
@@ -263,7 +265,7 @@ class Plan:
         frames_action = frames["action"] if frames is not None else "reuse"
         if self.blocks:
             if base is None or base["action"] == "reuse":
-                segments = build.load_base_blocks(ed, work)
+                segments = cached_blocks.load_base_blocks(ed, work)
             if segments is None:
                 item["note"] = "base.mp4 não foi montada por blocos para esta edição: codificação única"
             else:
@@ -285,8 +287,8 @@ class Plan:
             names = [work / "ov" / f"o_{i:04d}.png" for i in range(ed.total_frames)]
             if all(p.is_file() for p in names):
                 with ThreadPoolExecutor(max_workers=8) as pool:
-                    digests = list(pool.map(build.file_digest, names))
-        plan = build.compose_blocks(ed, segments, digests, timing, build.blocks_folder(work, self.cache, create=False))
+                    digests = list(pool.map(cached_blocks.file_digest, names))
+        plan = build.compose_blocks(ed, segments, digests, timing, cached_blocks.blocks_folder(work, self.cache, create=False))
         blocks, keys_known = [], True
         for b in plan:
             n = b["f1"] - b["f0"]
@@ -296,7 +298,7 @@ class Plan:
                 seg = next(s for s in segments if s["start"] <= b["f0"] < s["start"] + s["frames"])
                 entry.update(status="depends", dependsOn=(f"base (bloco {seg['segment']})" if seg["key"] is None else
                                                           (frames or {}).get("dependsOn") or "frames (quadros de interface a renderizar)"))
-            elif build.cached_block(b["file"], n) is not None:
+            elif cached_blocks.cached_block(b["file"], n) is not None:
                 entry["status"] = "reuse"
             elif b["file"] in self.planned_blocks:
                 entry["status"] = "planned"

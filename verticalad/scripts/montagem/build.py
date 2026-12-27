@@ -66,7 +66,6 @@ Reusable helpers for other scripts (music.py remixes audio without re-rendering 
   mix_filter, mix_tracks, brand_css, apply_color_overrides.
 """
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -78,7 +77,6 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from fractions import Fraction
 from pathlib import Path
-from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
@@ -87,22 +85,18 @@ import ad_sound
 import ad_timing
 import adcolor
 import adlib
-import contact_shadow
+import base_stage
+import cached_blocks
 import media_cache
 import overlay_folder
 import plate_filters
 import scene3d_source
-import scene_light
-import scene_mask
-import scene_move
 import scheduler
 import site_source
-import speed_ramp
 import take_plates
 import take_speech
 import words_stage
 from build_cache import StageReceipt, content_hash, file_stamp, input_key, tool_stamp, tree_content, workspace_lock, write_json
-from layer_plan import invented_layers, take_contact_shadows, wants_tonemap
 from render_lock import BuildTurns, LONG, SHORT
 
 STAGES = ["words", "overlay", "base", "audio", "frames", "compose"]
@@ -114,9 +108,6 @@ X264_FINAL = ["-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf"
 # the x264 options alone left primaries "unknown"; tag BT.709 in the bitstream instead
 BT709_BSF = "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1"
 STEMS_SCHEMA = "clipforge.vertical-ad-stems"
-# Block mode (build.py --blocks, or CLIPFORGE_VERTICAL_AD_BLOCKS=1): see the "blocks" section.
-BLOCKS_ENV = "CLIPFORGE_VERTICAL_AD_BLOCKS"
-BASE_BLOCKS_MANIFEST = "base-blocks.json"
 
 
 def old_delivery(ed: adlib.Edit, p: str) -> Path | None:
@@ -162,139 +153,6 @@ def synthetic_refusal(ed: adlib.Edit, work: Path, stages: list[str], allowed: bo
         return ("as palavras são sintéticas (words.json com synthetic: true): o vídeo não pode ser entregue. Grave a fala e "
                 "rode a etapa words; para um rascunho, passe --allow-synthetic-words")
     return None
-
-
-def layer_stamps(ed: adlib.Edit, k: adlib.Take) -> list:
-    """File stamps of what the layers of a take read (source, matte folder files), for the base key."""
-    out = []
-    for ly in k.layers or []:
-        out.append(file_stamp(ed.sources[ly["source"]].path))
-        if ly["matte"] and ly["matte"] != "auto":
-            folder = ed.rel(ly["matte"])
-            out += [file_stamp(folder / n) for n in ("fgr.mp4", "pha.mp4", "matte.json")]
-    return out
-
-
-def colour_key(ed: adlib.Edit):
-    """The colour in the key of the base. A clipforge.grade enters with the filters that draw it in each take and layer, where a table is named by
-    its content: a program that makes the same tables keeps the base, and one that makes others does not. An ad with a look of its own keeps the key of always."""
-    said = adcolor.identity(ed)
-    if not adcolor.is_document(ed.data.get("grade")):
-        return said
-
-    def tonemap(source: adlib.Source, asked: str) -> bool:
-        return wants_tonemap(asked, lambda: bool(adcolor.marks_of(source.path).transfer))
-
-    def drawn(i: int, k: adlib.Take) -> list | None:
-        shown = [ed.sources[sid] for sid in (k.video_source, *(ly["source"] for ly in k.layers or []))]
-        if not all(s.path.is_file() for s in shown):
-            return None                                # its stamp is empty too, and the stage that reads it says what is missing
-        colour = take_plates.take_colour(ed, i, k, tonemap(shown[0], k.video_tonemap))
-        return [colour.under, colour.look, [adcolor.layer(ed, s, tonemap(s, s.tonemap), f"cam{n}").under for n, s in enumerate(shown[1:])]]
-    return [*said, [drawn(i, k) for i, k in enumerate(ed.takes)]]
-
-
-# The digest of code_filters() when every base on disk was made. It is not a version: never write a new one here. Whoever changes a filter
-# leaves it as it is, the key of the base changes by itself and the old bases are made again. The one exception is code_filters() starting to
-# look at a filter that did not change: the digest is another, the pictures are the same, and the new digest is written here.
-FILTERS_OF_ALWAYS = "a74c9528951b45122965c91f197656855f8251452809f9dbf54373fb6184537d"
-
-
-def code_filters() -> str:
-    """The filters of the base that are written in the code and that edit.json does not choose, as drawn for an invented take: the cut, the
-    sharpening, the zoom, the tone mapping, the redaction, the layers and the way of a plate into the concat."""
-    key = {"at": 0, "box": [10, 20, 300, 400]}
-    k = SimpleNamespace(frame=adlib.FRAME_DEFAULTS, zoom=1.1, video_freeze=True, redact=[{"mode": "blur", "keys": [key]}, {"mode": "fill", "keys": [key]}])
-    colour = adcolor.Colour("<under>", "<look>", moving=True)
-    drawn = [adlib.TONEMAP_HDR, plate_filters.redact_filter(k, 0, 30), plate_filters.LAYER_PLATE_VERSION, speed_ramp.RAMP_PLATE_VERSION,
-             *(plate_filters.plate_join(SimpleNamespace(data={"grade": grade})) for grade in ("neutral", {"layers": []}))]
-    for version in (1, 2):
-        ed = SimpleNamespace(version=version, fps=30)
-        drawn += [plate_filters.reframe_filters(ed, k, colour), plate_filters.finish_filters(ed, k, colour)]
-    # the mask of the room (`front`) is only asked whether it is there
-    drawn += [plate_filters.layered_graph(ed, k, False, invented_layers(full), "<redact>", front=full, colour=colour) for full in (True, False)]
-    return hashlib.sha256(json.dumps(drawn, ensure_ascii=False).encode("utf-8")).hexdigest()
-
-
-def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageReceipt:
-    """Receipt of base.mp4 and the take plates in <work> (stage_base; build.py --plan reads it too)."""
-    lead_frames = int(round(ed.lead * ed.fps))
-    key = input_key("base-blocks-v1" if blocks else "base-v1", tool_stamp("ffmpeg"), ed.version, ed.fps, ed.intro_frames, lead_frames,
-                    ed.end_frames, ed.total_frames, colour_key(ed),
-                    [[k.id, file_stamp(Path(ad_files.take_source(k))), k.start, k.frames, k.frame, k.zoom, k.tonemap]
-                     + ([k.picture, file_stamp(Path(ad_files.take_picture(k)))] if k.picture else [])
-                     # only when present, so the base key of edits without redact is unchanged
-                     + ([{"redact": k.redact, "fill": plate_filters.redact_fill_color(ed)}] if k.redact else [])
-                     + ([{"layers": k.layers, "files": layer_stamps(ed, k)}] if k.layers else [])
-                     + ([{"contact": [contact_shadow.VERSION, contacts]}] if any(contacts := take_contact_shadows(ed, k)) else [])
-                     + ([{"light": light}] if any(light := [p and p.identity() for p in scene_light.take_lights(
-                         ed, k, k.frames, 0)]) else [])
-                     + ([{"front": front.identity()}] if (front := scene_mask.take_mask(ed, k)) else [])
-                     + ([{"move": move}] if any(move := [m and m.filter() for m in scene_move.take_moves(ed, k, 0)]) else [])
-                     for k in ed.takes],
-                    # only when a filter of the code is another one: until then every key stays as it was
-                    *([{"filters": filters}] if (filters := code_filters()) != FILTERS_OF_ALWAYS else []))
-    outputs = [work / "base.mp4", *[work / f"v_{k.id}.mp4" for k in ed.takes]]
-    return StageReceipt(work, "base", key, outputs + ([work / BASE_BLOCKS_MANIFEST] if blocks else []))
-
-
-def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bool = False):
-    """base.mp4 = intro black + take plates + end black. Single pass (default): one concat-filter
-    encode of the whole timeline. `blocks` (build.py --blocks): one cached encode per segment, joined
-    by stream copy (base_from_blocks), so a changed plate re-encodes only its own segment."""
-    lead_frames = int(round(ed.lead * ed.fps))
-    output = work / "base.mp4"
-    parts = [work / f"v_{k.id}.mp4" for k in ed.takes]
-    manifest = work / BASE_BLOCKS_MANIFEST
-    receipt = None
-    if cache is not None:
-        receipt = base_receipt(ed, work, blocks)
-        # block mode also needs the segment files compose reads (cache/blocks may have been deleted)
-        if receipt.matches() and (not blocks or load_base_blocks(ed, work) is not None):
-            adlib.log("base: montagem de imagem reaproveitada")
-            scheduler.note_reused()
-            return
-        receipt.invalidate()
-        adlib.log("base: reconstruindo montagem de imagem" + (" por blocos" if blocks else ""))
-    # The manifest describes the segments of a block-built base.mp4; it must never outlive it.
-    manifest.unlink(missing_ok=True)
-    with media_cache.reuse_scope(work, "plates", adlib.log):
-        take_plates.build_plates(ed, work, cache, dict(enumerate(parts)))
-    if blocks:
-        base_from_blocks(ed, work, cache, parts, output)
-        if receipt:
-            receipt.save()
-        return
-    inputs, filt = [], []
-    n_intro = ed.intro_frames - lead_frames
-    inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={n_intro / ed.fps + 1}"]
-    for p in parts:
-        inputs += ["-i", str(p)]
-    n = len(parts)
-    filt.append(f"[0]format=yuv420p,setsar=1,trim=end_frame={n_intro}[s0]")
-    for i in range(n):
-        filt.append(f"[{i + 1}]{plate_filters.plate_join(ed)}[s{i + 1}]")
-    if ed.end_frames:
-        inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={ed.end_frames / ed.fps + 1}"]
-        filt.append(f"[{n + 1}]format=yuv420p,setsar=1,trim=end_frame={ed.end_frames}[s{n + 1}]")
-    segs = n + 2 if ed.end_frames else n + 1      # endCard "none": the last take is the last frame
-    filt.append("".join(f"[s{i}]" for i in range(segs)) + f"concat=n={segs}:v=1:a=0,fps={ed.fps}[v]")
-    target = ad_files.temp_sibling(output) if receipt else output
-    try:
-        adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "[v]",
-                   "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(target)])
-        frames = adlib.probe_count(adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
-                                              "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0",
-                                              str(target)]).stdout)
-        if frames != ed.total_frames:
-            raise RuntimeError(f"base.mp4 has {frames} frames, expected {ed.total_frames}")
-        if receipt:
-            os.replace(target, output)
-            receipt.save()
-    finally:
-        if receipt:
-            target.unlink(missing_ok=True)
-    adlib.log(f"base.mp4: {frames} frames")
 
 
 # ------------------------------------------------------------------ frames / compose
@@ -599,224 +457,6 @@ def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | Non
     adlib.log(f"wrote {out}")
 
 
-# ------------------------------------------------------------------ blocks (--blocks)
-#
-# Cygana 07-08/12: one plate swap re-encoded the whole base.mp4 (107-250 s) and one caption fix the
-# whole stems/video.mp4 (109-199 s). In block mode both are cut at the segments of base_segments()
-# (intro black, each take plate, end black), long segments further into BLOCK_SECONDS sub-blocks
-# counted from the segment start (so trimming a take's end only touches its last sub-block). Each
-# block is an independent encode (it starts on an IDR; x264 GOPs are closed by default), cached in
-# <cache>/blocks/ under a key of exactly what its frames depend on, and the full file is the concat
-# demuxer's stream copy of the blocks. A block that is reused is copied bit for bit, so the frames
-# outside a change are identical to the previous export.
-#
-# Exactness of the keys:
-#   base block    = its source (plate content hash, or "black"), frame count, filter graph, encoder.
-#   compose block = its base block key + offset inside it (H.264 decoding is bit exact, and every
-#                   base block decodes alone), the content hash of each UI PNG of its range, the
-#                   glitch frames inside it (block-local), the filter graph and encoder. A cut that
-#                   shifts animations changes the PNGs of the later frames, so those blocks miss.
-#
-# Block mode is opt-in because its delivered bytes differ from the single pass (other GOP layout):
-# approved edits re-rendered without --blocks keep their exact bytes.
-BLOCK_SECONDS = 4
-# Same encoder as stage_base's single pass, so a block base has the plates' generation count.
-BASE_X264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
-# The concat demuxer copies streams: every block must carry the same SPS/PPS. A plate segment and a
-# black segment get different colour VUI from FFmpeg (plate frames are tagged BT.709, the colour
-# source is not), so the VUI is rewritten to the one of the single-pass base (range tv, BT.709
-# primaries/transfer, matrix unspecified). Only metadata changes; the compose overlay was measured
-# to give identical pixels for every range/primaries/transfer tag as long as the matrix stays
-# unspecified, which is what the single pass produces.
-BASE_VUI_BSF = "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=2:video_full_range_flag=0"
-
-
-def blocks_default() -> bool:
-    """--blocks default: CLIPFORGE_VERTICAL_AD_BLOCKS=1 turns block mode on for a machine."""
-    return os.environ.get(BLOCKS_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
-
-
-def blocks_folder(work: Path, cache: Path | None, create: bool = True) -> Path:
-    """<cache>/blocks (shared by the main version and its hooks), or the work folder's own cache."""
-    folder = (cache if cache is not None else work / ".build-cache") / "blocks"
-    if create:
-        folder.mkdir(parents=True, exist_ok=True)
-    return folder
-
-
-def file_digest(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def stream_extradata(path: Path) -> str:
-    """Hash of the H.264 SPS/PPS (avcC) of the first video stream."""
-    r = adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=extradata_hash",
-                   "-show_data_hash", "sha256", "-of", "csv=p=0", str(path)])
-    return r.stdout.strip()
-
-
-def check_timeline(path: Path, frames: int) -> None:
-    """The joined video must have `frames` packets whose presentation times start at 0 and step by
-    exactly one frame: a joint that drops, duplicates or shifts a frame would show up here (and as
-    audio drift after mux_delivery, which copies the video and pads the audio to it)."""
-    r = adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts",
-                   "-of", "csv=p=0", str(path)])
-    pts = sorted(int(x) for x in r.stdout.split() if x.strip() and x.strip() != "N/A")
-    if len(pts) != frames:
-        raise RuntimeError(f"{path.name}: {len(pts)} frames with timestamps, expected {frames}")
-    steps = {b - a for a, b in zip(pts, pts[1:])}
-    if pts and (pts[0] != 0 or len(steps) > 1):
-        raise RuntimeError(f"{path.name}: timestamps not continuous at the block joints "
-                           f"(first {pts[0]}, steps {sorted(steps)[:5]})")
-
-
-def _block_meta(path: Path) -> Path:
-    return path.with_suffix(".json")
-
-
-def cached_block(path: Path, frames: int) -> dict | None:
-    """The metadata of a finished block, or None. A block is published as <key>.mp4 and then its
-    <key>.json; both must be there and agree, so a crash in between is a miss, never a reuse."""
-    try:
-        meta = json.loads(_block_meta(path).read_text(encoding="utf-8"))
-        size = path.stat().st_size
-    except (OSError, UnicodeError, ValueError):
-        return None
-    if meta.get("frames") != frames or meta.get("bytes") != size or not size or not meta.get("extradata"):
-        return None
-    return meta
-
-
-def publish_block(path: Path, frames: int, encode) -> dict:
-    """Run `encode(tmp)` into a temp sibling of `path`, validate it (frame count, non-empty, SPS/PPS
-    readable) and only then move it into place and write its metadata."""
-    tmp = ad_files.temp_sibling(path)
-    try:
-        encode(tmp)
-        got = ad_files.count_frames(tmp)
-        if got != frames or not tmp.stat().st_size:
-            raise RuntimeError(f"block {path.name}: {got} frames, expected {frames}")
-        meta = {"frames": frames, "bytes": tmp.stat().st_size, "extradata": stream_extradata(tmp)}
-        os.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
-    write_json(_block_meta(path), meta)
-    return meta
-
-
-def join_blocks(files: list[Path], metas: list[dict], frames: int, out: Path, extra: list[str], fps: int) -> None:
-    """Concat demuxer stream copy of `files` into `out` (a temp path the caller publishes)."""
-    extradata = {m["extradata"] for m in metas}
-    if len(extradata) != 1:
-        # Never happens with identical encoder settings; a stream copy would decode garbage after
-        # the first joint, so stop instead of delivering it.
-        raise RuntimeError(f"blocks have different SPS/PPS ({len(extradata)} variants): delete {files[0].parent} and build again")
-    lst = ad_files.temp_sibling(out.with_suffix(".txt"))
-    try:
-        # paths are absolute; the concat syntax escapes a quote as '\''. Each block declares its
-        # exact length (frames / fps): the demuxer otherwise places the next block at the end of
-        # the previous one's last packet, and a plate whose last frame came out a few ticks short
-        # (real Pixel ramp R1 and R11: 3.233008 s for 97 frames) shifted every later frame.
-        lst.write_text("".join("file '" + f.resolve().as_posix().replace("'", "'\\''") + "'\n"
-                               f"duration {m['frames'] / fps:.6f}\n" for f, m in zip(files, metas)), encoding="utf-8")
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-map", "0:v",
-                   "-c", "copy", *extra, str(out)])
-    finally:
-        lst.unlink(missing_ok=True)
-    n = ad_files.count_frames(out)
-    if n != frames:
-        raise RuntimeError(f"{out.name}: {n} frames after joining the blocks, expected {frames}")
-    check_timeline(out, frames)
-
-
-def _segment_label(ed: adlib.Edit, seg) -> str:
-    return ed.takes[seg].id if isinstance(seg, int) else {"intro": "abertura", "end": "tela final"}[seg]
-
-
-def base_block(ed: adlib.Edit, seg, n: int, plate: Path | None) -> tuple[list[str], str, str]:
-    """(FFmpeg inputs, filter, cache key) of one base block: take plate `plate` (keyed by its bytes)
-    for a take segment, colour black for 'intro'/'end'."""
-    fps = ed.fps
-    if isinstance(seg, int):
-        inputs = ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={fps}:d=1", "-i", str(plate)]
-        filt = (f"[0]format=yuv420p,setsar=1,trim=end_frame=0[s0];[1]{plate_filters.plate_join(ed)}[s1];"
-                f"[s0][s1]concat=n=2:v=1:a=0,fps={fps}[v]")
-        source = ["plate", file_digest(plate)]
-    else:
-        inputs = ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={fps}:d={n / fps + 1}"]
-        filt = f"[0]format=yuv420p,setsar=1,trim=end_frame={n},fps={fps}[v]"
-        source = ["black"]
-    return inputs, filt, input_key("base-block-v1", tool_stamp("ffmpeg"), fps, n, filt, BASE_X264, BASE_VUI_BSF, source)
-
-
-def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list[Path], output: Path) -> None:
-    """base.mp4 from one cached encode per base segment, joined by stream copy, plus
-    <work>/base-blocks.json (segments, keys and files) for compose_block_plan.
-
-    A plate segment is encoded with the single pass's own graph, its concat filter included (fed a
-    zero-frame black input): FFmpeg's format negotiation in that filter converts the BT.709-tagged
-    plates to the unspecified matrix of the colour source, and a plain re-encode of the plate would
-    skip that conversion and change the colours of every take against the single-pass base (plate_join
-    says when there is no conversion to keep)."""
-    folder = blocks_folder(work, cache)
-    started = time.perf_counter()
-    segments, metas, reused, encoded = [], [], [], []
-    for seg, start, n in base_segments(ed):
-        if n == 0:
-            continue                       # intro fully covered by the lead of the first plate
-        label = _segment_label(ed, seg)
-        inputs, filt, key = base_block(ed, seg, n, parts[seg] if isinstance(seg, int) else None)
-        path = folder / f"base-{key}.mp4"
-        meta = cached_block(path, n)
-        if meta is None:
-            t0 = time.perf_counter()
-            meta = publish_block(path, n, lambda tmp, inputs=inputs, filt=filt, n=n: adlib.run(
-                ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", filt, "-map", "[v]", "-frames:v", str(n),
-                 *BASE_X264, "-bsf:v", BASE_VUI_BSF, "-an", str(tmp)]))
-            encoded.append(f"{label} ({n} quadros, {time.perf_counter() - t0:.1f} s)")
-        else:
-            reused.append(label)
-        segments.append({"segment": label, "start": start, "frames": n, "key": key, "file": str(path)})
-        metas.append(meta)
-    target = ad_files.temp_sibling(output)
-    t0 = time.perf_counter()
-    try:
-        join_blocks([Path(s["file"]) for s in segments], metas, ed.total_frames, target, [], ed.fps)
-        os.replace(target, output)
-    finally:
-        target.unlink(missing_ok=True)
-    write_json(work / BASE_BLOCKS_MANIFEST, {"base": file_stamp(output), "fps": ed.fps, "frames": ed.total_frames,
-                                            "segments": segments})
-    if not encoded:
-        scheduler.note_reused()                      # one block encoded takes what the whole picture would
-    adlib.log(f"base: {len(segments)} blocos; reaproveitados: {', '.join(reused) or 'nenhum'}; "
-              f"recodificados: {'; '.join(encoded) or 'nenhum'}; junção {time.perf_counter() - t0:.1f} s; "
-              f"total {time.perf_counter() - started:.1f} s")
-    adlib.log(f"base.mp4: {ed.total_frames} frames")
-
-
-def load_base_blocks(ed: adlib.Edit, work: Path) -> list[dict] | None:
-    """The segments of the current base.mp4 when it was built by blocks for this edit's timeline,
-    else None (single-pass base, base rebuilt since, or segment files gone)."""
-    try:
-        doc = json.loads((work / BASE_BLOCKS_MANIFEST).read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, ValueError):
-        return None
-    if doc.get("base") != file_stamp(work / "base.mp4") or doc.get("fps") != ed.fps or doc.get("frames") != ed.total_frames:
-        return None
-    expected = [(start, n) for _, start, n in base_segments(ed) if n > 0]
-    segments = doc.get("segments") or []
-    if [(s.get("start"), s.get("frames")) for s in segments] != expected:
-        return None
-    if any(cached_block(Path(s["file"]), s["frames"]) is None for s in segments):
-        return None
-    return segments
-
-
 def glitch_frames(windows: list, fps: int, total: int) -> set[int]:
     """Output frames inside the glitch windows: encode_video's between(t, a, b), both ends included."""
     out = set()
@@ -847,7 +487,7 @@ def compose_block_filter(lo: int, hi: int, glitched: list[int], color: str | Non
 def compose_block_plan(ed: adlib.Edit, work: Path, timing: dict, cache: Path | None) -> list[dict] | None:
     """The compose blocks with their keys, or None (and a log line) when base.mp4 was not built by
     blocks for this timeline: compose then falls back to the single pass."""
-    segments = load_base_blocks(ed, work)
+    segments = cached_blocks.load_base_blocks(ed, work)
     if segments is None:
         adlib.log("compose: base.mp4 não foi montada por blocos para esta edição; codificação única "
                   "(rode --stages base --blocks para compor por blocos)")
@@ -858,8 +498,8 @@ def compose_block_plan(ed: adlib.Edit, work: Path, timing: dict, cache: Path | N
     if missing:
         raise FileNotFoundError(f"{ov}: {len(missing)} UI frame(s) missing ({missing[0]}...); run the frames stage")
     with ThreadPoolExecutor(max_workers=8) as pool:
-        digests = list(pool.map(file_digest, names))
-    return compose_blocks(ed, segments, digests, timing, blocks_folder(work, cache))
+        digests = list(pool.map(cached_blocks.file_digest, names))
+    return compose_blocks(ed, segments, digests, timing, cached_blocks.blocks_folder(work, cache))
 
 
 def compose_blocks(ed: adlib.Edit, segments: list[dict], digests: list[str] | None, timing: dict,
@@ -868,7 +508,7 @@ def compose_blocks(ed: adlib.Edit, segments: list[dict], digests: list[str] | No
     segments whose base block key is still unknown (key None) or no UI digests (None): those
     blocks come back with key and file None."""
     glitched = glitch_frames(timing["glitch"], ed.fps, ed.total_frames)
-    cap = max(1, BLOCK_SECONDS * ed.fps)
+    cap = max(1, cached_blocks.BLOCK_SECONDS * ed.fps)
     plan = []
     for s in segments:
         parts = range(0, s["frames"], cap)
@@ -899,7 +539,7 @@ def encode_blocks(ed: adlib.Edit, work: Path, plan: list[dict], out: Path) -> in
     metas, reused, encoded = [], [], []
     for b in plan:
         n = b["f1"] - b["f0"]
-        meta = cached_block(b["file"], n)
+        meta = cached_blocks.cached_block(b["file"], n)
         if meta is not None:
             reused.append(b["label"])
             metas.append(meta)
@@ -909,7 +549,7 @@ def encode_blocks(ed: adlib.Edit, work: Path, plan: list[dict], out: Path) -> in
         shutil.rmtree(frames_dir, ignore_errors=True)
         try:
             _block_overlay(work / "ov", b["f0"], b["f1"], frames_dir)
-            meta = publish_block(b["file"], n, lambda tmp, b=b, n=n, frames_dir=frames_dir: adlib.run(
+            meta = cached_blocks.publish_block(b["file"], n, lambda tmp, b=b, n=n, frames_dir=frames_dir: adlib.run(
                 ["ffmpeg", "-v", "error", "-y", "-i", str(b["base"]), "-framerate", str(ed.fps),
                  "-start_number", str(b["f0"]), "-i", str(frames_dir / "o_%04d.png"), "-filter_complex", b["filter"],
                  "-map", "[v]", "-frames:v", str(n), "-r", str(ed.fps), *X264_FINAL, "-an", str(tmp)]))
@@ -919,7 +559,7 @@ def encode_blocks(ed: adlib.Edit, work: Path, plan: list[dict], out: Path) -> in
         encoded.append(f"{b['label']} (quadros {b['f0']}-{b['f1'] - 1}, {time.perf_counter() - t0:.1f} s)")
         adlib.log(f"compose: bloco {b['label']} recodificado (quadros {b['f0']}-{b['f1'] - 1}) em {time.perf_counter() - t0:.1f} s")
     t0 = time.perf_counter()
-    join_blocks([b["file"] for b in plan], metas, ed.total_frames, out, ["-bsf:v", BT709_BSF, "-movflags", "+faststart"], ed.fps)
+    cached_blocks.join_blocks([b["file"] for b in plan], metas, ed.total_frames, out, ["-bsf:v", BT709_BSF, "-movflags", "+faststart"], ed.fps)
     if not encoded:
         scheduler.note_reused()
     adlib.log(f"compose: {len(plan)} blocos; reaproveitados {len(reused)}: {', '.join(reused) or 'nenhum'}; "
@@ -995,23 +635,10 @@ def range_frames(ed: adlib.Edit, a: float, b: float) -> tuple[int, int]:
     return f0, f1
 
 
-def base_segments(ed: adlib.Edit) -> list[tuple[object, int, int]]:
-    """The base plate as (segment, first frame, frame count), in the order stage_base concatenates
-    them: 'intro' black (minus the lead shown by the first plate), each take index, 'end' black."""
-    lead = int(round(ed.lead * ed.fps))
-    segs, f = [], 0
-    for seg, n in [("intro", ed.intro_frames - lead)] + [(i, k.frames + (lead if i == 0 else 0)) for i, k in enumerate(ed.takes)] \
-            + ([("end", ed.end_frames)] if ed.end_frames else []):
-        segs.append((seg, f, n))
-        f += n
-    assert f == ed.total_frames, (f, ed.total_frames)
-    return segs
-
-
 def range_base(ed: adlib.Edit, work: Path, cache: Path | None, f0: int, f1: int, folder: Path) -> Path:
     """Base plate of frames [f0, f1): only the plates of the takes the range touches are built (from
     the plate cache when present), trimmed and concatenated like stage_base does."""
-    touched = [(seg, start, n) for seg, start, n in base_segments(ed) if n > 0 and start < f1 and start + n > f0]
+    touched = [(seg, start, n) for seg, start, n in cached_blocks.base_segments(ed) if n > 0 and start < f1 and start + n > f0]
     plates = {seg: folder / f"v_{ed.takes[seg].id}.mp4" for seg, _, _ in touched if isinstance(seg, int)}
     with media_cache.reuse_scope(work, "rangePlates", adlib.log):
         take_plates.build_plates(ed, work, cache, plates)
@@ -1130,12 +757,12 @@ def main():
                          "no render or Whisper turn and writes only <work>/.build-cache/plan.json")
     ap.add_argument("--blocks", action=argparse.BooleanOptionalAction, default=None,
                     help="base and compose by cached blocks: a change re-encodes only the blocks it touches "
-                         f"(default: off, or on with {BLOCKS_ENV}=1; the delivered bytes differ from the single pass)")
+                         f"(default: off, or on with {cached_blocks.BLOCKS_ENV}=1; the delivered bytes differ from the single pass)")
     args = ap.parse_args()
     if args.cache_dir:
         media_cache.set_root(args.cache_dir)
     if args.blocks is None:
-        args.blocks = blocks_default()
+        args.blocks = cached_blocks.blocks_default()
     main_ed = adlib.load_edit(args.edit)
     root = Path(args.work).resolve(); root.mkdir(parents=True, exist_ok=True)
     versions = select_versions(main_ed, args.hook)
@@ -1262,7 +889,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             elif st == "overlay":
                 overlay_folder.stage_overlay(ed, work)
             elif st == "base":
-                stage_base(ed, work, cache, **block_mode)
+                base_stage.stage_base(ed, work, cache, **block_mode)
             elif st == "audio":
                 ad_sound.audio_with_reuse(ed, work, cache)
             elif st == "frames":

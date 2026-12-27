@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 import adlib
-import build
+import base_stage
 import layer_plan
 import matte
 import plate_filters
@@ -127,13 +127,13 @@ def test_layers_change_the_base_key_only_when_present(tmp_path, monkeypatch):
         raise Stop
 
     keys = []
-    monkeypatch.setattr(build, "input_key", lambda *a: keys.append(json.dumps(a, default=str)) or "k")
-    monkeypatch.setattr(build, "StageReceipt", receipt)
+    monkeypatch.setattr(base_stage, "input_key", lambda *a: keys.append(json.dumps(a, default=str)) or "k")
+    monkeypatch.setattr(base_stage, "StageReceipt", receipt)
     plain = {k: v for k, v in R1.items() if k != "layers"}
     for take in (plain, R1, {**R1, "layers": [{**FACE, "x": 0}]}):
         ed = _load(tmp_path, [take])
         with pytest.raises(Stop):
-            build.stage_base(ed, tmp_path / "work", tmp_path / "cache")
+            base_stage.stage_base(ed, tmp_path / "work", tmp_path / "cache")
     assert len(set(keys)) == 3 and "layers" not in keys[0]
 
 

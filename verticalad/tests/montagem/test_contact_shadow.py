@@ -9,7 +9,7 @@ import pytest
 
 import ad_files
 import adlib
-import build
+import base_stage
 import contact_shadow
 import layer_plan
 import media_cache
@@ -157,7 +157,7 @@ def test_the_plate_gets_the_shadow_under_the_person_only_when_the_scene_asks(tmp
 @needs_ffmpeg
 def test_only_the_shadow_field_changes_the_base_receipt(tmp_path):
     def key(contact):
-        return build.base_receipt(room_edit(tmp_path, contact), tmp_path).key
+        return base_stage.base_receipt(room_edit(tmp_path, contact), tmp_path).key
     off = key(None)
     assert key(False) == off
     assert len({off, key(True), key({"strength": 0.3})}) == 3

@@ -10,6 +10,7 @@ import pytest
 
 import adlib
 import build
+import cached_blocks
 from build_cache import file_stamp, input_key, tool_stamp
 from test_build_compose import FPS, H, W, make_workspace, pytestmark, write_png  # noqa: F401 (needs FFmpeg)
 
@@ -72,7 +73,7 @@ def test_with_the_field_the_colour_is_the_one_asked_and_the_plate_does_not_move(
     for i in range(n):
         write_png(ov / f"o_{i:04d}.png", pixels)
     adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={PLATE}:s={W}x{H}:r={FPS}", "-frames:v", str(n),
-               *build.BASE_X264, "-bsf:v", build.BASE_VUI_BSF, str(base)])
+               *cached_blocks.BASE_X264, "-bsf:v", cached_blocks.BASE_VUI_BSF, str(base)])
     old = build.encode_video(base, ov, FPS, [], tmp_path / "old.mp4")
     new = build.encode_video(base, ov, FPS, [], tmp_path / "new.mp4", color="bt709")
     # the blocks and the single pass are the same graph; one block is encoded here as encode_blocks does

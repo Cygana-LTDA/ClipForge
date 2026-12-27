@@ -531,7 +531,7 @@ def match(reference, shot) -> dict:
 
 def identity(ed):
     """What the edit says of the colour of the whole ad, for a cache key. With a clipforge.grade it is not everything: the formulas are in the program, and
-    who keeps a picture adds the filters that drew it (build.colour_key), which name each table by its content. The version of the program
+    who keeps a picture adds the filters that drew it (base_stage.colour_key), which name each table by its content. The version of the program
     does not enter: most changes of the Core leave the tables as they were."""
     grade = ed.data.get("grade")
     if not is_document(grade):

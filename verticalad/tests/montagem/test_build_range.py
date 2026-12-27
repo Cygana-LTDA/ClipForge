@@ -13,6 +13,7 @@ import pytest
 import ad_files
 import adlib
 import build
+import cached_blocks
 import sfx
 from test_build_compose import write_png
 
@@ -87,7 +88,7 @@ def test_range_frames_round_and_clip(tmp_path):
 def test_base_segments_follow_stage_base(tmp_path):
     ed = load(tmp_path)
     # the 0.1 s lead (3 frames) moves from the intro black to the first plate
-    assert build.base_segments(ed) == [("intro", 0, 3), (0, 3, 18), (1, 21, 12), ("end", 33, 6)]
+    assert cached_blocks.base_segments(ed) == [("intro", 0, 3), (0, 3, 18), (1, 21, 12), ("end", 33, 6)]
 
 
 def decode(path: Path, w=54, h=96) -> np.ndarray:

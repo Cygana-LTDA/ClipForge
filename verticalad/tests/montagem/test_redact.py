@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 import adlib
-import build
+import base_stage
 import plate_filters
 import preview
 import take_plates
@@ -116,15 +116,15 @@ def test_redact_changes_the_base_key_only_when_present(tmp_path, monkeypatch):
         raise Stop
 
     keys = []
-    monkeypatch.setattr(build, "input_key", lambda *a: keys.append(json.dumps(a, default=str)) or "k")
-    monkeypatch.setattr(build, "StageReceipt", receipt)
+    monkeypatch.setattr(base_stage, "input_key", lambda *a: keys.append(json.dumps(a, default=str)) or "k")
+    monkeypatch.setattr(base_stage, "StageReceipt", receipt)
     for redact in (None, [MOVING], [{**MOVING, "mode": "fill"}]):
         take = {**R1} if redact else {k: v for k, v in R1.items() if k != "redact"}
         if redact:
             take["redact"] = redact
         ed = _load(tmp_path, [take])
         with pytest.raises(Stop):
-            build.stage_base(ed, tmp_path / "work", tmp_path / "cache")
+            base_stage.stage_base(ed, tmp_path / "work", tmp_path / "cache")
     assert len(set(keys)) == 3 and "redact" not in keys[0]
 
 

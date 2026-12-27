@@ -10,6 +10,7 @@ import pytest
 
 import ad_sound
 import adlib
+import base_stage
 import build
 import media_cache
 import overlay_folder
@@ -88,7 +89,7 @@ def test_the_cli_refuses_the_delivery_before_rendering(silent, monkeypatch):
     edit, work = silent
     seed(edit, work)
     monkeypatch.setattr(overlay_folder, "stage_overlay", lambda *a, **k: None)
-    monkeypatch.setattr(build, "stage_base", lambda *a, **k: pytest.fail("rendered over synthetic words"))
+    monkeypatch.setattr(base_stage, "stage_base", lambda *a, **k: pytest.fail("rendered over synthetic words"))
     monkeypatch.setattr("sys.argv", ["build.py", str(edit), "--work", str(work), "--no-whisper"])
     with pytest.raises(SystemExit, match="--allow-synthetic-words"):
         build.main()
