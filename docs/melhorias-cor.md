@@ -41,22 +41,14 @@ A coluna do meio é o item de `docs/pendencias.md`. A última traz nomes de clas
 |---|---|---|---|
 | S2 | 192 | `grade` opcional por tomada no `edit.json`, aplicado antes do geral. Os números já saem de `qc.match_takes`. | `adcolor.py`, `build.py`, `VerticalAdEditContract` |
 | S3 | 193 | `halation` e `mask` entram na placa; `grain`, no quadro composto, antes das legendas. | `adcolor.py`, `build.py`, `ClipForge.Color` |
-| S4 | 194 | Levar `GradeSources.Detect` ao programa de cor e mostrar o aviso no build e na prancha. | `ClipForge.Color`, `adcolor.py` |
 | S5 | 195 | Trocar `format=rgb24` por uma passagem em 16 bits, como a placa. Muda a chave dos recortes guardados. | `matte.py` |
 | S6 | 196 | Ler a tabela de 129 pontos uma vez por vídeo, e não por trecho. | `GradeGraph`, `GradeMemory` |
 | S7 | 197 | Abrir cada trecho só na sua hora, junto com o item 157. | `SequenceRenderPlan`, `SequenceReviewMemory` |
 | S8 | 198 | Medir o excesso de contraste. Avisar quando a marca muda muito entre os quadros e quando um canal passa da referência em mais de 2%. Sugerir as peles pelo detector de rosto que já existe. | `AutoColor`, `ColorMatch`, `SequenceColorMeasure` |
 | S9 | 199 | Tabela de 129 pontos para `split-toning`, `teal-orange` e curva quase vertical, só se aparecer em vídeo real. | `GradeStages` |
 | S10 | 200 | Imagem de 16 bits para a tela. O corte acima do código 940 pede outra leitura do original: só com uma gravação que o mostre. | `ColorFrames`, `sequenceColorStage.ts` |
-| S12 | 202 | Ler o andamento do FFmpeg no caminho de uma rodada só. `ExportPiecesAsync` já informa o dele. | `SequenceReviewRenderer` |
-| S15 | 219 | Recusa com código e dados em vez de frase; a tela escreve o texto, e `sequenceColorWords.ts` deixa de procurar por expressão regular. Número com vírgula nas mensagens que usam `FormattableString.Invariant`. | `Grading`, `ColorWarperLayer`, `SequenceFinishing.Range`, `ColorTables`, `sequenceColorWords.ts` |
-| S16 | 216 | Hoje `GradeGamut.Push` só entra com fator acima de 1. Limitar o croma também quando `hueHue` muda o matiz com fator 1. A regra do `mathVersion` vale. | `AdjustLayer.Intensity` |
+| S16 | 216 | Hoje `GradeGamut.Push` só entra com fator acima de 1. Limitar o croma também quando `hueHue` muda o matiz com fator 1 foi medido e recusado: muda 13,8% das cores, até 59 níveis, e os estilos salvos. Só com um `mathVersion` novo. | `AdjustLayer.Intensity` |
 | S17 | 217 | Peso menor da parte `range` no escuro foi medido e recusado: enfraquece a pele escura. Tentar estabilizar o matiz perto do preto, com prova em pele escura. | `GradeMasks` |
-| S18 | 218 | Trocar o 60 fixo pelos quadros por segundo da gravação. | `SequencePiecesDisk.RequirePerson` |
-| S20 | 220 | O botão só interrompe a consulta. Pedir também o cancelamento da revisão `color-source`. | `ColorPreview` |
-| S21 | 221 | Testar com o navegador em inglês. Se confirmar, um campo numérico só para a Edição, com `pointForComma`. | `ColorControl` e os campos `Sequence*` |
-| S22 | 223 | Pedir os números só se o programa já estiver preparado. | `qc.py`, `adcolor.py` |
-| S23 | 222 | Trava por arquivo entre processos, além do `SemaphoreSlim`. | `ColorRecords`, `ColorLuts`, `ColorStyles` |
 
 ### Dependem de uma resposta do usuário
 

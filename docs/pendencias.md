@@ -97,7 +97,6 @@ O que falta: `docs/melhorias-producao.md`.
 Pexels e Pixabay não são usados, e a busca neles saiu do programa: o material dos vídeos é feito por nós, sem depender de fora (usuário, 24/12/2026).
 O vidIQ também saiu: a pesquisa de temas é feita no navegador e registrada como tema manual, com link e data.
 
-
 ### Clipes verticais de live
 
 O pedido do repositório Content Creation de 22/12 está feito. Falta usar com uma live de verdade, com link autorizado: baixar só um
@@ -163,9 +162,9 @@ lista de trabalho.
 **No vídeo e na prévia**
 
 216. **Girar muito o tom de uma cor viva pode estourar.** Em «Mudar o tom de uma cor», um giro grande (perto do limite de 60 graus) leva a cor
-    para fora do que a tela mostra, e ela vira uma mancha chapada, sem aviso. Com pouco giro não acontece, e junto com mais
-    intensidade ou mais brilho já foi corrigido. Fazer: aplicar o mesmo limite quando o giro está sozinho.
-    (`hueHue` em `AdjustLayer`; o erro chega a 197 níveis com 60°; COR S16)
+    para fora do que a tela mostra, e ela vira uma mancha chapada, sem aviso. Com pouco giro não acontece. O conserto foi medido em 26/12 e não
+    foi feito: mudaria também cores que hoje não estouram, até 59 níveis, e a aparência de estilos já salvos. Fazer: uma versão nova da conta,
+    usada só em ajuste novo, para os salvos ficarem como estão. (`hueHue` em `AdjustLayer`; o erro chega a 197 níveis com 60°; COR S16)
 217. **Faixa de cor treme um pouco no quase preto.** Quando a cor é aplicada só numa faixa de tom, as partes quase pretas podem piscar até 2
     níveis entre um quadro e outro. O conserto já medido enfraquece a correção na pele escura, e por isso não foi feito. Fazer: outro caminho
     que poupe a pele escura, provado nela. (`GradeMasks`, parte `range`; COR S17)
@@ -191,53 +190,34 @@ lista de trabalho.
 
 **No anúncio vertical**
 
-194. **O anúncio não percebe gravação em Log.** Log é o modo da câmera que grava uma imagem cinzenta, para ser convertida depois. Sem a
-    conversão no pedido, o anúncio sai cinzento e sem aviso. Fazer: avisar, como a Edição já faz. (COR S4)
 192. **No anúncio, a cor vale para o vídeo inteiro.** Percebe-se quando uma tomada sai diferente das outras: a revisão mostra os números que a
     aproximariam, mas não há onde aplicá-los só nela. Fazer: um ajuste por tomada. (COR S2)
 193. **O anúncio recusa halo, grão e máscara.** Máscara é a cor aplicada só numa parte da imagem. O aviso aparece ao montar. Fazer quando um
     anúncio pedir. (COR S3)
 195. **A pessoa recortada sai um pouco mais escura que a tomada, no anúncio.** É 1,16 nível, em gravação comum. Consertar obriga a refazer os
     recortes guardados. Fazer junto com a próxima mudança do recorte. (COR S5)
-223. **Revisar um anúncio antigo pode demorar mais na primeira vez.** Quando uma tomada destoa, a revisão pede os números ao programa de cor. Se ele
-    ainda não existe na máquina, é preparado ali, mesmo que o anúncio não use a cor nova. Sem o .NET instalado, a revisão continua e só fica sem
-    a sugestão. Fazer: na revisão, usar o programa só se ele já estiver pronto. (`qc.match_takes` chama `adcolor.match`; COR S22)
 
 **Tempo, memória e disco**
 
-202. **A exportação fica parada em 20% quase até acabar.** Parece travada, e não está. Vale para o vídeo vertical e para o deitado curto; o deitado
-    com mais de 30 segundos já mostra o andamento. Fazer: mostrar o andamento real em todos. (COR S12)
 196. **Exportação mais lenta com cor.** A meta era perder no máximo 20%. A conversão de HDR (a imagem de luz mais forte dos celulares) deixa um
     corte curto 24% mais lento e, com cor que muda ao longo do trecho, 61%. Em 4K, a cor que muda custa de 20% a 23%. Fazer: ler uma vez
     só a tabela de cor que hoje é lida de novo em cada trecho. (COR S6)
 197. **Muita memória em 4K.** Doze trechos com cor que muda usam de 7,5 a 9 GB; com halo, 5,7 GB. Num computador com pouca memória, a exportação
     espera na fila. A saída é a mesma do item 157. (COR S7)
-218. **O recorte da pessoa pode pedir mais espaço em disco do que precisa.** A conferência conta sempre 60 quadros por segundo. Numa gravação
-    comum, de 30, pede quase o dobro, e com o disco quase cheio pode recusar sem motivo. Numa de 120, pede de menos. Fazer: usar os quadros da
-    gravação, como o tempo previsto já faz. (`SequencePiecesDisk.RequirePerson`; COR S18)
-220. **«Cancelar o preparo» não para o trabalho.** Ao pedir «Ver em movimento», o botão some com a espera na tela, mas o computador continua a fazer
-    o vídeo leve até o fim e ocupa a fila. O resultado fica guardado, então nada se perde. Fazer: cancelar também no servidor. (O botão de
-    `ColorPreview` só interrompe a consulta; COR S20)
 
 **Mensagens, números e arquivos**
 
-219. **Recusas da cor: texto frágil e ponto no lugar da vírgula.** O servidor explica o erro com os nomes internos, e a tela os troca pelos nomes que
-    você vê procurando pedaços de frase. Se alguém mudar uma frase no servidor, a troca para de funcionar sem ninguém notar. Alguns avisos também
-    dizem «0.12» em vez de «0,12». Fazer: a recusa trazer um código e os dados, e a tela montar a frase. (`sequenceColorWords.ts`; ponto fixo em
-    `ColorWarperLayer.Validate`, nas curvas de `Grading`, em `SequenceFinishing.Range` e na falta de espaço de `ColorTables`; COR S15)
-221. **Vírgula em outros números da Edição.** Num navegador em inglês, digitar «1,5» virava «15» nos controles de cor, e isso foi corrigido. Os outros
-    campos numéricos da Edição usam o mesmo tipo de campo e podem ter o defeito. É suspeita: ninguém testou. Num navegador em português não
-    acontece. Fazer: testar num navegador em inglês e, se confirmar, levar a correção para todos. (`pointForComma`, em `ColorControl`; COR S21)
-222. **Dois ClipForge abertos ao mesmo tempo e o acervo de cor.** O programa protege as LUTs e os estilos salvos só dentro dele mesmo. Com dois abertos
-    sobre os mesmos dados, um pode atrapalhar o que o outro está salvando. No uso normal há um só. Fazer: uma trava no próprio arquivo.
-    (`ColorRecords`, `ColorLuts` e `ColorStyles` usam `SemaphoreSlim`; COR S23)
+238. **Duas sobras pequenas da cor.**
+    - A vírgula nos números foi testada no Chrome, em português e em inglês. Falta testar no Firefox.
+    - Com dois ClipForge abertos sobre os mesmos dados, se um travar enquanto mexe nas LUTs ou nos estilos salvos, o outro pode esperar até
+      5 segundos ao abrir essa lista. No uso normal há um só. (`ColorTurn`, em `ColorLibrary.cs`)
 
 **O que falta experimentar**
 
 204. **Funciona nos testes, mas ninguém viu:**
     - um anúncio inteiro com Log ou com cor que muda, a capa de um anúncio com HDR de celular ou Log, e a sala 3D com a cor nova;
+    - o aviso de que a gravação do anúncio parece Log, com uma gravação Log de verdade;
     - halo e grão numa gravação HDR ou Log pela tela, e o grão em movimento, que só foi visto parado;
-    - «Ver como sai no vídeo» contra o MP4 pronto: foi medido antes das últimas correções, e falta repetir;
     - o painel com um leitor de tela de verdade;
     - cancelar a medida da cor automática no meio da leitura.
 
@@ -250,9 +230,6 @@ lista de trabalho.
     - Opções: aprovar tudo, aprovar por pasta ou dizer o que mudar.
     - Recomendação: responder por pasta. Em `prova-real/01`, veja a pele clara: ela sai com 20% a 35% mais cor que na conversão da
       fabricante, a ARRI.
-224. **Podemos levar a cor para a versão principal do projeto?** Hoje ela está separada, na linha de trabalho `cor`, e o seu ClipForge de uso não a tem.
-    - Opções: levar depois da rodada completa de testes, levar só depois de você ver as entregas ou esperar.
-    - Recomendação: levar depois que a rodada completa passar e você tiver olhado o item 205. Vídeo e projeto antigos não mudam: a cor é opcional.
 206. **Corrigir a mudança de cor na abertura também nos anúncios de visual antigo?** Quando a tomada se junta à abertura preta, a cor muda em média
     1,6 nível, e até 22 numa cor viva. Com a cor nova isso já não acontece.
     - Opções: corrigir em todos ou deixar o visual antigo como está.
@@ -318,54 +295,42 @@ O que falta: `docs/melhorias-organizacao.md`.
 
 ## Modularidade e tempo de manutenção
 
-Levantamento de 26/12/2026, pedido pelo usuário: o que deixa o ClipForge lento de mexer. As partes grandes estão bem separadas, e nenhum item
-abaixo muda vídeo pronto. São consertos de bastidor, para as próximas mudanças saírem mais rápidas e com menos defeito. O relatório com as
-provas fica só nesta máquina, em `artifacts/modularidade-2026-12/relatorio.html`; o número entre parênteses é o do item lá. Fila, avisos e
-atalhos antigos já têm item próprio (77, 117, 162, 163, 169). Nada foi consertado.
+O que ainda deixa o ClipForge lento de mexer. Vem do levantamento pedido pelo usuário em 26/12/2026. A maior parte foi corrigida no mesmo dia, e
+aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as provas fica só nesta máquina, em
+`artifacts/modularidade-2026-12/relatorio.html`; o número entre parênteses é o do item lá. Fila, avisos e atalhos antigos têm item próprio (77,
+117, 162, 163, 169).
 
-**Pergunta ao usuário:** fazer os três pequenos (225, 226 e 227) logo depois da cor? Opções: sim, só algum deles ou esperar. Recomendação: sim. Os
-outros entram quando alguém for mexer naquele lugar.
+### Para uma próxima rodada
 
-### Pequenos, para fazer primeiro
-
-225. **A regra do pedido de anúncio está escrita duas vezes.** O programa que monta o anúncio e o aplicativo têm, cada um, a sua lista do que o pedido
-    aceita. Em 21 e 23/12 uma escolha nova entrou num lado, e o aplicativo ficou de uma a duas horas recusando um anúncio certo. Fazer: os dois
-    lerem todos os mesmos 54 pedidos de exemplo, e toda escolha nova entrar com um exemplo. Hoje um deles já dá resposta diferente.
-    (`adlib.py` e `VerticalAdEditContract.cs`; `edit-v1-invalid-fractional-crop.json` passa no Python e é recusado no C#; item 1)
-226. **Mudar o motor de animação não testa quem o usa.** A tela e o programa que grava o vídeo usam o motor, mas a conferência rápida do agente só
-    testa o motor. Um erro pode aparecer só na rodada completa, tarde. O mesmo vale para o recorte da pessoa, que usa arquivos do anúncio e da
-    fila. Fazer: acrescentar essas ligações ao mapa de testes. (`CHANGE_RULES` em `scripts/run_tests.py`: `animation/` pede só `animation`, e
-    nenhuma mudança em `verticalad/scripts` ou `scheduler/` pede `worker`; o teste `test_run_tests.py` fixa isso e muda junto; item 2)
-227. **Um teste lento de um agente reprova a entrega dos outros.** Teste novo acima do limite de tempo reprova quem rodar aquele conjunto, e não só
-    quem o criou. Em 26/12, 10 de 30 entregas falharam só por isso e gastaram 33 minutos de máquina. Fazer: cobrar o limite de quem criou ou
-    mudou o teste e, para os outros, só avisar. (`limit_new_tests` em `scripts/run_tests.py`; item 3. Os testes que falham com a máquina cheia
-    estão no item 201)
-
-### Médios, em seguida
-
-228. **O programa que monta o anúncio faz quase tudo num arquivo só.** Fala, enquadramento, som, prévia e entrega dividem o mesmo lugar, e a sala 3D
-    depende dele enquanto ele depende dela. Cada mudança ali chama todos os testes do anúncio e parte dos da sala. Fazer: tirar primeiro só a conta
-    de posição e tamanho da pessoa para um arquivo próprio, usado pelos dois. (`build.py`, 3.619 linhas, `LayerPlan`; item 4)
-229. **Avisar quando o FFmpeg da máquina for outro.** É o programa que corta e grava os vídeos. A instalação só confere se ele existe, e cada máquina pode
-    ter uma versão. Uma versão nova já quebrou uma conferência, consertada em 08/12. Fazer: anotar a versão testada e avisar, sem bloquear.
-    (`scripts/setup.ps1` e `CheckDependenciesAsync`; item 6)
-230. **O programa que roda os testes virou um sistema.** É o arquivo que mais muda no projeto. Fazer: parar de acrescentar recursos e pôr o mapa de
-    testes num arquivo próprio. (`scripts/run_tests.py`, 3.394 linhas; item 7)
-231. **Qualquer mudança no programa central roda os testes dele todos.** Mexer na narração roda também os de cor. Fazer, depois do 230: separar
-    primeiro os da Edição, que são um décimo dos testes e levam 63% do tempo. Não apagar testes de vídeo. (`CHANGE_RULES`, suíte `api`; item 8)
+230. **O programa que roda os testes ainda é grande demais.** O mapa de testes já saiu para um arquivo próprio, mas ele continua com cerca de 3.350
+    linhas e é dos que mais mudam. Fazer: não acrescentar recursos e tirar uma parte por vez. (`scripts/run_tests.py`; item 7)
+231. **Qualquer mudança no programa central roda os testes dele todos.** Mexer na narração roda também os de cor. Separar os da Edição, que levam a
+    maior parte do tempo, não resolve sozinho: eles alcançam 245 dos 307 arquivos do programa, e quase toda mudança continuaria a chamá-los.
+    Fazer: primeiro diminuir essas ligações. Não apagar testes de vídeo. (`CHANGE_RULES` em `scripts/suite_map.py`, suíte `api`; item 8)
 
 ### Quando alguém mexer ali
 
-232. **Um só passo a passo atende os 17 tipos de conferência da Edição.** Prévia, som, recorte e exportação passam pelo mesmo roteiro, que monta à mão a
-    etiqueta que diz se um resultado guardado ainda serve. Um tipo novo com a etiqueta incompleta mostraria um resultado velho como novo. Não
-    há registro de que tenha acontecido. Fazer no próximo tipo novo: cada tipo declara o que usa, e a etiqueta sai dali.
-    (`SequenceReviewService.ProcessAsync`; item 5)
-233. **O distribuidor de trabalhos conhece todos os tipos pelo nome.** Todo tipo novo obriga a mexer nele, e 40 endereços do aplicativo ainda moram no
-    arquivo de partida. Fazer: mudar cada grupo para a sua área. (`JobQueue.cs` e `Program.cs`; item 11)
-234. **Duas regras do projeto não são cumpridas ao pé da letra.** As regras centrais não deveriam abrir arquivos, e uma abre a transcrição. E a
-    documentação diz que nenhuma parte mora dentro de uma Skill, mas os kits de marca moram na do anúncio, e outras cinco partes os usam. Não há
-    defeito conhecido. Fazer: passar o texto já lido para a regra e corrigir a frase até alguém mover os kits.
-    (`TranscriptSnapshotReader.cs`, `docs/index.html#arquitetura`, `skills/clipforge-vertical-ad/brands`; item 12)
+233. **Três lugares ainda concentram coisa demais.**
+    - O distribuidor de trabalhos conhece todos os tipos pelo nome, e o tipo decide também a ordem, a retomada e a limpeza. Um tipo novo obriga a
+      mexer nele. (`JobQueue.cs`; item 11)
+    - O passo a passo das conferências da Edição ainda se divide por tipo. A etiqueta que diz se um resultado guardado serve já sai de uma tabela.
+      (`SequenceReviewService.ProcessAsync`; item 5)
+    - Os kits de marca (cores, fontes e logotipos) moram na Skill do anúncio e são lidos por seis módulos. A documentação já diz que é exceção.
+      (`skills/clipforge-vertical-ad/brands`; item 12)
+239. **Pedido de anúncio: o que a conferência ainda deixa passar.** O programa que monta e o aplicativo já leem os mesmos exemplos. Faltam quatro
+    casos, e em todos o erro aparece tarde ou só de um lado:
+    - a imagem acelerada que não cobre o trecho inteiro: o aplicativo aceita, e a montagem recusa;
+    - a falta da camada de textos e animações ou da marca: a montagem só percebe na etapa que as usa;
+    - os limites máximos: só o aplicativo os confere;
+    - um campo novo que só a montagem lê, num grupo que aceita nomes livres: o teste não percebe.
+
+    (`picture.speed`, `overlay` e `brand`; `cases-edit.json`, `VerticalAdEditContract.cs`, `adlib.py`; item 1)
+240. **Programa que monta o anúncio: o que sobrou da divisão.** A conta de posição e tamanho da pessoa já saiu para um arquivo próprio.
+    - Mudar um filtro da pessoa recortada refaz também a base de anúncio que não tem pessoa recortada. Só custa tempo.
+    - Ao contrário, mudar a compressão do vídeo ou a emenda dos trechos no código não refaz a base guardada, que sairia com o jeito antigo. Quem
+      mudar precisa trocar a chave à mão. (`FILTERS_OF_ALWAYS` não vê o x264 nem o grafo do concat)
+    - A prancha e o recorte da pessoa ainda pedem funções ao arquivo grande. (`build.X` em `sheet.py` e `layer_matte.py`; item 4)
+    - O guia do pedido está no limite de tamanho: antes de acrescentar algo, é preciso tirar ou mudar de arquivo. (`edit-json.md`, 8.000 tokens)
 
 ## Melhorias pedidas pelos agentes
 
@@ -412,8 +377,9 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
     segunda rodada entra quando cabe, entregas à espera rodam juntas e o `--changed` pede a memória que já usou. Em 25/12 entraram mais: suítes
     em partes, reserva de memória que aprende com o uso e a música do pixel art mais rápida. O número de 26/12 mede tudo junto. Antes: 109 s
     de espera média por rodada na máquina (9:35 a 15:35). Logo depois da primeira melhoria subiu para 157 s, num período curto e com os
-    ensaios do agente no meio, então não serve de conclusão. Registros: `~/.cache/clipforge/run-tests/rodadas.jsonl` (espera
-    total de cada rodada) e `%LOCALAPPDATA%\ClipForge\scheduler\history.jsonl` (só a da máquina). Se não melhorou, começar pela
+    ensaios do agente no meio, então não serve de conclusão. Registros: `~/.cache/clipforge/run-tests/rodadas-2.jsonl`
+    (espera total de cada rodada e, se falhou, a causa; as rodadas antigas estão em `rodadas.jsonl`, sem a causa) e
+    `%LOCALAPPDATA%\ClipForge\scheduler\history.jsonl` (só a da máquina). Se não melhorou, começar pela
     memória: em 254 dos 408 minutos de espera daquele dia ela estava entre os motivos. A tabela da fila real de um dia inteiro fica
     para 26/12, sempre com a mesma régua: `python scripts/queue_waits.py 2026-12-26T09:00 2026-12-26T18:00` (começo e fim). Para
     comparar, `2026-12-24T12:38 2026-12-24T20:38`, antes da segunda leva de melhorias: 597 trabalhos, espera média de 120 s e
@@ -421,44 +387,42 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
     Falta a medida de um pedido: `vertical-ad -- -m render` declara 1.200 MiB, uma parte da suíte, pela regra dos renders focados,
     mas a memória que ele usa nunca foi registrada. Conferir na próxima vez que alguém o rodar, sem rodar só para isso.
 161. **Reserva de memória que se ajusta sozinha: o que falta.** Pedido do usuário em 25/12/2026. Os scripts, as suítes de teste e a API já
-    medem o que usam, reservam pelos últimos 5 picos e avisam quando passam (`docs/index.html#reserva-de-memoria`). Faltam:
-    - medir, com a máquina parada, a linha de `animation-integration`: em 25/12, com o lint em quatro navegadores, ela usou
-      5.116 MiB e reservava 4.160;
-    - conferir a medida em trabalhos de verdade: um render e uma narração pela API, uma transcrição, um Blender e um anúncio. Os testes
-      medem processos reais, mas pequenos. A linha `whisper-api` (1.050 MiB) já foi passada uma vez, com 1.596;
-    - rever a linha dos testes `api` com filtro. Em 26/12 eles usaram até 1.950 MiB com 1.326 reservados, e a reserva não passa sozinha de
-      1.500, que é uma vez e meia a linha. Quem usa mais termina normalmente, mas a máquina pode ficar sem memória com outro trabalho junto;
-    - conferir a etapa `compose` do anúncio: usou 2.030 MiB com 1.254 reservados em 26/12. A medida ficou guardada, e a próxima vez deve
-      reservar mais, até 1.881;
+    medem o que usam, reservam pelos últimos 5 picos e avisam quando passam (`docs/index.html#reserva-de-memoria`). A reserva para em uma vez e
+    meia a linha da tabela. Quem usa mais termina normalmente, mas a máquina pode ficar sem memória com outro trabalho junto. Faltam:
+    - `vertical-ad` com arquivos escolhidos: usou até 2.151 MiB com 1.800 reservados, já no teto. Rever a linha;
+    - a etapa `compose` do anúncio: usou 2.030 MiB com 1.254 reservados, uma vez só. As duas seguintes ficaram abaixo de 1.250. Medir de novo
+      antes de mexer na linha;
+    - conferir a medida num trabalho de verdade do Blender;
     - separar os renders da API em `queue_waits.py`: o histórico não leva o rótulo, então corte, carrossel, narrativa e música de anúncio
       saem numa linha só. O `job-memory.json` já guarda cada um separado.
-162. **Dificuldades com o rodador e a fila, relatadas em 25/12.** Nenhuma impede o trabalho:
-    - o `--status` chama uma rodada `--alone` de «copia-1», sem dizer de qual pasta ela é;
+162. **Dificuldades com o rodador e a fila.** Relatadas em 25 e 26/12. Nenhuma impede o trabalho:
     - o «pico de» que o rodador mostra é memória comprometida, e a reserva usa outra medida: `scripts` mostra 1.287 MiB e reserva por 277;
-    - o limite de tempo de um teste soma os casos de um `[Theory]` do .NET, e isso só aparece no `--changed`;
+    - o limite de tempo de um teste soma os casos de um `[Theory]` do .NET, e a mensagem não diz isso;
     - `sons.py compor` ainda declara à fila o tempo e a memória de antes de 25/12, quando compor ficou três vezes mais rápido;
-    - a suíte `library` lê `animation/dist`, que não vai para o Git, e falha numa worktree nova até alguém rodar a suíte `animation`. No
-      `--full` ela vem antes do build: foi a única falha da rodada de 26/12, e passou sem mudar nada depois dele;
-    - o `commit_paths.py` não aceita a página de arquitetura inteira: ela só entra por `--take`, mesmo quando só um agente a mudou;
+    - a suíte `library` lê `animation/dist`, que não vai para o Git, e falha numa pasta aberta à mão até alguém rodar a suíte `animation`. A pasta
+      aberta por `agent_folder.py` já vem com ele;
     - `whisper_lock.py -- powershell Wait-Process` ensina à reserva a memória de quem só espera, não a do Whisper;
     - em Edição, a voz já limpa no cache não avisa a reserva, porque a conta da memória nunca incluiu o limpador;
-    - `--no-reuse` escrito depois do `--` vai parar no compilador do .NET, que responde com um erro que não explica;
-    - quando o único problema é um teste lento, a última linha da suíte diz «FALHOU (código 7)». Os testes passaram, e só linhas mais acima
-      dizem que é tempo. Fazer: escrever «passou, mas acima do limite de tempo» (`run_suite` em `scripts/run_tests.py`);
-    - o `commit_paths.py` trabalha na pasta em que foi chamado, e não na pasta em que ele está: chamado de outra cópia, olha os arquivos errados.
-201. **Testes que falham sem defeito, quase sempre com a máquina cheia.** Vistos em 26/12; sozinhos, passam. Uma falha dessas faz o agente procurar
-    um defeito que não existe:
-    - `Long_postprocessing_uses_its_own_timeout…` (`CoreTests.cs`) conta 50 ms no relógio de verdade;
-    - `AnimationLongRenderTests.Finished_chunks_survive…` falhou uma vez, sem causa conhecida. Repetido, passou. Se voltar, guardar a saída
-      inteira antes de repetir;
-    - o da suíte dividida (`test_suite_parts.py`) pode passar do limite de 3 s, `test_cited_options_exist` e `AFileAloneInItsStage…` do de 1 s, e o
-      desenho de uma gravação HDR leva de 8 a 10 s, com limite de 15.
+    - o `commit_paths.py` recusa pasta: é preciso dizer cada arquivo. Os arquivos que todos mudam, como a página de arquitetura, só entram por
+      `--take`, mesmo quando um agente só mexeu. E ele olha a pasta em que foi chamado, não a pasta em que ele está.
+201. **Testes perto do limite de tempo.** Podem reprovar na validação completa sem defeito nenhum, quando a máquina está cheia:
+    - `ReframingPreservesHistorical…` e `TheOldControlsCount…`: o teste é curto, e o que pesa é a partida do .NET;
+    - `AFileAloneInItsStage…` soma 2,5 s nos oito casos, com limite de 3;
+    - o desenho de uma gravação HDR leva de 8 a 10 s, com limite de 15.
 
-    Fazer: trocar o relógio de verdade por um controlado pelo teste, sem aumentar limite. Quem paga por um teste lento é o item 227.
-236. **Pastas de teste esquecidas no computador.** Há cerca de 4.500 na pasta temporária do Windows, desde 09/11, e entram umas 400 por dia de trabalho.
-    Quase todas estão vazias, então o que incomoda é a quantidade. Fazer: o teste apagar a pasta que cria. Para limpar as antigas falta o seu
-    sim: podemos mandá-las para a Lixeira? Recomendação: sim, com os testes parados. (`CoreTests.cs` cria `clipforge-service-*` e
-    `clipforge-discovery-service-*` em `%TEMP%` e não as apaga)
+    Fazer: diminuir a preparação de cada um, sem aumentar limite.
+236. **Posso mandar para a Lixeira as pastas de teste antigas?** São cerca de 4.600 na pasta temporária do Windows, desde 09/11, quase todas vazias.
+    Os testes já apagam as que criam. Continuam a sobrar alguns arquivos pequenos do próprio .NET.
+    - Opções: mandar para a Lixeira ou deixar.
+    - Recomendação: mandar, com os testes parados. (`clipforge-*` em `%TEMP%`)
+241. **Proteções dos testes: o que elas não pegam.** São as que evitam a fila parada de 26/12:
+    - uma pasta com o rodador antigo não espera a validação completa e não grava a causa da falha. Passa quando a pasta receber a versão nova;
+    - o teste lento é cobrado de quem o criou. Se outra linha de trabalho nesta máquina já tem aquele commit, só a validação completa cobra;
+    - a conferência do mapa de testes não vê caminho montado aos pedaços nem quem lê uma pasta inteira (`test_map_reads.py`);
+    - a que segura a cor separada do resto não vê uma ligação escrita só com `var` (`ColorBoundaryTests`);
+    - todo agente precisa mexer no mapa de testes, e um espera o outro (`scripts/suite_map.py`);
+    - os limites do sinal que diz se cabe mais um agente vieram de um dia só. A partir de 02/01/2027, com uma semana de registro, refazer a conta.
+      (`scripts/agent_folder.py`)
 169. **Trabalho curto preso atrás de longo, com várias produções ao mesmo tempo.** Em 26/12: 7 s de trabalho esperaram 12 min, 1 min esperou 14 e
     20 s esperaram 5 min 31 s. Nos trabalhos da cor, um teste de 5 s esperou até 4 min. Medir junto com o item 117. Além da espera:
     - a transcrição da narração ocupa a vaga da placa de vídeo, e os agentes relatam que o Whisper roda no processador;
@@ -627,6 +591,10 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     - Sem material gravado antes ou depois do corte, recusa com mensagem clara.
     - Pronto quando 0,3 s e 0,6 s saem no quadro certo, sem repetir fala, sem estalo e sem buraco de volume, em −14 LUFS e até −1,5 dBTP.
     - No fim, antes e depois para o usuário ouvir: a aprovação do som é dele. O item 106 se decide junto.
+237. **«Cortes do projeto», a parte antiga: três defeitos pequenos.** Já eram assim antes da cor:
+    - a barra pula de 5% para 95%, sem mostrar o andamento. A exportação da sequência já mostra (`MediaService`);
+    - o cartão do corte diz «queued», em inglês, e a contagem diz «1 cortes» (`ProjectEditor`);
+    - em «Novo corte», o início e o fim só aceitam décimos de segundo.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
     decidir na etapa de J-cut e L-cut.
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído
