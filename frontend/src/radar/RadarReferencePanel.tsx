@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { DownloadFormat } from '../downloadBatchApi'
-import { cancelDownloadJob, downloadAuthorizationTypes, maxBatchLinks, videoQualities } from '../downloadBatchApi'
+import type { DownloadFormat } from '../projects/downloadBatchApi'
+import { cancelDownloadJob, downloadAuthorizationTypes, maxBatchLinks, videoQualities } from '../projects/downloadBatchApi'
 import { radarDownload, radarRequest } from './radarApi'
 import './RadarReferencePanel.css'
 

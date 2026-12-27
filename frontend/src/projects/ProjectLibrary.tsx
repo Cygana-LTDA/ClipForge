@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { projectPath } from './shared/navigation'
+import { projectPath } from '../shared/navigation'
 import ProjectFrame from './ProjectFrame'
 
 type LibraryProject = {

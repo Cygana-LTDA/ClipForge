@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { API } from './shared/projectMedia'
+import { API } from '../shared/projectMedia'
 
 /** One frame of the video. The file is only opened when the row comes near the screen, for a long library. */
 export default function ProjectFrame({ project, eager }: { project: { id: string; durationSeconds: number }; eager?: boolean }) {
