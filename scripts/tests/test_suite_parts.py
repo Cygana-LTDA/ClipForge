@@ -16,7 +16,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import commands, common, execution, process_tree  # noqa: E402
+from testrunner import builds, commands, common, execution, process_tree  # noqa: E402
 import scheduler  # noqa: E402
 import suite_map  # noqa: E402
 import suite_parts  # noqa: E402
@@ -181,7 +181,7 @@ def test_the_dotnet_suite_too(tmp_path, monkeypatch, at_once):
 
     monkeypatch.setattr(execution, "run_process", run_process)
     monkeypatch.setattr(execution, "run_parts", run_parts)
-    monkeypatch.setattr(run_tests, "before_the_build", lambda *_: None)
+    monkeypatch.setattr(builds, "before_the_build", lambda *_: None)
     assert run_tests.run_suite("api", [], None, 0, {}, None, root=tmp_path, at_once=at_once) == 1
     pieces = suite_map.SPLITS["api"].parts * run_tests.PIECES_PER_SLOT["dotnet"]
     assert opened == [(pieces, at_once, pieces)]

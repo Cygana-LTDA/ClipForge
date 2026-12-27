@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import changes, commands, common, execution, rendering  # noqa: E402
+from testrunner import builds, changes, commands, common, execution, rendering  # noqa: E402
 import job_memory  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import scheduler  # noqa: E402
@@ -289,12 +289,12 @@ def test_only_a_small_focused_run_that_renders_nothing_is_light(no_switch, monke
     # .NET: a filter that names a class with render tests, and the compiler when there is something to compile
     named = "FullyQualifiedName~SequenceReviewTests"
     assert light({"api": ["--filter", named]}) is None
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: suite == "api")
-    assert light({"api": ["--filter", f"{named}&{commands.NOT_RENDER_DOTNET}"]}) == round(run_tests.DOTNET_BUILD_MIB["api"] * 1.1)
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    monkeypatch.setattr(builds, "compiles", lambda suite, lane: suite == "api")
+    assert light({"api": ["--filter", f"{named}&{commands.NOT_RENDER_DOTNET}"]}) == round(builds.DOTNET_BUILD_MIB["api"] * 1.1)
+    monkeypatch.setattr(builds, "compiles", lambda suite, lane: False)
     ask = ["--filter", "FullyQualifiedName~MachineSchedulerFixture"]
     keep("api", ask, False, 20, 0, 985, 850, compiled=True)             # says nothing of a run that does not compile
-    assert light({"api": ask}) == round(run_tests.DOTNET_TEST_MIB * 1.1)
+    assert light({"api": ask}) == round(builds.DOTNET_TEST_MIB * 1.1)
     keep("api", ask, False, 4, 0, 208, 180)
     assert light({"api": ask}) == 198
 
@@ -303,15 +303,15 @@ def test_a_run_compiles_when_a_source_is_newer_than_what_the_lane_built(tmp_path
     source = tmp_path / "backend" / "src" / "A.cs"
     source.parent.mkdir(parents=True)
     source.write_text("class A;", encoding="utf-8")
-    assert run_tests.compiles("api", common.LIGHT, tmp_path) and not run_tests.compiles("scripts", common.LIGHT, tmp_path)
+    assert builds.compiles("api", common.LIGHT, tmp_path) and not builds.compiles("scripts", common.LIGHT, tmp_path)
     built = tmp_path / common.DOTNET_OUTPUT / common.LIGHT / "bin" / "ClipForge.Api.Tests" / "debug" / "ClipForge.Api.dll"
     built.parent.mkdir(parents=True)
     built.write_bytes(b"")
     os.utime(source, (1000, 1000))
-    assert not run_tests.compiles("api", common.LIGHT, tmp_path)
-    assert run_tests.compiles("api", common.QUICK, tmp_path)
+    assert not builds.compiles("api", common.LIGHT, tmp_path)
+    assert builds.compiles("api", common.QUICK, tmp_path)
     os.utime(source, (time.time() + 60,) * 2)
-    assert run_tests.compiles("api", common.LIGHT, tmp_path)
+    assert builds.compiles("api", common.LIGHT, tmp_path)
 
 
 @contextmanager
@@ -476,7 +476,7 @@ def test_the_general_lane_lets_a_second_run_in_and_never_a_third(monkeypatch):
 
 
 def test_two_runs_of_one_lane_never_write_in_the_same_folder(monkeypatch):
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: True)     # not what this checkout has compiled
+    monkeypatch.setattr(builds, "compiles", lambda suite, lane: True)     # not what this checkout has compiled
     quick, second = common.QUICK, f"{common.QUICK}-2"
     with run_tests.output_folder("api", quick) as api, run_tests.output_folder("core", quick) as core, \
             run_tests.output_folder("vertical-ad", quick) as ad:
@@ -867,7 +867,7 @@ def test_a_filter_that_finds_nothing_is_not_an_ok(monkeypatch, capfd):
         (folder / name).write_text(trx.format('<UnitTestResult testName="x"/>' * found[suite]), encoding="utf-8")
         return 0
 
-    monkeypatch.setattr(run_tests, "compiles", lambda *a: False)            # no build ahead of the queue
+    monkeypatch.setattr(builds, "compiles", lambda *a: False)            # no build ahead of the queue
     monkeypatch.setattr(execution, "run_process", run_process)
     ask = ["core", "api", "--no-reuse", "--", "--filter", "FullyQualifiedName~X"]
     assert run_tests.main(ask) == common.NO_TEST_FOUND
@@ -1131,7 +1131,7 @@ def test_the_class_of_a_run_in_the_machine_queue(monkeypatch):
 
 
 def test_a_focused_run_declares_the_cpu_it_uses_not_the_whole_suite(no_switch, monkeypatch):
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    monkeypatch.setattr(builds, "compiles", lambda suite, lane: False)
     monkeypatch.setattr(rendering, "may_render", lambda plan, *_: "Render" in str(plan))
     monkeypatch.setattr(rendering, "renders_for_real", lambda plan, *_: "Render" in str(plan))
     row = scheduler.resolve_need(common.MACHINE_KIND, scheduler.load_profile(), stage="api").cpu_percent
@@ -1163,7 +1163,7 @@ def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
     # a focused run declares what such runs have used here
     focused = {"core": ["--filter", "Name~X"]}
     assert run_tests.machine_need(focused, False) == {}
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    monkeypatch.setattr(builds, "compiles", lambda suite, lane: False)
     run_tests.keep_seconds("core", ["--filter", "Name~Y"], False, 9, 0, 500, 200)
     run_tests.keep_seconds("core", [], False, 9, 0, 5000, 350)                        # the whole suite says nothing about it
     assert run_tests.machine_need(focused, False) == {"declare": {"ramMiB": 220}}
@@ -1184,14 +1184,14 @@ def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
     run_tests.keep_seconds("core", [], True, 9, 0, 500, 100)
     assert quick("scripts") == {"declare": {"ramMiB": 110}} and run_tests.machine_need({"scripts": []}, False) == {}
     assert quick("core") == {"declare": {"ramMiB": 110}} and quick("core", "scripts")["need"].ram_mib == 110
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: suite == "core")     # the compiler may take more than the tests
-    assert quick("core") == {"declare": {"ramMiB": round(run_tests.DOTNET_BUILD_MIB["core"] * 1.1)}}
+    monkeypatch.setattr(builds, "compiles", lambda suite, lane: suite == "core")     # the compiler may take more than the tests
+    assert quick("core") == {"declare": {"ramMiB": round(builds.DOTNET_BUILD_MIB["core"] * 1.1)}}
     assert quick("scripts", "animation")["need"].ram_mib == 900
 
 
 def test_the_compiler_never_pushes_out_the_largest_of_the_last_five(monkeypatch):
     lane = {"compiles": False}
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, _: lane["compiles"])
+    monkeypatch.setattr(builds, "compiles", lambda suite, _: lane["compiles"])
     ask = ["--filter", "Name~X"]
     for used in (3900, 2000, 2000, 2000, 2000):
         run_tests.keep_peak("api", ask, False, used, whole=True)
@@ -1199,7 +1199,7 @@ def test_the_compiler_never_pushes_out_the_largest_of_the_last_five(monkeypatch)
     assert declared() == 4290
     lane["compiles"] = True
     assert declared() == 4290
-    monkeypatch.setitem(run_tests.DOTNET_BUILD_MIB, "api", 4500)            # and when it is the larger, it is what counts
+    monkeypatch.setitem(builds.DOTNET_BUILD_MIB, "api", 4500)            # and when it is the larger, it is what counts
     assert declared() == 4950
 
 
@@ -1209,7 +1209,7 @@ def test_focused_suites_together_declare_the_largest_of_what_each_would_alone(no
                       "pixelstudio": {"ramMiB": 3000, "vramMiB": 0, "cpuPercent": 9}}}
     monkeypatch.setattr(scheduler, "load_table", lambda: {common.MACHINE_KIND: row})
     monkeypatch.delitem(suite_map.SPLITS, "pixelstudio")                        # the row is of one process
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    monkeypatch.setattr(builds, "compiles", lambda suite, lane: False)
     monkeypatch.setattr(rendering, "may_render", lambda plan, *_: "Render" in str(plan))
     monkeypatch.setattr(rendering, "renders_for_real", lambda plan, *_: "Render" in str(plan))
     keep = lambda suite, name, ram, cpu: run_tests.keep_seconds(suite, ["--filter", name], False, 30, 0, 9000, ram, cpu_percent=cpu)
@@ -1231,7 +1231,7 @@ def test_focused_suites_together_declare_the_largest_of_what_each_would_alone(no
 
 
 def test_a_record_without_the_memory_in_use_does_not_count_what_was_committed(monkeypatch):
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    monkeypatch.setattr(builds, "compiles", lambda suite, lane: False)
     old = run_tests.times_path("worker", ["test_velho.py"], False)
     old.parent.mkdir(parents=True, exist_ok=True)
     old.write_text(json.dumps({"seconds": 9, "args": ["test_velho.py"], "commitMiB": 2718}), encoding="utf-8")
@@ -1242,7 +1242,7 @@ def test_a_record_without_the_memory_in_use_does_not_count_what_was_committed(mo
 
 
 def test_the_render_mark_without_a_file_renders_for_real(no_switch, monkeypatch):
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    monkeypatch.setattr(builds, "compiles", lambda suite, lane: False)
     renders = lambda *args: rendering.renders_for_real({"vertical-ad": list(args)})
     assert renders("-m", "render") and renders("-q", "-m", "render and not slow")
     assert not renders("-m", "not render") and not renders("-k", "render") and not rendering.renders_for_real({"core": ["-m:2"]})
@@ -1338,7 +1338,7 @@ def test_golden_sets_are_expected_to_take_what_each_one_took():
 
 
 def test_a_focused_render_declares_one_part_or_what_it_took_before(no_switch, monkeypatch):
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    monkeypatch.setattr(builds, "compiles", lambda suite, lane: False)
     row = lambda suite: scheduler.resolve_need(common.MACHINE_KIND, scheduler.load_profile(), stage=suite)
     declared = lambda suite, *args: run_tests.machine_need({suite: list(args)}, False).get("need", row(suite)).ram_mib
     split = suite_map.SPLITS["vertical-ad"]
@@ -1360,7 +1360,7 @@ def test_a_focused_render_declares_one_part_or_what_it_took_before(no_switch, mo
 
 
 def test_a_filter_that_names_a_class_that_renders_reserves_a_render(no_switch, monkeypatch):
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    monkeypatch.setattr(builds, "compiles", lambda suite, lane: False)
     row = scheduler.resolve_need(common.MACHINE_KIND, scheduler.load_profile(), stage="api").ram_mib
     split = suite_map.SPLITS["api"]
     slot = row - (split.parts - 1) * split.ram_mib
@@ -1862,7 +1862,7 @@ def foresee(suite: str, *args: str) -> tuple[float, bool]:
 
 def test_a_dotnet_filter_is_expected_to_take_the_tests_it_chooses(monkeypatch):
     """404 s of `Sequence|Editing|Montage` went in as 30 (24/12/2026)."""
-    monkeypatch.setattr(run_tests, "compiles", lambda *a: False)
+    monkeypatch.setattr(builds, "compiles", lambda *a: False)
     run_tests.keep_test_seconds("api", [*timed("N.SequenceMontageTests", Um=300, Dois_render=60), *timed("N.EditingTests", Tres=40), *timed("N.Outra", Quatro=9)], True)
     ask = lambda expression: foresee("api", "--filter", expression)
     assert ask("FullyQualifiedName~Sequence|FullyQualifiedName~Editing") == (360, False)    # two classes at a time, never less than one
@@ -1874,7 +1874,7 @@ def test_a_dotnet_filter_is_expected_to_take_the_tests_it_chooses(monkeypatch):
 
 
 def test_a_class_counts_by_the_last_run_in_parts_until_its_tests_are_timed(monkeypatch):
-    monkeypatch.setattr(run_tests, "compiles", lambda *a: False)
+    monkeypatch.setattr(builds, "compiles", lambda *a: False)
     monkeypatch.setattr(run_tests, "part_seconds", lambda suite, quick: {"N.EditingTests": 70.0, "N.Outra": 50.0})
     run_tests.keep_test_seconds("api", timed("N.Outra", Quatro=9), False)
     assert foresee("api", "--filter", "FullyQualifiedName~Editing") == (70, False)
@@ -1919,7 +1919,7 @@ def test_the_time_of_each_test_is_kept_from_the_ones_that_passed():
 def compiler(monkeypatch):
     """The commands of the builds, with nothing compiled yet and a compiler that only answers `code`."""
     ran = SimpleNamespace(code=0, commands=[], stale={"api", "core"})
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane, *a: suite in ran.stale)
+    monkeypatch.setattr(builds, "compiles", lambda suite, lane, *a: suite in ran.stale)
     monkeypatch.setattr(execution, "run_process", lambda cmd, *a, **k: ran.commands.append(cmd) or ran.code)
     return ran
 
@@ -1965,7 +1965,7 @@ def test_the_types_are_checked_ahead_only_for_the_whole_suite(compiler, tmp_path
 
 
 def test_a_net_suite_takes_the_folder_of_any_lane_where_nothing_is_left_to_compile(monkeypatch):
-    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: lane != common.LIGHT)
+    monkeypatch.setattr(builds, "compiles", lambda suite, lane: lane != common.LIGHT)
     with run_tests.output_folder("api", common.GENERAL) as one, run_tests.output_folder("core", common.GENERAL) as two, \
             run_tests.output_folder("core", common.GENERAL) as three, run_tests.output_folder("api", common.GENERAL, wait=False) as none:
         assert (one, two, three, none) == (common.LIGHT, common.GENERAL, f"{common.GENERAL}-2", None)
@@ -1976,7 +1976,7 @@ def test_a_source_saved_during_the_build_is_compiled_by_the_next_one(tmp_path, c
     lane, output = common.QUICK, tmp_path / common.DOTNET_OUTPUT / common.QUICK
     api, core = (tmp_path / "backend" / "src" / f"ClipForge.{name}" / "A.cs" for name in ("Api", "Core"))
     shared = tmp_path / "backend" / "tests" / "Shared" / "B.cs"
-    dlls = [output / "obj" / name / "debug" / f"{name}.dll" for name in ("ClipForge.Api", "ClipForge.Core", *run_tests.DOTNET_TESTS)]
+    dlls = [output / "obj" / name / "debug" / f"{name}.dll" for name in ("ClipForge.Api", "ClipForge.Core", *builds.DOTNET_TESTS)]
 
     def save(path, at, text="class A;"):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -1985,7 +1985,7 @@ def test_a_source_saved_during_the_build_is_compiled_by_the_next_one(tmp_path, c
 
     def build(at):
         """What MSBuild writes: only the DLLs that are missing. Gives the projects compiled again."""
-        run_tests.before_the_build(lane, tmp_path)
+        builds.before_the_build(lane, tmp_path)
         again = [dll.stem for dll in dlls if not dll.is_file()]
         for dll in dlls:
             if not dll.is_file():
@@ -1995,14 +1995,14 @@ def test_a_source_saved_during_the_build_is_compiled_by_the_next_one(tmp_path, c
         save(path, 1000)
     assert len(build(1010)) == 4 and build(1020) == []                  # nothing changed, nothing is compiled
     save(api, 1005, "class Outra;")                                     # saved after the compiler read it
-    assert run_tests.compiles("api", lane, tmp_path)
+    assert builds.compiles("api", lane, tmp_path)
     assert build(1030) == ["ClipForge.Api"] and "ClipForge.Api: compilo de novo" in "".join(capfd.readouterr())
     assert build(1040) == []
     save(shared, 500, "class Antiga;")                                  # an old date, as a copied file brings
-    assert build(1050) == list(run_tests.DOTNET_TESTS)
+    assert build(1050) == list(builds.DOTNET_TESTS)
     save(core, 2000)                                                    # newer than the DLL: MSBuild sees it by itself
-    assert build(1060) == [] and run_tests.outdated_dlls(lane, tmp_path) == {}
-    (output / run_tests.SOURCES_SEEN).unlink()                          # a folder of before: once, all of it
+    assert build(1060) == [] and builds.outdated_dlls(lane, tmp_path) == {}
+    (output / builds.SOURCES_SEEN).unlink()                          # a folder of before: once, all of it
     os.utime(core, (1000, 1000))
     assert len(build(1070)) == 4
 
@@ -2013,9 +2013,9 @@ def test_what_the_other_net_suite_compiled_does_not_count(tmp_path):
     for path in (tests, output / "ClipForge.Core.Tests" / "debug" / "ClipForge.Core.dll"):
         path.parent.mkdir(parents=True)
         path.write_text("")
-    assert not run_tests.compiles("core", common.LIGHT, tmp_path)
+    assert not builds.compiles("core", common.LIGHT, tmp_path)
     dll = output / "ClipForge.Api.Tests" / "debug" / "ClipForge.Api.dll"
     dll.parent.mkdir(parents=True)
     dll.write_text("")
     os.utime(tests, (time.time() + 60,) * 2)
-    assert run_tests.compiles("core", common.LIGHT, tmp_path) and not run_tests.compiles("api", common.LIGHT, tmp_path)
+    assert builds.compiles("core", common.LIGHT, tmp_path) and not builds.compiles("api", common.LIGHT, tmp_path)

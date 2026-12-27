@@ -90,7 +90,7 @@ from pathlib import Path
 if str(Path(__file__).resolve().parent) not in sys.path:        # imported from another folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from testrunner import changes, commands, common, execution, rendering  # noqa: E402  (first: it finds the folders of the others)
+from testrunner import builds, changes, commands, common, execution, rendering  # noqa: E402  (first: it finds the folders of the others)
 import job_memory  # noqa: E402  (what each request took of the memory, and the rule of what the next one declares)
 import machine_usage  # noqa: E402
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
@@ -343,87 +343,6 @@ def known_seconds(suite: str, args: list[str], quick: bool) -> float | None:
         return None
 
 
-# Physical memory of a .NET build from nothing (measured, 24/12/2026), and of a focused run that compiles nothing before
-# this machine has its own numbers. Compiling is most of what such a run uses, so it is told apart.
-DOTNET_BUILD_MIB = {"api": 860, "core": 330}
-DOTNET_TEST_MIB = 450
-DOTNET_BUILD_S = 15             # after a change of some files; it is what best fits the focused runs of 24/12/2026
-
-
-# --- the DLL of a lane is of the C# there is now ---
-#
-# MSBuild compiles again only when a source is newer than the DLL. Another agent may save a file while the compiler, which
-# has already read it, still works: the DLL comes out newer than the file it does not have, and the folder keeps the old
-# code until somebody touches the file (a focused test failed twice with an error already repaired, 24/12/2026). The same
-# happens to a file that comes with an old date. So each folder keeps what the sources were when its last build began.
-
-SOURCES_SEEN = "fontes.json"
-DOTNET_TESTS = ("ClipForge.Api.Tests", "ClipForge.Core.Tests")
-
-
-def dotnet_sources(root: Path) -> dict[str, list[int]]:
-    """{file of backend/: [date, size]} of what MSBuild compiles."""
-    found = {}
-    for base, folders, files in os.walk(root / "backend"):
-        folders[:] = [f for f in folders if f not in ("bin", "obj")]
-        for name in files:
-            if name.endswith((".cs", ".csproj", ".props")):
-                path = Path(base, name)
-                with suppress(OSError):                 # it went away while we looked
-                    info = path.stat()
-                    found[path.relative_to(root).as_posix()] = [info.st_mtime_ns, info.st_size]
-    return found
-
-
-def outdated_dlls(lane: str, root: Path = common.ROOT, sources: dict[str, list[int]] | None = None) -> dict[str, Path]:
-    """{project: its DLL in obj/} of those MSBuild would take for good and that may not have the C# of now."""
-    output = root / common.DOTNET_OUTPUT / lane
-    try:
-        seen = json.loads((output / SOURCES_SEEN).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        seen = {}                                       # a folder of before this file, or half written: all of it again
-    old = {}
-    for name, now in (dotnet_sources(root) if sources is None else sources).items():
-        project = (name.split("/") + [""])[2]           # backend/src|tests/<project>/…; Shared is compiled in both
-        for one in DOTNET_TESTS if project == "Shared" else (project,):
-            dll = output / "obj" / one / "debug" / f"{one}.dll"
-            if one not in old and seen.get(name) != now and dll.is_file() and dll.stat().st_mtime_ns >= now[0]:
-                old[one] = dll
-    return old
-
-
-def before_the_build(lane: str, root: Path = common.ROOT) -> None:
-    """Right before MSBuild, by who holds the folder: takes away the DLLs it would wrongly keep, and writes down the sources
-    it is going to read. Taken before it reads them, so what is saved from here on is seen as new by the next build."""
-    sources = dotnet_sources(root)
-    if old := outdated_dlls(lane, root, sources):
-        common.say(f"{', '.join(sorted(old))}: compilo de novo, porque um arquivo mudou durante a última compilação ou veio com data antiga (ou a pasta é de antes desta conferência)")
-        for dll in old.values():
-            dll.unlink(missing_ok=True)
-    stamp = root / common.DOTNET_OUTPUT / lane / SOURCES_SEEN
-    stamp.parent.mkdir(parents=True, exist_ok=True)
-    stamp.with_suffix(".tmp").write_text(json.dumps(sources), encoding="utf-8")
-    os.replace(stamp.with_suffix(".tmp"), stamp)
-
-
-def compiles(suite: str, lane: str, root: Path = common.ROOT) -> bool:
-    """Whether a .NET suite has C# newer than what this lane compiled last. The tests of the other suite do not count, and
-    neither does what only the other one compiled: each has a copy of every DLL it uses beside its own."""
-    if suite not in DOTNET_BUILD_MIB:
-        return False
-    own, *others = sorted((Path(suite_map.SUITES[s][0].target).stem for s in DOTNET_BUILD_MIB), key=lambda name: name != Path(suite_map.SUITES[suite][0].target).stem)
-    built = max((p.stat().st_mtime for p in (root / common.DOTNET_OUTPUT / lane / "bin" / own / "debug").glob("ClipForge.*.dll")), default=0.0)
-    for base, folders, files in os.walk(root / "backend"):
-        folders[:] = [f for f in folders if f not in ("bin", "obj", *others)]
-        for name in files:
-            try:
-                if name.endswith((".cs", ".csproj", ".props")) and os.stat(os.path.join(base, name)).st_mtime > built:
-                    return True
-            except OSError:
-                return True                         # it went away while we looked
-    return any(project not in others for project in outdated_dlls(lane, root))
-
-
 # --- the memory a request declares (docs/index.html#reserva-de-memoria) ---
 #
 # The rule and the file are the scheduler's (job_memory.py): the largest of the last 5 peaks and 10%, at most 1.5 times the
@@ -444,7 +363,7 @@ def memory_key(suite: str, args: list[str], quick: bool, parts: int = 1) -> str:
 def record_ram_mib(suite: str, record: dict) -> float | None:
     """The memory of a recorded run; None when it is not there. An older runner kept only what was committed, which is not
     memory in use: one such record of 2,718 MiB made every new request of the ad declare 2,990 to use 414 (25/12/2026)."""
-    if suite in DOTNET_BUILD_MIB and record.get("compiled", True):
+    if suite in builds.DOTNET_BUILD_MIB and record.get("compiled", True):
         return None
     return float(record.get("ramMiB") or 0) or None
 
@@ -468,13 +387,13 @@ def declared_peaks(suite: str, args: list[str], quick: bool, parts: int = 1) -> 
     """request_peaks or, when a .NET run has something to compile, the larger of them and of the compiler. Alone in the list:
     one more measure would push the oldest out of the last 5, and it may be the largest."""
     peaks = request_peaks(suite, args, quick, parts)
-    return [max(*peaks, DOTNET_BUILD_MIB[suite])] if peaks and compiles(suite, common.QUICK) else peaks
+    return [max(*peaks, builds.DOTNET_BUILD_MIB[suite])] if peaks and builds.compiles(suite, common.QUICK) else peaks
 
 
 def keep_peak(suite: str, args: list[str], quick: bool, ram_mib: float, whole: bool, compiled: bool = False, parts: int = 1) -> None:
     """`whole`: every test ran and passed. A failure or an interruption only counts when it took more than all that is known.
     What a .NET run took while it compiled is the compiler's, not the tests'."""
-    if ram_mib and not (compiled and suite in DOTNET_BUILD_MIB):
+    if ram_mib and not (compiled and suite in builds.DOTNET_BUILD_MIB):
         request_memory().note(memory_key(suite, args, quick, parts), ram_mib, request_row(suite, args, scheduler.load_profile(), parts).ram_mib,
                               whole=whole, suite=suite, args=args)
 
@@ -492,8 +411,8 @@ def focused_ram_mib(suite: str, args: list[str], lane: str) -> float | None:
     of 4 s that declared the largest of the others waited just the same (23 and 24/12/2026)."""
     same = request_peaks(suite, args, False)
     # for .NET, before any measure: a guess, so never above the row
-    guess = min(DOTNET_TEST_MIB, asked_row(suite, args, scheduler.load_profile()).ram_mib / job_memory.MARGIN)
-    seen = same or [guess] * (suite in DOTNET_BUILD_MIB)
+    guess = min(builds.DOTNET_TEST_MIB, asked_row(suite, args, scheduler.load_profile()).ram_mib / job_memory.MARGIN)
+    seen = same or [guess] * (suite in builds.DOTNET_BUILD_MIB)
     if not same:
         prefix = job_memory.job_key(common.MACHINE_KIND, suite) + "/inteira-"
         others = [entry for key, entry in request_memory().jobs().items()
@@ -509,7 +428,7 @@ def focused_ram_mib(suite: str, args: list[str], lane: str) -> float | None:
                     known.append(used)
         seen = known or seen
     used = max(seen, default=None)
-    return max(used or 0, DOTNET_BUILD_MIB[suite]) if compiles(suite, lane) else used
+    return max(used or 0, builds.DOTNET_BUILD_MIB[suite]) if builds.compiles(suite, lane) else used
 
 
 CPU_FLOOR = 10.0                        # beside other work a run gets less CPU than it would take alone
@@ -800,7 +719,7 @@ def foresee(suite: str, args: list[str], quick: bool, root: Path = common.ROOT) 
     """(how long the run should take, whether that is only a guess): the last time of the same request, else the sum of the
     tests it chooses, else what is known of the suite."""
     known = known_seconds(suite, args, quick)
-    building = DOTNET_BUILD_S if suite in DOTNET_BUILD_MIB and all(compiles(suite, folder) for folder in common.LANES) else 0
+    building = builds.DOTNET_BUILD_S if suite in builds.DOTNET_BUILD_MIB and all(builds.compiles(suite, folder) for folder in common.LANES) else 0
     whole = suite_map.SUITE_SECONDS.get(suite, (UNKNOWN_SUITE_S,) * 2)[0 if quick else 1]
     if known is not None:
         return known, False
@@ -993,8 +912,8 @@ def output_folder(suite: str, lane: str, poll: float = 0.5, wait: bool = True):
     group = "dotnet" if any(step.kind == "dotnet" for step in suite_map.SUITES[suite]) else suite
     # a program of kind `script` writes where it wants: never two of them in one checkout
     names = (lane,) if any(step.kind == "script" for step in suite_map.SUITES[suite]) else (lane, f"{lane}-2")
-    if suite in DOTNET_BUILD_MIB:
-        ready = {name: not compiles(suite, name) for other in (lane, *common.LANES) for name in (other, f"{other}-2")}
+    if suite in builds.DOTNET_BUILD_MIB:
+        ready = {name: not builds.compiles(suite, name) for other in (lane, *common.LANES) for name in (other, f"{other}-2")}
         names = sorted((name for name in ready if ready[name] or name in names), key=lambda name: not ready[name])
     folder = common.lock_dir() / "outputs"
     folder.mkdir(parents=True, exist_ok=True)
@@ -1068,13 +987,13 @@ def compile_first(plan: dict[str, list[str]], lane: str, env: dict[str, str], ra
             if tsc.is_file() and (code := built(name, [shutil.which("node") or "node", str(tsc), *options], root / folder)):
                 return {name: code}
     for name, args in plan.items():
-        if name not in DOTNET_BUILD_MIB or "--artifacts-path" in args or "--no-build" in args:
+        if name not in builds.DOTNET_BUILD_MIB or "--artifacts-path" in args or "--no-build" in args:
             continue
         with only_compiler() as alone, output_folder(name, lane, wait=False) if alone else nullcontext() as folder:
-            if folder is None or not compiles(name, folder) or not may_compile_now(DOTNET_BUILD_MIB[name]):
+            if folder is None or not builds.compiles(name, folder) or not may_compile_now(builds.DOTNET_BUILD_MIB[name]):
                 continue
             common.say(f"{name}: compilo antes de entrar na fila")
-            before_the_build(folder, root)
+            builds.before_the_build(folder, root)
             code = built(name, ["dotnet", "build", suite_map.SUITES[name][0].target, "-m:2", "-v:q", "--nologo", "--artifacts-path", str(root / common.DOTNET_OUTPUT / folder)], root)
             if code:
                 return {name: code}
@@ -1429,7 +1348,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         report = report_dir / commands.report_name(name, index, step) if report_dir and step.kind not in ("npm", "script") else None
         step_args = args if step.tests else []
         if step.kind == "dotnet" and not {"--artifacts-path", "--no-build"} & set(step_args):
-            before_the_build(lane, root)
+            builds.before_the_build(lane, root)
         if quick and step.tests:
             step_args = commands.quick_args(step, step_args)
         if step.kind == "script" and step.tests and commands.splits(name, args):
@@ -1696,7 +1615,7 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
     """Compiled once; then each part is a test process over the same DLL, with its own filter."""
     split, folder, env = suite_map.SPLITS[name], parts_folder(name, lane, root), {**env, **dict(step.env)}
     output, project = root / common.DOTNET_OUTPUT / lane, Path(step.target).stem
-    before_the_build(lane, root)
+    builds.before_the_build(lane, root)
     code = execution.run_process(["dotnet", "build", step.target, "-m:2", "--artifacts-path", str(output)], root / step.cwd, env, ram_mib, peaks)
     if code:
         return code
@@ -2231,7 +2150,7 @@ def main(argv: list[str] | None = None) -> int:
                             peaks.case.tree = state.short if state else ""
                             room = MachineRoom(name, ticket_env[scheduler.HELD_ENV], options.changed) if name in parts else execution.Room(1)
                             with output_folder(name, lane) as folder:
-                                compiled = compiles(name, folder)
+                                compiled = builds.compiles(name, folder)
                                 try:
                                     code = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
                                                      quick=options.changed, lane=folder, peaks=peaks, at_once=room,
