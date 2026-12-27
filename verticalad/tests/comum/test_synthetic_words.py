@@ -12,6 +12,7 @@ import ad_sound
 import adlib
 import base_stage
 import build
+import build_stages
 import media_cache
 import overlay_folder
 import take_speech
@@ -82,7 +83,7 @@ def test_real_words_leave_words_json_as_it_was(tmp_path, monkeypatch):
     work.mkdir()
     words_stage.stage_words(adlib.load_edit(write_edit(tmp_path)), work, work / "cache")
     assert list(json.loads((work / "words.json").read_text(encoding="utf-8"))) == ["R1", "R2", "R3"]
-    assert build.synthetic_refusal(None, work, ["compose"], False) is None
+    assert build_stages.synthetic_refusal(None, work, ["compose"], False) is None
 
 
 def test_the_cli_refuses_the_delivery_before_rendering(silent, monkeypatch):
@@ -102,7 +103,7 @@ def test_a_room_at_n7_is_refused_even_for_a_draft(tmp_path):
         room = SimpleNamespace(kind="scene3d", scene3d={"profile": profile})
         return SimpleNamespace(sources={"SALA": room}, takes=[SimpleNamespace(video_source="SALA", layers=None)])
 
-    assert re.search("SALA está em N7", build.synthetic_refusal(ed("N7"), tmp_path, ["base"], True))
-    assert build.synthetic_refusal(ed("N7"), tmp_path, ["words", "overlay"], True) is None      # nothing rendered
-    assert build.synthetic_refusal(ed("N6"), tmp_path, ["base", "compose"], True) is None
-    assert "não pode ser entregue" in build.synthetic_refusal(ed("N6"), tmp_path, ["base", "compose"], False)
+    assert re.search("SALA está em N7", build_stages.synthetic_refusal(ed("N7"), tmp_path, ["base"], True))
+    assert build_stages.synthetic_refusal(ed("N7"), tmp_path, ["words", "overlay"], True) is None      # nothing rendered
+    assert build_stages.synthetic_refusal(ed("N6"), tmp_path, ["base", "compose"], True) is None
+    assert "não pode ser entregue" in build_stages.synthetic_refusal(ed("N6"), tmp_path, ["base", "compose"], False)

@@ -14,7 +14,7 @@ import ad_delivery
 import ad_files
 import ad_sound
 import adlib
-import build
+import compose_stage
 import ui_frames
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
@@ -124,7 +124,7 @@ def test_compose_mixed_rgb24_rgba_sequence_has_no_black_frame_and_no_delay(tmp_p
     ed, work = make_workspace(tmp_path)
     before = {f.name: f.read_bytes() for f in (work / "ov").iterdir()}
     out, cover = tmp_path / "deliv" / "out.mp4", tmp_path / "deliv" / "capa.png"
-    build.stage_compose(ed, work, False, output=str(out), cover_output=str(cover))
+    compose_stage.stage_compose(ed, work, False, output=str(out), cover_output=str(cover))
 
     frames = decode_rgb(out)
     assert len(frames) == TOTAL_F
@@ -143,7 +143,7 @@ def test_compose_mixed_rgb24_rgba_sequence_has_no_black_frame_and_no_delay(tmp_p
 def test_compose_writes_stems_and_remuxes_delivery(tmp_path):
     ed, work = make_workspace(tmp_path)
     out, cover = tmp_path / "deliv" / "out.mp4", tmp_path / "deliv" / "capa.png"
-    build.stage_compose(ed, work, False, output=str(out), cover_output=str(cover))
+    compose_stage.stage_compose(ed, work, False, output=str(out), cover_output=str(cover))
 
     video = work / "stems" / "video.mp4"
     vs = probe(video)["streams"]
@@ -173,8 +173,8 @@ def test_compose_writes_stems_and_remuxes_delivery(tmp_path):
 
     # the overrides are protected like edit.json outputs
     with pytest.raises(FileExistsError):
-        build.stage_compose(ed, work, False, output=str(out), cover_output=str(cover))
-    build.stage_compose(ed, work, True, output=str(out), cover_output=str(cover))
+        compose_stage.stage_compose(ed, work, False, output=str(out), cover_output=str(cover))
+    compose_stage.stage_compose(ed, work, True, output=str(out), cover_output=str(cover))
 
 
 def _seed_previous_render(work: Path, out: Path | None = None) -> dict:
@@ -217,7 +217,7 @@ def test_compose_delivery_frame_mismatch_is_an_error_and_keeps_previous_render(t
     # the muxed delivery (wherever it is written) loses a frame; the stems video is fine
     monkeypatch.setattr(ad_files, "count_frames", _count_frames_off_by_one(lambda p: p.parent == out.parent))
     with pytest.raises(RuntimeError, match="after muxing"):
-        build.stage_compose(ed, work, overwrite, output=str(out), cover_output=str(tmp_path / "deliv" / "capa.png"))
+        compose_stage.stage_compose(ed, work, overwrite, output=str(out), cover_output=str(tmp_path / "deliv" / "capa.png"))
     _assert_untouched(files, work, out)
 
 
@@ -228,7 +228,7 @@ def test_compose_stems_frame_mismatch_keeps_previous_stems(tmp_path, monkeypatch
     files = _seed_previous_render(work)
     monkeypatch.setattr(ad_files, "count_frames", _count_frames_off_by_one(lambda p: p.parent == work / "stems"))
     with pytest.raises(RuntimeError, match="frames, expected"):
-        build.stage_compose(ed, work, False, output=str(out), cover_output=str(tmp_path / "deliv" / "capa.png"))
+        compose_stage.stage_compose(ed, work, False, output=str(out), cover_output=str(tmp_path / "deliv" / "capa.png"))
     _assert_untouched(files, work, out)
 
 
@@ -242,7 +242,7 @@ def test_compose_mux_failure_keeps_previous_stems(tmp_path, monkeypatch):
         raise RuntimeError("ffmpeg died while muxing")
     monkeypatch.setattr(ad_delivery, "mux_delivery", broken_mux)
     with pytest.raises(RuntimeError, match="ffmpeg died"):
-        build.stage_compose(ed, work, True, output=str(out), cover_output=str(tmp_path / "deliv" / "capa.png"))
+        compose_stage.stage_compose(ed, work, True, output=str(out), cover_output=str(tmp_path / "deliv" / "capa.png"))
     _assert_untouched(files, work, out)
 
 
@@ -250,7 +250,7 @@ def test_compose_success_leaves_no_temp_files(tmp_path):
     ed, work = make_workspace(tmp_path)
     out, cover = tmp_path / "deliv" / "out.mp4", tmp_path / "deliv" / "capa.png"
     _seed_previous_render(work, out)
-    build.stage_compose(ed, work, True, output=str(out), cover_output=str(cover))
+    compose_stage.stage_compose(ed, work, True, output=str(out), cover_output=str(cover))
     assert sorted(p.name for p in (work / "stems").iterdir()) == ["stems.json", "video.mp4"]
     assert sorted(p.name for p in out.parent.iterdir()) == ["capa.png", "out.mp4"]
     assert ad_files.count_frames(work / "stems" / "video.mp4") == TOTAL_F == ad_files.count_frames(out)

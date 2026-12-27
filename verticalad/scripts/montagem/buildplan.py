@@ -32,8 +32,10 @@ import ad_sound
 import ad_timing
 import adlib
 import base_stage
-import build
+import build_stages
 import cached_blocks
+import compose_stage
+import final_video
 import media_cache
 import overlay_folder
 import scene3d_source
@@ -278,7 +280,7 @@ class Plan:
             return {**item, "action": "redo", "why": "os quadros de interface serão refeitos"}
         if frames_action == "depends":
             return {**item, "action": "depends", "dependsOn": frames["dependsOn"]}
-        receipt = build.compose_receipt(ed, work, timing, None)
+        receipt = compose_stage.compose_receipt(ed, work, timing, None)
         if receipt.matches():
             return {**item, "action": "reuse", "why": "recibo confere: só o remux da entrega"}
         return {**item, "action": "redo", "why": receipt_why(receipt, "base.mp4, quadros de interface, glitch ou ffmpeg")}
@@ -290,7 +292,7 @@ class Plan:
             if all(p.is_file() for p in names):
                 with ThreadPoolExecutor(max_workers=8) as pool:
                     digests = list(pool.map(cached_blocks.file_digest, names))
-        plan = build.compose_blocks(ed, segments, digests, timing, cached_blocks.blocks_folder(work, self.cache, create=False))
+        plan = final_video.compose_blocks(ed, segments, digests, timing, cached_blocks.blocks_folder(work, self.cache, create=False))
         blocks, keys_known = [], True
         for b in plan:
             n = b["f1"] - b["f0"]
@@ -313,7 +315,7 @@ class Plan:
             out = {"action": "redo", "why": "blocos a recodificar"}
         elif not keys_known:
             out = {"action": "depends", "dependsOn": next(e["dependsOn"] for e in blocks if e["status"] == "depends")}
-        elif build.compose_receipt(ed, work, timing, plan).matches():
+        elif compose_stage.compose_receipt(ed, work, timing, plan).matches():
             out = {"action": "reuse", "why": "recibo confere: só o remux da entrega"}
         else:
             out = {"action": "redo", "why": "todos os blocos em cache: só a junção"}
@@ -355,7 +357,7 @@ class Plan:
         # sources.<id>.kind "scene3d": scene3d_source.ensure_scene3d asks the Cenário 3D render before the first
         # render stage of the run (base, frames or compose); only that render knows its per-take cache, so
         # an existing room video is a «check», a missing one a render base depends on
-        scenes = scene3d_source.scene3d_status(ed) if build.RENDER_STAGES.intersection(st) else []
+        scenes = scene3d_source.scene3d_status(ed) if build_stages.RENDER_STAGES.intersection(st) else []
         if scenes:
             todo = [x for x in scenes if x["status"] == "render"]
             out["scene3d"] = {"action": "redo" if todo else "check", "scenes": scenes,
@@ -375,7 +377,7 @@ class Plan:
             out["frames"] = frames = self.frames(ed, v, work, overlay_dir, overlay_dep)
         if "compose" in st:
             out["compose"] = self.compose(ed, v, work, timing, timing_dep, base, segments, frames)
-        refused = build.synthetic_refusal(ed, timing_dir or work, st, bool(getattr(self.args, "allow_synthetic_words", False)))
+        refused = build_stages.synthetic_refusal(ed, timing_dir or work, st, bool(getattr(self.args, "allow_synthetic_words", False)))
         if refused:
             out[next(s for s in ("compose", "frames", "base") if s in out)]["error"] = refused
         return {"version": v, "work": str(work), "stages": out, "estimate": estimate(work, ed, out)}
@@ -384,14 +386,14 @@ class Plan:
 def estimate(work: Path, ed: adlib.Edit, stages: dict) -> dict:
     """Rough seconds from the last rebuild of each stage in this folder, scaled by the frame count."""
     try:
-        times = json.loads((work / ".build-cache" / build.TIMES_FILE).read_text(encoding="utf-8"))
+        times = json.loads((work / ".build-cache" / build_stages.TIMES_FILE).read_text(encoding="utf-8"))
     except (OSError, UnicodeError, ValueError):
         times = {}
     if not isinstance(times, dict):
         times = {}
     redo, maybe, missing = {}, {}, []
     for st, item in stages.items():
-        if st not in build.TIMED_STAGES or item.get("action") not in ("redo", "depends"):
+        if st not in build_stages.TIMED_STAGES or item.get("action") not in ("redo", "depends"):
             continue
         t = times.get(st)
         if not isinstance(t, dict) or not t.get("seconds") or not t.get("frames"):

@@ -20,6 +20,7 @@ import ad_files
 import adlib
 import build
 import cached_blocks
+import final_video
 import media_cache
 import sfx
 from build_cache import file_stamp
@@ -254,7 +255,7 @@ def test_caption_fix_reencodes_only_that_take(built, monkeypatch, capsys):
 
     # visually equivalent to the single pass, including the frames right at the block joints
     # (glitch frames excluded: their temporal noise restarts with each encode)
-    glitched = build.glitch_frames(read_js(work / "timing.js")["glitch"], FPS, TOTAL)
+    glitched = final_video.glitch_frames(read_js(work / "timing.js")["glitch"], FPS, TOTAL)
     keep = [i for i in range(TOTAL) if i not in glitched]
     q = psnr(a[keep], s[keep])
     assert q.min() > 40, f"PSNR block vs single pass: min {q.min():.1f} dB"

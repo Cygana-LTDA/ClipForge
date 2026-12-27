@@ -19,6 +19,8 @@ import ad_sound
 import adlib
 import base_stage
 import build
+import build_stages
+import compose_stage
 import media_cache
 import overlay_folder
 import review
@@ -262,7 +264,7 @@ def test_plan_says_a_room_is_still_to_render(tmp_path):
     assert scene3d_source.scene3d_status(adlib.load_edit(_edit(tmp_path, takes=plain))) == []
 
 # the file each stage lives in: replacing the function there is what run_build sees
-STAGE_FILES = [(words_stage, "stage_words"), (overlay_folder, "stage_overlay"), (base_stage, "stage_base"), (ui_frames, "stage_frames"), (build, "stage_compose")]
+STAGE_FILES = [(words_stage, "stage_words"), (overlay_folder, "stage_overlay"), (base_stage, "stage_base"), (ui_frames, "stage_frames"), (compose_stage, "stage_compose")]
 
 
 def test_run_build_renders_the_scene_after_words_and_before_the_first_render_stage(tmp_path, monkeypatch):
@@ -274,7 +276,7 @@ def test_run_build_renders_the_scene_after_words_and_before_the_first_render_sta
     monkeypatch.setattr(ad_sound, "audio_with_reuse", lambda *a, **k: order.append("audio"))
     args = SimpleNamespace(edit=str(ed.path), workers=1, overwrite=True, output=None, cover_output=None, range=None,
                            no_whisper=False, blocks=False)
-    build.run_build(ed, tmp_path / "work", ["main"], build.STAGES, args)
+    build.run_build(ed, tmp_path / "work", ["main"], build_stages.STAGES, args)
     assert order == ["stage_words", "stage_overlay", ("scene3d", True, "words.json"), "stage_base", "audio",
                      "stage_frames", "stage_compose"]
     order.clear()

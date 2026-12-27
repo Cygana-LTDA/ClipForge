@@ -66,15 +66,12 @@ Reusable helpers for other scripts (music.py remixes audio without re-rendering 
   mix_filter, mix_tracks, brand_css, apply_color_overrides.
 """
 import argparse
-import json
 import math
 import os
 import shutil
 import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -86,263 +83,21 @@ import ad_timing
 import adcolor
 import adlib
 import base_stage
+import build_stages
 import cached_blocks
+import compose_stage
+import final_video
 import media_cache
 import overlay_folder
 import plate_filters
 import scene3d_source
-import scheduler
 import site_source
 import take_plates
 import take_speech
 import ui_frames
 import words_stage
-from build_cache import StageReceipt, file_stamp, input_key, tool_stamp, workspace_lock, write_json
+from build_cache import file_stamp, workspace_lock
 from render_lock import BuildTurns, LONG, SHORT
-
-STAGES = ["words", "overlay", "base", "audio", "frames", "compose"]
-RENDER_STAGES = {"base", "frames", "compose"}
-
-# Delivery video encode. stems/video.mp4 is encoded once with these options; every delivered MP4
-# (with or without music) is a remux of it, so changing them changes every future delivery.
-X264_FINAL = ["-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p"]
-# the x264 options alone left primaries "unknown"; tag BT.709 in the bitstream instead
-BT709_BSF = "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1"
-
-
-def synthetic_refusal(ed: adlib.Edit, work: Path, stages: list[str], allowed: bool) -> str | None:
-    """Why these stages must not run over synthetic words, or None. A room at N7 (the delivery profile)
-    is refused always: its events would follow times nobody said. A finished MP4 needs
-    --allow-synthetic-words, which only a draft has a reason to pass."""
-    if not take_speech.words_file_synthetic(work):
-        return None
-    rooms = [sid for sid, s in ed.sources.items() if s.kind == "scene3d" and s.scene3d["profile"] == "N7" and scene3d_source.scene3d_uses(ed, sid)]
-    if rooms and RENDER_STAGES.intersection(stages):
-        return (f"as palavras são sintéticas (words.json com synthetic: true) e a sala {', '.join(rooms)} está em N7, o perfil "
-                "de entrega: grave a fala e rode a etapa words, ou use um perfil de prévia")
-    if "compose" in stages and not allowed:
-        return ("as palavras são sintéticas (words.json com synthetic: true): o vídeo não pode ser entregue. Grave a fala e "
-                "rode a etapa words; para um rascunho, passe --allow-synthetic-words")
-    return None
-
-
-def compose_graph(glitch: str, color: str | None, head: str = "") -> str:
-    """The one graph that puts the UI layer ([1]) over the plate ([0]), for the single pass, the range preview and the
-    blocks. `head`: filters of the plate before the glitch; `glitch`: when it is on. `color` (overlay.color) None keeps the
-    text, and so the bytes and the cache keys, of every video made before the field. With "bt709" the plate, whose matrix is
-    untagged, is declared BT.709 on the way into RGB and everything comes back with the same matrix: the plate keeps its
-    values and the UI plays in the colours it was written with."""
-    tag, back = "", ""
-    if color == "bt709":
-        tag = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709,"
-        back = "scale=out_color_matrix=bt709:out_range=tv,"
-    return (f"[0]{head}{tag}rgbashift=rh=-14:bh=14:rv=4:enable='{glitch}',noise=alls=18:allf=t:enable='{glitch}'[b];"
-            f"[b][1]overlay=format=auto:eof_action=pass,{back}format=yuv420p[v]")
-
-
-def encode_video(base: Path, ov_dir: Path, fps: int, glitch: list, out: Path, start_number: int = 0,
-                 color: str | None = None) -> Path:
-    """base plate + glitch windows + UI layer -> H.264 video WITHOUT audio, BT.709 tagged.
-    `ov_dir` must hold a single-format sequence (see normalize_overlay_frames). `start_number` is
-    the first o_NNNN.png (the range preview keeps the absolute frame numbers of the full video;
-    `glitch` is then in seconds from that frame)."""
-    gl = "+".join(f"between(t,{a},{b})" for a, b in glitch) or "0"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_name(out.stem + "_untagged.mp4")
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(base), "-framerate", str(fps), "-start_number", str(start_number),
-               "-i", str(ov_dir / "o_%04d.png"), "-filter_complex",
-               compose_graph(gl, color),
-               "-map", "[v]", "-r", str(fps), *X264_FINAL, "-an", str(tmp)])
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-c", "copy", "-bsf:v", BT709_BSF, "-movflags", "+faststart", str(out)])
-    tmp.unlink()
-    return out
-
-
-def compose_receipt(ed: adlib.Edit, work: Path, timing: dict, plan: list[dict] | None) -> StageReceipt:
-    """Receipt of stems/video.mp4. Block mode (`plan`): the key is the list of block keys, each one
-    exactly what its frames depend on; single pass: base.mp4 and the UI PNGs by file stamp."""
-    if plan is not None:
-        key = input_key("compose-blocks-v1", tool_stamp("ffmpeg"), ed.fps, ed.total_frames, BT709_BSF,
-                        [b["key"] for b in plan])
-    else:
-        key = input_key("compose-v1", tool_stamp("ffmpeg"), ed.fps, ed.total_frames, timing["glitch"],
-                        X264_FINAL, BT709_BSF, file_stamp(work / "base.mp4"),
-                        [file_stamp(p) for p in sorted((work / "ov").glob("o_*.png"))],
-                        *filter(None, [adlib.overlay_color(ed)]))      # absent: the key of before the field
-    return StageReceipt(work, "compose", key, [work / "stems" / "video.mp4"])
-
-
-def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | None = None, cover_output: str | None = None,
-                  *, cache: Path | None = None, blocks: bool = False):
-    d = ed.data
-    out, cpath = ad_delivery.output_paths(ed, output, cover_output)
-    if out.exists() and not overwrite:
-        raise FileExistsError(f"{out} exists; deliveries are numbered, pick a new name or pass --overwrite")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    t = ad_timing.load_timing(ed, work)
-    # Item 5: the picture is encoded once into stems/video.mp4; the delivery is only a remux of it
-    # with mix.wav, so music.py can swap the audio without touching frames.
-    ov_dir = work / "ov"
-    # Both files are built under temp names next to their destinations and validated first: stems/
-    # (video.mp4 + stems.json) and the delivery are only replaced when everything succeeded, so a
-    # failure leaves the previous render consistent (music.py remuxes from stems/video.mp4). The
-    # temp names change nothing in the bytes: the MP4 muxer does not store the file name.
-    stems_video = work / "stems" / "video.mp4"
-    base = work / "base.mp4"
-    plan = compose_block_plan(ed, work, t, cache) if blocks else None
-    receipt = compose_receipt(ed, work, t, plan)
-    reuse_video = receipt.matches()
-    tmp_video = None if reuse_video else ad_files.temp_sibling(stems_video)
-    tmp_out = ad_files.temp_sibling(out)
-    try:
-        if reuse_video:
-            n = ed.total_frames  # The receipt is only written after the frame count is confirmed.
-            adlib.log("compose: imagem final reaproveitada, apenas remux")
-            scheduler.note_reused()
-        elif plan is not None:
-            n = encode_blocks(ed, work, plan, tmp_video)
-        else:
-            adlib.log("compose: codificando imagem final")
-            ov = ui_frames.normalize_overlay_frames(ov_dir, work / "ov_rgba")
-            encode_video(base, ov, ed.fps, t["glitch"], tmp_video, color=adlib.overlay_color(ed))
-            n = ad_files.count_frames(tmp_video)
-        if n != ed.total_frames:
-            raise RuntimeError(f"stems/video.mp4 has {n} frames, expected {ed.total_frames}")
-        ad_delivery.mux_delivery(stems_video if reuse_video else tmp_video, work / "mix.wav", tmp_out)
-        m = ad_files.count_frames(tmp_out)
-        if m != n:
-            raise RuntimeError(f"{out.name}: {m} frames after muxing, the stems video has {n}")
-        # Delivery first: on Windows a player holding the old MP4 makes os.replace fail, and that
-        # must happen before stems/ moves on.
-        os.replace(tmp_out, out)
-        if tmp_video is not None:
-            os.replace(tmp_video, stems_video)
-            receipt.save()
-    finally:
-        tmp_out.unlink(missing_ok=True)
-        if tmp_video is not None:
-            tmp_video.unlink(missing_ok=True)
-            tmp_video.with_name(tmp_video.stem + "_untagged.mp4").unlink(missing_ok=True)
-    ad_delivery.write_stems_manifest(work, fps=ed.fps, frames=ed.total_frames, total=ed.total, mix=ad_sound.mix_settings(d), output=out)
-    if cpath:
-        if not cpath.exists() or overwrite:
-            cpath.parent.mkdir(parents=True, exist_ok=True)
-            frame = int(round(adlib.resolve(ed, d["cover"]["at"]) * ed.fps))
-            adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(out), "-vf", f"select=eq(n\\,{frame})", "-frames:v", "1", str(cpath)])
-        else:
-            adlib.log(f"cover {cpath} exists; kept (pass --overwrite to replace it)")
-    adlib.log(f"wrote {out}")
-
-
-def glitch_frames(windows: list, fps: int, total: int) -> set[int]:
-    """Output frames inside the glitch windows: encode_video's between(t, a, b), both ends included."""
-    out = set()
-    for a, b in windows:
-        lo, hi = max(0, math.ceil(a * fps - 1e-6)), min(total - 1, math.floor(b * fps + 1e-6))
-        out.update(range(lo, hi + 1))
-    return out
-
-
-def _frame_ranges(frames: list[int]) -> list[tuple[int, int]]:
-    ranges = []
-    for f in sorted(frames):
-        if ranges and f == ranges[-1][1] + 1:
-            ranges[-1] = (ranges[-1][0], f)
-        else:
-            ranges.append((f, f))
-    return ranges
-
-
-def compose_block_filter(lo: int, hi: int, glitched: list[int], color: str | None = None) -> str:
-    """encode_video's graph for frames [lo, hi) of one base block. The glitch is enabled by the
-    block-local frame number `n` instead of the time: exact, and the same for a block wherever it
-    lands in the timeline."""
-    gl = "+".join(f"between(n,{a},{b})" for a, b in _frame_ranges(glitched)) or "0"
-    return compose_graph(gl, color, f"trim=start_frame={lo}:end_frame={hi},setpts=PTS-STARTPTS,")
-
-
-def compose_block_plan(ed: adlib.Edit, work: Path, timing: dict, cache: Path | None) -> list[dict] | None:
-    """The compose blocks with their keys, or None (and a log line) when base.mp4 was not built by
-    blocks for this timeline: compose then falls back to the single pass."""
-    segments = cached_blocks.load_base_blocks(ed, work)
-    if segments is None:
-        adlib.log("compose: base.mp4 não foi montada por blocos para esta edição; codificação única "
-                  "(rode --stages base --blocks para compor por blocos)")
-        return None
-    ov = work / "ov"
-    names = [ov / f"o_{i:04d}.png" for i in range(ed.total_frames)]
-    missing = [p.name for p in names if not p.is_file()]
-    if missing:
-        raise FileNotFoundError(f"{ov}: {len(missing)} UI frame(s) missing ({missing[0]}...); run the frames stage")
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        digests = list(pool.map(cached_blocks.file_digest, names))
-    return compose_blocks(ed, segments, digests, timing, cached_blocks.blocks_folder(work, cache))
-
-
-def compose_blocks(ed: adlib.Edit, segments: list[dict], digests: list[str] | None, timing: dict,
-                   folder: Path) -> list[dict]:
-    """The compose blocks of the base `segments` with their keys and files. build.py --plan passes
-    segments whose base block key is still unknown (key None) or no UI digests (None): those
-    blocks come back with key and file None."""
-    glitched = glitch_frames(timing["glitch"], ed.fps, ed.total_frames)
-    cap = max(1, cached_blocks.BLOCK_SECONDS * ed.fps)
-    plan = []
-    for s in segments:
-        parts = range(0, s["frames"], cap)
-        for j, lo in enumerate(parts):
-            hi = min(s["frames"], lo + cap)
-            f0, f1 = s["start"] + lo, s["start"] + hi
-            filt = compose_block_filter(lo, hi, [f - f0 for f in range(f0, f1) if f in glitched], adlib.overlay_color(ed))
-            key = None
-            if s["key"] is not None and digests is not None:
-                key = input_key("compose-block-v1", tool_stamp("ffmpeg"), ed.fps, X264_FINAL, filt, s["key"], digests[f0:f1])
-            plan.append({"label": s["segment"] + (f".{j + 1}" if len(parts) > 1 else ""), "f0": f0, "f1": f1,
-                         "base": Path(s["file"]) if s.get("file") else None, "filter": filt, "key": key,
-                         "file": folder / f"video-{key}.mp4" if key else None})
-    return plan
-
-
-def _block_overlay(ov: Path, f0: int, f1: int, dest: Path) -> None:
-    """o_<f0>..o_<f1-1>.png as 8-bit RGBA in `dest` (normalize_overlay_frames, per block)."""
-    dest.mkdir(parents=True)
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        list(pool.map(lambda i: ui_frames.frame_to_rgba(ov / f"o_{i:04d}.png", dest / f"o_{i:04d}.png"), range(f0, f1)))
-
-
-def encode_blocks(ed: adlib.Edit, work: Path, plan: list[dict], out: Path) -> int:
-    """stems video from the compose blocks: missing blocks are encoded and cached, then all are
-    joined by stream copy into `out` with the BT.709 tags and faststart. Returns the frame count."""
-    started = time.perf_counter()
-    metas, reused, encoded = [], [], []
-    for b in plan:
-        n = b["f1"] - b["f0"]
-        meta = cached_blocks.cached_block(b["file"], n)
-        if meta is not None:
-            reused.append(b["label"])
-            metas.append(meta)
-            continue
-        t0 = time.perf_counter()
-        frames_dir = b["file"].with_name(f".{b['file'].stem}-{os.getpid()}.frames")
-        shutil.rmtree(frames_dir, ignore_errors=True)
-        try:
-            _block_overlay(work / "ov", b["f0"], b["f1"], frames_dir)
-            meta = cached_blocks.publish_block(b["file"], n, lambda tmp, b=b, n=n, frames_dir=frames_dir: adlib.run(
-                ["ffmpeg", "-v", "error", "-y", "-i", str(b["base"]), "-framerate", str(ed.fps),
-                 "-start_number", str(b["f0"]), "-i", str(frames_dir / "o_%04d.png"), "-filter_complex", b["filter"],
-                 "-map", "[v]", "-frames:v", str(n), "-r", str(ed.fps), *X264_FINAL, "-an", str(tmp)]))
-        finally:
-            shutil.rmtree(frames_dir, ignore_errors=True)
-        metas.append(meta)
-        encoded.append(f"{b['label']} (quadros {b['f0']}-{b['f1'] - 1}, {time.perf_counter() - t0:.1f} s)")
-        adlib.log(f"compose: bloco {b['label']} recodificado (quadros {b['f0']}-{b['f1'] - 1}) em {time.perf_counter() - t0:.1f} s")
-    t0 = time.perf_counter()
-    cached_blocks.join_blocks([b["file"] for b in plan], metas, ed.total_frames, out, ["-bsf:v", BT709_BSF, "-movflags", "+faststart"], ed.fps)
-    if not encoded:
-        scheduler.note_reused()
-    adlib.log(f"compose: {len(plan)} blocos; reaproveitados {len(reused)}: {', '.join(reused) or 'nenhum'}; "
-              f"recodificados {len(encoded)}: {'; '.join(encoded) or 'nenhum'}; junção {time.perf_counter() - t0:.1f} s; "
-              f"total {time.perf_counter() - started:.1f} s")
-    return ed.total_frames
 
 
 # ------------------------------------------------------------------ range preview (--range)
@@ -485,7 +240,7 @@ def render_range(ed: adlib.Edit, work: Path, cache: Path | None, spec: str, work
         ov = ui_frames.normalize_overlay_frames(range_ui_frames(ed, work, workers, f0, f1, folder), folder / "ov_rgba")
         t0 = f0 / ed.fps
         glitch = [[round(x - t0, 4), round(y - t0, 4)] for x, y in t["glitch"] if y > t0 and x < f1 / ed.fps]
-        video = encode_video(base, ov, ed.fps, glitch, folder / "video.mp4", start_number=f0, color=adlib.overlay_color(ed))
+        video = final_video.encode_video(base, ov, ed.fps, glitch, folder / "video.mp4", start_number=f0, color=adlib.overlay_color(ed))
         wav = folder / "mix.wav"
         adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(mix), "-af",
                    f"atrim=start={t0:.6f}:end={f1 / ed.fps:.6f},asetpts=PTS-STARTPTS", "-c:a", "pcm_s16le", str(wav)])
@@ -506,7 +261,7 @@ def main():
     ap.add_argument("edit", help="edit.json of the video (clipforge.vertical-ad-edit v1 or v2)")
     ap.add_argument("--work", required=True,
                     help="work folder of this video, e.g. artifacts/vertical-ad/<slug>; reuse it to rebuild only what changed")
-    ap.add_argument("--stages", default=",".join(STAGES),
+    ap.add_argument("--stages", default=",".join(build_stages.STAGES),
                     help="stages to run, comma-separated (default: %(default)s); words may load Whisper: "
                          "run it through whisper_lock.py")
     ap.add_argument("--workers", type=int, default=2,
@@ -552,7 +307,7 @@ def main():
             raise SystemExit("--range writes <work>/preview/range-<a>-<b>.mp4; it takes no --output/--cover-output")
     stages = [s.strip() for s in args.stages.split(",") if s.strip()]
     for st in stages:
-        if st not in STAGES:
+        if st not in build_stages.STAGES:
             raise SystemExit(f"unknown stage {st}")
     if args.redo_words is not None:
         take_speech.set_redo(main_ed, [t.strip() for t in args.redo_words.split(",") if t.strip()], stages, args.no_whisper)
@@ -565,7 +320,7 @@ def main():
     # The workspace lock protects incremental state for the whole build. The render slot limits
     # heavy stages across workspaces and is taken per stage (render_lock.BuildTurns), so a short
     # --range preview can run between two stages of a long build; a --range job is short.
-    per_version = len(RENDER_STAGES.intersection(stages))
+    per_version = len(build_stages.RENDER_STAGES.intersection(stages))
     if args.range is not None:
         per_version = min(per_version, 1)    # base/frames/compose become one range render
     turns = BuildTurns(root.name, SHORT if args.range is not None else LONG, render_turns=per_version * len(versions))
@@ -609,7 +364,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             scenes["rendered"] = scene3d_source.ensure_scene3d(main_ed, root / "words.json") or []
 
     def refuse_synthetic(ed: adlib.Edit, work: Path, asked: list[str]) -> None:
-        why = synthetic_refusal(ed, work, asked, bool(getattr(args, "allow_synthetic_words", False)))
+        why = build_stages.synthetic_refusal(ed, work, asked, bool(getattr(args, "allow_synthetic_words", False)))
         if why:
             raise SystemExit(why)
 
@@ -636,14 +391,14 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             # --range: words, overlay and audio run as usual (cached); base, frames and compose
             # become one render of the interval, which never touches the full-video outputs
             for st in stages:
-                if st in RENDER_STAGES:
+                if st in build_stages.RENDER_STAGES:
                     continue
                 adlib.log(f"--- {st}{label}")
                 turns.begin(f"{st}{label}", render=False)
                 {"words": lambda: words_stage.words_and_width(ed, work, cache, cache_only), "overlay": lambda: overlay_folder.stage_overlay(ed, work),
                  "audio": lambda: ad_sound.audio_with_reuse(ed, work, cache)}[st]()
                 turns.end()
-            if RENDER_STAGES.intersection(stages):
+            if build_stages.RENDER_STAGES.intersection(stages):
                 refuse_synthetic(ed, work, ["base"])          # a preview is no delivery: only an N7 room is refused
                 scenes_ready()
                 adlib.log(f"--- range {preview_range}{label}")
@@ -654,11 +409,11 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                 adlib.log(f"range{label}: {time.perf_counter() - started:.2f} s")
             continue
         for st in stages:
-            if st in RENDER_STAGES:
+            if st in build_stages.RENDER_STAGES:
                 refuse_synthetic(ed, work, stages)
                 scenes_ready()
             adlib.log(f"--- {st}{label}")
-            turns.begin(f"{st}{label}", render=st in RENDER_STAGES)
+            turns.begin(f"{st}{label}", render=st in build_stages.RENDER_STAGES)
             receipt_before = file_stamp(work / ".build-cache" / f"{st}.json")
             started = time.perf_counter()
             if st == "words":
@@ -674,37 +429,13 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                 # copies its own previous ones (frames.js checks page code and browser first)
                 ui_frames.stage_frames(ed, work, args.workers, reuse=root if v != "main" else (work if block_mode else None))
             elif st == "compose":
-                stage_compose(ed, work, args.overwrite, args.output, args.cover_output, **block_mode, **compose_cache)
+                compose_stage.stage_compose(ed, work, args.overwrite, args.output, args.cover_output, **block_mode, **compose_cache)
                 if scenes["rendered"]:
                     scene3d_source.write_scene3d_credits(ed, ad_delivery.output_paths(ed, args.output, args.cover_output)[0], scenes["rendered"])
             turns.end()
             elapsed = time.perf_counter() - started
-            note_stage_time(work, st, receipt_before, elapsed, ed.total_frames, bool(block_mode))
+            build_stages.note_stage_time(work, st, receipt_before, elapsed, ed.total_frames, bool(block_mode))
             adlib.log(f"{st}{label}: {elapsed:.2f} s")
-
-
-TIMES_FILE = "times.json"
-TIMED_STAGES = ("base", "audio", "frames", "compose")
-
-
-def note_stage_time(work: Path, stage: str, receipt_before, seconds: float, frames: int, blocks: bool) -> None:
-    """<work>/.build-cache/times.json: how long the last REBUILD of each heavy stage took (the stage
-    saved a new receipt; a reuse does not count), the time basis of build.py --plan."""
-    if stage not in TIMED_STAGES:
-        return
-    after = file_stamp(work / ".build-cache" / f"{stage}.json")
-    if after is None or after == receipt_before:
-        return
-    path = work / ".build-cache" / TIMES_FILE
-    try:
-        times = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(times, dict):
-            times = {}
-    except (OSError, UnicodeError, ValueError):
-        times = {}
-    times[stage] = {"seconds": round(seconds, 2), "frames": frames, "blocks": blocks,
-                    "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-    write_json(path, times)
 
 
 def select_versions(ed: adlib.Edit, spec: str | None) -> list[str]:

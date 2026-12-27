@@ -9,8 +9,9 @@ import numpy as np
 import pytest
 
 import adlib
-import build
 import cached_blocks
+import compose_stage
+import final_video
 from build_cache import file_stamp, input_key, tool_stamp
 from test_build_compose import FPS, H, W, make_workspace, pytestmark, write_png  # noqa: F401 (needs FFmpeg)
 
@@ -34,18 +35,18 @@ def test_the_field_is_bt709_or_absent(case):
 
 
 def test_without_the_field_the_graph_and_the_keys_are_the_old_ones(tmp_path):
-    assert build.compose_graph("0", None) == OLD_PASS
-    assert build.compose_block_filter(2, 9, [3]) == OLD_BLOCK
+    assert final_video.compose_graph("0", None) == OLD_PASS
+    assert final_video.compose_block_filter(2, 9, [3]) == OLD_BLOCK
     ed, work = make_workspace(tmp_path)
     timing = {"glitch": []}
     segments = [{"segment": "R1", "start": 0, "frames": ed.total_frames, "key": "k", "file": "b.mp4"}]
-    old = input_key("compose-v1", tool_stamp("ffmpeg"), ed.fps, ed.total_frames, [], build.X264_FINAL, build.BT709_BSF,
+    old = input_key("compose-v1", tool_stamp("ffmpeg"), ed.fps, ed.total_frames, [], final_video.X264_FINAL, final_video.BT709_BSF,
                           file_stamp(work / "base.mp4"), [file_stamp(p) for p in sorted((work / "ov").glob("o_*.png"))])
     keys = {}
     for color in (None, "bt709"):
         ed.data["overlay"] = {"timeline": "timeline.js", **({"color": color} if color else {})}
-        block = build.compose_blocks(ed, segments, ["d"] * ed.total_frames, timing, tmp_path)[0]
-        keys[color] = build.compose_receipt(ed, work, timing, None).key, block["key"]
+        block = final_video.compose_blocks(ed, segments, ["d"] * ed.total_frames, timing, tmp_path)[0]
+        keys[color] = compose_stage.compose_receipt(ed, work, timing, None).key, block["key"]
         assert ("setparams" in block["filter"]) == bool(color)
     assert keys[None][0] == old and not set(keys[None]) & set(keys["bt709"])
 
@@ -74,12 +75,12 @@ def test_with_the_field_the_colour_is_the_one_asked_and_the_plate_does_not_move(
         write_png(ov / f"o_{i:04d}.png", pixels)
     adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={PLATE}:s={W}x{H}:r={FPS}", "-frames:v", str(n),
                *cached_blocks.BASE_X264, "-bsf:v", cached_blocks.BASE_VUI_BSF, str(base)])
-    old = build.encode_video(base, ov, FPS, [], tmp_path / "old.mp4")
-    new = build.encode_video(base, ov, FPS, [], tmp_path / "new.mp4", color="bt709")
+    old = final_video.encode_video(base, ov, FPS, [], tmp_path / "old.mp4")
+    new = final_video.encode_video(base, ov, FPS, [], tmp_path / "new.mp4", color="bt709")
     # the blocks and the single pass are the same graph; one block is encoded here as encode_blocks does
     block = tmp_path / "block.mp4"
     adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(base), "-framerate", str(FPS), "-i", str(ov / "o_%04d.png"), "-filter_complex",
-               build.compose_block_filter(0, n, [], "bt709"), "-map", "[v]", *build.X264_FINAL, "-bsf:v", build.BT709_BSF, str(block)])
+               final_video.compose_block_filter(0, n, [], "bt709"), "-map", "[v]", *final_video.X264_FINAL, "-bsf:v", final_video.BT709_BSF, str(block)])
     left = W // 4
     assert abs(patch(old, left) - RED).max() > 10     # the defect the field exists for
     for video in (new, block):
