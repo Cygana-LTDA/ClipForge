@@ -79,6 +79,27 @@ test('Ctrl+Z brings back the point of a curve that Delete took away, and the key
   assert.equal(await page.evaluate(`${named('Ponto 2 de 3')} !== undefined`), true)
 })
 
+/** What a field of numbers shows, which is not its `value`: that one always has a point. */
+const shown = (field: string) => `(${field}.select(), getSelection().toString())`
+
+test('a comma stays as it was typed in a browser in Portuguese, which reads it', { skip }, async () => {
+  const stays = async (field: string) => {
+    await page.evaluate(`${field}.focus(), ${field}.select()`)
+    await page.write('-0,7')
+    assert.equal(await page.evaluate(shown(field)), '-0,7')
+    assert.equal(await page.evaluate(`${field}.value`), '-0.7')
+    await page.evaluate(`${field}.blur()`)
+    await page.settle()
+    assert.equal(await page.evaluate(shown(field)), '-0,7')
+  }
+  // One that only the browser touches, before the panel covers it, and the one of the colour, which writes its number again at each letter.
+  await page.open(`?grade=${encodeURIComponent(JSON.stringify(adjust))}`)
+  await stays('document.querySelector("#other")')
+  await page.click(named('Abrir a cor do trecho 1'))
+  await page.until(`${panel}?.open`)
+  await stays(named('Exposição (Exposure), valor'))
+})
+
 test('a comma is the decimal point also in a browser in English, which would swallow it', { skip }, async () => {
   const english = await openPage('colorPanel.tsx', { lang: 'en-US' })
   try {
@@ -93,6 +114,7 @@ test('a comma is the decimal point also in a browser in English, which would swa
     await english.evaluate(`${field}.focus(), ${field}.select()`)
     await english.write('-0,5')
     assert.equal(await english.evaluate(`${field}.value`), '-0.5')
+    assert.equal(await english.evaluate(shown(field)), '-0.5')
   } finally { await english.close() }
 })
 
