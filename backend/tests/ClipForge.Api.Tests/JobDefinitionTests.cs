@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace ClipForge.Api.Tests;
 
 /// <summary>Each module describes its kinds of job, and the queue only follows the description (docs/index.html#fila-tipos).</summary>
-public sealed partial class JobDefinitionTests
+public sealed partial class JobDefinitionTests : IClassFixture<AnimationLintQueueTests.Started>
 {
     [Fact]
     public void Every_kind_that_somebody_schedules_is_described()
@@ -31,7 +31,8 @@ public sealed partial class JobDefinitionTests
     [GeneratedRegex(@"\bJob\.Create\((?<kind>[^,)]+)|\bnew Job\s*\{[^}]*\bKind = (?<kind>[^,}]+)")]
     private static partial Regex Scheduled();
 
-    /// <summary>The order of the jobs, what they take of the machine and what they clean, as on 27/12/2026. A line that changes changes what the user sees.</summary>
+    /// <summary>The order of the jobs, what they take of the machine and which ones clean, as on 27/12/2026. A line that changes changes what the user
+    /// sees. What is cleaned is in <see cref="JobEndingTests"/>.</summary>
     [Fact]
     public void Each_kind_keeps_its_lane_its_turn_and_its_cleaning()
     {

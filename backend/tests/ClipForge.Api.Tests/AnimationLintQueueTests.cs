@@ -104,6 +104,39 @@ public sealed class AnimationLintQueueTests : IClassFixture<AnimationLintQueueTe
     }
 
     [Fact]
+    public async Task The_lint_of_a_delivery_waits_for_the_other_lint_and_not_in_the_way_of_the_renders()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Renderer(before: (profile, ct) => profile == "lint" ? release.Task.WaitAsync(ct) : Task.CompletedTask);
+        var (project, revision) = await sandbox.SavedAsync(30);
+        var lint = (await sandbox.Renderer.RequestLintAsync(project.Id, revision.Id, default)).Job!;
+        (project, revision) = await sandbox.SavedAsync(40);
+        var delivery = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default);
+        // The last to arrive, in the lane of the renders: it only gets there first if the delivery is not in it.
+        var after = Job.Create("depois");
+        after.CreatedAt = delivery.CreatedAt.AddSeconds(1);
+        await using (var db = sandbox.Factory.CreateDbContext()) { db.Add(after); await db.SaveChangesAsync(); }
+        var queue = AnimationRenderingTests.Queue(sandbox, null, new JobDefinition(after.Kind, AnimationJobs.Render(sandbox.Renderer).Lane, (_, _, _) => Task.CompletedTask));
+        var started = new System.Collections.Concurrent.ConcurrentQueue<Guid>();
+        queue.StageHook = (stage, id) =>
+        {
+            if (stage == JobQueueStage.BeforeClaim) started.Enqueue(id);
+            return Task.CompletedTask;
+        };
+        await queue.StartAsync(default);
+        try
+        {
+            Assert.Equal(JobStatus.Completed, await AnimationRenderingTests.WaitForStatusAsync(sandbox, after.Id));
+            Assert.DoesNotContain(delivery.Id, started);
+            release.SetResult();
+            Assert.Equal(JobStatus.Completed, await AnimationRenderingTests.WaitForStatusAsync(sandbox, delivery.Id));
+        }
+        finally { await queue.StopAsync(default); }
+        Assert.Equal(["lint", "lint", "delivery"], profiles);
+        Assert.Equal(JobStatus.Completed, (await JobAsync(lint.Id)).Status);
+    }
+
+    [Fact]
     public async Task A_delivery_with_lint_errors_fails_before_the_render_and_keeps_the_issues()
     {
         var (project, revision) = await sandbox.SavedAsync(30);
