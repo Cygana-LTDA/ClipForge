@@ -314,10 +314,10 @@ class Video:
         return [] if p.quadros or p.sala is None or p.close else [q[-1] for q in s.fundo(sala(p.sala),info['cam'],_redondo(valor(p.estado,t,p)))['letras'] if q[4]>.3 and (q[-1][2]-q[-1][0])*(q[-1][3]-q[-1][1])<.45*W*H]
     def linha_legenda(s,p,t):
         """A linha da tela em que a legenda do plano começa no segundo t dele."""
-        return s.legendas.linha(p,t,s._placas_em)
+        return s.legendas.linha(p,t,s._placas_em,s.linha_legenda)
     def legenda(s,img,p,t):
         """A imagem com a legenda por cima. Onde ela caiu fica em `_leg`, para o `confere`. As cores vão a cada vez porque há vídeo que troca `v.estilo` depois de criado."""
-        img,caixa=s.legendas.desenha(img,p,t,{a:_cor(s.estilo[a]) for a in NEUTRO},s._placas_em)
+        img,caixa=s.legendas.desenha(img,p,t,{a:_cor(s.estilo[a]) for a in NEUTRO},s.linha_legenda)
         if caixa is not None: s._leg=caixa
         return img
     def main(s,argv=None): import render_; return render_.main(s,argv)

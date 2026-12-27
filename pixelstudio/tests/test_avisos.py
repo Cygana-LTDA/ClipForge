@@ -76,6 +76,21 @@ def test_a_legenda_segue_a_lista_de_planos_que_o_video_trocou(tmp_path):
     assert v.monta().linha_legenda(v.planos[1], 0) == 90
 
 
+def test_o_video_que_tem_o_seu_linha_legenda_e_obedecido(tmp_path):
+    class Meu(Video):
+        def linha_legenda(s, p, t):
+            return 90 if p.i == 0 else super().linha_legenda(p, t)
+
+    v = Meu("cafe", falas=[dict(f) for f in FALAS], pasta=str(tmp_path))
+    comum = video(tmp_path, Plano(falas=["a"], legenda=dict(y=90)))
+    v.plano(Plano(falas=["a"])), v.plano(Plano(falas=["a"], legenda="auto"))
+    v.monta()
+    for w in (v, comum):
+        w.quadro(6)
+    assert v._leg == comum._leg      # no desenho
+    assert v.linha_legenda(v.planos[1], 0) == 90      # e como linha do plano anterior
+
+
 def test_caixas_sem_desenhar_o_lugar_sao_as_da_cena(tmp_path):
     q = lambda x: Plano("pixel", atores=Ator("zelador", pos=(x, 3.6)))  # noqa: E731
     v = video(tmp_path, Plano("pixel", dur=1.0, atores=Ator("zelador", pos=[(0, (-0.5, 3.6)), (1, (0.5, 3.6))])), Plano(dur=1.0, close=Close("zelador")), Plano(dur=1.0, quadros=[q(0), q(0.3)]))
