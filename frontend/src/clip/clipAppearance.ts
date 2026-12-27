@@ -1,5 +1,5 @@
-/** Look of a simple cut (docs/index.html#aparencia-corte). Without the object the cut keeps the classic look. */
-export type ClipAppearance = { background: 'blur' | 'full-screen'; showNumber: boolean; showTitle: boolean; showProgress: boolean }
+import type { ClipAppearance } from '../shared/projectMedia'
+
 export const classicAppearance: ClipAppearance = { background: 'blur', showNumber: true, showTitle: true, showProgress: true }
 
 /** The classic look is sent as an absence, so an old cut that was opened and saved keeps its document. */

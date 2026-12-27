@@ -1,4 +1,4 @@
-import { ProductionApiError } from '../production/productionApi'
+import { ProductionApiError } from '../shared/productionMediaApi'
 
 export const planningPath = '/production/planning'
 const endpoint = '/video-plans'

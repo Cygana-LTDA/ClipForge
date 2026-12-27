@@ -1,6 +1,6 @@
 import { problemMessage } from './verticalAdProblem'
 import type { Problem } from './verticalAdProblem'
-import { ProductionApiError } from '../production/productionApi'
+import { ProductionApiError } from '../shared/productionMediaApi'
 import { withStripAddresses } from './verticalAdSpeakers'
 
 // Vertical ads are rendered by the `clipforge-vertical-ad` Skill. The app only reads the Skill

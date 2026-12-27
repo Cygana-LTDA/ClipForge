@@ -1,4 +1,4 @@
-import type { ClipAppearance } from './clipAppearance'
+import type { ClipAppearance } from '../shared/projectMedia'
 
 const decorations = [['showNumber', 'Número do corte'], ['showTitle', 'Caixa de título'], ['showProgress', 'Barra de progresso']] as const
 

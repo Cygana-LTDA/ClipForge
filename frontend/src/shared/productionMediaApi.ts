@@ -1,9 +1,14 @@
-import { ProductionApiError } from '../production/productionApi'
-
 export const productionMediaApi = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 
-export function productionMediaPath(projectId: string, stage: 'narration' | 'assets') {
-  return `/production-projects/${encodeURIComponent(projectId)}/${stage}`
+export class ProductionApiError extends Error {
+  readonly status: number
+  readonly code?: string
+
+  constructor(status: number, code: string | undefined, message: string) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
 }
 
 export function productionMediaError(error: unknown) {

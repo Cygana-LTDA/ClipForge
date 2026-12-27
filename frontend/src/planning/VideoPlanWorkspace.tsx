@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ProductionApiError } from '../production/productionApi'
+import { ProductionApiError } from '../shared/productionMediaApi'
 import PlanningFeedback from './PlanningFeedback'
 import VideoPlanEditor from './VideoPlanEditor'
 import { usePlanningWrite } from './usePlanningWrite'

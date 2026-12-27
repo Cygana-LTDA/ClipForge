@@ -1,4 +1,5 @@
-import { mediaPost, mediaRequest, productionMediaApi, productionMediaPath } from '../../shared/productionMediaApi'
+import { mediaPost, mediaRequest, productionMediaApi } from '../../shared/productionMediaApi'
+import { productionMediaPath } from '../productionApi'
 
 export type NarrationDecision = 'approved' | 'rejected'
 type NarrationReview = { decision: NarrationDecision; reason: string | null; reviewedAt: string }

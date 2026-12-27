@@ -7,7 +7,7 @@ import type {
   IngestResult, Observation, Opportunity, OpportunityDetail, OpportunityList, OpportunityStatus, ReviewDecision,
   Source, TrendsStatus,
 } from './opportunityApi'
-import { ProductionApiError } from '../production/productionApi'
+import { ProductionApiError } from '../shared/productionMediaApi'
 import './OpportunityStudio.css'
 import { navigate } from '../shared/navigation'
 

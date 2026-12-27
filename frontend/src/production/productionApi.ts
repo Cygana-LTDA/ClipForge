@@ -1,3 +1,5 @@
+import { ProductionApiError } from '../shared/productionMediaApi'
+
 export const productionPath = '/production'
 const projectsEndpoint = '/production-projects'
 const api = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
@@ -94,15 +96,8 @@ export function storePendingProduction(pending: PendingMutation | null) {
   }
 }
 
-export class ProductionApiError extends Error {
-  readonly status: number
-  readonly code?: string
-
-  constructor(status: number, code: string | undefined, message: string) {
-    super(message)
-    this.status = status
-    this.code = code
-  }
+export function productionMediaPath(projectId: string, stage: 'narration' | 'assets') {
+  return `/production-projects/${encodeURIComponent(projectId)}/${stage}`
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

@@ -1,4 +1,4 @@
-import type { ClipAppearance } from './clipAppearance'
+import type { ClipAppearance } from '../shared/projectMedia'
 
 /** `wordTimes`: the text was changed and each word keeps the time it was spoken at. Cues saved without it render as before. */
 export type CaptionCue = { id: string; startSeconds: number; endSeconds: number; text: string; wordTimes?: boolean }

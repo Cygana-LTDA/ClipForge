@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ProductionApiError } from '../production/productionApi'
+import { ProductionApiError } from '../shared/productionMediaApi'
 import { readPendingPlanning, storePendingPlanning, verifyPlanningCommand } from './videoPlanningApi'
 import type { PendingPlanningCommand, PlanDetail, PlanningCommand } from './videoPlanningApi'
 

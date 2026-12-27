@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { chosenAppearance, classicAppearance } from './clipAppearance'
-import type { ClipAppearance } from './clipAppearance'
+import type { ClipAppearance } from '../shared/projectMedia'
 import ClipAppearanceFields from './ClipAppearanceFields'
 
 const API = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
