@@ -703,7 +703,10 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     # the voice benchmark imports the narration
     (["worker/narration/narrate.py"], {"worker": [], "animation-benchmarks": []}),
     (["worker/reframing/detect.py"], {"worker": [], "animation-benchmarks": [], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
-    (["verticalad/scripts/montagem/build.py"], {"scripts": [], "vertical-ad": [], "scene3d": run_tests.AD_USERS_SCENE3D}),
+    # the room opens build.py in two files only, and the plan of the person in all of them
+    (["verticalad/scripts/montagem/build.py"], {"scripts": [], "vertical-ad": [], "scene3d": ["test_boards.py", "test_fit.py"]}),
+    (["verticalad/scripts/montagem/layer_plan.py"], {"scripts": [], "vertical-ad": [], "scene3d": run_tests.AD_USERS_SCENE3D}),
+    (["verticalad/scripts/montagem/scene_move.py"], {"scripts": [], "vertical-ad": [], "scene3d": run_tests.AD_USERS_SCENE3D}),
     (["verticalad/covers/cover.js"], {"scripts": [], "vertical-ad": ["recorte"]}),
     (["verticalad/renderer/frames.js"], {"scripts": [], "vertical-ad": []}),
     (["skills/clipforge-vertical-ad/brands/pixel/brand.json"],

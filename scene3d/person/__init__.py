@@ -4,7 +4,7 @@ The person is never modelled: she is a recording cut out by the RVM of the verti
 (`matte.py`: fgr.mp4 + pha.mp4 + matte.json). This package connects that recording to the room:
 
 - footage.py    which matte belongs to a cast entry, read through the ad's OWN code
-                (adlib.load_edit + build.layer_plans), so the frame the room uses is the frame the
+                (adlib.load_edit + layer_plan.layer_plans), so the frame the room uses is the frame the
                 ad composes; never a copy of the ad's rules;
 - placement.py  pure geometry: the plane in the room that projects exactly onto the ad's layer
                 rectangle (layer mode: shadow-only plane; card mode: the visible card);

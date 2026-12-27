@@ -55,6 +55,50 @@ public sealed class ColorProgramTests : IDisposable
         Assert.Contains(says, error);
     }
 
+    [Theory]
+    [InlineData("""{"streams":[{"pix_fmt":"yuv422p10le"}],"format":{"tags":{"major_brand":"XAVC"}}}""", "log", "s-log3-cine,s-log3")]
+    [InlineData("""{"streams":[{"pix_fmt":"yuv420p10le","tags":{"model":"DJI Mavic 3"}}]}""", "log", "d-log")]       // D-Log M has no formula: a layer does not convert it
+    [InlineData("""{"streams":[{"pix_fmt":"yuv420p10le","color_transfer":"arib-std-b67"}]}""", "hdr", "")]
+    [InlineData("""{"streams":[{"pix_fmt":"yuv420p10le","color_transfer":"bt709"}]}""", null, null)]
+    [InlineData("""{"streams":[]}""", null, null)]
+    public void The_hint_of_a_recording_is_the_one_of_the_edition(string probe, string? type, string? profiles)
+    {
+        var (code, error, answer) = Run(probe, "hint", "-");
+        Assert.True(code == ColorCommands.Ok, error);
+        Assert.Equal(type, answer.TryGetProperty("type", out var said) ? said.GetString() : null);
+        Assert.Equal(type is not null, answer.TryGetProperty("reason", out _));
+        Assert.Equal(profiles, answer.TryGetProperty("profiles", out var named) ? string.Join(',', named.EnumerateArray().Select(one => one.GetProperty("name").GetString())) : null);
+    }
+
+    /// <summary>The ad does not ask about these (adcolor.py, NO_DOUBT and EIGHT_BITS). One of them called Log here would go by with no warning.</summary>
+    [Fact]
+    public void What_the_ad_never_asks_about_is_never_log()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "vertical-ad", "never-log.json");
+        using var shared = JsonDocument.Parse(File.ReadAllText(path));
+        string[] Values(string name) => [.. shared.RootElement.GetProperty(name).EnumerateArray().Select(value => value.GetString()!)];
+        string? Type(string stream)
+        {
+            var (code, error, answer) = Run("""{"format":{"tags":{"major_brand":"XAVC"}},"streams":[""" + stream + "]}", "hint", "-");
+            Assert.True(code == ColorCommands.Ok, error);
+            return answer.TryGetProperty("type", out var said) ? said.GetString() : null;
+        }
+
+        Assert.Equal("log", Type("""{"pix_fmt":"yuv422p10le"}"""));       // of this camera, everything else would be
+        Assert.All(Values("transfers"), transfer => Assert.NotEqual("log", Type($$"""{"pix_fmt":"yuv422p10le","color_transfer":"{{transfer}}"}""")));
+        Assert.All(Values("pixelFormats"), format => Assert.NotEqual("log", Type($$"""{"pix_fmt":"{{format}}"}""")));
+    }
+
+    [Theory]
+    [InlineData("[]", "ffprobe")]
+    [InlineData("nada", "não pôde ser lido")]
+    public void An_answer_that_is_not_of_ffprobe_is_refused(string probe, string says)
+    {
+        var (code, error, _) = Run(probe, "hint", "-");
+        Assert.Equal(ColorCommands.Refused, code);
+        Assert.Contains(says, error);
+    }
+
     [Fact]
     public void An_effect_or_a_mask_that_is_switched_off_passes()
     {

@@ -3,12 +3,12 @@
 A cast entry (`rooms[].cast[]` of the scene document) points at the take of its room. The person's
 image lives in the ad's edit.json as that take's `layers[]` entry with a `matte` (references/
 edit-json-fontes.md of the clipforge-vertical-ad Skill, «Camadas (`layers`)»): a matte.py --out folder, or `"auto"` (the ad's shared cache). The layer geometry is
-read through build.layer_plans (scene3d/person/adlink.py), exactly as the ad composes it:
+read through layer_plan.layer_plans (scene3d/person/adlink.py), exactly as the ad composes it:
 
 - `shown` and (x, y): the composed rectangle in output pixels;
 - the matte frame of room frame k: base + max(0, k + lead - pad), where `lead` is the intro lead of
   the first take (its plate starts before the take) and `pad` the frames the layer holds still
-  before its file starts (build.LayerPlan: tpad clone);
+  before its file starts (layer_plan.LayerPlan: tpad clone);
 - `alpha`: the layer's levels [lo, hi], applied to the alpha the same way (lut).
 The `feather` mask does not enter the render on purpose: it only softens the edges where the person
 leaves the phone's frame, and the shadow of those edges is not worth a second copy of the ad's mask
@@ -67,7 +67,7 @@ class Footage:
     y: int
     alpha: tuple[int, int] | None
     origin: str                    # "folder", "cache" or "override"
-    feather: dict | None = None    # px per edge of the matte frame (build.feather_edges); not in material()
+    feather: dict | None = None    # px per edge of the matte frame (layer_plan.feather_edges); not in material()
     zoom: list | None = None       # push-in: how much she grows per room frame (moves.layer_zoom); not in
                                    # material(), whose plane is the one of the document's camera
     source: Path | None = None     # the recording as filmed (the layer's source in the edit); not in material()
@@ -131,12 +131,12 @@ def take_footage(edit_path: Path, take_id: str, override: Path | None = None) ->
         i = matte_layers[0]
         k.layers[i] = {**k.layers[i], "matte": str(Path(override).resolve())}
         origin[i] = "override"
-    build = adlink.build()
+    layers = adlink.layer_plan()
     matte = adlink.matte()
     media_cache = adlink.media_cache()
     lead = _lead_frames(ed, k)
     try:
-        plans = {p.i: p for p in build.layer_plans(ed, k, k.frames + lead, lead)}
+        plans = {p.i: p for p in layers.layer_plans(ed, k, k.frames + lead, lead)}
     except (OSError, ValueError) as e:
         return [], notes, f"camada do take {take_id}: {e}"
     out = []
@@ -165,7 +165,7 @@ def take_footage(edit_path: Path, take_id: str, override: Path | None = None) ->
                            frames=int(k.frames), size=(int(p.size[0]), int(p.size[1])),
                            shown=(int(p.shown[0]), int(p.shown[1])), x=int(p.layer["x"]), y=int(p.layer["y"]),
                            alpha=(int(lv[0]), int(lv[1])) if lv else None, origin=origin[i],
-                           feather=build.feather_edges(p.layer, p.size, p.shown), source=Path(p.src)))
+                           feather=layers.feather_edges(p.layer, p.size, p.shown), source=Path(p.src)))
     return out, notes, ("; ".join(missing) if missing and not out else None)
 
 

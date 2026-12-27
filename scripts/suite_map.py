@@ -131,6 +131,10 @@ SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "oppo
 AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_edit.py", "test_feet.py", "test_fit.py",
                     "test_front.py", "test_lint.py", "test_moves.py", "test_person.py", "test_relight.py", "test_stance.py"]
 AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
+# What only build.py uses inside `montagem`. The room reads the plan of the person (layer_plan.py) and not the program that puts the ad
+# together: only the pilot and the colour of the board open it. A new file of `montagem` that is not here runs them all.
+AD_ASSEMBLER = ("build", "buildplan", "bgvoice", "pagetext", "scene_mask", "sfx", "sfxfile")
+AD_ASSEMBLER_USERS_SCENE3D = ["test_boards.py", "test_fit.py"]
 
 # What the cut-out of the person loads from the ad and the queue: PersonCutter.Files (SequencePerson.cs), without the worker's own.
 PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/(adlib|build_cache|capstyle|media_cache))\.py",
@@ -139,7 +143,7 @@ PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/(adlib|build_c
 # {example of the Core: test of the screen that reads the same one}
 SCREEN_EXAMPLES = {"caption-contrast": "captionContrast", "color-curves": "sequenceColor", "source-framing": "sequenceFraming", "word-box": "sequenceWordBox"}
 # The tests of the ad that open the documents the Core refuses or accepts.
-AD_EXAMPLES = ["test_ad_color.py", "test_caption_face_checked.py", "test_caption_hide.py", "test_layers.py", "test_picture_takes.py", "test_redact.py"]
+AD_EXAMPLES = ["test_ad_color.py", "test_edit_shared_cases.py", "test_caption_face_checked.py", "test_caption_hide.py", "test_layers.py", "test_picture_takes.py", "test_redact.py"]
 
 # formats/formats.json and its copies in code: a change there has to prove that they still agree, and nothing else.
 # A module that starts to draw with the formats adds its own tests: the pixel art studio takes its canvas from here.
@@ -193,7 +197,8 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     *((rf"verticalad/(scripts|tests)/{subject}/", {"vertical-ad": runs}) for subject, runs in AD_SUBJECTS.items()),
     (r"verticalad/covers/", {"vertical-ad": ["recorte"]}),
     # who imports the ad from outside
-    (rf"verticalad/scripts/({'|'.join(AD_SUBJECTS_SCENE3D)})/", {"scene3d": AD_USERS_SCENE3D}),
+    (rf"verticalad/scripts/(?!montagem/({'|'.join(AD_ASSEMBLER)})\.py$)({'|'.join(AD_SUBJECTS_SCENE3D)})/", {"scene3d": AD_USERS_SCENE3D}),
+    (rf"verticalad/scripts/montagem/({'|'.join(AD_ASSEMBLER)})\.py$", {"scene3d": AD_ASSEMBLER_USERS_SCENE3D}),
     (r"verticalad/scripts/trilha/", {"motion-composer": None}),
     (r"verticalad/scripts/comum/zones\.py$", {"animation": ["tests/captions.test.ts"]}),
     (r"verticalad/renderer/(motion|svg)\.cjs$", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
@@ -212,10 +217,10 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
      {"api": SCHEDULER_FILTER}),
     (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/((Machine)?Scheduler|JobMemory))",
      {"scheduler": SCHEDULER_TESTS}),
-    (r"verticalad/(scripts/comum/adlib\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
+    (r"verticalad/(scripts/comum/(adlib|capstyle)\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
      {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
     (r"verticalad/tests/fixtures/music-anchor/", {"core": ["--filter", "FullyQualifiedName~VerticalAdDropAnchor"]}),
-    (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py"]}),
+    (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py", "test_edit_shared_cases.py"]}),
     # the colour of the ad is the one of the Core, through a small program
     (r"backend/tools/ClipForge\.Color/", {"core": ["--filter", "FullyQualifiedName~ColorProgram"], "vertical-ad": ["test_ad_color.py"]}),
     (r"backend/src/ClipForge\.Core/Color/", {"vertical-ad": ["test_ad_color.py"]}),

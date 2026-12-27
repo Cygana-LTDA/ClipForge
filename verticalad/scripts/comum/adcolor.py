@@ -74,6 +74,22 @@ def _dotnet() -> str:
     return found
 
 
+def _made() -> tuple[Path, str]:
+    ident = source_id()
+    return PROGRAM_DIR / ident / PROGRAM_NAME, ident
+
+
+def is_made() -> bool:
+    """False when the next question would make the program first, which takes a minute and the SDK. For who can go on without the answer: a review
+    of an old ad does not prepare a machine."""
+    if os.environ.get(PROGRAM_ENV):
+        return True                              # nothing is made with it, and program() says when it points to nothing
+    try:
+        return _made()[0].is_file()
+    except (OSError, RuntimeError):
+        return False
+
+
 @functools.lru_cache(maxsize=1)
 def program() -> tuple[Path, str]:
     """(the program, its identity). Made from the C# of this checkout the first time, with nothing downloaded, and kept for the machine."""
@@ -84,8 +100,7 @@ def program() -> tuple[Path, str]:
         # The formulas are in the Core, next to it.
         parts = [path, *([core] if (core := path.with_name("ClipForge.Core.dll")).is_file() and core != path else [])]
         return path, hashlib.sha256(b"".join(p.read_bytes() for p in parts)).hexdigest()[:32]
-    ident = source_id()
-    path = PROGRAM_DIR / ident / PROGRAM_NAME
+    path, ident = _made()
     if not path.is_file():
         _make_program(ident)
     return path, ident
@@ -274,6 +289,58 @@ def _marks(path: str, stamp) -> Marks:
 
 def marks_of(path) -> Marks:
     return _marks(str(path), json.dumps(file_stamp(Path(path))))
+
+
+# What needs no question: the file names an ordinary curve, or has the eight bits in which nobody is told of Log (the Core says so, and a test asks it).
+# It only saves the program from being made for the recordings of every day.
+NO_DOUBT = ("bt709", *TRANSFERS)
+EIGHT_BITS = ("yuv420p", "yuvj420p", "yuv422p", "yuvj422p", "yuv444p", "yuvj444p", "nv12")
+
+
+def in_doubt(stream: dict) -> bool:
+    return stream.get("color_transfer") not in NO_DOUBT and (stream.get("color_transfer") == "vlog" or stream.get("pix_fmt") not in EIGHT_BITS)
+
+
+@functools.lru_cache(maxsize=256)
+def _hint(path: str, stamp) -> str:
+    """What the Edição says of this recording, as JSON: GradeSources of the Core over the answer of ffprobe."""
+    probe = adlib.ffprobe_json(path)
+    film = [s for s in probe.get("streams", []) if s.get("codec_type") == "video" and not (s.get("disposition") or {}).get("attached_pic")][:1]
+    return json.dumps(ask(["hint", "-"], {"streams": film, "format": probe.get("format") or {}}) if film and in_doubt(film[0]) else {})
+
+
+def _way_out(document: bool, converts_hdr: bool, named: str) -> str:
+    """What to do with a recording in Log, which depends on the grade: a look of the ad takes no layer beside it, and an ad converts one kind only."""
+    layer = f"uma camada log com o perfil que estava ligado na câmera{', como ' + named if named else ''}, ou a tabela (LUT) do fabricante"
+    if converts_hdr:
+        return "o grade já converte HDR, e só cabe uma conversão por anúncio. Converta a gravação antes, em outro programa, e use o arquivo convertido."
+    if document:
+        return f"ponha no grade, antes das outras camadas, {layer}."
+    return (f"o visual deste anúncio não aceita a conversão ao lado dele. Troque o grade inteiro por um ajuste de cor da área Edição que comece por {layer}. "
+            "O visual muda: compare os dois antes.")
+
+
+def log_warnings(ed) -> list[str]:
+    """A recording of the ad that seems to be Log and that nothing converts, one line for each. Only a warning: no file tells Log for sure, so the
+    ad comes out as it was asked, and a question that fails stops nothing."""
+    grade, used = ed.data.get("grade"), {k.video_source for k in ed.takes} | {ly["source"] for k in ed.takes for ly in k.layers or []}
+    out = []
+    for source in (s for sid, s in ed.sources.items() if sid in used and s.kind == "camera" and s.tonemap != "on" and s.path.is_file()):
+        try:
+            hint = json.loads(_hint(str(source.path), json.dumps(file_stamp(source.path))))
+            if hint.get("type") != "log":
+                continue
+            # Under a grade that converts Log, it is converted, or "tonemap": "off" says that this one is not. One that converts HDR leaves it as it is.
+            conversion = described(split_document(grade)[0]).get("conversion") if is_document(grade) else None
+            if conversion and conversion.get("expects") not in TRANSFERS.values():
+                continue
+            named = " ou ".join(f"{p['label']} ({p['name']})" for p in hint["profiles"])
+            out.append(f"a gravação {source.id} ({source.path.name}) parece ser Log. {hint['reason']} Log guarda mais luz e aparece cinzento até ser convertido, e nada "
+                       f"neste anúncio o converte. Se ela for Log: {_way_out(is_document(grade), bool(conversion), named)} Se não for, não mude nada. É só um "
+                       "aviso: ele volta a aparecer, e o anúncio sai como foi pedido.")
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
+            out.append(f"não deu para conferir se a gravação {source.id} ({source.path.name}) é Log: {str(e).splitlines()[0][:200] if str(e) else type(e).__name__}")
+    return out
 
 
 def back(matrix: str) -> str:
@@ -494,3 +561,10 @@ def check(ed) -> None:
         kind = said["conversion"]
         raise ValueError(f"edit.json grade: a camada {kind['layerId']} converte a gravação {TYPE_NAMES[kind['type']]}, e nenhuma fonte do vídeo é "
                          "desse tipo. Tire a camada, ou marque a fonte com \"tonemap\": \"on\" se o arquivo não diz o que é.")
+
+
+if __name__ == "__main__":             # the way to have the program ready without a new colour in any ad: the review asks for it (qc.match_takes)
+    try:
+        print(f"programa de cor pronto: {program()[0]}")
+    except (OSError, RuntimeError, subprocess.SubprocessError) as problem:
+        raise SystemExit(str(problem))

@@ -1,0 +1,4 @@
+{
+  "transfers": ["bt709", "arib-std-b67", "smpte2084"],
+  "pixelFormats": ["yuv420p", "yuvj420p", "yuv422p", "yuvj422p", "yuv444p", "yuvj444p", "nv12"]
+}

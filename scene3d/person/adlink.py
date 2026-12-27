@@ -3,7 +3,7 @@ modules import each other as top-level names, like scene3d/render/queue.py does 
 
 The scene module reads the person's layer through the ad's own code on purpose: the layer geometry
 (normalized size, scale rounded to even pixels, `alpha` levels, the matte frame offset, the intro
-lead of the first take) has one source of truth, build.LayerPlan. A copy here would drift.
+lead of the first take) has one source of truth, layer_plan.LayerPlan. A copy here would drift.
 Importing them needs numpy (the venv has it); nothing here runs the RVM or Whisper.
 """
 from __future__ import annotations
@@ -53,7 +53,14 @@ def start_edit(edit: dict, path: Path) -> dict:
     return edit
 
 
+def layer_plan():
+    scripts_on_path()
+    import layer_plan as m
+    return m
+
+
 def build():
+    """The program that puts the ad together. Only the pilot, which makes a whole ad, needs it."""
     scripts_on_path()
     import build as m
     return m

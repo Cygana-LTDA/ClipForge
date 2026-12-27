@@ -9,6 +9,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 import run_tests  # noqa: E402
+import suite_map  # noqa: E402
 
 AD = REPO / "verticalad"
 SUBJECTS = list(run_tests.AD_SUBJECTS)
@@ -84,6 +85,38 @@ def test_a_script_that_imports_another_folder_calls_adpaths_first():
         if other and not lines.get("adpaths", 10 ** 9) < min(other):
             wrong.append(name)
     assert wrong == []
+
+
+def test_the_room_and_the_plan_of_the_person_do_not_load_the_assembler():
+    """The room needs where the person stands (layer_plan.py), not build.py. The pilot makes a whole ad."""
+    users = {p.name for p in (REPO / "scene3d").rglob("*.py") if "tests" not in p.parts and "adlink.build()" in p.read_text(encoding="utf-8")}
+    assert users == {"pilot.py"}
+    seen = loaded_with({"layer_plan"})
+    assert "adlib" in seen and "build" not in seen
+
+
+def loaded_with(names: set[str]) -> set[str]:
+    """The scripts of the ad in memory once these are imported."""
+    known, seen, left = modules("scripts"), set(), list(names)
+    while left:
+        name = left.pop()
+        seen.add(name)
+        tree = ast.parse((AD / "scripts" / known[name] / f"{name}.py").read_text(encoding="utf-8-sig"))
+        loaded = ast.Module([n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))], [])        # inside a function it loads later
+        left += [m for m in imported(ast.unparse(loaded)) if m in known and m not in seen]
+    return seen
+
+
+def test_only_the_scene_tests_that_open_the_assembler_run_for_it():
+    """A change in build.py runs two files of the Cenário 3D. The rest of what the room reads of `montagem` still runs them all."""
+    scene = REPO / "scene3d"
+    named = set(re.findall(r"^    import (\w+) as m$", (scene / "person" / "adlink.py").read_text(encoding="utf-8"), re.M))
+    room = loaded_with(named - {"build"})
+    assembled = {name for name, subject in modules("scripts").items() if subject == "montagem"} - room
+    assert set(suite_map.AD_ASSEMBLER) == assembled and {"layer_plan", "contact_shadow", "scene_light", "scene_move"} <= room
+    opens = re.compile(r"adlink\.build\(\)|\bimport [^\n]*\bpilot\b")
+    users = {p.name for p in (scene / "tests").glob("test_*.py") if "e2e" not in p.name and opens.search(p.read_text(encoding="utf-8"))}
+    assert users == set(suite_map.AD_ASSEMBLER_USERS_SCENE3D)
 
 
 def test_the_scene_tests_that_use_the_ad_are_in_the_rule():

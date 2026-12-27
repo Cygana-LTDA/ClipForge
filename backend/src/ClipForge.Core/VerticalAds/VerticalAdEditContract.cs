@@ -1127,7 +1127,9 @@ public static class VerticalAdEditContract
             if (start is not null && end is not null && end <= start)
                 reader.Error("end_before_start", path + ".end", "end deve ser maior que start.");
             var zoom = reader.OptionalNumber(item, "zoom", path + ".zoom", 0, 4, exclusiveMinimum: true) ?? 1.0;
-            var text = reader.OptionalString(item, "text", path + ".text", 2000);
+            // adlib: a blank text is a take without words, and that is how takes without speech are often written.
+            var text = item.TryGetProperty("text", out var said) && said.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(said.GetString())
+                ? null : reader.OptionalString(item, "text", path + ".text", 2000);
             var keywords = new List<string>();
             if (reader.OptionalArray(item, "keywords", path + ".keywords") is { } words)
             {

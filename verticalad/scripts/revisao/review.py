@@ -1188,7 +1188,8 @@ def check_color(ed, work: Path, video: Path, timing: dict, report: dict):
         report["color"] = {"source": source, "takes": [], "error": str(e)[:300]}
         report["warnings"].append(f"cor por trecho não medida: {str(e)[:120]}")
         return
-    qc.match_takes(src, timing["takes"], ed.fps, c["takes"])
+    if said := qc.match_takes(src, timing["takes"], ed.fps, c["takes"]):
+        report["warnings"].append(said)
     report["color"] = c
     if c.get("cast"):
         report["warnings"].append(c["cast"])
