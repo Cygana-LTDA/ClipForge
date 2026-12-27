@@ -420,7 +420,7 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
 Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/relatorios/`. O estúdio está em
 `pixelstudio/`, e o processo, na Skill `clipforge-story-animation`.
 
-181. **Sombra com forma própria.** O ator só liga ou desliga a sombra (conferido: `estudio.py:188`), e a luz de `focos` não projeta nenhuma
+181. **Sombra com forma própria.** O ator só liga ou desliga a sombra (conferido: `Ator`, em `motor/atuacao_.py`), e a luz de `focos` não projeta nenhuma
     (conferido: `motor.py:628`). A solução da cena está no acervo (`acervo/objetos/sombra_com_forma.py`), mas depende da ordem interna de `cena()`
     e repete a conta de luz do motor: se uma delas mudar, a sombra sai errada sem aviso. Levar ao estúdio, com forma, luz e tom escolhidos no
     plano, e devolver o tom de cada ponto antes da cor. Faltam também:
@@ -440,6 +440,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     - Close só de frente e de perfil.
 184. **O `confere` e as folhas não mostram movimento.** Sombra que desliza e mão que se solta do puxador só apareceram olhando 12 quadros por
     segundo. Falta um comando que grave essa folha por plano. E ainda:
+    - não parar na história «Casa comigo», da Irisac: quebra no plano 23, porque o close sai da tela (`_olha`, em `motor/render_.py`);
     - aceitar uma lista de planos: numa cena de 26 planos ele leva cerca de 3 min;
     - marcar um aviso como intencional, para um novo não se perder entre os outros;
     - reconhecer expressão registrada pela própria história, hoje acusada como inexistente.
@@ -454,7 +455,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     - O `final` não sobrescreve, o que é bom, mas só diz o nome novo na última linha.
     - `acervo.py listar` falha no Python do sistema, por falta do NumPy, sem indicar a `.venv`.
 187. **Cenário e movimento.** A parede direita some em sala larga, sem aviso (conferido: `motor.py:328`, só com `dir<3`). Com `limpa=True`, luz fraca
-    na parede vira curvas grandes. O `Tremor` vai até 1,5 vaivém por segundo (conferido: `estudio.py:130`), pouco para mão nervosa.
+    na parede vira curvas grandes. O `Tremor` vai até 1,5 vaivém por segundo (conferido: `motor/movimento_.py`), pouco para mão nervosa.
 188. **Acervo e guias.** Não há tipo para uma técnica, como a da sombra. A folha não mostra efeito de close nem filtra só os itens novos. Peça de uma
     história não serve como objeto comum sem importar o arquivo em cada lugar. `GENTE.md` e
     `ROSTO.md` trazem medidas só da vertical. A voz projetada em português é masculina (conferido: `appsettings.json:52`), e história com mulher
