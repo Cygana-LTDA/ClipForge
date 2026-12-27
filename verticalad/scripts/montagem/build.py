@@ -31,7 +31,7 @@ numbered: 002, 003, ...). --output / --cover-output replace `output` / `cover.ou
 
 --range A:B (seconds or anchors: 0:5, R1:R2+1.0, R1:word..end) previews only that interval of the
 output timeline in DIR/preview/range-<a>-<b>.mp4: words/overlay/audio run as usual, base/frames/
-compose render just the interval (see the range preview section). It never writes the delivery.
+compose render just the interval (range_preview.py). It never writes the delivery.
 
 Shared cache (media_cache.py): Whisper words, take audio (16 and 48 kHz) and take plates live in
 one machine-local cache shared by every work folder, `~/.cache/clipforge/vertical-ad/` (override:
@@ -47,7 +47,7 @@ and fails naming the takes that need Whisper (it can run outside the Whisper que
 by cached blocks (intro, each take cut every BLOCK_SECONDS, end card) in DIR/cache/blocks/, joined by
 stream copy. A change re-encodes only the blocks whose plate, UI frames or glitch changed; the others
 are copied bit for bit. The delivered bytes differ from the single pass, which stays the default so
-an approved edit re-rendered as before is byte-identical. See the blocks section.
+an approved edit re-rendered as before is byte-identical (cached_blocks.py).
 
 Stage outputs are written under temp names and moved into place at the end (plates in the cache,
 blocks, base.mp4, ov/ + rects.json + frames-sigs.json, stems/ and the delivery); blocks, base.mp4,
@@ -61,15 +61,10 @@ take plates come from the shared cache, and the frames stage copies every UI fra
 DOM is identical to one of the main render (frames-sigs.json), so a title-only hook re-renders
 just the opening frames.
 
-Reusable helpers for other scripts (music.py remixes audio without re-rendering frames):
-  normalize_overlay_frames, encode_video, mux_delivery, write_stems_manifest, mix_settings,
-  mix_filter, mix_tracks, brand_css, apply_color_overrides.
+This file only reads the command and calls the stages in order. Each subject has a file of its own beside it
+(docs/index.html#anuncio-arquivos), and another script imports that file, never this one.
 """
 import argparse
-import math
-import os
-import shutil
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -77,183 +72,23 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import ad_delivery
-import ad_files
 import ad_sound
-import ad_timing
 import adcolor
 import adlib
 import base_stage
 import build_stages
 import cached_blocks
 import compose_stage
-import final_video
 import media_cache
 import overlay_folder
-import plate_filters
+import range_preview
 import scene3d_source
 import site_source
-import take_plates
 import take_speech
 import ui_frames
 import words_stage
 from build_cache import file_stamp, workspace_lock
 from render_lock import BuildTurns, LONG, SHORT
-
-
-# ------------------------------------------------------------------ range preview (--range)
-#
-# Pixel 07/12: each opening test (slow motion, freeze, ramp) cost a full 5-6 min render, and the
-# fast tests were hand-made FFmpeg cuts without UI or captions. --range renders only an interval of
-# the OUTPUT timeline with the real plates (picture freeze and ramp included), the UI layer with
-# captions and the mixed audio, into <work>/preview/range-<a>-<b>.mp4. It never writes the edit's
-# output, base.mp4, ov/ or stems/, and it reuses every cache: the plate cache, the full UI render
-# when its receipt still matches, and the audio stage (whose mix needs the whole timeline anyway:
-# loudnorm and ducking are measured over the full video, so the range plays at delivery level).
-
-PREVIEW_DIR = "preview"
-
-
-def range_bound(ed: adlib.Edit, text: str) -> float:
-    """A range bound: seconds of the output (`5`, `2.5`) or any edit anchor (`R2+1.0`, `R1:recado`,
-    `end`, `total`). Anchors on words need the words stage (timing.js)."""
-    text = text.strip()
-    if not text:
-        raise ValueError("empty bound")
-    try:
-        value = float(text)
-    except ValueError:
-        return adlib.resolve(ed, text)
-    if not math.isfinite(value):
-        raise ValueError(f"{text} is not a time")
-    return value
-
-
-def parse_range(ed: adlib.Edit, spec: str) -> tuple[float, float]:
-    """`A:B` or `A..B` -> (a, b) in output seconds. Anchors contain ':' too (`R1:recado`), so every
-    ':' is tried as the separator and exactly one split must give two valid bounds; `..` is never
-    part of an anchor and can be used when a split is ambiguous."""
-    if ".." in spec:
-        splits = [tuple(spec.split("..", 1))]
-    else:
-        splits = [(spec[:i], spec[i + 1:]) for i, c in enumerate(spec) if c == ":"]
-    if not splits:
-        raise ValueError(f"--range {spec!r}: write A:B (seconds or anchors, e.g. 0:5 or R1:R2+1.0)")
-    found, errors = [], []
-    for a, b in splits:
-        try:
-            found.append((range_bound(ed, a), range_bound(ed, b)))
-        except (KeyError, ValueError, IndexError) as e:
-            errors.append(f"{a!r} : {b!r} -> {e}")
-    if not found:
-        raise ValueError(f"--range {spec!r}: no reading gives two valid bounds ({'; '.join(errors)})")
-    if len(set(found)) > 1:
-        raise ValueError(f"--range {spec!r} is ambiguous; separate the bounds with '..' (e.g. R1:recado..R2)")
-    a, b = found[0]
-    if b <= a:
-        raise ValueError(f"--range {spec!r}: the end ({b:.3f} s) must be after the start ({a:.3f} s)")
-    return a, b
-
-
-def range_frames(ed: adlib.Edit, a: float, b: float) -> tuple[int, int]:
-    """[f0, f1) output frames of the range, rounded to the nearest frame and clipped to the video."""
-    f0 = max(0, int(round(a * ed.fps)))
-    f1 = min(ed.total_frames, int(round(b * ed.fps)))
-    if f0 >= ed.total_frames:
-        raise ValueError(f"--range starts at {a:.3f} s, after the end of the video ({ed.total:.3f} s)")
-    if f1 <= f0:
-        raise ValueError(f"--range {a:.3f}-{b:.3f} s is shorter than one frame")
-    if b * ed.fps > ed.total_frames + 0.5:
-        adlib.log(f"! --range: end {b:.3f} s clipped to the video end {ed.total:.3f} s")
-    return f0, f1
-
-
-def range_base(ed: adlib.Edit, work: Path, cache: Path | None, f0: int, f1: int, folder: Path) -> Path:
-    """Base plate of frames [f0, f1): only the plates of the takes the range touches are built (from
-    the plate cache when present), trimmed and concatenated like stage_base does."""
-    touched = [(seg, start, n) for seg, start, n in cached_blocks.base_segments(ed) if n > 0 and start < f1 and start + n > f0]
-    plates = {seg: folder / f"v_{ed.takes[seg].id}.mp4" for seg, _, _ in touched if isinstance(seg, int)}
-    with media_cache.reuse_scope(work, "rangePlates", adlib.log):
-        take_plates.build_plates(ed, work, cache, plates)
-    inputs, filt = [], []
-    for j, (seg, start, n) in enumerate(touched):
-        lo, hi = max(f0, start) - start, min(f1, start + n) - start
-        if isinstance(seg, int):
-            inputs += ["-i", str(plates[seg])]
-            filt.append(f"[{j}]{plate_filters.plate_join(ed)},trim=start_frame={lo}:end_frame={hi},setpts=PTS-STARTPTS[s{j}]")
-        else:
-            inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={(hi - lo) / ed.fps + 1}"]
-            filt.append(f"[{j}]format=yuv420p,setsar=1,trim=end_frame={hi - lo}[s{j}]")
-    filt.append("".join(f"[s{j}]" for j in range(len(touched))) + f"concat=n={len(touched)}:v=1:a=0,fps={ed.fps}[v]")
-    out = folder / "base.mp4"
-    adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "[v]",
-               "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(out)])
-    n = ad_files.count_frames(out)
-    if n != f1 - f0:
-        raise RuntimeError(f"range base has {n} frames, expected {f1 - f0}")
-    return out
-
-
-def range_ui_frames(ed: adlib.Edit, work: Path, workers: int, f0: int, f1: int, folder: Path) -> Path:
-    """UI frames o_<f0>..o_<f1-1>.png (absolute numbers) in folder/ov: hard links to the full render
-    when its receipt still matches the overlay, else rendered by frames.js for the range only."""
-    ov = folder / "ov"
-    ov.mkdir(parents=True, exist_ok=True)
-    names = [f"o_{i:04d}.png" for i in range(f0, f1)]
-    full = work / "ov"
-    if len(list(full.glob("o_*.png"))) == ed.total_frames and ui_frames.frames_receipt(ed, work).matches():
-        for name in names:
-            ad_files.link_or_copy(full / name, ov / name)
-        adlib.log(f"range: {len(names)} quadros de interface reaproveitados do render completo")
-        return ov
-    renderer = adlib.MODULE_DIR / "renderer"
-    if not adlib.renderer_ready(renderer):
-        raise RuntimeError(adlib.renderer_missing(renderer))
-    adlib.log(f"range: renderizando {len(names)} quadros de interface")
-    subprocess.run(["node", str(renderer / "frames.js"), str(work / "overlay" / "overlay.html"), str(ov),
-                    "--fps", str(ed.fps), "--from", str(f0), "--to", str(f1 - 1),
-                    "--workers", str(max(1, min(workers, len(names)))), *adlib.browser_args(ed)], check=True)
-    missing = [name for name in names if not (ov / name).is_file()]
-    if missing:
-        raise RuntimeError(f"range: frames.js did not write {len(missing)} frames ({missing[0]}...)")
-    return ov
-
-
-def render_range(ed: adlib.Edit, work: Path, cache: Path | None, spec: str, workers: int) -> Path:
-    """<work>/preview/range-<a>-<b>.mp4 for --range `spec` (see the section comment above)."""
-    t = ad_timing.load_timing(ed, work)                 # words for anchors, glitch windows for the compose
-    a, b = parse_range(ed, spec)
-    f0, f1 = range_frames(ed, a, b)
-    mix = work / "mix.wav"
-    if not mix.is_file():
-        raise FileNotFoundError(f"{mix} not found: run the audio stage before --range")
-    name = f"range-{f0 / ed.fps:.2f}-{f1 / ed.fps:.2f}"
-    preview = work / PREVIEW_DIR
-    folder = preview / f".{name}.tmp"
-    if folder.exists():
-        shutil.rmtree(folder)                 # a previous interrupted preview of the same range
-    folder.mkdir(parents=True)
-    out = preview / f"{name}.mp4"
-    tmp_out = ad_files.temp_sibling(out)
-    try:
-        adlib.log(f"range: quadros {f0}-{f1 - 1} ({f0 / ed.fps:.3f}-{f1 / ed.fps:.3f} s) de {ed.total_frames}")
-        base = range_base(ed, work, cache, f0, f1, folder)
-        ov = ui_frames.normalize_overlay_frames(range_ui_frames(ed, work, workers, f0, f1, folder), folder / "ov_rgba")
-        t0 = f0 / ed.fps
-        glitch = [[round(x - t0, 4), round(y - t0, 4)] for x, y in t["glitch"] if y > t0 and x < f1 / ed.fps]
-        video = final_video.encode_video(base, ov, ed.fps, glitch, folder / "video.mp4", start_number=f0, color=adlib.overlay_color(ed))
-        wav = folder / "mix.wav"
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(mix), "-af",
-                   f"atrim=start={t0:.6f}:end={f1 / ed.fps:.6f},asetpts=PTS-STARTPTS", "-c:a", "pcm_s16le", str(wav)])
-        ad_delivery.mux_delivery(video, wav, tmp_out)
-        n = ad_files.count_frames(tmp_out)
-        if n != f1 - f0:
-            raise RuntimeError(f"{out.name}: {n} frames, expected {f1 - f0}")
-        os.replace(tmp_out, out)              # a preview of the same range is replaced on purpose
-    finally:
-        tmp_out.unlink(missing_ok=True)
-        shutil.rmtree(folder, ignore_errors=True)
-    adlib.log(f"wrote {out}")
-    return out
 
 
 def main():
@@ -404,7 +239,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                 adlib.log(f"--- range {preview_range}{label}")
                 turns.begin(f"range {preview_range}{label}", render=True)
                 started = time.perf_counter()
-                render_range(ed, work, cache, preview_range, args.workers)
+                range_preview.render_range(ed, work, cache, preview_range, args.workers)
                 turns.end()
                 adlib.log(f"range{label}: {time.perf_counter() - started:.2f} s")
             continue

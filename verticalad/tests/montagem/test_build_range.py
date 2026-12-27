@@ -14,6 +14,7 @@ import ad_files
 import adlib
 import build
 import cached_blocks
+import range_preview
 import sfx
 from test_build_compose import write_png
 
@@ -55,11 +56,11 @@ def load(tmp_path, words=True):
 
 def test_range_accepts_seconds_and_anchors(tmp_path):
     ed = load(tmp_path)
-    assert build.parse_range(ed, "0:0.5") == (0.0, 0.5)
-    assert build.parse_range(ed, "R1:R2+0.1") == pytest.approx((0.2, 0.8))
-    assert build.parse_range(ed, "R1:tudo:end") == pytest.approx((0.45, 1.1))     # 'R1:tudo' is one anchor
-    assert build.parse_range(ed, "R1:tudo..total") == pytest.approx((0.45, 1.3))
-    assert build.parse_range(ed, "0.1..R2") == pytest.approx((0.1, 0.7))
+    assert range_preview.parse_range(ed, "0:0.5") == (0.0, 0.5)
+    assert range_preview.parse_range(ed, "R1:R2+0.1") == pytest.approx((0.2, 0.8))
+    assert range_preview.parse_range(ed, "R1:tudo:end") == pytest.approx((0.45, 1.1))     # 'R1:tudo' is one anchor
+    assert range_preview.parse_range(ed, "R1:tudo..total") == pytest.approx((0.45, 1.3))
+    assert range_preview.parse_range(ed, "0.1..R2") == pytest.approx((0.1, 0.7))
 
 
 @pytest.mark.parametrize("spec,msg", [
@@ -71,18 +72,18 @@ def test_range_accepts_seconds_and_anchors(tmp_path):
 ])
 def test_invalid_ranges_are_errors(tmp_path, spec, msg):
     with pytest.raises(ValueError, match=msg):
-        build.parse_range(load(tmp_path), spec)
+        range_preview.parse_range(load(tmp_path), spec)
 
 
 def test_range_frames_round_and_clip(tmp_path):
     ed = load(tmp_path)                      # 39 frames: intro 6, R1 15, R2 12, end 6
     assert ed.total_frames == 39
-    assert build.range_frames(ed, 0.0, 0.5) == (0, 15)
-    assert build.range_frames(ed, 0.51, 9.0) == (15, 39)
+    assert range_preview.range_frames(ed, 0.0, 0.5) == (0, 15)
+    assert range_preview.range_frames(ed, 0.51, 9.0) == (15, 39)
     with pytest.raises(ValueError, match="after the end"):
-        build.range_frames(ed, 2.0, 3.0)
+        range_preview.range_frames(ed, 2.0, 3.0)
     with pytest.raises(ValueError, match="shorter than one frame"):
-        build.range_frames(ed, 0.5, 0.51)
+        range_preview.range_frames(ed, 0.5, 0.51)
 
 
 def test_base_segments_follow_stage_base(tmp_path):

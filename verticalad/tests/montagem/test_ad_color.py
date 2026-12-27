@@ -11,7 +11,6 @@ import pytest
 import adcolor
 import adlib
 import base_stage
-import build
 import cached_blocks
 import color_preview
 import cover_frames
@@ -20,6 +19,7 @@ import matte
 import paperedit
 import plate_commands as plates
 import plate_filters
+import range_preview
 import scene_light
 import scene_mask
 import scene_move
@@ -645,7 +645,7 @@ def test_the_base_keeps_the_colour_of_the_plate(tmp_path, monkeypatch, fake_prog
     record(plate, patches(), SDR_TAGS, "yuv420p", "bt709", ed.takes[0].frames)
     monkeypatch.setattr(take_plates, "build_plates", lambda _ed, _work, _cache, outs: [shutil.copy(plate, out) for out in outs.values()])
     if way == "range":
-        base = build.range_base(ed, tmp_path, None, 0, 1, tmp_path)
+        base = range_preview.range_base(ed, tmp_path, None, 0, 1, tmp_path)
     else:
         base_stage.stage_base(ed, tmp_path, None, blocks=way == "blocks")
         base = tmp_path / "base.mp4"
