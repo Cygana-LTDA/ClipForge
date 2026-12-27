@@ -44,6 +44,25 @@ internal static partial class SequenceRecord
 
     internal static string Folder => RepositoryRoot.PathOf("backend", "tests", "ClipForge.Api.Tests", "Fixtures", "sequence-record");
 
+    private static readonly string? Recording = Environment.GetEnvironmentVariable(RecordVariable);
+
+    internal static string Recorded(string name)
+    {
+        var path = Path.Combine(Folder, name);
+        return File.Exists(path) ? File.ReadAllText(path) : throw new FileNotFoundException(
+            $"Falta o registro {name}. Grave numa pasta vazia com {RecordVariable} e copie só o arquivo do caso novo.");
+    }
+
+    internal static void Keep(string name, string text)
+    {
+        if (string.IsNullOrEmpty(Recording)) return;
+        Directory.CreateDirectory(Recording);
+        File.WriteAllText(Path.Combine(Recording, name), text);
+    }
+
+    internal static void FailAfterRecording() =>
+        Assert.True(string.IsNullOrEmpty(Recording), $"Gravado em {Recording}. Isto não é uma verificação: rode de novo sem {RecordVariable}.");
+
     internal static async Task<string> CaptureAsync(RecordCase item, string folder)
     {
         await using var broll = new SequenceBrollInputs();

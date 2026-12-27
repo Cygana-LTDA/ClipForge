@@ -34,7 +34,7 @@ public sealed class TranscriptChunkerTests
             WriteIndented = true
         }).ReplaceLineEndings("\n") + "\n";
         var expected = (await File.ReadAllTextAsync(
-            TranscriptSnapshotReaderTests.Fixture("chunking-overlap.golden.json"))).ReplaceLineEndings("\n");
+            TranscriptSnapshotParserTests.Fixture("chunking-overlap.golden.json"))).ReplaceLineEndings("\n");
 
         Assert.Equal(expected, actual);
     }
@@ -88,8 +88,8 @@ public sealed class TranscriptChunkerTests
     public async Task Incompatible_legacy_transcript_cannot_be_chunked()
     {
         var source = new TranscriptRevisionSource(
-            1, TranscriptSnapshotReaderTests.Fixture("transcript-legacy.json"), 19, 0, false);
-        var snapshot = await new TranscriptSnapshotReader().ReadAsync(source);
+            1, TranscriptSnapshotParserTests.Fixture("transcript-legacy.json"), 19, 0, false);
+        var snapshot = TranscriptSnapshotParserTests.Read(source);
 
         Assert.Throws<TranscriptIncompatibleException>(() => new TranscriptChunker().Chunk(snapshot));
     }
@@ -127,8 +127,8 @@ public sealed class TranscriptChunkerTests
 
     private static async Task<TranscriptSnapshot> ReadCurrent()
     {
-        var path = TranscriptSnapshotReaderTests.Fixture("transcript-current.json");
-        return await new TranscriptSnapshotReader().ReadAsync(await TranscriptSnapshotReaderTests.CurrentSource(path));
+        var path = TranscriptSnapshotParserTests.Fixture("transcript-current.json");
+        return TranscriptSnapshotParserTests.Read(await TranscriptSnapshotParserTests.CurrentSource(path));
     }
 
     private sealed record GoldenChunk(

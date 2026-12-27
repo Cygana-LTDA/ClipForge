@@ -437,9 +437,9 @@ public sealed class CandidateParserValidatorTests
 
     private static async Task<(TranscriptSnapshot Snapshot, TranscriptChunk Chunk)> Context()
     {
-        var path = TranscriptSnapshotReaderTests.Fixture("transcript-current.json");
-        var snapshot = await new TranscriptSnapshotReader().ReadAsync(
-            await TranscriptSnapshotReaderTests.CurrentSource(path));
+        var path = TranscriptSnapshotParserTests.Fixture("transcript-current.json");
+        var snapshot = TranscriptSnapshotParserTests.Read(
+            await TranscriptSnapshotParserTests.CurrentSource(path));
         var chunk = new TranscriptChunker().Chunk(snapshot, new(10, 4, 100, 2, 0.6))[1];
         return (snapshot, chunk);
     }

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ClipForge.Api.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -116,6 +117,31 @@ public sealed class YtDlpHealthTests : IDisposable
 
         File.WriteAllText(_store.FilePath, "{ damaged");
         Assert.Null((await Diagnosis()).Health);
+    }
+
+    /// <summary>The same examples as <c>scripts/tests/test_ffmpeg_version.py</c>: the setup and the application say the same.</summary>
+    [Fact]
+    public async Task Another_FFmpeg_is_a_warning_with_both_versions_and_never_a_missing_program()
+    {
+        var examples = JsonNode.Parse(File.ReadAllText(RepositoryRoot.PathOf("scripts", "tests", "ffmpeg-versions.json")))!;
+        _settings["Ffmpeg:TestedVersion"] = (string)examples["tested"]!;
+        foreach (var example in examples["cases"]!.AsArray())
+        {
+            _runner.Version = (string)example!["line"]!;
+            var found = await Youtube().CheckDependenciesAsync(default);
+            foreach (var program in new[] { "FFmpeg", "ffprobe" })
+            {
+                var status = found.Single(item => item.Name == program);
+                Assert.Equal((true, _runner.Version, ((string?)example["says"])?.Replace("PROGRAMA", program)), (status.Installed, status.Version, status.Note));
+            }
+        }
+    }
+
+    [Fact]
+    public void The_tested_FFmpeg_is_written_in_the_settings_of_the_application()
+    {
+        var settings = new ConfigurationBuilder().AddJsonFile(RepositoryRoot.PathOf("backend", "src", "ClipForge.Api", "appsettings.json")).Build();
+        Assert.Matches(@"^\d+(\.\d+)+$", settings["Ffmpeg:TestedVersion"]);
     }
 
     private int _files;

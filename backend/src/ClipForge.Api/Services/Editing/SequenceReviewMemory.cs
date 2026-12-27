@@ -43,7 +43,7 @@ internal static class SequenceReviewMemory
     /// <summary>Null when the mode does not draw this way or the size of the original is not known: the row of the kind stands.</summary>
     internal static double? MiB(SequenceDocument document, SequenceReviewSpec spec, int width, int height, string codec)
     {
-        if (width <= 0 || height <= 0 || spec.Mode is not ("frame" or "board" or "comparison" or "segment" or "export" or "qc" or SequenceColorPreview.SourceMode or SequenceMaskReview.PersonMode)) return null;
+        if (width <= 0 || height <= 0 || SequenceReviewUses.Find(spec.Mode) is not { Weighed: true }) return null;
         if (spec.Mode == SequenceMaskReview.PersonMode) return PersonMiB;
         var megapixels = width * (double)height / 1e6 * (codec == "h264" ? 1 : DeepPicture);
         // The light video of the colour preview reads one segment and draws nothing of the composition.

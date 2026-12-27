@@ -1,0 +1,29 @@
+{
+  "tested": "9.0",
+  "cases": [
+    {
+      "line": "ffmpeg version 9.0-full_build-www.gyan.dev Copyright (c) 2000-2026",
+      "says": null
+    },
+    {
+      "line": "ffmpeg version 9.0 Copyright (c) 2000-2026",
+      "says": null
+    },
+    {
+      "line": "ffmpeg version 9.1.2-essentials_build Copyright (c) 2000-2027",
+      "says": "Este computador tem o PROGRAMA 9.1.2, e o ClipForge foi testado com o 9.0. Pode funcionar normalmente. Se um vídeo der erro ou sair diferente, comece por aqui."
+    },
+    {
+      "line": "ffmpeg version 9.0.1 Copyright (c) 2000-2026",
+      "says": "Este computador tem o PROGRAMA 9.0.1, e o ClipForge foi testado com o 9.0. Pode funcionar normalmente. Se um vídeo der erro ou sair diferente, comece por aqui."
+    },
+    {
+      "line": "ffmpeg version N-118000-gabc123 Copyright (c) 2000-2026",
+      "says": "Este computador tem o PROGRAMA N-118000-gabc123, e o ClipForge foi testado com o 9.0. Pode funcionar normalmente. Se um vídeo der erro ou sair diferente, comece por aqui."
+    },
+    {
+      "line": "something else",
+      "says": "Não consegui ler a versão do PROGRAMA. O ClipForge foi testado com o 9.0."
+    }
+  ]
+}

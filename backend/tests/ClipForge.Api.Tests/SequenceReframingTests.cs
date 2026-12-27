@@ -75,7 +75,8 @@ public sealed partial class SequenceReviewTests
     [Fact]
     public async Task ReframingExposesCutEvidenceAndPreservesManualFraming()
     {
-        var (project, _, factory, paths, sequences) = await SetupAsync(variable: false);
+        var (project, _, factory, paths, sequences) = await SetupAsync(variable: false,
+            video: $"color=c=blue:s={CoveringSize}:r=30:d=1.2,drawbox=c=red:t=fill:enable='gte(n,12)'");
         var segment = Guid.NewGuid();
         var basis = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Original", [new(segment, null)]), default);
         var item = basis.Document.Tracks.Single(track => track.Kind == "video").Items[0];
@@ -130,9 +131,10 @@ public sealed partial class SequenceReviewTests
     public async Task ReframingPreservesHistoricalFadesOutsideTheAnalyzedItem()
     {
         var (project, _, factory, paths, sequences) = await SetupAsync(variable: false,
-            video: "color=c=blue:s=192x108:r=30:d=1.2");
-        var first = await SeedEdit(1, 0, .6, new(CropWidth: .60), new());
-        var second = await SeedEdit(2, .6, 1.2, new(), new(FadeInSeconds: .2));
+            // The 60% that the first cut keeps is exactly 9:16, for a whole second: the background nobody sees is spared (CoveringSize).
+            video: "color=c=blue:s=150x160:r=30:d=1.6", audio: "anullsrc=r=48000:cl=mono:d=1.6", duration: 1.6);
+        var first = await SeedEdit(1, 0, 1, new(CropWidth: .60), new());
+        var second = await SeedEdit(2, 1, 1.6, new(), new(FadeInSeconds: .2));
         var basis = await sequences.SaveAsync(project,
             new(Guid.NewGuid(), null, "Dois cortes", [new(Guid.NewGuid(), first), new(Guid.NewGuid(), second)]), default);
         var item = basis.Document.Tracks.Single(track => track.Kind == "video").Items[0];

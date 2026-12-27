@@ -81,7 +81,7 @@ public sealed class WordTimingAndBoundaryTests
 
     private static async Task<TranscriptSnapshot> ReadCurrent()
     {
-        var path = TranscriptSnapshotReaderTests.Fixture("transcript-current.json");
-        return await new TranscriptSnapshotReader().ReadAsync(await TranscriptSnapshotReaderTests.CurrentSource(path));
+        var path = TranscriptSnapshotParserTests.Fixture("transcript-current.json");
+        return TranscriptSnapshotParserTests.Read(await TranscriptSnapshotParserTests.CurrentSource(path));
     }
 }

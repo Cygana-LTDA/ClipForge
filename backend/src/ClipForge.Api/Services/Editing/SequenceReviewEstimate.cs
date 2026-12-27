@@ -51,7 +51,7 @@ internal static class SequenceReviewEstimate
         if (spec.Frames.Count > 0) return StartS + spec.Frames.Count * ImageS;
         var frames = Math.Max(0, spec.EndFrame - spec.StartFrame);
         if (spec.Mode == SequenceMaskReview.PersonMode) return StartS + frames * person;
-        if (SoundOnly(spec.Mode)) return StartS + frames * SoundFrameS;
+        if (SequenceReviewUses.Find(spec.Mode) is { SoundOnly: true }) return StartS + frames * SoundFrameS;
         // The light video of the colour preview has no colour: the browser puts it.
         if (document is null || spec.Mode == SequenceColorPreview.SourceMode || !SequenceGrades.Acts(document)) return StartS + frames * PictureFrameS;
         var starts = document.Segments.ToDictionary(segment => segment.Id);
@@ -98,9 +98,6 @@ internal static class SequenceReviewEstimate
         try { return row is null ? null : SequenceService.ToRevision(row).Document; }
         catch (Exception error) when (error is JsonException or InvalidDataException) { return null; }
     }
-
-    private static bool SoundOnly(string mode) => mode is "audio" or SequenceReviewRequest.AudioRecoveryMode or
-        SequenceReviewRequest.AudioLevelMode or SequenceReviewRequest.PauseMode or SequenceReviewRequest.VoiceComparisonMode;
 }
 
 public sealed partial class SequenceReviewService
