@@ -1,6 +1,6 @@
 import type { AnimationManifest, CatalogEntry, DurationRule, EnumPropSchema, ItemSchema, PropSchema } from '@clipforge/animation'
-import { frameFormat } from '../frameFormats.ts'
-import type { FrameFormat } from '../frameFormats.ts'
+import { frameFormat } from '../shared/frameFormats.ts'
+import type { FrameFormat } from '../shared/frameFormats.ts'
 import { manifestForFormat, takesFormat } from './documentFormat.ts'
 
 /**

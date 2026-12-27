@@ -1,4 +1,4 @@
-/** Objects of the repair bench as solids (docs/identidade-animacao-lotus.md, "Ambientes"): sizes in px of the table. */
+/** Objects of the repair bench as solids (docs/planos/identidade-animacao-lotus.md, "Ambientes"): sizes in px of the table. */
 import type { Pt } from '../../diagram/path.ts';
 import type { Camera } from '../perspective/camera.ts';
 import { dashed } from '../perspective/dashes.ts';

@@ -1,6 +1,6 @@
 /**
  * Tokens the four arms of the Lotus Squad share by their manuals: one palette, one typeface,
- * one ground (docs/identidade-animacao-lotus.md, "Cor" and "Tipografia"). What differs
+ * one ground (docs/planos/identidade-animacao-lotus.md, "Cor" and "Tipografia"). What differs
  * between the arms is declared in each `<brand>.ts` (`motion`, `gesture` and `look`). IRISAC is NOT
  * in this family: it has its own palette and typeface.
  *

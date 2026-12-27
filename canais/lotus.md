@@ -46,7 +46,7 @@ Próximo, seguro e humano. Humor de situação, com carinho por quem tem o probl
 |---|---|
 | Anúncio e vídeo com pessoa gravada | [`style.md`](../skills/clipforge-vertical-ad/references/style.md) da Skill `clipforge-vertical-ad` |
 | Carrossel em vídeo | [`padrao-lotus.md`](../skills/clipforge-motion-composer/references/padrao-lotus.md) da Skill `clipforge-motion-composer` |
-| Animação narrada | O guia do kit (`GET /api/animation/brands/<marca>/guide`), `docs/identidade-animacao-lotus.md` e a estrutura abaixo |
+| Animação narrada | O guia do kit (`GET /api/animation/brands/<marca>/guide`), `docs/planos/identidade-animacao-lotus.md` e a estrutura abaixo |
 | História com personagens | Abaixo |
 
 ### Animação narrada
@@ -71,7 +71,7 @@ depois do começo.
 - **Medidas usadas:** 10 a 14 falas curtas (até 12 palavras), 2 a 3 vozes, 20 a 30 planos, 3 a 5 lugares com três profundidades, nada parado acima de 2,5 s,
   corte seco e texto na tela de até cinco palavras.
 - **Recusado:** personagem que mistura foto e desenho, retrato pontilhado, estilos misturados, boneco parado de frente, objeto fora de perspectiva.
-- Logotipo oficial em pixels, sem mudar proporção. A Lotus Squad usa a flor e o nome; a AtomX, o símbolo e «ATOM». Cores e gestos: `docs/identidade-animacao-lotus.md`.
+- Logotipo oficial em pixels, sem mudar proporção. A Lotus Squad usa a flor e o nome; a AtomX, o símbolo e «ATOM». Cores e gestos: `docs/planos/identidade-animacao-lotus.md`.
 
 ## Elenco e lugares fixos
 

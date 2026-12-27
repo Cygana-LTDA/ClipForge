@@ -1,4 +1,4 @@
-import { request, RequestError, requestResponse } from '../projectMedia'
+import { request, RequestError, requestResponse } from '../shared/projectMedia'
 import type { ColorLayer, Grade } from './sequenceColor'
 import type { ColorProposal, Task } from './sequenceColorAuto'
 import { reasonIn } from './sequenceColorWords'

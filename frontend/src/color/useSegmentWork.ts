@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { request } from '../projectMedia'
-import type { Project } from '../projectMedia'
+import { request } from '../shared/projectMedia'
+import type { Project } from '../shared/projectMedia'
 import { reasonOf } from './sequenceColorApi'
 import { personTime } from './sequenceColorMask'
 import { GAVE_UP, runColorJob } from './colorJob'
-import { reviewStatusText } from '../sequenceReviewApi'
+import { reviewStatusText } from '../sequence/base/sequenceReviewApi'
 
 export type WorkMode = 'mask-follow' | 'person-mask'
 export type WorkSpan = { trackId: string; itemId: string; startFrame: number; endFrame: number; reframeRegion?: { x: number; y: number; width: number; height: number } }

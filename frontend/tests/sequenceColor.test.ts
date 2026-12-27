@@ -7,8 +7,8 @@ import type { ColorCapabilities, ColorCurveSpec, ColorLayerType, ColorPoint, Gra
 import { addPoint, colorCurve, dropPoint, movePoint } from '../src/color/sequenceColorCurve.ts'
 import { draftFirst, latestOnly, readTables, tableKeeper } from '../src/color/sequenceColorLive.ts'
 import { clippedShares, LEVELS, vectorPlace, vectorscope, waveform } from '../src/color/sequenceColorScopes.ts'
-import { readFinishing } from '../src/sequenceFinishForm.ts'
-import type { SequenceDocument, VideoFinish } from '../src/sequenceAssembly.ts'
+import { readFinishing } from '../src/sequence/base/sequenceFinishForm.ts'
+import type { SequenceDocument, VideoFinish } from '../src/sequence/base/sequenceAssembly.ts'
 
 const spec = (min: number, max: number, standard = 0) => ({ default: standard, min, max, unit: '' })
 const type = (part: Partial<ColorLayerType> = {}): ColorLayerType => ({ values: {}, curves: {}, options: {}, grids: {}, first: false, takesStrength: true, ...part })

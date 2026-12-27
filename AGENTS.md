@@ -24,8 +24,7 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
 - `canais`: the style step every creative Skill runs first, and the channel files (`canais/README.md`).
 - `radar`: Content Radar instructions and package model.
 - `scheduler`: the machine's job queue, shared by all. `scripts`: setup, startup, `run_tests.py` (its parts in `testrunner/`), `check_skills.py`.
-- `docs/index.html#<anchor>`: architecture, contracts and API; `docs/pendencias.md`: open items
-  (`docs/fora-dos-planos.md`: those outside every plan).
+- `docs/index.html#<anchor>`: architecture, contracts and API; `docs/pendencias.md`: open items (plans: `docs/planos/`).
 - `voices/`: the user's voice references (gitignored except its README).
 
 ## Reading the architecture reference by anchor
@@ -150,6 +149,7 @@ Pick the Skill for the task, read its `SKILL.md`, then only the references it po
 | Video carousel (`/motion`) | `clipforge-motion-composer` |
 | Narration jobs | `clipforge-narration-producer` |
 | Editing a sequence in Edição | `clipforge-editorial-editing` |
+| Colour only: correction, look, or changing its code | `clipforge-color` |
 | Clip pipeline end to end | `clipforge-end-to-end` |
 | Clip steps: select, import, compose or render | `clipforge-editorial-selection`, `clipforge-candidate-importer`, `clipforge-clip-producer` |
 | Trend research (Radar) | `clipforge-content-radar` |

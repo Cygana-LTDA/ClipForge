@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
-import SequenceCurveField from '../SequenceCurveField'
-import type { FinishCapabilities, FinishKey, FinishParameter } from '../sequenceAssembly'
+import SequenceCurveField from '../sequence/base/SequenceCurveField'
+import type { FinishCapabilities, FinishKey, FinishParameter } from '../sequence/base/sequenceAssembly'
 import { controlName, isMoving, resetValue, setKeys, setValue, stepOf, STRENGTH, tidy, toggleMoving, unitName, valueAt, written } from './sequenceColor'
 import type { ColorLayer } from './sequenceColor'
 

@@ -1,4 +1,4 @@
-/** Objects of the server room as bodies (docs/identidade-animacao-lotus.md, "Ambientes"): sizes in px of the wall. */
+/** Objects of the server room as bodies (docs/planos/identidade-animacao-lotus.md, "Ambientes"): sizes in px of the wall. */
 import type { Pt } from '../../diagram/path.ts';
 import { box, cutRect, disk, facing, join, lying, moved, prism, swung, type Body, type Light, type Material, type Plane, shadowMarks } from '../perspective/body.ts';
 import { strip, type CableLook } from '../perspective/cable.ts';

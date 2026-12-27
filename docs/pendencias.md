@@ -11,7 +11,7 @@ itens pelo número.
 Material enviado e ainda sem resposta aparece como «à espera da resposta»: não conta como aprovado.
 As imagens e os vídeos citados ficam em `artifacts/`, fora do Git.
 
-Decisão sobre peça já feita e trabalho em outro lugar ficam em `docs/fora-dos-planos.md`.
+Decisão sobre peça já feita e trabalho em outro lugar ficam em `docs/planos/fora-dos-planos.md`.
 
 Escolha criativa ou de marca (estilo, cor, texto, padrão dos vídeos novos) não é pendência daqui: o ClipForge é a ferramenta, e
 quem decide é o pedido ou o repositório da marca (usuário, 24/12/2026). Aqui só entra o que falta para o sistema permitir a escolha.
@@ -20,7 +20,7 @@ Quem lê com o Markdown formatado vê a numeração seguida, sem os saltos. Ao r
 
 ## Cenário 3D
 
-O que falta: `docs/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3d`.
+O que falta: `docs/planos/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3d`.
 
 ### Sem depender do usuário
 
@@ -46,8 +46,8 @@ mudou. Vídeo pronto não muda.
 
 ## Voz clonada
 
-O que falta, causas medidas e correções A1 a A7: `docs/melhorias-voz-clonada.md`. O que gravar:
-`docs/roteiro-gravacao-voz.md` (o usuário disse que esse roteiro está errado: não usar até ele corrigir). As ferramentas:
+O que falta, causas medidas e correções A1 a A7: `docs/planos/melhorias-voz-clonada.md`. O que gravar:
+`docs/planos/roteiro-gravacao-voz.md` (o usuário disse que esse roteiro está errado: não usar até ele corrigir). As ferramentas:
 `skills/clipforge-narration-producer/references/voice-base.md`.
 
 **Decisão do usuário (19/12):** gravar uma base de referência boa antes de otimizar mais o código da
@@ -78,7 +78,7 @@ A pronúncia dos estrangeirismos não é bloqueio: decisão de 21/12, corrigir p
 
 ## Produção
 
-O que falta: `docs/melhorias-producao.md`.
+O que falta: `docs/planos/melhorias-producao.md`.
 
 ### Produção narrativa
 
@@ -108,8 +108,8 @@ intervalo e arrastar a janela no celular. (PRO S37)
 
 ## Motor de animação
 
-O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
-`docs/identidade-animacao-lotus.md`.
+O que falta: `docs/planos/melhorias-motor-animacao.md`. Valores por marca:
+`docs/planos/identidade-animacao-lotus.md`.
 
 ### Peças e padrões
 
@@ -151,9 +151,8 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 ## Correção de cor
 
-O que falta no plano, com o caminho técnico: `docs/melhorias-cor.md`. Onde fica cada função na tela: `docs/index.html#cor-funcoes`. As
-imagens citadas estão em `artifacts/cor-2026-12/entregas/`. As perguntas para você estão juntas, em «Decisões do usuário», logo abaixo da
-lista de trabalho.
+O que falta no plano, com o caminho técnico: `docs/planos/melhorias-cor.md`. Onde fica cada função na tela: `docs/index.html#cor-funcoes`. As
+imagens citadas estão em `artifacts/cor-2026-12/entregas/`. O visual da cor foi aprovado em 27/12/2026.
 
 «Nível» é um passo de cor numa escala de 255, do preto ao branco. Até 2, quase ninguém vê a diferença.
 
@@ -223,39 +222,6 @@ lista de trabalho.
 
     (COR, «A conferir»)
 
-### Decisões do usuário
-
-205. **As entregas de cor estão aprovadas?** Nada foi aprovado ainda. Em `artifacts/cor-2026-12/entregas/`, comece por `estilos/`, `prova-real/`
-    (câmeras de verdade), `duas-gravacoes/`, `mascaras/`, `halo-grao/` e `anuncio/`. As telas estão em `tela/`.
-    - Opções: aprovar tudo, aprovar por pasta ou dizer o que mudar.
-    - Recomendação: responder por pasta. Em `prova-real/01`, veja a pele clara: ela sai com 20% a 35% mais cor que na conversão da
-      fabricante, a ARRI.
-206. **Corrigir a mudança de cor na abertura também nos anúncios de visual antigo?** Quando a tomada se junta à abertura preta, a cor muda em média
-    1,6 nível, e até 22 numa cor viva. Com a cor nova isso já não acontece.
-    - Opções: corrigir em todos ou deixar o visual antigo como está.
-    - Recomendação: deixar como está. Um anúncio já aprovado sairia um pouco diferente se fosse refeito. Os vídeos prontos não mudam em nenhum dos
-      casos. (COR S14)
-207. **Guardar ou apagar as gravações baixadas para os testes?** São 773 MB numa pasta temporária, que o Windows pode limpar, e cinco arquivos na sua
-    pasta Downloads, 609 MB: quatro imagens da ARRI e um vídeo da Sony. As licenças não deixam publicar.
-    - Opções: guardar tudo numa pasta fixa fora do projeto, guardar só o principal ou apagar tudo.
-    - Recomendação: guardar numa pasta fixa até a cor ser aprovada, porque servem para repetir a prova, e depois apagar.
-209. **Duas funções ficaram mais simples que nos programas grandes. Está bom assim?** «HDR Grading» ajusta uma gravação HDR, mas o vídeo sai em cor
-    comum. «Node-based Grading» é uma lista de camadas, e não um desenho de caixas ligadas.
-    - Opções: ficar assim ou pedir a versão completa de uma delas, ou das duas.
-    - Recomendação: ficar assim. A primeira pediria uma tela HDR para você aprovar; a segunda mudaria o jeito de usar, e não a cor do vídeo.
-208. **Autorizar o download do OpenColorIO?** É um programa livre de cor, de cerca de 4 MB. Serviria só para conferir as contas nos testes; os vídeos
-    não dependem dele.
-    - Opções: autorizar ou dispensar.
-    - Recomendação: dispensar por agora. As conversões já foram conferidas com gravações reais da ARRI e da Sony.
-210. **Podemos tirar da sua lista de funcionalidades as funções de cor que ficaram prontas?** Em
-    `docs/funcionalidades_edicao_casos_de_uso.md`, as seções 10 e 11 ainda trazem as 45 como faltando, seis delas com «Cobertura parcial». A
-    regra da lista manda tirar o que terminou. O arquivo é seu e não foi mexido.
-    - Opções: nós tiramos as prontas, nós só corrigimos as marcas ou você mesmo mexe.
-    - Recomendação: tirarmos as prontas depois da sua resposta ao item 205. As duas do item 209 ficam na lista se você quiser as versões completas.
-211. **Podemos apagar o arquivo vazio `nul`** da pasta principal do projeto? Foi criado em 26/12 às 11h45, e não se sabe por qual programa.
-    - Opções: apagar ou deixar.
-    - Recomendação: apagar. Ele está vazio, e o nome atrapalha alguns programas do Windows.
-
 ### Materiais que faltam para conferir
 
 Um trecho de 10 segundos basta em cada caso.
@@ -272,7 +238,7 @@ Um trecho de 10 segundos basta em cada caso.
 
 ## Skills e contexto dos agentes
 
-O que falta: `docs/melhorias-skills-contexto.md`.
+O que falta: `docs/planos/melhorias-skills-contexto.md`.
 
 ### Decisões do usuário
 
@@ -284,7 +250,7 @@ O que falta: `docs/melhorias-skills-contexto.md`.
 
 ## Organização e biblioteca
 
-O que falta: `docs/melhorias-organizacao.md`.
+O que falta: `docs/planos/melhorias-organizacao.md`.
 
 67. **Onde estão as trilhas.** A pasta `Clips/_trilhas`, com o `catalogo.json` que a API lê, não existe na máquina de mesa. Em
     qual notebook ela está? (ORG S20)
@@ -331,6 +297,11 @@ aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as 
       mudar precisa trocar a chave à mão. (`FILTERS_OF_ALWAYS` não vê o x264 nem o grafo do concat)
     - A prancha e o recorte da pessoa ainda pedem funções ao arquivo grande. (`build.X` em `sheet.py` e `layer_matte.py`; item 4)
     - O guia do pedido está no limite de tamanho: antes de acrescentar algo, é preciso tirar ou mudar de arquivo. (`edit-json.md`, 8.000 tokens)
+242. **Pastas da tela: o que sobrou.** Os arquivos já estão em pastas por assunto (`docs/index.html#tela-pastas`).
+    - Os testes da tela continuam todos numa pasta só, porque o mapa de testes cita sete deles pelo caminho. (`frontend/tests`, `scripts/suite_map.py`)
+    - Os campos de legenda da montagem ainda moram no arquivo da montagem. (`SequenceAssemblyEditor.tsx`, 476 linhas)
+    - Três imagens não são usadas por ninguém: vieram do modelo de site e podem sair. (`frontend/src/assets`)
+    - Uma parte registrada sozinha pode não compilar, e o registro aceita. (`commit_paths.py`)
 
 ## Melhorias pedidas pelos agentes
 
@@ -372,20 +343,9 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
 45. **Testes de sequência e de montagem: o que sobrou.** Falta o desfoque em tamanho menor, que muda um pouco o tom do fundo e não
     foi aprovado. Guardar o resultado do FFmpeg e
     conferir o plano do anúncio sem gerar vídeo ficaram de fora.
-117. **Conferir se a fila de testes ficou mais rápida no dia a dia.** Pedido do usuário, em 24/12/2026, para não esquecer. A partir de
-    26/12, com um ou dois dias de uso, comparar a espera e dizer a ele o resultado, bom ou ruim. As melhorias são de 24/12: a
-    segunda rodada entra quando cabe, entregas à espera rodam juntas e o `--changed` pede a memória que já usou. Em 25/12 entraram mais: suítes
-    em partes, reserva de memória que aprende com o uso e a música do pixel art mais rápida. O número de 26/12 mede tudo junto. Antes: 109 s
-    de espera média por rodada na máquina (9:35 a 15:35). Logo depois da primeira melhoria subiu para 157 s, num período curto e com os
-    ensaios do agente no meio, então não serve de conclusão. Registros: `~/.cache/clipforge/run-tests/rodadas-2.jsonl`
-    (espera total de cada rodada e, se falhou, a causa; as rodadas antigas estão em `rodadas.jsonl`, sem a causa) e
-    `%LOCALAPPDATA%\ClipForge\scheduler\history.jsonl` (só a da máquina). Se não melhorou, começar pela
-    memória: em 254 dos 408 minutos de espera daquele dia ela estava entre os motivos. A tabela da fila real de um dia inteiro fica
-    para 26/12, sempre com a mesma régua: `python scripts/queue_waits.py 2026-12-26T09:00 2026-12-26T18:00` (começo e fim). Para
-    comparar, `2026-12-24T12:38 2026-12-24T20:38`, antes da segunda leva de melhorias: 597 trabalhos, espera média de 120 s e
-    mediana de 8 s; os curtos, 86 e 5 s; os pedidos na tela, 58 e 0 s. Das 198 esperas de mais de 60 s, 40 tinham a memória entre os motivos.
-    Falta a medida de um pedido: `vertical-ad -- -m render` declara 1.200 MiB, uma parte da suíte, pela regra dos renders focados,
-    mas a memória que ele usa nunca foi registrada. Conferir na próxima vez que alguém o rodar, sem rodar só para isso.
+117. **Memória do teste de anúncio que gera vídeo.** A fila ficou mais rápida, e o usuário já sabe (27/12). Falta uma medida: `vertical-ad -- -m render`
+    declara 1.200 MiB, uma parte da suíte, pela regra dos renders focados, mas a memória que ele usa nunca foi registrada. Conferir na próxima
+    vez que alguém o rodar, sem rodar só para isso. Para comparar a espera de dois dias: `python scripts/queue_waits.py COMEÇO FIM`.
 161. **Reserva de memória que se ajusta sozinha: o que falta.** Pedido do usuário em 25/12/2026. Os scripts, as suítes de teste e a API já
     medem o que usam, reservam pelos últimos 5 picos e avisam quando passam (`docs/index.html#reserva-de-memoria`). A reserva para em uma vez e
     meia a linha da tabela. Quem usa mais termina normalmente, mas a máquina pode ficar sem memória com outro trabalho junto. Faltam:
@@ -407,14 +367,12 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
       `--take`, mesmo quando um agente só mexeu. E ele olha a pasta em que foi chamado, não a pasta em que ele está.
 201. **Testes perto do limite de tempo.** Podem reprovar na validação completa sem defeito nenhum, quando a máquina está cheia:
     - `ReframingPreservesHistorical…` e `TheOldControlsCount…`: o teste é curto, e o que pesa é a partida do .NET;
-    - `AFileAloneInItsStage…` soma 2,5 s nos oito casos, com limite de 3;
-    - o desenho de uma gravação HDR leva de 8 a 10 s, com limite de 15.
+    - `AFileAloneInItsStage…` soma de 2,2 a 2,5 s nos oito casos, com limite de 3;
+    - o desenho de uma gravação HDR leva de 8 a 10 s, com limite de 15;
+    - `the marks of a match are made with the keyboard…` (`colorPanel.test.ts`) esperou 15 s por uma imagem com a máquina cheia, em 27/12, e passou
+      sozinho em 0,3 s. Achar por que a imagem não chega, em vez de esperar mais.
 
     Fazer: diminuir a preparação de cada um, sem aumentar limite.
-236. **Posso mandar para a Lixeira as pastas de teste antigas?** São cerca de 4.600 na pasta temporária do Windows, desde 09/11, quase todas vazias.
-    Os testes já apagam as que criam. Continuam a sobrar alguns arquivos pequenos do próprio .NET.
-    - Opções: mandar para a Lixeira ou deixar.
-    - Recomendação: mandar, com os testes parados. (`clipforge-*` em `%TEMP%`)
 241. **Proteções dos testes: o que elas não pegam.** São as que evitam a fila parada de 26/12:
     - uma pasta com o rodador antigo não espera a validação completa e não grava a causa da falha. Passa quando a pasta receber a versão nova;
     - o teste lento é cobrado de quem o criou. Se outra linha de trabalho nesta máquina já tem aquele commit, só a validação completa cobra;
@@ -424,9 +382,10 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
     - os limites do sinal que diz se cabe mais um agente vieram de um dia só. A partir de 02/01/2027, com uma semana de registro, refazer a conta.
       (`scripts/agent_folder.py`)
 169. **Trabalho curto preso atrás de longo, com várias produções ao mesmo tempo.** Em 26/12: 7 s de trabalho esperaram 12 min, 1 min esperou 14 e
-    20 s esperaram 5 min 31 s. Nos trabalhos da cor, um teste de 5 s esperou até 4 min. Medir junto com o item 117. Além da espera:
+    20 s esperaram 5 min 31 s. Nos trabalhos da cor, um teste de 5 s esperou até 4 min. Além da espera:
     - a transcrição da narração ocupa a vaga da placa de vídeo, e os agentes relatam que o Whisper roda no processador;
-    - o `composer.py` só mostra «queued 0%», e `waitReason` vem vazio: falta dizer o lugar na fila ou o que ocupa a vaga;
+    - o `composer.py` só mostra «queued 0%». O motivo da espera já existe em `GET /api/jobs/{id}` e na tela, mas a rota que ele consulta
+      (`/api/animation/renders/{id}/wait`) não o preenche;
     - a estimativa do `narrate` apareceu como 40.000 s;
     - desenho em navegador, sem placa, não tem linha própria: a mais parecida reserva 86% do processador e o trabalho usou 8%. Falta também
       declarar processador e memória medidos na chamada;
@@ -476,7 +435,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 186. **Erros e avisos que não ajudam.**
     - `Close(nome=...)` é ignorado sem aviso, e a boca para de falar. O `Ator` aceita o mesmo argumento.
     - Vídeo criado num arquivo auxiliar derruba o render com «processo encerrado de repente», sem dizer que a variável `v` não foi achada.
-    - Script fora do `video.py` falha se `PIXELSTUDIO_FORMATO` não estiver definido ou se `_aplica` e `monta` não vierem antes, e o erro não diz o
+    - Script fora do `video.py` falha se `_aplica` e `monta` não vierem antes, e o erro não diz o
       que fazer.
     - A folga das falas esticou três planos sem avisar.
     - `letra_tela` com a largura da peça dá um erro interno do NumPy.
@@ -522,7 +481,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     - Rótulos do `curiosity.scene` são pequenos e de tamanho fixo.
 179. **Gráficos e DataSound.**
     - O título da métrica escolhe o corpo pelo número de letras e deixa palavra solta na segunda linha (conferido: `MetricView.tsx:68`).
-    - `data.line-chart` não esconde a moldura, e o `motion.zoom-pulse` numa série sobreposta a amplia junto.
+    - `data.line-chart` esconde a escala e o eixo, mas não as linhas da grade, e o `motion.zoom-pulse` numa série sobreposta a amplia junto.
     - `data.sprite-swarm` abre buracos quando a grade não fecha, e o tamanho do ponto depende da caixa.
     - O layout `safe` do DataSound gera dois avisos fixos por métrica, que escondem os que importam.
     - Só um `audio.sonify` por documento: comparar dois sons exige dois projetos e dois renders da mesma imagem.
@@ -530,9 +489,8 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     - O ícone `baby` sorri, e em assunto triste falta uma versão neutra. O kit `atomx` não tem cores `data.*`.
 180. **Movimento e formas.**
     - `media.ken-burns` não desliza com zoom 1, e a descrição do foco parece um deslocamento.
-    - `motion.zoom-pulse` cresce a partir do meio, sem ponto fixo.
     - `basic.block` sempre entra com animação: falta um retângulo parado. Dois retângulos encostados mostram uma emenda.
-    - `diagram.curved-arrow` sempre desacelera no fim (`diagram/draw.ts:25`), e o número tem 28 px fixos (conferido: `CurvedArrow.tsx:58`).
+    - `diagram.curved-arrow` sempre desacelera no fim (`diagram/draw.ts:25`), e o número tem tamanho fixo, 28 px na vertical e 40 na horizontal (conferido: `CurvedArrow.tsx:58`).
     - `diagram.tree` não abre cada folha numa palavra.
     - O gesto da Lotus calcula o ângulo pelo índice, e não pela posição do bloco (conferido: `radialAngle`, em `brand/gesture.ts`).
 189. **Cenas prontas.**
@@ -559,9 +517,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     pede calcular a curva à mão: a tela não faz essa conta.
 ### Material de teste e ferramentas
 
-30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
-133. **Fim de linha misturado.** Na cópia de trabalho há arquivos em CRLF e em LF, até vizinhos, e o `sed -i` troca um pelo outro.
-    Falta uma regra única em `.gitattributes`.
+30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência: falta escolher a referência em cada pedido. (VOZ S2)
 
 ### Edição
 
@@ -592,7 +548,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     - Pronto quando 0,3 s e 0,6 s saem no quadro certo, sem repetir fala, sem estalo e sem buraco de volume, em −14 LUFS e até −1,5 dBTP.
     - No fim, antes e depois para o usuário ouvir: a aprovação do som é dele. O item 106 se decide junto.
 237. **«Cortes do projeto», a parte antiga: três defeitos pequenos.** Já eram assim antes da cor:
-    - a barra pula de 5% para 95%, sem mostrar o andamento. A exportação da sequência já mostra (`MediaService`);
+    - a barra pula de 5% para 95%, sem mostrar o andamento (`JobQueue`). A exportação da sequência já mostra;
     - o cartão do corte diz «queued», em inglês, e a contagem diz «1 cortes» (`ProjectEditor`);
     - em «Novo corte», o início e o fim só aceitam décimos de segundo.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:

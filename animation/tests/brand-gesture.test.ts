@@ -1,4 +1,4 @@
-// The gesture of each brand (src/brand/gesture.ts, docs/identidade-animacao-lotus.md) and the freeze of the motion
+// The gesture of each brand (src/brand/gesture.ts, docs/planos/identidade-animacao-lotus.md) and the freeze of the motion
 // the published entries were made with.
 import { before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';

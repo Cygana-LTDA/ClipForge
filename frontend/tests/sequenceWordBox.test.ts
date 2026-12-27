@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { readHighlight } from '../src/sequenceFinishForm.ts'
-import { entranceScale, placeWords } from '../src/sequenceWordBox.ts'
-import type { WordHighlight } from '../src/sequenceWordBox.ts'
+import { readHighlight } from '../src/sequence/base/sequenceFinishForm.ts'
+import { entranceScale, placeWords } from '../src/sequence/captions/sequenceWordBox.ts'
+import type { WordHighlight } from '../src/sequence/captions/sequenceWordBox.ts'
 
 type Case = { from: number; scale: number; overshoot: number; moveFrames: number; scales: number[] }
 const cases = JSON.parse(readFileSync(new URL('../../backend/tests/ClipForge.Core.Tests/Fixtures/word-box.json', import.meta.url), 'utf8')) as Case[]

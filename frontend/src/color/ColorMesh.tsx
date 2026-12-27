@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import DragHandle from '../DragHandle'
+import DragHandle from '../shared/DragHandle'
 import { ColorNumber } from './ColorControl'
 import { meshHome, meshRows, MESH_RIM, moveMesh, setGrids, stepOf, written } from './sequenceColor'
 import type { ColorGridSpec, ColorLayer, MeshPoint } from './sequenceColor'

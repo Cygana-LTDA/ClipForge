@@ -1,4 +1,4 @@
-// The acronym that opens, the line that pops and the dust (docs/identidade-animacao-lotus.md): pure logic only.
+// The acronym that opens, the line that pops and the dust (docs/planos/identidade-animacao-lotus.md): pure logic only.
 // The pixels are in the golden suites `acronym`, `title-pop` and `particles`.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';

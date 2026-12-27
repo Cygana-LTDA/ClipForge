@@ -1,7 +1,7 @@
 # Cenas em perspectiva
 
 Uma mesa com objetos sólidos vista por uma câmera, para os ambientes das marcas
-([`docs/identidade-animacao-lotus.md`](../../../docs/identidade-animacao-lotus.md#ambientes)). O código está em
+([`docs/planos/identidade-animacao-lotus.md`](../../../docs/planos/identidade-animacao-lotus.md#ambientes)). O código está em
 `animation/src/elements/scene/`: `perspective/` é a base, `objects/` os objetos por ofício e cada cena tem a sua pasta.
 
 Conteúdo: uma seção por cena pronta, [Salas fechadas](#salas-fechadas), [Montar outra cena](#montar-outra-cena),

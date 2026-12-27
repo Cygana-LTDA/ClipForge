@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { facetChoices, facetLabel, noFilters, unsaid, visibleItems } from '../src/assetFilters.ts'
-import type { LibraryItem } from '../src/assetFilters.ts'
+import { facetChoices, facetLabel, noFilters, unsaid, visibleItems } from '../src/library/assetFilters.ts'
+import type { LibraryItem } from '../src/library/assetFilters.ts'
 
 const item = (id: string, over: Partial<LibraryItem> = {}): LibraryItem => ({
   id, module: 'm', kind: 'object', title: id, summary: '', tags: [], style: '', owner: 'livre', license: 'ClipForge', version: '', source: '',

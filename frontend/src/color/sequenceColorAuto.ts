@@ -1,6 +1,6 @@
-import type { Operation, SequenceDocument } from '../sequenceAssembly'
+import type { Operation, SequenceDocument } from '../sequence/base/sequenceAssembly'
 import { clamp, gradeText, isTouched, layerTitle } from './sequenceColor.ts'
-import type { RequestError } from '../projectMedia'
+import type { RequestError } from '../shared/projectMedia'
 import type { ColorLayer, Grade } from './sequenceColor'
 import type { MaskPart } from './sequenceColorMask'
 

@@ -5,7 +5,7 @@
 //
 // For looking at a new element or gesture, not for deliveries: profile `draft` (720 x 1280, JPEG capture), no audio,
 // no delivery gate. `--full` draws at the size of the document, still without audio and gate. `--brand` renders the same document in another kit; the acceptance test of the brand gestures
-// (docs/identidade-animacao-lotus.md) is examples/gesture-demo.json once per brand. `--hashes` keeps the hash of
+// (docs/planos/identidade-animacao-lotus.md) is examples/gesture-demo.json once per brand. `--hashes` keeps the hash of
 // every captured frame: two renders of a document with the same hashes prove that its frames repeat
 // (`npm run compare:hashes` compares only the frames of two of those files). `--repeat` does it in one go: it renders
 // n times and lists the frames that changed, with the PSNR between the two videos; a repetition that changed is kept

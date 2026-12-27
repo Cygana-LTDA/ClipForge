@@ -4,7 +4,7 @@ import { acceptable, adopt, autoBody, basisOf, between, confidenceText, differen
 import type { ColorProposal } from '../src/color/sequenceColorAuto.ts'
 import { awayConversion, awayOf } from '../src/color/sequenceColorAway.ts'
 import type { ColorCapabilities, ColorLayer, Grade } from '../src/color/sequenceColor.ts'
-import type { Operation, RevisionInfo, SequenceDocument } from '../src/sequenceAssembly.ts'
+import type { Operation, RevisionInfo, SequenceDocument } from '../src/sequence/base/sequenceAssembly.ts'
 
 const grade = (...layers: ColorLayer[]): Grade => ({ version: 1, mathVersion: 1, layers })
 const mine: ColorLayer = { id: 'correcao', type: 'adjust', name: 'Minha', values: { exposure: 1 } }

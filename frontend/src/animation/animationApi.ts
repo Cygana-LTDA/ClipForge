@@ -1,5 +1,5 @@
 import type { ResolvedComposition, ValidationIssue } from '@clipforge/animation'
-import type { FrameFormatName } from '../frameFormats'
+import type { FrameFormatName } from '../shared/frameFormats'
 
 /**
  * Client of the local animation API (/api/animation, docs/index.html "API local",

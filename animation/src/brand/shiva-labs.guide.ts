@@ -1,7 +1,7 @@
 import type { BrandGuideSource } from './guide.ts';
 import { EXO2_USES, FAMILY_COLORS, FAMILY_DO, FAMILY_DONT, familySources, GESTURE_NOTE } from './lotus-family.guide.ts';
 
-/** Guide of the Shiva Labs kit (docs/identidade-animacao-lotus.md, "Shiva Labs: golpe preciso"). */
+/** Guide of the Shiva Labs kit (docs/planos/identidade-animacao-lotus.md, "Shiva Labs: golpe preciso"). */
 export const shivaLabsGuide: BrandGuideSource = {
   brand: 'shiva-labs',
   summary:

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { defaultAnchor, queueNote, suggestedAnchor, suggestedName } from '../src/verticalAdMusic.ts'
-import type { Track, VerticalAdDetail, VerticalAdMusicJob, VerticalAdTake } from '../src/verticalAdsApi.ts'
+import { defaultAnchor, queueNote, suggestedAnchor, suggestedName } from '../src/verticalad/verticalAdMusic.ts'
+import type { Track, VerticalAdDetail, VerticalAdMusicJob, VerticalAdTake } from '../src/verticalad/verticalAdsApi.ts'
 
 const takes = [{ id: 'R1', out: 0 }, { id: 'R2', out: 4.2 }, { id: 'R3', out: 9 }, { id: 'B1', out: null }] as unknown as VerticalAdTake[]
 

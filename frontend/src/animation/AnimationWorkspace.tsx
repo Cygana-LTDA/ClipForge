@@ -3,8 +3,8 @@ import {
   AD_FREE_AREA, CONSERVATIVE_MARGINS, DESTINATIONS, MAX_SCENES, MINIMUM_MARGINS, RUNTIME_CONTRACT_VERSION, brands, buildManifest, components, elementEntries, serializeManifest, templateEntries, validateDocument,
 } from '@clipforge/animation'
 import type { AnimationManifest, RenderEnvironment, ResolvedComposition, ValidationContext, ValidationIssue } from '@clipforge/animation'
-import { frameFormatForSize } from '../frameFormats'
-import type { FrameArea } from '../frameFormats'
+import { frameFormatForSize } from '../shared/frameFormats'
+import type { FrameArea } from '../shared/frameFormats'
 import AnimationPlayer, { ScaledStage } from './AnimationPlayer'
 import BrandGuidePanel from './BrandGuidePanel'
 import type { Guides } from './AnimationPlayer'

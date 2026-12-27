@@ -1,0 +1,79 @@
+# Motor de animação: o que falta
+
+Só o que ainda não foi implementado. O que está pronto está descrito em `docs/index.html#motor-animacao` (e nas
+`#animacao-*`) e nas Skills `clipforge-animation-engine` e `clipforge-animation-composer`; os valores por marca, em
+`docs/planos/identidade-animacao-lotus.md`; como criar um elemento, em
+`skills/clipforge-animation-engine/references/new-template.md`; as decisões do usuário, em `docs/pendencias.md`.
+Quando um item for feito, apague-o aqui no mesmo commit; quando não sobrar nenhum, apague o
+arquivo. A numeração não é refeita, porque `docs/pendencias.md` cita os itens pelo número: um número que falta já foi
+feito ou descartado.
+
+## Elementos e templates que entram quando uma peça pedir
+
+`docs/planos/identidade-animacao-lotus.md` diz por que nenhuma marca usa estes itens hoje.
+
+| Item | Desenho escolhido | Esforço |
+|---|---|---|
+| `BarChartRace` (B) | Posição de cada barra interpolada entre os passos da série, para a ordem não pular. Precisa de série real com fonte. | 1 dia |
+| `MirroredRankBars` (B) | Geometria SVG com `interpolate`. | meio dia |
+| `Letterbox` (D) | Barras que entram e saem, com a área útil lida pelo lint. | meio dia |
+| `PaperCutout` (D) | Recorte com borda branca e sombra dura sobre um PNG com transparência aprovado; o contorno nunca é calculado em runtime. Falta o PNG da Shiva. | meio dia |
+| `MeshGradient` (F) | Canvas 2D de baixa resolução com pontos de cor em órbita, ampliado com suavização. | meio dia |
+| `FilmDamage` (F) | Sorteio por `random(seed, quadro)` em canvas 2D, com flicker limitado pelo lint de flash. | meio dia |
+| Templates (H) | Tipografia cinética, palavras até a sigla, produto com tipografia cinética, demonstração matemática, tela dividida com contador, faixa de manchete, corte anotado e flat. Um por peça aprovada; os elementos de que dependem já existem, menos os do flat. | 1 a 2 dias cada |
+| `Globe` (K) | `geoOrthographic` do `d3-geo`, já no pacote. Sem `three.js`. | 1 dia |
+| `SeamlessLoop` (L) | `loopPhase(frame, period)` nos elementos de fundo, campo opcional `loop` no documento e aviso do lint quando o começo e o fim não batem. | 1 dia |
+| Tipografia 3D (M) | Cópias do texto deslocadas e mais escuras, sem perspectiva. | 1 dia |
+
+## Itens em aberto
+
+### Dependem de uma resposta do usuário
+
+| # | O que falta | O que fazer | Arquivos |
+|---|---|---|---|
+| S42 | Personagens em pixel art. Os estilos 1 (bonequinho) e 2 (corpo inteiro) foram aprovados e vivem no estúdio `pixelstudio/`, com giro, andar, fala e as cinco salas, fora do motor. | Só se um vídeo do motor precisar deles: levar ao motor com giro, andar, fala e as roupas (polo, maçom, químico e equipe), e as salas no mesmo tamanho de pixel. | `animation/src/elements/character/`, `animation/src/elements/scene/` |
+| S6 | Logotipos: vetor da Lotus, versão certa em cada fundo, horizontais vermelhas do site. O fecho da Lotus falha de propósito sem o arquivo. | Comparar os SVG do site com o manual (o SHA-256 do arquivo atual mudou em relação à cópia de 15/12) e gerar de novo `logos.data.ts`. | `animation/src/brand/logos.data.ts`, `animation/scripts/build-brand-logos.ts` |
+| S46 | As salas vetoriais estão prontas, documentadas e guardadas como peças. O personagem que andava nelas saiu em 23/12, por decisão do usuário. | Se uma história pedir gente nessas salas, levar o personagem de pixel art (S42). | `animation/src/elements/scene/perspective/` |
+| S62 | Os exemplos de Lottie e fórmula: prontos, à espera da resposta. | Refazer, em versão nova, o que ele recusar. | documentos de exemplo |
+| S64 | Séries reais para os gráficos fora do DataSound. | Com cada série com fonte, fazer uma peça para aprovação. | documentos novos |
+| S66 | Os manuais 2027 não estão guardados num lugar só. | Pasta única fora do Git com os seis PDFs, com o SHA-256 citado pelos kits. | `animation/src/brand/`, `docs/planos/identidade-animacao-lotus.md` |
+| S67 | Roupas em pixel art à espera: polo da Lotus, segunda roupa de maçom, macacão ou jaleco na Shiva Labs. | Com a resposta, refazer o que ele recusar; todas continuam na biblioteca para escolher por vídeo. | `pixelstudio/acervo/personagens/` |
+| S69 | Os cinco vídeos de história não têm voz: são três por vídeo, com mulheres e uma criança, e a voz clonada é uma só. | Com as vozes definidas, gravar ou gerar, ajustar o tempo dos planos (o limite é 50 s) e mixar. Depende da S60. | `pixelstudio/comandos/voz.py`, `artifacts/melhorias-2026-12/historias/` |
+
+### Sem depender do usuário
+
+| # | Problema | Solução proposta | Arquivos | Dependência |
+|---|---|---|---|---|
+| S12 | Os templates pintam o próprio fundo e não seguem a superfície da marca. | Versão nova do template quando uma peça de marca o usar. | `animation/src/templates/` | uma peça |
+| S18 | Não há faixa de efeitos sonoros no documento (só narração, música e `sonify`). | Faixa opcional com assets aprovados. | documento, áudio do render, Core | uma peça |
+| S80 | A personagem em pixel art do motor desliza até o lugar sem girar as rodas da cadeira. A prop `graphite` de `character.client` não faz mais nada. | Quadros de roda girando e a prop fora, na próxima versão do elemento. | `animation/src/elements/character/client/cast/` | uma história com ela andando |
+| S72 | O tom do Sonify foi inferido pelo nome do formato, sem ouvir as referências. | Ouvir as referências com o usuário e ajustar `minHz`, `maxHz`, `scale` e a forma de onda padrão; documento salvo não muda. | `animation/src/composition/types.ts`, `animation/src/audio/sonify.ts` | escuta do usuário |
+
+### A conferir com trabalho real
+
+Entre parênteses, a data e o resultado do que já se conferiu; linha sem data nunca foi conferida. O que passou por inteiro sai.
+
+- Margens do lint: são uma proposta tirada de números de terceiros. Rever com prévias no celular.
+- Desenhos do cooler, da placa e do rack, por alguém da bancada.
+- Elementos novos com narração real: as transcrições dos exemplos são sintéticas.
+- Um Lottie exportado do After Effects, com a licença conferida antes.
+- Prévia do Studio contra o render, pixel a pixel, com Lottie e com transição, em «Comparar o quadro» (21/12: a prévia foi vista
+  por captura, sem comparar com o render).
+- O Studio aberto na tela com os elementos novos, o campo `layerRef` e um fade entre dois mapas (23/12: aberto e certo na lista
+  de superfícies e no destino da peça; o resto não foi visto).
+- A legenda da marca em duas linhas (21/12: só os números de contraste e de medida).
+- Serrilhado das bordas inclinadas em 1080 × 1920 (21/12: nenhum degrau no rascunho de 720 × 1280 ampliado 3 vezes).
+- O amarelo e o movimento em peças já salvas em `data/`.
+- Reconhecimento das marcas por outra pessoa, cansaço do vermelho em vídeo e leitura no celular.
+
+## O que fica de fora
+
+- Gesto, transição, vermelho, regra e personagem de cada marca, e a aba do IRISAC na mesa: escolha do pedido ou do
+  repositório da marca, não do sistema (usuário, 24/12). O motor já oferece as opções; peça que pedir outra ganha uma nova.
+- 60 fps e formato fora dos dois de `#formato-video` (vertical e horizontal). `#animacao-principios` fixa 30 fps; a
+  extração de vídeo, as palavras em quadros, o lint e os hashes dependem disso.
+- Shaders WebGL próprios e `GLTransition`: a suíte dourada roda por software e o render na RX, e o
+  hash não é comparável. Só como extra, com critério de aceite próprio.
+- `lottie-web` com expressões e Lottie de origem sem licença conferida.
+- Simulação de partículas ou física por passos; blur de sombra ou brilho.
+- Bibliotecas de animação com relógio próprio (GSAP, anime.js) sem adaptador.

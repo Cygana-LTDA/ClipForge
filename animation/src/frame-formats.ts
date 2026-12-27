@@ -1,7 +1,7 @@
 /**
  * The video formats every module shares: `clipforge.frame-format` v1 (docs/index.html#contratos). A copy in code of
  * formats/formats.json, the authority, because the browser reads no file; tests/frame-formats.test.ts fails when they
- * differ. The only TypeScript copy: the frontend reads this one through frontend/src/frameFormats.ts.
+ * differ. The only TypeScript copy: the frontend reads this one through frontend/src/shared/frameFormats.ts.
  * No imports, so whoever needs a size does not load the engine.
  */
 

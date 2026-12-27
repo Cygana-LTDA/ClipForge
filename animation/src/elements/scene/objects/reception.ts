@@ -1,4 +1,4 @@
-/** Objects of the reception of IRISAC as bodies (docs/identidade-animacao-lotus.md, "Ambientes"): all round, sizes in px of the world. */
+/** Objects of the reception of IRISAC as bodies (docs/planos/identidade-animacao-lotus.md, "Ambientes"): all round, sizes in px of the world. */
 import type { Pt } from '../../diagram/path.ts';
 import { cut } from '../perspective/clip.ts';
 import { box, disk, facing, join, lying, moved, on, prism, shadowMarks, swung, type Body, type Light, type Material, type Paint } from '../perspective/body.ts';

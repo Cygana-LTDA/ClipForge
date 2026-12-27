@@ -118,7 +118,7 @@ export const pixelGuide: BrandGuideSource = {
   sources: [
     'skills/clipforge-vertical-ad/brands/pixel/brand.json',
     'animation/src/brand/pixel.ts',
-    'docs/identidade-animacao-lotus.md',
+    'docs/planos/identidade-animacao-lotus.md',
     'docs/index.html',
     'skills/clipforge-animation-engine/references/template-data-sound.md',
     'skills/clipforge-animation-engine/references/template-tech-stage.md',

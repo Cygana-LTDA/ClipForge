@@ -2,19 +2,19 @@ import { Component, lazy, Suspense, useEffect, useRef, useState, useSyncExternal
 import type { MouseEvent, ReactNode } from 'react'
 import App from './App'
 import Radar from './radar/RadarRoute'
-import Ads from './VerticalAdsRoute'
-import { navigate, readLocation, resolveRoute, subscribeLocation, workspacePaths } from './navigation'
-import type { WorkspaceRoute, WorkspaceSection } from './navigation'
-import './ProductionStudio.css'
+import Ads from './verticalad/VerticalAdsRoute'
+import { navigate, readLocation, resolveRoute, subscribeLocation, workspacePaths } from './shared/navigation'
+import type { WorkspaceRoute, WorkspaceSection } from './shared/navigation'
+import './shared/ProductionStudio.css'
 import './Workspace.css'
 
-const Editing = lazy(() => import('./EditingStudio'))
-const Narrative = lazy(() => import('./ProductionStudio'))
-const Opportunities = lazy(() => import('./OpportunityStudio'))
-const Planning = lazy(() => import('./VideoPlanningStudio'))
+const Editing = lazy(() => import('./editing/EditingStudio'))
+const Narrative = lazy(() => import('./production/ProductionStudio'))
+const Opportunities = lazy(() => import('./opportunities/OpportunityStudio'))
+const Planning = lazy(() => import('./planning/VideoPlanningStudio'))
 const Motion = lazy(() => import('./motion/MotionStudio'))
 const Animation = lazy(() => import('./animation/AnimationStudio'))
-const AssetLibrary = lazy(() => import('./AssetLibrary'))
+const AssetLibrary = lazy(() => import('./library/AssetLibrary'))
 
 const labels: Record<WorkspaceSection, string> = {
   projects: 'Projetos',

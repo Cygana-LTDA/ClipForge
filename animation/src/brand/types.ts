@@ -22,7 +22,7 @@ export interface BrandMotion {
 }
 
 /**
- * How a brand moves (docs/identidade-animacao-lotus.md). `path` is the trajectory of a part
+ * How a brand moves (docs/planos/identidade-animacao-lotus.md). `path` is the trajectory of a part
  * that enters; gesture.ts turns it into offsets. The gestures are a proposal the user may
  * change: every number of a brand's movement lives in its `<brand>.ts`, and no element
  * repeats one, so a change here reaches all of them.

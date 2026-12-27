@@ -3,7 +3,7 @@ import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/defi
 /**
  * `basic.block` v1: a solid rectangle that enters with the gesture of the document's brand. It is the
  * full red block of Pixel's current step and the gray rectangle of the acceptance test of the gestures
- * (docs/identidade-animacao-lotus.md, "Teste de aceite").
+ * (docs/planos/identidade-animacao-lotus.md, "Teste de aceite").
  *
  * A published version is immutable (references/new-template.md, "Versões"). The gesture itself is brand
  * code: a change there moves every piece that uses it.

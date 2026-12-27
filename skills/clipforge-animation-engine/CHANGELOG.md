@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Endereço da identidade das marcas (2026-12-27).** O documento foi para `docs/planos/`; os links das references acompanham.
 - **0.56.0 (2026-12-25).** Reúne as entradas sem versão logo abaixo, até a versão anterior.
 
 - **Lint em até quatro navegadores (2026-12-25).** Cerca de quatro vezes mais rápido, com as mesmas regras e os mesmos achados (`docs/index.html#animacao-lint-fila`).

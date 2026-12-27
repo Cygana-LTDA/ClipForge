@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { withStripAddresses } from '../src/verticalAdSpeakers.ts'
-import type { SpeakerMap } from '../src/verticalAdsApi.ts'
+import { withStripAddresses } from '../src/verticalad/verticalAdSpeakers.ts'
+import type { SpeakerMap } from '../src/verticalad/verticalAdsApi.ts'
 
 test('a gaze strip is asked from the API, not from the origin of the page', () => {
   const phrase = { speaker: 'presenter', start: 1, end: 2, text: 'oi', db: -20 }
