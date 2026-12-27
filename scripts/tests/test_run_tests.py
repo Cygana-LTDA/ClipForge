@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import changes, commands, common, execution  # noqa: E402
+from testrunner import changes, commands, common, execution, rendering  # noqa: E402
 import job_memory  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import scheduler  # noqa: E402
@@ -230,7 +230,7 @@ def test_a_run_started_by_a_running_test_goes_on_inside_its_turn(monkeypatch, ou
 
 @pytest.fixture
 def no_switch(monkeypatch):
-    for name in [k for k in os.environ if run_tests.E2E_SWITCH.fullmatch(k)]:
+    for name in [k for k in os.environ if rendering.E2E_SWITCH.fullmatch(k)]:
         monkeypatch.delenv(name)
 
 
@@ -1033,7 +1033,7 @@ def test_a_measured_run_does_not_wait_for_the_test_queue(tmp_path, monkeypatch):
 
 def test_a_focused_run_that_renders_for_real_queues_as_long(tmp_path, monkeypatch):
     for name in list(os.environ):
-        if run_tests.E2E_SWITCH.fullmatch(name):
+        if rendering.E2E_SWITCH.fullmatch(name):
             monkeypatch.delenv(name)
     tests = tmp_path / "scene3d" / "tests"
     tests.mkdir(parents=True)
@@ -1042,7 +1042,7 @@ def test_a_focused_run_that_renders_for_real_queues_as_long(tmp_path, monkeypatc
     (tests / "test_plan.py").write_text("def test_x(): pass\n", encoding="utf-8")
     (tests / "test_module.py").write_text("pytestmark = [pytest.mark.render]\ndef test_x(): pass\n", encoding="utf-8")
     (tests / "test_text.py").write_text("CODE = '''\n@pytest.mark.render\n'''\ndef test_x(): pass\n", encoding="utf-8")
-    long_run = lambda suite, *args: run_tests.renders_for_real({suite: list(args)}, tmp_path)
+    long_run = lambda suite, *args: rendering.renders_for_real({suite: list(args)}, tmp_path)
     assert not long_run("scene3d", "test_plan.py", "-k", "x")
     assert long_run("scene3d", "test_plan.py", "scene3d/tests/test_e2e_room.py::test_x")
     assert long_run("scene3d", "tests/test_plate.py") and long_run("scene3d", "test_module.py")
@@ -1085,28 +1085,28 @@ def test_a_focused_path_that_is_not_there_is_refused_before_the_queue(capsys, mo
 
 
 def test_only_an_end_to_end_run_takes_the_whole_machine_and_the_wider_ceiling(monkeypatch):
-    for switch in [k for k in os.environ if run_tests.E2E_SWITCH.fullmatch(k)]:
+    for switch in [k for k in os.environ if rendering.E2E_SWITCH.fullmatch(k)]:
         monkeypatch.delenv(switch)
     monkeypatch.delenv(common.RAM_ENV, raising=False)
-    assert not run_tests.end_to_end({"vertical-ad": ["test_scene_mask.py"]})       # render tests, on the CPU
-    assert run_tests.renders_for_real({"vertical-ad": ["test_scene_mask.py"]})
-    assert run_tests.end_to_end({"api": ["--filter", "FullyQualifiedName~EndToEnd"]})
+    assert not rendering.end_to_end({"vertical-ad": ["test_scene_mask.py"]})       # render tests, on the CPU
+    assert rendering.renders_for_real({"vertical-ad": ["test_scene_mask.py"]})
+    assert rendering.end_to_end({"api": ["--filter", "FullyQualifiedName~EndToEnd"]})
     assert common.ram_ceiling(None) < common.ram_ceiling(None, True) == common.E2E_RAM_MIB
     assert run_tests.machine_need({"core": []}, True)["need"].whole
     monkeypatch.setenv("CLIPFORGE_SCENE3D_E2E", "1")
-    assert run_tests.end_to_end({"scripts": []})
+    assert rendering.end_to_end({"scripts": []})
 
 
 def test_a_render_suite_takes_the_whole_machine(monkeypatch):
-    for switch in [k for k in os.environ if run_tests.E2E_SWITCH.fullmatch(k)]:
+    for switch in [k for k in os.environ if rendering.E2E_SWITCH.fullmatch(k)]:
         monkeypatch.delenv(switch)
-    assert all(run_tests.end_to_end({suite: []}) and run_tests.takes_heavy_lock({suite: []}) for suite in suite_map.GPU_SUITES)
+    assert all(rendering.end_to_end({suite: []}) and rendering.takes_heavy_lock({suite: []}) for suite in suite_map.GPU_SUITES)
     # drawn by software: one CPU slot and no lock, but never in the quick lane
-    assert not run_tests.end_to_end({"animation-golden": []}) and not run_tests.takes_heavy_lock({"animation-golden": []})
-    assert run_tests.renders_for_real({"animation-golden": []})
-    assert not run_tests.takes_heavy_lock({"api": []})
+    assert not rendering.end_to_end({"animation-golden": []}) and not rendering.takes_heavy_lock({"animation-golden": []})
+    assert rendering.renders_for_real({"animation-golden": []})
+    assert not rendering.takes_heavy_lock({"api": []})
     monkeypatch.setenv("CLIPFORGE_ANIMATION_E2E", "1")       # the lint end to end inside `api` takes the lock too
-    assert run_tests.takes_heavy_lock({"api": []})
+    assert rendering.takes_heavy_lock({"api": []})
 
 
 def test_the_browser_that_compares_its_own_frames_takes_the_card_and_one_slot():
@@ -1132,8 +1132,8 @@ def test_the_class_of_a_run_in_the_machine_queue(monkeypatch):
 
 def test_a_focused_run_declares_the_cpu_it_uses_not_the_whole_suite(no_switch, monkeypatch):
     monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
-    monkeypatch.setattr(run_tests, "may_render", lambda plan, *_: "Render" in str(plan))
-    monkeypatch.setattr(run_tests, "renders_for_real", lambda plan, *_: "Render" in str(plan))
+    monkeypatch.setattr(rendering, "may_render", lambda plan, *_: "Render" in str(plan))
+    monkeypatch.setattr(rendering, "renders_for_real", lambda plan, *_: "Render" in str(plan))
     row = scheduler.resolve_need(common.MACHINE_KIND, scheduler.load_profile(), stage="api").cpu_percent
     cpu = lambda name: need["need"].cpu_percent if "need" in (need := run_tests.machine_need({"api": ["--filter", name]}, False)) else row
     keep = lambda name, used: run_tests.keep_seconds("api", ["--filter", name], False, 30, 0, 900, 800, cpu_percent=used)
@@ -1210,8 +1210,8 @@ def test_focused_suites_together_declare_the_largest_of_what_each_would_alone(no
     monkeypatch.setattr(scheduler, "load_table", lambda: {common.MACHINE_KIND: row})
     monkeypatch.delitem(suite_map.SPLITS, "pixelstudio")                        # the row is of one process
     monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
-    monkeypatch.setattr(run_tests, "may_render", lambda plan, *_: "Render" in str(plan))
-    monkeypatch.setattr(run_tests, "renders_for_real", lambda plan, *_: "Render" in str(plan))
+    monkeypatch.setattr(rendering, "may_render", lambda plan, *_: "Render" in str(plan))
+    monkeypatch.setattr(rendering, "renders_for_real", lambda plan, *_: "Render" in str(plan))
     keep = lambda suite, name, ram, cpu: run_tests.keep_seconds(suite, ["--filter", name], False, 30, 0, 9000, ram, cpu_percent=cpu)
 
     def declared(*asked):
@@ -1243,9 +1243,9 @@ def test_a_record_without_the_memory_in_use_does_not_count_what_was_committed(mo
 
 def test_the_render_mark_without_a_file_renders_for_real(no_switch, monkeypatch):
     monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
-    renders = lambda *args: run_tests.renders_for_real({"vertical-ad": list(args)})
+    renders = lambda *args: rendering.renders_for_real({"vertical-ad": list(args)})
     assert renders("-m", "render") and renders("-q", "-m", "render and not slow")
-    assert not renders("-m", "not render") and not renders("-k", "render") and not run_tests.renders_for_real({"core": ["-m:2"]})
+    assert not renders("-m", "not render") and not renders("-k", "render") and not rendering.renders_for_real({"core": ["-m:2"]})
     # what it used says nothing about a request that renders nothing
     run_tests.keep_seconds("vertical-ad", ["-m", "render"], False, 90, 0, 5000, 2700)
     assert run_tests.focused_ram_mib("vertical-ad", ["-k", "nada"], common.QUICK) is None
@@ -1533,12 +1533,12 @@ def test_every_animation_end_to_end_test_is_in_its_suite_and_marked_render():
             if line.strip().startswith("[AnimationEndToEndFact]"):
                 found += 1
                 assert "EndToEnd" in source.stem and f"class {source.stem}" in "\n".join(lines), source.name
-                assert run_tests.RENDER_TRAIT in "\n".join(lines[number - 1:number + 2]), f"{source.name}:{number + 1}"
+                assert rendering.RENDER_TRAIT in "\n".join(lines[number - 1:number + 2]), f"{source.name}:{number + 1}"
     assert found >= 4
 
 
 def test_the_full_level_says_what_it_could_not_run_and_the_name_alone_is_refused(monkeypatch, capsys):
-    monkeypatch.setattr(run_tests, "missing_for_render", lambda: "o navegador")
+    monkeypatch.setattr(rendering, "missing_for_render", lambda: "o navegador")
     monkeypatch.setattr(suite_map, "SUITES", {"animation-golden": suite_map.SUITES["animation-golden"]})
     monkeypatch.setattr(run_tests, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
     assert run_tests.main(["animation-golden"]) == 2
@@ -1723,7 +1723,7 @@ def sample(tmp_path, monkeypatch):
     monkeypatch.setenv(common.PYTHON_ENV, sys.executable)
     monkeypatch.setattr(run_tests, "tree_state", lambda: it.state)
     monkeypatch.setattr(common, "tool_answer", lambda *a: "x")
-    for switch in [k for k in os.environ if run_tests.E2E_SWITCH.fullmatch(k)]:
+    for switch in [k for k in os.environ if rendering.E2E_SWITCH.fullmatch(k)]:
         monkeypatch.delenv(switch)
     return it
 

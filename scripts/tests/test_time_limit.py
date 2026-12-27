@@ -13,7 +13,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import common, execution  # noqa: E402
+from testrunner import common, execution, rendering  # noqa: E402
 import changed_tests  # noqa: E402
 import suite_map  # noqa: E402
 import time_limit  # noqa: E402
@@ -96,7 +96,7 @@ def test_the_versioned_files_hold():
 def test_the_kind_of_a_dotnet_test_comes_from_its_source(tmp_path):
     folder = tmp_path / "backend/tests/P"
     folder.mkdir(parents=True)
-    trait = run_tests.RENDER_TRAIT
+    trait = rendering.RENDER_TRAIT
     script(folder, "A.cs", f"public class Mista\n{{\n    [Fact]\n    {trait}\n    public async Task Desenha()\n    {{ }}\n    [Fact]\n    public void Soma() {{ }}\n}}\n")
     script(folder, "B.cs", f"{trait}\npublic sealed class Toda\n{{\n    [Fact]\n    public void Uma() {{ }}\n}}\npublic class Chama {{ void X() => Process.Start(\"a\"); }}\n")
     kind = lambda owner, name: time_limit.dotnet_kind(Timed(f"N.{owner}", name), tmp_path)
@@ -111,8 +111,8 @@ def test_a_partial_class_is_read_in_all_its_files(tmp_path):
     part = lambda body, mark="", space="N": f"namespace {space};\n{mark}public partial class Grande\n{{\n{body}}}\n"
     test = lambda name, mark="": f"    [Fact]\n{mark}    public void {name}() {{ }}\n"
     script(folder, "A.cs", part(test("Soma")))
-    script(folder, "B.cs", part(test("Desenha", f"    {run_tests.RENDER_TRAIT}\n") + "    // ffmpeg\n" + test("Chama")))
-    script(folder, "C.cs", part(test("Soma"), f"{run_tests.RENDER_TRAIT}\n", "Outro"))         # another class of that name
+    script(folder, "B.cs", part(test("Desenha", f"    {rendering.RENDER_TRAIT}\n") + "    // ffmpeg\n" + test("Chama")))
+    script(folder, "C.cs", part(test("Soma"), f"{rendering.RENDER_TRAIT}\n", "Outro"))         # another class of that name
     kind = lambda name, space="N": time_limit.dotnet_kind(Timed(f"{space}.Grande", name), tmp_path)
     assert (kind("Desenha"), kind("Chama"), kind("Soma")) == (time_limit.RENDER, time_limit.PROCESS, time_limit.LOGIC)
     assert kind("Soma", "Outro") == time_limit.RENDER

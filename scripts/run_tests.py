@@ -67,7 +67,6 @@ Python: $CLIPFORGE_TEST_PYTHON, else the .venv of this checkout, else the .venv 
 from __future__ import annotations
 
 import argparse
-import ast
 import hashlib
 import itertools
 import json
@@ -91,7 +90,7 @@ from pathlib import Path
 if str(Path(__file__).resolve().parent) not in sys.path:        # imported from another folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from testrunner import changes, commands, common, execution  # noqa: E402  (first: it finds the folders of the others)
+from testrunner import changes, commands, common, execution, rendering  # noqa: E402  (first: it finds the folders of the others)
 import job_memory  # noqa: E402  (what each request took of the memory, and the rule of what the next one declares)
 import machine_usage  # noqa: E402
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
@@ -106,21 +105,6 @@ import suite_parts  # noqa: E402
 import time_limit  # noqa: E402
 from suite_map import Step  # noqa: E402
 SLOWEST = 20
-
-
-# --- two levels (docs/index.html#fila-recursos, «Suítes de teste») ------------------------------
-
-RENDER_TRAIT = '[Trait("Category", "Render")]'
-
-
-def dotnet_render_marks(suite: str, root: Path = common.ROOT) -> int:
-    total = 0
-    for step in suite_map.SUITES[suite]:
-        if step.kind == "dotnet":
-            folder = (root / step.target).parent
-            total += sum(f.read_text(encoding="utf-8-sig", errors="replace").count(RENDER_TRAIT)
-                         for f in folder.rglob("*.cs") if not {"bin", "obj"} & set(f.relative_to(folder).parts))
-    return total
 
 
 # --- suites that run in parts (docs/index.html#fila-recursos, «Suítes em partes») -----------------
@@ -454,7 +438,7 @@ def memory_key(suite: str, args: list[str], quick: bool, parts: int = 1) -> str:
     """One per request and, for a suite in parts, per number of slots open, which may change along the run. With an
     end-to-end switch on, the same words run other tests."""
     return job_memory.job_key(common.MACHINE_KIND, suite, times_path(suite, args, quick).stem.removeprefix(f"{suite}-")
-                              + (f"-partes-{parts}" if commands.splits(suite, args) else "") + ("-e2e" if e2e_switch_on() else ""))
+                              + (f"-partes-{parts}" if commands.splits(suite, args) else "") + ("-e2e" if rendering.e2e_switch_on() else ""))
 
 
 def record_ram_mib(suite: str, record: dict) -> float | None:
@@ -521,7 +505,7 @@ def focused_ram_mib(suite: str, args: list[str], lane: str) -> float | None:
         for entry in others:
             with suppress(KeyError, TypeError, ValueError, AttributeError):     # of an older runner
                 used = max(entry["peaks"]) if "peaks" in entry else record_ram_mib(suite, entry)
-                if used and entry["args"] and used > max(known, default=0) and not may_render({suite: entry["args"]}):
+                if used and entry["args"] and used > max(known, default=0) and not rendering.may_render({suite: entry["args"]}):
                     known.append(used)
         seen = known or seen
     used = max(seen, default=None)
@@ -543,7 +527,7 @@ def focused_cpu_percent(suite: str, args: list[str], renders: bool) -> float | N
             if record["args"] and (used := float(record.get("cpuPercent") or 0)):
                 if record["args"] == args:
                     same = used
-                elif not renders and not may_render({suite: record["args"]}):
+                elif not renders and not rendering.may_render({suite: record["args"]}):
                     seen.append(used)
         except (OSError, ValueError, KeyError, TypeError):
             pass                                    # half written, or of an older runner
@@ -558,13 +542,13 @@ def asked_row(suite: str, args: list[str], profile) -> scheduler.Need:
         return scheduler.resolve_need(common.MACHINE_KIND, profile, stage=suite)
     row = at_once_need(suite, min(commands.golden_jobs(args), suite_map.SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
     least = suite_map.SPLITS[suite].render_mib
-    return replace(row, ram_mib=max(row.ram_mib, least)) if least and (renders_for_real({suite: args}) or names_a_render(suite, args)) else row
+    return replace(row, ram_mib=max(row.ram_mib, least)) if least and (rendering.renders_for_real({suite: args}) or rendering.names_a_render(suite, args)) else row
 
 
 def request_row(suite: str, args: list[str], profile, parts: int = 1) -> scheduler.Need:
     """What the table says of a request, the first guess and the measure of its limit: of the whole suite, with that many
     parts together, or of a focused run."""
-    if suite == "animation-integration" and one_browser({suite: args}):
+    if suite == "animation-integration" and rendering.one_browser({suite: args}):
         return ONE_BROWSER_NEED
     return at_once_need(suite, parts, profile) if commands.splits(suite, args) else asked_row(suite, args, profile)
 
@@ -827,7 +811,7 @@ def foresee(suite: str, args: list[str], quick: bool, root: Path = common.ROOT) 
     seconds, sure = seconds_by_test(suite, args, quick, root)
     if sure:
         return seconds + building, False
-    if renders_for_real({suite: args}, root) and not commands.names_one_test(args):
+    if rendering.renders_for_real({suite: args}, root) and not commands.names_one_test(args):
         return whole, True
     return max(min(guess_seconds(suite), whole), seconds + building), True
 
@@ -843,7 +827,7 @@ def only_a_guess(plan: dict[str, list[str]], quick: bool, root: Path = common.RO
 def light_ram_mib(plan: dict[str, list[str]], seconds: float, root: Path = common.ROOT) -> float | None:
     """What a light run declares, or None when the run is not light: a focused one, of seconds, that renders nothing
     and is known to be small. What was never seen counts as the largest of its suite."""
-    if seconds > LIGHT_S or not all(plan.values()) or may_render(plan, root):
+    if seconds > LIGHT_S or not all(plan.values()) or rendering.may_render(plan, root):
         return None
     stages, profile = scheduler.load_table()[common.MACHINE_KIND]["stages"], scheduler.load_profile()
     used = [focused_ram_mib(suite, args, common.LIGHT) or (asked_row(suite, args, profile).ram_mib if suite in stages else LIGHT_RAM_MIB)
@@ -857,8 +841,8 @@ def lane_of(plan: dict[str, list[str]], seconds: float, root: Path = common.ROOT
     if light_ram_mib(plan, seconds, root) is not None:
         return common.LIGHT, seconds <= LIGHT_S / 2
     # tests asked by name are a few, even of a file marked `render`: 3 of seconds waited 20 minutes behind whole suites
-    few = all(commands.names_one_test(args) for args in plan.values()) and not suite_map.RENDER_SUITES & set(plan) and not end_to_end(plan, root)
-    if seconds <= QUICK_LANE_S and (few or not renders_for_real(plan, root)):
+    few = all(commands.names_one_test(args) for args in plan.values()) and not suite_map.RENDER_SUITES & set(plan) and not rendering.end_to_end(plan, root)
+    if seconds <= QUICK_LANE_S and (few or not rendering.renders_for_real(plan, root)):
         return common.QUICK, seconds <= QUICK_FIRST_S
     return common.GENERAL, seconds <= GENERAL_FIRST_S
 
@@ -1414,31 +1398,6 @@ def say_together(suite: str, record: dict) -> None:
     common.say(f"{suite}: isto não prova a sua mudança sozinha. Se esses arquivos não entrarem no commit, rode de novo com --no-reuse")
 
 
-def takes_heavy_lock(plan: dict[str, list[str]]) -> bool:
-    """Whether a test of the plan takes heavy-measure.lock by itself (see heavy_place)."""
-    return any(suite in suite_map.GPU_SUITES for suite in plan) or os.environ.get("CLIPFORGE_ANIMATION_E2E") == "1"
-
-
-def missing_for_render() -> str | None:
-    """What this machine lacks to run RENDER_SUITES, None when nothing: a test that skips itself is not a pass."""
-    shell = Path.home() / ".cache" / "clipforge" / "chrome-headless-shell" / "browser.json"
-    try:
-        browser = json.loads(shell.read_text(encoding="utf-8"))["executable"]["path"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return "o chrome-headless-shell (scripts/setup-animation.ps1)"
-    render = common.ROOT / "animation" / "render"
-    if not Path(browser).is_file():
-        return "o chrome-headless-shell (scripts/setup-animation.ps1)"
-    if not (render / "node_modules" / "puppeteer-core").is_dir():
-        return "animation/render/node_modules (scripts/setup-animation.ps1)"
-    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
-        return "o FFmpeg no PATH"
-    # the renderer's integration test asks for this adapter by name
-    if "RX 9060" not in common.tool_answer(shutil.which("node") or "node", str(render / "tools" / "gpu-adapter.mjs"), "RX 9060").partition('"adapters"')[0]:
-        return "a RX 9060 XT (o desktop)"
-    return None
-
-
 def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env: dict[str, str],
               report_dir: Path | None, root: Path = common.ROOT, quick: bool = False, lane: str = common.GENERAL,
               peaks: execution.Peaks | None = None, at_once: execution.Room | int = 1, touched: list[str] = (), mine=None) -> int:
@@ -1773,110 +1732,7 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
                 seconds[unit] = seconds.get(unit, 0.0) + took
         keep_part_seconds(name, quick, seconds)
     return code
-
-
-E2E_SWITCH = re.compile(r"CLIPFORGE_[A-Z0-9_]*E2E")        # the variables that turn end-to-end tests on
-
-
-def e2e_switch_on() -> bool:
-    return any(value == "1" and E2E_SWITCH.fullmatch(name) for name, value in os.environ.items())
-
-
-def focused_files(plan: dict[str, list[str]], root: Path = common.ROOT) -> list[Path]:
-    """The pytest files named by the arguments of the plan."""
-    paths = [root / step.cwd / arg.partition("::")[0] for suite, args in plan.items() for step in suite_map.SUITES[suite]
-             if step.kind == "pytest" for arg in commands.focus(step, args, root)[0]]
-    return [p for p in paths if p.suffix == ".py" and p.is_file()]
-
-
-def marked_render(path: Path) -> bool:
-    """Whether a test of the file has the `render` mark. Read as code: a test about the runner writes the mark
-    inside a string. A file that does not parse counts as marked, the careful reading."""
-    try:
-        tree = ast.parse(path.read_text(encoding="utf-8-sig", errors="replace"))
-    except (OSError, SyntaxError, ValueError):
-        return True
-    return any(isinstance(node, ast.Attribute) and node.attr == "render" and getattr(node.value, "attr", "") == "mark"
-               for node in ast.walk(tree))
-
-
-def dotnet_args(plan: dict[str, list[str]]) -> list[str]:
-    return [arg for suite, args in plan.items() if any(s.kind == "dotnet" for s in suite_map.SUITES[suite]) for arg in args]
-
-
-def end_to_end(plan: dict[str, list[str]], root: Path = common.ROOT) -> bool:
-    """Whether the run starts Blender, the GPU or a browser chain for real: an end-to-end switch on, an e2e
-    file or an end-to-end filter. Such a run takes the whole machine and the wider RAM ceiling."""
-    return any(suite in suite_map.GPU_SUITES for suite in plan) \
-        or e2e_switch_on() \
-        or any("e2e" in p.name for p in focused_files(plan, root)) \
-        or any(word in arg for arg in dotnet_args(plan) for word in ("E2E", "EndToEnd"))
-
-
-def leaves_render_out(args: list[str]) -> bool:
-    return any(args[i:i + 2] == ["-m", "not render"] for i in range(len(args)))
-
-
-def asks_for_render(args: list[str]) -> bool:
-    """`-m render`: the render tests of the suite, with no file named. The `-m:2` of dotnet is one argument, not two."""
-    return any(arg == "-m" and re.search(r"(?<!not )\brender\b", args[i + 1]) for i, arg in enumerate(args[:-1]))
-
-
-def renders_for_real(plan: dict[str, list[str]], root: Path = common.ROOT) -> bool:
-    """Whether a run draws or encodes for real by name (a render suite, end to end, a file, mark or filter of
-    render tests). It never enters the quick lane, whatever it takes."""
-    return end_to_end(plan, root) or any(suite in suite_map.RENDER_SUITES for suite in plan) \
-        or any("Category=Render" in arg for arg in dotnet_args(plan)) or any(map(asks_for_render, plan.values())) \
-        or any(marked_render(p) for suite, args in plan.items() if not leaves_render_out(args)
-               for p in focused_files({suite: args}, root))
-
-
-def names_a_render(suite: str, args: list[str], root: Path = common.ROOT) -> bool:
-    """Whether a .NET filter reaches by name a class, or a test of a class, with tests of Category=Render. For the memory:
-    may_render also counts a word that is only mentioned in such a file, and «~MachineScheduler» would reserve a render."""
-    asked = [word for i, arg in enumerate(args[:-1]) if arg == "--filter" and commands.NOT_RENDER_DOTNET not in args[i + 1]
-             for word in re.findall(r"(?<!!)[=~]([\w.]+)", args[i + 1])]
-    for step in suite_map.SUITES[suite] if asked else ():
-        for path in (root / step.target).parent.rglob("*.cs") if step.kind == "dotnet" else ():
-            text = path.read_text(encoding="utf-8", errors="replace")
-            if RENDER_TRAIT not in text:
-                continue
-            owner = "".join(re.findall(r"^namespace ([\w.]+)", text, re.M)[:1]) + "."
-            space = owner
-            for found in re.finditer(r"\bclass (\w+)|\bpublic (?:async )?(?:Task|void) (\w+)\(", text):
-                if found[1]:
-                    owner = f"{space}{found[1]}"
-                if any(word in (owner if found[1] else f"{owner}.{found[2]}") for word in asked):
-                    return True
-    return False
-
-
-def may_render(plan: dict[str, list[str]], root: Path = common.ROOT) -> bool:
-    """renders_for_real, and a .NET filter that names a class with tests of Category=Render without leaving them
-    out. The careful reading, for the light lane only: any word of the filter found in such a file counts."""
-    if renders_for_real(plan, root):
-        return True
-    for suite, args in plan.items():
-        words = {word.rpartition(".")[2] for i, arg in enumerate(args[:-1]) if arg == "--filter" and commands.NOT_RENDER_DOTNET not in args[i + 1]
-                 for word in re.findall(r"[\w.]+", args[i + 1])} - {"FullyQualifiedName", "Name", "DisplayName", "ClassName"}
-        for step in suite_map.SUITES[suite] if words else ():
-            for path in (root / step.target).parent.rglob("*.cs") if step.kind == "dotnet" else ():
-                text = path.read_text(encoding="utf-8", errors="replace")
-                if RENDER_TRAIT in text and any(word in text for word in words):
-                    return True
-    return False
-
-
-# Files of GPU_SUITES that open one browser at a time and compare its frames with each other (moved-layer: 835 MiB
-# committed, run_tests.py, 24/12/2026; VRAM and CPU above the lint's, which is the same browser). They hold the only GPU
-# slot, so nobody else draws on the card, but not the CPU slots: 11 s of test waited 475 for the whole machine.
-ONE_BROWSER = {"moved-layer.test.mjs"}
 ONE_BROWSER_NEED = scheduler.Need(1, True, 1200.0, 700.0, 25.0)
-
-
-def one_browser(plan: dict[str, list[str]]) -> bool:
-    files = plan.get("animation-integration") or []
-    return len(plan) == 1 and bool(files) and {Path(name).name for name in files} <= ONE_BROWSER
 
 
 def suite_need(suite: str, args: list[str], quick: bool, profile) -> scheduler.Need:
@@ -1885,12 +1741,12 @@ def suite_need(suite: str, args: list[str], quick: bool, profile) -> scheduler.N
     row = scheduler.resolve_need(common.MACHINE_KIND, profile, stage=suite)
     if row.whole:
         return row
-    renders = bool(args) and renders_for_real({suite: args})        # a class known only by name keeps the CPU of the others
+    renders = bool(args) and rendering.renders_for_real({suite: args})        # a class known only by name keeps the CPU of the others
     cpu = focused_cpu_percent(suite, args, renders) if args else None
     need = replace(row, cpu_percent=row.cpu_percent if cpu is None else min(cpu, row.cpu_percent))
     if quick and args:              # the level leaves the renders out, whatever class the filter names
         args = commands.quick_args(suite_map.SUITES[suite][0], args)
-    if renders or args and names_a_render(suite, args):
+    if renders or args and rendering.names_a_render(suite, args):
         return replace(need, ram_mib=render_need(suite, args, profile).ram_mib)
     known = [focused_ram_mib(suite, args, common.QUICK)] if args else declared_peaks(suite, args, quick)
     # nothing is known of a focused run: the memory of one process, never of the parts together
@@ -1904,7 +1760,7 @@ def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | 
     less than 1.2 (25/12/2026).
     End to end: the whole machine, GPU included. `parts` says with how many slots a suite in parts starts."""
     parts = parts or {}
-    if e2e and one_browser(plan):
+    if e2e and rendering.one_browser(plan):
         return {"need": replace(ONE_BROWSER_NEED, ram_mib=job_memory.reservation(
             ONE_BROWSER_NEED.ram_mib, request_peaks("animation-integration", plan["animation-integration"], False), repeats=True))}
     if e2e:
@@ -1917,7 +1773,7 @@ def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | 
         row = scheduler.resolve_need(common.MACHINE_KIND, profile, stage=suite)
         if need == row:
             return {}
-        if need == replace(row, ram_mib=need.ram_mib) and not renders_for_real(plan):
+        if need == replace(row, ram_mib=need.ram_mib) and not rendering.renders_for_real(plan):
             return {"declare": {"ramMiB": need.ram_mib}}
         return {"need": need}
     peaks = {key: max(getattr(need, key) for need in needs) for key in ("ram_mib", "vram_mib", "cpu_percent")}
@@ -1953,7 +1809,7 @@ def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: i
             common.say("validação completa das suítes. Os testes ligados por variável de ambiente (Blender do Cenário 3D, "
                        "narração na GPU, aceites do agendador) continuam à parte")
         return
-    marks = sum(dotnet_render_marks(s) for s in plan)
+    marks = sum(rendering.dotnet_render_marks(s) for s in plan)
     common.say(f"validação RÁPIDA, não é a completa. Pulados por serem de render (FFmpeg, navegador ou Blender de "
                f"verdade): {deselected} teste(s) do pytest e {marks} marca(s) «Category=Render» do .NET")
     missing = [s for s in suite_map.SUITES if s not in plan and s not in suite_map.RENDER_SUITES]
@@ -2188,7 +2044,7 @@ def main(argv: list[str] | None = None) -> int:
                 for note in notes:
                     common.say(note)
             args = plan[options.suites[0]]
-        if any(name in suite_map.RENDER_SUITES for name in plan) and (left_out := missing_for_render() or ""):
+        if any(name in suite_map.RENDER_SUITES for name in plan) and (left_out := rendering.missing_for_render() or ""):
             if not options.full:
                 raise common.UsageError(f"falta {left_out}: {', '.join(s for s in plan if s in suite_map.RENDER_SUITES)} não pode rodar aqui")
             plan = {name: args for name, args in plan.items() if name not in suite_map.RENDER_SUITES}
@@ -2220,11 +2076,11 @@ def main(argv: list[str] | None = None) -> int:
     if first:
         description = f"{common.FIRST_LABEL} {description}"
     about = env.pop(common.DELIVERY_ENV, "")
-    e2e_switched = e2e_switch_on()
+    e2e_switched = rendering.e2e_switch_on()
     try:
         # the suites that render run last, in a machine turn of their own: the others keep fitting beside a render
         groups = (set(suite_map.SUITES) - suite_map.RENDER_SUITES, suite_map.RENDER_SUITES - suite_map.GPU_SUITES, suite_map.GPU_SUITES)
-        phases = [(part, end_to_end(part)) for part in ({s: a for s, a in plan.items() if s in group} for group in groups) if part]
+        phases = [(part, rendering.end_to_end(part)) for part in ({s: a for s, a in plan.items() if s in group} for group in groups) if part]
         ceilings = [common.ram_ceiling(options.ram_mib, e2e) for _, e2e in phases]
     except common.UsageError as error:
         common.say(str(error))
@@ -2330,7 +2186,7 @@ def main(argv: list[str] | None = None) -> int:
                         continue
                     # the first word is the suite (its row in the table); the whole label keys the history
                     stage = f"{next(iter(todo)) if len(todo) == 1 else '+'.join(todo)} {mode}".strip()
-                    heavy = takes_heavy_lock(todo)
+                    heavy = rendering.takes_heavy_lock(todo)
                     place = heavy_place if heavy else machine_place
                     # it enters the queue with one slot, and declares each other one when it opens (MachineRoom)
                     parts = {name: 1 for name, focused in todo.items() if commands.splits(name, focused)}
