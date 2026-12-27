@@ -1,6 +1,7 @@
 """Nomes errados que só apareceriam no desenho, ou nem lá: efeito, transição, moldura, câmera, estado da sala. `planos` recusa o vídeo com eles.
 Só monta a sala e lê as funções; não desenha nada."""
 import difflib,inspect,types
+from movimento_ import SUAVE,valor,_eh_chaves
 GERAIS=('x','y','z','giro','incl','tomba','visivel','tom','luz','cores','tela','v')      # chaves que valem para qualquer peça (Sala._aplica e as telas)
 def quis(n,ha):
     """O fim da mensagem: o nome parecido, se houver, e todos os que existem."""
@@ -43,7 +44,7 @@ def _estado(S,est,diz):
     for n,v in est.items(): abre(n,v)
 def erros(v):
     """A lista de nomes errados do vídeo, com o nome certo quando dá para adivinhar."""
-    import efeitos,salas,curvas as C; from estudio import valor,SUAVE,_eh_chaves; from motor import Camera
+    import efeitos,salas,curvas as C; from motor import Camera
     def curva_errada(n):
         if n in SUAVE: return None
         try: C.ler(n)

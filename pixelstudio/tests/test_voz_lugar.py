@@ -2,7 +2,7 @@
 import contextlib,json,os,subprocess,sys,types,wave
 import numpy as np,pytest
 P=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0]=[q for q in (P,os.path.join(P,'comandos')) if q not in sys.path]
+sys.path[:0]=[P,os.path.join(P,'comandos')]      # os dois sempre, nesta ordem: com comandos/ na frente, `import acervo` acha o comando, e não o pacote
 import voz
 from som import pista
 R=voz.TAXA

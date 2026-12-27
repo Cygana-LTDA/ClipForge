@@ -15,6 +15,7 @@ BASE = Path(__file__).resolve().parents[1]
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 import estudio  # noqa: E402
+import atuacao_  # noqa: E402
 import efeitos  # noqa: E402
 import gente  # noqa: E402
 import rosto  # noqa: E402
@@ -185,10 +186,10 @@ def test_alvo_do_dedo_e_parametro():
 
 
 def test_acessorio_anda_no_tempo():
-    k = estudio._extra(estudio.Ator("cygana", pes=[None, dict(p=[(0, (0, 0, 0)), (1.0, (10, 4, 0), "linear")])]), 0.5, estudio.Plano("cygana", dur=2.0))
+    k = atuacao_._extra(estudio.Ator("cygana", pes=[None, dict(p=[(0, (0, 0, 0)), (1.0, (10, 4, 0), "linear")])]), 0.5, estudio.Plano("cygana", dur=2.0))
     assert k["pes"][0] is None and tuple(k["pes"][1]["p"]) == pytest.approx((5, 2, 0))
     a = estudio.Ator("cygana", acessorio=["pato", dict(nome="oculos", dy=[(0, 0.0), (1.0, 14.0, "linear")])])
-    assert [estudio._extra(a, t, estudio.Plano("cygana", dur=2.0))["acessorio"][1]["dy"] for t in (0.0, 0.5, 1.0)] == pytest.approx([0.0, 7.0, 14.0])
+    assert [atuacao_._extra(a, t, estudio.Plano("cygana", dur=2.0))["acessorio"][1]["dy"] for t in (0.0, 0.5, 1.0)] == pytest.approx([0.0, 7.0, 14.0])
 
 
 def test_a_base_nao_carrega_estas_pecas():

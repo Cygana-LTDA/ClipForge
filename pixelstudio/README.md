@@ -15,7 +15,7 @@ deitado, 480×270 entregue em 1920×1080 (veja [Formato da tela](#formato-da-tel
 | `historias/` | as fontes de cada história aprovada, uma pasta por vídeo, com `LEIA.md`: o que é preciso para gerar o vídeo de novo |
 
 Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`import fonte`, `import rosto`), depois de `import estudio`. Não crie
-`__init__.py` nessas três pastas nem dois arquivos com o mesmo nome. O acervo é importado pelo nome inteiro: `from acervo.lugares import padaria`.
+`__init__.py` nessas três pastas nem dois arquivos com o mesmo nome. O arquivo da história vem na frente: o daqui que teria um nome provável nela acaba em `_` (`movimento_.py`, `render_.py`). O acervo é importado pelo nome inteiro: `from acervo.lugares import padaria`.
 
 ## Onde entra cada coisa nova
 
@@ -25,7 +25,10 @@ Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`
 | Efeito sonoro ou música | **arquivo novo** (ou o do mesmo assunto) em `acervo/sons/` ou `acervo/musicas/`; peça de síntese que serve a vários, em `som/` |
 | Só de uma história | na pasta da história, nunca no acervo nem no motor |
 | Fontes de uma história **aprovada** | `historias/<canal>-<nome-curto>/` ([história aprovada](#história-aprovada)) |
-| Regra de legenda, balão, placa ou cartão | `motor/efeitos.py` (desenho) e `estudio.py` (quando e onde aparece) |
+| Quadro-chave, `Caminho`, `Tremor`; a curva escrita em texto | `motor/movimento_.py`; `motor/curvas.py` |
+| O que a pessoa faz a cada segundo, como a ação vira desenho, onde ela cai na tela; a câmera do plano | `motor/atuacao_.py` |
+| Texto, balão ou `Sobre` | `motor/letreiro_.py` (onde fica) e `motor/efeitos.py` (desenho) |
+| Legenda | `motor/legenda_.py` (como a fala se divide e em que linha fica) e `motor/efeitos.py` (desenho) |
 | Aviso de `confere` | `motor/render_.py` |
 | Peça de roupa, cabelo ou traço que serve a várias pessoas | `gente/rosto_elenco.py` (close) e `gente/gente_corpo.py` (corpo inteiro) |
 | Comando | `comandos/`, com o nome no quadro acima |

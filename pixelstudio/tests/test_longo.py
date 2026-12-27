@@ -2,8 +2,8 @@
 import json,os,subprocess,sys,time,types,wave
 import numpy as np,pytest
 P=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0]=[q for q in (P,os.path.join(P,'comandos')) if q not in sys.path]
-import estudio,formats,formato,render_,voz
+sys.path[:0]=[P,os.path.join(P,'comandos')]      # os dois sempre, nesta ordem: com comandos/ na frente, `import acervo` acha o comando, e não o pacote
+import estudio,atuacao_,formats,formato,render_,voz
 from estudio import Plano,Video
 from som import base as B,pista
 
@@ -37,7 +37,7 @@ def test_indice_acha_o_mesmo_plano(tmp_path):
     from motor import acaso
     a,L=0.,[]
     for j in range(300): a+=2.+2.5*acaso('lotus',0,j); L.append(a)
-    for t in (*np.arange(0,30,1/12),*np.arange(590,620,1/12)): assert estudio._piscada('lotus',t)==next(((1,2,1)[int((t-q)*12)] for q in L if 0<=(t-q)*12<3),0)
+    for t in (*np.arange(0,30,1/12),*np.arange(590,620,1/12)): assert atuacao_._piscada('lotus',t)==next(((1,2,1)[int((t-q)*12)] for q in L if 0<=(t-q)*12<3),0)
 
 def test_limite_so_na_horizontal(tmp_path,monkeypatch):
     v=longo(tmp_path,1,1200.); w=longo(tmp_path,1,1200.1); w.monta()      # na vertical não há limite

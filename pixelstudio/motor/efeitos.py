@@ -122,7 +122,7 @@ def medida_balao(s,larg):
     P=s.split(); L=[' '.join(P[i] for i in l) for l in _equilibra(s,larg,LETRA['p'])]
     return L,max(fonte.largura(l,LETRA['p']) for l in L)+20,len(L)*20+13
 def balao_deitado(img,s,centro,ponta,t,tipo='fala',larg=BALAO[1]):
-    """O balão da tela deitada: `centro` é o do balão, `ponta` onde o rabicho acaba, para qualquer lado. Onde ele fica é de Video._lugar_balao. Os tipos são os de `balao`."""
+    """O balão da tela deitada: `centro` é o do balão, `ponta` onde o rabicho acaba, para qualquer lado. Onde ele fica é de motor/letreiro_.py. Os tipos são os de `balao`."""
     L,w,h=medida_balao(s,larg); e=min(1,(t+1/24)/.17); w1,h1=max(12,int(w*e)),max(12,int(h*e)); X,Y=int(round(centro[0])),int(round(centro[1])); x0,y0=X-w1//2,Y-h1//2; x1,y1=x0+w1,y0+h1; r=8; claro=C('#F6F0E0')
     if tipo=='grito':      # pontas em toda a volta
         a,b=np.maximum(x0-XX,XX-x1+1),np.maximum(y0-YY,YY-y1+1); dente=lambda q:5*np.abs((q%10)-5)/5; dentro=((a<=0)&(b<=dente(XX-x0)))|((b<=0)&(a<=dente(YY-y0)))

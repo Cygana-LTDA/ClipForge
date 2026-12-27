@@ -10,6 +10,7 @@ BASE = Path(__file__).resolve().parents[1]
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 import estudio  # noqa: E402  abre motor/ e gente/
+import atuacao_  # noqa: E402
 import caixas  # noqa: E402
 import gente  # noqa: E402
 import gente_cabeca  # noqa: E402
@@ -161,9 +162,9 @@ def test_mao_do_close_muda_o_desenho_e_diz_onde_ficou():
 def test_mao_do_close_anda_no_tempo_e_a_legenda_a_ve(tmp_path):
     v = video(tmp_path, Plano(None, dur=1.0, close=Close("florista", mao=[dict(pose="segura", sobe=[(0, 0.0), (0.5, 1.0)])])))
     p = v.planos[0]
-    topo = [caixas.na_tela(v.onde_estao(p, t))[0][2] for t in (0.0, 0.25, 0.9)]
+    topo = [caixas.na_tela(atuacao_.onde_estao(p, t))[0][2] for t in (0.0, 0.25, 0.9)]
     assert (topo[0] == [] or topo[0][0][1] > topo[2][0][1]) and topo[2]
-    rosto_, (mao,) = caixas.na_tela(v.onde_estao(p, 0.9))[0][1:]
+    rosto_, (mao,) = caixas.na_tela(atuacao_.onde_estao(p, 0.9))[0][1:]
     assert mao[1] > rosto_[1] and mao[3] <= 320
 
 
@@ -174,7 +175,7 @@ def test_vista_de_cima_serve_a_toda_acao_e_vira_para_onde_anda(tmp_path):
         assert gente.desenha(quem, "cima", "andar", 0.2, girar=90)["m"].any(), quem
     v = video(tmp_path, Plano("pixel", dur=2.0, atores=[Ator("pixel", pos=[(0, (0, 3)), (1, (1, 3)), (2, (1, 4))], vista="cima")]))
     a = v.planos[0].atores[0]
-    assert [v._rumo(v.planos[0], a, t, 0.0) % 360 for t in (0.5, 1.5)] == [270.0, 180.0]      # -180 e 180 são o mesmo rumo
+    assert [atuacao_._rumo(v.planos[0], a, t, 0.0) % 360 for t in (0.5, 1.5)] == [270.0, 180.0]      # -180 e 180 são o mesmo rumo
 
 
 def test_deitado_na_cama_e_deitado_de_um_quarto_de_volta(tmp_path):
@@ -185,11 +186,11 @@ def test_deitado_na_cama_e_deitado_de_um_quarto_de_volta(tmp_path):
     with pytest.raises(ValueError, match="só existe em vista='lado'"):
         gente.desenha("zelador", "frente", "deitado")
     v = video(tmp_path, Plano("pixel", dur=1.0, atores=[Ator("mae", pos=(0, 3), deita="dir", piscar=True), Ator("mae", nome="b", pos=(0, 3.5), deita="esq", piscar=True), Ator("mae", nome="c", pos=(0, 4), piscar=True)]))
-    a, b, c = v.onde_estao(v.planos[0], 0.5)["atores"]
-    assert a["m"].shape[1] > a["m"].shape[0] and np.array_equal(a["m"], v.onde_estao(v.planos[0], 0.5)["atores"][0]["m"])
+    a, b, c = atuacao_.onde_estao(v.planos[0], 0.5)["atores"]
+    assert a["m"].shape[1] > a["m"].shape[0] and np.array_equal(a["m"], atuacao_.onde_estao(v.planos[0], 0.5)["atores"][0]["m"])
     assert a["cabeca"][0] > a["ancora"][0] and b["cabeca"][0] < b["ancora"][0]
     assert c["m"].shape[0] > c["m"].shape[1]
-    f = [caixas.na_tela(v2.onde_estao(v2.planos[0], 0.5))[0][1] for v2 in (video(tmp_path, Plano(None, dur=1.0, close=Close("mae", x=90, y=150, deitado=q))) for q in ("dir", "esq"))]
+    f = [caixas.na_tela(atuacao_.onde_estao(v2.planos[0], 0.5))[0][1] for v2 in (video(tmp_path, Plano(None, dur=1.0, close=Close("mae", x=90, y=150, deitado=q))) for q in ("dir", "esq"))]
     assert f[0][0] > 90 > f[1][2]
     with pytest.raises(ValueError):
         Close("mae", deitado="baixo")
@@ -209,8 +210,8 @@ def test_abraco_e_objeto_maior_na_mao():
 def test_acao_comeca_no_meio_e_emenda_sem_descer_o_braco(tmp_path):
     def mao(acao):
         v = video(tmp_path, Plano("pixel", dur=2.0, atores=Ator("pixel", pos=(0, 3), vista="lado", acao=[(0, "puxar"), (1.0, acao)])))
-        a = [v.onde_estao(v.planos[0], t)["atores"][0] for t in (0.95, 1.0, 1.1, 1.2, 1.3, 1.4)]
-        return [q["maos"]["dir"][1] - q["ancora"][1] for q in a], v._acao(v.planos[0], v.planos[0].atores[0], 1.2)
+        a = [atuacao_.onde_estao(v.planos[0], t)["atores"][0] for t in (0.95, 1.0, 1.1, 1.2, 1.3, 1.4)]
+        return [q["maos"]["dir"][1] - q["ancora"][1] for q in a], atuacao_._acao(v.planos[0], v.planos[0].atores[0], 1.2)
 
     solto, (_, zero) = mao("levantar_objeto")
     emenda, (nome, u) = mao(("levantar_objeto", "emenda"))

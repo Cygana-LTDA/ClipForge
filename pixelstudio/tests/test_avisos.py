@@ -9,6 +9,7 @@ BASE = Path(__file__).resolve().parents[1]
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 import estudio  # noqa: E402  abre motor/ e gente/
+import atuacao_  # noqa: E402
 import caixas  # noqa: E402
 import efeitos  # noqa: E402
 import moveis  # noqa: E402
@@ -67,12 +68,35 @@ def test_legenda_auto_vale_para_o_video_e_respeita_quem_disse_a_sua(tmp_path):
         x.linha_legenda(x.planos[0], 0)
 
 
+def test_a_legenda_segue_a_lista_de_planos_que_o_video_trocou(tmp_path):
+    P = lambda y: Plano(falas=["a"], legenda=dict(y=y))  # noqa: E731
+    v = video(tmp_path, P(60), P("auto"))
+    assert v.linha_legenda(v.planos[1], 0) == 60      # nada a cobrir: fica a linha do plano anterior
+    v.planos, v.pronto = [P(90), P("auto")], False
+    assert v.monta().linha_legenda(v.planos[1], 0) == 90
+
+
+def test_o_video_que_tem_o_seu_linha_legenda_e_obedecido(tmp_path):
+    class Meu(Video):
+        def linha_legenda(s, p, t):
+            return 90 if p.i == 0 else super().linha_legenda(p, t)
+
+    v = Meu("cafe", falas=[dict(f) for f in FALAS], pasta=str(tmp_path))
+    comum = video(tmp_path, Plano(falas=["a"], legenda=dict(y=90)))
+    v.plano(Plano(falas=["a"])), v.plano(Plano(falas=["a"], legenda="auto"))
+    v.monta()
+    for w in (v, comum):
+        w.quadro(6)
+    assert v._leg == comum._leg      # no desenho
+    assert v.linha_legenda(v.planos[1], 0) == 90      # e como linha do plano anterior
+
+
 def test_caixas_sem_desenhar_o_lugar_sao_as_da_cena(tmp_path):
     q = lambda x: Plano("pixel", atores=Ator("zelador", pos=(x, 3.6)))  # noqa: E731
     v = video(tmp_path, Plano("pixel", dur=1.0, atores=Ator("zelador", pos=[(0, (-0.5, 3.6)), (1, (0.5, 3.6))])), Plano(dur=1.0, close=Close("zelador")), Plano(dur=1.0, quadros=[q(0), q(0.3)]))
     for p in v.planos:
         v.cena(p, 0.4)
-        a, b = ([(f, M) for _, f, M in caixas.na_tela(i, p.divisao)] for i in (v.info, v.onde_estao(p, 0.4)))
+        a, b = ([(f, M) for _, f, M in caixas.na_tela(i, p.divisao)] for i in (v.info, atuacao_.onde_estao(p, 0.4)))
         assert a and a == b
 
 
@@ -141,7 +165,7 @@ def test_texto_cai_livre_nao_atravessa_rosto_e_cai_segue_igual(tmp_path):
     chega = lambda p, t: any("CAFÉ" in a for a in olha(v, p, t))  # noqa: E731
     assert chega(v.planos[0], 0.01) and not chega(v.planos[0], 0.5)
     assert not any(chega(v.planos[1], t) for t in (0.01, 0.09, 0.17, 0.5))
-    q = [v._queda(p, p.textos[0], 0) for p in v.planos[1:3]]
+    q = [v.letreiros.queda(p, p.textos[0], 0) for p in v.planos[1:3]]
     assert q[0] < 40 and q[1] == 40      # sem rosto no caminho, é o mesmo 'cai'
     assert (v.cena(v.planos[2], 0.05) == v.cena(v.planos[3], 0.05)).all()
 

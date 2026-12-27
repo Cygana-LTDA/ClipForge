@@ -196,7 +196,7 @@ def sol(img,t,d,pt,info,forca=.16,x0=None,larg=None,cor='#FFE6A8',inc=.62):
 
 # molduras: faixa de cinema para os olhos -----------------------------------------------------------------------------------
 TINTA=C('#111219')
-Y0,Y1=formato.escolhe((92,190),(52,199))      # a cabeça de um close, do alto do cabelo ao pescoço: na deitada, o rosto é uma vez e meia maior e o pescoço fica na linha 184 (estudio._onde_close)
+Y0,Y1=formato.escolhe((92,190),(52,199))      # a cabeça de um close, do alto do cabelo ao pescoço: na deitada, o rosto é uma vez e meia maior e o pescoço fica na linha 184 (_onde_close, em motor/atuacao_.py)
 def _faixa(img,a,b): img=img.copy(); img[:a]=TINTA; img[b:]=TINTA; img[a-1:a]=C('#3A3E49'); img[b:b+1]=C('#3A3E49'); return img
 def faixa_fecha(img,t): u=min(1,t/.30); u=1-(1-u)**3; return _faixa(img,int(round(Y0*u)),int(round(H-(H-Y1)*u)))
 def faixa(img,t): return _faixa(img,Y0,Y1)

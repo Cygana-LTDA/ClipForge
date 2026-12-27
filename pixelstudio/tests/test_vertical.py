@@ -172,6 +172,7 @@ def cenas(estudio):
 
 
 def filma(R, estudio, pasta):
+    import atuacao_
     import caixas
 
     v = estudio.Video("pixel", falas=[dict(f) for f in FALAS], nome="registro", pasta=pasta)
@@ -186,12 +187,12 @@ def filma(R, estudio, pasta):
             chave = f"{nome} q{int(round(u * estudio.QPS)):02d}"      # quadro contado dentro da cena: mexer numa não renomeia as seguintes
             R.quadro("cenas", chave, v.quadro(n))
             if p.close or p.atores or p.quadros:
-                R.nota("caixas", chave, [(a["nome"], f, M) for a, f, M in caixas.na_tela(v.onde_estao(p, u), p.divisao)])
+                R.nota("caixas", chave, [(a["nome"], f, M) for a, f, M in caixas.na_tela(atuacao_.onde_estao(p, u), p.divisao)])
         if p.trechos and p.legenda is not False:
             R.nota("legenda_linha", nome, v.linha_legenda(p, tempos[0]))
         for x in p.textos:
             if x.entra == "cai_livre":
-                R.nota("queda", f"{nome} {x.texto}", v._queda(p, x, p.quando(x.ini)))
+                R.nota("queda", f"{nome} {x.texto}", v.letreiros.queda(p, x, p.quando(x.ini)))
         if nome == "camera":
             R.nota("camera", nome, v.camera(p, tempos[-1]).tupla())
 
@@ -242,6 +243,7 @@ EFEITOS = dict(
 
 
 def efeitos_e_molduras(R, estudio, pasta):
+    import caixas
     import efeitos
     from acervo.efeitos import extras, luz_na_pessoa  # noqa: F401  importar registra
 
@@ -254,7 +256,7 @@ def efeitos_e_molduras(R, estudio, pasta):
     info["S"].ativa()
     R.quadro("efeitos", "base", base)
     for nome, (em, t, k) in EFEITOS.items():
-        img = efeitos.EFEITOS[nome](base.copy(), t, p.dur, v._ponto(p, em, 0.5, info), info, **k)
+        img = efeitos.EFEITOS[nome](base.copy(), t, p.dur, caixas._ponto(p, em, 0.5, info), info, **k)
         R.quadro("efeitos", nome, img)
     for nome in sorted(efeitos.MOLDURAS):
         R.quadro("molduras", nome, efeitos.MOLDURAS[nome](base.copy(), 0.15))
@@ -301,13 +303,14 @@ def na_tela_no_lugar(R, estudio):
     """test_nao_pisca guarda estes desenhos soltos; aqui, onde o Sobre de cada um os põe na tela."""
     from acervo.efeitos import pisca
     from acervo.objetos import na_tela
+    from letreiro_ import Letreiros
 
-    v = estudio.Video.__new__(estudio.Video)
+    letreiros = Letreiros({})
     p = estudio.Plano(dur=3)
     a, _ = bases()
     for nome, o, t in (("aviao alto", na_tela.aviao_alto(), 1.6), ("aviao", na_tela.aviao(), 1.4), ("chamada", na_tela.chamada("ANA"), 0.5), ("palpebras", pisca.palpebras(lambda t: 0.45), 0.0)):
         img = a.copy()
-        v._sobre(img, o, p, t)
+        letreiros.sobre(img, o, p, t)
         R.quadro("na_tela", nome, img)
 
 
