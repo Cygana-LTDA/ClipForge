@@ -11,6 +11,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
+import media_tools
+import module_home
 import scheduler
 from build_cache import StageReceipt, content_hash, file_stamp, input_key, tool_stamp, tree_content
 
@@ -19,7 +21,7 @@ def frames_receipt(ed: adlib.Edit, work: Path, overlay: Path | None = None) -> S
     """Receipt of the full UI render in <work>/ov: valid while the overlay folder, the renderer,
     node and the browser are the ones that produced it. The range preview reads it to reuse frames.
     `overlay`: the overlay folder to key (build.py --plan passes the one its dry run assembled)."""
-    renderer = adlib.MODULE_DIR / "renderer"
+    renderer = module_home.MODULE_DIR / "renderer"
     frames = [work / "ov" / f"o_{i:04d}.png" for i in range(ed.total_frames)]
     dependencies = work / ".build-cache" / "frame-dependencies.json"
     # Same candidates as frames.js's browserPath(). When that executable changes, its
@@ -39,18 +41,18 @@ def stage_frames(ed: adlib.Edit, work: Path, workers: int, reuse: Path | None = 
     frames-sigs.json (what each frame paints). `reuse`: a work folder whose frames with an identical
     signature are copied instead of rendered: the main version's for a hook, or `work` itself with
     --blocks (the previous ov/ stays in place until the new render is complete)."""
-    renderer = adlib.MODULE_DIR / "renderer"
+    renderer = module_home.MODULE_DIR / "renderer"
     ov = work / "ov"
     dependencies = work / ".build-cache" / "frame-dependencies.json"
     receipt = frames_receipt(ed, work)
     if len(list(ov.glob("o_*.png"))) == ed.total_frames and receipt.matches():
-        adlib.log(f"frames: {ed.total_frames} quadros de interface reaproveitados")
+        media_tools.log(f"frames: {ed.total_frames} quadros de interface reaproveitados")
         scheduler.note_reused()
         return
-    if not adlib.renderer_ready(renderer):
-        raise RuntimeError(adlib.renderer_missing(renderer))
+    if not module_home.renderer_ready(renderer):
+        raise RuntimeError(module_home.renderer_missing(renderer))
     receipt.invalidate()
-    adlib.log(f"frames: renderizando {ed.total_frames} quadros de interface")
+    media_tools.log(f"frames: renderizando {ed.total_frames} quadros de interface")
     dependencies.parent.mkdir(parents=True, exist_ok=True)
     dependencies.unlink(missing_ok=True)
     # Render into temp names and publish only a complete render: an interrupted or failed render
@@ -90,7 +92,7 @@ def stage_frames(ed: adlib.Edit, work: Path, workers: int, reuse: Path | None = 
     if json.loads(dependencies.read_text(encoding="utf-8"))["allAssetsTracked"] is True:
         receipt.save()
     else:
-        adlib.log("frames: reuso desativado para ativos fora da pasta overlay")
+        media_tools.log("frames: reuso desativado para ativos fora da pasta overlay")
 
 
 def _swap_folder(new: Path, dest: Path) -> None:
@@ -127,6 +129,10 @@ def png_format(path: Path) -> tuple[int, int]:
     return head[24], head[25]
 
 
+def rgba_command(src: Path, dst: Path) -> list[str]:
+    return ["ffmpeg", "-v", "error", "-y", "-i", str(src), "-pix_fmt", "rgba", str(dst)]
+
+
 def frame_to_rgba(src: Path, dst: Path) -> None:
     if png_format(src) == (8, 6):
         try:
@@ -134,7 +140,7 @@ def frame_to_rgba(src: Path, dst: Path) -> None:
         except OSError:
             shutil.copy2(src, dst)
     else:
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-pix_fmt", "rgba", str(dst)])
+        media_tools.run(rgba_command(src, dst))
 
 
 def normalize_overlay_frames(ov: Path, dest: Path, workers: int = 8) -> Path:
@@ -157,5 +163,5 @@ def normalize_overlay_frames(ov: Path, dest: Path, workers: int = 8) -> Path:
     dest.mkdir(parents=True)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         list(pool.map(lambda f: frame_to_rgba(f, dest / f.name), frames))
-    adlib.log(f"overlay frames normalized to rgba in {dest}")
+    media_tools.log(f"overlay frames normalized to rgba in {dest}")
     return dest

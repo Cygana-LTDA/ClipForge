@@ -159,7 +159,7 @@ def test_transcribe_by_region_isolates_regions(monkeypatch):
         # Whisper stretches the last word past the clip: it must be clipped to the clip end
         return [{"text": "a", "start": 0.1, "end": 0.3, "p": 0.9}, {"text": "b", "start": 0.4, "end": 99.0, "p": 0.9}]
 
-    monkeypatch.setattr(speakers.adlib, "transcribe", fake_transcribe)
+    monkeypatch.setattr(speakers.speech, "transcribe", fake_transcribe)
     a = np.zeros(16000 * 10, np.float32)
     regions = [{"start": 1.0, "end": 2.0}, {"start": 2.2, "end": 3.0}, {"start": 8.0, "end": 8.05}]
     words = speakers.transcribe_by_region(a, 16000, regions, "", "pt")
@@ -190,13 +190,6 @@ def test_phrase_level_ignores_unmeasured_words():
     words = [{"text": "a", "start": 0.0, "end": 0.2, "db": -20.0, "speaker": "presenter"},
              {"text": "b", "start": 0.2, "end": 0.2, "db": -99.0, "speaker": "presenter"}]
     assert speakers.group_phrases(words)[0]["db"] == -20.0
-
-
-def test_write_json_atomic(tmp_path):
-    p = tmp_path / "speakers.json"
-    speakers.write_json_atomic(p, {"schema": speakers.SCHEMA, "text": "ação"})
-    assert json.loads(p.read_text(encoding="utf-8"))["text"] == "ação"
-    assert not (tmp_path / "speakers.json.tmp").exists()
 
 
 # ---------------------------------------------------------------- takes.py
@@ -317,7 +310,7 @@ def test_transcribe_by_region_flushes_one_progress_line_per_region(monkeypatch):
         seen_before_call.append(out.flushed)
         return [{"text": "a", "start": 0.1, "end": 0.3, "p": 0.9}]
 
-    monkeypatch.setattr(speakers.adlib, "transcribe", fake_transcribe)
+    monkeypatch.setattr(speakers.speech, "transcribe", fake_transcribe)
     a = np.zeros(16000 * 10, np.float32)
     regions = [{"start": 1.0, "end": 2.0}, {"start": 4.0, "end": 5.0}, {"start": 8.0, "end": 9.0}]
     speakers.transcribe_by_region(a, 16000, regions, "", "pt", offset=100.0)
@@ -423,7 +416,7 @@ def test_region_cache_transcribes_a_region_once(tmp_path, monkeypatch):
     raw = tmp_path / "raw.MOV"
     raw.write_bytes(b"not a video, only an identity")
     calls = []
-    monkeypatch.setattr(speakers.adlib, "transcribe", lambda clip, hot, lang: calls.append(len(clip)) or [
+    monkeypatch.setattr(speakers.speech, "transcribe", lambda clip, hot, lang: calls.append(len(clip)) or [
         {"text": "oi", "start": 0.1, "end": 0.3, "p": 0.9}])
     a = np.zeros(SR * 4, np.float32)
     regions = [{"start": 1.0, "end": 2.0}]
@@ -447,7 +440,7 @@ def test_range_words_uses_real_context_and_the_energy_onset(monkeypatch):
         return [{"text": "antes", "start": 0.0, "end": 0.4, "p": 0.9},        # 1.5-1.9 s: before the range
                 {"text": "Tudo", "start": 0.5, "end": 1.2, "p": 0.9},         # glued to the range start (2.0)
                 {"text": "bem", "start": 1.2, "end": 1.6, "p": 0.9}]
-    monkeypatch.setattr(takes.adlib, "transcribe", fake)
+    monkeypatch.setattr(takes.speech, "transcribe", fake)
     a = _voice([(1.2, 1.8, -20), (2.45, 3.1, -20)], 5)
     words, on, off = takes.range_words(a, SR, 2.0, 4.0, "", "pt")
     assert heard == [pytest.approx(2.5)]
@@ -460,7 +453,7 @@ def test_range_words_uses_real_context_and_the_energy_onset(monkeypatch):
 
 
 def test_range_words_at_the_start_of_the_file_and_in_silence(monkeypatch):
-    monkeypatch.setattr(takes.adlib, "transcribe", lambda clip, hot, lang: [{"text": "Oi", "start": 0.0, "end": 0.5, "p": 1.0}])
+    monkeypatch.setattr(takes.speech, "transcribe", lambda clip, hot, lang: [{"text": "Oi", "start": 0.0, "end": 0.5, "p": 1.0}])
     a = _voice([(0.0, 0.5, -20)], 2)
     words, on, _ = takes.range_words(a, SR, 0.0, 1.0, "", "pt")
     assert words[0]["start"] == 0.0 and on == pytest.approx(0.0, abs=0.02) and "startShiftMs" not in words[0]

@@ -5,14 +5,17 @@ import os
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import ad_files
 import adlib
+import media_tools
 import plate_filters
 import scheduler
-from build_cache import file_stamp, input_key, tool_stamp, write_json
+from build_cache import code_digest, file_stamp, input_key, other_code, tool_stamp
+from safe_write import write_json
 
 # Block mode (build.py --blocks, or CLIPFORGE_VERTICAL_AD_BLOCKS=1): see BLOCK_SECONDS.
 BLOCKS_ENV = "CLIPFORGE_VERTICAL_AD_BLOCKS"
@@ -71,8 +74,8 @@ def file_digest(path: Path) -> str:
 
 def stream_extradata(path: Path) -> str:
     """Hash of the H.264 SPS/PPS (avcC) of the first video stream."""
-    r = adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=extradata_hash",
-                   "-show_data_hash", "sha256", "-of", "csv=p=0", str(path)])
+    r = media_tools.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=extradata_hash",
+                         "-show_data_hash", "sha256", "-of", "csv=p=0", str(path)])
     return r.stdout.strip()
 
 
@@ -80,8 +83,8 @@ def check_timeline(path: Path, frames: int) -> None:
     """The joined video must have `frames` packets whose presentation times start at 0 and step by
     exactly one frame: a joint that drops, duplicates or shifts a frame would show up here (and as
     audio drift after mux_delivery, which copies the video and pads the audio to it)."""
-    r = adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts",
-                   "-of", "csv=p=0", str(path)])
+    r = media_tools.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts",
+                         "-of", "csv=p=0", str(path)])
     pts = sorted(int(x) for x in r.stdout.split() if x.strip() and x.strip() != "N/A")
     if len(pts) != frames:
         raise RuntimeError(f"{path.name}: {len(pts)} frames with timestamps, expected {frames}")
@@ -125,6 +128,15 @@ def publish_block(path: Path, frames: int, encode) -> dict:
     return meta
 
 
+def join_line(file: str, frames: int, fps: int) -> str:
+    """One block in the list of the concat demuxer; join_blocks says why it declares its length."""
+    return "file '" + file.replace("'", "'\\''") + f"'\nduration {frames / fps:.6f}\n"
+
+
+def join_command(lst: Path, extra: list[str], out: Path) -> list[str]:
+    return ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-map", "0:v", "-c", "copy", *extra, str(out)]
+
+
 def join_blocks(files: list[Path], metas: list[dict], frames: int, out: Path, extra: list[str], fps: int) -> None:
     """Concat demuxer stream copy of `files` into `out` (a temp path the caller publishes)."""
     extradata = {m["extradata"] for m in metas}
@@ -138,10 +150,8 @@ def join_blocks(files: list[Path], metas: list[dict], frames: int, out: Path, ex
         # exact length (frames / fps): the demuxer otherwise places the next block at the end of
         # the previous one's last packet, and a plate whose last frame came out a few ticks short
         # (real Pixel ramp R1 and R11: 3.233008 s for 97 frames) shifted every later frame.
-        lst.write_text("".join("file '" + f.resolve().as_posix().replace("'", "'\\''") + "'\n"
-                               f"duration {m['frames'] / fps:.6f}\n" for f, m in zip(files, metas)), encoding="utf-8")
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-map", "0:v",
-                   "-c", "copy", *extra, str(out)])
+        lst.write_text("".join(join_line(f.resolve().as_posix(), m["frames"], fps) for f, m in zip(files, metas)), encoding="utf-8")
+        media_tools.run(join_command(lst, extra, out))
     finally:
         lst.unlink(missing_ok=True)
     n = ad_files.count_frames(out)
@@ -154,20 +164,47 @@ def segment_label(ed: adlib.Edit, seg) -> str:
     return ed.takes[seg].id if isinstance(seg, int) else {"intro": "abertura", "end": "tela final"}[seg]
 
 
-def base_block(ed: adlib.Edit, seg, n: int, plate: Path | None) -> tuple[list[str], str, str]:
-    """(FFmpeg inputs, filter, cache key) of one base block: take plate `plate` (keyed by its bytes)
-    for a take segment, colour black for 'intro'/'end'."""
+def block_graph(ed: adlib.Edit, seg, n: int, plate: Path | None) -> tuple[list[str], str]:
+    """(FFmpeg inputs, filter) of one base block."""
     fps = ed.fps
     if isinstance(seg, int):
         inputs = ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={fps}:d=1", "-i", str(plate)]
         filt = (f"[0]format=yuv420p,setsar=1,trim=end_frame=0[s0];[1]{plate_filters.plate_join(ed)}[s1];"
                 f"[s0][s1]concat=n=2:v=1:a=0,fps={fps}[v]")
-        source = ["plate", file_digest(plate)]
     else:
         inputs = ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={fps}:d={n / fps + 1}"]
         filt = f"[0]format=yuv420p,setsar=1,trim=end_frame={n},fps={fps}[v]"
-        source = ["black"]
-    return inputs, filt, input_key("base-block-v1", tool_stamp("ffmpeg"), fps, n, filt, BASE_X264, BASE_VUI_BSF, source)
+    return inputs, filt
+
+
+def block_command(inputs: list[str], filt: str, n: int, out: Path) -> list[str]:
+    return ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", filt, "-map", "[v]", "-frames:v", str(n),
+            *BASE_X264, "-bsf:v", BASE_VUI_BSF, "-an", str(out)]
+
+
+def drawn_blocks() -> list:
+    """The commands of a block of a plate and of a black one, for an invented ad."""
+    ed = SimpleNamespace(fps=30, data={"grade": "neutral"})
+    return [block_command(*block_graph(ed, seg, 30, Path("<plate 0>")), 30, Path("<block>")) for seg in (0, "end")]
+
+
+# The digest of code_block() when every block on disk was made. Like base_stage.FILTERS_OF_ALWAYS: whoever changes the command leaves it as it is.
+BLOCK_OF_ALWAYS = "517abaa58a2155d34c9452129ba8a36273aeba0194e91db02af3c50de347885c"
+
+
+def code_block() -> str:
+    """How the code encodes a block of the base, which the key of the block sees only in part."""
+    return code_digest(drawn_blocks())
+
+
+def base_block(ed: adlib.Edit, seg, n: int, plate: Path | None) -> tuple[list[str], str, str]:
+    """(FFmpeg inputs, filter, cache key) of one base block: take plate `plate` (keyed by its bytes)
+    for a take segment, colour black for 'intro'/'end'."""
+    fps = ed.fps
+    inputs, filt = block_graph(ed, seg, n, plate)
+    source = ["plate", file_digest(plate)] if isinstance(seg, int) else ["black"]
+    return inputs, filt, input_key("base-block-v1", tool_stamp("ffmpeg"), fps, n, filt, BASE_X264, BASE_VUI_BSF, source,
+                                   *other_code(code_block(), BLOCK_OF_ALWAYS))
 
 
 def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list[Path], output: Path) -> None:
@@ -191,9 +228,7 @@ def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list
         meta = cached_block(path, n)
         if meta is None:
             t0 = time.perf_counter()
-            meta = publish_block(path, n, lambda tmp, inputs=inputs, filt=filt, n=n: adlib.run(
-                ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", filt, "-map", "[v]", "-frames:v", str(n),
-                 *BASE_X264, "-bsf:v", BASE_VUI_BSF, "-an", str(tmp)]))
+            meta = publish_block(path, n, lambda tmp, inputs=inputs, filt=filt, n=n: media_tools.run(block_command(inputs, filt, n, tmp)))
             encoded.append(f"{label} ({n} quadros, {time.perf_counter() - t0:.1f} s)")
         else:
             reused.append(label)
@@ -210,10 +245,10 @@ def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list
                                             "segments": segments})
     if not encoded:
         scheduler.note_reused()                      # one block encoded takes what the whole picture would
-    adlib.log(f"base: {len(segments)} blocos; reaproveitados: {', '.join(reused) or 'nenhum'}; "
-              f"recodificados: {'; '.join(encoded) or 'nenhum'}; junção {time.perf_counter() - t0:.1f} s; "
-              f"total {time.perf_counter() - started:.1f} s")
-    adlib.log(f"base.mp4: {ed.total_frames} frames")
+    media_tools.log(f"base: {len(segments)} blocos; reaproveitados: {', '.join(reused) or 'nenhum'}; "
+                    f"recodificados: {'; '.join(encoded) or 'nenhum'}; junção {time.perf_counter() - t0:.1f} s; "
+                    f"total {time.perf_counter() - started:.1f} s")
+    media_tools.log(f"base.mp4: {ed.total_frames} frames")
 
 
 def load_base_blocks(ed: adlib.Edit, work: Path) -> list[dict] | None:

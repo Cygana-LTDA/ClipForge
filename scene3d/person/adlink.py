@@ -27,6 +27,27 @@ def adlib():
     return m
 
 
+def ad_grade():
+    """The rules and the filters of the edit's `grade`."""
+    scripts_on_path()
+    import ad_grade as m
+    return m
+
+
+def media_tools():
+    """FFmpeg and ffprobe, as the ad opens a recording."""
+    scripts_on_path()
+    import media_tools as m
+    return m
+
+
+def speech():
+    """The text of a take on the times Whisper heard."""
+    scripts_on_path()
+    import speech as m
+    return m
+
+
 def adcolor():
     scripts_on_path()
     import adcolor as m

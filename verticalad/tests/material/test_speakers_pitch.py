@@ -10,9 +10,10 @@ import numpy as np
 import pytest
 
 
-import adlib  # noqa: E402
 import ingest  # noqa: E402
+import media_tools  # noqa: E402
 import speakers  # noqa: E402
+import speech  # noqa: E402
 import takes  # noqa: E402
 
 SR = 16000
@@ -103,9 +104,9 @@ def test_one_voice_with_intonation_is_not_split():
 def test_cli_by_pitch_keeps_the_speaker_map_shape(tmp_path, monkeypatch, dialogue):
     a, words = dialogue
     plain = [{k: w[k] for k in ("text", "start", "end", "p")} for w in words]
-    monkeypatch.setattr(adlib, "ffprobe_json", lambda src: {"format": {"duration": str(len(a) / SR)}})
-    monkeypatch.setattr(adlib, "extract_wav", lambda src, out, *rest: out)
-    monkeypatch.setattr(adlib, "read_wav", lambda p: (a, SR))
+    monkeypatch.setattr(media_tools, "ffprobe_json", lambda src: {"format": {"duration": str(len(a) / SR)}})
+    monkeypatch.setattr(speech, "extract_wav", lambda src, out, *rest: out)
+    monkeypatch.setattr(speech, "read_wav", lambda p: (a, SR))
     monkeypatch.setattr(speakers, "transcribe_by_region", lambda *args, **kw: [dict(w) for w in plain])
     monkeypatch.setattr(speakers.facelib, "probe_frame", lambda src: (1080, 1920, False))
     monkeypatch.setattr(speakers.facelib, "resolve_face", lambda *args, **kw: {"x": None, "y": None, "method": "none"})
@@ -180,9 +181,9 @@ def test_a_pause_ends_the_phrase_so_a_one_word_reply_is_a_turn():
 def test_cli_by_pitch_one_voice_alternating_keeps_everyone_presenter(tmp_path, monkeypatch):
     a, words = take(ONE_MAN)
     plain = [{k: w[k] for k in ("text", "start", "end", "p")} for w in words]
-    monkeypatch.setattr(adlib, "ffprobe_json", lambda src: {"format": {"duration": str(len(a) / SR)}})
-    monkeypatch.setattr(adlib, "extract_wav", lambda src, out, *rest: out)
-    monkeypatch.setattr(adlib, "read_wav", lambda p: (a, SR))
+    monkeypatch.setattr(media_tools, "ffprobe_json", lambda src: {"format": {"duration": str(len(a) / SR)}})
+    monkeypatch.setattr(speech, "extract_wav", lambda src, out, *rest: out)
+    monkeypatch.setattr(speech, "read_wav", lambda p: (a, SR))
     monkeypatch.setattr(speakers, "transcribe_by_region", lambda *args, **kw: [dict(w) for w in plain])
     monkeypatch.setattr(speakers.facelib, "probe_frame", lambda src: (1080, 1920, False))
     monkeypatch.setattr(speakers.facelib, "resolve_face", lambda *args, **kw: {"x": None, "y": None, "method": "none"})

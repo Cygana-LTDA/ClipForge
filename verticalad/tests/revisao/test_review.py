@@ -159,14 +159,6 @@ def test_invalid_decisions_are_rejected(doc):
         review.validate_decisions(doc)
 
 
-def test_atomic_write_replaces_without_leftovers(tmp_path):
-    p = tmp_path / "review" / "listen.json"
-    review.write_json_atomic(p, {"a": "ç"})
-    review.write_json_atomic(p, {"a": 2})
-    assert json.loads(p.read_text(encoding="utf-8")) == {"a": 2}
-    assert [f.name for f in p.parent.iterdir()] == ["listen.json"]
-
-
 # ---------------------------------------------------------------- cut edges and cover
 
 def test_edge_offscreen_finds_dictation_and_ignores_presenter_breath_and_noise():
@@ -213,9 +205,9 @@ def _edge_case(tmp_path, monkeypatch, env, words, **smap):
     take = SimpleNamespace(id="R4", audio="voice", start=3.0, end=6.0, out=0.0, out_end=3.0)
     ed = SimpleNamespace(takes=[take], path=tmp_path / "edit.json", source=str(raw), data={})
     monkeypatch.setattr(review, "take_source", lambda ed, take: raw)
-    monkeypatch.setattr(review.adlib, "extract_wav", lambda *a, **k: None)
-    monkeypatch.setattr(review.adlib, "read_wav", lambda p: (None, 16000))
-    monkeypatch.setattr(review.adlib, "envelope", lambda a, sr, step: np.array(env, float))
+    monkeypatch.setattr(review.speech, "extract_wav", lambda *a, **k: None)
+    monkeypatch.setattr(review.speech, "read_wav", lambda p: (None, 16000))
+    monkeypatch.setattr(review.speech, "envelope", lambda a, sr, step: np.array(env, float))
     items, report = [], {}
     review.check_cut_edges(ed, work / "review", items, report)
     return items, report

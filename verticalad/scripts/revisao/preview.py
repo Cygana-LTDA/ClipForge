@@ -57,10 +57,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
 import capface
+import media_tools
+import module_home
 import safearea
 import zones
 
-RENDERER = adlib.MODULE_DIR / "renderer"
+RENDERER = module_home.MODULE_DIR / "renderer"
 W, H = 1080, 1920
 ACTION_COLUMN = (940, 1000, 140, 500)          # x, y, w, h: Reels like/comment/share column
 CAPTION_BAND = (0, 1120, 1080, 120)            # #cap is centred on y=1180 (template/overlay.html)
@@ -92,7 +94,7 @@ def review_mask() -> str:
 
 
 def load_timing_js(path: Path) -> dict:
-    """window.TIMING = {...}; as written by build.py stage_words (adlib.write_js)."""
+    """window.TIMING = {...}; as written by words_stage.stage_words (module_home.write_js)."""
     return json.loads(path.read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))
 
 
@@ -129,7 +131,7 @@ def ensure_timing(ed: adlib.Edit, edit_arg: str, root: Path, work: Path, hook: s
         cache = root / "cache"                        # per-folder legacy cache, as in build.run_build
         missing = take_speech.missing_words(ed, cache)
         if not missing:
-            adlib.log(f"prévia: {why}; regenerando palavras e overlay só do cache, sem Whisper")
+            media_tools.log(f"prévia: {why}; regenerando palavras e overlay só do cache, sem Whisper")
             with workspace_lock(root):                # a build of this folder may be writing it
                 words_stage.stage_words(ed, work, cache, cache_only=True)
                 overlay_folder.stage_overlay(ed, work)
@@ -137,8 +139,8 @@ def ensure_timing(ed: adlib.Edit, edit_arg: str, root: Path, work: Path, hook: s
             raise SystemExit(f"{why}, e {', '.join(missing)} não têm palavras em cache. Rode a etapa words pela fila do Whisper:\n  "
                              + take_speech.whisper_command(edit_arg, str(root), len(missing)) + (f" --hook {hook}" if hook else ""))
         else:
-            adlib.log(f"! prévia: {why}; {', '.join(missing)} sem palavras em cache: legendas desatualizadas "
-                      "até rodar a etapa words pela fila do Whisper")
+            media_tools.log(f"! prévia: {why}; {', '.join(missing)} sem palavras em cache: legendas desatualizadas "
+                            "até rodar a etapa words pela fila do Whisper")
     return load_timing_js(work / "timing.js")
 
 
@@ -358,7 +360,7 @@ def build_filter(entries: list[dict], fps: int, timing: dict, has_base: bool, fo
     if has_base:
         sel = "+".join(f"eq(n\\,{f})" for f in frames)
         gl = "+".join(f"between(t,{a},{b})" for a, b in timing.get("glitch", [])) or "0"
-        # same glitch as build.py stage_compose, evaluated on the original timestamps (before setpts)
+        # same glitch as compose_stage.stage_compose, evaluated on the original timestamps (before setpts)
         base = (f"[0]select='{sel}',rgbashift=rh=-14:bh=14:rv=4:enable='{gl}',noise=alls=18:allf=t:enable='{gl}',"
                 f"setpts=N/({fps}*TB)[b]")
     else:
@@ -413,8 +415,8 @@ def find_font() -> str | None:
 
 def render_ui(html: Path, outdir: Path, fps: int, frames: list[int], rects: Path | None = None,
               browser: list[str] | None = None) -> dict:
-    if not adlib.renderer_ready(RENDERER):
-        raise SystemExit(adlib.renderer_missing(RENDERER))
+    if not module_home.renderer_ready(RENDERER):
+        raise SystemExit(module_home.renderer_missing(RENDERER))
     outdir.mkdir(parents=True, exist_ok=True)
     for old in outdir.glob("o_*.png"):        # only our own previous preview frames
         old.unlink()
@@ -475,9 +477,9 @@ def main():
         entries = select_frames(timing, args.sample, cover_t, anchors, ends)
         left_out = left_out_line(key_moments(timing, cover_t, ends), args.sample)
     frames = [e["frame"] for e in entries]
-    adlib.log(f"preview frames: {frames}")
+    media_tools.log(f"preview frames: {frames}")
     if left_out:
-        adlib.log("! prévia: " + left_out)
+        media_tools.log("! prévia: " + left_out)
 
     ovdir = rv / "preview-frames"
     t0 = time.time()
@@ -489,14 +491,14 @@ def main():
     # the largest box allowed at the height of each card that leaves the safe area (2026-12-09)
     free = safearea.free_boxes(all_rects, violations, dests, ed.fps) if all_rects is not None else []
     for line in zone_warnings:
-        adlib.log("! " + line)
+        media_tools.log("! " + line)
     for line in zone_lines + caption_fit + safearea.free_box_lines(free):
-        adlib.log("prévia: " + line)
+        media_tools.log("prévia: " + line)
     # caption groups over captions.maxWords (`|` groups are never split by the words stage)
     import capstyle
     group_words, group_lines = capstyle.max_words_report(ed, work)
     for line in group_lines:
-        adlib.log("prévia: " + line)
+        media_tools.log("prévia: " + line)
 
     # caption over the face or the neck (capface.py), on a few frames of base.mp4 per take
     if all_rects is not None:
@@ -504,15 +506,15 @@ def main():
     else:
         face_report = {"checked": False, "reason": "sem rects.json", "takes": [], "lines": []}
     if not face_report["checked"]:
-        adlib.log(f"! legenda × rosto não conferida: {face_report['reason']}")
+        media_tools.log(f"! legenda × rosto não conferida: {face_report['reason']}")
     for line in face_report["lines"] + face_report.get("confirmed", []):
-        adlib.log("prévia: " + line)
+        media_tools.log("prévia: " + line)
     # punch-in × head (capface.punch_in): IRISAC 09/12, zoom 1.12 on R7 cut the top of the head
     punch = capface.punch_in(ed, work)
     if not punch["checked"]:
-        adlib.log(f"! punch-in × cabeça não conferido: {punch['reason']}")
+        media_tools.log(f"! punch-in × cabeça não conferido: {punch['reason']}")
     for line in punch["lines"]:
-        adlib.log("prévia: " + line)
+        media_tools.log("prévia: " + line)
     marks = None
     if all_rects is not None:
         bands = capface.caption_bands(ed, all_rects)
@@ -533,7 +535,7 @@ def main():
     if has_base:
         inputs = ["-i", str(base)]
     else:
-        adlib.log(f"! {base} not found: compositing over dark grey (run --stages base for the real plate)")
+        media_tools.log(f"! {base} not found: compositing over dark grey (run --stages base for the real plate)")
         inputs = ["-f", "lavfi", "-i", f"color=c=0x2a2a2a:s={W}x{H}:r={fps}"]
     for f in frames:
         inputs += ["-i", str(ovdir / f"o_{f:04d}.png")]
@@ -542,9 +544,9 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     t1 = time.time()
     redact = redact_marks(ed, entries)
-    adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", build_filter(entries, fps, timing, has_base, find_font(), dests=dests,
+    media_tools.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", build_filter(entries, fps, timing, has_base, find_font(), dests=dests,
                                                                                          marks=marks, redact=redact),
-               "-map", "[v]", "-frames:v", "1", "-update", "1", str(out)])
+                     "-map", "[v]", "-frames:v", "1", "-update", "1", str(out)])
     t_compose = time.time() - t1
 
     report = {"edit": str(ed.path), "work": str(work), "fps": fps, "totalFrames": total, "base": str(base) if has_base else None,
@@ -560,7 +562,7 @@ def main():
               "redact": [{"frame": e["frame"], "boxes": [{"mode": m, "box": list(b)} for m, b in ms]}
                          for e, ms in zip(entries, redact) if ms]}
     (out.with_suffix(".json")).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
-    adlib.log(f"wrote {out} ({len(frames)} frames; UI {t_render:.1f} s, compose {t_compose:.1f} s, total {time.time() - t_start:.1f} s)")
+    media_tools.log(f"wrote {out} ({len(frames)} frames; UI {t_render:.1f} s, compose {t_compose:.1f} s, total {time.time() - t_start:.1f} s)")
 
 
 if __name__ == "__main__":

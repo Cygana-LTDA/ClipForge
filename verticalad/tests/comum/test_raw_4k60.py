@@ -18,6 +18,7 @@ import pytest
 
 import adlib
 import face
+import media_tools
 import raw4k60
 
 SCRIPTS = Path(adlib.__file__).resolve().parents[1]
@@ -69,12 +70,12 @@ def check_colours(img, scale):
 
 
 def test_the_raw_is_what_a_phone_writes(raw):
-    s = next(x for x in adlib.ffprobe_json(str(raw))["streams"] if x["codec_type"] == "video")
+    s = next(x for x in media_tools.ffprobe_json(str(raw))["streams"] if x["codec_type"] == "video")
     assert (s["codec_name"], s["profile"], s["pix_fmt"], s["codec_tag_string"]) == ("hevc", "Main 10", "yuv420p10le", "hvc1")
     assert (s["width"], s["height"]) == (3840, 2160)
     assert (s["color_primaries"], s["color_transfer"], s["color_space"]) == ("bt2020", "arib-std-b67", "bt2020nc")
     assert s["r_frame_rate"] != s["avg_frame_rate"]                         # variable frame times
-    info = adlib.probe_source(str(raw))
+    info = media_tools.probe_source(str(raw))
     assert (info["width"], info["height"], info["rotation"], info["hdr"]) == (2160, 3840, -90, True)
     assert 58 < info["fps"] < 60
 
@@ -103,7 +104,7 @@ def test_base_stage(raw, tmp_path):
     log = timed("base: 6 s de vídeo a 30 qps", cli, "montagem/build.py", edit, "--work", work, "--stages", "base")
     assert "HDR" in log and "2160x3840" in log
     base = work / "base.mp4"
-    s = next(x for x in adlib.ffprobe_json(str(base))["streams"] if x["codec_type"] == "video")
+    s = next(x for x in media_tools.ffprobe_json(str(base))["streams"] if x["codec_type"] == "video")
     assert (s["width"], s["height"], s["pix_fmt"], s["r_frame_rate"]) == (1080, 1920, "yuv420p", "30/1")
     assert s.get("color_transfer") in (None, "bt709", "unknown")              # no HLG tag left on SDR pixels
     img = face.grab_frames(str(base), [3.0], 1080)[0]

@@ -8,8 +8,10 @@ from pathlib import Path
 
 import pytest
 
+import ad_grade
 import adlib
 import capstyle
+import module_home
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
 SHARED = json.loads((EXAMPLES / "cases-edit.json").read_text(encoding="utf-8"))
@@ -84,8 +86,8 @@ def test_the_cases_are_worth_the_same_here(load, case):
     expect(load, changed(case), case)
 
 
-# Whatever adlib looks up in a document is written as a text in its source.
-NAMES = sorted({n.value for module in (adlib, capstyle) for n in ast.walk(ast.parse(Path(module.__file__).read_text(encoding="utf-8")))
+# Whatever the rules look up in a document is written as a text in their source.
+NAMES = sorted({n.value for module in (ad_grade, adlib, capstyle) for n in ast.walk(ast.parse(Path(module.__file__).read_text(encoding="utf-8")))
                 if isinstance(n, ast.Constant) and isinstance(n.value, str) and re.fullmatch(r"[A-Za-z]\w*", n.value)})
 
 
@@ -122,6 +124,6 @@ def test_each_object_takes_the_fields_of_the_file(load, place):
 
 
 def test_what_is_only_read_later_is_read_somewhere():
-    source = "\n".join(p.read_text(encoding="utf-8") for p in (adlib.MODULE_DIR / "scripts").rglob("*.py"))
+    source = "\n".join(p.read_text(encoding="utf-8") for p in (module_home.MODULE_DIR / "scripts").rglob("*.py"))
     asked = {name for place in SHARED["objects"] for name in place.get("later", [])}
     assert [name for name in sorted(asked) if not re.search(rf"[\"']{name}[\"']", source)] == []

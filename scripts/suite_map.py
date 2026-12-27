@@ -134,15 +134,15 @@ AD_SUBJECTS: dict[str, list[str] | None] = {
 AD_REAL_BUILDS = ("build_blocks", "build_compose", "build_incremental", "build_plan", "build_range", "render_flow", "sample_ad", "scene3d_source")
 AD_IN_PROCESS_BUILDS = ("build_turns", "edit_variants", "raw_4k60", "shared_cache", "synthetic_words")
 AD_BUILD_FILES: dict[str, list[str]] = {name: [f"test_{test}.py" for test in (*AD_REAL_BUILDS, *tests)] for name, tests in {
-    "ad_sound": (*AD_IN_PROCESS_BUILDS, "broll_takes", "build_music_endings", "capgroups", "caption_face_strict", "determinism", "music",
-                 "music_anchor", "music_anchor_cases", "music_stems", "overlay_color", "overlay_folder", "qc", "review_stems_music",
-                 "review_video", "voice_sync"),
+    "ad_sound": (*AD_IN_PROCESS_BUILDS, "broll_takes", "build_music_endings", "capgroups", "caption_face_strict", "code_in_keys",
+                 "determinism", "music", "music_anchor", "music_anchor_cases", "music_stems", "overlay_color", "overlay_folder", "qc",
+                 "review_stems_music", "review_video", "voice_sync"),
     "build_stages": AD_IN_PROCESS_BUILDS,
-    "compose_stage": (*AD_IN_PROCESS_BUILDS, "overlay_color", "overlay_folder"),
-    "final_video": ("ad_color", "overlay_browser", "overlay_color", "quick_media"),
+    "compose_stage": (*AD_IN_PROCESS_BUILDS, "code_in_keys", "overlay_color", "overlay_folder"),
+    "final_video": ("ad_color", "code_in_keys", "overlay_browser", "overlay_color", "quick_media"),
     "scene3d_source": (*AD_IN_PROCESS_BUILDS, "scene3d_mattes"),
     "site_source": (*AD_IN_PROCESS_BUILDS, "scene3d_mattes", "site_source"),
-    "ui_frames": (*AD_IN_PROCESS_BUILDS, "ad_color", "overlay_browser", "overlay_color", "overlay_folder", "quick_media"),
+    "ui_frames": (*AD_IN_PROCESS_BUILDS, "ad_color", "code_in_keys", "overlay_browser", "overlay_color", "overlay_folder", "quick_media"),
 }.items()}
 AD_BUILD_FILE = re.compile(rf"verticalad/scripts/montagem/({'|'.join(AD_BUILD_FILES)})\.py$")
 # {(file, script that imports it): the only functions there that use it}. The tests of the script that name none of them are not
@@ -150,8 +150,8 @@ AD_BUILD_FILE = re.compile(rf"verticalad/scripts/montagem/({'|'.join(AD_BUILD_FI
 # reach the sound of the build.
 AD_USED_ONLY_IN = {("ad_sound", "music"): {"cmd_apply", "update_stems"}, ("ad_sound", "review"): {"check_audio_gap", "music_of_delivery"}}
 # Tests of `montagem` that no other file imports: a change in one of them, with the file it tests, runs only itself.
-AD_BUILD_TESTS = ("ad_color", "build_incremental", "build_music_endings", "build_plan", "build_range", "build_turns", "overlay_browser",
-                  "overlay_color", "overlay_folder", "scene3d_mattes", "scene3d_source", "site_source", "voice_sync")
+AD_BUILD_TESTS = ("ad_color", "build_incremental", "build_music_endings", "build_plan", "build_range", "build_turns", "code_in_keys",
+                  "overlay_browser", "overlay_color", "overlay_folder", "scene3d_mattes", "scene3d_source", "site_source", "voice_sync")
 # The api tests that read the fixtures of a production Skill.
 SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests",
                       "publication-packager": "PublicationArchiveTests"}
@@ -168,13 +168,13 @@ AD_ASSEMBLER = ("ad_delivery", "ad_files", "ad_sound", "ad_timing", "base_stage"
 AD_ASSEMBLER_USERS_SCENE3D = ["test_boards.py", "test_fit.py"]
 
 # What the cut-out of the person loads from the ad and the queue: PersonCutter.Files (SequencePerson.cs), without the worker's own.
-PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/(adlib|build_cache|capstyle|media_cache))\.py",
+PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/(build_cache|media_cache|media_tools|module_home|safe_write))\.py",
                 r"scheduler/((scheduler|jobqueue|job_memory|machine_usage|whisper_lock)\.py|job-resources\.json)")
 
 # {example of the Core: test of the screen that reads the same one}
 SCREEN_EXAMPLES = {"caption-contrast": "captionContrast", "color-curves": "sequenceColor", "source-framing": "sequenceFraming", "word-box": "sequenceWordBox"}
 # The tests of the ad that open the documents the Core refuses or accepts.
-AD_EXAMPLES = ["test_ad_color.py", "test_edit_shared_cases.py", "test_caption_face_checked.py", "test_caption_hide.py", "test_layers.py", "test_picture_takes.py", "test_redact.py"]
+AD_EXAMPLES = ["test_ad_color.py", "test_code_in_keys.py", "test_edit_shared_cases.py", "test_caption_face_checked.py", "test_caption_hide.py", "test_layers.py", "test_picture_takes.py", "test_redact.py"]
 
 # formats/formats.json and its copies in code: a change there has to prove that they still agree, and nothing else.
 # A module that starts to draw with the formats adds its own tests: the pixel art studio takes its canvas from here.
@@ -285,7 +285,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
      {"api": SCHEDULER_FILTER}),
     (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/((Machine)?Scheduler|JobMemory))",
      {"scheduler": SCHEDULER_TESTS}),
-    (r"verticalad/(scripts/comum/(adlib|capstyle)\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
+    (r"verticalad/(scripts/comum/(adlib|ad_grade|capstyle|field_check)\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
      {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
     (r"verticalad/tests/fixtures/music-anchor/", {"core": ["--filter", "FullyQualifiedName~VerticalAdDropAnchor"]}),
     (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py", "test_edit_shared_cases.py"]}),
@@ -320,7 +320,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # a test that starts to read another module needs a rule here
     (r"(?!scripts/).*\btests?/.*\.(py|cs|tsx?|mjs)$", {"scripts": ["test_map_reads.py"]}),
     # what the API copies beside its DLL (ClipForge.Api.csproj) and runs
-    (r"(worker/reframing/detect|verticalad/scripts/comum/(face|adlib|capstyle))\.py$",
+    (r"(worker/reframing/detect|verticalad/scripts/comum/(face|media_tools))\.py$",
      {"api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     *((rf"scripts/testrunner/{part}\.py$", {"scripts": tests and [*(f"test_{name}.py" for name in tests), *RUNNER_ALWAYS]})
       for part, tests in RUNNER_PARTS.items()),

@@ -20,6 +20,7 @@ import adcolor
 import adlib
 import contact_shadow
 import media_cache
+import media_tools
 import scene_light
 import scene_move
 from build_cache import input_key, tool_stamp
@@ -112,7 +113,7 @@ class LayerPlan:
         self.frames = frames - self.pad
         if self.frames < 1:
             raise ValueError(f"take {k.id}: layers[{i}] começa antes do arquivo {src.id} pela duração inteira do trecho")
-        probe = adlib.probe_source(str(self.src))
+        probe = media_tools.probe_source(str(self.src))
         self.hdr = wants_tonemap(src.tonemap, probe["hdr"])
         self.colour = adcolor.layer(ed, src, self.hdr, f"cam{i}")
         self.matte = layer["matte"]
@@ -136,7 +137,7 @@ class LayerPlan:
                                  f"a camada pede {self.seek:.2f}-{self.seek + self.frames / ed.fps:.2f} s")
             self.size = (int(info.get("width") or 0), int(info.get("height") or 0))
             if not all(self.size):
-                p = adlib.probe_source(str(self.folder["fgr"]))
+                p = media_tools.probe_source(str(self.folder["fgr"]))
                 self.size = (p["width"], p["height"])
         else:
             self.size = normalized_size(probe["width"], probe["height"])

@@ -11,7 +11,9 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_files
 import adlib
 import media_cache
-from build_cache import file_stamp, input_key, tool_stamp
+import media_tools
+import speech
+from build_cache import code_digest, file_stamp, input_key, other_code, tool_stamp
 
 
 def valid_cached_words(words) -> bool:
@@ -23,7 +25,7 @@ def valid_cached_words(words) -> bool:
     )
 
 
-# Tag of the Whisper model and decoding options of adlib.transcribe. Bump it when either changes:
+# Tag of the Whisper model and decoding options of speech.transcribe. Bump it when either changes:
 # it is the only part of the words keys that names them.
 WHISPER_TAG = "words-medium-novad-v2"
 
@@ -139,13 +141,13 @@ def has_sound(k: adlib.Take, wav: Path, synthetic: bool = False) -> bool:
     """False for a silent voice take over synthetic words (a draft before the recording). Any other
     silent voice take stops here with its reason: further on it was «could not measure loudness» or
     a loudnorm error about measured_I=-inf that named no take."""
-    peak = adlib.peak_db(adlib.read_wav(wav)[0])
-    if peak >= adlib.SILENT_PEAK_DB:
+    peak = speech.peak_db(speech.read_wav(wav)[0])
+    if peak >= speech.SILENT_PEAK_DB:
         return True
     if synthetic:
         return False
     raise RuntimeError(f"o take {k.id} não tem som: pico de {peak:.0f} dB entre {k.start:.2f} e {k.end:.2f} s de "
-                       f"{Path(ad_files.take_source(k)).name} (o mínimo é {adlib.SILENT_PEAK_DB:.0f} dB). Confira o áudio da gravação; "
+                       f"{Path(ad_files.take_source(k)).name} (o mínimo é {speech.SILENT_PEAK_DB:.0f} dB). Confira o áudio da gravação; "
                        'se ninguém fala no trecho, use "audio": "mute" ou "ambient"')
 
 
@@ -163,10 +165,10 @@ def cached_transcription(k: adlib.Take, a, hot: str, lang: str, cache: Path | No
     again. Entries of the old per-folder <cache>/words-*.json still hit and are promoted."""
     if cache is None:
         media_cache.note(k.id, "words", "processed", "sem cache")
-        return adlib.transcribe(a, hot, lang)
+        return speech.transcribe(a, hot, lang)
     words, status = lookup_words(k, hot, lang, cache)
     if words is not None:
-        adlib.log(f"take {k.id}: Whisper do cache {'compartilhado' if status == 'shared' else 'da pasta (promovido ao compartilhado)'}")
+        media_tools.log(f"take {k.id}: Whisper do cache {'compartilhado' if status == 'shared' else 'da pasta (promovido ao compartilhado)'}")
         media_cache.note(k.id, "words", status)
         return words
     if whisper_forbidden:
@@ -174,7 +176,7 @@ def cached_transcription(k: adlib.Take, a, hot: str, lang: str, cache: Path | No
     shared, meta = shared_words(k, hot, lang)
     reason = words_reason(k, shared, meta)
     wrong = must_redo(k, shared) or entry_problem(shared, meta) is not None
-    ww = adlib.transcribe(a, hot, lang)
+    ww = speech.transcribe(a, hot, lang)
     if ww:                                 # «nobody speaks» is an error of the stage, never something to remember
         (media_cache.replace_entry_json if wrong else media_cache.write_entry_json)(shared, {**meta, "words": ww})
         _redone.add(shared.name)
@@ -188,12 +190,22 @@ def take_audio_key(k: adlib.Take) -> list:
     return [file_stamp(Path(ad_files.take_source(k))), f"{k.start:.4f}", f"{k.end - k.start:.4f}"]
 
 
+# The digest of code_wav() when every recording on disk was cut. Like base_stage.FILTERS_OF_ALWAYS: whoever changes the command leaves it as it is.
+WAV_OF_ALWAYS = "fe56157e830d808f049f58aafc33a1fdc75263bc366ace42dd68c93d3a44ae2b"
+
+
+def code_wav() -> str:
+    """How the code takes the sound of a take out of its recording, which edit.json does not choose."""
+    return code_digest(speech.wav_command("<recording>", Path("<wav>"), 1.0, 2.0, 48000))
+
+
 def take_pcm_paths(k: adlib.Take, sr: int, cache: Path) -> tuple[Path, Path]:
     """(shared entry, legacy per-folder entry) of a take's audio at `sr` Hz."""
+    other = other_code(code_wav(), WAV_OF_ALWAYS)
     cid = media_cache.source_id(ad_files.take_source(k))
     start, duration = take_interval(k)
-    shared = media_cache.entry("pcm", cid, input_key("take-pcm-v1", ad_files.SHARED_KEY, cid, start, duration, sr, tool_stamp("ffmpeg")), ".wav")
-    return shared, cache / f"pcm-{input_key('take-pcm-v1', take_audio_key(k), sr, tool_stamp('ffmpeg'))}.wav"
+    shared = media_cache.entry("pcm", cid, input_key("take-pcm-v1", ad_files.SHARED_KEY, cid, start, duration, sr, tool_stamp("ffmpeg"), *other), ".wav")
+    return shared, cache / f"pcm-{input_key('take-pcm-v1', take_audio_key(k), sr, tool_stamp('ffmpeg'), *other)}.wav"
 
 
 def cached_take_pcm(k: adlib.Take, sr: int, cache: Path) -> tuple[Path | None, str | None]:
@@ -211,19 +223,19 @@ def extract_take_wav(k: adlib.Take, out: Path, sr: int, cache: Path | None) -> P
     if cache is None:
         out.unlink(missing_ok=True)      # may still be a hard link to a cache entry: never write through it
         media_cache.note(k.id, f"pcm{sr}", "processed", "sem cache")
-        return adlib.extract_wav(ad_files.take_source(k), out, k.start, k.end - k.start, sr=sr)
+        return speech.extract_wav(ad_files.take_source(k), out, k.start, k.end - k.start, sr=sr)
     shared, legacy = take_pcm_paths(k, sr, cache)
     if media_cache.has_file(shared):
-        adlib.log(f"take {k.id}: áudio {sr} Hz do cache compartilhado")
+        media_tools.log(f"take {k.id}: áudio {sr} Hz do cache compartilhado")
         media_cache.note(k.id, f"pcm{sr}", "shared")
     elif file_stamp(legacy) is not None:
         media_cache.adopt(legacy, shared)
-        adlib.log(f"take {k.id}: áudio {sr} Hz do cache da pasta (promovido ao compartilhado)")
+        media_tools.log(f"take {k.id}: áudio {sr} Hz do cache da pasta (promovido ao compartilhado)")
         media_cache.note(k.id, f"pcm{sr}", "legacy")
     else:
         tmp = media_cache.temp_for(shared)
         try:
-            adlib.extract_wav(ad_files.take_source(k), tmp, k.start, k.end - k.start, sr=sr)
+            speech.extract_wav(ad_files.take_source(k), tmp, k.start, k.end - k.start, sr=sr)
             media_cache.publish(tmp, shared)
         finally:
             tmp.unlink(missing_ok=True)

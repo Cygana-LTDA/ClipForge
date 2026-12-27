@@ -22,7 +22,7 @@ public static class VerticalAdTimingContract
     public static VerticalAdParseResult<VerticalAdTiming> Parse(string script)
     {
         ArgumentNullException.ThrowIfNull(script);
-        // Same extraction as build.load_timing: everything after the first "=", without the trailing ";".
+        // Same extraction as ad_timing.load_timing: everything after the first "=", without the trailing ";".
         var separator = script.IndexOf('=');
         if (separator < 0)
             return VerticalAdParseResult<VerticalAdTiming>.Invalid("invalid_timing", "$", "timing.js não tem a forma window.TIMING = {...};");

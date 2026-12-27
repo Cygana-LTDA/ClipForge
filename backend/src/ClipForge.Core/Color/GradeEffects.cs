@@ -26,7 +26,7 @@ public static class GradeEffects
     public static bool Grains(GradeDocument? grade) => GradeGrain.Acts(grade?.Grain);
 
     /// <summary>For who draws a grade only with tables of colours, as the vertical ad does (docs/index.html#cor-anuncio): an effect that is switched on, or the mask of a layer that is,
-    /// would be lost without a word. The same rule as <c>adlib.validate_color_document</c>.</summary>
+    /// would be lost without a word. The same rule as <c>ad_grade.validate_color_document</c>.</summary>
     /// <exception cref="ArgumentException">With what to take out, in Portuguese.</exception>
     public static void RequireColoursOnly(GradeDocument grade)
     {

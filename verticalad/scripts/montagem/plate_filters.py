@@ -10,10 +10,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adcolor
 import adlib
+import module_home
 import scene_mask
 from layer_plan import LayerPlan, normalize_filters
 
 FREEZE_LOOP = "loop=loop=-1:size=1:start=0"
+PLATE_X264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
 
 
 def take_video_filter(ed: adlib.Edit, k: adlib.Take, tonemap: bool, *, grade=None, colour: adcolor.Colour | None = None) -> str:
@@ -62,7 +64,7 @@ def redact_fill_color(ed: adlib.Edit) -> str:
     """Default colour of a `fill` region: the kit's dark background (`bg`, after edit `colors`
     overrides), else black. Read here because the plate stage does not otherwise load the kit."""
     try:
-        kit = json.loads((adlib.BRANDS_DIR / ed.data["brand"] / "brand.json").read_text(encoding="utf-8"))
+        kit = json.loads((module_home.BRANDS_DIR / ed.data["brand"] / "brand.json").read_text(encoding="utf-8"))
         colors = {**kit.get("colors", {}), **(ed.data.get("colors") or {})}
     except (OSError, KeyError, TypeError, ValueError):
         return REDACT_FILL_FALLBACK

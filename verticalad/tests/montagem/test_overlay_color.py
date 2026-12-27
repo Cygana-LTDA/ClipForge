@@ -12,6 +12,7 @@ import adlib
 import cached_blocks
 import compose_stage
 import final_video
+import media_tools
 from build_cache import file_stamp, input_key, tool_stamp
 from test_build_compose import FPS, H, W, make_workspace, pytestmark, write_png  # noqa: F401 (needs FFmpeg)
 
@@ -53,7 +54,7 @@ def test_without_the_field_the_graph_and_the_keys_are_the_old_ones(tmp_path):
 
 def patch(path, x: int) -> np.ndarray:
     """The colour a player shows in one flat area of the first frame (the matrix the file declares)."""
-    matrix = adlib.ffprobe_json(str(path))["streams"][0].get("color_space", "bt709")
+    matrix = media_tools.ffprobe_json(str(path))["streams"][0].get("color_space", "bt709")
     r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-frames:v", "1", "-vf",
                         f"scale=in_color_matrix={matrix}:in_range=tv,format=gbrp,format=rgb24", "-f", "rawvideo", "-"], capture_output=True, check=True)
     return np.frombuffer(r.stdout, np.uint8).reshape(-1, W, 3)[H // 2, x].astype(int)
@@ -73,14 +74,14 @@ def test_with_the_field_the_colour_is_the_one_asked_and_the_plate_does_not_move(
     pixels[:, :W // 2] = (*RED, 255)                  # left half interface, right half camera
     for i in range(n):
         write_png(ov / f"o_{i:04d}.png", pixels)
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={PLATE}:s={W}x{H}:r={FPS}", "-frames:v", str(n),
-               *cached_blocks.BASE_X264, "-bsf:v", cached_blocks.BASE_VUI_BSF, str(base)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={PLATE}:s={W}x{H}:r={FPS}", "-frames:v", str(n),
+                     *cached_blocks.BASE_X264, "-bsf:v", cached_blocks.BASE_VUI_BSF, str(base)])
     old = final_video.encode_video(base, ov, FPS, [], tmp_path / "old.mp4")
     new = final_video.encode_video(base, ov, FPS, [], tmp_path / "new.mp4", color="bt709")
     # the blocks and the single pass are the same graph; one block is encoded here as encode_blocks does
     block = tmp_path / "block.mp4"
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(base), "-framerate", str(FPS), "-i", str(ov / "o_%04d.png"), "-filter_complex",
-               final_video.compose_block_filter(0, n, [], "bt709"), "-map", "[v]", *final_video.X264_FINAL, "-bsf:v", final_video.BT709_BSF, str(block)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(base), "-framerate", str(FPS), "-i", str(ov / "o_%04d.png"), "-filter_complex",
+                     final_video.compose_block_filter(0, n, [], "bt709"), "-map", "[v]", *final_video.X264_FINAL, "-bsf:v", final_video.BT709_BSF, str(block)])
     left = W // 4
     assert abs(patch(old, left) - RED).max() > 10     # the defect the field exists for
     for video in (new, block):

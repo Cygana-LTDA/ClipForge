@@ -13,13 +13,16 @@ import ad_files
 import ad_sound
 import adlib
 import build
+import media_tools
+import module_home
+import speech
 import track_catalog
 import sample_ad
 import take_speech
 import words_stage
 
-FIXTURE = adlib.MODULE_DIR / "tests" / "fixtures" / "ad" / "edit.json"
-EXAMPLES = sorted((adlib.MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "examples").glob("*/edit.json"))
+FIXTURE = module_home.MODULE_DIR / "tests" / "fixtures" / "ad" / "edit.json"
+EXAMPLES = sorted((module_home.MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "examples").glob("*/edit.json"))
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")
 
 
@@ -54,7 +57,7 @@ def test_the_voice_sounds_only_where_there_are_words():
     ed = adlib.load_edit(FIXTURE)
     k = ed.take("R1")
     sound = sample_ad.voice([k], 1.9, 118.0)
-    at = lambda a, b: adlib.db(sound[int(a * sample_ad.SR):int(b * sample_ad.SR)])
+    at = lambda a, b: speech.db(sound[int(a * sample_ad.SR):int(b * sample_ad.SR)])
     for w in sample_ad.spaced_words(k.text, k.end - k.start):
         assert at(k.start + w["start"], k.start + w["end"]) > -30
     assert at(0, k.start) < -55 and at(k.end, 1.9) < -55
@@ -62,7 +65,7 @@ def test_the_voice_sounds_only_where_there_are_words():
 
 @needs_ffmpeg
 def test_every_input_of_the_examples_is_made_and_the_words_need_no_whisper(tmp_path, small, monkeypatch):
-    monkeypatch.setattr(adlib, "transcribe", lambda *a, **k: pytest.fail("asked for Whisper"))
+    monkeypatch.setattr(speech, "transcribe", lambda *a, **k: pytest.fail("asked for Whisper"))
     for edit in [FIXTURE, *EXAMPLES]:
         before = {p: p.read_bytes() for p in edit.parent.iterdir()}
         out = tmp_path / edit.parent.name
@@ -96,7 +99,7 @@ def test_it_never_writes_over_a_folder_it_did_not_make(tmp_path, small):
 
 @pytest.mark.render
 @needs_ffmpeg
-@pytest.mark.skipif(not adlib.renderer_ready(adlib.MODULE_DIR / "renderer"), reason="renderer without node_modules")
+@pytest.mark.skipif(not module_home.renderer_ready(module_home.MODULE_DIR / "renderer"), reason="renderer without node_modules")
 def test_the_sample_ad_runs_from_start_to_end(tmp_path, monkeypatch, final_quality, everyday_browser):
     """The only test of the real command over real media, page and browser: every stage, the delivery and the cover, with
     the encode and the browser of a delivery (quick_media.py)."""
@@ -105,16 +108,16 @@ def test_the_sample_ad_runs_from_start_to_end(tmp_path, monkeypatch, final_quali
     build.main()
     ed = adlib.load_edit(edit)
     out, cover = ad_delivery.output_paths(ed)
-    info = adlib.probe_source(str(out))
+    info = media_tools.probe_source(str(out))
     assert (info["width"], info["height"]) == (1080, 1920) and ad_files.count_frames(out) == ed.total_frames
     assert cover.is_file()
     # the interface is in the delivery: the caption's row is not the one of the plate under it
     def row(video, t):
         shot = tmp_path / "row.raw"
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", str(video), "-frames:v", "1", "-vf",
-                   "crop=600:80:240:1140,scale=60:8,format=gray", "-f", "rawvideo", str(shot)])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", str(video), "-frames:v", "1", "-vf",
+                         "crop=600:80:240:1140,scale=60:8,format=gray", "-f", "rawvideo", str(shot)])
         return np.frombuffer(shot.read_bytes(), np.uint8).astype(int)
 
     t = ed.take("R1").out_end - 0.2
     assert np.abs(row(out, t) - row(tmp_path / "work" / "base.mp4", t)).max() > 40
-    assert adlib.peak_db(adlib.read_wav(tmp_path / "work" / "mix.wav")[0]) > -12
+    assert speech.peak_db(speech.read_wav(tmp_path / "work" / "mix.wav")[0]) > -12

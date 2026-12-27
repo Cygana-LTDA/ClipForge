@@ -18,6 +18,8 @@ import ad_sound
 import ad_timing
 import adlib
 import frame_determinism
+import media_tools
+import module_home
 import sfx
 
 FPS = 30
@@ -111,7 +113,7 @@ def test_the_delivery_keeps_every_frame_and_its_audio_ends_with_the_picture(tmp_
     a = ad_delivery.mux_delivery(tmp_path / "v.mp4", tmp_path / "mix.wav", tmp_path / "a.mp4")
     b = ad_delivery.mux_delivery(tmp_path / "v.mp4", tmp_path / "mix.wav", tmp_path / "b.mp4")
     assert ad_files.count_frames(a) == 77
-    streams = {s["codec_type"]: s for s in adlib.ffprobe_json(str(a))["streams"]}
+    streams = {s["codec_type"]: s for s in media_tools.ffprobe_json(str(a))["streams"]}
     assert float(streams["audio"]["duration"]) == pytest.approx(77 / FPS, abs=0.001)
     assert a.read_bytes() == b.read_bytes()
 
@@ -119,7 +121,7 @@ def test_the_delivery_keeps_every_frame_and_its_audio_ends_with_the_picture(tmp_
 # ------------------------------------------------------------------ the measurement of the picture
 
 def test_the_measured_configuration_is_the_one_frames_js_launches():
-    renderer = adlib.MODULE_DIR / "renderer"
+    renderer = module_home.MODULE_DIR / "renderer"
     frames = (renderer / "frames.js").read_text(encoding="utf-8")
     measured = (renderer / "determinism.cjs").read_text(encoding="utf-8")
     base = r"const BASE = \[([^\]]*)\]"

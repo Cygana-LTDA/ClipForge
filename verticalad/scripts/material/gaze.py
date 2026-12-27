@@ -39,7 +39,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-import adlib
+import media_tools
 import face as facelib
 
 ENV = "CLIPFORGE_MEDIAPIPE_DIR"
@@ -212,14 +212,14 @@ def label_words(source: str, words: list[dict], spans: list[tuple[float, float]]
         except (RuntimeError, ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as e:
             why = f"MediaPipe falhou ({str(e)[:300]})"
     if why is not None:
-        adlib.log(f"olhar não medido: {why}; gaze fica unknown, confira as tiras (references/pre-requisitos.md)")
+        media_tools.log(f"olhar não medido: {why}; gaze fica unknown, confira as tiras (references/pre-requisitos.md)")
         return None
     cal = load_calibration()
     for w in words:
         w["gazeAngle"] = span_angle(samples, w["start"], w["end"])
         w["gaze"] = classify(w["gazeAngle"], cal)
     if cal is None:
-        adlib.log("olhar medido (gazeAngle), sem calibração: gaze fica unknown até rodar gaze.py --calibrate com marcas do usuário")
+        media_tools.log("olhar medido (gazeAngle), sem calibração: gaze fica unknown até rodar gaze.py --calibrate com marcas do usuário")
     return {"tool": f"mediapipe {VERSION}", "calibrated": cal is not None,
             **({k: cal[k] for k in ("cameraMaxDeg", "awayMinDeg", "agreement")} if cal else {})}
 

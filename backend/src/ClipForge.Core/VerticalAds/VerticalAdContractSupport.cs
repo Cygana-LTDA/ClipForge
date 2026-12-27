@@ -413,10 +413,10 @@ public static class VerticalAdNames
         return segments.All(segment => segment.Length > 0 && segment != "." && segment != ".." && IsPlainFileName(segment));
     }
 
-    /// <summary>Text normalization used by the Skill's anchors (<c>adlib.norm</c>): lowercase, word characters only.</summary>
+    /// <summary>Text normalization used by the Skill's anchors (<c>speech.norm</c>): lowercase, word characters only.</summary>
     public static string NormalizeWord(string text) => NonWordRegex.Replace(text.ToLowerInvariant(), "");
 
-    /// <summary>Tokens of a verified take text (<c>adlib.parse_marked_text</c>): <c>|</c> breaks captions, <c>*</c> marks keywords.</summary>
+    /// <summary>Tokens of a verified take text (<c>speech.parse_marked_text</c>): <c>|</c> breaks captions, <c>*</c> marks keywords.</summary>
     public static IReadOnlyList<string> TakeTokens(string text) =>
         text.Split('|').SelectMany(group => group.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
             .Select(token => token.TrimStart('*')).ToArray();

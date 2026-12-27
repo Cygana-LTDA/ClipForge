@@ -95,8 +95,8 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
     }
 
     /// <summary>
-    /// <c>logo</c> must name a logo of the brand kit (build.overlay_logo_key) and a <c>kit:</c> grade one of its starting
-    /// points (adlib.kit_grade); edits without them skip the kit.
+    /// <c>logo</c> must name a logo of the brand kit (overlay_folder.overlay_logo_key) and a <c>kit:</c> grade one of its starting
+    /// points (ad_grade.kit_grade); edits without them skip the kit.
     /// </summary>
     private async Task<(VerticalAdEdit? Edit, IReadOnlyList<VerticalAdContractError> Errors)> ValidateKitAsync(
         VerticalAdEdit edit, CancellationToken ct)
@@ -225,7 +225,7 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
     private static bool IsSeparator(char value) => value is '/' or '\\';
 
     /// <summary>
-    /// Delivered MP4 of the edit, like build.delivered_path: a relative <c>output</c> starts at the edit.json folder.
+    /// Delivered MP4 of the edit, like ad_delivery.delivered_path: a relative <c>output</c> starts at the edit.json folder.
     /// Until 24/12/2026 it started at the repository root, so a delivery that only exists there is still the one of
     /// this edit. False when the path leaves the repository.
     /// </summary>

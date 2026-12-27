@@ -2,6 +2,7 @@
 ducking and the two-pass loudness. music.py remixes with the same functions.
 """
 import hashlib
+import io
 import json
 import math
 import re
@@ -9,17 +10,23 @@ import subprocess
 import sys
 from fractions import Fraction
 from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import ad_timing
 import adlib
 import media_cache
+import media_tools
 import sfx as sfxlib
 import sfxfile
+import speech
 import take_speech
 import track_catalog
-from build_cache import StageReceipt, file_stamp, input_key, tool_stamp
+from build_cache import StageReceipt, code_digest, file_stamp, input_key, other_code, tool_stamp
+from safe_write import write_text
 
 # Mix defaults shared by stage_audio and the stems manifest (music.py remixes with the same values).
 # musicDb -11 puts the ducked music ~19-21 dB under the voice (measured on the approved voices with
@@ -33,13 +40,19 @@ def mix_settings(d: dict) -> dict:
     return {**MIX_DEFAULTS, **(d.get("mix") or {})}
 
 
+def loudness_command(path: Path) -> list[str]:
+    return ["ffmpeg", "-hide_banner", "-i", str(path), "-af", "ebur128", "-f", "null", "-"]
+
+
 def loudness(path: Path) -> float:
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path), "-af", "ebur128", "-f", "null", "-"],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    r = subprocess.run(loudness_command(path), capture_output=True, text=True, encoding="utf-8", errors="replace")
     m = re.findall(r"I:\s+(-?\d+(?:\.\d+)?) LUFS", r.stderr)
     if not m:
         raise RuntimeError(f"could not measure loudness of {path}")
     return float(m[-1])
+
+
+RAW_LEVEL = "volume=0.00dB"
 
 
 def take_voice_gain(k: adlib.Take, wav: Path, measure=None) -> str:
@@ -50,7 +63,7 @@ def take_voice_gain(k: adlib.Take, wav: Path, measure=None) -> str:
     if k.audio == "mute":
         return "volume=0"
     if k.audio == "ambient":
-        return "volume=0.00dB"
+        return RAW_LEVEL
     return f"volume={-20.0 - (measure or loudness)(wav):.2f}dB"
 
 
@@ -66,6 +79,76 @@ def voice_chain(sync: bool = False, rate: int = 48000) -> str:
     return (f"{before}highpass=f=85,afftdn=nr=12:nf=-40:tn=1,{after}equalizer=f=220:t=q:w=1.0:g=-2,equalizer=f=3200:t=q:w=1.2:g=2.5,"
             "equalizer=f=9000:t=h:g=1.5,agate=threshold=0.012:ratio=2:attack=5:release=180:range=0.35,"
             f"acompressor=threshold=-20dB:ratio=3:attack=6:release=90:makeup=2,alimiter=limit=0.9:level=false{limiter}")
+
+
+def voice_command(ed: adlib.Edit, takes: list[tuple[int, Path, str]], sync: bool, out: Path) -> list[str]:
+    """The voice bus: the takes one after the other, each with (frames, sound, gain), between the silences of the intro and of the end card."""
+    chains, ins = [], []
+    for i, (frames, w, gain) in enumerate(takes):
+        ins += ["-i", str(w)]
+        dur = frames / ed.fps
+        chains.append(f"[{i}]{gain},afade=t=in:d=0.01,afade=t=out:st={dur - 0.02:.4f}:d=0.02[t{i}]")
+    n = len(takes)
+    chains.append(f"anullsrc=r=48000:cl=mono,atrim=0:{ed.intro:.4f}[si]" +
+                  (f";anullsrc=r=48000:cl=mono,atrim=0:{ed.end_frames / ed.fps:.4f}[se]" if ed.end_frames else ""))
+    chain = voice_chain(sync)
+    tail, segs = ("[se]", n + 2) if ed.end_frames else ("", n + 1)
+    chains.append("[si]" + "".join(f"[t{i}]" for i in range(n)) + f"{tail}concat=n={segs}:v=0:a=1,{chain},atrim=0:{ed.total:.4f}[v]")
+    return ["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(chains), "-map", "[v]", "-ar", "48000", "-c:a", "pcm_s16le", str(out)]
+
+
+def silence_command(seconds: float, out: Path) -> list[str]:
+    return ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", f"{seconds:.4f}", "-c:a", "pcm_s16le", str(out)]
+
+
+def music_command(track: Path, graph: str, out: Path) -> list[str]:
+    return ["ffmpeg", "-v", "error", "-y", "-i", str(track), "-filter_complex", graph, "-map", "[m]", "-c:a", "pcm_s16le", str(out)]
+
+
+# The digest of code_sound() when every sound on disk was made. Like base_stage.FILTERS_OF_ALWAYS: whoever changes a filter leaves it as it is,
+# the key changes by itself and the sound is made again; it is only written anew when code_sound() starts to look at something that did not change,
+# and only if no filter of the sound was ever changed (TODAY equal to ALWAYS in test_code_in_keys.py).
+SOUND_OF_ALWAYS = "9444d41bb909095cabdb790192ba8170ed3e42be3b88bc40843365a6c048d9a0"
+
+
+def code_sound() -> str:
+    """What the code puts in the sound and edit.json does not choose, as drawn for invented takes: the cut, the level and the treatment of the voice,
+    the mix, the final loudness and how the effects are added up. The numbers of `mix`, the graph of the track and the samples of each effect are not
+    here: the key has them already."""
+    where = lambda name: Path(f"<{name}>")
+    mix = {"lufs": -10, "truePeak": -1, "musicDb": -5, "sfxDb": -6, "duckThreshold": 0.5, "duckRatio": 2}
+    gains = [take_voice_gain(SimpleNamespace(audio=audio), where("take"), lambda _: -30.0) for audio in ("voice", "ambient", "mute")]
+    drawn = [take_speech.code_wav(), loudness_command(where("take")), speech.SILENT_PEAK_DB, silence_command(10.0, where("music")),
+             music_command(where("track"), "<graph>", where("music"))]
+    for end_frames, sync in ((0, False), (30, True)):
+        ed = SimpleNamespace(fps=30, intro=0.5, end_frames=end_frames, total=10.0)
+        drawn.append(voice_command(ed, [(60, where(f"take {i}"), gain) for i, gain in enumerate(gains)], sync, where("voice")))
+    ins, measured = [where("voice"), where("music"), where("sfx")], dict.fromkeys(("input_i", "input_tp", "input_lra", "input_thresh", "target_offset"), "-20.0")
+    drawn += [measure_command(ins, mix, 480000), mix_command(ins, mix, 480000, measured, where("mix"))]
+    effects = io.BytesIO()
+    sfxlib.render([(0.0, np.array([0.5, -0.25]), 0.0), (0.001, np.array([[1.0, 2.0], [0.5, 0.25]]), 0.5)], 0.01, effects)
+    return code_digest([*drawn, hashlib.sha256(effects.getvalue()).hexdigest()])
+
+
+def kept_sound(work: Path) -> Path:
+    """Beside the receipts: the code_sound() of the voice and of the effects of the folder. No file means the one of always."""
+    return work / ".build-cache" / "sound-code.txt"
+
+
+def note_sound(work: Path) -> None:
+    note, code = kept_sound(work), code_sound()
+    if code == SOUND_OF_ALWAYS:
+        note.unlink(missing_ok=True)
+    else:
+        write_text(note, code)
+
+
+def warn_old_sound(work: Path) -> None:
+    """music.py mixes the voice and the effects of the last build. They are the ones of the delivery, so it goes on, and says that a build
+    would make them another way."""
+    note = kept_sound(work)
+    if (note.read_text(encoding="utf-8") if note.is_file() else SOUND_OF_ALWAYS) != code_sound():
+        media_tools.log("! a voz e os efeitos desta pasta foram feitos com o tratamento de antes; para usar o de agora, rode o build e troque a trilha depois")
 
 
 def audio_inputs(ed: adlib.Edit, work: Path, cache: Path | None):
@@ -90,7 +173,9 @@ def audio_inputs(ed: adlib.Edit, work: Path, cache: Path | None):
         sfx_inputs = [[t, pan, hashlib.sha256(samples.tobytes()).hexdigest()] for t, samples, pan in evs]
         key = input_key("audio-v1", tool_stamp("ffmpeg"), ed.fps, ed.intro, ed.end_frames, ed.total,
                         [[k.id, k.frames, take_speech.take_audio_key(k)] + ([k.audio] if k.audio != "voice" else []) for k in ed.takes],
-                        mix, music_inputs, sfx_inputs)
+                        mix, music_inputs, sfx_inputs,
+                        # only when the code makes another sound: until then every key stays as it was
+                        *other_code(code_sound(), SOUND_OF_ALWAYS))
         mix_outputs = [work / f for f in ("voice.wav", "music.wav", "sfx.wav", "mix.wav")]
         receipt = StageReceipt(work, "audio", key, [*audio_takes, *mix_outputs])
     return mix, m, track, evs, audio_takes, receipt
@@ -103,39 +188,30 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
         if receipt.matches():
             if track:
                 warn_music_approval(track)
-            adlib.log("audio: voz, trilha, efeitos e mix reaproveitados")
+            media_tools.log("audio: voz, trilha, efeitos e mix reaproveitados")
             return
         receipt.invalidate()
-        adlib.log("audio: reconstruindo voz, trilha, efeitos e mix")
+        media_tools.log("audio: reconstruindo voz, trilha, efeitos e mix")
     # voice: every speech take matched to -20 LUFS first (take_voice_gain)
-    chains, ins = [], []
+    voices = []
     synthetic = take_speech.words_file_synthetic(work)
-    for i, (k, out) in enumerate(zip(ed.takes, audio_takes)):
+    for k, out in zip(ed.takes, audio_takes):
         # each take is cut from its own raw file at the same -ss as its video (stage_base), so a
         # take's voice and picture come from the same file timeline (v2: no concat offset to add)
         w = take_speech.extract_take_wav(k, out, 48000, cache)
-        ins += ["-i", str(w)]
-        dur = k.frames / ed.fps
         if k.audio == "voice" and not take_speech.has_sound(k, w, synthetic):
-            adlib.log(f"! take {k.id} sem som: nível da voz não ajustado (palavras sintéticas)")
-            gain = "volume=0.00dB"
+            media_tools.log(f"! take {k.id} sem som: nível da voz não ajustado (palavras sintéticas)")
+            gain = RAW_LEVEL
         else:
             gain = take_voice_gain(k, w)
-        chains.append(f"[{i}]{gain},afade=t=in:d=0.01,afade=t=out:st={dur - 0.02:.4f}:d=0.02[t{i}]")
-    n = len(ed.takes)
-    chains.append(f"anullsrc=r=48000:cl=mono,atrim=0:{ed.intro:.4f}[si]" +
-                  (f";anullsrc=r=48000:cl=mono,atrim=0:{ed.end_frames / ed.fps:.4f}[se]" if ed.end_frames else ""))
-    chain = voice_chain(mix.get("voiceSync") is True)
-    tail, segs = ("[se]", n + 2) if ed.end_frames else ("", n + 1)
-    chains.append("[si]" + "".join(f"[t{i}]" for i in range(n)) + f"{tail}concat=n={segs}:v=0:a=1,{chain},atrim=0:{ed.total:.4f}[v]")
-    adlib.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(chains), "-map", "[v]", "-ar", "48000", "-c:a", "pcm_s16le", str(work / "voice.wav")])
+        voices.append((k.frames, w, gain))
+    media_tools.run(voice_command(ed, voices, mix.get("voiceSync") is True, work / "voice.wav"))
 
     # music is optional: without a licensed track (e.g. the user adds music later in the publishing
     # app) render a silent music.wav so the mix keeps the same three-input graph and loudness target.
     if not m:
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-                   "-t", f"{ed.total:.4f}", "-c:a", "pcm_s16le", str(work / "music.wav")])
-        adlib.log("music: none in edit.json, silent music.wav (voice + sfx only)")
+        media_tools.run(silence_command(ed.total, work / "music.wav"))
+        media_tools.log("music: none in edit.json, silent music.wav (voice + sfx only)")
     else:
         stage_music(ed, m, work, track=track)
 
@@ -144,7 +220,8 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
 
     mix_tracks(work / "voice.wav", work / "music.wav", work / "sfx.wav", mix, work / "mix.wav")
     lufs = float(mix["lufs"])
-    adlib.log(f"mix.wav: {loudness(work / 'mix.wav'):.1f} LUFS (target {lufs})")
+    media_tools.log(f"mix.wav: {loudness(work / 'mix.wav'):.1f} LUFS (target {lufs})")
+    note_sound(work)
     if receipt:
         receipt.save()
 
@@ -193,7 +270,7 @@ def fixed_length(samples: int) -> str:
 
 def wav_samples(path: Path) -> int:
     """Samples per channel of a PCM WAV (its stream duration in 1/sample_rate units)."""
-    s = next(x for x in adlib.ffprobe_json(str(path))["streams"] if x.get("codec_type") == "audio")
+    s = next(x for x in media_tools.ffprobe_json(str(path))["streams"] if x.get("codec_type") == "audio")
     return round(float(Fraction(int(s["duration_ts"])) * Fraction(s["time_base"]) * int(s["sample_rate"])))
 
 
@@ -202,6 +279,21 @@ def _measure(cmd: list[str]) -> subprocess.CompletedProcess:
     if r.returncode != 0:
         raise RuntimeError(f"loudnorm measurement failed ({r.returncode}):\n{r.stderr[-2000:]}")
     return r
+
+
+def measure_command(ins: list[Path], mix: dict, samples: int) -> list[str]:
+    """First pass of the loudness: the mix is measured and goes nowhere. `ins`: voice, music, sfx."""
+    return ["ffmpeg", "-hide_banner", *[a for p in ins for a in ("-i", str(p))], "-filter_complex",
+            f"{mix_filter(mix, samples)},loudnorm=I={float(mix['lufs'])}:TP={float(mix['truePeak'])}:LRA=11:print_format=json", "-f", "null", "-"]
+
+
+def mix_command(ins: list[Path], mix: dict, samples: int, measured: dict | None, out: Path) -> list[str]:
+    """Second pass: the mix brought to the loudness of `mix` by what the first one measured, or left as it is without it."""
+    level = "" if measured is None else (
+        f"loudnorm=I={float(mix['lufs'])}:TP={float(mix['truePeak'])}:LRA=11:measured_I={measured['input_i']}:measured_TP={measured['input_tp']}:measured_LRA={measured['input_lra']}"
+        f":measured_thresh={measured['input_thresh']}:offset={measured['target_offset']}:linear=true,")
+    return ["ffmpeg", "-v", "error", "-y", *[a for p in ins for a in ("-i", str(p))], "-filter_complex",
+            f"{mix_filter(mix, samples)},{level}aresample=48000,{fixed_length(samples)}", "-c:a", "pcm_s16le", str(out)]
 
 
 def mix_tracks(voice: Path, music: Path, sfx: Path, mix: dict, out: Path, *, run=None, on_measured=None) -> Path:
@@ -214,27 +306,21 @@ def mix_tracks(voice: Path, music: Path, sfx: Path, mix: dict, out: Path, *, run
     inputs always give the same samples (tests/test_determinism.py).
     `mix` is completed with MIX_DEFAULTS. `run(cmd)` executes both FFmpeg passes and must return
     an object with text `.stderr` and raise on failure (music.py passes its cancellable runner);
-    by default pass 1 uses subprocess.run and pass 2 adlib.run. `on_measured()` is called between
+    by default pass 1 uses subprocess.run and pass 2 media_tools.run. `on_measured()` is called between
     the passes (progress reporting)."""
     mix = mix_settings({"mix": mix})
-    lufs, tp = float(mix["lufs"]), float(mix["truePeak"])
     samples = wav_samples(voice)
-    fc = mix_filter(mix, samples)
-    ins = ["-i", str(voice), "-i", str(music), "-i", str(sfx)]
-    r = (run or _measure)(["ffmpeg", "-hide_banner", *ins, "-filter_complex", f"{fc},loudnorm=I={lufs}:TP={tp}:LRA=11:print_format=json", "-f", "null", "-"])
+    ins = [voice, music, sfx]
+    r = (run or _measure)(measure_command(ins, mix, samples))
     j = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
     if on_measured:
         on_measured()
-    level = (f"loudnorm=I={lufs}:TP={tp}:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}"
-             f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true,")
     if not math.isfinite(float(j["input_i"])):
         # nothing sounds (every take mute, no music, no effect): there is no loudness to bring to the
         # target, and loudnorm refuses measured_I=-inf
-        adlib.log("! mixagem sem som nenhum: volume final não ajustado")
-        level = ""
-    (run or adlib.run)(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex",
-                        f"{fc},{level}aresample=48000,{fixed_length(samples)}",
-                        "-c:a", "pcm_s16le", str(out)])
+        media_tools.log("! mixagem sem som nenhum: volume final não ajustado")
+        j = None
+    (run or media_tools.run)(mix_command(ins, mix, samples, j, out))
     return out
 
 
@@ -273,7 +359,7 @@ def music_track(ed: adlib.Edit, m: dict) -> dict:
             "generated": "generated" in (entry.get("origin"), meta.get("origin")),
             # same rule as music.py apply: the catalog wins, then the note's "Aprovação:" line
             "approved": entry.get("approved") if entry.get("approved") is not None else meta.get("approved"),
-            "duration": float(adlib.ffprobe_json(str(path))["format"]["duration"])}
+            "duration": float(media_tools.ffprobe_json(str(path))["format"]["duration"])}
     for k in ("bpm", "dropAt", "outroAt"):
         v = m.get(k)
         if v is None and k == "bpm" and not from_catalog:
@@ -344,9 +430,9 @@ def stage_music(ed: adlib.Edit, m: dict, work: Path, track: dict | None = None):
     # spliced ending, a generated track's outro or its own cadence) instead of a fade when possible.
     tr = track if track is not None else music_track(ed, m)
     fc, msg = music_filter(ed, m, tr)
-    adlib.log(msg)
+    media_tools.log(msg)
     warn_music_approval(tr)
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(tr["path"]), "-filter_complex", fc, "-map", "[m]", "-c:a", "pcm_s16le", str(work / "music.wav")])
+    media_tools.run(music_command(tr["path"], fc, work / "music.wav"))
 
 
 def warn_music_approval(tr: dict):
@@ -354,10 +440,10 @@ def warn_music_approval(tr: dict):
     # (SKILL.md step 5). The build does not refuse it (a listening render is legitimate), but it
     # must say so, like music.py apply does: the Shiva Labs 0212-v2 delivery went out silently.
     if tr["generated"] and tr.get("approved") is not True:
-        adlib.log(f"! {tr['id']}: faixa gerada por código ainda sem aprovação na nota; ouça e aprove antes de entregar")
+        media_tools.log(f"! {tr['id']}: faixa gerada por código ainda sem aprovação na nota; ouça e aprove antes de entregar")
 
 
 def audio_with_reuse(ed: adlib.Edit, work: Path, cache: Path | None) -> None:
     """stage_audio + the "audio" section of the reuse report (48 kHz take audio)."""
-    with media_cache.reuse_scope(work, "audio", adlib.log):
+    with media_cache.reuse_scope(work, "audio", media_tools.log):
         stage_audio(ed, work, cache)

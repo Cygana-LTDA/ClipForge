@@ -25,7 +25,7 @@ de qualquer filtro (FFmpeg 9.1 recusa um -vf numa grade).
 
 Por que assim (Cygana, react «site feito por IA», 07/12):
 - O quadro é normalizado como as fontes do edit v2 (rotação do decoder, fps, largura 1080 lanczos
-  e o TONEMAP_HDR do adlib para HLG/PQ, nessa ordem), para o recorte ter a mesma cor e escala da
+  e o TONEMAP_HDR do media_tools para HLG/PQ, nessa ordem), para o recorte ter a mesma cor e escala da
   tomada com fundo.
 - O RVM é recorrente: os estados r1..r4 levam o contexto de um quadro ao seguinte e tiram o tremor
   da máscara. O decode começa `--warmup` s antes do trecho e descarta esses quadros. O aquecimento
@@ -74,11 +74,13 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-import adlib  # noqa: E402
 import media_cache  # noqa: E402
+import media_tools  # noqa: E402
+import module_home  # noqa: E402
 from build_cache import input_key, tool_stamp  # noqa: E402
+from safe_write import new_temp  # noqa: E402
 
-REPO = adlib.MODULE_DIR.parent
+REPO = module_home.MODULE_DIR.parent
 MODEL_NAME = "rvm_mobilenetv3_fp32.onnx"
 MODEL_ENV = "CLIPFORGE_RVM_MODEL"
 UNKNOWN_ENV = "CLIPFORGE_RVM_ALLOW_UNKNOWN"
@@ -169,10 +171,7 @@ def download_model(dest: Path | None = None, url: str = MODEL_URL, sha256: str =
     dest = Path(dest)
     if dest.is_file():
         return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".part", dir=str(dest.parent))
-    os.close(fd)
-    tmp = Path(tmp)
+    tmp = new_temp(dest.parent, f".{dest.name}.", ".part")
     try:
         h = hashlib.sha256()
         with urllib.request.urlopen(url, timeout=60) as r, open(tmp, "wb") as f:
@@ -184,7 +183,7 @@ def download_model(dest: Path | None = None, url: str = MODEL_URL, sha256: str =
         os.replace(tmp, dest)
     finally:
         tmp.unlink(missing_ok=True)
-    adlib.log(f"modelo RVM baixado em {dest} ({MODEL_LICENSE})")
+    media_tools.log(f"modelo RVM baixado em {dest} ({MODEL_LICENSE})")
     return dest
 
 
@@ -221,7 +220,7 @@ class Rvm:
 def normalize_vf(fps: int, size: tuple[int, int], tonemap: bool, convert: str = "") -> str:
     """The v2 source normalization of build.py (fps, width 1080 lanczos, then the HDR tonemap or
     `convert`, the conversion of the ad's grade), with the height written out (frame_size) so the raw frame size is known exactly."""
-    return ",".join([f"fps={fps}", f"scale={size[0]}:{size[1]}:flags=lanczos", *adlib.to_sdr(tonemap, convert)])
+    return ",".join([f"fps={fps}", f"scale={size[0]}:{size[1]}:flags=lanczos", *media_tools.to_sdr(tonemap, convert)])
 
 
 def _with_tables(vf: str) -> str:
@@ -233,7 +232,7 @@ def _with_tables(vf: str) -> str:
 
 
 def frame_size(src: str | Path, width: int = WIDTH) -> tuple[int, int]:
-    p = adlib.probe_source(str(src))
+    p = media_tools.probe_source(str(src))
     return width, int(round(p["height"] * width / p["width"] / 2.0)) * 2
 
 
@@ -243,10 +242,10 @@ def detect_cuts(src: str | Path, t0: float, t1: float, threshold: float = CUT_TH
     t0 = max(0.0, t0)
     if t1 <= t0:
         return []
-    r = adlib.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-ss", f"{t0:.4f}", "-t", f"{t1 - t0:.4f}",
-                   "-i", str(src), "-an", "-vf",
-                   f"scale={SCAN_WIDTH}:-2,scdet=threshold={threshold:g},metadata=print:key=lavfi.scd.time",
-                   "-f", "null", "-"])
+    r = media_tools.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-ss", f"{t0:.4f}", "-t", f"{t1 - t0:.4f}",
+                         "-i", str(src), "-an", "-vf",
+                         f"scale={SCAN_WIDTH}:-2,scdet=threshold={threshold:g},metadata=print:key=lavfi.scd.time",
+                         "-f", "null", "-"])
     return sorted({round(t0 + float(m.group(1)), 4) for m in _SCD.finditer(r.stderr or "")})
 
 
@@ -356,7 +355,7 @@ def other_mattes_hint(src: str | Path, start: float, frames: int, fps: int = FPS
 def fps_conversion(src: str | Path, fps: int) -> dict:
     """How the source reaches the output rate: its average rate (a phone's recording is variable) and
     whether the normalization repeats or drops frames."""
-    source = adlib.probe_source(str(src)).get("fps")
+    source = media_tools.probe_source(str(src)).get("fps")
     kind = ("unknown" if not source else "none" if abs(source - fps) <= 0.05 else
             "duplicate" if source < fps else "drop")
     return {"sourceFps": round(float(source), 3) if source else None, "fps": fps, "kind": kind}
@@ -366,8 +365,8 @@ def frames_to_end(src: str | Path, start: float, fps: int = FPS) -> int:
     """Output frames from `start` to the end of the video, counted by decoding (container durations
     include the audio and a variable rate makes them wrong by a few frames): seconds of FFmpeg against
     minutes of network."""
-    r = adlib.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "error", "-ss", f"{start:.4f}", "-i", str(src), "-an",
-                   "-vf", f"fps={fps},scale=64:-2", "-f", "null", "-progress", "-", "-"])
+    r = media_tools.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "error", "-ss", f"{start:.4f}", "-i", str(src), "-an",
+                         "-vf", f"fps={fps},scale=64:-2", "-f", "null", "-progress", "-", "-"])
     counts = re.findall(r"^frame=\s*(\d+)", r.stdout or "", re.M)
     if not counts or int(counts[-1]) < 1:
         raise ValueError(f"{src}: nenhum quadro de vídeo a partir de {start:.2f} s")
@@ -377,7 +376,7 @@ def frames_to_end(src: str | Path, start: float, fps: int = FPS) -> int:
 def matte_frames(src: str | Path, start: float, frames: int, *, fps: int = FPS, width: int = WIDTH,
                  tonemap: bool = False, ratio: float = DEFAULT_RATIO, warmup: float = DEFAULT_WARMUP,
                  cut_threshold: float = CUT_THRESHOLD, cuts: list[float] | None = None,
-                 model: str | os.PathLike | None = None, renew: bool = False, log=adlib.log, convert: str = "") -> dict:
+                 model: str | os.PathLike | None = None, renew: bool = False, log=media_tools.log, convert: str = "") -> dict:
     """Matte of `frames` output frames of `src` from `start` (file seconds): {"fgr", "pha", "json"
     (cache paths), "info", "cached"}. `cuts` None = scdet over the warm-up and the take. `renew`
     ignores a matte made by a previous MATTE_VERSION (matte_key)."""
@@ -530,7 +529,7 @@ def still_png(src: str | Path, dst: str | Path) -> Path:
     complex filtering cannot be used together") and `-map 0:g:0` gives one tile: decode first,
     filter the PNG afterwards."""
     dst = Path(dst)
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-frames:v", "1", "-update", "1", str(dst)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-frames:v", "1", "-update", "1", str(dst)])
     if not media_cache.has_file(dst):
         raise RuntimeError(f"{src}: o FFmpeg não decodificou a foto")
     return dst
@@ -559,7 +558,7 @@ def matte_still(src: str | Path, *, ratio: float = DEFAULT_RATIO, passes: int = 
         return {"png": dest, "cached": True}
     with tempfile.TemporaryDirectory(prefix="matte-still-") as d:
         png = still_png(src, Path(d) / "foto.png")
-        w0, h0 = (int(v) for v in adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+        w0, h0 = (int(v) for v in media_tools.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                                                "stream=width,height", "-of", "csv=p=0", str(png)]).stdout.strip().split(",")[:2])
         size = (width, int(round(h0 * width / w0 / 2.0)) * 2)
         raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(png), "-vf",
@@ -624,23 +623,23 @@ def preview(folder: Path, compare: Path | None = None, overwrite: bool = False) 
     font = ad_preview.ff_font(path) if path else ""
     n, inputs, graph = hi - lo, [], []
     for j, (m, i, b) in enumerate(zip(mattes, infos, begins)):
-        w, h = adlib.probe_source(str(m["pha"]))["width"], adlib.probe_source(str(m["pha"]))["height"]
+        w, h = media_tools.probe_source(str(m["pha"]))["width"], media_tools.probe_source(str(m["pha"]))["height"]
         inputs += ["-i", str(m["fgr"]), "-i", str(m["pha"])]
         graph.append(_panels(j, lo - b, n, fps, (PANEL_W, int(round(h * PANEL_W / w / 2)) * 2),
                              f"{m['json'].parent.name} · {i.get('model', '?')}", font))
     graph.append("[p0][p1]hstack,format=yuv420p[v]" if compare else "[p0]format=yuv420p[v]")
     tmp = {k: p.with_name(f".{p.stem}.partial{p.suffix}") for k, p in out.items()}
     try:
-        adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(graph), "-map", "[v]",
-                   "-frames:v", str(n), "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", str(tmp["mp4"])])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(graph), "-map", "[v]",
+                         "-frames:v", str(n), "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", str(tmp["mp4"])])
         shots = min(PREVIEW_FRAMES, n)
         picks = sorted({int((s + 0.5) * n / shots) for s in range(shots)})
         columns = min(len(picks), 2 if compare else 3)
         rows = -(-len(picks) // columns)
         chosen = "+".join(f"eq(n\\,{p})" for p in picks)
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp["mp4"]), "-vf",
-                   f"select='{chosen}',tile={columns}x{rows}", "-frames:v", "1",
-                   "-update", "1", str(tmp["png"])])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp["mp4"]), "-vf",
+                         f"select='{chosen}',tile={columns}x{rows}", "-frames:v", "1",
+                         "-update", "1", str(tmp["png"])])
         for k, p in out.items():
             os.replace(tmp[k], p)
     finally:
@@ -673,7 +672,7 @@ def _cuts(text: str):
 def _machine_turn(src: str, start: float, frames: int, request: dict):
     """The machine turn of a loose matte (the network fills the CPU for minutes); none when the cache
     already answers. Only the command line asks for it here: build.py runs the matte in the turn of its
-    `base` stage or, before a 3D room renders, asks for a `matte` turn itself (build._matte_turn)."""
+    `base` stage or, before a 3D room renders, asks for a `matte` turn itself (scene3d_source._matte_turn)."""
     cid, key, _ = matte_key(src, start, frames, **request)
     if cached_matte(cid, key):
         return contextlib.nullcontext()
@@ -700,7 +699,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cuts", type=_cuts, default="auto", help="auto (scdet), none ou 56.23,62.30")
     ap.add_argument("--cut-threshold", type=float, default=CUT_THRESHOLD,
                     help=f"limiar do scdet com --cuts auto (padrão {CUT_THRESHOLD:g}; menor acha mais cortes)")
-    ap.add_argument("--tonemap", choices=adlib.TONEMAPS, default="auto", help="HDR para SDR: auto olha o bruto")
+    ap.add_argument("--tonemap", choices=media_tools.TONEMAPS, default="auto", help="HDR para SDR: auto olha o bruto")
     ap.add_argument("--edit", metavar="EDIT.json", help="usa a conversão de HDR ou Log do grade deste anúncio, para a pessoa ter a cor da tomada")
     ap.add_argument("--fps", type=int, default=FPS, help=f"quadros por segundo da saída, o mesmo do edit (padrão {FPS})")
     ap.add_argument("--passes", type=int, default=STILL_PASSES, help=f"foto: passadas da rede (padrão {STILL_PASSES})")
@@ -748,7 +747,7 @@ def main(argv: list[str] | None = None) -> int:
             ap.error("--preview precisa de --out (a pasta do recorte), ou da pasta de um recorte pronto no lugar do bruto")
         if a.start < 0 or (a.end is not None and a.end <= a.start):
             ap.error("vídeo: --start não pode ser negativo e --end precisa ser maior que --start")
-        hdr = a.tonemap == "on" or (a.tonemap == "auto" and adlib.is_hdr(a.source))
+        hdr = a.tonemap == "on" or (a.tonemap == "auto" and media_tools.is_hdr(a.source))
         cuts = None if a.cuts == "auto" else ([] if a.cuts == "none" else a.cuts)
         frames = frames_to_end(a.source, a.start, a.fps) if a.end is None else int(round((a.end - a.start) * a.fps))
         request = dict(fps=a.fps, tonemap=hdr, ratio=a.ratio or DEFAULT_RATIO, warmup=a.warmup,

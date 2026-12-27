@@ -15,6 +15,8 @@ import adlib
 import cached_blocks
 import final_video
 import media_cache
+import media_tools
+import module_home
 import plate_filters
 import take_plates
 import ui_frames
@@ -80,7 +82,7 @@ def range_frames(ed: adlib.Edit, a: float, b: float) -> tuple[int, int]:
     if f1 <= f0:
         raise ValueError(f"--range {a:.3f}-{b:.3f} s is shorter than one frame")
     if b * ed.fps > ed.total_frames + 0.5:
-        adlib.log(f"! --range: end {b:.3f} s clipped to the video end {ed.total:.3f} s")
+        media_tools.log(f"! --range: end {b:.3f} s clipped to the video end {ed.total:.3f} s")
     return f0, f1
 
 
@@ -89,7 +91,7 @@ def range_base(ed: adlib.Edit, work: Path, cache: Path | None, f0: int, f1: int,
     the plate cache when present), trimmed and concatenated like stage_base does."""
     touched = [(seg, start, n) for seg, start, n in cached_blocks.base_segments(ed) if n > 0 and start < f1 and start + n > f0]
     plates = {seg: folder / f"v_{ed.takes[seg].id}.mp4" for seg, _, _ in touched if isinstance(seg, int)}
-    with media_cache.reuse_scope(work, "rangePlates", adlib.log):
+    with media_cache.reuse_scope(work, "rangePlates", media_tools.log):
         take_plates.build_plates(ed, work, cache, plates)
     inputs, filt = [], []
     for j, (seg, start, n) in enumerate(touched):
@@ -102,8 +104,8 @@ def range_base(ed: adlib.Edit, work: Path, cache: Path | None, f0: int, f1: int,
             filt.append(f"[{j}]format=yuv420p,setsar=1,trim=end_frame={hi - lo}[s{j}]")
     filt.append("".join(f"[s{j}]" for j in range(len(touched))) + f"concat=n={len(touched)}:v=1:a=0,fps={ed.fps}[v]")
     out = folder / "base.mp4"
-    adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "[v]",
-               "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(out)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "[v]",
+                     "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(out)])
     n = ad_files.count_frames(out)
     if n != f1 - f0:
         raise RuntimeError(f"range base has {n} frames, expected {f1 - f0}")
@@ -120,12 +122,12 @@ def range_ui_frames(ed: adlib.Edit, work: Path, workers: int, f0: int, f1: int, 
     if len(list(full.glob("o_*.png"))) == ed.total_frames and ui_frames.frames_receipt(ed, work).matches():
         for name in names:
             ad_files.link_or_copy(full / name, ov / name)
-        adlib.log(f"range: {len(names)} quadros de interface reaproveitados do render completo")
+        media_tools.log(f"range: {len(names)} quadros de interface reaproveitados do render completo")
         return ov
-    renderer = adlib.MODULE_DIR / "renderer"
-    if not adlib.renderer_ready(renderer):
-        raise RuntimeError(adlib.renderer_missing(renderer))
-    adlib.log(f"range: renderizando {len(names)} quadros de interface")
+    renderer = module_home.MODULE_DIR / "renderer"
+    if not module_home.renderer_ready(renderer):
+        raise RuntimeError(module_home.renderer_missing(renderer))
+    media_tools.log(f"range: renderizando {len(names)} quadros de interface")
     subprocess.run(["node", str(renderer / "frames.js"), str(work / "overlay" / "overlay.html"), str(ov),
                     "--fps", str(ed.fps), "--from", str(f0), "--to", str(f1 - 1),
                     "--workers", str(max(1, min(workers, len(names)))), *adlib.browser_args(ed)], check=True)
@@ -152,15 +154,15 @@ def render_range(ed: adlib.Edit, work: Path, cache: Path | None, spec: str, work
     out = preview / f"{name}.mp4"
     tmp_out = ad_files.temp_sibling(out)
     try:
-        adlib.log(f"range: quadros {f0}-{f1 - 1} ({f0 / ed.fps:.3f}-{f1 / ed.fps:.3f} s) de {ed.total_frames}")
+        media_tools.log(f"range: quadros {f0}-{f1 - 1} ({f0 / ed.fps:.3f}-{f1 / ed.fps:.3f} s) de {ed.total_frames}")
         base = range_base(ed, work, cache, f0, f1, folder)
         ov = ui_frames.normalize_overlay_frames(range_ui_frames(ed, work, workers, f0, f1, folder), folder / "ov_rgba")
         t0 = f0 / ed.fps
         glitch = [[round(x - t0, 4), round(y - t0, 4)] for x, y in t["glitch"] if y > t0 and x < f1 / ed.fps]
         video = final_video.encode_video(base, ov, ed.fps, glitch, folder / "video.mp4", start_number=f0, color=adlib.overlay_color(ed))
         wav = folder / "mix.wav"
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(mix), "-af",
-                   f"atrim=start={t0:.6f}:end={f1 / ed.fps:.6f},asetpts=PTS-STARTPTS", "-c:a", "pcm_s16le", str(wav)])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(mix), "-af",
+                         f"atrim=start={t0:.6f}:end={f1 / ed.fps:.6f},asetpts=PTS-STARTPTS", "-c:a", "pcm_s16le", str(wav)])
         ad_delivery.mux_delivery(video, wav, tmp_out)
         n = ad_files.count_frames(tmp_out)
         if n != f1 - f0:
@@ -169,5 +171,5 @@ def render_range(ed: adlib.Edit, work: Path, cache: Path | None, spec: str, work
     finally:
         tmp_out.unlink(missing_ok=True)
         shutil.rmtree(folder, ignore_errors=True)
-    adlib.log(f"wrote {out}")
+    media_tools.log(f"wrote {out}")
     return out

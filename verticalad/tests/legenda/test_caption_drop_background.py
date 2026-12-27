@@ -11,7 +11,9 @@ import pytest
 
 import adlib
 import bgvoice
+import module_home
 import review
+import speech
 import take_speech
 import words_stage
 from test_voice_background import _wav
@@ -51,7 +53,7 @@ def _words_stage(tmp_path, monkeypatch, captions=None):
     tmp_path.mkdir(exist_ok=True)
     ed = _load(tmp_path, captions)
     monkeypatch.setattr(take_speech, "extract_take_wav", lambda k, out, sr, cache: out)
-    monkeypatch.setattr(adlib, "read_wav", lambda p: (_audio(), SR))
+    monkeypatch.setattr(speech, "read_wav", lambda p: (_audio(), SR))
     monkeypatch.setattr(take_speech, "cached_transcription", lambda k, a, hot, lang, cache: [
         {"text": " " + w, "start": s, "end": e} for w, s, e, _ in SPOKEN])
     words_stage.stage_words(ed, tmp_path)
@@ -101,8 +103,8 @@ def test_the_field_is_strictly_boolean(tmp_path):
 
 def test_drop_background_marks_the_word_out_of_the_caption():
     heard = [{"text": t, "start": s, "end": e} for t, s, e, _ in SPOKEN]
-    heard_words = [{**w, "norm": adlib.norm(w["text"]), "wi": i} for i, w in enumerate(heard)]
-    exp_words = [{"text": w["text"], "norm": adlib.norm(w["text"]), "i": i} for i, w in enumerate(heard)]
+    heard_words = [{**w, "norm": speech.norm(w["text"]), "wi": i} for i, w in enumerate(heard)]
+    exp_words = [{"text": w["text"], "norm": speech.norm(w["text"]), "i": i} for i, w in enumerate(heard)]
     take_words = [{"text": w["text"], "start": w["start"], "end": w["end"]} for w in heard]
     bg = [{"i": 3, "text": "Localização", "start": 1.5, "end": 2.0, "db": -52.0, "below": 32.0, "inCaption": False}]
     shown = {(w["text"], round(w["start"], 3)) for n, w in enumerate(take_words) if n != 3}
@@ -121,7 +123,7 @@ def test_review_warns_only_when_the_caption_still_has_the_word(tmp_path, monkeyp
     k = ed.takes[0]
     k.words = [{"text": t, "start": round(s + out0, 3), "end": round(e + out0, 3)} for t, s, e, _ in SPOKEN]
     shown = [w for w in k.words if not (drop and w["text"] == "Localização.")]
-    adlib.write_js(tmp_path / "captions.js", "CAPS", [{"w": [[w["text"], w["start"]] for w in shown], "k": [], "c": "p", "end": 4.5}])
+    module_home.write_js(tmp_path / "captions.js", "CAPS", [{"w": [[w["text"], w["start"]] for w in shown], "k": [], "c": "p", "end": 4.5}])
 
     def fake(clip, silence, hot, lang):
         s0 = k.out - review.TAKE_PAD

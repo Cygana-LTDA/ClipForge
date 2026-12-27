@@ -67,9 +67,9 @@ def test_measure_words_adds_level_and_pitch():
 def _fake_transcription(monkeypatch, takes_words):
     """takes_words: one list per take of (text, f0, start, end); every word at -22 dB."""
     seq = iter(takes_words)
-    monkeypatch.setattr(ingest.adlib, "extract_wav", lambda src, out, *a, **k: out)
-    monkeypatch.setattr(ingest.adlib, "read_wav", lambda p: (np.full(16000, 0.1, np.float32), 16000))
-    monkeypatch.setattr(ingest.adlib, "transcribe", lambda a, hw, lang: [
+    monkeypatch.setattr(ingest.speech, "extract_wav", lambda src, out, *a, **k: out)
+    monkeypatch.setattr(ingest.speech, "read_wav", lambda p: (np.full(16000, 0.1, np.float32), 16000))
+    monkeypatch.setattr(ingest.speech, "transcribe", lambda a, hw, lang: [
         {"text": t, "start": s, "end": e, "p": 0.9, "_f0": f} for t, f, s, e in next(seq)])
 
     def measure(words, a, sr):
@@ -155,8 +155,8 @@ def _doc(paths, with_id=True):
 def test_analyse_records_size_and_content_id(tmp_path, monkeypatch):
     import argparse
     v = _shoot(tmp_path / "brutos", {"IMG_1.MOV": b"take one"})["IMG_1.MOV"]
-    monkeypatch.setattr(ingest.adlib, "probe_source", lambda f: {"audioStart": None, "width": 1080, "height": 1920, "fps": 30.0, "hdr": False})
-    monkeypatch.setattr(ingest.adlib, "ffprobe_json", lambda f: {"format": {"duration": "2.5"}})
+    monkeypatch.setattr(ingest.media_tools, "probe_source", lambda f: {"audioStart": None, "width": 1080, "height": 1920, "fps": 30.0, "hdr": False})
+    monkeypatch.setattr(ingest.media_tools, "ffprobe_json", lambda f: {"format": {"duration": "2.5"}})
     doc = ingest.analyse([v], tmp_path / "brutos", tmp_path, argparse.Namespace(no_sheets=True, no_transcribe=True))
     t = doc["takes"][0]
     assert t["size"] == 8 and t["contentId"] == ingest.media_cache.source_id(v) and t["contentId"].startswith("sha256:")

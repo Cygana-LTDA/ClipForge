@@ -58,7 +58,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import wave
 from datetime import datetime, timezone
 from pathlib import Path
@@ -69,6 +68,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
 import media_cache
+import media_tools
+import module_home
+import speech
 from bgvoice import (BACKGROUND_DB, BACKGROUND_MIN_WORDS, BACKGROUND_SLACK, BACKGROUND_STEP,  # noqa: F401
                      background_flags, word_level, word_levels)
 import qc
@@ -80,12 +82,13 @@ from ad_sound import bus_filter, mix_settings, wav_samples
 from ad_timing import load_timing
 from take_speech import WHISPER_TAG, valid_cached_words
 from build_cache import input_key, tool_stamp
+from safe_write import new_temp, write_json
 
 # Reels-only mask of the sheets before destinations existed (== zones.mask_filter(["reels"])); the
 # sheets now use zones.mask_filter(<edit destinations>).
 MASK = ("drawbox=x=0:y=0:w=1080:h=220:color=red@0.28:t=fill,drawbox=x=0:y=1500:w=1080:h=420:color=red@0.28:t=fill,"
         "drawbox=x=940:y=1000:w=140:h=500:color=red@0.28:t=fill")
-RENDERER = adlib.MODULE_DIR / "renderer"
+RENDERER = module_home.MODULE_DIR / "renderer"
 
 QUEUE_SCHEMA = "clipforge.listening-queue"
 DECISIONS_SCHEMA = "clipforge.listening-decisions"
@@ -231,13 +234,13 @@ def spoken_tokens(raws: list[str]) -> list[tuple[int, str]]:
     words; a raw word with spaces is split). Numbers are spelled out: '30' -> trinta, '1.500' -> mil e
     quinhentos, 'R$ 30' / 'R$30' -> trinta reais, '30%' / '30 %' -> trinta por cento, '19h' ->
     dezenove horas; feminine and variant number words map to the same forms ('duas' -> dois).
-    Everything else goes through adlib.norm, as before."""
+    Everything else goes through speech.norm, as before."""
     pieces = [(i, p) for i, raw in enumerate(raws) for p in raw.split()]
     out: list[tuple[int, str]] = []
 
     def emit(i, words):
         for w in words:
-            t = adlib.norm(w)
+            t = speech.norm(w)
             if t:
                 out.append((i, NUMBER_VARIANTS.get(t, t)))
 
@@ -420,21 +423,6 @@ def apply_decisions(items: list[dict], decisions: list[dict], take_texts: dict[s
     return items
 
 
-def write_json_atomic(path: Path, obj) -> None:
-    """tmp file in the same folder + os.replace, so the API never reads a half-written queue."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(obj, f, ensure_ascii=False, indent=1)
-            f.write("\n")
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
-
-
 # ---------------------------------------------------------------- cut edges (pure)
 
 def edge_offscreen(env: np.ndarray, cut: int, side: str, floor: float, threshold: float,
@@ -603,7 +591,7 @@ def glitch_frames(timing: dict, fps: int) -> set[int]:
 # ---------------------------------------------------------------- checks
 
 def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: dict):
-    a, sr = adlib.read_wav(work / "voice.wav")
+    a, sr = speech.read_wav(work / "voice.wav")
     hot, lang = ed.data.get("hotwords", ""), ed.data.get("language", "pt")
     takes, all_exp, all_heard = [], [], []
     recognition = {"reused": [], "transcribed": [], "equivalent": []}
@@ -613,7 +601,7 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
             continue  # B-roll ("ambient"/"mute"): no approved text to compare
         # Each take alone: one pass over the whole voice.wav skipped the AtomX hook after 2 s of
         # intro silence and raised a false alarm.
-        exp_raw = adlib.parse_marked_text(k.text)
+        exp_raw = speech.parse_marked_text(k.text)
         # one entry per spoken token: "R$ 1.500" is 4 tokens that keep the index of their caption word
         exp_words = [{"text": exp_raw[i]["text"], "norm": tok, "i": i} for i, tok in spoken_tokens([t["text"] for t in exp_raw])]
         exp = [w["norm"] for w in exp_words]
@@ -638,8 +626,8 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
             for b in bg["words"]:
                 where = (" e está na legenda" if b["inCaption"] else
                          " e saiu da legenda (captions.dropBackground)" if b.get("droppedFromCaption") else "")
-                adlib.log(f"take {k.id}: «{b['text']}» em {b['start']:.2f} s é voz de fundo ({b['db']:.0f} dB, "
-                          f"{b['below']:.0f} dB sob a voz){where}")
+                media_tools.log(f"take {k.id}: «{b['text']}» em {b['start']:.2f} s é voz de fundo ({b['db']:.0f} dB, "
+                                f"{b['below']:.0f} dB sob a voz){where}")
                 if b["inCaption"]:
                     report["warnings"].append(f"voz de fundo na legenda do trecho {k.id}: «{b['text']}» em {b['start']:.2f} s, "
                                               f"{b['below']:.0f} dB sob a voz; tire a palavra do text do trecho")
@@ -651,8 +639,8 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
         bad = not heard or cmp["similarityElided"] < TAKE_SIMILARITY_MIN
         if bad:
             problems.append(f"take {k.id}: voice differs from the approved text (similarity {cmp['similarityElided']:.2f}; dictation or wrong take?)")
-        adlib.log(f"take {k.id} {k.out:6.2f}-{k.out_end:6.2f} sim {cmp['similarity']:.2f} / elided {cmp['similarityElided']:.2f}\n"
-                  f"   expected: {' '.join(_unique_text(exp_words))}\n   heard   : {' '.join(w['text'] for w in ww)}")
+        media_tools.log(f"take {k.id} {k.out:6.2f}-{k.out_end:6.2f} sim {cmp['similarity']:.2f} / elided {cmp['similarityElided']:.2f}\n"
+                        f"   expected: {' '.join(_unique_text(exp_words))}\n   heard   : {' '.join(w['text'] for w in ww)}")
         hidden = getattr(k, "caption_hidden", False)
         for dif in ([] if hidden else cmp["diffs"]):
             # takes[].caption.hide: no caption to correct, so no caption/elision item to listen to;
@@ -690,8 +678,8 @@ def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: d
         if recognition["equivalent"] else []) + (
         [f"transcrito: {', '.join(recognition['transcribed'])} (áudio novo)"] if recognition["transcribed"] else [])
     if parts:
-        adlib.log("reconhecimento de voz: " + " · ".join(parts))
-    adlib.log(f"voice similarity (all takes, concatenated): {ratio:.2f}")
+        media_tools.log("reconhecimento de voz: " + " · ".join(parts))
+    media_tools.log(f"voice similarity (all takes, concatenated): {ratio:.2f}")
 
 
 def take_levels(k, ww: list[dict], voice: np.ndarray, sr: int, rv: Path) -> list:
@@ -699,8 +687,8 @@ def take_levels(k, ww: list[dict], voice: np.ndarray, sr: int, rv: Path) -> list
     voice.wav gates and compresses, which shrinks the gap to a background voice); voice.wav when
     the raw file cannot be read."""
     try:
-        wav = adlib.extract_wav(str(build_take_source(k)), rv / "background16k.wav", k.start, k.end - k.start)
-        a, asr = adlib.read_wav(wav)
+        wav = speech.extract_wav(str(build_take_source(k)), rv / "background16k.wav", k.start, k.end - k.start)
+        a, asr = speech.read_wav(wav)
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError):
         a, asr = voice[int(round(k.out * sr)):int(round(k.out_end * sr))], sr
     return word_levels(a, asr, ww, k.out)
@@ -775,19 +763,18 @@ class TakeClip:
         self._a16 = None
 
     def audio16(self) -> np.ndarray:
-        """The clip at Whisper's rate (adlib.SR), resampled by FFmpeg like extract_wav always did."""
+        """The clip at Whisper's rate (speech.SR), resampled by FFmpeg like extract_wav always did."""
         if self._a16 is None:
-            if self.sr == adlib.SR:
+            if self.sr == speech.SR:
                 self._a16 = self.samples
             else:
-                fd, name = tempfile.mkstemp(prefix=".voice-take.", suffix=".wav", dir=str(self.tmp_dir))
-                os.close(fd)
-                src, out = Path(name), Path(name).with_suffix(".16k.wav")
+                src = new_temp(Path(self.tmp_dir), ".voice-take.", ".wav")
+                out = src.with_suffix(".16k.wav")
                 try:
                     with wave.open(str(src), "wb") as w:
                         w.setnchannels(1); w.setsampwidth(2); w.setframerate(self.sr)
                         w.writeframes(self.pcm.tobytes())
-                    self._a16 = adlib.read_wav(adlib.extract_wav(str(src), out))[0]
+                    self._a16 = speech.read_wav(speech.extract_wav(str(src), out))[0]
                 finally:
                     src.unlink(missing_ok=True)
                     out.unlink(missing_ok=True)
@@ -832,7 +819,7 @@ def _recognize(clip: TakeClip, silence: float, hot: str, lang: str) -> list[dict
     clip), from the shared recognition cache when these samples (or an equivalent clip of the same
     take, see NEAR_LSB) were already heard with the same settings. FFmpeg is in the keys because it
     resamples the clip for Whisper."""
-    settings = [WHISPER_TAG, clip.sr, adlib.SR, f"{silence:.3f}", tool_stamp("ffmpeg"), hot, lang]
+    settings = [WHISPER_TAG, clip.sr, speech.SR, f"{silence:.3f}", tool_stamp("ffmpeg"), hot, lang]
     key = input_key("review-voice-v1", clip.digest, *settings)
     rel = Path("review") / key[:2] / f"{key}.json"
     path = media_cache.root() / rel
@@ -856,8 +843,8 @@ def _recognize(clip: TakeClip, silence: float, hot: str, lang: str) -> list[dict
                 media_cache.write_entry_json(path, {"version": 1, "words": words})
                 return words
     a16 = clip.audio16()
-    pad = np.zeros(int(silence * adlib.SR), np.float32)
-    words = adlib.transcribe(np.concatenate([pad, a16, pad]), hot, lang)
+    pad = np.zeros(int(silence * speech.SR), np.float32)
+    words = speech.transcribe(np.concatenate([pad, a16, pad]), hot, lang)
     clip.transcribed = True
     media_cache.write_entry_json(path, {"version": 1, "words": words})
     if near is not None:
@@ -879,7 +866,7 @@ def _decode_take(clip: TakeClip, silence: float, s0: float, k, hot: str, lang: s
     ww = _recognize(clip, silence, hot, lang)
     for w in ww:
         w["start"] += s0 - silence; w["end"] += s0 - silence
-    ww = [w for w in words_in_take(ww, k.out, k.out_end) if adlib.norm(w["text"])]
+    ww = [w for w in words_in_take(ww, k.out, k.out_end) if speech.norm(w["text"])]
     # one Whisper "word" can hold several tokens ("1.500" spelled out); the words are read as one
     # sequence, so "R$" and "30" in two Whisper words are still "trinta reais"
     heard_words = [{**ww[i], "norm": t, "wi": i} for i, t in spoken_tokens([w["text"] for w in ww])]
@@ -956,8 +943,8 @@ def check_cut_edges(ed, rv: Path, items: list, report: dict):
             maps[src] = speakers.find_map(src, [rv.parent, rv.parent.parent, ed.path.parent])
         smap = maps[src]
         s0 = max(0.0, k.start - 3.0)
-        a, sr = adlib.read_wav(adlib.extract_wav(str(src), rv / "edge16k.wav", s0, (k.end + 3.0) - s0))
-        env = adlib.envelope(a, sr, EDGE_STEP)
+        a, sr = speech.read_wav(speech.extract_wav(str(src), rv / "edge16k.wav", s0, (k.end + 3.0) - s0))
+        env = speech.envelope(a, sr, EDGE_STEP)
         i0, i1 = int(round((k.start - s0) / EDGE_STEP)), int(round((k.end - s0) / EDGE_STEP))
         inside = env[i0:i1]
         if not len(inside):
@@ -1001,7 +988,7 @@ def check_cut_edges(ed, rv: Path, items: list, report: dict):
             found.append(f"{k.id} {side} {gap:.2f}s {lvl:.0f}dB" + ("" if said is None else f" ({by})"))
     report["cutEdges"] = found
     report["cutEdgeEvidence"] = {**evidence, "maps": sorted({str(m["path"]) for m in maps.values() if m})}
-    adlib.log("cut edges near off-camera speech: " + (", ".join(found) or "none"))
+    media_tools.log("cut edges near off-camera speech: " + (", ".join(found) or "none"))
 
 
 def check_cover(ed, work: Path, video: Path, items: list, report: dict, ov_small: np.ndarray | None):
@@ -1031,8 +1018,8 @@ def check_cover(ed, work: Path, video: Path, items: list, report: dict, ov_small
     frame_no = int(round(at * ed.fps))
     report["cover"] = {"at": round(at, 3), "frame": frame_no, "source": src, "changeBefore": round(before, 4),
                        "changeAfter": round(after, 4), "animating": moving}
-    adlib.log(f"cover {at:.2f}s (frame {frame_no}, {src}): change before {before:.4f}, after {after:.4f} -> "
-              + ("ANIMATING" if moving else "settled"))
+    media_tools.log(f"cover {at:.2f}s (frame {frame_no}, {src}): change before {before:.4f}, after {after:.4f} -> "
+                    + ("ANIMATING" if moving else "settled"))
     if moving:
         report.setdefault("warnings", []).append(
             f"cover.at {at:.2f}s (frame {frame_no}) falls inside a UI entry/exit animation; pick a settled frame")
@@ -1046,7 +1033,7 @@ def check_composition(ed, work: Path, video: Path, timing: dict, problems: list,
     base_path = work / "base.mp4"
     if ov_small is None or not base_path.exists():
         report["composition"] = {"checked": False, "reason": "needs base.mp4 and ov/ in the work folder"}
-        adlib.log("composition check skipped (base.mp4 or ov/ missing)")
+        media_tools.log("composition check skipped (base.mp4 or ov/ missing)")
         return
     out = decode_small(["-i", str(video)], 3).astype(np.float32) / 255.0
     base = decode_small(["-i", str(base_path)], 3).astype(np.float32) / 255.0
@@ -1059,8 +1046,8 @@ def check_composition(ed, work: Path, video: Path, timing: dict, problems: list,
     report["composition"] = {"checked": True, "frames": n, "blackFrames": black, "overlaySync": sync,
                              "pngFormatSwitches": switches}
     desc = ", ".join(f"{d['frame']}({d['offset']:+d})" for d in sync["desync"]) or "none"
-    adlib.log(f"composition: black frames {black or 'none'}; overlay out of sync (frame(offset)): {desc}; "
-              f"PNG rgb24/rgba switches at {switches or 'none'}")
+    media_tools.log(f"composition: black frames {black or 'none'}; overlay out of sync (frame(offset)): {desc}; "
+                    f"PNG rgb24/rgba switches at {switches or 'none'}")
     hint = f" (the ov/ PNGs switch rgb24/rgba at {switches[:8]}: normalise them to rgba and compose again)" if switches else ""
     if black:
         problems.append(f"unexpected black frame(s) {black[:10]} where base + overlay are not black{hint}")
@@ -1084,7 +1071,7 @@ def check_safe_zones(ed, rects: dict | None, dests, report: dict):
     v, lines = safearea.check(ed, rects, dests)
     report["safeZones"] = {"checked": True, "destinations": list(dests), "violations": v}
     report["warnings"] += lines
-    adlib.log(f"safe zones ({', '.join(dests)}): " + (f"{len(v)} overflow(s)" if v else "all inside"))
+    media_tools.log(f"safe zones ({', '.join(dests)}): " + (f"{len(v)} overflow(s)" if v else "all inside"))
 
 
 def check_caption_face(ed, work: Path, rects: dict | None, dests, report: dict, problems: list | None = None,
@@ -1102,9 +1089,9 @@ def check_caption_face(ed, work: Path, rects: dict | None, dests, report: dict, 
         r["detector"] = face.detector_summary(r["takes"])
     report["captionFace"] = r
     report["warnings"] += r["lines"]
-    adlib.log("legenda × rosto: " + (f"{len(r['lines'])} aviso(s)" if r["checked"] else f"não conferida ({r['reason']})"))
+    media_tools.log("legenda × rosto: " + (f"{len(r['lines'])} aviso(s)" if r["checked"] else f"não conferida ({r['reason']})"))
     for line in r.get("confirmed") or []:
-        adlib.log(line)
+        media_tools.log(line)
     if strict:
         fails = capface.strict_failures(r)
         r["strict"] = {"failures": fails}
@@ -1122,7 +1109,7 @@ def check_caption_contrast(ed, work: Path, rects: dict | None, dests, report: di
     report["captionContrast"] = {k: v for k, v in r.items() if k != "lines"}
     report["warnings"] += r["lines"]
     bad = sum(1 for g in r["groups"] if g.get("issue"))
-    adlib.log("legenda × fundo: " + (f"{bad} de {len(r['groups'])} grupo(s) sobre fundo claro ou carregado" if r["checked"]
+    media_tools.log("legenda × fundo: " + (f"{bad} de {len(r['groups'])} grupo(s) sobre fundo claro ou carregado" if r["checked"]
                                     else f"não conferido ({r['reason']})"))
 
 
@@ -1136,7 +1123,7 @@ def check_page_text(ed, rects: dict | None, report: dict):
         return
     report["pageText"] = r
     report["warnings"] += r["lines"]
-    adlib.log("texto do site × overlay: " + (f"{len(r['hits'])} aviso(s)" if r["checked"] else f"não conferido ({r['reason']})"))
+    media_tools.log("texto do site × overlay: " + (f"{len(r['hits'])} aviso(s)" if r["checked"] else f"não conferido ({r['reason']})"))
 
 
 def check_rhythm(ed, work: Path, timing: dict, rects: dict | None, report: dict):
@@ -1150,7 +1137,7 @@ def check_rhythm(ed, work: Path, timing: dict, rects: dict | None, report: dict)
     rep = qc.rhythm(timing, events, source, (ed.data.get("review") or {}).get("rhythm"))
     report["rhythm"] = rep
     report["warnings"] += rep["warnings"]
-    adlib.log(f"rhythm ({source}): {rep['events']} events, UI entries every {rep['meanUiGap']} s, long gaps {rep['longGaps'] or 'none'}")
+    media_tools.log(f"rhythm ({source}): {rep['events']} events, UI entries every {rep['meanUiGap']} s, long gaps {rep['longGaps'] or 'none'}")
 
 
 def check_style(ed, report: dict):
@@ -1203,9 +1190,9 @@ def check_color(ed, work: Path, video: Path, timing: dict, report: dict):
             report["warnings"].append(f"cor do trecho {t['id']}: {'; '.join(t['flags'])}" + (f" ({hint})" if hint else ""))
         if "match" in t:
             report["warnings"].append(f"cor do trecho {t['id']}: {qc.match_text(t['match'])}")
-    adlib.log("colour per take: " + ", ".join(f"{t['id']} Y{t['luma']:.0f} S{t['saturation']:.2f}" + (" tela" if t.get("kind") == "screen" else "")
+    media_tools.log("colour per take: " + ", ".join(f"{t['id']} Y{t['luma']:.0f} S{t['saturation']:.2f}" + (" tela" if t.get("kind") == "screen" else "")
                                            for t in c["takes"])
-              + (f"; white R-G {c['white']['rg']:+.1f} B-G {c['white']['bg']:+.1f}" if c.get("white") else ""))
+                    + (f"; white R-G {c['white']['rg']:+.1f} B-G {c['white']['bg']:+.1f}" if c.get("white") else ""))
 
 
 def music_of_delivery(ed, work: Path, warnings: list | None = None) -> tuple[Path, dict, str]:
@@ -1245,7 +1232,7 @@ def check_audio_gap(ed, work: Path, rv: Path, report: dict):
     if gap.get("medianDb") is not None and gap["medianDb"] < target:
         report["warnings"].append(f"trilha {gap['medianDb']:.1f} dB sob a voz (mediana enquanto a voz fala; alvo >= {target:.0f} dB): "
                                   f"baixe mix.musicDb (hoje {mix['musicDb']}) em ~{target + 1 - gap['medianDb']:.0f} dB")
-    adlib.log(f"voice/music gap: {gap}")
+    media_tools.log(f"voice/music gap: {gap}")
 
 
 # ---------------------------------------------------------------- main
@@ -1324,7 +1311,7 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
         video, video_from = Path(args.video).resolve(), "--video"
     else:
         video, video_from = delivered_video(ed, work)
-    adlib.log(f"reviewing {video} (from {video_from})")
+    media_tools.log(f"reviewing {video} (from {video_from})")
     timing = load_timing(ed, work)
     # decisions are validated first: a malformed file stops the run before minutes of decoding
     dec_path = rv / "listen-decisions.json"
@@ -1332,10 +1319,10 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
     problems, items = [], []
     report = {"video": str(video), "videoFrom": video_from, "warnings": []}
 
-    info = adlib.ffprobe_json(str(video))
+    info = media_tools.ffprobe_json(str(video))
     v = next(s for s in info["streams"] if s["codec_type"] == "video")
-    frames = adlib.probe_count(adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(video)]).stdout)
-    adlib.log(f"video {v['width']}x{v['height']} {v.get('r_frame_rate')} frames={frames} (expected {ed.total_frames}) primaries={v.get('color_primaries')}")
+    frames = media_tools.probe_count(media_tools.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(video)]).stdout)
+    media_tools.log(f"video {v['width']}x{v['height']} {v.get('r_frame_rate')} frames={frames} (expected {ed.total_frames}) primaries={v.get('color_primaries')}")
     if (v["width"], v["height"]) != (1080, 1920):
         problems.append("output is not 1080x1920")
     if frames != ed.total_frames:
@@ -1345,16 +1332,16 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
     r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(video), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     lufs = float(re.findall(r"I:\s+(-?\d+(?:\.\d+)?) LUFS", r.stderr)[-1]); peak = float(re.findall(r"Peak:\s+(-?\d+(?:\.\d+)?) dBFS", r.stderr)[-1])
-    adlib.log(f"loudness {lufs} LUFS, true peak {peak} dBFS (target {ed.data.get('mix', {}).get('lufs', -14)} / <= -1)")
+    media_tools.log(f"loudness {lufs} LUFS, true peak {peak} dBFS (target {ed.data.get('mix', {}).get('lufs', -14)} / <= -1)")
     if abs(lufs - ed.data.get("mix", {}).get("lufs", -14)) > 1.0 or peak > -0.8:
         problems.append("loudness/peak outside target")
     report.update({"frames": frames, "lufs": lufs, "truePeak": peak})
 
     n = int(ed.total * 2)
     rows = (n + 7) // 8
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vf", f"fps=2,{zones.mask_filter(dests)},scale=240:-1,tile=8x{rows}", "-frames:v", "1", str(rv / "sheet.png")])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vf", f"fps=2,{zones.mask_filter(dests)},scale=240:-1,tile=8x{rows}", "-frames:v", "1", str(rv / "sheet.png")])
     sel = "+".join(f"between(n\\,{int(round(k.out_end * ed.fps)) - 8}\\,{int(round(k.out_end * ed.fps)) + 7})" for k in ed.takes)
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vf", f"select='{sel}',scale=150:-1,tile=16x{len(ed.takes)}", "-fps_mode", "vfr", "-frames:v", "1", str(rv / "cuts.png")])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vf", f"select='{sel}',scale=150:-1,tile=16x{len(ed.takes)}", "-fps_mode", "vfr", "-frames:v", "1", str(rv / "cuts.png")])
     if args.reference and args.compare:
         ins, filt, lay = [], [], []
         pairs = [p.split(":") for p in args.compare.split(",")]
@@ -1363,8 +1350,8 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
             filt += [f"[{2 * i}]scale=300:-1[r{i}]", f"[{2 * i + 1}]scale=300:-1[o{i}]"]
             lay += [f"[r{i}]", f"[o{i}]"]
         xs = "|".join(f"{300 * j}_0" for j in range(len(lay)))
-        adlib.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(filt) + ";" + "".join(lay) + f"xstack=inputs={len(lay)}:layout={xs}",
-                   "-frames:v", "1", str(rv / "compare.png")])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(filt) + ";" + "".join(lay) + f"xstack=inputs={len(lay)}:layout={xs}",
+                         "-frames:v", "1", str(rv / "compare.png")])
 
     ov_dir = work / "ov"
     ov_small = decode_overlay(ov_dir, ed.fps, ed.total_frames) if (ov_dir / "o_0000.png").exists() else None
@@ -1393,26 +1380,26 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
         report["warnings"].append("voice not re-transcribed (--no-transcribe)")
     else:
         check_voice(ed, work, rv, problems, items, report)
-        adlib.words_came_ready()
+        speech.words_came_ready()
 
     items = apply_decisions(assign_ids(items), decisions, {k.id: k.text for k in ed.takes})
     queue = {"schema": QUEUE_SCHEMA, "version": 1, "edit": str(ed.path), "video": str(video),
              "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
              "items": [{"id": it["id"], "kind": it["kind"], "take": it["take"], "start": it["start"], "end": it["end"],
                         "expected": it["expected"], "heard": it["heard"], "note": it["note"], "resolved": it["resolved"]} for it in items]}
-    write_json_atomic(rv / "listen.json", queue)
+    write_json(rv / "listen.json", queue, indent=1, end="\n")
     report["problems"] = problems
     report["listening"] = {"path": str(rv / "listen.json"), "total": len(items), "pending": sum(not it["resolved"] for it in items)}
     report["sheets"] = [str(rv / f) for f in ("sheet.png", "cuts.png", "compare.png", "caption-face.png") if (rv / f).exists()]
-    write_json_atomic(rv / "review.json", report)
+    write_json(rv / "review.json", report, indent=1, end="\n")
     for it in queue["items"]:
-        adlib.log(f"listen {it['id']:<16} {it['start']:6.2f}-{it['end']:6.2f} {'ok ' if it['resolved'] else '...'} "
-                  f"{it['expected']!s} -> {it['heard']!s}")
+        media_tools.log(f"listen {it['id']:<16} {it['start']:6.2f}-{it['end']:6.2f} {'ok ' if it['resolved'] else '...'} "
+                        f"{it['expected']!s} -> {it['heard']!s}")
     for w in report["warnings"]:
-        adlib.log(f"warning: {w}")
-    adlib.log("\n" + ("OK: no automatic problems. Now LOOK at the sheets (gaze, overlap, safe zones) and LISTEN to review/listen.json before delivering." if not problems else
-                      "PROBLEMS:\n- " + "\n- ".join(problems)))
-    adlib.log("sheets: " + ", ".join(report["sheets"]))
+        media_tools.log(f"warning: {w}")
+    media_tools.log("\n" + ("OK: no automatic problems. Now LOOK at the sheets (gaze, overlap, safe zones) and LISTEN to review/listen.json before delivering." if not problems else
+                            "PROBLEMS:\n- " + "\n- ".join(problems)))
+    media_tools.log("sheets: " + ", ".join(report["sheets"]))
     return report
 
 

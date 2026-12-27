@@ -87,8 +87,10 @@ import ad_files  # noqa: E402
 import adcolor  # noqa: E402
 import adlib  # noqa: E402
 import layer_plan  # noqa: E402
+import media_tools  # noqa: E402
 import plate_filters  # noqa: E402
 from build_cache import file_stamp, input_key, tool_stamp  # noqa: E402
+from safe_write import write_text  # noqa: E402
 
 AUDIO_MODE = {"voice": "", "ambient": "som ambiente", "mute": "mudo"}
 COLUMNS = ["#", "Quadros", "No vídeo", "Trecho", "Aparece", "Fala", "Roteiro", "Imagem", "Voz", "Fala ouvida",
@@ -298,7 +300,7 @@ def load_evidence(ed: adlib.Edit, work: Path) -> Evidence:
             ev.found.append(p)
             break
         except (OSError, UnicodeError, ValueError, KeyError, TypeError, AttributeError) as e:
-            adlib.log(f"! {p}: ignorado ({e!r})")
+            media_tools.log(f"! {p}: ignorado ({e!r})")
     for p in _candidates(ed, work, "speakers.json"):
         try:
             d = json.loads(p.read_text(encoding="utf-8"))
@@ -309,7 +311,7 @@ def load_evidence(ed: adlib.Edit, work: Path) -> Evidence:
                 ev.speakers[x] = words
             ev.found.append(p)
         except (OSError, UnicodeError, ValueError, KeyError, TypeError, AttributeError) as e:
-            adlib.log(f"! {p}: ignorado ({e!r})")
+            media_tools.log(f"! {p}: ignorado ({e!r})")
     return ev
 
 
@@ -421,8 +423,8 @@ def extract_thumb(src: str, t: float, vf: str, dst: Path) -> None:
     the fast input seek (nearest keyframe, then an exact decode), as in build_plates."""
     tmp = dst.with_name(f".{dst.stem}.{os.getpid()}-{threading.get_ident()}.jpg")
     try:
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.4f}", "-i", src, "-frames:v", "1", "-an",
-                   "-vf", vf, "-q:v", "3", "-update", "1", str(tmp)])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.4f}", "-i", src, "-frames:v", "1", "-an",
+                         "-vf", vf, "-q:v", "3", "-update", "1", str(tmp)])
         if not tmp.is_file() or not tmp.stat().st_size:
             # FFmpeg exits 0 without writing anything when the seek lands past the last frame
             raise RuntimeError(f"nenhum quadro em {t:.2f} s (depois do fim do arquivo?)")
@@ -442,7 +444,7 @@ def make_thumbnails(ed: adlib.Edit, folder: Path, count: int = 3, jobs: int = 4)
 
     def probe(p: Path):
         try:
-            return p, adlib.probe_source(str(p))
+            return p, media_tools.probe_source(str(p))
         except (RuntimeError, ValueError, KeyError) as e:
             return p, e
 
@@ -922,7 +924,7 @@ def render_sheet(ed, table: list[dict], words, note, out: Path, stats=None, ev=N
                 draws.append(f"drawtext=fontfile={ff_path(bold if is_bold else regular)}:textfile=t{i}.txt:"
                              f"expansion=none:fontsize={size}:fontcolor={colour}:x={x}:y={ty}")
         else:
-            adlib.log("! paper-edit.png sem texto: nenhuma fonte conhecida encontrada")
+            media_tools.log("! paper-edit.png sem texto: nenhuma fonte conhecida encontrada")
         (tdir / "graph.txt").write_text(";".join(chains) + f";{canvas}" + ",".join(draws or ["null"]) + "[out]",
                                         encoding="utf-8")
         tmp = out.with_name(f".{out.stem}.{os.getpid()}.png")
@@ -931,7 +933,7 @@ def render_sheet(ed, table: list[dict], words, note, out: Path, stats=None, ev=N
             if r.returncode != 0 or not tmp.is_file():
                 # a sheet of an earlier edit must not be sent for approval as if it were this one
                 out.unlink(missing_ok=True)
-                adlib.log(f"! paper-edit.png não gerado: {r.stderr.strip()[-400:]}")
+                media_tools.log(f"! paper-edit.png não gerado: {r.stderr.strip()[-400:]}")
                 return None
             os.replace(tmp, out)
         finally:
@@ -940,12 +942,6 @@ def render_sheet(ed, table: list[dict], words, note, out: Path, stats=None, ev=N
 
 
 # ------------------------------------------------------------------ main
-
-def write_text(path: Path, text: str) -> None:
-    tmp = path.with_name(f".{path.name}.tmp-{os.getpid()}")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)
-
 
 FORMATS = {"md": {"md"}, "html": {"html"}, "png": {"png"}, "both": {"md", "html"}, "all": {"md", "html", "png"}}
 
@@ -967,7 +963,7 @@ def main(argv=None) -> int:
     try:
         notes, npath = load_notes(ed, args.notes)
     except ValueError as e:
-        adlib.log(f"! {e}")
+        media_tools.log(f"! {e}")
         return 2
     roles = {**notes["roles"], **parse_roles(args.roles)}
     work = Path(args.work).resolve()
@@ -995,14 +991,14 @@ def main(argv=None) -> int:
     flagged = [f"{r['id']}: {'; '.join(r['warnings'])}" for r in table if r["warnings"]]
     flagged += [x[2:] for _, lines in (note or []) for x in lines if x.startswith("! ")]
     for f in flagged:
-        adlib.log(f"! {f}")
+        media_tools.log(f"! {f}")
     if npath:
-        adlib.log(f"notas: {npath}")
+        media_tools.log(f"notas: {npath}")
     if args.frames:
-        adlib.log(f"quadros: {stats['decoded']} decodificados, {stats['cached']} do cache, {stats['failed']} sem imagem "
-                  f"({t_frames:.1f} s)")
-    adlib.log(f"paper edit: {len(table)} trechos{', esquete' if note else ''} -> " + ", ".join(str(p) for p in written)
-              + f" ({time.perf_counter() - t0:.1f} s)")
+        media_tools.log(f"quadros: {stats['decoded']} decodificados, {stats['cached']} do cache, {stats['failed']} sem imagem "
+                        f"({t_frames:.1f} s)")
+    media_tools.log(f"paper edit: {len(table)} trechos{', esquete' if note else ''} -> " + ", ".join(str(p) for p in written)
+                    + f" ({time.perf_counter() - t0:.1f} s)")
     return 0
 
 

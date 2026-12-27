@@ -3,7 +3,7 @@
 Why: in a batch (one agent per video, all in parallel) several Whisper `medium` runs at once
 saturate the CPU, while one video at a time takes a whole day. The approved batch method
 (lote "Originais", 2026-12-01) is "parallel videos, one transcription at a time". Everything
-that loads Whisper (adlib.transcribe) goes through this wrapper:
+that loads Whisper (speech.transcribe) goes through this wrapper:
 
   speakers.py, takes.py, review.py (unless --no-transcribe) and build.py when --stages
   includes `words` (or is omitted) without --no-whisper. Run build in two calls: `--stages words`

@@ -9,10 +9,11 @@ import subprocess
 import pytest
 
 import adlib
+import module_home
 import overlay_folder
 import zones
 
-MODULE = adlib.MODULE_DIR
+MODULE = module_home.MODULE_DIR
 FITSAFE = MODULE / "renderer" / "fitsafe.js"
 
 
@@ -112,7 +113,7 @@ def _render(tmp_path, cards, dests=zones.DEFAULT_DESTINATIONS, fit=True):
     shutil.copy2(MODULE / "template" / "engine.js", tmp_path / "engine.js")
     shutil.copytree(MODULE / "template" / "scenes", tmp_path / "scenes")
     shutil.copy2(FITSAFE, tmp_path / "fitsafe.js")
-    adlib.write_js(tmp_path / "safe.js", "SAFE", {"w": 1080, "h": 1920, "zones": [list(r) for _, _, r in zones.unsafe_rects(dests)]})
+    module_home.write_js(tmp_path / "safe.js", "SAFE", {"w": 1080, "h": 1920, "zones": [list(r) for _, _, r in zones.unsafe_rects(dests)]})
     scripts = "".join(f'<script src="scenes/{n}"></script>' for n in ["core.js", "chat.js"])
     extra = '<script src="safe.js"></script><script src="fitsafe.js"></script>' if fit else ""
     make = "\n".join(f"const c{i} = Scenes.chat(null, {json.dumps(CHAT)}, {json.dumps(o)}); c{i}.el.id = '{name}';"

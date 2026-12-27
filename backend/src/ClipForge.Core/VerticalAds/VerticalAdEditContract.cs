@@ -8,7 +8,7 @@ namespace ClipForge.Core.VerticalAds;
 /// <summary>Reframe applied to a decoded source before the per-take zoom (<c>frame</c> in the edit).</summary>
 public sealed record VerticalAdFrame(double Scale, int CropX, int CropY, double FaceX, double FaceY)
 {
-    // adlib.FRAME_DEFAULTS (historically build.stage_base's fr.get("scale", 1.2), ...). They apply when `frame` or
+    // adlib.FRAME_DEFAULTS (historically base_stage.stage_base's fr.get("scale", 1.2), ...). They apply when `frame` or
     // one of its fields is absent, in v1 and v2; documented behavior, not a repair.
     public static readonly VerticalAdFrame BuildDefaults = new(1.2, 0, 220, 648, 690);
     // adlib.NEUTRAL_FRAME: the same for an edit with `"defaults": "neutral"` (2026-12-23).
@@ -142,7 +142,7 @@ public sealed record VerticalAdPicture(string Source, double Start, bool Freeze 
 
 /// <summary>
 /// <c>music</c>. <see cref="File"/> is a path relative to edit.json or a catalog id of Clips/_trilhas/catalogo.json
-/// (build.music_track). <see cref="EndingMode"/>: "splice" (ending object), "outro" (a generated track's outro placed so
+/// (ad_sound.music_track). <see cref="EndingMode"/>: "splice" (ending object), "outro" (a generated track's outro placed so
 /// its final hit lands on the last frame) or null.
 /// </summary>
 public sealed record VerticalAdMusic(string File, string License, double? Bpm, double? DropAt, VerticalAdAnchor? DropOn, bool HasEnding,
@@ -164,7 +164,7 @@ public sealed record VerticalAdCover(VerticalAdAnchor At, string Output);
 
 /// <summary>
 /// <c>grade</c>: a preset name, or an object <c>{preset, exposure, temperature, tint, contrast, saturation, vignette}</c>
-/// whose adjustments are applied after the preset (<c>adlib.grade_filter</c>). Absent adjustments are null.
+/// whose adjustments are applied after the preset (<c>ad_grade.grade_filter</c>). Absent adjustments are null.
 /// <c>Preset</c> is <c>lotus-dark</c>, <c>neutral</c>, <c>kit:&lt;name&gt;</c> (a starting point of the brand kit) or
 /// <c>custom</c>, for one written in the video itself. It is also <c>clipforge.grade</c>, when the field holds a whole adjustment of the
 /// Edição (docs/index.html#cor-anuncio): then <paramref name="Document"/> is it, and of the ad's own fields only the vignette may come beside.
@@ -270,14 +270,14 @@ public static class VerticalAdEditContract
     // adlib.RAMP_MAX_SPEED / RAMP_MAX_NATIVE_SPEED: takes[].picture.speed ceiling with a part below 1x (motion
     // interpolated) and when the speed never goes below 1x (native frames, constant speed included).
     public const double RampMaxSpeed = 4, RampMaxNativeSpeed = 30;
-    // adlib.GRADE_ADJUST ranges.
+    // ad_grade.GRADE_ADJUST ranges.
     private static readonly (string Key, double Min, double Max)[] GradeAdjust =
         [("exposure", -2, 2), ("temperature", -100, 100), ("tint", -100, 100), ("contrast", 0.5, 2), ("saturation", 0, 2), ("vignette", 0, 1)];
-    // adlib.GRADE_START: the adjustments, plus the parts of an own starting point. Brightness has the range of the Edição area.
+    // ad_grade.GRADE_START: the adjustments, plus the parts of an own starting point. Brightness has the range of the Edição area.
     private const string GradeKit = "kit:";
-    // adlib.COLOR_DOCUMENT_KEYS: any of them says that the object is a clipforge.grade.
+    // ad_grade.COLOR_DOCUMENT_KEYS: any of them says that the object is a clipforge.grade.
     private static readonly string[] ColorDocumentKeys = ["version", "mathVersion", "layers"];
-    // adlib.COLOR_DOCUMENT_EFFECTS: part of a clipforge.grade, and accepted here only when switched off.
+    // ad_grade.COLOR_DOCUMENT_EFFECTS: part of a clipforge.grade, and accepted here only when switched off.
     private static readonly string[] ColorDocumentEffects = ["halation", "grain"];
     private static readonly (string Key, double Min, double Max)[] GradeStart =
         [.. GradeAdjust, ("brightness", SequenceFinishing.Video["brightness"].Min, SequenceFinishing.Video["brightness"].Max), ("gamma", 0.1, 10)];
@@ -331,7 +331,7 @@ public static class VerticalAdEditContract
 
     /// <summary>
     /// <c>logo</c> must name a logo of the brand kit (a key of <c>brands/&lt;brand&gt;/brand.json</c> <c>logos</c> other
-    /// than <c>onDark</c>), the same rule as <c>build.overlay_logo_key</c>.
+    /// than <c>onDark</c>), the same rule as <c>overlay_folder.overlay_logo_key</c>.
     /// </summary>
     public static IReadOnlyList<VerticalAdContractError> ValidateLogo(VerticalAdEdit edit, IReadOnlyCollection<string> kitLogos) =>
         edit.Logo is null || kitLogos.Contains(edit.Logo)
@@ -341,7 +341,7 @@ public static class VerticalAdEditContract
 
     /// <summary>
     /// A <c>grade</c> that starts from the kit must name one of <c>grades</c> of its brand.json, and that one must be valid
-    /// (<c>adlib.kit_grade</c>). <paramref name="grades"/> is null when the kit has none.
+    /// (<c>ad_grade.kit_grade</c>). <paramref name="grades"/> is null when the kit has none.
     /// </summary>
     public static IReadOnlyList<VerticalAdContractError> ValidateKitGrade(VerticalAdEdit edit, JsonElement? grades)
     {
@@ -491,7 +491,7 @@ public static class VerticalAdEditContract
                 reader.OptionalNumber(mix, key, $"$.mix.{key}", -60, 20);
             reader.OptionalNumber(mix, "duckThreshold", "$.mix.duckThreshold", 0, 1, exclusiveMinimum: true);
             reader.OptionalNumber(mix, "duckRatio", "$.mix.duckRatio", 1, 20);
-            // build.voice_chain: true gives back the 30 ms the voice filters hold; absent, the voice of the videos already made.
+            // ad_sound.voice_chain: true gives back the 30 ms the voice filters hold; absent, the voice of the videos already made.
             if (mix.TryGetProperty("voiceSync", out var sync) && sync.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 reader.Error("invalid_type", "$.mix.voiceSync", "mix.voiceSync deve ser true ou false.");
         }
@@ -694,7 +694,7 @@ public static class VerticalAdEditContract
         return new(preset, values[0], values[1], values[2], values[3], values[4], values[5]);
     }
 
-    /// <summary><c>adlib.validate_color_document</c>, plus the layers, which only the Core knows.</summary>
+    /// <summary><c>ad_grade.validate_color_document</c>, plus the layers, which only the Core knows.</summary>
     private static VerticalAdGrade ReadColorDocument(ContractReader reader, JsonElement value)
     {
         const string vignette = "vignette";
@@ -734,7 +734,7 @@ public static class VerticalAdEditContract
         return ReadEnum(reader, obj, name, path, Grades);
     }
 
-    /// <summary><c>adlib.validate_grade_start</c>: an own starting point, as numbers and never as text of a filter.</summary>
+    /// <summary><c>ad_grade.validate_grade_start</c>: an own starting point, as numbers and never as text of a filter.</summary>
     private static void ReadGradeStart(ContractReader reader, JsonElement start, string path)
     {
         if (start.ValueKind != JsonValueKind.Object)

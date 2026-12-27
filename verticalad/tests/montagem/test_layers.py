@@ -16,11 +16,12 @@ import adlib
 import base_stage
 import layer_plan
 import matte
+import module_home
 import plate_filters
 import take_plates
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
-CORE_FIXTURES = adlib.MODULE_DIR.parent / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
+CORE_FIXTURES = module_home.MODULE_DIR.parent / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
 
 
 def _doc(takes, version=2, grade="neutral", lead=0.1):

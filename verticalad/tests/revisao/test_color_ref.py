@@ -9,9 +9,9 @@ import sys
 import numpy as np
 import pytest
 
-import adlib
 import color_preview
 import frame_determinism
+import media_tools
 
 SCRIPTS = color_preview.Path(color_preview.__file__).parent
 
@@ -31,7 +31,7 @@ def test_few_frames_learn_their_memory_apart_from_the_frames_of_the_build(tmp_pa
     assert asked.value.args == ("frames", "color-preview")          # the CPU of the stage, and a memory of its own
 
     monkeypatch.setattr(frame_determinism, "BuildTurns", turn)
-    monkeypatch.setattr(frame_determinism.adlib, "renderer_ready", lambda folder: True)
+    monkeypatch.setattr(frame_determinism.module_home, "renderer_ready", lambda folder: True)
     (tmp_path / "timing.js").write_text('window.TIMING = {"frames": 90, "fps": 30};', encoding="utf-8")
     monkeypatch.setattr("sys.argv", ["frame_determinism.py", str(tmp_path / "overlay.html"), "--out", str(tmp_path / "out")])
     with pytest.raises(Asked) as asked:
@@ -84,9 +84,9 @@ def write_edit(folder, **overrides):
 def test_cli_ref_measures_the_chosen_object_not_the_bright_wall(tmp_path):
     raw = tmp_path / "source.mp4"
     # 540x960 source (normalized to 1080x1920): a bright warm wall and a grey sheet at 100,200 150x100
-    adlib.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0xE0A070:s=540x960:r=30:d=1",
-               "-vf", "drawbox=x=100:y=200:w=150:h=100:color=0x808080:t=fill",
-               "-c:v", "libx264", "-threads:v", "2", "-pix_fmt", "yuv420p", str(raw)])
+    media_tools.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0xE0A070:s=540x960:r=30:d=1",
+                     "-vf", "drawbox=x=100:y=200:w=150:h=100:color=0x808080:t=fill",
+                     "-c:v", "libx264", "-threads:v", "2", "-pix_fmt", "yuv420p", str(raw)])
     edit = write_edit(tmp_path, grade={"preset": "neutral"})
     work = tmp_path / "build"
     env = {**os.environ, "CLIPFORGE_RENDER_LOCK_DIR": str(tmp_path / "render-lock")}

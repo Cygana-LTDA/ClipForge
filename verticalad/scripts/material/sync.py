@@ -50,7 +50,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-import adlib  # noqa: E402
+import media_tools  # noqa: E402
+import speech  # noqa: E402
 
 SYNC_SCHEMA = "clipforge.vertical-ad-sync"
 SR = 16000
@@ -78,8 +79,8 @@ def envelope_db(a: np.ndarray, sr: int = SR, step: float = STEP) -> np.ndarray:
 
 def load_envelope(path: str | Path) -> np.ndarray:
     with tempfile.TemporaryDirectory(prefix="sync-") as d:
-        wav = adlib.extract_wav(str(path), Path(d) / "a.wav", sr=SR)
-        a, sr = adlib.read_wav(wav)
+        wav = speech.extract_wav(str(path), Path(d) / "a.wav", sr=SR)
+        a, sr = speech.read_wav(wav)
     return envelope_db(a, sr)
 
 
@@ -272,7 +273,7 @@ def why_check(off, corr: float, dur: float, min_corr: float) -> str | None:
 
 def has_video(path: str | Path) -> bool:
     return any(s.get("codec_type") == "video" and not (s.get("disposition") or {}).get("attached_pic")
-               for s in adlib.ffprobe_json(str(path)).get("streams", []))
+               for s in media_tools.ffprobe_json(str(path)).get("streams", []))
 
 
 REF_GAP = 30.0             # seconds of flat floor between references joined into one search signal
@@ -313,7 +314,7 @@ def localize(pieces: list[dict], starts: list[int], lengths: list[int], step: fl
 
 
 def sync(refs: str | Path | list, takes: list[str | Path], cuts: str = "auto", cut_threshold: float = 8.0,
-         min_corr: float = MIN_CORR, log=adlib.log) -> dict:
+         min_corr: float = MIN_CORR, log=media_tools.log) -> dict:
     refs = [refs] if isinstance(refs, (str, Path)) else list(refs)
     envs = [load_envelope(r) for r in refs]
     ref_env, starts = joined_refs(envs)

@@ -13,6 +13,7 @@ import pytest
 import adlib
 import bounds
 import media_cache
+import module_home
 import take_speech
 
 SR = bounds.SR
@@ -167,7 +168,7 @@ def edit_workspace(tmp_path, take=(0.8, 5.6)):
 def test_cli_reads_words_json_and_writes_the_report(tmp_path, capsys):
     edit, work = edit_workspace(tmp_path)
     # words stage output: OUTPUT seconds, the take at out 0.0 with src [0.8, 5.6]
-    adlib.write_js(work / "timing.js", "TIMING", {"takes": [{"id": "R1", "out": 0.0, "end": 4.8, "src": [0.8, 5.6]}]})
+    module_home.write_js(work / "timing.js", "TIMING", {"takes": [{"id": "R1", "out": 0.0, "end": 4.8, "src": [0.8, 5.6]}]})
     (work / "words.json").write_text(json.dumps({"R1": [[w["text"], round(w["start"] - 0.8, 3), round(w["end"] - 0.8, 3)]
                                                         for w in PAUSED_WORDS]}), encoding="utf-8")
     before = edit.read_bytes()
@@ -185,7 +186,7 @@ def test_cli_reads_words_json_and_writes_the_report(tmp_path, capsys):
 def test_cli_falls_back_to_the_shared_whisper_cache(tmp_path, capsys):
     edit, work = edit_workspace(tmp_path)
     # timing.js of other bounds: words.json is stale and ignored
-    adlib.write_js(work / "timing.js", "TIMING", {"takes": [{"id": "R1", "out": 0.0, "end": 4.0, "src": [1.0, 5.0]}]})
+    module_home.write_js(work / "timing.js", "TIMING", {"takes": [{"id": "R1", "out": 0.0, "end": 4.0, "src": [1.0, 5.0]}]})
     (work / "words.json").write_text(json.dumps({"R1": [["x", 0.0, 0.1]]}), encoding="utf-8")
     ed = adlib.load_edit(edit)
     k = ed.takes[0]

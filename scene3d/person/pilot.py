@@ -93,20 +93,20 @@ def prepare(out: Path, *, audio: Path | None = None, transcript: Path | None = N
     if with_scene:
         (out / "scene.json").write_text(json.dumps(scene, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     # words: Whisper words relative to the take audio, aligned to the take text's tokens like the
-    # ad does (adlib.align_text), so words.json has one entry per token of the text
-    adlib = adlink.adlib()
+    # ad does (speech.align_text), so words.json has one entry per token of the text
     media_cache = adlink.media_cache()
+    speech = adlink.speech()
     take_speech = adlink.take_speech()
     ww = [{"text": w["text"], "start": float(w["start"]), "end": float(w["end"]), "p": float(w.get("probability", 0.95))}
           for w in json.loads((out / "gravacao" / "whisper.json").read_text(encoding="utf-8"))]
-    ed = adlib.load_edit(str(out / "edit.json"))
+    ed = adlink.adlib().load_edit(str(out / "edit.json"))
     k = next(t for t in ed.takes if t.id == TAKE)
     shared, meta = take_speech.shared_words(k, ed.data.get("hotwords", ""), ed.data.get("language", "pt"))
     # without a transcript the times were spaced from the text: the mark keeps them out of an approval and
     # of the ad's delivery, in the shared cache (the build reads it) and in words.json
     mark = {} if heard else {"synthetic": True}
     media_cache.write_entry_json(shared, {**meta, **mark, "words": ww})
-    al = adlib.align_text(ww, adlib.parse_marked_text(k.text))
+    al = speech.align_text(ww, speech.parse_marked_text(k.text))
     words = {**mark, TAKE: [[w["text"], round(k.out + w["start"], 4), round(k.out + w["end"], 4)] for w in al]}
     (out / "words.json").write_text(json.dumps(words, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     info = {"scene": str(out / "scene.json") if with_scene else None, "edit": str(out / "edit.json"),

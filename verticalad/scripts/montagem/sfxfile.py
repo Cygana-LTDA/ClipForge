@@ -18,6 +18,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
+import media_tools
 
 ROOT = adpaths.SCRIPTS.parents[1]
 SR = 48000
@@ -64,7 +65,7 @@ def studio_sound(name: str) -> np.ndarray:
     """A sound of the studio, made by its own command with its fixed seed. In a process of its own: the studio puts loose
     names on the import path."""
     with tempfile.TemporaryDirectory(prefix="clipforge-sfx-") as folder:
-        adlib.run([sys.executable, "comandos/sons.py", "gerar", folder, name], cwd=ROOT / "pixelstudio", timeout=120)
+        media_tools.run([sys.executable, "comandos/sons.py", "gerar", folder, name], cwd=ROOT / "pixelstudio", timeout=120)
         made = list(Path(folder).glob("*.wav"))
         if len(made) != 1:
             raise ValueError(f"sfx: o estúdio não fez um som só para {name!r}; diga a variante, como «nome:variante»")
@@ -74,8 +75,8 @@ def studio_sound(name: str) -> np.ndarray:
 def read(path: Path, start: float, dur: float | None) -> np.ndarray:
     """(channels, samples) at 48 kHz, one or two channels, from `start` for at most `dur` seconds."""
     # the sound keeps its own volume and its own two sides: no normalisation and no mixing down here
-    out = adlib.run(["ffprobe", "-v", "error", *PLAIN, "-select_streams", "a:0", "-show_entries",
-                     "stream=channels:format=duration", "-of", "default=nw=1", str(path)]).stdout
+    out = media_tools.run(["ffprobe", "-v", "error", *PLAIN, "-select_streams", "a:0", "-show_entries",
+                           "stream=channels:format=duration", "-of", "default=nw=1", str(path)]).stdout
     info = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
     try:
         channels, seconds = int(info["channels"]), float(info["duration"])
@@ -122,7 +123,7 @@ def samples(ed, ev: dict, at: float, until: float | None) -> np.ndarray:
             x[:, -n:] *= np.linspace(1, 0, n)
         if not x.shape[1]:
             raise ValueError(f"sfx: start {start:g} s passa do fim de {name}")
-    adlib.log(f"sfx: {name} em {at:.2f} s (dono: {owner}; licença: {license_})")
+    media_tools.log(f"sfx: {name} em {at:.2f} s (dono: {owner}; licença: {license_})")
     if ev.get("gain") is None:
         return x
     return x * (float(ev["gain"]) / max(float(np.abs(x).max()), 1e-9))

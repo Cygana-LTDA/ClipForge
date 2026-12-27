@@ -308,7 +308,7 @@ public sealed partial class VerticalAdMusicService(
     }
 
     /// <summary>
-    /// build.stage_music starts the track at <c>dropAt - anchor</c> and refuses a negative start minutes into the job.
+    /// ad_sound.stage_music starts the track at <c>dropAt - anchor</c> and refuses a negative start minutes into the job.
     /// The anchor is resolved like music.py does, from the build's timing.js; if that artifact cannot be read the
     /// take start is used as a lower bound, which still catches every case it can prove.
     /// </summary>

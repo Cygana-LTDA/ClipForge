@@ -31,13 +31,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-import adlib
+import media_tools
+import speech
 import face as facelib
 from speakers import DEFAULT_FLOOR, measure_levels, speaker_threshold
 
 MOTION_CONTEXT = 3.0
 LEAD_CONTEXT = 0.5          # seconds of real audio transcribed before the range (range_words)
-ONSET_THR = -38.0           # dB of the speech edges (adlib.speech_edges), as the suggested cut points
+ONSET_THR = -38.0           # dB of the speech edges (speech.speech_edges), as the suggested cut points
 
 LEGACY_THRESHOLD = -27.0
 # Pre-face-detection crop, kept only for when no face position is available at all.
@@ -159,12 +160,12 @@ def range_words(a, sr: int, t0: float, t1: float, hotwords: str, language: str) 
     is left starts at the energy onset when the onset falls inside it. ``startShiftMs`` says how far it
     moved."""
     lead = min(LEAD_CONTEXT, t0)
-    words = adlib.transcribe(a[int((t0 - lead) * sr):int(t1 * sr)], hotwords, language)
+    words = speech.transcribe(a[int((t0 - lead) * sr):int(t1 * sr)], hotwords, language)
     for w in words:
         w["start"] += t0 - lead
         w["end"] += t0 - lead
     words = [w for w in words if (w["start"] + w["end"]) / 2 >= t0]
-    on, off = adlib.speech_edges(a[int(t0 * sr):int(t1 * sr)], sr, thr=ONSET_THR)
+    on, off = speech.speech_edges(a[int(t0 * sr):int(t1 * sr)], sr, thr=ONSET_THR)
     if on is None:
         return words, None, None
     on, off = on + t0, off + t0
@@ -213,13 +214,13 @@ def main():
     threshold, thr_from = pick_threshold(args.threshold, smap)
     fw, fh, hdr = facelib.probe_frame(args.source)
     fc = pick_face(args, smap, (min(r[0] for r in ranges), max(r[1] for r in ranges)))
-    adlib.log(f"threshold {threshold:.1f} dB ({thr_from}); face: "
-              + (f"{fc['x']:.0f},{fc['y']:.0f} ({fc['method']})" if fc.get("x") is not None else "per range"))
+    media_tools.log(f"threshold {threshold:.1f} dB ({thr_from}); face: "
+                    + (f"{fc['x']:.0f},{fc['y']:.0f} ({fc['method']})" if fc.get("x") is not None else "per range"))
 
     full = work / "source16k.wav"
     if not full.exists():
-        adlib.extract_wav(args.source, full)
-    a, sr = adlib.read_wav(full)
+        speech.extract_wav(args.source, full)
+    a, sr = speech.read_wav(full)
     report = []
     for rng, (t0, t1) in zip(args.ranges, ranges):
         words, on, off = range_words(a, sr, t0, t1, args.hotwords, args.language)
@@ -229,7 +230,7 @@ def main():
             item["warning"] = f"no speech above {ONSET_THR:.0f} dB"
         else:
             # look for other speech just outside the presenter's phrase (dictation before/after)
-            env = adlib.envelope(a, sr, 0.01)
+            env = speech.envelope(a, sr, 0.01)
             def loud(x0, x1):
                 seg = env[max(0, int(x0 * 100)):max(0, int(x1 * 100))]
                 return bool(len(seg)) and float(seg.max()) > -40
@@ -257,20 +258,20 @@ def main():
                     w["mouthMotion"] = None if v is None else round(v, 2)
         else:
             n = max(1, int((t1 - t0) * 4))
-            adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t0}", "-t", f"{t1 - t0}", "-i", args.source, "-vf",
-                       LEGACY_STRIP.format(n=n), "-frames:v", "1", str(strip)])
+            media_tools.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t0}", "-t", f"{t1 - t0}", "-i", args.source, "-vf",
+                             LEGACY_STRIP.format(n=n), "-frames:v", "1", str(strip)])
         item["gaze"] = str(strip)
         item["face"] = rfc
         report.append(item)
-        adlib.log(f"\n== {rng}")
-        adlib.log("   " + " ".join(f"{w['text']}[{w['start']:.2f} {w['db']:.0f}"
+        media_tools.log(f"\n== {rng}")
+        media_tools.log("   " + " ".join(f"{w['text']}[{w['start']:.2f} {w['db']:.0f}"
                                     + (f" m{w['mouthMotion']:.1f}" if w.get("mouthMotion") is not None else "") + "]"
                                     for w in words))
         if "onset" in item:
-            adlib.log(f"   speech {item['onset']}-{item['offset']}  -> suggested take {item['suggestStart']}-{item['suggestEnd']}")
+            media_tools.log(f"   speech {item['onset']}-{item['offset']}  -> suggested take {item['suggestStart']}-{item['suggestEnd']}")
         for wmsg in item.get("warnings", []) + ([item["warning"]] if "warning" in item else []):
-            adlib.log("   ! " + wmsg)
-        adlib.log(f"   gaze strip: {strip} ({face_label(rfc)})")
+            media_tools.log("   ! " + wmsg)
+        media_tools.log(f"   gaze strip: {strip} ({face_label(rfc)})")
     (work / "takes.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
 
 

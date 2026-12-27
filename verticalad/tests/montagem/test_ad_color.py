@@ -8,6 +8,7 @@ import subprocess
 import numpy as np
 import pytest
 
+import ad_grade
 import adcolor
 import adlib
 import base_stage
@@ -16,6 +17,8 @@ import color_preview
 import cover_frames
 import layer_plan
 import matte
+import media_tools
+import module_home
 import paperedit
 import plate_commands as plates
 import plate_filters
@@ -92,7 +95,7 @@ def text(ed) -> str:
 
 # ------------------------------------------------------------------ nothing old changes
 
-GOLDEN = json.loads((adlib.MODULE_DIR / "tests" / "fixtures" / "edit-v2" / "plate-commands.json").read_text(encoding="utf-8"))["commands"]
+GOLDEN = json.loads((module_home.MODULE_DIR / "tests" / "fixtures" / "edit-v2" / "plate-commands.json").read_text(encoding="utf-8"))["commands"]
 
 
 def test_an_ad_with_a_look_of_its_own_keeps_every_argument_of_ffmpeg(tmp_path, monkeypatch):
@@ -105,12 +108,12 @@ def test_an_ad_with_a_look_of_its_own_keeps_every_argument_of_ffmpeg(tmp_path, m
 def test_the_same_ad_keeps_what_the_other_tools_draw(tmp_path, monkeypatch):
     plates.fake_probes(monkeypatch)
     ed = plates.load(tmp_path, plates.document(plates.LOOKS["adjusted"], {}, "on"))
-    k, old = ed.takes[0], adlib.grade_filter(ed.data["grade"])
-    assert adcolor.plate(ed, k, True) == adcolor.Colour(adlib.TONEMAP_HDR, old)
-    assert adcolor.layer(ed, ed.sources["cam"], True, "x") == adcolor.Colour(adlib.TONEMAP_HDR, "")
+    k, old = ed.takes[0], ad_grade.grade_filter(ed.data["grade"])
+    assert adcolor.plate(ed, k, True) == adcolor.Colour(media_tools.TONEMAP_HDR, old)
+    assert adcolor.layer(ed, ed.sources["cam"], True, "x") == adcolor.Colour(media_tools.TONEMAP_HDR, "")
     assert adcolor.identity(ed) == adcolor.finished(ed.data["grade"], ed.path) == old
     assert paperedit.thumb_filter(ed, k, True) == f"{plate_filters.take_video_filter(ed, k, True)},scale={paperedit.THUMB_W}:{paperedit.THUMB_H}:flags=bicubic"
-    assert matte.normalize_vf(30, (1080, 1920), True) == f"fps=30,scale=1080:1920:flags=lanczos,{adlib.TONEMAP_HDR}"
+    assert matte.normalize_vf(30, (1080, 1920), True) == f"fps=30,scale=1080:1920:flags=lanczos,{media_tools.TONEMAP_HDR}"
     adcolor.check(ed)
 
 
@@ -118,11 +121,11 @@ def test_the_same_ad_keeps_what_the_other_tools_draw(tmp_path, monkeypatch):
 
 def test_a_clipforge_grade_is_accepted_with_the_vignette_of_the_ad():
     doc = grade(LIGHT, vignette=0.5)
-    adlib.validate_grade(doc)
+    ad_grade.validate_grade(doc)
     assert adlib.apply_defaults({"grade": doc, "defaults": "neutral"})["grade"] == doc
     assert adcolor.split_document(doc) == (grade(LIGHT), 0.5)
     with pytest.raises(ValueError, match="adcolor"):
-        adlib.grade_filter(doc)
+        ad_grade.grade_filter(doc)
 
 
 @pytest.mark.parametrize("doc,message", [
@@ -142,19 +145,19 @@ def test_a_clipforge_grade_is_accepted_with_the_vignette_of_the_ad():
 ])
 def test_a_grade_mixed_or_incomplete_is_refused_at_load(doc, message):
     with pytest.raises(ValueError, match=message):
-        adlib.validate_grade(doc)
+        ad_grade.validate_grade(doc)
 
 
 def test_a_halo_and_a_grain_that_are_off_pass():
-    adlib.validate_grade(grade(LIGHT, halation={"enabled": False, "values": {"strength": 40}}, grain={"enabled": False}))
+    ad_grade.validate_grade(grade(LIGHT, halation={"enabled": False, "values": {"strength": 40}}, grain={"enabled": False}))
 
 
 def test_a_mask_passes_on_a_layer_that_is_off():
-    adlib.validate_grade(grade(LIGHT, {**LIGHT, "id": "rosto", "enabled": False, "mask": MASK}))
+    ad_grade.validate_grade(grade(LIGHT, {**LIGHT, "id": "rosto", "enabled": False, "mask": MASK}))
 
 
 def test_skill_and_core_read_the_same_fixtures(tmp_path):
-    folder = adlib.MODULE_DIR.parent / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
+    folder = module_home.MODULE_DIR.parent / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
     assert adcolor.is_document(adlib.load_edit(folder / "edit-v2-color-document.json").data["grade"])
     wrong = sorted(folder.glob("edit-v2-invalid-color-document-*.json"))
     assert len(wrong) == 5
@@ -175,7 +178,7 @@ def test_a_recording_the_grade_converts_does_not_pass_through_the_old_tone_mappi
 
 def test_a_grade_that_converts_nothing_keeps_the_old_tone_mapping(tmp_path, monkeypatch, fake_program):
     made = text(ad(tmp_path, monkeypatch, grade(LIGHT), tonemap="auto", matrix="bt2020nc", transfer="hlg"))
-    assert made.count(adlib.TONEMAP_HDR) == 1 and made.index("tonemap=") < made.index(LOOK)
+    assert made.count(media_tools.TONEMAP_HDR) == 1 and made.index("tonemap=") < made.index(LOOK)
 
 
 @pytest.mark.parametrize("layers,tonemap,transfer,message", [
@@ -275,7 +278,7 @@ def test_a_colour_that_moves_goes_over_the_frames_a_ramp_picked(tmp_path, monkey
 def test_the_filters_of_ffmpeg_are_the_ones_of_the_edicao():
     """GradeGraph.cs writes the same filters in C#, and SequenceGradeTests reads the same example: whoever changes one of the two changes the example, and
     the other side fails."""
-    example = json.loads((adlib.MODULE_DIR.parent / "backend/tests/ClipForge.Api.Tests/Fixtures/color-filter.json").read_text(encoding="utf-8"))
+    example = json.loads((module_home.MODULE_DIR.parent / "backend/tests/ClipForge.Api.Tests/Fixtures/color-filter.json").read_text(encoding="utf-8"))
     still = {"stages": [{"file": LOOK, "size": 65, "tables": 0}]}
     for matrix, back in example["back"].items():
         assert adcolor.through(still, 30, "x", matrix).startswith(f"{example['still']},{back},setparams=".replace("{table}", f"<{LOOK}>"))
@@ -300,7 +303,7 @@ def test_keys_name_the_table_and_ffmpeg_gets_its_path(tmp_path, monkeypatch, fak
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("tabela")
     ready = adcolor.ready(made)
-    assert f"lut3d=file={adlib.ff_value(str(path))}:interp=tetrahedral" in ready[ready.index("-vf") + 1]
+    assert f"lut3d=file={media_tools.ff_value(str(path))}:interp=tetrahedral" in ready[ready.index("-vf") + 1]
     assert not any("<cor-" in str(a) for a in ready)
     with pytest.raises(RuntimeError, match="ninguém pediu"):
         adcolor.ready(f"lut3d=file=<{table('outra')}>")
@@ -390,7 +393,7 @@ def test_the_sheet_of_a_recording_shows_the_conversion_of_the_ad(tmp_path, monke
     convert = adcolor.raw(ed.path, tmp_path / "cam.mp4", True)
     assert CONVERSION in convert and LOOK not in convert
     made = sheet.frame_filters((1080, 1920), True, 0, 4, tmp_path / "f.ttf", None, 270, convert)
-    assert convert in made and adlib.TONEMAP_HDR not in made
+    assert convert in made and media_tools.TONEMAP_HDR not in made
 
 
 # ------------------------------------------------------------------ the frames of a cover
@@ -398,8 +401,8 @@ def test_the_sheet_of_a_recording_shows_the_conversion_of_the_ad(tmp_path, monke
 def cover(monkeypatch, ed, *args: str, source: str = "cam.mp4") -> tuple[int, list[list[str]]]:
     """(exit code, the commands of FFmpeg, with <pasta> for the folder) of cover_frames.py over a source of an ad."""
     made = []
-    monkeypatch.setattr(adlib, "ffprobe_json", lambda path: {"format": {"duration": "9.0"}})
-    monkeypatch.setattr(adlib, "run", lambda cmd, **_: made.append([str(a).replace("\\", "/").replace(ed.path.parent.as_posix(), "<pasta>") for a in cmd]))
+    monkeypatch.setattr(media_tools, "ffprobe_json", lambda path: {"format": {"duration": "9.0"}})
+    monkeypatch.setattr(media_tools, "run", lambda cmd, **_: made.append([str(a).replace("\\", "/").replace(ed.path.parent.as_posix(), "<pasta>") for a in cmd]))
     code = cover_frames.main([str(ed.path.parent / source), "--out", str(ed.path.parent / "capa"), *args])
     return code, made
 
@@ -433,7 +436,7 @@ def test_the_cover_asks_for_the_colour_of_the_ad(tmp_path, monkeypatch, fake_pro
     # Without a conversion in the grade, the recording takes the tone mapping of the ad, not the one of the old covers.
     old = ad(tmp_path / "b", monkeypatch, grade(LIGHT), tonemap="auto", matrix="bt2020nc", transfer="hlg")
     _, cells = cover(monkeypatch, old, "--from", "0", "--to", "1", "--count", "2", "--edit", str(old.path))
-    assert all(cell[-2].startswith(adlib.TONEMAP_HDR + ",") and LOOK in cell[-2] and cell[-2].endswith(",scale=270:-2") for cell in cells[:2])
+    assert all(cell[-2].startswith(media_tools.TONEMAP_HDR + ",") and LOOK in cell[-2] and cell[-2].endswith(",scale=270:-2") for cell in cells[:2])
     assert cover(monkeypatch, ed, "--pick", "1", "--edit", str(ed.path), source="base.mp4") == (2, [])
     assert "tire o --edit" in capsys.readouterr().err
     wrong = ad(tmp_path / "c", monkeypatch, grade(LOG, HLG), tonemap="auto", matrix="bt2020nc", transfer="hlg")
@@ -540,9 +543,9 @@ def real(folder, look: dict, shape: dict | None = None, tonemap: str = "auto"):
 def draw(ed, folder, name: str):
     """The plate of the only take, by the command of the build, kept without loss: x264 moves a flat colour by up to 0.3 of a level more, and by
     how much depends on its threads."""
-    out, run = folder / f"{name}.mkv", adlib.run
+    out, run = folder / f"{name}.mkv", media_tools.run
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(adlib, "run", lambda args, *a, **k: run(
+        patch.setattr(media_tools, "run", lambda args, *a, **k: run(
             [*args[:args.index("libx264")], "ffv1", "-pix_fmt", "yuv420p", args[-1]] if "libx264" in args else args, *a, **k))
         take_plates.build_plates(ed, folder / "work", None, {0: out})
     return levels(out)
@@ -660,7 +663,7 @@ SONY = {"streams": [{"codec_type": "video", "pix_fmt": "yuv422p10le"}], "format"
 def filmed(tmp_path, monkeypatch, look, probe, tonemap="auto"):
     ed = ad(tmp_path, monkeypatch, look, tonemap=tonemap)
     ed.sources["cam"].path.touch()
-    monkeypatch.setattr(adlib, "ffprobe_json", lambda path: probe)
+    monkeypatch.setattr(media_tools, "ffprobe_json", lambda path: probe)
     adcolor._hint.cache_clear()
     return ed
 
@@ -710,26 +713,22 @@ def test_nobody_asks_only_about_what_the_edition_never_calls_log():
 
 @pytest.mark.parametrize("blocks", [False, True])
 def test_a_filter_changed_in_the_code_makes_the_bases_again(tmp_path, monkeypatch, blocks):
-    """What draws the base and is not in the edit: whoever changes it would be served the picture of before."""
-    assert base_stage.code_filters() == base_stage.FILTERS_OF_ALWAYS       # changed a filter? take this line out, and leave the number as it is
+    """What draws the base and is not in the edit: whoever changes it would be served the picture of before. That none
+    changes by accident is in test_code_in_keys.py."""
     ed = ad(tmp_path, monkeypatch, {"preset": "neutral"})
     def key():
         return base_stage.base_receipt(ed, tmp_path, blocks).key
     before, seen_ = key(), []
-    # {function that writes a filter: (a piece of what it writes, another in its place)}
-    changes = {(plate_filters, "plate_join"): ("setsar=1", "setsar=1,format=yuv420p"), (plate_filters, "finish_filters"): ("5:5:0.4", "5:5:0.5"),
-               (plate_filters, "layered_graph"): ("format=yuv444[", "format=yuv420["), (layer_plan.LayerPlan, "chain"): ("format=yuva444p", "format=yuva420p"),
-               (layer_plan.LayerPlan, "contact_chain"): ("bicubic", "bilinear"), (layer_plan, "feather_mask"): ("255*", "250*"),
-               (scene_light, "chain"): ("neighbor", "bilinear"), (scene_move, "full_frame"): ("black@0", "white@0"),
-               (scene_move.LayerMove, "filter"): ("cubic", "linear"), (scene_mask, "merge_chain"): ("format=gray", "format=gray16le")}
-    for (owner, name), (old, new) in changes.items():
+    changes = [(plate_filters, "plate_join"), (plate_filters, "finish_filters"), (plate_filters, "layered_graph"), (layer_plan.LayerPlan, "chain"),
+               (layer_plan.LayerPlan, "contact_chain"), (layer_plan, "feather_mask"), (scene_light, "chain"), (scene_move, "full_frame"),
+               (scene_move.LayerMove, "filter"), (scene_mask, "merge_chain")]
+    for owner, name in changes:          # whatever each one writes today, with a piece more
         writes = getattr(owner, name)
 
         def other(*a, **more):
             text = writes(*a, **more)
-            changed = [f.replace(old, new) for f in text] if isinstance(text, list) else text and text.replace(old, new)
-            seen_.append(name) if changed != text else None
-            return changed
+            seen_.append(name) if text else None
+            return [*text, "<another>"] if isinstance(text, list) else text and f"{text}<another>"
         with monkeypatch.context() as m:
             m.setattr(owner, name, other)
             assert key() != before and seen_ and seen_[-1] == name, name

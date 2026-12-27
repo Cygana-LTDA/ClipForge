@@ -12,6 +12,7 @@ import pytest
 import adlib
 import capgroups
 import capstyle
+import speech
 import take_speech
 import words_stage
 from test_broll_takes import _doc
@@ -110,7 +111,7 @@ def run_words(tmp_path, monkeypatch, takes, **extra):
     ed = _load(tmp_path, takes, **extra)
     heard = "o servidor caiu e ninguém viu e".split()
     monkeypatch.setattr(take_speech, "extract_take_wav", lambda k, out, sr, cache: out)
-    monkeypatch.setattr(adlib, "read_wav", lambda p: (np.full(32000, .001, np.float32), 16000))
+    monkeypatch.setattr(speech, "read_wav", lambda p: (np.full(32000, .001, np.float32), 16000))
     monkeypatch.setattr(take_speech, "cached_transcription", lambda k, a, hot, lang, cache: [
         {"text": w, "start": .1 + i * .2, "end": .25 + i * .2} for i, w in enumerate(heard)])
     words_stage.stage_words(ed, tmp_path)

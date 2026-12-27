@@ -11,11 +11,13 @@ import pytest
 import adlib
 import base_stage
 import layer_plan
+import media_tools
 import migrate_edit
+import module_home
 import plate_filters
 import take_plates
 
-REPO = adlib.MODULE_DIR.parent
+REPO = module_home.MODULE_DIR.parent
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "edit-v2"
 HAVE_FFMPEG = shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is not None
 
@@ -154,8 +156,8 @@ def _capture_base(ed, monkeypatch, hdr, work):
     def fake_run(cmd, **kw):
         cmds.append(list(cmd))
         return R()
-    monkeypatch.setattr(adlib, "run", fake_run)
-    monkeypatch.setattr(adlib, "is_hdr", lambda p: hdr)
+    monkeypatch.setattr(media_tools, "run", fake_run)
+    monkeypatch.setattr(media_tools, "is_hdr", lambda p: hdr)
     base_stage.stage_base(ed, work)
     return cmds
 
@@ -183,7 +185,7 @@ def test_v2_filter_normalizes_then_uses_take_frame_and_face(tmp_path):
     vf = plate_filters.take_video_filter(ed, ed.takes[0], tonemap=True)
     parts = vf.split(",")
     assert parts[:2] == ["fps=30", "scale=1080:-2:flags=lanczos"]
-    assert vf.index(adlib.TONEMAP_HDR) < vf.index("scale=iw*1.1:ih*1.1:flags=lanczos")
+    assert vf.index(media_tools.TONEMAP_HDR) < vf.index("scale=iw*1.1:ih*1.1:flags=lanczos")
     assert "crop=1080:1920:10:120" in parts
     # zoom 1.1 centred on the take's own face: (400*0.1, 600*0.1)
     assert parts[-3:] == ["scale=1188:2112:flags=lanczos", "crop=1080:1920:40:60", "setsar=1"]
@@ -234,11 +236,11 @@ def synthetic_sources(tmp_path_factory):
 
 
 def test_probe_source_applies_rotation(synthetic_sources):
-    p = adlib.probe_source(str(synthetic_sources / "rot4k60.mp4"))
+    p = media_tools.probe_source(str(synthetic_sources / "rot4k60.mp4"))
     assert (p["width"], p["height"]) == (2160, 3840) and abs(abs(p["rotation"]) - 90) == 0
     assert round(p["fps"]) == 60 and not p["hdr"]
     assert layer_plan.normalized_size(p["width"], p["height"]) == (1080, 1920)
-    q = adlib.probe_source(str(synthetic_sources / "hd30.mp4"))
+    q = media_tools.probe_source(str(synthetic_sources / "hd30.mp4"))
     assert (q["width"], q["height"], round(q["fps"])) == (1080, 1920, 30)
 
 

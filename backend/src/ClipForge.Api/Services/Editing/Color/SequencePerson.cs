@@ -98,8 +98,9 @@ internal sealed record PersonCut(SequenceSource Source, (int Width, int Height) 
 public sealed class PersonCutter(IExternalProcessRunner runner, IConfiguration? configuration = null, IWebHostEnvironment? environment = null)
 {
     /// <summary>The script and everything it loads, in the folders of the repository, because they find each other by them.</summary>
-    internal static readonly string[] Files = ["worker/matting/person.py", "verticalad/scripts/adpaths.py", "verticalad/scripts/recorte/matte.py", "verticalad/scripts/comum/adlib.py",
-        "verticalad/scripts/comum/build_cache.py", "verticalad/scripts/comum/capstyle.py", "verticalad/scripts/comum/media_cache.py", "scheduler/scheduler.py", "scheduler/jobqueue.py",
+    internal static readonly string[] Files = ["worker/matting/person.py", "verticalad/scripts/adpaths.py", "verticalad/scripts/recorte/matte.py", "verticalad/scripts/comum/build_cache.py",
+        "verticalad/scripts/comum/media_cache.py", "verticalad/scripts/comum/media_tools.py", "verticalad/scripts/comum/module_home.py",
+        "verticalad/scripts/comum/safe_write.py", "scheduler/scheduler.py", "scheduler/jobqueue.py",
         "scheduler/job_memory.py", "scheduler/machine_usage.py", "scheduler/whisper_lock.py", "scheduler/job-resources.json"];
     private const int NoWeights = 3;
     private const string WayOut = @"Eles ficam em %USERPROFILE%\.cache\clipforge\rvm\rvm_mobilenetv3_fp32.onnx, e o ClipForge nunca os baixa sozinho. Enquanto isso, tire a pessoa da máscara ou use uma janela.";

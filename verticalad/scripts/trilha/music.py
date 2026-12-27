@@ -43,7 +43,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib  # noqa: E402
+import media_tools  # noqa: E402
 import track_catalog  # noqa: E402
+from safe_write import write_json  # noqa: E402
 
 STEMS_SCHEMA = "clipforge.vertical-ad-stems"
 AN_SR = 22050
@@ -69,7 +71,7 @@ _child: subprocess.Popen | None = None
 
 
 def run(cmd: list[str], binary: bool = False) -> subprocess.CompletedProcess:
-    """Like adlib.run, but keeps a handle on the child so a cancellation kills FFmpeg before the
+    """Like media_tools.run, but keeps a handle on the child so a cancellation kills FFmpeg before the
     partial output is removed (otherwise FFmpeg could keep the file open/locked on Windows)."""
     global _child
     _child = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -490,12 +492,6 @@ def confidence(m: dict, declared: dict | None = None) -> str:
 
 # ---------------------------------------------------------------- catalog
 
-def write_atomic(path: Path, obj) -> None:
-    tmp = path.with_name(f".{path.name}.tmp-{os.getpid()}")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
-
-
 def new_catalog() -> dict:
     return {"schema": track_catalog.CATALOG_SCHEMA, "version": 1, "tracks": []}
 
@@ -536,18 +532,18 @@ def scan_track(cat: dict, f: Path) -> dict:
         a = assess(m, {"bpm": meta["bpm"], "dropAt": meta["dropAt"]}) if m else None
         t["measureCheck"] = measure_check(m, a)
         check = f"medido: {m['bpm']:.2f} BPM, virada {m['dropAt']:.2f} s; {a['text']}" if m else "medição indisponível"
-        adlib.log(f"{f.name}: gerada por código, {duration:.1f} s, {meta['bpm']} BPM, drop {meta['dropAt']:.3f} s, "
-                  f"final {meta.get('outroAt')} s (valores do gerador; {check}); "
-                  f"aprovada: {'sim' if t.get('approved') else 'NÃO (ouvir antes de usar)'}")
+        media_tools.log(f"{f.name}: gerada por código, {duration:.1f} s, {meta['bpm']} BPM, drop {meta['dropAt']:.3f} s, "
+                        f"final {meta.get('outroAt')} s (valores do gerador; {check}); "
+                        f"aprovada: {'sim' if t.get('approved') else 'NÃO (ouvir antes de usar)'}")
     else:
         if m is None:
             raise RuntimeError(f"{f}: no measurement and no declared BPM/drop")
         t.update({"duration": m["duration"], "bpm": m["bpm"], "dropAt": m["dropAt"], "measuredAt": now_iso()})
         a = assess(m)
         t["measureCheck"] = measure_check(m, a)
-        adlib.log(f"{f.name}: {m['duration']:.1f} s, {m['bpm']:.2f} BPM, drop {m['dropAt']:.2f} s "
-                  f"(fase do bumbo {m['check']['kickPhase']:.3f}); {a['text']}; "
-                  f"licença: {t.get('licenseNote') or 'NENHUMA (não aplicável)'}")
+        media_tools.log(f"{f.name}: {m['duration']:.1f} s, {m['bpm']:.2f} BPM, drop {m['dropAt']:.2f} s "
+                        f"(fase do bumbo {m['check']['kickPhase']:.3f}); {a['text']}; "
+                        f"licença: {t.get('licenseNote') or 'NENHUMA (não aplicável)'}")
     return t
 
 
@@ -573,9 +569,9 @@ def cmd_scan(args) -> int:
         progress(100 * (i + 1) / max(1, len(files)))
     for t in cat["tracks"]:
         if not (folder / t["file"]).exists():
-            adlib.log(f"! {t['id']}: {t['file']} não existe mais na pasta; entrada mantida")
-    write_atomic(cpath, cat)
-    adlib.log(f"catálogo: {cpath} ({len(cat['tracks'])} faixas)")
+            media_tools.log(f"! {t['id']}: {t['file']} não existe mais na pasta; entrada mantida")
+    write_json(cpath, cat, indent=2, end="\n")
+    media_tools.log(f"catálogo: {cpath} ({len(cat['tracks'])} faixas)")
     return 0
 
 
@@ -590,8 +586,8 @@ def register(folder: Path, files: list[Path]) -> dict:
         if f.parent != folder:
             raise ValueError(f"{f} is not inside {folder}")
         scan_track(cat, f)
-    write_atomic(cpath, cat)
-    adlib.log(f"catálogo: {cpath} ({len(cat['tracks'])} faixas)")
+    write_json(cpath, cat, indent=2, end="\n")
+    media_tools.log(f"catálogo: {cpath} ({len(cat['tracks'])} faixas)")
     return cat
 
 
@@ -633,14 +629,14 @@ def resolve_track(spec: str, folder: Path, drop_at: float | None) -> dict:
     if da is None:
         m = analyze(path)
         bpm, da = bpm or m["bpm"], m["dropAt"]
-        adlib.log(f"{tid}: not in a catalog, measured now: {bpm} BPM, drop {da} s")
+        media_tools.log(f"{tid}: not in a catalog, measured now: {bpm} BPM, drop {da} s")
     if not isinstance(da, (int, float)) or da < 0:
         raise SystemExit(f"track '{tid}': invalid dropAt {da!r}")
     meta = track_catalog.parse_note(note.read_text(encoding="utf-8", errors="replace"))
     origin = entry.get("origin", meta["origin"]) if entry else meta["origin"]
     approved = entry.get("approved", meta["approved"]) if entry else meta["approved"]
     if origin == "generated" and approved is not True:
-        adlib.log(f"! {tid}: faixa gerada por código ainda sem aprovação na nota; ouça e aprove antes de entregar")
+        media_tools.log(f"! {tid}: faixa gerada por código ainda sem aprovação na nota; ouça e aprove antes de entregar")
     drop_on = (entry.get("dropOn") if entry else None) or meta.get("dropOn")
     return {"id": tid, "path": path, "licenseNote": note.name, "bpm": bpm, "dropAt": float(da),
             "origin": origin, "approved": approved, "dropOn": drop_on}
@@ -685,7 +681,7 @@ def update_stems(work: Path, before: dict, *, output: Path, mdir: Path, track_id
     apply started (a build in between) and the delivery files are never touched."""
     now = load_stems(work)
     if now is None or any(now.get(k) != before.get(k) for k in ("video", "voice", "sfx", "frames", "total", "createdAt")):
-        adlib.log("! stems/stems.json mudou durante o apply; manifesto mantido (revise a remixagem com --video)")
+        media_tools.log("! stems/stems.json mudou durante o apply; manifesto mantido (revise a remixagem com --video)")
         return False
     rel = lambda p: Path(os.path.relpath(p, work)).as_posix()
     import ad_sound
@@ -760,7 +756,8 @@ def cmd_apply(args) -> int:
             raise
         raise SystemExit(f"the track's drop anchor {drop_on_spec!r} ({tr['licenseNote']}) does not resolve in this edit: "
                          f"{e}; pass --drop-on") from None
-    adlib.log(f"virada em {drop_on_spec} ({drop_on:.3f} s; âncora: {drop_on_from})")
+    ad_sound.warn_old_sound(work)
+    media_tools.log(f"virada em {drop_on_spec} ({drop_on:.3f} s; âncora: {drop_on_from})")
     m = {"file": str(tr["path"]), "dropAt": tr["dropAt"], "dropOn": drop_on_spec}
     if tr["bpm"]:
         m["bpm"] = tr["bpm"]
@@ -802,14 +799,14 @@ def cmd_apply(args) -> int:
         try:
             stems_updated = update_stems(work, stems, output=out, mdir=mdir, track_id=tr["id"], mix=mix)
         except (OSError, ValueError, SystemExit) as e:      # the delivery is done; only the receipt failed
-            adlib.log(f"! stems/stems.json não atualizado ({e}); revise a remixagem com --video")
+            media_tools.log(f"! stems/stems.json não atualizado ({e}); revise a remixagem com --video")
     elapsed = time.monotonic() - t0
     res = {"output": str(out), "lufs": lufs, "truePeak": tp, "trackId": tr["id"], "dropOn": round(drop_on, 3), "dropAt": tr["dropAt"]}
     manifest = {**res, "dropOnAnchor": drop_on_spec, "dropOnFrom": drop_on_from, "trackStart": round(tr["dropAt"] - drop_on, 3), "bpm": tr["bpm"],
                 "licenseNote": tr["licenseNote"], "origin": tr["origin"], "approved": tr["approved"], "edit": str(ed.path), "video": str(video), "videoSource": "stems" if stems else "delivered",
                 "stemsUpdated": stems_updated, "mix": mix, "videoPacketsIdentical": same, "seconds": round(elapsed, 2), "createdAt": now_iso()}
-    write_atomic(mdir / "apply.json", manifest)
-    adlib.log(f"wrote {out} ({lufs} LUFS, TP {tp} dBFS, {elapsed:.1f} s, video packets identical)")
+    write_json(mdir / "apply.json", manifest, indent=2, end="\n")
+    media_tools.log(f"wrote {out} ({lufs} LUFS, TP {tp} dBFS, {elapsed:.1f} s, video packets identical)")
     progress(100)
     if args.json:
         print(json.dumps(res, ensure_ascii=False), flush=True)

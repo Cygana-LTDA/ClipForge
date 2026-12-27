@@ -40,6 +40,8 @@ import adcolor  # noqa: E402
 import adlib  # noqa: E402
 import capstyle  # noqa: E402
 import layer_plan  # noqa: E402
+import media_tools  # noqa: E402
+import module_home  # noqa: E402
 import plate_filters  # noqa: E402
 import scene_mask  # noqa: E402
 import take_plates  # noqa: E402
@@ -69,7 +71,7 @@ def shifted(k: adlib.Take, t: float, fps: int) -> adlib.Take:
 
 
 def brand_font(ed: adlib.Edit) -> str | None:
-    kit = adlib.BRANDS_DIR / str(ed.data.get("brand", "")) / "brand.json"
+    kit = module_home.BRANDS_DIR / str(ed.data.get("brand", "")) / "brand.json"
     if kit.is_file():
         f = (json.loads(kit.read_text(encoding="utf-8")).get("font") or {}).get("file")
         if f and (kit.parent / f).is_file():
@@ -88,16 +90,16 @@ def caption_box(ed: adlib.Edit, k: adlib.Take) -> dict:
 def compose_frame(ed: adlib.Edit, k: adlib.Take, out: Path, mask: Path, clock: int | None = None) -> None:
     """One frame of the plate (image + layers + grade + zoom) to `out`, and the layers' alpha placed
     on the 1080x1920 frame to `mask` (black where no layer covers). `clock`: the frame of the ad it is, for a grade that moves."""
-    tonemap = layer_plan.wants_tonemap(k.video_tonemap, lambda: adlib.is_hdr(ad_files.take_picture(k)))
+    tonemap = layer_plan.wants_tonemap(k.video_tonemap, lambda: media_tools.is_hdr(ad_files.take_picture(k)))
     plans = layer_plan.layer_plans(ed, k, 1, 0)
     src = ad_files.take_picture(k)
     colour = adcolor.plate(ed, k, tonemap, clock=clock, count=1, split=bool(plans))
     if not plans:
         vf = plate_filters.take_video_filter(ed, k, tonemap, colour=colour)
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{k.video_start:.4f}", "-i", src, "-frames:v", "1",
-                   "-vf", vf, "-update", "1", str(out)])
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=1080x1920", "-frames:v", "1",
-                   "-pix_fmt", "gray", "-update", "1", str(mask)])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{k.video_start:.4f}", "-i", src, "-frames:v", "1",
+                         "-vf", vf, "-update", "1", str(out)])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=1080x1920", "-frames:v", "1",
+                         "-pix_fmt", "gray", "-update", "1", str(mask)])
         return
     front = scene_mask.take_mask(ed, k)
     graph = plate_filters.layered_graph(ed, k, tonemap, plans, "", front, colour)
@@ -113,9 +115,9 @@ def compose_frame(ed: adlib.Edit, k: adlib.Take, out: Path, mask: Path, clock: i
         files.update(p.resolve(out.parent))
     args = ["-ss", f"{k.video_start:.4f}", "-i", src, *[a for p in plans for a in p.inputs],
             *(front.inputs(ed.fps) if front else [])]
-    adlib.run(["ffmpeg", "-v", "error", "-y", *[files.get(a, a) for a in args], "-filter_complex", graph,
-               "-map", "[v]", "-frames:v", "1", "-update", "1", str(out),
-               "-map", f"[m{len(plans)}]", "-frames:v", "1", "-pix_fmt", "gray", "-update", "1", str(mask)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", *[files.get(a, a) for a in args], "-filter_complex", graph,
+                     "-map", "[v]", "-frames:v", "1", "-update", "1", str(out),
+                     "-map", f"[m{len(plans)}]", "-frames:v", "1", "-pix_fmt", "gray", "-update", "1", str(mask)])
 
 
 def read_gray(path: Path) -> np.ndarray:
@@ -144,8 +146,8 @@ def sheet(frames: list[Path], times: list[float], box: dict, caption: str, font:
             f"scale=540:960[s{i}]")
     stack = "".join(f"[s{i}]" for i in range(len(frames))) + f"hstack=inputs={len(frames)}[v]" if len(frames) > 1 else "[s0]null[v]"
     graph = ";".join(parts) + ";" + stack
-    adlib.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", graph, "-map", "[v]", "-frames:v", "1",
-               "-update", "1", str(out)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", graph, "-map", "[v]", "-frames:v", "1",
+                     "-update", "1", str(out)])
 
 
 def layout_test(edit: str | Path, take: str, times: list[float] | None = None, caption: str | None = None,
@@ -179,14 +181,14 @@ def layout_test(edit: str | Path, take: str, times: list[float] | None = None, c
         frames.append(f)
         report.append({"t": t, "file": f.name, "captionOverLayers": round(cover, 4)})
         if cover > COVER_WARN:
-            adlib.log(f"! {take} {t:.2f} s: a legenda (y {box['y']:.0f}) cai sobre a camada em {cover:.0%} da faixa")
+            media_tools.log(f"! {take} {t:.2f} s: a legenda (y {box['y']:.0f}) cai sobre a camada em {cover:.0%} da faixa")
     sheet(frames, times, box, words, brand_font(ed), targets[0])
     doc = {"schema": LAYOUT_SCHEMA, "version": 1, "edit": str(ed.path), "take": take, "caption": {**box, "text": words},
            "layers": len(k.layers or []), "frames": report,
            "warnings": [f"{r['t']:.2f} s: legenda sobre a camada ({r['captionOverLayers']:.0%})"
                         for r in report if r["captionOverLayers"] > COVER_WARN]}
     targets[1].write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
-    adlib.log(f"{targets[0]}")
+    media_tools.log(f"{targets[0]}")
     return doc
 
 

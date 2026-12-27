@@ -8,11 +8,12 @@ import ad_files
 import adcolor
 import adlib
 import media_cache
+import media_tools
 import plate_filters
 import scene_mask
 import scheduler
 import speed_ramp
-from build_cache import file_stamp, input_key, tool_stamp
+from build_cache import file_stamp, input_key, other_code, tool_stamp
 from layer_plan import layer_plans, normalized_size, wants_tonemap
 
 
@@ -26,15 +27,15 @@ def check_v2_sources(ed: adlib.Edit) -> dict:
             continue
         if not s.path.is_file():
             raise FileNotFoundError(f"sources.{sid}: {s.path} not found")
-        p = probes[sid] = adlib.probe_source(str(s.path))
+        p = probes[sid] = media_tools.probe_source(str(s.path))
         nw, nh = normalized_size(p["width"], p["height"])
-        adlib.log(f"source {sid}: {p['width']}x{p['height']} @ {p['fps']:.2f} fps{' HDR' if p['hdr'] else ''} -> {nw}x{nh} @ {ed.fps}")
+        media_tools.log(f"source {sid}: {p['width']}x{p['height']} @ {p['fps']:.2f} fps{' HDR' if p['hdr'] else ''} -> {nw}x{nh} @ {ed.fps}")
         if p["audioStart"] is not None and abs(p["videoStart"] - p["audioStart"]) > 0.001:
             # both streams are cut at the same file time, so the file's own A/V sync is kept; a
             # gap here usually means a remuxed/concatenated file whose take times were measured
             # elsewhere (the Pixel concat started its video 0.0433 s late)
-            adlib.log(f"! source {sid}: video starts at {p['videoStart']:.4f} s, audio at {p['audioStart']:.4f} s; "
-                      "take times must be read in this file's timeline")
+            media_tools.log(f"! source {sid}: video starts at {p['videoStart']:.4f} s, audio at {p['audioStart']:.4f} s; "
+                            "take times must be read in this file's timeline")
     for k in ed.takes:
         p = probes[k.video_source]           # the plate is cut from the picture source when there is one
         nw, nh = normalized_size(p["width"], p["height"])
@@ -73,12 +74,12 @@ def build_plates(ed: adlib.Edit, work: Path, cache: Path | None, outs: dict[int,
             continue
         cid, cached, legacy = plate_paths(src, key_args, cache)
         if media_cache.has_file(cached):
-            adlib.log(f"take {k.id}: plate from cache")
+            media_tools.log(f"take {k.id}: plate from cache")
             media_cache.note(k.id, "plate", "shared")
             scheduler.note_reused()                    # it may be the heavy one (4K HDR), whatever is left to encode
         elif file_stamp(legacy) is not None:
             media_cache.adopt(legacy, cached)
-            adlib.log(f"take {k.id}: plate from cache (pasta, promovida ao compartilhado)")
+            media_tools.log(f"take {k.id}: plate from cache (pasta, promovida ao compartilhado)")
             media_cache.note(k.id, "plate", "legacy")
             scheduler.note_reused()
         else:
@@ -121,7 +122,7 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
         if k.video_source in probes:
             return probes[k.video_source]["hdr"]
         if k.video_source not in hdr_cache:
-            hdr_cache[k.video_source] = adlib.is_hdr(ad_files.take_picture(k))
+            hdr_cache[k.video_source] = media_tools.is_hdr(ad_files.take_picture(k))
         return hdr_cache[k.video_source]
 
     for i, k in enumerate(ed.takes):
@@ -156,7 +157,7 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
         # (+ the intro lead) frames whatever the source frame rate.
         args = ["-ss", f"{k.video_start - lf_seek:.4f}", "-i", src, "-frames:v", str(k.frames + lf),
                 "-vf", f"{vf},{redact_vf}" if redact_vf and not ramp else vf,
-                "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
+                "-an", *plate_filters.PLATE_X264]
         plans = layer_plans(ed, k, k.frames + lf, lf) if k.layers else []
         front = scene_mask.take_mask(ed, k) if plans else None
         if plans:
@@ -166,9 +167,10 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
             args = ["-ss", f"{k.video_start - lf_seek:.4f}", "-i", src, *[a for p in plans for a in p.inputs],
                     *(front.inputs(ed.fps) if front else []),
                     "-filter_complex", graph, "-map", "[v]", "-frames:v", str(k.frames + lf),
-                    "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p"]
+                    "-an", *plate_filters.PLATE_X264]
         # plates are cached by their exact FFmpeg arguments and source file (hooks reuse the body)
-        key_args = args + ([f"{speed_ramp.RAMP_PLATE_VERSION}:{speed_ramp.RAMP_FPS}", ramp] if ramp else [])
+        key_args = args + ([f"{speed_ramp.RAMP_PLATE_VERSION}:{speed_ramp.RAMP_FPS}", ramp,
+                             *other_code(speed_ramp.code_ramp(), speed_ramp.RAMP_OF_ALWAYS)] if ramp else [])
         if redact_vf and ramp:
             key_args += [f"redact:{redact_vf}"]
         if post_look:
@@ -192,8 +194,8 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
                 files = {scene_mask.TOKEN: str(front.file())} if front else {}
                 for p in plans:
                     files.update(p.resolve(work))
-                adlib.run(["ffmpeg", "-v", "error", "-y", *[files.get(a, a) for a in args], str(dst)])
+                media_tools.run(["ffmpeg", "-v", "error", "-y", *[files.get(a, a) for a in args], str(dst)])
             else:
-                adlib.run(["ffmpeg", "-v", "error", "-y", *args, str(dst)])
+                media_tools.run(["ffmpeg", "-v", "error", "-y", *args, str(dst)])
 
         yield i, k, src, key_args, encode

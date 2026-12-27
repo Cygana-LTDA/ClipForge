@@ -14,7 +14,7 @@ public sealed partial class SequenceReviewRenderer
 {
     internal const string ReframingRecipe = Recipe + "/reframing-v1.1";
     /// <summary>Every script the detector loads. Their hashes are part of the review cache identity.</summary>
-    internal static readonly string[] DetectorFiles = ["detect.py", "face.py", "adlib.py", "capstyle.py"];
+    internal static readonly string[] DetectorFiles = ["detect.py", "face.py", "media_tools.py"];
     private const double CutScore = .30;
     private sealed record Candidate(SequenceTrack Track, SequenceItem Item, SequenceSegment Segment);
     private sealed record Detection(SequenceReframeRegion? Region, double? Confidence, string? Gap);

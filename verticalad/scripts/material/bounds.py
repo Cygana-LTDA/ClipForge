@@ -44,6 +44,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib  # noqa: E402
+import media_tools  # noqa: E402
+import speech  # noqa: E402
 
 SR = 32000              # analysis rate: the fricative band goes up to 8 kHz
 HOP = 0.01              # energy frame step (s)
@@ -253,8 +255,8 @@ def take_words(ed, k, work: Path) -> tuple[list[dict], str | None]:
 def take_audio(k, pad: float, tmp: Path) -> tuple[np.ndarray, int, float]:
     t0 = max(0.0, k.start - pad)
     out = tmp / f"{k.id}.wav"
-    adlib.extract_wav(str(k.source_path), out, t0, (k.end + pad) - t0, sr=SR)
-    a, sr = adlib.read_wav(out)
+    speech.extract_wav(str(k.source_path), out, t0, (k.end + pad) - t0, sr=SR)
+    a, sr = speech.read_wav(out)
     return a, sr, t0
 
 
@@ -270,7 +272,7 @@ def parse_cuts(specs: list[str]) -> list[tuple[str, str, int]]:
 
 
 def find_word(words: list[dict], word: str, nth: int) -> int | None:
-    hits = [i for i, w in enumerate(words) if adlib.norm(w["text"]) == adlib.norm(word)]
+    hits = [i for i, w in enumerate(words) if speech.norm(w["text"]) == speech.norm(word)]
     return hits[nth - 1] if len(hits) >= nth else None
 
 
@@ -313,13 +315,13 @@ def lines_for(r: dict) -> list[str]:
 
 
 def say(line: str) -> None:
-    """adlib.log that survives a console without the character (cp1252 pipe on Windows; the
+    """media_tools.log that survives a console without the character (cp1252 pipe on Windows; the
     Whisper text of a word can be anything)."""
     try:
-        adlib.log(line)
+        media_tools.log(line)
     except UnicodeEncodeError:
         enc = getattr(sys.stdout, "encoding", None) or "ascii"
-        adlib.log(line.encode(enc, "replace").decode(enc))
+        media_tools.log(line.encode(enc, "replace").decode(enc))
 
 
 def main(argv: list[str] | None = None) -> int:

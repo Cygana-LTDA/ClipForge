@@ -3,13 +3,14 @@ import os
 
 import adlib
 import render_lock
+import speech
 
 
 def test_words_that_came_from_the_cache_say_so_and_the_ones_whisper_heard_do_not(monkeypatch):
     for model, reused in ((None, True), (object(), False)):
-        monkeypatch.setattr(adlib, "_model", model)
+        monkeypatch.setattr(speech, "_model", model)
         with render_lock.render_turn("palavras", poll=0.05) as turn:
-            adlib.words_came_ready()
+            speech.words_came_ready()
             assert turn.reused is reused
 
 

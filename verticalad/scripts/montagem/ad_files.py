@@ -4,15 +4,17 @@ destination, frame count.
 import os
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
 import media_cache
+import media_tools
+import module_home
+import safe_write
 
-REPO = adlib.MODULE_DIR.parent
+REPO = module_home.MODULE_DIR.parent
 
 # Shared-cache key generation (media_cache); bump to orphan every shared entry of one kind.
 SHARED_KEY = "shared-v1"
@@ -62,15 +64,12 @@ def link_or_copy(src: Path, dst: Path) -> None:
 
 
 def count_frames(path: Path) -> int:
-    r = adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets",
-                   "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(path)])
-    return adlib.probe_count(r.stdout)
+    r = media_tools.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets",
+                         "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(path)])
+    return media_tools.probe_count(r.stdout)
 
 
 def temp_sibling(path: Path) -> Path:
     """Unique temp path in the same folder (same volume, so os.replace is atomic), keeping the
     extension FFmpeg uses to pick the muxer. The file is created empty; ffmpeg -y overwrites it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=f".{path.stem}.", suffix=f".partial{path.suffix}", dir=str(path.parent))
-    os.close(fd)
-    return Path(tmp)
+    return safe_write.new_temp(path.parent, f".{path.stem}.", f".partial{path.suffix}")

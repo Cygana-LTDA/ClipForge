@@ -16,9 +16,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "verticalad/scripts"))
 import adpaths  # noqa: E402,F401
-import adlib  # noqa: E402
 import caption_options  # noqa: E402
 import capstyle  # noqa: E402
+import media_tools  # noqa: E402
+import module_home  # noqa: E402
 import overlay_folder  # noqa: E402
 import preview  # noqa: E402
 
@@ -39,8 +40,8 @@ def _caption(look: dict, start: float) -> dict:
 
 
 def _page(folder: Path, scenes: list[str], looks: list[dict]) -> Path:
-    shutil.copytree(adlib.MODULE_DIR / "template", folder)
-    kit_folder = adlib.BRANDS_DIR / BRAND
+    shutil.copytree(module_home.MODULE_DIR / "template", folder)
+    kit_folder = module_home.BRANDS_DIR / BRAND
     kit = json.loads((kit_folder / "brand.json").read_text(encoding="utf-8"))
     for name in {f for key, f in kit["logos"].items() if key != "onDark"}:
         shutil.copy2(kit_folder / name, folder / name)
@@ -48,9 +49,9 @@ def _page(folder: Path, scenes: list[str], looks: list[dict]) -> Path:
     shutil.copy2(font, folder / font.name)
     (folder / "brand.css").write_text(overlay_folder.brand_css(kit["colors"], font.name), encoding="utf-8")
     end = (len(scenes) + len(looks)) * SECONDS
-    adlib.write_js(folder / "timing.js", "TIMING", {"takes": [], "words": {}, "endCard": end + 60, "total": end + 60})
-    adlib.write_js(folder / "captions.js", "CAPS", [_caption(look, (len(scenes) + i) * SECONDS) for i, look in enumerate(looks)])
-    adlib.write_js(folder / "hook.js", "HOOK", {"id": None, "title": None})
+    module_home.write_js(folder / "timing.js", "TIMING", {"takes": [], "words": {}, "endCard": end + 60, "total": end + 60})
+    module_home.write_js(folder / "captions.js", "CAPS", [_caption(look, (len(scenes) + i) * SECONDS) for i, look in enumerate(looks)])
+    module_home.write_js(folder / "hook.js", "HOOK", {"id": None, "title": None})
     (folder / "timeline.js").write_text(f"window.SAMPLE_IDS = {json.dumps(scenes)};\n" + SAMPLES.read_text(encoding="utf-8"), encoding="utf-8")
     return folder / "overlay.html"
 
@@ -77,7 +78,7 @@ def main(argv=None) -> int:
     ap.add_argument("--item", action="append", required=True)
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
-    kit = json.loads((adlib.BRANDS_DIR / BRAND / "brand.json").read_text(encoding="utf-8"))
+    kit = json.loads((module_home.BRANDS_DIR / BRAND / "brand.json").read_text(encoding="utf-8"))
     looks = [k for k in caption_options.load_looks(caption_options.LOOKS, kit["colors"]) if f"caption/{k['id']}" in a.item]
     scenes = [i.removeprefix("element/") for i in a.item if i.startswith("element/")]
     names = [f"element/{s}" for s in scenes] + [f"caption/{k['id']}" for k in looks]
@@ -90,8 +91,8 @@ def main(argv=None) -> int:
             png, out = Path(tmp) / f"ui/o_{frame:04d}.png", a.out / f"{name.replace('/', '-')}.jpg"
             try:
                 kind = name.split("/")[0]
-                adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={PLATE[kind]}:s={preview.W}x{preview.H}", "-i", str(png),
-                           "-filter_complex", f"[0][1]overlay=format=auto,crop={_cut(png, kind)}", "-frames:v", "1", "-update", "1", "-q:v", "3", str(out)])
+                media_tools.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={PLATE[kind]}:s={preview.W}x{preview.H}", "-i", str(png),
+                                 "-filter_complex", f"[0][1]overlay=format=auto,crop={_cut(png, kind)}", "-frames:v", "1", "-update", "1", "-q:v", "3", str(out)])
                 print(json.dumps({"item": name, "file": str(out)}), flush=True)
             except Exception as error:
                 print(json.dumps({"item": name, "why": f"não desenhou: {error}"[:300]}, ensure_ascii=False), flush=True)

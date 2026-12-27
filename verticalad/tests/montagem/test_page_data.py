@@ -16,10 +16,11 @@ import pytest
 
 import ad_timing
 import adlib
+import module_home
 import overlay_folder
 import pagetext
 
-MODULE = adlib.MODULE_DIR
+MODULE = module_home.MODULE_DIR
 TEMPLATE = MODULE / "template"
 FPS = 30
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="node not on PATH")

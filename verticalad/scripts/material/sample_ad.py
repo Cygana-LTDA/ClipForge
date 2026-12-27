@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib  # noqa: E402
 import media_cache  # noqa: E402
+import speech  # noqa: E402
 import take_speech  # noqa: E402
 
 MARK = "sample-ad.json"                    # in --out: this folder was made here and may be made again
@@ -46,8 +47,8 @@ PLAIN = str.maketrans("áàâãéêíóôõúüç", "aaaaeeiooouuc")
 
 def spaced_words(text: str, seconds: float) -> list[dict]:
     """The words of a take text at times proportional to their length, relative to the take."""
-    tokens = [t["text"] for t in adlib.parse_marked_text(text)]
-    weights = [len(adlib.norm(t)) + 1.5 for t in tokens]
+    tokens = [t["text"] for t in speech.parse_marked_text(text)]
+    weights = [len(speech.norm(t)) + 1.5 for t in tokens]
     step = (seconds - 2 * EDGE) / sum(weights)
     if step <= 0:
         raise ValueError(f"take de {seconds:.2f} s é curto demais para {text!r}")
@@ -62,7 +63,7 @@ def say(word: str, seconds: float, pitch: float) -> np.ndarray:
     """One word: a vowel after another, each one a harmonic series under its two formants."""
     n = int(seconds * SR)
     t = np.arange(n) / SR
-    vowels = [c for c in adlib.norm(word).translate(PLAIN) if c in VOWELS] or ["e"]
+    vowels = [c for c in speech.norm(word).translate(PLAIN) if c in VOWELS] or ["e"]
     out = np.zeros(n)
     for i, v in enumerate(vowels):
         a, b = i * n // len(vowels), (i + 1) * n // len(vowels)

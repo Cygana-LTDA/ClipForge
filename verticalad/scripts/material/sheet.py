@@ -11,7 +11,7 @@ drawtext and drawgrid. On Windows, drawtext without fontfile fails with «Fontco
 sheet came out empty, and that FFmpeg no longer takes -vsync (-fps_mode replaced it).
 
 Every sampled frame goes through what the build does to a v2 source before frame.scale/crop
-(layer_plan.NORMALIZE_WIDTH plate, adlib.TONEMAP_HDR when layer_plan.wants_tonemap says so), then gets:
+(layer_plan.NORMALIZE_WIDTH plate, media_tools.TONEMAP_HDR when layer_plan.wants_tonemap says so), then gets:
 - its raw time in seconds at the top left («83.40 s», ready for takes[].start/end), drawn with a
   font of the Skill (a brand kit font, or --font) passed as fontfile, never through fontconfig;
 - with --grid N, lines every N px of the 1080-wide plate and their values on the bottom and
@@ -39,9 +39,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import ad_files  # noqa: E402
 import adcolor  # noqa: E402
-import adlib  # noqa: E402
 import layer_plan  # noqa: E402
-from adlib import ff_value  # noqa: E402
+import media_tools  # noqa: E402
+import module_home  # noqa: E402
 
 TIME_SIZE = 64            # px on the 1080-wide plate (16 px on a 270-wide thumbnail)
 GRID_LABEL_SIZE = 40
@@ -58,7 +58,7 @@ def find_font(brand: str | None = None, font: str | None = None) -> Path:
         if not p.is_file():
             raise SystemExit(f"sheet: --font {font} not found")
         return p.resolve()
-    brands = adlib.BRANDS_DIR
+    brands = module_home.BRANDS_DIR
     if brand:
         bj = brands / brand / "brand.json"
         if not bj.is_file():
@@ -106,11 +106,11 @@ def frame_filters(plate: tuple[int, int], tonemap: bool, offset: float, every: f
                   grid: int | None, width: int, convert: str = "") -> list[str]:
     """The per-frame filter chain: sample, normalize like the build, tonemap, label, grid, shrink."""
     pw, ph = plate
-    ff_font = f"fontfile={ff_value(str(font))}"
+    ff_font = f"fontfile={media_tools.ff_value(str(font))}"
     # the first frame of each `every` window (frame times are not exact multiples: +0.5 ms)
     win = f"floor((t+0.0005)/{every:g})"
     vf = [f"select='isnan(prev_selected_t)+gte({win},floor((prev_selected_t+0.0005)/{every:g})+1)'",
-          f"scale={layer_plan.NORMALIZE_WIDTH}:-2:flags=lanczos", *adlib.to_sdr(tonemap, convert)]
+          f"scale={layer_plan.NORMALIZE_WIDTH}:-2:flags=lanczos", *media_tools.to_sdr(tonemap, convert)]
     if grid:
         vf.append(f"drawgrid=w={grid}:h={grid}:t=2:c=white@0.45")
         step = grid * max(1, round(GRID_LABEL_MIN / grid))
@@ -136,12 +136,12 @@ def make_sheets(src: Path, work: Path, *, every: float = 4.0, rng: str | None = 
         raise SystemExit("sheet: --grid must be 20-1000 px")
     if cols < 1 or rows < 1:
         raise SystemExit("sheet: --cols and --rows must be >= 1")
-    if tonemap not in adlib.TONEMAPS:
-        raise SystemExit(f"sheet: --tonemap must be one of {', '.join(adlib.TONEMAPS)}")
+    if tonemap not in media_tools.TONEMAPS:
+        raise SystemExit(f"sheet: --tonemap must be one of {', '.join(media_tools.TONEMAPS)}")
     if not src.is_file():
         raise SystemExit(f"sheet: {src} not found")
-    probe = adlib.probe_source(str(src))
-    duration = float(adlib.ffprobe_json(str(src)).get("format", {}).get("duration") or 0.0)
+    probe = media_tools.probe_source(str(src))
+    duration = float(media_tools.ffprobe_json(str(src)).get("format", {}).get("duration") or 0.0)
     if duration <= 0:
         raise SystemExit(f"sheet: {src} has no duration")
     a, b = parse_range(rng, duration)
@@ -169,7 +169,7 @@ def make_sheets(src: Path, work: Path, *, every: float = 4.0, rng: str | None = 
     # -fps_mode passthrough: one image per tile frame, no duplicates (this FFmpeg dropped -vsync)
     cmd += ["-i", str(src), "-an", "-sn", "-dn", "-vf", ",".join(vf), "-fps_mode", "passthrough",
             "-q:v", "3", "-start_number", "1", str(out_dir / f"{stem}_%02d.jpg")]
-    adlib.run(cmd)
+    media_tools.run(cmd)
     files = sorted(p for p in out_dir.iterdir() if page.fullmatch(p.name))
     sheets = []
     for i, f in enumerate(files):

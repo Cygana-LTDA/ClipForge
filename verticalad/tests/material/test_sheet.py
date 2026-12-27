@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import adlib
+import media_tools
 import sheet
 
 pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not on PATH")
@@ -30,7 +30,7 @@ def _video(path: Path, src: str = "color=c=black", seconds: float = 10.0, size: 
 
 
 def _rgb(path: Path) -> np.ndarray:
-    info = adlib.probe_source(str(path))
+    info = media_tools.probe_source(str(path))
     w, h = info["width"], info["height"]
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                          capture_output=True, check=True).stdout
@@ -68,7 +68,7 @@ def test_the_label_is_the_raw_time_in_seconds(tmp_path):
         for i, label in enumerate((sheet.time_label(offset), f"text='{text}'")):
             out = tmp_path / f"l{i}.png"
             _ff("-f", "lavfi", "-i", "color=c=black:s=500x120:d=0.1:r=10", "-frames:v", "1", "-vf",
-                f"drawtext=fontfile={sheet.ff_value(str(font))}:{label}:fontsize=64:fontcolor=white:x=10:y=10", str(out))
+                f"drawtext=fontfile={media_tools.ff_value(str(font))}:{label}:fontsize=64:fontcolor=white:x=10:y=10", str(out))
             imgs.append(_rgb(out))
         assert imgs[0].max() > 200, "nothing drawn"
         assert np.array_equal(imgs[0], imgs[1]), f"label for {offset} is not {text!r}"
@@ -93,7 +93,7 @@ def test_label_and_grid_are_drawn_with_a_font_file(tmp_path):
 
 def test_hdr_source_is_tonemapped_like_the_build(tmp_path):
     raw = _video(tmp_path / "hlg.mp4", src="testsrc2", seconds=2, hlg=True)
-    assert adlib.probe_source(str(raw))["hdr"]
+    assert media_tools.probe_source(str(raw))["hdr"]
     on = sheet.make_sheets(raw, tmp_path / "on", every=1, cols=2, rows=1)
     off = sheet.make_sheets(raw, tmp_path / "off", every=1, cols=2, rows=1, tonemap="off")
     assert on["tonemap"] is True and off["tonemap"] is False
@@ -101,7 +101,7 @@ def test_hdr_source_is_tonemapped_like_the_build(tmp_path):
     b = _rgb(tmp_path / "off" / "sheets" / off["sheets"][0]["file"]).astype(int)
     assert np.abs(a - b).mean() > 3                        # the build's tonemap chain ran
     vf = ",".join(sheet.frame_filters((1080, 1920), True, 0.0, 1.0, sheet.find_font(), None, 270))
-    assert adlib.TONEMAP_HDR in vf                          # the same chain, not a copy
+    assert media_tools.TONEMAP_HDR in vf                          # the same chain, not a copy
 
 
 def test_bad_arguments_are_errors(tmp_path):
@@ -110,4 +110,4 @@ def test_bad_arguments_are_errors(tmp_path):
         with pytest.raises(SystemExit):
             sheet.make_sheets(raw, tmp_path / "w", **kw)
     assert sheet.parse_range("1.5:", 10.0) == (1.5, 10.0)
-    assert sheet.ff_value("C:\\a b\\it's,[x].ttf") == "C\\\\:/a b/it\\\\\\'s\\,\\[x\\].ttf"
+    assert media_tools.ff_value("C:\\a b\\it's,[x].ttf") == "C\\\\:/a b/it\\\\\\'s\\,\\[x\\].ttf"

@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 import adlib
+import module_home
 import overlay_folder
 import safearea
 import words_stage
@@ -101,7 +102,7 @@ def test_advice_runs_only_for_caption_overflows(tmp_path):
 
 
 def test_fitsafe_is_a_boolean_opt_in(tmp_path):
-    doc = json.loads((adlib.MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "examples" / "irisac-003" / "edit.json").read_text(encoding="utf-8"))
+    doc = json.loads((module_home.MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "examples" / "irisac-003" / "edit.json").read_text(encoding="utf-8"))
     for value, ok in ((True, True), (False, True), ("yes", False), (None, False), (1, False)):
         doc["captions"] = {**doc.get("captions", {}), "fitSafe": value}
         p = tmp_path / "edit.json"
@@ -123,7 +124,7 @@ def _browser():
 
 real_page = pytest.mark.skipif(
     not shutil.which("node") or _browser() is None
-    or not (adlib.MODULE_DIR / "renderer" / "node_modules" / "puppeteer-core").exists(),
+    or not (module_home.MODULE_DIR / "renderer" / "node_modules" / "puppeteer-core").exists(),
     reason="needs node, Chrome/Edge and the renderer's node_modules")
 
 
@@ -139,9 +140,9 @@ def overlay_workspace(tmp_path, caps, fit=False):
     (tmp_path / "timeline.js").write_text("const CONTENT = {hook: [['Teste']]};\nsetup(CONTENT, t => {});\n", encoding="utf-8")
     work = tmp_path / "work"
     work.mkdir()
-    adlib.write_js(work / "timing.js", "TIMING", {"fps": 30, "frames": 180, "takes": [{"id": "R1", "out": 0.0, "end": 6.0}],
+    module_home.write_js(work / "timing.js", "TIMING", {"fps": 30, "frames": 180, "takes": [{"id": "R1", "out": 0.0, "end": 6.0}],
                                                    "words": {"R1": []}, "glitch": []})
-    adlib.write_js(work / "captions.js", "CAPS", caps)
+    module_home.write_js(work / "captions.js", "CAPS", caps)
     ed = adlib.load_edit(tmp_path / "edit.json")
     return ed, work
 
@@ -190,7 +191,7 @@ def test_the_width_check_opens_no_browser_for_short_or_fitted_captions(tmp_path,
     monkeypatch.setattr(safearea, "capfit_measure", lambda *a, **k: pytest.fail("browser"))
     ed, work = words_workspace(tmp_path, [group(["Uma", "legenda", "curta"], t0=1.0)])
     assert words_stage.cut_caption_lines(ed, work) == []
-    adlib.write_js(work / "captions.js", "CAPS", [group(WIDE, t0=2.0)])
+    module_home.write_js(work / "captions.js", "CAPS", [group(WIDE, t0=2.0)])
     ed.data["captions"] = {"fitSafe": True}
     assert words_stage.cut_caption_lines(ed, work) == []
 

@@ -60,9 +60,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-import adlib  # noqa: E402
 import media_cache  # noqa: E402
+import media_tools  # noqa: E402
 import roteiro  # noqa: E402
+import speech  # noqa: E402
 
 SCHEMA = "clipforge.vertical-ad-ingest"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv"}
@@ -152,7 +153,7 @@ def median_f0(seg: np.ndarray, sr: int) -> float | None:
 def measure_words(words: list[dict], a: np.ndarray, sr: int) -> None:
     for w in words:
         seg = a[int(w["start"] * sr):int(max(w["end"], w["start"] + 0.08) * sr)]
-        w["db"] = round(adlib.db(seg), 1) if len(seg) else -99.0
+        w["db"] = round(speech.db(seg), 1) if len(seg) else -99.0
         f = median_f0(seg, sr) if len(seg) else None
         w["f0"] = round(f) if f else None
 
@@ -225,8 +226,8 @@ def pitch_groups(values: list[float], min_sep: float = PITCH_MIN_SEP, phrases: l
 
 def sheet(video: Path, out: Path, duration: float, frames: int = SHEET_FRAMES) -> None:
     rate = frames / max(duration, 0.1)
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vf",
-               f"fps={rate:.5f},scale=320:-2,tile={frames}x1", "-frames:v", "1", str(out)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vf",
+                     f"fps={rate:.5f},scale=320:-2,tile={frames}x1", "-frames:v", "1", str(out)])
 
 
 def stack(sheets: list[Path], out: Path) -> None:
@@ -235,9 +236,9 @@ def stack(sheets: list[Path], out: Path) -> None:
     ins = [x for p in sheets for x in ("-i", str(p))]
     flt = f"vstack=inputs={len(sheets)}" if len(sheets) > 1 else "null"
     # sheets of different widths (landscape and portrait takes) are padded to the widest
-    adlib.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex",
-               "".join(f"[{i}]pad=1920:ih:0:0:black[p{i}];" for i in range(len(sheets))) +
-               "".join(f"[p{i}]" for i in range(len(sheets))) + (flt if len(sheets) > 1 else "copy"), str(out)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex",
+                     "".join(f"[{i}]pad=1920:ih:0:0:black[p{i}];" for i in range(len(sheets))) +
+                     "".join(f"[p{i}]" for i in range(len(sheets))) + (flt if len(sheets) > 1 else "copy"), str(out)])
 
 
 # ------------------------------------------------------------------ main
@@ -249,8 +250,8 @@ def take_name(path: Path, root: Path) -> str:
 def analyse(videos: list[Path], root: Path, work: Path, args) -> dict:
     takes = []
     for v in videos:
-        info = adlib.probe_source(str(v))
-        meta = adlib.ffprobe_json(str(v))
+        info = media_tools.probe_source(str(v))
+        meta = media_tools.ffprobe_json(str(v))
         dur = float(meta.get("format", {}).get("duration") or 0.0)
         has_audio = info["audioStart"] is not None
         takes.append({"name": take_name(v, root), "file": str(v), "duration": round(dur, 3),
@@ -285,9 +286,9 @@ def transcribe_all(takes: list[dict], work: Path, args) -> dict:
             if not t["audio"]:
                 t.update(speech=False, peakDb=None, words=[])
                 continue
-            a, sr = adlib.read_wav(adlib.extract_wav(t["file"], tmp))
-            env = adlib.envelope(a, sr, 0.1)
-            words = adlib.transcribe(a, args.hotwords, args.language)
+            a, sr = speech.read_wav(speech.extract_wav(t["file"], tmp))
+            env = speech.envelope(a, sr, 0.1)
+            words = speech.transcribe(a, args.hotwords, args.language)
             measure_words(words, a, sr)
             peak = max((w["db"] for w in words), default=-99.0)
             t["peakDb"] = round(float(env.max()) if len(env) else -99.0, 1)
@@ -297,7 +298,7 @@ def transcribe_all(takes: list[dict], work: Path, args) -> dict:
                 words = []
             t["words"] = [{"text": w["text"], "start": round(w["start"], 2), "end": round(w["end"], 2),
                            "p": round(w["p"], 2), "db": w["db"], "f0": w["f0"]} for w in words]
-        adlib.words_came_ready()            # no take with sound: Whisper never opened
+        speech.words_came_ready()            # no take with sound: Whisper never opened
     tmp.unlink(missing_ok=True)
     phrases = [p for t in takes for p in voiced_phrases(t.get("words", []))]
     groups = pitch_groups([w["f0"] for t in takes for w in t.get("words", [])],
