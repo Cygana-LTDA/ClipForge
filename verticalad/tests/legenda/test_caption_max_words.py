@@ -6,8 +6,8 @@ marks and keeps a marked group whole (so approved renders never change), and not
 import json
 
 import adlib
-import build
 import capstyle
+import overlay_folder
 from test_caption_fit import group
 from test_caption_hide import two_take_workspace
 
@@ -39,13 +39,13 @@ def test_report_reads_the_drawn_groups_and_never_changes_them(tmp_path):
                      "captions.maxWords (3); grupos marcados com | não são divididos: quebre com | no text do "
                      "trecho ou aceite"]
     before = (work / "captions.js").read_bytes()
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
     assert capstyle.max_words_report(ed, work)[1] == lines
     assert (work / "captions.js").read_bytes() == before
     # a hidden take draws no caption, so its group is not reported
     (tmp_path / "h").mkdir()
     edh, workh, _ = two_take_workspace(tmp_path / "h", {"hide": True})
-    build.stage_overlay(edh, workh)
+    overlay_folder.stage_overlay(edh, workh)
     assert capstyle.max_words_report(edh, workh) == ({"maxWords": 3, "checked": True, "over": []}, [])
 
 

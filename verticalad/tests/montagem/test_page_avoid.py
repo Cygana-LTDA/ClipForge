@@ -14,7 +14,7 @@ import pytest
 
 import ad_timing
 import adlib
-import build
+import overlay_folder
 import pagetext
 
 MODULE = adlib.MODULE_DIR
@@ -187,7 +187,7 @@ def test_rendered_page_follows_the_scroll_and_review_flags_only_the_raw_seal(tmp
     adlib.write_js(ov / "captions.js", "CAPS", [])
     adlib.write_js(ov / "hook.js", "HOOK", {"id": None, "title": None})
     (ov / "timeline.js").write_text(TIMELINE, encoding="utf-8")
-    build.stage_overlay_data(ed, ov)
+    overlay_folder.stage_overlay_data(ed, ov)
     rects = tmp_path / "rects.json"
     r = subprocess.run(["node", str(MODULE / "renderer" / "frames.js"), str(ov / "overlay.html"), str(tmp_path / "probe"),
                         "--fps", "30", "--frames", str(ed.total_frames), "--probe-only", "--rects", str(rects)],

@@ -32,7 +32,9 @@ import ad_timing
 import adlib
 import build
 import media_cache
+import overlay_folder
 import take_speech
+import words_stage
 from build_cache import file_stamp, write_json
 
 PLAN_FILE = "plan.json"
@@ -112,8 +114,8 @@ class Plan:
             return item, f"words (áudio 16 kHz fora do cache: {', '.join(missing)})"
         try:
             with quiet():
-                build._words_stage(ed, tmp, self.cache, take_wav=lambda k: pcm[k.id],
-                                   take_words=lambda k, a: take_speech.lookup_words(k, hot, lang, self.cache, promote=False)[0])
+                words_stage.write_words(ed, tmp, self.cache, take_wav=lambda k: pcm[k.id],
+                                        take_words=lambda k, a: take_speech.lookup_words(k, hot, lang, self.cache, promote=False)[0])
         except Exception as e:  # the build would stop here too: say so instead of planning past it
             item["error"] = f"a etapa words falharia: {e}"
             return item, "words (a etapa falharia)"
@@ -135,7 +137,7 @@ class Plan:
             shutil.copy2(timing_dir / name, dry / name)
         try:
             with quiet():
-                build.stage_overlay(ed, dry, fit_captions=False)
+                overlay_folder.stage_overlay(ed, dry, fit_captions=False)
         except Exception as e:
             item["error"] = f"a etapa overlay falharia: {e}"
             return item, None, "overlay (a etapa falharia)"

@@ -68,11 +68,8 @@ Reusable helpers for other scripts (music.py remixes audio without re-rendering 
 import argparse
 import bisect
 import contextlib
-import copy
 import dataclasses
-import difflib
 import hashlib
-import io
 import json
 import math
 import os
@@ -95,14 +92,15 @@ import ad_sound
 import ad_timing
 import adcolor
 import adlib
-import capgroups
 import contact_shadow
 import media_cache
+import overlay_folder
 import scene_light
 import scene_mask
 import scene_move
 import scheduler
 import take_speech
+import words_stage
 from build_cache import StageReceipt, content_hash, file_stamp, input_key, tool_stamp, tree_content, workspace_lock, write_json
 from layer_plan import LayerPlan, invented_layers, layer_plans, normalize_filters, normalized_size, take_contact_shadows, wants_tonemap
 from render_lock import BuildTurns, LONG, SHORT, render_turn
@@ -164,335 +162,6 @@ def synthetic_refusal(ed: adlib.Edit, work: Path, stages: list[str], allowed: bo
         return ("as palavras são sintéticas (words.json com synthetic: true): o vídeo não pode ser entregue. Grave a fala e "
                 "rode a etapa words; para um rascunho, passe --allow-synthetic-words")
     return None
-
-
-def stage_words(ed: adlib.Edit, work: Path, cache: Path | None = None, cache_only: bool = False):
-    """Words stage with the reuse summary. cache_only: never load Whisper; fail with WordsNotCached
-    (listing every voice take without cached words) before writing anything."""
-    global _whisper_forbidden
-    if cache_only:
-        if cache is None:
-            raise ValueError("cache_only needs the cache")
-        missing = take_speech.missing_words(ed, cache)
-        if missing:
-            raise take_speech.WordsNotCached(missing)
-    forbidden, take_speech.whisper_forbidden = take_speech.whisper_forbidden, cache_only
-    try:
-        with media_cache.reuse_scope(work, "words", adlib.log):
-            _words_stage(ed, work, cache)
-    finally:
-        take_speech.whisper_forbidden = forbidden
-
-
-def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_wav=None, take_words=None):
-    """`take_wav(k)` / `take_words(k, audio)`: the 16 kHz take audio and its Whisper words (default:
-    extracted and transcribed through the caches); build.py --plan passes cache-only readers."""
-    d = ed.data
-    hot = d.get("hotwords", "")
-    cap = d.get("captions", {})
-    max_words = int(cap.get("maxWords", 3))
-    drop_bg = cap.get("dropBackground") is True
-    all_words = {}
-    synthetic = False
-    for k in ed.takes:
-        if k.audio != "voice":
-            # B-roll (audio "ambient"/"mute"): nobody speaks, so no Whisper and no caption. Anchors
-            # can still use the take start ("R5", "R5+0.4"), never its words.
-            k.words = []
-            all_words[k.id] = []
-            adlib.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  sem fala ({k.audio})")
-            continue
-        wav = take_wav(k) if take_wav else take_speech.extract_take_wav(k, work / f"take_{k.id}16k.wav", adlib.SR, cache)
-        fake = cache is not None and take_speech.synthetic_words(k, hot, d.get("language", "pt"))
-        synthetic = synthetic or fake
-        take_speech.has_sound(k, wav, fake)                # before Whisper: a silent take ends as «no speech recognized»
-        a, sr = adlib.read_wav(wav)
-        ww = take_words(k, a) if take_words else take_speech.cached_transcription(k, a, hot, d.get("language", "pt"), cache)
-        if not ww:
-            raise RuntimeError(f"take {k.id}: o Whisper não ouviu fala entre {k.start:.2f} e {k.end:.2f} s de "
-                               f"{Path(ad_files.take_source(k)).name}. Confira start e end; se ninguém fala no trecho, use "
-                               '"audio": "mute" ou "ambient"')
-        tokens = adlib.parse_marked_text(k.text) if k.text else [{"text": w["text"], "kw": False, "group": None} for w in ww]
-        extra_kw = {adlib.norm(x) for x in next(t for t in d["takes"] if t["id"] == k.id).get("keywords", [])}
-        for t in tokens:
-            t["kw"] = t["kw"] or adlib.norm(t["text"]) in extra_kw
-        al = adlib.align_text(ww, tokens)
-        background = background_tokens(k, al, ww, a, sr) if drop_bg else set()
-        on, off = adlib.speech_edges(a, sr, thr=-38.0)
-        if on is not None and abs(on - al[0]["start"]) < 0.6:
-            al[0]["start"] = on            # Whisper starts the first word early
-        if off is not None and abs(off - al[-1]["end"]) < 1.0:
-            al[-1]["end"] = off            # ... and stretches the last one
-        prev = -1.0
-        for w in al:                       # keep onsets strictly increasing after alignment
-            w["start"] = max(w["start"], prev + 0.02); prev = w["start"]
-            w["end"] = max(w["end"], w["start"] + 0.05)
-            w["start"] += k.out; w["end"] += k.out
-        if al[-1]["end"] > k.out_end + 0.01:
-            adlib.log(f"! take {k.id}: speech runs to {al[-1]['end']:.2f}, past the take end {k.out_end:.2f}")
-        k.words = al
-        all_words[k.id] = al
-        for j in sorted(background):
-            al[j]["background"] = True     # out of the caption groups only: timing.js keeps every word
-        heard = " ".join(w["text"] for w in ww)
-        adlib.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  whisper: {heard}")
-        if k.text and not fake and words_disagree(ww, tokens):
-            adlib.log(f"! take {k.id}: menos da metade das palavras ouvidas está no text («{k.text}»), e os tempos da legenda "
-                      f"saem errados. Confira start, end e text; se estiverem certos, refaça a transcrição guardada:\n  "
-                      + take_speech.redo_command(ed, work, [k.id]))
-
-    # caption groups: '|' breaks in the take text win; otherwise greedy <= maxWords, breaking at
-    # punctuation. Groups never cross a sentence end or a take boundary.
-    problem_until = adlib.resolve(ed, cap["problemUntil"]) if cap.get("problemUntil") else -1
-    join_short = cap.get("joinShort") is True
-    groups = []
-    for k in ed.takes:
-        shown = caption_words(k.words) if drop_bg else k.words
-        place = [i for i, w in enumerate(k.words) if not (drop_bg and w.get("background"))]     # index in the take
-        groups += [{"take": k.id, "words": [shown[i] for i in g], "index": [place[i] for i in g]}
-                   for g in capgroups.group_words(shown, max_words, join_short, d.get("language", "pt"))]
-    caps = []
-    for i, g in enumerate(groups):
-        k = ed.take(g["take"])
-        start = g["words"][0]["start"]
-        nxt = groups[i + 1] if i + 1 < len(groups) else None
-        end = nxt["words"][0]["start"] if nxt and nxt["take"] == g["take"] else k.out_end
-        caps.append({"w": [[w["text"], round(w["start"], 3)] for w in g["words"]],
-                     "k": [j for j, w in enumerate(g["words"]) if w["kw"]],
-                     "c": "g" if start < problem_until else "p", "end": round(min(end, ed.end_card), 3)})
-    timing = {
-        "fps": ed.fps, "frames": ed.total_frames, "intro": ed.intro, "endCard": round(ed.end_card, 4), "total": round(ed.total, 4),
-        "takes": [{"id": k.id, "out": round(k.out, 4), "end": round(k.out_end, 4), "src": [k.start, round(k.end, 4)], "zoom": k.zoom} for k in ed.takes],
-        "words": {kid: [[w["text"], round(w["start"], 3), round(w["end"], 3)] for w in ws] for kid, ws in all_words.items()},
-        "glitch": [[round(adlib.resolve(ed, g["at"]) - g.get("before", 0.0), 3), round(adlib.resolve(ed, g["at"]) + g.get("after", 0.3), 3)] for g in d.get("glitch", [])],
-    }
-    if ed.variant != "ad" or ed.end_card_mode != "card" or ed.hook:
-        # additive keys, only when they differ from the approved ad (timing.js of ads is unchanged)
-        timing.update({"variant": ed.variant, "endCardMode": ed.end_card_mode, "hook": (ed.hook or {}).get("id")})
-    timing.update(ad_timing.layout_keys(ed))
-    ad_timing.add_picture_timing(ed, timing)
-    # `synthetic` is additive and only there when true: every reader looks takes up by id
-    words_doc = {**timing["words"], "synthetic": True} if synthetic else timing["words"]
-    if synthetic:
-        adlib.log("! palavras sintéticas (espaçadas pelo texto, sem fala): só para rascunho, a entrega e a sala em N7 recusam")
-    (work / "words.json").write_text(json.dumps(words_doc, ensure_ascii=False, indent=1), encoding="utf-8")
-    adlib.write_js(work / "timing.js", "TIMING", timing)
-    adlib.write_js(work / "captions.js", "CAPS", caps)
-    hidden = {k.id for k in ed.takes if k.caption_hidden}
-    write_json(work / "captions.json", capgroups.document(ed.fps, ed.total_frames, max_words, join_short, [
-        {"take": g["take"], "start": round(g["words"][0]["start"], 3), "end": c["end"],
-         "words": [{"index": i, "text": w["text"], "start": round(w["start"], 3), "keyword": bool(w["kw"])} for i, w in zip(g["index"], g["words"])],
-         **({"hidden": True} if g["take"] in hidden else {})} for g, c in zip(groups, caps)], synthetic))
-    adlib.log("captions: " + " | ".join(" ".join(w[0] for w in c["w"]) for c in caps))
-
-
-# Widest average glyph of a line, in ems: shorter lines cannot reach the frame's edges, so no browser is opened.
-WIDE_GLYPH, SCENE_CSS_SIZE = 0.75, 120           # scene.css may change the size: count its largest valid one
-
-
-def cut_caption_lines(ed: adlib.Edit, work: Path) -> list[str]:
-    """Warnings of the words stage: caption groups that leave the 1080 px frame, with the break to write.
-
-    Until 12/2026 only the preview measured captions, and a piece went on with a sentence of the take's `text`
-    cut on both sides. Measured like captions.fitSafe, in the overlay page itself, assembled in a scratch folder:
-    <work>/overlay stays as it is. The timeline often does not exist yet, or asks for words that are not there: the
-    page is then measured without the video's scene. Only warns, and never fails the stage."""
-    import capstyle
-    import safearea
-    captions = ed.data.get("captions") or {}
-    if captions.get("fitSafe") is True or not (work / "captions.js").is_file():
-        return []                                  # fitSafe: the overlay stage breaks them
-    sizes = [float((s or {}).get("size", 64)) for s in (captions.get("style"), *(k.caption for k in ed.takes))]
-    size = SCENE_CSS_SIZE if ed.data["overlay"].get("css") else max(sizes)
-    caps = safearea.read_caps(work / "captions.js")
-    if all(len(safearea.caption_text(g)) * size * WIDE_GLYPH < 1080 for g in capstyle.drop_hidden(ed, caps)):
-        return []
-    scratch = work / ".build-cache"
-    scratch.mkdir(exist_ok=True)
-    why = None
-    for scene in (True, False):
-        with tempfile.TemporaryDirectory(prefix="captions-", dir=scratch) as tmp:
-            dry, page = Path(tmp), copy.copy(ed)
-            for name in ("timing.js", "captions.js"):
-                shutil.copy2(work / name, dry / name)
-            if not scene:
-                (dry / "blank.js").write_text("setup({}, () => {});\n", encoding="utf-8")
-                page.data = {**ed.data, "overlay": {"timeline": str(dry / "blank.js")}}
-            try:
-                with contextlib.redirect_stdout(io.StringIO()):
-                    stage_overlay(page, dry, fit_captions=False)
-                shown = safearea.read_caps(dry / "overlay" / "captions.js")
-                return safearea.cut_captions(ed, shown, dry / "overlay" / "overlay.html", dry)
-            except (OSError, RuntimeError, ValueError) as e:
-                why = e
-    return [f"! largura da legenda não medida: {why}"]
-
-
-def words_disagree(heard: list[dict], tokens: list[dict]) -> bool:
-    """Under half of the heard words are in the take text: another interval, or a wrong cache entry."""
-    a, b = [adlib.norm(w["text"]) for w in heard], [adlib.norm(t["text"]) for t in tokens]
-    same = sum(m.size for m in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_matching_blocks())
-    return 2 * same < min(len(a), len(b))
-
-
-def words_and_width(ed: adlib.Edit, work: Path, cache: Path, cache_only: bool) -> None:
-    """The words stage of a build, then the warnings of the captions that leave the frame."""
-    stage_words(ed, work, cache, cache_only)
-    adlib.words_came_ready()
-    for line in cut_caption_lines(ed, work):
-        adlib.log(line)
-
-
-def background_tokens(k: adlib.Take, al: list[dict], ww: list[dict], a, sr: int) -> set[int]:
-    """captions.dropBackground (opt-in, 2026-12-10): indices of the take's caption tokens that are
-    background voice, by the review's measure (bgvoice.py: heard words 25 dB or more under the
-    median word level of the take, on the raw take audio `a`). `al` and `ww` are take-relative."""
-    import bgvoice
-    if len(ww) < bgvoice.BACKGROUND_MIN_WORDS:
-        return set()
-    levels = bgvoice.word_levels(a, sr, ww)
-    med, flags = bgvoice.background_flags(levels)
-    drops = bgvoice.caption_drops(al, ww, flags)
-    for j in drops:
-        adlib.log(f"take {k.id}: «{al[j]['text']}» em {k.out + al[j]['start']:.2f} s é voz de fundo "
-                  f"(captions.dropBackground): fora da legenda")
-    return set(drops)
-
-
-def caption_words(words: list[dict]) -> list[dict]:
-    """The take's words the caption shows (captions.dropBackground): the background ones leave.
-    A removed word that ended a sentence still closes the caption group before it (`close`)."""
-    shown = []
-    for w in words:
-        if not w.get("background"):
-            shown.append(w)
-        elif shown and re.search(r"[.!?]$", w["text"]):
-            shown[-1] = {**shown[-1], "close": True}
-    return shown
-
-
-# ------------------------------------------------------------------ overlay folder
-
-def hex_rgb(h):
-    h = h.lstrip("#"); return ",".join(str(int(h[i:i + 2], 16)) for i in (0, 2, 4))
-
-
-def apply_color_overrides(kit: dict, overrides: dict | None) -> dict:
-    """Kit colours with the edit's per-video `colors` applied (item 8: e.g. a chat-green problem
-    phase for one video). A key the kit does not define is a colour of this video only, for its own
-    timeline, scene.css or a variable the template reads with a fallback. The template reads no other,
-    so the log names it: a typing error would otherwise change nothing, in silence."""
-    own = sorted(set(overrides or {}) - set(kit))
-    if own:
-        adlib.log(f"! edit.json colors: {', '.join(own)} não está no kit e vale só neste vídeo, como var(--{own[0]}); "
-                  f"o kit tem {', '.join(sorted(kit))}")
-    return {**kit, **(overrides or {})}
-
-
-def brand_css(colors: dict, font_name: str) -> str:
-    css = [f"@font-face{{font-family:'BrandFont';src:url('{font_name}') format('truetype');font-weight:100 900}}",
-           ":root{--font:'BrandFont';" + "".join(f"--{k}:{v};--{k}Rgb:{hex_rgb(v)};" for k, v in colors.items()) + "}"]
-    return "\n".join(css) + "\n"
-
-
-SCENE_MARKER = "<!--SCENE-->"
-# Only a marker alone on its line is replaced: the template's header comment mentions the marker
-# too, and injecting markup there would land inside (or break) that comment.
-SCENE_MARKER_LINE = re.compile(r"^[ \t]*<!--SCENE-->[ \t]*$", re.M)
-
-
-def inject_scene(html: str, scene_html: str | None, with_css: bool) -> str:
-    """Per-video scene (item 3): scene.html replaces the template's <!--SCENE--> marker line and
-    scene.css is linked after brand.css/template styles so the video's rules win."""
-    if scene_html is not None:
-        if SCENE_MARKER_LINE.search(html):
-            html = SCENE_MARKER_LINE.sub(lambda _: scene_html, html, count=1)
-        else:
-            adlib.log(f"! template overlay.html has no {SCENE_MARKER} marker; scene.html copied but not injected")
-    if with_css:
-        if "</head>" not in html:
-            raise ValueError("template overlay.html has no </head>: cannot link scene.css")
-        html = html.replace("</head>", '<link rel="stylesheet" href="scene.css">\n</head>', 1)
-    return html
-
-
-SAFE_SCRIPTS = '<script src="safe.js"></script>\n<script src="fitsafe.js"></script>\n'
-TIMELINE_TAG = '<script src="timeline.js"></script>'
-
-
-def inject_fit_safe(html: str) -> str:
-    """scenes.fitSafe: load safe.js (window.SAFE) and fitsafe.js after the scene library, right
-    before the video's timeline.js, which is where the cards are created and rendered."""
-    if TIMELINE_TAG not in html:
-        raise ValueError("template overlay.html has no timeline.js script tag: cannot load fitsafe.js")
-    return html.replace(TIMELINE_TAG, SAFE_SCRIPTS + TIMELINE_TAG, 1)
-
-
-def stage_fit_safe(ed: adlib.Edit, ov: Path) -> bool:
-    """scenes.fitSafe (opt-in, 2026-12-10): the Scenes cards stay in the safe area of the edit's
-    destinations (renderer/fitsafe.js, the zones.free_box rule). Writes safe.js, copies fitsafe.js
-    and loads both in overlay.html; without the field both files are removed (an overlay folder
-    reused after turning it off must hash like a fresh one) and the page is the template's."""
-    import zones
-    files = (ov / "safe.js", ov / "fitsafe.js")
-    if (ed.data.get("scenes") or {}).get("fitSafe") is not True:
-        for f in files:
-            f.unlink(missing_ok=True)
-        return False
-    rects = [list(r) for _, _, r in zones.unsafe_rects(zones.destinations_of(ed))]
-    adlib.write_js(files[0], "SAFE", {"w": zones.W, "h": zones.H, "zones": rects})
-    shutil.copy2(adlib.MODULE_DIR / "renderer" / "fitsafe.js", files[1])
-    page = ov / "overlay.html"
-    page.write_text(inject_fit_safe(page.read_text(encoding="utf-8")), encoding="utf-8")
-    return True
-
-
-LOGO_DEFAULT = "vertical"
-# Appended to brand.css when the template's logo is a variant (edit.json `logo` or brand.json
-# logos.onDark): on 01/12 the all-red logo lost contrast over the template's red glows, and on 07/12
-# the rule became the all-red logo on a dark background with the red glow moved away from it, not
-# another version of the logo. So the brand flash gets a dark halo instead of the red one and the
-# end card's red glow moves down, behind the title and button. !important: the flash halo is an
-# inline style and the template's own #endbg rule comes after brand.css.
-LOGO_VARIANT_CSS = (
-    "/* logo variant (edit.json logo / brand.json logos.onDark): dark halo, red glow away from the logo */\n"
-    "#logoFlash>div{background:radial-gradient(circle,rgba(var(--bgRgb),.85),transparent 62%) !important}\n"
-    "#endbg{background:radial-gradient(800px 800px at 50% 62%,rgba(var(--accentRgb),.34),transparent 70%),"
-    "radial-gradient(1200px 900px at 50% 100%,rgba(var(--accentDeepRgb),.28),transparent 70%),var(--bg) !important}\n")
-
-
-def overlay_logo_key(ed: adlib.Edit, logos: dict) -> str:
-    """Key of brand.json `logos` shown by the template (#logoFlash, #eLogo): the edit's `logo`, else
-    the kit's `onDark` (the variant for the dark backgrounds of the template), else `vertical`. Kits
-    without `onDark` and edits without `logo` keep the logo every approved video used."""
-    files = {k: v for k, v in logos.items() if k != "onDark"}
-    default = logos.get("onDark", LOGO_DEFAULT)
-    if default not in files:
-        raise ValueError(f"brand {ed.data['brand']}: logos.onDark {default!r} is not a logo of the kit ({', '.join(files)})")
-    key = ed.data.get("logo", default)
-    if key not in files:
-        raise ValueError(f"edit.json logo {key!r}: the {ed.data['brand']} kit has the logos {', '.join(files)}")
-    return key
-
-
-def stage_logos(ed: adlib.Edit, brand_dir: Path, logos: dict, ov: Path) -> str:
-    """Brand logos of the overlay page: logo-vertical.svg is the logo the template shows
-    (overlay_logo_key), logo-symbol.svg the icon, and every logo of the kit is also copied to
-    logos/<key>.svg so a scene.html can use another one (<img src="logos/red.svg">) instead of
-    pasting the SVG (Shiva 09/12). Returns the key shown."""
-    key = overlay_logo_key(ed, logos)
-    shutil.copy2(brand_dir / logos[key], ov / "logo-vertical.svg")
-    shutil.copy2(brand_dir / logos["symbol"], ov / "logo-symbol.svg")
-    folder = ov / "logos"
-    shutil.rmtree(folder, ignore_errors=True)       # a previous build of another kit left its own logos
-    folder.mkdir()
-    for k, name in logos.items():
-        if k != "onDark":
-            shutil.copy2(brand_dir / name, folder / f"{k}{Path(name).suffix}")
-    return key
-
-
-DATA_SCRIPT = '<script src="data.js"></script>'
 
 
 # ------------------------------------------------------------------ site sources
@@ -917,103 +586,6 @@ def scene3d_status(ed: adlib.Edit) -> list[dict]:
             out.append({"source": sid, "status": "check", "file": str(s.path),
                         "why": "o render do Cenário 3D confere o cache por take (só refaz o take que mudou)"})
     return out
-
-
-def stage_overlay_data(ed: adlib.Edit, ov: Path) -> None:
-    """overlay.data (2026-12-10): overlay/data.js with window.DATA (the JSON files by name) and
-    window.DATA_TAKES (pagetext.page_takes), loaded right before engine.js. Only edits with the field get the
-    file and the script tag; template/scenes/page.js (Scenes.page, pageAt) reads them."""
-    import pagetext
-    data = pagetext.load_pages(ed)
-    if not data:
-        # an overlay folder reused after removing overlay.data must hash like a fresh one (stage_fit_safe)
-        (ov / "data.js").unlink(missing_ok=True)
-        return
-    for name, doc in data.items():
-        if pagetext.is_page(doc) and name not in ed.sources:
-            adlib.log(f"! overlay.data.{name}: a site scroll named after no source; pageAt only follows a page "
-                      f"named after the source of the take (sources: {', '.join(ed.sources)})")
-    takes = pagetext.page_takes(ed, data)
-    (ov / "data.js").write_text(
-        "window.DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n" +
-        "window.DATA_TAKES = " + json.dumps(takes, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
-    page = ov / "overlay.html"
-    html = page.read_text(encoding="utf-8")
-    if DATA_SCRIPT not in html:
-        anchor = '<script src="engine.js"></script>'
-        if anchor not in html:
-            raise RuntimeError("overlay.html has no engine.js script tag to load data.js before")
-        page.write_text(html.replace(anchor, DATA_SCRIPT + "\n" + anchor, 1), encoding="utf-8")
-    pages = sorted({t["page"] for t in takes.values()})
-    adlib.log(f"overlay data: {', '.join(data)}" + (f" · páginas: {', '.join(pages)} em {', '.join(takes)}" if takes else ""))
-
-
-def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
-    """`fit_captions=False` (build.py --plan) skips captions.fitSafe, which measures in the browser."""
-    d = ed.data
-    ov = work / "overlay"; ov.mkdir(exist_ok=True)
-    # copy the whole template folder (overlay.html, engine.js and any subfolder such as scenes/), so
-    # template additions reach the renderer without touching this stage
-    shutil.copytree(adlib.MODULE_DIR / "template", ov, dirs_exist_ok=True,
-                    ignore=shutil.ignore_patterns("__pycache__"))
-    brand_dir = adlib.BRANDS_DIR / d["brand"]
-    b = json.loads((brand_dir / "brand.json").read_text(encoding="utf-8"))
-    logo = stage_logos(ed, brand_dir, b["logos"], ov)
-    font = brand_dir / b["font"]["file"]
-    shutil.copy2(font, ov / font.name)
-    colors = apply_color_overrides(b["colors"], d.get("colors"))
-    (ov / "brand.css").write_text(brand_css(colors, font.name) + (LOGO_VARIANT_CSS if logo != LOGO_DEFAULT else "")
-                                  + adlib.scene_shape_css(d.get("scenes")), encoding="utf-8")
-    text = ((d.get("scenes") or {}).get("shape") or {}).get("text", 1)
-    if not adlib.SCENE_TEXT_EASY[0] <= text <= adlib.SCENE_TEXT_EASY[1]:
-        adlib.log(f"! scenes.shape.text {text:g}: confira os textos na prévia; a esteira, o fluxograma e o que tem altura fixa não crescem com a letra")
-    for f in ("timing.js", "captions.js"):
-        shutil.copy2(work / f, ov / f)
-    ad_timing.refresh_picture_timing(ed, ov / "timing.js")
-    import capstyle
-    if capstyle.hidden_takes(ed):
-        # takes[].caption.hide: the hidden takes' groups leave overlay/captions.js (the words stage's
-        # file keeps them, with the timing), so engine.js draws no caption there
-        import safearea
-        adlib.write_js(ov / "captions.js", "CAPS", capstyle.drop_hidden(ed, safearea.read_caps(ov / "captions.js")))
-    if capstyle.has_styles(ed):
-        # captions.style / takes[].caption (capstyle.py): each group gets its take's style as `s`.
-        # Only overlay/captions.js changes, so moving a caption needs --stages overlay (no words, no
-        # Whisper queue) and edits without the fields keep the words stage's file byte for byte.
-        # Before captions.fitSafe, so the fit measures the groups where they are drawn.
-        import safearea
-        for note in capstyle.reading_notes(ed):
-            adlib.log(f"! {note}")
-        adlib.write_js(ov / "captions.js", "CAPS", capstyle.apply_to_caps(ed, safearea.read_caps(ov / "captions.js")))
-    # window.HOOK: {id, title} of a hook version (engine.js uses title for the opening headline and
-    # timelines may branch on HOOK.id); {id: null, title: null} for the main version
-    adlib.write_js(ov / "hook.js", "HOOK", {"id": (ed.hook or {}).get("id"), "title": (ed.hook or {}).get("title")})
-    o = d["overlay"]
-    shutil.copy2(ed.rel(o["timeline"]), ov / "timeline.js")
-    scene_html = None
-    for key, name in (("html", "scene.html"), ("css", "scene.css")):
-        if o.get(key):
-            src = ed.rel(o[key])
-            if not src.is_file():
-                raise FileNotFoundError(f"overlay.{key}: {src} not found")
-            shutil.copy2(src, ov / name)
-            if key == "html":
-                scene_html = src.read_text(encoding="utf-8")
-    if scene_html is not None or o.get("css"):
-        page = ov / "overlay.html"
-        page.write_text(inject_scene(page.read_text(encoding="utf-8"), scene_html, bool(o.get("css"))), encoding="utf-8")
-    stage_overlay_data(ed, ov)
-    if stage_fit_safe(ed, ov):
-        adlib.log("scenes.fitSafe: os cards da biblioteca de Scenes ficam na área segura dos destinos")
-    if fit_captions and (d.get("captions") or {}).get("fitSafe") is True:
-        # Opt-in only: without captions.fitSafe the caption groups (and every approved render) stay
-        # exactly as the words stage wrote them; preview/review then only warn and suggest the break.
-        # The fit measures the groups in this very page (renderer/capfit.js) and rewrites only
-        # overlay/captions.js, so the frames receipt sees the change.
-        import safearea
-        for line in safearea.fit_overlay_captions(ed, work):
-            adlib.log(line)
-    adlib.log(f"overlay folder ready: {ov}")
 
 
 FREEZE_LOOP = "loop=loop=-1:size=1:start=0"
@@ -2566,7 +2138,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
                     continue
                 adlib.log(f"--- {st}{label}")
                 turns.begin(f"{st}{label}", render=False)
-                {"words": lambda: words_and_width(ed, work, cache, cache_only), "overlay": lambda: stage_overlay(ed, work),
+                {"words": lambda: words_stage.words_and_width(ed, work, cache, cache_only), "overlay": lambda: overlay_folder.stage_overlay(ed, work),
                  "audio": lambda: ad_sound.audio_with_reuse(ed, work, cache)}[st]()
                 turns.end()
             if RENDER_STAGES.intersection(stages):
@@ -2588,9 +2160,9 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             receipt_before = file_stamp(work / ".build-cache" / f"{st}.json")
             started = time.perf_counter()
             if st == "words":
-                words_and_width(ed, work, cache, cache_only)
+                words_stage.words_and_width(ed, work, cache, cache_only)
             elif st == "overlay":
-                stage_overlay(ed, work)
+                overlay_folder.stage_overlay(ed, work)
             elif st == "base":
                 stage_base(ed, work, cache, **block_mode)
             elif st == "audio":

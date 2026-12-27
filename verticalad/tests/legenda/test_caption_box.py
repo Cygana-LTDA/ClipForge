@@ -8,9 +8,9 @@ import subprocess
 import pytest
 
 import adlib
-import build
 import capcontrast as cc
 import capstyle
+import overlay_folder
 from test_caption_contrast import _img, _two_takes
 from test_caption_fit import group, overlay_workspace, real_page
 from test_caption_style import irisac_doc, load, measured
@@ -69,7 +69,7 @@ def test_the_box_is_drawn_per_word_and_only_in_its_group(tmp_path):
         root = tmp_path / name
         root.mkdir()
         ed, work = overlay_workspace(root, caps)
-        build.stage_overlay(ed, work)
+        overlay_folder.stage_overlay(ed, work)
         if s:
             caps[0]["s"] = s
         adlib.write_js(work / "overlay" / "captions.js", "CAPS", caps)

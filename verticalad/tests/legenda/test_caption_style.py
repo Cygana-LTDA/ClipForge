@@ -10,9 +10,9 @@ import numpy as np
 import pytest
 
 import adlib
-import build
 import capface
 import capstyle
+import overlay_folder
 import safearea
 from test_caption_fit import group, overlay_workspace, real_page
 
@@ -120,7 +120,7 @@ def centre(box):
 def test_without_the_fields_the_overlay_is_unchanged(tmp_path):
     caps = [group(["Sem", "estilo"], t0=1.0, k=[1])]
     ed, work = styled_workspace(tmp_path, caps)
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
     for name in ("captions.js", "timing.js"):
         assert (work / "overlay" / name).read_bytes() == (work / name).read_bytes()
     caps2, (box,) = measured(tmp_path, work)
@@ -132,7 +132,7 @@ def test_without_the_fields_the_overlay_is_unchanged(tmp_path):
 def test_per_take_y_and_size_move_the_probed_caption(tmp_path):
     caps = [group(["Com", "estilo"], t0=1.0, k=[1])]
     ed, work = styled_workspace(tmp_path, caps, caption={"y": 700, "size": 96})
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
     assert (work / "captions.js").read_bytes() != (work / "overlay" / "captions.js").read_bytes()
     caps2, (box,) = measured(tmp_path, work)
     assert caps2[0]["s"] == {"y": 700, "size": 96}
@@ -140,7 +140,7 @@ def test_per_take_y_and_size_move_the_probed_caption(tmp_path):
     plain = tmp_path / "plain"
     plain.mkdir()
     ed0, work0 = styled_workspace(plain, caps)
-    build.stage_overlay(ed0, work0)
+    overlay_folder.stage_overlay(ed0, work0)
     _, (box0,) = measured(plain, work0)
     assert (box[3] - box[1]) > 1.3 * (box0[3] - box0[1])     # 96 px font against the template's 64
 
@@ -152,11 +152,11 @@ def test_take_style_beats_an_important_rule_of_scene_css(tmp_path):
     plain = tmp_path / "plain"
     plain.mkdir()
     ed0, work0 = styled_workspace(plain, caps, css=css)
-    build.stage_overlay(ed0, work0)
+    overlay_folder.stage_overlay(ed0, work0)
     _, (box0,) = measured(plain, work0)
     assert abs(centre(box0) - 900) <= 4                      # the scene's rule applies without the field
     ed, work = styled_workspace(tmp_path, caps, caption={"y": 1300}, css=css)
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
     _, (box,) = measured(tmp_path, work)
     assert abs(centre(box) - 1300) <= 4
 
@@ -326,7 +326,7 @@ def test_frames_after_a_styled_take_sign_like_an_unstyled_render(tmp_path):
         root = tmp_path / name
         root.mkdir()
         ed, work = overlay_workspace(root, caps)
-        build.stage_overlay(ed, work)
+        overlay_folder.stage_overlay(ed, work)
         if s:
             caps[0]["s"] = s
         adlib.write_js(work / "overlay" / "captions.js", "CAPS", caps)

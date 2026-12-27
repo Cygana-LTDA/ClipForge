@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 import adlib
-import build
+import overlay_folder
 import zones
 
 MODULE = adlib.MODULE_DIR
@@ -54,7 +54,7 @@ def _stage(tmp_path, **extra):
     for f in ("timing.js", "captions.js"):
         (work / f).write_text("window.X = {};\n", encoding="utf-8")
     (tmp_path / "timeline.js").write_text("// timeline\n", encoding="utf-8")
-    build.stage_overlay(adlib.load_edit(_edit(tmp_path, **extra)), work)
+    overlay_folder.stage_overlay(adlib.load_edit(_edit(tmp_path, **extra)), work)
     return work / "overlay"
 
 

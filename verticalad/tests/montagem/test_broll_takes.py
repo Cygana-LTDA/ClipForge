@@ -9,9 +9,9 @@ import pytest
 
 import ad_sound
 import adlib
-import build
 import review
 import take_speech
+import words_stage
 
 
 def _doc(takes):
@@ -65,7 +65,7 @@ def test_words_stage_skips_whisper_for_broll(tmp_path, monkeypatch):
     monkeypatch.setattr(adlib, "read_wav", lambda p: (__import__("numpy").full(16000, .001, "float32"), 16000))
     monkeypatch.setattr(take_speech, "cached_transcription", lambda k, a, hot, lang, cache: [
         {"text": "Chamado", "start": 0.1, "end": 0.5}, {"text": "bom", "start": 0.5, "end": 0.9}])
-    build.stage_words(ed, tmp_path)
+    words_stage.stage_words(ed, tmp_path)
     assert seen == ["R1"]
     assert ed.take("B1").words == []
     caps = (tmp_path / "captions.js").read_text(encoding="utf-8")

@@ -15,6 +15,7 @@ import build
 import music
 import sample_ad
 import take_speech
+import words_stage
 
 FIXTURE = adlib.MODULE_DIR / "tests" / "fixtures" / "ad" / "edit.json"
 EXAMPLES = sorted((adlib.MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "examples").glob("*/edit.json"))
@@ -70,7 +71,7 @@ def test_every_input_of_the_examples_is_made_and_the_words_need_no_whisper(tmp_p
         work = out / "work"
         work.mkdir()
         assert take_speech.missing_words(made, work / "cache") == []
-        build.stage_words(made, work, work / "cache", cache_only=True)
+        words_stage.stage_words(made, work, work / "cache", cache_only=True)
         assert json.loads((work / "words.json").read_text(encoding="utf-8"))["synthetic"] is True
         if made.data.get("music"):
             track = ad_sound.music_track(made, made.data["music"])

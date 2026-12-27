@@ -2,7 +2,7 @@
 fonte de verdade única»).
 
 renderer/site.cjs writes <id>.scroll.json next to each scroll video; edit.json overlay.data hands
-it to the page under the id of the source that shows the site; build.stage_overlay_data writes
+it to the page under the id of the source that shows the site; overlay_folder.stage_overlay_data writes
 overlay/data.js (window.DATA, window.DATA_TAKES) and template/scenes/page.js maps page px to output
 px frame by frame (Scenes.page, pageAt). These tests pin the validation, the overlay stage, the JS
 mapping against its Python mirror (scripts/pagetext.py, used by review.py) and the review warning
@@ -16,7 +16,7 @@ import pytest
 
 import ad_timing
 import adlib
-import build
+import overlay_folder
 import pagetext
 
 MODULE = adlib.MODULE_DIR
@@ -104,7 +104,7 @@ def test_overlay_stage_writes_data_js_and_loads_it_before_engine(tmp_path):
     (tmp_path / "x.json").write_text('{"a": 1}', encoding="utf-8")
     ed = _edit(tmp_path, data={"P1": "p1.scroll.json", "extra": "x.json"})
     ov = _ov(tmp_path)
-    build.stage_overlay_data(ed, ov)
+    overlay_folder.stage_overlay_data(ed, ov)
     js = (ov / "data.js").read_text(encoding="utf-8")
     data = json.loads(js.split("window.DATA = ", 1)[1].split(";\n", 1)[0])
     takes = json.loads(js.split("window.DATA_TAKES = ", 1)[1].rstrip().rstrip(";"))
@@ -114,7 +114,7 @@ def test_overlay_stage_writes_data_js_and_loads_it_before_engine(tmp_path):
     assert takes["S1"] == {"page": "P1", "scale": 1.2, "cropX": 108, "cropY": 192, "face": [540.0, 900.0], "zoom": 1.1}
     html = (ov / "overlay.html").read_text(encoding="utf-8")
     assert html.index('<script src="data.js"></script>') < html.index('<script src="engine.js"></script>')
-    build.stage_overlay_data(ed, ov)            # idempotent: the tag is added once
+    overlay_folder.stage_overlay_data(ed, ov)            # idempotent: the tag is added once
     assert (ov / "overlay.html").read_text(encoding="utf-8").count("data.js") == 1
 
 
@@ -122,7 +122,7 @@ def test_overlay_stage_without_data_changes_nothing(tmp_path):
     ed = _edit(tmp_path)
     ov = _ov(tmp_path)
     before = (ov / "overlay.html").read_bytes()
-    build.stage_overlay_data(ed, ov)
+    overlay_folder.stage_overlay_data(ed, ov)
     assert not (ov / "data.js").exists()
     assert (ov / "overlay.html").read_bytes() == before
 
@@ -130,10 +130,10 @@ def test_overlay_stage_without_data_changes_nothing(tmp_path):
 def test_overlay_stage_names_a_missing_or_broken_file(tmp_path):
     ed = _edit(tmp_path, data={"P1": "nada.json"})
     with pytest.raises(FileNotFoundError, match="overlay.data.P1"):
-        build.stage_overlay_data(ed, _ov(tmp_path))
+        overlay_folder.stage_overlay_data(ed, _ov(tmp_path))
     (tmp_path / "nada.json").write_text("{", encoding="utf-8")
     with pytest.raises(ValueError, match="overlay.data.P1: .* not valid JSON"):
-        build.stage_overlay_data(_edit(tmp_path, data={"P1": "nada.json"}), tmp_path / "overlay")
+        overlay_folder.stage_overlay_data(_edit(tmp_path, data={"P1": "nada.json"}), tmp_path / "overlay")
 
 
 def test_template_loads_the_page_module():

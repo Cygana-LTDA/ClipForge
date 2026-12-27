@@ -9,6 +9,7 @@ import pytest
 
 import adlib
 import build
+import overlay_folder
 import preview
 from test_caption_fit import group, overlay_workspace, real_page
 
@@ -27,7 +28,7 @@ def test_the_mode_is_gpu_software_or_absent(case):
 
 def test_only_software_changes_the_command_and_the_receipt(tmp_path, monkeypatch):
     ed, work = overlay_workspace(tmp_path, [group(["Oi"])])
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
     keys, commands = {}, {}
 
     def run(cmd, **kw):
@@ -50,7 +51,7 @@ def test_only_software_changes_the_command_and_the_receipt(tmp_path, monkeypatch
 @real_page
 def test_a_frame_of_the_other_mode_is_never_copied(tmp_path):
     ed, work = overlay_workspace(tmp_path, [group(["Uma", "legenda"], t0=0.0)])
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
 
     def frames(out, mode, *extra):
         sigs = tmp_path / f"{out}.json"

@@ -16,6 +16,7 @@ import adlib
 import build
 import layer_plan
 import media_cache
+import overlay_folder
 import pagetext
 import review
 
@@ -233,7 +234,7 @@ def test_build_records_the_site_once_and_hands_its_page_to_the_overlay(tmp_path,
     # the page reaches the overlay under the source id, with no overlay.data entry
     ov = tmp_path / "ov"
     shutil.copytree(MODULE / "template", ov)
-    build.stage_overlay_data(ed, ov)
+    overlay_folder.stage_overlay_data(ed, ov)
     text = (ov / "data.js").read_text(encoding="utf-8")
     data = json.loads(text.split("window.DATA = ", 1)[1].split(";\nwindow.DATA_TAKES", 1)[0])
     assert list(data) == ["W"] and data["W"]["specHash"] == doc["specHash"]

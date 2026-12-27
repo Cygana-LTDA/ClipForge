@@ -13,6 +13,7 @@ import ad_timing
 import adlib
 import build
 import media_cache
+import overlay_folder
 import take_speech
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="ffmpeg not on PATH")
@@ -200,7 +201,7 @@ def _overlay(tmp_path, ed):
     for f in ("timing.js", "captions.js"):
         (work / f).write_text("window.X = {};\n", encoding="utf-8")
     (tmp_path / "timeline.js").write_text("// timeline\n", encoding="utf-8")
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
     return (work / "overlay" / "hook.js").read_text(encoding="utf-8")
 
 

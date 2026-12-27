@@ -10,10 +10,10 @@ import numpy as np
 import pytest
 
 import adlib
-import build
 import capgroups
 import capstyle
 import take_speech
+import words_stage
 from test_broll_takes import _doc
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "captions" / "captions-v1.json"
@@ -113,7 +113,7 @@ def run_words(tmp_path, monkeypatch, takes, **extra):
     monkeypatch.setattr(adlib, "read_wav", lambda p: (np.full(32000, .001, np.float32), 16000))
     monkeypatch.setattr(take_speech, "cached_transcription", lambda k, a, hot, lang, cache: [
         {"text": w, "start": .1 + i * .2, "end": .25 + i * .2} for i, w in enumerate(heard)])
-    build.stage_words(ed, tmp_path)
+    words_stage.stage_words(ed, tmp_path)
     caps = json.loads((tmp_path / "captions.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))
     return ed, caps, capgroups.read(tmp_path / "captions.json")
 
@@ -140,7 +140,7 @@ def test_join_short_in_the_edit_reaches_the_overlay_without_a_warning(tmp_path, 
 
 
 def test_index_skips_the_background_words_left_out(tmp_path, monkeypatch):
-    monkeypatch.setattr(build, "background_tokens", lambda *a: {1})
+    monkeypatch.setattr(words_stage, "background_tokens", lambda *a: {1})
     _, _, doc = run_words(tmp_path, monkeypatch, [{"id": "R1", "start": 0.0, "end": 2.0}], captions={"dropBackground": True})
     assert [w["index"] for g in doc["groups"] for w in g["words"]] == [0, 2, 3, 4, 5, 6]
 

@@ -12,7 +12,9 @@ import ad_sound
 import adlib
 import build
 import media_cache
+import overlay_folder
 import take_speech
+import words_stage
 from test_shared_cache import TAKES, FakeWhisper, write_edit
 
 pytestmark = [pytest.mark.render, pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")]
@@ -41,7 +43,7 @@ def test_a_silent_take_stops_before_whisper_naming_the_take(silent, monkeypatch)
     whisper = FakeWhisper(monkeypatch)
     work.mkdir()
     with pytest.raises(RuntimeError, match=r"o take R1 não tem som.*raw\.mp4.*\"mute\""):
-        build.stage_words(adlib.load_edit(edit), work, work / "cache")
+        words_stage.stage_words(adlib.load_edit(edit), work, work / "cache")
     assert whisper.calls == 0
 
 
@@ -49,7 +51,7 @@ def test_the_audio_stage_names_the_silent_take_too(silent):
     # words cached before the recording was replaced, or the audio stage run alone
     edit, work = silent
     ed = seed(edit, work)
-    build.stage_words(ed, work, work / "cache", cache_only=True)
+    words_stage.stage_words(ed, work, work / "cache", cache_only=True)
     doc = json.loads((work / "words.json").read_text(encoding="utf-8"))
     del doc["synthetic"]
     (work / "words.json").write_text(json.dumps(doc), encoding="utf-8")
@@ -60,7 +62,7 @@ def test_the_audio_stage_names_the_silent_take_too(silent):
 def test_synthetic_words_build_a_draft_and_mark_words_json(silent, capsys):
     edit, work = silent
     ed = seed(edit, work)
-    build.stage_words(ed, work, work / "cache", cache_only=True)
+    words_stage.stage_words(ed, work, work / "cache", cache_only=True)
     doc = json.loads((work / "words.json").read_text(encoding="utf-8"))
     assert doc["synthetic"] is True and [w[0] for w in doc["R1"]] == ["Oi", "tudo"]
     assert "synthetic" not in json.loads((work / "timing.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))["words"]
@@ -77,7 +79,7 @@ def test_real_words_leave_words_json_as_it_was(tmp_path, monkeypatch):
     FakeWhisper(monkeypatch)
     work = tmp_path / "work"
     work.mkdir()
-    build.stage_words(adlib.load_edit(write_edit(tmp_path)), work, work / "cache")
+    words_stage.stage_words(adlib.load_edit(write_edit(tmp_path)), work, work / "cache")
     assert list(json.loads((work / "words.json").read_text(encoding="utf-8"))) == ["R1", "R2", "R3"]
     assert build.synthetic_refusal(None, work, ["compose"], False) is None
 
@@ -85,7 +87,7 @@ def test_real_words_leave_words_json_as_it_was(tmp_path, monkeypatch):
 def test_the_cli_refuses_the_delivery_before_rendering(silent, monkeypatch):
     edit, work = silent
     seed(edit, work)
-    monkeypatch.setattr(build, "stage_overlay", lambda *a, **k: None)
+    monkeypatch.setattr(overlay_folder, "stage_overlay", lambda *a, **k: None)
     monkeypatch.setattr(build, "stage_base", lambda *a, **k: pytest.fail("rendered over synthetic words"))
     monkeypatch.setattr("sys.argv", ["build.py", str(edit), "--work", str(work), "--no-whisper"])
     with pytest.raises(SystemExit, match="--allow-synthetic-words"):

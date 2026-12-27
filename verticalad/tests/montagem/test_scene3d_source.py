@@ -19,7 +19,9 @@ import ad_sound
 import adlib
 import build
 import media_cache
+import overlay_folder
 import review
+import words_stage
 
 REPO = adlib.MODULE_DIR.parent
 PILOT = REPO / "scene3d" / "pilots" / "pixel-escritorio"
@@ -257,7 +259,7 @@ def test_plan_says_a_room_is_still_to_render(tmp_path):
     assert build.scene3d_status(adlib.load_edit(_edit(tmp_path, takes=plain))) == []
 
 # the file each stage lives in: replacing the function there is what run_build sees
-STAGE_FILES = [(build, "stage_words"), (build, "stage_overlay"), (build, "stage_base"), (build, "stage_frames"), (build, "stage_compose")]
+STAGE_FILES = [(words_stage, "stage_words"), (overlay_folder, "stage_overlay"), (build, "stage_base"), (build, "stage_frames"), (build, "stage_compose")]
 
 
 def test_run_build_renders_the_scene_after_words_and_before_the_first_render_stage(tmp_path, monkeypatch):

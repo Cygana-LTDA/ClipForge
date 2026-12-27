@@ -18,10 +18,12 @@ import ad_files
 import adlib
 import build
 import media_cache
+import overlay_folder
 import preview
 import review
 import scheduler
 import take_speech
+import words_stage
 from build_cache import file_stamp, input_key, tool_stamp
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")
@@ -67,7 +69,7 @@ class FakeWhisper:
 def run_words(edit: Path, work: Path, **kw):
     ed = adlib.load_edit(edit)
     work.mkdir(parents=True, exist_ok=True)
-    build.stage_words(ed, work, work / "cache", **kw)
+    words_stage.stage_words(ed, work, work / "cache", **kw)
     return ed
 
 
@@ -334,7 +336,7 @@ def test_redo_words_replaces_only_the_takes_asked_and_the_log_gives_the_command(
     edit = write_edit(tmp_path, takes=TAKES[:2])
     run = lambda *more: (monkeypatch.setattr("sys.argv", ["build.py", str(edit), "--work", str(tmp_path / "w"), "--stages", "words", *more]),
                          build.main())
-    monkeypatch.setattr(build, "words_and_width", lambda ed, work, cache, only: build.stage_words(ed, work, cache, only))
+    monkeypatch.setattr(words_stage, "words_and_width", lambda ed, work, cache, only: words_stage.stage_words(ed, work, cache, only))
     run()
     log = capsys.readouterr().out
     assert "take R1: menos da metade das palavras ouvidas" in log and "whisper_lock.py" in log and "--redo-words R1" in log
@@ -573,7 +575,7 @@ def test_preview_regenerates_diverging_timing_from_cached_words(tmp_path, monkey
     edit = write_edit(tmp_path)
     work = tmp_path / "w"
     ed = run_words(edit, work)
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
     assert whisper.calls == 3
     whisper.calls = 0
 

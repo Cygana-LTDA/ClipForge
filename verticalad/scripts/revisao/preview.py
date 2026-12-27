@@ -40,7 +40,7 @@ Needs the overlay folder: build.py EDIT --work DIR --stages words,overlay. --hoo
 version (its folder DIR/hooks/<id>).
 When timing.js no longer matches the edit (frame count or takes changed, e.g. after moving a cut)
 or timing.js/overlay are missing, the words and overlay stages are run again here, from cached
-Whisper words only (build.stage_words cache_only, shared cache of media_cache.py), and the preview
+Whisper words only (words_stage.stage_words cache_only, shared cache of media_cache.py), and the preview
 goes on. If a voice take has no cached words, it stops naming those takes and the queued
 whisper_lock.py command: the preview never loads Whisper.
 """
@@ -122,16 +122,17 @@ def ensure_timing(ed: adlib.Edit, edit_arg: str, root: Path, work: Path, hook: s
     why, blocking = timing_divergence(ed, work)
     if why is not None:
         # heavy imports only on this path
-        import build
+        import overlay_folder
         import take_speech
+        import words_stage
         from build_cache import workspace_lock
         cache = root / "cache"                        # per-folder legacy cache, as in build.run_build
         missing = take_speech.missing_words(ed, cache)
         if not missing:
             adlib.log(f"prévia: {why}; regenerando palavras e overlay só do cache, sem Whisper")
             with workspace_lock(root):                # a build of this folder may be writing it
-                build.stage_words(ed, work, cache, cache_only=True)
-                build.stage_overlay(ed, work)
+                words_stage.stage_words(ed, work, cache, cache_only=True)
+                overlay_folder.stage_overlay(ed, work)
         elif blocking:
             raise SystemExit(f"{why}, e {', '.join(missing)} não têm palavras em cache. Rode a etapa words pela fila do Whisper:\n  "
                              + take_speech.whisper_command(edit_arg, str(root), len(missing)) + (f" --hook {hook}" if hook else ""))

@@ -10,9 +10,9 @@ import numpy as np
 import pytest
 
 import adlib
-import build
 import capface
 import capstyle
+import overlay_folder
 import paperedit
 import review
 import safearea
@@ -105,21 +105,21 @@ def test_drop_hidden_keeps_the_groups_of_the_other_takes(tmp_path):
 def test_overlay_drops_the_hidden_groups_and_leaves_the_words_stage_files(tmp_path):
     ed, work, caps = two_take_workspace(tmp_path, {"hide": True})
     before = (work / "captions.js").read_bytes()
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
     assert safearea.read_caps(work / "overlay" / "captions.js") == [caps[1]]
     assert (work / "captions.js").read_bytes() == before
     assert (work / "overlay" / "timing.js").read_bytes() == (work / "timing.js").read_bytes()
     # without the field the overlay keeps the words stage's file byte for byte
     (tmp_path / "p").mkdir()
     ed0, work0, _ = two_take_workspace(tmp_path / "p")
-    build.stage_overlay(ed0, work0)
+    overlay_folder.stage_overlay(ed0, work0)
     assert (work0 / "overlay" / "captions.js").read_bytes() == (work0 / "captions.js").read_bytes()
 
 
 @real_page
 def test_hidden_take_has_no_caption_to_check_in_the_page(tmp_path):
     ed, work, _ = two_take_workspace(tmp_path, {"hide": True})
-    build.stage_overlay(ed, work)
+    overlay_folder.stage_overlay(ed, work)
     warnings = []
     rects = safearea.load_rects(ed, work, work / "review", warnings)
     assert rects is not None, warnings
@@ -130,7 +130,7 @@ def test_hidden_take_has_no_caption_to_check_in_the_page(tmp_path):
     # the same edit without hide: R1's wide group enters TikTok's button column
     (tmp_path / "p").mkdir()
     ed0, work0, _ = two_take_workspace(tmp_path / "p")
-    build.stage_overlay(ed0, work0)
+    overlay_folder.stage_overlay(ed0, work0)
     rects0 = safearea.load_rects(ed0, work0, work0 / "review", [])
     v0, _ = safearea.check(ed0, rects0, ["tiktok"])
     assert [v for v in v0 if v["role"] == "caption"]
