@@ -15,6 +15,7 @@ import commit_checkout as cc  # noqa: E402
 import commit_paths  # noqa: E402
 import deliveries  # noqa: E402
 import run_tests  # noqa: E402
+from testrunner import common  # noqa: E402
 import jobqueue as jq  # noqa: E402
 
 
@@ -190,14 +191,14 @@ def test_the_request_goes_to_the_runner_of_the_commit(monkeypatch, tmp_path):
 
     @contextmanager
     def fake(root, ref, *_):
-        yield tmp_path, git(run_tests.ROOT, "rev-parse", ref), []
+        yield tmp_path, git(common.ROOT, "rev-parse", ref), []
 
     monkeypatch.setattr(cc, "kept_checkout", fake)
     monkeypatch.setattr(run_tests, "run_process", lambda cmd, cwd, env, *a: ran.append((cmd, cwd, env)) or 7)
     assert run_tests.main(["--commit", "HEAD", "core", "--no-reuse", "--", "--filter", "X"]) == 7
     cmd, cwd, env = ran[-1]
     assert cmd[1:] == [str(tmp_path / "scripts" / "run_tests.py"), "core", "--no-reuse", "--", "--filter", "X"] and cwd == tmp_path
-    assert env[run_tests.PYTHON_ENV] == cmd[0]
+    assert env[common.PYTHON_ENV] == cmd[0]
     # --alone: only the paths that were named go over the last commit
     (tmp_path / "scripts").mkdir()
     assert run_tests.main(["--changed", "--alone", "scripts/run_tests.py"]) == 7
@@ -206,7 +207,7 @@ def test_the_request_goes_to_the_runner_of_the_commit(monkeypatch, tmp_path):
     assert run_tests.main(["--alone", "core"]) == 2
     # --changed without paths: what the commit itself changed
     assert run_tests.main(["--commit", "HEAD", "--changed"]) == 7
-    assert ran[-1][0][2:] == ["--changed", "--base", git(run_tests.ROOT, "rev-parse", "HEAD~1")]
+    assert ran[-1][0][2:] == ["--changed", "--base", git(common.ROOT, "rev-parse", "HEAD~1")]
 
 # --- only my hunks of a file that others edit ----------------------------------------------------
 
@@ -236,12 +237,12 @@ def shared(tmp_path, monkeypatch):
                      json.loads((cwd.parent / "entrega.json").read_text(encoding="utf-8"))["files"]))
         return 0
 
-    monkeypatch.setattr(run_tests, "ROOT", repo)
+    monkeypatch.setattr(common, "ROOT", repo)
     monkeypatch.setattr(run_tests.named_files, "__defaults__", (repo,))
-    monkeypatch.setattr(run_tests, "find_python", lambda: sys.executable)
-    monkeypatch.setattr(run_tests, "lock_dir", lambda: tmp_path / "home")
+    monkeypatch.setattr(common, "find_python", lambda: sys.executable)
+    monkeypatch.setattr(common, "lock_dir", lambda: tmp_path / "home")
     monkeypatch.setattr(run_tests, "run_process", child)
-    monkeypatch.setattr(run_tests, "main_checkout", lambda: None)
+    monkeypatch.setattr(common, "main_checkout", lambda: None)
     monkeypatch.chdir(repo)
 
     def alone(*options: str):

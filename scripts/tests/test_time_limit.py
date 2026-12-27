@@ -13,6 +13,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
+from testrunner import common  # noqa: E402
 import changed_tests  # noqa: E402
 import suite_map  # noqa: E402
 import time_limit  # noqa: E402
@@ -89,7 +90,7 @@ def test_the_versioned_files_hold():
     assert {name: problem for name, item in written.items() if (problem := time_limit.problem_of(item))} == {}
     for new, was in renamed.items():
         group, name = time_limit.split_name(was)
-        assert name in time_limit.existing().get(group, {}) and not time_limit.still_there(group, name, run_tests.ROOT), f"{new}: {was}"
+        assert name in time_limit.existing().get(group, {}) and not time_limit.still_there(group, name, common.ROOT), f"{new}: {was}"
 
 
 def test_the_kind_of_a_dotnet_test_comes_from_its_source(tmp_path):
@@ -188,7 +189,7 @@ def sample(tmp_path, monkeypatch):
         if parts:
             monkeypatch.setitem(suite_map.SPLITS, "amostra", suite_map.Split(parts, 100, 5, ceiling_mib=1024))
         run.peaks = run_tests.Peaks()
-        return run_tests.run_suite("amostra", [], sys.executable, 0, run_tests.child_env(sys.executable), None, root=tmp_path,
+        return run_tests.run_suite("amostra", [], sys.executable, 0, common.child_env(sys.executable), None, root=tmp_path,
                                    peaks=run.peaks, touched=list(touched), at_once=parts or 1)
     return run
 
@@ -198,7 +199,7 @@ SLOW = "import time\ndef test_velho(): time.sleep(.3)\ndef test_rapido(): pass\n
 
 def test_a_slow_new_test_fails_the_run(sample, capfd):
     code = SLOW
-    assert sample("pytest", "test_a.py", code, touched=["t/test_a.py"]) == run_tests.TOO_SLOW
+    assert sample("pytest", "test_a.py", code, touched=["t/test_a.py"]) == common.TOO_SLOW
     out = capfd.readouterr().out
     assert "teste novo lento: t/test_a.py::test_lento" in out and out.count("teste novo lento") == 1
     assert 0.3 <= sample.peaks.new_tests_s < 0.6                            # the budget counts the new ones
@@ -207,7 +208,7 @@ def test_a_slow_new_test_fails_the_run(sample, capfd):
 def test_a_slow_test_of_somebody_else_is_a_warning_and_is_not_measured_again(sample, monkeypatch, capfd):
     real = run_tests.run_suite
     monkeypatch.setattr(run_tests, "run_suite", lambda *args, **more: real(*args, **more, mine=lambda test: test.name != "test_lento"))
-    assert sample("pytest", "test_a.py", SLOW + "def test_meu(): time.sleep(.3)\n") == run_tests.TOO_SLOW
+    assert sample("pytest", "test_a.py", SLOW + "def test_meu(): time.sleep(.3)\n") == common.TOO_SLOW
     out = capfd.readouterr().out
     assert "aviso: teste acima do limite" in out and "t/test_a.py::test_lento: 0,3 s, limite de 0,2 s" in out
     assert "1 teste(s) novo(s) acima do limite de tempo; meço de novo, sozinho(s): t/test_a.py::test_meu" in out
@@ -244,7 +245,7 @@ def test_an_exception_lets_it_pass(sample):
 
 
 def test_in_parts_too(sample, capfd):
-    assert sample("pytest", "test_a.py", SLOW, parts=2) == run_tests.TOO_SLOW
+    assert sample("pytest", "test_a.py", SLOW, parts=2) == common.TOO_SLOW
     assert "teste novo lento: t/test_a.py::test_lento" in capfd.readouterr().out
 
 
@@ -257,7 +258,7 @@ def test_a_full_machine_does_not_fail_a_test(sample, tmp_path, capfd):
 def test_what_breaks_at_once_the_second_time_is_an_error_not_a_quick_test(sample, tmp_path, capfd):
     script(tmp_path / "t", "test_b.py", "import pytest\ndef test_a(): assert False\ndef test_c(): pytest.skip()\n")
     slow = [Timed("t/test_b.py", name, {"": 9}, time_limit.PROCESS) for name in ("test_a", "test_c")]
-    step, env = suite_map.Step("pytest", "t"), run_tests.child_env(sys.executable)
+    step, env = suite_map.Step("pytest", "t"), common.child_env(sys.executable)
     assert run_tests.limit_new_tests("amostra", step, [], slow, sys.executable, 0, env, tmp_path, "geral", run_tests.Peaks(), []) == 1
     out = capfd.readouterr().out
     for test, said in (("test_a", "falhou"), ("test_c", "foi pulado")):
@@ -285,7 +286,7 @@ def test_what_several_tests_share_is_not_the_time_of_the_first(sample, tmp_path)
 
 def test_what_a_new_file_prepares_is_its_time(sample):
     here = "import pytest, time\n@pytest.fixture(scope='module')\ndef daqui(): time.sleep(.3)\ndef test_novo(daqui): pass\n"
-    assert sample("pytest", "test_b.py", here) == run_tests.TOO_SLOW
+    assert sample("pytest", "test_b.py", here) == common.TOO_SLOW
 
 
 def test_what_an_old_file_already_prepared_is_not_of_a_new_test(sample):
@@ -297,7 +298,7 @@ def test_what_an_old_file_already_prepared_is_not_of_a_new_test(sample):
 def test_node_too_with_the_names_above_the_test(sample, capfd):
     code = ("import {{ describe, test }} from 'node:test'; const wait = ms => new Promise(r => setTimeout(r, ms));\n"
             "describe('grupo', () => {{ test('{0}', async () => {{ await wait(300); }}); test('rápido', () => {{}}); }});\n")
-    assert sample("node", "x.test.mjs", code.format("lento")) == run_tests.TOO_SLOW
+    assert sample("node", "x.test.mjs", code.format("lento")) == common.TOO_SLOW
     out = capfd.readouterr().out
     assert "teste novo lento: t/x.test.mjs::grupo > lento" in out and out.count("teste novo lento") == 1
 
@@ -315,7 +316,7 @@ def node_alone(tmp_path):
             script(tmp_path / "t", file, "import { describe, test } from 'node:test';\n" + code)
         chosen = [Timed(*time_limit.split_name(name)) for name in names]
         return {test.test: test for test in run_tests.time_alone(suite_map.Step("node", "t/*.mjs"), [], chosen, None, 0,
-                                                                 {**run_tests.child_env(sys.executable), **env}, tmp_path, "geral")}
+                                                                 {**common.child_env(sys.executable), **env}, tmp_path, "geral")}
     return alone
 
 

@@ -15,6 +15,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import deliveries  # noqa: E402
 import run_tests  # noqa: E402
+from testrunner import common  # noqa: E402
 import run_log  # noqa: E402
 import suite_map  # noqa: E402
 from test_run_tests import _private_lock, own_rules  # noqa: E402,F401
@@ -77,9 +78,10 @@ def desk(tmp_path, monkeypatch):
     git(mine, "add", ".")
     git(mine, "commit", "-qm", "x")
     commit = git(mine, "rev-parse", "HEAD")
-    for function in [f for f in vars(run_tests).values() if run_tests.ROOT in (getattr(f, "__defaults__", None) or ())]:
-        monkeypatch.setattr(function, "__defaults__", tuple(mine if d == run_tests.ROOT else d for d in function.__defaults__))
-    monkeypatch.setattr(run_tests, "ROOT", mine)
+    parts = [run_tests, *(part for name, part in sys.modules.items() if name.startswith("testrunner."))]
+    for function in [f for part in parts for f in vars(part).values() if common.ROOT in (getattr(f, "__defaults__", None) or ())]:
+        monkeypatch.setattr(function, "__defaults__", tuple(mine if d == common.ROOT else d for d in function.__defaults__))
+    monkeypatch.setattr(common, "ROOT", mine)
     monkeypatch.setattr(suite_map, "SUITES", {"amostra": (suite_map.Step("npm", "test"),)})
     own_rules(monkeypatch, (r".*\.txt$", {"amostra": None}))
     monkeypatch.setattr(run_tests, "tools_identity", lambda *_: {})
@@ -99,15 +101,15 @@ def desk(tmp_path, monkeypatch):
 
     def other(name: str, **files: str) -> deliveries.Delivery:
         said = about(tmp_path / name, {f"{key}.txt": text for key, text in files.items()})
-        waiting.append(deliveries.Delivery(run_tests.lock_dir() / "entregas", tmp_path / name,
-                                           {**said, "level": f"rapida {run_tests.ram_ceiling(None, False)}"}, {"amostra": []}, poll=0.05))
+        waiting.append(deliveries.Delivery(common.lock_dir() / "entregas", tmp_path / name,
+                                           {**said, "level": f"rapida {common.ram_ceiling(None, False)}"}, {"amostra": []}, poll=0.05))
         return waiting[-1]
 
     def run(**files: str) -> int:
         texts = {f"{key}.txt": text for key, text in files.items()}
         paper = tmp_path / "entrega.json"
         paper.write_text(json.dumps(about(mine, texts)))
-        monkeypatch.setenv(run_tests.DELIVERY_ENV, str(paper))
+        monkeypatch.setenv(common.DELIVERY_ENV, str(paper))
         return run_tests.main(["--changed", *texts])
     yield run, other, mine
     for left in waiting:
@@ -176,4 +178,4 @@ def test_who_waits_leaves_the_queue_with_the_answer(desk, monkeypatch, capfd):
     thread.join()
     out = capfd.readouterr().out
     assert "rodou" not in out and "espero a resposta fora da fila" in out and "Também estavam na cópia: b.txt" in out
-    assert json.loads((run_tests.lock_dir() / run_log.FILE).read_text(encoding="utf-8"))["together"] == ["amostra"]
+    assert json.loads((common.lock_dir() / run_log.FILE).read_text(encoding="utf-8"))["together"] == ["amostra"]

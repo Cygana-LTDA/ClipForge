@@ -16,6 +16,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
+from testrunner import common  # noqa: E402
 import scheduler  # noqa: E402
 import suite_map  # noqa: E402
 import suite_parts  # noqa: E402
@@ -87,10 +88,10 @@ def test_the_split_of_every_suite_points_at_what_exists():
         assert run_tests.splits(suite, []) and not run_tests.splits(suite, ["x"])
         steps = [step for step in suite_map.SUITES[suite] if step.tests]
         if steps[0].kind == "pytest":
-            files = suite_parts.test_files(run_tests.ROOT / steps[0].target, run_tests.ROOT)
+            files = suite_parts.test_files(common.ROOT / steps[0].target, common.ROOT)
             assert {file for group in split.together for file in group} <= set(files), suite
         for name in split.by_method:
-            assert any(f"class {name}" in f.read_text(encoding="utf-8-sig") for f in (run_tests.ROOT / steps[0].target).parent.glob("*.cs")), name
+            assert any(f"class {name}" in f.read_text(encoding="utf-8-sig") for f in (common.ROOT / steps[0].target).parent.glob("*.cs")), name
 
 
 def test_a_trx_says_each_method_once_and_adds_its_cases(tmp_path):
@@ -119,10 +120,10 @@ def suite(tmp_path, monkeypatch):
     monkeypatch.setitem(suite_map.SPLITS, "amostra", suite_map.Split(3, 100, 5, ceiling_mib=1024))
     # What each of the four processes spends besides its test: plugins these files do not use, and up to 0.25 s until the runner
     # looks again and sees that it ended.
-    env = run_tests.child_env(sys.executable) | {"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}
+    env = common.child_env(sys.executable) | {"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}
     sleep = time.sleep
     monkeypatch.setattr(time, "sleep", lambda seconds: sleep(min(seconds, 0.02)))
-    return lambda quick=False, args=(), at_once=3: run_tests.run_suite("amostra", list(args), sys.executable, run_tests.DEFAULT_RAM_MIB, env, None,
+    return lambda quick=False, args=(), at_once=3: run_tests.run_suite("amostra", list(args), sys.executable, common.DEFAULT_RAM_MIB, env, None,
                                                             root=tmp_path, quick=quick, at_once=at_once)
 
 
@@ -134,7 +135,7 @@ def test_the_parts_are_the_suite_or_the_run_fails(suite, tmp_path, monkeypatch, 
     # a file that no part received
     with monkeypatch.context() as m:
         m.setattr(suite_parts, "test_files", lambda *a: ["testes/test_a.py", "testes/test_b.py"])
-        assert suite() == run_tests.PARTS_DIFFER
+        assert suite() == common.PARTS_DIFFER
     assert "não rodaram em nenhuma parte: testes/test_c.py::test_test_c" in capfd.readouterr().out
     # one fails, one ends in the middle saying that all is well: the names, and the log of each
     script(tmp_path / "testes", "test_a.py", "def test_a(): assert 1 == 2")
@@ -161,8 +162,8 @@ def test_the_suite_is_divided_the_same_whatever_fits_at_the_start(suite, monkeyp
 
 
 def test_a_suite_of_a_single_part_has_the_ceiling_of_the_run():
-    assert run_tests.part_ceiling("api", run_tests.DEFAULT_RAM_MIB, 1) == run_tests.DEFAULT_RAM_MIB
-    assert run_tests.part_ceiling("api", run_tests.DEFAULT_RAM_MIB, 2) == suite_map.SPLITS["api"].ceiling_mib
+    assert run_tests.part_ceiling("api", common.DEFAULT_RAM_MIB, 1) == common.DEFAULT_RAM_MIB
+    assert run_tests.part_ceiling("api", common.DEFAULT_RAM_MIB, 2) == suite_map.SPLITS["api"].ceiling_mib
 
 
 @pytest.mark.parametrize("at_once", [1, 3])
@@ -193,7 +194,7 @@ def test_a_focused_run_opens_no_parts(suite, monkeypatch):
 
 def test_the_quick_level_of_a_suite_in_parts(suite, tmp_path, monkeypatch, capfd):
     script(tmp_path / "testes", "test_b.py", "import pytest\n@pytest.mark.render\ndef test_x(): assert False\n@pytest.mark.render\ndef test_y(): assert False")
-    env = run_tests.child_env(sys.executable) | {run_tests.DESELECTED_ENV: str(tmp_path / "fora")}
+    env = common.child_env(sys.executable) | {common.DESELECTED_ENV: str(tmp_path / "fora")}
     assert run_tests.run_suite("amostra", [], sys.executable, 0, env, None, root=tmp_path, quick=True, at_once=3) == 0
     assert (tmp_path / "fora").read_text().split() == ["2"]
     assert "os 4 testes da lista" in capfd.readouterr().out
@@ -248,7 +249,7 @@ def slots(monkeypatch, tmp_path):
     """run(cpu, ram): a suite of six parts of 20 s, or `takes`, and three slots over a machine where both are functions of the time.
     `run.opened` is when each slot opened, `run.killed` the parts stopped before their end."""
     run_tests_row = {"cpuSlots": 1, "gpu": False, "ramMiB": 3000, "vramMiB": 0, "cpuPercent": 30, "stages": {}}
-    monkeypatch.setattr(scheduler, "load_table", lambda: {run_tests.MACHINE_KIND: run_tests_row})
+    monkeypatch.setattr(scheduler, "load_table", lambda: {common.MACHINE_KIND: run_tests_row})
     monkeypatch.setitem(suite_map.SPLITS, "amostra", suite_map.Split(3, 1000, 10))
     clock, alive_now, declared = FakeTime(), [], []
 
@@ -370,8 +371,8 @@ def test_a_program_that_divides_itself_is_decided_by_the_memory_alone(slots):
 
 
 def test_a_part_that_does_not_start_fails_and_the_others_go_on(tmp_path, capfd):
-    ok = run_tests.Part("parte 2 de 2", [sys.executable, "-c", "print('rodei')"], tmp_path / "2.log", run_tests.child_env())
-    lost = run_tests.Part("parte 1 de 2", [str(tmp_path / "nada.exe")], tmp_path / "1.log", run_tests.child_env())
+    ok = run_tests.Part("parte 2 de 2", [sys.executable, "-c", "print('rodei')"], tmp_path / "2.log", common.child_env())
+    lost = run_tests.Part("parte 1 de 2", [str(tmp_path / "nada.exe")], tmp_path / "1.log", common.child_env())
     assert run_tests.run_parts("amostra", [lost, ok], 1, tmp_path, 0, run_tests.Peaks()) == {"parte 1 de 2": 1, "parte 2 de 2": 0}
     out = capfd.readouterr().out
     assert "parte 1 de 2: NÃO COMEÇOU" in out and "rodei" in out
@@ -382,11 +383,12 @@ RUNNER = """
     from pathlib import Path
     sys.path.insert(0, sys.argv[1])
     import run_tests
+    from testrunner import common
     if hasattr(signal, "SIGBREAK"):
         signal.signal(signal.SIGBREAK, signal.default_int_handler)
     here = Path(sys.argv[3])
     parts = [run_tests.Part(f"parte {n}", [sys.executable, sys.argv[2], str(here / f"pids{n}"), "120"], here / f"{n}.log",
-                            run_tests.child_env()) for n in (1, 2)]
+                            common.child_env()) for n in (1, 2)]
     try:
         run_tests.run_parts("amostra", parts, 2, here, 0, run_tests.Peaks())
     except KeyboardInterrupt:

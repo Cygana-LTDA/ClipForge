@@ -13,6 +13,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import run_tests  # noqa: E402
+from testrunner import common  # noqa: E402
 import changed_tests  # noqa: E402
 import run_log  # noqa: E402
 import suite_map  # noqa: E402
@@ -25,7 +26,7 @@ from time_limit import Timed  # noqa: E402
 def ask(tmp_path, monkeypatch):
     """ask(code of a test file, *options) -> the line of that run, as read back."""
     own_root(tmp_path)
-    monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
+    monkeypatch.setenv(common.PYTHON_ENV, sys.executable)
     monkeypatch.setattr(run_tests, "tools_identity", lambda *_: {})
     monkeypatch.setattr(run_tests, "tree_state", lambda: ask.state)
     monkeypatch.setattr(run_log, "where", lambda *_: {"folder": "x"})
@@ -34,7 +35,7 @@ def ask(tmp_path, monkeypatch):
         case = script(tmp_path, "test_x.py", code)
         monkeypatch.setattr(suite_map, "SUITES", {"amostra": (suite_map.Step("pytest", str(case)),)})
         ask.code = run_tests.main(["amostra", *options])
-        ask.line = run_log.read(run_tests.lock_dir())[-1]
+        ask.line = run_log.read(common.lock_dir())[-1]
         return (ask.line.get("why") or {}).get("amostra")
     ask.state = run_tests.TreeState("a", "d", "s")
     return ask
@@ -46,14 +47,14 @@ def test_a_test_that_fails_gives_its_name_and_the_first_line_of_the_error(ask, t
     ((name, error),) = [(test["name"], test["error"]) for test in why["tests"]]
     assert name.endswith("test_x.py::test_a") and error.startswith("ValueError: ") and error.endswith(" sumiu")
     assert str(Path.home()) not in json.dumps(ask.line, ensure_ascii=False) and ask.line["cause"] == "teste"
-    output = run_tests.lock_dir() / why["output"]
+    output = common.lock_dir() / why["output"]
     assert "outra linha" in output.read_text(encoding="utf-8") and "outra linha" in capfd.readouterr().out     # both have it all
     assert {"freeMiB", "beside"} <= set(ask.line["machine"]) and ask.line["where"] == {"folder": "x"}
 
 
 def test_a_clean_run_has_no_cause_and_leaves_no_output(ask):
     assert ask("def test_a(): pass\n") is None and "cause" not in ask.line and ask.line["exit"] == 0
-    assert not list((run_tests.lock_dir() / run_log.OUTPUTS).iterdir()) and not list((run_tests.lock_dir() / run_log.OPEN).iterdir())
+    assert not list((common.lock_dir() / run_log.OUTPUTS).iterdir()) and not list((common.lock_dir() / run_log.OPEN).iterdir())
 
 
 def test_the_time_limit_is_a_cause_of_its_own(ask, monkeypatch):
@@ -61,7 +62,7 @@ def test_the_time_limit_is_a_cause_of_its_own(ask, monkeypatch):
     monkeypatch.setattr(time_limit, "slowness", lambda *_: 1.0)
     monkeypatch.setattr(run_tests, "time_alone", lambda step, args, slow, *_: slow)
     why = ask("import time\ndef test_a(): time.sleep(.2)\n")
-    assert (why["cause"], why["code"]) == ("tempo", run_tests.TOO_SLOW) and "o limite é 0.1 s" in why["tests"][0]["error"]
+    assert (why["cause"], why["code"]) == ("tempo", common.TOO_SLOW) and "o limite é 0.1 s" in why["tests"][0]["error"]
 
 
 def test_a_file_that_does_not_load(ask):
@@ -82,7 +83,7 @@ def test_a_test_whose_time_ran_out(ask):
 
 def test_a_filter_that_finds_nothing(ask):
     why = ask("def test_a(): pass\n", "--", "-k", "nada")
-    assert (why["cause"], ask.code) == ("nada-rodou", run_tests.NO_TEST_FOUND)
+    assert (why["cause"], ask.code) == ("nada-rodou", common.NO_TEST_FOUND)
 
 
 def test_what_dies_without_a_word_is_never_guessed(ask):
@@ -98,7 +99,7 @@ def test_an_error_of_the_runner_and_a_cancelled_run(ask, monkeypatch):
     breaks(RuntimeError("quebrou"))
     with pytest.raises(RuntimeError):
         ask("")
-    line = run_log.read(run_tests.lock_dir())[-1]
+    line = run_log.read(common.lock_dir())[-1]
     assert (line["cause"], line["error"]) == ("rodador", "RuntimeError: quebrou")
     breaks(KeyboardInterrupt())
     assert ask("")["cause"] == "cancelado" and (ask.code, ask.line["suites"]) == (130, {"amostra": 130})
@@ -136,7 +137,7 @@ def test_a_failure_that_does_not_come_back_over_the_same_tree_is_told_apart(ask,
     comes_and_goes = f"from pathlib import Path\ndef test_a():\n  p = Path({str(tmp_path / 'ja')!r})\n  if not p.exists(): p.touch(); assert False\ndef test_b(): pass\n"
     assert ask(comes_and_goes)["cause"] == "teste"
     assert ask(comes_and_goes, "--", "-k", "test_a") is None            # only what failed, as the rules say
-    first, second = run_log.read(run_tests.lock_dir())
+    first, second = run_log.read(common.lock_dir())
     assert first["why"]["amostra"]["wentAway"] == second["id"]
 
 
@@ -247,7 +248,7 @@ def test_a_pass_with_the_slow_test_of_somebody_else_is_told_and_never_reused(ask
     assert ask(code) is None and ask.code == 0 and len(ask.line["slowOfOthers"]["amostra"]) == 1
     assert "reprovam o --full" in capfd.readouterr().out
     ask.code = run_tests.main(["--full"])
-    assert ask.code == run_tests.TOO_SLOW
+    assert ask.code == common.TOO_SLOW
 
 
 # --- whose test it is ---------------------------------------------------------------------------

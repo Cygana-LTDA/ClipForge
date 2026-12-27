@@ -26,11 +26,11 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import run_tests  # noqa: E402
+from testrunner import common  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import suite_map  # noqa: E402
 
-ROOT = run_tests.ROOT
+ROOT = common.ROOT
 SCHEDULER = ROOT / "scheduler" / "scheduler.py"
 DEFAULT_OUT = ROOT / "artifacts" / "test-runs" / "fase-g"
 MACHINE_FILE = "maquina.json"       # written only when a suite ran to its end: what marks it as measured
@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     out = options.saida.resolve()
     chosen = options.suites or list(suite_map.SUITES)
     todo = [s for s in chosen if options.refazer or not (out / s / MACHINE_FILE).is_file()]
-    python = run_tests.find_python()
+    python = common.find_python()
     if options.plano:
         for suite in chosen:
             print(subprocess.list2cmdline(command(python, suite, out / suite, options.ram_mib))

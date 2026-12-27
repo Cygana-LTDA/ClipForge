@@ -10,13 +10,14 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import run_tests
+from testrunner import common
 
 
 @pytest.mark.parametrize("ticket, warned", [(None, True), ("some.ticket", False), ("", False)])
 def test_only_a_direct_run_is_warned(ticket, warned):
-    env = {k: v for k, v in os.environ.items() if k != run_tests.HELD_ENV} | {"PYTHONUTF8": "1"}
+    env = {k: v for k, v in os.environ.items() if k != common.HELD_ENV} | {"PYTHONUTF8": "1"}
     if ticket is not None:
-        env[run_tests.HELD_ENV] = ticket
+        env[common.HELD_ENV] = ticket
     done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--collect-only",
                            "library/tests/test_contract.py"], cwd=ROOT, env=env, capture_output=True, encoding="utf-8")
     assert done.returncode == 0, done.stdout + done.stderr
