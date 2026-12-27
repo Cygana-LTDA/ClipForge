@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 BASE = Path(__file__).resolve().parents[1]
 
@@ -22,6 +23,20 @@ def test_pastas_do_caminho_nao_sao_pacotes():
         assert not (BASE / p / "__init__.py").exists(), p
     soltos = [f.stem for p in (".", "motor", "gente", "comandos") for f in (BASE / p).glob("*.py")]
     assert len(soltos) == len(set(soltos)), "dois arquivos com o mesmo nome: só um deles seria importado"
+
+
+def test_nenhum_teste_poe_comandos_na_frente_do_estudio():
+    """Vários arquivos de teste rodam no mesmo processo, em grupos que mudam. Um que só pusesse no caminho o que falta deixaria comandos/ na frente quando outro já pôs a base,
+    e `import acervo` acharia comandos/acervo.py: falha que aparece ou não conforme o grupo."""
+    P, achou = str(BASE), 0
+    for f in (BASE / "tests").glob("test_*.py"):
+        for linha in re.findall(r"^sys\.path\[:0\]=.*$", f.read_text("utf8"), re.M):
+            for ja in ([], [P], ["x", P]):
+                falso = SimpleNamespace(path=list(ja))
+                exec(linha, dict(sys=falso, os=os, P=P))
+                assert falso.path[0] == P or falso.path == ["x", P], (f.name, ja, falso.path)
+            achou += 1
+    assert achou >= 4
 
 
 ANTIGO = """import sys,os; AQUI=os.path.dirname(os.path.abspath(__file__)); sys.path[:0]=[AQUI,{base!r}]

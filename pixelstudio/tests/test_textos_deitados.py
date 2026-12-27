@@ -3,7 +3,7 @@ O vertical, pixel a pixel, é de test_vertical.py. Os planos não têm sala: o q
 import json,os,subprocess,sys
 import numpy as np
 P=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0]=[q for q in (P,os.path.join(P,'comandos')) if q not in sys.path]
+sys.path[:0]=[P,os.path.join(P,'comandos')]      # os dois sempre, nesta ordem: com comandos/ na frente, `import acervo` acha o comando, e não o pacote
 import estudio,atuacao_,novo,formato,efeitos,caixas
 LONGA='Quando a chuva aperta e a rede cai, ninguém lembra do backup, mas todo mundo lembra de ligar pra gente na mesma hora.'
 
