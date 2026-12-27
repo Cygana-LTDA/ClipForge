@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 — 26/12/2026
+
+- **O sinal não barra o primeiro agente pelo passado.** Sem ninguém escrevendo em outra pasta, as esperas e as falhas da última hora só avisam. No primeiro dia de uso, 7 de 84 rodadas já
+  terminadas deram «não abra» com a máquina livre. Fila de agora, pouca memória e arquivo disputado continuam a barrar.
+
 ## 0.2.0 — 26/12/2026
 
 - **Um agente que escreve por vez.** Pedido do usuário: o trabalho em paralelo tem de acelerar, não atrasar. Em 26/12, com cinco ou mais pastas escrevendo, 9 a 34% das rodadas de cada hora

@@ -19,7 +19,7 @@ python scripts/agent_folder.py <plano>-<parte> --base <plano> --files <caminhos>
 python scripts/agent_folder.py --base <plano>                                           # só o sinal, sem criar nada
 ```
 
-- **O sinal** responde «pode abrir mais um» ou «não abra» (código 4), com o motivo e a conta. Diz não com dois agentes já escrevendo, com alguém há mais de um minuto na fila, com esperas longas ou rodadas acima do tempo na última hora, com pouca memória livre, ou se outra pasta já muda um dos `--files`. Os limites vêm do registro de um dia medido e estão explicados no próprio programa.
+- **O sinal** responde «pode abrir mais um» ou «não abra» (código 4), com o motivo e a conta. Diz não com dois agentes já escrevendo, com alguém há mais de um minuto na fila, com esperas longas ou rodadas acima do tempo na última hora, com pouca memória livre, ou se outra pasta já muda um dos `--files`. Sem ninguém escrevendo em outra pasta, o que passou na última hora só avisa. Os limites vêm do registro de um dia medido e estão explicados no próprio programa.
 - **Arquivos disputados:** ele lista o que duas pastas abertas estão mudando, com commit ou sem. O que já foi juntado à integração não conta. Resolva antes da junção: um dos dois agentes larga o arquivo.
 - **A pasta nasce pronta:** `node_modules` do checkout principal e `animation/dist` feita das fontes dela. O `run_tests.py` acha o `.venv` sozinho. Nada é instalado nem baixado. «FALTA» na resposta quer dizer que ela não está pronta.
 - Cada pasta compila o .NET de novo na primeira vez, e tudo ocupa disco: não crie pasta para quem só lê.
