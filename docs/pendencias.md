@@ -289,11 +289,12 @@ aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as 
     - um campo novo que só a montagem lê, num grupo que aceita nomes livres: o teste não percebe.
 
     (`picture.speed`, `overlay` e `brand`; `cases-edit.json`, `VerticalAdEditContract.cs`, `adlib.py`; item 1)
-240. **Programa que monta o anúncio: o que sobrou da divisão.** A conta de posição e tamanho da pessoa já saiu para um arquivo próprio.
+240. **Programa que monta o anúncio: o que sobrou da divisão.** Ele já está em arquivos por assunto (`docs/index.html#anuncio-arquivos`).
     - Mudar um filtro da pessoa recortada refaz também a base de anúncio que não tem pessoa recortada. Só custa tempo.
     - Ao contrário, mudar a compressão do vídeo ou a emenda dos trechos no código não refaz a base guardada, que sairia com o jeito antigo. Quem
-      mudar precisa trocar a chave à mão. (`FILTERS_OF_ALWAYS` não vê o x264 nem o grafo do concat)
-    - A prancha e o recorte da pessoa ainda pedem funções ao arquivo grande. (`build.X` em `sheet.py` e `layer_matte.py`; item 4)
+      mudar precisa trocar a chave à mão. (`FILTERS_OF_ALWAYS` não vê o x264 nem o grafo do concat; `base_stage.py`, `plate_filters.py`)
+    - Mudar o filtro que limpa a voz também não refaz o som guardado. (`ad_sound.py`, `take_speech.py`)
+    - Mexer no som chama 289 testes em vez de 1.595, mas eles ainda montam anúncios completos e levam quase o mesmo tempo. (`AD_BUILD_FILES`)
     - O guia do pedido está no limite de tamanho: antes de acrescentar algo, é preciso tirar ou mudar de arquivo. (`edit-json.md`, 8.000 tokens)
 242. **Pastas da tela: o que sobrou.** Os arquivos já estão em pastas por assunto (`docs/index.html#tela-pastas`).
     - Os testes da tela continuam todos numa pasta só, porque o mapa de testes cita sete deles pelo caminho. (`frontend/tests`, `scripts/suite_map.py`)
