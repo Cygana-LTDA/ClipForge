@@ -253,7 +253,7 @@ def test_queue_short_for_previews_long_per_take(tmp_path, assets, monkeypatch):
 
 
 def _budgets(document: Path, assets, edit: Path | None = None) -> dict:
-    from scene3d.validate.render_input import build_render_input
+    from scene3d.validate.build_input import build_render_input
     out: dict = {}
     build_render_input(document, "N1", output_dir=Path(assets["root"]) / ".budgets", frames=[0], words_path=WORDS,
                        assets_root=assets["root"], library=assets["library"], check_files=False, edit_path=edit,

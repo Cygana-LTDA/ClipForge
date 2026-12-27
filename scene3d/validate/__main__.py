@@ -20,9 +20,10 @@ from pathlib import Path
 
 from scene3d.library.catalog import LibraryError, load_library
 
+from .build_input import build_render_input
 from .document import validate_file
 from .issues import StrictJsonError, ValidationFailed, loads_strict, read_text
-from .render_input import build_render_input, validate_render_input
+from .render_input import validate_render_input
 
 
 def _ints(text: str) -> list[int]:

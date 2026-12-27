@@ -8,7 +8,8 @@
 - props.py, events.py, cast.py    the lists of a room; screen.py, parametric.py and front.py, the
                    fields only some props have
 - assets.py        the reference to a catalog asset and the video memory of a room
-- render_input.py  `clipforge.scene3d-render-input` v1
+- render_input.py  `clipforge.scene3d-render-input` v1; input_media.py, its recorded people and live screens
+- build_input.py   writes that input from a valid document
 - edit.py          the part of the ad's edit.json a scene depends on
 - resolve.py       event frames, take hash and frame cache key
 - registry.py      kits, rigs, presets, actions, profiles and pinned versions

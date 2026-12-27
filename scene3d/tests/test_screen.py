@@ -14,10 +14,11 @@ from scene3d.lint.projection import camera_at
 from scene3d.render import screens
 from scene3d.render.tools import ffmpeg_path
 from scene3d.validate import registry as R
+from scene3d.validate.build_input import build_render_input
 from scene3d.validate.document import validate_file
 from scene3d.validate.edit import load_edit
 from scene3d.validate.fields import Checker
-from scene3d.validate.render_input import build_render_input, validate_render_input
+from scene3d.validate.render_input import validate_render_input
 from scene3d.validate.resolve import ResolveError, take_hash
 from scene3d.validate.screen import check, frame_size
 
