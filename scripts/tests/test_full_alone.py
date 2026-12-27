@@ -10,8 +10,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import full_alone  # noqa: E402
-import run_log  # noqa: E402
 import run_tests  # noqa: E402
+import run_log  # noqa: E402
+import jobqueue as jq  # noqa: E402
 from test_run_tests import _private_lock, sample, wait_for  # noqa: E402,F401
 
 
@@ -66,7 +67,7 @@ def test_a_run_that_waits_for_it_is_in_no_queue_and_the_log_tells_that_wait_apar
             held.set()
             wait_for(lambda: run_log.alive(folder), "a rodada se registrar")
             time.sleep(0.3)
-            seen.extend([len(run_log.alive(folder)), sample.runs(), *(len(run_tests.jq.live_tickets(run_tests.lane_queue(lane))) for lane in run_tests.LANES)])
+            seen.extend([len(run_log.alive(folder)), sample.runs(), *(len(jq.live_tickets(run_tests.lane_queue(lane))) for lane in run_tests.LANES)])
 
     thread = threading.Thread(target=full)
     thread.start()

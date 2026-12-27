@@ -5,6 +5,7 @@ import gc
 import json
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,8 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
+import changed_tests  # noqa: E402
+import suite_map  # noqa: E402
 import time_limit  # noqa: E402
 from test_run_tests import _private_lock, own_root, script  # noqa: E402,F401
 from time_limit import Timed, case_mark  # noqa: E402
@@ -161,7 +164,7 @@ def test_a_dotnet_program_that_fails_without_naming_a_test_blames_the_ones_it_ra
     own_root(tmp_path)
     monkeypatch.setattr(run_tests, "run_process", lambda cmd, cwd, env, *_: code if env[time_limit.TWICE_ENV] == "1" else 9)
     monkeypatch.setattr(time_limit, "read_trx", lambda _, twice: [Timed("N.C", "M", {"": 0.1})])
-    (test,) = run_tests.time_alone(run_tests.Step("dotnet", "a.csproj"), [], [Timed("N.C", "M")], None, 0, {}, tmp_path, "geral")
+    (test,) = run_tests.time_alone(suite_map.Step("dotnet", "a.csproj"), [], [Timed("N.C", "M")], None, 0, {}, tmp_path, "geral")
     assert test.failed == bool(code)
 
 
@@ -181,9 +184,9 @@ def sample(tmp_path, monkeypatch):
             monkeypatch.setattr(run_tests, "time_alone", lambda step, args, slow, *_: slow)
         monkeypatch.setattr(time_limit, "exceptions", lambda: ({item["test"]: item for item in written}, {}))
         script(tmp_path / "t", file, code)
-        monkeypatch.setitem(run_tests.SUITES, "amostra", (run_tests.Step(kind, "t" if kind == "pytest" else f"t/{file}"),))
+        monkeypatch.setitem(suite_map.SUITES, "amostra", (suite_map.Step(kind, "t" if kind == "pytest" else f"t/{file}"),))
         if parts:
-            monkeypatch.setitem(run_tests.SPLITS, "amostra", run_tests.Split(parts, 100, 5, ceiling_mib=1024))
+            monkeypatch.setitem(suite_map.SPLITS, "amostra", suite_map.Split(parts, 100, 5, ceiling_mib=1024))
         run.peaks = run_tests.Peaks()
         return run_tests.run_suite("amostra", [], sys.executable, 0, run_tests.child_env(sys.executable), None, root=tmp_path,
                                    peaks=run.peaks, touched=list(touched), at_once=parts or 1)
@@ -217,7 +220,7 @@ def test_a_slow_test_of_somebody_else_is_a_warning_and_is_not_measured_again(sam
     (True, [], True), (None, [], True),         # in doubt it does
     (True, ["t/test_a.py"], True), (True, ["t/test_b.py"], False)])     # of another agent of the same branch
 def test_who_answers_for_a_slow_test(monkeypatch, changed, asked, answers):
-    monkeypatch.setattr(run_tests.changed_tests, "changed_here", lambda *_: changed)
+    monkeypatch.setattr(changed_tests, "changed_here", lambda *_: changed)
     assert run_tests.answers_for(Timed("t/test_a.py", "test_x"), asked) is answers
 
 
@@ -226,7 +229,7 @@ def test_a_run_stopped_in_the_middle_leaves_no_folder(sample, tmp_path, monkeypa
         assert list(place.iterdir())
         raise KeyboardInterrupt
     (place := tmp_path / "temp").mkdir()
-    monkeypatch.setattr(run_tests.tempfile, "tempdir", str(place))
+    monkeypatch.setattr(tempfile, "tempdir", str(place))
     monkeypatch.setattr(run_tests, "run_process", stopped)
     with pytest.raises(KeyboardInterrupt) as error:
         sample("pytest", "test_a.py", SLOW)
@@ -254,7 +257,7 @@ def test_a_full_machine_does_not_fail_a_test(sample, tmp_path, capfd):
 def test_what_breaks_at_once_the_second_time_is_an_error_not_a_quick_test(sample, tmp_path, capfd):
     script(tmp_path / "t", "test_b.py", "import pytest\ndef test_a(): assert False\ndef test_c(): pytest.skip()\n")
     slow = [Timed("t/test_b.py", name, {"": 9}, time_limit.PROCESS) for name in ("test_a", "test_c")]
-    step, env = run_tests.Step("pytest", "t"), run_tests.child_env(sys.executable)
+    step, env = suite_map.Step("pytest", "t"), run_tests.child_env(sys.executable)
     assert run_tests.limit_new_tests("amostra", step, [], slow, sys.executable, 0, env, tmp_path, "geral", run_tests.Peaks(), []) == 1
     out = capfd.readouterr().out
     for test, said in (("test_a", "falhou"), ("test_c", "foi pulado")):
@@ -311,7 +314,7 @@ def node_alone(tmp_path):
         for file, code in files.items():
             script(tmp_path / "t", file, "import { describe, test } from 'node:test';\n" + code)
         chosen = [Timed(*time_limit.split_name(name)) for name in names]
-        return {test.test: test for test in run_tests.time_alone(run_tests.Step("node", "t/*.mjs"), [], chosen, None, 0,
+        return {test.test: test for test in run_tests.time_alone(suite_map.Step("node", "t/*.mjs"), [], chosen, None, 0,
                                                                  {**run_tests.child_env(sys.executable), **env}, tmp_path, "geral")}
     return alone
 

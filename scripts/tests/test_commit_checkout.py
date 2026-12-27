@@ -15,8 +15,7 @@ import commit_checkout as cc  # noqa: E402
 import commit_paths  # noqa: E402
 import deliveries  # noqa: E402
 import run_tests  # noqa: E402
-
-jq = run_tests.jq
+import jobqueue as jq  # noqa: E402
 
 
 def git(repo: Path, *args: str) -> str:

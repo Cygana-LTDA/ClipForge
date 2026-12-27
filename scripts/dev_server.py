@@ -32,6 +32,7 @@ from pathlib import Path
 
 import commit_checkout as cc
 import run_tests as rt
+import jobqueue as jq
 
 READY_S = 120.0
 
@@ -59,11 +60,11 @@ class Watch:
     """The processes above this one. The first that dies means that whoever asked is gone."""
 
     def __init__(self):
-        parents = rt.jq._parent_pids()
-        self.above = [pid for pid in rt.jq.ancestors(os.getpid(), parents) if pid in parents]
+        parents = jq._parent_pids()
+        self.above = [pid for pid in jq.ancestors(os.getpid(), parents) if pid in parents]
 
     def gone(self) -> bool:
-        alive = rt.jq._parent_pids()
+        alive = jq._parent_pids()
         return bool(alive) and any(pid not in alive for pid in self.above)
 
 
@@ -130,7 +131,7 @@ def api(options: argparse.Namespace, command: list[str], servers: Servers) -> in
     python = rt.find_python()
     main_root = rt.main_checkout()
     started = time.monotonic()
-    with cc.temporary(rt.lock_dir().parent / "dev-server", "api", rt.jq._try_lock, rt.jq._unlock) as outer:
+    with cc.temporary(rt.lock_dir().parent / "dev-server", "api", jq._try_lock, jq._unlock) as outer:
         try:
             copy = outer / "repo"
             copy.mkdir()

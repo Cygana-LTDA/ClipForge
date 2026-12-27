@@ -27,6 +27,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_tests  # noqa: E402
+import jobqueue as jq  # noqa: E402
+import suite_map  # noqa: E402
 
 ROOT = run_tests.ROOT
 SCHEDULER = ROOT / "scheduler" / "scheduler.py"
@@ -100,7 +102,7 @@ def table(out: Path, suites: list[str]) -> str:
 
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Mede todas as suítes em sequência (fase G) e grava a tabela.")
-    ap.add_argument("suites", nargs="*", metavar="SUITE", help=f"só estas (padrão: {', '.join(run_tests.SUITES)})")
+    ap.add_argument("suites", nargs="*", metavar="SUITE", help=f"só estas (padrão: {', '.join(suite_map.SUITES)})")
     ap.add_argument("--saida", type=Path, default=DEFAULT_OUT, help="pasta dos resultados (retoma o que já mediu)")
     ap.add_argument("--refazer", action="store_true", help="mede de novo as suítes pedidas, já medidas ou não")
     ap.add_argument("--plano", action="store_true", help="mostra os comandos e não roda nada")
@@ -109,14 +111,14 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    run_tests.jq.utf8_stdio()
+    jq.utf8_stdio()
     options = parser().parse_args(argv)
-    unknown = [s for s in options.suites if s not in run_tests.SUITES]
+    unknown = [s for s in options.suites if s not in suite_map.SUITES]
     if unknown:
         print(f"suíte desconhecida: {', '.join(unknown)}")
         return 2
     out = options.saida.resolve()
-    chosen = options.suites or list(run_tests.SUITES)
+    chosen = options.suites or list(suite_map.SUITES)
     todo = [s for s in chosen if options.refazer or not (out / s / MACHINE_FILE).is_file()]
     python = run_tests.find_python()
     if options.plano:
@@ -140,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         if code or row is None:
             failed.append(suite)
         out.mkdir(parents=True, exist_ok=True)
-        (out / "medicoes.md").write_text(table(out, list(run_tests.SUITES)), encoding="utf-8")
+        (out / "medicoes.md").write_text(table(out, list(suite_map.SUITES)), encoding="utf-8")
     print(f"[fase G] {'falharam: ' + ', '.join(failed) if failed else 'fim'}; tabela em {out / 'medicoes.md'}")
     return 1 if failed else 0
 

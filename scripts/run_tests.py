@@ -107,9 +107,7 @@ import run_log  # noqa: E402
 import suite_map  # noqa: E402
 import suite_parts  # noqa: E402
 import time_limit  # noqa: E402
-from suite_map import (  # noqa: E402,F401  (other programs and the tests read the map from here too)
-    AD_SUBJECTS, AD_SUBJECTS_SCENE3D, AD_USERS_SCENE3D, CHANGE_RULES, FORMAT_PARITY, GPU_SUITES, NO_SUITE, RENDER_SUITES,
-    SCHEDULER_FILTER, SCHEDULER_TESTS, SCHEDULER_USERS_AD, SPLITS, SUITE_SECONDS, SUITES, Split, Step, plan_changed, render_suites_of)
+from suite_map import Step  # noqa: E402
 
 MACHINE_KIND = "test-suite"         # job-resources.json row
 
@@ -234,7 +232,7 @@ def quick_args(step: Step, args: list[str]) -> list[str]:
 
 def dotnet_render_marks(suite: str, root: Path = ROOT) -> int:
     total = 0
-    for step in SUITES[suite]:
+    for step in suite_map.SUITES[suite]:
         if step.kind == "dotnet":
             folder = (root / step.target).parent
             total += sum(f.read_text(encoding="utf-8-sig", errors="replace").count(RENDER_TRAIT)
@@ -318,13 +316,13 @@ PARTS_DIFFER = 6                    # exit code: every part passed, but together
 
 def splits(suite: str, args: list[str]) -> bool:
     """Only the whole suite runs in parts: a focused run is one process, as it was."""
-    return suite in SPLITS and not args
+    return suite in suite_map.SPLITS and not args
 
 
 def at_once_need(suite: str, parts: int, profile, quick: bool | None = None) -> scheduler.Need:
     """The row of the suite, less the parts that will not run at the same time. With the level (`quick`), the memory is what
     the last runs of the whole suite with this many parts took: one part says nothing of the size of three."""
-    row, split = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite), SPLITS[suite]
+    row, split = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite), suite_map.SPLITS[suite]
     less = split.parts - parts
     need = replace(row, ram_mib=max(0.0, row.ram_mib - less * split.ram_mib),
                    cpu_percent=max(0.0, row.cpu_percent - less * split.cpu_percent))
@@ -364,7 +362,7 @@ class MachineRoom(Room):
     def __init__(self, suite: str, ticket: str = "", quick: bool = False, usage=None, clock=time.monotonic):
         super().__init__(1)
         self.suite, self.ticket, self.quick, self.clock = suite, ticket, quick, clock
-        self.profile, self.most = scheduler.load_profile(), SPLITS[suite].parts
+        self.profile, self.most = scheduler.load_profile(), suite_map.SPLITS[suite].parts
         if usage is None:                           # `sample`: the CPU since the last look, not the highest of three
             usage = (scheduler.usage_reader(self.profile) if os.environ.get(scheduler.USAGE_ENV, "").strip()
                      else scheduler.UsageMonitor(self.profile.gpu_name_hint).sample)
@@ -404,7 +402,7 @@ class MachineRoom(Room):
         if not read:
             return []
         mean = sum(covers * cpu for covers, cpu in read) / sum(covers for covers, _ in read)
-        if mean + more * SPLITS[self.suite].cpu_percent < self.profile.cpu_limit:
+        if mean + more * suite_map.SPLITS[self.suite].cpu_percent < self.profile.cpu_limit:
             return []
         return [f"CPU: {mean:.0f}% em uso na média de {sum(covers for covers, _ in read):.1f} s".replace(".", ",")]
 
@@ -441,7 +439,7 @@ class MachineRoom(Room):
 # --------------------------------------------------------------------------- commands
 
 # Options whose value is the next argument: that value is never read as the focused test path.
-_VALUE_OPTIONS = {"-k", "-m", "-c", "-p", "-o", "--ignore", "--deselect", "--rootdir", "--confcutdir",
+VALUE_OPTIONS = {"-k", "-m", "-c", "-p", "-o", "--ignore", "--deselect", "--rootdir", "--confcutdir",
                   "--filter", "--artifacts-path", "--results-directory", "--logger", "-s", "--settings"}
 
 
@@ -464,7 +462,7 @@ def focus(step: Step, args: list[str], root: Path = ROOT) -> tuple[list[str], bo
             if found is not None:
                 arg = os.path.relpath(found, base).replace("\\", "/") + sep + tail
                 targeted = True
-        value_next = arg in _VALUE_OPTIONS and (step.kind == "dotnet" or arg != "-s")   # -s is a flag there
+        value_next = arg in VALUE_OPTIONS and (step.kind == "dotnet" or arg != "-s")   # -s is a flag there
         out.append(arg)
     return out, targeted
 
@@ -473,13 +471,13 @@ def missing_paths(plan: dict[str, list[str]], root: Path = ROOT) -> list[str]:
     """Focused arguments that name a test file that is not there: said before waiting for the queue."""
     missing = []
     for suite, args in plan.items():
-        steps = [s for s in SUITES[suite] if s.tests and s.kind in ("pytest", "node")]
+        steps = [s for s in suite_map.SUITES[suite] if s.tests and s.kind in ("pytest", "node")]
         value_next = False
         for arg in args if steps else []:
             head = arg.partition("::")[0]
             is_path = (not value_next and not head.startswith("-") and not any(c in head for c in "*?[")
                        and (head.endswith((".py", ".ts", ".mjs", ".js")) or "::" in arg))
-            value_next = arg in _VALUE_OPTIONS and arg != "-s"
+            value_next = arg in VALUE_OPTIONS and arg != "-s"
             if is_path and not any(focus(step, [arg], root)[1] for step in steps):
                 missing.append(arg)
     return missing
@@ -510,7 +508,7 @@ def one_spelling(args: list[str]) -> list[str]:
 def suite_files(suite: str, root: Path = ROOT) -> list[str]:
     """The test files of the pytest and node steps of a suite, from the root of the repository."""
     found: set[str] = set()
-    for step in SUITES[suite]:
+    for step in suite_map.SUITES[suite]:
         base = root / step.cwd
         if step.kind == "node":
             found |= {os.path.relpath(path, root) for path in base.glob(step.target) if "node_modules" not in path.parts}
@@ -550,16 +548,16 @@ def short_names(suite: str, args: list[str], root: Path = ROOT) -> tuple[list[st
     """(args with every name of a test file or folder written whole, what to say about it). node ignores a name it does
     not find when another one is there, and without one the whole suite ran in its place: both ended in «ok»
     (24/12/2026). So a name that is not of one file is an error here, and node only gets files."""
-    steps = [step for step in SUITES[suite] if step.tests and step.kind in ("pytest", "node")]
+    steps = [step for step in suite_map.SUITES[suite] if step.tests and step.kind in ("pytest", "node")]
     if not steps:
-        if args and not args[0].startswith("-") and any(step.kind == "script" for step in SUITES[suite]):
+        if args and not args[0].startswith("-") and any(step.kind == "script" for step in suite_map.SUITES[suite]):
             raise UsageError(f"{suite} não recebe nome solto: {args[0]}. O conjunto vai em --suite")
         return args, []
     out, notes, value_next, files = [], [], False, None
     for arg in args:
         head, sep, tail = arg.partition("::")
         if value_next or head.startswith("-") or not head:
-            value_next = not value_next and arg in _VALUE_OPTIONS and arg != "-s"
+            value_next = not value_next and arg in VALUE_OPTIONS and arg != "-s"
             out.append(arg)
             continue
         files = suite_files(suite, root) if files is None else files
@@ -1282,7 +1280,7 @@ def compiles(suite: str, lane: str, root: Path = ROOT) -> bool:
     neither does what only the other one compiled: each has a copy of every DLL it uses beside its own."""
     if suite not in DOTNET_BUILD_MIB:
         return False
-    own, *others = sorted((Path(SUITES[s][0].target).stem for s in DOTNET_BUILD_MIB), key=lambda name: name != Path(SUITES[suite][0].target).stem)
+    own, *others = sorted((Path(suite_map.SUITES[s][0].target).stem for s in DOTNET_BUILD_MIB), key=lambda name: name != Path(suite_map.SUITES[suite][0].target).stem)
     built = max((p.stat().st_mtime for p in (root / DOTNET_OUTPUT / lane / "bin" / own / "debug").glob("ClipForge.*.dll")), default=0.0)
     for base, folders, files in os.walk(root / "backend"):
         folders[:] = [f for f in folders if f not in ("bin", "obj", *others)]
@@ -1409,10 +1407,10 @@ def focused_cpu_percent(suite: str, args: list[str], renders: bool) -> float | N
 def asked_row(suite: str, args: list[str], profile) -> scheduler.Need:
     """The row of the suite; for a focused run of a suite in parts, what one process takes of it (the golden frames open
     their own), more when it renders (Split.render_mib)."""
-    if not args or suite not in SPLITS:
+    if not args or suite not in suite_map.SPLITS:
         return scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
-    row = at_once_need(suite, min(golden_jobs(args), SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
-    least = SPLITS[suite].render_mib
+    row = at_once_need(suite, min(golden_jobs(args), suite_map.SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
+    least = suite_map.SPLITS[suite].render_mib
     return replace(row, ram_mib=max(row.ram_mib, least)) if least and (renders_for_real({suite: args}) or names_a_render(suite, args)) else row
 
 
@@ -1526,7 +1524,7 @@ def known_tests(suite: str, quick: bool = False) -> dict[str, tuple[float, bool,
         found = {str(test): (float(took[0]), bool(took[1]), time_limit.split_name(test)[0]) for test, took in json.loads(tests_path(suite).read_text(encoding="utf-8")).items()}
     except (OSError, ValueError, AttributeError, TypeError, IndexError):
         found = {}
-    timed, by_method = {group for *_, group in found.values()}, SPLITS[suite].by_method if suite in SPLITS else ()
+    timed, by_method = {group for *_, group in found.values()}, suite_map.SPLITS[suite].by_method if suite in suite_map.SPLITS else ()
     for level in (quick, not quick):
         for unit, seconds in part_seconds(suite, level).items():
             owner = unit.rpartition(".")[0]
@@ -1639,7 +1637,7 @@ def chosen_tests(step: Step, args: list[str], known: dict[str, tuple[float, bool
                 sure = False
         elif not value_of and not arg.startswith("-"):
             places.append(re.sub(r"\[.*", "", ("" if step.cwd == "." else step.cwd + "/") + arg).rstrip("/"))
-        value_of = arg if arg in _VALUE_OPTIONS and arg != "-s" else ""
+        value_of = arg if arg in VALUE_OPTIONS and arg != "-s" else ""
     if places:
         inside = lambda place, test: test == place or test.startswith((place + "::", place + "/"))
         sure = sure and all(any(inside(place, test) for test in known) for place in places)
@@ -1650,7 +1648,7 @@ def chosen_tests(step: Step, args: list[str], known: dict[str, tuple[float, bool
 def seconds_by_test(suite: str, args: list[str], quick: bool, root: Path = ROOT) -> tuple[float, bool]:
     """(what the tests that a focused run chooses take, whether all of them are known)."""
     known, total, sure = known_tests(suite, quick), 0.0, False
-    for step in SUITES.get(suite, ()):
+    for step in suite_map.SUITES.get(suite, ()):
         if not step.tests or step.kind not in START_S or not meant_for(step, args, root):
             continue
         tests, all_known = chosen_tests(step, args, known, root)
@@ -1682,7 +1680,7 @@ def foresee(suite: str, args: list[str], quick: bool, root: Path = ROOT) -> tupl
     tests it chooses, else what is known of the suite."""
     known = known_seconds(suite, args, quick)
     building = DOTNET_BUILD_S if suite in DOTNET_BUILD_MIB and all(compiles(suite, folder) for folder in LANES) else 0
-    whole = SUITE_SECONDS.get(suite, (UNKNOWN_SUITE_S,) * 2)[0 if quick else 1]
+    whole = suite_map.SUITE_SECONDS.get(suite, (UNKNOWN_SUITE_S,) * 2)[0 if quick else 1]
     if known is not None:
         return known, False
     if suite == "animation-golden" and (golden := golden_seconds(args)) is not None:
@@ -1727,7 +1725,7 @@ def lane_of(plan: dict[str, list[str]], seconds: float, root: Path = ROOT) -> tu
     if light_ram_mib(plan, seconds, root) is not None:
         return LIGHT, seconds <= LIGHT_S / 2
     # tests asked by name are a few, even of a file marked `render`: 3 of seconds waited 20 minutes behind whole suites
-    few = all(names_one_test(args) for args in plan.values()) and not RENDER_SUITES & set(plan) and not end_to_end(plan, root)
+    few = all(names_one_test(args) for args in plan.values()) and not suite_map.RENDER_SUITES & set(plan) and not end_to_end(plan, root)
     if seconds <= QUICK_LANE_S and (few or not renders_for_real(plan, root)):
         return QUICK, seconds <= QUICK_FIRST_S
     return GENERAL, seconds <= GENERAL_FIRST_S
@@ -1876,9 +1874,9 @@ def output_folder(suite: str, lane: str, poll: float = 0.5, wait: bool = True):
     """The name of the folder this suite writes in: the lane's, or a second one while a run that left the lane still
     uses it. A build never writes over DLLs that a test process has open. The .NET suites share one, and take first the
     folder, of any lane, where there is nothing to compile. None when all are taken and it is not to `wait`."""
-    group = "dotnet" if any(step.kind == "dotnet" for step in SUITES[suite]) else suite
+    group = "dotnet" if any(step.kind == "dotnet" for step in suite_map.SUITES[suite]) else suite
     # a program of kind `script` writes where it wants: never two of them in one checkout
-    names = (lane,) if any(step.kind == "script" for step in SUITES[suite]) else (lane, f"{lane}-2")
+    names = (lane,) if any(step.kind == "script" for step in suite_map.SUITES[suite]) else (lane, f"{lane}-2")
     if suite in DOTNET_BUILD_MIB:
         ready = {name: not compiles(suite, name) for other in (lane, *LANES) for name in (other, f"{other}-2")}
         names = sorted((name for name in ready if ready[name] or name in names), key=lambda name: not ready[name])
@@ -1961,7 +1959,7 @@ def compile_first(plan: dict[str, list[str]], lane: str, env: dict[str, str], ra
                 continue
             say(f"{name}: compilo antes de entrar na fila")
             before_the_build(folder, root)
-            code = built(name, ["dotnet", "build", SUITES[name][0].target, "-m:2", "-v:q", "--nologo", "--artifacts-path", str(root / DOTNET_OUTPUT / folder)], root)
+            code = built(name, ["dotnet", "build", suite_map.SUITES[name][0].target, "-m:2", "-v:q", "--nologo", "--artifacts-path", str(root / DOTNET_OUTPUT / folder)], root)
             if code:
                 return {name: code}
     return {}
@@ -2174,7 +2172,7 @@ def _file_identity(path: str | Path | None) -> list | None:
         return None
 
 
-def _answer(*cmd: str) -> str:
+def tool_answer(*cmd: str) -> str:
     try:
         done = subprocess.run(cmd, capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as error:
@@ -2189,9 +2187,9 @@ def tools_identity(python: str | None, env: dict[str, str]) -> dict:
     programs = [shutil.which(name) for name in ("node", "npm", "dotnet", "ffmpeg", "ffprobe", "git")]
     shell = Path.home() / ".cache" / "clipforge" / "chrome-headless-shell" / "browser.json"
     return {"runner": RUNNER_SHA, "root": str(ROOT), "machine": [platform.node(), platform.platform(), os.cpu_count()],
-            "python": [_file_identity(python), _answer(python, "-c", packages) if python else None],
-            "node": _answer(shutil.which("node") or "node", "--version"),
-            "dotnet": _answer(shutil.which("dotnet") or "dotnet", "--version"),
+            "python": [_file_identity(python), tool_answer(python, "-c", packages) if python else None],
+            "node": tool_answer(shutil.which("node") or "node", "--version"),
+            "dotnet": tool_answer(shutil.which("dotnet") or "dotnet", "--version"),
             "programs": [_file_identity(p) for p in (*programs, *BROWSERS, os.environ.get("CHROME_PATH"), shell)],
             "env": {k: v for k, v in sorted(env.items())
                     if (k.upper().startswith(ENV_PREFIXES) or k.upper() in ENV_NAMES) and k.upper() not in NEUTRAL_ENV}}
@@ -2224,7 +2222,7 @@ class Reuse:
         self.directory = directory or lock_dir() / "passed"
 
     def path(self, suite: str, args: list[str], state: TreeState) -> Path:
-        key = {"identity": self.identity, "suite": suite, "steps": repr(SUITES[suite]), "args": args,
+        key = {"identity": self.identity, "suite": suite, "steps": repr(suite_map.SUITES[suite]), "args": args,
                "level": "quick" if self.quick else "full", "ramMiB": self.ram_mib, "tree": state.content,
                "dist": None if suite in REBUILDS_DIST else state.dist}
         return self.directory / (hashlib.sha256(json.dumps(key, sort_keys=True).encode("utf-8")).hexdigest() + ".json")
@@ -2232,7 +2230,7 @@ class Reuse:
     @staticmethod
     def allowed(suite: str, args: list[str]) -> bool:
         # RENDER_SUITES depend on the GPU, its driver and what else the machine draws: they always run
-        return suite not in RENDER_SUITES and reusable_args(args)
+        return suite not in suite_map.RENDER_SUITES and reusable_args(args)
 
     def find(self, suite: str, args: list[str], state: TreeState | None) -> dict | None:
         if not self.read or state is None or not self.allowed(suite, args):
@@ -2299,7 +2297,7 @@ def say_together(suite: str, record: dict) -> None:
 
 def takes_heavy_lock(plan: dict[str, list[str]]) -> bool:
     """Whether a test of the plan takes heavy-measure.lock by itself (see heavy_place)."""
-    return any(suite in GPU_SUITES for suite in plan) or os.environ.get("CLIPFORGE_ANIMATION_E2E") == "1"
+    return any(suite in suite_map.GPU_SUITES for suite in plan) or os.environ.get("CLIPFORGE_ANIMATION_E2E") == "1"
 
 
 def missing_for_render() -> str | None:
@@ -2317,7 +2315,7 @@ def missing_for_render() -> str | None:
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         return "o FFmpeg no PATH"
     # the renderer's integration test asks for this adapter by name
-    if "RX 9060" not in _answer(shutil.which("node") or "node", str(render / "tools" / "gpu-adapter.mjs"), "RX 9060").partition('"adapters"')[0]:
+    if "RX 9060" not in tool_answer(shutil.which("node") or "node", str(render / "tools" / "gpu-adapter.mjs"), "RX 9060").partition('"adapters"')[0]:
         return "a RX 9060 XT (o desktop)"
     return None
 
@@ -2331,7 +2329,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
     reports: list[Path] = []
     started = time.monotonic()
     code = 0
-    for index, step in enumerate(SUITES[name]):
+    for index, step in enumerate(suite_map.SUITES[name]):
         if step.kind in ("pytest", "dotnet") and splits(name, args):
             in_parts = run_pytest_parts if step.kind == "pytest" else run_dotnet_parts
             with shared_output(name, step):
@@ -2358,7 +2356,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             step_args = quick_args(step, step_args)
         if step.kind == "script" and step.tests and splits(name, args):
             room = at_once if isinstance(at_once, Room) else Room(at_once)
-            room.begin(SPLITS[name].parts, grows=False)
+            room.begin(suite_map.SPLITS[name].parts, grows=False)
             step_args = ["--jobs", str(room.open)]
         # the seconds of each test, for the limit of the new ones. A reporter the caller asked for stays alone
         timed = step.kind in READ_TIMES and not any(a.startswith("--test-reporter") for a in step_args)
@@ -2401,7 +2399,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         if report is not None and report.exists():
             reports.append(report)
         if timed:
-            keep_test_seconds(name, took, not args and not quick and len([s for s in SUITES[name] if s.tests]) == 1)
+            keep_test_seconds(name, took, not args and not quick and len([s for s in suite_map.SUITES[name] if s.tests]) == 1)
             if not step_code:
                 step_code = limit_new_tests(name, step, step_args, took, python, ram_mib, env, root,
                                             lane, peaks, touched, mine)
@@ -2468,7 +2466,7 @@ def limit_new_tests(name: str, step: Step, args: list[str], timed: list[time_lim
     test of somebody else it only warns, and measures nothing again."""
     peaks.new_tests_s += time_limit.new_seconds(timed, touched) if touched else 0.0
     kind_of = {"dotnet": lambda test: time_limit.dotnet_kind(test, root), "node": lambda test: time_limit.node_kind(test, root)}.get(step.kind)
-    if name in RENDER_SUITES:
+    if name in suite_map.RENDER_SUITES:
         kind_of = lambda test: time_limit.RENDER
     slow = time_limit.too_slow(timed, root, kind_of)
     if others := [s for s in slow if mine and not mine(s.test)]:
@@ -2566,7 +2564,7 @@ def parts_folder(suite: str, lane: str, root: Path) -> Path:
 
 def part_ceiling(suite: str, ram_mib: int, parts: int) -> int:
     """A ceiling of its own for each part, of `parts`, unless the user asked for another one. A single part is the whole suite."""
-    return SPLITS[suite].ceiling_mib if parts > 1 and ram_mib in (DEFAULT_RAM_MIB, E2E_RAM_MIB) else ram_mib
+    return suite_map.SPLITS[suite].ceiling_mib if parts > 1 and ram_mib in (DEFAULT_RAM_MIB, E2E_RAM_MIB) else ram_mib
 
 
 def judge_parts(suite: str, codes: dict[str, int], listed: list[str], records: dict[str, suite_parts.Record], folder: Path,
@@ -2589,7 +2587,7 @@ def judge_parts(suite: str, codes: dict[str, int], listed: list[str], records: d
 
 def run_pytest_parts(name: str, index: int, step: Step, python: str, ram_mib: int, env: dict[str, str], report_dir: Path | None,
                      root: Path, quick: bool, lane: str, peaks: Peaks, at_once: Room | int, reports: list[Path]) -> int:
-    split, folder = SPLITS[name], parts_folder(name, lane, root)
+    split, folder = suite_map.SPLITS[name], parts_folder(name, lane, root)
     units = suite_parts.test_files(root / step.cwd / step.target, root / step.cwd)
     spread = suite_parts.pieces(units, part_seconds(name, quick), split.parts, PIECES_PER_SLOT["pytest"], PIECE_S, split.together)
     env = {**env, **dict(step.env), "PYTHONPATH": os.pathsep.join(p for p in (str(ROOT / "scripts"), env.get("PYTHONPATH", "")) if p)}
@@ -2625,7 +2623,7 @@ def run_pytest_parts(name: str, index: int, step: Step, python: str, ram_mib: in
 def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_mib: int, env: dict[str, str], report_dir: Path | None,
                      root: Path, quick: bool, lane: str, peaks: Peaks, at_once: Room | int, reports: list[Path]) -> int:
     """Compiled once; then each part is a test process over the same DLL, with its own filter."""
-    split, folder, env = SPLITS[name], parts_folder(name, lane, root), {**env, **dict(step.env)}
+    split, folder, env = suite_map.SPLITS[name], parts_folder(name, lane, root), {**env, **dict(step.env)}
     output, project = root / DOTNET_OUTPUT / lane, Path(step.target).stem
     before_the_build(lane, root)
     code = run_process(["dotnet", "build", step.target, "-m:2", "--artifacts-path", str(output)], root / step.cwd, env, ram_mib, peaks)
@@ -2674,7 +2672,7 @@ def e2e_switch_on() -> bool:
 
 def focused_files(plan: dict[str, list[str]], root: Path = ROOT) -> list[Path]:
     """The pytest files named by the arguments of the plan."""
-    paths = [root / step.cwd / arg.partition("::")[0] for suite, args in plan.items() for step in SUITES[suite]
+    paths = [root / step.cwd / arg.partition("::")[0] for suite, args in plan.items() for step in suite_map.SUITES[suite]
              if step.kind == "pytest" for arg in focus(step, args, root)[0]]
     return [p for p in paths if p.suffix == ".py" and p.is_file()]
 
@@ -2691,13 +2689,13 @@ def marked_render(path: Path) -> bool:
 
 
 def dotnet_args(plan: dict[str, list[str]]) -> list[str]:
-    return [arg for suite, args in plan.items() if any(s.kind == "dotnet" for s in SUITES[suite]) for arg in args]
+    return [arg for suite, args in plan.items() if any(s.kind == "dotnet" for s in suite_map.SUITES[suite]) for arg in args]
 
 
 def end_to_end(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
     """Whether the run starts Blender, the GPU or a browser chain for real: an end-to-end switch on, an e2e
     file or an end-to-end filter. Such a run takes the whole machine and the wider RAM ceiling."""
-    return any(suite in GPU_SUITES for suite in plan) \
+    return any(suite in suite_map.GPU_SUITES for suite in plan) \
         or e2e_switch_on() \
         or any("e2e" in p.name for p in focused_files(plan, root)) \
         or any(word in arg for arg in dotnet_args(plan) for word in ("E2E", "EndToEnd"))
@@ -2715,7 +2713,7 @@ def asks_for_render(args: list[str]) -> bool:
 def renders_for_real(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
     """Whether a run draws or encodes for real by name (a render suite, end to end, a file, mark or filter of
     render tests). It never enters the quick lane, whatever it takes."""
-    return end_to_end(plan, root) or any(suite in RENDER_SUITES for suite in plan) \
+    return end_to_end(plan, root) or any(suite in suite_map.RENDER_SUITES for suite in plan) \
         or any("Category=Render" in arg for arg in dotnet_args(plan)) or any(map(asks_for_render, plan.values())) \
         or any(marked_render(p) for suite, args in plan.items() if not leaves_render_out(args)
                for p in focused_files({suite: args}, root))
@@ -2726,7 +2724,7 @@ def names_a_render(suite: str, args: list[str], root: Path = ROOT) -> bool:
     may_render also counts a word that is only mentioned in such a file, and «~MachineScheduler» would reserve a render."""
     asked = [word for i, arg in enumerate(args[:-1]) if arg == "--filter" and NOT_RENDER_DOTNET not in args[i + 1]
              for word in re.findall(r"(?<!!)[=~]([\w.]+)", args[i + 1])]
-    for step in SUITES[suite] if asked else ():
+    for step in suite_map.SUITES[suite] if asked else ():
         for path in (root / step.target).parent.rglob("*.cs") if step.kind == "dotnet" else ():
             text = path.read_text(encoding="utf-8", errors="replace")
             if RENDER_TRAIT not in text:
@@ -2749,7 +2747,7 @@ def may_render(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
     for suite, args in plan.items():
         words = {word.rpartition(".")[2] for i, arg in enumerate(args[:-1]) if arg == "--filter" and NOT_RENDER_DOTNET not in args[i + 1]
                  for word in re.findall(r"[\w.]+", args[i + 1])} - {"FullyQualifiedName", "Name", "DisplayName", "ClassName"}
-        for step in SUITES[suite] if words else ():
+        for step in suite_map.SUITES[suite] if words else ():
             for path in (root / step.target).parent.rglob("*.cs") if step.kind == "dotnet" else ():
                 text = path.read_text(encoding="utf-8", errors="replace")
                 if RENDER_TRAIT in text and any(word in text for word in words):
@@ -2779,7 +2777,7 @@ def suite_need(suite: str, args: list[str], quick: bool, profile) -> scheduler.N
     cpu = focused_cpu_percent(suite, args, renders) if args else None
     need = replace(row, cpu_percent=row.cpu_percent if cpu is None else min(cpu, row.cpu_percent))
     if quick and args:              # the level leaves the renders out, whatever class the filter names
-        args = quick_args(SUITES[suite][0], args)
+        args = quick_args(suite_map.SUITES[suite][0], args)
     if renders or args and names_a_render(suite, args):
         return replace(need, ram_mib=render_need(suite, args, profile).ram_mib)
     known = [focused_ram_mib(suite, args, QUICK)] if args else declared_peaks(suite, args, quick)
@@ -2838,7 +2836,7 @@ def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: i
         f"({', '.join(s + (' [só o contrato]' if plan[s] else '') + (' [reaproveitado]' if s in reused else ' [junto com outra entrega]' if s in together else '') for s in results)})")
     if not quick:
         if left_out:
-            say(f"validação INCOMPLETA: {', '.join(s for s in SUITES if s in RENDER_SUITES)} não rodaram, falta {left_out}")
+            say(f"validação INCOMPLETA: {', '.join(s for s in suite_map.SUITES if s in suite_map.RENDER_SUITES)} não rodaram, falta {left_out}")
         else:
             say("validação completa das suítes. Os testes ligados por variável de ambiente (Blender do Cenário 3D, "
                 "narração na GPU, aceites do agendador) continuam à parte")
@@ -2846,10 +2844,10 @@ def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: i
     marks = sum(dotnet_render_marks(s) for s in plan)
     say(f"validação RÁPIDA, não é a completa. Pulados por serem de render (FFmpeg, navegador ou Blender de "
         f"verdade): {deselected} teste(s) do pytest e {marks} marca(s) «Category=Render» do .NET")
-    missing = [s for s in SUITES if s not in plan and s not in RENDER_SUITES]
+    missing = [s for s in suite_map.SUITES if s not in plan and s not in suite_map.RENDER_SUITES]
     if missing:
         say(f"suítes que não rodaram: {', '.join(missing)}. Antes de integrar, quem coordena roda --full")
-    render = [s for s in SUITES if s in RENDER_SUITES]
+    render = [s for s in suite_map.SUITES if s in suite_map.RENDER_SUITES]
     if render:
         say(f"suítes de render, que só o --full roda: {', '.join(render)}"
             + (f". O que mudou passa por {', '.join(touched)}: se mexeu no renderer, no runtime ou no visual, rode-as pelo nome"
@@ -2860,7 +2858,7 @@ def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Roda uma suíte por vez, em prioridade baixa e com teto de RAM.",
                                  epilog="O que vier depois de «--» vai para o pytest, o dotnet test ou o node --test da suíte.")
     ap.add_argument("suites", nargs="*", metavar="SUITE",
-                    help=f"uma ou mais de: {', '.join(SUITES)} (com --changed: caminhos mexidos)")
+                    help=f"uma ou mais de: {', '.join(suite_map.SUITES)} (com --changed: caminhos mexidos)")
     ap.add_argument("--changed", action="store_true",
                     help="validação rápida: as suítes do que mudou (git), sem os testes marcados render")
     ap.add_argument("--base", metavar="REF", help="com --changed: inclui o que os commits desde REF mudaram")
@@ -3005,7 +3003,7 @@ def main(argv: list[str] | None = None) -> int:
             say("interrompido: a árvore de processos foi encerrada e a cópia do commit, apagada")
             return 130
     if options.list:
-        for name, steps in SUITES.items():
+        for name, steps in suite_map.SUITES.items():
             print(f"{name:22s} " + "; ".join(f"{s.kind} {s.target}" + (f" (em {s.cwd})" if s.cwd != "." else "")
                                              for s in steps))
         return 0
@@ -3040,9 +3038,9 @@ def main(argv: list[str] | None = None) -> int:
                     pass                                # only for a hint after a failure
             else:
                 files, origin = changed_files(options.base)
-            plan, unmapped = plan_changed(files)
-            no_rule = [f for f in unmapped if not NO_SUITE.match(f)]
-            touched = render_suites_of(files)
+            plan, unmapped = suite_map.plan_changed(files)
+            no_rule = [f for f in unmapped if not suite_map.NO_SUITE.match(f)]
+            touched = suite_map.render_suites_of(files)
             say(f"{len(files)} arquivo(s) ({origin}): "
                 + (", ".join(f"{s}{' (só o contrato)' if a else ''}" for s, a in plan.items()) or "nenhuma suíte"))
             if texts := [f for f in unmapped if f not in no_rule]:
@@ -3051,22 +3049,22 @@ def main(argv: list[str] | None = None) -> int:
                 say_no_rule(no_rule)
             if not plan:
                 return NO_RULE if no_rule else 0
-            if left := {s for s in plan if s in RENDER_SUITES}:
+            if left := {s for s in plan if s in suite_map.RENDER_SUITES}:
                 raise UsageError(f"CHANGE_RULES não pode escolher suíte de render: {', '.join(left)}")
         elif options.full:
-            plan = {name: [] for name in SUITES}
+            plan = {name: [] for name in suite_map.SUITES}
         else:
-            unknown = [s for s in options.suites if s not in SUITES]
+            unknown = [s for s in options.suites if s not in suite_map.SUITES]
             if unknown or not options.suites:
                 if unknown and len(unknown) < len(options.suites) and re.search(r"[./\\:]", unknown[0]):
                     raise UsageError(f"{unknown[0]} não é uma suíte. Um arquivo de teste vai depois de «--»: "
                                      f"run_tests.py {options.suites[0]} -- {unknown[0]}")
                 raise UsageError((f"suíte desconhecida: {unknown[0]}. " if unknown else "diga a suíte. ")
-                                 + f"Suítes: {', '.join(SUITES)}")
+                                 + f"Suítes: {', '.join(suite_map.SUITES)}")
             if args and len(options.suites) > 1 and any(
-                    step.tests and step.kind != "dotnet" for s in options.suites for step in SUITES[s]):
+                    step.tests and step.kind != "dotnet" for s in options.suites for step in suite_map.SUITES[s]):
                 raise UsageError("argumentos depois de «--» valem para uma suíte só, ou para as de .NET juntas (api core)")
-            if args and not any(step.tests for step in SUITES[options.suites[0]]):
+            if args and not any(step.tests for step in suite_map.SUITES[options.suites[0]]):
                 raise UsageError(f"a suíte {options.suites[0]} não tem testes para focar")
             args = one_spelling(args)
             plan = {name: args for name in options.suites}
@@ -3078,11 +3076,11 @@ def main(argv: list[str] | None = None) -> int:
                 for note in notes:
                     say(note)
             args = plan[options.suites[0]]
-        if any(name in RENDER_SUITES for name in plan) and (left_out := missing_for_render() or ""):
+        if any(name in suite_map.RENDER_SUITES for name in plan) and (left_out := missing_for_render() or ""):
             if not options.full:
-                raise UsageError(f"falta {left_out}: {', '.join(s for s in plan if s in RENDER_SUITES)} não pode rodar aqui")
-            plan = {name: args for name, args in plan.items() if name not in RENDER_SUITES}
-        kinds = {step.kind for s in plan for step in SUITES[s]}
+                raise UsageError(f"falta {left_out}: {', '.join(s for s in plan if s in suite_map.RENDER_SUITES)} não pode rodar aqui")
+            plan = {name: args for name, args in plan.items() if name not in suite_map.RENDER_SUITES}
+        kinds = {step.kind for s in plan for step in suite_map.SUITES[s]}
         python = find_python() if "pytest" in kinds else None
         if python is None:
             try:
@@ -3113,7 +3111,7 @@ def main(argv: list[str] | None = None) -> int:
     e2e_switched = e2e_switch_on()
     try:
         # the suites that render run last, in a machine turn of their own: the others keep fitting beside a render
-        groups = (set(SUITES) - RENDER_SUITES, RENDER_SUITES - GPU_SUITES, GPU_SUITES)
+        groups = (set(suite_map.SUITES) - suite_map.RENDER_SUITES, suite_map.RENDER_SUITES - suite_map.GPU_SUITES, suite_map.GPU_SUITES)
         phases = [(part, end_to_end(part)) for part in ({s: a for s, a in plan.items() if s in group} for group in groups) if part]
         ceilings = [ram_ceiling(options.ram_mib, e2e) for _, e2e in phases]
     except UsageError as error:
@@ -3299,7 +3297,7 @@ def main(argv: list[str] | None = None) -> int:
                         def run_together(name: str, focused: list[str]) -> dict | None:
                             """The same suite for who else waits for it (deliveries.py); None when it proved nothing."""
                             nonlocal state
-                            team = delivery and delivery.gather(name, focused, lambda file: name in plan_changed([file])[0])
+                            team = delivery and delivery.gather(name, focused, lambda file: name in suite_map.plan_changed([file])[0])
                             if not team:
                                 return None
                             mine, record = delivery.name, None
