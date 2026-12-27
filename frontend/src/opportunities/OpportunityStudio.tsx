@@ -7,9 +7,9 @@ import type {
   IngestResult, Observation, Opportunity, OpportunityDetail, OpportunityList, OpportunityStatus, ReviewDecision,
   Source, TrendsStatus,
 } from './opportunityApi'
-import { ProductionApiError } from './productionApi'
+import { ProductionApiError } from '../productionApi'
 import './OpportunityStudio.css'
-import { navigate } from './shared/navigation'
+import { navigate } from '../shared/navigation'
 
 const sources: Record<Source, string> = { manual: 'Manual', google_trends: 'Google Trends', vidiq: 'vidIQ' }
 const statuses: Record<OpportunityStatus, string> = {

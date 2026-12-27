@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { listOpportunities } from './opportunityApi'
-import type { Opportunity } from './opportunityApi'
-import { modes, radarRequest } from './radar/radarApi'
-import type { IdeaEntry, Workspace } from './radar/radarApi'
+import { listOpportunities } from '../opportunities/opportunityApi'
+import type { Opportunity } from '../opportunities/opportunityApi'
+import { modes, radarRequest } from '../radar/radarApi'
+import type { IdeaEntry, Workspace } from '../radar/radarApi'
 
 const sourceLabel = { manual: 'Manual', google_trends: 'Google Trends', vidiq: 'vidIQ' }
 

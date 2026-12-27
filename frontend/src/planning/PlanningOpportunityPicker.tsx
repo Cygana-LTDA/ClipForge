@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { listOpportunities, readOpportunity } from './opportunityApi'
-import type { Opportunity } from './opportunityApi'
+import { listOpportunities, readOpportunity } from '../opportunities/opportunityApi'
+import type { Opportunity } from '../opportunities/opportunityApi'
 
 const decisionLabels = { pending_review: 'Pendente', approved: 'Aprovada', rejected: 'Rejeitada' }
 

@@ -1,5 +1,5 @@
-import { modes, radarDownload } from './radar/radarApi'
-import type { IdeaEntry } from './radar/radarApi'
+import { modes, radarDownload } from '../radar/radarApi'
+import type { IdeaEntry } from '../radar/radarApi'
 import type { PlanDocument } from './videoPlanningApi'
 
 export function radarIdeaDraft(entry: IdeaEntry): Partial<PlanDocument> {
