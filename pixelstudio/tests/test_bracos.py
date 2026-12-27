@@ -11,6 +11,7 @@ BASE = Path(__file__).resolve().parents[1]
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 import estudio  # noqa: E402  abre motor/ e gente/
+import atuacao_  # noqa: E402
 import gente  # noqa: E402
 import rosto  # noqa: E402
 import rosto_braco  # noqa: E402
@@ -132,7 +133,7 @@ def test_acao_emendada_leva_o_braco_direto_sem_passar_do_ponto(tmp_path):
     v.plano(Plano("pixel", dur=2.0, atores=Ator("pixel", pos=(0, 3), vista="lado", acao=[(0, "puxar"), (1.0, ("levantar_objeto", "emenda"))])))
     v.monta()
     p = v.planos[0]
-    assert [v._segue(p, p.atores[0], t) is not None for t in (0.5, 1.0, 1.4, 1.6)] == [False, True, True, False]
+    assert [atuacao_._segue(p, p.atores[0], t) is not None for t in (0.5, 1.0, 1.4, 1.6)] == [False, True, True, False]
 
 
 def test_dedos_do_abraco_so_aparecem_onde_o_braco_chega():

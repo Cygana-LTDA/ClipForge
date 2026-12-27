@@ -172,6 +172,7 @@ def cenas(estudio):
 
 
 def filma(R, estudio, pasta):
+    import atuacao_
     import caixas
 
     v = estudio.Video("pixel", falas=[dict(f) for f in FALAS], nome="registro", pasta=pasta)
@@ -186,7 +187,7 @@ def filma(R, estudio, pasta):
             chave = f"{nome} q{int(round(u * estudio.QPS)):02d}"      # quadro contado dentro da cena: mexer numa não renomeia as seguintes
             R.quadro("cenas", chave, v.quadro(n))
             if p.close or p.atores or p.quadros:
-                R.nota("caixas", chave, [(a["nome"], f, M) for a, f, M in caixas.na_tela(v.onde_estao(p, u), p.divisao)])
+                R.nota("caixas", chave, [(a["nome"], f, M) for a, f, M in caixas.na_tela(atuacao_.onde_estao(p, u), p.divisao)])
         if p.trechos and p.legenda is not False:
             R.nota("legenda_linha", nome, v.linha_legenda(p, tempos[0]))
         for x in p.textos:

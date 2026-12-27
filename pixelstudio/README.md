@@ -26,6 +26,7 @@ Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`
 | Só de uma história | na pasta da história, nunca no acervo nem no motor |
 | Fontes de uma história **aprovada** | `historias/<canal>-<nome-curto>/` ([história aprovada](#história-aprovada)) |
 | Quadro-chave, `Caminho`, `Tremor`; a curva escrita em texto | `motor/movimento_.py`; `motor/curvas.py` |
+| O que a pessoa faz a cada segundo, como a ação vira desenho, onde ela cai na tela; a câmera do plano | `motor/atuacao_.py` |
 | Regra de legenda, balão, placa ou cartão | `motor/efeitos.py` (desenho) e `estudio.py` (quando e onde aparece) |
 | Aviso de `confere` | `motor/render_.py` |
 | Peça de roupa, cabelo ou traço que serve a várias pessoas | `gente/rosto_elenco.py` (close) e `gente/gente_corpo.py` (corpo inteiro) |

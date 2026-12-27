@@ -16,6 +16,7 @@ import numpy as np, caixas, formato, efeitos
 from formato import W,H,ZOOM
 from io_ import write
 from movimento_ import valor,_eh_chaves
+from atuacao_ import atua,nome_acao,_acao,_desde
 QPS=12; TRAVA=os.path.join(tempfile.gettempdir(),'pixelstudio-render.lock')      # uma por máquina, fora do repositório
 BAIXA=dict(creationflags=0x4000) if os.name=='nt' else {}
 def baixa_prioridade():
@@ -268,8 +269,8 @@ def instante(v,p):
         for q in [p]+list(p.quadros or []):
             for at in q.atores:
                 if not valor(at.visivel,t,q): continue
-                acao=v._acao(q,at,t)[0]; nota+=.1
-                if acao not in ('parado','em_pe') and (at.quem not in PROPRIOS or PROPRIOS[at.quem]['passagem']): nota+=.5*min(1.,(t-v._desde(q,at.acao,t))/max(.4*acoes_de(at.quem).get(NOMES.get(acao,acao),{}).get('dur',1.),.1))
+                acao=_acao(q,at,t)[0]; nota+=.1
+                if acao not in ('parado','em_pe') and (at.quem not in PROPRIOS or PROPRIOS[at.quem]['passagem']): nota+=.5*min(1.,(t-_desde(q,at.acao,t))/max(.4*acoes_de(at.quem).get(NOMES.get(acao,acao),{}).get('dur',1.),.1))
             for x in q.textos: d=t-q.quando(x.ini); nota+=.4 if d>=(len(x.texto)/28 if x.entra=='letras' else .2) and (x.fim is None or t<q.quando(x.fim)) else 0
             for x in q.baloes: nota+=.4 if t>=q.quando(x.ini)+.2 and (x.fim is None or t<q.quando(x.fim)) else 0
             for x in q.efeitos: nota+=.15 if x.ini and t>=q.quando(x.ini)+.1 and (x.fim is None or t<q.quando(x.fim)) else 0
@@ -307,7 +308,7 @@ def _constantes(x):
     return [q for k in x for q in _constantes(k[1])] if _eh_chaves(x) else [] if callable(x) or x is None else [x]
 def revisa(v):
     """O que dá para acusar sem desenhar nada: duração fora do alvo, fala esquecida, palavra que não cabe, expressão ou ação que não existe."""
-    import fonte,gente,rosto,salas; from estudio import nome_acao; v.monta(); av=[]
+    import fonte,gente,rosto,salas; v.monta(); av=[]
     if v.alvo and not v.alvo[0]<=v.dur<=v.alvo[1]: av.append(f'o vídeo tem {_num(v.dur)} s, fora do alvo de {v.alvo[0]} a {v.alvo[1]} s')
     usadas={f.split('#')[0] for p in v.planos for f in p.falas}; av+=[f'fala {i} não aparece em nenhum plano' for i in v.tab if i not in usadas]
     for p in v.planos:
@@ -383,7 +384,7 @@ def desliza(v,p):
             t,_,acao,(c,l,z)=at[len(at)//2]      # atrás de um móvel ninguém vê os pés
             if v.fundo(S,v.camera(p,t,S),_redondo(valor(p.estado,t,p)))['T'][min(H-1,max(0,int(l)-2)),min(W-1,max(0,int(c)))]>z-.02: R.append((a.nome,acao,at[0][0],soma))
         for i in range(1,int(round(p.dur*QPS))):
-            t=i/QPS; q0,q1=onde(t-1/QPS),onde(t); d=float(np.hypot(q1[0]-q0[0],q1[1]-q0[1])); cam=v.camera(p,t,S); c,l,z=cam.ve((q1[0],q1[2],q1[1])); acao=v.atua(p,a,t,cam.giro)[0]
+            t=i/QPS; q0,q1=onde(t-1/QPS),onde(t); d=float(np.hypot(q1[0]-q0[0],q1[1]-q0[1])); cam=v.camera(p,t,S); c,l,z=cam.ve((q1[0],q1[2],q1[1])); acao=atua(p,a,t,cam.giro)[0]
             if valor(a.visivel,t,p) and d*QPS>.12 and abs(q1[2]-q0[2])<.02 and acao not in PA and z>.35 and 0<=c<W and l<H-2:
                 if at and at[-1][2]!=acao: fecha(); at=[]
                 at.append((t,d,acao,(c,l,z)))

@@ -9,6 +9,7 @@ BASE = Path(__file__).resolve().parents[1]
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 import estudio  # noqa: E402  abre motor/ e gente/
+import atuacao_  # noqa: E402
 import caixas  # noqa: E402
 import efeitos  # noqa: E402
 import moveis  # noqa: E402
@@ -72,7 +73,7 @@ def test_caixas_sem_desenhar_o_lugar_sao_as_da_cena(tmp_path):
     v = video(tmp_path, Plano("pixel", dur=1.0, atores=Ator("zelador", pos=[(0, (-0.5, 3.6)), (1, (0.5, 3.6))])), Plano(dur=1.0, close=Close("zelador")), Plano(dur=1.0, quadros=[q(0), q(0.3)]))
     for p in v.planos:
         v.cena(p, 0.4)
-        a, b = ([(f, M) for _, f, M in caixas.na_tela(i, p.divisao)] for i in (v.info, v.onde_estao(p, 0.4)))
+        a, b = ([(f, M) for _, f, M in caixas.na_tela(i, p.divisao)] for i in (v.info, atuacao_.onde_estao(p, 0.4)))
         assert a and a == b
 
 

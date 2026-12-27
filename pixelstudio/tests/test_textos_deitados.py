@@ -4,7 +4,7 @@ import json,os,subprocess,sys
 import numpy as np
 P=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0]=[q for q in (P,os.path.join(P,'comandos')) if q not in sys.path]
-import estudio,novo,formato,efeitos,caixas
+import estudio,atuacao_,novo,formato,efeitos,caixas
 LONGA='Quando a chuva aperta e a rede cai, ninguém lembra do backup, mas todo mundo lembra de ligar pra gente na mesma hora.'
 
 def onde(antes,depois): l,c=np.where((antes!=depois).any(-1)); return [int(c.min()),int(l.min()),int(c.max())+1,int(l.max())+1] if len(l) else None
@@ -25,11 +25,11 @@ def mede(pasta):
            no_quadro=Plano(dur=1.,quadros=[Plano(close=Close('pixel'),baloes=Balao('Oi!','pixel')),Plano(close=Close('atomx'))]))
     T={'titulo':Texto('OI'),'titulo longo':Texto('O DIA EM QUE A IMPRESSORA RESOLVEU PEDIR DEMISSÃO'),'pequeno':Texto('às oito da manhã',tam='p'),'placa':Texto('TRÊS DIAS DEPOIS',fundo='#BE1622'),'no canto':Texto('uma etiqueta comprida perto da margem',tam='p',x=90,y=200,fundo='#BE1622')}
     for p in [*L.values(),*B.values()]: v.plano(p)
-    v.monta(); caras=lambda p,t:[[float(q) for q in f] for _,f,_ in caixas.na_tela(v.onde_estao(p,t),p.divisao)]
+    v.monta(); caras=lambda p,t:[[float(q) for q in f] for _,f,_ in caixas.na_tela(atuacao_.onde_estao(p,t),p.divisao)]
     for n,p in L.items():
         a=v.cena(p,.6); R['legenda '+n]=dict(onde=onde(a,v.legenda(a,p,.6)),rostos=caras(p,.6),fica=len({v.linha_legenda(p,t) for t in np.linspace(0,p.dur,9)}))
     for n,p in B.items():
-        q=p.quadros[0] if p.quadros else p; v.cena(q,.6); info=v.info; R['balão '+n]=dict(caixas=[[float(k) for k in v._caixa_balao(q,b,.6,v._cara(q,b.alvo,.6,info))] for b in q.baloes],rostos=caras(q,.6),area=list(estudio._pedaco(q,.6,10)))
+        q=p.quadros[0] if p.quadros else p; v.cena(q,.6); info=v.info; R['balão '+n]=dict(caixas=[[float(k) for k in v._caixa_balao(q,b,.6,v._cara(q,b.alvo,.6,info))] for b in q.baloes],rostos=caras(q,.6),area=list(caixas._pedaco(q,.6,10)))
     for n,x in T.items():
         p=Plano(dur=2.,textos=x,legenda=False).monta({}); R['texto '+n]=onde(v.cena(Plano(dur=2.,legenda=False).monta({}),1.9),v.cena(p,1.9))
     for n,c in dict(celular=celular([(0,'ele','Chegou?'),(.2,'eu','Agora mesmo.'),(.4,'ele','A impressora continua sem achar a rede.')]),papel=papel('CHECKLIST','|'.join(['+ conferir o backup','- trocar a senha']*5),carimbo='APROVADO'),recado=lambda t:recado('VOLTO JÁ'),tela=tela_cheia('erro')).items():
