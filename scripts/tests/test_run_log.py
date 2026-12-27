@@ -57,6 +57,23 @@ def test_a_clean_run_has_no_cause_and_leaves_no_output(ask):
     assert not list((common.lock_dir() / run_log.OUTPUTS).iterdir()) and not list((common.lock_dir() / run_log.OPEN).iterdir())
 
 
+def test_a_test_that_never_ends_ends_the_run_and_says_where_it_was(ask):
+    """A loop whose `sleep` was taken away held the machine for two hours (27/12/2026). A test that renders has no such limit."""
+    why = ask("""
+        import time
+        import pytest
+        import pytest_suite_part
+        pytest_suite_part.HANGS_S = 0.3
+        @pytest.mark.render
+        def test_desenha(): time.sleep(0.5)
+        def test_gira(monkeypatch):
+            monkeypatch.setattr(time, "sleep", lambda _: None)
+            while True: time.sleep(1)
+        """)
+    assert (why["cause"], why["code"]) == ("prazo", 1) and why["error"].startswith("test_gira não acabou")
+    assert "in test_gira" in (common.lock_dir() / why["output"]).read_text(encoding="utf-8")
+
+
 def test_the_time_limit_is_a_cause_of_its_own(ask, monkeypatch):
     monkeypatch.setattr(time_limit, "LIMITS", dict.fromkeys(time_limit.LIMITS, 0.1))
     monkeypatch.setattr(time_limit, "slowness", lambda *_: 1.0)
