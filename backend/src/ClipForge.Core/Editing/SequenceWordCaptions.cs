@@ -75,7 +75,7 @@ public static partial class SequenceWordCaptions
     }
 
     /// <summary>The scale of the word on each frame since it was lit: up fast, a little past the target, then it settles. The
-    /// browser draws the preview with the same arithmetic (frontend/src/sequenceWordBox.ts, fixture word-box.json).</summary>
+    /// browser draws the preview with the same arithmetic (frontend/src/sequence/captions/sequenceWordBox.ts, fixture word-box.json).</summary>
     public static double EntranceScale(double from, double scale, double overshoot, int moveFrames, long frame)
     {
         if (frame >= moveFrames) return scale;

@@ -16,7 +16,7 @@ public sealed record WeakPair(string Pair, string Color, string Against, double 
 /// <summary>
 /// Which colours of a caption are hard to tell apart (docs/index.html#legenda-contraste). It is the measure the vertical ad already
 /// uses (verticalad/scripts/legenda/capcontrast.py): the WCAG ratio, 3 over a chosen box and 1.6 over the median of the picture.
-/// It only reports. The browser applies the same rule while the colours are being chosen (frontend/src/captionContrast.ts, fixture
+/// It only reports. The browser applies the same rule while the colours are being chosen (frontend/src/sequence/captions/captionContrast.ts, fixture
 /// caption-contrast.json).
 /// </summary>
 public static class CaptionContrast
