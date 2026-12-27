@@ -1,5 +1,5 @@
 """The three queues of the test runs and who has the turn in each (docs/index.html#fila-recursos, «Suítes de teste»).
-Which lane a run goes to is in reserves.py; the place in the machine, in turns.py."""
+Which lane a run goes to is in reserves.py; the place in the machine, in machine_turns.py."""
 from __future__ import annotations
 
 import os

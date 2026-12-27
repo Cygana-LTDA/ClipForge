@@ -88,8 +88,7 @@ from pathlib import Path
 if str(Path(__file__).resolve().parent) not in sys.path:        # imported from another folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from testrunner import builds, changes, commands, common, execution, lanes, rendering, reserves, rooms, timing  # noqa: E402  (first: it finds the folders of the others)
-import machine_usage  # noqa: E402
+from testrunner import builds, changes, commands, common, execution, lanes, machine_turns, rendering, reserves, rooms, timing  # noqa: E402  (first: it finds the folders of the others)
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
 import scheduler  # noqa: E402  (the machine's job queue, shared with renders and Whisper)
 import commit_paths  # noqa: E402  (beside this file)
@@ -198,18 +197,6 @@ def write_measure(directory: Path, suite: str, seconds: float, code: int, peaks:
     if times:
         print(slowest_table(times), flush=True)
     common.say(f"arquivos da medição em {directory}")
-
-
-@contextmanager
-def machine_place(description: str, stage: str | None = None, **need):
-    """The machine scheduler's turn of the run (docs/index.html#fila-recursos). Always a long job: a
-    test never passes ahead of a preview the user is waiting for. The ticket goes to the children
-    (HELD_ENV), so a test that asks this same scheduler runs inside it instead of waiting for it. `stage`
-    starts with the suite, which picks its row of `stages` in the table and keys its history; `need` is
-    machine_need's, with the seconds this run is expected to take (`estimate_s`)."""
-    with scheduler.machine_turn(common.MACHINE_KIND, description, priority=jq.LONG, label="run_tests: máquina",
-                                stage=stage, meter=False, **need) as turn:
-        yield turn.ticket
 
 
 # What two lanes would write or read at once in the same checkout: (suite step that writes it, suites that read it).
@@ -335,60 +322,6 @@ def compile_first(plan: dict[str, list[str]], lane: str, env: dict[str, str], ra
             if code:
                 return {name: code}
     return {}
-
-
-@contextmanager
-def try_heavy_lock():
-    """heavy-measure.lock, without waiting: the pid the children may treat as its holder, or None when someone
-    else has it. Yields the measurement around this run when there is one (it already covers the children)."""
-    outer = scheduler.measuring_tree()
-    if outer is not None:
-        yield outer
-        return
-    path = scheduler.measure_lock_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
-    except FileExistsError:
-        yield None
-        return
-    record = {"owner": "run_tests", "pid": os.getpid(), "startedAt": datetime.now().astimezone().isoformat(timespec="milliseconds")}
-    with os.fdopen(fd, "w", encoding="utf-8") as stream:
-        stream.write(json.dumps(record) + "\n")
-    try:
-        yield os.getpid()
-    finally:
-        if scheduler._read_measure_lock() == record:        # never the lock of whoever came after
-            scheduler._try_delete(path, attempts=50)
-
-
-def wait_heavy_lock_free(poll: float = 2.0) -> None:
-    """Wait, holding nothing of the machine, until nobody else has heavy-measure.lock."""
-    said = None
-    while scheduler.measuring_tree() is None and (holder := scheduler._read_measure_lock()) is not None:
-        if scheduler.reclaim_lock(scheduler.measure_lock_path(), holder):
-            continue
-        if holder != said:
-            common.say(f"esperando a trava de medição pesada ({holder.get('owner', '?')}, pid {holder.get('pid', '?')}); se o dono "
-                       f"morreu e ela não sair, apague {scheduler.measure_lock_path()}")
-            said = holder
-        time.sleep(poll)
-
-
-@contextmanager
-def heavy_place(description: str, stage: str | None = None, poll: float = 2.0, **need):
-    """(machine ticket, pid that holds heavy-measure.lock) for the tests that take that lock themselves (golden
-    frames, renderer integration, lint end to end). A test must not wait for it inside the machine turn: its
-    holder may be waiting for the machine to get quiet, and the two would wait for each other. So the runner
-    takes it for them, only once the machine is its own and without waiting; when someone else has it, the
-    machine is given back before waiting. The children get the pid in CLIPFORGE_HEAVY_MEASURE_HELD."""
-    while True:
-        wait_heavy_lock_free(poll)
-        with machine_place(description, stage, **need) as place, try_heavy_lock() as pid:
-            if pid is not None:
-                yield place, pid
-                return
-        common.say("a trava de medição pesada foi tomada por outro: devolvi a máquina e volto à fila")
 
 
 # --- reuse of a result that passed (docs/index.html#fila-recursos, «Suítes de teste») -------------
@@ -594,17 +527,6 @@ def say_reused(suite: str, record: dict) -> None:
     common.say(f"{suite}: REAPROVEITADO, não rodou agora. Passou em {datetime.fromtimestamp(record['finished']):%d/%m %H:%M} "
                f"(há {minutes:.0f} min, levou {record['seconds']:.0f} s) com a mesma árvore, os mesmos argumentos e as mesmas "
                "ferramentas. Para rodar de novo: --no-reuse")
-
-
-def machine_now(ticket: str) -> dict:
-    """For the log: the free memory when the tests began and what else the queue had running."""
-    found = {}
-    with suppress(Exception):               # only a note about the run
-        if memory := machine_usage.memory():
-            found["freeMiB"] = round(memory[0] - memory[1])
-        found["beside"] = [f"{job.info.get('kind')}: {job.info.get('stage') or ''}".strip(": ")[:60] for job in scheduler.live_jobs(scheduler.scheduler_dir() / "queue")
-                           if job.name != ticket and job.state == "running" and job.info][:5]
-    return found
 
 
 def changed_in_this_branch(test: str) -> bool | None:
@@ -1350,7 +1272,7 @@ def main(argv: list[str] | None = None) -> int:
                     # the first word is the suite (its row in the table); the whole label keys the history
                     stage = f"{next(iter(todo)) if len(todo) == 1 else '+'.join(todo)} {mode}".strip()
                     heavy = rendering.takes_heavy_lock(todo)
-                    place = heavy_place if heavy else machine_place
+                    place = machine_turns.heavy_place if heavy else machine_turns.machine_place
                     # it enters the queue with one slot, and declares each other one when it opens (MachineRoom)
                     parts = {name: 1 for name, focused in todo.items() if commands.splits(name, focused)}
                     seconds = timing.expected_seconds(todo, options.changed)
@@ -1380,7 +1302,7 @@ def main(argv: list[str] | None = None) -> int:
                             ticket_env["PYTHONPATH"] = os.pathsep.join(
                                 p for p in [str(common.ROOT / "scripts"), os.environ.get("PYTHONPATH", "")] if p)
                         ran_at.append(time.time())
-                        log.line.setdefault("machine", machine_now(granted[0] if heavy else granted))
+                        log.line.setdefault("machine", machine_turns.machine_now(granted[0] if heavy else granted))
                         state = tree_state() if reuse.write else None
 
                         def run_one(name: str, focused: list[str], of_all: list[str] | None = None) -> dict:

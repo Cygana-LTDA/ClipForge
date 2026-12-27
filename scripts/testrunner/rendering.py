@@ -26,7 +26,7 @@ def dotnet_render_marks(suite: str, root: Path = common.ROOT) -> int:
 
 
 def takes_heavy_lock(plan: dict[str, list[str]]) -> bool:
-    """Whether a test of the plan takes heavy-measure.lock by itself (see turns.heavy_place)."""
+    """Whether a test of the plan takes heavy-measure.lock by itself (see machine_turns.heavy_place)."""
     return any(suite in suite_map.GPU_SUITES for suite in plan) or os.environ.get("CLIPFORGE_ANIMATION_E2E") == "1"
 
 

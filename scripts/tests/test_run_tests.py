@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import run_tests  # noqa: E402
-from testrunner import builds, changes, commands, common, execution, lanes, rendering, reserves, rooms, timing  # noqa: E402
+from testrunner import builds, changes, commands, common, execution, lanes, machine_turns, rendering, reserves, rooms, timing  # noqa: E402
 import job_memory  # noqa: E402
 import jobqueue as jq  # noqa: E402
 import scheduler  # noqa: E402
@@ -303,7 +303,8 @@ def somebody_with_the_machine(slots: int, ram_mib: int):
     """Another process, not a parent of the run under test: a child of who has the machine goes on inside its turn."""
     code = """
         import sys; sys.path.insert(0, sys.argv[1]); import run_tests as r
-        with r.machine_place("outro", need=r.scheduler.Need(int(sys.argv[2]), False, float(sys.argv[3]), 0.0, 50.0)):
+        from testrunner import machine_turns
+        with machine_turns.machine_place("outro", need=r.scheduler.Need(int(sys.argv[2]), False, float(sys.argv[3]), 0.0, 50.0)):
             print("tenho", flush=True); sys.stdin.read()
     """
     holder = subprocess.Popen([sys.executable, "-c", textwrap.dedent(code), str(SCRIPTS), str(slots), str(ram_mib)],
@@ -1273,7 +1274,7 @@ def test_as_many_parts_as_the_free_memory_takes_even_when_the_queue_is_empty(mon
     assert fit(ramUsedMiB=15000)[0] == 1                    # never none: one at a time
     # declared for one part, as every run enters the queue; it starts with room for all, and the others get to know
     machine(monkeypatch, tmp_path, ramUsedMiB=5000)
-    with run_tests.machine_place("minha", need=reserves.at_once_need("scripts", 1, scheduler.load_profile())) as ticket:
+    with machine_turns.machine_place("minha", need=reserves.at_once_need("scripts", 1, scheduler.load_profile())) as ticket:
         declared = lambda: [job.info["need"]["ramMiB"] for job in scheduler.live_jobs(scheduler.scheduler_dir() / "queue")]
         machine(monkeypatch, tmp_path, ramUsedMiB=15000)
         assert begin(ticket)[0] == 1 and declared() == [1000]
@@ -1282,7 +1283,7 @@ def test_as_many_parts_as_the_free_memory_takes_even_when_the_queue_is_empty(mon
     assert fit(ramUsedMiB=5000, cpuPercent=60)[0] == 2
     # what a run of the scheduler declared counts too, and not this run's own ticket
     machine(monkeypatch, tmp_path, ramUsedMiB=5000)
-    with run_tests.machine_place("outro", need=scheduler.Need(1, False, 11000.0, 0.0, 5.0)) as ticket:
+    with machine_turns.machine_place("outro", need=scheduler.Need(1, False, 11000.0, 0.0, 5.0)) as ticket:
         assert begin()[0] == 2
         assert begin(ticket)[0] == 4
     # what is declared is what will run
@@ -1537,7 +1538,7 @@ def test_the_heavy_lock_is_never_waited_for_with_the_machine_in_hand(monkeypatch
     waits. Here another process takes the lock between the look and the turn, once."""
     lock = Path(os.environ["CLIPFORGE_HEAVY_MEASURE_LOCK"])
     events, holder = [], subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
-    real = run_tests.machine_place
+    real = machine_turns.machine_place
 
     @contextmanager
     def place(*args, **need):
@@ -1555,9 +1556,9 @@ def test_the_heavy_lock_is_never_waited_for_with_the_machine_in_hand(monkeypatch
         lock.unlink()
 
     try:
-        monkeypatch.setattr(run_tests, "machine_place", place)
+        monkeypatch.setattr(machine_turns, "machine_place", place)
         monkeypatch.setattr(time, "sleep", sleep)
-        with run_tests.heavy_place("teste") as (ticket, pid):
+        with machine_turns.heavy_place("teste") as (ticket, pid):
             assert ticket and pid == os.getpid()
             assert json.loads(lock.read_text(encoding="utf-8"))["owner"] == "run_tests"
         assert events == ["máquina", "devolvida", "esperou", "máquina", "devolvida"]
@@ -1570,7 +1571,7 @@ def test_the_heavy_lock_is_never_waited_for_with_the_machine_in_hand(monkeypatch
 def test_a_run_inside_a_measurement_uses_its_lock_and_leaves_it(monkeypatch):
     lock = Path(os.environ["CLIPFORGE_HEAVY_MEASURE_LOCK"])
     lock.write_text(json.dumps({"owner": "scheduler-measure", "pid": os.getpid()}), encoding="utf-8")
-    with run_tests.heavy_place("medida") as (_, pid):
+    with machine_turns.heavy_place("medida") as (_, pid):
         assert pid == os.getpid()
     assert "scheduler-measure" in lock.read_text(encoding="utf-8")
 
