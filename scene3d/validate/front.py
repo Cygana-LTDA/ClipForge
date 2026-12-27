@@ -43,7 +43,7 @@ def front_props(room_data: dict) -> dict[str, bool]:
 
 
 def check(c, prop: dict, kind: str | None, asset: str | None, path: str) -> None:
-    """The `front` of one prop by itself. `c` is document._Checker."""
+    """The `front` of one prop by itself. `c` is fields.Checker."""
     if "front" not in prop:
         return
     p, v = path + "/front", prop["front"]

@@ -47,8 +47,9 @@ from scene3d.library.credits import credit_entries, write_credits
 from scene3d.library.imagesize import image_info
 from scene3d.validate import moves
 from scene3d.validate import registry as R
+from scene3d.validate.build_input import build_render_input, profile_block
 from scene3d.validate.issues import ValidationFailed, canonical_json, loads_strict, read_text
-from scene3d.validate.render_input import build_render_input, profile_block, validate_render_input
+from scene3d.validate.render_input import validate_render_input
 from scene3d.validate.resolve import frame_cache_key, profile_for_key
 
 from . import audio, encode, flashcheck, images, masks, queue, relight, screens

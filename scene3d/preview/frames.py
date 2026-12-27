@@ -214,7 +214,7 @@ def select_piece_frames(rooms: list[dict], fps: int, output_offset: int = 0) -> 
 
 
 def board_rooms(scene, words: dict | None = None) -> list[dict]:
-    """Board input from a resolved scene (scene3d.validate.document.ResolvedScene)."""
+    """Board input from a resolved scene (scene3d.validate.scene.ResolvedScene)."""
     from scene3d.validate.resolve import event_frames
     out = [{"id": r.id, "take": r.take, "startFrame": r.start_frame, "frames": r.frames,
             "events": [{k: e[k] for k in ("frame", "frames", "do", "target")} for e in event_frames(scene, r, words)]}

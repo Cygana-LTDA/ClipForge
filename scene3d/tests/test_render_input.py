@@ -6,8 +6,9 @@ from pathlib import Path
 import pytest
 
 from scene3d.validate import registry as R
+from scene3d.validate.build_input import build_render_input
 from scene3d.validate.issues import ValidationFailed
-from scene3d.validate.render_input import build_render_input, validate_render_input
+from scene3d.validate.render_input import validate_render_input
 
 from .conftest import FIXTURES, load_json
 
@@ -116,3 +117,105 @@ def test_check_files_rehashes(tmp_path, context):
     changed.write_bytes(b"outro")
     trios = {i.trio() for i in validate_render_input(d, check_files=True)}
     assert ("error", "file.hash_mismatch", "/assets/0/files/0/sha256") in trios
+
+
+def test_one_run_names_every_problem_in_the_order_of_the_input():
+    """The pinned versions, the takes and rooms, the profile, the files and the recorded pictures, each with
+    its own problems; `masks` asks for a Workbench session and `probes` for a room without people."""
+    data = load_json(FIXTURES / "render-input" / "valid" / "proof-N4.json")
+    data.update(extra=1, fps=25, blender=5, seed=-1)
+    data["document"]["sha256"] = "A"
+    data["builder"]["version"] = "0.0.1"
+    data["output"]["dir"] = "out"
+    data["takes"][1]["startFrame"] = 95
+    rack, corridor, office = data["rooms"]
+    rack.update(takeHash="x", frames=90)
+    rack["events"][0].update(frame=80, frames=20)
+    corridor["events"] = None
+    office["take"] = "B9"
+    data["profile"].update(samples=1, frames=[0, 1, 2, 3])
+    data["assets"][1]["files"][0].update(role="nada", bytes=0)
+    data.update(masks=["rack"], probes=["rack", "nada"])
+    data["people"] = [{"room": "rack", "slot": "leon", "mode": "voz", "material": {"slot": "leon"}, "sequence": {}}]
+    data["screens"] = [{"room": "nada", "prop": "tela", "material": {}, "sequence": {}},
+                       {"room": "corredor", "prop": "tela", "sequence": None, "material": {
+                           "prop": "outra", "video": "x", "start": None, "end": None, "frames": 9, "size": [0, 1]}}]
+    issues = [(i.code, i.path) for i in validate_render_input(data)]
+    # the missing fields of the empty pictures are the shape check's (test_fields.py)
+    assert [i for i in issues if i[0] != "field.required"] == [
+        ("field.unknown", "/extra"),
+        ("value.invalid", "/document/sha256"),
+        ("type.invalid", "/blender"),
+        ("builder.version_mismatch", "/builder/version"),
+        ("value.invalid", "/fps"),
+        ("value.invalid", "/seed"),
+        ("value.invalid", "/output/dir"),
+        ("timing.not_contiguous", "/takes/1/startFrame"),
+        ("value.invalid", "/rooms/0/takeHash"),
+        ("event.out_of_room", "/rooms/0/events/0/frames"),
+        ("timing.not_contiguous", "/rooms/1/startFrame"),
+        ("type.invalid", "/rooms/1/events"),
+        ("ref.take_unknown", "/rooms/2/take"),
+        ("timing.not_contiguous", "/rooms/2/startFrame"),
+        ("timing.total_mismatch", "/totalFrames"),
+        ("profile.mismatch", "/profile/samples"),
+        ("value.out_of_range", "/profile/frames"),
+        ("value.invalid", "/masks"),
+        ("ref.room_unknown", "/probes/1"),
+        ("value.invalid", "/probes"),
+        ("value.invalid", "/assets/1/files/0/role"),
+        ("value.invalid", "/assets/1/files/0/bytes"),
+        ("value.invalid", "/people/0/mode"),
+        ("value.invalid", "/people/0/material"),
+        ("value.invalid", "/people/0/material/fgr"),
+        ("value.invalid", "/people/0/material/pha"),
+        ("type.invalid", "/people/0/material/plane"),
+        ("value.invalid", "/people/0/material/frames"),
+        ("value.invalid", "/people/0/sequence/path"),
+        ("value.invalid", "/people/0/sequence/sha256"),
+        ("ref.room_unknown", "/screens/0/room"),
+        ("value.invalid", "/screens/1/material/prop"),
+        ("value.invalid", "/screens/1/material/video"),
+        ("value.invalid", "/screens/1/material/frames"),
+        ("value.invalid", "/screens/1/material/start"),
+        ("type.invalid", "/screens/1/material/size"),
+        ("type.invalid", "/screens/1/sequence")]
+
+
+def test_the_takes_may_miss_the_scene_by_one_frame():
+    for extra, want in ((1, []), (2, [("timing.total_mismatch", "/takes")])):
+        data = load_json(FIXTURES / "render-input" / "valid" / "proof-N4.json")
+        data["takes"][-1]["frames"] += extra
+        assert [(i.code, i.path) for i in validate_render_input(data)] == want
+
+
+def test_an_event_starts_inside_its_room():
+    data = load_json(FIXTURES / "render-input" / "valid" / "proof-N4.json")
+    room = data["rooms"][0]
+    room["events"][0].update(frame=room["frames"], frames=None)
+    assert [(i.code, i.path) for i in validate_render_input(data)] == [("value.invalid", "/rooms/0/events/0/frame")]
+
+
+def test_a_screen_comes_once_per_room():
+    data = load_json(FIXTURES / "render-input" / "valid" / "proof-N4.json")
+    data["screens"] = [{"room": "rack", "prop": "tela", "material": {}, "sequence": {}}] * 2
+    issues = [(i.code, i.path) for i in validate_render_input(data) if i.path.startswith("/screens/1")]
+    assert issues == [("id.duplicate", "/screens/1/prop")]
+
+
+def test_the_range_ends_with_the_scene():
+    for past, want in ((0, []), (1, [("value.out_of_range", "/profile/range")])):
+        data = load_json(FIXTURES / "render-input" / "valid" / "delivery-N7.json")
+        data["profile"]["range"] = [data["totalFrames"] - 10, data["totalFrames"] + past]
+        assert [(i.code, i.path) for i in validate_render_input(data)] == want
+
+
+def test_only_a_person_in_a_layer_follows_the_soles():
+    data = load_json(FIXTURES / "render-input" / "valid" / "proof-N4.json")
+    room = data["rooms"][0]
+    follow = {"eye": [0, 1.4, 1], "rows": [[0, 1], [1, 1]], "scale": [1] * room["frames"]}
+    for mode, want in (("layer", []), ("card", ["só no modo layer"])):
+        data["people"] = [{"room": room["id"], "slot": "leon", "mode": mode, "sequence": {},
+                           "material": {"slot": "leon", "mode": mode, "frames": room["frames"], "follow": follow}}]
+        said = [i.message for i in validate_render_input(data) if i.path == "/people/0/material/follow"]
+        assert said == want

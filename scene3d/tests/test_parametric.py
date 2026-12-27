@@ -6,15 +6,14 @@ import itertools
 import pytest
 
 from scene3d.builder import equipment as E
-from scene3d.validate import document
 from scene3d.validate import registry as R
-from scene3d.validate.document import _Checker, validate_document
+from scene3d.validate.document import validate_document
+from scene3d.validate.fields import Checker
 from scene3d.validate.parametric import check, prop_size
 from scene3d.validate.resolve import take_hash
 
 from .conftest import FIXTURES, load_json
 
-hooked = pytest.mark.skipif("dims" not in document._PROP, reason="props[].dims ainda não está em document._PROP")
 KINDS = sorted(k for k, s in R.PROCEDURAL_PROPS.items() if "dims" in s)
 
 
@@ -60,7 +59,7 @@ def test_bevel_box_is_closed_and_faces_out():
 
 
 def _issues(prop, kind):
-    c = _Checker()
+    c = Checker()
     out = check(c, prop, kind, "/p", lambda v, path: v)
     return out, [(i.code, i.path) for i in c.iss.items]
 
@@ -82,7 +81,6 @@ def test_prop_size():
     assert prop_size({"procedural": "rack-19"}) == (0.6, 0.8, 2.0)
 
 
-@hooked
 def test_document_budget_hash_and_box(context):
     from scene3d.lint import boxes
     base = load_json(FIXTURES / "documents" / "valid" / "three-rooms.json")

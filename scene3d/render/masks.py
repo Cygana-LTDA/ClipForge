@@ -54,7 +54,7 @@ def rendered_rooms(data: dict) -> set:
 def session_input(data: dict, rooms: list[str]) -> dict:
     """The render input of the session that draws the masks of `rooms`: the first frame of each in the
     Workbench (a session has to render something) and `masks`."""
-    from scene3d.validate.render_input import profile_block
+    from scene3d.validate.build_input import profile_block
     first = {r["id"]: r["startFrame"] for r in data["rooms"]}
     return {**data, "profile": profile_block("N1", frames=sorted(first[r] for r in rooms)), "masks": rooms}
 

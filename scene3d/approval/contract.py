@@ -34,6 +34,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from scene3d.validate.fields import check_fields
 from scene3d.validate.issues import Issues, StrictJsonError, loads_strict, pointer, read_text
 
 SCHEMA = "clipforge.scene3d-approval"
@@ -71,17 +72,8 @@ def validate_approval(source) -> list:
     else:
         data = source
 
-    def fields(obj, allowed, path) -> bool:
-        if not isinstance(obj, dict):
-            iss.error("type.invalid", path, "precisa ser objeto")
-            return False
-        for k in obj:
-            if k not in allowed:
-                iss.error("field.unknown", path + pointer(k), f"campo desconhecido {k!r}")
-        for k in sorted(allowed):
-            if k not in obj:
-                iss.error("field.required", path + pointer(k), f"campo obrigatório {k!r}")
-        return True
+    def fields(obj, every, path) -> bool:          # no field of this contract is optional
+        return check_fields(iss, obj, every, every, path)
 
     def hashes(obj, path):
         for k in ("takeHash", "editTake"):

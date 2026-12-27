@@ -14,9 +14,11 @@ from scene3d.lint.projection import camera_at
 from scene3d.render import screens
 from scene3d.render.tools import ffmpeg_path
 from scene3d.validate import registry as R
-from scene3d.validate.document import _Checker, validate_file
+from scene3d.validate.build_input import build_render_input
+from scene3d.validate.document import validate_file
 from scene3d.validate.edit import load_edit
-from scene3d.validate.render_input import build_render_input, validate_render_input
+from scene3d.validate.fields import Checker
+from scene3d.validate.render_input import validate_render_input
 from scene3d.validate.resolve import ResolveError, take_hash
 from scene3d.validate.screen import check, frame_size
 
@@ -32,7 +34,7 @@ def _video(path, source="testsrc2=size=640x360:rate=25:duration=1"):
 
 
 def _issues(screen, kind=CART):
-    c = _Checker()
+    c = Checker()
     check(c, {"screen": screen}, kind, "/p")
     return [(i.code, i.path) for i in c.iss.items]
 
@@ -181,7 +183,7 @@ def test_e2e_the_video_advances(piece, tmp_path):
 def test_the_screen_counts_in_the_room_budget():
     """One 960 x 538 frame of the video on the card, about 0.12 of a 2k texture, per screen."""
     from scene3d.library.catalog import load_library
-    from scene3d.validate.document import room_budget
+    from scene3d.validate.assets import room_budget
     lib = load_library(FIXTURES / "library" / "library.json")
     plain, one, two = (room_budget(lib, "sala-servidor", [], [], [CART], [CART] * n) for n in range(3))
     w, h = frame_size(CART)

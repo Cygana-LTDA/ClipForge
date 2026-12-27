@@ -9,7 +9,8 @@ from scene3d.lint.projection import Camera
 from scene3d.person import placement
 from scene3d.validate import moves
 from scene3d.validate import registry as R
-from scene3d.validate.document import _Checker, validate_document
+from scene3d.validate.document import validate_document
+from scene3d.validate.fields import Checker
 from scene3d.validate.issues import Issues
 from scene3d.validate.resolve import take_hash
 
@@ -60,7 +61,7 @@ def test_the_move_eases_in_and_out():
 @pytest.mark.parametrize("change, path", [
     ({"angle": 0.2}, "/camera/angle"), ({"angle": 40}, "/camera/angle"), ({"pivot": "x"}, "/camera/pivot")])
 def test_field_ranges(change, path):
-    c = _Checker()
+    c = Checker()
     moves.check_fields(c, {**ORBIT, **change})
     assert [i.path for i in c.iss.items] == [path]
 
