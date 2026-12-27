@@ -22,7 +22,10 @@ import build
 import cached_blocks
 import final_video
 import media_cache
+import media_tools
+import module_home
 import sfx
+import speech
 from build_cache import file_stamp
 from build_molds import Molds, fingerprint
 from test_build_compose import png_bytes, write_png
@@ -91,18 +94,18 @@ def ui_png(look: tuple) -> bytes:
 
 
 def copy_skill(skill: Path) -> None:
-    shutil.copytree(adlib.MODULE_DIR / "template", skill / "template")
-    shutil.copytree(adlib.BRANDS_DIR / "pixel", skill / "brands" / "pixel")
+    shutil.copytree(module_home.MODULE_DIR / "template", skill / "template")
+    shutil.copytree(module_home.BRANDS_DIR / "pixel", skill / "brands" / "pixel")
     renderer = skill / "renderer"
     (renderer / "node_modules" / "puppeteer-core").mkdir(parents=True)
     for name in ("frames.js", "probe.js", "package-lock.json"):
-        shutil.copyfile(adlib.MODULE_DIR / "renderer" / name, renderer / name)
+        shutil.copyfile(module_home.MODULE_DIR / "renderer" / name, renderer / name)
 
 
 def fake_renderer(monkeypatch, skill: Path, calls: list):
     """The Skill copy at `skill` (copy_skill) and a frames.js that writes ui_look."""
-    monkeypatch.setattr(adlib, "MODULE_DIR", skill)
-    monkeypatch.setattr(adlib, "BRANDS_DIR", skill / "brands")
+    monkeypatch.setattr(module_home, "MODULE_DIR", skill)
+    monkeypatch.setattr(module_home, "BRANDS_DIR", skill / "brands")
     real_run = subprocess.run
 
     def run(args, **kwargs):
@@ -136,16 +139,16 @@ def prepare(monkeypatch, tmp: Path, calls: list) -> None:
     monkeypatch.setattr(media_cache, "_ids", {})
     monkeypatch.delenv(cached_blocks.BLOCKS_ENV, raising=False)
     monkeypatch.setattr(cached_blocks, "BLOCK_SECONDS", 1)
-    monkeypatch.setattr(adlib, "transcribe", fake_words)
+    monkeypatch.setattr(speech, "transcribe", fake_words)
     fake_renderer(monkeypatch, tmp / "skill", calls)
 
 
 def make_source(tmp: Path) -> None:
     tmp.mkdir()
-    adlib.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=3.6",
-               "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=48000:duration=3.6",
-               "-c:v", "libx264", "-threads:v", "2", "-pix_fmt", "yuv420p", "-c:a", "aac",
-               "-shortest", str(tmp / "raw.mp4")])
+    media_tools.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=3.6",
+                     "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=48000:duration=3.6",
+                     "-c:v", "libx264", "-threads:v", "2", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                     "-shortest", str(tmp / "raw.mp4")])
     copy_skill(tmp / "skill")
 
 
@@ -204,7 +207,7 @@ def decode(path: Path) -> np.ndarray:
 
 
 def stream(path: Path, kind: str) -> dict:
-    return next(s for s in adlib.ffprobe_json(str(path))["streams"] if s["codec_type"] == kind)
+    return next(s for s in media_tools.ffprobe_json(str(path))["streams"] if s["codec_type"] == kind)
 
 
 def audio_packets(path: Path) -> str:
@@ -303,7 +306,7 @@ def test_failure_mid_encode_keeps_previous_outputs(built, monkeypatch, capsys):
     receipt = (work / ".build-cache" / "compose.json").read_bytes()
 
     write_edit(tmp, R1={"text": "Ei"}, R3={"text": "Ei"})    # two takes, four blocks
-    real = adlib.run
+    real = media_tools.run
     encodes = []
 
     def flaky(cmd, *a, **k):
@@ -314,7 +317,7 @@ def test_failure_mid_encode_keeps_previous_outputs(built, monkeypatch, capsys):
                 raise RuntimeError("ffmpeg killed mid-encode")
         return real(cmd, *a, **k)
 
-    monkeypatch.setattr(adlib, "run", flaky)
+    monkeypatch.setattr(media_tools, "run", flaky)
     with pytest.raises(RuntimeError, match="killed"):
         cli(monkeypatch, capsys, edit, work, out, "--blocks", "--overwrite")
     for p, data in before.items():
@@ -324,7 +327,7 @@ def test_failure_mid_encode_keeps_previous_outputs(built, monkeypatch, capsys):
     leftovers = [p.name for p in (work / "cache" / "blocks").iterdir() if p.name.startswith(".")]
     assert leftovers == [], leftovers
 
-    monkeypatch.setattr(adlib, "run", real)
+    monkeypatch.setattr(media_tools, "run", real)
     log = cli(monkeypatch, capsys, edit, work, out, "--blocks", "--overwrite")
     # the block finished before the failure was published and is reused now
     assert "reaproveitados 4:" in log and "recodificados 3:" in log
@@ -410,8 +413,8 @@ def test_short_plate_never_reaches_the_base(built_base, monkeypatch, capsys):
 def test_check_timeline_rejects_a_gap(setup):
     tmp, _ = setup
     a = tmp / "a.mp4"
-    adlib.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x64:r=30:d=0.5",
-               "-vf", "select='not(eq(n\\,7))'", "-fps_mode", "passthrough", "-c:v", "libx264", str(a)])
+    media_tools.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x64:r=30:d=0.5",
+                     "-vf", "select='not(eq(n\\,7))'", "-fps_mode", "passthrough", "-c:v", "libx264", str(a)])
     with pytest.raises(RuntimeError, match="not continuous|expected"):
         cached_blocks.check_timeline(a, 14)
 
@@ -426,10 +429,10 @@ def test_join_ignores_a_short_last_frame_in_a_block(setup):
         p = tmp / f"blk{i}.mp4"
         last = "if(eq(N\\,%d)\\,DURATION-5\\,DURATION)" % (n - 1)
         enc = tmp / f"enc{i}.mp4"
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={color}:s=64x64:r=30:d=1",
-                   "-frames:v", str(n), "-c:v", "libx264", "-g", "1", "-video_track_timescale", "15360", str(enc)])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={color}:s=64x64:r=30:d=1",
+                         "-frames:v", str(n), "-c:v", "libx264", "-g", "1", "-video_track_timescale", "15360", str(enc)])
         # stream copy: packet durations are in 1/15360 here, so the last frame loses 5 ticks
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(enc), "-c", "copy", "-bsf:v", f"setts=duration='{last}'", str(p)])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(enc), "-c", "copy", "-bsf:v", f"setts=duration='{last}'", str(p)])
         files.append(p)
         metas.append({"frames": n, "extradata": "same"})
     durations = [float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",

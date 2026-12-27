@@ -14,6 +14,8 @@ import pytest
 
 import adlib
 import base_stage
+import media_tools
+import module_home
 import plate_filters
 import preview
 import take_plates
@@ -245,8 +247,8 @@ def test_fill_on_freeze_and_ramp_pictures(tmp_path):
 @needs_ffmpeg
 def test_changing_a_box_re_encodes_only_that_plate(tmp_path, monkeypatch):
     encodes = []
-    real = adlib.run
-    monkeypatch.setattr(adlib, "run", lambda cmd, *a, **kw: (encodes.append(cmd) if "libx264" in cmd else None) or real(cmd, *a, **kw))
+    real = media_tools.run
+    monkeypatch.setattr(media_tools, "run", lambda cmd, *a, **kw: (encodes.append(cmd) if "libx264" in cmd else None) or real(cmd, *a, **kw))
     work, cache = tmp_path / "work", tmp_path / "cache"
     work.mkdir()
     _source(tmp_path / "src.mp4", 1.5)
@@ -283,7 +285,7 @@ def test_preview_marks_the_boxes_of_each_key_frame(tmp_path):
 
 # ------------------------------------------------------------------ same fixtures as ClipForge.Core
 
-CORE_FIXTURES = adlib.MODULE_DIR.parent / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
+CORE_FIXTURES = module_home.MODULE_DIR.parent / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
 
 
 @pytest.mark.parametrize("name,msg", [

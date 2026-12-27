@@ -10,6 +10,7 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_files
 import adcolor
 import adlib
+import media_tools
 
 RAMP_FPS = 240   # motion-interpolated frames per second a slow-motion ramp picks from
 # Cache version of ramp plates (plate key). v1 plates were assembled with the concat demuxer
@@ -71,8 +72,8 @@ def _sparse_native_frames(k: adlib.Take, vf: str, fps: int, times: list[float], 
     fps= keeps the timestamps), the picks are made on those times exactly as in the <= 4x path, and
     a second pass selects just those frames by number before the plate filter. Both passes cut the
     same span with the same options, so `n` of select counts the same frames showinfo listed."""
-    r = adlib.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", *cut, "-vf", "showinfo",
-                   "-fps_mode", "passthrough", "-f", "null", "-"])
+    r = media_tools.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", *cut, "-vf", "showinfo",
+                         "-fps_mode", "passthrough", "-f", "null", "-"])
     # (time, frame number) sorted by time; select's n is showinfo's n (decode output order)
     frames = sorted((float(m.group(2)), int(m.group(1))) for m in _SHOWINFO_PTS.finditer(r.stderr or ""))
     if not frames:
@@ -82,8 +83,8 @@ def _sparse_native_frames(k: adlib.Take, vf: str, fps: int, times: list[float], 
     # the select list can be thousands of characters: FFmpeg 7+ reads the option from a file (-/opt)
     script = tmp_dir / "select.txt"
     script.write_text(adcolor.ready(f"select='{_select_expr(keep)}',{_without_fps(vf, fps)}"), encoding="utf-8")
-    adlib.run(["ffmpeg", "-v", "error", "-y", *cut, "-/filter:v", str(script), "-fps_mode", "passthrough",
-               str(tmp_dir / "f%05d.png")])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", *cut, "-/filter:v", str(script), "-fps_mode", "passthrough",
+                     str(tmp_dir / "f%05d.png")])
     hi = sorted(tmp_dir.glob("f*.png"))
     if len(hi) != len(keep):
         raise RuntimeError(f"take {k.id}: ffmpeg wrote {len(hi)} ramp frames, {len(keep)} were selected")
@@ -101,9 +102,9 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
     span = ramp["end"] - k.video_start
     times = adlib.ramp_times(frames, ed.fps, span, ramp["from"], ramp["to"])
     native = ramp_is_native(ramp)
-    adlib.log(f"take {k.id}: " + (f"velocidade constante {ramp['from']:g}x, " if ramp["from"] == ramp["to"] else
-                                  f"rampa de {ramp['from']:g}x a {ramp['to']:g}x, ")
-              + ("quadros nativos da fonte" if native else f"interpolada a {RAMP_FPS} qps"))
+    media_tools.log(f"take {k.id}: " + (f"velocidade constante {ramp['from']:g}x, " if ramp["from"] == ramp["to"] else
+                                        f"rampa de {ramp['from']:g}x a {ramp['to']:g}x, ")
+                    + ("quadros nativos da fonte" if native else f"interpolada a {RAMP_FPS} qps"))
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
     tmp_dir.mkdir(parents=True)
@@ -114,18 +115,18 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
         elif native:
             # passthrough: one PNG per decoded frame, no fps= resampling; showinfo gives each
             # frame's time after the seek, so a variable-rate phone file is picked by time, not index
-            r = adlib.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-y", *cut,
-                           "-vf", f"{_without_fps(vf, ed.fps)},showinfo", "-fps_mode", "passthrough",
-                           str(tmp_dir / "f%05d.png")])
+            r = media_tools.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-y", *cut,
+                                 "-vf", f"{_without_fps(vf, ed.fps)},showinfo", "-fps_mode", "passthrough",
+                                 str(tmp_dir / "f%05d.png")])
             hi = sorted(tmp_dir.glob("f*.png"))
             pts = sorted(float(m.group(2)) for m in _SHOWINFO_PTS.finditer(r.stderr or ""))
             if hi and len(pts) != len(hi):
                 raise RuntimeError(f"take {k.id}: ffmpeg wrote {len(hi)} ramp frames but reported {len(pts)} times")
             picks = nearest_frames(times, pts)
         else:
-            adlib.run(["ffmpeg", "-v", "error", "-y", *cut,
-                       "-vf", f"{vf},minterpolate=fps={RAMP_FPS}:mi_mode=mci:mc_mode=aobmc:vsbmc=1",
-                       str(tmp_dir / "f%05d.png")])
+            media_tools.run(["ffmpeg", "-v", "error", "-y", *cut,
+                             "-vf", f"{vf},minterpolate=fps={RAMP_FPS}:mi_mode=mci:mc_mode=aobmc:vsbmc=1",
+                             str(tmp_dir / "f%05d.png")])
             hi = sorted(tmp_dir.glob("f*.png"))
             picks = [min(len(hi) - 1, round(t * RAMP_FPS)) for t in times]
         if not hi:
@@ -137,9 +138,9 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
         seq.mkdir()
         for n, i in enumerate(picks):
             ad_files.link_or_copy(hi[i], seq / f"s{n:05d}.png")
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(ed.fps), "-start_number", "0",
-                   "-i", str(seq / "s%05d.png"), "-frames:v", str(frames),
-                   *(["-vf", f"format=yuv420p,{post_vf}"] if post_vf else []), "-an", "-c:v", "libx264",
-                   "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(dst)])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(ed.fps), "-start_number", "0",
+                         "-i", str(seq / "s%05d.png"), "-frames:v", str(frames),
+                         *(["-vf", f"format=yuv420p,{post_vf}"] if post_vf else []), "-an", "-c:v", "libx264",
+                         "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(dst)])
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

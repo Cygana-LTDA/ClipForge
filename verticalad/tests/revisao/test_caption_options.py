@@ -3,12 +3,12 @@ import json
 
 import pytest
 
-import adlib
+import module_home
 import caption_options as co
 import overlay_folder
 from test_caption_fit import group, overlay_workspace, real_page
 
-KITS = {p.parent.name: json.loads(p.read_text(encoding="utf-8"))["colors"] for p in adlib.BRANDS_DIR.glob("*/brand.json")}
+KITS = {p.parent.name: json.loads(p.read_text(encoding="utf-8"))["colors"] for p in module_home.BRANDS_DIR.glob("*/brand.json")}
 
 
 @pytest.mark.parametrize("brand", KITS)

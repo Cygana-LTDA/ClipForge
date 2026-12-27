@@ -14,6 +14,7 @@ import base_stage
 import build
 import build_stages
 import media_cache
+import media_tools
 import overlay_folder
 import take_speech
 import words_stage
@@ -24,9 +25,9 @@ pytestmark = [pytest.mark.render, pytest.mark.skipif(not shutil.which("ffmpeg") 
 
 @pytest.fixture
 def silent(tmp_path):
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=gray:s=64x64:r=30:d=3",
-               "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "3", "-c:v", "libx264", "-preset", "ultrafast",
-               "-pix_fmt", "yuv420p", "-c:a", "aac", str(tmp_path / "raw.mp4")])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=gray:s=64x64:r=30:d=3",
+                     "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "3", "-c:v", "libx264", "-preset", "ultrafast",
+                     "-pix_fmt", "yuv420p", "-c:a", "aac", str(tmp_path / "raw.mp4")])
     return write_edit(tmp_path, takes=TAKES[:1]), tmp_path / "work"
 
 
@@ -75,9 +76,9 @@ def test_synthetic_words_build_a_draft_and_mark_words_json(silent, capsys):
 
 
 def test_real_words_leave_words_json_as_it_was(tmp_path, monkeypatch):
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=gray:s=64x64:r=30:d=3", "-f", "lavfi", "-i",
-               "sine=frequency=330:sample_rate=48000:duration=3", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
-               "-c:a", "aac", "-shortest", str(tmp_path / "raw.mp4")])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=gray:s=64x64:r=30:d=3", "-f", "lavfi", "-i",
+                     "sine=frequency=330:sample_rate=48000:duration=3", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+                     "-c:a", "aac", "-shortest", str(tmp_path / "raw.mp4")])
     FakeWhisper(monkeypatch)
     work = tmp_path / "work"
     work.mkdir()

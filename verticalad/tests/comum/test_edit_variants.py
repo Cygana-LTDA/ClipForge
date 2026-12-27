@@ -8,14 +8,17 @@ import subprocess
 import numpy as np
 import pytest
 
+import ad_grade
 import ad_sound
 import ad_timing
 import adlib
 import base_stage
 import build
 import media_cache
+import module_home
 import overlay_folder
 import plate_filters
+import speech
 import take_speech
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="ffmpeg not on PATH")
@@ -86,16 +89,16 @@ def test_ads_still_require_the_end_card(tmp_path):
 # ------------------------------------------------------------------ grade
 
 def test_grade_preset_strings_render_the_historical_filters():
-    assert adlib.grade_filter("lotus-dark") == adlib.GRADES["lotus-dark"]
-    assert adlib.grade_filter(None) == adlib.GRADES["lotus-dark"]
-    assert adlib.grade_filter({"preset": "neutral"}) == adlib.GRADES["neutral"]
-    assert adlib.grade_filter({"preset": "lotus-dark", "contrast": 1.0, "exposure": 0}) == adlib.GRADES["lotus-dark"]
+    assert ad_grade.grade_filter("lotus-dark") == ad_grade.GRADES["lotus-dark"]
+    assert ad_grade.grade_filter(None) == ad_grade.GRADES["lotus-dark"]
+    assert ad_grade.grade_filter({"preset": "neutral"}) == ad_grade.GRADES["neutral"]
+    assert ad_grade.grade_filter({"preset": "lotus-dark", "contrast": 1.0, "exposure": 0}) == ad_grade.GRADES["lotus-dark"]
 
 
 def test_grade_object_adds_filters_after_the_preset_in_order():
-    f = adlib.grade_filter({"preset": "neutral", "vignette": 0.75, "saturation": 0.9, "contrast": 1.1,
-                            "tint": 20, "temperature": 50, "exposure": 0.5})
-    assert f == (adlib.GRADES["neutral"] + ",exposure=exposure=0.5,colortemperature=temperature=5000,"
+    f = ad_grade.grade_filter({"preset": "neutral", "vignette": 0.75, "saturation": 0.9, "contrast": 1.1,
+                               "tint": 20, "temperature": 50, "exposure": 0.5})
+    assert f == (ad_grade.GRADES["neutral"] + ",exposure=exposure=0.5,colortemperature=temperature=5000,"
                  "colorchannelmixer=gg=0.9800,eq=contrast=1.1:saturation=0.9,vignette=angle=0.7854")
 
 
@@ -111,7 +114,7 @@ def test_invalid_grades_are_rejected(tmp_path, g, msg):
 def test_take_filter_uses_the_grade_object(tmp_path):
     ed = _load(tmp_path, _doc(grade={"preset": "lotus-dark", "exposure": -0.3}))
     vf = plate_filters.take_video_filter(ed, ed.takes[0], tonemap=False)
-    assert adlib.GRADES["lotus-dark"] + ",exposure=exposure=-0.3,unsharp" in vf
+    assert ad_grade.GRADES["lotus-dark"] + ",exposure=exposure=-0.3,unsharp" in vf
 
 
 def _mean_rgb(vf: str) -> np.ndarray:
@@ -131,8 +134,8 @@ def _mean_rgb(vf: str) -> np.ndarray:
     ("saturation", 0.0, lambda a, b: np.ptp(b) < 6),
 ])
 def test_grade_adjustments_move_the_picture_the_documented_way(key, value, check):
-    base = _mean_rgb(adlib.grade_filter({"preset": "neutral"}))
-    moved = _mean_rgb(adlib.grade_filter({"preset": "neutral", key: value}))
+    base = _mean_rgb(ad_grade.grade_filter({"preset": "neutral"}))
+    moved = _mean_rgb(ad_grade.grade_filter({"preset": "neutral", key: value}))
     assert check(base, moved), (base, moved)
 
 
@@ -219,7 +222,7 @@ def test_whisper_words_are_cached_per_take(tmp_path, monkeypatch):
     src.write_bytes(b"x")
     ed = _load(tmp_path, _doc())
     calls = []
-    monkeypatch.setattr(adlib, "transcribe", lambda a, hot, lang: calls.append(1) or [{"text": "Quem", "start": 0.0, "end": 0.2, "p": 1.0}])
+    monkeypatch.setattr(speech, "transcribe", lambda a, hot, lang: calls.append(1) or [{"text": "Quem", "start": 0.0, "end": 0.2, "p": 1.0}])
     k = ed.takes[0]
     w1 = take_speech.cached_transcription(k, None, "", "pt", tmp_path / "cache")
     w2 = take_speech.cached_transcription(k, None, "", "pt", tmp_path / "cache")
@@ -293,7 +296,7 @@ def test_safe_layout_only_when_the_edit_declares_covering_destinations(tmp_path)
 
 
 def test_template_safe_layout_rules_stay_inside_the_common_area():
-    tpl = adlib.MODULE_DIR / "template"
+    tpl = module_home.MODULE_DIR / "template"
     html = (tpl / "overlay.html").read_text(encoding="utf-8")
     eng = (tpl / "engine.js").read_text(encoding="utf-8")
     assert "body.safe-layout #hook{top:305px !important}" in html            # >= 288 (Shorts top)

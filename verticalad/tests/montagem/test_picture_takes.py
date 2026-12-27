@@ -13,6 +13,7 @@ import pytest
 import ad_files
 import adlib
 import base_stage
+import media_tools
 import speed_ramp
 import take_plates
 
@@ -75,9 +76,9 @@ def test_sources_used_only_as_picture_are_probed_and_cropped_against(tmp_path, m
     for s in ed.sources.values():
         s.path.write_bytes(b"x")
     sizes = {"cliente.mov": (1080, 1920), "ti.mov": (720, 1280)}
-    monkeypatch.setattr(adlib, "probe_source", lambda f: {"width": sizes[f.split("\\")[-1].split("/")[-1]][0],
-                                                          "height": sizes[f.split("\\")[-1].split("/")[-1]][1], "fps": 30.0,
-                                                          "hdr": False, "videoStart": 0.0, "audioStart": 0.0})
+    monkeypatch.setattr(media_tools, "probe_source", lambda f: {"width": sizes[f.split("\\")[-1].split("/")[-1]][0],
+                                                                "height": sizes[f.split("\\")[-1].split("/")[-1]][1], "fps": 30.0,
+                                                                "hdr": False, "videoStart": 0.0, "audioStart": 0.0})
     probes = take_plates.check_v2_sources(ed)
     assert set(probes) == {"CLI", "TI"}
     ed.takes[0].frame = {**ed.takes[0].frame, "scale": 1.0, "cropX": 50}
@@ -94,14 +95,14 @@ def test_base_cuts_the_plate_from_the_picture(tmp_path, monkeypatch):
         calls.append(cmd)
         return SimpleNamespace(stdout=str(ed.total_frames), returncode=0)
 
-    monkeypatch.setattr(adlib, "run", run)
+    monkeypatch.setattr(media_tools, "run", run)
     base_stage.stage_base(ed, tmp_path)
     plates = [c for c in calls if "-an" in c]
     assert len(plates) == 2
     first = plates[0]
     assert first[first.index("-i") + 1].endswith("ti.mov")
     assert float(first[first.index("-ss") + 1]) == pytest.approx(0.6167 - 0.0, abs=1e-3)
-    assert adlib.TONEMAP_HDR in first[first.index("-vf") + 1]        # HDR of the picture source, not of the audio one
+    assert media_tools.TONEMAP_HDR in first[first.index("-vf") + 1]        # HDR of the picture source, not of the audio one
     assert first[first.index("-frames:v") + 1] == str(ed.takes[0].frames)
 
 
@@ -117,7 +118,7 @@ def test_freeze_holds_the_picture_frame(tmp_path, monkeypatch):
     assert not ed.takes[1].video_freeze
     monkeypatch.setattr(take_plates, "check_v2_sources", lambda e: {"CLI": {"hdr": False}, "TI": {"hdr": False}})
     calls = []
-    monkeypatch.setattr(adlib, "run", lambda cmd, *a, **kw: calls.append(cmd) or SimpleNamespace(stdout=str(ed.total_frames)))
+    monkeypatch.setattr(media_tools, "run", lambda cmd, *a, **kw: calls.append(cmd) or SimpleNamespace(stdout=str(ed.total_frames)))
     base_stage.stage_base(ed, tmp_path)
     first = [c for c in calls if "-an" in c][0]
     assert float(first[first.index("-ss") + 1]) == pytest.approx(0.45)          # no lead before the still
@@ -215,7 +216,7 @@ def test_base_builds_a_ramp_plate(tmp_path, monkeypatch):
             calls.append([p.read_text() for p in sorted(seq.glob("s*.png"))])
         return SimpleNamespace(stdout=str(ed.total_frames), stderr="")
 
-    monkeypatch.setattr(adlib, "run", run)
+    monkeypatch.setattr(media_tools, "run", run)
     base_stage.stage_base(ed, tmp_path)
     interp = next(c for c in calls if c[-1].endswith("f%05d.png"))
     assert interp[interp.index("-i") + 1].endswith("ti.mov") and "minterpolate=fps=240" in interp[interp.index("-vf") + 1]
@@ -250,7 +251,7 @@ def test_fast_ramp_plate_picks_native_frames_by_time(tmp_path, monkeypatch):
             calls.append([int(p.read_text()) for p in sorted(seq.glob("s*.png"))])
         return SimpleNamespace(stdout=str(ed.total_frames), stderr=err)
 
-    monkeypatch.setattr(adlib, "run", run)
+    monkeypatch.setattr(media_tools, "run", run)
     base_stage.stage_base(ed, tmp_path)
     dec = next(c for c in calls if c[-1].endswith("f%05d.png"))
     vf = dec[dec.index("-vf") + 1]

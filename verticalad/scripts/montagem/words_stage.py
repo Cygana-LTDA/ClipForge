@@ -17,7 +17,10 @@ import ad_timing
 import adlib
 import capgroups
 import media_cache
+import media_tools
+import module_home
 import overlay_folder
+import speech
 import take_speech
 from build_cache import write_json
 
@@ -33,7 +36,7 @@ def stage_words(ed: adlib.Edit, work: Path, cache: Path | None = None, cache_onl
             raise take_speech.WordsNotCached(missing)
     forbidden, take_speech.whisper_forbidden = take_speech.whisper_forbidden, cache_only
     try:
-        with media_cache.reuse_scope(work, "words", adlib.log):
+        with media_cache.reuse_scope(work, "words", media_tools.log):
             write_words(ed, work, cache)
     finally:
         take_speech.whisper_forbidden = forbidden
@@ -55,25 +58,25 @@ def write_words(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_w
             # can still use the take start ("R5", "R5+0.4"), never its words.
             k.words = []
             all_words[k.id] = []
-            adlib.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  sem fala ({k.audio})")
+            media_tools.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  sem fala ({k.audio})")
             continue
-        wav = take_wav(k) if take_wav else take_speech.extract_take_wav(k, work / f"take_{k.id}16k.wav", adlib.SR, cache)
+        wav = take_wav(k) if take_wav else take_speech.extract_take_wav(k, work / f"take_{k.id}16k.wav", speech.SR, cache)
         fake = cache is not None and take_speech.synthetic_words(k, hot, d.get("language", "pt"))
         synthetic = synthetic or fake
         take_speech.has_sound(k, wav, fake)                # before Whisper: a silent take ends as «no speech recognized»
-        a, sr = adlib.read_wav(wav)
+        a, sr = speech.read_wav(wav)
         ww = take_words(k, a) if take_words else take_speech.cached_transcription(k, a, hot, d.get("language", "pt"), cache)
         if not ww:
             raise RuntimeError(f"take {k.id}: o Whisper não ouviu fala entre {k.start:.2f} e {k.end:.2f} s de "
                                f"{Path(ad_files.take_source(k)).name}. Confira start e end; se ninguém fala no trecho, use "
                                '"audio": "mute" ou "ambient"')
-        tokens = adlib.parse_marked_text(k.text) if k.text else [{"text": w["text"], "kw": False, "group": None} for w in ww]
-        extra_kw = {adlib.norm(x) for x in next(t for t in d["takes"] if t["id"] == k.id).get("keywords", [])}
+        tokens = speech.parse_marked_text(k.text) if k.text else [{"text": w["text"], "kw": False, "group": None} for w in ww]
+        extra_kw = {speech.norm(x) for x in next(t for t in d["takes"] if t["id"] == k.id).get("keywords", [])}
         for t in tokens:
-            t["kw"] = t["kw"] or adlib.norm(t["text"]) in extra_kw
-        al = adlib.align_text(ww, tokens)
+            t["kw"] = t["kw"] or speech.norm(t["text"]) in extra_kw
+        al = speech.align_text(ww, tokens)
         background = background_tokens(k, al, ww, a, sr) if drop_bg else set()
-        on, off = adlib.speech_edges(a, sr, thr=-38.0)
+        on, off = speech.speech_edges(a, sr, thr=-38.0)
         if on is not None and abs(on - al[0]["start"]) < 0.6:
             al[0]["start"] = on            # Whisper starts the first word early
         if off is not None and abs(off - al[-1]["end"]) < 1.0:
@@ -84,17 +87,17 @@ def write_words(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_w
             w["end"] = max(w["end"], w["start"] + 0.05)
             w["start"] += k.out; w["end"] += k.out
         if al[-1]["end"] > k.out_end + 0.01:
-            adlib.log(f"! take {k.id}: speech runs to {al[-1]['end']:.2f}, past the take end {k.out_end:.2f}")
+            media_tools.log(f"! take {k.id}: speech runs to {al[-1]['end']:.2f}, past the take end {k.out_end:.2f}")
         k.words = al
         all_words[k.id] = al
         for j in sorted(background):
             al[j]["background"] = True     # out of the caption groups only: timing.js keeps every word
         heard = " ".join(w["text"] for w in ww)
-        adlib.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  whisper: {heard}")
+        media_tools.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  whisper: {heard}")
         if k.text and not fake and words_disagree(ww, tokens):
-            adlib.log(f"! take {k.id}: menos da metade das palavras ouvidas está no text («{k.text}»), e os tempos da legenda "
-                      f"saem errados. Confira start, end e text; se estiverem certos, refaça a transcrição guardada:\n  "
-                      + take_speech.redo_command(ed, work, [k.id]))
+            media_tools.log(f"! take {k.id}: menos da metade das palavras ouvidas está no text («{k.text}»), e os tempos da legenda "
+                            f"saem errados. Confira start, end e text; se estiverem certos, refaça a transcrição guardada:\n  "
+                            + take_speech.redo_command(ed, work, [k.id]))
 
     # caption groups: '|' breaks in the take text win; otherwise greedy <= maxWords, breaking at
     # punctuation. Groups never cross a sentence end or a take boundary.
@@ -129,16 +132,16 @@ def write_words(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_w
     # `synthetic` is additive and only there when true: every reader looks takes up by id
     words_doc = {**timing["words"], "synthetic": True} if synthetic else timing["words"]
     if synthetic:
-        adlib.log("! palavras sintéticas (espaçadas pelo texto, sem fala): só para rascunho, a entrega e a sala em N7 recusam")
+        media_tools.log("! palavras sintéticas (espaçadas pelo texto, sem fala): só para rascunho, a entrega e a sala em N7 recusam")
     (work / "words.json").write_text(json.dumps(words_doc, ensure_ascii=False, indent=1), encoding="utf-8")
-    adlib.write_js(work / "timing.js", "TIMING", timing)
-    adlib.write_js(work / "captions.js", "CAPS", caps)
+    module_home.write_js(work / "timing.js", "TIMING", timing)
+    module_home.write_js(work / "captions.js", "CAPS", caps)
     hidden = {k.id for k in ed.takes if k.caption_hidden}
     write_json(work / "captions.json", capgroups.document(ed.fps, ed.total_frames, max_words, join_short, [
         {"take": g["take"], "start": round(g["words"][0]["start"], 3), "end": c["end"],
          "words": [{"index": i, "text": w["text"], "start": round(w["start"], 3), "keyword": bool(w["kw"])} for i, w in zip(g["index"], g["words"])],
          **({"hidden": True} if g["take"] in hidden else {})} for g, c in zip(groups, caps)], synthetic))
-    adlib.log("captions: " + " | ".join(" ".join(w[0] for w in c["w"]) for c in caps))
+    media_tools.log("captions: " + " | ".join(" ".join(w[0] for w in c["w"]) for c in caps))
 
 
 # Widest average glyph of a line, in ems: shorter lines cannot reach the frame's edges, so no browser is opened.
@@ -185,7 +188,7 @@ def cut_caption_lines(ed: adlib.Edit, work: Path) -> list[str]:
 
 def words_disagree(heard: list[dict], tokens: list[dict]) -> bool:
     """Under half of the heard words are in the take text: another interval, or a wrong cache entry."""
-    a, b = [adlib.norm(w["text"]) for w in heard], [adlib.norm(t["text"]) for t in tokens]
+    a, b = [speech.norm(w["text"]) for w in heard], [speech.norm(t["text"]) for t in tokens]
     same = sum(m.size for m in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_matching_blocks())
     return 2 * same < min(len(a), len(b))
 
@@ -193,9 +196,9 @@ def words_disagree(heard: list[dict], tokens: list[dict]) -> bool:
 def words_and_width(ed: adlib.Edit, work: Path, cache: Path, cache_only: bool) -> None:
     """The words stage of a build, then the warnings of the captions that leave the frame."""
     stage_words(ed, work, cache, cache_only)
-    adlib.words_came_ready()
+    speech.words_came_ready()
     for line in cut_caption_lines(ed, work):
-        adlib.log(line)
+        media_tools.log(line)
 
 
 def background_tokens(k: adlib.Take, al: list[dict], ww: list[dict], a, sr: int) -> set[int]:
@@ -209,8 +212,8 @@ def background_tokens(k: adlib.Take, al: list[dict], ww: list[dict], a, sr: int)
     med, flags = bgvoice.background_flags(levels)
     drops = bgvoice.caption_drops(al, ww, flags)
     for j in drops:
-        adlib.log(f"take {k.id}: «{al[j]['text']}» em {k.out + al[j]['start']:.2f} s é voz de fundo "
-                  f"(captions.dropBackground): fora da legenda")
+        media_tools.log(f"take {k.id}: «{al[j]['text']}» em {k.out + al[j]['start']:.2f} s é voz de fundo "
+                        f"(captions.dropBackground): fora da legenda")
     return set(drops)
 
 

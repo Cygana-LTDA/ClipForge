@@ -12,6 +12,7 @@ import pytest
 import adlib
 import capface
 import capstyle
+import module_home
 import overlay_folder
 import safearea
 from test_caption_fit import group, overlay_workspace, real_page
@@ -20,7 +21,7 @@ DESTS = ["reels", "meta-ads", "tiktok", "shorts"]
 
 
 def irisac_doc():
-    return json.loads((adlib.MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "examples" / "irisac-003" / "edit.json").read_text(encoding="utf-8"))
+    return json.loads((module_home.MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "examples" / "irisac-003" / "edit.json").read_text(encoding="utf-8"))
 
 
 def load(tmp_path, doc):
@@ -329,9 +330,9 @@ def test_frames_after_a_styled_take_sign_like_an_unstyled_render(tmp_path):
         overlay_folder.stage_overlay(ed, work)
         if s:
             caps[0]["s"] = s
-        adlib.write_js(work / "overlay" / "captions.js", "CAPS", caps)
+        module_home.write_js(work / "overlay" / "captions.js", "CAPS", caps)
         out = root / "sigs.json"
-        subprocess.run(["node", str(adlib.MODULE_DIR / "renderer" / "frames.js"), str(work / "overlay" / "overlay.html"),
+        subprocess.run(["node", str(module_home.MODULE_DIR / "renderer" / "frames.js"), str(work / "overlay" / "overlay.html"),
                         str(root / "ov"), "--fps", "30", "--frames", "90", "--probe-only", "--sigs", str(out)],
                        check=True, capture_output=True)
         sigs[name] = json.loads(out.read_text(encoding="utf-8"))["sigs"]

@@ -80,6 +80,7 @@ import build_stages
 import cached_blocks
 import compose_stage
 import media_cache
+import media_tools
 import overlay_folder
 import range_preview
 import scene3d_source
@@ -166,7 +167,7 @@ def main():
         raise SystemExit(f"--no-whisper: {e}. Rode a etapa words pela fila do Whisper:\n  {take_speech.whisper_command(args.edit, args.work, len(e.takes))}")
     finally:
         if turns.stages:
-            adlib.log(f"tempos: {turns.summary()}")
+            media_tools.log(f"tempos: {turns.summary()}")
 
 
 def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list[str], args,
@@ -209,16 +210,16 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
         work = root if v == "main" else root / "hooks" / v
         work.mkdir(parents=True, exist_ok=True)
         label = "" if v == "main" else f" [hook {v}]"
-        adlib.log(f"{ed.data.get('title')}{label}: {len(ed.takes)} takes, {ed.total_frames} frames ({ed.total:.2f} s)")
+        media_tools.log(f"{ed.data.get('title')}{label}: {len(ed.takes)} takes, {ed.total_frames} frames ({ed.total:.2f} s)")
         adcolor.check(ed)                # before Whisper and any render: a wrong colour costs nothing
         if "base" in stages:
             for warning in adcolor.log_warnings(ed):
                 if warning not in warned:                    # a hook shows the same recordings
                     warned.add(warning)
-                    adlib.log(f"! cor: {warning}")
+                    media_tools.log(f"! cor: {warning}")
         if "compose" in stages and getattr(args, "range", None) is None:
             for warning in ad_delivery.old_delivery_warnings(ed, args.output, args.cover_output):
-                adlib.log(f"! {warning}")
+                media_tools.log(f"! {warning}")
         if any(s.kind == "site" for s in ed.sources.values()) and set(stages) & {"overlay", "base", "frames", "compose"}:
             site_source.ensure_sites(ed)
         preview_range = getattr(args, "range", None)
@@ -228,7 +229,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             for st in stages:
                 if st in build_stages.RENDER_STAGES:
                     continue
-                adlib.log(f"--- {st}{label}")
+                media_tools.log(f"--- {st}{label}")
                 turns.begin(f"{st}{label}", render=False)
                 {"words": lambda: words_stage.words_and_width(ed, work, cache, cache_only), "overlay": lambda: overlay_folder.stage_overlay(ed, work),
                  "audio": lambda: ad_sound.audio_with_reuse(ed, work, cache)}[st]()
@@ -236,18 +237,18 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             if build_stages.RENDER_STAGES.intersection(stages):
                 refuse_synthetic(ed, work, ["base"])          # a preview is no delivery: only an N7 room is refused
                 scenes_ready()
-                adlib.log(f"--- range {preview_range}{label}")
+                media_tools.log(f"--- range {preview_range}{label}")
                 turns.begin(f"range {preview_range}{label}", render=True)
                 started = time.perf_counter()
                 range_preview.render_range(ed, work, cache, preview_range, args.workers)
                 turns.end()
-                adlib.log(f"range{label}: {time.perf_counter() - started:.2f} s")
+                media_tools.log(f"range{label}: {time.perf_counter() - started:.2f} s")
             continue
         for st in stages:
             if st in build_stages.RENDER_STAGES:
                 refuse_synthetic(ed, work, stages)
                 scenes_ready()
-            adlib.log(f"--- {st}{label}")
+            media_tools.log(f"--- {st}{label}")
             turns.begin(f"{st}{label}", render=st in build_stages.RENDER_STAGES)
             receipt_before = file_stamp(work / ".build-cache" / f"{st}.json")
             started = time.perf_counter()
@@ -270,7 +271,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
             turns.end()
             elapsed = time.perf_counter() - started
             build_stages.note_stage_time(work, st, receipt_before, elapsed, ed.total_frames, bool(block_mode))
-            adlib.log(f"{st}{label}: {elapsed:.2f} s")
+            media_tools.log(f"{st}{label}: {elapsed:.2f} s")
 
 
 def select_versions(ed: adlib.Edit, spec: str | None) -> list[str]:

@@ -12,6 +12,7 @@ import pytest
 
 import ad_sound
 import adlib
+import speech
 import track_catalog
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="ffmpeg not on PATH")
@@ -130,7 +131,7 @@ def test_stage_music_outro_ends_on_the_outro(tmp_path):
     ed = _edit(tmp_path, {"file": "gen.wav", "license": "gerada", "dropAt": 1.0, "dropOn": "R1", "ending": "outro"})
     assert abs(ed.total - 4.0) < 1e-9
     ad_sound.stage_music(ed, ed.data["music"], tmp_path)
-    a, sr = adlib.read_wav(tmp_path / "music.wav")
+    a, sr = speech.read_wav(tmp_path / "music.wav")
     assert abs(len(a) / sr - ed.total) < 0.01
 
     def peak_freq(x):

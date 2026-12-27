@@ -11,6 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import ad_timing
 import adlib
+import media_tools
+import module_home
 
 
 def hex_rgb(h):
@@ -24,8 +26,8 @@ def apply_color_overrides(kit: dict, overrides: dict | None) -> dict:
     so the log names it: a typing error would otherwise change nothing, in silence."""
     own = sorted(set(overrides or {}) - set(kit))
     if own:
-        adlib.log(f"! edit.json colors: {', '.join(own)} não está no kit e vale só neste vídeo, como var(--{own[0]}); "
-                  f"o kit tem {', '.join(sorted(kit))}")
+        media_tools.log(f"! edit.json colors: {', '.join(own)} não está no kit e vale só neste vídeo, como var(--{own[0]}); "
+                        f"o kit tem {', '.join(sorted(kit))}")
     return {**kit, **(overrides or {})}
 
 
@@ -48,7 +50,7 @@ def inject_scene(html: str, scene_html: str | None, with_css: bool) -> str:
         if SCENE_MARKER_LINE.search(html):
             html = SCENE_MARKER_LINE.sub(lambda _: scene_html, html, count=1)
         else:
-            adlib.log(f"! template overlay.html has no {SCENE_MARKER} marker; scene.html copied but not injected")
+            media_tools.log(f"! template overlay.html has no {SCENE_MARKER} marker; scene.html copied but not injected")
     if with_css:
         if "</head>" not in html:
             raise ValueError("template overlay.html has no </head>: cannot link scene.css")
@@ -80,8 +82,8 @@ def stage_fit_safe(ed: adlib.Edit, ov: Path) -> bool:
             f.unlink(missing_ok=True)
         return False
     rects = [list(r) for _, _, r in zones.unsafe_rects(zones.destinations_of(ed))]
-    adlib.write_js(files[0], "SAFE", {"w": zones.W, "h": zones.H, "zones": rects})
-    shutil.copy2(adlib.MODULE_DIR / "renderer" / "fitsafe.js", files[1])
+    module_home.write_js(files[0], "SAFE", {"w": zones.W, "h": zones.H, "zones": rects})
+    shutil.copy2(module_home.MODULE_DIR / "renderer" / "fitsafe.js", files[1])
     page = ov / "overlay.html"
     page.write_text(inject_fit_safe(page.read_text(encoding="utf-8")), encoding="utf-8")
     return True
@@ -147,8 +149,8 @@ def stage_overlay_data(ed: adlib.Edit, ov: Path) -> None:
         return
     for name, doc in data.items():
         if pagetext.is_page(doc) and name not in ed.sources:
-            adlib.log(f"! overlay.data.{name}: a site scroll named after no source; pageAt only follows a page "
-                      f"named after the source of the take (sources: {', '.join(ed.sources)})")
+            media_tools.log(f"! overlay.data.{name}: a site scroll named after no source; pageAt only follows a page "
+                            f"named after the source of the take (sources: {', '.join(ed.sources)})")
     takes = pagetext.page_takes(ed, data)
     (ov / "data.js").write_text(
         "window.DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n" +
@@ -161,7 +163,7 @@ def stage_overlay_data(ed: adlib.Edit, ov: Path) -> None:
             raise RuntimeError("overlay.html has no engine.js script tag to load data.js before")
         page.write_text(html.replace(anchor, DATA_SCRIPT + "\n" + anchor, 1), encoding="utf-8")
     pages = sorted({t["page"] for t in takes.values()})
-    adlib.log(f"overlay data: {', '.join(data)}" + (f" · páginas: {', '.join(pages)} em {', '.join(takes)}" if takes else ""))
+    media_tools.log(f"overlay data: {', '.join(data)}" + (f" · páginas: {', '.join(pages)} em {', '.join(takes)}" if takes else ""))
 
 
 def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
@@ -170,9 +172,9 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
     ov = work / "overlay"; ov.mkdir(exist_ok=True)
     # copy the whole template folder (overlay.html, engine.js and any subfolder such as scenes/), so
     # template additions reach the renderer without touching this stage
-    shutil.copytree(adlib.MODULE_DIR / "template", ov, dirs_exist_ok=True,
+    shutil.copytree(module_home.MODULE_DIR / "template", ov, dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns("__pycache__"))
-    brand_dir = adlib.BRANDS_DIR / d["brand"]
+    brand_dir = module_home.BRANDS_DIR / d["brand"]
     b = json.loads((brand_dir / "brand.json").read_text(encoding="utf-8"))
     logo = stage_logos(ed, brand_dir, b["logos"], ov)
     font = brand_dir / b["font"]["file"]
@@ -182,7 +184,7 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
                                   + adlib.scene_shape_css(d.get("scenes")), encoding="utf-8")
     text = ((d.get("scenes") or {}).get("shape") or {}).get("text", 1)
     if not adlib.SCENE_TEXT_EASY[0] <= text <= adlib.SCENE_TEXT_EASY[1]:
-        adlib.log(f"! scenes.shape.text {text:g}: confira os textos na prévia; a esteira, o fluxograma e o que tem altura fixa não crescem com a letra")
+        media_tools.log(f"! scenes.shape.text {text:g}: confira os textos na prévia; a esteira, o fluxograma e o que tem altura fixa não crescem com a letra")
     for f in ("timing.js", "captions.js"):
         shutil.copy2(work / f, ov / f)
     ad_timing.refresh_picture_timing(ed, ov / "timing.js")
@@ -191,7 +193,7 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
         # takes[].caption.hide: the hidden takes' groups leave overlay/captions.js (the words stage's
         # file keeps them, with the timing), so engine.js draws no caption there
         import safearea
-        adlib.write_js(ov / "captions.js", "CAPS", capstyle.drop_hidden(ed, safearea.read_caps(ov / "captions.js")))
+        module_home.write_js(ov / "captions.js", "CAPS", capstyle.drop_hidden(ed, safearea.read_caps(ov / "captions.js")))
     if capstyle.has_styles(ed):
         # captions.style / takes[].caption (capstyle.py): each group gets its take's style as `s`.
         # Only overlay/captions.js changes, so moving a caption needs --stages overlay (no words, no
@@ -199,11 +201,11 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
         # Before captions.fitSafe, so the fit measures the groups where they are drawn.
         import safearea
         for note in capstyle.reading_notes(ed):
-            adlib.log(f"! {note}")
-        adlib.write_js(ov / "captions.js", "CAPS", capstyle.apply_to_caps(ed, safearea.read_caps(ov / "captions.js")))
+            media_tools.log(f"! {note}")
+        module_home.write_js(ov / "captions.js", "CAPS", capstyle.apply_to_caps(ed, safearea.read_caps(ov / "captions.js")))
     # window.HOOK: {id, title} of a hook version (engine.js uses title for the opening headline and
     # timelines may branch on HOOK.id); {id: null, title: null} for the main version
-    adlib.write_js(ov / "hook.js", "HOOK", {"id": (ed.hook or {}).get("id"), "title": (ed.hook or {}).get("title")})
+    module_home.write_js(ov / "hook.js", "HOOK", {"id": (ed.hook or {}).get("id"), "title": (ed.hook or {}).get("title")})
     o = d["overlay"]
     shutil.copy2(ed.rel(o["timeline"]), ov / "timeline.js")
     scene_html = None
@@ -220,7 +222,7 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
         page.write_text(inject_scene(page.read_text(encoding="utf-8"), scene_html, bool(o.get("css"))), encoding="utf-8")
     stage_overlay_data(ed, ov)
     if stage_fit_safe(ed, ov):
-        adlib.log("scenes.fitSafe: os cards da biblioteca de Scenes ficam na área segura dos destinos")
+        media_tools.log("scenes.fitSafe: os cards da biblioteca de Scenes ficam na área segura dos destinos")
     if fit_captions and (d.get("captions") or {}).get("fitSafe") is True:
         # Opt-in only: without captions.fitSafe the caption groups (and every approved render) stay
         # exactly as the words stage wrote them; preview/review then only warn and suggest the break.
@@ -228,5 +230,5 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
         # overlay/captions.js, so the frames receipt sees the change.
         import safearea
         for line in safearea.fit_overlay_captions(ed, work):
-            adlib.log(line)
-    adlib.log(f"overlay folder ready: {ov}")
+            media_tools.log(line)
+    media_tools.log(f"overlay folder ready: {ov}")

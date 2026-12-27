@@ -15,12 +15,14 @@ import pytest
 import adlib
 import layer_plan
 import media_cache
+import media_tools
+import module_home
 import overlay_folder
 import pagetext
 import review
 import site_source
 
-MODULE = adlib.MODULE_DIR
+MODULE = module_home.MODULE_DIR
 FIXTURE = MODULE / "tests" / "fixtures" / "site" / "index.html"
 
 
@@ -181,7 +183,7 @@ def test_a_site_asks_for_the_renderer_modules_before_recording(tmp_path, monkeyp
     """Worktrees have no node_modules: renderer_ready points `node site.cjs` at the main checkout's."""
     ed = adlib.load_edit(_edit(tmp_path))
     asked = []
-    monkeypatch.setattr(adlib, "renderer_ready", lambda r: asked.append(r.name) or False)
+    monkeypatch.setattr(module_home, "renderer_ready", lambda r: asked.append(r.name) or False)
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("node ran without its modules"))
     with pytest.raises(RuntimeError, match="sources.W: faltam os módulos .* npm install"):
         site_source.ensure_sites(ed)
@@ -219,7 +221,7 @@ def test_build_records_the_site_once_and_hands_its_page_to_the_overlay(tmp_path,
     doc = json.loads(sj.read_text(encoding="utf-8"))
     assert doc["frames"] == 3 * fps and doc["url"] == w.file and "cta" in doc["targets"]
     assert not list(w.path.parent.glob("*.part"))
-    probe = adlib.probe_source(str(w.path))
+    probe = media_tools.probe_source(str(w.path))
     assert (probe["width"], probe["height"]) == (1080, 1920)
     stamp = (w.path.stat().st_mtime_ns, sj.stat().st_mtime_ns)
     site_source.ensure_sites(adlib.load_edit(_edit(tmp_path, fps=fps)))                 # unchanged: not recorded again

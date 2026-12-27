@@ -213,9 +213,9 @@ def _edge_case(tmp_path, monkeypatch, env, words, **smap):
     take = SimpleNamespace(id="R4", audio="voice", start=3.0, end=6.0, out=0.0, out_end=3.0)
     ed = SimpleNamespace(takes=[take], path=tmp_path / "edit.json", source=str(raw), data={})
     monkeypatch.setattr(review, "take_source", lambda ed, take: raw)
-    monkeypatch.setattr(review.adlib, "extract_wav", lambda *a, **k: None)
-    monkeypatch.setattr(review.adlib, "read_wav", lambda p: (None, 16000))
-    monkeypatch.setattr(review.adlib, "envelope", lambda a, sr, step: np.array(env, float))
+    monkeypatch.setattr(review.speech, "extract_wav", lambda *a, **k: None)
+    monkeypatch.setattr(review.speech, "read_wav", lambda p: (None, 16000))
+    monkeypatch.setattr(review.speech, "envelope", lambda a, sr, step: np.array(env, float))
     items, report = [], {}
     review.check_cut_edges(ed, work / "review", items, report)
     return items, report

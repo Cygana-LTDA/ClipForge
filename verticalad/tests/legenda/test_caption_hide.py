@@ -12,10 +12,12 @@ import pytest
 import adlib
 import capface
 import capstyle
+import module_home
 import overlay_folder
 import paperedit
 import review
 import safearea
+import speech
 from test_caption_fit import group, real_page
 from test_caption_style import DESTS, caption_boxes, fake_edit, irisac_doc, load, skin_frame
 
@@ -87,10 +89,10 @@ def two_take_workspace(tmp_path, caption=None):
     # R1 says a group too wide for TikTok's button column (it would be a safe-zone overflow)
     caps = [group(["Fica", "trinta", "reais", "para", "você,", "meu", "querido"], t0=0.2, step=0.2, end=2.9),
             group(["Peraí...", "30?"], t0=3.2, end=5.9)]
-    adlib.write_js(work / "timing.js", "TIMING", {"fps": 30, "frames": 180,
+    module_home.write_js(work / "timing.js", "TIMING", {"fps": 30, "frames": 180,
                                                    "takes": [{"id": "R1", "out": 0.0, "end": 3.0}, {"id": "R2", "out": 3.0, "end": 6.0}],
                                                    "words": {"R1": [], "R2": []}, "glitch": []})
-    adlib.write_js(work / "captions.js", "CAPS", caps)
+    module_home.write_js(work / "captions.js", "CAPS", caps)
     return adlib.load_edit(tmp_path / "edit.json"), work, caps
 
 
@@ -166,16 +168,16 @@ def _voice_review(tmp_path, monkeypatch, caption):
         doc["takes"][0]["caption"] = caption
     ed = load(tmp_path, doc)
     k = ed.takes[0]
-    expected = adlib.parse_marked_text(k.text)
+    expected = speech.parse_marked_text(k.text)
     # what Whisper "heard": the approved text with one word changed (a caption divergence)
     heard = [{"text": t["text"], "start": k.out + 0.1 + 0.2 * i, "end": k.out + 0.25 + 0.2 * i} for i, t in enumerate(expected)]
     heard[-1] = {**heard[-1], "text": "outra"}
-    monkeypatch.setattr(adlib, "read_wav", lambda p: (np.full(int(ed.total * 16000), .001, np.float32), 16000))
+    monkeypatch.setattr(speech, "read_wav", lambda p: (np.full(int(ed.total * 16000), .001, np.float32), 16000))
     monkeypatch.setattr(review, "take_identity", lambda k: None)
 
     def decode(clip, silence, s0, kk, hot, lang):
         ww = heard if kk.id == k.id else [{"text": t["text"], "start": kk.out + 0.1, "end": kk.out + 0.2}
-                                          for t in adlib.parse_marked_text(kk.text)]
+                                          for t in speech.parse_marked_text(kk.text)]
         return ww, [{**w, "norm": t} for w in ww for t in review.norm_tokens(w["text"])]
 
     monkeypatch.setattr(review, "_decode_take", decode)

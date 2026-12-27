@@ -25,10 +25,9 @@ FROM_PLATE = "scale=in_color_matrix=bt709:in_range=tv,format=rgb24"
 def grade_of(edit_path: Path) -> str:
     """The FFmpeg filters of the edit's `grade`. Absent, it is what the edit's `defaults` says (adlib.apply_defaults),
     the same rule the ad's build follows. ValueError when invalid."""
-    adlib = adlink.adlib()
-    grade = adlib.apply_defaults(loads_strict(read_text(Path(edit_path)))).get("grade")
+    grade = adlink.adlib().apply_defaults(loads_strict(read_text(Path(edit_path)))).get("grade")
     if grade is not None:
-        adlib.validate_grade(grade)
+        adlink.ad_grade().validate_grade(grade)
     return adlink.adcolor().finished(grade, Path(edit_path))
 
 

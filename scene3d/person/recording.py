@@ -110,7 +110,7 @@ def prepare(out: Path, recording: Path, *, pilot: Path, take: str, matte: Path |
         raise AuthorError(f"a sala {', '.join(anchored)} tem evento de luz preso a uma palavra: passe --words "
                           "WORDS.json (o do build do anúncio) ou --words synthetic, com os tempos espaçados pelo "
                           "texto, só para ver a sala")
-    probe = adlink.adlib().ffprobe_json(str(recording))
+    probe = adlink.media_tools().ffprobe_json(str(recording))
     if not any(s.get("codec_type") == "video" for s in probe.get("streams", [])):
         raise AuthorError(f"{recording}: não tem vídeo")
     try:

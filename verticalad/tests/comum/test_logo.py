@@ -10,9 +10,10 @@ import json
 import pytest
 
 import adlib
+import module_home
 import overlay_folder
 
-BRANDS = adlib.BRANDS_DIR
+BRANDS = module_home.BRANDS_DIR
 
 
 def _overlay(tmp_path, brand, **extra):

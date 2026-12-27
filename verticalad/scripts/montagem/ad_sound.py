@@ -15,6 +15,7 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_timing
 import adlib
 import media_cache
+import media_tools
 import sfx as sfxlib
 import sfxfile
 import take_speech
@@ -103,10 +104,10 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
         if receipt.matches():
             if track:
                 warn_music_approval(track)
-            adlib.log("audio: voz, trilha, efeitos e mix reaproveitados")
+            media_tools.log("audio: voz, trilha, efeitos e mix reaproveitados")
             return
         receipt.invalidate()
-        adlib.log("audio: reconstruindo voz, trilha, efeitos e mix")
+        media_tools.log("audio: reconstruindo voz, trilha, efeitos e mix")
     # voice: every speech take matched to -20 LUFS first (take_voice_gain)
     chains, ins = [], []
     synthetic = take_speech.words_file_synthetic(work)
@@ -117,7 +118,7 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
         ins += ["-i", str(w)]
         dur = k.frames / ed.fps
         if k.audio == "voice" and not take_speech.has_sound(k, w, synthetic):
-            adlib.log(f"! take {k.id} sem som: nível da voz não ajustado (palavras sintéticas)")
+            media_tools.log(f"! take {k.id} sem som: nível da voz não ajustado (palavras sintéticas)")
             gain = "volume=0.00dB"
         else:
             gain = take_voice_gain(k, w)
@@ -128,14 +129,14 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
     chain = voice_chain(mix.get("voiceSync") is True)
     tail, segs = ("[se]", n + 2) if ed.end_frames else ("", n + 1)
     chains.append("[si]" + "".join(f"[t{i}]" for i in range(n)) + f"{tail}concat=n={segs}:v=0:a=1,{chain},atrim=0:{ed.total:.4f}[v]")
-    adlib.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(chains), "-map", "[v]", "-ar", "48000", "-c:a", "pcm_s16le", str(work / "voice.wav")])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(chains), "-map", "[v]", "-ar", "48000", "-c:a", "pcm_s16le", str(work / "voice.wav")])
 
     # music is optional: without a licensed track (e.g. the user adds music later in the publishing
     # app) render a silent music.wav so the mix keeps the same three-input graph and loudness target.
     if not m:
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-                   "-t", f"{ed.total:.4f}", "-c:a", "pcm_s16le", str(work / "music.wav")])
-        adlib.log("music: none in edit.json, silent music.wav (voice + sfx only)")
+        media_tools.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+                         "-t", f"{ed.total:.4f}", "-c:a", "pcm_s16le", str(work / "music.wav")])
+        media_tools.log("music: none in edit.json, silent music.wav (voice + sfx only)")
     else:
         stage_music(ed, m, work, track=track)
 
@@ -144,7 +145,7 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
 
     mix_tracks(work / "voice.wav", work / "music.wav", work / "sfx.wav", mix, work / "mix.wav")
     lufs = float(mix["lufs"])
-    adlib.log(f"mix.wav: {loudness(work / 'mix.wav'):.1f} LUFS (target {lufs})")
+    media_tools.log(f"mix.wav: {loudness(work / 'mix.wav'):.1f} LUFS (target {lufs})")
     if receipt:
         receipt.save()
 
@@ -193,7 +194,7 @@ def fixed_length(samples: int) -> str:
 
 def wav_samples(path: Path) -> int:
     """Samples per channel of a PCM WAV (its stream duration in 1/sample_rate units)."""
-    s = next(x for x in adlib.ffprobe_json(str(path))["streams"] if x.get("codec_type") == "audio")
+    s = next(x for x in media_tools.ffprobe_json(str(path))["streams"] if x.get("codec_type") == "audio")
     return round(float(Fraction(int(s["duration_ts"])) * Fraction(s["time_base"]) * int(s["sample_rate"])))
 
 
@@ -214,7 +215,7 @@ def mix_tracks(voice: Path, music: Path, sfx: Path, mix: dict, out: Path, *, run
     inputs always give the same samples (tests/test_determinism.py).
     `mix` is completed with MIX_DEFAULTS. `run(cmd)` executes both FFmpeg passes and must return
     an object with text `.stderr` and raise on failure (music.py passes its cancellable runner);
-    by default pass 1 uses subprocess.run and pass 2 adlib.run. `on_measured()` is called between
+    by default pass 1 uses subprocess.run and pass 2 media_tools.run. `on_measured()` is called between
     the passes (progress reporting)."""
     mix = mix_settings({"mix": mix})
     lufs, tp = float(mix["lufs"]), float(mix["truePeak"])
@@ -230,11 +231,11 @@ def mix_tracks(voice: Path, music: Path, sfx: Path, mix: dict, out: Path, *, run
     if not math.isfinite(float(j["input_i"])):
         # nothing sounds (every take mute, no music, no effect): there is no loudness to bring to the
         # target, and loudnorm refuses measured_I=-inf
-        adlib.log("! mixagem sem som nenhum: volume final não ajustado")
+        media_tools.log("! mixagem sem som nenhum: volume final não ajustado")
         level = ""
-    (run or adlib.run)(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex",
-                        f"{fc},{level}aresample=48000,{fixed_length(samples)}",
-                        "-c:a", "pcm_s16le", str(out)])
+    (run or media_tools.run)(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex",
+                              f"{fc},{level}aresample=48000,{fixed_length(samples)}",
+                              "-c:a", "pcm_s16le", str(out)])
     return out
 
 
@@ -273,7 +274,7 @@ def music_track(ed: adlib.Edit, m: dict) -> dict:
             "generated": "generated" in (entry.get("origin"), meta.get("origin")),
             # same rule as music.py apply: the catalog wins, then the note's "Aprovação:" line
             "approved": entry.get("approved") if entry.get("approved") is not None else meta.get("approved"),
-            "duration": float(adlib.ffprobe_json(str(path))["format"]["duration"])}
+            "duration": float(media_tools.ffprobe_json(str(path))["format"]["duration"])}
     for k in ("bpm", "dropAt", "outroAt"):
         v = m.get(k)
         if v is None and k == "bpm" and not from_catalog:
@@ -344,9 +345,9 @@ def stage_music(ed: adlib.Edit, m: dict, work: Path, track: dict | None = None):
     # spliced ending, a generated track's outro or its own cadence) instead of a fade when possible.
     tr = track if track is not None else music_track(ed, m)
     fc, msg = music_filter(ed, m, tr)
-    adlib.log(msg)
+    media_tools.log(msg)
     warn_music_approval(tr)
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(tr["path"]), "-filter_complex", fc, "-map", "[m]", "-c:a", "pcm_s16le", str(work / "music.wav")])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(tr["path"]), "-filter_complex", fc, "-map", "[m]", "-c:a", "pcm_s16le", str(work / "music.wav")])
 
 
 def warn_music_approval(tr: dict):
@@ -354,10 +355,10 @@ def warn_music_approval(tr: dict):
     # (SKILL.md step 5). The build does not refuse it (a listening render is legitimate), but it
     # must say so, like music.py apply does: the Shiva Labs 0212-v2 delivery went out silently.
     if tr["generated"] and tr.get("approved") is not True:
-        adlib.log(f"! {tr['id']}: faixa gerada por código ainda sem aprovação na nota; ouça e aprove antes de entregar")
+        media_tools.log(f"! {tr['id']}: faixa gerada por código ainda sem aprovação na nota; ouça e aprove antes de entregar")
 
 
 def audio_with_reuse(ed: adlib.Edit, work: Path, cache: Path | None) -> None:
     """stage_audio + the "audio" section of the reuse report (48 kHz take audio)."""
-    with media_cache.reuse_scope(work, "audio", adlib.log):
+    with media_cache.reuse_scope(work, "audio", media_tools.log):
         stage_audio(ed, work, cache)

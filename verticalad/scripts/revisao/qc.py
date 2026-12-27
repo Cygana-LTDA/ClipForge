@@ -188,7 +188,7 @@ def frame_stats(rgb: np.ndarray) -> dict:
 def cast_advice(rg: float, bg: float) -> str | None:
     """Direction of a white cast and the `grade` field that corrects it, or None when neutral.
     Blue against green/red decides warm vs cool (temperature); a red AND blue excess over green is
-    magenta and a deficit is green (tint: + is magenta, - is green in adlib.grade_filter)."""
+    magenta and a deficit is green (tint: + is magenta, - is green in ad_grade.grade_filter)."""
     if abs(rg) <= WB_MAX and abs(bg) <= WB_MAX:
         return None
     if rg > WB_MAX and bg > WB_MAX:

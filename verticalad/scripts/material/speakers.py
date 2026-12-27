@@ -47,7 +47,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-import adlib
+import media_tools
+import speech
 import face as facelib
 import gaze as gazelib
 import ingest
@@ -164,7 +165,7 @@ def region_cache(source: str, hotwords: str, language: str):
         words = media_cache.read_words_entry(path)
         if isinstance(words, list) and all(isinstance(w, dict) and {"text", "start", "end", "p"} <= w.keys() for w in words):
             return words, True
-        words = adlib.transcribe(clip, hotwords, language)
+        words = speech.transcribe(clip, hotwords, language)
         media_cache.write_entry_json(path, {"version": media_cache.WORDS_VERSION, "contentId": cid, "kind": "speaker-region",
                                             "start": f"{start:.4f}", "duration": f"{duration:.4f}", "hotwords": hotwords,
                                             "language": language, "model": WHISPER, "words": words})
@@ -196,19 +197,19 @@ def transcribe_by_region(a: np.ndarray, sr: int, regions: list[dict], hotwords: 
         lo, hi = max(0.0, lo), min(total, hi)
         span = f"{lo + offset:.2f}-{hi + offset:.2f} s"
         if hi - lo < 0.2:
-            adlib.log(f"região {i + 1}/{n} {span}: curta demais, ignorada")
+            media_tools.log(f"região {i + 1}/{n} {span}: curta demais, ignorada")
             continue
         t = time.monotonic()
         clip, hit = a[int(lo * sr):int(hi * sr)], False
         if recognize is None:
-            got = adlib.transcribe(clip, hotwords, language)
+            got = speech.transcribe(clip, hotwords, language)
         else:
             got, hit = recognize(clip, lo + offset, hi - lo)
         for w in got:
             s, e = lo + w["start"], min(hi, lo + w["end"])
             words.append({**w, "start": s, "end": max(s, e)})
-        adlib.log(f"região {i + 1}/{n} {span}: {len(got)} palavra{'' if len(got) == 1 else 's'} "
-                  + ("do cache" if hit else f"em {time.monotonic() - t:.1f} s"))
+        media_tools.log(f"região {i + 1}/{n} {span}: {len(got)} palavra{'' if len(got) == 1 else 's'} "
+                        + ("do cache" if hit else f"em {time.monotonic() - t:.1f} s"))
     return words
 
 
@@ -241,7 +242,7 @@ def refine_phrases(words: list[dict], phrases: list[list[dict]], a: np.ndarray, 
     apart. A limit never crosses the neighbouring word, a phrase whose voice does not stand
     REFINE_MIN_CONTRAST dB over the room keeps Whisper's times, and a pair of limits that would cross
     each other stays as it was. Whisper's own time is start or end minus ``boundaryShiftMs``."""
-    env = adlib.envelope(a, sr, REFINE_STEP)
+    env = speech.envelope(a, sr, REFINE_STEP)
     if not len(env):
         return []
     env = 10 * np.log10(np.convolve(10 ** (env / 10), np.ones(3) / 3, mode="same") + 1e-12)
@@ -302,7 +303,7 @@ def refine_phrases(words: list[dict], phrases: list[list[dict]], a: np.ndarray, 
 
 
 def measure_levels(words: list[dict], a: np.ndarray, sr: int, offset: float = 0.0, min_span: float = MIN_LEVEL_SPAN) -> None:
-    """RMS dB of each word (as adlib.word_levels), but over at least ``min_span`` seconds centred
+    """RMS dB of each word (as speech.word_levels), but over at least ``min_span`` seconds centred
     on the word: Whisper emits zero-length words (Cygana "pessoa" 36.28-36.28), which measured
     -99 dB and became "off-camera" whatever their real level."""
     for w in words:
@@ -310,7 +311,7 @@ def measure_levels(words: list[dict], a: np.ndarray, sr: int, offset: float = 0.
         if e - s < min_span:
             mid = (s + e) / 2
             s, e = mid - min_span / 2, mid + min_span / 2
-        w["db"] = round(adlib.db(a[max(0, int(s * sr)):max(0, int(e * sr))]), 1)
+        w["db"] = round(speech.db(a[max(0, int(s * sr)):max(0, int(e * sr))]), 1)
 
 
 def two_centres(values: list[float]) -> tuple[float, float] | None:
@@ -598,7 +599,7 @@ def main():
 
     work = Path(args.work)
     work.mkdir(parents=True, exist_ok=True)
-    duration = float(adlib.ffprobe_json(args.source)["format"]["duration"])
+    duration = float(media_tools.ffprobe_json(args.source)["format"]["duration"])
     t0 = max(0.0, args.start or 0.0)
     t1 = min(duration, args.end) if args.end is not None else duration
     if t1 <= t0:
@@ -613,20 +614,20 @@ def main():
         now = time.monotonic()
         timings[step] = round(timings.get(step, 0.0) + now - clock[0], 2)
         clock[0] = now
-    wav = adlib.extract_wav(args.source, work / wav_name, t0 if windowed else None, (t1 - t0) if windowed else None)
-    a, sr = adlib.read_wav(wav)
-    regions = adlib.speech_regions(a, sr)
+    wav = speech.extract_wav(args.source, work / wav_name, t0 if windowed else None, (t1 - t0) if windowed else None)
+    a, sr = speech.read_wav(wav)
+    regions = speech.speech_regions(a, sr)
     lap("audio")
     if args.whole_pass:
-        adlib.log(f"transcribing {len(a) / sr:.1f} s in one pass without VAD (faster-whisper medium)...")
-        words = adlib.transcribe(a, args.hotwords, args.language)
+        media_tools.log(f"transcribing {len(a) / sr:.1f} s in one pass without VAD (faster-whisper medium)...")
+        words = speech.transcribe(a, args.hotwords, args.language)
     else:
-        units = split_by_level(adlib.envelope(a, sr, 0.1), regions, args.floor)
-        adlib.log(f"transcribing {len(units)} stretches ({len(regions)} energy regions split at level changes) "
-                  f"of {len(a) / sr:.1f} s one by one, without VAD (faster-whisper medium)...")
+        units = split_by_level(speech.envelope(a, sr, 0.1), regions, args.floor)
+        media_tools.log(f"transcribing {len(units)} stretches ({len(regions)} energy regions split at level changes) "
+                        f"of {len(a) / sr:.1f} s one by one, without VAD (faster-whisper medium)...")
         words = transcribe_by_region(a, sr, units, args.hotwords, args.language, offset=t0,
                                      recognize=None if args.no_cache else region_cache(args.source, args.hotwords, args.language))
-    adlib.words_came_ready()
+    speech.words_came_ready()
     lap("whisper")
     for w in words:
         w["start"] = round(w["start"] + t0, 3)
@@ -685,12 +686,12 @@ def main():
     if args.gaze and face.get("x") is not None:
         if face["method"] == "auto" and t1 - t0 > 2 * facelib.FACE_BLOCK:
             # a long take: the presenter shifts in the chair, one median position is not enough
-            adlib.log(f"locating the face every ~{facelib.FACE_BLOCK:.0f} s...")
+            media_tools.log(f"locating the face every ~{facelib.FACE_BLOCK:.0f} s...")
             track = facelib.auto_face_track(args.source, t0, t1)
             lap("face")
         if not track:
             track = [{**face, "start": round(t0, 2), "end": round(t1, 2)}]
-        adlib.log("measuring mouth motion...")
+        media_tools.log("measuring mouth motion...")
         parts = [facelib.mouth_motion(args.source, b["start"], b["end"], b, fh, MOTION_FPS) for b in track]
         motion = {"t": [v for m in parts for v in m["t"]], "signal": [v for m in parts for v in m["signal"]],
                   "baseline": float(np.median([m["baseline"] for m in parts]))}
@@ -742,29 +743,29 @@ def main():
     write_json_atomic(work / "speakers.json", out)
 
     if pitch is not None:
-        adlib.log(f"\nby pitch: split={str(pitch['split']).lower()}, low ~{pitch['low']} Hz, high ~{pitch['high']} Hz, "
-                  f"cut {pitch['threshold']} Hz, presenter = {pitch['presenter'] or 'everyone'} ({args.presenter}): {pitch['reason']}")
+        media_tools.log(f"\nby pitch: split={str(pitch['split']).lower()}, low ~{pitch['low']} Hz, high ~{pitch['high']} Hz, "
+                        f"cut {pitch['threshold']} Hz, presenter = {pitch['presenter'] or 'everyone'} ({args.presenter}): {pitch['reason']}")
         if pitch.get("alternating") and pitch["split"]:
-            adlib.log(f"! {pitch['flips']} word(s) flipped alone inside a phrase took their neighbours' voice "
-                      "(relabelled: pitch); check the strips if both voices are real")
+            media_tools.log(f"! {pitch['flips']} word(s) flipped alone inside a phrase took their neighbours' voice "
+                            "(relabelled: pitch); check the strips if both voices are real")
         elif pitch.get("alternating"):
-            adlib.log(f"! the pitch labels alternated word by word ({pitch['flips']} words, {pitch['flipShare']:.0%}): one voice")
+            media_tools.log(f"! the pitch labels alternated word by word ({pitch['flips']} words, {pitch['flipShare']:.0%}): one voice")
     else:
-        adlib.log(f"\nthreshold {cl['threshold']:.1f} dB, floor {args.floor:.1f} dB, split={str(cl['split']).lower()}: {cl['reason']}")
+        media_tools.log(f"\nthreshold {cl['threshold']:.1f} dB, floor {args.floor:.1f} dB, split={str(cl['split']).lower()}: {cl['reason']}")
     fdesc = "none" if face.get("x") is None else f"{face['x']:.0f},{face['y']:.0f} ({face['method']})"
-    adlib.log(f"face: {fdesc}" + (f", confidence {face['confidence']}" if "confidence" in face else ""))
+    media_tools.log(f"face: {fdesc}" + (f", confidence {face['confidence']}" if "confidence" in face else ""))
     if islands:
         for who, why in (("presenter", "soft words inside continuous presenter speech"),
                          ("offscreen", "louder words inside continuous off-camera speech")):
             mine = [w for w in islands if w["speaker"] == who]
             if mine:
-                adlib.log(f"relabelled {who} ({why}): "
-                          + ", ".join(f"{w['text']} {w['start']:.2f} ({w['db']:.1f} dB)" for w in mine))
+                media_tools.log(f"relabelled {who} ({why}): "
+                                + ", ".join(f"{w['text']} {w['start']:.2f} ({w['db']:.1f} dB)" for w in mine))
     if refined:
         moved = max(refined, key=lambda w: max(map(abs, w["boundaryShiftMs"].values())))
-        adlib.log(f"phrase limits moved to the energy edge: {len(refined)} word(s), the farthest "
-                  f"{max(map(abs, moved['boundaryShiftMs'].values()))} ms ({moved['text']} {moved['start']:.2f}-{moved['end']:.2f})")
-    adlib.log("P = presenter, d = off-camera" + ("; m = mouth motion" if motion else "") + "\n")
+        media_tools.log(f"phrase limits moved to the energy edge: {len(refined)} word(s), the farthest "
+                        f"{max(map(abs, moved['boundaryShiftMs'].values()))} ms ({moved['text']} {moved['start']:.2f}-{moved['end']:.2f})")
+    media_tools.log("P = presenter, d = off-camera" + ("; m = mouth motion" if motion else "") + "\n")
     for p in phrases:
         tag = "P" if p["speaker"] == "presenter" else "d"
         mm = f"  m{p['mouthMotion']:5.2f}" if p.get("mouthMotion") is not None else ""
@@ -772,16 +773,16 @@ def main():
         if pitch is not None:
             f0 = [w["f0"] for w in words if w.get("f0") and p["start"] <= w["start"] and w["end"] <= p["end"]]
             hz = f"  {round(float(np.median(f0))) if f0 else '-':>4} Hz"
-        adlib.log(f"{tag} {p['start']:7.2f}-{p['end']:7.2f}  {p['db']:6.1f} dB{hz}{mm}  {p['text']}")
+        media_tools.log(f"{tag} {p['start']:7.2f}-{p['end']:7.2f}  {p['db']:6.1f} dB{hz}{mm}  {p['text']}")
     if motion is not None:
         for note in motion_check(phrases):
-            adlib.log("   ? " + note)
+            media_tools.log("   ? " + note)
     for p in near:
-        adlib.log(f"   ? {p['start']:.2f}-{p['end']:.2f} is {abs(p['db'] - cl['threshold']):.1f} dB from the threshold "
-                  f"({'presenter' if p['speaker'] == 'presenter' else 'off-camera'} by little): backstage chat? check the strip")
-    adlib.log("\ntime per step: " + " · ".join(f"{k} {v:.1f} s" for k, v in timings.items()))
-    adlib.log("\nenergy regions (p85 dB): " + "  ".join(f"{r['start']}-{r['end']}({r['p85']})" for r in regions))
-    adlib.log(f"\nwrote {work / 'speakers.json'}. Confirm candidate ranges with takes.py (words, edges, gaze).")
+        media_tools.log(f"   ? {p['start']:.2f}-{p['end']:.2f} is {abs(p['db'] - cl['threshold']):.1f} dB from the threshold "
+                        f"({'presenter' if p['speaker'] == 'presenter' else 'off-camera'} by little): backstage chat? check the strip")
+    media_tools.log("\ntime per step: " + " · ".join(f"{k} {v:.1f} s" for k, v in timings.items()))
+    media_tools.log("\nenergy regions (p85 dB): " + "  ".join(f"{r['start']}-{r['end']}({r['p85']})" for r in regions))
+    media_tools.log(f"\nwrote {work / 'speakers.json'}. Confirm candidate ranges with takes.py (words, edges, gaze).")
 
 
 if __name__ == "__main__":

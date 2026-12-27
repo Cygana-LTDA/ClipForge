@@ -23,10 +23,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-import adlib
+import module_home
 from render_lock import SHORT, BuildTurns
 
-RENDERER = adlib.MODULE_DIR / "renderer"
+RENDERER = module_home.MODULE_DIR / "renderer"
 W, H = 1080, 1920
 SHELL_ROOT = Path(os.environ.get("USERPROFILE", str(Path.home()))) / ".cache" / "clipforge" / "chrome-headless-shell"
 
@@ -75,8 +75,8 @@ def main() -> int:
     ap.add_argument("--configs", default="current,software,shell",
                     help="configurations of renderer/determinism.cjs (default: %(default)s; shell only runs if it is installed)")
     args = ap.parse_args()
-    if not adlib.renderer_ready(RENDERER):
-        raise SystemExit(adlib.renderer_missing(RENDERER))
+    if not module_home.renderer_ready(RENDERER):
+        raise SystemExit(module_home.renderer_missing(RENDERER))
     overlay, out = Path(args.overlay).resolve(), Path(args.out).resolve()
     timing = json.loads((overlay.parent / "timing.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))
     total, n = int(timing["frames"]), max(2, args.frames)

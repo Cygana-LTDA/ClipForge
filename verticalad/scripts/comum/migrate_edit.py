@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 import adlib
+import media_tools
 
 # Fields whose relative paths start at the edit.json folder (see references/edit-json.md).
 EDIT_RELATIVE = (("music", "file"), ("overlay", "timeline"), ("overlay", "html"), ("overlay", "css"), ("cover", "output"))
@@ -101,7 +102,7 @@ def main(argv=None) -> int:
             print(f"error: source {s.path if s else '(none)'} not found; pass --source-width to migrate without it",
                   file=sys.stderr)
             return 2
-        width = adlib.probe_source(str(s.path))["width"]
+        width = media_tools.probe_source(str(s.path))["width"]
     if width <= 0:
         print("error: --source-width must be > 0", file=sys.stderr)
         return 2
@@ -124,7 +125,7 @@ def main(argv=None) -> int:
     finally:
         tmp.unlink(missing_ok=True)
     old_scale = ed.data.get("frame", {}).get("scale", adlib.FRAME_DEFAULTS["scale"])
-    adlib.log(f"wrote {dst} (v2, source width {width}, frame.scale {old_scale} -> {doc.get('frame', {}).get('scale', old_scale)})")
+    media_tools.log(f"wrote {dst} (v2, source width {width}, frame.scale {old_scale} -> {doc.get('frame', {}).get('scale', old_scale)})")
     return 0
 
 

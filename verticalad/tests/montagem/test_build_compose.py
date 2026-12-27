@@ -15,6 +15,8 @@ import ad_files
 import ad_sound
 import adlib
 import compose_stage
+import media_tools
+import module_home
 import ui_frames
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
@@ -77,17 +79,17 @@ def make_workspace(tmp: Path) -> tuple[adlib.Edit, Path]:
     (tmp / "edit.json").write_text(json.dumps(edit), encoding="utf-8")
     ed = adlib.load_edit(tmp / "edit.json")
     assert ed.total_frames == TOTAL_F
-    adlib.write_js(work / "timing.js", "TIMING", {"words": {"R1": [["a", 0.25, 0.4], ["b", 0.4, 0.6]]}, "glitch": []})
+    module_home.write_js(work / "timing.js", "TIMING", {"words": {"R1": [["a", 0.25, 0.4], ["b", 0.4, 0.6]]}, "glitch": []})
     # like the real plate: black under the intro and the end card, picture (flat grey) under the take,
     # so an overlay frame lost at a format switch shows up as a black frame
     g = f"0x{BASE_LEVEL:02x}{BASE_LEVEL:02x}{BASE_LEVEL:02x}"
     seg = lambda c, n: f"color=c={c}:s={W}x{H}:r={FPS},trim=end_frame={n}"
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-filter_complex",
-               f"{seg('black', INTRO_F)}[a];{seg(g, TAKE_F)}[b];{seg('black', END_F)}[c];[a][b][c]concat=n=3:v=1:a=0,format=yuv420p[v]",
-               "-map", "[v]", "-c:v", "libx264", "-crf", "12", str(work / "base.mp4")])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-filter_complex",
+                     f"{seg('black', INTRO_F)}[a];{seg(g, TAKE_F)}[b];{seg('black', END_F)}[c];[a][b][c]concat=n=3:v=1:a=0,format=yuv420p[v]",
+                     "-map", "[v]", "-c:v", "libx264", "-crf", "12", str(work / "base.mp4")])
     assert ad_files.count_frames(work / "base.mp4") == TOTAL_F
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:r=48000",
-               "-t", f"{ed.total:.4f}", "-ac", "2", "-c:a", "pcm_s16le", str(work / "mix.wav")])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:r=48000",
+                     "-t", f"{ed.total:.4f}", "-ac", "2", "-c:a", "pcm_s16le", str(work / "mix.wav")])
     make_overlay(work / "ov")
     return ed, work
 
@@ -99,7 +101,7 @@ def decode_rgb(path: Path) -> np.ndarray:
 
 
 def probe(path: Path) -> dict:
-    return adlib.ffprobe_json(str(path))
+    return media_tools.ffprobe_json(str(path))
 
 
 def test_png_format_reads_ihdr(tmp_path):

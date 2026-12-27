@@ -13,8 +13,11 @@ import ad_files
 import adlib
 import build
 import media_cache
+import media_tools
+import module_home
 import scheduler
 import sfx
+import speech
 import take_speech
 from build_cache import workspace_lock
 from test_build_compose import write_png
@@ -44,24 +47,24 @@ def words():
 def test_build_cli_reuses_words_audio_base_and_overlay_when_inputs_allow(tmp_path, monkeypatch, capsys):
     edit = write_edit(tmp_path)
     work = tmp_path / "build"
-    adlib.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=gray:s=1080x1920:r=30:d=0.7",
-               "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=48000:duration=0.7",
-               "-c:v", "libx264", "-threads:v", "2", "-pix_fmt", "yuv420p", "-c:a", "aac",
-               "-shortest", str(tmp_path / "raw.mp4")])
+    media_tools.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=gray:s=1080x1920:r=30:d=0.7",
+                     "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=48000:duration=0.7",
+                     "-c:v", "libx264", "-threads:v", "2", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                     "-shortest", str(tmp_path / "raw.mp4")])
     transcription_calls = []
-    monkeypatch.setattr(adlib, "transcribe", lambda *a: transcription_calls.append(1) or words())
+    monkeypatch.setattr(speech, "transcribe", lambda *a: transcription_calls.append(1) or words())
     # Isolate the handful of Chromium outputs. All warming, invalidation, audio extraction,
     # base encoding, final composition and remux still go through the real CLI and FFmpeg.
-    original_skill = adlib.MODULE_DIR
+    original_skill = module_home.MODULE_DIR
     skill = tmp_path / "skill"
     shutil.copytree(original_skill / "template", skill / "template")
-    shutil.copytree(adlib.BRANDS_DIR / "pixel", skill / "brands" / "pixel")
+    shutil.copytree(module_home.BRANDS_DIR / "pixel", skill / "brands" / "pixel")
     renderer = skill / "renderer"
     (renderer / "node_modules" / "puppeteer-core").mkdir(parents=True)
     for name in ("frames.js", "probe.js", "package-lock.json"):
         shutil.copyfile(original_skill / "renderer" / name, renderer / name)
-    monkeypatch.setattr(adlib, "MODULE_DIR", skill)
-    monkeypatch.setattr(adlib, "BRANDS_DIR", skill / "brands")
+    monkeypatch.setattr(module_home, "MODULE_DIR", skill)
+    monkeypatch.setattr(module_home, "BRANDS_DIR", skill / "brands")
     real_run = subprocess.run
     frame_calls = []
 
@@ -85,7 +88,7 @@ def test_build_cli_reuses_words_audio_base_and_overlay_when_inputs_allow(tmp_pat
     monkeypatch.setattr(subprocess, "run", run)
 
     reused = []             # each stage that took its heavy part ready, and whether it said so inside its turn of the machine
-    monkeypatch.setattr(adlib, "words_came_ready", lambda: None)       # the words say it by themselves, outside these turns
+    monkeypatch.setattr(speech, "words_came_ready", lambda: None)       # the words say it by themselves, outside these turns
     monkeypatch.setattr(scheduler, "note_reused", lambda: reused.append(bool(scheduler.holding_turn())))
 
     def build_revision(name, stages=None):
@@ -133,7 +136,7 @@ def test_whisper_invalidates_replaced_source_with_same_size_and_mtime(tmp_path, 
     raw = tmp_path / "raw.mp4"
     raw.write_bytes(b"raw A")
     calls = []
-    monkeypatch.setattr(adlib, "transcribe", lambda *a: calls.append(1) or words())
+    monkeypatch.setattr(speech, "transcribe", lambda *a: calls.append(1) or words())
     cache = tmp_path / "cache"
     take = edit.takes[0]
     assert take_speech.cached_transcription(take, None, "Oi", "pt", cache) == words()

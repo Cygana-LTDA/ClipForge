@@ -47,7 +47,7 @@ from pathlib import Path
 
 import numpy as np
 
-import adlib
+import media_tools
 
 # Skin box in BT.601 full-range YCbCr (Chai & Ngan 1999). It also accepts warm wood, orange LEDs
 # and sun-lit beige walls (all four Lote 30-11 sets have one of them), which is why detect_face
@@ -89,8 +89,8 @@ HAAR_WIDTH = 360            # analysis width with the cascade: 1080x1920 -> 360x
 
 def probe_frame(source: str) -> tuple[int, int, bool]:
     """(width, height) of the decoded frame with rotation applied, plus whether it is HDR
-    (adlib.probe_source: the same geometry the render decodes)."""
-    p = adlib.probe_source(source)
+    (media_tools.probe_source: the same geometry the render decodes)."""
+    p = media_tools.probe_source(source)
     return p["width"], p["height"], p["hdr"]
 
 
@@ -125,6 +125,7 @@ def edit_face_to_raw(face_out, frame: dict, norm=1.0) -> tuple[float, float]:
     IS the decoded raw frame (``norm`` = 1). In v2 the raw frame was first normalised to 1080 px
     wide; ``norm`` = raw/normalised size (one number, or (x, y) factors) undoes that.
     Missing fields take adlib.FRAME_DEFAULTS, the same defaults the render uses."""
+    import adlib      # only here and in face_from_edit: the API copies this file to find faces, and what reads no edit loads no rule of the ad
     if not isinstance(face_out, (list, tuple)) or len(face_out) != 2:
         raise ValueError("frame.face must be [x, y]")
     scale = float(frame.get("scale", adlib.FRAME_DEFAULTS["scale"]))
@@ -182,6 +183,7 @@ def face_from_edit(edit_path: str | Path, source: str | None = None, take: str |
     1080-wide normalisation of the source is undone. A face that only comes from the defaults
     is an error: build.py renders with [648, 690], but a default is not a measurement.
     """
+    import adlib
     ed = adlib.load_edit(edit_path)
     k = pick_take(ed, source, take, window)
     if k is not None:
@@ -470,8 +472,8 @@ def _load_detector():
         return cv2, clf
     if mode == "haar":
         raise RuntimeError(f"{DETECTOR_ENV}=haar, mas {why}")
-    adlib.log(f"! detector de rosto: {why}; usando a heurística de pele (falha com braço, madeira e luz âmbar). "
-              "Para o detector: .venv\\Scripts\\python.exe -m pip install opencv-python-headless")
+    media_tools.log(f"! detector de rosto: {why}; usando a heurística de pele (falha com braço, madeira e luz âmbar). "
+                    "Para o detector: .venv\\Scripts\\python.exe -m pip install opencv-python-headless")
     return False
 
 
@@ -564,7 +566,7 @@ def last_frame_time(source: str) -> float | None:
     The last frame starts at duration - 1/fps, but a seek decodes the first frame at or after
     its time and grab_frame_samples rounds it to the millisecond: 0.96667 s became 0.967 s and
     decoded nothing on a 1 s file at 30 fps. Half a frame earlier still lands on the last frame."""
-    info = adlib.ffprobe_json(source)
+    info = media_tools.ffprobe_json(source)
     v = next((st for st in info.get("streams", []) if st.get("codec_type") == "video"), None)
     if v is None:
         return None
@@ -573,7 +575,7 @@ def last_frame_time(source: str) -> float | None:
         dur = float(v.get("duration") or (info.get("format") or {}).get("duration") or 0.0)
     except (TypeError, ValueError):
         return None
-    fps = adlib._rate(v.get("avg_frame_rate")) or adlib._rate(v.get("r_frame_rate"))
+    fps = media_tools._rate(v.get("avg_frame_rate")) or media_tools._rate(v.get("r_frame_rate"))
     if not (dur > 0 and fps and fps > 0 and math.isfinite(dur)):
         return None
     return max(0.0, dur - 1.5 / fps)
@@ -588,7 +590,7 @@ def grab_frame_samples(source: str, times: list[float], width: int = DETECT_WIDT
     says) is a missing sample, None, instead of an error."""
     fw, fh, hdr = probe_frame(source)
     h = int(round(width * fh / fw / 2) * 2)
-    chain = adlib.to_sdr(hdr) + [f"scale={width}:{h}:flags=area", "format=rgb24"]
+    chain = media_tools.to_sdr(hdr) + [f"scale={width}:{h}:flags=area", "format=rgb24"]
     if last is None:
         last = last_frame_time(source)
 
@@ -616,7 +618,7 @@ def grab_frames(source: str, times: list[float], width: int = DETECT_WIDTH) -> n
 
 
 def _run_bytes(cmd: list[str]) -> bytes:
-    """adlib.run decodes text; raw frames need the bytes."""
+    """media_tools.run decodes text; raw frames need the bytes."""
     r = subprocess.run(cmd, capture_output=True)
     if r.returncode != 0:
         raise RuntimeError(f"command failed ({r.returncode}): {' '.join(cmd[:6])} ...\n"
@@ -810,7 +812,7 @@ def strip_filter(box: tuple[int, int, int], n: int, fps: float = 4.0, tile: int 
     rows = math.ceil(n / c)
     # crop first: tone-mapping a 384 px square is far cheaper than a whole 1080x1920 frame
     chain = [f"fps={fps:g}", f"crop={side}:{side}:{x}:{y}"]
-    chain += adlib.to_sdr(hdr) + [f"scale={tile}:{tile}:flags=lanczos", f"tile={c}x{rows}"]
+    chain += media_tools.to_sdr(hdr) + [f"scale={tile}:{tile}:flags=lanczos", f"tile={c}x{rows}"]
     return ",".join(chain)
 
 
@@ -820,8 +822,8 @@ def write_strip(source: str, t0: float, t1: float, box: tuple[int, int, int], ou
     n = max(1, int(dur * fps))
     if n > max_frames:          # long phrases: keep the strip readable, sample sparser
         fps, n = max_frames / dur, max_frames
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(0.0, t0):.3f}", "-t", f"{dur:.3f}", "-i", source,
-               "-vf", strip_filter(box, n, fps, tile, cols, hdr), "-frames:v", "1", str(out)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(0.0, t0):.3f}", "-t", f"{dur:.3f}", "-i", source,
+                     "-vf", strip_filter(box, n, fps, tile, cols, hdr), "-frames:v", "1", str(out)])
     return out
 
 
@@ -950,14 +952,14 @@ def main():
     ap.add_argument("--preview", default=None, help="PNG with the face and strip boxes drawn")
     args = ap.parse_args()
     fw, fh, _ = probe_frame(args.source)
-    dur = float(adlib.ffprobe_json(args.source)["format"]["duration"])
+    dur = float(media_tools.ffprobe_json(args.source)["format"]["duration"])
     t0 = args.start if args.start is not None else 0.0
     t1 = args.end if args.end is not None else dur
     face = resolve_face(args.source, args.face, args.edit, (t0, t1), take=args.take)
-    adlib.log(json.dumps({"frame": [fw, fh], **face}, ensure_ascii=False))
+    media_tools.log(json.dumps({"frame": [fw, fh], **face}, ensure_ascii=False))
     if args.preview:
         write_preview(args.source, (t0 + t1) / 2, face, Path(args.preview))
-        adlib.log(f"preview: {args.preview}")
+        media_tools.log(f"preview: {args.preview}")
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-import adlib
+import module_home
 import capcontrast as cc
 import capstyle
 import overlay_folder
@@ -55,7 +55,7 @@ def test_hide_does_not_take_a_box(tmp_path):
 
 def _sigs(root, caps):
     out = root / "sigs.json"
-    subprocess.run(["node", str(adlib.MODULE_DIR / "renderer" / "frames.js"), str(root / "work" / "overlay" / "overlay.html"),
+    subprocess.run(["node", str(module_home.MODULE_DIR / "renderer" / "frames.js"), str(root / "work" / "overlay" / "overlay.html"),
                     str(root / "ov"), "--fps", "30", "--frames", "90", "--probe-only", "--sigs", str(out)],
                    check=True, capture_output=True)
     return json.loads(out.read_text(encoding="utf-8"))["sigs"]
@@ -72,7 +72,7 @@ def test_the_box_is_drawn_per_word_and_only_in_its_group(tmp_path):
         overlay_folder.stage_overlay(ed, work)
         if s:
             caps[0]["s"] = s
-        adlib.write_js(work / "overlay" / "captions.js", "CAPS", caps)
+        module_home.write_js(work / "overlay" / "captions.js", "CAPS", caps)
         sigs[name] = _sigs(root, caps)
         _, (b0, _b1) = measured(root, work)
         widths[name] = b0[2] - b0[0]
@@ -82,7 +82,7 @@ def test_the_box_is_drawn_per_word_and_only_in_its_group(tmp_path):
 
 
 def test_box_page_markup_only_with_the_field():
-    eng = (adlib.MODULE_DIR / "template" / "engine.js").read_text(encoding="utf-8")
+    eng = (module_home.MODULE_DIR / "template" / "engine.js").read_text(encoding="utf-8")
     assert "g.s && g.s.box !== undefined ? '\" style=\"' + g.s.box : ''" in eng
 
 

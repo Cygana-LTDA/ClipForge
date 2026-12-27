@@ -5,14 +5,14 @@ from pathlib import Path
 
 import pytest
 
-import adlib
 import cached_blocks
 import final_video
+import module_home
 import quick_media
 
 
 def test_a_delivery_never_hears_of_the_shortcuts():
-    module = adlib.MODULE_DIR
+    module = module_home.MODULE_DIR
     program = [p for folder in ("scripts", "renderer", "covers") for p in (module / folder).rglob("*")
                if p.suffix in (".py", ".js", ".cjs") and "node_modules" not in p.parts]
     assert program and not [p.name for p in program if "quick_media" in p.read_text(encoding="utf-8")]

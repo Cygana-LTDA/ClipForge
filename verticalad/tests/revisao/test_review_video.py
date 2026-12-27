@@ -66,7 +66,7 @@ def test_run_review_reports_where_the_video_came_from(tmp_path, monkeypatch):
         seen.append(path)
         raise Stop
 
-    monkeypatch.setattr(review.adlib, "ffprobe_json", fake_probe)
+    monkeypatch.setattr(review.media_tools, "ffprobe_json", fake_probe)
     monkeypatch.setattr(review, "load_timing", lambda ed, w: {})
     ed = SimpleNamespace(data={"output": str(first)}, hook=None)
     monkeypatch.setattr(review.zones, "destinations_of", lambda e: ["reels"])

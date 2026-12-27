@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
 import media_cache
+import media_tools
 import scene_mask
 
 
@@ -159,7 +160,7 @@ def provider(ed, k, work, frames, size) -> dict | None:
                 a = a * shown
             out[f] = a if f not in out else np.maximum(out[f], a)
     if missing and not out:
-        adlib.log(f"legenda × rosto: {k.id} tem camada recortada sem recorte pronto "
-                  f"(layers {', '.join(map(str, missing))}; rode o build); sigo pela pele")
+        media_tools.log(f"legenda × rosto: {k.id} tem camada recortada sem recorte pronto "
+                        f"(layers {', '.join(map(str, missing))}; rode o build); sigo pela pele")
         return None
     return out

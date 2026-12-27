@@ -14,10 +14,11 @@ import pytest
 
 import ad_timing
 import adlib
+import module_home
 import overlay_folder
 import pagetext
 
-MODULE = adlib.MODULE_DIR
+MODULE = module_home.MODULE_DIR
 TEMPLATE = MODULE / "template"
 FPS = 30
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="node not on PATH")
@@ -183,9 +184,9 @@ def test_rendered_page_follows_the_scroll_and_review_flags_only_the_raw_seal(tmp
     ov = tmp_path / "overlay"
     shutil.copytree(TEMPLATE, ov)
     (ov / "brand.css").write_text(":root{--font:'Segoe UI';--accentRgb:61,123,255;--problemRgb:242,169,59;--bgRgb:10,10,10}", encoding="utf-8")
-    adlib.write_js(ov / "timing.js", "TIMING", _timing(ed))
-    adlib.write_js(ov / "captions.js", "CAPS", [])
-    adlib.write_js(ov / "hook.js", "HOOK", {"id": None, "title": None})
+    module_home.write_js(ov / "timing.js", "TIMING", _timing(ed))
+    module_home.write_js(ov / "captions.js", "CAPS", [])
+    module_home.write_js(ov / "hook.js", "HOOK", {"id": None, "title": None})
     (ov / "timeline.js").write_text(TIMELINE, encoding="utf-8")
     overlay_folder.stage_overlay_data(ed, ov)
     rects = tmp_path / "rects.json"

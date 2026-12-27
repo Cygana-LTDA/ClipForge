@@ -25,7 +25,7 @@ def test_edit_face_to_raw_v1_cygana():
 
 
 def test_edit_face_to_raw_defaults_match_build():
-    # build.py stage_base defaults: scale 1.2, cropX 0, cropY 220
+    # the defaults of the base (adlib.FRAME_DEFAULTS): scale 1.2, cropX 0, cropY 220
     x, y = face.edit_face_to_raw([648, 690], {})
     assert (x, y) == pytest.approx((540.0, 758.333), abs=1e-3)
 

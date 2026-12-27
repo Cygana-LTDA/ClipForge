@@ -28,7 +28,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-import adlib
+import media_tools
+import module_home
 import zones
 
 
@@ -36,8 +37,8 @@ PUNCT = re.compile(r"[.!?,;:…]$")
 
 
 def renderer_dir() -> Path:
-    # read at call time: tests point adlib.MODULE_DIR at a copy of the module
-    return adlib.MODULE_DIR / "renderer"
+    # read at call time: tests point module_home.MODULE_DIR at a copy of the module
+    return module_home.MODULE_DIR / "renderer"
 
 
 # ---------------------------------------------------------------- per-frame rects (all frames)
@@ -60,8 +61,8 @@ def load_rects(ed, work: Path, rv: Path, warnings: list, renderer: Path | None =
     if not ov.exists():
         warnings.append("áreas seguras e ritmo não medidos: falta overlay/ (rode --stages words,overlay)")
         return None
-    if not adlib.renderer_ready(renderer):
-        warnings.append(f"áreas seguras e ritmo não medidos: {adlib.renderer_missing(renderer)}")
+    if not module_home.renderer_ready(renderer):
+        warnings.append(f"áreas seguras e ritmo não medidos: {module_home.renderer_missing(renderer)}")
         return None
     rv.mkdir(parents=True, exist_ok=True)
     out = rv / "rects.json"
@@ -71,7 +72,7 @@ def load_rects(ed, work: Path, rv: Path, warnings: list, renderer: Path | None =
     if r.returncode != 0 or not out.exists():
         warnings.append(f"áreas seguras e ritmo não medidos: frames.js --probe-only falhou ({r.stderr.strip()[-200:]})")
         return None
-    adlib.log(f"probe: {r.stdout.strip().splitlines()[0] if r.stdout.strip() else 'ok'}")
+    media_tools.log(f"probe: {r.stdout.strip().splitlines()[0] if r.stdout.strip() else 'ok'}")
     return json.loads(out.read_text(encoding="utf-8"))
 
 
@@ -85,7 +86,7 @@ def check(ed, rects: dict, dests) -> tuple[list[dict], list[str]]:
 # ---------------------------------------------------------------- caption groups
 
 def read_caps(path: Path) -> list[dict]:
-    """window.CAPS of a captions.js (adlib.write_js format)."""
+    """window.CAPS of a captions.js (module_home.write_js format)."""
     text = path.read_text(encoding="utf-8")
     return json.loads(text.split("=", 1)[1].strip().rstrip(";"))
 
@@ -211,8 +212,8 @@ def capfit_measure(html: Path, scratch: Path, renderer: Path | None = None, what
     def measure(items: list[dict]) -> list:
         if not items:
             return []
-        if not adlib.renderer_ready(renderer):
-            raise RuntimeError(adlib.renderer_missing(renderer))
+        if not module_home.renderer_ready(renderer):
+            raise RuntimeError(module_home.renderer_missing(renderer))
         scratch.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=scratch) as tmp:
             src, dst = Path(tmp) / "groups.json", Path(tmp) / "boxes.json"
@@ -281,7 +282,7 @@ def fit_overlay_captions(ed, work: Path) -> list[str]:
     plans = plan_caption_fit(caps, capfit_measure(ov / "overlay.html", work / ".build-cache"), zones.destinations_of(ed))
     if not plans:
         return ["captions.fitSafe: todas as legendas cabem na área segura"]
-    adlib.write_js(ov / "captions.js", "CAPS", apply_caption_fit(caps, plans))
+    module_home.write_js(ov / "captions.js", "CAPS", apply_caption_fit(caps, plans))
     timing = json.loads((work / "timing.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))
     return [("captions.fitSafe: " if p["fixed"] else "! captions.fitSafe: ") + line
             for p, line in zip(plans, describe(caps, plans, timing))]

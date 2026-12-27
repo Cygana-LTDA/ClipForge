@@ -4,6 +4,8 @@ import json
 import pytest
 
 import adlib
+import media_tools
+import module_home
 import overlay_folder
 from test_build_compose import pytestmark  # noqa: F401 (needs FFmpeg)
 
@@ -23,7 +25,7 @@ def test_color_overrides_replace_kit_values_and_rgb_variables():
 
 def test_a_colour_the_kit_lacks_is_accepted_and_named(monkeypatch):
     said = []
-    monkeypatch.setattr(adlib, "log", said.append)
+    monkeypatch.setattr(media_tools, "log", said.append)
     assert overlay_folder.apply_color_overrides(KIT, {"mint": "#9FE8C7"}) == {**KIT, "mint": "#9FE8C7"}
     assert len(said) == 1 and "mint" in said[0]
     overlay_folder.apply_color_overrides(KIT, {"problem": "#F2A93B"})
@@ -60,7 +62,7 @@ def test_load_edit_accepts_optional_fields_and_plain_v1(tmp_path):
     ed = adlib.load_edit(_edit(tmp_path, colors={"problem": "#f2a93b"},
                                overlay={"timeline": "timeline.js", "html": "scene.html", "css": "scene.css"}))
     assert ed.data["colors"] == {"problem": "#f2a93b"}
-    example = adlib.MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "examples" / "irisac-003" / "edit.json"
+    example = module_home.MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "examples" / "irisac-003" / "edit.json"
     if example.is_file():
         assert adlib.load_edit(example).total_frames > 0
 
@@ -95,7 +97,7 @@ def test_stage_overlay_copies_whole_template_and_scene(tmp_path):
     (tmp_path / "scene.html").write_text("<div id=sceneRoot></div>", encoding="utf-8")
     (tmp_path / "scene.css").write_text("#sceneRoot{color:red}", encoding="utf-8")
     ov = _overlay_workspace(tmp_path, {"timeline": "timeline.js", "html": "scene.html", "css": "scene.css"})
-    tpl = adlib.MODULE_DIR / "template"
+    tpl = module_home.MODULE_DIR / "template"
     for f in tpl.rglob("*"):
         if f.is_file() and "__pycache__" not in f.parts:
             assert (ov / f.relative_to(tpl)).is_file(), f"template file {f.relative_to(tpl)} not copied"
@@ -110,7 +112,7 @@ def test_stage_overlay_copies_whole_template_and_scene(tmp_path):
 
 def test_stage_overlay_without_scene_keeps_template_page(tmp_path):
     ov = _overlay_workspace(tmp_path, {"timeline": "timeline.js"})
-    assert (ov / "overlay.html").read_bytes() == (adlib.MODULE_DIR / "template" / "overlay.html").read_bytes()
+    assert (ov / "overlay.html").read_bytes() == (module_home.MODULE_DIR / "template" / "overlay.html").read_bytes()
     assert not (ov / "scene.html").exists()
 
 
@@ -122,7 +124,7 @@ def test_stage_overlay_missing_scene_file_is_an_error(tmp_path):
 # ------------------------------------------------------------------ problem colour (2026-12-02)
 
 def _kit(name):
-    return json.loads((adlib.BRANDS_DIR / name / "brand.json").read_text(encoding="utf-8"))
+    return json.loads((module_home.BRANDS_DIR / name / "brand.json").read_text(encoding="utf-8"))
 
 
 def _rgb_lum(h):
@@ -149,7 +151,7 @@ def test_problem_colour_is_the_manual_pink_with_readable_ink(name):
 
 
 def test_problem_ink_is_optional_and_the_template_falls_back_to_white():
-    tpl = adlib.MODULE_DIR / "template"
+    tpl = module_home.MODULE_DIR / "template"
     assert ".pill.g{background:var(--problem);color:var(--problemInk,#fff)}" in (tpl / "overlay.html").read_text(encoding="utf-8")
     assert "var(--problemInk,#fff)" in (tpl / "scenes" / "checklist.js").read_text(encoding="utf-8")
     css = overlay_folder.brand_css({k: v for k, v in _kit("atomx")["colors"].items() if k != "problemInk"}, "Exo 2")

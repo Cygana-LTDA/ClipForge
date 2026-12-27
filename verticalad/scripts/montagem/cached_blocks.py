@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import ad_files
 import adlib
+import media_tools
 import plate_filters
 import scheduler
 from build_cache import file_stamp, input_key, tool_stamp, write_json
@@ -71,8 +72,8 @@ def file_digest(path: Path) -> str:
 
 def stream_extradata(path: Path) -> str:
     """Hash of the H.264 SPS/PPS (avcC) of the first video stream."""
-    r = adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=extradata_hash",
-                   "-show_data_hash", "sha256", "-of", "csv=p=0", str(path)])
+    r = media_tools.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=extradata_hash",
+                         "-show_data_hash", "sha256", "-of", "csv=p=0", str(path)])
     return r.stdout.strip()
 
 
@@ -80,8 +81,8 @@ def check_timeline(path: Path, frames: int) -> None:
     """The joined video must have `frames` packets whose presentation times start at 0 and step by
     exactly one frame: a joint that drops, duplicates or shifts a frame would show up here (and as
     audio drift after mux_delivery, which copies the video and pads the audio to it)."""
-    r = adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts",
-                   "-of", "csv=p=0", str(path)])
+    r = media_tools.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts",
+                         "-of", "csv=p=0", str(path)])
     pts = sorted(int(x) for x in r.stdout.split() if x.strip() and x.strip() != "N/A")
     if len(pts) != frames:
         raise RuntimeError(f"{path.name}: {len(pts)} frames with timestamps, expected {frames}")
@@ -140,8 +141,8 @@ def join_blocks(files: list[Path], metas: list[dict], frames: int, out: Path, ex
         # (real Pixel ramp R1 and R11: 3.233008 s for 97 frames) shifted every later frame.
         lst.write_text("".join("file '" + f.resolve().as_posix().replace("'", "'\\''") + "'\n"
                                f"duration {m['frames'] / fps:.6f}\n" for f, m in zip(files, metas)), encoding="utf-8")
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-map", "0:v",
-                   "-c", "copy", *extra, str(out)])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-map", "0:v",
+                         "-c", "copy", *extra, str(out)])
     finally:
         lst.unlink(missing_ok=True)
     n = ad_files.count_frames(out)
@@ -191,7 +192,7 @@ def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list
         meta = cached_block(path, n)
         if meta is None:
             t0 = time.perf_counter()
-            meta = publish_block(path, n, lambda tmp, inputs=inputs, filt=filt, n=n: adlib.run(
+            meta = publish_block(path, n, lambda tmp, inputs=inputs, filt=filt, n=n: media_tools.run(
                 ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", filt, "-map", "[v]", "-frames:v", str(n),
                  *BASE_X264, "-bsf:v", BASE_VUI_BSF, "-an", str(tmp)]))
             encoded.append(f"{label} ({n} quadros, {time.perf_counter() - t0:.1f} s)")
@@ -210,10 +211,10 @@ def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list
                                             "segments": segments})
     if not encoded:
         scheduler.note_reused()                      # one block encoded takes what the whole picture would
-    adlib.log(f"base: {len(segments)} blocos; reaproveitados: {', '.join(reused) or 'nenhum'}; "
-              f"recodificados: {'; '.join(encoded) or 'nenhum'}; junção {time.perf_counter() - t0:.1f} s; "
-              f"total {time.perf_counter() - started:.1f} s")
-    adlib.log(f"base.mp4: {ed.total_frames} frames")
+    media_tools.log(f"base: {len(segments)} blocos; reaproveitados: {', '.join(reused) or 'nenhum'}; "
+                    f"recodificados: {'; '.join(encoded) or 'nenhum'}; junção {time.perf_counter() - t0:.1f} s; "
+                    f"total {time.perf_counter() - started:.1f} s")
+    media_tools.log(f"base.mp4: {ed.total_frames} frames")
 
 
 def load_base_blocks(ed: adlib.Edit, work: Path) -> list[dict] | None:

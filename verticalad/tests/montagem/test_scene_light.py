@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 
-import adlib
+import ad_grade
 import base_stage
 import layer_plan
 import scene_light
@@ -39,7 +39,7 @@ def edit_with(tmp_path, relight, gains=None, contact=None, start=0, **kw):
 
 @needs_ffmpeg
 def test_the_person_darkens_with_the_room(tmp_path, monkeypatch):
-    monkeypatch.setattr(adlib, "grade_filter", lambda g: "null")      # the grade is no straight line
+    monkeypatch.setattr(ad_grade, "grade_filter", lambda g: "null")      # the grade is no straight line
     _, plain = plate(edit_with(tmp_path, None), tmp_path, "sem")
     _, lit = plate(edit_with(tmp_path, True, DARK), tmp_path, "com")
     body = np.s_[800:1200, 500:580]

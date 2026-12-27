@@ -14,6 +14,7 @@ import pytest
 
 import adlib
 import layer_plan
+import media_tools
 import speed_ramp
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
@@ -56,8 +57,8 @@ def _plate(tmp_path, start, end, frames, lo, hi):
 def test_fast_ramp_picks_native_frames_without_repeats_or_skips(tmp_path, monkeypatch):
     # the skull hook of 08/12: ~2x easing down to 1x on the cut, from native 60 fps frames
     calls = []
-    real = adlib.run
-    monkeypatch.setattr(adlib, "run", lambda cmd, *a, **kw: calls.append(cmd) or real(cmd, *a, **kw))
+    real = media_tools.run
+    monkeypatch.setattr(media_tools, "run", lambda cmd, *a, **kw: calls.append(cmd) or real(cmd, *a, **kw))
     start, end, frames = 0.1, 1.8, 30
     pos, times = _plate(tmp_path, start, end, frames, 2.0, 1.0)
     assert not any("minterpolate" in " ".join(c) for c in calls)
@@ -85,9 +86,9 @@ def test_slow_ramp_interpolates_without_repeats_or_skips(tmp_path):
 
 
 def _sparse_calls(monkeypatch):
-    """Wrap adlib.run and count the PNGs the select pass of speed_ramp._sparse_native_frames writes."""
+    """Wrap media_tools.run and count the PNGs the select pass of speed_ramp._sparse_native_frames writes."""
     calls, written = [], []
-    real = adlib.run
+    real = media_tools.run
 
     def run(cmd, *a, **kw):
         calls.append(cmd)
@@ -95,7 +96,7 @@ def _sparse_calls(monkeypatch):
         if "-/filter:v" in cmd:
             written.append(len(list(Path(cmd[-1]).parent.glob("f*.png"))))
         return r
-    monkeypatch.setattr(adlib, "run", run)
+    monkeypatch.setattr(media_tools, "run", run)
     return calls, written
 
 

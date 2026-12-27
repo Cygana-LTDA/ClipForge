@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+import ad_grade
 import adlib
 import migrate_edit
 import qc
@@ -18,14 +19,14 @@ def load(tmp_path, **over):
 
 
 def look(ed):
-    return adlib.grade_filter(ed.data.get("grade")), {k: ed.takes[0].frame[k] for k in ("scale", "cropX", "cropY")}
+    return ad_grade.grade_filter(ed.data.get("grade")), {k: ed.takes[0].frame[k] for k in ("scale", "cropX", "cropY")}
 
 
 OLD_FRAME = {"scale": 1.2, "cropX": 0, "cropY": 220}
 
 
 def test_without_defaults_the_look_is_the_historical_one(tmp_path):
-    assert look(load(tmp_path)) == (adlib.grade_filter("lotus-dark"), OLD_FRAME)
+    assert look(load(tmp_path)) == (ad_grade.grade_filter("lotus-dark"), OLD_FRAME)
     assert look(load(tmp_path, defaults="historical")) == look(load(tmp_path))
     assert "grade" not in load(tmp_path).data
 
@@ -38,13 +39,13 @@ def test_without_defaults_the_look_is_the_historical_one(tmp_path):
     ({"grade": "lotus-dark"}, "lotus-dark", {"scale": 1, "cropX": 0, "cropY": 0}),
 ])
 def test_neutral_defaults_fill_only_what_is_absent(tmp_path, given, grade, frame):
-    assert look(load(tmp_path, defaults="neutral", **given)) == (adlib.grade_filter(grade), frame)
+    assert look(load(tmp_path, defaults="neutral", **given)) == (ad_grade.grade_filter(grade), frame)
 
 
 def test_neutral_defaults_reach_hooks_receipts_and_the_migration(tmp_path):
     p = tmp_path / "edit.json"
     load(tmp_path, defaults="neutral", hooks=[{"id": "b", "title": [["Oi"]]}])
-    assert look(adlib.load_edit(p, hook="b"))[0] == adlib.grade_filter("neutral")
+    assert look(adlib.load_edit(p, hook="b"))[0] == ad_grade.grade_filter("neutral")
     doc = json.loads(p.read_text(encoding="utf-8"))
     del doc["hooks"]
     assert migrate_edit.migrate(doc, tmp_path, tmp_path, 2160)["frame"]["scale"] == 2          # the raw's 1080 px again, not 1.2 of them

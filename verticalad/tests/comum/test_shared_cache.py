@@ -19,10 +19,12 @@ import adlib
 import base_stage
 import build
 import media_cache
+import media_tools
 import overlay_folder
 import preview
 import review
 import scheduler
+import speech
 import take_speech
 import words_stage
 from build_cache import file_stamp, input_key, tool_stamp
@@ -35,9 +37,9 @@ TAKES = [{"id": "R1", "source": "A", "start": 0.2, "end": 0.8, "text": "Oi tudo"
 
 
 def make_raw(path: Path, freq: int = 330, size: str = "64x64", seconds: float = 3.0) -> Path:
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=gray:s={size}:r=30:d={seconds}",
-               "-f", "lavfi", "-i", f"sine=frequency={freq}:sample_rate=48000:duration={seconds}",
-               "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(path)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=gray:s={size}:r=30:d={seconds}",
+                     "-f", "lavfi", "-i", f"sine=frequency={freq}:sample_rate=48000:duration={seconds}",
+                     "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(path)])
     return path
 
 
@@ -55,12 +57,12 @@ def write_edit(folder: Path, raw: str = "raw.mp4", takes=None, **extra) -> Path:
 
 
 class FakeWhisper:
-    """adlib.transcribe stand-in: one word per call, counted."""
+    """speech.transcribe stand-in: one word per call, counted."""
 
     def __init__(self, monkeypatch, words=None):
         self.calls = 0
         self.words = words or [{"text": "x", "start": 0.05, "end": 0.3, "p": 1.0}]
-        monkeypatch.setattr(adlib, "transcribe", self)
+        monkeypatch.setattr(speech, "transcribe", self)
 
     def __call__(self, audio, hot="", lang="pt"):
         self.calls += 1
@@ -193,7 +195,7 @@ def test_legacy_per_folder_entries_still_hit_and_are_promoted(tmp_path, monkeypa
         key = input_key("words-medium-novad-v2", take_speech.take_audio_key(k), tool_stamp("ffmpeg"), "", "pt")
         (legacy / f"words-{key}.json").write_text(json.dumps(old_words), encoding="utf-8")
         pcm = legacy / f"pcm-{input_key('take-pcm-v1', take_speech.take_audio_key(k), 16000, tool_stamp('ffmpeg'))}.wav"
-        adlib.extract_wav(ad_files.take_source(k), pcm, k.start, k.end - k.start)
+        speech.extract_wav(ad_files.take_source(k), pcm, k.start, k.end - k.start)
     whisper = FakeWhisper(monkeypatch)
     run_words(edit, work)
     assert whisper.calls == 0
@@ -235,13 +237,13 @@ def test_plates_are_shared_by_content_and_legacy_plates_hit(tmp_path, monkeypatc
              {"id": "R2", "source": "A", "start": 1.0, "end": 1.3, "text": "bem"}]
     ed = adlib.load_edit(write_edit(tmp_path, takes=takes))
     encodes = []
-    real = adlib.run
+    real = media_tools.run
 
     def run(cmd, **kw):
         if "-frames:v" in cmd and "-vf" in cmd:
             encodes.append(cmd)
         return real(cmd, **kw)
-    monkeypatch.setattr(adlib, "run", run)
+    monkeypatch.setattr(media_tools, "run", run)
     ready = []
     monkeypatch.setattr(scheduler, "note_reused", lambda: ready.append(1))
     (tmp_path / "w1").mkdir()
@@ -322,7 +324,7 @@ def test_a_wrong_words_entry_is_transcribed_once_and_replaced(bad, tmp_path, mon
 @needs_ffmpeg
 def test_no_speech_is_never_remembered_and_says_what_to_do(tmp_path, monkeypatch):
     make_raw(tmp_path / "raw.mp4")
-    monkeypatch.setattr(adlib, "transcribe", lambda *a, **k: [])
+    monkeypatch.setattr(speech, "transcribe", lambda *a, **k: [])
     edit = write_edit(tmp_path)
     with pytest.raises(RuntimeError, match=r"take R1: o Whisper não ouviu fala entre 0\.20 e 0\.80 s de raw\.mp4.*\"mute\""):
         run_words(edit, tmp_path / "w")
@@ -492,7 +494,7 @@ def test_review_recognition_is_cached_by_the_verified_audio(tmp_path, monkeypatc
         mid = len(audio) / 16000 / 2                       # the padding is symmetric: the take is centred
         return [{"text": w, "start": mid - 0.1 + 0.1 * i, "end": mid - 0.02 + 0.1 * i, "p": 1.0}
                 for i, w in enumerate(heard[tid].split())]
-    monkeypatch.setattr(adlib, "transcribe", transcribe)
+    monkeypatch.setattr(speech, "transcribe", transcribe)
 
     def run(text_r1):
         takes = [dict(t) for t in TAKES]

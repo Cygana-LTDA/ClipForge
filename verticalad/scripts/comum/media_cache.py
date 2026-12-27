@@ -45,6 +45,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+import module_home
+
 REPO = Path(__file__).resolve().parents[3]
 DEFAULT_DIR = Path.home() / ".cache" / "clipforge" / "vertical-ad"
 LEGACY_SUBDIR = Path("artifacts") / "vertical-ad" / "_cache"      # inside a checkout, before 12/2026
@@ -73,8 +75,7 @@ def root() -> Path:
 
 def legacy_checkouts() -> list[Path]:
     """This checkout and, in a git worktree, the main one: where the old default folders may be."""
-    import adlib                          # imported late: adlib imports this module inside functions
-    main = adlib._main_checkout(REPO)
+    main = module_home._main_checkout(REPO)
     return [REPO, *([main] if main is not None and main != REPO else [])]
 
 

@@ -11,6 +11,7 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_files
 import ad_sound
 import adlib
+import media_tools
 
 STEMS_SCHEMA = "clipforge.vertical-ad-stems"
 
@@ -51,11 +52,11 @@ def mux_delivery(video: Path, mix: Path, out: Path) -> Path:
     decimals, e.g. 1153 frames = 38.43333 s -> 38.4333 s) made -shortest drop the last 2 frames, and
     an endless apad under -shortest left the last AAC packets to the muxer's timing."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    v = next(s for s in adlib.ffprobe_json(str(video))["streams"] if s.get("codec_type") == "video")
+    v = next(s for s in media_tools.ffprobe_json(str(video))["streams"] if s.get("codec_type") == "video")
     samples = round(float(Fraction(int(v["duration_ts"])) * Fraction(v["time_base"]) * 48000))
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(mix), "-map", "0:v", "-map", "1:a",
-               "-c:v", "copy", "-af", f"aresample=48000,{ad_sound.fixed_length(samples)}", "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
-               "-movflags", "+faststart", str(out)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(mix), "-map", "0:v", "-map", "1:a",
+                     "-c:v", "copy", "-af", f"aresample=48000,{ad_sound.fixed_length(samples)}", "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
+                     "-movflags", "+faststart", str(out)])
     return out
 
 

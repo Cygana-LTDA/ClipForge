@@ -74,7 +74,7 @@ def measure(f: Footage, samples: int = SAMPLES) -> Measure:
 
 def recorded_width(f: Footage) -> int:
     """Width in px of the recording as filmed, upright as the ad decodes it: `size` is already 1080 wide."""
-    return int(adlink.adlib().probe_source(str(f.source))["width"])
+    return int(adlink.media_tools().probe_source(str(f.source))["width"])
 
 
 def in_output(f: Footage, m: Measure) -> tuple[float, float, float]:

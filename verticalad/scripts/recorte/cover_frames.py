@@ -35,6 +35,7 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import adcolor  # noqa: E402
 import adlib  # noqa: E402
 import matte  # noqa: E402
+import media_tools  # noqa: E402
 
 TONEMAP = ("libplacebo=tonemapping=bt.2446a:colorspace=bt709:color_primaries=bt709:color_trc=bt709:"
            "range=tv:format=yuv420p")
@@ -85,7 +86,7 @@ def ad_colour(edit: str, src: Path, hdr: bool):
     def colour(t: float) -> str:
         clock = shown_at(ed, source.id, t) if last else 0
         if clock is None:
-            adlib.log(f"! capa: o segundo {t:g} não aparece no vídeo, e a cor dele é animada; usei a cor do último quadro-chave")
+            media_tools.log(f"! capa: o segundo {t:g} não aparece no vídeo, e a cor dele é animada; usei a cor do último quadro-chave")
             clock = last
         return f"{adcolor.picture(ed, source, tonemap, clock)},{EXACT_RGB}"
     adcolor.picture(ed, source, tonemap, last)         # what is wrong with a source that no take uses, `check` does not see
@@ -124,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
         matte.still_png(src, target)
         print(f"{target} (foto, sem prancha{'; a cor do anúncio não se aplica a fotos' if args.edit else ''})")
         return 0
-    hdr = adlib.is_hdr(str(src))
+    hdr = media_tools.is_hdr(str(src))
     try:
         colour = ad_colour(args.edit, src, hdr) if args.edit else None
     except (FileNotFoundError, ValueError) as e:
@@ -136,11 +137,11 @@ def main(argv: list[str] | None = None) -> int:
         if target.exists():
             print(f"cover_frames: {target} exists; not overwriting", file=sys.stderr)
             return 2
-        adlib.run(["ffmpeg", "-v", "error", "-ss", f"{args.pick:.3f}", "-i", str(src), "-frames:v", "1",
-                   "-vf", filter_at(args.pick), str(target)])
+        media_tools.run(["ffmpeg", "-v", "error", "-ss", f"{args.pick:.3f}", "-i", str(src), "-frames:v", "1",
+                         "-vf", filter_at(args.pick), str(target)])
         print(f"{target} ({'cor do anúncio' if colour else 'HDR -> SDR bt.2446a' if hdr else 'SDR'})")
         return 0
-    meta = adlib.ffprobe_json(str(src))
+    meta = media_tools.ffprobe_json(str(src))
     dur = float(meta.get("format", {}).get("duration") or 0.0)
     # the last decodable frame sits a frame before the container duration (a 9.000 s 60 fps take has
     # nothing at 9.0), so the sheet never asks for a time past it
@@ -156,14 +157,14 @@ def main(argv: list[str] | None = None) -> int:
     cells = []
     for i, t in enumerate(times):
         cell = out / f"_cell{i:02d}.png"
-        adlib.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", str(src), "-frames:v", "1", "-vf",
-                   f"{filter_at(t)},scale=270:-2", str(cell)])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", str(src), "-frames:v", "1", "-vf",
+                         f"{filter_at(t)},scale=270:-2", str(cell)])
         cells.append(cell)
     rows = (len(cells) + COLS - 1) // COLS
     ins = [x for c in cells for x in ("-i", str(c))]
     layout = "|".join(f"{'+'.join(['w0'] * (i % COLS)) or '0'}_{'+'.join(['h0'] * (i // COLS)) or '0'}" for i in range(len(cells)))
     flt = f"xstack=inputs={len(cells)}:layout={layout}:fill=black" if len(cells) > 1 else "null"
-    adlib.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", flt, str(sheet)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", flt, str(sheet)])
     for c in cells:
         c.unlink(missing_ok=True)
     info.write_text(json.dumps({"source": str(src), "hdr": hdr, **({"edit": str(args.edit)} if colour else {}), "columns": COLS, "rows": rows, "times": times},

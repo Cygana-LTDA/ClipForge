@@ -1,6 +1,6 @@
 """The one place that decides what draws the colour of an ad (docs/index.html#cor-anuncio).
 
-`grade` of the edit.json is either a look of the ad (a preset, or the ad's own fields: adlib.grade_filter) or a
+`grade` of the edit.json is either a look of the ad (a preset, or the ad's own fields: ad_grade.grade_filter) or a
 `clipforge.grade`, the adjustment of the Edição. Whoever draws colour asks here for two filter texts: `under`, in the place
 where the recording becomes ordinary colour, and `look`, in the place of the grade. For a look of the ad they are the texts
 of always, byte for byte: every approved video and every cache key depend on it.
@@ -8,7 +8,7 @@ of always, byte for byte: every approved video and every cache key depend on it.
 A `clipforge.grade` becomes tables made by the Core, through the command-line program backend/tools/ClipForge.Color: there is
 no colour formula in Python, and there must never be one. The texts name a table as `<cor-...>`, by its content, never by a
 path, so the cache keys of the plates are the same in any folder; `ready` writes what is missing and puts the paths in right
-before FFmpeg runs (adlib.run calls it).
+before FFmpeg runs (media_tools.run calls it).
 """
 from __future__ import annotations
 
@@ -24,8 +24,10 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import ad_grade
 import adlib
 import media_cache
+import media_tools
 from build_cache import file_stamp, input_key
 
 REPO = Path(__file__).resolve().parents[3]
@@ -47,7 +49,7 @@ AS_BT709 = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=
 TYPE_NAMES = {"hdr": "de HDR", "log": "de Log", "lut": "por LUT técnica"}
 WRONG_ORDER = ("converted-twice", "conversion-late")
 
-is_document = adlib.is_color_document
+is_document = ad_grade.is_color_document
 
 
 # ------------------------------------------------------------------ the program
@@ -109,7 +111,7 @@ def program() -> tuple[Path, str]:
 def _make_program(ident: str) -> None:
     dotnet = _dotnet()
     PROGRAM_DIR.mkdir(parents=True, exist_ok=True)
-    adlib.log("cor: preparando o programa de cor (só na primeira vez, sem baixar nada)")
+    media_tools.log("cor: preparando o programa de cor (só na primeira vez, sem baixar nada)")
     with tempfile.TemporaryDirectory(prefix=".fazendo-", dir=PROGRAM_DIR, ignore_cleanup_errors=True) as making:
         empty = Path(making) / "sem-pacotes"
         empty.mkdir()
@@ -251,7 +253,7 @@ def ready(command):
             pass
     if names:
         _sweep()
-    return TOKEN.sub(lambda m: adlib.ff_value(str(tables_folder() / m.group(1))), command)
+    return TOKEN.sub(lambda m: media_tools.ff_value(str(tables_folder() / m.group(1))), command)
 
 
 @functools.lru_cache(maxsize=1)
@@ -280,7 +282,7 @@ class Marks:
 
 @functools.lru_cache(maxsize=256)
 def _marks(path: str, stamp) -> Marks:
-    stream = next((s for s in adlib.ffprobe_json(path).get("streams", []) if s.get("codec_type") == "video"), {})
+    stream = next((s for s in media_tools.ffprobe_json(path).get("streams", []) if s.get("codec_type") == "video"), {})
     said = {k: str(stream.get(k) or "") for k in ("color_space", "color_transfer", "color_range", "pix_fmt")}
     rgb = said["color_space"] == "gbr" or said["pix_fmt"].startswith(("gbr", "rgb", "bgr", "argb", "abgr", "pal8", "0rgb", "0bgr"))
     return Marks("" if said["color_space"] not in MATRICES else said["color_space"], TRANSFERS.get(said["color_transfer"], ""),
@@ -304,7 +306,7 @@ def in_doubt(stream: dict) -> bool:
 @functools.lru_cache(maxsize=256)
 def _hint(path: str, stamp) -> str:
     """What the Edição says of this recording, as JSON: GradeSources of the Core over the answer of ffprobe."""
-    probe = adlib.ffprobe_json(path)
+    probe = media_tools.ffprobe_json(path)
     film = [s for s in probe.get("streams", []) if s.get("codec_type") == "video" and not (s.get("disposition") or {}).get("attached_pic")][:1]
     return json.dumps(ask(["hint", "-"], {"streams": film, "format": probe.get("format") or {}}) if film and in_doubt(film[0]) else {})
 
@@ -427,7 +429,7 @@ def under_of(doc: dict, luts: Path | None, source, tonemap: bool, fps: int, labe
     must leave in BT.709, as a cut-out does."""
     if not converts(doc, source, tonemap):
         if tonemap:
-            return adlib.TONEMAP_HDR, ""
+            return media_tools.TONEMAP_HDR, ""
         marks = marks_of(source.path)
         if not whole or marks.matrix == "bt709" and not marks.full and not marks.rgb:
             return "", ""
@@ -446,7 +448,7 @@ def look_of(doc: dict, luts: Path | None, part: str, clock: int, count: int, fps
     answer = tables(plain, luts, part, clock, count)
     parts = [through(answer, fps, label, matrix, read_as)]
     if vignette:
-        parts.append(adlib.vignette_filter(vignette))
+        parts.append(ad_grade.vignette_filter(vignette))
     return ",".join(p for p in parts if p) or "null", any(s["tables"] for s in answer["stages"])
 
 
@@ -456,7 +458,7 @@ def plate(ed, k, tonemap: bool, *, grade=None, clock: int | None = None, count: 
     asked = ed.data.get("grade") if grade is None else grade
     document = ed.data.get("grade") if grade is NO_LOOK else asked
     if not is_document(document):
-        return Colour(adlib.TONEMAP_HDR if tonemap else "", adlib.grade_filter("neutral" if grade is NO_LOOK else asked))
+        return Colour(media_tools.TONEMAP_HDR if tonemap else "", ad_grade.grade_filter("neutral" if grade is NO_LOOK else asked))
     plain, _ = split_document(document)
     luts, source = luts_folder(ed.path), ed.sources[k.video_source]
     clock, count = _plate_clock(ed, k, clock, count)
@@ -479,7 +481,7 @@ def layer(ed, source, tonemap: bool, label: str) -> Colour:
     """What a picture of takes[].layers needs before it meets the others. The look goes over all of them."""
     grade = ed.data.get("grade")
     if not is_document(grade):
-        return Colour(adlib.TONEMAP_HDR if tonemap else "", "")
+        return Colour(media_tools.TONEMAP_HDR if tonemap else "", "")
     under, convert = under_of(split_document(grade)[0], luts_folder(ed.path), source, tonemap, ed.fps, label, whole=True)
     return Colour(under, "", convert)
 
@@ -513,7 +515,7 @@ def finished(grade, edit_path) -> str:
     """The look over pictures already in ordinary colour, in a BT.709 plate, ready for FFmpeg: the boards of a room. They are loose frames, so a
     grade that moves shows where its keys arrive."""
     if not is_document(grade):
-        return adlib.grade_filter(grade)
+        return ad_grade.grade_filter(grade)
     return ready(look_of(grade, luts_folder(edit_path), "look", last_key(grade), 1, 30, "cor", "bt709")[0])
 
 
@@ -535,7 +537,7 @@ def identity(ed):
     does not enter: most changes of the Core leave the tables as they were."""
     grade = ed.data.get("grade")
     if not is_document(grade):
-        return adlib.grade_filter(grade)
+        return ad_grade.grade_filter(grade)
     # What `converts` reads of a source: a recording that becomes a screen loses the conversion with nothing else changed in the edit.
     return ["clipforge.grade", grade, sorted([s.id, s.kind, s.tonemap] for s in ed.sources.values())]
 
@@ -550,7 +552,7 @@ def check(ed) -> None:
     if wrong := [n["message"] for n in said["notices"] if n["code"] in WRONG_ORDER]:
         raise ValueError("edit.json grade: " + " ".join(wrong))
     for note in said["notices"]:
-        adlib.log(f"! cor: {note['message']}")
+        media_tools.log(f"! cor: {note['message']}")
     tables(plain, luts_folder(ed.path), "all")                 # an imported table that is missing says so here, the one that converts too
     used = {k.video_source for k in ed.takes} | {ly["source"] for k in ed.takes for ly in k.layers or []}
     # A page and a room are drawn by the build, in ordinary colour. A file that is not there has its own message, in the stage that reads it.

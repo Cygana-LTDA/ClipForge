@@ -20,6 +20,7 @@ def adlib():
 
 
 def test_matches_adlib(adlib):
+    speech = pytest.importorskip("speech")
     ours = load_edit(EDIT)
     theirs = adlib.load_edit(EDIT)
     assert ours.fps == theirs.fps
@@ -29,7 +30,7 @@ def test_matches_adlib(adlib):
         assert a.frames == b.frames
         assert a.start_frame == round(b.out * theirs.fps)
         assert a.audio == b.audio
-        assert len(a.words) == len(adlib.parse_marked_text(b.text) if b.audio == "voice" else [])
+        assert len(a.words) == len(speech.parse_marked_text(b.text) if b.audio == "voice" else [])
 
 
 def test_takes_and_words():

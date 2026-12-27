@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-import adlib
 import build
 import media_cache
+import speech
 import take_speech
 from test_build_blocks import built, cli, setup, write_edit  # noqa: F401 (built and setup are fixtures)
 
@@ -40,7 +40,7 @@ def plan(monkeypatch, capsys, tmp: Path, edit: Path, work: Path, out: Path, call
         raise AssertionError("--plan must not transcribe or take a render turn")
 
     with monkeypatch.context() as m:
-        m.setattr(adlib, "transcribe", forbidden)
+        m.setattr(speech, "transcribe", forbidden)
         m.setattr(build, "BuildTurns", forbidden)
         m.setattr(build, "workspace_lock", forbidden)
         log = cli(monkeypatch, capsys, edit, work, out, "--plan", *extra)

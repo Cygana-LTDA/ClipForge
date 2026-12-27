@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
+import module_home
 
 # Destinations whose covered zones the template's historical layout breaks: the intro title at
 # y 228 (top band 269-288), the brand flash at x 40 (side margins 65/120) and the end card (500 px
@@ -68,7 +69,7 @@ def refresh_picture_timing(ed: adlib.Edit, path: Path) -> None:
     before = json.dumps(timing, sort_keys=True)
     add_picture_timing(ed, timing)
     if json.dumps(timing, sort_keys=True) != before:
-        adlib.write_js(path, "TIMING", timing)
+        module_home.write_js(path, "TIMING", timing)
 
 
 def load_timing(ed: adlib.Edit, work: Path):

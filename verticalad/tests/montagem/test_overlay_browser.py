@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 import adlib
+import module_home
 import overlay_folder
 import preview
 import range_preview
@@ -35,7 +36,7 @@ def test_only_software_changes_the_command_and_the_receipt(tmp_path, monkeypatch
     def run(cmd, **kw):
         commands[mode] = cmd
         raise RuntimeError("stop before the browser")
-    monkeypatch.setattr(adlib, "renderer_ready", lambda *a: True)
+    monkeypatch.setattr(module_home, "renderer_ready", lambda *a: True)
     monkeypatch.setattr(subprocess, "run", run)
     for mode in ("absent", "gpu", "software"):
         ed.data["overlay"] = {"timeline": "timeline.js", **({} if mode == "absent" else {"browser": mode})}
@@ -56,7 +57,7 @@ def test_a_frame_of_the_other_mode_is_never_copied(tmp_path):
 
     def frames(out, mode, *extra):
         sigs = tmp_path / f"{out}.json"
-        r = subprocess.run(["node", str(adlib.MODULE_DIR / "renderer" / "frames.js"), str(work / "overlay" / "overlay.html"),
+        r = subprocess.run(["node", str(module_home.MODULE_DIR / "renderer" / "frames.js"), str(work / "overlay" / "overlay.html"),
                             str(tmp_path / out), "--list", "20", "--sigs", str(sigs), *mode, *extra], capture_output=True, text=True)
         assert r.returncode == 0, r.stderr
         return json.loads(r.stdout.strip().splitlines()[-1])["reused"], json.loads(sigs.read_text())["browser"]
@@ -69,6 +70,6 @@ def test_a_frame_of_the_other_mode_is_never_copied(tmp_path):
 
 
 def test_frames_js_refuses_an_unknown_mode(tmp_path):
-    r = subprocess.run(["node", str(adlib.MODULE_DIR / "renderer" / "frames.js"), "x.html", str(tmp_path), "--list", "1", "--browser", "cpu"],
+    r = subprocess.run(["node", str(module_home.MODULE_DIR / "renderer" / "frames.js"), "x.html", str(tmp_path), "--list", "1", "--browser", "cpu"],
                        capture_output=True, text=True)
     assert r.returncode == 1 and "gpu or software" in r.stderr

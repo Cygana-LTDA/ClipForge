@@ -9,7 +9,7 @@ validator must stay pure Python on the notebooks):
 - take frames = round((end - start) * fps)   (adlib.load_edit: "frame-exact durations")
 - output start of a take = round(intro.seconds * fps) frames + the frames of the takes before it
 - words of a take = the tokens of its `text` (split on `|` and whitespace, `*` stripped):
-  adlib.align_text gives one timed word per token, so the index `R1@3` of an anchor is the index
+  speech.align_text gives one timed word per token, so the index `R1@3` of an anchor is the index
   of the token. A take whose `audio` is `ambient` or `mute` has no words.
 
 It does not validate the whole edit: adlib.load_edit does that when the ad builds. What this
@@ -70,7 +70,7 @@ class EditInfo:
 
 
 def text_words(text: str) -> list[str]:
-    """Tokens of a take text, as adlib.parse_marked_text splits them ('*' keyword marks removed)."""
+    """Tokens of a take text, as speech.parse_marked_text splits them ('*' keyword marks removed)."""
     return [raw.lstrip("*") for group in text.split("|") for raw in group.split()]
 
 

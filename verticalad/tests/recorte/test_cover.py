@@ -14,12 +14,13 @@ import sys
 import numpy as np
 import pytest
 
-import adlib
 import cover_frames
 import matte
+import media_tools
+import module_home
 
-COVER = adlib.MODULE_DIR / "covers" / "cover.js"
-PUPPETEER = adlib.MODULE_DIR / "renderer" / "node_modules" / "puppeteer-core"
+COVER = module_home.MODULE_DIR / "covers" / "cover.js"
+PUPPETEER = module_home.MODULE_DIR / "renderer" / "node_modules" / "puppeteer-core"
 BROWSERS = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
             "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
             "/usr/bin/google-chrome", "/usr/bin/chromium"]
@@ -59,7 +60,7 @@ def test_cover_reads_the_same_brands_folder_as_the_scripts():
     line = re.search(r"^const BRANDS = path\.join\(ROOT, ([^)]+)\);", COVER.read_text(encoding="utf-8"), re.M)
     assert line, "covers/cover.js: const BRANDS changed its form"
     parts = re.findall(r"'([^']+)'", line.group(1))
-    assert adlib.MODULE_DIR.parent.joinpath(*parts) == adlib.BRANDS_DIR
+    assert module_home.MODULE_DIR.parent.joinpath(*parts) == module_home.BRANDS_DIR
 
 
 # ------------------------------------------------------------------ cover_frames.py with photos
@@ -73,7 +74,7 @@ def test_cover_frames_decodes_a_photo_at_full_size(tmp_path, ext, extra):
     out = tmp_path / "work"
     assert cover_frames.main([str(photo), "--out", str(out)]) == 0
     png = out / "IMG_0244.png"
-    p = adlib.probe_source(str(png))
+    p = media_tools.probe_source(str(png))
     assert (p["width"], p["height"]) == (300, 400)
     assert cover_frames.main([str(photo), "--out", str(out), "--pick", "1.0"]) == 2       # never overwrites
     assert matte.is_still("x.HEIC") and matte.is_still("x.heif") and not matte.is_still("x.MOV")
@@ -144,7 +145,7 @@ def test_cutout_runs_matte_still_and_draws_over_the_background(tmp_path):
     _cover(tmp_path, {**BASE, "image": "foto.png", "face": [270, 300], "zoom": 1.0, "cutout": {"levels": [120, 235]},
                       "background": "fundo.png"})
     cut = tmp_path / "work" / "capa-recorte.png"
-    p = adlib.probe_source(str(cut))
+    p = media_tools.probe_source(str(cut))
     assert p["width"] == 1080 and (tmp_path / "capa.jpg").is_file()
 
 

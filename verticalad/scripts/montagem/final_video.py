@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
 import cached_blocks
+import media_tools
 import scheduler
 import ui_frames
 from build_cache import input_key, tool_stamp
@@ -45,11 +46,11 @@ def encode_video(base: Path, ov_dir: Path, fps: int, glitch: list, out: Path, st
     gl = "+".join(f"between(t,{a},{b})" for a, b in glitch) or "0"
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.stem + "_untagged.mp4")
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(base), "-framerate", str(fps), "-start_number", str(start_number),
-               "-i", str(ov_dir / "o_%04d.png"), "-filter_complex",
-               compose_graph(gl, color),
-               "-map", "[v]", "-r", str(fps), *X264_FINAL, "-an", str(tmp)])
-    adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-c", "copy", "-bsf:v", BT709_BSF, "-movflags", "+faststart", str(out)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(base), "-framerate", str(fps), "-start_number", str(start_number),
+                     "-i", str(ov_dir / "o_%04d.png"), "-filter_complex",
+                     compose_graph(gl, color),
+                     "-map", "[v]", "-r", str(fps), *X264_FINAL, "-an", str(tmp)])
+    media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-c", "copy", "-bsf:v", BT709_BSF, "-movflags", "+faststart", str(out)])
     tmp.unlink()
     return out
 
@@ -86,8 +87,8 @@ def compose_block_plan(ed: adlib.Edit, work: Path, timing: dict, cache: Path | N
     blocks for this timeline: compose then falls back to the single pass."""
     segments = cached_blocks.load_base_blocks(ed, work)
     if segments is None:
-        adlib.log("compose: base.mp4 não foi montada por blocos para esta edição; codificação única "
-                  "(rode --stages base --blocks para compor por blocos)")
+        media_tools.log("compose: base.mp4 não foi montada por blocos para esta edição; codificação única "
+                        "(rode --stages base --blocks para compor por blocos)")
         return None
     ov = work / "ov"
     names = [ov / f"o_{i:04d}.png" for i in range(ed.total_frames)]
@@ -146,7 +147,7 @@ def encode_blocks(ed: adlib.Edit, work: Path, plan: list[dict], out: Path) -> in
         shutil.rmtree(frames_dir, ignore_errors=True)
         try:
             _block_overlay(work / "ov", b["f0"], b["f1"], frames_dir)
-            meta = cached_blocks.publish_block(b["file"], n, lambda tmp, b=b, n=n, frames_dir=frames_dir: adlib.run(
+            meta = cached_blocks.publish_block(b["file"], n, lambda tmp, b=b, n=n, frames_dir=frames_dir: media_tools.run(
                 ["ffmpeg", "-v", "error", "-y", "-i", str(b["base"]), "-framerate", str(ed.fps),
                  "-start_number", str(b["f0"]), "-i", str(frames_dir / "o_%04d.png"), "-filter_complex", b["filter"],
                  "-map", "[v]", "-frames:v", str(n), "-r", str(ed.fps), *X264_FINAL, "-an", str(tmp)]))
@@ -154,12 +155,12 @@ def encode_blocks(ed: adlib.Edit, work: Path, plan: list[dict], out: Path) -> in
             shutil.rmtree(frames_dir, ignore_errors=True)
         metas.append(meta)
         encoded.append(f"{b['label']} (quadros {b['f0']}-{b['f1'] - 1}, {time.perf_counter() - t0:.1f} s)")
-        adlib.log(f"compose: bloco {b['label']} recodificado (quadros {b['f0']}-{b['f1'] - 1}) em {time.perf_counter() - t0:.1f} s")
+        media_tools.log(f"compose: bloco {b['label']} recodificado (quadros {b['f0']}-{b['f1'] - 1}) em {time.perf_counter() - t0:.1f} s")
     t0 = time.perf_counter()
     cached_blocks.join_blocks([b["file"] for b in plan], metas, ed.total_frames, out, ["-bsf:v", BT709_BSF, "-movflags", "+faststart"], ed.fps)
     if not encoded:
         scheduler.note_reused()
-    adlib.log(f"compose: {len(plan)} blocos; reaproveitados {len(reused)}: {', '.join(reused) or 'nenhum'}; "
-              f"recodificados {len(encoded)}: {'; '.join(encoded) or 'nenhum'}; junção {time.perf_counter() - t0:.1f} s; "
-              f"total {time.perf_counter() - started:.1f} s")
+    media_tools.log(f"compose: {len(plan)} blocos; reaproveitados {len(reused)}: {', '.join(reused) or 'nenhum'}; "
+                    f"recodificados {len(encoded)}: {'; '.join(encoded) or 'nenhum'}; junção {time.perf_counter() - t0:.1f} s; "
+                    f"total {time.perf_counter() - started:.1f} s")
     return ed.total_frames

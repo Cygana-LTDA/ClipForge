@@ -22,9 +22,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
 import capstyle
+import media_tools
+import module_home
 import preview
 
-LOOKS = adlib.MODULE_DIR / "caption-looks.json"
+LOOKS = module_home.MODULE_DIR / "caption-looks.json"
 CROP_TOP, CROP_H = 700, 760   # output rows shown of the 1920: the same in every cell, so a different height shows
 CELL_W, LABEL_H = 540, 92
 ENTER_PT = {"pop": "cada palavra salta", "fade": "cada palavra aparece suave", "cut": "cada palavra entra seca", "group": "grupo inteiro de uma vez"}
@@ -109,7 +111,7 @@ def main(argv=None) -> int:
     overlay = work / "overlay"
     if not (overlay / "captions.js").exists():
         raise SystemExit(f"{overlay} sem legenda: rode build.py {args.edit} --work {args.work} --stages words,overlay antes")
-    colors = {**json.loads((adlib.BRANDS_DIR / ed.data["brand"] / "brand.json").read_text(encoding="utf-8"))["colors"], **ed.data.get("colors", {})}
+    colors = {**json.loads((module_home.BRANDS_DIR / ed.data["brand"] / "brand.json").read_text(encoding="utf-8"))["colors"], **ed.data.get("colors", {})}
     try:
         looks = load_looks(Path(args.looks), colors)
     except (ValueError, KeyError, OSError) as e:
@@ -135,17 +137,17 @@ def main(argv=None) -> int:
         for i, look in enumerate(looks):
             style = capstyle.resolve(look["captions"].get("style"), None)
             group = regroup(words, look["captions"].get("maxWords", 3), frame / ed.fps, phase)
-            adlib.write_js(page / "captions.js", "CAPS", [{**group, **({"s": style} if style else {})}])
+            module_home.write_js(page / "captions.js", "CAPS", [{**group, **({"s": style} if style else {})}])
             preview.render_ui(page / "overlay.html", tmp / f"ui{i}", ed.fps, [frame], None, adlib.browser_args(ed))
             inputs += ["-i", str(tmp / f"ui{i}" / f"o_{frame:04d}.png")]
         plate = ["-i", str(base)] if base.exists() else ["-f", "lavfi", "-i", f"color=c=0x2a2a2a:s={preview.W}x{preview.H}:r={ed.fps}:d={ed.total:.3f}"]
-        adlib.run(["ffmpeg", "-v", "error", "-y", *plate, *inputs, "-filter_complex",
-                   sheet_filter(looks, frame / ed.fps, ed.fps, tmp, preview.find_font()), "-map", "[v]", "-frames:v", "1", "-update", "1", str(review / "legendas.png")])
+        media_tools.run(["ffmpeg", "-v", "error", "-y", *plate, *inputs, "-filter_complex",
+                         sheet_filter(looks, frame / ed.fps, ed.fps, tmp, preview.find_font()), "-map", "[v]", "-frames:v", "1", "-update", "1", str(review / "legendas.png")])
     (review / "legendas.json").write_text(json.dumps({"edit": str(ed.path), "take": k.id, "at": round(t, 3), "looks": looks}, ensure_ascii=False, indent=1), encoding="utf-8")
     for i, look in enumerate(looks, 1):
         enter = ENTER_PT[look["captions"].get("style", {}).get("enter", "pop")]
-        adlib.log(f"{i}. {look['name']} ({enter}): \"captions\": {json.dumps(look['captions'], ensure_ascii=False)}")
-    adlib.log(f"wrote {review / 'legendas.png'} (trecho {k.id}, {t:.2f} s)")
+        media_tools.log(f"{i}. {look['name']} ({enter}): \"captions\": {json.dumps(look['captions'], ensure_ascii=False)}")
+    media_tools.log(f"wrote {review / 'legendas.png'} (trecho {k.id}, {t:.2f} s)")
     return 0
 
 

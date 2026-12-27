@@ -69,8 +69,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-import adlib
 import face
+import media_tools
 import zones
 
 W, H = zones.W, zones.H
@@ -587,7 +587,7 @@ def plate_size(ed, k) -> tuple[int, int] | None:
     if path is None or not Path(path).exists():
         return None
     try:
-        p = adlib.probe_source(str(path))
+        p = media_tools.probe_source(str(path))
     except Exception:            # a probe failure only drops the reframe suggestion
         return None
     w, h = int(p["width"]), int(p["height"])
@@ -725,7 +725,7 @@ def take_matte(ed, k, work: Path, frames: list[int], size: tuple[int, int]) -> d
     try:
         got = MATTE_PROVIDER(ed, k, work, list(frames), size)
     except Exception as e:                 # a broken matte must not stop the preview or the review
-        adlib.log(f"! legenda × rosto: matte de {k.id} não lido ({type(e).__name__}: {e}); sigo sem ele")
+        media_tools.log(f"! legenda × rosto: matte de {k.id} não lido ({type(e).__name__}: {e}); sigo sem ele")
         return {}
     return dict(got or {})
 
@@ -796,7 +796,7 @@ def check(ed, work: Path, rects: dict | None, dests, takes: list[str] | None = N
         try:
             out["sheet"] = str(write_sheet(tiles, Path(sheet)))
         except (OSError, subprocess.CalledProcessError) as e:     # the sheet is a convenience
-            adlib.log(f"! legenda × rosto: prancha não gravada ({e})")
+            media_tools.log(f"! legenda × rosto: prancha não gravada ({e})")
     return out
 
 

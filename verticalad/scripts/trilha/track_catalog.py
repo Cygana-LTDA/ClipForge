@@ -12,9 +12,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-import adlib  # noqa: E402
+import module_home  # noqa: E402
 
-REPO = adlib.MODULE_DIR.parent
+REPO = module_home.MODULE_DIR.parent
 DEFAULT_DIR = REPO / "Clips" / "_trilhas"
 CATALOG_NAME = "catalogo.json"
 CATALOG_SCHEMA = "clipforge.track-catalog"

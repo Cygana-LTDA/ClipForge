@@ -1,9 +1,9 @@
-"""adlib.renderer_ready: a git worktree without the renderer's node_modules uses the main checkout's copy
+"""module_home.renderer_ready: a git worktree without the renderer's node_modules uses the main checkout's copy
 (NODE_PATH), only when both package-lock.json files are identical."""
 import os
 from pathlib import Path
 
-import adlib
+import module_home
 
 
 def _layout(tmp_path: Path, lock_main: bytes = b"lock", lock_wt: bytes = b"lock", modules: bool = True):
@@ -27,10 +27,10 @@ def _layout(tmp_path: Path, lock_main: bytes = b"lock", lock_wt: bytes = b"lock"
 def test_a_worktree_uses_the_main_checkouts_modules_through_node_path(tmp_path, monkeypatch):
     monkeypatch.delenv("NODE_PATH", raising=False)
     main, main_r, wt_r = _layout(tmp_path)
-    assert adlib._main_checkout(wt_r) == main.resolve()
-    assert adlib.renderer_ready(wt_r)
+    assert module_home._main_checkout(wt_r) == main.resolve()
+    assert module_home.renderer_ready(wt_r)
     assert os.environ["NODE_PATH"].split(os.pathsep)[0] == str((main_r / "node_modules").resolve())
-    assert adlib.renderer_ready(wt_r)                  # idempotent: not added twice
+    assert module_home.renderer_ready(wt_r)                  # idempotent: not added twice
     assert os.environ["NODE_PATH"].count(str((main_r / "node_modules").resolve())) == 1
 
 
@@ -40,24 +40,24 @@ def test_a_main_checkout_on_the_old_layout_still_serves_a_worktree(tmp_path, mon
     old = main / "skills" / "clipforge-vertical-ad" / "renderer"
     old.parent.mkdir(parents=True)
     main_r.rename(old)
-    assert adlib.renderer_ready(wt_r)
+    assert module_home.renderer_ready(wt_r)
     assert os.environ["NODE_PATH"].split(os.pathsep)[0] == str((old / "node_modules").resolve())
 
 
 def test_a_different_lock_or_no_modules_in_the_main_checkout_is_not_ready(tmp_path, monkeypatch):
     monkeypatch.delenv("NODE_PATH", raising=False)
     _, _, wt_r = _layout(tmp_path / "a", lock_wt=b"other version")
-    assert not adlib.renderer_ready(wt_r)
+    assert not module_home.renderer_ready(wt_r)
     _, _, wt_r = _layout(tmp_path / "b", modules=False)
-    assert not adlib.renderer_ready(wt_r)
+    assert not module_home.renderer_ready(wt_r)
     assert "NODE_PATH" not in os.environ
-    message = adlib.renderer_missing(wt_r)             # why, and the command that needs the user's OK
+    message = module_home.renderer_missing(wt_r)             # why, and the command that needs the user's OK
     assert "worktree" in message and f'npm install --prefix "{wt_r}"' in message
 
 
 def test_the_main_checkout_and_its_own_modules(tmp_path, monkeypatch):
     monkeypatch.delenv("NODE_PATH", raising=False)
     _, main_r, _ = _layout(tmp_path)
-    assert adlib._main_checkout(main_r) is None
-    assert adlib.renderer_ready(main_r)               # its own node_modules
+    assert module_home._main_checkout(main_r) is None
+    assert module_home.renderer_ready(main_r)               # its own node_modules
     assert "NODE_PATH" not in os.environ

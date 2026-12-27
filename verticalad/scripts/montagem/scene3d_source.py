@@ -16,6 +16,7 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_files
 import adlib
 import media_cache
+import media_tools
 import scheduler
 from build_cache import write_json
 from layer_plan import LayerPlan, layer_plans
@@ -173,7 +174,7 @@ def _scene3d_auto_mattes(ed: adlib.Edit, sid: str, scene) -> None:
         lf = lead if i == 0 else 0
         for plan in layer_plans(ed, k, k.frames + lf, lf):
             if plan.matte == "auto":
-                adlib.log(f"take {k.id}: recorte automático antes do render da sala {sid}")
+                media_tools.log(f"take {k.id}: recorte automático antes do render da sala {sid}")
                 with _matte_turn(plan, f"recorte do take {k.id} para a sala {sid}: {ed.path.parent.name}"):
                     plan.resolve()
 
@@ -194,7 +195,7 @@ def _run_scene3d(cmd: list[str], env: dict) -> None:
         for line in proc.stdout:
             line = line.rstrip().encode(out_enc, errors="replace").decode(out_enc, errors="replace")
             tail = (tail + [line])[-20:]
-            adlib.log(f"  scene3d: {line}")
+            media_tools.log(f"  scene3d: {line}")
         code = proc.wait()
     except KeyboardInterrupt:
         # A console Ctrl+C reaches the render too (same console): it kills its Blender, removes its partial
@@ -236,7 +237,7 @@ def ensure_scene3d(ed: adlib.Edit, words: Path | None) -> list[dict]:
                 end = max(end, scene3d_frames(v, sid, scene))
                 _scene3d_auto_mattes(v, sid, scene)
         cmd = scene3d_command(ed, sid, end, words if words is not None and words.is_file() else None)
-        adlib.log(f"source {sid}: cena {s.scene3d['document'].name}, perfil {s.scene3d['profile']}, quadros 0-{end}")
+        media_tools.log(f"source {sid}: cena {s.scene3d['document'].name}, perfil {s.scene3d['profile']}, quadros 0-{end}")
         ad_files.adopt_old_video(s.path)
         env = dict(os.environ)
         if media_cache.root() != media_cache.DEFAULT_DIR:
@@ -275,8 +276,8 @@ def ensure_scene3d(ed: adlib.Edit, words: Path | None) -> list[dict]:
                 tmp.unlink(missing_ok=True)
         write_json(s.path.with_suffix(".render.json"), {**manifest, "source": sid, "edit": str(ed.path)})
         rendered = [c.get("take") or c.get("room") for c in manifest.get("chunks", []) if not c.get("cached")]
-        adlib.log(f"source {sid}: sala -> {s.path} ({'refeitos: ' + ', '.join(rendered) if rendered else 'tudo do cache'}"
-                  f"{'' if current != digest else ', vídeo igual ao anterior'})")
+        media_tools.log(f"source {sid}: sala -> {s.path} ({'refeitos: ' + ', '.join(rendered) if rendered else 'tudo do cache'}"
+                        f"{'' if current != digest else ', vídeo igual ao anterior'})")
         done.append({"source": sid, "frames": end, "sha256": digest, "rendered": rendered,
                      "profile": s.scene3d["profile"], "credits": scene3d_credits(scene)})
     return done
@@ -306,7 +307,7 @@ def write_scene3d_credits(ed: adlib.Edit, delivery: Path, done: list[dict]) -> P
         return None
     path = write_credits(delivery.with_name(delivery.stem + ".creditos.txt"), entries)
     level = "entrega N7" if any(d.get("profile") == "N7" for d in done) else "rascunho"
-    adlib.log(f"! crédito pendente ({level}): {len(entries)} asset(s) CC BY na sala; cole {path} na descrição do post")
+    media_tools.log(f"! crédito pendente ({level}): {len(entries)} asset(s) CC BY na sala; cole {path} na descrição do post")
     return path
 
 

@@ -11,6 +11,7 @@ import ad_sound
 import ad_timing
 import adlib
 import final_video
+import media_tools
 import scheduler
 import ui_frames
 from build_cache import StageReceipt, file_stamp, input_key, tool_stamp
@@ -55,12 +56,12 @@ def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | Non
     try:
         if reuse_video:
             n = ed.total_frames  # The receipt is only written after the frame count is confirmed.
-            adlib.log("compose: imagem final reaproveitada, apenas remux")
+            media_tools.log("compose: imagem final reaproveitada, apenas remux")
             scheduler.note_reused()
         elif plan is not None:
             n = final_video.encode_blocks(ed, work, plan, tmp_video)
         else:
-            adlib.log("compose: codificando imagem final")
+            media_tools.log("compose: codificando imagem final")
             ov = ui_frames.normalize_overlay_frames(ov_dir, work / "ov_rgba")
             final_video.encode_video(base, ov, ed.fps, t["glitch"], tmp_video, color=adlib.overlay_color(ed))
             n = ad_files.count_frames(tmp_video)
@@ -86,7 +87,7 @@ def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | Non
         if not cpath.exists() or overwrite:
             cpath.parent.mkdir(parents=True, exist_ok=True)
             frame = int(round(adlib.resolve(ed, d["cover"]["at"]) * ed.fps))
-            adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(out), "-vf", f"select=eq(n\\,{frame})", "-frames:v", "1", str(cpath)])
+            media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(out), "-vf", f"select=eq(n\\,{frame})", "-frames:v", "1", str(cpath)])
         else:
-            adlib.log(f"cover {cpath} exists; kept (pass --overwrite to replace it)")
-    adlib.log(f"wrote {out}")
+            media_tools.log(f"cover {cpath} exists; kept (pass --overwrite to replace it)")
+    media_tools.log(f"wrote {out}")

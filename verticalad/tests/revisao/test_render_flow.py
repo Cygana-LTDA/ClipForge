@@ -8,8 +8,9 @@ from pathlib import Path
 
 import pytest
 
-import adlib
 import color_preview
+import media_tools
+import module_home
 
 SCRIPTS = Path(color_preview.__file__).parent
 
@@ -69,7 +70,7 @@ build.main()
 
     def spawn(mode):
         return subprocess.Popen(
-            [sys.executable, "-c", child, str(adlib.MODULE_DIR / "scripts" / "montagem"), str(events), str(gate), mode, str(edit),
+            [sys.executable, "-c", child, str(module_home.MODULE_DIR / "scripts" / "montagem"), str(events), str(gate), mode, str(edit),
              "--work", str(tmp_path / mode), "--stages", "base"],
             env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
@@ -105,8 +106,8 @@ build.main()
 @pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="requires FFmpeg")
 def test_color_preview_compares_configured_grade_without_full_render(tmp_path):
     raw = tmp_path / "source.mp4"
-    adlib.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=gray:s=540x960:r=30:d=1",
-               "-c:v", "libx264", "-threads:v", "2", "-pix_fmt", "yuv420p", str(raw)])
+    media_tools.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=gray:s=540x960:r=30:d=1",
+                     "-c:v", "libx264", "-threads:v", "2", "-pix_fmt", "yuv420p", str(raw)])
     edit = write_edit(tmp_path, grade={"preset": "neutral", "exposure": 0.5})
     before_edit = edit.read_bytes()
     work = tmp_path / "build"
@@ -117,7 +118,7 @@ def test_color_preview_compares_configured_grade_without_full_render(tmp_path):
     )
     assert result.returncode == 0, result.stderr.decode(errors="replace")
     image = work / "review" / "color-preview.png"
-    stream = adlib.ffprobe_json(str(image))["streams"][0]
+    stream = media_tools.ffprobe_json(str(image))["streams"][0]
     assert (stream["width"], stream["height"]) == (color_preview.WIDTH * 2, color_preview.HEIGHT)
     report = json.loads(image.with_suffix(".json").read_text(encoding="utf-8"))
     assert report["columns"] == ["neutral", "edited"]

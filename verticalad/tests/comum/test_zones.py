@@ -5,11 +5,12 @@ import re
 import pytest
 
 import adlib
+import module_home
 import preview
 import review
 import zones
 
-TEMPLATE = adlib.MODULE_DIR / "template" / "overlay.html"
+TEMPLATE = module_home.MODULE_DIR / "template" / "overlay.html"
 
 
 def test_destinations_have_the_researched_zones():

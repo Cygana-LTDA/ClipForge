@@ -24,6 +24,7 @@ import ad_files
 import adcolor
 import adlib
 import layer_plan
+import media_tools
 import plate_filters
 import qc
 from render_lock import SHORT, render_turn
@@ -113,7 +114,7 @@ def write_preview(ed: adlib.Edit, takes: list[adlib.Take], review: Path, refs: d
     for take in takes:
         source = ad_files.take_picture(take)
         if take.video_tonemap == "auto" and source not in is_hdr:
-            is_hdr[source] = adlib.is_hdr(source)
+            is_hdr[source] = media_tools.is_hdr(source)
         tonemap = layer_plan.wants_tonemap(take.video_tonemap, is_hdr.get(source, False))
         at = take.video_start + (take.end - take.start) / 2
         row = sample_pair(ed, take, at, tonemap)

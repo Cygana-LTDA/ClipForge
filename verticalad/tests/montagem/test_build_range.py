@@ -14,8 +14,11 @@ import ad_files
 import adlib
 import build
 import cached_blocks
+import media_tools
+import module_home
 import range_preview
 import sfx
+import speech
 from test_build_compose import write_png
 
 FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
@@ -43,7 +46,7 @@ def write_edit(root: Path) -> Path:
 def fake_words(audio, *a):
     # one call per take; the first take has two words, the second one
     return [{"text": "Oi", "start": 0.02, "end": 0.2}, {"text": "tudo", "start": 0.22, "end": 0.45}] \
-        if len(audio) > 0.45 * adlib.SR else [{"text": "Bem", "start": 0.02, "end": 0.3}]
+        if len(audio) > 0.45 * speech.SR else [{"text": "Bem", "start": 0.02, "end": 0.3}]
 
 
 def load(tmp_path, words=True):
@@ -108,20 +111,20 @@ def pcm(path: Path) -> np.ndarray:
 def test_range_preview_matches_the_full_render(tmp_path, monkeypatch, capsys):
     edit = write_edit(tmp_path)
     work = tmp_path / "build"
-    adlib.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=2",
-               "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=48000:duration=2",
-               "-c:v", "libx264", "-threads:v", "2", "-pix_fmt", "yuv420p", "-c:a", "aac",
-               "-shortest", str(tmp_path / "raw.mp4")])
-    monkeypatch.setattr(adlib, "transcribe", fake_words)
+    media_tools.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=2",
+                     "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=48000:duration=2",
+                     "-c:v", "libx264", "-threads:v", "2", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                     "-shortest", str(tmp_path / "raw.mp4")])
+    monkeypatch.setattr(speech, "transcribe", fake_words)
     skill = tmp_path / "skill"
-    shutil.copytree(adlib.MODULE_DIR / "template", skill / "template")
-    shutil.copytree(adlib.BRANDS_DIR / "pixel", skill / "brands" / "pixel")
+    shutil.copytree(module_home.MODULE_DIR / "template", skill / "template")
+    shutil.copytree(module_home.BRANDS_DIR / "pixel", skill / "brands" / "pixel")
     renderer = skill / "renderer"
     (renderer / "node_modules" / "puppeteer-core").mkdir(parents=True)
     for name in ("frames.js", "probe.js", "package-lock.json"):
-        shutil.copyfile(adlib.MODULE_DIR / "renderer" / name, renderer / name)
-    monkeypatch.setattr(adlib, "MODULE_DIR", skill)
-    monkeypatch.setattr(adlib, "BRANDS_DIR", skill / "brands")
+        shutil.copyfile(module_home.MODULE_DIR / "renderer" / name, renderer / name)
+    monkeypatch.setattr(module_home, "MODULE_DIR", skill)
+    monkeypatch.setattr(module_home, "BRANDS_DIR", skill / "brands")
     real_run = subprocess.run
     node_calls = []
 

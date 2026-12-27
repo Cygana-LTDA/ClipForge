@@ -22,13 +22,15 @@ import build
 import build_stages
 import compose_stage
 import media_cache
+import media_tools
+import module_home
 import overlay_folder
 import review
 import scene3d_source
 import ui_frames
 import words_stage
 
-REPO = adlib.MODULE_DIR.parent
+REPO = module_home.MODULE_DIR.parent
 PILOT = REPO / "scene3d" / "pilots" / "pixel-escritorio"
 needs_ffmpeg = pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="ffmpeg not on PATH")
 
@@ -243,7 +245,7 @@ def test_a_cancelled_build_lets_the_render_clean_up_before_stopping_it(tmp_path,
     def interrupted(msg):
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(adlib, "log", interrupted)
+    monkeypatch.setattr(media_tools, "log", interrupted)
     with pytest.raises(KeyboardInterrupt):
         scene3d_source._run_scene3d([sys.executable, "-c", child], dict(__import__("os").environ))
     assert marker.read_text() == "ok"
@@ -408,7 +410,7 @@ def test_cc_by_credits_go_next_to_the_delivery(tmp_path, monkeypatch):
     assert [c["asset"] for c in credits] == ["test_monitor_ccby"]
     ed = adlib.load_edit(_edit(tmp_path))
     logs = []
-    monkeypatch.setattr(adlib, "log", logs.append)
+    monkeypatch.setattr(media_tools, "log", logs.append)
     delivery = tmp_path / "out" / "001.mp4"
     path = scene3d_source.write_scene3d_credits(ed, delivery, [{"source": "SALA", "profile": "N7", "credits": credits}])
     assert path == tmp_path / "out" / "001.creditos.txt"

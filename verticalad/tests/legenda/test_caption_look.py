@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-import adlib
+import module_home
 import capcontrast as cc
 import capstyle
 import overlay_folder
@@ -62,7 +62,7 @@ def test_left_and_right_captions_keep_their_edge_whatever_the_width(tmp_path):
         root.mkdir()
         ed, work = overlay_workspace(root, caps)
         overlay_folder.stage_overlay(ed, work)
-        adlib.write_js(work / "overlay" / "captions.js", "CAPS", [{**g, "s": s} for g in caps])
+        module_home.write_js(work / "overlay" / "captions.js", "CAPS", [{**g, "s": s} for g in caps])
         return measured(root, work)[1]
     short, long = edges("left", {"align": "left", "x": 120, "enter": "cut"})
     assert abs(short[0] - long[0]) <= 3 and 110 <= short[0] <= 150 and long[2] > short[2] + 100

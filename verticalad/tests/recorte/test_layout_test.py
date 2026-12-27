@@ -13,6 +13,7 @@ import pytest
 
 import adlib
 import layout_test
+import media_tools
 import take_plates
 from test_layers import _doc, _frames, _matte_folder, _solid
 
@@ -75,7 +76,7 @@ def test_frames_equal_the_plate_and_follow_the_layer_in_time(tmp_path):
     lead = int(round(ed.lead * ed.fps))
     for t, img in ((0.2, early), (0.8, late)):
         assert np.abs(plate[lead + int(round(t * 30))] - img).mean() < 2.5
-    sheet = adlib.probe_source(str(tmp_path / "lt" / "layout-R1.png"))
+    sheet = media_tools.probe_source(str(tmp_path / "lt" / "layout-R1.png"))
     assert (sheet["width"], sheet["height"]) == (1080, 960)    # 2 frames of 540x960
     assert doc["warnings"] == [] and doc["caption"]["text"] == "olha isso aqui"
 

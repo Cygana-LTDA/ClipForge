@@ -14,8 +14,9 @@ import pytest
 
 import ad_timing
 import adlib
+import module_home
 
-ENGINE = adlib.MODULE_DIR / "template" / "engine.js"
+ENGINE = module_home.MODULE_DIR / "template" / "engine.js"
 FPS = 30
 
 # Runs engine.js as the page does (globals, window === globalThis) and prints srcTime of every frame.
@@ -164,7 +165,7 @@ def test_overlay_stage_refreshes_only_the_picture_curve(tmp_path):
     ov.mkdir(parents=True)
     path = ov / "timing.js"
     timing = _timing(ed)
-    adlib.write_js(path, "TIMING", timing)
+    module_home.write_js(path, "TIMING", timing)
     before = path.read_bytes()
     ad_timing.refresh_picture_timing(ed, path)
     assert path.read_bytes() == before                                         # unchanged: same bytes
@@ -177,7 +178,7 @@ def test_overlay_stage_refreshes_only_the_picture_curve(tmp_path):
     assert new["takes"][2]["picture"]["speed"] == {"from": 6.0, "to": 6.0}
     assert {k: v for k, v in new.items() if k != "takes"} == {k: v for k, v in timing.items() if k != "takes"}
     # a timing.js written before 2026-12-09 (no lead) is left alone
-    adlib.write_js(path, "TIMING", {"fps": 30, "takes": [{"id": k.id} for k in ed.takes]})
+    module_home.write_js(path, "TIMING", {"fps": 30, "takes": [{"id": k.id} for k in ed.takes]})
     old = path.read_bytes()
     ad_timing.refresh_picture_timing(ed, path)
     assert path.read_bytes() == old

@@ -91,7 +91,7 @@ def _norm(word: str) -> str:
 
 
 def word_index(text: str, word: str, nth: int | None = None) -> int:
-    """Index of `word` among the take text's tokens (the ad's words: adlib.align_text gives one timed word
+    """Index of `word` among the take text's tokens (the ad's words: speech.align_text gives one timed word
     per token), compared without case, accents or punctuation. Ambiguity is an error unless `nth`
     (1-based) picks the occurrence: an event must never fall on a guessed word."""
     tokens = text_words(text)

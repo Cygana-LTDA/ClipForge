@@ -16,6 +16,7 @@ import adlib
 import cached_blocks
 import contact_shadow
 import media_cache
+import media_tools
 import plate_filters
 import scene_light
 import scene_mask
@@ -69,7 +70,7 @@ def code_filters() -> str:
     key = {"at": 0, "box": [10, 20, 300, 400]}
     k = SimpleNamespace(frame=adlib.FRAME_DEFAULTS, zoom=1.1, video_freeze=True, redact=[{"mode": "blur", "keys": [key]}, {"mode": "fill", "keys": [key]}])
     colour = adcolor.Colour("<under>", "<look>", moving=True)
-    drawn = [adlib.TONEMAP_HDR, plate_filters.redact_filter(k, 0, 30), plate_filters.LAYER_PLATE_VERSION, speed_ramp.RAMP_PLATE_VERSION,
+    drawn = [media_tools.TONEMAP_HDR, plate_filters.redact_filter(k, 0, 30), plate_filters.LAYER_PLATE_VERSION, speed_ramp.RAMP_PLATE_VERSION,
              *(plate_filters.plate_join(SimpleNamespace(data={"grade": grade})) for grade in ("neutral", {"layers": []}))]
     for version in (1, 2):
         ed = SimpleNamespace(version=version, fps=30)
@@ -114,14 +115,14 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
         receipt = base_receipt(ed, work, blocks)
         # block mode also needs the segment files compose reads (cache/blocks may have been deleted)
         if receipt.matches() and (not blocks or cached_blocks.load_base_blocks(ed, work) is not None):
-            adlib.log("base: montagem de imagem reaproveitada")
+            media_tools.log("base: montagem de imagem reaproveitada")
             scheduler.note_reused()
             return
         receipt.invalidate()
-        adlib.log("base: reconstruindo montagem de imagem" + (" por blocos" if blocks else ""))
+        media_tools.log("base: reconstruindo montagem de imagem" + (" por blocos" if blocks else ""))
     # The manifest describes the segments of a block-built base.mp4; it must never outlive it.
     manifest.unlink(missing_ok=True)
-    with media_cache.reuse_scope(work, "plates", adlib.log):
+    with media_cache.reuse_scope(work, "plates", media_tools.log):
         take_plates.build_plates(ed, work, cache, dict(enumerate(parts)))
     if blocks:
         cached_blocks.base_from_blocks(ed, work, cache, parts, output)
@@ -144,11 +145,11 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
     filt.append("".join(f"[s{i}]" for i in range(segs)) + f"concat=n={segs}:v=1:a=0,fps={ed.fps}[v]")
     target = ad_files.temp_sibling(output) if receipt else output
     try:
-        adlib.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "[v]",
-                   "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(target)])
-        frames = adlib.probe_count(adlib.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
-                                              "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0",
-                                              str(target)]).stdout)
+        media_tools.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "[v]",
+                         "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-pix_fmt", "yuv420p", str(target)])
+        frames = media_tools.probe_count(media_tools.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
+                                                          "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0",
+                                                          str(target)]).stdout)
         if frames != ed.total_frames:
             raise RuntimeError(f"base.mp4 has {frames} frames, expected {ed.total_frames}")
         if receipt:
@@ -157,4 +158,4 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
     finally:
         if receipt:
             target.unlink(missing_ok=True)
-    adlib.log(f"base.mp4: {frames} frames")
+    media_tools.log(f"base.mp4: {frames} frames")
