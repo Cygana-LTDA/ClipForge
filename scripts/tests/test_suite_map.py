@@ -2,6 +2,7 @@
 import json
 import re
 import sys
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -156,12 +157,14 @@ def test_the_contract_runs_every_class_that_reads_its_fixtures():
 def test_the_contract_filters_of_the_quick_level_still_name_something():
     """`--changed` runs them beside whole suites, so one that finds nothing would not be seen there."""
     backend = "".join(path.read_text(encoding="utf-8-sig") for path in (common.ROOT / "backend" / "tests").glob("*/**/*.cs"))
+    declared = set(re.findall(r"\b(?:class|namespace|void|Task) (\w+)", backend))
+    files_of = cache(commands.suite_files)                  # a hundred rules, nine suites: each folder is read once
     for _, suites in suite_map.CHANGE_RULES:
         for suite, args in suites.items():
             if args and args[0] == "--filter":
-                assert all(re.search(rf"\b(?:class|namespace|void|Task) \w*{word}", backend) for word in re.findall(r"~(\w+)", args[1])), args
+                assert all(any(word in name for name in declared) for word in re.findall(r"~(\w+)", args[1])), args
             elif args:
-                files = commands.suite_files(suite)
+                files = files_of(suite)
                 for name, _, test in (arg.partition("::") for arg in args):
                     found = [file for file in files if f"/{name}" in f"/{file}"]
                     assert found and (not test or f"def {test}(" in (common.ROOT / found[0]).read_text(encoding="utf-8")), (suite, args)
