@@ -2,9 +2,11 @@
 result is an ordinary document, and what does not fit is an error with the measure, never a second try."""
 import copy
 import math
+import threading
 
 import pytest
 
+from scene3d import rooms
 from scene3d.library.catalog import load_library
 from scene3d.lint import boxes, collision
 from scene3d.rooms import positions
@@ -154,3 +156,44 @@ def test_an_unknown_top_needs_its_height(library):
     assert _fails(_room(shelf, crate), library) == "position.top_unknown"
     crate["position"]["height"] = 0.62
     assert _solve(_room(shelf, crate), library)[1]["props"][1]["at"] == [0.0, 0.62, 0.0]
+
+
+def _within(seconds: float, work):
+    """What `work` returns, or a failure when it never does. A thread: a daemon does not hold the run back."""
+    out = []
+    t = threading.Thread(target=lambda: out.append(work()), daemon=True)
+    t.start()
+    t.join(seconds)
+    assert out, f"não terminou em {seconds} s"
+    return out[0]
+
+
+LOOSE = {"id": "a", "procedural": "caixa", "at": [1.0, 0.0, -1.0]}
+
+
+@pytest.mark.parametrize("props, want", [
+    ([LOOSE, {"id": "b", "procedural": "caixa", "parent": "a"}, {"id": "a", "procedural": "caixa", "parent": "b"}],
+     [("id.duplicate", "/props/3/id", "objeto repetido 'a' na sala; dê um id a cada cópia")]),
+    ([LOOSE, {"id": "a", "procedural": "caixa", "parent": "a"}],
+     [("id.duplicate", "/props/2/id", "objeto repetido 'a' na sala; dê um id a cada cópia")]),
+    ([{"procedural": "caixa", "at": [1.0, 0.0, -1.0]}, {"procedural": "caixa", "position": {"on_surface": "caixa"}}],
+     [("id.duplicate", "/props/2/procedural", "objeto repetido 'caixa' na sala; dê um id a cada cópia")]),
+    # different names: the support that comes later, or not at all, is the unknown one of the document
+    ([{"id": "a", "procedural": "caixa", "parent": "b"}, {"id": "b", "procedural": "caixa", "parent": "a"}], "/props/1/parent"),
+    ([{"id": "a", "procedural": "caixa", "parent": "a"}], "/props/1/parent"),
+    ([{"id": "a", "procedural": "caixa", "parent": "mesa"}], "/props/1/parent"),
+], ids=["círculo com nome repetido", "apoiado no xará", "sem id", "um no outro", "em si mesmo", "apoio que não existe"])
+def test_a_prop_is_never_its_own_support(library, props, want):
+    data = {**rooms.load("bancada-tecnica").data, **_room(BENCH, *props), "variants": {}, "places": {}}
+    issues = _within(5, lambda: rooms.validate(data, library))
+    if isinstance(want, str):
+        assert ("ref.parent_unknown", want) in [(i.code, i.path) for i in issues]
+    else:
+        assert [(i.code, i.path, i.message) for i in issues] == want
+
+
+def test_a_place_with_the_name_of_a_prop_is_refused_once(library):
+    data = {**rooms.load("bancada-tecnica").data, **_room(BENCH), "variants": {},
+            "places": {"bancada": {"position": {"on_surface": "bancada"}}}}
+    issues = _within(5, lambda: rooms.validate(data, library))
+    assert [(i.code, i.path) for i in issues if i.severity == "error"] == [("id.duplicate", "/places/bancada")]

@@ -342,6 +342,8 @@ def _check_places(data: dict, library, iss: Issues) -> None:
             continue
         refuse_unknown(iss, place, _PLACE, p)          # what is missing depends on `position`, below
         if "position" in place:
+            if name in used:
+                continue                     # already said: the rules cannot tell the two apart
             # tried with the smallest box there is: the object of the piece is only known later
             hero = {"id": name, "procedural": "caixa", "dims": R.PROCEDURAL_PROPS["caixa"]["dims"]["min"],
                     **{k: v for k, v in place.items() if k != "scale"}}

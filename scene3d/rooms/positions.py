@@ -29,6 +29,7 @@ from scene3d.author.ops import AuthorError, item_id
 from scene3d.lint import boxes, collision
 from scene3d.validate import registry as R
 from scene3d.validate.fields import is_number, unknown_fields
+from scene3d.validate.props import repeated
 
 FIELDS = {"against_wall", "along", "height", "gap", "on_surface", "offset", "facing", "clear_of_mark"}
 LIGHT_FIELDS = {"on_surface", "offset", "height"}
@@ -257,7 +258,15 @@ def resolve(room: dict, library) -> dict:
         return room
     room = copy.deepcopy(room)
     done, ruled = [], {}
+    names = []                      # a list: a broken id may not be hashable, and its error is the scene validator's
     for i, item in enumerate(room.get("props", [])):
+        # The rules find a prop by its name, before the scene validator refuses a repeated one. With two of a
+        # name, a prop could end up its own support and `_verify` would go round for ever. Different names
+        # cannot make a circle: a support always comes earlier in the file.
+        name = boxes.prop_id(item) if isinstance(item, dict) else None
+        if name is not None and name in names:
+            raise PositionError("id.duplicate", *repeated(item, f"/props/{i}"))
+        names.append(name)
         if "position" in item:
             where = f"/props/{i}"
             rule = _check(item, where, FIELDS)

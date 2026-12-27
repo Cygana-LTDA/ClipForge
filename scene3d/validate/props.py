@@ -101,9 +101,15 @@ def _check_id(c: Checker, prop: dict, path: str, found: RoomProps):
     if "id" in prop and (not isinstance(pid, str) or not ASSET_RE.match(pid)):
         c.iss.error("id.invalid", path + "/id", "id de objeto inválido")
     elif isinstance(pid, str) and pid in found.placed:
-        c.iss.error("id.duplicate", path + ("/id" if "id" in prop else "/asset" if "asset" in prop else "/procedural"),
-                    f"objeto repetido {pid!r} na sala; dê um id a cada cópia")
+        c.iss.error("id.duplicate", *repeated(prop, path))
     return pid
+
+
+def repeated(prop: dict, path: str) -> tuple[str, str]:
+    """(path, message) of a prop whose name another prop of the room has: also what a base room says
+    (scene3d/rooms/positions.py)."""
+    return (path + ("/id" if "id" in prop else "/asset" if "asset" in prop else "/procedural"),
+            f"objeto repetido {_prop_id(prop)!r} na sala; dê um id a cada cópia")
 
 
 def _check_mount(c: Checker, prop: dict, kind: str | None, path: str, found: RoomProps) -> None:
