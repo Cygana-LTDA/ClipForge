@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { CatalogEntry } from '../../animation/src/manifest/types.ts'
-import { blankValue, enumValues, templateScene, timingLabel } from '../src/animation/documentModel.ts'
+import { blankValue, captionFixes, enumValues, setCaptionFix, templateScene, timingLabel } from '../src/animation/documentModel.ts'
 
 const surface = { type: 'enum', values: ['cabos', 'mesa', 'rack'], brandSurface: true } as const
 const context = { dataIds: [], brandSurfaces: ['rack', 'mesa'] }
@@ -27,4 +27,17 @@ test('a new animated value is a fixed one inside its range', () => {
 test('the scene list shows the frames a scene stays after its last word', () => {
   assert.equal(timingLabel({ wordStart: 0, wordEnd: 4 }), 'palavras 0–4')
   assert.equal(timingLabel({ wordStart: 0, wordEnd: 4, tailFrames: 6 }), 'palavras 0–4 + 6 q')
+})
+
+test('a caption fix changes one word and leaves the other fixes and the rest of the document', () => {
+  const doc = { audio: { narration: { narrationRevisionId: 'n', captionFixes: [{ word: 7, text: 'Respire' }] } } } as Record<string, unknown>
+  setCaptionFix(doc, 3, null)
+  setCaptionFix(doc, 7, 'Respira')
+  assert.deepEqual(doc, { audio: { narration: { narrationRevisionId: 'n', captionFixes: [{ word: 3, hide: true }, { word: 7, text: 'Respira' }] } } })
+  assert.deepEqual([...captionFixes(doc)], [[3, null], [7, 'Respira']])
+  setCaptionFix(doc, 3, undefined)
+  setCaptionFix(doc, 7, undefined)
+  // Without a fix the document is the one from before the field.
+  assert.deepEqual(doc, { audio: { narration: { narrationRevisionId: 'n' } } })
+  assert.equal(captionFixes({}).size, 0)
 })

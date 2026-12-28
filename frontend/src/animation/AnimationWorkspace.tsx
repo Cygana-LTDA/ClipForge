@@ -14,6 +14,7 @@ import type { ApplyResult } from './animationExchange'
 import { compositionIssues } from './compositionIssues'
 import { loadBrandFonts } from './brandFonts'
 import type { FontTokens } from './brandFonts'
+import CaptionWords from './CaptionWords'
 import Checkpoints from './Checkpoints'
 import DataEditor from './DataEditor'
 import { draftSize, formatChange, formatLabel, formatOfText, limitLabel, manifestForFormat, sizeLabel } from './documentFormat'
@@ -582,6 +583,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
                 ? <p className="animation-muted">Sem narração. Cenas usam duração em quadros. (Narração e legendas chegam na F4; para vincular uma revisão de narração, edite audio.narration na aba JSON.)</p>
                 : <pre className="animation-code">{JSON.stringify(doc.audio, null, 2)}</pre>}
             </div>
+            {doc.version === 2 && asObj(doc.audio).narration !== undefined && <CaptionWords doc={doc} words={composition?.words} frame={frame} onEdit={edit} onSeek={showFrame} />}
           </div>}
           {tab === 'exchange' && <ExchangePanel key={format.name} projectId={projectId} format={format} project={detail?.project ?? null}
             currentRevision={revisions.find(item => item.id === detail?.project.currentRevisionId) ?? null}
