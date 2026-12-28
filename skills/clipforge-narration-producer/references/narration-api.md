@@ -54,6 +54,15 @@ O perfil recebe `expectedScriptRevisionId`, `modelId` e `voice` (juntos, ou ambo
 
 O job recebe `scriptRevisionId`, `profileId`, `expectedRevisionId` e `regenerateParagraphIds` opcional. Use `null` explícito para a base na primeira geração. A regeneração seletiva exige o mesmo perfil e roteiro da revisão atual. A seleção usa IDs de parágrafo, e a audição e as decisões usam IDs de trecho da revisão gerada. Pronúncias do glossário são aplicadas ao texto de síntese. Pausas são aplicadas durante a montagem do WAV completo.
 
+### Tomadas de um parágrafo
+
+O áudio de cada parágrafo de cada revisão fica guardado. O job aceita, junto ou no lugar de `regenerateParagraphIds`:
+
+- `seeds`: `[{ "paragraphId", "seed" }]`, a semente só daquele parágrafo; vale também na primeira geração;
+- `takes`: `[{ "paragraphId", "segmentId" }]`, para usar de novo uma tomada, sem gerar fala.
+
+`GET /revisions/{revisionId}/takes` lista as tomadas de cada parágrafo; ouça cada uma em `/revisions/{revisionId}/segments/{segmentId}/audio` com a revisão dela. Os outros parágrafos ficam com o mesmo arquivo. A revisão nova pede avaliação do trecho trocado e do master, e ganha outra transcrição. Um parágrafo entra em uma escolha só (`invalid_narration_paragraph`). Tomada de outro texto ou voz: `narration_take_mismatch`; a que já está em uso: `narration_take_current`; inexistente: `narration_take_not_found`.
+
 ## Teste de voz sem produção
 
 Para ouvir uma voz pelo caminho oficial (mesmo motor, normalização, pós-processamento e fila) sem briefing, pesquisa nem roteiro. As rotas ficam em `/api/narration-tests`, fora de qualquer produção; na tela, «Ouvir uma voz (teste)» na lista de produções (`/production`).
@@ -79,12 +88,14 @@ Os caminhos da máquina (`Narration:PythonExecutable` do venv de narração, `Na
 
 ## Transcrição da narração
 
-Cada revisão publicada ganha um job `narration_transcribe`, criado na mesma transação da revisão e executado depois do job de narração, na reserva de fala (nunca ao lado de outra narração ou transcrição). O Whisper do pipeline transcreve o WAV master: inglês usa o modelo e o idioma de `Worker` (`small.en`, `en`); pt-BR usa `Narration:Transcription:PortugueseModel` (`small`, multilíngue) com `pt`. Os dois modelos vêm do cache local do Hugging Face; nada é baixado.
+Cada revisão publicada ganha um job `narration_transcribe`, criado na mesma transação da revisão e executado depois do job de narração, na reserva de fala (nunca ao lado de outra narração ou transcrição). O Whisper do pipeline transcreve o WAV master: inglês usa o modelo e o idioma de `Worker` (`small.en`, `en`); pt-BR usa `Narration:Transcription:PortugueseModel` com `pt` ou, sem ele, o `medium` já instalado, senão o `small`, com o roteiro como pista. Os modelos vêm do cache local do Hugging Face; nada é baixado. Uma saída inválida não é consertada: é descartada, e a tentativa seguinte ouve o mesmo WAV (`docs/index.html#transcricao`).
 
 - `revision.transcript` traz `status`, `transcriptRevisionId`, `jobId`, `language`, `model`, `wordCount` e `errorMessage`.
 - A transcrição é imutável e única por revisão de narração. Repetir o job ou o pedido devolve a mesma.
 - `GET /revisions/{revisionId}/transcript` devolve `words[]` com `index`, `text`, `startSeconds`, `endSeconds` e `probability`. Um documento de animação cita `narrationRevisionId`, `transcriptRevisionId` e o SHA-256 do `transcript.json` em `audio.narration`; sem transcrição, a validação acusa `audio.narration.transcript_missing`.
-- O texto do roteiro serve só para medir o WER. O Whisper escreve números e numerais romanos como dígitos ("1947", "II"); normalize antes de comparar.
+- `refused[]`, quando existe, diz que modelo teve a saída recusada antes desta e por quê.
+- `GET /revisions/{revisionId}/spelling` propõe `captionFixes` para a legenda de uma animação: a grafia do roteiro onde a palavra casa. Não muda a transcrição.
+- O texto do roteiro não decide tempo nenhum. O Whisper escreve números e numerais romanos como dígitos ("1947", "II"); normalize antes de comparar.
 
 As escritas recebem `Idempotency-Key`. O histórico guarda `create_narration_profile`, `enqueue_narration`, `transcribe_narration`, `approve_narration_segment`, `reject_narration_segment`, `approve_narration` e `reject_narration`. Leia o resultado por ID antes de confirmar sucesso. Use `GET /jobs/{jobId}` para status e `POST /jobs/{jobId}/cancel` quando a pessoa pedir cancelamento. Jobs incompletos não promovem revisão. Se o resultado tiver sido gravado antes de uma interrupção, a retomada recupera a mesma revisão.
 

@@ -106,3 +106,15 @@ def test_what_was_not_said_as_written_is_shown():
     lines = speech_lines(rows)
     assert "1 de 3 trechos" in lines[0] and "A: roteiro «O disco morreu.»" in lines[1]
     assert speech_lines(rows[:1]) == ["fala conferida: os 1 trechos saíram como no roteiro"]
+
+
+def test_words_that_are_not_in_the_script_are_a_warning_too():
+    # A real take (28/12/2026): every word but one is there, after six that nobody wrote.
+    data = {**narrative("x"), "scenes": [{"name": "A", "narration": "", "paragraphs": [
+        "Você confia no backup da sua empresa?", "Backup que ninguém testou é só esperança."]}]}
+    rows = check_speech(data, even("Você confia no backup da sua empresa? Claro que eu não quero ver que ninguém testou, é só esperança."))
+    assert [(row["ok"], row.get("extra")) for row in rows] == [(True, None), (False, 5)]
+    assert "5 a mais" in speech_lines(rows)[1]
+    # One loose word that Whisper puts in a breath is not one.
+    rows = check_speech(data, even("Você confia no backup da sua empresa? É, backup que ninguém testou é só esperança."))
+    assert [row["ok"] for row in rows] == [True, True]

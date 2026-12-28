@@ -24,6 +24,8 @@ DEFAULT_WPS = 2.7
 DEFAULT_PACE: dict[str, Any] = {"openingSeconds": 3.0, "sceneSeconds": 6.0, "totalSeconds": [15, 45], "variedSentences": True}
 # The limit of the script contract (EnglishScriptValidation): the API refuses a longer pause.
 MAX_PAUSE_MS = 10_000
+# The largest seed the API takes (docs/index.html#animacao-voz).
+MAX_SEED = 2**31 - 1
 # The longest document of the engine, a horizontal one. The engine has the last word.
 MAX_SCENE_SECONDS = formats.get("horizontal").max_frames // formats.get("horizontal").fps
 # Where a source comes from when it is not a page of the internet (docs/index.html#contratos), and how a person reads it.
@@ -61,14 +63,15 @@ def spoken_scenes(narrative: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def paragraphs_of(scene: dict[str, Any]) -> list[dict[str, Any]]:
-    """[{text, pauseAfterMilliseconds}] as the script receives them."""
+    """[{text, pauseAfterMilliseconds}] as the script receives them, with the `seed` of the voice where one was chosen."""
     if is_silent(scene):
         return []
     written = scene.get("paragraphs")
     if written is None:
         return [{"text": sentence, "pauseAfterMilliseconds": 0} for sentence in sentences(scene["narration"])]
     return [{"text": p.strip(), "pauseAfterMilliseconds": 0} if isinstance(p, str)
-            else {"text": p["text"].strip(), "pauseAfterMilliseconds": p.get("pauseAfterMilliseconds", 0)} for p in written]
+            else {"text": p["text"].strip(), "pauseAfterMilliseconds": p.get("pauseAfterMilliseconds", 0),
+                  **({"seed": p["seed"]} if p.get("seed") is not None else {})} for p in written]
 
 
 def _is_number(value: Any) -> bool:
@@ -86,11 +89,14 @@ def _paragraph_problems(label: str, written: Any) -> list[str]:
             problems.append(f"{where} precisa ser um texto, ou {{ \"text\": …, \"pauseAfterMilliseconds\": … }}")
         if not isinstance(item, dict):
             continue
-        if extra := sorted(set(item) - {"text", "pauseAfterMilliseconds"}):
+        if extra := sorted(set(item) - {"text", "pauseAfterMilliseconds", "seed"}):
             problems.append(f"{where} não conhece {', '.join(extra)}")
         pause = item.get("pauseAfterMilliseconds", 0)
         if not isinstance(pause, int) or isinstance(pause, bool) or not 0 <= pause <= MAX_PAUSE_MS:
             problems.append(f"{where}.pauseAfterMilliseconds vai de 0 a {MAX_PAUSE_MS}, em número inteiro")
+        seed = item.get("seed", 0)
+        if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed <= MAX_SEED:
+            problems.append(f"{where}.seed vai de 0 a {MAX_SEED}, em número inteiro")
     return problems
 
 
