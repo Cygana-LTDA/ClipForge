@@ -224,7 +224,7 @@ def test_every_icon_of_the_engine_is_found_in_portuguese(real):
     named = {w for alike in json.loads((ROOT / "library/glossary.json").read_text(encoding="utf-8"))["words"].values() for w in alike}
     not_icons = {"shape", "dot", "square", "sound"}     # the outline and the points of data.sprite-swarm; «som» is already a kind
     assert {"ship", "gear", "router"} <= icons and icons - not_icons <= named
-    assert [c["id"] for c in search(newest(real["animation"].items), "navio")[0]][0] == "animation/element/data.ghost-icon@1"
+    assert [c["id"] for c in search(newest(real["animation"].items), "navio")[0]][0] == "animation/element/data.ghost-icon@2"
 
 
 def test_the_real_catalogues_are_whole(real):

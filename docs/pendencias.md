@@ -361,52 +361,19 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 ### Motor de animação
 
-174. **Documentação e guias desencontrados.**
-    - O manifesto compilado fica atrás do código sem aviso.
-    - `brand/pixel.guide.ts:24` diz que o corte seco é a única transição do documento, e a v2 aceita outras (conferido).
-    - `lotus.guide.ts`, linhas 21, 27 e 30, conflita com outras regras, segundo o roteirista: voz do usuário, legenda e logotipo montado.
-    - Padrões que brigam com o kit `cygana`: o número da seta curva nasce laranja, que o guia proíbe, e o rótulo do `diagram.icon-draw` pede a
-      fonte manuscrita, que o kit não tem. O guia também não lista `curiosity.scene`.
-    - `character-script.md:17` diz que o motor não tem personagem, e ele tem `character.client` (conferido).
-    - `elements-perspective.md` não avisa que as cenas são só verticais (conferido).
+174. **O guia da Lotus se contradiz.** `lotus.guide.ts`, linhas 21, 27 e 30, conflita com outras regras do projeto: voz do usuário, legenda e
+    logotipo montado. Depende do usuário dizer qual vale.
 175. **Vídeo horizontal: faltam elementos.** Cenas em perspectiva, telas de aparelho, janela e terminal e o personagem só aceitam o vertical. A peça
     horizontal usou placas verticais.
-176. **Templates fechados demais.** `curiosity.scene` e `story.*` não aceitam camada extra, nota de fonte nem legenda que comece no meio. O
-    `story.hook-reveal` fixa o texto em y 760. No `story.myth-truth`, a explicação (y 1360) bate na legenda (y 1380).
-177. **`media.image` pinta fundo opaco atrás de PNG transparente.** `background` tem padrão `bg` (conferido: `media/shared.ts:66`). Falta `none`.
-178. **Texto.**
-    - `text.marker-highlight` ignora quebra manual e espaço que não quebra.
-    - `text.kinetic-word-stack` à esquerda entra de fora da margem, gera erro no lint e não tem `x`.
-    - `text.scene-title` não tem `keywordColor`: num gráfico, a cor da marca apontou para a linha errada.
-    - `basic.text` não tem largura própria e pode quebrar fora da área segura.
-    - `text.formula-block` não encolhe para caber.
-    - `keyword-pill.scene` separa a vírgula que vem depois da palavra-chave (`keyword-pill/hook.ts`).
-    - `label.source-footnote` nasce em y 1746, fora da área segura (conferido).
-    - Rótulos do `curiosity.scene` são pequenos e de tamanho fixo.
-179. **Gráficos e DataSound.**
-    - O título da métrica escolhe o corpo pelo número de letras e deixa palavra solta na segunda linha (conferido: `MetricView.tsx:68`).
-    - `data.line-chart` esconde a escala e o eixo, mas não as linhas da grade, e o `motion.zoom-pulse` numa série sobreposta a amplia junto.
-    - `data.sprite-swarm` abre buracos quando a grade não fecha, e o tamanho do ponto depende da caixa.
-    - O layout `safe` do DataSound gera dois avisos fixos por métrica, que escondem os que importam.
-    - Só um `audio.sonify` por documento: comparar dois sons exige dois projetos e dois renders da mesma imagem.
-    - Não há como conferir o tom sem ouvir: exportar o tom por quadro. Quedas curtas quase não se ouvem.
-    - O ícone `baby` sorri, e em assunto triste falta uma versão neutra. O kit `atomx` não tem cores `data.*`.
-180. **Movimento e formas.**
-    - `media.ken-burns` não desliza com zoom 1, e a descrição do foco parece um deslocamento.
-    - `basic.block` sempre entra com animação: falta um retângulo parado. Dois retângulos encostados mostram uma emenda.
-    - `diagram.curved-arrow` sempre desacelera no fim (`diagram/draw.ts:25`), e o número tem tamanho fixo, 28 px na vertical e 40 na horizontal (conferido: `CurvedArrow.tsx:58`).
-    - `diagram.tree` não abre cada folha numa palavra.
-    - O gesto da Lotus calcula o ângulo pelo índice, e não pela posição do bloco (conferido: `radialAngle`, em `brand/gesture.ts`).
-189. **Cenas prontas.**
-    - `data.timeline-scroll` refaz o passo anterior no começo da cena: falta dizer em que marco ela já começa parada.
-    - `scene.team-room` recusa pasta sem nome, e o nome reprova no lint por tamanho e contraste. As salas só trocam de tomada por palavra
-      (conferido: `scene/rooms/entry.ts:53`), o que não serve a peça sem voz.
-190. **Lint e imagem final.**
-    - A dissolvência mistura os textos da cena que sai e da que entra no mesmo lugar, sem aviso.
-    - Degradê escuro ganha faixas no MP4: no brilho da Lotus, saltos de 3 a 7 níveis, contra 1 ou 2 no original. Conserto provável, não testado:
-      `texture.grain` por cima.
+179. **O kit `atomx` não tem cores `data.*`.** Um gráfico com essa marca precisa das cores escolhidas pelo usuário.
+190. **Faixas no degradê, efeitos sonoros e ilustração.**
+    - O brilho padrão da Lotus ganha faixas no MP4. O granulado de 0,03 a 0,10 foi testado e não resolve; um brilho de até 0,06 de força ou 400 px
+      de raio quase não mostra faixa. O lint avisa quando o documento passa do brilho da marca. Mudar o padrão é decisão do usuário
+      (folha em `artifacts/pendencias-2026-12-28/motor/190-faixas-do-degrade-no-mp4.png`, só nesta máquina).
     - Efeitos sonoros continuam faltando no documento, e uma peça ficou sem os dela. (MOT S18)
     - O motor não gera ilustração: as imagens de fundo de duas peças foram desenhadas em código, fora dele.
+249. **Exemplos do motor que reprovam no lint.** `caption-ground-demo`, `horizontal-base-demo` e `parts-demo` têm erro de contraste ou de área segura
+    (28/12, origem não investigada). Consertar o exemplo ou dizer nele por que está assim.
 140. **Canal novo sem marca e voz em português sem placa.** Todo kit visual é de uma marca, e criar um exige código. E a API só
     oferece, em português, vozes que usam a placa de vídeo: falta o Kokoro em português.
     Caminho previsto: o projeto descreve o kit num arquivo (cores, fontes, logo), com um kit neutro de partida. Em 25/12/2026 o
@@ -419,6 +386,8 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 159. **Movimento na tela: o que ainda é na aba JSON.** No Studio da animação já se arrastam a curva, os pontos e o caminho. Repetição,
     tremor, a fonte de um vínculo e o `id` de um nó do caminho ainda se escrevem na aba JSON. Passar por um ponto do meio sem parar
     pede calcular a curva à mão: a tela não faz essa conta.
+250. **Duplicar cena com camadas ligadas.** No Studio, a cópia ganha camadas com `id` novo, mas as ligações continuam apontando para as da cena
+    original (`layerRef` e vínculo de movimento), e a revisão é recusada até alguém corrigir na aba JSON. Já era assim antes de 28/12.
 
 ### Material de teste e ferramentas
 
