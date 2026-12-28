@@ -9,7 +9,7 @@ from rosto_gente import GENTE
 ELENCO={}
 def registra(quem,corpo,cabeca,medida,rosto=None):
     """Põe uma pessoa no elenco. corpo = cores, medidas e roupa (acima); cabeca = gradinhas {'frente','lado','costas'} e, se quiser, '3q_costas' (sem ela, sai das costas);
-    medida = onde ficam a boca e a cabeça (META, em gente_cabeca.py); rosto = o close (rosto_elenco.py tem peças prontas de roupa e cabelo);
+    medida = onde ficam a boca e a cabeça, e fios=número, a semente do cabelo (META, em gente_cabeca.py); rosto = o close (rosto_elenco.py tem peças prontas de roupa e cabelo);
     pele, cabelo, íris e lábio que ele não disser são os do corpo."""
     if quem in ELENCO: raise ValueError(f'já existe uma pessoa com o id {quem}')
     G[quem]=dict(cabeca); G[quem].setdefault('3q_costas',tres_quartos(cabeca['costas'],11)); META[quem]=medida; ELENCO[quem]=corpo

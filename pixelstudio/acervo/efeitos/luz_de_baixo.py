@@ -1,12 +1,10 @@
 """Luz que vem de baixo ou do meio da cena, como a de uma lanterna no chão. from acervo.efeitos import luz_de_baixo
 
-No close, são duas coisas juntas: extras='luz_de_baixo' redesenha os planos do rosto e do pescoço com a luz embaixo, e o efeito luz_de_baixo_close tinge e escurece para cima.
-    v.plano(lugar,close=Close('florista',extras='luz_de_baixo',fundo=1),efeitos=[Efeito('luz_de_baixo_close')])
-Sem o primeiro, o close tem a luz sempre no alto à esquerda, e tingir a imagem não muda de que lado o rosto está aceso. Fora do vídeo: banho(rosto.busto(quem,extras='luz_de_baixo')).
-Serve a todo o elenco. As funções do rosto que este arquivo completa só agem com esse extra; sem ele, o close sai igual ao de sempre."""
+No close, são duas coisas juntas: luz_de='baixo', do próprio Close, redesenha os planos do rosto e do pescoço com a luz embaixo, e o efeito luz_de_baixo_close tinge e escurece para cima.
+    v.plano(lugar,close=Close('florista',luz_de='baixo',fundo=1),efeitos=[Efeito('luz_de_baixo_close')])
+Sem o primeiro, o close tem a luz sempre no alto à esquerda, e tingir a imagem não muda de que lado o rosto está aceso. Fora do vídeo: banho(rosto.busto(quem,luz_de='baixo')).
+Serve a todo o elenco. extras='luz_de_baixo' é o nome antigo de luz_de='baixo' e continua valendo."""
 import numpy as np
-import rosto as R, rosto_lado as RL
-import gente_elenco
 from efeitos import C,EFEITOS
 from acervo.efeitos.luz_na_pessoa import _mascara
 FICHAS=[
@@ -19,40 +17,10 @@ FICHAS=[
  {'id':'sorriso_pequeno','nome':'sorriso pequeno','resumo':'sorriso de poucos pixels para rosto distante, no corpo inteiro de frente','canal':'livre','exemplo':{'kw':{'boca':[0.0,1.59]}}},
  {'id':'breu','resumo':'a tela inteira escurece em degraus até o preto','canal':'livre','exemplo':{'kw':{'v':0.5}}},
 ]
-_tom0,_nar0,_narl0=R.Cabeca.tom,R.Cabeca.nariz,RL.Perfil.nariz
-def _tom(s,m,cx,cy,rx,ry,cortes=(-.34,-.06,.22,.985),pal=None,aj=0.):
-    if not s.x.get('luz_de_baixo'): return _tom0(s,m,cx,cy,rx,ry,cortes,pal,aj)
-    c=s.T.tr([(cx,cy)])[0]; u=(s.T.xx-c[0])/rx/s.T.z; v=(s.T.yy-c[1])/ry/s.T.z; z=np.sqrt(np.clip(1-u*u*.8-v*v*.5,0,1))
-    t=.34*z+.62*v-.16*np.abs(u); pal=s.S if pal is None else pal; n=np.digitize(t,(-.55,-.24,.14,.60))
-    if isinstance(s,RL.Perfil) and s.g.get('fem'): n=np.minimum(n,3)      # na mandíbula lisa o tom mais claro virava uma faixa solta
-    s.T.pinta(m,pal[n]); return m
-def _nariz(s):
-    if not s.x.get('luz_de_baixo'): return _nar0(s)
-    T,S=s.T,s.S; s.cam(1.4); c=s.cara; w=s.g.get('nariz',0)
-    fem=s.g.get('fem'); esc=np.asarray(S[2]) if not fem else np.asarray(S[2])*.4+np.asarray(S[3])*.6      # no rosto feminino a luz é macia: nada de olheira nem de nariz riscado
-    T.pinta(T.mask([(-3.4,-1 if fem else -7),(3.4,-1 if fem else -7),(4.4,4),(4.6+w,9.6),(3,9.4),(0,8),(-3,9.4),(-4.6-w,9.6),(-4.4,4)]),esc,c)      # o alto do nariz fica na sombra
-    T.pinta(T.mask([(-6-w,12.4),(-3,10.4),(0,9.8),(3,10.4),(6+w,12.4),(4+w,16),(0,17),(-4-w,16)]),S[4],c)           # e a base, acesa
-    T.pinta(T.mask([(-3.6,13.6),(-1.6,13.2),(-1.8,14.8),(-3.4,15)]),S[1],c); T.pinta(T.mask([(1.6,13.2),(3.6,13.6),(3.4,15),(1.8,14.8)]),S[1],c)
-    if fem: return
-    s.cam(1.15)      # a maçã do rosto faz sombra para cima
-    for d,x0 in((-1,-14.),(1,13.)): T.pinta(T.mask([(x0-6,5.),(x0,6.2),(x0+6,5.),(x0+4,7.4),(x0,8.2),(x0-4,7.4)]),S[2],c)
-def _nariz_l(s):
-    if not s.x.get('luz_de_baixo'): return _narl0(s)
-    T,S=s.T,s.S; s.cam(1); c=s.cara; n=s.g.get('nariz',0)
-    T.pinta(T.mask([(-28.6,-3),(-25,-2),(-26,6),(-29,11),(-33.6-n,10.4),(-30,3)]),S[2],c); T.pinta(T.mask([(-34.4-n,12),(-29,11.6),(-26.4,13.6),(-28.4,16.6),(-33,15.6)]),S[4],c); T.traco([(-25.6,9.4),(-24.2,12),(-25.4,15.4)],S[1],None,c)
-    if s.g.get('fem'): return
-    T.pinta(T.mask([(-22,4.4),(-15,5.4),(-11,7),(-15,8.),(-21,7.2)]),S[2],c)
-R.Cabeca.tom,R.Cabeca.nariz,RL.Perfil.nariz=_tom,_nariz,_nariz_l
-def _roupa(f):
-    def g(c,v):
-        f(c,v); T,S=c.T,c.S; m=c.mp       # embaixo do queixo, a luz chega primeiro
-        k=m&np.logical_or.reduce([np.abs(T.img-S[n]).sum(2)<1e-3 for n in range(4)]); cx=T.tr([(44,39)])[0][0]; T.pinta(k,S[3]); T.pinta(k&(np.abs(T.xx-cx)>13),S[2])
-    return g
-def prepara():
-    """A roupa de cada close com o pescoço aceso por baixo, em roupa_luz_de_baixo: só é usada com o extra. Quem entrar no elenco depois passa por aqui também."""
-    for g in R.GENTE.values():
-        if g.get('roupa') and 'roupa_luz_de_baixo' not in g: g['roupa_luz_de_baixo']=_roupa(g['roupa'])
-prepara(); gente_elenco.AO_REGISTRAR.append(prepara)
+EXEMPLOS={      # estes dois só valem no rosto de perto: a folha os mostra num close. Dois valores = o da vertical e o da horizontal
+ 'luz_de_baixo_close':{'close':[{'quem':'zelador','luz_de':'baixo'}]},
+ 'luz_entre_dois':{'close':[{'quem':'florista','vista':'lado','espelho':True,'x':[34,120],'y':[190,184],'escala':[1.0,1.5]},{'quem':'zelador','vista':'lado','x':[146,360],'y':[190,184],'escala':[1.0,1.5]}]},
+}
 COR=np.array([1.06,.89,.66],np.float32); FRIO=np.array([.30,.24,.34],np.float32)
 def banho(d,y0=None,y1=None,forca=1.):
     """Tinge o close já desenhado: âmbar embaixo, roxo escuro em cima, em cinco degraus. Devolve outro dict."""
@@ -68,7 +36,7 @@ def e_luz_de_baixo_corpo(img,t,d,pt,info,quem=None,claro=(1.12,1.02,.92),escuro=
     q=next(q for q in info['atores'] if quem in(None,q['nome'],q.get('quem')))      # pela pessoa inteira, e não pelo que aparece: a câmera corta os pés e a luz não pode mudar
     b=info['cam'].ve(q['p'])[1]; l=np.where(q['m'])[0]; b=b-q['ancora'][1]+l.max(); a=b-(l.max()-l.min()); u=np.clip((np.arange(len(img))-a)/max(b-a,1)*1.25,0,1); u=np.round(u*9)/9; f=np.array(escuro)+(np.array(claro)-np.array(escuro))*u[:,None]; f=np.broadcast_to(f[:,None],img.shape); img[m]=np.clip(img[m]*f[m],0,1); return img
 def e_luz_de_baixo_close(img,t,d,pt,info,quem=None,claro=(1.08,.90,.67),escuro=(.34,.27,.37),forca=1.):
-    """O mesmo de `banho`, dentro do vídeo: tinge o close, do queixo aceso ao cabelo escuro. Junte extras='luz_de_baixo' no Close."""
+    """O mesmo de `banho`, dentro do vídeo: tinge o close, do queixo aceso ao cabelo escuro. Junte luz_de='baixo' no Close."""
     for q in info['atores']:
         if not q.get('close') or quem not in(None,q['nome']): continue
         x0,y0,m=q['tela']; x0,y0=int(x0),int(y0); h,w=m.shape; l0,l1,c0,c1=max(y0,0),min(y0+h,img.shape[0]),max(x0,0),min(x0+w,img.shape[1]); k=np.zeros(img.shape[:2],bool); k[l0:l1,c0:c1]=m[l0-y0:l1-y0,c0-x0:c1-x0]

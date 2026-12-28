@@ -7,7 +7,7 @@ Item que declara não ter figura própria ({'sem_imagem': True} no exemplo) sai 
 import os,sys,json,re,argparse,hashlib
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if __name__=='__main__' or A not in sys.path: sys.path.insert(0,A)
-if __name__=='__main__': from comandos import daqui; daqui.formato()
+if __name__=='__main__': from comandos import daqui; daqui.com_numpy(); daqui.formato()
 import numpy as np
 from comandos import acervo as C
 import formato
@@ -44,7 +44,7 @@ def nome(d): return f"{d['tipo']}/{d['id']}"
 def _diz(**k): print(json.dumps(k,ensure_ascii=False),flush=True)
 def _de_perto(d,I):
     """Efeito pequeno (uma gota, um brilho) some ao lado da pessoa inteira: a imagem é cortada em volta do que ele muda."""
-    if C.exemplo(d).get('lugar') or d['id'].split('_')[0] in('cartela','transicao','moldura'): return I
+    if C.exemplo(d).get('lugar') or C.exemplo(d).get('close') or d['id'].split('_')[0] in('cartela','transicao','moldura'): return I
     t=.12 if d['id']=='plim' else .9 if d['id'] in('clarao','confete') else .5      # o mesmo instante de acervo._efeito
     m=np.abs(I-C._reduz(C._cena(C._filme(),C._plano_neutro('florista'),t)[C.CORTE],*CELAS['efeito'])).max(-1)>.03
     if not m.any(): return I
@@ -72,7 +72,7 @@ def main(argv=None):
         if hasattr(f,'reconfigure'): f.reconfigure(encoding='utf-8',errors='replace')
     p=argparse.ArgumentParser(prog='imagens.py',description='Uma imagem por item do acervo.'); g=p.add_mutually_exclusive_group(required=True)
     g.add_argument('--lista',action='store_true',help='só o carimbo de cada item'); g.add_argument('--pasta',help='onde gravar as imagens, fora do estúdio'); p.add_argument('--item',action='append',help='tipo/id (repetível)'); a=p.parse_args(argv)
-    T={nome(d):d for d in C.itens()}; fora=[i for i in a.item or [] if i not in T]
+    T={nome(d):d for d in C.para_fora()}; fora=[i for i in a.item or [] if i not in T]
     if fora: p.error('não existe no acervo: '+', '.join(fora))
     R=[T[i] for i in a.item or T]
     if a.lista:

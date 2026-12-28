@@ -10,39 +10,39 @@ O estúdio só faz a sombra do próprio desenho do ator, com uma luz igual para 
 forma(t) devolve dict(m=máscara, ancora=(coluna, linha), k=pixels por metro). pos = onde a origem da silhueta fica no mundo, num plano de z constante; luz = de onde a sombra nasce;
 tons = quantos níveis da rampa ela desce; ou alvo = o tom em que ela para, igual em toda parte, que é o que uma lanterna sozinha faz: onde a luz dela não chega sobra o escuro do lugar.
 A conta é de projeção de verdade: do ponto da parede até a luz, passando pelo plano da silhueta. Por isso ela dobra em móveis e prateleiras. Duas sombras juntas não somam: vale a mais escura.
+A sombra de quem está em cena o estúdio já faz em qualquer lugar, com Plano(sombras=dict(de='nome',luz=...)) (motor/sombra_.py); isto aqui é para os lugares que já nasceram SalaSombra.
 Quem tem a sombra assim leva sombra=False no Ator, senão ficam duas. Nada aqui troca função do estúdio: SalaSombra é uma sala, e sem Projeta ela desenha como as outras."""
 import numpy as np
 from estudio import *
 from motor import H,W,Sala
+from sombra_ import NIVEL
 import gente
 FICHAS=[
  {'id':'desenho_sombra_projetada','nome':'sombra com forma própria','resumo':'silhueta de corpo projetada numa parede com prateleiras, onde ela dobra','canal':'livre','codigo':'na_estante','exemplo':{'chama':['florista']}},
  {'id':'desenho_sombra_de_corpo','nome':'silhueta de corpo','resumo':'silhueta de corpo inteiro para projetar; pode sair com a barra desfiada','canal':'livre','codigo':'mostra_corpo','exemplo':{'chama':['florista','frente','em_pe',7.0]}},
  {'id':'desenho_sombra_de_busto','nome':'silhueta de busto','resumo':'silhueta de cabeça e ombros tirada do close, para projetar atrás dele','canal':'livre','codigo':'mostra_busto','exemplo':{'chama':['florista']}},
 ]
-PASSO=.17                                             # um nível da rampa, em tom
 class SalaSombra(Sala):
     """Sala que aceita Projeta. O resto (caixas, luzes, estados, câmera) é igual."""
     _sil=()
     def _base(s,g,focos):
         """O tom de cada ponto antes da sombra: a mesma conta de motor.compoe, sem o reflexo e o sol, que não entram na conta."""
-        P=g['P']; t=g['tom']+s.amb+s.forca*g['nl']*np.where(g['som'],.3,1)-g['ao']
+        t=g['tom']+s.amb+s.forca*g['nl']*np.where(g['som'],.3,1)-g['ao']
         for (c,fo,ra),w,l in zip(s.pontos,g['pontos'],g['luzes']): t=t+fo*w*l
-        for q in focos:
-            o=np.asarray(q['p'],float); e=np.asarray(q['alvo'],float)-o; e/=np.linalg.norm(e); u=P-o; d=np.maximum(np.linalg.norm(u,axis=-1),.05); co=(u@e)/d; a=np.radians(q['ang']); w=np.where(co>np.cos(a),1.,np.where(co>np.cos(a*1.35),.45,0.)); t=t+q['forca']*w*np.clip(-(g['nor']*u).sum(-1)/d*.8+.35,0,1)*np.clip(1-(d/q['raio'])**2,0,1)
+        for q in focos: t=t+s._lanterna(g,q)
         return t
-    def compoe(s,g,atores=(),sem=(),focos=()):
+    def compoe(s,g,atores=(),sem=(),focos=(),sombras=()):
         sil,s._sil=s._sil,[]
-        if not sil: return Sala.compoe(s,g,atores,sem,focos)
+        if not sil: return Sala.compoe(s,g,atores,sem,focos,sombras)
         P,ok=g['P'],g['ok']; tom=g['tom'].copy(); fixo=g['fixo'].ravel().copy(); des=np.zeros(H*W); base=s._base(g,focos)
         for q in sil:
             L,o=np.asarray(q['luz'],float),np.asarray(q['pos'],float); dz=P[:,2]-L[2]
             with np.errstate(divide='ignore',invalid='ignore'): t=(o[2]-L[2])/dz
             k=np.where(ok&(np.abs(dz)>1e-6)&(t>0)&(t<1))[0]; X=L+(P[k]-L)*t[k][:,None]; e=-1 if q['espelho'] else 1
             c=np.floor(q['ancora'][0]+e*(X[:,0]-o[0])*q['k']).astype(int); l=np.floor(q['ancora'][1]-(X[:,1]-o[1])*q['k']).astype(int); h,w=q['m'].shape
-            d=(c>=0)&(c<w)&(l>=0)&(l<h); k,c,l=k[d],c[d],l[d]; k=k[q['m'][l,c]]; des[k]=np.maximum(des[k],q['tons']*PASSO if q['alvo'] is None else base[k]-q['alvo'])      # duas sombras juntas não somam: vale a mais escura
+            d=(c>=0)&(c<w)&(l>=0)&(l<h); k,c,l=k[d],c[d],l[d]; k=k[q['m'][l,c]]; des[k]=np.maximum(des[k],q['tons']*NIVEL if q['alvo'] is None else base[k]-q['alvo'])      # duas sombras juntas não somam: vale a mais escura
         tom-=des; f=~np.isnan(fixo)&(des>0); fixo[f]=np.maximum(fixo[f]-des[f],.05)
-        G=dict(g,tom=tom,fixo=fixo.reshape(H,W)); img=Sala.compoe(s,G,atores,sem,focos); g['prof']=G['prof']; return img      # estudio.py lê g['prof'] depois
+        G=dict(g,tom=tom,fixo=fixo.reshape(H,W)); img=Sala.compoe(s,G,atores,sem,focos,sombras); g.update({n:G[n] for n in ('prof','tons','tons_sem_sombra')}); return img      # estudio.py lê g['prof'] depois
 _NADA=(np.zeros((1,1,3),np.float32),np.zeros((1,1),bool))
 class Projeta(Solto):
     """Uma sombra. forma(t) -> dict(m, ancora=(coluna, linha), k=pixels por metro). pos, luz e tons podem mudar no tempo."""

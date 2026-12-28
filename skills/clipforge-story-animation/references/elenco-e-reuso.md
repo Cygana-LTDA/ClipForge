@@ -19,6 +19,7 @@ objeto da virada merece, mesmo que dê trabalho.
 - Se mais da metade dos itens for nova, avise o usuário no portão 2 e diga o que dá para trocar.
 
 - `acervo.py exemplo <id>` escreve a chamada pronta de qualquer item, com o nome de cada argumento. A ordem muda de um móvel para outro: chame pelo nome.
+- `traz('<id>')`, no alto do arquivo do vídeo, usa uma peça do acervo sem saber em que arquivo ela mora. `acervo.py listar --novos` mostra o que esta história acrescentou, e `--tipo tecnica`, os jeitos de fazer com luz e sombra.
 
 `reuso.md` traz uma linha por item: `item | escolha | id no acervo | motivo | trabalho (pequeno, médio, grande)`.
 

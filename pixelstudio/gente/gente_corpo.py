@@ -7,7 +7,7 @@ import numpy as np
 from math import sin,cos,radians,degrees,hypot,acos,atan2,sqrt,pi
 from gente_tela import Tela,RAMPA,hexs,X0,Y0
 from gente_cabeca import desenha_cabeca,META
-from gente_veste import ESTAMPA,no_corpo
+from gente_veste import ESTAMPA,CORTE,DE_FABRICA,no_corpo
 CX,CHAO=44.5,128.
 TETA={'frente':20.,'lado':82.,'3q_costas':140.,'costas':180.}
 BRACO=(16.2,15.4); PERNA=(25.,24.2); PE=8.; TRONCO=35.; QUADRIL=57.
@@ -97,6 +97,8 @@ def dedos_na_borda(T,E,y,f,pele):
     return p(-2,0)
 # braço ---------------------------------------------------------------------------------------------------------------
 def braco(T,E,L,shade,parte='tudo'):
+    f=CORTE.get(E.c['kind'],{}).get('braco'); return f(_braco,T,E,L,shade,parte) if f else _braco(T,E,L,shade,parte)
+def _braco(T,E,L,shade,parte='tudo'):
     c=E.c; P=E.P; O,C,H=E.br[L]; (o2,zo),(c2,zc),(h2,zh)=map(E.tela,(O,C,H)); g=c.get('membro',1.); pele=c['skin']; top=c['manga'] if c.get('manga') else c['top']
     v1,v2=C-O,H-C; flex=degrees(acos(np.clip(v1@v2/(np.linalg.norm(v1)*np.linalg.norm(v2)),-1,1))); fx=min(1.,flex/95.); longa=c['sleeve']=='long'
     if c['kind']=='vest' : top='black'
@@ -133,6 +135,8 @@ def shade_x(E,p):
     x,z=E.tela(p); return float(np.clip(.16+(x[0]-CX-(E.tela(E.N)[0][0]-CX))*.0125,-.02,.34)) 
 # pernas e pés ----------------------------------------------------------------------------------------------------------
 def perna(T,E,L,shade):
+    f=CORTE.get(E.c['kind'],{}).get('perna'); return f(_perna,T,E,L,shade) if f else _perna(T,E,L,shade)
+def _perna(T,E,L,shade):
     c=E.c; g=c.get('membro',1.)**.8; Q,K,A,piv,a,dirf=E.pn[L]; pts=[E.tela(p)[0] for p in(Q,K,A)]; esc=1. if E.k>.7 else .74
     v1,v2=K-Q,A-K; flex=degrees(acos(np.clip(v1@v2/(np.linalg.norm(v1)*np.linalg.norm(v2)),-1,1))); fx=min(1.,flex/100.); an=(round(pts[1][0]-39),round(pts[1][1]-97))
     pe(T,E,L,shade*.5)
@@ -183,8 +187,14 @@ class Curva:
         if s.modo=='lado': e=np.array([-tg[1],tg[0]])/L*(1 if s.esp>0 else -1); return tuple(p+e*dx)
         e=s.v0*(1-q)+s.v1*q; e=e/max(np.linalg.norm(e),1e-6)*1.; return tuple(p+e*dx)
 def desenha_tronco(T,E,vista,V,frente_aberta=True):
-    """Roupa do tronco por vista. Coordenadas em repouso, como em e2.py."""
-    c=E.c; k=c['kind']; top=c['top']; S=RAMPA[c['skin']]; N=lambda pts:[V(*p) for p in pts]; an=np.round(np.array(V(44.5,56))-np.array([44.5,56]))
+    """Roupa do tronco por vista. Coordenadas em repouso, como em e2.py. Corte registrado em gente_veste.corte se desenha sozinho."""
+    c=E.c; k=c['kind']; top=c['top']
+    if k in CORTE:
+        CORTE[k]['tronco'](T,E,vista,V)
+        if top in ESTAMPA: no_corpo(T,top,top,V(44.5,41),E.esp)
+        return
+    if k not in DE_FABRICA: raise ValueError(f'não conheço o corte de roupa kind={k!r}. Há {sorted((*DE_FABRICA,*CORTE))}; um novo se registra com gente_veste.corte(nome, tronco)')
+    S=RAMPA[c['skin']]; N=lambda pts:[V(*p) for p in pts]; an=np.round(np.array(V(44.5,56))-np.array([44.5,56]))
     def part(pts,r,sh=0.,folds=(),lift=0.,sombra=0.): return T.poli(N(pts),r,sh,[N(f) for f in folds],lift,anc=tuple(an),sombra=sombra)
     def px(pts,cor,fio=None):
         # ponto do repouso levado pela curva; o arredondamento é o mesmo da peça

@@ -3,12 +3,11 @@
     from acervo.personagens import moradora
     Ator('moradora_malha', ...); Close('moradora_malha', expressao='sorriso_manso')
 
-A malha é um tipo de roupa novo, kind='malha_larga', nas cores top= e pants= da ficha de quem a usa. As funções do corpo que ela completa só agem para esse tipo de roupa,
-e a do perfil, só para quem tem perfil_leve=1 no close: em todas as outras pessoas elas chamam a de sempre, seja qual for a ordem dos imports.
+A malha é um tipo de roupa novo, kind='malha_larga', nas cores top= e pants= da ficha de quem a usa (gente_veste.corte). A função do perfil que ela completa age só para quem tem perfil_leve=1 no close: em todas as outras pessoas elas chamam a de sempre, seja qual for a ordem dos imports.
 Expressões só do close: 'sorriso_manso' (olhos apertados, bochecha alta), 'rosto_calmo' e 'olha_as_maos'."""
 import numpy as np
 import rosto as R, rosto_lado as RL
-import gente_corpo as gc
+from gente_veste import corte
 from gente_tela import RAMPA,rampa
 from gente_cores import cabelo,PANO
 from gente_elenco import registra
@@ -101,7 +100,6 @@ CAB['costas']=J("""
 ...ssshhhhhhhsdd""",NUCA,".....SSssssdd\n.....SSssssdd")
 CAB['3q_costas']=tres_quartos(CAB['costas'],15)
 
-def _eh(c): return c.get('kind')=='malha_larga'
 def _tronco(T,E,vista,V):
     """Malha larga de casa: gola canelada redonda, corpo solto que passa do quadril e barra canelada."""
     c=E.c; C=c['top']; R_=RAMPA[C]
@@ -129,24 +127,20 @@ def _tronco(T,E,vista,V):
         part([(31,76.4),(58.6,76.4),(57.6,81.4),(32,81.4)],C,.16,sombra=.12)
         for x in range(33,58,3): fio([(x+.5,77.6),(x+.5,80.6)],R_[2])
         part([(39,36.6),(50,36.6),(50.6,39.4),(44.5,41.6),(38.4,39.4)],C,-.08,sombra=.14)
-_t0,_b0,_p0=gc.desenha_tronco,gc.braco,gc.perna
-def _desenha_tronco(T,E,vista,V,*a,**k): return _tronco(T,E,vista,V) if _eh(E.c) else _t0(T,E,vista,V,*a,**k)
-def _braco(T,E,L,shade,parte='tudo'):
-    if not _eh(E.c): return _b0(T,E,L,shade,parte)
+def _braco(comum,T,E,L,shade,parte):
     c0=E.c; antes=c0.get('_mao'); g=c0.get('membro',1.); Jt=[E.tela(p)[0] for p in E.br[L]]
     def punho(L_,h2,c2,e):       # manga fofa que fecha num punho canelado
         T.tubo(Jt,[(1,5.0*g),(1.5,5.1*g),(1.82,4.5*g)],c0['top'],shade,s0=1.18,s1=1.80,reto=(True,True),dobras=[(1.45,.1,.8,1.6,.22)])
         T.tubo(Jt,[(1.7,3.7*g),(2,3.5*g)],c0['top'],shade+.10,s0=1.78,s1=1.98,reto=(True,True),sombra=.14)
         if antes: antes(L_,h2,c2,e)
     E.c=dict(c0,_mao=punho)
-    try: return _b0(T,E,L,shade,parte)
+    try: return comum(T,E,L,shade,parte)
     finally: E.c=c0
-def _perna(T,E,L,shade):
-    _p0(T,E,L,shade)
-    if not _eh(E.c): return
+def _perna(comum,T,E,L,shade):
+    comum(T,E,L,shade)
     g=E.c.get('membro',1.)**.8; pts=[E.tela(p)[0] for p in E.pn[L][:3]]       # boca reta e larga, por cima do peito do pé
     T.tubo(pts,[(1.,5.7*g),(1.5,5.7*g),(2.03,6.0*g)],E.c['pants'],shade,s0=1.12,s1=2.0,reto=(True,True),dobras=[(1.5,.2,.7,1.4,.2),(1.86,.1,.6,-1.2,.2)],anc=(round(pts[1][0]-39),round(pts[1][1]-97)))
-gc.desenha_tronco,gc.braco,gc.perna=_desenha_tronco,_braco,_perna
+corte('malha_larga',_tronco,_braco,_perna)
 
 # close ----------------------------------------------------------------------------------------------------------------
 # o sorriso de verdade aperta os olhos e sobe a bochecha; a calma não tem canto de boca caído nem olho arregalado

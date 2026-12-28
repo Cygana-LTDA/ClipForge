@@ -15,9 +15,10 @@
 ## Vídeo mudo (portão 3)
 
 - [ ] `confere` sem aviso inexplicado. Pessoa cortada pela borda de propósito leva a marca do plano, para sobrar só o que importa.
-- [ ] Avisos novos resolvidos ou declarados: corpo que desliza (`Ator(desliza_ok=True)`), efeito sobre rosto (`Efeito(rosto_ok=True)`), letra de placa pequena demais (`Plano(letra_ok=True)`, só quando a placa é cenário).
+- [ ] Avisos novos resolvidos ou declarados: corpo que desliza (`Ator(desliza_ok=True)`), efeito sobre rosto (`Efeito(rosto_ok=True)`), letra de placa pequena demais (`Plano(letra_ok=True)`, só quando a placa é cenário), e qualquer outro com `Plano(de_proposito=['pedaço do aviso'])`.
 - [ ] Passagens, abertura e final são os do roteiro, e não o que o programa faz quando ninguém escolhe.
 - [ ] Todas as falas aparecem, com o texto do roteiro.
+- [ ] `movimento <planos>` olhado nos planos de ação: é a única folha com todos os desenhos.
 - [ ] Pés no chão e sem patinar; mão segurando o objeto, não ao lado dele.
 - [ ] Ninguém atravessa móvel, aparece do nada ou muda de lado no corte.
 - [ ] Texto da história lido em 1 s com a imagem no tamanho de um celular.

@@ -1,7 +1,8 @@
-"""O que se veste por cima da pessoa sem fazer parte da ficha dela, e o pano estampado. Três registros, vazios na base: cada arquivo do acervo põe os seus.
+"""O que se veste por cima da pessoa sem fazer parte da ficha dela, e o pano estampado. Quatro registros, vazios na base: cada arquivo do acervo põe os seus.
 
     @veste('boia', valor=f)               corpo inteiro: f(T, i, fase, v, P) desenha em 'atras', 'cabeca' ou 'frente' do corpo, então uma coisa pode ter costas e frente
     @no_close('escuros', lado=g)          rosto grande: f(cabeca, v) de frente e g(cabeca, v) de lado, por cima do cabelo
+    corte('malha_larga', f)               corte de roupa novo, para kind='malha_larga' na ficha: f(T, E, vista, V) desenha o tronco; braco= e perna=, se a manga ou a calça forem outras
     estampa('florida', cores, ...)        pano com desenho: acompanha tronco, braço e close, e a luz e a dobra continuam valendo
 
 O nome registrado vira argumento de Ator (`boia=True`) e do Close (`escuros=[(0,0.),(.6,1.)]`), e canal que uma ação pode mover (P['boia']=...).
@@ -9,7 +10,8 @@ Aqui, e não em memória, porque duas histórias que trocassem a mesma função 
 import numpy as np
 from gente_tela import RAMPA,CORTES,X0,Y0,rampa
 from gente_cores import PANO
-VESTE={}; NO_CLOSE={}; ESTAMPA={}
+VESTE={}; NO_CLOSE={}; ESTAMPA={}; CORTE={}
+DE_FABRICA=('polo','tee','open','vest','hood','jacket','camisa','colete','suspensorio','moletom','capa','capinha','avental','vestido','macacao')      # os que gente_corpo.py desenha
 def _tem(v): return v is not None and v is not False
 def veste(nome,valor=None,ordem=0):
     """valor(pedido, da_acao) -> o canal da pose; sem ele, vale o que o vídeo pediu ou, se não pediu, o da ação. `None` = sem a coisa.
@@ -19,6 +21,11 @@ def veste(nome,valor=None,ordem=0):
 def no_close(nome,lado=None):
     def d(f): NO_CLOSE[nome]=(f,lado or f); return f
     return d
+def corte(nome,tronco,braco=None,perna=None):
+    """tronco(T, E, vista, V): V leva um ponto do corpo em repouso à curva do tronco, e a cor vem de E.c (a ficha).
+    braco(comum, T, E, L, shade, parte) e perna(comum, T, E, L, shade): `comum` é a função de sempre, para desenhar por cima dela ou no lugar."""
+    if nome in DE_FABRICA or nome in CORTE and CORTE[nome]['tronco'].__module__!=tronco.__module__: raise ValueError(f'já existe um corte de roupa com o nome {nome!r}')
+    CORTE[nome]=dict(tronco=tronco,braco=braco,perna=perna)
 def canais(P,x):
     """Junta à pose o que o vídeo pediu para vestir."""
     for n,q in VESTE.items():

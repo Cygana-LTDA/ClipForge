@@ -250,7 +250,22 @@ desenha('lotus','lado',**em(r,t))
 - **Bigode branco** (`zelador`, `encanador`) parece um sorriso em escala pequena. Em cena de medo ou tristeza, `bigode='caido'` resolve.
 - **Braço para o alto** ocupa cerca de 0,4 m acima da cabeça: deixe espaço no quadro.
 - Fora da escala 1,0 a cabeça é ampliada com contorno refeito e muda um pouco. Evite zoom contínuo cruzando 1,0 no meio de um plano parado.
+- **Boca que some de longe:** abaixo da escala 1,0 o rosto é o desenho grande reduzido, e a boca vira pontos soltos. `Ator(..., boca_nitida=True)` desenha olhos e boca no tamanho em que a pessoa sai. É opção: muda o rosto de quem já foi aprovado. Vale para quem tem esqueleto de gente.
 - `sim` e `nao` são discretos no corpo inteiro (1 a 2 px); para valerem como resposta, use close.
+
+## Quanto da tela a pessoa ocupa
+
+Alguém de 1,70 m, com a câmera em `z=0`; a distância é o `z` do `Ator` menos o da câmera.
+
+| Distância | Vertical, `f=252` | Horizontal, `f=335` (marcas e lugares fechados) | Horizontal, `f=252` (lugares abertos) |
+|---|---|---|---|
+| 1,6 m | 92% da altura, 1,1 m de largura | 147%, 2,3 m | 110%, 3,0 m |
+| 2,1 m | 71%, 1,5 m | 111%, 3,0 m | 84%, 4,0 m |
+| 2,6 m | 58%, 1,9 m | 90%, 3,7 m | 69%, 5,0 m |
+| 3,6 m | 41%, 2,6 m | 65%, 5,2 m | 49%, 6,9 m |
+| 4,5 m | 34%, 3,2 m | 52%, 6,4 m | 40%, 8,6 m |
+
+Altura = da cabeça aos pés sobre a tela; largura = quanto de cena cabe naquela distância. O corpo é desenhado até a escala 2,0; mais perto (2,0 m com `f=252`, 2,7 m com `f=335`) o pixel é ampliado e aparece maior que o da sala: use `Close`.
 
 ## Elenco e cores (rampa: da sombra à luz)
 
@@ -288,6 +303,7 @@ Sempre num arquivo de `acervo/`, com a ficha ao lado; não é preciso editar nad
 
 - **Ação** (`acervo/acoes/`): função com `@acao(nome, duração, repete)`, devolvendo a pose (`chaves` interpola quadros-chave).
 - **Objeto na mão** (`acervo/objetos/na_mao_*.py`): função com `@mao(nome)` ou `@duas(nome)` e a pegada em `SEGURA`.
-- **Pessoa** (`acervo/personagens/`): `registra(id, corpo=, cabeca=, medida=, rosto=)`, com gradinhas de frente, lado e costas (a de 3/4 sai das costas se faltar). Pele, cabelo, íris e batom do close são os do corpo, a não ser que `rosto` diga outros. O que só aquela cabeça tem (óculos na gradinha, sorriso de dentes, sardas, barba longa) vai em `medida=dict(traco=dict(...))`; as opções estão em `TRACO`, no `gente_cabeca.py`. `familia.py` é um bom exemplo.
+- **Pessoa** (`acervo/personagens/`): `registra(id, corpo=, cabeca=, medida=, rosto=)`, com gradinhas de frente, lado e costas (a de 3/4 sai das costas se faltar). Pele, cabelo, íris e batom do close são os do corpo, a não ser que `rosto` diga outros. O que só aquela cabeça tem (óculos na gradinha, sorriso de dentes, sardas, barba longa) vai em `medida=dict(traco=dict(...))`; as opções estão em `TRACO`, no `gente_cabeca.py`. `medida=dict(fios=número)` é a semente dos fios do cabelo; sem ela saem das letras do id, e mudar o id muda o cabelo. `familia.py` é um bom exemplo.
+- **Corte de roupa novo** (no arquivo da pessoa): `corte('bata', tronco, braco=None, perna=None)`, de `gente_veste`, e `corpo=dict(kind='bata')`. `tronco(T, E, vista, V)` desenha a roupa; braço e perna sem função saem como os de sempre. Nome repetido é erro, e `kind` que ninguém registrou também. Exemplo: `moradora.py`.
 - **O que se veste por cima** (`gente/gente_veste.py`): `@veste('boia')` no corpo, com o que fica atrás e na frente dele, e `@no_close('escuros', lado=)` no rosto grande. O nome vira argumento de `Ator` e `Close` e vale para toda pessoa e ação: depois de `from acervo.objetos import vestir`, `Ator('florista', acao='andar', boia=True, escuros=.5)`. `estampa('florida', cores, ...)` é o pano com desenho.
 - **Quem não é gente** (`acervo/personagens/`): `registra_proprio(...)`, em «Personagem sem esqueleto de gente». `cygana.py` é o exemplo.
