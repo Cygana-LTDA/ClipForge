@@ -195,7 +195,7 @@ public sealed partial class SequenceReviewRenderer
             {
                 Task DrawnAsync(double share) => ReachedAsync(window.StartFrame + share * (window.EndFrame - window.StartFrame));
                 if (!sound && Stretches(plan, window) is { Count: > 1 } stretches)
-                    await DrawInStretchesAsync(plan, window, stretches, source, canvas, folder, [], false, ["-f", "mov", PieceFile], DrawnAsync, ct);
+                    await DrawInStretchesAsync(plan, window, stretches, source, canvas, folder, [], false, PieceOutput(window), DrawnAsync, ct);
                 else await RunGradedAsync(plan, grades, arguments, folder, TimeSpan.FromHours(4), ct, new(window.EndFrame - window.StartFrame, sound, DrawnAsync));
                 ValidatePiece(plan.Geometry, window, sound, await ProbeAsync(folder, PieceFile, ct));
                 bytes = await pieces.PutAsync(piece, made, Path.Combine(folder, PieceFile), ct);
@@ -260,12 +260,17 @@ public sealed partial class SequenceReviewRenderer
             var end = arguments.ToList().IndexOf("-c:a");
             if (end < 0) throw NotDivided();
             graph = OnCanvas(graph, canvas);
-            arguments = [.. arguments.Take(end), "-f", "mov", PieceFile];
+            arguments = [.. arguments.Take(end), .. PieceOutput(window)];
             await plan.WriteTextAsync(window, folder, ct);
         }
         await File.WriteAllTextAsync(Path.Combine(folder, "sequence.ffgraph"), graph, ct);
         return arguments;
     }
+
+    /// <summary>A MOV with no sound counts its length in thousandths of a second, and one frame in three does not end in one: with some pictures the file says that it is up to 0.3 ms
+    /// shorter, and is refused. Only the last piece has such a length, so the others keep the command that they had.</summary>
+    private static string[] PieceOutput(SequenceReviewSpec window) =>
+        [.. (window.EndFrame - window.StartFrame) % 3 == 0 ? Array.Empty<string>() : ["-movie_timescale", "15360"], "-f", "mov", PieceFile];
 
     /// <summary>A graph whose canvas says the matrix and the range of the whole video.</summary>
     private static string OnCanvas(string graph, string canvas) =>
