@@ -62,13 +62,9 @@ describe('document fixtures', () => {
             if (scene.kind === 'template') assert.deepEqual(scene.props, expected.props);
           }
           if (expected.layers !== undefined) {
-            assert.equal(scene.kind, 'layers');
-            if (scene.kind === 'layers') {
-              assert.deepEqual(
-                scene.layers.map((l) => ({ id: l.id, props: l.props })),
-                expected.layers,
-              );
-            }
+            assert.deepEqual(scene.layers?.map((l) => ({ id: l.id, props: l.props })), expected.layers);
+          } else if (scene.kind === 'template') {
+            assert.ok(!('layers' in scene), 'a template scene without layers keeps the shape it had');
           }
         });
       });

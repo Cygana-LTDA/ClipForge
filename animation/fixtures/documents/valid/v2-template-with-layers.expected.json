@@ -1,0 +1,47 @@
+{
+  "document": "v2-template-with-layers.json",
+  "context": "../../context/default.context.json",
+  "note": "Camadas por cima de um template (v2): a cena resolvida traz as duas coisas, com os defaults de cada uma. A cena sem camadas não ganha a chave.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 60,
+    "version": 2,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 30,
+        "layers": [
+          {
+            "id": "b0000000-0000-4000-8000-000000000001",
+            "props": {
+              "x": 540,
+              "y": 1500,
+              "size": 32,
+              "color": "fg",
+              "align": "center",
+              "text": "Fonte: NOAA"
+            }
+          },
+          {
+            "id": "b0000000-0000-4000-8000-000000000002",
+            "props": {
+              "x": 540,
+              "y": 960,
+              "size": 72,
+              "color": "fg",
+              "align": "center",
+              "text": "Oceano"
+            }
+          }
+        ]
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 30,
+        "endFrame": 60
+      }
+    ]
+  }
+}

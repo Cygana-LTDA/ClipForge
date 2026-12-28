@@ -10,7 +10,7 @@
  * at device scale 1, and everything is taken relative to [data-cf-root].
  */
 
-import type { ResolvedComposition } from '../composition/types.ts';
+import { isLayered, type ResolvedComposition } from '../composition/types.ts';
 import { OBJECT_MARK_ATTRIBUTES } from '../runtime/object-marks.ts';
 import { TEXT_MARK_ATTRIBUTES, TEXT_ROLES, type TextRole } from '../runtime/text-marks.ts';
 import { copyKey, placePath, VISIBLE_ALPHA } from './analyze.ts';
@@ -101,7 +101,7 @@ function placeOf(element: Element, composition: ResolvedComposition): Place | nu
   if (scene === -1) return null;
   const layerElement = element.closest('[data-cf-layer]');
   const resolved = composition.scenes[scene];
-  if (!layerElement || resolved.kind !== 'layers') return { scene, layer: null };
+  if (!layerElement || !isLayered(resolved)) return { scene, layer: null };
   const indexOf = (drawn: Element) => resolved.layers.findIndex((item) => item.id === drawn.getAttribute('data-cf-layer'));
   const layer = indexOf(layerElement);
   const copy = element.closest(`[${COPY_ATTRIBUTE}]`);

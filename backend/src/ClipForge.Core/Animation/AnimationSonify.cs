@@ -8,15 +8,22 @@ namespace ClipForge.Core.Animation;
 /// <c>scale</c> (see <see cref="AnimationCompositionSonify.Scales"/>).
 /// </summary>
 public sealed record AnimationSonifySegment(int StartFrame, int EndFrame, string SceneId, int MetricIndex, string DataRef,
-    IReadOnlyList<double> Levels);
+    IReadOnlyList<double> Levels)
+{
+    /// <summary>The value at the line head in each frame.</summary>
+    public IReadOnlyList<double> Values { get; init; } = [];
+}
+
+/// <summary>The sound of one frame: the value on the head of the line, its level in the scale and the pitch it gives.</summary>
+public sealed record AnimationSonifyTone(int Frame, string SceneId, int MetricIndex, string DataRef, double Value, double Level, double Hz, double Volume);
 
 /// <summary>
 /// Sonify (docs/index.html#animacao-audio and #animacao-catalogo, DataSound): a deterministic tone whose pitch follows the
 /// DataSound line. Pure: composition in, 48 kHz mono PCM out; no I/O (the API writes the WAV).
 /// </summary>
 /// <remarks>
-/// <para><b>Score.</b> For each metric of a <c>data-sound.metric</c> v1 to v3 scene, or each metric slot of a
-/// <c>data-sound.sequence</c> v1 to v3 scene, the level of frame k is <c>(value(head) − domain.min) /
+/// <para><b>Score.</b> For each metric of a <c>data-sound.metric</c> v1 to v4 scene, or each metric slot of a
+/// <c>data-sound.sequence</c> v1 to v4 scene, the level of frame k is <c>(value(head) − domain.min) /
 /// (domain.max − domain.min)</c>, with the head, draw progress, hold frames, step look-ahead and Y domain
 /// of <c>animation/src/elements/data/line-chart/math.ts</c>. Scale <c>series</c> (default) uses the domain
 /// of the metric's last frame, which is the domain of the chart's <c>yScale: "fixed"</c> (the template
@@ -53,23 +60,28 @@ public static class AnimationSonify
 
     /// <summary>
     /// The templates whose scenes are sonified; any other scene is silence. Twin of SONIFIED_TEMPLATES in
-    /// <c>animation/src/audio/sonify-templates.ts</c>. v2 (15/12/2026) only changes the default layout and v3 only
-    /// the colors, so the line, and therefore the score, is the same as v1.
+    /// <c>animation/src/audio/sonify-templates.ts</c>. v2 (15/12/2026) only changes the default layout, v3 only
+    /// the colors and v4 only the zones and the title, so the line, and therefore the score, is the same as v1.
     /// </summary>
     public static readonly IReadOnlyList<AnimationEntryReference> SonifiedTemplates =
-        [new("data-sound.metric", 1), new("data-sound.sequence", 1), new("data-sound.metric", 2), new("data-sound.sequence", 2), new("data-sound.metric", 3), new("data-sound.sequence", 3)];
+        [.. from version in new[] { 1, 2, 3, 4 } from id in new[] { "data-sound.metric", "data-sound.sequence" } select new AnimationEntryReference(id, version)];
 
     public static bool IsSonifiedTemplate(AnimationEntryReference reference) => SonifiedTemplates.Contains(reference);
 
     /// <summary>The score of a composition: one segment per DataSound metric, in frame order.</summary>
     public static IReadOnlyList<AnimationSonifySegment> Score(AnimationComposition composition, string scale)
     {
-        ArgumentNullException.ThrowIfNull(composition);
         if (!AnimationCompositionSonify.Scales.Contains(scale))
         {
             throw new ArgumentException($"Escala de Sonify desconhecida: {scale}.", nameof(scale));
         }
 
+        return Score(composition, _ => scale);
+    }
+
+    private static List<AnimationSonifySegment> Score(AnimationComposition composition, Func<string, string> scaleOf)
+    {
+        ArgumentNullException.ThrowIfNull(composition);
         var segments = new List<AnimationSonifySegment>();
         foreach (var scene in composition.Scenes)
         {
@@ -78,6 +90,7 @@ public static class AnimationSonify
                 continue;
             }
 
+            var scale = scaleOf(scene.Id);
             if (template.Id == "data-sound.metric")
             {
                 segments.Add(Segment(composition, scene, 0, props, scene.StartFrame, scene.DurationFrames, scale));
@@ -103,29 +116,49 @@ public static class AnimationSonify
     {
         ArgumentNullException.ThrowIfNull(composition);
         var sonify = composition.Sonify ?? throw new ArgumentException("A composição não tem Sonify ligado.", nameof(composition));
-        return Synthesize(Score(composition, sonify.Scale), sonify, composition.DurationFrames);
+        return Synthesize(Score(composition, id => sonify.For(id).Scale), sonify, composition.DurationFrames);
     }
+
+    /// <summary>The tone at the start of each frame that has one, to check the sound without hearing it.</summary>
+    public static IReadOnlyList<AnimationSonifyTone> Tone(AnimationComposition composition)
+    {
+        ArgumentNullException.ThrowIfNull(composition);
+        var sonify = composition.Sonify ?? throw new ArgumentException("A composição não tem Sonify ligado.", nameof(composition));
+        return Score(composition, id => sonify.For(id).Scale).SelectMany(segment =>
+        {
+            var sound = sonify.For(segment.SceneId);
+            return segment.Levels.Select((level, k) => new AnimationSonifyTone(segment.StartFrame + k, segment.SceneId, segment.MetricIndex,
+                segment.DataRef, segment.Values[k], level, Hz(sound, level), sound.Volume));
+        }).ToList();
+    }
+
+    private static double Hz(AnimationCompositionSonify sound, double level) =>
+        sound.MinHz * AnimationDeterministicMath.Exp2(level * AnimationDeterministicMath.Log2(sound.MaxHz / sound.MinHz));
 
     public static short[] Synthesize(IReadOnlyList<AnimationSonifySegment> segments, AnimationCompositionSonify sonify, int durationFrames)
     {
         ArgumentNullException.ThrowIfNull(segments);
         ArgumentNullException.ThrowIfNull(sonify);
-        if (sonify.Mode != AnimationCompositionSonify.PitchMode)
+        foreach (var sound in new[] { sonify }.Concat(sonify.Scenes?.Select(item => item.Sound) ?? []))
         {
-            throw new ArgumentException($"Modo de Sonify desconhecido: {sonify.Mode}.", nameof(sonify));
-        }
+            if (sound.Mode != AnimationCompositionSonify.PitchMode)
+            {
+                throw new ArgumentException($"Modo de Sonify desconhecido: {sound.Mode}.", nameof(sonify));
+            }
 
-        if (!(sonify.MinHz > 0) || !(sonify.MaxHz > sonify.MinHz))
-        {
-            throw new ArgumentException("A faixa de frequência do Sonify é inválida.", nameof(sonify));
+            if (!(sound.MinHz > 0) || !(sound.MaxHz > sound.MinHz))
+            {
+                throw new ArgumentException("A faixa de frequência do Sonify é inválida.", nameof(sonify));
+            }
         }
 
         var pcm = new short[checked(durationFrames * SamplesPerFrame)];
-        var harmonics = Harmonics(sonify.Waveform);
-        var octaves = AnimationDeterministicMath.Log2(sonify.MaxHz / sonify.MinHz);
-        var gain = PeakAmplitude * sonify.Volume;
         foreach (var segment in segments)
         {
+            var sound = sonify.For(segment.SceneId);
+            var harmonics = Harmonics(sound.Waveform);
+            var octaves = AnimationDeterministicMath.Log2(sound.MaxHz / sound.MinHz);
+            var gain = PeakAmplitude * sound.Volume;
             var frames = segment.EndFrame - segment.StartFrame;
             if (segment.StartFrame < 0 || segment.EndFrame > durationFrames || frames != segment.Levels.Count)
             {
@@ -142,7 +175,7 @@ public static class AnimationSonify
                 var current = segment.Levels[frame];
                 var next = frame + 1 < frames ? segment.Levels[frame + 1] : current;
                 var level = current + (next - current) * t;
-                var frequency = sonify.MinHz * AnimationDeterministicMath.Exp2(level * octaves);
+                var frequency = sound.MinHz * AnimationDeterministicMath.Exp2(level * octaves);
                 var sample = Wave(harmonics, phase, frequency) * gain * Fade(j, length);
                 pcm[offset + j] = Quantize(sample);
                 phase += frequency / SampleRate;
@@ -154,7 +187,10 @@ public static class AnimationSonify
     }
 
     /// <summary>Levels of one metric: pure function of the series, the curve, the stretch length and the scale.</summary>
-    public static double[] Levels(IReadOnlyList<AnimationDataPoint> points, string curve, int durationFrames, string scale)
+    public static double[] Levels(IReadOnlyList<AnimationDataPoint> points, string curve, int durationFrames, string scale) =>
+        Track(points, curve, durationFrames, scale).Levels;
+
+    private static (double[] Levels, double[] Values) Track(IReadOnlyList<AnimationDataPoint> points, string curve, int durationFrames, string scale)
     {
         ArgumentNullException.ThrowIfNull(points);
         if (points.Count == 0 || durationFrames < 1)
@@ -165,7 +201,10 @@ public static class AnimationSonify
         var step = curve == "step";
         var lookahead = step ? StepScaleLookahead : 0;
         var levels = new double[durationFrames];
-        var final = YDomainAt(points, durationFrames - 1, step, durationFrames, HoldFrames, lookahead);
+        var values = new double[durationFrames];
+        var final = scale == AnimationCompositionSonify.RangeScale
+            ? (Min: points.Min(point => point.Y), Max: points.Max(point => point.Y))
+            : YDomainAt(points, durationFrames - 1, step, durationFrames, HoldFrames, lookahead);
         var screen = scale == AnimationCompositionSonify.ScreenScale;
         for (var frame = 0; frame < durationFrames; frame++)
         {
@@ -180,9 +219,10 @@ public static class AnimationSonify
             }
 
             levels[frame] = Math.Clamp((value - min) / span, 0, 1);
+            values[frame] = value;
         }
 
-        return levels;
+        return (levels, values);
     }
 
     private static AnimationSonifySegment Segment(AnimationComposition composition, AnimationCompositionScene scene, int index, JsonObject metric,
@@ -194,7 +234,8 @@ public static class AnimationSonify
         // curve "series" (the default) uses the curve declared in data[] (shared-props.ts curveOf).
         var curveProp = metric["curve"]?.GetValue<string>() ?? "series";
         var curve = curveProp == "series" ? series.Curve : curveProp;
-        return new(startFrame, startFrame + frames, scene.Id, index, dataRef, Levels(series.Points, curve, frames, scale));
+        var (levels, values) = Track(series.Points, curve, frames, scale);
+        return new(startFrame, startFrame + frames, scene.Id, index, dataRef, levels) { Values = values };
     }
 
     // ---- chart math, ported line by line from animation/src/elements/data/line-chart/math.ts ----

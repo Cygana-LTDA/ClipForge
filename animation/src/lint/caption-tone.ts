@@ -29,7 +29,7 @@ function keywordContrastIssues(composition: ResolvedComposition): LintIssue[] {
     return relativeLuminance(r, g, b);
   };
   const wide = composition.width > composition.height;
-  return composition.scenes.flatMap((scene, i) => (scene.kind !== 'layers' ? [] : scene.layers.flatMap((layer, j): LintIssue[] => {
+  return composition.scenes.flatMap((scene, i) => (scene.layers ?? []).flatMap((layer, j): LintIssue[] => {
     const { mode, tone, keywords, size } = layer.props;
     if (layer.element.id !== 'text.caption' || mode !== 'pill' || tone !== undefined || !Array.isArray(keywords) || keywords.length === 0) return [];
     const drawn = captionColors('pill', layer.props, layer.element.version, colors);
@@ -49,7 +49,7 @@ function keywordContrastIssues(composition: ResolvedComposition): LintIssue[] {
       actual: `${ratio.toFixed(1)}:1`,
       hint: layer.element.version >= 6 ? 'Escolha em keywordTextColor uma cor que contraste com o destaque, ou mude keywordColor.' : 'Use um destaque que contraste com a letra, ou text.caption v6 e escolha keywordTextColor.',
     }];
-  })));
+  }));
 }
 
 function toneIssues(composition: ResolvedComposition): LintIssue[] {
@@ -57,8 +57,7 @@ function toneIssues(composition: ResolvedComposition): LintIssue[] {
   if (!words.some((word) => SENTENCE_END.test(word.text))) return [];
   const spoken: { path: string; tone: string; first: ResolvedWord; last: ResolvedWord }[] = [];
   composition.scenes.forEach((scene, i) => {
-    if (scene.kind !== 'layers') return;
-    scene.layers.forEach((layer, j) => {
+    scene.layers?.forEach((layer, j) => {
       const { tone, mode } = layer.props;
       if (layer.element.id !== 'text.caption' || mode !== 'pill' || typeof tone !== 'string') return;
       const said = wordsInWindow(words, scene.startFrame + layer.startFrame, scene.startFrame + Math.min(layer.endFrame, scene.durationFrames));

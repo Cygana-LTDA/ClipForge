@@ -3,7 +3,7 @@
  * word may shake on purpose. Counted at the corner of the text farthest from the turning point, where an angle or a size
  * that wobbles goes farther than a displacement of the same number. What a link brings from another layer counts too.
  */
-import type { ResolvedComposition, ResolvedLayer, ResolvedLayersScene } from '../composition/types.ts';
+import { isLayered, type LayeredScene, type ResolvedComposition, type ResolvedLayer } from '../composition/types.ts';
 import { scenePlace, timingIn } from '../elements/shared/scene-tracks.ts';
 import { resolveTrack } from '../time/track.ts';
 import { resolvePattern } from '../time/pattern.ts';
@@ -67,8 +67,8 @@ export class TextWobbleLint {
 
   private hostsOf(i: number, j: number, copy?: CopyPlace): Host[] {
     const scene = this.composition.scenes[i];
-    const layer = scene?.kind === 'layers' ? scene.layers[j] : undefined;
-    if (scene?.kind !== 'layers' || !layer) return [];
+    const layer = isLayered(scene) ? scene.layers[j] : undefined;
+    if (!isLayered(scene) || !layer) return [];
     const pattern = copy && scene.layers[copy.layer];
     return allHoldersOf(scene, layer).filter(({ element }) => element.id === 'motion.move').map((host) => {
       const read = this.read(scene, `/scenes/${i}/layers/${scene.layers.indexOf(host)}/props`, host);
@@ -80,7 +80,7 @@ export class TextWobbleLint {
    * How far a value of a layer wobbles to each side: its own wobble and what a link brings. Through a link it grows as
    * `to` is wider than `from` (the slope of a curve is left out), and never past half of `to`. Links make no circle.
    */
-  private shake(scene: ResolvedLayersScene, layer: ResolvedLayer, prop: string, path: string): number {
+  private shake(scene: LayeredScene, layer: ResolvedLayer, prop: string, path: string): number {
     if (layer.props[prop] === undefined) return 0;
     const { track } = resolveTrack(layer.props[prop], timingIn(scenePlace(this.composition, scene), layer, prop));
     const own = track?.wobble?.amount ?? 0;
@@ -99,14 +99,14 @@ export class TextWobbleLint {
   }
 
   /** The same for a point of another layer on the screen. What carries both shakes them together and changes nothing. */
-  private shakeOfPoint(scene: ResolvedLayersScene, target: ResolvedLayer, [x, y]: readonly [number, number], viewer: ResolvedLayer): number {
+  private shakeOfPoint(scene: LayeredScene, target: ResolvedLayer, [x, y]: readonly [number, number], viewer: ResolvedLayer): number {
     const shared = new Set(allHoldersOf(scene, viewer));
     return [target, ...allHoldersOf(scene, target)]
       .filter((layer) => layer.element.id === 'motion.move' && !shared.has(layer))
       .reduce((sum, layer) => sum + reachOf(this.read(scene, `/scenes/${this.composition.scenes.indexOf(scene)}/layers/${scene.layers.indexOf(layer)}/props`, layer), { left: x, right: x, top: y, bottom: y }), 0);
   }
 
-  private read(scene: ResolvedLayersScene, path: string, host: ResolvedLayer): Host {
+  private read(scene: LayeredScene, path: string, host: ResolvedLayer): Host {
     const { props, startFrame, endFrame } = host;
     const amount = (prop: string) => this.shake(scene, host, prop, path);
     const pivot = (prop: string, middle: number) => (typeof props[prop] === 'number' ? props[prop] : middle);
@@ -127,7 +127,7 @@ function reachOf({ amount: { x, y, rotation, scale }, pivot }: Host, box: { left
 }
 
 /** What moves the text inside a copy of a motion.pattern: it turns around the same point of the drawing, where that copy has it. */
-function inCopy({ path, amount, pivot }: Host, scene: ResolvedLayersScene, { props, startFrame, endFrame }: ResolvedLayer, index: number): Host {
+function inCopy({ path, amount, pivot }: Host, scene: LayeredScene, { props, startFrame, endFrame }: ResolvedLayer, index: number): Host {
   const { x, y, scale, rotation } = resolvePattern(props.rule).pattern!.copies[index];
   const turn = (rotation * Math.PI) / 180;
   const [dx, dy] = [(pivot.x - Number(props.anchorX)) * scale, (pivot.y - Number(props.anchorY)) * scale];

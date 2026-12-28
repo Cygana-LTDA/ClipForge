@@ -44,7 +44,7 @@ export function asComposition(fixture: SonifyFixture): ResolvedComposition {
 
 export function generateSonifyFixture(composition: SonifyFixture['composition'], note: string): SonifyFixture {
   const fixture: SonifyFixture = { note, composition, cases: [] };
-  for (const scale of ['series', 'screen'] as const) {
+  for (const scale of ['series', 'screen', 'range'] as const) {
     fixture.cases.push({ scale, segments: sonifyScore(asComposition(fixture), scale) });
   }
   return fixture;

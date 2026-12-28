@@ -132,15 +132,14 @@ export function videoUsages(composition, kinds, windows = null) {
     }
   };
   for (const scene of composition.scenes) {
-    if (scene.kind === 'layers') {
-      for (const layer of scene.layers) {
-        if (layer.element?.id !== VIDEO_ELEMENT_ID || typeof layer.props?.asset !== 'string') continue;
-        if (kindOf(kinds, layer.props.asset) !== 'video') continue;
-        const length = Math.min(layer.endFrame, scene.durationFrames) - layer.startFrame;
-        push(usageOf(layer.props, layer.props.asset), scene.startFrame + layer.startFrame, length);
-      }
-      continue;
+    // A template scene may have layers over it.
+    for (const layer of scene.layers ?? []) {
+      if (layer.element?.id !== VIDEO_ELEMENT_ID || typeof layer.props?.asset !== 'string') continue;
+      if (kindOf(kinds, layer.props.asset) !== 'video') continue;
+      const length = Math.min(layer.endFrame, scene.durationFrames) - layer.startFrame;
+      push(usageOf(layer.props, layer.props.asset), scene.startFrame + layer.startFrame, length);
     }
+    if (scene.kind === 'layers') continue;
     const visit = node => {
       if (Array.isArray(node)) {
         node.forEach(visit);

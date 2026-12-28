@@ -154,15 +154,13 @@ public static class AnimationVideoFrames
 
         foreach (var scene in composition.Scenes)
         {
-            if (scene.Kind == AnimationCompositionScene.LayersKind)
+            // A template scene may have layers over it.
+            foreach (var layer in scene.Layers ?? [])
             {
-                foreach (var layer in scene.Layers ?? [])
-                {
-                    if (layer.Element.Id != VideoElementId || !TryString(layer.Props["asset"], out var asset) || !IsVideo(asset)) continue;
-                    Push(asset, layer.Props, scene.StartFrame + layer.StartFrame, Math.Min(layer.EndFrame, scene.DurationFrames) - layer.StartFrame);
-                }
-                continue;
+                if (layer.Element.Id != VideoElementId || !TryString(layer.Props["asset"], out var asset) || !IsVideo(asset)) continue;
+                Push(asset, layer.Props, scene.StartFrame + layer.StartFrame, Math.Min(layer.EndFrame, scene.DurationFrames) - layer.StartFrame);
             }
+            if (scene.Kind == AnimationCompositionScene.LayersKind) continue;
             void Visit(JsonNode? node)
             {
                 switch (node)

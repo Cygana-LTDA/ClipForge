@@ -74,8 +74,10 @@ export function momentsOf(composition: ResolvedComposition): Moment[] {
   const out: Moment[] = phrases(words).map((phrase) => ({ kind: 'frase', ...phrase }));
   composition.scenes.forEach((scene, i) => {
     out.push({ kind: 'cena', frame: scene.startFrame, end: scene.endFrame, scene: i, text: scene.name });
-    const parts = scene.kind === 'template' ? [{ entry: scene.template, props: scene.props, start: scene.startFrame, layer: undefined }]
-      : scene.layers.map((layer, k) => ({ entry: layer.element, props: layer.props, start: scene.startFrame + layer.startFrame, layer: k }));
+    const parts = [
+      ...(scene.kind === 'template' ? [{ entry: scene.template, props: scene.props, start: scene.startFrame, layer: undefined }] : []),
+      ...(scene.layers ?? []).map((layer, k) => ({ entry: layer.element, props: layer.props, start: scene.startFrame + layer.startFrame, layer: k })),
+    ];
     for (const { entry, props, start, layer } of parts) {
       const at = { scene: i, ...(layer === undefined ? {} : { layer }) };
       out.push(...states(entry, props, start, wordAt).map((state): Moment => ({ kind: 'estado', ...at, ...state })));

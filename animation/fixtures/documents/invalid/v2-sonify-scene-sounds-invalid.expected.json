@@ -1,0 +1,48 @@
+{
+  "document": "v2-sonify-scene-sounds-invalid.json",
+  "context": "../../context/sonify.context.json",
+  "note": "Som por cena: a cena precisa existir, ser data-sound.* e aparecer uma vez só; enabled é só do documento.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.enum",
+      "path": "/audio/sonify/scenes/0/scale"
+    },
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/audio/sonify/scenes/4/scene"
+    },
+    {
+      "severity": "error",
+      "code": "audio.sonify.frequency_range_inverted",
+      "path": "/audio/sonify/scenes/5"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/audio/sonify/scenes/6/enabled"
+    },
+    {
+      "severity": "error",
+      "code": "audio.sonify.scene_invalid",
+      "path": "/audio/sonify/scenes/1/scene"
+    },
+    {
+      "severity": "error",
+      "code": "audio.sonify.scene_invalid",
+      "path": "/audio/sonify/scenes/2/scene"
+    },
+    {
+      "severity": "error",
+      "code": "audio.sonify.scene_invalid",
+      "path": "/audio/sonify/scenes/3/scene"
+    },
+    {
+      "severity": "error",
+      "code": "audio.sonify.scene_invalid",
+      "path": "/audio/sonify/scenes/6/scene"
+    }
+  ]
+}

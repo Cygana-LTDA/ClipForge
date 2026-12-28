@@ -222,7 +222,10 @@ internal sealed partial class AnimationDocumentValidation
     {
         if (scene.TryGetProperty("layers", out _))
         {
-            KindMismatch(state.Path + "/layers", "layers", AnimationCompositionScene.TemplateKind);
+            // v2 takes layers over a template (docs/index.html#animacao-documento). Read before the props: each one
+            // clears the tracks and links it leaves in the environment.
+            if (documentVersion < 2) KindMismatch(state.Path + "/layers", "layers", AnimationCompositionScene.TemplateKind);
+            else ReadLayers(scene, state);
         }
 
         (state.TemplateReference, state.Template) = ReadEntryReference(scene, "template", state.Path, isTemplate: true);
@@ -316,6 +319,12 @@ internal sealed partial class AnimationDocumentValidation
             }
         }
 
+        ReadLayers(scene, state);
+    }
+
+    /// <summary>The layers of a scene, alone or over its template.</summary>
+    private void ReadLayers(JsonElement scene, SceneState state)
+    {
         var layersPath = state.Path + "/layers";
         if (!reader.TryGetRequired(scene, "layers", state.Path, out var layers, hint: "Uma cena de camadas tem de 1 a 32 camadas.") ||
             !reader.RequireArray(layers, layersPath, "layers"))

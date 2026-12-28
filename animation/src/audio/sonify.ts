@@ -14,7 +14,7 @@
  * rescale keeps a rising series at the top: a flat tone). The scale is a
  * document-level choice and does not read the scenes' `yScale`; the levels are
  * unchanged by the fixed-scale default (fixtures/sonify/score.json still
- * holds). Mapping of mode "pitch" (inferred, not verified by listening):
+ * holds). "range" goes from the lowest to the highest value, without the zero. Mapping of mode "pitch" (inferred, not verified by listening):
  * f = minHz · (maxHz / minHz)^level. Pure: no DOM, no audio API.
  */
 
@@ -43,7 +43,8 @@ export function sonifyLevels(
   durationInFrames: number,
   scale: SonifyScale,
 ): number[] {
-  const final = fixedYDomain(points, curve, durationInFrames, HOLD_FRAMES);
+  const values = points.map(([, y]) => y);
+  const final = scale === 'range' ? { min: Math.min(...values), max: Math.max(...values) } : fixedYDomain(points, curve, durationInFrames, HOLD_FRAMES);
   const levels: number[] = [];
   for (let frame = 0; frame < durationInFrames; frame++) {
     const state = chartFrameState(points, curve, frame, durationInFrames, HOLD_FRAMES, 'rescale');
@@ -55,10 +56,13 @@ export function sonifyLevels(
   return levels;
 }
 
-export function sonifyScore(composition: ResolvedComposition, scale: SonifyScale = composition.sonify?.scale ?? 'series'): SonifySegment[] {
+/** `only`: one scale for every scene, whatever the document says. */
+export function sonifyScore(composition: ResolvedComposition, only?: SonifyScale): SonifySegment[] {
   const segments: SonifySegment[] = [];
   for (const scene of composition.scenes) {
     if (scene.kind !== 'template' || !isSonifiedTemplate(scene.template)) continue;
+    const own = composition.sonify?.scenes?.find((item) => item.scene.toLowerCase() === scene.id.toLowerCase());
+    const scale = only ?? own?.scale ?? composition.sonify?.scale ?? 'series';
     if (scene.template.id === 'data-sound.metric') {
       segments.push(segment(composition, scene, 0, scene.props, scene.startFrame, scene.durationFrames, scale));
       continue;

@@ -220,7 +220,7 @@ internal sealed partial class AnimationDocumentValidation
                 scene.Transition,
                 isTemplate ? scene.TemplateReference : null,
                 isTemplate ? scene.Props : null,
-                isTemplate
+                isTemplate && scene.Layers.Count == 0
                     ? null
                     : scene.Layers.Select(layer => new AnimationCompositionLayer(
                         layer.Id!, layer.ElementReference!, layer.StartFrame!.Value, layer.EndFrame!.Value, layer.Z!.Value, layer.Props!)).ToArray());

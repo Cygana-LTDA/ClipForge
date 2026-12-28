@@ -27,14 +27,14 @@ interface Part {
 
 function partsOf(scene: ResolvedScene, path: string): Part[] {
   const find = (entries: readonly CatalogEntry[], ref: { id: string; version: number }) => entries.find((entry) => entry.id === ref.id && entry.version === ref.version);
-  if (scene.kind === 'template') return [{ path: `${path}/props`, props: scene.props, entry: find(templateEntries, scene.template), from: 0, to: scene.durationFrames }];
-  return scene.layers.map((layer, j) => ({
+  const template = scene.kind === 'template' ? [{ path: `${path}/props`, props: scene.props, entry: find(templateEntries, scene.template), from: 0, to: scene.durationFrames }] : [];
+  return [...template, ...(scene.layers ?? []).map((layer, j) => ({
     path: `${path}/layers/${j}/props`,
     props: layer.props,
     entry: find(elementEntries, layer.element),
     from: layer.startFrame,
     to: Math.min(layer.endFrame, scene.durationFrames),
-  }));
+  }))];
 }
 
 function wordCues(value: unknown, pointer: string, isCue = false): { pointer: string; index: number }[] {
@@ -108,7 +108,7 @@ export function transitionIssues(composition: ResolvedComposition): LintIssue[] 
           'Encurte a transição, comece a cena antes ou marque o evento numa palavra depois dela.');
       }
 
-      if (scene.kind !== 'template' || !part.entry) return;
+      if (scene.kind !== 'template' || j > 0 || !part.entry) return;
       for (const event of sceneFrameValues(part.entry, part.props)) {
         // 0 is "there since the start", not an event.
         if (event.value === 0 || event.value >= covered) continue;

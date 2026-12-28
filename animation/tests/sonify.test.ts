@@ -63,6 +63,24 @@ describe('Sonify score', () => {
     }
   });
 
+  test('range: uma queda curta usa todo o tom, que na escala series quase não se mexe', () => {
+    const uptime: [number, number][] = [[0, 99.9], [1, 98.1], [2, 99.8]];
+    const spread = (scale: 'series' | 'range') => { const levels = sonifyLevels(uptime, 'linear', 90, scale); return Math.max(...levels) - Math.min(...levels); };
+    assert.ok(spread('series') < 0.05, String(spread('series')));
+    assert.ok(spread('range') > 0.95, String(spread('range')));
+  });
+
+  test('cada cena com o seu som: a escala é a da cena, e as outras seguem o documento', () => {
+    const composition = asComposition(loadSonifyFixture());
+    const [first, , last] = composition.scenes;
+    const sound = { mode: 'pitch', waveform: 'sine', minHz: 220, maxHz: 880, volume: 0.5 } as const;
+    const mixed = { ...composition, sonify: { ...sound, scale: 'series' as const, scenes: [{ scene: last.id.toUpperCase(), ...sound, scale: 'range' as const }] } };
+    const of = (segments: ReturnType<typeof sonifyScore>, id: string) => segments.filter(({ sceneId }) => sceneId === id);
+    assert.deepEqual(of(sonifyScore(mixed), first.id), of(sonifyScore(composition, 'series'), first.id));
+    assert.deepEqual(of(sonifyScore(mixed), last.id), of(sonifyScore(composition, 'range'), last.id));
+    assert.deepEqual(sonifyScore(mixed, 'screen'), sonifyScore(composition, 'screen'), 'uma escala pedida vale para todas');
+  });
+
   test('cenas sem DataSound não entram no score', () => {
     const composition = asComposition({
       note: '',

@@ -64,7 +64,6 @@ public static class AnimationOverlay
             {
                 if (!SupportsAlpha(manifest.Templates, template))
                     issues.Add(AlphaError($"/scenes/{index}/template", "template", template));
-                continue;
             }
 
             var layers = scene.Layers ?? [];

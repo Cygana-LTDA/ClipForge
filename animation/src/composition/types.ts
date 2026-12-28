@@ -93,6 +93,8 @@ export interface ResolvedTemplateScene extends ResolvedSceneBase {
   kind: 'template';
   template: EntryRef;
   props: Record<string, unknown>;
+  /** Drawn over the template (v2). Absent when the document has none: a composition of before has no key for it. */
+  layers?: ResolvedLayer[];
 }
 
 export interface ResolvedLayersScene extends ResolvedSceneBase {
@@ -101,6 +103,14 @@ export interface ResolvedLayersScene extends ResolvedSceneBase {
 }
 
 export type ResolvedScene = ResolvedTemplateScene | ResolvedLayersScene;
+
+/** A scene with layers, alone or over a template. */
+export type LayeredScene = ResolvedScene & { layers: ResolvedLayer[] };
+
+/** Every rule about layers starts here: a template scene may have them too. */
+export function isLayered(scene: ResolvedScene | undefined): scene is LayeredScene {
+  return scene?.layers !== undefined;
+}
 
 export interface ResolvedWord {
   index: number;
@@ -153,9 +163,11 @@ export const SONIFY_MODES = ['pitch'] as const;
 /**
  * series (default): head value on the metric's final Y scale, so the pitch
  * rises with the data. screen: head height as drawn at each frame (the rescale
- * keeps a new peak at the top, so a rising series is a flat tone).
+ * keeps a new peak at the top, so a rising series is a flat tone). range: head
+ * value between the lowest and the highest of the series, without the zero of
+ * the chart, so a short fall far from zero takes more of the pitch range.
  */
-export const SONIFY_SCALES = ['series', 'screen'] as const;
+export const SONIFY_SCALES = ['series', 'screen', 'range'] as const;
 export type SonifyScale = (typeof SONIFY_SCALES)[number];
 export const SONIFY_WAVEFORMS = ['sine', 'triangle', 'square', 'sawtooth'] as const;
 export type SonifyWaveform = (typeof SONIFY_WAVEFORMS)[number];
@@ -164,7 +176,7 @@ export type SonifyWaveform = (typeof SONIFY_WAVEFORMS)[number];
  * audio.sonify of a v2 document, only when enabled, with defaults applied.
  * The pitch mapping is inferred (docs/index.html#animacao-catalogo), hence explicit.
  */
-export interface ResolvedSonify {
+export interface SonifySound {
   mode: (typeof SONIFY_MODES)[number];
   scale: SonifyScale;
   waveform: SonifyWaveform;
@@ -173,6 +185,12 @@ export interface ResolvedSonify {
   volume: number;
 }
 
+export interface ResolvedSonify extends SonifySound {
+  /** Scenes with a sound of their own, complete; absent when the document gives none. */
+  scenes?: ({ scene: string } & SonifySound)[];
+}
+
+export const SONIFY_SCENES_MAX = 100;
 export const MUSIC_DEFAULTS = { volume: 0.2, duckUnderSpeech: true, startSeconds: 0 } as const;
 export const SONIFY_DEFAULTS = { mode: 'pitch', scale: 'series', waveform: 'sine', minHz: 220, maxHz: 880, volume: 0.5 } as const;
 export const SONIFY_HZ_RANGE = { min: 40, max: 4000 } as const;
