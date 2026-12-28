@@ -1,13 +1,14 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import katex from 'katex';
 import { interpolateColor } from '../../../time/interpolate.ts';
-import { useColor } from '../../../runtime/environment.tsx';
+import { useColor, useSurface } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
 import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { KATEX_CSS } from './katex-css.ts';
-import { emphasisAmount, layoutTerms, termEntrance, type PlacedTerm } from './logic.ts';
+import { LINT_RULERS } from '../../../lint/math.ts';
+import { emphasisAmount, fittedSize, layoutTerms, roomAt, termEntrance, type PlacedTerm } from './logic.ts';
 import type { FormulaBlockProps, FormulaTerm } from './manifest.ts';
 
 /**
@@ -33,7 +34,7 @@ function typeset(tex: string, size: number): string {
 function Term({ placed, term, props, frame }: { placed: PlacedTerm; term: FormulaTerm; props: FormulaBlockProps; frame: number }) {
   const html = useMemo(() => typeset(placed.tex, props.size), [placed.tex, props.size]);
   const normal = useColor(term.color ?? props.color);
-  const emphasis = useColor(props.emphasisColor);
+  const emphasis = useColor(props.emphasisColor ?? useSurface().accent);
   const { opacity, dy } = termEntrance(frame, placed.at, props.enterFrames, props.size);
   return (
     <span
@@ -53,8 +54,31 @@ const JUSTIFY = { left: 'flex-start', center: 'center', right: 'flex-end' } as c
 /** The lines sit in a box wider than the frame, so an overflowing formula stays anchored and the lint measures it. */
 const REACH_SCREENS = 2;
 
-/** text.formula-block v1. A term not yet on screen keeps its place, so nothing moves when it enters. */
+/** text.formula-block v1. */
 export function FormulaBlock({ props }: { props: FormulaBlockProps }) {
+  return <Lines props={props} />;
+}
+
+/** text.formula-block v2: as large as `size` lets it be and `maxWidth` takes. */
+export function FormulaBlockV2({ props }: { props: FormulaBlockProps }) {
+  const { format, width } = useScreen();
+  const room = props.maxWidth ?? roomAt(props.align, props.x, LINT_RULERS[format].minimum, width);
+  // Only KaTeX knows how wide its own spaces and brackets are, and only after drawing them. The fonts are loaded before
+  // the first frame, and an effect of layout runs again before the frame is taken: no frame shows the first size.
+  const key = `${props.terms.map(({ tex, newLine }) => `${newLine}${tex}`).join('\n')}|${props.size}|${room}`;
+  const [fitted, setFitted] = useState<{ key: string; size: number } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const size = fitted?.key === key ? fitted.size : props.size;
+  useLayoutEffect(() => {
+    if (fitted?.key === key) return;
+    const widest = Math.max(...Array.from(box.current!.children, (line) => (line as HTMLElement).offsetWidth));
+    setFitted({ key, size: fittedSize(props.size, widest, room) });
+  });
+  return <Lines props={size === props.size ? props : { ...props, size }} box={box} />;
+}
+
+/** A term not yet on screen keeps its place, so nothing moves when it enters. */
+function Lines({ props, box }: { props: FormulaBlockProps; box?: RefObject<HTMLDivElement | null> }) {
   const frame = useFrame();
   const lines = useMemo(() => layoutTerms(props.terms, props.staggerFrames), [props.terms, props.staggerFrames]);
   const reach = useScreen().width * REACH_SCREENS;
@@ -63,6 +87,7 @@ export function FormulaBlock({ props }: { props: FormulaBlockProps }) {
     <>
       <style>{KATEX_CSS + OWN_CSS}</style>
       <div
+        ref={box}
         style={{
           position: 'absolute',
           left,

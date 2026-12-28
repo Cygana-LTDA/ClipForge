@@ -2,7 +2,11 @@
 
 import { interpolate } from '../../time/interpolate.ts';
 
-export type HookToken = { kind: 'word'; text: string; keyword: boolean } | { kind: 'break' };
+/** `lead` and `tail`: what the author wrote against the keyword with no space (a comma, a parenthesis), of the versions that keep it there. */
+export type HookToken = { kind: 'word'; text: string; keyword: boolean; lead?: string; tail?: string } | { kind: 'break' };
+
+/** White space that breaks a line: not the spaces that hold two words together (U+00A0, U+202F). */
+const BREAKING_SPACE = /[^\S\u00A0\u202F]+/u;
 
 /**
  * Splits the hook's `[[keyword]]` markup into drawing tokens: plain text
@@ -11,14 +15,31 @@ export type HookToken = { kind: 'word'; text: string; keyword: boolean } | { kin
  * The validator already guarantees the markup (parseRichText); an unbalanced
  * marker here would only mean the document skipped validation, and is drawn
  * as plain text instead of throwing.
+ *
+ * `glued`: what touches the keyword stays with it instead of becoming a word of its own, and a space that does not
+ * break holds its two words. The versions published before it do neither.
  */
-export function hookTokens(source: string): HookToken[] {
+export function hookTokens(source: string, glued = false): HookToken[] {
   const tokens: HookToken[] = [];
-  const pushPlain = (text: string) => {
+  let lead = '';
+  const pushPlain = (text: string, last: boolean) => {
     const lines = text.split('\n');
+    if (glued) {
+      const previous = tokens.at(-1);
+      if (previous?.kind === 'word' && previous.keyword) {
+        const [tail] = lines[0].split(BREAKING_SPACE);
+        if (tail !== '') previous.tail = tail;
+        lines[0] = lines[0].slice(tail.length);
+      }
+      if (!last) {
+        const end = lines.length - 1;
+        lead = lines[end].split(BREAKING_SPACE).at(-1)!;
+        lines[end] = lines[end].slice(0, lines[end].length - lead.length);
+      }
+    }
     lines.forEach((line, index) => {
       if (index > 0) tokens.push({ kind: 'break' });
-      for (const word of line.split(/\s+/)) if (word.length > 0) tokens.push({ kind: 'word', text: word, keyword: false });
+      for (const word of line.split(glued ? BREAKING_SPACE : /\s+/)) if (word.length > 0) tokens.push({ kind: 'word', text: word, keyword: false });
     });
   };
   let rest = source;
@@ -26,15 +47,21 @@ export function hookTokens(source: string): HookToken[] {
     const open = rest.indexOf('[[');
     const close = open === -1 ? -1 : rest.indexOf(']]', open + 2);
     if (open === -1 || close === -1) {
-      pushPlain(rest);
+      pushPlain(rest, true);
       break;
     }
-    pushPlain(rest.slice(0, open));
+    pushPlain(rest.slice(0, open), false);
     const keyword = rest.slice(open + 2, close).trim();
-    if (keyword.length > 0) tokens.push({ kind: 'word', text: keyword, keyword: true });
+    if (keyword.length > 0) tokens.push({ kind: 'word', text: keyword, keyword: true, ...(lead !== '' && { lead }) });
+    lead = '';
     rest = rest.slice(close + 2);
   }
   return tokens;
+}
+
+/** The text of the tokens as it is read, for its length. */
+export function hookText(tokens: readonly HookToken[]): string {
+  return tokens.map((token) => (token.kind === 'word' ? `${token.lead ?? ''}${token.text}${token.tail ?? ''}` : '')).join(' ');
 }
 
 /** Hook font size by length (decided from props, no measurement). */

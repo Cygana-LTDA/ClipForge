@@ -38,6 +38,16 @@ export const markerHighlightEntry = defineEntry({
   },
 });
 
+/** `text.marker-highlight` v2: v1 with the line breaks and the spaces that do not break of the text. Without any, the same pixels as v1. */
+export const markerHighlightEntryV2 = defineEntry({
+  ...markerHighlightEntry,
+  version: 2,
+  props: {
+    ...markerHighlightEntry.props,
+    text: { ...markerHighlightEntry.props.text, description: 'Marque com [[ ]] o trecho que ganha a faixa. Uma quebra de linha começa outra linha, e um espaço que não quebra (U+00A0) segura duas palavras juntas.' },
+  },
+});
+
 export interface MarkerHighlightProps {
   text: string;
   startAt: number;

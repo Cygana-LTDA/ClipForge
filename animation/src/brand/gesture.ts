@@ -60,10 +60,20 @@ function radialAngle(index: number, count: number): number {
 }
 
 /**
+ * The side a part at `own` comes from: away from the middle of its group, so that petals open from where they are and
+ * not in the order they were written. A part in the middle, or alone, comes from below as `radialAngle` does.
+ */
+export function radialSide(own: { x: number; y: number }, group: readonly { x: number; y: number }[]): number {
+  const middle = (axis: 'x' | 'y') => { const all = group.map((point) => point[axis]); return (Math.min(...all) + Math.max(...all)) / 2; };
+  const [dx, dy] = group.length < 2 ? [0, 0] : [own.x - middle('x'), own.y - middle('y')];
+  return Math.hypot(dx, dy) < 1 ? 90 : Math.atan2(dy, dx) / RAD;
+}
+
+/**
  * Offset from the resting place at `t` of the way (0 = start of the trajectory, 1 = resting;
  * a spring may pass 1). `px` is the length of the trajectory.
  */
-export function trajectory(path: BrandGesture['path'], t: number, px: number, index: number, count: number, axis: 'x' | 'y' = 'x'): { dx: number; dy: number } {
+export function trajectory(path: BrandGesture['path'], t: number, px: number, index: number, count: number, axis: 'x' | 'y' = 'x', side = radialAngle(index, count)): { dx: number; dy: number } {
   const left = 1 - t;
   switch (path) {
     case 'mask':
@@ -73,7 +83,7 @@ export function trajectory(path: BrandGesture['path'], t: number, px: number, in
     case 'drop':
       return { dx: 0, dy: -px * left };
     case 'radial': {
-      const angle = radialAngle(index, count) * RAD;
+      const angle = side * RAD;
       return { dx: Math.cos(angle) * px * left, dy: Math.sin(angle) * px * left };
     }
     case 'arc': {
@@ -114,6 +124,10 @@ export interface PoseInput {
   start?: number;
   /** Trajectory in px instead of the brand's (scales the same path). */
   travelPx?: number;
+  /** The same for the way out. */
+  exitTravelPx?: number;
+  /** Degrees, y down: the side a part of a `radial` group comes from, for who knows where it is (`radialSide`). Its order in the group when absent. */
+  angle?: number;
   /** Axis of the `cell` path: `y` comes from below. */
   axis?: 'x' | 'y';
   /** The part leaves at the end of a layer of this many frames; it stays to the cut when absent. */
@@ -136,12 +150,12 @@ export function gesturePose(move: BrandMove, input: PoseInput): Pose {
     const leaving = interpolate(input.frame + 1, [from, input.exitAt], [0, 1]);
     if (leaving > 0) {
       const gone = EXIT_CURVE(leaving);
-      const { dx, dy } = trajectory(gesture.path, 1 - gone, gesture.exitTravelPx, input.index, input.count, input.axis);
+      const { dx, dy } = trajectory(gesture.path, 1 - gone, input.exitTravelPx ?? gesture.exitTravelPx, input.index, input.count, input.axis, input.angle);
       return { hidden: masked && gone >= 1, dx, dy, reveal: masked ? 1 - gone : null, opacity: gesture.exitFade ? 1 - leaving : 1 };
     }
   }
   const done = enterProgress(move, t, input.fps);
   if (masked) return done >= 1 ? RESTING : { ...RESTING, reveal: done };
-  const { dx, dy } = trajectory(gesture.path, done, px, input.index, input.count, input.axis);
+  const { dx, dy } = trajectory(gesture.path, done, px, input.index, input.count, input.axis, input.angle);
   return { ...RESTING, dx, dy };
 }

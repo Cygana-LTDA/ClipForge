@@ -1,4 +1,4 @@
-import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useColor, useDiagramFont, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
 import { useScreen } from '../../../runtime/screen.tsx';
 import { joinPointer, textMark } from '../../../runtime/text-marks.ts';
@@ -117,7 +117,7 @@ export function Flowchart({ props }: { props: FlowchartProps }) {
       color={useColor(props.color)}
       nodeColor={useColor(props.nodeColor)}
       labelColor={useColor(props.labelColor)}
-      fontFamily={useFontFamily(props.font)}
+      fontFamily={useDiagramFont(props.font)}
       monoFamily={useFontFamily('mono')}
       frame={useFrame()}
       base=""

@@ -4,21 +4,18 @@ import { useColor, useFontFamily } from '../../runtime/environment.tsx';
 import { useFrame } from '../../runtime/frame-context.tsx';
 import { textMark } from '../../runtime/text-marks.ts';
 import { Backdrop, TemplateCaptionView } from '../shared/Backdrop.tsx';
+import { REFERENCE_CAPTION_Y } from '../shared/fields.ts';
 import type { MythTruthProps } from './myth-truth.manifest.ts';
 import { Statement } from './Statement.tsx';
-import { riseIn, STORY_TEXT_INSET, stampLabel, stampState, statementSize } from './timing.ts';
+import { MYTH_ROWS, mythRowsAbove, riseIn, STORY_TEXT_INSET, stampLabel, stampState, statementSize, type MythRows } from './timing.ts';
 
 /** Verdict colors, readable on black and over a dimmed B-roll (>= 5:1 on #0A0A0A). */
 export const STAMP_COLORS = { myth: '#FF3B3B', truth: '#2EF07A' } as const;
-const CHIP_Y = 400;
-const CLAIM_Y = 720;
-const STAMP_Y = 1100;
-const EXPLANATION_Y = 1360;
 /** Tilt of the stamp, the way a rubber stamp lands. */
 const STAMP_TILT_DEG = -5;
 
 /** story.myth-truth v1. */
-export function MythTruth({ props, captionVersion = 1 }: { props: MythTruthProps; captionVersion?: number }) {
+export function MythTruth({ props, captionVersion = 1, rows = MYTH_ROWS }: { props: MythTruthProps; captionVersion?: number; rows?: MythRows }) {
   const frame = useFrame();
   const family = useFontFamily('display');
   // Chips follow label.chip v2 (JetBrains Mono, F5 decision of 14/12/2026).
@@ -34,8 +31,8 @@ export function MythTruth({ props, captionVersion = 1 }: { props: MythTruthProps
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
       <Backdrop broll={props.broll} background={props.background} />
-      <ChipView text="Mito ou verdade?" x={540} y={CHIP_Y} align="center" size={34} dotColor={stampColor} background={chipBackground} textColor={white} fontFamily={chipFamily} tracking={CHIP_FACE_V2.tracking} opacity={chip.opacity} dy={chip.dy} mark={{ prop: '/claim', maxLines: 1, role: 'secondary' }} />
-      <div style={{ position: 'absolute', left: STORY_TEXT_INSET, right: STORY_TEXT_INSET, top: CLAIM_Y, transform: 'translateY(-50%)' }}>
+      <ChipView text="Mito ou verdade?" x={540} y={rows.chip} align="center" size={34} dotColor={stampColor} background={chipBackground} textColor={white} fontFamily={chipFamily} tracking={CHIP_FACE_V2.tracking} opacity={chip.opacity} dy={chip.dy} mark={{ prop: '/claim', maxLines: 1, role: 'secondary' }} />
+      <div style={{ position: 'absolute', left: STORY_TEXT_INSET, right: STORY_TEXT_INSET, top: rows.claim, transform: 'translateY(-50%)' }}>
         <Statement source={props.claim} size={Math.round(statementSize(props.claim) * 0.75)} color={white} keywordColor={white} family={family} mark={{ prop: '/claim', maxLines: 4 }} />
       </div>
       {stamp.opacity > 0 && (
@@ -43,7 +40,7 @@ export function MythTruth({ props, captionVersion = 1 }: { props: MythTruthProps
           style={{
             position: 'absolute',
             left: 540,
-            top: STAMP_Y,
+            top: rows.stamp,
             opacity: stamp.opacity,
             transform: `translate(-50%, -50%) rotate(${STAMP_TILT_DEG}deg) scale(${stamp.scale.toFixed(5)})`,
           }}
@@ -76,7 +73,7 @@ export function MythTruth({ props, captionVersion = 1 }: { props: MythTruthProps
             position: 'absolute',
             left: STORY_TEXT_INSET,
             right: STORY_TEXT_INSET,
-            top: EXPLANATION_Y,
+            top: rows.explanation,
             textAlign: 'center',
             color: white,
             fontFamily: family,
@@ -103,4 +100,10 @@ export function MythTruthV2({ props }: { props: MythTruthProps }) {
 /** story.myth-truth v3: the caption follows text.caption v7. */
 export function MythTruthV3({ props }: { props: MythTruthProps }) {
   return <MythTruth props={props} captionVersion={7} />;
+}
+
+/** story.myth-truth v4: with a caption, the scene goes up to leave its lines free. */
+export function MythTruthV4({ props }: { props: MythTruthProps }) {
+  const { mode, y } = props.caption;
+  return <MythTruth props={props} captionVersion={7} rows={mode === 'none' ? MYTH_ROWS : mythRowsAbove(y ?? REFERENCE_CAPTION_Y)} />;
 }

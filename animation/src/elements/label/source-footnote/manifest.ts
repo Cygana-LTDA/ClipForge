@@ -36,6 +36,16 @@ export const sourceFootnoteEntry = defineEntry({
   },
 });
 
+/** `label.source-footnote` v2: v1 that starts inside the safe area of the vertical. Only the default of `top` changes. */
+export const sourceFootnoteEntryV2 = defineEntry({
+  ...sourceFootnoteEntry,
+  version: 2,
+  props: {
+    ...sourceFootnoteEntry.props,
+    top: { ...sourceFootnoteEntry.props.top, default: 1500, description: 'Duas linhas cabem até 1580, onde os aplicativos começam a cobrir a tela.' },
+  },
+});
+
 export interface SourceFootnoteProps {
   dataRef?: string;
   text?: string;

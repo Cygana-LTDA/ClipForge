@@ -38,6 +38,17 @@ export const kineticWordStackEntry = defineEntry({
   },
 });
 
+/** `text.kinetic-word-stack` v2: v1 with `x`, and an entrance that never passes the margin of the screen. */
+export const kineticWordStackEntryV2 = defineEntry({
+  ...kineticWordStackEntry,
+  version: 2,
+  props: {
+    ...kineticWordStackEntry.props,
+    x: { type: 'integer', required: false, min: 70, max: 880, label: 'Lugar horizontal (px)', description: 'center: o meio das palavras. left: a borda esquerda delas. Sem valor, o meio da tela ou o começo da coluna. Com left, o gesto da marca encurta para caber entre a margem e o x: afaste o x da margem para ele andar mais.' },
+  },
+  formats: { horizontal: { props: { ...kineticWordStackEntry.formats!.horizontal!.props, x: { min: 140, max: 1720 } } } },
+});
+
 export interface KineticWordStackProps {
   words: string[];
   cueWords?: number[];
@@ -48,4 +59,6 @@ export interface KineticWordStackProps {
   textColor: string;
   emphasisColor?: string;
   exit: boolean;
+  /** From v2 on. */
+  x?: number;
 }

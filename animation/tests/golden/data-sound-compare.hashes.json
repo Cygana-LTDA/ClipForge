@@ -1,0 +1,12 @@
+{
+  "environment": {
+    "browser": "159.0.8154.59",
+    "mode": "software",
+    "platform": "win32"
+  },
+  "frames": {
+    "30": "220a177355fb572041128aba3db1be5eb93403ccd3959a42d95261adb9ecf393",
+    "85": "24ee7d23687ad02360a91d473116ff2277cf6d0e3b9760e6b45839a733f6cfbc",
+    "175": "ff8d59c2364c339bb2e96d7866e199a6cf365259b68b33d1dac5787a31409ec7"
+  }
+}

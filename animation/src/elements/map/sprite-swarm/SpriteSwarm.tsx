@@ -5,7 +5,7 @@ import { useFrame } from '../../../runtime/frame-context.tsx';
 import { cubic, easeOut } from '../../../time/easing.ts';
 import { countryFeature } from '../geo/atlas.ts';
 import { mainland, projectedPath, projectedRings, silhouettePath, trueScaleSilhouette, type Box } from '../geo/projection.ts';
-import { boxRings, swarmLayout, type SwarmOrder } from '../geo/swarm.ts';
+import { boxLayout, boxRings, swarmLayout, type SwarmOrder } from '../geo/swarm.ts';
 import { FLAG_ASPECT, flagSymbolId } from '../flags/flags.ts';
 import { FlagSymbol, FullFrameSvg, useProjection, useSvgId } from '../MapCommon.tsx';
 import { boxOf } from '../shared-props.ts';
@@ -44,17 +44,22 @@ export interface SwarmShapeProps {
   iconScale: number;
   /** 0..1 of the fill. */
   progress: number;
+  /** Fills the area with no hole inside; the versions before it leave some where the grid does not close. */
+  whole?: boolean;
+  /** px; without it, `iconScale` of the spacing. */
+  iconSize?: number;
 }
 
 /** The swarm inside an <svg> (shared with maps.compare). */
-export function SwarmShape({ projection, box, region, count, icon, iconCode, color, showRegion, regionColor, order, seed, jitter, iconScale, progress }: SwarmShapeProps) {
+export function SwarmShape({ projection, box, region, count, icon, iconCode, color, showRegion, regionColor, order, seed, jitter, iconScale, progress, whole = false, iconSize }: SwarmShapeProps) {
   if ((icon === 'flag' || icon === 'shape') && !iconCode) {
     throw new Error(`runtime.render_failed: o ícone "${icon}" do data.sprite-swarm exige iconCode`);
   }
   const layout = useMemo(() => {
     const rings = region ? projectedRings(projection, mainland(countryFeature(region))) : boxRings(box);
-    return { ...swarmLayout({ rings, count, seed, order, jitter }), regionPath: region ? projectedPath(projection, countryFeature(region)) : '' };
-  }, [projection, region, count, seed, order, jitter, box.left, box.top, box.right, box.bottom]);
+    const placed = whole && !region ? boxLayout(box, { count, seed, order, jitter }) : swarmLayout({ rings, count, seed, order, jitter }, whole);
+    return { ...placed, regionPath: region ? projectedPath(projection, countryFeature(region)) : '' };
+  }, [projection, region, count, seed, order, jitter, whole, box.left, box.top, box.right, box.bottom]);
   // A `shape` swarm over a country uses the region's own scale (true area: 2 Brazils
   // inside Russia are drawn at Brazil's real size, iconScale ignored); without a region, the icon fits the cell.
   const trueScale = icon === 'shape' && region !== undefined;
@@ -63,7 +68,7 @@ export function SwarmShape({ projection, box, region, count, icon, iconCode, col
     return trueScale ? trueScaleSilhouette(iconCode, projection.scale()) : silhouettePath(iconCode, SHAPE_SIZE);
   }, [icon, iconCode, trueScale, projection]);
   const symbolId = useSvgId('swarm-shape');
-  const width = layout.spacing * iconScale;
+  const width = iconSize ?? layout.spacing * iconScale;
   const height = icon === 'flag' ? width / FLAG_ASPECT : width;
   return (
     <g>
@@ -95,8 +100,13 @@ export function SwarmShape({ projection, box, region, count, icon, iconCode, col
   );
 }
 
+/** data.sprite-swarm v2: no hole in the area, and an icon that may have its own size. */
+export function SpriteSwarmV2({ props }: { props: SpriteSwarmProps }) {
+  return <SpriteSwarm props={props} whole />;
+}
+
 /** data.sprite-swarm v1. */
-export function SpriteSwarm({ props }: { props: SpriteSwarmProps }) {
+export function SpriteSwarm({ props, whole }: { props: SpriteSwarmProps; whole?: boolean }) {
   const frame = useFrame();
   const box = boxOf(props);
   const projection = useProjection(props.projection, props.region ? [props.region] : [], box);
@@ -119,6 +129,8 @@ export function SpriteSwarm({ props }: { props: SpriteSwarmProps }) {
         jitter={props.jitter}
         iconScale={props.iconScale}
         progress={swarmProgress(frame, props.startFrame, props.fillFrames)}
+        whole={whole}
+        iconSize={props.iconSize}
       />
     </FullFrameSvg>
   );

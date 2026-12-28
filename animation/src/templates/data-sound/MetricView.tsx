@@ -38,7 +38,9 @@ import { useFillOn } from '../../elements/text-on.ts';
 import { useFontFamily, useSurface } from '../../runtime/environment.tsx';
 import { useScreen } from '../../runtime/screen.tsx';
 import { joinPointer, textMark } from '../../runtime/text-marks.ts';
-import { DATA_SOUND_LAYOUTS } from './layout.ts';
+import { useTitleFace } from '../../elements/text/shared/face.ts';
+import { DATA_SOUND_LAYOUTS, DATA_SOUND_LAYOUTS_V4 } from './layout.ts';
+import { titleLines } from './title.ts';
 import { WideMetric } from './WideMetric.tsx';
 import { METRIC_FIELDS, SHARED_FIELDS, type MetricProps, type SharedProps } from './props.ts';
 
@@ -63,6 +65,8 @@ export const GHOST_SIZE = 324; // 30% of 1080
 export const GRAIN = { seed: 84, opacity: 0.06, grainSize: 2 } as const;
 const YEAR_SIZE = 40;
 const TITLE_BOX = { left: 130, right: 130 } as const;
+/** From v4 on: what the conservative margins leave around x 540, less the letter spacing, which the glyph table does not count. */
+const TITLE_ROOM = { width: 680 * 0.8, maxLines: 2, most: 38, least: 30 } as const;
 
 /** Title size by length: short titles read bigger (still "caixa alta pequena"). */
 export function titleFontSize(title: string): number {
@@ -106,27 +110,31 @@ export interface MetricViewProps {
    * the fresh raster. v1 passes false so its saved revisions keep their frames.
    */
   repaintIcon?: boolean;
+  /** From v4 on: the lines of the title are balanced, and the zones of `safe` stay inside the conservative margins. */
+  settled?: boolean;
 }
 
-export function MetricView({ metric, shared, page, frame, durationInFrames, absoluteFrame, propBase, repaintIcon = false }: MetricViewProps) {
+export function MetricView({ metric, shared, page, frame, durationInFrames, absoluteFrame, propBase, repaintIcon = false, settled = false }: MetricViewProps) {
   const series = useDataSeries(metric.dataRef);
   const color = useFillOn(metric.color);
   const inks = inksOf(useSurface());
   const display = useFontFamily('display');
   const body = useFontFamily('body');
+  const face = useTitleFace();
   const { horizontal } = useScreen();
-  const zones = DATA_SOUND_LAYOUTS[shared.layout];
+  const zones = (settled ? DATA_SOUND_LAYOUTS_V4 : DATA_SOUND_LAYOUTS)[shared.layout];
   const curve = curveOf(metric.curve, series.curve);
   const state = chartFrameState(series.points, curve, frame, durationInFrames, HOLD_FRAMES, shared.yScale);
 
   const valueFormat: NumberFormat = numberFormatOf({ ...metric, lang: shared.lang });
   if (horizontal) {
-    return <WideMetric {...{ metric, shared, page, frame, absoluteFrame, propBase, repaintIcon, series, state, valueFormat, color, inks }} />;
+    return <WideMetric {...{ metric, shared, page, frame, absoluteFrame, propBase, repaintIcon, settled, series, state, valueFormat, color, inks }} />;
   }
   const points = series.points;
   const peak = points.reduce((best, p) => (Math.abs(p[1]) > Math.abs(best) ? p[1] : best), points[0][1]);
   const valueSize = valueFontSize([points[0][1], points[points.length - 1][1], peak].map((v) => formatNumber(v, valueFormat)));
   const title = (metric.title ?? series.label).toUpperCase();
+  const fitted = settled ? titleLines(face, title, TITLE_ROOM) : null;
   const chartCenterY = (zones.chartTop + zones.chartBottom) / 2;
   // Lint marks (src/runtime/text-marks.ts): every zone below the pill moves with `layout`, so it is the place pointer.
   const metricProp = (field: string) => joinPointer(propBase, field);
@@ -156,6 +164,7 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
         xAxis={{ labelY: zones.axisLabelY, format: shared.xFormat, locale: shared.lang }}
         marks={{ scale: { prop: metricProp('notation'), place: '/layout', role: 'secondary' }, axis: { prop: '/xFormat', place: '/layout', role: 'secondary' } }}
         ink={inks.chart}
+        wideDigits={settled}
       />
       <PillView text={shared.pillText} icon={shared.pillIcon} y={zones.pillY} width={zones.pillWidth} height={zones.pillHeight} background={inks.pill.fill} textColor={inks.pill.ink} fontFamily={display} mark={{ prop: '/pillText', maxLines: SHARED_FIELDS.pillText.maxLines }} />
       <div
@@ -168,7 +177,7 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
           transform: 'translateY(-50%)',
           color,
           fontFamily: display,
-          fontSize: titleFontSize(title),
+          fontSize: fitted?.size ?? titleFontSize(title),
           fontWeight: 700,
           letterSpacing: '0.12em',
           lineHeight: 1.15,
@@ -176,7 +185,7 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
           overflowWrap: 'anywhere',
         }}
       >
-        {title}
+        {fitted ? fitted.lines.map((line, i) => <div key={i}>{line} </div>) : title}
       </div>
       {page && page.count > 1 && <DotsView count={page.count} active={page.index} frame={frame} x={540} y={zones.dotsY} color={color} inactiveColor={inks.dots} />}
       <NumberText text={formatX(state.head, shared.xFormat, shared.lang)} x={540} y={zones.yearY} size={YEAR_SIZE} color={color} fontFamily={display} weight={600} mark={{ prop: '/xFormat', place: '/layout' }} />

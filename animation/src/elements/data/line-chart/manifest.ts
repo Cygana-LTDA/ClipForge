@@ -62,6 +62,13 @@ export const lineChartEntryV2 = defineEntry({
   },
 });
 
+/** `data.line-chart` v3: v2 whose grid may be off, for a second series over the first. With the grid, the same pixels as v2. */
+export const lineChartEntryV3 = defineEntry({
+  ...lineChartEntryV2,
+  version: 3,
+  props: { ...lineChartEntryV2.props, showGrid: { type: 'boolean', required: false, default: true, label: 'Linhas da grade', description: 'O topo, a base e as marcas do eixo. Desligue na série que fica por cima de outra: o que mover ou ampliar essa camada leva só a linha.' } },
+});
+
 export interface LineChartProps {
   dataRef: string;
   /** Always there in v1. */
@@ -79,4 +86,6 @@ export interface LineChartProps {
   notation: Notation;
   lang: NumberLocale;
   holdFrames: number;
+  /** From v3 on. */
+  showGrid?: boolean;
 }

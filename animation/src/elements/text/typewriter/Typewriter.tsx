@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useColor, useDiagramFont } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
 import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
 import { caretOn, revealedWords, typewriterTokens, underlineProgress, wordCount } from './typewriter.ts';
@@ -88,7 +88,7 @@ export function Typewriter({ props }: { props: TypewriterProps }) {
       color={useColor(props.color)}
       caretColor={useColor(props.caretColor)}
       underlineColor={useColor(props.underlineColor)}
-      fontFamily={useFontFamily(props.font)}
+      fontFamily={useDiagramFont(props.font)}
       mark={{ prop: '/text', place: '/y', maxLines: 4 }}
     />
   );

@@ -11,7 +11,7 @@ import { chartFrameState } from './state.ts';
 const CHART_MARKS = { scale: { prop: '/notation', place: '/plotTop', role: 'secondary' }, axis: { prop: '/xFormat', place: '/plotBottom', role: 'secondary' } } as const;
 
 /** Draws over the whole layer; every value is a function of the layer frame. */
-function Chart({ props, ink }: { props: LineChartProps; ink: ChartInk }) {
+function Chart({ props, ink, wideDigits }: { props: LineChartProps; ink: ChartInk; wideDigits?: boolean }) {
   const { frame, durationInFrames } = useFrameInfo();
   const series = useDataSeries(props.dataRef);
   const color = useFillOn(props.color);
@@ -30,7 +30,9 @@ function Chart({ props, ink }: { props: LineChartProps; ink: ChartInk }) {
       scaleLabel={props.showScale ? { y: props.plotTop - 40, format: { locale: props.lang, notation: props.notation, decimals: 'auto' } } : null}
       xAxis={props.showXAxis ? { labelY: props.plotBottom + 44, format: props.xFormat, locale: props.lang } : null}
       marks={CHART_MARKS}
+      grid={props.showGrid}
       ink={ink}
+      wideDigits={wideDigits}
     />
   );
 }
@@ -43,4 +45,9 @@ export function DataLineChart({ props }: { props: LineChartProps }) {
 /** data.line-chart v2: line, axis and head in the inks of the ground. */
 export function DataLineChartV2({ props }: { props: LineChartProps }) {
   return <Chart props={props} ink={chartInk(useSurface())} />;
+}
+
+/** data.line-chart v3: v2 that may leave the grid out, and whose last year stays inside the margin. */
+export function DataLineChartV3({ props }: { props: LineChartProps }) {
+  return <Chart props={props} ink={chartInk(useSurface())} wideDigits />;
 }

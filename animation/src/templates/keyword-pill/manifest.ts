@@ -83,6 +83,12 @@ export const keywordPillEntryV3 = defineEntry({
   props: { ...keywordPillEntryV2.props, caption: captionFieldV7(['pill', 'punch'], 'pill') },
 });
 
+/** `keyword-pill.scene` v4: the comma after the keyword stays against its pill, and a space that does not break holds two words. Without either, the pixels of v3. */
+export const keywordPillEntryV4 = defineEntry({
+  ...keywordPillEntryV3,
+  version: 4,
+});
+
 export interface KeywordPillProps extends BackdropProps {
   hook?: KeywordPillHook;
   caption: TemplateCaption;

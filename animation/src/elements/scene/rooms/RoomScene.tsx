@@ -6,7 +6,7 @@ import { fitSize } from '../../text/shared/glyphs.ts';
 import { RoomStage } from '../perspective/RoomStage.tsx';
 import { bodyAt } from '../perspective/walk.ts';
 import type { RoomProps } from './entry.ts';
-import { reachOf, shotAt, wayOf, widthAt, type Room } from './visit.ts';
+import { nameless, reachOf, shotAt, shotStarts, wayOf, widthAt, type Room } from './visit.ts';
 
 function useCue(at: number, word: number | undefined): number {
   return useCues(1, word === undefined ? undefined : [word], 0, at)[0];
@@ -20,7 +20,8 @@ export function roomScene({ visit, light, shadow, label: name, at }: Room) {
     const { ground } = useSurface();
     const accent = useColor('accent');
     const face = useTitleFace();
-    const starts = useCues(props.shots.length, props.shots.map(({ atWord }) => atWord), 0);
+    const spoken = props.shots.flatMap(({ atWord }) => (atWord === undefined ? [] : [atWord]));
+    const starts = shotStarts(props.shots, useCues(spoken.length, spoken, 0));
     const cues = {
       shots: props.shots.map(({ shot }, i) => ({ shot, at: starts[i] })),
       arrive: useCue(props.arriveAt, props.arriveAtWord),
@@ -37,7 +38,7 @@ export function roomScene({ visit, light, shadow, label: name, at }: Room) {
       <RoomStage
         camera={camera}
         places={places}
-        bodies={bodies}
+        bodies={props.showLabel === false ? bodies.map(nameless) : bodies}
         light={light}
         background={ground}
         people={person ? [{ layer: props.person, x, y, z: size.floor, height, turns: true, reach: reachOf(visit, cues, frame), light, shadow, wide: widthAt(visit, { x, y }) }] : []}

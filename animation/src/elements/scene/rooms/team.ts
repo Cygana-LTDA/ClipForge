@@ -135,3 +135,12 @@ export const teamRoom: Room = {
   label: { w: FOLDER.label.w * 0.78, size: 54 },
   at,
 };
+
+/** Version 2: only in `detail` is the folder seen from above enough for its name to be read. */
+export const teamRoomV2: Room = {
+  ...teamRoom,
+  at: (move, camera, now) => {
+    const { places, bodies } = at(move, camera, now);
+    return { places, bodies: now.shot === 'detail' ? bodies : bodies.map((body) => (body.id === 'pasta' ? plain(body) : body)) };
+  },
+};

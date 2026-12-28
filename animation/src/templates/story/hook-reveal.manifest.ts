@@ -52,10 +52,22 @@ export const hookRevealEntryV3 = defineEntry({
   props: { ...hookRevealEntryV2.props, caption: STORY_COMMON_FIELDS_V3.caption },
 });
 
+/** `story.hook-reveal` v4: v3 with the height of the text (`y`), and the comma after a keyword against it. Without either, the pixels of v3. */
+export const hookRevealEntryV4 = defineEntry({
+  ...hookRevealEntryV3,
+  version: 4,
+  props: {
+    ...hookRevealEntryV3.props,
+    y: { type: 'integer', required: false, default: 760, min: 200, max: 1500, label: 'Centro vertical (px)', description: 'Do gancho e da revelação.' },
+  },
+});
+
 export interface HookRevealProps extends StoryCommonProps {
   hook: string;
   reveal: string;
   revealAt: number;
   /** From v2 on; v1 is yellow. */
   keywordColor?: string;
+  /** From v4 on. */
+  y?: number;
 }

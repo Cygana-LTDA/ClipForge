@@ -49,7 +49,19 @@ export const spriteSwarmEntry = defineEntry({
   },
 });
 
+/** `data.sprite-swarm` v2: v1 that fills the area with no hole in the middle, and whose icon may have a size of its own (`iconSize`). */
+export const spriteSwarmEntryV2 = defineEntry({
+  ...spriteSwarmEntry,
+  version: 2,
+  props: {
+    ...spriteSwarmEntry.props,
+    iconSize: { type: 'integer', required: false, min: 3, max: 400, label: 'Tamanho do ícone (px)', description: 'O mesmo em qualquer caixa e quantidade; vale no lugar de iconScale. Maior que o espaço entre os ícones, eles se sobrepõem.' },
+  },
+});
+
 export interface SpriteSwarmProps extends MapBoxProps {
+  /** From v2 on. */
+  iconSize?: number;
   count: number;
   icon: SwarmIcon;
   iconCode?: string;

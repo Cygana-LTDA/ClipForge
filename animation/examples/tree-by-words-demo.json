@@ -1,0 +1,111 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000041",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000041",
+      "transcriptContentHash": "f9b493b6c8fa9574e530a4a9b6d3e148c7011584f6c05cd96dec830df4c92de1"
+    }
+  },
+  "scenes": [
+    {
+      "id": "7e120005-0000-4000-8000-000000000005",
+      "name": "Cada nó abre numa palavra",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 372
+      },
+      "layers": [
+        {
+          "id": "7e120005-0000-4000-8000-000000000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 372,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7e120005-0000-4000-8000-000000000002",
+          "element": {
+            "id": "diagram.tree",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 372,
+          "z": 1,
+          "props": {
+            "y": 480,
+            "nodes": [
+              {
+                "label": "empresa"
+              },
+              {
+                "label": "time só",
+                "parent": 0
+              },
+              {
+                "label": "mesa",
+                "parent": 0
+              },
+              {
+                "label": "parte",
+                "parent": 1
+              },
+              {
+                "label": "problema",
+                "parent": 2
+              }
+            ],
+            "cueWords": [
+              5,
+              10,
+              16,
+              27,
+              30
+            ],
+            "levelGap": 130,
+            "size": 44,
+            "nodeHeight": 92,
+            "maxNodeWidth": 300
+          }
+        },
+        {
+          "id": "7e120005-0000-4000-8000-000000000003",
+          "element": {
+            "id": "text.scene-title",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 372,
+          "z": 2,
+          "props": {
+            "text": "Quem resolve [[junto]]",
+            "size": 84
+          }
+        },
+        {
+          "id": "7e120005-0000-4000-8000-000000000004",
+          "element": {
+            "id": "text.caption",
+            "version": 7
+          },
+          "startFrame": 0,
+          "endFrame": 372,
+          "z": 3,
+          "props": {
+            "mode": "pill",
+            "tone": "solution"
+          }
+        }
+      ]
+    }
+  ]
+}

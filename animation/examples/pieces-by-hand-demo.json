@@ -1,0 +1,281 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "lotus",
+  "scenes": [
+    {
+      "id": "7e120004-0000-4000-8000-000000000007",
+      "name": "Blocos que chegam do lado em que estão",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "7e120004-0000-4000-8000-000000000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7e120004-0000-4000-8000-000000000002",
+          "element": {
+            "id": "basic.block",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "x": 460,
+            "y": 620,
+            "width": 160,
+            "height": 160,
+            "index": 0,
+            "count": 5,
+            "color": "lightGray"
+          }
+        },
+        {
+          "id": "7e120004-0000-4000-8000-000000000003",
+          "element": {
+            "id": "basic.block",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 2,
+          "props": {
+            "x": 280,
+            "y": 800,
+            "width": 160,
+            "height": 160,
+            "index": 1,
+            "count": 5,
+            "color": "lightGray"
+          }
+        },
+        {
+          "id": "7e120004-0000-4000-8000-000000000004",
+          "element": {
+            "id": "basic.block",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 3,
+          "props": {
+            "x": 460,
+            "y": 800,
+            "width": 160,
+            "height": 160,
+            "index": 2,
+            "count": 5,
+            "color": "accent"
+          }
+        },
+        {
+          "id": "7e120004-0000-4000-8000-000000000005",
+          "element": {
+            "id": "basic.block",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 4,
+          "props": {
+            "x": 640,
+            "y": 800,
+            "width": 160,
+            "height": 160,
+            "index": 3,
+            "count": 5,
+            "color": "lightGray"
+          }
+        },
+        {
+          "id": "7e120004-0000-4000-8000-000000000006",
+          "element": {
+            "id": "basic.block",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 5,
+          "props": {
+            "x": 460,
+            "y": 980,
+            "width": 160,
+            "height": 160,
+            "index": 4,
+            "count": 5,
+            "color": "lightGray"
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e120004-0000-4000-8000-000000000011",
+      "name": "Barra parada, feita de dois blocos",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "7e120004-0000-4000-8000-000000000008",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7e120004-0000-4000-8000-000000000009",
+          "element": {
+            "id": "basic.block",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "x": 140,
+            "y": 900,
+            "width": 400,
+            "height": 96,
+            "color": "accent",
+            "radius": 48,
+            "still": true,
+            "corners": "left"
+          }
+        },
+        {
+          "id": "7e120004-0000-4000-8000-000000000010",
+          "element": {
+            "id": "basic.block",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 2,
+          "props": {
+            "x": 540,
+            "y": 900,
+            "width": 400,
+            "height": 96,
+            "color": "facet",
+            "radius": 48,
+            "still": true,
+            "corners": "right"
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e120004-0000-4000-8000-000000000014",
+      "name": "Seta no ritmo escolhido, com o número maior",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "7e120004-0000-4000-8000-000000000012",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7e120004-0000-4000-8000-000000000013",
+          "element": {
+            "id": "diagram.curved-arrow",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "x1": 200,
+            "y1": 1200,
+            "x2": 820,
+            "y2": 700,
+            "counter": "3",
+            "counterSize": 60,
+            "easing": "linear",
+            "drawFrames": 50,
+            "strokeWidth": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e120004-0000-4000-8000-000000000017",
+      "name": "Linha do tempo que já começa no terceiro marco",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "7e120004-0000-4000-8000-000000000015",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7e120004-0000-4000-8000-000000000016",
+          "element": {
+            "id": "data.timeline-scroll",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {
+            "items": [
+              {
+                "title": "Chamado"
+              },
+              {
+                "title": "Diagnóstico"
+              },
+              {
+                "title": "Conserto"
+              },
+              {
+                "title": "Teste"
+              },
+              {
+                "title": "Entrega"
+              }
+            ],
+            "startIndex": 2,
+            "hold": 40
+          }
+        }
+      ]
+    }
+  ]
+}

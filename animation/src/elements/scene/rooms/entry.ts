@@ -126,11 +126,45 @@ export const receptionRoomEntry = roomEntry({
 /** v2: the card with the name stays inside of the safe area in every shot. */
 export const receptionRoomEntryV2 = defineEntry({ ...receptionRoomEntry, version: 2 });
 
+/** What every room gained at once: shots that also cut on a frame, and a thing that may have no name. */
+const withFrames = (entry: ReturnType<typeof roomEntry>, version: number) => {
+  const { shots } = entry.props;
+  return defineEntry({
+    ...entry,
+    version,
+    props: {
+      ...entry.props,
+      showLabel: { type: 'boolean', required: false, default: true, label: 'Escrever o nome no objeto', description: 'Desligado, o objeto fica sem nome, no começo e no fim.' },
+      shots: {
+        ...shots,
+        of: {
+          ...shots.of,
+          fields: {
+            at: { type: 'integer', required: false, min: 0, max: 5390, label: 'A partir do quadro', description: 'Contado do começo da camada, para a peça sem voz. Cada tomada, menos a primeira, diz at ou atWord.' },
+            atWord: { ...shots.of.fields.atWord, required: false, description: 'Índice na transcrição; vale no lugar do quadro.' },
+            shot: shots.of.fields.shot,
+          },
+        },
+      },
+    },
+  });
+};
+/** v2: `at` in the shots, `showLabel`, and the name written only in `detail`, the one shot where it can be read. */
+export const teamRoomEntryV2 = withFrames(teamRoomEntry, 2);
+/** `at` in the shots and `showLabel`; with the props of the version before, the same pixels. */
+export const supportRoomEntryV2 = withFrames(supportRoomEntry, 2);
+export const serverRoomEntryV4 = withFrames(serverRoomEntry, 4);
+export const labRoomEntryV2 = withFrames(labRoomEntry, 2);
+export const receptionRoomEntryV3 = withFrames(receptionRoomEntry, 3);
+
 export interface RoomProps {
   person: string;
   label: string;
   doneLabel: string;
-  shots: readonly { atWord: number; shot: RoomShot }[];
+  /** `atWord` is always there in the versions without `at`. */
+  shots: readonly { at?: number; atWord?: number; shot: RoomShot }[];
+  /** False only from the versions with `at` on. */
+  showLabel?: boolean;
   arriveAt: number;
   arriveAtWord?: number;
   showAt: number;

@@ -105,6 +105,19 @@ export const nameOf = ({ text, done, size }: RoomNow['label'], parts: number) =>
 /** From afar or upside down a name is not there to be read: a line of ink stands for it. */
 export const plain = (body: Body, ink = '#2A2A2A'): Body => ({ ...body, paint: body.paint.map((paint) => (paint.kind === 'marks' ? { ...paint, marks: paint.marks.map((mark) => (mark.kind === 'text' ? rect(mark.x, mark.y - mark.size * 0.6, mark.size * 4.6, mark.size * 0.5, ink, 6) : mark)) } : paint)) });
 
+/** The thing without its name, where the author asked for none. */
+export const nameless = (body: Body): Body => ({ ...body, paint: body.paint.map((paint) => (paint.kind === 'marks' ? { ...paint, marks: paint.marks.filter((mark) => mark.kind !== 'text' || (mark.prop !== '/label' && mark.prop !== '/doneLabel')) } : paint)) });
+
+/** Start of each shot: the first word of the ones that follow the speech, otherwise the frame. Only the first may say neither. */
+export function shotStarts(shots: readonly { at?: number; atWord?: number }[], heard: readonly number[]): number[] {
+  let next = 0;
+  return shots.map(({ at, atWord }, i) => {
+    if (atWord !== undefined) return heard[next++];
+    if (at === undefined && i > 0) throw new Error(`runtime.render_failed: a tomada ${i + 1} da sala não diz quando começa: use at (quadro) ou atWord (palavra)`);
+    return at ?? 0;
+  });
+}
+
 export const on = (bodies: readonly Body[], wall?: Furnished['wall']): Furnished[] => bodies.map((body) => ({ body, ...(wall ? { wall } : {}) }));
 
 /** A band on a wall with its elbows, as areas: a wall goes on behind the camera, and a line cannot be cut there. */

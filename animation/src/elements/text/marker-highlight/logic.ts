@@ -1,7 +1,7 @@
 /** Pure layout and timing of text.marker-highlight (no React). */
 import { cubicBezier } from '../../../time/easing.ts';
 import { interpolate } from '../../../time/interpolate.ts';
-import type { PlacedLine } from '../shared/glyphs.ts';
+import { paragraphs, type PlacedLine } from '../shared/glyphs.ts';
 
 export interface MarkedText {
   words: string[];
@@ -22,6 +22,21 @@ export function markedWords(text: string): MarkedText {
     if (raw.includes(']]')) inside = false;
   }
   return { words, marked };
+}
+
+/** markedWords() of v2: in the paragraphs the author wrote, with the spaces that do not break. */
+export function markedParagraphs(text: string): { texts: string[][]; marked: Set<number> } {
+  const marked = new Set<number>();
+  let inside = false;
+  let index = 0;
+  const texts = paragraphs(text).map((words) => words.map((raw) => {
+    if (raw.includes('[[')) inside = true;
+    if (inside) marked.add(index);
+    if (raw.includes(']]')) inside = false;
+    index++;
+    return raw.replace('[[', '').replace(']]', '');
+  }));
+  return { texts, marked };
 }
 
 export interface Band {

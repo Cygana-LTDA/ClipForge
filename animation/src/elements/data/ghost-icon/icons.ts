@@ -107,3 +107,13 @@ export type IconName = keyof typeof ICONS;
 
 /** Enum values for manifests (sorted, stable). */
 export const ICON_NAMES = (Object.keys(ICONS) as IconName[]).slice().sort();
+
+/** Icons added after the first list was published: only the versions that name them know them. */
+export const LATER_ICONS = {
+  // The baby of ICONS with a straight mouth, for a subject that is not happy.
+  'baby-neutral': [...ICONS.baby.slice(0, 4), p('M20.5 29h7'), ICONS.baby[5]],
+} satisfies Record<string, IconShape[]>;
+
+export type AnyIconName = IconName | keyof typeof LATER_ICONS;
+
+export const ICON_NAMES_V2 = [...ICON_NAMES, ...(Object.keys(LATER_ICONS) as AnyIconName[])].sort();

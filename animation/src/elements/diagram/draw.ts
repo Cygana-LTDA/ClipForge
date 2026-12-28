@@ -18,11 +18,16 @@ export type LineStyle = (typeof LINE_STYLES)[number];
 export const DIAGRAM_FONTS = ['hand', 'mono', 'display', 'body'] as const;
 export type DiagramFont = (typeof DIAGRAM_FONTS)[number];
 
-/** Draw progress 0..1 of `frame` over `drawFrames` (ease-out); `drawFrames` 0 is a static drawing. */
-export function drawProgress(frame: number, drawFrames: number): number {
+/** The pace of a line being drawn: slower at the end, the same all the way, or slower at both ends. */
+export const DRAW_EASINGS = ['ease-out', 'linear', 'ease-in-out'] as const;
+export type DrawEasing = (typeof DRAW_EASINGS)[number];
+const PACES = { 'ease-out': Easing.out(Easing.cubic), linear: Easing.linear, 'ease-in-out': Easing.inOut(Easing.cubic) };
+
+/** Draw progress 0..1 of `frame` over `drawFrames`; `drawFrames` 0 is a static drawing. */
+export function drawProgress(frame: number, drawFrames: number, easing: DrawEasing = 'ease-out'): number {
   if (frame < 0) return 0;
   if (drawFrames <= 0) return 1;
-  return interpolate(frame, [0, drawFrames], [0, 1], { easing: Easing.out(Easing.cubic) });
+  return interpolate(frame, [0, drawFrames], [0, 1], { easing: PACES[easing] });
 }
 
 /** Linear ramp 0..1 of `value` between `from` and `to` (from < to): fade-ins keyed to a draw progress or a frame. */

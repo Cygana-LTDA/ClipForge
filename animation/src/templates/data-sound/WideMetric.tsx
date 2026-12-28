@@ -19,6 +19,7 @@ import { useFontFamily } from '../../runtime/environment.tsx';
 import { ScreenProvider, useScreen } from '../../runtime/screen.tsx';
 import { joinPointer, textMark } from '../../runtime/text-marks.ts';
 import { DATA_SOUND_WIDE_LAYOUTS } from './layout.ts';
+import { titleLines } from './title.ts';
 import { GHOST_OPACITY, GHOST_SIZE, GRAIN, type MetricInks, type MetricViewProps } from './MetricView.tsx';
 import { HORIZONTAL_TITLE, SHARED_FIELDS } from './props.ts';
 
@@ -49,7 +50,7 @@ interface WideMetricProps extends Omit<MetricViewProps, 'durationInFrames'> {
   inks: MetricInks;
 }
 
-export function WideMetric({ metric, shared, page, frame, absoluteFrame, propBase, repaintIcon, series, state, valueFormat, color, inks }: WideMetricProps) {
+export function WideMetric({ metric, shared, page, frame, absoluteFrame, propBase, repaintIcon, settled, series, state, valueFormat, color, inks }: WideMetricProps) {
   const { width, height } = useScreen();
   const face = useTitleFace();
   const display = useFontFamily('display');
@@ -60,7 +61,8 @@ export function WideMetric({ metric, shared, page, frame, absoluteFrame, propBas
   const metricProp = (field: string) => joinPointer(propBase, field);
 
   const title = (metric.title ?? series.label).toUpperCase();
-  const titleSize = fitLines(face, title.split(/\s+/u), columnWidth * TITLE_TRACKING.room, HORIZONTAL_TITLE.maxLines, TITLE_SIZE.most, TITLE_SIZE.least);
+  const fitted = settled ? titleLines(face, title, { width: columnWidth * TITLE_TRACKING.room, maxLines: HORIZONTAL_TITLE.maxLines, ...TITLE_SIZE }) : null;
+  const titleSize = fitted?.size ?? fitLines(face, title.split(/\s+/u), columnWidth * TITLE_TRACKING.room, HORIZONTAL_TITLE.maxLines, TITLE_SIZE.most, TITLE_SIZE.least);
   // A word goes under the number, which then stays big; «%» is part of the number.
   const unitBelow = valueFormat.unit !== undefined && !valueFormat.unit.startsWith('%') ? valueFormat.unit : undefined;
   const numberFormat = unitBelow === undefined ? valueFormat : { ...valueFormat, unit: undefined };
@@ -92,6 +94,7 @@ export function WideMetric({ metric, shared, page, frame, absoluteFrame, propBas
         xAxis={{ labelY: zones.axisLabelY, format: shared.xFormat, locale: shared.lang }}
         marks={{ scale: { prop: metricProp('notation'), place: '/layout', role: 'secondary' }, axis: { prop: '/xFormat', place: '/layout', role: 'secondary' } }}
         ink={inks.chart}
+        wideDigits={settled}
       />
       {/* The pill centers itself on the vertical screen: it is drawn on one, moved to the left edge. */}
       <div style={{ position: 'absolute', left: zones.left + zones.pillWidth / 2 - 540, top: 0, width: 1080, height }}>
@@ -102,7 +105,7 @@ export function WideMetric({ metric, shared, page, frame, absoluteFrame, propBas
       {page && page.count > 1 && <DotsView count={page.count} active={page.index} frame={frame} x={plotCenter} y={zones.dotsY} color={color} inactiveColor={inks.dots} />}
       <div style={{ position: 'absolute', left: zones.left, top: zones.columnTop, width: columnWidth, height: zones.columnBottom - zones.columnTop, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
         <div {...textMark({ prop: metricProp('title'), place: '/layout', maxLines: HORIZONTAL_TITLE.maxLines })} style={{ color, fontFamily: display, fontSize: titleSize, fontWeight: 700, letterSpacing: TITLE_TRACKING.em, lineHeight: 1.15, overflowWrap: 'anywhere' }}>
-          {title}
+          {fitted ? fitted.lines.map((line, i) => <div key={i}>{line} </div>) : title}
         </div>
         <div {...textMark({ prop: metricProp('dataRef'), place: '/layout' })} style={{ ...steady, marginTop: 30, color: inks.value, fontSize: wideValueSize(series.points, numberFormat, columnWidth), fontWeight: 800 }}>
           {formatNumber(state.value, numberFormat)}
