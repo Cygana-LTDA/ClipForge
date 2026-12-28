@@ -250,7 +250,11 @@ public sealed partial class SequenceReviewRenderer
         // Opened at the start of each cut, one take of 20 minutes would be decoded whole for the 30 seconds of its last piece.
         var (arguments, graph) = plan.Compile(source, window, PieceFile, video: !sound, audio: sound, measure: false, image: false, wave: false,
             sound ? ["-map", "[audio]", "-c:a", "pcm_f32le", "-f", "mov", PieceFile] : null, nearWindow: !sound, grades: grades);
-        if (sound) await plan.WriteMusicAsync(window, folder, ct);
+        if (sound)
+        {
+            await plan.WriteMusicAsync(window, folder, ct);
+            plan.BringCleanVoices(arguments, folder);
+        }
         else
         {
             var end = arguments.ToList().IndexOf("-c:a");

@@ -99,6 +99,43 @@ public sealed partial class SequenceVoiceRenderTests
         Assert.Equal(1, cleaner.Runs);
     }
 
+    /// <summary>There the sound goes out in parts, each one in a folder of its own, and the cleaned voice is in the one of the job. The AAC is the one of a single run, byte for byte.</summary>
+    [Theory]
+    [InlineData(null)]              // drawn in stretches (docs/index.html#exportacao-por-trechos)
+    [InlineData("horizontal")]      // in pieces (docs/index.html#exportacao-em-pedacos)
+    [Trait("Category", "Render")]
+    public async Task ACleanedVoiceIsTheSameWhenTheSoundOfTheMovieGoesOutInParts(string? format)
+    {
+        var cleaner = new Unchanged(runner);
+        var source = await SourceAsync(48_000, 2);
+        var plan = Plan((.7m, 1.1m, 0, new VoiceFinish(Clean: 50)), (1.3m, 1.7m, 12, new VoiceFinish(Clean: 50, Compress: 60)));
+        if (format is not null) plan = plan with { Document = SequenceAssembler.Project(SequenceProjection.Build(Guid.NewGuid(), "Voz", plan.Document.Source, [], format), "Voz", plan.Document.Assembly! with { Format = format }) };
+        var spec = new SequenceReviewSpec("export", 0, 24, [], null, null, null);
+        var program = Path.Combine(folder, "limpador.exe");
+        await File.WriteAllTextAsync(program, "limpador de teste");
+        VoiceCleaner Cleaner() => new(cleaner, program, Hash(program));
+        var whole = await SoundOfAsync(new(cleaner, cleaner: Cleaner()) { DrawnMiB = double.MaxValue }, "inteiro");
+        var parts = await SoundOfAsync(format is null ? new(cleaner, cleaner: Cleaner()) { DrawnMiB = 1, SoundCuts = 1 } : new(cleaner, cleaner: Cleaner()) { PieceFrames = 12, SoundCuts = 1 }, "partes");
+        Assert.Equal(whole, parts);
+        // Another job, in another folder, finds the pieces of the one that stopped.
+        if (format is null) return;
+        var drawn = Written();
+        Assert.Equal(whole, await SoundOfAsync(new(cleaner, cleaner: Cleaner()) { PieceFrames = 12, SoundCuts = 1 }, "de novo"));
+        Assert.Equal(drawn, Written());
+
+        DateTime[] Written() => [.. Directory.GetFiles(Path.Combine(folder, "pedacos")).Where(path => path.EndsWith(".mov")).Order().Select(File.GetLastWriteTimeUtc)];
+
+        async Task<string> SoundOfAsync(SequenceReviewRenderer with, string name)
+        {
+            var work = Directory.CreateDirectory(Path.Combine(folder, name)).FullName;
+            var ready = await with.CleanVoicesAsync(plan, 0, 24, null, null, source, Cache, work, _ => Task.CompletedTask, default);
+            ready = await with.MeasureVoicesAsync(ready, 0, 24, null, null, source, work, default);
+            var (movie, _) = with.InPieces(plan.Document, spec) ? await with.ExportPiecesAsync(ready, spec, source, work, new(Path.Combine(folder, "pedacos")), _ => Task.CompletedTask, default)
+                : await with.RenderAsync(ready, null, spec, source, work, _ => Task.CompletedTask, default);
+            return (await runner.RunAsync("ffmpeg", ["-v", "error", "-i", Path.Combine(work, movie), "-map", "0:a", "-c", "copy", "-f", "md5", "-"], default)).StandardOutput;
+        }
+    }
+
     [Fact]
     public async Task WithoutTheProgramOnlyTheSoundThatAsksForItIsRefused()
     {
@@ -178,6 +215,9 @@ public sealed partial class SequenceVoiceRenderTests
         public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput,
             Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
             RunAsync(executable, arguments, ct, workingDirectory, timeout);
+
+        public Task<ProcessResult> RunPipedAsync(string executable, IEnumerable<string> arguments, Func<Stream, CancellationToken, Task>? write, Func<Stream, CancellationToken, Task>? read,
+            CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) => real.RunPipedAsync(executable, arguments, write, read, ct, workingDirectory, timeout);
     }
 
     private sealed class CleanerFactAttribute : FactAttribute
