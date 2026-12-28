@@ -1,0 +1,42 @@
+[
+ [
+  "/api/production-projects",
+  "{\"brief\": {\"title\": \"O Sol de agora\", \"language\": \"pt-BR\", \"audience\": \"Curiosos\", \"format\": \"16:9\", \"targetDurationSeconds\": 20}}"
+ ],
+ [
+  "/api/production-projects/aaaaaaaa-0000-4000-8000-000000000001/revisions/brief-1/review",
+  "{\"decision\": \"approved\", \"confirmed\": true, \"reason\": \"aprovação delegada (--scratch-approve)\"}"
+ ],
+ [
+  "/api/production-projects/aaaaaaaa-0000-4000-8000-000000000001/research/imports",
+  "{\"package\": {\"contract\": \"clipforge.research-import\", \"version\": 1, \"productionProjectId\": \"aaaaaaaa-0000-4000-8000-000000000001\", \"briefRevisionId\": \"brief-1\", \"expectedResearchRevisionId\": null, \"document\": {\"sources\": [{\"id\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"Sun facts\", \"url\": \"https://example.org/sun\", \"accessedAt\": \"2026-12-15\"}], \"claims\": [{\"id\": \"00000000-0000-4000-8000-000000000002\", \"text\": \"A luz leva 8 min.\", \"classification\": \"verified\", \"evidence\": [{\"sourceId\": \"00000000-0000-4000-8000-000000000001\", \"excerpt\": \"about 8 minutes\"}]}], \"gaps\": []}}}"
+ ],
+ [
+  "/api/production-projects/aaaaaaaa-0000-4000-8000-000000000001/research/revisions/research-1/review",
+  "{\"decision\": \"approved\", \"confirmed\": true}"
+ ],
+ [
+  "/api/production-projects/aaaaaaaa-0000-4000-8000-000000000001/script/imports/apply",
+  "{\"contract\": \"clipforge.script-import\", \"version\": 2, \"productionProjectId\": \"aaaaaaaa-0000-4000-8000-000000000001\", \"briefRevisionId\": \"brief-1\", \"researchRevisionId\": \"research-1\", \"expectedRevisionId\": null, \"document\": {\"title\": \"O Sol de agora\", \"language\": \"pt-BR\", \"structure\": \"free\", \"sections\": [{\"id\": \"00000000-0000-4000-8000-000000000005\", \"title\": \"Gancho\", \"kind\": \"section\", \"paragraphs\": [{\"id\": \"00000000-0000-4000-8000-000000000003\", \"text\": \"Você nunca viu o Sol de agora.\", \"kind\": \"factual\", \"claimIds\": [\"00000000-0000-4000-8000-000000000002\"], \"pauseAfterMilliseconds\": 0}, {\"id\": \"00000000-0000-4000-8000-000000000004\", \"text\": \"Nunca mesmo!\", \"kind\": \"factual\", \"claimIds\": [\"00000000-0000-4000-8000-000000000002\"], \"pauseAfterMilliseconds\": 0}]}, {\"id\": \"00000000-0000-4000-8000-000000000009\", \"title\": \"Conta\", \"kind\": \"section\", \"paragraphs\": [{\"id\": \"00000000-0000-4000-8000-000000000006\", \"text\": \"A luz sai de lá…\", \"kind\": \"factual\", \"claimIds\": [\"00000000-0000-4000-8000-000000000002\"], \"pauseAfterMilliseconds\": 0}, {\"id\": \"00000000-0000-4000-8000-000000000007\", \"text\": \"e chega em 8 minutos.\", \"kind\": \"factual\", \"claimIds\": [\"00000000-0000-4000-8000-000000000002\"], \"pauseAfterMilliseconds\": 0}, {\"id\": \"00000000-0000-4000-8000-000000000008\", \"text\": \"Sim; oito.\", \"kind\": \"factual\", \"claimIds\": [\"00000000-0000-4000-8000-000000000002\"], \"pauseAfterMilliseconds\": 0}]}, {\"id\": \"00000000-0000-4000-8000-000000000011\", \"title\": \"Fecho\", \"kind\": \"section\", \"paragraphs\": [{\"id\": \"00000000-0000-4000-8000-000000000010\", \"text\": \"Parece ao vivo, mas não é.\", \"kind\": \"editorial\", \"claimIds\": [], \"pauseAfterMilliseconds\": 0}]}], \"glossary\": [{\"term\": \"Sol\", \"pronunciation\": \"sou\"}]}}"
+ ],
+ [
+  "/api/production-projects/aaaaaaaa-0000-4000-8000-000000000001/script/revisions/script-1/review",
+  "{\"decision\": \"approved\", \"confirmed\": true}"
+ ],
+ [
+  "/api/production-projects/aaaaaaaa-0000-4000-8000-000000000001/narration/profiles",
+  "{\"expectedScriptRevisionId\": \"script-1\", \"language\": \"pt-br\", \"speed\": 1, \"modelId\": \"voxcpm2-design\", \"voice\": \"voxcpm2:designed-ptbr\", \"style\": \"calma\"}"
+ ],
+ [
+  "/api/production-projects/aaaaaaaa-0000-4000-8000-000000000001/narration/jobs",
+  "{\"scriptRevisionId\": \"script-1\", \"profileId\": \"profile-1\", \"expectedRevisionId\": null}"
+ ],
+ [
+  "/api/animation/projects",
+  "{\"name\": \"O Sol de agora\"}"
+ ],
+ [
+  "/api/animation/projects/animation-1/package",
+  "{\"language\": \"pt-BR\", \"narrationRevisionId\": \"narration-1\", \"transcriptRevisionId\": \"transcript-1\", \"brand\": \"pixel\"}"
+ ]
+]

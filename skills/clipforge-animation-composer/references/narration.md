@@ -84,6 +84,9 @@ transcrição e grava em `--out`:
 
 - `narration.wav`, `transcript.json` (índice, texto, `startSeconds`,
   `endSeconds`), `ids.json`;
+- `speech-check.json`: por parágrafo do roteiro, o que o Whisper ouviu e quantas
+  palavras bateram. O comando lista os que ficaram abaixo de 80%: ouça esses antes de
+  montar. É aviso, não reprovação, e número por extenso ou em algarismos conta igual;
 - `audio-narration.json`: o bloco `audio.narration` do documento (os dois IDs
   e o `transcriptContentHash`), tirado do `basis.narration` do pacote de
   intercâmbio (`POST /projects/{id}/package`), sem ler nada do disco da API;
@@ -136,7 +139,7 @@ respeite o lock de trabalho pesado da máquina.
 ```
 
 O comando casa o texto de cada cena com as palavras ouvidas (comparação de
-sequência, sem acento e sem pontuação) e **propõe** `wordStart` e `wordEnd`:
+sequência, sem acento e sem pontuação, com «dois mil e vinte» igual a «2020») e **propõe** `wordStart` e `wordEnd`:
 
 ```
 Escalada — mito do ao vivo: wordStart 16 wordEnd 34 (3.16-8.48 s, quadros 94-255) casadas 17/19
@@ -150,6 +153,11 @@ Escalada — mito do ao vivo: wordStart 16 wordEnd 34 (3.16-8.48 s, quadros 94-2
   entre cenas fica com a cena anterior (o fim da cena é o fim da palavra
   `wordEnd`; o início da próxima é esse mesmo quadro, e não pode passar do início
   da primeira palavra dela: `scene.timing.starts_after_first_word`).
+- **Pausa de verdade.** O Whisper estica a última palavra até perto da seguinte. Com o
+  `narration.wav` ao lado da transcrição (ou `--audio`), o `align` mede no áudio quando a
+  voz para, o tamanho da pausa e até quantos `tailFrames` cabem. Ponha
+  `"tailFrames": n` no `timing` da cena para a imagem ficar na tela durante a pausa;
+  sem ele, a cena seguinte entra logo, como antes.
 - **Última cena**: o áudio tem silêncio depois da última palavra. Use
   `durationFrames` na última cena (o `align` imprime o valor: fim do áudio + 12
   quadros menos o quadro de fim da cena anterior) para não cortar o áudio
