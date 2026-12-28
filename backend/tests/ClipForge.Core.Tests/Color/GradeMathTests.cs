@@ -243,9 +243,10 @@ public sealed class GradeMathTests
             var (now, then) = (GradeSpaces.ToOklab(GradeSpaces.Decode(made)), GradeSpaces.ToOklab(GradeSpaces.Decode(before(colour))));
             // The hue is the one asked for.
             Assert.Equal(0, now.A * then.B - now.B * then.A, 1e-7);
-            // A colour with room in its new hue keeps its light and its chroma. More saturation goes to the exact edge, and before it went to the one of the table.
+            // A colour with room in its new hue, in chroma and in the light of its strongest channel, keeps both. More saturation goes to the exact edge, and before it went to the one of the table.
             var room = .8 * GradeGamut.Edge(then.L, Math.Atan2(then.B, then.A));
-            if (Math.Sqrt(then.A * then.A + then.B * then.B) < room) Assert.True(Levels(made, before(colour)) < (saturation > 1 ? 3 : .001), $"{colour} {made} {before(colour)}");
+            var light = GradeSpaces.Decode(before(colour));
+            if (Math.Sqrt(then.A * then.A + then.B * then.B) < room && Math.Max(light.R, Math.Max(light.G, light.B)) < .8) Assert.True(Levels(made, before(colour)) < (saturation > 1 ? 3 : .001), $"{colour} {made} {before(colour)}");
             if (Levels(made, before(colour)) < .01) same++;
         });
         // The pale and the ordinary ones do not change.
@@ -256,15 +257,55 @@ public sealed class GradeMathTests
     [Fact]
     public void TheFitKeepsTheOrderOfTheColoursAndStartsFromNoTurn()
     {
-        var fitted = Enumerable.Range(1, 290).Select(i => GradeGamut.Fit(i / 1000d, .29, .15)).ToArray();
+        var fitted = Enumerable.Range(1, 290).Select(i => GradeGamut.Fit(i / 1000d, .29, .15, .8)).ToArray();
         Assert.All(fitted.Zip(fitted.Skip(1)), pair => Assert.True(pair.Second > pair.First));
         Assert.Equal((.1, .15), (fitted[99], fitted[^1]), new Near());
-        Assert.Equal(.2, GradeGamut.Fit(.2, .2, .25));
+        Assert.Equal(.2, GradeGamut.Fit(.2, .2, .25, .8));
         // The edge of the most vivid red (OKLab 0.62796, 0.25768, 29.234°), which the table of Limit rounds.
         Assert.Equal(.25768, GradeGamut.Edge(.62796, 29.234 * Math.PI / 180), 2e-4);
 
         foreach (var colour in new Rgb[] { new(0, 0, 1), new(0, 1, 0), new(1, 0, 0), new(1, 1, 0) })
             Assert.True(Levels(colour, Grading.Compile(Adjust(curves: """{"hueHue":[{"x":0,"y":0.001}]}""") with { MathVersion = 2 })(colour)) < 1.5, $"{colour}");
+    }
+
+    /// <summary>Two colours one level apart stay as close as the first formulas left them: a gradient of a sky or of a logo gets no border, neither in the exact colour nor in the
+    /// table that draws the video. On the faces of the cube, where the most vivid colours are and the worst jumps were.</summary>
+    [Fact]
+    public void NeighboursStayNeighboursAfterTheTurn()
+    {
+        var turns = new double[] { 5, -5, 15, -15, 30, -30, 60, -60 };
+        var jumps = turns.AsParallel().AsOrdered().Select(turn => (Of(turn, 1), Of(turn, 2))).ToArray();
+        Assert.All(turns.Zip(jumps), pair =>
+        {
+            var (turn, (before, now)) = pair;
+            Assert.True(now.Exact <= before.Exact + .05 && now.Table <= before.Table + .05, $"{turn}°: {before} {now}");
+        });
+
+        static (double Exact, double Table) Of(double turn, int mathVersion)
+        {
+            var exact = Grading.Compile(Adjust(curves: FormattableString.Invariant($$"""{"hueHue":[{"x":0,"y":{{turn}}}]}""")) with { MathVersion = mathVersion });
+            // A colour on a face is made only from points of the same face.
+            var table = GradeTable.Bake(colour => colour.R is 0 or 1 || colour.G is 0 or 1 || colour.B is 0 or 1 ? exact(colour) : default, threads: 1);
+            return (Jump(exact), Jump(table.Sample));
+        }
+
+        static double Jump(GradePixel pixel)
+        {
+            var most = 0d;
+            foreach (var side in new[] { 0d, 1 })
+                for (var line = 0; line <= 255; line += 15)
+                    foreach (var way in new Func<double, double, Rgb>[] { (u, v) => new(side, u, v), (u, v) => new(side, v, u), (u, v) => new(u, side, v), (u, v) => new(v, side, u), (u, v) => new(u, v, side), (u, v) => new(v, u, side) })
+                    {
+                        var last = pixel(way(line / 255d, 0)).Clip();
+                        for (var step = 1; step <= 255; step++)
+                        {
+                            var here = pixel(way(line / 255d, step / 255d)).Clip();
+                            most = Math.Max(most, Levels(last, here));
+                            last = here;
+                        }
+                    }
+            return most;
+        }
     }
 
     /// <summary>A light that moves to keep the colour vivid never makes a brighter colour the darker of two, which would draw a dark spot in a highlight.</summary>
@@ -282,7 +323,10 @@ public sealed class GradeMathTests
         });
         // And the yellow of a logo turned to orange is an orange, not a white.
         var orange = Grading.Compile(Adjust(curves: """{"hueHue":[{"x":0,"y":-30}]}""") with { MathVersion = 2 })(new(1, 1, 0));
-        Assert.InRange(orange.B, 0, .7);
+        Assert.True(Levels(orange, new(1, .7176, 0)) < 1, $"{orange}");
+        // The pure blue turned to cyan keeps light enough to be seen, and stays darker than a sky.
+        var (blue, sky) = (turned(new(0, 0, 1)), turned(new(.1, .4, 1)));
+        if (turn < 0) Assert.True(blue.B > .55 && blue.G < sky.G, $"{blue} {sky}");
     }
 
     private sealed class Near : IEqualityComparer<(double, double)>

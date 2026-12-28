@@ -6,7 +6,7 @@ public static class GradeGamut
 {
     private const int Hues = 360, Lights = 128;
     private static readonly double[] limits = Measure();
-    private static readonly double[] peaks = Highest();
+    private static readonly double[] dark = DarkSide();
 
     /// <summary>The chroma of the most vivid colour, 0 at black and at white.</summary>
     /// <param name="hue">In radians, as <c>atan2</c> gives it.</param>
@@ -50,67 +50,97 @@ public static class GradeGamut
         Rgb At(double chroma) => GradeSpaces.FromOklab(new(light, chroma * cos, chroma * sin));
     }
 
-    /// <summary>The part of the chroma of the new hue that a turned colour may use as it is. Measured with turns up to 60°: less than this changes colours that fitted,
-    /// and more than this leaves the vivid ones, which have to share what is left, too close to each other.</summary>
-    private const double Untouched = .8;
+    /// <summary>The part of what the new hue holds that a turned colour may use as it is: the chroma, and the light of its strongest channel. Measured with turns up to 60°.
+    /// Less than this changes colours that fitted. More chroma than this lifts a dark channel so fast that a border shows between two neighbours.</summary>
+    private const double UntouchedChroma = .95, UntouchedLight = .8;
 
-    /// <summary>Past this turn, in radians, nothing of the pocket of the blue is left.</summary>
+    /// <summary>A colour that loses chroma has a weaker strongest channel, and the blue of a logo turned to cyan would come out nearly black. It gets this part of that light back, in
+    /// proportion to the chroma it lost. Measured: with all of it the pure blue passes the light of a sky that was brighter.</summary>
+    private const double Return = .5;
+
+    /// <summary>Past this turn, in radians, a colour outside the limit of its own hue comes all the way in.</summary>
     private const double Pocket = 10 * Math.PI / 180;
 
-    /// <summary>A colour that would lose chroma walks part of the way to the light where its new hue is most vivid: without it a bright yellow turned to orange becomes nearly
-    /// white. The walk is <c>Walk</c> of the way for a loss without end and half of that for a loss of <c>HalfWay</c>, so that a pale colour, which has little to lose, keeps
-    /// its light. Measured with turns up to 60°: with these two a brighter colour never becomes a darker one, and with a longer walk it does.</summary>
-    private const double Walk = .8, HalfWay = .2;
+    /// <summary>How much the limit may change from a hue to the next, in chroma for each light, by degree. Next to the pure blue the real one changes by a third in less than a
+    /// degree, and two neighbours of a sky or of a logo would come out with a border between them.</summary>
+    private const double Slope = .02;
 
-    /// <summary>A turned colour that fits its new hue: the light and the chroma it gets, and the most chroma there is for them. A colour that has room keeps both.</summary>
+    /// <summary>A turned colour that fits its new hue: the light and the chroma it gets. A colour that has room keeps both.</summary>
+    /// <remarks>What does not fit leaves the picture by one of two sides, and each has its own way back. By the dark side a channel goes below zero: there the limit is a chroma
+    /// <em>for each light</em>, the same for every light of a hue, and the colour loses chroma. By the bright side a channel passes 1: the colour loses light and chroma
+    /// together, so that its channels keep their proportion. Taking chroma away there too would lift the dark channel out of black, where one step of light is many levels:
+    /// measured, that draws borders of up to 45 levels between two colours one level apart.</remarks>
     /// <param name="less">Saturation taken away at the same time, 1 when none is.</param>
-    /// <param name="shown">The colour arrives inside the picture. One that does not keeps its excess, for a later layer to bring back.</param>
-    internal static (double Light, double Chroma, double Limit) Turn(double light, double hue, double angle, double chroma, double less, bool shown)
+    internal static (double Light, double Chroma) Turn(double light, double hue, double angle, double chroma, double less)
     {
-        var (from, to) = (Edge(light, hue), Edge(light, hue + angle));
-        // The edge is where the picture ends for the first time. Next to the pure blue it begins again, up to 18% farther, and the blue of a logo is there. The new
-        // hue gives that pocket back little by little, so that a turn close to zero is close to no turn.
-        var pocket = 0d;
-        if (shown && chroma > from) (from, pocket) = (chroma, (chroma - from) * Math.Max(0, 1 - Math.Abs(angle) / Pocket));
-        double Room(double edge) => pocket == 0 ? edge : Math.Max(edge, Math.Min(chroma, edge + pocket));
-        to = Room(to);
-        chroma *= less;
-        from *= less;
-        var fitted = Fit(chroma, from, to);
-        if (fitted == chroma) return (light, chroma, to);
-        var lost = chroma - fitted;
-        light += Walk * lost / (lost + HalfWay) * (Peak(hue + angle) - light);
-        to = Room(Edge(light, hue + angle));
-        return (light, Fit(chroma, from, to), to);
-    }
-
-    /// <summary>The lightness where a hue has the most vivid of its colours.</summary>
-    private static double Peak(double hue)
-    {
-        var across = (hue / Math.Tau + 1) * Hues % Hues;
-        var column = (int)across;
-        return peaks[column] + (peaks[column + 1] - peaks[column]) * (across - column);
-    }
-
-    private static double[] Highest()
-    {
-        var found = new double[Hues + 1];
-        for (var column = 0; column <= Hues; column++)
+        if (light <= 0 || chroma <= 0 || angle == 0) return (light, chroma * less);
+        var was = chroma / light;
+        // The blues are past a limit that changes slowly. A turn close to zero is close to no turn, so the new hue takes that part back little by little.
+        var past = Math.Max(0, was - DarkSide(hue));
+        var (from, to) = (DarkSide(hue) + past, DarkSide(hue + angle) + Math.Max(0, 1 - Math.Abs(angle) / Pocket) * past);
+        var now = Fit(was * less, from * less, to, UntouchedChroma);
+        var (strongest, turned) = (Strongest(was, hue), Strongest(now, hue + angle));
+        // The whole scale of the old hue, up to its brightest, goes into the scale of the new one.
+        if (turned > strongest)
         {
-            var hue = column * Math.Tau / Hues;
-            // Two straight sides meet there: the coarse best, and then a finer search between its neighbours.
-            var best = Enumerable.Range(1, Lights - 1).MaxBy(row => limits[row * (Hues + 1) + column]) / (double)Lights;
-            found[column] = Enumerable.Range(-16, 33).Select(step => best + step / (16d * Lights)).MaxBy(light => Edge(light, hue));
+            var most = turned * light * light * light;
+            light *= Math.Cbrt(Fit(most, turned / strongest, 1, UntouchedLight) / most);
         }
-        return found;
+        else if (now < was * less) light *= Math.Pow(strongest / turned, Return * (1 - now / (was * less)) / 3);
+        return (light, now * light);
+    }
+
+    /// <summary>The light of the strongest channel of a colour of lightness 1. The others follow the cube of the lightness.</summary>
+    private static double Strongest(double chroma, double hue)
+    {
+        var (sin, cos) = Math.SinCos(hue);
+        var light = GradeSpaces.FromOklab(new(1, chroma * cos, chroma * sin));
+        return Math.Max(light.R, Math.Max(light.G, light.B));
+    }
+
+    private const int Steps = 10;
+
+    private static double DarkSide(double hue)
+    {
+        var across = (hue / Math.Tau + 1) * Hues * Steps % (Hues * Steps);
+        var column = (int)across;
+        return dark[column] + (dark[column + 1] - dark[column]) * (across - column);
+    }
+
+    /// <summary>The chroma for each light where the first channel reaches zero, by hue, or less where that changes faster than <see cref="Slope"/>.</summary>
+    private static double[] DarkSide()
+    {
+        const int count = Hues * Steps;
+        var edge = new double[count];
+        for (var column = 0; column < count; column++)
+        {
+            var (sin, cos) = Math.SinCos(column * Math.Tau / count);
+            var (inside, outside) = (0d, 1d);
+            for (var step = 1; step <= 200 && outside == 1; step++)
+                if (Below(step / 200d)) outside = step / 200d; else inside = step / 200d;
+            for (var i = 0; i < 30; i++)
+            {
+                var middle = (inside + outside) / 2;
+                if (Below(middle)) outside = middle; else inside = middle;
+            }
+            edge[column] = inside;
+
+            bool Below(double chroma)
+            {
+                var light = GradeSpaces.FromOklab(new(1, chroma * cos, chroma * sin));
+                return Math.Min(light.R, Math.Min(light.G, light.B)) < 0;
+            }
+        }
+        return [.. Enumerable.Range(0, count + 1).Select(column =>
+            Enumerable.Range(-30 * Steps, 60 * Steps + 1).Min(away => edge[(column + away + count) % count] + Math.Abs(away) * Slope / Steps))];
     }
 
     /// <summary>The chroma of a colour whose hue was turned, from a hue that has up to <paramref name="from"/> to one that has up to <paramref name="to"/>. The most vivid
     /// colour of the first becomes the most vivid of the second, and the ones before it get closer without ever meeting. Where the new hue has as much
     /// room as the old one, nothing changes.</summary>
-    internal static double Fit(double chroma, double from, double to)
+    internal static double Fit(double chroma, double from, double to, double untouched)
     {
-        var knee = Untouched * to;
+        var knee = untouched * to;
         if (from <= to || chroma <= knee) return chroma;
         var (past, room, reach) = (chroma - knee, to - knee, from - knee);
         return room <= 0 ? 0 : knee + past / (1 + past * (1 / room - 1 / reach));

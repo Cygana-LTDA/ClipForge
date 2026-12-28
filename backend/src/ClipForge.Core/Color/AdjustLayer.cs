@@ -215,9 +215,9 @@ internal sealed class AdjustLayer : GradeLayerType
             if (fits)
             {
                 // Less saturation counts before the fit, so that a colour that already fits because of it is not taken down twice.
-                var most = Math.Max(light, lab.L);
-                var (lit, fitted, limit) = GradeGamut.Turn(most, Math.Atan2(lab.B, lab.A), angle, chroma, Math.Min(factor, 1), colour == colour.Clip());
-                if (chroma > 0) factor = fitted / chroma * GradeGamut.Push(Math.Max(factor, 1), fitted, limit);
+                var (most, hue) = (Math.Max(light, lab.L), Math.Atan2(lab.B, lab.A));
+                var (lit, fitted) = GradeGamut.Turn(most, hue, angle, chroma, Math.Min(factor, 1));
+                if (chroma > 0) factor = fitted / chroma * (factor > 1 ? GradeGamut.Push(factor, fitted, GradeGamut.Edge(lit, hue + angle)) : 1);
                 if (lit != most) light *= lit / most;
             }
             else if (factor > 1) factor = GradeGamut.Push(factor, chroma, GradeGamut.Limit(Math.Max(light, lab.L), Math.Atan2(lab.B, lab.A) + angle));
