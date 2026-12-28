@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Cor de um trecho só (28/12/2026).** `takes[].grade` corrige a tomada que saiu diferente das outras, sem mexer no resto
+  ([edit-json-extras.md](references/edit-json-extras.md#cor-de-um-trecho-só-takesgrade)). Pedido sem o campo monta o mesmo vídeo.
+
 - **Legenda num arquivo próprio (28/12/2026).** O que estava em `edit-json.md` sobre posição, estilo e conferência da legenda foi para
   [legenda.md](references/legenda.md), sem mudar nenhuma regra. O guia do pedido volta a ter espaço.
 

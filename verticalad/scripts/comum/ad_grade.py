@@ -114,31 +114,55 @@ def is_color_document(g) -> bool:
     return isinstance(g, dict) and any(k in g for k in COLOR_DOCUMENT_KEYS)
 
 
-def validate_color_document(g: dict) -> None:
+def validate_color_document(g: dict, where: str = "edit.json grade") -> None:
     mixed = [k for k in COLOR_DOCUMENT_INSTEAD if k in g]
     if mixed:
-        raise ValueError("edit.json grade mistura os campos do anúncio com um clipforge.grade; deixe um dos dois. No clipforge.grade: "
+        raise ValueError(f"{where} mistura os campos do anúncio com um clipforge.grade; deixe um dos dois. No clipforge.grade: "
                          + "; ".join(f"{k} → {COLOR_DOCUMENT_INSTEAD[k]}" for k in mixed))
-    refuse_unknown(g, (*COLOR_DOCUMENT_KEYS, *COLOR_DOCUMENT_EFFECTS, "vignette"), "edit.json grade",
+    refuse_unknown(g, (*COLOR_DOCUMENT_KEYS, *COLOR_DOCUMENT_EFFECTS, "vignette"), where,
                    f"; a clipforge.grade has {', '.join(COLOR_DOCUMENT_KEYS)}, and the ad adds vignette")
     for key in COLOR_DOCUMENT_EFFECTS:
         if g.get(key) is not None and not isinstance(g[key], dict):
-            raise ValueError(f"edit.json grade.{key} must be an object, got {g[key]!r}")
+            raise ValueError(f"{where}.{key} must be an object, got {g[key]!r}")
     on = [name for key, name in COLOR_DOCUMENT_EFFECTS.items() if g.get(key) is not None and g[key].get("enabled", True) is not False]
     if on:
-        raise ValueError(f"edit.json grade: o anúncio vertical ainda não desenha {' nem '.join(on)}. Tire do grade ou desligue com \"enabled\": false.")
+        raise ValueError(f"{where}: o anúncio vertical ainda não desenha {' nem '.join(on)}. Tire do grade ou desligue com \"enabled\": false.")
     for key in ("version", "mathVersion"):
         if not isinstance(g.get(key), int) or isinstance(g[key], bool):
-            raise ValueError(f"edit.json grade.{key} must be a whole number, got {g.get(key)!r}")
+            raise ValueError(f"{where}.{key} must be a whole number, got {g.get(key)!r}")
     if not isinstance(g.get("layers"), list) or not all(isinstance(layer, dict) for layer in g["layers"]):
-        raise ValueError("edit.json grade.layers must be a list of layers")
+        raise ValueError(f"{where}.layers must be a list of layers")
     # A mask needs a picture of its own, and the ad draws tables of colours only. A layer that is off draws nothing and passes.
     masked = next((layer for layer in g["layers"] if layer.get("mask") is not None and layer.get("enabled", True) is not False), None)
     if masked is not None:
-        raise ValueError(f"edit.json grade: o anúncio vertical ainda não desenha máscara (mask), e a camada {masked.get('name') or masked.get('id')} tem uma. "
+        raise ValueError(f"{where}: o anúncio vertical ainda não desenha máscara (mask), e a camada {masked.get('name') or masked.get('id')} tem uma. "
                          "Tire a máscara ou desligue a camada com \"enabled\": false.")
     if "vignette" in g and not (is_number(g["vignette"]) and 0 <= g["vignette"] <= 1):
-        raise ValueError(f"edit.json grade.vignette must be a number in [0, 1], got {g['vignette']!r}")
+        raise ValueError(f"{where}.vignette must be a number in [0, 1], got {g['vignette']!r}")
+
+
+def converts_recording(layer: dict) -> bool:
+    """GradeConversion.Of of the Core, as far as the document alone says it."""
+    options = layer.get("options") if isinstance(layer.get("options"), dict) else {}
+    return layer.get("type") in ("hdr", "log") or (layer.get("type") == "lut" and options.get("role") == "technical" and options.get("expects") != "bt709")
+
+
+def validate_take_grade(g, where: str) -> dict:
+    """takes[].grade: a clipforge.grade for this take alone, before the look of the ad. It is a correction that stands still: what turns a recording into
+    ordinary colour, what moves with the ad and the vignette belong to the `grade` of the whole ad."""
+    if not is_color_document(g):
+        raise ValueError(f"{where} é o ajuste de cor da área Edição só para este trecho: um objeto com {', '.join(COLOR_DOCUMENT_KEYS)}. "
+                         "Os pontos de partida do anúncio e os campos deles valem só no grade do vídeo inteiro.")
+    if "vignette" in g:
+        raise ValueError(f"{where}.vignette: a vinheta é do vídeo inteiro. Ponha-a no grade do anúncio.")
+    validate_color_document(g, where)
+    for layer in (layer for layer in g["layers"] if layer.get("enabled", True) is not False):
+        name = layer.get("name") or layer.get("id")
+        if converts_recording(layer):
+            raise ValueError(f"{where}: a camada {name} converte a gravação, e a conversão vale para a fonte inteira. Ponha-a no grade do anúncio.")
+        if layer.get("keys"):
+            raise ValueError(f"{where}: a camada {name} tem keys, e o ajuste de um trecho fica parado. Para uma cor que muda, use o grade do anúncio.")
+    return g
 
 
 def validate_grade(g) -> None:

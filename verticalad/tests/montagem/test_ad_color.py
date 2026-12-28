@@ -761,3 +761,99 @@ def test_the_preview_shows_the_recording_converted_beside_the_look(tmp_path, mon
     color_preview.sample_pair(ed, k, 1.0, True)
     left, right = seen_[0].split(";[raw_right]")
     assert CONVERSION in left and WHOLE not in left and WHOLE in right and "tonemap=" not in seen_[0]
+
+
+# ------------------------------------------------------------------ takes[].grade
+
+TWO = [{"id": "R1", "source": "cam", "start": 0.0, "end": 0.1, "text": "olha"}, {"id": "R2", "source": "cam", "start": 0.0, "end": 0.1, "text": "isso"}]
+WARM = {"id": "luz", "type": "adjust", "values": {"exposure": -0.5, "temperature": 30}}
+
+
+def two_takes(folder, look, own: dict | None = None, tonemap: str = "auto", shape: dict | None = None):
+    """An ad with two takes of the same recording; the second one has `own` as its grade."""
+    takes = [{**TWO[0], **(shape or {})}, {**TWO[1], **(shape or {}), **({"grade": own} if own else {})}]
+    return plates.load(folder, plates.document({"grade": look}, {}, tonemap) | {"intro": {"seconds": 0.0, "videoLead": 0}, "takes": takes})
+
+
+def plate_texts(ed) -> list[str]:
+    names = {str(s.path): f"<{sid}>" for sid, s in ed.sources.items()}
+    return [" ".join(names.get(a, a) for a in key if isinstance(a, str)) for _, _, _, key, _ in take_plates.plate_jobs(ed, ed.path.parent / "work", {0, 1})]
+
+
+@pytest.mark.parametrize("shape", ["plain", "zoom", "freeze", "slow", "layers"])
+@pytest.mark.parametrize("look", ["lotus-dark", grade(LIGHT), grade(HLG, LIGHT, vignette=0.3), grade(RISING)], ids=["look", "document", "hlg", "moving"])
+def test_the_grade_of_a_take_changes_only_its_plate(tmp_path, monkeypatch, fake_program, look, shape):
+    marks = {"matrix": "bt2020nc", "transfer": "hlg"} if HLG in (look["layers"] if isinstance(look, dict) else []) else {"matrix": "bt709"}
+    plates.fake_probes(monkeypatch, hdr="transfer" in marks)
+    monkeypatch.setattr(adcolor, "marks_of", lambda path: adcolor.Marks(**(marks if path.stem == "cam" else {"matrix": "bt709"})))
+    if shape == "slow":
+        look_shape = {"picture": {"source": "site", "start": 0.0, "end": 0.07, "speed": {"from": 0.5}}}
+    else:
+        look_shape = plates.SHAPES[shape]
+    if "transfer" in marks and "picture" in look_shape:        # a look that converts HLG needs a picture recorded in HLG
+        look_shape = {"picture": {**look_shape["picture"], "source": "cam"}}
+    bare, own = (two_takes(tmp_path / n, look, g, shape=look_shape) for n, g in (("a", None), ("b", grade(WARM))))
+    (first, second), (same, changed) = plate_texts(bare), plate_texts(own)
+    assert first == same and second != changed
+    # The table of the take is there once more than before, and every filter of the ad is still there.
+    assert len(adcolor.TOKEN.findall(changed)) > len(adcolor.TOKEN.findall(second)) or WHOLE in second and CONVERSION in changed
+    assert base_stage.base_receipt(bare, tmp_path).key != base_stage.base_receipt(own, tmp_path).key
+
+
+def test_the_correction_of_a_take_enters_between_the_conversion_and_the_look(tmp_path, monkeypatch, fake_program):
+    plates.fake_probes(monkeypatch, hdr=True)
+    monkeypatch.setattr(adcolor, "marks_of", lambda path: adcolor.Marks("bt2020nc", "hlg"))
+    own = {"id": "tomada", "type": "adjust", "keys": None, "values": {"exposure": 1}}
+    answer = adcolor.ask
+    monkeypatch.setattr(adcolor, "ask", lambda args, doc: json.loads(json.dumps(answer(args, doc)).replace(LOOK, table("tomada"))) if doc["layers"][0]["id"] == "tomada" else answer(args, doc))
+    ed = two_takes(tmp_path, grade(HLG, LIGHT), grade(own))
+    colour = adcolor.plate(ed, ed.takes[1], True)
+    assert adcolor.TOKEN.findall(colour.look) == [CONVERSION, table("tomada"), LOOK] and colour.look.count("format=yuv420p") == 1
+    # With a look of the ad, the conversion of always comes first and the filters of the look after.
+    ed = two_takes(tmp_path / "b", "lotus-dark", grade(own))
+    colour = adcolor.plate(ed, ed.takes[1], True)
+    assert colour.under == media_tools.TONEMAP_HDR and adcolor.TOKEN.findall(colour.look) == [table("tomada")] and colour.look.endswith("," + ad_grade.GRADES["lotus-dark"])
+    # What the preview shows as «before» is the recording alone.
+    assert "lut3d" not in adcolor.plate(ed, ed.takes[1], True, grade=adcolor.NO_LOOK).look
+
+
+def test_the_grade_of_a_take_is_checked_by_the_core_before_anything_is_rendered(tmp_path, monkeypatch, color_program):
+    plates.fake_probes(monkeypatch)
+    monkeypatch.setattr(adcolor, "marks_of", lambda path: adcolor.Marks("bt709"))
+    with pytest.raises(ValueError, match="exposure"):
+        adcolor.check(two_takes(tmp_path, "neutral", grade({**LIGHT, "values": {"exposure": 99}})))
+    adcolor.check(two_takes(tmp_path / "b", "neutral", grade(LIGHT)))
+
+
+def test_the_cover_of_a_take_with_its_own_grade_has_that_colour(tmp_path, monkeypatch, fake_program):
+    ed = two_takes(tmp_path, grade(LIGHT), tonemap="off")
+    monkeypatch.setattr(adcolor, "marks_of", lambda path: adcolor.Marks("bt709"))
+    ed.takes[0].grade = grade(WARM)
+    monkeypatch.setattr(adlib, "load_edit", lambda path: ed)
+    _, ((*_, inside, _),) = cover(monkeypatch, ed, "--pick", "0.05", "--edit", str(ed.path))
+    _, ((*_, outside, _),) = cover(monkeypatch, ed, "--pick", "5", "--edit", str(ed.path))
+    assert (inside.count("lut3d"), outside.count("lut3d")) == (2, 1)
+
+
+@needs_ffmpeg
+@pytest.mark.render
+@pytest.mark.parametrize("look", ["neutral", grade(LIGHT)], ids=["look", "document"])
+def test_the_take_with_a_grade_is_drawn_with_it_and_the_other_as_before(tmp_path, real_tables, look):
+    record(tmp_path / "cam.mkv", patches(), SDR_TAGS, "yuv420p", "bt709")
+    shutil.move(tmp_path / "cam.mkv", tmp_path / "cam.mp4")
+
+    def both(own):
+        ed, run = two_takes(tmp_path, look, own), media_tools.run
+        outs = {i: tmp_path / f"{'com' if own else 'sem'}{i}.mkv" for i in (0, 1)}
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(media_tools, "run", lambda args, *a, **k: run([*args[:args.index("libx264")], "ffv1", "-pix_fmt", "yuv420p", args[-1]] if "libx264" in args else args, *a, **k))
+            take_plates.build_plates(ed, tmp_path / "work", None, outs)
+        return ed, [levels(outs[i]) for i in (0, 1)]
+    (_, (one, two)), (ed, (first, second)) = both(None), both(grade(WARM))
+    assert np.array_equal(one, two) and np.array_equal(first, one)
+    assert np.abs(second - two).max() > 20
+    if isinstance(look, dict):          # the tables of the take and of the ad, one after the other
+        own, general = adcolor.TOKEN.findall(adcolor.plate(ed, ed.takes[1], False).look)
+        source = rgb_of(levels(tmp_path / "cam.mp4"), "bt709")
+        expected = coded_of(sample(adcolor.tables_folder() / general, sample(adcolor.tables_folder() / own, source)))
+        assert np.abs(second - expected).max() <= 2

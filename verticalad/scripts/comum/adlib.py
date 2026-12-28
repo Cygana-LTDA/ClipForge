@@ -124,6 +124,9 @@ class Take:
     # takes[].caption as written (capstyle.validate_style), None when absent: caption placement and
     # style of this take over captions.style (applied by build.py's overlay stage, capstyle.py)
     caption: dict | None = None
+    # takes[].grade as written (ad_grade.validate_take_grade), None when absent (v2): a clipforge.grade for this take alone,
+    # drawn before the look of the whole ad (adcolor.plate)
+    grade: dict | None = None
     # takes[].redact normalized by validate_redact, None when absent: regions of the plate hidden by
     # a blur or a solid fill, keyframed in output seconds from the take start (plate_filters.redact_filter)
     redact: list | None = None
@@ -1154,7 +1157,7 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
         if "sources" in d:
             raise ValueError("edit.json: `sources` requires version 2 (v1 has one top-level `source`); run migrate_edit.py")
         for t in d["takes"]:
-            for key in ("source", "frame", "picture"):
+            for key in ("source", "frame", "picture", "grade"):
                 if isinstance(t, dict) and key in t:
                     raise ValueError(f"take {t.get('id')}: takes[].{key} requires version 2; run migrate_edit.py")
         # v1 never required `source` at load time (review/music only read timing); the stages that
@@ -1222,6 +1225,8 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
                 k.picture = validate_picture(t["picture"], k.id, sources)
                 k.picture_path = sources[k.picture["source"]].path
                 k.picture_tonemap = sources[k.picture["source"]].tonemap
+            if "grade" in t:
+                k.grade = ad_grade.validate_take_grade(t["grade"], f"take {k.id} grade")
         if k.source in sources:
             k.source_path = sources[k.source].path
             k.tonemap = sources[k.source].tonemap

@@ -39,10 +39,13 @@ def layer_stamps(ed: adlib.Edit, k: adlib.Take) -> list:
 
 def colour_key(ed: adlib.Edit):
     """The colour in the key of the base. A clipforge.grade enters with the filters that draw it in each take and layer, where a table is named by
-    its content: a program that makes the same tables keeps the base, and one that makes others does not. An ad with a look of its own keeps the key of always."""
+    its content: a program that makes the same tables keeps the base, and one that makes others does not. An ad with a look of its own, and no
+    takes[].grade, keeps the key of always."""
     said = adcolor.identity(ed)
     if not adcolor.is_document(ed.data.get("grade")):
-        return said
+        if not any(k.grade for k in ed.takes):
+            return said
+        said = [said]
 
     def tonemap(source: adlib.Source, asked: str) -> bool:
         return wants_tonemap(asked, lambda: bool(adcolor.marks_of(source.path).transfer))

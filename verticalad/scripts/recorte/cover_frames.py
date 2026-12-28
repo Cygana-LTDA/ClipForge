@@ -50,6 +50,12 @@ def frame_filter(hdr: bool) -> str:
 
 def shown_at(ed: adlib.Edit, source_id: str, t: float) -> int | None:
     """The frame of the ad that shows second `t` of a source, None when no take does."""
+    found = shown_in(ed, source_id, t)
+    return found and found[1]
+
+
+def shown_in(ed: adlib.Edit, source_id: str, t: float) -> tuple[adlib.Take, int] | None:
+    """The take that shows second `t` of a source, with the frame of the ad."""
     for i, k in enumerate(ed.takes):
         if k.video_source != source_id:
             continue
@@ -65,7 +71,7 @@ def shown_at(ed: adlib.Edit, source_id: str, t: float) -> int | None:
         at = bisect.bisect_left(times, t)
         near = min((n for n in (at - 1, at) if 0 <= n < len(times)), key=lambda n: abs(times[n] - t))
         if abs(times[near] - t) <= step / 2 + 1e-6:
-            return int(round(k.out * ed.fps)) + (0 if k.video_freeze else near - lead)
+            return k, int(round(k.out * ed.fps)) + (0 if k.video_freeze else near - lead)
     return None
 
 
@@ -84,11 +90,13 @@ def ad_colour(edit: str, src: Path, hdr: bool):
     last = adcolor.last_key(grade)
 
     def colour(t: float) -> str:
-        clock = shown_at(ed, source.id, t) if last else 0
-        if clock is None:
+        take, clock = shown_in(ed, source.id, t) or (None, None)
+        if not last:
+            clock = 0
+        elif clock is None:
             media_tools.log(f"! capa: o segundo {t:g} não aparece no vídeo, e a cor dele é animada; usei a cor do último quadro-chave")
             clock = last
-        return f"{adcolor.picture(ed, source, tonemap, clock)},{EXACT_RGB}"
+        return f"{adcolor.picture(ed, source, tonemap, clock, take and take.grade)},{EXACT_RGB}"
     adcolor.picture(ed, source, tonemap, last)         # what is wrong with a source that no take uses, `check` does not see
     return colour
 

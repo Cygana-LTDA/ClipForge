@@ -443,13 +443,24 @@ def under_of(doc: dict, luts: Path | None, source, tonemap: bool, fps: int, labe
     return text, text
 
 
-def look_of(doc: dict, luts: Path | None, part: str, clock: int, count: int, fps: int, label: str, matrix: str, read_as: str = "") -> tuple[str, bool]:
+def look_of(doc: dict, luts: Path | None, part: str, clock: int, count: int, fps: int, label: str, matrix: str, read_as: str = "",
+            own: list[dict] = ()) -> tuple[str, bool]:
+    """`own`: the tables of the take, after the conversion and before the look, with no picture of whole numbers between them."""
     plain, vignette = split_document(doc)
-    answer = tables(plain, luts, part, clock, count)
+    if own and part == "all":
+        answer = {"stages": [*tables(plain, luts, "conversion", clock, count)["stages"], *own, *tables(plain, luts, "look", clock, count)["stages"]]}
+    else:
+        answer = tables(plain, luts, part, clock, count)
+        answer = {"stages": [*own, *answer["stages"]]} if own else answer
     parts = [through(answer, fps, label, matrix, read_as)]
     if vignette:
         parts.append(ad_grade.vignette_filter(vignette))
     return ",".join(p for p in parts if p) or "null", any(s["tables"] for s in answer["stages"])
+
+
+def of_take(ed, k) -> list[dict]:
+    """The tables of takes[].grade, which stand still, and nothing for a take without one."""
+    return tables(k.grade, luts_folder(ed.path), "all")["stages"] if k.grade else []
 
 
 def plate(ed, k, tonemap: bool, *, grade=None, clock: int | None = None, count: int | None = None, split: bool = False) -> Colour:
@@ -457,8 +468,13 @@ def plate(ed, k, tonemap: bool, *, grade=None, clock: int | None = None, count: 
     pictures enter between the conversion and the look (takes[].layers), or the frames are picked there (a moving colour over a ramp)."""
     asked = ed.data.get("grade") if grade is None else grade
     document = ed.data.get("grade") if grade is NO_LOOK else asked
+    own = [] if grade is NO_LOOK else of_take(ed, k)
     if not is_document(document):
-        return Colour(media_tools.TONEMAP_HDR if tonemap else "", ad_grade.grade_filter("neutral" if grade is NO_LOOK else asked))
+        look = ad_grade.grade_filter("neutral" if grade is NO_LOOK else asked)
+        if own:
+            marks = marks_of(ed.sources[k.video_source].path)
+            look = f"{through({'stages': own}, ed.fps, 'tomada', 'bt709' if tonemap or marks.rgb else marks.matrix)},{look}"
+        return Colour(media_tools.TONEMAP_HDR if tonemap else "", look)
     plain, _ = split_document(document)
     luts, source = luts_folder(ed.path), ed.sources[k.video_source]
     clock, count = _plate_clock(ed, k, clock, count)
@@ -466,14 +482,14 @@ def plate(ed, k, tonemap: bool, *, grade=None, clock: int | None = None, count: 
         # In one table the conversion and the look are one calculation, with nothing cut or rounded between them.
         marks = marks_of(source.path)
         look, moving = look_of(document, luts, "all", clock, count, ed.fps, "cor", "bt709",
-                               _read_as(described(plain)["conversion"], marks, tonemap))
+                               _read_as(described(plain)["conversion"], marks, tonemap), own)
         return Colour("", look, "", moving)
     under, convert = under_of(plain, luts, source, tonemap, ed.fps, "cru", whole=split)
     if grade is NO_LOOK:
         return Colour(under, "null", convert)
     marks = marks_of(source.path)
     matrix = "bt709" if under or marks.rgb else marks.matrix
-    look, moving = look_of(document, luts, "look", clock, count, ed.fps, "cor", matrix)
+    look, moving = look_of(document, luts, "look", clock, count, ed.fps, "cor", matrix, own=own)
     return Colour(under, look, convert, moving)
 
 
@@ -488,15 +504,16 @@ def layer(ed, source, tonemap: bool, label: str) -> Colour:
 
 @dataclass(frozen=True)
 class _Loose:
-    """The only thing `plate` asks a take for when the caller says the clock."""
+    """The only things `plate` asks a take for when the caller says the clock."""
     video_source: str
+    grade: dict | None = None
 
 
-def picture(ed, source, tonemap: bool, clock: int) -> str:
-    """The whole colour of a loose frame of a recording at its own size (cover_frames.py): the one its take has at frame `clock` of the ad. Without the
+def picture(ed, source, tonemap: bool, clock: int, own: dict | None = None) -> str:
+    """The whole colour of a loose frame of a recording at its own size (cover_frames.py): the one its take, with `own` as its takes[].grade, has at frame `clock` of the ad. Without the
     vignette, which belongs to the 1080x1920 frame of the video and not to the recording."""
     plain, _ = split_document(ed.data["grade"])
-    colour = plate(ed, _Loose(source.id), tonemap, grade=plain, clock=clock, count=1)
+    colour = plate(ed, _Loose(source.id, own), tonemap, grade=plain, clock=clock, count=1)
     return ",".join(p for p in (colour.under, colour.look) if p)
 
 
@@ -543,8 +560,13 @@ def identity(ed):
 
 
 def check(ed) -> None:
-    """A wrong grade stops the build before anything is transcribed or rendered. Nothing to do for a look of the ad, which the load checked."""
+    """A wrong grade stops the build before anything is transcribed or rendered. Nothing to do for a look of the ad without takes[].grade, which the load checked."""
     grade = ed.data.get("grade")
+    for k in (k for k in ed.takes if k.grade):
+        said = described(k.grade)
+        for note in said["notices"]:
+            media_tools.log(f"! cor do trecho {k.id}: {note['message']}")
+        of_take(ed, k)                                         # an imported table that is missing says so here
     if not is_document(grade):
         return
     plain, _ = split_document(grade)
