@@ -141,10 +141,22 @@ def fields_read(folder: Path, also: dict[str, str] | None = None) -> set[tuple[s
     """{(group, field, module)}. `also`: more sources by name, for the test of this reader."""
     sources = {p.stem: p.read_text(encoding="utf-8") for p in sorted(folder.rglob("*.py"))} | (also or {})
     trees = {name: ast.parse(text) for name, text in sources.items()}
+    made, asks = {name: set() for name in trees}, {name: set() for name in trees}
+    for name, tree in trees.items():
+        for n in ast.walk(tree):
+            if isinstance(n, ast.FunctionDef):
+                made[name].add(n.name)
+            elif isinstance(n, ast.Call):
+                asks[name].add(n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", None))
     params, returns, reads = {door: "" for door in DOORS}, {}, set()
-    while True:                             # what one function hands on is only known after reading who calls it
-        before = len(params), len(returns), len(reads)
+    told = {name: (set(), set()) for name, text in sources.items() if ".data" not in text}      # the document only gets there by another module
+    while True:
+        # What one function hands on is only known after reading who calls it: a module is read again when there is news for it.
+        again = False
         for name, tree in trees.items():
-            reads |= _Reader(tree, params, returns, name).reads
-        if (len(params), len(returns), len(reads)) == before:
+            news = {door for door in params if door[0] in made[name]}, returns.keys() & asks[name]
+            if told.get(name) != news:
+                told[name], again = news, True
+                reads |= _Reader(tree, params, returns, name).reads
+        if not again:
             return reads

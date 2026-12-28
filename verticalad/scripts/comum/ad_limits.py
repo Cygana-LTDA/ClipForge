@@ -65,6 +65,6 @@ def check(d: dict) -> None:
             elif is_number(v):
                 least, most = limit
                 if not least <= v <= most or v == least and steps[-1] in ABOVE_THE_LEAST:
-                    raise ValueError(f"edit.json {path} must be {'more than ' if steps[-1] in ABOVE_THE_LEAST else ''}{least} to {most}, got {v!r}")
+                    raise ValueError(f"edit.json {path} must be {'>' if steps[-1] in ABOVE_THE_LEAST else '>='} {least} and <= {most}, got {v!r}")
                 if steps[-1] in WHOLE and v != int(v):
                     raise ValueError(f"edit.json {path} must be a whole number, got {v!r}")

@@ -497,7 +497,7 @@ def end_card_seconds(d: dict, variant: str) -> tuple[float, str]:
         raise ValueError(f"edit.json endCard.seconds must be more than 0 and up to {END_CARD_MAX:.0f} s in variant organic, "
                          f"got {s:g}; for no end card use \"endCard\": \"none\"")
     if s > END_CARD_MAX:
-        raise ValueError(f"edit.json endCard.seconds must be 0 to {END_CARD_MAX:.0f}, got {s:g}")
+        raise ValueError(f"edit.json endCard.seconds must be >= 0 and <= {END_CARD_MAX:.0f}, got {s:g}")
     return s, "card"
 
 

@@ -715,11 +715,13 @@ def test_nobody_asks_only_about_what_the_edition_never_calls_log():
 def test_a_filter_changed_in_the_code_makes_the_bases_again(tmp_path, monkeypatch, blocks):
     """What draws the base and is not in the edit: whoever changes it would be served the picture of before. That none
     changes by accident is in test_code_in_keys.py."""
-    ed = ad(tmp_path, monkeypatch, {"preset": "neutral"})
-    def key():
+    alone, cut_out = (ad(tmp_path / shape, monkeypatch, {"preset": "neutral"}, shape) for shape in ("plain", "layers"))
+    def key(ed):
         return base_stage.base_receipt(ed, tmp_path, blocks).key
-    before, seen_ = key(), []
-    changes = [(plate_filters, "plate_join"), (plate_filters, "finish_filters"), (plate_filters, "layered_graph"), (layer_plan.LayerPlan, "chain"),
+    before, before_alone, seen_ = key(cut_out), key(alone), []
+    everybody = [(plate_filters, "plate_join"), (plate_filters, "finish_filters")]
+    # How the person is laid over the picture: an ad without one is not made again because of it.
+    changes = [*everybody, (plate_filters, "layered_graph"), (layer_plan.LayerPlan, "chain"),
                (layer_plan.LayerPlan, "contact_chain"), (layer_plan, "feather_mask"), (scene_light, "chain"), (scene_move, "full_frame"),
                (scene_move.LayerMove, "filter"), (scene_mask, "merge_chain")]
     for owner, name in changes:          # whatever each one writes today, with a piece more
@@ -731,8 +733,9 @@ def test_a_filter_changed_in_the_code_makes_the_bases_again(tmp_path, monkeypatc
             return [*text, "<another>"] if isinstance(text, list) else text and f"{text}<another>"
         with monkeypatch.context() as m:
             m.setattr(owner, name, other)
-            assert key() != before and seen_ and seen_[-1] == name, name
-    assert key() == before
+            assert key(cut_out) != before and seen_ and seen_[-1] == name, name
+            assert (key(alone) != before_alone) == ((owner, name) in everybody), name
+    assert (key(cut_out), key(alone)) == (before, before_alone)
 
 
 def test_an_ad_with_a_look_of_its_own_keeps_the_joint_it_had(tmp_path, monkeypatch):
