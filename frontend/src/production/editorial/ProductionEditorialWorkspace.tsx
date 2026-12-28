@@ -8,6 +8,7 @@ import type {
   EditorialDecision, EditorialRevisionSummary, EditorialStage, PendingEditorialCommand, ResearchDetail,
   ResearchDocument, ResearchPreview, ResearchRevision, ScriptDetail, ScriptDuration, ScriptPreview, ScriptRevision, ScriptVoiceDuration,
 } from './productionEditorialApi'
+import { SourceTitle } from '../../shared/SourceTitle'
 import ScriptTextImport from './ScriptTextImport'
 import './ProductionEditorialWorkspace.css'
 
@@ -60,7 +61,7 @@ function ResearchContent({ document }: { document: ResearchDocument }) {
             {claim.evidence.map((evidence, index) => {
               const source = sources.get(evidence.sourceId)
               return <li key={`${evidence.sourceId}:${index}`}>
-                {source && <a href={source.url} target="_blank" rel="noreferrer">{source.title}</a>}
+                {source && <SourceTitle source={source} />}
                 <blockquote>{evidence.excerpt}</blockquote>
               </li>
             })}
@@ -72,7 +73,7 @@ function ResearchContent({ document }: { document: ResearchDocument }) {
       <summary>Fontes ({document.sources.length})</summary>
       {document.sources.length > 0 ? <ul className="editorial-entries">
         {document.sources.map(source => <li key={source.id}>
-          <a href={source.url} target="_blank" rel="noreferrer">{source.title}</a>
+          <SourceTitle source={source} />
           <small>{source.author && `${source.author} · `}Acesso em {source.accessedAt}</small>
           {source.note && <p>{source.note}</p>}
         </li>)}

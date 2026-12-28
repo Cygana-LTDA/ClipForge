@@ -19,6 +19,36 @@ public sealed class ResearchDossierServiceTests
         "verified", [new(Source.Id, "The map marks two bridges.")]);
     private static readonly ResearchDossierDocument Dossier = new([Source], [Claim], []);
 
+    /// <summary>The history of a company and a calculation have no address (docs/index.html#contratos).</summary>
+    [Fact]
+    public void A_source_without_a_page_says_what_it_is_and_a_page_keeps_its_bytes()
+    {
+        ResearchDossierDocument Validate(ResearchSource source) => ResearchDossierValidation.Validate(Claim.Id, new(ResearchImportPackage.ContractName,
+            ResearchImportPackage.CurrentVersion, Claim.Id, Source.Id, null, new([source], [Claim], [])), DateTimeOffset.UtcNow);
+        string Json(ResearchSource source) => System.Text.Json.JsonSerializer.Serialize(source, ProductionJson.Options);
+        var own = Source with { Url = null, Origin = "document", Note = "Ata de fundação, página 2" };
+
+        Assert.Equal(own, Assert.Single(Validate(own).Sources));
+        Assert.Equal(own with { Origin = "calculation" }, Assert.Single(Validate(own with { Origin = "calculation" }).Sources));
+        foreach (var wrong in new[] { own with { Note = null }, own with { Note = " " }, own with { Origin = "memory" }, own with { Url = Source.Url },
+                     own with { Origin = null }, Source with { Url = null } })
+            Assert.Throws<ProductionRequestException>(() => Validate(wrong));
+        Assert.DoesNotContain("url", Json(own));
+        Assert.DoesNotContain("origin", Json(Source));
+        Assert.Equal(own, System.Text.Json.JsonSerializer.Deserialize<ResearchSource>(Json(own), ProductionJson.Options));
+    }
+
+    [Theory]
+    [InlineData("valid", "https://example.test/fictional-source", null)]
+    [InlineData("source-without-page", null, "document")]
+    public void The_examples_of_the_Skill_are_valid(string name, string? url, string? origin)
+    {
+        var file = Path.Combine(RepositoryRoot.Find()!, "skills", "clipforge-research-dossier", "fixtures", $"research-import.{name}.json");
+        var package = System.Text.Json.JsonSerializer.Deserialize<ResearchImportPackage>(File.ReadAllText(file), ProductionJson.Options)!;
+        var source = Assert.Single(ResearchDossierValidation.Validate(package.ProductionProjectId, package, DateTimeOffset.UtcNow).Sources);
+        Assert.Equal((url, origin), (source.Url, source.Origin));
+    }
+
     [Fact]
     public async Task Preview_and_invalid_imports_leave_no_partial_dossier_and_success_resumes_idempotently()
     {

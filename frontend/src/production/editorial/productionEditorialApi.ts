@@ -9,7 +9,8 @@ export type EditorialAudit = {
   skillVersion: string | null; createdAt: string; confirmed: boolean | null; reason: string | null;
 }
 
-export type ResearchSource = { id: string; title: string; url: string; accessedAt: string; author?: string | null; note?: string | null }
+/** A web page has `url`; a document or a calculation has `origin` and `note` in its place. */
+export type ResearchSource = { id: string; title: string; url?: string | null; accessedAt: string; author?: string | null; note?: string | null; origin?: 'document' | 'calculation' | null }
 export type ResearchClaim = {
   id: string; text: string; classification: 'verified' | 'conflicting' | 'hypothesis' | 'creative';
   evidence: { sourceId: string; excerpt: string }[]; note?: string | null;
