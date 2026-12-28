@@ -72,8 +72,12 @@ public sealed class SequenceReviewMemoryTests
         {
             var document = Sequence(cuts, false, grade: Masked(mask));
             Assert.InRange(InOneRun(document, cuts * 20, height * 16 / 9, height), measured * 1.02, measured * 1.35);
+            // Drawn in stretches it is never less than what the cuts of two neighbours took: the first one, and what each of the other five added to it.
+            var stretches = SequenceReviewRenderer.Stretches(document, 0, cuts * 20, (height * 16 / 9, height, "h264"));
+            var open = stretches.Count == 1 ? cuts : stretches.Zip(stretches.Skip(1)).Max(pair => pair.Second.To - pair.First.From) / 20;
+            var least = (stretches.Count == 1 ? measured : one + (open - 1) * (six - one) / 5) * 1.02;
             // The network that cuts the person out takes its own memory first.
-            var least = mask is "person" or "skin" ? 2714 : 0;
+            if (mask is "person" or "skin") least = Math.Max(least, 2714);
             Assert.InRange(SequenceReviewMemory.MiB(document, Asked("export", cuts * 20), height * 16 / 9, height, "h264")!.Value, least, Math.Max(measured * 1.35, least));
         }
         double Seconds(GradeDocument grade) => SequenceReviewEstimate.Seconds(Asked("export", 80), Sequence(4, false, grade: grade));

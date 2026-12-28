@@ -105,7 +105,9 @@ public sealed partial class SequenceReviewRenderer
                 var buffer = new byte[picture];
                 for (var frame = stretch.StartFrame; frame < stretch.EndFrame; frame++)
                 {
-                    await pictures.ReadExactlyAsync(buffer, reading);
+                    try { await pictures.ReadExactlyAsync(buffer, reading); }
+                    // The same kind of error, so that what FFmpeg says, if it failed, still comes first.
+                    catch (EndOfStreamException) { throw new EndOfStreamException("Um trecho do vídeo saiu com quadros a menos."); }
                     if (frame == stretch.StartFrame) tablesRead();
                     open[index + 1].TrySetResult();
                     await encoder.WriteAsync(buffer, reading);
