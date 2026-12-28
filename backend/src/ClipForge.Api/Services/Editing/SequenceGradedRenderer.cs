@@ -18,7 +18,8 @@ public sealed partial class SequenceReviewRenderer
     private async Task<bool> ReadsTwiceAsync(CancellationToken ct)
     {
         if (readsTwice is { } known) return known;
-        var answer = await TablePipes.ReadsTwiceAsync(runner, ct);
+        // Without an answer this run uses the file, and the next one asks again.
+        if (await TablePipes.ReadsTwiceAsync(runner, ct) is not { } answer) return false;
         if (!answer)
             logger?.LogWarning("O FFmpeg desta máquina não lê a tabela de cor como o programa espera. Até a API reiniciar, a tabela vai por arquivo, e o vídeo com HDR ou Log demora mais.");
         // Another run may have been refused in the meantime.

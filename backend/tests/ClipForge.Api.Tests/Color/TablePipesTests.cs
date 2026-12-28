@@ -98,6 +98,20 @@ public sealed class TablePipesTests : IDisposable
         Assert.Contains("Até a API reiniciar", Assert.Single(log.Warnings));
     }
 
+    /// <summary>A machine too busy to answer in time says nothing about its FFmpeg: that run uses the file, and the next one asks again.</summary>
+    [Fact]
+    public async Task AnFfmpegThatDidNotAnswerInTimeIsAskedAgain()
+    {
+        var table = await TableAsync("grande", .4);
+        await File.WriteAllTextAsync(Path.Combine(folder, "sequence.ffgraph"), $"lut3d=file={table.Name}:interp=tetrahedral");
+        var (programs, log) = (new Late(), new Said());
+        var renderer = new SequenceReviewRenderer(programs, logger: log);
+        for (var run = 0; run < 2; run++)
+            await renderer.RunGradedAsync(Empty, [table], Arguments, folder, TimeSpan.FromMinutes(1), default);
+        Assert.Equal((2, 2), (programs.Asked, programs.Drawn));
+        Assert.Empty(log.Warnings);
+    }
+
     public void Dispose() => Directory.Delete(folder, recursive: true);
 
     private static SequenceRenderPlan Empty => new(SequenceProjection.Build(Guid.NewGuid(), "Tabelas",
@@ -112,6 +126,27 @@ public sealed class TablePipesTests : IDisposable
         {
             if (logLevel >= LogLevel.Warning) Warnings.Add(formatter(state, exception));
         }
+    }
+
+    /// <summary>The question runs out of time, as <see cref="ProcessRunner"/> says it.</summary>
+    private sealed class Late : IExternalProcessRunner
+    {
+        internal int Asked { get; private set; }
+        internal int Drawn { get; private set; }
+
+        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
+        {
+            if (!arguments.Contains("sequence.ffgraph"))
+            {
+                Asked++;
+                return Task.FromException<ProcessResult>(new OperationCanceledException());
+            }
+            Drawn++;
+            return Task.FromResult(new ProcessResult(0, "", ""));
+        }
+
+        public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput, Action<string>? onStandardError, CancellationToken ct,
+            string? workingDirectory = null, TimeSpan? timeout = null) => RunAsync(executable, arguments, ct, workingDirectory, timeout);
     }
 
     /// <summary>Answers the question well, and then ends the run of the pipes without opening the real tables.</summary>

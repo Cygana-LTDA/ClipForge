@@ -66,8 +66,9 @@ internal sealed class TablePipes : IAsyncDisposable
         return null;
     }
 
-    /// <summary>Whether the installed FFmpeg reads each table exactly twice and draws with the second.</summary>
-    internal static async Task<bool> ReadsTwiceAsync(IExternalProcessRunner runner, CancellationToken ct)
+    /// <summary>Whether the installed FFmpeg reads each table exactly twice and draws with the second. Null when it did not answer in time, which says how busy the machine is and
+    /// nothing about the FFmpeg.</summary>
+    internal static async Task<bool?> ReadsTwiceAsync(IExternalProcessRunner runner, CancellationToken ct)
     {
         if (!OperatingSystem.IsWindows()) return false;
         await using var pipes = new TablePipes();
@@ -81,7 +82,8 @@ internal sealed class TablePipes : IAsyncDisposable
             var white = Enumerable.Repeat((byte)255, 4 * 2 * 3).ToArray();
             return pipes.tables[0].Opened() == 4 && drawn.StandardOutput.Trim() == "MD5=" + Convert.ToHexStringLower(MD5.HashData(white));
         }
-        catch (Exception error) when (error is ProcessFailedException or Win32Exception or IOException || error is OperationCanceledException && !ct.IsCancellationRequested) { return false; }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
+        catch (Exception error) when (error is ProcessFailedException or Win32Exception or IOException) { return false; }
     }
 
     /// <summary>To be asked when the run ends, before anybody uses what it made, or when its first picture is out: by then FFmpeg has opened the filters that draw.</summary>
