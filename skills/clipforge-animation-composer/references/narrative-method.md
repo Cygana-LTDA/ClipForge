@@ -116,8 +116,9 @@ No lugar de `narration`, a cena pode trazer `paragraphs`. A pausa entra depois d
   sozinha, mesmo no mesmo parágrafo: ponto não junta, e a pausa não melhora o som. Na
   prova com `voxcpm2:designed-ptbr` (28/12/2026), «Parou tudo.» sozinha saiu com 29 s de
   ruído numa semente; com vírgulas, o ruído não apareceu e mais frases foram reconhecidas.
-  As primeiras palavras ainda saem erradas em algumas tomadas: leia o
-  `speech-check.json` e a transcrição e, se preciso, troque a `--seed`.
+  O começo é o ponto fraco: «Parou» e «Respire» saíram errados em todas as tomadas quando
+  abriam a fala, e as cinco frases saíram certas quando «Beba água» veio antes. Leia o
+  `speech-check.json` e a transcrição; se preciso, mude a ordem ou a `--seed`.
 - `narration` e `paragraphs` na mesma cena são recusados.
 - O número de parágrafos entra no limite de 400 do roteiro.
 
