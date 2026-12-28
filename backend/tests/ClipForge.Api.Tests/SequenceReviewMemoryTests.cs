@@ -26,7 +26,7 @@ public sealed class SequenceReviewMemoryTests
     [InlineData(3840, 2160, 12, false, 3172, "hevc")]      // 10 bits
     public void The_declaration_covers_what_was_measured_without_asking_for_much_more(int width, int height, int cuts, bool moving, double measured,
         string codec = "h264") =>
-        Assert.InRange(SequenceReviewMemory.MiB(Sequence(cuts, moving), Asked("export", cuts * 20), width, height, codec)!.Value, measured * 1.05, measured * 1.35);
+        Assert.InRange(InOneRun(Sequence(cuts, moving), cuts * 20, width, height, codec), measured * 1.05, measured * 1.35);
 
     /// <summary>The same cuts with a grade that stands still or moves, 26/12/2026.</summary>
     [Theory]
@@ -41,9 +41,22 @@ public sealed class SequenceReviewMemoryTests
     public void The_colour_of_a_segment_is_covered_too(int width, int height, int cuts, bool animated, double measured, string codec = "h264")
     {
         var graded = Sequence(cuts, false, grade: Grade(animated));
-        Assert.InRange(SequenceReviewMemory.MiB(graded, Asked("export", cuts * 20), width, height, codec)!.Value, measured * 1.05, measured * 1.35);
+        Assert.InRange(InOneRun(graded, cuts * 20, width, height, codec), measured * 1.05, measured * 1.35);
         // An image draws one frame, which waits for no other.
         Assert.Equal(SequenceReviewMemory.MiB(Sequence(cuts, false, grade: Grade(false)), Asked("frame", 1, 0), width, height, codec), SequenceReviewMemory.MiB(graded, Asked("frame", 1, 0), width, height, codec));
+    }
+
+    /// <summary>The same cuts as they are drawn since 28/12/2026, a few at a time: the peak of the two programs that draw and of the one that encodes.</summary>
+    [Theory]
+    [InlineData(1920, 1080, 50, false, 1186)]
+    [InlineData(1920, 1080, 200, false, 1207)]
+    [InlineData(3840, 2160, 12, false, 955)]
+    [InlineData(3840, 2160, 12, true, 1677)]
+    public void A_movie_in_stretches_asks_for_the_two_that_are_open(int width, int height, int cuts, bool animated, double measured)
+    {
+        var document = animated ? Sequence(cuts, false, grade: Grade(true)) : Sequence(cuts, false);
+        foreach (var mode in new[] { "export", "qc" })
+            Assert.InRange(SequenceReviewMemory.MiB(document, Asked(mode, cuts * 20), width, height, "h264")!.Value, measured * 1.05, measured * 1.4);
     }
 
     /// <summary>The same with a mask of each kind, 26/12/2026: one cut and six in 1080p, and one in 4K.</summary>
@@ -57,10 +70,11 @@ public sealed class SequenceReviewMemoryTests
     {
         foreach (var (cuts, height, measured) in new[] { (1, 1080, one), (6, 1080, six), (1, 2160, large) })
         {
-            var masked = SequenceReviewMemory.MiB(Sequence(cuts, false, grade: Masked(mask)), Asked("export", cuts * 20), height * 16 / 9, height, "h264")!.Value;
+            var document = Sequence(cuts, false, grade: Masked(mask));
+            Assert.InRange(InOneRun(document, cuts * 20, height * 16 / 9, height), measured * 1.02, measured * 1.35);
             // The network that cuts the person out takes its own memory first.
             var least = mask is "person" or "skin" ? 2714 : 0;
-            Assert.InRange(masked, Math.Max(measured * 1.02, least), Math.Max(measured * 1.35, least));
+            Assert.InRange(SequenceReviewMemory.MiB(document, Asked("export", cuts * 20), height * 16 / 9, height, "h264")!.Value, least, Math.Max(measured * 1.35, least));
         }
         double Seconds(GradeDocument grade) => SequenceReviewEstimate.Seconds(Asked("export", 80), Sequence(4, false, grade: grade));
         Assert.True(Seconds(Masked(mask)) > Seconds(Grade(false)));
@@ -127,7 +141,7 @@ public sealed class SequenceReviewMemoryTests
     public void The_halation_and_the_grain_are_covered_too(int width, int height, int cuts, double measured)
     {
         var film = Sequence(cuts, false, grade: new(1, 1, [], new(), new()));
-        Assert.InRange(SequenceReviewMemory.MiB(film, Asked("export", cuts * 20), width, height, "h264")!.Value, measured * 1.05, measured * 1.35);
+        Assert.InRange(InOneRun(film, cuts * 20, width, height), measured * 1.05, measured * 1.35);
         double Seconds(GradeDocument? grade, double megapixels) => SequenceReviewEstimate.Seconds(Asked("export", cuts * 20), Sequence(cuts, false, grade: grade), megapixels);
         var colours = Grade(false);
         Assert.True(Seconds(null, 2) < Seconds(new(1, 1, [], Grain: new()), 2) && Seconds(colours, 2) < Seconds(colours with { Halation = new() }, 2));
@@ -144,7 +158,7 @@ public sealed class SequenceReviewMemoryTests
     [InlineData(false, 5077)]
     [InlineData(true, 6473)]
     public void The_frames_that_transitions_hold_are_covered_too(bool moving, double measured) =>
-        Assert.InRange(SequenceReviewMemory.MiB(Sequence(12, moving, new("slide-left", 4)), Asked("export", 240), 3840, 2160, "hevc")!.Value, measured * 1.05, measured * 1.45);
+        Assert.InRange(InOneRun(Sequence(12, moving, new("slide-left", 4)), 240, 3840, 2160, "hevc"), measured * 1.05, measured * 1.45);
 
     [Fact]
     public void Only_what_the_window_shows_counts_and_an_image_of_a_long_sequence_is_light()
@@ -158,18 +172,22 @@ public sealed class SequenceReviewMemoryTests
         Assert.True(SequenceReviewMemory.MiB(covered, Asked("frame", 1, 510), 1920, 1080, "h264") > Of("frame", 1, 510) + 140);
     }
 
-    /// <summary>A long horizontal export draws 900 frames at a time, and its QC still reads everything in one run.</summary>
+    /// <summary>A long horizontal export draws 900 frames at a time, and its QC the whole movie, a few cuts at a time.</summary>
     [Fact]
-    public void An_export_in_pieces_asks_for_its_heaviest_piece_and_the_check_for_the_whole()
+    public void An_export_in_pieces_asks_for_its_heaviest_piece_and_the_check_for_its_heaviest_stretches()
     {
         var lying = Lying();
         double Of(SequenceDocument document, string mode, long end) => SequenceReviewMemory.MiB(document, Asked(mode, end), 1920, 1080, "h264")!.Value;
         Assert.Equal(Of(lying, "export", 900), Of(lying, "export", 2000));
         Assert.Equal(Of(lying with { Format = null }, "export", 2000), Of(lying, "qc", 2000));
-        Assert.True(Of(lying, "qc", 2000) > Of(lying, "export", 2000) * 1.9);
+        // In one run the whole would weigh twice a piece. Divided, it asks for what a piece asks, or less.
+        Assert.True(InOneRun(lying, 2000, 1920, 1080) > InOneRun(lying, 900, 1920, 1080) * 1.9);
+        Assert.InRange(Of(lying, "qc", 2000), 1000, Of(lying, "export", 2000));
         // The first piece has 45 cuts, and the last ones are what weighs here.
         var broll = Enumerable.Range(0, 10).Select(index => new SequenceBrollPlacement(Guid.NewGuid(), 1000 + index, 1100, new("filme", new(new string('e', 64), "mp4", 10, 1920, 1080, 40), null!)));
-        Assert.True(Of(lying with { Broll = new(1, [.. broll]) }, "export", 2000) > Of(lying, "export", 2000) + 600);
+        var covered = lying with { Broll = new(1, [.. broll]) };
+        Assert.True(SequenceReviewMemory.InOneRun(covered, 900, 1800, 1920, 1080, "h264") > SequenceReviewMemory.InOneRun(lying, 900, 1800, 1920, 1080, "h264") + 600);
+        Assert.True(Of(covered, "export", 2000) > Of(lying, "export", 2000) + 300);
     }
 
     [Fact]
@@ -182,9 +200,9 @@ public sealed class SequenceReviewMemoryTests
             var finish = new TimedFinish<VideoFinish>(new(Transition: new("dissolve", transition)));
             document = document with { Segments = [.. document.Segments.Where(segment => segment.StartFrame >= 880).Select((segment, index) => index == 0
                 ? segment with { StartFrame = 0, EndFrame = 890 } : segment with { StartFrame = segment.StartFrame - 10, EndFrame = segment.EndFrame - 10 })] };
-            return SequenceReviewMemory.MiB(document with { Assembly = new(document.DurationFrames, SequenceAssembler.DefaultTracks,
+            return SequenceReviewMemory.Declared(SequenceReviewMemory.InOneRun(document with { Assembly = new(document.DurationFrames, SequenceAssembler.DefaultTracks,
                 document.Segments.Select(segment => new AssemblySegment(new(segment.Id, null, null, "Corte", 0, 1, null, []), segment.StartFrame, null, null, false,
-                    VideoFinish: segment.StartFrame == 890 ? finish : null)).ToArray()) }, Asked("export", 1800), 1920, 1080, "h264")!.Value;
+                    VideoFinish: segment.StartFrame == 890 ? finish : null)).ToArray()) }, 900, 1800, 1920, 1080, "h264"));
         }
         Assert.InRange(Of(20) - Of(10), 70, 90);
     }
@@ -277,6 +295,10 @@ public sealed class SequenceReviewMemoryTests
         var need = Assert.Single(sandbox.ReadSidecars()).GetProperty("need");
         Assert.Equal((declared, 32, 1), (need.GetProperty("ramMiB").GetDouble(), need.GetProperty("cpuPercent").GetDouble(), need.GetProperty("cpuSlots").GetInt32()));
     }
+
+    /// <summary>What is declared for the whole drawn by one FFmpeg, as the peaks of 25 and 26/12/2026 were measured. A heavy one is divided today.</summary>
+    private static double InOneRun(SequenceDocument document, long end, int width, int height, string codec = "h264") =>
+        SequenceReviewMemory.Declared(SequenceReviewMemory.InOneRun(document, 0, end, width, height, codec));
 
     private static SequenceReviewSpec Asked(string mode, long end, params long[] frames) => new(mode, 0, end, frames, null, null, null);
 

@@ -33,11 +33,17 @@ public sealed partial class SequenceReviewTests
         Assert.Equal(await HashesAsync(plan, source, canvas, Whole, false), pictures);
         Assert.Equal(72, pictures.Distinct().Count());
 
+        // The piece in the middle has two cuts, one more than a command may open here, so the sound is divided where the second one starts.
         var windows = renderer.SoundWindows(plan.Document, Whole);
-        Assert.Equal([(0L, 24L), (24L, 48L), (48L, 72L)], windows.Select(window => (window.StartFrame, window.EndFrame)));
-        var sounds = new List<string>();
-        foreach (var window in windows) sounds.AddRange(await HashesAsync(plan, source, canvas, window, true));
-        Assert.Equal(await HashesAsync(plan, source, canvas, Whole, true), sounds);
+        Assert.Equal([(0L, 45L), (45L, 72L)], windows.Select(window => (window.StartFrame, window.EndFrame)));
+        var whole = await HashesAsync(plan, source, canvas, Whole, true);
+        // And joints in the middle of a cut, which are the ones of the pieces.
+        foreach (var division in new[] { windows, [.. SequenceReviewRenderer.Windows(Whole, 24)] })
+        {
+            var sounds = new List<string>();
+            foreach (var window in division) sounds.AddRange(await HashesAsync(plan, source, canvas, window, true));
+            Assert.Equal(whole, sounds);
+        }
 
         static SequenceRenderPlan LongPlan()
         {

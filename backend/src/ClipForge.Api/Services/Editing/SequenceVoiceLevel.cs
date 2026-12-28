@@ -232,8 +232,9 @@ public sealed partial class SequenceReviewRenderer
     private const double SilentLufs = -69;
     private const double MaxVoiceGainDb = 40;
     private const int RememberedVoices = 64;
-    /// <summary>Stretches of a voice read in one run. Windows takes a command of some 170, and a video of 20 minutes has more cuts.</summary>
-    internal int VoiceParts { get; init; } = 100;
+    /// <summary>Stretches of a voice read in one run, as many as the sound of an export: each one reads the whole index of the original, and Windows takes a command of
+    /// some 170. A voice with more takes several runs, and measures the same.</summary>
+    internal int VoiceParts { get; init; } = UsualSoundCuts;
     // Whoever adjusts a cut asks for many windows of the same voice, and measuring ten minutes takes several seconds. The same bytes,
     // stretches and treatment always measure the same, so this only saves time.
     private readonly ConcurrentDictionary<string, VoiceLevel> measuredVoices = new();

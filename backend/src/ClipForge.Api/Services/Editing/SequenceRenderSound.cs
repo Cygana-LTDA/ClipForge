@@ -67,7 +67,10 @@ internal sealed partial record SequenceRenderPlan
     /// <summary>The sum of the bed and the branches, never normalized: the volumes of the document are the real proportions.</summary>
     private static string SoundSum(IReadOnlyList<string> labels, long windowSamples, bool measure) =>
         $"{string.Concat(labels)}amix=inputs={labels.Count}:duration=first:normalize=0:dropout_transition=0," +
-        $"atrim=end_sample={windowSamples},asetpts=N/SR/TB{(measure ? ",astats=metadata=0:reset=0" : "")}[audio]";
+        $"atrim=end_sample={windowSamples},asetpts=N/SR/TB{(measure ? $",{PeakMeter}" : "")}[audio]";
+
+    /// <summary>The peak of the mix before the AAC, for the quality control.</summary>
+    internal const string PeakMeter = "astats=metadata=0:reset=0";
 
     private static string AudioFades(long fadeIn, long fadeOut, long length) =>
         (fadeIn > 0 ? $",afade=t=in:ss=0:ns={fadeIn}" : "") +

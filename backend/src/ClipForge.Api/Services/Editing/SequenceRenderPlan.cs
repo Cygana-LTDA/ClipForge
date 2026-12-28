@@ -173,9 +173,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 .Any(i => i.Start < spec.EndFrame && i.End > spec.StartFrame);
             var words = cues && Text(spec).Events.Any(item => item.Words is not null) ? $"subtitles={WordsFile}," : "";
             var captions = cues ? $",setpts=PTS+{spec.StartFrame},{words}subtitles={TextFile},setpts=PTS-STARTPTS" : "";
-            // A white sentinel closes a black interval at the exclusive EOF. Trim it before encoding.
-            var black = measure
-                ? $",tpad=stop=1:color=white,blackdetect=d=0:pic_th=0.98:pix_th=0.10,trim=end_frame={windowFrames}" : "";
+            var black = measure ? BlackMeter(windowFrames) : "";
             graph.Add($"[{picture}]settb=1/{Fps},setpts=N,{(FullRange && pixels.Length > 0 ? "scale=out_range=tv," : "")}{(pixels.Length > 0 ? $"format={pixels}" : "null")}{captions}{black}[video]");
         }
         var music = audio ? MusicBranch(spec, args, ref nextInput) : null;
@@ -196,8 +194,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             if (audio) args.AddRange(["-map", "[audio]"]);
             if (image) args.AddRange(["-c:v", "png", "-threads:v", "1", "-frames:v", "1", "-update", "1"]);
             else if (wave) args.AddRange(["-c:a", "pcm_s16le"]);
-            else args.AddRange(["-c:v", "libx264", "-threads:v", "2", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
-                "-fps_mode", "passthrough", .. SoundCodec(music is not null), "-movflags", "+faststart"]);
+            else args.AddRange([.. PictureCodec, .. SoundCodec(music is not null), "-movflags", "+faststart"]);
             args.Add(output);
         }
         return (args, string.Join(";\n", graph));
@@ -413,6 +410,12 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         long HistoricalFade(double? seconds, int rate) =>
             Document.BaseVersion == SequenceProjection.Version && seconds is > 0 ? (long)Math.Round(seconds.Value * rate) : 0;
     }
+
+    /// <summary>The picture of every movie. The same pictures through these arguments are the same bytes, whoever draws them.</summary>
+    internal static readonly string[] PictureCodec = ["-c:v", "libx264", "-threads:v", "2", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-fps_mode", "passthrough"];
+
+    /// <summary>A white sentinel closes a black interval at the exclusive EOF. It is trimmed before encoding.</summary>
+    internal static string BlackMeter(long frames) => $",tpad=stop=1:color=white,blackdetect=d=0:pic_th=0.98:pix_th=0.10,trim=end_frame={frames}";
 
     private static string FadeFactor(long fadeIn, long fadeOut, long length, long localFrom)
     {

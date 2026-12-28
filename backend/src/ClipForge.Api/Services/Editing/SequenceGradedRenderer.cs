@@ -10,9 +10,10 @@ public sealed partial class SequenceReviewRenderer
     /// <summary>Runs a compiled plan with the colour tables it names. The tables of an animated grade go away with the run, also when it
     /// fails or is cancelled.</summary>
     /// <param name="watch">Told how much of the frames is ready while they are drawn. Null for what takes a moment.</param>
+    /// <param name="read">Takes the pictures as they come out, for who does not write them in a file. It leaves no output to say how much is ready.</param>
     /// <exception cref="SequenceDiskException">The tables do not fit.</exception>
     internal async Task<ProcessResult> RunGradedAsync(SequenceRenderPlan plan, IReadOnlyCollection<GradeFile> grades, IReadOnlyList<string> arguments,
-        string work, TimeSpan timeout, CancellationToken ct, DrawWatch? watch = null)
+        string work, TimeSpan timeout, CancellationToken ct, DrawWatch? watch = null, Func<Stream, CancellationToken, Task>? read = null)
     {
         if (grades.Count == 0) return await DrawAsync();
         SequencePiecesDisk.RequireTables(grades.DistinctBy(file => file.Name).Sum(file => file.Bytes), FreeBytes(work));
@@ -23,7 +24,7 @@ public sealed partial class SequenceReviewRenderer
         }
         finally { SequenceGrades.RemoveMoving(grades, work); }
 
-        Task<ProcessResult> DrawAsync() => watch is null ? runner.RunAsync("ffmpeg", arguments, ct, work, timeout)
+        Task<ProcessResult> DrawAsync() => read is not null ? runner.RunPipedAsync("ffmpeg", arguments, null, read, ct, work, timeout) : watch is null ? runner.RunAsync("ffmpeg", arguments, ct, work, timeout)
             : FfmpegProgress.RunAsync(runner, arguments, watch, work, timeout, ct);
     }
 

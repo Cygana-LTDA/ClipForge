@@ -193,8 +193,10 @@ public sealed partial class SequenceReviewRenderer
             var made = await MadeFromAsync(arguments, folder, ct);
             if (await pieces.FindAsync(piece, made, ct) is not { } bytes)
             {
-                await RunGradedAsync(plan, grades, arguments, folder, TimeSpan.FromHours(4), ct, new(window.EndFrame - window.StartFrame, sound,
-                    share => ReachedAsync(window.StartFrame + share * (window.EndFrame - window.StartFrame))));
+                Task DrawnAsync(double share) => ReachedAsync(window.StartFrame + share * (window.EndFrame - window.StartFrame));
+                if (!sound && Stretches(plan, window) is { Count: > 1 } stretches)
+                    await DrawInStretchesAsync(plan, window, stretches, source, canvas, folder, [], false, ["-f", "mov", PieceFile], DrawnAsync, ct);
+                else await RunGradedAsync(plan, grades, arguments, folder, TimeSpan.FromHours(4), ct, new(window.EndFrame - window.StartFrame, sound, DrawnAsync));
                 ValidatePiece(plan.Geometry, window, sound, await ProbeAsync(folder, PieceFile, ct));
                 bytes = await pieces.PutAsync(piece, made, Path.Combine(folder, PieceFile), ct);
             }
@@ -219,18 +221,25 @@ public sealed partial class SequenceReviewRenderer
             yield return spec with { StartFrame = from, EndFrame = Math.Min(spec.EndFrame, from + frames) };
     }
 
-    /// <summary>Whole pieces of picture, together while they have at most <see cref="SoundCuts"/>.</summary>
+    /// <summary>Whole pieces of picture, together while they have at most <see cref="SoundCuts"/>. One with more than that is divided where its cuts start.</summary>
     internal IReadOnlyList<SequenceReviewSpec> SoundWindows(SequenceDocument document, SequenceReviewSpec spec)
     {
         var windows = new List<SequenceReviewSpec>();
-        foreach (var next in Windows(spec, PieceFrames))
+        foreach (var next in Windows(spec, PieceFrames).SelectMany(Divided))
         {
-            if (windows.Count > 0 && windows[^1] with { EndFrame = next.EndFrame } is var together &&
-                document.Segments.Count(segment => segment.StartFrame < together.EndFrame && segment.EndFrame > together.StartFrame) <= SoundCuts)
-                windows[^1] = together;
+            if (windows.Count > 0 && windows[^1] with { EndFrame = next.EndFrame } is var together && Cuts(together) <= SoundCuts) windows[^1] = together;
             else windows.Add(next);
         }
         return windows;
+
+        int Cuts(SequenceReviewSpec window) => document.Segments.Count(segment => segment.StartFrame < window.EndFrame && segment.EndFrame > window.StartFrame);
+        IEnumerable<SequenceReviewSpec> Divided(SequenceReviewSpec window)
+        {
+            if (Cuts(window) <= SoundCuts) return [window];
+            var starts = document.Segments.Select(segment => segment.StartFrame).Where(start => start > window.StartFrame && start < window.EndFrame)
+                .Append(window.StartFrame).Distinct().Order().ToArray();
+            return starts.Select((start, index) => window with { StartFrame = start, EndFrame = index + 1 < starts.Length ? starts[index + 1] : window.EndFrame });
+        }
     }
 
     /// <summary>Writes what the command of a piece reads and returns it. The picture is the one of any export: only the sound changes,
@@ -244,16 +253,20 @@ public sealed partial class SequenceReviewRenderer
         if (sound) await plan.WriteMusicAsync(window, folder, ct);
         else
         {
-            var place = graph.IndexOf(UntaggedCanvas, StringComparison.Ordinal);
             var end = arguments.ToList().IndexOf("-c:a");
-            if (place < 0 || end < 0) throw new InvalidOperationException("O plano de exportação mudou de forma e não pode ser dividido.");
-            graph = graph.Insert(place, canvas);
+            if (end < 0) throw NotDivided();
+            graph = OnCanvas(graph, canvas);
             arguments = [.. arguments.Take(end), "-f", "mov", PieceFile];
             await plan.WriteTextAsync(window, folder, ct);
         }
         await File.WriteAllTextAsync(Path.Combine(folder, "sequence.ffgraph"), graph, ct);
         return arguments;
     }
+
+    /// <summary>A graph whose canvas says the matrix and the range of the whole video.</summary>
+    private static string OnCanvas(string graph, string canvas) =>
+        graph.IndexOf(UntaggedCanvas, StringComparison.Ordinal) is >= 0 and var place ? graph.Insert(place, canvas) : throw NotDivided();
+    private static InvalidOperationException NotDivided() => new("O plano de exportação mudou de forma e não pode ser dividido.");
 
     /// <summary>The command and every file written for it: a change in the program that moves one of them makes the piece again.</summary>
     private static async Task<string> MadeFromAsync(IReadOnlyList<string> arguments, string folder, CancellationToken ct)
@@ -296,15 +309,16 @@ public sealed partial class SequenceReviewRenderer
             if (json.RootElement.GetProperty("streams").EnumerateArray().FirstOrDefault() is not { ValueKind: JsonValueKind.Object } stream) continue;
             // A picture in RGB takes whatever the others have.
             if (Value(stream, "color_space") == "gbr") continue;
-            matrix ??= Known(stream, "color_space");
-            range ??= Known(stream, "color_range");
+            matrix ??= Mark(stream, "color_space");
+            range ??= Mark(stream, "color_range");
         }
         var tags = string.Join(':', new[] { matrix is null ? null : $"color_spaces={matrix}", range is null ? null : $"color_ranges={range}" }.OfType<string>());
         // «format» asks for them before the canvas is drawn. A mark put on it afterwards would leave its black with the level of the other range.
         return tags.Length == 0 ? "" : $",format={tags}";
 
-        // The name goes into a filter: the output of ffprobe is not trusted to be one.
-        static string? Known(JsonElement stream, string key) =>
-            Value(stream, key) is { } value && value != "unknown" && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? value : null;
     }
+
+    /// <summary>A mark of colour that a file says. It goes into a filter or a command: the output of ffprobe is not trusted to be a name.</summary>
+    private static string? Mark(JsonElement stream, string key) =>
+        Value(stream, key) is { } value && value is not ("unknown" or "unspecified") && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? value : null;
 }

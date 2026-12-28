@@ -45,24 +45,64 @@ internal static class SequenceReviewMemory
     {
         if (width <= 0 || height <= 0 || SequenceReviewUses.Find(spec.Mode) is not { Weighed: true }) return null;
         if (spec.Mode == SequenceMaskReview.PersonMode) return PersonMiB;
-        var megapixels = width * (double)height / 1e6 * (codec == "h264" ? 1 : DeepPicture);
+        var megapixels = Megapixels(width, height, codec);
         // The light video of the colour preview reads one segment and draws nothing of the composition.
-        if (spec.Mode == SequenceColorPreview.SourceMode) return Math.Ceiling(Slack * (ColorSourceMiB + PictureMiBPerMegapixel * megapixels) / 10) * 10;
-        // Images are drawn one at a time, each with only what it shows. So are the pieces of a long export; its QC reads it all in one run.
+        if (spec.Mode == SequenceColorPreview.SourceMode) return Declared(ColorSourceMiB + PictureMiBPerMegapixel * megapixels);
+        // Images are drawn one at a time, each with only what it shows. So are the pieces of a long export.
         var pieces = SequenceReviewRenderer.InPieces(document, spec, SequenceReviewRenderer.UsualPieceFrames);
         var windows = spec.Frames.Count > 0 ? spec.Frames.Select(frame => (From: frame, To: frame + 1))
             : pieces ? SequenceReviewRenderer.Windows(spec, SequenceReviewRenderer.UsualPieceFrames).Select(piece => (From: piece.StartFrame, To: piece.EndFrame))
             : [(From: spec.StartFrame, To: spec.EndFrame)];
-        var most = windows.Max(window => Window(document, window.From, window.To, megapixels, width, height));
-        var drawing = Math.Ceiling(Slack * (pieces ? Math.Max(most, Sound(document)) : most) / 10) * 10;
+        var most = 0d;
+        foreach (var (from, to) in windows)
+        {
+            // Of a movie in stretches, the one that is drawn and the next, already open (docs/index.html#exportacao-por-trechos). The encoder, which is in the base, is
+            // one for both: with this, nine cases measured on 28/12/2026 took 54 to 90% of what is declared.
+            var held = SequenceReviewRenderer.Stretches(document, from, to, (width, height, codec)).Select(stretch => Window(document, stretch.From, stretch.To, megapixels, width, height)).ToArray();
+            most = Math.Max(most, held.Length == 1 ? held[0] : held.Zip(held.Skip(1), (one, next) => one + next - BaseMiB).Max());
+            if (held.Length > 1) most = Math.Max(most, Sound(document));
+        }
+        var drawing = Declared(pieces || spec.Frames.Count == 0 && Treated(document) ? Math.Max(most, Sound(document)) : most);
         // The blocks may be ready, and only the job knows: asking for less would let two of these in where one fits.
         return SequenceGrades.Of(document).Any(GradeMasks.NeedsPerson) ? Math.Max(drawing, PersonMiB) : drawing;
     }
 
-    /// <summary>The sound of an export in pieces goes out apart, with many more cuts open than a piece of picture has. Each one reads the
+    /// <summary>What is asked for a weight of the calculation.</summary>
+    internal static double Declared(double weight) => Math.Ceiling(Slack * weight / 10) * 10;
+
+    /// <summary>What the window would weigh drawn by one FFmpeg. It is what decides whether the movie is divided.</summary>
+    internal static double InOneRun(SequenceDocument document, long from, long to, int width, int height, string codec) =>
+        Window(document, from, to, Megapixels(width, height, codec), width, height);
+
+    /// <summary>A treated voice is measured before anything is drawn, whole, whatever the window.</summary>
+    private static bool Treated(SequenceDocument document) => document.Assembly is { } assembly &&
+        (assembly.Tracks.Any(track => track.Mix?.Voice is not null) || assembly.Segments.Any(segment => segment.AudioFinish?.Settings.Voice is not null));
+
+    /// <summary>The sound of an export in pieces, or in stretches, goes out apart, with many more cuts open than a run of picture has. Each one reads the
     /// whole index of the original, so here the length of the recording is what weighs.</summary>
     private static double Sound(SequenceDocument document) => SoundMiB + Math.Min(document.Segments.Count, SequenceReviewRenderer.UsualSoundCuts) *
         SoundMiBPerCutAndSecond * document.Source.DurationMicroseconds / 1e6;
+
+    /// <summary>One stretch when the whole holds no more than <paramref name="whole"/>. Otherwise, stretches that hold no more than <paramref name="most"/> each, or a single cut when it alone holds more. They meet where something of the
+    /// picture starts or ends, so that a cut is only read in two when another layer divides it.</summary>
+    /// <param name="most">In MiB, of the calculation alone.</param>
+    internal static IReadOnlyList<(long From, long To)> Stretches(SequenceDocument document, long from, long to, int width, int height, string codec, double whole, double most)
+    {
+        var megapixels = Megapixels(width, height, codec);
+        double Weight(long start, long end) => Window(document, start, end, megapixels, width, height);
+        if (Weight(from, to) <= whole) return [(from, to)];
+        var places = document.Segments.SelectMany(segment => new[] { segment.StartFrame, segment.EndFrame })
+            .Concat((document.Broll?.Items ?? []).SelectMany(item => new[] { item.StartFrame, item.EndFrame }))
+            .Concat((document.Graphics?.Items ?? []).SelectMany(item => new[] { item.StartFrame, item.EndFrame }))
+            .Where(place => place > from && place < to).Append(to).Distinct().Order().ToArray();
+        var stretches = new List<(long From, long To)>();
+        foreach (var place in places)
+            if (stretches.Count > 0 && Weight(stretches[^1].From, place) <= most) stretches[^1] = (stretches[^1].From, place);
+            else stretches.Add((stretches.Count == 0 ? from : stretches[^1].To, place));
+        return stretches;
+    }
+
+    private static double Megapixels(int width, int height, string codec) => width * (double)height / 1e6 * (codec == "h264" ? 1 : DeepPicture);
 
     private static double Window(SequenceDocument document, long from, long to, double megapixels, int width, int height)
     {
