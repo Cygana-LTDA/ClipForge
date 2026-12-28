@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ResolvedWord } from '@clipforge/animation'
+import { MAX_CAPTION_FIX_TEXT } from '../../../animation/src/validate/caption-fixes.ts'
 import { captionFixes, setCaptionFix } from './documentModel'
 import type { Obj } from './documentModel'
 
@@ -30,7 +31,7 @@ export default function CaptionWords({ doc, words, frame, onEdit, onSeek }: {
           const hidden = fix === null
           return <li key={word.index}>
             <button type="button" className="animation-link" title="Ir para a palavra" onClick={() => onSeek(word.startFrame)}>{word.index}</button>
-            <input key={`${word.index}:${String(fix)}:${word.text}`} type="text" maxLength={80} disabled={hidden} aria-label={`Palavra ${word.index} na legenda`}
+            <input key={`${word.index}:${String(fix)}:${word.text}`} type="text" maxLength={MAX_CAPTION_FIX_TEXT} disabled={hidden} aria-label={`Palavra ${word.index} na legenda`}
               defaultValue={hidden ? '(escondida)' : fix ?? word.text} onBlur={event => {
                 const text = event.target.value.trim()
                 if (text && text !== (fix ?? word.text)) onEdit(target => setCaptionFix(target, word.index, text))

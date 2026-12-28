@@ -1,7 +1,7 @@
 {
   "document": "v2-caption-fixes.json",
   "context": "../../context/default.context.json",
-  "note": "captionFixes muda só o que a legenda escreve: índice e quadros das palavras são os da transcrição.",
+  "note": "captionFixes muda só o que a legenda escreve: índice e quadros das palavras são os da transcrição. Um texto de 80 letras ainda cabe.",
   "valid": true,
   "issues": [],
   "resolved": {
@@ -63,7 +63,7 @@
       },
       {
         "index": 18,
-        "text": "o som.",
+        "text": "o som de um motor que nunca para, nem de noite nem de dia, em qualquer cidade...",
         "startFrame": 225,
         "endFrame": 250
       }
