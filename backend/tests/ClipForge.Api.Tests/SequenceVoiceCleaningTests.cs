@@ -80,6 +80,25 @@ public sealed partial class SequenceVoiceRenderTests
         Assert.Empty(Directory.GetFiles(Cache));
     }
 
+    /// <summary>The next one may have to clean: what this one took must not lower what is reserved for it (docs/index.html#reserva-de-memoria).</summary>
+    [Fact]
+    public async Task AVoiceThatWasAlreadyCleanTellsTheReservationWhenNoPictureIsDrawn()
+    {
+        var source = await SourceAsync(48_000, 2);
+        var cleaner = new Unchanged(runner);
+        var plan = Plan((.3m, .9m, 0, new VoiceFinish(Clean: 50)));
+        async Task<bool> ReusedAsync(bool alone)
+        {
+            var meter = JobMemoryTests.Listen();
+            await CleanSoundAsync(cleaner, plan, source, 0, 18, alone: alone);
+            return meter.Reused;
+        }
+        Assert.False(await ReusedAsync(alone: true));       // cleaned now
+        Assert.True(await ReusedAsync(alone: true));
+        Assert.False(await ReusedAsync(alone: false));
+        Assert.Equal(1, cleaner.Runs);
+    }
+
     [Fact]
     public async Task WithoutTheProgramOnlyTheSoundThatAsksForItIsRefused()
     {
@@ -118,14 +137,14 @@ public sealed partial class SequenceVoiceRenderTests
         }
     }
 
-    private async Task<double[]> CleanSoundAsync(Unchanged cleaner, SequenceRenderPlan plan, string source, long from, long to, CancellationToken ct = default)
+    private async Task<double[]> CleanSoundAsync(Unchanged cleaner, SequenceRenderPlan plan, string source, long from, long to, CancellationToken ct = default, bool alone = false)
     {
         var program = cleaner.Real ? VoiceCleaner.DefaultProgram : Path.Combine(folder, "limpador.exe");
         if (!cleaner.Real) await File.WriteAllTextAsync(program, "limpador de teste", ct);
         var sum = cleaner.Real ? null : Hash(program);
         var clean = new SequenceReviewRenderer(cleaner, cleaner: new(cleaner, program, sum));
         var work = Directory.CreateDirectory(Path.Combine(folder, Guid.NewGuid().ToString("N"))).FullName;
-        plan = await clean.CleanVoicesAsync(plan, 0, plan.Document.DurationFrames, null, null, source, Cache, work, _ => Task.CompletedTask, ct);
+        plan = await clean.CleanVoicesAsync(plan, 0, plan.Document.DurationFrames, null, null, source, Cache, work, _ => Task.CompletedTask, ct, alone);
         plan = await clean.MeasureVoicesAsync(plan, 0, plan.Document.DurationFrames, null, null, source, work, ct);
         await clean.RenderAsync(plan, null, new("audio", from, to, [], null, null, null), source, work, _ => Task.CompletedTask, ct);
         return await DecodeAsync(Path.Combine(work, "audio.wav"));

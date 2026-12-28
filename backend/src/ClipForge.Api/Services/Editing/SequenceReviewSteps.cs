@@ -115,7 +115,7 @@ public sealed partial class SequenceReviewService
         internal Task<SequenceRenderPlan> CleanAsync(SequenceRenderPlan side, long from, long to, string? track, string? item) =>
             Renderer.CleanVoicesAsync(side, from, to, track, item, Source,
                 service.Paths.SafeUnderRoot(Path.Combine(service.Paths.Project(ProjectId), "sequence-review", "voices")), scratch,
-                new ProgressSpan(ProgressAsync, Found.Person ? 30 : ProgressSpan.Prepared, 40).AtAsync, ct);
+                new ProgressSpan(ProgressAsync, Found.Person ? 30 : ProgressSpan.Prepared, 40).AtAsync, ct, alone: Uses.SoundOnly);
 
         /// <summary>Takes a result with the same label that is still whole, or makes one and seals it.</summary>
         internal async Task PublishAsync(SequenceReviewInputs inputs, Func<Task<(string Name, string Type)>> generate)

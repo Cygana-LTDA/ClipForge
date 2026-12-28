@@ -104,8 +104,10 @@ public sealed partial class SequenceReviewRenderer
 
     /// <summary>Cleans, or takes from <paramref name="cache"/>, the voices that ask for it, whole, and writes in <paramref name="work"/>
     /// what the measurement and the render read. The original is only read.</summary>
+    /// <param name="alone">No picture is drawn after it, so the program may be what takes the most memory here, and a job that found the voice ready says that it did not
+    /// need it. A picture always takes more than the program does, and there the measure is worth the same.</param>
     internal async Task<SequenceRenderPlan> CleanVoicesAsync(SequenceRenderPlan plan, long startFrame, long endFrame, string? trackId,
-        string? itemId, string source, string cache, string work, Func<double, Task> progress, CancellationToken ct)
+        string? itemId, string source, string cache, string work, Func<double, Task> progress, CancellationToken ct, bool alone = false)
     {
         var stretches = plan.CleanStretches(plan.Voices(startFrame, endFrame, trackId, itemId));
         if (stretches.Count == 0) return plan;
@@ -124,6 +126,7 @@ public sealed partial class SequenceReviewRenderer
                 await WriteStretchAsync(stretch, Path.Combine(work, name));
                 files.Add(stretch, name);
             }
+            if (alone && held is null) Scheduling.JobMemoryMeter.NoteReused();
             return plan with { CleanVoices = files };
         }
         finally { if (held is not null) await held.DisposeAsync(); }
