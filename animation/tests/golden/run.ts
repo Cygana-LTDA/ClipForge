@@ -46,6 +46,7 @@
 //   reception-counter   examples/reception-counter-demo.json (the reception in perspective, with a synthetic narration)
 //   reception-counter-person examples/reception-counter-person-demo.json (a client behind the counter: its place and the hand on the bell)
 //   caption-blocks examples/caption-blocks-demo.json (text.caption v5: blocks of the author, highlight in the brand color)
+//   caption-ground examples/caption-ground-demo.json (text.caption v7 and the templates that follow it: over a light picture, band, its own words)
 //   brand-color    examples/brand-color-demo.json (title band, badge, CTA, spec table and mascot v2: no yellow by default)
 //   surfaces-<brand> examples/surface-demo.json (the same title on every surface of each kit: a new surface is in at once)
 //   team-room, support-room, server-room, lab-room, reception-room  examples/<suite>-demo.json (the closed rooms, one frame
@@ -188,6 +189,7 @@ const SUITES: Record<string, Suite> = {
   'reception-counter': { frames: [0, 8, 30, 81, 100, 123, 140, 168, 176, 182, 190, 198, 219, 228, 240, 275], hashes: 'reception-counter.hashes.json', doc: 'reception-counter-demo.json' },
   'reception-counter-person': { frames: [0, 20, 60, 81, 100, 123, 165, 176, 188, 206, 226, 237, 275], hashes: 'reception-counter-person.hashes.json', doc: 'reception-counter-person-demo.json' },
   'caption-blocks': { frames: [5, 14, 25, 55, 65, 125, 145, 170], hashes: 'caption-blocks.hashes.json', doc: 'caption-blocks-demo.json' },
+  'caption-ground': { frames: [14, 30, 55, 80, 125, 180, 215], hashes: 'caption-ground.hashes.json', doc: 'caption-ground-demo.json' },
   'brand-color': { frames: [0, 12, 25, 80], hashes: 'brand-color.hashes.json', doc: 'brand-color-demo.json' },
   'curiosity-v2': { frames: [14, 60, 150, 240, 300], hashes: 'curiosity-v2.hashes.json', doc: 'curiosity-demo.json', templateVersion: 2 },
   'keyword-pill-v2': { frames: [14, 150, 230], hashes: 'keyword-pill-v2.hashes.json', doc: 'keyword-pill-demo.json', templateVersion: 2 },

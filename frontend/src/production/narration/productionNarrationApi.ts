@@ -61,7 +61,15 @@ export type NarrationState = {
 
 export type NarrationGeneration = {
   scriptRevisionId: string; profileId: string; expectedRevisionId: string | null; regenerateParagraphIds?: string[];
+  seeds?: { paragraphId: string; seed: number }[]; takes?: { paragraphId: string; segmentId: string }[];
 }
+
+/** One audio of a paragraph: `segmentId` is what a new revision names to use it again. */
+export type NarrationTake = {
+  segmentId: string; revisionId: string; revisionNumber: number; seed: number | null; durationMilliseconds: number; audioSha256: string;
+  current: boolean; review: NarrationReview | null;
+}
+export type NarrationParagraphTakes = { paragraphId: string; number: number; text: string; takes: NarrationTake[] }
 
 export type NarrationPreview = { paragraphCount: number; requestedRegenerationCount: number; estimatedReusedCount: number; estimatedRenderCount: number }
 type NarrationOperation =
@@ -147,6 +155,9 @@ export function readNarrationModels(signal?: AbortSignal) { return mediaRequest<
 export function readNarrationRevision(projectId: string, revisionId: string, signal?: AbortSignal) {
   return mediaRequest<NarrationRevision>(`${route(projectId)}/revisions/${encodeURIComponent(revisionId)}`, { signal })
 }
+export function readNarrationTakes(projectId: string, revisionId: string, signal?: AbortSignal) {
+  return mediaRequest<NarrationParagraphTakes[]>(`${route(projectId)}/revisions/${encodeURIComponent(revisionId)}/takes`, { signal })
+}
 export function previewNarration(projectId: string, generation: NarrationGeneration, signal?: AbortSignal) {
   return mediaPost<NarrationPreview>(`${route(projectId)}/jobs?dryRun=true`, generation, undefined, signal)
 }
@@ -171,8 +182,9 @@ export async function writeNarration(projectId: string, { key, operation }: Pend
     await mediaPost(`${route(projectId)}/revisions/${encodeURIComponent(revisionId)}/transcription`, { actor }, key)
     action = 'transcribe_narration'
   } else if (operation.action === 'generate') {
-    const { scriptRevisionId, profileId, expectedRevisionId, regenerateParagraphIds } = operation
-    const result = await mediaPost<NarrationJob>(`${route(projectId)}/jobs`, { scriptRevisionId, profileId, expectedRevisionId, regenerateParagraphIds, actor }, key)
+    const { scriptRevisionId, profileId, expectedRevisionId, regenerateParagraphIds, seeds, takes } = operation
+    const result = await mediaPost<NarrationJob>(`${route(projectId)}/jobs`,
+      { scriptRevisionId, profileId, expectedRevisionId, regenerateParagraphIds, seeds, takes, actor }, key)
     jobId = result.id
     action = 'enqueue_narration'
   } else {

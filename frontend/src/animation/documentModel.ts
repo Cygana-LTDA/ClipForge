@@ -37,6 +37,24 @@ export function pointerSegments(pointer: string): string[] {
   return pointer.slice(1).split('/').map(part => part.replace(/~1/g, '/').replace(/~0/g, '~'))
 }
 
+/** `audio.narration.captionFixes` by word: the text the caption writes, or null for a hidden word. A broken entry is the validator's to say. */
+export function captionFixes(doc: Obj): Map<number, string | null> {
+  const fixes = new Map<number, string | null>()
+  for (const { word, text, hide } of asArr(asObj(asObj(doc.audio).narration).captionFixes).map(asObj)) {
+    if (typeof word === 'number' && (typeof text === 'string' || hide === true)) fixes.set(word, typeof text === 'string' ? text : null)
+  }
+  return fixes
+}
+
+/** Writes one fix (`null` hides the word, `undefined` gives back what was heard) and leaves the others as they are. */
+export function setCaptionFix(doc: Obj, word: number, text: string | null | undefined): void {
+  const narration = asObj(asObj(doc.audio).narration)
+  const others = asArr(narration.captionFixes).filter(item => asObj(item).word !== word)
+  const next = text === undefined ? others : [...others, text === null ? { word, hide: true } : { word, text }]
+  if (next.length) narration.captionFixes = next.sort((a, b) => Number(asObj(a).word) - Number(asObj(b).word))
+  else delete narration.captionFixes
+}
+
 export const newId = () => crypto.randomUUID()
 
 export const entryKey = (ref: { id: string; version: number }) => ref.id + '@' + ref.version

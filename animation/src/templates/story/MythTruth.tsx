@@ -99,3 +99,8 @@ export function MythTruth({ props, captionVersion = 1 }: { props: MythTruthProps
 export function MythTruthV2({ props }: { props: MythTruthProps }) {
   return <MythTruth props={props} captionVersion={5} />;
 }
+
+/** story.myth-truth v3: the caption follows text.caption v7. */
+export function MythTruthV3({ props }: { props: MythTruthProps }) {
+  return <MythTruth props={props} captionVersion={7} />;
+}

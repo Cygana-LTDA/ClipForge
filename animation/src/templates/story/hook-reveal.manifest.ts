@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { STORY_COMMON_FIELDS, STORY_COMMON_FIELDS_V2, type StoryCommonProps } from './shared.ts';
+import { STORY_COMMON_FIELDS, STORY_COMMON_FIELDS_V2, STORY_COMMON_FIELDS_V3, type StoryCommonProps } from './shared.ts';
 
 /**
  * `story.hook-reveal` v1 — Gancho → Revelação (docs/index.html#animacao-catalogo):
@@ -43,6 +43,13 @@ export const hookRevealEntryV2 = defineEntry({
     reveal: { ...hookRevealEntry.props.reveal, description: 'Palavras-chave entre [[ ]] saem na cor de keywordColor.' },
     keywordColor: { type: 'color', required: false, label: 'Cor da palavra-chave', description: 'Sem valor, accentHi, o destaque da marca sobre o escuro.' },
   },
+});
+
+/** `story.hook-reveal` v3: the caption follows `text.caption` v7 (band, light ground, and its own first and last word). The frames of v2 do not move. */
+export const hookRevealEntryV3 = defineEntry({
+  ...hookRevealEntryV2,
+  version: 3,
+  props: { ...hookRevealEntryV2.props, caption: STORY_COMMON_FIELDS_V3.caption },
 });
 
 export interface HookRevealProps extends StoryCommonProps {

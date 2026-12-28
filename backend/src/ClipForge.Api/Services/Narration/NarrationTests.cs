@@ -309,12 +309,11 @@ public sealed partial class NarrationService
         if (test.TranscriptJson is not null)
             return;
         RequireRunningTest(test.TranscriptionJob!, JobKinds.NarrationTestTranscribe);
-        var engine = transcriber ?? throw new InvalidOperationException("A transcrição de narração não está configurada nesta API.");
         var audio = Read<NarrationTestAudio>(test.ResultJson!);
         var master = TestFile(test.Id, MasterFile);
         if (!File.Exists(master) || await FileHashAsync(master, ct) != audio.AudioSha256)
             throw new InvalidDataException("O WAV do teste não está disponível ou não corresponde ao hash registrado.");
-        var whisper = engine.Select(Read<NarrationTestDocument>(test.DocumentJson).Profile.Language);
+        var document = Read<NarrationTestDocument>(test.DocumentJson);
         var relative = Path.Combine("production", "narration", "tests", test.Id.ToString("N"), "transcript");
         var folder = paths.SafeUnderRoot(Path.Combine(paths.Root, relative));
         // Leftover of an attempt that died before its commit.
@@ -323,12 +322,12 @@ public sealed partial class NarrationService
         var published = false;
         try
         {
-            var (json, srt) = await RunWithProgressAsync(jobId,
-                (report, token) => engine.TranscribeAsync(master, folder, whisper, report, token), ct);
             // Validated as a narration transcript but stored inside the test: it never reaches NarrationTranscripts, the
             // table the animation context reads.
-            var transcript = await InspectTranscriptAsync(
-                new(Guid.Empty, test.Id, audio.AudioSha256, ReadWavFrames(master), SampleRate), Guid.NewGuid(), whisper, relative, json, srt, ct);
+            // No hint: a voice test is there to find out whether the voice says the text, and the hint would write it anyway.
+            var transcript = await TranscribeUntilValidAsync(jobId,
+                new(Guid.Empty, test.Id, audio.AudioSha256, ReadWavFrames(master), SampleRate), master, document.Profile.Language, [],
+                Guid.NewGuid(), relative, ct);
             published = await WithTransactionAsync(write: true, async (db, token) =>
             {
                 var row = await db.Set<NarrationTest>().Include(item => item.TranscriptionJob)

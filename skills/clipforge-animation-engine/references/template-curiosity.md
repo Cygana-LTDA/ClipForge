@@ -5,7 +5,7 @@ desmontandoomundo e explicando3d). Código em `animation/src/templates/curiosity
 Personagens 3D estão fora do escopo: o visual é a imagem com Ken Burns (ou o
 vídeo) mais anotações.
 
-Documento novo usa a v2: título, selo, chips e CTA nas cores da marca (`accent` e `titleBand.textColor`) e legenda da
+Documento novo usa a v3, que é a v2 com a legenda da `text.caption` v7 (`over`, `bandColor`, `fromWord`, `toWord`). A v2 tem título, selo, chips e CTA nas cores da marca (`accent` e `titleBand.textColor`) e legenda da
 `text.caption` v5. A v1, em amarelo com preto, continua para as revisões que já a usam.
 
 ## O quadro

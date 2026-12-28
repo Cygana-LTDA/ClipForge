@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Legenda corrigida, sobre imagem clara, com faixa e trecho próprio (2026-12-28).** Tudo opcional; documento salvo dá os mesmos quadros.
+  - `audio.narration.captionFixes` (v2 do documento) troca ou esconde uma palavra da legenda pelo índice.
+  - `text.caption` v7: `over`, `bandColor`, `fromWord` e `toWord`, também na versão nova de cada template com legenda.
 - **Folga na cena por palavras e fonte sem página (2026-12-28).** Campos opcionais da v2; documento salvo não muda.
   - `timing.tailFrames` segura a cena por palavras durante a pausa que vem depois dela.
   - `data[].source` aceita `origin` (`document` ou `calculation`) com `note` no lugar de `url`, e a série pode ter um ponto só.

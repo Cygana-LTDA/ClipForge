@@ -39,3 +39,8 @@ export function HookReveal({ props, captionVersion = 1 }: { props: HookRevealPro
 export function HookRevealV2({ props }: { props: HookRevealProps }) {
   return <HookReveal props={props} captionVersion={5} />;
 }
+
+/** story.hook-reveal v3: the caption follows text.caption v7. */
+export function HookRevealV3({ props }: { props: HookRevealProps }) {
+  return <HookReveal props={props} captionVersion={7} />;
+}

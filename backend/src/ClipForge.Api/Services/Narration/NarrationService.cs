@@ -103,25 +103,32 @@ public sealed partial class NarrationService(
     {
         ProductionProjectService.ValidateActor(input.Actor);
         var forced = ValidateJobInput(input);
+        var choices = ValidateChoices(input, forced);
         return WithTransactionAsync(write: false, async (db, token) =>
         {
-            var setup = await CheckJobStateAsync(db, id, input, forced, token);
-            var paragraphs = BuildParagraphs(setup.Script.Document, ReadProfile(setup.Profile));
+            var setup = await CheckJobStateAsync(db, id, input, forced, choices, token);
+            var (paragraphs, chosen, again) = (setup.Paragraphs, choices.Chosen(), choices.Reseeded());
+            again.UnionWith(forced);
             var hashes = paragraphs.Select(paragraph => paragraph.InputSha256).ToHashSet(StringComparer.Ordinal);
             var available = await ReusableAudioAsync(db, id, hashes, token);
-            var reused = paragraphs.Count(item => !forced.Contains(item.Paragraph.Id) && available.ContainsKey(item.InputSha256));
+            var reused = paragraphs.Count(item => chosen.Contains(item.Paragraph.Id)
+                || !again.Contains(item.Paragraph.Id) && available.ContainsKey(item.InputSha256));
             return new NarrationJobPreview(input.ScriptRevisionId, input.ProfileId, input.ExpectedRevisionId, paragraphs.Count,
-                forced.Length, reused, paragraphs.Count - reused);
+                again.Count, reused, paragraphs.Count - reused);
         }, ct);
     }
 
     public Task<NarrationJobDetail> EnqueueAsync(Guid id, EnqueueNarrationRequest input, string key, CancellationToken ct)
     {
         var forced = ValidateJobInput(input);
-        return MutateAsync("enqueue_narration", id, new { input.ScriptRevisionId, input.ProfileId, input.ExpectedRevisionId, forced },
+        var choices = ValidateChoices(input, forced);
+        // Requests without choices keep the payload, and so the idempotency fingerprint, they always had.
+        object payload = choices.Any ? new { input.ScriptRevisionId, input.ProfileId, input.ExpectedRevisionId, forced, choices.Seeds, choices.Takes }
+            : new { input.ScriptRevisionId, input.ProfileId, input.ExpectedRevisionId, forced };
+        return MutateAsync("enqueue_narration", id, payload,
             input.Actor, key, null, null, async (db, now, token) =>
             {
-                var setup = await CheckJobStateAsync(db, id, input, forced, token);
+                var setup = await CheckJobStateAsync(db, id, input, forced, choices, token);
                 await EnsureInstalledAsync(ReadProfile(setup.Profile), token);
                 var job = Job.Create(JobKinds.Narrate);
                 job.CreatedAt = now;
@@ -130,7 +137,7 @@ public sealed partial class NarrationService(
                 {
                     JobId = job.Id, ProductionProjectId = id, ScriptRevisionId = input.ScriptRevisionId,
                     ProfileId = input.ProfileId, ExpectedRevisionId = input.ExpectedRevisionId,
-                    RegenerateParagraphIdsJson = Serialize(forced),
+                    RegenerateParagraphIdsJson = Serialize(forced), ChoicesJson = choices.Any ? Serialize(choices) : null,
                 });
                 return new OperationTarget(JobId: job.Id, ProfileId: input.ProfileId);
             }, async (db, target, token) =>
@@ -232,7 +239,8 @@ public sealed partial class NarrationService(
         return result;
     }
 
-    private async Task<JobSetup> CheckJobStateAsync(AppDbContext db, Guid id, EnqueueNarrationRequest input, Guid[] forced, CancellationToken ct)
+    private async Task<JobSetup> CheckJobStateAsync(AppDbContext db, Guid id, EnqueueNarrationRequest input, Guid[] forced, JobChoices choices,
+        CancellationToken ct)
     {
         var script = await EnglishScriptService.RequireCurrentApprovedRevisionAsync(db, id, input.ScriptRevisionId, ct);
         var profile = await FindProfileAsync(db, id, input.ProfileId, ct);
@@ -241,14 +249,19 @@ public sealed partial class NarrationService(
         var previous = await CurrentRevisionAsync(db, id, ct);
         EnsureBase(previous, input.ExpectedRevisionId);
         var sameSetup = previous is not null && previous.ScriptRevisionId == script.Id && previous.ProfileId == profile.Id;
-        if (sameSetup && forced.Length == 0)
+        if (sameSetup && forced.Length == 0 && !choices.Any)
             throw BadRequest("regeneration_selection_required", "Selecione os parágrafos que deseja regenerar.");
-        if (!sameSetup && forced.Length > 0)
+        if (!sameSetup && (forced.Length > 0 || choices.Takes.Count > 0))
             throw BadRequest("regeneration_base_required", "Regeneração seletiva exige a revisão atual com o mesmo roteiro e perfil.");
-        var paragraphs = script.Document.Sections.SelectMany(section => section.Paragraphs).Select(paragraph => paragraph.Id).ToHashSet();
-        if (forced.Any(paragraphId => !paragraphs.Contains(paragraphId)))
+        var voice = ReadProfile(profile);
+        var paragraphs = BuildParagraphs(script.Document, voice);
+        var known = paragraphs.Select(paragraph => paragraph.Paragraph.Id).ToHashSet();
+        if (forced.Concat(choices.Reseeded()).Concat(choices.Chosen()).Any(paragraphId => !known.Contains(paragraphId)))
             throw BadRequest("invalid_narration_paragraph", "Selecione parágrafos da revisão aprovada do roteiro.");
-        return new JobSetup(script, profile);
+        if (choices.Seeds.Count > 0 && voice.Seed is null)
+            throw BadRequest("narration_option_unsupported", "Seed só vale para as vozes de GPU (Qwen e VoxCPM2).");
+        await FindTakesAsync(db, id, choices, paragraphs, previous, ct);
+        return new JobSetup(script, profile, paragraphs);
     }
 
     private async Task EnsureInstalledAsync(NarrationVoiceProfileDocument profile, CancellationToken ct)
@@ -321,5 +334,5 @@ public sealed partial class NarrationService(
     private static ProductionRequestException NotFound(string code, string message) => new(StatusCodes.Status404NotFound, code, message);
 
     private sealed record OperationTarget(Guid? RevisionId = null, Guid? SegmentId = null, Guid? JobId = null, Guid? ProfileId = null);
-    private sealed record JobSetup(EnglishScriptRevisionDetail Script, NarrationProfile Profile);
+    private sealed record JobSetup(EnglishScriptRevisionDetail Script, NarrationProfile Profile, IReadOnlyList<RenderingParagraph> Paragraphs);
 }

@@ -17,6 +17,10 @@ internal static class NarrationEndpoints
             ProductionEditorialHttp.ReadAsync(() => service.GetRevisionAsync(id, revisionId, ct)));
         group.MapGet("/revisions/{revisionId:guid}/transcript", (Guid id, Guid revisionId, NarrationService service, CancellationToken ct) =>
             ProductionEditorialHttp.ReadAsync(() => service.GetTranscriptAsync(id, revisionId, ct)));
+        group.MapGet("/revisions/{revisionId:guid}/takes", (Guid id, Guid revisionId, NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => service.GetTakesAsync(id, revisionId, ct)));
+        group.MapGet("/revisions/{revisionId:guid}/spelling", (Guid id, Guid revisionId, NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => service.GetSpellingAsync(id, revisionId, ct)));
         group.MapPost("/revisions/{revisionId:guid}/transcription",
             (Guid id, Guid revisionId, HttpRequest request, NarrationService service, JobQueue queue, CancellationToken ct) =>
                 ProductionEditorialHttp.WriteAsync<TranscribeNarrationRequest, NarrationTranscriptStatus>(request,

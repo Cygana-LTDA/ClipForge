@@ -44,10 +44,10 @@ function wordCues(value: unknown, pointer: string, isCue = false): { pointer: st
   return Object.entries(value).flatMap(([name, item]) => wordCues(item, `${pointer}/${name}`, WORD_CUE.test(name)));
 }
 
-/** The version of `text.caption` a template follows: `blocks` came with v5, and before it the templates kept the cut of v1. */
+/** The version of `text.caption` a template follows: `over` came with v7 and `blocks` with v5, and before it the templates kept the cut of v1. */
 function embeddedVersion(entry: CatalogEntry | undefined): number {
   const caption = entry?.props.caption;
-  return caption?.type === 'object' && 'blocks' in caption.fields ? 5 : 1;
+  return caption?.type !== 'object' ? 1 : 'over' in caption.fields ? 7 : 'blocks' in caption.fields ? 5 : 1;
 }
 
 /** The caption this part draws, with the props that decide its chunks. */

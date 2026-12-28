@@ -80,3 +80,8 @@ export function RapidFacts({ props, captionVersion = 1 }: { props: RapidFactsPro
 export function RapidFactsV2({ props }: { props: RapidFactsProps }) {
   return <RapidFacts props={props} captionVersion={5} />;
 }
+
+/** story.rapid-facts v3: the caption follows text.caption v7. */
+export function RapidFactsV3({ props }: { props: RapidFactsProps }) {
+  return <RapidFacts props={props} captionVersion={7} />;
+}

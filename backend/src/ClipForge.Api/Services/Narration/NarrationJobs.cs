@@ -61,7 +61,11 @@ internal static class NarrationJobs
     private static JobTurn Whisper(IConfiguration configuration, NarrationVoiceProfileDocument? profile)
     {
         if (profile?.Language is not { } language) return new();
-        try { return new(MemoryLabel: WhisperNarrationTranscriber.SelectFor(configuration, language).Model); }
+        try
+        {
+            var model = WhisperNarrationTranscriber.SelectFor(configuration, language).Model;
+            return new(RamMiB: WhisperNarrationTranscriber.RamMiB(model), MemoryLabel: model);
+        }
         catch (InvalidOperationException) { return new(); }            // a model that cannot be used: the job says so
     }
 

@@ -45,6 +45,7 @@ novas acrescentam, para você escolher:
 | Entrada | O que dá para escolher |
 |---|---|
 | `text.caption` v5 e v6 | `blocks` diz onde a legenda quebra e `keywordColor`, a cor do destaque; sem ela, vale a cor da marca. Valem também na legenda dos templates abaixo. |
+| `text.caption` v7 | Sobre imagem clara, `over: "light"` usa as cores da marca que se leem nela; `bandColor` põe uma faixa atrás; `fromWord` e `toWord` limitam as palavras. Também na versão mais nova de cada template. |
 | `story.*` v2, `keyword-pill.scene` v2, `curiosity.scene` v2, `dev-board.scene` v2 e v3, `flow.handoff` v2 e v3, `tech-stage.scene` v3 | O destaque segue a cor da marca. O amarelo com preto da versão anterior continua possível, por prop. |
 | `text.title-band` v2 | A faixa segue a marca, então `textColor` é obrigatória. |
 | `scene.support-desk` v4 | `area: "ad"` afasta a câmera e deixa o HD e o notebook na área que nenhum anúncio cobre. |
@@ -58,7 +59,8 @@ avisar texto e legenda fora da área livre dos anúncios. Não muda o desenho.
 - `clipforge.animation-document` **v2**, 1080 × 1920 ou 1920 × 1080 a 30 fps, `brand` do
   guia que você leu.
 - `audio.narration`: o bloco `work/audio-narration.json` (`narrationRevisionId`,
-  `transcriptRevisionId`, `transcriptContentHash`). Copie-o sem mudar.
+  `transcriptRevisionId`, `transcriptContentHash`). Copie os três sem mudar; `captionFixes`
+  você pode [completar ou apagar](narration.md#corrigir-o-que-a-legenda-escreve).
 - Uma cena por cena da narrativa, **com o mesmo `name`** (UUID novo e único em
   `id`).
 - `timing`: `wordStart`/`wordEnd` do `composer.py align` conferidos contra
@@ -100,7 +102,7 @@ avisar texto e legenda fora da área livre dos anúncios. Não muda o desenho.
 | `lint.static_segment` | Mais de 3 s sem mudança visual: encurte a cena ou faça algo entrar, crescer ou trocar. |
 | `lint.safe_area.conservative` na legenda | A área conservadora é a zona orgânica: texto `critical` até y 1380 e legenda até y 1460 (base 460). Uma legenda em y ~1490 ainda avisa: suba-a até y 1460 sem pisar no conteúdo, ou mantenha e explique o aviso no relatório. A mínima (y ≤ 1580) nunca pode ser violada. |
 | Nome de cena repetido | `schema.duplicate`: os nomes são únicos, pois são a chave dos ajustes. |
-| Whisper escreve o número com dígitos | Aceito: a legenda mostra o que ele ouviu. Só reaja se a palavra for outra. |
+| Whisper escreve o número com dígitos | Aceito, ou troque em [`captionFixes`](narration.md#corrigir-o-que-a-legenda-escreve). |
 
 ## Documento a partir de código
 

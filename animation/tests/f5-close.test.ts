@@ -46,7 +46,7 @@ describe('chips in JetBrains Mono (label.chip v2, tech-stage.scene v2)', () => {
     assert.deepEqual(chips.map((e) => e.version), [1, 2, 3]);
     assert.deepEqual(chips[0].props, chips[1].props);
     const stages = templateEntries.filter((e) => e.id === 'tech-stage.scene');
-    assert.deepEqual(stages.map((e) => e.version), [1, 2, 3]);
+    assert.deepEqual(stages.map((e) => e.version), [1, 2, 3, 4]);
     assert.deepEqual(stages[0].props, stages[1].props);
     assert.deepEqual(stages[0].durationRule, stages[1].durationRule);
   });

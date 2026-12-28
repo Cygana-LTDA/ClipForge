@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import JobWaitReason from '../../shared/JobWaitReason'
+import NarrationTakes from './NarrationTakes'
 import { followNarrationModels, narrationCheckingText } from './narrationModels'
 import { compactSeconds, isDefinitiveMediaError, productionMediaApi, productionMediaError } from '../../shared/productionMediaApi'
 import {
@@ -445,6 +446,10 @@ export default function ProductionNarrationPanel({ projectId, language = 'en', r
         }} />}
       <GenerationForm key={`${state.scriptRevisionId}:${state.currentRevisionId}:${latestJob?.id ?? ''}`} projectId={projectId} state={state}
         disabled={locked || !state.capabilities.canGenerate || !!activeJob} onGenerate={generation => void run({ key: crypto.randomUUID(), operation: { ...generation, action: 'generate' } })} />
+      {/* The API only takes a choice for the narration of the approved script, said by the voice it already has. */}
+      {revision && revision.scriptRevisionId === state.scriptRevisionId && <NarrationTakes key={revision.id} projectId={projectId} revision={revision}
+        seeds={pref?.document.seed != null} disabled={locked || !state.capabilities.canGenerate || !!activeJob}
+        onGenerate={generation => void run({ key: crypto.randomUUID(), operation: { ...generation, action: 'generate' } })} />}
       {latestJob && <div className="production-media-group">
         <h3>Tarefas de narração</h3>
         <JobStatus job={activeJob ?? latestJob} locked={disabled || busy} onCancel={() => void cancel(activeJob ?? latestJob)} />

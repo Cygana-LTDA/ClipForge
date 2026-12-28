@@ -1,0 +1,88 @@
+{
+  "document": "v2-caption-fixes-field-errors.json",
+  "context": "../../context/default.context.json",
+  "note": "Cada correção traz o índice e uma das duas formas; nada além disso.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.narration.caption_fix_ambiguous",
+      "path": "/audio/narration/captionFixes/0"
+    },
+    {
+      "severity": "error",
+      "code": "audio.narration.caption_fix_ambiguous",
+      "path": "/audio/narration/captionFixes/1"
+    },
+    {
+      "severity": "error",
+      "code": "audio.narration.caption_fix_ambiguous",
+      "path": "/audio/narration/captionFixes/2"
+    },
+    {
+      "severity": "error",
+      "code": "schema.string_length",
+      "path": "/audio/narration/captionFixes/3/text"
+    },
+    {
+      "severity": "error",
+      "code": "schema.format",
+      "path": "/audio/narration/captionFixes/4/text"
+    },
+    {
+      "severity": "error",
+      "code": "schema.format",
+      "path": "/audio/narration/captionFixes/5/text"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/audio/narration/captionFixes/6/word"
+    },
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/audio/narration/captionFixes/7/word"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/audio/narration/captionFixes/8/start"
+    },
+    {
+      "severity": "error",
+      "code": "schema.duplicate",
+      "path": "/audio/narration/captionFixes/10/word"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/audio/narration/captionFixes/11"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/audio/narration/captionFixes/12/text"
+    },
+    {
+      "severity": "error",
+      "code": "schema.string_length",
+      "path": "/audio/narration/captionFixes/13/text"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/audio/narration/captionFixes/14/word"
+    },
+    {
+      "severity": "error",
+      "code": "schema.format",
+      "path": "/audio/narration/captionFixes/15/text"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/audio/narration/captionFixes/16/hide"
+    }
+  ]
+}

@@ -92,6 +92,8 @@ Outros subcomandos (um por necessidade; `--help` descreve as opções):
   delas não está disponível.
 - `narrate … --resume <produçãoId>`: retoma uma produção já criada em vez de
   gerar outra narração (útil quando o comando caiu no meio da cadeia).
+- `retake`: refaz só um trecho da narração, ou volta a uma tomada anterior, no mesmo projeto.
+- `voice-test "fala" --voice modelo/voz --seed 1 --seed 2`: compara vozes e sementes sem produção.
 
 Use o `guide` do kit que o usuário pediu (`/brands/{marca}/guide`): ele diz o
 que a marca faz e não faz, o ritmo, quando usar cada cor, fonte e template.
@@ -165,10 +167,10 @@ Skills de produção e o `/production` (aprovações do usuário).
 ```
 
 O `narrate` mostra o que o trabalho espera na fila e, no fim, lista os trechos que
-podem ter saído errados (`speech-check.json`). Leia a transcrição contra a narrativa (a Whisper pode grafar "oito" como
-"8"): o que a legenda mostra é o que ela ouviu. Se uma palavra importante saiu
-errada, mude o texto da narração (e a narrativa aprovada, se o sentido mudar) e
-gere outra revisão; não corrija o tempo à mão.
+podem ter saído errados (`speech-check.json`). Leia a transcrição contra a narrativa (o Whisper pode grafar "oito" como
+"8"). Palavra só escrita errado: [`captionFixes`](references/narration.md#corrigir-o-que-a-legenda-escreve),
+que o `narrate` já preenche com a grafia do roteiro. Palavra **dita** errado: `retake` do
+trecho. Não corrija o tempo à mão.
 
 ## 4. Documento
 

@@ -14,6 +14,9 @@ Subcommands (run `composer.py <command> --help`):
   narrate    narrative.json -> production chain -> narration WAV + Whisper transcript
              (needs --scratch-approve: it approves the production gates itself), and which stretches
              were not heard as they are written
+  retake     the takes of each stretch: list them, make one again (with a seed), go back to an older one; same
+             animation project, and the other stretches keep the same bytes
+  voice-test the same lines with several seeds, to find the one that comes out right (no production, no approval)
   tracks     list the music catalog tracks (only the ones with a licence note can be mixed)
   asset      import an image/video/audio file into the animation project (idempotent by SHA-256);
              the assetId is printed and kept in the state under a name
@@ -34,7 +37,8 @@ Invariants kept here on purpose:
     of theirs: `narrate` never falls back to it, and says which voices exist instead;
   * nothing here publishes anything.
 Standard library only, plus the repository's own `formats`. Beside this file: `narrative_file` (the narrative.json),
-`word_timing` and `spoken_numbers` (transcript, pauses, what was heard) and `narration_wait` (what is shown while the API works).
+`word_timing` and `spoken_numbers` (transcript, pauses, what was heard), `narration_takes` (files of a narration, takes, voice
+tests) and `narration_wait` (what is shown while the API works).
 """
 from __future__ import annotations
 
@@ -61,9 +65,10 @@ import formats  # noqa: E402
 # The commands and the documents written as code (examples/) read these names from here.
 from narrative_file import (DEFAULT_WPS, SOURCE_NAMES, ComposerError, is_silent, load_narrative, pace_rows, paragraphs_of,  # noqa: E402
                             pause_lines, spoken_scenes, total_seconds)
-from narration_wait import Progress, audio_line, job_line, narration_failure, narration_line, voice_catalog  # noqa: E402
-from word_timing import (FPS, add_pauses, align_scenes, check_speech, frame_ceil, frame_floor, load_transcript,  # noqa: E402
-                         loudness_windows, speech_lines, speech_windows, transcript_words, word_end_frame)
+import narration_takes  # noqa: E402
+from narration_wait import Progress, audio_line, job_line, voice_catalog  # noqa: E402
+from word_timing import (FPS, add_pauses, align_scenes, frame_ceil, frame_floor, load_transcript,  # noqa: E402
+                         loudness_windows, speech_windows, word_end_frame)
 
 DEFAULT_API = "http://127.0.0.1:5187"
 # Voice ids that are a clone of the user (docs/index.html#animacao-voz).
@@ -273,6 +278,14 @@ def build_script_document(narrative: dict[str, Any], claim_ids: dict[str, str]) 
             "glossary": [{"term": g["term"], "pronunciation": g["pronunciation"]} for g in narrative.get("glossary", [])]}
 
 
+def paragraph_seeds(narrative: dict[str, Any], script: dict[str, Any]) -> dict[str, Any]:
+    """`seeds` of the first narration, for the paragraphs that chose one; nothing when none did."""
+    written = [p for scene in spoken_scenes(narrative) for p in paragraphs_of(scene)]
+    ids = [p["id"] for section in script["sections"] for p in section["paragraphs"]]
+    seeds = [{"paragraphId": pid, "seed": p["seed"]} for pid, p in zip(ids, written, strict=True) if p.get("seed") is not None]
+    return {"seeds": seeds} if seeds else {}
+
+
 def build_research_document(narrative: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
     source_ids = {s["id"]: uid() for s in narrative.get("sources", [])}
     claim_ids: dict[str, str] = {}
@@ -313,6 +326,12 @@ def cmd_voices(args: argparse.Namespace) -> int:
     return 0
 
 
+def require_owner_request(voice: str, request: str | None, more: str = "") -> None:
+    if is_owner_voice(voice) and not (request or "").strip():
+        raise ComposerError(f"{voice} é a voz do próprio usuário. Só entra quando ele pede, para um vídeo dele: "
+                            f'repita com --owner-voice "a frase dele, palavra por palavra". {more}'.rstrip())
+
+
 def choose_voice(api: Api, narrative: dict[str, Any], owner_request: str | None) -> dict[str, Any]:
     """The profile fields of the voice the narrative chose. Without a choice the API's default would answer, and in
     pt-BR that default is the user's own clone: refuse and show the voices rather than lend that voice to a piece."""
@@ -326,10 +345,7 @@ def choose_voice(api: Api, narrative: dict[str, Any], owner_request: str | None)
                                 '"voice": { "modelId": "…", "voice": "…" }. Vozes:\n'
                                 + "\n".join(voice_lines(catalog, narrative["language"])))
         voice = {"modelId": marks[0][0], "voice": marks[0][1]}
-    if is_owner_voice(voice["voice"]) and not (owner_request or "").strip():
-        raise ComposerError(f"{voice['voice']} é a voz do próprio usuário. Só entra quando ele pede, para um vídeo dele: "
-                            'repita com --owner-voice "a frase dele, palavra por palavra". Outras vozes:\n'
-                            + "\n".join(voice_lines(catalog, narrative["language"])))
+    require_owner_request(voice["voice"], owner_request, "Outras vozes:\n" + "\n".join(voice_lines(catalog, narrative["language"])))
     print(f"voz: {voice['modelId']} / {voice['voice']}", file=sys.stderr)
     return {k: voice[k] for k in ("modelId", "voice", "style", "speed") if voice.get(k) is not None}
 
@@ -370,10 +386,11 @@ def cmd_narrate(args: argparse.Namespace) -> int:
         "expectedResearchRevisionId": None, "document": research_doc}}, idempotent=True)
     research_rev = research["currentRevisionId"]
     api.post_json(f"{prod}/{pid}/research/revisions/{research_rev}/review", {"decision": "approved", "confirmed": True}, idempotent=True)
+    script_document = build_script_document(narrative, claim_ids)
     script = api.post_json(f"{prod}/{pid}/script/imports/apply", {
         "contract": "clipforge.script-import", "version": 2, "productionProjectId": pid, "briefRevisionId": brief_rev,
         "researchRevisionId": research_rev, "expectedRevisionId": None,
-        "document": build_script_document(narrative, claim_ids)}, idempotent=True)
+        "document": script_document}, idempotent=True)
     script_rev = script["revision"]["id"]
     api.post_json(f"{prod}/{pid}/script/revisions/{script_rev}/review", {"decision": "approved", "confirmed": True}, idempotent=True)
     profile_body: dict[str, Any] = {"expectedScriptRevisionId": script_rev,
@@ -383,7 +400,7 @@ def cmd_narrate(args: argparse.Namespace) -> int:
     profile = api.post_json(f"{prod}/{pid}/narration/profiles", profile_body, idempotent=True)
     profile_id = profile.get("id") or profile["profile"]["id"]
     api.post_json(f"{prod}/{pid}/narration/jobs", {"scriptRevisionId": script_rev, "profileId": profile_id,
-                                                   "expectedRevisionId": None}, idempotent=True)
+                                                   "expectedRevisionId": None, **paragraph_seeds(narrative, script_document)}, idempotent=True)
     print(f"produção {pid} (se algo falhar daqui em diante: narrate … --resume {pid})", file=sys.stderr)
     return finish_narration(api, args, narrative, out, {
         "productionProjectId": pid, "briefRevisionId": brief_rev, "researchRevisionId": research_rev,
@@ -392,55 +409,35 @@ def cmd_narrate(args: argparse.Namespace) -> int:
 
 
 def finish_narration(api: Api, args: argparse.Namespace, narrative: dict[str, Any], out: Path, ids: dict[str, Any]) -> int:
-    """Waits for the narration transcript, downloads WAV and transcript, creates the animation project and writes
-    the narration block from the exchange package."""
-    prod = "/api/production-projects"
+    """Waits for the narration transcript, creates the animation project and writes the files of the document."""
     pid = ids["productionProjectId"]
-    progress = Progress()
-    while True:
-        time.sleep(args.poll)
-        state = api.get_json(f"{prod}/{pid}/narration")
-        rev = state.get("currentRevision") or {}
-        if rev and (rev.get("transcript") or {}).get("status") == "completed":
-            break
-        if why := narration_failure(state):
-            raise ComposerError(f"narração/transcrição não concluiu ({why}).")
-        line = narration_line(api, state)
-        if time.time() - progress.started > args.timeout:
-            raise ComposerError(f"narração/transcrição não concluiu em {args.timeout:g} s ({line}); ela continua na API: narrate … --resume {pid}")
-        progress.say(line)
-    progress.end()
-    rev_id = rev["id"]
-    transcript = api.get_json(f"{prod}/{pid}/narration/revisions/{rev_id}/transcript")
-    (out / "transcript.json").write_text(json.dumps(transcript, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (out / "narration.wav").write_bytes(api.request("GET", f"{prod}/{pid}/narration/revisions/{rev_id}/audio").body)
-    ids = {**ids, "narrationRevisionId": rev_id, "transcriptRevisionId": rev["transcript"]["transcriptRevisionId"]}
-    (out / "ids.json").write_text(json.dumps(ids, indent=2) + "\n", encoding="utf-8")
-    # The animation project and the narration block come from the package export: `basis.narration`
-    # carries the transcript content hash, so nothing is read from the data root on disk.
+    rev = narration_takes.wait_revision(api, args, pid)
+    print(f"produção {pid}")
     project = api.post_json("/api/animation/projects", {"name": args.project_name or narrative["title"][:100]})
-    # `brand` is required as soon as the manifest has more than one kit (pixel and lotus since F6) and the project
-    # has no document yet; it comes from the approved narrative.
-    package_body: dict[str, Any] = {"language": narrative["language"], "narrationRevisionId": rev_id,
-                                    "transcriptRevisionId": ids["transcriptRevisionId"]}
-    if narrative.get("brand"):
-        package_body["brand"] = narrative["brand"]
-    package = api.request("POST", f"/api/animation/projects/{project['id']}/package", body=package_body).json()
-    block = package["basis"]["narration"]
-    # `basis.narration` may carry extra identity fields; the document block has exactly these three.
-    narration_block = {k: block[k] for k in ("narrationRevisionId", "transcriptRevisionId", "transcriptContentHash")}
-    (out / "audio-narration.json").write_text(json.dumps(narration_block, indent=2) + "\n", encoding="utf-8")
-    state_path = out / STATE_FILE
-    state_path.write_text(json.dumps({"api": args.api, "projectId": project["id"], "revisionId": None,
-                                      "narration": narration_block}, indent=2) + "\n", encoding="utf-8")
-    words = transcript["words"]
-    print(f"produção {pid}\nnarração {rev_id} ({transcript.get('durationMilliseconds')} ms, {len(words)} palavras, modelo {transcript.get('model')})")
+    block = narration_takes.write_narration(api, narrative, out, ids, rev, project["id"])
+    write_state(out / STATE_FILE, {"api": args.api, "projectId": project["id"], "revisionId": None, "narration": block})
     print(f"projeto de animação {project['id']}\narquivos em {out}")
-    # Said now, while making the stretch again costs one take, and not after the document is written over it.
-    speech = check_speech(narrative, transcript_words(transcript))
-    (out / "speech-check.json").write_text(json.dumps(speech, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print("\n".join(speech_lines(speech)))
     return 0
+
+
+def cmd_retake(args: argparse.Namespace) -> int:
+    state_path = Path(args.out) / STATE_FILE
+    state = read_state(state_path) if state_path.exists() else {}
+    block = narration_takes.retake(make_api(args, state), args, state, lambda: str(uuid.uuid4()))
+    if block is not None:
+        # The project, its revision and its assets stay: only the narration of the next document changes.
+        write_state(state_path, {**state, "narration": block})
+        narration_takes.warn_moved_words()
+    return 0
+
+
+def cmd_voice_test(args: argparse.Namespace) -> int:
+    model, _, voice = args.voice.partition("/")
+    if not model or not voice:
+        raise ComposerError("--voice é modelId/voz, como na lista de composer.py voices")
+    require_owner_request(voice, args.owner_voice)
+    return narration_takes.voice_test(Api(args.api), args, {"modelId": model, "voice": voice, **({"style": args.style} if args.style else {})},
+                                      PROFILE_LANGUAGE[args.language], lambda: str(uuid.uuid4()))
 
 
 # ----------------------------------------------------------- state, save, preview
@@ -810,6 +807,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--poll", type=float, default=5)
     p.add_argument("--timeout", type=float, default=1800)
     p.set_defaults(func=cmd_narrate)
+
+    narration_takes.add_commands(sub, {"retake": cmd_retake, "voice-test": cmd_voice_test}, DEFAULT_API)
 
     p = sub.add_parser("words", help="palavras da transcrição com índice, segundos e quadros")
     p.add_argument("transcript")

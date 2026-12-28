@@ -192,6 +192,34 @@ export const captionEntryV6 = defineEntry({
   },
 });
 
+/**
+ * What v7 adds, all optional: a band behind the words and the side of the brand palette that reads over a light picture.
+ * `color` has no default any more, because the one it takes depends on `over`.
+ */
+export const CAPTION_GROUNDS = ['dark', 'light'] as const;
+const GROUND_FIELDS = {
+  color: { type: 'color', required: false, label: 'Cor do texto', description: 'Sem valor, fg, ou a letra que over pede.' },
+  over: { type: 'enum', required: false, values: [...CAPTION_GROUNDS], label: 'O que está atrás', description: 'Quando a imagem atrás não tem o tom do fundo da cena. light: letra escura, destaque em accent e contorno do punch claro, sem sombra. dark: letra clara e destaque da marca sobre o escuro. Uma cor escolhida vale mais. Sem valor, as cores da cena. Não vale na janela nem na pílula com fase, que têm as cores delas.' },
+  bandColor: { type: 'color', required: false, label: 'Faixa atrás do texto', description: 'Cor da faixa atrás de cada bloco, para ler sobre imagem de qualquer tom. Sem valor, não há faixa. Não vale na janela nem na pílula com fase, que já têm fundo.' },
+} satisfies Record<string, PropSchema>;
+
+/** `text.caption` v7: v6 with the band and the ground. */
+export const captionEntryV7 = defineEntry({
+  ...captionEntryV6,
+  version: 7,
+  description: 'Legenda sincronizada às palavras da transcrição da narração: a v6, com faixa opcional atrás do texto e as cores da marca para imagem clara.',
+  props: { ...captionEntryV6.props, ...GROUND_FIELDS },
+});
+
+/** Caption props of the templates that follow v7: those of v5 and v6, the band, the ground, and where the caption starts and ends. */
+export const CAPTION_FIELDS_V7 = {
+  ...CAPTION_FIELDS_V5,
+  keywordTextColor: captionEntryV6.props.keywordTextColor,
+  ...GROUND_FIELDS,
+  fromWord: { type: 'integer', required: false, min: 0, max: 99999, label: 'Começa na palavra (índice)', description: 'Primeira palavra da transcrição que a legenda da cena mostra. Sem valor, a primeira da cena.' },
+  toWord: { type: 'integer', required: false, min: 0, max: 99999, label: 'Termina na palavra (índice)', description: 'Última palavra da transcrição que a legenda da cena mostra. Sem valor, a última da cena.' },
+} satisfies Record<string, PropSchema>;
+
 export interface CaptionPropsV2 extends CaptionFieldProps {
   mode: (typeof CAPTION_MODES_V2)[number];
   tone?: CaptionTone;
@@ -205,7 +233,8 @@ export interface CaptionFieldProps {
   maxWords?: number;
   y?: number;
   textCase: CaptionCase;
-  color: string;
+  /** Always there before v7. */
+  color?: string;
   keywordColor?: string;
   upcomingColor: string;
   size?: number;
@@ -213,6 +242,12 @@ export interface CaptionFieldProps {
   blocks?: CaptionBlock[];
   /** From v6 on. */
   keywordTextColor?: string;
+  /** From v7 on. */
+  over?: (typeof CAPTION_GROUNDS)[number];
+  bandColor?: string;
+  /** From v7 on, in the templates: a layer has its own start and end. */
+  fromWord?: number;
+  toWord?: number;
 }
 
 export interface CaptionProps extends CaptionFieldProps {

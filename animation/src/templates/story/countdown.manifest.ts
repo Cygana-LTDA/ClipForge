@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { STORY_COMMON_FIELDS, STORY_COMMON_FIELDS_V2, type StoryCommonProps } from './shared.ts';
+import { STORY_COMMON_FIELDS, STORY_COMMON_FIELDS_V2, STORY_COMMON_FIELDS_V3, type StoryCommonProps } from './shared.ts';
 
 /**
  * `story.countdown` v1 — Contagem regressiva / Top N (docs/index.html#animacao-catalogo): a big NumberBadge with the rank, the item's title and an optional
@@ -31,6 +31,13 @@ export const countdownEntryV2 = defineEntry({
     ...countdownEntry.props,
     caption: STORY_COMMON_FIELDS_V2.caption,
   },
+});
+
+/** `story.countdown` v3: the caption follows `text.caption` v7 (band, light ground, and its own first and last word). The frames of v2 do not move. */
+export const countdownEntryV3 = defineEntry({
+  ...countdownEntryV2,
+  version: 3,
+  props: { ...countdownEntryV2.props, caption: STORY_COMMON_FIELDS_V3.caption },
 });
 
 export interface CountdownProps extends StoryCommonProps {

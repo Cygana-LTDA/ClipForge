@@ -19,8 +19,10 @@ validados integralmente contra a revisão local.
   não é a testada);
 - Deno 2+ recomendado para yt-dlp; Node.js é o fallback.
 
-O modelo Whisper padrão é `small.en`, executado localmente em CPU/int8. O
-primeiro uso baixa o modelo de transcrição. Nenhum runtime de LLM é necessário.
+O modelo Whisper padrão é `small.en`, executado localmente em CPU/int8. A
+primeira transcrição de um vídeo baixa o modelo; a narração nunca baixa
+([modelos da narração](#modelos-do-whisper-para-a-narração)). Nenhum runtime de
+LLM é necessário.
 
 ## Preparação e execução
 
@@ -133,8 +135,22 @@ Sem a referência, `GET /api/narration-models` lista a voz clonada em
 de cerca de 18 GB de pesos; o resultado fica em
 `data/production/narration/weight-hashes.json` e só é refeito quando caminho,
 tamanho ou data de um arquivo mudam. Cada revisão de narração gerada é
-transcrita pelo Whisper do pipeline (`small.en` em inglês, `small` multilíngue
-em pt-BR, ambos do cache local do Hugging Face).
+transcrita pelo Whisper do pipeline, com os modelos do cache local do Hugging
+Face.
+
+### Modelos do Whisper para a narração
+
+A narração não procura modelo na rede. Instale uma vez, com internet:
+
+```powershell
+& .venv/Scripts/python.exe worker/transcription/install_model.py small     # português: o mínimo
+& .venv/Scripts/python.exe worker/transcription/install_model.py medium    # português: erra menos, 1,5 GB
+& .venv/Scripts/python.exe worker/transcription/install_model.py small.en  # inglês
+```
+
+Em português, o `medium` é usado quando está instalado. Se falta o modelo, o
+trabalho de transcrição falha e diz qual comando rodar; o áudio da narração fica
+pronto, e a transcrição pode ser pedida de novo.
 
 ## Fluxos preservados
 

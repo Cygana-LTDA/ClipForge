@@ -141,6 +141,9 @@ public static class AnimationIssueCodes
     public const string NarrationTranscriptNotFound = "audio.narration.transcript_not_found";
     public const string NarrationTranscriptHashMismatch = "audio.narration.transcript_hash_mismatch";
     public const string NarrationTranscriptIncompatible = "audio.narration.transcript_incompatible";
+    /// <summary>An entry of <c>captionFixes</c> without exactly one of <c>text</c> and <c>hide: true</c>.</summary>
+    public const string NarrationCaptionFixAmbiguous = "audio.narration.caption_fix_ambiguous";
+    public const string NarrationCaptionFixOutOfRange = "audio.narration.caption_fix_out_of_range";
     public const string NarrationWordsAfterEnd = "audio.narration.words_after_end";
     public const string NarrationTrailingCut = "audio.narration.trailing_cut";
 

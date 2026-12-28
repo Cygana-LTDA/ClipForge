@@ -1521,6 +1521,9 @@ namespace ClipForge.Api.Data.Migrations
                     b.Property<int>("SampleRate")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("Seed")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -1733,6 +1736,9 @@ namespace ClipForge.Api.Data.Migrations
             modelBuilder.Entity("ClipForge.Api.Models.NarrationWork", b =>
                 {
                     b.Property<Guid>("JobId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ChoicesJson")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("ExpectedRevisionId")

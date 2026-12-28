@@ -15,6 +15,12 @@ public interface INarrationTranscriber
     /// <summary>Model and language for a narration profile language (<c>en-us</c>, <c>en-gb</c> or <c>pt-br</c>).</summary>
     WhisperSelection Select(string profileLanguage);
 
+    /// <summary>
+    /// The passes to try, in order, over a narration of <paramref name="script"/> (its paragraphs, or none to give no hint): the next one runs only when
+    /// the output of the one before fails the validation.
+    /// </summary>
+    IReadOnlyList<WhisperSelection> Attempts(string profileLanguage, IReadOnlyList<string> script) => [Select(profileLanguage)];
+
     /// <summary>Writes transcript.json and transcript.srt into <paramref name="outputDirectory"/>; reports 0–100.</summary>
     Task<(string Json, string Srt)> TranscribeAsync(string audioPath, string outputDirectory, WhisperSelection whisper,
         Action<double>? onProgress, CancellationToken ct);
@@ -23,25 +29,72 @@ public interface INarrationTranscriber
 /// <summary>
 /// English narrations use exactly the media pipeline's model and language (Worker:WhisperModel, Worker:Language;
 /// <c>small.en</c>/<c>en</c> by default), so their transcription is the one every other English transcript gets. pt-BR
-/// narrations use the multilingual model (Narration:Transcription:PortugueseModel, <c>small</c> by default) with
-/// <c>pt</c>. The models are read from the local Hugging Face cache by faster-whisper; nothing here downloads one.
+/// narrations use a multilingual model with <c>pt</c>: the one of Narration:Transcription:PortugueseModel, or else
+/// <c>medium</c> when it is already installed, because <c>small</c> misspells Portuguese far more
+/// (docs/index.html#transcricao), and <c>small</c> when it is not. No pass looks for a model on the network: a narration
+/// never downloads one, and a model that is missing is an error that says how to install it.
 /// </summary>
-public sealed class WhisperNarrationTranscriber(TranscriptService transcripts, IConfiguration configuration) : INarrationTranscriber
+/// <param name="installed">Whether a model is on this machine; null asks the Hugging Face cache.</param>
+public sealed class WhisperNarrationTranscriber(TranscriptService transcripts, IConfiguration configuration, Func<string, bool>? installed = null)
+    : INarrationTranscriber
 {
     public const string PortugueseLanguage = "pt";
+    private const string LargerModel = "medium";
+    private const string SmallerModel = "small";
 
-    public WhisperSelection Select(string profileLanguage) => SelectFor(configuration, profileLanguage);
+    public WhisperSelection Select(string profileLanguage) => SelectFor(configuration, profileLanguage, installed);
 
-    public static WhisperSelection SelectFor(IConfiguration configuration, string profileLanguage)
+    public static WhisperSelection SelectFor(IConfiguration configuration, string profileLanguage, Func<string, bool>? installed = null)
     {
         if (!NarrationEngines.PortugueseLanguages.Contains(profileLanguage))
-            return TranscriptService.DefaultWhisperFrom(configuration);
-        var model = configuration["Narration:Transcription:PortugueseModel"] is { Length: > 0 } configured ? configured.Trim() : "small";
+            return TranscriptService.DefaultWhisperFrom(configuration) with { LocalOnly = true };
+        if (configuration["Narration:Transcription:PortugueseModel"] is not { Length: > 0 } configured)
+            return new((installed ?? InstalledWhisper.Has)(LargerModel) ? LargerModel : SmallerModel, PortugueseLanguage, LocalOnly: true);
+        var model = configured.Trim();
         // An English-only checkpoint (".en") would transcribe Portuguese speech as English words.
         if (model.EndsWith(".en", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Narration:Transcription:PortugueseModel precisa ser um modelo multilíngue do Whisper.");
-        return new(model, PortugueseLanguage);
+        return new(model, PortugueseLanguage, LocalOnly: true);
     }
+
+    /// <summary>
+    /// The memory of a job of this model, when it is not the one of its row in the machine's table (measured for the small one):
+    /// medium int8 took 2.6 GB with the script as the hint and 2.3 GB checking the voice, from 102 s of speech on.
+    /// </summary>
+    internal static double? RamMiB(string model) => model == LargerModel ? 2700 : null;
+
+    public IReadOnlyList<WhisperSelection> Attempts(string profileLanguage, IReadOnlyList<string> script) =>
+        AttemptsFor(Select(profileLanguage), script);
+
+    /// <summary>
+    /// Portuguese runs window after window with the script as the hint: in the batch the same hint makes Whisper skip whole
+    /// stretches. What changes between one attempt and the next is what may have broken the one before: the hint, then the model.
+    /// English keeps its first pass, and only a refused one runs again outside the batch.
+    /// </summary>
+    public static IReadOnlyList<WhisperSelection> AttemptsFor(WhisperSelection first, IReadOnlyList<string> script)
+    {
+        if (first.Language != PortugueseLanguage)
+            return [first, first with { Sequential = true }];
+        var plain = first with { Sequential = true };
+        WhisperSelection[] hinted = script.Count == 0 ? [] : [plain with { Hint = string.Join(' ', script) }];
+        // The smaller model takes less memory too, for a machine where the larger one does not run.
+        return first.Model == SmallerModel ? [.. hinted, plain] : [.. hinted, plain, Smaller(plain)];
+    }
+
+    /// <summary>
+    /// The passes that say what the voice said, for a transcript made with the script as the hint: with it, Whisper writes the
+    /// script even where the voice said something else. A transcript without a hint is its own check, and there are none.
+    /// </summary>
+    public static IReadOnlyList<WhisperSelection> ChecksFor(WhisperSelection published)
+    {
+        if (published.Hint is null) return [];
+        // Without the hint the batch loses nothing, and it is the faster one. With 4 windows the medium model takes what the pass
+        // before took, 2.3 GB; with 8, 3.5 GB, in the same time and with the same words.
+        var plain = published with { Hint = null, Stretches = null, Sequential = false, Unprompted = true, MostWindows = 4 };
+        return published.Model == SmallerModel ? [plain] : [plain, Smaller(plain)];
+    }
+
+    private static WhisperSelection Smaller(WhisperSelection pass) => pass with { Model = SmallerModel };
 
     public Task<(string Json, string Srt)> TranscribeAsync(string audioPath, string outputDirectory, WhisperSelection whisper,
         Action<double>? onProgress, CancellationToken ct) =>
@@ -53,9 +106,15 @@ public sealed class WhisperNarrationTranscriber(TranscriptService transcripts, I
 
 public sealed partial class NarrationService
 {
+    /// <summary>What a pass did not use is left out, so a plain one records what it always did.</summary>
+    private static readonly JsonSerializerOptions ModelConfigurationJson = new(ProductionJson.Options)
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull, WriteIndented = false,
+    };
     private static readonly JsonSerializerOptions TranscriptJson = new() { PropertyNameCaseInsensitive = true };
     // Whisper reports the decoded duration; a larger gap means it did not transcribe this WAV.
     private const double TranscriptDurationToleranceSeconds = 0.5;
+    private const int TranscriptSchema = 1;
 
     /// <summary>
     /// Transcribes the master WAV of the job's narration revision and publishes one immutable transcript revision for it.
@@ -70,21 +129,18 @@ public sealed partial class NarrationService
             return;
         if (setup.Existing is null)
         {
-            var engine = transcriber ?? throw new InvalidOperationException("A transcrição de narração não está configurada nesta API.");
             if (!await ArtifactMatchesAsync(setup.Revision.AudioSha256, ct))
                 throw new InvalidDataException("O WAV da narração não está disponível ou não corresponde ao hash registrado.");
-            var whisper = engine.Select(setup.Language);
             var transcriptId = Guid.NewGuid();
             var relative = Path.Combine("production", "narration", "transcripts", transcriptId.ToString("N"));
             var folder = paths.SafeUnderRoot(Path.Combine(paths.Root, relative));
             var published = false;
             try
             {
-                var (json, srt) = await RunWithProgressAsync(jobId,
-                    (report, token) => engine.TranscribeAsync(ArtifactPath(setup.Revision.AudioSha256), folder, whisper, report, token), ct);
                 var source = new TranscribedAudio(setup.ProductionProjectId, setup.Revision.Id, setup.Revision.AudioSha256,
                     setup.Revision.Frames, setup.Revision.SampleRate);
-                var transcript = await InspectTranscriptAsync(source, transcriptId, whisper, relative, json, srt, ct);
+                var transcript = await TranscribeUntilValidAsync(jobId, source, ArtifactPath(setup.Revision.AudioSha256), setup.Language,
+                    setup.Script, transcriptId, relative, ct);
                 published = await PublishTranscriptAsync(jobId, transcript, ct);
             }
             finally
@@ -136,26 +192,25 @@ public sealed partial class NarrationService
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var revision = await FindRevisionAsync(db, id, revisionId, ct);
-        var row = await db.Set<NarrationTranscript>().AsNoTracking().SingleOrDefaultAsync(item => item.NarrationRevisionId == revision.Id, ct)
-            ?? throw NotFound("narration_transcript_not_found", "Esta revisão de narração ainda não tem transcrição.");
+        var row = await FindTranscriptAsync(db, revision.Id, ct);
         var words = await ReadWordsAsync(row, ct);
         return new NarrationTranscriptDetail(row.Id, revision.Id, row.SourceSha256, row.Language, row.Model,
-            checked((int)Math.Round(row.DurationSeconds * 1000, MidpointRounding.AwayFromZero)), row.CreatedAt, words);
+            checked((int)Math.Round(row.DurationSeconds * 1000, MidpointRounding.AwayFromZero)), row.CreatedAt, words, Refused(row),
+            await SpeechCheckAsync(row, words, ct));
     }
 
     private async Task<NarrationTranscriptWord[]> ReadWordsAsync(NarrationTranscript row, CancellationToken ct)
     {
-        try
-        {
-            var snapshot = await new TranscriptSnapshotReader().ReadAsync(TranscriptSource(row), ct);
-            return snapshot.Words.Select(word => new NarrationTranscriptWord(word.Index, word.Text, word.StartSeconds, word.EndSeconds,
-                word.Probability)).ToArray();
-        }
+        try { return await ReadWordsAsync(TranscriptSource(row), ct); }
         catch (TranscriptValidationException error)
         {
             throw Conflict("narration_transcript_unreadable", $"A transcrição registrada não pôde ser lida: {error.Message}");
         }
     }
+
+    private static async Task<NarrationTranscriptWord[]> ReadWordsAsync(TranscriptRevisionSource source, CancellationToken ct) =>
+        [.. (await new TranscriptSnapshotReader().ReadAsync(source, ct)).Words.Select(word =>
+            new NarrationTranscriptWord(word.Index, word.Text, word.StartSeconds, word.EndSeconds, word.Probability))];
 
     /// <summary>Snapshot-reader source of a narration transcript (paths are stored relative to the data root).</summary>
     internal TranscriptRevisionSource TranscriptSource(NarrationTranscript row) =>
@@ -164,6 +219,10 @@ public sealed partial class NarrationService
     internal static TranscriptRevisionSource TranscriptSourceFor(AppPaths paths, NarrationTranscript row) =>
         new(row.SchemaVersion, paths.SafeUnderRoot(Path.Combine(paths.Root, row.JsonPath)), row.DurationSeconds, row.WordCount,
             IsWordAnalysisCompatible: true, IncompatibilityReason: null, row.ContentHash);
+
+    private TranscriptRevisionSource PassSource(string jsonPath, double durationSeconds, int wordCount, string contentHash) =>
+        new(TranscriptSchema, paths.SafeUnderRoot(Path.Combine(paths.Root, jsonPath)), durationSeconds, wordCount,
+            IsWordAnalysisCompatible: true, IncompatibilityReason: null, contentHash);
 
     /// <summary>Persists the transcription command of a freshly published (or requested) revision in the caller's transaction.</summary>
     private static void AddTranscriptionJob(AppDbContext db, Guid productionProjectId, Guid revisionId, DateTimeOffset now)
@@ -203,11 +262,16 @@ public sealed partial class NarrationService
         var profile = ReadProfile(await FindProfileAsync(db, revision.ProductionProjectId, revision.ProfileId, ct));
         var existing = await db.Set<NarrationTranscript>().AsNoTracking().Where(row => row.NarrationRevisionId == revision.Id)
             .Select(row => (Guid?)row.Id).SingleOrDefaultAsync(ct);
-        return new TranscriptionSetup(work.ProductionProjectId, revision, profile.Language, existing);
+        var script = SpokenParagraphs(await db.Set<NarrationSegment>().AsNoTracking().Where(row => row.NarrationRevisionId == revision.Id).ToListAsync(ct));
+        return new TranscriptionSetup(work.ProductionProjectId, revision, profile.Language, script, existing);
     }
 
-    private async Task<NarrationTranscript> InspectTranscriptAsync(TranscribedAudio source, Guid transcriptId, WhisperSelection whisper,
-        string relativeFolder, string json, string srt, CancellationToken ct)
+    /// <summary>
+    /// Validates one Whisper output with the word rules of the media transcripts and reads it again with the Core snapshot reader,
+    /// the one the animation context uses: what is accepted here is exactly what scenes and captions read.
+    /// </summary>
+    private async Task<WhisperPass> InspectPassAsync(TranscribedAudio source, WhisperSelection whisper, string relativeFolder,
+        string json, string srt, CancellationToken ct)
     {
         var folder = paths.SafeUnderRoot(Path.Combine(paths.Root, relativeFolder));
         if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(json)), folder, StringComparison.OrdinalIgnoreCase)
@@ -234,32 +298,18 @@ public sealed partial class NarrationService
         // The words are the temporal authority of captions and scenes: a transcript without usable word times is refused.
         if (TranscriptRevisionService.GetWordAnalysisIncompatibility(document, words, duration) is { } reason)
             throw new InvalidDataException($"A transcrição da narração não pode ser usada por palavra: {reason}");
-        var hash = Convert.ToHexStringLower(SHA256.HashData(content));
-        var row = new NarrationTranscript
-        {
-            Id = transcriptId, ProductionProjectId = source.ProductionProjectId, NarrationRevisionId = source.Id,
-            SourceSha256 = source.Sha256, SchemaVersion = 1, ContentHash = hash,
-            JsonPath = Path.Combine(relativeFolder, Path.GetFileName(json)).Replace('\\', '/'),
-            SrtPath = Path.Combine(relativeFolder, Path.GetFileName(srt)).Replace('\\', '/'),
-            Language = whisper.Language, Model = document.Processing?.Model ?? whisper.Model,
-            ModelConfigurationJson = JsonSerializer.Serialize(new
-            {
-                model = document.Processing?.Model ?? whisper.Model, language = whisper.Language, device = document.Processing?.Device,
-                computeType = document.Processing?.ComputeType, cpuThreads = document.Processing?.CpuThreads,
-                batchSize = document.Processing?.BatchSize,
-            }),
-            DurationSeconds = document.Duration, WordCount = words.Length, CreatedAt = timeProvider.GetUtcNow(),
-        };
+        var pass = new WhisperPass(whisper, document.Processing, Path.Combine(relativeFolder, Path.GetFileName(json)).Replace('\\', '/'),
+            Path.Combine(relativeFolder, Path.GetFileName(srt)).Replace('\\', '/'), Convert.ToHexStringLower(SHA256.HashData(content)),
+            document.Duration, words.Length);
         try
         {
-            // The same reader the animation context uses: what is published here is exactly what scenes and captions read.
-            await new TranscriptSnapshotReader().ReadAsync(TranscriptSource(row), ct);
+            var snapshot = await new TranscriptSnapshotReader().ReadAsync(PassSource(pass.JsonPath, pass.DurationSeconds, pass.WordCount, pass.ContentHash), ct);
+            return pass with { Words = snapshot.Words };
         }
         catch (TranscriptValidationException error)
         {
             throw new InvalidDataException($"A transcrição da narração é inválida: {error.Message}", error);
         }
-        return row;
     }
 
     /// <summary>Publishes <paramref name="transcript"/> (or attaches the existing one). Returns whether it was published.</summary>
@@ -284,10 +334,10 @@ public sealed partial class NarrationService
         }, ct);
 
     /// <summary>
-    /// Runs <paramref name="work"/> while this task writes its progress (5–90) to the job. If the job stops being Running
+    /// Runs <paramref name="work"/> while this task writes its progress, inside <paramref name="part"/>, to the job. If the job stops being Running
     /// (cancelled elsewhere) the work is cancelled too, which kills the Whisper process tree.
     /// </summary>
-    private async Task<T> RunWithProgressAsync<T>(Guid jobId, Func<Action<double>, CancellationToken, Task<T>> work, CancellationToken ct)
+    private async Task<T> RunWithProgressAsync<T>(Guid jobId, Func<Action<double>, CancellationToken, Task<T>> work, ProgressPart part, CancellationToken ct)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var reports = Channel.CreateBounded<int>(new BoundedChannelOptions(1)
@@ -301,7 +351,7 @@ public sealed partial class NarrationService
             {
                 return await work(percent =>
                 {
-                    var value = 5 + (int)Math.Clamp(Math.Round(percent * 0.85), 0, 85);
+                    var value = part.From + (int)Math.Round(Math.Clamp(percent, 0, 100) / 100 * (part.To - part.From));
                     if (Interlocked.Exchange(ref last, value) != value)
                         reports.Writer.TryWrite(value);
                 }, linked.Token);
@@ -331,5 +381,5 @@ public sealed partial class NarrationService
 
     /// <summary>The WAV a transcript describes: a narration revision's master or a voice test's (project <see cref="Guid.Empty"/>).</summary>
     private sealed record TranscribedAudio(Guid ProductionProjectId, Guid Id, string Sha256, long Frames, int SampleRate);
-    private sealed record TranscriptionSetup(Guid ProductionProjectId, NarrationRevision Revision, string Language, Guid? Existing);
+    private sealed record TranscriptionSetup(Guid ProductionProjectId, NarrationRevision Revision, string Language, IReadOnlyList<SpokenParagraph> Script, Guid? Existing);
 }

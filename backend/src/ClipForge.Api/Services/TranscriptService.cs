@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClipForge.Api.Models;
 using ClipForge.Core.Editing;
+using ClipForge.Core.Transcripts;
 
 namespace ClipForge.Api.Services;
 
@@ -26,19 +27,29 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         var python = Path.IsPathRooted(configuredPython) || configuredPython == "python"
             ? configuredPython
             : Path.GetFullPath(Path.Combine(repositoryRoot, configuredPython));
-        var (model, language) = whisper ?? DefaultWhisper;
+        var pass = whisper ?? DefaultWhisper;
         var cpuThreads = configuration.GetValue("Worker:CpuThreads", Math.Max(1, Environment.ProcessorCount - 2));
-        var batchSize = configuration.GetValue("Worker:BatchSize", 8);
-        var hotwords = configuration["Worker:Hotwords"] ?? "";
+        var batchSize = Math.Min(configuration.GetValue("Worker:BatchSize", 8), pass.MostWindows ?? int.MaxValue);
+        var hotwords = pass.Unprompted ? "" : string.Join(", ", new[] { configuration["Worker:Hotwords"], pass.Hint }.Where(words => !string.IsNullOrWhiteSpace(words)));
+        string[] stretches = [];
+        if (pass.Stretches is { Count: > 0 })
+        {
+            // A file: the script of a long narration does not fit in a command line.
+            var file = Path.Combine(outputDirectory, "hints.json");
+            await File.WriteAllTextAsync(file, JsonSerializer.Serialize(
+                pass.Stretches.Select(stretch => new { text = stretch.Text, start = stretch.StartSeconds, end = stretch.EndSeconds })), ct);
+            stretches = ["--hint-stretches", file];
+        }
+        string[] options = [.. pass.Sequential ? ["--sequential"] : Array.Empty<string>(), .. pass.LocalOnly ? ["--local-files-only"] : Array.Empty<string>(), .. stretches];
         await runner.RunStreamingAsync(python, [paths.WorkerScript, "--audio", audioPath, "--output-dir", outputDirectory,
-            "--model", model, "--device", "cpu", "--compute-type", "int8", "--language", language,
+            "--model", pass.Model, "--device", "cpu", "--compute-type", "int8", "--language", pass.Language,
             "--cpu-threads", cpuThreads.ToString(CultureInfo.InvariantCulture), "--batch-size", batchSize.ToString(CultureInfo.InvariantCulture),
-            "--hotwords", hotwords], line =>
+            "--hotwords", hotwords, .. options], line =>
             {
                 if (TryParseProgress(line, out var progress)) onProgress?.Invoke(progress);
             }, null, ct, paths.RepositoryRoot, TimeSpan.FromHours(12));
         var json = Path.Combine(outputDirectory, "transcript.json"); var srt = Path.Combine(outputDirectory, "transcript.srt");
-        if (!File.Exists(json) || !File.Exists(srt)) throw new InvalidOperationException("O worker não gerou os arquivos de transcrição esperados.");
+        if (!File.Exists(json) || !File.Exists(srt)) throw new InvalidDataException("O worker não gerou os arquivos de transcrição esperados.");
         return (json, srt);
     }
 
@@ -420,7 +431,28 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
 public sealed record TranscriptionProgress(string Stage, double Percent, int? EtaSeconds);
 
 /// <summary>faster-whisper model name and the language passed to <c>--language</c>.</summary>
-public sealed record WhisperSelection(string Model, string Language);
+/// <param name="Sequential">One window after the other instead of the batch: slower, and its times never pass the end of the audio.</param>
+/// <param name="LocalOnly">Never look for the model on the network: one that is not installed ends the worker with <see cref="ModelNotInstalled"/>.</param>
+/// <param name="Hint">Words this audio is expected to have, beside the ones of Worker:Hotwords.</param>
+/// <param name="Unprompted">Not even the words of Worker:Hotwords: this pass is there to say what was spoken.</param>
+public sealed record WhisperSelection(string Model, string Language, bool Sequential = false, bool LocalOnly = false, string? Hint = null, bool Unprompted = false)
+{
+    /// <summary>
+    /// The parts of <see cref="Hint"/> and when each is spoken. Whisper keeps about 220 tokens of a hint and hears the rest of a longer
+    /// one badly, so the worker then gives each stretch of audio its own text.
+    /// </summary>
+    public IReadOnlyList<SpokenParagraph>? Stretches { get; init; }
+
+    /// <summary>The most windows of audio the batch hears at once, when Worker:BatchSize would take too much memory.</summary>
+    public int? MostWindows { get; init; }
+
+    /// <summary>Exit code of worker/transcription/transcribe.py (MODEL_NOT_INSTALLED).</summary>
+    public const int ModelNotInstalled = 3;
+
+    public string NotInstalledMessage =>
+        $"O modelo Whisper «{Model}» não está instalado neste computador, e a narração nunca baixa modelos sozinha. Para instalar, com internet, rode na pasta do ClipForge: "
+        + $"& .venv/Scripts/python.exe worker/transcription/install_model.py {Model}. Depois peça a transcrição de novo.";
+}
 public sealed record TranscriptDocument(string? Language, double Duration, List<TranscriptSegment> Segments, bool WordTimestamps = false, TranscriptProcessing? Processing = null);
 public sealed record TranscriptSegment(double Start, double End, string Text, List<TranscriptWord>? Words = null);
 public sealed record TranscriptWord(double Start, double End, string Text, double Probability = 1);

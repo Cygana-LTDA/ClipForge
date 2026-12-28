@@ -1,0 +1,16 @@
+{
+  "environment": {
+    "browser": "159.0.8154.59",
+    "mode": "software",
+    "platform": "win32"
+  },
+  "frames": {
+    "14": "f3f43b79ee851eb69b6d11eee2b9c8da1fa2ef6c920faccad5356973b9c4efca",
+    "30": "065264a7e9699d294945cfec847129db2ce33b535aadcb95c7215160f526bf51",
+    "55": "8f2289d5f8bdb90ec667a951a45ae6e7628277321cd5704bca9cebdf3950377d",
+    "80": "2dd1a5bbf722c6b212e8356dd93944371cd9adc7168b7b8ec58f2952bb1c820b",
+    "125": "f7d1cdaeb4f381b9ae308f157412700fc268783b7e31173e563f846cce5b4fe3",
+    "180": "096e3467cd5779201aa0a7b886b85d6ec58b6c81c648fa250c53e331a62340fd",
+    "215": "4e24d8477e49c1bd81a5ebd4d9ba20f5dbcdef0d3698b8a2523ea360808eddbd"
+  }
+}

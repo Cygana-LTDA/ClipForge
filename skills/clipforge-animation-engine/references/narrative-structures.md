@@ -9,7 +9,7 @@ Props comuns a todos:
 | Prop | Padrão | Uso |
 |---|---|---|
 | `broll` | — | Imagem (Ken Burns) ou vídeo atrás de tudo; veja [`elements-media.md`](elements-media.md). Use `dim` 45–55 para o texto manter o contraste. |
-| `caption` | `mode: "none"` | `punch`, `pill` ou `none` (com narração, ligue explicitamente). Legenda em y 1380. |
+| `caption` | `mode: "none"` | `punch`, `pill` ou `none` (com narração, ligue explicitamente). Legenda em y 1380. A v3 de cada um segue a `text.caption` v7. |
 | `background` | `bg` | Fundo atrás do B-roll. |
 
 Os textos usam caixas de 680 px (margens simétricas de 200) e a fonte é decidida

@@ -9,7 +9,7 @@
 import { findBrand } from '../brand/index.ts';
 import type { ResolvedComposition, ResolvedWord } from '../composition/types.ts';
 import { wordsInWindow } from '../elements/text/caption/chunks.ts';
-import { CAPTION_MODE_STYLE, KEYWORD_BRAND_COLOR, KEYWORD_DEFAULT_COLOR, WIDE_CAPTION_SIZE } from '../elements/text/caption/layout.ts';
+import { CAPTION_MODE_STYLE, captionColors, WIDE_CAPTION_SIZE } from '../elements/text/caption/layout.ts';
 import { contrastMinimum, contrastRatio, relativeLuminance } from './math.ts';
 import { LintCodes, type LintIssue } from './types.ts';
 
@@ -30,10 +30,10 @@ function keywordContrastIssues(composition: ResolvedComposition): LintIssue[] {
   };
   const wide = composition.width > composition.height;
   return composition.scenes.flatMap((scene, i) => (scene.kind !== 'layers' ? [] : scene.layers.flatMap((layer, j): LintIssue[] => {
-    const { mode, tone, keywords, color, keywordColor, keywordTextColor, size } = layer.props;
+    const { mode, tone, keywords, size } = layer.props;
     if (layer.element.id !== 'text.caption' || mode !== 'pill' || tone !== undefined || !Array.isArray(keywords) || keywords.length === 0) return [];
-    const letters = light(keywordTextColor ?? color);
-    const pill = light(keywordColor ?? (layer.element.version >= 5 ? KEYWORD_BRAND_COLOR : KEYWORD_DEFAULT_COLOR).pill);
+    const drawn = captionColors('pill', layer.props, layer.element.version, colors);
+    const [letters, pill] = [light(drawn.keywordText), light(drawn.keyword)];
     if (letters === undefined || pill === undefined) return [];
     const ratio = contrastRatio(letters, pill);
     const minimum = contrastMinimum(Number(size ?? (wide ? WIDE_CAPTION_SIZE.pill : CAPTION_MODE_STYLE.pill.size)), CAPTION_MODE_STYLE.pill.weight);

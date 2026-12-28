@@ -101,3 +101,8 @@ export function KeywordPill({ props, captionVersion = 1 }: { props: KeywordPillP
 export function KeywordPillV2({ props }: { props: KeywordPillProps }) {
   return <KeywordPill props={props} captionVersion={5} />;
 }
+
+/** keyword-pill.scene v3: the caption follows text.caption v7. */
+export function KeywordPillV3({ props }: { props: KeywordPillProps }) {
+  return <KeywordPill props={props} captionVersion={7} />;
+}

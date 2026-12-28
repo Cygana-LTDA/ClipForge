@@ -137,6 +137,8 @@ public sealed record AnimationNarrationReference(
 /// <summary>
 /// One word of the transcript revision on the frame grid: <c>startFrame</c> is the floor of its
 /// start and <c>endFrame</c> (exclusive) the maximum of the ceiling of its end and start + 1.
+/// <see cref="Text"/> is what the captions write: the word as heard, or the one of <c>captionFixes</c> (<see cref="AnimationCaptionFix"/>),
+/// empty when the document hides it. Index and frames are always the transcript's.
 /// </summary>
 public sealed record AnimationCompositionWord(int Index, string Text, int StartFrame, int EndFrame);
 

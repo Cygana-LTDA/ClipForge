@@ -112,13 +112,15 @@ No lugar de `narration`, a cena pode trazer `paragraphs`. A pausa entra depois d
 ```
 
 - Um texto simples é um parágrafo sem pausa. A pausa vai de 0 a 10000 ms.
+- `"seed": 7` no item fixa a semente só daquele parágrafo, nas vozes de GPU.
 - **Frases de até três palavras: junte com vírgula.** A voz de GPU gera cada frase
   sozinha, mesmo no mesmo parágrafo: ponto não junta, e a pausa não melhora o som. Na
   prova com `voxcpm2:designed-ptbr` (28/12/2026), «Parou tudo.» sozinha saiu com 29 s de
   ruído numa semente; com vírgulas, o ruído não apareceu e mais frases foram reconhecidas.
   O começo é o ponto fraco: «Parou» e «Respire» saíram errados em todas as tomadas quando
   abriam a fala, e as cinco frases saíram certas quando «Beba água» veio antes. Leia o
-  `speech-check.json` e a transcrição; se preciso, mude a ordem ou a `--seed`.
+  `speech-check.json` e a transcrição; se preciso, mude a ordem ou
+  [refaça só o trecho](narration.md#refazer-um-trecho-e-voltar-à-tomada-anterior).
 - `narration` e `paragraphs` na mesma cena são recusados.
 - O número de parágrafos entra no limite de 400 do roteiro.
 

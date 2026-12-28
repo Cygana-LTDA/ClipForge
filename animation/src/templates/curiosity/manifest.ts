@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { BACKGROUND_FIELD, BROLL_FIELD, captionField, captionFieldV5, type BackdropProps, type TemplateCaption } from '../shared/fields.ts';
+import { BACKGROUND_FIELD, BROLL_FIELD, captionField, captionFieldV5, captionFieldV7, type BackdropProps, type TemplateCaption } from '../shared/fields.ts';
 
 /**
  * `curiosity.scene` v1 — "Curiosidade pt-BR com palavra-soco" (docs/index.html#animacao-catalogo,
@@ -131,6 +131,13 @@ export const curiosityEntryV2 = defineEntry({
     },
     accent: { type: 'color', required: false, default: 'accent', label: 'Cor de destaque', description: 'Ponto dos chips, selo de acelerado e CTA. O texto do selo e do CTA sai em branco ou preto, o que contrastar mais.' },
   },
+});
+
+/** `curiosity.scene` v3: the caption follows `text.caption` v7 (band, light ground, and its own first and last word). The frames of v2 do not move. */
+export const curiosityEntryV3 = defineEntry({
+  ...curiosityEntryV2,
+  version: 3,
+  props: { ...curiosityEntryV2.props, caption: captionFieldV7(['punch', 'pill'], 'punch') },
 });
 
 export interface CuriosityProps extends BackdropProps {

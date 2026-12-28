@@ -201,7 +201,7 @@ internal sealed partial class AnimationDocumentValidation
     {
         var words = narrationState == NarrationState.Ok
             ? transcript!.Words
-                .Select((word, index) => new AnimationCompositionWord(index, word.Text,
+                .Select((word, index) => new AnimationCompositionWord(index, CaptionText(index, word.Text),
                     AnimationTiming.WordStartFrame(word), AnimationTiming.WordEndFrame(word)))
                 .ToArray()
             : null;

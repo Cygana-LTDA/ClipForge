@@ -80,6 +80,9 @@ export interface ChunkRules {
   sense: CaptionSense;
   /** Blocks the author fixed: exactly these words, whatever the limits; the words around them follow the rules. */
   blocks: readonly CaptionBlock[];
+  /** Words of the transcript the caption keeps to, both included; null when it has none of its own (templates of v7 on). */
+  from: number | null;
+  to: number | null;
   /** Characters of the longest block, for the grouping by sense: what the mode can draw at a readable size. */
   maxChars: number;
 }
@@ -109,6 +112,8 @@ export function chunkRules(mode: CaptionMode, maxWords?: number, sense: CaptionS
     minGapFrames: CAPTION_MIN_GAP_FRAMES,
     sense,
     blocks: [],
+    from: null,
+    to: null,
     maxChars: mode === 'punch' ? Math.floor(CAPTION_WIDTH / (PUNCH_MIN_SIZE * PUNCH_EM_PER_CHAR)) : TWO_LINES_CHARS,
   };
 }
@@ -120,13 +125,13 @@ const TWO_LINES_CHARS = 40;
 export const BRAND_MAX_WORDS = { phrase: 4, window: 5, tone: 3 } as const;
 
 /** The rules of a `text.caption` layer or of the caption of a template, for the components and for the lint. */
-export function captionRules(caption: { mode: CaptionMode | 'phrase' | 'window'; tone?: string; maxWords?: number; blocks?: readonly CaptionBlock[] }, sense: CaptionSense = false): ChunkRules {
-  const { mode, tone, maxWords, blocks = [] } = caption;
+export function captionRules(caption: { mode: CaptionMode | 'phrase' | 'window'; tone?: string; maxWords?: number; blocks?: readonly CaptionBlock[]; fromWord?: number; toWord?: number }, sense: CaptionSense = false): ChunkRules {
+  const { mode, tone, maxWords, blocks = [], fromWord: from = null, toWord: to = null } = caption;
   const brand = mode === 'phrase' || mode === 'window' ? BRAND_MAX_WORDS[mode] : mode === 'pill' && tone ? BRAND_MAX_WORDS.tone : null;
   // The rules of punch are the plain ones: a merge never goes over the word limit.
   return brand === null
-    ? { ...chunkRules(mode as CaptionMode, maxWords, sense), blocks }
-    : { ...chunkRules('punch', maxWords ?? brand, sense), blocks, maxChars: TWO_LINES_CHARS };
+    ? { ...chunkRules(mode as CaptionMode, maxWords, sense), blocks, from, to }
+    : { ...chunkRules('punch', maxWords ?? brand, sense), blocks, from, to, maxChars: TWO_LINES_CHARS };
 }
 
 /** Clause punctuation at the end of a word (after closing quotes/brackets). */
@@ -141,12 +146,15 @@ export function wordAnchor(word: ResolvedWord): number {
   return Math.floor((word.startFrame + word.endFrame - 1) / 2);
 }
 
-/** Words whose anchor lies in [windowStart, windowEnd) (absolute frames), in index order. */
+/**
+ * Words whose anchor lies in [windowStart, windowEnd) (absolute frames), in index order. A word the document hides
+ * (`captionFixes`) has no text and is left out here, before the blocks: its time stays a silence of the caption.
+ */
 export function wordsInWindow(words: readonly ResolvedWord[], windowStart: number, windowEnd: number): ResolvedWord[] {
   return words
     .filter((word) => {
       const anchor = wordAnchor(word);
-      return anchor >= windowStart && anchor < windowEnd;
+      return word.text !== '' && anchor >= windowStart && anchor < windowEnd;
     })
     .sort((a, b) => a.index - b.index);
 }
@@ -252,7 +260,9 @@ export function mergeSimultaneousGroups(groups: ResolvedWord[][], windowStart: n
 
 /** Chunks of the words of one window, with their on-screen ranges (rules 1–5). */
 export function captionChunks(words: readonly ResolvedWord[], windowStart: number, windowEnd: number, rules: ChunkRules): CaptionChunk[] {
-  const groups = mergeSimultaneousGroups(mergeShortGroups(groupWords(wordsInWindow(words, windowStart, windowEnd), rules), rules), windowStart);
+  const { from, to } = rules;
+  const own = wordsInWindow(words, windowStart, windowEnd).filter((word) => (from === null || word.index >= from) && (to === null || word.index <= to));
+  const groups = mergeSimultaneousGroups(mergeShortGroups(groupWords(own, rules), rules), windowStart);
   const chunks: CaptionChunk[] = groups.map((group) => ({ words: group, showFrom: Math.max(windowStart, group[0].startFrame), showUntil: 0 }));
   chunks.forEach((chunk, i) => {
     const group = chunk.words;

@@ -64,17 +64,20 @@ def _match(texts: list[str], words: list[dict[str, Any]], language: str) -> list
     matcher = SequenceMatcher(a=[item.text for _, item in script], b=[item.text for item in heard], autojunk=False)
     found: list[dict[str, Any]] = [{"heardLast": None, "missed": 0} for _ in texts]
     matched = set()
+    own: set[int] = set()
     for block in matcher.get_matching_blocks():
         for k in range(block.size):
             matched.add(block.a + k)
             owner = found[script[block.a + k][0]]
             last = heard[block.b + k].last
+            own.update(range(heard[block.b + k].first, last + 1))
             owner["heardLast"] = last if owner["heardLast"] is None else max(owner["heardLast"], last)
     missed_units: list[set[int]] = [set() for _ in texts]
     for k, (owner, item) in enumerate(script):
         if k not in matched:
             missed_units[owner].update(range(item.first, item.last + 1))
     for owner, text in enumerate(texts):
+        found[owner]["own"] = own
         found[owner]["expected"] = len(tokens(text))
         found[owner]["matched"] = max(0, found[owner]["expected"] - len(missed_units[owner])) if found[owner]["heardLast"] is not None else 0
     return found
@@ -200,25 +203,45 @@ def add_pauses(results: list[dict[str, Any]], words: list[dict[str, Any]], voice
 # ----------------------------------------------------------- what was said, right after it
 
 def check_speech(narrative: dict[str, Any], words: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """One row per paragraph of the script: how much of it Whisper heard, and what it heard there."""
+    """One row per paragraph of the script: how much of it Whisper heard, what it heard there and how many words were too many."""
     rows = [{"scene": scene["name"], "text": p["text"]} for scene in spoken_scenes(narrative) for p in paragraphs_of(scene)]
     found = _match([row["text"] for row in rows], words, narrative.get("language", "pt-BR"))
     at = 0
+    lost = False
     for i, (row, item) in enumerate(zip(rows, found)):
         row.update(matched=item["matched"], expected=item["expected"], ok=item["matched"] >= WELL_SPOKEN * item["expected"])
         if item["heardLast"] is None:
             row["heard"] = ""
+            lost = True
             continue
         end = len(words) - 1 if i == len(rows) - 1 else max(at - 1, item["heardLast"])
         row["heard"] = " ".join(w["text"] for w in words[at:end + 1])
+        # After a paragraph nobody recognised, the words before the first one of this may be of that one.
+        start = next((k for k in range(at, end + 1) if k in item["own"]), at) if lost else at
+        # A word misheard is one missing and one too many: only what is left over was said and is not in the script.
+        extra = max(0, sum(k not in item["own"] for k in range(start, end + 1)) - (item["expected"] - item["matched"]))
+        lost = False
+        if extra:
+            row["extra"] = extra
+            row["ok"] = row["ok"] and extra <= (1 - WELL_SPOKEN) * item["expected"]
         at = end + 1
     return rows
 
 
-def speech_lines(rows: list[dict[str, Any]]) -> list[str]:
+def unchecked_speech(narrative: dict[str, Any]) -> list[dict[str, Any]]:
+    """The rows of a narration nobody heard without the script in hand: `ok` null is neither right nor wrong."""
+    return [{"scene": scene["name"], "text": p["text"], "ok": None} for scene in spoken_scenes(narrative) for p in paragraphs_of(scene)]
+
+
+def speech_lines(rows: list[dict[str, Any]], doubts: int = 0) -> list[str]:
+    """`doubts`: the smaller differences the API pointed out, word by word (`left` of the spelling)."""
+    if any(row["ok"] is None for row in rows):
+        return [f"ATENÇÃO: fala NÃO conferida nos {len(rows)} trechos; ouça todos antes de montar"]
     bad = [row for row in rows if not row["ok"]]
+    if not bad and doubts:
+        return [f"fala conferida: nenhum dos {len(rows)} trechos saiu muito diferente do roteiro; ouça os {doubts} pontos listados acima"]
     if not bad:
         return [f"fala conferida: os {len(rows)} trechos saíram como no roteiro"]
     return [f"ATENÇÃO: {len(bad)} de {len(rows)} trechos podem ter saído errados; ouça antes de montar:"] + [
-        f"  {row['scene']}: roteiro «{row['text']}» · ouvido «{row['heard'] or '(nada parecido)'}» ({row['matched']} de {row['expected']} palavras)"
+        f"  {row['scene']}: roteiro «{row['text']}» · ouvido «{row['heard'] or '(nada parecido)'}» ({row['matched']} de {row['expected']} palavras{f", {row['extra']} a mais" if row.get("extra") else ""})"
         for row in bad]

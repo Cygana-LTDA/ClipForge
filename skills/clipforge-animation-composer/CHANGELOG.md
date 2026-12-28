@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **A legenda se corrige e um trecho se refaz sozinho (2026-12-28).** Tudo opcional.
+  - `audio-narration.json` traz `captionFixes`: a grafia do roteiro onde a palavra casa com a ouvida.
+  - A fala é conferida por uma passada do Whisper sem o roteiro como pista; sem ela, o comando diz «fala NÃO conferida».
+  - `retake` refaz um trecho, com semente escolhida ou não, ou volta a uma tomada anterior, no mesmo projeto de animação; `seed` por parágrafo na narrativa.
+  - `voice-test` compara vozes e sementes sem criar produção.
+  - `text.caption` v7 na tabela de versões.
+
 - **A narrativa manda na fala, e a peça pode não ter fala (2026-12-28).** Tudo opcional: `narrative.json` antigo gera o mesmo pedido.
   - `paragraphs` diz onde a voz quebra e quanto espera. Correção: o texto prometia pausa de 150 a 300 ms entre frases, que não existe entre parágrafos.
   - `durationSeconds` faz cena, ou peça inteira, sem fala; `save` e `asset` ganham `--new-project "Nome"`.

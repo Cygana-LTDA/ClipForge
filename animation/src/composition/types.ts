@@ -104,6 +104,7 @@ export type ResolvedScene = ResolvedTemplateScene | ResolvedLayersScene;
 
 export interface ResolvedWord {
   index: number;
+  /** What the captions write: the word as heard, or the one of `captionFixes`; empty when the document hides it. */
   text: string;
   /** floor of the start. */
   startFrame: number;

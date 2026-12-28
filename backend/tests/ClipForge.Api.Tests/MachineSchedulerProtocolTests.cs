@@ -562,10 +562,14 @@ public sealed class MachineSchedulerJobQueueTests
         {
             var labels = new List<string>();
             foreach (var job in new[] { media, spoken, heard })
-                labels.Add((await JobTestSupport.TurnAsync(db, job, new ConfigurationBuilder().AddInMemoryCollection(settings).Build())).MemoryLabel ?? "");
+            {
+                var turn = await JobTestSupport.TurnAsync(db, job, new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+                labels.Add($"{turn.MemoryLabel}{turn.RamMiB}");
+            }
             return [.. labels];
         }
-        Assert.Equal(["small.en", "medium", "small.en"], await Labels());
+        // The larger model does not fit in the memory of the row, which was measured with the small one.
+        Assert.Equal(["small.en", "medium2700", "small.en"], await Labels());
         settings["Narration:Transcription:PortugueseModel"] = "small.en";                       // it cannot hear Portuguese: the job says so
         Assert.Equal(["small.en", "", "small.en"], await Labels());
     }
