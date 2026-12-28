@@ -342,6 +342,7 @@ relato de quem produziu.
 119. **Estalo de 1 ms em vídeo da Edição sem música: corrigir muda o som de hoje.** O codificador AAC do FFmpeg pode criar um pico
     curto acima do teto. Com música já está corrigido (`-aac_pns 0`). Sem música, usar a mesma opção muda o arquivo de som de todo
     vídeo novo; na fala da prova o estalo não apareceu. Medir em vídeos reais e perguntar ao usuário antes de mudar.
+    O `voz.py mixar` do estúdio também não usa a opção: nele, som igual nos dois lados sai com até −23 dB de diferença, contra −44 com ela.
 
 ### Estúdio em pixel art
 
@@ -359,6 +360,43 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 188. **Acervo: o que falta.** A voz projetada em português é masculina (`appsettings.json`), e história com mulher fica sem voz (veja o item 24). A
     biblioteca não tem o tipo «técnica», que só aparece no `acervo.py`. A conta que projeta a sombra está em dois lugares: `acervo/objetos/sombra_com_forma.py`
     e `motor/sombra_.py`.
+251. **«Como funciona um HD?»: conferência técnica.** O vídeo está aprovado, mas o desenho saiu de pesquisa. Falta alguém da bancada olhar um HD de mesa aberto e dizer se
+    batem o número de bobinas (9) e de polos do ímã (12), o ímã em volta das bobinas, as medidas do eixo e do braço e o descanso na rampa. Melhor antes de publicar: se algo
+    mudar, muda em `pixelstudio/acervo/objetos/hd_aberto.py`, e o vídeo é refeito.
+252. **«Como funciona um HD?»: ver num celular de verdade.** A leitura das etiquetas em tamanho real e o som no alto-falante só foram medidos no computador.
+
+As de 253 a 266 vieram de «Como funciona um HD?», o primeiro vídeo só de objeto. O usuário mandou anotar todas em 28/12/2026. O relato, com o custo de
+cada uma, está em `artifacts/historias/shiva-hd-por-dentro/dificuldades-e-melhorias.md`, na mesma ordem de valor.
+
+253. **Conferir o MP4 pronto num comando só.** O `confere` olha gente, fala e letra de placa. Falta receber o MP4 e uma lista de tempos e medir entradas fora da
+    batida, emenda do fim com o começo, trecho parado, tremor de câmera e atraso entre som e imagem, dizendo também o que não conferiu.
+254. **Vídeo contínuo, que emenda no começo.** O jeito manual está no `pixelstudio/README.md`. Falta o estúdio fazer sozinho: `Video.continuo(...)`, com câmera e efeitos
+    que não recomeçam a cada plano, e `volta=True` em `som/compor.py`, com a cauda do fim passando para o começo.
+255. **A música some sem aviso.** Em `som/compor.py`, `grupos` só fecha um grupo quando a saída do trecho não é «segue», que é o padrão de `tr`. Se o último trecho
+    termina assim, o grupo inteiro não toca. Fechar no fim da partitura ou recusar com a frase que ensina, com teste. É pequeno.
+256. **Placa, painel e etiqueta: o que falta.** Já existem em `acervo/efeitos/explica.py`. Falta a etiqueta receber o nome da peça e achar sozinha um ponto visível dela,
+    e o conjunto funcionar na horizontal.
+257. **Fato técnico conferido antes do desenho.** A Skill pede fatos com fonte só em caso real ou curiosidade. Levar para todo vídeo que explica: tabela de fatos no
+    passo do roteiro, com fonte e situação, e nada de folha de modelo enquanto um fato que muda o desenho estiver sem fonte.
+258. **Versões de som num comando só.** Receber o vídeo mudo e as trilhas, igualar o volume, copiar a imagem sem codificar de novo e gravar a tabela de sincronia.
+259. **Guia de vídeo só de objeto.** A Skill aceita história sem fala, mas o resto trata de elenco, boca e legenda. Referência curta: o que ler, o que pular, fundo
+    vazio (`S.ceu`, que não está no README), grupos com nome, `estado` e câmera.
+260. **Ver um objeto sozinho e desmontado.** `folha_objeto <lugar> giro=... estado=...` e uma vista explodida que diga quanto de cada peça fica à vista.
+261. **Giro rápido e batida entre dois quadros.** Uma ajuda `giro(rpm)`, que devolva ângulo e borrão e avise quando a marca cai sempre nos mesmos lugares. Escrever em
+    «Tempo», no README, que as marcas de 0,25 e 0,75 s aparecem 16,7 ms depois da batida.
+262. **Cor fora da paleta e texto onde a rede social tampa.** `paleta=` e `faixa_segura=` como opções do vídeo, com aviso no `confere`, e também aviso de etiqueta sobre a
+    própria peça.
+263. **Alternativas sem apagar a versão mostrada.** `versao=` em `quadro`, `quadros` e `previa`, e `previa 26.5 29` dando a volta em vídeo que emenda.
+264. **Erros que dizem o que fazer.** Hoje saem `'prata' is not in list` (rampa registrada fora do lugar), `unexpected keyword argument 'u'` no letreiro e
+    `No module named 'fonte'` (faltou importar `estudio` antes).
+265. **Matérias foscas e efeitos em fundo claro.** O fio de cabelo e os estilhaços com contorno já estão no acervo. Faltam uma folha de matérias (metal, borracha, cabelo,
+    papel) e o contorno como opção nos outros efeitos.
+266. **Miudezas do estúdio:**
+    - `silencio` cala planos inteiros: aceitar início e duração;
+    - o detector de estalos acusou o começo normal de notas graves: dizer qual instrumento causou;
+    - «LABS» some no logotipo da Shiva com menos de 96 pixels: versão para tela pequena, aprovada pela marca;
+    - conferir se o cache nota mudança num módulo do próprio vídeo, sem precisar de ajuda;
+    - o pedido só começar com os anexos citados já na pasta.
 
 ### Motor de animação
 
