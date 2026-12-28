@@ -228,8 +228,18 @@ def check_speech(narrative: dict[str, Any], words: list[dict[str, Any]]) -> list
     return rows
 
 
-def speech_lines(rows: list[dict[str, Any]]) -> list[str]:
+def unchecked_speech(narrative: dict[str, Any]) -> list[dict[str, Any]]:
+    """The rows of a narration nobody heard without the script in hand: `ok` null is neither right nor wrong."""
+    return [{"scene": scene["name"], "text": p["text"], "ok": None} for scene in spoken_scenes(narrative) for p in paragraphs_of(scene)]
+
+
+def speech_lines(rows: list[dict[str, Any]], doubts: int = 0) -> list[str]:
+    """`doubts`: the smaller differences the API pointed out, word by word (`left` of the spelling)."""
+    if any(row["ok"] is None for row in rows):
+        return [f"ATENÇÃO: fala NÃO conferida nos {len(rows)} trechos; ouça todos antes de montar"]
     bad = [row for row in rows if not row["ok"]]
+    if not bad and doubts:
+        return [f"fala conferida: nenhum dos {len(rows)} trechos saiu muito diferente do roteiro; ouça os {doubts} pontos listados acima"]
     if not bad:
         return [f"fala conferida: os {len(rows)} trechos saíram como no roteiro"]
     return [f"ATENÇÃO: {len(bad)} de {len(rows)} trechos podem ter saído errados; ouça antes de montar:"] + [

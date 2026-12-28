@@ -5,6 +5,8 @@ import pytest
 
 import composer
 import narrate_fake
+import narration_takes
+import word_timing
 
 SCENE = {"name": "Abertura", "beat": "gancho", "visual": "sala", "paragraphs": ["Respire fundo.", {"text": "Durma cedo.", "seed": 7}]}
 NARRATIVE = {"title": "Rotina", "language": "pt-BR", "brand": "pixel", "voice": narrate_fake.VOICE, "scenes": [SCENE],
@@ -49,15 +51,44 @@ def narrate(fake, tmp_path, **answers):
 
 def test_the_caption_gets_the_spelling_of_the_script_and_the_check_stays_on_what_was_heard(tmp_path, fake, capsys):
     fixes = [{"word": 0, "text": "Respire"}, {"word": 3, "hide": True}]
-    spelling = {"captionFixes": fixes, "left": [{"script": "Durma cedo.", "heard": "que bacana"}], "scriptWords": 4, "differentBefore": 3, "differentAfter": 2}
+    spelling = {"captionFixes": fixes, "left": [{"script": "Durma cedo.", "heard": "que bacana"}], "scriptWords": 4, "differentBefore": 3, "differentAfter": 2, "checked": True}
     refused = [{"model": "medium", "reason": "Transcrição tem timestamp de segmento inválido."}]
     assert narrate(fake, tmp_path, words=("Espar", "fundo.", "que", "bacana"), spelling=spelling, refused=refused) == 0
     block = json.loads((tmp_path / "o" / "audio-narration.json").read_text(encoding="utf-8"))
     assert block["captionFixes"] == fixes and len(block) == 4
     shown = capsys.readouterr().out
-    assert "das 4 palavras, 3 diferem do roteiro como foi ouvido e 2 depois da correção" in shown and "roteiro «Durma cedo.» · ouvido «que bacana»" in shown
+    assert "das 4 palavras, 3 saíram escritas diferente do roteiro e 2 continuam depois da correção" in shown and "roteiro «Durma cedo.» · ouvido «que bacana»" in shown
     assert "saída do modelo medium foi recusada (Transcrição tem timestamp" in shown
     assert "ATENÇÃO: 2 de 2 trechos" in shown
+
+
+def test_what_the_voice_said_comes_from_the_pass_without_the_script(tmp_path, fake, capsys):
+    """The transcript has the hint and writes the script; the voice said something else."""
+    assert narrate(fake, tmp_path, words=("Respire", "fundo.", "Durma", "cedo."), spoken=("Spair", "fundo.", "que", "bacana")) == 0
+    shown = capsys.readouterr().out
+    assert "ATENÇÃO: 2 de 2 trechos" in shown and "roteiro «Durma cedo.» · ouvido «(nada parecido)»" in shown and "saíram como no roteiro" not in shown
+    assert [row["ok"] for row in json.loads((tmp_path / "o" / "speech-check.json").read_text(encoding="utf-8"))] == [False, False]
+
+
+def test_a_single_word_said_otherwise_is_not_called_like_the_script(tmp_path, fake, capsys):
+    spelling = {**narrate_fake.NOTHING_TO_FIX, "left": [{"script": "sete", "heard": "seis"}]}
+    assert narrate(fake, tmp_path, words=("Respire", "fundo.", "Durma", "cedo."), spelling=spelling) == 0
+    shown = capsys.readouterr().out
+    assert "ouça, sem correção proposta: roteiro «sete» · ouvido «seis»" in shown and "ouça os 1 pontos listados acima" in shown
+    assert "saíram como no roteiro" not in shown
+
+
+@pytest.mark.parametrize("answers", [{"unchecked": "A passada sem pista falhou: medium: sem memória"}, None])
+def test_without_that_pass_the_speech_is_not_checked(tmp_path, fake, capsys, monkeypatch, answers):
+    if answers is None:                                  # an API of before the second pass
+        old = narrate_fake.heard
+        monkeypatch.setattr(narrate_fake, "heard", lambda *a: {k: v for k, v in old(*a).items() if k != "speechCheck"})
+    assert narrate(fake, tmp_path, words=("Respire", "fundo.", "Durma", "cedo."), **(answers or {})) == 0
+    shown = capsys.readouterr().out
+    assert "fala NÃO conferida nos 2 trechos" in shown and "fala conferida" not in shown
+    assert not answers or "sem memória" in shown
+    assert [row["ok"] for row in json.loads((tmp_path / "o" / "speech-check.json").read_text(encoding="utf-8"))] == [None, None]
+    assert narration_takes.take_lines(TWO, word_timing.unchecked_speech(NARRATIVE))[0] == "1. «Respire fundo.»  fala não conferida"
 
 
 def test_without_a_fix_the_block_has_the_three_fields_of_before(tmp_path, fake):

@@ -97,8 +97,9 @@ transcrição e grava em `--out`:
   palavras bateram. O comando lista os que ficaram abaixo de 80% ou com mais de 20% de
   palavras a mais (`extra`): ouça esses antes de
   montar. É aviso, não reprovação, e número por extenso ou em algarismos conta igual.
-  Em português o Whisper recebe o roteiro como pista e pode escrever certo o que a voz
-  disse errado: o aviso não substitui ouvir;
+  Em português, o que se confere é uma segunda passada do Whisper, sem o roteiro como pista
+  (`speechCheck` do `transcript.json`). Se ela falta, o comando diz «fala NÃO conferida»:
+  ouça tudo ou refaça a narração. O aviso não substitui ouvir;
 - `audio-narration.json`: o bloco `audio.narration` do documento (os dois IDs
   e o `transcriptContentHash`), tirado do `basis.narration` do pacote de
   intercâmbio (`POST /projects/{id}/package`), sem ler nada do disco da API, com as
@@ -155,7 +156,7 @@ respeite o lock de trabalho pesado da máquina.
 - O `narrate` e o `retake` já gravam no `audio-narration.json` as correções em que a
   palavra do roteiro casa com a ouvida, em posição e tempo, e dizem quantas palavras
   diferem do roteiro antes e depois.
-- Onde pode ter sido dita outra coisa, nada é corrigido: o comando mostra o trecho. Ouça-o
+- Onde a passada sem pista ouviu outra coisa, nada é corrigido: o comando mostra o trecho. Ouça-o
   e acrescente a correção à mão ou refaça o trecho.
 - Para voltar ao que o Whisper ouviu, apague o item. Regras do campo:
   `docs/index.html#animacao-legenda-correcao`. No Studio, fica em **Documento**, «Palavras
@@ -175,8 +176,8 @@ trechos continuam os mesmos.
 
 - O número do trecho é o do `speech-check.json`. Cada troca cria uma revisão nova da
   narração, com outra transcrição, e regrava os arquivos de `--out`.
-- **Refaça o `align`.** O trecho novo pode ter outra duração, e os índices podem mudar. O
-  comando avisa quando uma palavra mudou de índice. Atualize também `audio.narration`,
+- **Refaça o `align`** depois de toda troca. O trecho novo pode ter outra duração, e os
+  índices podem mudar; o comando lembra disso sempre, sem dizer quais mudaram. Atualize também `audio.narration`,
   `keywords` e `captionFixes` do documento.
 - Semente fixa num trecho desde a primeira narração: `"seed"` no item de `paragraphs`
   ([`narrative-method.md`](narrative-method.md#onde-a-voz-quebra-e-quanto-espera)).

@@ -15,7 +15,7 @@ from typing import Any
 
 from narrative_file import ComposerError, load_narrative
 from narration_wait import ACTIVE, Progress, job_line, narration_failure, narration_line
-from word_timing import check_speech, speech_lines, transcript_words
+from word_timing import check_speech, speech_lines, transcript_words, unchecked_speech
 
 PROD = "/api/production-projects"
 TESTS = "/api/narration-tests"
@@ -75,10 +75,16 @@ def write_narration(api: Any, narrative: dict[str, Any], out: Path, ids: dict[st
     print(f"narração {rev['id']} ({transcript.get('durationMilliseconds')} ms, {len(words)} palavras, modelo {transcript.get('model')})")
     print("\n".join(refused_lines(transcript) + spelling_lines(spelling)))
     # Said now, while making the stretch again costs one take, and not after the document is written over it. What is
-    # checked is what was heard, never the caption with the spelling of the script: that one would always look right.
-    speech = check_speech(narrative, transcript_words(transcript))
+    # checked is what a pass without the script as a hint heard: with it, Whisper writes the script over a voice mistake.
+    check = transcript.get("speechCheck") or {"status": "unchecked", "reason": "a API não diz o que foi ouvido sem pista"}
+    if check["status"] == "checked":
+        speech = check_speech(narrative, transcript_words(check))
+        print(f"fala ouvida sem pista pelo modelo {check['model']}")
+    else:
+        speech = unchecked_speech(narrative)
+        print(f"sem conferência da fala: {check.get('reason')}")
     _write_json(out / "speech-check.json", speech)
-    print("\n".join(speech_lines(speech)))
+    print("\n".join(speech_lines(speech, len(spelling["left"]))))
     return block
 
 
@@ -88,10 +94,10 @@ def refused_lines(transcript: dict[str, Any]) -> list[str]:
 
 def spelling_lines(spelling: dict[str, Any]) -> list[str]:
     before, after, total = spelling["differentBefore"], spelling["differentAfter"], spelling["scriptWords"]
-    if not before:
-        return [f"legenda: as {total} palavras saíram como no roteiro"]
-    lines = [f"legenda: das {total} palavras, {before} diferem do roteiro como foi ouvido e {after} depois da correção (captionFixes em audio-narration.json)"]
-    return lines + [f"  ficou como foi ouvido: roteiro «{item['script']}» · ouvido «{item['heard'] or '(nada)'}»" for item in spelling["left"]]
+    # Of the caption alone: what is written like the script may have been said in another way.
+    lines = [f"legenda: das {total} palavras, {before} saíram escritas diferente do roteiro e {after} continuam depois da correção (captionFixes em audio-narration.json)"
+             if before else f"legenda: as {total} palavras estão escritas como no roteiro"]
+    return lines + [f"  ouça, sem correção proposta: roteiro «{item['script'] or '(nada)'}» · ouvido «{item['heard'] or '(nada)'}»" for item in spelling["left"]]
 
 
 # ------------------------------------------------------------------------- takes
@@ -134,8 +140,9 @@ def take_lines(paragraphs: list[dict[str, Any]], speech: list[dict[str, Any]]) -
     lines = []
     for i, paragraph in enumerate(paragraphs):
         # The check has one row per paragraph of the script, in its order.
-        wrong = len(speech) == len(paragraphs) and not speech[i]["ok"]
-        lines.append(f"{paragraph['number']}. «{paragraph['text']}»" + (f"  ATENÇÃO, ouvido «{speech[i]['heard']}»" if wrong else ""))
+        row = speech[i] if len(speech) == len(paragraphs) else {"ok": True}
+        lines.append(f"{paragraph['number']}. «{paragraph['text']}»"
+                     + ("  fala não conferida" if row["ok"] is None else "" if row["ok"] else f"  ATENÇÃO, ouvido «{row['heard']}»"))
         for k, take in enumerate(paragraph["takes"], start=1):
             seed = "sem seed" if take.get("seed") is None else f"seed {take['seed']}"
             review = {"approved": ", aprovada", "rejected": ", rejeitada"}.get((take.get("review") or {}).get("decision"), "")
