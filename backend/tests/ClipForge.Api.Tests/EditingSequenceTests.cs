@@ -227,6 +227,8 @@ public sealed class EditingSequenceTests : IAsyncLifetime
     [InlineData("""{"op":"trim","words":{"transcriptRevisionId":"b674d36e-b910-4aaf-8c45-1efba749d252","contentHash":"hash","startWordIndex":0,"endWordIndex":1,"startSeconds":0}}""")]
     [InlineData("""{"op":"captions","segmentId":"b674d36e-b910-4aaf-8c45-1efba749d252"}""")]
     [InlineData("""{"op":"insert","newSegmentId":"b674d36e-b910-4aaf-8c45-1efba749d252","atFrame":0,"placement":"gap"}""")]
+    [InlineData("""{"segmentId":"b674d36e-b910-4aaf-8c45-1efba749d252","atFrame":0}""")]
+    [InlineData("{}")]
     public void ContractRejectsInvalidOperationsAtTheirIndex(string operation)
     {
         using var json = JsonDocument.Parse($$$"""

@@ -179,7 +179,8 @@ public static class SequenceAssemblyContract
                 operations[i] = operation.Deserialize<AssemblyOperation>(Json) ?? throw new JsonException();
                 if (operations[i] is SetVideoFinish finish) operations[i] = finish with { Unsaid = Unsaid(operation) };
             }
-            catch (JsonException)
+            // An operation without «op» has no type to be read into, and the reader says so with another kind of error.
+            catch (Exception error) when (error is JsonException or NotSupportedException)
             {
                 throw new AssemblyOperationException(i, SequenceTitleMotion.Refusal(envelope.Operations[i]) ?? "Operação desconhecida ou com campos inválidos, repetidos ou ausentes.");
             }
