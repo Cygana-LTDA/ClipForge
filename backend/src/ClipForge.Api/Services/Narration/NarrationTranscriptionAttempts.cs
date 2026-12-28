@@ -153,6 +153,15 @@ public sealed partial class NarrationService
         return (null, refused);
     }
 
+    /// <summary>What <see cref="SpeechCheckAsync"/> answers by the record alone: the file of the pass is not opened for a status.</summary>
+    private static bool HasSpeechCheck(NarrationTranscript row)
+    {
+        using var document = JsonDocument.Parse(row.ModelConfigurationJson);
+        return !document.RootElement.TryGetProperty("hint", out _)
+            || (document.RootElement.TryGetProperty("check", out var recorded)
+                && recorded.Deserialize<RecordedSpeechCheck>(ProductionJson.Options) is { JsonPath: not null, ContentHash: not null });
+    }
+
     /// <summary>What checks the voice of a transcript. A transcript made without a hint, as all the older ones, checks itself.</summary>
     private async Task<NarrationSpeechCheck> SpeechCheckAsync(NarrationTranscript row, IReadOnlyList<NarrationTranscriptWord> words, CancellationToken ct)
     {

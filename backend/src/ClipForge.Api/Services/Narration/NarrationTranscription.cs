@@ -244,7 +244,7 @@ public sealed partial class NarrationService
         var latest = jobs.OrderByDescending(row => row.Job.CreatedAt).ThenBy(row => row.JobId).FirstOrDefault();
         if (transcript is not null)
             return new NarrationTranscriptStatus("completed", transcript.Id, latest?.JobId, transcript.Language, transcript.Model,
-                transcript.WordCount, null);
+                transcript.WordCount, null, HasSpeechCheck(transcript));
         return latest is null
             ? new NarrationTranscriptStatus("missing", null, null, null, null, null, null)
             : new NarrationTranscriptStatus(latest.Job.Status, null, latest.JobId, null, null, null, latest.Job.ErrorMessage);

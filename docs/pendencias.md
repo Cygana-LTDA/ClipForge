@@ -286,27 +286,20 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 
 Os itens 163 a 190 vêm das cinco peças produzidas em 26/12/2026 (Pill, Curiosidade, DataSound, Lotus na horizontal e uma cena em
 pixel art), a pedido do usuário. Nenhuma dificuldade impediu uma peça. «Conferido» quer dizer que a linha foi vista no código; o resto é
-relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram mais tempo.
+relato de quem produziu.
 
 ### Narração e legenda
 
-163. **Frase de até três palavras ainda sai errada às vezes.** O `narrative.json` já diz onde quebrar e quanto esperar, e juntar as frases com
-    vírgula acabou com o ruído. Mas na prova de 28/12, com `voxcpm2:designed-ptbr`, uma de duas tentativas saiu toda certa, e quando a fala
-    abre com «Parou» ou «Respire» o começo sai errado quase sempre. O programa avisa o trecho (`speech-check.json`); mudar a ordem ou a
-    semente resolve caso a caso. Fazer junto com a escolha de tomadas (166).
-164. **A transcrição padrão erra em português.** Sem configuração, usa o Whisper `small` (conferido: `NarrationTranscription.cs:39`). Com o `medium`
-    e as palavras do tema, uma peça foi de cerca de 20 palavras erradas para 2. Usar o `medium` em português quando já estiver instalado e dar o
-    texto do roteiro como pista em cada narração: `Worker:Hotwords` vale para o servidor inteiro. O mesmo áudio também sai com outra
-    grafia a cada revisão; transcrever cada trecho sozinho evitaria isso.
-165. **A legenda não pode ser corrigida.** Ela mostra o que o Whisper ouviu, e duas peças saíram com uma palavra diferente do roteiro. Falta usar a
-    grafia do roteiro aprovado quando a palavra casa em tempo e posição, e aceitar troca ou retirada por índice no documento. Pronto quando
-    uma palavra muda sem gerar áudio nem mexer no tempo dela.
-166. **Refazer um trecho da narração é sorteio.** A tomada nova acerta uma cena e estraga outra. Não dá para voltar à anterior nem escolher a semente
-    por parágrafo, e cada revisão cria outro projeto de animação, com as imagens importadas de novo. Guardar as tomadas de cada trecho e deixar
-    escolher. O `POST /api/narration-tests` ajuda a achar a semente, mas o `composer.py` não o oferece (conferido); dois de cinco testes
-    falharam com «timestamp de segmento inválido», sem nova tentativa.
-168. **Legenda sobre imagem clara some.** O kit `pixel` não tem faixa de fundo opcional, e o destaque rosa do `cygana` perde contraste no claro. Nos
-    templates, a legenda também não aceita começo e fim próprios.
+163. **Frase de até três palavras ainda sai errada às vezes.** O `narrative.json` já diz onde quebrar e quanto esperar, o programa avisa o trecho
+    (`speech-check.json`) e a tela deixa voltar a uma tomada anterior ou gerar outra com semente. Mas a frase curta sozinha entre duas
+    pausas continua errada: 0 de 3 na prova de 28/12, com `voxcpm2:designed-ptbr`. Juntar a frase à vizinha resolve; falta uma saída para
+    quando ela precisa ficar sozinha.
+248. **Narração: o que sobrou da legenda e da conferência.** Medido em 28/12. Nada impede uma entrega.
+    - Cada revisão transcreve a narração inteira de novo, mesmo quando só um trecho mudou, e a conferência soma de 20 a 40 s por minuto de fala.
+    - Se a voz foge muito do roteiro, a transcrição com pista demora mais: de 109 para 354 s em 45 s de fala.
+    - Sem pista, o Whisper às vezes inventa ou perde uma palavra, e o aviso é falso: quem decide é quem ouve.
+    - A tela diz quando a fala não foi conferida, mas não lista os trechos para ouvir. O `composer.py` lista.
+    - `fromWord` e `toWord` de um intervalo sem palavra nenhuma não dão aviso, e uma faixa da cor do destaque esconde o destaque.
 
 ### Fila e testes
 

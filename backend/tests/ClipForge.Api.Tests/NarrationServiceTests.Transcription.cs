@@ -160,6 +160,7 @@ public sealed partial class NarrationServiceTests
         Assert.Equal([new(3, said[3].Text, false)], spelling.CaptionFixes);
         Assert.Equal((0, "xyzxyzxyz"), (Assert.Single(spelling.Left).FirstWord!.Value, spelling.Left[0].Heard));
         Assert.True(spelling.Checked);
+        Assert.True((await service.GetRevisionAsync(script.ProjectId, revision.Id, Ct)).Transcript!.SpeechChecked);
     }
 
     /// <summary>With a hint Whisper may skip whole stretches: the words that are missing would leave scenes and captions without a time.</summary>
@@ -200,6 +201,7 @@ public sealed partial class NarrationServiceTests
         Assert.Equal(("unchecked", null), (check.Status, check.Words));
         Assert.Contains("medium: ", check.Reason);
         Assert.Contains("small: ", check.Reason);
+        Assert.False((await service.GetRevisionAsync(script.ProjectId, revision.Id, Ct)).Transcript!.SpeechChecked);
         var spelling = await service.GetSpellingAsync(script.ProjectId, revision.Id, Ct);
         Assert.Empty(spelling.CaptionFixes);
         Assert.False(spelling.Checked);

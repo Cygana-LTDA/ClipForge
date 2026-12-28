@@ -145,8 +145,11 @@ function TranscriptStatus({ transcript, disabled, onTranscribe }: {
   transcript: NarrationTranscriptStatus; disabled: boolean; onTranscribe: () => void;
 }) {
   if (transcript.status === 'completed')
-    return <p className="production-media-metadata">Transcrição (Whisper {transcript.model}, {transcript.language}): {transcript.wordCount} palavras ·
-      ID <code>{transcript.transcriptRevisionId}</code></p>
+    return <>
+      <p className="production-media-metadata">Transcrição (Whisper {transcript.model}, {transcript.language}): {transcript.wordCount} palavras ·
+        ID <code>{transcript.transcriptRevisionId}</code></p>
+      {transcript.speechChecked === false && <p role="status">A fala não foi conferida com o roteiro. Ouça a narração inteira antes de aprovar.</p>}
+    </>
   return <div className="production-media-item">
     <p role={transcript.status === 'failed' ? 'alert' : 'status'}>{transcriptLabels[transcript.status] ?? transcript.status}
       {transcript.errorMessage && `: ${transcript.errorMessage}`}</p>

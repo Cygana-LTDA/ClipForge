@@ -118,8 +118,10 @@ public sealed record NarrationRevisionDetail : NarrationRevisionSummary
 /// the status of the latest transcription job (<c>queued</c>, <c>running</c>, <c>failed</c>, <c>cancelled</c>), or
 /// <c>missing</c> for revisions published before automatic transcription.
 /// </summary>
+/// <param name="SpeechChecked">Of a completed transcript: whether a pass without the script as a hint heard the voice (<see cref="NarrationSpeechCheck"/>).</param>
 public sealed record NarrationTranscriptStatus(
-    string Status, Guid? TranscriptRevisionId, Guid? JobId, string? Language, string? Model, int? WordCount, string? ErrorMessage);
+    string Status, Guid? TranscriptRevisionId, Guid? JobId, string? Language, string? Model, int? WordCount, string? ErrorMessage,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? SpeechChecked = null);
 /// <summary>One word of a narration transcript: index and times are authoritative; the script text is not.</summary>
 public sealed record NarrationTranscriptWord(int Index, string Text, double StartSeconds, double EndSeconds, double Probability);
 /// <param name="Refused">Whisper passes whose output failed the validation before this one, with the reason.</param>

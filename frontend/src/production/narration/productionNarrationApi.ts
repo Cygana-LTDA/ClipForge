@@ -42,6 +42,8 @@ export type NarrationTranscriptStatus = {
   status: 'completed' | 'missing' | 'queued' | 'running' | 'failed' | 'cancelled' | string;
   transcriptRevisionId: string | null; jobId: string | null; language: string | null; model: string | null;
   wordCount: number | null; errorMessage: string | null;
+  /** False when no pass without the script as a hint heard the voice: the transcript may write the script over a voice mistake. */
+  speechChecked?: boolean;
 }
 
 export type NarrationRevision = NarrationRevisionSummary & { segments: NarrationSegment[]; transcript?: NarrationTranscriptStatus }
