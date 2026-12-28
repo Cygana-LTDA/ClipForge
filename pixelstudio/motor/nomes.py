@@ -61,6 +61,7 @@ def erros(v):
                 try: return [valor(x,t,q) for t in (0.,q.dur/2,max(q.dur-.01,0))]
                 except Exception as e: diz(f'{onde}: {type(e).__name__}: {e.args[0] if e.args else e}'); return []
             for x,onde in [(q.camera,'câmera'),(q.estado,'estado')]+[(f.k,f'efeito {f.tipo!r}') for f in q.efeitos]+[(a.__dict__,a.nome) for a in list(q.atores)+list(q.close)]: curvas(x,onde)
+            if isinstance(q.legenda,dict): [diz(f'a legenda não tem {k!r}.'+quis(k,('x','y','nome','muda'))) for k in q.legenda if k not in ('x','y','nome','muda')]
             for f in q.efeitos:
                 if f.tipo not in efeitos.EFEITOS: diz(f'o efeito {f.tipo!r} não existe.'+quis(f.tipo,efeitos.EFEITOS)); continue
                 N,tudo=parametros(efeitos.EFEITOS[f.tipo],5)

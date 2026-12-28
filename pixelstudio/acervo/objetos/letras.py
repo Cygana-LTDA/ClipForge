@@ -47,6 +47,7 @@ def letra_tela(q,f,linhas,cor,larg,alt):
     """Letreiro de frente que se lê de longe: cada pixel da letra cai em pixels inteiros da TELA, por isso nenhuma haste some. Cabe em
     larg x alt metros, no meio da face; troca sozinho para a letra miúda quando a do estúdio não cabe. De lado, cai na letra lisa."""
     if not f.any(): return
+    larg,alt=float(np.max(larg)),float(np.max(alt))      # q.w e q.h, a medida da peça, vêm um número por ponto
     fu,fv=np.median(np.broadcast_to(q.fu,q.u.shape)[f]),np.median(np.broadcast_to(q.fv,q.v.shape)[f]); W,H=float(np.max(q.w)),float(np.max(q.h)); torto=np.ptp(np.broadcast_to(q.fu,q.u.shape)[f])>fu*.05
     G=[fonte.escreve(l)[fonte.TOPO:fonte.TOPO+(9 if ',' in l or l!=l.upper() else 7)] for l in linhas]; M=[_miuda(l) for l in linhas]; n=len(linhas); vao=2+2*any(c in 'ÁÉÍÓÚÂÊÔÃÕÀ' for l in linhas[1:] for c in l)      # o til e o agudo moram no vão entre as linhas
     esc=lambda A,h:min(larg/fu/max(a.shape[1] for a in A),alt/fv/(n*h+(n-1)*vao))

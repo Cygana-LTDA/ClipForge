@@ -7,12 +7,13 @@ Linha de comando de qualquer vídeo (ver README.md). procs= vale em todos os que
   python video.py quadro 3.2                   um desenho grande
   python video.py previa [t0 t1]               mp4 pequeno, para mandar e ver no celular, sem trava. numeros=1 escreve plano e segundo no canto; som=voz.wav põe o áudio;
                                                mega=8 limita o tamanho em MB; escala=3 a 6 (padrão 4: 720x1280); na horizontal, 2 a 4 (padrão 3: 1440x810)
-  python video.py confere                      avisos
+  python video.py movimento 3 [7-9]            todos os 12 desenhos por segundo desses planos, uma folha por plano: é onde se vê sombra que desliza e mão que se solta. corte=x0,y0,x1,y1 amplia um pedaço
+  python video.py confere [3 7-9]              avisos; com números, só desses planos
   python video.py final                        mp4 1080x1920 (1920x1080 na horizontal) e o arquivo de tempos; nunca escreve por cima de um vídeo que já existe. Pede a vez da máquina
 Em todos, saida=arquivo troca o nome."""
 import os,sys,time,json,hashlib,subprocess,functools,importlib.util,sysconfig,tempfile,types
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
-import numpy as np, caixas, formato, efeitos
+import numpy as np, caixas, formato, efeitos, avisos_, legenda_, sombra_
 from formato import W,H,ZOOM
 from io_ import write
 from movimento_ import valor,_eh_chaves
@@ -105,14 +106,14 @@ def _desc(x,h,visto,fundo=0):
     elif isinstance(x,type):
         h.update(x.__qualname__.encode())
         if _de_fora(_arquivo(x)): [_desc(getattr(v,'__func__',v),h,visto,fundo+1) for k,v in vars(x).items() if not k.startswith('__') or k=='__init__']; [_desc(b,h,visto,fundo+1) for b in x.__bases__]
-    elif hasattr(x,'__dict__'): _desc(type(x),h,visto,fundo+1); [(h.update(k.encode()),_desc(v,h,visto,fundo+1)) for k,v in x.__dict__.items() if k not in ('_fundos','info','_leg','_linhas','_K','_indice','anota')]
+    elif hasattr(x,'__dict__'): _desc(type(x),h,visto,fundo+1); [(h.update(k.encode()),_desc(v,h,visto,fundo+1)) for k,v in x.__dict__.items() if k not in ('_fundos','info','_leg','_linhas','_K','_indice','anota','de_proposito')]
     else: h.update(repr(type(x)).encode())
 _COD=None
 def _codigo():
     """O que todo vídeo usa: estudio.py, motor/ e gente/ inteiros e as salas aprovadas, que só são importadas na hora de desenhar."""
     global _COD
     if _COD is None:
-        h=hashlib.sha1(); F=[os.path.join(A,'estudio.py')]+[os.path.join(d,f) for p in ('motor','gente') for d,_,L in os.walk(os.path.join(A,p)) for f in L if f.endswith('.py') and f not in ('render_.py','nomes.py')]
+        h=hashlib.sha1(); F=[os.path.join(A,'estudio.py')]+[os.path.join(d,f) for p in ('motor','gente') for d,_,L in os.walk(os.path.join(A,p)) for f in L if f.endswith('.py') and f not in ('render_.py','nomes.py','avisos_.py','folhas_.py')]
         d=os.path.join(A,'acervo','lugares'); F+=[os.path.join(d,f) for f in os.listdir(d) if f.startswith('sala_') and f.endswith('.py')]
         for f in sorted(F): h.update(os.path.relpath(f,A).replace(os.sep,'/').encode()+b'\0'); h.update(open(f,'rb').read())
         _COD=h.digest()
@@ -157,8 +158,13 @@ _V=None
 def carrega(arquivo):
     """Importa o arquivo do vídeo e devolve o objeto Video dele (a variável `v` ou `video`)."""
     s=importlib.util.spec_from_file_location('video_'+os.path.basename(arquivo)[:-3],arquivo); m=importlib.util.module_from_spec(s); sys.modules[s.name]=m; sys.path.insert(0,os.path.dirname(arquivo)); s.loader.exec_module(m)
-    import estudio
-    return next(getattr(m,n) for n in ('v','video') if isinstance(getattr(m,n,None),estudio.Video))
+    return _do_modulo(m) or _sem_v(arquivo)
+def _do_modulo(m): import estudio; return next((getattr(m,n) for n in ('v','video') if isinstance(getattr(m,n,None),estudio.Video)),None)
+def _sem_v(arquivo): raise SystemExit(f'{arquivo}: não achei o vídeo numa variável `v` (ou `video`) deste arquivo. Cada processo do render abre o arquivo em que Video(...) foi chamado e procura por ela: crie o vídeo no arquivo que você roda, v=Video(...), e não num arquivo auxiliar nem dentro de uma função')
+def _abre_nos_filhos(v):
+    """Recusa já, com a causa, o vídeo que os processos do render não vão achar: neles o erro sairia como «processo encerrado de repente»."""
+    M=[m for m in list(sys.modules.values()) if isinstance(m,types.ModuleType) and getattr(m,'__file__',None) and os.path.normcase(os.path.abspath(m.__file__))==os.path.normcase(v.arquivo)]
+    if M and not any(_do_modulo(m) for m in M): _sem_v(v.arquivo)
 def _com_o_pai():
     """Acaba junto com o processo que o criou: morto no meio (janela fechada, tarefa encerrada), ele deixaria estes desenhando ou parados, com a memória presa."""
     import multiprocessing,threading; pai=multiprocessing.parent_process()
@@ -181,6 +187,7 @@ def desenhos(v,ns,procs=2,mudo=False):
     from concurrent.futures import ProcessPoolExecutor,as_completed
     K=chaves(v); R={n:_arq(v,K,n) for n in ns}; falta=[n for n in ns if not _inteiro(R[n])]; t=time.time(); pedidos=procs
     if falta:
+        _abre_nos_filhos(v)
         # lotes do mesmo plano: quem tem câmera parada calcula o fundo uma vez só
         L=[]; at=[]
         for n in falta:
@@ -312,16 +319,16 @@ def revisa(v):
     if v.alvo and not v.alvo[0]<=v.dur<=v.alvo[1]: av.append(f'o vídeo tem {_num(v.dur)} s, fora do alvo de {v.alvo[0]} a {v.alvo[1]} s')
     usadas={f.split('#')[0] for p in v.planos for f in p.falas}; av+=[f'fala {i} não aparece em nenhum plano' for i in v.tab if i not in usadas]
     for p in v.planos:
-        n=f'plano {p.i+1}'
+        n=f'plano {p.i+1}'; av+=filter(None,[avisos_.esticado(p)]); av+=[f'{n}: {q} tem duas sombras, a comum e a projetada: ponha sombra=False no Ator' for q in sombra_.duplas(p)]; av+=[f'{n}: a fala {i} tem {k} letras e fica {_num(s)} s: sem voz, ninguém lê a tempo; dê a ela uns {_num(k/legenda_.LE)} s' for i,s,k in legenda_.corrida(p)]
         for q in [p]+list(p.quadros or []):
             if q.sala in salas.AMBIENTES and salas.sala(q.sala).camera_emprestada and not (isinstance(q.camera,dict) and 'cx' in q.camera): av.append(f'o lugar {q.sala!r} ainda não tem câmera própria para a tela horizontal: sai com a da vertical, e o enquadramento é seu (camera=dict(cx=..., f=..., ...))')
             if q.sala is not None and q.sala not in salas.AMBIENTES: av.append(f'{n}: o lugar {q.sala!r} não existe; há {sorted(salas.AMBIENTES)}')
             for a in q.atores:
                 def acoes(x): return [nome_acao(c) for c in _constantes(x)]
                 if not gente.existe(a.quem): av.append(f'{n}: não conheço o personagem {a.quem!r}'); continue
-                av+=[f'{n}: a expressão {e!r} de {a.nome} não existe; há {gente.EXPRESSOES}' for e in _constantes(a.expressao) if e not in gente.EXPRESSOES]
+                av+=[f'{n}: a expressão {e!r} de {a.nome} não existe; há {gente.expressoes()}' for e in _constantes(a.expressao) if e not in gente.expressoes()]
                 A_=gente.acoes_de(a.quem); av+=[f'{n}: {a.nome} não tem a ação {c!r}' for c in acoes(a.acao) if gente.NOMES.get(c,c) not in A_]
-            for c in q.close: av+=[f'{n}: a expressão {e!r} de {c.nome} não existe em Close; há {rosto.EXPRESSOES}' for e in _constantes(c.expressao) if e not in rosto.EXPRESSOES]
+            for c in q.close: av+=[f'{n}: a expressão {e!r} de {c.nome} não existe em Close; há {rosto.expressoes()}' for e in _constantes(c.expressao) if e not in rosto.expressoes()]
             for x in q.textos:
                 for l in x.texto.split('|'):
                     tam=efeitos.LETRA[x.tam]; g=fonte.largura(l,tam,x.negrito) if '|' in x.texto else max((fonte.largura(w,tam,x.negrito) for w in l.split()),default=0)
@@ -342,8 +349,10 @@ def _olha(p,info,leg,diz,caindo=()):
         if q.get('fio') is not None:
             k=q['fio'].copy()
             for a in q['atores']:
-                if a.get('close'): x0,y0,m=a['tela']; h,w=m.shape; a0,b0,c0,d0=max(y0,0),min(y0+h,H),max(x0,0),min(x0+w,W); k[a0:b0,c0:d0]&=~m[a0-y0:b0-y0,c0-x0:d0-x0]
+                if a.get('close'): x0,y0,m=a['tela']; h,w=m.shape; a0,b0,c0,d0=max(y0,0),min(y0+h,H),max(x0,0),min(x0+w,W); a0<b0 and c0<d0 and np.logical_and(k[a0:b0,c0:d0],~m[a0-y0:b0-y0,c0-x0:d0-x0],out=k[a0:b0,c0:d0])      # o close pode estar inteiro fora da tela: entra depois
             if k.sum()>7: diz("no fundo do close o lustre perde o fio e vira pedaços: use Close(lustre='inteiro') ou Close(lustre='sem')")
+    for q in info.get('quadros',[info]):
+        if q.get('S') is not None and avisos_.sem_parede(q['S'],q['cam'],q['prof'])>40: diz('a câmera mostra o vazio onde seria a parede da direita: comodo só a cria sozinho quando dir < 3; peça comodo(parede_dir=True) na sala')
     if 'quadros' in info: return      # tela dividida: corte de borda ali é normal
     for oque,texto,k in info['letras'] if formato.HORIZONTAL else ():
         l,c=np.where(k); T=formato.TEXTO
@@ -391,45 +400,48 @@ def desliza(v,p):
             else: fecha(); at=[]
         fecha()
     return R
-def confere(v,procs=2):
-    """Acusa o que costuma dar errado e devolve a lista. O que é de propósito se cala com Plano(corte_ok=True), Plano(parado_ok=True), Ator(entra_em_cena=True),
-    Ator(desliza_ok=True), Efeito(rosto_ok=True) e Plano(letra_ok=True)."""
+def confere(v,procs=2,so=None):
+    """Acusa o que costuma dar errado e devolve a lista. so = números dos planos, de 1 em diante (None = todos). O que é de propósito se cala com Plano(corte_ok=True),
+    Plano(parado_ok=True), Ator(entra_em_cena=True), Ator(desliza_ok=True), Efeito(rosto_ok=True) e Plano(letra_ok=True); qualquer outro, com Plano(de_proposito=['pedaço do aviso'])."""
     v.monta(); print(f'duração total: {v.dur:.1f}s em {len(v.planos)} planos'); chaves(v)      # antes de montar qualquer sala, senão a chave do cache sai outra
-    import nomes; av=revisa(v)+nomes.erros(v); [print('- '+a) for a in av]; sys.stdout.flush(); v.anota=True
+    import nomes; av=avisos_.Avisos(v,so); [av.poe(a) for a in revisa(v)+nomes.erros(v)]; sys.stdout.flush(); v.anota=True; P=[p for p in v.planos if not so or p.i+1 in so]
     try:
-        for p in v.planos:
+        for p in P:
             T={.05,p.dur/2,p.dur-.05}; achou={}; letra={}
             for x in p.textos: T|={p.quando(x.ini)+q*((getattr(x,'dura',None) or .2)/.2) for q in (.01,.09) if x.entra=='cai'}
             for x in list(p.textos)+list(p.baloes): a=p.quando(x.ini); b=p.dur if x.fim is None else p.quando(x.fim); T|={(a+b)/2,max(a,b-.05)}
             for x in [e for q in [p]+list(p.quadros or []) for e in q.efeitos if not e.rosto_ok]: a=p.quando(x.ini); b=p.dur if x.fim is None else p.quando(x.fim); T|={min(a+.2,(a+b)/2),(a+b)/2}
             for u in sorted({round(min(max(t,0.),p.dur-.02),2) for t in T}): v._leg=None; img=v.cena(p,u); info=v.info; v.legenda(img,p,u); _olha(p,info,v._leg,lambda m:achou.setdefault(m.split(' (')[0],(m,[]))[1].append(u),[x.texto for x in p.textos if x.entra=='cai' and 0<=u-p.quando(x.ini)<.13*((getattr(x,'dura',None) or .2)/.2)]); _placas(info,letra)
             for m in _miuda(letra) if not p.letra_ok else (): achou[m]=(m,[p.dur/2])
-            for m,us in achou.values(): av.append(f'plano {p.i+1}, em {"; ".join(map(_num,us))} s: {m}'); print('- '+av[-1],flush=True)
+            for m,us in achou.values(): av.poe(f'plano {p.i+1}, em {"; ".join(map(_num,us))} s: {m}')
             for q in [p]+list(p.quadros or []):
-                for nome,acao,t,m in desliza(v,q) if q.sala else (): av.append(f"plano {p.i+1}, em {_num(t)} s: {nome} desliza {_num(m)} m em {acao!r}, sem dar passos: ande antes de {acao!r} ou use Ator(desliza_ok=True)"); print('- '+av[-1],flush=True)
+                for nome,acao,t,m in desliza(v,q) if q.sala else (): av.poe(f"plano {p.i+1}, em {_num(t)} s: {nome} desliza {_num(m)} m em {acao!r}, sem dar passos: ande antes de {acao!r} ou use Ator(desliza_ok=True)")
             if p.sala and not p.quadros:
                 from salas import sala
                 S=sala(p.sala)
                 for u in np.linspace(0,p.dur,5):
                     c=v.camera(p,u,S)
-                    if S.livre and not all(S.livre[e][0]<=getattr(c,e)<=S.livre[e][1] for e in 'xyz'): av.append(f'plano {p.i+1}: a câmera sai do lugar em {u:.1f}s ({c})'); print('- '+av[-1],flush=True); break
+                    if S.livre and not all(S.livre[e][0]<=getattr(c,e)<=S.livre[e][1] for e in 'xyz'): av.poe(f'plano {p.i+1}: a câmera sai do lugar em {u:.1f}s ({c})'); break
     finally: v.anota=False
     # por último o que precisa de todos os desenhos: assim os avisos de cima não se perdem se o tempo acabar
-    R=desenhos(v,list(range(v.n)),procs); ant=None; parado=0
-    for n in range(v.n):
+    N=[n for n in range(v.n) if not so or v.em(n/QPS+1e-6).i+1 in so]; R=desenhos(v,N,procs); ant=None; parado=0; onde=None
+    for n in N:
+        if onde is not None and onde!=n-1: ant=None; parado=0      # o plano pedido não é o seguinte: a conta recomeça
         t=n/QPS; p=v.em(t+1e-6); i=le(R[n]); k=i.copy(); y=int(v.linha_legenda(p,t-p.ini)); k[max(0,y-efeitos.LEG.cima-2):y+efeitos.LEG.passo+efeitos.LEG.alto+efeitos.LEG.baixo]=0      # a legenda mexendo não conta como movimento
-        mov=ant is not None and (ant!=k).any(-1).sum()>25; parado=0 if mov or p.parado_ok else parado+1; ant=k
-        if parado==int(2.5*QPS)+1: av.append(f'{t:.1f}s (plano {p.i+1}): mais de 2,5 s sem nada mexer'); print('- '+av[-1])
-    av=list(dict.fromkeys(av)); print(f'{len(av)} aviso{"s" if len(av)>1 else ""}' if av else 'nenhum aviso'); return av
+        mov=ant is not None and (ant!=k).any(-1).sum()>25; parado=0 if mov or p.parado_ok else parado+1; ant=k; onde=n
+        if parado==int(2.5*QPS)+1: av.poe(f'{t:.1f}s (plano {p.i+1}): mais de 2,5 s sem nada mexer',p.i+1)
+    return av.fecha()
 def main(v,argv=None):
     a=list(sys.argv[1:] if argv is None else argv) or ['folha']; baixa_prioridade(); c=a[0]; r=[float(x) for x in a[1:] if x.replace('.','',1).isdigit()]; op=dict(x.split('=',1) for x in a[1:] if '=' in x); k=dict(saida=op['saida']) if op.get('saida') else {}; procs=max(1,int(op.get('procs',5 if c=='final' else 2))); t=dict(t0=r[0] if r else 0.,t1=r[1] if len(r)>1 else None)
     if c=='folha': folha(v,n=int(op.get('n',24)),passo=int(op['passo']) if 'passo' in op else None,zoom=int(op['zoom']) if 'zoom' in op else None,procs=procs,**t,**k)
     elif c=='quadros': quadros(v,p0=int(r[0]) if r else 1,p1=int(r[1]) if len(r)>1 else int(r[0]) if r else None,procs=procs,**(dict(cols=int(op['cols'])) if 'cols' in op else {}),**k)
     elif c=='quadro': i=v.quadro(int(round((r[0] if r else 0)*QPS))); s=op.get('saida') or os.path.join(v.pasta,v.nome+'-quadro.png'); write(s,i,3); print(s)
     elif c=='previa': mp4(v,op.get('saida') or os.path.join(v.pasta,v.nome+'-previa.mp4'),procs=procs,escala=int(op.get('escala',formato.PREVIA[1])),trancar=False,numeros=op.get('numeros','').lower() in ('1','sim'),som=op.get('som'),mega=float(op['mega'].replace(',','.')) if 'mega' in op else None,**t)
-    elif c=='final': mp4(v,_livre(op.get('saida') or os.path.join(v.pasta,v.nome+'.mp4')),procs=procs)
-    elif c=='confere': confere(v,procs)
+    elif c=='final':
+        quer=op.get('saida') or os.path.join(v.pasta,v.nome+'.mp4'); vai=_livre(quer); print(f'vai gravar {vai}'+(f': {os.path.basename(quer)} já existe e fica como está' if vai!=quer else ''),flush=True); mp4(v,vai,procs=procs)
+    elif c=='confere': confere(v,procs,avisos_.escolha([x for x in a[1:] if '=' not in x],len(v.monta().planos)))
+    elif c=='movimento': import folhas_; folhas_.movimento(v,avisos_.escolha([x for x in a[1:] if '=' not in x],len(v.monta().planos)),procs=procs,corte=op.get('corte'),zoom=int(op.get('zoom',0)),**k)
     elif c=='planos':
-        import nomes; v.monta(); [print(f'p{p.i+1:<2} {p.ini:6.2f} +{p.dur:5.2f}  {p.sala or "-":<14} {",".join(p.falas)}') for p in v.planos]; print(f'total {v.dur:.2f}s'); [print('- '+x) for x in revisa(v)]; E=nomes.erros(v); [print('ERRO '+x) for x in E]
+        import nomes; v.monta(); [print(f'p{p.i+1:<2} {p.ini:6.2f} +{p.dur:5.2f}  {p.sala or "-":<14} {",".join(p.falas)}') for p in v.planos]; print(f'total {v.dur:.2f}s'); R=avisos_.Avisos(v); [R.poe(x) for x in revisa(v)]; E=nomes.erros(v); [print('ERRO '+x) for x in E]
         if E: sys.exit(f'{len(E)} erro{"s" if len(E)>1 else ""} de nome: corrija antes de desenhar')
     else: print(__doc__)

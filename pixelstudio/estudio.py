@@ -27,7 +27,7 @@ from moveis import *
 from io_ import write
 from movimento_ import QPS,FPS,SUAVE,valor,curva_de,Movimento,Caminho,Tremor
 from atuacao_ import ANDAM,corpo,nome_acao,_gente      # _gente: o som de um vídeo já feito pede este nome aqui para medir o passo; sem ele o script não abre
-import atuacao_ as _atuacao, letreiro_ as _letreiro, legenda_ as _legenda      # com _, como tudo que é só do estúdio: nome sem _ aqui vira nome solto em todo vídeo
+import atuacao_ as _atuacao, letreiro_ as _letreiro, legenda_ as _legenda, sombra_ as _sombra      # com _, como tudo que é só do estúdio: nome sem _ aqui vira nome solto em todo vídeo
 def _cor(h): return hexs(h)[0]
 MARCA={ # placa da legenda, letra, bloco da palavra atual, letra dela, cor da marca
  'lotus':dict(placa='#111219',letra='#EFE7CB',bloco='#EB7B88',sobre='#111219',cor='#C9303A'),'pixel':dict(placa='#111219',letra='#F3ECD6',bloco='#BE1622',sobre='#FFFFFF',cor='#BE1622'),
@@ -73,6 +73,7 @@ class Ator:
     acao também aceita (nome, segundos) para começar no meio, e (nome, 'emenda') para começar no ponto em que o braço continua de onde a ação anterior o deixou.
     luz=(r, g, b) multiplica as cores: a tinta da luz do lugar (`cor` é o nome antigo e vale igual). deita='dir' ou 'esq': o desenho de pé virado um quarto de volta,
     com a cabeça para esse lado; vista='cima': o corpo visto de cima, virado para onde anda (girar= manda).
+    boca_nitida=True: pessoa longe, abaixo do tamanho 1, com olhos e boca redesenhados no tamanho final (gente/gente_face.py); sem isso, um sorriso pequeno vira pontos soltos.
     entra_em_cena=True: entra, sai ou aparece cortado de propósito; desliza_ok=True: muda de lugar sem dar passos (carrinho, plataforma). `confere` não acusa."""
     def __init__(s,quem,pos=(0,4),acao='parado',vista=None,expressao='neutro',olhar=(0,0),objeto=None,espelho=None,y=0.,visivel=True,sombra=True,fala=True,nome=None,escala=1.,dz=0.,cor=None,anda='andar',t0=None,modo='linear',entra_em_cena=False,desliza_ok=False,luz=None,deita=None,**extra):
         _lado('Ator(deita=',deita)
@@ -86,11 +87,14 @@ class Close:
     lustre: o que fazer com o que está pendurado no teto atrás do rosto, porque a perda da miudeza some com o fio: 'inteiro' guarda o fio, 'sem' tira a peça
     e deixa a luz dela; None = nada.
     mao='queixo' (ou dict(pose=, x=, y=, ang=, k=, objeto=, sobe=), ou uma lista): a mão na frente do rosto; poses em ROSTO.md, «Mãos». luz=(r, g, b): como no Ator.
-    deitado='dir' ou 'esq': a cabeça para esse lado e o corpo saindo pelo outro; (x, y) continua sendo a base do pescoço."""
-    def __init__(s,quem,vista='frente',x=_padrao(90),y=_padrao(180),expressao='neutro',olhar=(0,0),cabeca=(0,0),espelho=False,fundo=1,escala=_padrao(1.),fala=True,visivel=True,cor=None,lustre=None,luz=None,deitado=None,**extra):
+    deitado='dir' ou 'esq': a cabeça para esse lado e o corpo saindo pelo outro; (x, y) continua sendo a base do pescoço.
+    nome= como no Ator: por quem os efeitos e os balões o chamam, e a boca mexe também na fala de quem tem esse nome.
+    luz_de='baixo' ou 'dir': de que lado vem a luz no rosto (gente/rosto_luz.py); a tinta dela é luz= ou o efeito luz_de_baixo_close."""
+    def __init__(s,quem,vista='frente',x=_padrao(90),y=_padrao(180),expressao='neutro',olhar=(0,0),cabeca=(0,0),espelho=False,fundo=1,escala=_padrao(1.),fala=True,visivel=True,cor=None,lustre=None,luz=None,deitado=None,nome=None,luz_de='esq',**extra):
         _lado('Close(deitado=',deitado)
+        if luz_de!='esq': import rosto_luz; rosto_luz.confere(quem,luz_de); extra=dict(extra,luz_de=luz_de)
         if lustre not in (None,'inteiro','sem'): raise ValueError(f"Close(lustre={lustre!r}): use 'inteiro', 'sem' ou None")
-        s.__dict__.update(quem=quem,vista=vista,x=x,y=y,expressao=expressao,olhar=olhar,cabeca=cabeca,espelho=espelho,fundo=fundo,escala=escala,fala=fala,visivel=visivel,cor=cor,lustre=lustre,luz=luz,deitado=deitado,nome=quem,extra=extra)
+        s.__dict__.update(quem=quem,vista=vista,x=x,y=y,expressao=expressao,olhar=olhar,cabeca=cabeca,espelho=espelho,fundo=fundo,escala=escala,fala=fala,visivel=visivel,cor=cor,lustre=lustre,luz=luz,deitado=deitado,nome=nome or quem,extra=extra)
 class Solto:
     """Desenho em pixels solto no mundo (folha voando, bola, item): fazer = (img, m) ou f(t) -> (img, m), na escala 63 px por metro;
     pos=(x, y, z) no tempo. Faz sombra e passa atrás dos móveis. ancora = (coluna, linha) do desenho que fica em pos; sem ela, o meio da base.
@@ -133,14 +137,22 @@ class Plano:
     camera = dict com x, y, z, giro, incl, f, cx, hz (o que faltar vem da câmera aprovada da sala), mais mira=(x, y, z) ou nome de ator
     com na_tela=(col, lin) (sem ela, perto do meio da tela), e treme=pixels. entra=('iris', .5) ou 'iris': a transição do corte de ANTES deste plano.
     quadros=[Plano, ...] divide a tela (divisao='v', 'h' ou 'diag'); moldura='lembranca'. centro= de cada um é a coluna (a linha, em 'h') que aparece no meio do pedaço dele.
+    sombras=dict(de='nome do ator', luz=(x, y, z)) projeta a silhueta dele na sala, a partir daquela luz (motor/sombra_.py); aí ele leva sombra=False.
     legenda='auto' (ou dict(y='auto', ...)) põe a legenda onde não cobre rosto, mão nem letra, numa linha só para o plano inteiro; em empate, fica a do plano anterior.
+    dict(muda=True): para história sem voz, sem o bloco na palavra atual e com o nome de quem fala em cada fala; nome=True só põe os nomes.
     chave = o instante que o representa na folha de `quadros` (segundos, '50%', 'x-f03+.4'; sem ela o estúdio escolhe).
-    corte_ok=True: gente cortada ou coberta neste plano é de propósito; parado_ok=True: nada mexer também. `confere` se cala."""
-    def __init__(s,sala=None,dur=None,falas=(),antes=.12,folga=.3,pausa=.15,camera=None,atores=(),close=None,estado=None,soltos=(),sobre=(),baloes=(),textos=(),efeitos=(),focos=(),entra=None,legenda=True,quadros=None,divisao='v',moldura=None,cor_fundo='#111219',nome=None,parado_ok=False,letra_ok=False,luz_ator=None,centro=_padrao(90),chave=None,corte_ok=False):
+    corte_ok=True: gente cortada ou coberta neste plano é de propósito; parado_ok=True: nada mexer também. `confere` se cala.
+    de_proposito=['pedaço do aviso', ...]: cala qualquer aviso deste plano que contenha o texto; `confere` conta quantos calou e avisa do que já não cala nada."""
+    def __init__(s,sala=None,dur=None,falas=(),antes=.12,folga=.3,pausa=.15,camera=None,atores=(),close=None,estado=None,soltos=(),sobre=(),baloes=(),textos=(),efeitos=(),focos=(),entra=None,legenda=True,quadros=None,divisao='v',moldura=None,cor_fundo='#111219',nome=None,parado_ok=False,letra_ok=False,luz_ator=None,centro=_padrao(90),chave=None,corte_ok=False,de_proposito=(),sombras=()):
         L=lambda x:list(x) if isinstance(x,(list,tuple)) else [x]
         s.__dict__.update(sala=sala,dur_pedida=dur,falas=L(falas),antes=antes,folga=folga,pausa=pausa,camera=camera or {},atores=L(atores),close=close if isinstance(close,(list,tuple)) else ([close] if close else []),estado=estado or {},soltos=L(soltos),sobre=L(sobre),baloes=L(baloes),textos=L(textos),efeitos=L(efeitos),focos=L(focos),entra=(entra,.45) if isinstance(entra,str) else entra,legenda=legenda,quadros=quadros,divisao=divisao,moldura=moldura,cor_fundo=cor_fundo,nome=nome,parado_ok=parado_ok,letra_ok=letra_ok,luz_ator=luz_ator,centro=centro,chave=chave,corte_ok=corte_ok)
         if isinstance(legenda,str): s.legenda=dict(y=legenda)      # 'auto'
         s.dur=dur or 1.; s.ini=0.; s.marcas={}
+        if de_proposito: s.de_proposito=[de_proposito] if isinstance(de_proposito,str) else list(de_proposito)      # só quando pedido, como todo o resto que é novo: o plano de sempre guarda o que guardava
+        if sombras: s.sombras=_sombra.le(sombras)
+    def __getattr__(s,n):
+        """Só chega aqui o que falta: o que `monta` põe no plano, num script que esqueceu de montar."""
+        raise AttributeError(f"o plano ainda não tem {n!r}: chame v.monta() antes de desenhar ou medir" if n in ('trechos','i') else f'Plano não tem {n!r}')
     def monta(s,tab):
         """Calcula duração e o tempo de cada fala dentro do plano. tab = {id: Fala}. Recusa o que ainda não tem arranjo na tela horizontal."""
         formato.confere_plano(s)
@@ -180,7 +192,8 @@ class Plano:
 class Video:
     """marca = uma das de MARCA ou o nome de qualquer canal, com estilo=dict(cor=, bloco=, sobre=, placa=, letra=) (o que faltar é neutro).
     falas = arquivo .json da pasta do vídeo ou lista; sem ele, procura <nome>.falas.json e <marca>.falas.json na pasta e em ../roteiros.
-    alvo = (mínimo, máximo) em segundos: `planos` e `confere` avisam fora dele. legenda='auto' vale para todo plano que não disser a sua."""
+    alvo = (mínimo, máximo) em segundos: `planos` e `confere` avisam fora dele. legenda='auto' vale para todo plano que não disser a sua,
+    e legenda=dict(...) completa a de cada plano. História sem voz: legenda=dict(muda=True, y='auto', nome={'moradora': 'ANA'}) (motor/legenda_.py)."""
     def __init__(s,marca,falas=None,nome=None,pasta=None,titulo=None,estilo=None,alvo=None,legenda=True):
         s.marca=marca; s.nome=nome or marca; q=inspect.stack()[1].filename; s.arquivo=os.path.abspath(q); s.pasta=pasta or os.path.dirname(s.arquivo); s.planos=[]; s.pronto=False; s.estilo=estilo_de(marca,estilo); s.alvo=alvo; s.anota=False; s.tab={}; s.legenda_padrao=legenda; s._linhas={}; s.letreiros=_letreiro.Letreiros(s._linhas); s.legendas=_legenda.Legendas(s.planos,s.letreiros,s._linhas)
         if not pasta and os.path.dirname(s.arquivo)==A: s.pasta=os.path.join(tempfile.gettempdir(),'pixelstudio',s.nome); os.makedirs(s.pasta,exist_ok=True)      # demo.py: nada do que é produzido fica no repositório
@@ -192,6 +205,7 @@ class Video:
     def plano(s,*a,**k):
         p=a[0] if a and isinstance(a[0],Plano) else Plano(*a,**k)
         if p.legenda is True and isinstance(s.legenda_padrao,str): p.legenda=dict(y=s.legenda_padrao)      # fica no plano: assim entra na chave do cache dele
+        if isinstance(s.legenda_padrao,dict) and p.legenda is not False: p.legenda={**s.legenda_padrao,**(p.legenda if isinstance(p.legenda,dict) else {})}
         s.planos.append(p); s.pronto=False; return p
     def monta(s):
         s.legendas.planos=s.planos      # um vídeo pode trocar a lista inteira (v.planos=[...]), e a legenda olha o plano anterior nela
@@ -272,7 +286,7 @@ class Video:
                 if abs(e-1)>.02: i,m=reescala(i,m,e)
                 if valor(o.espelho,t,p): i,m=i[:,::-1],m[:,::-1]
                 ax,ay=o.ancora or (m.shape[1]/2/e,m.shape[0]/e); at.append(dict(img=i,m=m,ancora=(ax*e,ay*e),p=q,ppm=cam.f/z,sombra=valor(o.sombra,t,p),elipse=False,nome=o.nome,apoio=alto if o.apoiado else None))
-            img=S.compoe(g,at,(),[valor(f,t,p) for f in p.focos if valor(f,t,p).get('forca',.5)>0]); info.update(cam=cam,movel=g['T'],prof=g['prof'],fora=~np.isfinite(g['prof']),S=S)
+            sombras=_sombra.pede(p,t,cam) if 'sombras' in p.__dict__ else (); img=S.compoe(g,at,(),[valor(f,t,p) for f in p.focos if valor(f,t,p).get('forca',.5)>0],**(dict(sombras=sombras) if sombras else {})); info.update(cam=cam,movel=g['T'],prof=g['prof'],fora=~np.isfinite(g['prof']),S=S)
         for c in p.close:
             if not valor(c.visivel,t,p): continue
             f=0 if any(a.get('close') for a in info['atores']) else max(valor(q.fundo,t,p) or 0 for q in p.close if valor(q.visivel,t,p))      # uma vez só, antes do primeiro: senão o segundo close escurece o primeiro
