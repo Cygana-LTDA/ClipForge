@@ -320,7 +320,7 @@ public static partial class Grading
             values = type.Parameters, curves = type.Curves.ToDictionary(pair => pair.Key, pair => new
             {
                 pair.Value.MinX, pair.Value.MaxX, pair.Value.MinY, pair.Value.MaxY, pair.Value.Neutral, ends = pair.Value.Ends.ToString().ToLowerInvariant(),
-                pair.Value.MinGap, pair.Value.UnitX, pair.Value.UnitY
+                pair.Value.MinGap, pair.Value.UnitX, pair.Value.UnitY, pair.Value.MathVersion
             }),
             options = type.Options, grids = type.Grids, type.First, type.TakesStrength
         })

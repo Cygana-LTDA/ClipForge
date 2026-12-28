@@ -304,7 +304,7 @@ public sealed class GradeDocumentTests
         Assert.Equal((Grading.Contract, 1, 2), (all.GetProperty("contract").GetString(), all.GetProperty("version").GetInt32(), all.GetProperty("mathVersion").GetInt32()));
         var adjust = all.GetProperty("types").GetProperty("adjust");
         Assert.Equal("""{"default":0,"min":-4,"max":4,"unit":"stops"}""", adjust.GetProperty("values").GetProperty("exposure").GetRawText());
-        Assert.Equal("""{"minX":0,"maxX":360,"minY":-60,"maxY":60,"neutral":0,"ends":"around","minGap":35,"unitX":"deg","unitY":"deg"}""",
+        Assert.Equal("""{"minX":0,"maxX":360,"minY":-60,"maxY":60,"neutral":0,"ends":"around","minGap":35,"unitX":"deg","unitY":"deg","mathVersion":2}""",
             adjust.GetProperty("curves").GetProperty("hueHue").GetRawText());
     }
 }

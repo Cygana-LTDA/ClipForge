@@ -51,7 +51,7 @@ internal sealed class AdjustLayer : GradeLayerType
     public override IReadOnlyDictionary<string, GradeCurveSpec> Curves { get; } = new Dictionary<string, GradeCurveSpec>
     {
         ["master"] = Tone, ["red"] = Tone, ["green"] = Tone, ["blue"] = Tone, ["luma"] = Tone,
-        ["hueHue"] = new(0, 360, -60, 60, 0, GradeCurveEnds.Around, HueGap, "deg", "deg"),
+        ["hueHue"] = new(0, 360, -60, 60, 0, GradeCurveEnds.Around, HueGap, "deg", "deg", MathVersion: 2),
         ["hueSaturation"] = new(0, 360, 0, 2, 1, GradeCurveEnds.Around, HueGap, "deg", "factor"),
         ["hueLuma"] = new(0, 360, .5, 1.5, 1, GradeCurveEnds.Around, HueGap, "deg", "factor"),
         ["lumaSaturation"] = new(0, 1, 0, 2, 1, GradeCurveEnds.Hold, .1, "lightness", "factor"),
@@ -183,7 +183,7 @@ internal sealed class AdjustLayer : GradeLayerType
         var (turn, vivid, bright) = (Curve(layer, "hueHue"), Curve(layer, "hueSaturation"), Curve(layer, "hueLuma"));
         var (byLuma, bySaturation) = (Curve(layer, "lumaSaturation"), Curve(layer, "saturationSaturation"));
         // From version 2 on, a turned colour fits what its new hue has. Version 1 let it out of the picture, and what was saved with it keeps that.
-        var fits = turn is not null && mathVersion >= 2;
+        var fits = turn is not null && mathVersion >= Curves["hueHue"].MathVersion;
         var hues = turn is not null || vivid is not null || bright is not null;
         if (saturation == 1 && vibrance == 0 && !hues && byLuma is null && bySaturation is null) return null;
         // Only vibrance spares skin; whoever asks for saturation asks it of everything.

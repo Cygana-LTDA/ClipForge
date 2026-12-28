@@ -196,10 +196,10 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
                 reference = Part(wanted, await SeenAsync(away?.Recording ?? recording, wanted, [from.Skin], ct, whole: false), from.Skin, wanted.Grade, ct);
             }
             var seen = await SeenAsync(recording, shot, [request.Skin, request.Neutral], ct);
-            var skin = SkinCorrection.Propose(Part(shot, seen, request.Skin, prior, ct)!, Whole(shot, seen, prior, ct), Part(shot, seen, request.Neutral, prior, ct), reference, bare.MathVersion);
+            var skin = SkinCorrection.Propose(Part(shot, seen, request.Skin, prior, ct)!, Whole(shot, seen, prior, ct), Part(shot, seen, request.Neutral, prior, ct), reference);
             var answer = Compose(recording, shot, seen, place, skin.White with { Notes = [.. skin.White.Notes, .. skin.Notes] }, conversion,
                 [("skin", "skin", request.Skin), ("neutral", "neutral", request.Neutral)], ct, compared,
-                bare, skinLayer, Shift(skin, skinLayer, masked, reference is not null));
+                bare, skinLayer, Shift(skin, skinLayer, masked, reference is not null, bare.MathVersion));
             return answer with { Skin = new(skin.Before, skin.After), Notes = skin.HasShift ? [.. answer.Notes, .. About(masked)] : answer.Notes };
         }, ct);
 
@@ -213,10 +213,12 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
     }
 
     /// <summary>The shift of the skin as a layer with its mask, which looks for the skin as the white leaves it. Null when the skin is fine.</summary>
-    private static ColorProposedLayer? Shift(SkinProposal skin, string id, SkinMaskRequest mask, bool compared)
+    /// <param name="mathVersion">The formulas of the document. The shift is born now, so it takes the ones of today also to an old grade, like a turn the person makes.</param>
+    private static ColorProposedLayer? Shift(SkinProposal skin, string id, SkinMaskRequest mask, bool compared, int mathVersion)
     {
         if (!skin.HasShift) return null;
         var layer = skin.ToLayer(id, (mask with { Skin = skin.Corrected }).Mask())!;
+        if (skin.HueShift != 0 && mathVersion != Grading.MathVersion) layer = layer with { MathVersion = Grading.MathVersion };
         // The limits of skin only say that something is off; the same person in another shot says where it should be.
         var confidence = compared ? .7 : .5;
         var controls = new List<ProposedControl>();

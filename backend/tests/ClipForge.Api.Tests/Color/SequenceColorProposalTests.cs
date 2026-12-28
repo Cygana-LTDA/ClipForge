@@ -266,6 +266,9 @@ public sealed partial class SequenceReviewTests
         Assert.Equal(["range", "person"], Texts(shift.GetProperty("layer").GetProperty("mask").GetProperty("parts"), "type"));
         var turn = Assert.Single(shift.GetProperty("controls").EnumerateArray(), control => control.GetProperty("name").GetString() == "hueHue");
         Assert.InRange(turn.GetProperty("value").GetDouble(), -10, -1);
+        // It is a turn of now in an old grade: the formulas of today for it, and the ones of before for what was there.
+        Assert.Equal(new int?[] { null, 2 }, answer.GetProperty("grade").GetProperty("layers").EnumerateArray().Where(layer => layer.GetProperty("id").GetString() is "verde" or "pele")
+            .Select(layer => layer.TryGetProperty("mathVersion", out var math) ? math.GetInt32() : (int?)null));
         double Hue(string side) => answer.GetProperty("skin").GetProperty(side).GetProperty("hue").GetDouble();
         Assert.InRange(Hue("before") - Hue("after"), 5, 10.5);
         Assert.NotEmpty(turn.GetProperty("reason").GetString()!);

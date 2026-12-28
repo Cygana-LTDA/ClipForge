@@ -30,6 +30,8 @@ export type ColorCurveSpec = {
   /** The height that changes nothing; null on the diagonal. */
   neutral: number | null
   ends: 'extend' | 'hold' | 'around'; minGap: number; unitX: string; unitY: string
+  /** The formulas that last changed what this curve draws. Absent, the first ones. */
+  mathVersion?: number
 }
 export type ColorGridSpec = { rows: number; columns: number; default: number; min: number; max: number; unit: string }
 export type ColorLayerType = {
@@ -357,18 +359,19 @@ export const setCurve = (layer: ColorLayer, name: string, points: ColorPoint[] |
 export const setOption = (layer: ColorLayer, name: string, choice: string | null): ColorLayer =>
   put(layer, 'options', choice === null ? without(layer.options, name) : { ...layer.options, [name]: choice })
 
-/** The only control that two versions of the formulas read in different ways (docs/index.html#cor). */
-const TURN = 'hueHue'
-/** The hue of this layer was turned with formulas from before, which let a vivid colour leave the picture. */
-export const turnsAsBefore = (layer: ColorLayer, grade: Grade, known: ColorCapabilities) => Boolean(layer.curves?.[TURN]) && (layer.mathVersion ?? grade.mathVersion) < known.mathVersion
-/** A turn that begins now uses the formulas of today, also in an old grade. One that was already there keeps its own, and with them its colours. */
+/** The curves of the layer that two versions of the formulas read in different ways (docs/index.html#cor). The server says which. */
+const changed = (layer: ColorLayer, known: ColorCapabilities) => Object.keys(layer.curves ?? {}).filter(name => (known.types[layer.type]?.curves[name]?.mathVersion ?? 1) > 1)
+/** The curves of the layer drawn with formulas from before the last change in them. */
+export const oldCurves = (layer: ColorLayer, grade: Grade, known: ColorCapabilities) =>
+  changed(layer, known).filter(name => (layer.mathVersion ?? grade.mathVersion) < known.types[layer.type].curves[name].mathVersion!)
+/** A curve that begins now uses the formulas of today, also in an old grade. One that was already there keeps its own, and with them its colours. */
 export function currentMath(before: ColorLayer, after: ColorLayer, grade: Grade, known: ColorCapabilities): ColorLayer {
-  if (!after.curves?.[TURN]) return after.mathVersion === undefined ? after : put(after, 'mathVersion', undefined)
-  return before.curves?.[TURN] ? after : put(after, 'mathVersion', grade.mathVersion === known.mathVersion ? undefined : known.mathVersion)
+  if (!changed(after, known).length) return after.mathVersion === undefined ? after : put(after, 'mathVersion', undefined)
+  return changed(before, known).length ? after : put(after, 'mathVersion', grade.mathVersion === known.mathVersion ? undefined : known.mathVersion)
 }
 /** Layers that go to another grade take the formulas they were made with. */
-const withMath = (layers: readonly ColorLayer[], from: Grade, to: Grade): ColorLayer[] => layers.map(layer => {
-  const own = layer.curves?.[TURN] ? layer.mathVersion ?? from.mathVersion : undefined
+const withMath = (layers: readonly ColorLayer[], from: Grade, to: Grade, known: ColorCapabilities): ColorLayer[] => layers.map(layer => {
+  const own = changed(layer, known).length ? layer.mathVersion ?? from.mathVersion : undefined
   return own === undefined && layer.mathVersion === undefined ? layer : put(layer, 'mathVersion', own === to.mathVersion ? undefined : own)
 })
 /** The words that are the default are left out, so that a document that never chose them keeps its bytes. */
@@ -539,7 +542,7 @@ export function styleOf(grade: Grade | null, offset: number, withConversion: boo
 
 /** The layers of a style copied into a grade, with its halation and grain. The conversion of the recording stays unless the style brings its own. `text` says why it does not fit. */
 export function applyStyle(grade: Grade, style: Grade, how: 'add' | 'replace', offset: number, known: ColorCapabilities): Grade | string {
-  const [own, brought] = [grade.layers.filter(layer => !untouched(layer)), withMath(shiftGrade(style, offset).layers, style, grade)]
+  const [own, brought] = [grade.layers.filter(layer => !untouched(layer)), withMath(shiftGrade(style, offset).layers, style, grade, known)]
   const kept = own.filter(layer => (isConversion(layer, known) ? !brought.some(other => isConversion(other, known)) : how === 'add'))
   const base = { ...grade, layers: kept }
   const fresh = freshIds(brought, base)
