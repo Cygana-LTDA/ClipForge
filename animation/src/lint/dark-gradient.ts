@@ -27,6 +27,8 @@ const DARK = 110;
 const STEP = 2;
 /** Levels a cell may change beyond what the ground of the brand explains: its pattern, and the rounding of each channel. */
 const GROUND_SLACK = 0.75;
+/** Levels between the color of a cell and the one the ground gives it, up to which what is seen there is the ground: a grain of 0.10 over it adds 13. */
+const GROUND_NEAR = 14;
 
 export interface DarkGradient {
   /** 0 to 1, of the frame. */
@@ -76,9 +78,11 @@ export function darkGradient(cells: CellColors, ground: GroundColor | null = nul
   const { cols, rows, means } = cells;
   const own = ground && groundCells(cells, ground).means;
   const step = (colors: Float64Array, a: number, b: number, c: number) => Math.abs(colors[a * 3 + c] - colors[b * 3 + c]);
+  // A picture over the ground may change as slowly as its glow does: only the color says which of the two is seen.
+  const isGround = (cell: number) => own !== null && [0, 1, 2].every((c) => Math.abs(means[cell * 3 + c] - own[cell * 3 + c]) <= GROUND_NEAR);
   const change = (a: number, b: number) => Math.max(...[0, 1, 2].map((c) => {
     const measured = step(means, a, b, c);
-    return own && measured <= step(own, a, b, c) + GROUND_SLACK ? 0 : measured;
+    return own && isGround(a) && isGround(b) && measured <= step(own, a, b, c) + GROUND_SLACK ? 0 : measured;
   }));
   const slow = new Uint8Array(cols * rows);
   for (let row = 0; row < rows - 1; row++) {

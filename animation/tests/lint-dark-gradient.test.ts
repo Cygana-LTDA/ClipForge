@@ -100,6 +100,8 @@ describe('the ground of the brand', () => {
     const { means, cols, rows } = drawn({});
     const other = { cols, rows, means: means.map((value, i) => { const cell = Math.floor(i / 3); return value + Math.max(0, 60 - 1.5 * Math.hypot(cell % cols, Math.floor(cell / cols))); }) };
     assert.equal(warn([{}], [other])[0].path, '/scenes/0');
+    // As slow as the glow itself, and over all of the frame.
+    assert.equal(warn([{}], [cellsOf((_, y) => [10 + y / 35, 10 + y / 35, 10 + y / 35])])[0].path, '/scenes/0');
     assert.equal(warn([null], [wide])[0].path, '/scenes/0');
   });
 
