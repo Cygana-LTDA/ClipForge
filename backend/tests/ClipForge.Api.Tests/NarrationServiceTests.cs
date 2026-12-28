@@ -16,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
 
-public sealed partial class NarrationServiceTests
+public sealed partial class NarrationServiceTests(MigratedDatabase migrated) : IClassFixture<MigratedDatabase>
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
     private static readonly ProductionActor Agent = new("request-1", "run-1", "clipforge-narration-producer", "1.0.0");
@@ -25,7 +25,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task Generates_and_reuses_exact_segments_with_human_review_preserved_after_selective_regeneration()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         var profile = await service.CreateProfileAsync(script.ProjectId, new(script.Id, "kokoro", "am_michael", 1m, Actor: Agent), "profile", Ct);
@@ -109,7 +109,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task Invalid_output_cancelled_and_stale_jobs_never_publish_partial_audio_or_revision()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: false);
         var service = store.OpenNarration();
         var profileInput = new CreateNarrationProfileRequest(script.Id, "kokoro", "am_michael", 1m);
@@ -156,7 +156,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task Gpu_profiles_validate_engine_options_voice_language_and_the_script_language()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         async Task<string> Rejected(CreateNarrationProfileRequest input, string key) =>
@@ -213,7 +213,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task Profiles_without_model_and_voice_use_the_configured_default_of_the_language()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         var english = await service.CreateProfileAsync(script.ProjectId, new(script.Id, null, null, 1m, "en-us"), "default-en", Ct);
@@ -232,7 +232,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task Gpu_jobs_render_one_batch_with_take_seeds_and_finish_the_master()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         var profile = await service.CreateProfileAsync(script.ProjectId,
@@ -273,7 +273,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task The_queue_is_told_how_long_the_paragraphs_still_to_be_spoken_take()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         var profile = await service.CreateProfileAsync(script.ProjectId, new(script.Id, "voxcpm2-test", "voxcpm2:test", 1m, "en-us", Seed: 10), "profile", Ct);
@@ -314,7 +314,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task A_failed_gpu_batch_publishes_nothing_and_leaves_no_files()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         var profile = await service.CreateProfileAsync(script.ProjectId,
@@ -331,7 +331,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task Published_revisions_queue_one_whisper_pass_whose_immutable_transcript_links_the_animation()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         var profile = await service.CreateProfileAsync(script.ProjectId, new(script.Id, "kokoro", "am_michael", 1m), "profile", Ct);
@@ -379,7 +379,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task Invalid_whisper_output_publishes_no_transcript_and_a_request_queues_a_new_pass()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         var profile = await service.CreateProfileAsync(script.ProjectId, new(script.Id, "kokoro", "am_michael", 1m), "profile", Ct);
@@ -411,7 +411,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task Pt_br_productions_narrate_and_transcribe_with_the_multilingual_model()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true, language: ProductionLanguages.BrazilianPortuguese);
         var service = store.OpenNarration();
         // An English voice cannot narrate the pt-BR script; the pt-BR designed voice can (case-insensitive language).
@@ -501,8 +501,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task A_voice_test_needs_no_production_and_is_marked_apart_from_every_narration()
     {
-        using var store = new Sandbox();
-        await store.MigrateAsync();
+        using var store = new Sandbox(migrated);
         var service = store.OpenNarration();
         var input = new CreateNarrationTestRequest("voxcpm2-test", "voxcpm2:test", "en-US", [" This is ABC section number 1. ", "Second one."],
             Seed: 7, PauseAfterMilliseconds: 400, Transcribe: true, Actor: Agent);
@@ -577,7 +576,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task The_script_is_timed_by_the_chosen_voice_and_keeps_the_default_rhythm_without_a_measurement()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var before = await store.OpenScripts().GetAsync(script.ProjectId, Ct);
         Assert.Null(before.VoiceDuration);
@@ -599,8 +598,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task A_voice_test_always_names_its_voice_and_a_failed_one_leaves_no_file()
     {
-        using var store = new Sandbox();
-        await store.MigrateAsync();
+        using var store = new Sandbox(migrated);
         var service = store.OpenNarration();
         var valid = new CreateNarrationTestRequest("kokoro", "am_michael", "en-us", ["Hello."]);
         async Task<string> Refusal(CreateNarrationTestRequest input) =>
@@ -642,9 +640,10 @@ public sealed partial class NarrationServiceTests
         private readonly AppPaths paths;
         private readonly Factory factory;
 
-        public Sandbox()
+        public Sandbox(MigratedDatabase migrated)
         {
             paths = new AppPaths(Path.Combine(root.FullName, "data"));
+            migrated.CopyTo(Path.Combine(paths.Root, "database", "clipforge.db"));
             var connection = new SqliteConnectionStringBuilder
             {
                 DataSource = Path.Combine(paths.Root, "database", "clipforge.db"), Pooling = false, ForeignKeys = true,
@@ -673,12 +672,6 @@ public sealed partial class NarrationServiceTests
 
         public string[] TestDirectories() => ListUnder("tests", Directory.GetDirectories);
 
-        public async Task MigrateAsync()
-        {
-            await using var db = factory.CreateDbContext();
-            await db.Database.MigrateAsync(Ct);
-        }
-
         public async Task ExecuteAsync(string sql)
         {
             await using var db = factory.CreateDbContext();
@@ -696,7 +689,6 @@ public sealed partial class NarrationServiceTests
 
         public async Task<SeededScript> SeedAsync(bool approve, string language = "en")
         {
-            await MigrateAsync();
             var production = OpenProduction();
             var project = (await production.CreateAsync(new(new("Narration Test", language, "Curious viewers", "16:9", 30), null),
                 "project", Ct)).Detail;

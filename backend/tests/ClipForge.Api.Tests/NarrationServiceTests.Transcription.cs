@@ -13,7 +13,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task A_refused_pass_is_recorded_and_the_next_one_hears_the_same_audio()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var (script, _, revision) = await NarrateAsync(store);
         store.Transcriber.Passes = [new("medium", "pt", Sequential: true, Hint: "um roteiro"), new("large", "pt"), new("small", "pt", Sequential: true)];
         store.Transcriber.Broken.Add("medium");
@@ -32,7 +32,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task When_no_pass_is_valid_the_job_says_what_each_one_gave()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         await NarrateAsync(store);
         store.Transcriber.Passes = [new("medium", "pt", Sequential: true), new("small", "pt")];
         store.Transcriber.WordsPastTheEnd = true;
@@ -107,7 +107,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task The_spelling_of_the_script_comes_by_the_index_of_the_word_and_the_transcript_stays()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var (script, _, revision) = await NarrateAsync(store);
         var (heard, at) = (new List<(string Text, double Start, double End)>(), 0d);
         foreach (var segment in revision.Segments)
