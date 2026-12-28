@@ -87,6 +87,8 @@ depois do começo.
 O olho da Cygana foi aprovado em 23/12/2026 («esta aprovado apenas o ultimo feito»): só a linha do símbolo oficial, sem íris, cílio nem pálpebra. O
 acabamento é a linha com luz, escolhido em 24/12/2026 («com luz»); a chapada continua no estúdio como opção. A sala dela e as peças da primeira história foram aprovadas no mesmo dia («Aprovo, pode animar»). O elenco de apoio está no acervo e pode voltar.
 
+«Como funciona um HD?» não tem personagem nem sala. As peças dela (o HD, o motor em corte, o fio de cabelo, os efeitos de explicar e encaixar, os sons) são livres para qualquer marca, com cor e texto por parâmetro; a música é da Shiva Labs.
+
 ## Limites
 
 Sem preço, prazo, garantia, plantão de 24 horas ou promessa de resolver tudo. Sem pirataria. Nenhum nome de pessoa da equipe.
@@ -101,3 +103,4 @@ Sem preço, prazo, garantia, plantão de 24 horas ou promessa de resolver tudo. 
 | Plantão (Shiva Labs) | Mãe e filho levam o computador como a um hospital | 22/12/2026 | Aprovada, sem voz |
 | Casa comigo? (IRISAC) | Cartões de flores trocados quase estragam um pedido | 22/12/2026 | Aprovada sem voz; música `irisac_orquestra` escolhida; versão com vozes de teste espera aprovação |
 | Não pisca (Cygana) | Um «ajuste rápido» na sexta às seis apaga uma vírgula, e o olho passa o fim de semana procurando | 24/12/2026 | Aprovada sem voz; música `cygana_assalto` escolhida; duas versões com vozes de teste esperam escolha |
+| Como funciona um HD? (Shiva Labs) | Um HD aberto, uma pergunta por peça, a velocidade que dobra e o que acontece se ele cair ligado; 28 s, em volta, sem fala e sem personagem | 28/12/2026 | Aprovada com som; música `hd_por_dentro`; a parte técnica espera conferência num HD aberto |

@@ -199,6 +199,7 @@ def test_no_real_card_carries_the_folder_of_the_user_or_an_invented_approval(rea
     # only these catalogue entries record the user's words, each as they were said
     said = {c["id"]: (c["approval"]["words"], c["approval"]["date"]) for e in real.values() for c in e.items if c["approval"]}
     assert said == {"pixelstudio/track/irisac_orquestra": ("Gostei da terceira", "2026-12-23"), "pixelstudio/track/cygana_assalto": ("B", "2026-12-24"),
+                    "pixelstudio/track/hd_por_dentro": ("Aprovado a musica", "2026-12-28"),
                     # the pieces of the P1 proof that were not in the library yet
                     **{f"pixelstudio/object/{n}": ("Eu gostei dos assets desse daqui", "2026-12-25") for n in ("bacia", "desenho_buque_girassois")}}
 

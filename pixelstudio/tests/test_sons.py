@@ -13,7 +13,7 @@ import acervo
 from som import base as B, pista, compor as C
 from comandos import sons,acervo as lista_acervo
 IMPRESSOES=os.path.join(P,'tests','sons.json'); TEMPOS=json.load(open(os.path.join(P,'tests','tempos.json'),encoding='utf-8')); PISO=-75.; FOLGA=.25
-LISTAS={'cygana_assalto':'cygana_nao_pisca','irisac_orquestra':'irisac_casa_comigo'}
+LISTAS={'cygana_assalto':'cygana_nao_pisca','irisac_orquestra':'irisac_casa_comigo'}      # a trilha de hd_por_dentro é montada pela própria história (trilha.py), sem lista
 FICHAS=[d for d in acervo.fichas() if d['tipo']=='som']; REFS=[f"{d['id']}:{v}" if v else d['id'] for d in FICHAS for v in d.get('variantes',[''])]; MUSICAS=[d['id'] for d in acervo.fichas() if d['tipo']=='musica']
 
 def impressao(x,fatias=6):
@@ -37,7 +37,8 @@ def trecho(m):
     return C.compor(p,pista.Tempos(dict(dur=1.5,planos=[dict(plano=1,ini=0,dur=1.5)],falas=[])),proc=1)
 def tudo(inteira=False):
     d={'som/'+r:impressao(pista.som(r)) for r in REFS}
-    for m in MUSICAS: d['pista/'+m]=impressao(pista_de(m),50); d['notas/'+m]=notas(m); d['trecho/'+m]=impressao(trecho(m)[0])
+    for m in LISTAS: d['pista/'+m]=impressao(pista_de(m),50)
+    for m in MUSICAS: d['notas/'+m]=notas(m); d['trecho/'+m]=impressao(trecho(m)[0])
     if inteira:
         for m in MUSICAS: d['musica/'+m]=impressao(C.compor(sons.modulo(m).partitura(),tempos(m))[0],50)
     return d
@@ -89,7 +90,7 @@ def test_as_pecas_iguais_as_da_trilha_dos_anuncios():
     for n in ('limiter','true_peak'): assert f(os.path.join(P,'som','base.py'),n)==f(os.path.join(P,'..','verticalad','scripts','trilha','musicgen.py'),n),n
 
 # a lista -----------------------------------------------------------------------------------------------------------------------
-@pytest.mark.parametrize('m',MUSICAS)
+@pytest.mark.parametrize('m',LISTAS)
 def test_pista_aprovada(m,antes): y=pista_de(m); assert abs(y.shape[1]/B.SR-TEMPOS[m]['dur'])<.04 and igual(impressao(y,50),antes['pista/'+m])
 def _T(): return pista.Tempos(dict(dur=6.,planos=[dict(plano=1,ini=0.,dur=2.),dict(plano=2,ini=2.,dur=2.),dict(plano=3,ini=4.,dur=2.)],falas=[dict(id='x-f01',ini=2.5,dur=1.)]))
 def _onde(*L,musica=None): T=_T(); return [(n,round(t,3)) for _,n,t,_,_ in pista.camadas(pista.acerta(list(L),T,musica),T,6*B.SR)]

@@ -1,0 +1,91 @@
+{
+ "video": "shiva-hd-por-dentro",
+ "dur": 28.0,
+ "falas": [],
+ "planos": [
+  {
+   "plano": 1,
+   "ini": 0.0,
+   "dur": 1.25,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 2,
+   "ini": 1.25,
+   "dur": 2.75,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 3,
+   "ini": 4.0,
+   "dur": 4.0,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 4,
+   "ini": 8.0,
+   "dur": 4.0,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 5,
+   "ini": 12.0,
+   "dur": 4.0,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 6,
+   "ini": 16.0,
+   "dur": 2.0,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 7,
+   "ini": 18.0,
+   "dur": 2.0,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 8,
+   "ini": 20.0,
+   "dur": 2.0,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 9,
+   "ini": 22.0,
+   "dur": 2.0,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 10,
+   "ini": 24.0,
+   "dur": 1.0,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 11,
+   "ini": 25.0,
+   "dur": 1.0,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 12,
+   "ini": 26.0,
+   "dur": 2.0,
+   "sala": null,
+   "entra": null
+  }
+ ]
+}

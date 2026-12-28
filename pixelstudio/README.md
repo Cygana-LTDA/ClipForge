@@ -287,6 +287,7 @@ python comandos/voz.py mixar <video.mp4> <tempos.json> <vozes ou -> saida.mp4 --
 - **Música nova:** um arquivo com `partitura()`, em notas (`som/notas.py`), presa aos planos e às falas da história, e `tema(segundos)`, para outro vídeo da mesma marca. `sons.py provar` simula falas mais curtas e mais longas antes de gerar som. Música sem ficha completa
   não entra: `descricao` é de quem lê a partitura, `reuso` diz como usar de novo, e `medido` sai de `sons.py medido <música> <tempos.json>` e é conferido por teste.
 - `aprovacao` na ficha só com as palavras literais do usuário. Quem gera não ouve: mede, e diz isso.
+- **Vídeo que dá a volta:** `compor` apaga os últimos 0,45 s da música, e a volta ficaria com um buraco. Sem fala, a história mistura a própria trilha num anel, em que a cauda do fim entra no começo: `historias/shiva-hd-por-dentro/trilha.py` serve de exemplo.
 
 ### Vozes: cortar um bloco e toque de robô
 
@@ -344,8 +345,15 @@ Rua: exterior, fachada, interior, reflexos, toldo, poste, arvore, banco_praca, g
 
 As peças de perto dos seis vídeos aprovados estão em `acervo/objetos/` (`maos.py`, `pao_de_perto.py`, `papel_de_perto.py`, `consultorio_de_perto.py`, `flores_de_perto.py`, `conversas.py`, `marcas.py`), `acervo/efeitos/de_perto.py` e `acervo/lugares/salas_vestidas.py` (as salas das marcas com o que a história pôs nelas; a sala aprovada não muda).
 
+De «Como funciona um HD?», para vídeo que explica uma coisa por dentro: `hd_aberto.py` (o HD e o motor em corte, gigantes e com cada peça num grupo: quem anda é a câmera) e `fio_de_cabelo.py`. Por cima da cena, `acervo/efeitos/explica.py`
+(`placa_titulo`, `painel_medida`, `etiqueta_guia`, `selo`, só na vertical, e `vao_setas`) e `acervo/efeitos/encaixe.py` (`encaixe_junta`, `anel_grande`, `estilhacos`, `volta_fita`). As cores vão em `cores(...)`, no HD e no fio, e em `cores=dict(...)`, nos efeitos.
+Os efeitos de letra põem a placa e o painel no alto, em linhas fixas.
+
 ### Peça nova
 Uma função `f(S,x,z,giro=0,y=0.)` com `with S.em(x,z,y,giro):` e `S.caixa(x,y,z,larg,alt,prof,'rampa',tom,tex)` ou `S.cilindro(x,y,z,raio,alt,'rampa')` (y = base). `with S.junto():` tira o contorno entre partes. Na textura `t(q)`: `q.face` (frente, topo, dir, esq, tras, lado), `q.u q.v` em metros, `q.w q.h` tamanho da face, `q.fu q.fv` = um pixel naquele ponto (linha fina: `np.abs(q.v-.3)<q.fv`), `fx(q, máscara, 'rampa', nível 0 a 5)` para cor fixa, `letreiro(q, máscara, 'TEXTO', ('papel',5), alt=.2)`.
+
+**O que não sai de caixa nem de cilindro** (furo, canto redondo, gota, fio que faz curva): `forma(S, x, y, z, (meia larg, meia alt, meia prof), f, 'rampa')`, de `acervo/tecnicas/forma_livre.py`. `f(x, y, z)` é a distância até a peça, negativa dentro,
+e se monta com `circ`, `ret`, `gota`, `setor`, `uniao`, `menos` e `grosso`. Aqui y é o meio da peça, não a base. Desenha mais devagar que uma caixa: use onde a forma aparece.
 
 ## Armadilhas
 - Letra em placa só se lê com `alt*252/z >= 7` pixels (14 com `tam='g'`), e quase de frente: `confere` mede toda placa feita com `letreiro`. Logotipo na cena: `placa_marca` avisa quando está pequena.
