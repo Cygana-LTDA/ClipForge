@@ -192,6 +192,17 @@ def test_new_refuses_and_writes_nothing(ws, capsys):
     assert not (ws / "cena").exists()
 
 
+@pytest.mark.parametrize("what", ["chaleira", "carpet016"])       # nobody's name, and a material of the catalog
+def test_an_object_that_does_not_exist_says_which_ones_fit_the_place(ws, capsys, what):
+    assert _new(ws, "--hero", f"destaque={what}", room="bancada:@bancada-tecnica:R1") == 2
+    err = capsys.readouterr().err
+    assert f"destaque={what}: o objeto não existe" in err and not (ws / "cena").exists()
+    fits = err.partition("cabem: ")[2].splitlines()[0].split(", ")
+    assert "vintage_electric_kettle" in fits and "nobreak-torre" in fits
+    assert "sofa_01" not in fits and "carpet016" not in fits      # wider than the bench; not an object
+    rooms.resolve(rooms.load("bancada-tecnica"), {}, {"destaque": fits[-1]})
+
+
 def test_the_content_hash_does_not_depend_on_the_line_ends(tmp_path):
     raw = EXAMPLE.read_bytes().replace(b"\r\n", b"\n")
     (tmp_path / EXAMPLE.name).write_bytes(raw.replace(b"\n", b"\r\n"))
