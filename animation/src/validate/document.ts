@@ -76,6 +76,7 @@ import { wrongLinks } from './links.ts';
 import { hostedGrounds, hostingCycles, wrongMembers, wrongPatterns, wrongSquashes, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
+import { checkCaptionFixRange, readCaptionFixes } from './caption-fixes.ts';
 import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
 import { invalidTex, TEX_INVALID } from './tex.ts';
 import { checkRoute } from './route.ts';
@@ -194,7 +195,8 @@ const ROOT_KEYS = ['contract', 'version', 'width', 'height', 'fps', 'brand', 'de
 const SCENE_KEYS = ['id', 'name', 'kind', 'template', 'timing', 'props', 'layers', 'transition'] as const;
 const LAYER_KEYS = ['id', 'element', 'startFrame', 'endFrame', 'z', 'props'] as const;
 const TIMING_KEYS = ['durationFrames', 'wordStart', 'wordEnd', 'tailFrames'] as const;
-const NARRATION_KEYS = ['narrationRevisionId', 'transcriptRevisionId', 'transcriptContentHash'] as const;
+const NARRATION_KEYS_V1 = ['narrationRevisionId', 'transcriptRevisionId', 'transcriptContentHash'] as const;
+const NARRATION_KEYS = [...NARRATION_KEYS_V1, 'captionFixes'] as const;
 const AUDIO_KEYS = ['narration', 'music', 'sonify'] as const;
 const MUSIC_KEYS = ['trackId', 'volume', 'duckUnderSpeech', 'startSeconds'] as const;
 const SONIFY_KEYS = ['enabled', 'mode', 'scale', 'waveform', 'minHz', 'maxHz', 'volume'] as const;
@@ -435,7 +437,8 @@ class DocumentValidator {
     const path = '/audio/narration';
     // Any error inside narration itself (unknown property included) stops here.
     const errors = this.issues.errorCount;
-    this.read.closed(narration, path, NARRATION_KEYS);
+    this.read.closed(narration, path, this.version === 1 ? NARRATION_KEYS_V1 : NARRATION_KEYS);
+    const fixes = this.version === 1 ? [] : readCaptionFixes(this.read, narration, path);
     const uuid = { required: true, format: isUuid, formatName: 'UUID' };
     const narrationId = this.read.string(narration, 'narrationRevisionId', path, uuid);
     const transcriptId = this.read.string(narration, 'transcriptRevisionId', path, uuid);
@@ -492,11 +495,13 @@ class DocumentValidator {
       this.issues.error('audio.narration.transcript_incompatible', `${path}/transcriptRevisionId`, 'A transcrição não tem palavras com tempo.');
       return;
     }
+    checkCaptionFixRange(this.issues, fixes, transcript.words.length);
+    const written = new Map(fixes.map(({ word, text }) => [word, text]));
     const words: ResolvedWord[] = [];
     const wordMicros: { start: number; end: number }[] = [];
     for (const word of transcript.words) {
       const frames = wordFrames(word.startSeconds, word.endSeconds);
-      words.push({ index: word.index, text: word.text, ...frames });
+      words.push({ index: word.index, text: written.has(word.index) ? (written.get(word.index) ?? '') : word.text, ...frames });
       wordMicros.push({ start: secondsToMicroseconds(word.startSeconds), end: secondsToMicroseconds(word.endSeconds) });
     }
     this.narration = {

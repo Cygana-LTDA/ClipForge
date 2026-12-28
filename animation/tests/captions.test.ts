@@ -24,8 +24,9 @@ import {
   wordAnchor,
   wordsInWindow,
 } from '../src/elements/text/caption/chunks.ts';
-import { BRAND_CAPTION, brandCaptionLines, CAPTION_MODE_STYLE, CAPTION_WIDTH, PUNCH_EM_PER_CHAR, punchFontSize, WINDOW_CAPTION, windowCaptionLines } from '../src/elements/text/caption/layout.ts';
-import { AD_FREE_AREA, CAPTION_LIMIT_Y, CONSERVATIVE_LIMIT_Y } from '../src/lint/math.ts';
+import { BRAND_CAPTION, brandCaptionLines, CAPTION_BAND, captionColors, CAPTION_MODE_STYLE, CAPTION_WIDTH, PUNCH_EM_PER_CHAR, punchFontSize, WIDE_CAPTION, wideCaptionLines, WINDOW_CAPTION, windowCaptionLines } from '../src/elements/text/caption/layout.ts';
+import { brands } from '../src/brand/index.ts';
+import { AD_FREE_AREA, CAPTION_LIMIT_Y, CONSERVATIVE_LIMIT_Y, contrastRatio, relativeLuminance } from '../src/lint/math.ts';
 import { SELECTION_HANDLE, selectionGeometry, selectionReveal } from '../src/elements/text/selection-box/geometry.ts';
 import { chipEntrance, chipText, chipTranslateX } from '../src/elements/label/chip/chip.ts';
 import { leaderProgress, leaderSide, leaderTextPlacement } from '../src/elements/label/leader-line/geometry.ts';
@@ -264,6 +265,56 @@ describe('caption blocks that close a thought (text.caption v3)', () => {
     assert.deepEqual(blocks(words, { ...two, blocks: [{ from: 0, words: 5 }] }, 'v5')[0], 'ter uma cópia não basta');
     // Of two that overlap, the later one wins; words out of the window mark nothing.
     assert.deepEqual(blocks(words, { ...two, blocks: [{ from: 0, words: 5 }, { from: 3, words: 2 }, { from: 90, words: 2 }] }, 'v5').slice(0, 2), ['ter uma cópia', 'não basta']);
+  });
+});
+
+describe('text.caption v7: what is behind, the band, and the words of its own', () => {
+  const whole = (props: Parameters<typeof captionRules>[0]) => captionChunks(WORDS, 0, 270, captionRules(props, 'clause'));
+  const shown = (props: Parameters<typeof captionRules>[0]) => whole(props).flatMap((chunk) => chunk.words.map((w) => w.index));
+
+  test('fromWord and toWord keep the caption to those words, both included, and nothing else moves', () => {
+    const all = whole({ mode: 'pill' });
+    assert.deepEqual(shown({ mode: 'pill', fromWord: 5, toWord: 9 }), [5, 6, 7, 8, 9]);
+    assert.equal(shown({ mode: 'pill', fromWord: 10 })[0], 10);
+    assert.deepEqual(shown({ mode: 'pill', toWord: 4 }), [0, 1, 2, 3, 4]);
+    assert.deepEqual(whole({ mode: 'pill', fromWord: 0, toWord: 18 }), all);
+    const [first] = whole({ mode: 'pill', fromWord: 5 });
+    assert.equal(first.showFrom, WORDS[5].startFrame);
+  });
+
+  test('a word the document hides leaves the caption, and the times of the others stay', () => {
+    const hidden = WORDS.map((w) => (w.index === 6 ? { ...w, text: '' } : w));
+    const chunks = captionChunks(hidden, 0, 270, captionRules({ mode: 'pill' }, 'clause'));
+    assert.deepEqual(chunks.flatMap((chunk) => chunk.words.map((w) => w.index)), WORDS.map((w) => w.index).filter((index) => index !== 6));
+    for (const word of chunks.flatMap((chunk) => chunk.words)) assert.deepEqual(word, WORDS[word.index]);
+  });
+
+  test('without `over` the colors are the ones of v5 and v6; with it, every kit reads over its ground', () => {
+    const luminance = (hex: string) => relativeLuminance(...([1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as [number, number, number]));
+    for (const mode of CAPTION_MODES) {
+      assert.deepEqual(captionColors(mode, { color: 'fg' }, 7), captionColors(mode, { color: 'fg' }, 6));
+      assert.equal(captionColors(mode, {}, 7).outline, '#000000');
+      for (const { id, colors } of brands) {
+        for (const [over, ground] of [['light', '#FFFFFF'], ['dark', '#0A0A0A']] as const) {
+          const { text, keyword, keywordText } = captionColors(mode, { over }, 7, colors as Record<string, string>);
+          assert.ok(contrastRatio(luminance(text), luminance(ground)) >= 4.5, `${id} ${mode} ${over}: letra`);
+          if (mode === 'pill') assert.ok(contrastRatio(luminance(keywordText), luminance(keyword)) >= 3, `${id} ${over}: letra na pílula`);
+          else if (mode !== 'progressive') assert.ok(contrastRatio(luminance(keyword), luminance(ground)) >= 3, `${id} ${mode} ${over}: destaque`);
+        }
+      }
+    }
+    assert.deepEqual(captionColors('punch', { over: 'light', color: '#123456', keywordColor: 'muted' }, 7, { bg: '#0A0A0A', fg: '#FFFFFF' }),
+      { text: '#123456', keyword: 'muted', keywordText: '#FFFFFF', outline: '#FFFFFF' });
+  });
+
+  test('lying down, the band fits the box of the captions with its words', () => {
+    const face = { family: 'Exo 2', weight: 600 };
+    const words = ['Quando', 'o', 'computador', 'trava', 'sempre'];
+    for (const size of [64, 160, 300]) {
+      const { size: drawn, lines } = wideCaptionLines(face, 'pill', words, new Set([2]), size, true);
+      assert.ok((lines.length * CAPTION_MODE_STYLE.pill.lineHeight + 2 * CAPTION_BAND.y) * drawn <= WIDE_CAPTION.height);
+      assert.ok(drawn <= wideCaptionLines(face, 'pill', words, new Set([2]), size).size);
+    }
   });
 });
 

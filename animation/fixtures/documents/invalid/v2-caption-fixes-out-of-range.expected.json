@@ -1,0 +1,13 @@
+{
+  "document": "v2-caption-fixes-out-of-range.json",
+  "context": "../../context/default.context.json",
+  "note": "O índice é o da transcrição desta narração; fora dela não há palavra para corrigir.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.narration.caption_fix_out_of_range",
+      "path": "/audio/narration/captionFixes/1/word"
+    }
+  ]
+}

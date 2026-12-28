@@ -31,22 +31,22 @@ import { DataSoundMetric, DataSoundMetricV2, DataSoundMetricV3 } from '../templa
 import { dataSoundMetricEntry, dataSoundMetricEntryV2, dataSoundMetricEntryV3 } from '../templates/data-sound/metric/manifest.ts';
 import { DataSoundSequence, DataSoundSequenceV2, DataSoundSequenceV3 } from '../templates/data-sound/sequence/DataSoundSequence.tsx';
 import { dataSoundSequenceEntry, dataSoundSequenceEntryV2, dataSoundSequenceEntryV3 } from '../templates/data-sound/sequence/manifest.ts';
-import { captionEntry, captionEntryV2, captionEntryV3, captionEntryV4, captionEntryV5, captionEntryV6 } from '../elements/text/caption/manifest.ts';
+import { captionEntry, captionEntryV2, captionEntryV3, captionEntryV4, captionEntryV5, captionEntryV6, captionEntryV7 } from '../elements/text/caption/manifest.ts';
 import { selectionBoxEntry, selectionBoxEntryV2 } from '../elements/text/selection-box/manifest.ts';
 import { chipEntry, chipEntryV2, chipEntryV3 } from '../elements/label/chip/manifest.ts';
 import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
 import { deviceMockEntry } from '../elements/ui/device-mock/manifest.ts';
 import { reactionMascotEntry, reactionMascotEntryV2, reactionMascotEntryV3 } from '../elements/ui/reaction-mascot/manifest.ts';
 import { specTableEntry, specTableEntryV2 } from '../elements/ui/spec-table/manifest.ts';
-import { techStageEntry, techStageEntryV2, techStageEntryV3 } from '../templates/tech-stage/manifest.ts';
-import { Caption, CaptionV2, CaptionV3, CaptionV5 } from '../elements/text/caption/Caption.tsx';
+import { techStageEntry, techStageEntryV2, techStageEntryV3, techStageEntryV4 } from '../templates/tech-stage/manifest.ts';
+import { Caption, CaptionV2, CaptionV3, CaptionV5, CaptionV7 } from '../elements/text/caption/Caption.tsx';
 import { SelectionBox, SelectionBoxV2 } from '../elements/text/selection-box/SelectionBox.tsx';
 import { Chip, ChipV2 } from '../elements/label/chip/Chip.tsx';
 import { LeaderLine } from '../elements/label/leader-line/LeaderLine.tsx';
 import { DeviceMock } from '../elements/ui/device-mock/DeviceMock.tsx';
 import { ReactionMascot, ReactionMascotV3 } from '../elements/ui/reaction-mascot/ReactionMascot.tsx';
 import { SpecTable } from '../elements/ui/spec-table/SpecTable.tsx';
-import { TechStage, TechStageV2, TechStageV3 } from '../templates/tech-stage/TechStage.tsx';
+import { TechStage, TechStageV2, TechStageV3, TechStageV4 } from '../templates/tech-stage/TechStage.tsx';
 import { arrowEntry } from '../elements/diagram/arrow/manifest.ts';
 import { handleWatermarkEntry } from '../elements/label/handle-watermark/manifest.ts';
 import { speedBadgeEntry, speedBadgeEntryV2, speedBadgeEntryV3 } from '../elements/label/speed-badge/manifest.ts';
@@ -55,12 +55,12 @@ import { kenBurnsEntry } from '../elements/media/ken-burns/manifest.ts';
 import { videoEntry } from '../elements/media/video/manifest.ts';
 import { titleBandEntry, titleBandEntryV2 } from '../elements/text/title-band/manifest.ts';
 import { ctaEndCardEntry, ctaEndCardEntryV2, ctaEndCardEntryV3 } from '../elements/ui/cta-end-card/manifest.ts';
-import { curiosityEntry, curiosityEntryV2 } from '../templates/curiosity/manifest.ts';
-import { keywordPillEntry, keywordPillEntryV2 } from '../templates/keyword-pill/manifest.ts';
-import { countdownEntry, countdownEntryV2 } from '../templates/story/countdown.manifest.ts';
-import { hookRevealEntry, hookRevealEntryV2 } from '../templates/story/hook-reveal.manifest.ts';
-import { mythTruthEntry, mythTruthEntryV2 } from '../templates/story/myth-truth.manifest.ts';
-import { rapidFactsEntry, rapidFactsEntryV2 } from '../templates/story/rapid-facts.manifest.ts';
+import { curiosityEntry, curiosityEntryV2, curiosityEntryV3 } from '../templates/curiosity/manifest.ts';
+import { keywordPillEntry, keywordPillEntryV2, keywordPillEntryV3 } from '../templates/keyword-pill/manifest.ts';
+import { countdownEntry, countdownEntryV2, countdownEntryV3 } from '../templates/story/countdown.manifest.ts';
+import { hookRevealEntry, hookRevealEntryV2, hookRevealEntryV3 } from '../templates/story/hook-reveal.manifest.ts';
+import { mythTruthEntry, mythTruthEntryV2, mythTruthEntryV3 } from '../templates/story/myth-truth.manifest.ts';
+import { rapidFactsEntry, rapidFactsEntryV2, rapidFactsEntryV3 } from '../templates/story/rapid-facts.manifest.ts';
 import { Arrow } from '../elements/diagram/arrow/Arrow.tsx';
 import { HandleWatermark } from '../elements/label/handle-watermark/HandleWatermark.tsx';
 import { SpeedBadge } from '../elements/label/speed-badge/SpeedBadge.tsx';
@@ -69,12 +69,12 @@ import { KenBurns } from '../elements/media/ken-burns/KenBurns.tsx';
 import { VideoLayer } from '../elements/media/video/VideoLayer.tsx';
 import { TitleBand } from '../elements/text/title-band/TitleBand.tsx';
 import { CtaEndCard } from '../elements/ui/cta-end-card/CtaEndCard.tsx';
-import { Curiosity, CuriosityV2 } from '../templates/curiosity/Curiosity.tsx';
-import { KeywordPill, KeywordPillV2 } from '../templates/keyword-pill/KeywordPill.tsx';
-import { Countdown, CountdownV2 } from '../templates/story/Countdown.tsx';
-import { HookReveal, HookRevealV2 } from '../templates/story/HookReveal.tsx';
-import { MythTruth, MythTruthV2 } from '../templates/story/MythTruth.tsx';
-import { RapidFacts, RapidFactsV2 } from '../templates/story/RapidFacts.tsx';
+import { Curiosity, CuriosityV2, CuriosityV3 } from '../templates/curiosity/Curiosity.tsx';
+import { KeywordPill, KeywordPillV2, KeywordPillV3 } from '../templates/keyword-pill/KeywordPill.tsx';
+import { Countdown, CountdownV2, CountdownV3 } from '../templates/story/Countdown.tsx';
+import { HookReveal, HookRevealV2, HookRevealV3 } from '../templates/story/HookReveal.tsx';
+import { MythTruth, MythTruthV2, MythTruthV3 } from '../templates/story/MythTruth.tsx';
+import { RapidFacts, RapidFactsV2, RapidFactsV3 } from '../templates/story/RapidFacts.tsx';
 import { entryKey, type CatalogEntry } from '../manifest/types.ts';
 import { mapRevealEntry, mapRevealEntryV2 } from '../elements/map/reveal/manifest.ts';
 import { mapRouteEntry } from '../elements/map/route/manifest.ts';
@@ -93,8 +93,8 @@ import { MapsCompare } from '../templates/maps/compare/MapsCompare.tsx';
 import { mapsTimelineEntry } from '../templates/maps/timeline/manifest.ts';
 import { MapsTimeline } from '../templates/maps/timeline/MapsTimeline.tsx';
 
-import { devBoardEntry, devBoardEntryV2, devBoardEntryV3 } from '../templates/dev-board/manifest.ts';
-import { DevBoard, DevBoardV2, DevBoardV3 } from '../templates/dev-board/DevBoard.tsx';
+import { devBoardEntry, devBoardEntryV2, devBoardEntryV3, devBoardEntryV4 } from '../templates/dev-board/manifest.ts';
+import { DevBoard, DevBoardV2, DevBoardV3, DevBoardV4 } from '../templates/dev-board/DevBoard.tsx';
 import { bitBoxesEntry } from '../elements/diagram/bit-boxes/manifest.ts';
 import { BitBoxes } from '../elements/diagram/bit-boxes/BitBoxes.tsx';
 import { curvedArrowEntry } from '../elements/diagram/curved-arrow/manifest.ts';
@@ -119,8 +119,8 @@ import { menuCursorEntry, menuCursorEntryV2 } from '../elements/ui/menu-cursor/m
 import { MenuCursor, MenuCursorV2 } from '../elements/ui/menu-cursor/MenuCursor.tsx';
 import { terminalEntry, terminalEntryV2 } from '../elements/ui/terminal/manifest.ts';
 import { Terminal, TerminalV2 } from '../elements/ui/terminal/Terminal.tsx';
-import { handoffEntry, handoffEntryV2, handoffEntryV3 } from '../templates/flow/handoff/manifest.ts';
-import { Handoff, HandoffV2, HandoffV3 } from '../templates/flow/handoff/Handoff.tsx';
+import { handoffEntry, handoffEntryV2, handoffEntryV3, handoffEntryV4 } from '../templates/flow/handoff/manifest.ts';
+import { Handoff, HandoffV2, HandoffV3, HandoffV4 } from '../templates/flow/handoff/Handoff.tsx';
 import { formulaBlockEntry } from '../elements/text/formula-block/manifest.ts';
 import { FormulaBlock } from '../elements/text/formula-block/FormulaBlock.tsx';
 import { blockEntry } from '../elements/basic/block/manifest.ts';
@@ -213,18 +213,25 @@ export const components: ComponentRegistry = {
     [techStageEntry, TechStage],
     [techStageEntryV2, TechStageV2],
     [techStageEntryV3, TechStageV3],
+    [techStageEntryV4, TechStageV4],
     [keywordPillEntry, KeywordPill],
     [keywordPillEntryV2, KeywordPillV2],
+    [keywordPillEntryV3, KeywordPillV3],
     [curiosityEntry, Curiosity],
     [curiosityEntryV2, CuriosityV2],
+    [curiosityEntryV3, CuriosityV3],
     [hookRevealEntry, HookReveal],
     [hookRevealEntryV2, HookRevealV2],
+    [hookRevealEntryV3, HookRevealV3],
     [countdownEntry, Countdown],
     [countdownEntryV2, CountdownV2],
+    [countdownEntryV3, CountdownV3],
     [mythTruthEntry, MythTruth],
     [mythTruthEntryV2, MythTruthV2],
+    [mythTruthEntryV3, MythTruthV3],
     [rapidFactsEntry, RapidFacts],
     [rapidFactsEntryV2, RapidFactsV2],
+    [rapidFactsEntryV3, RapidFactsV3],
     // F5 maps.
     [mapsCompareEntry, MapsCompare],
     [mapsTimelineEntry, MapsTimeline],
@@ -232,9 +239,11 @@ export const components: ComponentRegistry = {
     [devBoardEntry, DevBoard],
     [devBoardEntryV2, DevBoardV2],
     [devBoardEntryV3, DevBoardV3],
+    [devBoardEntryV4, DevBoardV4],
     [handoffEntry, Handoff],
     [handoffEntryV2, HandoffV2],
     [handoffEntryV3, HandoffV3],
+    [handoffEntryV4, HandoffV4],
     // scaffold:templates
   ]),
   elements: register([
@@ -257,6 +266,7 @@ export const components: ComponentRegistry = {
     [captionEntryV4, CaptionV3],
     [captionEntryV5, CaptionV5],
     [captionEntryV6, CaptionV5],
+    [captionEntryV7, CaptionV7],
     [selectionBoxEntry, SelectionBox],
     [selectionBoxEntryV2, SelectionBoxV2],
     [chipEntry, Chip],

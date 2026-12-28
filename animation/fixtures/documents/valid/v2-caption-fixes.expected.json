@@ -1,0 +1,72 @@
+{
+  "document": "v2-caption-fixes.json",
+  "context": "../../context/default.context.json",
+  "note": "captionFixes muda só o que a legenda escreve: índice e quadros das palavras são os da transcrição.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 270,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 51,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 51,
+        "endFrame": 117,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000003",
+        "startFrame": 117,
+        "endFrame": 270,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      }
+    ],
+    "version": 2,
+    "words": [
+      {
+        "index": 0,
+        "text": "Se",
+        "startFrame": 0,
+        "endFrame": 6
+      },
+      {
+        "index": 1,
+        "text": "Oceano",
+        "startFrame": 5,
+        "endFrame": 9
+      },
+      {
+        "index": 4,
+        "text": "",
+        "startFrame": 28,
+        "endFrame": 45
+      },
+      {
+        "index": 18,
+        "text": "o som.",
+        "startFrame": 225,
+        "endFrame": 250
+      }
+    ]
+  }
+}

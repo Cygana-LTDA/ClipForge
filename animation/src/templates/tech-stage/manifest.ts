@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { CAPTION_FIELDS, CAPTION_FIELDS_V5, type CaptionFieldProps } from '../../elements/text/caption/manifest.ts';
+import { CAPTION_FIELDS, CAPTION_FIELDS_V5, CAPTION_FIELDS_V7, type CaptionFieldProps } from '../../elements/text/caption/manifest.ts';
 import { DEVICE_KINDS, type DeviceKind } from '../../elements/ui/device-mock/manifest.ts';
 import { MASCOT_ALERT_FIELD, MASCOT_CORNERS, MASCOT_POSES_FIELD, type MascotCorner, type MascotPoseChange } from '../../elements/ui/reaction-mascot/manifest.ts';
 import { SPEC_TABLE_FIELDS, SPEC_TABLE_FIELDS_V2, type SpecTableFieldProps } from '../../elements/ui/spec-table/manifest.ts';
@@ -89,6 +89,13 @@ export const techStageEntryV3 = defineEntry({
     table: { ...techStageEntry.props.table, fields: SPEC_TABLE_FIELDS_V2 },
     mascotAlertColor: MASCOT_ALERT_FIELD,
   },
+});
+
+/** `tech-stage.scene` v4: the caption follows `text.caption` v7 (band, light ground, and its own first and last word). The frames of v3 do not move. */
+export const techStageEntryV4 = defineEntry({
+  ...techStageEntryV3,
+  version: 4,
+  props: { ...techStageEntryV3.props, caption: { ...techStageEntry.props.caption, fields: { ...techStageEntry.props.caption.fields, ...CAPTION_FIELDS_V7 } } },
 });
 
 export interface TechStageCaption extends CaptionFieldProps {

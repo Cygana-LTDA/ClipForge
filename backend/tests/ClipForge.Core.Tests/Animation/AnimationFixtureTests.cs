@@ -233,6 +233,15 @@ public sealed class AnimationFixtureTests
         Assert.Equal(resolved.TryGetProperty("destination", out var expectedDestination) ? expectedDestination.GetString() : null,
             serialized.RootElement.TryGetProperty("destination", out var destination) ? destination.GetString() : null);
 
+        if (resolved.TryGetProperty("words", out var words))
+        {
+            var actualWords = serialized.RootElement.GetProperty("words");
+            foreach (var word in words.EnumerateArray())
+            {
+                Assert.True(AnimationFixtures.JsonEquals(actualWords[word.GetProperty("index").GetInt32()], word, ordered: true, out var difference), difference);
+            }
+        }
+
         foreach (var key in new[] { "music", "sonify" })
         {
             if (resolved.TryGetProperty(key, out var expectedAudio))

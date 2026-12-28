@@ -73,7 +73,8 @@ internal sealed partial class AnimationDocumentValidation
     private static readonly string[] RootFields = ["contract", "version", "width", "height", "fps", "brand", "destination", "audio", "data", "scenes"];
     private static readonly string[] FirstVersionRootFields = [.. RootFields.Where(field => field != "destination")];
     private static readonly string[] AudioFields = ["narration", "music", "sonify"];
-    private static readonly string[] NarrationFields = ["narrationRevisionId", "transcriptRevisionId", "transcriptContentHash"];
+    private static readonly string[] FirstVersionNarrationFields = ["narrationRevisionId", "transcriptRevisionId", "transcriptContentHash"];
+    private static readonly string[] NarrationFields = [.. FirstVersionNarrationFields, "captionFixes"];
     private static readonly string[] SeriesFields = ["id", "label", "unit", "curve", "points", "source"];
     private static readonly string[] SourceFields = ["publisher", "title", "url", "accessedAt"];
     private static readonly string[] OriginSourceFields = ["publisher", "title", "origin", "note", "accessedAt"];
@@ -357,7 +358,13 @@ internal sealed partial class AnimationDocumentValidation
         }
 
         var errors = sink.ErrorCount;
-        reader.CheckUnknown(narration, path, NarrationFields);
+        var first = documentVersion == AnimationComposition.FirstVersion;
+        reader.CheckUnknown(narration, path, first ? FirstVersionNarrationFields : NarrationFields);
+        if (!first)
+        {
+            ReadCaptionFixes(narration, path);
+        }
+
         var narrationId = ReadUuid(narration, "narrationRevisionId", path);
         var transcriptId = ReadUuid(narration, "transcriptRevisionId", path);
         string? hash = null;
@@ -444,6 +451,7 @@ internal sealed partial class AnimationDocumentValidation
         narrationReference = new(narrationId, transcriptId, hash);
         narrationRevision = revision;
         transcript = revisionTranscript.Snapshot;
+        CheckCaptionFixRange();
     }
 
     private string? ReadUuid(JsonElement obj, string name, string path, string? hint = null)

@@ -5,7 +5,7 @@
  * manifest build imports it without a bundler.
  */
 
-import { CAPTION_FIELDS, CAPTION_FIELDS_V5, type CaptionFieldProps } from '../../elements/text/caption/manifest.ts';
+import { CAPTION_FIELDS, CAPTION_FIELDS_V5, CAPTION_FIELDS_V7, type CaptionFieldProps } from '../../elements/text/caption/manifest.ts';
 import { BROLL_FIELDS, type BrollFieldProps } from '../../elements/media/shared.ts';
 import type { PropSchema } from '../../manifest/types.ts';
 
@@ -38,6 +38,9 @@ export function captionField(modes: readonly string[], fallback: string, shared:
 
 /** The same, for a template version whose caption follows `text.caption` v5 (cut by sense, blocks of the author, brand highlight). */
 export const captionFieldV5 = (modes: readonly string[], fallback: string) => captionField(modes, fallback, CAPTION_FIELDS_V5);
+
+/** The same, following v7: the band, the ground and the first and last word of the caption. */
+export const captionFieldV7 = (modes: readonly string[], fallback: string) => captionField(modes, fallback, CAPTION_FIELDS_V7);
 
 export interface TemplateCaption extends CaptionFieldProps {
   mode: 'punch' | 'pill' | 'none';

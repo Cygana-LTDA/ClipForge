@@ -1,6 +1,6 @@
 import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
-import { captionField, captionFieldV5, type TemplateCaption } from '../../shared/fields.ts';
+import { captionField, captionFieldV5, captionFieldV7, type TemplateCaption } from '../../shared/fields.ts';
 import { FLOW_ICON_NAMES } from './icons.ts';
 
 /**
@@ -236,6 +236,13 @@ export const handoffEntryV2 = defineEntry({
 export const handoffEntryV3 = defineEntry({
   ...handoffEntryV2,
   version: 3,
+});
+
+/** `flow.handoff` v4: the caption follows `text.caption` v7 (band, light ground, and its own first and last word). The frames of v3 do not move. */
+export const handoffEntryV4 = defineEntry({
+  ...handoffEntryV3,
+  version: 4,
+  props: { ...handoffEntryV3.props, caption: captionFieldV7(['pill', 'punch'], 'pill') },
 });
 
 export interface HandoffNode {

@@ -285,3 +285,8 @@ export function DevBoardV2({ props }: { props: DevBoardProps }) {
 export function DevBoardV3({ props }: { props: DevBoardProps }) {
   return <DevBoard props={props} captionVersion={5} iconVersion={2} />;
 }
+
+/** dev-board.scene v4: the caption follows text.caption v7. */
+export function DevBoardV4({ props }: { props: DevBoardProps }) {
+  return <DevBoard props={props} iconVersion={2} captionVersion={7} />;
+}

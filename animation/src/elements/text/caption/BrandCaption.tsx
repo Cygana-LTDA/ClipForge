@@ -8,7 +8,7 @@ import { useTitleFace } from '../shared/face.ts';
 import { KERNING_OFF } from '../shared/glyphs.ts';
 import { activeChunk, captionChunks, displayWord, type ChunkRules } from './chunks.ts';
 import { chunkEntrance } from './CaptionView.tsx';
-import { brandCaptionBox, brandCaptionLines } from './layout.ts';
+import { brandCaptionBox, brandCaptionLines, captionColors } from './layout.ts';
 import type { CaptionPropsV2, CaptionTone } from './manifest.ts';
 
 /**
@@ -25,12 +25,14 @@ export function BrandCaption({ props, rules, tone }: { props: CaptionPropsV2; ru
   const { horizontal } = useScreen();
   const face = useTitleFace();
   const surface = useSurface();
-  const textColor = useColor(props.color);
+  const textColor = useColor(captionColors('pill', props, 7, useBrand().colors).text);
+  const bandColor = useColor(props.bandColor ?? 'bg');
   const fontFamily = useFontFamily('display');
   const start = absoluteFrame - frame;
   const chunk = activeChunk(captionChunks(words, start, start + durationInFrames, rules), absoluteFrame);
   if (held || !chunk) return <FullFrameGuard />;
-  const pair = tone && surface.caption[tone];
+  // The band of `phrase` is the pill of a phase in the color the document chose.
+  const pair = tone ? surface.caption[tone] : props.bandColor === undefined ? undefined : { fill: bandColor, ink: textColor, ring: undefined };
   const box = brandCaptionBox(horizontal);
   const texts = chunk.words.map((word) => displayWord(word.text, 'pill', props.textCase));
   const { size, lines } = brandCaptionLines(face, texts, props.size ?? box.size, pair !== undefined, box);

@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { STORY_COMMON_FIELDS, STORY_COMMON_FIELDS_V2, type StoryCommonProps } from './shared.ts';
+import { STORY_COMMON_FIELDS, STORY_COMMON_FIELDS_V2, STORY_COMMON_FIELDS_V3, type StoryCommonProps } from './shared.ts';
 
 /** Frames per fact accepted by the perItem rule: 4–8 s (the references run a block every 5–7 s). */
 export const MIN_FRAMES_PER_FACT = 120;
@@ -52,6 +52,13 @@ export const rapidFactsEntryV2 = defineEntry({
     caption: STORY_COMMON_FIELDS_V2.caption,
     dotColor: { type: 'color', required: false, default: 'accent', label: 'Cor do ponto do contador' },
   },
+});
+
+/** `story.rapid-facts` v3: the caption follows `text.caption` v7 (band, light ground, and its own first and last word). The frames of v2 do not move. */
+export const rapidFactsEntryV3 = defineEntry({
+  ...rapidFactsEntryV2,
+  version: 3,
+  props: { ...rapidFactsEntryV2.props, caption: STORY_COMMON_FIELDS_V3.caption },
 });
 
 export interface RapidFactsProps extends StoryCommonProps {

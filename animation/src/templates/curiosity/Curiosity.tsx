@@ -140,3 +140,8 @@ function ArrowViewWithColor({ arrow, frame }: { arrow: NonNullable<CuriosityProp
 export function CuriosityV2({ props }: { props: CuriosityProps }) {
   return <Curiosity props={props} captionVersion={5} />;
 }
+
+/** curiosity.scene v3: the caption follows text.caption v7. */
+export function CuriosityV3({ props }: { props: CuriosityProps }) {
+  return <Curiosity props={props} captionVersion={7} />;
+}

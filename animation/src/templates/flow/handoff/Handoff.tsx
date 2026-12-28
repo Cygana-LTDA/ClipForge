@@ -120,3 +120,8 @@ export function HandoffV2({ props }: { props: HandoffProps }) {
 export function HandoffV3({ props }: { props: HandoffProps }) {
   return <Handoff props={props} captionVersion={5} iconVersion={2} />;
 }
+
+/** flow.handoff v4: the caption follows text.caption v7. */
+export function HandoffV4({ props }: { props: HandoffProps }) {
+  return <Handoff props={props} iconVersion={2} captionVersion={7} />;
+}

@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { STORY_COMMON_FIELDS, STORY_COMMON_FIELDS_V2, type StoryCommonProps } from './shared.ts';
+import { STORY_COMMON_FIELDS, STORY_COMMON_FIELDS_V2, STORY_COMMON_FIELDS_V3, type StoryCommonProps } from './shared.ts';
 
 /**
  * `story.myth-truth` v1 — Mito × Verdade (docs/index.html#animacao-catalogo): the
@@ -34,6 +34,13 @@ export const mythTruthEntryV2 = defineEntry({
     ...mythTruthEntry.props,
     caption: STORY_COMMON_FIELDS_V2.caption,
   },
+});
+
+/** `story.myth-truth` v3: the caption follows `text.caption` v7 (band, light ground, and its own first and last word). The frames of v2 do not move. */
+export const mythTruthEntryV3 = defineEntry({
+  ...mythTruthEntryV2,
+  version: 3,
+  props: { ...mythTruthEntryV2.props, caption: STORY_COMMON_FIELDS_V3.caption },
 });
 
 export interface MythTruthProps extends StoryCommonProps {

@@ -1,0 +1,13 @@
+{
+  "document": "caption-fixes-not-in-v1.json",
+  "context": "../../context/default.context.json",
+  "note": "O v1 não tem captionFixes.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/audio/narration/captionFixes"
+    }
+  ]
+}

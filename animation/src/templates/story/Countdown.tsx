@@ -46,3 +46,8 @@ export function Countdown({ props, captionVersion = 1 }: { props: CountdownProps
 export function CountdownV2({ props }: { props: CountdownProps }) {
   return <Countdown props={props} captionVersion={5} />;
 }
+
+/** story.countdown v3: the caption follows text.caption v7. */
+export function CountdownV3({ props }: { props: CountdownProps }) {
+  return <Countdown props={props} captionVersion={7} />;
+}

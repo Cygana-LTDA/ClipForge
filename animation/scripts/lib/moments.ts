@@ -21,6 +21,7 @@ export function phrases(words: readonly ResolvedWord[]): { frame: number; end: n
   const out: { frame: number; end: number; text: string }[] = [];
   let open = true;
   for (const word of words) {
+    if (word.text === '') continue; // hidden by captionFixes
     const last = out[out.length - 1];
     if (open) out.push({ frame: word.startFrame, end: word.endFrame, text: word.text });
     else Object.assign(last, { end: word.endFrame, text: `${last.text} ${word.text}` });

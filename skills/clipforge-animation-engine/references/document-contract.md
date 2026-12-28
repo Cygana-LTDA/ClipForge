@@ -67,6 +67,7 @@ TypeScript (pacote `animation/`) dão o mesmo resultado para o mesmo documento.
 | `audio` | Opcional. Na v1 só aceita `narration`, obrigatória quando `audio` existe. Na v2 aceita `narration`, `music` e `sonify`, todos opcionais e independentes. |
 | `audio.music`, `audio.sonify` | Só na v2. Música do catálogo de trilhas e tom que segue a linha DataSound; campos, padrões e escolha da faixa em [`audio.md`](audio.md). |
 | `audio.narration` | `narrationRevisionId` e `transcriptRevisionId` (UUID) e `transcriptContentHash` (SHA-256 em hexadecimal minúsculo). A transcrição precisa ser a da narração, com o hash registrado e palavras com tempo. A narração começa no quadro 0. |
+| `audio.narration.captionFixes` | Opcional, só na v2, até 6000: `{ "word": índice, "text": "…" }` ou `{ "word": índice, "hide": true }`. Muda o que as legendas escrevem, nunca o tempo nem a transcrição. `text` tem 1 a 80 caracteres, numa linha. Palavra repetida, fora da transcrição (`audio.narration.caption_fix_out_of_range`) ou item sem escolha clara (`audio.narration.caption_fix_ambiguous`) é erro. |
 | `data[]` | Opcional, até 32 séries. Veja "Séries de dados". |
 | `scenes[]` | 1 a 120 cenas (800 na horizontal), contíguas na ordem do array. |
 
