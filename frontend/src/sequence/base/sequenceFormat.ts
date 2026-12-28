@@ -5,6 +5,7 @@
 import { frameFormat, FRAME_FORMATS } from '../../shared/frameFormats.ts'
 import type { FrameFormat, FrameFormatName } from '../../shared/frameFormats.ts'
 import type { FinishCapabilities } from './sequenceAssembly'
+import type { PersonFramingLimits } from '../framing/sequencePerson'
 
 /** How a picture that does not have the shape of the screen enters it (docs/index.html#original-deitado). */
 export type PictureFit = { fit: string; background?: string }
@@ -20,7 +21,9 @@ export type ScreenLimits = Pick<FinishCapabilities, 'video' | 'videoPresets' | '
 export type SequenceFormats = {
   names: string[]; horizontalMaxFrames: number
   screens: Record<FrameFormatName, ScreenLimits>
-  original: { fits: string[]; backgrounds: string[] }
+  /** `recording` is null when the file could not be read. `asks` says that a first version needs one of the answers. */
+  original: { fits: string[]; backgrounds: string[]; recording?: { width: number; height: number; asks: boolean } | null }
+  personFraming?: PersonFramingLimits
 }
 export type SequenceScreen = {
   format: FrameFormat
@@ -28,6 +31,8 @@ export type SequenceScreen = {
   limits: ScreenLimits | null
   /** The answers for a picture of another shape. The vertical does not ask. */
   pictures: PictureChoice[]
+  /** What the reframing of the horizontal may ask. Null on the vertical, which has its own measures, and while it is loading. */
+  personFraming: PersonFramingLimits | null
   /** The longest finished video, or null where there is no limit. */
   maxExportFrames: number | null
 }
@@ -46,6 +51,7 @@ export function sequenceScreen(name?: string | null, formats?: SequenceFormats):
   const lying = format.name === 'horizontal' ? formats : undefined
   return {
     format, maxExportFrames: lying?.horizontalMaxFrames ?? null, limits: lying?.screens.horizontal ?? null, pictures: pictureChoices(lying),
+    personFraming: lying?.personFraming ?? null,
   }
 }
 

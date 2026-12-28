@@ -327,8 +327,10 @@ function VersionForm({ path, projectId, current, clips, capabilities, document, 
   const [format, setFormat] = useState<FrameFormatName>(DEFAULT_FRAME_FORMAT)
   const savedPicture = pictureKey(document?.original)
   const [picture, setPicture] = useState(savedPicture)
-  // Only the API knows how the recording is seen, so a first version asks after its refusal, which has the numbers.
-  const [asked, setAsked] = useState(false)
+  // Only the API knows how the recording is seen. When it could not say, a first version asks after its refusal, which has the numbers.
+  const [refused, setRefused] = useState(false)
+  const recording = capabilities.value?.formats?.original.recording
+  const asked = refused || recording?.asks
   const pictures = (document?.format ?? format) === 'horizontal' ? pictureChoices(capabilities.value?.formats) : []
   const original = picture !== savedPicture && pictures.find(item => item.key === picture)?.value
   const [busy, setBusy] = useState(false)
@@ -357,7 +359,7 @@ function VersionForm({ path, projectId, current, clips, capabilities, document, 
       await onSaved()
       navigate(revisionLink(projectId, saved.revision.id), from)
     } catch (reason) {
-      if (isRefusal(reason)) { onActivity('refusal', 'save-version', current); setAsked(true) }
+      if (isRefusal(reason)) { onActivity('refusal', 'save-version', current); setRefused(true) }
       setFailure((reason as Error).message)
     }
     finally { setBusy(false) }

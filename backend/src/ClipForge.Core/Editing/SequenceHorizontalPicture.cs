@@ -68,6 +68,9 @@ public static class SequenceHorizontalPicture
 
     private static bool FitsScreen(double aspect) => Math.Abs(aspect / Screen.Aspect - 1) <= Tolerance;
 
+    /// <summary>Whether a horizontal sequence made from this original needs somebody to say how the picture enters.</summary>
+    public static bool Asks(PictureShape shape) => !FitsScreen((double)shape.Width / shape.Height);
+
     /// <summary>What the document keeps about an original, or null when there is nothing to say: 16:9, square pixels and no choice.</summary>
     /// <param name="choice">What somebody asked for. Needed when the original has another shape.</param>
     /// <exception cref="ArgumentException">The message says what each choice does to this original.</exception>
@@ -75,7 +78,7 @@ public static class SequenceHorizontalPicture
     {
         if (shape.Width <= 0 || shape.Height <= 0) throw new ArgumentException("Não foi possível ler o tamanho da imagem do original, necessário para o vídeo deitado.");
         if (choice is not null) Validate(choice, "original");
-        if (choice is null && !FitsScreen((double)shape.Width / shape.Height)) throw Ask("Esta gravação", "original", shape.Width, shape.Height);
+        if (choice is null && Asks(shape)) throw Ask("Esta gravação", "original", shape.Width, shape.Height);
         return choice is null && shape.PixelAspect is null && !shape.Turned ? null
             : new(shape.Width, shape.Height, shape.PixelAspect, choice?.Fit, choice?.Background);
     }
@@ -115,7 +118,7 @@ public static class SequenceHorizontalPicture
     {
         if (shape.PixelAspect is not null)
             return new($"Este B-roll tem pixels que não são quadrados e sairia esticado. Converta o arquivo para {shape.Width} × {shape.Height} com pixels quadrados e importe de novo.");
-        return choice is not null || FitsScreen((double)shape.Width / shape.Height) ? null : Ask("Este B-roll", "picture", shape.Width, shape.Height);
+        return choice is not null || !Asks(shape) ? null : Ask("Este B-roll", "picture", shape.Width, shape.Height);
     }
 
     internal static void ValidateBroll(PictureFit? choice)

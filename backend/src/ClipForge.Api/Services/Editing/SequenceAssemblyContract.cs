@@ -39,8 +39,9 @@ public static class SequenceAssemblyContract
     private static readonly string[] VoiceParts = typeof(VoiceFinish).GetProperties().Where(part => part.PropertyType == typeof(int?))
         .Select(part => JsonNamingPolicy.CamelCase.ConvertName(part.Name)).ToArray();
 
+    /// <param name="recording">The original of the project as it is shown. Null when it could not be read: the refusal still asks.</param>
     public static object Capabilities(SequenceAudioDeliveryProfile? localAudioProfile = null, bool cleanerInstalled = false,
-        SequenceAudioDeliveryProfile? horizontalAudioProfile = null) => new
+        SequenceAudioDeliveryProfile? horizontalAudioProfile = null, PictureShape? recording = null) => new
     {
         contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version, SequenceAssembler.FinishVersion, SequenceBroll.DocumentVersion,
             SequenceGraphics.DocumentVersion, SequenceFormat.DocumentVersion },
@@ -53,7 +54,9 @@ public static class SequenceAssemblyContract
                 [FrameFormat.Vertical.Name] = Screen(SequenceGeometry.Vertical, SequenceFinishing.VideoPresets, localAudioProfile ?? SequenceAudioDeliveryProfile.Default),
                 [FrameFormat.Horizontal.Name] = Screen(SequenceGeometry.Horizontal, SequenceHorizontalPicture.VideoPresets, horizontalAudioProfile ?? SequenceAudioDeliveryProfile.Horizontal)
             },
-            original = new { fits = new[] { "fill", "fit" }, backgrounds = new[] { "blur", "black" } }
+            original = new { fits = new[] { "fill", "fit" }, backgrounds = new[] { "blur", "black" },
+                recording = recording is { } shape ? new { shape.Width, shape.Height, asks = SequenceHorizontalPicture.Asks(shape) } : null },
+            personFraming = SequenceHorizontalPerson.Capabilities()
         },
         operations = new Dictionary<string, string[]>
         {

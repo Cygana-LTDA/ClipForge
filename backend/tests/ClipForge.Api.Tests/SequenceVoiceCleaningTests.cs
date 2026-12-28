@@ -80,6 +80,62 @@ public sealed partial class SequenceVoiceRenderTests
         Assert.Empty(Directory.GetFiles(Cache));
     }
 
+    /// <summary>The next one may have to clean: what this one took must not lower what is reserved for it (docs/index.html#reserva-de-memoria).</summary>
+    [Fact]
+    public async Task AVoiceThatWasAlreadyCleanTellsTheReservationWhenNoPictureIsDrawn()
+    {
+        var source = await SourceAsync(48_000, 2);
+        var cleaner = new Unchanged(runner);
+        var plan = Plan((.3m, .9m, 0, new VoiceFinish(Clean: 50)));
+        async Task<bool> ReusedAsync(bool alone)
+        {
+            var meter = JobMemoryTests.Listen();
+            await CleanSoundAsync(cleaner, plan, source, 0, 18, alone: alone);
+            return meter.Reused;
+        }
+        Assert.False(await ReusedAsync(alone: true));       // cleaned now
+        Assert.True(await ReusedAsync(alone: true));
+        Assert.False(await ReusedAsync(alone: false));
+        Assert.Equal(1, cleaner.Runs);
+    }
+
+    /// <summary>There the sound goes out in parts, each one in a folder of its own, and the cleaned voice is in the one of the job. The AAC is the one of a single run, byte for byte.</summary>
+    [Theory]
+    [InlineData(null)]              // drawn in stretches (docs/index.html#exportacao-por-trechos)
+    [InlineData("horizontal")]      // in pieces (docs/index.html#exportacao-em-pedacos)
+    [Trait("Category", "Render")]
+    public async Task ACleanedVoiceIsTheSameWhenTheSoundOfTheMovieGoesOutInParts(string? format)
+    {
+        var cleaner = new Unchanged(runner);
+        var source = await SourceAsync(48_000, 2);
+        var plan = Plan((.7m, 1.1m, 0, new VoiceFinish(Clean: 50)), (1.3m, 1.7m, 12, new VoiceFinish(Clean: 50, Compress: 60)));
+        if (format is not null) plan = plan with { Document = SequenceAssembler.Project(SequenceProjection.Build(Guid.NewGuid(), "Voz", plan.Document.Source, [], format), "Voz", plan.Document.Assembly! with { Format = format }) };
+        var spec = new SequenceReviewSpec("export", 0, 24, [], null, null, null);
+        var program = Path.Combine(folder, "limpador.exe");
+        await File.WriteAllTextAsync(program, "limpador de teste");
+        VoiceCleaner Cleaner() => new(cleaner, program, Hash(program));
+        var whole = await SoundOfAsync(new(cleaner, cleaner: Cleaner()) { DrawnMiB = double.MaxValue }, "inteiro");
+        var parts = await SoundOfAsync(format is null ? new(cleaner, cleaner: Cleaner()) { DrawnMiB = 1, SoundCuts = 1 } : new(cleaner, cleaner: Cleaner()) { PieceFrames = 12, SoundCuts = 1 }, "partes");
+        Assert.Equal(whole, parts);
+        // Another job, in another folder, finds the pieces of the one that stopped.
+        if (format is null) return;
+        var drawn = Written();
+        Assert.Equal(whole, await SoundOfAsync(new(cleaner, cleaner: Cleaner()) { PieceFrames = 12, SoundCuts = 1 }, "de novo"));
+        Assert.Equal(drawn, Written());
+
+        DateTime[] Written() => [.. Directory.GetFiles(Path.Combine(folder, "pedacos")).Where(path => path.EndsWith(".mov")).Order().Select(File.GetLastWriteTimeUtc)];
+
+        async Task<string> SoundOfAsync(SequenceReviewRenderer with, string name)
+        {
+            var work = Directory.CreateDirectory(Path.Combine(folder, name)).FullName;
+            var ready = await with.CleanVoicesAsync(plan, 0, 24, null, null, source, Cache, work, _ => Task.CompletedTask, default);
+            ready = await with.MeasureVoicesAsync(ready, 0, 24, null, null, source, work, default);
+            var (movie, _) = with.InPieces(plan.Document, spec) ? await with.ExportPiecesAsync(ready, spec, source, work, new(Path.Combine(folder, "pedacos")), _ => Task.CompletedTask, default)
+                : await with.RenderAsync(ready, null, spec, source, work, _ => Task.CompletedTask, default);
+            return (await runner.RunAsync("ffmpeg", ["-v", "error", "-i", Path.Combine(work, movie), "-map", "0:a", "-c", "copy", "-f", "md5", "-"], default)).StandardOutput;
+        }
+    }
+
     [Fact]
     public async Task WithoutTheProgramOnlyTheSoundThatAsksForItIsRefused()
     {
@@ -118,14 +174,14 @@ public sealed partial class SequenceVoiceRenderTests
         }
     }
 
-    private async Task<double[]> CleanSoundAsync(Unchanged cleaner, SequenceRenderPlan plan, string source, long from, long to, CancellationToken ct = default)
+    private async Task<double[]> CleanSoundAsync(Unchanged cleaner, SequenceRenderPlan plan, string source, long from, long to, CancellationToken ct = default, bool alone = false)
     {
         var program = cleaner.Real ? VoiceCleaner.DefaultProgram : Path.Combine(folder, "limpador.exe");
         if (!cleaner.Real) await File.WriteAllTextAsync(program, "limpador de teste", ct);
         var sum = cleaner.Real ? null : Hash(program);
         var clean = new SequenceReviewRenderer(cleaner, cleaner: new(cleaner, program, sum));
         var work = Directory.CreateDirectory(Path.Combine(folder, Guid.NewGuid().ToString("N"))).FullName;
-        plan = await clean.CleanVoicesAsync(plan, 0, plan.Document.DurationFrames, null, null, source, Cache, work, _ => Task.CompletedTask, ct);
+        plan = await clean.CleanVoicesAsync(plan, 0, plan.Document.DurationFrames, null, null, source, Cache, work, _ => Task.CompletedTask, ct, alone);
         plan = await clean.MeasureVoicesAsync(plan, 0, plan.Document.DurationFrames, null, null, source, work, ct);
         await clean.RenderAsync(plan, null, new("audio", from, to, [], null, null, null), source, work, _ => Task.CompletedTask, ct);
         return await DecodeAsync(Path.Combine(work, "audio.wav"));
@@ -159,6 +215,9 @@ public sealed partial class SequenceVoiceRenderTests
         public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput,
             Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
             RunAsync(executable, arguments, ct, workingDirectory, timeout);
+
+        public Task<ProcessResult> RunPipedAsync(string executable, IEnumerable<string> arguments, Func<Stream, CancellationToken, Task>? write, Func<Stream, CancellationToken, Task>? read,
+            CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) => real.RunPipedAsync(executable, arguments, write, read, ct, workingDirectory, timeout);
     }
 
     private sealed class CleanerFactAttribute : FactAttribute

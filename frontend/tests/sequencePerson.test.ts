@@ -1,10 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cameraFields, describeCamera, describeEnlargement, readPersonFraming } from '../src/sequence/framing/sequencePerson.ts'
+import { describeCamera, describeEnlargement, personFields, readPersonFraming } from '../src/sequence/framing/sequencePerson.ts'
+
+const limits = {
+  size: { min: .1, max: 1 }, amount: { default: 1, min: 0, max: 1 }, slack: { default: .08, min: 0, max: .3 },
+  speed: { default: .4, min: .05, max: 2 }, headroom: { default: .1, min: 0, max: .4 }, lookRoom: { default: .08, min: 0, max: .29 },
+}
+
+test('the starting points and the limits are the ones of the API, in the units of the form', () => {
+  assert.deepEqual(personFields(limits).map(({ name, initial, min, max }) => [name, initial, min, max]),
+    [['amount', 100, 0, 100], ['slack', 8, 0, 30], ['speed', .4, .05, 2], ['headroom', 10, 0, 40], ['lookRoom', 8, 0, 29]])
+})
 
 function form(fields: Record<string, string>) {
   const data = new FormData()
-  for (const [name, value] of Object.entries({ ...Object.fromEntries(cameraFields.map(field => [field.name, String(field.initial)])), ...fields }))
+  for (const [name, value] of Object.entries({ ...Object.fromEntries(personFields(limits).map(field => [field.name, String(field.initial)])), ...fields }))
     data.set(name, value)
   return data
 }

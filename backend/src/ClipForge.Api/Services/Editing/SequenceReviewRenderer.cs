@@ -6,7 +6,7 @@ using ClipForge.Core.Editing;
 namespace ClipForge.Api.Services.Editing;
 
 public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner, IConfiguration? configuration = null,
-    IWebHostEnvironment? environment = null, VoiceCleaner? cleaner = null, PersonCutter? cutter = null)
+    IWebHostEnvironment? environment = null, VoiceCleaner? cleaner = null, PersonCutter? cutter = null, ILogger<SequenceReviewRenderer>? logger = null)
 {
     private readonly PersonCutter cutter = cutter ?? new(runner, configuration, environment);
     internal IExternalProcessRunner Runner => runner;
@@ -76,7 +76,9 @@ public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner
                 var name = spec.Mode == "export" ? "sequencia.mp4" : "trecho.mp4";
                 // The check still draws the texts to measure them, after the movie.
                 var drawing = new ProgressSpan(progress, from, qc ? 75 : ProgressSpan.Drawn);
-                var log = await RenderGraphAsync(plan, spec, sourcePath, work, name, measure: qc, watch: new(spec.EndFrame - spec.StartFrame, false, drawing.AtAsync), ct: ct);
+                var stretches = Stretches(plan, spec);
+                var log = stretches.Count > 1 ? await MovieInStretchesAsync(plan, spec, stretches, sourcePath, work, name, qc, drawing, ct)
+                    : await RenderGraphAsync(plan, spec, sourcePath, work, name, measure: qc, watch: new(spec.EndFrame - spec.StartFrame, false, drawing.AtAsync), ct: ct);
                 await drawing.AtAsync(1);
                 var streams = await ProbeAsync(work, name, ct);
                 ValidateMovie(plan.Geometry, spec, streams);

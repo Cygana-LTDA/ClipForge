@@ -255,7 +255,8 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
           </option>)}
         </select>
       </label>}
-      {reframing && (format.name === 'horizontal' ? <SequencePersonFields /> :
+      {reframing && (format.name === 'horizontal' ? screen.personFraming ? <SequencePersonFields limits={screen.personFraming} />
+        : <p role="status">Aguarde: os limites do enquadramento ainda não chegaram.</p> :
         <label className="sequence-audio-check"><input type="checkbox" name="followPerson" /> Propor um recorte de tela cheia que segue a pessoa</label>)}
       {reframing && track?.items.some(item => item.id === itemId) && <ReframeRegionFields key={itemId} projectId={document.source.projectId}
         seconds={document.segments.find(segment => segment.id === track.items.find(item => item.id === itemId)?.segmentId)?.sourceStartSeconds} />}
@@ -264,7 +265,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
         exportJobId={exportJobId} setExportJobId={setExportJobId} adjustment={adjustment} setAdjustment={setAdjustment} />}
       {mode === 'export' && !tooLong && <SequenceExportEstimate path={path.split('/revisions/')[0]} revisionId={revision.revision.id} />}
       {tooLong && <p role="status" className="sequence-refused">{tooLong}</p>}
-      <button type="submit" disabled={pending || tooLong !== null}>{pending ? 'Enviando…' : mode === 'export' ? 'Gerar MP4' : 'Executar revisão'}</button>
+      <button type="submit" disabled={pending || tooLong !== null || (reframing && format.name === 'horizontal' && !screen.personFraming)}>{pending ? 'Enviando…' : mode === 'export' ? 'Gerar MP4' : 'Executar revisão'}</button>
     </form> : <p>Monte ao menos um intervalo para gerar uma prévia.</p>}
     {failure && <div className="sequence-feedback"><p role="alert">{failure}</p>
       <button type="button" className="secondary" onClick={() => void refresh()}>Recarregar revisões</button></div>}

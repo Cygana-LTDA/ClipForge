@@ -33,11 +33,17 @@ public sealed partial class SequenceReviewTests
         Assert.Equal(await HashesAsync(plan, source, canvas, Whole, false), pictures);
         Assert.Equal(72, pictures.Distinct().Count());
 
+        // The piece in the middle has two cuts, one more than a command may open here, so the sound is divided where the second one starts.
         var windows = renderer.SoundWindows(plan.Document, Whole);
-        Assert.Equal([(0L, 24L), (24L, 48L), (48L, 72L)], windows.Select(window => (window.StartFrame, window.EndFrame)));
-        var sounds = new List<string>();
-        foreach (var window in windows) sounds.AddRange(await HashesAsync(plan, source, canvas, window, true));
-        Assert.Equal(await HashesAsync(plan, source, canvas, Whole, true), sounds);
+        Assert.Equal([(0L, 45L), (45L, 72L)], windows.Select(window => (window.StartFrame, window.EndFrame)));
+        var whole = await HashesAsync(plan, source, canvas, Whole, true);
+        // And joints in the middle of a cut, which are the ones of the pieces.
+        foreach (var division in new[] { windows, [.. SequenceReviewRenderer.Windows(Whole, 24)] })
+        {
+            var sounds = new List<string>();
+            foreach (var window in division) sounds.AddRange(await HashesAsync(plan, source, canvas, window, true));
+            Assert.Equal(whole, sounds);
+        }
 
         static SequenceRenderPlan LongPlan()
         {
@@ -205,6 +211,61 @@ public sealed partial class SequenceReviewTests
                 ["-vf", "select=eq(n\\,5),scale=960:540:flags=lanczos", "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo"]);
             var drawn = await DecodeAsync(cover.Name, "capa.raw", ["-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo"]);
             Assert.True(exact.SequenceEqual(drawn));
+        }
+    }
+
+    /// <summary>A movie in stretches has three programs open (docs/index.html#exportacao-por-trechos). When one fails the others are stopped, and what the job says is the reason
+    /// of the one that failed: the recording that is gone when the first or the next stretch opens it, or a place where the encoder cannot write.</summary>
+    [Theory]
+    [InlineData("trecho-0", "sumiu.mkv")]
+    [InlineData("trecho-24", "sumiu.mkv")]
+    [InlineData("codificador", "sumiu/sequencia.mp4")]
+    [Trait("Category", "Render")]
+    public async Task AStretchThatFailsEndsTheJobWithWhatFfmpegSaidAndNotAsCancelled(string victim, string missing)
+    {
+        var (project, source, factory, paths, sequences) = await SetupAsync(false, $"color=c=blue:s={CoveringSize}:r=30:d=0.4", "anullsrc=r=48000:d=0.4", .4);
+        var montage = Lying(null) with { Format = null, Segments = [.. Enumerable.Range(0, 3).Select(_ => new MontageSegment(null, 0, .4m, null, null, null, null))] };
+        var revision = (await sequences.MontageAsync(project, montage, false, default)).Revision!.Id;
+        var runs = new MissingFile(_runner, victim, source, missing);
+        var reviews = new SequenceReviewService(factory, paths, new(runs) { DrawnMiB = 1 }, NullLogger<SequenceReviewService>.Instance, sequences, new ConfigurationBuilder().Build(), OpenBroll(factory, paths));
+        var asked = await reviews.ScheduleAsync(project, revision, Request("export"), default);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var queue = new JobQueue(factory, [SequenceReviewQueue.Definition(reviews) with { TurnAsync = null }], new DownloadProgressStore(), new ConfigurationBuilder().Build(), NullLogger<JobQueue>.Instance)
+        {
+            StageHook = (stage, _) => { if (stage == JobQueueStage.Finished) finished.TrySetResult(); return Task.CompletedTask; }
+        };
+        await queue.StartAsync(default);
+        try { await finished.Task.WaitAsync(TimeSpan.FromSeconds(30)); }
+        finally { await queue.StopAsync(default); }
+        Assert.True(runs.Used);
+        await using var db = factory.CreateDbContext();
+        var job = await db.Jobs.SingleAsync(row => row.Id == asked.Id);
+        Assert.Equal(JobStatus.Failed, job.Status);
+        Assert.StartsWith("ffmpeg falhou (código ", job.ErrorMessage);
+        Assert.Contains(missing, job.ErrorMessage);
+        Assert.Contains("No such file", job.ErrorMessage);
+        // Nothing of it stays behind, and no program holds a file there.
+        Assert.Empty(Directory.GetDirectories(Path.Combine(paths.Project(project), "sequence-review", "work")));
+    }
+
+    /// <summary>The real programs, but one of a movie in stretches is given a file that is not there: a stretch reads it, the encoder writes in it.</summary>
+    private sealed class MissingFile(ProcessRunner inner, string victim, string source, string missing) : IExternalProcessRunner
+    {
+        internal bool Used { get; private set; }
+
+        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
+            inner.RunAsync(executable, arguments, ct, workingDirectory, timeout);
+
+        public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput, Action<string>? onStandardError, CancellationToken ct,
+            string? workingDirectory = null, TimeSpan? timeout = null) => inner.RunStreamingAsync(executable, arguments, onStandardOutput, onStandardError, ct, workingDirectory, timeout);
+
+        public Task<ProcessResult> RunPipedAsync(string executable, IEnumerable<string> arguments, Func<Stream, CancellationToken, Task>? write, Func<Stream, CancellationToken, Task>? read,
+            CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
+        {
+            var list = arguments.ToArray();
+            if (write is not null && victim == "codificador") (list[^1], Used) = (missing, true);
+            else if (write is null && Path.GetFileName(workingDirectory) == victim) (list, Used) = ([.. list.Select(value => value == source ? missing : value)], true);
+            return inner.RunPipedAsync(executable, list, write, read, ct, workingDirectory, timeout);
         }
     }
 

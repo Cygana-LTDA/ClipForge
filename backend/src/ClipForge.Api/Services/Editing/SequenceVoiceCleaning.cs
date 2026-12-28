@@ -45,6 +45,16 @@ internal sealed partial record SequenceRenderPlan
 {
     /// <summary>The cleaned voice, by stretch: files in the folder of the render. <see cref="Compile"/> refuses to render without them.</summary>
     internal IReadOnlyDictionary<CleanStretch, string>? CleanVoices { get; init; }
+    /// <summary>The folder where they were written, which is the one of the job.</summary>
+    internal string? CleanVoicesFolder { get; init; }
+
+    /// <summary>The sound of a movie in parts runs in a folder of its own, and what its command reads of the cleaned voice goes there by the same name. It is a copy, and not a path to
+    /// the folder of the job: a piece is known by its command and by what is in its folder, and another job has to find the same piece.</summary>
+    internal void BringCleanVoices(IReadOnlyList<string> arguments, string folder)
+    {
+        if (CleanVoicesFolder is not { } from) return;
+        foreach (var name in CleanVoices!.Values.Distinct().Where(arguments.Contains)) File.Copy(Path.Combine(from, name), Path.Combine(folder, name));
+    }
 
     private string CleanFile(CleanStretch stretch) => CleanVoices?.GetValueOrDefault(stretch) ??
         throw new InvalidOperationException("A voz não passou pelo limpador antes do render.");
@@ -104,8 +114,10 @@ public sealed partial class SequenceReviewRenderer
 
     /// <summary>Cleans, or takes from <paramref name="cache"/>, the voices that ask for it, whole, and writes in <paramref name="work"/>
     /// what the measurement and the render read. The original is only read.</summary>
+    /// <param name="alone">No picture is drawn after it, so the program may be what takes the most memory here, and a job that found the voice ready says that it did not
+    /// need it. A picture always takes more than the program does, and there the measure is worth the same.</param>
     internal async Task<SequenceRenderPlan> CleanVoicesAsync(SequenceRenderPlan plan, long startFrame, long endFrame, string? trackId,
-        string? itemId, string source, string cache, string work, Func<double, Task> progress, CancellationToken ct)
+        string? itemId, string source, string cache, string work, Func<double, Task> progress, CancellationToken ct, bool alone = false)
     {
         var stretches = plan.CleanStretches(plan.Voices(startFrame, endFrame, trackId, itemId));
         if (stretches.Count == 0) return plan;
@@ -124,7 +136,8 @@ public sealed partial class SequenceReviewRenderer
                 await WriteStretchAsync(stretch, Path.Combine(work, name));
                 files.Add(stretch, name);
             }
-            return plan with { CleanVoices = files };
+            if (alone && held is null) Scheduling.JobMemoryMeter.NoteReused();
+            return plan with { CleanVoices = files, CleanVoicesFolder = work };
         }
         finally { if (held is not null) await held.DisposeAsync(); }
 
