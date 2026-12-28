@@ -31,8 +31,6 @@ O que falta: `docs/planos/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3
    trabalho real da API, que pode subir a RAM: `scheduler.py --measure`. (SKI, «A conferir»)
 16. **Um endereço do catálogo.** A URL do `.bin` do `painted_wooden_cabinet` segue o padrão da Poly Haven, mas não foi baixada
     por ela. Conferir no próximo download autorizado. (C3D S30)
-245. **Criar sala com um objeto de destaque que não existe** (`--hero`) para com um erro interno, em vez de dizer quais objetos existem. É
-    antigo. (`scene3d/author/__init__.py`)
 
 ### Decisões do usuário
 
@@ -293,9 +291,8 @@ aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as 
     - O guia do pedido está no limite de tamanho: antes de acrescentar algo, é preciso tirar ou mudar de arquivo. (`edit-json.md`, 8.000 tokens)
 242. **Pastas da tela: o que sobrou.** Os arquivos já estão em pastas por assunto (`docs/index.html#tela-pastas`).
     - Os testes da tela continuam todos numa pasta só, porque o mapa de testes cita sete deles pelo caminho. (`frontend/tests`, `scripts/suite_map.py`)
-    - Os campos de legenda da montagem ainda moram no arquivo da montagem. (`SequenceAssemblyEditor.tsx`, 476 linhas)
-    - Três imagens não são usadas por ninguém: vieram do modelo de site e podem sair. (`frontend/src/assets`)
     - Uma parte registrada sozinha pode não compilar, e o registro aceita. (`commit_paths.py`)
+247. **Início e fim só em décimos, na conferência dos candidatos.** O «Novo corte» e a edição já aceitam milésimos. (`CandidateReviewPanel.tsx`)
 243. **Sete arquivos grandes para dividir só quando alguém já for mexer neles** (usuário, 27/12/2026). Funcionam e não têm pressa. O relatório fica só
     nesta máquina, em `artifacts/modularidade-2026-12/arquivos-grandes.md`.
     - Tela de editar animação: um bloco de cerca de 520 linhas junta abrir, desfazer, conferir, salvar e desenhar. É a que mais merece, mas nenhum
@@ -358,33 +355,19 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
     - conferir a medida num trabalho de verdade do Blender;
     - separar os renders da API em `queue_waits.py`: o histórico não leva o rótulo, então corte, carrossel, narrativa e música de anúncio
       saem numa linha só. O `job-memory.json` já guarda cada um separado.
-162. **Dificuldades com o rodador e a fila.** Relatadas em 25 e 26/12. Nenhuma impede o trabalho:
-    - o «pico de» que o rodador mostra é memória comprometida, e a reserva usa outra medida: `scripts` mostra 1.287 MiB e reserva por 277;
-    - o limite de tempo de um teste soma os casos de um `[Theory]` do .NET, e a mensagem não diz isso;
-    - `sons.py compor` ainda declara à fila o tempo e a memória de antes de 25/12, quando compor ficou três vezes mais rápido;
-    - a suíte `library` lê `animation/dist`, que não vai para o Git, e falha numa pasta aberta à mão até alguém rodar a suíte `animation`. A pasta
-      aberta por `agent_folder.py` já vem com ele;
-    - `whisper_lock.py -- powershell Wait-Process` ensina à reserva a memória de quem só espera, não a do Whisper;
-    - em Edição, a voz já limpa no cache não avisa a reserva, porque a conta da memória nunca incluiu o limpador;
-    - o `commit_paths.py` recusa pasta: é preciso dizer cada arquivo. Os arquivos que todos mudam, como a página de arquitetura, só entram por
-      `--take`, mesmo quando um agente só mexeu. E ele olha a pasta em que foi chamado, não a pasta em que ele está.
-201. **Testes perto do limite de tempo.** Podem reprovar na validação completa sem defeito nenhum, quando a máquina está cheia:
-    - `ReframingPreservesHistorical…` e `TheOldControlsCount…`: o teste é curto, e o que pesa é a partida do .NET;
-    - `AFileAloneInItsStage…` soma de 2,2 a 2,5 s nos oito casos, com limite de 3;
-    - o desenho de uma gravação HDR leva de 8 a 10 s, com limite de 15;
-    - `the marks of a match are made with the keyboard…` (`colorPanel.test.ts`) esperou 15 s por uma imagem com a máquina cheia, em 27/12, e passou
-      sozinho em 0,3 s. Achar por que a imagem não chega, em vez de esperar mais.
-
-    Fazer: diminuir a preparação de cada um, sem aumentar limite.
+162. **Voz já limpa e a reserva de memória.** Em Edição, a voz já limpa no cache não avisa a reserva, porque a conta da memória nunca incluiu o
+    limpador. As outras dificuldades da fila e do rodador, relatadas em 25 e 26/12, foram resolvidas em 28/12.
+201. **Testes perto do limite de tempo.** Podem reprovar na validação completa sem defeito nenhum, quando a máquina está cheia, e não se achou
+    preparação para cortar neles:
+    - `ReframingPreservesHistorical…` (1,7 s) e `TheOldControlsCount…` (2,0 s), com limite de 3 s: o que pesa é a partida do .NET;
+    - o desenho de uma gravação HDR leva 9 s em dois casos, com limite de 15.
 241. **Proteções dos testes: o que elas não pegam.** São as que evitam a fila parada de 26/12:
     - uma pasta com o rodador antigo não espera a validação completa e não grava a causa da falha. Passa quando a pasta receber a versão nova;
     - o teste lento é cobrado de quem o criou. Se outra linha de trabalho nesta máquina já tem aquele commit, só a validação completa cobra;
-    - a conferência do mapa de testes não vê caminho montado aos pedaços nem quem lê uma pasta inteira (`test_map_reads.py`);
-    - a que segura a cor separada do resto não vê uma ligação escrita só com `var` (`ColorBoundaryTests`);
+    - a conferência do mapa de testes não vê quem lê uma pasta inteira (`test_map_reads.py`);
+    - a que segura a cor separada do resto não vê chamadas encadeadas, sem variável no meio (`ColorBoundaryTests`);
     - todo agente precisa mexer no mapa de testes, e um espera o outro (`scripts/suite_map.py`);
-    - um teste sem fim do .NET, do Node ou marcado `render` não tem prazo. Os outros do Python param em 10 minutos (`HANGS_S` em
-      `scripts/pytest_suite_part.py`), depois de um que girou duas horas em 27/12;
-    - `test_suite_map.py` lê testes em C#, mas mudar um deles não o chama;
+    - teste sem fim para em 10 minutos, ou em 30 se for `render`. Só os programas do tipo `script` seguem sem prazo;
     - o aviso de testes novos soma 69 s de entregas já aceitas depois de 24/12: refazer a lista. (`scripts/test-time/existing.json`)
     - os limites do sinal que diz se cabe mais um agente vieram de um dia só. A partir de 02/01/2027, com uma semana de registro, refazer a conta.
       (`scripts/agent_folder.py`)
@@ -409,9 +392,6 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
 119. **Estalo de 1 ms em vídeo da Edição sem música: corrigir muda o som de hoje.** O codificador AAC do FFmpeg pode criar um pico
     curto acima do teto. Com música já está corrigido (`-aac_pns 0`). Sem música, usar a mesma opção muda o arquivo de som de todo
     vídeo novo; na fala da prova o estalo não apareceu. Medir em vídeos reais e perguntar ao usuário antes de mudar.
-244. **Gravar numa pasta sem permissão pode girar sem fim, fora do anúncio.** No Windows, o Python tenta outro nome sem parar em vez de dar o
-    erro. No anúncio já foi corrigido (`verticalad/scripts/comum/safe_write.py`). Falta na fila (`scheduler/jobqueue.py`, em dois lugares) e na
-    biblioteca de vozes (`worker/narration/voicebase/manifest.py`). Só acontece se a pasta perder a permissão de gravar.
 
 ### Estúdio em pixel art
 
@@ -497,6 +477,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 159. **Movimento na tela: o que ainda é na aba JSON.** No Studio da animação já se arrastam a curva, os pontos e o caminho. Repetição,
     tremor, a fonte de um vínculo e o `id` de um nó do caminho ainda se escrevem na aba JSON. Passar por um ponto do meio sem parar
     pede calcular a curva à mão: a tela não faz essa conta.
+
 ### Material de teste e ferramentas
 
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência: falta escolher a referência em cada pedido. (VOZ S2)
@@ -529,10 +510,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     - Sem material gravado antes ou depois do corte, recusa com mensagem clara.
     - Pronto quando 0,3 s e 0,6 s saem no quadro certo, sem repetir fala, sem estalo e sem buraco de volume, em −14 LUFS e até −1,5 dBTP.
     - No fim, antes e depois para o usuário ouvir: a aprovação do som é dele. O item 106 se decide junto.
-237. **«Cortes do projeto», a parte antiga: três defeitos pequenos.** Já eram assim antes da cor:
-    - a barra pula de 5% para 95%, sem mostrar o andamento (`JobQueue`). A exportação da sequência já mostra;
-    - o cartão do corte diz «queued», em inglês, e a contagem diz «1 cortes» (`ProjectEditor`);
-    - em «Novo corte», o início e o fim só aceitam décimos de segundo.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
     decidir na etapa de J-cut e L-cut.
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído
