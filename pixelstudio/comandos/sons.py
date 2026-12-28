@@ -63,14 +63,15 @@ def intensidade(ref):
     d=10*np.log10(np.convolve((P.som(ref)**2).mean(0),np.ones(2400)/2400,'same').max())+P.ficha(ref)[1]['volume_db']; return 'fraco' if d<-30 else 'forte' if d>=-20 else 'médio'
 def _vez(part,T,proc,nome):
     """A vez da máquina (scheduler/) para compor uma música longa, com o corte entre curta e longa da mistura (comandos/voz.py). Dentro de uma vez já pedida, vale a de fora.
-    Medido em 24/12/2026 com dois processos e 10 min de música: 762 MiB reservados, 445 s com 10 instrumentos e 587 s com 12. Cada processo ocupa um núcleo."""
+    Medido em 28/12/2026 com 10 min do tema de cada marca: com dois processos, 433 s com 13 instrumentos, 292 s com 11 e até 383 MiB; com quatro, 585 MiB. A conta
+    fica um pouco acima. Cada processo ocupa um núcleo."""
     from comandos.voz import CURTO
     if round(T.dur*B.SR)<=CURTO: return contextlib.nullcontext()
     pasta=os.path.join(os.path.dirname(A),'scheduler'); sys.path.insert(0,pasta)
     try: import scheduler as S
     finally: sys.path.remove(pasta)
-    proc=max(1,proc); pede=S.resolve_need('pixelstudio-final',S.load_profile(),declare=dict(ramMiB=800+250*max(0,proc-2)))
-    return S.machine_turn('pixelstudio-final',f'{nome}: música do pixel art',stage='musica',need=dataclasses.replace(pede,cpu_percent=min(100.,100*proc/(os.cpu_count() or 1))),estimate_s=.08*len(part['mesa'])*T.dur)
+    proc=max(1,proc); pede=S.resolve_need('pixelstudio-final',S.load_profile(),declare=dict(ramMiB=420+110*max(0,proc-2)))
+    return S.machine_turn('pixelstudio-final',f'{nome}: música do pixel art',stage='musica',need=dataclasses.replace(pede,cpu_percent=min(100.,100*proc/(os.cpu_count() or 1))),estimate_s=.06*len(part['mesa'])*T.dur)
 def compor(part,T,saida,faixas=None,proc=2):
     saida=_novo(saida,'.wav'); q=_novo(saida[:-4]+'-quebras.json','.json'); faixas=faixas and os.path.abspath(faixas)
     if faixas and os.path.exists(faixas): raise P.Erro(f'{faixas} já existe; escolha outra pasta')
