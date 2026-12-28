@@ -132,6 +132,35 @@ export function describeRule(rule: DurationRule): string {
   }
 }
 
+export const layerCount = (count: number) => count + (count === 1 ? ' camada' : ' camadas')
+
+/** What a scene draws, in a few words: its template, with the layers over it when there are some, or its layers. */
+export function sceneContent(scene: Obj, templates: readonly CatalogEntry[]): string {
+  const layers = asArr(scene.layers).length
+  if (scene.kind !== 'template') return layerCount(layers)
+  const template = findEntry(templates, scene.template)?.name ?? String(asObj(scene.template).id ?? 'template?')
+  return layers ? template + ' + ' + layerCount(layers) : template
+}
+
+/**
+ * Whether the editor of a scene shows its layers: over a template too, from v2 on, and whenever they are written, whatever
+ * the kind says. A layer the document has and the screen does not show could not be taken out.
+ */
+export const showsLayers = (scene: Obj, version: unknown) => scene.kind === 'layers' || scene.layers !== undefined || (scene.kind === 'template' && version !== 1)
+
+/** Takes one layer out. Over a template the last one takes the field with it: an empty list is an error there. */
+export function removeLayer(scene: Obj, index: number): void {
+  const left = asArr(scene.layers).filter((_, i) => i !== index)
+  if (left.length || scene.kind === 'layers') scene.layers = left
+  else delete scene.layers
+}
+
+/** Another template in the scene: its props start again, and the layers over it stay. */
+export function changeTemplate(scene: Obj, entry: CatalogEntry, context: BlankContext): void {
+  scene.template = { id: entry.id, version: entry.version }
+  scene.props = requiredBlanks(entry.props, context)
+}
+
 export function uniqueSceneName(doc: Obj, base: string): string {
   const names = new Set(asArr(doc.scenes).map(scene => asObj(scene).name))
   if (!names.has(base)) return base

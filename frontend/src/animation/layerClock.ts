@@ -58,7 +58,7 @@ export function layerClock(scene: Obj, layer: Obj, { composition, frame, onSeek,
       durationFrames: known ? endFrame - startFrame : null, wordFrame: composition?.words && start !== null ? wordFrameFrom(composition.words, start) : null,
       nodeAt: path ? id => nodeShare(path, id) : null,
     },
-    start, frame, onSeek, sheet, carried: resolved?.kind === 'layers' && typeof layer.id === 'string' && holdersOf(resolved, { id: layer.id }).length > 0,
+    start, frame, onSeek, sheet, carried: resolved?.layers !== undefined && typeof layer.id === 'string' && holdersOf({ layers: resolved.layers }, { id: layer.id }).length > 0,
   }
 }
 

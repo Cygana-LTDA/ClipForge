@@ -27,7 +27,7 @@ import {
 import type { Obj } from './documentModel'
 import { EntryOptions, UnavailableNote } from './EntryOptions'
 import ParityCheck, { ParityOverlay } from './ParityCheck'
-import { awaitsAssets } from './playerAssets'
+import { awaitsAssets, referencedData } from './playerAssets'
 import { usePlayerAssets, useProjectAssets } from './projectAssets'
 import type { ParityMode, ParityShot } from './ParityCheck'
 import type { StageView } from './layerClock'
@@ -424,17 +424,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
 
   const revisions = detail?.revisions ?? []
   const loadedRevision = revisions.find(item => item.id === loaded?.revisionId) ?? null
-  const referenced = useMemo(() => {
-    const ids = new Set<string>()
-    for (const scene of composition?.scenes ?? []) {
-      const visit = (value: unknown) => {
-        if (Array.isArray(value)) value.forEach(visit)
-        else if (value && typeof value === 'object') Object.entries(value).forEach(([key, item]) => { if (key === 'dataRef' && typeof item === 'string') ids.add(item); else visit(item) })
-      }
-      visit(scene.kind === 'template' ? scene.props : scene.layers.map(layer => layer.props))
-    }
-    return ids
-  }, [composition])
+  const referenced = useMemo(() => referencedData(composition), [composition])
 
   const parityBlocked = !loaded?.revisionId ? 'Salve uma revisão para comparar: o backend só renderiza revisões gravadas.'
     : dirty ? 'O editor tem alterações não salvas: o PNG seria da revisão gravada, não do que o Player mostra. Salve antes de comparar.'

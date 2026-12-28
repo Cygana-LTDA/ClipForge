@@ -1,6 +1,6 @@
 import type { AnimationManifest } from '@clipforge/animation'
 import type { FrameFormat } from '../shared/frameFormats'
-import { asArr, asObj, describeRule, elementLayer, entryKey, findEntry, requiredBlanks } from './documentModel'
+import { asArr, asObj, changeTemplate, describeRule, elementLayer, entryKey, findEntry, layerCount, removeLayer, requiredBlanks, showsLayers } from './documentModel'
 import type { Obj } from './documentModel'
 import { EntryOptions, UnavailableNote } from './EntryOptions'
 import PropsForm from './PropsForm'
@@ -10,7 +10,7 @@ import type { Preview } from './layerClock'
 
 /**
  * Editor of one scene: name, timing, template choice and its generated props
- * form, or the layers of a free scene. Every edit goes through `onEdit`, which
+ * form, and the layers of a free scene or over the template. Every edit goes through `onEdit`, which
  * applies it to a fresh parse of the editor text.
  */
 
@@ -95,11 +95,10 @@ export default function SceneEditor({ doc, index, manifest, format, context, onE
           onChange={event => {
             const entry = manifest.templates.find(item => entryKey(item) === event.target.value)
             if (!entry) return
-            if (Object.keys(asObj(scene.props)).length && !window.confirm('Trocar o template recomeça as props desta cena. Continuar?')) return
-            editScene(target => {
-              target.template = { id: entry.id, version: entry.version }
-              target.props = requiredBlanks(entry.props, context)
-            })
+            const kept = asArr(scene.layers).length
+            const stays = kept ? ' ' + layerCount(kept) + ' por cima ' + (kept === 1 ? 'continua' : 'continuam') + ' na cena.' : ''
+            if (Object.keys(asObj(scene.props)).length && !window.confirm('Trocar o template recomeça as props desta cena.' + stays + ' Continuar?')) return
+            editScene(target => changeTemplate(target, entry, context))
           }}>
           {!template && <option value="">{String(asObj(scene.template).id ?? '?')}@{String(asObj(scene.template).version ?? '?')} (fora do manifesto)</option>}
           <EntryOptions entries={manifest.templates} format={format} />
@@ -113,12 +112,13 @@ export default function SceneEditor({ doc, index, manifest, format, context, onE
       <FieldIssues pointer={base + '/props'} context={context} />
     </>}
 
-    {scene.kind === 'layers' && <LayersEditor scene={scene} base={base} manifest={manifest} format={format} context={context} editScene={editScene} preview={preview} />}
+    {showsLayers(scene, doc.version) && <LayersEditor scene={scene} takesMore={scene.kind === 'layers' || doc.version !== 1} base={base} manifest={manifest} format={format} context={context} editScene={editScene} preview={preview} />}
   </div>
 }
 
-function LayersEditor({ scene, base, manifest, format, context, editScene, preview }: { scene: Obj; base: string; manifest: AnimationManifest; format: FrameFormat; context: FieldContext; editScene: (change: (scene: Obj) => void) => void; preview: Preview }) {
+function LayersEditor({ scene, takesMore, base, manifest, format, context, editScene, preview }: { scene: Obj; /** v1 has no layers over a template: what is there can only leave. */ takesMore: boolean; base: string; manifest: AnimationManifest; format: FrameFormat; context: FieldContext; editScene: (change: (scene: Obj) => void) => void; preview: Preview }) {
   const layers = asArr(scene.layers)
+  const free = scene.kind === 'layers'
   const duration = typeof asObj(scene.timing).durationFrames === 'number' ? asObj(scene.timing).durationFrames as number : 90
   const editLayer = (index: number, change: (layer: Obj) => void) => editScene(target => {
     const list = asArr(target.layers)
@@ -138,8 +138,8 @@ function LayersEditor({ scene, base, manifest, format, context, editScene, previ
     return [{ id: layer.id, label: (i + 1) + '. ' + (findEntry(manifest.elements, layer.element)?.name ?? String(asObj(layer.element).id ?? 'elemento?')) }]
   })
   return <div className="animation-layers" data-pointer={base + '/layers'} tabIndex={-1}>
-    <h3>Camadas</h3>
-    <p className="animation-muted">Quadros relativos ao início da cena; o fim é exclusivo. Desenho em z crescente (empate segue a ordem da lista).</p>
+    <h3>{free ? 'Camadas' : 'Camadas por cima do template'}</h3>
+    <p className="animation-muted">{!free && 'Opcionais, desenhadas sobre o template. '}Quadros relativos ao início da cena; o fim é exclusivo. Desenho em z crescente (empate segue a ordem da lista).</p>
     <FieldIssues pointer={base + '/layers'} context={context} />
     {layers.map((raw, index) => {
       const layer = asObj(raw)
@@ -150,7 +150,7 @@ function LayersEditor({ scene, base, manifest, format, context, editScene, previ
         <div className="animation-row">
           <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label={'Subir camada ' + (index + 1)}>↑</button>
           <button type="button" disabled={index === layers.length - 1} onClick={() => move(index, index + 1)} aria-label={'Descer camada ' + (index + 1)}>↓</button>
-          <button type="button" disabled={layers.length <= 1} onClick={() => editScene(target => { target.layers = asArr(target.layers).filter((_, i) => i !== index) })}>Remover camada</button>
+          <button type="button" disabled={free && layers.length <= 1} onClick={() => editScene(target => removeLayer(target, index))}>Remover camada</button>
         </div>
         <label className="animation-field">
           <span className="animation-field-label">Elemento</span>
@@ -174,7 +174,7 @@ function LayersEditor({ scene, base, manifest, format, context, editScene, previ
           onChange={props => editLayer(index, target => { target.props = props })} />}
       </details>
     })}
-    <label className="animation-field">
+    {takesMore && <label className="animation-field">
       <span className="animation-field-label">Adicionar camada</span>
       <select value="" disabled={layers.length >= 32} onChange={event => {
         const entry = manifest.elements.find(item => entryKey(item) === event.target.value)
@@ -186,6 +186,6 @@ function LayersEditor({ scene, base, manifest, format, context, editScene, previ
         <EntryOptions entries={manifest.elements} format={format} />
       </select>
       <UnavailableNote entries={manifest.elements} format={format} one="elemento" many="elementos" />
-    </label>
+    </label>}
   </div>
 }
