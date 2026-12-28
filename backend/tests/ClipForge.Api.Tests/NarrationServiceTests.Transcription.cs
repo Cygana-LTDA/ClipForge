@@ -70,8 +70,11 @@ public sealed partial class NarrationServiceTests
         Assert.Equal([new("small", "pt", true, true)], WhisperNarrationTranscriber.AttemptsFor(Pick("pt-br"), []));
         Assert.Equal([new("small.en", "en", false, true), new("small.en", "en", true, true)], WhisperNarrationTranscriber.AttemptsFor(Pick("en-us"), ["One."]));
         // Only a transcript made with the hint needs another pass to say what the voice said, and that one gets no words at all.
-        Assert.Equal([new("medium", "pt", false, true, null, true) { MostWindows = 4 }, new("small", "pt", false, true, null, true) { MostWindows = 4 }],
+        Assert.Equal([new("medium", "pt", false, true, null, true) { MostWindows = 4 }, new("medium", "pt", true, true, null, true),
+                new("small", "pt", false, true, null, true) { MostWindows = 4 }],
             WhisperNarrationTranscriber.ChecksFor(new("medium", "pt", true, true, "Um.")));
+        Assert.Equal([new("small", "pt", false, true, null, true) { MostWindows = 4 }, new("small", "pt", true, true, null, true)],
+            WhisperNarrationTranscriber.ChecksFor(new("small", "pt", true, true, "Um.")));
         Assert.Empty(WhisperNarrationTranscriber.ChecksFor(new("medium", "pt", true, true)));
     }
 

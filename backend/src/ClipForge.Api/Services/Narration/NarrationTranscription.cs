@@ -91,7 +91,10 @@ public sealed class WhisperNarrationTranscriber(TranscriptService transcripts, I
         // Without the hint the batch loses nothing, and it is the faster one. With 4 windows the medium model takes what the pass
         // before took, 2.3 GB; with 8, 3.5 GB, in the same time and with the same words.
         var plain = published with { Hint = null, Stretches = null, Sequential = false, Unprompted = true, MostWindows = 4 };
-        return published.Model == SmallerModel ? [plain] : [plain, Smaller(plain)];
+        // The batch may put a word past the end of the audio, which is refused; one window after the other does not. It comes before
+        // the smaller model, which in Portuguese skips whole sentences: the check would ask a person to listen to what is right.
+        var alone = plain with { Sequential = true, MostWindows = null };
+        return published.Model == SmallerModel ? [plain, alone] : [plain, alone, Smaller(plain)];
     }
 
     private static WhisperSelection Smaller(WhisperSelection pass) => pass with { Model = SmallerModel };
