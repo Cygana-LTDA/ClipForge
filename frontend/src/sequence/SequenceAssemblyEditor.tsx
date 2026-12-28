@@ -8,8 +8,9 @@ import type { RecordActivity } from '../shared/editorActivity'
 import { trackName, zoomNames } from './base/sequenceAssembly'
 import { readCaptionLayout, readWordCaptions } from './captions/sequenceCaptionForms'
 import type { AssemblyResult, AvKind, FinishCapabilities, Operation, SequenceDocument, SequenceRevision, WordRange,
-  CaptionLayout, TranscriptPin, ZoomCapabilities, ZoomOperation, ZoomPreset } from './base/sequenceAssembly'
+  CaptionLayout, ZoomCapabilities, ZoomOperation, ZoomPreset } from './base/sequenceAssembly'
 import SequenceCutVersions from './SequenceCutVersions'
+import { Frame, FrameRange } from './base/SequenceFrameFields'
 import SequenceWordPicker from './base/SequenceWordPicker'
 import SequenceFinishFields from './finish/SequenceFinishFields'
 import SequenceTitleFields from './finish/SequenceTitleFields'
@@ -28,7 +29,7 @@ import { musicNote } from './sound/sequenceMusic'
 import { finishingOn } from './base/sequenceFormat'
 import { useSequenceScreen } from './base/useSequenceScreen'
 import type { CapabilitiesState } from './base/useSequenceScreen'
-import { CaptionLayoutFields } from './captions/SequenceCaptionReport'
+import { CaptionFields, ManualCaptionLayout, WordCaptionFields } from './captions/SequenceCaptionFields'
 import type { StageCaptionLayout } from './captions/SequenceCaptionReport'
 import type { StageReframe } from './framing/SequenceReframeReport'
 import type { StagePause } from './sound/SequenceAudioFinishing'
@@ -51,7 +52,6 @@ const withSegment = (op: Operation['op']) => op !== 'insert' && op !== 'add-trac
 const needsFinishing = (op: Operation['op']) => isFinishing(op) || op === 'put-title' || op === 'word-captions'
 const value = (data: FormData, name: string) => String(data.get(name) ?? '')
 const number = (data: FormData, name: string) => Number(value(data, name))
-const maxFrame = Math.floor(Number.MAX_SAFE_INTEGER / 1600)
 
 function readWords(data: FormData): WordRange {
   const transcriptRevisionId = value(data, 'transcriptRevisionId')
@@ -386,19 +386,6 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
   </form>
 }
 
-function Frame({ label, name, initial, min = 0, max = maxFrame }: {
-  label: string; name: string; initial: number; min?: number; max?: number
-}) {
-  return <label>{label}<input type="number" name={name} min={min} max={max} step={1} defaultValue={initial} required /></label>
-}
-
-function FrameRange({ length, from = 0, to = length }: { length: number; from?: number; to?: number }) {
-  return <div className="assembly-pair">
-    <Frame label="Quadro inicial no trecho" name="fromFrame" initial={from} max={Math.max(0, length - 1)} />
-    <Frame label="Quadro final exclusivo no trecho" name="toFrame" initial={to} min={1} max={length} />
-  </div>
-}
-
 function TrackFields({ operation, document, hasAudio, length, entry }: {
   operation: 'add-track' | 'route' | 'fade'; document: SequenceDocument; hasAudio: boolean; length: number
   entry: NonNullable<SequenceDocument['assembly']>['segments'][number] | undefined
@@ -419,58 +406,5 @@ function TrackFields({ operation, document, hasAudio, length, entry }: {
       <Frame label="Fade de entrada em quadros" name="inFrames" initial={track?.fade?.inFrames ?? 0} max={length} />
       <Frame label="Fade de saída em quadros" name="outFrames" initial={track?.fade?.outFrames ?? 0} max={length} />
     </div>}
-  </>
-}
-
-function WordCaptionFields({ limit, path, pin, range, onRange }: {
-  limit: number; path: string; pin?: TranscriptPin | null; range: boolean; onRange: (range: boolean) => void
-}) {
-  const { format } = useSequenceScreen()
-  const [placed, setPlaced] = useState(false)
-  return <>
-    <p>As legendas deste intervalo são refeitas com o tempo de cada palavra da transcrição. O texto que você já corrigiu continua.</p>
-    <label>Máximo de palavras por bloco<input type="number" name="maxWords" min={1} max={limit} step={1} required /></label>
-    <label>Palavras para legendar<select value={range ? 'range' : 'all'} onChange={event => onRange(event.target.value === 'range')}>
-      <option value="all">Todas as do trecho</option><option value="range">Um intervalo de palavras</option>
-    </select></label>
-    <SequenceWordPicker path={path} pin={pin} range={range} />
-    <label className="assembly-check"><input type="checkbox" name="wordPlacement" checked={placed}
-      onChange={event => setPlaced(event.target.checked)} /> Escolher a posição destas legendas</label>
-    {placed && <div className="assembly-pair">
-      <label>Posição horizontal (px)<input type="number" name="wordX" min={0} max={format.width} step="any" required /></label>
-      <label>Posição vertical (px)<input type="number" name="wordY" min={0} max={format.height} step="any" required /></label>
-    </div>}
-  </>
-}
-
-function ManualCaptionLayout({ cues }: { cues: NonNullable<SequenceDocument['assembly']>['segments'][number]['input']['captions'] }) {
-  const [id, setId] = useState('')
-  const cue = cues.find(item => item.id === id) ?? cues[0]
-  if (!cue) return <p>Este trecho ainda não tem legendas.</p>
-  return <>
-    <label>Legenda para ajustar<select name="cueId" value={cue.id} onChange={event => setId(event.target.value)}>
-      {cues.map(item => <option key={item.id} value={item.id}>{item.text}</option>)}
-    </select></label>
-    <CaptionLayoutFields key={cue.id} text={cue.text} position={cue.position} allowClear />
-  </>
-}
-
-function CaptionFields({ cues, length }: {
-  cues: NonNullable<SequenceDocument['assembly']>['segments'][number]['input']['captions']; length: number
-}) {
-  const [id, setId] = useState('')
-  const [timing, setTiming] = useState(false)
-  const selected = cues.find(cue => cue.id === id)
-  return <>
-    <label>Legenda para editar<select name="cueId" value={id} onChange={event => { setId(event.target.value); setTiming(false) }}>
-      <option value="">Nova legenda</option>{cues.map(cue => <option key={cue.id} value={cue.id}>{cue.text}</option>)}
-    </select></label>
-    <label>Texto da legenda<textarea key={id} name="text" maxLength={500} defaultValue={selected?.text ?? ''} required /></label>
-    {selected ? <label className="assembly-check"><input type="checkbox" name="editTiming" checked={timing}
-      onChange={event => setTiming(event.target.checked)} /> Alterar intervalo da legenda</label>
-      : <input type="hidden" name="editTiming" value="on" />}
-    {(!selected || timing) && <FrameRange key={id} length={length}
-      from={selected ? Math.floor(selected.startSeconds * 30 + 1e-9) : 0}
-      to={selected ? Math.ceil(selected.endSeconds * 30 - 1e-9) : length} />}
   </>
 }
