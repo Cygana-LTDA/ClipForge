@@ -239,10 +239,11 @@ class Grupo:
     def __init__(s,nome,pivo=None): s.nome,s.pivo,s.pecas,s.recortes,s.pontos=nome,pivo,[],[],[]
 
 class Sala:
-    def __init__(s,cx=112,horiz=168,f=252.,olho=1.63,limpa=False):
+    def __init__(s,cx=112,horiz=168,f=252.,olho=1.63,limpa=False,luz_fraca=0.):
         """limpa=True, para sala nova: a linha de 1 px pintada com cor fixa nunca some, a superfície grande e clara sai num nível só
-        (sombra, sol e lâmpada continuam) e o recorte do personagem não depende da cor dele. As cinco salas aprovadas ficam sem."""
-        s.limpa=limpa; s.cx,s.hz,s.f,s.olho=cx,horiz,f,olho; s.pecas=[]; s.recortes=[]; s.pontos=[]; s.sol=None; s.ceu=None
+        (sombra, sol e lâmpada continuam) e o recorte do personagem não depende da cor dele. As cinco salas aprovadas ficam sem.
+        luz_fraca=.15: lâmpada e lanterna que somam menos que isso a um ponto não o clareiam. É para a luz fraca que, numa parede lisa, só aparece como uma curva grande."""
+        s.limpa,s.luz_fraca=limpa,luz_fraca; s.cx,s.hz,s.f,s.olho=cx,horiz,f,olho; s.pecas=[]; s.recortes=[]; s.pontos=[]; s.sol=None; s.ceu=None
         s.chave=np.array([-.66,.64,-.42]); s.chave/=np.linalg.norm(s.chave)
         s.amb,s.forca,s.grao=.27,.56,.004; s.alcance=2.6   # luz geral, luz de cima à esquerda, até onde a sombra dela cai
         s.esq,s.fundo,s.teto,s.esp,s.dir=-99.,99.,99.,.22,99.
@@ -313,8 +314,9 @@ class Sala:
     def lampada(s,x,y,z,forca=.35,raio=2.5):
         """Luz pontual sem sombra: faz uma mancha clara, em degraus, na parede e no tampo."""
         R,t=s._pil[-1]; s.pontos.append((t+R@np.array([x,y,z],float),forca,raio)); [s.grupos[n].pontos.append(len(s.pontos)-1) for n in s._nomes]
-    def comodo(s,esq=-1.55,dir=3.2,fundo=6.6,teto=4.2,frente=.5,vaos_esq=(),vaos_fundo=(),vaos_dir=(),tex_esq=None,tex_fundo=None,tex_dir=None,tex_piso=None,tex_teto=None,mat='parede',mat_piso='madeira',mat_teto='teto',esp=.22):
-        """Piso, teto e paredes. Um vão é (a0, y0, a1, y1): z na parede esquerda, x na do fundo. Textura de parede usa q.x/q.y/q.z."""
+    def comodo(s,esq=-1.55,dir=3.2,fundo=6.6,teto=4.2,frente=.5,vaos_esq=(),vaos_fundo=(),vaos_dir=(),tex_esq=None,tex_fundo=None,tex_dir=None,tex_piso=None,tex_teto=None,mat='parede',mat_piso='madeira',mat_teto='teto',esp=.22,parede_dir=None):
+        """Piso, teto e paredes. Um vão é (a0, y0, a1, y1): z na parede esquerda, x na do fundo. Textura de parede usa q.x/q.y/q.z.
+        A parede da direita só vem sozinha quando dir < 3, como nas salas aprovadas; parede_dir=True a cria em sala larga, False a tira."""
         s.esq,s.fundo,s.teto,s.esp,s.dir=esq,fundo,teto,esp,dir
         def par(a0,a1,vaos,por):
             with s.junto():
@@ -325,7 +327,7 @@ class Sala:
         k=dict(sombra=False)
         with s.nome('parede_esq'): par(frente,fundo,vaos_esq,lambda a,b,c,d:s.caixa(esq-esp/2,c,(a+b)/2,esp,d-c,b-a,mat,tex=tex_esq,**k))
         with s.nome('parede_fundo'): par(esq-esp,dir+esp,vaos_fundo,lambda a,b,c,d:s.caixa((a+b)/2,c,fundo+esp/2,b-a,d-c,esp,mat,tex=tex_fundo,**k))
-        if dir<3:
+        if dir<3 if parede_dir is None else parede_dir:
             with s.nome('parede_dir'): par(frente,fundo,vaos_dir,lambda a,b,c,d:s.caixa(dir+esp/2,c,(a+b)/2,esp,d-c,b-a,mat,tex=tex_dir,**k))
         with s.nome('piso'): s.caixa((esq+dir)/2,-.1,(frente+fundo)/2,dir-esq+2*esp,.1,fundo-frente+2*esp,mat_piso,tex=tex_piso,**k)
         with s.nome('teto'): s.caixa((esq+dir)/2,teto,(frente+fundo)/2,dir-esq,.1,fundo-frente,mat_teto,tex=tex_teto,**k)
@@ -499,6 +501,7 @@ class Sala:
         """Fases 1 e 2: tudo que não depende de personagem nem da força das luzes. O resultado serve para muitos desenhos (ver compoe)."""
         cam=cam or s.abertura; O=cam.O; R=None if not cam.giro and not cam.incl else cam.R; igual=cam.tupla()==s.cam0.tupla()
         if not igual or formato.HORIZONTAL or any(p.c is not p.c0 or p.est for p in s.pecas): s._projeto()
+        if 'luzes' not in s.__dict__: s._aplica({})      # um script que chama geometria direto, sem estado: a sala como ela é
         s._olho(O); gordas=[]
         if estavel:      # peça fina demais para um pixel pisca quando a câmera anda: engorda até 1 px
             for p in s.pecas:
@@ -612,9 +615,13 @@ class Sala:
         if n==0: return dict(r,z=z,x0=int(round(X-r['ax'])),y0=int(round(Y-r['ay'])))
         if n not in r['cache']: r['cache'][n]=r['refaz'](n*passo) if r['refaz'] else (*reescala(r['img'],r['m'],n*passo),(r['ax']*n*passo,r['ay']*n*passo))
         i,m,(ax,ay)=r['cache'][n]; return dict(r,desenho=(i,m),z=z,x0=int(round(X-ax)),y0=int(round(Y-ay)))
-    def compoe(s,g,atores=(),sem=(),focos=()):
+    def _lanterna(s,g,q):
+        """Quanto a lanterna q (um dos focos de compoe) soma ao tom de cada ponto."""
+        P=g['P']; o=np.asarray(q['p'],float); e=np.asarray(q['alvo'],float)-o; e/=np.linalg.norm(e); u=P-o; d=np.maximum(np.linalg.norm(u,axis=-1),.05); co=(u@e)/d; a=np.cos(np.radians(q.get('ang',14))); w=np.where(co>a,1.,np.where(co>np.cos(np.radians(q.get('ang',14)*1.35)),.45,0.)); return q.get('forca',.5)*w*np.clip(-(g['nor']*u).sum(-1)/d*.8+.35,0,1)*np.clip(1-(d/q.get('raio',9.))**2,0,1)*g['ok']
+    def compoe(s,g,atores=(),sem=(),focos=(),sombras=()):
         """Fase 3: luz final, sombra dos personagens, níveis, contorno e desenhos. Rápida: é o que muda em cada desenho.
-        atores = dicts com img, m, ancora (col, lin), p (x, y, z do chão) e ppm (pixels por metro). focos = lanternas: dicts com p, alvo, ang (graus), forca, raio. Deixa em g['prof'] a profundidade final."""
+        atores = dicts com img, m, ancora (col, lin), p (x, y, z do chão) e ppm (pixels por metro). focos = lanternas: dicts com p, alvo, ang (graus), forca, raio. sombras = silhuetas
+        projetadas, de sombra_.pede. Deixa em g['prof'] a profundidade final e em g['tons'] o tom de cada ponto, com tudo somado, antes de virar cor (e em g['tons_sem_sombra'] sem as projetadas)."""
         cam=g['cam']; N=H*W; P,Q,ok=g['P'],g['Q'],g['ok']; yy,xx=np.mgrid[0:H,0:W]; recs=[r for r in g['recs'] if r['nome'] not in sem]; at=[]
         for a in atores:
             X,Y,z=cam.ve(a['p']); ax,ay=a['ancora']; at.append(dict(a,p=np.asarray(a['p'],float),z=z+a.get('dz',0.),x0=int(round(X-ax)),y0=int(round(Y-ay)),ax=ax,ay=ay,e0=a.get('ppm',cam.f/max(z,.1)),sombra=a.get('sombra',True),nome=a.get('nome','ator')))
@@ -625,15 +632,20 @@ class Sala:
         for (c,fo,ra),w,l in zip(s.pontos,g['pontos'],g['luzes']): luz+=fo*w*(l*v) if l*v!=1 else fo*w
         if g['sol'] and g['luz_sol']:
             L,k=g['sol']; k=k[~s._oclui_recorte(Q[k],L,9,fazem)]; luz[k]+=s.sol['forca']*g['luz_sol']
-        for q in focos:
-            o=np.asarray(q['p'],float); e=np.asarray(q['alvo'],float)-o; e/=np.linalg.norm(e); u=P-o; d=np.maximum(np.linalg.norm(u,axis=-1),.05); co=(u@e)/d; a=np.cos(np.radians(q.get('ang',14))); w=np.where(co>a,1.,np.where(co>np.cos(np.radians(q.get('ang',14)*1.35)),.45,0.)); luz+=q.get('forca',.5)*w*np.clip(-(g['nor']*u).sum(-1)/d*.8+.35,0,1)*np.clip(1-(d/q.get('raio',9.))**2,0,1)*ok
+        lanternas=[(q['p'],s._lanterna(g,q)) for q in focos]
+        for _,l in lanternas: luz+=l
+        if s.luz_fraca:      # lâmpada e lanterna que chegam fracas a um ponto não o mudam: a borda delas seria uma curva grande numa parede lisa
+            soma=sum((fo*w*(l*v) for (_,fo,_),w,l in zip(s.pontos,g['pontos'],g['luzes'])),np.zeros(N))+sum((l for _,l in lanternas),np.zeros(N)); luz=np.where((soma>0)&(soma<s.luz_fraca),luz-soma,luz)
         pes=[s.pe] if s.pe is not None and any(r['nome']=='pessoa' for r in recs) else []
         pes+=[a['p'] for a in at if a.get('elipse',True) and a['sombra']]
         for q in pes: chao=np.abs(P[:,1]-q[1])<.03; e=((P[:,0]-q[0]-.03)/.36)**2+((P[:,2]-q[2])/.17)**2; luz[chao&(e<1)]-=.20
         for k,b in g['reflexo']: luz[k]+=b
         if s.limpa:      # o que falta para a luz cheia ou para a sombra cheia, se for pouco, não muda o nível: é daí que vinha a mancha
             cheia=amb+forca*g['nl']*np.where(som,.30,1); luz=np.where(np.abs(luz-cheia)<=LIMPA,cheia,luz)
-        tom=(g['tom']+luz).reshape(H,W); tom=tom+(g['borda'] if g['estavel'] or s.limpa else g['borda']+s.ruido*s.grao); fx=g['fixo']; tom=np.where(np.isnan(fx),tom,fx); niv=np.digitize(tom,CORTES)
+        if sombras: import sombra_; des=sombra_.escurece(s,g,g['tom']+luz,sombras,lanternas)
+        tom=(g['tom']+luz).reshape(H,W); tom=tom+(g['borda'] if g['estavel'] or s.limpa else g['borda']+s.ruido*s.grao); fx=g['fixo']; tom=np.where(np.isnan(fx),tom,fx); g['tons_sem_sombra']=tom
+        if sombras: d=des.reshape(H,W); tom=np.where(np.isnan(fx)|(d<=0),tom-d,np.maximum(tom-d,.05)); luz=luz-des
+        g['tons']=tom; niv=np.digitize(tom,CORTES)
         # pixel órfão: na mesma face e na mesma textura, o ponto sozinho segue os vizinhos
         for _ in range(3):
             c=np.zeros((6,H,W),np.int8)
