@@ -14,6 +14,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, buildSync, version as esbuildVersion, type BuildOptions, type BuildResult } from 'esbuild';
 import { RUNTIME_CONTRACT_VERSION } from '../src/runtime/contract.ts';
+import { writeSourceStamp } from './lib/source-stamp.ts';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -102,6 +103,7 @@ export function writeRuntime(outDir: string, { runtimeJs, indexHtml }: RuntimeBu
 async function main(): Promise<void> {
   const bundle = await bundleRuntime();
   const files = writeRuntime(join(packageRoot, 'dist', 'runtime'), bundle);
+  writeSourceStamp(packageRoot, 'runtime');
   console.log(`dist/runtime/runtime.js  ${Buffer.byteLength(bundle.runtimeJs)} bytes  sha256 ${files['runtime.js']}`);
   console.log(`dist/runtime/index.html  sha256 ${files['index.html']}`);
 }

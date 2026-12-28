@@ -1,0 +1,125 @@
+/**
+ * A dark gradient that takes much of the frame comes out of the MP4 in bands (docs/index.html#animacao-lint): the video
+ * keeps the color at half the size and 8 bits, and one of its steps in the dark is wider than what the capture has.
+ *
+ * Measured on 28/12/2026 against 38 encoded frames: the grounds with a glow over a large area (34% to 89% of the frame here)
+ * had bands in 2% to 5% of the picture; a glow with `glowAlpha` 0.06 or `glowRadius` 400 had 1%, as frames with none.
+ * `texture.grain` from 0.03 to 0.10 broke the edges of the bands and left them there, so the warning does not offer it.
+ */
+import type { ResolvedComposition } from '../composition/types.ts';
+import { sceneAt } from './motion.ts';
+import { LintCodes, type LintIssue, type PixelImage } from './types.ts';
+
+/** Side of the cells whose mean color is compared, in px of the frame: the grain and the codec noise are gone at this size. */
+export const GRADIENT_CELL = 24;
+/** Share of the frame one gradient takes, and how many levels of a channel it crosses, from which its bands are seen. */
+export const GRADIENT_SHARE = 0.25;
+export const GRADIENT_LEVELS = 15;
+/** Levels between two neighbor cells: less is a flat color, more is a gradient too steep for a band to have a width. */
+const SLOPE = { min: 0.35, max: 4 };
+/** Brightest channel, of 255, that still counts as dark. */
+const DARK = 110;
+/** Pixels read in each direction: one in this many. */
+const STEP = 2;
+
+export interface DarkGradient {
+  /** 0 to 1, of the frame. */
+  share: number;
+  /** Levels, of 255, on the channel that changes the most. */
+  levels: number;
+}
+
+/** The largest dark and slow gradient of a capture (without its texts). */
+export function darkGradient({ data, channels, width, height }: PixelImage): DarkGradient {
+  const cols = Math.floor(width / GRADIENT_CELL);
+  const rows = Math.floor(height / GRADIENT_CELL);
+  const means = new Float64Array(cols * rows * 3);
+  const pixels = (GRADIENT_CELL / STEP) ** 2;
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      let [r, g, b] = [0, 0, 0];
+      for (let y = 0; y < GRADIENT_CELL; y += STEP) {
+        let at = ((row * GRADIENT_CELL + y) * width + col * GRADIENT_CELL) * channels;
+        for (let x = 0; x < GRADIENT_CELL; x += STEP, at += STEP * channels) {
+          r += data[at];
+          g += data[at + 1];
+          b += data[at + 2];
+        }
+      }
+      means.set([r / pixels, g / pixels, b / pixels], (row * cols + col) * 3);
+    }
+  }
+
+  const change = (a: number, b: number) => Math.max(...[0, 1, 2].map((c) => Math.abs(means[a * 3 + c] - means[b * 3 + c])));
+  const slow = new Uint8Array(cols * rows);
+  for (let row = 0; row < rows - 1; row++) {
+    for (let col = 0; col < cols - 1; col++) {
+      const cell = row * cols + col;
+      const slope = Math.max(change(cell, cell + 1), change(cell, cell + cols));
+      if (slope >= SLOPE.min && slope <= SLOPE.max && Math.max(...means.subarray(cell * 3, cell * 3 + 3)) <= DARK) slow[cell] = 1;
+    }
+  }
+
+  let widest: DarkGradient = { share: 0, levels: 0 };
+  for (let start = 0; start < slow.length; start++) {
+    if (!slow[start]) continue;
+    const low = [255, 255, 255];
+    const high = [0, 0, 0];
+    const pending = [start];
+    slow[start] = 0;
+    let size = 0;
+    while (pending.length > 0) {
+      const cell = pending.pop()!;
+      size++;
+      for (let c = 0; c < 3; c++) {
+        low[c] = Math.min(low[c], means[cell * 3 + c]);
+        high[c] = Math.max(high[c], means[cell * 3 + c]);
+      }
+      // The last column and the last row are never slow, so a neighbor is never on the other side of the frame.
+      for (const next of [cell - 1, cell + 1, cell - cols, cell + cols]) {
+        if (slow[next]) {
+          slow[next] = 0;
+          pending.push(next);
+        }
+      }
+    }
+    const share = size / slow.length;
+    if (share > widest.share) widest = { share, levels: Math.max(...high.map((value, c) => value - low[c])) };
+  }
+  return widest;
+}
+
+/** One warning for the whole document: the ground is a choice made once, and repeats from scene to scene. */
+export class DarkGradientLint {
+  private readonly worst = new Map<number, DarkGradient & { frame: number }>();
+  private readonly composition: ResolvedComposition;
+
+  constructor(composition: ResolvedComposition) {
+    this.composition = composition;
+  }
+
+  add(frame: number, gradient: DarkGradient): void {
+    if (gradient.share < GRADIENT_SHARE || gradient.levels < GRADIENT_LEVELS) return;
+    const scene = sceneAt(this.composition.scenes, frame);
+    if (scene >= 0 && gradient.share > (this.worst.get(scene)?.share ?? 0)) this.worst.set(scene, { ...gradient, frame });
+  }
+
+  issues(): LintIssue[] {
+    const scenes = [...this.worst].sort(([, a], [, b]) => b.share - a.share);
+    if (scenes.length === 0) return [];
+    const [scene, { share, levels, frame }] = scenes[0];
+    const ground = this.composition.scenes[scene].layers?.findIndex(({ element }) => element.id === 'texture.brand-ground') ?? -1;
+    return [{
+      severity: 'warning',
+      code: LintCodes.gradientBanding,
+      path: ground < 0 ? `/scenes/${scene}` : `/scenes/${scene}/layers/${ground}/props`,
+      frame,
+      message: `Degradê escuro e largo: no MP4 ele aparece em faixas${scenes.length > 1 ? ` (em ${scenes.length} cenas; esta é a de maior área)` : ''}.`,
+      expected: `menos de ${GRADIENT_SHARE * 100}% do quadro num degradê escuro só`,
+      actual: `${Math.round(share * 100)}% do quadro, ${Math.round(levels)} níveis de 255`,
+      hint: ground < 0
+        ? 'Olhe o rascunho renderizado, não a prévia. Um degradê menor ou mais fraco quase não mostra faixas.'
+        : 'Olhe o rascunho renderizado, não a prévia. Para reduzir as faixas: glowAlpha até 0,06, glowRadius até 400 ou glowCorner "none".',
+    }];
+  }
+}

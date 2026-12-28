@@ -18,6 +18,7 @@ import { elementEntries, templateEntries } from '../src/catalog/entries.ts';
 import { buildManifest, serializeManifest } from '../src/manifest/build.ts';
 import { validateManifestText } from '../src/manifest/validate-manifest.ts';
 import { RUNTIME_CONTRACT_VERSION } from '../src/runtime/contract.ts';
+import { writeSourceStamp } from './lib/source-stamp.ts';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(packageRoot, '..');
@@ -74,6 +75,7 @@ function main(): void {
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, text);
   writeFileSync(join(packageRoot, 'dist', 'animation.brand-guides.json'), guides);
+  writeSourceStamp(packageRoot, 'manifest');
   const sha = createHash('sha256').update(text).digest('hex');
   console.log(`dist/animation.manifest.json  sha256 ${sha}`);
   console.log(`dist/animation.brand-guides.json  sha256 ${createHash('sha256').update(guides).digest('hex')}`);
