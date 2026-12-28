@@ -198,11 +198,9 @@ imagens citadas estão em `artifacts/cor-2026-12/entregas/`. O visual da cor foi
 
 **Tempo, memória e disco**
 
-196. **Exportação mais lenta com cor.** A meta era perder no máximo 20%. A conversão de HDR (a imagem de luz mais forte dos celulares) deixa um
-    corte curto 24% mais lento e, com cor que muda ao longo do trecho, 61%. Em 4K, a cor que muda custa de 20% a 23%. Fazer: ler uma vez
-    só a tabela de cor que hoje é lida de novo em cada trecho. (COR S6)
-197. **Muita memória em 4K.** Doze trechos com cor que muda usam de 7,5 a 9 GB; com halo, 5,7 GB. Num computador com pouca memória, a exportação
-    espera na fila. A saída é a mesma do item 157. (COR S7)
+196. **Exportação mais lenta com cor.** A meta era perder no máximo 20%. Um corte HDR (a imagem de luz mais forte dos celulares) de 3 s já fica
+    nos 20%. Ainda passam: a cor que muda ao longo do trecho (29%) e muitos cortes HDR curtos (43% em vinte cortes de um terço de segundo).
+    Fazer: ler a tabela de cor uma vez por vídeo; hoje é uma vez por trecho. (COR S6)
 
 **Mensagens, números e arquivos**
 
@@ -264,7 +262,7 @@ O que falta: `docs/planos/melhorias-organizacao.md`.
 O que ainda deixa o ClipForge lento de mexer. Vem do levantamento pedido pelo usuário em 26/12/2026. A maior parte foi corrigida no mesmo dia, e
 aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as provas fica só nesta máquina, em
 `artifacts/modularidade-2026-12/relatorio.html`; o número entre parênteses é o do item lá. Fila, avisos e atalhos antigos têm item próprio (77,
-117, 162, 163, 169).
+117, 163, 169).
 
 ### Para uma próxima rodada
 
@@ -349,8 +347,6 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
     - conferir a medida num trabalho de verdade do Blender;
     - separar os renders da API em `queue_waits.py`: o histórico não leva o rótulo, então corte, carrossel, narrativa e música de anúncio
       saem numa linha só. O `job-memory.json` já guarda cada um separado.
-162. **Voz já limpa e a reserva de memória.** Em Edição, a voz já limpa no cache não avisa a reserva, porque a conta da memória nunca incluiu o
-    limpador. As outras dificuldades da fila e do rodador, relatadas em 25 e 26/12, foram resolvidas em 28/12.
 201. **Testes perto do limite de tempo.** Podem reprovar na validação completa sem defeito nenhum, quando a máquina está cheia, e não se achou
     preparação para cortar neles:
     - `ReframingPreservesHistorical…` (1,7 s) e `TheOldControlsCount…` (2,0 s), com limite de 3 s: o que pesa é a partida do .NET;
@@ -371,14 +367,6 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
     - desenho em navegador, sem placa, não tem linha própria: a mais parecida reserva 86% do processador e o trabalho usou 8%. Falta também
       declarar processador e memória medidos na chamada;
     - no `dev_server.py api`, a porta fica no fim de uma saída longa de migrações.
-157. **Exportar muitos cortes gasta memória demais.** Vale para a vertical e para o QC: a exportação deitada longa já sai em
-    pedaços. O FFmpeg abre todos os trechos da sequência de uma vez, e cada um guarda quadros
-    até a sua hora: 50 cortes simples de um original em 1080p usaram 3,5 GB, e em 4K passam de 4,4 GB (a conta dá 7,4 GB; num 4K de
-    celular, em HEVC de 10 bits, uns 12 GB). A fila já espera a memória certa, mas num notebook ou com outro programa aberto pode faltar.
-    Cada transição abre o original mais uma vez, e o comando do Windows aceita umas 170 entradas: pela conta, 85 cortes com transição em
-    todos já passam do limite numa rodada só. Com desfoque e janela que anda em 4K, o FFmpeg compromete até 18 GB e usa 6,5, e a fila não
-    conta o comprometido. A medição da voz também abre até 100 trechos de uma vez, fora da conta.
-    Estudar abrir cada trecho só na sua hora, ou desenhar em partes, sem mudar a imagem. (`SequenceRenderPlan`)
 119. **Estalo de 1 ms em vídeo da Edição sem música: corrigir muda o som de hoje.** O codificador AAC do FFmpeg pode criar um pico
     curto acima do teto. Com música já está corrigido (`-aac_pns 0`). Sem música, usar a mesma opção muda o arquivo de som de todo
     vídeo novo; na fala da prova o estalo não apareceu. Medir em vídeos reais e perguntar ao usuário antes de mudar.
@@ -467,10 +455,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 ### Edição
 
-135. **Edição na tela deitada: falta o resto.** O QC da sequência inteira ainda é uma rodada só do FFmpeg: gasta muita memória
-    em vídeo longo e não roda com cerca de 170 cortes ou mais (cada transição conta como um corte). Até lá, confira em janelas (`startFrame` e `endFrame`).
-    As capacidades ainda não dizem se o original do projeto pede a escolha de `original` (a tela só pergunta depois da recusa).
-    Os pontos de partida e os limites de `personFraming` não vêm nas capacidades: a tela repete os de `SequenceHorizontalPerson`.
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
     os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
     também não olham os vídeos da Edição.
