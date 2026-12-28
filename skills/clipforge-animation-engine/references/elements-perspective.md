@@ -167,7 +167,7 @@ As props são as mesmas nas cinco:
 | `label`, `doneLabel` | Nome no objeto e o que entra no lugar dele no fim, até 14 letras cada. |
 | `showLabel` | `false` deixa o objeto sem nome. |
 | `shots` | De 1 a 8 tomadas, cada uma com `shot` e quando começa: `atWord` ou `at`, o quadro da cena. |
-| | Sem narração, use `at`. Uma tomada depois da primeira que não diz nem um nem outro é recusada no render. A primeira vale desde o quadro 0. |
+| | Sem narração, use `at`. Uma tomada depois da primeira que não diz nem um nem outro é recusada na validação (`props.shots.start_missing`). A primeira vale desde o quadro 0. |
 | `arriveAt`, `showAt`, `startAt`, `endAt` | Quadro em que ele chega, mostra o objeto, a primeira parte fica pronta e a última. |
 | `arriveAtWord`, `showAtWord`, `startAtWord`, `endAtWord` | O mesmo, na palavra da narração. Vale no lugar do quadro. |
 

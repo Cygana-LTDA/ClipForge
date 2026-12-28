@@ -14,10 +14,22 @@ Conteúdo:
 - [10. Palco ou personagem novo](#10-palco-ou-personagem-novo)
 
 Use este formato quando a história é **encenada por personagens**, e não só
-narrada sobre diagramas, dados ou B-roll. O catálogo do motor não tem elemento
-de personagem: confira o manifesto antes de escrever para este formato e, sem
-um personagem lá, avise o usuário que a peça depende de um. O formato
-complementa o
+narrada sobre diagramas, dados ou B-roll.
+
+**O que o motor já tem.** Uma pessoa em pixel art, em cadeira de rodas:
+`character.client`, com `who: "pixel-person"`, só na vertical. Fica preocupada,
+ouvindo ou aliviada, fala nas palavras marcadas e entra nas cenas em perspectiva
+e nas cinco salas filmadas, onde chega ao objeto e o mostra
+([`elements-characters.md`](../../clipforge-animation-engine/references/elements-characters.md)).
+
+**O que continua sem personagem.** Uma segunda pessoa, portanto conversa entre
+dois; outro corpo ou outra roupa; animal; peça horizontal; e ação como sentar, se
+apoiar, carregar objeto ou ficar de costas. Se a história precisa disso, avise o usuário antes de
+escrever: ou ela vai para a Skill
+[`clipforge-story-animation`](../../clipforge-story-animation/SKILL.md), que tem
+elenco próprio, ou depende de um personagem novo, em pixel art.
+
+O formato complementa o
 [método de narrativa](narrative-method.md): a estrutura é a que foi aprovada, e o
 roteiro ganha o que o motor precisa para encenar. Quantidades aqui são ponto de
 partida para caber na tela do celular; o estilo do canal decide.
@@ -89,4 +101,4 @@ Acrescente estas colunas à tabela do [método](narrative-method.md#3-formato-do
 
 ## 10. Palco ou personagem novo
 
-Segue [`new-template.md`](../../clipforge-animation-engine/references/new-template.md).
+Segue [`new-template.md`](../../clipforge-animation-engine/references/new-template.md). Personagem novo é só em pixel art.

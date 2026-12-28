@@ -372,6 +372,7 @@ a duração da cena é desconhecida e o erro aponta `…/layers/j/endFrame`; só
 | `props.asset.not_found` | Asset fora do projeto. Importe-o e use o UUID devolvido. |
 | `props.asset.kind_not_allowed` | Asset de tipo não aceito pela prop, ou asset `lottie` num documento v1 (use `version: 2`). |
 | `props.data_ref.not_found` | Série inexistente em `data[]`. |
+| `props.shots.start_missing` | Tomada de uma sala, depois da primeira, sem `at` nem `atWord`. Escreva um dos dois. |
 | `props.layer_ref.not_found` | O id não é o de outra camada da cena (não existe, é de outra cena ou é o da própria camada). |
 | `props.layer_ref.cycle` | Camadas que se hospedam em círculo e estão na tela juntas; nenhuma apareceria. Aponte outra camada ou separe os trechos no tempo. |
 | `props.squash.unsupported` | `squash` fora do caso dele: ícone que cai com `bounce` em `y`, sem repetição, com `pivotY` na base. |
