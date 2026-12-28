@@ -221,7 +221,8 @@ RUNNER_TESTS = sorted({name for tests in RUNNER_PARTS.values() for name in tests
 CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Core/", {"core": None, "api": None}),
     (r"backend/src/ClipForge\.Api/", {"api": None}),
-    # the composer keeps the same list of asset types and the same pause limit as the API
+    # the composer keeps the same origins of a source, list of asset types and pause limit as the API
+    (r"backend/src/ClipForge\.Core/Animation/AnimationComposition\.cs$", {"animation-composer": ["test_narrative_file.py"]}),
     (r"backend/src/ClipForge\.Api/Services/Animation/AnimationAssetStore\.cs$", {"animation-composer": ["test_composer.py"]}),
     (r"backend/src/ClipForge\.Api/Services/Scriptwriting/EnglishScriptValidation\.cs$", {"animation-composer": ["test_narrative_file.py"]}),
     (r"backend/tests/ClipForge\.Core\.Tests/", {"core": None}),

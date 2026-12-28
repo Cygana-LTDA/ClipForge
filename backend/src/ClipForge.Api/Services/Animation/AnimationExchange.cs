@@ -151,6 +151,7 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
                 ["maxLayersPerScene"] = AnimationDocumentValidator.MaxLayersPerScene,
                 ["maxDataSeries"] = AnimationDocumentValidator.MaxDataSeries,
                 ["minDataPoints"] = AnimationDocumentValidator.MinDataPoints,
+                ["minDataPointsWithOrigin"] = AnimationDocumentValidator.MinDataPointsWithOrigin,
                 ["maxDataPoints"] = AnimationDocumentValidator.MaxDataPoints,
                 ["maxReadingWordsPerSecond"] = AnimationDocumentValidator.MaxReadingWordsPerSecond,
                 ["sceneTransitions"] = Names(AnimationTransition.Kinds),

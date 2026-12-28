@@ -7,9 +7,15 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import unicodedata
 from pathlib import Path
 from typing import Any
+
+# At the end of sys.path, as formats/__init__.py asks: nothing at the root may win over the standard library.
+if (_ROOT := str(Path(__file__).resolve().parents[3])) not in sys.path:
+    sys.path.append(_ROOT)
+import formats  # noqa: E402
 
 # A cautious pt-BR planning pace: real takes went from 2.5 to 3.5 words/s, depending on the voice and the text.
 # `wordsPerSecond` in the narrative replaces it; recalibrate with the first real narration.
@@ -18,10 +24,10 @@ DEFAULT_WPS = 2.7
 DEFAULT_PACE: dict[str, Any] = {"openingSeconds": 3.0, "sceneSeconds": 6.0, "totalSeconds": [15, 45], "variedSentences": True}
 # The limit of the script contract (EnglishScriptValidation): the API refuses a longer pause.
 MAX_PAUSE_MS = 10_000
-# The longest document of the engine, a horizontal one (formats/formats.json). The engine has the last word.
-MAX_SCENE_SECONDS = 1200
-# Where a source comes from when it is not a page of the internet (docs/index.html#contratos).
-SOURCE_ORIGINS = ("document", "calculation")
+# The longest document of the engine, a horizontal one. The engine has the last word.
+MAX_SCENE_SECONDS = formats.get("horizontal").max_frames // formats.get("horizontal").fps
+# Where a source comes from when it is not a page of the internet (docs/index.html#contratos), and how a person reads it.
+SOURCE_NAMES = {"document": "documento", "calculation": "conta própria"}
 
 
 class ComposerError(Exception):
@@ -111,8 +117,8 @@ def source_problems(label: str, source: Any) -> list[str]:
     if not isinstance(source, dict) or source.get("origin") is None:
         return []
     problems = []
-    if source["origin"] not in SOURCE_ORIGINS:
-        problems.append(f"{label}.origin aceita {' ou '.join(SOURCE_ORIGINS)}; página da internet não leva origin")
+    if source["origin"] not in SOURCE_NAMES:
+        problems.append(f"{label}.origin aceita {' ou '.join(SOURCE_NAMES)}; página da internet não leva origin")
     if source.get("url") is not None:
         problems.append(f"{label} tem origin e url: com página da internet, tire origin")
     if not isinstance(source.get("note"), str) or not source["note"].strip():

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { asArr, asObj } from './documentModel'
 import type { Obj } from './documentModel'
 import type { FieldContext } from './PropsForm'
+import { sourceOrigins } from '../shared/SourceTitle'
 
 /**
  * Minimal editor of the document's `data[]` series (DataSound needs them).
@@ -17,6 +18,8 @@ type Props = {
   onChange: (next: unknown[] | undefined) => void
   context: FieldContext
   referenced: Set<string>
+  /** A document of version 1 only takes a web page as a source. */
+  pagesOnly: boolean
 }
 
 // accessedAt is a date the person confirms; today's date is only a starting value.
@@ -66,7 +69,7 @@ function PointsField({ series, pointer, onChange, context }: { series: Obj; poin
   </label>
 }
 
-export default function DataEditor({ data, onChange, context, referenced }: Props) {
+export default function DataEditor({ data, onChange, context, referenced, pagesOnly }: Props) {
   const series = asArr(data)
   const update = (index: number, patch: (item: Obj) => Obj) => onChange(series.map((item, i) => (i === index ? patch({ ...asObj(item) }) : item)))
   const setField = (index: number, field: string, value: unknown) => update(index, item => {
@@ -138,15 +141,14 @@ export default function DataEditor({ data, onChange, context, referenced }: Prop
         <div className="animation-grid-2" data-pointer={'/data/' + index + '/source'} tabIndex={-1}>
           {text(index, 'publisher', 'Fonte: publicador', source.publisher, { source: true })}
           {text(index, 'title', 'Fonte: título', source.title, { source: true, optional: true })}
-          <label className="animation-field">
+          {(!pagesOnly || 'origin' in source) && <label className="animation-field">
             <span className="animation-field-label">Fonte: tipo</span>
             <select value={typeof source.origin === 'string' ? source.origin : ''} data-pointer={'/data/' + index + '/source/origin'}
               onChange={event => setOrigin(index, event.target.value)}>
               <option value="">Página da internet</option>
-              <option value="document">Documento fora da internet</option>
-              <option value="calculation">Conta própria</option>
+              {Object.entries(sourceOrigins).map(([origin, name]) => <option key={origin} value={origin}>{name[0].toUpperCase() + name.slice(1)}</option>)}
             </select>
-          </label>
+          </label>}
           {'origin' in source
             ? text(index, 'note', source.origin === 'calculation' ? 'Fonte: a conta feita' : 'Fonte: qual documento e onde está', source.note, { source: true })
             : text(index, 'url', 'Fonte: URL', source.url, { source: true })}

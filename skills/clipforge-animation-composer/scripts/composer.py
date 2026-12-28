@@ -59,7 +59,7 @@ if (_ROOT := str(Path(__file__).resolve().parents[3])) not in sys.path:
     sys.path.append(_ROOT)
 import formats  # noqa: E402
 # The commands and the documents written as code (examples/) read these names from here.
-from narrative_file import (DEFAULT_WPS, ComposerError, is_silent, load_narrative, pace_rows, paragraphs_of,  # noqa: E402
+from narrative_file import (DEFAULT_WPS, SOURCE_NAMES, ComposerError, is_silent, load_narrative, pace_rows, paragraphs_of,  # noqa: E402
                             pause_lines, spoken_scenes, total_seconds)
 from narration_wait import Progress, audio_line, job_line, narration_failure, narration_line, voice_catalog  # noqa: E402
 from word_timing import (FPS, add_pauses, align_scenes, check_speech, frame_ceil, frame_floor, load_transcript,  # noqa: E402
@@ -71,7 +71,6 @@ OWNER_VOICE_SUFFIX = ":clone-user"
 # Narrative language -> narration profile language (the API has no plain "en").
 PROFILE_LANGUAGE = {"pt-BR": "pt-br", "en": "en-us"}
 STATE_FILE = "composer-state.json"
-SOURCE_NAMES = {"document": "documento", "calculation": "conta própria"}
 
 
 # ----------------------------------------------------------------------------- HTTP

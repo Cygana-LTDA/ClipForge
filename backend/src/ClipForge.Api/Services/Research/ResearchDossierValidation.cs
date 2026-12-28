@@ -1,4 +1,5 @@
 using ClipForge.Api.Services.Production;
+using ClipForge.Core.Animation;
 
 namespace ClipForge.Api.Services.Research;
 
@@ -39,8 +40,8 @@ internal static class ResearchDossierValidation
                 throw BadRequest("invalid_research_source", "Informe uma data de acesso válida sem data futura.");
             if (source.Origin is not null)
             {
-                if (source.Origin is not ("document" or "calculation"))
-                    throw BadRequest("invalid_research_source", "A origem de uma fonte sem página é document ou calculation.");
+                if (!AnimationDataSource.Origins.Contains(source.Origin))
+                    throw BadRequest("invalid_research_source", $"A origem de uma fonte sem página é {string.Join(" ou ", AnimationDataSource.Origins)}.");
                 if (source.Url is not null)
                     throw BadRequest("invalid_research_source", "Fonte com origin não leva url: página da internet é só a url.");
                 Text(source.Note, 2000, "source.note");

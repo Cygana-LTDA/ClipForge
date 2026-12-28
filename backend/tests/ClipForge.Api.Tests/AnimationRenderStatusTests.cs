@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
@@ -7,6 +8,7 @@ using ClipForge.Api.Services.Scheduling;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -20,12 +22,13 @@ public sealed class AnimationRenderStatusTests(AnimationRenderStatusTests.Served
     /// <summary>One API for the file: opening it is most of the time of a test, and each one asks about its own job.</summary>
     public sealed class Served : IAsyncLifetime
     {
-        internal AnimationSandbox Sandbox { get; } = new();
+        internal ReadSignal Reads { get; } = new();
+        internal AnimationSandbox Sandbox { get; }
         internal SchedulerSandbox Machine { get; } = new();
         internal MachineScheduler Scheduler { get; }
         internal WebApplication App { get; private set; } = null!;
 
-        public Served() => Scheduler = Machine.Create();
+        public Served() => (Scheduler, Sandbox) = (Machine.Create(), new(options => options.AddInterceptors(Reads)));
 
         public async Task InitializeAsync()
         {
@@ -39,6 +42,21 @@ public sealed class AnimationRenderStatusTests(AnimationRenderStatusTests.Served
             await App.DisposeAsync();
             Machine.Dispose();
             Sandbox.Dispose();
+        }
+    }
+
+    /// <summary>Tells when the next query of the database was read to its end: a test then changes what the API has already seen,
+    /// without guessing how long the first read takes.</summary>
+    internal sealed class ReadSignal : DbCommandInterceptor
+    {
+        private volatile TaskCompletionSource? next;
+
+        internal Task NextAsync() => (next = new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+
+        public override InterceptionResult DataReaderDisposing(DbCommand command, DataReaderDisposingEventData eventData, InterceptionResult result)
+        {
+            next?.TrySetResult();
+            return result;
         }
     }
 
@@ -58,16 +76,28 @@ public sealed class AnimationRenderStatusTests(AnimationRenderStatusTests.Served
         string? Reason(JsonElement status) => status.GetProperty("job").GetProperty("waitReason").GetString();
 
         Assert.Equal(expected, Reason(await ReadAsync($"/api/animation/renders/{job.Id}")));
-        // The long poll answers when the status changes: a job that goes back to the queue does not make the test wait for its timeout.
         await sandbox.SetStatusAsync(job.Id, JobStatus.Running);
         Assert.Null(Reason(await ReadAsync($"/api/animation/renders/{job.Id}")));
-        var poll = ReadAsync($"/api/animation/renders/{job.Id}/wait?timeoutSeconds=20");
-        await Task.Delay(100);
-        await sandbox.SetStatusAsync(job.Id, JobStatus.Queued);
-        Assert.Equal(expected, Reason(await poll));
 
         await giveUp.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+    }
+
+    [Fact]
+    public async Task The_long_poll_answers_when_the_status_changes_and_says_why_it_waits()
+    {
+        var (project, revision) = await sandbox.SavedAsync(30);
+        var job = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "draft", default);
+        await sandbox.SetStatusAsync(job.Id, JobStatus.Running);
+        var seen = served.Reads.NextAsync();
+        var poll = ReadAsync($"/api/animation/renders/{job.Id}/wait?timeoutSeconds=20");
+        await seen;
+
+        await sandbox.SetStatusAsync(job.Id, JobStatus.Queued);
+
+        var answer = (await poll).GetProperty("job");
+        Assert.Equal("queued", answer.GetProperty("status").GetString());
+        Assert.NotEqual("", answer.GetProperty("waitReason").GetString());
     }
 
     [Theory]

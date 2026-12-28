@@ -1,5 +1,6 @@
 """The narrative.json: scenes that choose their paragraphs and pauses, scenes without speech, and sources that are not a web page."""
 import json
+import re
 
 import pytest
 
@@ -106,3 +107,9 @@ def test_the_pause_limit_is_the_one_of_the_script_contract():
     root = narrative_file.Path(__file__).resolve().parents[3]
     rules = (root / "backend/src/ClipForge.Api/Services/Scriptwriting/EnglishScriptValidation.cs").read_text(encoding="utf-8")
     assert "PauseAfterMilliseconds" in rules and str(narrative_file.MAX_PAUSE_MS) in rules.replace("_", "")
+
+
+def test_the_origins_of_a_source_are_the_ones_of_the_engine():
+    root = narrative_file.Path(__file__).resolve().parents[3]
+    rules = (root / "backend/src/ClipForge.Core/Animation/AnimationComposition.cs").read_text(encoding="utf-8")
+    assert set(re.findall(r'const string \w+Origin = "(\w+)"', rules)) == set(narrative_file.SOURCE_NAMES)
