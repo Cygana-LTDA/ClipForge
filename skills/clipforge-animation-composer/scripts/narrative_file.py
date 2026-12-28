@@ -117,7 +117,7 @@ def source_problems(label: str, source: Any) -> list[str]:
     if not isinstance(source, dict) or source.get("origin") is None:
         return []
     problems = []
-    if source["origin"] not in SOURCE_NAMES:
+    if source["origin"] not in tuple(SOURCE_NAMES):      # a list or an object has no hash, and the file may bring one
         problems.append(f"{label}.origin aceita {' ou '.join(SOURCE_NAMES)}; página da internet não leva origin")
     if source.get("url") is not None:
         problems.append(f"{label} tem origin e url: com página da internet, tire origin")

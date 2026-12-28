@@ -97,7 +97,7 @@ def test_a_document_or_a_calculation_is_a_source_without_address(tmp_path, capsy
     assert "Ata de fundação — documento: Pasta da empresa, ata 1" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("change, said", [({"origin": "memory"}, "origin aceita"), ({"note": " "}, "note ausente"), ({"url": "https://x.test"}, "origin e url")])
+@pytest.mark.parametrize("change, said", [({"origin": "memory"}, "origin aceita"), ({"origin": ["document"]}, "origin aceita"), ({"note": " "}, "note ausente"), ({"url": "https://x.test"}, "origin e url")])
 def test_a_source_without_address_says_what_it_is(tmp_path, change, said):
     source = {"id": "d", "title": "Conta", "origin": "calculation", "note": "3 × 4", "accessedAt": "2026-12-28", **change}
     assert said in problems(tmp_path, scene("A", narration="Oi."), sources=[source])

@@ -89,6 +89,8 @@ public sealed class AnimationRenderStatusTests(AnimationRenderStatusTests.Served
         var (project, revision) = await sandbox.SavedAsync(30);
         var job = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "draft", default);
         await sandbox.SetStatusAsync(job.Id, JobStatus.Running);
+        var (other, otherRevision) = await sandbox.SavedAsync(30);
+        await sandbox.SetStatusAsync((await sandbox.Renderer.CreateAsync(other.Id, otherRevision.Id, "draft", default)).Id, JobStatus.Running);
         var seen = served.Reads.NextAsync();
         var poll = ReadAsync($"/api/animation/renders/{job.Id}/wait?timeoutSeconds=20");
         await seen;
@@ -97,7 +99,7 @@ public sealed class AnimationRenderStatusTests(AnimationRenderStatusTests.Served
 
         var answer = (await poll).GetProperty("job");
         Assert.Equal("queued", answer.GetProperty("status").GetString());
-        Assert.NotEqual("", answer.GetProperty("waitReason").GetString());
+        Assert.Equal("Esperando outro trabalho do ClipForge terminar.", answer.GetProperty("waitReason").GetString());
     }
 
     [Theory]
