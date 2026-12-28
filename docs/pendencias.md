@@ -314,11 +314,10 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
 
 ### Narração e legenda
 
-163. **Frase curta sai errada, e o `narrative.json` não controla parágrafo nem pausa.** O `narrate` manda um parágrafo por frase; com duas a
-    cinco palavras, `voxcpm2:designed-ptbr` engole ou inventa sons. A pausa é sempre zero (conferido: `composer.py:412`), embora a API
-    aceite `pauseAfterMilliseconds`, e `narrative-method.md:129` diz que o programa põe de 150 a 300 ms. As três peças com voz escreveram
-    um script próprio. Pronto quando o `narrative.json` diz onde quebrar o parágrafo e quanto esperar, e cinco frases de até três palavras saem
-    reconhecidas na transcrição.
+163. **Frase de até três palavras ainda sai errada às vezes.** O `narrative.json` já diz onde quebrar e quanto esperar, e juntar as frases com
+    vírgula acabou com o ruído. Mas na prova de 28/12, com `voxcpm2:designed-ptbr`, uma de duas tentativas saiu toda certa, e quando a fala
+    abre com «Parou» ou «Respire» o começo sai errado quase sempre. O programa avisa o trecho (`speech-check.json`); mudar a ordem ou a
+    semente resolve caso a caso. Fazer junto com a escolha de tomadas (166).
 164. **A transcrição padrão erra em português.** Sem configuração, usa o Whisper `small` (conferido: `NarrationTranscription.cs:39`). Com o `medium`
     e as palavras do tema, uma peça foi de cerca de 20 palavras erradas para 2. Usar o `medium` em português quando já estiver instalado e dar o
     texto do roteiro como pista em cada narração: `Worker:Hotwords` vale para o servidor inteiro. O mesmo áudio também sai com outra
@@ -330,11 +329,6 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
     por parágrafo, e cada revisão cria outro projeto de animação, com as imagens importadas de novo. Guardar as tomadas de cada trecho e deixar
     escolher. O `POST /api/narration-tests` ajuda a achar a semente, mas o `composer.py` não o oferece (conferido); dois de cinco testes
     falharam com «timestamp de segmento inválido», sem nova tentativa.
-167. **`align` e corte por palavra.**
-    - Número por extenso não casa com algarismo («dois mil e vinte e seis» e «2026»), e a palavra cai na cena errada.
-    - O fim da última palavra encosta na seguinte e esconde a pausa real. Aparar pelo silêncio do áudio.
-    - `wordEnd` não aceita folga, e o texto sai da tela no quadro em que a fala acaba.
-    - O trecho mal falado só é avisado no fim, pelo `align`. Comparar com o texto logo depois da síntese.
 168. **Legenda sobre imagem clara some.** O kit `pixel` não tem faixa de fundo opcional, e o destaque rosa do `cygana` perde contraste no claro. Nos
     templates, a legenda também não aceita começo e fim próprios.
 
@@ -372,14 +366,10 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
     - os limites do sinal que diz se cabe mais um agente vieram de um dia só. A partir de 02/01/2027, com uma semana de registro, refazer a conta.
       (`scripts/agent_folder.py`)
 169. **Trabalho curto preso atrás de longo, com várias produções ao mesmo tempo.** Em 26/12: 7 s de trabalho esperaram 12 min, 1 min esperou 14 e
-    20 s esperaram 5 min 31 s. Nos trabalhos da cor, um teste de 5 s esperou até 4 min. Além da espera:
-    - a transcrição da narração ocupa a vaga da placa de vídeo, e os agentes relatam que o Whisper roda no processador;
-    - o `composer.py` só mostra «queued 0%». O motivo da espera já existe em `GET /api/jobs/{id}` e na tela, mas a rota que ele consulta
-      (`/api/animation/renders/{id}/wait`) não o preenche;
-    - a estimativa do `narrate` apareceu como 40.000 s;
+    20 s esperaram 5 min 31 s. A voz já declara quanto deve levar, e a espera aparece no comando com o motivo. Falta:
+    - a transcrição reserva 84% do processador e em 28/12 esperou mais de 20 min atrás de testes;
     - desenho em navegador, sem placa, não tem linha própria: a mais parecida reserva 86% do processador e o trabalho usou 8%. Falta também
       declarar processador e memória medidos na chamada;
-    - a primeira consulta de vozes numa cópia nova do servidor passou de 3 min, sem mostrar andamento;
     - no `dev_server.py api`, a porta fica no fim de uma saída longa de migrações.
 157. **Exportar muitos cortes gasta memória demais.** Vale para a vertical e para o QC: a exportação deitada longa já sai em
     pedaços. O FFmpeg abre todos os trechos da sequência de uma vez, e cada um guarda quadros
@@ -412,13 +402,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 ### Motor de animação
 
-170. **Peça sem narração não entra no `composer.py`.** O `narrative.json` exige narração, e o `save` só aceita projeto que já existe (conferido:
-    `composer.py:626`). Pronto com cena por duração no `narrative.json` e `save --new-project "Nome"`.
-171. **A API não devolve o relatório de áudio.** As Skills prometem `output.audio` (conferido: `references/audio.md:104` e `SKILL.md:302` do motor), mas a
-    resposta de `AnimationEndpoints.cs` não o traz. Incluir e mostrar no `composer.py render`.
-172. **`composer.py asset` recusa Lottie.** A API aceita `.json` (conferido: `AnimationAssetStore.cs:71`); a lista do comando, na linha 687, não.
-173. **Fonte que não é página da internet.** O `narrative.json` exige endereço HTTP, e história da própria empresa não tem. Conta própria também não
-    cabe em `data[]`, que pede endereço e pelo menos dois pontos.
 174. **Documentação e guias desencontrados.**
     - O manifesto compilado fica atrás do código sem aviso.
     - `brand/pixel.guide.ts:24` diz que o corte seco é a única transição do documento, e a v2 aceita outras (conferido).
