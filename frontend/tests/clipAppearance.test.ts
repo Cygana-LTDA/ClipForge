@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { chosenAppearance, classicAppearance, clipPicture } from '../src/clip/clipAppearance.ts'
-import { savedCommands } from '../src/clip/clipEdits.ts'
+import { sameMillisecond, savedCommands } from '../src/clip/clipEdits.ts'
 import type { EditDocument } from '../src/clip/clipEdits.ts'
 
 const whole = { scale: 1, positionX: 0, positionY: 0, cropX: 0, cropY: 0, cropWidth: 1, cropHeight: 1 }
@@ -32,4 +32,11 @@ test('the classic look is not sent and a change of look is a layout command', ()
   }
   assert.deepEqual(savedCommands(before, { ...before, appearance: bare }), ['clip-layout'])
   assert.deepEqual(savedCommands(before, { ...before, appearance: undefined }), ['save-version'])
+})
+
+test('a change of one thousandth is a change, and the digits past it are not', () => {
+  // The difference of two such times is a hair under or over .001, so it cannot be compared with .001 itself.
+  for (const start of [0, 12, 12.345, 83.2, 3599.999]) for (const step of [.001, -.001]) assert.equal(sameMillisecond(start, start + step), false)
+  assert.equal(sameMillisecond(12.3456789, 12.346), true)
+  assert.equal(sameMillisecond(83.2, 83.2), true)
 })
