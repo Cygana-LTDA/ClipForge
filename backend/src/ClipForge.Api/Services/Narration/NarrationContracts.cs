@@ -123,10 +123,12 @@ public sealed record NarrationTranscriptStatus(
 /// <summary>One word of a narration transcript: index and times are authoritative; the script text is not.</summary>
 public sealed record NarrationTranscriptWord(int Index, string Text, double StartSeconds, double EndSeconds, double Probability);
 /// <param name="Refused">Whisper passes whose output failed the validation before this one, with the reason.</param>
+/// <param name="SpeechCheck">What the voice said, by a pass without a hint: <paramref name="Words"/> may have been written from the script.</param>
 public sealed record NarrationTranscriptDetail(
     Guid Id, Guid NarrationRevisionId, string AudioSha256, string Language, string Model, int DurationMilliseconds,
     DateTimeOffset CreatedAt, IReadOnlyList<NarrationTranscriptWord> Words,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RefusedTranscription>? Refused = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RefusedTranscription>? Refused = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] NarrationSpeechCheck? SpeechCheck = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TranscribeNarrationRequest(ProductionActor? Actor = null);

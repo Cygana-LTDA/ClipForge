@@ -352,8 +352,8 @@ public sealed partial class NarrationServiceTests(MigratedDatabase migrated) : I
         Assert.Null((await animation.FindNarrationAsync(revision.Id, null, Ct))!.Revision.TranscriptRevisionId);
 
         await store.TranscribeAsync(queued.Id);
-        // English keeps the media pipeline's model and language.
-        Assert.Equal(new WhisperSelection("small.en", "en"), Assert.Single(store.Transcriber.Calls));
+        // English keeps the media pipeline's model and language, without looking for the model on the network.
+        Assert.Equal(new WhisperSelection("small.en", "en", LocalOnly: true), Assert.Single(store.Transcriber.Calls));
         var transcribed = await service.GetRevisionAsync(script.ProjectId, revision.Id, Ct);
         Assert.Equal("completed", transcribed.Transcript.Status);
         var transcriptId = Assert.IsType<Guid>(transcribed.Transcript.TranscriptRevisionId);
@@ -425,7 +425,7 @@ public sealed partial class NarrationServiceTests(MigratedDatabase migrated) : I
         await store.ProcessAsync(narration.Id);
         Assert.Contains("a bê cê", store.Worker.SpokenTexts[0]);
         await store.TranscribeAsync(Assert.Single(await store.TranscriptionJobsAsync()).Id);
-        Assert.Equal(new WhisperSelection("small", "pt"), Assert.Single(store.Transcriber.Calls));
+        Assert.Equal(new WhisperSelection("small", "pt", LocalOnly: true), Assert.Single(store.Transcriber.Calls));
         var revision = (await service.GetAsync(script.ProjectId, Ct)).CurrentRevision!;
         Assert.Equal(("completed", "pt", "small"), (revision.Transcript.Status, revision.Transcript.Language, revision.Transcript.Model));
     }
@@ -454,12 +454,14 @@ public sealed partial class NarrationServiceTests(MigratedDatabase migrated) : I
             await narration.TranscribeAsync(audio, Path.Combine(root.FullName, "media"), narration.Select("en-gb"), null, Ct);
             await narration.TranscribeAsync(audio, Path.Combine(root.FullName, "media"), narration.Select("pt-br"), null, Ct);
             var (media, english, british, portuguese) = (runner.Calls[0], runner.Calls[1], runner.Calls[2], runner.Calls[3]);
-            Assert.Equal(media, english);
-            Assert.Equal(media, british);
+            // A narration never downloads a model; the media pipeline still may, on its first use.
+            Assert.DoesNotContain("--local-files-only", media);
+            Assert.Equal([.. media, "--local-files-only"], english);
+            Assert.Equal(english, british);
             Assert.Equal("small.en", media[media.IndexOf("--model") + 1]);
             Assert.Equal("en", media[media.IndexOf("--language") + 1]);
-            // pt-BR differs only in the model (multilingual, already in the local Hugging Face cache) and the language.
-            var expected = media.ToList();
+            // pt-BR differs only in the model (multilingual) and the language.
+            var expected = english.ToList();
             expected[media.IndexOf("--model") + 1] = "small";
             expected[media.IndexOf("--language") + 1] = "pt";
             Assert.Equal(expected, portuguese);
@@ -469,7 +471,7 @@ public sealed partial class NarrationServiceTests(MigratedDatabase migrated) : I
                 ["Narration:Transcription:PortugueseModel"] = "base.en",
             }).Build();
             Assert.Throws<InvalidOperationException>(() => WhisperNarrationTranscriber.SelectFor(englishOnly, "pt-br"));
-            Assert.Equal(new WhisperSelection("medium", "pt"), WhisperNarrationTranscriber.SelectFor(new ConfigurationBuilder()
+            Assert.Equal(new WhisperSelection("medium", "pt", LocalOnly: true), WhisperNarrationTranscriber.SelectFor(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { ["Narration:Transcription:PortugueseModel"] = "medium" }).Build(), "pt-br"));
         }
         finally
@@ -866,6 +868,10 @@ public sealed partial class NarrationServiceTests(MigratedDatabase migrated) : I
         public IReadOnlyList<WhisperSelection>? Passes { get; set; }
         public HashSet<string> Broken { get; } = [];
         public HashSet<string> Failing { get; } = [];
+        public HashSet<string> NotInstalled { get; } = [];
+        /// <summary>What the passes without a hint hear, when it is not what the others do; and whether they fail.</summary>
+        public IReadOnlyList<(string Text, double Start, double End)>? Spoken { get; set; }
+        public bool ChecksFail { get; set; }
 
         public WhisperSelection Select(string profileLanguage) => WhisperNarrationTranscriber.SelectFor(Settings, profileLanguage, _ => false);
 
@@ -875,14 +881,15 @@ public sealed partial class NarrationServiceTests(MigratedDatabase migrated) : I
             Action<double>? onProgress, CancellationToken ct)
         {
             Calls.Add(whisper);
-            if (Failing.Contains(whisper.Model)) throw new ProcessFailedException("python", new(1, "", "sem memória"));
+            if (NotInstalled.Contains(whisper.Model)) throw new ProcessFailedException("python", new(WhisperSelection.ModelNotInstalled, "", "não está"));
+            if (Failing.Contains(whisper.Model) || whisper.Unprompted && ChecksFail) throw new ProcessFailedException("python", new(1, "", "sem memória"));
             Directory.CreateDirectory(outputDirectory);
             var bytes = await File.ReadAllBytesAsync(audioPath, ct);
             var duration = Math.Round((bytes.Length - 44) / 2 / 24000d, 3);
             onProgress?.Invoke(50);
             var end = WordsPastTheEnd || Broken.Contains(whisper.Model) ? duration + 2 : duration - 0.05;
             var json = Path.Combine(outputDirectory, "transcript.json");
-            if (Heard is { } heard)
+            if ((whisper.Unprompted ? Spoken ?? Heard : Heard) is { } heard)
             {
                 await File.WriteAllTextAsync(json, JsonSerializer.Serialize(new
                 {

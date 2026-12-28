@@ -57,6 +57,48 @@ public sealed class ScriptSpellingTests
         Assert.Equal([new(2, "três")], ScriptSpelling.Propose(together, words).Fixes);
     }
 
+    /// <summary>With the script as a hint Whisper writes the script over a voice mistake: only the pass without it tells.</summary>
+    [Fact]
+    public void Where_the_pass_without_a_hint_heard_something_else_nothing_is_fixed_and_a_person_listens()
+    {
+        const string script = "Respire fundo. Beba água. Caminhe devagar.";
+        var result = Propose(script, "Respiri fundo. Beba agoa. caminhe devagár.", "Spair fundo, beba água, que bacana.");
+
+        // The case of a word that is already the one of the script says nothing about the voice.
+        Assert.Equal([new(3, "água."), new(4, "Caminhe"), new(5, "devagar.")], result.Fixes);
+        Assert.Equal([new(First, 0, 0, "Spair", "Respire"), new(First, 4, 5, "que bacana.", "Caminhe devagar.")], result.Left);
+        // The same mistake heard by both is told once, and the misspelling of the other pass alone is no doubt.
+        Assert.Single(Propose(script, "Respire fundo. Beba água. Que bacana.", "Respire fundo. Beba agoa. Que bacana.").Left);
+        Assert.Equal([new(3, "água.")], Propose(script, "Respire fundo. Beba agoa. Caminhe devagar.", "Respiri fundo beba água caminha devagar").Fixes);
+        // One number for another is never a spelling, however alike.
+        Assert.Equal([new(First, 1, 1, "seis", "sete")], Propose("São sete horas.", "São sete horas.", "São seis horas.").Left);
+        // Something said on top of the script is told too, even if the hint made it vanish.
+        Assert.Equal([new(First, null, null, "logo", "")], Propose(script, script, "Respire fundo. Beba logo água. Caminhe devagar.").Left);
+        Assert.Equal([new(First, 3, 3, "logo", "")],
+            Propose(script, "Respire fundo. Beba logo água. Caminhe devagar.", "Respire fundo. Beba logo água. Caminhe devagar.").Left);
+    }
+
+    [Fact]
+    public void Without_a_pass_that_checks_no_word_is_changed()
+    {
+        var result = ScriptSpelling.Propose([new(First, "Teste o backup.", 0, 60)], Words("teste o beckup", 0), null);
+
+        Assert.Equal([new(0, "Teste")], result.Fixes);
+        Assert.Equal([new(First, 2, 2, "beckup", "backup.")], result.Left);
+    }
+
+    /// <summary>A fix longer than the document accepts would make it invalid.</summary>
+    [Theory]
+    [InlineData(80, 1)]
+    [InlineData(81, 0)]
+    public void A_fix_is_never_longer_than_the_document_takes(int letters, int fixes) =>
+        Assert.Equal(fixes, Propose(new string('a', letters), new string('a', letters - 1) + "b").Fixes.Count);
+
+    [Fact]
+    public void Words_that_differ_from_the_script_are_counted_whatever_the_writing() =>
+        Assert.Equal(3, ScriptSpelling.DifferentWords([new(First, "Respire fundo. Beba água.", 0, 9), new(Second, "Durma cedo.", 9, 12)],
+            Words("respire FUNDO beba agora cedo sim", 0)));
+
     [Fact]
     public void Nothing_heard_and_nothing_written_are_not_errors()
     {
@@ -66,6 +108,9 @@ public sealed class ScriptSpellingTests
 
     private static ScriptSpellingResult Propose(string script, string heard) =>
         ScriptSpelling.Propose([new(First, script, 0, 60)], Words(heard, 0));
+
+    private static ScriptSpellingResult Propose(string script, string heard, string spoken) =>
+        ScriptSpelling.Propose([new(First, script, 0, 60)], Words(heard, 0), Words(spoken, 0));
 
     /// <summary>One word each half second, as long as its letters.</summary>
     private static TranscriptWordSnapshot[] Words(string text, double start, int index = 0) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
