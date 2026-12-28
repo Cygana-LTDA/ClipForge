@@ -92,6 +92,9 @@ def test_an_exception_needs_its_limit_and_its_reason(rules):
     assert "sem motivo" in ask(4, reason=" ")[0].problem and "limitS" in ask(4, limitS="5")[0].problem
     text = "\n".join(time_limit.advice(ask(4, reason="")[0], 3.5))
     assert "t/test_a.py::test_novo" in text and "4,0 s na rodada e 3,5 s sozinho; o limite é 1,0 s" in text and "exceptions.json" in text
+    assert "somados" not in text
+    cases = time_limit.Slow(Timed("t/test_a.py", "test_novo", {"[a]": .6, "[b]": .6}), 1.2, 1)
+    assert "o limite é 1,0 s, somados os 2 casos dele" in time_limit.advice(cases, 1.1)[1] and "somados os 2 casos dele" in time_limit.not_yours([cases])[1]
 
 
 def test_the_versioned_files_hold():

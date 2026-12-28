@@ -26,7 +26,8 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "vertical-ad": (Step("pytest", "verticalad/tests"),),
     "scene3d": (Step("pytest", "scene3d"),),
     "pixelstudio": (Step("pytest", "pixelstudio/tests"),),
-    "library": (Step("pytest", "library/tests"),),
+    # the build first: the manifest of the animation is not in Git, and an old one is of other code
+    "library": (Step("npm", "build", "animation", tests=False), Step("pytest", "library/tests")),
     "worker": (Step("pytest", "worker/tests"),),
     "animation-composer": (Step("pytest", "skills/clipforge-animation-composer/tests"),),
     "motion-composer": (Step("pytest", "skills/clipforge-motion-composer/tests"),),

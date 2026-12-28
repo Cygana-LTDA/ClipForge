@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from testrunner import changes, commands, common, rendering  # noqa: E402
+from testrunner import changes, commands, common, outputs, rendering  # noqa: E402
 import run_tests  # noqa: E402
 import scheduler  # noqa: E402
 import suite_map  # noqa: E402
@@ -38,6 +38,13 @@ def test_the_frontend_suite_runs_its_tests_before_the_build():
         ("node", "tests/**/*.test.ts", True), ("npm", "build", False), ("npm", "lint", False)]
     scripts = json.loads((common.ROOT / "frontend" / "package.json").read_text(encoding="utf-8"))["scripts"]
     assert scripts["test"] == f'node --test "{steps[0].target}"'          # the two stay the same command
+
+
+def test_who_reads_the_build_of_the_animation_makes_it_first():
+    """It is not in Git: the library failed in a folder opened by hand until somebody ran the animation (26/12/2026)."""
+    for suite in outputs.SHARED_OUTPUT["animation"]:
+        first = suite_map.SUITES[suite][0]
+        assert (first.kind, first.target, first.cwd, first.tests) == ("npm", "build", "animation", False), suite
 
 
 def test_every_suite_has_a_first_guess_of_its_time():

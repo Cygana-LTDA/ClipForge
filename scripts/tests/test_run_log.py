@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -52,8 +53,10 @@ def test_a_test_that_fails_gives_its_name_and_the_first_line_of_the_error(ask, t
     assert {"freeMiB", "beside"} <= set(ask.line["machine"]) and ask.line["where"] == {"folder": "x"}
 
 
-def test_a_clean_run_has_no_cause_and_leaves_no_output(ask):
+def test_a_clean_run_has_no_cause_and_leaves_no_output(ask, capfd):
     assert ask("def test_a(): pass\n") is None and "cause" not in ask.line and ask.line["exit"] == 0
+    # the two measures by name: one alone, against what the queue reserves by the other, looked like a wrong reserve
+    assert re.search(r"pico de \d+ MiB comprometidos e \d+ MiB só dele na RAM, a medida da reserva", capfd.readouterr().out)
     assert not list((common.lock_dir() / run_log.OUTPUTS).iterdir()) and not list((common.lock_dir() / run_log.OPEN).iterdir())
 
 

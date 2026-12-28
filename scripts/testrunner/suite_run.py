@@ -119,7 +119,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
     if report_dir is not None:
         reporting.write_measure(report_dir, name, seconds, code, peaks, reports)
     common.say(f"{name}: {reporting.how_it_ended(code) if code else 'NADA RODOU' if peaks.tests == 0 else 'ok'} em {seconds:.0f} s, "
-               f"pico de {peaks.commit_mib:.0f} MiB")
+               f"pico de {peaks.commit_mib:.0f} MiB comprometidos e {peaks.private_mib:.0f} MiB só dele na RAM, a medida da reserva")
     return code
 
 

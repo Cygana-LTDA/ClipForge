@@ -45,7 +45,7 @@ def test_each_lane_compiles_dotnet_into_its_own_folder():
 
 
 def test_a_build_waits_for_who_reads_its_folder_and_readers_do_not_wait_for_each_other(monkeypatch):
-    build, read = suite_map.SUITES["animation"][0], suite_map.SUITES["library"][0]
+    build, read = suite_map.SUITES["animation"][0], suite_map.SUITES["library"][1]
     waited = []
 
     class Waited(Exception):
