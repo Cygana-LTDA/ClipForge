@@ -268,6 +268,48 @@ public sealed class NarrationServiceTests
         Assert.False(meter.Reused);
     }
 
+    /// <summary>Without its own estimate the queue took the median of the last narrations or, with none, 40,000 s.</summary>
+    [Fact]
+    public async Task The_queue_is_told_how_long_the_paragraphs_still_to_be_spoken_take()
+    {
+        using var store = new Sandbox();
+        var script = await store.SeedAsync(approve: true);
+        var service = store.OpenNarration();
+        var profile = await service.CreateProfileAsync(script.ProjectId, new(script.Id, "voxcpm2-test", "voxcpm2:test", 1m, "en-us", Seed: 10), "profile", Ct);
+        async Task<(int Texts, double? Seconds)> AskedAsync(Guid? expected, Guid[]? again, string key)
+        {
+            var work = await service.EnqueueAsync(script.ProjectId, new(script.Id, profile.Id, expected, again), key, Ct);
+            await using (var db = store.OpenDb())
+            {
+                var texts = await NarrationService.TextsToSpeakAsync(db, work.Id, Ct);
+                var turn = await JobTestSupport.TurnAsync(db, await db.Jobs.SingleAsync(job => job.Id == work.Id, Ct));
+                Assert.Equal(NarrationEstimate.Seconds("voxcpm2-test", texts), turn.EstimateS);
+                await store.ProcessAsync(work.Id);
+                return (texts!.Count, turn.EstimateS);
+            }
+        }
+
+        var whole = await AskedAsync(null, null, "whole");
+        var first = (await service.GetAsync(script.ProjectId, Ct)).CurrentRevision!;
+        var one = await AskedAsync(first.Id, [first.Segments[1].ParagraphId], "one");
+
+        Assert.Equal((4, 1), (whole.Texts, one.Texts));
+        Assert.InRange(whole.Seconds!.Value, 65 + 4 * 6, 600);
+        Assert.InRange(one.Seconds!.Value, 65 + 6, whole.Seconds.Value - 3 * 6);
+    }
+
+    [Theory]
+    [InlineData("kokoro-fp32", 60, 8)]
+    [InlineData("voxcpm2-design", 60, 93)]
+    [InlineData("qwen3-tts-1.7b-base", 60, 65)]
+    public void A_voice_of_the_card_costs_more_than_one_of_the_processor(string model, int words, double expected)
+    {
+        Assert.Equal(expected, NarrationEstimate.Seconds(model, [string.Join(' ', Enumerable.Repeat("word", words))])!.Value, 1.0);
+        Assert.Equal(1, NarrationEstimate.Seconds(model, []));
+        Assert.Null(NarrationEstimate.Seconds(null, ["x"]));
+        Assert.Null(NarrationEstimate.Seconds(model, null));
+    }
+
     [Fact]
     public async Task A_failed_gpu_batch_publishes_nothing_and_leaves_no_files()
     {

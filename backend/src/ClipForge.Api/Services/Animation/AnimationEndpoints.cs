@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ClipForge.Api.Data;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Scheduling;
 using ClipForge.Core;
 using ClipForge.Core.Animation;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services.Animation;
 
@@ -173,12 +177,15 @@ public static class AnimationEndpoints
             var status = await renderer.GetStatusAsync(job.Id, ct) ?? throw new KeyNotFoundException("Job de lint não encontrado.");
             return Results.Accepted($"/api/animation/renders/{job.Id}", StatusBody(status, progress));
         }));
-        routes.MapGet("/renders/{job:guid}", (Guid job, AnimationRendering renderer, DownloadProgressStore progress, CancellationToken ct) =>
+        // Both reads say why a queued job waits (job.waitReason), as GET /api/jobs/{id} does.
+        routes.MapGet("/renders/{job:guid}", (Guid job, AnimationRendering renderer, DownloadProgressStore progress,
+            IDbContextFactory<AppDbContext> databases, [FromServices] MachineScheduler? machine, CancellationToken ct) =>
             Handle(async () => await renderer.GetStatusAsync(job, ct) is { } status
-                ? Results.Ok(StatusBody(status, progress)) : NotFound("Job de render de animação não encontrado.")));
+                ? Results.Ok(StatusBody(status, progress, waitReason: await WaitReasonAsync(status.Job, databases, machine, ct)))
+                : NotFound("Job de render de animação não encontrado.")));
         // Long poll for agents: returns when the status changes or reaches a final state, or when the timeout ends.
         routes.MapGet("/renders/{job:guid}/wait", (Guid job, int? timeoutSeconds, AnimationRendering renderer, DownloadProgressStore progress,
-            CancellationToken ct) => Handle(async () =>
+            IDbContextFactory<AppDbContext> databases, [FromServices] MachineScheduler? machine, CancellationToken ct) => Handle(async () =>
         {
             var timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds ?? 20, 1, 30));
             var first = await renderer.GetStatusAsync(job, ct);
@@ -191,7 +198,7 @@ public static class AnimationEndpoints
                 status = await renderer.GetStatusAsync(job, ct) ?? status;
                 if (status.Job.Status != first.Job.Status) break;
             }
-            return Results.Ok(StatusBody(status, progress));
+            return Results.Ok(StatusBody(status, progress, waitReason: await WaitReasonAsync(status.Job, databases, machine, ct)));
         }));
         routes.MapPost("/renders/{job:guid}/cancel", (Guid job, AnimationRendering renderer, JobQueue queue, DownloadProgressStore progress,
             CancellationToken ct) => Handle(async () =>
@@ -386,12 +393,20 @@ public static class AnimationEndpoints
             : "Sem erros de lint: o render de entrega está liberado. Avisos não bloqueiam.",
     };
 
-    private static object StatusBody(AnimationRenderStatus status, DownloadProgressStore progress, AnimationLintReport? lint = null)
+    private static async Task<string?> WaitReasonAsync(Job job, IDbContextFactory<AppDbContext> databases, MachineScheduler? machine, CancellationToken ct)
+    {
+        if (job.Status != JobStatus.Queued) return null;
+        await using var db = await databases.CreateDbContextAsync(ct);
+        return await JobWaitReasons.ForAsync(db, job, machine, ct);
+    }
+
+    private static object StatusBody(AnimationRenderStatus status, DownloadProgressStore progress, AnimationLintReport? lint = null,
+        string? waitReason = null)
     {
         var id = status.Job.Id;
         return new
         {
-            Job = JobDto.From(status.Job, progress.Get(id)),
+            Job = JobDto.From(status.Job, progress.Get(id)) with { WaitReason = waitReason },
             status.ProjectId,
             status.RevisionId,
             status.Profile,
@@ -401,7 +416,7 @@ public static class AnimationEndpoints
                 Video = $"/api/animation/renders/{id}/video",
                 FrameHashes = $"/api/animation/renders/{id}/frame-hashes",
                 output.Sha256, output.Bytes, output.Probe, output.Encoder, output.CaptureMethod, output.ElapsedMs, output.Warnings,
-                output.Environment, output.CompletedAt, output.ResumedFrames,
+                output.Audio, output.Environment, output.CompletedAt, output.ResumedFrames,
             } : null,
             status.Failure,
             Lint = (lint ?? status.Lint) is { } known ? new { known.Blocking, known.Errors, known.Warnings, known.Issues } : null,

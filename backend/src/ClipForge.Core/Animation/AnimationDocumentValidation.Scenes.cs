@@ -9,7 +9,8 @@ internal sealed partial class AnimationDocumentValidation
 {
     private static readonly string[] SceneFields = ["id", "name", "kind", "template", "timing", "props", "layers", "transition"];
     private static readonly string[] LayerFields = ["id", "element", "startFrame", "endFrame", "z", "props"];
-    private static readonly string[] TimingFields = ["durationFrames", "wordStart", "wordEnd"];
+    private static readonly string[] FirstVersionTimingFields = ["durationFrames", "wordStart", "wordEnd"];
+    private static readonly string[] TimingFields = [.. FirstVersionTimingFields, "tailFrames"];
     private static readonly string[] SceneKinds = [AnimationCompositionScene.TemplateKind, AnimationCompositionScene.LayersKind];
 
     private readonly List<SceneState> scenes = [];
@@ -663,10 +664,14 @@ internal sealed partial class AnimationDocumentValidation
         }
 
         var errors = sink.ErrorCount;
-        reader.CheckUnknown(timing, path, TimingFields, "timing aceita { durationFrames } ou { wordStart, wordEnd }.");
+        var first = documentVersion == AnimationComposition.FirstVersion;
+        reader.CheckUnknown(timing, path, first ? FirstVersionTimingFields : TimingFields,
+            first ? "timing aceita { durationFrames } ou { wordStart, wordEnd }."
+                : "timing aceita { durationFrames } ou { wordStart, wordEnd }, este com tailFrames opcional.");
         var hasFrames = timing.TryGetProperty("durationFrames", out var framesElement);
         var hasStart = timing.TryGetProperty("wordStart", out var startElement);
         var hasEnd = timing.TryGetProperty("wordEnd", out var endElement);
+        var hasTail = timing.TryGetProperty("tailFrames", out var tailElement) && !first;
 
         if (hasFrames && (hasStart || hasEnd))
         {
@@ -678,6 +683,13 @@ internal sealed partial class AnimationDocumentValidation
         if (!hasFrames && !hasStart && !hasEnd)
         {
             TimingMissing(path);
+            return;
+        }
+
+        if (hasFrames && hasTail)
+        {
+            sink.Error(AnimationIssueCodes.TimingAmbiguous, path, "tailFrames só acompanha wordStart e wordEnd.",
+                hint: "Com durationFrames, some a folga na própria duração.");
             return;
         }
 
@@ -713,6 +725,12 @@ internal sealed partial class AnimationDocumentValidation
         var wordEnd = 0;
         var startOk = hasStart && reader.TryInteger(startElement, path + "/wordStart", 0, int.MaxValue, out wordStart);
         var endOk = hasEnd && reader.TryInteger(endElement, path + "/wordEnd", 0, int.MaxValue, out wordEnd);
+        var tail = 0;
+        if (hasTail)
+        {
+            reader.TryInteger(tailElement, path + "/tailFrames", 0, format.MaxFrames, out tail,
+                hint: "Quadros que a cena segura depois da última palavra (30 = 1 s).");
+        }
 
         if (narrationState == NarrationState.Absent)
         {
@@ -727,10 +745,10 @@ internal sealed partial class AnimationDocumentValidation
             return;
         }
 
-        ResolveWords(state, path, wordStart, wordEnd);
+        ResolveWords(state, path, wordStart, wordEnd, hasTail ? tail : null);
     }
 
-    private void ResolveWords(SceneState state, string path, int wordStart, int wordEnd)
+    private void ResolveWords(SceneState state, string path, int wordStart, int wordEnd, int? tailFrames)
     {
         var words = transcript!.Words;
         var last = words.Count - 1;
@@ -772,7 +790,8 @@ internal sealed partial class AnimationDocumentValidation
         }
 
         var firstWordFrame = AnimationTiming.WordStartFrame(words[wordStart]);
-        var end = AnimationTiming.SceneEndFrame(words[wordStart], words[wordEnd]);
+        // The next scene, or the word the cut would split, says when the tail is too long: nothing is shortened here.
+        var end = AnimationTiming.SceneEndFrame(words[wordStart], words[wordEnd]) + (tailFrames ?? 0);
         if (cursor is not { } start)
         {
             // An earlier scene has no duration: this scene's start is unknown, so it has none either.
@@ -788,7 +807,7 @@ internal sealed partial class AnimationDocumentValidation
             return;
         }
 
-        state.Timing = new(null, wordStart, wordEnd);
+        state.Timing = new(null, wordStart, wordEnd, tailFrames);
         state.StartFrame = start;
         state.EndFrame = end;
         state.DurationFrames = end - start;

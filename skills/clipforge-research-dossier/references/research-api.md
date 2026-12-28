@@ -18,13 +18,13 @@ O pacote de exportação carrega `briefRevisionId`, `brief`, `expectedResearchRe
 O corpo é `{"package":{…},"actor":{…}}`. O pacote é `clipforge.research-import` v1. Use o ID da produção da rota, `briefRevisionId` do pacote exportado e `expectedResearchRevisionId` corrente. Na primeira importação use `null` explícito para essa última propriedade. O documento guarda a ordem dos arrays `sources`, `claims` e `gaps`. Use IDs UUID estáveis ao revisar itens existentes.
 
 - Até 100 fontes, 200 afirmações e 100 lacunas. Informe ao menos uma entrada. O corpo aceita até 4 MiB.
-- Registre fonte com `id`, `title`, `url` HTTP(S) sem credenciais, `accessedAt` em `YYYY-MM-DD` sem data futura, `author` e `note` opcionais.
+- Registre fonte com `id`, `title`, `url` HTTP(S) sem credenciais, `accessedAt` em `YYYY-MM-DD` sem data futura, `author` e `note` opcionais. Fonte que não é página da internet leva `origin` no lugar de `url`: `document` (arquivo, livro ou papel) ou `calculation` (conta própria). Nela, `note` é obrigatória e diz qual é o documento e onde está, ou mostra a conta.
 - Registre afirmação com `id`, `text`, `classification`, `evidence` e `note` opcional. Use `verified` com pelo menos uma evidência e `conflicting` com duas ou mais. `hypothesis` e `creative` aceitam evidências quando houver. Cada evidência tem `sourceId` e `excerpt`. Limite de dez evidências por afirmação.
 - Registre lacuna com `id` e `description`. A decisão de aprovação exige uma revisão sem lacunas abertas e afirmações conflitantes. Depois de resolvê-las, envie um novo documento.
 
 O parser recusa campos desconhecidos, chaves duplicadas, tipo incorreto, versão incompatível e referências a fontes ausentes. O POST em modo de escrita aceita `Idempotency-Key`. Envie a mesma chave e o mesmo conteúdo para retomar uma tentativa sem criar outra revisão. O `audit` conserva o `requestId` do primeiro comando gravado.
 
-Use [pacote válido](../fixtures/research-import.valid.json) e [versão incompatível](../fixtures/research-import.incompatible.json) em um sandbox. Nos dois, substitua os IDs de produção e de briefing pelos IDs do sandbox. A [referência ausente](../fixtures/research-import.invalid-evidence.json) mantém versão compatível para testar a validação de evidências.
+Use [pacote válido](../fixtures/research-import.valid.json), [pacote com fonte sem página](../fixtures/research-import.source-without-page.json) e [versão incompatível](../fixtures/research-import.incompatible.json) em um sandbox. Nos três, substitua os IDs de produção e de briefing pelos IDs do sandbox. A [referência ausente](../fixtures/research-import.invalid-evidence.json) mantém versão compatível para testar a validação de evidências.
 
 ## Retomada e revisão
 

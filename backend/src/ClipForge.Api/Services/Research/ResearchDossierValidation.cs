@@ -1,4 +1,5 @@
 using ClipForge.Api.Services.Production;
+using ClipForge.Core.Animation;
 
 namespace ClipForge.Api.Services.Research;
 
@@ -37,10 +38,19 @@ internal static class ResearchDossierValidation
             OptionalText(source.Note, 2000, "source.note");
             if (source.AccessedAt == default || source.AccessedAt > today)
                 throw BadRequest("invalid_research_source", "Informe uma data de acesso válida sem data futura.");
+            if (source.Origin is not null)
+            {
+                if (!AnimationDataSource.Origins.Contains(source.Origin))
+                    throw BadRequest("invalid_research_source", $"A origem de uma fonte sem página é {string.Join(" ou ", AnimationDataSource.Origins)}.");
+                if (source.Url is not null)
+                    throw BadRequest("invalid_research_source", "Fonte com origin não leva url: página da internet é só a url.");
+                Text(source.Note, 2000, "source.note");
+                continue;
+            }
             if (source.Url is not { Length: > 0 and <= 2048 } || source.Url != source.Url.Trim()
                 || source.Url.Any(char.IsControl) || !Uri.TryCreate(source.Url, UriKind.Absolute, out var uri)
                 || uri.Scheme is not ("http" or "https") || uri.Host.Length == 0 || uri.UserInfo.Length > 0)
-                throw BadRequest("invalid_research_source", "Cada fonte precisa de uma URL HTTP(S) sem credenciais.");
+                throw BadRequest("invalid_research_source", "Cada fonte precisa de uma URL HTTP(S) sem credenciais ou, sem página na internet, de origin e note.");
         }
 
         HashSet<Guid> claimIds = [];

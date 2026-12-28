@@ -32,6 +32,7 @@ import {
   SONIFY_MODES,
   SONIFY_SCALES,
   SONIFY_WAVEFORMS,
+  SOURCE_ORIGINS,
   TRANSITION_CURVES,
   TRANSITION_DEFAULTS,
   TRANSITION_DIRECTIONS,
@@ -86,6 +87,9 @@ export const REELS_WARNING_FRAMES = 2700; // 90 s, Facebook Reels limit; Reels i
 export const MAX_LAYERS = 32;
 export const MAX_SERIES = 32;
 export const MIN_POINTS = 2;
+/** Of a source with `origin`: the result of a calculation, or a fact of a document, is one number. */
+export const MIN_POINTS_WITH_ORIGIN = 1;
+const MAX_SOURCE_NOTE = 500;
 export const MAX_POINTS = 2000;
 export const MAX_WORDS_PER_SECOND = 10;
 /**
@@ -189,7 +193,7 @@ const CUT: Transition = { kind: 'cut' };
 const ROOT_KEYS = ['contract', 'version', 'width', 'height', 'fps', 'brand', 'destination', 'audio', 'data', 'scenes'] as const;
 const SCENE_KEYS = ['id', 'name', 'kind', 'template', 'timing', 'props', 'layers', 'transition'] as const;
 const LAYER_KEYS = ['id', 'element', 'startFrame', 'endFrame', 'z', 'props'] as const;
-const TIMING_KEYS = ['durationFrames', 'wordStart', 'wordEnd'] as const;
+const TIMING_KEYS = ['durationFrames', 'wordStart', 'wordEnd', 'tailFrames'] as const;
 const NARRATION_KEYS = ['narrationRevisionId', 'transcriptRevisionId', 'transcriptContentHash'] as const;
 const AUDIO_KEYS = ['narration', 'music', 'sonify'] as const;
 const MUSIC_KEYS = ['trackId', 'volume', 'duckUnderSpeech', 'startSeconds'] as const;
@@ -600,16 +604,26 @@ class DocumentValidator {
       const source = this.read.object(this.read.required(node, 'source', path), `${path}/source`);
       if (source) {
         const sourcePath = `${path}/source`;
-        this.read.closed(source, sourcePath, ['publisher', 'title', 'url', 'accessedAt']);
+        const hasOrigin = this.hasOrigin(node);
+        // An unreadable origin leaves nobody knowing which fields it wants: only the origin is an error then.
+        const wrongOrigin = !hasOrigin && this.version >= 2 && source.map.has('origin');
+        const fields = hasOrigin ? ['origin', 'note'] : wrongOrigin ? ['url', 'origin', 'note'] : ['url'];
+        this.read.closed(source, sourcePath, ['publisher', 'title', ...fields, 'accessedAt']);
         this.read.string(source, 'publisher', sourcePath, { required: true, minLength: 1, maxLength: 120 });
         this.read.string(source, 'title', sourcePath, { maxLength: 200 });
-        this.read.string(source, 'url', sourcePath, {
-          required: true,
-          minLength: 1,
-          maxLength: 2048,
-          format: (v) => HTTP_URL_PATTERN.test(v),
-          formatName: 'URL http ou https absoluta',
-        });
+        if (hasOrigin) {
+          this.read.string(source, 'note', sourcePath, { required: true, minLength: 1, maxLength: MAX_SOURCE_NOTE });
+        } else if (wrongOrigin) {
+          this.read.enumeration(source, 'origin', sourcePath, SOURCE_ORIGINS);
+        } else {
+          this.read.string(source, 'url', sourcePath, {
+            required: true,
+            minLength: 1,
+            maxLength: 2048,
+            format: (v) => HTTP_URL_PATTERN.test(v),
+            formatName: 'URL http ou https absoluta',
+          });
+        }
         this.read.string(source, 'accessedAt', sourcePath, { required: true, format: isCalendarDate, formatName: 'AAAA-MM-DD' });
       }
       // Only used when the whole document is valid.
@@ -626,11 +640,18 @@ class DocumentValidator {
     return { nodes, series };
   }
 
+  /** Whether the series says, with a word this version knows, that its source is not a web page. */
+  private hasOrigin(series: JsonObjectNode): boolean {
+    const source = series.map.get('source');
+    const origin = this.version >= 2 && source?.kind === 'object' ? source.map.get('origin') : undefined;
+    return origin?.kind === 'string' && (SOURCE_ORIGINS as readonly string[]).includes(origin.value);
+  }
+
   private checkPoints(series: JsonObjectNode, path: string): void {
     const pointsPath = `${path}/points`;
     const points = this.read.array(this.read.required(series, 'points', path), pointsPath);
     if (!points) return;
-    this.read.arrayLength(points, pointsPath, MIN_POINTS, MAX_POINTS);
+    this.read.arrayLength(points, pointsPath, this.hasOrigin(series) ? MIN_POINTS_WITH_ORIGIN : MIN_POINTS, MAX_POINTS);
     // A malformed point stays out of the x comparison, which uses the previous
     // well-formed point. One issue per violation.
     let previousX: number | null = null;
@@ -796,7 +817,7 @@ class DocumentValidator {
     // Any error inside timing (an unknown property included) leaves the scene
     // without a duration and out of the word-order comparison.
     const errors = this.issues.errorCount;
-    this.read.closed(timing, timingPath, TIMING_KEYS);
+    this.read.closed(timing, timingPath, this.version === 1 ? TIMING_KEYS.filter((key) => key !== 'tailFrames') : TIMING_KEYS);
     const hasDuration = timing.map.has('durationFrames');
     const hasStart = timing.map.has('wordStart');
     const hasEnd = timing.map.has('wordEnd');
@@ -807,6 +828,11 @@ class DocumentValidator {
     }
     if (!hasDuration && !hasStart && !hasEnd) {
       this.issues.error('scene.timing.missing', timingPath, 'timing não tem durationFrames nem wordStart/wordEnd.');
+      return { duration: null };
+    }
+    const hasTail = this.version >= 2 && timing.map.has('tailFrames');
+    if (hasDuration && hasTail) {
+      this.issues.error('scene.timing.ambiguous', timingPath, 'tailFrames só acompanha wordStart e wordEnd.');
       return { duration: null };
     }
     if (hasDuration) {
@@ -821,6 +847,7 @@ class DocumentValidator {
     }
     const wordStart = hasStart ? this.read.integer(timing, 'wordStart', timingPath, { min: 0, max: INT32_MAX }) : undefined;
     const wordEnd = hasEnd ? this.read.integer(timing, 'wordEnd', timingPath, { min: 0, max: INT32_MAX }) : undefined;
+    const tailFrames = hasTail ? this.read.integer(timing, 'tailFrames', timingPath, { min: 0, max: this.format.maxFrames }) : undefined;
     // requires_narration does not depend on the indexes: it is reported next to
     // an incomplete or malformed pair.
     if (this.narration.status === 'absent') {
@@ -858,10 +885,10 @@ class DocumentValidator {
       });
       return { duration: null, wordEnd };
     }
-    const written: SceneTiming = { wordStart, wordEnd };
-    // Scene end = max(ceil(end of wordEnd), floor(start of wordStart) + 1).
+    const written: SceneTiming = { wordStart, wordEnd, ...(tailFrames === undefined ? {} : { tailFrames }) };
+    // Scene end = max(ceil(end of wordEnd), floor(start of wordStart) + 1) + tailFrames.
     const firstWordFrame = microsecondsToFrameFloor(this.narration.wordMicros[wordStart].start);
-    const end = Math.max(microsecondsToFrameCeil(this.narration.wordMicros[wordEnd].end), firstWordFrame + 1);
+    const end = Math.max(microsecondsToFrameCeil(this.narration.wordMicros[wordEnd].end), firstWordFrame + 1) + (tailFrames ?? 0);
     if (start === null) return { duration: null, wordEnd };
     if (start > firstWordFrame) {
       this.issues.error(

@@ -62,7 +62,7 @@ avisar texto e legenda fora da área livre dos anúncios. Não muda o desenho.
 - Uma cena por cena da narrativa, **com o mesmo `name`** (UUID novo e único em
   `id`).
 - `timing`: `wordStart`/`wordEnd` do `composer.py align` conferidos contra
-  `words`; a última cena, `durationFrames` (veja
+  `words`, com `tailFrames` se a imagem deve ficar durante a pausa; a última cena, `durationFrames` (veja
   [`narration.md`](narration.md#escolher-wordstart-e-wordend-por-cena)). Cena
   por `durationFrames` entre cenas narradas precisa terminar fora de uma
   palavra (`scene.narration.does_not_fit`).
@@ -76,7 +76,8 @@ avisar texto e legenda fora da área livre dos anúncios. Não muda o desenho.
   Para saber em que quadro cai cada frase e gesto e que área está livre para a
   legenda: `npm run moments -- <doc>.json --areas`, em `animation/`.
 - **Números** na tela vêm de uma série em `data[]` (templates de dados e de
-  mapas) com `source` (publicador, URL, `accessedAt`), ou, em templates de
+  mapas) com `source` (publicador, URL, `accessedAt`; ou, sem página na internet,
+  [`origin` e `note`](narrative-method.md#fonte-que-não-é-página-da-internet)), ou, em templates de
   texto, de um fato da narrativa com fonte citada na própria cena. A série nunca
   é “ajustada”: fora de ordem ou repetida é rejeitada.
 - Texto: UTF-8, sem `null` (omita a prop para usar o default), sem propriedade
@@ -109,7 +110,7 @@ que já existe e escreve `document.json`. Foi o que a peça Lotus Squad 01 fez
 (5 revisões, nenhuma edição manual do JSON).
 
 - **Entradas**: `transcript.json` (`composer.load_transcript`), `align.json`
-  (`composer.py align`, `wordStart`/`wordEnd` por cena), `audio-narration.json`
+  (`composer.py align`: `wordStart`/`wordEnd` por cena, `tailFrames`, ou `durationFrames` na cena sem fala), `audio-narration.json`
   e o `composer-state.json` (os `assetId` de `composer.py asset`).
 - **Índices por texto**: uma função `w(cena, "palavra", n=0)` devolve o índice
   absoluto da palavra dentro da faixa da cena (comparação sem acento nem

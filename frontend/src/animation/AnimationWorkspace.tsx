@@ -551,7 +551,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
             ? <SceneEditor key={selected} doc={doc} index={selected} manifest={manifest} format={format} context={fieldContext} onEdit={edit}
               preview={{ composition, frame, onSeek: showFrame, sheet: { size: stage, over, below, editing, onEditing: setEditing, onView: setView } }} />
             : <p className="animation-muted">Sem cenas. Adicione uma na lista de cenas.</p>)}
-          {loaded && tab === 'data' && doc && <DataEditor data={doc.data} context={fieldContext} referenced={referenced}
+          {loaded && tab === 'data' && doc && <DataEditor data={doc.data} pagesOnly={doc.version === 1} context={fieldContext} referenced={referenced}
             onChange={next => edit(target => { if (next === undefined) delete target.data; else target.data = next })} />}
           {loaded && tab === 'document' && doc && catalog && <div className="animation-props">
             <label className="animation-field">

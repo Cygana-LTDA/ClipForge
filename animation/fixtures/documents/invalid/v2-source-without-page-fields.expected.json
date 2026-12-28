@@ -1,0 +1,38 @@
+{
+  "document": "v2-source-without-page-fields.json",
+  "context": "../../context/default.context.json",
+  "note": "Com origin, note é obrigatória e url não existe; origem desconhecida é o único erro da fonte; note sem origin não existe; página da internet segue com dois pontos.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/data/0/source/url"
+    },
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/data/0/source/note"
+    },
+    {
+      "severity": "error",
+      "code": "schema.enum",
+      "path": "/data/1/source/origin"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/data/2/source/note"
+    },
+    {
+      "severity": "error",
+      "code": "schema.array_length",
+      "path": "/data/3/points"
+    },
+    {
+      "severity": "error",
+      "code": "schema.array_length",
+      "path": "/data/4/points"
+    }
+  ]
+}

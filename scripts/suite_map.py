@@ -154,7 +154,7 @@ AD_USED_ONLY_IN = {("ad_sound", "music"): {"cmd_apply", "update_stems"}, ("ad_so
 AD_BUILD_TESTS = ("ad_color", "build_incremental", "build_music_endings", "build_plan", "build_range", "build_turns", "code_in_keys",
                   "overlay_browser", "overlay_color", "overlay_folder", "scene3d_mattes", "scene3d_source", "site_source", "voice_sync")
 # The api tests that read the fixtures of a production Skill.
-SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests",
+SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests", "research-dossier": "ResearchDossierServiceTests",
                       "publication-packager": "PublicationArchiveTests"}
 # The Cenário 3D tests that go through the ad's own code (scene3d/person/adlink.py), and the subjects it uses.
 AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_edit.py", "test_feet.py", "test_fit.py",
@@ -222,6 +222,10 @@ RUNNER_TESTS = sorted({name for tests in RUNNER_PARTS.values() for name in tests
 CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Core/", {"core": None, "api": None}),
     (r"backend/src/ClipForge\.Api/", {"api": None}),
+    # the composer keeps the same origins of a source, list of asset types and pause limit as the API
+    (r"backend/src/ClipForge\.Core/Animation/AnimationComposition\.cs$", {"animation-composer": ["test_narrative_file.py"]}),
+    (r"backend/src/ClipForge\.Api/Services/Animation/AnimationAssetStore\.cs$", {"animation-composer": ["test_composer.py"]}),
+    (r"backend/src/ClipForge\.Api/Services/Scriptwriting/EnglishScriptValidation\.cs$", {"animation-composer": ["test_narrative_file.py"]}),
     (r"backend/tests/ClipForge\.Core\.Tests/", {"core": None}),
     (r"backend/tests/Shared/", {"core": None, "api": None}),
     (r"backend/tests/ClipForge\.Api\.Tests/", {"api": None}),

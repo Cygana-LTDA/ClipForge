@@ -1,0 +1,13 @@
+{
+  "document": "v2-tail-frames-cuts-a-word.json",
+  "context": "../../context/default.context.json",
+  "note": "A cena seguinte tem duração própria e a folga termina no meio da palavra 10.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.narration.does_not_fit",
+      "path": "/scenes/0/timing"
+    }
+  ]
+}

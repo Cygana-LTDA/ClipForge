@@ -193,7 +193,9 @@ export function clock(frames: number, fps: number, long: boolean): string {
 export function timingLabel(timing: unknown): string {
   const value = asObj(timing)
   if (typeof value.durationFrames === 'number') return value.durationFrames + ' q · ' + (value.durationFrames / 30).toFixed(2).replace('.', ',') + ' s'
-  if (typeof value.wordStart === 'number' || typeof value.wordEnd === 'number') return 'palavras ' + String(value.wordStart ?? '?') + '–' + String(value.wordEnd ?? '?')
+  if (typeof value.wordStart === 'number' || typeof value.wordEnd === 'number') {
+    return 'palavras ' + String(value.wordStart ?? '?') + '–' + String(value.wordEnd ?? '?') + (value.tailFrames ? ' + ' + String(value.tailFrames) + ' q' : '')
+  }
   return 'sem tempo'
 }
 

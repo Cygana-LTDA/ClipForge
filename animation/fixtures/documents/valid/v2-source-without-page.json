@@ -1,0 +1,85 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "data": [
+    {
+      "id": "serie-1",
+      "label": "Calor do oceano (0–2000 m)",
+      "unit": "ZJ",
+      "curve": "linear",
+      "points": [
+        [
+          1,
+          480
+        ]
+      ],
+      "source": {
+        "publisher": "Lotus Pixel",
+        "title": "Economia por mês",
+        "origin": "calculation",
+        "note": "12 vídeos × 40 min = 480 min",
+        "accessedAt": "2026-12-28"
+      }
+    },
+    {
+      "id": "serie-2",
+      "label": "Calor do oceano (0–2000 m)",
+      "unit": "ZJ",
+      "curve": "linear",
+      "points": [
+        [
+          2015,
+          3
+        ]
+      ],
+      "source": {
+        "publisher": "Lotus Pixel",
+        "origin": "document",
+        "note": "Contrato social, página 2",
+        "accessedAt": "2026-12-28"
+      }
+    },
+    {
+      "id": "serie-3",
+      "label": "Calor do oceano (0–2000 m)",
+      "unit": "ZJ",
+      "curve": "linear",
+      "points": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "source": {
+        "publisher": "NOAA",
+        "url": "https://example.org/heat",
+        "accessedAt": "2026-12-10"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Abertura",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      }
+    }
+  ]
+}

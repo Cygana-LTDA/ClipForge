@@ -1,8 +1,7 @@
 """Tests for scripts/composer.py. The HTTP side runs against an in-process fake of the animation API,
 so nothing here needs the real API, a GPU or the network."""
 import json
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import re
 from pathlib import Path
 
 import pytest
@@ -237,60 +236,9 @@ def test_a_document_of_no_known_format_is_said_not_guessed():
         composer.profile_size({"width": 1080, "height": 1080}, "delivery")
 
 
-# ------------------------------------------------------------------- fake API server
+# ------------------------------------------------------- against the fake API (conftest.py)
 
 PNG = b"\x89PNG\r\n\x1a\nfake"
-
-
-class FakeApi:
-    """Records requests and answers from a dict keyed by (method, path-without-query)."""
-
-    def __init__(self):
-        self.routes = {}
-        self.calls = []
-        self.server = None
-
-    def start(self):
-        outer = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def _serve(self):
-                length = int(self.headers.get("Content-Length") or 0)
-                body = self.rfile.read(length) if length else b""
-                outer.calls.append((self.command, self.path, body))
-                key = (self.command, self.path.split("?")[0])
-                handler = outer.routes.get(key)
-                if handler is None:
-                    status, payload = 404, {"code": "animation.not_found", "error": "nada"}
-                else:
-                    status, payload = handler(self.path, body)
-                data = payload if isinstance(payload, bytes) else json.dumps(payload).encode("utf-8")
-                self.send_response(status)
-                self.send_header("Content-Type", "image/png" if isinstance(payload, bytes) else "application/json")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-
-            do_GET = do_POST = _serve
-
-            def log_message(self, *args):
-                pass
-
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        threading.Thread(target=self.server.serve_forever, args=(0.01,), daemon=True).start()
-        return f"http://127.0.0.1:{self.server.server_address[1]}"
-
-    def stop(self):
-        self.server.shutdown()
-        self.server.server_close()
-
-
-@pytest.fixture
-def fake():
-    api = FakeApi()
-    api.base = api.start()
-    yield api
-    api.stop()
 
 
 PROJECT = "11111111-1111-4111-8111-111111111111"
@@ -491,6 +439,67 @@ def test_asset_imports_the_bytes_and_keeps_the_id_in_the_state(tmp_path, fake, c
     assert call[1].endswith("fileName=lotus-symbol.png") and call[2] == PNG
     assert json.loads(Path(state).read_text())["assets"] == {"logo": asset["assetId"]}
     assert "importado" in capsys.readouterr().out
+
+
+def test_asset_takes_every_type_the_api_takes(tmp_path, fake):
+    source = (Path(__file__).resolve().parents[3] / "backend/src/ClipForge.Api/Services/Animation/AnimationAssetStore.cs").read_text(encoding="utf-8")
+    table = source[source.index("Types ="):]
+    accepted = set(re.findall(r'\["(\.\w+)"\]', table[:table.index("};")]))
+    assert ".json" in accepted and composer.ASSET_EXTENSIONS == accepted
+    lottie = tmp_path / "selo.json"
+    lottie.write_bytes(b'{"v":"5.7","layers":[]}')
+    asset = {"assetId": REV, "kind": "lottie", "bytes": 23}
+    fake.routes[("POST", f"{BASE}/assets")] = lambda p, b: (201, {"asset": asset, "created": True})
+    assert composer.main(["asset", str(lottie), "--state", state_file(tmp_path, fake)]) == 0
+    assert fake.calls[-1][2] == lottie.read_bytes()
+
+
+def new_project(fake, valid=True):
+    issues = [] if valid else [{"severity": "error", "code": "document.asset.not_found", "path": "/x", "message": "m"}]
+    fake.routes[("POST", "/api/animation/validate")] = lambda p, b: (200, {"valid": valid, "issues": issues, "summary": SUMMARY})
+    fake.routes[("POST", "/api/animation/projects")] = lambda p, b: (201, {"id": PROJECT})
+    fake.routes[("GET", BASE)] = lambda p, b: (200, {"project": {"currentRevisionId": None}})
+    fake.routes[("POST", f"{BASE}/revisions")] = lambda p, b: (201, {"revision": {"id": REV, "number": 1}, "created": True, "summary": SUMMARY})
+
+
+def test_save_makes_the_project_of_a_piece_without_narration(tmp_path, fake, capsys):
+    new_project(fake)
+    path, state = write(tmp_path, "d.json", doc(("A", 1))), tmp_path / "composer-state.json"
+    save = ["save", str(path), "--state", str(state), "--api", fake.base, "--new-project", "Peça muda"]
+    assert composer.main(save) == 0
+    made = [json.loads(c[2]) for c in fake.calls if c[:2] == ("POST", "/api/animation/projects")]
+    assert made == [{"name": "Peça muda"}]
+    saved = json.loads(state.read_text())
+    assert (saved["projectId"], saved["revisionId"], saved["api"]) == (PROJECT, REV, fake.base)
+    assert composer.main(save) == 2                                  # the state has a project already: never a second one
+    assert "já tem o projeto" in capsys.readouterr().err
+
+
+def test_an_invalid_document_creates_no_project(tmp_path, fake, capsys):
+    new_project(fake, valid=False)
+    path, state = write(tmp_path, "d.json", doc(("A", 1))), tmp_path / "composer-state.json"
+    assert composer.main(["save", str(path), "--state", str(state), "--api", fake.base, "--new-project", "X"]) == 1
+    assert [c[1] for c in fake.calls] == ["/api/animation/validate"] and not state.exists()
+    assert "asset ARQUIVO --new-project" in capsys.readouterr().err
+
+
+def test_a_project_made_before_a_failure_is_kept_in_the_state(tmp_path, fake):
+    new_project(fake)
+    fake.routes[("POST", f"{BASE}/revisions")] = lambda p, b: (500, {"code": "x", "error": "falhou"})
+    path, state = write(tmp_path, "d.json", doc(("A", 1))), tmp_path / "composer-state.json"
+    assert composer.main(["save", str(path), "--state", str(state), "--api", fake.base, "--new-project", "X"]) == 2
+    assert json.loads(state.read_text())["projectId"] == PROJECT
+
+
+def test_asset_can_make_the_project_first(tmp_path, fake):
+    new_project(fake)
+    asset = {"assetId": REV, "kind": "image", "bytes": 4}
+    fake.routes[("POST", f"{BASE}/assets")] = lambda p, b: (201, {"asset": asset, "created": True})
+    logo, state = tmp_path / "logo.png", tmp_path / "composer-state.json"
+    logo.write_bytes(PNG)
+    assert composer.main(["asset", str(logo), "--state", str(state), "--api", fake.base, "--new-project", "X"]) == 0
+    saved = json.loads(state.read_text())
+    assert saved["projectId"] == PROJECT and saved["assets"] == {"logo": REV}
 
 
 def test_asset_refuses_a_file_the_engine_does_not_take(tmp_path, fake, capsys):

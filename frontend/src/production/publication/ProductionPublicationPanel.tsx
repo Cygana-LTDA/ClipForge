@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { isDefinitiveMediaError, productionMediaError } from '../../shared/productionMediaApi'
 import { getApprovedProvenance, getPublication, getPublicationProposals, packageUrl, thumbnailUrl, writePublication } from './productionPublicationApi'
 import type { EditorialChecklist, PublicationDocument, PublicationIntent, PublicationOperation, PublicationProposals, PublicationProvenance, PublicationState, ScriptPlace } from './productionPublicationApi'
+import { SourceTitle } from '../../shared/SourceTitle'
 import PublicationChapters from './ProductionPublicationChapters'
 import '../../shared/ProductionMediaPanels.css'
 
@@ -72,7 +73,7 @@ function PublicationRights({ sources, credits, music }: Pick<PublicationProposal
   return <div className="production-media-group">
     <h3>Fontes, créditos e licenças</h3>
     {sources.length > 0 && <ul className="production-media-list">{sources.map(source => <li key={source.id} className="production-media-item">
-      <a href={source.url} target="_blank" rel="noreferrer">{source.title}</a> · {source.author || 'Autor não registrado'} · {source.accessedAt}
+      <SourceTitle source={source} />{source.origin && source.note && ` · ${source.note}`} · {source.author || 'Autor não registrado'} · {source.accessedAt}
     </li>)}</ul>}
     {credits.length > 0 && <ul className="production-media-list">{credits.map(credit => <li key={credit.selectionId} className="production-media-item">
       <strong>{credit.title}</strong><p>{credit.creator} · {credit.license} · {credit.authorization}</p>

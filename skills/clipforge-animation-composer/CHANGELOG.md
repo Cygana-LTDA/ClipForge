@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **A narrativa manda na fala, e a peça pode não ter fala (2026-12-28).** Tudo opcional: `narrative.json` antigo gera o mesmo pedido.
+  - `paragraphs` diz onde a voz quebra e quanto espera. Correção: o texto prometia pausa de 150 a 300 ms entre frases, que não existe entre parágrafos.
+  - `durationSeconds` faz cena, ou peça inteira, sem fala; `save` e `asset` ganham `--new-project "Nome"`.
+  - Fonte com `origin` e `note`, para documento fora da internet e conta própria.
+  - `align` casa número por extenso com algarismos, põe a palavra não reconhecida na cena certa e mede a pausa no áudio (`tailFrames`).
+  - `narrate` mostra o andamento da conferência das vozes, da fila e da transcrição, e grava `speech-check.json`.
+  - `render` diz por que espera e o que foi feito no áudio; `asset` aceita Lottie `.json`.
+
 - **0.6.0 (2026-12-25).** Reúne as entradas sem versão logo abaixo, até a versão anterior.
 
 - **Lint mais rápido (2026-12-25).** Um vídeo de 10 min 24 s é conferido em 5 min 14 s. As regras não mudam.

@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { asArr, asObj } from './documentModel'
 import type { Obj } from './documentModel'
 import type { FieldContext } from './PropsForm'
+import { sourceOrigins } from '../shared/SourceTitle'
 
 /**
  * Minimal editor of the document's `data[]` series (DataSound needs them).
  * Points are typed as "x, y" lines; the text only reaches the document when
  * every line is a pair of finite numbers. Anything else stays in the textarea
  * with an error: the Studio never guesses a value. The validator still checks
- * the rest (x strictly increasing, 2–2000 points, mandatory source).
+ * the rest (x strictly increasing, 2–2000 points, mandatory source: a web page,
+ * or a document or calculation of one's own, where one point is enough).
  */
 
 type Props = {
@@ -16,6 +18,8 @@ type Props = {
   onChange: (next: unknown[] | undefined) => void
   context: FieldContext
   referenced: Set<string>
+  /** A document of version 1 only takes a web page as a source. */
+  pagesOnly: boolean
 }
 
 // accessedAt is a date the person confirms; today's date is only a starting value.
@@ -65,7 +69,7 @@ function PointsField({ series, pointer, onChange, context }: { series: Obj; poin
   </label>
 }
 
-export default function DataEditor({ data, onChange, context, referenced }: Props) {
+export default function DataEditor({ data, onChange, context, referenced, pagesOnly }: Props) {
   const series = asArr(data)
   const update = (index: number, patch: (item: Obj) => Obj) => onChange(series.map((item, i) => (i === index ? patch({ ...asObj(item) }) : item)))
   const setField = (index: number, field: string, value: unknown) => update(index, item => {
@@ -78,6 +82,12 @@ export default function DataEditor({ data, onChange, context, referenced }: Prop
     if (value === '' && field === 'title') delete source.title
     else source[field] = value
     item.source = source
+    return item
+  })
+  /** A web page has a URL; a document or a calculation has a note in its place. */
+  const setOrigin = (index: number, origin: string) => update(index, item => {
+    const { url, origin: _, note, ...source } = asObj(item.source)
+    item.source = origin === '' ? { ...source, url: url ?? '' } : { ...source, origin, note: note ?? '' }
     return item
   })
   const add = () => {
@@ -106,7 +116,7 @@ export default function DataEditor({ data, onChange, context, referenced }: Prop
   }
 
   return <div className="animation-data" data-pointer="/data" tabIndex={-1}>
-    <p className="animation-muted">Séries usadas pelos templates de dados (dataRef). Cada série precisa de fonte com publicador, URL e data de acesso; dado sem fonte é rejeitado.</p>
+    <p className="animation-muted">Séries usadas pelos templates de dados (dataRef). Cada série precisa de fonte com publicador, data de acesso e o endereço da página; se a fonte é um documento ou uma conta própria, uma nota no lugar do endereço. Dado sem fonte é rejeitado.</p>
     {series.map((raw, index) => {
       const item = asObj(raw)
       const source = asObj(item.source)
@@ -131,7 +141,17 @@ export default function DataEditor({ data, onChange, context, referenced }: Prop
         <div className="animation-grid-2" data-pointer={'/data/' + index + '/source'} tabIndex={-1}>
           {text(index, 'publisher', 'Fonte: publicador', source.publisher, { source: true })}
           {text(index, 'title', 'Fonte: título', source.title, { source: true, optional: true })}
-          {text(index, 'url', 'Fonte: URL', source.url, { source: true })}
+          {(!pagesOnly || 'origin' in source) && <label className="animation-field">
+            <span className="animation-field-label">Fonte: tipo</span>
+            <select value={typeof source.origin === 'string' ? source.origin : ''} data-pointer={'/data/' + index + '/source/origin'}
+              onChange={event => setOrigin(index, event.target.value)}>
+              <option value="">Página da internet</option>
+              {Object.entries(sourceOrigins).map(([origin, name]) => <option key={origin} value={origin}>{name[0].toUpperCase() + name.slice(1)}</option>)}
+            </select>
+          </label>}
+          {'origin' in source
+            ? text(index, 'note', source.origin === 'calculation' ? 'Fonte: a conta feita' : 'Fonte: qual documento e onde está', source.note, { source: true })
+            : text(index, 'url', 'Fonte: URL', source.url, { source: true })}
           {text(index, 'accessedAt', 'Fonte: acessado em (AAAA-MM-DD)', source.accessedAt, { source: true })}
         </div>
         <button type="button" onClick={() => {

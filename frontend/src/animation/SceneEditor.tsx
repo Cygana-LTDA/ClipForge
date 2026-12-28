@@ -78,6 +78,8 @@ export default function SceneEditor({ doc, index, manifest, format, context, onE
         ? <div className="animation-grid-2">
           <IntegerInput label="Primeira palavra (índice)" value={timing.wordStart} pointer={base + '/timing/wordStart'} min={0} onChange={value => setTiming('wordStart', value)} />
           <IntegerInput label="Última palavra (inclusiva)" value={timing.wordEnd} pointer={base + '/timing/wordEnd'} min={0} onChange={value => setTiming('wordEnd', value)} />
+          {doc.version !== 1 && <IntegerInput label="Folga depois da última palavra (quadros, opcional)" value={timing.tailFrames}
+            pointer={base + '/timing/tailFrames'} min={0} onChange={value => setTiming('tailFrames', value)} />}
         </div>
         : <IntegerInput label="Duração em quadros (30 por segundo)" value={timing.durationFrames} pointer={base + '/timing/durationFrames'} min={1}
           onChange={value => setTiming('durationFrames', value)} />}

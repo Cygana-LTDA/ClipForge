@@ -532,8 +532,9 @@ public sealed class MachineSchedulerJobQueueTests
             new NarrationTest { Id = Guid.NewGuid(), Number = 1, Kind = "test", Job = listen, JobId = listen.Id, IdempotencyKey = "a", Fingerprint = "b",
                 RequestId = "c", DocumentJson = JsonSerializer.Serialize(test, ProductionJson.Options), CreatedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync();
-        foreach (var job in new[] { narrate, listen })
-            Assert.Equal(new JobTurn(MachineRow: cpu ? "narration-kokoro" : null, MemoryLabel: cpu ? null : model), await JobTestSupport.TurnAsync(db, job));
+        var turn = new JobTurn(MachineRow: cpu ? "narration-kokoro" : null, MemoryLabel: cpu ? null : model);
+        Assert.Equal(turn, await JobTestSupport.TurnAsync(db, narrate));
+        Assert.Equal(turn with { EstimateS = cpu ? 2 : 71 }, await JobTestSupport.TurnAsync(db, listen));
         Assert.Equal(new JobTurn(), await JobTestSupport.TurnAsync(db, Job.Create(JobKinds.Narrate)));      // nothing saved: the careful row
     }
 

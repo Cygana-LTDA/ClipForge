@@ -83,7 +83,7 @@ string contam **code points** Unicode (um emoji vale 1).
 | `kind` | `template` ou `layers`. |
 | `template` + `props` | Só em `kind: "template"`, ambos obrigatórios. `template` é `{ "id", "version" }` e precisa existir no manifesto com o tamanho do documento em `constraints.sizes`. `props` é objeto (pode ser `{}`). |
 | `layers` | Só em `kind: "layers"`: 1 a 32 camadas. |
-| `timing` | Obrigatório: `{ "durationFrames": n }` **ou** `{ "wordStart": i, "wordEnd": j }`. |
+| `timing` | Obrigatório: `{ "durationFrames": n }` **ou** `{ "wordStart": i, "wordEnd": j }`, este com `tailFrames` opcional na v2. |
 | `transition` | Opcional; sem ela, corte seco. Na v1 só `{ "kind": "cut" }`; na v2, veja [Transição de entrada](#transição-de-entrada). |
 
 ### Camada
@@ -124,6 +124,9 @@ palavras da revisão de transcrição de `audio.narration`; `wordEnd` é inclusi
 Exige `audio.narration`.
 
 - Fim da cena: `max(teto(fim da palavra wordEnd), piso(início da palavra wordStart) + 1)`.
+- `tailFrames` (v2, opcional, inteiro ≥ 0) soma quadros a esse fim: a imagem fica
+  na tela durante a pausa da voz. A folga nunca é encurtada: se passar da primeira
+  palavra da cena seguinte, o erro é o do item abaixo.
 - O início da cena é o fim da anterior e **não pode passar** de
   `piso(início da palavra wordStart)`. Se passar, as cenas anteriores invadem a
   fala desta (`scene.timing.starts_after_first_word`, com o quadro máximo em
@@ -234,10 +237,14 @@ em qualquer marca. Default de `track` é sempre fixo.
 - `label`: 1 a 80. `unit`: opcional, até 24. `curve`: `linear` (padrão) ou `step`.
 - `points`: 2 a 2000 pares `[x, y]` de números finitos, com `x` estritamente
   crescente. Cada violação de `x` é um erro em `/data/i/points/k/0`, comparado ao
-  ponto bem formado anterior; ponto malformado fica fora da comparação.
+  ponto bem formado anterior; ponto malformado fica fora da comparação. Com fonte
+  sem página (abaixo), um ponto basta.
 - `source`: obrigatório. `publisher` (1 a 120), `url` (`http` ou `https`
   absoluta, até 2048, sem espaços), `accessedAt` (`AAAA-MM-DD`, data que existe
   no calendário) e `title` opcional (até 200).
+- Fonte que não é página da internet (v2): no lugar de `url`, `origin` e `note` (1 a
+  500). `origin: "document"` é um arquivo ou papel, e a nota diz qual e onde está;
+  `origin: "calculation"` é uma conta própria, e a nota mostra a conta.
 - Série sem nenhum `dataRef` gera o aviso `data.unused`.
 
 O dado nunca é ajustado: ponto fora de ordem, repetido ou infinito é rejeitado.
