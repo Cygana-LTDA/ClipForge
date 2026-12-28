@@ -189,9 +189,10 @@ def test_a_job_that_failed_or_ended_at_once_teaches_only_that_more_is_needed(mac
     assert _learnt() == {"whisper-script": [50, 700]}
 
 
-@pytest.mark.parametrize("code, learnt", [(0, {"whisper-script//medium": [60]}), (3, {})])
-def test_the_exit_code_of_a_wrapped_command_tells_whether_it_failed(machine, monkeypatch, tmp_path, code, learnt):
-    machine[0] = 60.0
+# 60 MiB is less than the weights of the model: a command that only waited for a transcription that began outside the queue
+@pytest.mark.parametrize("code, took, learnt", [(0, 900.0, {"whisper-script//medium": [900]}), (3, 900.0, {}), (0, 60.0, {})])
+def test_a_wrapped_command_teaches_only_when_it_ended_well_and_opened_the_model(machine, monkeypatch, tmp_path, code, took, learnt):
+    machine[0] = took
     monkeypatch.setattr(whisper_lock.subprocess, "call", lambda cmd, env: code)
     assert whisper_lock.main(["--lock-dir", str(tmp_path), "--poll", "0.01", "--", sys.executable, "-V"]) == code
     assert _learnt() == learnt
@@ -234,6 +235,7 @@ def test_each_whisper_model_learns_by_itself(machine, monkeypatch, tmp_path):
         whisper_lock.main(["--lock-dir", str(tmp_path), "--poll", "0.01", "--model", "small", "--", sys.executable, "-V"])
     with whisper_lock.fifo_turn(tmp_path / "whisper.lock", "x", poll=0.01, model="small"):
         assert scheduler._held_stack()[-1].need.ram_mib == 330
+    machine[0] = 900.0
     with whisper_lock.fifo_turn(tmp_path / "whisper.lock", "x", poll=0.01):
         assert scheduler._held_stack()[-1].need.ram_mib == ROW
     assert set(_learnt()) == {"whisper-script//small", "whisper-script//medium"}

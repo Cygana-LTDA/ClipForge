@@ -257,6 +257,7 @@ class Account:
     base_mib: float                     # the row, or what the job calculated; 0: nobody knows (the whole machine)
     calculated: bool
     meter: Meter
+    least_mib: float = 0.0              # a piece that took less than this did not do the work of the key (it waited for somebody)
     peak_mib: float | None = None       # of the whole turn
     warned: bool = field(default=False, repr=False)
 
@@ -269,7 +270,7 @@ class Account:
         self.peak_mib = max(self.peak_mib or 0.0, peak)
         if self.base_mib <= 0:
             return None
-        self.store.note(self.key, peak, self.base_mib, self.calculated, whole=whole and seconds >= MIN_S)
+        self.store.note(self.key, peak, self.base_mib, self.calculated, whole=whole and seconds >= MIN_S and peak >= self.least_mib)
         text = None if self.warned else warning(peak, reserved_mib, self.base_mib, what)
         self.warned = self.warned or text is not None
         return text
