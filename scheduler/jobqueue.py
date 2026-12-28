@@ -60,13 +60,13 @@ import itertools
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from collections.abc import Callable
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -159,11 +159,11 @@ else:
 
 def write_json_atomic(path: Path, data: dict) -> bool:
     """Atomic replace; Windows refuses to replace a file a reader holds open for a moment. False when it never could."""
-    tmp = None
+    # Not tempfile: on Windows it takes a folder without permission for a name in use and tries two billion others, holding
+    # the queue. Here the refusal is the error, at once.
+    tmp = path.with_name(f".{path.name}.{os.getpid()}-{secrets.token_hex(4)}.tmp")
     try:
-        fd, name = tempfile.mkstemp(dir=path.parent, prefix="." + path.name + ".", suffix=".tmp")
-        tmp = Path(name)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        with open(tmp, "x", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False)
         for _ in range(50):
             try:
@@ -173,8 +173,7 @@ def write_json_atomic(path: Path, data: dict) -> bool:
                 time.sleep(0.01)
         return False
     finally:
-        if tmp is not None:
-            tmp.unlink(missing_ok=True)
+        tmp.unlink(missing_ok=True)
 
 
 def max_short_bypass() -> int:
@@ -337,26 +336,9 @@ def _running_path(queue: Path) -> Path:
 
 def _write_running(queue: Path, me: Ticket, command: str) -> None:
     """Display data only; failing to write it never costs the turn."""
-    tmp = None
-    try:
-        fd, name = tempfile.mkstemp(dir=queue.parent, prefix=".running.", suffix=".tmp")
-        tmp = Path(name)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"ticket": me.name, "description": command[:200], "priority": me.priority,
-                       "startedNs": time.time_ns()}, f, ensure_ascii=False)
-        # Windows refuses to replace a file that a reader has open; readers hold it for
-        # microseconds, so a few retries are enough.
-        for _ in range(20):
-            try:
-                os.replace(tmp, _running_path(queue))
-                return
-            except PermissionError:
-                time.sleep(0.01)
-    except OSError:
-        pass
-    finally:
-        if tmp is not None:
-            tmp.unlink(missing_ok=True)
+    with suppress(OSError):
+        write_json_atomic(_running_path(queue), {"ticket": me.name, "description": command[:200], "priority": me.priority,
+                                                 "startedNs": time.time_ns()})
 
 
 def _clear_running(queue: Path, name: str) -> None:
