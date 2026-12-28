@@ -202,6 +202,7 @@ public static class AutoColor
                 Add("exposure", Math.Min(0, Stops(middle, WantedMiddle)), $"Metade da imagem está acima de {Percent(half)} do branco: a gravação está clara demais.", .5);
         }
         if (cut > .02) notes.Add($"{Percent(cut)} da imagem está estourada. O detalhe que se perdeu ali não volta com ajuste.");
+        if (ProposalWarnings.Harsh(shot) is { } harsh) notes.Add(harsh);
         if (black > VeilBlack && After(black) is > VeilBlack and var left)
             Add("lift", Math.Round(Math.Max(LeastLift, (WantedBlack - left) / (1 - WantedBlack)), 3), $"O ponto mais escuro está em {Percent(left)}: há um véu cinza sobre os pretos.", .5);
 

@@ -39,6 +39,8 @@ public sealed record ShotLight(IReadOnlyList<double> Levels, double Mean)
 public sealed record ShotClipping(double RedLow, double GreenLow, double BlueLow, double RedHigh, double GreenHigh, double BlueHigh)
 {
     internal double MostHigh => Math.Max(RedHigh, Math.Max(GreenHigh, BlueHigh));
+    /// <summary>The most that can be black in all three: a strong colour has one channel at zero and is no closed shadow.</summary>
+    internal double AllLow => Math.Min(RedLow, Math.Min(GreenLow, BlueLow));
 }
 
 /// <summary>What a shot looks like in a few numbers (docs/index.html#cor-automatico): made once, kept as JSON and compared with others without the
@@ -72,7 +74,11 @@ public sealed record ShotMeasure(int Version, int Frames, double Counted, ShotLi
     /// <summary>Measures the frames of one shot together. Everything is added in whole numbers, so the result is the same with any number of threads.</summary>
     /// <param name="threads">The most threads to use; null leaves it to the machine.</param>
     /// <exception cref="ArgumentException">With the reason in Portuguese.</exception>
-    public static ShotMeasure Of(IReadOnlyList<ShotFrame> frames, int? threads = null, CancellationToken ct = default)
+    public static ShotMeasure Of(IReadOnlyList<ShotFrame> frames, int? threads = null, CancellationToken ct = default) =>
+        OrNull(frames, threads, ct) ?? throw new ArgumentException("A região tem poucos pixels para medir. Marque uma área maior.");
+
+    /// <summary>The same, and null when there are too few pixels to measure.</summary>
+    internal static ShotMeasure? OrNull(IReadOnlyList<ShotFrame> frames, int? threads = null, CancellationToken ct = default)
     {
         if (frames.Count == 0) throw new ArgumentException("Envie pelo menos um quadro para medir.");
         foreach (var frame in frames)
@@ -82,7 +88,7 @@ public sealed record ShotMeasure(int Version, int Frames, double Counted, ShotLi
         Parallel.For(0, frames.Count, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = threads ?? -1 }, i => tallies[i] = Count(frames[i]));
         var all = new Tally();
         foreach (var tally in tallies) all.Add(tally);
-        if (all.Weight < LeastPixels * 255) throw new ArgumentException("A região tem poucos pixels para medir. Marque uma área maior.");
+        if (all.Weight < LeastPixels * 255) return null;
 
         double total = all.Weight;
         var colours = Gather(all);

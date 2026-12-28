@@ -127,11 +127,15 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
                 if (conversion?.Hint is { Type: "hdr" }) return Waiting(shot, conversion);
                 var pairs = target.Regions ?? [];
                 var seen = await SeenAsync(recording, shot, [.. pairs.Select(pair => pair.Shot)], ct);
+                var (first, own) = (Seen(wanted, theirs, wanted.Grade, ct), Seen(shot, seen, prior, ct));
                 var measured = pairs.Select(pair => (Pair: pair, Reference: Part(wanted, theirs, pair.Reference, wanted.Grade, ct)!, Shot: Part(shot, seen, pair.Shot, prior, ct)!)).ToArray();
                 var match = ColorMatch.Propose(reference, Whole(shot, seen, prior, ct),
                     [.. measured.Select(entry => new MatchRegion(entry.Pair.Name, entry.Reference, entry.Shot, ColorProposals.Subjects[entry.Pair.Subject]))]);
-                var proposal = doubt && conversion is null ? match.Proposal with { Notes = [.. match.Proposal.Notes, "O trecho de referência parece Log e está sem conversão. Confira antes de aceitar."] } : match.Proposal;
-                var answer = Compose(recording, shot, seen, place, proposal, conversion, [.. pairs.Select(pair => (pair.Name, pair.Subject, (ColorRegion?)pair.Shot))], ct, compared);
+                // Skin of two people never enters the comparison, so what happens in its mark does not matter.
+                var moving = measured.Where(entry => ColorProposals.Subjects[entry.Pair.Subject] != MatchSubject.DifferentPeople).Select(entry => ProposalWarnings.Moving(entry.Pair.Name,
+                    ProposalWarnings.Change(first, Area(entry.Pair.Reference), entry.Reference, ct), ProposalWarnings.Change(own, Area(entry.Pair.Shot), entry.Shot, ct))).OfType<string>();
+                var proposal = match.Proposal with { Notes = [.. match.Proposal.Notes, .. moving, .. doubt && conversion is null ? ["O trecho de referência parece Log e está sem conversão. Confira antes de aceitar."] : Array.Empty<string>()] };
+                var answer = Compose(recording, shot, seen, place, proposal, conversion, [.. pairs.Select(pair => (pair.Name, pair.Subject, (ColorRegion?)pair.Shot))], ct, compared, wanted: reference);
                 return answer with
                 {
                     Status = match.Comparable ? answer.Status : ColorProposals.NotComparable,
@@ -236,7 +240,7 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
 
     private ColorProposal Compose(Recording recording, Shot shot, IReadOnlyDictionary<(long, int), ColorPicture> seen, ColorPlace place, GradeProposal proposal, SequenceColorSource? conversion,
         IReadOnlyList<(string Name, string Subject, ColorRegion? Region)> marks, CancellationToken ct, Compared? compared = null,
-        GradeDocument? bare = null, string? skinLayer = null, ColorProposedLayer? skin = null)
+        GradeDocument? bare = null, string? skinLayer = null, ColorProposedLayer? skin = null, ShotMeasure? wanted = null)
     {
         // What the proposal enters. It differs from the grade of the shot when the skin was measured without its old shift.
         var open = bare ?? shot.Grade;
@@ -244,6 +248,12 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
         ColorProposedLayer[] layers = [.. new[] { white is null ? null : new(white, proposal.Controls), skin }.OfType<ColorProposedLayer>()];
         var grade = layers.Length == 0 ? null : place.With(open, [.. layers.Select(entry => entry.Layer)]);
         var notes = new List<string>(proposal.Notes);
+        if (layers.Length > 0)
+        {
+            // Without the layers that come later, and without the last proposal in this place: what cuts the colour has to be this one.
+            var prior = place.Prior(open);
+            if (ProposalWarnings.Cut(Whole(shot, seen, prior, ct), Whole(shot, seen, prior with { Layers = [.. prior.Layers, .. layers.Select(entry => entry.Layer)] }, ct), wanted) is { } cut) notes.Add(cut);
+        }
         if (conversion is not null)
         {
             // Not certain, so it is measured all the same: a recording of ten bits that says nothing may be ordinary.
@@ -317,10 +327,15 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
     private static SequenceColorSource? Unconverted(Recording recording, GradeDocument prior) => recording.Marks.Hint is not null && !SequenceGrades.Converts(prior) ? recording.Marks : null;
 
     private ShotMeasure Whole(Shot shot, IReadOnlyDictionary<(long, int), ColorPicture> seen, GradeDocument grade, CancellationToken ct) =>
-        ShotMeasure.Of([.. shot.Frames.Select(frame => shot.Through(seen[(frame, ShotMeasure.AdvisedSide)], grade, frame, ct))], ct: ct);
+        ShotMeasure.Of(Seen(shot, seen, grade, ct), ct: ct);
+
+    private static ShotFrame[] Seen(Shot shot, IReadOnlyDictionary<(long, int), ColorPicture> seen, GradeDocument grade, CancellationToken ct) =>
+        [.. shot.Frames.Select(frame => shot.Through(seen[(frame, ShotMeasure.AdvisedSide)], grade, frame, ct))];
+
+    private static ShotRectangle Area(ColorRegion region) => new(region.X, region.Y, region.Width, region.Height);
 
     private static ShotMeasure? Part(Shot shot, IReadOnlyDictionary<(long, int), ColorPicture> seen, ColorRegion? region, GradeDocument grade, CancellationToken ct) => region is null ? null
-        : ShotMeasure.Of([shot.Through(seen[(region.Frame, ColorProposals.RegionSide)], grade, region.Frame, ct).Within(new ShotRectangle(region.X, region.Y, region.Width, region.Height))], ct: ct);
+        : ShotMeasure.Of([shot.Through(seen[(region.Frame, ColorProposals.RegionSide)], grade, region.Frame, ct).Within(Area(region))], ct: ct);
 
     private static GradeDocument? Given(SequenceDocument document, Guid segmentId, JsonElement? grade)
     {
