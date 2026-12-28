@@ -52,6 +52,7 @@ Cada item de `issues` tem `severity` (`error` ou `warning`), `code`, `path`
 |---|---|---|
 | `environment.manifest_missing`, `environment.runtime_missing` | `animation/dist` não foi gerado. | `npm ci` e `npm run build` em `animation/`. |
 | `environment.runtime_stale`, `environment.runtime_invalid` | Os arquivos do bundle não batem com `build-info.json`. | `npm run build` em `animation/`. |
+| `environment.build_stale` | O manifesto ou o runtime compilado está atrás de `animation/src` (só no relatório, com `ok: true`). | `npm run build` em `animation/`. |
 | `environment.manifest_invalid` | O manifesto gerado não passa no Core (`issues`). | Corrija o manifesto do template e rode o build. |
 | `environment.renderer_missing`, `environment.renderer_not_installed` | Falta `animation/render/cli.mjs` ou `node_modules`. | `scripts/setup-animation.ps1`. |
 | `environment.browser_missing`, `environment.browser_mismatch` | Headless-shell ausente ou com outro SHA-256. | `scripts/setup-animation.ps1` (apague a pasta indicada no caso de hash diferente). |
@@ -72,9 +73,11 @@ força `libx264`).
 
 - `GET /environment` → `{ ready, components[] }`, cada componente com `name`
   (`manifest`, `runtime`, `renderer`, `fonts`, `ffmpeg`, `browser`, `gpu`),
-  `ok`, `code`, `message`, `hint` e `detail`.
+  `ok`, `code`, `message`, `hint` e `detail`. `environment.build_stale` com `ok: true` é um aviso: o manifesto ou o runtime
+  compilado está atrás de `animation/src`. Rode `npm run build` em `animation/`.
 - `GET /manifest` → o `animation.manifest.json` byte a byte, com `ETag` igual
-  ao SHA-256. É o catálogo de marcas, templates, elementos e schemas de props.
+  ao SHA-256. É o catálogo de marcas, templates, elementos e schemas de props. O cabeçalho `X-ClipForge-Build: stale` diz que
+  ele está atrás do código; o mesmo texto vem em `buildNotice` no `POST /validate`.
 - `GET /tracks` → `{ tracks[], searched[], notice }`: as trilhas que `audio.music.trackId`
   aceita (`trackId`, `available`, `durationSeconds`). Sem o catálogo na máquina
   a resposta continua 200, com a lista vazia, os caminhos procurados em
@@ -151,6 +154,7 @@ por asset; a segunda chamada com o mesmo documento não extrai nada
 | `GET /projects/{id}/revisions/{rev}` | — | `{ revision, current, renders: { draft?: jobId, delivery?: jobId }, links }`. |
 | `GET /projects/{id}/revisions/{rev}/document` | — | Os bytes gravados. |
 | `GET /projects/{id}/revisions/{rev}/composition` | — | Composição resolvida com o manifesto atual (422 se não valida mais). |
+| `GET /projects/{id}/revisions/{rev}/tone` | — | CSV com o tom do Sonify em cada quadro ([`audio.md`](audio.md)); 400 sem `audio.sonify` ligado. |
 | `PUT /projects/{id}/current` | `{ "revisionId": "…", "expectedCurrentRevisionId": "…" \| null }` | Projeto com o novo ponteiro. |
 
 `expectedCurrentRevisionId`: omitido não confere nada; `none` (na query) ou

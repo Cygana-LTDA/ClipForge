@@ -7,8 +7,8 @@ Conteúdo:
 - [Como o traço é desenhado (vale para todos os `diagram.*`)](#como-o-traço-é-desenhado-vale-para-todos-os-diagram)
 - [`diagram.line-draw` v1](#diagramline-draw-v1)
 - [`diagram.icon-draw` v2](#diagramicon-draw-v2)
-- [`diagram.curved-arrow` v1](#diagramcurved-arrow-v1)
-- [`diagram.tree` v1](#diagramtree-v1)
+- [`diagram.curved-arrow` v2](#diagramcurved-arrow-v2)
+- [`diagram.tree` v2](#diagramtree-v2)
 - [`diagram.flowchart` v1](#diagramflowchart-v1)
 - [`diagram.table-draw` v1](#diagramtable-draw-v1)
 - [`diagram.bit-boxes` v1](#diagrambit-boxes-v1)
@@ -138,7 +138,7 @@ fraco e sem desenho). `name` (obrigatório): `bug`, `browser`, `cloud`, `code`,
 uma forma muda os quadros de revisões que a usam (versão nova do elemento). A v2 fecha a base do `laptop`, que na v1
 saía na diagonal; o resto é igual. Na lousa (`dev-board.scene`) e no `flow.handoff`, quem fecha a base é a v3 de cada um.
 
-## `diagram.curved-arrow` v1
+## `diagram.curved-arrow` v2
 
 Seta curva (Bezier quadrática). `x1`, `y1`, `x2`, `y2` (obrigatórios),
 `bend` (140): o ponto de controle fica `bend` px à **direita de quem segue a
@@ -147,9 +147,10 @@ se afasta da corda `bend / 2`); 0 é reta. `counter` (até 4 caracteres): selo
 com número ou sigla no meio da seta (a ordem de uma sequência), em JetBrains
 Mono, aparece depois que a ponta passa do meio; `counterColor` (laranja, texto
 escuro). Mais `color`, `strokeWidth` (5), `style`, `arrow` (`end`), `hand`,
-`seed`, `drawFrames` (30).
+`seed`, `drawFrames` (30). A v2 acrescenta `easing` (`ease-out`, `linear`, `ease-in-out`), para o traço seguir outro
+movimento, e `counterSize` (28 a 120 px); o selo sem `counterColor` sai no destaque da marca.
 
-## `diagram.tree` v1
+## `diagram.tree` v2
 
 Árvore de nós (caixa arredondada com rótulo manuscrito), cada nó ligado ao pai
 por um conector em cotovelo. `nodes` (2–15 de `{ label, parent? }`): `parent` é
@@ -160,7 +161,8 @@ o **índice de um nó anterior** da lista; sem `parent`, é raiz. `x`, `y`,
 `edgeFrames` (8), `nodeFrames` (12). Layout: folhas em fatias iguais da
 esquerda para a direita, pai centrado sobre o primeiro e o último filho, uma
 linha por profundidade. Ordem: conector, caixa, rótulo (o rótulo só entra
-depois da metade da caixa).
+depois da metade da caixa). A v2 acrescenta `cueWords`, uma palavra da narração por nó, na ordem de `nodes`: o nó abre quando
+ela é dita, e um filho nunca abre antes do pai. A caixa sem `nodeColor` sai no destaque da marca. Exemplo: `tree-by-words-demo.json`.
 
 ## `diagram.flowchart` v1
 

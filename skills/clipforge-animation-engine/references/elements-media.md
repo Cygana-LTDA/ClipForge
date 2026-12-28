@@ -62,10 +62,13 @@ com `runtime.render_failed`, nunca desenha vazio.
 
 | Elemento | Props principais | Comportamento |
 |---|---|---|
-| `media.image` | `asset` (imagem), `x`, `y`, `width`, `height` (tela cheia por padrão), `fit` (`cover`/`contain`), `focusX`/`focusY` (%), `dim` (0–90, escurece), `background` (atrás de `contain`), `fadeFrames` | Imagem numa caixa recortada. |
-| `media.ken-burns` | as de `media.image` (sem `fadeFrames`) + `zoomFrom` (1), `zoomTo` (1,18), `fromX`/`fromY`/`toX`/`toY` (foco %, 50), `easing` (`linear`, `ease-in-out`, `ease-out`) | Zoom e pan do primeiro ao último quadro da camada, função pura do quadro. O foco é limitado para a caixa nunca mostrar o fundo. |
+| `media.image` | `asset` (imagem), `x`, `y`, `width`, `height` (tela cheia por padrão), `fit` (`cover`/`contain`), `focusX`/`focusY` (%), `dim` (0–90, escurece), `background` (atrás de `contain`; na v2, sem valor não pinta nada), `fadeFrames` | Imagem numa caixa recortada. |
+| `media.ken-burns` | as de `media.image` (sem `fadeFrames`) + `zoomFrom` (1), `zoomTo` (1,18), `fromX`/`fromY`/`toX`/`toY` (foco %, 50), `easing` (`linear`, `ease-in-out`, `ease-out`) | Zoom e pan do primeiro ao último quadro da camada, função pura do quadro. O foco é limitado para a caixa nunca mostrar o fundo. A v2 desliza também com `zoomFrom` e `zoomTo` em 1, quando a imagem é maior que a caixa. |
 | `media.video` | `asset` (vídeo), `startSeconds`, `loop` (`true`), caixa, `fit`, `focusX`/`focusY`, `dim`, `background` | Quadros extraídos pelo FFmpeg, em velocidade real, sem áudio. |
 | `media.lottie` | `asset` (Lottie), caixa, `fit` (`contain`), `speed`, `startSeconds`, `loop` (`false`) | Animação Lottie sem fundo: [`elements-lottie.md`](elements-lottie.md). |
+
+**PNG recortado** (com transparência): use a v2 de `media.image` ou `media.ken-burns`, sem `background`. A v1 pinta a cor de
+fundo atrás da imagem inteira. Exemplo: `animation/examples/media-cutout-demo.json`.
 
 **Na tela deitada**, `fit` ganha dois valores, que a vertical recusa. O padrão continua `cover`, que numa foto em pé mostra só
 uma faixa. O lint avisa quando menos da metade da altura aparece (`lint.picture.cropped`); escolher outro `focusY` o cala.

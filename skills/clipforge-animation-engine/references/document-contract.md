@@ -83,7 +83,7 @@ string contam **code points** Unicode (um emoji vale 1).
 | `name` | 1 a 80 caracteres, não só espaços, único no documento (comparação exata). Agentes pedem ajustes pelo nome. |
 | `kind` | `template` ou `layers`. |
 | `template` + `props` | Só em `kind: "template"`, ambos obrigatórios. `template` é `{ "id", "version" }` e precisa existir no manifesto com o tamanho do documento em `constraints.sizes`. `props` é objeto (pode ser `{}`). |
-| `layers` | Só em `kind: "layers"`: 1 a 32 camadas. |
+| `layers` | 1 a 32 camadas. Obrigatório em `kind: "layers"`; na v2, opcional em `kind: "template"` ([Camadas sobre um template](#camadas-sobre-um-template)). |
 | `timing` | Obrigatório: `{ "durationFrames": n }` **ou** `{ "wordStart": i, "wordEnd": j }`, este com `tailFrames` opcional na v2. |
 | `transition` | Opcional; sem ela, corte seco. Na v1 só `{ "kind": "cut" }`; na v2, veja [Transição de entrada](#transição-de-entrada). |
 
@@ -95,6 +95,12 @@ documento), `element` (`{ "id", "version" }`), `startFrame` (≥ 0), `endFrame`
 relativos ao início da cena e `endFrame` é exclusivo: uma camada de um quadro vai
 de `n` a `n + 1`, e `endFrame` vai no máximo até a duração da cena. As camadas
 são desenhadas em `z` crescente; empate segue a ordem do array.
+
+### Camadas sobre um template
+
+Na v2, uma cena de template aceita `layers`: nota de fonte, logotipo, legenda ou outro texto por cima, sem refazer a cena em
+camadas. O template fica sempre embaixo; `z` só ordena as camadas entre si. O resto (tempo, ids, limites, erros) é igual ao de
+uma cena `layers`. Exemplo: `animation/examples/template-layers-demo.json`.
 
 ## Horizontal
 
@@ -312,7 +318,7 @@ passa a ser verificável:
 
 | Código | Causa e correção |
 |---|---|
-| `scene.kind_field_mismatch` | `layers` numa cena de template, ou `template`/`props` numa cena de camadas. Remova o campo ou troque `kind`. |
+| `scene.kind_field_mismatch` | `layers` numa cena de template da v1, ou `template`/`props` numa cena de camadas. Remova o campo ou troque `kind`. |
 | `scene.timing.missing` | `timing` ausente ou vazio. |
 | `scene.timing.ambiguous` | `durationFrames` junto com `wordStart`/`wordEnd`. Escolha um formato. |
 | `scene.timing.incomplete` | Só um dos índices de palavra (o `path` aponta o que falta). |
@@ -410,6 +416,7 @@ novo para ver a seguinte.
 | `audio.music.start_after_end` | `startSeconds` igual ou depois do fim da faixa. Diminua. |
 | `audio.music.ends_early` (aviso) | A faixa acaba antes do documento e o fim fica sem música. Use faixa mais longa ou `startSeconds` menor. |
 | `audio.sonify.frequency_range_inverted` | `maxHz` menor ou igual a `minHz` (com os padrões 220 e 880 aplicados). |
+| `audio.sonify.scene_invalid` | Item de `audio.sonify.scenes` que não é o id de uma cena `data-sound.*`, ou cena repetida. |
 | `audio.sonify.no_data_scenes` (aviso) | Sonify ligado sem cena DataSound: não haverá som. |
 | `schema.range`, `schema.enum`, `schema.type`, `schema.required` em `/audio/music/…` ou `/audio/sonify/…` | Campo fora dos limites de [`audio.md`](audio.md). Erro de campo em `music` suprime as checagens do catálogo. |
 
