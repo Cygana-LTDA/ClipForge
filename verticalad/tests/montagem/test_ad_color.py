@@ -788,6 +788,7 @@ def plate_texts(ed) -> list[str]:
 def test_the_grade_of_a_take_changes_only_its_plate(tmp_path, monkeypatch, fake_program, look, shape):
     marks = {"matrix": "bt2020nc", "transfer": "hlg"} if HLG in (look["layers"] if isinstance(look, dict) else []) else {"matrix": "bt709"}
     plates.fake_probes(monkeypatch, hdr="transfer" in marks)
+    monkeypatch.setattr(base_stage, "tool_stamp", lambda *a, **k: "ffmpeg")          # looked for on the disk at every key, and the same in both
     monkeypatch.setattr(adcolor, "marks_of", lambda path: adcolor.Marks(**(marks if path.stem == "cam" else {"matrix": "bt709"})))
     if shape == "slow":
         look_shape = {"picture": {"source": "site", "start": 0.0, "end": 0.07, "speed": {"from": 0.5}}}
@@ -795,7 +796,7 @@ def test_the_grade_of_a_take_changes_only_its_plate(tmp_path, monkeypatch, fake_
         look_shape = plates.SHAPES[shape]
     if "transfer" in marks and "picture" in look_shape:        # a look that converts HLG needs a picture recorded in HLG
         look_shape = {"picture": {**look_shape["picture"], "source": "cam"}}
-    bare, own = (two_takes(tmp_path / n, look, g, shape=look_shape) for n, g in (("a", None), ("b", grade(WARM))))
+    bare, own = (two_takes(tmp_path, look, g, shape=look_shape) for g in (None, grade(WARM)))       # one folder: only the grade tells them apart
     (first, second), (same, changed) = plate_texts(bare), plate_texts(own)
     assert first == same and second != changed
     # The table of the take is there once more than before, and every filter of the ad is still there.

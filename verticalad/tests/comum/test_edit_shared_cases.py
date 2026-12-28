@@ -38,7 +38,7 @@ def changed(case: dict) -> dict:
 
 
 @pytest.fixture
-def load(monkeypatch, tmp_path):
+def load(monkeypatch):
     """load_edit of a document in memory. Thousands of them are read here, and the disk is what would take the time."""
     text = [""]
     monkeypatch.setattr(adlib.Path, "read_text", lambda self, **_: text[0])
@@ -46,7 +46,7 @@ def load(monkeypatch, tmp_path):
 
     def read(doc: dict) -> adlib.Edit:
         text[0] = json.dumps(doc)
-        return adlib.load_edit(tmp_path / "edit.json")
+        return adlib.load_edit(EXAMPLES / "edit.json")
     return read
 
 
