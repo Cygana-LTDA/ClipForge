@@ -1406,7 +1406,7 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
                  estimate_s: float | None = None, nested: bool = False, report_every: float = jq.REPORT_EVERY_S,
                  directory: Path | None = None, render_dir: Path | None = None, need: Need | None = None,
                  pieces: dict | None = None, declare: dict | None = None, job_class: int | None = None, guess: bool = False,
-                 memory_label: str | None = None, meter: bool = True):
+                 memory_label: str | None = None, meter: bool = True, least_mib: float = 0.0):
     """Wait for the machine slots of `kind` (module docstring) and hold them for the block.
 
     `priority` SHORT marks a preview (group 0). `seniority_ns` re-enters with an earlier place;
@@ -1418,7 +1418,8 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
     unless $CLIPFORGE_JOB_CLASS says another. `guess`: nobody measured `estimate_s`, so it passes nobody by it.
     The RAM follows what the last jobs of the same key took (module docstring, «Declarations»). `memory_label` tells apart
     works that share a row and a stage and take different memory. `meter=False`: the caller measures what it starts, says
-    it with `note_peak` and declares by its own records.
+    it with `note_peak` and declares by its own records. `least_mib`: what this work cannot do without; a turn that took less
+    did something else, and never lowers what the next one reserves.
     Yields a MachineTurn; `run_s` is set when the block exits and `passed` tells whether the first look
     at the queue started it."""
     if priority not in PRIORITY_PT:
@@ -1611,7 +1612,7 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
             around.meter.pause(1)
         if meter and os.environ.get(USAGE_ENV, "").strip().lower() != "off":
             turn.account = job_memory.Account(memory, job_memory.job_key(kind, stage, memory_label), base_mib, calculated,
-                                              job_memory.Meter(lambda pids: _turns_apart(queue, pids)).start())
+                                              job_memory.Meter(lambda pids: _turns_apart(queue, pids)).start(), least_mib)
 
         def settle(failed: bool) -> None:
             reused = turn.reused or bool((read_info(queue, name) or {}).get("reused"))      # said here, or by a command inside

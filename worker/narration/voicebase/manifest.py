@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import tempfile
+import secrets
 from pathlib import Path
 
 FORMAT = "clipforge.voice-base-manifest"
@@ -32,15 +32,15 @@ def sha256_text(text: str) -> str:
 
 def write_json(path: Path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    # Sem tempfile: no Windows ele toma uma pasta sem permissão por nome em uso e tenta outros dois bilhões. Aqui a recusa é o erro.
+    temporary = path.with_name(f".{path.name}.{os.getpid()}-{secrets.token_hex(4)}.tmp")
     try:
-        with os.fdopen(handle, "w", encoding="utf-8") as target:
+        with open(temporary, "x", encoding="utf-8") as target:
             json.dump(value, target, ensure_ascii=False, indent=2)
             target.write("\n")
         os.replace(temporary, path)
     finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+        temporary.unlink(missing_ok=True)
 
 
 def load(base: Path) -> dict:

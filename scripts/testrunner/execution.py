@@ -96,21 +96,31 @@ def both_outputs(path: Path | None):
             show()
 
 
-def run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, peaks: Peaks) -> int:
+def run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, peaks: Peaks, watch: tuple[Path, float] | None = None) -> int:
     """Run one step to its end inside its own tree. Ctrl+C gives the children a moment to print their
-    summary (they got it too) and then kills the tree."""
+    summary (they got it too) and then kills the tree. `watch`: (file that gets a line at the end of each test, how many seconds
+    it may stay the same); after that the step is ended. It is for node, whose own time limit does not stop a loop."""
     with both_outputs(peaks.case.output if peaks.case else None) as (log, show):
-        return _run_process(cmd, cwd, env, ram_mib, peaks, log, show)
+        return _run_process(cmd, cwd, env, ram_mib, peaks, log, show, watch)
 
 
-def _run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, peaks: Peaks, log, show) -> int:
+def _run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, peaks: Peaks, log, show, watch) -> int:
     tree = process_tree.ProcessTree(ram_mib)
+    written, since = 0, time.monotonic()
     try:
         proc = tree.start(cmd, cwd, env, log)
         try:
             while proc.poll() is None:
                 peaks.sample(tree)
                 show()
+                if watch and (now := size_of(watch[0])) != written:
+                    written, since = now, time.monotonic()
+                elif watch and time.monotonic() - since > watch[1]:
+                    hung = f"nenhum teste acabou em {watch[1] / 60:.0f} min: um deles não tem fim, e encerrei a rodada"
+                    common.say(hung)
+                    if peaks.case:
+                        peaks.case.hung = hung
+                    tree.kill(1)
                 time.sleep(0.25)
         except KeyboardInterrupt:
             try:
@@ -125,6 +135,13 @@ def _run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, p
         if tree.proc is not None and tree.proc.poll() is None:
             tree.kill()
         tree.close()
+
+
+def size_of(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except OSError:                     # before the first test ends
+        return 0
 
 
 def end_tree(tree: process_tree.ProcessTree, peaks: Peaks, who: str = "o passo") -> None:

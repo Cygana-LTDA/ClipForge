@@ -75,7 +75,7 @@ def output_folder(suite: str, lane: str, poll: float = 0.5, wait: bool = True):
 BUILD_WAIT_S = 120              # for the compiler of another run; after this, it compiles in its turn, as before
 
 # suite: (folder, what tsc is asked). The type check that starts its build (about 1 s), so only for the whole suite
-TYPES_FIRST = {"animation": ("animation", ["-p", "tsconfig.json"]), "animation-e2e": ("animation", ["-p", "tsconfig.json"]),
+TYPES_FIRST = {**{suite: ("animation", ["-p", "tsconfig.json"]) for suite in ("animation", "animation-e2e", "library")},
                "frontend": ("frontend", ["-b", "--noEmit"])}
 
 

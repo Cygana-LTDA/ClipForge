@@ -30,6 +30,9 @@ LOGIC, PROCESS, RENDER = "lógica", "processo externo", "render"
 # Seconds of one test, all its cases (desktop, 24/12/2026): 95% of the tests of logic took less than 1 s, 90% of the ones
 # that start a process less than 3 s, and 90% of the ones with the `render` mark less than 15 s.
 LIMITS = {LOGIC: 1.0, PROCESS: 3.0, RENDER: 15.0}
+# Seconds after which one test, with its preparation, is taken for one without end: hundreds of times what it should take. A loop
+# held the machine for two hours (27/12/2026), because the runner only waited for the process. Who may render gets three times that.
+HANGS_S, RENDER_HANGS_S = 600, 1800
 PHASE_BUDGET_S = 30
 # seconds of `yardstick` on the machine the limits were measured on, with nothing else running
 YARDSTICK_S = 0.05
@@ -206,6 +209,11 @@ def broken(slow: list[Timed], alone: list[Timed]) -> dict[str, str]:
     return found
 
 
+def of_cases(test: Timed) -> str:
+    """What a time is the sum of: whoever sees each case of a [Theory] or of a parametrize pass quickly looks for another cause."""
+    return f", somados os {len(test.cases)} casos dele" if len(test.cases) > 1 else ""
+
+
 def broken_advice(test: str, what: str) -> list[str]:
     return [f"teste com ERRO na segunda medição: {test}",
             f"  passou na rodada e {what} quando rodou de novo sozinho. Isto é erro, não lentidão, e o tempo dele não vale",
@@ -215,7 +223,7 @@ def broken_advice(test: str, what: str) -> list[str]:
 def advice(slow: Slow, alone: float) -> list[str]:
     n = lambda s: f"{s:.1f}".replace(".", ",")
     return [f"teste novo lento: {slow.test.test}",
-            f"  levou {n(slow.seconds)} s na rodada e {n(alone)} s sozinho; o limite é {n(slow.limit)} s"
+            f"  levou {n(slow.seconds)} s na rodada e {n(alone)} s sozinho; o limite é {n(slow.limit)} s{of_cases(slow.test)}"
             + (f"; {slow.problem}" if slow.problem else ""),
             "  o que fazer: menos dados, uma preparação só para o arquivo, nenhuma espera por tempo, ou testar a regra sem abrir o processo.",
             "  se ele pega algo que nada mais barato pega, escreva a exceção com o motivo em scripts/test-time/exceptions.json;",
@@ -226,7 +234,7 @@ def not_yours(slow: list[Slow]) -> list[str]:
     """What a run says of the slow tests it does not answer for."""
     n = lambda s: f"{s:.1f}".replace(".", ",")
     return ["aviso: teste acima do limite de tempo que esta mudança não criou nem mudou. Não reprova aqui, reprova no --full:",
-            *(f"  {one.test.test}: {n(one.seconds)} s, limite de {n(one.limit)} s" for one in slow),
+            *(f"  {one.test.test}: {n(one.seconds)} s, limite de {n(one.limit)} s{of_cases(one.test)}" for one in slow),
             "  não medi de novo: pode ser a máquina cheia. Se foi o seu código que o deixou lento, conserte antes de entregar"]
 
 

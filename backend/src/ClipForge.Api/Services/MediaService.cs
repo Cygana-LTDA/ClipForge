@@ -60,7 +60,7 @@ public sealed class MediaService(IExternalProcessRunner runner)
         ["-y", "-v", "error", "-i", source, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", output], ct).AsTask();
 
     public async Task RenderVerticalAsync(string source, string output, double start, double end, string? subtitlesPath, CancellationToken ct,
-        ClipAppearance? appearance = null, SourcePicture? picture = null)
+        ClipAppearance? appearance = null, SourcePicture? picture = null, Func<double, Task>? onProgress = null)
     {
         var duration = (end - start).ToString("0.###", CultureInfo.InvariantCulture);
         var filter = appearance is { FillsScreen: true }
@@ -80,7 +80,7 @@ public sealed class MediaService(IExternalProcessRunner runner)
         var args = new List<string> { "-y", "-v", "error", "-ss", start.ToString("0.###", CultureInfo.InvariantCulture), "-i", source, "-t", duration,
             "-filter_complex", filter, "-map", $"[{outputLabel}]", "-map", "0:a?", "-c:v", "libx264", "-preset", "medium", "-crf", "20",
             "-c:a", "aac", "-b:a", "192k", "-r", "60", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-shortest", output };
-        await runner.RunAsync("ffmpeg", args, ct, timeout: TimeSpan.FromHours(4));
+        await DrawAsync(args, end - start, onProgress, ct);
     }
 
     public async Task RenderEditAsync(
@@ -90,7 +90,8 @@ public sealed class MediaService(IExternalProcessRunner runner)
         string? subtitlesPath,
         bool hasAudio,
         CancellationToken ct,
-        SourcePicture? picture = null)
+        SourcePicture? picture = null,
+        Func<double, Task>? onProgress = null)
     {
         var durationValue = edit.EndSeconds - edit.StartSeconds;
         var duration = Number(durationValue);
@@ -148,7 +149,15 @@ public sealed class MediaService(IExternalProcessRunner runner)
         };
         if (hasAudio) args.AddRange(["-map", $"[{audioLabel}]", "-c:a", "aac", "-b:a", "192k"]);
         args.AddRange(["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-r", "60", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-shortest", output]);
-        await runner.RunAsync("ffmpeg", args, ct, timeout: TimeSpan.FromHours(4));
+        await DrawAsync(args, durationValue, onProgress, ct);
+    }
+
+    /// <summary>The video of a cut, at the 60 frames a second that both commands ask for. <paramref name="onProgress"/> receives the share already drawn.</summary>
+    private async Task DrawAsync(List<string> args, double seconds, Func<double, Task>? onProgress, CancellationToken ct)
+    {
+        var timeout = TimeSpan.FromHours(4);
+        if (onProgress is null) await runner.RunAsync("ffmpeg", args, ct, timeout: timeout);
+        else await FfmpegProgress.RunAsync(runner, args, new((long)Math.Ceiling(seconds * 60), Sound: false, onProgress), null, timeout, ct);
     }
 
     public Task VerifyDecodableAsync(string path, CancellationToken ct) => runner.RunAsync("ffmpeg",

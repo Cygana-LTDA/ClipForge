@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from testrunner import changes, commands, common, rendering  # noqa: E402
+from testrunner import changes, commands, common, outputs, rendering  # noqa: E402
 import run_tests  # noqa: E402
 import scheduler  # noqa: E402
 import suite_map  # noqa: E402
@@ -40,6 +40,13 @@ def test_the_frontend_suite_runs_its_tests_before_the_build():
     assert scripts["test"] == f'node --test "{steps[0].target}"'          # the two stay the same command
 
 
+def test_who_reads_the_build_of_the_animation_makes_it_first():
+    """It is not in Git: the library failed in a folder opened by hand until somebody ran the animation (26/12/2026)."""
+    for suite in outputs.SHARED_OUTPUT["animation"]:
+        first = suite_map.SUITES[suite][0]
+        assert (first.kind, first.target, first.cwd, first.tests) == ("npm", "build", "animation", False), suite
+
+
 def test_every_suite_has_a_first_guess_of_its_time():
     assert set(suite_map.SUITE_SECONDS) == set(suite_map.SUITES)
 
@@ -59,7 +66,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
       "worker": ["test_person_matting.py"], "api": suite_map.SCHEDULER_FILTER}),
     (["backend/src/ClipForge.Api/Services/Scheduling/JobResourceTable.cs"],
      {"scheduler": suite_map.SCHEDULER_TESTS, "api": []}),
-    (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": suite_map.SCHEDULER_TESTS, "api": [], "scripts": ["test_map_reads.py"]}),
+    (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": suite_map.SCHEDULER_TESTS, "api": [], "scripts": ["test_map_reads.py", "test_suite_map.py"]}),
     # what a test of another module reads
     (["backend/tests/ClipForge.Core.Tests/Fixtures/word-box.json"], {"core": [], "frontend": ["tests/sequenceWordBox.test.ts"]}),
     (["animation/src/lint/motion.ts"], {"animation": [], "animation-render": [], "frontend": [], "scene3d": ["test_flash.py"]}),
@@ -81,7 +88,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["backend/tests/ClipForge.Core.Tests/Fixtures/color-curves.json"], {"core": [], "frontend": ["tests/sequenceColor.test.ts"]}),
     (["backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs"], {"api": [], "worker": ["test_person_matting.py"]}),
     (["backend/src/ClipForge.Api/ClipForge.Api.csproj"], {"api": [], "worker": ["test_person_matting.py"]}),
-    (["backend/src/ClipForge.Core/Animation/AnimationLint.cs"], {"core": [], "api": [], "animation": ["tests/f5-close.test.ts"]}),
+    (["backend/src/ClipForge.Core/Animation/AnimationLint.cs"], {"core": [], "api": [], "animation": ["tests/f5-close.test.ts", "tests/lint-pattern.test.ts"]}),
     (["backend/tests/ClipForge.Core.Tests/Fixtures/source-framing.json"], {"core": [], "frontend": ["tests/sequenceFraming.test.ts"]}),
     # the voice benchmark imports the narration
     (["worker/narration/narrate.py"], {"worker": [], "animation-benchmarks": []}),

@@ -197,6 +197,11 @@ def meant_for(step: Step, args: list[str], root: Path = common.ROOT) -> bool:
     return step.kind not in ("pytest", "node") or not kinds or ("py" if step.kind == "pytest" else "js") in kinds
 
 
+def dotnet_hangs(quick: bool) -> list[str]:
+    """The end of a test that never ends: `dotnet test` stops the run and says its name. No dump: it would be of gigabytes."""
+    return ["--blame-hang-timeout", f"{time_limit.HANGS_S if quick else time_limit.RENDER_HANGS_S}s", "--blame-hang-dump-type", "none"]
+
+
 def command_for(step: Step, args: list[str], python: str | None, report: Path | None = None,
                 root: Path = common.ROOT, lane: str | None = None, times: Path | None = None) -> list[str]:
     """The command line of a step. `report` (--measure) is the file for the per-test times; `lane` picks the
@@ -211,6 +216,8 @@ def command_for(step: Step, args: list[str], python: str | None, report: Path | 
             at = args.index("--filter") + 1 if "--filter" in args else 0
             args = [*args[:at], f"({step.filter})&({args[at]})", *args[at + 1:]] if at else [*args, "--filter", step.filter]
         cmd = ["dotnet", "test", step.target, "-m:2"]
+        if not any(arg.startswith("--blame") for arg in args):
+            cmd += dotnet_hangs(any(NOT_RENDER_DOTNET in arg for arg in args))
         if report is not None:
             cmd += ["--logger", f"trx;LogFileName={report.name}", "--results-directory", str(report.parent)]
         if lane is not None and "--artifacts-path" not in args:

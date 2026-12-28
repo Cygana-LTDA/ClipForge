@@ -94,7 +94,7 @@ def limit_new_tests(name: str, step: Step, args: list[str], timed: list[time_lim
     for one in guilty:
         if peaks.case:
             peaks.case.passed.discard(one.test.test)
-            peaks.case.slow[one.test.test] = f"{one.seconds:.1f} s na rodada, {again[one.test.test].seconds:.1f} s sozinho; o limite é {one.limit:.1f} s"
+            peaks.case.slow[one.test.test] = f"{one.seconds:.1f} s na rodada, {again[one.test.test].seconds:.1f} s sozinho; o limite é {one.limit:.1f} s{time_limit.of_cases(one.test)}"
         for line in time_limit.advice(one, again[one.test.test].seconds):
             common.say(line)
     if not guilty and not broken:
@@ -118,7 +118,8 @@ def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python
         times.unlink(missing_ok=True)
         if render_out:
             env[RENDER_OUT_ENV] = f"{render_out}-{next(turns)}"
-        code = execution.run_process(cmd, root / step.cwd, env, ram_mib, execution.Peaks())
+        code = execution.run_process(cmd, root / step.cwd, env, ram_mib, execution.Peaks(),
+                                     (times, time_limit.RENDER_HANGS_S) if step.kind == "node" else None)
         found = time_limit.read_trx(trx, twice=True) if trx else read_times(step, [times], root)
         if code and not any(test.failed for test in found):
             common.say(f"a segunda medição terminou com o código {code}")

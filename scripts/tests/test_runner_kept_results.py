@@ -5,8 +5,16 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from testrunner import common, kept_results  # noqa: E402
+import suite_map  # noqa: E402
+from testrunner import common, kept_results, outputs  # noqa: E402
 from runner_support import git  # noqa: E402
+
+
+def test_who_builds_the_animation_first_is_in_the_two_lists_about_that_build():
+    """Out of the first, its result is thrown away when the build changes the folder; out of the second, a type error waits for the queue."""
+    builds = {name for name, steps in suite_map.SUITES.items() if steps[0] == suite_map.SUITES["animation"][0]}
+    assert builds - set(suite_map.RENDER_SUITES) == kept_results.REBUILDS_DIST and "library" in builds
+    assert builds == {name for name, (folder, _) in outputs.TYPES_FIRST.items() if folder == "animation"}
 
 
 def test_the_tree_hash_sees_everything_a_test_can_see(tmp_path):

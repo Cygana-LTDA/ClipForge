@@ -26,7 +26,8 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "vertical-ad": (Step("pytest", "verticalad/tests"),),
     "scene3d": (Step("pytest", "scene3d"),),
     "pixelstudio": (Step("pytest", "pixelstudio/tests"),),
-    "library": (Step("pytest", "library/tests"),),
+    # the build first: the manifest of the animation is not in Git, and an old one is of other code
+    "library": (Step("npm", "build", "animation", tests=False), Step("pytest", "library/tests")),
     "worker": (Step("pytest", "worker/tests"),),
     "animation-composer": (Step("pytest", "skills/clipforge-animation-composer/tests"),),
     "motion-composer": (Step("pytest", "skills/clipforge-motion-composer/tests"),),
@@ -203,7 +204,7 @@ RUNNER_PARTS: dict[str, list[str] | None] = {
     "reserves": ["runner_reserves", "runner_rendering", "runner_rooms", "runner_rounds", "runner_timing", "suite_parts"],
     "rooms": ["runner_rooms", "runner_rounds", "suite_parts"],
     "machine_turns": ["runner_machine_turns", "runner_rooms", "runner_rounds"],
-    "outputs": ["runner_outputs", "runner_rounds", "runner_suite_run"],
+    "outputs": ["runner_outputs", "runner_kept_results", "runner_rounds", "runner_suite_run", "suite_map"],
     "kept_results": ["runner_kept_results", "runner_outputs", "runner_rounds", "deliveries", "run_log"],
     "reporting": ["runner_reporting", "runner_rounds", "runner_suite_run"],
     "new_tests": ["runner_rounds", "runner_suite_run", "run_log", "time_limit"],
@@ -298,7 +299,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # the list of files of the cut-out of the person, which a test in Python compares with what person.py imports
     (r"backend/src/ClipForge\.Api/(Services/Editing/Color/SequencePerson\.cs|ClipForge\.Api\.csproj)$", {"worker": ["test_person_matting.py"]}),
     (rf"({'|'.join(PERSON_FILES)})$", {"worker": ["test_person_matting.py"]}),      # one more import there needs a place in the list
-    (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts"]}),
+    (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts", "tests/lint-pattern.test.ts"]}),
     # who reads or imports a file of another module (scripts/tests/test_map_reads.py finds them)
     (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/vertical-ad/", {"vertical-ad": AD_EXAMPLES}),
     (r"verticalad/scripts/legenda/capcontrast\.py$", {"core": ["--filter", "FullyQualifiedName~CaptionContrast"]}),
@@ -319,6 +320,8 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"verticalad/scripts/comum/face\.py$", {"worker": ["test_reframing_follow.py"]}),
     # a test that starts to read another module needs a rule here
     (r"(?!scripts/).*\btests?/.*\.(py|cs|tsx?|mjs)$", {"scripts": ["test_map_reads.py"]}),
+    # it looks for the classes that the rules above name, and for the marks of the tests end to end
+    (r"backend/tests/.*\.cs$", {"scripts": ["test_suite_map.py"]}),
     # what the API copies beside its DLL (ClipForge.Api.csproj) and runs
     (r"(worker/reframing/detect|verticalad/scripts/comum/(face|media_tools))\.py$",
      {"api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),

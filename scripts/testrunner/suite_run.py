@@ -11,6 +11,7 @@ from pathlib import Path
 import run_log
 import suite_map
 import suite_parts
+import time_limit
 from suite_map import Step
 from testrunner import builds, commands, common, execution, new_tests, outputs, reporting, timing
 
@@ -78,7 +79,8 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             cmd += ["-p", "pytest_render_count"]       # scripts/pytest_render_count.py
         common.say(f"{name}: {subprocess.list2cmdline([Path(cmd[0]).name, *cmd[1:]])} (em {step.cwd})")
         with outputs.shared_output(name, step):
-            step_code = execution.run_process(cmd, root / step.cwd, step_env, ram_mib, peaks)
+            watch = (times, time_limit.RENDER_HANGS_S if name in suite_map.RENDER_SUITES else time_limit.HANGS_S) if step.kind == "node" and times else None
+            step_code = execution.run_process(cmd, root / step.cwd, step_env, ram_mib, peaks, watch)
         if quick and step.kind == "pytest" and step_code == 5:
             common.say(f"{name}: nenhum teste rápido nesta seleção")
             step_code = 0
@@ -117,7 +119,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
     if report_dir is not None:
         reporting.write_measure(report_dir, name, seconds, code, peaks, reports)
     common.say(f"{name}: {reporting.how_it_ended(code) if code else 'NADA RODOU' if peaks.tests == 0 else 'ok'} em {seconds:.0f} s, "
-               f"pico de {peaks.commit_mib:.0f} MiB")
+               f"pico de {peaks.commit_mib:.0f} MiB comprometidos e {peaks.private_mib:.0f} MiB só dele na RAM, a medida da reserva")
     return code
 
 
@@ -210,7 +212,7 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
         if quick:
             expression = f"({expression})&{commands.NOT_RENDER_DOTNET}" if expression else commands.NOT_RENDER_DOTNET
         parts.append(execution.Part(f"parte {number} de {len(filters)}",
-                                    ["dotnet", "test", str(dll), *(["--filter", expression] if expression else []),
+                                    ["dotnet", "test", str(dll), *commands.dotnet_hangs(quick), *(["--filter", expression] if expression else []),
                                      "--logger", f"trx;LogFileName={trx}", "--results-directory", str(results)],
                                     folder / f"parte-{number}.log", env))
         common.say(f"{name}, {parts[-1].name}: registro em {parts[-1].log}")

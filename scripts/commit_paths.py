@@ -46,6 +46,7 @@ from pathlib import Path
 
 HUNK_RE = re.compile(rb"^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@")
 RETRIES = 5
+HERE = Path(__file__).resolve().parents[1]
 # Files every agent edits: whole, one of them takes somebody else's unfinished text along.
 SHARED = ("AGENTS.md", "docs/index.html", "skills/README.md", "scheduler/job-resources.json")
 SHOWN_LINES = 12
@@ -71,12 +72,32 @@ def text(root: Path, *args: str, **kw) -> str:
 
 def relative(root: Path, name: str) -> str:
     path = Path(name).resolve()
-    if path.is_dir():
-        raise Refused(f"{name} é uma pasta: diga os arquivos, para não levar os de outra pessoa")
     try:
-        return path.relative_to(root).as_posix()
+        inside = path.relative_to(root).as_posix()
     except ValueError:
         raise Refused(f"{name} está fora do repositório {root}") from None
+    if path.is_dir():
+        there = changed_in(root, inside)
+        raise Refused(f"{name} é uma pasta: diga os arquivos, para não levar os de outra pessoa. "
+                      + (f"Os que mudaram nela: {subprocess.list2cmdline(there)}" if there else "Nela nada mudou"))
+    return inside
+
+
+def changed_in(root: Path, folder: str) -> list[str]:
+    """What a commit of this folder could take, new files and the ones that went away too."""
+    asked = (("diff", "--name-only", "--no-renames", "-z", "HEAD"), ("ls-files", "-z", "--others", "--exclude-standard"))
+    return sorted({name for args in asked for name in text(root, *args, "--", folder).split("\0") if name})
+
+
+def check_place(root: Path) -> None:
+    """The commit goes to the checkout this was called from. Called by its path from another one of the same repository, it would
+    commit there, on the branch of somebody else: refused, because the paths given may be of either."""
+    if root == HERE:
+        return
+    shared = lambda folder: git(folder, "rev-parse", "--path-format=absolute", "--git-common-dir", check=False).stdout.strip()
+    if (mine := shared(HERE)) and mine == shared(root):
+        raise Refused(f"este commit_paths.py é da pasta {HERE}, e foi chamado de {root}, que é outra do mesmo repositório. "
+                      "Entre na pasta em que o commit vai ser feito e chame o commit_paths.py dela")
 
 
 def hunks(root: Path, head: str, path: str) -> list[tuple[int, int, list[bytes], list[bytes]]]:
@@ -441,11 +462,13 @@ def main(argv: list[str] | None = None) -> int:
             return list_hunks(root, relative(root, options.list))
         if options.pre_commit:
             return pre_commit(root)
+        check_place(root)
         files = [relative(root, p) for p in options.paths]
         parts = asked_parts(files, options, lambda name: relative(root, name))
         if shared := [path for path in files if path in SHARED]:
             raise Refused(f"{shared[0]} é de todos os agentes: use --take {shared[0]} \"<regex dos seus trechos>\" "
-                          f"(veja --list {shared[0]})")
+                          f"(veja --list {shared[0]}). Se os {len(hunks(root, 'HEAD', shared[0]))} trechos dele forem todos seus: "
+                          f"--take {shared[0]} \"^\"")
         if not (files or parts):
             raise Refused("diga o que entra: arquivos, --take, --take-lines, --pick ou --patch")
         body = (options.message_file.read_text(encoding="utf-8-sig") if options.message_file

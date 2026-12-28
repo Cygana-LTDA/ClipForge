@@ -160,9 +160,7 @@ const files = (readdirSync(src, { recursive: true }) as string[]).map(name => na
 const sources = Object.fromEntries(files.map(name => [name, /\.(tsx?|mjs)$/.test(name) ? withoutProse(readFileSync(new URL(name, src), 'utf8')) : '']))
 
 test('each file is in the folder of its subject, and the folders only depend one way', () => {
-  // The pictures have no code and no direction.
-  const placed = Object.fromEntries(Object.entries(sources).filter(([name]) => folderOf(name) !== 'assets'))
-  assert.deepEqual(outOfPlace(placed, { folders: FOLDERS, onlyTypes: ONLY_TYPES, engine: ENGINE_READERS }), [])
+  assert.deepEqual(outOfPlace(sources, { folders: FOLDERS, onlyTypes: ONLY_TYPES, engine: ENGINE_READERS }), [])
 })
 
 test('what is out of place is refused with what to do, and doing it is enough', () => {

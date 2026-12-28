@@ -1,6 +1,9 @@
+using System.Text.Json;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
+using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ClipForge.Api.Tests;
 
@@ -90,6 +93,58 @@ public sealed class JobEndingTests : IClassFixture<AnimationLintQueueTests.Start
             await JobTestSupport.FinishAsync(sandbox, job, (_, _) => throw new InvalidOperationException("o disco encheu"));
             var kept = (await ReadAsync<Clip>(clip.Id))!;
             Assert.Equal(current == asked ? ("failed", "o disco encheu") : ("rendering", null), (kept.Status, kept.ErrorMessage));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_bar_of_a_cut_walks_with_the_frames_that_were_drawn(bool edited)
+    {
+        var project = new Project { Id = Guid.NewGuid(), Name = "Gravação", SourcePath = "fonte.mp4", DurationSeconds = 10 };
+        var clip = new Clip { Id = Guid.NewGuid(), ProjectId = project.Id, Title = "Corte", StartSeconds = 1.234, EndSeconds = 3.234, SubtitlesEnabled = false };
+        var job = Job.Create(JobKinds.Render, project.Id, clip.Id);
+        job.Progress = 5;       // where the queue puts a job that starts
+        object[] rows = [project, clip];
+        if (edited)
+        {
+            var edit = new EditDocument(1, 1.234, 3.234, new(), new(), new(false, []));
+            var revision = new EditRevision { Id = Guid.NewGuid(), ClipId = clip.Id, DocumentJson = JsonSerializer.Serialize(edit, new JsonSerializerOptions(JsonSerializerDefaults.Web)) };
+            job.EditRevisionId = revision.Id;
+            rows = [.. rows, revision];
+        }
+        await SavedAsync(job, rows);
+        var runner = new HalfDrawn(async () => (await ReadAsync<Job>(job.Id))!.Progress);
+        var render = new ClipRenderJob(JobTestSupport.Service<AppPaths>(), new(runner), new(new(runner)), NullLogger<ClipRenderJob>.Instance);
+
+        await using var db = sandbox.Factory.CreateDbContext();
+        var mine = await db.Jobs.SingleAsync(one => one.Id == job.Id);
+        await Assert.ThrowsAsync<IOException>(() => render.Definition.RunAsync!(db, mine, default));
+
+        Assert.Equal([5, 47], runner.Seen);     // half of the way from 5 to 90, and the rest is of the check of the file
+        // Three decimals of a second reach the cut as they were asked.
+        Assert.Equal(("1.234", "2"), (runner.After("-ss"), runner.After("-t")));
+    }
+
+    /// <summary>Says that half of the 120 frames are ready, waits until the bar moved, and stops there.</summary>
+    private sealed class HalfDrawn(Func<Task<int>> bar) : IExternalProcessRunner
+    {
+        private string[] asked = [];
+        internal List<int> Seen { get; } = [];
+        internal string After(string name) => asked[Array.IndexOf(asked, name) + 1];
+
+        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
+            executable == "ffprobe" ? Task.FromResult(new ProcessResult(0, "{}", "")) : throw new IOException("sem andamento");
+
+        public async Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput, Action<string>? onStandardError,
+            CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
+        {
+            asked = [.. arguments];
+            Seen.Add(await bar());
+            onStandardOutput!("frame=60");
+            while (await bar() == Seen[0]) await Task.Delay(5, ct);
+            Seen.Add(await bar());
+            throw new IOException("parou no meio");
         }
     }
 
