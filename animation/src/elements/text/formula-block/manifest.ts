@@ -58,6 +58,19 @@ export const formulaBlockEntry = defineEntry({
   },
 });
 
+/** `text.formula-block` v2: v1 that shrinks until its widest line fits. A formula that already fits keeps the pixels of v1, but for the emphasis, now in the color of the brand. */
+export const formulaBlockEntryV2 = defineEntry({
+  ...formulaBlockEntry,
+  version: 2,
+  props: {
+    ...formulaBlockEntry.props,
+    size: { ...formulaBlockEntry.props.size, label: 'Maior tamanho da fonte', description: 'A fórmula inteira diminui até a linha mais larga caber em maxWidth, sem passar de 40 px para baixo.' },
+    maxWidth: { type: 'integer', required: false, min: 120, max: 1080, label: 'Largura máxima (px)', description: 'Sem valor, a que cabe entre as margens a partir do x.' },
+    emphasisColor: { type: 'color', required: false, label: 'Cor de destaque', description: 'Sem valor, a cor de destaque da superfície.' },
+  },
+  formats: { horizontal: { ...formulaBlockEntry.formats!.horizontal, props: { ...formulaBlockEntry.formats!.horizontal!.props, maxWidth: { max: 1920 } } } },
+});
+
 export type FormulaAlign = 'left' | 'center' | 'right';
 
 export interface FormulaTerm {
@@ -78,7 +91,10 @@ export interface FormulaBlockProps {
   size: number;
   lineGap: number;
   color: string;
-  emphasisColor: string;
+  /** Always there in v1. */
+  emphasisColor?: string;
   staggerFrames: number;
   enterFrames: number;
+  /** From v2 on. */
+  maxWidth?: number;
 }

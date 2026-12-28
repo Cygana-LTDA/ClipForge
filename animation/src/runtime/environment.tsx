@@ -107,6 +107,12 @@ export function useFontFamily(token: 'display' | 'body' | (string & {})): string
   return `"${family.replace(/["\\]/g, '')}"`;
 }
 
+/** The handwriting of the diagrams (`hand`). A kit without one writes them in its title font: the token is a role there, not a missing file. */
+export function useDiagramFont(token: string): string {
+  const { fonts } = useEnvironment();
+  return useFontFamily(token === 'hand' && fonts.hand === undefined ? 'display' : token);
+}
+
 /** The asset (kind, URL and, for a video, its extracted frames) referenced by an asset prop. */
 export function useAsset(assetId: string): BootAsset {
   const { assets } = useEnvironment();

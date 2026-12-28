@@ -67,7 +67,7 @@ function follow(place: ScenePlace, owner: ResolvedLayer | null, start: number, s
   return { at: (frame) => placeOf(place, target, source.at, owner, frame + start)[axis], way: () => 1 };
 }
 
-const layersOf = ({ scene }: ScenePlace) => (scene.kind === 'layers' ? scene.layers : []);
+const layersOf = ({ scene }: ScenePlace) => scene.layers ?? [];
 /** Before it comes in and after it leaves, a layer is where it was on its first and on its last frame. */
 const heldIn = ({ startFrame, endFrame }: ResolvedLayer, frame: number) => Math.min(Math.max(frame, startFrame), endFrame - 1);
 

@@ -9,11 +9,11 @@ export interface Camera {
   current: number;
 }
 
-/** `cues[i]` is the frame in which the camera leaves for item `i`; the first item is there from frame 0. */
-export function cameraAt(frame: number, cues: readonly number[], scroll: number, curve: readonly [number, number, number, number]): Camera {
-  let current = 0;
-  for (let i = 1; i < cues.length; i++) if (frame >= cues[i]) current = i;
-  if (current === 0) return { position: 0, current };
+/** `cues[i]` is the frame in which the camera leaves for item `i`; item `from` is there from frame 0, and the ones before it were left behind. */
+export function cameraAt(frame: number, cues: readonly number[], scroll: number, curve: readonly [number, number, number, number], from = 0): Camera {
+  let current = from;
+  for (let i = from + 1; i < cues.length; i++) if (frame >= cues[i]) current = i;
+  if (current === from) return { position: from, current };
   return { current, position: interpolate(frame + 1, [cues[current], cues[current] + scroll], [current - 1, current], { easing: cubicBezier(...curve) }) };
 }
 

@@ -187,6 +187,8 @@ public sealed class AnimationExchangeTests
         Assert.Equal(["pixel"], sandbox.Tools.GetBrandGuides().Guides.Keys);
         var path = sandbox.Tools.BrandGuidesPath;
         File.WriteAllText(path, File.ReadAllText(path).Replace("#BE1622", "#FF0000"));
+        // Same length: a file written within one tick of the clock would keep the time the cache already knows.
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(2));
         var stale = Assert.Throws<AnimationEnvironmentException>(() => sandbox.Tools.GetBrandGuides());
         Assert.Equal("environment.brand_guides_invalid", stale.Code);
         Assert.Contains(stale.Issues!, issue => issue.Code == AnimationBrandGuideParser.ValueMismatchCode);

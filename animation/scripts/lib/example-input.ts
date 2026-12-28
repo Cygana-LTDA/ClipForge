@@ -151,7 +151,7 @@ export function prepareExample(documentPath: string, options: PrepareOptions): P
   const perspectiveScenes = composition.scenes.map((scene) => ({
     startFrame: scene.startFrame,
     endFrame: scene.endFrame,
-    perspective: ('layers' in scene && scene.layers ? scene.layers.map((layer) => layer.element) : [scene.template!]).some((entry) => inPerspective.has(`${entry.id}@${entry.version}`)),
+    perspective: [...(scene.kind === 'template' ? [scene.template] : []), ...(scene.layers ?? []).map((layer) => layer.element)].some((entry) => inPerspective.has(`${entry.id}@${entry.version}`)),
   }));
 
   return {

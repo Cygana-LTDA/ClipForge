@@ -1,0 +1,226 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "lotus",
+  "scenes": [
+    {
+      "id": "7e120002-0000-4000-8000-000000000003",
+      "name": "Marca-texto com quebra escolhida",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 50
+      },
+      "layers": [
+        {
+          "id": "7e120002-0000-4000-8000-000000000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7e120002-0000-4000-8000-000000000002",
+          "element": {
+            "id": "text.marker-highlight",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 1,
+          "props": {
+            "text": "Seu backup\n[[abre hoje]]?",
+            "startAt": 2,
+            "frames": 10,
+            "y": 760,
+            "size": 104
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e120002-0000-4000-8000-000000000006",
+      "name": "Palavras à esquerda, dentro da margem",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 50
+      },
+      "layers": [
+        {
+          "id": "7e120002-0000-4000-8000-000000000004",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7e120002-0000-4000-8000-000000000005",
+          "element": {
+            "id": "text.kinetic-word-stack",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 1,
+          "props": {
+            "words": [
+              "Copia",
+              "Testa",
+              "Abre"
+            ],
+            "emphasis": 2,
+            "align": "left",
+            "x": 120,
+            "y": 760,
+            "size": 150
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e120002-0000-4000-8000-000000000010",
+      "name": "Título com a cor escolhida, texto com largura própria",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 50
+      },
+      "layers": [
+        {
+          "id": "7e120002-0000-4000-8000-000000000007",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7e120002-0000-4000-8000-000000000008",
+          "element": {
+            "id": "text.scene-title",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 1,
+          "props": {
+            "text": "O [[teste]] do backup",
+            "top": 220,
+            "size": 96,
+            "keywordColor": "data.cyan"
+          }
+        },
+        {
+          "id": "7e120002-0000-4000-8000-000000000009",
+          "element": {
+            "id": "basic.text",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 2,
+          "props": {
+            "text": "Um texto que precisa caber numa coluna estreita ao lado de um desenho",
+            "x": 90,
+            "y": 900,
+            "size": 52,
+            "align": "left",
+            "anchor": "left",
+            "width": 460
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e120002-0000-4000-8000-000000000014",
+      "name": "Fórmula que encolhe para caber, com a fonte embaixo",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "7e120002-0000-4000-8000-000000000011",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7e120002-0000-4000-8000-000000000012",
+          "element": {
+            "id": "text.formula-block",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "terms": [
+              {
+                "tex": "\\text{disponível} ="
+              },
+              {
+                "tex": "\\frac{\\text{horas no ar}}{\\text{horas no ar} + \\text{horas parado}}",
+                "emphasisAt": 20
+              }
+            ],
+            "size": 110,
+            "staggerFrames": 0,
+            "enterFrames": 0,
+            "y": 860,
+            "x": 475,
+            "maxWidth": 800
+          }
+        },
+        {
+          "id": "7e120002-0000-4000-8000-000000000013",
+          "element": {
+            "id": "label.source-footnote",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "text": "Fonte: PLACEHOLDER, fórmula de exemplo",
+            "lang": "pt-BR"
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e120002-0000-4000-8000-000000000015",
+      "name": "Vírgula junto da palavra-chave",
+      "kind": "template",
+      "template": {
+        "id": "keyword-pill.scene",
+        "version": 4
+      },
+      "timing": {
+        "durationFrames": 50
+      },
+      "props": {
+        "hook": {
+          "text": "Testou o [[backup]], de verdade?"
+        }
+      }
+    }
+  ]
+}

@@ -199,8 +199,28 @@ public static class AnimationCanonicalJson
                 .Name("waveform").String(sonify.Waveform)
                 .Name("minHz").Number(sonify.MinHz)
                 .Name("maxHz").Number(sonify.MaxHz)
-                .Name("volume").Number(sonify.Volume)
-                .EndObject();
+                .Name("volume").Number(sonify.Volume);
+            // Written only when the document has it, so the composition of every other document keeps its bytes.
+            if (sonify.Scenes is { } scenes)
+            {
+                w.Name("scenes").BeginArray();
+                foreach (var (scene, sound) in scenes)
+                {
+                    w.BeginObject()
+                        .Name("scene").String(scene)
+                        .Name("mode").String(sound.Mode)
+                        .Name("scale").String(sound.Scale)
+                        .Name("waveform").String(sound.Waveform)
+                        .Name("minHz").Number(sound.MinHz)
+                        .Name("maxHz").Number(sound.MaxHz)
+                        .Name("volume").Number(sound.Volume)
+                        .EndObject();
+                }
+
+                w.EndArray();
+            }
+
+            w.EndObject();
         }
         else
         {

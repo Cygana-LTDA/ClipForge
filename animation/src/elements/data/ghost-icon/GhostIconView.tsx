@@ -1,4 +1,6 @@
-import { ICONS, type IconName, type IconShape } from './icons.ts';
+import { ICONS, LATER_ICONS, type AnyIconName, type IconShape } from './icons.ts';
+
+const SHAPES: Readonly<Record<AnyIconName, readonly IconShape[]>> = { ...ICONS, ...LATER_ICONS };
 
 function Shape({ shape }: { shape: IconShape }) {
   switch (shape.kind) {
@@ -19,7 +21,7 @@ function Shape({ shape }: { shape: IconShape }) {
  * keeps a thin line;
  * keep it at 3 px or more (lint: thin strokes vanish after compression).
  */
-export function GhostIconView({ icon, x, y, size, color, opacity, strokeWidth }: { icon: IconName; x: number; y: number; size: number; color: string; opacity: number; strokeWidth: number }) {
+export function GhostIconView({ icon, x, y, size, color, opacity, strokeWidth }: { icon: AnyIconName; x: number; y: number; size: number; color: string; opacity: number; strokeWidth: number }) {
   return (
     <svg
       width={size}
@@ -33,7 +35,7 @@ export function GhostIconView({ icon, x, y, size, color, opacity, strokeWidth }:
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {ICONS[icon].map((shape, i) => (
+      {SHAPES[icon].map((shape, i) => (
         <Shape key={i} shape={shape} />
       ))}
     </svg>

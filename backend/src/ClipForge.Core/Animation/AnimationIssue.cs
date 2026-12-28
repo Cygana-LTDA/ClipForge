@@ -120,6 +120,7 @@ public static class AnimationIssueCodes
     /// <summary>A formula outside the closed TeX grammar (<see cref="AnimationTex"/>).</summary>
     public const string PropsTexInvalid = "props.tex.invalid";
     public const string PropsRouteCrossesBorder = "props.route.crosses_border";
+    public const string PropsShotWithoutStart = "props.shots.start_missing";
 
     // Issues of a Lottie file (AnimationLottie), with the pointer inside that file: import refusal, never a document issue.
     public const string LottieStructureInvalid = "lottie.structure_invalid";
@@ -154,6 +155,8 @@ public static class AnimationIssueCodes
     public const string MusicEndsEarly = "audio.music.ends_early";
     public const string SonifyFrequencyRangeInverted = "audio.sonify.frequency_range_inverted";
     public const string SonifyNoDataScenes = "audio.sonify.no_data_scenes";
+    /// <summary>A <c>audio.sonify.scenes</c> item that names no DataSound scene, or one already named.</summary>
+    public const string SonifySceneInvalid = "audio.sonify.scene_invalid";
 
     /// <summary>An intra-scene frame prop (AnimationSceneFrames) at or after the end of its scene: the thing never appears.</summary>
     public const string FrameBeyondScene = "template.frame_beyond_scene";

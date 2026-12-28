@@ -6,8 +6,8 @@ import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useCues } from '../../shared/gesture.tsx';
 import { columnOf, lineLeft } from '../shared/column.ts';
 import { useTitleFace } from '../shared/face.ts';
-import { balanced, fitLines, KERNING_OFF, letters, placeWords } from '../shared/glyphs.ts';
-import { bandsOf, bandWidths, markedWords } from './logic.ts';
+import { balanced, fitParagraphs, KERNING_OFF, letters, placeParagraphs } from '../shared/glyphs.ts';
+import { bandsOf, bandWidths, markedParagraphs, markedWords } from './logic.ts';
 import { markerHighlightEntry, type MarkerHighlightProps } from './manifest.ts';
 
 const LINE_HEIGHT = 1.26;
@@ -17,6 +17,16 @@ const MAX_LINES = markerHighlightEntry.props.text.maxLines;
 
 /** text.marker-highlight v1. */
 export function MarkerHighlight({ props }: { props: MarkerHighlightProps }) {
+  const { words, marked } = markedWords(props.text);
+  return <Marked props={props} texts={[words]} marked={marked} />;
+}
+
+/** text.marker-highlight v2: the lines of the author. */
+export function MarkerHighlightV2({ props }: { props: MarkerHighlightProps }) {
+  return <Marked props={props} {...markedParagraphs(props.text)} />;
+}
+
+function Marked({ props, texts, marked }: { props: MarkerHighlightProps; texts: string[][]; marked: ReadonlySet<number> }) {
   const frame = useFrame();
   const { motion } = useBrand();
   const { block } = useSurface();
@@ -28,9 +38,10 @@ export function MarkerHighlight({ props }: { props: MarkerHighlightProps }) {
   const [start] = useCues(1, props.cueWord === undefined ? undefined : [props.cueWord], 0, props.startAt);
   const { horizontal } = useScreen();
   const column = columnOf(props.align, 'post', horizontal);
-  const { words, marked } = markedWords(props.text);
-  const size = fitLines(face, words, column.width, horizontal ? 2 : MAX_LINES, props.size, 52);
-  const lines = horizontal ? balanced(column.width, (room) => placeWords(face, words, size, room)) : placeWords(face, words, size, column.width);
+  const size = fitParagraphs(face, texts, column.width, horizontal ? 2 : MAX_LINES, props.size, 52);
+  // Lines the author broke stay as they are.
+  const even = horizontal && texts.length === 1;
+  const lines = even ? balanced(column.width, (room) => placeParagraphs(face, texts, size, room)) : placeParagraphs(face, texts, size, column.width);
   const bands = bandsOf(lines, marked);
   const widths = bandWidths(bands, frame, start, props.frames, motion.enterCurve);
   const height = Math.round(size * LINE_HEIGHT);

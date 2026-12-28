@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **O que atrapalhou quem produziu os vídeos (2026-12-28).** Opções e versões novas; documento salvo dá os mesmos quadros.
+  - Uma cena de template aceita `layers` por cima (v2 do documento): fonte, logotipo ou legenda sem refazer o template.
+  - Templates v4: `curiosity.scene`, `keyword-pill.scene`, `story.hook-reveal`, `story.myth-truth`, `data-sound.metric` e `data-sound.sequence`.
+  - Texto que cabe e respeita a quebra: `text.marker-highlight`, `text.kinetic-word-stack`, `text.formula-block` e `label.source-footnote` v2; `text.scene-title` e `basic.text` v3.
+  - Peças: `media.image` e `media.ken-burns` v2 (PNG recortado, deslize sem zoom), `basic.block` v2 (`still`, `corners`), `diagram.curved-arrow` v2, `diagram.tree` v2 (`cueWords`), `data.timeline-scroll` v2 (`startIndex`), `data.line-chart` v3 (`showGrid`), `data.sprite-swarm` v2 e `data.ghost-icon` v2 (`baby-neutral`).
+  - Salas sem narração: `at` em cada tomada e `showLabel` (`references/elements-perspective.md`).
+  - Sonify: `scale: "range"`, som próprio por cena em `scenes` e o tom em CSV (`references/audio.md`).
+  - Avisos novos: `lint.transition.texts_mixed`, `lint.gradient.banding` e `environment.build_stale`. O brilho padrão da marca e a legenda da cena que sai não geram aviso.
+  - Erro novo na validação: `props.shots.start_missing`, para a tomada de sala que só falhava no render.
+  - O Studio mostra, conta e edita as camadas por cima de um template (`references/studio.md`).
 - **Legenda corrigida, sobre imagem clara, com faixa e trecho próprio (2026-12-28).** Tudo opcional; documento salvo dá os mesmos quadros.
   - `audio.narration.captionFixes` (v2 do documento) troca ou esconde uma palavra da legenda pelo índice.
   - `text.caption` v7: `over`, `bandColor`, `fromWord` e `toWord`, também na versão nova de cada template com legenda.

@@ -1,7 +1,7 @@
 // The way of what walks along a line, as one picture over a frame of the video: the line, where it is every tenth of a
 // second, where it goes and when it reaches each node. Read on a phone by who will only watch the video. Pure: the
 // browser only takes the screenshot (scripts/path.ts), and the places come from the functions the render uses.
-import type { ResolvedComposition } from '../../src/composition/types.ts';
+import { isLayered, type ResolvedComposition } from '../../src/composition/types.ts';
 import { scenePlace, timingIn } from '../../src/elements/shared/scene-tracks.ts';
 import { walkerPose, walkOf, type Queue, type Walk } from '../../src/elements/shared/walk.ts';
 import { layerWalk } from '../../src/lint/layer-walk.ts';
@@ -35,7 +35,7 @@ function walkOrRefuse(...asked: Parameters<typeof layerWalk>): ReturnType<typeof
 /** The layer asked for: its id, or `cena/camada` counted from 0. One that is taken along answers with the walk it is in. */
 export function walkPicture(composition: ResolvedComposition, asked: string): WalkPicture {
   const [, reference, name] = /^([^=]+)(?:=(.*))?$/s.exec(asked) ?? [];
-  const all = composition.scenes.flatMap((scene, s) => (scene.kind === 'layers' ? scene.layers.map((layer, l) => ({ scene, layer, place: `${s}/${l}` })) : []));
+  const all = composition.scenes.flatMap((scene, s) => (isLayered(scene) ? scene.layers.map((layer, l) => ({ scene, layer, place: `${s}/${l}` })) : []));
   const walks = all.flatMap(({ scene, layer, place }) => {
     const start = scene.startFrame + layer.startFrame;
     const found = walkOrRefuse(layer, timingIn(scenePlace(composition, scene), layer, 'progress'), composition.width > composition.height);

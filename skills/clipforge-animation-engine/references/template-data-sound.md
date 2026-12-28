@@ -20,10 +20,11 @@ documento: `document-contract.md` e `docs/index.html#animacao-documento`.
 
 | Template | Quando usar | Duração |
 |---|---|---|
-| `data-sound.sequence` v3 | Vídeo inteiro numa cena, tempo fixo por métrica. É a estrutura `perItem` do §8.4. | `perItem` sobre `metrics`: n × 60 a n × 180 quadros. A cena é dividida igualmente (métrica k em `[⌊k·D/n⌋, ⌊(k+1)·D/n⌋)`). |
-| `data-sound.metric` v3 | Uma cena por métrica, quando cada métrica precisa seguir a narração (`timing` por índices de palavras) ou ter duração própria. | `range` 60–180 quadros por cena. |
+| `data-sound.sequence` v4 | Vídeo inteiro numa cena, tempo fixo por métrica. É a estrutura `perItem` do §8.4. | `perItem` sobre `metrics`: n × 60 a n × 180 quadros. A cena é dividida igualmente (métrica k em `[⌊k·D/n⌋, ⌊(k+1)·D/n⌋)`). |
+| `data-sound.metric` v4 | Uma cena por métrica, quando cada métrica precisa seguir a narração (`timing` por índices de palavras) ou ter duração própria. | `range` 60–180 quadros por cena. |
 
-**Versões.** Use a **v3**: a v2 com `surface`, o fundo do kit da marca. Sem ela vale `dark`, com os quadros da v2; em outro
+**Versões.** Use a **v4**: a v3 com `safe` inteiro dentro da área conservadora, o título sem palavra sozinha na segunda linha e
+`baby-neutral` entre os ícones. A v3 é a v2 com `surface`, o fundo do kit da marca. Sem ela vale `dark`, com os quadros da v2; em outro
 fundo, número, eixo, pílula e fonte usam a tinta dele, e a métrica sem `color` sai no destaque da marca. As cores `data.*`
 foram feitas para o escuro. A v2 é igual à v1 em props, duração e desenho, só o `layout` padrão é `safe`. A v1 continua no catálogo com `reference` como
 padrão, para as revisões salvas renderizarem como antes; uma v1 com
@@ -74,7 +75,7 @@ bloqueia (§6.10): a entrega fica bloqueada. Por isso a v2 usa `safe` por padrã
 (todo texto acima de 1580, gráfico mais baixo). `reference` continua como opção
 para prévias que imitam a referência, sabendo que não passa no lint de entrega.
 
-**Na tela deitada** (só a v3): título, valor e ano à esquerda, gráfico à direita e fonte embaixo. `safe` termina acima da
+**Na tela deitada** (v3 em diante): título, valor e ano à esquerda, gráfico à direita e fonte embaixo. `safe` termina acima da
 faixa da legenda; `reference` é para vídeo sem legenda e desce o gráfico até a fonte. A unidade vai embaixo do número,
 menos `%`.
 
@@ -149,7 +150,7 @@ reais e não podem ir para publicação). Resumo do formato:
 A mesma métrica como cena própria:
 
 ```json
-{ "kind": "template", "template": { "id": "data-sound.metric", "version": 3 },
+{ "kind": "template", "template": { "id": "data-sound.metric", "version": 4 },
   "timing": { "wordStart": 0, "wordEnd": 11 },
   "props": { "dataRef": "population", "color": "data.cyan", "icon": "people", "page": 1, "pageCount": 6 } }
 ```

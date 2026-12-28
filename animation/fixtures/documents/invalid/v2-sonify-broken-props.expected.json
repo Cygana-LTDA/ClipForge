@@ -1,0 +1,18 @@
+{
+  "document": "v2-sonify-broken-props.json",
+  "context": "../../context/sonify.context.json",
+  "note": "As únicas cenas data-sound.* estão com props ausente ou em lista: só o erro das props, sem dizer que a cena não é data-sound.* nem que o documento sairia em silêncio.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/scenes/0/props"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/scenes/1/props"
+    }
+  ]
+}

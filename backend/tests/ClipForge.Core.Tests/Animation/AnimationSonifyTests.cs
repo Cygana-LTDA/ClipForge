@@ -55,6 +55,38 @@ public sealed class AnimationSonifyTests
         Assert.Equal(expected.SelectMany(segment => segment.Levels), actual.SelectMany(segment => segment.Levels));
     }
 
+    /// <summary>A scene with a sound of its own plays it; the others play the sound of the document, sample by sample.</summary>
+    [Fact]
+    public void A_scene_may_have_its_own_sound()
+    {
+        var composition = FixtureComposition();
+        var last = composition.Scenes[^1];
+        var alone = AnimationSonify.Synthesize(composition with { Sonify = Triangle });
+        var mixed = AnimationSonify.Synthesize(composition with
+        {
+            Sonify = Triangle with { Scenes = [new(composition.Scenes[^2].Id.ToUpperInvariant(), Triangle with { Scale = "range", Waveform = "sine", MinHz = 110, MaxHz = 440 })] },
+        });
+        var (from, to) = (composition.Scenes[^2].StartFrame * AnimationSonify.SamplesPerFrame, last.StartFrame * AnimationSonify.SamplesPerFrame);
+        Assert.Equal(alone[..from], mixed[..from]);
+        Assert.NotEqual(alone[from..to], mixed[from..to]);
+        Assert.Equal(alone[to..], mixed[to..]);
+    }
+
+    /// <summary>The tone of each frame, to check a sound without hearing it: the value drawn and the pitch it plays.</summary>
+    [Fact]
+    public void The_tone_of_each_frame_follows_the_line()
+    {
+        var composition = FixtureComposition();
+        var falling = composition.Scenes[^2];
+        var tones = AnimationSonify.Tone(composition with { Sonify = Triangle with { Scale = "range" } }).Where(tone => tone.SceneId == falling.Id).ToArray();
+        Assert.Equal(Enumerable.Range(falling.StartFrame, falling.DurationFrames), tones.Select(tone => tone.Frame));
+        Assert.Equal((880, 1), (Math.Round(tones[0].Hz, 6), tones[0].Level));
+        Assert.Equal((220, 0), (Math.Round(tones[^1].Hz, 6), tones[^1].Level));
+        Assert.True(tones[0].Value > tones[^1].Value);
+        Assert.All(tones.Zip(tones.Skip(1)), pair => Assert.True(pair.Second.Hz <= pair.First.Hz));
+        Assert.Throws<ArgumentException>(() => AnimationSonify.Tone(composition));
+    }
+
     /// <summary>
     /// Bit-exact: the PCM is a pure function of the composition. The golden hash pins it across machines and
     /// runtimes (the synthesis uses only + − × ÷ and floor; no Math.Sin/Pow whose last bit may vary).

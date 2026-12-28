@@ -38,6 +38,12 @@ const DRAWN = [
   },
 ];
 
+// A figure cut out of its background: what is around it stays transparent, for media.image without a background.
+const CUTOUT = {
+  file: 'placeholder-cutout.png', size: [600, 720],
+  shapes: [box(60, 0, 480, 480, '0xf4f1de'), box(120, 60, 360, 300, '0x14213d'), box(240, 480, 120, 120, '0xf4f1de'), box(120, 600, 360, 120, '0xf4f1de')],
+};
+
 // drawtext runs with the font folder as cwd so the filter needs no drive letter (the colon breaks the filter syntax).
 function text(label, y, size) {
   return `drawtext=fontfile=${FONT}:text='${label}':fontcolor=white:fontsize=${size}:x=(w-text_w)/2:y=${y}:box=1:boxcolor=black@0.55:boxborderw=24`;
@@ -53,7 +59,7 @@ function run(args) {
 
 const names = process.argv.slice(2);
 const videoAt = process.argv.indexOf('--video');
-const known = [...DRAWN, ...IMAGES].map(({ file }) => file);
+const known = [...DRAWN, ...IMAGES, CUTOUT].map(({ file }) => file);
 const unknown = videoAt === -1 ? names.filter((name) => !known.includes(name)) : [];
 if (unknown.length > 0 || (videoAt !== -1 && names.length !== 2)) {
   console.error(`${unknown.length > 0 ? `não conheço ${unknown.join(', ')}` : '--video pede só a pasta'}. Imagens: ${known.join(', ')}`);
@@ -73,6 +79,12 @@ for (const image of IMAGES.filter(wanted)) {
     '-vf', `${STRIPES},${text('PLACEHOLDER', '1640', 90)},${text(image.label, '1760', 64)}`,
     '-frames:v', '1', '-q:v', '5', join(here, image.file),
   ]);
+}
+
+if (wanted(CUTOUT)) {
+  const [w, h] = CUTOUT.size;
+  // `replace` writes the opacity of the box too; without it the box is painted on nothing and stays invisible.
+  run(['-f', 'lavfi', '-i', `color=c=black@0:s=${w}x${h},format=rgba`, '-vf', CUTOUT.shapes.map((shape) => `${shape}:replace=1`).join(','), '-frames:v', '1', join(here, CUTOUT.file)]);
 }
 
 if (videoAt !== -1) {

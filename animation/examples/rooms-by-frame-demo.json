@@ -1,0 +1,136 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "lotus",
+  "scenes": [
+    {
+      "id": "7e120008-0000-4000-8000-000000000004",
+      "name": "Sala da equipe sem voz, pasta sem nome",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 150
+      },
+      "layers": [
+        {
+          "id": "7e120008-0000-4000-8000-000000000002",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 0,
+          "props": {
+            "surface": "folds",
+            "pattern": "none"
+          }
+        },
+        {
+          "id": "7e120008-0000-4000-8000-000000000001",
+          "element": {
+            "id": "character.client",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 1,
+          "props": {
+            "who": "pixel-person"
+          }
+        },
+        {
+          "id": "7e120008-0000-4000-8000-000000000003",
+          "element": {
+            "id": "scene.team-room",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 2,
+          "props": {
+            "person": "7e120008-0000-4000-8000-000000000001",
+            "shots": [
+              {
+                "shot": "half"
+              },
+              {
+                "at": 80,
+                "shot": "detail"
+              }
+            ],
+            "arriveAt": 10,
+            "showAt": 30,
+            "startAt": 85,
+            "endAt": 130,
+            "showLabel": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e120008-0000-4000-8000-000000000008",
+      "name": "Suporte sem voz, com o nome só no detalhe",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 150
+      },
+      "layers": [
+        {
+          "id": "7e120008-0000-4000-8000-000000000006",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 0,
+          "props": {
+            "pattern": "none"
+          }
+        },
+        {
+          "id": "7e120008-0000-4000-8000-000000000005",
+          "element": {
+            "id": "character.client",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 1,
+          "props": {
+            "who": "pixel-person"
+          }
+        },
+        {
+          "id": "7e120008-0000-4000-8000-000000000007",
+          "element": {
+            "id": "scene.support-room",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 2,
+          "props": {
+            "person": "7e120008-0000-4000-8000-000000000005",
+            "shots": [
+              {
+                "shot": "half"
+              },
+              {
+                "at": 80,
+                "shot": "detail"
+              }
+            ],
+            "arriveAt": 10,
+            "showAt": 30,
+            "startAt": 85,
+            "endAt": 130
+          }
+        }
+      ]
+    }
+  ]
+}

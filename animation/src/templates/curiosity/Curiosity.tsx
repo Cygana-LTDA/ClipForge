@@ -48,7 +48,7 @@ function LabelView({ label, index, accent }: { label: CuriosityLabel; index: num
               anchorY={label.y}
               labelX={label.toX ?? label.x + 200}
               labelY={label.toY ?? label.y - 140}
-              size={LABEL_SIZE}
+              size={label.size ?? LABEL_SIZE}
               color={fg}
               textColor={fg}
               fontFamily={family}
@@ -60,7 +60,7 @@ function LabelView({ label, index, accent }: { label: CuriosityLabel; index: num
         }
         const entrance = chipEntrance(local, 6);
         return (
-          <ChipView text={label.text} x={label.x} y={label.y} align="center" size={LABEL_SIZE} dotColor={dot} background={chipBackground} textColor={fg} fontFamily={chipFamily} tracking={CHIP_FACE_V2.tracking} opacity={entrance.opacity} dy={entrance.dy} mark={mark} />
+          <ChipView text={label.text} x={label.x} y={label.y} align="center" size={label.size ?? LABEL_SIZE} dotColor={dot} background={chipBackground} textColor={fg} fontFamily={chipFamily} tracking={CHIP_FACE_V2.tracking} opacity={entrance.opacity} dy={entrance.dy} mark={mark} />
         );
       }}
     </At>

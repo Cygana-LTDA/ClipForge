@@ -21,7 +21,7 @@ const CARD_WIDTH = 730;
 const TOP = 200;
 const BOTTOM = 1380;
 
-/** data.timeline-scroll v1. */
+/** data.timeline-scroll v1 and v2: only v2 has `startIndex`. */
 export function TimelineScroll({ props }: { props: TimelineScrollProps }) {
   const frame = useFrame();
   const { horizontal } = useScreen();
@@ -32,8 +32,10 @@ export function TimelineScroll({ props }: { props: TimelineScrollProps }) {
   const display = useFontFamily('display');
   const body = useFontFamily('body');
   const { outline: line, track: inactive } = surface;
-  const cues = useCues(props.items.length, props.cueWords, props.hold + props.scroll);
-  const { position, current } = cameraAt(frame, cues, props.scroll, motion.enterCurve);
+  const from = Math.min(props.startIndex ?? 0, props.items.length - 1);
+  const each = props.hold + props.scroll;
+  const cues = useCues(props.items.length, props.cueWords, each, -from * each);
+  const { position, current } = cameraAt(frame, cues, props.scroll, motion.enterCurve, from);
   if (horizontal) return <TimelineLane props={props} position={position} current={current} />;
   const centerOf = (index: number) => props.y + (index - position) * STEP;
   const clamp = (y: number) => Math.max(TOP, Math.min(BOTTOM, y));

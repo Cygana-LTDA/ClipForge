@@ -8,7 +8,7 @@ Conteúdo:
 
 - [Gesto da marca](#gesto-da-marca)
 - [Superfícies](#superfícies)
-- [`basic.block` v1](#basicblock-v1)
+- [`basic.block` v2](#basicblock-v2)
 - [`texture.brand-ground` v1](#texturebrand-ground-v1)
 - [`brand.sign-off` v1](#brandsign-off-v1)
 - [Ver um gesto em vídeo](#ver-um-gesto-em-vídeo)
@@ -73,18 +73,22 @@ da camada `texture.brand-ground` que está por cima (`surface`). Sem fundo da ma
   `rgba(255,…)` fixos.
 - O lint de layout mede o contraste nos pixels atrás do texto, então vale para qualquer superfície.
 
-## `basic.block` v1
+## `basic.block` v2
 
 Retângulo cheio com o gesto. É o bloco vermelho do passo atual da Pixel e o retângulo cinza do teste de
 aceite dos gestos.
 
 ```json
-{ "element": { "id": "basic.block", "version": 1 },
+{ "element": { "id": "basic.block", "version": 2 },
   "props": { "x": 290, "y": 400, "width": 500, "height": 220, "color": "accent", "index": 0, "count": 3 } }
 ```
 
 `index` e `count` dizem qual parte do grupo este bloco é: a marca decide a ordem e o intervalo. `exit`
 faz o bloco sair com o gesto no fim da camada; sem ele, fica até o corte.
+
+A v2 acrescenta `still` (parado do primeiro ao último quadro) e `corners` (`all`, `top`, `bottom`, `left`, `right`, `none`:
+quais cantos são redondos), para emendar dois blocos numa barra só. Nela, o bloco da Lotus Squad vem do lado em que está no
+grupo (as camadas `basic.block` da cena com o mesmo `count`), não do lado que o `index` daria.
 
 ## `texture.brand-ground` v1
 

@@ -66,12 +66,20 @@ export const MEDIA_LOOK_FIELDS = {
   background: { type: 'color', required: false, default: 'bg', label: 'Fundo (atrás de contain)' },
 } satisfies Record<string, PropSchema>;
 
+/** The same without a color behind: nothing is painted there unless the author asks. From v2 of media.image and media.ken-burns on. */
+export const MEDIA_LOOK_FIELDS_V2 = {
+  ...MEDIA_LOOK_FIELDS,
+  fit: { ...MEDIA_LOOK_FIELDS.fit, description: 'cover enche a caixa cortando o excesso; contain mostra a imagem inteira, e a sobra fica com `background`.' },
+  background: { type: 'color', required: false, label: 'Cor atrás da imagem', description: 'Aparece na sobra do contain e nas partes transparentes do arquivo. Sem valor, nada: ali se vê a camada de baixo.' },
+} satisfies Record<string, PropSchema>;
+
 export interface MediaLookProps {
   fit: PictureFit;
   focusX: number;
   focusY: number;
   dim: number;
-  background: string;
+  /** Optional from v2 on. */
+  background?: string;
 }
 
 /** Zoom and pan of a Ken Burns (percent of the box for the focus points). */
@@ -83,6 +91,22 @@ export const KEN_BURNS_FIELDS = {
   toX: { type: 'integer', required: false, default: 50, min: 0, max: 100, label: 'Foco final x (%)' },
   toY: { type: 'integer', required: false, default: 50, min: 0, max: 100, label: 'Foco final y (%)' },
   easing: { type: 'enum', required: false, default: 'ease-in-out', values: [...KEN_BURNS_EASINGS], label: 'Curva' },
+} satisfies Record<string, PropSchema>;
+
+const way = (label: string, base: string, edges: string): PropSchema => ({ type: 'integer', required: false, min: 0, max: 100, label, description: `Onde a câmera está sobre a imagem: ${edges}. Sem valor, ${base}.` });
+const ACROSS = '0 na borda esquerda, 100 na direita';
+const DOWN = '0 no topo, 100 na base';
+
+/**
+ * The camera of media.ken-burns v2: `from` and `to` are places over the whole picture, from edge to edge, so what the
+ * cover cut is part of the way and the camera moves with a zoom of 1 too.
+ */
+export const KEN_BURNS_FIELDS_V2 = {
+  ...KEN_BURNS_FIELDS,
+  fromX: way('Começo na horizontal (%)', 'focusX', ACROSS),
+  fromY: way('Começo na vertical (%)', 'focusY', DOWN),
+  toX: way('Fim na horizontal (%)', 'focusX', ACROSS),
+  toY: way('Fim na vertical (%)', 'focusY', DOWN),
 } satisfies Record<string, PropSchema>;
 
 export interface KenBurnsFieldProps {

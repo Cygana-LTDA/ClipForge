@@ -42,11 +42,15 @@ export interface LineChartViewProps {
   marks?: { scale?: TextMark; axis?: TextMark };
   /** Without it, the ink of v1. */
   ink?: ChartInk;
+  /** The lines of the plot (top, base, zero and the ticks); the axis labels are not part of them. */
+  grid?: boolean;
+  /** Room of the widest digits of the brand fonts for the first and the last label; without it, the last one passes the margin by a pixel, as it always did. */
+  wideDigits?: boolean;
 }
 
 const ABS: CSSProperties = { position: 'absolute', left: 0, top: 0 };
 
-export function LineChartView({ state, frame, box, color, fill, fontFamily, scaleLabel, xAxis, marks, ink = CHART_INK }: LineChartViewProps) {
+export function LineChartView({ state, frame, box, color, fill, fontFamily, scaleLabel, xAxis, marks, ink = CHART_INK, grid = true, wideDigits = false }: LineChartViewProps) {
   // Gradient ids must be valid in url(#…); useId output can contain ':'.
   const uid = `cfdl${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const { width, height, horizontal, textArea } = useScreen();
@@ -80,12 +84,12 @@ export function LineChartView({ state, frame, box, color, fill, fontFamily, scal
           </radialGradient>
         </defs>
         {/* Top gridline: where the current scale label applies. */}
-        <line x1={box.left} y1={box.top} x2={box.right} y2={box.top} stroke={ink.grid} strokeWidth={3} strokeDasharray="10 14" />
-        <line x1={box.left} y1={box.bottom} x2={box.right} y2={box.bottom} stroke={ink.grid} strokeWidth={3} />
-        {state.domain.min < 0 && (
+        {grid && <line x1={box.left} y1={box.top} x2={box.right} y2={box.top} stroke={ink.grid} strokeWidth={3} strokeDasharray="10 14" />}
+        {grid && <line x1={box.left} y1={box.bottom} x2={box.right} y2={box.bottom} stroke={ink.grid} strokeWidth={3} />}
+        {grid && state.domain.min < 0 && (
           <line x1={box.left} y1={zeroY} x2={box.right} y2={zeroY} stroke={ink.grid} strokeWidth={3} strokeDasharray="4 10" />
         )}
-        {ticks.map((t) => {
+        {(grid ? ticks : []).map((t) => {
           const x = map.x(t);
           return <line key={t} x1={x} y1={box.bottom} x2={x} y2={box.bottom + tickLength} stroke={t <= state.head ? ink.tickPassed : ink.tickFuture} strokeWidth={3} />;
         })}
@@ -121,7 +125,7 @@ export function LineChartView({ state, frame, box, color, fill, fontFamily, scal
           const text = formatX(t, xAxis.format, xAxis.locale);
           // Width estimate from the character count (no text measurement in
           // the frame): keeps the first/last label inside the safe margins.
-          const half = (text.length * tickSize * 0.6) / 2;
+          const half = (text.length * tickSize * (wideDigits ? 0.66 : 0.6)) / 2;
           const center = Math.min(textRight - half, Math.max(textLeft + half, map.x(t)));
           return (
             <div

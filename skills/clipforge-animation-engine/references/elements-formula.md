@@ -1,4 +1,4 @@
-# Fórmula em TeX: `text.formula-block` v1
+# Fórmula em TeX: `text.formula-block` v2
 
 O elemento desenha uma fórmula com o KaTeX, como texto do DOM (o lint mede cada
 termo), por partes: cada item de `terms[]` entra depois do anterior e pode
@@ -14,8 +14,9 @@ fundo ou em `overlay`. As props, com padrões e limites, estão no manifesto.
 - Sem `at`, o termo entra `staggerFrames` depois do anterior. O termo que ainda
   não entrou guarda o lugar, então nada se move na tela.
 - `emphasisAt` leva o termo à `emphasisColor` em 8 quadros; `emphasisEnd` volta.
-- `newLine: true` começa outra linha. O elemento não quebra linha sozinho: se o
-  lint acusar área segura, reduza `size` ou divida em linhas.
+- `newLine: true` começa outra linha. O elemento não quebra linha sozinho.
+- Na v2, a linha que não cabe em `maxWidth` (sem valor, o que sobra até as margens) encolhe até caber, nunca abaixo de 40 px.
+  Se ainda assim o lint acusar área segura, divida em linhas. A v1 não encolhe.
 
 ```json
 { "terms": [

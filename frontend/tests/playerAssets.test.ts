@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { awaitsAssets, describeAsset, refusalReasons, toBoot } from '../src/animation/playerAssets.ts'
+import { awaitsAssets, describeAsset, referencedData, refusalReasons, toBoot } from '../src/animation/playerAssets.ts'
 
 const absolute = (path: string) => 'http://api.test' + path
 const animation = JSON.parse(readFileSync(new URL('../../animation/examples/assets/placeholder-check.json', import.meta.url), 'utf8'))
@@ -33,6 +33,19 @@ test('the Player waits for every project asset the composition uses, in any laye
   assert.equal(awaitsAssets(composition, list, { aaaa: boot }), true)
   assert.equal(awaitsAssets(composition, list, { AAAA: boot, bbbb: boot }), false)
   assert.equal(awaitsAssets({ scenes: [] } as unknown as Parameters<typeof awaitsAssets>[0], list, {}), false)
+})
+
+test('a scene of a template counts the layers over it: its images and its data', () => {
+  const composition = { scenes: [
+    { kind: 'template', props: { dataRef: 'do-template' }, layers: [{ props: { asset: 'AAAA' } }, { props: { series: [{ dataRef: 'da-camada' }] } }] },
+    { kind: 'template', props: { title: 'Sem camadas' } },
+    { kind: 'layers', layers: [{ props: { dataRef: 'livre' } }] },
+  ] } as unknown as Parameters<typeof awaitsAssets>[0]
+  const list = [{ assetId: 'aaaa' }] as unknown as Parameters<typeof awaitsAssets>[1]
+  assert.equal(awaitsAssets(composition, list, {}), true, 'the Player waits for the image')
+  assert.equal(awaitsAssets(composition, list, { aaaa: { kind: 'image', url: '' } }), false)
+  assert.deepEqual([...referencedData(composition)].sort(), ['da-camada', 'do-template', 'livre'])
+  assert.deepEqual([...referencedData(null)], [])
 })
 
 test('the picker shows size and duration of a Lottie and of a video', () => {

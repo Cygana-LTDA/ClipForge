@@ -34,8 +34,7 @@ export function lottieTextIssues(composition: ResolvedComposition, assets: reado
   const texts = new Map(assets.filter((asset) => asset.data !== undefined).map((asset) => [asset.assetId.toLowerCase(), lottieTextLayers(asset.data)]));
   const issues: LintIssue[] = [];
   composition.scenes.forEach((scene, i) => {
-    if (scene.kind !== 'layers') return;
-    scene.layers.forEach((layer, j) => {
+    scene.layers?.forEach((layer, j) => {
       const asset = layer.props.asset;
       const count = typeof asset === 'string' ? (texts.get(asset.toLowerCase()) ?? 0) : 0;
       if (count === 0) return;

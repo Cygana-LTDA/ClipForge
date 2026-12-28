@@ -35,3 +35,5 @@ export function curveMiddle(path: readonly Pt[]): Pt {
 /** Progress at which the counter badge starts to appear: once the tip passed the middle. */
 export const COUNTER_AT = 0.5;
 export const COUNTER_RADIUS = 26;
+/** Radius of the badge from the size of the number, of the versions where the author chooses it. */
+export const COUNTER_ROOM = 0.93;

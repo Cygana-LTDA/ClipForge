@@ -43,6 +43,12 @@ export const mythTruthEntryV3 = defineEntry({
   props: { ...mythTruthEntryV2.props, caption: STORY_COMMON_FIELDS_V3.caption },
 });
 
+/** `story.myth-truth` v4: with a caption on, the claim, the stamp and the explanation go up to leave its lines free. Without one, the pixels of v3. */
+export const mythTruthEntryV4 = defineEntry({
+  ...mythTruthEntryV3,
+  version: 4,
+});
+
 export interface MythTruthProps extends StoryCommonProps {
   claim: string;
   verdict: 'myth' | 'truth';

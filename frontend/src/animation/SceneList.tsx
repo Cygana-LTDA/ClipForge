@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import type { CatalogEntry, ResolvedComposition, ValidationIssue } from '@clipforge/animation'
-import { asArr, asObj, findEntry, newId, timingLabel, uniqueSceneName } from './documentModel'
+import { asArr, asObj, newId, sceneContent, timingLabel, uniqueSceneName } from './documentModel'
 import type { Obj } from './documentModel'
 
 type Props = {
@@ -73,13 +73,12 @@ export default memo(function SceneList({ scenes, selected, composition, issues, 
     {scenes.map((raw, index) => {
       const scene = asObj(raw)
       const resolved = resolvedById.get(scene.id)
-      const template = scene.kind === 'template' ? findEntry(templates, scene.template) : undefined
       const sceneErrors = errorsByScene.get(index) ?? 0
       return <li key={typeof scene.id === 'string' ? scene.id + index : index} aria-current={index === selected ? 'true' : undefined}>
         <button type="button" className="animation-scene-button" onClick={() => onSelect(index)}>
           <strong>{index + 1}. {typeof scene.name === 'string' && scene.name ? scene.name : '(sem nome)'}</strong>
           <span className="animation-muted">
-            {scene.kind === 'template' ? template?.name ?? String(asObj(scene.template).id ?? 'template?') : asArr(scene.layers).length + ' camadas'}
+            {sceneContent(scene, templates)}
             {' · '}{timingLabel(scene.timing)}
             {resolved && ' · ' + resolved.startFrame + '–' + (resolved.endFrame - 1)}
           </span>

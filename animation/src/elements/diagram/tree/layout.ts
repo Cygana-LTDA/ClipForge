@@ -157,7 +157,11 @@ export interface NodeProgress {
 }
 
 export function nodeProgress(frame: number, index: number, hasEdge: boolean, timing: TreeTiming): NodeProgress {
-  const local = frame - nodeStart(index, timing);
+  return progressFrom(frame - nodeStart(index, timing), hasEdge, timing);
+}
+
+/** The same `local` frames after the node starts. */
+export function progressFrom(local: number, hasEdge: boolean, timing: Omit<TreeTiming, 'stagger'>): NodeProgress {
   const edge = hasEdge ? drawProgress(local, timing.edgeFrames) : 1;
   const box = drawProgress(local - (hasEdge ? timing.edgeFrames : 0), timing.nodeFrames);
   return { edge: local < 0 ? 0 : edge, box, label: Math.max(0, Math.min(1, (box - 0.5) / 0.5)) };

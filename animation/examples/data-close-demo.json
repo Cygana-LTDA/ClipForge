@@ -1,0 +1,237 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "data": [
+    {
+      "id": "sinal",
+      "label": "Sinal (PLACEHOLDER)",
+      "unit": "pontos",
+      "curve": "linear",
+      "points": [
+        [
+          2000,
+          70
+        ],
+        [
+          2005,
+          72
+        ],
+        [
+          2010,
+          71
+        ],
+        [
+          2012,
+          69
+        ],
+        [
+          2015,
+          73
+        ],
+        [
+          2020,
+          75
+        ],
+        [
+          2025,
+          74
+        ]
+      ],
+      "source": {
+        "publisher": "PLACEHOLDER — not a real source",
+        "title": "PLACEHOLDER — not real data",
+        "url": "https://example.org/placeholder",
+        "accessedAt": "2026-12-10"
+      }
+    },
+    {
+      "id": "outro",
+      "label": "Outro sinal (PLACEHOLDER)",
+      "unit": "pontos",
+      "curve": "linear",
+      "points": [
+        [
+          2000,
+          20
+        ],
+        [
+          2010,
+          42
+        ],
+        [
+          2020,
+          35
+        ],
+        [
+          2025,
+          60
+        ]
+      ],
+      "source": {
+        "publisher": "PLACEHOLDER — not a real source",
+        "title": "PLACEHOLDER — not real data",
+        "url": "https://example.org/placeholder",
+        "accessedAt": "2026-12-10"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "7e120006-0000-4000-8000-000000000004",
+      "name": "Duas séries, uma grade só",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "7e120006-0000-4000-8000-000000000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7e120006-0000-4000-8000-000000000002",
+          "element": {
+            "id": "data.line-chart",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "dataRef": "sinal",
+            "color": "accentHi",
+            "plotTop": 700,
+            "plotBottom": 1300,
+            "lang": "pt-BR"
+          }
+        },
+        {
+          "id": "7e120006-0000-4000-8000-000000000003",
+          "element": {
+            "id": "data.line-chart",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "dataRef": "outro",
+            "color": "fg",
+            "plotTop": 860,
+            "plotBottom": 1300,
+            "lang": "pt-BR",
+            "showScale": false,
+            "showXAxis": false,
+            "showGrid": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e120006-0000-4000-8000-000000000007",
+      "name": "Enxame completo, com o ponto do tamanho pedido",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 50
+      },
+      "layers": [
+        {
+          "id": "7e120006-0000-4000-8000-000000000005",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7e120006-0000-4000-8000-000000000006",
+          "element": {
+            "id": "data.sprite-swarm",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 1,
+          "props": {
+            "count": 40,
+            "icon": "dot",
+            "iconSize": 44,
+            "left": 140,
+            "right": 860,
+            "top": 600,
+            "bottom": 1200,
+            "fillFrames": 20,
+            "color": "accentHi"
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e120006-0000-4000-8000-000000000011",
+      "name": "Bebê sorrindo e bebê neutro",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "7e120006-0000-4000-8000-000000000008",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7e120006-0000-4000-8000-000000000009",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "icon": "baby",
+            "x": 320,
+            "opacity": 1,
+            "color": "lightGray"
+          }
+        },
+        {
+          "id": "7e120006-0000-4000-8000-000000000010",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 2,
+          "props": {
+            "icon": "baby-neutral",
+            "x": 760,
+            "opacity": 1,
+            "color": "lightGray"
+          }
+        }
+      ]
+    }
+  ]
+}

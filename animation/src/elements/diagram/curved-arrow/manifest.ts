@@ -1,6 +1,6 @@
 import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
-import type { LineStyle } from '../draw.ts';
+import { DRAW_EASINGS, type DrawEasing, type LineStyle } from '../draw.ts';
 import { arrowField, drawFramesField, handField, lineStyleField, seedField, strokeWidthField, WIDE_ENDS } from '../fields.ts';
 import type { ArrowMode } from '../line.ts';
 
@@ -57,7 +57,24 @@ export const curvedArrowEntry = defineEntry({
   formats: { horizontal: { props: WIDE_ENDS } },
 });
 
+/** `diagram.curved-arrow` v2: v1 with the pace of the line and the size of the counter, whose badge takes the color of the brand. */
+export const curvedArrowEntryV2 = defineEntry({
+  ...curvedArrowEntry,
+  version: 2,
+  props: {
+    ...CURVED_ARROW_FIELDS,
+    counterColor: { ...CURVED_ARROW_FIELDS.counterColor, default: 'accent', description: 'O número sai em branco ou preto, o que contrastar mais.' },
+    counterSize: { type: 'integer', required: false, default: 28, min: 24, max: 120, label: 'Tamanho do número' },
+    easing: { type: 'enum', required: false, default: 'ease-out', values: [...DRAW_EASINGS], label: 'Ritmo do traço', description: 'ease-out desacelera no fim; linear anda igual o tempo todo; ease-in-out acelera e desacelera.' },
+  },
+  formats: { horizontal: { props: { ...WIDE_ENDS, counterSize: { default: 40, min: 40 } } } },
+});
+
 export interface CurvedArrowProps {
+  /** From v2 on. */
+  counterSize?: number;
+  easing?: DrawEasing;
+
   x1: number;
   y1: number;
   x2: number;

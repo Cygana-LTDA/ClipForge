@@ -1,5 +1,6 @@
 import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
+import { cueWordsField } from '../../shared/cue-field.ts';
 import type { DiagramFont } from '../draw.ts';
 import { fontField, strokeWidthField } from '../fields.ts';
 
@@ -75,6 +76,17 @@ export const treeEntry = defineEntry({
       } } },
 });
 
+/** `diagram.tree` v2: v1 whose nodes may each open on a word of the narration, in boxes of the color of the brand. */
+export const treeEntryV2 = defineEntry({
+  ...treeEntry,
+  version: 2,
+  props: {
+    ...treeEntry.props,
+    nodeColor: { ...TREE_FIELDS.nodeColor, default: 'accent' },
+    cueWords: { ...cueWordsField(15, 'nó'), description: 'Índice da palavra da transcrição em que cada nó começa a se desenhar, um por nó, na ordem de nodes. Um filho não abre antes do pai. Sem valor, o ritmo de stagger.' },
+  },
+});
+
 export interface TreeContentProps {
   nodes: { label: string; parent?: number }[];
   color: string;
@@ -94,4 +106,6 @@ export interface TreeProps extends TreeContentProps {
   x: number;
   y: number;
   treeWidth: number;
+  /** From v2 on. */
+  cueWords?: number[];
 }

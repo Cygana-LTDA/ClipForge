@@ -54,6 +54,8 @@ async function loadAnalyzers() {
   try {
     const wide = await import('../../src/lint/wide-screen.ts');
     const pattern = await import('../../src/lint/pattern.ts');
+    const mixed = await import('../../src/lint/transition-texts.ts');
+    const gradient = await import('../../src/lint/dark-gradient.ts');
     const [analyze, math, motion, templates, lottie, transition, objects, tone, place, passage, wobble, light] = await Promise.all([
       import('../../src/lint/analyze.ts'), import('../../src/lint/math.ts'), import('../../src/lint/motion.ts'),
       // Static template checks (F5): computed from the composition alone, no capture (src/templates/static-checks.ts).
@@ -64,7 +66,7 @@ async function loadAnalyzers() {
       import('../../src/lint/horizontal-place.ts'),
       import('../../src/lint/passage.ts'), import('../../src/lint/text-wobble.ts'), import('../../src/lint/light.ts'),
     ]);
-    return { ...wide, ...pattern, ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, lintRuler: math.lintRuler, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues,
+    return { ...wide, ...pattern, ...mixed, ...gradient, ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, lintRuler: math.lintRuler, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues,
       CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, horizontalPlace: place.horizontalPlace, layerMotion: passage.layerMotion, MovedTexts: passage.MovedTexts, TextWobbleLint: wobble.TextWobbleLint, LightLint: light.LightLint, lightSample: light.lightSample };
   } catch (error) {
     throw new RenderError('render.lint_unavailable', 'Não foi possível carregar animation/src/lint (o lint exige Node com suporte a TypeScript, 22.18 ou mais novo): ' + error.message);
@@ -205,6 +207,8 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   const wide = new analyzers.WideScreenLint(composition);
   const wobbling = new analyzers.TextWobbleLint(composition);
   const patterns = new analyzers.PatternLint(composition);
+  const mixing = new analyzers.TransitionTextsLint(composition);
+  const banding = new analyzers.DarkGradientLint(composition);
   const spans = composition.scenes.map(scene => ({ startFrame: scene.startFrame, endFrame: scene.endFrame }));
   const motion = new analyzers.MotionLint(composition.fps, spans);
   const light = new analyzers.LightLint(composition.fps, spans);
@@ -231,7 +235,7 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
         if (await evaluate(session, HOOKS_EXPRESSION) !== 1) {
           throw new RenderError('render.runtime_error', 'O bundle do runtime não tem window.__clipforgeLint v1; rode npm run build em animation/.');
         }
-        const pixels = remember(image => image);
+        const pixels = remember(image => ({ image, cells: analyzers.cellColors(image) }));
         return async (frame, at) => {
           const measured = await evaluate(session, 'window.__clipforgeLint.measure()');
           const texts = await withTiltedQuads(session, measured.texts, analyzers);
@@ -241,15 +245,18 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
           await evaluate(session, 'window.__clipforgeLint.setTextHidden(false)');
           assertPageHealthy(state, at);
           const pictures = await evaluate(session, analyzers.PICTURES_EXPRESSION);
-          return { frame, texts, strokes, objects: measured.objects, copies: measured.copies, pictures, sha256: sha256(bytes), contrasts: layout.contrasts(texts, pixels(bytes, at)) };
+          const { image, cells } = pixels(bytes, at);
+          return { frame, texts, strokes, cells, objects: measured.objects, copies: measured.copies, pictures, sha256: sha256(bytes), contrasts: layout.contrasts(texts, image) };
         };
       },
-      take: ({ frame, texts, strokes, objects, copies, pictures, sha256: hash, contrasts }) => {
+      take: ({ frame, texts, strokes, cells, objects, copies, pictures, sha256: hash, contrasts }) => {
         hashes.push({ frame, sha256: hash });
         moved.expect(texts);
         layout.add({ frame, texts, strokes }, contrasts);
         wobbling.add(frame, texts);
         patterns.add(frame, copies);
+        mixing.add(frame, texts);
+        banding.add(frame, cells);
         captions.add({ frame, texts, strokes, objects });
         wide.add(frame, texts, pictures);
       },
@@ -292,7 +299,7 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   const issues = analyzers.sortIssues([...layout.issues(), ...motion.issues(layout.firstFrameHasText), ...light.issues(motion.flashFrames), ...analyzers.templateStaticIssues(composition),
     ...analyzers.lottieTextIssues(composition, input.assets), ...analyzers.transitionIssues(composition),
     ...wide.issues(),
-    ...captions.issues(), ...wobbling.issues(), ...patterns.issues(), ...analyzers.captionToneIssues(composition)]);
+    ...captions.issues(), ...wobbling.issues(), ...patterns.issues(), ...mixing.issues(), ...banding.issues(), ...analyzers.captionToneIssues(composition)]);
   const summary = { errors: issues.filter(issue => issue.severity === 'error').length, warnings: issues.filter(issue => issue.severity === 'warning').length };
   const flash = motion.flashWindow;
   const motionSize = captureSize(formatOf(composition), MOTION_DEVICE_SCALE);

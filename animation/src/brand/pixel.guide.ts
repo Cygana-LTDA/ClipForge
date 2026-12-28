@@ -21,7 +21,7 @@ export const pixelGuide: BrandGuideSource = {
   ],
   do: [
     'Ponha texto ou o elemento principal no quadro 0 e a proposta do vídeo nos primeiros 3 s (gancho); 20 de 22 Shorts e 22 de 23 Reels analisados tinham texto no primeiro quadro.',
-    'Use corte seco entre cenas, como a maioria das referências; é a única transição do documento.',
+    'Use corte seco entre cenas, como a maioria das referências. O documento v2 aceita outras transições (fade, wipe, slide, push, zoom): use uma quando a passagem disser algo.',
     'Mostre só números que vêm de uma série em data[] com fonte real consultada (publicador, URL e data de acesso) e deixe a fonte visível na nota de rodapé.',
     'Destaque palavras-chave, números e links em accentHi sobre o fundo escuro; deixe accent para formas grandes, linhas e preenchimentos.',
     'Dê a cada cena uma ideia só e um name descritivo: os ajustes são pedidos pelo nome da cena.',

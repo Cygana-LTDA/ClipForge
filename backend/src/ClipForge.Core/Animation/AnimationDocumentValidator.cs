@@ -164,6 +164,7 @@ internal sealed partial class AnimationDocumentValidation
         };
 
         ReadScenes(root);
+        CheckSonifyScenes();
         return Resolve();
     }
 

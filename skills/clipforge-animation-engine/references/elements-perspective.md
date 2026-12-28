@@ -4,6 +4,9 @@ Uma mesa com objetos sólidos vista por uma câmera, para os ambientes das marca
 ([`docs/planos/identidade-animacao-lotus.md`](../../../docs/planos/identidade-animacao-lotus.md#ambientes)). O código está em
 `animation/src/elements/scene/`: `perspective/` é a base, `objects/` os objetos por ofício e cada cena tem a sua pasta.
 
+**Só no vertical.** Nenhuma cena deste arquivo aceita o formato horizontal: num documento 1920 × 1080, o validador recusa a camada.
+Na peça deitada, use o que o manifesto mostra com `formats.horizontal`.
+
 Conteúdo: uma seção por cena pronta, [Salas fechadas](#salas-fechadas), [Montar outra cena](#montar-outra-cena),
 [Personagem na cena](#personagem-na-cena) e as regras no fim.
 
@@ -150,11 +153,11 @@ entra pela porta, vai até o lugar dele, mostra um objeto cujas quatro partes fi
 
 | Cena | Marca | Aonde vai e o que mostra | Exemplo (`animation/examples/`) |
 |---|---|---|---|
-| `scene.team-room` | Lotus Squad | à mesa, a pasta do caso | `team-room-demo.json` |
-| `scene.support-room` | Pixel | à mesa, o HD de backup ligado ao notebook | `support-room-demo.json` |
-| `scene.server-room` v3 | AtomX | aos racks, o switch e o cabo do ponto | `server-room-demo.json` |
-| `scene.lab-room` | Shiva Labs | à bancada, o notebook aberto e a peça que falta | `lab-room-demo.json` |
-| `scene.reception-room` v2 | IRISAC | ao balcão, a campainha e a agenda | `reception-room-demo.json` |
+| `scene.team-room` v2 | Lotus Squad | à mesa, a pasta do caso | `team-room-demo.json` |
+| `scene.support-room` v2 | Pixel | à mesa, o HD de backup ligado ao notebook | `support-room-demo.json` |
+| `scene.server-room` v4 | AtomX | aos racks, o switch e o cabo do ponto | `server-room-demo.json` |
+| `scene.lab-room` v2 | Shiva Labs | à bancada, o notebook aberto e a peça que falta | `lab-room-demo.json` |
+| `scene.reception-room` v3 | IRISAC | ao balcão, a campainha e a agenda | `reception-room-demo.json` |
 
 As props são as mesmas nas cinco:
 
@@ -162,7 +165,9 @@ As props são as mesmas nas cinco:
 |---|---|
 | `person` | Camada `character.client` da mesma cena. A sala decide o caminho, o lugar, o lado, o tamanho e a sombra. |
 | `label`, `doneLabel` | Nome no objeto e o que entra no lugar dele no fim, até 14 letras cada. |
-| `shots` | De 1 a 8 tomadas, cada uma com `atWord` e `shot`. A primeira vale desde o quadro 0. |
+| `showLabel` | `false` deixa o objeto sem nome. |
+| `shots` | De 1 a 8 tomadas, cada uma com `shot` e quando começa: `atWord` ou `at`, o quadro da cena. |
+| | Sem narração, use `at`. Uma tomada depois da primeira que não diz nem um nem outro é recusada na validação (`props.shots.start_missing`). A primeira vale desde o quadro 0. |
 | `arriveAt`, `showAt`, `startAt`, `endAt` | Quadro em que ele chega, mostra o objeto, a primeira parte fica pronta e a última. |
 | `arriveAtWord`, `showAtWord`, `startAtWord`, `endAtWord` | O mesmo, na palavra da narração. Vale no lugar do quadro. |
 
@@ -175,6 +180,9 @@ As props são as mesmas nas cinco:
 | `detail` | O objeto de perto, sem o personagem. |
 
 - `scene.server-room` v3: em `detail` as portas dos racks começam abaixo de um título de até y 474. Na v2 elas passam por trás dele.
+- `at` e `showLabel` vieram na v2 de `team-room`, `support-room` e `lab-room`, na v4 de `server-room` e na v3 de `reception-room`.
+  Nessas versões, na `team-room` o nome só aparece em `detail`: de longe ele fica pequeno demais para ler. Exemplo:
+  `rooms-by-frame-demo.json`.
 - As tomadas são livres: qualquer ordem, repetidas ou só uma. O exemplo mostra uma de cada para servir de prova.
 - O ritmo sai do caminho e do tempo até `arriveAt`: mais tempo até a chegada dá uma entrada mais calma (o padrão é 96
   quadros). Quem entra desliza pelo caminho, como a `pixel-person` na cadeira; não há passada de pernas.

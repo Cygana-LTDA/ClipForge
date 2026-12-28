@@ -18,6 +18,7 @@ export const TEX_INVALID = 'props.tex.invalid';
 /** Props that hold TeX, per element version (pattern like SCENE_FRAME_PROPS). Mirrored in `AnimationTex.Props`. */
 export const TEX_PROPS: Readonly<Record<string, readonly string[]>> = {
   'text.formula-block@1': ['terms/*/tex'],
+  'text.formula-block@2': ['terms/*/tex'],
 };
 
 /** TeX atom class: decides the space between two neighbours (TeXbook, chapter 18). */

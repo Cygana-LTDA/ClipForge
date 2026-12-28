@@ -186,7 +186,7 @@ mais barato:
 
 As listas de palavras são uma só para pt-BR e inglês. A v1 e a v2 não mudaram: para usar a regra nova num
 documento que já existe, troque a versão do elemento e confira os quadros. A legenda
-embutida segue a v7 na versão mais nova de cada template (v4 de `tech-stage.scene`, `dev-board.scene` e `flow.handoff`; v3 dos outros), a v5 na anterior a ela e a regra 2 na v1.
+embutida segue a v7 na versão mais nova de cada template (v4 de `tech-stage.scene`, `dev-board.scene` e `flow.handoff`; v3 e v4 dos outros), a v5 na anterior a ela e a regra 2 na v1.
 
 O resultado é uma troca a cada 0,3–1 s (§7), salvo uma palavra sozinha mais
 longa que isso e os blocos da v3, que chegam a 1,5 s. Pontuação de borda (`, . ; : …`) some do texto desenhado;

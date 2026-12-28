@@ -1,4 +1,4 @@
-import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useColor, useDiagramFont } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
 import { useScreen } from '../../../runtime/screen.tsx';
 import { joinPointer, textMark } from '../../../runtime/text-marks.ts';
@@ -119,8 +119,8 @@ export function BitBoxes({ props }: { props: BitBoxesProps }) {
       width={props.areaWidth}
       color={useColor(props.color)}
       highlightColors={(props.highlights ?? []).map((h) => resolve(h.color))}
-      fontFamily={useFontFamily(props.font)}
-      labelFamily={useFontFamily(props.labelFont)}
+      fontFamily={useDiagramFont(props.font)}
+      labelFamily={useDiagramFont(props.labelFont)}
       frame={useFrame()}
       base=""
     />

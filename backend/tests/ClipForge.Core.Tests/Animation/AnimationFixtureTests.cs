@@ -292,6 +292,10 @@ public sealed class AnimationFixtureTests
                         ordered: false, out var difference), difference);
                 }
             }
+            else if (actual.GetProperty("kind").GetString() == "template")
+            {
+                Assert.False(actual.TryGetProperty("layers", out _), "a template scene without layers keeps the shape it had");
+            }
         }
     }
 

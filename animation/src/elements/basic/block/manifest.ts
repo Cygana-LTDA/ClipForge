@@ -36,7 +36,30 @@ export const blockEntry = defineEntry({
   },
 });
 
+export const CORNER_VALUES = ['all', 'top', 'bottom', 'left', 'right', 'none'] as const;
+export type BlockCorners = (typeof CORNER_VALUES)[number];
+
+/**
+ * `basic.block` v2: v1 that may stand still, that joins another block with no seam, and whose radial gesture (Lotus)
+ * comes from the side where the block is in its group instead of from its order.
+ */
+export const blockEntryV2 = defineEntry({
+  ...blockEntry,
+  version: 2,
+  name: 'Bloco',
+  description: 'Retângulo cheio, parado ou com o gesto da marca do documento na entrada (e, se pedido, na saída). Vários blocos da mesma cena dividem a ordem de entrada por índice e total.',
+  props: {
+    ...blockEntry.props,
+    still: { type: 'boolean', required: false, default: false, label: 'Parado', description: 'Já está no lugar no primeiro quadro da camada e não se move.' },
+    corners: { type: 'enum', required: false, default: 'all', values: [...CORNER_VALUES], label: 'Cantos arredondados', description: 'De que lado ficam os cantos de radius. Para encostar dois blocos sem emenda, deixe retos os cantos do lado que encosta e dê aos dois o mesmo index e count.' },
+  },
+});
+
 export interface BlockProps {
+  /** From v2 on. */
+  still?: boolean;
+  corners?: BlockCorners;
+
   x: number;
   y: number;
   width: number;

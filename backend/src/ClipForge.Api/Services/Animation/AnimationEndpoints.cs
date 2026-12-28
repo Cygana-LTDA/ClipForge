@@ -46,6 +46,8 @@ public static class AnimationEndpoints
         {
             var manifest = tools.GetManifest();
             response.Headers.ETag = $"\"{manifest.Sha256}\"";
+            // The body is the file byte for byte, so the warning goes beside it.
+            if (tools.StaleBuild().Count > 0) response.Headers["X-ClipForge-Build"] = "stale";
             return Task.FromResult(Results.Bytes(manifest.Bytes, "application/json"));
         }));
 
@@ -66,7 +68,7 @@ public static class AnimationEndpoints
         }));
 
         // projectId (optional): asset props are checked against that project's assets, as saving does.
-        routes.MapPost("/validate", (HttpRequest request, bool? includeComposition, Guid? projectId, AnimationStore store, CancellationToken ct) => Handle(async () =>
+        routes.MapPost("/validate", (HttpRequest request, bool? includeComposition, Guid? projectId, AnimationStore store, AnimationTools tools, CancellationToken ct) => Handle(async () =>
         {
             var document = await ReadDocumentAsync(request, ct);
             var (result, built) = await store.ValidateAsync(document, projectId, ct);
@@ -76,6 +78,8 @@ public static class AnimationEndpoints
                 built.DocumentSha256,
                 ManifestSha256 = built.Manifest.Sha256,
                 result.Issues,
+                // Null when dist/ is up to date: an "unknown" in the issues may be a build that is behind the code.
+                BuildNotice = tools.BuildNotice(),
                 Summary = result.Composition is { } composition ? Summary(composition) : null,
                 Composition = includeComposition == true && result.Composition is { } full
                     ? JsonNode.Parse(AnimationCanonicalJson.Serialize(full)) : null,
@@ -127,6 +131,14 @@ public static class AnimationEndpoints
         {
             var validated = await store.LoadValidatedAsync(project, revision, ct);
             return Results.Text(AnimationCanonicalJson.Serialize(validated.Composition), "application/json");
+        }));
+        // The pitch of every frame that has a DataSound tone, to check the sound without rendering or hearing it.
+        routes.MapGet("/projects/{project:guid}/revisions/{revision:guid}/tone", (Guid project, Guid revision, AnimationStore store,
+            CancellationToken ct) => Handle(async () =>
+        {
+            var validated = await store.LoadValidatedAsync(project, revision, ct);
+            if (validated.Composition.Sonify is null) throw new ArgumentException("Esta revisão não tem audio.sonify ligado: não há tom para exportar.");
+            return Results.Text(ToneCsv(validated.Composition), "text/csv; charset=utf-8");
         }));
         routes.MapPut("/projects/{project:guid}/current", (Guid project, HttpRequest request, AnimationStore store, CancellationToken ct) =>
             Handle(async () =>
@@ -355,6 +367,15 @@ public static class AnimationEndpoints
         AnimationVideoFramesException.StartAfterEnd => "animation.video_start_after_end",
         _ => "animation.video_frames_failed",
     };
+
+    internal static string ToneCsv(AnimationComposition composition)
+    {
+        var csv = new System.Text.StringBuilder("frame,seconds,scene,metric,series,value,level,hz,volume\n");
+        foreach (var tone in AnimationSonify.Tone(composition))
+            csv.Append(System.Globalization.CultureInfo.InvariantCulture,
+                $"{tone.Frame},{tone.Frame / (double)composition.Fps:0.###},{tone.SceneId},{tone.MetricIndex},{tone.DataRef},{tone.Value:R},{tone.Level:0.####},{tone.Hz:0.##},{tone.Volume:0.###}\n");
+        return csv.ToString();
+    }
 
     private static object Summary(AnimationComposition composition) => new
     {

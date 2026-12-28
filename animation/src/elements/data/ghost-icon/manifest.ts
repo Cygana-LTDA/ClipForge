@@ -1,5 +1,5 @@
 import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
-import { ICON_NAMES, type IconName } from './icons.ts';
+import { ICON_NAMES, ICON_NAMES_V2, type AnyIconName } from './icons.ts';
 
 /**
  * `data.ghost-icon` v1: a big thin-stroke icon (own set, icons.ts) behind a
@@ -35,8 +35,15 @@ export const ghostIconEntry = defineEntry({
   },
 });
 
+/** `data.ghost-icon` v2: v1 with `baby-neutral`, the baby without a smile. */
+export const ghostIconEntryV2 = defineEntry({
+  ...ghostIconEntry,
+  version: 2,
+  props: { ...ghostIconEntry.props, icon: { ...ghostIconEntry.props.icon, values: [...ICON_NAMES_V2] } },
+});
+
 export interface GhostIconProps {
-  icon: IconName;
+  icon: AnyIconName;
   color: string;
   opacity: number;
   size: number;

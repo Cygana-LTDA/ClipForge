@@ -45,6 +45,17 @@ export const sceneTitleEntryV2 = defineEntry({
   },
 });
 
+/** `text.scene-title` v3: v2 with the color of the keyword. Without it, the same pixels as v2. */
+export const sceneTitleEntryV3 = defineEntry({
+  ...sceneTitleEntryV2,
+  version: 3,
+  props: {
+    ...sceneTitleEntryV2.props,
+    keywordColor: { type: 'color', required: false, label: 'Cor da palavra-chave', description: 'Da forma atrás da palavra, ou da letra na marca que só muda a cor dela. Sem valor, a da superfície.' },
+    keywordTextColor: { type: 'color', required: false, label: 'Cor do texto na forma', description: 'Sem valor, a da superfície, ou branco ou preto (o que contrastar mais) quando keywordColor foi escolhida.' },
+  },
+});
+
 export interface SceneTitleProps {
   text: string;
   keywordAt: number;
@@ -54,4 +65,7 @@ export interface SceneTitleProps {
   align: ColumnAlign;
   /** From v2 on. */
   area?: TextArea;
+  /** From v3 on. */
+  keywordColor?: string;
+  keywordTextColor?: string;
 }

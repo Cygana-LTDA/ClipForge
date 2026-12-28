@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **O roteiro com personagens diz o que o motor tem (2026-12-28).** `references/character-script.md` dizia que não há personagem no catálogo; `character.client` existe. O texto diz o que ele cobre e o que continua sem personagem.
+
 - **A legenda se corrige e um trecho se refaz sozinho (2026-12-28).** Tudo opcional.
   - `audio-narration.json` traz `captionFixes`: a grafia do roteiro onde a palavra casa com a ouvida.
   - A fala é conferida por uma passada do Whisper sem o roteiro como pista; sem ela, o comando diz «fala NÃO conferida».

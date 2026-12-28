@@ -1,0 +1,70 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 30
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 10,
+          "endFrame": 30,
+          "z": 2,
+          "props": {
+            "text": "Fonte: NOAA",
+            "y": 1500,
+            "size": 32
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": -3,
+          "props": {
+            "text": "Oceano"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Cena 2",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 30
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      }
+    }
+  ]
+}

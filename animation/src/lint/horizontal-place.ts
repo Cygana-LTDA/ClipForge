@@ -20,8 +20,9 @@ export function horizontalPlace(composition: ResolvedComposition) {
     // `/x`, `/layout`, `/labelX`: the mark already says it.
     if (!VERTICAL.test(name)) return place;
     const scene = composition.scenes[i];
-    const ref = scene?.kind === 'template' ? scene.template : j === null ? undefined : scene?.layers[j]?.element;
-    const entries = scene?.kind === 'template' ? templateEntries : elementEntries;
+    // A layer over a template is still a layer: the text says which of the two it is.
+    const ref = j !== null ? scene?.layers?.[j]?.element : scene?.kind === 'template' ? scene.template : undefined;
+    const entries = j !== null ? elementEntries : templateEntries;
     let fields: Fields | undefined = ref && (entries.find((entry) => entry.id === ref.id && entry.version === ref.version)?.props as Fields | undefined);
     for (const segment of segments) {
       const schema: PropSchema | undefined = fields?.[segment];

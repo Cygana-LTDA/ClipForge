@@ -32,6 +32,7 @@ public static class AnimationTex
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Props = new Dictionary<string, IReadOnlyList<string>>
     {
         ["text.formula-block@1"] = ["terms/*/tex"],
+        ["text.formula-block@2"] = ["terms/*/tex"],
     };
 
     /// <summary>

@@ -53,12 +53,10 @@ export function sampleFrames(composition: ResolvedComposition): number[] {
     // First frame of the scene alone: nothing is measured while it enters.
     if (scene.transition.kind !== 'cut') frames.add(scene.startFrame + scene.transition.durationFrames);
     if (scene.kind === 'template') addTracks(scene.props, scene, null);
-    else {
-      for (const layer of scene.layers) {
-        addTracks(layer.props, scene, layer);
-        frames.add(scene.startFrame + layer.startFrame);
-        frames.add(scene.startFrame + Math.min(layer.endFrame, scene.durationFrames) - 1);
-      }
+    for (const layer of scene.layers ?? []) {
+      addTracks(layer.props, scene, layer);
+      frames.add(scene.startFrame + layer.startFrame);
+      frames.add(scene.startFrame + Math.min(layer.endFrame, scene.durationFrames) - 1);
     }
   }
   return [...frames].filter((frame) => frame >= 0 && frame <= last).sort((a, b) => a - b);

@@ -84,3 +84,23 @@ export function riseIn(frame: number, delay: number, frames = 8): { opacity: num
     dy: interpolate(frame, [delay, delay + frames], [40, 0], { easing: Easing.out(Easing.cubic) }),
   };
 }
+
+/** Middle of each part of Mito × Verdade, px. */
+export interface MythRows {
+  chip: number;
+  claim: number;
+  stamp: number;
+  explanation: number;
+}
+
+/** Of the versions before v4, and of a scene without a caption. */
+export const MYTH_ROWS: MythRows = { chip: 400, claim: 720, stamp: 1100, explanation: 1360 };
+
+/**
+ * The rows above a caption at `captionY`: three lines of explanation end before two lines of caption start. Above
+ * 1250 the caption is no longer under the scene, and the rows stay where that height leaves them.
+ */
+export function mythRowsAbove(captionY: number): MythRows {
+  const explanation = Math.min(1110, Math.max(1250, captionY) - 270);
+  return { chip: Math.max(250, explanation - 780), claim: explanation - 530, stamp: explanation - 240, explanation };
+}

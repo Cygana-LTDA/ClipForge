@@ -9,7 +9,7 @@
  * A text that its own element carries has no such values in the document. The element marks it (`moves` of
  * runtime/text-marks.ts) and MovedTexts reads where it is at every frame of its scene; the limits are the same.
  */
-import type { ResolvedComposition, ResolvedLayer, ResolvedLayersScene } from '../composition/types.ts';
+import { isLayered, type LayeredScene, type ResolvedComposition, type ResolvedLayer } from '../composition/types.ts';
 import { scenePlace, timingIn, type ScenePlace } from '../elements/shared/scene-tracks.ts';
 import { walkerLength, walkOf } from '../elements/shared/walk.ts';
 import { pathAt } from '../time/path.ts';
@@ -57,7 +57,7 @@ export function layerMotion(composition: ResolvedComposition, seenFrom: number):
 
 function read(composition: ResolvedComposition, i: number, j: number | null, copy: CopyPlace | undefined, seenFrom: number): LayerMotion | null {
   const scene = composition.scenes[i];
-  if (scene?.kind !== 'layers' || j === null || !scene.layers[j]) return null;
+  if (!isLayered(scene) || j === null || !scene.layers[j]) return null;
   const layer = scene.layers[j];
   const context = scenePlace(composition, scene);
   const repeated = copy ? repeatedCopy(scene, copy) : null;
@@ -114,7 +114,7 @@ interface Carried {
 const STILL: Carried = { moves: false, wobbles: false, place: (_frame, _steady, inner) => inner, opacity: () => 1 };
 
 /** A copy of a motion.pattern: what it does to the drawing, and the frame of the scene it shows at each one (NaN before it comes). */
-function repeatedCopy(scene: ResolvedLayersScene, { layer, index }: CopyPlace): { pattern: ResolvedLayer; carried: Carried; clock(frame: number): number } | null {
+function repeatedCopy(scene: LayeredScene, { layer, index }: CopyPlace): { pattern: ResolvedLayer; carried: Carried; clock(frame: number): number } | null {
   const pattern = scene.layers[layer];
   const rule = resolvePattern(pattern?.props.rule).pattern;
   const content = scene.layers.find(({ id }) => same(pattern?.props.content, id));

@@ -6,16 +6,8 @@
 
 import type { EntryRef } from '../composition/types.ts';
 
-export const SONIFIED_TEMPLATES: readonly EntryRef[] = [
-  { id: 'data-sound.metric', version: 1 },
-  { id: 'data-sound.sequence', version: 1 },
-  // v2 (15/12/2026) only changes the default layout; the line and its score are the same.
-  { id: 'data-sound.metric', version: 2 },
-  { id: 'data-sound.sequence', version: 2 },
-  // v3 only changes the colors.
-  { id: 'data-sound.metric', version: 3 },
-  { id: 'data-sound.sequence', version: 3 },
-];
+// v2 (15/12/2026) only changes the default layout, v3 only the colors and v4 only the zones and the title: the line and its score are the same.
+export const SONIFIED_TEMPLATES: readonly EntryRef[] = [1, 2, 3, 4].flatMap((version) => [{ id: 'data-sound.metric', version }, { id: 'data-sound.sequence', version }]);
 
 export function isSonifiedTemplate(ref: EntryRef): boolean {
   return SONIFIED_TEMPLATES.some((t) => t.id === ref.id && t.version === ref.version);
