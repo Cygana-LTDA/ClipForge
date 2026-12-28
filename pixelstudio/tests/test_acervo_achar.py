@@ -1,4 +1,6 @@
 """Achar e usar o que já existe: a técnica no acervo, só os novos, o efeito que é de close e o item pedido pelo id."""
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -24,7 +26,18 @@ def test_tecnica_e_um_tipo_com_o_lugar_e_a_chamada():
     assert {"sombra_projetada", "sombra_da_lanterna", "luz_no_rosto"} <= {d["id"] for d in T}
     for d in T:
         assert (BASE / d["onde"]).is_file()
-        assert C.chamada(d).startswith("v.plano(")
+        assert "v.plano(" in C.chamada(d)
+
+
+def test_chamada_da_tecnica_roda_como_esta_escrita(tmp_path):
+    """Num Python novo, como no video.py de quem copia: aqui, outro teste já podia ter importado o lugar."""
+    for i, d in enumerate(d for d in A.fichas() if d["tipo"] == "tecnica"):
+        fim = f"p = v.monta().planos[0]\nassert v.cena(p, .5).std() > .02, {d['id']!r}\n"
+        (tmp_path / f"t{i}.py").write_text(C.chamada(d) + "\n" + fim, encoding="utf-8")
+    roda = "import sys; from estudio import *\nfor i in range(int(sys.argv[1])):\n    v = Video('cafe', falas=[], pasta='.')\n    exec(open(f't{i}.py', encoding='utf-8').read())\n"
+    (tmp_path / "video.py").write_text(roda, encoding="utf-8")
+    r = subprocess.run([sys.executable, "-X", "utf8", "video.py", str(i + 1)], cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(BASE)}, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr[-600:]
 
 
 def test_so_os_novos(monkeypatch):
