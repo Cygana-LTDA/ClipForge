@@ -44,9 +44,9 @@ def test_close_que_sai_da_tela_nao_derruba_o_confere(tmp_path, monkeypatch):
         S = Sala(cx=90, horiz=130)
         S.comodo(-2, 2, 4, 3, mat="papel")
         return S
-    monkeypatch.setitem(salas.AMBIENTES, "lisa_t", lisa)
+    monkeypatch.setitem(salas.AMBIENTES, "confere_lisa_t", lisa)
     for x, y in ((-120, 180), (320, 180), (90, 700)):
-        v = video(tmp_path, Plano("lisa_t", dur=1, legenda=False, close=Close("zelador", x=x, y=y)))
+        v = video(tmp_path, Plano("confere_lisa_t", dur=1, legenda=False, close=Close("zelador", x=x, y=y)))
         v.anota = True
         v.cena(v.planos[0], 0.3)
         render_._olha(v.planos[0], v.info, None, lambda a: None)
@@ -64,6 +64,18 @@ def test_lista_de_planos_do_confere(tmp_path, monkeypatch, capsys):
         with pytest.raises(SystemExit):
             avisos_.escolha([ruim], 5)
     capsys.readouterr()
+
+
+def test_confere_e_movimento_dizem_que_planos_olham(tmp_path, monkeypatch, capsys):
+    v = video(tmp_path, *[Plano(None, dur=0.5, legenda=False) for _ in range(9)])
+    olhados = []
+    monkeypatch.setattr(render_, "confere", lambda v, procs, so: olhados.append(so))
+    monkeypatch.setattr(folhas_, "movimento", lambda v, so, **k: olhados.append(so))
+    for comando in ("confere", "movimento"):
+        linha = lambda *a: (render_.main(v, [comando, *a]), capsys.readouterr().out.strip())[1]  # noqa: B023, E731
+        assert linha("4", "9") == f"{comando}: só os planos 4 e 9 (do 4 ao 9: {comando} 4-9)" and olhados.pop() == [4, 9]
+        assert linha("4-6") == f"{comando}: só os planos 4, 5 e 6" and olhados.pop() == [4, 5, 6]
+        assert linha("3") == f"{comando}: só o plano 3" and linha() == f"{comando}: todos os 9 planos" and olhados.pop() is None
 
 
 def test_aviso_de_proposito_some_da_lista_e_o_que_nao_cala_nada_aparece(tmp_path, capsys):

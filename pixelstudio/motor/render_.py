@@ -2,13 +2,14 @@
 
 Linha de comando de qualquer vídeo (ver README.md). procs= vale em todos os que desenham (padrão 2; no final, 5):
   python video.py planos                       onde cada plano começa e as falas dele (não desenha nada)
-  python video.py quadros [p1 p2] [cols=3]     um quadro por plano, com número, tempo, duração e fala: é o que se aprova antes de animar
+  python video.py quadros [p1 p2] [cols=3]     do plano p1 ao p2, um quadro por plano, com número, tempo, duração e fala: é o que se aprova antes de animar
   python video.py folha [t0 t1] [n=24] [passo=1] [zoom=2]
   python video.py quadro 3.2                   um desenho grande
   python video.py previa [t0 t1]               mp4 pequeno, para mandar e ver no celular, sem trava. numeros=1 escreve plano e segundo no canto; som=voz.wav põe o áudio;
                                                mega=8 limita o tamanho em MB; escala=3 a 6 (padrão 4: 720x1280); na horizontal, 2 a 4 (padrão 3: 1440x810)
   python video.py movimento 3 [7-9]            todos os 12 desenhos por segundo desses planos, uma folha por plano: é onde se vê sombra que desliza e mão que se solta. corte=x0,y0,x1,y1 amplia um pedaço
   python video.py confere [3 7-9]              avisos; com números, só desses planos
+                                               Em movimento e confere, 4 9 são dois planos, o 4 e o 9, e 4-9 é do 4 ao 9; os dois dizem quais olharam
   python video.py final                        mp4 1080x1920 (1920x1080 na horizontal) e o arquivo de tempos; nunca escreve por cima de um vídeo que já existe. Pede a vez da máquina
 Em todos, saida=arquivo troca o nome."""
 import os,sys,time,json,hashlib,subprocess,functools,importlib.util,sysconfig,tempfile,types
@@ -319,8 +320,9 @@ def revisa(v):
     if v.alvo and not v.alvo[0]<=v.dur<=v.alvo[1]: av.append(f'o vídeo tem {_num(v.dur)} s, fora do alvo de {v.alvo[0]} a {v.alvo[1]} s')
     usadas={f.split('#')[0] for p in v.planos for f in p.falas}; av+=[f'fala {i} não aparece em nenhum plano' for i in v.tab if i not in usadas]
     for p in v.planos:
-        n=f'plano {p.i+1}'; av+=filter(None,[avisos_.esticado(p)]); av+=[f'{n}: {q} tem duas sombras, a comum e a projetada: ponha sombra=False no Ator' for q in sombra_.duplas(p)]; av+=[f'{n}: a fala {i} tem {k} letras e fica {_num(s)} s: sem voz, ninguém lê a tempo; dê a ela uns {_num(k/legenda_.LE)} s' for i,s,k in legenda_.corrida(p)]
+        n=f'plano {p.i+1}'; av+=filter(None,[avisos_.esticado(p)]); av+=[f'{n}: a fala {i} tem {k} letras e fica {_num(s)} s: sem voz, ninguém lê a tempo; dê a ela uns {_num(k/legenda_.LE)} s' for i,s,k in legenda_.corrida(p)]
         for q in [p]+list(p.quadros or []):
+            av+=[f'{n}: {x} tem duas sombras, a comum e a projetada: ponha sombra=False no Ator' for x in sombra_.duplas(q)]
             if q.sala in salas.AMBIENTES and salas.sala(q.sala).camera_emprestada and not (isinstance(q.camera,dict) and 'cx' in q.camera): av.append(f'o lugar {q.sala!r} ainda não tem câmera própria para a tela horizontal: sai com a da vertical, e o enquadramento é seu (camera=dict(cx=..., f=..., ...))')
             if q.sala is not None and q.sala not in salas.AMBIENTES: av.append(f'{n}: o lugar {q.sala!r} não existe; há {sorted(salas.AMBIENTES)}')
             for a in q.atores:
@@ -439,8 +441,8 @@ def main(v,argv=None):
     elif c=='previa': mp4(v,op.get('saida') or os.path.join(v.pasta,v.nome+'-previa.mp4'),procs=procs,escala=int(op.get('escala',formato.PREVIA[1])),trancar=False,numeros=op.get('numeros','').lower() in ('1','sim'),som=op.get('som'),mega=float(op['mega'].replace(',','.')) if 'mega' in op else None,**t)
     elif c=='final':
         quer=op.get('saida') or os.path.join(v.pasta,v.nome+'.mp4'); vai=_livre(quer); print(f'vai gravar {vai}'+(f': {os.path.basename(quer)} já existe e fica como está' if vai!=quer else ''),flush=True); mp4(v,vai,procs=procs)
-    elif c=='confere': confere(v,procs,avisos_.escolha([x for x in a[1:] if '=' not in x],len(v.monta().planos)))
-    elif c=='movimento': import folhas_; folhas_.movimento(v,avisos_.escolha([x for x in a[1:] if '=' not in x],len(v.monta().planos)),procs=procs,corte=op.get('corte'),zoom=int(op.get('zoom',0)),**k)
+    elif c=='confere': confere(v,procs,avisos_.pede([x for x in a[1:] if '=' not in x],len(v.monta().planos),c))
+    elif c=='movimento': import folhas_; folhas_.movimento(v,avisos_.pede([x for x in a[1:] if '=' not in x],len(v.monta().planos),c),procs=procs,corte=op.get('corte'),zoom=int(op.get('zoom',0)),**k)
     elif c=='planos':
         import nomes; v.monta(); [print(f'p{p.i+1:<2} {p.ini:6.2f} +{p.dur:5.2f}  {p.sala or "-":<14} {",".join(p.falas)}') for p in v.planos]; print(f'total {v.dur:.2f}s'); R=avisos_.Avisos(v); [R.poe(x) for x in revisa(v)]; E=nomes.erros(v); [print('ERRO '+x) for x in E]
         if E: sys.exit(f'{len(E)} erro{"s" if len(E)>1 else ""} de nome: corrija antes de desenhar')

@@ -13,6 +13,11 @@ def escolha(args,n):
         if not 1<=i<=f<=n: raise SystemExit(f'plano {a}: este vídeo vai do plano 1 ao {n}')
         R|=set(range(i,f+1))
     return sorted(R) or None
+def pede(args,n,comando):
+    """`escolha`, dizendo quais planos entram: em `quadros 4 9` os números são o primeiro e o último, e aqui, cada um dos pedidos."""
+    so=escolha(args,n); nomes=list(map(str,so or ())); diz=f'{comando}: '+(f'todos os {n} planos' if not so else f'só o plano {nomes[0]}' if len(so)==1 else f'só os planos {", ".join(nomes[:-1])} e {nomes[-1]}')
+    if len(args)==2 and so and len(so)==2 and so[1]-so[0]>1 and not any('-' in a for a in args): diz+=f' (do {so[0]} ao {so[1]}: {comando} {so[0]}-{so[1]})'
+    print(diz,flush=True); return so
 class Avisos(list):
     """Os avisos de um vídeo, na ordem, sem repetir. Quem está em Plano(de_proposito=['pedaço do aviso', ...]) não entra na lista, e no fim se diz quantos foram.
     so = os planos pedidos, de 1 em diante: aviso de outro plano também fica de fora. Aviso sem plano (duração, fala esquecida) entra sempre."""

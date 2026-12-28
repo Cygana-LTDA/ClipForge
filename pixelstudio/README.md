@@ -91,6 +91,7 @@ python video.py final                    # mp4 1080×1920 (1920×1080 na horizon
 - `procs=` vale em todos os que desenham: padrão 2; no `final`, 5. `saida=arquivo` troca o nome.
 - Antes de desenhar, o comando diz quantos desenhos faltam. O que já ficou pronto está no cache: parou no meio, continua dali. Desenho gravado pela metade (falta de luz, disco cheio) é feito de novo.
 - **`movimento`** grava `<nome>-movimento-pNN.png`: uma fila por segundo, com o segundo do vídeo, o número do desenho e `=` no que é igual ao de antes. É onde se vê sombra que desliza e mão que se solta. `corte=x0,y0,x1,y1` amplia um pedaço.
+- **Números de plano:** em `quadros 4 9` são o primeiro e o último; em `movimento 4 9` e `confere 4 9` são dois planos, o 4 e o 9, e `4-9` é do 4 ao 9. Os dois dizem na primeira linha quais planos olharam.
 - `final` nunca escreve por cima: se `<nome>.mp4` existe, sai `<nome>-2.mp4`, e ele diz isso antes de começar. Só um `final` por vez na máquina (trava na pasta temporária), e ele pede a vez ao agendador (`docs/index.html#fila-recursos`): espera dizendo por quê.
 - **`quadros`** grava `<nome>-quadros.png` (ou `-1`, `-2`... de 9 em 9 planos): número do plano, começo, duração e a fala escrita embaixo, legível no
   celular. `quadros 4 9` faz só os planos 4 a 9; `cols=2` aumenta tudo. O instante é escolhido sozinho (fala no meio, ação feita, longe da transição);
