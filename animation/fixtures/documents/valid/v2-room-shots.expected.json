@@ -1,0 +1,18 @@
+{
+  "document": "v2-room-shots.json",
+  "context": "../../context/rooms.context.json",
+  "note": "A primeira tomada da sala sem at e sem atWord vale desde o quadro 0.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 150,
+    "version": 2,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 150
+      }
+    ]
+  }
+}

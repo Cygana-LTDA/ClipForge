@@ -235,7 +235,7 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
         if (await evaluate(session, HOOKS_EXPRESSION) !== 1) {
           throw new RenderError('render.runtime_error', 'O bundle do runtime não tem window.__clipforgeLint v1; rode npm run build em animation/.');
         }
-        const pixels = remember(image => ({ image, gradient: analyzers.darkGradient(image) }));
+        const pixels = remember(image => ({ image, cells: analyzers.cellColors(image) }));
         return async (frame, at) => {
           const measured = await evaluate(session, 'window.__clipforgeLint.measure()');
           const texts = await withTiltedQuads(session, measured.texts, analyzers);
@@ -245,18 +245,18 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
           await evaluate(session, 'window.__clipforgeLint.setTextHidden(false)');
           assertPageHealthy(state, at);
           const pictures = await evaluate(session, analyzers.PICTURES_EXPRESSION);
-          const { image, gradient } = pixels(bytes, at);
-          return { frame, texts, strokes, gradient, objects: measured.objects, copies: measured.copies, pictures, sha256: sha256(bytes), contrasts: layout.contrasts(texts, image) };
+          const { image, cells } = pixels(bytes, at);
+          return { frame, texts, strokes, cells, objects: measured.objects, copies: measured.copies, pictures, sha256: sha256(bytes), contrasts: layout.contrasts(texts, image) };
         };
       },
-      take: ({ frame, texts, strokes, gradient, objects, copies, pictures, sha256: hash, contrasts }) => {
+      take: ({ frame, texts, strokes, cells, objects, copies, pictures, sha256: hash, contrasts }) => {
         hashes.push({ frame, sha256: hash });
         moved.expect(texts);
         layout.add({ frame, texts, strokes }, contrasts);
         wobbling.add(frame, texts);
         patterns.add(frame, copies);
         mixing.add(frame, texts);
-        banding.add(frame, gradient);
+        banding.add(frame, cells);
         captions.add({ frame, texts, strokes, objects });
         wide.add(frame, texts, pictures);
       },

@@ -29,6 +29,15 @@ test('two texts in the same place are named, with where the second one is writte
   assert.equal(issues([text(0, 'Antes', 700)], [text(1, 'Depois', 720)], { ...FADE, kind: 'zoom' }).length, 1, 'zoom dissolves too');
 });
 
+test('the caption of the scene that leaves is gone before the dissolve; the one that enters is not', () => {
+  const caption = { role: 'caption', prop: '/mode' } as const;
+  assert.deepEqual(issues([text(0, 'fala de antes', 1400, caption)], [text(1, 'Depois', 1400)]), []);
+  assert.deepEqual(issues([text(0, 'fala de antes', 1400, caption)], [text(1, 'fala de depois', 1400, caption)]), []);
+  const [issue, ...rest] = issues([text(0, 'fala de antes', 1400, caption), text(0, 'Fonte', 1400)], [text(1, 'fala de depois', 1400, caption)]);
+  assert.equal(rest.length, 0);
+  assert.match(issue.message, /«Fonte», que sai, com «fala de depois», que entra/);
+});
+
 test('what does not mix is not warned about', () => {
   const none = (before: MeasuredText, after: MeasuredText, transition?: Transition) => assert.deepEqual(issues([before], [after], transition), []);
   none(text(0, 'Antes', 700), text(1, 'Depois', 770));

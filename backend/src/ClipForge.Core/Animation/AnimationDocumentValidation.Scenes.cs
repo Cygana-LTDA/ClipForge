@@ -255,6 +255,13 @@ internal sealed partial class AnimationDocumentValidation
             sink.Error(AnimationIssueCodes.PropsRouteCrossesBorder, path + at, message, hint: hint);
         }
 
+        foreach (var shot in AnimationShotCheck.WithoutStart(entry, props))
+        {
+            sink.Error(AnimationIssueCodes.PropsShotWithoutStart, $"{path}/shots/{shot}/at",
+                $"Na cena \"{scenes[^1].Name ?? "sem nome"}\", a tomada {shot + 1} de {entry.Id} (shots/{shot}) não diz quando começa.",
+                hint: "Escreva at (quadro, contado do começo da camada) ou atWord (índice da palavra). Só a primeira tomada pode ficar sem os dois.");
+        }
+
         foreach (var hit in AnimationTex.Invalid(entry, resolved))
         {
             sink.Error(AnimationIssueCodes.PropsTexInvalid, path + hit.Pointer,

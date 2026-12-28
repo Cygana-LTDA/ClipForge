@@ -1,7 +1,7 @@
 {
   "document": "v2-sonify-scene-sounds-invalid.json",
   "context": "../../context/sonify.context.json",
-  "note": "Som por cena: a cena precisa existir, ser data-sound.* e aparecer uma vez só; enabled é só do documento.",
+  "note": "Som por cena: a cena precisa existir, ser data-sound.* e aparecer uma vez só; enabled é só do documento. Uma cena data-sound.* com props ausente (3) ou em lista (4) tem o erro das props e continua sendo data-sound.*.",
   "valid": false,
   "issues": [
     {
@@ -43,6 +43,16 @@
       "severity": "error",
       "code": "audio.sonify.scene_invalid",
       "path": "/audio/sonify/scenes/6/scene"
+    },
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/scenes/3/props"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/scenes/4/props"
     }
   ]
 }

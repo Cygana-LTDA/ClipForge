@@ -5,8 +5,12 @@
  * Measured on 28/12/2026 against 38 encoded frames: the grounds with a glow over a large area (34% to 89% of the frame here)
  * had bands in 2% to 5% of the picture; a glow with `glowAlpha` 0.06 or `glowRadius` 400 had 1%, as frames with none.
  * `texture.grain` from 0.03 to 0.10 broke the edges of the bands and left them there, so the warning does not offer it.
+ *
+ * The glow of the kit makes bands too, in every document with the ground of a brand: changing it is up to the user, and the
+ * warning would say the same thing in each delivery. So what that ground draws by itself is left out (brand-glow.ts).
  */
 import type { ResolvedComposition } from '../composition/types.ts';
+import { groundAt, kitGround, type GroundColor } from './brand-glow.ts';
 import { sceneAt } from './motion.ts';
 import { LintCodes, type LintIssue, type PixelImage } from './types.ts';
 
@@ -21,6 +25,8 @@ const SLOPE = { min: 0.35, max: 4 };
 const DARK = 110;
 /** Pixels read in each direction: one in this many. */
 const STEP = 2;
+/** Levels a cell may change beyond what the ground of the brand explains: its pattern, and the rounding of each channel. */
+const GROUND_SLACK = 0.75;
 
 export interface DarkGradient {
   /** 0 to 1, of the frame. */
@@ -29,8 +35,14 @@ export interface DarkGradient {
   levels: number;
 }
 
-/** The largest dark and slow gradient of a capture (without its texts). */
-export function darkGradient({ data, channels, width, height }: PixelImage): DarkGradient {
+/** Mean color of the cells of a capture, three numbers each, row by row. */
+export interface CellColors {
+  cols: number;
+  rows: number;
+  means: Float64Array;
+}
+
+export function cellColors({ data, channels, width, height }: PixelImage): CellColors {
   const cols = Math.floor(width / GRADIENT_CELL);
   const rows = Math.floor(height / GRADIENT_CELL);
   const means = new Float64Array(cols * rows * 3);
@@ -50,7 +62,24 @@ export function darkGradient({ data, channels, width, height }: PixelImage): Dar
     }
   }
 
-  const change = (a: number, b: number) => Math.max(...[0, 1, 2].map((c) => Math.abs(means[a * 3 + c] - means[b * 3 + c])));
+  return { cols, rows, means };
+}
+
+function groundCells({ cols, rows }: CellColors, ground: GroundColor): CellColors {
+  const means = new Float64Array(cols * rows * 3);
+  for (let cell = 0; cell < cols * rows; cell++) means.set(ground(((cell % cols) + 0.5) * GRADIENT_CELL, (Math.floor(cell / cols) + 0.5) * GRADIENT_CELL), cell * 3);
+  return { cols, rows, means };
+}
+
+/** The largest dark and slow gradient of a capture (without its texts), leaving out what `ground` draws. */
+export function darkGradient(cells: CellColors, ground: GroundColor | null = null): DarkGradient {
+  const { cols, rows, means } = cells;
+  const own = ground && groundCells(cells, ground).means;
+  const step = (colors: Float64Array, a: number, b: number, c: number) => Math.abs(colors[a * 3 + c] - colors[b * 3 + c]);
+  const change = (a: number, b: number) => Math.max(...[0, 1, 2].map((c) => {
+    const measured = step(means, a, b, c);
+    return own && measured <= step(own, a, b, c) + GROUND_SLACK ? 0 : measured;
+  }));
   const slow = new Uint8Array(cols * rows);
   for (let row = 0; row < rows - 1; row++) {
     for (let col = 0; col < cols - 1; col++) {
@@ -91,24 +120,29 @@ export function darkGradient({ data, channels, width, height }: PixelImage): Dar
 
 /** One warning for the whole document: the ground is a choice made once, and repeats from scene to scene. */
 export class DarkGradientLint {
-  private readonly worst = new Map<number, DarkGradient & { frame: number }>();
+  private readonly worst = new Map<number, DarkGradient & { frame: number; layer: number }>();
   private readonly composition: ResolvedComposition;
 
   constructor(composition: ResolvedComposition) {
     this.composition = composition;
   }
 
-  add(frame: number, gradient: DarkGradient): void {
+  add(frame: number, cells: CellColors): void {
+    const index = sceneAt(this.composition.scenes, frame);
+    if (index < 0) return;
+    const scene = this.composition.scenes[index];
+    const layer = groundAt(scene, frame);
+    const ground = layer < 0 ? null : kitGround(this.composition, scene, layer, frame);
+    const gradient = darkGradient(cells, ground);
     if (gradient.share < GRADIENT_SHARE || gradient.levels < GRADIENT_LEVELS) return;
-    const scene = sceneAt(this.composition.scenes, frame);
-    if (scene >= 0 && gradient.share > (this.worst.get(scene)?.share ?? 0)) this.worst.set(scene, { ...gradient, frame });
+    // Beside the glow of the kit the gradient is of something else, and nobody can tell of what.
+    if (gradient.share > (this.worst.get(index)?.share ?? 0)) this.worst.set(index, { ...gradient, frame, layer: ground ? -1 : layer });
   }
 
   issues(): LintIssue[] {
     const scenes = [...this.worst].sort(([, a], [, b]) => b.share - a.share);
     if (scenes.length === 0) return [];
-    const [scene, { share, levels, frame }] = scenes[0];
-    const ground = this.composition.scenes[scene].layers?.findIndex(({ element }) => element.id === 'texture.brand-ground') ?? -1;
+    const [scene, { share, levels, frame, layer: ground }] = scenes[0];
     return [{
       severity: 'warning',
       code: LintCodes.gradientBanding,
@@ -119,7 +153,7 @@ export class DarkGradientLint {
       actual: `${Math.round(share * 100)}% do quadro, ${Math.round(levels)} níveis de 255`,
       hint: ground < 0
         ? 'Olhe o rascunho renderizado, não a prévia. Um degradê menor ou mais fraco quase não mostra faixas.'
-        : 'Olhe o rascunho renderizado, não a prévia. Para reduzir as faixas: glowAlpha até 0,06, glowRadius até 400 ou glowCorner "none".',
+        : 'O brilho deste fundo está maior ou mais forte que o da marca. Olhe o rascunho renderizado, não a prévia. Para reduzir as faixas: tire glowRadius, glowAlpha e glowColor, que volta ao da marca, ou use glowAlpha até 0,06, glowRadius até 400 ou glowCorner "none".',
     }];
   }
 }

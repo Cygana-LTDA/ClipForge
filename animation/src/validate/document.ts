@@ -82,6 +82,7 @@ import { checkCaptionFixRange, readCaptionFixes } from './caption-fixes.ts';
 import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
 import { invalidTex, TEX_INVALID } from './tex.ts';
 import { checkRoute } from './route.ts';
+import { checkShots } from './shots.ts';
 import { isSonifiedTemplate, SONIFIED_TEMPLATES } from '../audio/sonify-templates.ts';
 
 /** Maximum document size in UTF-8 bytes. */
@@ -185,6 +186,8 @@ type SceneBody =
 interface SceneOutcome {
   duration: number | null;
   body?: SceneBody;
+  /** The template named, also when its props have an error and there is no body. */
+  template?: EntryRef;
   id?: string;
   name?: string;
   timing?: SceneTiming;
@@ -262,6 +265,8 @@ class DocumentValidator {
   private sonify: ResolvedSonify | null = null;
   /** What audio.sonify.scenes names, checked when the scenes are known. */
   private readonly sonifyScenes: { path: string; id: string }[] = [];
+  /** Of the scene being read, for the messages about its props. */
+  private sceneName: string | undefined;
   /**
    * First occurrence wins for dataRef when an id repeats (the repeat is an
    * error). null when data is present but not an array: the dataRef lookups
@@ -597,7 +602,7 @@ class DocumentValidator {
   private checkSonifyScenes(scenes: SceneOutcome[]): void {
     const named = new Set<string>();
     for (const { path, id } of this.sonifyScenes) {
-      const known = scenes.some((scene) => scene.id?.toLowerCase() === id.toLowerCase() && scene.body?.kind === 'template' && isSonifiedTemplate(scene.body.template));
+      const known = scenes.some((scene) => scene.id?.toLowerCase() === id.toLowerCase() && scene.template && isSonifiedTemplate(scene.template));
       if (!known || named.has(id.toLowerCase())) {
         this.issues.error('audio.sonify.scene_invalid', path, known ? `A cena ${id} já tem um som em audio.sonify.scenes.` : `"${id}" não é o id de uma cena data-sound.* deste documento.`, { actual: id });
       }
@@ -801,15 +806,22 @@ class DocumentValidator {
       }
 
       let body: SceneBody | undefined;
+      let template: EntryRef | undefined;
+      this.sceneName = name;
       const layers = scene.map.has('layers') && (kind === 'layers' || (kind === 'template' && this.version >= 2))
         ? this.checkLayers(scene, path, duration, layerIds, cursor) : undefined;
       if (kind === 'template' && scene.map.has('template')) {
-        body = this.checkTemplateScene(scene, path, duration, timing.written, cursor);
+        // An unknown template suppresses the props and duration-rule checks.
+        const entry = this.lookupEntry(scene, 'template', path, this.templates);
+        if (entry) {
+          template = { id: entry.id, version: entry.version };
+          body = this.checkTemplateScene(entry, scene, path, duration, timing.written, cursor);
+        }
         if (body?.kind === 'template' && layers) body.layers = layers;
       } else if (layers && kind === 'layers') {
         body = { kind, layers };
       }
-      outcomes.push({ duration, body, id, name, timing: timing.written, transition });
+      outcomes.push({ duration, body, template, id, name, timing: timing.written, transition });
       cursor = cursor !== null && duration !== null ? cursor + duration : null;
     });
     return outcomes;
@@ -1041,6 +1053,7 @@ class DocumentValidator {
     }
     if (propsNode.kind !== 'object') return;
     checkRoute(entry.id, toPlain(propsNode) as Record<string, unknown>, `${path}/props`, this.issues);
+    checkShots(entry, toPlain(propsNode) as Record<string, unknown>, `${path}/props`, this.sceneName, this.issues);
     for (const hit of invalidTex(entry, toPlain(propsNode) as Record<string, unknown>)) {
       this.issues.error(TEX_INVALID, `${path}/props${hit.pointer}`, `TeX recusado na posição ${hit.error.at + 1}: ${hit.error.message}.`, {
         actual: hit.tex,
@@ -1059,15 +1072,13 @@ class DocumentValidator {
   }
 
   private checkTemplateScene(
+    entry: CatalogEntry,
     scene: JsonObjectNode,
     path: string,
     duration: number | null,
     written: SceneTiming | undefined,
     sceneStart: number | null,
   ): SceneBody | undefined {
-    // An unknown template suppresses the props and duration-rule checks.
-    const entry = this.lookupEntry(scene, 'template', path, this.templates);
-    if (!entry) return undefined;
     const propsNode = scene.map.get('props');
     const first = this.tracks.length;
     this.checkEntryProps(entry, propsNode, path, duration, sceneStart);
@@ -1358,7 +1369,7 @@ class DocumentValidator {
         });
       }
     }
-    if (this.sonify && !scenes.some((outcome) => outcome.body?.kind === 'template' && isSonifiedTemplate(outcome.body.template))) {
+    if (this.sonify && !scenes.some((outcome) => outcome.template && isSonifiedTemplate(outcome.template))) {
       this.issues.warning('audio.sonify.no_data_scenes', '/audio/sonify', 'O Sonify está ligado, mas nenhuma cena usa um template DataSound; a trilha sairá em silêncio.', {
         expected: SONIFIED_TEMPLATES.map((t) => `${t.id}@${t.version}`),
       });

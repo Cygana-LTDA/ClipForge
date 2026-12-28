@@ -2,7 +2,8 @@
  * Two texts mixed by a dissolve (docs/index.html#animacao-lint). `fade` and `zoom` add the two scenes, so a text of the
  * one that leaves and another text of the one that enters, in the same place, are drawn over each other and neither is
  * read. The renderer measures nothing during a transition, but both sides are known: the scene that leaves stays on its
- * last frame, and the one that enters is measured on its first frame alone.
+ * last frame, and the one that enters is measured on its first frame alone. The captions are the exception: none of them is
+ * drawn in the scene that leaves (`useSceneHeld` in elements/text/caption), so on that side they mix with nothing.
  */
 import type { ResolvedComposition } from '../composition/types.ts';
 import { textPath, VISIBLE_ALPHA } from './analyze.ts';
@@ -40,7 +41,7 @@ export class TransitionTextsLint {
 
   add(frame: number, texts: readonly MeasuredText[]): void {
     const after = this.leaving.get(frame);
-    if (after !== undefined) this.left.set(after, texts.filter((text) => text.scene === after - 1 && reads(text)));
+    if (after !== undefined) this.left.set(after, texts.filter((text) => text.scene === after - 1 && text.role !== 'caption' && reads(text)));
     const own = this.alone.get(frame);
     if (own !== undefined) this.entered.set(own, texts.filter((text) => text.scene === own && reads(text)));
   }

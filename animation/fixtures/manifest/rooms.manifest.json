@@ -1,0 +1,424 @@
+{
+  "contract": "clipforge.animation-manifest",
+  "version": 1,
+  "package": {
+    "name": "clipforge-animation",
+    "version": "0.1.0"
+  },
+  "runtime": {
+    "contractVersion": 1
+  },
+  "brands": [
+    {
+      "id": "pixel",
+      "name": "Pixel",
+      "colors": {
+        "bg": "#0A0A0A",
+        "fg": "#FFFFFF",
+        "accent": "#BE1622",
+        "muted": "#8A8A8A",
+        "accentHi": "#EB7B88",
+        "accentLight": "#F1A3AC",
+        "problem": "#0078D7",
+        "data.cyan": "#00E5FF"
+      },
+      "fonts": [
+        {
+          "token": "display",
+          "family": "Exo 2",
+          "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+          "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "style": "normal"
+        },
+        {
+          "token": "body",
+          "family": "Exo 2",
+          "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+          "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "style": "normal"
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "basic.title-card",
+      "version": 1,
+      "name": "Cartão de título",
+      "description": "Título centralizado sobre fundo sólido. Template trivial da F1.",
+      "category": "basic",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 15,
+        "maxFrames": 900
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "title": {
+          "type": "text",
+          "required": true,
+          "maxChars": 80,
+          "maxLines": 3,
+          "label": "Título"
+        },
+        "background": {
+          "type": "color",
+          "required": false,
+          "default": "bg",
+          "label": "Fundo"
+        },
+        "textColor": {
+          "type": "color",
+          "required": false,
+          "default": "fg",
+          "label": "Cor do texto"
+        },
+        "align": {
+          "type": "enum",
+          "required": false,
+          "default": "center",
+          "values": [
+            "left",
+            "center",
+            "right"
+          ],
+          "label": "Alinhamento"
+        }
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "character.client",
+      "version": 1,
+      "name": "Cliente em pixel art",
+      "description": "Pessoa em pixel art, em cadeira de rodas: preocupada, falando, ouvindo ou aliviada. A boca e a mão seguem as palavras da narração.",
+      "category": "character",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 15,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "who": {
+          "type": "enum",
+          "required": true,
+          "label": "Quem",
+          "description": "pixel-person: pessoa de pixel, em cadeira de rodas.",
+          "values": [
+            "pixel-person"
+          ]
+        },
+        "mood": {
+          "type": "enum",
+          "required": false,
+          "default": "worried",
+          "label": "Como começa",
+          "values": [
+            "worried",
+            "listening",
+            "relieved"
+          ]
+        },
+        "lines": {
+          "type": "list",
+          "required": false,
+          "label": "Falas",
+          "description": "Trechos da narração que este personagem diz.",
+          "min": 1,
+          "max": 12,
+          "of": {
+            "type": "object",
+            "fields": {
+              "fromWord": {
+                "type": "integer",
+                "required": true,
+                "label": "Primeira palavra (índice)",
+                "min": 0,
+                "max": 99999
+              },
+              "toWord": {
+                "type": "integer",
+                "required": true,
+                "label": "Última palavra (índice)",
+                "min": 0,
+                "max": 99999
+              }
+            }
+          }
+        },
+        "moods": {
+          "type": "list",
+          "required": false,
+          "label": "Trocas de estado",
+          "description": "Uma fala tem prioridade; depois dela vale o estado daquele momento.",
+          "min": 1,
+          "max": 8,
+          "of": {
+            "type": "object",
+            "fields": {
+              "atWord": {
+                "type": "integer",
+                "required": true,
+                "label": "A partir da palavra (índice)",
+                "min": 0,
+                "max": 99999
+              },
+              "mood": {
+                "type": "enum",
+                "required": true,
+                "label": "Como fica",
+                "values": [
+                  "worried",
+                  "listening",
+                  "relieved"
+                ]
+              }
+            }
+          }
+        },
+        "x": {
+          "type": "integer",
+          "required": false,
+          "default": 610,
+          "label": "Centro (x)",
+          "description": "Dentro de uma cena em perspectiva, a cena decide lugar e tamanho.",
+          "min": 200,
+          "max": 880
+        },
+        "y": {
+          "type": "integer",
+          "required": false,
+          "default": 1760,
+          "label": "Chão (y)",
+          "min": 700,
+          "max": 2000
+        },
+        "height": {
+          "type": "integer",
+          "required": false,
+          "default": 1160,
+          "label": "Altura",
+          "description": "Do lugar do personagem; a figura ocupa cerca de 70% dela.",
+          "min": 400,
+          "max": 1400
+        },
+        "faces": {
+          "type": "enum",
+          "required": false,
+          "default": "right",
+          "label": "Virado para",
+          "values": [
+            "right",
+            "left"
+          ]
+        },
+        "graphite": {
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "label": "Vermelho vira grafite",
+          "description": "Sem efeito na pixel-person, que não tem partes vermelhas grandes."
+        },
+        "rim": {
+          "type": "color",
+          "required": false,
+          "label": "Luz de borda",
+          "description": "Sem cor, não há luz de borda."
+        },
+        "shadow": {
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "label": "Sombra no chão"
+        }
+      }
+    },
+    {
+      "id": "scene.lab-room",
+      "version": 2,
+      "name": "Sala do laboratório",
+      "description": "Sala fechada, filmada na altura dos olhos e de vários lados. O personagem entra pela porta, vai até a bancada e mostra o notebook aberto, com a peça que falta. Shiva Labs.",
+      "category": "scene",
+      "owner": "shiva-labs",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 120,
+        "maxFrames": 900
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "person": {
+          "type": "layerRef",
+          "required": true,
+          "label": "Personagem",
+          "description": "Id da camada do personagem (character.client), na mesma cena. A sala decide o caminho, o lugar, o tamanho e a sombra."
+        },
+        "label": {
+          "type": "text",
+          "required": false,
+          "default": "com defeito",
+          "label": "Nome no objeto",
+          "maxChars": 14,
+          "maxLines": 1
+        },
+        "doneLabel": {
+          "type": "text",
+          "required": false,
+          "default": "consertado",
+          "label": "Nome no objeto no fim",
+          "maxChars": 14,
+          "maxLines": 1
+        },
+        "shots": {
+          "type": "list",
+          "required": true,
+          "label": "Tomadas",
+          "description": "door: geral, com a porta; walk: de lado, a caminho; half: meio corpo; opposite: do outro lado da sala; detail: o objeto de perto, sem o personagem. A primeira vale desde o quadro 0.",
+          "min": 1,
+          "max": 8,
+          "of": {
+            "type": "object",
+            "fields": {
+              "at": {
+                "type": "integer",
+                "required": false,
+                "label": "A partir do quadro",
+                "description": "Contado do começo da camada, para a peça sem voz. Cada tomada, menos a primeira, diz at ou atWord.",
+                "min": 0,
+                "max": 5390
+              },
+              "atWord": {
+                "type": "integer",
+                "required": false,
+                "label": "A partir da palavra (índice)",
+                "description": "Índice na transcrição; vale no lugar do quadro.",
+                "min": 0,
+                "max": 99999
+              },
+              "shot": {
+                "type": "enum",
+                "required": true,
+                "label": "Tomada",
+                "values": [
+                  "door",
+                  "walk",
+                  "half",
+                  "opposite",
+                  "detail"
+                ]
+              }
+            }
+          }
+        },
+        "arriveAt": {
+          "type": "integer",
+          "required": false,
+          "default": 96,
+          "label": "Quadro em que o personagem chega à bancada",
+          "min": 0,
+          "max": 5390
+        },
+        "arriveAtWord": {
+          "type": "integer",
+          "required": false,
+          "label": "Palavra em que o personagem chega à bancada (índice)",
+          "description": "Índice na transcrição; vale no lugar do quadro.",
+          "min": 0,
+          "max": 99999
+        },
+        "showAt": {
+          "type": "integer",
+          "required": false,
+          "default": 130,
+          "label": "Quadro em que ele mostra o notebook aberto",
+          "min": 0,
+          "max": 5390
+        },
+        "showAtWord": {
+          "type": "integer",
+          "required": false,
+          "label": "Palavra em que ele mostra o notebook aberto (índice)",
+          "description": "Índice na transcrição; vale no lugar do quadro.",
+          "min": 0,
+          "max": 99999
+        },
+        "startAt": {
+          "type": "integer",
+          "required": false,
+          "default": 230,
+          "label": "Quadro em que a peça 1 de 4 fica pronto",
+          "min": 0,
+          "max": 5390
+        },
+        "startAtWord": {
+          "type": "integer",
+          "required": false,
+          "label": "Palavra em que a peça 1 de 4 fica pronto (índice)",
+          "description": "Índice na transcrição; vale no lugar do quadro.",
+          "min": 0,
+          "max": 99999
+        },
+        "endAt": {
+          "type": "integer",
+          "required": false,
+          "default": 270,
+          "label": "Quadro em que a peça 4 de 4 fica pronto e o nome muda",
+          "min": 0,
+          "max": 5390
+        },
+        "endAtWord": {
+          "type": "integer",
+          "required": false,
+          "label": "Palavra em que a peça 4 de 4 fica pronto e o nome muda (índice)",
+          "description": "Índice na transcrição; vale no lugar do quadro.",
+          "min": 0,
+          "max": 99999
+        },
+        "showLabel": {
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "label": "Escrever o nome no objeto",
+          "description": "Desligado, o objeto fica sem nome, no começo e no fim."
+        }
+      }
+    }
+  ]
+}
