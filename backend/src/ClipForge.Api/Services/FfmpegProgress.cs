@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Threading.Channels;
+using ClipForge.Core;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services;
 
 /// <summary>The stretch of the progress of a job that a step fills.</summary>
 internal readonly record struct ProgressSpan(Func<int, Task> Report, int From, int To)
@@ -29,7 +30,7 @@ internal static class FfmpegProgress
         var name = sound ? "out_time_us=" : "frame=";
         return frames > 0 && line.StartsWith(name, StringComparison.Ordinal) &&
             long.TryParse(line.AsSpan(name.Length), NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out var reached)
-            ? Math.Clamp(reached / (sound ? frames * 1_000_000d / SequenceRenderPlan.Fps : frames), 0, 1) : null;
+            ? Math.Clamp(reached / (sound ? frames * 1_000_000d / FrameFormat.Default.Fps : frames), 0, 1) : null;
     }
 
     /// <summary>Runs FFmpeg and reports each share in the flow of the caller, never from the thread that reads the output: who receives it writes with the context of the

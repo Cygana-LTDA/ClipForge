@@ -204,7 +204,7 @@ RUNNER_PARTS: dict[str, list[str] | None] = {
     "reserves": ["runner_reserves", "runner_rendering", "runner_rooms", "runner_rounds", "runner_timing", "suite_parts"],
     "rooms": ["runner_rooms", "runner_rounds", "suite_parts"],
     "machine_turns": ["runner_machine_turns", "runner_rooms", "runner_rounds"],
-    "outputs": ["runner_outputs", "runner_rounds", "runner_suite_run", "suite_map"],
+    "outputs": ["runner_outputs", "runner_kept_results", "runner_rounds", "runner_suite_run", "suite_map"],
     "kept_results": ["runner_kept_results", "runner_outputs", "runner_rounds", "deliveries", "run_log"],
     "reporting": ["runner_reporting", "runner_rounds", "runner_suite_run"],
     "new_tests": ["runner_rounds", "runner_suite_run", "run_log", "time_limit"],
