@@ -418,7 +418,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     - Sem material gravado antes ou depois do corte, recusa com mensagem clara.
     - Pronto quando 0,3 s e 0,6 s saem no quadro certo, sem repetir fala, sem estalo e sem buraco de volume, em −14 LUFS e até −1,5 dBTP.
     - No fim, antes e depois para o usuário ouvir: a aprovação do som é dele. O item 106 se decide junto.
-106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
+106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). O «Novo corte» também cria cortes assim. Corrigir muda o som de hoje:
     decidir na etapa de J-cut e L-cut.
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído
     artificiais. Falta conferir com três gravações reais do usuário (rua, vento e gente em volta, de 30 a 60 s cada), que ele
