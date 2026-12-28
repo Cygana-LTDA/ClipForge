@@ -118,7 +118,8 @@ def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python
         times.unlink(missing_ok=True)
         if render_out:
             env[RENDER_OUT_ENV] = f"{render_out}-{next(turns)}"
-        code = execution.run_process(cmd, root / step.cwd, env, ram_mib, execution.Peaks())
+        code = execution.run_process(cmd, root / step.cwd, env, ram_mib, execution.Peaks(),
+                                     (times, time_limit.RENDER_HANGS_S) if step.kind == "node" else None)
         found = time_limit.read_trx(trx, twice=True) if trx else read_times(step, [times], root)
         if code and not any(test.failed for test in found):
             common.say(f"a segunda medição terminou com o código {code}")

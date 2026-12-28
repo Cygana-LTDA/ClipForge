@@ -29,6 +29,13 @@ def test_a_filter_keeps_the_default_target_and_option_values_are_not_paths():
     assert dotnet[:2] == ["dotnet", "test"] and dotnet[-2:] == ["--filter", "Name~X"]
 
 
+def test_a_dotnet_test_without_end_has_a_limit_of_its_own():
+    """It held the queue until somebody saw it: `dotnet test` waits for ever."""
+    limit = lambda args: (cmd := commands.command_for(suite_map.SUITES["core"][0], args, None))[cmd.index("--blame-hang-timeout") + 1]
+    assert (limit([]), limit(commands.quick_args(suite_map.SUITES["core"][0], []))) == ("1800s", "600s")
+    assert commands.command_for(suite_map.SUITES["core"][0], ["--blame-hang-timeout", "5s"], None).count("--blame-hang-timeout") == 1
+
+
 def test_node_options_go_before_the_files():
     step = suite_map.SUITES["animation"][1]
     cmd = commands.command_for(step, [], None)

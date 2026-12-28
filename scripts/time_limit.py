@@ -30,6 +30,9 @@ LOGIC, PROCESS, RENDER = "lógica", "processo externo", "render"
 # Seconds of one test, all its cases (desktop, 24/12/2026): 95% of the tests of logic took less than 1 s, 90% of the ones
 # that start a process less than 3 s, and 90% of the ones with the `render` mark less than 15 s.
 LIMITS = {LOGIC: 1.0, PROCESS: 3.0, RENDER: 15.0}
+# Seconds after which one test, with its preparation, is taken for one without end: hundreds of times what it should take. A loop
+# held the machine for two hours (27/12/2026), because the runner only waited for the process. Who may render gets three times that.
+HANGS_S, RENDER_HANGS_S = 600, 1800
 PHASE_BUDGET_S = 30
 # seconds of `yardstick` on the machine the limits were measured on, with nothing else running
 YARDSTICK_S = 0.05

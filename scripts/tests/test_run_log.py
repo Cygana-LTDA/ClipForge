@@ -58,7 +58,7 @@ def test_a_clean_run_has_no_cause_and_leaves_no_output(ask):
 
 
 def test_a_test_that_never_ends_ends_the_run_and_says_where_it_was(ask):
-    """A loop whose `sleep` was taken away held the machine for two hours (27/12/2026). A test that renders has no such limit."""
+    """A loop whose `sleep` was taken away held the machine for two hours (27/12/2026). A test that renders has a longer limit."""
     why = ask("""
         import time
         import pytest
@@ -72,6 +72,40 @@ def test_a_test_that_never_ends_ends_the_run_and_says_where_it_was(ask):
         """)
     assert (why["cause"], why["code"]) == ("prazo", 1) and why["error"].startswith("test_gira não acabou")
     assert "in test_gira" in (common.lock_dir() / why["output"]).read_text(encoding="utf-8")
+
+
+def test_a_test_that_renders_has_an_end_too(ask):
+    why = ask("""
+        import time
+        import pytest
+        import pytest_suite_part
+        pytest_suite_part.RENDER_HANGS_S = 0.3
+        @pytest.mark.render
+        def test_desenha(): time.sleep(60)
+        """)
+    assert why["cause"] == "prazo" and why["error"].startswith("test_desenha não acabou")
+
+
+def test_a_node_test_without_end_ends_the_step(ask, tmp_path, monkeypatch, capfd):
+    """node counts the time of a test inside the process that turns: its own limit never comes (28/12/2026)."""
+    monkeypatch.setattr(time_limit, "HANGS_S", 0.5)
+    case = tmp_path / "gira.test.mjs"
+    case.write_text("import test from 'node:test';\ntest('gira', () => { while (true); });\n", encoding="utf-8")
+    monkeypatch.setattr(suite_map, "SUITES", {"amostra": (suite_map.Step("node", str(case)),)})
+    assert run_tests.main(["amostra"]) == 1
+    why = run_log.read(common.lock_dir())[-1]["why"]["amostra"]
+    assert why["cause"] == "prazo" and "um deles não tem fim" in why["error"]
+
+
+@pytest.mark.parametrize("said", ["Coletor de dados 'Blame' mensagem: O tempo de inatividade especificado de 5 segundos foi decorrido.",
+                                  "Data collector 'Blame' message: The specified inactivity time of 5 seconds has elapsed."])
+def test_a_dotnet_test_without_end_is_named(tmp_path, said):
+    """As `dotnet test` wrote it on 28/12/2026, after one that turned for ever."""
+    output = tmp_path / "saida.txt"
+    output.write_text(f"A execução foi anulada.\n{said} Coletando.\nAprovado! - ClipForge.Core.Tests.dll (net10.0)\nO teste em execução:\n"
+                      "ClipForge.Core.Tests.ZzHang.Gira\nEsse teste pode ser a origem.\n", encoding="utf-8")
+    why = run_log.Case(tmp_path, output).why(1)
+    assert why == {"cause": "prazo", "code": 1, "error": "Gira não acabou no prazo, e a rodada foi encerrada"}
 
 
 def test_the_time_limit_is_a_cause_of_its_own(ask, monkeypatch):
