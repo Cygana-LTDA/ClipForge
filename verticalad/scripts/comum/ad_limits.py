@@ -43,28 +43,46 @@ ABOVE_THE_LEAST = {"scale", "zoom", "bpm", "duckThreshold"}          # zero itse
 WHOLE = {"fps", "maxWords"}
 
 
-def _values(node, steps: list[str], path: str):
-    if not steps:
-        yield path, node
-    elif isinstance(node, (dict, list)):
-        items = node.items() if isinstance(node, dict) else enumerate(node)
-        for name, value in items:
-            if steps[0] in ("*", name):
-                yield from _values(value, steps[1:], f"{path}[{name}]" if isinstance(node, list) else f"{path}.{name}".lstrip("."))
+def _tree() -> dict:
+    """LIMITS by step, so that the document is walked once and not once for each limit."""
+    top: dict = {}
+    for pattern, limit in LIMITS.items():
+        *steps, last = pattern.split(".")
+        inside = top
+        for step in steps:
+            inside = inside.setdefault(step, {})
+        inside[last] = limit
+    return top
+
+
+_TREE = _tree()
+
+
+def _values(node, tree: dict, path: str):
+    """(path, name of the field, value, limit) of what the document has of the tree."""
+    for step, inside in tree.items():
+        if step == "*":
+            found = node.items() if isinstance(node, dict) else enumerate(node) if isinstance(node, list) else ()
+        else:
+            found = ((step, node[step]),) if isinstance(node, dict) and step in node else ()
+        for name, value in found:
+            here = f"{path}[{name}]" if isinstance(node, list) else f"{path}.{name}" if path else name
+            if isinstance(inside, dict):
+                yield from _values(value, inside, here)
+            else:
+                yield here, step, value, inside
 
 
 def check(d: dict) -> None:
     """Raise ValueError on the first value out of its limits. Absent and null are whoever reads the field to judge, and so is a text where a
     number goes: an anchor («R1:word») is one."""
-    for pattern, limit in LIMITS.items():
-        steps = pattern.split(".")
-        for path, v in _values(d, steps, ""):
-            if isinstance(limit, int):
-                if isinstance(v, str) and len(v) > limit:
-                    raise ValueError(f"edit.json {path} takes at most {limit} characters, got {len(v)}")
-            elif is_number(v):
-                least, most = limit
-                if not least <= v <= most or v == least and steps[-1] in ABOVE_THE_LEAST:
-                    raise ValueError(f"edit.json {path} must be {'>' if steps[-1] in ABOVE_THE_LEAST else '>='} {least} and <= {most}, got {v!r}")
-                if steps[-1] in WHOLE and v != int(v):
-                    raise ValueError(f"edit.json {path} must be a whole number, got {v!r}")
+    for path, field, v, limit in _values(d, _TREE, ""):
+        if isinstance(limit, int):
+            if isinstance(v, str) and len(v) > limit:
+                raise ValueError(f"edit.json {path} takes at most {limit} characters, got {len(v)}")
+        elif is_number(v):
+            least, most = limit
+            if not least <= v <= most or v == least and field in ABOVE_THE_LEAST:
+                raise ValueError(f"edit.json {path} must be {'>' if field in ABOVE_THE_LEAST else '>='} {least} and <= {most}, got {v!r}")
+            if field in WHOLE and v != int(v):
+                raise ValueError(f"edit.json {path} must be a whole number, got {v!r}")
