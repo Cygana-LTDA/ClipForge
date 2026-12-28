@@ -83,7 +83,7 @@ internal sealed class AdjustLayer : GradeLayerType
             steps.Add(colour => new(red?.Invoke(colour.R) ?? colour.R, green?.Invoke(colour.G) ?? colour.G, blue?.Invoke(colour.B) ?? colour.B));
 
         if (Curve(layer, "luma") is { } luma) steps.Add(colour => Luma(colour, luma));
-        if (Intensity(layer) is { } intensity) steps.Add(intensity);
+        if (Intensity(layer, context.MathVersion) is { } intensity) steps.Add(intensity);
 
         return steps.Count switch
         {
@@ -177,11 +177,13 @@ internal sealed class AdjustLayer : GradeLayerType
         return GradeSpaces.Encode(new Rgb(light.R * ratio + grey, light.G * ratio + grey, light.B * ratio + grey));
     }
 
-    private GradePixel? Intensity(GradeLayer layer)
+    private GradePixel? Intensity(GradeLayer layer, int mathVersion)
     {
         var (saturation, vibrance) = (Number(layer, "saturation"), Number(layer, "vibrance") / 100);
         var (turn, vivid, bright) = (Curve(layer, "hueHue"), Curve(layer, "hueSaturation"), Curve(layer, "hueLuma"));
         var (byLuma, bySaturation) = (Curve(layer, "lumaSaturation"), Curve(layer, "saturationSaturation"));
+        // From version 2 on, a turned colour fits what its new hue has. Version 1 let it out of the picture, and what was saved with it keeps that.
+        var fits = turn is not null && mathVersion >= 2;
         var hues = turn is not null || vivid is not null || bright is not null;
         if (saturation == 1 && vibrance == 0 && !hues && byLuma is null && bySaturation is null) return null;
         // Only vibrance spares skin; whoever asks for saturation asks it of everything.
@@ -210,7 +212,15 @@ internal sealed class AdjustLayer : GradeLayerType
                 }
             }
             // The limit is the one of the hue and of the light where the colour arrives. Darker needs none of its own: it takes light and chroma away together.
-            if (factor > 1) factor = GradeGamut.Push(factor, chroma, GradeGamut.Limit(Math.Max(light, lab.L), Math.Atan2(lab.B, lab.A) + angle));
+            if (fits)
+            {
+                // Less saturation counts before the fit, so that a colour that already fits because of it is not taken down twice.
+                var most = Math.Max(light, lab.L);
+                var (lit, fitted, limit) = GradeGamut.Turn(most, Math.Atan2(lab.B, lab.A), angle, chroma, Math.Min(factor, 1), colour == colour.Clip());
+                if (chroma > 0) factor = fitted / chroma * GradeGamut.Push(Math.Max(factor, 1), fitted, limit);
+                if (lit != most) light *= lit / most;
+            }
+            else if (factor > 1) factor = GradeGamut.Push(factor, chroma, GradeGamut.Limit(Math.Max(light, lab.L), Math.Atan2(lab.B, lab.A) + angle));
             factor *= darker;
             var (sin, cos) = angle == 0 ? (0d, factor) : (Math.Sin(angle) * factor, Math.Cos(angle) * factor);
             return GradeSpaces.Encode(GradeSpaces.FromOklab(new(light, lab.A * cos - lab.B * sin, lab.A * sin + lab.B * cos)));

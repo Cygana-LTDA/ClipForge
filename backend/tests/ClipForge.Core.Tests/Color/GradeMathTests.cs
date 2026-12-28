@@ -212,6 +212,85 @@ public sealed class GradeMathTests
         static double Chroma(Rgb colour) => GradeSpaces.ToOklab(GradeSpaces.Decode(colour)) is var lab ? Math.Sqrt(lab.A * lab.A + lab.B * lab.B) : 0;
     }
 
+    /// <summary>What was saved with the first formulas keeps its pixels: the numbers came from the program of before the second ones (0f7a0df6).</summary>
+    [Fact]
+    public void ATurnedHueOfBeforeStillLeavesTheScreenByTheSameNumbers()
+    {
+        var old = Grading.Compile(Adjust(curves: """{"hueHue":[{"x":0,"y":60}]}"""));
+        Assert.True(Levels(old(new(0, 1, 0)), new(-0.7738268143079187, 1.0155765592277926, 1.1525919436342191)) < 1e-6);
+        Assert.True(Levels(old(new(.8, .2, .1)), new(0.6125059832949694, 0.4166157209248178, -0.2828422564335884)) < 1e-6);
+        // The worst of all: 197 levels past black.
+        Assert.Equal(197.3, 255 * -Cube(17).Min(colour => old(colour) is var made ? Math.Min(made.R, Math.Min(made.G, made.B)) : 0), .1);
+    }
+
+    /// <summary>In the second formulas the vivid colours share what the new hue has: none leaves the screen, and none becomes another.</summary>
+    [Theory]
+    [InlineData(60, 1)]
+    [InlineData(-60, 1)]
+    [InlineData(20, 1)]
+    [InlineData(60, 2)]
+    [InlineData(-30, .7)]
+    public void ATurnedHueFitsTheScreen(double turn, double saturation)
+    {
+        GradePixel With(double degrees) => Grading.Compile(Adjust(FormattableString.Invariant($$"""{"saturation":{{saturation}}}"""),
+            FormattableString.Invariant($$"""{"hueHue":[{"x":0,"y":{{degrees}}}]}""")) with { MathVersion = 2 });
+        var (turned, before) = (With(turn), Grading.Compile(Adjust(FormattableString.Invariant($$"""{"saturation":{{saturation}}}"""), FormattableString.Invariant($$"""{"hueHue":[{"x":0,"y":{{turn}}}]}"""))));
+        var same = 0;
+        Assert.All(Cube(17), colour =>
+        {
+            var made = turned(colour);
+            Assert.True(Levels(made, made.Clip()) < 1, $"{colour} {made}");
+            var (now, then) = (GradeSpaces.ToOklab(GradeSpaces.Decode(made)), GradeSpaces.ToOklab(GradeSpaces.Decode(before(colour))));
+            // The hue is the one asked for.
+            Assert.Equal(0, now.A * then.B - now.B * then.A, 1e-7);
+            // A colour with room in its new hue keeps its light and its chroma. More saturation goes to the exact edge, and before it went to the one of the table.
+            var room = .8 * GradeGamut.Edge(then.L, Math.Atan2(then.B, then.A));
+            if (Math.Sqrt(then.A * then.A + then.B * then.B) < room) Assert.True(Levels(made, before(colour)) < (saturation > 1 ? 3 : .001), $"{colour} {made} {before(colour)}");
+            if (Levels(made, before(colour)) < .01) same++;
+        });
+        // The pale and the ordinary ones do not change.
+        Assert.InRange(same, 1500, 4913);
+    }
+
+    /// <summary>More vivid before is more vivid after, up to the edge; and the pure blue, whose edge is not where the others end, does not jump at a small turn.</summary>
+    [Fact]
+    public void TheFitKeepsTheOrderOfTheColoursAndStartsFromNoTurn()
+    {
+        var fitted = Enumerable.Range(1, 290).Select(i => GradeGamut.Fit(i / 1000d, .29, .15)).ToArray();
+        Assert.All(fitted.Zip(fitted.Skip(1)), pair => Assert.True(pair.Second > pair.First));
+        Assert.Equal((.1, .15), (fitted[99], fitted[^1]), new Near());
+        Assert.Equal(.2, GradeGamut.Fit(.2, .2, .25));
+        // The edge of the most vivid red (OKLab 0.62796, 0.25768, 29.234°), which the table of Limit rounds.
+        Assert.Equal(.25768, GradeGamut.Edge(.62796, 29.234 * Math.PI / 180), 2e-4);
+
+        foreach (var colour in new Rgb[] { new(0, 0, 1), new(0, 1, 0), new(1, 0, 0), new(1, 1, 0) })
+            Assert.True(Levels(colour, Grading.Compile(Adjust(curves: """{"hueHue":[{"x":0,"y":0.001}]}""") with { MathVersion = 2 })(colour)) < 1.5, $"{colour}");
+    }
+
+    /// <summary>A light that moves to keep the colour vivid never makes a brighter colour the darker of two, which would draw a dark spot in a highlight.</summary>
+    [Theory]
+    [InlineData(60)]
+    [InlineData(-30)]
+    [InlineData(-60)]
+    public void ABrighterColourStaysTheBrighterOneAfterTheTurn(double turn)
+    {
+        var turned = Grading.Compile(Adjust(curves: FormattableString.Invariant($$"""{"hueHue":[{"x":0,"y":{{turn}}}]}""")) with { MathVersion = 2 });
+        Assert.All(Cube(9).Where(colour => Math.Max(colour.R, Math.Max(colour.G, colour.B)) == 1), full =>
+        {
+            var lights = Enumerable.Range(1, 64).Select(i => GradeSpaces.ToOklab(GradeSpaces.Decode(turned(new(full.R * i / 64, full.G * i / 64, full.B * i / 64)))).L).ToArray();
+            Assert.All(lights.Zip(lights.Skip(1)), pair => Assert.True(pair.Second > pair.First - 1e-3, $"{full}"));
+        });
+        // And the yellow of a logo turned to orange is an orange, not a white.
+        var orange = Grading.Compile(Adjust(curves: """{"hueHue":[{"x":0,"y":-30}]}""") with { MathVersion = 2 })(new(1, 1, 0));
+        Assert.InRange(orange.B, 0, .7);
+    }
+
+    private sealed class Near : IEqualityComparer<(double, double)>
+    {
+        public bool Equals((double, double) a, (double, double) b) => Math.Abs(a.Item1 - b.Item1) < 1e-9 && Math.Abs(a.Item2 - b.Item2) < 1e-9;
+        public int GetHashCode((double, double) pair) => 0;
+    }
+
     /// <summary>A colour that another hue or more light still leaves on the screen is not taken out of it by the saturation that comes with them.</summary>
     [Theory]
     [InlineData("hueHue", 60)]

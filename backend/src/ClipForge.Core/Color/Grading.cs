@@ -13,8 +13,9 @@ public static partial class Grading
 {
     public const string Contract = "clipforge.grade";
     public const int Version = 1;
-    /// <summary>The formulas of today. Whoever changes the result of one adds a version and keeps this one answering as before.</summary>
-    public const int MathVersion = 1;
+    /// <summary>The formulas of today. Whoever changes the result of one adds a version and keeps the ones before answering as they did. 2: a hue turned by <c>hueHue</c> fits
+    /// the picture (<see cref="GradeGamut.Turn"/>); in 1 it could leave it.</summary>
+    public const int MathVersion = 2;
     public const int MaxLayers = 16;
     public const int MaxCurvePoints = 16;
     public const int MaxLayerName = 60;
@@ -47,8 +48,7 @@ public static partial class Grading
     {
         types ??= GradeLayerTypes.Default;
         if (grade.Version != Version) throw new ArgumentException($"Cor: este programa lê a versão {Version} do ajuste, e este é da versão {grade.Version}.");
-        if (grade.MathVersion != MathVersion)
-            throw new ArgumentException($"Cor: este programa conhece a conta de cor versão {MathVersion}, e o ajuste pede a versão {grade.MathVersion}.");
+        if (grade.MathVersion is < 1 or > MathVersion) throw new ArgumentException($"Cor: {Unknown(grade.MathVersion)}");
         if (grade.Layers is null || grade.Layers.Count > MaxLayers) throw EditRefusal.Of(EditRefusal.TooManyLayers, $"Cor: informe até {MaxLayers} camadas.", ("max", MaxLayers));
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var converted = true;
@@ -80,6 +80,7 @@ public static partial class Grading
             if (converts) throw EditRefusal.Of(EditRefusal.ConversionTakes, $"{called} é uma conversão e vale para a imagem inteira. Tire mask.", ("what", "mask"));
             GradeMasks.Validate(mask, extent);
         }
+        if (layer.MathVersion is < 1 or > MathVersion) throw new ArgumentException($"mathVersion: {Unknown(layer.MathVersion.Value)}");
         if (layer.Name is not null && !Named(layer))
             throw new ArgumentException($"name: use de 1 a {MaxLayerName} letras numa linha só, sem espaço nas pontas, ou deixe o campo de fora.");
         Choice(layer.Blend, GradeBlend.Modes, "blend");
@@ -116,6 +117,8 @@ public static partial class Grading
         }
         type.Validate(layer);
     }
+
+    private static string Unknown(int asked) => $"este programa conhece a conta de cor até a versão {MathVersion}, e o ajuste pede a versão {asked}.";
 
     private static bool Named(GradeLayer layer) => layer.Name is { Length: >= 1 and <= MaxLayerName } name && name == name.Trim() && !name.Any(char.IsControl);
 
@@ -177,14 +180,14 @@ public static partial class Grading
     public static GradePixel Compile(GradeDocument grade, GradeContext? context = null, GradeLayerTypes? types = null)
     {
         types ??= GradeLayerTypes.Default;
-        context = (context ?? new()) with { MathVersion = grade.MathVersion };
+        context ??= new();
         var conversions = new List<GradePixel>();
         var steps = new List<(Func<Rgb, Rgb, Rgb> Draw, bool Converts)>();
         foreach (var layer in grade.Layers.Where(On))
         {
             if (layer.Keys is not null) throw new ArgumentException("The grade has keys: take one frame with Grading.At before compiling.", nameof(grade));
             if (!types.TryGet(layer.Type, out var type)) throw new ArgumentException($"Unknown layer type {layer.Type}: validate the grade first.", nameof(grade));
-            var (whole, blend, fromBase, strength) = (type.Compile(layer, context), GradeBlend.Of(layer.Blend), layer.Input == GradeBlend.Base, layer.Strength);
+            var (whole, blend, fromBase, strength) = (type.Compile(layer, context with { MathVersion = layer.MathVersion ?? grade.MathVersion }), GradeBlend.Of(layer.Blend), layer.Input == GradeBlend.Base, layer.Strength);
             // Nothing to draw needs no picture of its mask: a new layer, or one whose keys pass by the neutral value at this frame.
             if (whole is null && blend is null && !fromBase) continue;
             if (layer.Mask is { } placed && !GradeMasks.IsColour(placed)) throw new ArgumentException($"Cor, camada {layer.Id}: {GradeSteps.NotDrawn}");
@@ -239,7 +242,7 @@ public static partial class Grading
     /// An imported table acts without being opened: nobody has to find the file to answer this.</summary>
     internal static bool Acts(GradeLayer layer, int mathVersion = MathVersion, GradeLayerTypes? types = null) => On(layer) &&
         (layer.Keys is { Count: > 0 } || GradeBlend.Of(layer.Blend) is not null || layer.Input == GradeBlend.Base || GradeStages.IsLut(layer) ||
-            !(types ?? GradeLayerTypes.Default).TryGet(layer.Type, out var type) || type.Compile(layer, new(mathVersion)) is not null);
+            !(types ?? GradeLayerTypes.Default).TryGet(layer.Type, out var type) || type.Compile(layer, new(layer.MathVersion ?? mathVersion)) is not null);
 
     /// <summary>
     /// The identity of what the grade draws, for a cache: SHA-256 in lower case. It changes with any number, curve, key or
@@ -277,6 +280,7 @@ public static partial class Grading
             text.Append('L');
             Word(layer.Type);
             Number(layer.Strength);
+            if (layer.MathVersion is { } own && own != grade.MathVersion) { text.Append('m'); Number(own); }
             // Only when they change the picture, so that the signatures from before they existed stay.
             if (Chosen(layer.Blend, GradeBlend.Normal) is { } blend) { text.Append('b'); Word(blend); }
             if (Chosen(layer.Input, GradeBlend.Previous) is { } input) { text.Append('i'); Word(input); }

@@ -36,7 +36,8 @@ public static class SkinCorrection
     /// <param name="shot">The whole shot, for the white. Null when the white was already corrected.</param>
     /// <param name="neutral">Something white or grey marked by the person, for the white.</param>
     /// <param name="reference">The skin of the same person in a shot with the right colour. Null uses only the limits of <see cref="SkinTone"/>.</param>
-    public static SkinProposal Propose(ShotMeasure skin, ShotMeasure? shot = null, ShotMeasure? neutral = null, ShotMeasure? reference = null)
+    /// <param name="mathVersion">The formulas of the document that receives the shift, which are the ones that draw it.</param>
+    public static SkinProposal Propose(ShotMeasure skin, ShotMeasure? shot = null, ShotMeasure? neutral = null, ShotMeasure? reference = null, int mathVersion = Grading.MathVersion)
     {
         skin.Check();
         shot?.Check();
@@ -90,7 +91,7 @@ public static class SkinCorrection
         IEnumerable<(string, double)> Chosen() => controls.Select(control => (control.Name, control.Value));
         SkinTone Through(double hue, double saturation)
         {
-            var shift = Grading.Compile(new(Grading.Version, Grading.MathVersion, [Layer("a", hue, saturation, 1)]));
+            var shift = Grading.Compile(new(Grading.Version, mathVersion, [Layer("a", hue, saturation, 1)]));
             return SkinTone.Of(skin, colour => shift(white(colour)));
         }
         SkinProposal Stop(string? why)

@@ -192,7 +192,7 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
                 reference = Part(wanted, await SeenAsync(away?.Recording ?? recording, wanted, [from.Skin], ct, whole: false), from.Skin, wanted.Grade, ct);
             }
             var seen = await SeenAsync(recording, shot, [request.Skin, request.Neutral], ct);
-            var skin = SkinCorrection.Propose(Part(shot, seen, request.Skin, prior, ct)!, Whole(shot, seen, prior, ct), Part(shot, seen, request.Neutral, prior, ct), reference);
+            var skin = SkinCorrection.Propose(Part(shot, seen, request.Skin, prior, ct)!, Whole(shot, seen, prior, ct), Part(shot, seen, request.Neutral, prior, ct), reference, bare.MathVersion);
             var answer = Compose(recording, shot, seen, place, skin.White with { Notes = [.. skin.White.Notes, .. skin.Notes] }, conversion,
                 [("skin", "skin", request.Skin), ("neutral", "neutral", request.Neutral)], ct, compared,
                 bare, skinLayer, Shift(skin, skinLayer, masked, reference is not null));

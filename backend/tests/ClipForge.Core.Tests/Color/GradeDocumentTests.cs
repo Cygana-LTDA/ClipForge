@@ -43,7 +43,9 @@ public sealed class GradeDocumentTests
     public void WhatIsWrongIsRefusedWithTheReason()
     {
         Refused("versão 2", new(2, 1, []));
-        Refused("conta de cor versão 1", new(1, 9, []));
+        Refused("até a versão 2, e o ajuste pede a versão 9", new(1, 9, []));
+        Refused("até a versão 2, e o ajuste pede a versão 0", new(1, 0, []));
+        Refused("Cor, camada a: mathVersion: este programa conhece a conta de cor até a versão 2", One(new("a", "adjust", MathVersion: 3)));
         Refused("até 16 camadas", new(1, 1, [.. Enumerable.Range(0, 17).Select(i => new GradeLayer($"l{i}", "adjust"))]));
         Refused("id só dela", new(1, 1, [new("a", "adjust"), new("a", "adjust")]));
         Refused("id só dela", One(new("com espaço", "adjust")));
@@ -143,6 +145,30 @@ public sealed class GradeDocumentTests
         Assert.Equal(others.Length + 1, others.Append(signature).Distinct().Count());
         // Pinned: a cache written by another run of the program has to be found again.
         Assert.Equal("7a077428e94b903472ad80ec859d15f6311ecd3a93d1bf5535dd6151bea0ed7e", signature);
+    }
+
+    /// <summary>A style saved with the old formulas enters a grade of the new ones, and the other way around, without a pixel of it changing.</summary>
+    [Fact]
+    public void ALayerMayBringItsOwnFormulas()
+    {
+        GradeLayer Turned(int? math) => new("a", "adjust", Curves: new Dictionary<string, GradePoint[]> { ["hueHue"] = [new(0, 60)] }, MathVersion: math);
+        var green = new Rgb(0, 1, 0);
+        Rgb Of(int document, int? layer) => Grading.Compile(new(1, document, [Turned(layer)]))(green);
+        Assert.Equal(Of(1, null), Of(2, 1));
+        Assert.Equal(Of(2, null), Of(1, 2));
+        Assert.NotEqual(Of(1, null), Of(2, null));
+
+        string Signed(int document, int? layer) => Grading.Signature(new(1, document, [Turned(layer)]));
+        // Written as its absence means, it is the same picture.
+        Assert.Equal(Signed(1, null), Signed(1, 1));
+        Assert.Equal(4, new[] { Signed(1, null), Signed(1, 2), Signed(2, null), Signed(2, 1) }.Distinct().Count());
+
+        var text = Grading.Write(new(1, 2, [Turned(1)]));
+        Assert.EndsWith("""
+            "mathVersion":1}]}
+            """, text);
+        Assert.Equal(text, Grading.Write(Grading.Read(text)));
+        Assert.DoesNotContain("mathVersion", Grading.Write(new(1, 1, [Turned(null)]))[30..]);
     }
 
     /// <summary>What is written exactly as its absence means is the same picture, and must not be drawn and kept twice.</summary>
@@ -275,7 +301,7 @@ public sealed class GradeDocumentTests
     public void CapabilitiesAnnounceEveryControlWithItsLimits()
     {
         var all = JsonSerializer.SerializeToElement(Grading.Capabilities(), Web);
-        Assert.Equal((Grading.Contract, 1, 1), (all.GetProperty("contract").GetString(), all.GetProperty("version").GetInt32(), all.GetProperty("mathVersion").GetInt32()));
+        Assert.Equal((Grading.Contract, 1, 2), (all.GetProperty("contract").GetString(), all.GetProperty("version").GetInt32(), all.GetProperty("mathVersion").GetInt32()));
         var adjust = all.GetProperty("types").GetProperty("adjust");
         Assert.Equal("""{"default":0,"min":-4,"max":4,"unit":"stops"}""", adjust.GetProperty("values").GetProperty("exposure").GetRawText());
         Assert.Equal("""{"minX":0,"maxX":360,"minY":-60,"maxY":60,"neutral":0,"ends":"around","minGap":35,"unitX":"deg","unitY":"deg"}""",

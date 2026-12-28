@@ -31,8 +31,8 @@ import { refusalOf } from './sequenceColorWords'
 import { useColorLibrary } from './useColorLibrary'
 import { useSegmentWork } from './useSegmentWork'
 import { useSequenceScreen } from '../sequence/base/useSequenceScreen'
-import { ADJUST, addLayer, adjustGroups, asConversion, changeLayer, colorOperation, convertGrade, convertRefusal, copyRefusal, copyTargets, cutFinish, emptyGrade, freshIds, gradeText, gradeToSave,
-  hasConversions, hasEffects, isConversion, isOn, layerId, putEffect, layerTitle, lengthOf, newLayer, oldColors, pictureAt, sequenceGrade, setValue, shiftGrade, STRENGTH, typeName, ungrouped, usesOldColors, written } from './sequenceColor'
+import { ADJUST, addLayer, adjustGroups, asConversion, changeLayer, colorOperation, convertGrade, convertRefusal, copyRefusal, copyTargets, currentMath, cutFinish, emptyGrade, freshIds, gradeText, gradeToSave,
+  hasConversions, hasEffects, isConversion, isOn, layerId, putEffect, layerTitle, lengthOf, newLayer, oldColors, pictureAt, sequenceGrade, setValue, shiftGrade, STRENGTH, turnsAsBefore, typeName, ungrouped, usesOldColors, written } from './sequenceColor'
 import type { ColorCapabilities, ColorEffect, ColorLayer, Grade } from './sequenceColor'
 
 type Props = {
@@ -213,7 +213,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
     const gesture = gestureOf(document.activeElement)
     setHistory(now => record(now, panelText({ own: next, others: received }), gesture))
   }
-  const change = (next: ColorLayer) => put(changeLayer(grade, layer?.id ?? '', () => next))
+  const change = (next: ColorLayer) => put(changeLayer(grade, layer?.id ?? '', now => currentMath(now, next, grade, known)))
   // ---- Where the layer acts ----
   const masks = !whole && layer && known.types[layer.type] && !isConversion(layer, known) ? known.masks : undefined
   const part = masks && (layer!.mask?.parts.find(item => item.id === partId) ?? layer!.mask?.parts[0])
@@ -449,7 +449,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
                   <Controls names={adjustGroups.light} specs={type.values} editing={editing} />
                 </>}
                 {tab === 'wheels' && <ColorWheels {...editing} specs={type.values} />}
-                {tab === 'curves' && <ColorCurves layer={layer} specs={type.curves} most={known.maxCurvePoints} change={change} />}
+                {tab === 'curves' && <ColorCurves layer={layer} specs={type.curves} most={known.maxCurvePoints} old={turnsAsBefore(layer, grade, known)} change={change} />}
                 {tab === 'intensity' && <Controls names={[...adjustGroups.intensity, ...ungrouped(type)]} specs={type.values} editing={editing} />}
               </> : <StyleControls type={type} known={known} editing={editing} refusal={refused} refused={refusedPoint} onRestore={restore} />}
               <ColorKeys {...editing} offset={span.offset} length={span.length} where={whole ? 'na sequência' : 'no trecho'} specs={specs} capabilities={capabilities} onGo={whole ? setAt : setLocal} />
