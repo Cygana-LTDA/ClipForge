@@ -23,7 +23,7 @@ public sealed partial class ColorBoundaryTests
         "Services/Editing/SequenceCaptionContrast.cs: ColorLuts GradeFile PersonCut SequenceGrades",
         "Services/Editing/SequenceColorReview.cs: ColorFrames PersonCut SequenceMaskFollowReport SequenceMaskReview SequencePersonReport",
         "Services/Editing/SequenceEndpoints.cs: ColorEndpoints",
-        "Services/Editing/SequenceGradedRenderer.cs: GradeFile PersonCut SequenceGrades",
+        "Services/Editing/SequenceGradedRenderer.cs: GradeFile PersonCut SequenceGrades TablePipes",
         "Services/Editing/SequenceOperationPreview.cs: ColorLuts SequenceGrades",
         "Services/Editing/SequencePerceptionRenderer.cs: GradeFile",
         "Services/Editing/SequencePieces.cs: GradeFile PersonCut SequenceEffects",

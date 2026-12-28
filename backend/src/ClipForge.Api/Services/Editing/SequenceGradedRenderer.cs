@@ -7,6 +7,9 @@ namespace ClipForge.Api.Services.Editing;
 /// <summary>What a plan with colour needs on the disk before FFmpeg opens it: the tables and the cut-out of the person. Every image and every video passes by here.</summary>
 public sealed partial class SequenceReviewRenderer
 {
+    /// <summary>What the FFmpeg of this machine answered to <see cref="TablePipes.ReadsTwiceAsync"/>. Null while nobody asked.</summary>
+    private bool? readsTwice;
+
     /// <summary>Runs a compiled plan with the colour tables it names. The tables of an animated grade go away with the run, also when it
     /// fails or is cancelled.</summary>
     /// <param name="watch">Told how much of the frames is ready while they are drawn. Null for what takes a moment.</param>
@@ -20,7 +23,14 @@ public sealed partial class SequenceReviewRenderer
         try
         {
             await SequenceGrades.WriteAsync(grades, work, plan.GradeCache, ct);
-            return await DrawAsync();
+            if (await TablePipes.OpenAsync(grades, arguments, work, async () => readsTwice ??= await TablePipes.ReadsTwiceAsync(runner, ct), ct) is not var (pipes, served)) return await DrawAsync();
+            await using (pipes)
+            {
+                arguments = served;
+                var result = await DrawAsync();
+                pipes.RequireRead();
+                return result;
+            }
         }
         finally { SequenceGrades.RemoveMoving(grades, work); }
 
