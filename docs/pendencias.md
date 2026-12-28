@@ -160,23 +160,17 @@ imagens citadas estão em `artifacts/cor-2026-12/entregas/`. O visual da cor foi
 
 **No vídeo e na prévia**
 
-216. **Girar muito o tom de uma cor viva pode estourar.** Em «Mudar o tom de uma cor», um giro grande (perto do limite de 60 graus) leva a cor
-    para fora do que a tela mostra, e ela vira uma mancha chapada, sem aviso. Com pouco giro não acontece. O conserto foi medido em 26/12 e não
-    foi feito: mudaria também cores que hoje não estouram, até 59 níveis, e a aparência de estilos já salvos. Fazer: uma versão nova da conta,
-    usada só em ajuste novo, para os salvos ficarem como estão. (`hueHue` em `AdjustLayer`; o erro chega a 197 níveis com 60°; COR S16)
 217. **Faixa de cor treme um pouco no quase preto.** Quando a cor é aplicada só numa faixa de tom, as partes quase pretas podem piscar até 2
     níveis entre um quadro e outro. O conserto já medido enfraquece a correção na pele escura, e por isso não foi feito. Fazer: outro caminho
     que poupe a pele escura, provado nela. (`GradeMasks`, parte `range`; COR S17)
 198. **Limites da cor automática.** Ela propõe pouco de propósito, e a pessoa decide. Mas ainda:
-    - não corrige contraste em excesso;
-    - ao igualar, funciona mal quando a pessoa se mexe para dentro ou para fora da marca;
+    - avisa do contraste em excesso, da marca que pega movimento e da cor que estoura, mas não corrige nenhum dos três;
     - ao igualar sem marcar as peles, a imagem pode ficar mais parecida e o rosto, pior;
-    - ao igualar, uma cor forte ainda pode estourar um pouco mais que na referência, sem aviso: aconteceu em 5 de 320 propostas de teste;
     - ao igualar, não devolve a sombra que a gravação perdeu: para antes, com aviso, em vez de trocá-la por cinza;
     - não conta a cor da sequência inteira, o halo nem o grão, e avisa.
 
-    Uma cena toda azulada também não é corrigida, porque pode ser luz escolhida: marque algo branco. Fazer: medir o contraste, avisar quando a
-    marca pega movimento e quando uma cor estoura. (COR S8)
+    Uma cena toda azulada também não é corrigida, porque pode ser luz escolhida: marque algo branco. Fazer: sugerir as peles pelo detector de
+    rosto que já existe. (COR S8)
 203. **Máscaras: olhe antes de confiar.** A máscara de pele pode pegar cabelo ou madeira de cor parecida: use «Ver a máscara». Ao seguir um
     rosto, dois casos só foram testados com um rosto de mentira: trecho com mais de 30 segundos e rosto coberto por muito tempo enquanto o
     programa procura para trás. Fazer: repetir os dois numa gravação real. (O segundo mudou no commit `74a95077` e não foi visto de novo; COR,
@@ -189,8 +183,6 @@ imagens citadas estão em `artifacts/cor-2026-12/entregas/`. O visual da cor foi
 
 **No anúncio vertical**
 
-192. **No anúncio, a cor vale para o vídeo inteiro.** Percebe-se quando uma tomada sai diferente das outras: a revisão mostra os números que a
-    aproximariam, mas não há onde aplicá-los só nela. Fazer: um ajuste por tomada. (COR S2)
 193. **O anúncio recusa halo, grão e máscara.** Máscara é a cor aplicada só numa parte da imagem. O aviso aparece ao montar. Fazer quando um
     anúncio pedir. (COR S3)
 195. **A pessoa recortada sai um pouco mais escura que a tomada, no anúncio.** É 1,16 nível, em gravação comum. Consertar obriga a refazer os
@@ -216,6 +208,8 @@ imagens citadas estão em `artifacts/cor-2026-12/entregas/`. O visual da cor foi
     - o aviso de que a gravação do anúncio parece Log, com uma gravação Log de verdade;
     - halo e grão numa gravação HDR ou Log pela tela, e o grão em movimento, que só foi visto parado;
     - o painel com um leitor de tela de verdade;
+    - o giro novo de tom (28/12) numa gravação real, e um ajuste de cor só de um trecho num anúncio de verdade. Um azul puro, de logotipo ou LED, girado
+      para o ciano sai menos vivo que antes. Imagens de teste: `artifacts/pendencias-2026-12-28/cor/`;
     - cancelar a medida da cor automática no meio da leitura.
 
     (COR, «A conferir»)
@@ -272,25 +266,9 @@ aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as 
 
 ### Quando alguém mexer ali
 
-239. **Pedido de anúncio: o que a conferência ainda deixa passar.** O programa que monta e o aplicativo já leem os mesmos exemplos. Faltam quatro
-    casos, e em todos o erro aparece tarde ou só de um lado:
-    - a imagem acelerada que não cobre o trecho inteiro: o aplicativo aceita, e a montagem recusa;
-    - a falta da camada de textos e animações ou da marca: a montagem só percebe na etapa que as usa;
-    - os limites máximos: só o aplicativo os confere;
-    - um campo novo que só a montagem lê, num grupo que aceita nomes livres: o teste não percebe.
-
-    (`picture.speed`, `overlay` e `brand`; `cases-edit.json`, `VerticalAdEditContract.cs`, `adlib.py`; item 1)
-240. **Programa que monta o anúncio: o que sobrou da divisão.** Ele já está em arquivos por assunto (`docs/index.html#anuncio-arquivos`).
-    - Mudar um filtro da pessoa recortada refaz também a base de anúncio que não tem pessoa recortada. Só custa tempo.
-    - A ordem em que a mudança de velocidade junta os quadros ainda depende de uma versão trocada à mão. O resto do som e da imagem já
-      percebe sozinho quando o código muda. (`RAMP_PLATE_VERSION`, `speed_ramp.py`)
-    - Quatro gravações de arquivo parecidas com a gravação segura continuam à parte. (`ad_delivery.py`, `music.py`, `ingest.py`, `site_source.py`)
-    - Mexer no som chama 289 testes em vez de 1.595, mas eles ainda montam anúncios completos e levam quase o mesmo tempo. (`AD_BUILD_FILES`)
-    - O guia do pedido está no limite de tamanho: antes de acrescentar algo, é preciso tirar ou mudar de arquivo. (`edit-json.md`, 8.000 tokens)
 242. **Pastas da tela: o que sobrou.** Os arquivos já estão em pastas por assunto (`docs/index.html#tela-pastas`).
     - Os testes da tela continuam todos numa pasta só, porque o mapa de testes cita sete deles pelo caminho. (`frontend/tests`, `scripts/suite_map.py`)
     - Uma parte registrada sozinha pode não compilar, e o registro aceita. (`commit_paths.py`)
-247. **Início e fim só em décimos, na conferência dos candidatos.** O «Novo corte» e a edição já aceitam milésimos. (`CandidateReviewPanel.tsx`)
 243. **Sete arquivos grandes para dividir só quando alguém já for mexer neles** (usuário, 27/12/2026). Funcionam e não têm pressa. O relatório fica só
     nesta máquina, em `artifacts/modularidade-2026-12/arquivos-grandes.md`.
     - Tela de editar animação: um bloco de cerca de 520 linhas junta abrir, desfazer, conferir, salvar e desenhar. É a que mais merece, mas nenhum
