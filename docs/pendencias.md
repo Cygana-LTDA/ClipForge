@@ -313,7 +313,7 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 
 Os itens 163 a 190 vêm das cinco peças produzidas em 26/12/2026 (Pill, Curiosidade, DataSound, Lotus na horizontal e uma cena em
 pixel art), a pedido do usuário. Nenhuma dificuldade impediu uma peça. «Conferido» quer dizer que a linha foi vista no código; o resto é
-relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram mais tempo, e 181 e 182 antes de outra história em pixel art.
+relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram mais tempo.
 
 ### Narração e legenda
 
@@ -418,46 +418,17 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
 Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/relatorios/`. O estúdio está em
 `pixelstudio/`, e o processo, na Skill `clipforge-story-animation`.
 
-181. **Sombra com forma própria.** O ator só liga ou desliga a sombra (conferido: `Ator`, em `motor/atuacao_.py`), e a luz de `focos` não projeta nenhuma
-    (conferido: `motor.py:628`). A solução da cena está no acervo (`acervo/objetos/sombra_com_forma.py`), mas depende da ordem interna de `cena()`
-    e repete a conta de luz do motor: se uma delas mudar, a sombra sai errada sem aviso. Levar ao estúdio, com forma, luz e tom escolhidos no
-    plano, e devolver o tom de cada ponto antes da cor. Faltam também:
-    - avisar quando a pessoa tem a sombra comum e a projetada ao mesmo tempo;
-    - a sombra seguir o passo do ator pelo nome;
-    - a silhueta em resolução maior, porque ampliada o cabelo vira chifre ou coroa;
-    - sombra pequena sobre objetos miúdos, que hoje se quebra e some.
-182. **Direção da luz no rosto de perto.** A luz vem sempre do alto, à esquerda (conferido: `gente/rosto.py:60`). O acervo já tem a luz de baixo
-    (`acervo/efeitos/luz_de_baixo.py`), feita completando funções em memória. Falta ser opção do `Close`.
-183. **Corpo, mãos e roupa.**
-    - Mão de perto por juntas, com pose livre: o estúdio só tem poses junto ao rosto, e `mao_solta` desenha uma por vez.
-    - Troca de duas mãos para uma sem que um braço suma de um quadro para o outro. Não resolvido na cena.
-    - Roupa comprida que se dobra no chão quando a pessoa agacha.
-    - Registro oficial para um corte de roupa novo: hoje só trocando função do módulo em memória.
-    - A semente do cabelo na ficha: os fios saem das letras do id (conferido: `gente/gente_cabeca.py:314`), e mudar o id muda o cabelo.
-    - Rosto reduzido no meio do plano perde a boca: redesenhar olhos e boca no tamanho final.
-    - Close só de frente e de perfil.
-184. **O `confere` e as folhas não mostram movimento.** Sombra que desliza e mão que se solta do puxador só apareceram olhando 12 quadros por
-    segundo. Falta um comando que grave essa folha por plano. E ainda:
-    - não parar na história «Casa comigo», da Irisac: quebra no plano 23, porque o close sai da tela (`_olha`, em `motor/render_.py`);
-    - aceitar uma lista de planos: numa cena de 26 planos ele leva cerca de 3 min;
-    - marcar um aviso como intencional, para um novo não se perder entre os outros;
-    - reconhecer expressão registrada pela própria história, hoje acusada como inexistente.
-185. **Legenda de história sem voz.** A do estúdio segue o ritmo da voz e mostra um nome por plano. Falta o modo mudo, com o nome em cada fala.
-186. **Erros e avisos que não ajudam.**
-    - `Close(nome=...)` é ignorado sem aviso, e a boca para de falar. O `Ator` aceita o mesmo argumento.
-    - Vídeo criado num arquivo auxiliar derruba o render com «processo encerrado de repente», sem dizer que a variável `v` não foi achada.
-    - Script fora do `video.py` falha se `_aplica` e `monta` não vierem antes, e o erro não diz o
-      que fazer.
-    - A folga das falas esticou três planos sem avisar.
-    - `letra_tela` com a largura da peça dá um erro interno do NumPy.
-    - O `final` não sobrescreve, o que é bom, mas só diz o nome novo na última linha.
-    - `acervo.py listar` falha no Python do sistema, por falta do NumPy, sem indicar a `.venv`.
-187. **Cenário e movimento.** A parede direita some em sala larga, sem aviso (conferido: `motor.py:328`, só com `dir<3`). Com `limpa=True`, luz fraca
-    na parede vira curvas grandes. O `Tremor` vai até 1,5 vaivém por segundo (conferido: `motor/movimento_.py`), pouco para mão nervosa.
-188. **Acervo e guias.** Não há tipo para uma técnica, como a da sombra. A folha não mostra efeito de close nem filtra só os itens novos. Peça de uma
-    história não serve como objeto comum sem importar o arquivo em cada lugar. `GENTE.md` e
-    `ROSTO.md` trazem medidas só da vertical. A voz projetada em português é masculina (conferido: `appsettings.json:52`), e história com mulher
-    fica sem voz (veja o item 24).
+183. **Corpo, mãos e roupa: o que falta.** Pede o olho do usuário em cada desenho:
+    - mão de perto por juntas, com pose livre: o estúdio só tem poses junto ao rosto, e `mao_solta` desenha uma por vez;
+    - troca de duas mãos para uma sem que um braço suma de um quadro para o outro;
+    - roupa comprida que se dobra no chão quando a pessoa agacha;
+    - close em outros ângulos: hoje, só de frente e de perfil.
+246. **Opções novas para ver quando quiser.** Nascem desligadas, e nenhum vídeo antigo as usa: a sombra projetada, a luz do rosto vinda de baixo ou da
+    direita (`Close(luz_de=...)`) e a boca nítida em rosto pequeno (`boca_nitida=True`), que em alguns tamanhos parece bigode. Com a luz de baixo, a
+    mão na frente do rosto segue com a luz comum. O movimento só foi visto em folhas de quadros. Imagens: `artifacts/pendencias-2026-12-28/pixel/`.
+188. **Acervo: o que falta.** A voz projetada em português é masculina (`appsettings.json`), e história com mulher fica sem voz (veja o item 24). A
+    biblioteca não tem o tipo «técnica», que só aparece no `acervo.py`. A conta que projeta a sombra está em dois lugares: `acervo/objetos/sombra_com_forma.py`
+    e `motor/sombra_.py`.
 
 ### Motor de animação
 
