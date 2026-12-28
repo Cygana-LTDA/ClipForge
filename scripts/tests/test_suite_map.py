@@ -59,7 +59,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
       "worker": ["test_person_matting.py"], "api": suite_map.SCHEDULER_FILTER}),
     (["backend/src/ClipForge.Api/Services/Scheduling/JobResourceTable.cs"],
      {"scheduler": suite_map.SCHEDULER_TESTS, "api": []}),
-    (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": suite_map.SCHEDULER_TESTS, "api": [], "scripts": ["test_map_reads.py"]}),
+    (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": suite_map.SCHEDULER_TESTS, "api": [], "scripts": ["test_map_reads.py", "test_suite_map.py"]}),
     # what a test of another module reads
     (["backend/tests/ClipForge.Core.Tests/Fixtures/word-box.json"], {"core": [], "frontend": ["tests/sequenceWordBox.test.ts"]}),
     (["animation/src/lint/motion.ts"], {"animation": [], "animation-render": [], "frontend": [], "scene3d": ["test_flash.py"]}),
@@ -81,7 +81,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["backend/tests/ClipForge.Core.Tests/Fixtures/color-curves.json"], {"core": [], "frontend": ["tests/sequenceColor.test.ts"]}),
     (["backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs"], {"api": [], "worker": ["test_person_matting.py"]}),
     (["backend/src/ClipForge.Api/ClipForge.Api.csproj"], {"api": [], "worker": ["test_person_matting.py"]}),
-    (["backend/src/ClipForge.Core/Animation/AnimationLint.cs"], {"core": [], "api": [], "animation": ["tests/f5-close.test.ts"]}),
+    (["backend/src/ClipForge.Core/Animation/AnimationLint.cs"], {"core": [], "api": [], "animation": ["tests/f5-close.test.ts", "tests/lint-pattern.test.ts"]}),
     (["backend/tests/ClipForge.Core.Tests/Fixtures/source-framing.json"], {"core": [], "frontend": ["tests/sequenceFraming.test.ts"]}),
     # the voice benchmark imports the narration
     (["worker/narration/narrate.py"], {"worker": [], "animation-benchmarks": []}),

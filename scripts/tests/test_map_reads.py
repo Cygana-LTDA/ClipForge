@@ -1,8 +1,8 @@
 """A test that reads or imports a file of another module is called when that file changes (scripts/suite_map.py): what the
 map does not know only fails in --full, in front of somebody who changed neither (26/12/2026).
 
-Only the text is read: paths written with `/`, Path.Combine, PathOf or a relative string, and the imports of Python. A path put together in
-another way passes unseen."""
+Only the text is read: paths written with `/`, `Path(…, …)`, `joinpath`, `os.path.join`, Path.Combine, PathOf, `join` and `resolve` of node
+or a relative string, whole or by a variable of the same file, and the imports of Python. A path put together in another way passes unseen."""
 import ast
 import posixpath
 import re
@@ -44,20 +44,31 @@ def python_reads(source: str) -> set[str]:
     part only known when it runs or for a glob, and the modules it imports, as «a/b.py»."""
     tree, known, out = ast.parse(source), {}, set()
 
-    def path(node) -> str:
+    def pieces(node) -> list:
+        """A path as its first piece and the ones after it, whatever way they are joined; one piece when it is not a path."""
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-            left, right = path(node.left), node.right
-            text = right.value if isinstance(right, ast.Constant) and isinstance(right.value, str) else known.get(right.id) if isinstance(right, ast.Name) else None
-            return left if left.endswith("*") else f"{left}/{text or '*'}".strip("/")
-        return known.get(node.id, "") if isinstance(node, ast.Name) else ""
+            return [node.left, node.right]
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("join", "joinpath"):
+            return [*([node.func.value] if node.func.attr == "joinpath" else []), *node.args]
+        return list(node.args) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Path" else [node]
+
+    def path(node) -> str:
+        first, *more = pieces(node) or [node]
+        if not more:
+            return known.get(node.id, "") if isinstance(node, ast.Name) else path(first) if first is not node else ""
+        found = path(first)
+        for piece in more:
+            text = piece.value if isinstance(piece, ast.Constant) and isinstance(piece.value, str) else known.get(piece.id) if isinstance(piece, ast.Name) else None
+            found = found if found.endswith("*") else f"{found}/{text or '*'}".strip("/")
+        return found
 
     nodes = list(ast.walk(tree))
     for node in nodes:
-        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.BinOp):
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and len(pieces(node.value)) > 1:
             known[node.targets[0].id] = path(node.value)
-    begun = {id(node.left) for node in nodes if isinstance(node, ast.BinOp)}
+    begun = {id(pieces(node)[0]) for node in nodes if len(pieces(node)) > 1}
     for node in nodes:
-        if isinstance(node, ast.BinOp) and id(node) not in begun:
+        if len(pieces(node)) > 1 and id(node) not in begun:
             out.add(path(node))
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("glob", "rglob", "iterdir"):
             which = node.args[0].value if node.args and isinstance(node.args[0], ast.Constant) else ""
@@ -74,7 +85,9 @@ def reads(name: str, source: str) -> set[str]:
         return python_reads(source)
     if name.endswith(".cs"):
         return {"/".join(re.findall(r'"([^"\n]*)"', found)) for found in re.findall(r'(?:Combine|PathOf|Fixture)\([^"\n]*("[^"\n]*"(?:\s*,\s*"[^"\n]*")*)', source)}
-    return {posixpath.normpath(posixpath.join(posixpath.dirname(name), found)) for found in re.findall(r"""['"`](\.\.?/[^'"`\n]*)['"`]""", source)}
+    joined = ["/".join(re.findall(r"""['"]([^'"\n]*)['"]""", found)) for found in re.findall(r"""\b(?:join|resolve)\(\s*\w+((?:\s*,\s*(?:'[^'\n]*'|"[^"\n]*"))+)""", source)]
+    here = [*re.findall(r"""['"`](\.\.?/[^'"`\n]*)['"`]""", source), *(path for path in joined if path.startswith(".."))]
+    return {posixpath.normpath(posixpath.join(posixpath.dirname(name), found)) for found in here} | set(joined)       # from the root when it is one
 
 
 @lru_cache(maxsize=None)
@@ -125,6 +138,11 @@ def test_the_ways_of_reading_that_are_seen():
     assert {"scheduler.py", "scene3d/library.py", "scene3d/library/catalog.py", "a/b/c.json", "a/b/*", "d/e/*.py"} <= reads("t.py", python)
     assert reads("x/t.cs", 'File.ReadAllText(Path.Combine(root, "a", "b.json"));') == {"a/b.json"}
     assert reads("x/tests/t.ts", "readFileSync(new URL('../../a/b.json', import.meta.url))") == {"a/b.json"}
+    # joined in the other ways of the same languages, whole or by a variable
+    python = 'x = Path(ROOT, "a", "b.json")\nBASE = os.path.join(ROOT, "c")\ny = os.path.join(BASE, "d.json")\nz = ROOT.joinpath("e", "f.json").read_text()\nw = "/".join(names)\n'
+    assert {"a/b.json", "c/d.json", "e/f.json"} <= reads("t.py", python)
+    node = "readFileSync(join(repoRoot, 'a', 'b.json'));\nresolve(here, '..', '..', 'c', 'd.json');"
+    assert {"a/b.json", "c/d.json"} <= reads("x/tests/t.ts", node)
     files = {"animation/src/lint/motion.ts", "docs/x.html"}
     outside = missing("worker", "worker/tests/test_x.py", 'ROOT / "docs" / "x.html"', files, {})
     assert outside == {"docs/x.html"} and missing("frontend", "frontend/tests/x.test.ts", "'../../animation/src/lint/motion.ts'", files, {}) == set()
