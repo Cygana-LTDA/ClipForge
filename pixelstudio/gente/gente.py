@@ -8,7 +8,7 @@ import numpy as np
 from collections import OrderedDict
 from gente_tela import Tela,RAMPA,hexs,Y0
 from gente_corpo import BASE,TETA,mao,dedos_na_borda,Esq,entre,monta_pessoa,desenha_tronco,cos_cinto,INK,CX
-from gente_cabeca import desenha_cabeca
+from gente_cabeca import desenha_cabeca,PARECIDA
 from gente_elenco import ELENCO,PROPRIOS,registra_proprio
 from gente_poses import A as _A,NOMES,SEGURA,lerp,sua,respira,em_pe,segundo,_cruza,um,dois,_vivo
 import gente_objetos as go, gente_elenco, gente_poses
@@ -19,6 +19,9 @@ QUEM=()      # todo mundo: as pessoas e quem tem desenho próprio (_atualiza)
 VISTAS=('frente','lado','costas','3q_costas')
 DE_CIMA='cima'      # a quinta vista: gente_cima.py. Fica fora de VISTAS porque nem toda peça de roupa e enfeite a tem
 EXPRESSOES=('neutro','feliz','preocupado','surpreso','bravo','cansado','confiante','desconfiado','rindo','segurando_riso','emocionado','faroeste','culpado')      # as mesmas do close
+def expressoes():
+    """As de agora: a da história, que diz em gente_cabeca.PARECIDA com qual das de casa o rosto pequeno se parece, vale como as outras."""
+    return (*EXPRESSOES,*(e for e in PARECIDA if e not in EXPRESSOES))
 ACOES={'parado':dict(dur=3.2,repete=True,nota='a pose aprovada de cada um (t=0 difere do desenho original em 2 a 10 pixels)'),**{k:dict(dur=v['dur'],repete=v['repete'],nota=v['nota']) for k,v in _A.items()}}
 ACOES_GATO={'parado':dict(dur=3.,repete=True),'andar':dict(dur=.8,repete=True),'correr':dict(dur=.5,repete=True),'sentado':dict(dur=6.6,repete=True),'deitado':dict(dur=3.4,repete=True),'dormindo':dict(dur=3.4,repete=True),'pular':dict(dur=.75,repete=False),'caixa':dict(dur=3.,repete=True),'susto':dict(dur=.5,repete=True)}
 def _passo(acao,quem): return round(_A[acao]['passo']*ELENCO[quem].get('alt',1.),3)
@@ -121,6 +124,7 @@ def _spec(quem,x):
     if r=='avental': c.update(avental=True)
     if quem=='crianca' and x.get('capuz')=='baixo': c.update(cabeca='mae',cap=None,dino=None)
     if x.get('sem_flor'): c['sem_flor']=True
+    if x.get('boca_nitida'): c['nitido']=True
     if x.get('bigode') not in (None,'caido'): raise ValueError(f"bigode={x['bigode']!r}: use 'caido' ou None")
     if x.get('bigode'): from gente_cabeca import bigode_caido; c['cabeca']=bigode_caido(c.get('cabeca',quem))
     return c
@@ -140,6 +144,7 @@ def conhecidos():
     return _SABE[1]
 def _confere_extra(quem,x):
     sabe=PROPRIOS.get(quem,{}).get('opcoes'); sabe=conhecidos()|VESTE.keys() if sabe is None else {*sabe,'de','mix'}
+    if quem in PROPRIOS and 'boca_nitida' in x: raise ValueError(f'boca_nitida: {quem} tem desenho próprio, e a boca é a dele')
     for k in x:
         if k not in sabe:
             import difflib; q=difflib.get_close_matches(k,sorted(sabe|{'vista','acao','expressao','olhar','objeto','escala','espelho','pos','visivel','sombra','fala','anda','deita','luz'}),1,.7)
@@ -165,7 +170,7 @@ def pisca(t,semente=0):
     p=(t+semente*1.37)%6.7; return p<.17 or 2.9<p<3.07 or 3.25<p<3.36
 def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
     if vista not in (*VISTAS,DE_CIMA): raise ValueError(f'vista desconhecida: {vista}')
-    if expr not in EXPRESSOES: raise ValueError(f'expressão desconhecida: {expr}')
+    if expr not in (EXPRESSOES if quem in PROPRIOS else expressoes()): raise ValueError(f'expressão desconhecida: {expr}')
     if piscar=='auto': piscar=pisca(t,sum(map(ord,quem))%5)
     acao=NOMES.get(acao,acao)
     if quem in PROPRIOS: return PROPRIOS[quem]['corpo'](vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x)
@@ -226,8 +231,12 @@ def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
         if vista==DE_CIMA: from gente_cima import monta_cima; P['rosto_cima']=float(x.get('rosto') or 0.); monta_cima(T,quem,c,P,espelho,piscar,expr,gancho,boca)
         else: monta_pessoa(T,quem,c,P,vista,espelho,boca,olhar,piscar,expr,gancho)
         if abs(P['cabi'])>60: g_=np.radians(P['cabi']*info['E'].esp); acima=np.array([10*np.sin(g_),-10*np.cos(g_)])      # deitado: o meio do rosto fica ao lado do pescoço, e não em cima
-    img,m,a,o=T.recorta(); f=lambda p:(float((p[0]+46)*E-o[0]),float((p[1]+34)*E-o[1])); M=info['maos']
-    return dict(img=img,m=m,ancora=a,maos={'esq':f(M['e']) if 'e' in M else None,'dir':f(M['d']) if 'd' in M else None},cabeca=f(info['cabeca']+acima))
+    img,m,a,o=T.recorta(); f=lambda p:(float((p[0]+46)*E-o[0]),float((p[1]+34)*E-o[1])); M=info['maos']; F=getattr(T,'face',None); mais={}
+    if F:      # boca_nitida: 'depois' = quem vai reduzir o desenho põe a face no fim, no tamanho final (gente_face.py)
+        q=lambda v:(v[0]-o[0],v[1]-o[1],*v[2:]); F=dict(F,olhos=[q(v) for v in F['olhos']],boca=F['boca'] and q(F['boca']))
+        if x['boca_nitida']=='depois': mais['face']=F
+        else: import gente_face; img=gente_face.desenha(img,m,F)
+    return dict(**mais,img=img,m=m,ancora=a,maos={'esq':f(M['e']) if 'e' in M else None,'dir':f(M['d']) if 'd' in M else None},cabeca=f(info['cabeca']+acima))
 def emenda(quem,de,t,acao,**x):
     """O segundo de `acao` em que os braços e o quadril estão mais perto de onde a ação `de` os deixou no segundo t dela: começando ali, o braço não desce e sobe de novo.
     Só olha os primeiros 70% da ação, para ela ainda acontecer. Empate: o mais cedo."""
