@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **1.28.0 (2026-12-28). Muitos cortes, e o que perguntar antes.** Exportação, prévia em vídeo e QC da sequência inteira não têm mais limite de cortes por causa da memória ou do comando do Windows. As capacidades dizem se a gravação pede a escolha de `original` e trazem os pontos de partida e os limites de `personFraming`.
 - **1.27.1 (2026-12-26). O que a prévia em movimento não mostra.** Nem halo, nem grão, nem a camada cuja máscara muda a cada quadro, e a tela avisa. Gravar, pôr no lote ou fechar com proposta sem aceitar ou rosto sendo seguido pergunta antes.
 - **1.27.0 (2026-12-26). Igualar sem lavar os pretos.** A proposta não passa dos pretos nem das luzes da referência, e pode usar meios-tons (`gamma`). O que fazer com a nota «A proposta parou antes».
 - **1.26.0 (2026-12-26). Máscara de cor na tela.** Qual parte escolher para o rosto, a roupa, o fundo ou a pele, ver a máscara antes da cor, conferir o rosto seguido e o que vai ou não junto ao copiar e exportar. Um estilo pode ter só halo ou grão. **Acertar a pele** também aceita a mesma pessoa em outro projeto.

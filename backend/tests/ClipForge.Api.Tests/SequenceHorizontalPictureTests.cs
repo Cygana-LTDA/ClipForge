@@ -33,6 +33,38 @@ public sealed partial class SequenceReviewTests
         Assert.Equal(-14, screens.GetProperty("horizontal").GetProperty("audioLevel").GetProperty("targetLufs").GetDecimal());
     }
 
+    /// <summary>The screen fills its fields from here, so what it offers is what the request is held to.</summary>
+    [Fact]
+    public void TheCapabilitiesSayWhereTheCameraStartsAndHowFarItGoes()
+    {
+        static JsonElement Formats(PictureShape? recording) => JsonSerializer.SerializeToElement(SequenceAssemblyContract.Capabilities(recording: recording),
+            SequenceAssemblyContract.Json).GetProperty("formats");
+        var person = Formats(null).GetProperty("personFraming");
+        Assert.False(person.GetProperty("size").TryGetProperty("default", out _));
+        var start = person.EnumerateObject().Where(field => field.Value.ValueKind == JsonValueKind.Object && field.Value.TryGetProperty("default", out _))
+            .ToDictionary(field => field.Name, field => field.Value.GetProperty("default").GetDouble());
+        Assert.Equal(SequenceHorizontalPerson.Require("horizontal", true, true, new(.5)),
+            new(.5, start["amount"], start["slack"], start["speed"], start["headroom"], start["lookRoom"]));
+        foreach (var field in person.EnumerateObject().Where(field => field.Value.ValueKind == JsonValueKind.Object))
+            foreach (var (value, taken) in new[] { ("min", true), ("max", true), ("min", false), ("max", false) })
+            {
+                var asked = field.Value.GetProperty(value).GetDouble() + (taken ? 0 : value == "min" ? -.01 : .01);
+                var options = new PersonFramingOptions(.5);
+                options = field.Name switch
+                {
+                    "size" => options with { Size = asked }, "amount" => options with { Amount = asked }, "slack" => options with { Slack = asked },
+                    "speed" => options with { Speed = asked }, "headroom" => options with { Headroom = asked }, _ => options with { LookRoom = asked }
+                };
+                var refused = Record.Exception(() => SequenceHorizontalPerson.Require("horizontal", true, true, options));
+                Assert.True(taken == refused is null, $"{field.Name} {value} {asked}: {refused?.Message}");
+            }
+
+        // Null, and not "it asks nothing", when the file could not be read.
+        Assert.Equal(JsonValueKind.Null, Formats(null).GetProperty("original").GetProperty("recording").ValueKind);
+        Assert.True(Formats(new(1080, 1920)).GetProperty("original").GetProperty("recording").GetProperty("asks").GetBoolean());
+        Assert.False(Formats(new(1920, 1088)).GetProperty("original").GetProperty("recording").GetProperty("asks").GetBoolean());
+    }
+
     /// <summary>What a request leaves out has to be known after the reading, when the record already has the values of the vertical.</summary>
     [Fact]
     public void ARequestSaysWhichFieldsOfTheFinishItLeftOut()
@@ -58,6 +90,9 @@ public sealed partial class SequenceReviewTests
         await _runner.RunAsync("ffmpeg", ["-v", "error", "-display_rotation", "90", "-i", source, "-map", "0:v", "-c", "copy", phone], default);
         await using (var db = factory.CreateDbContext())
             await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteUpdateAsync(db.Projects, change => change.SetProperty(row => row.SourcePath, phone));
+        // Stored lying and shown standing: the capabilities say it as it is seen.
+        Assert.Equal((180, 320), await sequences.ReadRecordingAsync(project, default) is { } seen ? (seen.Width, seen.Height) : default);
+        Assert.Null(await sequences.ReadRecordingAsync(Guid.NewGuid(), default));
         var whole = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Inteiro", [new(Guid.NewGuid(), null)], "horizontal", new("fit", "black")), default);
         var at = await PictureAsync(whole.Revision.Id);
         // 180 × 320 on a height of 1080 is 608 wide: 656 to 1264.

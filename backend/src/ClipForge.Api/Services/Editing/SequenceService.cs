@@ -50,6 +50,17 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
         return ToRevision(await FindRevisionAsync(db, projectId, revisionId, ct));
     }
 
+    /// <summary>The size of the original as it is shown, for the capabilities. Null when there is no project or the file cannot be read:
+    /// the limits are the same without it, and the first version still says what is wrong.</summary>
+    public async Task<PictureShape?> ReadRecordingAsync(Guid projectId, CancellationToken ct)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var path = await db.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => p.SourcePath).SingleOrDefaultAsync(ct);
+        if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
+        try { return await sources.ReadShapeAsync(path, "do original", ct) is { Width: > 0, Height: > 0 } shape ? shape : null; }
+        catch (SequenceMediaException) { return null; }
+    }
+
     public async Task<SequenceRevision> SaveAsync(Guid projectId, SaveSequenceRequest request, CancellationToken ct,
         string client = EditorActivityService.ApiClient)
     {
