@@ -1,0 +1,121 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "sonify": {
+      "enabled": true,
+      "mode": "pitch",
+      "scale": "series",
+      "waveform": "triangle",
+      "minHz": 220,
+      "maxHz": 880,
+      "volume": 0.5,
+      "scenes": [
+        {
+          "scene": "7e120007-0000-4000-8000-000000000001",
+          "scale": "range"
+        },
+        {
+          "scene": "7e120007-0000-4000-8000-000000000002",
+          "minHz": 110,
+          "maxHz": 440,
+          "waveform": "sine"
+        }
+      ]
+    }
+  },
+  "data": [
+    {
+      "id": "sinal",
+      "label": "Sinal (PLACEHOLDER)",
+      "unit": "pontos",
+      "curve": "linear",
+      "points": [
+        [
+          2000,
+          70
+        ],
+        [
+          2005,
+          72
+        ],
+        [
+          2010,
+          71
+        ],
+        [
+          2012,
+          69
+        ],
+        [
+          2015,
+          73
+        ],
+        [
+          2020,
+          75
+        ],
+        [
+          2025,
+          74
+        ]
+      ],
+      "source": {
+        "publisher": "PLACEHOLDER — not a real source",
+        "title": "PLACEHOLDER — not real data",
+        "url": "https://example.org/placeholder",
+        "accessedAt": "2026-12-10"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "7e120007-0000-4000-8000-000000000001",
+      "name": "O mesmo dado, do menor ao maior valor",
+      "kind": "template",
+      "template": {
+        "id": "data-sound.metric",
+        "version": 4
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "dataRef": "sinal",
+        "color": "accentHi",
+        "lang": "pt-BR",
+        "grain": false,
+        "pillText": "Dois sons, uma série",
+        "title": "Quanto tempo a rede da empresa ficou no ar",
+        "page": 1,
+        "pageCount": 2
+      }
+    },
+    {
+      "id": "7e120007-0000-4000-8000-000000000002",
+      "name": "O mesmo dado, em outro timbre",
+      "kind": "template",
+      "template": {
+        "id": "data-sound.metric",
+        "version": 4
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "dataRef": "sinal",
+        "color": "accentHi",
+        "lang": "pt-BR",
+        "grain": false,
+        "pillText": "Dois sons, uma série",
+        "title": "O mesmo dado em outro timbre",
+        "page": 2,
+        "pageCount": 2
+      }
+    }
+  ]
+}

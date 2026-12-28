@@ -50,6 +50,16 @@ export const timelineScrollEntry = defineEntry({
   },
 });
 
+/** `data.timeline-scroll` v2: v1 that may start already stopped at any item, for a scene that goes on from the one before. */
+export const timelineScrollEntryV2 = defineEntry({
+  ...timelineScrollEntry,
+  version: 2,
+  props: {
+    ...timelineScrollEntry.props,
+    startIndex: { type: 'integer', required: false, default: 0, min: 0, max: 7, label: 'Começa parada em (índice)', description: '0 é a primeira etapa. A cena abre com esta já no lugar, sem rolar até ela, e segue para a próxima. Em cueWords, as palavras das etapas até aqui não contam.' },
+  },
+});
+
 export interface TimelineScrollProps {
   items: { title: string; text?: string }[];
   hold: number;
@@ -57,4 +67,6 @@ export interface TimelineScrollProps {
   cueWords?: number[];
   current: (typeof TIMELINE_CURRENT)[number];
   y: number;
+  /** From v2 on. */
+  startIndex?: number;
 }

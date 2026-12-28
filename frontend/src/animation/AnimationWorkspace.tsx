@@ -14,6 +14,7 @@ import type { ApplyResult } from './animationExchange'
 import { compositionIssues } from './compositionIssues'
 import { loadBrandFonts } from './brandFonts'
 import type { FontTokens } from './brandFonts'
+import CaptionWords from './CaptionWords'
 import Checkpoints from './Checkpoints'
 import DataEditor from './DataEditor'
 import { draftSize, formatChange, formatLabel, formatOfText, limitLabel, manifestForFormat, sizeLabel } from './documentFormat'
@@ -26,7 +27,7 @@ import {
 import type { Obj } from './documentModel'
 import { EntryOptions, UnavailableNote } from './EntryOptions'
 import ParityCheck, { ParityOverlay } from './ParityCheck'
-import { awaitsAssets } from './playerAssets'
+import { awaitsAssets, referencedData } from './playerAssets'
 import { usePlayerAssets, useProjectAssets } from './projectAssets'
 import type { ParityMode, ParityShot } from './ParityCheck'
 import type { StageView } from './layerClock'
@@ -70,6 +71,8 @@ function readCatalog(text: string): Catalog {
 }
 
 const noEntries: AnimationManifest['templates'] = []
+/** Codes of what only the API knows: narrations, transcripts, tracks and the files of the project. */
+const SERVER_ONLY = /^(audio\.narration\.|audio\.music\.|props\.asset\.)/
 
 const tabLabels: Record<Tab, string> = { scene: 'Cena', data: 'Dados', document: 'Documento', json: 'JSON', exchange: 'Intercâmbio', guide: 'Guia da marca' }
 
@@ -423,25 +426,20 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
 
   const revisions = detail?.revisions ?? []
   const loadedRevision = revisions.find(item => item.id === loaded?.revisionId) ?? null
-  const referenced = useMemo(() => {
-    const ids = new Set<string>()
-    for (const scene of composition?.scenes ?? []) {
-      const visit = (value: unknown) => {
-        if (Array.isArray(value)) value.forEach(visit)
-        else if (value && typeof value === 'object') Object.entries(value).forEach(([key, item]) => { if (key === 'dataRef' && typeof item === 'string') ids.add(item); else visit(item) })
-      }
-      visit(scene.kind === 'template' ? scene.props : scene.layers.map(layer => layer.props))
-    }
-    return ids
-  }, [composition])
+  const referenced = useMemo(() => referencedData(composition), [composition])
 
   const parityBlocked = !loaded?.revisionId ? 'Salve uma revisão para comparar: o backend só renderiza revisões gravadas.'
     : dirty ? 'O editor tem alterações não salvas: o PNG seria da revisão gravada, não do que o Player mostra. Salve antes de comparar.'
       : stale ? 'A prévia mostra a última versão válida, não a revisão aberta.'
         : null
 
+  // The local validator does not see what only the API has: with nothing else wrong, and until the API answers for this text, there
+  // is nothing for the person to correct.
+  const onlyServer = serverCheck?.text !== text && !!local?.issues.length && local.issues.every(issue => issue.severity !== 'error' || SERVER_ONLY.test(issue.code))
+
   const blocked = catalogError ? <span role="alert">Sem manifesto: {catalogError}</span>
     : !catalog ? <span role="status">Carregando o manifesto…</span>
+      : !composition && onlyServer ? <span>Use «Validar na API» para ver a prévia: a narração, as trilhas e os assets só existem lá.</span>
       : !composition ? <span>O documento ainda não é válido: corrija os erros para ver a prévia.</span>
         : brandFonts?.error ? <span role="alert">{brandFonts.error} <button type="button" onClick={() => setFontAttempt(n => n + 1)}>Tentar de novo</button></span>
           : !brandFonts?.tokens ? <span role="status">Carregando as fontes da marca…</span>
@@ -551,7 +549,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
             ? <SceneEditor key={selected} doc={doc} index={selected} manifest={manifest} format={format} context={fieldContext} onEdit={edit}
               preview={{ composition, frame, onSeek: showFrame, sheet: { size: stage, over, below, editing, onEditing: setEditing, onView: setView } }} />
             : <p className="animation-muted">Sem cenas. Adicione uma na lista de cenas.</p>)}
-          {loaded && tab === 'data' && doc && <DataEditor data={doc.data} context={fieldContext} referenced={referenced}
+          {loaded && tab === 'data' && doc && <DataEditor data={doc.data} pagesOnly={doc.version === 1} context={fieldContext} referenced={referenced}
             onChange={next => edit(target => { if (next === undefined) delete target.data; else target.data = next })} />}
           {loaded && tab === 'document' && doc && catalog && <div className="animation-props">
             <label className="animation-field">
@@ -582,6 +580,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
                 ? <p className="animation-muted">Sem narração. Cenas usam duração em quadros. (Narração e legendas chegam na F4; para vincular uma revisão de narração, edite audio.narration na aba JSON.)</p>
                 : <pre className="animation-code">{JSON.stringify(doc.audio, null, 2)}</pre>}
             </div>
+            {doc.version === 2 && asObj(doc.audio).narration !== undefined && <CaptionWords doc={doc} words={composition?.words} frame={frame} onEdit={edit} onSeek={showFrame} />}
           </div>}
           {tab === 'exchange' && <ExchangePanel key={format.name} projectId={projectId} format={format} project={detail?.project ?? null}
             currentRevision={revisions.find(item => item.id === detail?.project.currentRevisionId) ?? null}
@@ -624,7 +623,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
           onSeek={setFrame} />
         <ValidationPanel localIssues={local?.issues ?? null} drawingIssues={drawingIssues} serverCheck={serverCheck} currentText={text} checking={checking} serverError={serverError}
           onServerCheck={() => void checkOnServer()} onFocus={focusIssue}
-          needsServer={!!doc && (doc.audio !== undefined || !!local?.issues.some(issue => /^(audio\.narration\.|audio\.music\.|props\.asset\.)/.test(issue.code)))} />
+          needsServer={!!doc && (doc.audio !== undefined || !!local?.issues.some(issue => SERVER_ONLY.test(issue.code)))} />
         {loaded?.revisionId && loadedRevision && <RenderPanel format={format} projectId={projectId} revisionId={loaded.revisionId} revisionNumber={loadedRevision.number} dirty={dirty} onFocus={focusIssue} />}
         {!loaded?.revisionId && <section className="animation-panel"><h2>Render</h2><p className="animation-muted">Salve uma revisão para renderizar o rascunho ou a entrega.</p></section>}
       </section>

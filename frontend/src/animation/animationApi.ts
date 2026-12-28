@@ -114,13 +114,16 @@ export type RenderFailure = {
 
 /** Also the status of a lint job, which has no `output`: the result is read by asking for the lint again. */
 export type RenderStatus = {
-  job: { id: string; kind: string; status: string; progress: number; stage: string | null; errorMessage: string | null; createdAt: string; startedAt: string | null; completedAt: string | null }
+  job: { id: string; kind: string; status: string; progress: number; stage: string | null; errorMessage: string | null; createdAt: string; startedAt: string | null; completedAt: string | null; waitReason?: string | null }
   projectId: string
   revisionId: string
   profile: RenderProfile | 'lint'
   output: null | {
     video: string; frameHashes: string; sha256: string; bytes: number; probe: RenderProbe
     encoder: string | null; captureMethod: string | null; elapsedMs: number | null; warnings: RenderWarning[]; completedAt: string
+    /** What the mix did; null for a render without sound. */
+    audio?: null | { sources: string[]; normalization: string; inputIntegratedLufs: number | null; inputTruePeakDb: number | null
+      outputIntegratedLufs: number | null; outputTruePeakDb: number | null }
     /** Frames reused from an interrupted render of the same revision; null when there were none. */
     resumedFrames?: number | null
   }

@@ -9,15 +9,27 @@ export const closeness = [
   { size: .5, name: 'Perto' }, { size: .3, name: 'Bem perto' },
 ]
 
-/** The fields the API has a starting point for, in the units of the form. `scale` is how many of them make one of the API,
- * and `moving` marks what a still camera does not use. */
-export const cameraFields = [
-  { name: 'amount', label: 'Quanto seguir a pessoa (%)', says: 'seguir', unit: '%', initial: 100, min: 0, max: 100, scale: 100, moving: true },
-  { name: 'slack', label: 'Folga antes de a câmera andar (% da tela)', says: 'folga de', unit: '%', initial: 8, min: 0, max: 30, scale: 100, moving: true },
-  { name: 'speed', label: 'Velocidade máxima (telas por segundo)', says: 'até', unit: ' tela por segundo', initial: .4, min: .05, max: 2, scale: 1, moving: true },
-  { name: 'headroom', label: 'Espaço acima da cabeça (% da tela)', says: 'espaço acima da cabeça de', unit: '%', initial: 10, min: 0, max: 40, scale: 100, moving: false },
-  { name: 'lookRoom', label: 'Espaço para onde ela anda ou olha (% da tela)', says: 'espaço para onde ela anda ou olha de', unit: '%', initial: 8, min: 0, max: 30, scale: 100, moving: false },
+/** The fields the API has a starting point for. `scale` is how many units of the form make one of the API, and `moving` marks what a
+ * still camera does not use. The numbers are the API's: `formats.personFraming` of the capabilities. */
+const cameraFields = [
+  { name: 'amount', label: 'Quanto seguir a pessoa (%)', says: 'seguir', unit: '%', scale: 100, moving: true },
+  { name: 'slack', label: 'Folga antes de a câmera andar (% da tela)', says: 'folga de', unit: '%', scale: 100, moving: true },
+  { name: 'speed', label: 'Velocidade máxima (telas por segundo)', says: 'até', unit: ' tela por segundo', scale: 1, moving: true },
+  { name: 'headroom', label: 'Espaço acima da cabeça (% da tela)', says: 'espaço acima da cabeça de', unit: '%', scale: 100, moving: false },
+  { name: 'lookRoom', label: 'Espaço para onde ela anda ou olha (% da tela)', says: 'espaço para onde ela anda ou olha de', unit: '%', scale: 100, moving: false },
 ] as const
+
+/** `formats.personFraming` of the capabilities, in the units of the API. The size has no starting point: it is the look of the shot. */
+export type PersonFramingLimits = Record<typeof cameraFields[number]['name'], { default: number; min: number; max: number }> &
+  { size: { min: number; max: number } }
+
+/** The fields with their numbers, in the units of the form. */
+export const personFields = (limits: PersonFramingLimits) => cameraFields.map(field => {
+  // 0.29 × 100 is 28.999999999999996, and the form would show it.
+  const shown = (value: number) => Number((value * field.scale).toFixed(4))
+  const { default: initial, min, max } = limits[field.name]
+  return { ...field, initial: shown(initial), min: shown(min), max: shown(max) }
+})
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 const sides = { left: 'olhando para a esquerda', right: 'olhando para a direita' }

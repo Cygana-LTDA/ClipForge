@@ -2,7 +2,8 @@
 import { Easing } from '../../../time/easing.ts';
 import { progress } from '../../../time/interpolate.ts';
 import { parseTex, type TexClass } from '../../../validate/tex.ts';
-import type { FormulaTerm } from './manifest.ts';
+import type { Margins } from '../../../lint/math.ts';
+import type { FormulaAlign, FormulaTerm } from './manifest.ts';
 
 /** Fixed here, not read from the brand's motion: the frames of a published version never change. */
 const ENTER = Easing.out(Easing.cubic);
@@ -68,6 +69,21 @@ export function layoutTerms(terms: readonly FormulaTerm[], staggerFrames: number
     });
   }
   return lines;
+}
+
+/** The formula of v2 never gets smaller than this: from here on the lint says that it does not fit. */
+const MIN_SIZE = 40;
+
+/** Width the anchor leaves between the side margins. */
+export function roomAt(align: FormulaAlign, x: number, margins: Pick<Margins, 'left' | 'right'>, screenWidth: number): number {
+  const before = x - margins.left;
+  const after = screenWidth - margins.right - x;
+  return Math.max(0, align === 'left' ? after : align === 'right' ? before : 2 * Math.min(before, after));
+}
+
+/** The largest size at which lines that are `width` px wide at `size` fit in `room`. */
+export function fittedSize(size: number, width: number, room: number): number {
+  return width <= room ? size : Math.min(size, Math.max(MIN_SIZE, Math.floor((size * room) / width)));
 }
 
 /** Opacity and vertical offset (px) of a term's entrance; settled from `at + enterFrames` on. */

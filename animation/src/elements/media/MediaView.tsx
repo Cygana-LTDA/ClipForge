@@ -124,6 +124,24 @@ export function KenBurnsPicture({ url, rect, fit, focusX, focusY, params }: { ur
 }
 
 /**
+ * A picture under a camera that goes from edge to edge at any zoom. The same place of the picture is on the same place
+ * of the box in the crop (`object-position`) and in the zoom (its origin), so at 0 and at 100 an edge is on an edge.
+ */
+export function CameraPicture({ url, fit, params }: { url: string; fit: KenBurnsFit; params: KenBurnsParams }) {
+  const { frame, durationInFrames } = useFrameInfo();
+  const { x, y, scale } = travelState(frame, durationInFrames, params);
+  const place = `${(x * 100).toFixed(3)}% ${(y * 100).toFixed(3)}%`;
+  return (
+    <img
+      src={url}
+      alt=""
+      draggable={false}
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', objectFit: fit === 'contain' ? 'contain' : 'cover', objectPosition: place, ...(scale !== 1 && { transform: `scale(${scale.toFixed(5)})`, transformOrigin: place }) }}
+    />
+  );
+}
+
+/**
  * The extracted frame of a video asset for the current frame. The host must
  * have extracted the frames (renderer: animation/render/lib/video-frames.mjs);
  * without them there is nothing deterministic to draw, so this throws instead

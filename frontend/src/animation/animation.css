@@ -230,6 +230,9 @@
 .animation-checkpoints li[data-state="approved"] label { color: var(--animation-ok); }
 .animation-checkpoints li[data-state="changes"] label { color: var(--animation-warning); }
 
+.animation-caption-words { list-style: none; padding: 0; margin: 0; display: grid; gap: .375rem; }
+.animation-caption-words li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
+
 /* Exchange (GPT/Claude) and brand guide tabs */
 .animation-exchange, .animation-guide { max-width: 53.75rem; grid-template-columns: minmax(0, 1fr); }
 .animation-issues-static li > div { display: grid; gap: 2px; padding: .375rem .5625rem; border: 1px solid var(--animation-line); border-radius: .375rem; font-size: .8125rem; }

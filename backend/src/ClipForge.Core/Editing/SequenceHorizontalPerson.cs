@@ -48,6 +48,7 @@ public static class SequenceHorizontalPerson
 
     public const double MaxSlack = .3, MinSpeed = .05, MaxSpeed = 2, MaxHeadroom = .4, MaxLookRoom = .3;
 
+    private static readonly string[] Sides = ["left", "right"];
     // Below this share of the original hidden, the window is the original.
     private const double Whole = .98;
     // Two shots of the same take with the person this close to the same place keep the same camera, or the cut would show as a twitch.
@@ -60,6 +61,24 @@ public static class SequenceHorizontalPerson
     // 4 thousandths of 1920 are 8 pixels: a path of straight stretches stays that close to the smooth one.
     private const double Detail = .004;
     private const double HeadClipped = .05;
+
+    /// <summary>What a request may ask, for whoever fills it in: the same limits <see cref="Require"/> holds it to, and the starting points
+    /// of <see cref="PersonFramingOptions"/>. The size comes without one.</summary>
+    public static object Capabilities()
+    {
+        var start = new PersonFramingOptions(1);
+        return new
+        {
+            size = new { min = SequenceFraming.MinSize, max = 1d, unit = "window" },
+            // Null follows all the way when the camera follows. Still, the only value taken is zero.
+            amount = new FinishParameter(1, 0, 1, "factor"),
+            slack = new FinishParameter(start.Slack, 0, MaxSlack, "window"),
+            speed = new FinishParameter(start.Speed, MinSpeed, MaxSpeed, "window/s"),
+            headroom = new FinishParameter(start.Headroom, 0, MaxHeadroom, "window"),
+            lookRoom = new FinishParameter(start.LookRoom, 0, MaxLookRoom, "window"),
+            facing = Sides
+        };
+    }
 
     /// <summary>Checks the options against the screen and the review they came with. Nothing is adjusted to fit.</summary>
     /// <returns>The options with every value written, or null in the vertical, which has its own measures.</returns>
@@ -79,7 +98,7 @@ public static class SequenceHorizontalPerson
         Range("headroom", options.Headroom, 0, MaxHeadroom, "Espaço acima da cabeça");
         Range("lookRoom", options.LookRoom, 0, MaxLookRoom, "Espaço no sentido do olhar");
         if (options.Facing is not (null or "left" or "right"))
-            throw new SequenceChoiceException("personFraming.facing", SequenceChoiceException.PersonFramingInvalid, "Escolha para que lado a pessoa olha: esquerda ou direita.", ["left", "right"]);
+            throw new SequenceChoiceException("personFraming.facing", SequenceChoiceException.PersonFramingInvalid, "Escolha para que lado a pessoa olha: esquerda ou direita.", Sides);
         if (!follow && options.Amount > 0)
             throw new SequenceChoiceException("followPerson", SequenceChoiceException.PersonFramingInvalid,
                 "Para a câmera andar com a pessoa, peça também para seguir a pessoa. Com a câmera parada, não diga quanto seguir.", [true]);

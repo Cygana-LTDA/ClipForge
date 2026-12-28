@@ -86,6 +86,9 @@ TAKE_S = 5.0                 # length of an audio nobody measured: a take of an 
 # model: seconds to load it, per window and per second of speech. Measured on 24/12/2026 on the desktop with
 # scheduler.py --measure-turn (int8 on the CPU, machine at 66%): eight takes of ~3 s and one speech of 106 s.
 COST_S = {"medium": (8.0, 3.5, 0.23), "small": (2.5, 2.2, 0.125)}
+# MiB of the weights alone, one byte for each parameter (int8): a turn that took less never opened the model. It waited for a
+# transcription that began outside the queue (`-- powershell Wait-Process`), or found the words already in the cache.
+WEIGHTS_MIB = {"medium": 730, "small": 230}
 
 
 def lock_dir(arg: str | None) -> Path:
@@ -141,7 +144,8 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
     batch_seconds of what will be heard. `model`: what the block loads; its memory is learnt apart."""
     with _queue_turn(queue, command, poll, label, priority, seniority_ns, report_every, replaces) as turn:
         with scheduler.machine_turn(MACHINE_KIND, command, priority=priority, poll=poll, label=label,
-                                    nested=True, report_every=report_every, estimate_s=estimate_s, memory_label=model):
+                                    nested=True, report_every=report_every, estimate_s=estimate_s, memory_label=model,
+                                    least_mib=WEIGHTS_MIB.get(model, 0)):
             yield turn
 
 
@@ -184,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         with _queue_turn(queue, subprocess.list2cmdline(cmd), args.poll) as turn:
             with scheduler.machine_turn(MACHINE_KIND, subprocess.list2cmdline(cmd), poll=args.poll,
                                         label="whisper_lock", nested=True, estimate_s=estimate,
-                                        memory_label=args.model) as machine:
+                                        memory_label=args.model, least_mib=WEIGHTS_MIB[args.model]) as machine:
                 # the command (ingest.py, or a build that queues by itself) runs inside both turns
                 env = {**os.environ, HELD_ENV: turn.ticket}
                 if machine.ticket:

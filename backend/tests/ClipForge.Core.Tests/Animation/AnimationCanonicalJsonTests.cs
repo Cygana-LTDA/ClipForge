@@ -92,6 +92,22 @@ public sealed class AnimationCanonicalJsonTests
         Assert.Equal(new AnimationRenderPlan(1, null, []).Workers, AnimationRenderPlan.ForFrames().Workers);
     }
 
+    /// <summary>The fields of v2 enter only when the document writes them: a saved revision keeps its composition byte for byte.</summary>
+    [Fact]
+    public void Tail_and_source_without_page_are_written_only_when_they_exist()
+    {
+        var plain = Composition(new JsonObject());
+        var timed = plain with { Scenes = [plain.Scenes[0] with { Timing = new(null, 0, 4) }] };
+        var held = plain with { Scenes = [plain.Scenes[0] with { Timing = new(null, 0, 4, 6) }] };
+        string Source(AnimationDataSource source) => AnimationCanonicalJson.Serialize(plain with { Data = [new("s", "S", null, "linear", [new(1, 2)], source)] });
+
+        Assert.Contains("\"timing\":{\"wordStart\":0,\"wordEnd\":4}", AnimationCanonicalJson.Serialize(timed));
+        Assert.Contains("\"timing\":{\"wordStart\":0,\"wordEnd\":4,\"tailFrames\":6}", AnimationCanonicalJson.Serialize(held));
+        Assert.Contains("\"source\":{\"publisher\":\"P\",\"url\":\"https://x.test\",\"accessedAt\":\"2026-12-28\"}", Source(new("P", null, "https://x.test", "2026-12-28")));
+        Assert.Contains("\"source\":{\"publisher\":\"P\",\"origin\":\"calculation\",\"note\":\"3 + 4\",\"accessedAt\":\"2026-12-28\"}",
+            Source(new("P", null, null, "2026-12-28", AnimationDataSource.CalculationOrigin, "3 + 4")));
+    }
+
     private static AnimationComposition Composition(JsonObject props) => new(
         AnimationComposition.ContractName, 1, Guid.Parse("f2000000-0000-4000-8000-000000000009"), "d", "m",
         1080, 1920, 30, 30, "pixel", null, null, [],

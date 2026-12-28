@@ -26,7 +26,8 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "vertical-ad": (Step("pytest", "verticalad/tests"),),
     "scene3d": (Step("pytest", "scene3d"),),
     "pixelstudio": (Step("pytest", "pixelstudio/tests"),),
-    "library": (Step("pytest", "library/tests"),),
+    # the build first: the manifest of the animation is not in Git, and an old one is of other code
+    "library": (Step("npm", "build", "animation", tests=False), Step("pytest", "library/tests")),
     "worker": (Step("pytest", "worker/tests"),),
     "animation-composer": (Step("pytest", "skills/clipforge-animation-composer/tests"),),
     "motion-composer": (Step("pytest", "skills/clipforge-motion-composer/tests"),),
@@ -133,10 +134,13 @@ AD_SUBJECTS: dict[str, list[str] | None] = {
 # scripts/tests/test_ad_subjects.py reads the imports and fails when a test is not here. One step only, as above.
 AD_REAL_BUILDS = ("build_blocks", "build_compose", "build_incremental", "build_plan", "build_range", "render_flow", "sample_ad", "scene3d_source")
 AD_IN_PROCESS_BUILDS = ("build_turns", "edit_variants", "raw_4k60", "shared_cache", "synthetic_words")
-AD_BUILD_FILES: dict[str, list[str]] = {name: [f"test_{test}.py" for test in (*AD_REAL_BUILDS, *tests)] for name, tests in {
-    "ad_sound": (*AD_IN_PROCESS_BUILDS, "broll_takes", "build_music_endings", "capgroups", "caption_face_strict", "code_in_keys",
-                 "determinism", "music", "music_anchor", "music_anchor_cases", "music_stems", "overlay_color", "overlay_folder", "qc",
-                 "review_stems_music", "review_video", "voice_sync"),
+# {file: the tests that build an ad and never look at what this file makes}. For the sound, the blocks of the picture (57 of the 181 s
+# all its tests took, 28/12/2026) and the captions and the interface: they only copy the mix. The sound itself is checked by the whole ad of
+# sample_ad, and by build_incremental, build_plan, build_range and determinism. The test of the table fails when one of these starts to look at it.
+AD_ONLY_CARRY = {"ad_sound": ("build_blocks", "capgroups", "caption_face_strict", "overlay_color", "overlay_folder")}
+AD_BUILD_FILES: dict[str, list[str]] = {name: [f"test_{test}.py" for test in (*AD_REAL_BUILDS, *tests) if test not in AD_ONLY_CARRY.get(name, ())] for name, tests in {
+    "ad_sound": (*AD_IN_PROCESS_BUILDS, "broll_takes", "build_music_endings", "code_in_keys", "determinism", "music", "music_anchor",
+                 "music_anchor_cases", "music_stems", "qc", "review_stems_music", "review_video", "safe_write", "voice_sync"),
     "build_stages": AD_IN_PROCESS_BUILDS,
     "compose_stage": (*AD_IN_PROCESS_BUILDS, "code_in_keys", "overlay_color", "overlay_folder"),
     "final_video": ("ad_color", "code_in_keys", "overlay_browser", "overlay_color", "quick_media"),
@@ -153,7 +157,7 @@ AD_USED_ONLY_IN = {("ad_sound", "music"): {"cmd_apply", "update_stems"}, ("ad_so
 AD_BUILD_TESTS = ("ad_color", "build_incremental", "build_music_endings", "build_plan", "build_range", "build_turns", "code_in_keys",
                   "overlay_browser", "overlay_color", "overlay_folder", "scene3d_mattes", "scene3d_source", "site_source", "voice_sync")
 # The api tests that read the fixtures of a production Skill.
-SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests",
+SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests", "research-dossier": "ResearchDossierServiceTests",
                       "publication-packager": "PublicationArchiveTests"}
 # The Cenário 3D tests that go through the ad's own code (scene3d/person/adlink.py), and the subjects it uses.
 AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_edit.py", "test_feet.py", "test_fit.py",
@@ -203,7 +207,7 @@ RUNNER_PARTS: dict[str, list[str] | None] = {
     "reserves": ["runner_reserves", "runner_rendering", "runner_rooms", "runner_rounds", "runner_timing", "suite_parts"],
     "rooms": ["runner_rooms", "runner_rounds", "suite_parts"],
     "machine_turns": ["runner_machine_turns", "runner_rooms", "runner_rounds"],
-    "outputs": ["runner_outputs", "runner_rounds", "runner_suite_run"],
+    "outputs": ["runner_outputs", "runner_kept_results", "runner_rounds", "runner_suite_run", "suite_map"],
     "kept_results": ["runner_kept_results", "runner_outputs", "runner_rounds", "deliveries", "run_log"],
     "reporting": ["runner_reporting", "runner_rounds", "runner_suite_run"],
     "new_tests": ["runner_rounds", "runner_suite_run", "run_log", "time_limit"],
@@ -221,6 +225,10 @@ RUNNER_TESTS = sorted({name for tests in RUNNER_PARTS.values() for name in tests
 CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Core/", {"core": None, "api": None}),
     (r"backend/src/ClipForge\.Api/", {"api": None}),
+    # the composer keeps the same origins of a source, list of asset types and pause limit as the API
+    (r"backend/src/ClipForge\.Core/Animation/AnimationComposition\.cs$", {"animation-composer": ["test_narrative_file.py"]}),
+    (r"backend/src/ClipForge\.Api/Services/Animation/AnimationAssetStore\.cs$", {"animation-composer": ["test_composer.py"]}),
+    (r"backend/src/ClipForge\.Api/Services/Scriptwriting/EnglishScriptValidation\.cs$", {"animation-composer": ["test_narrative_file.py"]}),
     (r"backend/tests/ClipForge\.Core\.Tests/", {"core": None}),
     (r"backend/tests/Shared/", {"core": None, "api": None}),
     (r"backend/tests/ClipForge\.Api\.Tests/", {"api": None}),
@@ -285,7 +293,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
      {"api": SCHEDULER_FILTER}),
     (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/((Machine)?Scheduler|JobMemory))",
      {"scheduler": SCHEDULER_TESTS}),
-    (r"verticalad/(scripts/comum/(adlib|ad_grade|capstyle|field_check)\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
+    (r"verticalad/(scripts/comum/(adlib|ad_grade|ad_limits|capstyle|field_check)\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
      {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
     (r"verticalad/tests/fixtures/music-anchor/", {"core": ["--filter", "FullyQualifiedName~VerticalAdDropAnchor"]}),
     (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py", "test_edit_shared_cases.py"]}),
@@ -298,7 +306,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # the list of files of the cut-out of the person, which a test in Python compares with what person.py imports
     (r"backend/src/ClipForge\.Api/(Services/Editing/Color/SequencePerson\.cs|ClipForge\.Api\.csproj)$", {"worker": ["test_person_matting.py"]}),
     (rf"({'|'.join(PERSON_FILES)})$", {"worker": ["test_person_matting.py"]}),      # one more import there needs a place in the list
-    (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts"]}),
+    (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts", "tests/lint-pattern.test.ts"]}),
     # who reads or imports a file of another module (scripts/tests/test_map_reads.py finds them)
     (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/vertical-ad/", {"vertical-ad": AD_EXAMPLES}),
     (r"verticalad/scripts/legenda/capcontrast\.py$", {"core": ["--filter", "FullyQualifiedName~CaptionContrast"]}),
@@ -319,6 +327,8 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"verticalad/scripts/comum/face\.py$", {"worker": ["test_reframing_follow.py"]}),
     # a test that starts to read another module needs a rule here
     (r"(?!scripts/).*\btests?/.*\.(py|cs|tsx?|mjs)$", {"scripts": ["test_map_reads.py"]}),
+    # it looks for the classes that the rules above name, and for the marks of the tests end to end
+    (r"backend/tests/.*\.cs$", {"scripts": ["test_suite_map.py"]}),
     # what the API copies beside its DLL (ClipForge.Api.csproj) and runs
     (r"(worker/reframing/detect|verticalad/scripts/comum/(face|media_tools))\.py$",
      {"api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),

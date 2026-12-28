@@ -89,15 +89,16 @@ class Caminho(Movimento):
         q[m]=curvas.para_pixel(round(A[m]+f*D[m],6)); q[1-m]=curvas.para_pixel(round(A[1-m]+(q[m]-A[m])*D[1-m]/D[m],6))
         return tuple(q)
 class Tremor(Movimento):
-    """Treme em volta de `base` (número, par ou trio, fixo ou no tempo), até `quanto` para cada lado. hz = vaivéns por segundo, até 1.5.
+    """Treme em volta de `base` (número, par ou trio, fixo ou no tempo), até `quanto` para cada lado. hz = vaivéns por segundo, até 1.5; com segura=1, até 3 (mão nervosa).
     semente = número inteiro: a mesma dá sempre o mesmo tremor, e dois desenhos com a mesma semente tremem juntos. segura = por quantos desenhos
     cada posição fica; maciez de 0 (seco) a 1. ini e fim em tempo do plano. Em pixels o resultado é inteiro; mundo=True = metros, sem arredondar.
     eixo = o sorteio usado quando a base é um número só."""
     def __init__(s,base,quanto,hz,semente,segura=2,maciez=1.,ini=0.,fim=None,mundo=False,eixo='x'):
         if not quanto>0: raise ValueError(f'Tremor(quanto={quanto}): o máximo que ele se afasta, maior que 0')
-        if not .05<=hz<=1.5: raise ValueError(f'Tremor(hz={hz}): de 0.05 a 1.5; acima disso, {QPS} desenhos por segundo não mostram')
         if not isinstance(semente,int) or isinstance(semente,bool) or semente<0: raise ValueError(f'Tremor(semente={semente!r}): número inteiro a partir de 0')
         if not isinstance(segura,int) or segura<1 or not 0<=maciez<=1 or eixo not in ('x','y','z'): raise ValueError("Tremor: segura é um inteiro a partir de 1, maciez vai de 0 a 1 e eixo é 'x', 'y' ou 'z'")
+        maxi=max(1.5,QPS/4/segura)      # quatro sorteios por vaivém, e cada desenho mostra um só
+        if not .05<=hz<=maxi: raise ValueError(f'Tremor(hz={hz}): de 0.05 a {maxi:g}'+('; até 3 com segura=1' if maxi<3 else '')+f'; acima disso, {QPS} desenhos por segundo não mostram')
         s.base,s.quanto,s.hz,s.semente,s.segura,s.maciez,s.ini,s.fim,s.mundo,s.letra=base,quanto,hz,semente,segura,maciez,ini,fim,mundo,eixo
     def em(s,t,p):
         b=valor(s.base,t,p); um=not isinstance(b,(tuple,list)); liga=p.quando(s.ini)-1e-6<=t<(p.dur if s.fim is None else p.quando(s.fim))-1e-6

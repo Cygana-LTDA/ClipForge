@@ -43,14 +43,16 @@ public sealed class GradeTableTests
     [InlineData("hueLuma", 1.5, 1)]
     [InlineData("hueHue", 21, 0)]
     [InlineData("hueHue", -21, 0)]
-    public void EvenTheNarrowestCurveOfHueFitsTheTable(string name, double peak, double rest)
+    [InlineData("hueHue", 21, 0, 2)]
+    [InlineData("hueHue", -21, 0, 2)]
+    public void EvenTheNarrowestCurveOfHueFitsTheTable(string name, double peak, double rest, int mathVersion = 1)
     {
         var random = new Random(1);
         var narrow = GradeLayerTypes.Default.Single(known => known.Name == "adjust").Curves[name].MinGap;
         // Peaks far apart share a curve, flat between them: each has the shape it would have alone, and a table is baked for several.
         foreach (var centres in new double[][] { [40, 160, 280], [100, 220] })
         {
-            var grade = new GradeDocument(1, 1, [new("a", "adjust", Curves: new Dictionary<string, GradePoint[]>
+            var grade = new GradeDocument(1, mathVersion, [new("a", "adjust", Curves: new Dictionary<string, GradePoint[]>
                 { [name] = [.. centres.SelectMany(centre => new GradePoint[] { new(centre - narrow, rest), new(centre, peak), new(centre + narrow, rest) })] })]);
             Grading.Validate(grade);
             var (table, exact) = (GradeTable.Bake(grade), Grading.Compile(grade));

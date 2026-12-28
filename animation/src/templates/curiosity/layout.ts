@@ -2,6 +2,7 @@
 
 /** Without `cta.at`, the CTA enters this many frames before the end of the scene (2.5 s). */
 export const CTA_LAST_FRAMES = 75;
+/** Of the versions whose labels have no `size`. */
 export const LABEL_SIZE = 30;
 /** Accent of v1: chip dots, title, badge and CTA. */
 export const ACCENT_V1 = '#FFD60A';

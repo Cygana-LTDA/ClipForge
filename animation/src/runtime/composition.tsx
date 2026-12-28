@@ -19,7 +19,7 @@
  */
 
 import type { ComponentType, CSSProperties, ReactNode } from 'react';
-import type { ResolvedComposition, ResolvedLayer, ResolvedLayersScene, ResolvedScene, ResolvedTemplateScene } from '../composition/types.ts';
+import { isLayered, type LayeredScene, type ResolvedComposition, type ResolvedLayer, type ResolvedScene, type ResolvedTemplateScene } from '../composition/types.ts';
 import { DataSeriesProvider } from './data.tsx';
 import { EnvironmentProvider, SurfaceProvider, type RenderEnvironment } from './environment.tsx';
 import { FrameProvider, HeldProvider, LayerProvider, SceneProvider } from './frame-context.tsx';
@@ -66,7 +66,7 @@ export function findActiveScene(composition: ResolvedComposition, frame: number)
 }
 
 /** Layers visible at `sceneFrame`, in paint order (ascending z, stable). */
-export function visibleLayers(scene: ResolvedLayersScene, sceneFrame: number): ResolvedLayer[] {
+export function visibleLayers(scene: LayeredScene, sceneFrame: number): ResolvedLayer[] {
   return scene.layers
     .map((layer, index) => ({ layer, index }))
     .filter(({ layer }) => layer.startFrame <= sceneFrame && sceneFrame < layer.endFrame)
@@ -88,11 +88,28 @@ function TemplateScene({ scene, frame, fps, components }: { scene: ResolvedTempl
       <FrameProvider frame={sceneFrame} durationInFrames={scene.durationFrames} absoluteFrame={frame} fps={fps}>
         <Component props={scene.props} />
       </FrameProvider>
+      {isLayered(scene) && <Layers scene={scene} frame={frame} fps={fps} components={components} />}
     </div>
   );
 }
 
-function LayersScene({ scene, frame, fps, components }: { scene: ResolvedLayersScene; frame: number; fps: number; components: ComponentRegistry }) {
+function LayersScene({ scene, ...shared }: LayersProps) {
+  return (
+    <div data-cf-scene={scene.id} data-cf-local-frame={shared.frame - scene.startFrame} style={FILL}>
+      <Layers scene={scene} {...shared} />
+    </div>
+  );
+}
+
+interface LayersProps {
+  scene: LayeredScene;
+  frame: number;
+  fps: number;
+  components: ComponentRegistry;
+}
+
+/** Over a template, `z` orders the layers among themselves: the template is always under them. */
+function Layers({ scene, frame, fps, components }: LayersProps) {
   const sceneFrame = frame - scene.startFrame;
   const visible = visibleLayers(scene, sceneFrame);
   const hosted = new Set(visible.flatMap((layer) => hostedIds(layer, components)));
@@ -100,15 +117,7 @@ function LayersScene({ scene, frame, fps, components }: { scene: ResolvedLayersS
   // The topmost ground decides, and only while it is on screen.
   const surface = visible.filter((layer) => !hosted.has(layer.id.toLowerCase())).reduce<SurfaceName>((name, layer) => surfaceOf(layer, components) ?? name, 'dark');
   const layerProps = { scene, sceneFrame, absoluteFrame: frame, fps, components, surface };
-  return (
-    <div data-cf-scene={scene.id} data-cf-local-frame={sceneFrame} style={FILL}>
-      {visible
-        .filter((layer) => !hosted.has(layer.id.toLowerCase()))
-        .map((layer) => (
-          <LayerView key={layer.id} layer={layer} {...layerProps} />
-        ))}
-    </div>
-  );
+  return visible.filter((layer) => !hosted.has(layer.id.toLowerCase())).map((layer) => <LayerView key={layer.id} layer={layer} {...layerProps} />);
 }
 
 /** Ids (lowercase) of the layers a layer draws inside itself. */
@@ -134,7 +143,7 @@ function refuseHostCycles(visible: readonly ResolvedLayer[], components: Compone
 
 interface LayerViewProps {
   layer: ResolvedLayer;
-  scene: ResolvedLayersScene;
+  scene: LayeredScene;
   sceneFrame: number;
   absoluteFrame: number;
   fps: number;
@@ -253,15 +262,12 @@ export function Composition({ composition, frame, environment, components }: Com
 export function assertSupported(composition: ResolvedComposition, components: ComponentRegistry, colors: Readonly<Record<string, string>> | undefined): void {
   if (!colors) throw new Error(`runtime.composition_unsupported: marca "${composition.brand}" não existe neste bundle`);
   for (const scene of composition.scenes) {
-    if (scene.kind === 'template') {
-      if (!components.templates[`${scene.template.id}@${scene.template.version}`]) {
-        throw missing('template', scene.template.id, scene.template.version);
-      }
-    } else {
-      for (const layer of scene.layers) {
-        if (!components.elements[`${layer.element.id}@${layer.element.version}`]) {
-          throw missing('elemento', layer.element.id, layer.element.version);
-        }
+    if (scene.kind === 'template' && !components.templates[`${scene.template.id}@${scene.template.version}`]) {
+      throw missing('template', scene.template.id, scene.template.version);
+    }
+    for (const layer of scene.layers ?? []) {
+      if (!components.elements[`${layer.element.id}@${layer.element.version}`]) {
+        throw missing('elemento', layer.element.id, layer.element.version);
       }
     }
     if (!supportsTransition(scene.transition.kind)) {

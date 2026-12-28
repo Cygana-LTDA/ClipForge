@@ -46,6 +46,7 @@ describe('document fixtures', () => {
         if ('sonify' in resolved) assert.deepEqual(composition.sonify, resolved.sonify);
         assert.equal(composition.destination, resolved.destination);
         assert.equal('destination' in composition, 'destination' in resolved);
+        for (const word of resolved.words ?? []) assert.deepEqual(composition.words![word.index], word);
         // A v1 composition keeps its exact v1 shape (no audio keys).
         if (composition.version === 1) assert.ok(!('music' in composition) && !('sonify' in composition));
         assert.equal(composition.scenes.length, fixture.resolved!.scenes.length);
@@ -61,13 +62,9 @@ describe('document fixtures', () => {
             if (scene.kind === 'template') assert.deepEqual(scene.props, expected.props);
           }
           if (expected.layers !== undefined) {
-            assert.equal(scene.kind, 'layers');
-            if (scene.kind === 'layers') {
-              assert.deepEqual(
-                scene.layers.map((l) => ({ id: l.id, props: l.props })),
-                expected.layers,
-              );
-            }
+            assert.deepEqual(scene.layers?.map((l) => ({ id: l.id, props: l.props })), expected.layers);
+          } else if (scene.kind === 'template') {
+            assert.ok(!('layers' in scene), 'a template scene without layers keeps the shape it had');
           }
         });
       });

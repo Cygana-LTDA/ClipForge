@@ -26,7 +26,8 @@ def test_nenhum_item_sumiu_nem_mudou_de_ficha():
     antes=json.load(open(FICHAS,encoding='utf-8')); agora=_hashes(); assert len(antes)>=328
     assert {k:agora.get(k) for k in antes}==antes; assert set(agora)==set(antes),'item novo: rode python tests/test_comandos.py grava'
 def test_acervo_json(tmp_path):
-    a=tmp_path/'a.json'; assert acervo.main(['json',str(a)])==0 and json.loads(a.read_text('utf-8'))==dict(versao=1,itens=acervo.itens())
+    a=tmp_path/'a.json'; assert acervo.main(['json',str(a)])==0 and json.loads(a.read_text('utf-8'))==dict(versao=1,itens=acervo.para_fora())
+    assert [d for d in acervo.itens() if d not in acervo.para_fora()]==[d for d in acervo.itens() if d['tipo']=='tecnica']!=[]      # só a técnica fica fora: a biblioteca não tem tipo para ela
     with pytest.raises(SystemExit): acervo.main(['json',str(a)])
 def test_imagens_para_a_biblioteca(tmp_path,capsys,monkeypatch):
     """O carimbo só muda com o que muda o desenho; a imagem sai fora do estúdio e o item sem figura diz o motivo."""
@@ -34,7 +35,7 @@ def test_imagens_para_a_biblioteca(tmp_path,capsys,monkeypatch):
     d=next(d for d in acervo.itens() if d['id']=='mao_caneta'); c=imagens.carimbo(d)
     assert c==imagens.carimbo({**d,'nome':'outro','resumo':'outro'})!=imagens.carimbo({**d,'codigo':'outro'})
     monkeypatch.setitem(imagens._L,d['arquivo'],imagens._le(d['arquivo'])+'#'); assert imagens.carimbo(d)!=c
-    assert imagens.main(['--lista'])==0; L=[json.loads(l) for l in capsys.readouterr().out.splitlines()]; assert len({l['item'] for l in L})==len(acervo.itens()) and all(len(l['stamp'])==24 for l in L)
+    assert imagens.main(['--lista'])==0; L=[json.loads(l) for l in capsys.readouterr().out.splitlines()]; assert len({l['item'] for l in L})==len(acervo.para_fora()) and all(len(l['stamp'])==24 for l in L)
     monkeypatch.setitem(acervo._E,('objeto','mesa'),{'sem_imagem':True})
     assert imagens.main(['--pasta',str(tmp_path/'i'),'--item','objeto/mao_caneta','--item','objeto/mesa'])==0; a,b=[json.loads(l) for l in capsys.readouterr().out.splitlines()]
     assert os.path.getsize(a['file'])>100 and b=={'item':'objeto/mesa','why':imagens.SEM}

@@ -106,6 +106,7 @@ public sealed partial class AnimationTools
     private readonly Dictionary<string, (long Length, DateTime WriteTime, string Sha256)> hashes = new(StringComparer.OrdinalIgnoreCase);
     private (long Length, DateTime WriteTime, AnimationManifestSnapshot Snapshot)? manifest;
     private (long Length, DateTime WriteTime, AnimationBrandGuidesSnapshot Snapshot)? guides;
+    private (long Files, long Length, DateTime WriteTime, string Sha256)? sources;
 
     public AnimationTools(string root, AnimationToolsOptions options, IExternalProcessRunner processes)
     {
@@ -125,6 +126,9 @@ public sealed partial class AnimationTools
     public string ManifestPath => Path.Combine(Root, "animation", "dist", "animation.manifest.json");
     /// <summary>Per-kit brand and motion guides, written next to the manifest by the same build.</summary>
     public string BrandGuidesPath => Path.Combine(Root, "animation", "dist", "animation.brand-guides.json");
+    /// <summary>What <c>animation/dist</c> was built from, written by the two builds (animation/scripts/lib/source-stamp.ts).</summary>
+    public string SourceStampPath => Path.Combine(Root, "animation", "dist", "animation.sources.json");
+    private string SourceDirectory => Path.Combine(Root, "animation", "src");
     private string GpuAdapterTool => Path.Combine(RendererDirectory, "tools", "gpu-adapter.mjs");
 
     /// <summary>The current manifest; parsed again only when the file changed on disk.</summary>
@@ -174,6 +178,44 @@ public sealed partial class AnimationTools
             guides = (file.Length, file.LastWriteTimeUtc, snapshot);
             return snapshot;
         }
+    }
+
+    /// <summary>
+    /// The parts of <c>animation/dist</c> (<c>manifest</c>, <c>runtime</c>) built from other sources than the ones in
+    /// <c>animation/src</c> now. Never an error: the old build still draws the old documents, but it refuses as unknown
+    /// what the code already has. Empty when there are no sources to compare.
+    /// </summary>
+    public IReadOnlyList<string> StaleBuild()
+    {
+        if (!Directory.Exists(SourceDirectory)) return [];
+        JsonObject? built = null;
+        try { built = File.Exists(SourceStampPath) ? JsonNode.Parse(File.ReadAllText(SourceStampPath)) as JsonObject : null; }
+        catch (JsonException) { /* half written: the same as no record. */ }
+        var current = SourceStamp();
+        return new[] { "manifest", "runtime" }
+            .Where(part => !(built?[part] is JsonValue value && value.TryGetValue<string>(out var sha) && sha == current)).ToArray();
+    }
+
+    /// <summary>The warning for people and agents, or null when <c>animation/dist</c> is up to date.</summary>
+    public string? BuildNotice() => StaleBuild() is { Count: > 0 } parts
+        ? $"animation/dist está atrás do código ({string.Join(" e ", parts)}): um elemento, uma versão ou uma prop que já existe em animation/src pode sair como desconhecido. {BuildHint}"
+        : null;
+
+    /// <summary>The same hash as animation/scripts/lib/source-stamp.ts; made again only when a file of the folder changed.</summary>
+    private string SourceStamp()
+    {
+        var files = new DirectoryInfo(SourceDirectory).GetFiles("*", SearchOption.AllDirectories);
+        var (length, written) = (files.Sum(file => file.Length), files.Max(file => file.LastWriteTimeUtc));
+        lock (hashLock)
+        {
+            if (sources is { } cached && cached.Files == files.Length && cached.Length == length && cached.WriteTime == written) return cached.Sha256;
+        }
+        var lines = files.Select(file => (Path: Path.GetRelativePath(SourceDirectory, file.FullName).Replace('\\', '/'), File: file))
+            .OrderBy(item => item.Path, StringComparer.Ordinal)
+            .Select(item => $"{item.Path}\n{Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(item.File.FullName).Where(value => value != (byte)'\r').ToArray()))}\n");
+        var sha = Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Concat(lines))));
+        lock (hashLock) sources = (files.Length, length, written, sha);
+        return sha;
     }
 
     /// <summary>
@@ -362,6 +404,12 @@ public sealed partial class AnimationTools
             var gpu = await ReadGpuAsync(ct);
             return gpu.Mode == "gpu" ? $"gpu {gpu.ExpectedAdapter} (LUID {gpu.AdapterLuid})" : "software";
         });
+        // Ready all the same: a build behind the code is a warning (StaleBuild).
+        foreach (var part in StaleBuild())
+        {
+            var at = components.FindIndex(component => component.Name == part && component.Ok);
+            if (at >= 0) components[at] = components[at] with { Code = "environment.build_stale", Message = $"animation/dist ({part}) está atrás do código de animation/src.", Hint = BuildHint };
+        }
         return new(components.All(component => component.Ok), components);
     }
 

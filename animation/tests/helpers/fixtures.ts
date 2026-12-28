@@ -31,6 +31,8 @@ export interface ExpectedFixture {
     width?: number;
     height?: number;
     durationFrames: number;
+    /** Words of the composition compared by index: what is written and the frames. */
+    words?: { index: number; text: string; startFrame: number; endFrame: number }[];
     /** v2 fixtures: the document version and the resolved audio (compared when present). */
     version?: number;
     music?: unknown;

@@ -2,6 +2,7 @@
 import numpy as np
 from rosto_traco import hexs
 from rosto import Cabeca,_mix
+import rosto_luz
 class Perfil(Cabeca):
     suf='_lado'
     def base(s): s.org=(1,s.org[1])
@@ -14,6 +15,7 @@ class Perfil(Cabeca):
         s.or_=m; T.pinta(m,S[i]); T.pinta(m&~np.roll(np.roll(m,-1,0),-1,1),S[i-1]); T.pinta(T.mask([(1,-4.4),(5,-5),(6.4,-1.6),(4,3),(2.6,5.6),(1,2.6)]),S[j],m)
         if s.g.get('brinco'): T.pinta(T.mask([(0,10),(2.4,10),(2.4,13),(0,13)],False),hexs('#DDD5BC')[0])
     def nariz(s):
+        if rosto_luz.de_baixo(s): return rosto_luz.nariz_lado(s)
         T,S=s.T,s.S; s.cam(1); c=s.cara; n=s.g.get('nariz',0)
         T.traco([(-25.6,9.4),(-24.2,12),(-25.4,15.4)],S[2],None,c); T.pinta(T.mask([(-30.6-n,13.4),(-27,13),(-26.4,15.4),(-30,15.6)]),S[1],c)
         T.traco([(-27,1),(-29.4,5),(-32.6-n,10)],S[4],None,c)

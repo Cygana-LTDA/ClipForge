@@ -81,10 +81,14 @@ public sealed record CreateNarrationProfileRequest(
     Guid ExpectedScriptRevisionId, string? ModelId, string? Voice, decimal Speed, string? Language = null, ProductionActor? Actor = null,
     int? Seed = null, string? Style = null);
 
+/// <param name="RegenerateParagraphIds">Say again, with the seed of the new revision. Needs a current revision of the same script and voice.</param>
+/// <param name="Seeds">Say with this seed. Also in the first narration of a script.</param>
+/// <param name="Takes">Use a take that exists. Needs a current revision, like a regeneration.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record EnqueueNarrationRequest(
     Guid ScriptRevisionId, Guid ProfileId, [property: JsonRequired] Guid? ExpectedRevisionId,
-    IReadOnlyList<Guid>? RegenerateParagraphIds = null, ProductionActor? Actor = null);
+    IReadOnlyList<Guid>? RegenerateParagraphIds = null, ProductionActor? Actor = null,
+    IReadOnlyList<NarrationSeedChoice>? Seeds = null, IReadOnlyList<NarrationTakeChoice>? Takes = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ReviewNarrationRequest(string? Decision, bool Confirmed, string? Reason = null, ProductionActor? Actor = null);
@@ -93,7 +97,8 @@ public sealed record NarrationVoiceProfile(Guid Id, int Number, DateTimeOffset C
 public sealed record NarrationReview(string Decision, string? Reason, DateTimeOffset ReviewedAt, Guid? InheritedFromSegmentId = null);
 public sealed record NarrationSegmentDetail(
     Guid Id, Guid ParagraphId, int Number, string Text, int PauseAfterMilliseconds, string InputSha256, string AudioSha256,
-    int DurationMilliseconds, bool Reused, NarrationReview? Review);
+    int DurationMilliseconds, bool Reused, NarrationReview? Review,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Seed = null);
 public record NarrationRevisionSummary(
     Guid Id, int Number, Guid ScriptRevisionId, Guid ProfileId, DateTimeOffset CreatedAt,
     int DurationMilliseconds, decimal LoudnessLufs, decimal TruePeakDb, string AudioSha256, NarrationReview? Review);
@@ -113,13 +118,19 @@ public sealed record NarrationRevisionDetail : NarrationRevisionSummary
 /// the status of the latest transcription job (<c>queued</c>, <c>running</c>, <c>failed</c>, <c>cancelled</c>), or
 /// <c>missing</c> for revisions published before automatic transcription.
 /// </summary>
+/// <param name="SpeechChecked">Of a completed transcript: whether a pass without the script as a hint heard the voice (<see cref="NarrationSpeechCheck"/>).</param>
 public sealed record NarrationTranscriptStatus(
-    string Status, Guid? TranscriptRevisionId, Guid? JobId, string? Language, string? Model, int? WordCount, string? ErrorMessage);
+    string Status, Guid? TranscriptRevisionId, Guid? JobId, string? Language, string? Model, int? WordCount, string? ErrorMessage,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? SpeechChecked = null);
 /// <summary>One word of a narration transcript: index and times are authoritative; the script text is not.</summary>
 public sealed record NarrationTranscriptWord(int Index, string Text, double StartSeconds, double EndSeconds, double Probability);
+/// <param name="Refused">Whisper passes whose output failed the validation before this one, with the reason.</param>
+/// <param name="SpeechCheck">What the voice said, by a pass without a hint: <paramref name="Words"/> may have been written from the script.</param>
 public sealed record NarrationTranscriptDetail(
     Guid Id, Guid NarrationRevisionId, string AudioSha256, string Language, string Model, int DurationMilliseconds,
-    DateTimeOffset CreatedAt, IReadOnlyList<NarrationTranscriptWord> Words);
+    DateTimeOffset CreatedAt, IReadOnlyList<NarrationTranscriptWord> Words,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RefusedTranscription>? Refused = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] NarrationSpeechCheck? SpeechCheck = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TranscribeNarrationRequest(ProductionActor? Actor = null);

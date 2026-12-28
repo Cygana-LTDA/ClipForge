@@ -9,7 +9,7 @@ Exemplo de todos: `animation/examples/metrics-demo.json`. Gráfico de linha e n�
 | `data.stat-card` v1 | de um a três cards iguais, cada um com número e rótulo |
 | `data.bar-reveal` v2 | barras horizontais que crescem do zero; `max` diz o valor da barra cheia |
 | `data.progress-ring` v1 | anel que avança um passo por item conferido |
-| `data.timeline-scroll` v1 | etapas numa linha vertical; a câmera para em cada uma |
+| `data.timeline-scroll` v2 | etapas numa linha vertical; a câmera para em cada uma. `startIndex` começa parada na etapa em que a cena anterior acabou |
 | `ui.progress-bar` v1 | barra que enche com o tempo ou com pontos escritos; não mostra dado |
 
 ## Regras comuns

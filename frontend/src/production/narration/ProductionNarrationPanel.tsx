@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import JobWaitReason from '../../shared/JobWaitReason'
+import NarrationTakes from './NarrationTakes'
 import { followNarrationModels, narrationCheckingText } from './narrationModels'
 import { compactSeconds, isDefinitiveMediaError, productionMediaApi, productionMediaError } from '../../shared/productionMediaApi'
 import {
@@ -144,8 +145,11 @@ function TranscriptStatus({ transcript, disabled, onTranscribe }: {
   transcript: NarrationTranscriptStatus; disabled: boolean; onTranscribe: () => void;
 }) {
   if (transcript.status === 'completed')
-    return <p className="production-media-metadata">Transcrição (Whisper {transcript.model}, {transcript.language}): {transcript.wordCount} palavras ·
-      ID <code>{transcript.transcriptRevisionId}</code></p>
+    return <>
+      <p className="production-media-metadata">Transcrição (Whisper {transcript.model}, {transcript.language}): {transcript.wordCount} palavras ·
+        ID <code>{transcript.transcriptRevisionId}</code></p>
+      {transcript.speechChecked === false && <p role="status">A fala não foi conferida com o roteiro. Ouça a narração inteira antes de aprovar.</p>}
+    </>
   return <div className="production-media-item">
     <p role={transcript.status === 'failed' ? 'alert' : 'status'}>{transcriptLabels[transcript.status] ?? transcript.status}
       {transcript.errorMessage && `: ${transcript.errorMessage}`}</p>
@@ -445,6 +449,10 @@ export default function ProductionNarrationPanel({ projectId, language = 'en', r
         }} />}
       <GenerationForm key={`${state.scriptRevisionId}:${state.currentRevisionId}:${latestJob?.id ?? ''}`} projectId={projectId} state={state}
         disabled={locked || !state.capabilities.canGenerate || !!activeJob} onGenerate={generation => void run({ key: crypto.randomUUID(), operation: { ...generation, action: 'generate' } })} />
+      {/* The API only takes a choice for the narration of the approved script, said by the voice it already has. */}
+      {revision && revision.scriptRevisionId === state.scriptRevisionId && <NarrationTakes key={revision.id} projectId={projectId} revision={revision}
+        seeds={pref?.document.seed != null} disabled={locked || !state.capabilities.canGenerate || !!activeJob}
+        onGenerate={generation => void run({ key: crypto.randomUUID(), operation: { ...generation, action: 'generate' } })} />}
       {latestJob && <div className="production-media-group">
         <h3>Tarefas de narração</h3>
         <JobStatus job={activeJob ?? latestJob} locked={disabled || busy} onCancel={() => void cancel(activeJob ?? latestJob)} />

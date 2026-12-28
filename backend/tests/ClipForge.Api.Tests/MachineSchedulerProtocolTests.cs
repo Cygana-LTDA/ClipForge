@@ -532,8 +532,9 @@ public sealed class MachineSchedulerJobQueueTests
             new NarrationTest { Id = Guid.NewGuid(), Number = 1, Kind = "test", Job = listen, JobId = listen.Id, IdempotencyKey = "a", Fingerprint = "b",
                 RequestId = "c", DocumentJson = JsonSerializer.Serialize(test, ProductionJson.Options), CreatedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync();
-        foreach (var job in new[] { narrate, listen })
-            Assert.Equal(new JobTurn(MachineRow: cpu ? "narration-kokoro" : null, MemoryLabel: cpu ? null : model), await JobTestSupport.TurnAsync(db, job));
+        var turn = new JobTurn(MachineRow: cpu ? "narration-kokoro" : null, MemoryLabel: cpu ? null : model);
+        Assert.Equal(turn, await JobTestSupport.TurnAsync(db, narrate));
+        Assert.Equal(turn with { EstimateS = cpu ? 2 : 71 }, await JobTestSupport.TurnAsync(db, listen));
         Assert.Equal(new JobTurn(), await JobTestSupport.TurnAsync(db, Job.Create(JobKinds.Narrate)));      // nothing saved: the careful row
     }
 
@@ -561,10 +562,14 @@ public sealed class MachineSchedulerJobQueueTests
         {
             var labels = new List<string>();
             foreach (var job in new[] { media, spoken, heard })
-                labels.Add((await JobTestSupport.TurnAsync(db, job, new ConfigurationBuilder().AddInMemoryCollection(settings).Build())).MemoryLabel ?? "");
+            {
+                var turn = await JobTestSupport.TurnAsync(db, job, new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+                labels.Add($"{turn.MemoryLabel}{turn.RamMiB}");
+            }
             return [.. labels];
         }
-        Assert.Equal(["small.en", "medium", "small.en"], await Labels());
+        // The larger model does not fit in the memory of the row, which was measured with the small one.
+        Assert.Equal(["small.en", "medium2700", "small.en"], await Labels());
         settings["Narration:Transcription:PortugueseModel"] = "small.en";                       // it cannot hear Portuguese: the job says so
         Assert.Equal(["small.en", "", "small.en"], await Labels());
     }

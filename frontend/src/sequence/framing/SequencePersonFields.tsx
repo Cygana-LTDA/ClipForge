@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { cameraFields, closeness, describeCamera } from './sequencePerson'
-import type { PersonFraming } from './sequencePerson'
+import { closeness, describeCamera, personFields } from './sequencePerson'
+import type { PersonFraming, PersonFramingLimits } from './sequencePerson'
+
+const number = new Intl.NumberFormat('pt-BR')
 
 /** What the reframing of a horizontal sequence asks. The vertical has its own measures and refuses these fields. */
-export default function SequencePersonFields() {
+export default function SequencePersonFields({ limits }: { limits: PersonFramingLimits }) {
+  const cameraFields = personFields(limits)
   const [size, setSize] = useState('')
   const [follow, setFollow] = useState(false)
   const [facing, setFacing] = useState('')
@@ -18,7 +21,7 @@ export default function SequencePersonFields() {
         <option value="">{size ? 'Outro tamanho' : 'Escolha'}</option>
         {closeness.map(item => <option key={item.size} value={item.size}>{item.name}</option>)}
       </select></label>
-      <label>Tamanho da janela (0,1 a 1)<input type="number" name="personSize" min={.1} max={1} step="any" required value={size}
+      <label>Tamanho da janela ({number.format(limits.size.min)} a {number.format(limits.size.max)})<input type="number" name="personSize" min={limits.size.min} max={limits.size.max} step="any" required value={size}
         onChange={event => setSize(event.target.value)} /></label>
     </div>
     <p>Em 1, a janela é a maior que cabe na gravação. Em 0,5, é metade dela, e a pessoa aparece com o dobro do tamanho.</p>

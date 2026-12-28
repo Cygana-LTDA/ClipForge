@@ -1,0 +1,148 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "sonify": {
+      "enabled": true,
+      "scenes": [
+        {
+          "scene": "a0000000-0000-4000-8000-000000000001",
+          "scale": "log"
+        },
+        {
+          "scene": "a0000000-0000-4000-8000-000000000001"
+        },
+        {
+          "scene": "a0000000-0000-4000-8000-000000000003"
+        },
+        {
+          "scene": "a0000000-0000-4000-8000-000000000009"
+        },
+        {
+          "waveform": "sine"
+        },
+        {
+          "scene": "a0000000-0000-4000-8000-000000000002",
+          "minHz": 900
+        },
+        {
+          "scene": "a0000000-0000-4000-8000-000000000002",
+          "enabled": true
+        },
+        {
+          "scene": "a0000000-0000-4000-8000-000000000004",
+          "scale": "screen"
+        },
+        {
+          "scene": "a0000000-0000-4000-8000-000000000005",
+          "scale": "screen"
+        }
+      ]
+    }
+  },
+  "data": [
+    {
+      "id": "sinal",
+      "label": "Série",
+      "unit": "pontos",
+      "curve": "linear",
+      "points": [
+        [
+          2000,
+          70
+        ],
+        [
+          2010,
+          71
+        ],
+        [
+          2020,
+          74
+        ]
+      ],
+      "source": {
+        "publisher": "Teste",
+        "url": "https://example.org/x",
+        "accessedAt": "2026-12-10"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "template",
+      "template": {
+        "id": "data-sound.metric",
+        "version": 4
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "dataRef": "sinal"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Cena 2",
+      "kind": "template",
+      "template": {
+        "id": "data-sound.metric",
+        "version": 4
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "dataRef": "sinal"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "name": "Cena 3",
+      "kind": "template",
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "title": "Se o oceano tivesse som"
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000004",
+      "name": "Cena 4",
+      "kind": "template",
+      "template": {
+        "id": "data-sound.metric",
+        "version": 4
+      },
+      "timing": {
+        "durationFrames": 90
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000005",
+      "name": "Cena 5",
+      "kind": "template",
+      "template": {
+        "id": "data-sound.metric",
+        "version": 4
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": [
+        "sinal"
+      ]
+    }
+  ]
+}

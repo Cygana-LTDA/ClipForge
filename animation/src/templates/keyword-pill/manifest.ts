@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { BACKGROUND_FIELD, BROLL_FIELD, captionField, captionFieldV5, type BackdropProps, type TemplateCaption } from '../shared/fields.ts';
+import { BACKGROUND_FIELD, BROLL_FIELD, captionField, captionFieldV5, captionFieldV7, type BackdropProps, type TemplateCaption } from '../shared/fields.ts';
 
 /**
  * `keyword-pill.scene` v1 — "Pill na palavra-chave" (docs/index.html#animacao-catalogo,
@@ -74,6 +74,19 @@ export const keywordPillEntryV2 = defineEntry({
     ...keywordPillEntry.props,
     caption: captionFieldV5(['pill', 'punch'], 'pill'),
   },
+});
+
+/** `keyword-pill.scene` v3: the caption follows `text.caption` v7 (band, light ground, and its own first and last word). The frames of v2 do not move. */
+export const keywordPillEntryV3 = defineEntry({
+  ...keywordPillEntryV2,
+  version: 3,
+  props: { ...keywordPillEntryV2.props, caption: captionFieldV7(['pill', 'punch'], 'pill') },
+});
+
+/** `keyword-pill.scene` v4: the comma after the keyword stays against its pill, and a space that does not break holds two words. Without either, the pixels of v3. */
+export const keywordPillEntryV4 = defineEntry({
+  ...keywordPillEntryV3,
+  version: 4,
 });
 
 export interface KeywordPillProps extends BackdropProps {

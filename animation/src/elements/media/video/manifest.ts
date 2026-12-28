@@ -34,6 +34,7 @@ export const videoEntry = defineEntry({
 });
 
 export interface VideoProps extends MediaRectProps, MediaLookProps {
+  background: string;
   asset: string;
   startSeconds: number;
   loop: boolean;

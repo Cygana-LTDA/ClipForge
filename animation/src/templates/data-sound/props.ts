@@ -6,7 +6,7 @@
  */
 
 import type { PropSchema } from '../../manifest/types.ts';
-import { ICON_NAMES, type IconName } from '../../elements/data/ghost-icon/icons.ts';
+import { ICON_NAMES, ICON_NAMES_V2, type AnyIconName } from '../../elements/data/ghost-icon/icons.ts';
 import {
   CURVE_VALUES,
   DECIMALS_VALUES,
@@ -95,6 +95,12 @@ export const METRIC_FIELDS_V3 = {
   color: { type: 'color', required: false, label: 'Cor', description: 'Cor saturada da métrica (tokens data.* da marca, feitos para fundo escuro). Sem valor, a cor de destaque da superfície: a da marca, ou a tinta quando o fundo já é a cor da marca.' },
 } satisfies Record<string, PropSchema>;
 
+/** v4: with the icons added after the first list. */
+export const METRIC_FIELDS_V4 = {
+  ...METRIC_FIELDS_V3,
+  icon: { ...METRIC_FIELDS_V3.icon, values: ['none', ...ICON_NAMES_V2] },
+} satisfies Record<string, PropSchema>;
+
 /** v3: the ground of the brand under the whole metric. `dark` keeps the black of v2. */
 export const SHARED_FIELDS_V3 = {
   ...SHARED_FIELDS_V2,
@@ -113,7 +119,7 @@ export interface MetricProps {
   title?: string;
   /** Always there before v3. */
   color?: string;
-  icon: IconName | 'none';
+  icon: AnyIconName | 'none';
   ghostTint: 'metric' | 'gray';
   curve: CurveProp;
   fill: boolean;

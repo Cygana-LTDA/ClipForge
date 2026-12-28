@@ -1,0 +1,13 @@
+{
+  "document": "tail-frames-not-in-v1.json",
+  "context": "../../context/default.context.json",
+  "note": "tailFrames é da v2.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/scenes/0/timing/tailFrames"
+    }
+  ]
+}

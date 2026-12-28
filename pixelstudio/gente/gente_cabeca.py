@@ -10,6 +10,7 @@ from gente_grades import G,META,linhas
 from gente_tela import hexs,RAMPA,X0,Y0
 from gente_cores import FIO_CORPO as CABELO
 # META: y0 = linha da tela onde a gradinha começa; boca = (linha, coluna inicial, coluna final) na frente; bl = linha da boca no perfil;
+# fios = número que sorteia os fios do cabelo; sem ele, sai das letras do id, e mudar o id muda o cabelo;
 # traco = o que só aquela cabeça tem (o que faltar vale TRACO). Quem desenha não pergunta o nome da pessoa.
 TRACO=dict(cores={},        # letra da gradinha -> cor, por cima das do cabelo e da pele
  oculos=None,               # desenhado na gradinha: 'escuro' (lente cheia, esconde olho e sobrancelha) ou 'aro' (redondo fino). Óculos do elenco de apoio são corpo=dict(oculos=cor)
@@ -311,7 +312,7 @@ def _grande(T,quem,M,info,P,x,y,cx,cy,vista,ang,spec,espelho):
     m=g>0
     # 3. fios na grade nova
     from traco import curls,waves,whisker
-    sem=int(sum(map(ord,quem.split('~')[0])))+len(vista); fio=np.zeros(g.shape); cab=g==1; bar=g==3
+    sem=int(META[quem].get('fios',sum(map(ord,quem.split('~')[0]))))+len(vista); fio=np.zeros(g.shape); cab=g==1; bar=g==3
     if cab.any():
         if META[quem]['fio']=='cacho': fio=curls(cab,2.6*max(E,1)/1.3,sem,(1.3*E/1.3,2.3*E/1.3))
         else: fio=waves(cab,(X-c0-1*E,Y-l0-20*E),2.6*max(E,1)/1.3,sem,(int(5*E),int(11*E)))
@@ -332,7 +333,8 @@ def _grande(T,quem,M,info,P,x,y,cx,cy,vista,ang,spec,espelho):
     def p(cx_,cy_,cor,so=True):
         a,b=int(np.floor(cx_)),int(np.floor(cy_))
         if 0<=a<T.w and 0<=b<T.h and (not so or T.m[b,a]): T.img[b,a]=P[cor] if isinstance(cor,str) else cor; T.m[b,a]=True; T.r[b,a]=-1
-    grande=E>=1.35; meio=.35; armacao=traco(quem,'oculos')
+    grande=E>=1.35; meio=.35; armacao=traco(quem,'oculos'); nitido=spec.get('nitido') and not grande and vista in('frente','lado')      # olhos e boca ficam para gente_face
+    if nitido: import gente_face; gente_face.guarda(T,quem,info,M,P,pos,E,vista,espelho,armacao)
     if vista in('costas','3q_costas'):
         for j,q in enumerate(M):
             for i,ch in enumerate(q):
@@ -368,6 +370,7 @@ def _grande(T,quem,M,info,P,x,y,cx,cy,vista,ang,spec,espelho):
         ox=0
         if not perfil: ox={'ikw':-1,'iks':-1 if armacao=='aro' else 0,'wwk':1}.get(q3,0)
         if not grande:
+            if E<.75 and nitido: continue
             if E<.75: p(xx,yy,'D' if fechado else 'k'); continue
             for d_,cc in zip((-1,0,1),q3): 
                 if cc in 'wikdDs': p(xx+d_,yy,cc)
@@ -398,7 +401,7 @@ def _grande(T,quem,M,info,P,x,y,cx,cy,vista,ang,spec,espelho):
         _aro(info,p,pos,E,vista,espelho,hexs(spec['oculos'])[0])
     # nariz: um traço de sombra que a gradinha tem em 1 px
     # boca
-    if info['boca']: _boca(info['boca'],M,P,p,pos,E,vista,espelho,quem,grande)
+    if info['boca'] and not nitido: _boca(info['boca'],M,P,p,pos,E,vista,espelho,quem,grande)
     for j,q in enumerate(M):
         for i,ch in enumerate(q):
             if ch=='f': p(*pos(j,i),'f')

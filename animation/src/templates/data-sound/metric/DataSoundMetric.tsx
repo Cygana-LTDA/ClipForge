@@ -4,11 +4,11 @@ import { MetricView } from '../MetricView.tsx';
 import type { DataSoundMetricProps } from './manifest.ts';
 
 // Calls a hook, so it is named like one; returns the frame of the given version.
-function useMetricFrame(props: DataSoundMetricProps, repaintIcon: boolean) {
+function useMetricFrame(props: DataSoundMetricProps, repaintIcon: boolean, settled = false) {
   const { frame, durationInFrames, absoluteFrame } = useFrameInfo();
   const page = props.page !== undefined && props.pageCount !== undefined ? { index: props.page - 1, count: props.pageCount } : null;
   return (
-    <MetricView metric={props} shared={props} page={page} frame={frame} durationInFrames={durationInFrames} absoluteFrame={absoluteFrame} propBase="" repaintIcon={repaintIcon} />
+    <MetricView metric={props} shared={props} page={page} frame={frame} durationInFrames={durationInFrames} absoluteFrame={absoluteFrame} propBase="" repaintIcon={repaintIcon} settled={settled} />
   );
 }
 
@@ -30,15 +30,20 @@ export function DataSoundMetricV2({ props }: { props: DataSoundMetricProps }) {
   return useMetricFrame(props, true);
 }
 
-function MetricOnSurface({ props }: { props: DataSoundMetricProps }) {
-  return useMetricFrame(props, true);
+function MetricOnSurface({ props, settled }: { props: DataSoundMetricProps; settled?: boolean }) {
+  return useMetricFrame(props, true, settled);
 }
 
 /** data-sound.metric v3: v2 on a surface of the brand. A template has no ground layer, so the scene declares it itself. */
-export function DataSoundMetricV3({ props }: { props: DataSoundMetricProps }) {
+export function DataSoundMetricV3({ props, settled }: { props: DataSoundMetricProps; settled?: boolean }) {
   return (
     <SurfaceProvider name={props.surface ?? 'dark'}>
-      <MetricOnSurface props={props} />
+      <MetricOnSurface props={props} settled={settled} />
     </SurfaceProvider>
   );
+}
+
+/** data-sound.metric v4: v3 with the lines of the title balanced and every text of `safe` inside the conservative margins. */
+export function DataSoundMetricV4({ props }: { props: DataSoundMetricProps }) {
+  return <DataSoundMetricV3 props={props} settled />;
 }

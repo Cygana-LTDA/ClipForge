@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { STORY_COMMON_FIELDS, STORY_COMMON_FIELDS_V2, type StoryCommonProps } from './shared.ts';
+import { STORY_COMMON_FIELDS, STORY_COMMON_FIELDS_V2, STORY_COMMON_FIELDS_V3, type StoryCommonProps } from './shared.ts';
 
 /**
  * `story.hook-reveal` v1 — Gancho → Revelação (docs/index.html#animacao-catalogo):
@@ -45,10 +45,29 @@ export const hookRevealEntryV2 = defineEntry({
   },
 });
 
+/** `story.hook-reveal` v3: the caption follows `text.caption` v7 (band, light ground, and its own first and last word). The frames of v2 do not move. */
+export const hookRevealEntryV3 = defineEntry({
+  ...hookRevealEntryV2,
+  version: 3,
+  props: { ...hookRevealEntryV2.props, caption: STORY_COMMON_FIELDS_V3.caption },
+});
+
+/** `story.hook-reveal` v4: v3 with the height of the text (`y`), and the comma after a keyword against it. Without either, the pixels of v3. */
+export const hookRevealEntryV4 = defineEntry({
+  ...hookRevealEntryV3,
+  version: 4,
+  props: {
+    ...hookRevealEntryV3.props,
+    y: { type: 'integer', required: false, default: 760, min: 200, max: 1500, label: 'Centro vertical (px)', description: 'Do gancho e da revelação.' },
+  },
+});
+
 export interface HookRevealProps extends StoryCommonProps {
   hook: string;
   reveal: string;
   revealAt: number;
   /** From v2 on; v1 is yellow. */
   keywordColor?: string;
+  /** From v4 on. */
+  y?: number;
 }

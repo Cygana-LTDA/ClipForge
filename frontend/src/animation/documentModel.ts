@@ -37,6 +37,24 @@ export function pointerSegments(pointer: string): string[] {
   return pointer.slice(1).split('/').map(part => part.replace(/~1/g, '/').replace(/~0/g, '~'))
 }
 
+/** `audio.narration.captionFixes` by word: the text the caption writes, or null for a hidden word. A broken entry is the validator's to say. */
+export function captionFixes(doc: Obj): Map<number, string | null> {
+  const fixes = new Map<number, string | null>()
+  for (const { word, text, hide } of asArr(asObj(asObj(doc.audio).narration).captionFixes).map(asObj)) {
+    if (typeof word === 'number' && (typeof text === 'string' || hide === true)) fixes.set(word, typeof text === 'string' ? text : null)
+  }
+  return fixes
+}
+
+/** Writes one fix (`null` hides the word, `undefined` gives back what was heard) and leaves the others as they are. */
+export function setCaptionFix(doc: Obj, word: number, text: string | null | undefined): void {
+  const narration = asObj(asObj(doc.audio).narration)
+  const others = asArr(narration.captionFixes).filter(item => asObj(item).word !== word)
+  const next = text === undefined ? others : [...others, text === null ? { word, hide: true } : { word, text }]
+  if (next.length) narration.captionFixes = next.sort((a, b) => Number(asObj(a).word) - Number(asObj(b).word))
+  else delete narration.captionFixes
+}
+
 export const newId = () => crypto.randomUUID()
 
 export const entryKey = (ref: { id: string; version: number }) => ref.id + '@' + ref.version
@@ -112,6 +130,35 @@ export function describeRule(rule: DurationRule): string {
     case 'perItem': return rule.minFramesPerItem + ' a ' + rule.maxFramesPerItem + ' quadros por item de "' + rule.itemsProp + '"'
     case 'fromWords': return 'duração pelas palavras da narração'
   }
+}
+
+export const layerCount = (count: number) => count + (count === 1 ? ' camada' : ' camadas')
+
+/** What a scene draws, in a few words: its template, with the layers over it when there are some, or its layers. */
+export function sceneContent(scene: Obj, templates: readonly CatalogEntry[]): string {
+  const layers = asArr(scene.layers).length
+  if (scene.kind !== 'template') return layerCount(layers)
+  const template = findEntry(templates, scene.template)?.name ?? String(asObj(scene.template).id ?? 'template?')
+  return layers ? template + ' + ' + layerCount(layers) : template
+}
+
+/**
+ * Whether the editor of a scene shows its layers: over a template too, from v2 on, and whenever they are written, whatever
+ * the kind says. A layer the document has and the screen does not show could not be taken out.
+ */
+export const showsLayers = (scene: Obj, version: unknown) => scene.kind === 'layers' || scene.layers !== undefined || (scene.kind === 'template' && version !== 1)
+
+/** Takes one layer out. Over a template the last one takes the field with it: an empty list is an error there. */
+export function removeLayer(scene: Obj, index: number): void {
+  const left = asArr(scene.layers).filter((_, i) => i !== index)
+  if (left.length || scene.kind === 'layers') scene.layers = left
+  else delete scene.layers
+}
+
+/** Another template in the scene: its props start again, and the layers over it stay. */
+export function changeTemplate(scene: Obj, entry: CatalogEntry, context: BlankContext): void {
+  scene.template = { id: entry.id, version: entry.version }
+  scene.props = requiredBlanks(entry.props, context)
 }
 
 export function uniqueSceneName(doc: Obj, base: string): string {
@@ -193,7 +240,9 @@ export function clock(frames: number, fps: number, long: boolean): string {
 export function timingLabel(timing: unknown): string {
   const value = asObj(timing)
   if (typeof value.durationFrames === 'number') return value.durationFrames + ' q · ' + (value.durationFrames / 30).toFixed(2).replace('.', ',') + ' s'
-  if (typeof value.wordStart === 'number' || typeof value.wordEnd === 'number') return 'palavras ' + String(value.wordStart ?? '?') + '–' + String(value.wordEnd ?? '?')
+  if (typeof value.wordStart === 'number' || typeof value.wordEnd === 'number') {
+    return 'palavras ' + String(value.wordStart ?? '?') + '–' + String(value.wordEnd ?? '?') + (value.tailFrames ? ' + ' + String(value.tailFrames) + ' q' : '')
+  }
   return 'sem tempo'
 }
 

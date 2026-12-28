@@ -5,7 +5,7 @@ namespace ClipForge.Core.Color;
 
 /// <summary><c>clipforge.grade</c> (docs/index.html#cor): the colour of a picture as named numbers. The colour table made from it
 /// is only a cache. Unknown fields are refused by every reader, so a document from a newer program is never drawn in part.</summary>
-/// <param name="MathVersion">Which formulas read the numbers. A changed formula is a new version; the old one stays.</param>
+/// <param name="MathVersion">Which formulas read the numbers, from 1 to <see cref="Grading.MathVersion"/>. A changed formula is a new version; the old one stays.</param>
 /// <param name="Layers">Applied from the first to the last. An empty list changes nothing.</param>
 /// <param name="Halation">The glow around strong lights (<see cref="GradeHalation"/>): after the corrections and before the styles. Absent draws none.</param>
 /// <param name="Grain">Film grain (<see cref="GradeGrain"/>): after everything else in the picture and before captions, titles and graphics. Absent draws none.</param>
@@ -27,6 +27,8 @@ public sealed record GradeDocument([property: JsonRequired] int Version, [proper
 /// <param name="Input">What the layer reads, one of <see cref="GradeBlend.Inputs"/>: absent or <c>previous</c>, the result of the layer before it; <c>base</c>, the
 /// picture as it reached the list, already converted from HDR or Log.</param>
 /// <param name="Name">What the person calls the layer, with the accents and spaces that an id does not take. It draws nothing and is not in the signature.</param>
+/// <param name="MathVersion">The formulas of this layer, when they are not the ones of the document: a style saved with the old formulas that entered a new grade, or a new
+/// adjustment in an old one. Absent, the ones of the document.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GradeLayer([property: JsonRequired] string Id, [property: JsonRequired] string Type, bool Enabled = true, double Strength = 1,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, double>? Values = null,
@@ -37,7 +39,8 @@ public sealed record GradeLayer([property: JsonRequired] string Id, [property: J
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GradeMask? Mask = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Blend = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Input = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Name = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Name = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MathVersion = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GradePoint([property: JsonRequired] double X, [property: JsonRequired] double Y);

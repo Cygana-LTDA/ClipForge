@@ -72,6 +72,27 @@ export const KEYWORD_DEFAULT_COLOR: Record<CaptionMode, string> = {
 export const KEYWORD_BRAND_COLOR: Record<CaptionMode, string> = { punch: 'accentHi', minimal: 'accentHi', pill: 'accent', progressive: 'accent' };
 
 /**
+ * Colors of a caption (tokens or hex): what the document chose, or, from v7 on, the brand color that reads over the
+ * ground it says is behind. That one comes from the palette itself: on a light surface the tokens `bg` and `fg` trade places.
+ */
+export function captionColors(mode: CaptionMode, props: { color?: string; keywordColor?: string; keywordTextColor?: string; over?: string }, version: number, palette: Readonly<Record<string, string>> = {}): { text: string; keyword: string; keywordText: string; outline: string } {
+  const { over } = props;
+  const [ink, paper] = over === undefined ? ['fg', '#000000'] : over === 'light' ? [palette.bg, palette.fg] : [palette.fg, '#000000'];
+  const byMode = (version >= 5 ? KEYWORD_BRAND_COLOR : KEYWORD_DEFAULT_COLOR)[mode];
+  const text = props.color ?? ink;
+  return {
+    text,
+    keyword: props.keywordColor ?? (over === undefined ? byMode : palette[over === 'light' ? 'accent' : byMode]),
+    // The pill of a keyword is as dark over a light picture, so its letters stay light.
+    keywordText: props.keywordTextColor ?? (over === 'light' ? paper : text),
+    outline: paper,
+  };
+}
+
+/** Room of the band around the words, em. */
+export const CAPTION_BAND = { x: 0.42, y: 0.14 } as const;
+
+/**
  * Brand caption (text.caption v2): the column of AD_FREE_AREA, so the same piece serves organic and ad.
  * Two lines at BRAND_CAPTION_TWO_LINES_MAX, with the padding of the pill, still end above its bottom.
  */
@@ -164,7 +185,7 @@ const BOX_ROOM = 20;
 const KEYWORD_PILL_ROOM = 0.6;
 
 /** Size and lines (indexes of `texts`) of a caption without a brand box in the horizontal: as large as two lines in the caption area take. */
-export function wideCaptionLines(face: TypeFace, mode: CaptionMode, texts: readonly string[], keywords: ReadonlySet<number>, maxSize: number): { size: number; lines: number[][] } {
+export function wideCaptionLines(face: TypeFace, mode: CaptionMode, texts: readonly string[], keywords: ReadonlySet<number>, maxSize: number, band = false): { size: number; lines: number[][] } {
   const units = texts.map((text, i) => textWidth(face, text, 1) * WEIGHT_GROWTH[mode] + (mode === 'pill' && keywords.has(i) ? KEYWORD_PILL_ROOM : 0));
   const breakAt = (room: number) => {
     const lines: number[][] = [];
@@ -183,9 +204,9 @@ export function wideCaptionLines(face: TypeFace, mode: CaptionMode, texts: reado
   };
   const { lineHeight } = CAPTION_MODE_STYLE[mode];
   for (let size = maxSize; ; size -= 2) {
-    const room = (WIDE_CAPTION.width - 2 * BOX_ROOM) / size;
+    const room = (WIDE_CAPTION.width - 2 * BOX_ROOM) / size - (band ? 2 * CAPTION_BAND.x : 0);
     const lines = breakAt(room);
-    const fits = lines.length <= 2 && lines.length * size * lineHeight + BOX_ROOM <= WIDE_CAPTION.height && units.every((unit) => unit <= room);
+    const fits = lines.length <= 2 && (lines.length * lineHeight + (band ? 2 * CAPTION_BAND.y : 0)) * size + BOX_ROOM <= WIDE_CAPTION.height && units.every((unit) => unit <= room);
     if (fits || size <= Math.min(maxSize, WIDE_CAPTION_MIN)) return { size, lines: balanced(room, breakAt) };
   }
 }

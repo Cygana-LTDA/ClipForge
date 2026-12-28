@@ -12,6 +12,27 @@ import time
 from pathlib import Path
 
 
+# WhisperSelection.ModelNotInstalled of the API, which then says how to install it.
+MODEL_NOT_INSTALLED = 3
+
+
+class ModelNotInstalled(Exception):
+    pass
+
+
+def installed_model(name: str) -> str:
+    """The folder of a model that is on this machine. With a file missing, faster-whisper would fetch the tokenizer from the network."""
+    from faster_whisper import download_model
+
+    try:
+        folder = Path(name) if Path(name).is_dir() else Path(download_model(name, local_files_only=True))
+    except FileNotFoundError:                            # LocalEntryNotFoundError of huggingface_hub is one
+        folder = None
+    if folder is None or not all((folder / file).is_file() for file in ("model.bin", "config.json", "tokenizer.json")):
+        raise ModelNotInstalled(f"O modelo Whisper «{name}» não está instalado; worker/transcription/install_model.py {name} instala.")
+    return str(folder)
+
+
 def srt_time(seconds: float) -> str:
     milliseconds = max(0, round(seconds * 1000))
     hours, remainder = divmod(milliseconds, 3_600_000)
@@ -31,7 +52,79 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--cpu-threads", type=int, default=max(1, (os.cpu_count() or 4) - 2))
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--hotwords", default="")
+    parser.add_argument("--sequential", action="store_true", help="uma janela depois da outra, sem lote: mais lento")
+    parser.add_argument("--local-files-only", action="store_true", help="nunca procura o modelo na rede")
+    parser.add_argument("--hint-stretches", type=Path, help="JSON [{text, start, end}]: o roteiro, que vem depois das hotwords, com o tempo de cada parte")
     return parser.parse_args()
+
+
+# Whisper hears 30 s at a time and keeps 223 tokens of a hint. With more than that it writes the beginning of a narration as
+# something else altogether, so a longer script goes in stretches, each with its own text (docs/index.html#transcricao).
+HINT_TOKENS = 220
+STRETCH_SECONDS = 28.0
+# A hint sometimes makes Whisper skip what it covers, or write it out of order. A stretch less like its text than this is
+# heard again in smaller ones, and without the hint.
+HINT_HEARD = 0.9
+
+
+def hint_groups(stretches: list[dict]) -> list[list[dict]]:
+    """The parts of the script joined while they fit in one window."""
+    groups: list[list[dict]] = []
+    for item in stretches:
+        if groups and item["end"] - groups[-1][0]["start"] <= STRETCH_SECONDS:
+            groups[-1].append(item)
+        else:
+            groups.append([item])
+    return groups
+
+
+def moved(segments, seconds: float) -> list:
+    """The segments of a stretch in the time of the whole audio."""
+    from types import SimpleNamespace
+
+    return [SimpleNamespace(start=segment.start + seconds, end=segment.end + seconds, text=segment.text, words=[
+        SimpleNamespace(word=word.word, start=word.start + seconds, end=word.end + seconds, probability=word.probability)
+        for word in segment.words or []]) for segment in segments]
+
+
+def likeness(text: str, segments: list) -> float:
+    """0–1: how much of a text was heard, in its order."""
+    from difflib import SequenceMatcher
+
+    said = " ".join(word.word for segment in segments for word in segment.words or [])
+    return SequenceMatcher(None, *(re.findall(r"\w+", side.lower()) for side in (text, said)), autojunk=False).ratio()
+
+
+def in_stretches(model, audio: str, groups: list[list[dict]], hotwords: str, options: dict):
+    """The same as `model.transcribe` of the whole audio, one stretch after the other, each with the words it is expected to have."""
+    from faster_whisper.audio import decode_audio
+    from types import SimpleNamespace
+
+    rate = 16_000
+    samples = decode_audio(audio, sampling_rate=rate)
+    info = SimpleNamespace(language=options["language"], language_probability=1.0, duration=len(samples) / rate)
+
+    def listen(group: list[dict], end: float) -> list:
+        start, text = group[0]["start"], " ".join(item["text"] for item in group)
+
+        def ask(hint: str) -> list:
+            return moved(model.transcribe(samples[round(start * rate):round(end * rate)], **{**options, "hotwords": hint or None})[0], start)
+
+        best = ask(", ".join(filter(None, [hotwords, text])))
+        if likeness(text, best) >= HINT_HEARD:
+            return best
+        others = [ask(hotwords)]
+        if len(group) > 1:
+            half = len(group) // 2
+            others.append(listen(group[:half], group[half]["start"]) + listen(group[half:], end))
+        return max(best, *others, key=lambda segments: likeness(text, segments))
+
+    def heard():
+        for at, group in enumerate(groups):
+            # The last one takes what the rounding left, and a pause belongs to the stretch before it.
+            yield from listen(group, groups[at + 1][0]["start"] if at + 1 < len(groups) else info.duration)
+
+    return heard(), info
 
 
 def join_words(words: list[dict]) -> str:
@@ -133,26 +226,30 @@ def main() -> int:
     from faster_whisper import BatchedInferencePipeline, WhisperModel
 
     model = WhisperModel(
-        args.model,
+        installed_model(args.model) if args.local_files_only else args.model,
         device=args.device,
         compute_type=args.compute_type,
         cpu_threads=max(1, args.cpu_threads),
         num_workers=1,
+        local_files_only=args.local_files_only,
     )
-    pipeline = BatchedInferencePipeline(model=model)
+    # The batch pads the last window, and the alignment may put a word past the end of the audio, which the API refuses.
+    # Window after window the alignment knows how much of the last one is audio.
+    pipeline = model if args.sequential else BatchedInferencePipeline(model=model)
+    batch = {} if args.sequential else {"batch_size": max(1, args.batch_size)}
     report_progress("transcribing", 0)
     transcription_started = time.monotonic()
-    generated, info = pipeline.transcribe(
-        str(audio),
-        language=args.language or None,
-        beam_size=5,
-        batch_size=max(1, args.batch_size),
-        vad_filter=True,
-        word_timestamps=True,
-        condition_on_previous_text=False,
-        log_progress=False,
-        hotwords=args.hotwords or None,
-    )
+    stretches = json.loads(args.hint_stretches.read_text(encoding="utf-8")) if args.hint_stretches else []
+    hint = ", ".join(filter(None, [args.hotwords.strip(), " ".join(item["text"] for item in stretches)]))
+    options = {
+        "language": args.language or None, "beam_size": 5, "vad_filter": True, "word_timestamps": True,
+        "condition_on_previous_text": False, "log_progress": False, "hotwords": hint or None, **batch,
+    }
+    if stretches and args.sequential:
+        whole = len(model.hf_tokenizer.encode(" " + hint).ids) <= HINT_TOKENS
+        generated, info = in_stretches(model, str(audio), [stretches] if whole else hint_groups(stretches), args.hotwords.strip(), options)
+    else:
+        generated, info = pipeline.transcribe(str(audio), **options)
     segments = []
     all_words = []
     furthest_end = 0.0
@@ -195,7 +292,7 @@ def main() -> int:
             "device": args.device,
             "computeType": args.compute_type,
             "cpuThreads": max(1, args.cpu_threads),
-            "batchSize": max(1, args.batch_size),
+            "batchSize": 1 if args.sequential else max(1, args.batch_size),
         },
         "segments": segments,
     }
@@ -217,6 +314,9 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
+    except ModelNotInstalled as exc:
+        print(exc, file=sys.stderr)
+        raise SystemExit(MODEL_NOT_INSTALLED)
     except Exception as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         raise SystemExit(1)

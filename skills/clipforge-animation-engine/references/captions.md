@@ -12,7 +12,7 @@ Conteúdo:
 
 Um único componente de legenda, sincronizado pelas palavras da transcrição da
 narração (`docs/index.html#animacao-legendas`). Ele aparece como elemento
-(`text.caption`, numa cena `layers`; **peça nova usa a v6**) e embutido nos templates (o
+(`text.caption`, numa cena `layers`; **peça nova usa a v7**) e embutido nos templates (o
 `tech-stage.scene` usa o modo `progressive`). Código em
 `animation/src/elements/text/caption/`.
 
@@ -22,9 +22,10 @@ narração (`docs/index.html#animacao-legendas`). Ele aparece como elemento
   do início) e `endFrame` (teto do fim, no mínimo `startFrame + 1`), resolvidas
   pelo validador a partir da revisão de transcrição de `audio.narration`. É a
   autoridade temporal do projeto.
-- O documento **nunca** traz segundos, quadros de palavra ou texto de legenda.
-  A legenda mostra o que o Whisper ouviu no áudio gerado. Para mudar uma
-  palavra, mude o roteiro da narração e gere outra revisão.
+- O documento **nunca** traz segundos nem quadros de palavra. A legenda mostra o que
+  o Whisper ouviu no áudio gerado, e `audio.narration.captionFixes` troca o texto de uma
+  palavra ou a esconde, pelo índice, sem mexer no tempo
+  ([`document-contract.md`](document-contract.md)). Vale em toda legenda do documento.
 - `text.caption` tem `durationRule: fromWords`: como camada, exige
   `audio.narration` (sem narração é `duration_rule.violation`). Num template,
   sem narração a legenda simplesmente não aparece.
@@ -86,6 +87,9 @@ tempo são os da vertical.
 | `color` | cor | `fg` | Texto. |
 | `keywordColor` | cor | do modo | `punch`/`minimal`: cor da palavra; `pill`: fundo do pill (com cor clara, escolha também `keywordTextColor`); `progressive`: cor da SelectionBox. |
 | `keywordTextColor` | cor | a de `color` | Só na v6, na `pill` sem `tone`: as letras da palavra-chave dentro do destaque. |
+| `over` | `light` ou `dark` | — | Só na v7: [o que está atrás da legenda](#sobre-imagem-clara-faixa-e-trecho-próprio-v7). |
+| `bandColor` | cor | — | Só na v7: faixa atrás do bloco. |
+| `fromWord`, `toWord` | inteiro 0–99999 | — | Só na v7: a primeira e a última palavra que esta legenda mostra. |
 | `upcomingColor` | cor | `#707070` | Palavras por dizer no `progressive` (3,9:1 sobre o preto, acima do mínimo de texto grande). |
 | `blocks` | lista de `{ from, words }` (até 64; `words` 1–8) | — | Só na v5 e nos templates que a seguem: blocos com exatamente essas palavras. |
 | `size` | inteiro 24–160 | do modo | Tamanho da fonte; no `punch` é o máximo (a palavra encolhe para caber, até 56 px). |
@@ -147,6 +151,21 @@ A v5 também separa o inglês por sujeito, auxiliar e verbo («so you can sleep�
 pt-BR sai como na v3. O destaque sem `keywordColor` é a cor da marca. Sobre B-roll claro ou quente, `accentHi` pode ficar
 sem contraste: aumente `broll.dim` ou declare `keywordColor`. Exemplo: `animation/examples/caption-blocks-demo.json`.
 
+### Sobre imagem clara, faixa e trecho próprio (v7)
+
+Tudo opcional: sem estes campos, a v7 desenha como a v6.
+
+- `over: "light"` tira a letra escura, o destaque e o contorno claro da paleta da marca, para ler sobre imagem
+  clara; `over: "dark"` faz o contrário. As cores que você escrever continuam valendo. O sistema não olha a imagem:
+  a escolha é sua.
+- `bandColor` põe uma faixa atrás de cada bloco, para imagem de contraste misturado. A letra é a de `color` ou de
+  `over`; a faixa não escolhe letra. Com a faixa na mesma cor do destaque da `pill` (`accent`), o destaque some: troque
+  `keywordColor`. Não vale na pílula com `tone` nem em `window`, que já têm fundo.
+- `fromWord` e `toWord` limitam as palavras, incluídas as duas pontas, dentro da janela da cena. Servem para a legenda
+  do template começar depois do título ou parar antes do fim. Se nenhuma palavra sobrar, a legenda não aparece.
+
+Exemplo: `animation/examples/caption-ground-demo.json` (`node tests/golden/run.ts --suite caption-ground`).
+
 ### Alinhada ao título (v4)
 
 A v4 é a v3 com `align`. Com `left`, em `phrase` e na pílula com fase, cada bloco começa na borda esquerda da faixa de
@@ -167,7 +186,7 @@ mais barato:
 
 As listas de palavras são uma só para pt-BR e inglês. A v1 e a v2 não mudaram: para usar a regra nova num
 documento que já existe, troque a versão do elemento e confira os quadros. A legenda
-embutida segue a v5 na versão mais nova de cada template (`tech-stage.scene` v3 e v2 dos outros) e a regra 2 nas anteriores.
+embutida segue a v7 na versão mais nova de cada template (v4 de `tech-stage.scene`, `dev-board.scene` e `flow.handoff`; v3 e v4 dos outros), a v5 na anterior a ela e a regra 2 na v1.
 
 O resultado é uma troca a cada 0,3–1 s (§7), salvo uma palavra sozinha mais
 longa que isso e os blocos da v3, que chegam a 1,5 s. Pontuação de borda (`, . ; : …`) some do texto desenhado;

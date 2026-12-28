@@ -162,3 +162,8 @@ export function TechStageV2({ props }: { props: TechStageProps }) {
 export function TechStageV3({ props }: { props: TechStageProps }) {
   return <Stage props={props} chipFace={CHIP_FACE_V2} captionVersion={5} />;
 }
+
+/** tech-stage.scene v4: the caption follows text.caption v7. */
+export function TechStageV4({ props }: { props: TechStageProps }) {
+  return <Stage props={props} chipFace={CHIP_FACE_V2} captionVersion={7} />;
+}

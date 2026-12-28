@@ -1,0 +1,138 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "cygana",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "5c1e2a71-3b4d-4c5e-8f60-000000000001",
+      "name": "Pílula sobre imagem clara",
+      "kind": "template",
+      "template": {
+        "id": "keyword-pill.scene",
+        "version": 3
+      },
+      "timing": {
+        "wordStart": 0,
+        "wordEnd": 4
+      },
+      "props": {
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000008",
+          "motion": "static",
+          "dim": 0
+        },
+        "caption": {
+          "y": 1080,
+          "keywords": [
+            2
+          ],
+          "over": "light"
+        }
+      }
+    },
+    {
+      "id": "5c1e2a71-3b4d-4c5e-8f60-000000000002",
+      "name": "Punch sobre imagem clara",
+      "kind": "template",
+      "template": {
+        "id": "curiosity.scene",
+        "version": 3
+      },
+      "timing": {
+        "wordStart": 5,
+        "wordEnd": 9
+      },
+      "props": {
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000008",
+          "motion": "static",
+          "dim": 0
+        },
+        "caption": {
+          "y": 1080,
+          "keywords": [
+            9
+          ],
+          "over": "light"
+        }
+      }
+    },
+    {
+      "id": "5c1e2a71-3b4d-4c5e-8f60-000000000003",
+      "name": "Faixa, e só as palavras 10 a 14",
+      "kind": "template",
+      "template": {
+        "id": "keyword-pill.scene",
+        "version": 3
+      },
+      "timing": {
+        "wordStart": 10,
+        "wordEnd": 16
+      },
+      "props": {
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000008",
+          "motion": "static",
+          "dim": 0
+        },
+        "caption": {
+          "y": 1080,
+          "keywords": [
+            14
+          ],
+          "bandColor": "bg",
+          "fromWord": 10,
+          "toWord": 14
+        }
+      }
+    },
+    {
+      "id": "5c1e2a71-3b4d-4c5e-8f60-000000000004",
+      "name": "Frase com faixa",
+      "kind": "layers",
+      "timing": {
+        "wordStart": 17,
+        "wordEnd": 18
+      },
+      "layers": [
+        {
+          "id": "5c1e2a71-3b4d-4c5e-8f60-000000000005",
+          "element": {
+            "id": "media.image",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 58,
+          "z": 0,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000007"
+          }
+        },
+        {
+          "id": "5c1e2a71-3b4d-4c5e-8f60-000000000006",
+          "element": {
+            "id": "text.caption",
+            "version": 7
+          },
+          "startFrame": 0,
+          "endFrame": 58,
+          "z": 1,
+          "props": {
+            "mode": "phrase",
+            "bandColor": "bg"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,11 +1,11 @@
-# Template "Curiosidade pt-BR" (`curiosity.scene` v2)
+# Template "Curiosidade pt-BR" (`curiosity.scene` v4)
 
 Quinta peça (`docs/index.html#animacao-catalogo`, template 5; referências
 desmontandoomundo e explicando3d). Código em `animation/src/templates/curiosity/`.
 Personagens 3D estão fora do escopo: o visual é a imagem com Ken Burns (ou o
 vídeo) mais anotações.
 
-Documento novo usa a v2: título, selo, chips e CTA nas cores da marca (`accent` e `titleBand.textColor`) e legenda da
+Documento novo usa a v4, que é a v3 com `size` em cada item de `labels`. A v3 é a v2 com a legenda da `text.caption` v7 (`over`, `bandColor`, `fromWord`, `toWord`). A v2 tem título, selo, chips e CTA nas cores da marca (`accent` e `titleBand.textColor`) e legenda da
 `text.caption` v5. A v1, em amarelo com preto, continua para as revisões que já a usam.
 
 ## O quadro
@@ -28,7 +28,7 @@ Documento novo usa a v2: título, selo, chips e CTA nas cores da marca (`accent`
 | `broll` | objeto | — | Igual ao do `keyword-pill.scene`. |
 | `caption` | objeto | `{}` | `mode` (`punch`, `pill`, `none`), `keywords`, `y` (1380)… Veja [`captions.md`](captions.md). |
 | `titleBand` | objeto | — | `text` (até 48, 2 linhas), `at` (0), `y` (230). Com `at > 0` a faixa desce na entrada. |
-| `labels` | lista 0–4 | — | `kind` (`chip`/`leader`), `text` (até 24), `at`, `x`, `y` (centro do chip ou ponto rotulado), `toX`/`toY` (fim da linha do `leader`; sem valor, x+200 e y−140). |
+| `labels` | lista 0–4 | — | `kind` (`chip`/`leader`), `text` (até 24), `at`, `x`, `y` (centro do chip ou ponto rotulado), `toX`/`toY` (fim da linha do `leader`; sem valor, x+200 e y−140), `size` (v4: a letra, em px). Para mover um rótulo ou pôr outro texto, use `layers` na própria cena. |
 | `arrows` | lista 0–4 | — | `x1`, `y1` (cauda), `x2`, `y2` (ponta), `at`, `color` (`#FF2E2E`). |
 | `speedBadge` | objeto | — | `text` (`2×`), `at`, `x`, `y`. |
 | `cta` | objeto | — | `word` (até 16), `prefix` (`Comenta`), `at` (sem valor: nos últimos 75 quadros da cena), `y`. |

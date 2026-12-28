@@ -27,7 +27,7 @@ def _rects(schedule, n):
 
 
 def _edit(tmp_path, takes=None, style=None):
-    doc = {"schema": "clipforge.vertical-ad-edit", "version": 2, "title": "t", "brand": "pixel",
+    doc = {"schema": "clipforge.vertical-ad-edit", "version": 2, "title": "t", "brand": "pixel", "overlay": {"timeline": "t.js"},
            "sources": {"A": {"file": "raw/a.mov"}}, "fps": FPS, "intro": {"seconds": 1.0}, "endCard": {"seconds": 1.0},
            "takes": takes or [{"id": "R1", "source": "A", "start": 0, "end": 1, "text": "um dois"},
                               {"id": "R2", "source": "A", "start": 2, "end": 3, "text": "três quatro"}],

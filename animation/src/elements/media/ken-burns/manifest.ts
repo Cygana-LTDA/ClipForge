@@ -1,5 +1,5 @@
 import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
-import { KEN_BURNS_FIELDS, KEN_BURNS_LOOK_HORIZONTAL, MEDIA_LOOK_FIELDS, MEDIA_RECT_FIELDS, MEDIA_RECT_HORIZONTAL, type KenBurnsFieldProps, type KenBurnsFit, type MediaLookProps, type MediaRectProps } from '../shared.ts';
+import { KEN_BURNS_FIELDS, KEN_BURNS_FIELDS_V2, KEN_BURNS_LOOK_HORIZONTAL, MEDIA_LOOK_FIELDS, MEDIA_LOOK_FIELDS_V2, MEDIA_RECT_FIELDS, MEDIA_RECT_HORIZONTAL, type KenBurnsFieldProps, type KenBurnsFit, type MediaLookProps, type MediaRectProps } from '../shared.ts';
 
 /**
  * `media.ken-burns` v1 (KenBurns): zoom and pan over an image for the whole
@@ -29,6 +29,27 @@ export const kenBurnsEntry = defineEntry({
     },
   },
 });
+
+/** `media.ken-burns` v2: the camera goes from edge to edge of the picture at any zoom, and nothing is painted behind it unless asked. */
+export const kenBurnsEntryV2 = defineEntry({
+  ...kenBurnsEntry,
+  version: 2,
+  description: 'Câmera lenta sobre uma imagem do projeto: aproxima, afasta ou desliza de uma borda à outra, do primeiro ao último quadro da camada.',
+  props: {
+    ...kenBurnsEntry.props,
+    ...MEDIA_LOOK_FIELDS_V2,
+    ...KEN_BURNS_FIELDS_V2,
+    focusX: { ...MEDIA_LOOK_FIELDS_V2.focusX, description: 'Onde a câmera fica quando fromX e toX não dizem outra coisa. 0 na borda esquerda, 100 na direita.' },
+    focusY: { ...MEDIA_LOOK_FIELDS_V2.focusY, description: 'Onde a câmera fica quando fromY e toY não dizem outra coisa. 0 no topo, 100 na base.' },
+  },
+});
+
+export interface KenBurnsPropsV2 extends Omit<KenBurnsProps, 'fromX' | 'fromY' | 'toX' | 'toY'> {
+  fromX?: number;
+  fromY?: number;
+  toX?: number;
+  toY?: number;
+}
 
 export interface KenBurnsProps extends MediaRectProps, Omit<MediaLookProps, 'fit'>, KenBurnsFieldProps {
   asset: string;

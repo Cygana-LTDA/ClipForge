@@ -67,6 +67,7 @@ TypeScript (pacote `animation/`) dão o mesmo resultado para o mesmo documento.
 | `audio` | Opcional. Na v1 só aceita `narration`, obrigatória quando `audio` existe. Na v2 aceita `narration`, `music` e `sonify`, todos opcionais e independentes. |
 | `audio.music`, `audio.sonify` | Só na v2. Música do catálogo de trilhas e tom que segue a linha DataSound; campos, padrões e escolha da faixa em [`audio.md`](audio.md). |
 | `audio.narration` | `narrationRevisionId` e `transcriptRevisionId` (UUID) e `transcriptContentHash` (SHA-256 em hexadecimal minúsculo). A transcrição precisa ser a da narração, com o hash registrado e palavras com tempo. A narração começa no quadro 0. |
+| `audio.narration.captionFixes` | Opcional, só na v2, até 6000: `{ "word": índice, "text": "…" }` ou `{ "word": índice, "hide": true }`. Muda o que as legendas escrevem, nunca o tempo nem a transcrição. `text` tem 1 a 80 caracteres, numa linha. Palavra repetida, fora da transcrição (`audio.narration.caption_fix_out_of_range`) ou item sem escolha clara (`audio.narration.caption_fix_ambiguous`) é erro. |
 | `data[]` | Opcional, até 32 séries. Veja "Séries de dados". |
 | `scenes[]` | 1 a 120 cenas (800 na horizontal), contíguas na ordem do array. |
 
@@ -82,8 +83,8 @@ string contam **code points** Unicode (um emoji vale 1).
 | `name` | 1 a 80 caracteres, não só espaços, único no documento (comparação exata). Agentes pedem ajustes pelo nome. |
 | `kind` | `template` ou `layers`. |
 | `template` + `props` | Só em `kind: "template"`, ambos obrigatórios. `template` é `{ "id", "version" }` e precisa existir no manifesto com o tamanho do documento em `constraints.sizes`. `props` é objeto (pode ser `{}`). |
-| `layers` | Só em `kind: "layers"`: 1 a 32 camadas. |
-| `timing` | Obrigatório: `{ "durationFrames": n }` **ou** `{ "wordStart": i, "wordEnd": j }`. |
+| `layers` | 1 a 32 camadas. Obrigatório em `kind: "layers"`; na v2, opcional em `kind: "template"` ([Camadas sobre um template](#camadas-sobre-um-template)). |
+| `timing` | Obrigatório: `{ "durationFrames": n }` **ou** `{ "wordStart": i, "wordEnd": j }`, este com `tailFrames` opcional na v2. |
 | `transition` | Opcional; sem ela, corte seco. Na v1 só `{ "kind": "cut" }`; na v2, veja [Transição de entrada](#transição-de-entrada). |
 
 ### Camada
@@ -94,6 +95,12 @@ documento), `element` (`{ "id", "version" }`), `startFrame` (≥ 0), `endFrame`
 relativos ao início da cena e `endFrame` é exclusivo: uma camada de um quadro vai
 de `n` a `n + 1`, e `endFrame` vai no máximo até a duração da cena. As camadas
 são desenhadas em `z` crescente; empate segue a ordem do array.
+
+### Camadas sobre um template
+
+Na v2, uma cena de template aceita `layers`: nota de fonte, logotipo, legenda ou outro texto por cima, sem refazer a cena em
+camadas. O template fica sempre embaixo; `z` só ordena as camadas entre si. O resto (tempo, ids, limites, erros) é igual ao de
+uma cena `layers`. Exemplo: `animation/examples/template-layers-demo.json`.
 
 ## Horizontal
 
@@ -124,6 +131,9 @@ palavras da revisão de transcrição de `audio.narration`; `wordEnd` é inclusi
 Exige `audio.narration`.
 
 - Fim da cena: `max(teto(fim da palavra wordEnd), piso(início da palavra wordStart) + 1)`.
+- `tailFrames` (v2, opcional, inteiro ≥ 0) soma quadros a esse fim: a imagem fica
+  na tela durante a pausa da voz. A folga nunca é encurtada: se passar da primeira
+  palavra da cena seguinte, o erro é o do item abaixo.
 - O início da cena é o fim da anterior e **não pode passar** de
   `piso(início da palavra wordStart)`. Se passar, as cenas anteriores invadem a
   fala desta (`scene.timing.starts_after_first_word`, com o quadro máximo em
@@ -234,10 +244,14 @@ em qualquer marca. Default de `track` é sempre fixo.
 - `label`: 1 a 80. `unit`: opcional, até 24. `curve`: `linear` (padrão) ou `step`.
 - `points`: 2 a 2000 pares `[x, y]` de números finitos, com `x` estritamente
   crescente. Cada violação de `x` é um erro em `/data/i/points/k/0`, comparado ao
-  ponto bem formado anterior; ponto malformado fica fora da comparação.
+  ponto bem formado anterior; ponto malformado fica fora da comparação. Com fonte
+  sem página (abaixo), um ponto basta.
 - `source`: obrigatório. `publisher` (1 a 120), `url` (`http` ou `https`
   absoluta, até 2048, sem espaços), `accessedAt` (`AAAA-MM-DD`, data que existe
   no calendário) e `title` opcional (até 200).
+- Fonte que não é página da internet (v2): no lugar de `url`, `origin` e `note` (1 a
+  500). `origin: "document"` é um arquivo ou papel, e a nota diz qual e onde está;
+  `origin: "calculation"` é uma conta própria, e a nota mostra a conta.
 - Série sem nenhum `dataRef` gera o aviso `data.unused`.
 
 O dado nunca é ajustado: ponto fora de ordem, repetido ou infinito é rejeitado.
@@ -304,7 +318,7 @@ passa a ser verificável:
 
 | Código | Causa e correção |
 |---|---|
-| `scene.kind_field_mismatch` | `layers` numa cena de template, ou `template`/`props` numa cena de camadas. Remova o campo ou troque `kind`. |
+| `scene.kind_field_mismatch` | `layers` numa cena de template da v1, ou `template`/`props` numa cena de camadas. Remova o campo ou troque `kind`. |
 | `scene.timing.missing` | `timing` ausente ou vazio. |
 | `scene.timing.ambiguous` | `durationFrames` junto com `wordStart`/`wordEnd`. Escolha um formato. |
 | `scene.timing.incomplete` | Só um dos índices de palavra (o `path` aponta o que falta). |
@@ -358,6 +372,7 @@ a duração da cena é desconhecida e o erro aponta `…/layers/j/endFrame`; só
 | `props.asset.not_found` | Asset fora do projeto. Importe-o e use o UUID devolvido. |
 | `props.asset.kind_not_allowed` | Asset de tipo não aceito pela prop, ou asset `lottie` num documento v1 (use `version: 2`). |
 | `props.data_ref.not_found` | Série inexistente em `data[]`. |
+| `props.shots.start_missing` | Tomada de uma sala, depois da primeira, sem `at` nem `atWord`. Escreva um dos dois. |
 | `props.layer_ref.not_found` | O id não é o de outra camada da cena (não existe, é de outra cena ou é o da própria camada). |
 | `props.layer_ref.cycle` | Camadas que se hospedam em círculo e estão na tela juntas; nenhuma apareceria. Aponte outra camada ou separe os trechos no tempo. |
 | `props.squash.unsupported` | `squash` fora do caso dele: ícone que cai com `bounce` em `y`, sem repetição, com `pivotY` na base. |
@@ -402,6 +417,7 @@ novo para ver a seguinte.
 | `audio.music.start_after_end` | `startSeconds` igual ou depois do fim da faixa. Diminua. |
 | `audio.music.ends_early` (aviso) | A faixa acaba antes do documento e o fim fica sem música. Use faixa mais longa ou `startSeconds` menor. |
 | `audio.sonify.frequency_range_inverted` | `maxHz` menor ou igual a `minHz` (com os padrões 220 e 880 aplicados). |
+| `audio.sonify.scene_invalid` | Item de `audio.sonify.scenes` que não é o id de uma cena `data-sound.*`, ou cena repetida. |
 | `audio.sonify.no_data_scenes` (aviso) | Sonify ligado sem cena DataSound: não haverá som. |
 | `schema.range`, `schema.enum`, `schema.type`, `schema.required` em `/audio/music/…` ou `/audio/sonify/…` | Campo fora dos limites de [`audio.md`](audio.md). Erro de campo em `music` suprime as checagens do catálogo. |
 

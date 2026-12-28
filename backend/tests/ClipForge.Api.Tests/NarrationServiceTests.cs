@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
@@ -15,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
 
-public sealed class NarrationServiceTests
+public sealed partial class NarrationServiceTests(MigratedDatabase migrated) : IClassFixture<MigratedDatabase>
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
     private static readonly ProductionActor Agent = new("request-1", "run-1", "clipforge-narration-producer", "1.0.0");
@@ -24,7 +25,7 @@ public sealed class NarrationServiceTests
     [Fact]
     public async Task Generates_and_reuses_exact_segments_with_human_review_preserved_after_selective_regeneration()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         var profile = await service.CreateProfileAsync(script.ProjectId, new(script.Id, "kokoro", "am_michael", 1m, Actor: Agent), "profile", Ct);
@@ -108,7 +109,7 @@ public sealed class NarrationServiceTests
     [Fact]
     public async Task Invalid_output_cancelled_and_stale_jobs_never_publish_partial_audio_or_revision()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: false);
         var service = store.OpenNarration();
         var profileInput = new CreateNarrationProfileRequest(script.Id, "kokoro", "am_michael", 1m);
@@ -155,7 +156,7 @@ public sealed class NarrationServiceTests
     [Fact]
     public async Task Gpu_profiles_validate_engine_options_voice_language_and_the_script_language()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         async Task<string> Rejected(CreateNarrationProfileRequest input, string key) =>
@@ -212,7 +213,7 @@ public sealed class NarrationServiceTests
     [Fact]
     public async Task Profiles_without_model_and_voice_use_the_configured_default_of_the_language()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         var english = await service.CreateProfileAsync(script.ProjectId, new(script.Id, null, null, 1m, "en-us"), "default-en", Ct);
@@ -231,7 +232,7 @@ public sealed class NarrationServiceTests
     [Fact]
     public async Task Gpu_jobs_render_one_batch_with_take_seeds_and_finish_the_master()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         var profile = await service.CreateProfileAsync(script.ProjectId,
@@ -268,10 +269,52 @@ public sealed class NarrationServiceTests
         Assert.False(meter.Reused);
     }
 
+    /// <summary>Without its own estimate the queue took the median of the last narrations or, with none, 40,000 s.</summary>
+    [Fact]
+    public async Task The_queue_is_told_how_long_the_paragraphs_still_to_be_spoken_take()
+    {
+        using var store = new Sandbox(migrated);
+        var script = await store.SeedAsync(approve: true);
+        var service = store.OpenNarration();
+        var profile = await service.CreateProfileAsync(script.ProjectId, new(script.Id, "voxcpm2-test", "voxcpm2:test", 1m, "en-us", Seed: 10), "profile", Ct);
+        async Task<(int Texts, double? Seconds)> AskedAsync(Guid? expected, Guid[]? again, string key)
+        {
+            var work = await service.EnqueueAsync(script.ProjectId, new(script.Id, profile.Id, expected, again), key, Ct);
+            await using (var db = store.OpenDb())
+            {
+                var texts = await NarrationService.TextsToSpeakAsync(db, work.Id, Ct);
+                var turn = await JobTestSupport.TurnAsync(db, await db.Jobs.SingleAsync(job => job.Id == work.Id, Ct));
+                Assert.Equal(NarrationEstimate.Seconds("voxcpm2-test", texts), turn.EstimateS);
+                await store.ProcessAsync(work.Id);
+                return (texts!.Count, turn.EstimateS);
+            }
+        }
+
+        var whole = await AskedAsync(null, null, "whole");
+        var first = (await service.GetAsync(script.ProjectId, Ct)).CurrentRevision!;
+        var one = await AskedAsync(first.Id, [first.Segments[1].ParagraphId], "one");
+
+        Assert.Equal((4, 1), (whole.Texts, one.Texts));
+        Assert.InRange(whole.Seconds!.Value, 65 + 4 * 6, 600);
+        Assert.InRange(one.Seconds!.Value, 65 + 6, whole.Seconds.Value - 3 * 6);
+    }
+
+    [Theory]
+    [InlineData("kokoro-fp32", 60, 8)]
+    [InlineData("voxcpm2-design", 60, 93)]
+    [InlineData("qwen3-tts-1.7b-base", 60, 65)]
+    public void A_voice_of_the_card_costs_more_than_one_of_the_processor(string model, int words, double expected)
+    {
+        Assert.Equal(expected, NarrationEstimate.Seconds(model, [string.Join(' ', Enumerable.Repeat("word", words))])!.Value, 1.0);
+        Assert.Equal(1, NarrationEstimate.Seconds(model, []));
+        Assert.Null(NarrationEstimate.Seconds(null, ["x"]));
+        Assert.Null(NarrationEstimate.Seconds(model, null));
+    }
+
     [Fact]
     public async Task A_failed_gpu_batch_publishes_nothing_and_leaves_no_files()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         var profile = await service.CreateProfileAsync(script.ProjectId,
@@ -288,7 +331,7 @@ public sealed class NarrationServiceTests
     [Fact]
     public async Task Published_revisions_queue_one_whisper_pass_whose_immutable_transcript_links_the_animation()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         var profile = await service.CreateProfileAsync(script.ProjectId, new(script.Id, "kokoro", "am_michael", 1m), "profile", Ct);
@@ -309,8 +352,8 @@ public sealed class NarrationServiceTests
         Assert.Null((await animation.FindNarrationAsync(revision.Id, null, Ct))!.Revision.TranscriptRevisionId);
 
         await store.TranscribeAsync(queued.Id);
-        // English keeps the media pipeline's model and language.
-        Assert.Equal(new WhisperSelection("small.en", "en"), Assert.Single(store.Transcriber.Calls));
+        // English keeps the media pipeline's model and language, without looking for the model on the network.
+        Assert.Equal(new WhisperSelection("small.en", "en", LocalOnly: true), Assert.Single(store.Transcriber.Calls));
         var transcribed = await service.GetRevisionAsync(script.ProjectId, revision.Id, Ct);
         Assert.Equal("completed", transcribed.Transcript.Status);
         var transcriptId = Assert.IsType<Guid>(transcribed.Transcript.TranscriptRevisionId);
@@ -336,7 +379,7 @@ public sealed class NarrationServiceTests
     [Fact]
     public async Task Invalid_whisper_output_publishes_no_transcript_and_a_request_queues_a_new_pass()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var service = store.OpenNarration();
         var profile = await service.CreateProfileAsync(script.ProjectId, new(script.Id, "kokoro", "am_michael", 1m), "profile", Ct);
@@ -368,7 +411,7 @@ public sealed class NarrationServiceTests
     [Fact]
     public async Task Pt_br_productions_narrate_and_transcribe_with_the_multilingual_model()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true, language: ProductionLanguages.BrazilianPortuguese);
         var service = store.OpenNarration();
         // An English voice cannot narrate the pt-BR script; the pt-BR designed voice can (case-insensitive language).
@@ -382,7 +425,7 @@ public sealed class NarrationServiceTests
         await store.ProcessAsync(narration.Id);
         Assert.Contains("a bê cê", store.Worker.SpokenTexts[0]);
         await store.TranscribeAsync(Assert.Single(await store.TranscriptionJobsAsync()).Id);
-        Assert.Equal(new WhisperSelection("small", "pt"), Assert.Single(store.Transcriber.Calls));
+        Assert.Equal(new WhisperSelection("small", "pt", LocalOnly: true), Assert.Single(store.Transcriber.Calls));
         var revision = (await service.GetAsync(script.ProjectId, Ct)).CurrentRevision!;
         Assert.Equal(("completed", "pt", "small"), (revision.Transcript.Status, revision.Transcript.Language, revision.Transcript.Model));
     }
@@ -402,7 +445,7 @@ public sealed class NarrationServiceTests
             }).Build();
             var runner = new RecordingWhisper();
             var transcripts = new TranscriptService(runner, paths, settings);
-            var narration = new WhisperNarrationTranscriber(transcripts, settings);
+            var narration = new WhisperNarrationTranscriber(transcripts, settings, _ => false);
             var audio = Path.Combine(root.FullName, "narration.wav");
             File.WriteAllBytes(audio, [0]);
 
@@ -411,12 +454,14 @@ public sealed class NarrationServiceTests
             await narration.TranscribeAsync(audio, Path.Combine(root.FullName, "media"), narration.Select("en-gb"), null, Ct);
             await narration.TranscribeAsync(audio, Path.Combine(root.FullName, "media"), narration.Select("pt-br"), null, Ct);
             var (media, english, british, portuguese) = (runner.Calls[0], runner.Calls[1], runner.Calls[2], runner.Calls[3]);
-            Assert.Equal(media, english);
-            Assert.Equal(media, british);
+            // A narration never downloads a model; the media pipeline still may, on its first use.
+            Assert.DoesNotContain("--local-files-only", media);
+            Assert.Equal([.. media, "--local-files-only"], english);
+            Assert.Equal(english, british);
             Assert.Equal("small.en", media[media.IndexOf("--model") + 1]);
             Assert.Equal("en", media[media.IndexOf("--language") + 1]);
-            // pt-BR differs only in the model (multilingual, already in the local Hugging Face cache) and the language.
-            var expected = media.ToList();
+            // pt-BR differs only in the model (multilingual) and the language.
+            var expected = english.ToList();
             expected[media.IndexOf("--model") + 1] = "small";
             expected[media.IndexOf("--language") + 1] = "pt";
             Assert.Equal(expected, portuguese);
@@ -426,7 +471,7 @@ public sealed class NarrationServiceTests
                 ["Narration:Transcription:PortugueseModel"] = "base.en",
             }).Build();
             Assert.Throws<InvalidOperationException>(() => WhisperNarrationTranscriber.SelectFor(englishOnly, "pt-br"));
-            Assert.Equal(new WhisperSelection("medium", "pt"), WhisperNarrationTranscriber.SelectFor(new ConfigurationBuilder()
+            Assert.Equal(new WhisperSelection("medium", "pt", LocalOnly: true), WhisperNarrationTranscriber.SelectFor(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { ["Narration:Transcription:PortugueseModel"] = "medium" }).Build(), "pt-br"));
         }
         finally
@@ -458,8 +503,7 @@ public sealed class NarrationServiceTests
     [Fact]
     public async Task A_voice_test_needs_no_production_and_is_marked_apart_from_every_narration()
     {
-        using var store = new Sandbox();
-        await store.MigrateAsync();
+        using var store = new Sandbox(migrated);
         var service = store.OpenNarration();
         var input = new CreateNarrationTestRequest("voxcpm2-test", "voxcpm2:test", "en-US", [" This is ABC section number 1. ", "Second one."],
             Seed: 7, PauseAfterMilliseconds: 400, Transcribe: true, Actor: Agent);
@@ -534,7 +578,7 @@ public sealed class NarrationServiceTests
     [Fact]
     public async Task The_script_is_timed_by_the_chosen_voice_and_keeps_the_default_rhythm_without_a_measurement()
     {
-        using var store = new Sandbox();
+        using var store = new Sandbox(migrated);
         var script = await store.SeedAsync(approve: true);
         var before = await store.OpenScripts().GetAsync(script.ProjectId, Ct);
         Assert.Null(before.VoiceDuration);
@@ -556,8 +600,7 @@ public sealed class NarrationServiceTests
     [Fact]
     public async Task A_voice_test_always_names_its_voice_and_a_failed_one_leaves_no_file()
     {
-        using var store = new Sandbox();
-        await store.MigrateAsync();
+        using var store = new Sandbox(migrated);
         var service = store.OpenNarration();
         var valid = new CreateNarrationTestRequest("kokoro", "am_michael", "en-us", ["Hello."]);
         async Task<string> Refusal(CreateNarrationTestRequest input) =>
@@ -599,9 +642,10 @@ public sealed class NarrationServiceTests
         private readonly AppPaths paths;
         private readonly Factory factory;
 
-        public Sandbox()
+        public Sandbox(MigratedDatabase migrated)
         {
             paths = new AppPaths(Path.Combine(root.FullName, "data"));
+            migrated.CopyTo(Path.Combine(paths.Root, "database", "clipforge.db"));
             var connection = new SqliteConnectionStringBuilder
             {
                 DataSource = Path.Combine(paths.Root, "database", "clipforge.db"), Pooling = false, ForeignKeys = true,
@@ -630,12 +674,6 @@ public sealed class NarrationServiceTests
 
         public string[] TestDirectories() => ListUnder("tests", Directory.GetDirectories);
 
-        public async Task MigrateAsync()
-        {
-            await using var db = factory.CreateDbContext();
-            await db.Database.MigrateAsync(Ct);
-        }
-
         public async Task ExecuteAsync(string sql)
         {
             await using var db = factory.CreateDbContext();
@@ -653,7 +691,6 @@ public sealed class NarrationServiceTests
 
         public async Task<SeededScript> SeedAsync(bool approve, string language = "en")
         {
-            await MigrateAsync();
             var production = OpenProduction();
             var project = (await production.CreateAsync(new(new("Narration Test", language, "Curious viewers", "16:9", 30), null),
                 "project", Ct)).Detail;
@@ -825,20 +862,44 @@ public sealed class NarrationServiceTests
 
         public List<WhisperSelection> Calls { get; } = [];
         public bool WordsPastTheEnd { get; set; }
+        /// <summary>What it hears, in place of the two words: text, start and end in seconds.</summary>
+        public IReadOnlyList<(string Text, double Start, double End)>? Heard { get; set; }
+        /// <summary>The passes to offer in place of the only one, and the models whose words pass the end or that do not run.</summary>
+        public IReadOnlyList<WhisperSelection>? Passes { get; set; }
+        public HashSet<string> Broken { get; } = [];
+        public HashSet<string> Failing { get; } = [];
+        public HashSet<string> NotInstalled { get; } = [];
+        /// <summary>What the passes without a hint hear, when it is not what the others do; and whether they fail.</summary>
+        public IReadOnlyList<(string Text, double Start, double End)>? Spoken { get; set; }
+        public bool ChecksFail { get; set; }
 
-        public WhisperSelection Select(string profileLanguage) => WhisperNarrationTranscriber.SelectFor(Settings, profileLanguage);
+        public WhisperSelection Select(string profileLanguage) => WhisperNarrationTranscriber.SelectFor(Settings, profileLanguage, _ => false);
+
+        public IReadOnlyList<WhisperSelection> Attempts(string profileLanguage, IReadOnlyList<string> script) => Passes ?? [Select(profileLanguage)];
 
         public async Task<(string Json, string Srt)> TranscribeAsync(string audioPath, string outputDirectory, WhisperSelection whisper,
             Action<double>? onProgress, CancellationToken ct)
         {
             Calls.Add(whisper);
+            if (NotInstalled.Contains(whisper.Model)) throw new ProcessFailedException("python", new(WhisperSelection.ModelNotInstalled, "", "não está"));
+            if (Failing.Contains(whisper.Model) || whisper.Unprompted && ChecksFail) throw new ProcessFailedException("python", new(1, "", "sem memória"));
             Directory.CreateDirectory(outputDirectory);
             var bytes = await File.ReadAllBytesAsync(audioPath, ct);
             var duration = Math.Round((bytes.Length - 44) / 2 / 24000d, 3);
             onProgress?.Invoke(50);
-            var end = WordsPastTheEnd ? duration + 2 : duration - 0.05;
+            var end = WordsPastTheEnd || Broken.Contains(whisper.Model) ? duration + 2 : duration - 0.05;
             var json = Path.Combine(outputDirectory, "transcript.json");
-            await File.WriteAllTextAsync(json, $$"""
+            if ((whisper.Unprompted ? Spoken ?? Heard : Heard) is { } heard)
+            {
+                await File.WriteAllTextAsync(json, JsonSerializer.Serialize(new
+                {
+                    language = whisper.Language, duration, wordTimestamps = true,
+                    processing = new { model = whisper.Model, device = "cpu", computeType = "int8", cpuThreads = 2, batchSize = 1 },
+                    segments = new[] { new { start = heard[0].Start, end = heard[^1].End, text = string.Join(' ', heard.Select(word => word.Text)),
+                        words = heard.Select(word => new { start = word.Start, end = word.End, text = word.Text, probability = 0.9 }) } },
+                }), ct);
+            }
+            else await File.WriteAllTextAsync(json, $$"""
                 {"language":"{{whisper.Language}}","duration":{{duration.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"wordTimestamps":true,
                  "processing":{"model":"{{whisper.Model}}","device":"cpu","computeType":"int8","cpuThreads":2,"batchSize":8},
                  "segments":[{"start":0.0,"end":{{end.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"text":"Hello world",

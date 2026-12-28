@@ -70,6 +70,29 @@ export const DATA_SOUND_LAYOUTS: Record<DataSoundLayoutName, DataSoundLayout> = 
 };
 
 /**
+ * From v4 on: `safe` with every text inside the conservative margins (200 to 1380), so the lint has nothing to say about
+ * a metric that is right and its warnings are about the piece.
+ */
+export const DATA_SOUND_LAYOUTS_V4: Record<DataSoundLayoutName, DataSoundLayout> = {
+  ...DATA_SOUND_LAYOUTS,
+  safe: {
+    pillY: 236,
+    pillHeight: 84,
+    pillWidth: 702,
+    titleY: 340,
+    dotsY: 410,
+    chartTop: 456,
+    chartBottom: 1176,
+    scaleLabelY: 490,
+    plot: { ...PLOT_X, top: 528, bottom: 1140 },
+    axisLabelY: 1184,
+    yearY: 1256,
+    valueY: 1322,
+    sourceTop: 1400,
+  },
+};
+
+/**
  * The same frame on the horizontal, 1920 × 1080: what is being told on the left, the chart on the right. `safe` ends
  * above the caption area; `reference` is for a piece without captions and takes that room for the chart.
  */

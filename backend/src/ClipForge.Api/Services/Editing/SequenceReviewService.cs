@@ -160,7 +160,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         await using var graphicsInputs = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets, graphics, ct);
         await using var music = await OpenMusicAsync(db, projectId, document, spec, ct);
         var fonts = new SequenceFonts();
-        var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs, graphicsInputs) { Kept = kept?.Ranges, Music = music };
+        var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs, graphicsInputs) { Kept = kept?.Ranges, Music = music, Opened = (project.Width, project.Height, project.VideoCodec) };
         if (uses.Picture) plan = await renderer.ReadRangeAsync(plan, project.SourcePath, ct, reference?.Document) with
             {
                 GradeCache = paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "colors")),

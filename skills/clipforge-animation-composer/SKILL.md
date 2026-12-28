@@ -85,13 +85,15 @@ $c = "skills/clipforge-animation-composer/scripts/composer.py"   # uso: & $py $c
 
 Outros subcomandos (um por necessidade; `--help` descreve as opções):
 
-- `asset <arquivo> [--name N]`: importa o arquivo como asset do projeto e guarda
-  o `assetId` no estado com um nome, para o documento citar.
+- `asset <arquivo> [--name N]`: importa o arquivo como asset do projeto (imagem, vídeo
+  ou Lottie `.json`) e guarda o `assetId` no estado com um nome, para o documento citar.
 - `tracks`: lista as faixas usáveis do catálogo de trilhas (para `audio.music`).
 - `voices [--language en]`: lista as vozes de narração instaladas e por que uma
   delas não está disponível.
 - `narrate … --resume <produçãoId>`: retoma uma produção já criada em vez de
   gerar outra narração (útil quando o comando caiu no meio da cadeia).
+- `retake`: refaz só um trecho da narração, ou volta a uma tomada anterior, no mesmo projeto.
+- `voice-test "fala" --voice modelo/voz --seed 1 --seed 2`: compara vozes e sementes sem produção.
 
 Use o `guide` do kit que o usuário pediu (`/brands/{marca}/guide`): ele diz o
 que a marca faz e não faz, o ritmo, quando usar cada cor, fonte e template.
@@ -112,7 +114,8 @@ no lugar. O caminho:
 
 ## 1. Narrativa
 
-Escreva `narrative.json` (formato no
+Escreva `narrative.json` (só a peça **sem narração** pula o passo 3:
+[como se faz](references/narrative-method.md#peça-ou-cena-sem-fala); formato no
 [`narrative-method.md`](references/narrative-method.md#3-formato-do-narrativejson))
 e gere a tabela de aprovação:
 
@@ -163,10 +166,11 @@ Skills de produção e o `/production` (aprovações do usuário).
 & $py $c align narrative.json work/transcript.json   # wordStart/wordEnd propostos por cena
 ```
 
-Leia a transcrição contra a narrativa (a Whisper pode grafar "oito" como
-"8"): o que a legenda mostra é o que ela ouviu. Se uma palavra importante saiu
-errada, mude o texto da narração (e a narrativa aprovada, se o sentido mudar) e
-gere outra revisão; não corrija o tempo à mão.
+O `narrate` mostra o que o trabalho espera na fila e, no fim, lista os trechos que
+podem ter saído errados (`speech-check.json`). Leia a transcrição contra a narrativa (o Whisper pode grafar "oito" como
+"8"). Palavra só escrita errado: [`captionFixes`](references/narration.md#corrigir-o-que-a-legenda-escreve),
+que o `narrate` já preenche com a grafia do roteiro. Palavra **dita** errado: `retake` do
+trecho. Não corrija o tempo à mão.
 
 ## 4. Documento
 
@@ -242,7 +246,7 @@ Cada ajuste é uma revisão nova; a anterior continua disponível.
 `--profile draft` (dois terços do tamanho: 720 × 1280, ou 1280 × 720 na horizontal) serve para uma olhada rápida; a entrega é um
 render novo do mesmo documento. O comando espera o job, baixa o MP4 e confere
 o `probe` da API (tamanho do documento no perfil, H.264, 30 fps, número de quadros e, com
-narração, AAC 48 kHz); com `ffprobe`/`ffmpeg` no PATH também grava um quadro do
+narração, AAC 48 kHz), diz por que o trabalho espera e o que foi feito no áudio (fontes e volume); com `ffprobe`/`ffmpeg` no PATH também grava um quadro do
 MP4 por cena em `--check-dir`: **olhe alguns**. Informe os caminhos (MP4,
 documento, narração, transcrição, lint, PNGs) e os identificadores (projeto,
 revisão, job). O render ocupa a GPU: se outro trabalho pesado estiver em curso,

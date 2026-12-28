@@ -31,7 +31,9 @@ import {
   SONIFY_HZ_RANGE,
   SONIFY_MODES,
   SONIFY_SCALES,
+  SONIFY_SCENES_MAX,
   SONIFY_WAVEFORMS,
+  SOURCE_ORIGINS,
   TRANSITION_CURVES,
   TRANSITION_DEFAULTS,
   TRANSITION_DIRECTIONS,
@@ -49,6 +51,7 @@ import {
   type ResolvedComposition,
   type ResolvedMusic,
   type ResolvedSonify,
+  type SonifySound,
   type ResolvedDataSeries,
   type ResolvedLayer,
   type ResolvedScene,
@@ -75,9 +78,11 @@ import { wrongLinks } from './links.ts';
 import { hostedGrounds, hostingCycles, wrongMembers, wrongPatterns, wrongSquashes, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
+import { checkCaptionFixRange, readCaptionFixes } from './caption-fixes.ts';
 import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
 import { invalidTex, TEX_INVALID } from './tex.ts';
 import { checkRoute } from './route.ts';
+import { checkShots } from './shots.ts';
 import { isSonifiedTemplate, SONIFIED_TEMPLATES } from '../audio/sonify-templates.ts';
 
 /** Maximum document size in UTF-8 bytes. */
@@ -86,6 +91,9 @@ export const REELS_WARNING_FRAMES = 2700; // 90 s, Facebook Reels limit; Reels i
 export const MAX_LAYERS = 32;
 export const MAX_SERIES = 32;
 export const MIN_POINTS = 2;
+/** Of a source with `origin`: the result of a calculation, or a fact of a document, is one number. */
+export const MIN_POINTS_WITH_ORIGIN = 1;
+const MAX_SOURCE_NOTE = 500;
 export const MAX_POINTS = 2000;
 export const MAX_WORDS_PER_SECOND = 10;
 /**
@@ -171,13 +179,15 @@ type NarrationState =
     };
 
 type SceneBody =
-  | { kind: 'template'; template: EntryRef; props: Record<string, unknown> }
+  | { kind: 'template'; template: EntryRef; props: Record<string, unknown>; layers?: ResolvedLayer[] }
   | { kind: 'layers'; layers: ResolvedLayer[] };
 
 /** Per-scene result; body/id/name/timing are only complete when the scene is valid. */
 interface SceneOutcome {
   duration: number | null;
   body?: SceneBody;
+  /** The template named, also when its props have an error and there is no body. */
+  template?: EntryRef;
   id?: string;
   name?: string;
   timing?: SceneTiming;
@@ -189,11 +199,14 @@ const CUT: Transition = { kind: 'cut' };
 const ROOT_KEYS = ['contract', 'version', 'width', 'height', 'fps', 'brand', 'destination', 'audio', 'data', 'scenes'] as const;
 const SCENE_KEYS = ['id', 'name', 'kind', 'template', 'timing', 'props', 'layers', 'transition'] as const;
 const LAYER_KEYS = ['id', 'element', 'startFrame', 'endFrame', 'z', 'props'] as const;
-const TIMING_KEYS = ['durationFrames', 'wordStart', 'wordEnd'] as const;
-const NARRATION_KEYS = ['narrationRevisionId', 'transcriptRevisionId', 'transcriptContentHash'] as const;
+const TIMING_KEYS = ['durationFrames', 'wordStart', 'wordEnd', 'tailFrames'] as const;
+const NARRATION_KEYS_V1 = ['narrationRevisionId', 'transcriptRevisionId', 'transcriptContentHash'] as const;
+const NARRATION_KEYS = [...NARRATION_KEYS_V1, 'captionFixes'] as const;
 const AUDIO_KEYS = ['narration', 'music', 'sonify'] as const;
 const MUSIC_KEYS = ['trackId', 'volume', 'duckUnderSpeech', 'startSeconds'] as const;
-const SONIFY_KEYS = ['enabled', 'mode', 'scale', 'waveform', 'minHz', 'maxHz', 'volume'] as const;
+const SONIFY_SOUND_KEYS = ['mode', 'scale', 'waveform', 'minHz', 'maxHz', 'volume'] as const;
+const SONIFY_KEYS = ['enabled', ...SONIFY_SOUND_KEYS, 'scenes'] as const;
+const SONIFY_SCENE_KEYS = ['scene', ...SONIFY_SOUND_KEYS] as const;
 
 function single(code: string, path: string, message: string, extra: Partial<ValidationIssue> = {}): ValidationResult {
   return { valid: false, issues: [{ severity: 'error', code, path, message, ...extra }] };
@@ -250,6 +263,10 @@ class DocumentValidator {
   private music: ResolvedMusic | null = null;
   private musicTrack: MusicTrackSnapshot | null = null;
   private sonify: ResolvedSonify | null = null;
+  /** What audio.sonify.scenes names, checked when the scenes are known. */
+  private readonly sonifyScenes: { path: string; id: string }[] = [];
+  /** Of the scene being read, for the messages about its props. */
+  private sceneName: string | undefined;
   /**
    * First occurrence wins for dataRef when an id repeats (the repeat is an
    * error). null when data is present but not an array: the dataRef lookups
@@ -300,6 +317,7 @@ class DocumentValidator {
     this.checkAudio(root);
     const data = this.checkData(root);
     const scenes = this.checkScenes(root);
+    this.checkSonifyScenes(scenes ?? []);
 
     const total = scenes?.every((s) => s.duration !== null)
       ? scenes.reduce((sum, s) => sum + (s.duration ?? 0), 0)
@@ -431,7 +449,8 @@ class DocumentValidator {
     const path = '/audio/narration';
     // Any error inside narration itself (unknown property included) stops here.
     const errors = this.issues.errorCount;
-    this.read.closed(narration, path, NARRATION_KEYS);
+    this.read.closed(narration, path, this.version === 1 ? NARRATION_KEYS_V1 : NARRATION_KEYS);
+    const fixes = this.version === 1 ? [] : readCaptionFixes(this.read, narration, path);
     const uuid = { required: true, format: isUuid, formatName: 'UUID' };
     const narrationId = this.read.string(narration, 'narrationRevisionId', path, uuid);
     const transcriptId = this.read.string(narration, 'transcriptRevisionId', path, uuid);
@@ -488,11 +507,13 @@ class DocumentValidator {
       this.issues.error('audio.narration.transcript_incompatible', `${path}/transcriptRevisionId`, 'A transcrição não tem palavras com tempo.');
       return;
     }
+    checkCaptionFixRange(this.issues, fixes, transcript.words.length);
+    const written = new Map(fixes.map(({ word, text }) => [word, text]));
     const words: ResolvedWord[] = [];
     const wordMicros: { start: number; end: number }[] = [];
     for (const word of transcript.words) {
       const frames = wordFrames(word.startSeconds, word.endSeconds);
-      words.push({ index: word.index, text: word.text, ...frames });
+      words.push({ index: word.index, text: written.has(word.index) ? (written.get(word.index) ?? '') : word.text, ...frames });
       wordMicros.push({ start: secondsToMicroseconds(word.startSeconds), end: secondsToMicroseconds(word.endSeconds) });
     }
     this.narration = {
@@ -550,22 +571,63 @@ class DocumentValidator {
     const errors = this.issues.errorCount;
     this.read.closed(sonify, path, SONIFY_KEYS);
     const enabled = this.read.boolean(sonify, 'enabled', path, true) ?? false;
-    const mode = this.read.enumeration(sonify, 'mode', path, SONIFY_MODES) ?? SONIFY_DEFAULTS.mode;
-    const scale = this.read.enumeration(sonify, 'scale', path, SONIFY_SCALES) ?? SONIFY_DEFAULTS.scale;
-    const waveform = this.read.enumeration(sonify, 'waveform', path, SONIFY_WAVEFORMS) ?? SONIFY_DEFAULTS.waveform;
-    const minHz = this.read.number(sonify, 'minHz', path, SONIFY_HZ_RANGE) ?? SONIFY_DEFAULTS.minHz;
-    const maxHz = this.read.number(sonify, 'maxHz', path, SONIFY_HZ_RANGE) ?? SONIFY_DEFAULTS.maxHz;
-    const volume = this.read.number(sonify, 'volume', path, { min: 0, max: 1 }) ?? SONIFY_DEFAULTS.volume;
-    if (this.issues.errorCount !== errors) return;
+    const sound = this.sonifySound(sonify, path, SONIFY_DEFAULTS);
+    if (this.issues.errorCount !== errors || !sound) return;
+    const list = sonify.map.get('scenes');
+    const scenes = list === undefined ? undefined : this.sonifyOwnSounds(list, `${path}/scenes`, sound);
+    if (enabled && this.issues.errorCount === errors) this.sonify = { ...sound, ...(scenes && { scenes }) };
+  }
+
+  /** A scene with its own sound says only what changes; the rest is the document's. */
+  private sonifyOwnSounds(node: JsonNode, path: string, inherited: SonifySound): ResolvedSonify['scenes'] {
+    const list = this.read.array(node, path);
+    if (!list) return undefined;
+    if (list.items.length < 1 || list.items.length > SONIFY_SCENES_MAX) {
+      this.issues.error('schema.range', path, `audio.sonify.scenes aceita de 1 a ${SONIFY_SCENES_MAX} cenas; veio ${list.items.length}.`, { expected: { min: 1, max: SONIFY_SCENES_MAX }, actual: list.items.length });
+      return undefined;
+    }
+    return list.items.flatMap((entry, i) => {
+      const itemPath = `${path}/${i}`;
+      const item = this.read.object(entry, itemPath);
+      if (!item) return [];
+      this.read.closed(item, itemPath, SONIFY_SCENE_KEYS);
+      const scene = this.read.string(item, 'scene', itemPath, { required: true });
+      const sound = this.sonifySound(item, itemPath, inherited);
+      if (scene !== undefined) this.sonifyScenes.push({ path: `${itemPath}/scene`, id: scene });
+      return scene === undefined || !sound ? [] : [{ scene, ...sound }];
+    });
+  }
+
+  /** Also when the Sonify is off: the reference is wrong either way. */
+  private checkSonifyScenes(scenes: SceneOutcome[]): void {
+    const named = new Set<string>();
+    for (const { path, id } of this.sonifyScenes) {
+      const known = scenes.some((scene) => scene.id?.toLowerCase() === id.toLowerCase() && scene.template && isSonifiedTemplate(scene.template));
+      if (!known || named.has(id.toLowerCase())) {
+        this.issues.error('audio.sonify.scene_invalid', path, known ? `A cena ${id} já tem um som em audio.sonify.scenes.` : `"${id}" não é o id de uma cena data-sound.* deste documento.`, { actual: id });
+      }
+      named.add(id.toLowerCase());
+    }
+  }
+
+  private sonifySound(node: JsonObjectNode, path: string, inherited: SonifySound): SonifySound | undefined {
+    const errors = this.issues.errorCount;
+    const mode = this.read.enumeration(node, 'mode', path, SONIFY_MODES) ?? inherited.mode;
+    const scale = this.read.enumeration(node, 'scale', path, SONIFY_SCALES) ?? inherited.scale;
+    const waveform = this.read.enumeration(node, 'waveform', path, SONIFY_WAVEFORMS) ?? inherited.waveform;
+    const minHz = this.read.number(node, 'minHz', path, SONIFY_HZ_RANGE) ?? inherited.minHz;
+    const maxHz = this.read.number(node, 'maxHz', path, SONIFY_HZ_RANGE) ?? inherited.maxHz;
+    const volume = this.read.number(node, 'volume', path, { min: 0, max: 1 }) ?? inherited.volume;
+    if (this.issues.errorCount !== errors) return undefined;
     // With the defaults applied, also when enabled is false (the range is invalid either way).
     if (maxHz <= minHz) {
       this.issues.error('audio.sonify.frequency_range_inverted', path, `maxHz (${maxHz}) precisa ser maior que minHz (${minHz}), com os padrões aplicados.`, {
         expected: { minHz, maxHzGreaterThan: minHz },
         actual: maxHz,
       });
-      return;
+      return undefined;
     }
-    if (enabled) this.sonify = { mode, scale, waveform, minHz, maxHz, volume };
+    return { mode, scale, waveform, minHz, maxHz, volume };
   }
 
   private checkData(root: JsonObjectNode): { nodes: (JsonObjectNode | undefined)[]; series: ResolvedDataSeries[] } {
@@ -600,16 +662,26 @@ class DocumentValidator {
       const source = this.read.object(this.read.required(node, 'source', path), `${path}/source`);
       if (source) {
         const sourcePath = `${path}/source`;
-        this.read.closed(source, sourcePath, ['publisher', 'title', 'url', 'accessedAt']);
+        const hasOrigin = this.hasOrigin(node);
+        // An unreadable origin leaves nobody knowing which fields it wants: only the origin is an error then.
+        const wrongOrigin = !hasOrigin && this.version >= 2 && source.map.has('origin');
+        const fields = hasOrigin ? ['origin', 'note'] : wrongOrigin ? ['url', 'origin', 'note'] : ['url'];
+        this.read.closed(source, sourcePath, ['publisher', 'title', ...fields, 'accessedAt']);
         this.read.string(source, 'publisher', sourcePath, { required: true, minLength: 1, maxLength: 120 });
         this.read.string(source, 'title', sourcePath, { maxLength: 200 });
-        this.read.string(source, 'url', sourcePath, {
-          required: true,
-          minLength: 1,
-          maxLength: 2048,
-          format: (v) => HTTP_URL_PATTERN.test(v),
-          formatName: 'URL http ou https absoluta',
-        });
+        if (hasOrigin) {
+          this.read.string(source, 'note', sourcePath, { required: true, minLength: 1, maxLength: MAX_SOURCE_NOTE });
+        } else if (wrongOrigin) {
+          this.read.enumeration(source, 'origin', sourcePath, SOURCE_ORIGINS);
+        } else {
+          this.read.string(source, 'url', sourcePath, {
+            required: true,
+            minLength: 1,
+            maxLength: 2048,
+            format: (v) => HTTP_URL_PATTERN.test(v),
+            formatName: 'URL http ou https absoluta',
+          });
+        }
         this.read.string(source, 'accessedAt', sourcePath, { required: true, format: isCalendarDate, formatName: 'AAAA-MM-DD' });
       }
       // Only used when the whole document is valid.
@@ -626,11 +698,18 @@ class DocumentValidator {
     return { nodes, series };
   }
 
+  /** Whether the series says, with a word this version knows, that its source is not a web page. */
+  private hasOrigin(series: JsonObjectNode): boolean {
+    const source = series.map.get('source');
+    const origin = this.version >= 2 && source?.kind === 'object' ? source.map.get('origin') : undefined;
+    return origin?.kind === 'string' && (SOURCE_ORIGINS as readonly string[]).includes(origin.value);
+  }
+
   private checkPoints(series: JsonObjectNode, path: string): void {
     const pointsPath = `${path}/points`;
     const points = this.read.array(this.read.required(series, 'points', path), pointsPath);
     if (!points) return;
-    this.read.arrayLength(points, pointsPath, MIN_POINTS, MAX_POINTS);
+    this.read.arrayLength(points, pointsPath, this.hasOrigin(series) ? MIN_POINTS_WITH_ORIGIN : MIN_POINTS, MAX_POINTS);
     // A malformed point stays out of the x comparison, which uses the previous
     // well-formed point. One issue per violation.
     let previousX: number | null = null;
@@ -703,7 +782,8 @@ class DocumentValidator {
       }
       const kind = this.read.enumeration(scene, 'kind', path, ['template', 'layers'] as const, true);
       if (kind === 'template') {
-        if (scene.map.has('layers')) this.kindMismatch(`${path}/layers`, 'layers', kind);
+        // v2 takes layers over a template (docs/index.html#animacao-documento).
+        if (this.version < 2 && scene.map.has('layers')) this.kindMismatch(`${path}/layers`, 'layers', kind);
         this.read.required(scene, 'template', path);
         this.read.required(scene, 'props', path);
       } else if (kind === 'layers') {
@@ -726,12 +806,22 @@ class DocumentValidator {
       }
 
       let body: SceneBody | undefined;
+      let template: EntryRef | undefined;
+      this.sceneName = name;
+      const layers = scene.map.has('layers') && (kind === 'layers' || (kind === 'template' && this.version >= 2))
+        ? this.checkLayers(scene, path, duration, layerIds, cursor) : undefined;
       if (kind === 'template' && scene.map.has('template')) {
-        body = this.checkTemplateScene(scene, path, duration, timing.written, cursor);
-      } else if (kind === 'layers' && scene.map.has('layers')) {
-        body = this.checkLayersScene(scene, path, duration, layerIds, cursor);
+        // An unknown template suppresses the props and duration-rule checks.
+        const entry = this.lookupEntry(scene, 'template', path, this.templates);
+        if (entry) {
+          template = { id: entry.id, version: entry.version };
+          body = this.checkTemplateScene(entry, scene, path, duration, timing.written, cursor);
+        }
+        if (body?.kind === 'template' && layers) body.layers = layers;
+      } else if (layers && kind === 'layers') {
+        body = { kind, layers };
       }
-      outcomes.push({ duration, body, id, name, timing: timing.written, transition });
+      outcomes.push({ duration, body, template, id, name, timing: timing.written, transition });
       cursor = cursor !== null && duration !== null ? cursor + duration : null;
     });
     return outcomes;
@@ -796,7 +886,7 @@ class DocumentValidator {
     // Any error inside timing (an unknown property included) leaves the scene
     // without a duration and out of the word-order comparison.
     const errors = this.issues.errorCount;
-    this.read.closed(timing, timingPath, TIMING_KEYS);
+    this.read.closed(timing, timingPath, this.version === 1 ? TIMING_KEYS.filter((key) => key !== 'tailFrames') : TIMING_KEYS);
     const hasDuration = timing.map.has('durationFrames');
     const hasStart = timing.map.has('wordStart');
     const hasEnd = timing.map.has('wordEnd');
@@ -807,6 +897,11 @@ class DocumentValidator {
     }
     if (!hasDuration && !hasStart && !hasEnd) {
       this.issues.error('scene.timing.missing', timingPath, 'timing não tem durationFrames nem wordStart/wordEnd.');
+      return { duration: null };
+    }
+    const hasTail = this.version >= 2 && timing.map.has('tailFrames');
+    if (hasDuration && hasTail) {
+      this.issues.error('scene.timing.ambiguous', timingPath, 'tailFrames só acompanha wordStart e wordEnd.');
       return { duration: null };
     }
     if (hasDuration) {
@@ -821,6 +916,7 @@ class DocumentValidator {
     }
     const wordStart = hasStart ? this.read.integer(timing, 'wordStart', timingPath, { min: 0, max: INT32_MAX }) : undefined;
     const wordEnd = hasEnd ? this.read.integer(timing, 'wordEnd', timingPath, { min: 0, max: INT32_MAX }) : undefined;
+    const tailFrames = hasTail ? this.read.integer(timing, 'tailFrames', timingPath, { min: 0, max: this.format.maxFrames }) : undefined;
     // requires_narration does not depend on the indexes: it is reported next to
     // an incomplete or malformed pair.
     if (this.narration.status === 'absent') {
@@ -858,10 +954,10 @@ class DocumentValidator {
       });
       return { duration: null, wordEnd };
     }
-    const written: SceneTiming = { wordStart, wordEnd };
-    // Scene end = max(ceil(end of wordEnd), floor(start of wordStart) + 1).
+    const written: SceneTiming = { wordStart, wordEnd, ...(tailFrames === undefined ? {} : { tailFrames }) };
+    // Scene end = max(ceil(end of wordEnd), floor(start of wordStart) + 1) + tailFrames.
     const firstWordFrame = microsecondsToFrameFloor(this.narration.wordMicros[wordStart].start);
-    const end = Math.max(microsecondsToFrameCeil(this.narration.wordMicros[wordEnd].end), firstWordFrame + 1);
+    const end = Math.max(microsecondsToFrameCeil(this.narration.wordMicros[wordEnd].end), firstWordFrame + 1) + (tailFrames ?? 0);
     if (start === null) return { duration: null, wordEnd };
     if (start > firstWordFrame) {
       this.issues.error(
@@ -957,6 +1053,7 @@ class DocumentValidator {
     }
     if (propsNode.kind !== 'object') return;
     checkRoute(entry.id, toPlain(propsNode) as Record<string, unknown>, `${path}/props`, this.issues);
+    checkShots(entry, toPlain(propsNode) as Record<string, unknown>, `${path}/props`, this.sceneName, this.issues);
     for (const hit of invalidTex(entry, toPlain(propsNode) as Record<string, unknown>)) {
       this.issues.error(TEX_INVALID, `${path}/props${hit.pointer}`, `TeX recusado na posição ${hit.error.at + 1}: ${hit.error.message}.`, {
         actual: hit.tex,
@@ -975,15 +1072,13 @@ class DocumentValidator {
   }
 
   private checkTemplateScene(
+    entry: CatalogEntry,
     scene: JsonObjectNode,
     path: string,
     duration: number | null,
     written: SceneTiming | undefined,
     sceneStart: number | null,
   ): SceneBody | undefined {
-    // An unknown template suppresses the props and duration-rule checks.
-    const entry = this.lookupEntry(scene, 'template', path, this.templates);
-    if (!entry) return undefined;
     const propsNode = scene.map.get('props');
     const first = this.tracks.length;
     this.checkEntryProps(entry, propsNode, path, duration, sceneStart);
@@ -1016,13 +1111,14 @@ class DocumentValidator {
     };
   }
 
-  private checkLayersScene(
+  /** The layers of a scene, alone or over its template. */
+  private checkLayers(
     scene: JsonObjectNode,
     path: string,
     sceneDuration: number | null,
     layerIds: Set<string>,
     sceneStart: number | null,
-  ): SceneBody | undefined {
+  ): ResolvedLayer[] | undefined {
     const layersPath = `${path}/layers`;
     const list = this.read.array(scene.map.get('layers'), layersPath);
     if (!list) return undefined;
@@ -1126,7 +1222,7 @@ class DocumentValidator {
       });
     }
     this.checkLinks(firstTrack, hosting, sceneIds);
-    return { kind: 'layers', layers };
+    return layers;
   }
 
   private checkDurationRule(
@@ -1273,7 +1369,7 @@ class DocumentValidator {
         });
       }
     }
-    if (this.sonify && !scenes.some((outcome) => outcome.body?.kind === 'template' && isSonifiedTemplate(outcome.body.template))) {
+    if (this.sonify && !scenes.some((outcome) => outcome.template && isSonifiedTemplate(outcome.template))) {
       this.issues.warning('audio.sonify.no_data_scenes', '/audio/sonify', 'O Sonify está ligado, mas nenhuma cena usa um template DataSound; a trilha sairá em silêncio.', {
         expected: SONIFIED_TEMPLATES.map((t) => `${t.id}@${t.version}`),
       });
@@ -1292,15 +1388,14 @@ class DocumentValidator {
             texts.forEach((text) => sceneTexts.add(text));
             this.readingSpeed(countNewWords(texts, previousTexts), outcome.duration, `/scenes/${i}/props`);
           }
-        } else {
-          scene.layers.forEach((layer, j) => {
-            const entry = this.findEntry(this.elements, layer.element);
-            if (!entry) return;
-            const texts = visibleTexts(layer.props, entry.props);
-            texts.forEach((text) => sceneTexts.add(text));
-            this.readingSpeed(countNewWords(texts, previousTexts), layer.endFrame - layer.startFrame, `/scenes/${i}/layers/${j}/props`);
-          });
         }
+        scene.layers?.forEach((layer, j) => {
+          const entry = this.findEntry(this.elements, layer.element);
+          if (!entry) return;
+          const texts = visibleTexts(layer.props, entry.props);
+          texts.forEach((text) => sceneTexts.add(text));
+          this.readingSpeed(countNewWords(texts, previousTexts), layer.endFrame - layer.startFrame, `/scenes/${i}/layers/${j}/props`);
+        });
       }
       previousTexts = sceneTexts;
     });
@@ -1338,7 +1433,7 @@ class DocumentValidator {
         transition: outcome.transition,
       };
       return base.kind === 'template'
-        ? { ...head, kind: 'template' as const, template: base.template, props: base.props }
+        ? { ...head, kind: 'template' as const, template: base.template, props: base.props, ...(base.layers ? { layers: base.layers } : {}) }
         : { ...head, kind: 'layers' as const, layers: base.layers };
     });
     const narration = this.narration.status === 'ok' ? this.narration : null;

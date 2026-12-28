@@ -335,7 +335,7 @@ def match_text(found: dict) -> str:
         return f"comparado com {found['reference']}: " + (" ".join(found["notes"][-1:]) or "nada a propor")
     numbers = ", ".join(f"{name} {value:g}" for name, value in found["controls"].items())
     return (f"para aproximar de {found['reference']}, uma camada adjust com {numbers} (diferença de {found['before']:g} para {found['after']:g}); "
-            "é só sugestão, nada foi mudado")
+            "é só sugestão, nada foi mudado. Para usar, ponha a camada no grade deste trecho (takes[].grade) e confira de novo")
 
 
 def color_report(video: Path, takes: list[dict], fps: int, source: str, kinds: dict[str, str] | None = None) -> dict:

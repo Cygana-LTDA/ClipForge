@@ -362,6 +362,19 @@ test('the marks of a match are made with the keyboard, on the two segments, and 
   assert.deepEqual(body.segments[0].regions, [{ subject: 'same-person', name: 'Pele 1', reference: { ...box, frame: 120 }, shot: { ...box, frame: 0 } }])
 })
 
+test('the picture of the reference has its place before it arrives, so that no button runs from under a click', { skip }, async () => {
+  await openPanel(adjust, '&still=120')
+  await page.click(button('Igualar (Color Match)'))
+  await page.evaluate(`(() => { const list = document.querySelector('.color-auto select'); list.value = 'b'; list.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  await page.until('window.endStill && document.querySelector(".color-still")')
+  const top = () => page.evaluate<number>(`${named('Marcar a pele, 1')}.getBoundingClientRect().top`)
+  const waiting = await top()
+  assert.equal(await page.evaluate('document.querySelector(".color-still").textContent.includes("Carregando a imagem")'), true)
+  await page.evaluate('window.endStill()')
+  await page.until('document.querySelector(".color-still img")?.naturalHeight')
+  assert.equal(await top(), waiting)
+})
+
 const pick = (label: string, option: string) => page.until(`(() => {
   const list = [...document.querySelectorAll('.color-auto label')].find(item => item.firstChild.textContent === ${JSON.stringify(label)})?.querySelector('select')
   if (![...list?.options ?? []].some(item => item.value === ${JSON.stringify(option)})) return false

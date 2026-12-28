@@ -37,7 +37,23 @@ export const textEntryV2 = defineEntry({
   },
 });
 
+/** `basic.text` v3: v2 with the width of the block (`width`), and a centered block that never wraps past the margins. */
+export const textEntryV3 = defineEntry({
+  ...textEntryV2,
+  version: 3,
+  description: 'Bloco de texto posicionado pelo centro ou por uma borda, com largura própria.',
+  props: {
+    ...textEntryV2.props,
+    width: { type: 'integer', required: false, min: 80, max: 1080, label: 'Largura (px)', description: 'O texto quebra nesta largura. Sem valor, na maior que cabe entre as margens a partir do x.' },
+  },
+  formats: {
+    horizontal: { ...textEntry.formats!.horizontal, props: { ...textEntry.formats!.horizontal!.props, width: { max: 1920 } } },
+  },
+});
+
 export interface TextProps {
+  /** From v3 on. */
+  width?: number;
   /** From v2 on. */
   anchor?: 'center' | 'left' | 'right';
   text: string;

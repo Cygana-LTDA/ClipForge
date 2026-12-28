@@ -169,12 +169,38 @@ def _positioned(room: dict, library=None) -> dict:
     """The room with every `position` turned into numbers; a room without rules is not touched."""
     if not positions.has_rules(room):
         return room
+    return positions.resolve(room, library or _library())
+
+
+def _library():
     from scene3d.library.catalog import load_library
-    return positions.resolve(room, library or load_library())
+    return load_library()
 
 
 def _bare(data: dict) -> dict:
     return copy.deepcopy({k: data[k] for k in _ROOM_KEYS if k in data})
+
+
+def _objects(library) -> list[str]:
+    """What a place takes: the props drawn by code and the models of the catalog, not its materials and skies."""
+    return [*sorted(R.PROCEDURAL_PROPS), *sorted(a.id for a in library.assets.values() if a.kind == "model" and a.license_accepted)]
+
+
+def _with_object(room: dict, spot: dict, place: str, what: str) -> dict:
+    kind = "procedural" if what in R.PROCEDURAL_PROPS else "asset"
+    return _apply(room, [{"op": "add", "prop": {"id": place, kind: what, **copy.deepcopy(spot)}}])
+
+
+def _fitting(room: dict, spot: dict, place: str, library) -> list[str]:
+    """The objects the place takes, tried one by one: with a position rule, one that passes the edge or enters another is out."""
+    out = []
+    for what in _objects(library):
+        try:
+            _positioned(_with_object(room, spot, place, what), library)
+        except positions.PositionError:
+            continue
+        out.append(what)
+    return out
 
 
 def resolve(base: RoomBase, chosen: dict[str, str] | None = None, heroes: dict[str, str] | None = None) -> tuple[dict, list]:
@@ -195,13 +221,16 @@ def resolve(base: RoomBase, chosen: dict[str, str] | None = None, heroes: dict[s
             room = _apply(room, base.variants[s][chosen[s]])
         except AuthorError as e:
             raise AuthorError(f"{base.id}, {s}={chosen[s]}: {e}") from None
+    library = _library() if heroes else None
     for place, what in heroes.items():
         if place not in base.places:
             raise AuthorError(f"a sala-base {base.id} não tem o lugar {place!r} (tem: {', '.join(base.places) or 'nenhum'})")
-        kind = "procedural" if what in R.PROCEDURAL_PROPS else "asset"
-        room = _apply(room, [{"op": "add", "prop": {"id": place, kind: what, **copy.deepcopy(base.places[place])}}])
+        if what not in _objects(library):
+            fits = _fitting(room, base.places[place], place, library)
+            raise AuthorError(f"{place}={what}: o objeto não existe; em {place!r} de {base.id} cabem: {', '.join(fits) or 'nenhum'}")
+        room = _with_object(room, base.places[place], place, what)
     try:
-        room = _positioned(room)
+        room = _positioned(room, library)
     except positions.PositionError as e:
         raise AuthorError(f"{base.id}: {e}") from None
     mark = room.pop("mark")

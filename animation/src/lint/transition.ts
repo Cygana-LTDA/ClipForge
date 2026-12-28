@@ -27,14 +27,14 @@ interface Part {
 
 function partsOf(scene: ResolvedScene, path: string): Part[] {
   const find = (entries: readonly CatalogEntry[], ref: { id: string; version: number }) => entries.find((entry) => entry.id === ref.id && entry.version === ref.version);
-  if (scene.kind === 'template') return [{ path: `${path}/props`, props: scene.props, entry: find(templateEntries, scene.template), from: 0, to: scene.durationFrames }];
-  return scene.layers.map((layer, j) => ({
+  const template = scene.kind === 'template' ? [{ path: `${path}/props`, props: scene.props, entry: find(templateEntries, scene.template), from: 0, to: scene.durationFrames }] : [];
+  return [...template, ...(scene.layers ?? []).map((layer, j) => ({
     path: `${path}/layers/${j}/props`,
     props: layer.props,
     entry: find(elementEntries, layer.element),
     from: layer.startFrame,
     to: Math.min(layer.endFrame, scene.durationFrames),
-  }));
+  }))];
 }
 
 function wordCues(value: unknown, pointer: string, isCue = false): { pointer: string; index: number }[] {
@@ -44,10 +44,10 @@ function wordCues(value: unknown, pointer: string, isCue = false): { pointer: st
   return Object.entries(value).flatMap(([name, item]) => wordCues(item, `${pointer}/${name}`, WORD_CUE.test(name)));
 }
 
-/** The version of `text.caption` a template follows: `blocks` came with v5, and before it the templates kept the cut of v1. */
+/** The version of `text.caption` a template follows: `over` came with v7 and `blocks` with v5, and before it the templates kept the cut of v1. */
 function embeddedVersion(entry: CatalogEntry | undefined): number {
   const caption = entry?.props.caption;
-  return caption?.type === 'object' && 'blocks' in caption.fields ? 5 : 1;
+  return caption?.type !== 'object' ? 1 : 'over' in caption.fields ? 7 : 'blocks' in caption.fields ? 5 : 1;
 }
 
 /** The caption this part draws, with the props that decide its chunks. */
@@ -108,7 +108,7 @@ export function transitionIssues(composition: ResolvedComposition): LintIssue[] 
           'Encurte a transição, comece a cena antes ou marque o evento numa palavra depois dela.');
       }
 
-      if (scene.kind !== 'template' || !part.entry) return;
+      if (scene.kind !== 'template' || j > 0 || !part.entry) return;
       for (const event of sceneFrameValues(part.entry, part.props)) {
         // 0 is "there since the start", not an event.
         if (event.value === 0 || event.value >= covered) continue;

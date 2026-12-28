@@ -180,7 +180,7 @@ def test_a_run_says_when_it_took_more_than_it_declared_and_an_interrupted_one_st
     monkeypatch.setattr(kept_results, "tree_state", lambda: kept_results.TreeState("a", "d", "s"))     # reading the whole repository takes most of the test
 
     def takes(mib, code):
-        def run_process(cmd, cwd, env, ram_mib, peaks):
+        def run_process(cmd, cwd, env, ram_mib, peaks, *_):
             peaks.private_mib = mib
             if code is None:
                 raise KeyboardInterrupt

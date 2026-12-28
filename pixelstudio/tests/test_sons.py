@@ -159,7 +159,7 @@ def test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada(tmp_path,monkeypatch
         yield le,B.SR,{'baixo':le},dict(trechos=[],avisos=[])
     monkeypatch.setattr(S,'machine_turn',vez); monkeypatch.setattr(S,'load_profile',lambda:S.MachineProfile()); monkeypatch.setattr(C,'composta',composta); monkeypatch.setattr(C,'plano_da_musica',lambda *a:{}); T=lambda d:types.SimpleNamespace(dur=d); part=dict(mesa=dict.fromkeys(range(12)))
     sons.compor(part,T(voz.CURTO/B.SR),str(tmp_path/'curta.wav')); assert not vezes
-    sons.compor(part,T(600.),str(tmp_path/'longa.wav')); (k,d),=vezes; assert k=='pixelstudio-final' and 445<=d['estimate_s']<=2*587 and 762<=d['need'].ram_mib<1000 and d['need'].cpu_slots==1 and not d['need'].gpu and not dentro
+    sons.compor(part,T(600.),str(tmp_path/'longa.wav')); (k,d),=vezes; assert k=='pixelstudio-final' and 292<=d['estimate_s']<=2*433 and 383<=d['need'].ram_mib<500 and d['need'].cpu_slots==1 and not d['need'].gpu and not dentro
     ha=sorted(os.listdir(tmp_path)); para=True
     with pytest.raises(KeyboardInterrupt): sons.compor(part,T(600.),str(tmp_path/'outra.wav'),str(tmp_path/'faixas'))
     assert not dentro and sorted(os.listdir(tmp_path))==ha==['curta-quebras.json','curta.wav','longa-quebras.json','longa.wav']

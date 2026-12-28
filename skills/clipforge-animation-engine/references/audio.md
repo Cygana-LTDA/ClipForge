@@ -82,6 +82,8 @@ Sem nenhum, o MP4 sai mudo.
     `yScale: "rescale"`. Como esse eixo se reescala para manter o pico no
     topo, uma série que só sobe vira um tom quase fixo no agudo. Use só para
     comparar.
+  - `range`: valor da cabeça entre o menor e o maior da série. Use quando o dado varia pouco longe do zero (disponibilidade de
+    99,9% para 98,1%): em `series` a queda quase não se ouve.
   - O `scale` do Sonify é do documento e não lê o `yScale` das cenas: com
     `yScale: "rescale"`, `series` continua seguindo o valor (não a altura
     desenhada). Para som e imagem contarem a mesma história, use o par padrão
@@ -94,6 +96,8 @@ Sem nenhum, o MP4 sai mudo.
 - `minHz` e `maxHz` vão de 40 a 4000, e `maxHz` precisa ser maior que `minHz`
   (`audio.sonify.frequency_range_inverted`, conferido mesmo com
   `enabled: false`).
+- `scenes` (1 a 100 itens) dá um som próprio a uma cena: `{ "scene": "<id da cena>", … }` com os campos acima que mudam; o resto
+  é o do documento. Id que não é de uma cena DataSound, ou repetido, é erro (`audio.sonify.scene_invalid`).
 - O som é determinístico: o mesmo documento gera o mesmo PCM, bit a bit.
 
 ## Conferir
@@ -101,6 +105,8 @@ Sem nenhum, o MP4 sai mudo.
 - Valide (`POST /api/animation/validate`): os erros e avisos de `audio.music`
   e `audio.sonify` estão em
   [`document-contract.md`](document-contract.md#música-e-sonify-v2).
+- Confira o tom sem renderizar: `GET /api/animation/projects/{id}/revisions/{rev}/tone` devolve um CSV com uma linha por quadro
+  (`frame`, `seconds`, `scene`, `metric`, `series`, `value`, `level`, `hz`, `volume`).
 - Renderize um `draft` e ouça. O resultado do job traz `output.audio`: as
   fontes (`narration`, `music` ou `music-ducked`, `sonify`), o tipo de
   normalização (`linear`, `dynamic` ou `skipped_silent`) e a loudness medida

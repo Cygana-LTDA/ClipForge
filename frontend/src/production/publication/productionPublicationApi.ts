@@ -1,3 +1,4 @@
+import type { SourceOrigin } from '../../shared/SourceTitle'
 import { mediaPost, mediaRequest, productionMediaApi } from '../../shared/productionMediaApi'
 
 export type ThumbnailProposal = { paragraphId: string; overlay: string | null; direction: string }
@@ -25,7 +26,7 @@ export type PublicationState = {
   audit: { action: string; revisionId: string; packageId: string | null; requestId: string }[];
   blockers: string[]; warnings: string[]; chapters: (PublicationChapter & { startFrame: number; timestamp: string })[]; capabilities: { canPrepareMetadata: boolean; canReview: boolean; canApprove: boolean; canExport: boolean };
 }
-type SourceCredit = { id: string; title: string; author: string | null; url: string; accessedAt: string }
+type SourceCredit = { id: string; title: string; author: string | null; url?: string | null; accessedAt: string; note?: string | null; origin?: SourceOrigin | null }
 type VisualCredit = {
   assetId: string; selectionId: string; paragraphId: string; title: string; creator: string; provider: string;
   sourceUrl: string | null; license: string; authorization: string; restrictions: string | null; reviewFlags: string[];

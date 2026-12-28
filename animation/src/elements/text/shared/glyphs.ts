@@ -105,6 +105,34 @@ export function placeWords(face: TypeFace, words: readonly string[], size: numbe
   return lines;
 }
 
+/** What breaks a line: any white space, except the ones an author writes so that it does not (U+00A0, U+202F). */
+const BREAKING_SPACE = /[^\S\u00A0\u202F]+/u;
+
+/** Words of a text as the author wrote it: line breaks start a paragraph, and a space that does not break stays in its word. */
+export function paragraphs(text: string): string[][] {
+  // Drawn and measured as a common space: what is never cut here cannot be cut by the browser either.
+  return text.split('\n').map((line) => line.split(BREAKING_SPACE).filter((word) => word.length > 0).map((word) => word.replace(/[\u00A0\u202F]/gu, ' '))).filter((words) => words.length > 0);
+}
+
+/** placeWords() of each paragraph, one under the other; the words count through all of them. */
+export function placeParagraphs(face: TypeFace, texts: readonly (readonly string[])[], size: number, width: number): PlacedLine[] {
+  let first = 0;
+  return texts.flatMap((words) => {
+    const offset = first;
+    first += words.length;
+    return placeWords(face, words, size, width).map((line) => ({ ...line, words: line.words.map((word) => ({ ...word, index: word.index + offset })) }));
+  });
+}
+
+/** fitLines() of a text with paragraphs. They never take fewer lines than they are, whatever `maxLines` says. */
+export function fitParagraphs(face: TypeFace, texts: readonly (readonly string[])[], width: number, maxLines: number, max: number, min = 32): number {
+  for (let size = max; size > min; size -= 2) {
+    const lines = placeParagraphs(face, texts, size, width);
+    if (lines.length <= Math.max(maxLines, texts.length) && lines.every((line) => line.width <= width)) return size;
+  }
+  return min;
+}
+
 /**
  * The lines `breakAt` gives at the narrowest width that keeps their number. For the wide screen, where a greedy break
  * leaves one word alone under a full line. `breakAt` never gives fewer lines for less width.

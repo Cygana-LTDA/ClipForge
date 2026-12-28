@@ -1,0 +1,55 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Bancada",
+      "kind": "layers",
+      "layers": [
+        {
+          "id": "b0000001-0000-4000-8000-000000000001",
+          "element": {
+            "id": "character.client",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 1,
+          "props": {
+            "who": "pixel-person"
+          }
+        },
+        {
+          "id": "b0000001-0000-4000-8000-000000000002",
+          "element": {
+            "id": "scene.lab-room",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 2,
+          "props": {
+            "person": "b0000001-0000-4000-8000-000000000001",
+            "shots": [
+              {
+                "shot": "door"
+              },
+              {
+                "shot": "half",
+                "at": 60
+              }
+            ]
+          }
+        }
+      ],
+      "timing": {
+        "durationFrames": 150
+      }
+    }
+  ]
+}

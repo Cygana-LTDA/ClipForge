@@ -1,0 +1,48 @@
+{
+  "document": "v2-sonify-scene-sounds.json",
+  "context": "../../context/sonify.context.json",
+  "note": "A cena diz só o que muda do som do documento; o resto é herdado. O id não diferencia maiúsculas.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 270,
+    "version": 2,
+    "music": null,
+    "sonify": {
+      "mode": "pitch",
+      "scale": "range",
+      "waveform": "sine",
+      "minHz": 220,
+      "maxHz": 880,
+      "volume": 0.5,
+      "scenes": [
+        {
+          "scene": "A0000000-0000-4000-8000-000000000002",
+          "mode": "pitch",
+          "scale": "range",
+          "waveform": "triangle",
+          "minHz": 110,
+          "maxHz": 440,
+          "volume": 0.5
+        }
+      ]
+    },
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 90
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 90,
+        "endFrame": 180
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000003",
+        "startFrame": 180,
+        "endFrame": 270
+      }
+    ]
+  }
+}

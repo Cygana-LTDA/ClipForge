@@ -30,9 +30,11 @@ export function poseStyle(pose: Pose, box?: Rect): CSSProperties {
   return style;
 }
 
-export interface GestureOptions extends Partial<Pick<PoseInput, 'start' | 'travelPx' | 'axis'>> {
+export interface GestureOptions extends Partial<Pick<PoseInput, 'start' | 'travelPx' | 'exitTravelPx' | 'axis' | 'angle'>> {
   /** The part leaves with the brand's exit at the end of the layer. */
   exit?: boolean;
+  /** The part stops only on whole pixels. */
+  whole?: boolean;
   /** Where the part is, when the style goes on a full-frame element. */
   box?: Rect;
 }
@@ -41,8 +43,10 @@ export interface GestureOptions extends Partial<Pick<PoseInput, 'start' | 'trave
 export function useGesture(): (index: number, count: number, options?: GestureOptions) => CSSProperties {
   const brand = useBrand();
   const { frame, durationInFrames, fps } = useFrameInfo();
-  return (index, count, { exit, box, ...options } = {}) =>
-    poseStyle(gesturePose(brand, { frame, fps, index, count, ...options, ...(exit ? { exitAt: durationInFrames } : {}) }), box);
+  return (index, count, { exit, box, whole, ...options } = {}) => {
+    const pose = gesturePose(brand, { frame, fps, index, count, ...options, ...(exit ? { exitAt: durationInFrames } : {}) });
+    return poseStyle(whole ? { ...pose, dx: Math.round(pose.dx), dy: Math.round(pose.dy) } : pose, box);
+  };
 }
 
 /**

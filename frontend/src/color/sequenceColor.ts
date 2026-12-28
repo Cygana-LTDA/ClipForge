@@ -17,6 +17,8 @@ export type ColorLayer = {
   enabled?: boolean; strength?: number
   values?: Record<string, number>; curves?: Record<string, ColorPoint[]>; options?: Record<string, string>
   grids?: Record<string, number[][]>; keys?: FinishKeys; mask?: ColorMask; blend?: string; input?: string
+  /** The formulas of this layer, when they are not the ones of the grade. */
+  mathVersion?: number
 }
 /** Halation or grain. Off is not the same as absent: a segment without grain also refuses the one of the sequence. */
 export type ColorEffect = { enabled?: boolean; values?: Record<string, number> }
@@ -28,6 +30,8 @@ export type ColorCurveSpec = {
   /** The height that changes nothing; null on the diagonal. */
   neutral: number | null
   ends: 'extend' | 'hold' | 'around'; minGap: number; unitX: string; unitY: string
+  /** The formulas that last changed what this curve draws. Absent, the first ones. */
+  mathVersion?: number
 }
 export type ColorGridSpec = { rows: number; columns: number; default: number; min: number; max: number; unit: string }
 export type ColorLayerType = {
@@ -254,8 +258,8 @@ export const isTouched = (layer: ColorLayer) => !untouched(layer)
  * The same text for the same colour. The server writes the fields in an order of its own and says the defaults, and neither is a change that the person made.
  */
 export function gradeText(grade: Grade | null): string | null {
-  const plain = ({ id, type, name, enabled, strength, values, curves, options, grids, keys, mask, blend, input }: ColorLayer): ColorLayer =>
-    JSON.parse(JSON.stringify({ id, type, name, enabled: enabled === false ? false : undefined, strength: strength === 1 ? undefined : strength, values, curves, options, grids, keys, mask: plainMask(mask), blend, input },
+  const plain = ({ id, type, name, enabled, strength, values, curves, options, grids, keys, mask, blend, input, mathVersion }: ColorLayer): ColorLayer =>
+    JSON.parse(JSON.stringify({ id, type, name, enabled: enabled === false ? false : undefined, strength: strength === 1 ? undefined : strength, values, curves, options, grids, keys, mask: plainMask(mask), blend, input, mathVersion },
       (_, value: unknown) => value ?? undefined)) as ColorLayer
   const effect = (item?: ColorEffect | null) => (item ? { enabled: item.enabled !== false, values: Object.fromEntries(Object.entries(item.values ?? {}).sort(([one], [two]) => (one < two ? -1 : 1))) } : undefined)
   return grade && JSON.stringify({ version: grade.version, mathVersion: grade.mathVersion, layers: grade.layers.map(plain), halation: effect(grade.halation), grain: effect(grade.grain) })
@@ -354,6 +358,22 @@ export const setCurve = (layer: ColorLayer, name: string, points: ColorPoint[] |
   put(layer, 'curves', points?.length ? { ...layer.curves, [name]: points } : without(layer.curves, name))
 export const setOption = (layer: ColorLayer, name: string, choice: string | null): ColorLayer =>
   put(layer, 'options', choice === null ? without(layer.options, name) : { ...layer.options, [name]: choice })
+
+/** The curves of the layer that two versions of the formulas read in different ways (docs/index.html#cor). The server says which. */
+const changed = (layer: ColorLayer, known: ColorCapabilities) => Object.keys(layer.curves ?? {}).filter(name => (known.types[layer.type]?.curves[name]?.mathVersion ?? 1) > 1)
+/** The curves of the layer drawn with formulas from before the last change in them. */
+export const oldCurves = (layer: ColorLayer, grade: Grade, known: ColorCapabilities) =>
+  changed(layer, known).filter(name => (layer.mathVersion ?? grade.mathVersion) < known.types[layer.type].curves[name].mathVersion!)
+/** A curve that begins now uses the formulas of today, also in an old grade. One that was already there keeps its own, and with them its colours. */
+export function currentMath(before: ColorLayer, after: ColorLayer, grade: Grade, known: ColorCapabilities): ColorLayer {
+  if (!changed(after, known).length) return after.mathVersion === undefined ? after : put(after, 'mathVersion', undefined)
+  return changed(before, known).length ? after : put(after, 'mathVersion', grade.mathVersion === known.mathVersion ? undefined : known.mathVersion)
+}
+/** Layers that go to another grade take the formulas they were made with. */
+const withMath = (layers: readonly ColorLayer[], from: Grade, to: Grade, known: ColorCapabilities): ColorLayer[] => layers.map(layer => {
+  const own = changed(layer, known).length ? layer.mathVersion ?? from.mathVersion : undefined
+  return own === undefined && layer.mathVersion === undefined ? layer : put(layer, 'mathVersion', own === to.mathVersion ? undefined : own)
+})
 /** The words that are the default are left out, so that a document that never chose them keeps its bytes. */
 export const setChoice = (layer: ColorLayer, key: 'blend' | 'input', word: string, standard: string): ColorLayer => put(layer, key, word === standard ? undefined : word)
 /**
@@ -522,7 +542,7 @@ export function styleOf(grade: Grade | null, offset: number, withConversion: boo
 
 /** The layers of a style copied into a grade, with its halation and grain. The conversion of the recording stays unless the style brings its own. `text` says why it does not fit. */
 export function applyStyle(grade: Grade, style: Grade, how: 'add' | 'replace', offset: number, known: ColorCapabilities): Grade | string {
-  const [own, brought] = [grade.layers.filter(layer => !untouched(layer)), shiftGrade(style, offset).layers]
+  const [own, brought] = [grade.layers.filter(layer => !untouched(layer)), withMath(shiftGrade(style, offset).layers, style, grade, known)]
   const kept = own.filter(layer => (isConversion(layer, known) ? !brought.some(other => isConversion(other, known)) : how === 'add'))
   const base = { ...grade, layers: kept }
   const fresh = freshIds(brought, base)

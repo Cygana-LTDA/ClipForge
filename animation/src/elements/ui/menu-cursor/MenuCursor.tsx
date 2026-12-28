@@ -1,4 +1,4 @@
-import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useColor, useDiagramFont } from '../../../runtime/environment.tsx';
 import { useTextOn } from '../../text-on.ts';
 import { useFrame } from '../../../runtime/frame-context.tsx';
 import { joinPointer, textMark } from '../../../runtime/text-marks.ts';
@@ -124,7 +124,7 @@ function MenuLayer({ props, textColor, clickedColor }: { props: MenuCursorProps;
       highlightColor={useColor(props.highlight)}
       cursorColor={useColor('fg')}
       cursorOutline={useColor('bg')}
-      fontFamily={useFontFamily(props.font)}
+      fontFamily={useDiagramFont(props.font)}
       base=""
     />
   );

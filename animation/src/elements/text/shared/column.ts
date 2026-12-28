@@ -18,6 +18,15 @@ export const columnOf = (align: ColumnAlign, area: TextArea = 'post', horizontal
   horizontal ? WIDE_COLUMN[align] : area === 'ad' ? AD_COLUMN : COLUMN[align];
 export const ALIGN_VALUES: ColumnAlign[] = ['center', 'left'];
 
+/** The column of a post for a text whose edge (`left`) or middle (`center`) is at `x`: as wide as the safe area lets it be. */
+export function columnAt(align: ColumnAlign, x: number, horizontal = false): { left: number; width: number } {
+  const { left: from, width: whole } = columnOf('left', 'post', horizontal);
+  const to = from + whole;
+  if (align === 'left') return { left: x, width: Math.max(0, to - x) };
+  const half = Math.max(0, Math.min(x - from, to - x));
+  return { left: x - half, width: 2 * half };
+}
+
 /** Left edge of a line of `width` px in the column. */
 export function lineLeft(align: ColumnAlign, width: number, area?: TextArea, horizontal?: boolean): number {
   const column = columnOf(align, area, horizontal);

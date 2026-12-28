@@ -199,8 +199,28 @@ public static class AnimationCanonicalJson
                 .Name("waveform").String(sonify.Waveform)
                 .Name("minHz").Number(sonify.MinHz)
                 .Name("maxHz").Number(sonify.MaxHz)
-                .Name("volume").Number(sonify.Volume)
-                .EndObject();
+                .Name("volume").Number(sonify.Volume);
+            // Written only when the document has it, so the composition of every other document keeps its bytes.
+            if (sonify.Scenes is { } scenes)
+            {
+                w.Name("scenes").BeginArray();
+                foreach (var (scene, sound) in scenes)
+                {
+                    w.BeginObject()
+                        .Name("scene").String(scene)
+                        .Name("mode").String(sound.Mode)
+                        .Name("scale").String(sound.Scale)
+                        .Name("waveform").String(sound.Waveform)
+                        .Name("minHz").Number(sound.MinHz)
+                        .Name("maxHz").Number(sound.MaxHz)
+                        .Name("volume").Number(sound.Volume)
+                        .EndObject();
+                }
+
+                w.EndArray();
+            }
+
+            w.EndObject();
         }
         else
         {
@@ -233,7 +253,21 @@ public static class AnimationCanonicalJson
             w.Name("title").String(series.Source.Title);
         }
 
-        w.Name("url").String(series.Source.Url);
+        if (series.Source.Url is { } url)
+        {
+            w.Name("url").String(url);
+        }
+
+        if (series.Source.Origin is { } origin)
+        {
+            w.Name("origin").String(origin);
+        }
+
+        if (series.Source.Note is { } note)
+        {
+            w.Name("note").String(note);
+        }
+
         w.Name("accessedAt").String(series.Source.AccessedAt);
         w.EndObject();
         w.EndObject();
@@ -262,6 +296,12 @@ public static class AnimationCanonicalJson
         if (scene.Timing.WordEnd is { } wordEnd)
         {
             w.Name("wordEnd").Int(wordEnd);
+        }
+
+        // Only when the document writes it, so the composition of a document without it does not change.
+        if (scene.Timing.TailFrames is { } tail)
+        {
+            w.Name("tailFrames").Int(tail);
         }
 
         w.EndObject();

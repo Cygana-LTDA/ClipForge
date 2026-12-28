@@ -47,7 +47,7 @@ def test_edit_face_to_raw_rejects_bad_input(face_out, frame):
 
 def _edit(tmp_path, doc, name="edit.json"):
     """A minimal edit adlib.load_edit accepts (intro, endCard, takes) plus ``doc``."""
-    base = {"schema": "clipforge.vertical-ad-edit", "fps": 30, "intro": {"seconds": 1.0}, "endCard": {"seconds": 1.0}}
+    base = {"schema": "clipforge.vertical-ad-edit", "brand": "pixel", "overlay": {"timeline": "t.js"}, "fps": 30, "intro": {"seconds": 1.0}, "endCard": {"seconds": 1.0}}
     p = tmp_path / name
     p.write_text(json.dumps({**base, **doc}), encoding="utf-8")
     return p

@@ -14,6 +14,16 @@ b = R.busto('zelador', expressao='preocupado', piscar=R.pisca(t,'zelador'), t=t,
 
 - Cole com a âncora, sem supor o tamanho: a tela é 180×272 com âncora (90,140); com `perto` maior que 1 ela muda.
 - Para um close, a âncora fica bem perto de y=205 a 225 na tela do vídeo. O corpo só existe até 132 px abaixo dela: se a âncora ficar acima de y=188, aparece o corte de baixo.
+- **Na horizontal** (480×270), `Close` escolhe sozinho lugar e tamanho, e estes são os números para quem quer mudar:
+
+| closes no plano | `x` | `y` | `escala` | rosto |
+|---|---|---|---|---|
+| 1 | 240 | 184 | 1,5 | 104 a 125 px de largura, 111 a 146 de altura |
+| 2 | 120 e 360 | 184 | 1,5 | o mesmo |
+| 3 | 80, 240 e 400 | 184 | 1,5 | o mesmo |
+| 4 | 60, 180, 300 e 420 | 135 | 1,0 | 74 a 97 px de largura |
+
+  O queixo fica perto da linha 172, acima da legenda (189). Com `escala=1.5` o corpo vai até uns 196 px abaixo da âncora: o corte de baixo só aparece com `y` menor que 73.
 - **As matrizes vêm da memória e são só para leitura.** Faça `.copy()` antes de pintar por cima.
 - O perfil (`vista='lado'`) olha para a ESQUERDA, como em `gente.py`; `espelho=True` vira para a direita. A luz continua vindo da esquerda da tela.
 - Com `perto=2.3`: âncora em x=94, y=225 (com `espelho=True`, x=86).
@@ -37,6 +47,7 @@ b = R.busto('zelador', expressao='preocupado', piscar=R.pisca(t,'zelador'), t=t,
 | `perto` | 1 = close; 2 a 2,4 = close dos olhos, REDESENHADO nesse tamanho (só de frente) |
 | `mao` | a mão na frente do rosto; ver «Mãos» |
 | `bigode` | `'caido'`: pontas para baixo da boca, que acompanham a expressão; sem isso, o bigode aprovado |
+| `luz_de` | `'esq'` (padrão, do alto à esquerda), `'dir'` ou `'baixo'`: os planos do rosto, o nariz e o pescoço são redesenhados para essa luz, e com `'dir'` a roupa também. Vale para quem tem esqueleto de gente; com `'baixo'`, a mão na frente do rosto continua com a luz de sempre |
 | `extras` | ver abaixo |
 
 `extras` aceita texto, lista ou dicionário: `'fone'` (pixel), `{'lupa':'baixa'}` ou `'alta'` (shiva), `'farinha'` (lotus), `'farelo'` (shiva), `{'suor':0..1}` e `{'lagrima':0..1}` (posição da gota), `{'vento':0..1}` (cabelo), `{'flor':n}` (flor da florista caída n px; `False` tira), `{'capuz':'baixo'}` (criança), `'paleto'` (florista), `'gravata'` (encanador).
@@ -49,6 +60,8 @@ Close('estoquista_b', x=94, y=225, expressao='faroeste', perto=2.3, extras={'suo
 Close('florista', escuros=[(0,0.),(.6,1.)])      # óculos escuros que descem; antes, from acervo.objetos import vestir
 Close('florista', expressao=[(0,'feliz'),(.5,'surpreso')], extras={'paleto':1,'flor':[(0,0),(1.,14)]})
 Close('gato', y=205, expressao='surpreso')
+Close('zelador', luz_de='baixo')                       # lanterna no queixo
+Close('florista', nome='ana', falando=True)           # a fala de «ana» mexe esta boca
 ```
 
 `gesto_close` devolve `cabeca`, `cabelo` e `giro` como funções do tempo do plano. Prefira trocar `perto` entre planos a usar `escala` no close.
@@ -98,7 +111,7 @@ Pose nova: faça-a com o próprio corpo antes, olhe-a ampliada em gente larga, m
 ## Velocidade e arquivos
 
 Média de 0,023 s por desenho novo (pior 0,09 s); repetido, 0,0001 s. A memória guarda 1024 bustos.
-`rosto.py` (rosto e interface), `rosto_traco.py` (traço), `gente_cores.py` (a tabela de cores, a mesma do corpo), `rosto_gente.py` (braços do busto), `rosto_lado.py` (perfil), `rosto_mao.py` (gestos, poses e o braço vestido), `rosto_braco.py` (as juntas do braço, só geometria), `rosto_elenco.py` (peças de roupa e cabelo que servem a vários), `rosto_gato.py`, `rosto_fala.py`. Cada pessoa está em `acervo/personagens/`. `tests/test_desenho.py` guarda o hash de cada um.
+`rosto.py` (rosto e interface), `rosto_traco.py` (traço), `rosto_luz.py` (de onde vem a luz), `gente_cores.py` (a tabela de cores, a mesma do corpo), `rosto_gente.py` (braços do busto), `rosto_lado.py` (perfil), `rosto_mao.py` (gestos, poses e o braço vestido), `rosto_braco.py` (as juntas do braço, só geometria), `rosto_elenco.py` (peças de roupa e cabelo que servem a vários), `rosto_gato.py`, `rosto_fala.py`. Cada pessoa está em `acervo/personagens/`. `tests/test_desenho.py` guarda o hash de cada um.
 
 ## Evite
 

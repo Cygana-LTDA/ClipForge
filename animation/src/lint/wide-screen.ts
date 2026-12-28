@@ -2,7 +2,7 @@
  * What goes wrong only on the horizontal screen (docs/index.html#animacao-lint): an upright photo that fills a lying box and
  * shows a strip of itself, and two country names that touch in data.scale-compare. Both are warnings: the piece may want them.
  */
-import type { ResolvedComposition } from '../composition/types.ts';
+import { isLayered, type ResolvedComposition } from '../composition/types.ts';
 import { union } from './math.ts';
 import { LintCodes, type LintIssue, type MeasuredText, type Rect } from './types.ts';
 
@@ -55,7 +55,7 @@ export class WideScreenLint {
     if (height <= width || width <= 0) return;
     const i = this.composition.scenes.findIndex((scene) => scene.startFrame <= frame && frame < scene.endFrame);
     const scene = this.composition.scenes[i];
-    if (scene?.kind !== 'layers') return;
+    if (!isLayered(scene)) return;
     const j = scene.layers.findIndex((layer) => layer.id === id);
     const { element, props } = scene.layers[j] ?? {};
     const wayOut = element && PICTURE_WAYS_OUT[element.id];
@@ -80,7 +80,7 @@ export class WideScreenLint {
   private addLabels(frame: number, texts: readonly MeasuredText[]): void {
     const names = texts.flatMap((text) => {
       const scene = this.composition.scenes[text.scene];
-      const layer = scene?.kind === 'layers' && text.layer !== null ? scene.layers[text.layer] : undefined;
+      const layer = isLayered(scene) && text.layer !== null ? scene.layers[text.layer] : undefined;
       const box = layer?.element.id === 'data.scale-compare' && text.prop !== null ? union(text.lines) : null;
       return box ? [{ ...text, box, path: `/scenes/${text.scene}/layers/${text.layer}/props` }] : [];
     });

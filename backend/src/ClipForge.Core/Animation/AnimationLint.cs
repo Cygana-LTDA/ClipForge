@@ -36,6 +36,10 @@ public static partial class AnimationLint
         "lint.lottie.text_unmeasured",
         // What a scene transition hides (animation/src/lint/transition.ts), computed from the composition.
         "lint.transition.event_covered", "lint.transition.reading_time",
+        // Two texts a dissolve adds over each other (animation/src/lint/transition-texts.ts).
+        "lint.transition.texts_mixed",
+        // A dark gradient the video turns into bands (animation/src/lint/dark-gradient.ts).
+        "lint.gradient.banding",
         // Caption over a face, a text or something that moves, and its change of tone inside a sentence
         // (animation/src/lint/caption-objects.ts and caption-tone.ts).
         "lint.caption.object_overlap", "lint.caption.tone_mid_sentence", "lint.caption.keyword_contrast",
@@ -166,7 +170,7 @@ public static partial class AnimationLint
     {
         "lint.safe_area.conservative" or "lint.safe_area.ad" or "lint.contrast.near" or "lint.static_segment" or "lint.hook.empty_first_frame"
             or "template.dev_board.pen_over_text" or "lint.text.small" or "lint.lottie.text_unmeasured"
-            or "lint.transition.event_covered" or "lint.transition.reading_time"
+            or "lint.transition.event_covered" or "lint.transition.reading_time" or "lint.transition.texts_mixed" or "lint.gradient.banding"
             or "lint.picture.cropped" or "lint.text.touching"
             or "lint.caption.object_overlap" or "lint.caption.tone_mid_sentence" or "lint.caption.keyword_contrast"
             or "lint.text.wobble" or "lint.pattern.text_covered" or "lint.pattern.copy_off_screen" or "lint.flash.red" or "lint.flash.sustained" or "lint.flash.stripes" => AnimationIssue.WarningSeverity,

@@ -1,5 +1,5 @@
 import { BOTH_SIZES, defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { HORIZONTAL_SHARED, HORIZONTAL_TITLE, MAX_FRAMES_PER_METRIC, METRIC_FIELDS, METRIC_FIELDS_V3, MIN_FRAMES_PER_METRIC, SHARED_FIELDS, SHARED_FIELDS_V2, SHARED_FIELDS_V3, type MetricProps, type SharedProps } from '../props.ts';
+import { HORIZONTAL_SHARED, HORIZONTAL_TITLE, MAX_FRAMES_PER_METRIC, METRIC_FIELDS, METRIC_FIELDS_V3, METRIC_FIELDS_V4, MIN_FRAMES_PER_METRIC, SHARED_FIELDS, SHARED_FIELDS_V2, SHARED_FIELDS_V3, type MetricProps, type SharedProps } from '../props.ts';
 
 /**
  * `data-sound.metric` v1: ONE DataSound metric per scene (docs/index.html#animacao-catalogo,
@@ -47,6 +47,13 @@ export const dataSoundMetricEntryV3 = defineEntry({
   constraints: { ...dataSoundMetricEntryV2.constraints, sizes: BOTH_SIZES },
   props: { ...dataSoundMetricEntryV2.props, ...METRIC_FIELDS_V3, ...SHARED_FIELDS_V3 },
   formats: { horizontal: { props: { title: HORIZONTAL_TITLE, ...HORIZONTAL_SHARED } } },
+});
+
+/** `data-sound.metric` v4: v3 with the lines of the title balanced, every text of `safe` inside the conservative margins, and `baby-neutral`. */
+export const dataSoundMetricEntryV4 = defineEntry({
+  ...dataSoundMetricEntryV3,
+  version: 4,
+  props: { ...dataSoundMetricEntryV3.props, ...METRIC_FIELDS_V4 },
 });
 
 export interface DataSoundMetricProps extends MetricProps, SharedProps {

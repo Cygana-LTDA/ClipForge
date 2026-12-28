@@ -1,10 +1,11 @@
 import type { CSSProperties } from 'react';
 import type { KeywordShape } from '../../../brand/types.ts';
-import { useBrand, useFontFamily, useSurface } from '../../../runtime/environment.tsx';
+import { useBrand, useColor, useFontFamily, useSurface } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
 import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
+import { useTextOn } from '../../text-on.ts';
 import { useCues, useGesture } from '../../shared/gesture.tsx';
 import { columnOf, lineLeft } from '../shared/column.ts';
 import { useTitleFace } from '../shared/face.ts';
@@ -20,13 +21,17 @@ const OUTLINE: Record<Exclude<KeywordShape, 'color'>, CSSProperties> = {
   tag: { clipPath: 'polygon(0.42em 0, 100% 0, 100% 100%, 0.42em 100%, 0 50%)' },
 };
 
-/** text.scene-title v1 and v2: v1 has no `area`. */
+/** text.scene-title v1 to v3: v1 has no `area`, and only v3 has the colors of the keyword. */
 export function SceneTitle({ props }: { props: SceneTitleProps }) {
   const frame = useFrame();
   const { motion } = useBrand();
   const face = useTitleFace();
   const fontFamily = useFontFamily('display');
   const { ink, accent, ground, block, keyword: shape } = useSurface();
+  const chosen = useColor(props.keywordColor ?? 'fg');
+  const onChosen = useTextOn(chosen, props.keywordTextColor);
+  const fill = props.keywordColor === undefined ? block.fill : chosen;
+  const letters = shape === 'color' ? (props.keywordColor === undefined ? accent : chosen) : props.keywordColor === undefined && props.keywordTextColor === undefined ? block.ink : onChosen;
   const [enterAt] = useCues(1, props.cueWord === undefined ? undefined : [props.cueWord], 0, props.keywordAt);
   const part = useGesture();
   const { horizontal } = useScreen();
@@ -51,9 +56,9 @@ export function SceneTitle({ props }: { props: SceneTitleProps }) {
           // one, and without the shape: the lint reads one ink per mark and hides the marked text to see behind it.
           <div key={i} style={{ position: 'absolute', left: item.left, top: item.top, width: item.width, height: height + size * SHAPE_DROP, ...type, ...(moving && { clipPath: 'inset(0)' }) }}>
             <div style={{ position: 'absolute', left: 0, top: 0, width: item.width, height, ...entrance }}>
-              {shape !== 'color' && <div style={{ position: 'absolute', left: 0, top: shapeTop, width: item.width, height: shapeHeight, background: block.fill, ...OUTLINE[shape] }} />}
+              {shape !== 'color' && <div style={{ position: 'absolute', left: 0, top: shapeTop, width: item.width, height: shapeHeight, background: fill, ...OUTLINE[shape] }} />}
               {shape === 'tag' && <div style={{ position: 'absolute', left: '0.38em', top: shapeTop + shapeHeight / 2 - 9, width: 18, height: 18, borderRadius: 9, background: ground }} />}
-              <span {...mark} style={{ position: 'absolute', left: SHAPE_PADDING[shape].left * size, color: shape === 'color' ? accent : block.ink }}>{item.text}</span>
+              <span {...mark} style={{ position: 'absolute', left: SHAPE_PADDING[shape].left * size, color: letters }}>{item.text}</span>
             </div>
           </div>
         ) : null,

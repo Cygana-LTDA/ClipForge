@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ClipForge.Api.Services;
 
 /// <summary>The video of a cut (<see cref="JobKinds.Render"/>).</summary>
-public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderValidationService renderValidation)
+public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderValidationService renderValidation, ILogger<ClipRenderJob> logger)
 {
     internal JobDefinition Definition => new(JobKinds.Render, JobLane.Renders, RunAsync)
     {
@@ -65,12 +65,13 @@ public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderVali
         if (captionsExpected && !captionsGenerated)
             throw new InvalidOperationException("As legendas foram solicitadas, mas não há palavras oficiais no intervalo do corte.");
         Sources.KeptSource.Of(clip.Project)?.Require((decimal)start, (decimal)end);
+        var drawing = new ProgressSpan(new JobBar(db, job, logger, ct).AtAsync, job.Progress, ProgressSpan.Drawn);
         var renderTimer = PipelineTimings.Start();
         var picture = await media.ReadPictureAsync(clip.Project.SourcePath, start, end, appearance, ct);
         if (edit is null)
-            await media.RenderVerticalAsync(clip.Project.SourcePath, temporaryOutput, clip.StartSeconds, clip.EndSeconds, ass, ct, appearance, picture);
+            await media.RenderVerticalAsync(clip.Project.SourcePath, temporaryOutput, clip.StartSeconds, clip.EndSeconds, ass, ct, appearance, picture, drawing.AtAsync);
         else
-            await media.RenderEditAsync(clip.Project.SourcePath, temporaryOutput, edit, ass, clip.Project.HasAudio, ct, picture);
+            await media.RenderEditAsync(clip.Project.SourcePath, temporaryOutput, edit, ass, clip.Project.HasAudio, ct, picture, drawing.AtAsync);
         PipelineTimings.Record(job, "render", renderTimer.Elapsed);
         var validationTimer = PipelineTimings.Start();
         await renderValidation.ValidateAsync(temporaryOutput, end - start, clip.Project.HasAudio,

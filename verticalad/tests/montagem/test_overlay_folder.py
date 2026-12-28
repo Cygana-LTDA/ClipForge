@@ -36,7 +36,7 @@ def test_a_colour_the_kit_lacks_is_accepted_and_named(monkeypatch):
 
 
 def _edit(tmp_path, **extra):
-    d = {"schema": "clipforge.vertical-ad-edit", "version": 1, "fps": 30, "intro": {"seconds": 1},
+    d = {"schema": "clipforge.vertical-ad-edit", "version": 1, "brand": "pixel", "fps": 30, "intro": {"seconds": 1},
          "takes": [{"id": "R1", "start": 0, "end": 1}], "endCard": {"seconds": 1},
          "overlay": {"timeline": "timeline.js"}, **extra}
     p = tmp_path / "edit.json"

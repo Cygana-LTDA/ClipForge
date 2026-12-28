@@ -1,0 +1,28 @@
+{
+  "document": "v2-template-layers-invalid.json",
+  "context": "../../context/default.context.json",
+  "note": "As camadas de uma cena de template seguem as regras das outras: a lista não fica vazia, não passam da cena, têm as props do elemento e o id não se repete no documento.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.array_length",
+      "path": "/scenes/0/layers"
+    },
+    {
+      "severity": "error",
+      "code": "layer.outside_scene",
+      "path": "/scenes/1/layers/0/endFrame"
+    },
+    {
+      "severity": "error",
+      "code": "props.required",
+      "path": "/scenes/1/layers/1/props/text"
+    },
+    {
+      "severity": "error",
+      "code": "schema.duplicate",
+      "path": "/scenes/2/layers/0/id"
+    }
+  ]
+}

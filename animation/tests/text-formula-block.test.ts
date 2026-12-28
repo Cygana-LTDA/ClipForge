@@ -28,12 +28,14 @@ before(async () => {
 });
 
 describe('text.formula-block', () => {
-  test('is in the catalog once, and its TeX prop is under the grammar', () => {
+  test('is in the catalog, and the TeX prop of each version is under the grammar', () => {
     const entries = elementEntries.filter((entry) => entry.id === 'text.formula-block');
-    assert.equal(entries.length, 1);
-    assert.deepEqual(TEX_PROPS['text.formula-block@1'], ['terms/*/tex']);
-    const terms = manifest.elements.find((entry) => entry.id === 'text.formula-block')!.props.terms;
-    assert.ok(terms.type === 'list' && terms.of.type === 'object' && terms.of.fields.tex.type === 'text');
+    assert.deepEqual(entries.map(({ version }) => version), [1, 2]);
+    for (const { version } of entries) {
+      assert.deepEqual(TEX_PROPS[`text.formula-block@${version}`], ['terms/*/tex']);
+      const { terms } = manifest.elements.find((entry) => entry.id === 'text.formula-block' && entry.version === version)!.props;
+      assert.ok(terms.type === 'list' && terms.of.type === 'object' && terms.of.fields.tex.type === 'text');
+    }
   });
 
   test('every brand has the formula fonts, after the text fonts, and the stylesheet names no other family', () => {

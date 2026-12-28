@@ -1,4 +1,3 @@
-using System.Data.Common;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Core.Editing;
@@ -76,7 +75,7 @@ public sealed partial class SequenceReviewService
     internal sealed class ReviewRun(SequenceReviewService service, AppDbContext db, Job job, SequenceReviewWork work, SequenceReviewSpec spec, SequenceReviewUses uses,
         EditingSequenceRevision row, string sealedFolder, string jobScratch, string scratch, CancellationToken ct)
     {
-        private bool warned;
+        private readonly JobBar bar = new(db, job, service.Logger, ct);
 
         internal SequenceReviewService Service => service;
         internal SequenceReviewRenderer Renderer => service.Renderer;
@@ -116,7 +115,7 @@ public sealed partial class SequenceReviewService
         internal Task<SequenceRenderPlan> CleanAsync(SequenceRenderPlan side, long from, long to, string? track, string? item) =>
             Renderer.CleanVoicesAsync(side, from, to, track, item, Source,
                 service.Paths.SafeUnderRoot(Path.Combine(service.Paths.Project(ProjectId), "sequence-review", "voices")), scratch,
-                new ProgressSpan(ProgressAsync, Found.Person ? 30 : ProgressSpan.Prepared, 40).AtAsync, ct);
+                new ProgressSpan(ProgressAsync, Found.Person ? 30 : ProgressSpan.Prepared, 40).AtAsync, ct, alone: Uses.SoundOnly);
 
         /// <summary>Takes a result with the same label that is still whole, or makes one and seals it.</summary>
         internal async Task PublishAsync(SequenceReviewInputs inputs, Func<Task<(string Name, string Type)>> generate)
@@ -157,20 +156,6 @@ public sealed partial class SequenceReviewService
             finally { service.RemoveScratch(jobScratch); }
         }
 
-        internal async Task ProgressAsync(int progress)
-        {
-            // It never goes back: steps with a bar of their own may start before the point where another one ended.
-            job.Progress = Math.Max(job.Progress, progress);
-            try { await db.SaveChangesAsync(ct); }
-            // An hour of drawing is not lost because the bar could not be written: the row stays changed, and the next step writes it. A row that is no longer
-            // there is another matter. The end of the job is written by the queue, and that one has to work.
-            catch (Exception error) when (error is DbUpdateException and not DbUpdateConcurrencyException or DbException)
-            {
-                ct.ThrowIfCancellationRequested();
-                // One warning for each job: the bar moves many times.
-                if (!warned) service.Logger.LogWarning(error, "O progresso do trabalho {JobId} não foi gravado. O trabalho continua.", job.Id);
-                warned = true;
-            }
-        }
+        internal Task ProgressAsync(int progress) => bar.AtAsync(progress);
     }
 }

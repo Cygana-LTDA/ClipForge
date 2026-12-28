@@ -31,8 +31,6 @@ O que falta: `docs/planos/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3
    trabalho real da API, que pode subir a RAM: `scheduler.py --measure`. (SKI, «A conferir»)
 16. **Um endereço do catálogo.** A URL do `.bin` do `painted_wooden_cabinet` segue o padrão da Poly Haven, mas não foi baixada
     por ela. Conferir no próximo download autorizado. (C3D S30)
-245. **Criar sala com um objeto de destaque que não existe** (`--hero`) para com um erro interno, em vez de dizer quais objetos existem. É
-    antigo. (`scene3d/author/__init__.py`)
 
 ### Decisões do usuário
 
@@ -162,23 +160,17 @@ imagens citadas estão em `artifacts/cor-2026-12/entregas/`. O visual da cor foi
 
 **No vídeo e na prévia**
 
-216. **Girar muito o tom de uma cor viva pode estourar.** Em «Mudar o tom de uma cor», um giro grande (perto do limite de 60 graus) leva a cor
-    para fora do que a tela mostra, e ela vira uma mancha chapada, sem aviso. Com pouco giro não acontece. O conserto foi medido em 26/12 e não
-    foi feito: mudaria também cores que hoje não estouram, até 59 níveis, e a aparência de estilos já salvos. Fazer: uma versão nova da conta,
-    usada só em ajuste novo, para os salvos ficarem como estão. (`hueHue` em `AdjustLayer`; o erro chega a 197 níveis com 60°; COR S16)
 217. **Faixa de cor treme um pouco no quase preto.** Quando a cor é aplicada só numa faixa de tom, as partes quase pretas podem piscar até 2
     níveis entre um quadro e outro. O conserto já medido enfraquece a correção na pele escura, e por isso não foi feito. Fazer: outro caminho
     que poupe a pele escura, provado nela. (`GradeMasks`, parte `range`; COR S17)
 198. **Limites da cor automática.** Ela propõe pouco de propósito, e a pessoa decide. Mas ainda:
-    - não corrige contraste em excesso;
-    - ao igualar, funciona mal quando a pessoa se mexe para dentro ou para fora da marca;
+    - avisa do contraste em excesso, da marca que pega movimento e da cor que estoura, mas não corrige nenhum dos três;
     - ao igualar sem marcar as peles, a imagem pode ficar mais parecida e o rosto, pior;
-    - ao igualar, uma cor forte ainda pode estourar um pouco mais que na referência, sem aviso: aconteceu em 5 de 320 propostas de teste;
     - ao igualar, não devolve a sombra que a gravação perdeu: para antes, com aviso, em vez de trocá-la por cinza;
     - não conta a cor da sequência inteira, o halo nem o grão, e avisa.
 
-    Uma cena toda azulada também não é corrigida, porque pode ser luz escolhida: marque algo branco. Fazer: medir o contraste, avisar quando a
-    marca pega movimento e quando uma cor estoura. (COR S8)
+    Uma cena toda azulada também não é corrigida, porque pode ser luz escolhida: marque algo branco. Fazer: sugerir as peles pelo detector de
+    rosto que já existe. (COR S8)
 203. **Máscaras: olhe antes de confiar.** A máscara de pele pode pegar cabelo ou madeira de cor parecida: use «Ver a máscara». Ao seguir um
     rosto, dois casos só foram testados com um rosto de mentira: trecho com mais de 30 segundos e rosto coberto por muito tempo enquanto o
     programa procura para trás. Fazer: repetir os dois numa gravação real. (O segundo mudou no commit `74a95077` e não foi visto de novo; COR,
@@ -191,8 +183,6 @@ imagens citadas estão em `artifacts/cor-2026-12/entregas/`. O visual da cor foi
 
 **No anúncio vertical**
 
-192. **No anúncio, a cor vale para o vídeo inteiro.** Percebe-se quando uma tomada sai diferente das outras: a revisão mostra os números que a
-    aproximariam, mas não há onde aplicá-los só nela. Fazer: um ajuste por tomada. (COR S2)
 193. **O anúncio recusa halo, grão e máscara.** Máscara é a cor aplicada só numa parte da imagem. O aviso aparece ao montar. Fazer quando um
     anúncio pedir. (COR S3)
 195. **A pessoa recortada sai um pouco mais escura que a tomada, no anúncio.** É 1,16 nível, em gravação comum. Consertar obriga a refazer os
@@ -200,11 +190,9 @@ imagens citadas estão em `artifacts/cor-2026-12/entregas/`. O visual da cor foi
 
 **Tempo, memória e disco**
 
-196. **Exportação mais lenta com cor.** A meta era perder no máximo 20%. A conversão de HDR (a imagem de luz mais forte dos celulares) deixa um
-    corte curto 24% mais lento e, com cor que muda ao longo do trecho, 61%. Em 4K, a cor que muda custa de 20% a 23%. Fazer: ler uma vez
-    só a tabela de cor que hoje é lida de novo em cada trecho. (COR S6)
-197. **Muita memória em 4K.** Doze trechos com cor que muda usam de 7,5 a 9 GB; com halo, 5,7 GB. Num computador com pouca memória, a exportação
-    espera na fila. A saída é a mesma do item 157. (COR S7)
+196. **Exportação mais lenta com cor.** A meta era perder no máximo 20%. Um corte HDR (a imagem de luz mais forte dos celulares) de 3 s já fica
+    nos 20%. Ainda passam: a cor que muda ao longo do trecho (29%) e muitos cortes HDR curtos (43% em vinte cortes de um terço de segundo).
+    Fazer: ler a tabela de cor uma vez por vídeo; hoje é uma vez por trecho. (COR S6)
 
 **Mensagens, números e arquivos**
 
@@ -220,6 +208,8 @@ imagens citadas estão em `artifacts/cor-2026-12/entregas/`. O visual da cor foi
     - o aviso de que a gravação do anúncio parece Log, com uma gravação Log de verdade;
     - halo e grão numa gravação HDR ou Log pela tela, e o grão em movimento, que só foi visto parado;
     - o painel com um leitor de tela de verdade;
+    - o giro novo de tom (28/12) numa gravação real, e um ajuste de cor só de um trecho num anúncio de verdade. Um azul puro, de logotipo ou LED, girado
+      para o ciano sai menos vivo que antes. Imagens de teste: `artifacts/pendencias-2026-12-28/cor/`;
     - cancelar a medida da cor automática no meio da leitura.
 
     (COR, «A conferir»)
@@ -266,7 +256,7 @@ O que falta: `docs/planos/melhorias-organizacao.md`.
 O que ainda deixa o ClipForge lento de mexer. Vem do levantamento pedido pelo usuário em 26/12/2026. A maior parte foi corrigida no mesmo dia, e
 aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as provas fica só nesta máquina, em
 `artifacts/modularidade-2026-12/relatorio.html`; o número entre parênteses é o do item lá. Fila, avisos e atalhos antigos têm item próprio (77,
-117, 162, 163, 169).
+117, 163, 169).
 
 ### Para uma próxima rodada
 
@@ -276,25 +266,8 @@ aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as 
 
 ### Quando alguém mexer ali
 
-239. **Pedido de anúncio: o que a conferência ainda deixa passar.** O programa que monta e o aplicativo já leem os mesmos exemplos. Faltam quatro
-    casos, e em todos o erro aparece tarde ou só de um lado:
-    - a imagem acelerada que não cobre o trecho inteiro: o aplicativo aceita, e a montagem recusa;
-    - a falta da camada de textos e animações ou da marca: a montagem só percebe na etapa que as usa;
-    - os limites máximos: só o aplicativo os confere;
-    - um campo novo que só a montagem lê, num grupo que aceita nomes livres: o teste não percebe.
-
-    (`picture.speed`, `overlay` e `brand`; `cases-edit.json`, `VerticalAdEditContract.cs`, `adlib.py`; item 1)
-240. **Programa que monta o anúncio: o que sobrou da divisão.** Ele já está em arquivos por assunto (`docs/index.html#anuncio-arquivos`).
-    - Mudar um filtro da pessoa recortada refaz também a base de anúncio que não tem pessoa recortada. Só custa tempo.
-    - A ordem em que a mudança de velocidade junta os quadros ainda depende de uma versão trocada à mão. O resto do som e da imagem já
-      percebe sozinho quando o código muda. (`RAMP_PLATE_VERSION`, `speed_ramp.py`)
-    - Quatro gravações de arquivo parecidas com a gravação segura continuam à parte. (`ad_delivery.py`, `music.py`, `ingest.py`, `site_source.py`)
-    - Mexer no som chama 289 testes em vez de 1.595, mas eles ainda montam anúncios completos e levam quase o mesmo tempo. (`AD_BUILD_FILES`)
-    - O guia do pedido está no limite de tamanho: antes de acrescentar algo, é preciso tirar ou mudar de arquivo. (`edit-json.md`, 8.000 tokens)
 242. **Pastas da tela: o que sobrou.** Os arquivos já estão em pastas por assunto (`docs/index.html#tela-pastas`).
     - Os testes da tela continuam todos numa pasta só, porque o mapa de testes cita sete deles pelo caminho. (`frontend/tests`, `scripts/suite_map.py`)
-    - Os campos de legenda da montagem ainda moram no arquivo da montagem. (`SequenceAssemblyEditor.tsx`, 476 linhas)
-    - Três imagens não são usadas por ninguém: vieram do modelo de site e podem sair. (`frontend/src/assets`)
     - Uma parte registrada sozinha pode não compilar, e o registro aceita. (`commit_paths.py`)
 243. **Sete arquivos grandes para dividir só quando alguém já for mexer neles** (usuário, 27/12/2026). Funcionam e não têm pressa. O relatório fica só
     nesta máquina, em `artifacts/modularidade-2026-12/arquivos-grandes.md`.
@@ -313,33 +286,21 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 
 Os itens 163 a 190 vêm das cinco peças produzidas em 26/12/2026 (Pill, Curiosidade, DataSound, Lotus na horizontal e uma cena em
 pixel art), a pedido do usuário. Nenhuma dificuldade impediu uma peça. «Conferido» quer dizer que a linha foi vista no código; o resto é
-relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram mais tempo, e 181 e 182 antes de outra história em pixel art.
+relato de quem produziu.
 
 ### Narração e legenda
 
-163. **Frase curta sai errada, e o `narrative.json` não controla parágrafo nem pausa.** O `narrate` manda um parágrafo por frase; com duas a
-    cinco palavras, `voxcpm2:designed-ptbr` engole ou inventa sons. A pausa é sempre zero (conferido: `composer.py:412`), embora a API
-    aceite `pauseAfterMilliseconds`, e `narrative-method.md:129` diz que o programa põe de 150 a 300 ms. As três peças com voz escreveram
-    um script próprio. Pronto quando o `narrative.json` diz onde quebrar o parágrafo e quanto esperar, e cinco frases de até três palavras saem
-    reconhecidas na transcrição.
-164. **A transcrição padrão erra em português.** Sem configuração, usa o Whisper `small` (conferido: `NarrationTranscription.cs:39`). Com o `medium`
-    e as palavras do tema, uma peça foi de cerca de 20 palavras erradas para 2. Usar o `medium` em português quando já estiver instalado e dar o
-    texto do roteiro como pista em cada narração: `Worker:Hotwords` vale para o servidor inteiro. O mesmo áudio também sai com outra
-    grafia a cada revisão; transcrever cada trecho sozinho evitaria isso.
-165. **A legenda não pode ser corrigida.** Ela mostra o que o Whisper ouviu, e duas peças saíram com uma palavra diferente do roteiro. Falta usar a
-    grafia do roteiro aprovado quando a palavra casa em tempo e posição, e aceitar troca ou retirada por índice no documento. Pronto quando
-    uma palavra muda sem gerar áudio nem mexer no tempo dela.
-166. **Refazer um trecho da narração é sorteio.** A tomada nova acerta uma cena e estraga outra. Não dá para voltar à anterior nem escolher a semente
-    por parágrafo, e cada revisão cria outro projeto de animação, com as imagens importadas de novo. Guardar as tomadas de cada trecho e deixar
-    escolher. O `POST /api/narration-tests` ajuda a achar a semente, mas o `composer.py` não o oferece (conferido); dois de cinco testes
-    falharam com «timestamp de segmento inválido», sem nova tentativa.
-167. **`align` e corte por palavra.**
-    - Número por extenso não casa com algarismo («dois mil e vinte e seis» e «2026»), e a palavra cai na cena errada.
-    - O fim da última palavra encosta na seguinte e esconde a pausa real. Aparar pelo silêncio do áudio.
-    - `wordEnd` não aceita folga, e o texto sai da tela no quadro em que a fala acaba.
-    - O trecho mal falado só é avisado no fim, pelo `align`. Comparar com o texto logo depois da síntese.
-168. **Legenda sobre imagem clara some.** O kit `pixel` não tem faixa de fundo opcional, e o destaque rosa do `cygana` perde contraste no claro. Nos
-    templates, a legenda também não aceita começo e fim próprios.
+163. **Frase de até três palavras ainda sai errada às vezes.** O `narrative.json` já diz onde quebrar e quanto esperar, o programa avisa o trecho
+    (`speech-check.json`) e a tela deixa voltar a uma tomada anterior ou gerar outra com semente. Mas a frase curta sozinha entre duas
+    pausas continua errada: 0 de 3 na prova de 28/12, com `voxcpm2:designed-ptbr`. Juntar a frase à vizinha resolve; falta uma saída para
+    quando ela precisa ficar sozinha.
+248. **Narração: o que sobrou da legenda e da conferência.** Medido em 28/12. Nada impede uma entrega.
+    - Cada revisão transcreve a narração inteira de novo, mesmo quando só um trecho mudou, e a conferência soma de 20 a 40 s por minuto de fala.
+      Quando a primeira passada sai com um tempo inválido, vem outra sem lote, que levou 73 s em 67 s de fala.
+    - Se a voz foge muito do roteiro, a transcrição com pista demora mais: de 109 para 354 s em 45 s de fala.
+    - Sem pista, o Whisper às vezes inventa ou perde uma palavra, e o aviso é falso: quem decide é quem ouve.
+    - A tela diz quando a fala não foi conferida, mas não lista os trechos para ouvir. O `composer.py` lista.
+    - `fromWord` e `toWord` de um intervalo sem palavra nenhuma não dão aviso, e uma faixa da cor do destaque esconde o destaque.
 
 ### Fila e testes
 
@@ -358,162 +319,62 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
     - conferir a medida num trabalho de verdade do Blender;
     - separar os renders da API em `queue_waits.py`: o histórico não leva o rótulo, então corte, carrossel, narrativa e música de anúncio
       saem numa linha só. O `job-memory.json` já guarda cada um separado.
-162. **Dificuldades com o rodador e a fila.** Relatadas em 25 e 26/12. Nenhuma impede o trabalho:
-    - o «pico de» que o rodador mostra é memória comprometida, e a reserva usa outra medida: `scripts` mostra 1.287 MiB e reserva por 277;
-    - o limite de tempo de um teste soma os casos de um `[Theory]` do .NET, e a mensagem não diz isso;
-    - `sons.py compor` ainda declara à fila o tempo e a memória de antes de 25/12, quando compor ficou três vezes mais rápido;
-    - a suíte `library` lê `animation/dist`, que não vai para o Git, e falha numa pasta aberta à mão até alguém rodar a suíte `animation`. A pasta
-      aberta por `agent_folder.py` já vem com ele;
-    - `whisper_lock.py -- powershell Wait-Process` ensina à reserva a memória de quem só espera, não a do Whisper;
-    - em Edição, a voz já limpa no cache não avisa a reserva, porque a conta da memória nunca incluiu o limpador;
-    - o `commit_paths.py` recusa pasta: é preciso dizer cada arquivo. Os arquivos que todos mudam, como a página de arquitetura, só entram por
-      `--take`, mesmo quando um agente só mexeu. E ele olha a pasta em que foi chamado, não a pasta em que ele está.
-201. **Testes perto do limite de tempo.** Podem reprovar na validação completa sem defeito nenhum, quando a máquina está cheia:
-    - `ReframingPreservesHistorical…` e `TheOldControlsCount…`: o teste é curto, e o que pesa é a partida do .NET;
-    - `AFileAloneInItsStage…` soma de 2,2 a 2,5 s nos oito casos, com limite de 3;
-    - o desenho de uma gravação HDR leva de 8 a 10 s, com limite de 15;
-    - `the marks of a match are made with the keyboard…` (`colorPanel.test.ts`) esperou 15 s por uma imagem com a máquina cheia, em 27/12, e passou
-      sozinho em 0,3 s. Achar por que a imagem não chega, em vez de esperar mais.
-
-    Fazer: diminuir a preparação de cada um, sem aumentar limite.
+201. **Testes perto do limite de tempo.** Podem reprovar na validação completa sem defeito nenhum, quando a máquina está cheia, e não se achou
+    preparação para cortar neles:
+    - `ReframingPreservesHistorical…` (1,7 s) e `TheOldControlsCount…` (2,0 s), com limite de 3 s: o que pesa é a partida do .NET;
+    - o desenho de uma gravação HDR leva 9 s em dois casos, com limite de 15.
 241. **Proteções dos testes: o que elas não pegam.** São as que evitam a fila parada de 26/12:
     - uma pasta com o rodador antigo não espera a validação completa e não grava a causa da falha. Passa quando a pasta receber a versão nova;
     - o teste lento é cobrado de quem o criou. Se outra linha de trabalho nesta máquina já tem aquele commit, só a validação completa cobra;
-    - a conferência do mapa de testes não vê caminho montado aos pedaços nem quem lê uma pasta inteira (`test_map_reads.py`);
-    - a que segura a cor separada do resto não vê uma ligação escrita só com `var` (`ColorBoundaryTests`);
+    - a conferência do mapa de testes não vê quem lê uma pasta inteira (`test_map_reads.py`);
+    - a que segura a cor separada do resto não vê chamadas encadeadas, sem variável no meio (`ColorBoundaryTests`);
     - todo agente precisa mexer no mapa de testes, e um espera o outro (`scripts/suite_map.py`);
-    - um teste sem fim do .NET, do Node ou marcado `render` não tem prazo. Os outros do Python param em 10 minutos (`HANGS_S` em
-      `scripts/pytest_suite_part.py`), depois de um que girou duas horas em 27/12;
-    - `test_suite_map.py` lê testes em C#, mas mudar um deles não o chama;
+    - teste sem fim para em 10 minutos, ou em 30 se for `render`. Só os programas do tipo `script` seguem sem prazo;
     - o aviso de testes novos soma 69 s de entregas já aceitas depois de 24/12: refazer a lista. (`scripts/test-time/existing.json`)
     - os limites do sinal que diz se cabe mais um agente vieram de um dia só. A partir de 02/01/2027, com uma semana de registro, refazer a conta.
       (`scripts/agent_folder.py`)
 169. **Trabalho curto preso atrás de longo, com várias produções ao mesmo tempo.** Em 26/12: 7 s de trabalho esperaram 12 min, 1 min esperou 14 e
-    20 s esperaram 5 min 31 s. Nos trabalhos da cor, um teste de 5 s esperou até 4 min. Além da espera:
-    - a transcrição da narração ocupa a vaga da placa de vídeo, e os agentes relatam que o Whisper roda no processador;
-    - o `composer.py` só mostra «queued 0%». O motivo da espera já existe em `GET /api/jobs/{id}` e na tela, mas a rota que ele consulta
-      (`/api/animation/renders/{id}/wait`) não o preenche;
-    - a estimativa do `narrate` apareceu como 40.000 s;
+    20 s esperaram 5 min 31 s. A voz já declara quanto deve levar, e a espera aparece no comando com o motivo. Falta:
+    - a transcrição reserva 84% do processador e em 28/12 esperou mais de 20 min atrás de testes;
     - desenho em navegador, sem placa, não tem linha própria: a mais parecida reserva 86% do processador e o trabalho usou 8%. Falta também
       declarar processador e memória medidos na chamada;
-    - a primeira consulta de vozes numa cópia nova do servidor passou de 3 min, sem mostrar andamento;
     - no `dev_server.py api`, a porta fica no fim de uma saída longa de migrações.
-157. **Exportar muitos cortes gasta memória demais.** Vale para a vertical e para o QC: a exportação deitada longa já sai em
-    pedaços. O FFmpeg abre todos os trechos da sequência de uma vez, e cada um guarda quadros
-    até a sua hora: 50 cortes simples de um original em 1080p usaram 3,5 GB, e em 4K passam de 4,4 GB (a conta dá 7,4 GB; num 4K de
-    celular, em HEVC de 10 bits, uns 12 GB). A fila já espera a memória certa, mas num notebook ou com outro programa aberto pode faltar.
-    Cada transição abre o original mais uma vez, e o comando do Windows aceita umas 170 entradas: pela conta, 85 cortes com transição em
-    todos já passam do limite numa rodada só. Com desfoque e janela que anda em 4K, o FFmpeg compromete até 18 GB e usa 6,5, e a fila não
-    conta o comprometido. A medição da voz também abre até 100 trechos de uma vez, fora da conta.
-    Estudar abrir cada trecho só na sua hora, ou desenhar em partes, sem mudar a imagem. (`SequenceRenderPlan`)
 119. **Estalo de 1 ms em vídeo da Edição sem música: corrigir muda o som de hoje.** O codificador AAC do FFmpeg pode criar um pico
     curto acima do teto. Com música já está corrigido (`-aac_pns 0`). Sem música, usar a mesma opção muda o arquivo de som de todo
     vídeo novo; na fala da prova o estalo não apareceu. Medir em vídeos reais e perguntar ao usuário antes de mudar.
-244. **Gravar numa pasta sem permissão pode girar sem fim, fora do anúncio.** No Windows, o Python tenta outro nome sem parar em vez de dar o
-    erro. No anúncio já foi corrigido (`verticalad/scripts/comum/safe_write.py`). Falta na fila (`scheduler/jobqueue.py`, em dois lugares) e na
-    biblioteca de vozes (`worker/narration/voicebase/manifest.py`). Só acontece se a pasta perder a permissão de gravar.
 
 ### Estúdio em pixel art
 
 Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/relatorios/`. O estúdio está em
 `pixelstudio/`, e o processo, na Skill `clipforge-story-animation`.
 
-181. **Sombra com forma própria.** O ator só liga ou desliga a sombra (conferido: `Ator`, em `motor/atuacao_.py`), e a luz de `focos` não projeta nenhuma
-    (conferido: `motor.py:628`). A solução da cena está no acervo (`acervo/objetos/sombra_com_forma.py`), mas depende da ordem interna de `cena()`
-    e repete a conta de luz do motor: se uma delas mudar, a sombra sai errada sem aviso. Levar ao estúdio, com forma, luz e tom escolhidos no
-    plano, e devolver o tom de cada ponto antes da cor. Faltam também:
-    - avisar quando a pessoa tem a sombra comum e a projetada ao mesmo tempo;
-    - a sombra seguir o passo do ator pelo nome;
-    - a silhueta em resolução maior, porque ampliada o cabelo vira chifre ou coroa;
-    - sombra pequena sobre objetos miúdos, que hoje se quebra e some.
-182. **Direção da luz no rosto de perto.** A luz vem sempre do alto, à esquerda (conferido: `gente/rosto.py:60`). O acervo já tem a luz de baixo
-    (`acervo/efeitos/luz_de_baixo.py`), feita completando funções em memória. Falta ser opção do `Close`.
-183. **Corpo, mãos e roupa.**
-    - Mão de perto por juntas, com pose livre: o estúdio só tem poses junto ao rosto, e `mao_solta` desenha uma por vez.
-    - Troca de duas mãos para uma sem que um braço suma de um quadro para o outro. Não resolvido na cena.
-    - Roupa comprida que se dobra no chão quando a pessoa agacha.
-    - Registro oficial para um corte de roupa novo: hoje só trocando função do módulo em memória.
-    - A semente do cabelo na ficha: os fios saem das letras do id (conferido: `gente/gente_cabeca.py:314`), e mudar o id muda o cabelo.
-    - Rosto reduzido no meio do plano perde a boca: redesenhar olhos e boca no tamanho final.
-    - Close só de frente e de perfil.
-184. **O `confere` e as folhas não mostram movimento.** Sombra que desliza e mão que se solta do puxador só apareceram olhando 12 quadros por
-    segundo. Falta um comando que grave essa folha por plano. E ainda:
-    - não parar na história «Casa comigo», da Irisac: quebra no plano 23, porque o close sai da tela (`_olha`, em `motor/render_.py`);
-    - aceitar uma lista de planos: numa cena de 26 planos ele leva cerca de 3 min;
-    - marcar um aviso como intencional, para um novo não se perder entre os outros;
-    - reconhecer expressão registrada pela própria história, hoje acusada como inexistente.
-185. **Legenda de história sem voz.** A do estúdio segue o ritmo da voz e mostra um nome por plano. Falta o modo mudo, com o nome em cada fala.
-186. **Erros e avisos que não ajudam.**
-    - `Close(nome=...)` é ignorado sem aviso, e a boca para de falar. O `Ator` aceita o mesmo argumento.
-    - Vídeo criado num arquivo auxiliar derruba o render com «processo encerrado de repente», sem dizer que a variável `v` não foi achada.
-    - Script fora do `video.py` falha se `_aplica` e `monta` não vierem antes, e o erro não diz o
-      que fazer.
-    - A folga das falas esticou três planos sem avisar.
-    - `letra_tela` com a largura da peça dá um erro interno do NumPy.
-    - O `final` não sobrescreve, o que é bom, mas só diz o nome novo na última linha.
-    - `acervo.py listar` falha no Python do sistema, por falta do NumPy, sem indicar a `.venv`.
-187. **Cenário e movimento.** A parede direita some em sala larga, sem aviso (conferido: `motor.py:328`, só com `dir<3`). Com `limpa=True`, luz fraca
-    na parede vira curvas grandes. O `Tremor` vai até 1,5 vaivém por segundo (conferido: `motor/movimento_.py`), pouco para mão nervosa.
-188. **Acervo e guias.** Não há tipo para uma técnica, como a da sombra. A folha não mostra efeito de close nem filtra só os itens novos. Peça de uma
-    história não serve como objeto comum sem importar o arquivo em cada lugar. `GENTE.md` e
-    `ROSTO.md` trazem medidas só da vertical. A voz projetada em português é masculina (conferido: `appsettings.json:52`), e história com mulher
-    fica sem voz (veja o item 24).
+183. **Corpo, mãos e roupa: o que falta.** Pede o olho do usuário em cada desenho:
+    - mão de perto por juntas, com pose livre: o estúdio só tem poses junto ao rosto, e `mao_solta` desenha uma por vez;
+    - troca de duas mãos para uma sem que um braço suma de um quadro para o outro;
+    - roupa comprida que se dobra no chão quando a pessoa agacha;
+    - close em outros ângulos: hoje, só de frente e de perfil.
+246. **Opções novas para ver quando quiser.** Nascem desligadas, e nenhum vídeo antigo as usa: a sombra projetada, a luz do rosto vinda de baixo ou da
+    direita (`Close(luz_de=...)`) e a boca nítida em rosto pequeno (`boca_nitida=True`), que em alguns tamanhos parece bigode. Com a luz de baixo, a
+    mão na frente do rosto segue com a luz comum. O movimento só foi visto em folhas de quadros. Imagens: `artifacts/pendencias-2026-12-28/pixel/`.
+188. **Acervo: o que falta.** A voz projetada em português é masculina (`appsettings.json`), e história com mulher fica sem voz (veja o item 24). A
+    biblioteca não tem o tipo «técnica», que só aparece no `acervo.py`. A conta que projeta a sombra está em dois lugares: `acervo/objetos/sombra_com_forma.py`
+    e `motor/sombra_.py`.
 
 ### Motor de animação
 
-170. **Peça sem narração não entra no `composer.py`.** O `narrative.json` exige narração, e o `save` só aceita projeto que já existe (conferido:
-    `composer.py:626`). Pronto com cena por duração no `narrative.json` e `save --new-project "Nome"`.
-171. **A API não devolve o relatório de áudio.** As Skills prometem `output.audio` (conferido: `references/audio.md:104` e `SKILL.md:302` do motor), mas a
-    resposta de `AnimationEndpoints.cs` não o traz. Incluir e mostrar no `composer.py render`.
-172. **`composer.py asset` recusa Lottie.** A API aceita `.json` (conferido: `AnimationAssetStore.cs:71`); a lista do comando, na linha 687, não.
-173. **Fonte que não é página da internet.** O `narrative.json` exige endereço HTTP, e história da própria empresa não tem. Conta própria também não
-    cabe em `data[]`, que pede endereço e pelo menos dois pontos.
-174. **Documentação e guias desencontrados.**
-    - O manifesto compilado fica atrás do código sem aviso.
-    - `brand/pixel.guide.ts:24` diz que o corte seco é a única transição do documento, e a v2 aceita outras (conferido).
-    - `lotus.guide.ts`, linhas 21, 27 e 30, conflita com outras regras, segundo o roteirista: voz do usuário, legenda e logotipo montado.
-    - Padrões que brigam com o kit `cygana`: o número da seta curva nasce laranja, que o guia proíbe, e o rótulo do `diagram.icon-draw` pede a
-      fonte manuscrita, que o kit não tem. O guia também não lista `curiosity.scene`.
-    - `character-script.md:17` diz que o motor não tem personagem, e ele tem `character.client` (conferido).
-    - `elements-perspective.md` não avisa que as cenas são só verticais (conferido).
+174. **O guia da Lotus se contradiz.** `lotus.guide.ts`, linhas 21, 27 e 30, conflita com outras regras do projeto: voz do usuário, legenda e
+    logotipo montado. Depende do usuário dizer qual vale.
 175. **Vídeo horizontal: faltam elementos.** Cenas em perspectiva, telas de aparelho, janela e terminal e o personagem só aceitam o vertical. A peça
     horizontal usou placas verticais.
-176. **Templates fechados demais.** `curiosity.scene` e `story.*` não aceitam camada extra, nota de fonte nem legenda que comece no meio. O
-    `story.hook-reveal` fixa o texto em y 760. No `story.myth-truth`, a explicação (y 1360) bate na legenda (y 1380).
-177. **`media.image` pinta fundo opaco atrás de PNG transparente.** `background` tem padrão `bg` (conferido: `media/shared.ts:66`). Falta `none`.
-178. **Texto.**
-    - `text.marker-highlight` ignora quebra manual e espaço que não quebra.
-    - `text.kinetic-word-stack` à esquerda entra de fora da margem, gera erro no lint e não tem `x`.
-    - `text.scene-title` não tem `keywordColor`: num gráfico, a cor da marca apontou para a linha errada.
-    - `basic.text` não tem largura própria e pode quebrar fora da área segura.
-    - `text.formula-block` não encolhe para caber.
-    - `keyword-pill.scene` separa a vírgula que vem depois da palavra-chave (`keyword-pill/hook.ts`).
-    - `label.source-footnote` nasce em y 1746, fora da área segura (conferido).
-    - Rótulos do `curiosity.scene` são pequenos e de tamanho fixo.
-179. **Gráficos e DataSound.**
-    - O título da métrica escolhe o corpo pelo número de letras e deixa palavra solta na segunda linha (conferido: `MetricView.tsx:68`).
-    - `data.line-chart` esconde a escala e o eixo, mas não as linhas da grade, e o `motion.zoom-pulse` numa série sobreposta a amplia junto.
-    - `data.sprite-swarm` abre buracos quando a grade não fecha, e o tamanho do ponto depende da caixa.
-    - O layout `safe` do DataSound gera dois avisos fixos por métrica, que escondem os que importam.
-    - Só um `audio.sonify` por documento: comparar dois sons exige dois projetos e dois renders da mesma imagem.
-    - Não há como conferir o tom sem ouvir: exportar o tom por quadro. Quedas curtas quase não se ouvem.
-    - O ícone `baby` sorri, e em assunto triste falta uma versão neutra. O kit `atomx` não tem cores `data.*`.
-180. **Movimento e formas.**
-    - `media.ken-burns` não desliza com zoom 1, e a descrição do foco parece um deslocamento.
-    - `basic.block` sempre entra com animação: falta um retângulo parado. Dois retângulos encostados mostram uma emenda.
-    - `diagram.curved-arrow` sempre desacelera no fim (`diagram/draw.ts:25`), e o número tem tamanho fixo, 28 px na vertical e 40 na horizontal (conferido: `CurvedArrow.tsx:58`).
-    - `diagram.tree` não abre cada folha numa palavra.
-    - O gesto da Lotus calcula o ângulo pelo índice, e não pela posição do bloco (conferido: `radialAngle`, em `brand/gesture.ts`).
-189. **Cenas prontas.**
-    - `data.timeline-scroll` refaz o passo anterior no começo da cena: falta dizer em que marco ela já começa parada.
-    - `scene.team-room` recusa pasta sem nome, e o nome reprova no lint por tamanho e contraste. As salas só trocam de tomada por palavra
-      (conferido: `scene/rooms/entry.ts:53`), o que não serve a peça sem voz.
-190. **Lint e imagem final.**
-    - A dissolvência mistura os textos da cena que sai e da que entra no mesmo lugar, sem aviso.
-    - Degradê escuro ganha faixas no MP4: no brilho da Lotus, saltos de 3 a 7 níveis, contra 1 ou 2 no original. Conserto provável, não testado:
-      `texture.grain` por cima.
+179. **O kit `atomx` não tem cores `data.*`.** Um gráfico com essa marca precisa das cores escolhidas pelo usuário.
+190. **Faixas no degradê, efeitos sonoros e ilustração.**
+    - O brilho padrão da Lotus ganha faixas no MP4. O granulado de 0,03 a 0,10 foi testado e não resolve; um brilho de até 0,06 de força ou 400 px
+      de raio quase não mostra faixa. O lint avisa quando o documento passa do brilho da marca. Mudar o padrão é decisão do usuário
+      (folha em `artifacts/pendencias-2026-12-28/motor/190-faixas-do-degrade-no-mp4.png`, só nesta máquina).
     - Efeitos sonoros continuam faltando no documento, e uma peça ficou sem os dela. (MOT S18)
     - O motor não gera ilustração: as imagens de fundo de duas peças foram desenhadas em código, fora dele.
+249. **Exemplos do motor que reprovam no lint.** `caption-ground-demo`, `horizontal-base-demo` e `parts-demo` têm erro de contraste ou de área segura
+    (28/12, origem não investigada). Consertar o exemplo ou dizer nele por que está assim.
 140. **Canal novo sem marca e voz em português sem placa.** Todo kit visual é de uma marca, e criar um exige código. E a API só
     oferece, em português, vozes que usam a placa de vídeo: falta o Kokoro em português.
     Caminho previsto: o projeto descreve o kit num arquivo (cores, fontes, logo), com um kit neutro de partida. Em 25/12/2026 o
@@ -526,16 +387,15 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 159. **Movimento na tela: o que ainda é na aba JSON.** No Studio da animação já se arrastam a curva, os pontos e o caminho. Repetição,
     tremor, a fonte de um vínculo e o `id` de um nó do caminho ainda se escrevem na aba JSON. Passar por um ponto do meio sem parar
     pede calcular a curva à mão: a tela não faz essa conta.
+250. **Duplicar cena com camadas ligadas.** No Studio, a cópia ganha camadas com `id` novo, mas as ligações continuam apontando para as da cena
+    original (`layerRef` e vínculo de movimento), e a revisão é recusada até alguém corrigir na aba JSON. Já era assim antes de 28/12.
+
 ### Material de teste e ferramentas
 
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência: falta escolher a referência em cada pedido. (VOZ S2)
 
 ### Edição
 
-135. **Edição na tela deitada: falta o resto.** O QC da sequência inteira ainda é uma rodada só do FFmpeg: gasta muita memória
-    em vídeo longo e não roda com cerca de 170 cortes ou mais (cada transição conta como um corte). Até lá, confira em janelas (`startFrame` e `endFrame`).
-    As capacidades ainda não dizem se o original do projeto pede a escolha de `original` (a tela só pergunta depois da recusa).
-    Os pontos de partida e os limites de `personFraming` não vêm nas capacidades: a tela repete os de `SequenceHorizontalPerson`.
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
     os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
     também não olham os vídeos da Edição.
@@ -558,11 +418,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     - Sem material gravado antes ou depois do corte, recusa com mensagem clara.
     - Pronto quando 0,3 s e 0,6 s saem no quadro certo, sem repetir fala, sem estalo e sem buraco de volume, em −14 LUFS e até −1,5 dBTP.
     - No fim, antes e depois para o usuário ouvir: a aprovação do som é dele. O item 106 se decide junto.
-237. **«Cortes do projeto», a parte antiga: três defeitos pequenos.** Já eram assim antes da cor:
-    - a barra pula de 5% para 95%, sem mostrar o andamento (`JobQueue`). A exportação da sequência já mostra;
-    - o cartão do corte diz «queued», em inglês, e a contagem diz «1 cortes» (`ProjectEditor`);
-    - em «Novo corte», o início e o fim só aceitam décimos de segundo.
-106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
+106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). O «Novo corte» também cria cortes assim. Corrigir muda o som de hoje:
     decidir na etapa de J-cut e L-cut.
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído
     artificiais. Falta conferir com três gravações reais do usuário (rua, vento e gente em volta, de 30 a 60 s cada), que ele

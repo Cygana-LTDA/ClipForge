@@ -15,7 +15,7 @@ import { ContainerCaption } from '../../elements/text/caption/Caption.tsx';
 import { TypewriterView } from '../../elements/text/typewriter/Typewriter.tsx';
 import { MenuView } from '../../elements/ui/menu-cursor/MenuCursor.tsx';
 import { TerminalView } from '../../elements/ui/terminal/Terminal.tsx';
-import { useFontFamily } from '../../runtime/environment.tsx';
+import { useDiagramFont, useFontFamily } from '../../runtime/environment.tsx';
 import { useFrame, useScene } from '../../runtime/frame-context.tsx';
 import { joinPointer, textMark } from '../../runtime/text-marks.ts';
 import { useNarrationWords } from '../../runtime/words.tsx';
@@ -191,7 +191,7 @@ export function DevBoard({ props, captionVersion = 1, iconVersion = 1 }: { props
   const scene = useScene();
   const words = useNarrationWords();
   const resolve = useColorResolver();
-  const fonts: Fonts = { hand: useFontFamily('hand'), mono: useFontFamily('mono'), display: useFontFamily('display'), body: useFontFamily('body') };
+  const fonts: Fonts = { hand: useDiagramFont('hand'), mono: useFontFamily('mono'), display: useFontFamily('display'), body: useFontFamily('body') };
   const steps = props.steps ?? [];
   const plan = planSteps(steps, words, scene.startFrame);
   if (!plan.ok) throw new Error(`runtime.render_failed: dev-board: ${plan.reason}`);
@@ -284,4 +284,9 @@ export function DevBoardV2({ props }: { props: DevBoardProps }) {
 /** dev-board.scene v3: v2 with the base of the laptop icon closed. */
 export function DevBoardV3({ props }: { props: DevBoardProps }) {
   return <DevBoard props={props} captionVersion={5} iconVersion={2} />;
+}
+
+/** dev-board.scene v4: the caption follows text.caption v7. */
+export function DevBoardV4({ props }: { props: DevBoardProps }) {
+  return <DevBoard props={props} iconVersion={2} captionVersion={7} />;
 }

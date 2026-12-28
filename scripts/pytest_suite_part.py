@@ -10,13 +10,11 @@ import time
 import pytest
 
 from suite_parts import RECORD_ENV
+from time_limit import HANGS_S, RENDER_HANGS_S
 
 _seconds: dict[str, float] = {}
 _facts: dict = {}                           # of the test that is running
 _preparing = 0
-# One test, with its preparation: hundreds of times what one without the `render` mark may take. A loop without end held the
-# machine for two hours (27/12/2026), because the runner only waits for the process. A test that renders has no such limit.
-HANGS_S = 600
 _screen = os.dup(2)                         # pytest takes the file 2 of each test for itself
 
 
@@ -49,8 +47,7 @@ def pytest_deselected(items):
 def pytest_runtest_protocol(item):
     """The watch is a thread of the interpreter: it works in a loop of pure Python and in a test that changed `time`. It says
     where every thread was and ends the process with code 1; the runner ends the ones that the test had started."""
-    if not item.get_closest_marker("render"):
-        faulthandler.dump_traceback_later(HANGS_S, file=_screen, exit=True)
+    faulthandler.dump_traceback_later(RENDER_HANGS_S if item.get_closest_marker("render") else HANGS_S, file=_screen, exit=True)
     try:
         yield
     finally:

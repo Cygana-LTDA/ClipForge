@@ -64,6 +64,13 @@ public interface IExternalProcessRunner
 {
     Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null);
     Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput, Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null);
+
+    /// <summary>Runs a program that takes or gives bytes, and not lines, by its standard input or output. It ends when the program and both sides end. A side that
+    /// fails ends the program too, and its error is the one that comes out, unless the program had already failed by itself.</summary>
+    /// <param name="write">Fills the standard input, which is closed after it. Null gives none.</param>
+    /// <param name="read">Takes the whole standard output. Null keeps it as text in the result.</param>
+    Task<ProcessResult> RunPipedAsync(string executable, IEnumerable<string> arguments, Func<Stream, CancellationToken, Task>? write, Func<Stream, CancellationToken, Task>? read,
+        CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) => throw new NotSupportedException("Este executor não liga um programa a outro.");
 }
 
 public sealed class ProcessRunner(ILogger<ProcessRunner> logger) : IExternalProcessRunner
@@ -71,10 +78,17 @@ public sealed class ProcessRunner(ILogger<ProcessRunner> logger) : IExternalProc
     public async Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
         => await RunStreamingAsync(executable, arguments, null, null, ct, workingDirectory, timeout);
 
-    public async Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput,
-        Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
+    public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput,
+        Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
+        RunAsync(executable, arguments, onStandardOutput, onStandardError, null, null, ct, workingDirectory, timeout);
+
+    public Task<ProcessResult> RunPipedAsync(string executable, IEnumerable<string> arguments, Func<Stream, CancellationToken, Task>? write, Func<Stream, CancellationToken, Task>? read,
+        CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) => RunAsync(executable, arguments, null, null, write, read, ct, workingDirectory, timeout);
+
+    private async Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput, Action<string>? onStandardError,
+        Func<Stream, CancellationToken, Task>? write, Func<Stream, CancellationToken, Task>? read, CancellationToken ct, string? workingDirectory, TimeSpan? timeout)
     {
-        var psi = new ProcessStartInfo { FileName = executable, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = workingDirectory ?? Environment.CurrentDirectory };
+        var psi = new ProcessStartInfo { FileName = executable, RedirectStandardInput = write is not null, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = workingDirectory ?? Environment.CurrentDirectory };
         // ffprobe emits JSON strings as UTF-8 even under a different Windows console code page.
         if (Path.GetFileNameWithoutExtension(executable).Equals("ffprobe", StringComparison.OrdinalIgnoreCase))
             psi.StandardOutputEncoding = Encoding.UTF8;
@@ -85,11 +99,17 @@ public sealed class ProcessRunner(ILogger<ProcessRunner> logger) : IExternalProc
         if (!process.Start()) throw new InvalidOperationException($"Não foi possível iniciar {executable}.");
         Scheduling.JobProcessPriority.Apply(process);
         Scheduling.JobMemoryMeter.Watch(process);
-        var stdoutTask = ReadLinesAsync(process.StandardOutput, stdout, onStandardOutput);
-        var stderrTask = ReadLinesAsync(process.StandardError, stderr, onStandardError);
-        var outputTask = Task.WhenAll(stdoutTask, stderrTask);
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(timeout ?? TimeSpan.FromHours(6));
+        var (broken, stopped) = ((Exception?)null, false);
+        var stdoutTask = read is null ? ReadLinesAsync(process.StandardOutput, stdout, onStandardOutput) : SideAsync(() => read(process.StandardOutput.BaseStream, timeoutCts.Token));
+        var stderrTask = ReadLinesAsync(process.StandardError, stderr, onStandardError);
+        var stdinTask = write is null ? Task.CompletedTask : SideAsync(async () =>
+        {
+            await using var input = process.StandardInput.BaseStream;
+            await write(input, timeoutCts.Token);
+        });
+        var outputTask = Task.WhenAll(stdinTask, stdoutTask, stderrTask);
         try
         {
             await process.WaitForExitAsync(timeoutCts.Token);
@@ -109,9 +129,28 @@ public sealed class ProcessRunner(ILogger<ProcessRunner> logger) : IExternalProc
             }
             throw;
         }
+        // A program that ends by itself breaks the pipe of who was writing to it: what it says is the reason, and not the pipe.
+        if (broken is not null && (stopped || broken is not IOException)) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(broken);
         var result = new ProcessResult(process.ExitCode, stdout.ToString(), stderr.ToString());
         if (result.ExitCode != 0) throw new ProcessFailedException(executable, result);
+        if (broken is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(broken);
         return result;
+
+        // A side that fails would leave the program waiting for it. It goes first, so that a program that was ending can say why.
+        async Task SideAsync(Func<Task> side)
+        {
+            try { await side(); }
+            catch (Exception error)
+            {
+                if (error is IOException)
+                    try { await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(1)); }
+                    catch (TimeoutException) { }
+                broken ??= error;
+                if (process.HasExited) return;
+                stopped = true;
+                ProcessTreeKiller.Kill(process);
+            }
+        }
     }
 
     private static async Task ReadLinesAsync(StreamReader reader, StringBuilder capture, Action<string>? callback)

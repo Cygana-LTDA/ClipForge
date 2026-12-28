@@ -118,7 +118,12 @@ public sealed record AnimationCompositionSonify(string Mode, string Scale, strin
     /// a series that only rises stays at maxHz; kept as an option to compare by listening.
     /// </summary>
     public const string ScreenScale = "screen";
-    public static readonly IReadOnlyList<string> Scales = [SeriesScale, ScreenScale];
+    /// <summary>
+    /// Level = head value between the lowest and the highest value of the series, without the zero of the chart: a short
+    /// fall far from zero takes more of the pitch range, and the pitch no longer follows the height as drawn.
+    /// </summary>
+    public const string RangeScale = "range";
+    public static readonly IReadOnlyList<string> Scales = [SeriesScale, ScreenScale, RangeScale];
     public static readonly IReadOnlyList<string> Waveforms = ["sine", "triangle", "square", "sawtooth"];
     public const string DefaultWaveform = "sine";
     public const double DefaultMinHz = 220;
@@ -126,7 +131,17 @@ public sealed record AnimationCompositionSonify(string Mode, string Scale, strin
     public const double DefaultVolume = 0.5;
     public const double LowestHz = 40;
     public const double HighestHz = 4000;
+
+    /// <summary>Scenes with a sound of their own, complete (what an item leaves out came from the document's). Null when none.</summary>
+    public IReadOnlyList<AnimationSceneSonify>? Scenes { get; init; }
+
+    /// <summary>The sound of a scene: its own, or the one of the document.</summary>
+    public AnimationCompositionSonify For(string sceneId) =>
+        Scenes?.FirstOrDefault(item => string.Equals(item.Scene, sceneId, StringComparison.OrdinalIgnoreCase))?.Sound ?? this;
 }
+
+/// <summary>One item of <c>audio.sonify.scenes</c>.</summary>
+public sealed record AnimationSceneSonify(string Scene, AnimationCompositionSonify Sound);
 
 /// <summary>The narration as written in <c>audio.narration</c>; it starts at frame 0 of the document.</summary>
 public sealed record AnimationNarrationReference(
@@ -137,6 +152,8 @@ public sealed record AnimationNarrationReference(
 /// <summary>
 /// One word of the transcript revision on the frame grid: <c>startFrame</c> is the floor of its
 /// start and <c>endFrame</c> (exclusive) the maximum of the ceiling of its end and start + 1.
+/// <see cref="Text"/> is what the captions write: the word as heard, or the one of <c>captionFixes</c> (<see cref="AnimationCaptionFix"/>),
+/// empty when the document hides it. Index and frames are always the transcript's.
 /// </summary>
 public sealed record AnimationCompositionWord(int Index, string Text, int StartFrame, int EndFrame);
 
@@ -151,16 +168,26 @@ public sealed record AnimationDataSeries(
 
 public sealed record AnimationDataPoint(double X, double Y);
 
-public sealed record AnimationDataSource(string Publisher, string? Title, string Url, string AccessedAt);
+/// <summary>Where a number came from: a web page (<see cref="Url"/>) or, with <see cref="Origin"/> (v2), something that has no
+/// address, told in <see cref="Note"/>. Never both.</summary>
+public sealed record AnimationDataSource(string Publisher, string? Title, string? Url, string AccessedAt, string? Origin = null, string? Note = null)
+{
+    /// <summary>A document that is not on the internet: a contract, the minutes of a company, a book.</summary>
+    public const string DocumentOrigin = "document";
+    /// <summary>The author's own arithmetic; the note shows it.</summary>
+    public const string CalculationOrigin = "calculation";
+    public static readonly IReadOnlyList<string> Origins = [DocumentOrigin, CalculationOrigin];
+}
 
 /// <summary><c>{ id, version }</c> of a template or an element.</summary>
 public sealed record AnimationEntryReference(string Id, int Version);
 
 /// <summary>
 /// Scene timing as written: exactly one of <see cref="DurationFrames"/> or the inclusive word
-/// range <see cref="WordStart"/>..<see cref="WordEnd"/>.
+/// range <see cref="WordStart"/>..<see cref="WordEnd"/>, which <see cref="TailFrames"/> (v2) may hold for
+/// some frames after the last word.
 /// </summary>
-public sealed record AnimationSceneTiming(int? DurationFrames, int? WordStart, int? WordEnd)
+public sealed record AnimationSceneTiming(int? DurationFrames, int? WordStart, int? WordEnd, int? TailFrames = null)
 {
     public bool IsWordTimed => WordStart is not null;
 }
@@ -168,7 +195,7 @@ public sealed record AnimationSceneTiming(int? DurationFrames, int? WordStart, i
 /// <summary>
 /// A scene with absolute <see cref="StartFrame"/> (inclusive) and <see cref="EndFrame"/>
 /// (exclusive). A template scene has <see cref="Template"/> and <see cref="Props"/> (defaults
-/// applied); a layers scene has <see cref="Layers"/>.
+/// applied), and since v2 may have <see cref="Layers"/> drawn over it; a layers scene has only those.
 /// </summary>
 public sealed record AnimationCompositionScene(
     string Id,

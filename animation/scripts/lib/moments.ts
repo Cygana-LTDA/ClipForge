@@ -21,6 +21,7 @@ export function phrases(words: readonly ResolvedWord[]): { frame: number; end: n
   const out: { frame: number; end: number; text: string }[] = [];
   let open = true;
   for (const word of words) {
+    if (word.text === '') continue; // hidden by captionFixes
     const last = out[out.length - 1];
     if (open) out.push({ frame: word.startFrame, end: word.endFrame, text: word.text });
     else Object.assign(last, { end: word.endFrame, text: `${last.text} ${word.text}` });
@@ -73,8 +74,10 @@ export function momentsOf(composition: ResolvedComposition): Moment[] {
   const out: Moment[] = phrases(words).map((phrase) => ({ kind: 'frase', ...phrase }));
   composition.scenes.forEach((scene, i) => {
     out.push({ kind: 'cena', frame: scene.startFrame, end: scene.endFrame, scene: i, text: scene.name });
-    const parts = scene.kind === 'template' ? [{ entry: scene.template, props: scene.props, start: scene.startFrame, layer: undefined }]
-      : scene.layers.map((layer, k) => ({ entry: layer.element, props: layer.props, start: scene.startFrame + layer.startFrame, layer: k }));
+    const parts = [
+      ...(scene.kind === 'template' ? [{ entry: scene.template, props: scene.props, start: scene.startFrame, layer: undefined }] : []),
+      ...(scene.layers ?? []).map((layer, k) => ({ entry: layer.element, props: layer.props, start: scene.startFrame + layer.startFrame, layer: k })),
+    ];
     for (const { entry, props, start, layer } of parts) {
       const at = { scene: i, ...(layer === undefined ? {} : { layer }) };
       out.push(...states(entry, props, start, wordAt).map((state): Moment => ({ kind: 'estado', ...at, ...state })));

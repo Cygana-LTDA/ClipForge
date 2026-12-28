@@ -1,0 +1,124 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "lotus",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000041",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000041",
+      "transcriptContentHash": "f9b493b6c8fa9574e530a4a9b6d3e148c7011584f6c05cd96dec830df4c92de1"
+    }
+  },
+  "scenes": [
+    {
+      "id": "7e120001-0000-4000-8000-000000000002",
+      "name": "Curiosidade com nota de fonte e legenda que começa no meio",
+      "kind": "template",
+      "template": {
+        "id": "curiosity.scene",
+        "version": 4
+      },
+      "timing": {
+        "durationFrames": 120
+      },
+      "props": {
+        "broll": {
+          "asset": "f5a00000-0000-4000-8000-000000000003",
+          "dim": 35
+        },
+        "caption": {
+          "mode": "punch",
+          "fromWord": 4
+        },
+        "labels": [
+          {
+            "text": "Rótulo maior",
+            "x": 400,
+            "y": 700,
+            "at": 10,
+            "size": 56
+          }
+        ]
+      },
+      "layers": [
+        {
+          "id": "7e120001-0000-4000-8000-000000000001",
+          "element": {
+            "id": "label.source-footnote",
+            "version": 2
+          },
+          "startFrame": 20,
+          "endFrame": 120,
+          "z": 0,
+          "props": {
+            "text": "Fonte: PLACEHOLDER, dado ilustrativo",
+            "lang": "pt-BR",
+            "color": "fg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e120001-0000-4000-8000-000000000004",
+      "name": "Gancho mais abaixo, com imagem por cima",
+      "kind": "template",
+      "template": {
+        "id": "story.hook-reveal",
+        "version": 4
+      },
+      "timing": {
+        "durationFrames": 116
+      },
+      "props": {
+        "hook": "O backup rodou?",
+        "reveal": "Rodou, [[mas vazio]].",
+        "revealAt": 40,
+        "y": 1080
+      },
+      "layers": [
+        {
+          "id": "7e120001-0000-4000-8000-000000000003",
+          "element": {
+            "id": "media.image",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 116,
+          "z": 0,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000009",
+            "x": 390,
+            "y": 420,
+            "width": 300,
+            "height": 360,
+            "fit": "contain"
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e120001-0000-4000-8000-000000000005",
+      "name": "Mito com explicação e legenda",
+      "kind": "template",
+      "template": {
+        "id": "story.myth-truth",
+        "version": 4
+      },
+      "timing": {
+        "durationFrames": 150
+      },
+      "props": {
+        "claim": "Backup na nuvem dispensa teste",
+        "verdict": "myth",
+        "stampAt": 20,
+        "explanation": "Cópia sem teste é só uma esperança.",
+        "caption": {
+          "mode": "pill"
+        }
+      }
+    }
+  ]
+}

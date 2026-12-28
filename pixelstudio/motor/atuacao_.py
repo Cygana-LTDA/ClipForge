@@ -21,10 +21,15 @@ def _alto(g,quem):
 def corpo(quem,e,**k):
     """Personagem na escala e, pela gente.py (0.6 a 2.0, ou o que ele registrou) e reescalado fora disso."""
     g=_gente(); lo,hi=g.PROPRIOS.get(quem,{}).get('escalas',(.6,2.)); q=min(max(e,lo),hi); q=round(q*40)/40; chave=('corpo',quem,q,repr(sorted(k.items())))
+    muda=abs(e/q-1)>.02
+    if muda and k.get('boca_nitida') and quem not in g.PROPRIOS: k=dict(k,boca_nitida='depois'); chave=(*chave,'depois')
     d=_guarda(chave,lambda:g.desenha(quem,escala=q,**k))
-    if abs(e/q-1)>.02:
+    if muda:
         r=round(e/q*50)/50
-        def f(): i,m=reescala(d['img'],d['m'],r); return dict(img=i,m=m,ancora=(d['ancora'][0]*r,d['ancora'][1]*r),cabeca=d.get('cabeca') and tuple(c*r for c in d['cabeca']),maos={a:p and (p[0]*r,p[1]*r) for a,p in (d.get('maos') or {}).items()},caixa=d.get('caixa') and tuple(c*r for c in d['caixa']))
+        def f():
+            i,m=reescala(d['img'],d['m'],r)
+            if d.get('face'): import gente_face; i=gente_face.desenha(i,m,d['face'],r)
+            return dict(img=i,m=m,ancora=(d['ancora'][0]*r,d['ancora'][1]*r),cabeca=d.get('cabeca') and tuple(c*r for c in d['cabeca']),maos={a:p and (p[0]*r,p[1]*r) for a,p in (d.get('maos') or {}).items()},caixa=d.get('caixa') and tuple(c*r for c in d['caixa']))
         return _guarda((*chave,r),f)
     return d
 _PISCA={}      # {(quem, semente): os segundos do vídeo em que ele pisca}: contar do começo a cada desenho custaria mais quanto mais longe no vídeo
@@ -116,23 +121,26 @@ def _rumo(p,a,t,giro):
         u=max(t-i/QPS,0.); (x0,z0),(x1,z1)=a.onde(max(u-1/QPS,0),p),a.onde(min(u+1/QPS,p.dur),p); vx,vz=x1-x0,z1-z0
         if np.hypot(vx,vz)>.02: r=np.radians(giro); return float(round(np.degrees(np.arctan2(-(vx*np.cos(r)-vz*np.sin(r)),-(vx*np.sin(r)+vz*np.cos(r))))/5)*5)
     return 0.
+def _pose(p,a,t,giro):
+    """(argumentos de gente.desenha, vista, está falando) do ator no instante t. A sombra projetada (sombra_.py) desenha com os mesmos."""
+    boca,falando=_boca(p,t,a) if a.fala else (0,False); acao,ta,vista,esp=atua(p,a,t,giro); k=dict(vista=vista,acao=acao,t=ta,boca=boca,olhar=tuple(round(q,1) for q in valor(a.olhar,t,p)),piscar=_piscada(a.nome,p.ini+t)==2,expressao=valor(a.expressao,t,p),objeto=valor(a.objeto,t,p),espelho=esp); k.update(_extra(a,t,p))
+    if vista=='cima' and 'girar' not in k: k['girar']=_rumo(p,a,t,giro)
+    pr=_gente().PROPRIOS.get(a.quem)
+    if (not pr or pr['passagem']) and 'de' not in k:      # ação nova na mesma vista: três desenhos de passagem, sem salto
+        for i in (1,2,3):
+            if t-i/QPS<-1e-6: break
+            q=atua(p,a,t-i/QPS,giro)
+            if q[2:]!=(vista,esp): break
+            if q[0]!=acao: k.update(de=(q[0],q[1]),mix=round((i-.35)/3,2)); break
+    q=_segue(p,a,t) if not pr and 'segue' not in k else None
+    if q and acao==_acao(p,a,t)[0]: k['segue']=q
+    return k,vista,falando
 def resolve_ator(p,a,t,cam):
     """Escolhe vista, ação e desenho; devolve o dict que o motor compõe."""
     if not valor(a.visivel,t,p): return None
     x,z=a.onde(t,p); y=float(valor(a.y,t,p)); X,Y,prof=cam.ve((x,y,z))
     if prof<.35: return None
-    boca,falando=_boca(p,t,a) if a.fala else (0,False); acao,ta,vista,esp=atua(p,a,t,cam.giro); e=cam.f/prof/63.*a.escala; k=dict(vista=vista,acao=acao,t=ta,boca=boca,olhar=tuple(round(q,1) for q in valor(a.olhar,t,p)),piscar=_piscada(a.nome,p.ini+t)==2,expressao=valor(a.expressao,t,p),objeto=valor(a.objeto,t,p),espelho=esp); k.update(_extra(a,t,p))
-    if vista=='cima' and 'girar' not in k: k['girar']=_rumo(p,a,t,cam.giro)
-    pr=_gente().PROPRIOS.get(a.quem)
-    if (not pr or pr['passagem']) and 'de' not in k:      # ação nova na mesma vista: três desenhos de passagem, sem salto
-        for i in (1,2,3):
-            if t-i/QPS<-1e-6: break
-            q=atua(p,a,t-i/QPS,cam.giro)
-            if q[2:]!=(vista,esp): break
-            if q[0]!=acao: k.update(de=(q[0],q[1]),mix=round((i-.35)/3,2)); break
-    q=_segue(p,a,t) if not pr and 'segue' not in k else None
-    if q and acao==_acao(p,a,t)[0]: k['segue']=q
-    d=corpo(a.quem,e,**k); r=dict(img=d['img'],m=d['m'],ancora=d['ancora'],p=(x,y,z),ppm=cam.f/prof,sombra=valor(a.sombra,t,p),elipse=True,cabeca=d.get('cabeca'),caixa=d.get('caixa'),vista=vista,entra_em_cena=a.entra_em_cena,quem=a.quem,nome=a.nome,dz=a.dz,cor=a.cor if a.luz is None else a.luz,maos=d.get('maos'),fala=falando)
+    k,vista,falando=_pose(p,a,t,cam.giro); e=cam.f/prof/63.*a.escala; d=corpo(a.quem,e,**k); r=dict(img=d['img'],m=d['m'],ancora=d['ancora'],p=(x,y,z),ppm=cam.f/prof,sombra=valor(a.sombra,t,p),elipse=True,cabeca=d.get('cabeca'),caixa=d.get('caixa'),vista=vista,entra_em_cena=a.entra_em_cena,quem=a.quem,nome=a.nome,dz=a.dz,cor=a.cor if a.luz is None else a.luz,maos=d.get('maos'),fala=falando)
     if a.deita: M=r['maos'] or {}; r['img'],r['m'],(c_,*q)=_tomba(r['img'],r['m'],[r['cabeca'],*M.values()],a.deita); r.update(cabeca=c_,caixa=None,maos=dict(zip(M,q)),ancora=(r['m'].shape[1]/2,r['m'].shape[0]))      # a âncora vira o meio de baixo do corpo deitado
     if a.deita or vista=='cima': r['apoio']=y      # visto de cima, o chão em que ele está não corta o desenho
     return r

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Conferência por plano (28/12/2026).** `conferencia.md` e `direcao.md` trazem a folha de movimento (`movimento`), o `confere` só dos planos mexidos e `de_proposito=` para o aviso que é intencional.
+- **Sem voz (28/12/2026).** `direcao.md` ensina a legenda muda, com o nome em cada fala. É opção.
+- **Luz e sombra (28/12/2026).** `direcao.md` aponta a sombra projetada e a direção da luz no close, como opção; `elenco-e-reuso.md`, as técnicas do acervo, `--novos` e `traz`.
+
 ## 0.8.0 — 25/12/2026
 
 - **Movimentos com nome (25/12/2026).** `direcao.md` guarda os cinco movimentos da prova P1, aprovada pelo usuário, como exemplos. No acervo entraram o buquê de girassóis e a bacia de metal.

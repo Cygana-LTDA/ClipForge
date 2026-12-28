@@ -132,7 +132,8 @@ function Still({ source, says }: { source: MarkSource; says: string }) {
   }, [url, colors, of])
   const now = made?.of === of ? made : null
   return <figure className="color-still">
-    {now?.picture ? <img src={now.picture} alt="" /> : <p role="status" className="color-note">{now?.error ?? 'Carregando a imagem…'}</p>}
+    {/* The place of the picture is there from the start: arriving, it would push down what the person is about to click. */}
+    <div className="color-still-picture">{now?.picture ? <img src={now.picture} alt="" /> : <p role="status" className="color-note">{now?.error ?? 'Carregando a imagem…'}</p>}</div>
     <figcaption>{says}</figcaption>
   </figure>
 }

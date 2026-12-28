@@ -78,12 +78,65 @@ function hexCenters(bounds: Box, spacing: number, rings: readonly Position[][]):
   return out;
 }
 
+/** Distance from a point to the nearest side of the rings, px. */
+function borderDistance({ x, y }: SwarmPoint, rings: readonly Position[][]): number {
+  let nearest = Infinity;
+  for (const ring of rings) {
+    for (let i = 0; i < ring.length; i++) {
+      const [ax, ay] = ring[i];
+      const [bx, by] = ring[(i + 1) % ring.length];
+      const [dx, dy] = [bx - ax, by - ay];
+      const length = dx * dx + dy * dy;
+      const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length));
+      nearest = Math.min(nearest, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+    }
+  }
+  return nearest;
+}
+
 /** Rings of a rectangle (for a swarm without a country). */
 export function boxRings(box: Box): Position[][] {
   return [[[box.left, box.top], [box.right, box.top], [box.right, box.bottom], [box.left, box.bottom]]];
 }
 
-export function swarmLayout({ rings, count, seed, order, jitter }: SwarmInput): SwarmLayout {
+/**
+ * A box filled with no hole: every row takes the same number of cells, one more or one less when they do not divide,
+ * and each row spreads over the whole width. Same order as swarmLayout().
+ */
+export function boxLayout(box: Box, { count, seed, order, jitter }: Omit<SwarmInput, 'rings'>): SwarmLayout {
+  if (!Number.isInteger(count) || count < 1) throw new RangeError(`swarm: count inteiro ≥ 1 esperado (veio ${count})`);
+  const width = box.right - box.left;
+  const height = box.bottom - box.top;
+  if (!(width > 0 && height > 0)) return { points: [], spacing: 0 };
+  let rows = 1;
+  let spacing = 0;
+  for (let candidate = 1; candidate <= count; candidate++) {
+    const fits = Math.min(height / candidate, width / Math.ceil(count / candidate));
+    if (fits > spacing) [rows, spacing] = [candidate, fits];
+  }
+  const amplitude = Math.min(Math.max(jitter, 0), 0.5) * spacing;
+  const points: SwarmPoint[] = [];
+  // Bottom row first, left to right: the order of `sweep`.
+  for (let row = rows - 1; row >= 0; row--) {
+    // The rows with one more are spread among the others.
+    const cells = Math.floor(((row + 1) * count) / rows) - Math.floor((row * count) / rows);
+    for (let cell = 0; cell < cells; cell++) {
+      const i = points.length;
+      points.push({
+        x: box.left + ((cell + 0.5) * width) / cells + (random(`${seed}:jx:${i}`) * 2 - 1) * amplitude,
+        y: box.top + ((row + 0.5) * height) / rows + (random(`${seed}:jy:${i}`) * 2 - 1) * amplitude,
+      });
+    }
+  }
+  if (order === 'random') {
+    const ranked = points.map((point, i) => ({ point, i, rank: random(`${seed}:order:${i}`) })).sort((a, b) => a.rank - b.rank || a.i - b.i);
+    return { points: ranked.map(({ point }) => point), spacing };
+  }
+  return { points, spacing };
+}
+
+/** `edges`: what does not fit leaves from the border of the area, so there is no hole inside it. */
+export function swarmLayout({ rings, count, seed, order, jitter }: SwarmInput, edges = false): SwarmLayout {
   if (!Number.isInteger(count) || count < 1) throw new RangeError(`swarm: count inteiro ≥ 1 esperado (veio ${count})`);
   const bounds = ringsBounds(rings);
   if (!(bounds.right > bounds.left && bounds.bottom > bounds.top)) return { points: [], spacing: 0 };
@@ -119,8 +172,8 @@ export function swarmLayout({ rings, count, seed, order, jitter }: SwarmInput): 
     const y = c.y + (random(`${seed}:jy:${i}`) * 2 - 1) * amplitude;
     return pointInRings(x, y, rings) ? { x, y } : c;
   });
-  // Keep `count` points: the highest seeded ranks survive.
-  const ranked = jittered.map((p, i) => ({ p, i, rank: random(`${seed}:keep:${i}`) }));
+  // Keep `count` points: the highest ranks survive, seeded or the farthest from the border.
+  const ranked = jittered.map((p, i) => ({ p, i, rank: edges ? borderDistance(centers[i], rings) : random(`${seed}:keep:${i}`) }));
   ranked.sort((a, b) => b.rank - a.rank || a.i - b.i);
   const kept = ranked.slice(0, count).sort((a, b) => a.i - b.i);
   if (order === 'random') {

@@ -47,9 +47,9 @@ public static class SequenceEndpoints
         group.MapPut("/current", (Guid projectId, SelectSequenceRequest input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.SelectAsync(projectId, input, ct)));
 
-        group.MapGet("/capabilities", (IConfiguration configuration, VoiceCleaner cleaner) =>
+        group.MapGet("/capabilities", async (Guid projectId, IConfiguration configuration, VoiceCleaner cleaner, SequenceService service, CancellationToken ct) =>
             Results.Ok(SequenceAssemblyContract.Capabilities(SequenceAudioDeliveryProfile.Local(configuration), cleaner.Installed,
-                SequenceAudioDeliveryProfile.Local(configuration, ClipForge.Core.FrameFormat.Horizontal.Name))));
+                SequenceAudioDeliveryProfile.Local(configuration, ClipForge.Core.FrameFormat.Horizontal.Name), await service.ReadRecordingAsync(projectId, ct))));
         group.MapGet("/revisions/{revisionId:guid}/transcripts",
             (Guid projectId, Guid revisionId, SequenceService service, CancellationToken ct) =>
                 RunAsync(() => service.GetAssemblyTranscriptsAsync(projectId, revisionId, ct)));

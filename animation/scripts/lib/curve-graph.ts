@@ -1,7 +1,7 @@
 // How a layer moves, as pictures: where each value is over time (Value Graph) and how fast it changes (Speed Graph).
 // Read on a phone by someone who does not know the words «curve» or «easing», so it says in plain sentences what each
 // stretch does. Pure: the browser only takes the screenshot (scripts/curves.ts).
-import type { ResolvedComposition } from '../../src/composition/types.ts';
+import { isLayered, type ResolvedComposition } from '../../src/composition/types.ts';
 import { holdersOf } from '../../src/lint/holders.ts';
 import { scenePlace, timingIn } from '../../src/elements/shared/scene-tracks.ts';
 import type { AnimationManifest } from '../../src/manifest/types.ts';
@@ -48,11 +48,11 @@ const seconds = (frames: number, fps: number) => `${number(frames / fps, 2)} s`;
  */
 export function layerGraph(composition: ResolvedComposition, manifest: AnimationManifest, asked: string): LayerGraph {
   const [, reference, name] = /^([^=]+)(?:=(.*))?$/s.exec(asked) ?? [];
-  const all = composition.scenes.flatMap((scene, s) => (scene.kind === 'layers' ? scene.layers.map((layer, l) => ({ scene, layer, place: `${s}/${l}` })) : []));
+  const all = composition.scenes.flatMap((scene, s) => (isLayered(scene) ? scene.layers.map((layer, l) => ({ scene, layer, place: `${s}/${l}` })) : []));
   const found = all.find(({ layer, place }) => place === reference || layer.id.toLowerCase() === reference?.toLowerCase());
   if (!found) throw new ExampleError(`não achei a camada "${asked}". Use o id dela, ou cena/camada contando do 0: ${all.map(({ place, layer }) => `${place} (${layer.element.id})`).join(', ')}`);
   const isMove = (layer: { element: { id: string } }) => layer.element.id === 'motion.move';
-  const host = isMove(found.layer) || found.scene.kind !== 'layers' ? undefined : holdersOf(found.scene, found.layer).find(isMove);
+  const host = isMove(found.layer) ? undefined : holdersOf(found.scene, found.layer).find(isMove);
   const layer = host ?? found.layer;
   // A group of several layers has no name of its own to show.
   const drawn = isMove(layer) ? all.find((item) => String(layer.props.content).toLowerCase() === item.layer.id.toLowerCase())?.layer ?? layer : layer;

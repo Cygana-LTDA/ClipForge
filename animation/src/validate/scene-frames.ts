@@ -23,13 +23,20 @@ export const FRAME_BEYOND_SCENE = 'template.frame_beyond_scene';
 export const SCENE_FRAME_PROPS: Readonly<Record<string, readonly string[]>> = {
   'story.hook-reveal@1': ['revealAt'],
   'story.hook-reveal@2': ['revealAt'],
+  'story.hook-reveal@3': ['revealAt'],
+  'story.hook-reveal@4': ['revealAt'],
   'story.myth-truth@1': ['stampAt'],
   'story.myth-truth@2': ['stampAt'],
+  'story.myth-truth@3': ['stampAt'],
+  'story.myth-truth@4': ['stampAt'],
   'curiosity.scene@1': ['titleBand/at', 'labels/*/at', 'arrows/*/at', 'speedBadge/at', 'cta/at'],
   'curiosity.scene@2': ['titleBand/at', 'labels/*/at', 'arrows/*/at', 'speedBadge/at', 'cta/at'],
+  'curiosity.scene@3': ['titleBand/at', 'labels/*/at', 'arrows/*/at', 'speedBadge/at', 'cta/at'],
+  'curiosity.scene@4': ['titleBand/at', 'labels/*/at', 'arrows/*/at', 'speedBadge/at', 'cta/at'],
   'dev-board.scene@1': ['steps/*/from'],
   'dev-board.scene@2': ['steps/*/from'],
   'dev-board.scene@3': ['steps/*/from'],
+  'dev-board.scene@4': ['steps/*/from'],
 };
 
 export interface SceneFrameHit {

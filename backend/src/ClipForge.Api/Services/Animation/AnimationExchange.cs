@@ -151,6 +151,7 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
                 ["maxLayersPerScene"] = AnimationDocumentValidator.MaxLayersPerScene,
                 ["maxDataSeries"] = AnimationDocumentValidator.MaxDataSeries,
                 ["minDataPoints"] = AnimationDocumentValidator.MinDataPoints,
+                ["minDataPointsWithOrigin"] = AnimationDocumentValidator.MinDataPointsWithOrigin,
                 ["maxDataPoints"] = AnimationDocumentValidator.MaxDataPoints,
                 ["maxReadingWordsPerSecond"] = AnimationDocumentValidator.MaxReadingWordsPerSecond,
                 ["sceneTransitions"] = Names(AnimationTransition.Kinds),
@@ -397,11 +398,11 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
             yield return $"Answer with ONE JSON file, {import} v1: {{ \"contract\", \"version\": 1, \"basis\", \"document\" }}. Copy basis unchanged; document is a {document} v2. Nothing else: no comments, no markdown.";
             yield return "Read brand.guide before animating: tone, do/don't, pacing, and when to use each color, font and motion token and each template. Colors and fonts only by the brand tokens.";
             yield return "Use only templates, elements, versions and props listed in catalog (props schema, durationRule, constraints.alpha). Anything outside it is refused; the API never repairs a document.";
-            yield return "Timing: timing.durationFrames (30 frames = 1 s) or timing.wordStart/wordEnd with indexes of narration.words. Never write seconds or timestamps: the transcript revision is the temporal authority and the seconds in narration.words are read-only context.";
+            yield return "Timing: timing.durationFrames (30 frames = 1 s) or timing.wordStart/wordEnd with indexes of narration.words. Never write seconds or timestamps: the transcript revision is the temporal authority and the seconds in narration.words are read-only context. With words, timing.tailFrames (optional) holds the scene that many frames after its last word, never past the first word of the next scene.";
             yield return narrated
-                ? "document.audio.narration must be exactly basis.narration (the three fields). Plan one scene per stretch of speech with wordStart/wordEnd; a cut must not split a word."
+                ? "document.audio.narration must carry the three fields of basis.narration unchanged. Only captionFixes may join them: [{ \"word\": index, \"text\": \"...\" }] or { \"word\": index, \"hide\": true } changes what the caption writes for a word, never its time. Plan one scene per stretch of speech with wordStart/wordEnd; a cut must not split a word."
                 : "This package has no narration: do not declare audio.narration and time every scene with durationFrames.";
-            yield return "Every number on screen comes from a series in document.data[] with a real source you checked (source.publisher, source.url, source.accessedAt). Never invent data, sources or quotes; unchecked data is marked PLACEHOLDER in the label and the source.";
+            yield return "Every number on screen comes from a series in document.data[] with a real source you checked (source.publisher, source.url, source.accessedAt). A document that is not online or your own arithmetic uses source.origin (\"document\" or \"calculation\") and source.note (which document, or the arithmetic) instead of source.url, and may have a single point. Never invent data, sources or quotes; unchecked data is marked PLACEHOLDER in the label and the source.";
             yield return "Hook: text or the main element on frame 0 and the promise within 3 s. Give each scene a new UUID and a unique, descriptive name; keep the ids and names of currentRevision for the scenes you keep, so adjustments can be asked by scene name.";
             yield return "asset props only take an assetId from assets; audio.music.trackId only an available track from tracks.";
             yield return horizontal
@@ -417,11 +418,11 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
         yield return $"Responda com UM arquivo JSON, {import} v1: {{ \"contract\", \"version\": 1, \"basis\", \"document\" }}. Copie basis sem alterar; document é um {document} v2. Nada além disso: sem comentários, sem markdown.";
         yield return "Leia brand.guide antes de animar: tom, faça/não faça, ritmo e quando usar cada token de cor, fonte e movimento e cada template. Cores e fontes só pelos tokens da marca.";
         yield return "Use só templates, elementos, versões e props listados em catalog (schema das props, durationRule, constraints.alpha). O que estiver fora é recusado; a API nunca conserta um documento.";
-        yield return "Tempo: timing.durationFrames (30 quadros = 1 s) ou timing.wordStart/wordEnd com índices de narration.words. Nunca escreva segundos nem timestamps: a revisão de transcrição é a autoridade temporal e os segundos de narration.words são só contexto, de leitura.";
+        yield return "Tempo: timing.durationFrames (30 quadros = 1 s) ou timing.wordStart/wordEnd com índices de narration.words. Nunca escreva segundos nem timestamps: a revisão de transcrição é a autoridade temporal e os segundos de narration.words são só contexto, de leitura. Com palavras, timing.tailFrames (opcional) segura a cena por esses quadros depois da última palavra, sem passar da primeira palavra da cena seguinte.";
         yield return narrated
-            ? "document.audio.narration precisa ser exatamente basis.narration (os três campos). Planeje uma cena por trecho da fala com wordStart/wordEnd; um corte não pode partir uma palavra."
+            ? "document.audio.narration precisa trazer os três campos de basis.narration sem mudança. Só captionFixes pode ir junto: [{ \"word\": índice, \"text\": \"...\" }] ou { \"word\": índice, \"hide\": true } muda o que a legenda escreve numa palavra, nunca o tempo dela. Planeje uma cena por trecho da fala com wordStart/wordEnd; um corte não pode partir uma palavra."
             : "Este pacote não tem narração: não declare audio.narration e dê a cada cena durationFrames.";
-        yield return "Todo número na tela vem de uma série em document.data[] com fonte real que você consultou (source.publisher, source.url, source.accessedAt). Nunca invente dado, fonte ou citação; dado não conferido leva PLACEHOLDER no rótulo e na fonte.";
+        yield return "Todo número na tela vem de uma série em document.data[] com fonte real que você consultou (source.publisher, source.url, source.accessedAt). Documento fora da internet ou conta própria usa source.origin (\"document\" ou \"calculation\") e source.note (qual documento, ou a conta) no lugar de source.url, e pode ter um ponto só. Nunca invente dado, fonte ou citação; dado não conferido leva PLACEHOLDER no rótulo e na fonte.";
         yield return "Gancho: texto ou o elemento principal no quadro 0 e a proposta em até 3 s. Dê a cada cena um UUID novo e um name único e descritivo; mantenha os ids e nomes de currentRevision nas cenas que continuarem, para os ajustes serem pedidos pelo nome da cena.";
         yield return "Props asset só aceitam um assetId de assets; audio.music.trackId só uma faixa disponível de tracks.";
         yield return horizontal

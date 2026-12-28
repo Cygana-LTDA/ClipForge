@@ -1,6 +1,4 @@
 """The delivered files: where they go, the remux of the final picture with the mix, and the stems manifest."""
-import json
-import os
 import sys
 from datetime import datetime, timezone
 from fractions import Fraction
@@ -12,6 +10,7 @@ import ad_files
 import ad_sound
 import adlib
 import media_tools
+from safe_write import write_json
 
 STEMS_SCHEMA = "clipforge.vertical-ad-stems"
 
@@ -63,17 +62,13 @@ def mux_delivery(video: Path, mix: Path, out: Path) -> Path:
 def write_stems_manifest(work: Path, *, fps: int, frames: int, total: float, mix: dict, output: Path,
                          video: str = "stems/video.mp4", voice: str = "voice.wav", sfx: str = "sfx.wav") -> Path:
     """Write <work>/stems/stems.json (clipforge.vertical-ad-stems v1). Paths other than `output` are
-    relative to the work folder. Written to a temp file and replaced so a reader (the app) never
-    sees a half-written manifest."""
+    relative to the work folder. Replaced whole: the app reads it while the ad is made."""
     doc = {"schema": STEMS_SCHEMA, "version": 1, "video": video, "voice": voice, "sfx": sfx,
            "fps": int(fps), "frames": int(frames), "total": round(float(total), 4),
            "mix": {k: mix[k] for k in ad_sound.MIX_DEFAULTS}, "output": str(Path(output).resolve()),
            "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     path = work / "stems" / "stems.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    write_json(path, doc, indent=1, end="\n")
     return path
 
 

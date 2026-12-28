@@ -17,6 +17,21 @@ export function toBoot(response: PlayerAssetsResponse, absolute: (path: string) 
   return assets
 }
 
+/** The props of everything a scene draws: of its template, of its layers, or of both. */
+const drawnProps = (scene: ResolvedComposition['scenes'][number]): unknown[] =>
+  [...(scene.kind === 'template' ? [scene.props] : []), ...(scene.layers ?? []).map(layer => layer.props)]
+
+/** Ids of the data series some prop of the composition reads. */
+export function referencedData(composition: ResolvedComposition | null): Set<string> {
+  const ids = new Set<string>()
+  const visit = (value: unknown) => {
+    if (Array.isArray(value)) value.forEach(visit)
+    else if (value && typeof value === 'object') Object.entries(value).forEach(([key, item]) => { if (key === 'dataRef' && typeof item === 'string') ids.add(item); else visit(item) })
+  }
+  composition?.scenes.forEach(scene => visit(drawnProps(scene)))
+  return ids
+}
+
 /** Lowercase ids of the project's assets that appear as a string value anywhere in the composition's props. */
 export function referencedAssets(composition: ResolvedComposition, list: AnimationAsset[]): string[] {
   const known = new Set(list.map(asset => asset.assetId.toLowerCase()))
@@ -26,7 +41,7 @@ export function referencedAssets(composition: ResolvedComposition, list: Animati
     else if (Array.isArray(value)) value.forEach(visit)
     else if (value && typeof value === 'object') Object.values(value).forEach(visit)
   }
-  for (const scene of composition.scenes) visit(scene.kind === 'template' ? scene.props : scene.layers.map(layer => layer.props))
+  for (const scene of composition.scenes) visit(drawnProps(scene))
   return [...found].sort()
 }
 

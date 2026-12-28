@@ -280,14 +280,15 @@ public sealed class CubeLutTests
     [InlineData("luminosity", 1, 3.5, true)]
     public void AFileAloneInItsStageMixesAsInsideTheList(string blend, double strength, double most, bool followed)
     {
-        var hard = Made(25, Hard);
+        // The time of this test is of measuring tables, which grows with the cube of the points: a file of 13 divides as one of 25.
+        var hard = Made(13, Hard);
         var adjust = new GradeLayer("a", "adjust", Values: new Dictionary<string, double> { ["contrast"] = 1.05 });
         var alone = Lut(hard) with { Blend = blend, Strength = strength };
         var grade = followed ? Grade(alone, adjust) : Grade(alone);
         // Finding the stages is most of the time of this test, so it is done once.
         var stages = GradeStages.Of(grade, _ => hard);
         Assert.Equal(followed ? 2 : 1, stages.Count);
-        if (followed) Assert.Equal(blend == "normal", stages[0].Size == 25);
+        if (followed) Assert.Equal(blend == "normal", stages[0].Size == 13);
         Assert.InRange(Apart(grade, _ => hard, stages), 0, most);
     }
 

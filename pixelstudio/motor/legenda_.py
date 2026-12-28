@@ -23,12 +23,30 @@ def paginas(F):
 def _pagina(F,u):
     """(página da fala no segundo u, índice da palavra atual)."""
     atual=max([i for i,(a,b) in enumerate(F.palavras) if a<=u+.04] or [0]); return next(q for q in paginas(F) if any(atual in l for l in q)),atual
+# história sem voz ---------------------------------------------------------------------------------------------------------
+LE=17      # letras por segundo que um adulto lê com folga numa legenda
+def _pagina_muda(F,u):
+    """(página, nenhuma palavra atual): sem voz não há ritmo a seguir, e cada tela fica o tempo proporcional ao que tem para ler."""
+    P=F.texto.split(); L=paginas(F); n=[sum(len(P[i])+1 for l in q for i in l) for q in L]; q=max(0.,u)/F.dur*sum(n)
+    for pg,k in zip(L,n):
+        if q<k: return pg,-1
+        q-=k
+    return L[-1],-1
+def nome_de(k,F):
+    """O nome escrito em cima da legenda nesta fala. legenda=dict(nome='ANA') vale para o plano inteiro; nome=True escreve o de quem fala, e nome={'moradora': 'ANA', 'narrador': None}
+    diz como escrever cada um (None = sem nome). Com muda=True, o nome vem sem pedir."""
+    n=k.get('nome',True if k.get('muda') else None)
+    if isinstance(n,dict): n=n.get(F.quem,True)
+    return (F.quem.replace('_',' ').upper() or None) if n is True else n or None
+def corrida(p):
+    """[(fala, segundos, letras)] do plano mudo que ninguém lê a tempo."""
+    k=p.legenda if isinstance(p.legenda,dict) else {}; return [(F.id,tb-ta,len(F.texto)) for F,ta,tb,_ in p.trechos if k.get('muda') and ta<=0 and tb>=F.dur-1e-6 and len(F.texto)/max(tb-ta,.01)>LE]
 def _caixas_da_fala(p,passo=.25):
     """[(segundo do plano, caixa da legenda se ela começasse na linha 0, linhas dela)] a cada `passo` segundos de fala."""
     k=p.legenda if isinstance(p.legenda,dict) else {}
     for F,ta,tb,ini in p.trechos:
         P=F.texto.split()
-        for u in np.linspace(ta,tb-1e-3,max(2,int(np.ceil((tb-ta)/passo))+1)): pg=_pagina(F,u)[0]; yield ini+u-ta,efeitos.caixa_legenda([[P[i] for i in l] for l in pg],int(k.get('x',efeitos.LEG.x)),0),len(pg)
+        for u in np.linspace(ta,tb-1e-3,max(2,int(np.ceil((tb-ta)/passo))+1)): pg=(_pagina_muda if k.get('muda') else _pagina)(F,u)[0]; yield ini+u-ta,efeitos.caixa_legenda([[P[i] for i in l] for l in pg],int(k.get('x',efeitos.LEG.x)),0),len(pg)
 # a linha e o desenho ----------------------------------------------------------------------------------------------------
 def _no_rosto(p):
     """A legenda na linha de sempre cobriria o rosto de alguém durante a fala? Olha uma vez por segundo: cada olhada desenha quem está em cena, e isto vale para todo plano com fala."""
@@ -51,7 +69,7 @@ class Legendas:
     def _linha_livre(s,p,placas,linha=None):
         """A linha em que a legenda menos cobre rosto, mão e letra durante o plano inteiro. É uma só: legenda que muda de lugar no meio da fala é pior de ler.
         Se a linha do plano anterior, que só se olha com `linha`, cobre tão pouco quanto a melhor, fica ela. Fica dentro da área de texto (na vertical, entre as linhas 26 e 265, onde a rede não põe botões)."""
-        k=p.legenda if isinstance(p.legenda,dict) else {}; G=efeitos.LEG; A=list(_caixas_da_fala(p)); C=[]; lidas=[]; nome=G.nome if k.get('nome') else 0; topo=G.area.y0+G.cima+nome
+        k=p.legenda if isinstance(p.legenda,dict) else {}; G=efeitos.LEG; A=list(_caixas_da_fala(p)); C=[]; lidas=[]; nome=G.nome if k.get('nome') or k.get('muda') else 0; topo=G.area.y0+G.cima+nome
         for t,(x0,_,x1,_),n in A:
             info=onde_estao(p,t); N=caixas.na_tela(info,p.divisao); lidas=placas(p,t,info) if len(A)<4 or len(C)%max(1,len(A)//3)==0 else lidas; C.append((x0,x1,n,[f for _,f,_ in N if f],[m for *_,M in N for m in M],s.letreiros.escrito(p,t,info)+lidas))
         def cobre(y):
@@ -73,6 +91,6 @@ class Legendas:
         k=p.legenda if isinstance(p.legenda,dict) else {}
         at=p.falando(t) or [(F,tb-1e-3) for F,ta,tb,ini in p.trechos if 0<=t-(ini+tb-ta)<.18 and tb>=F.dur-1e-6][-1:]
         for F,u in at[:1]:
-            P=F.texto.split(); pg,atual=_pagina(F,u); img=img.copy(); y=linha(p,t); x0=k.get('x',efeitos.LEG.x)
-            caixa=efeitos.legenda(img,[[P[i] for i in l] for l in pg],[[i==atual for i in l] for l in pg],int(x0),int(y),cores,k.get('nome'))
+            P=F.texto.split(); pg,atual=(_pagina_muda if k.get('muda') else _pagina)(F,u); img=img.copy(); y=linha(p,t); x0=k.get('x',efeitos.LEG.x)
+            caixa=efeitos.legenda(img,[[P[i] for i in l] for l in pg],[[i==atual for i in l] for l in pg],int(x0),int(y),cores,nome_de(k,F))
         return img,caixa

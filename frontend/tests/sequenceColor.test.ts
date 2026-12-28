@@ -149,6 +149,36 @@ test('a style is a copy: it counts from the start of the segment and leaves the 
   assert.match(color.applyStyle(there, style, 'add', 0, { ...capabilities, maxLayers: 2 }) as string, /seriam 3/)
 })
 
+test('a turn of hue keeps the formulas it was made with, and a new one gets the ones of today', () => {
+  // Which curves changed, and in which version, is the server's to say: the rule is the same for whatever comes next.
+  const today: ColorCapabilities = { ...capabilities, mathVersion: 2, types: { ...capabilities.types, adjust: type({ curves: { ...curves, hueHue: { ...curves.hueHue, mathVersion: 2 } } }) } }
+  const later: ColorCapabilities = { ...today, mathVersion: 3, types: { adjust: type({ curves: { ...today.types.adjust.curves, lumaSaturation: { ...curves.lumaSaturation, mathVersion: 3 } } }) } }
+  const turn = (y: number, more: object = {}) => ({ id: 'a', type: 'adjust', curves: { hueHue: [{ x: 40, y }] }, ...more })
+  const [old, plain] = [grade(turn(20)), grade({ id: 'a', type: 'adjust' })]
+  const [saved, bare] = [old.layers[0], plain.layers[0]]
+  assert.equal(color.currentMath(saved, turn(30), old, today).mathVersion, undefined)
+  assert.deepEqual(color.oldCurves(saved, old, today), ['hueHue'])
+  const begun = color.currentMath(bare, turn(30), plain, today)
+  assert.equal(begun.mathVersion, 2)
+  assert.deepEqual([color.oldCurves(begun, plain, today), color.oldCurves(begun, plain, later)], [[], []])
+  assert.equal(color.currentMath(begun, turn(31, { mathVersion: 2 }), plain, today).mathVersion, 2)
+  // Reset, the curve leaves nothing behind.
+  assert.deepEqual(color.currentMath(begun, { id: 'a', type: 'adjust', mathVersion: 2 }, plain, today), bare)
+  const fresh = color.emptyGrade(today)
+  assert.equal(color.currentMath(bare, turn(30), fresh, today).mathVersion, undefined)
+
+  const both = { ...begun, curves: { ...begun.curves, lumaSaturation: [{ x: .5, y: 1.5 }], master: [{ x: .5, y: .6 }] } }
+  assert.deepEqual([color.oldCurves(both, plain, later), color.oldCurves(both, plain, today)], [['lumaSaturation'], []])
+  const only = { id: 'a', type: 'adjust', curves: { lumaSaturation: both.curves.lumaSaturation } }
+  assert.deepEqual([color.currentMath(bare, only, plain, later).mathVersion, color.currentMath(bare, only, plain, today).mathVersion], [3, undefined])
+
+  // A saved style enters a new grade with its own formulas, and leaves an old one with its text as it was.
+  const enters = (style: Grade, into: Grade) => (color.applyStyle(into, style, 'add', 0, today) as Grade).layers.at(-1)!.mathVersion
+  assert.deepEqual([enters(old, fresh), enters(old, plain), enters({ ...fresh, layers: [saved] }, plain), enters(plain, fresh)], [1, undefined, 2, undefined])
+  assert.equal(enters({ ...fresh, layers: [turn(20, { mathVersion: 1 })] }, old), undefined)
+  assert.notEqual(color.gradeText(old), color.gradeText(grade(turn(20, { mathVersion: 2 }))))
+})
+
 test('what is the default is not written, and a layer nobody touched is no colour', () => {
   const layer = { id: 'a', type: 'adjust' }
   const changed = color.setValue(layer, 'exposure', 1.23456, exposure, 0)

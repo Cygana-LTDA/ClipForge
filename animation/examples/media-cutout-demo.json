@@ -1,0 +1,77 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "lotus",
+  "scenes": [
+    {
+      "id": "7e120003-0000-4000-8000-000000000003",
+      "name": "Figura recortada, sem fundo",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "7e120003-0000-4000-8000-000000000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "7e120003-0000-4000-8000-000000000002",
+          "element": {
+            "id": "media.image",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000009",
+            "x": 240,
+            "y": 500,
+            "width": 600,
+            "height": 720,
+            "fit": "contain"
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e120003-0000-4000-8000-000000000005",
+      "name": "A câmera desliza sem aproximar",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "7e120003-0000-4000-8000-000000000004",
+          "element": {
+            "id": "media.ken-burns",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000007",
+            "zoomFrom": 1,
+            "zoomTo": 1,
+            "fromX": 0,
+            "toX": 100,
+            "easing": "linear"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -66,7 +66,7 @@ export interface MeasuredText {
   copy?: CopyPlace;
   /** Index in composition.scenes. */
   scene: number;
-  /** Index in scene.layers, null in a template scene. */
+  /** Index in scene.layers, null for what the template of the scene draws. */
   layer: number | null;
   /** `data-cf-text` pointer relative to the props, null when the element did not mark it. */
   prop: string | null;
@@ -185,6 +185,10 @@ export const LintCodes = {
   // What the entrance of a scene hides (lint/transition.ts), computed from the composition (warnings).
   transitionEventCovered: 'lint.transition.event_covered',
   transitionReadingTime: 'lint.transition.reading_time',
+  // Two texts added over each other by a dissolve (lint/transition-texts.ts) (warning).
+  transitionTextsMixed: 'lint.transition.texts_mixed',
+  // A dark gradient the video turns into bands (lint/dark-gradient.ts) (warning).
+  gradientBanding: 'lint.gradient.banding',
   // The caption over something that matters or that moves (lint/caption-objects.ts), and its change of tone inside a
   // sentence (lint/caption-tone.ts) (warnings).
   captionObjectOverlap: 'lint.caption.object_overlap',

@@ -1,4 +1,4 @@
-import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useColor, useDiagramFont } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
 import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
 import { interpolate } from '../../../time/interpolate.ts';
@@ -73,7 +73,7 @@ function useIconDraw(props: IconDrawProps, version: number) {
     <IconDrawView
       props={props}
       color={useColor(props.color)}
-      fontFamily={useFontFamily(props.font)}
+      fontFamily={useDiagramFont(props.font)}
       progress={drawProgress(useFrame(), props.drawFrames === 1 ? 0 : props.drawFrames)}
       mark={{ prop: '/label', maxLines: 1 }}
       version={version}

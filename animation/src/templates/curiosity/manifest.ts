@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { BACKGROUND_FIELD, BROLL_FIELD, captionField, captionFieldV5, type BackdropProps, type TemplateCaption } from '../shared/fields.ts';
+import { BACKGROUND_FIELD, BROLL_FIELD, captionField, captionFieldV5, captionFieldV7, type BackdropProps, type TemplateCaption } from '../shared/fields.ts';
 
 /**
  * `curiosity.scene` v1 — "Curiosidade pt-BR com palavra-soco" (docs/index.html#animacao-catalogo,
@@ -107,6 +107,8 @@ export interface CuriosityLabel {
   y: number;
   toX?: number;
   toY?: number;
+  /** From v4 on. */
+  size?: number;
 }
 
 export interface CuriosityArrow {
@@ -130,6 +132,28 @@ export const curiosityEntryV2 = defineEntry({
       fields: { ...curiosityEntry.props.titleBand.fields, textColor: { type: 'color', required: false, label: 'Cor do texto', description: 'Sem valor, accentHi, o destaque da marca sobre o escuro.' } },
     },
     accent: { type: 'color', required: false, default: 'accent', label: 'Cor de destaque', description: 'Ponto dos chips, selo de acelerado e CTA. O texto do selo e do CTA sai em branco ou preto, o que contrastar mais.' },
+  },
+});
+
+/** `curiosity.scene` v3: the caption follows `text.caption` v7 (band, light ground, and its own first and last word). The frames of v2 do not move. */
+export const curiosityEntryV3 = defineEntry({
+  ...curiosityEntryV2,
+  version: 3,
+  props: { ...curiosityEntryV2.props, caption: captionFieldV7(['punch', 'pill'], 'punch') },
+});
+
+const labelItem = curiosityEntry.props.labels.of;
+
+/** `curiosity.scene` v4: v3 with the size of each label, 40 px instead of the fixed 30. */
+export const curiosityEntryV4 = defineEntry({
+  ...curiosityEntryV3,
+  version: 4,
+  props: {
+    ...curiosityEntryV3.props,
+    labels: {
+      ...curiosityEntry.props.labels,
+      of: { ...labelItem, fields: { ...labelItem.fields, size: { type: 'integer', required: false, default: 40, min: 24, max: 72, label: 'Tamanho do texto (px)' } } },
+    },
   },
 });
 

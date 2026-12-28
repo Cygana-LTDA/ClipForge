@@ -25,7 +25,7 @@ depois de ver o material (passo 1) e antes do plano (passo 4). O teste pequeno a
 `preview.py` ou um trecho de 3 a 5 s com `build.py --range`. **Mostre a legenda e a trilha antes de
 escolher:** sem os campos, todo vídeo sai com a mesma legenda branca de 3 palavras e sem música.
 `caption_options.py` desenha oito legendas no quadro do vídeo
-([opções, inclusive antes de o bruto chegar](references/edit-json.md#posição-e-estilo-da-legenda)); as trilhas estão em
+([opções, inclusive antes de o bruto chegar](references/legenda.md#posição-e-estilo-da-legenda)); as trilhas estão em
 [trilha.md](references/trilha.md).
 
 Título de abertura e tela final do template têm desenho de anúncio. Num post orgânico calmo, veja antes as
@@ -145,7 +145,8 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 |---|---|
 | Áreas seguras, som e o que o programa exige, põe sozinho ou só avisa | [limites-do-programa.md](references/limites-do-programa.md) |
 | Pedido da Lotus ou de um braço dela | [style.md](references/style.md) (perfil opcional) |
-| Escrever o `edit.json`: campos, cor, variante, legenda, âncoras, `timeline.js` | [edit-json.md](references/edit-json.md) |
+| Escrever o `edit.json`: campos, cor, variante, âncoras, `timeline.js` | [edit-json.md](references/edit-json.md) |
+| Posição, tamanho e estilo da legenda, legenda sobre o rosto, trecho sem legenda | [legenda.md](references/legenda.md) |
 | Vários brutos (v2), contraplano e rampa (`picture`), react de site, camadas, sala 3D | [edit-json-fontes.md](references/edit-json-fontes.md) |
 | Ganchos, tarja, final da trilha, `music.py apply`, arquivos gerados | [edit-json-extras.md](references/edit-json-extras.md) |
 | Vários vídeos em paralelo, fila do Whisper e da máquina, `--status`, log no PowerShell 5.1 | [fila-da-maquina.md](references/fila-da-maquina.md) |

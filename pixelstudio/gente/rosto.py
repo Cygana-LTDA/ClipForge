@@ -10,6 +10,7 @@ from rosto_fala import boca_da_fala,bocas_da_fala,gesto,pisca,GESTOS,gesto_close
 from rosto_traco import Tela,hexs,curva
 from rosto_gente import GENTE,PELE,PANO,CABELO
 from gente_veste import NO_CLOSE,_tem
+import rosto_luz
 
 W,H=180,272; ANC=(90,140)            # tela do busto e base do pescoço
 K=3.7                                # um pixel do corpo inteiro vale K pixels aqui
@@ -32,6 +33,9 @@ EXPR={
  'desconfiado': dict(si=1.2,so=0,sy=.6,ab=.6,inf=1.,c=-.6,lb=16,tor=-1.2,ang=3,cab=(1,0),d=-3.8,olhar=(.7,0),boch=0),
 }
 EXPRESSOES=(*EXPR,'rindo')
+def expressoes():
+    """As de agora: a história que põe a sua em EXPR a tem aqui; EXPRESSOES é só a lista da base."""
+    return (*EXPR,'rindo')
 #         abre  queixo larg  dentes língua
 BOCAS={0:(0,0,0),1:(2.2,1.2,-1),2:(5.8,3.4,-1),3:(5.4,2.6,-9),4:(2.2,.8,-3)}
 
@@ -57,8 +61,10 @@ class Cabeca:
             if v: x=x+v*.20*np.clip(-y-6,0,60)+v*1.6*np.sin(y*.35+v*9); y=y-v*.10*np.clip(-y-6,0,60)
             return np.stack([ox+x*ca-(y-py)*sa,oy+py+x*sa+(y-py)*ca],1)*s.T.z
         s.T.f=f; s.T.u=1.
+    suf=''
     def tom(s,m,cx,cy,rx,ry,cortes=(-.34,-.06,.22,.985),pal=None,aj=0.):
-        """Luz de uma forma arredondada, vinda do alto à esquerda da tela, em planos limpos."""
+        """Luz de uma forma arredondada, vinda do alto à esquerda da tela, em planos limpos; com luz_de='baixo', de baixo."""
+        if rosto_luz.de_baixo(s): return rosto_luz.tom(s,m,cx,cy,rx,ry,pal)
         c=s.T.tr([(cx,cy)])[0]; u=(s.T.xx-c[0])/rx/s.T.z; v=(s.T.yy-c[1])/ry/s.T.z; z=np.sqrt(np.clip(1-u*u*.8-v*v*.6,0,1))
         t=.62*z-.60*u-.22*v+aj; pal=s.S if pal is None else pal; s.T.pinta(m,pal[np.digitize(t,cortes)]); return m
 
@@ -76,6 +82,7 @@ class Cabeca:
         T.pinta(m,S[1 if e>0 else 3]); T.pinta(T.mask([(32+a,-5),(35.5+a,-6.5),(37+a,-2),(34.5+a,3),(33.5+a,6),(32+a,3)]),S[0 if e>0 else 2],m)
         if s.g.get('brinco'): T.pinta(T.mask([(32.4+a,9.5),(34.6+a,9.5),(34.6+a,12.5),(32.4+a,12.5)],False),hexs('#DDD5BC')[0]); T.ponto(34+a,12,hexs('#8A877C')[0])
     def nariz(s):
+        if rosto_luz.de_baixo(s): return rosto_luz.nariz(s)
         T,S=s.T,s.S; s.cam(1.4); c=s.cara; e=T.e; w=s.g.get('nariz',0)
         # sombra sempre do lado direito da tela
         if w>-2: T.pinta(T.mask([(e*2,-6),(e*4,-3),(e*3.5,4),(e*(5+w),10),(e*(7+w),13.5),(e*3,15),(e*2.4,8),(e*1.6,0)]),S[2],c)
@@ -390,8 +397,10 @@ def _tela(espelho,perto):
     d=round(2*perto); T=Tela(W+40,400,110+(d if not espelho else -d),round(142+43*perto),espelho); T.z=perto; return T
 # cada desenho destes tem o tamanho da tela (1,7 MB na horizontal): o limite é o que um vídeo longo pode ocupar em cada processo
 @lru_cache(maxsize=32)
-def _corpo(q,vista,resp,espelho,traje,perto,sem=()):
-    T=_tela(espelho,perto); c=Corpo(T,q,resp,sem); GENTE[q]['roupa'+traje](c,vista); return T.img,T.m
+def _corpo(q,vista,resp,espelho,traje,perto,sem=(),baixo=False):
+    T=_tela(espelho,perto); c=Corpo(T,q,resp,sem); GENTE[q]['roupa'+traje](c,vista)
+    if baixo: rosto_luz.pescoco(c)
+    return T.img,T.m
 def _traje(q,extras): return next(('_'+k for k,_ in extras if 'roupa_'+k in GENTE[q]),'')
 def mangas(q,vista,traje=''):
     """{'dir', 'esq'}: (cor, manga comprida?, xadrez?, rampa do friso da manga ou None) de cada braço que a roupa desenha."""
@@ -405,7 +414,7 @@ def _busto(q,vista,boca,olhar,piscar,expr,cab,cabelo,resp,espelho,falando,extras
     if vista=='lado': from rosto_lado import Perfil as C
     else: C=Cabeca
     h=C(T,q,E,cb,cc,boca,olhar,piscar,boca==0 and not falando,-(resp>1),extras,sobr)
-    h.base(); h.cabelo_tras(); bi,bm=_corpo(q,vista,min(resp,1),espelho,_traje(q,extras),perto,sem); T.img[bm]=bi[bm]; T.m|=bm
+    h.base(); h.cabelo_tras(); bi,bm=_corpo(q,vista,min(resp,1),espelho,_traje(q,extras),perto,sem,rosto_luz.de_baixo(h)); T.img[bm]=bi[bm]; T.m|=bm
     h.tudo(); T.img.setflags(write=False); T.m.setflags(write=False); return T.img,T.m,(T.ox,T.oy)
 
 @lru_cache(maxsize=128)
@@ -413,15 +422,19 @@ def _com_mao(k,maos):
     import rosto_mao; L=rosto_mao.lados(maos)
     if not L: return (*_busto(*k),())
     i,m,anc=_busto(*k,L if k[1]=='frente' else tuple(l for l in L if l=='dir')); e=EXPR['feliz' if k[5]=='rindo' else k[5]]['cab']; i,m,anc,C=rosto_mao.poe(i,m,anc,k[-1],k[0],maos,k[1],(k[6][0]+e[0],k[6][1]+e[1]),k[9],min(k[8],1),_traje(k[0],k[11])); i.setflags(write=False); m.setflags(write=False); return i,m,anc,C
-def busto(quem,vista='frente',boca=0,olhar=(0,0),piscar=0,expressao='neutro',cabeca=(0,0),t=0.,espelho=False,cabelo=None,falando=False,extras=(),sobrancelha=(0,0),giro=0,perto=1.,mao=None,bigode=None,**_):
+def busto(quem,vista='frente',boca=0,olhar=(0,0),piscar=0,expressao='neutro',cabeca=(0,0),t=0.,espelho=False,cabelo=None,falando=False,extras=(),sobrancelha=(0,0),giro=0,perto=1.,mao=None,bigode=None,luz_de='esq',**_):
     """Close do personagem -> dict(img, m, ancora, maos). As matrizes vêm do cache: copie antes de alterar.
+    luz_de='baixo' ou 'dir': de onde vem a luz (rosto_luz.py); sem isso, do alto à esquerda.
     mao='queixo' (ou dict, ou lista deles: rosto_mao.py) põe a mão na frente; `maos` são as caixas (x0, y0, x1, y1) delas em img e `rosto`, a do rosto sem as mãos.
     Quem tem desenho próprio e registrou o seu close (gente_elenco.registra_proprio) responde por si."""
     proprio=gente_elenco.PROPRIOS.get(quem,{}).get('close')
+    rosto_luz.confere(quem,luz_de,bool(proprio) or quem=='gato')
+    if luz_de=='dir': return rosto_luz.vira(busto(quem,vista,boca,olhar,piscar,expressao,cabeca,t,not espelho,cabelo,falando,extras,sobrancelha,giro,perto,mao,bigode,**_))
     if proprio: return proprio(vista=vista,boca=boca,olhar=olhar,piscar=piscar,expressao=expressao,cabeca=cabeca,t=t,espelho=espelho,giro=giro,perto=perto,mao=mao,**_)
     r=(t%3.6)/3.6; resp=0 if r<.42 else 1 if r<.5 or r>.92 else 2
     cb=(int(round(cabeca[0])),int(round(cabeca[1]))); cl=cb if cabelo is None else (int(round(cabelo[0])),int(round(cabelo[1])))
     x=dict(extras) if isinstance(extras,dict) else {k:True for k in ([extras] if isinstance(extras,str) else extras)}; x.update({n:_[n] for n in NO_CLOSE if n in _}); x=tuple(sorted((k,round(v,2) if isinstance(v,float) else v) for k,v in x.items()))
+    if luz_de=='baixo' or dict(x).get('luz_de_baixo'): x=tuple(sorted({**{k:v for k,v in x if k!='luz_de_baixo'},'luz_de':'baixo'}.items(),key=lambda q:q[0]))      # o extra é o nome antigo da mesma coisa
     if bigode not in (None,'caido'): raise ValueError(f"bigode={bigode!r}: use 'caido' ou None")
     if bigode: x=tuple(sorted({**dict(x),'bigode':bigode}.items()))
     ol=(round(float(olhar[0])*3)/3,round(float(olhar[1])*2)/2)

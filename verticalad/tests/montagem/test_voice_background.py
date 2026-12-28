@@ -101,7 +101,7 @@ def test_check_voice_with_numbers_and_a_background_word(tmp_path, monkeypatch):
               ("dá", 3.4, 3.6, -20), ("trinta", 3.7, 4.2, -20)]
     _wav(tmp_path / "raw.wav", 48000, [(s - 1.0, e - 1.0, d) for _, s, e, d in spoken], 4.0)
     _wav(tmp_path / "voice.wav", 48000, [(s, e, d) for _, s, e, d in spoken], 6.0)
-    doc = {"schema": "clipforge.vertical-ad-edit", "version": 2, "title": "t", "brand": "pixel",
+    doc = {"schema": "clipforge.vertical-ad-edit", "version": 2, "title": "t", "brand": "pixel", "overlay": {"timeline": "t.js"},
            "sources": {"A": {"file": "raw.wav"}}, "fps": 30, "intro": {"seconds": 1.0}, "endCard": {"seconds": 1.0},
            "takes": [{"id": "R1", "source": "A", "start": 0, "end": 4, "text": "Abre o site, dá 30."}], "output": "x.mp4"}
     (tmp_path / "edit.json").write_text(json.dumps(doc), encoding="utf-8")

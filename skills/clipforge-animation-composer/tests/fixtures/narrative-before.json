@@ -1,0 +1,17 @@
+{
+  "title": "O Sol de agora",
+  "language": "pt-BR",
+  "audience": "Curiosos",
+  "targetSeconds": 20,
+  "wordsPerSecond": 3,
+  "brand": "pixel",
+  "voice": { "modelId": "voxcpm2-design", "voice": "voxcpm2:designed-ptbr", "style": "calma" },
+  "scenes": [
+    { "name": "Gancho", "beat": "abertura", "narration": "Você nunca viu o Sol de agora. Nunca mesmo!", "visual": "céu", "claims": ["luz"] },
+    { "name": "Conta", "beat": "prova", "narration": "A luz sai de lá… e chega em 8 minutos. Sim; oito.", "visual": "linha", "onScreenText": "8 min", "claims": ["luz"] },
+    { "name": "Fecho", "beat": "fim", "narration": "Parece ao vivo, mas não é.", "visual": "sol" }
+  ],
+  "sources": [{ "id": "nasa", "title": "Sun facts", "url": "https://example.org/sun", "accessedAt": "2026-12-15" }],
+  "claims": [{ "id": "luz", "text": "A luz leva 8 min.", "evidence": [{ "source": "nasa", "excerpt": "about 8 minutes" }] }],
+  "glossary": [{ "term": "Sol", "pronunciation": "sou" }]
+}

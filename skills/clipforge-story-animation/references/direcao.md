@@ -50,6 +50,7 @@ Escreva a escolha na coluna «Saída» do roteiro: o rascunho do vídeo já a l�
 
 ## Legenda e texto
 
+- Medo, segredo ou ameaça pela luz, se a história pedir: sombra projetada (`sombras=`) e close com `luz_de='baixo'` ou `'dir'`; exemplos em `acervo.py folha <saida.png> --tipo tecnica`.
 - Decida onde a legenda cabe **antes** de posicionar o ator. É o que mais obriga a refazer.
 - Nunca sobre rosto nem sobre a mão que importa; a altura fica estável entre planos seguidos.
 - `legenda='auto'`, no plano ou no vídeo todo, escolhe a linha que não cobre rosto, mão (também a do close), placa, tela, cartaz nem texto, e fica na do plano anterior quando ela serve. É opção: quem prefere uma altura fixa põe o número.
@@ -61,11 +62,13 @@ Escreva a escolha na coluna «Saída» do roteiro: o rascunho do vídeo já a l�
 
 Muita gente assiste sem som: por isso o portão 3 é o vídeo mudo. Se o estilo aprovado depende do som, avise o usuário do que se perde. Som que importa ganha desenho: «TOC TOC», ponto de exclamação, onda no telefone. Não conte com um miado para explicar a virada.
 
+História que nunca terá voz: `Video(..., legenda=dict(muda=True, y='auto'))` tira a palavra acesa, põe o nome em cada fala e dá a cada tela o tempo de ler. É opção.
+
 ## As voltas
 
 1. **Todos os planos em pé**, com atores, tempo e legenda, mesmo feios. Olhe a folha do vídeo inteiro.
 2. **Crítica:** onde o público deste canal sairia? Que plano não se entende? Refaça esses primeiro.
-3. **Acabamento:** pés, mãos, emendas, objetos, legenda. Olhe as ações desenho a desenho (`folha ... passo=1`).
+3. **Acabamento:** pés, mãos, emendas, objetos, legenda. Olhe as ações desenho a desenho (`movimento <planos>`); `confere <planos>` olha só o que mudou.
 
 ## Armadilhas
 

@@ -132,7 +132,8 @@ Vale para qualquer agente, em qualquer Skill.
   código a cada trecho e numera as linhas dele, e `--pick <arquivo> 3fa9,b210.2-4` leva o trecho `3fa9` e só
   as linhas 2 a 4 do `b210`. O código não muda com o que os outros fazem no arquivo e deixa de valer se o próprio
   trecho mudar. As opções por trecho dizem o que vai junto, inclusive linha apagada, e o que fica de fora: leia com
-  `--dry-run` antes. Depois, `python scripts/run_tests.py --commit HEAD <suíte>` diz se o
+  `--dry-run` antes. O comando recusa uma pasta no lugar dos arquivos, e recusa rodar de outra pasta de trabalho do
+  mesmo repositório: entre na sua e chame o `commit_paths.py` dela. Depois, `python scripts/run_tests.py --commit HEAD <suíte>` diz se o
   commit funciona sozinho, sem o que ficou na worktree; antes do commit, `--changed --alone <caminhos
   seus>` responde o mesmo, e o arquivo pela metade de outro agente não derruba a rodada. De um arquivo
   compartilhado, passe ao `--alone` os mesmos `--take`, `--take-lines`, `--pick` ou `--patch` do commit.

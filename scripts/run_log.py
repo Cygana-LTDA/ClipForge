@@ -44,7 +44,10 @@ CAUSES = {TEST: "teste reprovou", SLOW: "passou, mas acima do limite de tempo", 
           NOTHING: "nenhum teste rodou", NO_RULE: "arquivo que nenhuma regra conhece", RUNNER: "erro do próprio rodador", UNKNOWN: "causa não identificada"}
 
 _TIMED_OUT = re.compile(r"TimeoutExpired|TimeoutError|TimeoutException|timed out|test timed out|execution timed out", re.I)
-_HUNG = re.compile(r"^Timeout \([\d:.]+\)!$", re.M)         # of pytest_suite_part.py, with the lines each thread was in
+# of pytest_suite_part.py, with the lines each thread was in; after the name of the file when it was its first test
+_HUNG = re.compile(r"\bTimeout \([\d:.]+\)!$", re.M)
+# what `dotnet test --blame-hang-timeout` says, in any language: its collector gives the time, and later comes the name of the test
+_HUNG_DOTNET = re.compile(r"'Blame'[^\n]*\b\d+\b")
 _NO_MEMORY = re.compile(r"MemoryError|OutOfMemory|out of memory|std::bad_alloc|Cannot allocate memory", re.I)
 _BUILD = re.compile(r"\berror (?:CS|MSB|NETSDK|NU|TS)\d+\b.*")
 _NOT_LOADED = re.compile(r"SyntaxError.*|ERR_MODULE_NOT_FOUND.*|Cannot find module.*")
@@ -100,6 +103,7 @@ class Case:
     nothing: bool = False               # a focused run chose no test
     stopped: bool = False
     folder: str = "."                   # where the step that failed ran, from the root
+    hung: str = ""                      # the runner ended a step in which no test ended any more
     broken: str = ""                    # what went wrong in the runner itself
     tree: str = ""
 
@@ -155,6 +159,11 @@ class Case:
             cause = STOPPED
         elif self.broken:
             cause, error = RUNNER, self.broken
+        elif self.hung:
+            cause, error = TIMEOUT, self.hung
+        elif found := _HUNG_DOTNET.search(output):
+            test = re.search(r"^[\w.]+\.(\w+)(?:\(.*\))?\s*$", output[found.end():], re.M)
+            cause, error, named = TIMEOUT, f"{test[1] if test else 'um teste'} não acabou no prazo, e a rodada foi encerrada", {}
         elif not errors and (missing := self.missing(output)):
             cause, error = MISSING, missing
         elif errors and all(map(_NOT_BUILT.search, errors)):

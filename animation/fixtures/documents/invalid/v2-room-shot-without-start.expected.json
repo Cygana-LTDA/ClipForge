@@ -1,0 +1,30 @@
+{
+  "document": "v2-room-shot-without-start.json",
+  "context": "../../context/rooms.context.json",
+  "note": "Só a primeira tomada da sala pode ficar sem at e sem atWord; o render recusaria as outras. Vale também para a sala por cima de um template, e o at com erro de tipo não conta como ausente.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.shots.start_missing",
+      "path": "/scenes/0/layers/1/props/shots/1/at",
+      "message": "Na cena \"Bancada\", a tomada 2 de scene.lab-room (shots/1) não diz quando começa."
+    },
+    {
+      "severity": "error",
+      "code": "props.shots.start_missing",
+      "path": "/scenes/0/layers/1/props/shots/3/at"
+    },
+    {
+      "severity": "error",
+      "code": "props.type",
+      "path": "/scenes/0/layers/1/props/shots/4/at"
+    },
+    {
+      "severity": "error",
+      "code": "props.shots.start_missing",
+      "path": "/scenes/1/layers/1/props/shots/1/at",
+      "message": "Na cena \"Sala por cima\", a tomada 2 de scene.lab-room (shots/1) não diz quando começa."
+    }
+  ]
+}

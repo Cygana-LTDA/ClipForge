@@ -41,6 +41,8 @@ nada. Série ausente ou hook fora de uma `<Composition>` falham com
 
 ## `data.line-chart`
 
+A v3 tem `showGrid`: com `false`, a segunda série da mesma tela não repete a grade por cima da primeira.
+
 Linha desenhada da esquerda para a direita com **tempo linear em x**: no
 progresso p, a cabeça está em `x0 + p·(xN − x0)`, qualquer que seja o
 espaçamento dos pontos; o valor é a série avaliada ali. A cabeça é um ponto
@@ -125,7 +127,8 @@ obrigatórias), `color` (`accent`), `inactiveColor` (`#4A4A4A`), `x` (540), `y`
 ClipForge (`ghost-icon/icons.ts`, grade 48 × 48, só traço; nenhum pacote de
 ícones de terceiros). Nomes: `baby`, `book`, `car`, `chart`, `coin`, `drop`,
 `factory`, `flame`, `globe`, `heart`, `house`, `lightning`, `people`,
-`person`, `phone`, `plane`, `ship`, `skull`, `tree`, `wheat`.
+`person`, `phone`, `plane`, `ship`, `skull`, `tree`, `wheat`. A v2 acrescenta `baby-neutral`,
+o bebê sem sorriso, para assunto sério.
 
 Props: `icon` (obrigatória), `color` (`muted`), `opacity` (0,22), `size`
 (324 = 30% da largura), `strokeWidth` em px do quadro (6; mínimo 3, regra de
@@ -156,7 +159,7 @@ Nota de fonte em letra miúda: "Source: Publisher — Title" (`en`) ou "Fonte:
 `source` da série; sem nenhum dos dois, não desenha. A caixa fica a 130 px de
 cada lado (dentro das margens mínimas mesmo centralizada) e corta em 2 linhas
 com reticências. Props: `dataRef`, `text` (até 200), `lang`, `color`
-(`muted`), `top` (1746), `size` (24–40, padrão 24). Na tela deitada fica embaixo à esquerda, com 40 px,
+(`muted`), `top` (1500 na v2, dentro da área segura; 1746 na v1), `size` (24–40, padrão 24). Na tela deitada fica embaixo à esquerda, com 40 px,
 abaixo da faixa da legenda; `label.handle-watermark` fica na mesma altura, à direita.
 
 ## `texture.grain`

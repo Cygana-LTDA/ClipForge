@@ -129,6 +129,9 @@ const HEX = /^#[0-9a-fA-F]{6}$/
 
 const codePoints = (value: string) => Array.from(value).length
 
+/** The empty choice of a list; some elements choose by themselves and the manifest has no value to show. */
+const defaultOption = (value: unknown) => value === undefined ? '(padrão do elemento)' : '(padrão: ' + describeDefault(value) + ')'
+
 function describeDefault(value: unknown) {
   if (value === undefined) return ''
   if (typeof value === 'boolean') return value ? 'sim' : 'não'
@@ -170,7 +173,7 @@ function ColorControl({ value, pointer, required, fallback, label, onChange, con
         else if (next === '#hex') onChange(isHex ? text : (resolved ?? '#FFFFFF').toUpperCase())
         else onChange(next)
       }}>
-      {!required && <option value="">(padrão: {describeDefault(fallback)})</option>}
+      {!required && <option value="">{defaultOption(fallback)}</option>}
       {required && value === undefined && <option value="">— escolha —</option>}
       {!tokens.includes(mode) && mode !== '' && mode !== '#hex' && <option value="?">{text} (fora da marca)</option>}
       {tokens.map(token => <option key={token} value={token}>{token} · {context.brandColors[token]}</option>)}
@@ -244,14 +247,14 @@ function ValueControl(props: ValueProps) {
     case 'boolean':
       return <select {...common} value={value === true ? 'true' : value === false ? 'false' : ''}
         onChange={event => onChange(event.target.value === '' ? undefined : event.target.value === 'true')}>
-        {(!required || value === undefined) && <option value="">{required ? '— escolha —' : '(padrão: ' + describeDefault(fallback) + ')'}</option>}
+        {(!required || value === undefined) && <option value="">{required ? '— escolha —' : defaultOption(fallback)}</option>}
         <option value="true">Sim</option>
         <option value="false">Não</option>
       </select>
     case 'enum': {
       const options = enumValues(schema, context)
       return <select {...common} value={typeof value === 'string' ? value : ''} onChange={event => onChange(event.target.value === '' ? undefined : event.target.value)}>
-        {(!required || value === undefined) && <option value="">{required ? '— escolha —' : '(padrão: ' + describeDefault(fallback) + ')'}</option>}
+        {(!required || value === undefined) && <option value="">{required ? '— escolha —' : defaultOption(fallback)}</option>}
         {typeof value === 'string' && !options.includes(value) && <option value={value}>{value} ({schema.values.includes(value) ? 'de outra marca' : 'inválido'})</option>}
         {options.map(option => <option key={option} value={option}>{option}</option>)}
       </select>

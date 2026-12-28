@@ -4,7 +4,7 @@ import { useColor, useFontFamily } from '../../runtime/environment.tsx';
 import { useFrame } from '../../runtime/frame-context.tsx';
 import { textMark } from '../../runtime/text-marks.ts';
 import { Backdrop, TemplateCaptionView } from '../shared/Backdrop.tsx';
-import { hookBrightness, hookFontSize, hookTokens, shade } from './hook.ts';
+import { hookBrightness, hookFontSize, hookText, hookTokens, shade } from './hook.ts';
 import type { KeywordPillHook, KeywordPillProps } from './manifest.ts';
 
 /** Frames after the scene start at which the keyword pill pops in (the title is readable from frame 0). */
@@ -19,14 +19,14 @@ const HOOK_SHADOW = '0 5px 0 rgba(0,0,0,0.65)';
 const HOOK_INSET = 160;
 
 /** The hook title: plain words and ONE colored pill around the keyword, dimming after `showFrames`. */
-function Hook({ hook }: { hook: KeywordPillHook }) {
+function Hook({ hook, glued }: { hook: KeywordPillHook; glued: boolean }) {
   const frame = useFrame();
   const pillColor = useColor(hook.pillColor);
   const keywordColor = useColor(hook.keywordColor);
   const textColor = useColor(hook.textColor);
   const family = useFontFamily('display');
-  const tokens = hookTokens(hook.text);
-  const visibleLength = [...tokens.map((token) => (token.kind === 'word' ? token.text : '')).join(' ')].length;
+  const tokens = hookTokens(hook.text, glued);
+  const visibleLength = [...hookText(tokens)].length;
   const fontSize = hook.size ?? hookFontSize(visibleLength);
   const brightness = hookBrightness(frame, hook.showFrames, hook.dimFrames, hook.dimTo);
   // Once dimmed the hook is backdrop, not content (the pill caption carries the reading): `decorative` keeps the
@@ -56,7 +56,8 @@ function Hook({ hook }: { hook: KeywordPillHook }) {
     >
       {tokens.map((token, index) => {
         if (token.kind === 'break') return <div key={index} style={{ flexBasis: '100%', height: 0 }} />;
-        return (
+        const plain = { display: 'inline-block', color: shade(textColor, brightness), textShadow: brightness === 1 ? HOOK_SHADOW : undefined };
+        const word = (
           <span
             key={index}
             {...textMark(mark)}
@@ -70,10 +71,20 @@ function Hook({ hook }: { hook: KeywordPillHook }) {
                     padding: '0.04em 0.28em 0.1em',
                     transform: `scale(${pillScale.toFixed(5)})`,
                   }
-                : { display: 'inline-block', color: shade(textColor, brightness), textShadow: brightness === 1 ? HOOK_SHADOW : undefined }
+                : plain
             }
           >
             {token.text}
+          </span>
+        );
+        if (token.lead === undefined && token.tail === undefined) return word;
+        const beside = (text: string | undefined) => text !== undefined && <span {...textMark(mark)} style={plain}>{text}</span>;
+        // One item of the row, so a line never breaks between the pill and its comma.
+        return (
+          <span key={index} style={{ display: 'inline-flex', alignItems: 'baseline', columnGap: '0.05em' }}>
+            {beside(token.lead)}
+            {word}
+            {beside(token.tail)}
           </span>
         );
       })}
@@ -82,13 +93,13 @@ function Hook({ hook }: { hook: KeywordPillHook }) {
 }
 
 /** keyword-pill.scene v1. */
-export function KeywordPill({ props, captionVersion = 1 }: { props: KeywordPillProps; captionVersion?: number }) {
+export function KeywordPill({ props, captionVersion = 1, glued = false }: { props: KeywordPillProps; captionVersion?: number; glued?: boolean }) {
   const family = useFontFamily('display');
   const watermarkColor = useColor('fg');
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
       <Backdrop broll={props.broll} background={props.background} />
-      {props.hook && <Hook hook={props.hook} />}
+      {props.hook && <Hook hook={props.hook} glued={glued} />}
       <TemplateCaptionView caption={props.caption} version={captionVersion} />
       {props.handle !== undefined && (
         <HandleView handle={props.handle} x={540} y={1500} align="center" size={30} opacity={0.65} color={watermarkColor} fontFamily={family} mark={{ prop: '/handle', role: 'decorative', maxLines: 1 }} />
@@ -100,4 +111,14 @@ export function KeywordPill({ props, captionVersion = 1 }: { props: KeywordPillP
 /** keyword-pill.scene v2: the caption follows text.caption v5. */
 export function KeywordPillV2({ props }: { props: KeywordPillProps }) {
   return <KeywordPill props={props} captionVersion={5} />;
+}
+
+/** keyword-pill.scene v3: the caption follows text.caption v7. */
+export function KeywordPillV3({ props }: { props: KeywordPillProps }) {
+  return <KeywordPill props={props} captionVersion={7} />;
+}
+
+/** keyword-pill.scene v4: what touches the keyword stays beside its pill. */
+export function KeywordPillV4({ props }: { props: KeywordPillProps }) {
+  return <KeywordPill props={props} captionVersion={7} glued />;
 }

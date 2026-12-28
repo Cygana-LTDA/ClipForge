@@ -4,8 +4,14 @@ using ClipForge.Api.Services.Production;
 
 namespace ClipForge.Api.Services.Research;
 
+/// <param name="Url">Of a page of the internet; absent in a source with an <paramref name="Origin"/>.</param>
+/// <param name="Origin">What the source is when it has no address: <c>document</c> or <c>calculation</c>. Its note says which
+/// document, or shows the arithmetic. Both fields are left out of the JSON when null: a dossier of pages keeps its bytes.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record ResearchSource(Guid Id, string Title, string Url, DateOnly AccessedAt, string? Author = null, string? Note = null);
+public sealed record ResearchSource(Guid Id, string Title,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Url, DateOnly AccessedAt,
+    string? Author = null, string? Note = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Origin = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ResearchEvidence(Guid SourceId, string Excerpt);

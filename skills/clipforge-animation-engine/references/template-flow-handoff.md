@@ -13,7 +13,8 @@ Código: `animation/src/templates/flow/handoff/` (`manifest.ts`, `logic.ts`
 com o modelo puro, `Handoff.tsx` que só pinta, `icons.ts`). Exemplo:
 `animation/examples/flow-handoff-demo.json` (kit `lotus`; o "logo" do exemplo é
 um placeholder de `examples/assets`). Golden: suíte `flow-handoff`. A v2 é a v1 com
-a legenda da `text.caption` v5; a v3 é a v2 com a base do ícone `laptop` fechada (`diagram.icon-draw` v2).
+a legenda da `text.caption` v5; a v3 é a v2 com a base do ícone `laptop` fechada (`diagram.icon-draw` v2);
+a v4 é a v3 com a legenda da `text.caption` v7.
 
 ## Um palco, sete fases
 

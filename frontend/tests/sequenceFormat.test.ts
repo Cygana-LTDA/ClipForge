@@ -30,7 +30,7 @@ test('a sequence that says nothing is vertical and has no limit', () => {
   assert.equal(screen.format.name, 'vertical')
   assert.equal(tooLongToExport(screen, 1_000_000), null)
   assert.equal(finishingOn(screen, finishing), finishing)
-  assert.deepEqual([screen.limits, screen.pictures], [null, []])
+  assert.deepEqual([screen.limits, screen.pictures, screen.personFraming], [null, [], null])
 })
 
 test('the answers for a picture of another shape are the ones the API takes', () => {

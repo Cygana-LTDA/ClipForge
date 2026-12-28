@@ -3,7 +3,7 @@
 Quarta peça do catálogo (`docs/index.html#animacao-catalogo`, template 4; referência
 charles.zhengg). Código em `animation/src/templates/keyword-pill/`.
 
-Documento novo usa a v2, com a legenda da `text.caption` v5 (`caption.blocks`); a v1 continua para as revisões que já a usam.
+Documento novo usa a v4, em que a pontuação encostada na palavra-chave fica junto da pílula e o espaço que não quebra é respeitado. A v3 traz a legenda da `text.caption` v7; a v2 tem a da v5 (`caption.blocks`); a v1 continua para as revisões que já a usam.
 
 ## O quadro
 

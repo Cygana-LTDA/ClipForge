@@ -26,7 +26,7 @@ Medido no piloto do Cenário 3D, sem audição. É o que as correções A1 a A7 
 - **A respiração repetida tem causa.** Todos os trechos usam a mesma seed, e o motor volta a ela a cada
   frase. Quando o modelo inspira antes de falar, a inspiração sai idêntica (correlação de 0,97 a 0,98
   entre começos).
-- **Trechos curtos demais.** O compositor cria um parágrafo por frase, sem pausa. Trechos de 1,7 a
+- **Trechos curtos demais.** Sem `paragraphs` no `narrative.json`, o compositor cria um parágrafo por frase, sem pausa. Trechos de 1,7 a
   2,1 s deixam o modelo instável, e é daí que vêm as palavras erradas.
 - **Nada tira a respiração depois.** Ela fica perto de −43 dBFS e o corte de silêncio atua abaixo de
   −50. A cadeia de voz do anúncio, feita para microfone real, ainda a realça de 2 a 4 dB.

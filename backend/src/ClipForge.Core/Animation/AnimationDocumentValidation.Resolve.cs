@@ -102,7 +102,9 @@ internal sealed partial class AnimationDocumentValidation
                     },
                     actual: JsonValue.Create(cut),
                     hint: byWords
-                        ? $"Inclua a palavra {word.Index} no intervalo (wordEnd) ou termine a cena antes dela."
+                        ? scene.Timing!.TailFrames > 0
+                            ? $"Diminua tailFrames para a cena terminar até o quadro {start}."
+                            : $"Inclua a palavra {word.Index} no intervalo (wordEnd) ou termine a cena antes dela."
                         : $"Termine a cena até o quadro {start + NarrationCutToleranceFrames} ou a partir do {end - NarrationCutToleranceFrames} (ajuste durationFrames), ou use timing por palavras.");
                 break;
             }
@@ -199,7 +201,7 @@ internal sealed partial class AnimationDocumentValidation
     {
         var words = narrationState == NarrationState.Ok
             ? transcript!.Words
-                .Select((word, index) => new AnimationCompositionWord(index, word.Text,
+                .Select((word, index) => new AnimationCompositionWord(index, CaptionText(index, word.Text),
                     AnimationTiming.WordStartFrame(word), AnimationTiming.WordEndFrame(word)))
                 .ToArray()
             : null;
@@ -218,7 +220,7 @@ internal sealed partial class AnimationDocumentValidation
                 scene.Transition,
                 isTemplate ? scene.TemplateReference : null,
                 isTemplate ? scene.Props : null,
-                isTemplate
+                isTemplate && scene.Layers.Count == 0
                     ? null
                     : scene.Layers.Select(layer => new AnimationCompositionLayer(
                         layer.Id!, layer.ElementReference!, layer.StartFrame!.Value, layer.EndFrame!.Value, layer.Z!.Value, layer.Props!)).ToArray());

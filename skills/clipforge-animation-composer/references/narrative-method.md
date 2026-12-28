@@ -80,6 +80,8 @@ narração (`composer.py narrate`) e ao alinhamento de palavras
 }
 ```
 
+- Quebra e pausa da fala, cena sem fala e fonte sem página são campos opcionais, logo
+  abaixo. Sem eles, o pedido à API é o de sempre: um parágrafo por frase, sem pausa.
 - `name` é único (até 80 caracteres): os ajustes são pedidos por ele e o
   documento usa o mesmo nome.
 - `claims` de uma cena viram afirmações `verified` da pesquisa e os parágrafos
@@ -97,6 +99,52 @@ narração (`composer.py narrate`) e ao alinhamento de palavras
   cenas sem o campo são preenchidas pela posição.
 - `glossary` só quando a pronúncia precisa de ajuda; teste, pois um glossário
   ruim piora a transcrição.
+
+### Onde a voz quebra e quanto espera
+
+No lugar de `narration`, a cena pode trazer `paragraphs`. A pausa entra depois do item:
+
+```json
+"paragraphs": [
+  { "text": "Pedir ajuda, fazer uma pausa, guardar o celular.", "pauseAfterMilliseconds": 800 },
+  "Tudo isso conta."
+]
+```
+
+- Um texto simples é um parágrafo sem pausa. A pausa vai de 0 a 10000 ms.
+- `"seed": 7` no item fixa a semente só daquele parágrafo, nas vozes de GPU.
+- **Frases de até três palavras: junte com vírgula.** A voz de GPU gera cada frase
+  sozinha, mesmo no mesmo parágrafo: ponto não junta, e a pausa não melhora o som. Na
+  prova com `voxcpm2:designed-ptbr` (28/12/2026), «Parou tudo.» sozinha saiu com 29 s de
+  ruído numa semente; com vírgulas, o ruído não apareceu e mais frases foram reconhecidas.
+  O começo é o ponto fraco: «Parou» e «Respire» saíram errados em todas as tomadas quando
+  abriam a fala, e as cinco frases saíram certas quando «Beba água» veio antes. Leia o
+  `speech-check.json` e a transcrição; se preciso, mude a ordem ou
+  [refaça só o trecho](narration.md#refazer-um-trecho-e-voltar-à-tomada-anterior).
+- `narration` e `paragraphs` na mesma cena são recusados.
+- O número de parágrafos entra no limite de 400 do roteiro.
+
+### Peça ou cena sem fala
+
+`durationSeconds` no lugar de `narration` faz a cena sem fala. No meio de uma peça
+falada, ela ocupa a pausa: ponha essa espera no `pauseAfterMilliseconds` do parágrafo
+anterior (o `table` avisa se faltar), e a peça falada não abre com cena sem fala.
+
+Se nenhuma cena tem fala, não há `narrate`: o `align narrative.json` (sem transcrição)
+dá o `durationFrames` de cada cena, o documento sai sem `audio.narration` e a primeira
+gravação cria o projeto: `save document.json --new-project "Nome"`. Se a peça tem
+asset, crie o projeto por `asset <arquivo> --new-project "Nome"` e grave depois sem ele.
+
+### Fonte que não é página da internet
+
+```json
+{ "id": "s2", "title": "Ata de fundação", "origin": "document",
+  "note": "Livro 1, página 2, arquivo da empresa", "accessedAt": "2026-12-28" }
+```
+
+`origin` é `document` (arquivo, livro, papel) ou `calculation` (conta própria), e `note`
+diz qual documento e onde está, ou mostra a conta. Ela entra no lugar de `url`. Vale igual em
+`data[].source` do documento, onde a série pode então ter um ponto só.
 
 ## 4. Ritmo da voz
 
@@ -126,7 +174,9 @@ recusa acima de 20 min.
    ela tiver destaque na tela.
 4. Termine cada cena em **fim de frase**: cortar no meio de uma palavra dá
    `scene.narration.does_not_fit`.
-5. O pipeline põe 150–300 ms entre frases; pausa maior é uma cena sem fala.
+5. Na voz de GPU, as frases de um mesmo parágrafo têm de 150 a 300 ms entre elas. Entre
+   parágrafos a pausa é zero, e o `narration` faz um parágrafo por frase: para a voz
+   esperar, use [`paragraphs`](#onde-a-voz-quebra-e-quanto-espera).
 6. Nomes de marca e termos estrangeiros precisam de teste de pronúncia e de
    conferência na transcrição; se saiu errado, mude a grafia do texto do TTS ou
    outra tomada (seed), não a transcrição.

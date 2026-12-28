@@ -1,6 +1,7 @@
 """safe_write.py: a file is replaced whole, a reader that holds it for a moment is waited for, and one that never lets go is an error."""
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -54,6 +55,25 @@ def test_a_reader_that_lets_go_is_waited_for(tmp_path, held):
     safe_write.write_text(path, "depois")
     assert path.read_text(encoding="utf-8") == "depois" and waits == [safe_write.WAIT_S] * 3
     assert [f.name for f in tmp_path.iterdir()] == ["review.json"]
+
+
+def test_the_app_reading_the_stems_does_not_stop_the_build(tmp_path, held):
+    """The manifest of the stems used to be written apart, and the build stopped when the app had it open."""
+    import ad_delivery
+    import ad_sound
+    write = lambda total: ad_delivery.write_stems_manifest(tmp_path, fps=30, frames=30, total=total, mix=ad_sound.MIX_DEFAULTS, output=tmp_path / "a.mp4")
+    write(1.0)
+    waits = held(3)
+    assert json.loads(write(2.0).read_text(encoding="utf-8"))["total"] == 2.0 and len(waits) == 3
+    assert [f.name for f in (tmp_path / "stems").iterdir()] == ["stems.json"]
+
+
+def test_nobody_writes_a_small_file_apart():
+    """A text written beside the file and put in its place is safe_write's work, which waits for who is reading. The two files left out give way
+    on purpose: what they write is a copy another build may be making at the same moment."""
+    apart = re.compile(r"(\w+)\.write_text\((?:(?!\ndef ).)*?os\.replace\(\1,", re.S)
+    scripts = Path(safe_write.__file__).resolve().parents[1]
+    assert {p.name for p in scripts.rglob("*.py") if apart.search(p.read_text(encoding="utf-8"))} == {"safe_write.py", "adcolor.py", "media_cache.py"}
 
 
 def test_a_reader_that_never_lets_go_is_the_error_of_windows(tmp_path, held):

@@ -10,6 +10,7 @@ import {
 } from './animationExchange'
 import type { ApplyResult, ExchangeError, ImportPreview } from './animationExchange'
 import { importFormatChange } from './documentFormat'
+import { layerCount } from './documentModel'
 
 /**
  * GPT/Claude exchange of the animation engine (docs/index.html#animacao-intercambio) on screen: export the
@@ -254,7 +255,7 @@ function ImportCard({ projectId, format, currentRevision, dirty, onApplied, onOp
         <ol className="animation-exchange-scenes">
           {preview.summary.scenes.map(scene => <li key={scene.id + scene.index}>
             <strong>{scene.index + 1}. {scene.name || '(sem nome)'}</strong>
-            <span className="animation-muted">{scene.template ? scene.template.id + ' v' + scene.template.version : (scene.layers ?? 0) + ' camadas'} · quadros {scene.startFrame}–{scene.startFrame + scene.durationFrames - 1}</span>
+            <span className="animation-muted">{[scene.template && scene.template.id + ' v' + scene.template.version, (scene.layers || !scene.template) && layerCount(scene.layers ?? 0)].filter(Boolean).join(' + ')} · quadros {scene.startFrame}–{scene.startFrame + scene.durationFrames - 1}</span>
           </li>)}
         </ol>
       </>}

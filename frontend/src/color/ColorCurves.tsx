@@ -10,8 +10,11 @@ const across = (spec: ColorCurveSpec, x: number) => (x - spec.minX) / (spec.maxX
 const down = (spec: ColorCurveSpec, y: number) => 1 - (y - spec.minY) / (spec.maxY - spec.minY)
 
 /** The curves of a layer: press the drawing to make a point, drag it, Delete takes it away. The list below does the same with numbers. */
-export default function ColorCurves({ layer, specs, most, change }: {
-  layer: ColorLayer; specs: Record<string, ColorCurveSpec>; most: number; change: (layer: ColorLayer) => void
+export default function ColorCurves({ layer, specs, most, old, change }: {
+  layer: ColorLayer; specs: Record<string, ColorCurveSpec>; most: number
+  /** The curves drawn with the formulas from before. */
+  old?: string[]
+  change: (layer: ColorLayer) => void
 }) {
   const [name, setName] = useState(() => Object.keys(specs).find(key => layer.curves?.[key]) ?? Object.keys(specs)[0])
   const [chosen, setChosen] = useState(-1)
@@ -92,6 +95,7 @@ export default function ColorCurves({ layer, specs, most, change }: {
       </div>
     </div>
     {note && <p role="status" className="color-note">{note}</p>}
+    {old?.includes(name) && <p className="color-note">Esta curva foi salva com a conta de cor antiga, em que uma cor viva pode estourar, e continua igual. Para usar a conta nova, zere a curva e faça o ajuste de novo.</p>}
     <div className="color-row">
       <button type="button" ref={adding} className="mini-button" aria-disabled={points.length >= most || undefined} onClick={addInTheMiddle}>Adicionar ponto</button>
       <button type="button" className="mini-button" disabled={!points.length} onClick={() => { put(null); setChosen(-1) }}>Zerar esta curva</button>

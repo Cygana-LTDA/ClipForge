@@ -7,8 +7,11 @@ começo e o fim do clipe e a exatidão do texto passam para a fala gerada. Por i
 from __future__ import annotations
 
 import datetime as dt
+import os
+import secrets
+import shutil
 import subprocess
-import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -123,9 +126,20 @@ def cut(recording: analysis.Recording, speech: analysis.Speech, *, tail_mode: st
     return audio_post.fade_edges(piece, rate), silence
 
 
+@contextmanager
+def _scratch(parent: Path):
+    """Pasta ao lado do destino, para o último passo ser só trocar de nome. Sem tempfile, pelo motivo de manifest.write_json."""
+    folder = parent / f".{os.getpid()}-{secrets.token_hex(4)}"
+    folder.mkdir()
+    try:
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def convert(piece: np.ndarray, rate: int, silence_ms: int, destination: Path, ffmpeg: str) -> float:
     """24 kHz mono PCM16, só reamostrado: a referência não passa por filtro nenhum."""
-    with tempfile.TemporaryDirectory(dir=destination.parent) as folder:
+    with _scratch(destination.parent) as folder:
         source, resampled, final = Path(folder, "in.wav"), Path(folder, "out.wav"), Path(folder, "final.wav")
         analysis.write_pcm24(source, piece, rate)
         subprocess.run([ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-i", str(source), "-ac", "1",

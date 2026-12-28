@@ -114,7 +114,7 @@ def test_a_file_without_a_final_newline_stays_so(repo):
 
 @pytest.mark.parametrize("argv, message", [
     (["-m", "x"], "diga o que entra"),
-    (["-m", "x", "."], "é uma pasta"),
+    (["-m", "x", "."], "é uma pasta: diga os arquivos, para não levar os de outra pessoa. Nela nada mudou"),
     (["-m", "x", "mine.py"], "nada para commitar"),
     (["mine.py"], "falta a mensagem"),
     (["-m", "x", "--take", "doc.html", "não existe"], "nenhum trecho"),
@@ -125,6 +125,43 @@ def test_refusals_move_nothing(repo, capsys, argv, message):
     head = git(repo, "rev-parse", "HEAD")
     assert commit_paths.main(argv) == 2
     assert message in capsys.readouterr().err and git(repo, "rev-parse", "HEAD") == head
+
+
+def test_a_folder_is_refused_with_the_files_to_copy(repo, capsys):
+    """It said only «diga os arquivos», and who had changed ten of them typed them one by one (26/12/2026)."""
+    (repo / "pasta").mkdir()
+    write(repo / "pasta" / "novo ã.py", "x = 1")
+    write(repo / "mine.py", "a = 2")
+    (repo / "gone.py").unlink()
+    assert commit_paths.main(["-m", "x", "pasta"]) == 2
+    assert 'Os que mudaram nela: "pasta/novo ã.py"' in capsys.readouterr().err
+    assert commit_paths.main(["-m", "x", "."]) == 2
+    assert 'Os que mudaram nela: gone.py mine.py "pasta/novo ã.py"' in capsys.readouterr().err
+
+
+def test_a_shared_file_that_is_all_mine_goes_in_by_the_line_it_teaches(repo, capsys):
+    write(repo / "AGENTS.md", *DOC)
+    git(repo, "add", "AGENTS.md")
+    git(repo, "commit", "-m", "regras")
+    write(repo / "AGENTS.md", "", *DOC[:4], "minha 5", *DOC[5:])           # one of the two hunks is a blank line
+    assert commit_paths.main(["-m", "x", "AGENTS.md"]) == 2
+    said = capsys.readouterr().err
+    assert 'Se os 2 trechos dele forem todos seus: --take AGENTS.md "^"' in said
+    assert commit_paths.main(["-m", "x", "--take", "AGENTS.md", "^", "--dry-run"]) == 0
+    assert "2 trecho(s) entram, 0 ficam de fora" in capsys.readouterr().out
+
+
+def test_the_program_of_one_folder_does_not_commit_in_another(repo, tmp_path, monkeypatch, capsys):
+    git(repo, "worktree", "add", "-b", "outro", str(tmp_path / "outra"))
+    monkeypatch.setattr(commit_paths, "HERE", tmp_path / "outra")
+    write(repo / "mine.py", "a = 2")
+    head = git(repo, "rev-parse", "HEAD")
+    assert commit_paths.main(["-m", "x", "mine.py"]) == 2
+    said = capsys.readouterr().err
+    assert str(tmp_path / "outra") in said and str(repo) in said and git(repo, "rev-parse", "HEAD") == head
+    monkeypatch.chdir(tmp_path / "outra")
+    write(tmp_path / "outra" / "mine.py", "a = 3")
+    assert commit_paths.main(["-m", "x", "mine.py"]) == 0 and git(repo, "show", "outro:mine.py") == "a = 3\n"
 
 
 def test_list_numbers_the_hunks(repo, capsys):

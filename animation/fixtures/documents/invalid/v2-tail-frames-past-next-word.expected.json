@@ -1,0 +1,13 @@
+{
+  "document": "v2-tail-frames-past-next-word.json",
+  "context": "../../context/default.context.json",
+  "note": "A folga passa um quadro do começo da próxima palavra: nada é encurtado sozinho.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.starts_after_first_word",
+      "path": "/scenes/1/timing/wordStart"
+    }
+  ]
+}

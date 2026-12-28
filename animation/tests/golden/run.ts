@@ -46,6 +46,7 @@
 //   reception-counter   examples/reception-counter-demo.json (the reception in perspective, with a synthetic narration)
 //   reception-counter-person examples/reception-counter-person-demo.json (a client behind the counter: its place and the hand on the bell)
 //   caption-blocks examples/caption-blocks-demo.json (text.caption v5: blocks of the author, highlight in the brand color)
+//   caption-ground examples/caption-ground-demo.json (text.caption v7 and the templates that follow it: over a light picture, band, its own words)
 //   brand-color    examples/brand-color-demo.json (title band, badge, CTA, spec table and mascot v2: no yellow by default)
 //   surfaces-<brand> examples/surface-demo.json (the same title on every surface of each kit: a new surface is in at once)
 //   team-room, support-room, server-room, lab-room, reception-room  examples/<suite>-demo.json (the closed rooms, one frame
@@ -65,6 +66,14 @@
 //                  scene; lying down, gears, an arrow after a walker and the bar of the video over a cut)
 //   pattern, pattern-wide  examples/pattern-demo.json and pattern-wide-demo.json (a grid that arrives from its middle, scattered
 //                  gears each at its own point of a cycle; lying down, a wave in a line, arrows along a path, a circle)
+//   template-layers examples/template-layers-demo.json (layers over a template: source note, picture; curiosity.scene and story.* v4)
+//   text-fit       examples/text-fit-demo.json (the versions of the text elements that keep inside the margins)
+//   media-cutout   examples/media-cutout-demo.json (a cut-out picture with nothing behind it; the camera that slides at zoom 1)
+//   pieces-by-hand examples/pieces-by-hand-demo.json (basic.block, diagram.curved-arrow and data.timeline-scroll v2)
+//   tree-by-words  examples/tree-by-words-demo.json (diagram.tree v2, one word of the narration for each node)
+//   data-close     examples/data-close-demo.json (line-chart v3 without the grid, sprite-swarm v2, the neutral baby)
+//   data-sound-v4  examples/data-sound-demo.json as data-sound.sequence v4; data-sound-compare: data-sound.metric v4
+//   rooms-by-frame examples/rooms-by-frame-demo.json (the rooms without narration, the shots by frame)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -188,6 +197,7 @@ const SUITES: Record<string, Suite> = {
   'reception-counter': { frames: [0, 8, 30, 81, 100, 123, 140, 168, 176, 182, 190, 198, 219, 228, 240, 275], hashes: 'reception-counter.hashes.json', doc: 'reception-counter-demo.json' },
   'reception-counter-person': { frames: [0, 20, 60, 81, 100, 123, 165, 176, 188, 206, 226, 237, 275], hashes: 'reception-counter-person.hashes.json', doc: 'reception-counter-person-demo.json' },
   'caption-blocks': { frames: [5, 14, 25, 55, 65, 125, 145, 170], hashes: 'caption-blocks.hashes.json', doc: 'caption-blocks-demo.json' },
+  'caption-ground': { frames: [14, 30, 55, 80, 125, 180, 215], hashes: 'caption-ground.hashes.json', doc: 'caption-ground-demo.json' },
   'brand-color': { frames: [0, 12, 25, 80], hashes: 'brand-color.hashes.json', doc: 'brand-color-demo.json' },
   'curiosity-v2': { frames: [14, 60, 150, 240, 300], hashes: 'curiosity-v2.hashes.json', doc: 'curiosity-demo.json', templateVersion: 2 },
   'keyword-pill-v2': { frames: [14, 150, 230], hashes: 'keyword-pill-v2.hashes.json', doc: 'keyword-pill-demo.json', templateVersion: 2 },
@@ -222,6 +232,15 @@ const SUITES: Record<string, Suite> = {
   'horizontal-data': { frames: [8, 49, 58, 109, 135, 159, 215, 269, 300, 309, 340, 351, 353, 360, 391, 450, 466, 529, 543, 565, 597, 599, 635, 700, 758, 818], hashes: 'horizontal-data.hashes.json', doc: 'horizontal-data-demo.json' },
   'horizontal-text': { frames: [14, 40, 75, 98, 165, 190, 245, 303, 344, 372, 420, 445, 479, 520, 540, 614, 659, 668, 719, 749, 779, 809, 854], hashes: 'horizontal-text.hashes.json', doc: 'horizontal-text-demo.json' },
   'horizontal-ground': { frames: [20, 45, 75, 105, 135, 189, 190, 229, 245, 270, 300, 329, 345, 375, 408, 410, 411, 412, 420, 445, 475, 486, 515, 535, 575, 611], hashes: 'horizontal-ground.hashes.json', doc: 'horizontal-ground-demo.json' },
+  'template-layers': { frames: [10, 60, 125, 200, 300, 380], hashes: 'template-layers.hashes.json', doc: 'template-layers-demo.json' },
+  'text-fit': { frames: [6, 40, 55, 90, 140, 190, 240], hashes: 'text-fit.hashes.json', doc: 'text-fit-demo.json' },
+  'media-cutout': { frames: [20, 42, 70, 98], hashes: 'media-cutout.hashes.json', doc: 'media-cutout-demo.json' },
+  'pieces-by-hand': { frames: [4, 20, 60, 100, 135, 150, 200], hashes: 'pieces-by-hand.hashes.json', doc: 'pieces-by-hand-demo.json' },
+  'tree-by-words': { frames: [60, 120, 200, 310, 350], hashes: 'tree-by-words.hashes.json', doc: 'tree-by-words-demo.json' },
+  'data-close': { frames: [30, 58, 100, 140], hashes: 'data-close.hashes.json', doc: 'data-close-demo.json' },
+  'data-sound-v4': { frames: [45, 95, 200], hashes: 'data-sound-v4.hashes.json', doc: 'data-sound-demo.json', templateVersion: 4 },
+  'data-sound-compare': { frames: [30, 85, 175], hashes: 'data-sound-compare.hashes.json', doc: 'data-sound-compare-demo.json' },
+  'rooms-by-frame': { frames: [40, 120, 190, 270], hashes: 'rooms-by-frame.hashes.json', doc: 'rooms-by-frame-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */

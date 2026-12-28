@@ -12,7 +12,8 @@ Conteúdo:
 `tech-stage.scene` v2 (F5) é a v1 com os rótulos `chip` em JetBrains Mono
 (`label.chip` v2); props e regra de duração iguais. A v3 é a
 v2 com a legenda da `text.caption` v5 (blocos por sentido, `caption.blocks`) e com `table.crownColor` e
-`mascotAlertColor` (padrão `fg`) no lugar do amarelo fixo da coroa e da antena. Use a v3 em documentos novos;
+`mascotAlertColor` (padrão `fg`) no lugar do amarelo fixo da coroa e da antena. A v4 é a v3
+com a legenda da `text.caption` v7. Use a v4 em documentos novos;
 as outras continuam para as revisões que já as usam, com os mesmos quadros.
 
 Segunda peça do motor (`docs/index.html#animacao-catalogo`, template 2; referências

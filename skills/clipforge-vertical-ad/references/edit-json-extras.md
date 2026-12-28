@@ -9,6 +9,7 @@ Conteúdo:
 - [Efeito de arquivo](#efeito-de-arquivo-sfx-com-type-file): uma gravação ou um som da biblioteca no `sfx`;
 - [Ponto de partida de cor](#ponto-de-partida-de-cor-preset-como-objeto): o do vídeo ou do kit, em `grade.preset`;
 - [Ajuste de cor da Edição](#ajuste-de-cor-da-edição-no-grade): camadas, quadros-chave, LUT, HDR e Log em `grade`;
+- [Cor de um trecho só](#cor-de-um-trecho-só-takesgrade): a tomada que destoa, em `takes[].grade`;
 - [Tarja e desfoque (`redact`)](#tarja-e-desfoque-redact);
 - [Arquivos gerados na pasta de trabalho](#arquivos-gerados-na-pasta-de-trabalho);
 - [Trocar a trilha depois (`music.py apply`)](#trocar-a-trilha-depois-musicpy-apply): catálogo, `measureCheck` e `apply`.
@@ -93,6 +94,18 @@ Em `grade.preset`, um objeto no lugar do nome começa da imagem gravada, sem loo
 - **LUT:** ponha o `.cube` em `luts/`, ao lado do `edit.json`, e escreva o SHA-256 do arquivo em `options.table`.
 - **Pessoa recortada:** com `"matte": "auto"` ela sai na cor da tomada. Uma pasta feita antes da conversão nova é recusada; refaça com `matte.py <bruto> --edit <edit.json> --out <pasta>`. O `sheet.py --edit <edit.json>` mostra o bruto já com essa conversão.
 - **Primeira vez:** o build compila o programa de cor em segundos, sem baixar nada. Precisa do SDK do .NET 10, o mesmo do ClipForge. A revisão não o compila: para ela sugerir ajustes num anúncio sem `clipforge.grade`, rode antes `python verticalad/scripts/comum/adcolor.py`.
+
+## Cor de um trecho só (`takes[].grade`)
+
+```json
+{"id": "R4", "source": "B", "start": 3.2, "end": 6.0, "text": "...",
+ "grade": {"version": 1, "mathVersion": 2, "layers": [{"id": "igualar", "type": "adjust", "values": {"exposure": 0.25, "temperature": -8}}]}}
+```
+
+- **É opção, só na v2.** Vale também nos trechos de `hooks`. Sem o campo, nada muda; com ele, só a imagem daquele trecho é refeita.
+- **Ordem:** a conversão da gravação (HDR ou Log), o ajuste do trecho e, por cima, o `grade` do vídeo, seja um ponto de partida do anúncio ou um `clipforge.grade`. Num trecho com `picture` ou `layers`, vale para a imagem inteira dele.
+- **O que aceita:** um `clipforge.grade` parado, com camadas de ajuste, estilos e LUT criativa. São recusados o nome de um ponto de partida, `vignette`, `keys`, halo, grão, máscara e a conversão da gravação, que são do `grade` do vídeo ou não existem no anúncio.
+- **De onde tirar os números:** o `review.py` compara o trecho que destoa e escreve os controles que o aproximariam. Ele mede o vídeo pronto, e o ajuste entra antes do `grade`: trate como ponto de partida, veja com `color_preview.py` e rode a revisão de novo.
 
 ## Tarja e desfoque (`redact`)
 

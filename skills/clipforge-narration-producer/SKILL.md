@@ -14,7 +14,7 @@ Regras que não mudam (motores e voz em `docs/index.html#animacao-voz`; configur
 - Os motores (Kokoro na CPU; Qwen3-TTS e VoxCPM2 na GPU ROCm) rodam só com pesos locais fixados e conferidos por SHA-256. Nunca baixe modelo durante um job; o venv e os pesos ficam em `%USERPROFILE%\.cache\clipforge\` (o repositório está no OneDrive), instalados por `scripts/setup-narration.ps1` com o OK do usuário.
 - A referência da voz do usuário fica só em `voices/pt-BR/clone-reference.24k.wav` e `.txt`, ignorada pelo Git: nunca a copie, mova, faça commit ou push.
 - **A voz clonada é de uma pessoa, o usuário.** Ela só narra, mesmo num teste, quando **ele** pede, para um vídeo dele. Para outro canal ou cliente, não a ofereça como padrão nem deixe a API escolhê-la por falta de `voice`: mostre as vozes disponíveis.
-- A transcrição Whisper da revisão publicada (inglês: o modelo e o idioma do `Worker`; pt-BR: `Narration:Transcription:PortugueseModel` com `pt`), não o texto do roteiro, é a autoridade temporal das cenas e legendas.
+- A transcrição Whisper da revisão publicada (inglês: o modelo e o idioma do `Worker`; pt-BR: `pt`, com `Narration:Transcription:PortugueseModel`, o `medium` já instalado ou o `small`), não o texto do roteiro, é a autoridade temporal das cenas e legendas.
 
 **Só para ouvir uma voz** ou comparar vozes com algumas falas, use o [teste de voz](references/narration-api.md#teste-de-voz-sem-produção): não precisa de produção nem de roteiro aprovado, e o resultado nunca entra numa peça. Os passos abaixo são para a narração de um vídeo.
 

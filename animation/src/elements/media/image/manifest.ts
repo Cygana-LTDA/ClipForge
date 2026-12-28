@@ -1,5 +1,5 @@
 import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
-import { MEDIA_LOOK_FIELDS, MEDIA_LOOK_HORIZONTAL, MEDIA_RECT_FIELDS, MEDIA_RECT_HORIZONTAL, type MediaLookProps, type MediaRectProps } from '../shared.ts';
+import { MEDIA_LOOK_FIELDS, MEDIA_LOOK_FIELDS_V2, MEDIA_LOOK_HORIZONTAL, MEDIA_RECT_FIELDS, MEDIA_RECT_HORIZONTAL, type MediaLookProps, type MediaRectProps } from '../shared.ts';
 
 /**
  * `media.image` v1 (ImageLayer): a project image in a box (the whole frame by
@@ -27,6 +27,14 @@ export const imageEntry = defineEntry({
       props: { ...MEDIA_RECT_HORIZONTAL, ...MEDIA_LOOK_HORIZONTAL },
     },
   },
+});
+
+/** `media.image` v2: v1 with nothing behind the picture, so a transparent PNG shows what is under it. With `background`, the pixels of v1. */
+export const imageEntryV2 = defineEntry({
+  ...imageEntry,
+  version: 2,
+  description: 'Imagem do projeto numa caixa (tela cheia por padrão), com ajuste cover/contain, foco, escurecimento e fade de entrada. PNG transparente mostra o que está atrás.',
+  props: { ...imageEntry.props, ...MEDIA_LOOK_FIELDS_V2 },
 });
 
 export interface ImageProps extends MediaRectProps, MediaLookProps {

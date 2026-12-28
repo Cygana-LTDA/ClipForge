@@ -15,7 +15,7 @@
     "reboco": ["plaster"], "recepcao": ["reception"], "relogio": ["clock"], "sofa": ["couch"], "suporte": ["support"], "tabua": ["board"], "tapete": ["carpet", "rug"],
     "teto": ["ceiling"], "tijolo": ["brick"], "vaso": ["vase", "potted"], "vassoura": ["broom"], "vidro": ["glass"],
 
-    "agricultura": ["wheat"], "arquivo": ["file"], "aviao": ["plane", "airplane"], "bandeira": ["flag"], "barco": ["ship", "boat"], "bebe": ["baby"],
+    "agricultura": ["wheat"], "arquivo": ["file"], "aviao": ["plane", "airplane"], "bandeira": ["flag"], "barco": ["ship", "boat"], "bebe": ["baby", "baby-neutral"],
     "cadeado": ["lock", "padlock"], "carro": ["car"], "casa": ["house"], "caveira": ["skull"], "celular": ["phone", "smartphone"], "chama": ["flame"],
     "chave": ["key"], "codigo": ["code"], "coracao": ["heart"], "dados": ["database"], "dinheiro": ["coin", "money"], "energia": ["lightning"],
     "engrenagem": ["gear"], "fabrica": ["factory"], "fogo": ["flame", "fire"], "gente": ["people"], "globo": ["globe"], "gota": ["drop"],
