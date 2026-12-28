@@ -344,6 +344,8 @@ test('the marks of a match are made with the keyboard, on the two segments, and 
   assert.equal(await page.evaluate(`${button('Comparar e propor')}.disabled`), true)
   await page.evaluate(`(() => { const list = document.querySelector('.color-auto select'); list.value = 'b'; list.dispatchEvent(new Event('change', { bubbles: true })) })()`)
   assert.equal(await page.evaluate('document.querySelector(".color-auto").textContent.includes("Marque a pele")'), true)
+  // The picture of the reference pushes the buttons down: arriving between the press and the release, it leaves the click on nothing and the marker closed.
+  await page.until('document.querySelector(".color-still img")')
   await page.click(named('Marcar a pele, 1'))
   await page.until('document.querySelectorAll(".color-marker img").length === 2')
   assert.equal(await page.evaluate(`${button('Usar as duas marcas')}.disabled`), true)
