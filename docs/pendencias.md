@@ -296,6 +296,7 @@ relato de quem produziu.
     quando ela precisa ficar sozinha.
 248. **Narração: o que sobrou da legenda e da conferência.** Medido em 28/12. Nada impede uma entrega.
     - Cada revisão transcreve a narração inteira de novo, mesmo quando só um trecho mudou, e a conferência soma de 20 a 40 s por minuto de fala.
+      Quando a primeira passada sai com um tempo inválido, vem outra sem lote, que levou 73 s em 67 s de fala.
     - Se a voz foge muito do roteiro, a transcrição com pista demora mais: de 109 para 354 s em 45 s de fala.
     - Sem pista, o Whisper às vezes inventa ou perde uma palavra, e o aviso é falso: quem decide é quem ouve.
     - A tela diz quando a fala não foi conferida, mas não lista os trechos para ouvir. O `composer.py` lista.

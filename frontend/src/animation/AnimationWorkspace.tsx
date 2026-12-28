@@ -71,6 +71,8 @@ function readCatalog(text: string): Catalog {
 }
 
 const noEntries: AnimationManifest['templates'] = []
+/** Codes of what only the API knows: narrations, transcripts, tracks and the files of the project. */
+const SERVER_ONLY = /^(audio\.narration\.|audio\.music\.|props\.asset\.)/
 
 const tabLabels: Record<Tab, string> = { scene: 'Cena', data: 'Dados', document: 'Documento', json: 'JSON', exchange: 'Intercâmbio', guide: 'Guia da marca' }
 
@@ -431,8 +433,13 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
       : stale ? 'A prévia mostra a última versão válida, não a revisão aberta.'
         : null
 
+  // The local validator does not see what only the API has: with nothing else wrong, and until the API answers for this text, there
+  // is nothing for the person to correct.
+  const onlyServer = serverCheck?.text !== text && !!local?.issues.length && local.issues.every(issue => issue.severity !== 'error' || SERVER_ONLY.test(issue.code))
+
   const blocked = catalogError ? <span role="alert">Sem manifesto: {catalogError}</span>
     : !catalog ? <span role="status">Carregando o manifesto…</span>
+      : !composition && onlyServer ? <span>Use «Validar na API» para ver a prévia: a narração, as trilhas e os assets só existem lá.</span>
       : !composition ? <span>O documento ainda não é válido: corrija os erros para ver a prévia.</span>
         : brandFonts?.error ? <span role="alert">{brandFonts.error} <button type="button" onClick={() => setFontAttempt(n => n + 1)}>Tentar de novo</button></span>
           : !brandFonts?.tokens ? <span role="status">Carregando as fontes da marca…</span>
@@ -616,7 +623,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
           onSeek={setFrame} />
         <ValidationPanel localIssues={local?.issues ?? null} drawingIssues={drawingIssues} serverCheck={serverCheck} currentText={text} checking={checking} serverError={serverError}
           onServerCheck={() => void checkOnServer()} onFocus={focusIssue}
-          needsServer={!!doc && (doc.audio !== undefined || !!local?.issues.some(issue => /^(audio\.narration\.|audio\.music\.|props\.asset\.)/.test(issue.code)))} />
+          needsServer={!!doc && (doc.audio !== undefined || !!local?.issues.some(issue => SERVER_ONLY.test(issue.code)))} />
         {loaded?.revisionId && loadedRevision && <RenderPanel format={format} projectId={projectId} revisionId={loaded.revisionId} revisionNumber={loadedRevision.number} dirty={dirty} onFocus={focusIssue} />}
         {!loaded?.revisionId && <section className="animation-panel"><h2>Render</h2><p className="animation-muted">Salve uma revisão para renderizar o rascunho ou a entrega.</p></section>}
       </section>
