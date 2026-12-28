@@ -95,8 +95,9 @@ def where_used(used: str, text: str) -> set[str]:
 
 def test_a_file_of_the_build_calls_the_tests_that_go_through_it():
     texts = sources()
+    carry = {used: {f"test_{name}.py" for name in names} for used, names in suite_map.AD_ONLY_CARRY.items()}
     late = [f"{used}: falta {name}" for used, runs in suite_map.AD_BUILD_FILES.items()
-            for name in sorted(called_for(used, texts, suite_map.AD_USED_ONLY_IN) - set(runs))]
+            for name in sorted(called_for(used, texts, suite_map.AD_USED_ONLY_IN) - set(runs) - carry.get(used, set()))]
     assert not late, "atualize AD_BUILD_FILES no scripts/suite_map.py:\n" + "\n".join(late)
     assert {name.removesuffix(".py") for runs in suite_map.AD_BUILD_FILES.values() for name in runs} <= texts.keys()
     for (used, user), functions in suite_map.AD_USED_ONLY_IN.items():
@@ -106,6 +107,21 @@ def test_a_file_of_the_build_calls_the_tests_that_go_through_it():
     assert where_used("sound", small["mix"]) == {"apply"} and where_used("sound", "import sound\nX = sound.X") == {""}
     assert called_for("sound", small, {}) == {"test_a.py", "test_b.py", "test_c.py", "test_d.py"}
     assert called_for("sound", small, {("sound", "mix"): {"apply"}}) == {"test_a.py", "test_b.py", "test_d.py"}
+
+
+SOUND = re.compile(r"\bad_sound\b|\.wav\b|\bstage_audio\b|\bstage_music\b|loudn|\bmusic\b")
+
+
+def test_what_is_left_out_of_the_sound_never_looks_at_it():
+    """They go through build.py and only carry the mix. One that opens it, or changes the music, has to run with the sound."""
+    texts, left = sources(), suite_map.AD_ONLY_CARRY
+    assert left.keys() == {"ad_sound"}
+    looks = {name: SOUND.findall(texts[f"test_{name}"]) for name in left["ad_sound"]}
+    assert not {name: words for name, words in looks.items() if words}, "este teste olha o som: tire-o de AD_ONLY_CARRY"
+    assert SOUND.search(texts["test_sample_ad"]) and SOUND.search(texts["test_determinism"])
+    kept = set(suite_map.AD_BUILD_FILES["ad_sound"])
+    assert {"test_sample_ad.py", "test_build_incremental.py", "test_build_plan.py", "test_build_range.py", "test_determinism.py"} <= kept
+    assert not kept & {f"test_{name}.py" for name in left["ad_sound"]}
 
 
 def test_a_change_in_the_sound_leaves_the_picture_alone_and_two_files_call_everything():

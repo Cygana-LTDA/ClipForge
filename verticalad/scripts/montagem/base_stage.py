@@ -63,31 +63,38 @@ def colour_key(ed: adlib.Edit):
 # leaves it as it is, the key of the base changes by itself and the old bases are made again. The one exception is code_filters() starting to
 # look at a filter that did not change: the digest is another, the pictures are the same, and the new digest is written here. That holds only while
 # no filter was ever changed, TODAY equal to ALWAYS in test_code_in_keys.py: after a change, a new digest here makes the old files count again.
-FILTERS_OF_ALWAYS = "f7431778f1f1bcd1a2dccba1fd4df9ef26908c6d77b8b9fff7e5ddc7bc9551ef"
+FILTERS_OF_ALWAYS = "f711e0f8f7ec9d3ec37a192bfd2d6f0a7e88e174c29e00909ca70dd13b82e09c"
+# The same of code_person(). It is apart because only an ad with a person cut out (takes[].layers) has it in the key; so is the change of speed.
+PERSON_OF_ALWAYS = "28e27d344df3737c38876546dbd0d59040da9bd6f0caed8543a3b8e3a8e34ba3"
 
 
 def code_filters() -> str:
     """The filters of the base that are written in the code and that edit.json does not choose, as drawn for an invented take: the cut, the
-    sharpening, the zoom, the tone mapping, the redaction, the layers, the change of speed,
-    the joining of the plates, in one pass or in blocks, and the compression of both."""
+    sharpening, the zoom, the tone mapping, the redaction, the joining of the plates, in one pass or in blocks, and the compression of both."""
     key = {"at": 0, "box": [10, 20, 300, 400]}
     k = SimpleNamespace(frame=adlib.FRAME_DEFAULTS, zoom=1.1, video_freeze=True, redact=[{"mode": "blur", "keys": [key]}, {"mode": "fill", "keys": [key]}])
     colour = adcolor.Colour("<under>", "<look>", moving=True)
-    drawn = [media_tools.TONEMAP_HDR, plate_filters.redact_filter(k, 0, 30), plate_filters.LAYER_PLATE_VERSION, speed_ramp.RAMP_PLATE_VERSION,
+    drawn = [media_tools.TONEMAP_HDR, plate_filters.redact_filter(k, 0, 30),
              *(plate_filters.plate_join(SimpleNamespace(data={"grade": grade})) for grade in ("neutral", {"layers": []}))]
     for version in (1, 2):
         ed = SimpleNamespace(version=version, fps=30)
         drawn += [plate_filters.reframe_filters(ed, k, colour), plate_filters.finish_filters(ed, k, colour)]
-    # the mask of the room (`front`) is only asked whether it is there
-    drawn += [plate_filters.layered_graph(ed, k, False, invented_layers(full), "<redact>", front=full, colour=colour) for full in (True, False)]
     plates = [Path("<plate 0>"), Path("<plate 1>")]
     for end_frames in (0, 30):
         ed = SimpleNamespace(fps=30, intro_frames=15, lead=0.1, end_frames=end_frames, data={"grade": "neutral"})
         drawn.append(base_command(ed, plates, Path("<base>")))
     drawn += [*cached_blocks.drawn_blocks(), plate_filters.PLATE_X264]
-    drawn += [cached_blocks.join_line("<block>", 30, 30), cached_blocks.join_command(Path("<list>"), [], Path("<base>")),
-              speed_ramp.RAMP_PLATE_VERSION, *speed_ramp.drawn_ramp()]
+    drawn += [cached_blocks.join_line("<block>", 30, 30), cached_blocks.join_command(Path("<list>"), [], Path("<base>"))]
     return code_digest(drawn)
+
+
+def code_person() -> str:
+    """How the code puts a person cut out over the picture, drawn like code_filters()."""
+    k = SimpleNamespace(frame=adlib.FRAME_DEFAULTS, zoom=1.1, video_freeze=True, redact=[])
+    # the mask of the room (`front`) is only asked whether it is there
+    return code_digest([plate_filters.LAYER_PLATE_VERSION, *(
+        plate_filters.layered_graph(SimpleNamespace(version=2, fps=30), k, False, invented_layers(full), "<redact>", front=full,
+                                    colour=adcolor.Colour("<under>", "<look>", moving=True)) for full in (True, False))])
 
 
 def base_command(ed: adlib.Edit, parts: list[Path], out: Path) -> list[str]:
@@ -125,8 +132,10 @@ def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageRecei
                      + ([{"front": front.identity()}] if (front := scene_mask.take_mask(ed, k)) else [])
                      + ([{"move": move}] if any(move := [m and m.filter() for m in scene_move.take_moves(ed, k, 0)]) else [])
                      for k in ed.takes],
-                    # only when a filter of the code is another one: until then every key stays as it was
-                    *([{"filters": filters}] if (filters := code_filters()) != FILTERS_OF_ALWAYS else []))
+                    # only when a filter of the code is another one, and the ad has it: until then every key stays as it was
+                    *([{"filters": filters}] if (filters := code_filters()) != FILTERS_OF_ALWAYS else []),
+                    *([{"person": person}] if any(k.layers for k in ed.takes) and (person := code_person()) != PERSON_OF_ALWAYS else []),
+                    *([{"ramp": ramp}] if any(k.video_ramp for k in ed.takes) and (ramp := speed_ramp.code_ramp()) != speed_ramp.RAMP_OF_ALWAYS else []))
     outputs = [work / "base.mp4", *[work / f"v_{k.id}.mp4" for k in ed.takes]]
     return StageReceipt(work, "base", key, outputs + ([work / cached_blocks.BASE_BLOCKS_MANIFEST] if blocks else []))
 

@@ -15,10 +15,9 @@ import plate_filters
 from build_cache import code_digest
 
 RAMP_FPS = 240   # motion-interpolated frames per second a slow-motion ramp picks from
-# Cache version of ramp plates (plate key). v1 plates were assembled with the concat demuxer
-# (`duration 1/fps`, then fps=): the PNGs entered at 25 fps and fps= patched them back, repeating
-# one frame and skipping another every ~6 (Cygana 08/12, also the fast end of Pixel R1). Bumping
-# the version keeps those cached plates from being reused.
+# Part of the key of every ramp plate on disk, and nobody has to change it again: code_ramp() sees the commands, the frames picked and
+# the order they go in. v1 plates were assembled with the concat demuxer (`duration 1/fps`, then fps=): the PNGs entered at 25 fps
+# and fps= patched them back, repeating one frame and skipping another every ~6 (Cygana 08/12, also the fast end of Pixel R1).
 RAMP_PLATE_VERSION = "ramp-v2"
 # showinfo line of one decoded frame: "n:   3 pts:   1536 pts_time:0.05 ..." (untrusted output)
 _SHOWINFO_PTS = re.compile(r"\bn:\s*(\d+)\s+pts:\s*-?\d+\s+pts_time:\s*(-?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?)")
@@ -91,18 +90,42 @@ def sequence_command(seq: Path, fps: int, frames: int, post_vf: str, dst: Path) 
             *(["-vf", f"format=yuv420p,{post_vf}"] if post_vf else []), "-an", *plate_filters.PLATE_X264, str(dst)]
 
 
+def sparse_picks(times: list[float], frames: list[tuple[float, int]]) -> tuple[list[int], list[int]]:
+    """(the numbers of the frames to take out of the recording, and for each output frame which of them it shows). `frames` is (time, number)
+    sorted by time."""
+    picks = [frames[i][1] for i in nearest_frames(times, [t for t, _ in frames])]
+    keep = sorted(set(picks))
+    slot = {n: i for i, n in enumerate(keep)}
+    return keep, [slot[n] for n in picks]
+
+
+def smooth_picks(times: list[float], made: int) -> list[int]:
+    """Which of the `made` interpolated frames each output frame shows."""
+    return [min(made - 1, round(t * RAMP_FPS)) for t in times]
+
+
+def ordered(picks: list[int], found: list[Path], seq: Path) -> list[tuple[Path, Path]]:
+    """(frame, name in the sequence): the sequence is read at the output rate, so output frame n IS picked frame n. The concat demuxer with
+    `duration 1/fps` repeated and skipped frames."""
+    return [(found[i], seq / f"s{n:05d}.png") for n, i in enumerate(picks)]
+
+
 def drawn_ramp() -> list:
-    """The commands of a picture that changes speed, and which frames it picks, for an invented take."""
+    """The commands of a picture that changes speed, which frames it picks and the order they go in, for an invented take."""
     cut, vf, out = ["<cut>"], "<before>,fps=30,<after>", Path("<frames>")
-    picks = nearest_frames([0.0, 0.05, 0.1, 9.0], [0.0, 0.04, 0.06, 0.2])
+    times = [0.0, 0.05, 0.1, 9.0]
+    picks = nearest_frames(times, [0.0, 0.04, 0.06, 0.2])
+    # the numbers of the recording are out of order, as a file with B-frames may say them
+    order = [sparse_picks(times, [(0.0, 0), (0.04, 2), (0.06, 1), (0.2, 3)]), smooth_picks(times, 30),
+             [[frame.name, place.name] for frame, place in ordered([0, 2, 2, 1], [Path(f"<{i}>") for i in range(3)], Path("<seq>"))]]
     return [times_command(cut), picked_filter([1, 2, 3, 7], vf, 30), picked_command(cut, Path("<script>"), out), native_command(cut, vf, 30, out),
             smooth_command(cut, vf, out), *[sequence_command(Path("<seq>"), 30, 12, post, Path("<plate>")) for post in ("", "<post>")],
-            picks, [round(t, 6) for lo, hi, span in ((0.5, 3.0, 0.6), (3.0, 0.5, 0.9), (2.0, 2.0, 0.8)) for t in adlib.ramp_times(12, 30, span, lo, hi)]]
+            picks, order, [round(t, 6) for lo, hi, span in ((0.5, 3.0, 0.6), (3.0, 0.5, 0.9), (2.0, 2.0, 0.8)) for t in adlib.ramp_times(12, 30, span, lo, hi)]]
 
 
-# The digest of code_ramp() when every plate on disk was made. Like base_stage.FILTERS_OF_ALWAYS: whoever changes a command leaves it as it is.
-# RAMP_PLATE_VERSION is for what this does not see: how the picked frames are put in order.
-RAMP_OF_ALWAYS = "9c0f11047645c28f2f9d17d00c2b94f88fabe8a12cd8a178a039843f8e214688"
+# The digest of code_ramp() when every plate on disk was made. Like base_stage.FILTERS_OF_ALWAYS: whoever changes a command, a
+# pick or the order leaves it as it is.
+RAMP_OF_ALWAYS = "3e97edeb02d50950af699c3b53b554d78e1987337fd9720492a83a2b7dc06174"
 
 
 def code_ramp() -> str:
@@ -124,8 +147,7 @@ def _sparse_native_frames(k: adlib.Take, vf: str, fps: int, times: list[float], 
     frames = sorted((float(m.group(2)), int(m.group(1))) for m in _SHOWINFO_PTS.finditer(r.stderr or ""))
     if not frames:
         raise RuntimeError(f"take {k.id}: no frame decoded for the ramp")
-    picks = [frames[i][1] for i in nearest_frames(times, [t for t, _ in frames])]
-    keep = sorted(set(picks))
+    keep, picks = sparse_picks(times, frames)
     # the select list can be thousands of characters: FFmpeg 7+ reads the option from a file (-/opt)
     script = tmp_dir / "select.txt"
     script.write_text(picked_filter(keep, vf, fps), encoding="utf-8")
@@ -133,8 +155,7 @@ def _sparse_native_frames(k: adlib.Take, vf: str, fps: int, times: list[float], 
     hi = sorted(tmp_dir.glob("f*.png"))
     if len(hi) != len(keep):
         raise RuntimeError(f"take {k.id}: ffmpeg wrote {len(hi)} ramp frames, {len(keep)} were selected")
-    slot = {n: i for i, n in enumerate(keep)}
-    return hi, [slot[n] for n in picks]
+    return hi, picks
 
 
 def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ramp: dict, tmp_dir: Path, dst: Path,
@@ -169,16 +190,14 @@ def ramp_plate(ed: adlib.Edit, k: adlib.Take, src: str, vf: str, frames: int, ra
         else:
             media_tools.run(smooth_command(cut, vf, tmp_dir / "f%05d.png"))
             hi = sorted(tmp_dir.glob("f*.png"))
-            picks = [min(len(hi) - 1, round(t * RAMP_FPS)) for t in times]
+            picks = smooth_picks(times, len(hi))
         if not hi:
             raise RuntimeError(f"take {k.id}: the ramp produced no frames from {src}")
-        # A numbered sequence read at the output rate: output frame n IS picked frame n. The concat
-        # demuxer with `duration 1/fps` repeated and skipped frames (RAMP_PLATE_VERSION). Hard
-        # links: a repeated pick costs no copy.
+        # Hard links: a repeated pick costs no copy.
         seq = tmp_dir / "seq"
         seq.mkdir()
-        for n, i in enumerate(picks):
-            ad_files.link_or_copy(hi[i], seq / f"s{n:05d}.png")
+        for frame, place in ordered(picks, hi, seq):
+            ad_files.link_or_copy(frame, place)
         media_tools.run(sequence_command(seq, ed.fps, frames, post_vf, dst))
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
