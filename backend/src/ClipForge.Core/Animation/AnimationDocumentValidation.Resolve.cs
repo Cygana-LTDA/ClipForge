@@ -102,7 +102,9 @@ internal sealed partial class AnimationDocumentValidation
                     },
                     actual: JsonValue.Create(cut),
                     hint: byWords
-                        ? $"Inclua a palavra {word.Index} no intervalo (wordEnd) ou termine a cena antes dela."
+                        ? scene.Timing!.TailFrames > 0
+                            ? $"Diminua tailFrames para a cena terminar até o quadro {start}."
+                            : $"Inclua a palavra {word.Index} no intervalo (wordEnd) ou termine a cena antes dela."
                         : $"Termine a cena até o quadro {start + NarrationCutToleranceFrames} ou a partir do {end - NarrationCutToleranceFrames} (ajuste durationFrames), ou use timing por palavras.");
                 break;
             }

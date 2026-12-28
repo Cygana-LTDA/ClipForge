@@ -1,0 +1,28 @@
+{
+  "document": "source-without-page-not-in-v1.json",
+  "context": "../../context/default.context.json",
+  "note": "origin e note são da v2.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.array_length",
+      "path": "/data/0/points"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/data/0/source/origin"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/data/0/source/note"
+    },
+    {
+      "severity": "error",
+      "code": "schema.required",
+      "path": "/data/0/source/url"
+    }
+  ]
+}

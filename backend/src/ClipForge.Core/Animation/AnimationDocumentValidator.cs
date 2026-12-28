@@ -18,6 +18,9 @@ public static class AnimationDocumentValidator
     public const int MaxLayersPerScene = 32;
     public const int MaxDataSeries = 32;
     public const int MinDataPoints = 2;
+    /// <summary>Of a source with <c>origin</c>: the result of a calculation, or a fact of a document, is one number.</summary>
+    public const int MinDataPointsWithOrigin = 1;
+    public const int MaxSourceNoteLength = 500;
     public const int MaxDataPoints = 2000;
     /// <summary>Reading-speed warning threshold, in visible words per second.</summary>
     public const int MaxReadingWordsPerSecond = 10;
@@ -73,6 +76,7 @@ internal sealed partial class AnimationDocumentValidation
     private static readonly string[] NarrationFields = ["narrationRevisionId", "transcriptRevisionId", "transcriptContentHash"];
     private static readonly string[] SeriesFields = ["id", "label", "unit", "curve", "points", "source"];
     private static readonly string[] SourceFields = ["publisher", "title", "url", "accessedAt"];
+    private static readonly string[] OriginSourceFields = ["publisher", "title", "origin", "note", "accessedAt"];
     private static readonly string[] Curves = ["linear", "step"];
 
     private readonly AnimationValidationContext context;
@@ -573,11 +577,12 @@ internal sealed partial class AnimationDocumentValidation
         }
 
         var count = points.GetArrayLength();
-        if (count < AnimationDocumentValidator.MinDataPoints || count > AnimationDocumentValidator.MaxDataPoints)
+        var least = HasOrigin(item) ? AnimationDocumentValidator.MinDataPointsWithOrigin : AnimationDocumentValidator.MinDataPoints;
+        if (count < least || count > AnimationDocumentValidator.MaxDataPoints)
         {
             sink.Error(AnimationIssueCodes.SchemaArrayLength, pointsPath,
-                $"A série tem {count} ponto(s); o aceito é de {AnimationDocumentValidator.MinDataPoints} a {AnimationDocumentValidator.MaxDataPoints}.",
-                expected: AnimationFieldReader.Range(AnimationDocumentValidator.MinDataPoints, AnimationDocumentValidator.MaxDataPoints),
+                $"A série tem {count} ponto(s); o aceito é de {least} a {AnimationDocumentValidator.MaxDataPoints}.",
+                expected: AnimationFieldReader.Range(least, AnimationDocumentValidator.MaxDataPoints),
                 actual: JsonValue.Create(count));
         }
 
@@ -623,18 +628,30 @@ internal sealed partial class AnimationDocumentValidation
         return result;
     }
 
+    /// <summary>Whether the series says, with a word this version knows, that its source is not a web page.</summary>
+    private bool HasOrigin(JsonElement item) =>
+        documentVersion != AnimationComposition.FirstVersion &&
+        item.TryGetProperty("source", out var source) && source.ValueKind == JsonValueKind.Object &&
+        source.TryGetProperty("origin", out var origin) && origin.ValueKind == JsonValueKind.String &&
+        AnimationDataSource.Origins.Contains(origin.GetString());
+
     private AnimationDataSource? ReadSource(JsonElement item, string path)
     {
         var sourcePath = path + "/source";
         if (!reader.TryGetRequired(item, "source", path, out var source,
-                hint: "Toda série precisa de fonte: { publisher, url, accessedAt } e title opcional.") ||
+                hint: "Toda série precisa de fonte: { publisher, url, accessedAt } e title opcional; sem página, { publisher, origin, note, accessedAt }.") ||
             !reader.RequireObject(source, sourcePath, "source"))
         {
             return null;
         }
 
         var errors = sink.ErrorCount;
-        reader.CheckUnknown(source, sourcePath, SourceFields);
+        // An unreadable origin leaves nobody knowing which fields it wants: only the origin is an error then.
+        var hasOrigin = HasOrigin(item);
+        var wrongOrigin = !hasOrigin && documentVersion != AnimationComposition.FirstVersion && source.TryGetProperty("origin", out _);
+        reader.CheckUnknown(source, sourcePath, wrongOrigin ? [.. SourceFields, "origin", "note"] : hasOrigin ? OriginSourceFields : SourceFields,
+            documentVersion == AnimationComposition.FirstVersion ? null
+                : "Página da internet: url. Documento ou conta própria: origin e note, sem url.");
         string? publisher = null;
         if (reader.TryGetRequired(source, "publisher", sourcePath, out var publisherElement, hint: "Informe quem publicou o dado.") &&
             reader.TryText(publisherElement, sourcePath + "/publisher", 1, 120, out var publisherText))
@@ -649,8 +666,27 @@ internal sealed partial class AnimationDocumentValidation
             title = titleText;
         }
 
+        string? origin = null;
+        string? note = null;
+        if (hasOrigin)
+        {
+            origin = source.GetProperty("origin").GetString();
+            if (reader.TryGetRequired(source, "note", sourcePath, out var noteElement,
+                    hint: "Diga qual é o documento e onde ele está, ou mostre a conta.") &&
+                reader.TryText(noteElement, sourcePath + "/note", 1, AnimationDocumentValidator.MaxSourceNoteLength, out var noteText))
+            {
+                note = noteText;
+            }
+        }
+        else if (wrongOrigin && reader.TryString(source.GetProperty("origin"), sourcePath + "/origin", out var originText))
+        {
+            sink.Error(AnimationIssueCodes.SchemaEnum, sourcePath + "/origin", $"A origem \"{originText}\" não existe.",
+                expected: AnimationFieldReader.Strings(AnimationDataSource.Origins), actual: JsonValue.Create(originText),
+                hint: "Use \"document\" (documento fora da internet) ou \"calculation\" (conta própria); página da internet não leva origin.");
+        }
+
         string? url = null;
-        if (reader.TryGetRequired(source, "url", sourcePath, out var urlElement) &&
+        if (!hasOrigin && !wrongOrigin && reader.TryGetRequired(source, "url", sourcePath, out var urlElement) &&
             reader.TryString(urlElement, sourcePath + "/url", out var urlText))
         {
             if (urlText.Length > AnimationFormats.UrlMaxLength)
@@ -685,8 +721,8 @@ internal sealed partial class AnimationDocumentValidation
             }
         }
 
-        return sink.ErrorCount == errors && publisher is not null && url is not null && accessedAt is not null
-            ? new(publisher, title, url, accessedAt)
+        return sink.ErrorCount == errors && publisher is not null && (url ?? note) is not null && accessedAt is not null
+            ? new(publisher, title, url, accessedAt, origin, note)
             : null;
     }
 }

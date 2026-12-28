@@ -1,0 +1,40 @@
+{
+  "document": "v2-source-without-page.json",
+  "context": "../../context/default.context.json",
+  "note": "Conta própria e documento fora da internet: origin e note no lugar da url, e um ponto basta. As séries não são usadas.",
+  "valid": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "data.unused",
+      "path": "/data/0"
+    },
+    {
+      "severity": "warning",
+      "code": "data.unused",
+      "path": "/data/1"
+    },
+    {
+      "severity": "warning",
+      "code": "data.unused",
+      "path": "/data/2"
+    }
+  ],
+  "resolved": {
+    "durationFrames": 90,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 90,
+        "props": {
+          "align": "center",
+          "background": "bg",
+          "textColor": "fg",
+          "title": "Se o oceano tivesse som"
+        }
+      }
+    ],
+    "version": 2
+  }
+}

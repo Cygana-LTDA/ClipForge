@@ -36,7 +36,8 @@ export interface EntryRef {
   version: number;
 }
 
-export type SceneTiming = { durationFrames: number } | { wordStart: number; wordEnd: number };
+/** `tailFrames` (v2) holds the scene for some frames after its last word. */
+export type SceneTiming = { durationFrames: number } | { wordStart: number; wordEnd: number; tailFrames?: number };
 
 export const TRANSITION_KINDS = ['cut', 'fade', 'wipe', 'slide', 'push', 'zoom'] as const;
 export type TransitionKind = (typeof TRANSITION_KINDS)[number];
@@ -110,10 +111,17 @@ export interface ResolvedWord {
   endFrame: number;
 }
 
+/** Where a number comes from when it is not a page of the internet (v2). */
+export const SOURCE_ORIGINS = ['document', 'calculation'] as const;
+export type SourceOrigin = (typeof SOURCE_ORIGINS)[number];
+
+/** A web page has `url`; a source with `origin` has `note` (which document, or the arithmetic) and no `url`. */
 export interface DataSource {
   publisher: string;
   title?: string;
-  url: string;
+  url?: string;
+  origin?: SourceOrigin;
+  note?: string;
   accessedAt: string;
 }
 

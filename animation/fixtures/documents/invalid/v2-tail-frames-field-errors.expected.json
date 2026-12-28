@@ -1,0 +1,23 @@
+{
+  "document": "v2-tail-frames-field-errors.json",
+  "context": "../../context/default.context.json",
+  "note": "tailFrames só acompanha palavras, não é negativo e não vale sozinho.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "scene.timing.ambiguous",
+      "path": "/scenes/0/timing"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/scenes/1/timing/tailFrames"
+    },
+    {
+      "severity": "error",
+      "code": "scene.timing.missing",
+      "path": "/scenes/2/timing"
+    }
+  ]
+}

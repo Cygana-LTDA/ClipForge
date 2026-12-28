@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Folga na cena por palavras e fonte sem página (2026-12-28).** Campos opcionais da v2; documento salvo não muda.
+  - `timing.tailFrames` segura a cena por palavras durante a pausa que vem depois dela.
+  - `data[].source` aceita `origin` (`document` ou `calculation`) com `note` no lugar de `url`, e a série pode ter um ponto só.
+  - A leitura do render traz mesmo `output.audio`, como `references/audio.md` já dizia, e `waitReason` enquanto o trabalho espera na fila.
 - **Endereço da identidade das marcas (2026-12-27).** O documento foi para `docs/planos/`; os links das references acompanham.
 - **0.56.0 (2026-12-25).** Reúne as entradas sem versão logo abaixo, até a versão anterior.
 

@@ -151,16 +151,26 @@ public sealed record AnimationDataSeries(
 
 public sealed record AnimationDataPoint(double X, double Y);
 
-public sealed record AnimationDataSource(string Publisher, string? Title, string Url, string AccessedAt);
+/// <summary>Where a number came from: a web page (<see cref="Url"/>) or, with <see cref="Origin"/> (v2), something that has no
+/// address, told in <see cref="Note"/>. Never both.</summary>
+public sealed record AnimationDataSource(string Publisher, string? Title, string? Url, string AccessedAt, string? Origin = null, string? Note = null)
+{
+    /// <summary>A document that is not on the internet: a contract, the minutes of a company, a book.</summary>
+    public const string DocumentOrigin = "document";
+    /// <summary>The author's own arithmetic; the note shows it.</summary>
+    public const string CalculationOrigin = "calculation";
+    public static readonly IReadOnlyList<string> Origins = [DocumentOrigin, CalculationOrigin];
+}
 
 /// <summary><c>{ id, version }</c> of a template or an element.</summary>
 public sealed record AnimationEntryReference(string Id, int Version);
 
 /// <summary>
 /// Scene timing as written: exactly one of <see cref="DurationFrames"/> or the inclusive word
-/// range <see cref="WordStart"/>..<see cref="WordEnd"/>.
+/// range <see cref="WordStart"/>..<see cref="WordEnd"/>, which <see cref="TailFrames"/> (v2) may hold for
+/// some frames after the last word.
 /// </summary>
-public sealed record AnimationSceneTiming(int? DurationFrames, int? WordStart, int? WordEnd)
+public sealed record AnimationSceneTiming(int? DurationFrames, int? WordStart, int? WordEnd, int? TailFrames = null)
 {
     public bool IsWordTimed => WordStart is not null;
 }
