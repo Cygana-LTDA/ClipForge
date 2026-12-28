@@ -33,11 +33,11 @@ def lugar(monkeypatch):
         for i in range(14 if cheia else 0):
             S.cilindro(-1.05 + 0.16 * i, 0.9, 4.5, 0.045, 0.2 + 0.06 * (i % 4), "vermelho", sombra=False)
         return S
-    monkeypatch.setitem(salas.AMBIENTES, "lisa_t", lambda: faz(False))
-    monkeypatch.setitem(salas.AMBIENTES, "cheia_t", lambda: faz(True))
+    monkeypatch.setitem(salas.AMBIENTES, "sombra_lisa_t", lambda: faz(False))
+    monkeypatch.setitem(salas.AMBIENTES, "sombra_cheia_t", lambda: faz(True))
 
 
-def monta(tmp_path, sala="lisa_t", atores=None, **k):
+def monta(tmp_path, sala="sombra_lisa_t", atores=None, **k):
     v = Video("cafe", falas=[], pasta=str(tmp_path))
     v.plano(Plano(sala, dur=2, legenda=False, atores=atores or Ator("florista", pos=[(0, (-0.9, 3.6)), (2, (0.6, 3.6))], sombra=False), **k))
     return v.monta()
@@ -100,7 +100,7 @@ def test_luz_da_lanterna_e_a_mesma_conta_do_motor(tmp_path):
 def test_silhueta_e_desenhada_maior_que_o_ator(tmp_path):
     v = monta(tmp_path, sombras=dict(de="florista", luz=LUZ))
     from estudio import sala
-    cam = v.camera(v.planos[0], 0.5, sala("lisa_t"))
+    cam = v.camera(v.planos[0], 0.5, sala("sombra_lisa_t"))
     q, = sombra_.pede(v.planos[0], 0.5, cam)
     ator = atuacao_.resolve_ator(v.planos[0], v.planos[0].atores[0], 0.5, cam)
     assert q["m"].shape[0] > 3 * ator["m"].shape[0]
@@ -111,8 +111,8 @@ def test_sombra_pequena_em_objeto_miudo_nao_se_quebra(tmp_path):
     a = Ator("florista", pos=(0, 2.4), y=0.75, visivel=False, sombra=False)
     cam = dict(z=1.6, y=1.2)
     lisa, _ = escuro(monta(tmp_path, atores=a, camera=cam, sombras=k))
-    solta, _ = escuro(monta(tmp_path, "cheia_t", a, camera=cam, sombras=k))
-    junta, _ = escuro(monta(tmp_path, "cheia_t", a, camera=cam, sombras=dict(k, miudo=0.3)))
+    solta, _ = escuro(monta(tmp_path, "sombra_cheia_t", a, camera=cam, sombras=k))
+    junta, _ = escuro(monta(tmp_path, "sombra_cheia_t", a, camera=cam, sombras=dict(k, miudo=0.3)))
     iguais = lambda m: (lisa & m).sum() / (lisa | m).sum()  # noqa: E731
     assert iguais(junta) > iguais(solta) and iguais(junta) > 0.955
 
@@ -124,10 +124,31 @@ def test_duas_sombras_da_mesma_pessoa_avisam(tmp_path):
     assert len(avisos(True)) == 1 and "sombra=False" in avisos(True)[0] and avisos(False) == []
 
 
+def test_duas_sombras_num_quadro_da_tela_dividida(tmp_path):
+    def avisos(comum):
+        dentro = Plano("sombra_lisa_t", atores=Ator("florista", pos=(0, 3.6), sombra=comum), sombras=dict(de="florista", luz=LUZ))
+        v = Video("cafe", falas=[], pasta=str(tmp_path))
+        v.plano(None, dur=1, legenda=False, quadros=[dentro, Plano(None, close=Close("zelador"))])
+        return [a for a in render_.revisa(v) if "duas sombras" in a]
+    assert len(avisos(True)) == 1 and avisos(True)[0].startswith("plano 1: florista") and avisos(False) == []
+
+
+def test_sala_sombra_usa_a_lanterna_do_motor():
+    """A peça do acervo escurece até um tom contado do que a sala tem sem sombra: com lanterna, a conta tem de ser a do motor."""
+    from acervo.objetos.sombra_com_forma import SalaSombra
+    S = SalaSombra(cx=90, horiz=160)
+    S.comodo(-2.4, 2.4, 5, 2.9, mat="papel")
+    S.guarda_paleta()
+    foco = dict(p=(0.0, 1.2, 0.5), alvo=(0.0, 1.2, 5.0))      # sem ang, forca nem raio, valem os do motor
+    g = S.geometria(S.cam0, True)
+    k = g["ok"]
+    assert np.allclose((S._base(g, [foco]) - S._base(g, []))[k], S._lanterna(g, foco)[k]) and S._lanterna(g, foco)[k].max() > 0.2
+
+
 def test_sombra_mal_pedida_diz_o_que_falta():
     for ruim, diz in ((dict(luz=LUZ), "de="), (dict(de="x"), "luz="), (dict(de="x", luz=LUZ, foco=0), "luz="), (dict(forma={}, luz=LUZ), "pos="), (dict(forma={}, pos=(0, 0, 3), luz=LUZ, tomm=1), "tomm"), ("x", "dict")):
         with pytest.raises(ValueError, match=diz):
-            Plano("lisa_t", dur=1, sombras=ruim)
+            Plano("sombra_lisa_t", dur=1, sombras=ruim)
 
 
 # rosto de perto -----------------------------------------------------------------------------------------------------
