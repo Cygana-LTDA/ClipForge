@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Legenda num arquivo próprio (28/12/2026).** O que estava em `edit-json.md` sobre posição, estilo e conferência da legenda foi para
+  [legenda.md](references/legenda.md), sem mudar nenhuma regra. O guia do pedido volta a ter espaço.
+
 - **Avisos e pedido do anúncio (26/12/2026).** O vídeo de quem já funciona não muda. Só um pedido v1 com `cropX` ou `cropY` em fração de pixel deixa de abrir.
   - **Log sem conversão.** O build avisa quando uma gravação parece Log e nada a converte, e diz o que fazer com o `grade` daquele anúncio ([edit-json-extras.md](references/edit-json-extras.md#ajuste-de-cor-da-edição-no-grade)).
   - **Revisão.** Sem o programa de cor pronto na máquina, a revisão segue sem a sugestão de ajuste, sem compilar nada, e dá o comando que o prepara.
