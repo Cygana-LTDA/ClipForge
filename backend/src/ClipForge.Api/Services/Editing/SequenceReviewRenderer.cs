@@ -6,7 +6,7 @@ using ClipForge.Core.Editing;
 namespace ClipForge.Api.Services.Editing;
 
 public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner, IConfiguration? configuration = null,
-    IWebHostEnvironment? environment = null, VoiceCleaner? cleaner = null, PersonCutter? cutter = null)
+    IWebHostEnvironment? environment = null, VoiceCleaner? cleaner = null, PersonCutter? cutter = null, ILogger<SequenceReviewRenderer>? logger = null)
 {
     private readonly PersonCutter cutter = cutter ?? new(runner, configuration, environment);
     internal IExternalProcessRunner Runner => runner;

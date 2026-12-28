@@ -12,9 +12,12 @@ namespace ClipForge.Api.Services.Editing.Color;
 /// first round gets a table of two points, and the second the real one: the picture is the same.
 /// </summary>
 /// <remarks>That FFmpeg reads twice is how it works today and not a promise. <see cref="ReadsTwiceAsync"/> asks the installed one, and <see cref="RequireRead"/> refuses a run
-/// that did not open the real tables. Whoever gets a no uses the files, as always.</remarks>
+/// that did not open the real tables. After a no the files are used, as always.</remarks>
 internal sealed class TablePipes : IAsyncDisposable
 {
+    /// <summary>FFmpeg did not open the real tables. The run is worth nothing, and the files are still there for another.</summary>
+    internal sealed class NotReadException() : Exception("O FFmpeg não leu a tabela de cor do vídeo.");
+
     private const string Graph = "sequence.ffgraph", Served = "sequence-pipes.ffgraph", GraphOption = "-/filter_complex";
     // Black goes to white in the table of the question, and stays black in the one of the first round.
     private static readonly byte[] Small = Two("0 0 0"), White = Two("1 1 1");
@@ -81,11 +84,11 @@ internal sealed class TablePipes : IAsyncDisposable
         catch (Exception error) when (error is ProcessFailedException or Win32Exception or IOException || error is OperationCanceledException && !ct.IsCancellationRequested) { return false; }
     }
 
-    /// <summary>To be asked when the run ends, before anybody uses what it made.</summary>
-    /// <exception cref="InvalidOperationException">Some filter may be drawing with the table of the first round.</exception>
+    /// <summary>To be asked when the run ends, before anybody uses what it made, or when its first picture is out: by then FFmpeg has opened the filters that draw.</summary>
+    /// <exception cref="NotReadException">Some filter may be drawing with the table of the first round.</exception>
     internal void RequireRead()
     {
-        if (tables.Any(table => table.Opened() < 2 * table.Filters)) throw new InvalidOperationException("O FFmpeg não leu a tabela de cor do vídeo.");
+        if (tables.Any(table => table.Opened() < 2 * table.Filters)) throw new NotReadException();
     }
 
     private string Serve(byte[] table, int filters)

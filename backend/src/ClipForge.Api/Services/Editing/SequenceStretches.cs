@@ -99,13 +99,14 @@ public sealed partial class SequenceReviewRenderer
                 ["-map", "[video]", "-fps_mode", "passthrough", "-c:v", "rawvideo", "-f", "rawvideo", "pipe:1"], nearWindow: true, grades: grades);
             await File.WriteAllTextAsync(Path.Combine(folder, "sequence.ffgraph"), OnCanvas(graph, canvas), token);
             await plan.WriteTextAsync(stretch, folder, token);
-            await RunGradedAsync(plan, grades, arguments, folder, TimeSpan.FromHours(4), token, read: async (pictures, reading) =>
+            await RunGradedAsync(plan, grades, arguments, folder, TimeSpan.FromHours(4), token, read: async (pictures, tablesRead, reading) =>
             {
                 await turn[index].Task.WaitAsync(reading);
                 var buffer = new byte[picture];
                 for (var frame = stretch.StartFrame; frame < stretch.EndFrame; frame++)
                 {
                     await pictures.ReadExactlyAsync(buffer, reading);
+                    if (frame == stretch.StartFrame) tablesRead();
                     open[index + 1].TrySetResult();
                     await encoder.WriteAsync(buffer, reading);
                     // Told by who draws, one at a time: the caller writes it with the context of the job.
