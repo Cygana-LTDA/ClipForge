@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import ad_grade
+import ad_limits
 import capstyle
 import media_tools
 import speech
@@ -411,6 +412,20 @@ def scene_shape_css(scenes) -> str:
 OVERLAY_DATA_MAX = 64
 
 
+BRAND_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
+
+
+def validate_what_every_ad_has(d: dict) -> None:
+    """The brand and the layer of texts and animations. Without one of them the ad only stopped in the overlay stage, after the voice was
+    transcribed and the picture was cut."""
+    brand = d.get("brand")
+    if not isinstance(brand, str) or not BRAND_RE.match(brand):
+        raise ValueError(f"edit.json brand must be the name of a folder of brands/ (letters, digits, _ or -), got {brand!r}")
+    timeline = d["overlay"].get("timeline") if isinstance(d.get("overlay"), dict) else None
+    if not isinstance(timeline, str) or not timeline.strip():
+        raise ValueError("edit.json overlay.timeline is required: the path, relative to edit.json, of the timeline of texts and animations")
+
+
 def validate_overlay_data(v) -> dict:
     """edit.json `overlay.data` (2026-12-10, v1 and v2): {"<name>": "<file.json>"}, JSON files the
     overlay stage hands to the page as window.DATA[name] (overlay_folder.stage_overlay_data). An entry named
@@ -481,6 +496,8 @@ def end_card_seconds(d: dict, variant: str) -> tuple[float, str]:
     if variant == "organic" and not 0 < s <= END_CARD_MAX:
         raise ValueError(f"edit.json endCard.seconds must be more than 0 and up to {END_CARD_MAX:.0f} s in variant organic, "
                          f"got {s:g}; for no end card use \"endCard\": \"none\"")
+    if s > END_CARD_MAX:
+        raise ValueError(f"edit.json endCard.seconds must be 0 to {END_CARD_MAX:.0f}, got {s:g}")
     return s, "card"
 
 
@@ -792,6 +809,7 @@ def load_edit(path: str | Path, hook: str | None = None) -> Edit:
     version = d.get("version")
     if isinstance(version, bool) or version not in EDIT_VERSIONS:
         raise ValueError(f"edit.json: unsupported version {version!r} of {EDIT_SCHEMA} (this Skill reads 1 and 2)")
+    ad_limits.check(d)
     d = apply_defaults(d)
     validate_optional_fields(d)
     hooks = validate_hooks(d)
@@ -805,6 +823,7 @@ def load_edit(path: str | Path, hook: str | None = None) -> Edit:
             raise ValueError(f"hook {h['id']}: {e}") from e
         derived[h["id"]].hook = {"id": h["id"], "title": h.get("title")}
         derived[h["id"]].hook_ids = main.hook_ids
+    validate_what_every_ad_has(d)
     if hook is None or hook == RESERVED_HOOK_IDS[0]:
         return main
     if hook not in derived:

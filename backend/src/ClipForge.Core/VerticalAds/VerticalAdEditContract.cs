@@ -1224,7 +1224,11 @@ public static class VerticalAdEditContract
                     else reader.Error("invalid_type", path + ".frame", "frame deve ser um objeto {scale, cropX, cropY, face}.");
                 }
                 if (item.TryGetProperty("picture", out var pictureElement))
+                {
                     picture = ReadPicture(reader, pictureElement, path + ".picture", sourceIds);
+                    if (picture is not null && TakeDuration(start, end, fps) is { } duration)
+                        CheckSpeedCoversTake(reader, picture, duration, fps, path + ".picture");
+                }
                 if (item.TryGetProperty("grade", out var gradeElement))
                     grade = ReadTakeGrade(reader, gradeElement, path + ".grade");
                 if (item.TryGetProperty("layers", out var layersElement))
@@ -1273,8 +1277,7 @@ public static class VerticalAdEditContract
         var start = reader.RequiredNumber(element, "start", path + ".start", 0, 86_400);
         // adlib.validate_picture: speed {from, to = 1} and end go together, not with freeze. from < to is
         // the slow motion easing in, from > to the fast run slowing down to `to` on the cut (Cygana
-        // 08/12); from == to is not a ramp, a constant speed is the number form (Shiva 09/12). The
-        // span-versus-duration check needs the take length and stays in adlib.check_ramp.
+        // 08/12); from == to is not a ramp, a constant speed is the number form (Shiva 09/12).
         double? end = null, speedFrom = null, speedTo = null;
         var hasSpeed = ContractReader.Has(element, "speed");
         if (hasSpeed != ContractReader.Has(element, "end"))
@@ -1313,6 +1316,28 @@ public static class VerticalAdEditContract
             else reader.Error("invalid_type", path + ".speed", "speed deve ser um número (velocidade constante) ou um objeto {from, to}.");
         }
         return source is not null && start is not null ? new(source, start.Value, freeze, end, speedFrom, speedTo) : null;
+    }
+
+    /// <summary>
+    /// adlib.check_ramp: the stretch of source (<c>end - start</c>) has to fit the take at the speeds asked. The numbers and the order of the
+    /// operations are the ones of the program, so a value on the edge gets one answer on both sides.
+    /// </summary>
+    private static void CheckSpeedCoversTake(ContractReader reader, VerticalAdPicture picture, double duration, int fps, string path)
+    {
+        if (picture is not { End: { } end, SpeedFrom: { } from, SpeedTo: { } to }) return;
+        var span = end - picture.Start;
+        var average = span / duration;
+        var (least, most) = from == to ? (from * duration, from * duration) : from < to
+            ? (from * duration, (from + to) / 2 * duration)              // ease-in: from `from`, always arriving at `to`
+            : ((from + to) / 2 * duration, from * duration);             // fast, slowing down to `to` on the cut
+        var covers = duration > 0 && (from == to ? Math.Abs(span - from * duration) <= from / fps + 1e-9
+            : from < to ? from < average && average <= (from + to) / 2
+            : (from + to) / 2 - 1e-9 <= average && average < from);
+        if (covers) return;
+        var said = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+        var takes = from == to ? least.ToString("0.###", said) : $"de {least.ToString("0.##", said)} a {most.ToString("0.##", said)}";
+        reader.Error("picture_speed_does_not_cover", path + ".speed", $"Nesta velocidade o trecho de {duration.ToString("0.###", said)} s mostra {takes} s "
+            + $"da fonte, e picture.start até picture.end tem {span.ToString("0.###", said)} s. Mude picture.end ou a velocidade.");
     }
 
     /// <summary>The edit's fps when valid, else the default 30 (an invalid fps is reported by <c>Read</c>).</summary>

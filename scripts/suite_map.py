@@ -286,7 +286,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
      {"api": SCHEDULER_FILTER}),
     (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/((Machine)?Scheduler|JobMemory))",
      {"scheduler": SCHEDULER_TESTS}),
-    (r"verticalad/(scripts/comum/(adlib|ad_grade|capstyle|field_check)\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
+    (r"verticalad/(scripts/comum/(adlib|ad_grade|ad_limits|capstyle|field_check)\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
      {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
     (r"verticalad/tests/fixtures/music-anchor/", {"core": ["--filter", "FullyQualifiedName~VerticalAdDropAnchor"]}),
     (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py", "test_edit_shared_cases.py"]}),

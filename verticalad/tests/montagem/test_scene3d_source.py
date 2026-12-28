@@ -38,7 +38,7 @@ SCENE = {"kind": "scene3d", "document": "cena/scene.json", "profile": "N6"}
 
 
 def _edit(tmp_path, scene=None, takes=None, **top):
-    d = {"schema": "clipforge.vertical-ad-edit", "version": 2, "title": "t", "brand": "pixel", "fps": 30,
+    d = {"schema": "clipforge.vertical-ad-edit", "version": 2, "title": "t", "brand": "pixel", "overlay": {"timeline": "t.js"}, "fps": 30,
          "intro": {"seconds": 0.5}, "endCard": {"seconds": 1.5},
          "sources": {"CAM": {"file": "cam.mov"}, "SALA": scene if scene is not None else dict(SCENE)},
          "takes": takes or [{"id": "R1", "source": "CAM", "start": 1.0, "end": 3.0, "text": "olha a sala",

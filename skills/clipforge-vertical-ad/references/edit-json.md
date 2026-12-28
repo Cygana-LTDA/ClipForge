@@ -13,7 +13,7 @@ O exemplo completo (v1) está em `examples/irisac-003/edit.json`; o menor anúnc
 
 ## Campos
 
-A v2 (vários brutos e enquadramento por trecho) está em [edit-json-fontes.md](edit-json-fontes.md#v2-vários-brutos-e-enquadramento-por-trecho). A tabela abaixo vale para as duas versões, salvo onde indicado.
+A v2 (vários brutos e enquadramento por trecho) está em [edit-json-fontes.md](edit-json-fontes.md#v2-vários-brutos-e-enquadramento-por-trecho). A tabela abaixo vale para as duas versões, salvo onde indicado. `brand` e `overlay.timeline` são obrigatórios. Número ou texto fora do limite é erro ao abrir, com o limite na mensagem.
 
 | Campo | Significado |
 |---|---|

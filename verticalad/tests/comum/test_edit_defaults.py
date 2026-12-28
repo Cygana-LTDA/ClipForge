@@ -11,7 +11,7 @@ import qc
 
 
 def load(tmp_path, **over):
-    d = {"schema": "clipforge.vertical-ad-edit", "version": 1, "title": "t", "brand": "pixel", "source": "a.mp4", "intro": {"seconds": 0},
+    d = {"schema": "clipforge.vertical-ad-edit", "version": 1, "title": "t", "brand": "pixel", "overlay": {"timeline": "t.js"}, "source": "a.mp4", "intro": {"seconds": 0},
          "endCard": {"seconds": 1}, "takes": [{"id": "R1", "start": 0, "end": 1, "text": "oi"}], "output": "x.mp4", **over}
     p = tmp_path / "edit.json"
     p.write_text(json.dumps(d), encoding="utf-8")

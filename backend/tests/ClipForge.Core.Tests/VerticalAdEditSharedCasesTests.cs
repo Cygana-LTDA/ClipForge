@@ -31,7 +31,7 @@ public sealed class VerticalAdEditSharedCasesTests
         Assert.All(all, item =>
         {
             var result = VerticalAdEditContract.Parse(item.Text);
-            Assert.True(result.IsValid == (item.Case["valid"]!.GetValue<bool>() || item.Case["coreAccepts"] is not null), $"{item.Name}: {string.Join("; ", result.Errors)}");
+            Assert.True(result.IsValid == item.Case["valid"]!.GetValue<bool>(), $"{item.Name}: {string.Join("; ", result.Errors)}");
         });
     }
 
@@ -70,6 +70,48 @@ public sealed class VerticalAdEditSharedCasesTests
                 else target[name] = old;
             }
             return answer;
+        }
+    }
+
+    // Fields that take one name of a list: every other text is refused, so how long it is does not matter.
+    private static readonly string[] Choices = ["audio", "defaults", "discs", "grade", "kind", "look", "mode", "preset", "profile", "schema", "tonemap", "variant", "viewport"];
+
+    /// <summary>`limits` says every number and text that has a range here, and how far it goes: one this reader starts to refuse and the file does
+    /// not say fails, so the program of the ad gets it too.</summary>
+    [Theory]
+    [MemberData(nameof(Places))]
+    public void Each_field_goes_as_far_as_the_file_says(int index, string at)
+    {
+        var place = Shared["objects"]![index]!;
+        var edit = Changed(place);
+        var target = At(edit, at).AsObject();
+        var limits = place["limits"]?.AsObject() ?? [];
+        var fields = place["fields"]!.AsArray().Concat(place["later"]?.AsArray() ?? []).Select(name => name!.GetValue<string>());
+        var limited = fields.Where(name => Refuses(name, 1e9) || !Choices.Contains(name) && Refuses(name, new string('x', 5000)));
+        Assert.Equal(string.Join(" ", limits.Select(limit => limit.Key).Order(StringComparer.Ordinal)), string.Join(" ", limited.Order(StringComparer.Ordinal)));
+        Assert.All(limits, limit =>
+        {
+            if (limit.Value is JsonArray range)
+            {
+                var (least, most) = (range[0]!.GetValue<double>(), range[1]!.GetValue<double>());
+                Assert.Equal((false, true, true), (Refuses(limit.Key, most), Refuses(limit.Key, most + 1), Refuses(limit.Key, least - 1)));
+            }
+            else
+            {
+                var longest = limit.Value!.GetValue<int>();
+                Assert.Equal((false, true), (Refuses(limit.Key, new string('x', longest)), Refuses(limit.Key, new string('x', longest + 1))));
+            }
+        });
+
+        bool Refuses(string name, JsonNode value)
+        {
+            var before = target[name];
+            target[name] = value;
+            var said = VerticalAdEditContract.Parse(edit.ToJsonString()).Errors;
+            if (before is null) target.Remove(name);
+            else target[name] = before;
+            var path = string.Concat(at.Split('.', StringSplitOptions.RemoveEmptyEntries).Append(name).Select(step => int.TryParse(step, out _) ? $"[{step}]" : "." + step));
+            return said.Any(error => error.Path == "$" + path && error.Code is "out_of_range" or "text_too_long");
         }
     }
 

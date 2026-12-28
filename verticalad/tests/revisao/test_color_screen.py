@@ -16,7 +16,7 @@ needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not
 
 
 def _v2(sources=None, takes=None):
-    return {"schema": "clipforge.vertical-ad-edit", "version": 2, "title": "t", "brand": "pixel",
+    return {"schema": "clipforge.vertical-ad-edit", "version": 2, "title": "t", "brand": "pixel", "overlay": {"timeline": "t.js"},
             "sources": sources or {"CAM": {"file": "raw/cam.mov"}, "SITE": {"file": "raw/site.mov", "tonemap": "off"}},
             "fps": 30, "intro": {"seconds": 1.0}, "endCard": {"seconds": 1.0},
             "takes": takes or [{"id": "R1", "source": "CAM", "start": 0, "end": 2, "text": "a"},

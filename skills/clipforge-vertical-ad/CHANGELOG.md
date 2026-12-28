@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Pedido conferido ao abrir (28/12/2026).** O programa passa a recusar o que o aplicativo já recusava, antes de transcrever ou montar: número ou texto
+  fora dos limites, falta de `brand` ou de `overlay.timeline`. O aplicativo passa a recusar a imagem acelerada que não cobre o trecho, como o programa.
+  Nenhum pedido guardado deixou de abrir.
+
 - **Cor de um trecho só (28/12/2026).** `takes[].grade` corrige a tomada que saiu diferente das outras, sem mexer no resto
   ([edit-json-extras.md](references/edit-json-extras.md#cor-de-um-trecho-só-takesgrade)). Pedido sem o campo monta o mesmo vídeo.
 

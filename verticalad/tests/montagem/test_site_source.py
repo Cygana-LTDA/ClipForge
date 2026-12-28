@@ -56,7 +56,7 @@ def _edit(tmp_path, site=None, takes=None, **top):
     mock = tmp_path / "mock"
     mock.mkdir(exist_ok=True)
     shutil.copy2(FIXTURE, mock / "index.html")
-    d = {"schema": "clipforge.vertical-ad-edit", "version": 2, "title": "t", "brand": "cygana", "fps": 30,
+    d = {"schema": "clipforge.vertical-ad-edit", "version": 2, "title": "t", "brand": "cygana", "overlay": {"timeline": "t.js"}, "fps": 30,
          "intro": {"seconds": 0.5}, "variant": "organic", "endCard": {"seconds": 1.5},
          "sources": {"C": {"file": "c.mov"}, "W": site if site is not None else dict(SITE)},
          "takes": takes or [{"id": "S0", "source": "C", "start": 0.0, "end": 1.0, "text": "olha esse site", "picture": {"source": "W", "start": 0.2}},
