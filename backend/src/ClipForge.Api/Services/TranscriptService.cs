@@ -30,11 +30,11 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         var pass = whisper ?? DefaultWhisper;
         var cpuThreads = configuration.GetValue("Worker:CpuThreads", Math.Max(1, Environment.ProcessorCount - 2));
         var batchSize = Math.Min(configuration.GetValue("Worker:BatchSize", 8), pass.MostWindows ?? int.MaxValue);
-        var hotwords = pass.Unprompted ? "" : string.Join(", ", new[] { configuration["Worker:Hotwords"], pass.Hint }.Where(words => !string.IsNullOrWhiteSpace(words)));
+        var hotwords = pass.Unprompted ? "" : string.Join(", ", new[] { configuration["Worker:Hotwords"], pass.Stretches is { Count: > 0 } ? null : pass.Hint }.Where(words => !string.IsNullOrWhiteSpace(words)));
         string[] stretches = [];
         if (pass.Stretches is { Count: > 0 })
         {
-            // A file: the script of a long narration does not fit in a command line.
+            // Only in a file: Windows refuses to start a process whose command line has the script of half an hour of narration.
             var file = Path.Combine(outputDirectory, "hints.json");
             await File.WriteAllTextAsync(file, JsonSerializer.Serialize(
                 pass.Stretches.Select(stretch => new { text = stretch.Text, start = stretch.StartSeconds, end = stretch.EndSeconds })), ct);

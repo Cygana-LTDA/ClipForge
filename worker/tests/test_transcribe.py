@@ -118,6 +118,27 @@ def test_the_stretches_of_a_long_script_fit_in_one_window():
     assert ["".join(item["text"] for item in group) for group in transcribe.hint_groups(parts)] == ["ab", "c", "d", "e"]
 
 
+@pytest.mark.parametrize(("words", "groups"), [(100, 1), (120, 2)])
+def test_the_script_comes_from_its_file_and_is_split_when_the_hint_does_not_hold_it(tmp_path, monkeypatch, words, groups):
+    parts = [{"text": "um " * words, "start": 0.0, "end": 20.0}, {"text": "dois " * words, "start": 20.0, "end": 40.0}]
+    (tmp_path / "hints.json").write_text(json.dumps(parts), encoding="utf-8")
+    (tmp_path / "fala.wav").write_bytes(b"RIFF")
+    model = SimpleNamespace(hf_tokenizer=SimpleNamespace(encode=lambda text: SimpleNamespace(ids=text.split())))
+    monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(WhisperModel=lambda *_, **__: model, BatchedInferencePipeline=None))
+    asked = []
+
+    def in_stretches(model, audio, groups, hotwords, options):
+        asked.append((len(groups), hotwords))
+        return iter([]), SimpleNamespace(language="pt", language_probability=1.0, duration=40.0)
+
+    monkeypatch.setattr(transcribe, "in_stretches", in_stretches)
+    monkeypatch.setattr(sys, "argv", ["transcribe.py", "--audio", str(tmp_path / "fala.wav"), "--output-dir", str(tmp_path), "--language", "pt",
+                                      "--hotwords", "Lotus", "--sequential", "--hint-stretches", str(tmp_path / "hints.json")])
+
+    assert transcribe.main() == 0
+    assert asked == [(groups, "Lotus")]
+
+
 def test_each_stretch_gets_its_own_text_and_one_unlike_it_is_heard_again_in_halves(monkeypatch):
     monkeypatch.setitem(sys.modules, "faster_whisper.audio", SimpleNamespace(decode_audio=lambda audio, sampling_rate: [0] * 40 * sampling_rate))
     said = {"Lotus, Um, dois tres.": "um dois tres", "Lotus, quatro cinco seis sete": "sete", "Lotus": "quatro sinco", "Lotus, quatro cinco": "quatro cinco",

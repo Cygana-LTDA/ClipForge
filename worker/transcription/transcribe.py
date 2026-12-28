@@ -54,7 +54,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--hotwords", default="")
     parser.add_argument("--sequential", action="store_true", help="uma janela depois da outra, sem lote: mais lento")
     parser.add_argument("--local-files-only", action="store_true", help="nunca procura o modelo na rede")
-    parser.add_argument("--hint-stretches", type=Path, help="JSON [{text, start, end}]: o roteiro das hotwords, com o tempo de cada parte")
+    parser.add_argument("--hint-stretches", type=Path, help="JSON [{text, start, end}]: o roteiro, que vem depois das hotwords, com o tempo de cada parte")
     return parser.parse_args()
 
 
@@ -239,17 +239,15 @@ def main() -> int:
     batch = {} if args.sequential else {"batch_size": max(1, args.batch_size)}
     report_progress("transcribing", 0)
     transcription_started = time.monotonic()
+    stretches = json.loads(args.hint_stretches.read_text(encoding="utf-8")) if args.hint_stretches else []
+    hint = ", ".join(filter(None, [args.hotwords.strip(), " ".join(item["text"] for item in stretches)]))
     options = {
         "language": args.language or None, "beam_size": 5, "vad_filter": True, "word_timestamps": True,
-        "condition_on_previous_text": False, "log_progress": False, "hotwords": args.hotwords or None, **batch,
+        "condition_on_previous_text": False, "log_progress": False, "hotwords": hint or None, **batch,
     }
-    stretches = json.loads(args.hint_stretches.read_text(encoding="utf-8")) if args.hint_stretches else []
     if stretches and args.sequential:
-        # The hotwords are the ones of the server and then the script, which each stretch gets in parts.
-        script = " ".join(item["text"] for item in stretches)
-        whole = len(model.hf_tokenizer.encode(" " + args.hotwords.strip()).ids) <= HINT_TOKENS
-        generated, info = in_stretches(model, str(audio), [stretches] if whole else hint_groups(stretches),
-                                       args.hotwords.removesuffix(script).rstrip(" ,"), options)
+        whole = len(model.hf_tokenizer.encode(" " + hint).ids) <= HINT_TOKENS
+        generated, info = in_stretches(model, str(audio), [stretches] if whole else hint_groups(stretches), args.hotwords.strip(), options)
     else:
         generated, info = pipeline.transcribe(str(audio), **options)
     segments = []

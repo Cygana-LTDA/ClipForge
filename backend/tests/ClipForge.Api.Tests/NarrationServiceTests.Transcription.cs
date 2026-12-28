@@ -93,7 +93,7 @@ public sealed partial class NarrationServiceTests
     }
 
     [Fact]
-    public async Task The_hint_joins_the_hotwords_of_the_server_and_the_new_options_go_last()
+    public async Task The_script_goes_in_a_file_and_a_hint_without_times_joins_the_hotwords_of_the_server()
     {
         var root = Directory.CreateTempSubdirectory("clipforge-narration-hint-");
         try
@@ -104,13 +104,14 @@ public sealed partial class NarrationServiceTests
             var audio = Path.Combine(root.FullName, "narration.wav");
             await transcripts.TranscribeAsync(audio, root.FullName, Ct, whisper: new("medium", "pt", Sequential: true, LocalOnly: true, Hint: "Um disco.")
                 { Stretches = [new(Guid.Empty, "Um disco.", 0, 1.5)] });
-            await transcripts.TranscribeAsync(audio, root.FullName, Ct, whisper: new("small", "pt"));
+            await transcripts.TranscribeAsync(audio, root.FullName, Ct, whisper: new("small", "pt", Hint: "Um disco."));
             await transcripts.TranscribeAsync(audio, root.FullName, Ct, whisper: new("small", "pt", Unprompted: true) { MostWindows = 4 });
 
             var hints = Path.Combine(root.FullName, "hints.json");
-            Assert.Equal(["--hotwords", "Lotus, Um disco.", "--sequential", "--local-files-only", "--hint-stretches", hints], runner.Calls[0][^6..]);
+            // A long script in the command line would keep Windows from starting the worker.
+            Assert.Equal(["--hotwords", "Lotus", "--sequential", "--local-files-only", "--hint-stretches", hints], runner.Calls[0][^6..]);
             Assert.Equal("""[{"text":"Um disco.","start":0,"end":1.5}]""", File.ReadAllText(hints));
-            Assert.Equal(["--batch-size", "8", "--hotwords", "Lotus"], runner.Calls[1][^4..]);
+            Assert.Equal(["--batch-size", "8", "--hotwords", "Lotus, Um disco."], runner.Calls[1][^4..]);
             Assert.Equal(["--batch-size", "4", "--hotwords", ""], runner.Calls[2][^4..]);
         }
         finally { root.Delete(recursive: true); }
