@@ -21,7 +21,7 @@ internal static class NarrationJobs
         TurnAsync = async (db, job, ct) => Voice(Of<NarrationVoiceProfileDocument>(await db.Set<NarrationWork>().AsNoTracking()
             .Where(work => work.JobId == job.Id)
             .Join(db.Set<NarrationProfile>(), work => work.ProfileId, profile => profile.Id, (_, profile) => profile.DocumentJson)
-            .SingleOrDefaultAsync(ct), profile => profile)),
+            .SingleOrDefaultAsync(ct), profile => profile), await NarrationService.TextsToSpeakAsync(db, job.Id, ct)),
         // Saved with the published revision.
         FollowUpsAsync = narration.QueuedTranscriptionJobsAsync,
     };
@@ -40,8 +40,11 @@ internal static class NarrationJobs
     internal static JobDefinition Test(NarrationService narration) => new(JobKinds.NarrationTest, Lane, (_, job, ct) => narration.ProcessTestJobAsync(job.Id, ct))
     {
         Demand = VoiceDemand,
-        TurnAsync = async (db, job, ct) => Voice(Of<NarrationTestDocument>(await db.Set<NarrationTest>().AsNoTracking()
-            .Where(test => test.JobId == job.Id).Select(test => test.DocumentJson).SingleOrDefaultAsync(ct), test => test.Profile)),
+        TurnAsync = async (db, job, ct) =>
+        {
+            var json = await db.Set<NarrationTest>().AsNoTracking().Where(test => test.JobId == job.Id).Select(test => test.DocumentJson).SingleOrDefaultAsync(ct);
+            return Voice(Of<NarrationTestDocument>(json, test => test.Profile), Read<NarrationTestDocument>(json)?.Texts);
+        },
         FollowUpsAsync = async (id, ct) => await narration.QueuedTestTranscriptionJobAsync(id, ct) is { } pass ? [pass] : [],
     };
 
@@ -64,16 +67,17 @@ internal static class NarrationJobs
 
     /// <summary>A voice by Kokoro runs on the CPU, and the row of the GPU voices asks for 9.7 GB and the card. The voices of the card share a row and
     /// one takes twice the memory of the other, so each model learns by itself.</summary>
-    private static JobTurn Voice(NarrationVoiceProfileDocument? profile) => new(
+    private static JobTurn Voice(NarrationVoiceProfileDocument? profile, IReadOnlyCollection<string>? texts) => new(
+        EstimateS: NarrationEstimate.Seconds(profile?.ModelId, texts),
         MachineRow: profile?.ModelId == NarrationEngines.KokoroModelId ? "narration-kokoro" : null,
         MemoryLabel: profile?.ModelId is { } modelId && NarrationEngines.IsGpu(modelId) ? modelId : null);
 
-    private static NarrationVoiceProfileDocument? Of<T>(string? json, Func<T, NarrationVoiceProfileDocument> profile) where T : class
+    private static NarrationVoiceProfileDocument? Of<T>(string? json, Func<T, NarrationVoiceProfileDocument> profile) where T : class =>
+        Read<T>(json) is { } document ? profile(document) : null;
+
+    private static T? Read<T>(string? json) where T : class
     {
-        try
-        {
-            return json is not null && JsonSerializer.Deserialize<T>(json, ProductionJson.Options) is { } document ? profile(document) : null;
-        }
+        try { return json is null ? null : JsonSerializer.Deserialize<T>(json, ProductionJson.Options); }
         catch (JsonException) { return null; }
     }
 }
