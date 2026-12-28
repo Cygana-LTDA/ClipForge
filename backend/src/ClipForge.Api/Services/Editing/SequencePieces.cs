@@ -129,6 +129,8 @@ internal sealed class SequenceDiskException(string message) : SequenceMediaExcep
 public sealed partial class SequenceReviewRenderer
 {
     internal const string PiecesRecipe = "/pieces-v1";
+    /// <summary>In the receipt of a piece of picture that is drawn in stretches, whose command is not the one that was written for it. Bump when they, or the way they are encoded, change.</summary>
+    internal const string StretchesRecipe = "stretches-v1";
     private const string PieceFile = "piece.mov";
     private const string UntaggedCanvas = ",setsar=1[base]";
 
@@ -190,11 +192,12 @@ public sealed partial class SequenceReviewRenderer
             Directory.CreateDirectory(folder);
             var grades = new List<GradeFile>();
             var arguments = await PreparePieceAsync(plan, window, source, canvas, sound, folder, ct, grades);
-            var made = await MadeFromAsync(arguments, folder, ct);
+            var stretches = sound ? [] : Stretches(plan, window);
+            var made = await MadeFromAsync(stretches.Count > 1 ? [.. arguments, StretchesRecipe] : arguments, folder, ct);
             if (await pieces.FindAsync(piece, made, ct) is not { } bytes)
             {
                 Task DrawnAsync(double share) => ReachedAsync(window.StartFrame + share * (window.EndFrame - window.StartFrame));
-                if (!sound && Stretches(plan, window) is { Count: > 1 } stretches)
+                if (stretches.Count > 1)
                     await DrawInStretchesAsync(plan, window, stretches, source, canvas, folder, [], false, PieceOutput(window), DrawnAsync, ct);
                 else await RunGradedAsync(plan, grades, arguments, folder, TimeSpan.FromHours(4), ct, new(window.EndFrame - window.StartFrame, sound, DrawnAsync));
                 ValidatePiece(plan.Geometry, window, sound, await ProbeAsync(folder, PieceFile, ct));
