@@ -19,6 +19,10 @@ const defaultCaptionOptions: CaptionStyleOptions = { fontName: 'Arial', textColo
 const transcriptionStages: Record<string, string> = {
   extracting_audio: 'Extraindo áudio', loading_model: 'Carregando modelo Whisper', finalizing: 'Finalizando arquivos',
 }
+const clipStatuses: Record<string, string> = {
+  draft: 'Rascunho', queued: 'Na fila', rendering: 'Renderizando', completed: 'Pronto', failed: 'Falhou', cancelled: 'Cancelado',
+}
+const clipCount = (count: number) => count + (count === 1 ? ' corte' : ' cortes')
 const activeJob = (job: Job) => job.status === 'queued' || job.status === 'running'
 const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
@@ -139,8 +143,8 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
           return { title: title.join(' | ') || null, startSeconds: Number(start), endSeconds: Number(end), ...caption }
         })
         const result = await request<{ clips: unknown[]; failures: unknown[] }>(path + '/clips/batch', json({ clips }))
-        setMessage(result.clips.length + ' cortes enviados para renderização.')
-        if (result.failures.length) setError(result.failures.length + ' cortes do lote não puderam ser criados.')
+        setMessage(clipCount(result.clips.length) + (result.clips.length === 1 ? ' enviado' : ' enviados') + ' para renderização.')
+        if (result.failures.length) setError(clipCount(result.failures.length) + (result.failures.length === 1 ? ' do lote não pôde ser criado.' : ' do lote não puderam ser criados.'))
       } else {
         await request(path + '/clips', json({
           title: data.get('title') || null, startSeconds: Number(data.get('start')), endSeconds: Number(data.get('end')), ...caption,
@@ -184,7 +188,7 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
     {(error || message) && <p className={error ? 'notice error' : 'notice'} role={error ? 'alert' : 'status'}>{error || message}</p>}
     <div className="project-summary">
       <h2>{project.name}</h2>
-      <p>{project.originalCreator || project.originalFileName} · {formatTime(project.durationSeconds)} · {project.width}×{project.height} · {clips.length} cortes · {project.hasTranscript ? 'Transcrição pronta' : 'Sem transcrição'}</p>
+      <p>{project.originalCreator || project.originalFileName} · {formatTime(project.durationSeconds)} · {project.width}×{project.height} · {clipCount(clips.length)} · {project.hasTranscript ? 'Transcrição pronta' : 'Sem transcrição'}</p>
       <nav className="editor-jumps" aria-label="Etapas de edição">
         <a href="#editing-transcription">Mesa de edição</a>
         <a href="#editing-sequence">Sequência</a>
@@ -237,8 +241,9 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
       <div><h2 id="editing-cut-title">Novo corte</h2><p>Cortes criados entram na fila de renderização local.</p></div>
       <form onSubmit={createClip}>
         <label>Título opcional<input name="title" placeholder="Gerado pela transcrição quando vazio" /></label>
-        <label>Início (segundos)<input name="start" type="number" min="0" max={project.durationSeconds} step="0.1" defaultValue="0" required /></label>
-        <label>Fim (segundos)<input name="end" type="number" min="0.1" max={project.durationSeconds} step="0.1" defaultValue={Math.floor(Math.min(60, project.durationSeconds) * 10) / 10} required /></label>
+        {/* Milliseconds, as the batch and the editor of the cut take them: FFmpeg receives three decimals. */}
+        <label>Início (segundos)<input name="start" type="number" min="0" max={project.durationSeconds} step="0.001" defaultValue="0" required /></label>
+        <label>Fim (segundos)<input name="end" type="number" min="0.1" max={project.durationSeconds} step="0.001" defaultValue={Math.floor(Math.min(60, project.durationSeconds) * 10) / 10} required /></label>
         <label>Layout da legenda<select value={captionStyle} onChange={event => setCaptionStyle(event.target.value as CaptionStyle)}>
           {(Object.keys(captionStyles) as CaptionStyle[]).map(style => <option key={style} value={style}>{captionStyles[style]}</option>)}
         </select></label>
@@ -262,7 +267,7 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
     </section>
 
     <section className="clips-section" id="editing-renders" tabIndex={-1} aria-labelledby="editing-renders-title">
-      <div className="heading-row"><h2 id="editing-renders-title">Cortes do projeto</h2><span>{clips.length} cortes</span></div>
+      <div className="heading-row"><h2 id="editing-renders-title">Cortes do projeto</h2><span>{clipCount(clips.length)}</span></div>
       {renderJob && <div className="render-feedback">
         <div><span role="status">{renderJob.status === 'queued' ? 'Render na fila' : 'Renderizando'} · {renderJob.progress}%</span>
           <button className="danger-button" type="button" disabled={busy} onClick={() => void run(cancelProcessing)}>Cancelar render</button></div>
@@ -274,7 +279,7 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
           <article className="card clip">
             {clip.hasOutput ? <video controls src={API + '/clips/' + clip.id + '/preview'} /> : <div className="clip-placeholder"><span>9:16</span></div>}
             <div className="clip-body">
-              <span className={'status ' + clip.status}>{clip.status}</span>
+              <span className={'status ' + clip.status}>{clipStatuses[clip.status] ?? clip.status}</span>
               <h3>#{String(clip.sequenceNumber).padStart(2, '0')} · {clip.title}</h3>
               <p>{clip.description}</p>
               <p>{formatTime(clip.startSeconds)} — {formatTime(clip.endSeconds)} · {clip.subtitlesEnabled ? 'legendas ' + (captionStyles[clip.captionStyle] || clip.captionStyle) : 'motion graphics'}</p>

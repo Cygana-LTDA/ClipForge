@@ -34,7 +34,7 @@ internal static class FfmpegProgress
 
     /// <summary>Runs FFmpeg and reports each share in the flow of the caller, never from the thread that reads the output: who receives it writes with the context of the
     /// job, which takes one operation at a time. Of the lines that arrive during a report only the last one matters.</summary>
-    internal static async Task<ProcessResult> RunAsync(IExternalProcessRunner runner, IEnumerable<string> arguments, DrawWatch watch, string work, TimeSpan timeout, CancellationToken ct)
+    internal static async Task<ProcessResult> RunAsync(IExternalProcessRunner runner, IEnumerable<string> arguments, DrawWatch watch, string? work, TimeSpan timeout, CancellationToken ct)
     {
         var shares = Channel.CreateBounded<double>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
