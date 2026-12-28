@@ -51,6 +51,21 @@ public sealed partial class SequenceGradeRenderTests : IDisposable
             foreach (var (before, after) in Patch(plain, 1, patch).Zip(Patch(same, 1, patch))) Assert.InRange(after - before, -1, 1);
     }
 
+    /// <summary>A hue turned with the formulas of before and with the ones of today, each by the table that the screen also shows. The two in one grade are the
+    /// style of before that entered a new adjustment.</summary>
+    [Fact]
+    public async Task ATurnedHueIsDrawnByTheFormulasItWasMadeWith()
+    {
+        await RecordAsync("bt709", "tv");
+        GradeDocument Turned(int document, int? layer = null) => new(1, document, [new("giro", "adjust", Curves: new Dictionary<string, GradePoint[]> { ["hueHue"] = [new(0, 60)] }, MathVersion: layer)]);
+        var plain = await DrawAsync(Document(Cut(First, 0, 2, 0, null)), 2);
+        var (before, today) = (await DrawAsync(Document(Cut(First, 0, 2, 0, Turned(1))), 2), await DrawAsync(Document(Cut(First, 0, 2, 0, Turned(2))), 2));
+        Compare(plain, before, _ => GradeTable.Bake(Turned(1)), Hd);
+        Compare(plain, today, _ => GradeTable.Bake(Turned(2)), Hd);
+        Assert.NotEqual(before, today);
+        Assert.Equal(before, await DrawAsync(Document(Cut(First, 0, 2, 0, Turned(2, 1))), 2));
+    }
+
     /// <summary>Two animated segments in one command, the second one entering over the last frame of the first.</summary>
     [Fact]
     public async Task EachFrameOfTwoAnimatedSegmentsHasItsOwnTable()

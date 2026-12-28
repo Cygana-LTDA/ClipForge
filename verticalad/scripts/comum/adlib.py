@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import ad_grade
+import ad_limits
 import capstyle
 import media_tools
 import speech
@@ -124,6 +125,9 @@ class Take:
     # takes[].caption as written (capstyle.validate_style), None when absent: caption placement and
     # style of this take over captions.style (applied by build.py's overlay stage, capstyle.py)
     caption: dict | None = None
+    # takes[].grade as written (ad_grade.validate_take_grade), None when absent (v2): a clipforge.grade for this take alone,
+    # drawn before the look of the whole ad (adcolor.plate)
+    grade: dict | None = None
     # takes[].redact normalized by validate_redact, None when absent: regions of the plate hidden by
     # a blur or a solid fill, keyframed in output seconds from the take start (plate_filters.redact_filter)
     redact: list | None = None
@@ -408,6 +412,20 @@ def scene_shape_css(scenes) -> str:
 OVERLAY_DATA_MAX = 64
 
 
+BRAND_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
+
+
+def validate_what_every_ad_has(d: dict) -> None:
+    """The brand and the layer of texts and animations. Without one of them the ad only stopped in the overlay stage, after the voice was
+    transcribed and the picture was cut."""
+    brand = d.get("brand")
+    if not isinstance(brand, str) or not BRAND_RE.match(brand):
+        raise ValueError(f"edit.json brand must be the name of a folder of brands/ (letters, digits, _ or -), got {brand!r}")
+    timeline = d["overlay"].get("timeline") if isinstance(d.get("overlay"), dict) else None
+    if not isinstance(timeline, str) or not timeline.strip():
+        raise ValueError("edit.json overlay.timeline is required: the path, relative to edit.json, of the timeline of texts and animations")
+
+
 def validate_overlay_data(v) -> dict:
     """edit.json `overlay.data` (2026-12-10, v1 and v2): {"<name>": "<file.json>"}, JSON files the
     overlay stage hands to the page as window.DATA[name] (overlay_folder.stage_overlay_data). An entry named
@@ -478,6 +496,8 @@ def end_card_seconds(d: dict, variant: str) -> tuple[float, str]:
     if variant == "organic" and not 0 < s <= END_CARD_MAX:
         raise ValueError(f"edit.json endCard.seconds must be more than 0 and up to {END_CARD_MAX:.0f} s in variant organic, "
                          f"got {s:g}; for no end card use \"endCard\": \"none\"")
+    if s > END_CARD_MAX:
+        raise ValueError(f"edit.json endCard.seconds must be >= 0 and <= {END_CARD_MAX:.0f}, got {s:g}")
     return s, "card"
 
 
@@ -789,6 +809,7 @@ def load_edit(path: str | Path, hook: str | None = None) -> Edit:
     version = d.get("version")
     if isinstance(version, bool) or version not in EDIT_VERSIONS:
         raise ValueError(f"edit.json: unsupported version {version!r} of {EDIT_SCHEMA} (this Skill reads 1 and 2)")
+    ad_limits.check(d)
     d = apply_defaults(d)
     validate_optional_fields(d)
     hooks = validate_hooks(d)
@@ -802,6 +823,7 @@ def load_edit(path: str | Path, hook: str | None = None) -> Edit:
             raise ValueError(f"hook {h['id']}: {e}") from e
         derived[h["id"]].hook = {"id": h["id"], "title": h.get("title")}
         derived[h["id"]].hook_ids = main.hook_ids
+    validate_what_every_ad_has(d)
     if hook is None or hook == RESERVED_HOOK_IDS[0]:
         return main
     if hook not in derived:
@@ -1154,7 +1176,7 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
         if "sources" in d:
             raise ValueError("edit.json: `sources` requires version 2 (v1 has one top-level `source`); run migrate_edit.py")
         for t in d["takes"]:
-            for key in ("source", "frame", "picture"):
+            for key in ("source", "frame", "picture", "grade"):
                 if isinstance(t, dict) and key in t:
                     raise ValueError(f"take {t.get('id')}: takes[].{key} requires version 2; run migrate_edit.py")
         # v1 never required `source` at load time (review/music only read timing); the stages that
@@ -1222,6 +1244,8 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
                 k.picture = validate_picture(t["picture"], k.id, sources)
                 k.picture_path = sources[k.picture["source"]].path
                 k.picture_tonemap = sources[k.picture["source"]].tonemap
+            if "grade" in t:
+                k.grade = ad_grade.validate_take_grade(t["grade"], f"take {k.id} grade")
         if k.source in sources:
             k.source_path = sources[k.source].path
             k.tonemap = sources[k.source].tonemap

@@ -41,7 +41,7 @@ const document_ = {
     ...(id === 'a' && chosen && { videoFinish: { settings: { grade: chosen }, offset: 0 } }) })) },
 } as unknown as SequenceDocument
 
-declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number; endSave?: (problem: Error | null) => void; worked?: boolean; endPick?: () => void; endPicture?: () => void } }
+declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number; endSave?: (problem: Error | null) => void; endStill?: () => void; worked?: boolean; endPick?: () => void; endPicture?: () => void } }
 window.asked = []
 window.saved = []
 window.questions = 0
@@ -111,6 +111,8 @@ window.fetch = async (url, init) => {
   if (path.endsWith('mask-follow/artifact')) return Response.json({ startFrame: 0, endFrame: 90, observations: 30, seen: 25, cuts: [], ...(query.has('noface') ? { reason: 'more-than-one' }
     : { part: { id: 'rosto', type: 'ellipse', values: { feather: .06 }, keys: { x: [0, 60].map(frame => ({ frame, value: .3 + frame / 200, curve: 'linear' })) }, unseen: [{ startFrame: 20, endFrame: 32, reason: 'person-lost' }] } }) })
   if (query.has('video') && path.includes('/color/frame?frame=30')) await new Promise<void>(done => { window.endPicture = done })
+  // `?still=` names the frame that only comes when the test says so.
+  if (query.has('still') && path.includes(`/color/frame?frame=${query.get('still')}`)) await new Promise<void>(done => { window.endStill = done })
   if (path.includes('/color/frame')) return new Response(await picture)
   if (path.includes('/color/source')) return Response.json({ source: { transfer: query.has('log') ? null : 'bt709' }, layers: query.has('log') ? [logLayer('s-log3')] : [], logLayers: ['s-log3', 'v-log'].map(logLayer),
     hint: query.has('log') ? { type: 'log', certain: false, reason: 'A câmera é Sony.', profiles: ['s-log3'] } : null })

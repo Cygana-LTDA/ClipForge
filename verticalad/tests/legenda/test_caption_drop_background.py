@@ -35,7 +35,7 @@ def _audio():
 
 
 def _doc(captions=None):
-    doc = {"schema": "clipforge.vertical-ad-edit", "version": 2, "title": "t", "brand": "pixel",
+    doc = {"schema": "clipforge.vertical-ad-edit", "version": 2, "title": "t", "brand": "pixel", "overlay": {"timeline": "t.js"},
            "sources": {"A": {"file": "raw.wav"}}, "fps": 30, "intro": {"seconds": 1.0}, "endCard": {"seconds": 1.0},
            "takes": [{"id": "R1", "source": "A", "start": 0, "end": 3.5, "text": " ".join(w for w, *_ in SPOKEN)}],
            "output": "x.mp4"}

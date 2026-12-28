@@ -2,7 +2,6 @@
 import hashlib
 import json
 import math
-import os
 import subprocess
 import sys
 import tempfile
@@ -15,6 +14,7 @@ import adlib
 import media_cache
 import media_tools
 import module_home
+from safe_write import write_json
 
 SITE_TAIL = 0.5          # seconds recorded past the last frame a take shows (and 1 s past the last scroll key)
 
@@ -68,9 +68,7 @@ def ensure_sites(ed: adlib.Edit) -> None:
         s.path.parent.mkdir(parents=True, exist_ok=True)
         ad_files.adopt_old_video(s.path, ".scroll.json")
         spec_file = s.path.with_suffix(".spec.json")
-        tmp = spec_file.with_name(f"{spec_file.name}.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(site_spec(ed, sid), ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, spec_file)
+        write_json(spec_file, site_spec(ed, sid), indent=1)
         for attempt in range(2):
             r = subprocess.run(["node", str(site_js), "scroll", str(spec_file)], capture_output=True, text=True,
                                encoding="utf-8", errors="replace")

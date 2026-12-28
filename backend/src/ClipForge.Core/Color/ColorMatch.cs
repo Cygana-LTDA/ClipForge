@@ -273,6 +273,9 @@ public static class ColorMatch
         return 100 * Math.Sqrt((made.L - wanted.L) * (made.L - wanted.L) + (made.A - wanted.A) * (made.A - wanted.A) + (made.B - wanted.B) * (made.B - wanted.B));
     }).Average();
 
+    /// <summary>The same difference between two pictures, as they are.</summary>
+    internal static double Difference(ShotMeasure one, ShotMeasure other) => Difference(Compare("", one, other), colour => colour);
+
     /// <summary>How well the grids of the two shots follow each other, whatever the brightness of the whole.</summary>
     internal static double Framing(ShotMeasure reference, ShotMeasure shot, GradePixel pixel)
     {

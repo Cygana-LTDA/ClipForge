@@ -18,7 +18,9 @@ As exceções e o porquê de cada uma estão em [`#cor-codigo`](../../../docs/in
    encontra sozinho, e força, quadros-chave, tabela e a lista que a tela lê já passam a valer. Se precisou editar um `switch`
    ou uma lista de tipos no Core, pare: há outro caminho.
 3. **Mudou o resultado de uma fórmula, ou um valor de fábrica? É outro `mathVersion`.** O anterior continua respondendo igual,
-   senão um vídeo já aprovado muda de cor.
+   senão um vídeo já aprovado muda de cor. A conta nova entra só em ajuste novo: `currentMath`, em `sequenceColor.ts`, decide na
+   tela, e a camada guarda a sua em `mathVersion` quando ela difere da do documento. A curva que mudou declara a conta nova no seu
+   `GradeCurveSpec`, e a tela lê de lá. Confira também o salto entre cores vizinhas (`NeighboursStayNeighboursAfterTheTurn`).
 4. **Recusa nova começa pelo caso** em `backend/tests/Shared/edit-refusals.json`. O servidor e a tela leem o mesmo arquivo; a
    frase da pessoa nasce na tela, com o código, nunca procurando palavra no texto do servidor.
 5. **Ligação nova entre a cor e o resto da Edição reprova** em `ColorBoundaryTests` ou no teste de fronteira da tela. Primeiro

@@ -13,8 +13,10 @@ public enum GradeCurveEnds { Extend, Hold, Around }
 
 /// <param name="Neutral">The height that changes nothing; null when that is the diagonal, <c>y = x</c>.</param>
 /// <param name="MinGap">The least distance between two points. A table cannot follow a narrower curve (docs/index.html#cor).</param>
+/// <param name="MathVersion">The formulas (<see cref="Grading.MathVersion"/>) that last changed what this curve draws. The screen reads it to keep a saved curve with the formulas it
+/// was made with and to say so, whichever curve it is.</param>
 public sealed record GradeCurveSpec(double MinX, double MaxX, double MinY, double MaxY, double? Neutral, GradeCurveEnds Ends,
-    double MinGap, string UnitX, string UnitY);
+    double MinGap, string UnitX, string UnitY, int MathVersion = 1);
 
 /// <param name="Rows">Exact numbers of rows and columns.</param>
 public sealed record GradeGridSpec(int Rows, int Columns, double Default, double Min, double Max, string Unit);

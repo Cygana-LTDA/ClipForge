@@ -277,4 +277,40 @@ public sealed class ColorProgramTests : IDisposable
 
         Assert.Equal(ColorCommands.Refused, Run($$"""{"reference":{{Shot("a.rgb", 1)}},"shot":{{Shot("b.rgb", .7)}},"apply":true}""", "match", "-").Code);
     }
+
+    /// <summary>The same warnings the application gives, over the frames that were sent; the numbers are the ones without them.</summary>
+    [Fact]
+    public void A_match_warns_about_a_mark_that_moves_and_a_colour_it_cuts()
+    {
+        // A strong red that the exposure of the match takes to the end, beside a wall. In one of the shots someone in black enters the wall.
+        string Shot(string name, double gain, byte red, bool crossed)
+        {
+            var bytes = new List<byte>();
+            for (var frame = 0; frame < 2; frame++)
+                for (var index = 0; index < 64 * 64; index++)
+                {
+                    var x = index % 64;
+                    byte[] colour = x < 8 ? [red, 40, 30] : crossed && frame == 1 && x is >= 20 and < 32 ? [8, 8, 8] : [(byte)(gain * (60 + 2 * x)), (byte)(gain * (60 + 2 * x)), (byte)(gain * (60 + 2 * x))];
+                    bytes.AddRange(colour);
+                }
+            var path = Path.Combine(folder, name);
+            File.WriteAllBytes(path, [.. bytes]);
+            return $$"""{"frames":{{JsonSerializer.Serialize(path)}},"width":64,"height":64}""";
+        }
+        string[] Notes(string shot, string regions)
+        {
+            var (code, error, answer) = Run($$"""{"reference":{{Shot("a.rgb", 1, 200, false)}},"shot":{{shot}},"regions":[{{regions}}]}""", "match", "-");
+            Assert.True(code == 0, error);
+            return [.. answer.GetProperty("proposal").GetProperty("notes").EnumerateArray().Select(note => note.GetString()!)];
+        }
+        const string wall = """{"name":"parede","reference":{"x":0.3,"y":0,"width":0.25,"height":1},"shot":{"x":0.3,"y":0,"width":0.25,"height":1}}""",
+            back = """{"name":"fundo","reference":{"x":0.6,"y":0,"width":0.4,"height":1},"shot":{"x":0.6,"y":0,"width":0.4,"height":1}}""";
+
+        var warned = Notes(Shot("b.rgb", .6, 230, true), $"{wall},{back}");
+        Assert.Contains(warned, note => note.Contains("o vermelho estoura em"));
+        Assert.Contains(warned, note => note.Contains("«parede» muda bastante nesta tomada"));
+        Assert.DoesNotContain(warned, note => note.Contains("«fundo»"));
+        var fine = Notes(Shot("b.rgb", .6, 110, false), $"{wall},{back}");
+        Assert.DoesNotContain(fine, note => note.Contains("estoura em") || note.Contains("muda bastante"));
+    }
 }

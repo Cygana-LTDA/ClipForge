@@ -689,9 +689,7 @@ def update_stems(work: Path, before: dict, *, output: Path, mdir: Path, track_id
                 "apply": rel(mdir / "apply.json"), "trackId": track_id,
                 "mix": {k: mix[k] for k in ad_sound.MIX_DEFAULTS if k in mix}, "remixedAt": now_iso()})
     sp = work / "stems" / "stems.json"
-    tmp = sp.with_name(f".{sp.name}.tmp-{os.getpid()}")
-    tmp.write_text(json.dumps(now, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    os.replace(tmp, sp)
+    write_json(sp, now, indent=1, end="\n")
     return True
 
 

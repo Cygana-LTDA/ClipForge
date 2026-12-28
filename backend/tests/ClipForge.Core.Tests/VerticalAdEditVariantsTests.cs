@@ -287,8 +287,8 @@ public sealed class VerticalAdEditVariantsTests
         take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["speed"] = new JsonObject { ["from"] = 0.08 } };
         AssertError(doc, "picture_ramp_incomplete", "$.takes[0].picture");
         // from > to: the fast hook slowing down to 1x on the cut (Cygana 08/12)
-        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["end"] = 1.6, ["speed"] = new JsonObject { ["from"] = 2 } };
-        Assert.Equal(new VerticalAdPicture("B", 0, false, 1.6, 2.0, 1.0), Parse(doc).Require().Takes[0].Picture);
+        take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["end"] = 5, ["speed"] = new JsonObject { ["from"] = 2 } };
+        Assert.Equal(new VerticalAdPicture("B", 0, false, 5, 2.0, 1.0), Parse(doc).Require().Takes[0].Picture);
         take["picture"] = new JsonObject { ["source"] = "B", ["start"] = 0, ["end"] = 0.5, ["speed"] = new JsonObject { ["from"] = 1 } };
         AssertError(doc, "invalid_value", "$.takes[0].picture.speed");
         // past 4x only when the ramp never goes below 1x (2026-12-09): 4.5 -> 1 is valid now, 4.5 -> 0.5 is not
@@ -314,13 +314,14 @@ public sealed class VerticalAdEditVariantsTests
         // (speed_ramp.ramp_is_native), so it may reach RampMaxNativeSpeed; a number is a constant speed (from == to).
         var doc = JsonNode.Parse(VerticalAdEditContractTests.Read("edit-v2-pixel.json"))!.AsObject();
         var take = doc["takes"]!.AsArray()[0]!.AsObject();
-        JsonObject Picture(JsonNode speed) => new() { ["source"] = "B", ["start"] = 10, ["end"] = 60, ["speed"] = speed };
+        // The take has 3.2 s: at a constant speed the stretch is that speed times 3.2.
+        JsonObject Picture(JsonNode speed, double end = 60) => new() { ["source"] = "B", ["start"] = 10, ["end"] = end, ["speed"] = speed };
 
-        take["picture"] = Picture(8);
-        Assert.Equal(new VerticalAdPicture("B", 10, false, 60, 8.0, 8.0), Parse(doc).Require().Takes[0].Picture);
-        take["picture"] = Picture(30);
+        take["picture"] = Picture(8, 35.6);
+        Assert.Equal(new VerticalAdPicture("B", 10, false, 35.6, 8.0, 8.0), Parse(doc).Require().Takes[0].Picture);
+        take["picture"] = Picture(30, 106);
         Assert.Equal(30.0, Parse(doc).Require().Takes[0].Picture!.SpeedTo);
-        take["picture"] = Picture(0.5);                                   // constant slow motion, interpolated
+        take["picture"] = Picture(0.5, 11.6);                                   // constant slow motion, interpolated
         Assert.Equal(0.5, Parse(doc).Require().Takes[0].Picture!.SpeedFrom);
         take["picture"] = Picture(30.5);
         AssertError(doc, "out_of_range", "$.takes[0].picture.speed");
@@ -329,9 +330,9 @@ public sealed class VerticalAdEditVariantsTests
         take["picture"] = Picture("8");
         AssertError(doc, "invalid_type", "$.takes[0].picture.speed");
 
-        take["picture"] = Picture(new JsonObject { ["from"] = 12 });       // 12x easing down to 1x
-        Assert.Equal(new VerticalAdPicture("B", 10, false, 60, 12.0, 1.0), Parse(doc).Require().Takes[0].Picture);
-        take["picture"] = Picture(new JsonObject { ["from"] = 1, ["to"] = 30 });
+        take["picture"] = Picture(new JsonObject { ["from"] = 12 }, 40); // 12x easing down to 1x
+        Assert.Equal(new VerticalAdPicture("B", 10, false, 40, 12.0, 1.0), Parse(doc).Require().Takes[0].Picture);
+        take["picture"] = Picture(new JsonObject { ["from"] = 1, ["to"] = 30 }, 50);
         Assert.True(Parse(doc).IsValid);
         take["picture"] = Picture(new JsonObject { ["from"] = 31 });
         AssertError(doc, "out_of_range", "$.takes[0].picture.speed.from");

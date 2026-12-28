@@ -81,9 +81,10 @@ def all_keys(ed: adlib.Edit, tmp_path: Path) -> list[str]:
 # {what is guarded: (module, the name in it, the digest of when everything on disk was made, the function that draws the code of today)}
 ALWAYS = {"the sound": (ad_sound, "SOUND_OF_ALWAYS", "9444d41bb909095cabdb790192ba8170ed3e42be3b88bc40843365a6c048d9a0", "code_sound"),
           "the sound of a recording": (take_speech, "WAV_OF_ALWAYS", "fe56157e830d808f049f58aafc33a1fdc75263bc366ace42dd68c93d3a44ae2b", "code_wav"),
-          "the base": (base_stage, "FILTERS_OF_ALWAYS", "f7431778f1f1bcd1a2dccba1fd4df9ef26908c6d77b8b9fff7e5ddc7bc9551ef", "code_filters"),
+          "the base": (base_stage, "FILTERS_OF_ALWAYS", "f711e0f8f7ec9d3ec37a192bfd2d6f0a7e88e174c29e00909ca70dd13b82e09c", "code_filters"),
+          "the person cut out": (base_stage, "PERSON_OF_ALWAYS", "28e27d344df3737c38876546dbd0d59040da9bd6f0caed8543a3b8e3a8e34ba3", "code_person"),
           "a block of the base": (cached_blocks, "BLOCK_OF_ALWAYS", "517abaa58a2155d34c9452129ba8a36273aeba0194e91db02af3c50de347885c", "code_block"),
-          "a change of speed": (speed_ramp, "RAMP_OF_ALWAYS", "9c0f11047645c28f2f9d17d00c2b94f88fabe8a12cd8a178a039843f8e214688", "code_ramp"),
+          "a change of speed": (speed_ramp, "RAMP_OF_ALWAYS", "3e97edeb02d50950af699c3b53b554d78e1987337fd9720492a83a2b7dc06174", "code_ramp"),
           "the final picture": (final_video, "PICTURE_OF_ALWAYS", "4932d811c8120255e509a672bf0bc8f7768a6a62f3b162c67c2b781c5088604c", "code_picture")}
 # What the code draws today. It is the digest of always until somebody changes a filter, and then that one is written here: {**..., "the sound": "<digest>"}.
 TODAY = {what: digest for what, (_, _, digest, _) in ALWAYS.items()}
@@ -185,6 +186,19 @@ def test_a_new_track_over_a_voice_of_before_says_so(tmp_path, monkeypatch, capsy
     assert says(always)                                                  # and the filter of before is another one now
     ad_sound.note_sound(tmp_path)
     assert not ad_sound.kept_sound(tmp_path).exists()
+
+
+def test_the_filters_of_the_person_reach_only_the_ads_that_have_one(tmp_path, monkeypatch):
+    """A change in how a cut-out is laid used to make every base again, person or not; and so did a change of speed."""
+    names = {"nobody": "edit-v1-irisac.json", "person": "edit-v2-layers.json", "speed": "edit-v2-picture-speed.json"}
+    ads = {what: example(name, tmp_path, monkeypatch) for what, name in names.items()}
+    key = lambda what: base_stage.base_receipt(ads[what], tmp_path).key
+    before = {what: key(what) for what in ads}
+    for owner, name, seen in ((plate_filters, "layered_graph", "person"), (speed_ramp, "sequence_command", "speed"), (speed_ramp, "ordered", "speed")):
+        with monkeypatch.context() as m:
+            real = getattr(owner, name)
+            m.setattr(owner, name, (lambda *a, **k: real(*a, **k)[::-1]) if name == "ordered" else another(real))
+            assert {what for what in ads if key(what) != before[what]} == {seen}, name
 
 
 @pytest.mark.parametrize("blocks", [False, True])

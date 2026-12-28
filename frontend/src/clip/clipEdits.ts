@@ -28,3 +28,6 @@ export function savedCommands(before: EditDocument, after: EditDocument): string
   ]
   return commands.length ? commands : ['save-version']
 }
+
+/** Whether two times are the same on a screen that takes thousandths. A time read from the transcript has more digits than what is typed. */
+export const sameMillisecond = (a: number, b: number) => Math.round(1000 * a) === Math.round(1000 * b)

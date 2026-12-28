@@ -134,10 +134,13 @@ AD_SUBJECTS: dict[str, list[str] | None] = {
 # scripts/tests/test_ad_subjects.py reads the imports and fails when a test is not here. One step only, as above.
 AD_REAL_BUILDS = ("build_blocks", "build_compose", "build_incremental", "build_plan", "build_range", "render_flow", "sample_ad", "scene3d_source")
 AD_IN_PROCESS_BUILDS = ("build_turns", "edit_variants", "raw_4k60", "shared_cache", "synthetic_words")
-AD_BUILD_FILES: dict[str, list[str]] = {name: [f"test_{test}.py" for test in (*AD_REAL_BUILDS, *tests)] for name, tests in {
-    "ad_sound": (*AD_IN_PROCESS_BUILDS, "broll_takes", "build_music_endings", "capgroups", "caption_face_strict", "code_in_keys",
-                 "determinism", "music", "music_anchor", "music_anchor_cases", "music_stems", "overlay_color", "overlay_folder", "qc",
-                 "review_stems_music", "review_video", "voice_sync"),
+# {file: the tests that build an ad and never look at what this file makes}. For the sound, the blocks of the picture (57 of the 181 s
+# all its tests took, 28/12/2026) and the captions and the interface: they only copy the mix. The sound itself is checked by the whole ad of
+# sample_ad, and by build_incremental, build_plan, build_range and determinism. The test of the table fails when one of these starts to look at it.
+AD_ONLY_CARRY = {"ad_sound": ("build_blocks", "capgroups", "caption_face_strict", "overlay_color", "overlay_folder")}
+AD_BUILD_FILES: dict[str, list[str]] = {name: [f"test_{test}.py" for test in (*AD_REAL_BUILDS, *tests) if test not in AD_ONLY_CARRY.get(name, ())] for name, tests in {
+    "ad_sound": (*AD_IN_PROCESS_BUILDS, "broll_takes", "build_music_endings", "code_in_keys", "determinism", "music", "music_anchor",
+                 "music_anchor_cases", "music_stems", "qc", "review_stems_music", "review_video", "safe_write", "voice_sync"),
     "build_stages": AD_IN_PROCESS_BUILDS,
     "compose_stage": (*AD_IN_PROCESS_BUILDS, "code_in_keys", "overlay_color", "overlay_folder"),
     "final_video": ("ad_color", "code_in_keys", "overlay_browser", "overlay_color", "quick_media"),
@@ -290,7 +293,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
      {"api": SCHEDULER_FILTER}),
     (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/((Machine)?Scheduler|JobMemory))",
      {"scheduler": SCHEDULER_TESTS}),
-    (r"verticalad/(scripts/comum/(adlib|ad_grade|capstyle|field_check)\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
+    (r"verticalad/(scripts/comum/(adlib|ad_grade|ad_limits|capstyle|field_check)\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
      {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
     (r"verticalad/tests/fixtures/music-anchor/", {"core": ["--filter", "FullyQualifiedName~VerticalAdDropAnchor"]}),
     (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py", "test_edit_shared_cases.py"]}),

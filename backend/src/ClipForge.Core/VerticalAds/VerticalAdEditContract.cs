@@ -62,7 +62,8 @@ public sealed record VerticalAdTake(
     VerticalAdPicture? Picture = null,
     VerticalAdCaptionStyle? Caption = null,
     IReadOnlyList<VerticalAdRedaction>? Redact = null,
-    IReadOnlyList<VerticalAdLayer>? Layers = null);
+    IReadOnlyList<VerticalAdLayer>? Layers = null,
+    GradeDocument? Grade = null);
 
 /// <summary>
 /// One <c>takes[].layers</c> entry (adlib.validate_layers, v2 only): another source composed over the take's image in
@@ -687,7 +688,11 @@ public static class VerticalAdEditContract
             reader.Error("invalid_type", "$.grade", "grade deve ser o nome de um preset ou um objeto {preset, exposure, ...}.");
             return new(absent, null, null, null, null, null, null);
         }
-        if (ColorDocumentKeys.Any(key => value.TryGetProperty(key, out _))) return ReadColorDocument(reader, value);
+        if (ColorDocumentKeys.Any(key => value.TryGetProperty(key, out _)))
+        {
+            var document = ReadColorDocument(reader, value, "$.grade");
+            return new(Grading.Contract, null, null, null, null, null, reader.OptionalNumber(value, "vignette", "$.grade.vignette", 0, 1), document);
+        }
         RejectUnknownProperties(reader, value, "$.grade", ["preset", .. GradeAdjust.Select(item => item.Key)]);
         var preset = ReadGradePreset(reader, value, "preset", "$.grade.preset") ?? absent;
         var values = GradeAdjust.Select(item => reader.OptionalNumber(value, item.Key, $"$.grade.{item.Key}", item.Min, item.Max)).ToArray();
@@ -695,15 +700,14 @@ public static class VerticalAdEditContract
     }
 
     /// <summary><c>ad_grade.validate_color_document</c>, plus the layers, which only the Core knows.</summary>
-    private static VerticalAdGrade ReadColorDocument(ContractReader reader, JsonElement value)
+    private static GradeDocument? ReadColorDocument(ContractReader reader, JsonElement value, string path)
     {
         const string vignette = "vignette";
         var mixed = value.EnumerateObject().Select(field => field.Name).Where(name => name == "preset" || name != vignette && GradeAdjust.Any(item => item.Key == name)).ToArray();
         if (mixed.Length > 0)
-            reader.Error("mixed_grade", "$.grade", $"grade mistura os campos do anúncio ({string.Join(", ", mixed)}) com um clipforge.grade. Deixe um dos dois: "
+            reader.Error("mixed_grade", path, $"grade mistura os campos do anúncio ({string.Join(", ", mixed)}) com um clipforge.grade. Deixe um dos dois: "
                 + "exposure, temperature, tint, contrast e saturation existem numa camada adjust.");
-        RejectUnknownProperties(reader, value, "$.grade", [.. ColorDocumentKeys, .. ColorDocumentEffects, "preset", .. GradeAdjust.Select(item => item.Key)]);
-        var dark = reader.OptionalNumber(value, vignette, "$.grade.vignette", 0, 1);
+        RejectUnknownProperties(reader, value, path, [.. ColorDocumentKeys, .. ColorDocumentEffects, "preset", .. GradeAdjust.Select(item => item.Key)]);
         GradeDocument? document = null;
         try
         {
@@ -712,8 +716,27 @@ public static class VerticalAdEditContract
             Grading.Validate(document);
             GradeEffects.RequireColoursOnly(document);
         }
-        catch (ArgumentException problem) { reader.Error("invalid_grade", "$.grade", problem.Message); }
-        return new(Grading.Contract, null, null, null, null, null, dark, document);
+        catch (ArgumentException problem) { reader.Error("invalid_grade", path, problem.Message); }
+        return document;
+    }
+
+    /// <summary><c>takes[].grade</c> (<c>ad_grade.validate_take_grade</c>): a <c>clipforge.grade</c> for this take alone, before the look of the ad. What turns a recording
+    /// into ordinary colour, what moves with the ad and the vignette belong to the <c>grade</c> of the whole ad.</summary>
+    private static GradeDocument? ReadTakeGrade(ContractReader reader, JsonElement value, string path)
+    {
+        if (value.ValueKind != JsonValueKind.Object || !ColorDocumentKeys.Any(key => value.TryGetProperty(key, out _)))
+        {
+            reader.Error("invalid_take_grade", path, $"O ajuste de um trecho é um clipforge.grade, com {string.Join(", ", ColorDocumentKeys)}. Os pontos de partida do anúncio e os campos deles valem só no grade do vídeo inteiro.");
+            return null;
+        }
+        if (value.TryGetProperty("vignette", out _))
+            reader.Error("take_grade_vignette", path + ".vignette", "A vinheta é do vídeo inteiro. Ponha-a no grade do anúncio.");
+        if (ReadColorDocument(reader, value, path) is not { } document) return null;
+        if (GradeConversion.In(document).FirstOrDefault() is { } conversion)
+            reader.Error("take_grade_converts", path, $"A camada {conversion.LayerId} converte a gravação, e a conversão vale para a fonte inteira. Ponha-a no grade do anúncio.");
+        if (document.Layers.FirstOrDefault(layer => layer.Enabled && layer.Keys is { Count: > 0 }) is { } moving)
+            reader.Error("take_grade_moves", path, $"A camada {moving.Name ?? moving.Id} tem keys, e o ajuste de um trecho fica parado. Para uma cor que muda, use o grade do anúncio.");
+        return document;
     }
 
     private static string? ReadGradePreset(ContractReader reader, JsonElement obj, string name, string path)
@@ -1166,8 +1189,11 @@ public static class VerticalAdEditContract
             VerticalAdFrameOverride? overrides = null;
             VerticalAdPicture? picture = null;
             IReadOnlyList<VerticalAdLayer>? layers = null;
+            GradeDocument? grade = null;
             if (version == 1)
             {
+                if (ContractReader.Has(item, "grade"))
+                    reader.Error("take_grade_requires_v2", path + ".grade", "takes[].grade só existe na versão 2.");
                 if (ContractReader.Has(item, "layers"))
                     reader.Error("take_layers_requires_v2", path + ".layers", "takes[].layers só existe na versão 2.");
                 // build.py v1 ignores these fields; accepting them would let a v1 file look multi-source while
@@ -1198,7 +1224,13 @@ public static class VerticalAdEditContract
                     else reader.Error("invalid_type", path + ".frame", "frame deve ser um objeto {scale, cropX, cropY, face}.");
                 }
                 if (item.TryGetProperty("picture", out var pictureElement))
+                {
                     picture = ReadPicture(reader, pictureElement, path + ".picture", sourceIds);
+                    if (picture is not null && TakeDuration(start, end, fps) is { } duration)
+                        CheckSpeedCoversTake(reader, picture, duration, fps, path + ".picture");
+                }
+                if (item.TryGetProperty("grade", out var gradeElement))
+                    grade = ReadTakeGrade(reader, gradeElement, path + ".grade");
                 if (item.TryGetProperty("layers", out var layersElement))
                 {
                     // adlib: a ramp picture is assembled from picked frames (ramp_plate), where no layer is composed
@@ -1208,7 +1240,7 @@ public static class VerticalAdEditContract
                 }
             }
             if (id is not null && start is not null && end is not null)
-                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio, picture, caption, redact, layers));
+                takes.Add(new(id, source, start.Value, end.Value, zoom, text, keywords, overrides, globalFrame.Apply(overrides), audio, picture, caption, redact, layers, grade));
         }
         return takes;
     }
@@ -1245,8 +1277,7 @@ public static class VerticalAdEditContract
         var start = reader.RequiredNumber(element, "start", path + ".start", 0, 86_400);
         // adlib.validate_picture: speed {from, to = 1} and end go together, not with freeze. from < to is
         // the slow motion easing in, from > to the fast run slowing down to `to` on the cut (Cygana
-        // 08/12); from == to is not a ramp, a constant speed is the number form (Shiva 09/12). The
-        // span-versus-duration check needs the take length and stays in adlib.check_ramp.
+        // 08/12); from == to is not a ramp, a constant speed is the number form (Shiva 09/12).
         double? end = null, speedFrom = null, speedTo = null;
         var hasSpeed = ContractReader.Has(element, "speed");
         if (hasSpeed != ContractReader.Has(element, "end"))
@@ -1285,6 +1316,28 @@ public static class VerticalAdEditContract
             else reader.Error("invalid_type", path + ".speed", "speed deve ser um número (velocidade constante) ou um objeto {from, to}.");
         }
         return source is not null && start is not null ? new(source, start.Value, freeze, end, speedFrom, speedTo) : null;
+    }
+
+    /// <summary>
+    /// adlib.check_ramp: the stretch of source (<c>end - start</c>) has to fit the take at the speeds asked. The numbers and the order of the
+    /// operations are the ones of the program, so a value on the edge gets one answer on both sides.
+    /// </summary>
+    private static void CheckSpeedCoversTake(ContractReader reader, VerticalAdPicture picture, double duration, int fps, string path)
+    {
+        if (picture is not { End: { } end, SpeedFrom: { } from, SpeedTo: { } to }) return;
+        var span = end - picture.Start;
+        var average = span / duration;
+        var (least, most) = from == to ? (from * duration, from * duration) : from < to
+            ? (from * duration, (from + to) / 2 * duration)              // ease-in: from `from`, always arriving at `to`
+            : ((from + to) / 2 * duration, from * duration);             // fast, slowing down to `to` on the cut
+        var covers = duration > 0 && (from == to ? Math.Abs(span - from * duration) <= from / fps + 1e-9
+            : from < to ? from < average && average <= (from + to) / 2
+            : (from + to) / 2 - 1e-9 <= average && average < from);
+        if (covers) return;
+        var said = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+        var takes = from == to ? least.ToString("0.###", said) : $"de {least.ToString("0.##", said)} a {most.ToString("0.##", said)}";
+        reader.Error("picture_speed_does_not_cover", path + ".speed", $"Nesta velocidade o trecho de {duration.ToString("0.###", said)} s mostra {takes} s "
+            + $"da fonte, e picture.start até picture.end tem {span.ToString("0.###", said)} s. Mude picture.end ou a velocidade.");
     }
 
     /// <summary>The edit's fps when valid, else the default 30 (an invalid fps is reported by <c>Read</c>).</summary>

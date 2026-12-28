@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { chosenAppearance, classicAppearance } from './clipAppearance'
 import type { ClipAppearance } from '../shared/projectMedia'
 import ClipAppearanceFields from './ClipAppearanceFields'
+import { sameMillisecond } from './clipEdits'
 
 const API = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 
@@ -92,7 +93,7 @@ function CandidateCard({ candidate, busy, onPreview, onReview, onPromote, onEval
   const explanation = parseJson<RankingExplanation>(candidate.rankingExplanationJson, {})
   const evidence = parseJson<Evidence[]>(candidate.evidenceJson, [])
   const promoted = Boolean(candidate.promotedClipId)
-  const changed = Math.abs(start - candidate.startSeconds) > 0.001 || Math.abs(end - candidate.endSeconds) > 0.001
+  const changed = !sameMillisecond(start, candidate.startSeconds) || !sameMillisecond(end, candidate.endSeconds)
 
   return <article className={`card candidate-card ${!candidate.isFromCurrentTranscript ? 'stale' : ''}`}>
     <div className="candidate-head">
@@ -105,8 +106,8 @@ function CandidateCard({ candidate, busy, onPreview, onReview, onPromote, onEval
     {!!explanation.components?.length && <details className="candidate-components"><summary>Como a nota foi calculada</summary><div>{explanation.components.map(component => <span className={!component.available ? 'unavailable' : ''} key={component.name}><b>{labels[component.name] || component.name}</b><i>{component.available ? component.score.toFixed(1) : 'n/d'}</i><small>peso {Math.round(component.effectiveWeight * 100)}% no grupo · {component.source}</small></span>)}</div>{!!explanation.rejectionReasons?.length && <p>Descartes: {explanation.rejectionReasons.join(', ')}</p>}</details>}
     {candidate.deduplicationState === 'suppressed' && <p className="candidate-reason">Duplicata suprimida: {candidate.deduplicationReason || 'sobreposição editorial'}</p>}
     <div className="candidate-timing">
-      <label>Início<input type="number" min="0" step="0.1" value={start} disabled={promoted} onChange={event => setStart(Number(event.target.value))}/></label>
-      <label>Fim<input type="number" min="0.1" step="0.1" value={end} disabled={promoted} onChange={event => setEnd(Number(event.target.value))}/></label>
+      <label>Início<input type="number" min="0" step="0.001" value={start} disabled={promoted} onChange={event => setStart(Number(event.target.value))}/></label>
+      <label>Fim<input type="number" min="0.1" step="0.001" value={end} disabled={promoted} onChange={event => setEnd(Number(event.target.value))}/></label>
       <button className="secondary" type="button" onClick={() => onPreview(start, end)}>▶ Preview {formatTime(start)}–{formatTime(end)}</button>
       {changed && <button className="mini-button" type="button" disabled={busy || promoted} onClick={() => onReview(candidate, candidate.reviewState, start, end, captionStyle, look)}>Salvar ajuste</button>}
     </div>

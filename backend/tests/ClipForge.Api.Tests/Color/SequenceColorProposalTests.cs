@@ -170,6 +170,25 @@ public sealed partial class SequenceReviewTests
         var whole = Assert.Single(await looks.AnswersAsync("match", new { reference = new { segmentId = looks.First } }));
         Assert.Equal(looks.Second, whole.GetProperty("segmentId").GetGuid());
         Assert.Contains(whole.GetProperty("notes").EnumerateArray(), note => note.GetString()!.Contains("Sem regiões marcadas"));
+        // Everything is still in this scene, and no colour gets near the end.
+        Assert.DoesNotContain(answer.GetProperty("notes").EnumerateArray(), note => note.GetString()!.Contains("muda bastante") || note.GetString()!.Contains("estoura em"));
+    }
+
+    /// <summary>Someone enters the marked wall after the marked instant, and the red cloth has no room for the light the match gives: both are said, and the numbers are the
+    /// ones of the same marks without the warnings.</summary>
+    [Fact]
+    [Trait("Category", "Render")]
+    public async Task AMatchSaysWhenAMarkMovesAndWhenItCutsAColour()
+    {
+        await using var looks = await LooksAsync("color=c=0x9A9A9A:s=96x160:r=30:d=2,drawbox=x=0:y=0:w=48:h=40:c=0xE0E0E0:t=fill,drawbox=x=0:y=48:w=48:h=40:c=0x303030:t=fill," +
+            "colorchannelmixer=rr=.6:gg=.6:bb=.6:enable='gte(n,30)',drawbox=x=60:y=100:w=30:h=50:c=0x101010:t=fill:enable='gte(n,50)',drawbox=x=0:y=130:w=40:h=30:c=0xF02020:t=fill");
+        object Pair(string name, Dictionary<string, object> box) => new { name, subject = "same-thing", reference = At(10, box), shot = At(40, box) };
+        object Ask(params object[] regions) => new { reference = new { segmentId = looks.First }, segments = new[] { new { segmentId = looks.Second, regions } } };
+        var answer = Assert.Single(await looks.AnswersAsync("match", Ask(Pair("parede", Box(.65, .65, .3, .25)), Pair("claro", Box(.05, .05, .4, .15)), Pair("escuro", Box(.05, .35, .4, .15)))));
+        Assert.Equal("proposed", answer.GetProperty("status").GetString());
+        string[] notes = [.. answer.GetProperty("notes").EnumerateArray().Select(note => note.GetString()!)];
+        Assert.Contains("«parede» muda bastante nesta tomada", Assert.Single(notes, note => note.Contains("muda bastante")));
+        Assert.Contains("o vermelho estoura em", Assert.Single(notes, note => note.Contains("estoura em")));
     }
 
     internal const string Hlg = "color=c=0x9A7048:s=96x160:r=30:d=2,drawbox=x=48:y=0:w=48:h=80:c=0x808080:t=fill,scale=out_color_matrix=bt2020nc:out_range=tv,format=yuv420p10le," +
@@ -247,6 +266,9 @@ public sealed partial class SequenceReviewTests
         Assert.Equal(["range", "person"], Texts(shift.GetProperty("layer").GetProperty("mask").GetProperty("parts"), "type"));
         var turn = Assert.Single(shift.GetProperty("controls").EnumerateArray(), control => control.GetProperty("name").GetString() == "hueHue");
         Assert.InRange(turn.GetProperty("value").GetDouble(), -10, -1);
+        // It is a turn of now in an old grade: the formulas of today for it, and the ones of before for what was there.
+        Assert.Equal(new int?[] { null, 2 }, answer.GetProperty("grade").GetProperty("layers").EnumerateArray().Where(layer => layer.GetProperty("id").GetString() is "verde" or "pele")
+            .Select(layer => layer.TryGetProperty("mathVersion", out var math) ? math.GetInt32() : (int?)null));
         double Hue(string side) => answer.GetProperty("skin").GetProperty(side).GetProperty("hue").GetDouble();
         Assert.InRange(Hue("before") - Hue("after"), 5, 10.5);
         Assert.NotEmpty(turn.GetProperty("reason").GetString()!);

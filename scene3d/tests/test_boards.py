@@ -138,7 +138,7 @@ def test_the_board_has_the_colour_of_the_ad_s_plate(tmp_path):
     img = np.stack([x / 1080 * 200 + 20, y / 1920 * 180 + 30, (x + y) / 3000 * 160 + 40], -1).astype(np.uint8)
     edit = tmp_path / "edit.json"
     edit.write_text(json.dumps({"grade": {"preset": "lotus-dark", "exposure": -0.3}}), encoding="utf-8")
-    take = SimpleNamespace(id="R1", frame={"scale": 1.0, "cropX": 0, "cropY": 0, "face": [540, 700]}, zoom=1.0)
+    take = SimpleNamespace(id="R1", frame={"scale": 1.0, "cropX": 0, "cropY": 0, "face": [540, 700]}, zoom=1.0, grade=None)
     ed = SimpleNamespace(version=2, fps=30, data={"grade": {"preset": "lotus-dark", "exposure": -0.3}})
     _, post = adlink.plate_filters().take_filter_parts(ed, take, False)
     plate = ",".join(f for f in post if not f.startswith("unsharp"))

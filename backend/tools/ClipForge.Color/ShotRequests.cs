@@ -18,8 +18,27 @@ internal static class ShotRequests
     public static MatchProposal Match(MatchRequest request)
     {
         var (reference, shot) = (Read(request.Reference), Read(request.Shot));
-        return ColorMatch.Propose(ShotMeasure.Of(reference), ShotMeasure.Of(shot), [.. (request.Regions ?? []).Select(area =>
-            new MatchRegion(area.Name, Within(reference, area.Reference), Within(shot, area.Shot), area.Subject))]);
+        var (wanted, own, areas) = (ShotMeasure.Of(reference), ShotMeasure.Of(shot), request.Regions ?? []);
+        var made = ColorMatch.Propose(wanted, own, [.. areas.Select(area => new MatchRegion(area.Name, Within(reference, area.Reference), Within(shot, area.Shot), area.Subject))]);
+        var notes = areas.Where(area => area.Subject != MatchSubject.DifferentPeople)
+            .Select(area => ProposalWarnings.Moving(area.Name, ProposalWarnings.Change(reference, area.Reference), ProposalWarnings.Change(shot, area.Shot))).ToList();
+        if (made.Proposal.ToLayer("match") is { } layer) notes.Add(ProposalWarnings.Cut(own, ShotMeasure.Of(Through(shot, layer)), wanted));
+        return made with { Proposal = made.Proposal with { Notes = [.. made.Proposal.Notes, .. notes.OfType<string>()] } };
+    }
+
+    private static IReadOnlyList<ShotFrame> Through(IReadOnlyList<ShotFrame> frames, GradeLayer layer)
+    {
+        var pixel = Grading.Compile(new(Grading.Version, Grading.MathVersion, [layer]));
+        return [.. frames.Select(frame =>
+        {
+            var pixels = frame.Rgb.ToArray();
+            for (var at = 0; at < pixels.Length; at += 3)
+            {
+                var made = pixel(new(pixels[at] / 255d, pixels[at + 1] / 255d, pixels[at + 2] / 255d)).Clip();
+                (pixels[at], pixels[at + 1], pixels[at + 2]) = ((byte)Math.Round(255 * made.R), (byte)Math.Round(255 * made.G), (byte)Math.Round(255 * made.B));
+            }
+            return frame with { Rgb = pixels };
+        })];
     }
 
     private static ShotMeasure Within(IReadOnlyList<ShotFrame> frames, ShotRectangle area) => ShotMeasure.Of([.. frames.Select(frame => frame.Within(area))]);

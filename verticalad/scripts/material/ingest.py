@@ -64,6 +64,7 @@ import media_cache  # noqa: E402
 import media_tools  # noqa: E402
 import roteiro  # noqa: E402
 import speech  # noqa: E402
+from safe_write import write_json  # noqa: E402
 
 SCHEMA = "clipforge.vertical-ad-ingest"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv"}
@@ -360,12 +361,6 @@ def relocate(doc: dict, roots: list[Path]) -> list[dict]:
     return report
 
 
-def write_doc(out: Path, doc: dict) -> None:
-    tmp = out.with_suffix(".json.partial")
-    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, out)
-
-
 def relocate_main(work: Path, roots: list[Path]) -> int:
     out = work / "ingest.json"
     try:
@@ -388,7 +383,7 @@ def relocate_main(work: Path, roots: list[Path]) -> int:
     if moved:
         if len(roots) == 1:
             doc["root"] = str(roots[0])
-        write_doc(out, doc)
+        write_json(out, doc, indent=1)
     kept = len(doc["takes"]) - len(report)
     print(f"{len(moved)} tomada(s) reencontrada(s), {len(report) - len(moved)} sem arquivo, {kept} no lugar -> {out}")
     return 0 if len(moved) == len(report) else 1
@@ -406,7 +401,7 @@ def script_main(work: Path, script: Path) -> int:
         print(f"ingest: {out} is not a {SCHEMA} file", file=sys.stderr)
         return 2
     doc["script"] = roteiro.check(doc, script, Path(doc["root"]) if doc.get("root") else None, work)
-    write_doc(out, doc)
+    write_json(out, doc, indent=1)
     print("\n".join(roteiro.report_lines(doc["script"])))
     print(f"-> {out}")
     return 0
@@ -492,7 +487,7 @@ def main(argv: list[str] | None = None) -> int:
     if script is not None:
         doc["script"] = roteiro.check(doc, script, root, work)
     out = work / "ingest.json"
-    write_doc(out, doc)
+    write_json(out, doc, indent=1)
     print(summary(doc))
     if script is not None:
         print("\n".join(roteiro.report_lines(doc["script"])))
