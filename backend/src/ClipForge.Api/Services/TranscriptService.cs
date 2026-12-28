@@ -26,14 +26,15 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         var python = Path.IsPathRooted(configuredPython) || configuredPython == "python"
             ? configuredPython
             : Path.GetFullPath(Path.Combine(repositoryRoot, configuredPython));
-        var (model, language) = whisper ?? DefaultWhisper;
+        var pass = whisper ?? DefaultWhisper;
         var cpuThreads = configuration.GetValue("Worker:CpuThreads", Math.Max(1, Environment.ProcessorCount - 2));
         var batchSize = configuration.GetValue("Worker:BatchSize", 8);
-        var hotwords = configuration["Worker:Hotwords"] ?? "";
+        var hotwords = string.Join(", ", new[] { configuration["Worker:Hotwords"], pass.Hint }.Where(words => !string.IsNullOrWhiteSpace(words)));
+        string[] options = [.. pass.Sequential ? ["--sequential"] : Array.Empty<string>(), .. pass.LocalOnly ? ["--local-files-only"] : Array.Empty<string>()];
         await runner.RunStreamingAsync(python, [paths.WorkerScript, "--audio", audioPath, "--output-dir", outputDirectory,
-            "--model", model, "--device", "cpu", "--compute-type", "int8", "--language", language,
+            "--model", pass.Model, "--device", "cpu", "--compute-type", "int8", "--language", pass.Language,
             "--cpu-threads", cpuThreads.ToString(CultureInfo.InvariantCulture), "--batch-size", batchSize.ToString(CultureInfo.InvariantCulture),
-            "--hotwords", hotwords], line =>
+            "--hotwords", hotwords, .. options], line =>
             {
                 if (TryParseProgress(line, out var progress)) onProgress?.Invoke(progress);
             }, null, ct, paths.RepositoryRoot, TimeSpan.FromHours(12));
@@ -420,7 +421,10 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
 public sealed record TranscriptionProgress(string Stage, double Percent, int? EtaSeconds);
 
 /// <summary>faster-whisper model name and the language passed to <c>--language</c>.</summary>
-public sealed record WhisperSelection(string Model, string Language);
+/// <param name="Sequential">One window after the other instead of the batch: slower, and its times never pass the end of the audio.</param>
+/// <param name="LocalOnly">Never look for the model on the network.</param>
+/// <param name="Hint">Words this audio is expected to have, beside the ones of Worker:Hotwords.</param>
+public sealed record WhisperSelection(string Model, string Language, bool Sequential = false, bool LocalOnly = false, string? Hint = null);
 public sealed record TranscriptDocument(string? Language, double Duration, List<TranscriptSegment> Segments, bool WordTimestamps = false, TranscriptProcessing? Processing = null);
 public sealed record TranscriptSegment(double Start, double End, string Text, List<TranscriptWord>? Words = null);
 public sealed record TranscriptWord(double Start, double End, string Text, double Probability = 1);

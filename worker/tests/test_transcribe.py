@@ -1,5 +1,10 @@
 import json
+import sys
+from types import SimpleNamespace
 
+import pytest
+
+from transcription import transcribe
 from transcription.transcribe import captions_from_words, join_words, report_progress, segments_from_words, srt_time
 
 
@@ -50,3 +55,33 @@ def test_transcript_segments_order_overlapping_batched_words_chronologically():
 
     assert [word["text"] for word in flattened] == ["earlier", "later"]
     assert [word["start"] for word in flattened] == [648.14, 648.74]
+
+
+@pytest.mark.parametrize(("options", "engine", "batch"), [([], "batch", 8), (["--sequential", "--local-files-only"], "model", 1)])
+def test_the_pass_without_the_batch_and_the_model_that_is_only_local(tmp_path, monkeypatch, capsys, options, engine, batch):
+    calls = {}
+    word = SimpleNamespace(word=" Pronto.", start=0.0, end=0.5, probability=0.9)
+
+    class Engine:
+        name = "model"
+
+        def __init__(self, model=None, **settings):
+            calls.setdefault("local", settings.get("local_files_only"))
+
+        def transcribe(self, audio, **settings):
+            calls.update(engine=self.name, settings=settings)
+            segment = SimpleNamespace(start=0.0, end=0.5, text=" Pronto.", words=[word])
+            return iter([segment]), SimpleNamespace(language="pt", language_probability=1.0, duration=0.6)
+
+    class Batch(Engine):
+        name = "batch"
+
+    monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(WhisperModel=Engine, BatchedInferencePipeline=Batch))
+    (tmp_path / "fala.wav").write_bytes(b"RIFF")
+    monkeypatch.setattr(sys, "argv", ["transcribe.py", "--audio", str(tmp_path / "fala.wav"), "--output-dir", str(tmp_path), "--language", "pt", *options])
+
+    assert transcribe.main() == 0
+
+    assert (calls["engine"], calls["local"]) == (engine, bool(options))
+    assert ("batch_size" in calls["settings"]) == (not options)
+    assert json.loads((tmp_path / "transcript.json").read_text(encoding="utf-8"))["processing"]["batchSize"] == batch

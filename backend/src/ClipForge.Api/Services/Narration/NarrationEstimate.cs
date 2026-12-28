@@ -44,17 +44,20 @@ public sealed partial class NarrationService
                          where work.JobId == jobId
                          join script in db.Set<EnglishScriptRevision>() on work.ScriptRevisionId equals script.Id
                          join profile in db.Set<NarrationProfile>() on work.ProfileId equals profile.Id
-                         select new { work.ProductionProjectId, work.RegenerateParagraphIdsJson, Script = script.DocumentJson, Profile = profile })
+                         select new { work.ProductionProjectId, work.RegenerateParagraphIdsJson, work.ChoicesJson, Script = script.DocumentJson, Profile = profile })
             .SingleOrDefaultAsync(ct);
         if (row is null) return null;
         try
         {
             if (JsonSerializer.Deserialize<EnglishScriptDocument>(row.Script, ProductionJson.Options) is not { } document) return null;
             var forced = JsonSerializer.Deserialize<Guid[]>(row.RegenerateParagraphIdsJson, ProductionJson.Options) ?? [];
+            var choices = JobChoices.Read(row.ChoicesJson);
+            var (reseeded, chosen) = (choices.Reseeded(), choices.Chosen());
             var paragraphs = BuildParagraphs(document, ReadProfile(row.Profile));
             var kept = await ReusableAudioAsync(db, row.ProductionProjectId,
                 paragraphs.Select(paragraph => paragraph.InputSha256).ToHashSet(StringComparer.Ordinal), ct);
-            return [.. paragraphs.Where(item => forced.Contains(item.Paragraph.Id) || !kept.ContainsKey(item.InputSha256)).Select(item => item.SpokenText)];
+            return [.. paragraphs.Where(item => !chosen.Contains(item.Paragraph.Id)
+                && (forced.Contains(item.Paragraph.Id) || reseeded.Contains(item.Paragraph.Id) || !kept.ContainsKey(item.InputSha256))).Select(item => item.SpokenText)];
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException) { return null; }
     }

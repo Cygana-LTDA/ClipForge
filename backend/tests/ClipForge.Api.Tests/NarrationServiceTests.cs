@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
@@ -15,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
 
-public sealed class NarrationServiceTests
+public sealed partial class NarrationServiceTests
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
     private static readonly ProductionActor Agent = new("request-1", "run-1", "clipforge-narration-producer", "1.0.0");
@@ -444,7 +445,7 @@ public sealed class NarrationServiceTests
             }).Build();
             var runner = new RecordingWhisper();
             var transcripts = new TranscriptService(runner, paths, settings);
-            var narration = new WhisperNarrationTranscriber(transcripts, settings);
+            var narration = new WhisperNarrationTranscriber(transcripts, settings, _ => false);
             var audio = Path.Combine(root.FullName, "narration.wav");
             File.WriteAllBytes(audio, [0]);
 
@@ -867,20 +868,39 @@ public sealed class NarrationServiceTests
 
         public List<WhisperSelection> Calls { get; } = [];
         public bool WordsPastTheEnd { get; set; }
+        /// <summary>What it hears, in place of the two words: text, start and end in seconds.</summary>
+        public IReadOnlyList<(string Text, double Start, double End)>? Heard { get; set; }
+        /// <summary>The passes to offer in place of the only one, and the models whose words pass the end or that do not run.</summary>
+        public IReadOnlyList<WhisperSelection>? Passes { get; set; }
+        public HashSet<string> Broken { get; } = [];
+        public HashSet<string> Failing { get; } = [];
 
-        public WhisperSelection Select(string profileLanguage) => WhisperNarrationTranscriber.SelectFor(Settings, profileLanguage);
+        public WhisperSelection Select(string profileLanguage) => WhisperNarrationTranscriber.SelectFor(Settings, profileLanguage, _ => false);
+
+        public IReadOnlyList<WhisperSelection> Attempts(string profileLanguage, IReadOnlyList<string> script) => Passes ?? [Select(profileLanguage)];
 
         public async Task<(string Json, string Srt)> TranscribeAsync(string audioPath, string outputDirectory, WhisperSelection whisper,
             Action<double>? onProgress, CancellationToken ct)
         {
             Calls.Add(whisper);
+            if (Failing.Contains(whisper.Model)) throw new ProcessFailedException("python", new(1, "", "sem memória"));
             Directory.CreateDirectory(outputDirectory);
             var bytes = await File.ReadAllBytesAsync(audioPath, ct);
             var duration = Math.Round((bytes.Length - 44) / 2 / 24000d, 3);
             onProgress?.Invoke(50);
-            var end = WordsPastTheEnd ? duration + 2 : duration - 0.05;
+            var end = WordsPastTheEnd || Broken.Contains(whisper.Model) ? duration + 2 : duration - 0.05;
             var json = Path.Combine(outputDirectory, "transcript.json");
-            await File.WriteAllTextAsync(json, $$"""
+            if (Heard is { } heard)
+            {
+                await File.WriteAllTextAsync(json, JsonSerializer.Serialize(new
+                {
+                    language = whisper.Language, duration, wordTimestamps = true,
+                    processing = new { model = whisper.Model, device = "cpu", computeType = "int8", cpuThreads = 2, batchSize = 1 },
+                    segments = new[] { new { start = heard[0].Start, end = heard[^1].End, text = string.Join(' ', heard.Select(word => word.Text)),
+                        words = heard.Select(word => new { start = word.Start, end = word.End, text = word.Text, probability = 0.9 }) } },
+                }), ct);
+            }
+            else await File.WriteAllTextAsync(json, $$"""
                 {"language":"{{whisper.Language}}","duration":{{duration.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"wordTimestamps":true,
                  "processing":{"model":"{{whisper.Model}}","device":"cpu","computeType":"int8","cpuThreads":2,"batchSize":8},
                  "segments":[{"start":0.0,"end":{{end.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"text":"Hello world",

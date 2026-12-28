@@ -34,10 +34,11 @@ public sealed partial class NarrationService
             }
             var pending = plans.Where(plan => plan.Reused is null).ToArray();
             var reusedCount = plans.Count - pending.Length;
+            // One paragraph may ask for its own seed; the room tone of the master keeps the one of the revision.
             var seed = NarrationEngines.TakeSeed(setup.Profile, setup.NextNumber);
             if (pending.Length == 0) Scheduling.JobMemoryMeter.NoteReused();       // the model never opens: only the parts are joined
             IReadOnlyList<NarrationAudioMeasurement> measurements = pending.Length == 0 ? [] : await RenderPendingAsync(jobId, setup.Profile,
-                pending.Select(plan => new NarrationRenderItem(plan.Row.SpokenText, plan.Path, seed)).ToArray(),
+                pending.Select(plan => new NarrationRenderItem(plan.Row.SpokenText, plan.Path, plan.Seed)).ToArray(),
                 count => 5 + 85 * (reusedCount + count) / plans.Count, ct);
             if (measurements.Count != pending.Length)
                 throw new InvalidDataException("O worker não devolveu uma medição por trecho.");
@@ -115,19 +116,27 @@ public sealed partial class NarrationService
         EnsureBase(current, work.ExpectedRevisionId);
         var forced = JsonSerializer.Deserialize<Guid[]>(work.RegenerateParagraphIdsJson, ProductionJson.Options)
             ?? throw new InvalidOperationException("Job sem seleção de regeneração persistida.");
+        var choices = JobChoices.Read(work.ChoicesJson);
         var paragraphs = BuildParagraphs(script.Document, profile);
         var candidates = await ReusableAudioAsync(db, work.ProductionProjectId,
             paragraphs.Select(row => row.InputSha256).ToHashSet(StringComparer.Ordinal), ct);
         return new RenderingSetup(profile, paragraphs, forced.ToHashSet(), current?.Segments.ToDictionary(row => row.ParagraphId) ?? [],
             candidates, current is not null && current.ScriptRevisionId == script.Id && current.ProfileId == work.ProfileId,
-            (current?.Number ?? 0) + 1);
+            (current?.Number ?? 0) + 1, choices.Seeds.ToDictionary(choice => choice.ParagraphId, choice => choice.Seed),
+            await FindTakesAsync(db, work.ProductionProjectId, choices, paragraphs, current, ct));
     }
 
     /// <summary>Decides whether a paragraph reuses verified audio or needs a new rendering, before any synthesis starts.</summary>
     private async Task<SegmentPlan> PlanSegmentAsync(RenderingSetup setup, RenderingParagraph row, string workspace, CancellationToken ct)
     {
         NarrationSegment? reused = null;
-        if (!setup.Force.Contains(row.Paragraph.Id))
+        if (setup.Takes.TryGetValue(row.Paragraph.Id, out var chosen))
+        {
+            // Asked by name: another audio in its place would be a take nobody chose.
+            reused = await ArtifactMatchesAsync(chosen.AudioSha256, ct) ? chosen
+                : throw new InvalidDataException($"O áudio da tomada escolhida para o parágrafo {row.Number} não está mais disponível.");
+        }
+        else if (!setup.Seeds.ContainsKey(row.Paragraph.Id) && !setup.Force.Contains(row.Paragraph.Id))
         {
             if (setup.Current.TryGetValue(row.Paragraph.Id, out var same) && same.InputSha256 == row.InputSha256
                 && await ArtifactMatchesAsync(same.AudioSha256, ct))
@@ -137,7 +146,8 @@ public sealed partial class NarrationService
         }
         var segmentId = Guid.NewGuid();
         return new SegmentPlan(row, segmentId, reused is null ? Path.Combine(workspace, $"{segmentId:N}.wav") : ArtifactPath(reused.AudioSha256),
-            reused);
+            reused, reused is null ? setup.Seeds.TryGetValue(row.Paragraph.Id, out var asked) ? asked : NarrationEngines.TakeSeed(setup.Profile, setup.NextNumber)
+                : reused.Seed);
     }
 
     /// <summary>
@@ -206,7 +216,7 @@ public sealed partial class NarrationService
             Id = plan.SegmentId, NarrationRevisionId = revisionId, ParagraphId = row.Paragraph.Id, Number = row.Number,
             Text = row.Paragraph.Text, PauseAfterMilliseconds = row.Paragraph.PauseAfterMilliseconds,
             InputSha256 = row.InputSha256, AudioSha256 = audioHash, Frames = measurement.Frames,
-            SampleRate = measurement.SampleRate, Reused = reused is not null, Review = carried,
+            SampleRate = measurement.SampleRate, Reused = reused is not null, Seed = plan.Seed, Review = carried,
         };
         return new StagedSegment(segment, plan.Path, prepared);
     }
@@ -355,9 +365,10 @@ public sealed partial class NarrationService
     private sealed record RenderingParagraph(EnglishScriptParagraph Paragraph, int Number, string SpokenText, string InputSha256);
     private sealed record PreparedAudio(string Path, string Hash);
     private sealed record StagedSegment(NarrationSegment Segment, string Path, PreparedAudio? Audio);
-    private sealed record SegmentPlan(RenderingParagraph Row, Guid SegmentId, string Path, NarrationSegment? Reused);
+    /// <param name="Seed">Of the audio this segment will have, also when it is kept from before.</param>
+    private sealed record SegmentPlan(RenderingParagraph Row, Guid SegmentId, string Path, NarrationSegment? Reused, int? Seed);
     /// <param name="NextNumber">Number the published revision will get; it selects the GPU take seed.</param>
     private sealed record RenderingSetup(NarrationVoiceProfileDocument Profile, IReadOnlyList<RenderingParagraph> Paragraphs,
         HashSet<Guid> Force, Dictionary<Guid, NarrationSegment> Current, Dictionary<string, NarrationSegment> Candidates, bool CarryReview,
-        int NextNumber);
+        int NextNumber, Dictionary<Guid, int> Seeds, Dictionary<Guid, NarrationSegment> Takes);
 }

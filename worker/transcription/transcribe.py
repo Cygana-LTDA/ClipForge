@@ -31,6 +31,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--cpu-threads", type=int, default=max(1, (os.cpu_count() or 4) - 2))
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--hotwords", default="")
+    parser.add_argument("--sequential", action="store_true", help="uma janela depois da outra, sem lote: mais lento")
+    parser.add_argument("--local-files-only", action="store_true", help="nunca procura o modelo na rede")
     return parser.parse_args()
 
 
@@ -138,20 +140,24 @@ def main() -> int:
         compute_type=args.compute_type,
         cpu_threads=max(1, args.cpu_threads),
         num_workers=1,
+        local_files_only=args.local_files_only,
     )
-    pipeline = BatchedInferencePipeline(model=model)
+    # The batch pads the last window, and the alignment may put a word past the end of the audio, which the API refuses.
+    # Window after window the alignment knows how much of the last one is audio.
+    pipeline = model if args.sequential else BatchedInferencePipeline(model=model)
+    batch = {} if args.sequential else {"batch_size": max(1, args.batch_size)}
     report_progress("transcribing", 0)
     transcription_started = time.monotonic()
     generated, info = pipeline.transcribe(
         str(audio),
         language=args.language or None,
         beam_size=5,
-        batch_size=max(1, args.batch_size),
         vad_filter=True,
         word_timestamps=True,
         condition_on_previous_text=False,
         log_progress=False,
         hotwords=args.hotwords or None,
+        **batch,
     )
     segments = []
     all_words = []
@@ -195,7 +201,7 @@ def main() -> int:
             "device": args.device,
             "computeType": args.compute_type,
             "cpuThreads": max(1, args.cpu_threads),
-            "batchSize": max(1, args.batch_size),
+            "batchSize": 1 if args.sequential else max(1, args.batch_size),
         },
         "segments": segments,
     }

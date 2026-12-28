@@ -114,7 +114,8 @@ public sealed partial class NarrationService
         new(Summary(revision),
             revision.Segments.OrderBy(row => row.Number).Select(row => new NarrationSegmentDetail(row.Id, row.ParagraphId, row.Number,
                 row.Text, row.PauseAfterMilliseconds, row.InputSha256, row.AudioSha256, Duration(row.Frames, row.SampleRate), row.Reused,
-                row.Review is { } review ? new NarrationReview(review.Decision, review.Reason, review.ReviewedAt, review.InheritedFromSegmentId) : null))
+                row.Review is { } review ? new NarrationReview(review.Decision, review.Reason, review.ReviewedAt, review.InheritedFromSegmentId) : null,
+                row.Seed))
                 .ToArray(),
             await TranscriptStatusAsync(db, revision.Id, ct));
 

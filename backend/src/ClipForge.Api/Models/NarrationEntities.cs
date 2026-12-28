@@ -17,6 +17,8 @@ internal sealed class NarrationWork
     public Guid ProfileId { get; init; }
     public Guid? ExpectedRevisionId { get; init; }
     public required string RegenerateParagraphIdsJson { get; init; }
+    /// <summary>Seeds and takes chosen by paragraph; null when the request chose none, as in every job from before they existed.</summary>
+    public string? ChoicesJson { get; init; }
     public Guid? ResultRevisionId { get; set; }
     public Job Job { get; init; } = null!;
 }
@@ -51,6 +53,8 @@ internal sealed class NarrationSegment
     public long Frames { get; init; }
     public int SampleRate { get; init; }
     public bool Reused { get; init; }
+    /// <summary>Generation seed of this audio; null without one and in segments from before it was saved.</summary>
+    public int? Seed { get; init; }
     public NarrationSegmentReview? Review { get; init; }
 }
 
