@@ -6,7 +6,7 @@ import sys
 for _k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):
     os.environ.setdefault(_k, "1")      # antes do numpy: cada linha de execução que ele abre reserva memória
 
-GRUPOS = ("acervo", "sons", "voz")      # audio/comandos/<grupo>.py; cada um diz em NOMES os comandos que atende
+GRUPOS = ("acervo", "sons", "climas", "voz")      # audio/comandos/<grupo>.py; cada um diz em NOMES os comandos que atende
 
 
 def main(argv=None):

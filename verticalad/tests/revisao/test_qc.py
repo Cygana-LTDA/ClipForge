@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 import ad_sound
+import audio
 import qc
 import review
 
@@ -146,55 +147,9 @@ def test_color_report_on_a_long_video_decodes_in_chunks(tmp_path):
 
 # ------------------------------------------------------------------ audio
 
-def test_voice_music_gap_uses_only_active_voice_steps():
-    t = np.arange(50) * 0.1
-    voice = np.where((t > 1) & (t < 4), -20.0, -80.0)
-    music = np.full(50, -38.0)
-    g = qc.voice_music_gap(np.c_[t, voice], np.c_[t, music])
-    assert g["music"] and g["activeSteps"] == 29 and g["medianDb"] == 18.0
-    assert qc.voice_music_gap(np.c_[t, voice], np.c_[t, np.full(50, -120.0)]) == {"music": False}
-
-
-@needs_ffmpeg
-def test_buses_and_momentary_loudness_measure_the_gap_linearly(tmp_path):
-    voice, music = tmp_path / "voice.wav", tmp_path / "music.wav"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=300:r=48000:d=4", "-af", "volume=-12dB",
-                    "-ac", "1", "-c:a", "pcm_s16le", str(voice)], check=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anoisesrc=c=pink:r=48000:d=4:a=0.2",
-                    "-ac", "2", "-c:a", "pcm_s16le", str(music)], check=True)
-    gaps = []
-    for db in (-5, -11):
-        mix = ad_sound.mix_settings({"mix": {"musicDb": db}})
-        vb, mb = qc.render_buses(voice, music, ad_sound.bus_filter(mix, 4 * 48000), tmp_path / "b")
-        g = qc.voice_music_gap(qc.momentary(vb), qc.momentary(mb))
-        gaps.append(g["medianDb"])
-    assert abs((gaps[1] - gaps[0]) - 6.0) < 0.3          # 6 dB less music -> 6 dB more gap
-
-
-@needs_ffmpeg
-@pytest.mark.parametrize("music_seconds", [2.0, 3.0, 4.0])
-def test_the_measured_buses_keep_the_end_of_the_voice(tmp_path, music_seconds):
-    """The compressor dropped the last blocks of a bus when an input ended, so a voice that speaks to the
-    last frame was measured without its end, and by a different amount in each review."""
-    voice, music = tmp_path / "voice.wav", tmp_path / "music.wav"
-    for out, seconds, channels in ((voice, 3.0, "1"), (music, music_seconds, "2")):
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=f=300:r=48000:d={seconds}", "-ac", channels,
-                        "-c:a", "pcm_s16le", str(out)], check=True)
-    samples = ad_sound.wav_samples(voice)
-    runs = []
-    for n in range(3):
-        buses = qc.render_buses(voice, music, ad_sound.bus_filter(ad_sound.MIX_DEFAULTS, samples), tmp_path / str(n))
-        assert [ad_sound.wav_samples(b) for b in buses] == [samples, samples]
-        runs.append([b.read_bytes() for b in buses])
-    assert runs[0] == runs[1] == runs[2]
-    assert len(qc.momentary(tmp_path / "0" / "bus_music.wav")) == len(qc.momentary(voice))
-
-
 def test_default_music_level_and_mix_graph():
     assert ad_sound.MIX_DEFAULTS["musicDb"] == -11
-    f = ad_sound.mix_filter(ad_sound.MIX_DEFAULTS)
-    assert f == ad_sound.voice_music_filter(ad_sound.MIX_DEFAULTS) + ";[2]volume=-3dB[fx];[v1][duck][fx]amix=inputs=3:normalize=0"
-    assert "[1]volume=-11dB[mus]" in f
+    assert "[music]volume=-11dB[mus]" in audio.bus_filter(ad_sound.MIX_DEFAULTS, 48000)
     # an edit that sets its own level keeps it (the approved videos set -5)
     assert ad_sound.mix_settings({"mix": {"musicDb": -5}})["musicDb"] == -5
 

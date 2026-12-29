@@ -1,8 +1,8 @@
-"""Volume of the synthesized effects (scripts/montagem/sfx.py): `gain: 0` used to be read as absent."""
+"""Volume of the synthesized effects (audio/compor/efeitos_simples.py): `gain: 0` used to be read as absent."""
 import numpy as np
 import pytest
 
-import sfx
+import audio.compor.efeitos_simples as sfx
 
 EVENTS = [{"type": t} for t in ("pop", "click", "tick", "ding", "whoosh", "glitch", "impact", "ticks", "typing")]
 

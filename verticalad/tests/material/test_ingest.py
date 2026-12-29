@@ -35,16 +35,6 @@ def _tone(f0, sr=16000, dur=0.4):
     return (0.3 * np.sin(2 * np.pi * f0 * t) + 0.15 * np.sin(4 * np.pi * f0 * t) + 0.05 * np.sin(6 * np.pi * f0 * t)).astype(np.float32)
 
 
-@pytest.mark.parametrize("f0", [110, 150, 230, 290])
-def test_median_f0_finds_the_pitch_of_a_voiced_segment(f0):
-    got = ingest.median_f0(_tone(f0), 16000)
-    assert got == pytest.approx(f0, rel=0.04)
-
-
-def test_median_f0_is_none_on_silence():
-    assert ingest.median_f0(np.zeros(8000, np.float32), 16000) is None
-
-
 def test_pitch_groups_split_two_voices_and_keep_one_voice_whole():
     two = ingest.pitch_groups([120, 135, 150, 128, 260, 280, 300, 245])
     assert two["split"] and 150 < two["threshold"] < 245
@@ -67,8 +57,8 @@ def test_measure_words_adds_level_and_pitch():
 def _fake_transcription(monkeypatch, takes_words):
     """takes_words: one list per take of (text, f0, start, end); every word at -22 dB."""
     seq = iter(takes_words)
-    monkeypatch.setattr(ingest.speech, "extract_wav", lambda src, out, *a, **k: out)
-    monkeypatch.setattr(ingest.speech, "read_wav", lambda p: (np.full(16000, 0.1, np.float32), 16000))
+    monkeypatch.setattr("audio.base.gravacao.extract_wav", lambda src, out, *a, **k: out)
+    monkeypatch.setattr("audio.base.gravacao.read_wav", lambda p: (np.full(16000, 0.1, np.float32), 16000))
     monkeypatch.setattr(ingest.speech, "transcribe", lambda a, hw, lang: [
         {"text": t, "start": s, "end": e, "p": 0.9, "_f0": f} for t, f, s, e in next(seq)])
 

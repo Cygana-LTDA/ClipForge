@@ -27,6 +27,9 @@ PROGRAMS = [*(VERTICAL_AD / "scripts").rglob("*.py"), *SCHEDULER.glob("*.py")]
 # line at 0) when a script gains its help; never raise it and never add a script.
 HELP_DEBT: dict[str, int] = {}
 
+# A program that gives the options it does not know to another one: they are of both.
+HANDS_OVER = {"generate_track.py": REPO / "audio" / "comandos" / "climas.py"}
+
 # Options of other programs that a reference names on their own.
 FOREIGN_OPTIONS = {"--factory-startup"}                  # Blender
 
@@ -115,7 +118,7 @@ def text_of(path: Path) -> str:
 @lru_cache(maxsize=None)
 def script_paths() -> dict[str, list[Path]]:
     paths: dict[str, list[Path]] = {}
-    for root in (SKILLS, VERTICAL_AD, SCHEDULER, REPO / "scripts", REPO / "worker", REPO / "animation", REPO / "pixelstudio"):
+    for root in (SKILLS, VERTICAL_AD, SCHEDULER, REPO / "scripts", REPO / "worker", REPO / "animation", REPO / "pixelstudio", REPO / "audio"):
         for pattern in ("*.py", "*.cjs", "*.js"):
             for p in root.rglob(pattern):
                 if not {"node_modules", "dist", "tests", "_arquivadas"} & set(p.parts) \
@@ -128,7 +131,8 @@ def script_paths() -> dict[str, list[Path]]:
 def options_of(path: Path) -> set[str]:
     source = text_of(path)
     if path.suffix == ".py" and add_argument_calls(source):
-        return script_options(source)
+        more = script_options(text_of(HANDS_OVER[path.name])) if path.name in HANDS_OVER else set()
+        return script_options(source) | more
     return set(OPTION_RE.findall(source))                # Node scripts and hand-written parsing
 
 

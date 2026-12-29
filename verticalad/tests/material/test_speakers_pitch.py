@@ -1,10 +1,9 @@
 """speakers.py --by pitch (2026-12-07, Pixel «O chamado que todo T.I. recebe»): the client is a phone
 voice at almost the T.I.'s level, so the level split sees one voice. These synthetic takes (two
-harmonic voices at 120 and 220 Hz, 3 dB apart) check the pitch measure (ingest.median_f0), the
+harmonic voices at 120 and 220 Hz, 3 dB apart) check the pitch measure (audio.median_f0), the
 split (ingest.pitch_groups), the labels, the default (still by level) and the speakers.json shape."""
 import json
 import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -13,7 +12,6 @@ import pytest
 import ingest  # noqa: E402
 import media_tools  # noqa: E402
 import speakers  # noqa: E402
-import speech  # noqa: E402
 import takes  # noqa: E402
 
 SR = 16000
@@ -105,8 +103,8 @@ def test_cli_by_pitch_keeps_the_speaker_map_shape(tmp_path, monkeypatch, dialogu
     a, words = dialogue
     plain = [{k: w[k] for k in ("text", "start", "end", "p")} for w in words]
     monkeypatch.setattr(media_tools, "ffprobe_json", lambda src: {"format": {"duration": str(len(a) / SR)}})
-    monkeypatch.setattr(speech, "extract_wav", lambda src, out, *rest: out)
-    monkeypatch.setattr(speech, "read_wav", lambda p: (a, SR))
+    monkeypatch.setattr("audio.base.gravacao.extract_wav", lambda src, out, *rest: out)
+    monkeypatch.setattr("audio.base.gravacao.read_wav", lambda p: (a, SR))
     monkeypatch.setattr(speakers, "transcribe_by_region", lambda *args, **kw: [dict(w) for w in plain])
     monkeypatch.setattr(speakers.facelib, "probe_frame", lambda src: (1080, 1920, False))
     monkeypatch.setattr(speakers.facelib, "resolve_face", lambda *args, **kw: {"x": None, "y": None, "method": "none"})
@@ -182,8 +180,8 @@ def test_cli_by_pitch_one_voice_alternating_keeps_everyone_presenter(tmp_path, m
     a, words = take(ONE_MAN)
     plain = [{k: w[k] for k in ("text", "start", "end", "p")} for w in words]
     monkeypatch.setattr(media_tools, "ffprobe_json", lambda src: {"format": {"duration": str(len(a) / SR)}})
-    monkeypatch.setattr(speech, "extract_wav", lambda src, out, *rest: out)
-    monkeypatch.setattr(speech, "read_wav", lambda p: (a, SR))
+    monkeypatch.setattr("audio.base.gravacao.extract_wav", lambda src, out, *rest: out)
+    monkeypatch.setattr("audio.base.gravacao.read_wav", lambda p: (a, SR))
     monkeypatch.setattr(speakers, "transcribe_by_region", lambda *args, **kw: [dict(w) for w in plain])
     monkeypatch.setattr(speakers.facelib, "probe_frame", lambda src: (1080, 1920, False))
     monkeypatch.setattr(speakers.facelib, "resolve_face", lambda *args, **kw: {"x": None, "y": None, "method": "none"})

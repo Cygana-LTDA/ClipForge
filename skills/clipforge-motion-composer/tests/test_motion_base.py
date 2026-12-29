@@ -6,7 +6,6 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -108,10 +107,7 @@ def test_bpm_para_cortes_sem_solucao_e_sem_virada():
 
 
 def test_bpm_para_cortes_e_a_mesma_conta_do_musicgen():
-    sys.path.insert(0, str(mb.REPO / "verticalad" / "scripts" / "trilha"))
-    mg = pytest.importorskip("musicgen")
-    if not hasattr(mg, "bpm_for_cuts"):
-        pytest.skip("musicgen sem --cuts")
+    from audio.compor import climas as mg
     for cards, mood in ((SHIVA, "punchy"), (IRISAC, "tech-pulse")):
         c = mb.cortes(cards)
         lo, hi = mg.CUT_RANGE[mood]

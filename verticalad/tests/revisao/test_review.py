@@ -204,9 +204,9 @@ def _edge_case(tmp_path, monkeypatch, env, words, **smap):
         (tmp_path / "speakers.json").write_text(json.dumps(doc), encoding="utf-8")
     take = SimpleNamespace(id="R4", audio="voice", source_path=raw, start=3.0, end=6.0, out=0.0, out_end=3.0)
     ed = SimpleNamespace(takes=[take], path=tmp_path / "edit.json", data={})
-    monkeypatch.setattr(review.speech, "extract_wav", lambda *a, **k: None)
-    monkeypatch.setattr(review.speech, "read_wav", lambda p: (None, 16000))
-    monkeypatch.setattr(review.speech, "envelope", lambda a, sr, step: np.array(env, float))
+    monkeypatch.setattr("audio.base.gravacao.extract_wav", lambda *a, **k: None)
+    monkeypatch.setattr("audio.base.gravacao.read_wav", lambda p: (None, 16000))
+    monkeypatch.setattr("audio.analisar.nivel.envelope", lambda a, sr, step: np.array(env, float))
     items, report = [], {}
     review.check_cut_edges(ed, work / "review", items, report)
     return items, report
@@ -255,9 +255,9 @@ def test_a_cut_that_goes_on_in_the_next_take_is_not_a_cut_edge(tmp_path, monkeyp
     raw, other = tmp_path / "raw.MOV", tmp_path / "other.MOV"
     for file in (raw, other):
         file.write_bytes(b"raw")
-    monkeypatch.setattr(review.speech, "extract_wav", lambda *a, **k: None)
-    monkeypatch.setattr(review.speech, "read_wav", lambda path: (None, 16000))
-    monkeypatch.setattr(review.speech, "envelope", lambda a, sr, step: np.full(180, -30.0))
+    monkeypatch.setattr("audio.base.gravacao.extract_wav", lambda *a, **k: None)
+    monkeypatch.setattr("audio.base.gravacao.read_wav", lambda path: (None, 16000))
+    monkeypatch.setattr("audio.analisar.nivel.envelope", lambda a, sr, step: np.full(180, -30.0))
     monkeypatch.setattr(review, "edge_offscreen", lambda env, cut, side, floor, threshold: (0.1, -37.0))      # a voice beside every cut
 
     def sides(second_start: float, second=raw) -> list[tuple[str, str]]:

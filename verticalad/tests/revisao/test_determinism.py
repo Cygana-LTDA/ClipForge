@@ -17,10 +17,10 @@ import ad_files
 import ad_sound
 import ad_timing
 import adlib
+import audio
 import frame_determinism
 import media_tools
 import module_home
-import sfx
 
 FPS = 30
 
@@ -69,10 +69,10 @@ def test_two_builds_have_identical_audio(tmp_path, monkeypatch, music):
         ed = edit(tmp_path, **music)
         work = tmp_path / name
         work.mkdir()
-        sfx._rng = np.random.default_rng(7)      # each real build is a new process
+        monkeypatch.setattr("audio.compor.efeitos_simples._rng", np.random.default_rng(7))      # each real build is a new process
         ad_sound.stage_audio(ed, work)
         results.append({f: pcm(work / f) for f in ("voice.wav", "music.wav", "sfx.wav", "mix.wav")})
-        assert len(results[-1]["mix.wav"]) // 4 == ad_sound.wav_samples(work / "voice.wav") == round(round(ed.total, 4) * 48000)
+        assert len(results[-1]["mix.wav"]) // 4 == audio.wav_samples(work / "voice.wav") == round(round(ed.total, 4) * 48000)
     for f in results[0]:
         assert results[0][f] == results[1][f], f"{f} differs between two builds"
 
@@ -82,11 +82,11 @@ def test_the_mix_ends_with_the_voice_whatever_the_other_inputs_do(tmp_path):
     noisy_voice(tmp_path / "v.wav", 1.5)
     ffmpeg("-f", "lavfi", "-i", "sine=f=300:r=48000:d=4", "-ac", "2", tmp_path / "long.wav")
     ffmpeg("-f", "lavfi", "-i", "sine=f=300:r=48000:d=0.4", "-ac", "2", tmp_path / "short.wav")
-    n = ad_sound.wav_samples(tmp_path / "v.wav")
+    n = audio.wav_samples(tmp_path / "v.wav")
     assert n == 72000
     for music, sfx in (("long", "short"), ("short", "long")):
-        out = ad_sound.mix_tracks(tmp_path / "v.wav", tmp_path / f"{music}.wav", tmp_path / f"{sfx}.wav", {}, tmp_path / "mix.wav")
-        assert ad_sound.wav_samples(out) == n
+        out = audio.mix_tracks(tmp_path / "v.wav", tmp_path / f"{music}.wav", tmp_path / f"{sfx}.wav", ad_sound.MIX_DEFAULTS, tmp_path / "mix.wav")
+        assert audio.wav_samples(out) == n
 
 
 @ffmpeg_test
@@ -97,7 +97,7 @@ def test_the_end_of_the_mix_is_never_dropped(tmp_path):
     ffmpeg("-i", tmp_path / "v.wav", "-af", f"apad=whole_dur={seconds}", tmp_path / "voice.wav")
     ffmpeg("-f", "lavfi", "-i", f"sine=f=300:r=48000:d={seconds}", "-ac", "2", tmp_path / "music.wav")
     ffmpeg("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", seconds, tmp_path / "sfx.wav")
-    mixes = {pcm(ad_sound.mix_tracks(tmp_path / "voice.wav", tmp_path / "music.wav", tmp_path / "sfx.wav", {}, tmp_path / "mix.wav"))
+    mixes = {pcm(audio.mix_tracks(tmp_path / "voice.wav", tmp_path / "music.wav", tmp_path / "sfx.wav", ad_sound.MIX_DEFAULTS, tmp_path / "mix.wav"))
              for _ in range(8)}
     assert len(mixes) == 1
     samples = np.abs(np.frombuffer(mixes.pop(), "<i2").reshape(-1, 2).astype(int)).max(axis=1)

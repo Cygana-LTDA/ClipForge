@@ -1,6 +1,6 @@
 """Drop anchor of a track (2026-12-10, IRISAC «O desconto das duas» item 9).
 
-musicgen.py writes the anchor its drop was fitted to («Âncora da virada: R5:30») in the licence note
+generate_track.py writes the anchor its drop was fitted to («Âncora da virada: R5:30») in the licence note
 and the catalog (dropOn); --from-track inherits it; music.py apply uses --drop-on > the edit's
 music.dropOn > the track's anchor > the last take. Before, a track made with --drop-on R5:30 fell
 back to the last take in apply and stopped with «music.dropAt is earlier than the anchor».
@@ -14,8 +14,8 @@ from types import SimpleNamespace
 
 import pytest
 
+import audio
 import music
-import track_catalog
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts" / "trilha"
 FPS, TOTAL = 30, 8.0
@@ -32,6 +32,11 @@ def ff(*args):
 def py(script, *args):
     return subprocess.run([sys.executable, str(SCRIPTS / script), *map(str, args)], capture_output=True, text=True,
                           encoding="utf-8", errors="replace")
+
+
+def clima(*args):
+    return subprocess.run([sys.executable, "-m", "audio", "clima", *map(str, args)], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", cwd=SCRIPTS.parents[2])
 
 
 def workspace(root: Path, takes=("T1", "T2")) -> dict:
@@ -66,7 +71,7 @@ def fitted(tmp_path_factory):
     root = tmp_path_factory.mktemp("anchor")
     ws = workspace(root / "ws")
     tracks = root / "trilhas"; tracks.mkdir()
-    r = py("musicgen.py", "--mood", "tech-pulse", "--edit", ws["edit"], "--work", ws["work"], "--drop-on", "T1:mundo",
+    r = py("generate_track.py", "--mood", "tech-pulse", "--edit", ws["edit"], "--work", ws["work"], "--drop-on", "T1:mundo",
            "--register", "--dir", tracks, "--id", "ancorada", "--json")
     assert r.returncode == 0, r.stderr
     info = json.loads(r.stdout.strip().splitlines()[-1])
@@ -81,14 +86,14 @@ def test_musicgen_writes_the_anchor_in_the_note_and_the_catalog(fitted):
     assert fitted["info"]["dropOn"] == "T1:mundo" and fitted["info"]["dropAt"] == pytest.approx(1.6, abs=1e-6)
     note = (fitted["tracks"] / "ancorada - licença.txt").read_text(encoding="utf-8")
     assert "\nÂncora da virada: T1:mundo (" in note
-    assert track_catalog.parse_note(note)["dropOn"] == "T1:mundo"
+    assert audio.parse_note(note)["dropOn"] == "T1:mundo"
     assert entry(fitted["tracks"], "ancorada")["dropOn"] == "T1:mundo"
 
 
 def test_note_without_anchor_has_no_drop_on():
-    meta = track_catalog.parse_note("Origem: gerada por código\nBPM: 120\nVirada: 5.000 s\n")
+    meta = audio.parse_note("Origem: gerada por código\nBPM: 120\nVirada: 5.000 s\n")
     assert "dropOn" not in meta
-    assert track_catalog.parse_note("Ancora da virada: R9:máquina (sem acento no rótulo)\n")["dropOn"] == "R9:máquina"
+    assert audio.parse_note("Ancora da virada: R9:máquina (sem acento no rótulo)\n")["dropOn"] == "R9:máquina"
 
 
 def test_apply_lands_the_drop_on_the_track_anchor(fitted):
@@ -118,7 +123,7 @@ def test_drop_anchor_order():
 def test_from_track_inherits_the_anchor(fitted, tmp_path):
     tracks = tmp_path / "trilhas"
     shutil.copytree(fitted["tracks"], tracks)
-    r = py("musicgen.py", "--from-track", "ancorada", "--duration", "10", "--drop-at", "1.6",
+    r = clima("--from-track", "ancorada", "--duration", "10", "--drop-at", "1.6",
            "--register", "--dir", tracks, "--json")
     assert r.returncode == 0, r.stderr
     info = json.loads(r.stdout.strip().splitlines()[-1])
@@ -126,7 +131,7 @@ def test_from_track_inherits_the_anchor(fitted, tmp_path):
     new = entry(tracks, info["id"])
     assert new["derivedFrom"] == "ancorada" and new["dropOn"] == "T1:mundo"
     # --drop-on replaces the inherited anchor
-    r = py("musicgen.py", "--from-track", "ancorada", "--duration", "10", "--drop-at", "1.6", "--drop-on", "T2:compre",
+    r = clima("--from-track", "ancorada", "--duration", "10", "--drop-at", "1.6", "--drop-on", "T2:compre",
            "--register", "--dir", tracks, "--json")
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout.strip().splitlines()[-1])["dropOn"] == "T2:compre"
@@ -136,10 +141,10 @@ def test_from_track_with_an_edit_where_the_inherited_anchor_does_not_exist(fitte
     other = workspace(tmp_path / "outro", takes=("A1", "A2"))
     tracks = tmp_path / "trilhas"
     shutil.copytree(fitted["tracks"], tracks)
-    r = py("musicgen.py", "--from-track", "ancorada", "--edit", other["edit"], "--work", other["work"],
+    r = py("generate_track.py", "--from-track", "ancorada", "--edit", other["edit"], "--work", other["work"],
            "--register", "--dir", tracks)
     assert r.returncode == 2 and "T1:mundo" in r.stderr and "--drop-on" in r.stderr
-    r = py("musicgen.py", "--from-track", "ancorada", "--edit", other["edit"], "--work", other["work"],
+    r = py("generate_track.py", "--from-track", "ancorada", "--edit", other["edit"], "--work", other["work"],
            "--drop-on", "A1:mundo", "--register", "--dir", tracks, "--json")
     assert r.returncode == 0, r.stderr
     info = json.loads(r.stdout.strip().splitlines()[-1])

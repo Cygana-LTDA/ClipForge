@@ -45,8 +45,8 @@ na área Edição, use a
 - **Plano aprovado antes do render.** Nada de render completo antes de o usuário aprovar o plano
   (passo 4). Esquete de diálogo: a montagem no papel também espera o ok.
 - **Trilha, se houver, só licenciada ou gerada e aprovada.** Música só com licença confirmada pelo usuário
-  ou gerada por `musicgen.py` e aprovada por ele **depois de ouvir**. Pergunte antes de baixar
-  qualquer faixa. Efeito sonoro é sintetizado por `sfx.py` ou é arquivo com dono e licença.
+  ou gerada por código (`python -m audio clima`) e aprovada por ele **depois de ouvir**. Pergunte antes de baixar
+  qualquer faixa. Efeito sonoro é sintetizado pelo programa ou é arquivo com dono e licença.
 - **Whisper primeiro, máquina depois.** Todo comando que carrega o Whisper passa pela fila do
   Whisper (`whisper_lock.py`) e só depois pede vaga ao agendador da máquina; render sempre pela
   fila ([fila-da-maquina.md](references/fila-da-maquina.md)). Ao cancelar à força, pare a árvore
@@ -99,12 +99,12 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
    com o estilo combinado aplicado a este material. Defina a variante (`ad` ou `organic`) e os
    destinos (Reels, anúncio da Meta, TikTok, Shorts), que decidem a tela final e as áreas seguras.
    Diga o que falta (trilha, fonte, dados) e **espere a aprovação do usuário antes de renderizar**.
-5. **Trilha.** Sem trilha, faixa licenciada ou faixa gerada por `musicgen.py`: decida com o usuário.
+5. **Trilha.** Sem trilha, faixa licenciada ou faixa gerada por código: decida com o usuário.
    Faixa licenciada: sem o selo «Content ID Registered», com nota de licença em `Clips\_trilhas\`,
    e pergunte antes de baixar. Mande ouvir e só use depois da aprovação. Sem licença, sem trilha:
    omita `music` e o vídeo sai só com voz e, se houver, efeitos.
    ```powershell
-   & $py $va/trilha/musicgen.py --mood <clima> --edit <edit.json> --work artifacts/vertical-ad/<slug>/build --drop-on "R1:<marca>" --seed 1 --register
+   & $py $va/trilha/generate_track.py --mood <clima> --edit <edit.json> --work artifacts/vertical-ad/<slug>/build --drop-on "R1:<marca>" --seed 1 --register
    ```
 6. **`edit.json` e `timeline.js`.** Todo caminho relativo, o `output` também, parte da pasta do `edit.json`. Parta do formato de um exemplo e escreva o que o plano pede:
    brutos (v2 para mais de um), trechos, coreografia ancorada em palavras (`word('R1','recado')`),
@@ -153,7 +153,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 | Zip de tomadas, roteiro × pasta, bruto longo, react de site, sala 3D, várias câmeras, conteúdo arriscado | [material.md](references/material.md) |
 | Duas vozes, `--by pitch`, rosto, `--gaze` | [vozes.md](references/vozes.md) |
 | Bordas dos trechos, B-roll, esquete de diálogo, `paperedit.py` | [trechos-e-esquete.md](references/trechos-e-esquete.md) |
-| Trilha: `musicgen.py`, aprovação, reajuste, catálogo, `music.py apply` | [trilha.md](references/trilha.md) |
+| Trilha: geração por código, aprovação, reajuste, catálogo, `music.py apply` | [trilha.md](references/trilha.md) |
 | Detalhes do passo 6: cor, pessoa recortada (`layout_test.py`), cenas | [montagem.md](references/montagem.md) |
 | Build incremental, ganchos, `--blocks`, `--plan`, `preview.py`, `--range` | [build-e-previas.md](references/build-e-previas.md) |
 | Resumo de QC, comparação com a referência, fila de escuta, legenda × rosto | [revisao.md](references/revisao.md) |

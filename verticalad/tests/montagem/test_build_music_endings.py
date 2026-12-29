@@ -10,10 +10,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import ad_files
 import ad_sound
 import adlib
-import speech
-import track_catalog
+import audio
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="ffmpeg not on PATH")
 
@@ -106,17 +106,17 @@ def test_catalog_id_and_generated_note_fill_the_track_metadata(tmp_path, monkeyp
     lib.mkdir()
     _tone(lib / "gen.wav", [(440, 2.0)])
     (lib / "gen - licença.txt").write_text(GEN_NOTE.format(outro=1.5), encoding="utf-8")
-    (lib / track_catalog.CATALOG_NAME).write_text(json.dumps({"schema": track_catalog.CATALOG_SCHEMA, "version": 1, "tracks": [
+    (lib / audio.CATALOG_NAME).write_text(json.dumps({"schema": "clipforge.track-catalog", "version": 1, "tracks": [
         {"id": "gen", "file": "gen.wav", "licenseNote": "gen - licença.txt", "origin": "generated", "bpm": 120, "dropAt": 1.0, "outroAt": 1.5}]}),
         encoding="utf-8")
-    monkeypatch.setattr(track_catalog, "DEFAULT_DIR", lib)
+    monkeypatch.setattr(ad_files, "TRACKS", lib)
     ed = _edit(tmp_path, {"file": "gen", "license": "gerada", "dropOn": "R1"})
     tr = ad_sound.music_track(ed, ed.data["music"])
     assert tr["path"] == lib / "gen.wav" and tr["generated"] and (tr["bpm"], tr["dropAt"], tr["outroAt"]) == (120, 1.0, 1.5)
     assert abs(tr["duration"] - 2.0) < 0.01
     # a file path: dropAt/outroAt from the note, bpm only when the edit writes it (historical rule)
     ed = _edit(tmp_path, {"file": str(lib / "gen.wav"), "license": "gerada", "dropOn": "R1"})
-    monkeypatch.setattr(track_catalog, "DEFAULT_DIR", tmp_path / "none")
+    monkeypatch.setattr(ad_files, "TRACKS", tmp_path / "none")
     tr = ad_sound.music_track(ed, ed.data["music"])
     assert tr["generated"] and tr["bpm"] is None and tr["dropAt"] == 1.0 and tr["outroAt"] == 1.5
     with pytest.raises(ValueError, match="catalog id"):
@@ -131,7 +131,7 @@ def test_stage_music_outro_ends_on_the_outro(tmp_path):
     ed = _edit(tmp_path, {"file": "gen.wav", "license": "gerada", "dropAt": 1.0, "dropOn": "R1", "ending": "outro"})
     assert abs(ed.total - 4.0) < 1e-9
     ad_sound.stage_music(ed, ed.data["music"], tmp_path)
-    a, sr = speech.read_wav(tmp_path / "music.wav")
+    a, sr = audio.read_wav(tmp_path / "music.wav")
     assert abs(len(a) / sr - ed.total) < 0.01
 
     def peak_freq(x):

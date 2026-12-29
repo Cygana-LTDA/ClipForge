@@ -42,14 +42,23 @@ def test_the_old_command_gives_what_the_new_one_gives(name, args):
     assert old.stderr.splitlines()[-1:] == new.stderr.splitlines()[-1:]
 
 
+@pytest.mark.parametrize("args, new", [
+    (["--mood", "nao-existe"], ["-m", "audio", "clima"]),
+    (["--mood", "punchy", "--edit", "nao-existe.json", "--work", "nao-existe"], [_movido.GENERATOR_FOR_AN_AD])])
+def test_the_old_music_generator_goes_to_the_sound_module_or_to_the_ad_it_follows(args, new):
+    old, new = run(sys.executable, OLD / "scripts" / "musicgen.py", *args), run(sys.executable, *new, *args)
+    assert old.returncode == new.returncode != 0 and old.stdout == new.stdout
+    assert old.stderr.splitlines()[-1:] == new.stderr.splitlines()[-1:] != []
+
+
 def test_importing_from_the_old_folder_gives_the_real_modules():
-    code = ("import sys; sys.path.insert(0, sys.argv[1]); import build, adlib, render_lock, adpaths; "
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); import build, adlib, render_lock, adpaths, musicgen; "
             "print(build.__file__, adlib.__file__, render_lock.__file__, build.adlib is adlib, "
-            "build.BuildTurns is render_lock.BuildTurns, sep=chr(10))")
+            "build.BuildTurns is render_lock.BuildTurns, musicgen.__name__, sep=chr(10))")
     r = run(sys.executable, "-c", code, OLD / "scripts")
     assert r.returncode == 0, r.stderr
     new = [str(_movido.new_address(n)) for n in ("build", "adlib", "render_lock")]
-    assert r.stdout.splitlines() == [*new, "True", "True"]
+    assert r.stdout.splitlines() == [*new, "True", "True", "audio.compor.climas"]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node")

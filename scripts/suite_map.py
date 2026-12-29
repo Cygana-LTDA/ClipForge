@@ -124,7 +124,7 @@ AD_SUBJECTS: dict[str, list[str] | None] = {
     "comum": None,
     "montagem": None,
     "legenda": ["legenda", "comum", "montagem", "recorte", "revisao"],
-    "trilha": ["trilha", "material", "montagem"],
+    "trilha": ["trilha"],
     "recorte": ["recorte", "legenda", "material", "montagem"],
     "material": ["material", "comum", "legenda", "montagem", "revisao"],
     "revisao": ["revisao", "comum", "legenda", "montagem", "recorte", "trilha"],
@@ -156,7 +156,7 @@ AD_BUILD_FILE = re.compile(rf"verticalad/scripts/montagem/({'|'.join(AD_BUILD_FI
 # {(file, script that imports it): the only functions there that use it}. The tests of the script that name none of them are not
 # called: music.py and review.py do much more than mix, and their other tests (captions, colour, the musics made by code) never
 # reach the sound of the build.
-AD_USED_ONLY_IN = {("ad_sound", "music"): {"cmd_apply", "update_stems"}, ("ad_sound", "review"): {"check_audio_gap", "music_of_delivery"}}
+AD_USED_ONLY_IN = {("ad_sound", "music"): {"cmd_apply", "update_stems"}, ("ad_sound", "review"): {"music_of_delivery"}}
 # Tests of `montagem` that no other file imports: a change in one of them, with the file it tests, runs only itself.
 AD_BUILD_TESTS = ("ad_color", "build_incremental", "build_music_endings", "build_plan", "build_range", "build_turns", "code_in_keys",
                   "overlay_browser", "overlay_color", "overlay_folder", "scene3d_mattes", "scene3d_source", "site_source", "voice_sync")
@@ -169,9 +169,9 @@ AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_
 AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
 # What only build.py uses inside `montagem`. The room reads the plan of the person (layer_plan.py) and not the program that puts the ad
 # together: only the pilot and the colour of the board open it. A new file of `montagem` that is not here runs them all.
-AD_ASSEMBLER = ("ad_delivery", "ad_files", "ad_sound", "ad_timing", "base_stage", "bgvoice", "build", "build_stages", "buildplan",
+AD_ASSEMBLER = ("ad_delivery", "ad_files", "ad_sound", "ad_timing", "base_stage", "build", "build_stages", "buildplan",
                 "cached_blocks", "compose_stage", "final_video", "overlay_folder", "pagetext", "plate_filters", "range_preview",
-                "scene3d_source", "scene_mask", "sfx", "sfxfile", "site_source", "speed_ramp", "take_plates", "take_speech",
+                "scene3d_source", "scene_mask", "sfxfile", "site_source", "speed_ramp", "take_plates", "take_speech",
                 "ui_frames", "words_stage")
 AD_ASSEMBLER_USERS_SCENE3D = ["test_boards.py", "test_fit.py"]
 
@@ -248,10 +248,25 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"audio/(?!.*\.md$)", {"audio": None}),
     # who uses the sound: the voice commands of the studio and the picture kept in step with it; the sounds and the music of the HD; the
     # list of sounds; the ad that makes one by its name. Not their whole suites: they draw, and the sound does not change a picture
-    (r"audio/((__init__|base/.*|analisar/.*|editar/(corte|mistura))\.py)$", {"pixelstudio": SOUND_USERS_STUDIO}),
-    (r"audio/((oficina|base/sinal|compor/.*|editar/pista)\.py|acervo/(__init__|sons/hd|musicas/hd_por_dentro)\.py)$", {"pixelstudio": ["test_hd_por_dentro.py"]}),
-    (r"audio/((__main__|comandos/acervo)\.py|acervo/(?!sons/listas/))", {"library": None}),
+    (r"audio/(__init__|base/(erros|ffmpeg|fita|sinal)|analisar/(fala|volume)|editar/(corte|mistura))\.py$", {"pixelstudio": SOUND_USERS_STUDIO}),
+    (r"audio/((oficina|base/sinal|compor/(?!climas|efeitos_simples).*|editar/pista)\.py|acervo/(__init__|sons/hd|musicas/hd_por_dentro)\.py)$", {"pixelstudio": ["test_hd_por_dentro.py"]}),
+    (r"audio/((__main__|comandos/acervo)\.py|acervo/(?!sons/listas/|catalogo|geradas))", {"library": None}),
     (r"audio/(__main__|comandos/sons)\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
+    # what the ad, the carousel, the composer and the room take from the door. test_suite_map.py reads who uses each name and fails when one is
+    # not called here
+    (r"audio/(__init__|base/gravacao|analisar/(nivel|volume)|tratar/voz|compor/efeitos_simples|editar/mistura_ffmpeg)\.py$",
+     {"vertical-ad": [*AD_BUILD_FILES["ad_sound"], "test_sfx_file.py"]}),
+    (r"audio/(__init__|base/gravacao|analisar/(nivel|fala|voz_de_fundo|altura|corte_na_fala))\.py$",
+     {"vertical-ad": ["material", "test_caption_drop_background.py", "test_capgroups.py", "test_review.py", "test_voice_background.py"]}),
+    (r"audio/(base/processo|analisar/(batida|volume)|acervo/(catalogo|geradas)|compor/climas|comandos/climas|editar/mistura_ffmpeg)\.py$",
+     {"vertical-ad": ["trilha", "test_build_music_endings.py"]}),
+    (r"audio/analisar/sincronia\.py$", {"vertical-ad": ["test_sync.py"]}),
+    (r"audio/editar/mistura_ffmpeg\.py$", {"vertical-ad": ["test_edit_shared_cases.py"]}),
+    (r"audio/comandos/climas\.py$", {"scripts": ["test_script_help.py"]}),
+    (r"audio/analisar/folga\.py$", {"vertical-ad": ["test_edit_defaults.py", "test_qc.py", "test_review.py"]}),
+    (r"audio/(__init__|analisar/(batida|volume)|compor/climas|editar/virada)\.py$", {"motion-composer": None}),
+    (r"audio/(__init__|analisar/janelas)\.py$", {"animation-composer": None}),
+    (r"audio/(__init__|tratar/voz)\.py$", {"scene3d": ["test_pieces.py"]}),
     (r"pixelstudio/(?!historias/|.*\.md$)", {"pixelstudio": None}),
     # the approved stories use the studio and nothing uses them
     (r"pixelstudio/historias/", {"pixelstudio": ["test_historias.py"]}),
@@ -286,7 +301,6 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # who imports the ad from outside
     (rf"verticalad/scripts/(?!montagem/({'|'.join(AD_ASSEMBLER)})\.py$)({'|'.join(AD_SUBJECTS_SCENE3D)})/", {"scene3d": AD_USERS_SCENE3D}),
     (rf"verticalad/scripts/montagem/({'|'.join(AD_ASSEMBLER)})\.py$", {"scene3d": AD_ASSEMBLER_USERS_SCENE3D}),
-    (r"verticalad/scripts/trilha/", {"motion-composer": None}),
     (r"verticalad/scripts/comum/zones\.py$", {"animation": ["tests/captions.test.ts"]}),
     (r"verticalad/renderer/(motion|svg)\.cjs$", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
     (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),
@@ -321,7 +335,6 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts", "tests/lint-pattern.test.ts"]}),
     # who reads or imports a file of another module (scripts/tests/test_map_reads.py finds them)
     (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/vertical-ad/", {"vertical-ad": AD_EXAMPLES}),
-    (r"verticalad/scripts/trilha/musicgen\.py$", {"audio": ["test_sons.py::test_as_pecas_iguais_as_da_trilha_dos_anuncios"]}),
     (r"verticalad/scripts/legenda/capcontrast\.py$", {"core": ["--filter", "FullyQualifiedName~CaptionContrast"]}),
     (r"animation/fixtures/curves/", {"pixelstudio": ["test_movimento.py"]}),
     (r"scripts/tests/ffmpeg-versions\.json$", {"api": ["--filter", "FullyQualifiedName~YtDlpHealth"], "scripts": ["test_ffmpeg_version.py"]}),

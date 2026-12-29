@@ -1,5 +1,5 @@
 """captions.dropBackground (opt-in, 2026-12-10): the words stage leaves background voice out of the
-generated caption, by the review's measure (bgvoice.py: heard words 25 dB or more under the median
+generated caption, by the review's measure (audio/analisar/voz_de_fundo.py: heard words 25 dB or more under the median
 word level of the take, raw audio). Cygana react 07/12: the director's «Localização» went into
 Sabrina's caption. Without the field captions.js and timing.js stay byte-identical; the review
 stops warning «voz de fundo na legenda» for a word the field took out."""
@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 import adlib
-import bgvoice
+import background_words
 import module_home
 import review
 import speech
@@ -53,7 +53,7 @@ def _words_stage(tmp_path, monkeypatch, captions=None):
     tmp_path.mkdir(exist_ok=True)
     ed = _load(tmp_path, captions)
     monkeypatch.setattr(take_speech, "extract_take_wav", lambda k, out, sr, cache: out)
-    monkeypatch.setattr(speech, "read_wav", lambda p: (_audio(), SR))
+    monkeypatch.setattr("audio.base.gravacao.read_wav", lambda p: (_audio(), SR))
     monkeypatch.setattr(take_speech, "cached_transcription", lambda k, a, hot, lang, cache: [
         {"text": " " + w, "start": s, "end": e} for w, s, e, _ in SPOKEN])
     words_stage.stage_words(ed, tmp_path)
@@ -63,13 +63,13 @@ def _words_stage(tmp_path, monkeypatch, captions=None):
 def test_caption_drops_match_text_and_time():
     heard = [{"text": " site", "start": 0.9, "end": 1.3}, {"text": " Localização", "start": 1.5, "end": 2.0}]
     aligned = [{"text": "site", "start": 0.95, "end": 1.3}, {"text": "Localização.", "start": 1.55, "end": 2.0}]
-    assert bgvoice.caption_drops(aligned, heard, [False, True]) == [1]
-    assert bgvoice.caption_drops(aligned, heard, [True, False]) == [0]
+    assert background_words.caption_drops(aligned, heard, [False, True]) == [1]
+    assert background_words.caption_drops(aligned, heard, [True, False]) == [0]
     far = [{"text": "Localização", "start": 3.0, "end": 3.4}]
-    assert bgvoice.caption_drops(far, heard, [False, True]) == []                  # same word, other moment
-    assert bgvoice.caption_drops([{"text": "Lugar", "start": 1.5, "end": 2.0}], heard, [False, True]) == []
+    assert background_words.caption_drops(far, heard, [False, True]) == []                  # same word, other moment
+    assert background_words.caption_drops([{"text": "Lugar", "start": 1.5, "end": 2.0}], heard, [False, True]) == []
     shifted = [{"text": "Localização", "start": 11.5, "end": 12.0}]
-    assert bgvoice.caption_drops(shifted, heard, [False, True], offset=10.0) == [0]
+    assert background_words.caption_drops(shifted, heard, [False, True], offset=10.0) == [0]
 
 
 def test_without_the_field_the_words_stage_files_do_not_change(tmp_path, monkeypatch):

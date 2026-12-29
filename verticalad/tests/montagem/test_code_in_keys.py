@@ -16,13 +16,16 @@ import compose_stage
 import final_video
 import media_tools
 import plate_filters
-import sfx
 import sfxfile
-import speech
 import speed_ramp
 import take_plates
 import take_speech
 import ui_frames
+from audio.analisar import nivel, volume
+from audio.base import gravacao
+from audio.compor import efeitos_simples
+from audio.editar import mistura_ffmpeg
+from audio.tratar import voz
 from build_cache import input_key
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
@@ -42,7 +45,7 @@ def example(name: str, tmp_path: Path, monkeypatch) -> adlib.Edit:
     monkeypatch.setattr(take_plates, "check_v2_sources", lambda ed: {name: {"hdr": False} for name in ed.sources})
     monkeypatch.setattr(media_tools, "is_hdr", lambda path: False)
     monkeypatch.setattr(ad_sound, "music_track", lambda ed, m: TRACK)
-    monkeypatch.setattr(sfx, "expand", lambda ev, at, until: [(at, np.zeros(4))])
+    monkeypatch.setattr(efeitos_simples, "expand", lambda ev, at, until: [(at, np.zeros(4))])
     monkeypatch.setattr(sfxfile, "samples", lambda ed, ev, at, until: np.zeros(4))
     path = tmp_path / "edit.json"
     path.write_text((EXAMPLES / name).read_text(encoding="utf-8"), encoding="utf-8")
@@ -128,7 +131,7 @@ def another(writes, seen=None):
     return other
 
 
-# {what is changed: the function that writes it}
+# {what is changed: the function that writes it}. Two are of the ad; the others are of the sound module, where they are found by their name.
 SOUND = {"the clean-up of the voice": "voice_chain", "the level of a take": "take_voice_gain", "the fades and the joining of the takes": "voice_command",
          "how a level is measured": "loudness_command", "the sound without music": "silence_command", "the file of the music": "music_command",
          "the ducking": "voice_music_filter", "the end of the buses": "bus_filter", "the sum of the three": "mix_filter", "the length": "fixed_length",
@@ -139,20 +142,21 @@ SOUND = {"the clean-up of the voice": "voice_chain", "the level of a take": "tak
 def test_a_filter_of_the_sound_changed_in_the_code_makes_the_sound_again(what, tmp_path, monkeypatch):
     ed = example("edit-v1-irisac.json", tmp_path, monkeypatch)
     before, seen = sound_key(ed, tmp_path), []
+    owner = next(o for o in (ad_sound, voz, volume, mistura_ffmpeg) if hasattr(o, SOUND[what]))
     with monkeypatch.context() as m:
-        m.setattr(ad_sound, SOUND[what], another(getattr(ad_sound, SOUND[what]), seen))
+        m.setattr(owner, SOUND[what], another(getattr(owner, SOUND[what]), seen))
         assert sound_key(ed, tmp_path) != before and seen
     assert sound_key(ed, tmp_path) == before
 
 
 def test_the_effects_the_silence_and_the_cut_of_the_recording_count_too(tmp_path, monkeypatch):
     ed = example("edit-v1-irisac.json", tmp_path, monkeypatch)
-    before, render, wav = sound_key(ed, tmp_path), sfx.render, speech.wav_command
+    before, render, wav = sound_key(ed, tmp_path), efeitos_simples.render, gravacao.wav_command
     pcm = take_speech.take_pcm_paths
     monkeypatch.setattr(take_speech.media_cache, "source_id", lambda path: "0" * 64)
     recordings = pcm(ed.takes[0], 48000, tmp_path)
-    for owner, name, other in ((sfx, "render", lambda evs, *rest: render([(at, x / 2, pan) for at, x, pan in evs], *rest)),
-                               (speech, "SILENT_PEAK_DB", speech.SILENT_PEAK_DB + 1), (speech, "wav_command", lambda *a: [*wav(*a), "-dither"])):
+    for owner, name, other in ((efeitos_simples, "render", lambda evs, *rest: render([(at, x / 2, pan) for at, x, pan in evs], *rest)),
+                               (nivel, "SILENT_PEAK_DB", nivel.SILENT_PEAK_DB + 1), (gravacao, "wav_command", lambda *a: [*wav(*a), "-dither"])):
         with monkeypatch.context() as m:
             m.setattr(owner, name, other)
             assert sound_key(ed, tmp_path) != before, name

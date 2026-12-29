@@ -228,8 +228,6 @@ def forca(x):
     return -.691 + 10 * math.log10((c[k:] - c[:-k]).max() / k + 1e-14)
 
 
-# As duas de baixo são as de verticalad/scripts/trilha/musicgen.py, que não dá para importar daqui sem abrir o
-# agendador e as pastas dos anúncios; um teste confere que o cálculo continua o mesmo.
 def true_peak(x: np.ndarray, factor: int = 4) -> float:
     """Inter-sample peak estimate: FFT upsampling by `factor` (channels in rows)."""
     n = x.shape[1]

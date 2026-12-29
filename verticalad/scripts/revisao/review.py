@@ -58,7 +58,6 @@ import os
 import re
 import subprocess
 import sys
-import wave
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -67,18 +66,18 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
+import audio
 import media_cache
 import media_tools
 import module_home
 import speech
-from bgvoice import (BACKGROUND_DB, BACKGROUND_MIN_WORDS, BACKGROUND_SLACK, BACKGROUND_STEP,  # noqa: F401
-                     background_flags, word_level, word_levels)
+from background_words import BACKGROUND_SLACK
 import qc
 import safearea
 import zones
 from ad_delivery import delivered_path
 from ad_files import take_source
-from ad_sound import bus_filter, mix_settings, wav_samples
+from ad_sound import mix_settings
 from ad_timing import load_timing
 from take_speech import WHISPER_TAG, valid_cached_words
 from build_cache import input_key, tool_stamp
@@ -106,7 +105,7 @@ EDGE_WINDOW = 0.25             # off-camera speech closer than this to a cut bec
 EDGE_STEP = 0.05               # envelope step for the cut-edge check (dictation onsets are ~50 ms)
 # Background voice (Cygana react 07/12): the director's «Localização», at -54 dB, went into
 # Sabrina's line. Heard words this far under the median word level of the take are «fundo». The
-# measure lives in bgvoice.py, shared with the words stage (captions.dropBackground).
+# measure lives in audio/analisar/voz_de_fundo.py, shared with the words stage (captions.dropBackground).
 
 # ---------------------------------------------------------------- caption comparison (pure)
 
@@ -578,7 +577,7 @@ def glitch_frames(timing: dict, fps: int) -> set[int]:
 # ---------------------------------------------------------------- checks
 
 def check_voice(ed, work: Path, rv: Path, problems: list, items: list, report: dict):
-    a, sr = speech.read_wav(work / "voice.wav")
+    a, sr = audio.read_wav(work / "voice.wav")
     hot, lang = ed.data.get("hotwords", ""), ed.data.get("language", "pt")
     takes, all_exp, all_heard = [], [], []
     recognition = {"reused": [], "transcribed": [], "equivalent": []}
@@ -674,20 +673,20 @@ def take_levels(k, ww: list[dict], voice: np.ndarray, sr: int, rv: Path) -> list
     voice.wav gates and compresses, which shrinks the gap to a background voice); voice.wav when
     the raw file cannot be read."""
     try:
-        wav = speech.extract_wav(take_source(k), rv / "background16k.wav", k.start, k.end - k.start)
-        a, asr = speech.read_wav(wav)
+        wav = audio.extract_wav(take_source(k), rv / "background16k.wav", k.start, k.end - k.start)
+        a, asr = audio.read_wav(wav)
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError):
         a, asr = voice[int(round(k.out * sr)):int(round(k.out_end * sr))], sr
-    return word_levels(a, asr, ww, k.out)
+    return audio.word_levels(a, asr, ww, k.out)
 
 
 def background_of_take(k, ww: list[dict], voice: np.ndarray, sr: int, rv: Path) -> dict:
     """{"median": dB | None, "words": [{"i", "text", "start", "end", "db", "below", "inCaption"}]}:
     heard words BACKGROUND_DB or more under the median word level of the take (voz de fundo)."""
-    if len(ww) < BACKGROUND_MIN_WORDS:
+    if len(ww) < audio.BACKGROUND_MIN_WORDS:
         return {"median": None, "words": []}
     levels = take_levels(k, ww, voice, sr, rv)
-    med, flags = background_flags(levels)
+    med, flags = audio.background_flags(levels)
     words = [{"i": i, "text": ww[i]["text"].strip(), "start": round(ww[i]["start"], 2), "end": round(ww[i]["end"], 2),
               "db": round(levels[i], 1), "below": round(med - levels[i], 1), "inCaption": False}
              for i, f in enumerate(flags) if f]
@@ -750,21 +749,12 @@ class TakeClip:
         self._a16 = None
 
     def audio16(self) -> np.ndarray:
-        """The clip at Whisper's rate (speech.SR), resampled by FFmpeg like extract_wav always did."""
+        """The clip at Whisper's rate (audio.SR_FALA), resampled by FFmpeg like extract_wav always did."""
         if self._a16 is None:
-            if self.sr == speech.SR:
+            if self.sr == audio.SR_FALA:
                 self._a16 = self.samples
             else:
-                src = new_temp(Path(self.tmp_dir), ".voice-take.", ".wav")
-                out = src.with_suffix(".16k.wav")
-                try:
-                    with wave.open(str(src), "wb") as w:
-                        w.setnchannels(1); w.setsampwidth(2); w.setframerate(self.sr)
-                        w.writeframes(self.pcm.tobytes())
-                    self._a16 = speech.read_wav(speech.extract_wav(str(src), out))[0]
-                finally:
-                    src.unlink(missing_ok=True)
-                    out.unlink(missing_ok=True)
+                self._a16 = audio.at_speech_rate(self.pcm, self.sr, new_temp(Path(self.tmp_dir), ".voice-take.", ".wav"))
         return self._a16
 
 
@@ -806,7 +796,7 @@ def _recognize(clip: TakeClip, silence: float, hot: str, lang: str) -> list[dict
     clip), from the shared recognition cache when these samples (or an equivalent clip of the same
     take, see NEAR_LSB) were already heard with the same settings. FFmpeg is in the keys because it
     resamples the clip for Whisper."""
-    settings = [WHISPER_TAG, clip.sr, speech.SR, f"{silence:.3f}", tool_stamp("ffmpeg"), hot, lang]
+    settings = [WHISPER_TAG, clip.sr, audio.SR_FALA, f"{silence:.3f}", tool_stamp("ffmpeg"), hot, lang]
     key = input_key("review-voice-v1", clip.digest, *settings)
     rel = Path("review") / key[:2] / f"{key}.json"
     path = media_cache.root() / rel
@@ -830,7 +820,7 @@ def _recognize(clip: TakeClip, silence: float, hot: str, lang: str) -> list[dict
                 media_cache.write_entry_json(path, {"version": 1, "words": words})
                 return words
     a16 = clip.audio16()
-    pad = np.zeros(int(silence * speech.SR), np.float32)
+    pad = np.zeros(int(silence * audio.SR_FALA), np.float32)
     words = speech.transcribe(np.concatenate([pad, a16, pad]), hot, lang)
     clip.transcribed = True
     media_cache.write_entry_json(path, {"version": 1, "words": words})
@@ -930,8 +920,8 @@ def check_cut_edges(ed, rv: Path, items: list, report: dict):
             maps[src] = speakers.find_map(src, [rv.parent, rv.parent.parent, ed.path.parent])
         smap = maps[src]
         s0 = max(0.0, k.start - 3.0)
-        a, sr = speech.read_wav(speech.extract_wav(str(src), rv / "edge16k.wav", s0, (k.end + 3.0) - s0))
-        env = speech.envelope(a, sr, EDGE_STEP)
+        a, sr = audio.read_wav(audio.extract_wav(str(src), rv / "edge16k.wav", s0, (k.end + 3.0) - s0))
+        env = audio.envelope(a, sr, EDGE_STEP)
         i0, i1 = int(round((k.start - s0) / EDGE_STEP)), int(round((k.end - s0) / EDGE_STEP))
         inside = env[i0:i1]
         if not len(inside):
@@ -1209,9 +1199,9 @@ def check_audio_gap(ed, work: Path, rv: Path, report: dict):
     if not (voice.exists() and music.exists()):
         a["voiceMusic"] = {"music": None, "reason": f"voice.wav/{music.name} ausentes"}
         return
-    vb, mb = qc.render_buses(voice, music, bus_filter(mix, wav_samples(voice)), rv / "buses")
-    target = float((ed.data.get("review") or {}).get("musicUnderVoiceDb", qc.GAP_MIN))
-    gap = qc.voice_music_gap(qc.momentary(vb), qc.momentary(mb), target)
+    vb, mb = audio.render_buses(voice, music, audio.bus_filter(mix, audio.wav_samples(voice)), rv / "buses")
+    target = float((ed.data.get("review") or {}).get("musicUnderVoiceDb", audio.GAP_MIN))
+    gap = audio.voice_music_gap(audio.momentary(vb), audio.momentary(mb), target)
     gap["musicDb"] = mix["musicDb"]
     if music_from != "music.wav":
         gap["musicFile"] = str(music)         # additive: only when stems.json names the remix's track
@@ -1316,9 +1306,9 @@ def run_review(ed, work: Path, rv: Path, args) -> dict:
         problems.append("frame count differs from edit.json")
     if v.get("color_primaries") != "bt709":
         problems.append("missing BT.709 tag")
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(video), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
-    lufs = float(re.findall(r"I:\s+(-?\d+(?:\.\d+)?) LUFS", r.stderr)[-1]); peak = float(re.findall(r"Peak:\s+(-?\d+(?:\.\d+)?) dBFS", r.stderr)[-1])
+    _, lufs, peak = audio.ebur128(video)
+    if lufs is None or peak is None or not np.isfinite(peak):
+        raise RuntimeError(f"{video}: sem som que se possa medir")
     media_tools.log(f"loudness {lufs} LUFS, true peak {peak} dBFS (target {ed.data.get('mix', {}).get('lufs', -14)} / <= -1)")
     if abs(lufs - ed.data.get("mix", {}).get("lufs", -14)) > 1.0 or peak > -0.8:
         problems.append("loudness/peak outside target")

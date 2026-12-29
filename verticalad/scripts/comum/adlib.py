@@ -269,7 +269,7 @@ def validate_optional_fields(d: dict) -> None:
         # opt-in (2026-12-07): the overlay stage splits caption groups that enter a covered zone
         raise ValueError(f"edit.json captions.fitSafe must be true or false, got {cap['fitSafe']!r}")
     if isinstance(cap, dict) and "dropBackground" in cap and not isinstance(cap["dropBackground"], bool):
-        # opt-in (2026-12-10): the words stage leaves background voice out of the caption (bgvoice.py)
+        # opt-in (2026-12-10): the words stage leaves background voice out of the caption (legenda/background_words.py)
         raise ValueError(f"edit.json captions.dropBackground must be true or false, got {cap['dropBackground']!r}")
     if isinstance(cap, dict) and "joinShort" in cap and not isinstance(cap["joinShort"], bool):
         # opt-in (2026-12-21): short connectives never close a group nor stay alone (capgroups.py)

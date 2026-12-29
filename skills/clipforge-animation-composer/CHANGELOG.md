@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A pausa real se mede em `audio/` (2026-12-28).** A conta saiu de `word_timing.py`, sem mudar resultado nem comando.
+
 - **O roteiro com personagens diz o que o motor tem (2026-12-28).** `references/character-script.md` dizia que não há personagem no catálogo; `character.client` existe. O texto diz o que ele cobre e o que continua sem personagem.
 
 - **A legenda se corrige e um trecho se refaz sozinho (2026-12-28).** Tudo opcional.

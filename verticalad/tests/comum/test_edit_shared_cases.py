@@ -161,7 +161,9 @@ def strangers(reads) -> list[str]:
 
 def test_what_the_program_reads_is_in_the_file():
     """A group that takes free names refuses none, so asking adlib about a new field says nothing: the source that reads it does."""
-    reads = edit_reads.fields_read(module_home.MODULE_DIR / "scripts")
+    # `mix` goes to the sound module as it is, and the numbers are read there
+    mixes = module_home.MODULE_DIR.parent / "audio" / "editar" / "mistura_ffmpeg.py"
+    reads = edit_reads.fields_read(module_home.MODULE_DIR / "scripts", {"mistura_ffmpeg": mixes.read_text(encoding="utf-8")})
     assert strangers(reads) == [], "o programa lê campo que os exemplos não têm: ponha em `later` de cases-edit.json e no VerticalAdEditContract.cs"
     read, later = {name for _, name, _ in reads}, {name for place in SHARED["objects"] for name in place.get("later", [])}
     # `license` of the music is a rule of the application, and whoever delivers the ad reads it in the catalogue

@@ -6,7 +6,7 @@ and may override `frame` per take. Take times are always seconds of the take's o
 Stages (default: all, in order):
   words    transcribe each take without VAD, align it to the verified take text, correct the first
            and last word with the audio energy, write words.json, timing.js, captions.js and captions.json
-           (captions.dropBackground: background voice, bgvoice.py, stays out of captions.js only)
+           (captions.dropBackground: background voice (audio/analisar/voz_de_fundo.py) stays out of captions.js only)
   overlay  assemble the UI layer folder: the whole template/ folder + brand kit (brand.css, with the
            optional per-video `colors` overrides) + the video's timeline.js and optional scene.html /
            scene.css (`overlay.html` / `overlay.css` in edit.json)

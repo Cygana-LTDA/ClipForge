@@ -47,7 +47,7 @@ def test_the_sheets_of_the_preview_and_of_the_review_shade_the_same_zones(tmp_pa
     monkeypatch.setattr(review.media_tools, "run", run)
     monkeypatch.setattr(review.media_tools, "ffprobe_json", lambda path: {"streams": [{"codec_type": "video", "width": 1080, "height": 1920}]})
     monkeypatch.setattr(review, "load_timing", lambda ed, work: {})
-    monkeypatch.setattr(review.subprocess, "run", lambda *a, **k: SimpleNamespace(stderr="I: -14.0 LUFS Peak: -1.0 dBFS"))
+    monkeypatch.setattr(review.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stderr="I: -14.0 LUFS Peak: -1.0 dBFS"))
     edit = SimpleNamespace(total_frames=60, total=2.0, fps=30, takes=[], data={})
     with pytest.raises(SheetMade) as made:
         review.run_review(edit, tmp_path, tmp_path, SimpleNamespace(destinations=",".join(dests), video="entrega.mp4"))

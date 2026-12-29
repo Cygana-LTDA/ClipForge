@@ -1,7 +1,7 @@
-"""musicgen.py: procedural background music (numpy only).
+"""python -m audio clima: procedural background music (numpy only).
 
-Short renders (8-12 s) keep the suite quick; the properties checked are the ones build.py and
-music.py rely on: exact duration, drop on the requested second with a clear energy lift, end on
+Short renders (8-12 s) keep the suite quick; the properties checked are the ones the vertical ad
+(build.py, music.py) relies on: exact duration, drop on the requested second with a clear energy lift, end on
 a bar line with a decayed final hit (no fade), no clipping, room for speech in 1-4 kHz, a licence
 note that music.py scan reads, and determinism with --seed."""
 import hashlib
@@ -9,14 +9,17 @@ import json
 import shutil
 import subprocess
 import sys
+import wave
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-import musicgen as mg
+import audio.compor.climas as mg
+from audio.acervo import geradas
+from audio.comandos import climas as comando
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "trilha" / "musicgen.py"
+ROOT = Path(__file__).resolve().parents[2]
 SR = mg.SR
 
 
@@ -32,8 +35,23 @@ def renders():
 
 
 def run(*args):
-    return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
+    return subprocess.run([sys.executable, "-m", "audio", "clima", *map(str, args)], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", cwd=ROOT)
+
+
+def read_wav(path: Path) -> tuple[np.ndarray, int]:
+    """(n, ch) float in [-1, 1] for 16/24-bit PCM WAV."""
+    with wave.open(str(path)) as w:
+        sw, ch, sr, raw = w.getsampwidth(), w.getnchannels(), w.getframerate(), w.readframes(w.getnframes())
+    if sw == 2:
+        a = np.frombuffer(raw, "<i2").astype(np.float64) / 32768
+    elif sw == 3:
+        b = np.frombuffer(raw, np.uint8).reshape(-1, 3)
+        v = (b[:, 0].astype(np.int32) | (b[:, 1].astype(np.int32) << 8) | (b[:, 2].astype(np.int32) << 16))
+        a = np.where(v >= 2 ** 23, v - 2 ** 24, v).astype(np.float64) / 2 ** 23
+    else:
+        raise ValueError(f"{path}: unsupported sample width {sw}")
+    return a.reshape(-1, ch), sr
 
 
 def md5(p: Path) -> str:
@@ -133,7 +151,7 @@ def test_cli_writes_wav_and_licence_note_and_never_overwrites(tmp_path):
     r = run("--mood", "calm-tech", "--duration", 8, "--drop-at", 3, "--seed", 4, "--out", out, "--json")
     assert r.returncode == 0, r.stderr
     info = json.loads(r.stdout.strip().splitlines()[-1])
-    a, sr = mg.read_wav(out)
+    a, sr = read_wav(out)
     assert sr == 48000 and a.shape == (8 * 48000, 2)
     x, ref = mg.render("calm-tech", duration=8, drop_at=3, seed=4)
     assert np.abs(a - x).max() < 3 / 2 ** 23                        # 24-bit + dither
@@ -175,26 +193,6 @@ def test_register_adds_catalog_entry_without_touching_others(tmp_path):
     assert other.read_bytes() == b"not audio, must stay untouched"
     r = run("--mood", "tech-pulse", "--duration", 11, "--drop-at", 3, "--seed", 2, "--register", "--dir", tmp_path)
     assert r.returncode == 2
-
-
-def test_edit_mode_fits_video_and_anchor(tmp_path):
-    """--edit/--work: duration = edit total, drop on the anchor word (timing.js of the build)."""
-    timing = {"fps": 30, "frames": 240, "total": 8.0,
-              "words": {"T1": [["ola", 1.2, 1.5], ["mundo", 1.6, 2.0]], "T2": [["compre", 4.2, 4.6], ["agora", 4.7, 5.0]]}}
-    work = tmp_path / "work"; work.mkdir()
-    (work / "timing.js").write_text(f"window.TIMING = {json.dumps(timing)};\n", encoding="utf-8")
-    edit = {"schema": "clipforge.vertical-ad-edit", "version": 1, "title": "teste", "brand": "atomx",
-            "source": "nao-usado.mov", "fps": 30, "frame": {}, "intro": {"seconds": 1.0},
-            "takes": [{"id": "T1", "start": 0, "end": 3, "text": "ola mundo"},
-                      {"id": "T2", "start": 3, "end": 6, "text": "compre agora"}],
-            "endCard": {"seconds": 1.0}, "overlay": {"timeline": "timeline.js"}, "output": "x.mp4"}
-    (tmp_path / "edit.json").write_text(json.dumps(edit), encoding="utf-8")
-    out = tmp_path / "fit.wav"
-    r = run("--mood", "punchy", "--edit", tmp_path / "edit.json", "--work", work, "--drop-on", "T2:compre", "--out", out, "--json")
-    assert r.returncode == 0, r.stderr
-    info = json.loads(r.stdout.strip().splitlines()[-1])
-    assert info["duration"] == pytest.approx(8.0, abs=1 / SR)
-    assert info["dropAt"] == pytest.approx(4.2, abs=1e-6)
 
 
 # ---------------------------------------------------------------- climas próprios (--mood-file)
@@ -262,15 +260,14 @@ def test_the_chosen_chords_play_and_come_back_from_the_note(tmp_path, monkeypatc
         renders.append((mood, {k: kw[k] for k in ("bpm", "key", "scale", "chords", "seed", "duration", "drop_at")}))
         made.append(made[0] if made else render(mood, **kw))
         return made[0][0], dict(made[0][1])
-    monkeypatch.setattr(mg, "render", once)
+    monkeypatch.setattr(comando, "render", once)
 
     def main(*args):                        # in this process: starting two would cost more than the track
-        monkeypatch.setattr(sys, "argv", ["musicgen.py", *map(str, args)])
-        assert not mg.main()
+        assert not comando.main([*map(str, args)])
     main("--mood", "punchy", "--scale", "0,2,3,7,8", "--chords", "0,3,0+5+8,1", "--bpm", 240, "--key", "E",
          "--duration", 4, "--drop-at", 0, "--out", tmp_path / "a.wav")
     assert "fica fora de 50 a 200" in capsys.readouterr().err and asked[:2] == [0, 3]
-    kept = mg.note_params((tmp_path / "a - licença.txt").read_text(encoding="utf-8"))
+    kept = geradas.note_params((tmp_path / "a - licença.txt").read_text(encoding="utf-8"))
     assert (kept["key"], kept["scale"], kept["chords"]) == ("E", "0,2,3,7,8", "0,3,0+5+8,1")
     main("--from-track", tmp_path / "a.wav", "--duration", 4, "--out", tmp_path / "b.wav")
     assert renders[0] == renders[1]

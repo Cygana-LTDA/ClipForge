@@ -127,7 +127,7 @@ def test_what_is_left_out_of_the_sound_never_looks_at_it():
 def test_a_change_in_the_sound_leaves_the_picture_alone_and_two_files_call_everything():
     ask = lambda *names: suite_map.plan_changed([f"verticalad/{name}.py" for name in names])[0]["vertical-ad"]
     sound = ask("scripts/montagem/ad_sound")
-    assert "test_voice_sync.py" in sound and not {"test_layers.py", "test_ad_color.py", "test_caption_style.py", "test_musicgen.py"} & set(sound)
+    assert "test_voice_sync.py" in sound and not {"test_layers.py", "test_ad_color.py", "test_caption_style.py", "test_generate_track.py"} & set(sound)
     assert ask("scripts/montagem/ad_sound", "tests/montagem/test_voice_sync") == sound
     assert ask("scripts/montagem/ad_sound", "scripts/montagem/ui_frames") == ask("scripts/montagem/take_plates") == ask("scripts/montagem/novo") == []
     alone, texts = [f"test_{name}" for name in suite_map.AD_BUILD_TESTS], sources().values()
