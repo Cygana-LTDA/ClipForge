@@ -185,6 +185,12 @@
       "others": {}
     },
     {
+      "what": "abrir a porta do anúncio no Cenário 3D",
+      "mark": "\\b(?:import|from)\\s[^\\n]*\\bfor_scene3d\\b|import_module\\([^)\\n]*for_scene3d",
+      "home": ["scene3d/person/adlink.py"],
+      "others": {}
+    },
+    {
       "what": "o carimbo e a identidade de um arquivo, para uma chave de cache",
       "mark": "\\.st_ino\\b",
       "home": ["media/keys.py", "media/media_cache.py"],
