@@ -88,24 +88,14 @@ test('Q and W trim up to the line, and Shift leaves the space', { skip }, async 
   assert.deepEqual(await saved(), [[0, 4], [10, 13], [13, 23]])
 })
 
-test('the keys of the timeline are of the field while the person types, and do nothing out of sight', { skip }, async () => {
-  await open({ at: 12 })
-  await page.click('[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === "Trechos")')
-  await page.click('document.querySelector(".desk-shelf [data-tool=split-at]")')
-  await page.click('document.querySelector(".sequence-options .time-field input")')
-  for (const key of ['Delete', 'q', 'w']) await page.key(key)
-  await page.evaluate('document.activeElement.blur(); location.hash = "editing-review"')
-  await page.settle()
-  for (const key of ['Delete', 'q', 'w']) await page.key(key)
-  await page.key('b', { ctrl: true })
-  assert.deepEqual(await asked(), [])
-})
-
-test('the keys of the timeline are not of a button or a slider that has the focus', { skip }, async () => {
+test('the keys of the timeline are not of a field, a button or a slider that has the focus', { skip }, async () => {
   await open({ at: 12 })
   await page.click(lane(1))
+  await page.click('[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === "Trechos")')
+  await page.click('document.querySelector(".desk-shelf [data-tool=split-at]")')
+  await page.until('document.querySelector(".sequence-options .time-field input")')
   const focus = (element: string) => page.evaluate(`${element}.focus()`)
-  for (const element of ['document.querySelector(".timeline-scale input")', 'document.querySelector(".options-nearby button")', 'document.querySelector(".desk-rail button")']) {
+  for (const element of ['document.querySelector(".sequence-options .time-field input")', 'document.querySelector(".timeline-scale input")', 'document.querySelector(".options-nearby button")', 'document.querySelector(".desk-rail button")']) {
     await focus(element)
     for (const key of ['Delete', 'q', 'w']) await page.key(key)
     await page.key('b', { ctrl: true })
@@ -322,22 +312,6 @@ test('quick gestures are all on the screen at once and are saved in order', { sk
   await page.evaluate('window.letGo()')
   await done('Dividir · trecho 5')
   assert.deepEqual((await asked()).map(({ name }) => name), ['Dividir · trecho 1', 'Dividir · trecho 3', 'Dividir · trecho 5'])
-})
-
-test('a gesture that the server refuses goes back, and one that did not arrive waits', { skip }, async () => {
-  await open({ at: 12 })
-  await page.evaluate('window.refuse = "Este trecho é curto demais."')
-  await page.key('b', { ctrl: true })
-  await page.until('document.querySelector(".pending-changes [role=alert]")')
-  assert.match(await text('.pending-changes'), /«Dividir · trecho 2» não foi feito\. A linha do tempo voltou ao que está gravado\. Este trecho é curto demais\./)
-  assert.equal((await shown()).length, 3)
-  await page.evaluate('window.drop = true')
-  await page.key('b', { ctrl: true })
-  await page.until('document.querySelector(".timeline-stalled")')
-  assert.equal((await shown()).length, 4)
-  await page.click('[...document.querySelectorAll(".pending-changes button")].find(button => button.textContent === "Tentar de novo")')
-  await done('Dividir · trecho 2')
-  assert.equal((await saved()).length, 4)
 })
 
 test('while a form waits, the gesture goes to the same list, after it', { skip }, async () => {

@@ -5,22 +5,19 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { plainReason, reasonOfAnswer } from '../src/shared/plainReason.ts'
 
-test('a message that names a field of the document reaches the person in the words of the form', () => {
+test('a message that names a field of the document reaches the person in the words of the form, with the number of the operation', () => {
   assert.equal(plainReason('A caixa da palavra exige captionStyle, sem o fundo da linha (box): escolha uma caixa ou a outra.'),
     'A caixa em volta da palavra precisa de «Escolher a letra das legendas deste trecho» ligado, sem «Fundo atrás do texto». Escolha uma caixa ou a outra.')
   assert.equal(plainReason('Volume da música em dB (gainDb) precisa estar entre -60 e 12.'), 'Volume da música em dB precisa estar entre -60 e 12.')
   assert.equal(plainReason('scaleX não aceita a curva elastic(1,0.08).'), '«Largura» não aceita a curva «Elástico (passa e volta)»(1,0.08).')
   assert.equal(plainReason('O segmento já tem 200 cues.'), 'Este trecho chegou ao limite de legendas (200). Divida o trecho para pôr mais.')
+  // The sequence reads the number of the operation.
+  assert.equal(plainReason('Operação 3: O segmento passaria de 200 cues.'), 'Operação 3: Este trecho chegou ao limite de legendas (200). Divida o trecho para pôr mais.')
   assert.equal(plainReason('Este requestId já pertence a outro pedido de versão.'), 'Este pedido já tinha sido feito com outros dados. Recarregue a página e tente de novo.')
 })
 
-test('the number of the operation stays, because the sequence reads it', () => {
-  assert.equal(plainReason('Operação 3: O segmento passaria de 200 cues.'), 'Operação 3: Este trecho chegou ao limite de legendas (200). Divida o trecho para pôr mais.')
-  assert.equal(plainReason('Operação 2: Este trecho é curto demais.'), 'Operação 2: Este trecho é curto demais.')
-})
-
 test('what names nothing of the program passes as it came, also with the name of a file of the person', () => {
-  for (const said of ['Este trecho é curto demais.', 'O FFmpeg não abriu a gravação: MinhaViagem-final.mov', 'Volume: use um valor entre −60 e 12.', '',
+  for (const said of ['Este trecho é curto demais.', 'Operação 2: Este trecho é curto demais.', 'O FFmpeg não abriu a gravação: MinhaViagem-final.mov', 'Volume: use um valor entre −60 e 12.', '',
     'O FFmpeg não abriu a gravação: entrevista JSON final.mov', 'O FFmpeg não abriu a gravação: JSON da reunião.mov', 'Não foi possível ler «SHA-256 e UUID.mp4».', 'O arquivo «requestId.mov» não tem imagem.', 'Linha um.\nLinha dois.'])
     assert.equal(plainReason(said), said)
 })

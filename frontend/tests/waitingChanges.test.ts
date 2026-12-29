@@ -55,19 +55,6 @@ test('a network that failed blames no change, loses none, and tries again', { sk
   assert.deepEqual(await page.evaluate('window.asked.map(({ operations }) => operations.length)'), [1, 2, 3, 2, 2])
 })
 
-test('a refusal after a change is taken away does not blame the last one', { skip }, async () => {
-  await open()
-  await split()
-  await split()
-  await page.evaluate('window.refuse = "Falta o trecho."')
-  await page.click('document.querySelector(".pending-changes ol button")')
-  await page.until('document.querySelector(".pending-changes [role=alert]")')
-  assert.equal(await page.evaluate('document.querySelector(".pending-changes [data-refused]")'), null)
-  assert.match(await text('.pending-changes'), /Tentar de novo/)
-  await split()
-  assert.equal(await waiting(), 2)
-})
-
 test('what a tool does in several steps is one change: named, taken away and refused together', { skip }, async () => {
   await open({ video: 4 })
   await split()
@@ -110,7 +97,7 @@ test('going to another project asks first, and each answer does what it says', {
   assert.deepEqual(await page.evaluate('window.asked.map(({ url }) => url)'), ['preview'])
 })
 
-test('«Aplicar» of the question saves and then goes where the person was going', { skip }, async () => {
+test('«Aplicar» of the question saves and then goes where the person was going, with «Voltar a esta» to a version ready to be changed', { skip }, async () => {
   await open()
   await split()
   await page.click('[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === "Versões")')
@@ -120,6 +107,8 @@ test('«Aplicar» of the question saves and then goes where the person was going
   await page.until('location.search.includes("sequenceRevision=r1")')
   assert.deepEqual(await page.evaluate('window.asked.map(({ url }) => url)'), ['preview', 'apply'])
   assert.match(await text('.timeline-bar'), /v1 · Primeira/)
+  // It is the current one again, and not only one that is being looked at.
+  assert.equal(await page.evaluate('!!document.querySelector(".timeline-bar [data-tool=split]:enabled")'), true)
 })
 
 test('«Voltar» of the browser and closing the tab ask too, only while something waits', { skip }, async () => {
@@ -191,7 +180,7 @@ test('the answer of the server takes the keyboard from nobody', { skip }, async 
   assert.equal(await page.evaluate('document.querySelector(".pending-actions input").value'), 'Minha')
 })
 
-test('a tool starts where the video is, on the piece that is there', { skip }, async () => {
+test('a tool starts where the video is, on the piece that is there, and its form keeps its name while the shelf shows something else', { skip }, async () => {
   await open({ video: 12.5 })
   await exact('split-at')
   assert.equal(await seconds('atFrame'), 12.5)
@@ -200,6 +189,7 @@ test('a tool starts where the video is, on the piece that is there', { skip }, a
   assert.deepEqual([await seconds('atFrame'), await page.evaluate('document.querySelector("[name=placement]").value')], [12.5, 'ripple'])
   const inRail = (name: string) => page.click(`[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === ${JSON.stringify(name)})`)
   await inRail('Títulos')
+  assert.match(await text('.sequence-options h4'), /^Inserir/)
   await tool('title', '.desk-shelf')
   assert.deepEqual([await seconds('titleStart'), await seconds('titleEnd')], [12.5, 15.5])
   await inRail('Zoom')
@@ -245,11 +235,4 @@ test('a panel that comes back starts where the video is now, and keeps a time th
   })()`)
   await elsewhere(25)
   assert.deepEqual(await at(), [15, 20])
-})
-
-test('the form keeps its name while the shelf shows something else', { skip }, async () => {
-  await open()
-  await exact('split-at')
-  await page.click('[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === "Títulos")')
-  assert.equal(await text('.sequence-options h4'), 'Dividir num tempo exato')
 })

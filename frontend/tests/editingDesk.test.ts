@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { browser, openPage } from './support/browserPage.ts'
+import { recordingAt } from './support/recording.ts'
 
 /** The editing screen with a version open: one screen, an item that opens its options, and changes that wait until they are saved. */
 let page: Awaited<ReturnType<typeof openPage>>
@@ -127,13 +128,17 @@ test('the keys of «Desfazer» and «Refazer» are of the field while the person
   assert.equal(await page.evaluate('window.asked.length'), 1)
 })
 
-test('where the timeline is out of sight, the keys of «Desfazer» and «Refazer» do not change the version', { skip }, async () => {
+test('where the timeline is out of sight, neither its keys nor the ones of «Desfazer» and «Refazer» change the version', { skip }, async () => {
   await open()
+  // Inside a piece, where each key of the timeline would do something.
+  await page.evaluate(recordingAt(12))
   for (const area of ['editing-review', 'editing-renders']) {
     await page.evaluate(`location.hash = "${area}"`)
     await page.settle()
     await page.key('z', { ctrl: true })
     await page.key('y', { ctrl: true })
+    for (const key of ['Delete', 'q', 'w']) await page.key(key)
+    await page.key('b', { ctrl: true })
     await page.settle()
     assert.deepEqual(await page.evaluate('window.asked'), [], area)
   }
@@ -143,26 +148,17 @@ test('where the timeline is out of sight, the keys of «Desfazer» and «Refazer
   await page.until('window.asked.length === 1')
 })
 
-test('a change that the server refuses says why, cannot be applied and gives its place to the next', { skip }, async () => {
-  await open()
-  await page.evaluate('window.refuse = "Este trecho é curto demais."')
-  await exact('split-at')
-  await page.click('document.querySelector(".sequence-options button[type=submit]")')
-  await page.until('document.querySelector(".pending-changes [role=alert]")')
-  assert.equal(await text('.pending-changes [role=alert]'), 'Este trecho é curto demais.')
-  assert.equal(await page.evaluate('document.querySelector(".pending-changes .primary").disabled'), true)
-  await page.click('document.querySelector(".sequence-options button[type=submit]")')
-  await page.until('document.querySelector(".pending-changes .primary:enabled")')
-  assert.equal(await page.evaluate('document.querySelectorAll(".pending-changes ol > li").length'), 1)
-})
-
-test('a refusal that names a field of the document is read in the words of the form', { skip }, async () => {
+test('a change that the server refuses says why in the words of the form, cannot be applied and gives its place to the next', { skip }, async () => {
   await open()
   await page.evaluate('window.refuse = "Operação 1: A caixa da palavra exige captionStyle, sem o fundo da linha (box): escolha uma caixa ou a outra."')
   await exact('split-at')
   await page.click('document.querySelector(".sequence-options button[type=submit]")')
   await page.until('document.querySelector(".pending-changes [role=alert]")')
   assert.match(await text('.pending-changes [role=alert]'), /A caixa em volta da palavra precisa de «Escolher a letra das legendas deste trecho» ligado, sem «Fundo atrás do texto»/)
+  assert.equal(await page.evaluate('document.querySelector(".pending-changes .primary").disabled'), true)
+  await page.click('document.querySelector(".sequence-options button[type=submit]")')
+  await page.until('document.querySelector(".pending-changes .primary:enabled")')
+  assert.equal(await page.evaluate('document.querySelectorAll(".pending-changes ol > li").length'), 1)
 })
 
 test('Ctrl K finds a tool by any word and opens its form with the keyboard in it, and one Esc closes it, also with something written', { skip }, async () => {
@@ -198,15 +194,6 @@ test('without a version, what needs one says so, and the way to start is there',
   assert.match(await text('.desk-shelf [data-tool=split]'), /Comece uma montagem primeiro/)
   await page.click('document.querySelector(".desk-timeline .sequence-start button")')
   await page.until('document.querySelector(".desk-shelf [name=versionName]")')
-})
-
-test('«Voltar a esta» makes that version the current one and shows it, ready to be changed', { skip }, async () => {
-  await open()
-  await page.click('[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === "Versões")')
-  await page.click('document.querySelector("[aria-label=\'Voltar à versão 1\']")')
-  await page.until('document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length === 1')
-  assert.match(await text('.timeline-bar'), /v1 · Primeira/)
-  assert.equal(await page.evaluate('!!document.querySelector(".timeline-bar [data-tool=split]:enabled")'), true)
 })
 
 test('the answer to a form comes into sight, even in a column that scrolls', { skip }, async () => {

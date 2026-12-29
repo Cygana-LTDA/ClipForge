@@ -39,7 +39,13 @@ test('the listening by the keyboard: the stretch plays to its end, a decision go
   await open()
   assert.equal(await text('.ad-count'), '3')
   await page.until('Math.abs(document.querySelector("video").currentTime - .7) < .01')
+  // It goes to its end and not before. The video stands still, and the test takes it there.
+  await page.evaluate('window.speed = 0')
   await page.key(' ')
+  await page.evaluate('document.querySelector("video").currentTime = 1.99')
+  await page.settle()
+  assert.equal(await page.evaluate('document.querySelector("video").paused'), false, 'o trecho parou antes do fim')
+  await page.evaluate('document.querySelector("video").currentTime = 2.01')
   await page.until('document.querySelector("video").paused && document.querySelector("video").currentTime === 2')
   await page.key('c')
   await page.until('document.activeElement.dataset.listenItem === "R2:cut-edge:1"')
@@ -262,18 +268,6 @@ test('whoever plays sees the video, also when the sheet was in its place', { ski
   await button('Quadros', '.stage-views')
   await button('Ouvir esta versão')
   assert.equal(await seen(), 'Vídeo')
-})
-
-test('a stretch stops where it ends', { skip }, async () => {
-  await open()
-  await page.evaluate('window.speed = 0')
-  await page.key(' ')
-  await page.evaluate('document.querySelector("video").currentTime = 1.99')
-  await page.settle()
-  assert.equal(await playing(), true)
-  await page.evaluate('document.querySelector("video").currentTime = 2.01')
-  await page.until('document.querySelector("video").paused')
-  assert.equal(await at(), 2)
 })
 
 test('the video has its volume and the whole screen, and a song that cannot be used says which note it lacks', { skip }, async () => {
