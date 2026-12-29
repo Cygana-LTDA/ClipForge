@@ -161,6 +161,8 @@ def test_in_the_core_a_type_of_the_api_is_only_a_word():
     ("video/a.py", 'c = cv2.CascadeClassifier(path)'), ("video/a.py", 'x = net.run(None, dict(downsample_ratio=r))'), ("video/a.py", 'def free_box(box): pass'),
     ("video/a.py", "import verticalad.scripts.montagem.for_scene3d as porta"), ("video/a.py", 'porta = import_module("for_scene3d")'),
     ("video/a.py", "from verticalad.scripts.montagem import (\n    for_scene3d)"), ("video/a.py", 'porta = import_module(\n    "for_scene3d")'),
+    ("video/a.cjs", "const c = ['C:/Program Files/Google/Chrome/Application/chrome.exe'];"), ("video/a.py", r'c = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"'),
+    ("video/a.py", 'c = shutil.which("msedge")'), ("video/a.js", "const c = ['/usr/bin/chromium'];"), ("video/a.py", 'c = base / "chrome.exe"'),
     ("video/a.mjs", "export async function paintFrame(canvas, composition) {}"), ("video/a.ts", "const paintSceneFrame = () => 1")])
 def test_a_new_copy_of_what_has_a_home_is_reported(path, text):
     """With the marks of the real list: what they stop finding, nobody sees."""
@@ -175,4 +177,5 @@ def test_a_new_copy_of_what_has_a_home_is_reported(path, text):
 def test_a_comment_or_the_image_of_the_same_family_is_not_a_copy():
     real = json.loads(boundaries.LIST.read_text(encoding="utf-8"))["resources"]
     listed = {**LISTED, "resources": [{**rule, "others": {}} for rule in real]}
-    assert check({"video/a.py": "# loudnorm= is of the sound", "backend/src/ClipForge.Core/A.cs": '// alimiter=\nh.SequenceEqual("RIFF"u8) && h.SequenceEqual("WEBP"u8)'}, listed) == []
+    assert check({"video/a.py": "# loudnorm= is of the sound", "backend/src/ClipForge.Core/A.cs": '// alimiter=\nh.SequenceEqual("RIFF"u8) && h.SequenceEqual("WEBP"u8)',
+                  "video/b.mjs": "const own = join(cache, 'chrome-headless-shell.exe');  // Chromium"}, listed) == []      # the animation has a browser of its own

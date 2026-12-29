@@ -173,6 +173,13 @@
       "others": {}
     },
     {
+      "what": "procurar o Chrome ou o Edge da máquina",
+      "words": ["chrome.exe", "msedge", "/Application", "\\Application", "google-chrome", "chromium"],
+      "mark": "(?<![\\w-])chrome\\.exe|\\bmsedge\\b|\\b(?:Chrome|Edge)[\\\\/]+Application\\b|/usr/bin/(?:google-chrome|chromium)|[\"']google-chrome[\"']",
+      "home": ["media/browsers.json"],
+      "others": {"scripts/testrunner/kept_results.py": "o corredor de testes não escolhe nenhum: anota a versão de cada um, para não reaproveitar um resultado depois de uma atualização"}
+    },
+    {
       "what": "desenhar um quadro do carrossel",
       "words": ["paintFrame", "paintSceneFrame", "pillBox"],
       "mark": "\\b(?:function|const|let|def) (?:paintFrame|paintSceneFrame|pillBox)\\b",
