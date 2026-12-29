@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
+import Problem from '../base/Problem'
 import { request } from '../../shared/projectMedia'
 import { brollTrackId, trackName } from '../base/sequenceAssembly'
 import type { RevisionInfo, SequenceRevision } from '../base/sequenceAssembly'
@@ -271,7 +272,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
     </section></Docked>
 
     <Docked to="review"><section className="sequence-review" aria-label="Resultado" hidden={own}>
-      {failure && <div className="sequence-feedback"><p role="alert">{failure}</p>
+      {failure && <div className="sequence-feedback"><Problem>{failure}</Problem>
         <button type="button" className="secondary" onClick={() => void refresh()}>Tentar de novo</button></div>}
       {jobs === null && !failure && <p role="status">Carregando o que já foi gerado…</p>}
       {jobs !== null && linkedJob && !job && <p role="alert">O resultado do link não é desta versão.</p>}

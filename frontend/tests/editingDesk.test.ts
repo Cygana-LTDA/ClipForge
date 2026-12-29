@@ -102,3 +102,26 @@ test('without a version, what needs one says so, and the way to start is there',
   await page.click('document.querySelector(".desk-timeline .sequence-start button")')
   await page.until('document.querySelector(".desk-shelf [name=versionName]")')
 })
+
+test('«Voltar a esta» makes that version the current one and shows it, ready to be changed', { skip }, async () => {
+  await open()
+  await page.click('[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === "Versões")')
+  await page.click('document.querySelector("[aria-label=\'Voltar à versão 1\']")')
+  await page.until('document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length === 1')
+  assert.match(await text('.timeline-bar'), /v1 · Primeira/)
+  assert.equal(await page.evaluate('!!document.querySelector(".timeline-bar [data-tool=split]:enabled")'), true)
+})
+
+test('the answer to a form comes into sight, even in a column that scrolls', { skip }, async () => {
+  await page.resize({ width: 1280, height: 720 })
+  await open('&empty', '.sequence-start')
+  await page.click('document.querySelector(".desk-timeline .sequence-start button")')
+  await page.until('document.querySelector(".desk-shelf [name=versionName]")')
+  await page.click('document.querySelector(".desk-shelf [name=versionName]")')
+  await page.write('Montagem')
+  await page.evaluate('document.querySelector(".desk-shelf .sequence-form").requestSubmit()')
+  await page.until('document.querySelector(".desk-shelf .sequence-form > [role=alert]")')
+  assert.equal(await page.evaluate(`(() => { const line = document.querySelector(".desk-shelf .sequence-form > [role=alert]").getBoundingClientRect(), shelf = document.querySelector(".desk-shelf").getBoundingClientRect()
+    return line.top >= shelf.top && line.bottom <= shelf.bottom + 1 })()`), true)
+  await page.resize()
+})

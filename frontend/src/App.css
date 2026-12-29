@@ -227,10 +227,10 @@ input[type="range"] { min-height: 1.375rem; padding: 0; accent-color: var(--work
 .candidate-limits summary { cursor: pointer; }
 .candidate-limits label { display: inline-grid; margin: .5rem .75rem 0 0; }
 .import-diagnostics { margin-bottom: .75rem; padding: .75rem .875rem; border-radius: .5rem; background: var(--workspace-warning-soft); color: var(--warning); }
-.import-diagnostics summary { display: flex; align-items: baseline; gap: .5625rem; cursor: pointer; }
-.import-diagnostics summary span { font-size: .8125rem; }
+.import-diagnostics > summary { display: flex; align-items: baseline; gap: .5625rem; cursor: pointer; }
+.import-diagnostics > summary span { font-size: .8125rem; }
 .import-diagnostics ul { display: grid; gap: .375rem; margin: .625rem 0 0; padding: 0; list-style: none; }
-.import-diagnostics li { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.5fr) auto; gap: .625rem; padding: .5rem .625rem; border-radius: .375rem; background: #0004; overflow-wrap: anywhere; }
+.import-diagnostics li { display: grid; grid-auto-flow: column; justify-content: space-between; gap: .625rem; padding: .5rem .625rem; border-radius: .375rem; background: #0004; overflow-wrap: anywhere; }
 .import-diagnostics :is(code, small) { font-size: .75rem; }
 .analysis-history { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .875rem; margin-bottom: .75rem; padding: .75rem .875rem; border-radius: .5rem; background: var(--panel); }
 .analysis-history label { min-width: min(26.875rem, 50%); }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import Problem from '../base/Problem'
 import { API, request, requestResponse } from '../../shared/projectMedia'
 import { boardWidth, pictureKey } from '../base/sequenceFormat'
 import { useSequenceScreen } from '../base/useSequenceScreen'
@@ -133,7 +134,7 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
     <SequenceAssetImport<BrollAsset> catalog={catalog} fileLabel="Imagem ou vídeo" titleLabel="Nome do arquivo" accept=".jpg,.jpeg,.png,.webp,.mp4"
       onImported={result => { setAssets(previous => [...(previous ?? []).filter(item => item.id !== result.id), result]); choose(result.id) }} />
     {notice && <p role="status">{notice}</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && <Problem>{error}</Problem>}
   </div>
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
+import Problem from '../../sequence/base/Problem'
 import { API, request } from '../../shared/projectMedia'
 import type { Operation, SequenceDocument } from '../../sequence/base/sequenceAssembly'
 import SequenceAssetImport, { AssetCredits } from '../../sequence/base/SequenceAssetImport'
@@ -45,7 +46,7 @@ export default function SequenceMusicEditor({ path, document, capabilities, batc
     <SequenceAssetImport<MusicAsset> catalog={catalog} fileLabel="Arquivo de música" titleLabel="Nome da música"
       accept={(capabilities?.formats ?? ['wav', 'flac', 'mp3', 'm4a']).map(format => `.${format}`).join()}
       onImported={result => { setAssets(previous => [...(previous ?? []).filter(item => item.id !== result.id), result]); setPicked(result.id) }} />
-    {error && <p role="alert">{error}</p>}
+    {error && <Problem>{error}</Problem>}
   </div>
 }
 

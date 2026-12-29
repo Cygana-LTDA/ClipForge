@@ -27,7 +27,7 @@ export default function ProjectCuts({ project, segments, job: renderJob, busy, o
             <span className={'status ' + clip.status}>{clipStatuses[clip.status] ?? clip.status}</span>
             <h3>#{String(clip.sequenceNumber).padStart(2, '0')} · {clip.title}</h3>
             <p>{clip.description}</p>
-            <p>{formatTime(clip.startSeconds)} — {formatTime(clip.endSeconds)} · {clip.subtitlesEnabled ? 'legendas ' + (captionStyles[clip.captionStyle] || clip.captionStyle) : 'com animação'}</p>
+            <p>{formatTime(clip.startSeconds)} — {formatTime(clip.endSeconds)} · {clip.subtitlesEnabled ? 'legendas ' + (captionStyles[clip.captionStyle] || clip.captionStyle) : 'sem legenda'}</p>
             {clip.errorMessage && <p className="clip-error">{clip.errorMessage}</p>}
             <div className="clip-actions">
               <button type="button" className="mini-button" aria-expanded={editingClipId === clip.id} onClick={() => setEditingClipId(editingClipId === clip.id ? '' : clip.id)}>

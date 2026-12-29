@@ -11,8 +11,8 @@ import type { Changes } from './useChanges'
 export default function ChangesPreview({ path, changes: { preview, operations, hintedFrames } }: { path: string; changes: Changes }) {
   const { showChanges } = useDesk()
   const any = Boolean(preview && hasPictures(preview.result, operations))
-  // The stage goes back to the original when the last change with pictures leaves.
-  useEffect(() => any ? () => showChanges(false) : undefined, [any, showChanges])
+  // The stage goes back to the original when there is no change with pictures any more.
+  useEffect(() => { if (!any) showChanges(false) }, [any, showChanges])
   if (!preview || !any) return null
   const { result, body } = preview
   const { broll, graphics } = placedBy(result, operations)

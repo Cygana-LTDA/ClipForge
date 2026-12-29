@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import Problem from '../base/Problem'
 import type { Clip } from '../../shared/projectMedia'
 import { trackName } from '../base/sequenceAssembly'
 import type { AvKind, FinishCapabilities, Operation, Segment, SequenceDocument, ZoomCapabilities, ZoomPreset } from '../base/sequenceAssembly'
@@ -135,7 +136,7 @@ export default function OperationForm({ opening, focus, document, segment: selec
         <button type="submit" className="primary">{op.startsWith('delete') ? 'Tirar' : 'Usar'}</button>
       </>}
     </fieldset>
-    {error && <p role="alert">{error}</p>}
+    {error && <Problem>{error}</Problem>}
   </form>
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import Problem from '../base/Problem'
 import JobWaitReason from '../../shared/JobWaitReason'
 import { requestResponse } from '../../shared/projectMedia'
 import { boardWidth } from '../base/sequenceFormat'
@@ -236,7 +237,7 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
       </fieldset>
     </form>
     {notice && <p role="status">{notice}</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && <Problem>{error}</Problem>}
   </div>
 }
 

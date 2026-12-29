@@ -326,7 +326,7 @@ test('a proposal that was not accepted, or a face being followed, is not left be
   await page.click(button('Corrigir (Auto Color)'))
   await page.click(button('Medir e propor'))
   await answered()
-  for (const [index, words] of ['Gravar nova versão', 'Adicionar ao lote', 'Fechar'].entries()) {
+  for (const [index, words] of ['Gravar nova versão', 'Juntar às mudanças', 'Fechar'].entries()) {
     await page.click(`document.querySelector('.color-actions').children[${2 - index}]`)
     assert.deepEqual(await page.evaluate(`[window.questions, window.saved.length, ${panel}?.open]`), [index + 1, 0, true], words)
   }
@@ -622,7 +622,7 @@ test('in motion the panel says what it leaves out, and a dropper waits for the s
   await openPanel({ ...adjust, halation: { enabled: true } }, '&video')
   await page.until('document.querySelector(".color-missing")')
   await page.click(button('Ver em movimento'))
-  await page.until(`${button('Pausar')} && document.querySelector('.color-time output').textContent.startsWith('30 ')`)
+  await page.until(`${button('Pausar')} && document.querySelector('.color-time output').textContent.startsWith('1,00 ')`)
   assert.match(await page.evaluate<string>('document.querySelector(".color-missing")?.textContent ?? ""'), /Em movimento, .* não mostra o halo/)
   await page.click(button('Conta-gotas do branco'))
   await page.until('window.endPicture && document.querySelector(".color-picture[data-dropping] .drag-handle")')

@@ -1,12 +1,15 @@
 /* What the sequence fills in the regions of the desk (src/editing/desk/desk.css lays them out). */
 .sequence-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1.125rem; margin-bottom: .75rem; }
 .sequence-history ol { display: grid; gap: 1px; margin: .5rem 0 0; padding: 0; list-style: none; }
-.sequence-history li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8.4375rem) auto; align-items: center; gap: .25rem 1rem; min-height: 2.375rem; padding: .25rem .375rem .25rem .625rem; border-radius: .4375rem; }
+.sequence-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 .5rem; min-height: 2.375rem; padding: .25rem .375rem .25rem .625rem; border-radius: .4375rem; }
 .sequence-history li:has(a[aria-current="true"]) { background: var(--panel-raised); }
 .sequence-history li a { color: var(--text); text-decoration: none; }
 .sequence-history li a:hover { text-decoration: underline; }
 .sequence-history a[aria-current="true"] { font-weight: 600; }
 .sequence-current { justify-self: end; padding-right: .375rem; color: var(--accent); font-size: .8125rem; }
+/* The column is narrow: where the version came from goes below its name. */
+.sequence-history small { grid-column: 1; grid-row: 2; }
+.sequence-current, .sequence-history button { grid-column: 2; grid-row: 1 / span 2; }
 .sequence-history small { color: var(--muted); font-size: .8125rem; }
 .sequence-form { margin-top: .75rem; }
 .sequence-form fieldset { display: grid; gap: .625rem; max-width: 34.375rem; border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -39,14 +42,15 @@
 .assembly-fields > div:empty { display: none; }
 .assembly-fields > button { justify-self: start; }
 .assembly-fields:empty { display: none; }
-.assembly-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.assembly-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
 .assembly-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .assembly-check { display: flex; align-items: center; gap: .5rem; }
 .assembly-check input { width: auto; }
-.assembly-words { padding-inline-start: 2rem; }
+.assembly-words { display: flex; flex-wrap: wrap; gap: .1875rem; }
+.assembly-words button { min-height: 1.75rem; padding: .125rem .4375rem; font-weight: 400; }
+.assembly-words button[aria-pressed="true"] { background: var(--workspace-accent-soft); color: var(--workspace-accent-text); }
 .finish-details { display: grid; min-width: 0; padding-block: .375rem; }
 .finish-details summary { cursor: pointer; margin-block-end: .5rem; }
-.finish-details > .assembly-pair { align-items: end; }
 .voice-listen { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; }
 .voice-listen input { flex: 1 1 12.5rem; min-width: 0; padding: 0; }
 .voice-listen output { font-variant-numeric: tabular-nums; }
@@ -102,9 +106,6 @@
 .sequence-zoom-preview label { max-width: 32ch; }
 
 @media (max-width: 520px) {
-  .sequence-history li { grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; }
-  .sequence-history small { grid-column: 1; grid-row: 2; }
-  .sequence-current, .sequence-history button { grid-column: 2; grid-row: 1 / span 2; }
   .assembly-pair { grid-template-columns: minmax(0, 1fr); }
   .finish-key, .finish-key.framing-point { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .framing-stage { grid-template-columns: minmax(0, 1fr); justify-items: center; }
@@ -398,4 +399,4 @@
   .sequence-reframe-frames figure[data-side="source"] img { max-height: 8.25rem; }
   .sequence-reframe-frames figure:not([data-side="source"]) figcaption { min-height: 2.6em; }
 }
-.sequence-zoom-preview figcaption.assembly-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sequence-zoom-preview figcaption.assembly-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }

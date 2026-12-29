@@ -459,8 +459,8 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
     <div className="color-time">
       {!plain && <button type="button" className="secondary" disabled={!item || lost || Boolean(job)} onClick={play}>{playing ? 'Pausar' : timeline ? 'Ver este trecho em movimento' : 'Ver em movimento'}</button>}
       {job && <button type="button" className="mini-button" onClick={() => { polling.current?.abort(GAVE_UP); polling.current = null; setJob('') }}>Cancelar o preparo</button>}
-      <label>{timeline ? 'Quadro da sequência' : 'Quadro do trecho'}<input type="range" min={0} max={slider.length - 1} step={1} value={slider.at} onChange={event => { setPlaying(false); slider.onGo(event.target.valueAsNumber) }} /></label>
-      <output>{slider.at} de {slider.length - 1} · {(slider.at / 30).toFixed(2).replace('.', ',')} s</output>
+      <label>{timeline ? 'Momento do vídeo' : 'Momento do trecho'}<input type="range" min={0} max={slider.length - 1} step={1} value={slider.at} onChange={event => { setPlaying(false); slider.onGo(event.target.valueAsNumber) }} /></label>
+      <output>{(slider.at / 30).toFixed(2).replace('.', ',')} de {((slider.length - 1) / 30).toFixed(2).replace('.', ',')} s</output>
     </div>
     {jobFailure && <p role="alert" className="color-note">{jobFailure}</p>}
     {fromServer ? <p className="color-note">A forma de onda e o vetorscópio precisam da prévia ao vivo.</p> : <ColorScopes picture={scopes} before={proposing ? 'como está' : editing === 'sequence' ? 'antes dela' : 'na gravação'} />}

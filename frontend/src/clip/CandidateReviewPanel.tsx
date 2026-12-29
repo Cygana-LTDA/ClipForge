@@ -147,6 +147,12 @@ function CandidateCard({ candidate, busy, onPreview, onReview, onPromote, onEval
   </article>
 }
 
+/** The file counts from zero; the person counts from one. */
+function suggestionOf(path: string) {
+  const index = path.match(/candidates\[(\d+)\]/)?.[1]
+  return index === undefined ? '' : `Sugestão ${Number(index) + 1}: `
+}
+
 export default function CandidateReviewPanel({ projectId, onPreview, onPromoted }: {
   projectId: string
   onPreview: (start: number, end: number) => void
@@ -237,7 +243,8 @@ export default function CandidateReviewPanel({ projectId, onPreview, onPromoted 
           onChange={event => { const value = event.target.value; setLimits(current => ({ ...current, [field.name]: value })) }}/></label>)}
     </details>
     {importNotice && <div className="notice" role="status">{importNotice}<button aria-label="Fechar o aviso" onClick={() => setImportNotice('')}>×</button></div>}
-    {!!displayedImportErrors.length && <details className="import-diagnostics" open={importErrors.length > 0}><summary><strong>O que ficou de fora</strong><span>{displayedImportErrors.length === 1 ? '1 erro' : `${displayedImportErrors.length} erros`} no arquivo. Nada foi corrigido sozinho.</span></summary><ul>{displayedImportErrors.map((item, index) => <li key={`${item.path}-${item.code}-${index}`}><code>{item.path}</code><span>{item.message}</span><small>{item.code}</small></li>)}</ul></details>}
+    {!!displayedImportErrors.length && <details className="import-diagnostics" open={importErrors.length > 0}><summary><strong>O que ficou de fora</strong><span>{displayedImportErrors.length === 1 ? '1 erro' : `${displayedImportErrors.length} erros`} no arquivo. Nada foi corrigido sozinho.</span></summary><ul>{displayedImportErrors.map((item, index) => <li key={`${item.path}-${item.code}-${index}`}><span>{suggestionOf(item.path)}{item.message}</span></li>)}</ul>
+      <details className="technical"><summary>Detalhes técnicos</summary><ul>{displayedImportErrors.map((item, index) => <li key={`${item.path}-${item.code}-${index}`}><code>{item.path}</code><small>{item.code}</small></li>)}</ul></details></details>}
     <>
       {!!runs.length && <div className="analysis-history"><label>Sugestões de<select value={activeRunId} onChange={async event => { setActiveRunId(event.target.value); try { await loadCandidates(event.target.value) } catch (reason) { setError((reason as Error).message) } }}>{runs.map(run => <option value={run.id} key={run.id}>{new Date(run.createdAt).toLocaleString('pt-BR')} · {runStates[run.status] ?? run.status}</option>)}</select></label>{activeRun && <div><span className={`status ${activeRun.status}`}>{runStates[activeRun.status] ?? activeRun.status}</span><span>{activeRun.provider === 'gpt-file-import' ? 'vieram de um arquivo' : <>tipo: <b>{kinds[activeRun.effectiveContentType] ?? activeRun.effectiveContentType}</b></>}</span><span>{activeRun.candidateCount === 1 ? '1 sugestão' : `${activeRun.candidateCount} sugestões`}</span>{activeRun.failedChunks > 0 && <span>{activeRun.failedChunks} partes com erro</span>}</div>}</div>}
       <div className="candidate-grid">{candidates.map(candidate => <CandidateCard key={`${candidate.id}-${candidate.reviewState}-${candidate.startSeconds}-${candidate.promotedClipId || ''}`} candidate={candidate} busy={working} onPreview={onPreview} onReview={review} onPromote={promote} onEvaluate={evaluate}/>)}{!runs.length && <div className="empty-clips">Nenhuma sugestão ainda. Baixe a fala e peça as sugestões ao Claude ou ao ChatGPT.</div>}{!!runs.length && !candidates.length && <div className="empty-clips">Nenhuma sugestão deste arquivo pôde ser usada.</div>}</div>

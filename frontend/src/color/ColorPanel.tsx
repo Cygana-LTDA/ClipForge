@@ -299,7 +299,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
         }
         for (const id of receivers) operations.push(colorOperation(sequence, id, batch, gradeToSave(received[id]), await framingOf(sequence, id, batch, format)))
       }
-      if (operations.length > most) throw new Error(`O lote ainda aceita ${most} ${most === 1 ? 'operação' : 'operações'}, e aqui são ${operations.length}. Aplique o que já está nele, ou mude menos trechos de uma vez.`)
+      if (operations.length > most) throw new Error(`Ainda ${most === 1 ? 'cabe 1 mudança' : `cabem ${most} mudanças`}, e aqui são ${operations.length}. Aplique as que esperam, ou mude menos trechos de uma vez.`)
       if (action === 'stage') { onStage(operations); return }
       const reason = await onSave(operations)
       setError(reason ? reasonOf(reason, grade) : '')
@@ -371,7 +371,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
       <div className="color-row color-actions">
         <button type="button" className="secondary" disabled={busy} onClick={close}>Fechar</button>
         <button type="button" className={batch.length ? 'primary' : 'secondary'} disabled={!dirty || blocked || hasOld} onClick={() => void finish('stage')}
-          title="Junta com as outras operações da montagem, para gravar tudo de uma vez">Adicionar ao lote</button>
+          title="Junta com as outras mudanças que esperam, para gravar tudo de uma vez">Juntar às mudanças</button>
         {!batch.length && <button type="button" className="primary" disabled={!dirty || blocked || hasOld} onClick={() => void finish('save')}>Gravar nova versão</button>}
       </div>
     </header>

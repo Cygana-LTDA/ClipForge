@@ -28,7 +28,7 @@ export function ReviewArtifact({ path, job, history }: { path: string; job: Revi
     {job.spec.mode === 'segment' && <video aria-label="O pedaço, já editado" src={url} controls preload="metadata" playsInline />}
     {job.spec.mode === 'audio' && <audio aria-label="O som, já misturado" src={url} controls preload="metadata" />}
     {job.spec.mode === 'qc' && <QualityDetails path={path} />}
-    <a href={url + '?download=true'} download={artifact.name}>{job.spec.mode === 'export' ? 'Baixar o vídeo'
+    <a href={url + '?download=true'} download={artifact.name} className={job.spec.mode === 'export' ? 'primary button-link' : undefined}>{job.spec.mode === 'export' ? 'Baixar o vídeo'
       : job.spec.mode === 'audio-recovery' || job.spec.mode === 'voice-comparison' ? 'Baixar os dados desta comparação'
         : ['audio-level', 'pause-cut'].includes(job.spec.mode) ? 'Baixar os dados deste resultado' : 'Baixar'}</a>
     <details className="technical">

@@ -44,6 +44,8 @@ window.fetch = async (url, init) => {
   if (path === '/projects/p/jobs/active') return Response.json({ job: null })
   if (path === '/projects/p/transcript') return Response.json({ language: 'pt', segments: [{ start: 2, end: 4, text: 'Primeira frase.' }, { start: 12, end: 15, text: 'Segunda frase.' }] })
   if (path === '/projects/p/sequence') return Response.json({ id: current ? 's' : null, currentRevisionId: current ? `r${current}` : null, history: versions.slice(0, current).map((_, index) => versionOf(index + 1)).reverse() })
+  if (path === '/projects/p/sequence/current') { current = Number((JSON.parse(init!.body as string) as { revisionId: string }).revisionId.slice(1)); return Response.json({}) }
+  if (path === '/projects/p/sequence/revisions') return Response.json({ error: 'Dê outro nome.' }, { status: 400 })
   const revision = /^\/projects\/p\/sequence\/revisions\/r(\d+)$/.exec(path)
   if (revision) return Response.json({ revision: versionOf(Number(revision[1])), document: documentOf(versions[Number(revision[1]) - 1]) })
   if (/\/reviews$/.test(path)) return Response.json([])

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { readLocation, subscribeLocation } from '../shared/navigation'
+import { navigate, readLocation, subscribeLocation } from '../shared/navigation'
 import { isRefusal, request } from '../shared/projectMedia'
 import type { Clip } from '../shared/projectMedia'
 import type { RevisionInfo, SequenceRevision } from './base/sequenceAssembly'
@@ -12,7 +12,7 @@ import SequenceHistory from './SequenceHistory'
 import SequenceRevisionView from './SequenceRevisionView'
 import SequenceVersionForm from './SequenceVersionForm'
 import SourcePiecesPanel from './SourcePiecesPanel'
-import { editSelection, revisionLink } from './sequenceVersions'
+import { anchorOf, editSelection, revisionLink } from './sequenceVersions'
 import { useSequenceCapabilities } from './base/useSequenceScreen'
 import './EditingSequence.css'
 
@@ -49,6 +49,13 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
     return () => controller.abort()
   }, [load])
 
+  // What was done is said for a while and gives its line back to the screen. What went wrong stays.
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(''), 8000)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
   async function save() {
     await load()
     setNotice('Versão gravada.')
@@ -58,12 +65,15 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
     if (!state?.currentRevisionId) return
     setPending(true)
     setNotice('')
+    const from = readLocation()
     try {
       await request<SequenceRevision>(path + '/current', editSelection('PUT', {
         revisionId: id, expectedCurrentRevisionId: state.currentRevisionId,
       }))
       record('command', 'select-version', state.currentRevisionId)
       await load()
+      // The screen goes to the version that was asked for. Staying would leave it on one that can no longer be changed.
+      navigate(revisionLink(projectId, id, anchorOf(from)), from)
       setNotice('Esta é a versão atual agora.')
     } catch (reason) {
       if (isRefusal(reason)) record('refusal', 'select-version', state.currentRevisionId)
@@ -97,6 +107,7 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
         capabilities={capabilities} canUndo={Boolean(effective?.parentRevisionId)} busy={pending} onReload={load} onSaved={save} onActivity={record} onRestore={() => void select(viewed)} />}
       {empty && <>
         {(['timeline', 'color', 'review'] as const).map(dock => <Docked key={dock} to={dock}>{start}</Docked>)}
+        <Docked to="options"><p>As opções do que você escolher na linha do tempo aparecem aqui.</p></Docked>
         <ShelfPanel tool="new-version">
           <SequenceVersionForm path={path} projectId={projectId} current={state.currentRevisionId} clips={clips} capabilities={capabilities} onActivity={record} onSaved={save} />
         </ShelfPanel>

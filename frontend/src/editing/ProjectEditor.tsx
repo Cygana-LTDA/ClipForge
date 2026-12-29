@@ -78,6 +78,13 @@ export default function ProjectEditor({ projectId, picker, onChanged }: {
     return () => { controller.abort(); window.clearTimeout(timer) }
   }, [job, load, onChanged])
 
+  // The news of a finished work gives its line back to the screen. An error stays until it is dealt with.
+  useEffect(() => {
+    if (!message) return
+    const timer = window.setTimeout(() => setMessage(''), 8000)
+    return () => window.clearTimeout(timer)
+  }, [message])
+
   async function run(action: () => Promise<void>) {
     setBusy(true)
     setError('')

@@ -43,6 +43,8 @@ export default function SequenceOptions({ document, chosen, music, editor, notic
   const added = document.assembly?.music
   const credit = item?.id === musicTrackId ? music?.credit : item?.assetId ? document.broll?.items.find(entry => entry.id === item.segmentId)?.asset.credit : undefined
   const tool = toolOf(desk.tool)
+  // These have their fields on the shelf, where their files are: a form about a stretch would not be about them.
+  const panel: ToolId | undefined = !item ? undefined : track.id === brollTrackId ? 'broll' : item.id === musicTrackId ? 'music' : track.kind === 'graphics' ? 'graphics' : undefined
   const formTool = tool && 'form' in tool.opens && tool.opens.form.op === desk.form.op ? tool : undefined
 
   function chooseSegment(id: string) {
@@ -65,12 +67,13 @@ export default function SequenceOptions({ document, chosen, music, editor, notic
       {nearby[track.kind] && track.id !== brollTrackId && <div className="options-nearby" role="group" aria-label="Mais usados com este item">
         {nearby[track.kind].map(id => <ToolButton key={id} id={id} pressed={desk.tool === id} onClick={() => desk.openTool(id)} />)}
       </div>}
-      <section aria-label={formTool?.name ?? 'Opções'}>
+      {panel && !formTool ? <section aria-label="Opções"><p>Os ajustes ficam no painel à esquerda.</p>
+        <ToolButton id={panel} pressed={desk.tool === panel} onClick={() => desk.openTool(panel)} /></section> : <section aria-label={formTool?.name ?? 'Opções'}>
         {formTool && <><h4>{formTool.name}</h4><p>{formTool.phrase}.</p></>}
         <OperationForm key={`${desk.form.turn} ${editor.version} ${item?.id ?? ''}`} opening={desk.form} focus={desk.form.takesFocus} document={document} segment={target}
           item={track.kind === 'titles' ? item?.segmentId : item?.id} clips={editor.clips} path={editor.path} disabled={editor.disabled}
           finishing={editor.finishing} zoom={editor.zoom} batch={editor.batch} onSegment={chooseSegment} onAdd={editor.onAdd} />
-      </section>
+      </section>}
     </>}
     <SequenceDetails document={document} chosen={chosen} />
   </div>

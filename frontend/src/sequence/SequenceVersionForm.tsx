@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import Problem from './base/Problem'
 import { navigate, readLocation } from '../shared/navigation'
 import { isRefusal, request } from '../shared/projectMedia'
 import type { Clip } from '../shared/projectMedia'
@@ -93,7 +94,7 @@ export default function SequenceVersionForm({ path, projectId, current, clips, c
       <button type="submit" className="primary" disabled={mode === 'clips' && !draft.length}>Gravar esta versão</button>
     </fieldset>
     {busy && <p role="status">Conferindo a gravação e gravando a versão…</p>}
-    {failure && <p role="alert">{failure}</p>}
+    {failure && <Problem>{failure}</Problem>}
   </form>
 }
 

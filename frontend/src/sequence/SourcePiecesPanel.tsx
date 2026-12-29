@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import Problem from './base/Problem'
 import { formatTime, request } from '../shared/projectMedia'
 import JobWaitReason from '../shared/JobWaitReason'
 import { formatBytes, intervalProblem, readClock } from '../shared/sourceTime'
@@ -102,7 +103,7 @@ export default function SourcePiecesPanel({ projectId, codec }: { projectId: str
         <JobWaitReason jobId={kept.jobId} status={kept.jobStatus} />
         <button type="button" className="danger-button" disabled={busy} onClick={() => void cancel(kept.jobId)}>Cancelar</button>
       </div>}
-      {kept?.error && <p role="alert">{kept.error}</p>}
+      {kept?.error && <Problem>{kept.error}</Problem>}
       {kept && offer && <div className="source-release">
         <p>Trechos guardados: {kept.ranges?.map(span).join('; ')} · {formatBytes(kept.bytes ?? 0)}</p>
         {offer.notReadyBecause ? <p role="status">{offer.notReadyBecause}</p> : <>
@@ -121,6 +122,6 @@ export default function SourcePiecesPanel({ projectId, codec }: { projectId: str
     </>}
     <details className="technical"><summary>Detalhes técnicos</summary><p>Formato do vídeo: {codec}</p></details>
     {notice && <p role="status">{notice}</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && <Problem>{error}</Problem>}
   </div>
 }

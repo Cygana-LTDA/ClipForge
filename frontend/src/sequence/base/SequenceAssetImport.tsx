@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import Problem from './Problem'
 import { request } from '../../shared/projectMedia'
 
 /** Credit of an authorized file, the same for an image, a video and a music. */
@@ -98,6 +99,6 @@ export default function SequenceAssetImport<T extends { credit: AssetCredit }>({
     </details>
     {uploading && <p role="status">Copiando e conferindo o arquivo…</p>}
     {notice && <p role="status">{notice}</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && <Problem>{error}</Problem>}
   </>
 }

@@ -71,7 +71,9 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
   // Loading the persisted edit document is the external synchronization for this effect.
   // oxlint-disable-next-line react/set-state-in-effect
   useEffect(() => { void load().catch(reason => setError((reason as Error).message)) }, [load])
-  useEffect(() => { studioRef.current?.scrollIntoView({ block: 'nearest' }) }, [])
+  // Before the document arrives the editor has no height, and the column has nowhere to scroll to.
+  const opened = document !== null
+  useEffect(() => { if (opened) studioRef.current?.scrollIntoView({ block: 'start' }) }, [opened])
   const blurred = document !== null && (document.appearance ?? classicAppearance).background === 'blur'
   useEffect(() => {
     const video = videoRef.current, canvas = backdropRef.current
