@@ -11,7 +11,7 @@ PREPARE = "entradas/tudo"
 @dataclass(frozen=True)
 class Task:
     run: Callable
-    seconds: int            # how long it took and its peak of memory, measured on the desktop: only for the order and for the queue
+    seconds: int            # how long it took and the peak of the memory that only it uses, measured on the desktop: for the order and for the queue
     mib: int
 
     @property

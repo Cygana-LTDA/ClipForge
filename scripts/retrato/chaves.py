@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .caderno import written
 from .tarefas import task
 
 LONG = "longo.mp4"                  # as long as the last take of the shared examples
@@ -41,13 +42,15 @@ def files(folder: Path) -> list[str]:
 
 # ------------------------------------------------------------------ the pieces
 
-@task("chaves/pecas", seconds=1, mib=50)
+@task("chaves/pecas", seconds=1, mib=20)
 def pieces(book) -> None:
     """as peças que fazem chave, carimbo e lugar no cache, uma a uma"""
     input_key, file_stamp, tool_stamp, content_hash = book("keys", "input_key", "file_stamp", "tool_stamp", "content_hash")
     raw, work = book.inputs / "brutos", book.folder_of("pecas")
     (work / "vazio.txt").touch()
     (work / "linhas.txt").write_bytes(b"um\r\ndois\n")
+    # A path that is not in its shortest form: the stamp says the real one, or the same file would have two keys.
+    book.key("uma chave por um caminho torto", input_key("prova", file_stamp(work / ".." / "pecas" / "linhas.txt")))
     book.text("input_key", {name: input_key(*values) for name, values in {
         "nada": (), "um texto": ("a",), "acento": ("ação — «ok»",), "ordem das chaves": ({"b": 1, "a": [1.0, 2, True, None]},), "número quebrado": (0.1 + 0.2, 1e-7, 1e21),
         "vários": ("matte-v2", "sha256:x", "1.0000", 30, False, ["cuts", []])}.items()})
@@ -58,7 +61,7 @@ def pieces(book) -> None:
     book.text("content_hash", {p.name: content_hash(p) for p in (raw / "voz.wav", work / "vazio.txt", work / "linhas.txt")})
 
 
-@task("chaves/lugares", seconds=1, mib=50)
+@task("chaves/lugares", seconds=1, mib=20)
 def places(book) -> None:
     """o nome e o lugar de cada entrada do cache, e as pastas antigas"""
     cache = book("media_cache")
@@ -78,11 +81,13 @@ def places(book) -> None:
     # Without either, the entries are in the user's folder. Only the address is asked, and the machine's old folders stay out of the answer.
     with environment(CLIPFORGE_VA_CACHE_DIR=None):
         book.text("na pasta de sempre", {"raiz": cache.root(), "entrada": cache.root() / "words" / cid.split(":")[1][:16] / "chave.json"})
+        # Of the old folders, only the one of the code under proof: the main checkout is another in each machine (tests of the ad ask for it).
+        book.text("pasta antiga desta cópia", cache.legacy_checkouts()[0])
     cache.set_root(folder)
     entry = cache.entry("words", cid, "chave", ".json")
     cache.write_entry_json(entry, {"version": 1, "source": cid, "start": "1.0000", "duration": "2.0000", "words": [{"text": "olá", "start": 0, "end": 1, "p": 0.5}]})
     cache.write_entry_json(entry, {"quem": "chega depois não troca"})
-    book.text("quem chega depois", entry.read_text(encoding="utf-8"))
+    book.text("quem chega depois", written(entry))
     cache.replace_entry_json(cache.entry("words", cid, "outra", ".json"), {"version": 1, "words": []})
     old = book.folder_of("antiga") / "plate-x.mp4"
     old.write_bytes(b"placa")
@@ -96,7 +101,7 @@ def places(book) -> None:
     book.text("palavras lidas/arquivo quebrado", refused(cache.read_words_entry, entry))
 
 
-@task("chaves/reaproveitamento", seconds=1, mib=50)
+@task("chaves/reaproveitamento", seconds=1, mib=20)
 def reuse(book) -> None:
     """por que uma fala foi transcrita de novo, e o relatório de reaproveitamento"""
     cache = book("media_cache")
@@ -117,12 +122,12 @@ def reuse(book) -> None:
     with contextlib.suppress(ZeroDivisionError), scope(work, "falhou", log=said.append):
         note(*items[0])
         raise ZeroDivisionError
-    book.text("reuse.json", (work / ".build-cache" / "reuse.json").read_text(encoding="utf-8"))
+    book.text("reuse.json", written(work / ".build-cache" / "reuse.json"))
     book.text("ditas", said)
     book.text("resumo", summary([dict(zip(("take", "kind", "status", "reason"), i)) for i in items]))
 
 
-@task("chaves/checkout", seconds=1, mib=50)
+@task("chaves/checkout", seconds=1, mib=30)
 def checkout(book) -> None:
     """qual é a pasta principal, a partir de uma pasta de trabalho do Git"""
     find = book("checkout", "_main_checkout")
@@ -140,7 +145,7 @@ def checkout(book) -> None:
                                                               "de uma quebrada": broken, "de uma estranha": strange}.items()})
 
 
-@task("chaves/ferramentas", seconds=3, mib=100)
+@task("chaves/ferramentas", seconds=1, mib=40)
 def tools(book) -> None:
     """o que o código lê de cada gravação, os filtros de cor de tela e a escrita segura"""
     probe, hdr, to_sdr, ff_value, count, run = book("media_tools", "probe_source", "is_hdr", "to_sdr", "ff_value", "probe_count", "run")
@@ -157,12 +162,12 @@ def tools(book) -> None:
     write_text(folder / "a.txt", "ação\n")
     write_json(folder / "b" / "b.json", {"é": [1, 2.5]}, indent=2, end="\n")
     write_json(folder / "b" / "b.json", {"é": 1})
-    book.text("escrita", {name: (folder / name).read_text(encoding="utf-8") for name in files(folder)})
+    book.text("escrita", {name: written(folder / name) for name in files(folder)})
 
 
 # ------------------------------------------------------------------ the person cut out
 
-@task("chaves/recorte", seconds=2, mib=50)
+@task("chaves/recorte", seconds=1, mib=30)
 def mattes(book) -> None:
     """a chave do recorte em cada pedido, a versão antiga que continua valendo e onde o modelo é procurado"""
     matte_key, cached, other, hint, find, known, dirs = book("matte", "matte_key", "cached_matte", "other_mattes", "other_mattes_hint", "find_model", "known_model", "model_dirs")
@@ -238,7 +243,7 @@ def example(book, name: str):
     return ed, home
 
 
-@task("chaves/montagem", seconds=13, mib=100)
+@task("chaves/montagem", seconds=6, mib=40)
 def stages(book) -> None:
     """a chave de cada etapa do anúncio em doze exemplos: som, falas, placas, base, blocos e imagem final"""
     audio_inputs = book("ad_sound", "audio_inputs")
@@ -305,31 +310,58 @@ def hours_of(folder: Path) -> dict[str, int]:
     return {name: (folder / name).stat().st_mtime_ns for name in files(folder)}
 
 
+@contextlib.contextmanager
+def recorded_screens(book, name: str):
+    """While it is on, the frames of the interface that frames.js leaves are compared, one by one, with the tolerance of the browser, and get the
+    recorded bytes before the build reads them: the receipts, the keys and the video that come after are then compared exactly."""
+    real, seen = subprocess.run, []
+
+    def run(command, *args, **options):
+        done = real(command, *args, **options)
+        if isinstance(command, list) and len(command) > 3 and Path(str(command[1])).name == "frames.js":
+            for png in sorted(Path(command[3]).glob("*.png")):
+                book.screen(f"{name}/{png.stem}", png)
+                seen.append(png.name)
+        return done
+    subprocess.run = run
+    try:
+        yield
+    finally:
+        subprocess.run = real
+    if not seen:
+        raise RuntimeError("não vi nenhum quadro sair de frames.js: a montagem o chama de outro jeito, e a comparação não valeria")
+
+
 MEASURED = "<quanto demorou>"
 
 
-@task("chaves/anuncio", seconds=63, mib=1550)
+def measured(seconds) -> str:
+    """The name that goes in the place of a time that was measured; anything that is no time stays, and shows."""
+    return MEASURED if isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and 0 <= seconds < 3600 else seconds
+
+
+@task("chaves/anuncio", seconds=32, mib=1070)
 def whole(book) -> None:
     """um anúncio pequeno montado de verdade: recibos, entradas do cache, quadros, som, e a segunda montagem que não refaz nada"""
     home, work = book.work / "anuncio", book.work / "obra"
     edit = book("sample_ad", "make")(book.code.file("ad fixture"), home, log=lambda *_: None)
     cache = book("media_cache", "root")()
-    build(book, edit, work)
+    with recorded_screens(book, "interface/quadros"):
+        build(book, edit, work)
     code = [(content(book, book.code.file(name)), f"<conteúdo de {name}>") for name in ("frames.js", "probe.js", "renderer lock")]
     # The key of the frames has the content of the renderer, which has its own case below: the rest of the receipt must not move with it.
     receipts = said(work / ".build-cache")
     frames = receipts.pop("frames.json")
     key = frames.pop("key")
     for stage in receipts["times.json"].values():
-        stage["seconds"] = MEASURED
+        stage["seconds"] = measured(stage["seconds"])
     book.text("recibos", receipts)
     book.text("interface/recibo", frames)
     book.key("interface/chave", key, swap=dict(code))
     book.text("interface/arquivos", {name: value for value, name in code})
     book.text("cache/arquivos", files(cache))
     book.text("obra/arquivos", files(work))
-    book.text("obra/dados", {name: (work / name).read_text(encoding="utf-8") for name in files(work) if "/" not in name and name.endswith((".json", ".txt"))})
-    book.text("interface/quadros", {p.name: content(book, p) for p in sorted((work / "ov").glob("*.png"))})
+    book.text("obra/dados", {name: written(work / name) for name in files(work) if "/" not in name and name.endswith((".json", ".txt"))})
     delivery = home / "entrega"
     book.text("entrega/arquivos", files(delivery))
     book.video("entrega", delivery / "exemplo.mp4", keep=(5, 30, 60))
@@ -342,10 +374,12 @@ def whole(book) -> None:
     build(book, edit, work, "--plan")
     plan = json.loads((work / ".build-cache" / "plan.json").read_text(encoding="utf-8"))
     for version in plan["versions"]:            # the forecast comes from the times just measured
-        version["estimate"] |= {"seconds": MEASURED, "stages": sorted(version["estimate"]["stages"])}
+        estimate = version["estimate"]
+        version["estimate"] |= {"seconds": measured(estimate["seconds"]), "stages": {stage: measured(s) for stage, s in estimate["stages"].items()}}
     book.text("plano", plan)
     blocks = book.work / "obra em blocos"
-    build(book, edit, blocks, "--blocks", "--overwrite")
+    with recorded_screens(book, "interface/quadros"):
+        build(book, edit, blocks, "--blocks", "--overwrite")
     book.text("em blocos/arquivos", [n for n in files(blocks) if not n.startswith("ov/")])
     book.video("em blocos/entrega", delivery / "exemplo.mp4", keep=(30,))
 

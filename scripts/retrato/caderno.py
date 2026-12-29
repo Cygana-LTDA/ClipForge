@@ -2,15 +2,18 @@
 from __future__ import annotations
 
 import contextlib
+import datetime
 import hashlib
 import importlib
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
 import sys
 import threading
+import time
 import zlib
 from pathlib import Path
 
@@ -104,60 +107,99 @@ class Code:
 
 # ------------------------------------------------------------------ what is not the same in two runs
 
-# (what varies, what goes in its place, why). The folders of the run are replaced before, in Cleaner.
-VARIES = [
-    (r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)", "<hora>", "the hour of a report"),
-    (r'(\\?"secondsPerFrame\\?": )[\d.]+', r"\1<quanto demorou>", "how long the network took, in matte.json"),
-    (r"[\d.,]+ s/quadro", "<quanto demorou>/quadro", "the same, in the log"),
-]
+# Whatever is replaced here is something the portrait does not see. So each replacement says in its place which form it found, takes only
+# what it can check, and has a test with the change it could hide (scripts/tests/test_retrato_modulos.py, «what the cleaning may not hide»).
+_HOUR = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?(Z|[+-]\d\d:\d\d)")
+# How long something took. Only the number goes: that it is another in each run is all there is to know about it.
+TOOK = [(r'(\\?"secondsPerFrame\\?": )\d+(\.\d+)?', r"\1<quanto demorou>"),            # the network, in matte.json
+        (r"\b\d+([.,]\d+)? s/quadro", "<quanto demorou> s/quadro")]                   # the same, in the log
 _STAMP = re.compile(r'\[\s*"((?:[^"\\]|\\.)*)",\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*(\d+|null))?\s*\]')
+
+
+def change_time(path: Path) -> int | None:
+    """The hour of the last change of any kind (NTFS ChangeTime, POSIX ctime), as media_cache._change_time answers."""
+    if sys.platform != "win32":
+        return path.stat().st_ctime_ns
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    kernel.GetFileInformationByHandleEx.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel.CreateFileW(str(path), 0x80, 7, None, 3, 0x02000000, None)      # only to read attributes; any sharing
+    if handle in (None, wintypes.HANDLE(-1).value):
+        return None
+    try:
+        times = (ctypes.c_longlong * 5)()                       # FILE_BASIC_INFO: creation, access, write, change, attributes
+        return times[3] if kernel.GetFileInformationByHandleEx(handle, 0, times, ctypes.sizeof(times)) else None
+    finally:
+        kernel.CloseHandle(handle)
 
 
 class Cleaner:
     """Puts names in the place of the folders of this run and of what the disk gives a file: its volume, its number and its hours.
 
-    A stamp (keys.file_stamp, media_cache._stat_identity) is only recognised when each number is the one of that file and in its place: with
-    a field more, less or in another order the numbers stay in the text, and the case differs."""
+    A folder keeps, in its name, the separator it was written with (`<pasta/>`, `<pasta\\>`), and what comes after it is not touched: the same
+    file written another way is another text, and another key. A stamp (keys.file_stamp, media_cache._stat_identity) is only recognised when its
+    path is written as the code writes it, `str(path.resolve())`, and each number is the one of that file and in its place; anything else stays."""
 
     def __init__(self, folders: list[tuple[Path, str]]):
-        pairs = {}
+        self.names, self.begun = {}, time.time()
         for path, name in folders:
-            forms = {str(path), str(Path(path).resolve()), Path(path).as_posix(), Path(path).resolve().as_posix()}
+            whole = Path(path).resolve()
+            written = [(str(whole), "\\", ""), (whole.as_posix(), "/", "")]
+            if str(path) != str(whole):
+                written += [(str(path), "\\", " sem resolver"), (Path(path).as_posix(), "/", " sem resolver")]
             with contextlib.suppress(ValueError):                 # the library writes the home folder as ~
-                forms.add("~/" + Path(path).resolve().relative_to(Path.home()).as_posix())
-            # Also as it is inside a JSON, and inside a JSON that is inside another.
-            for form in forms:
-                pairs.setdefault(form.replace("\\", "\\" * 4), name)
-                pairs.setdefault(form.replace("\\", "\\\\"), name)
-                pairs.setdefault(form, name)
-        # The longest first: a worktree is inside the main checkout.
-        self.names = {k.lower(): v for k, v in pairs.items()}
-        self.pattern = re.compile("(" + "|".join(re.escape(k) for k in sorted(pairs, key=len, reverse=True)) + r")(?![\w-])", re.I) if pairs else None
-        self.after = re.compile("(" + "|".join(sorted({re.escape(n) for _, n in folders})) + r")([^\s\"',;|<>]*)") if folders else None
+                written.append(("~/" + whole.relative_to(Path.home()).as_posix(), "~/", ""))
+            for text, separator, how in written:
+                # As it is, as it is inside a JSON, and inside a JSON that is inside another.
+                for level in (1, 2, 4) if "\\" in separator else (1,):
+                    self.names.setdefault(text.replace("\\", "\\" * level), f"{name[:-1]}{how}{separator.replace(chr(92), chr(92) * level)}>")
+        # The longest first: a worktree is inside the main checkout. Upper and lower case count: a path in another case is another key.
+        self.pattern = re.compile("(" + "|".join(re.escape(k) for k in sorted(self.names, key=len, reverse=True)) + r")(?![\w-])") if self.names else None
 
     def _stamp(self, m: re.Match) -> str:
-        path = Path(json.loads(f'"{m[1]}"'))
+        written = json.loads(f'"{m[1]}"')
+        path = Path(written)
         try:
             info = path.stat()
+            if written != str(path.resolve()) or [int(m[n]) for n in (2, 3, 4, 5)] != [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns]:
+                return m[0]
+            if m[6] not in (None, "null") and int(m[6]) != change_time(path):
+                return m[0]
         except OSError:
             return m[0]
-        if (int(m[2]), int(m[3]), int(m[4]), int(m[5])) != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns):
+        put = {2: "<volume>", 3: "<número>", 5: "<data>"} | ({6: "<mudança>"} if m[6] not in (None, "null") else {})
+        folder = self.pattern and self.pattern.match(written)
+        if not folder or self.names[folder[1]].startswith(HOME[:-1]):
+            # A program of the machine: which one counts, not where it is installed nor its version (that is said by `versions`).
+            put |= {1: f"<ferramenta {path.name.lower()}>", 4: "<tamanho>"}
+        # Only the values go: the brackets, the commas and the spaces between them stay as the code wrote them.
+        text, at = "", m.start()
+        for n in sorted(put):
+            quote = "" if n == 1 else '"'
+            text += m.string[at:m.start(n)] + quote + put[n] + quote
+            at = m.end(n)
+        return text + m.string[at:m.end()]
+
+    def _hour(self, m: re.Match) -> str:
+        """Only an hour of this run is replaced: one that is fixed, or of another day, stays and shows."""
+        when = datetime.datetime.fromisoformat(m[0])
+        if not self.begun - 2 <= when.timestamp() <= time.time() + 2:
             return m[0]
-        folder = self.pattern and self.pattern.match(str(path))
-        inside = folder and self.names[folder[1].lower()] != HOME         # what is only in the home folder is a program installed there
-        changed = ', "<mudança>"' if m[6] else ""
-        if inside:
-            return f'["{m[1]}", "<volume>", "<número>", {info.st_size}, "<data>"{changed}]'
-        # A program of the machine: which one counts, not where it is installed nor its version (that is said by `versions`).
-        return f'["<ferramenta {path.name.lower()}>"{changed}]'
+        zone = "Z" if m[3] == "Z" else "local" if when.utcoffset() == when.astimezone(None).utcoffset() else m[3]
+        return f"<hora{' com fração' if m[2] else ''} {zone}>"
 
     def text(self, text: str, hours: bool = True) -> str:
         text = _STAMP.sub(self._stamp, text)
         if self.pattern:
-            text = self.pattern.sub(lambda m: self.names[m[1].lower()], text)
-            text = self.after.sub(lambda m: m[1] + re.sub(r"\\+", "/", m[2]), text)
-        for before, after, _ in VARIES if hours else ():
-            text = re.sub(before, after, text)
+            text = self.pattern.sub(lambda m: self.names[m[1]], text)
+        if hours:
+            text = _HOUR.sub(self._hour, text)
+            for before, after in TOOK:
+                text = re.sub(before, after, text)
         return text
 
 
@@ -232,6 +274,25 @@ def decode(path: str | os.PathLike, kind: str = "rgb24", *, frames: list[int] | 
     return out[..., 0] if channels == 1 else out
 
 
+SQUARE = 64                         # pixels of the side
+SCREEN_DB = 45                      # the tolerance of docs/index.html, «Determinismo» of the vertical ad
+
+
+def screen_db(before: np.ndarray, now: np.ndarray) -> float:
+    """The lowest PSNR of the squares of two RGBA pictures over grey, each measured as frame_determinism.py measures the frame (the colour under
+    alpha 0 is not seen). By squares because over a whole frame a small icon that is lost still gives 45 dB."""
+    seen = [p[..., :3] * (p[..., 3:] / 255.0) + 128 * (1 - p[..., 3:] / 255.0) for p in (before, now)]
+    error = ((seen[0] - seen[1]) ** 2).mean(axis=2)
+    worst = max(float(error[y:y + SQUARE, x:x + SQUARE].mean()) for y in range(0, error.shape[0], SQUARE) for x in range(0, error.shape[1], SQUARE))
+    return math.inf if worst == 0 else 10 * math.log10(255 ** 2 / worst)
+
+
+def png_kind(path: Path) -> list[int]:
+    """Depth and colour type of a PNG, which FFmpeg must not see change in the middle of a sequence; nothing for another file."""
+    head = Path(path).read_bytes()[:26]
+    return list(head[24:26]) if head.startswith(b"\x89PNG") else []
+
+
 def _json(value):
     if isinstance(value, np.ndarray):
         return value.tolist()
@@ -244,8 +305,14 @@ def _json(value):
     raise TypeError(f"{type(value)} num caso de texto")
 
 
+def written(path: str | os.PathLike) -> str:
+    """A text the code under proof wrote, with the ends of line as they are in the file: read_text would hide another."""
+    return Path(path).read_bytes().decode("utf-8")
+
+
 def as_text(value) -> str:
-    """Numbers go with every digit: a last bit that is another shows."""
+    """Numbers go with every digit: a last bit that is another shows. Two things do not: the order of the fields, which nobody that reads a JSON
+    sees (in a key it counts, by the sum), and whether a value is a list or a tuple, a Path or its text."""
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=1, sort_keys=True, default=_json)
 
 
@@ -262,6 +329,7 @@ class Notebook:
         self.cleaner = Cleaner([(self.work, "<pasta>"), (self.work.parent, "<tarefa>"), (self.work.parent / "tmp", "<temp>"), (self.inputs, "<entradas>"), (code.root, "<codigo>"),
                                 (Path(sys.executable), "<python>"), (Path.home(), HOME)])
         self.digests = Digests(self.cleaner)
+        self.screens: dict[str, float] = {}         # how near each picture of the browser came, in dB
 
     def __call__(self, piece: str, *names: str):
         return self.code(piece, *names)
@@ -290,7 +358,7 @@ class Notebook:
 
     def text(self, name: str, value, swap: dict[str, str] | None = None) -> None:
         """Text or data. `swap`: {what is there: the name that goes in its place}, for a value that has its own case."""
-        text = self.cleaner.text(as_text(value)).replace("\r\n", "\n")
+        text = self.cleaner.text(as_text(value))
         for before, after in (swap or {}).items():
             text = text.replace(before, after)
         full, how = self._note(name, {"kind": "text", "sha256": digest(text.encode()), "text": text})
@@ -309,10 +377,15 @@ class Notebook:
         made_of = self.digests.texts.get(value)
         if made_of is None:
             raise RuntimeError(f"{self.task}/{name}: não vi de que texto esta chave foi feita; ela não veio de hashlib.sha256(texto)")
+        if swap:                                    # the key carries the value that has its own case: the sum is of the text without it
+            for before, after in swap.items():
+                if before not in made_of:
+                    raise RuntimeError(f"{self.task}/{name}: a chave não tem o que devia ser trocado por {after}")
+                made_of = made_of.replace(before, after)
+            value = f"{digest(made_of.encode())} (sem o que tem caso próprio)"
         with contextlib.suppress(ValueError):
-            made_of = json.dumps(json.loads(made_of), ensure_ascii=False, indent=1)     # in the order written: another order is another key
-        # With a swap the key itself is left out: it carries the value that was taken out of the text.
-        self.text(name, f"{'(sem o resumo: parte do texto tem caso próprio)' if swap else value}\n{made_of}", swap)
+            made_of = json.dumps(json.loads(made_of), ensure_ascii=False, indent=1)     # to be read; the sum above is of the text as the code wrote it
+        self.text(name, f"{value}\n{made_of}")
 
     def image(self, name: str, pixels: np.ndarray) -> None:
         pixels = np.ascontiguousarray(pixels)
@@ -330,14 +403,50 @@ class Notebook:
             for side, picture in (("antes", before), ("agora", pixels)):
                 write_png(self._file(full, f".{side}.png"), picture)
 
+    def screen(self, name: str, path: str | os.PathLike) -> None:
+        """A picture taken from the screen of the browser, which does not repeat every byte (docs/index.html, «Determinismo» of the vertical ad):
+        equal is SCREEN_DB or more in every square of it. Then the file gets the bytes that were recorded, so that what is made of it, the keys, the receipts and the
+        video, is compared exactly and does not carry the chance of the browser. The same name again is the same picture drawn again."""
+        path, full = Path(path), f"{self.task}/{name}"
+        now = digest(path.read_bytes())
+        again = self.cases.get(full)
+        if again is None:
+            data = {"kind": "screen", "sha256": now, "png": png_kind(path)}
+            if self.reference is None:
+                kept = self._file(f"imagens/{full}", path.suffix)
+                if kept.exists():
+                    raise RuntimeError(f"{full}: outro caso já usa o mesmo arquivo")
+                shutil.copyfile(path, kept)
+                self.cases[full] = data | {"file": kept.relative_to(self.folder).as_posix()}
+                return
+            again = self.cases[full] = self.reference.get(full, data)
+        if "file" not in again:                      # left over: there is nothing to compare it with, and compare() fails it
+            return
+        if now == again["sha256"]:
+            self.screens.setdefault(full, math.inf)
+            return
+        kept = (self.reference_folder or self.folder) / again["file"]
+        before, pixels = decode(kept, "rgba")[0], decode(path, "rgba")[0]
+        near = screen_db(before, pixels) if before.shape == pixels.shape else 0.0
+        self.screens[full] = min(near, self.screens.get(full, math.inf))
+        if near < SCREEN_DB or png_kind(path) != again["png"]:
+            says = f"{near:.1f} dB, e o mínimo é {SCREEN_DB}; {_difference(before, pixels)}" if near < SCREEN_DB else f"PNG {png_kind(path)}, e era {again['png']}"
+            if self.reference is None:
+                raise RuntimeError(f"{full}: desenhado duas vezes nesta gravação, saiu diferente: {says}")
+            self.changed[full] = {"says": says}
+            for side, picture in (("antes", before), ("agora", pixels)):
+                write_png(self._file(full, f".{side}.png"), picture)
+        shutil.copyfile(kept, path)
+
     def video(self, name: str, path: str | os.PathLike, keep: tuple[int, ...] = (0,), kind: str = "rgb24") -> None:
         """Every frame of a video by its sum, in the format it has inside the file, and the frames of `keep` as images."""
         info = json.loads(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,pix_fmt,r_frame_rate,"
                                           "color_range,color_space,color_transfer,color_primaries", "-of", "json", str(path)], capture_output=True, check=True).stdout)["streams"][0]
         sums = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:v:0", "-fps_mode", "passthrough", "-f", "framemd5", "-"],
                               capture_output=True, text=True, check=True).stdout
-        frames = [line.split(",")[-1].strip() for line in sums.splitlines() if line and not line.startswith("#")]
-        self.text(f"{name}/quadros", {"info": info, "frames": frames})
+        lines = [[part.strip() for part in line.split(",")] for line in sums.splitlines() if line and not line.startswith("#")]
+        self.text(f"{name}/quadros", {"info": info, "frames": [line[-1] for line in lines]})
+        self.text(f"{name}/tempos dos quadros", [next(line for line in sums.splitlines() if line.startswith("#tb")), *(" ".join(line[1:4]) for line in lines)])
         for n, picture in zip(sorted(keep), decode(path, kind, frames=sorted(keep))):
             self.image(f"{name}/{n:04d}", picture)
 

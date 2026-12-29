@@ -27,7 +27,7 @@ def matte_case(book, name: str, made: dict, keep: tuple[int, ...]) -> None:
     book.video(f"{name}/recorte", made["pha"], keep=keep, kind="gray")
 
 
-@task("pessoa/recorte-retrato", seconds=35, mib=2300)
+@task("pessoa/recorte-retrato", seconds=15, mib=740)
 def tall(book) -> None:
     """a rede de verdade num vídeo em pé: aquecimento, corte no meio, imagem repetida e a pasta que a pessoa aponta"""
     matte_frames, link_into, read, preview, to_end, cuts, warm = book("matte", "matte_frames", "link_into", "read_matte_folder", "preview", "frames_to_end", "detect_cuts", "warm_frames")
@@ -51,7 +51,7 @@ def tall(book) -> None:
     book.text("aquecimento", [warm(2.0, 1.0, []), warm(0.4, 1.0, []), warm(2.0, 1.0, [1.5]), warm(2.0, 1.0, [2.0]), warm(2.0, 1.0, [2.5], 24)])
 
 
-@task("pessoa/recorte-outros", seconds=26, mib=2200)
+@task("pessoa/recorte-outros", seconds=11, mib=520)
 def other(book) -> None:
     """a rede num vídeo deitado de 24 fps, num HDR de 60 fps, num girado, com outra medida, e na foto"""
     matte_frames, matte_still, is_still, still_png = book("matte", "matte_frames", "matte_still", "is_still", "still_png")
@@ -70,7 +70,7 @@ def other(book) -> None:
     book.text("bruto que acaba antes", refused(matte_frames, raw / "girado.mp4", 0.9, 30, warmup=0.0, **SILENT))
 
 
-@task("pessoa/mascara-edicao", seconds=28, mib=650)
+@task("pessoa/mascara-edicao", seconds=10, mib=460)
 def editing(book) -> None:
     """a máscara de cor da Edição (worker/matting/person.py), em pé, deitada, com corte e sem quadro nenhum"""
     program, folder = book.code.file("person.py"), book.folder_of("mascaras")
@@ -89,7 +89,7 @@ def editing(book) -> None:
 
 # ------------------------------------------------------------------ the face and the areas of the screen
 
-@task("pessoa/rosto", seconds=37, mib=1300)
+@task("pessoa/rosto", seconds=15, mib=1060)
 def face(book) -> None:
     """onde está o rosto, em cada tipo de gravação e pelo edit, as tiras do olhar, a boca e a prévia"""
     raw = book.inputs / "brutos"
@@ -141,7 +141,7 @@ def edits_for(book) -> dict[str, Path]:
     return out
 
 
-@task("pessoa/areas", seconds=1, mib=50)
+@task("pessoa/areas", seconds=1, mib=20)
 def zones(book) -> None:
     """as áreas da tela que cada rede cobre, e os avisos de quem entra nelas"""
     z = book("zones")
@@ -159,7 +159,7 @@ def zones(book) -> None:
     book.text("avisos/ditos", [z.summarize(found), z.summarize(found, 1)])
 
 
-@task("pessoa/enquadramento", seconds=7, mib=600)
+@task("pessoa/enquadramento", seconds=5, mib=450)
 def reframing(book) -> None:
     """a procura do rosto na Edição (worker/reframing/detect.py), como a API a chama: detect.py ao lado de face.py"""
     # The API copies both files to its output; here a folder on PYTHONPATH says where `face` is.
@@ -237,7 +237,7 @@ ROOMS = {
 }
 
 
-@task("pessoa/camada", seconds=58, mib=1750)
+@task("pessoa/camada", seconds=25, mib=1020)
 def layers(book) -> None:
     """a placa com a pessoa: sobre o site, na sala 3D, com sombra, com a luz, atrás do móvel e com a câmera que anda"""
     plate_jobs, plate_paths, provider, plans = [*book("take_plates", "plate_jobs", "plate_paths"), book("layer_matte", "provider"), book("layer_plan", "layer_plans")]
@@ -261,7 +261,7 @@ def decode_count(path: Path) -> int:
     return len(decode(path, "gray"))
 
 
-@task("pessoa/sombra", seconds=1, mib=50)
+@task("pessoa/sombra", seconds=1, mib=40)
 def shadow(book) -> None:
     """a sombra de contato sozinha: dois pés, um no ar, cortada pelo quadro, ninguém"""
     settings, find_feet, draw = book("contact_shadow", "settings", "find_feet", "shadow")

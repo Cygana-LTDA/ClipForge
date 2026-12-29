@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .caderno import digest
+from .caderno import digest, written
 from .chaves import environment, files, refused
 from .entradas import opened
 from .tarefas import task
@@ -59,7 +59,7 @@ def footage_entries(book, seen: list):
     return people
 
 
-@task("cenario/render", seconds=20, mib=300)
+@task("cenario/render", seconds=10, mib=190)
 def render_input(book) -> None:
     """a entrada do render em cada nível, e a chave de cada quadro, trecho, máscara, luz e sequência da pessoa"""
     build = book("s3_build_input", "build_render_input")
@@ -74,7 +74,7 @@ def render_input(book) -> None:
                                                    people=footage_entries(book, seen), room_budgets=budgets, **({"frames": [0, 48]} if profile in ("N1", "N3", "N4") else {"range_": [0, 48]} if profile == "N5" else {}))
             case = f"{version}/{profile}"
             # The edit names the recording by its whole path, so its sum is another in each folder: the text has the edit itself instead.
-            said = (folder / "edit.json").read_text(encoding="utf-8")
+            said = written(folder / "edit.json")
             book.text(f"{case}/entrada", {**made, "edit": {**made["edit"], "sha256": said if made["edit"]["sha256"] == digest((folder / "edit.json").read_bytes()) else "não é a do edit"}})
             book.text(f"{case}/orçamento", budgets)
             book.text(f"{case}/perfil da chave", for_key(made["profile"]))
@@ -93,7 +93,7 @@ def render_input(book) -> None:
                         book.key(f"{case}/sequência {mode}", sequence_key(person["material"], mode))
 
 
-@task("cenario/documentos", seconds=3, mib=50)
+@task("cenario/documentos", seconds=1, mib=30)
 def documents(book) -> None:
     """os documentos de sala de exemplo: o que a validação e a conferência de enquadramento respondem"""
     validate = book("scene3d_document", "validate_file")
@@ -114,10 +114,10 @@ def documents(book) -> None:
         book.text(f"{name}/conferência", [repr(f) for f in report.findings] + [list(c) for c in report.checks])
         used = ids(scene)
         credit = entries(scene.library, used)
-        book.text(f"{name}/créditos", {"peças": used, "créditos": credit, "arquivo": (lambda p: p and p.read_text(encoding="utf-8"))(write(book.work / f"{path.stem}.txt", credit))})
+        book.text(f"{name}/créditos", {"peças": used, "créditos": credit, "arquivo": (lambda p: p and written(p))(write(book.work / f"{path.stem}.txt", credit))})
 
 
-@task("cenario/anuncio", seconds=2, mib=100)
+@task("cenario/anuncio", seconds=1, mib=30)
 def asked_by_the_ad(book) -> None:
     """o que o anúncio pergunta à sala: quadros, comando do render, palavras, aproximação e aprovação"""
     folder = pilot(book)
@@ -141,7 +141,7 @@ def asked_by_the_ad(book) -> None:
         book.key(f"aprovação/{name}", edit_hash(folder / "edit.json", "R1", room))
 
 
-@task("cenario/pessoa", seconds=70, mib=350)
+@task("cenario/pessoa", seconds=30, mib=210)
 def person(book) -> None:
     """a pessoa ao lado da sala: camada, sombra, luz, máscara, aproximação, medidas, conferências e cor do anúncio"""
     folder = pilot(book, "piloto", pushed)
@@ -201,7 +201,7 @@ def person(book) -> None:
         book.image(f"cor/{grade}/quadro", graded([composite(room, standing.footage, 0)], filters)[0])
 
 
-@task("cenario/gravacao", seconds=20, mib=1150)
+@task("cenario/gravacao", seconds=10, mib=870)
 def recording(book) -> None:
     """a sequência de PNGs da pessoa, a gravação desenhada e a pasta de trabalho feita de uma gravação"""
     folder = pilot(book, "piloto", cast(contactShadow=True))
@@ -213,6 +213,7 @@ def recording(book) -> None:
     for mode in ("layer", "card"):
         manifest = prepare(short, cf.footage, mode, root=book.work / "pessoas", log=lambda *_: None)
         book.text(f"sequência/{mode}/manifesto", {k: v for k, v in json.loads(manifest.read_text(encoding="utf-8")).items() if k != "frames"} | {"arquivos": files(manifest.parent)})
+        book.text(f"sequência/{mode}/quadros", json.loads(manifest.read_text(encoding="utf-8"))["frames"])
         for name in ("p000000", "p000004"):
             book.png(f"sequência/{mode}/{name}", manifest.parent / f"{name}.png")
     figure_frame, spaced, make = book("s3_synthetic", "figure_frame", "word_times", "make_recording")
@@ -231,4 +232,4 @@ def recording(book) -> None:
         done = book("s3_recording", "prepare")(out, folder / "gravacao" / "raw.mp4", pilot=book.code.file("scene3d pilot"), take="R1", matte=folder / "gravacao" / "matte", start=1.0, end=6.0, words="synthetic",
                                                log=lambda *_: None)
         book.text("de uma gravação/resposta", done)
-        book.text("de uma gravação/arquivos", {n: (out / n).read_text(encoding="utf-8") for n in files(out) if n.endswith((".json", ".js")) and "cache" not in n})
+        book.text("de uma gravação/arquivos", {n: written(out / n) for n in files(out) if n.endswith((".json", ".js")) and "cache" not in n})

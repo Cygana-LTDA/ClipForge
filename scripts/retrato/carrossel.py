@@ -86,7 +86,7 @@ def node(book, program: str, *args) -> str:
     return done.stdout
 
 
-@task("carrossel/quadros", seconds=23, mib=700)
+@task("carrossel/quadros", seconds=14, mib=260)
 def frames(book) -> None:
     """cada tipo de camada, transição, curva, fonte e tamanho, em quadros PNG"""
     for name, (_, wanted) in DOCUMENTS.items():
@@ -101,7 +101,7 @@ def pictures(book, name: str, folder: Path) -> None:
         book.png(f"{name}/{path.stem}", path)
 
 
-@task("carrossel/video", seconds=19, mib=1800)
+@task("carrossel/video", seconds=11, mib=850)
 def video(book) -> None:
     """o MP4 das três cenas com som, os cartões separados e um com a cor marcada"""
     DOCUMENTS["passagens"][0]["audio"] = {"assetId": VOICE, "startFrame": 6, "endFrame": 81, "sourceStartFrame": 3, "volume": 0.5, "fadeInFrames": 6, "fadeOutFrames": 9}
@@ -120,7 +120,7 @@ def video(book) -> None:
             book.png(f"cartoes/{path.stem}", path)
 
 
-@task("carrossel/svg", seconds=6, mib=600)
+@task("carrossel/svg", seconds=5, mib=200)
 def svg(book) -> None:
     """o SVG que vira PNG, no tamanho dele e com o lado pedido"""
     folder = book.folder_of("svg")
@@ -130,7 +130,7 @@ def svg(book) -> None:
         book.image(out.stem, decode(out, "rgba")[0])
 
 
-@task("carrossel/recusas", seconds=5, mib=400)
+@task("carrossel/recusas", seconds=3, mib=130)
 def refusals(book) -> None:
     """o que os programas respondem a uma entrada errada"""
     folder = book.folder_of("recusas")

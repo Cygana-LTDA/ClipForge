@@ -10,26 +10,39 @@ usage (from the root of the repository):
 
 `confere` ends with 0 when every case exists and is equal, 1 when one changed, is missing or is left over, 2 when it could not run.
 
+`grava` and `confere` with everything take two to four minutes. For a step, only the groups it touches, one task at a time (the machine is shared):
+  step 2: biblioteca              step 3: chaves,pessoa,biblioteca      step 4: chaves,pessoa,cenario
+  step 5: chaves,pessoa,cenario   step 6: carrossel                     step 8: biblioteca
+  step 7: none (only the API)     step 9: chaves,carrossel,biblioteca
+  whoever validates a step, and step 10: all of them
+  python scripts/retrato_modulos.py confere PASTA --grupo carrossel --juntas 1
+
 THE RULE. The portrait is never recorded again to make a step pass. A difference is a defect of the step until somebody shows, in words, which
 case had to change and why; then that case is judged by hand, and the portrait stays. The cases that a step changes on purpose are the ones that
 EXPECTED names. When a step moves a piece, it changes scripts/retrato/enderecos.py, and nothing in the cases.
 
 WHEN IT LEAVES. This program, scripts/retrato/ and scripts/tests/test_retrato_modulos.py leave the repository with step 10 of the plan («Fecho»),
-after the last `confere` passes with everything joined, or when the user gives the plan up. They prove a change of address, and with no address
-left to change they would only be a second suite to keep.
+after the last `confere` with everything joined, or when the user gives the plan up. In that last one the only cases that may differ are the ones
+of EXPECTED, and each has been judged in writing: what changed, and why it is right; every other case is equal, and none is missing or left
+over. They prove a change of address, and with no address left to change they would only be a second suite to keep.
 
 How it works:
 - the inputs (recordings made by code, ads, a 3D room, carousels) are made at the first `grava`, in PASTA/entradas, and never again; `confere`
   refuses to run if one byte of them is another;
 - each task runs in a process of its own, inside a Job Object that measures the memory of it and of its children, with caches of its own; the whole
   run takes one turn of the machine's queue;
-- a key does not depend on the folder of the code, on the machine or on the hour: retrato/caderno.py (Cleaner, Digests) says how.
+- a key does not depend on the folder of the code, on the machine or on the hour: retrato/caderno.py (Cleaner, Digests) says how, and for each
+  thing it takes out scripts/tests/test_retrato_modulos.py has the change it could hide;
+- the pictures taken from the screen of the browser, and only they, are compared with a tolerance (caderno.Notebook.screen): 45 dB in each square of
+  64 pixels. A difference fainter than that is not seen there; the places and the marks of what is on the screen (rects.json, frames-sigs.json)
+  are compared exactly, in obra/dados. What the build makes of them is compared exactly too, because it is made of the recorded ones.
 """
 from __future__ import annotations
 
 import argparse
 import datetime
 import json
+import math
 import os
 import platform
 import shutil
@@ -74,7 +87,7 @@ def child(code: str, task: str, inputs: str, folder: str, work: str, answer: str
             tarefas.TASKS[task].run(book)
     except BaseException:
         error = traceback.format_exc()
-    Path(answer).write_text(json.dumps({"cases": book.cases, "changed": book.changed, "error": error, "addresses": under_proof.used}, ensure_ascii=False), encoding="utf-8")
+    Path(answer).write_text(json.dumps({"cases": book.cases, "changed": book.changed, "screens": book.screens, "error": error, "addresses": under_proof.used}, ensure_ascii=False), encoding="utf-8")
     return 1 if error else 0
 
 
@@ -92,9 +105,10 @@ def child_env(work: Path, ticket: str | None) -> dict[str, str]:
 
 def run_tasks(code: Path, names: list[str], inputs: Path, folder: Path, reference: Path | None, together: int, ticket: str | None = None) -> dict[str, dict]:
     """{task: what it answered}, the longest first."""
+    from testrunner.execution import Peaks
     from testrunner.process_tree import ProcessTree
     line = sorted(names, key=lambda n: -tarefas.TASKS[n].seconds)
-    alive, done = {}, {}
+    alive, done, peaks, whole, looked = {}, {}, {n: Peaks() for n in names}, Peaks(), 0.0
     root = Path(tempfile.mkdtemp(prefix="retrato-"))
     started = time.monotonic()
     try:
@@ -110,11 +124,14 @@ def run_tasks(code: Path, names: list[str], inputs: Path, folder: Path, referenc
                            *([str(reference)] if reference else [])]
                 tree.start(command, code, child_env(work, ticket), log)
                 alive[name] = (tree, work, log, time.monotonic())
+            if time.monotonic() - looked > 0.25:
+                looked = time.monotonic()
+                whole.private_mib = max(whole.private_mib, sum(peaks[n].sample(tree) for n, (tree, *_) in alive.items()))
             for name, (tree, work, log, begun) in list(alive.items()):
                 if tree.proc.poll() is None:
                     continue
                 log.close()
-                peak = tree.peak_commit_mib() or 0
+                peak = peaks[name].private_mib
                 tree.close()
                 del alive[name]
                 try:
@@ -135,12 +152,12 @@ def run_tasks(code: Path, names: list[str], inputs: Path, folder: Path, referenc
             tree.close()
             log.close()
         shutil.rmtree(root, ignore_errors=True)
-    say(f"{time.monotonic() - started:.0f} s ao todo")
+    say(f"{time.monotonic() - started:.0f} s ao todo; pico de {whole.private_mib:.0f} MB só das tarefas na RAM")
     return done
 
 
 def in_the_queue(names: list[str], together: int, work):
-    """`work(ticket)` inside one turn of the machine, with the memory its tasks took the last time."""
+    """`work(ticket)` inside one turn of the machine, with the memory measured in its largest tasks: nothing on top of it."""
     import scheduler
     peaks = sorted((tarefas.TASKS[n].mib for n in names), reverse=True)[:together]
     profile = scheduler.load_profile()
@@ -220,7 +237,7 @@ def record(args) -> int:
                 raise SystemExit(made["error"])
             os.replace(folder / f"{INPUTS}.parcial", folder / INPUTS)
         return run_tasks(ROOT, names, folder / INPUTS, folder, None, args.juntas, ticket)
-    done = in_the_queue([*names, tarefas.PREPARE], args.juntas, work)
+    done = in_the_queue([*names, *([] if (folder / INPUTS).exists() else [tarefas.PREPARE])], args.juntas, work)
     failed = {n: a["error"] for n, a in done.items() if a["error"]}
     if failed:
         for name, error in failed.items():
@@ -235,6 +252,7 @@ def record(args) -> int:
     part = folder / (caderno.INDEX + ".parcial")
     part.write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(part, folder / caderno.INDEX)
+    screens_said(done)
     say(f"{len(index['cases'])} casos gravados em {folder}")
     return 0
 
@@ -273,7 +291,15 @@ def check(args) -> int:
     return 1
 
 
+def screens_said(done: dict) -> None:
+    drawn = [db for a in done.values() for db in a.get("screens", {}).values()]
+    other = [db for db in drawn if db != math.inf]
+    if drawn:
+        say(f"\nimagens da tela do navegador: {len(drawn)}, {len(other)} com outros bytes" + (f"; o quadrado mais distante, {min(other):.1f} dB (mínimo {caderno.SCREEN_DB})" if other else ""))
+
+
 def report(result: dict, wanted: dict, index: dict, done: dict, code: Path) -> None:
+    screens_said(done)
     before = {k: v for t in index["tasks"].values() for k, v in t["addresses"].items()}
     moved = {k: (before[k], v) for a in done.values() for k, v in a["addresses"].items() if before.get(k, v) != v}
     if moved:

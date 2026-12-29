@@ -26,7 +26,7 @@ def library(book, *command: str, ends: int = 0) -> str:
     return done.stdout
 
 
-@task("biblioteca/lista", seconds=4, mib=100)
+@task("biblioteca/lista", seconds=2, mib=70)
 def cards(book) -> None:
     """todas as fichas, um caso por módulo, e a ordem delas"""
     found = json.loads(library(book, "list", "--json"))
@@ -41,13 +41,13 @@ def cards(book) -> None:
     book.text("ordem", [c["id"] for c in found])
 
 
-@task("biblioteca/conferencia", seconds=4, mib=100)
+@task("biblioteca/conferencia", seconds=2, mib=70)
 def check(book) -> None:
     """o que `python -m library check` responde: reprova, porque o catálogo de trilhas do exemplo tem uma sem licença"""
     book.text("check", library(book, "check", ends=1))
 
 
-@task("biblioteca/imagens", seconds=6, mib=750)
+@task("biblioteca/imagens", seconds=3, mib=550)
 def stamps(book) -> None:
     """o carimbo da imagem de cada ficha: outro carimbo faz desenhar tudo de novo"""
     import importlib
@@ -59,7 +59,7 @@ def stamps(book) -> None:
         book.text(name, {card: {"stamp": want.stamp, "why": want.why} for card, want in wanted.items()})
 
 
-@task("biblioteca/desenho", seconds=5, mib=400)
+@task("biblioteca/desenho", seconds=3, mib=200)
 def drawn(book) -> None:
     """duas cenas e duas legendas do anúncio, desenhadas de verdade"""
     import importlib
@@ -74,4 +74,4 @@ def drawn(book) -> None:
     for card, picture in made.items():
         if isinstance(picture, str):
             raise RuntimeError(f"{card}: {picture}")
-        book.png(card.removeprefix("verticalad/"), picture, "rgb24")
+        book.screen(card.removeprefix("verticalad/"), picture)
