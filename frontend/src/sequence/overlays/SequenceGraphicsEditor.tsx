@@ -13,6 +13,7 @@ import { SecondsInput, TimeField } from '../base/SequenceTimeFields'
 import { clockText, lengthText, spanText } from '../base/sequenceTime'
 import { useLiveForm } from '../base/useLiveForm'
 import { useMarker } from '../base/usePlayhead'
+import { plainReason } from '../../shared/plainReason'
 
 /**
  * Graphics track of the sequence (clipforge.sequence-document v5, docs/index.html#animacao-overlay): picks a saved
@@ -232,7 +233,7 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
         {running && <p role="status">Animação: {job.job.status === 'queued' ? 'na fila' : stageLabels[job.job.stage ?? ''] ?? 'preparando'}
           {' · '}<progress max={100} value={job.job.progress} aria-label="Progresso da animação" /> {job.job.progress}%</p>}
         {job && <JobWaitReason jobId={job.job.id} status={job.job.status} />}
-        {job?.job.status === 'failed' && <p role="alert">A animação falhou: {job.failure?.code ?? ''} {job.failure?.message ?? job.job.errorMessage}</p>}
+        {job?.job.status === 'failed' && <p role="alert">A animação falhou: {plainReason(job.failure?.message ?? job.job.errorMessage ?? '')}</p>}
         <PlacementFields key={itemId || `nova ${made}`} item={item} duration={duration} />
         <div className="assembly-actions">
           {!placed && <button type="submit" className="primary" disabled={!ready}>{item ? 'Trocar' : 'Pôr no vídeo'}</button>}

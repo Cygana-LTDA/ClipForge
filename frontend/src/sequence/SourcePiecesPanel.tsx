@@ -3,6 +3,7 @@ import Problem from './base/Problem'
 import { formatTime, request } from '../shared/projectMedia'
 import JobWaitReason from '../shared/JobWaitReason'
 import { formatBytes, intervalProblem, readClock } from '../shared/sourceTime'
+import { plainReason } from '../shared/plainReason'
 
 type Range = { startSeconds: number; endSeconds: number }
 type Release = {
@@ -84,7 +85,7 @@ export default function SourcePiecesPanel({ projectId, codec }: { projectId: str
       {state.kind === 'pieces' ? <p>O original foi liberado. Cortes e exportações usam os trechos: {kept?.ranges?.map(span).join('; ')}.</p> : <>
         {state.uses.length > 0 ? <details>
           <summary>{state.uses.length} {state.uses.length === 1 ? 'uso' : 'usos'} do vídeo nos cortes e na montagem</summary>
-          <ul>{state.uses.map((use, index) => <li key={index}>{span(use)} · {use.reason}</li>)}</ul>
+          <ul>{state.uses.map((use, index) => <li key={index}>{span(use)} · {plainReason(use.reason)}</li>)}</ul>
         </details> : <p>Nenhum corte usa este vídeo ainda. Para guardar um trecho assim mesmo, informe-o abaixo.</p>}
         <fieldset disabled={busy || working}>
           <legend>Guardar os trechos usados</legend>

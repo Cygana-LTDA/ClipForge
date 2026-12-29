@@ -85,6 +85,7 @@ const USED_BY_THE_COLOR: Record<string, string> = {
   'animation/documentHistory': 'gestureOf record redo seal startHistory undo',
   'shared/isTyped': 'isTyped',
   'shared/latestOnly': 'latestOnly',
+  'shared/plainReason': 'plainReason',
   'shared/projectMedia': 'API Project RequestError isRefusal request requestResponse',
   'sequence/base/sequenceFinishForm': 'CurrentFinish currentFinish',
   'sequence/base/useSequenceScreen': 'useSequenceScreen',

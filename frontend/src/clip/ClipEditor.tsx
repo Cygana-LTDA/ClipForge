@@ -7,6 +7,7 @@ import type { CaptionCue, CaptionStyle, CaptionStyleOptions, EditDocument } from
 import { editorClientHeader, useActivityArea, useEditorActivity } from '../shared/editorActivity'
 import EditorActivityStatus from '../shared/EditorActivityStatus'
 import { API, isRefusal, request } from '../shared/projectMedia'
+import { plainReason } from '../shared/plainReason'
 import './ClipEditor.css'
 
 const captionStyleLabels: Record<CaptionStyle, string> = { karaoke: 'Karaoke', minimal: 'Minimalista', tiktok: 'TikTok', gaming: 'Gaming', mrbeast: 'MrBeast', clean: 'Clean', custom: 'Personalizado' }
@@ -271,7 +272,7 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
     </header>
     {error && <div className="notice error" role="alert">{error}</div>}
     {notice && <div className="notice" role="status">{notice}</div>}
-    {current?.warnings?.map(warning => <div className="notice" role="status" key={warning}>{warning}</div>)}
+    {current?.warnings?.map(warning => <div className="notice" role="status" key={warning}>{plainReason(warning)}</div>)}
     <div className="studio-workspace" inert={busy}>
       <aside className="studio-panel studio-transcript" aria-label="Transcrição do corte">
         <h4 className="studio-heading">Transcrição</h4>

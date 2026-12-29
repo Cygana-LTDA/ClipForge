@@ -1,3 +1,5 @@
+import { plainReason } from './plainReason.ts'
+
 export const API = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 
 /** Look of a simple cut (docs/index.html#aparencia-corte). Without the object the cut keeps the classic look. */
@@ -10,11 +12,11 @@ export type Job = { id: string; kind: string; status: string; progress: number; 
 
 export class RequestError extends Error {
   readonly status: number
-  /** Why the server refused, as data (docs/index.html#cor-recusas). The message is for who wrote the request; a screen makes its sentence from here. */
+  /** Why the server refused, as data (docs/index.html#cor-recusas): the colour makes its sentence from here, and the others show the message, already in plain words. */
   readonly refusal?: { code: string; layer?: string; part?: string; away?: boolean; values?: Record<string, string | number | boolean> }
 
   constructor(status: number, message: string, refusal?: RequestError['refusal']) {
-    super(message)
+    super(plainReason(message))
     this.status = status
     this.refusal = refusal
   }

@@ -5,6 +5,7 @@ import { reasonOf } from './sequenceColorApi'
 import { personTime } from './sequenceColorMask'
 import { GAVE_UP, runColorJob } from './colorJob'
 import { reviewStatusText } from '../sequence/base/sequenceReviewApi'
+import { plainReason } from '../shared/plainReason'
 
 export type WorkMode = 'mask-follow' | 'person-mask'
 export type WorkSpan = { trackId: string; itemId: string; startFrame: number; endFrame: number; reframeRegion?: { x: number; y: number; width: number; height: number } }
@@ -52,7 +53,7 @@ export function useSegmentWork(path: string, revisionId: string, blocks: number)
     try {
       const job = await runColorJob(path, revisionId, { mode, ...span }, signal,
         ({ status, progress }) => setWork({ mode, since, text: reviewStatusText(status, progress), progress }), text => setFailure({ mode, text }))
-      if (job.status !== 'completed') throw new Error(job.error ?? (job.status === 'cancelled' ? 'O trabalho foi cancelado.' : 'O trabalho não terminou.'))
+      if (job.status !== 'completed') throw new Error(job.error ? plainReason(job.error) : (job.status === 'cancelled' ? 'O trabalho foi cancelado.' : 'O trabalho não terminou.'))
       return await request<T>(`${path}/revisions/${revisionId}/reviews/${job.id}/artifact`, { signal })
     } catch (reason) {
       if (!signal.aborted) setFailure({ mode, text: reasonOf(reason) })

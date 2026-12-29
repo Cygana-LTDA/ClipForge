@@ -5,6 +5,7 @@ import LeaveQuestion from './LeaveQuestion'
 import { describeChange } from './operationNames'
 import type { Changes } from './useChanges'
 import { most } from './waitingChanges'
+import { plainReason } from '../../shared/plainReason'
 import './changes.css'
 
 /** What was changed and not saved yet. It is there in every area while something waits, so no change is forgotten behind a tab. */
@@ -39,7 +40,7 @@ export default function PendingChanges({ changes, onReload }: { changes: Changes
         {failure.refusal && <button type="button" className="secondary" disabled={Boolean(busy)} onClick={() => void onReload()}>Recarregar as versões</button>}
       </div> : <p role="status">{busy === 'preview' ? 'Vendo como fica…' : busy === 'apply' ? 'Gravando a versão…' : preview ? differenceText(preview.result.diff) : ''}</p>}
       {list.length > 0 && !!preview?.result.warnings?.length && <ul aria-label="Avisos do texto" className="pending-warnings">
-        {preview.result.warnings.map((warning, index) => <li key={index}>{warning.message}</li>)}
+        {preview.result.warnings.map((warning, index) => <li key={index}>{plainReason(warning.message)}</li>)}
       </ul>}
       {list.length > 0 && <div className="pending-actions">
         {changes.room < 1 && !busy && <p>Chegou a {most} mudanças, o máximo de uma vez. Aplique para continuar.</p>}

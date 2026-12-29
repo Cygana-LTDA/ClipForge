@@ -4,6 +4,7 @@ import JobWaitReason from '../../shared/JobWaitReason'
 import { API, formatTime } from '../../shared/projectMedia'
 import type { Job, Project } from '../../shared/projectMedia'
 import { captionStyles, clipCount, clipStatuses } from './cutNames'
+import { plainReason } from '../../shared/plainReason'
 
 export default function ProjectCuts({ project, segments, job: renderJob, busy, onCancel, onRetry, onChanged: refresh }: {
   project: Project; segments?: { start: number; end: number; text: string }[]; job: Job | null; busy: boolean
@@ -28,7 +29,7 @@ export default function ProjectCuts({ project, segments, job: renderJob, busy, o
             <h3>#{String(clip.sequenceNumber).padStart(2, '0')} · {clip.title}</h3>
             <p>{clip.description}</p>
             <p>{formatTime(clip.startSeconds)} — {formatTime(clip.endSeconds)} · {clip.subtitlesEnabled ? 'legendas ' + (captionStyles[clip.captionStyle] || clip.captionStyle) : 'sem legenda'}</p>
-            {clip.errorMessage && <p className="clip-error">{clip.errorMessage}</p>}
+            {clip.errorMessage && <p className="clip-error">{plainReason(clip.errorMessage)}</p>}
             <div className="clip-actions">
               <button type="button" className="mini-button" aria-expanded={editingClipId === clip.id} onClick={() => setEditingClipId(editingClipId === clip.id ? '' : clip.id)}>
                 {editingClipId === clip.id ? 'Fechar editor' : 'Editar'}
