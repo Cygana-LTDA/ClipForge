@@ -1,7 +1,5 @@
 import type { SequenceDocument } from '../base/sequenceAssembly'
-
-/** The places where an edge holds: the line of the timeline, the cuts, the ends of the video and where each word begins and ends. */
-export type SpokenWord = { startSeconds: number; endSeconds: number }
+import type { SpokenWord } from '../base/spokenWords'
 
 /**
  * Every place of the version, in frames. A word that begins inside a frame holds at the whole frame, before it, and one that ends inside a
