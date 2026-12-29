@@ -1,4 +1,4 @@
-"""media_tools.py: the names of the tables of colour in a command. The tools do not know who makes the tables."""
+"""media_tools.py: the names of the tables of colour in a command, whose maker the tools do not know, and the count that ffprobe gives."""
 import subprocess
 
 import pytest
@@ -34,3 +34,9 @@ def test_who_signed_up_gives_the_command_that_runs(ran, monkeypatch):
     media_tools.run(["ffmpeg", "-vf", NAMED])
     media_tools.run(["ffmpeg", "-vf", "null"])
     assert asked == [["ffmpeg", "-vf", NAMED]] and ran == [["ffmpeg", "pronto"], ["ffmpeg", "-vf", "null"]]
+
+
+def test_probe_count_reads_the_trailing_comma_of_ffprobe_9():
+    assert media_tools.probe_count("96\n") == media_tools.probe_count("96,\n") == 96
+    with pytest.raises(ValueError):
+        media_tools.probe_count("N/A\n")

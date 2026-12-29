@@ -25,6 +25,7 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "scheduler": (Step("pytest", "scheduler/tests"),),
     "vertical-ad": (Step("pytest", "verticalad/tests"),),
     "scene3d": (Step("pytest", "scene3d"),),
+    "media": (Step("pytest", "media/tests"),),
     "audio": (Step("pytest", "audio/tests"),),
     # the narration is isolated from the rest of the sound: neither suite runs for a change in the other
     "narration": (Step("pytest", "audio/narracao/tests"),),
@@ -104,7 +105,7 @@ SPLITS = {
 SUITE_SECONDS = {
     "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "audio": (80, 80), "pixelstudio": (155, 350),
     "library": (5, 8), "narration": (25, 25), "worker": (15, 15), "animation-composer": (10, 10), "motion-composer": (10, 10),
-    "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
+    "media": (5, 5), "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
     "animation-render": (5, 5), "frontend": (5, 5), "animation-golden": (390, 390), "animation-transitions": (35, 35),
     "animation-integration": (140, 140), "animation-e2e": (155, 155),
 }
@@ -306,6 +307,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/NarrationVoices/NarrationEngines\.cs)$", {"library": None}),
     (r"formats/formats\.json$", FORMAT_PARITY),
     (r"formats/.*\.py$", FORMAT_USERS),
+    (r"media/(?!.*\.md$)", {"media": None}),
     # the tools for video, safe writing and cache, under all the ad: who uses them runs as when they were in verticalad/scripts/comum. The cut-out
     # (PERSON_FILES) and what the API copies are further down. test_suite_map.py reads who imports media/ and fails when a suite is missing
     (r"media/(?!tests/|.*\.md$)", {"vertical-ad": None, "scene3d": AD_USERS_SCENE3D, "library": None,
