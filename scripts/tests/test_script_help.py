@@ -28,7 +28,8 @@ PROGRAMS = [*(VERTICAL_AD / "scripts").rglob("*.py"), *SCHEDULER.glob("*.py")]
 HELP_DEBT: dict[str, int] = {}
 
 # A program that gives the options it does not know to another one: they are of both.
-HANDS_OVER = {"generate_track.py": REPO / "audio" / "comandos" / "climas.py"}
+HANDS_OVER = {"generate_track.py": REPO / "audio" / "comandos" / "climas.py",
+              "composer.py": SKILLS / "clipforge-animation-composer" / "scripts" / "narration_takes.py"}
 
 # Options of other programs that a reference names on their own.
 FOREIGN_OPTIONS = {"--factory-startup"}                  # Blender
