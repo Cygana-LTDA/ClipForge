@@ -15,12 +15,13 @@ import ad_files
 import ad_timing
 import adlib
 import audio
-import media_cache
-import media_tools
+import reuse_report
 import sfxfile
 import take_speech
-from build_cache import StageReceipt, code_digest, file_stamp, input_key, other_code, tool_stamp
-from safe_write import write_text
+from build_cache import StageReceipt, code_digest, other_code
+from media import media_tools
+from media.keys import file_stamp, input_key, tool_stamp
+from media.safe_write import write_text
 
 # Mix defaults shared by stage_audio and the stems manifest (music.py remixes with the same values).
 # musicDb -11 puts the ducked music ~19-21 dB under the voice (measured on the approved voices with
@@ -315,5 +316,5 @@ def warn_music_approval(tr: dict):
 
 def audio_with_reuse(ed: adlib.Edit, work: Path, cache: Path | None) -> None:
     """stage_audio + the "audio" section of the reuse report (48 kHz take audio)."""
-    with media_cache.reuse_scope(work, "audio", media_tools.log):
+    with reuse_report.reuse_scope(work, "audio", media_tools.log):
         stage_audio(ed, work, cache)

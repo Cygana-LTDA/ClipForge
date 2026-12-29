@@ -4,9 +4,9 @@ import json
 import pytest
 
 import adlib
-import media_tools
 import module_home
 import overlay_folder
+from media import media_tools
 from test_build_compose import pytestmark  # noqa: F401 (needs FFmpeg)
 
 # ------------------------------------------------------------------ colours (item 8)

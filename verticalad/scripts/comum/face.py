@@ -41,12 +41,16 @@ import json
 import math
 import os
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
-import media_tools
+if __name__ == "__main__":      # a command starts with this folder alone on sys.path. The copy beside detect.py, in the API, has media/ at its side and no adpaths
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import adpaths  # noqa: F401  (the repository on sys.path)
+from media import media_tools  # noqa: E402
 
 # Skin box in BT.601 full-range YCbCr (Chai & Ngan 1999). It also accepts warm wood, orange LEDs
 # and sun-lit beige walls (all four Lote 30-11 sets have one of them), which is why detect_face

@@ -19,7 +19,6 @@ import color_preview
 import cover_frames
 import layer_plan
 import matte
-import media_tools
 import module_home
 import paperedit
 import plate_commands as plates
@@ -31,6 +30,7 @@ import scene_move
 import sheet
 import speed_ramp
 import take_plates
+from media import media_tools
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 LIGHT = {"id": "luz", "type": "adjust", "values": {"exposure": 0.4, "saturation": 1.2}}
@@ -332,7 +332,7 @@ def test_who_runs_ffmpeg_puts_the_table_in_the_place_of_its_name(tmp_path):
 
 def test_who_imports_the_colour_of_the_ad_is_signed_up_in_the_tools():
     """In a program of its own: here another test may have imported it."""
-    code = f"import sys; sys.path.insert(0, {str(adpaths.SCRIPTS)!r}); import adpaths, adcolor, media_tools; print(media_tools._fill_colours is adcolor.ready)"
+    code = f"import sys; sys.path.insert(0, {str(adpaths.SCRIPTS)!r}); import adpaths, adcolor; from media import media_tools; print(media_tools._fill_colours is adcolor.ready)"
     assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip() == "True"
 
 

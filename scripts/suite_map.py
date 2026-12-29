@@ -191,9 +191,8 @@ AD_ASSEMBLER = ("ad_delivery", "ad_files", "ad_sound", "ad_timing", "base_stage"
                 "ui_frames", "words_stage")
 AD_ASSEMBLER_USERS_SCENE3D = ["test_boards.py", "test_fit.py"]
 
-# What the cut-out of the person loads from the ad and the queue: PersonCutter.Files (SequencePerson.cs), without the worker's own.
-PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/(build_cache|media_cache|media_tools|module_home|safe_write))\.py",
-                r"scheduler/((scheduler|jobqueue|job_memory|machine_usage|whisper_lock)\.py|job-resources\.json)")
+# What the cut-out of the person loads from the ad and from media/: PersonCutter.Files (SequencePerson.cs), without the worker's own.
+PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/module_home)\.py", r"media/(__init__|checkout|keys|media_cache|media_tools|safe_write)\.py")
 
 # {example of the Core: test of the screen that reads the same one}
 SCREEN_EXAMPLES = {"caption-contrast": "captionContrast", "color-curves": "sequenceColor", "source-framing": "sequenceFraming", "word-box": "sequenceWordBox"}
@@ -307,6 +306,10 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/NarrationVoices/NarrationEngines\.cs)$", {"library": None}),
     (r"formats/formats\.json$", FORMAT_PARITY),
     (r"formats/.*\.py$", FORMAT_USERS),
+    # the tools for video, safe writing and cache, under all the ad: who uses them runs as when they were in verticalad/scripts/comum. The cut-out
+    # (PERSON_FILES) and what the API copies are further down. test_suite_map.py reads who imports media/ and fails when a suite is missing
+    (r"media/(?!tests/|.*\.md$)", {"vertical-ad": None, "scene3d": AD_USERS_SCENE3D, "library": None,
+                                   "scripts": ["test_ad_subjects.py", "test_retrato_modulos.py", "test_suite_map.py"]}),
     (r"worker/", {"worker": None}),
     # the real errors of yt-dlp, which Python and C# must read the same way
     (r"worker/(tests/fixtures/ytdlp-errors\.json|youtube/)", {"api": ["--filter", "FullyQualifiedName~YtDlp"]}),
@@ -373,13 +376,13 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Api/appsettings\.json$", {"scripts": ["test_ffmpeg_version.py"]}),
     (r"library/index\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
     (r"scheduler/scheduler\.py$", {"audio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),
-    (r"verticalad/scripts/comum/face\.py$", {"worker": ["test_reframing_follow.py"]}),
+    (r"(verticalad/scripts/comum/face|media/(__init__|media_tools))\.py$", {"worker": ["test_reframing_follow.py"]}),
     # a test that starts to read another module needs a rule here
     (r"(?!scripts/).*\btests?/.*\.(py|cs|tsx?|mjs)$", {"scripts": ["test_map_reads.py"]}),
     # it looks for the classes that the rules above name, and for the marks of the tests end to end
     (r"backend/tests/.*\.cs$", {"scripts": ["test_suite_map.py"]}),
     # what the API copies beside its DLL (ClipForge.Api.csproj) and runs
-    (r"(worker/reframing/detect|verticalad/scripts/comum/(face|media_tools))\.py$",
+    (r"(worker/reframing/detect|verticalad/scripts/comum/face|media/(__init__|media_tools))\.py$",
      {"api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     *((rf"scripts/testrunner/{part}\.py$", {"scripts": tests and [*(f"test_{name}.py" for name in tests), *RUNNER_ALWAYS]})
       for part, tests in RUNNER_PARTS.items()),

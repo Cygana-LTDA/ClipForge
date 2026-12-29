@@ -19,8 +19,6 @@ import adlib
 import audio
 import base_stage
 import build
-import media_cache
-import media_tools
 import overlay_folder
 import preview
 import review
@@ -28,7 +26,8 @@ import scheduler
 import speech
 import take_speech
 import words_stage
-from build_cache import file_stamp, input_key, tool_stamp
+from media import media_cache, media_tools
+from media.keys import file_stamp, input_key, tool_stamp
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")
 
@@ -455,15 +454,15 @@ def test_publish_never_replaces_an_existing_entry(tmp_path):
 
 
 CHILD = """
-import sys
+import json, sys
 sys.path.insert(0, sys.argv[1])
-import media_cache
+from media import media_cache
 media_cache.set_root(sys.argv[2])
 cid = media_cache.source_id(sys.argv[3])
 dest = media_cache.entry("words", cid, "same-key", ".json")
 for i in range(30):
     media_cache.write_entry_json(dest, {"source": cid, "words": [{"text": "x", "start": 0.0, "end": 0.1}]})
-    assert media_cache.read_words_entry(dest) == [{"text": "x", "start": 0.0, "end": 0.1}]
+    assert json.loads(dest.read_text(encoding="utf-8"))["words"] == [{"text": "x", "start": 0.0, "end": 0.1}]
 print(cid)
 """
 
@@ -471,7 +470,7 @@ print(cid)
 def test_concurrent_writers_of_the_same_entry(tmp_path):
     raw = tmp_path / "raw.bin"
     raw.write_bytes(os.urandom(1 << 20))
-    procs = [subprocess.Popen([sys.executable, "-c", CHILD, str(Path(adlib.__file__).parent), str(tmp_path / "c"), str(raw)],
+    procs = [subprocess.Popen([sys.executable, "-c", CHILD, str(media_cache.REPO), str(tmp_path / "c"), str(raw)],
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(4)]
     results = [p.communicate(timeout=60) for p in procs]
     assert all(p.returncode == 0 for p in procs), [r[1].decode(errors="replace") for r in results]

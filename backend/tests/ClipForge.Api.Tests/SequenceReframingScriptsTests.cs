@@ -12,7 +12,7 @@ public sealed class SequenceReframingScriptsTests
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "reframing");
         Assert.Equal(SequenceReviewRenderer.DetectorFiles.Order(StringComparer.Ordinal),
-            Directory.GetFiles(directory, "*.py").Select(file => Path.GetFileName(file)!).Order(StringComparer.Ordinal));
+            Directory.GetFiles(directory, "*.py", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(directory, file).Replace('\\', '/')).Order(StringComparer.Ordinal));
         var input = Path.GetTempFileName();
         try
         {

@@ -14,7 +14,6 @@ import base_stage
 import cached_blocks
 import compose_stage
 import final_video
-import media_tools
 import plate_filters
 import sfxfile
 import speed_ramp
@@ -26,7 +25,8 @@ from audio.base import gravacao
 from audio.compor import efeitos_simples
 from audio.editar import mistura_ffmpeg
 from audio.tratar import voz
-from build_cache import input_key
+from media import media_tools
+from media.keys import input_key
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "backend" / "tests" / "ClipForge.Core.Tests" / "Fixtures" / "vertical-ad"
 TRACK = {"path": Path("trilha.wav"), "id": "trilha", "generated": False, "approved": True, "duration": 60.0, "bpm": 120.0, "dropAt": 20.0, "outroAt": 55.0}

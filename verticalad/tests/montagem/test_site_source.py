@@ -14,13 +14,12 @@ import pytest
 
 import adlib
 import layer_plan
-import media_cache
-import media_tools
 import module_home
 import overlay_folder
 import pagetext
 import review
 import site_source
+from media import media_cache, media_tools
 
 MODULE = module_home.MODULE_DIR
 FIXTURE = MODULE / "tests" / "fixtures" / "site" / "index.html"

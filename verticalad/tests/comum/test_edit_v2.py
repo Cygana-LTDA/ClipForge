@@ -11,11 +11,11 @@ import pytest
 import adlib
 import base_stage
 import layer_plan
-import media_tools
 import migrate_edit
 import module_home
 import plate_filters
 import take_plates
+from media import media_tools
 
 REPO = module_home.MODULE_DIR.parent
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "edit-v2"

@@ -14,11 +14,11 @@ import pytest
 
 import adlib
 import base_stage
-import media_tools
 import module_home
 import plate_filters
 import preview
 import take_plates
+from media import media_tools
 
 
 def _doc(takes, version=2, brand="shiva-labs"):

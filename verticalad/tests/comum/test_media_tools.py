@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-import media_tools
+from media import media_tools
 
 NAMED = "lut3d=file=<cor-0123456789abcdef0123456789abcdef-0.cube>"
 

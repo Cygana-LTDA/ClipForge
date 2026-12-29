@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import media_tools
 import sheet
+from media import media_tools
 
 pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not on PATH")
 

@@ -9,10 +9,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
-import media_cache
-import media_tools
 import module_home
-import safe_write
+from media import media_cache, media_tools, safe_write
 
 REPO = module_home.MODULE_DIR.parent
 TRACKS = REPO / "Clips" / "_trilhas"      # the tracks of this machine and their catalog, outside Git

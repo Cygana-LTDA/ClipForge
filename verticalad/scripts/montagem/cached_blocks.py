@@ -11,11 +11,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import ad_files
 import adlib
-import media_tools
 import plate_filters
 import scheduler
-from build_cache import code_digest, file_stamp, input_key, other_code, tool_stamp
-from safe_write import write_json
+from build_cache import code_digest, other_code
+from media import media_tools
+from media.keys import file_stamp, input_key, tool_stamp
+from media.safe_write import write_json
 
 # Block mode (build.py --blocks, or CLIPFORGE_VERTICAL_AD_BLOCKS=1): see BLOCK_SECONDS.
 BLOCKS_ENV = "CLIPFORGE_VERTICAL_AD_BLOCKS"

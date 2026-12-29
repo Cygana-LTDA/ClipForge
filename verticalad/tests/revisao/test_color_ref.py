@@ -11,7 +11,7 @@ import pytest
 
 import color_preview
 import frame_determinism
-import media_tools
+from media import media_tools
 
 SCRIPTS = color_preview.Path(color_preview.__file__).parent
 

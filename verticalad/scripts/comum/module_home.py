@@ -1,41 +1,20 @@
-"""Where this module is on the machine: its folders, the main checkout behind a git worktree, the Node modules of the renderer and
-the data files its pages read."""
+"""Where this module is on the machine: its folders, the Node modules of the renderer (here or in the main checkout behind a git worktree)
+and the data files its pages read."""
 from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 
-import media_tools
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import adpaths  # noqa: E402,F401  (every subject folder, scheduler/ and the repository on sys.path)
+from media import checkout, media_tools
 
 MODULE_DIR = Path(__file__).resolve().parents[2]      # verticalad/: renderer/, template/, covers/
 # The brand kits are content of the Skill. The one place that names their folder (covers/cover.js has the same
 # path in Node; tests/recorte/test_cover.py compares the two).
 BRANDS_DIR = MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "brands"
-
-
-def main_checkout(start: Path) -> Path | None:
-    """The main checkout of the git worktree that holds `start`, or None (not a worktree, or unreadable).
-
-    A worktree's root has a `.git` FILE ("gitdir: <main>/.git/worktrees/<name>"); that folder's
-    `commondir` points to the shared `<main>/.git`, whose parent is the main checkout. Read without
-    running git (the scripts must not depend on it being on PATH)."""
-    for root in [start, *start.parents]:
-        marker = root / ".git"
-        if marker.is_dir():
-            return None                      # the main checkout itself (or a plain clone)
-        if not marker.is_file():
-            continue
-        try:
-            text = marker.read_text(encoding="utf-8").strip()
-            if not text.startswith("gitdir:"):
-                return None
-            gitdir = Path(text[len("gitdir:"):].strip())
-            common = (gitdir / (gitdir / "commondir").read_text(encoding="utf-8").strip()).resolve()
-        except OSError:
-            return None
-        return common.parent if common.name == ".git" else None
-    return None
 
 
 def renderer_ready(renderer: Path) -> bool:
@@ -50,7 +29,7 @@ def renderer_ready(renderer: Path) -> bool:
     careless cleanup (rm -rf) would follow into the main checkout."""
     if (renderer / "node_modules" / "puppeteer-core").exists():
         return True
-    main = main_checkout(renderer.resolve())
+    main = checkout.main_checkout(renderer.resolve())
     if main is None:
         return False
     try:
@@ -79,7 +58,7 @@ def renderer_ready(renderer: Path) -> bool:
 def renderer_missing(renderer: Path) -> str:
     """The message of a build that cannot load the renderer's modules: what is missing and the command,
     which the agent only runs with the user's OK (npm install downloads puppeteer-core)."""
-    main = main_checkout(renderer.resolve())
+    main = checkout.main_checkout(renderer.resolve())
     why = f"faltam os módulos do renderizador em {renderer / 'node_modules'}"
     if main is not None:
         why += (f"; esta é uma worktree e a checkout principal ({main}) não serve: não tem node_modules ou o "

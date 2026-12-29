@@ -22,9 +22,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
 import capstyle
-import media_tools
 import module_home
 import preview
+from media import media_tools
 
 LOOKS = module_home.MODULE_DIR / "caption-looks.json"
 CROP_TOP, CROP_H = 700, 760   # output rows shown of the 1920: the same in every cell, so a different height shows

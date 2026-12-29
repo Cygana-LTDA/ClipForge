@@ -11,10 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import ad_files
 import adlib
-import media_cache
-import media_tools
 import module_home
-from safe_write import write_json
+from media import media_cache, media_tools
+from media.safe_write import write_json
 
 SITE_TAIL = 0.5          # seconds recorded past the last frame a take shows (and 1 s past the last scroll key)
 

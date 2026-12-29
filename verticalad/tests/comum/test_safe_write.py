@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-import safe_write
+import adpaths
+from media import safe_write
 
 real_replace = os.replace
 
@@ -69,11 +70,11 @@ def test_the_app_reading_the_stems_does_not_stop_the_build(tmp_path, held):
 
 
 def test_nobody_writes_a_small_file_apart():
-    """A text written beside the file and put in its place is safe_write's work, which waits for who is reading. The two files left out give way
+    """A text written beside the file and put in its place is safe_write's work, which waits for who is reading. The files left out give way
     on purpose: what they write is a copy another build may be making at the same moment."""
     apart = re.compile(r"(\w+)\.write_text\((?:(?!\ndef ).)*?os\.replace\(\1,", re.S)
-    scripts = Path(safe_write.__file__).resolve().parents[1]
-    assert {p.name for p in scripts.rglob("*.py") if apart.search(p.read_text(encoding="utf-8"))} == {"safe_write.py", "adcolor.py", "media_cache.py"}
+    media = Path(safe_write.__file__).resolve().parent
+    assert {p.name for home in (media, adpaths.SCRIPTS) for p in home.rglob("*.py") if "tests" not in p.parts and apart.search(p.read_text(encoding="utf-8"))} == {"safe_write.py", "adcolor.py", "media_cache.py", "reuse_report.py"}
 
 
 def test_a_reader_that_never_lets_go_is_the_error_of_windows(tmp_path, held):
@@ -88,7 +89,7 @@ def test_a_reader_that_never_lets_go_is_the_error_of_windows(tmp_path, held):
 
 # In a program of its own, which the test ends: whoever goes back to tempfile makes it try two billion names in a folder without permission.
 REFUSED = """import sys; from pathlib import Path; sys.path.insert(0, r'{scripts}')
-import adpaths, ad_files, media_cache, safe_write
+import adpaths, ad_files; from media import media_cache, safe_write
 file = Path(sys.argv[1]) / 'review.json'
 for write in (lambda: safe_write.write_text(file, 'x'), lambda: media_cache.temp_for(file), lambda: ad_files.temp_sibling(file)):
     try: write(); print('gravou')
@@ -98,7 +99,7 @@ for write in (lambda: safe_write.write_text(file, 'x'), lambda: media_cache.temp
 
 @pytest.mark.skipif(os.name != "nt", reason="tempfile only insists on Windows")
 def test_a_folder_without_permission_is_an_error_at_once(tmp_path):
-    code = REFUSED.format(scripts=Path(safe_write.__file__).resolve().parents[1])
+    code = REFUSED.format(scripts=adpaths.SCRIPTS)
     rule = ["icacls", str(tmp_path)]
     subprocess.run([*rule, "/deny", "*S-1-1-0:(WD)"], check=True, capture_output=True)       # Everyone: no new files
     try:

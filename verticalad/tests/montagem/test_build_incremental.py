@@ -12,13 +12,12 @@ import pytest
 import ad_files
 import adlib
 import build
-import media_cache
-import media_tools
 import module_home
 import scheduler
 import speech
 import take_speech
 from build_cache import workspace_lock
+from media import media_cache, media_tools
 from test_build_compose import write_png
 
 

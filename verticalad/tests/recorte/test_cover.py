@@ -16,8 +16,8 @@ import pytest
 
 import cover_frames
 import matte
-import media_tools
 import module_home
+from media import media_tools
 
 COVER = module_home.MODULE_DIR / "covers" / "cover.js"
 PUPPETEER = module_home.MODULE_DIR / "renderer" / "node_modules" / "puppeteer-core"

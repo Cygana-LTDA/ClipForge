@@ -13,17 +13,18 @@ import adcolor
 import adlib
 import cached_blocks
 import contact_shadow
-import media_cache
-import media_tools
 import plate_filters
+import reuse_report
 import scene_light
 import scene_mask
 import scene_move
 import scheduler
 import speed_ramp
 import take_plates
-from build_cache import StageReceipt, code_digest, file_stamp, input_key, tool_stamp
+from build_cache import StageReceipt, code_digest
 from layer_plan import invented_layers, take_contact_shadows, wants_tonemap
+from media import media_tools
+from media.keys import file_stamp, input_key, tool_stamp
 
 
 def layer_stamps(ed: adlib.Edit, k: adlib.Take) -> list:
@@ -159,7 +160,7 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
         media_tools.log("base: reconstruindo montagem de imagem" + (" por blocos" if blocks else ""))
     # The manifest describes the segments of a block-built base.mp4; it must never outlive it.
     manifest.unlink(missing_ok=True)
-    with media_cache.reuse_scope(work, "plates", media_tools.log):
+    with reuse_report.reuse_scope(work, "plates", media_tools.log):
         take_plates.build_plates(ed, work, cache, dict(enumerate(parts)))
     if blocks:
         cached_blocks.base_from_blocks(ed, work, cache, parts, output)

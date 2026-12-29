@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-import media_tools
 import plate
+from media import media_tools
 
 MODULE = Path(__file__).resolve().parents[2]
 SITE_JS = MODULE / "renderer" / "site.cjs"

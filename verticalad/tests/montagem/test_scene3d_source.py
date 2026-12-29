@@ -21,14 +21,13 @@ import base_stage
 import build
 import build_stages
 import compose_stage
-import media_cache
-import media_tools
 import module_home
 import overlay_folder
 import review
 import scene3d_source
 import ui_frames
 import words_stage
+from media import media_cache, media_tools
 
 REPO = module_home.MODULE_DIR.parent
 PILOT = REPO / "scene3d" / "pilots" / "pixel-escritorio"
