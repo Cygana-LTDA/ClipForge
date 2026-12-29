@@ -13,7 +13,7 @@ import type { EditorDeskState } from './useEditorDesk'
 export default function DeskHeader({ state, picker, ready }: { state: EditorDeskState; picker?: ReactNode; ready: boolean }) {
   const { desk, unavailable, searching, setSearching } = state
   const location = useSyncExternalStore(subscribeLocation, readLocation)
-  useDeskKeys(id => { if (!unavailable(toolOf(id)!)) desk.openTool(id) })
+  useDeskKeys(id => { if (!unavailable(toolOf(id)!)) desk.openTool(id) }, desk.area === 'edit' || desk.area === 'color')
   return <header className="desk-header">
     <h1 className="visually-hidden">Edição</h1>
     <a className="desk-back" href={workspacePaths.editing} aria-label="Escolher outro projeto" title="Escolher outro projeto">←</a>

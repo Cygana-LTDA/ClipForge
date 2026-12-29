@@ -10,10 +10,10 @@ function toolOfKey({ key, shiftKey }: KeyboardEvent): ToolId | undefined {
   return letter === 'y' ? 'redo' : letter === 'k' ? 'search' : undefined
 }
 
-/** The keys that work in every area of Edição. */
-export function useDeskKeys(open: (id: ToolId) => void) {
-  const latest = useRef(open)
-  useEffect(() => { latest.current = open })
+/** The keys that work in every area of Edição. `timeline`: whether it is in sight. Undoing and redoing out of sight would change the version without anybody seeing it. */
+export function useDeskKeys(open: (id: ToolId) => void, timeline: boolean) {
+  const latest = useRef({ open, timeline })
+  useEffect(() => { latest.current = { open, timeline } })
   useEffect(() => {
     const listen = (event: KeyboardEvent) => {
       if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey) return
@@ -23,7 +23,7 @@ export function useDeskKeys(open: (id: ToolId) => void) {
       // A panel over the screen, as the one of the colour, has its own keys.
       const covered = document.querySelector('dialog[open]')
       if (!covered || id === 'search') event.preventDefault()
-      if (!covered) latest.current(id)
+      if (!covered && (id === 'search' || latest.current.timeline)) latest.current.open(id)
     }
     window.addEventListener('keydown', listen)
     return () => window.removeEventListener('keydown', listen)

@@ -137,6 +137,22 @@ test('the keys of «Desfazer» and «Refazer» are of the field while the person
   assert.equal(await page.evaluate('window.asked.length'), 1)
 })
 
+test('where the timeline is out of sight, the keys of «Desfazer» and «Refazer» do not change the version', { skip }, async () => {
+  await open()
+  for (const area of ['editing-review', 'editing-renders']) {
+    await page.evaluate(`location.hash = "${area}"`)
+    await page.settle()
+    await page.key('z', { ctrl: true })
+    await page.key('y', { ctrl: true })
+    await page.settle()
+    assert.deepEqual(await page.evaluate('window.asked'), [], area)
+  }
+  await page.evaluate('location.hash = "editing-sequence"')
+  await page.settle()
+  await page.key('z', { ctrl: true })
+  await page.until('window.asked.length === 1')
+})
+
 test('a change that the server refuses says why, cannot be applied and gives its place to the next', { skip }, async () => {
   await open()
   await page.evaluate('window.refuse = "Este trecho é curto demais."')
