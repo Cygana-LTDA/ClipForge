@@ -27,7 +27,7 @@ def _layout(tmp_path: Path, lock_main: bytes = b"lock", lock_wt: bytes = b"lock"
 def test_a_worktree_uses_the_main_checkouts_modules_through_node_path(tmp_path, monkeypatch):
     monkeypatch.delenv("NODE_PATH", raising=False)
     main, main_r, wt_r = _layout(tmp_path)
-    assert module_home._main_checkout(wt_r) == main.resolve()
+    assert module_home.main_checkout(wt_r) == main.resolve()
     assert module_home.renderer_ready(wt_r)
     assert os.environ["NODE_PATH"].split(os.pathsep)[0] == str((main_r / "node_modules").resolve())
     assert module_home.renderer_ready(wt_r)                  # idempotent: not added twice
@@ -58,6 +58,6 @@ def test_a_different_lock_or_no_modules_in_the_main_checkout_is_not_ready(tmp_pa
 def test_the_main_checkout_and_its_own_modules(tmp_path, monkeypatch):
     monkeypatch.delenv("NODE_PATH", raising=False)
     _, main_r, _ = _layout(tmp_path)
-    assert module_home._main_checkout(main_r) is None
+    assert module_home.main_checkout(main_r) is None
     assert module_home.renderer_ready(main_r)               # its own node_modules
     assert "NODE_PATH" not in os.environ

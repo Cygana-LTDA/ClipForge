@@ -14,7 +14,7 @@ MODULE_DIR = Path(__file__).resolve().parents[2]      # verticalad/: renderer/, 
 BRANDS_DIR = MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "brands"
 
 
-def _main_checkout(start: Path) -> Path | None:
+def main_checkout(start: Path) -> Path | None:
     """The main checkout of the git worktree that holds `start`, or None (not a worktree, or unreadable).
 
     A worktree's root has a `.git` FILE ("gitdir: <main>/.git/worktrees/<name>"); that folder's
@@ -50,7 +50,7 @@ def renderer_ready(renderer: Path) -> bool:
     careless cleanup (rm -rf) would follow into the main checkout."""
     if (renderer / "node_modules" / "puppeteer-core").exists():
         return True
-    main = _main_checkout(renderer.resolve())
+    main = main_checkout(renderer.resolve())
     if main is None:
         return False
     try:
@@ -79,7 +79,7 @@ def renderer_ready(renderer: Path) -> bool:
 def renderer_missing(renderer: Path) -> str:
     """The message of a build that cannot load the renderer's modules: what is missing and the command,
     which the agent only runs with the user's OK (npm install downloads puppeteer-core)."""
-    main = _main_checkout(renderer.resolve())
+    main = main_checkout(renderer.resolve())
     why = f"faltam os módulos do renderizador em {renderer / 'node_modules'}"
     if main is not None:
         why += (f"; esta é uma worktree e a checkout principal ({main}) não serve: não tem node_modules ou o "

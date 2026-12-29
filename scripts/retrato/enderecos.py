@@ -81,4 +81,4 @@ FILES = {
 }
 
 # A function that changed its name when it moved: {"piece.old name": "new name"}. The old name is still tried.
-RENAMED: dict[str, str] = {}
+RENAMED: dict[str, str] = {"checkout._main_checkout": "main_checkout"}

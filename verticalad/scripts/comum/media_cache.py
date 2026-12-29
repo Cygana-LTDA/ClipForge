@@ -75,7 +75,7 @@ def root() -> Path:
 
 def legacy_checkouts() -> list[Path]:
     """This checkout and, in a git worktree, the main one: where the old default folders may be."""
-    main = module_home._main_checkout(REPO)
+    main = module_home.main_checkout(REPO)
     return [REPO, *([main] if main is not None and main != REPO else [])]
 
 
