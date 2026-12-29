@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 import color_preview
-import media_tools
 import module_home
+from media import media_tools
 
 SCRIPTS = Path(color_preview.__file__).parent
 

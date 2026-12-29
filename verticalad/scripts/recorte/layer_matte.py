@@ -25,9 +25,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
-import media_cache
-import media_tools
 import scene_mask
+from media import media_cache, media_tools
 
 
 def _lead_frames(ed, k) -> int:

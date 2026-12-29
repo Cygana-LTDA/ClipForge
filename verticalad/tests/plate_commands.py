@@ -3,8 +3,8 @@ as it was before it could read a clipforge.grade are in fixtures/edit-v2/plate-c
 import json
 
 import adlib
-import media_tools
 import take_plates
+from media import media_tools
 
 FACE = {"source": "cam", "matte": "auto", "scale": 0.52, "x": -30, "y": 922, "feather": {"right": 220}, "alpha": [120, 235]}
 LOOKS = {

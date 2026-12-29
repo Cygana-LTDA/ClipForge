@@ -36,8 +36,7 @@ def ad_grade():
 
 def media_tools():
     """FFmpeg and ffprobe, as the ad opens a recording."""
-    scripts_on_path()
-    import media_tools as m
+    from media import media_tools as m
     return m
 
 
@@ -101,8 +100,7 @@ def matte():
 
 
 def media_cache():
-    scripts_on_path()
-    import media_cache as m
+    from media import media_cache as m
     return m
 
 

@@ -22,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
-import media_cache
+from media import media_cache
 
 SCHEMA = "clipforge.site-scroll"
 CHECKED_ROLES = ("ui", "cta")   # captions and data-safe="decor" (outlines drawn around the text) stay out

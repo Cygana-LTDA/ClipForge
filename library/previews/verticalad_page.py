@@ -18,10 +18,10 @@ sys.path.insert(0, str(ROOT / "verticalad/scripts"))
 import adpaths  # noqa: E402,F401
 import caption_options  # noqa: E402
 import capstyle  # noqa: E402
-import media_tools  # noqa: E402
 import module_home  # noqa: E402
 import overlay_folder  # noqa: E402
 import preview  # noqa: E402
+from media import media_tools  # noqa: E402
 
 SAMPLES = Path(__file__).with_name("verticalad_samples.js")
 BRAND = "pixel"                       # any kit serves: it only lends the font and the colours

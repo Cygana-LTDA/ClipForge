@@ -14,8 +14,8 @@ import pytest
 
 import adlib
 import layer_plan
-import media_tools
 import speed_ramp
+from media import media_tools
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 

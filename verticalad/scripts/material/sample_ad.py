@@ -31,9 +31,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib  # noqa: E402
-import media_cache  # noqa: E402
 import speech  # noqa: E402
 import take_speech  # noqa: E402
+from media import media_cache  # noqa: E402
 
 MARK = "sample-ad.json"                    # in --out: this folder was made here and may be made again
 FPS, W, H = 30, 1080, 1920

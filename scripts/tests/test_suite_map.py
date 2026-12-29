@@ -17,6 +17,7 @@ import skills_catalog  # noqa: E402
 import suite_map  # noqa: E402
 
 TAUGHT_TEST = "test_check_skills.py::test_repository_follows_the_standard"
+MEDIA_USERS = {"media": [], "vertical-ad": [], "scene3d": suite_map.AD_USERS_SCENE3D, "library": [], "scripts": ["test_ad_subjects.py", "test_retrato_modulos.py", "test_suite_map.py"]}
 
 
 def test_every_suite_points_at_something_that_exists():
@@ -61,14 +62,18 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["animation/render/lib/a.mjs"], {"animation-render": []}),
     (["animation/src/a.ts"], {"animation": [], "animation-render": [], "frontend": []}),
     (["animation/scripts/new-template.ts"], {"animation": []}),
-    (["verticalad/scripts/comum/media_cache.py"], {"scripts": [], "vertical-ad": [], "worker": ["test_person_matting.py"], "scene3d": suite_map.AD_USERS_SCENE3D}),
+    (["verticalad/scripts/comum/module_home.py"], {"scripts": [], "vertical-ad": [], "worker": ["test_person_matting.py"], "scene3d": suite_map.AD_USERS_SCENE3D}),
+    # the tools of media/ call who uses them, by import or by the copy beside the API
+    (["media/tests/test_media_tools.py"], {"media": [], "scripts": ["test_map_reads.py"]}),
+    (["media/media_cache.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py"]}),
+    (["media/media_tools.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py", "test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     (["animation/fixtures/x.json"], {"core": ["--filter", "FullyQualifiedName~Animation"], "animation": []}),
     (["scripts/check_skills.py"], {"scripts": []}),
     (["docs/index.html", "skills/clipforge-vertical-ad/SKILL.md"], {"scripts": []}),
     # a contract shared by Python and C# runs on both sides
     (["scheduler/job-resources.json"],
      {"scripts": [], "scheduler": [], "vertical-ad": suite_map.SCHEDULER_USERS_AD, "animation-benchmarks": [], "scene3d": ["test_render.py"],
-      "worker": ["test_person_matting.py"], "api": suite_map.SCHEDULER_FILTER}),
+      "api": suite_map.SCHEDULER_FILTER}),
     (["backend/src/ClipForge.Api/Services/Scheduling/JobResourceTable.cs"],
      {"scheduler": suite_map.SCHEDULER_TESTS, "api": []}),
     (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": suite_map.SCHEDULER_TESTS, "api": [], "scripts": ["test_map_reads.py", "test_suite_map.py"]}),
@@ -219,7 +224,7 @@ def test_the_contract_filters_of_the_quick_level_still_name_something():
                     assert found and (not test or f"def {test}(" in (common.ROOT / found[0]).read_text(encoding="utf-8")), (suite, args)
 
 
-def test_every_file_the_application_loads_from_the_ad_or_the_queue_calls_the_test_that_checks_the_list():
+def test_every_file_the_application_loads_from_another_module_calls_the_test_that_checks_the_list():
     root = common.ROOT
     editing = root / "backend/src/ClipForge.Api/Services/Editing"
     names = lambda file, field: re.findall(r'"([\w./-]+\.(?:py|json))"', (editing / file).read_text(encoding="utf-8").split(f"string[] {field} =")[1].split(";")[0])
@@ -228,7 +233,7 @@ def test_every_file_the_application_loads_from_the_ad_or_the_queue_calls_the_tes
     for path in person:
         assert "worker" in suite_map.plan_changed([path])[0], path
     for name in detector:
-        path = "worker/reframing/detect.py" if name == "detect.py" else f"verticalad/scripts/comum/{name}"
+        path = {"detect.py": "worker/reframing/detect.py", "face.py": "verticalad/scripts/comum/face.py"}.get(name, name)
         assert (root / path).is_file() and "FullyQualifiedName~SequenceReframing" in suite_map.plan_changed([path])[0]["api"][1], path
 
 
@@ -324,6 +329,34 @@ def test_a_piece_of_the_sound_calls_the_suite_of_who_takes_it_from_the_door():
     files = {name: reached_in_the_sound(f"audio/{door[name].split(':')[0].replace('.', '/')}.py") for name, _ in taken}
     calls = {file: suite_map.plan_changed([file])[0] for file in set().union(*files.values())}
     late = {f"{name}: {file} não chama {suite}" for name, suite in taken for file in files[name] if suite not in calls[file]}
+    assert not late, "ponha a regra em CHANGE_RULES, no scripts/suite_map.py"
+
+
+def media_imports(source: str) -> set[str]:
+    """The files of media/ that a program imports, also inside a function."""
+    if "media" not in source:
+        return set()
+    said = {m for n in ast.walk(ast.parse(source)) for m in ([n.module, *(f"{n.module}.{a.name}" for a in n.names)] if isinstance(n, ast.ImportFrom) and n.module and not n.level
+                                                             else [a.name for a in n.names] if isinstance(n, ast.Import) else ())}
+    return {path for m in said if m.split(".")[0] == "media" for path in (f"{m.replace('.', '/')}.py", f"{m.replace('.', '/')}/__init__.py") if (common.ROOT / path).is_file()}
+
+
+def test_a_tool_of_media_calls_the_suite_of_every_module_that_imports_it():
+    """Also through another tool: the plates take media_cache, which takes safe_write and checkout."""
+    listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=common.ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout.splitlines()
+    text = {name: (common.ROOT / name).read_text(encoding="utf-8-sig") for name in listed if "tests" not in name.split("/") and (common.ROOT / name).is_file()}
+    own = {name: media_imports(source) for name, source in text.items() if name.startswith("media/")}
+    suite_of = {step.target.split("/")[0]: suite for suite, (*_, step) in suite_map.SUITES.items() if step.kind == "pytest"}
+    users = {(name.split("/")[0], file) for name, source in text.items() if name.split("/")[0] not in ("media", "scripts") for file in media_imports(source)}
+    assert {"verticalad", "scene3d", "library"} <= {module for module, _ in users} and len(own) > 5, "the reader of the imports stopped finding them"
+    late = set()
+    for module, file in users:
+        seen, left = set(), [file]
+        while left:
+            if (one := left.pop()) not in seen:
+                seen.add(one)
+                left += own[one]
+        late |= {f"{one} não chama {suite_of.get(module, module)}" for one in seen if suite_of.get(module) not in suite_map.plan_changed([one])[0]}
     assert not late, "ponha a regra em CHANGE_RULES, no scripts/suite_map.py"
 
 

@@ -1,37 +1,15 @@
 """Local receipts for completed stages of a vertical-ad build."""
 import hashlib
 import json
-import shutil
-import stat
 import sys
 from contextlib import contextmanager
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-import safe_write
+from media import safe_write
+from media.keys import content_hash, file_stamp
 from whisper_lock import try_lock, unlock
-
-
-def file_stamp(path: Path) -> list | None:
-    try:
-        info = path.stat()
-    except FileNotFoundError:
-        return None
-    if not stat.S_ISREG(info.st_mode) or not info.st_size:
-        return None
-    # Adding a hard link updates ctime on some filesystems without changing the artifact.
-    return [str(path.resolve()), info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns]
-
-
-def tool_stamp(name: str) -> list | None:
-    executable = shutil.which(name)
-    return file_stamp(Path(executable)) if executable else None
-
-
-def input_key(*values) -> str:
-    data = json.dumps(values, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
 def code_digest(drawn: list) -> str:
@@ -42,10 +20,6 @@ def code_digest(drawn: list) -> str:
 def other_code(now: str, always: str) -> list:
     """The piece of a key that says the code draws another way. Nothing while it is the way of always, so the keys already made stand."""
     return [] if now == always else [{"code": now}]
-
-
-def content_hash(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def tree_content(root: Path) -> list:

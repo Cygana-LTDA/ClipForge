@@ -14,12 +14,12 @@ import ad_timing
 import adlib
 import base_stage
 import build
-import media_cache
 import module_home
 import overlay_folder
 import plate_filters
 import speech
 import take_speech
+from media import media_cache
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="ffmpeg not on PATH")
 

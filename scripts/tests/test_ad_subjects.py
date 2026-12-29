@@ -154,7 +154,8 @@ def test_a_script_that_imports_another_folder_calls_adpaths_first():
         source = (AD / "scripts" / subject / f"{name}.py").read_text(encoding="utf-8-sig")
         lines = {m: n.lineno for n in ast.walk(ast.parse(source)) if isinstance(n, (ast.Import, ast.ImportFrom))
                  for m in ([a.name for a in n.names] if isinstance(n, ast.Import) else [n.module])}
-        other = [line for m, line in lines.items() if m in queue or known.get(m, subject) != subject]
+        # the folder of the ad is alone on sys.path when one of its files is the command: media/ and audio/ are at the root of the repository
+        other = [line for m, line in lines.items() if m in queue or m and m.split(".")[0] in ("audio", "media") or known.get(m, subject) != subject]
         if other and not lines.get("adpaths", 10 ** 9) < min(other):
             wrong.append(name)
     assert wrong == []
@@ -170,10 +171,10 @@ def test_the_room_and_the_plan_of_the_person_do_not_load_the_assembler():
 
 def test_the_tools_do_not_load_the_rules_of_the_ad():
     """The application copies face.py and matte.py with the tools they open (SequenceReframingRenderer.cs, SequencePerson.cs): a rule of
-    edit.json that changes must not reach them, nor make a review of Edição again."""
+    edit.json that changes must not reach them, nor make a review of Edição again. The tools of media/ use nothing of the ad (boundaries.json)."""
     rules = {"adlib", "ad_grade", "ad_limits", "capstyle", "field_check"}
     assert loaded_with({"adlib"}) >= rules
-    assert not loaded_with({"face", "matte", "media_tools", "speech", "module_home", "media_cache", "build_cache"}) & rules
+    assert not loaded_with({"face", "matte", "speech", "module_home", "build_cache"}) & rules
 
 
 def loaded_with(names: set[str]) -> set[str]:

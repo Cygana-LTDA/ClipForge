@@ -15,9 +15,9 @@ import ad_files
 import ad_sound
 import adlib
 import compose_stage
-import media_tools
 import module_home
 import ui_frames
+from media import media_tools
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
                                 reason="ffmpeg/ffprobe not on PATH")

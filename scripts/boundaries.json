@@ -12,6 +12,10 @@
     "formats": {"what": "formatos de vídeo de todos"},
     "frontend": {"what": "tela"},
     "library": {"what": "lista única do que cada módulo tem para reusar"},
+    "media": {
+      "what": "vídeo, gravação segura e cache, para todos os módulos; não usa nenhum deles",
+      "door": ["media.checkout", "media.keys", "media.media_cache", "media.media_tools", "media.safe_write"]
+    },
     "pixelstudio": {"what": "estúdio de pixel art"},
     "scene3d": {"what": "Cenário 3D"},
     "scheduler": {"what": "fila da máquina"},
@@ -35,15 +39,11 @@
       "debt": {"backend/src/ClipForge.Api/Services/Motion/MotionTools.cs": ["frontend/src/motion/canvas.mjs"]}
     },
     "backend -> library": {"why": "a API lê a lista pelo comando", "door": ["-m library"]},
-    "backend -> scheduler": {
-      "why": "a tabela de memória dos trabalhos é uma só, para C# e Python",
-      "door": ["scheduler/job-resources.json"],
-      "debt_note": "o recorte da pessoa roda de uma cópia, arquivo por arquivo (achado 1)",
-      "debt": {
-        "backend/src/ClipForge.Api/ClipForge.Api.csproj": ["scheduler/job_memory.py", "scheduler/jobqueue.py", "scheduler/machine_usage.py", "scheduler/scheduler.py", "scheduler/whisper_lock.py"],
-        "backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs": ["scheduler/job_memory.py", "scheduler/jobqueue.py", "scheduler/machine_usage.py", "scheduler/scheduler.py", "scheduler/whisper_lock.py"]
-      }
+    "backend -> media": {
+      "why": "o recorte da pessoa e a procura do rosto rodam de uma cópia ao lado da API, arquivo por arquivo",
+      "door": ["media/__init__.py", "media/checkout.py", "media/keys.py", "media/media_cache.py", "media/media_tools.py", "media/safe_write.py"]
     },
+    "backend -> scheduler": {"why": "a tabela de memória dos trabalhos é uma só, para C# e Python", "door": ["scheduler/job-resources.json"]},
     "backend -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "backend -> verticalad": {
       "why": "a API roda a escolha de música do anúncio, que conhece o documento dele",
@@ -54,22 +54,14 @@
           "verticalad/scripts",
           "verticalad/scripts/adpaths.py",
           "verticalad/scripts/comum",
-          "verticalad/scripts/comum/build_cache.py",
           "verticalad/scripts/comum/face.py",
-          "verticalad/scripts/comum/media_cache.py",
-          "verticalad/scripts/comum/media_tools.py",
           "verticalad/scripts/comum/module_home.py",
-          "verticalad/scripts/comum/safe_write.py",
           "verticalad/scripts/recorte",
           "verticalad/scripts/recorte/matte.py"
         ],
         "backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs": [
           "verticalad/scripts/adpaths.py",
-          "verticalad/scripts/comum/build_cache.py",
-          "verticalad/scripts/comum/media_cache.py",
-          "verticalad/scripts/comum/media_tools.py",
           "verticalad/scripts/comum/module_home.py",
-          "verticalad/scripts/comum/safe_write.py",
           "verticalad/scripts/recorte/matte.py"
         ],
         "backend/src/ClipForge.Api/Services/Motion/MotionTools.cs": ["verticalad/renderer/motion.cjs", "verticalad/renderer/svg.cjs"]
@@ -82,6 +74,7 @@
     "library -> animation": {"why": "a lista lê o catálogo de cada módulo"},
     "library -> audio": {"why": "a lista lê o catálogo de cada módulo", "door": ["-m audio", "audio/acervo*", "audio/comandos/acervo.py"]},
     "library -> backend": {"why": "os motores de voz estão no C# e na configuração da API"},
+    "library -> media": {"why": "a prévia do anúncio roda o FFmpeg"},
     "library -> pixelstudio": {"why": "a lista lê o catálogo de cada módulo"},
     "library -> scene3d": {"why": "a lista lê o catálogo de cada módulo e desenha as prévias"},
     "library -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
@@ -90,17 +83,18 @@
       "door": ["verticalad/caption-looks.json", "verticalad/template*", "verticalad/scripts/comum/capstyle.py"],
       "debt_note": "a prévia monta a página por dentro do anúncio",
       "debt": {
-        "library/previews/verticalad_page.py": ["adpaths", "capstyle", "caption_options", "media_tools", "module_home", "overlay_folder", "preview", "verticalad/scripts"]
+        "library/previews/verticalad_page.py": ["adpaths", "capstyle", "caption_options", "module_home", "overlay_folder", "preview", "verticalad/scripts"]
       }
     },
     "pixelstudio -> audio": {"why": "a história ouve a voz e põe os sons e a música"},
     "pixelstudio -> formats": {"why": "os formatos de vídeo são de todos"},
     "pixelstudio -> scheduler": {"why": "a fila da máquina é de todos"},
     "scene3d -> audio": {"why": "a voz da prévia do 3D sai no mesmo volume da voz do anúncio"},
+    "scene3d -> media": {"why": "ler a gravação e achar o recorte no cache da máquina"},
     "scene3d -> scheduler": {"why": "a fila da máquina é de todos"},
     "scene3d -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "scene3d -> verticalad": {
-      "debt_note": "pessoa, rosto e mídia moram no anúncio (achados 1 e 2)",
+      "debt_note": "pessoa e rosto moram no anúncio (achados 1 e 2)",
       "debt": {
         "scene3d/checks/caption.py": ["capcontrast"],
         "scene3d/lint/geometry.py": ["verticalad/scripts/comum/zones.py"],
@@ -113,8 +107,6 @@
           "capgroups",
           "contact_shadow",
           "layer_plan",
-          "media_cache",
-          "media_tools",
           "plate_filters",
           "scene_light",
           "scene_move",
@@ -141,6 +133,7 @@
       "debt_note": "o som da biblioteca é aberto por dentro dela",
       "debt": {"verticalad/scripts/montagem/sfxfile.py": ["library.index", "library.paths"]}
     },
+    "verticalad -> media": {"why": "rodar o FFmpeg, gravar sem deixar arquivo pela metade, o cache da máquina e as chaves dele"},
     "verticalad -> scene3d": {
       "why": "o anúncio pede o render do 3D pelo comando",
       "door": ["-m scene3d.render", "scene3d"],
@@ -199,6 +192,28 @@
         "audio/narracao/voicebase/blind.py": "idem",
         "scene3d/person/synthetic.py": "material falso, de teste",
         "verticalad/scripts/material/sample_ad.py": "material falso, de teste"
+      }
+    },
+    {
+      "what": "converter uma gravação HDR em cor comum",
+      "mark": "tonemap=hable",
+      "home": ["media/media_tools.py"],
+      "others": {}
+    },
+    {
+      "what": "o carimbo e a identidade de um arquivo, para uma chave de cache",
+      "mark": "\\.st_ino\\b",
+      "home": ["media/keys.py", "media/media_cache.py"],
+      "others": {"scripts/retrato/caderno.py": "confere o carimbo com o arquivo, sem usar o código que prova"}
+    },
+    {
+      "what": "achar a pasta principal de uma pasta de trabalho do Git",
+      "mark": "\"commondir\"",
+      "home": ["media/checkout.py"],
+      "others": {
+        "library/paths.py": "passa a usar media.checkout na etapa 8 do plano",
+        "scheduler/whisper_lock.py": "a fila tem de funcionar sozinha",
+        "scripts/retrato/chaves.py": "faz uma pasta de trabalho falsa, para a prova"
       }
     }
   ],

@@ -15,12 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import ad_files
 import adlib
-import media_cache
-import media_tools
 import scheduler
 from layer_plan import LayerPlan, layer_plans
+from media import media_cache, media_tools
+from media.safe_write import write_json
 from render_lock import render_turn
-from safe_write import write_json
 
 # sources.<id>.kind "scene3d" (F5 of the Cenário 3D, docs/index.html#cenario-3d-anuncio;
 # references/edit-json-fontes.md «Fonte scene3d»): a room the build renders with `python -m

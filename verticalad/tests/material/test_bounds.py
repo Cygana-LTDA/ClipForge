@@ -13,9 +13,9 @@ import pytest
 import adlib
 import audio
 import bounds
-import media_cache
 import module_home
 import take_speech
+from media import media_cache
 
 SR = bounds.SR
 

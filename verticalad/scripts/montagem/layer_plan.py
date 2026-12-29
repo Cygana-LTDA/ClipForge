@@ -19,11 +19,10 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import adcolor
 import adlib
 import contact_shadow
-import media_cache
-import media_tools
 import scene_light
 import scene_move
-from build_cache import input_key, tool_stamp
+from media import media_cache, media_tools
+from media.keys import input_key, tool_stamp
 
 # v2 source normalization (contract clipforge.vertical-ad-edit v2): every raw file becomes a
 # 1080-px-wide plate at the output fps BEFORE frame.scale/crop, so frame.scale means the same thing

@@ -39,8 +39,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-import media_tools
 import face as facelib
+from media import media_tools
 
 ENV = "CLIPFORGE_MEDIAPIPE_DIR"
 VERSION = "1.5.0"

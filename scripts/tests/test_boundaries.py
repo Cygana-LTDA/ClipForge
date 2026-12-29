@@ -56,12 +56,23 @@ def test_the_small_repository_of_these_tests_is_right():
     ("video/a.py", "run([exe], cwd=root / 'video')\nx = pasta / 'som' / f'{n}.wav'", None),
     ("som/base/b.py", "import corte", "som/base/b.py usa corte (som -> video)"),
     ("video/a.ts", "import { x } from '../som/base/onda.py';", "video/a.ts usa som/base/onda.py"),
+    ("video/a.ts", "import { x } from '../som/tela';", "video/a.ts usa som/tela"),
+    ("video/a.ts", "const all = import.meta.glob('../som/*/tela.ts');", "video/a.ts usa som/*/tela.ts"),
     ("backend/src/ClipForge.Core/A.cs", 'var p = Path.Combine(root, "som", "base", "onda.py");', "usa som/base/onda.py"),
     ("backend/src/ClipForge.Core/A.cs", 'Run(python, "-m", "som.base");', "usa -m som.base"),
 ])
 def test_a_link_outside_the_list_is_reported(path, text, said):
-    found = check({path: text})
+    found = check({path: text}, others=["som/tela.ts"])
     assert found == [] if said is None else any("ligação nova" in f and said in f for f in found), found
+
+
+@pytest.mark.parametrize(("said", "others", "counts"), [
+    ("../som/tela.js", ["som/tela.ts"], True), ("../som/dist/tela.js", ["som/tela.ts"], True), ("../som/${n}.ts", ["som/tela.ts"], True),
+    ("../som/lista", ["som/lista.json"], True), ("../som/lista.json", ["som/lista.json"], True), ("../som/base", [], True),
+    ("../som/X.tsx", [], False),        # som has no script: the program writes a file for another folder, and this is an import of that one
+])
+def test_an_address_of_a_script_counts_also_when_no_file_has_that_name(said, others, counts):
+    assert bool(check({"video/a.ts": f"import y from '{said}'"}, others=others)) == counts
 
 
 @pytest.mark.parametrize("text", [
@@ -127,8 +138,9 @@ def test_in_the_core_a_type_of_the_api_is_only_a_word():
 
 @pytest.mark.parametrize("path, text", [
     ("video/a.py", 'f = "loudnorm=I=-14"'), ("video/a.py", "def true_peak(x): pass"), ("video/a.ts", 'const f = `alimiter=limit=0.9`'),
-    ("video/a.py", 'w = wave.open(path)'), ("backend/src/ClipForge.Core/A.cs", 'h[..4].SequenceEqual("RIFF"u8) &&\n  h[8..12].SequenceEqual("WAVE"u8)')])
-def test_a_new_copy_of_a_sum_of_sound_is_reported(path, text):
+    ("video/a.py", 'w = wave.open(path)'), ("backend/src/ClipForge.Core/A.cs", 'h[..4].SequenceEqual("RIFF"u8) &&\n  h[8..12].SequenceEqual("WAVE"u8)'),
+    ("video/a.py", 'f = "zscale=t=linear,tonemap=tonemap=hable:desat=0"'), ("video/a.py", 'stamp = [info.st_dev, info.st_ino]'), ("video/a.py", 'x = gitdir / "commondir"')])
+def test_a_new_copy_of_what_has_a_home_is_reported(path, text):
     """With the marks of the real list: what they stop finding, nobody sees."""
     real = json.loads(boundaries.LIST.read_text(encoding="utf-8"))["resources"]
     listed = {**LISTED, "resources": [{**rule, "others": {}} for rule in real]}

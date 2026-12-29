@@ -7,14 +7,15 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_files
 import adcolor
 import adlib
-import media_cache
-import media_tools
 import plate_filters
+import reuse_report
 import scene_mask
 import scheduler
 import speed_ramp
-from build_cache import file_stamp, input_key, other_code, tool_stamp
+from build_cache import other_code
 from layer_plan import layer_plans, normalized_size, wants_tonemap
+from media import media_cache, media_tools
+from media.keys import file_stamp, input_key, tool_stamp
 
 
 def check_v2_sources(ed: adlib.Edit) -> dict:
@@ -70,17 +71,17 @@ def build_plates(ed: adlib.Edit, work: Path, cache: Path | None, outs: dict[int,
         if cache is None:
             out.unlink(missing_ok=True)      # may still be a hard link to a cache entry
             encode(out)
-            media_cache.note(k.id, "plate", "processed", "sem cache")
+            reuse_report.note(k.id, "plate", "processed", "sem cache")
             continue
         cid, cached, legacy = plate_paths(src, key_args, cache)
         if media_cache.has_file(cached):
             media_tools.log(f"take {k.id}: plate from cache")
-            media_cache.note(k.id, "plate", "shared")
+            reuse_report.note(k.id, "plate", "shared")
             scheduler.note_reused()                    # it may be the heavy one (4K HDR), whatever is left to encode
         elif file_stamp(legacy) is not None:
             media_cache.adopt(legacy, cached)
             media_tools.log(f"take {k.id}: plate from cache (pasta, promovida ao compartilhado)")
-            media_cache.note(k.id, "plate", "legacy")
+            reuse_report.note(k.id, "plate", "legacy")
             scheduler.note_reused()
         else:
             reason = plate_miss_reason(cid)
@@ -91,7 +92,7 @@ def build_plates(ed: adlib.Edit, work: Path, cache: Path | None, outs: dict[int,
                 media_cache.publish(tmp, cached)
             finally:
                 tmp.unlink(missing_ok=True)
-            media_cache.note(k.id, "plate", "processed", reason)
+            reuse_report.note(k.id, "plate", "processed", reason)
         ad_files.link_or_copy(cached, out)
 
 

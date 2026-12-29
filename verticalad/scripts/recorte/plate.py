@@ -39,7 +39,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-from safe_write import write_json  # noqa: E402
+from media.safe_write import write_json  # noqa: E402
 
 
 def dur(p: Path) -> float:

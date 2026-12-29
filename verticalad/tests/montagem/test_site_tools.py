@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-import media_tools
 import plate
+from media import media_tools
 
 MODULE = Path(__file__).resolve().parents[2]
 SITE_JS = MODULE / "renderer" / "site.cjs"
@@ -73,12 +73,6 @@ def _frames(mp4: Path) -> int:
     r = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v", "-show_entries",
                         "stream=nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True, check=True)
     return media_tools.probe_count(r.stdout)
-
-
-def test_probe_count_reads_the_trailing_comma_of_ffprobe_9():
-    assert media_tools.probe_count("96\n") == media_tools.probe_count("96,\n") == 96
-    with pytest.raises(ValueError):
-        media_tools.probe_count("N/A\n")
 
 
 # ------------------------------------------------------------------ map: the page measured still

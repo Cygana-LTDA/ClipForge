@@ -18,7 +18,7 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
 - `pixelstudio`: pixel-art studio in Python for story videos with characters: engine, people, commands, `acervo/`, the reusable library (one file per subject), and `historias/`, the sources of each approved video.
 - `audio`: all sound made and treated by code (effects, music, voice cut, mix), for every module, and `audio/narracao`, the AI narration, isolated in its own Python environment; its doors and what stays out: `docs/index.html#audio`.
 - `formats`: the video formats shared by the pixel art, the animation and Edição, vertical and horizontal (`docs/index.html#formato-video`).
-- `library`: one list of what every module has to reuse, read from its own catalogue (`docs/index.html#biblioteca`).
+- `library`: one list of what every module has to reuse, read from its own catalogue (`docs/index.html#biblioteca`). `media`: video tools, safe writing, the machine's cache and its keys, for every module; it uses none (`docs/index.html#modulo-media`).
 - `verticalad`: the program that builds the vertical ads (scripts by subject, Node renderer, template, tests).
 - `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
 - `canais`: the style step every creative Skill runs first, and the channel files (`canais/README.md`).

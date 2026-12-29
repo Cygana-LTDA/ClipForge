@@ -69,7 +69,7 @@ def _isolated_machine_state(request, tmp_path_factory, monkeypatch):
     queues: a test must never read or fill the machine's cache (~/.cache/clipforge/vertical-ad), see entries
     of another test, or wait behind (or block) a real render running on this machine."""
     import adcolor
-    import media_cache
+    from media import media_cache
     if "color_program" in request.fixturenames:
         monkeypatch.delenv(adcolor.PROGRAM_ENV, raising=False)
     else:

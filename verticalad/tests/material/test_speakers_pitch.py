@@ -10,9 +10,9 @@ import pytest
 
 
 import ingest  # noqa: E402
-import media_tools  # noqa: E402
 import speakers  # noqa: E402
 import takes  # noqa: E402
+from media import media_tools  # noqa: E402
 
 SR = 16000
 

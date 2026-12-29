@@ -48,7 +48,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import audio  # noqa: E402
-import media_tools  # noqa: E402
+from media import media_tools  # noqa: E402
 
 SYNC_SCHEMA = "clipforge.vertical-ad-sync"
 

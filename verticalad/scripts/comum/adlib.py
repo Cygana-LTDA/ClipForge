@@ -2,7 +2,7 @@
 say, the takes and sources it becomes and the anchors that place things in time.
 
 VerticalAdEditContract.cs has the same rules for the API; cases-edit.json holds both to one answer. The tools that open video
-and sound live in media_tools.py and speech.py, and none of them reads the edit.
+and sound live in media/media_tools.py and speech.py, and none of them reads the edit.
 """
 from __future__ import annotations
 
@@ -10,15 +10,18 @@ import hashlib
 import json
 import math
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import adpaths  # noqa: E402,F401  (every subject folder, scheduler/ and the repository on sys.path)
 import ad_grade
 import ad_limits
 import capstyle
-import media_tools
 import speech
 from field_check import is_number, refuse_unknown
+from media import media_tools
 
 # ---------------------------------------------------------------- edit.json
 
@@ -704,7 +707,7 @@ def validate_site_source(sid: str, s: dict, ed_dir: Path) -> dict:
 def site_video_path(spec: dict) -> Path:
     """Where the build records a site source: the shared media cache, by the hash of what decides the
     pixels except the duration (a longer recording replaces the file; site.cjs skips an unchanged one)."""
-    import media_cache
+    from media import media_cache
     key = hashlib.sha256(json.dumps(spec, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:20]
     return media_cache.root() / "site" / f"{key}.mp4"
 
@@ -742,7 +745,7 @@ def scene3d_video_path(document: Path, edit: Path, profile: str) -> Path:
     document, the edit that times it and the profile. The pixels are decided by the Cenário 3D's own
     per-take cache (scene3d/render), which the build asks on every run; this file is only its latest
     result, replaced when the render's SHA-256 changes (scene3d_source.ensure_scene3d)."""
-    import media_cache
+    from media import media_cache
     key = hashlib.sha256(json.dumps({"document": str(Path(document).resolve()), "edit": str(Path(edit).resolve()),
                                      "profile": profile}, sort_keys=True).encode("utf-8")).hexdigest()[:20]
     return media_cache.root() / "scene3d" / f"{key}.mp4"

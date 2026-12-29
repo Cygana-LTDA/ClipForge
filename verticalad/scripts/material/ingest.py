@@ -61,11 +61,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import audio  # noqa: E402
-import media_cache  # noqa: E402
-import media_tools  # noqa: E402
 import roteiro  # noqa: E402
 import speech  # noqa: E402
-from safe_write import write_json  # noqa: E402
+from media import media_cache, media_tools  # noqa: E402
+from media.safe_write import write_json  # noqa: E402
 
 SCHEMA = "clipforge.vertical-ad-ingest"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv"}

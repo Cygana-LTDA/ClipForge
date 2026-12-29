@@ -13,11 +13,11 @@ import pytest
 
 import ad_files
 import matte
-import media_cache
 import render_lock
 import scene3d_source
 import scheduler
 import site_source
+from media import media_cache
 
 
 class Plan:

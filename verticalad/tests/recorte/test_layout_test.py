@@ -13,8 +13,8 @@ import pytest
 
 import adlib
 import layout_test
-import media_tools
 import take_plates
+from media import media_tools
 from test_layers import _doc, _frames, _matte_folder, _solid
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
