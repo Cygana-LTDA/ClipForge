@@ -119,6 +119,56 @@ test('a gesture that does not reach the server stays, and «Tentar de novo» sav
   }
 })
 
+test('«Aplicar» whose answer was lost is asked again as it was, and what was done meanwhile comes after', async () => {
+  for (const [when, what] of [['while it worked', 'answer'], ['after it failed', 'answer'], ['after it failed', 'request']] as const) {
+    const { writer, asked, lose, names, hold, letGo } = desk()
+    const gesture = () => assert.ok(writer.gesture('em 600', [split(600, 'at300')]))
+    writer.add([split(300)], 'formulário')
+    await quiet()
+    lose(what)
+    hold()
+    writer.apply()
+    if (when === 'while it worked') gesture()
+    await letGo()
+    assert.deepEqual([writer.read().failure?.again, names()], ['apply', what === 'answer' ? ['Primeira', 'formulário'] : ['Primeira']], when)
+    if (when === 'while it worked') writer.again()
+    else gesture()
+    await quiet()
+    assert.deepEqual([writer.read().failure, names(), cuts(writer.read().draft)], [null, ['Primeira', 'formulário', 'em 600'], [0, 300, 600]], when)
+    const [one, other] = asked.filter(({ action }) => action === 'apply').map(({ request }) => request)
+    assert.deepEqual(one, other, when)
+  }
+})
+
+test('a form filled in after the answer of «Aplicar» was lost still waits, and without what was sent nothing is asked again', async () => {
+  const { writer, asked, lose, names } = desk()
+  writer.add([split(300)], 'formulário')
+  await quiet()
+  lose('answer')
+  writer.apply()
+  await quiet()
+  writer.add([split(600, 'at300')], 'outro')
+  await quiet()
+  assert.deepEqual([names(), writer.read().list.map(change => change.name), writer.read().applicable], [['Primeira', 'formulário'], ['outro'], true])
+  lose('request')
+  writer.apply()
+  await quiet()
+  const before = asked.length
+  writer.undo()
+  await quiet()
+  assert.deepEqual([names(), writer.read().list.length, asked.length], [['Primeira', 'formulário'], 0, before])
+  writer.redo()
+  await quiet()
+  assert.deepEqual([names(), writer.read().applicable], [['Primeira', 'formulário'], true])
+  // On the way out, what came later goes too.
+  lose('answer')
+  writer.apply()
+  await quiet()
+  writer.add([split(150)], 'mais um')
+  assert.equal(await writer.finish(), true)
+  assert.deepEqual(names(), ['Primeira', 'formulário', 'outro', 'mais um'])
+})
+
 test('ten gestures, ten undos and ten redos come back to the same, also with the page opened again in the middle', async () => {
   const { writer, open, versions, hold, letGo } = desk()
   for (let index = 1; index <= 10; index++) writer.gesture(`g${index}`, [split(900 - 50 * index)])

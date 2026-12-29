@@ -82,6 +82,8 @@ export class SequenceWriter {
   private working = false
   private leaving = false
   private applying: Change[] | null = null
+  /** A list that was sent and whose answer never came. The server may have written it, so nothing else can be asked before the same request is. */
+  private unanswered: { changes: Change[]; asked: Asked } | null = null
   private wanted = false
   private oneByOne = false
   private open = true
@@ -162,6 +164,8 @@ export class SequenceWriter {
       shown,
       /** Whether a gesture can start from what is on the screen. */
       ready: known,
+      /** Gestures, undos and redos that the server does not have yet. */
+      unsaved: saves.length,
       saving: saves.length > 0, stalled: failure?.again === 'save',
       hold: this.hold(),
       name: core.typedName ?? defaultName,
@@ -229,6 +233,8 @@ export class SequenceWriter {
     this.oneByOne = false
     if (!kept.length) this.last = null
     this.update({ list, refused: aside ? refused : '', refusal: aside ? refusal : null, since: 0, failure: null, ...((!kept.length || (stays && !aside)) && { taken: [] }) })
+    // Put back later, it waits for «Aplicar» as any other.
+    if (!this.unsettled()) this.unanswered = null
     this.goOn()
     void this.work()
   }
@@ -273,7 +279,7 @@ export class SequenceWriter {
   }
   again() {
     const again = this.core.failure?.again
-    if (again === 'apply') this.applying = this.core.list
+    if (again === 'apply' && !this.unsettled()) this.applying = this.core.list
     if (again === 'preview') this.wanted = true
     this.update({ failure: null })
     void this.work()
@@ -283,6 +289,7 @@ export class SequenceWriter {
   /** Gives up everything that is not saved. */
   discard() {
     this.applying = null
+    this.unanswered = null
     this.wanted = false
     this.last = null
     this.update({ saves: [], list: [], taken: [], undone: [], refused: '', refusal: null, since: 0, failure: null })
@@ -305,8 +312,10 @@ export class SequenceWriter {
     let goes = true
     while (goes && this.open) {
       const { saves, list, taken } = this.core
-      if (saves.length) goes = await this.record(saves[0])
-      else if (this.applying && sameChanges(list, taken)) goes = await this.write(this.applying)
+      const sent = this.unsettled()
+      if (sent) goes = await this.write(sent)
+      else if (saves.length) goes = await this.record(saves[0])
+      else if (this.applying && sameChanges(list, taken)) goes = await this.write({ changes: this.applying, asked: this.request(this.snapshot.name, stepsOf(this.applying)) })
       else if (this.wanted && this.kept().length) goes = await this.look()
       else break
     }
@@ -343,26 +352,35 @@ export class SequenceWriter {
     return true
   }
 
-  /** The list in one version. */
-  private async write(applied: Change[]) {
+  /** The list whose answer was lost, while everything of it is still there. */
+  private unsettled() {
+    const sent = this.unanswered
+    return sent && sent.asked.expectedCurrentRevisionId === this.core.saved.revision.id &&
+      sameChanges(this.core.list.slice(0, sent.changes.length), sent.changes) ? sent : null
+  }
+
+  /** A list in one version. */
+  private async write(sent: { changes: Change[]; asked: Asked }) {
     const { saved } = this.core
-    const steps = stepsOf(applied)
+    const again = sent === this.unanswered
     this.update({ busy: 'apply' })
-    const answer = await this.server.ask('apply', this.request(this.snapshot.name, steps))
+    const answer = await this.server.ask('apply', sent.asked)
+    const all = again && this.applying !== null
     this.applying = null
     if (!this.open) return false
+    this.unanswered = null
     if ('result' in answer) {
-      for (const { op } of steps) this.listener.onActivity('command', op, saved.revision.id)
-      // A gesture made meanwhile no longer has anything to wait for.
-      const rest = this.core.list.filter(change => !applied.includes(change))
-      const { document } = answer.result
-      this.wanted = false
-      this.written(answer.result, { list: [], taken: [], refused: '', refusal: null, since: 0, typedName: null, undone: [],
-        saves: rest.map(change => ({ id: change.id, op: 'gesture', name: change.name ?? this.listener.nameOf([change], document), steps: change.steps })) }, 'apply')
+      for (const { op } of sent.asked.operations) this.listener.onActivity('command', op, saved.revision.id)
+      const list = this.core.list.filter(change => !sent.changes.includes(change))
+      this.written(answer.result, { list, taken: [], refused: '', refusal: null, since: 0, typedName: null, undone: [] }, 'apply')
+      // A gesture made meanwhile no longer has anything to wait for. A form filled in after the answer was lost waits for «Aplicar» as any other.
+      this.goOn()
+      if (all && this.core.list.length) this.applying = this.core.list
       return true
     }
     const { problem } = answer
     if (problem.refusal) this.listener.onActivity('refusal', 'apply-batch', saved.revision.id)
+    else this.unanswered = sent
     this.update({ busy: '', failure: { ...problem, again: problem.refusal ? null : 'apply' } })
     return false
   }
