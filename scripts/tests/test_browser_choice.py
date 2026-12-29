@@ -74,8 +74,8 @@ def said(tmp_path_factory) -> dict[tuple[str, str], str]:
     """What each program printed in each case."""
     folder = tmp_path_factory.mktemp("navegador")
     asked = [(program, case) for program in PROGRAMS for case in CASES]
-    runs = [{"program": str(REPO / program), "argv": [a.replace("{repo}", REPO.as_posix()) for a in PROGRAMS[program][0]],
-             "env": {"BROWSERS_HERE": json.dumps(CASES[case][1])} | ({"CHROME_PATH": CASES[case][0]} if CASES[case][0] else {})} for program, case in asked]
+    runs = [{"program": str(REPO / program), "argv": [a.replace("{repo}", REPO.as_posix()).replace("saida", f"saida-{number}") for a in PROGRAMS[program][0]],
+             "env": {"BROWSERS_HERE": json.dumps(CASES[case][1])} | ({"CHROME_PATH": CASES[case][0]} if CASES[case][0] else {})} for number, (program, case) in enumerate(asked)]   # all at once: in one folder, a program deletes what another is making
     for name, text in (FILES | {"runs.json": json.dumps(runs)}).items():
         (folder / name).write_text(text, encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k != "CHROME_PATH"}

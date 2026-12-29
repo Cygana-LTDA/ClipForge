@@ -11,7 +11,7 @@ namespace ClipForge.Api.Services.Narration;
 /// </summary>
 /// <param name="CaptionFixes">Ready for <c>audio.narration.captionFixes</c> of an animation document.</param>
 /// <param name="Left">Stretches where something else may have been said: nothing is proposed for them, and a person listens.</param>
-/// <param name="Checked">Whether a pass without a hint heard the voice. Without one nothing is proposed, and nothing says the speech is right.</param>
+/// <param name="Checked">Whether a pass without a hint heard the voice. Without one no word is changed, only its case, accents and punctuation, and nothing says the speech is right.</param>
 /// <param name="DifferentBefore">Words of the caption that differ from the script as heard, and with the fixes.</param>
 public sealed record NarrationSpelling(
     Guid NarrationRevisionId, Guid TranscriptRevisionId, string Model, IReadOnlyList<NarrationCaptionFix> CaptionFixes,

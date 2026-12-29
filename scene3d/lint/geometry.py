@@ -142,7 +142,7 @@ MESSAGES = {
                          "use tampo mais raso (0,40 a 0,60 m), câmera mais baixa (1,0 a 1,2 m) ou, na gravação, uma "
                          "mesa coberta com o pano do fundo, 1 a 2 cm mais alta que o tampo"),
     "cast.layer_on_dolly": ("a pessoa em camada não tem paralaxe no deslize e fica na frente da pilastra "
-                            "(o cartão, que passa atrás dela, é da F4)"),
+                            "(o cartão, que passaria atrás dela, só existe com a câmera parada)"),
     "cast.layer_on_move": "a pessoa em camada fica parada enquanto a sala se move atrás dela, e não projeta sombra; "
                           "na órbita, ponha o eixo na marca dela, senão o chão corre sob os pés",
     "cast.feet_slide": "o chão corre sob os pés da pessoa: ponha o eixo da órbita na marca dela (pivot no z da marca, "

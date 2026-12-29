@@ -26,7 +26,7 @@ def _frames(room, *seconds, **kw):
 def test_first_run_uses_f0_and_the_next_the_median(tmp_path):
     t = Timings(tmp_path, N6, {"a": SMALL})
     f0 = R.SESSION_OPEN_SECONDS["eevee"] + 100 * R.REGIME_SECONDS_PER_FRAME["eevee"]
-    assert t.session_seconds({"a": 100}) == pytest.approx(f0) and t.source({"a"}) == "tabela da F0"
+    assert t.session_seconds({"a": 100}) == pytest.approx(f0) and t.source({"a"}) == "tabela de medição"
     # the first frame compiles the shaders: it goes to the fixed cost, not to the time per frame
     t.record(_frames("a", 9.0, 0.5, 0.5, 0.5, 0.5), 15.0)
     again = Timings(tmp_path, N6, {"a": SMALL})
@@ -36,10 +36,10 @@ def test_first_run_uses_f0_and_the_next_the_median(tmp_path):
 
 def test_bands_and_profiles_do_not_mix(tmp_path):
     Timings(tmp_path, N6, {"a": SMALL}).record(_frames("a", 0.5, 0.5, 0.5), 4.0)
-    assert Timings(tmp_path, N6, {"b": HEAVY}).source({"b"}) == "tabela da F0"
-    assert Timings(tmp_path, {**N6, "samples": N6["samples"] * 2}, {"a": SMALL}).source({"a"}) == "tabela da F0"
+    assert Timings(tmp_path, N6, {"b": HEAVY}).source({"b"}) == "tabela de medição"
+    assert Timings(tmp_path, {**N6, "samples": N6["samples"] * 2}, {"a": SMALL}).source({"a"}) == "tabela de medição"
     t = Timings(tmp_path, N6, {"a": SMALL, "b": HEAVY})
-    assert t.source({"a", "b"}) == "medida e tabela da F0"
+    assert t.source({"a", "b"}) == "medida e tabela de medição"
     # the bands end where the validator starts to warn, so the slow rooms have their own
     assert timings.key(N6, HEAVY).endswith("/tri3/tex3") and timings.key(N6, SMALL).endswith("/tri0/tex0")
 
@@ -59,7 +59,7 @@ def test_blackout_frames_and_old_rows_leave_the_median(tmp_path):
 def test_a_broken_file_reads_as_empty_and_is_replaced(tmp_path, text):
     (tmp_path / timings.FILE).write_text(text, encoding="utf-8")
     t = Timings(tmp_path, N6, {"a": SMALL})
-    assert t.source({"a"}) == "tabela da F0"
+    assert t.source({"a"}) == "tabela de medição"
     t.record(_frames("a", 0.5, 0.5), 3.0)
     assert Timings(tmp_path, N6, {"a": SMALL}).frame_seconds("a") == 0.5
 
@@ -67,7 +67,7 @@ def test_a_broken_file_reads_as_empty_and_is_replaced(tmp_path, text):
 def test_no_cache_neither_reads_nor_writes(tmp_path):
     t = Timings(None, N6, {"a": SMALL})
     t.record(_frames("a", 0.5), 3.0)
-    assert t.source({"a"}) == "tabela da F0" and not list(tmp_path.iterdir())
+    assert t.source({"a"}) == "tabela de medição" and not list(tmp_path.iterdir())
 
 
 def test_a_slow_room_gets_a_session_of_its_own():
@@ -87,7 +87,7 @@ def test_the_render_command_learns_from_its_own_sessions(tmp_path, assets, monke
         pipeline.render(req, blender)
         assert (tmp_path / "cache" / timings.FILE).is_file(), i
     forecast = [m for m in log if "previsão" in m]
-    assert "tabela da F0" in forecast[0] and "medida nesta máquina" in forecast[1]
+    assert "tabela de medição" in forecast[0] and "medida nesta máquina" in forecast[1]
     rows = json.loads((tmp_path / "cache" / timings.FILE).read_text(encoding="utf-8"))["rows"]
     assert [len(r) for r in rows.values()] == [2]
 

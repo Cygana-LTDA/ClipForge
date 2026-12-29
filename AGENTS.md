@@ -1,7 +1,7 @@
 # ClipForge Agent Guidance
 
 ClipForge is the production tool, local-first: it imports authorized media, transcribes it,
-exchanges versioned editorial packages, reviews candidates and renders vertical videos.
+exchanges versioned editorial packages, reviews candidates and renders vertical and horizontal videos.
 The creative hub is the neighbour repository Content Creation: requests arrive in its folder
 «Relatórios do ClipForge», and creative decisions and channel rules stay there. The two
 repositories stay separate. This file holds only what applies to every task; module detail
@@ -38,7 +38,7 @@ before changing architecture, a contract, persistence or a production workflow.
 | `#visao-geral`, `#arquitetura` | scope, components, execution |
 | `#fila-recursos`, `#agendador-regras` | job queues and the machine scheduler |
 | `#midia`, `#transcricao`, `#editorial` | media input, Whisper, candidate exchange |
-| `#producao`, `#composicoes-verticais` | editing, render, vertical ads |
+| `#producao`, `#anuncios-verticais`, `#composicoes-verticais` | editing and render, vertical ads, video carousel |
 | `#producao-narrativa` | narrative production |
 | `#contratos` | every versioned contract with its current version |
 | `#motor-animacao` (and `#animacao-*`) | animation engine; narration voices in `#animacao-voz` |

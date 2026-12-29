@@ -103,7 +103,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             if step.kind == "pytest" and step_code in (4, 5) or not step_code and count is not None and not count[0]:
                 common.say(f"{name}: NENHUM teste rodou: " + (f"os {count[1]} escolhidos se pularam" if count and count[1] else
                     f"«{subprocess.list2cmdline(step_args)}» não achou nenhum{commands.maybe(commands.alike_tests(name, step, args, root))}"))
-        if not args and timed and step.kind in ("pytest", "node") and not step_code and (count := reporting.focused_count(step, times)):
+        if (not args or quick) and timed and step.kind in ("pytest", "node") and not step_code and (count := reporting.focused_count(step, times)):
             whole = (whole[0] + count[0], whole[1] + count[1])
         if report is not None and report.exists():
             reports.append(report)

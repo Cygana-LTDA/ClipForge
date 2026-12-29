@@ -168,7 +168,7 @@ def _items(t: dict, provisional: bool) -> list[tuple[str, list[str]]]:
             "30 qps, 1080p ou 4K; HDR pode ficar ligado (o anúncio converte). Trave foco e exposição (toque e segure).",
         ]))
     else:
-        sec.append(("Câmera (celular)", ["A câmera da cena se move: a ficha desse rig entra com o cartão (F4)."]))
+        sec.append(("Câmera (celular)", ["A câmera da cena se move: esta ficha ainda não diz onde pôr o celular para ela."]))
     if kl:
         sec.append(("Luz principal (igual à da sala)", [
             f"Vem {kl['direction']['text']}, a ~{_fmt(kl['direction']['distance'])} dela.",

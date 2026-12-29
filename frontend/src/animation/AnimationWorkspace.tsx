@@ -578,7 +578,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
             <div className="animation-field" data-pointer="/audio" tabIndex={-1}>
               <span className="animation-field-label">Áudio</span>
               {doc.audio === undefined
-                ? <p className="animation-muted">Sem narração. Cenas usam duração em quadros. (Narração e legendas chegam na F4; para vincular uma revisão de narração, edite audio.narration na aba JSON.)</p>
+                ? <p className="animation-muted">Sem narração. Cenas usam duração em quadros. Para vincular uma narração, edite audio.narration na aba JSON.</p>
                 : <pre className="animation-code">{JSON.stringify(doc.audio, null, 2)}</pre>}
             </div>
             {doc.version === 2 && asObj(doc.audio).narration !== undefined && <CaptionWords doc={doc} words={composition?.words} frame={frame} onEdit={edit} onSeek={showFrame} />}

@@ -274,6 +274,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/tests/ClipForge\.Core\.Tests/", {"core": None}),
     (r"backend/tests/Shared/", {"core": None, "api": None}),
     (r"backend/tests/ClipForge\.Api\.Tests/", {"api": None}),
+    (r"backend/tests/ClipForge\.Api\.Tests/Fixtures/api-routes\.txt$", {"scripts": ["test_docs_index.py"]}),     # the addresses that the reference cites
     (r"(ClipForge\.slnx|Directory\.[^/]*\.props)$", {"core": None, "api": None}),
     (r"frontend/", {"frontend": None}),
     (r"animation/render/", {"animation-render": None}),
@@ -337,7 +338,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # the tools for video, the cut-out of the person, the face, safe writing and cache, under all the ad: who uses them runs as when they were in verticalad/scripts/comum. The cut-out
     # (PERSON_FILES) and what the API copies are further down. test_suite_map.py reads who imports media/ and fails when a suite is missing
     (r"media/(?!tests/|.*\.md$)", {"vertical-ad": None, "scene3d": AD_USERS_SCENE3D, "library": None,
-                                   "scripts": ["test_ad_subjects.py", "test_retrato_modulos.py", "test_suite_map.py"]}),
+                                   "scripts": ["test_ad_subjects.py", "test_suite_map.py"]}),
     # the browser of the machine: who opens it, the tests that ask if there is one, and the example of the API, which reads the list
     (r"media/browser.*$", {"carousel": None}),
     (r"media/(__init__\.py|browser\.py|browsers\.json)$", {"motion-composer": None}),
@@ -454,6 +455,10 @@ TAUGHT = re.compile(r"(?!(?:animation|frontend)/src/|(?:.*/)?(?:tests?|fixtures|
                     r"|backend/tests/ClipForge\.Api\.Tests/Fixtures/api-routes\.txt$|frontend/src/shared/navigation\.ts$|animation/package\.json$")
 TAUGHT_TESTS: dict[str, list[str]] = {"scripts": ["test_check_skills.py::test_repository_follows_the_standard"]}
 
+# The tests that a folder of the API calls (API_FOLDERS) are counted again when either side changes: a new use makes the list old.
+API_USES = re.compile(r"backend/(?:src/ClipForge\.Api|tests/ClipForge\.Api\.Tests)/.*\.cs$")
+API_USES_TESTS: dict[str, list[str]] = {"scripts": ["test_api_folders.py"]}
+
 
 def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
     """({suite: focused args, [] = the whole suite}, files no rule covers)."""
@@ -469,7 +474,7 @@ def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
                     wanted.setdefault(suite, []).append(args)
         if not matched:
             unmapped.append(path)
-    for asks, tests_of in ((LINKS, LINK_TESTS), (TAUGHT, TAUGHT_TESTS)):
+    for asks, tests_of in ((LINKS, LINK_TESTS), (TAUGHT, TAUGHT_TESTS), (API_USES, API_USES_TESTS)):
         if any(asks.match(name.replace("\\", "/")) for name in files):
             for suite, tests in tests_of.items():
                 wanted.setdefault(suite, []).append(tests)

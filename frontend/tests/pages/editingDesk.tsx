@@ -63,7 +63,7 @@ const documentOf = (stretches: Stretch[]) => ({
   ...(own && { broll: { baseVersion: 1, items: [over.image] }, graphics: { baseVersion: 1, items: [over.graphic] } }),
   assembly: { ...(own && { titles: [over.title] }), ...(song && { music: song }), durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],
     segments: stretches.map(([id, startFrame]) => ({ input: { id, label: 'fonte.mp4', captions: [] }, startFrame, video: { trackId: 'video', fade: null }, audio: { trackId: 'audio', fade: null }, captionsEnabled: true,
-      ...(query.has('forgot') && { rest: { startSeconds: 0, endSeconds: 30, forgotAfter: Number(query.get('forgot')) } }) })) },
+      ...(query.has('forgot') && { rest: { startSeconds: 0, endSeconds: 30, forgot: [{ startSeconds: Number(query.get('forgot')), endSeconds: 30 }] } }) })) },
 }) as unknown as SequenceDocument
 type Version = { document: SequenceDocument; name: string; parent: number; restored: number }
 const versions: Version[] = []

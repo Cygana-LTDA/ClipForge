@@ -168,6 +168,8 @@ def test_in_the_core_a_type_of_the_api_is_only_a_word():
     ("video/a.py", "from verticalad.scripts.montagem import (\n    for_scene3d)"), ("video/a.py", 'porta = import_module(\n    "for_scene3d")'),
     ("video/a.cjs", "const c = ['C:/Program Files/Google/Chrome/Application/chrome.exe'];"), ("video/a.py", r'c = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"'),
     ("video/a.py", 'c = shutil.which("msedge")'), ("video/a.py", 'c = shutil.which("chromium")'), ("video/a.js", "const c = ['/usr/bin/chromium'];"), ("video/a.py", 'c = base / "chrome.exe"'),
+    ("video/a.py", "f = 'ebur128'"), ("video/a.py", 'run(["ffmpeg", "-af", "volumedetect"])'), ("video/a.py", "f = cv2.FaceDetectorYN.create(m, '', s)"), ("video/a.py", "import mediapipe as mp"),
+    ("video/a.py", "net = ort.InferenceSession(str(model))"), ("video/a.py", 'c = base / "Google" / "Chrome" / "Application"'), ("video/a.cjs", "const c = path.join(base, 'Microsoft', 'Edge', 'Application');"),
     ("video/a.mjs", "export async function paintFrame(canvas, composition) {}"), ("video/a.ts", "const paintSceneFrame = () => 1")])
 def test_a_new_copy_of_what_has_a_home_is_reported(path, text):
     """With the marks of the real list: what they stop finding, nobody sees."""

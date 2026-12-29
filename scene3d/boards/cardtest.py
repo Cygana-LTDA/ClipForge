@@ -71,7 +71,7 @@ def card_test(document: Path, profile: str, out: Path, *, words: Path | None = N
     out = Path(out).resolve()
     scene = _scene(document, None)
     if scene.data["camera"]["rig"] != "static":
-        raise ValueError("o teste de cartão é com a câmera parada (cartão com câmera em movimento é F4)")
+        raise ValueError("o teste de cartão é com a câmera parada (o cartão ainda não existe com câmera em movimento)")
     pid = R.canonical_profile(profile)
     if R.PROFILES[pid]["select"] != "frames":
         raise ValueError("o teste de cartão compara quadros: use N1, N3 ou N4")
