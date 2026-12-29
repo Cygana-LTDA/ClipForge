@@ -104,7 +104,7 @@ class Code:
                 continue
             elif isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div):
                 pieces = path_pieces(n) if id(n) not in part else []
-                if len(pieces) == 1 and pieces[0] in self.modules and pieces[0] not in (own, "scripts"):
+                if len(pieces) == 1 and pieces[0] in self.modules and pieces[0] not in (own, "scripts") and may_be_root(n):
                     yield pieces[0], pieces[0]                 # cwd=REPO / "pixelstudio"; every Skill has its own «scripts»
                 yield from self.text_link("/".join(pieces), own)
                 continue
@@ -121,8 +121,8 @@ class Code:
         top = name.split(".")[0]
         if top in self.modules:
             return top if top != own.split("/")[0] else None
-        if top in sys.stdlib_module_names or top not in self.where or own in self.where[top]:
-            return None
+        if top in sys.stdlib_module_names or top not in self.where or own in self.where[top] or f"{own}/{top}" in self.paths:
+            return None                                        # the last one: a folder of its own is imported without an __init__.py too
         return "|".join(sorted(self.where[top]))
 
     def script(self, path: str, text: str):
@@ -214,6 +214,13 @@ def path_pieces(node: ast.AST) -> list[str]:
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
         return [*path_pieces(node.left), *path_pieces(node.right)]
     return [node.value] if isinstance(node, ast.Constant) and isinstance(node.value, str) else []
+
+
+def may_be_root(node: ast.AST) -> bool:
+    """Whether the first piece of a path may be the repository: `folder / "audio"` is a folder of whoever wrote it, and not the module."""
+    while isinstance(node, ast.BinOp):
+        node = node.left
+    return not (isinstance(node, ast.Name) and node.id.islower() and node.id not in ("root", "repo"))
 
 
 def cs_folder(path: str) -> str:

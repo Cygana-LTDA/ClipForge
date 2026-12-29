@@ -105,7 +105,7 @@ boca e legenda se ajustam a ela.
 ```powershell
 & $py pixelstudio/comandos/voz.py medir artifacts/historias/<nome> <pasta dos áudios>
 & $py artifacts/historias/<nome>/video.py final
-& $py pixelstudio/comandos/voz.py mixar <video.mp4> <tempos.json> <pasta dos áudios> <saida.mp4> --trilha <faixa.wav>
+& $py -m audio mixar <video.mp4> <tempos.json> <pasta dos áudios> <saida.mp4> --trilha <faixa.wav>
 ```
 
 > **Portão 4.** Mande o vídeo com som. «Você aprova o vídeo final, ou quer ajustes?»

@@ -144,10 +144,10 @@ def test_a_long_model_is_seen_from_its_long_side_and_what_lies_down_from_above()
     assert _view(Asset(kind="material", size=None)) == "perto"
 
 
-def test_every_drawer_knows_every_item_of_its_module_and_voices_and_tracks_have_none():
+def test_every_drawer_knows_every_item_of_its_module_and_what_is_only_heard_has_none():
     """On the real repository, without drawing: an item no drawer answers for would stay without picture and without reason."""
     exporters = {e.MODULE: e for e in EXPORTERS}
-    assert set(exporters) - {d.MODULE for d in previews.ALL} == {"voices", "tracks"}
+    assert set(exporters) - {d.MODULE for d in previews.ALL} == {"voices", "tracks", "audio"}
     for drawer in previews.ALL:
         wants = drawer.wants(ROOT)
         cards = {c["id"] for c in exporters[drawer.MODULE].export(ROOT).items if drawer.MODULE != "brands" or not c["preview"]}

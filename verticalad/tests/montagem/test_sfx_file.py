@@ -65,7 +65,7 @@ def test_what_is_not_sound_or_leaves_the_folder_is_refused(tmp_path, monkeypatch
 def test_a_library_sound_brings_its_own_owner_and_license(monkeypatch):
     from library import index
     card = {"id": "pixelstudio/sound/trovao", "module": "pixelstudio", "kind": "sound", "owner": "livre", "license": "ClipForge",
-            "source": "pixelstudio/acervo/sons/clima.py"}
+            "source": "audio/acervo/sons/clima.py"}
     monkeypatch.setattr(index, "load", lambda: SimpleNamespace(cards=[card, {**card, "id": "x/sound/sem", "license": ""}]))
     sfxfile.library_sound.cache_clear()
     assert sfxfile.library_sound("pixelstudio/sound/trovao") == (None, "livre", "ClipForge")

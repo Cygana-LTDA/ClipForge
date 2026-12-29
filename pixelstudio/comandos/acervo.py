@@ -1,11 +1,11 @@
-"""O que já existe para reusar: personagens, lugares, objetos, ações, efeitos, técnicas, sons e músicas (as fichas de acervo/).
+"""O que já existe para reusar: personagens, lugares, objetos, ações, efeitos e técnicas (as fichas de acervo/). Som e música são do módulo audio/: `python -m audio listar`.
   python comandos/acervo.py listar [--tipo T] [--canal C] [--busca PALAVRAS] [--novos [REF]]
   python comandos/acervo.py folha saida.png [--tipo T] [--canal C] [--busca PALAVRAS] [--novos [REF]] [--zoom N]
   python comandos/acervo.py vistas ID saida.png [--de arquivo.py]      uma pessoa sozinha, em quatro vistas e close, para aprovar antes da história
   python comandos/acervo.py json saida.json
-  python comandos/acervo.py ficha ID...              tudo o que se sabe do item; numa música, leia antes de escolher: que música é, para que cena, trecho por trecho
+  python comandos/acervo.py ficha ID...              tudo o que se sabe do item
   python comandos/acervo.py exemplo ID...            uma chamada que funciona, com o nome de cada argumento, para copiar
-T: personagem, lugar, objeto, acao, efeito (o de imagem), tecnica (um jeito de fazer, que é opção do estúdio e não peça), som, musica. Som e música não entram na folha: ouça com comandos/sons.py. C: o dono (lotus, pixel...) ou livre. --canal mostra o que é do canal e o que é livre; «só livre» é --canal livre.
+T: personagem, lugar, objeto, acao, efeito e tecnica (um jeito de fazer, que é opção do estúdio e não peça). C: o dono (lotus, pixel...) ou livre. --canal mostra o que é do canal e o que é livre; «só livre» é --canal livre.
 --novos mostra só o que não estava no acervo da branch main; --novos REF, só o que não estava naquele commit ou branch.
 A folha sai no formato da pasta em que o comando roda: dentro de uma história horizontal, lugares e efeitos saem deitados.
 Ela grava uma imagem com cada item e o nome embaixo; ela não sobrescreve e não grava dentro do estúdio.
@@ -26,15 +26,6 @@ def exemplo(d):
     """O exemplo do item (args, kw, funcao...), de EXEMPLOS ou da ficha; {} se não houver."""
     _E or _E.update(exemplos()); return _E.get((d['tipo'],d['id']),{})
 def donos(d): return d['canal'] if isinstance(d['canal'],list) else [d['canal']]
-def _da_musica(d):
-    q=d.get('descricao') or {}; return [*q.get('genero',()),*q.get('clima',()),*q.get('serve_para',()),*(d.get('medido') or {}).get('instrumentos',())]
-def incompleta(d):
-    """O que falta na ficha de uma música. Quem escolhe não ouve: sem isto ela não entra no acervo. `medido` é conferido contra a partitura em tests/test_sons.py."""
-    texto=lambda x:isinstance(x,str) and bool(x.strip()); lista=lambda x:isinstance(x,list) and bool(x) and all(map(texto,x)); q,r,m=[d.get(k) if isinstance(d.get(k),dict) else {} for k in ('descricao','reuso','medido')]; e=q.get('energia') if isinstance(q.get('energia'),dict) else {}; T=q.get('trechos')
-    return [n for n,ok in [('direitos',texto(d.get('direitos'))),('descricao.de',texto(q.get('de'))),*((f'descricao.{k}',lista(q.get(k))) for k in ('genero','clima','serve_para','evita')),('descricao.energia',e.get('nivel') in ('baixa','média','alta') and texto(e.get('muda'))),
-        ('descricao.trechos',isinstance(T,list) and bool(T) and all(isinstance(t,dict) and set(t)=={'id','ouve','sensacao','cena'} and all(map(texto,t.values())) for t in T)),
-        *((f'reuso.{k}',texto(r.get(k))) for k in ('tema','como','ressalva')),('reuso.conferido_s',isinstance(r.get('conferido_s'),list) and len(r['conferido_s'])==2),('reuso.volta',isinstance(r.get('volta'),bool)),
-        *((f'medido.{k}',bool(m.get(k))) for k in ('duracao_s','volume_lufs','tom','bpm','instrumentos','trechos','presa_a','tema_de_20s'))] if not ok]
 def _liso(s): return ''.join(c for c in unicodedata.normalize('NFD',s.lower()) if not unicodedata.combining(c))
 def ja_havia(ref):
     """Os itens ('tipo/id') que o acervo tinha no commit `ref`, pela lista de tests/fichas.json, onde todo item é registrado."""
@@ -49,7 +40,7 @@ def filtra(tipo=None,canal=None,busca=None,novos=None):
         if f"{d['tipo']}/{d['id']}" in antes: continue
         if tipo and d['tipo']!=tipo: continue
         if canal and not {canal,'livre'}&set(donos(d)): continue
-        t=_liso(' '.join((d['id'],d.get('nome',''),d['resumo'],d.get('cena',''),*d.get('variantes',()),*_da_musica(d),d['arquivo'],' '.join(d.get('acoes',[]) if isinstance(d.get('acoes'),list) else [])))).replace('_',' ')
+        t=_liso(' '.join((d['id'],d.get('nome',''),d['resumo'],d['arquivo'],' '.join(d.get('acoes',[]) if isinstance(d.get('acoes'),list) else [])))).replace('_',' ')
         if all(p in t for p in P): R.append(d)
     return R
 def codigo(d): return d.get('codigo',d['id'])
@@ -153,7 +144,6 @@ def _efeito(d,larg,alt):
 def _cena(v,p,t=.5): p.monta({}); p.i=0; p.ini=0.; return v.cena(p,t)
 def desenho(d,larg,alt):
     """Imagem do item para a cela (altura, largura, 3), ou None quando ele não tem figura própria."""
-    if d['tipo'] in SEM_FIGURA: return None
     if d['tipo']=='personagem': return _pessoa(d,larg,alt,vista=d['vistas'][0],acao='sentado' if d['id']=='gato' else 'em_pe',t=.4)
     if d['tipo']=='lugar': return _lugar(d,larg,alt)
     if d['tipo']=='acao': return _acao(d,larg,alt)
@@ -162,7 +152,7 @@ def desenho(d,larg,alt):
     return _na_mao(d,larg,alt) if d['id'].startswith('mao_') else _chama(d,larg,alt) if d['id'].startswith('desenho_') and 'codigo' in d else _objeto(d,larg,alt)
 
 # folha -----------------------------------------------------------------------------------------------------------------------
-CELAS=dict(personagem=(84,134),lugar=(formato.W//2,formato.H//2),objeto=(96,90),acao=(84,120),efeito=formato.escolhe((90,140),(160,90)),tecnica=formato.escolhe((90,140),(160,90))); COLUNAS=formato.escolhe(12,6); SEM_FIGURA=('som','musica')
+CELAS=dict(personagem=(84,134),lugar=(formato.W//2,formato.H//2),objeto=(96,90),acao=(84,120),efeito=formato.escolhe((90,140),(160,90)),tecnica=formato.escolhe((90,140),(160,90))); COLUNAS=formato.escolhe(12,6)
 def _escreve(img,s,x,y,cor,neg=False):
     import fonte
     M=[]      # a fonte não tem sublinhado: ele entra como um traço embaixo da letra
@@ -184,8 +174,6 @@ def folha(saida,tipo=None,canal=None,busca=None,zoom=None,novos=None):
     if os.path.commonpath([A,saida])==A if os.path.splitdrive(A)[0].lower()==os.path.splitdrive(saida)[0].lower() else False: raise SystemExit('a folha não fica dentro do estúdio; grave na pasta da história')
     R=filtra(tipo,canal,busca,novos)
     if not R: raise SystemExit('nenhum item com esse filtro')
-    R=[d for d in R if d['tipo'] not in SEM_FIGURA]
-    if not R: raise SystemExit('som e música não têm imagem; ouça com: python comandos/sons.py ouvir ID')
     B=[]; larg=0; ruins=[]
     for tp in CELAS:
         L=[d for d in R if d['tipo']==tp]; 
@@ -242,23 +230,12 @@ def lista(tipo=None,canal=None,busca=None,novos=None):
         for d in L:
             x=''; ac=d.get('acoes')
             if isinstance(ac,list): x+=' · ações: '+', '.join(ac)
-            if d.get('variantes'): x+=' · variantes: '+', '.join(d['variantes'])
-            if d.get('cena'): x+=' · cena: '+d['cena']
             if d.get('onde'): x+=' · como funciona: '+d['onde']
             if d.get('vistas') and tp!='personagem' or d['id']=='gato': x+=' · só de '+', '.join(d['vistas'])
             print(f"  {d['id']:<{n}}  {'/'.join(donos(d)):<7} {d['resumo']} [{d['arquivo']}]{x}")
-            if tp=='musica' and not incompleta(d):
-                q,m=d['descricao'],d['medido']; [print(f"  {'':<{n}}  {a}: {b}") for a,b in (('gênero',', '.join(q['genero'])),('clima',f"{', '.join(q['clima'])}; energia {q['energia']['nivel']}"),('medido',f"{m['tom']}, {m['bpm'][0]} a {m['bpm'][1]} batidas por minuto, {str(m['duracao_s']).replace('.',',')} s; {', '.join(m['instrumentos'])}"),('serve para','; '.join(q['serve_para'])),('inteira',f"comandos/acervo.py ficha {d['id']}"))]
 def ficha(d):
     """A ficha inteira, em texto."""
-    L=[f"{d['id']} ({d['tipo']}), dono: {'/'.join(donos(d))}",d['resumo'],f"arquivo: {d['arquivo']}"]; s=lambda x:str(x).replace('.',',')
-    if d['tipo']!='musica': L+=[f"{k}: {v if isinstance(v,str) else json.dumps(v,ensure_ascii=False)}" for k,v in d.items() if k not in ('id','tipo','canal','resumo','arquivo')]; return '\n'.join(L)
-    q,r,m,a=d['descricao'],d['reuso'],d['medido'],d.get('aprovacao'); quem={t['id']:t for t in q['trechos']}
-    L+=[f"feita para: {d.get('feita_para','')}",f"direitos: {d['direitos']}",f"aprovação: «{a['palavras']}» ({a['data']}; {a['onde']})" if a else 'aprovação: nenhuma','',
-        '# Medido na partitura',f"tom: {m['tom']} · {m['bpm'][0]} a {m['bpm'][1]} batidas por minuto · {s(m['duracao_s'])} s · {s(m['volume_lufs'])} LUFS",f"instrumentos: {', '.join(m['instrumentos'])}",f"presa a {m['presa_a']['planos']} planos e às falas {', '.join(m['presa_a']['falas']) or 'nenhuma'} da história original",'',
-        f"# Descrição ({q['de']})",f"gênero: {', '.join(q['genero'])}",f"clima: {', '.join(q['clima'])}",f"energia: {q['energia']['nivel']}; {q['energia']['muda']}",f"serve para (sugestão): {'; '.join(q['serve_para'])}",f"melhor evitar (sugestão): {'; '.join(q['evita'])}",'',
-        '# Reuso',f"tema sozinho: {r['tema']}, de {r['conferido_s'][0]} a {r['conferido_s'][1]} s; com 20 s, {m['tema_de_20s']['bpm'][0]} a {m['tema_de_20s']['bpm'][1]} batidas por minuto",f"emenda em volta: {'sim' if r['volta'] else 'não'}",r['como'],f"ressalva: {r['ressalva']}",'','# Trechos, em ordem']
-    return '\n'.join(L+[f"{s(x[0])} a {s(x[1])} s  {i}{f' ({x[2]} por minuto)' if x[2] else ''}: {quem[i]['ouve']}. Sensação: {quem[i]['sensacao']}. Cena: {quem[i]['cena']}. Toca: {', '.join(x[3])}" for i,x in m['trechos'].items()])
+    return '\n'.join([f"{d['id']} ({d['tipo']}), dono: {'/'.join(donos(d))}",d['resumo'],f"arquivo: {d['arquivo']}",*(f"{k}: {v if isinstance(v,str) else json.dumps(v,ensure_ascii=False)}" for k,v in d.items() if k not in ('id','tipo','canal','resumo','arquivo'))])
 def _tinta(d):
     """A linha que registra as cores do assunto, quando o item precisa dela: sem isso a sala recusa o nome da cor."""
     if d['tipo']!='objeto' or not d.get('cores'): return ''
@@ -267,9 +244,6 @@ def chamada(d):
     """O texto de um exemplo: o import e a chamada com o nome de cada argumento, porque a ordem deles muda de um móvel para outro."""
     import inspect
     n=codigo(d); m=d['arquivo'][:-3].replace('/','.')
-    if d['tipo']=='som':      # uma linha da lista de efeitos (som/pista.py)
-        i=n+''.join(':'+v for v in list(d.get('variantes',()))[:1]); return json.dumps({'som':i,'plano':1,'em':.5,**({'fundo':True,'ate':{'plano':1,'fim':0}} if d.get('fundo') else {})},ensure_ascii=False)+f'      # ouvir: python comandos/sons.py ouvir {i}'
-    if d['tipo']=='musica': return f'python comandos/sons.py tema {n} 20 tema.wav      # a trilha inteira: python comandos/sons.py compor {n} <tempos.json> <saida.wav>'
     if d['tipo']=='personagem':
         import gente      # quem já vem com o elenco não pede import
         return ('' if m.split('.')[-1] in gente.gente_elenco.DE_CASA else f"from {m[:m.rindex('.')]} import {m.split('.')[-1]}\n")+f"Ator({n!r}, pos=(0, 3.6), acao={'sentado' if n=='gato' else 'em_pe'!r})"

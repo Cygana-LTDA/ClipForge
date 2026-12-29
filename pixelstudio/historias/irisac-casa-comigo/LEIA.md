@@ -13,11 +13,11 @@ python pixelstudio/historias/irisac-casa-comigo/video.py final      # pede a vez
 
 ## Som
 
-O estúdio já guarda a música e a lista de efeitos, em `acervo/`; aqui não há cópia:
+O módulo de som já guarda a música e a lista de efeitos, em `audio/acervo/`; aqui não há cópia:
 
 ```bash
-python pixelstudio/comandos/sons.py compor irisac_orquestra pixelstudio/historias/irisac-casa-comigo/tempos.json <pasta>/musica.wav
-python pixelstudio/comandos/sons.py pista pixelstudio/acervo/sons/listas/irisac_casa_comigo.json pixelstudio/historias/irisac-casa-comigo/tempos.json <pasta>/som.wav --musica <pasta>/musica.wav
+python -m audio compor irisac_orquestra pixelstudio/historias/irisac-casa-comigo/tempos.json <pasta>/musica.wav
+python -m audio pista audio/acervo/sons/listas/irisac_casa_comigo.json pixelstudio/historias/irisac-casa-comigo/tempos.json <pasta>/som.wav --musica <pasta>/musica.wav
 ```
 
 A música e a lista foram ajustadas à versão com vozes, que tem outros tempos. Elas seguem os planos, mas ninguém ouviu o resultado com os tempos desta.

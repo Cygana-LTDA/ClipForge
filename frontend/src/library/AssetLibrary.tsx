@@ -14,7 +14,7 @@ function Picture({ item }: { item: LibraryItem }) {
     return <img className="asset-picture" loading="lazy" decoding="async" alt="" src={`${API}/library/picture?id=${encodeURIComponent(item.id)}`}
       onError={() => setBroken(true)} />
   const why = broken ? 'a imagem não abriu' : item.kind === 'voice' ? 'voz não tem imagem' : item.kind === 'track' ? 'trilha não tem imagem'
-    : item.withoutPicture || 'ainda não foi feita nesta máquina'
+    : item.kind === 'sound' ? 'som não tem imagem' : item.withoutPicture || 'ainda não foi feita nesta máquina'
   return <div className="asset-picture asset-without"><strong>Sem imagem</strong><span>{why}</span></div>
 }
 

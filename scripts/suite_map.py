@@ -25,6 +25,7 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "scheduler": (Step("pytest", "scheduler/tests"),),
     "vertical-ad": (Step("pytest", "verticalad/tests"),),
     "scene3d": (Step("pytest", "scene3d"),),
+    "audio": (Step("pytest", "audio/tests"),),
     "pixelstudio": (Step("pytest", "pixelstudio/tests"),),
     # the build first: the manifest of the animation is not in Git, and an old one is of other code
     "library": (Step("npm", "build", "animation", tests=False), Step("pytest", "library/tests")),
@@ -91,6 +92,7 @@ SPLITS = {
     # most of them requests never seen, which took their slot (1,000) as the first guess
     "api": Split(4, 700, 13, render_mib=2250, ceiling_mib=3072, by_method=("SequenceReviewTests",)),
     # test_sons.py stays one file: its two musics composed whole take most of the memory and never run side by side
+    "audio": Split(3, 550, 8, ceiling_mib=4096),
     "pixelstudio": Split(3, 550, 8, ceiling_mib=4096),
     "scripts": Split(3, 100, 5, ceiling_mib=2048),
     "scene3d": Split(3, 400, 11, ceiling_mib=3072),
@@ -98,7 +100,7 @@ SPLITS = {
 
 # Seconds of a whole suite in the quick level and in full (desktop, 24/12/2026), until this machine has its own.
 SUITE_SECONDS = {
-    "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "pixelstudio": (155, 350),
+    "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "audio": (80, 80), "pixelstudio": (155, 350),
     "library": (5, 8), "worker": (25, 25), "animation-composer": (10, 10), "motion-composer": (10, 10),
     "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
     "animation-render": (5, 5), "frontend": (5, 5), "animation-golden": (390, 390), "animation-transitions": (35, 35),
@@ -110,6 +112,8 @@ SUITE_SECONDS = {
 
 SCHEDULER_FILTER = ["--filter", "FullyQualifiedName~MachineScheduler|FullyQualifiedName~JobMemoryTests"]
 SCHEDULER_TESTS = ["test_scheduler.py", "test_machine_scheduler.py", "test_job_memory.py"]
+# The tests of the studio that go through the sound: the times of the voice and the cut of a take, and ten minutes of picture and sound.
+SOUND_USERS_STUDIO = ["test_comandos.py::test_medir_nova_versao", "test_comandos.py::test_cortar_um_bloco", "test_longo.py::test_dez_minutos_em_sincronia"]
 SCHEDULER_USERS_AD = ["test_build_incremental.py", "test_build_turns.py", "test_scene3d_mattes.py", "test_shared_cache.py", "test_render_flow.py"]
 
 # The vertical ad by subject (verticalad/scripts/<subject>, verticalad/tests/<subject>): what a change there runs, the
@@ -241,6 +245,13 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"animation/fixtures/render-input/", {"animation-render": None}),
     (r"animation/fixtures/", {"core": ["--filter", "FullyQualifiedName~Animation"]}),
     (r"scene3d/", {"scene3d": None}),
+    (r"audio/(?!.*\.md$)", {"audio": None}),
+    # who uses the sound: the voice commands of the studio and the picture kept in step with it; the sounds and the music of the HD; the
+    # list of sounds; the ad that makes one by its name. Not their whole suites: they draw, and the sound does not change a picture
+    (r"audio/((__init__|base/.*|analisar/.*|editar/(corte|mistura))\.py)$", {"pixelstudio": SOUND_USERS_STUDIO}),
+    (r"audio/((oficina|base/sinal|compor/.*|editar/pista)\.py|acervo/(__init__|sons/hd|musicas/hd_por_dentro)\.py)$", {"pixelstudio": ["test_hd_por_dentro.py"]}),
+    (r"audio/((__main__|comandos/acervo)\.py|acervo/(?!sons/listas/))", {"library": None}),
+    (r"audio/(__main__|comandos/sons)\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
     (r"pixelstudio/(?!historias/|.*\.md$)", {"pixelstudio": None}),
     # the approved stories use the studio and nothing uses them
     (r"pixelstudio/historias/", {"pixelstudio": ["test_historias.py"]}),
@@ -288,6 +299,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"skills/clipforge-vertical-ad/brands/", {"scene3d": ["test_registry.py"]}),
     # the texts that name the studio's files
     (r"(pixelstudio/.*\.md|skills/clipforge-story-animation/.*)$", {"pixelstudio": ["test_organizacao.py"]}),
+    (r"(audio/.*\.md|pixelstudio/.*\.md|skills/clipforge-story-animation/.*\.md)$", {"audio": ["test_acervo_do_som.py"]}),
     # contracts shared by Python and C#: both sides, even in the quick level
     (r"scheduler/((scheduler|jobqueue|job_memory)\.py|job-resources\.json|tests/fixtures/)",
      {"api": SCHEDULER_FILTER}),
@@ -309,6 +321,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts", "tests/lint-pattern.test.ts"]}),
     # who reads or imports a file of another module (scripts/tests/test_map_reads.py finds them)
     (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/vertical-ad/", {"vertical-ad": AD_EXAMPLES}),
+    (r"verticalad/scripts/trilha/musicgen\.py$", {"audio": ["test_sons.py::test_as_pecas_iguais_as_da_trilha_dos_anuncios"]}),
     (r"verticalad/scripts/legenda/capcontrast\.py$", {"core": ["--filter", "FullyQualifiedName~CaptionContrast"]}),
     (r"animation/fixtures/curves/", {"pixelstudio": ["test_movimento.py"]}),
     (r"scripts/tests/ffmpeg-versions\.json$", {"api": ["--filter", "FullyQualifiedName~YtDlpHealth"], "scripts": ["test_ffmpeg_version.py"]}),
@@ -323,7 +336,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"scene3d/(person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
     (r"backend/src/ClipForge\.Api/appsettings\.json$", {"scripts": ["test_ffmpeg_version.py"]}),
     (r"library/index\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
-    (r"scheduler/scheduler\.py$", {"pixelstudio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),
+    (r"scheduler/scheduler\.py$", {"audio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),
     (r"verticalad/scripts/comum/face\.py$", {"worker": ["test_reframing_follow.py"]}),
     # a test that starts to read another module needs a rule here
     (r"(?!scripts/).*\btests?/.*\.(py|cs|tsx?|mjs)$", {"scripts": ["test_map_reads.py"]}),

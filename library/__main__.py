@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import previews
 from .contract import KINDS
-from .exporters import ALL
+from .exporters import ALL, cards_module
 from .index import check, load
 from .paths import ROOT, resolve
 from .search import newest, search
@@ -27,7 +27,7 @@ def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m library", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     chosen = argparse.ArgumentParser(add_help=False)
-    chosen.add_argument("--module", action="append", choices=[m.MODULE for m in ALL], help="só este módulo (repetível)")
+    chosen.add_argument("--module", action="append", choices=list(dict.fromkeys(map(cards_module, ALL))), help="só este módulo (repetível)")
     chosen.add_argument("--kind", action="append", choices=list(KINDS), help="só este tipo (repetível)")
     chosen.add_argument("--owner", action="append", help="só deste dono: um canal, livre ou usuario; \"\" é o que ninguém disse (repetível)")
     chosen.add_argument("--license", help="só licença que contém este texto")

@@ -1,6 +1,11 @@
 {
   "modules": {
     "animation": {"what": "motor de animação e o renderer dele"},
+    "audio": {
+      "what": "todo o som feito e tratado por código",
+      "door": ["audio", "audio.oficina"],
+      "order": ["base", "analisar", "tratar", "compor", "acervo", "editar", "comandos"]
+    },
     "backend": {"what": "API e Core"},
     "docs": {"what": "a referência de arquitetura e os programas dela"},
     "formats": {"what": "formatos de vídeo de todos"},
@@ -22,6 +27,7 @@
   },
   "links": {
     "animation -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
+    "audio -> scheduler": {"why": "a fila da máquina é de todos"},
     "backend -> animation": {"why": "a API chama o renderer e confere com os lints do motor"},
     "backend -> frontend": {
       "debt_note": "o carrossel não tem casa (modularidade-geral, achado 3)",
@@ -72,6 +78,7 @@
     "frontend -> skills/*": {"why": "as fontes das marcas, de qualquer Skill que as tenha", "door": ["skills/*/brands*"]},
     "frontend -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "library -> animation": {"why": "a lista lê o catálogo de cada módulo"},
+    "library -> audio": {"why": "a lista lê o catálogo de cada módulo", "door": ["-m audio", "audio/acervo*", "audio/comandos/acervo.py"]},
     "library -> backend": {"why": "os motores de voz estão no C# e na configuração da API"},
     "library -> pixelstudio": {"why": "a lista lê o catálogo de cada módulo"},
     "library -> scene3d": {"why": "a lista lê o catálogo de cada módulo e desenha as prévias"},
@@ -84,6 +91,7 @@
         "library/previews/verticalad_page.py": ["adpaths", "capstyle", "caption_options", "media_tools", "module_home", "overlay_folder", "preview", "verticalad/scripts"]
       }
     },
+    "pixelstudio -> audio": {"why": "a história ouve a voz e põe os sons e a música"},
     "pixelstudio -> formats": {"why": "os formatos de vídeo são de todos"},
     "pixelstudio -> scheduler": {"why": "a fila da máquina é de todos"},
     "scene3d -> animation": {
@@ -139,14 +147,11 @@
     },
     "skills/clipforge-vertical-ad -> scheduler": {"why": "atalho dos endereços antigos (pendência 77)"},
     "skills/clipforge-vertical-ad -> verticalad": {"why": "atalhos dos endereços antigos, até as outras máquinas se atualizarem (pendência 77)"},
+    "verticalad -> audio": {"why": "o som da biblioteca é feito pelo comando do módulo", "door": ["-m audio"]},
     "verticalad -> backend": {"why": "a cor é a do Core, por um programa pequeno"},
     "verticalad -> library": {
       "debt_note": "o som da biblioteca é aberto por dentro dela",
       "debt": {"verticalad/scripts/montagem/sfxfile.py": ["library.index", "library.paths"]}
-    },
-    "verticalad -> pixelstudio": {
-      "debt_note": "o som do estúdio é feito pelo comando interno dele; muda com o áudio",
-      "debt": {"verticalad/scripts/montagem/sfxfile.py": ["pixelstudio"]}
     },
     "verticalad -> scene3d": {
       "why": "o anúncio pede o render do 3D pelo comando",

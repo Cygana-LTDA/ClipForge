@@ -6,7 +6,7 @@ from collections import Counter
 import pytest
 
 from library import contract
-from library.exporters import ALL, animation, brands, pixelstudio, scene3d, tracks, verticalad, voices
+from library.exporters import ALL, animation, audio, brands, cards_module, pixelstudio, scene3d, tracks, verticalad, voices
 from library.paths import ROOT, main_checkout, resolve, written
 
 
@@ -82,6 +82,16 @@ def test_a_pixel_card_keeps_the_channel_and_does_not_choose_between_two():
     assert (shared["owner"], shared["tags"]) == ("lotus", ["pixel", "irisac"])       # two brands of one channel
     assert pixelstudio.card({**d, "canal": ["pixel", "outro-canal"]})["owner"] == ""
     assert pixelstudio.card({**d, "nome": "sofá azul"})["title"] == "sofá azul"
+
+
+# --- audio
+
+def test_a_sound_keeps_the_id_it_was_born_with_and_says_where_it_lives_now():
+    """`pixelstudio/sound/...` is written in the edit.json of videos already made: the id does not follow the code."""
+    card = audio.card({"id": "trovao", "tipo": "som", "resumo": "trovão ao longe", "canal": "livre", "arquivo": "acervo/sons/clima.py", "variantes": ["perto", "1"]})
+    assert contract.problems(card) == []
+    assert (card["id"], card["module"], card["kind"], card["source"], card["tags"]) == (
+        "pixelstudio/sound/trovao", "pixelstudio", "sound", "audio/acervo/sons/clima.py", ["perto"])
 
 
 # --- tracks
@@ -190,7 +200,8 @@ def test_every_real_card_is_valid_and_has_its_own_id(real):
     cards = [c for e in real.values() for c in e.items]
     assert {c["id"]: contract.problems(c) for c in cards if contract.problems(c)} == {}
     assert [i for i, n in Counter(c["id"] for c in cards).items() if n > 1] == []
-    assert all(c["module"] == m for m, e in real.items() for c in e.items)
+    written_as = {m.MODULE: cards_module(m) for m in ALL}
+    assert all(c["module"] == written_as[m] for m, e in real.items() for c in e.items)
 
 
 def test_no_real_card_carries_the_folder_of_the_user_or_an_invented_approval(real):
@@ -204,7 +215,7 @@ def test_no_real_card_carries_the_folder_of_the_user_or_an_invented_approval(rea
                     **{f"pixelstudio/object/{n}": ("Eu gostei dos assets desse daqui", "2026-12-25") for n in ("bacia", "desenho_buque_girassois")}}
 
 
-def test_the_sounds_of_the_studio_are_found_in_portuguese(real):
+def test_the_sounds_made_by_code_are_found_in_portuguese(real):
     from library.search import search
     cards = [c for e in real.values() for c in e.items]
     ids = lambda text: [c["id"] for c in search(cards, text)[0]]

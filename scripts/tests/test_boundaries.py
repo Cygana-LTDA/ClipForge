@@ -49,6 +49,7 @@ def test_the_small_repository_of_these_tests_is_right():
     ("video/a.py", "P = '../som/base/onda.py'", "video/a.py usa som/base/onda.py"),
     ("video/a.py", "run([exe, '-m', 'som.editar'])", "video/a.py usa -m som.editar"),
     ("video/a.py", "run([exe], cwd=ROOT / 'som')\nimport video", None),
+    ("video/a.py", "run([exe], cwd=root / 'video')\nx = pasta / 'som' / f'{n}.wav'", None),
     ("som/base/b.py", "import corte", "som/base/b.py usa corte (som -> video)"),
     ("video/a.ts", "import { x } from '../som/base/onda.py';", "video/a.ts usa som/base/onda.py"),
     ("backend/src/ClipForge.Core/A.cs", 'var p = Path.Combine(root, "som", "base", "onda.py");', "usa som/base/onda.py"),
@@ -64,6 +65,12 @@ def test_a_link_outside_the_list_is_reported(path, text, said):
     "import base64", "NOTE = 'docs/index.html'"])
 def test_prose_is_not_a_link(text):
     assert [f for f in check({"video/a.py": text}, others=["docs/index.html"]) if "x.py" in f] == []
+
+
+def test_a_folder_of_its_own_without_init_is_not_the_one_of_another_module():
+    """pixelstudio/comandos has no __init__.py, and audio/comandos has."""
+    files = {"som/base/__init__.py": "", "video/base/x.py": "from base import x"}
+    assert check(files) == [] and any("usa base" in f for f in check({**files, "video/base/x.py": None, "video/a.py": "from base import x"}))
 
 
 def test_what_left_the_code_leaves_the_list():

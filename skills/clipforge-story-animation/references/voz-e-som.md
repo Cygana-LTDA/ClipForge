@@ -16,7 +16,7 @@ Um arquivo por fala, com o id no nome: `<nome>-f01.wav`. **Quem faz cada voz** s
   - Gere todas as falas de um personagem num bloco só, para a voz não mudar. Transcreva o bloco com o Whisper e separe com `voz.py cortar`: ele confere as palavras contra o roteiro, corta nos silêncios e
     leva o começo de cada fala para a borda do som, que o Whisper erra depois da pausa.
   - Mande os áudios ao usuário e deixe a escolha com ele: você não ouve o timbre.
-- **Toque de robô** (opção, para personagem que é máquina): `--dose` em `voz.py cortar`, ou `voz.py robo` numa gravação solta. Mande mais de uma dose, por exemplo 0.25 (leve) e 0.45 (médio), ao lado da voz limpa.
+- **Toque de robô** (opção, para personagem que é máquina): `--dose` em `voz.py cortar`, ou `python -m audio robo` numa gravação solta. Mande mais de uma dose, por exemplo 0.25 (leve) e 0.45 (médio), ao lado da voz limpa.
 
 - **Narrador:** uma voz só do começo ao fim. Cada frase continua com o seu id e o seu arquivo; se a narração veio inteira num áudio, separe por frase antes de medir.
 - **Criança:** gravação só com autorização de quem responde por ela, e sem o nome em arquivo nenhum. Nenhuma voz infantil foi escolhida nem testada aqui: as outras saídas são um adulto interpretando, um narrador que conta
@@ -41,26 +41,26 @@ Com ou sem música, qual e onde ela some, e se há efeitos: é do estilo aprovad
 
 | De onde vem | Quando serve |
 |---|---|
-| Tema da marca, já no acervo (`acervo.py listar --tipo musica`) | outro vídeo da mesma marca: `sons.py tema <id> <segundos>` |
-| Música escrita para o vídeo (`acervo/musicas/`) | história com viradas que a música deve acompanhar |
+| Tema da marca, já no acervo (`python -m audio listar --tipo musica`) | outro vídeo da mesma marca: `python -m audio tema <id> <segundos> <saida.wav>` |
+| Música escrita para o vídeo (`audio/acervo/musicas/`) | história com viradas que a música deve acompanhar |
 | Faixa pronta, licenciada ou gerada: [`trilha.md`](../../clipforge-vertical-ad/references/trilha.md) | música de fundo, sem encontro marcado com a cena |
-| Efeitos do acervo (`acervo.py listar --tipo som`) | qualquer canal: são livres, em código próprio, sem amostra |
+| Efeitos do acervo (`python -m audio listar --tipo som`) | qualquer canal: são livres, em código próprio, sem amostra |
 
-Os comandos e o formato da lista estão em [Som](../../../pixelstudio/README.md#som). O que as primeiras histórias ensinaram:
+Os comandos e o formato da lista estão em [Som](../../../audio/README.md#comandos). O que as primeiras histórias ensinaram:
 
-- **Leia a ficha antes de escolher uma música** (`acervo.py ficha <id>`): gênero, clima, trechos, para que cena serve e como reusar. Você não ouve; ela é o que se sabe. Música sem ficha completa não entra no acervo.
+- **Leia a ficha antes de escolher uma música** (`python -m audio ficha <id>`): gênero, clima, trechos, para que cena serve e como reusar. Você não ouve; ela é o que se sabe. Música sem ficha completa não entra no acervo.
 - **Escolher ouvindo.** Uma opção é fazer três versões inteiras da música, de gêneros diferentes, com o vídeo e as mesmas vozes (ou mudo, se ainda não há voz), e deixar o usuário escolher. Trecho solto não mostra se ela aguenta a história.
 - **Efeito no quadro da ação.** O que tem de cair no gesto é o ataque do som, não o começo do arquivo; a ficha diz quanto um vem depois do outro. Prenda ao plano ou à fala, nunca ao segundo do vídeo.
 - **Silêncio também é efeito.** Calar tudo, música inclusive, pode ser a piada: `{"silencio": {"plano": 14}}`, com `menos` para o único som que fica.
 - **O relógio segue a música.** Um tique-taque fora do pulso soa como erro. Na lista, `"passo": {"trecho": "ronda"}` lê o pulso que a música gravou.
 - **A música cede** (`cede_db`) só enquanto um efeito importante soa.
-- **Vozes novas mudam as durações:** rode `final`, componha e misture de novo com o `-tempos.json` novo. Antes disso, `sons.py provar` mostra que trecho sairia do andamento.
+- **Vozes novas mudam as durações:** rode `final`, componha e misture de novo com o `-tempos.json` novo. Antes disso, `python -m audio provar` mostra que trecho sairia do andamento.
 
-`voz.py mixar` põe cada fala no tempo, abaixa a música embaixo da voz e não mexe na imagem. Com `--cama`, música e efeitos feitos um para o outro mantêm a relação entre eles; sem ela, `--volume-trilha` muda o nível
+`python -m audio mixar` põe cada fala no tempo, abaixa a música embaixo da voz e não mexe na imagem. Com `--cama`, música e efeitos feitos um para o outro mantêm a relação entre eles; sem ela, `--volume-trilha` muda o nível
 de uma faixa qualquer. Ele não iguala as falas sozinho: a que está bem mais alta ou baixa vira aviso, com a linha pronta (`{"fala": "x-f03", "volume_db": 4}` na lista de `--efeitos`). Sussurro e grito ficam como estão.
 
 **De onde a voz vem** (opção; sem ela, a voz sai como foi gravada). Serve quando a cena pede que se ouça a distância: alguém chama do outro lado da rua, um segredo ao ouvido, um aviso na estação. É uma linha na lista de `--efeitos`,
-por personagem ou por fala, com o formato em [Som](../../../pixelstudio/README.md#som):
+por personagem ou por fala, com o formato em [Som](../../../audio/README.md#comandos):
 
 ```json
 [{"personagem": "grilo", "voz": {"lugar": "rua", "distancia": "longe", "lado": -0.4}},
@@ -73,7 +73,7 @@ por personagem ou por fala, com o formato em [Som](../../../pixelstudio/README.m
   `volume_db` do efeito). Com `--cama` isso acontece mais, porque a música fica mais perto da voz. Se todas as falas estão longe, `volume_db` nelas sobe a música junto: baixe a trilha. Confira as palavras com o Whisper.
 - A gravação precisa ser seca. Eco que já veio nela não sai, e «ouvido» não o esconde.
 
-Quem gera o som não ouve. Meça (`sons.py medir`: volume, pico, cliques), **diga que não ouviu** e peça a audição antes de chamar de pronto. O que o usuário aprovar entra no acervo, com as palavras dele.
+Quem gera o som não ouve. Meça (`python -m audio medir`: volume, pico, cliques), **diga que não ouviu** e peça a audição antes de chamar de pronto. O que o usuário aprovar entra no acervo, com as palavras dele.
 
 ## 4. Conferir
 

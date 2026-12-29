@@ -40,7 +40,7 @@ def video_file(ed, spec: str) -> Path:
 
 @functools.lru_cache(maxsize=None)
 def library_sound(ref: str) -> tuple[Path | None, str, str]:
-    """(file, owner, license) of a library item. No file means a sound the pixel studio makes by code."""
+    """(file, owner, license) of a library item. No file means a sound made by code."""
     if str(ROOT) not in sys.path:
         sys.path.append(str(ROOT))              # last: `build` and the other plain names keep coming from this module
     from library import index, paths
@@ -55,20 +55,20 @@ def library_sound(ref: str) -> tuple[Path | None, str, str]:
         if not source.is_file():
             raise FileNotFoundError(f"sfx: {ref!r}: {source} not found")
         return source, card["owner"], card["license"]
-    if card["module"] != "pixelstudio" or card["kind"] != "sound":
+    if source.suffix != ".py" or card["kind"] != "sound":
         raise ValueError(f"sfx: {ref!r} não tem arquivo de som para tocar")
     return None, card["owner"], card["license"]
 
 
 @functools.lru_cache(maxsize=None)
 def studio_sound(name: str) -> np.ndarray:
-    """A sound of the studio, made by its own command with its fixed seed. In a process of its own: the studio puts loose
-    names on the import path."""
+    """A sound made by code, by the command of the audio module, with its fixed seed. In a process of its own, so nothing of
+    it stays in the memory of the ad."""
     with tempfile.TemporaryDirectory(prefix="clipforge-sfx-") as folder:
-        media_tools.run([sys.executable, "comandos/sons.py", "gerar", folder, name], cwd=ROOT / "pixelstudio", timeout=120)
+        media_tools.run([sys.executable, "-m", "audio", "gerar", folder, name], cwd=ROOT, timeout=120)
         made = list(Path(folder).glob("*.wav"))
         if len(made) != 1:
-            raise ValueError(f"sfx: o estúdio não fez um som só para {name!r}; diga a variante, como «nome:variante»")
+            raise ValueError(f"sfx: não saiu um som só para {name!r}; diga a variante, como «nome:variante»")
         return read(made[0], 0.0, None)
 
 

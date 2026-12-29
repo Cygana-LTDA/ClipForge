@@ -5,6 +5,7 @@ P=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if P not in sys.path: sys.path.insert(0,P)
 import estudio,novo,esqueleto,voz,acervo as pacote
 from comandos import acervo
+from audio import le_som
 
 FICHAS=os.path.join(P,'tests','fichas.json')
 def _hashes(): import hashlib; return {f"{d['tipo']}/{d['id']}":hashlib.sha1(json.dumps({k:v for k,v in d.items() if k not in ('arquivo','nome')},ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:12] for d in acervo.itens()}
@@ -23,7 +24,7 @@ def test_acervo_bem_formado():
         assert os.path.isfile(os.path.join(P,d['arquivo'])),d
 def test_nenhum_item_sumiu_nem_mudou_de_ficha():
     """tests/fichas.json: o hash de cada ficha, sem o arquivo em que ela mora nem o nome escrito para gente, que não mudam o desenho. Item novo entra com `python tests/test_comandos.py grava`, que recusa mudar os antigos."""
-    antes=json.load(open(FICHAS,encoding='utf-8')); agora=_hashes(); assert len(antes)>=328
+    antes=json.load(open(FICHAS,encoding='utf-8')); agora=_hashes(); assert len(antes)>=540
     assert {k:agora.get(k) for k in antes}==antes; assert set(agora)==set(antes),'item novo: rode python tests/test_comandos.py grava'
 def test_acervo_json(tmp_path):
     a=tmp_path/'a.json'; assert acervo.main(['json',str(a)])==0 and json.loads(a.read_text('utf-8'))==dict(versao=1,itens=acervo.para_fora())
@@ -216,21 +217,13 @@ def bloco(tmp_path,W=None):
     return ['cortar',str(tmp_path),str(tmp_path/'a.wav'),str(tmp_path/'w.json')]
 def test_cortar_um_bloco(tmp_path,capsys):
     c=bloco(tmp_path); s=tmp_path/'s'; assert voz.main(c+['a',str(s)])==0 and sorted(os.listdir(s))==['c-f01.palavras.json','c-f01.wav','c-f03.palavras.json','c-f03.wav']
-    x,y=voz.le_som(str(s/'c-f01.wav')),voz.le_som(str(s/'c-f03.wav')); assert 1.<=len(x)/R<=1.2 and .6<=len(y)/R<=.8 and forca(x,300,.1,.9)<.01<forca(x,200,.1,.4)
+    x,y=le_som(str(s/'c-f01.wav')),le_som(str(s/'c-f03.wav')); assert 1.<=len(x)/R<=1.2 and .6<=len(y)/R<=.8 and forca(x,300,.1,.9)<.01<forca(x,200,.1,.4)
     assert 3.5<forca(y,300,.2,.5)/forca(x,200,.15,.35)<4.5      # um volume para o bloco: a segunda continua mais alta
     p=json.loads((s/'c-f01.palavras.json').read_text()); assert len(p)==2 and p[0][0]<.08 and abs(p[1][1]-1.05)<.08      # as pontas vão para a borda do som, e não para onde o Whisper disse
     assert voz.main(['medir',str(tmp_path),str(s)])==0 and len(json.loads((tmp_path/'c.falas-v2.json').read_text('utf-8'))[0]['palavras'])==2
     assert voz.main(c+['a',str(s)])==2 and voz.main(c+['z',str(tmp_path/'t')])==2 and 'há a, b' in capsys.readouterr().err
 @pytest.mark.parametrize('W,diz',[([['um',.4,.8],['doze',.9,1.3],['tres',1.8,2.5]],'não bate'),([['um',.4,.8],['dois',.9,1.3]],'não bate'),([['um',.4,.8],['dois',.3,1.3],['tres',1.8,2.5]],'fora de ordem'),([['um',.4]],'precisa ser'),([['um',.4,.8],['dois',.9,1.3],['tres',9.,9.5]],'fim do áudio')])
 def test_cortar_recusa_o_que_nao_bate(tmp_path,capsys,W,diz): assert voz.main(bloco(tmp_path,W)+['a',str(tmp_path/'s')])==2 and diz in capsys.readouterr().err and not (tmp_path/'s').exists()
-def test_robo(tmp_path):
-    """A dose vai do nada ao quase só robô; tamanho e força ficam. A voz sintética sobe e desce, e a do robô fica numa nota só."""
-    from som.robo import robo,altura
-    t=np.arange(R)/R; f=np.cumsum(150+30*np.sin(2*np.pi*1.5*t))/R; x=sum(np.sin(2*np.pi*f*k)/k for k in range(1,9))*.15; r=lambda y:float(np.sqrt((y**2).mean()))
-    assert np.array_equal(robo(x,0),x) and 120<altura(x)<185; Y=[robo(x,d) for d in (.25,.45,1.)]
-    assert all(len(y)==len(x) and abs(r(y)/r(x)-1)<1e-6 for y in Y) and r(Y[0]-x)<r(Y[1]-x)<r(Y[2]-x)
-    grava(tmp_path/'x.wav',x); a=str(tmp_path/'y.wav'); c=['robo',str(tmp_path/'x.wav'),a,'--dose']; assert voz.main(c+['0.25'])==0 and len(voz.le_som(a))==len(x) and voz.main(c+['0.25'])==2
-    assert voz.main(c[:2]+[str(tmp_path/'z.wav'),'--dose','2'])==2 and not (tmp_path/'z.wav').exists()
 @pytest.mark.parametrize('p',['[[0,1]]','[[0.5,0.2],[1,2]]','[[1,2],[0.1,0.5]]','[["a",1],[1,2]]','[[0,1],[1,99]]','{}'])
 def test_medir_recusa_palavras_tortas(tmp_path,p):
     (tmp_path/'c.falas.json').write_text(json.dumps([dict(id='c-f01',texto='um dois')])); grava(tmp_path/'c-f01.wav',tom(2.,220)); (tmp_path/'c-f01.palavras.json').write_text(p)
@@ -238,51 +231,9 @@ def test_medir_recusa_palavras_tortas(tmp_path,p):
 @pytest.mark.parametrize('formato',['vertical','horizontal'])
 def test_medir_diz_quanto_cresce(historia,tmp_path,capsys,monkeypatch,formato):
     (historia/'projeto.json').write_text(json.dumps(dict(formato=formato))); monkeypatch.delenv('PIXELSTUDIO_FORMATO',raising=False); monkeypatch.setenv('PIXELSTUDIO',P); a=tmp_path/'a'; a.mkdir(); grava(a/'conto-f01.wav',np.r_[nada(.3),tom(2.2,220)]); assert voz.main(['medir',str(historia),str(a)])==0; s=capsys.readouterr().out; assert re.search(r'o vídeo cresce [01],\d\d s: de 6,\d\d para 7,\d\d s',s),s
-@pytest.fixture
-def pronto(tmp_path):
-    """Um mp4 mudo de 8 s, os tempos de duas falas e os áudios delas."""
-    subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','testsrc=s=108x192:r=30:d=8','-c:v','libx264','-pix_fmt','yuv420p',str(tmp_path/'v.mp4')],check=True,stdin=subprocess.DEVNULL)
-    a=tmp_path/'a'; a.mkdir(); grava(a/'c-f01.wav',np.r_[nada(.5),tom(1.5,400),nada(.5)]); grava(a/'c-f02.wav',np.r_[nada(.2),tom(1.,700)]); d=[voz.util(voz.le_som(str(a/f'c-f0{i}.wav'))) for i in (1,2)]
-    (tmp_path/'t.json').write_text(json.dumps(dict(video='c',dur=8.,falas=[dict(id=f'c-f0{i+1}',quem='x',texto='x',ini=[1.,5.][i],dur=(q[1]-q[0])/R) for i,q in enumerate(d)],planos=[dict(plano=1,ini=0.,dur=4.),dict(plano=2,ini=4.,dur=4.)]))); grava(tmp_path/'m.wav',tom(3.,150)); grava(tmp_path/'e.wav',tom(.2,2000)); return tmp_path
-def _md5(a): return subprocess.run(['ffmpeg','-v','error','-i',str(a),'-map','0:v','-c','copy','-f','md5','-'],capture_output=True,stdin=subprocess.DEVNULL,check=True).stdout
-def test_mixar(pronto):
-    d=pronto; (d/'l.json').write_text(json.dumps([dict(arquivo='e.wav',plano=2,em=3.5),dict(trilha_some=[3.6,4.4])])); s=d/'s.mp4'
-    assert voz.mixar(str(d/'v.mp4'),str(d/'t.json'),str(d/'a'),str(s),str(d/'m.wav'),efeitos=str(d/'l.json'))==['a trilha tem 3,00 s e foi repetida para cobrir o vídeo']
-    assert _md5(s)==_md5(d/'v.mp4'); i,p=voz.volume(str(s)); assert abs(i+14)<1 and p<=-1
-    x=voz.le_som(str(s),2); assert abs(len(x)/R-8)<.06
-    assert forca(x,400,1.2,2.3)>20*forca(x,400,.1,.9) and forca(x,700,5.2,5.9)>20*forca(x,700,3,4.8) and forca(x,2000,7.5,7.7)>20*forca(x,2000,6.5,7.3)
-    livre,baixa,some=[forca(x,150,*q) for q in ((3.1,3.3),(1.3,2.3),(3.8,4.2))]; assert 3<livre/baixa<5.5 and some<livre*.03      # 12 dB embaixo da voz
-    assert [a.name for a in d.glob('*.parcial*')]==[]
-def test_mixar_ajusta_uma_fala_e_nao_mexe_no_sussurro(pronto):
-    d=pronto; T=json.loads((d/'t.json').read_text()); f=T['falas']; f[0].update(ini=.5,dur=1.); f[1]['ini']=2.; f.append(dict(f[1],id='c-f03',ini=4.)); f.append(dict(f[1],id='c-f04',ini=6.)); T['falas']=f; (d/'t.json').write_text(json.dumps(T))
-    for i,(hz,a) in enumerate(((400,.3),(700,.3),(900,.03),(1100,.15)),1): grava(d/'a'/f'c-f0{i}.wav',tom(1.,hz,a))      # a 3 é o sussurro, 20 dB abaixo
-    def mede(nome,*L):
-        (d/'l.json').write_text(json.dumps(L)); r=voz.mixar(str(d/'v.mp4'),str(d/'t.json'),str(d/'a'),str(d/nome),efeitos=str(d/'l.json')); x=voz.le_som(str(d/nome),2); return r,[20*np.log10(forca(x,hz,t+.2,t+.8)) for hz,t in ((400,.5),(700,2.),(900,4.),(1100,6.))]
-    r,a=mede('a.mp4'); assert abs(a[0]-a[2]-20)<1 and abs(a[0]-a[3]-6)<1      # sai como foi gravado
-    s=[x for x in r if 'c-f03' in x]; assert len(s)==1 and 'sussurro' in s[0] and '{"fala": "c-f03", "volume_db": ' in s[0]
-    r,b=mede('b.mp4',dict(fala='c-f04',volume_db=6)); assert abs(b[0]-b[3])<1 and abs(b[0]-b[2]-20)<1 and abs(b[0]-b[1])<1      # só a fala pedida sobe
-    for ruim in (dict(fala='c-f09',volume_db=1),dict(fala='c-f01'),dict(fala='c-f01',volume_db='alto'),dict(fala='c-f01',volume_db=1,em=2)):
-        with pytest.raises(voz.Erro,match='fala'): mede('c.mp4',ruim)
-    with pytest.raises(voz.Erro,match='dois ajustes'): mede('c.mp4',dict(fala='c-f01',volume_db=1),dict(fala='c-f01',volume_db=2))
-def test_mixar_cama(pronto,capsys):
-    """Música e efeitos feitos um para o outro mantêm a relação entre eles; som do acervo entra pelo nome; `-` é vídeo sem voz."""
-    d=pronto; grava(d/'m8.wav',tom(8.,150)); grava(d/'e1.wav',tom(.8,2000)); (d/'l.json').write_text(json.dumps([dict(arquivo='e1.wav',plano=1,em=.05,volume_db=-6,cede_db=6),dict(arquivo='e1.wav',plano=2,em=3.,volume_db=-6),dict(som='grilo:1',plano=2,em=2.4),dict(silencio=dict(plano=1),menos=['e1.wav'])]))
-    base=lambda voz_,s:['mixar',str(d/'v.mp4'),str(d/'t.json'),voz_,str(d/s),'--trilha',str(d/'m8.wav'),'--efeitos',str(d/'l.json'),'--cama']
-    assert voz.main(base(str(d/'a'),'c.mp4'))==0 and voz.main(base('-','n.mp4'))==0; assert '0 falas' in capsys.readouterr().out
-    for s in ('c.mp4','n.mp4'):
-        x=voz.le_som(str(d/s),2); r=forca(x,2000,7.1,7.7)/forca(x,150,7.1,7.7); assert forca(x,150,.2,.8)<.01*forca(x,150,7.1,7.7)      # o plano 1 calou a música
-        if s=='c.mp4': razao=r; baixa=20*np.log10(forca(x,150,7.1,7.7)/forca(x,150,5.3,5.8)); assert abs(baixa-10)<.6
-    assert abs(razao/r-1)<.03
-    (d/'l.json').write_text('[{"som":"grylo","plano":1,"em":0}]'); assert voz.main(base('-','z.mp4'))==2 and 'grilo' in capsys.readouterr().err and not (d/'z.mp4').exists()
-    assert voz.main(['mixar',str(d/'v.mp4'),str(d/'t.json'),'-',str(d/'z.mp4'),'--cama'])==2
-def test_mixar_recusa(pronto,capsys):
-    d=pronto; base=['mixar',str(d/'v.mp4'),str(d/'t.json'),str(d/'a')]; s=d/'s.mp4'; s.write_bytes(b'meu'); assert voz.main(base+[str(s)])==2 and s.read_bytes()==b'meu'
-    (d/'l.json').write_text('[{"arquivo":"../sumiu.wav","em":1}]'); assert voz.main(base+[str(d/'n.mp4'),'--efeitos',str(d/'l.json')])==2
-    (d/'a'/'c-f02.wav').unlink(); assert voz.main(base+[str(d/'n.mp4')])==2; assert 'c-f02' in capsys.readouterr().err; assert not (d/'n.mp4').exists()
-
 # privacidade ---------------------------------------------------------------------------------------------------------------------
 def test_sem_caminho_de_usuario():
-    A=[os.path.join(P,x) for x in ('pecas.py','salas.py')]+[os.path.join(d,a) for s in ('comandos','modelos','acervo','som') for d,_,L in os.walk(os.path.join(P,s)) for a in L if a.endswith(('.py','.md','.json'))]
+    A=[os.path.join(P,x) for x in ('pecas.py','salas.py')]+[os.path.join(d,a) for s in ('comandos','modelos','acervo') for d,_,L in os.walk(os.path.join(P,s)) for a in L if a.endswith(('.py','.md','.json'))]
     for a in A: t=open(a,encoding='utf-8').read(); assert not re.search(r'\b[A-Za-z]:[\\/](?![\\/])|[\\/]Users[\\/]|/home/|OneDrive|artifacts/melhorias',t),a
 if __name__=='__main__' and sys.argv[1:]==['grava']:
     a=json.load(open(FICHAS,encoding='utf-8')) if os.path.exists(FICHAS) else {}; b=_hashes(); mudou=[k for k in a if b.get(k)!=a[k]]
