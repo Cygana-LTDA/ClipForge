@@ -19,7 +19,7 @@ Se a faixa de cor pega algo parecido em outro canto, cruze com uma janela (`comb
 1. **Rosto que se move.** Peça a revisão `mask-follow` do trecho e use `part` na máscara. Leia `unseen`: nesses quadros a janela fica parada, então confira e ajuste as chaves à mão. Com mais de um rosto, marque o certo com `reframeRegion`.
 2. **Pessoa.** Peça antes a revisão `person-mask` do trecho. Demora cerca de 0,1 s por quadro da gravação, uma vez só. Se faltar o arquivo de pesos, avise o usuário: não baixe nada.
 3. **Veja a máscara.** `POST …/segments/{segmentId}/color/mask` devolve a imagem em preto e branco. Olhe pelo menos o começo, o meio e o fim do trecho. Se ela falha, a cor falha junto.
-4. **Veja a cor** na rota de quadro, com o mesmo ajuste, e depois um **Trecho em vídeo**: borda que treme só aparece em movimento.
+4. **Veja a cor** na rota de quadro, com o mesmo ajuste, e depois **Assistir a um pedaço**: borda que treme só aparece em movimento.
 
 A imagem de `color/mask` vale para um quadro e um ajuste. Peça outra ao mudar de quadro ou a máscara e, com faixa de cor, ao mudar uma camada anterior ou o halo. O que uma tela ao vivo não mostra está em [Máscaras numa tela ao vivo](../../../docs/index.html#cor-mascaras-ao-vivo).
 

@@ -201,7 +201,7 @@ test('the conversion waits for the person, goes to every segment and is not aske
 test('the colour of the sequence goes over the one of the segment, each with its own clock', { skip }, async () => {
   const moving = { ...adjust, layers: [{ id: 'a', type: 'adjust', keys: { exposure: [{ frame: 0, value: 0, curve: 'linear' }, { frame: 80, value: 1, curve: 'linear' }] } }] }
   await page.open(`?grade=${encodeURIComponent(JSON.stringify(moving))}`)
-  await page.click(button('Abrir a cor da sequência'))
+  await page.click(button('Abrir a cor do vídeo'))
   await page.until(`${panel}?.open`)
   await page.click(named('Exposição'))
   await page.key('ArrowUp')
@@ -326,7 +326,7 @@ test('a proposal that was not accepted, or a face being followed, is not left be
   await page.click(button('Corrigir (Auto Color)'))
   await page.click(button('Medir e propor'))
   await answered()
-  for (const [index, words] of ['Gravar nova versão', 'Adicionar ao lote', 'Fechar'].entries()) {
+  for (const [index, words] of ['Gravar nova versão', 'Juntar às mudanças', 'Fechar'].entries()) {
     await page.click(`document.querySelector('.color-actions').children[${2 - index}]`)
     assert.deepEqual(await page.evaluate(`[window.questions, window.saved.length, ${panel}?.open]`), [index + 1, 0, true], words)
   }
@@ -622,7 +622,7 @@ test('in motion the panel says what it leaves out, and a dropper waits for the s
   await openPanel({ ...adjust, halation: { enabled: true } }, '&video')
   await page.until('document.querySelector(".color-missing")')
   await page.click(button('Ver em movimento'))
-  await page.until(`${button('Pausar')} && document.querySelector('.color-time output').textContent.startsWith('30 ')`)
+  await page.until(`${button('Pausar')} && document.querySelector('.color-time output').textContent.startsWith('1,00 ')`)
   assert.match(await page.evaluate<string>('document.querySelector(".color-missing")?.textContent ?? ""'), /Em movimento, .* não mostra o halo/)
   await page.click(button('Conta-gotas do branco'))
   await page.until('window.endPicture && document.querySelector(".color-picture[data-dropping] .drag-handle")')
@@ -754,7 +754,7 @@ test('a copy warns that the window may fall elsewhere, a .cube does not take it,
   assert.match(await page.evaluate<string>('document.querySelector("[aria-label=\'Exportar a cor\']").textContent'), /não guarda lugar na imagem\. «Correção» tem máscara/)
   assert.equal(await page.evaluate(`Boolean(${button('Exportar .cube')})`), false)
   await page.key('Escape')
-  await page.click(button('Abrir a cor da sequência'))
+  await page.click(button('Abrir a cor do vídeo'))
   await page.until(`${panel}?.open`)
   assert.equal(await page.evaluate('document.querySelector(".color-mask")'), null)
 })

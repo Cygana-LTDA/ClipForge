@@ -71,7 +71,9 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
   // Loading the persisted edit document is the external synchronization for this effect.
   // oxlint-disable-next-line react/set-state-in-effect
   useEffect(() => { void load().catch(reason => setError((reason as Error).message)) }, [load])
-  useEffect(() => { studioRef.current?.scrollIntoView({ block: 'start' }) }, [])
+  // Before the document arrives the editor has no height, and the column has nowhere to scroll to.
+  const opened = document !== null
+  useEffect(() => { if (opened) studioRef.current?.scrollIntoView({ block: 'start' }) }, [opened])
   const blurred = document !== null && (document.appearance ?? classicAppearance).background === 'blur'
   useEffect(() => {
     const video = videoRef.current, canvas = backdropRef.current
@@ -123,7 +125,7 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
       })
       // The commands belong to the revision they changed, not to the one they created.
       for (const command of savedCommands(current.document, document)) record('command', command, activityRevision)
-      setCurrent(saved); setDocument(saved.document); await Promise.all([load(), onChanged()]); setNotice(`Revisão ${saved.revisionNumber} salva e enviada à fila de renderização.`)
+      setCurrent(saved); setDocument(saved.document); await Promise.all([load(), onChanged()]); setNotice(`Versão ${saved.revisionNumber} salva. O vídeo está na fila para gerar.`)
     } catch (reason) {
       if (isRefusal(reason)) record('refusal', 'save-version', activityRevision)
       setError((reason as Error).message)
@@ -249,8 +251,8 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
     { key: 'scale', label: 'Escala', min: 0.5, max: 3, step: 0.05 },
     { key: 'positionX', label: 'Posição horizontal', min: -1, max: 1, step: 0.02 },
     { key: 'positionY', label: 'Posição vertical', min: -1, max: 1, step: 0.02 },
-    { key: 'cropX', label: 'Origem horizontal', min: 0, max: 1 - layout.cropWidth, step: 0.01 },
-    { key: 'cropY', label: 'Origem vertical', min: 0, max: 1 - layout.cropHeight, step: 0.01 },
+    { key: 'cropX', label: 'Começa em, na horizontal', min: 0, max: 1 - layout.cropWidth, step: 0.01 },
+    { key: 'cropY', label: 'Começa em, na vertical', min: 0, max: 1 - layout.cropHeight, step: 0.01 },
     { key: 'cropWidth', label: 'Largura', min: 0.1, max: 1 - layout.cropX, step: 0.01 },
     { key: 'cropHeight', label: 'Altura', min: 0.1, max: 1 - layout.cropY, step: 0.01 },
   ]
@@ -260,11 +262,11 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
 
   return <section ref={studioRef} className="clip-editor" aria-label="Editor do corte" aria-busy={busy}>
     <header className="studio-toolbar">
-      <div><h3>{title}</h3><span>Revisão {current?.revisionNumber ?? 0}</span></div>
+      <div><h3>{title}</h3><span>Versão {current?.revisionNumber ?? 0}</span></div>
       <div className="studio-actions">
         <button type="button" className="mini-button" disabled={busy || !undoRevision} onClick={() => undoRevision && selectRevision(undoRevision, 'undo')}>Desfazer</button>
         <button type="button" className="mini-button" disabled={busy || !redoRevision} onClick={() => redoRevision && selectRevision(redoRevision, 'select-version')}>Refazer</button>
-        <button type="button" className="primary" disabled={busy} onClick={save}>{busy ? 'Aguarde…' : 'Salvar e renderizar'}</button>
+        <button type="button" className="primary" disabled={busy} onClick={save}>{busy ? 'Aguarde…' : 'Salvar e gerar'}</button>
       </div>
     </header>
     {error && <div className="notice error" role="alert">{error}</div>}
@@ -305,7 +307,7 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
           {mediaError && <p className="studio-note" role="alert">Não foi possível reproduzir o vídeo original.</p>}
         </div>
         <div className="studio-transport">
-          <output aria-label="Posição na fonte">{timecode(playhead, true)}</output>
+          <output aria-label="Posição na gravação">{timecode(playhead, true)}</output>
           <div>
             <button className="mini-button" type="button" aria-label="Voltar cinco segundos" onClick={() => seek(playhead - 5)}>−5 s</button>
             <button className="mini-button studio-play" type="button" disabled={!mediaReady || !duration} aria-label={playing ? 'Pausar' : 'Reproduzir'} onClick={togglePlayback}><span aria-hidden="true">{playing ? 'Ⅱ' : '▶'}</span></button>
@@ -314,24 +316,24 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
           <span title="Duração do corte">{timecode(duration, true)}</span>
         </div>
       </section>
-      <aside className="studio-panel studio-inspector" aria-label="Inspetor">
-        <h4 className="studio-heading">Inspetor</h4>
+      <aside className="studio-panel studio-inspector" aria-label="Opções do corte">
+        <h4 className="studio-heading">Opções</h4>
         <div className="studio-switcher" role="group" aria-label="Controles de edição">
           {inspectorSections.map(item => <button type="button" key={item} aria-pressed={item === section} onClick={() => setSection(item)}>{item}</button>)}
         </div>
         <div className="studio-inspector-body">
           {section === 'Corte' && <>
             <div className="studio-fields">
-              <label>Início na fonte (s)<input type="number" min={0} max={cutEnd} step="any" value={cutStart} onChange={event => update(value => ({ ...value, startSeconds: Number(event.target.value) }))}/></label>
-              <label>Fim na fonte (s)<input type="number" min={cutStart} max={projectDuration} step="any" value={cutEnd} onChange={event => update(value => ({ ...value, endSeconds: Number(event.target.value) }))}/></label>
+              <label>Começa em (s da gravação)<input type="number" min={0} max={cutEnd} step="any" value={cutStart} onChange={event => update(value => ({ ...value, startSeconds: Number(event.target.value) }))}/></label>
+              <label>Termina em (s da gravação)<input type="number" min={cutStart} max={projectDuration} step="any" value={cutEnd} onChange={event => update(value => ({ ...value, endSeconds: Number(event.target.value) }))}/></label>
             </div>
-            <p className="studio-note">Os tempos das legendas são relativos ao início do corte. Depois de encurtar o trecho, ajuste as legendas que ficarem fora dele.</p>
+            <p className="studio-note">Os tempos das legendas contam do começo do corte. Se encurtar o trecho, confira as legendas do fim.</p>
           </>}
           {section === 'Vídeo' && <>
             <label className="check"><input type="checkbox" checked={showSafeArea} onChange={event => setShowSafeArea(event.target.checked)}/> Mostrar área segura</label>
             {layoutControls.slice(0, 3).map(control => <label key={control.key}>{control.label}<output>{layout[control.key].toFixed(2)}</output><input type="range" min={control.min} max={control.max} step={control.step} value={layout[control.key]} onChange={event => update(value => ({ ...value, layout: { ...value.layout, [control.key]: Number(event.target.value) } }))}/></label>)}
             <ClipAppearanceFields value={appearance} onChange={next => update(value => ({ ...value, appearance: chosenAppearance(next) }))} />
-            <details className="studio-advanced"><summary>Recorte do quadro</summary><div className="studio-fields">
+            <details className="studio-advanced"><summary>Recortar a imagem</summary><div className="studio-fields">
               {layoutControls.slice(3).map(control => <label key={control.key}>{control.label}<output>{layout[control.key].toFixed(2)}</output><input type="range" min={control.min} max={control.max} step={control.step} value={layout[control.key]} onChange={event => update(value => ({ ...value, layout: { ...value.layout, [control.key]: Number(event.target.value) } }))}/></label>)}
             </div></details>
           </>}
@@ -339,13 +341,13 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
             {!hasAudio && <p className="studio-note">O vídeo original não tem áudio.</p>}
             <label>Volume <output>{Math.round(document.audio.volume * 100)}%</output><input type="range" min="0" max="2" step="0.05" value={document.audio.volume} disabled={!hasAudio} onChange={event => update(value => ({ ...value, audio: { ...value.audio, volume: Number(event.target.value) } }))}/></label>
             <div className="studio-fields">
-              <label>Fade de entrada (s)<input type="number" min="0" max={duration} step="any" value={document.audio.fadeInSeconds} onChange={event => update(value => ({ ...value, audio: { ...value.audio, fadeInSeconds: Number(event.target.value) } }))}/></label>
-              <label>Fade de saída (s)<input type="number" min="0" max={duration} step="any" value={document.audio.fadeOutSeconds} onChange={event => update(value => ({ ...value, audio: { ...value.audio, fadeOutSeconds: Number(event.target.value) } }))}/></label>
+              <label>Som entra aos poucos (s)<input type="number" min="0" max={duration} step="any" value={document.audio.fadeInSeconds} onChange={event => update(value => ({ ...value, audio: { ...value.audio, fadeInSeconds: Number(event.target.value) } }))}/></label>
+              <label>Som some aos poucos (s)<input type="number" min="0" max={duration} step="any" value={document.audio.fadeOutSeconds} onChange={event => update(value => ({ ...value, audio: { ...value.audio, fadeOutSeconds: Number(event.target.value) } }))}/></label>
             </div>
-            {hasAudio && document.audio.volume > 1 && <p className="studio-note">A prévia aplica até 100% de volume. A renderização aplica o volume salvo.</p>}
+            {hasAudio && document.audio.volume > 1 && <p className="studio-note">Aqui o volume toca até 100%. No vídeo pronto, sai o volume que você escolheu.</p>}
           </>}
           {section === 'Legendas' && <>
-            <label className="check"><input type="checkbox" checked={document.captions.enabled} onChange={event => update(value => ({ ...value, captions: { ...value.captions, enabled: event.target.checked } }))}/> Mostrar e renderizar legendas</label>
+            <label className="check"><input type="checkbox" checked={document.captions.enabled} onChange={event => update(value => ({ ...value, captions: { ...value.captions, enabled: event.target.checked } }))}/> Com legendas</label>
             <label>Estilo<select value={document.captions.style || 'karaoke'} onChange={event => update(value => ({ ...value, captions: { ...value.captions, style: event.target.value as CaptionStyle } }))}>
               {Object.entries(captionStyleLabels).map(([style, label]) => <option value={style} key={style}>{label}</option>)}
             </select></label>
@@ -382,7 +384,7 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
       <div className="studio-heading studio-timeline-toolbar">
         <h4>Linha do tempo</h4>
         <div className="studio-actions">
-          <button type="button" className="mini-button" aria-pressed={showSource} onClick={() => setShowSource(value => !value)}>Fonte inteira</button>
+          <button type="button" className="mini-button" aria-pressed={showSource} onClick={() => setShowSource(value => !value)}>Gravação inteira</button>
           <label>Zoom<input type="range" min="1" max="8" step="0.25" value={zoom} onChange={event => setZoom(Number(event.target.value))}/></label>
         </div>
       </div>

@@ -130,6 +130,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, IEnumerabl
             job.CompletedAt = null;
             job.ErrorMessage = "Recuperado após interrupção da aplicação.";
         }
+        foreach (var definition in _definitions.Values)
+            if (definition.RecoverAsync is { } recover) await recover(db, ct);
         await db.SaveChangesAsync(ct);
         var queued = await db.Jobs.Where(j => j.Status == JobStatus.Queued).ToListAsync(ct);
         foreach (var id in queued.OrderBy(j => j.CreatedAt).Select(j => j.Id)) Enqueue(id);

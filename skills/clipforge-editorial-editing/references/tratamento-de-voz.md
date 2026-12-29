@@ -4,12 +4,12 @@ Limpa a voz que já está na gravação. É opcional: sem `voice`, o som sai com
 
 ## Onde fica
 
-Em **Edição → Sequência → Montagem**, dentro de duas operações do lote:
+Em **Editar → Som**, dentro de duas ferramentas:
 
-- **Tratar a voz e mixar faixa de áudio**: painel **Tratamento de voz da faixa**, para todos os trechos sem ajuste próprio.
-- **Tratar a voz e o áudio do trecho**: painel **Tratamento de voz**, só para aquele trecho.
+- **Volume da faixa**: painel **Tratamento de voz da faixa**, para todos os trechos sem ajuste próprio.
+- **Voz do trecho**: painel **Tratamento de voz**, só para aquele trecho.
 
-Cada operação troca o grupo inteiro, com volume, balanço e voz juntos. A tela reenvia o que já havia; pela API, leia o que está salvo e mande de novo o que deve ficar. A opção **Remover todos os ajustes** tira também o volume e o balanço. Depois, **Simular lote** e **Aplicar lote**.
+Cada operação troca o grupo inteiro, com volume, balanço e voz juntos. A tela reenvia o que já havia; pela API, leia o que está salvo e mande de novo o que deve ficar. A opção **Tirar todos os ajustes** tira também o volume e o lado. Depois, **Usar** e **Aplicar**.
 
 ## As seis partes
 
@@ -72,7 +72,7 @@ No `clipforge.clip-montage`, `voice` fica na raiz (o clipe inteiro) e em cada it
 
 ## Compare antes e depois
 
-1. Aplique o lote. Em **Prévia e QC**, escolha **Tratamento de voz (A/B)** e uma janela de até 900 quadros com fala e com o barulho exposto. Dá para isolar uma faixa de áudio e um item. Janela sem tratamento é recusada.
+1. Use **Aplicar**. Em **Revisar**, escolha **Voz: antes e depois** e um pedaço de até 30 s com fala e com o barulho exposto. Dá para isolar uma faixa de áudio e um item. Janela sem tratamento é recusada.
 2. Use **Ouvir** e troque entre **Antes** e **Depois**: os dois tocam juntos, no mesmo ponto e no mesmo volume. Com pouco som para medir, a tela avisa que os volumes não foram igualados. A igualação existe só nessa escuta.
 3. Pela API, agende `mode: "voice-comparison"` e leia `/artifact`, `/voice-comparison/before` e `/voice-comparison/after`. [Contrato e rotas](../../../docs/index.html#api-comparacao-voz-sequencia)
 

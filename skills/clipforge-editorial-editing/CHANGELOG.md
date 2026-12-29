@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.32.0 (2026-12-29)
+
+- A Edição virou uma tela só, com Cortes, Editar, Cor e Revisar: os passos na tela usam os nomes novos, em todos os capítulos. Na API nada muda.
+- A mudança aparece na hora e espera por **Aplicar**; sair antes pergunta, e a Skill diz para levar a pergunta ao usuário.
+- As ferramentas sugerem o ponto do vídeo, e uma pausa encurtada é uma mudança só.
+
 ## 1.31.0 (2026-12-29)
 
 - [Corte ou sequência](references/corte-ou-sequencia.md) ensina a trazer de volta uma fala cortada (um trecho não cresce), a recuperar um clipe montado cujo JSON se perdeu e a achar «o clipe de ontem».

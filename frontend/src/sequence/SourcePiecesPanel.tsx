@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import Problem from './base/Problem'
 import { formatTime, request } from '../shared/projectMedia'
 import JobWaitReason from '../shared/JobWaitReason'
 import { formatBytes, intervalProblem, readClock } from '../shared/sourceTime'
@@ -20,9 +21,8 @@ const span = (range: Range) => formatTime(range.startSeconds) + ' a ' + formatTi
 const post = (body: object): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
 /** Keeps the used stretches of a long video and, after a confirmation, lets the original go (docs/index.html#fonte-trechos). */
-export default function SourcePiecesPanel({ projectId }: { projectId: string }) {
+export default function SourcePiecesPanel({ projectId, codec }: { projectId: string; codec: string }) {
   const path = `/projects/${projectId}/source-pieces`
-  const [open, setOpen] = useState(false)
   const [state, setState] = useState<State | null>(null)
   const [margin, setMargin] = useState('3')
   const [start, setStart] = useState('')
@@ -41,13 +41,12 @@ export default function SourcePiecesPanel({ projectId }: { projectId: string }) 
 
   const working = state?.retention != null && ['queued', 'running'].includes(state.retention.jobStatus)
   useEffect(() => {
-    if (!open) return
     const controller = new AbortController()
     // oxlint-disable-next-line react/set-state-in-effect
     void load(controller.signal)
     const timer = working ? window.setInterval(() => void load(controller.signal), 1500) : 0
     return () => { controller.abort(); window.clearInterval(timer) }
-  }, [open, working, load])
+  }, [working, load])
 
   async function run(action: () => Promise<void>) {
     setBusy(true)
@@ -78,14 +77,13 @@ export default function SourcePiecesPanel({ projectId }: { projectId: string }) 
 
   const offer = state?.release
   const kept = state?.retention
-  return <details className="source-pieces" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Vídeo original e espaço em disco</summary>
+  return <div className="source-pieces">
     {!state && !error && <p role="status">Consultando o vídeo original…</p>}
     {state && <>
       <p><strong>{state.fileName}</strong> · {formatBytes(state.bytes)} · {kinds[state.kind]}</p>
       {state.kind === 'pieces' ? <p>O original foi liberado. Cortes e exportações usam os trechos: {kept?.ranges?.map(span).join('; ')}.</p> : <>
         {state.uses.length > 0 ? <details>
-          <summary>{state.uses.length} {state.uses.length === 1 ? 'uso' : 'usos'} do vídeo nos cortes e na sequência</summary>
+          <summary>{state.uses.length} {state.uses.length === 1 ? 'uso' : 'usos'} do vídeo nos cortes e na montagem</summary>
           <ul>{state.uses.map((use, index) => <li key={index}>{span(use)} · {use.reason}</li>)}</ul>
         </details> : <p>Nenhum corte usa este vídeo ainda. Para guardar um trecho assim mesmo, informe-o abaixo.</p>}
         <fieldset disabled={busy || working}>
@@ -105,13 +103,13 @@ export default function SourcePiecesPanel({ projectId }: { projectId: string }) 
         <JobWaitReason jobId={kept.jobId} status={kept.jobStatus} />
         <button type="button" className="danger-button" disabled={busy} onClick={() => void cancel(kept.jobId)}>Cancelar</button>
       </div>}
-      {kept?.error && <p role="alert">{kept.error}</p>}
+      {kept?.error && <Problem>{kept.error}</Problem>}
       {kept && offer && <div className="source-release">
         <p>Trechos guardados: {kept.ranges?.map(span).join('; ')} · {formatBytes(kept.bytes ?? 0)}</p>
         {offer.notReadyBecause ? <p role="status">{offer.notReadyBecause}</p> : <>
           <p>{offer.keepsOriginalBecause ?? `Liberar apaga o original e devolve ${formatBytes(offer.freesBytes)}. Isso não tem volta: fora dos trechos, o vídeo deixa de existir neste projeto.`}</p>
           <ul>
-            <li>Versões da sequência que nunca foram exportadas podem não renderizar mais: só continuam as que usam apenas esses trechos.</li>
+            <li>Versões que nunca foram exportadas podem não funcionar mais: só continuam as que usam apenas esses trechos.</li>
             <li>Transcrever este vídeo de novo pode não ser mais possível. A transcrição que já existe continua valendo.</li>
           </ul>
           <label className="source-release-confirm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />
@@ -122,7 +120,8 @@ export default function SourcePiecesPanel({ projectId }: { projectId: string }) 
         </>}
       </div>}
     </>}
+    <details className="technical"><summary>Detalhes técnicos</summary><p>Formato do vídeo: {codec}</p></details>
     {notice && <p role="status">{notice}</p>}
-    {error && <p role="alert">{error}</p>}
-  </details>
+    {error && <Problem>{error}</Problem>}
+  </div>
 }

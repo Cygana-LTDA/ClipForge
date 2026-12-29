@@ -14,7 +14,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** Aparar e apagar fecham o vazio, e inserir empurra os seguintes, quando a pessoa pede. Mover um trecho ainda deixa lacuna.  
   **Caso de uso:** Reorganizar uma sequência rapidamente sem criar lacunas acidentais entre cenas.
 - **Selection Tool:** seleção e movimentação de elementos.  
-  **Cobertura parcial no ClipForge.** Seleção de item e movimentação de trechos por quadro em Montagem.  
+  **Cobertura parcial no ClipForge.** Seleção de item e movimentação de trechos na linha do tempo da Edição, pelo tempo em segundos.  
   **Caso de uso:** Selecionar e reposicionar um clipe, título ou efeito durante a montagem.
 - **Rolling Edit:** movimentação do ponto de corte entre dois clipes sem alterar a duração total da sequência.  
   **Caso de uso:** Ajustar o momento da troca de câmera sem modificar a duração do vídeo.
@@ -36,7 +36,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** A prévia pode mostrar uma faixa só. Não há botão para esconder uma faixa na montagem.  
   **Caso de uso:** Inspecionar o vídeo sem a interferência de sobreposições gráficas.
 - **Track Solo:** reprodução isolada de uma trilha.  
-  **Cobertura parcial no ClipForge.** A escuta em Prévia e QC pode isolar uma faixa ou um item.  
+  **Cobertura parcial no ClipForge.** «Escutar o som», em Revisar, pode isolar uma faixa ou um item.  
   **Caso de uso:** Escutar apenas a narração para localizar problemas de gravação.
 - **Clip Grouping:** agrupamento de múltiplos elementos.  
   **Cobertura parcial no ClipForge.** Mover um trecho leva junto vídeo, som e legendas dele. Não dá para agrupar elementos escolhidos.  
@@ -56,15 +56,15 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Markers:** marcações temporais para referência.  
   **Caso de uso:** Marcar ganchos, erros ou pontos de revisão para retornar a eles posteriormente.
 - **Frame-by-frame Navigation:** navegação quadro a quadro.  
-  **Cobertura parcial no ClipForge.** A prévia da animação anda um quadro por vez. Em Prévia e QC, a pessoa digita o quadro exato.  
+  **Cobertura parcial no ClipForge.** A prévia da animação anda um quadro por vez. Em Revisar, a pessoa digita o instante exato, em segundos.  
   **Caso de uso:** Encontrar o quadro ideal para cortar uma ação ou sincronizar um efeito.
 - **Copy/Paste Attributes:** transferência de propriedades entre clipes.  
   **Caso de uso:** Replicar enquadramento, cor ou efeitos de um clipe em outros semelhantes.
 - **Match Frame:** localização do quadro correspondente no arquivo original.  
-  **Cobertura parcial no ClipForge.** Ver trecho no original e inspecionar o vínculo aos PTS de origem.  
+  **Cobertura parcial no ClipForge.** «Ver na gravação original», e o vínculo aos PTS de origem em «Detalhes técnicos».  
   **Caso de uso:** Recuperar a tomada original para aproveitar mais imagens próximas a um corte.
 - **Gap Removal:** identificação e remoção de espaços vazios.  
-  **Cobertura parcial no ClipForge.** O QC aponta lacunas. Trim e exclusão oferecem fechamento explícito em Montagem.  
+  **Cobertura parcial no ClipForge.** O QC aponta lacunas. Aparar e Apagar perguntam se o espaço fecha ou fica vazio.  
   **Caso de uso:** Identificar e fechar lacunas que causariam telas pretas involuntárias.
 - **Multicam Editing:** alternância entre diferentes câmeras sincronizadas.  
   **Cobertura parcial no ClipForge.** No anúncio vertical, as câmeras são alinhadas pelo som e a imagem de cada trecho sai da câmera escolhida. Falta a troca ao vivo, vendo todas.  
@@ -258,7 +258,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Filler Word Removal:** remoção de vícios de linguagem e hesitações.  
   **Caso de uso:** Remover hesitações verbais para deixar uma apresentação mais clara.
 - **Scene Detection:** identificação automática de mudanças de cena.  
-  **Cobertura parcial no ClipForge.** Percepção assistida sinaliza mudanças de cena por contraste na janela revisada.  
+  **Cobertura parcial no ClipForge.** «Tirar pausas», em Revisar, também sinaliza mudanças de cena por contraste na janela revisada.  
   **Caso de uso:** Dividir automaticamente uma gravação pronta em cenas para facilitar a remontagem.
 - **Shot Boundary Detection:** identificação dos limites entre tomadas.  
   **Cobertura parcial no ClipForge.** O alerta mostra o quadro anterior e o inicial da mudança detectada.  

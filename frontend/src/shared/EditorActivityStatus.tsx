@@ -8,7 +8,11 @@ function clock(seconds: number) {
   return minutes < 60 ? `${minutes} min ${Math.floor(seconds % 60)} s` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
-export default function EditorActivityStatus({ surface, projectId }: { surface: ActivitySurface; projectId: string }) {
+export default function EditorActivityStatus({ surface, projectId, open }: {
+  surface: ActivitySurface; projectId: string
+  /** Starts open, where it is the only thing on the panel. */
+  open?: boolean
+}) {
   const source = useActivityReport(surface, projectId)
   const [report, setReport] = useState<ActivityReport>()
   const [error, setError] = useState('')
@@ -19,7 +23,7 @@ export default function EditorActivityStatus({ surface, projectId }: { surface: 
     catch (reason) { setError((reason as Error).message) }
   }, [source])
 
-  return <details className="editor-activity" onToggle={event => { if (event.currentTarget.open) void load() }}>
+  return <details className="editor-activity" open={open} onToggle={event => { if (event.currentTarget.open) void load() }}>
     <summary>Tempo de edição</summary>
     {error && <p role="alert">{error}</p>}
     {!report && !error && <p role="status">Consultando a atividade registrada…</p>}

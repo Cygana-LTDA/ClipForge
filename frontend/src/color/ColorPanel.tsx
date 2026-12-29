@@ -299,7 +299,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
         }
         for (const id of receivers) operations.push(colorOperation(sequence, id, batch, gradeToSave(received[id]), await framingOf(sequence, id, batch, format)))
       }
-      if (operations.length > most) throw new Error(`O lote ainda aceita ${most} ${most === 1 ? 'operação' : 'operações'}, e aqui são ${operations.length}. Aplique o que já está nele, ou mude menos trechos de uma vez.`)
+      if (operations.length > most) throw new Error(`Ainda ${most === 1 ? 'cabe 1 mudança' : `cabem ${most} mudanças`}, e aqui são ${operations.length}. Aplique as que esperam, ou mude menos trechos de uma vez.`)
       if (action === 'stage') { onStage(operations); return }
       const reason = await onSave(operations)
       setError(reason ? reasonOf(reason, grade) : '')
@@ -371,7 +371,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
       <div className="color-row color-actions">
         <button type="button" className="secondary" disabled={busy} onClick={close}>Fechar</button>
         <button type="button" className={batch.length ? 'primary' : 'secondary'} disabled={!dirty || blocked || hasOld} onClick={() => void finish('stage')}
-          title="Junta com as outras operações da montagem, para gravar tudo de uma vez">Adicionar ao lote</button>
+          title="Junta com as outras mudanças que esperam, para gravar tudo de uma vez">Juntar às mudanças</button>
         {!batch.length && <button type="button" className="primary" disabled={!dirty || blocked || hasOld} onClick={() => void finish('save')}>Gravar nova versão</button>}
       </div>
     </header>
@@ -550,7 +550,7 @@ const oldText = (settings: VideoFinish) => oldColors.filter(name => settings.key
 function OldColors({ settings, onLeave, onClose }: { settings: VideoFinish; onLeave: () => void; onClose: () => void }) {
   return <section className="color-old">
     <h3>Este trecho usa os controles antigos</h3>
-    <p>Ele tem {oldText(settings)}, feitos em «Compor e tratar imagem». Eles não andam junto com este painel: é um ou outro.</p>
+    <p>Ele tem {oldText(settings)}, feitos no ajuste antigo de imagem. Eles não andam junto com este painel: é um ou outro.</p>
     <p>O ajuste novo trabalha com a luz de outro jeito, e não existe um número que dê exatamente a mesma imagem. Por isso ele começa neutro, e os números antigos ficam à vista para você se guiar.</p>
     <p>A imagem ao lado aparece sem eles. Nada muda no trecho até você gravar.</p>
     <div className="color-row"><button type="button" className="primary" onClick={onLeave}>Passar para o ajuste novo</button>

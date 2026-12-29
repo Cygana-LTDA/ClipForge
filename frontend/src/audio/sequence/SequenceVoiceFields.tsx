@@ -63,7 +63,7 @@ function VoiceParts({ voice, onChange, capabilities }: {
       <div className="assembly-actions">{Object.entries(presets).map(([name, preset]) =>
         <button key={name} type="button" className="mini-button" onClick={() => { setLast({ ...last, ...preset }); onChange({ ...preset }) }}>
           {voicePresets[name] ?? name}</button>)}</div>
-      <small>O botão só preenche os ajustes abaixo. Mude o que quiser antes de adicionar ao lote. Depois de aplicar, compare antes e depois em «Prévia e QC», modo «Tratamento de voz (A/B)».</small>
+      <small>O botão só preenche os ajustes abaixo. Mude o que quiser. Depois de aplicar, compare em «Voz: antes e depois».</small>
     </div>
     {parts.filter(slot => slot !== cleaner?.part).map(slot => {
       // The cleaner has no line of its own: it is another way of doing what this one does.
@@ -84,7 +84,7 @@ function VoiceParts({ voice, onChange, capabilities }: {
             <option value={choice.part} disabled={!choice.installed && !cleaning}>Limpador de voz{choice.installed ? '' : ' (não está nesta máquina)'}</option>
           </select></label>
           {cleaning && choice.installed && <small>Com muita gente falando em volta, ele pode comer palavras: ouça o trecho inteiro. A primeira vez demora uns segundos por minuto de som; depois fica guardado.</small>}
-          {cleaning && !choice.installed && <small role="alert">O limpador de voz não está nesta máquina: a prévia e o vídeo com este ajuste serão recusados. Instale-o ou escolha «Redução simples».</small>}
+          {cleaning && !choice.installed && <small role="alert">O limpador de voz não está nesta máquina: não dá para escutar nem exportar com este ajuste. Instale-o ou escolha «Redução simples».</small>}
         </div>}
         {strength !== undefined && <div className="voice-strength">
           <input type="range" min={minStrength} max={maxStrength} step={1} value={strength} aria-label={`Força de «${name}»`}

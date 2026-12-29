@@ -1,0 +1,10 @@
+.sequence-options > header { display: grid; gap: .25rem; justify-items: start; padding-bottom: .625rem; border-bottom: 1px solid var(--workspace-line); }
+.sequence-options > header p { margin: 0; color: var(--workspace-muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.options-nearby { display: flex; flex-wrap: wrap; gap: .1875rem; padding-block: .5rem; border-bottom: 1px solid var(--workspace-line); }
+.options-nearby .tool-button { padding-inline: .4375rem; }
+.sequence-options > section { margin-top: .75rem; }
+.sequence-options > section > p { margin: .125rem 0 0; color: var(--workspace-muted); font-size: .8125rem; }
+.sequence-options .sequence-form:focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: .25rem; }
+.sequence-options .sequence-form fieldset .primary { min-height: 2.25rem; padding-inline: 1.25rem; }
+.old-version { display: grid; gap: .5rem; justify-items: start; margin-block: .75rem; padding: .625rem .75rem; border-radius: .5rem; background: var(--workspace-raised); }
+.old-version p { margin: 0; }

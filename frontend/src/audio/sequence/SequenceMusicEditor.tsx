@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
+import Problem from '../../sequence/base/Problem'
 import { API, request } from '../../shared/projectMedia'
 import type { Operation, SequenceDocument } from '../../sequence/base/sequenceAssembly'
 import SequenceAssetImport, { AssetCredits } from '../../sequence/base/SequenceAssetImport'
-import { assetSeconds, currentMusic, musicProblem, musicSeconds, musicStart, readMusic, secondsOf, withoutWords } from './sequenceMusic'
+import { assetSeconds, currentMusic, musicProblem, musicSeconds, musicStart, readMusic, withoutWords } from './sequenceMusic'
+import { secondsOf } from '../../sequence/base/sequenceTime'
+import { useMarker } from '../../sequence/base/usePlayhead'
 import type { MusicAsset, MusicBed, MusicCapabilities, MusicOperation } from './sequenceMusic'
 
 /** Music under the speech: one authorized file, chosen here and heard the same in the preview and in the MP4. Always optional. */
@@ -13,25 +16,22 @@ export default function SequenceMusicEditor({ path, document, capabilities, batc
 }) {
   const catalog = `${path}/music-assets`
   const music = currentMusic(document, batch)
-  const [open, setOpen] = useState(false)
   const [assets, setAssets] = useState<MusicAsset[] | null>(null)
   const [error, setError] = useState('')
   const [picked, setPicked] = useState('')
 
   useEffect(() => {
-    if (!open) return
     const controller = new AbortController()
     void request<MusicAsset[]>(catalog, { signal: controller.signal })
       .then(result => { setAssets(previous => [...new Map([...(previous ?? []), ...result].map(item => [item.id, item])).values()]); setError('') })
       .catch((reason: Error) => { if (!controller.signal.aborted) setError(reason.message) })
     return () => controller.abort()
-  }, [catalog, open])
+  }, [catalog])
 
   const asset = assets?.find(item => item.id === (picked || music?.assetId))
-  return <details className="finish-details sequence-broll sequence-music" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Música sob a fala</summary>
-    <p>Opcional. A mesma música sai na escuta, na prévia e no vídeo final. Só entra arquivo deste computador que você autorizar.</p>
-    {open && !assets && !error && <p role="status">Carregando as músicas do projeto…</p>}
+  return <div className="sequence-broll sequence-music">
+    <p>Opcional. A mesma música sai na escuta e no vídeo final. Só entra arquivo deste computador que você autorizar.</p>
+    {!assets && !error && <p role="status">Carregando as músicas do projeto…</p>}
     {assets?.length === 0 && <p>Nenhuma música neste projeto. Importe um arquivo abaixo.</p>}
     {!!assets?.length && capabilities && document.durationFrames > 0 && <>
       <label>Música
@@ -43,12 +43,12 @@ export default function SequenceMusicEditor({ path, document, capabilities, batc
       {asset && <MusicForm key={`${asset.id}:${JSON.stringify(music)}:${document.durationFrames}`} source={`${API}${catalog}/${asset.id}/content`}
         asset={asset} music={music} document={document} capabilities={capabilities} batch={batch} canStage={canStage} onStage={onStage} />}
     </>}
-    {music && <button type="button" className="secondary" disabled={!canStage} onClick={() => onStage({ op: 'delete-music' })}>Tirar a música no lote</button>}
+    {music && <button type="button" className="secondary" disabled={!canStage} onClick={() => onStage({ op: 'delete-music' })}>Tirar a música</button>}
     <SequenceAssetImport<MusicAsset> catalog={catalog} fileLabel="Arquivo de música" titleLabel="Nome da música"
       accept={(capabilities?.formats ?? ['wav', 'flac', 'mp3', 'm4a']).map(format => `.${format}`).join()}
       onImported={result => { setAssets(previous => [...(previous ?? []).filter(item => item.id !== result.id), result]); setPicked(result.id) }} />
-    {error && <p role="alert">{error}</p>}
-  </details>
+    {error && <Problem>{error}</Problem>}
+  </div>
 }
 
 function MusicForm({ source, asset, music, document, capabilities, batch, canStage, onStage }: {
@@ -57,9 +57,10 @@ function MusicForm({ source, asset, music, document, capabilities, batch, canSta
 }) {
   const duration = secondsOf(document.durationFrames)
   const track = assetSeconds(asset)
-  const short = document.durationFrames < 60
+  const marker = useMarker(0, document.durationFrames - 1, 0)
+  const short = document.durationFrames - marker < 60
   const [draft, setDraft] = useState<MusicBed>(() => music ?? {
-    assetId: asset.id, startFrame: 0, endFrame: document.durationFrames, fromSeconds: 0, gainDb: musicStart.gainDb,
+    assetId: asset.id, startFrame: marker, endFrame: document.durationFrames, fromSeconds: 0, gainDb: musicStart.gainDb,
     fadeInFrames: short ? 0 : musicStart.fadeInSeconds * 30, fadeOutFrames: short ? 0 : musicStart.fadeOutSeconds * 30,
   })
   const wordless = withoutWords(document, draft, batch)
@@ -95,9 +96,9 @@ function MusicForm({ source, asset, music, document, capabilities, batch, canSta
         min={capabilities.minDuckDb} max={capabilities.maxDuckDb} defaultValue={draft.duckDb || musicStart.duckDb} /></label>}
       {refused && <p role="alert">Não dá para baixar a música sozinha aqui: ela segue as palavras da transcrição, e {wordless.length === 1
         ? 'este trecho não tem transcrição' : 'estes trechos não têm transcrição'}: {wordless.map(segment => `«${segment.label}»`).join(', ')}.
-        Use «Legendar por palavra» {wordless.length === 1 ? 'nele' : 'neles'} ou desmarque essa opção. O volume escolhido acima continua valendo.</p>}
+        Use «Legendar pela fala» {wordless.length === 1 ? 'nele' : 'neles'} ou desmarque essa opção. O volume escolhido acima continua valendo.</p>}
       {problem && <p role="alert">{problem}</p>}
-      <button type="submit" className="secondary" disabled={Boolean(problem) || refused}>{music ? 'Trocar a música no lote' : 'Pôr a música no lote'}</button>
+      <button type="submit" className="primary" disabled={Boolean(problem) || refused}>{music ? 'Usar estes ajustes' : 'Pôr a música'}</button>
     </fieldset>
   </form>
 }

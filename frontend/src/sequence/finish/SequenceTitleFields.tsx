@@ -1,53 +1,55 @@
 import { useState } from 'react'
-import type { FinishCapabilities, SequenceDocument } from '../base/sequenceAssembly'
-import { Keyframes, Typography } from './SequenceFinishFields'
+import type { FinishCapabilities, SequenceDocument, TimedTitle } from '../base/sequenceAssembly'
+import { TimeField } from '../base/SequenceTimeFields'
+import { spanText } from '../base/sequenceTime'
+import { suggestedLength, useMarker } from '../base/usePlayhead'
 import { titleLines } from '../base/sequenceFinishForm'
+import Keyframes from './Keyframes'
+import Typography from './Typography'
 
-/** Title with its own time (docs/index.html#titulo-tempo-proprio): range in sequence frames, colour per line and fades. */
-export default function SequenceTitleFields({ document, capabilities }: {
+/** Title with its own time (docs/index.html#titulo-tempo-proprio): when it is on the screen, colour per line and fades. */
+export default function SequenceTitleFields({ document, capabilities, chosen }: {
   document: SequenceDocument; capabilities: FinishCapabilities
+  /** The title chosen on the timeline. */
+  chosen?: string
 }) {
   const titles = document.assembly?.titles ?? []
-  const [id, setId] = useState('')
-  const title = titles.find(item => item.id === id)
+  const [id, setId] = useState(titles.some(item => item.id === chosen) ? chosen! : '')
   return <>
-    <label>Título<select name="titleId" value={id} onChange={event => setId(event.target.value)}>
+    {titles.length > 0 && <label>Título<select value={id} onChange={event => setId(event.target.value)}>
       <option value="">Novo título</option>
-      {titles.map(item => <option key={item.id} value={item.id}>{item.text} · quadros {item.startFrame}–{item.endFrame}</option>)}
-    </select></label>
-    <TitleForm key={id} title={title} duration={document.durationFrames} capabilities={capabilities} />
+      {titles.map(item => <option key={item.id} value={item.id}>{item.text} · {spanText(item.startFrame, item.endFrame)}</option>)}
+    </select></label>}
+    <input type="hidden" name="titleId" value={id} />
+    <TitleForm key={id} title={titles.find(item => item.id === id)} duration={document.durationFrames} capabilities={capabilities} />
   </>
 }
 
-function TitleForm({ title, duration, capabilities }: {
-  title?: NonNullable<NonNullable<SequenceDocument['assembly']>['titles']>[number]; duration: number; capabilities: FinishCapabilities
-}) {
+function TitleForm({ title, duration, capabilities }: { title?: TimedTitle; duration: number; capabilities: FinishCapabilities }) {
   const [text, setText] = useState(title?.text ?? '')
   const [colored, setColored] = useState(Boolean(title?.lineColors))
-  const [start, setStart] = useState(title?.startFrame)
-  const [end, setEnd] = useState(title?.endFrame)
+  const marker = useMarker(0, duration - 1, 0)
+  const [start, setStart] = useState<number | undefined>(title?.startFrame ?? marker)
+  const [end, setEnd] = useState<number | undefined>(title?.endFrame ?? Math.min(duration, marker + suggestedLength))
   const style = title?.style ?? capabilities.textPresets['safe-title']
-  const frame = (label: string, name: string, initial: number | undefined, min: number, max: number, onChange?: (value: number) => void) =>
-    <label>{label}<input type="number" name={name} min={min} max={max} step={1} defaultValue={initial} required
-      onChange={onChange && (event => onChange(event.target.valueAsNumber || 0))} /></label>
   return <>
-    <label>Texto do título<textarea name="titleText" value={text} maxLength={200} required onChange={event => setText(event.target.value)} /></label>
+    <label>Texto<textarea name="titleText" value={text} maxLength={200} required onChange={event => setText(event.target.value)} /></label>
     <div className="assembly-pair">
-      {frame('Primeiro quadro na sequência', 'titleStart', title?.startFrame, 0, Math.max(0, duration - 1), setStart)}
-      {frame('Quadro final exclusivo na sequência', 'titleEnd', title?.endFrame, 1, duration, setEnd)}
-      {frame('Entrada suave em quadros (0 desliga)', 'titleFadeIn', title?.fadeInFrames ?? 0, 0, capabilities.maxTitleFade)}
-      {frame('Saída suave em quadros (0 desliga)', 'titleFadeOut', title?.fadeOutFrames ?? 0, 0, capabilities.maxTitleFade)}
+      <TimeField label="Entra em" name="titleStart" initial={start} max={Math.max(0, duration - 1)} from={0} onFrames={setStart} />
+      <TimeField label="Sai em" name="titleEnd" initial={end} min={1} max={duration} from={0} onFrames={setEnd} />
+      <TimeField label="Aparece suave em" name="titleFadeIn" initial={title?.fadeInFrames ?? 0} max={capabilities.maxTitleFade} />
+      <TimeField label="Some suave em" name="titleFadeOut" initial={title?.fadeOutFrames ?? 0} max={capabilities.maxTitleFade} />
     </div>
-    <p>O título fica nestes quadros da sequência e atravessa os cortes. Cada segundo tem 30 quadros.</p>
+    <p>O título não depende dos cortes: fica na tela do começo ao fim que você marcar.</p>
     <label className="assembly-check"><input type="checkbox" name="titleLineColors" checked={colored}
-      onChange={event => setColored(event.target.checked)} /> Escolher uma cor para cada linha</label>
+      onChange={event => setColored(event.target.checked)} /> Uma cor para cada linha</label>
     {colored && <div className="assembly-pair">
-      {titleLines(text).map((line, index) => <label key={index}>Cor da linha {index + 1}{line && ` · ${line}`}
+      {titleLines(text).map((line, index) => <label key={index}>Linha {index + 1}{line && ` · ${line}`}
         <input type="color" name="titleLineColor" defaultValue={title?.lineColors?.[index] ?? style.color} /></label>)}
     </div>}
-    <Typography prefix="title" label="Tipografia do título" capabilities={capabilities} initial={style} />
+    <Typography prefix="title" label="Letra do título" capabilities={capabilities} initial={style} />
     <Keyframes parameters={capabilities.timedTitle} initial={title?.keys ?? {}} capabilities={capabilities} length={Math.max(1, (end ?? 0) - (start ?? 0))}
-      shapes={capabilities.motion.curves} frameLabel="Quadro no título" />
-    <p>Sem quadros-chave, o título fica parado. Com eles, ele pode vir de fora da tela ou sair para fora, se cruzar a margem em até 24 quadros e parar dentro da área segura.</p>
+      shapes={capabilities.motion.curves} />
+    <p>Sem pontos, o título fica parado. Com eles, ele pode vir de fora da tela ou sair dela, se passar pela margem em até 0,8 s e parar dentro da área segura.</p>
   </>
 }

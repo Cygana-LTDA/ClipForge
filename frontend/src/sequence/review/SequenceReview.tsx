@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
-import { API, request } from '../../shared/projectMedia'
+import Problem from '../base/Problem'
+import { request } from '../../shared/projectMedia'
 import { brollTrackId, trackName } from '../base/sequenceAssembly'
 import type { RevisionInfo, SequenceRevision } from '../base/sequenceAssembly'
 import { readLocation, replaceLocation, subscribeLocation } from '../../shared/navigation'
@@ -12,22 +13,27 @@ import type { StageCaptionLayout } from '../captions/SequenceCaptionReport'
 import { ReframeRegionFields, SequenceReframeReport } from '../framing/SequenceReframeReport'
 import type { StageReframe } from '../framing/SequenceReframeReport'
 import JobWaitReason from '../../shared/JobWaitReason'
-import { jsonPost, reviewIsActive as active, reviewModeName, reviewModes, reviewStatuses as statuses } from '../base/sequenceReviewApi'
+import { jsonPost, reviewIsActive as active, reviewModes, reviewStatuses as statuses } from '../base/sequenceReviewApi'
 import type { ReviewJob, ReviewMode as Mode } from '../base/sequenceReviewApi'
 import SequenceVoiceComparison from '../../audio/sequence/SequenceVoiceComparison'
+import { SecondsInput } from '../base/SequenceTimeFields'
+import { usePlayhead } from '../base/usePlayhead'
+import { lengthText, spanText } from '../base/sequenceTime'
+import { Docked } from '../desk/DeskPanel'
+import { useDesk } from '../desk/sequenceDesk'
+import { reviewTools } from '../tools/tools'
+import { AudioRecovery, ReviewArtifact } from './ReviewArtifact'
 import SequenceAccountVariants from './SequenceAccountVariants'
 import { tooLongToExport } from '../base/sequenceFormat'
 import { readPersonFraming } from '../framing/sequencePerson'
 import SequenceExportEstimate from './SequenceExportEstimate'
 import SequencePersonFields from '../framing/SequencePersonFields'
 import { useSequenceScreen } from '../base/useSequenceScreen'
-type Finding = { code: string; severity: string; unit: string; start: number; end: number; evidence: string; trackId?: string; itemId?: string }
-type QualityReport = {
-  status: 'pass' | 'review' | 'fail'; silentMix: boolean; mixSamplePeakDbfs?: number
-  limits: { blackPixelFraction: number; blackLumaFraction: number; clipDbfs: number; syncSeconds: number; captionMaxCharactersPerSecond: number; captionMaxEstimatedLines: number; captionMinFrames: number }
-  streams: { kind: string; codec: string; frames?: number; sampleRate?: number; startSeconds: number; durationSeconds: number }[]
-  findings: Finding[]
-}
+
+/** What the person checks on this version: the fields at the right, and what came out in the middle. */
+/** The checks that show a moment of the version, and not all of it. */
+const atTheVideo: string[] = ['frame', 'segment', 'board', 'audio', 'comparison'] satisfies Mode[]
+
 export default function SequenceReview({ path, revision, history, stageCaptionLayout, stageReframe, stagePause }: {
   path: string; revision: SequenceRevision; history: RevisionInfo[]; stageCaptionLayout?: StageCaptionLayout; stageReframe?: StageReframe
   stagePause?: StagePause
@@ -35,15 +41,22 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const { document } = revision
   const screen = useSequenceScreen()
   const { format } = screen
-  const id = useId()
+  const { check, openCheck } = useDesk()
   const form = useRef<HTMLFormElement>(null)
   const location = useSyncExternalStore(subscribeLocation, readLocation)
   const query = new URL(location).searchParams
   const linkedJob = query.get('sequenceReview')
   const linkedAlert = query.get('sequenceAlert')
-  const [mode, setMode] = useState<Mode>('frame')
-  const [start, setStart] = useState('0')
-  const [end, setEnd] = useState('')
+  const own = check === 'context' || check === 'accounts'
+  const mode: Mode = own ? 'segment' : check
+  const tool = reviewTools.find(item => 'review' in item.opens && item.opens.review === check)
+  const playhead = usePlayhead()
+  // Looking at a moment starts where the video is, until the person writes another one.
+  const [opened, setOpened] = useState<{ check: string; at: number }>({ check: '', at: 0 })
+  if (opened.check !== check) setOpened({ check, at: atTheVideo.includes(check) ? playhead?.() ?? 0 : 0 })
+  const [written, setStart] = useState<number | null | undefined>(null)
+  const start = written === null ? opened.at : written
+  const [end, setEnd] = useState<number | undefined>()
   const [count, setCount] = useState('6')
   const [trackId, setTrackId] = useState('')
   const [itemId, setItemId] = useState('')
@@ -51,7 +64,8 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const [exportJobId, setExportJobId] = useState('')
   const [adjustment, setAdjustment] = useState<LevelAdjustment>('measure')
   const [jobs, setJobs] = useState<ReviewJob[] | null>(null)
-  const [jobId, setJobId] = useState('')
+  // What was picked in the list holds while its check is open: another check shows what came out of it.
+  const [picked, setPicked] = useState<{ check: string; id: string } | null>(null)
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState('')
   const [brollId, setBrollId] = useState('')
@@ -66,7 +80,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const track = scoped ? tracks.find(lane => lane.id === trackId) : undefined
   const useWindow = mode !== 'export' && (!audioLevelReview || adjustment !== 'measure')
   const interval = useWindow && mode !== 'frame' && mode !== 'comparison'
-  const job = linkedJob ? jobs?.find(entry => entry.id === linkedJob) : jobs?.find(entry => entry.id === jobId) ?? jobs?.[0]
+  const job = linkedJob ? jobs?.find(entry => entry.id === linkedJob) : jobs?.find(entry => picked?.check === check && entry.id === picked.id) ?? jobs?.find(entry => entry.spec.mode === mode)
   const hasActive = jobs?.some(active) ?? false
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -99,7 +113,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
       const fields = new FormData(event.currentTarget)
       const custom = textReview && fields.has('customTextProfile')
       fields.delete('customTextProfile')
-      if (custom && !fields.has('left')) throw new Error('Aguarde o carregamento do perfil local de legibilidade.')
+      if (custom && !fields.has('left')) throw new Error('Espere os limites carregarem.')
       const textProfile = custom ? Object.fromEntries(Array.from(fields, ([key, value]) => [key, Number(value)])) : undefined
       const reframeRegion = reframing && fields.has('useReframeRegion') ?
         Object.fromEntries(['x', 'y', 'width', 'height'].map(key => [key, Number(fields.get(key)) / 100])) : undefined
@@ -112,8 +126,8 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
         limiter: fields.has('limiter') || undefined,
       } : undefined
       await enqueue(mode, {
-        startFrame: useWindow && start !== '' ? Number(start) : undefined,
-        endFrame: interval && end !== '' ? Number(end) : undefined,
+        startFrame: useWindow ? start : undefined,
+        endFrame: interval ? end : undefined,
         boardCount: mode === 'board' ? Number(count) : undefined,
         trackId: track?.id, itemId: track?.items.some(item => item.id === itemId) ? itemId : undefined,
         referenceRevisionId: mode === 'comparison' && reference ? reference : undefined, textProfile, reframeRegion, audioLevel, followPerson, personFraming,
@@ -139,12 +153,12 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   }
 
   function selectJob(next: string) {
-    setJobId(next)
+    setPicked({ check, id: next })
     if (!linkedJob) return
     const url = new URL(window.location.href)
     url.searchParams.delete('sequenceReview')
     url.searchParams.delete('sequenceAlert')
-    url.hash = 'editing-sequence'
+    url.hash = 'editing-review'
     replaceLocation(url)
   }
 
@@ -152,27 +166,27 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
     const from = Math.floor(startSample / 1600)
     const to = Math.ceil(endSample / 1600)
     const first = Math.max(0, from - Math.min(15, 900 - (to - from)))
-    setMode(recoverNoise ? 'audio-recovery' : 'audio')
+    openCheck(recoverNoise ? 'audio-recovery' : 'audio')
     setTrackId('')
     setItemId('')
-    setStart(String(first))
-    setEnd(String(Math.min(document.durationFrames, first + 900, to + 15)))
-    form.current?.querySelector('select')?.focus()
+    setStart(first)
+    setEnd(Math.min(document.durationFrames, first + 900, to + 15))
+    form.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
   }
 
   function prepareRecovery(spec: ReviewJob['spec']) {
-    setMode('audio-recovery')
-    setStart(String(spec.startFrame))
-    setEnd(String(spec.endFrame))
+    openCheck('audio-recovery')
+    setStart(spec.startFrame)
+    setEnd(spec.endFrame)
     setTrackId(spec.trackId ?? '')
     setItemId(spec.itemId ?? '')
     form.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
   }
 
   function prepareLegibility(spec: ReviewJob['spec']) {
-    setMode('text-legibility')
-    setStart(String(spec.startFrame))
-    setEnd(String(spec.endFrame))
+    openCheck('text-legibility')
+    setStart(spec.startFrame)
+    setEnd(spec.endFrame)
     form.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
   }
 
@@ -181,8 +195,8 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
     if (!reframing) return
     const item = track?.items.find(candidate => candidate.id === next)
     if (!item) return
-    setStart(String(item.start))
-    setEnd(String(Math.min(item.end, item.start + 900)))
+    setStart(item.start)
+    setEnd(Math.min(item.end, item.start + 900))
   }
 
   function reviewLink(id: string, alert?: string) {
@@ -191,102 +205,103 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
     url.searchParams.set('sequenceReview', id)
     if (alert) url.searchParams.set('sequenceAlert', alert)
     else url.searchParams.delete('sequenceAlert')
-    url.hash = alert ? 'editing-sequence-alert' : 'editing-sequence'
+    url.hash = alert ? 'editing-sequence-alert' : 'editing-review'
     return url.href
   }
 
-  const offered = (Object.keys(reviewModes) as Mode[]).filter(key => !['pause-cut', 'color-source', 'mask-follow', 'person-mask'].includes(key))
-  const option = (key: Mode) => <option key={key} value={key}>{reviewModeName(key, format.name)}</option>
   const tooLong = mode === 'export' ? tooLongToExport(screen, document.durationFrames) : null
-  const maxPreviewEnd = Math.min(document.durationFrames, Number(start) + 900)
+  const maxPreviewEnd = Math.min(document.durationFrames, (start ?? 0) + 900)
   const limited = mode === 'segment' || audioOnly || mode === 'perception' || textReview || reframing || audioLevelReview
-  return <section className="sequence-review" aria-labelledby={id}>
-    <h3 id={id}>Prévia e QC</h3>
-    {broll && <div className="sequence-broll-listen">
-      <label>B-roll para conferir a fala
-        <select value={broll.id} onChange={event => setBrollId(event.target.value)}>
-          {document.broll?.items.map(item => <option value={item.id} key={item.id}>
-            {item.asset.credit.title} · {item.startFrame}–{item.endFrame}
-          </option>)}
-        </select>
-      </label>
-      <button type="button" className="secondary" disabled={pending} onClick={() => prepareAudio(
-        broll.startFrame * 1600, Math.min(broll.startFrame + 900, broll.endFrame) * 1600)}>Preparar escuta da fala no B-roll</button>
-    </div>}
-    {document.durationFrames > 0 ? <form ref={form} className="sequence-review-form" onSubmit={event => void submit(event)}>
-      <label>Modo de revisão
-        <select value={mode} onChange={event => setMode(event.target.value as Mode)}>
-          {offered.map(option)}
-        </select>
-      </label>
-      {useWindow && <label>{audioLevelReview ? 'Quadro inicial da escuta' : 'Quadro inicial'}
-        <input type="number" min="0" max={document.durationFrames - 1} step="1" value={start} onChange={event => setStart(event.target.value)} />
-      </label>}
-      {interval && <label>{audioLevelReview ? 'Fim exclusivo da escuta' : 'Fim exclusivo'}
-        <input type="number" min={Number(start) + 1} max={limited ? maxPreviewEnd : document.durationFrames}
-          placeholder={String(limited ? maxPreviewEnd : document.durationFrames)}
-          step="1" value={end} onChange={event => setEnd(event.target.value)} />
-      </label>}
-      {textReview && <TextProfileFields path={path.split('/revisions/')[0] + '/capabilities'} />}
-      {mode === 'board' && <label>Quadros na prancha
-        <input type="number" min="2" max="12" step="1" required value={count} onChange={event => setCount(event.target.value)} />
-      </label>}
-      {mode === 'comparison' && <label>Referência à direita
-        <select value={reference} onChange={event => setReference(event.target.value)}>
-          <option value="">Original no mesmo quadro</option>
-          {history.filter(entry => entry.id !== revision.revision.id).map(entry =>
-            <option value={entry.id} key={entry.id}>v{entry.number} · {entry.name}</option>)}
-        </select>
-      </label>}
-      {scoped && <label>{reframing ? 'Faixa a analisar' : 'Faixa da prévia'}
-        <select value={track?.id ?? ''} onChange={event => { setTrackId(event.target.value); setItemId('') }}>
-          <option value="">{audioOnly ? 'Mixagem completa' : 'Composição completa'}</option>
-          {tracks.map(lane =>
-            <option value={lane.id} key={lane.id}>{trackName(document, lane.id, lane.kind)}</option>)}
-        </select>
-      </label>}
-      {track && <label>{reframing ? 'Item a analisar' : 'Item isolado'}
-        <select value={itemId} onChange={event => selectItem(event.target.value)}>
-          <option value="">Todos os itens da faixa</option>
-          {track.items.map(item => <option value={item.id} key={item.id}>
-            {item.start}–{item.end} {track.unit === 'sample' ? 'amostras' : 'quadros'} · {item.text ??
-              (item.assetId ? document.broll?.items.find(entry => entry.id === item.segmentId)?.asset.credit.title
-                : document.segments.find(segment => segment.id === item.segmentId)?.label)}
-          </option>)}
-        </select>
-      </label>}
-      {reframing && (format.name === 'horizontal' ? screen.personFraming ? <SequencePersonFields limits={screen.personFraming} />
-        : <p role="status">Aguarde: os limites do enquadramento ainda não chegaram.</p> :
-        <label className="sequence-audio-check"><input type="checkbox" name="followPerson" /> Propor um recorte de tela cheia que segue a pessoa</label>)}
-      {reframing && track?.items.some(item => item.id === itemId) && <ReframeRegionFields key={itemId} projectId={document.source.projectId}
-        seconds={document.segments.find(segment => segment.id === track.items.find(item => item.id === itemId)?.segmentId)?.sourceStartSeconds} />}
-      {audioLevelReview && <AudioLevelFields path={path.split('/revisions/')[0] + '/capabilities'}
-        jobs={jobs?.filter(entry => entry.spec.mode === 'export' && entry.result) ?? []}
-        exportJobId={exportJobId} setExportJobId={setExportJobId} adjustment={adjustment} setAdjustment={setAdjustment} />}
-      {mode === 'export' && !tooLong && <SequenceExportEstimate path={path.split('/revisions/')[0]} revisionId={revision.revision.id} />}
-      {tooLong && <p role="status" className="sequence-refused">{tooLong}</p>}
-      <button type="submit" disabled={pending || tooLong !== null || (reframing && format.name === 'horizontal' && !screen.personFraming)}>{pending ? 'Enviando…' : mode === 'export' ? 'Gerar MP4' : 'Executar revisão'}</button>
-    </form> : <p>Monte ao menos um intervalo para gerar uma prévia.</p>}
-    {failure && <div className="sequence-feedback"><p role="alert">{failure}</p>
-      <button type="button" className="secondary" onClick={() => void refresh()}>Recarregar revisões</button></div>}
-    {jobs === null && !failure && <p role="status">Carregando revisões de mídia…</p>}
-    {jobs !== null && linkedJob && !job && <p role="alert">A execução do link não pertence a esta versão.</p>}
-    {!!jobs?.length && <div className="sequence-review-jobs">
-      <label>Execuções desta versão
+  const last = limited ? maxPreviewEnd : document.durationFrames
+  // The link of a result opens the fields that made it. The result of a shorter pause belongs to the search for pauses.
+  const linkedMode = linkedJob && job ? job.spec.mode === 'pause-cut' ? 'perception' : job.spec.mode : null
+  useEffect(() => { if (linkedMode) openCheck(linkedMode, true) }, [linkedMode, openCheck])
+
+  return <>
+    <Docked to="check"><section className="sequence-review" aria-label={tool?.name} hidden={own}>
+      <header><h3>{tool?.name ?? reviewModes[mode]}</h3>{tool && <p>{tool.phrase}.</p>}</header>
+      {document.durationFrames > 0 ? <form ref={form} className="sequence-review-form" onSubmit={event => void submit(event)}>
+        {mode === 'audio' && broll && <div className="sequence-broll-listen">
+          <label>Conferir a fala embaixo de uma imagem
+            <select value={broll.id} onChange={event => setBrollId(event.target.value)}>
+              {document.broll?.items.map(item => <option value={item.id} key={item.id}>{item.asset.credit.title} · {spanText(item.startFrame, item.endFrame)}</option>)}
+            </select>
+          </label>
+          <button type="button" className="secondary" disabled={pending} onClick={() => prepareAudio(
+            broll.startFrame * 1600, Math.min(broll.startFrame + 900, broll.endFrame) * 1600)}>Usar o tempo desta imagem</button>
+        </div>}
+        {useWindow && <label>{interval ? 'De (segundos)' : 'Em (segundos)'}
+          <SecondsInput frames={start} required={false} max={document.durationFrames - 1} onFrames={setStart} />
+        </label>}
+        {interval && <label>até (segundos)
+          <SecondsInput frames={end} required={false} min={(start ?? 0) + 1} max={last} onFrames={next => { setStart(start); setEnd(next) }} />
+          <small>Vazio vai até {lengthText(last)}.</small>
+        </label>}
+        {textReview && <TextProfileFields path={path.split('/revisions/')[0] + '/capabilities'} />}
+        {mode === 'board' && <label>Quantas imagens
+          <input type="number" min="2" max="12" step="1" required value={count} onChange={event => setCount(event.target.value)} />
+        </label>}
+        {mode === 'comparison' && <label>Comparar com
+          <select value={reference} onChange={event => setReference(event.target.value)}>
+            <option value="">A gravação original, no mesmo momento</option>
+            {history.filter(entry => entry.id !== revision.revision.id).map(entry =>
+              <option value={entry.id} key={entry.id}>v{entry.number} · {entry.name}</option>)}
+          </select>
+        </label>}
+        {scoped && <label>{reframing ? 'Em qual faixa' : 'O que entra'}
+          <select value={track?.id ?? ''} onChange={event => { setTrackId(event.target.value); setItemId('') }}>
+            <option value="">{reframing ? 'Todas as de vídeo' : audioOnly ? 'Todo o som' : 'O vídeo inteiro, como vai ficar'}</option>
+            {tracks.map(lane =>
+              <option value={lane.id} key={lane.id}>{reframing ? '' : 'Só '}{trackName(document, lane.id, lane.kind)}</option>)}
+          </select>
+        </label>}
+        {track && <label>Qual item
+          <select value={itemId} onChange={event => selectItem(event.target.value)}>
+            <option value="">Todos da faixa</option>
+            {track.items.map(item => <option value={item.id} key={item.id}>
+              {track.unit === 'sample' ? spanText(item.start / 1600, item.end / 1600) : spanText(item.start, item.end)} · {item.text ??
+                (item.assetId ? document.broll?.items.find(entry => entry.id === item.segmentId)?.asset.credit.title
+                  : document.segments.find(segment => segment.id === item.segmentId)?.label)}
+            </option>)}
+          </select>
+        </label>}
+        {reframing && (format.name === 'horizontal' ? screen.personFraming ? <SequencePersonFields limits={screen.personFraming} />
+          : <p role="status">Espere: as medidas do recorte ainda não chegaram.</p> :
+          <label className="sequence-audio-check"><input type="checkbox" name="followPerson" /> Encher a tela e seguir a pessoa</label>)}
+        {reframing && track?.items.some(item => item.id === itemId) && <ReframeRegionFields key={itemId} projectId={document.source.projectId}
+          seconds={document.segments.find(segment => segment.id === track.items.find(item => item.id === itemId)?.segmentId)?.sourceStartSeconds} />}
+        {audioLevelReview && <AudioLevelFields path={path.split('/revisions/')[0] + '/capabilities'}
+          jobs={jobs?.filter(entry => entry.spec.mode === 'export' && entry.result) ?? []}
+          exportJobId={exportJobId} setExportJobId={setExportJobId} adjustment={adjustment} setAdjustment={setAdjustment} />}
+        {mode === 'export' && !tooLong && <SequenceExportEstimate path={path.split('/revisions/')[0]} revisionId={revision.revision.id} />}
+        {tooLong && <p role="status" className="sequence-refused">{tooLong}</p>}
+        <button type="submit" className="primary" disabled={pending || tooLong !== null || (reframing && format.name === 'horizontal' && !screen.personFraming)}>
+          {pending ? 'Enviando…' : submitNames[mode] ?? 'Gerar'}</button>
+      </form> : <p>Não há nada nesta montagem para conferir.</p>}
+    </section></Docked>
+
+    <Docked to="review"><section className="sequence-review" aria-label="Resultado" hidden={own}>
+      {failure && <div className="sequence-feedback"><Problem>{failure}</Problem>
+        <button type="button" className="secondary" onClick={() => void refresh()}>Tentar de novo</button></div>}
+      {jobs === null && !failure && <p role="status">Carregando o que já foi gerado…</p>}
+      {jobs !== null && linkedJob && !job && <p role="alert">O resultado do link não é desta versão.</p>}
+      {jobs !== null && !job && !linkedJob && <p>Nada aqui ainda. Preencha ao lado e toque em «{submitNames[mode] ?? 'Gerar'}».</p>}
+      {!!jobs?.length && <label className="sequence-review-pick">Já gerados nesta versão
         <select value={job?.id ?? ''} onChange={event => selectJob(event.target.value)}>
-          {!job && <option value="">Escolha uma execução</option>}
+          {!job && <option value="">Escolha um</option>}
           {jobs.map(entry => <option key={entry.id} value={entry.id}>
-            {reviewModeName(entry.spec.mode, format.name)} · {entry.spec.startFrame}–{entry.spec.endFrame} · {statuses[entry.status]}
+            {reviewModes[entry.spec.mode]} · {spanText(entry.spec.startFrame, entry.spec.endFrame)} · {statuses[entry.status]}
           </option>)}
         </select>
-      </label>
+      </label>}
       {job && <div className="sequence-review-result">
-        <div className="sequence-heading"><strong>{reviewModeName(job.spec.mode, format.name)}</strong>
+        <div className="sequence-heading"><strong>{reviewModes[job.spec.mode]}</strong>
           <span role="status">{statuses[job.status]}{active(job) ? ` · ${job.progress}%` : ''}
-            {job.reused ? ' · Cache reutilizado' : job.cacheStatus === 'recovered' ? ' · Resultado recuperado' : ''}
+            {job.reused ? ' · Já estava pronto' : job.cacheStatus === 'recovered' ? ' · Resultado recuperado' : ''}
           </span>
-          {active(job) && <button type="button" className="secondary" onClick={() => void cancel(job)}>Cancelar revisão</button>}
+          {active(job) && <button type="button" className="danger-button" onClick={() => void cancel(job)}>Cancelar</button>}
         </div>
+        {active(job) && <progress aria-label={`Progresso de ${reviewModes[job.spec.mode]}`} max={100} value={job.progress} />}
         <JobWaitReason jobId={job.id} status={job.status} />
         {job.error && <p role={job.status === 'failed' ? 'alert' : 'status'}>{job.error}</p>}
         {job.result && job.spec.mode === 'perception' && <SequencePerception key={`perception-${job.id}`} path={`${path}/${job.id}/alerts`}
@@ -302,108 +317,28 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
           path={path + '/' + job.id} link={reviewLink(job.id)} stage={stageReframe}
           prepareLegibility={() => prepareLegibility(job.spec)} />}
         {job.result && job.spec.mode === 'export' && <button type="button" className="secondary" onClick={() => {
-          setMode('audio-level')
+          openCheck('audio-level')
           setExportJobId(job.id)
-          setStart('0')
-          setEnd('')
-          form.current?.querySelector('select')?.focus()
-        }}>Medir nível deste MP4</button>}
+          setStart(0)
+          setEnd(undefined)
+        }}>Medir o volume deste vídeo</button>}
         {job.result && job.spec.mode === 'audio-level' && <AudioLevelReport key={job.id + '-level'}
           path={`${path}/${job.id}`} link={reviewLink(job.id)} />}
         {job.result && job.spec.pause && <PauseCutReport key={job.id + '-pause'} path={`${path}/${job.id}`}
           alertLink={reviewLink(job.spec.pause.perceptionJobId, job.spec.pause.alertId)} stage={stagePause} />}
         {!job.result && job.spec.pause && !active(job) &&
-          <a href={reviewLink(job.spec.pause.perceptionJobId, job.spec.pause.alertId)}>Voltar ao alerta</a>}
-        {job.result && <ReviewArtifact key={job.id} path={`${path}/${job.id}/artifact`} job={job} history={history} />}
+          <a href={reviewLink(job.spec.pause.perceptionJobId, job.spec.pause.alertId)}>Voltar para a pausa</a>}
+        {job.result && <ReviewArtifact key={job.id} path={`${path}/${job.id}/artifact`} job={job} document={document} history={history} />}
       </div>}
-    </div>}
-    <SequenceAccountVariants path={path.substring(0, path.lastIndexOf('/')) + '/variants'} reviewsPath={path}
-      revision={revision} jobs={jobs ?? []} />
-  </section>
-}
+    </section></Docked>
 
-function ReviewArtifact({ path, job, history }: { path: string; job: ReviewJob; history: RevisionInfo[] }) {
-  const artifact = job.result!.artifact
-  const url = API + path
-  const { format } = useSequenceScreen()
-  const ref = history.find(r => r.id === job.spec.referenceRevisionId)
-  return <>
-    {job.spec.mode === 'comparison' && <div className="sequence-review-comparison" data-format={format.name}>
-      <strong>Composição</strong><strong>{ref ? `v${ref.number} · ${ref.name}` : 'Original'}</strong>
-    </div>}
-    {artifact.contentType === 'image/png' && <img className="sequence-review-image" src={url}
-      alt={`${reviewModeName(job.spec.mode, format.name)} · quadros ${job.spec.frames.join(', ')}`} />}
-    {job.spec.mode === 'board' && <p>Quadros em ordem de leitura · {job.spec.frames.join(', ')}</p>}
-    {job.spec.mode === 'segment' && <video aria-label="Prévia composta do trecho" src={url} controls preload="metadata" playsInline />}
-    {job.spec.mode === 'audio' && <audio aria-label="Escutar áudio da sequência" src={url} controls preload="metadata" />}
-    {job.spec.mode === 'qc' && <QualityDetails path={path} />}
-    <a href={url + '?download=true'} download={artifact.name}>{job.spec.mode === 'export' ? 'Baixar sequência MP4'
-      : job.spec.mode === 'audio-recovery' || job.spec.mode === 'voice-comparison' ? 'Baixar manifesto da comparação'
-        : ['audio-level', 'pause-cut'].includes(job.spec.mode) ? 'Baixar manifesto da revisão' : 'Baixar artefato'}</a>
-    <details className="sequence-review-receipt">
-      <summary>Identidade do resultado</summary>
-      <dl><dt>Assinatura de entrada</dt><dd><code>{job.result!.signature}</code></dd>
-        <dt>SHA-256 do arquivo</dt><dd><code>{artifact.sha256}</code></dd></dl>
-    </details>
+    <Docked to="review" when={check === 'accounts'}><div hidden={check !== 'accounts'}>
+      <SequenceAccountVariants path={path.substring(0, path.lastIndexOf('/')) + '/variants'} reviewsPath={path} revision={revision} jobs={jobs ?? []} />
+    </div></Docked>
   </>
 }
 
-function AudioRecovery({ path, link, retry }: { path: string; link: string; retry: () => void }) {
-  const before = useRef<HTMLAudioElement>(null)
-  const after = useRef<HTMLAudioElement>(null)
-  const [failure, setFailure] = useState('')
-  return <div className="sequence-review-recovery">
-    <p>Compare o ruído estacionário e a clareza da fala no mesmo trecho. A redução é aplicada apenas ao WAV de escuta.</p>
-    <div className="sequence-review-recovery-players">
-      <div>
-        <strong>Antes da redução</strong>
-        <audio ref={before} aria-label="Antes da redução" controls preload="metadata" src={API + path + '/before'}
-          onPlay={() => after.current?.pause()} onError={() => setFailure('Falha ao carregar o WAV antes da redução.')} />
-        <a href={API + path + '/before?download=true'} download>Baixar WAV antes da redução</a>
-      </div>
-      <div>
-        <strong>Com redução de ruído</strong>
-        <audio ref={after} aria-label="Com redução de ruído" controls preload="metadata" src={API + path + '/after'}
-          onPlay={() => before.current?.pause()} onError={() => setFailure('Falha ao carregar o WAV com redução de ruído.')} />
-        <a href={API + path + '/after?download=true'} download>Baixar WAV com redução de ruído</a>
-      </div>
-    </div>
-    {failure && <p role="alert">{failure}</p>}
-    <div className="sequence-heading">
-      <a href={link}>Link da comparação</a>
-      {failure && <button type="button" className="secondary" onClick={retry}>Preparar nova comparação</button>}
-    </div>
-  </div>
-}
-
-function QualityDetails({ path }: { path: string }) {
-  const [report, setReport] = useState<QualityReport | null>(null)
-  const [failure, setFailure] = useState('')
-  useEffect(() => {
-    const controller = new AbortController()
-    void request<QualityReport>(path, { signal: controller.signal })
-      .then(setReport)
-      .catch((error: Error) => { if (!controller.signal.aborted) setFailure(error.message) })
-    return () => controller.abort()
-  }, [path])
-  if (failure) return <p role="alert">{failure}</p>
-  if (!report) return <p role="status">Carregando relatório…</p>
-  const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
-  return <div className="sequence-review-quality">
-    <strong>{{ pass: 'Dentro dos limites', review: 'Revisão técnica indicada', fail: 'Falha técnica' }[report.status]}</strong>
-    <p>{report.silentMix ? 'Mixagem silenciosa.' : `Pico da mixagem · ${number.format(report.mixSamplePeakDbfs ?? 0)} dBFS`}</p>
-    <ul>{report.streams.map(stream => <li key={stream.kind}>
-      {stream.codec} · {stream.kind === 'video' ? `${stream.frames} quadros` : `${stream.sampleRate} Hz`} · {number.format(stream.durationSeconds)} s
-    </li>)}</ul>
-    {report.findings.length ? <ul className="sequence-review-findings">{report.findings.map((finding, index) =>
-      <li key={index} data-severity={finding.severity}><strong>
-        {finding.severity === 'error' ? 'Falha' : finding.severity === 'warning' ? 'Aviso' : 'Informação'}
-      </strong> · {finding.start}–{finding.end} {finding.unit === 'sample' ? 'amostras' : 'quadros'}
-        {finding.trackId && ` · ${finding.trackId}`}<p>{finding.evidence}</p></li>)}</ul> : <p>Nenhum evento encontrado nesta janela.</p>}
-    <details><summary>Limites medidos</summary><p>
-      Preto em {number.format(report.limits.blackPixelFraction * 100)}% da área com luma até {number.format(report.limits.blackLumaFraction * 100)}%.
-      Pico de {report.limits.clipDbfs} dBFS. Sincronismo de {number.format(report.limits.syncSeconds * 1000)} ms.
-      Legendas com até {report.limits.captionMaxCharactersPerSecond} caracteres/s, pelo menos {report.limits.captionMinFrames} quadros e até {report.limits.captionMaxEstimatedLines} linhas estimadas.
-    </p></details>
-  </div>
+const submitNames: Partial<Record<Mode, string>> = {
+  export: 'Gerar o vídeo', segment: 'Gerar o pedaço', frame: 'Ver', board: 'Ver', audio: 'Preparar o som', perception: 'Procurar', reframing: 'Procurar a pessoa',
+  qc: 'Procurar defeitos', 'text-legibility': 'Medir', 'audio-level': 'Medir', 'voice-comparison': 'Preparar os dois', 'audio-recovery': 'Preparar os dois', comparison: 'Comparar',
 }

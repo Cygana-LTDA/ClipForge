@@ -42,7 +42,7 @@ public sealed class JobEndingTests : IClassFixture<AnimationLintQueueTests.Start
         async Task<string?> StageAsync(string kind, Func<JobQueue, CancellationToken, Task> work)
         {
             var job = await SavedAsync(Job.Create(kind));
-            await JobTestSupport.FinishAsync(sandbox, job, (queue, ct) =>
+            await JobTestSupport.FinishAsync(sandbox, job, (queue, _, ct) =>
             {
                 sandbox.Progress.Set(job.Id, new("downloading", 40, null, null, null, null));
                 return work(queue, ct);
@@ -90,11 +90,75 @@ public sealed class JobEndingTests : IClassFixture<AnimationLintQueueTests.Start
             var job = Job.Create(JobKinds.Render, null, clip.Id);
             job.EditRevisionId = asked;
             await SavedAsync(job, clip);
-            await JobTestSupport.FinishAsync(sandbox, job, (_, _) => throw new InvalidOperationException("o disco encheu"));
+            await JobTestSupport.FinishAsync(sandbox, job, (_, _, _) => throw new InvalidOperationException("o disco encheu"));
             var kept = (await ReadAsync<Clip>(clip.Id))!;
             Assert.Equal(current == asked ? ("failed", "o disco encheu") : ("rendering", null), (kept.Status, kept.ErrorMessage));
         }
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_cancelled_render_lets_its_cut_be_asked_again(bool running)
+    {
+        var (asked, newer) = (Guid.NewGuid(), Guid.NewGuid());
+        // Edited after it was asked, the cut is a draft again, and stays one whatever happens to the render of the edit before.
+        foreach (var (current, status, video, expected) in new[]
+            { (asked, "queued", null, "cancelled"), (asked, "queued", "pronto.mp4", "completed"), (newer, "draft", null, "draft") })
+        {
+            var clip = new Clip { Id = Guid.NewGuid(), ProjectId = Guid.NewGuid(), Title = "Corte", Status = status, OutputPath = video, CurrentEditRevisionId = current };
+            var job = Job.Create(JobKinds.Render, null, clip.Id);
+            job.EditRevisionId = asked;
+            await SavedAsync(job, clip);
+            await JobTestSupport.CancelAsync(sandbox, job, running);
+            Assert.Equal((expected, null), await StateAsync(clip.Id));
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("antes.mp4")]
+    public async Task A_cut_edited_while_its_old_render_ran_stays_a_draft_when_that_one_is_cancelled(string? video)
+    {
+        var (asked, newer) = (Guid.NewGuid(), Guid.NewGuid());
+        var clip = new Clip { Id = Guid.NewGuid(), ProjectId = Guid.NewGuid(), Title = "Corte", Status = "queued", OutputPath = video, CurrentEditRevisionId = asked };
+        var job = Job.Create(JobKinds.Render, null, clip.Id);
+        job.EditRevisionId = asked;
+        await SavedAsync(job, clip);
+        await JobTestSupport.CancelAsync(sandbox, job, async db =>
+        {
+            (await db.Clips.FirstAsync(row => row.Id == clip.Id)).Status = "rendering";
+            await db.SaveChangesAsync();
+            await using var editor = sandbox.Factory.CreateDbContext();
+            var edited = await editor.Clips.FirstAsync(row => row.Id == clip.Id);
+            (edited.CurrentEditRevisionId, edited.OutputPath, edited.Status) = (newer, null, "draft");
+            await editor.SaveChangesAsync();
+        });
+        var kept = (await ReadAsync<Clip>(clip.Id))!;
+        Assert.Equal(("draft", null, newer), (kept.Status, kept.OutputPath, kept.CurrentEditRevisionId));
+    }
+
+    [Fact]
+    public async Task A_cut_that_an_older_version_left_waiting_for_a_cancelled_render_is_released_at_the_start()
+    {
+        var cuts = new List<(Clip Clip, string Expected)>();
+        foreach (var (clipStatus, video, jobStatus, expected) in new[]
+        {
+            ("queued", null, JobStatus.Cancelled, "cancelled"), ("rendering", null, JobStatus.Cancelled, "cancelled"),
+            ("queued", "pronto.mp4", JobStatus.Cancelled, "completed"), ("queued", null, JobStatus.Queued, "queued"), ("draft", null, JobStatus.Cancelled, "draft"),
+        })
+        {
+            var clip = new Clip { Id = Guid.NewGuid(), ProjectId = Guid.NewGuid(), Title = "Corte", Status = clipStatus, OutputPath = video };
+            var render = Job.Create(JobKinds.Render, null, clip.Id);
+            render.Status = jobStatus;
+            await SavedAsync(render, clip);
+            cuts.Add((clip, expected));
+        }
+        await JobTestSupport.StartAsync(sandbox, JobKinds.Render);
+        foreach (var (clip, expected) in cuts) Assert.Equal((expected, null), await StateAsync(clip.Id));
+    }
+
+    private async Task<(string Status, string? Error)> StateAsync(Guid id) => await ReadAsync<Clip>(id) is { } clip ? (clip.Status, clip.ErrorMessage) : default;
 
     [Theory]
     [InlineData(false)]
@@ -159,7 +223,7 @@ public sealed class JobEndingTests : IClassFixture<AnimationLintQueueTests.Start
             await File.WriteAllTextAsync(piece, "pronto");
             var job = Job.Create(JobKinds.SequenceReview, project);
             await SavedAsync(job, new SequenceReviewWork { JobId = job.Id, RevisionId = Guid.NewGuid(), RequestId = Guid.NewGuid(), Signature = "etiqueta" });
-            if (fails) await JobTestSupport.FinishAsync(sandbox, job, (_, _) => throw new InvalidOperationException("parou"));
+            if (fails) await JobTestSupport.FinishAsync(sandbox, job, (_, _, _) => throw new InvalidOperationException("parou"));
             else await JobTestSupport.CancelAsync(sandbox, job, running: true);
             Assert.Equal(fails ? JobStatus.Failed : JobStatus.Cancelled, (await ReadAsync<Job>(job.Id))!.Status);
             Assert.Equal(fails, File.Exists(piece));

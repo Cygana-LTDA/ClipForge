@@ -5,23 +5,23 @@ A área **Edição** guarda duas coisas com o mesmo nome de «edição», e cada
 | | Corte | Sequência |
 |---|---|---|
 | O que é | um intervalo do original, com número e MP4 próprios | a montagem do projeto, com vários trechos e versões; o clipe montado também é uma |
-| Na tela, em `/editing/{id}` | parte **Cortes**, botão **Editar**: abre o editor com o **Inspetor** | parte **Sequência**, com **Histórico de versões** e **Montagem** |
+| Na tela, em `/editing/{id}` | área **Cortes**, botão **Editar** no cartão: abre o editor com o **Inspetor** | área **Editar**, com a linha do tempo e **Versões gravadas** |
 | Pela API | `/clips/{id}/edit` | `/projects/{id}/sequence` |
 | Como mudar | [mudar um corte pronto](../../clipforge-clips-from-video/references/editor-do-corte.md) | esta Skill |
 | Não tem | mais de um enquadramento, música, cor, B-roll, título com tempo próprio | número, barra e título animado do corte simples |
 
 **Como saber.** Pergunte pelo arquivo ou pela tela que a pessoa vê. Pela API, `GET /projects/{id}/clips` lista os cortes, e `GET /projects/{id}/sequence` traz `currentRevisionId`, vazio quando não há sequência. Se há os dois e o pedido não diz, pergunte.
 
-Um corte vira trecho de uma sequência por **Revisões salvas de cortes**. Dali em diante são separados: mudar um não muda o outro.
+Um corte vira trecho de uma sequência por **Cortes que você já fez**, ao começar uma montagem, ou por **Inserir**, com **De um corte pronto**. Dali em diante são separados: mudar um não muda o outro.
 
 ## Trazer de volta uma fala cortada
 
 Num corte simples, mude as [bordas](../../clipforge-clips-from-video/references/editor-do-corte.md#mudar-o-começo-ou-o-fim). Numa sequência, um trecho **não cresce**: `trim` só tira. O original continua inteiro, e há três caminhos:
 
-1. **Acabou de cortar.** **Desfazer última montagem** (`undo`), ou torne atual uma versão anterior no histórico. O que foi feito depois dela sai junto.
+1. **Acabou de cortar.** **Desfazer** (`undo`), ou **Voltar a esta** numa versão anterior. O que foi feito depois dela sai junto.
 2. **É um clipe montado e você tem o JSON.** Mude `startSeconds` ou `endSeconds` do trecho e aplique o documento de novo, com a versão atual em `expectedCurrentRevisionId`. Ele substitui a sequência: ajustes feitos na Edição depois da montagem não vêm. É também o caminho da tela dividida, que são dois trechos ao mesmo tempo.
-3. **Pela sequência**, no mesmo lote:
-   - `insert` (**Inserir trecho**, origem **Original**, por **Índices de palavras**), com `atFrame` no começo do trecho antigo e `placement: "ripple"`. Em `words`, vá da primeira palavra que falta até a última do trecho antigo; o trecho novo acaba junto com ela. Inserir só a palavra que falta come a pausa entre ela e a seguinte.
+3. **Pela sequência**, nas mesmas mudanças que esperam:
+   - `insert` (**Trechos → Inserir**, **Da gravação original**, **Pelas palavras da fala**), com `atFrame` no começo do trecho antigo e `placement: "ripple"`. Em `words`, vá da primeira palavra que falta até a última do trecho antigo; o trecho novo acaba junto com ela. Inserir só a palavra que falta come a pausa entre ela e a seguinte.
    - `delete` no trecho antigo, com `gap: "close"`.
    - O trecho novo entra sem legenda, enquadramento, cor nem volume. Copie do antigo os grupos de `finish-*`, somando às chaves os quadros que entraram antes, e refaça `word-captions`.
 

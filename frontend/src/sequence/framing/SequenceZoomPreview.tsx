@@ -3,6 +3,7 @@ import { requestResponse } from '../../shared/projectMedia'
 import { boardWidth } from '../base/sequenceFormat'
 import { useSequenceScreen } from '../base/useSequenceScreen'
 import type { ZoomPreview } from '../base/sequenceAssembly'
+import { clockText } from '../base/sequenceTime'
 
 export default function SequenceZoomPreview({ path, body, previews }: {
   path: string; body: string; previews: ZoomPreview[]
@@ -41,28 +42,28 @@ export default function SequenceZoomPreview({ path, body, previews }: {
     }
   }
 
-  return <section className="sequence-zoom-preview assembly-fields" aria-label="Quadros do zoom simulado">
-    <h3>Quadros do zoom simulado</h3>
-    {!selected ? <p>O zoom ficou fora da proposta após as operações seguintes.</p> : <>
-      {previews.length > 1 && <label>Zoom para revisar<select value={operationIndex} disabled={busy} onChange={event => {
+  return <section className="sequence-zoom-preview assembly-fields" aria-label="O zoom em três momentos">
+    <h3>O zoom em três momentos</h3>
+    {!selected ? <p>As mudanças seguintes tiraram este zoom do vídeo.</p> : <>
+      {previews.length > 1 && <label>Qual zoom<select value={operationIndex} disabled={busy} onChange={event => {
         setOperationIndex(Number(event.target.value)); setImage(''); setError('')
       }}>
-        {previews.map(preview => <option key={preview.operationIndex} value={preview.operationIndex}>Operação {preview.operationIndex + 1}</option>)}
+        {previews.map(preview => <option key={preview.operationIndex} value={preview.operationIndex}>Mudança {preview.operationIndex + 1}</option>)}
       </select></label>}
       {!image && <div className="assembly-actions">
-        <button type="button" className="secondary" disabled={busy} onClick={() => void render()}>Gerar quadros do zoom</button>
-        {busy && <button type="button" className="secondary" onClick={() => pending.current?.abort()}>Cancelar prévia</button>}
+        <button type="button" className="secondary" disabled={busy} onClick={() => void render()}>Ver as imagens do zoom</button>
+        {busy && <button type="button" className="secondary" onClick={() => pending.current?.abort()}>Cancelar</button>}
       </div>}
-      {busy && <p role="status">Renderizando a proposta do lote…</p>}
+      {busy && <p role="status">Preparando as imagens…</p>}
       {error && <p role="alert">{error}</p>}
       {image && <figure style={{ maxWidth: boardWidth(format, available.length) }}>
-        <img src={image} alt={available.map(sample => `${sample.name}, quadro ${sample.frame}`).join('. ')} />
+        <img src={image} alt={available.map(sample => `${sample.name}, ${clockText(sample.frame!)}`).join('. ')} />
         <figcaption style={{ gridTemplateColumns: `repeat(${available.length}, minmax(0, 1fr))` }}>
-          {available.map(sample => <span key={sample.name}>{sample.name} · {sample.frame}</span>)}
+          {available.map(sample => <span key={sample.name}>{sample.name} · {clockText(sample.frame!)}</span>)}
         </figcaption>
       </figure>}
-      {frames.filter(sample => sample.frame === null).map(sample => <p key={sample.name}>{sample.name} · quadro indisponível no trecho.</p>)}
-      {image && <a href={image} target="_blank" rel="noreferrer">Abrir prancha em tamanho original</a>}
+      {frames.filter(sample => sample.frame === null).map(sample => <p key={sample.name}>{sample.name}: não há imagem neste trecho.</p>)}
+      {image && <a href={image} target="_blank" rel="noreferrer">Abrir em tamanho grande</a>}
     </>}
   </section>
 }

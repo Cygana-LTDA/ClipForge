@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 import { API, request } from '../../shared/projectMedia'
 import type { BrollAsset, SequenceRevision } from '../base/sequenceAssembly'
 import { AssetCredits } from '../base/SequenceAssetImport'
+import { TimeField } from '../base/SequenceTimeFields'
+import { clockText, lengthText } from '../base/sequenceTime'
 import { jsonPost } from '../base/sequenceReviewApi'
 import type { ReviewJob } from '../base/sequenceReviewApi'
 
@@ -38,7 +40,7 @@ function movieUrl(reviewsPath: string, source: Source) {
 }
 
 function sourceLabel(source: Source) {
-  return (source.kind === 'export' ? 'Exportação MP4' : 'MP4 com ajuste de nível') + ' · ' + source.jobId.slice(0, 8)
+  return (source.kind === 'export' ? 'Vídeo exportado' : 'Vídeo com o volume acertado') + ' · ' + source.jobId.slice(0, 4)
 }
 
 export default function SequenceAccountVariants({ path, reviewsPath, revision, jobs }: {
@@ -120,7 +122,7 @@ export default function SequenceAccountVariants({ path, reviewsPath, revision, j
       if (!alreadyListed) setNextOffset(offset => offset === null ? null : offset + 1)
       setDraft(null)
       setApproved(false)
-      setMessage('Variante disponível para baixar no histórico.')
+      setMessage('Pronto. Está na lista abaixo, para baixar.')
     })
   }
 
@@ -132,8 +134,8 @@ export default function SequenceAccountVariants({ path, reviewsPath, revision, j
     setPending(action)
     try { await submit(controller.signal) }
     catch (error) {
-      if (controller.signal.aborted) setMessage(action === 'preview' ? 'Prévia interrompida.' :
-        'Exportação interrompida. A mesma prévia pode ser confirmada novamente.')
+      if (controller.signal.aborted) setMessage(action === 'preview' ? 'Cancelado.' :
+        'Cancelado. Você pode gerar de novo sem preencher outra vez.')
       else setFailure((error as Error).message)
     } finally { operation.current = null; setPending(null) }
   }
@@ -150,18 +152,18 @@ export default function SequenceAccountVariants({ path, reviewsPath, revision, j
     finally { setPaging(false) }
   }
 
-  return <details className="sequence-variants">
-    <summary>Variantes por conta</summary>
-    {!sources.length ? <p>Gere um MP4 em Prévia e QC para preparar uma variante desta revisão.</p> :
+  return <section className="sequence-variants" aria-label="Uma versão por conta">
+    <h3>Uma versão por conta</h3>
+    {!sources.length ? <p>Exporte esta versão primeiro. Depois, prepare aqui o vídeo e o texto de cada conta.</p> :
       <form className="sequence-form" onSubmit={event => void preview(event)} onChange={invalidate}>
         <fieldset className="sequence-variant-fields" disabled={pending !== null}>
-          <label>MP4 desta revisão
+          <label>Qual vídeo
             <select required value={sourceId} onChange={event => setSourceId(event.target.value)}>
-              <option value="">Escolha um MP4 para revisar</option>
+              <option value="">Escolha um vídeo</option>
               {sources.map(item => <option key={item.jobId} value={item.jobId}>{sourceLabel(item)}</option>)}
             </select>
           </label>
-          {source && <video key={source.jobId} controls preload="none" src={movieUrl(reviewsPath, source)} aria-label="MP4 selecionado" />}
+          {source && <video key={source.jobId} controls preload="none" src={movieUrl(reviewsPath, source)} aria-label="O vídeo escolhido" />}
           <div className="assembly-pair">
             <TextField label="Conta de destino" name="account" max={120} required placeholder="instagram:@conta" />
             <TextField label="Idioma" name="language" max={53} required placeholder="pt-BR" />
@@ -177,61 +179,59 @@ export default function SequenceAccountVariants({ path, reviewsPath, revision, j
           <TextField label="Texto da postagem" name="postText" max={5000} multiline />
           <TextField label="Autoria" name="author" max={160} />
           <label>Créditos, um por linha<textarea name="credits" rows={2} maxLength={3611} /></label>
-          <label>Quadro da capa PNG, começando em 0
-            <input name="coverFrame" type="number" min={0} max={revision.document.durationFrames - 1} step={1} />
-          </label>
+          <TimeField label="Imagem da capa em" name="coverFrame" required={false} max={revision.document.durationFrames - 1} from={0} onFrames={invalidate} />
           <fieldset className="sequence-variant-tags">
-            <legend>Tags públicas para gravar no MP4</legend>
+            <legend>Gravar dentro do arquivo de vídeo</legend>
             {Object.entries(tagLabels).map(([key, label]) => <label className="sequence-variant-check" key={key}>
               <input type="checkbox" name="tag" value={key} />{label}
             </label>)}
           </fieldset>
-          <button type="submit" disabled={!source}>Revisar variante e tags</button>
+          <button type="submit" disabled={!source}>Ver antes de gerar</button>
         </fieldset>
       </form>}
     {draft && <section ref={resultRef} tabIndex={-1} aria-labelledby={id} className="sequence-variant-preview">
-      <h4 id={id}>Prévia da variante</h4>
+      <h4 id={id}>Como vai ficar</h4>
       <VariantFields plan={draft.preview.plan} version={revision.revision.number} />
       <form onSubmit={event => void confirm(event)}>
         <label className="sequence-variant-check">
           <input type="checkbox" checked={approved} onChange={event => setApproved(event.target.checked)} disabled={pending !== null} />
-          Aprovo esta revisão e este MP4 para a conta selecionada.
+          Aprovo esta versão e este vídeo para a conta escolhida.
         </label>
-        <button type="submit" disabled={!approved || pending !== null}>Exportar variante local</button>
+        <button type="submit" disabled={!approved || pending !== null}>Gerar neste computador</button>
       </form>
     </section>}
     {pending && <div className="sequence-feedback">
-      <p role="status">{pending === 'preview' ? 'Verificando o MP4…' : 'Preparando e verificando os arquivos locais…'}</p>
-      <button className="secondary" type="button" onClick={() => operation.current?.abort()}>Cancelar solicitação</button>
+      <p role="status">{pending === 'preview' ? 'Conferindo o vídeo…' : 'Preparando e conferindo os arquivos…'}</p>
+      <button className="secondary" type="button" onClick={() => operation.current?.abort()}>Cancelar</button>
     </div>}
     {failure && <p role="alert">{failure}</p>}
     {message && <p role="status">{message}</p>}
     <div className="sequence-variant-history">
-      <h4>Histórico de variantes desta revisão</h4>
-      {!variants && !historyError && <p role="status">Carregando histórico…</p>}
-      {variants?.length === 0 && <p>Nenhuma variante confirmada.</p>}
+      <h4>Já geradas nesta versão</h4>
+      {!variants && !historyError && <p role="status">Carregando…</p>}
+      {variants?.length === 0 && <p>Nenhuma ainda.</p>}
       {variants?.map(({ manifest, manifestSha256 }) => {
         const files = API + path + '/' + manifest.id + '/files/'
         const cover = manifest.files.find(file => file.path === 'thumbnail.png')
         return <details key={manifest.id}>
           <summary>{manifest.plan.editorial.account} · {manifest.plan.editorial.title}</summary>
           <p>{new Date(manifest.approval.approvedAt).toLocaleString('pt-BR')} · {manifest.videoMode === 'byte-copy' ?
-            'Cópia integral do MP4 aprovado' : 'Tags verificadas e streams preservados'}</p>
+            'Cópia igual ao vídeo aprovado' : 'Mesma imagem e mesmo som, com os textos gravados'}</p>
           <VariantFields plan={manifest.plan} version={revision.revision.number} />
-          {cover && <img src={files + cover.path} alt="Capa da variante" loading="lazy" />}
+          {cover && <img src={files + cover.path} alt="Capa" loading="lazy" />}
           <div className="sequence-variant-links">
-            <a href={files + 'video.mp4?download=true'} download>Baixar MP4 da variante</a>
-            <a href={files + 'manifest.json?download=true'} download>Baixar ficha e manifesto</a>
-            {cover && <a href={files + cover.path + '?download=true'} download>Baixar capa</a>}
+            <a href={files + 'video.mp4?download=true'} download>Baixar o vídeo</a>
+            <a href={files + 'manifest.json?download=true'} download>Baixar a ficha</a>
+            {cover && <a href={files + cover.path + '?download=true'} download>Baixar a capa</a>}
           </div>
-          <p>SHA-256 do manifesto <code>{manifestSha256}</code></p>
+          <details className="technical"><summary>Detalhes técnicos</summary><p>SHA-256 da ficha <code>{manifestSha256}</code></p></details>
         </details>
       })}
       {historyError && <p role="alert">{historyError}</p>}
       {(nextOffset !== null || historyError) && <button className="secondary" type="button" disabled={paging}
-        onClick={() => void loadHistory(nextOffset ?? 0)}>{paging ? 'Carregando…' : 'Carregar histórico'}</button>}
+        onClick={() => void loadHistory(nextOffset ?? 0)}>{paging ? 'Carregando…' : 'Mostrar mais'}</button>}
     </div>
-  </details>
+  </section>
 }
 
 function TextField({ label, name, max, multiline, required, placeholder }: {
@@ -250,25 +250,25 @@ function VariantFields({ plan, version }: { plan: VariantPlan; version: number }
     ['Chamada', editorial.callToAction], ['Título', editorial.title], ['Descrição', editorial.description],
     ['Texto da postagem', editorial.postText], ['Idioma', editorial.language], ['Autoria', editorial.author],
     ['Créditos', editorial.credits.join('\n')],
-    ['Quadro da capa', editorial.coverFrame?.toString()],
+    ['Capa', editorial.coverFrame == null ? undefined : clockText(editorial.coverFrame)],
   ]
   return <>
-    <p>Revisão v{version} · {sourceLabel(movie)} · {plan.durationFrames} quadros</p>
-    <p>SHA-256 do MP4 aprovado <code>{movie.artifact.sha256}</code></p>
+    <p>v{version} · {sourceLabel(movie)} · {lengthText(plan.durationFrames)}</p>
+    <details className="technical"><summary>Detalhes técnicos</summary><p>SHA-256 do vídeo aprovado <code>{movie.artifact.sha256}</code></p></details>
     <dl className="sequence-variant-values">
       {labels.filter(([, value]) => value).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}
     </dl>
     {!!plan.brollCredits?.length && <details className="finish-details">
-      <summary>Créditos vinculados ao B-roll</summary>
+      <summary>Créditos do B-roll</summary>
       {plan.brollCredits.map(asset => <div key={asset.id}>
         <strong>{asset.credit.title}</strong><AssetCredits credit={asset.credit} />
       </div>)}
     </details>}
-    <h5>Tags gravadas no MP4</h5>
+    <h5>Gravado dentro do arquivo</h5>
     {Object.keys(mp4Tags).length ? <dl className="sequence-variant-values">
       {(Object.entries(mp4Tags) as [Tag, string][]).map(([key, value]) => <div key={key}>
         <dt>{tagLabels[key]} <code>{key}</code></dt><dd>{value}</dd>
       </div>)}
-    </dl> : <p>Cópia integral do arquivo aprovado, sem inclusão de tags.</p>}
+    </dl> : <p>Nada foi acrescentado ao arquivo.</p>}
   </>
 }
