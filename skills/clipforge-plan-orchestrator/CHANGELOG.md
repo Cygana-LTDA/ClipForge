@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 (2026-12-29)
+
+- **Menos testes, com a mesma proteção.** Pedido do usuário («O problema é a quantidade de testes que estao sendo feitos e rodados o tempo todo»), que aprovou os cinco pontos. Num dia medido, 689 rodadas, e as grandes, 16% delas, levaram 56% do tempo.
+  O agente testa pequeno e faz uma rodada grande no fim; a coordenação testa uma vez por grupo juntado, sempre com `--changed`; a conferência não repete o que passou; cada teste novo guarda um comportamento.
+- **Resultado que vale em outra pasta.** O rodador compara os arquivos, não a pasta nem o commit.
+
 ## 0.2.2 (2026-12-29)
 
 - O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.

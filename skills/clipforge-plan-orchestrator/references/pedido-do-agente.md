@@ -21,8 +21,11 @@ Copie no pedido, tirando o que não se aplica:
 
 ```text
 - Siga o AGENTS.md do repositório. Mude arquivos só em <pasta>, na branch <branch>. Arquivos temporários só em <pasta temporária sua>.
-- Testes só por python scripts/run_tests.py. Enquanto mexe: focado. Falhou: repita só o que falhou. No fim, uma vez:
+- Testes só por python scripts/run_tests.py. Enquanto mexe: só os testes pequenos do que você está mudando, nunca uma suíte
+  inteira. Falhou: repita só o que falhou. No fim, com tudo pronto, uma vez:
   python scripts/run_tests.py --changed <seus caminhos>
+- Teste novo: um para cada comportamento que pode dar errado, não um para cada detalhe. Se um teste já percebe o defeito, aumente
+  aquele. Prove cada um: com o defeito de volta, ele reprova.
 - Comando demorado: segundo plano, e encerre a vez. Você será avisado. Nada de sleep nem de --status em laço.
 - Nunca enfraqueça, pule ou apague teste, nem crie exceção de tempo para passar.
 - Render, Whisper e Blender só pela fila da máquina. Pare só os processos que você abriu.

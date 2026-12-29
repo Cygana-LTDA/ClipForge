@@ -59,7 +59,8 @@ A new test over its time limit fails the run of who made or changed it with code
 itself (time_limit.py, docs/index.html#tempo-dos-testes-novos); it is a warning for the others and fails --full. The tests there were on 24/12/2026 have no limit.
 
 A suite that passed is not run again while nothing it could see changed (testrunner/kept_results.py): the runner says that it
-reused the result, when it ran and how to run it again (--no-reuse). Failures, interrupted runs, runs whose tree
+reused the result, when and in which folder it ran and how to run it again (--no-reuse). The files count, not the folder nor the
+commit, unless the suite asked Git about the project. Failures, interrupted runs, runs whose tree
 changed meanwhile and RENDER_SUITES are never reused.
 
 Python: $CLIPFORGE_TEST_PYTHON, else the .venv of this checkout, else the .venv of the main checkout

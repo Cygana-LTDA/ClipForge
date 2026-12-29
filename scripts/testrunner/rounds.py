@@ -282,6 +282,8 @@ class Round:
         changed, files, reuse, before = self.options.changed, self.request.files, turn.phase.reuse, turn.state
         asked = of_all or (files if changed and self.options.suites else [])
         turn.counter.unlink(missing_ok=True)
+        traces = turn.counter.with_name(f"git-{name}")
+        traces.mkdir(exist_ok=True)
         started = time.monotonic()
         peaks = execution.Peaks(case=self.log.case(name))
         peaks.case.tree = before.short if before else ""
@@ -290,7 +292,8 @@ class Round:
         with outputs.output_folder(name, turn.lane) as folder:
             compiled = builds.compiles(name, folder)
             try:
-                code = suite_run.run_suite(name, focused, self.request.python, turn.phase.ram_mib, {**self.env, **turn.env}, self.request.report_dir,
+                code = suite_run.run_suite(name, focused, self.request.python, turn.phase.ram_mib,
+                                           {**self.env, **turn.env, kept_results.GIT_TRACE: str(traces)}, self.request.report_dir,
                                            quick=changed, lane=folder, peaks=peaks, at_once=room, touched=files,
                                            mine=None if self.options.full else lambda test: new_tests.answers_for(test, asked))
             except KeyboardInterrupt:       # it still may have shown that more is needed
@@ -313,7 +316,7 @@ class Round:
         # nothing ran: there is nothing to reuse. A pass with a warning is only good for who does not
         # answer for that test: its author, or --full, would take it for theirs
         if (peaks.tests != 0 or code) and not peaks.case.warned:
-            reuse.keep(name, focused, before, after, code, seconds, skipped)
+            reuse.keep(name, focused, before, after, code, seconds, skipped, kept_results.asked_this_repository(traces))
         turn.state = after
         return {"code": code, "tests": peaks.tests, "newTestsS": peaks.new_tests_s, "seconds": round(seconds, 1),
                 "deselected": skipped, "finished": time.time()}

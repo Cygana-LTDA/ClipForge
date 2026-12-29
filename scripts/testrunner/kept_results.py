@@ -8,6 +8,7 @@ import os
 import platform
 import shutil
 import subprocess
+import tempfile
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -23,6 +24,8 @@ from testrunner import changes, common
 # One hash of the whole tree, not one per suite: the suites read far outside their folders (the Skill checker
 # reads the docs, xUnit runs the Python scripts, the ad reads the animation), and a dependency forgotten in a
 # list would turn into a false «ok».
+# The folder and the commit are not in the key: what an agent tested serves who joins the same files in another
+# worktree. A suite that asked Git about the project depends on both, and Git itself tells (asked_this_repository).
 REUSE_MAX_AGE_S = 24 * 60 * 60      # what the key cannot see (fonts, drivers, system updates) gets a day at most
 
 # the code running, not the files of later
@@ -74,10 +77,14 @@ def ignored_files(root: Path, name: str) -> list[Path]:
 @dataclass(frozen=True)
 class TreeState:
     """What the tests can see of the checkout. `content` and `dist` go to the key; `stamps` (size and time of every
-    file) only tells whether something was written during a run, even if it was put back."""
+    file) only tells whether something was written during a run, even if it was put back. `place` is the folder, HEAD and
+    the index, for the suites that ask Git; `exact` has the line endings, which `content` leaves out where Git changes them."""
     content: str
     dist: str
     stamps: str
+    root: str = ""
+    place: str = ""
+    exact: str = ""
 
     @property
     def short(self) -> str:
@@ -85,24 +92,36 @@ class TreeState:
         return hashlib.sha256(f"{self.content}{self.dist}".encode("utf-8")).hexdigest()[:12]
 
 
+def rewritten_at_checkout(lines: list[str]) -> bool:
+    """Whether Git picks the line ending of this file in each copy (`ls-files --eol`). An agent's tool writes LF and the merge
+    brings the same file with CRLF. A fixture marked -text, or a file of mixed endings, is always compared byte by byte."""
+    return lines[-1] == "attr/text=auto" and lines[0] in ("i/lf", "i/") and lines[1] in ("w/lf", "w/crlf")
+
+
 def tree_state(root: Path = common.ROOT) -> TreeState | None:
     """None when it cannot be read whole (not a Git checkout, a file in use): then nothing is reused."""
-    content, dist, stamps = hashlib.sha256(), hashlib.sha256(), hashlib.sha256()
+    content, dist, stamps, place, exact = (hashlib.sha256() for _ in range(5))
 
-    def add(name: str, digest, path: Path) -> None:
+    def add(name: str, path: Path, git_changes_the_lines: bool) -> None:
         # the bytes on disk, not `git diff`: that one hides line endings and files marked assume-unchanged
-        info = path.stat()
-        digest.update(f"{name}\0{hashlib.sha256(path.read_bytes()).hexdigest()}\n".encode("utf-8"))
+        info, data = path.stat(), path.read_bytes()
+        exact.update(f"{name}\0{hashlib.sha256(data).hexdigest()}\n".encode("utf-8"))
+        if git_changes_the_lines:
+            data = data.replace(b"\r\n", b"\n")
+        content.update(f"{name}\0{hashlib.sha256(data).hexdigest()}\n".encode("utf-8"))
         stamps.update(f"{name}\0{info.st_size}\0{info.st_mtime_ns}\n".encode("utf-8"))
 
     try:
-        # HEAD, the index, what differs from both and the new files; then the content of every one of them
-        for part in (changes.git_lines(root, "rev-parse", "HEAD"), changes.git_lines(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")):
-            content.update("\0".join(part).encode("utf-8") + b"\n")
-        for name in sorted(set(changes.git_lines(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"))):
+        for part in ([str(root)], changes.git_lines(root, "rev-parse", "HEAD"),
+                     changes.git_lines(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")):
+            place.update("\0".join(part).encode("utf-8") + b"\n")
+        # every file Git has or would take, with how it treats the line endings
+        listed = (line.partition("\t") for line in changes.git_lines(
+            root, "ls-files", "-z", "--eol", "--cached", "--others", "--exclude-standard"))
+        for name, lines in sorted({name: how.split() for how, _, name in listed}.items()):
             path = root / name
             if path.is_file():
-                add(name, content, path)
+                add(name, path, rewritten_at_checkout(lines))
             else:                                           # deleted, or another checkout inside this one
                 content.update(f"{name}\0-\n".encode("utf-8"))
         ignored = changes.git_lines(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
@@ -122,7 +141,21 @@ def tree_state(root: Path = common.ROOT) -> TreeState | None:
                            .encode("utf-8"))
     except (OSError, subprocess.CalledProcessError):
         return None
-    return TreeState(content.hexdigest(), dist.hexdigest(), stamps.hexdigest())
+    return TreeState(content.hexdigest(), dist.hexdigest(), stamps.hexdigest(), str(root), place.hexdigest(), exact.hexdigest())
+
+
+GIT_TRACE = "GIT_TRACE2_EVENT"      # a folder where every git process, a grandchild too, says which repository it opened
+
+
+def asked_this_repository(traces: Path) -> bool:
+    """Whether a git process of the suite opened anything but a repository made by a test in the temporary folder: then the
+    result may depend on the folder, the commit or the index. In doubt, yes."""
+    temporary = Path(os.path.realpath(tempfile.gettempdir()))
+    try:
+        return any(not Path(os.path.realpath(json.loads(line)["worktree"])).is_relative_to(temporary)
+                   for file in traces.iterdir() for line in file.read_text(encoding="utf-8").splitlines() if '"def_repo"' in line)
+    except (OSError, ValueError, KeyError, TypeError):
+        return True
 
 
 def _file_identity(path: str | Path | None) -> list | None:
@@ -139,7 +172,9 @@ def tools_identity(python: str | None, env: dict[str, str]) -> dict:
                 "print(sorted({f\"{d.metadata['Name']}=={d.version}\" for d in m.distributions()}))")
     programs = [shutil.which(name) for name in ("node", "npm", "dotnet", "ffmpeg", "ffprobe", "git")]
     shell = Path.home() / ".cache" / "clipforge" / "chrome-headless-shell" / "browser.json"
-    return {"runner": RUNNER_SHA, "root": str(common.ROOT), "machine": [platform.node(), platform.platform(), os.cpu_count()],
+    # the worktrees of one repository share the results; the main checkout has folders outside Git that they do not see
+    common_dir = common.tool_answer("git", "-C", str(common.ROOT), "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return {"runner": RUNNER_SHA, "repository": [common_dir, (common.ROOT / ".git").is_dir()], "machine": [platform.node(), platform.platform(), os.cpu_count()],
             "python": [_file_identity(python), common.tool_answer(python, "-c", packages) if python else None],
             "node": common.tool_answer(shutil.which("node") or "node", "--version"),
             "dotnet": common.tool_answer(shutil.which("dotnet") or "dotnet", "--version"),
@@ -191,20 +226,24 @@ class Reuse:
         try:
             record = json.loads(self.path(suite, args, state).read_text(encoding="utf-8"))
             age = time.time() - record["finished"]
-            return record if 0 <= age <= REUSE_MAX_AGE_S and record["suite"] == suite else None
+            same_place = record["place"] in (None, state.place)
+            # only between two folders, and never for the whole validation, a line ending that Git picks is let through
+            same_lines = record["exact"] == state.exact or (self.quick and record["root"] != state.root)
+            fresh = 0 <= age <= REUSE_MAX_AGE_S and record["suite"] == suite
+            return record if fresh and same_place and same_lines else None
         except (OSError, ValueError, KeyError, TypeError):
             return None
 
     def keep(self, suite: str, args: list[str], before: TreeState | None, after: TreeState | None, code: int,
-             seconds: float, deselected: int) -> None:
+             seconds: float, deselected: int, asked_git: bool = True) -> None:
         if not self.write or before is None or not self.allowed(suite, args):
             return
         path = self.path(suite, args, before)
         if code:
             path.unlink(missing_ok=True)            # it passed before and fails now: that pass proves nothing
             return
-        if after is None or (before.content, before.stamps) != (after.content, after.stamps) \
-                or (suite not in REBUILDS_DIST and before.dist != after.dist):
+        if after is None or (before.content, before.exact, before.stamps) != (after.content, after.exact, after.stamps) \
+                or (suite not in REBUILDS_DIST and before.dist != after.dist) or (asked_git and before.place != after.place):
             common.say(f"{suite}: a árvore mudou durante a rodada, então este resultado não será reaproveitado")
             return
         self.directory.mkdir(parents=True, exist_ok=True)
@@ -214,7 +253,8 @@ class Reuse:
                     old.unlink()
             except OSError:
                 pass                                # another worktree's runner removed it first
-        record = {"suite": suite, "finished": time.time(), "seconds": round(seconds, 1), "deselected": deselected}
+        record = {"suite": suite, "finished": time.time(), "seconds": round(seconds, 1), "deselected": deselected,
+                  "root": before.root, "place": before.place if asked_git else None, "exact": before.exact}
         temporary = path.with_suffix(f".{os.getpid()}.tmp")
         temporary.write_text(json.dumps(record), encoding="utf-8")
         os.replace(temporary, path)
@@ -222,8 +262,9 @@ class Reuse:
 
 def say_reused(suite: str, record: dict) -> None:
     minutes = (time.time() - record["finished"]) / 60
+    where = f", na pasta {Path(record['root']).name}" if record["root"] not in ("", str(common.ROOT)) else ""
     common.say(f"{suite}: REAPROVEITADO, não rodou agora. Passou em {datetime.fromtimestamp(record['finished']):%d/%m %H:%M} "
-               f"(há {minutes:.0f} min, levou {record['seconds']:.0f} s) com a mesma árvore, os mesmos argumentos e as mesmas "
+               f"(há {minutes:.0f} min, levou {record['seconds']:.0f} s{where}) com os mesmos arquivos, os mesmos argumentos e as mesmas "
                "ferramentas. Para rodar de novo: --no-reuse")
 
 
