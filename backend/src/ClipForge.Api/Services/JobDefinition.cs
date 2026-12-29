@@ -28,6 +28,10 @@ public sealed record JobDefinition(string Kind, JobLane? Lane, Func<AppDbContext
     /// </summary>
     public Func<AppDbContext, Job, string, string, CancellationToken, Task>? CleanupAsync { get; init; }
 
+    /// <summary>What an earlier version of the program left wrong in the rows of the module, put right at the start, before any job is dispatched. It only
+    /// changes the rows: the queue saves them.</summary>
+    public Func<AppDbContext, CancellationToken, Task>? RecoverAsync { get; init; }
+
     /// <summary>The jobs that the work saved for after itself. Closing the application before they are dispatched loses nothing: every queued row is
     /// dispatched at the start.</summary>
     public Func<Guid, CancellationToken, Task<IReadOnlyList<Guid>>>? FollowUpsAsync { get; init; }

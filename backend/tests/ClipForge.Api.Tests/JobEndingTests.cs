@@ -99,6 +99,47 @@ public sealed class JobEndingTests : IClassFixture<AnimationLintQueueTests.Start
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task A_cancelled_render_lets_its_cut_be_asked_again(bool running)
+    {
+        var (asked, newer) = (Guid.NewGuid(), Guid.NewGuid());
+        // Edited after it was asked, the cut is a draft again, and stays one whatever happens to the render of the edit before.
+        foreach (var (current, status, video, expected) in new[]
+            { (asked, "queued", null, "cancelled"), (asked, "queued", "pronto.mp4", "completed"), (newer, "draft", null, "draft") })
+        {
+            var clip = new Clip { Id = Guid.NewGuid(), ProjectId = Guid.NewGuid(), Title = "Corte", Status = status, OutputPath = video, CurrentEditRevisionId = current };
+            var job = Job.Create(JobKinds.Render, null, clip.Id);
+            job.EditRevisionId = asked;
+            await SavedAsync(job, clip);
+            await JobTestSupport.CancelAsync(sandbox, job, running);
+            Assert.Equal((expected, null), await StateAsync(clip.Id));
+        }
+    }
+
+    [Fact]
+    public async Task A_cut_that_an_older_version_left_waiting_for_a_cancelled_render_is_released_at_the_start()
+    {
+        var cuts = new List<(Clip Clip, string Expected)>();
+        foreach (var (clipStatus, video, jobStatus, expected) in new[]
+        {
+            ("queued", null, JobStatus.Cancelled, "cancelled"), ("rendering", null, JobStatus.Cancelled, "cancelled"),
+            ("queued", "pronto.mp4", JobStatus.Cancelled, "completed"), ("queued", null, JobStatus.Queued, "queued"), ("draft", null, JobStatus.Cancelled, "draft"),
+        })
+        {
+            var clip = new Clip { Id = Guid.NewGuid(), ProjectId = Guid.NewGuid(), Title = "Corte", Status = clipStatus, OutputPath = video };
+            var render = Job.Create(JobKinds.Render, null, clip.Id);
+            render.Status = jobStatus;
+            await SavedAsync(render, clip);
+            cuts.Add((clip, expected));
+        }
+        await JobTestSupport.StartAsync(sandbox, JobKinds.Render);
+        foreach (var (clip, expected) in cuts) Assert.Equal((expected, null), await StateAsync(clip.Id));
+    }
+
+    private async Task<(string Status, string? Error)> StateAsync(Guid id) => await ReadAsync<Clip>(id) is { } clip ? (clip.Status, clip.ErrorMessage) : default;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task The_bar_of_a_cut_walks_with_the_frames_that_were_drawn(bool edited)
     {
         var project = new Project { Id = Guid.NewGuid(), Name = "Gravação", SourcePath = "fonte.mp4", DurationSeconds = 10 };

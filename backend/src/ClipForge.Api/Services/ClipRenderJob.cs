@@ -10,17 +10,33 @@ public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderVali
     internal JobDefinition Definition => new(JobKinds.Render, JobLane.Renders, RunAsync)
     {
         Demand = new(JobWeight.Slot, "api-ffmpeg-render", "clip"),
-        CleanupAsync = MarkFailedAsync,
+        CleanupAsync = MarkEndedAsync,
+        RecoverAsync = ReleaseStuckAsync,
     };
 
     /// <summary>A cut that was edited again belongs to its newer job, and keeps the status of that one.</summary>
-    private static async Task MarkFailedAsync(AppDbContext db, Job job, string status, string error, CancellationToken ct)
+    private static async Task MarkEndedAsync(AppDbContext db, Job job, string status, string error, CancellationToken ct)
     {
-        if (status != JobStatus.Failed || job.ClipId is not { } clipId) return;
+        if (job.ClipId is not { } clipId) return;
         var clip = await db.Clips.FindAsync([clipId], ct);
         if (clip is null || clip.CurrentEditRevisionId != job.EditRevisionId) return;
-        clip.Status = "failed";
-        clip.ErrorMessage = error;
+        if (status == JobStatus.Failed) (clip.Status, clip.ErrorMessage) = ("failed", error);
+        else MarkCancelled(clip);
+    }
+
+    /// <summary>Saving an edit forgets the video, so one that is there is still the video of this cut and only its new render was given up.</summary>
+    private static void MarkCancelled(Clip clip) =>
+        (clip.Status, clip.ErrorMessage) = (clip.OutputPath is null ? "cancelled" : "completed", null);
+
+    /// <summary>
+    /// Until 2026-12 a cancelled render left its cut waiting for ever, with no way to ask again, and databases still have cuts like that.
+    /// Can go once no database is older than that.
+    /// </summary>
+    private static async Task ReleaseStuckAsync(AppDbContext db, CancellationToken ct)
+    {
+        var stuck = await db.Clips.Where(clip => (clip.Status == "queued" || clip.Status == "rendering") && !db.Jobs.Any(job =>
+            job.ClipId == clip.Id && job.Kind == JobKinds.Render && (job.Status == JobStatus.Queued || job.Status == JobStatus.Running))).ToListAsync(ct);
+        stuck.ForEach(MarkCancelled);
     }
 
     private async Task RunAsync(AppDbContext db, Job job, CancellationToken ct)

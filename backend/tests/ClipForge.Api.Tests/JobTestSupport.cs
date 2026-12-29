@@ -59,6 +59,14 @@ internal static class JobTestSupport
         });
     }
 
+    /// <summary>The program opens and closes, with a work of the kind that does nothing.</summary>
+    internal static async Task StartAsync(AnimationSandbox sandbox, string kind)
+    {
+        var queue = Queue(sandbox, ByKind.Value[kind] with { TurnAsync = null, RunAsync = (_, _, ct) => Task.Delay(Timeout.Infinite, ct) });
+        await queue.StartAsync(default);
+        await queue.StopAsync(default);
+    }
+
     private static JobQueue Queue(AnimationSandbox sandbox, JobDefinition definition) =>
         new(sandbox.Factory, [definition], sandbox.Progress, new ConfigurationBuilder().Build(), NullLogger<JobQueue>.Instance);
 
