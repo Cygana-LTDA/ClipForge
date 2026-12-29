@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.34.0 (2026-12-29)
+
+- **Cortar, aparar, mover e apagar na própria linha do tempo**, com o mouse, as teclas ou o botão direito. Cada gesto grava na hora, e um Desfazer o desfaz inteiro.
+- Os formulários continuam, com outro nome: **Dividir num tempo exato**, **Aparar num tempo exato**, **Mover para um tempo exato** e **Apagar um trecho da lista**. Na API nada muda.
+
 ## 1.33.0 (2026-12-29)
 
 - **Refazer** (`redo`, sozinho no lote como `undo`) traz de volta o que foi desfeito, também depois de recarregar a página. Quem só usa `undo` não muda nada.

@@ -21,7 +21,7 @@ export default function SequenceOldVersion({ path, revision, history, busy, onRe
     <button type="button" className="primary" disabled={busy} onClick={onRestore}>Voltar a esta versão</button>
   </div>
   return <>
-    <Docked to="timeline"><SequenceTimeline document={document} title={`v${revision.revision.number} · ${revision.revision.name}`} editable={false} music={music} /></Docked>
+    <Docked to="timeline"><SequenceTimeline document={document} title={`v${revision.revision.number} · ${revision.revision.name}`} music={music} /></Docked>
     <Docked to="options"><SequenceOptions document={document} chosen={chosenItem(document, desk.selection)} music={music} notice={notice} /></Docked>
     <Docked to="color" when={desk.area === 'color'}>{notice}</Docked>
     <SequenceReviewPanels path={`${path}/revisions/${revision.revision.id}`} revision={revision} history={history} />

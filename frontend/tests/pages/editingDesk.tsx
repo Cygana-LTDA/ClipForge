@@ -1,6 +1,7 @@
 /**
  * The whole of a project in Edição, with a server of make-believe: a version with three stretches, that takes the changes and saves them
- * (tests/editingDesk.test.ts, tests/waitingChanges.test.ts). `?empty`: no version yet. `?twice`: a second layer uses a part of the recording again,
+ * (tests/editingDesk.test.ts, tests/waitingChanges.test.ts, tests/timelineGestures.test.ts). `?empty`: no version yet. `?layers`: with a title, an image and an animation
+ * over the video. `?words`: the recording has a transcript. `?twice`: a second layer uses a part of the recording again,
  * and comes first in the list of stretches. `window.refuse`: what the server answers to the next change,
  * as an error. `window.drop`: the next one does not reach it. `window.hold`: they wait until `window.letGo()`. `window.overtake()`: another version is
  * saved somewhere else.
@@ -8,7 +9,8 @@
 import { createRoot } from 'react-dom/client'
 import EditingShell from '../../src/editing/EditingShell'
 import ProjectEditor from '../../src/editing/ProjectEditor'
-import type { Operation, Segment } from '../../src/sequence/base/sequenceAssembly'
+import { projectOperations } from '../../src/sequence/base/projectOperations'
+import type { Operation, Segment, SequenceDocument } from '../../src/sequence/base/sequenceAssembly'
 import { undoTargets } from '../../src/sequence/base/sequenceUndo'
 import { navigate } from '../../src/shared/navigation'
 import '../../src/index.css'
@@ -21,7 +23,7 @@ const again: Segment = { id: 'z', label: 'fonte.mp4', startFrame: 750, endFrame:
 type Stretch = [id: string, start: number, end: number]
 declare global { interface Window {
   ready?: boolean; refuse: string; drop: boolean; hold: boolean; letGo: () => void; overtake: () => void; go: (to: string) => void
-  asked: { url: string; operations: Operation[]; name: string }[]
+  asked: { url: string; operations: Operation[]; name: string }[]; saved: () => SequenceDocument
 } }
 const query = new URLSearchParams(location.search)
 window.asked = []
@@ -30,10 +32,19 @@ const push = history.pushState.bind(history)
 history.pushState = (state, unused, to) => { const { search, hash } = new URL(String(to), 'http://page'); push(state, unused, search + hash) }
 window.refuse = ''
 window.go = to => navigate(to)
-window.overtake = () => { write(versions[0].stretches) }
+window.overtake = () => { write(versions[0].document) }
+window.saved = () => versions[current - 1].document
 const held: (() => void)[] = []
 window.letGo = () => { window.hold = false; held.splice(0).forEach(go => go()) }
 const versionOf = (number: number) => { const { parent, restored, name } = versions[number - 1]; return { id: `r${number}`, number, name, parentRevisionId: parent ? `r${parent}` : null, restoredFromRevisionId: restored ? `r${restored}` : null, createdAt: '' } }
+const letters = { font: 'Anton', size: 80, color: '#ffffff', outline: 4, shadow: 0, box: false, bold: true, align: 'center', x: 540, y: 400, tracking: 0 }
+const own = query.has('layers')
+const over = { title: { id: 't', text: 'Olha isso', startFrame: 60, endFrame: 150, style: letters, fadeInFrames: 10, fadeOutFrames: 10 },
+  image: { id: 'i', startFrame: 330, endFrame: 420, asset: { id: 'file', media: { sha256: '', extension: 'mp4', bytes: 1, durationSeconds: 5 }, credit: { title: 'Praia', creator: 'Equipe', license: 'Própria', authorization: 'Equipe', accessedAt: '2026-12-29', restrictions: null, sourceUrl: null, licenseUrl: null, reviewFlags: [] } } },
+  graphic: { id: 'g', animationProjectId: 'ap', animationRevisionId: 'ar', fromFrame: 0, toFrame: 60, startFrame: 500, endFrame: 560, overlay: {} } }
+const item = (id: string, start: number, end: number, more = {}) => ({ id: `${id}:item`, segmentId: id, start, end, source: null, text: null, ...more })
+const layers = own ? [{ id: 'titles:timed', kind: 'titles', items: [item('t', 60, 150, { text: 'Olha isso' })] }, { id: 'broll:video', kind: 'video', items: [item('i', 330, 420, { assetId: 'file' })] },
+  { id: 'graphics:overlay', kind: 'graphics', items: [item('g', 500, 560)] }] : [{ id: 'titles', kind: 'titles', items: [] }, { id: 'broll:video', kind: 'video', items: [] }, { id: 'graphics:overlay', kind: 'graphics', items: [] }]
 const documentOf = (stretches: Stretch[]) => ({
   schema: 'clipforge.sequence-document', version: 2, sequenceId: 's', name: 'x', frameRate: { numerator: 30, denominator: 1 }, audioSampleRate: 48000, durationFrames: 900,
   source: { projectId: 'p', fileName: 'fonte.mp4', sha256: 'abc', originMicroseconds: 0, durationMicroseconds: 3e7, streams: [{ index: 0, kind: 'video', timeBase: { numerator: 1, denominator: 30 }, startPts: 0, durationTicks: 900 }, { index: 1, kind: 'audio', timeBase: { numerator: 1, denominator: 48000 }, startPts: 0, durationTicks: 1440000, sampleRate: 48000 }] },
@@ -42,27 +53,24 @@ const documentOf = (stretches: Stretch[]) => ({
     { id: 'video', kind: 'video', unit: 'frame', items: stretches.map(([id, start, end]) => ({ id: `${id}:video`, segmentId: id, start, end, source: { streamIndex: 0, startPts: start, endPts: end } })) },
     ...query.has('twice') ? [{ id: 'video-2', kind: 'video', unit: 'frame', items: [{ id: 'z:video', segmentId: 'z', start: 750, end: 900, source: { streamIndex: 0, startPts: 360, endPts: 510 } }] }] : [],
     { id: 'audio', kind: 'audio', unit: 'sample', items: stretches.map(([id, start, end]) => ({ id: `${id}:audio`, segmentId: id, start: start * 1600, end: end * 1600, source: { streamIndex: 1, startPts: start * 1600, endPts: end * 1600 } })) },
-    ...[['captions'], ['titles'], ['music'], ['broll:video', 'video'], ['graphics:overlay', 'graphics']].map(([id, kind = id]) => ({ id, kind, unit: 'frame', items: [] }))],
-  assembly: { durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],
+    ...[{ id: 'captions', kind: 'captions', items: [] }, { id: 'music', kind: 'music', items: [] }, ...layers].map(track => ({ ...track, unit: 'frame' }))],
+  ...(own && { broll: { baseVersion: 1, items: [over.image] }, graphics: { baseVersion: 1, items: [over.graphic] } }),
+  assembly: { ...(own && { titles: [over.title] }), durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],
     segments: stretches.map(([id, startFrame]) => ({ input: { id, label: 'fonte.mp4', captions: [] }, startFrame, video: { trackId: 'video', fade: null }, audio: { trackId: 'audio', fade: null }, captionsEnabled: true })) },
-})
-type Version = { stretches: Stretch[]; name: string; parent: number; restored: number }
+}) as unknown as SequenceDocument
+type Version = { document: SequenceDocument; name: string; parent: number; restored: number }
 const versions: Version[] = []
 let current = 0
-function write(stretches: Stretch[], name = `Versão ${versions.length + 1}`, restored = 0) {
-  versions.push({ stretches, name, parent: current, restored })
+function write(document: SequenceDocument, name = `Versão ${versions.length + 1}`, restored = 0) {
+  versions.push({ document, name, parent: current, restored })
   current = versions.length
 }
 if (!query.has('empty')) {
-  write([['a', 0, 900]], 'Primeira')
-  write([['a', 0, 300], ['b', 300, 600], ['c', 600, 900]])
+  write(documentOf([['a', 0, 900]]), 'Primeira')
+  write(documentOf([['a', 0, 300], ['b', 300, 600], ['c', 600, 900]]))
 }
-const apply = (stretches: Stretch[], operations: Operation[]) => operations.reduce<Stretch[]>((now, step) => step.op === 'split'
-  ? now.flatMap(([id, start, end]): Stretch[] => id === step.segmentId ? [[id, start, step.atFrame], [step.newSegmentId, step.atFrame, end]] : [[id, start, end]])
-  : now, stretches)
 const project = { id: 'p', name: 'Gravação', originalFileName: 'fonte.mp4', durationSeconds: 30, width: 1920, height: 1080, fps: 30, videoCodec: 'h264', hasAudio: true, fileSizeBytes: 1, hasTranscript: true, clips: [] }
 
-const letters = { font: 'Anton', size: 80, color: '#ffffff', outline: 4, shadow: 0, box: false, bold: true, align: 'center', x: 540, y: 400, tracking: 0 }
 const capabilities = {
   finishing: { video: {}, audio: {}, title: {}, timedTitle: {}, motion: { curves: [], maxFrames: 900 }, curves: ['linear'], transitions: [], fonts: ['Anton'], heavyFonts: [], maxKeys: 8, maxTransition: 60,
     maxAnimatedTitle: 900, maxTimedTitles: 20, maxTitleFade: 90, wordCaptions: { maxWordsPerBlock: 8 }, videoPresets: {}, textPresets: { 'safe-title': letters }, mixPresets: {}, framing: {}, voice: {} },
@@ -79,7 +87,9 @@ window.fetch = async (url, init) => {
   if (path === '/projects/p/sequence/current') { current = Number((JSON.parse(init!.body as string) as { revisionId: string }).revisionId.slice(1)); return Response.json({}) }
   if (path === '/projects/p/sequence/revisions') return Response.json({ error: 'Dê outro nome.' }, { status: 400 })
   const revision = /^\/projects\/p\/sequence\/revisions\/r(\d+)$/.exec(path)
-  if (revision) return Response.json({ revision: versionOf(Number(revision[1])), document: documentOf(versions[Number(revision[1]) - 1].stretches) })
+  if (revision) return Response.json({ revision: versionOf(Number(revision[1])), document: versions[Number(revision[1]) - 1].document })
+  if (query.has('words') && /\/transcripts$/.test(path)) return Response.json([{ id: 'w', contentHash: 'h', wordCount: 2, isCurrent: true }])
+  if (query.has('words') && path.includes('/transcripts/w/words')) return Response.json({ words: [{ index: 0, startSeconds: 12, endSeconds: 12.5, text: 'olha' }, { index: 1, startSeconds: 12.6, endSeconds: 13, text: 'isso' }] })
   if (/\/reviews$/.test(path)) return Response.json([])
   if (/\/operations\/(preview|apply)$/.test(path)) {
     const { operations, name, expectedCurrentRevisionId } = JSON.parse(init!.body as string) as { operations: Operation[]; name: string; expectedCurrentRevisionId: string }
@@ -90,9 +100,9 @@ window.fetch = async (url, init) => {
     if (window.refuse) { const error = window.refuse; window.refuse = ''; return Response.json({ error }, { status: 400 }) }
     const [{ op }] = operations
     const back = op === 'undo' || op === 'redo' ? undoTargets(versions.map((_, index) => versionOf(index + 1)), `r${current}`)[op] : undefined
-    const next = back ? versions[back.number - 1].stretches : apply(versions[current - 1].stretches, operations)
+    const next = back ? versions[back.number - 1].document : projectOperations(versions[current - 1].document, operations)
     if (path.endsWith('apply')) write(next, name, back?.number)
-    return Response.json({ revision: path.endsWith('apply') ? versionOf(current) : null, document: documentOf(next), diff: { beforeFrames: 900, afterFrames: 900, segments: { added: ['x'], removed: [], changed: [] }, tracks: { added: [], removed: [], changed: [] } } })
+    return Response.json({ revision: path.endsWith('apply') ? versionOf(current) : null, document: next, diff: { beforeFrames: 900, afterFrames: 900, segments: { added: ['x'], removed: [], changed: [] }, tracks: { added: [], removed: [], changed: [] } } })
   }
   return Response.json({ error: 'Fora deste teste.' }, { status: 503 })
 }

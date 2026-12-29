@@ -14,6 +14,7 @@ import ChangesPreview from './changes/ChangesPreview'
 import type { Written } from './changes/sequenceWriter'
 import PendingChanges from './changes/PendingChanges'
 import { useChanges } from './changes/useChanges'
+import { most } from './changes/waitingChanges'
 import { Docked, ShelfPanel } from './desk/DeskPanel'
 import { useDesk } from './desk/sequenceDesk'
 import type { StageReframe } from './framing/SequenceReframeReport'
@@ -24,6 +25,7 @@ import SequenceReviewPanels from './review/SequenceReviewPanels'
 import SequenceTimeline from './timeline/SequenceTimeline'
 import { chosenItem, segmentOf, useMusicAsset } from './timeline/timelineItems'
 import { frameOfSource } from './timeline/timelineMap'
+import type { Commit } from './timeline/useGestures'
 import SequenceVersionForm from './SequenceVersionForm'
 import { showsCurrent } from './sequenceVersions'
 
@@ -61,12 +63,14 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
   }
   const stageReframe: StageReframe = operation =>
     !operations.some(step => 'segmentId' in step && step.segmentId === operation.segmentId) && changes.add([operation])
+  const commit: Commit = (name, steps) => changes.gesture(name, steps) ? '' : !changes.ready ? 'A tela ainda está abrindo a versão anterior. Tente de novo.'
+    : `Não cabe junto com as mudanças que esperam: são ${most} de uma vez. Aplique essas antes.`
   // The cut of a pause was measured on the saved version: another change before it would move the place.
   const stagePause: StagePause = (proposed, name) => !operations.length && changes.add(proposed, name)
 
   return <PlayheadContext value={playhead}>
     <Docked to="timeline">
-      <SequenceTimeline document={draft} title={`v${shown.number} · ${shown.name}`} state={operations.length ? 'forms' : changes.stalled ? 'stalled' : changes.saving ? 'saving' : undefined} editable music={music} />
+      <SequenceTimeline document={draft} title={`v${shown.number} · ${shown.name}`} state={operations.length ? 'forms' : changes.stalled ? 'stalled' : changes.saving ? 'saving' : undefined} music={music} editor={{ commit, transcripts: `${path}/revisions/${opened.revision.id}/transcripts` }} />
     </Docked>
     <Docked to="pending"><PendingChanges changes={changes} onReload={onReload} /></Docked>
     <Docked to="changes" when={desk.changes}><ChangesPreview path={path} changes={changes} /></Docked>

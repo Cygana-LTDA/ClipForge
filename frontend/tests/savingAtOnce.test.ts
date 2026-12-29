@@ -27,7 +27,8 @@ test('saving keeps the scroll, the enlarging, the place of the video and what is
   const steps = await page.evaluate<number>('history.length')
   const state = () => page.evaluate(`({ scale: document.querySelector('.timeline-scale input').value, left: document.querySelector('.timeline-scroll').scrollLeft, video: document.querySelector('.stage-source video').currentTime,
     typed: document.querySelector('.sequence-options .time-field input').value, same: document.querySelector('.timeline-scroll').mark === 1, steps: history.length })`)
-  await page.click('document.querySelector(".options-nearby [data-tool=split], .timeline-bar [data-tool=split]")')
+  await press('Trechos', '.desk-rail')
+  await page.click('document.querySelector(".desk-shelf [data-tool=split-at]")')
   await page.until('document.querySelector(".sequence-options .time-field input")')
   await page.evaluate(`(() => {
     const type = (input, value) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })) }

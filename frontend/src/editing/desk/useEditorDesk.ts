@@ -3,7 +3,7 @@ import { navigate, readLocation, subscribeLocation } from '../../shared/navigati
 import type { Project } from '../../shared/projectMedia'
 import type { Desk, DockName, ReviewAsked, Selection, VersionState } from '../../sequence/desk/sequenceDesk'
 import { areas, toolOf, toolsOf } from '../../sequence/tools/tools'
-import type { FormOpening, Tool, ToolGroup } from '../../sequence/tools/tools'
+import type { FormOpening, GestureAct, Tool, ToolGroup } from '../../sequence/tools/tools'
 import { anchorLink, checkAnchor, cutsAnchors, placeOf } from './deskArea'
 import { useSourcePlayer } from './useSourcePlayer'
 
@@ -65,13 +65,22 @@ export function useEditorDesk(project: Project | null) {
   }, [])
   const acts = useRef(version)
   useEffect(() => { acts.current = version })
+  const gestures = useRef<((act: GestureAct) => void) | null>(null)
+  const setGestures = useCallback<Desk['setGestures']>(act => { gestures.current = act }, [])
 
   const openTool = useCallback((id: string) => {
     const chosen = toolOf(id)
     if (!chosen) return
     const { opens } = chosen
     setSearching('act' in opens && opens.act === 'search')
-    if ('act' in opens) { if (opens.act !== 'search') acts.current[opens.act]?.(); return }
+    if ('act' in opens) {
+      if (opens.act === 'undo' || opens.act === 'redo') acts.current[opens.act]?.()
+      else if (opens.act === 'search') return
+      // Nothing is changed out of sight: from an area without the timeline, the first time only shows it.
+      else if (['edit', 'color'].includes(placeOf(readLocation()).area)) gestures.current?.(opens.act)
+      else go('editing-sequence')
+      return
+    }
     if ('cuts' in opens) { go(cutsAnchors[opens.cuts]); return }
     if ('area' in opens) { go(areas.find(item => item.id === opens.area)!.anchor); return }
     if ('review' in opens) { openCheck(opens.review); return }
@@ -101,15 +110,16 @@ export function useEditorDesk(project: Project | null) {
   const sourceSeconds = project?.durationSeconds ?? 0
   const desk = useMemo<Desk>(() => ({
     area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, showChanges, sourceSeconds,
-    source: player.clock, inspectSource: player.inspect, setVersion,
-  }), [area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, sourceSeconds, player.clock, player.inspect])
+    source: player.clock, inspectSource: player.inspect, setVersion, setGestures,
+  }), [area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, sourceSeconds, player.clock, player.inspect, setGestures])
 
   /** Why a tool cannot be used now, or nothing. */
   const unavailable = useCallback((asked: Tool) => {
     const { opens, id } = asked
     if (needsSound.includes(id) && project && !project.hasAudio) return 'Este vídeo não tem som.'
     if ('cuts' in opens || 'area' in opens || always.includes(id)) return
-    if ('act' in opens) return opens.act === 'search' || version[opens.act] ? undefined : `Nada para ${opens.act === 'undo' ? 'desfazer' : 'refazer'}.`
+    if ('act' in opens && opens.act === 'search') return
+    if ('act' in opens && (opens.act === 'undo' || opens.act === 'redo')) return version[opens.act] ? undefined : `Nada para ${opens.act === 'undo' ? 'desfazer' : 'refazer'}.`
     if (version.kind === 'none') return id === 'new-version' ? undefined : 'Comece uma montagem primeiro.'
     if (version.kind === 'loading') return 'Abrindo a montagem…'
     if (version.kind === 'old' && !('review' in opens)) return 'Volte à versão atual para mudar.'

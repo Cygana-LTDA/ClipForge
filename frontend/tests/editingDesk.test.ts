@@ -14,6 +14,11 @@ if (browser) {
 }
 const text = (selector: string) => page.evaluate<string>(`document.querySelector(${JSON.stringify(selector)})?.textContent ?? ''`)
 const tool = (id: string, inside = '') => page.click(`document.querySelector(${JSON.stringify(`${inside} [data-tool="${id}"]`)})`)
+/** The form that takes the exact time: it is on the shelf, and the bar does the same at once. */
+const exact = async (id: string) => {
+  await page.click('[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === "Trechos")')
+  await tool(id, '.desk-shelf')
+}
 const items = () => page.evaluate<number>('document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length')
 
 test('the screen fits the window in every area, and only its columns scroll', { skip }, async () => {
@@ -40,7 +45,7 @@ test('clicking an item of the timeline opens its options', { skip }, async () =>
 
 test('a change is seen at once, waits, and is only saved by «Aplicar»', { skip }, async () => {
   await open()
-  await tool('split', '.timeline-bar')
+  await exact('split-at')
   await page.click('document.querySelector(".sequence-options button[type=submit]")')
   await page.until('document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length === 4')
   assert.match(await text('.timeline-bar h3'), /ainda não gravado/)
@@ -58,7 +63,7 @@ test('a change is seen at once, waits, and is only saved by «Aplicar»', { skip
 
 test('«Desfazer» takes the last change away, and with none it goes back a version', { skip }, async () => {
   await open()
-  await tool('split', '.timeline-bar')
+  await exact('split-at')
   await page.click('document.querySelector(".sequence-options button[type=submit]")')
   await page.until('document.querySelector(".pending-changes .primary:enabled")')
   await tool('undo', '.desk-actions')
@@ -75,7 +80,7 @@ test('«Refazer» puts back what was undone, change by change and version by ver
   const shows = (many: number) => page.until(`document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length === ${many} && !document.querySelector(".pending-changes [role=status]")?.textContent.includes("…")`)
   await open()
   assert.deepEqual(await can(), ['undo'])
-  await tool('split', '.timeline-bar')
+  await exact('split-at')
   await page.click('document.querySelector(".sequence-options button[type=submit]")')
   await shows(4)
   // A change that only waits comes back to the list, and nothing is saved.
@@ -106,7 +111,7 @@ test('«Refazer» puts back what was undone, change by change and version by ver
   // An edit over what was undone leaves nothing to redo.
   await page.key('z', { ctrl: true })
   await shows(1)
-  await tool('split', '.timeline-bar')
+  await exact('split-at')
   await page.click('document.querySelector(".sequence-options button[type=submit]")')
   await shows(2)
   assert.deepEqual(await can(), ['undo'])
@@ -114,7 +119,7 @@ test('«Refazer» puts back what was undone, change by change and version by ver
 
 test('the keys of «Desfazer» and «Refazer» are of the field while the person types in it, and of the panel that is over the screen', { skip }, async () => {
   await open()
-  await tool('split', '.timeline-bar')
+  await exact('split-at')
   await page.click('document.querySelector(".sequence-options button[type=submit]")')
   await page.until('document.querySelector(".pending-changes .primary:enabled")')
   await page.click('document.querySelector(".pending-actions input")')
@@ -135,7 +140,7 @@ test('the keys of «Desfazer» and «Refazer» are of the field while the person
 test('a change that the server refuses says why, cannot be applied and gives its place to the next', { skip }, async () => {
   await open()
   await page.evaluate('window.refuse = "Este trecho é curto demais."')
-  await tool('split', '.timeline-bar')
+  await exact('split-at')
   await page.click('document.querySelector(".sequence-options button[type=submit]")')
   await page.until('document.querySelector(".pending-changes [role=alert]")')
   assert.equal(await text('.pending-changes [role=alert]'), 'Este trecho é curto demais.')
@@ -149,8 +154,8 @@ test('Ctrl K finds a tool by any word and opens its form with the keyboard in it
   await open()
   await page.key('k', { ctrl: true })
   await page.until('document.querySelector(".tool-search[open]")')
-  await page.write('tesoura')
-  assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".tool-search .tool-card")].map(card => card.dataset.tool)'), ['split'])
+  await page.write('separar número')
+  assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".tool-search .tool-card")].map(card => card.dataset.tool)'), ['split-at'])
   await page.click('document.querySelector(".tool-search .tool-card")')
   await page.until('!document.querySelector(".tool-search") && document.activeElement.matches(".sequence-form")')
   assert.match(await text('.sequence-options h4'), /Dividir/)

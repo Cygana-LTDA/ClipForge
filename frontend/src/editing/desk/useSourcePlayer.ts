@@ -49,6 +49,8 @@ export function useSourcePlayer() {
       goTo: (to, stay) => {
         place.current = to
         if (!stay) seek(to.seconds)
+        // The element only says it later, and until then this place would not have the moment that it is about.
+        if (!stay && element.current) now.current = to.seconds
         for (const listener of listeners.current) listener()
       },
       subscribe: onChange => { listeners.current.add(onChange); return () => { listeners.current.delete(onChange) } },

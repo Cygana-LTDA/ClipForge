@@ -221,7 +221,8 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
           {' · '}<progress max={100} value={job.job.progress} aria-label="Progresso da animação" /> {job.job.progress}%</p>}
         {job && <JobWaitReason jobId={job.job.id} status={job.job.status} />}
         {job?.job.status === 'failed' && <p role="alert">A animação falhou: {job.failure?.code ?? ''} {job.failure?.message ?? job.job.errorMessage}</p>}
-        <PlacementFields key={item?.id ?? items.length} item={item} duration={duration} />
+        {/* With its time in the key: dragging it on the timeline changes it, and the form must not write the old one back. */}
+        <PlacementFields key={item ? `${item.id} ${item.startFrame}` : items.length} item={item} duration={duration} />
         <div className="assembly-actions">
           <button type="submit" className="primary" disabled={!ready}>{item ? 'Trocar' : 'Pôr no vídeo'}</button>
           {item && <button type="button" className="secondary" onClick={() => {

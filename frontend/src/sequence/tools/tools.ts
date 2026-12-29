@@ -23,6 +23,10 @@ export type FormOpening = {
 export type ToolOpening = { form: FormOpening } | { shelf: ShelfPanel } | { review: ReviewMode | 'context' | 'accounts' } | { cuts: CutsPanel } | { area: Area }
   /** Handled by the page itself. */
   | { act: 'undo' | 'redo' | 'search' }
+  /** Done at once on the timeline (src/sequence/timeline/useGestures.ts). */
+  | { act: GestureAct }
+/** What the timeline does without a form. */
+export type GestureAct = 'split' | 'delete' | 'delete-space' | 'trim-start' | 'trim-end' | 'move-before' | 'move-after' | 'magnet'
 
 export type Tool = {
   id: string; name: string; phrase: string; icon: ToolIconName
@@ -60,10 +64,18 @@ export const tools = [
   { id: 'transcript', group: 'speech', name: 'O que foi dito', phrase: 'Leia a fala e vá até uma frase', icon: 'speech', also: 'transcrição transcrever texto whisper retranscrever', opens: { shelf: 'transcript' } },
   { id: 'trim-words', group: 'speech', name: 'Aparar pela fala', phrase: 'Fica só da palavra que você escolher até outra', icon: 'trim', also: 'cortar texto palavras transcrição', opens: { form: { op: 'trim', words: true } } },
 
-  { id: 'split', group: 'clips', name: 'Dividir', phrase: 'Corta o trecho em dois', icon: 'split', also: 'cortar separar tesoura', opens: { form: { op: 'split' } } },
-  { id: 'trim', group: 'clips', name: 'Aparar', phrase: 'Tira o começo ou o fim do trecho', icon: 'trim', also: 'cortar início fim encurtar', opens: { form: { op: 'trim' } } },
-  { id: 'move', group: 'clips', name: 'Mover', phrase: 'Leva o trecho para outro momento', icon: 'move', also: 'ordem arrastar posição', opens: { form: { op: 'move' } } },
-  { id: 'delete', group: 'clips', name: 'Apagar', phrase: 'Tira o trecho do vídeo', icon: 'remove', also: 'excluir remover deletar', opens: { form: { op: 'delete' } } },
+  { id: 'split', group: 'clips', name: 'Dividir', phrase: 'Corta em dois onde está a linha', icon: 'split', also: 'cortar separar tesoura', shortcut: 'Ctrl B', opens: { act: 'split' } },
+  { id: 'delete', group: 'clips', name: 'Apagar', phrase: 'Tira o que está escolhido e fecha o espaço', icon: 'remove', also: 'excluir remover deletar', shortcut: 'Delete', opens: { act: 'delete' } },
+  { id: 'trim-start', group: 'clips', name: 'Aparar o começo', phrase: 'Tira o que vem antes da linha', icon: 'trimStart', also: 'cortar início encurtar', shortcut: 'Q', opens: { act: 'trim-start' } },
+  { id: 'trim-end', group: 'clips', name: 'Aparar o fim', phrase: 'Tira o que vem depois da linha', icon: 'trimEnd', also: 'cortar final encurtar', shortcut: 'W', opens: { act: 'trim-end' } },
+  { id: 'delete-space', group: 'clips', name: 'Apagar e deixar o espaço', phrase: 'O resto do vídeo fica onde está', icon: 'space', also: 'vazio buraco lacuna excluir', shortcut: 'Shift Delete', opens: { act: 'delete-space' } },
+  { id: 'move-before', group: 'clips', name: 'Levar para antes', phrase: 'Troca de lugar com o trecho anterior', icon: 'moveBefore', also: 'ordem mover esquerda', shortcut: 'Alt ←', opens: { act: 'move-before' } },
+  { id: 'move-after', group: 'clips', name: 'Levar para depois', phrase: 'Troca de lugar com o trecho seguinte', icon: 'moveAfter', also: 'ordem mover direita', shortcut: 'Alt →', opens: { act: 'move-after' } },
+  { id: 'magnet', group: 'clips', name: 'Ímã', phrase: 'A borda gruda na linha, nos cortes e nas palavras', icon: 'magnet', also: 'grudar encaixar alinhar', shortcut: 'N', opens: { act: 'magnet' } },
+  { id: 'split-at', group: 'clips', name: 'Dividir num tempo exato', phrase: 'Você escreve o instante do corte', icon: 'split', also: 'cortar separar número', opens: { form: { op: 'split' } } },
+  { id: 'trim', group: 'clips', name: 'Aparar num tempo exato', phrase: 'Você escreve onde começa e onde termina', icon: 'trim', also: 'cortar início fim encurtar número', opens: { form: { op: 'trim' } } },
+  { id: 'move', group: 'clips', name: 'Mover para um tempo exato', phrase: 'Você escreve o novo começo do trecho', icon: 'move', also: 'ordem posição número', opens: { form: { op: 'move' } } },
+  { id: 'delete-piece', group: 'clips', name: 'Apagar um trecho da lista', phrase: 'Você escolhe se o espaço fecha ou fica vazio', icon: 'remove', also: 'excluir remover', opens: { form: { op: 'delete' } } },
   { id: 'insert', group: 'clips', name: 'Inserir', phrase: 'Põe mais um pedaço da gravação', icon: 'insert', also: 'adicionar acrescentar corte trecho', opens: { form: { op: 'insert' } } },
   { id: 'pauses', group: 'clips', name: 'Tirar pausas', phrase: 'Acha os silêncios da fala para encurtar', icon: 'pauses', also: 'silêncio encurtar ritmo percepção', opens: { review: 'perception' } },
   { id: 'route', group: 'clips', name: 'Trocar de faixa', phrase: 'Muda a camada do trecho, ou esconde a imagem ou o som', icon: 'route', also: 'camada silenciar mudo esconder', opens: { form: { op: 'route' } } },

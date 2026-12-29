@@ -103,7 +103,8 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
             {assets?.map(item => <option key={item.id} value={item.id}>{item.credit.title} · {item.credit.creator}</option>)}
           </select>
         </label>
-        <PlacementTimes key={placement?.id ?? `${items.length} ${Math.min(suggestedLength, maxDuration)}`} placement={placement} duration={duration} most={maxDuration} />
+        {/* With its times in the key: dragging it on the timeline changes them, and the form must not write the old ones back. */}
+        <PlacementTimes key={placement ? `${placement.id} ${placement.startFrame} ${placement.endFrame}` : `${items.length} ${Math.min(suggestedLength, maxDuration)}`} placement={placement} duration={duration} most={maxDuration} />
         {asset && <>
           {asset.media.extension === 'mp4' ?
             <video className="sequence-broll-media" aria-label={asset.credit.title} src={source} controls muted preload="metadata"
