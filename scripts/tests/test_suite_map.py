@@ -70,6 +70,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["media/media_tools.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py", "test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     (["media/face.py"], {**MEDIA_USERS, "worker": ["test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     (["media/browser.cjs"], {**MEDIA_USERS, "carousel": [], "api": ["--filter", "FullyQualifiedName~MotionRendering"], "scripts": [*MEDIA_USERS["scripts"], "test_browser_choice.py"]}),
+    (["media/browser.py"], {**MEDIA_USERS, "motion-composer": [], "scripts": [*MEDIA_USERS["scripts"], "test_browser_choice.py"]}),
     (["carousel/motion.cjs"], {"carousel": [], "api": ["--filter", "FullyQualifiedName~Motion"], "scripts": ["test_browser_choice.py"]}),
     (["carousel/canvas.mjs"], {"carousel": [], "api": ["--filter", "FullyQualifiedName~Motion"], "frontend": []}),
     (["carousel/tests/test_motion_carousel.py"], {"carousel": [], "scripts": ["test_map_reads.py"]}),
@@ -350,14 +351,19 @@ def media_imports(source: str) -> set[str]:
     return {path for m in said if m.split(".")[0] == "media" for path in (f"{m.replace('.', '/')}.py", f"{m.replace('.', '/')}/__init__.py") if (common.ROOT / path).is_file()}
 
 
+def module_of(path: str) -> str:
+    """The first folder; each Skill is a module of its own, as in scripts/boundaries.py."""
+    return "/".join(path.split("/")[:2 if path.startswith("skills/") else 1])
+
+
 def test_a_tool_of_media_calls_the_suite_of_every_module_that_imports_it():
     """Also through another tool: the plates take media_cache, which takes safe_write and checkout."""
     listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=common.ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout.splitlines()
     text = {name: (common.ROOT / name).read_text(encoding="utf-8-sig") for name in listed if "tests" not in name.split("/") and (common.ROOT / name).is_file()}
     own = {name: media_imports(source) for name, source in text.items() if name.startswith("media/")}
-    suite_of = {step.target.split("/")[0]: suite for suite, (*_, step) in suite_map.SUITES.items() if step.kind == "pytest"}
-    users = {(name.split("/")[0], file) for name, source in text.items() if name.split("/")[0] not in ("media", "scripts") for file in media_imports(source)}
-    assert {"verticalad", "scene3d", "library"} <= {module for module, _ in users} and len(own) > 5, "the reader of the imports stopped finding them"
+    suite_of = {module_of(step.target): suite for suite, (*_, step) in suite_map.SUITES.items() if step.kind == "pytest"}
+    users = {(module_of(name), file) for name, source in text.items() if module_of(name) not in ("media", "scripts") for file in media_imports(source)}
+    assert {"verticalad", "scene3d", "library", "skills/clipforge-motion-composer"} <= {module for module, _ in users} and len(own) > 5, "the reader of the imports stopped finding them"
     late = set()
     for module, file in users:
         seen, left = set(), [file]

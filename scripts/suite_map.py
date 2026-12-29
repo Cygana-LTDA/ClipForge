@@ -319,6 +319,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
                                    "scripts": ["test_ad_subjects.py", "test_retrato_modulos.py", "test_suite_map.py"]}),
     # the browser of the machine: who opens it in Node, and in the example of the API
     (r"media/(browser\.cjs|browsers\.json)$", {"carousel": None, "api": ["--filter", "FullyQualifiedName~MotionRendering"]}),
+    (r"media/(__init__\.py|browser\.py|browsers\.json)$", {"motion-composer": None}),
     (r"(media/browser.*|carousel/[^/]*\.cjs)$", {"scripts": ["test_browser_choice.py"]}),
     # the painter of the carousel: the API draws the video with it, and the screen draws the preview and reads the types of the document
     (r"carousel/(?!.*\.md$)", {"carousel": None}),

@@ -85,6 +85,7 @@
     "skills/clipforge-animation-composer -> audio": {"why": "a pausa real da narração se mede no som"},
     "skills/clipforge-animation-composer -> formats": {"why": "os formatos de vídeo são de todos"},
     "skills/clipforge-motion-composer -> audio": {"why": "a trilha do carrossel: medir, cortar com a virada no lugar e o volume da entrega"},
+    "skills/clipforge-motion-composer -> media": {"why": "achar o navegador que desenha as ilustrações dos cards", "door": ["media.browser"]},
     "skills/clipforge-motion-composer -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "skills/clipforge-vertical-ad -> audio": {"why": "atalho do endereço antigo do gerador de trilhas (pendência 77)", "door": ["audio", "audio/comandos/climas.py", "audio.compor.climas"]},
     "skills/clipforge-vertical-ad -> scheduler": {"why": "atalho dos endereços antigos (pendência 77)"},
