@@ -4,24 +4,23 @@ import { API } from '../../shared/projectMedia'
 import { trackName } from '../base/sequenceAssembly'
 import type { SequenceDocument, TrackItem } from '../base/sequenceAssembly'
 import { brollTrackId } from '../base/sequenceAssembly'
-import { clockText, spanText } from '../base/sequenceTime'
+import { spanText } from '../base/sequenceTime'
 import type { MusicAsset } from '../../audio/sequence/sequenceMusic'
 import { useOneStop } from '../../shared/useOneStop'
 import { useDesk } from '../desk/sequenceDesk'
-import type { SourceClock } from '../desk/sequenceDesk'
-import ToolIcon from '../tools/ToolIcon'
 import type { ToolIconName } from '../tools/toolIcons'
 import { subjectOf } from './gestures'
 import type { Subject } from './gestures'
 import { chooseItem, chosenItem, followItem, framesOfItem, itemLabel, itemName, segmentOf } from './timelineItems'
-import { frameOfSource, lanesInOrder, rulerMarks, sourceOfFrame } from './timelineMap'
+import { frameOfSource, goToFrame, lanesInOrder, lineOf, sourceOfFrame, timelinePlace } from './timelineMap'
 import TimelineMenu from './TimelineMenu'
+import { TimelineLane, TimelineLine, TimelineRuler } from './TimelineParts'
 import { useDrag } from './useDrag'
 import type { Drag } from './useDrag'
 import type { Gestures } from './useGestures'
 import { useMagnetOn, useSpokenWords } from './useMagnet'
 
-const laneIcons: Record<string, ToolIconName> = { video: 'clips', audio: 'sound', captions: 'caption', titles: 'text', graphics: 'chart', music: 'music' }
+const laneIcons: Record<string, ToolIconName> = { video: 'clips', audio: 'sound', captions: 'caption', titles: 'text', graphics: 'chart', music: 'music', broll: 'broll' }
 
 type Track = SequenceDocument['tracks'][number]
 
@@ -45,6 +44,8 @@ export default function TimelineLanes({ document, scale, music, gestures, transc
     chooseItem(desk, document, track, item)
     const { start, end } = framesOfItem(document, track, item)
     const { source } = desk
+    const line = source.frame()
+    if (line !== null) { if (line < start || line >= end) source.show(start); return }
     // A piece is read by itself: the same moment may also be in another one, and two layers may be at the same place.
     const own = document.segments.filter(piece => piece.id === item.segmentId)
     const pieces = own.length ? own : document.segments
@@ -83,11 +84,7 @@ export default function TimelineLanes({ document, scale, music, gestures, transc
   return <div className="timeline-scroll" ref={scroller} data-dragging={drag ? drag.edge ? 'edge' : 'item' : undefined} onPointerEnter={comes} onFocus={event => { held.current = (event.target as HTMLElement).dataset.item ?? ''; comes() }}
     onBlur={event => { if (event.relatedTarget) held.current = '' }}>
     <div className="timeline-lanes" style={{ '--scale': scale } as CSSProperties}>
-      <span className="timeline-name timeline-corner" />
-      <div className="timeline-ruler">
-        {rulerMarks(total / 30, scale).map(second => <span key={second} style={{ left: `${100 * second * 30 / total}%` }}>{clockText(second * 30).replace(/,0$/, '')}</span>)}
-        <Playhead document={document} preferred={segment?.id} />
-      </div>
+      <TimelineRuler total={total} scale={scale}><Playhead document={document} preferred={segment?.id} /></TimelineRuler>
       {lanesInOrder(drawn.tracks, brollTrackId).map(track => <Lane key={track.id} main={main.includes(track.id)} document={drawn} total={total} drag={drag} track={track} music={music} selected={selected?.id}
         onChoose={item => { if (!wasDrag()) choose(track, item) }} onTake={gestures ? (event, item) => take(event, track, item) : undefined} onMenu={(event, item) => openMenu(event, track, item)} />)}
       {drag && <div className="timeline-carried" data-bad={drag.bad || undefined}>
@@ -120,38 +117,25 @@ function Lane({ document, track, main, total, drag, music, selected, onChoose, o
   const { stop, list } = useOneStop(track.items.length, track.items.findIndex(item => item.id === selected), 'ArrowLeft', 'ArrowRight')
   const edges = onTake && track.kind !== 'captions' && track.kind !== 'music' && track.kind !== 'graphics' && track.id !== 'finish:titles'
   const name = trackName(document, track.id, track.kind)
-  return <div className="timeline-lane" role="group" data-kind={track.id === brollTrackId ? 'broll' : track.kind} aria-label={name} data-main={main || undefined} data-empty={!track.items.length || undefined}>
-    <span className="timeline-name"><ToolIcon name={track.id === brollTrackId ? 'broll' : laneIcons[track.kind]} /><span>{name}</span></span>
-    <div className="timeline-items" {...list}>
-      {track.items.map((item, index) => {
-        const { start, end, carried } = placeOf(document, track, item, drag)
-        return <button type="button" key={item.id} className="timeline-item" data-item={item.id} data-carried={carried ? drag!.bad ? 'bad' : 'yes' : undefined} data-stop tabIndex={index === stop ? 0 : -1} aria-pressed={item.id === selected} aria-label={`${itemName(document, track, item, music)}, ${spanText(start, end)}`}
-          title={itemLabel(document, item, music)} onClick={() => onChoose(item)} onPointerDown={event => onTake?.(event, item)} onContextMenu={event => onMenu(event, item)} style={{ left: `${100 * start / total}%`, width: `${100 * (end - start) / total}%` }}>
-          {track.kind === 'audio' && <Waveform projectId={document.source.projectId} sourceSeconds={sourceSeconds} document={document} item={item} />}
-          <span>{itemLabel(document, item, music)}</span>
-          {edges && <><i data-edge="start" /><i data-edge="end" /></>}
-        </button>
-      })}
-    </div>
-  </div>
+  const kind = track.id === brollTrackId ? 'broll' : track.kind
+  return <TimelineLane kind={kind} name={name} icon={laneIcons[kind]} main={main} empty={!track.items.length} list={list}>
+    {track.items.map((item, index) => {
+      const { start, end, carried } = placeOf(document, track, item, drag)
+      return <button type="button" key={item.id} className="timeline-item" data-item={item.id} data-carried={carried ? drag!.bad ? 'bad' : 'yes' : undefined} data-stop tabIndex={index === stop ? 0 : -1} aria-pressed={item.id === selected} aria-label={`${itemName(document, track, item, music)}, ${spanText(start, end)}`}
+        title={itemLabel(document, item, music)} onClick={() => onChoose(item)} onPointerDown={event => onTake?.(event, item)} onContextMenu={event => onMenu(event, item)} style={timelinePlace(start, end, total)}>
+        {track.kind === 'audio' && <Waveform projectId={document.source.projectId} sourceSeconds={sourceSeconds} document={document} item={item} />}
+        <span>{itemLabel(document, item, music)}</span>
+        {edges && <><i data-edge="start" /><i data-edge="end" /></>}
+      </button>
+    })}
+  </TimelineLane>
 }
 
-function goTo(document: SequenceDocument, source: SourceClock, frame: number) {
-  const place = sourceOfFrame(document.segments, frame)
-  if (place) source.goTo(place)
-}
-
-/** Where the video of the stage is in this version. A native slider, so the ruler takes a click, a drag and the arrows. */
+/** Where the video of the stage is in this version. */
 function Playhead({ document, preferred }: { document: SequenceDocument; preferred?: string }) {
   const { source } = useDesk()
-  const seconds = useSyncExternalStore(source.subscribe, source.read)
-  const place = useSyncExternalStore(source.subscribe, source.place)
-  const frame = frameOfSource(document.segments, seconds, place, preferred)
-  return <>
-    {frame !== null && <i className="timeline-head" style={{ left: `${100 * frame / document.durationFrames}%` }} />}
-    <input type="range" min={0} max={Math.max(0, document.durationFrames - 1)} step={1} value={frame ?? 0} aria-label="Ponto do vídeo na linha do tempo"
-      aria-valuetext={frame === null ? 'Esta parte da gravação não está na montagem' : clockText(frame)} onChange={event => goTo(document, source, Number(event.target.value))} />
-  </>
+  const frame = useSyncExternalStore(source.subscribe, () => lineOf(source, document.segments, preferred))
+  return <TimelineLine total={document.durationFrames} frame={frame} nowhere="Esta parte da gravação não está na montagem" onGo={to => goToFrame(source, document, to)} />
 }
 
 /** The sound of a piece, cut from the waveform of the whole original. Only a drawing: without it the bar still says what it is. */

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { browser, openPage } from './support/browserPage.ts'
+import { recordingAt } from './support/recording.ts'
 
 /** A version that arrives, because a gesture was saved, takes nothing that the person has open or wrote somewhere else. */
 let page: Awaited<ReturnType<typeof openPage>>
@@ -14,7 +15,7 @@ if (browser) {
 async function open(rest: string, at: number) {
   await page.open(`?n=${++opened}${rest}`)
   await page.until('document.querySelector(".timeline-item") && document.querySelector(".options-nearby")')
-  await page.evaluate(`(() => { const video = document.querySelector('.stage-source video'); video.currentTime = ${at}; video.dispatchEvent(new Event('seeked')) })()`)
+  await page.evaluate(recordingAt(at))
   await page.settle()
 }
 const lane = (index: number, kind = 'video') => `document.querySelectorAll('.timeline-lane[data-kind=${kind}] .timeline-item')[${index}]`
@@ -93,19 +94,39 @@ test('what was written about the music stays, and the rest follows the version',
   await gesture('w')
   assert.equal(await page.evaluate('window.saved().durationFrames'), 750)
   assert.deepEqual([await value('Volume da música'), await value('Termina no vídeo em')], ['-20', '25'])
+  // The answer about the volume arrives in the middle of another number.
+  await page.evaluate('window.hold = true')
+  await write('Volume da música', '-12')
+  await write('Entrada suave', '2')
+  await page.evaluate('window.letGo()')
+  await page.until('window.saved().assembly.music.gainDb === -12 && !document.querySelector(".timeline-saving")')
+  await page.write('.5')
+  await page.key('Tab')
+  await page.until('window.saved().assembly.music.fadeInFrames === 75 && !document.querySelector(".timeline-saving")')
+  await gesture('z', { ctrl: true })
+  assert.deepEqual([await value('Volume da música'), await value('Entrada suave')], ['-12', '0.5'])
 })
 
 test('a field of an image or an animation follows it until somebody writes there, and of one that is gone it says so', { skip }, async () => {
   await open('&layers', 12)
   await page.click(lane(0, 'broll'))
   await page.click(button('B-roll', '.desk-rail'))
+  await page.evaluate('window.hold = true')
+  await page.key('ArrowRight', { alt: true })
   await write('Some em', '14.5')
-  assert.equal(await value('Aparece em'), '11')
-  await gesture('ArrowRight', { alt: true })
+  assert.equal(await value('Aparece em'), '11.1')
+  await page.evaluate('window.letGo()')
+  await page.until('window.asked.some(({ url }) => url === "apply") && !document.querySelector(".timeline-saving")')
+  // Still being written: the version that arrived did not touch it, and leaving the field saves it.
   assert.deepEqual([await value('Aparece em'), await value('Some em')], ['11.1', '14.5'])
+  await page.evaluate('document.activeElement.blur()')
+  await page.until('window.saved().broll.items[0].endFrame === 435 && !document.querySelector(".timeline-saving")')
+  // What was saved is of the image, and goes with it.
+  await gesture('ArrowRight', { alt: true })
+  assert.deepEqual([await value('Aparece em'), await value('Some em')], ['11.2', '14.6'])
   await gesture('Delete')
   assert.match(await alerts(), /imagem que você estava mudando saiu da montagem/)
-  assert.equal(await value('Some em'), '14.5')
+  assert.equal(await value('Some em'), '14.6')
 
   await page.click(lane(0, 'graphics'))
   await page.click(button('Gráficos', '.desk-rail'))
@@ -136,12 +157,25 @@ test('the package for the AI is made again of the version that arrives, with the
 
 test('the options of an item that was taken away say that what was written left with it', { skip }, async () => {
   await open('&layers', 12)
-  await page.click(lane(0, 'titles'))
   const words = '.sequence-options form :is(input:not([type=hidden]):not([type=checkbox]), textarea)'
-  await page.until(`document.querySelector(${JSON.stringify(words)})`)
-  await page.evaluate(`document.querySelector(${JSON.stringify(words)}).focus()`)
-  await page.type('1')
+  const typeIn = async () => {
+    await page.until(`document.querySelector(${JSON.stringify(words)})`)
+    await page.evaluate(`document.querySelector(${JSON.stringify(words)}).focus()`)
+    await page.type('1')
+  }
+  // The words of a title are saved when the field is left: they are in the version before, for «Desfazer», and nothing was lost.
+  await page.click(lane(0, 'titles'))
+  await typeIn()
   await gesture('Delete')
   await page.until('window.saved().assembly.titles === undefined')
+  assert.deepEqual(await page.evaluate('window.asked.filter(({ url }) => url === "apply").map(({ operations }) => operations[0].op)'), ['put-title', 'delete-title'])
+  assert.doesNotMatch(await alerts(), /saiu da montagem/)
+  // An exact time waits for its button, so what was written there does leave.
+  await page.click(lane(1))
+  await page.click(button('Trechos', '.desk-rail'))
+  await page.click('document.querySelector(\'.desk-shelf [data-tool="trim"]\')')
+  await typeIn()
+  await gesture('Delete')
+  await page.until('window.saved().segments.length === 2')
   assert.match(await alerts(), /O item que você estava mudando saiu da montagem/)
 })

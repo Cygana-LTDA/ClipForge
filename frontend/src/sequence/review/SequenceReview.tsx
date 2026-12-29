@@ -29,6 +29,7 @@ import { readPersonFraming } from '../framing/sequencePerson'
 import SequenceExportEstimate from './SequenceExportEstimate'
 import SequencePersonFields from '../framing/SequencePersonFields'
 import { useSequenceScreen } from '../base/useSequenceScreen'
+import { plainReason } from '../../shared/plainReason'
 
 /** What the person checks on this version: the fields at the right, and what came out in the middle. */
 /** The checks that show a moment of the version, and not all of it. */
@@ -308,7 +309,7 @@ export default function SequenceReview({ path, revision, history, hold, stageCap
         </div>
         {active(job) && <progress aria-label={`Progresso de ${reviewModes[job.spec.mode]}`} max={100} value={job.progress} />}
         <JobWaitReason jobId={job.id} status={job.status} />
-        {job.error && <p role={job.status === 'failed' ? 'alert' : 'status'}>{job.error}</p>}
+        {job.error && <p role={job.status === 'failed' ? 'alert' : 'status'}>{plainReason(job.error)}</p>}
         {job.result && job.spec.mode === 'perception' && <SequencePerception key={`perception-${job.id}`} path={`${path}/${job.id}/alerts`}
           revisionId={revision.revision.id} jobId={job.id} alertId={linkedAlert} prepareAudio={prepareAudio}
           proposePause={(alertId, marginFrames) => enqueue('pause-cut', { pause: { perceptionJobId: job.id, alertId, marginFrames } })} />}

@@ -2,12 +2,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { editorClientHeader } from '../../shared/editorActivity'
 import type { RecordActivity } from '../../shared/editorActivity'
 import { keepWork } from '../../shared/navigation'
-import { isRefusal, request } from '../../shared/projectMedia'
-import type { AssemblyResult, CaptionLayout, Operation, RevisionInfo, SequenceRevision } from '../base/sequenceAssembly'
+import { RequestError, isRefusal, request } from '../../shared/projectMedia'
+import type { AssemblyResult, CaptionLayout, Operation, RevisionInfo, SequenceDocument, SequenceRevision } from '../base/sequenceAssembly'
 import { useDesk } from '../desk/sequenceDesk'
 import { nameOfChanges } from './operationNames'
 import { SequenceWriter } from './sequenceWriter'
 import type { Asked, Listener, Server } from './sequenceWriter'
+import type { Trial } from './waitingChanges'
 
 /** The browser has words of its own, in English, for a server that did not answer. */
 const told = (problem: Error) => problem instanceof TypeError ? 'O ClipForge não respondeu.' : problem.message
@@ -21,7 +22,7 @@ const serverAt = (path: string): Server => ({
       return { result: await request<AssemblyResult>(`${path}/operations/${action}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...editorClientHeader }, body: bodyOf(asked),
       }) }
-    } catch (reason) { return { problem: { message: told(reason as Error), refusal: isRefusal(reason), cause: reason } } }
+    } catch (reason) { return { problem: { message: told(reason as Error), refusal: isRefusal(reason), overtaken: reason instanceof RequestError && reason.status === 409, cause: reason } } }
   },
   read: id => request<SequenceRevision>(`${path}/revisions/${id}`).then(({ document }) => document, () => null),
 })
@@ -40,10 +41,13 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
   const [writer] = useState(() => new SequenceWriter(basis, history, serverAt(path), { onActivity, onWritten, nameOf: nameOfChanges }))
   const writing = useSyncExternalStore(writer.subscribe, writer.read)
   const release = useRef(() => {})
+  /** Lets go of what the hand is still changing in a form. */
+  const hand = useRef<(() => void) | null>(null)
+  const [held, setHeld] = useState(false)
   useEffect(() => {
     writer.listen({ onActivity, nameOf: nameOfChanges, onWritten: (revision, how) => {
       // With everything saved, showing the new version loses nothing.
-      if (writer.clean) release.current()
+      if (writer.clean && !hand.current) release.current()
       onWritten(revision, how)
     } })
   })
@@ -51,18 +55,18 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
   const [question, setQuestion] = useState<{ go: () => void; overtaken: boolean } | null>(null)
   const [hintedFrames, setHintedFrames] = useState(() => new Map<CaptionLayout, number>())
   const { list, saving, undo, redo } = writing
-  const waits = list.length > 0 || saving
+  const waits = list.length > 0 || saving || held
 
   const stay = useRef(stays)
   useEffect(() => { stay.current = stays })
   useEffect(() => {
     if (!waits) return
-    release.current = keepWork({ keeps: to => stay.current(to, writer.read().saved.revision.id), ask: (go, overtaken) => setQuestion({ go, overtaken }) })
+    release.current = keepWork({ keeps: to => stay.current(to, writer.read().saved.revision.id), ask: (go, overtaken) => { hand.current?.(); setQuestion({ go, overtaken }) } })
     return () => release.current()
   }, [waits, writer])
   useEffect(() => {
-    setVersion({ kind: 'current', undo: undo ? () => writer.undo() : undefined, redo: redo ? () => writer.redo() : undefined })
-  }, [setVersion, writer, undo, redo])
+    setVersion({ kind: 'current', undo: undo || held ? () => { hand.current?.(); writer.undo() } : undefined, redo: redo ? () => { hand.current?.(); writer.redo() } : undefined })
+  }, [setVersion, writer, undo, redo, held])
 
   const leave = () => { setQuestion(null); question?.go() }
   // What was on its way arrived while the question was there: nothing is lost any more, and the person had asked to go.
@@ -80,7 +84,12 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
       if (taken) focusChanges()
       return taken
     },
-    gesture: (name: string, steps: Operation[]) => writer.gesture(name, steps),
+    gesture: (name: string, steps: Operation[], document?: SequenceDocument) => writer.gesture(name, steps, document),
+    /** A gesture that nobody tried yet. */
+    tried: (name: string, steps: Operation[], trial: Trial) => writer.gesture(name, steps, undefined, trial),
+    holdHand: (settle: (() => void) | null) => { hand.current = settle; setHeld(settle !== null) },
+    /** The same as this, at this very moment: what one gesture changed is there before the screen draws it. */
+    now: () => writer.read(),
     remove(id: string) {
       writer.remove(id)
       focusChanges()

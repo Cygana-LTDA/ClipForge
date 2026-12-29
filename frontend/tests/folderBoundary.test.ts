@@ -15,7 +15,6 @@ const FOLDERS: Record<string, string> = {
   'library': 'shared',
   'motion': 'shared',
   'animation': 'shared',
-  'verticalad': 'shared',
   'radar': 'projects',
   'opportunities': 'shared',
   'planning': 'shared opportunities radar',
@@ -38,20 +37,22 @@ const FOLDERS: Record<string, string> = {
   'sequence/finish': 'shared sequence/base sequence/tools color sequence/captions sequence/framing audio/sequence',
   'sequence/review': 'shared sequence/base sequence/tools sequence/desk sequence/captions sequence/framing audio/sequence',
   'sequence/timeline': 'shared animation sequence/base sequence/tools sequence/desk audio/sequence',
+  'sequence/stage': 'shared sequence/base sequence/tools sequence/desk color sequence/captions sequence/framing audio/sequence sequence/timeline',
   'sequence/changes': 'shared sequence/base sequence/desk sequence/captions sequence/framing audio/sequence sequence/overlays sequence/finish',
   'sequence/options': 'shared animation sequence/base sequence/tools sequence/desk sequence/captions sequence/framing audio/sequence sequence/finish sequence/timeline',
-  'sequence': 'shared animation sequence/base sequence/tools sequence/desk color sequence/captions sequence/framing audio/sequence sequence/overlays sequence/review sequence/timeline sequence/changes sequence/options',
+  'sequence': 'shared animation sequence/base sequence/tools sequence/desk color sequence/captions sequence/framing audio/sequence sequence/overlays sequence/review sequence/timeline sequence/stage sequence/changes sequence/options',
   'editing/source': 'shared',
   'editing/cuts': 'shared clip',
   'editing/desk': 'shared sequence/tools sequence/desk editing/cuts',
-  'editing': 'shared clip sequence sequence/desk editing/source editing/cuts editing/desk',
+  'editing/ad': 'shared sequence/base sequence/tools sequence/timeline sequence/stage editing/desk',
+  'editing': 'shared clip sequence sequence/desk editing/source editing/cuts editing/desk editing/ad',
 }
 /** The document of the sequence holds what each part writes in it, so its base reads their types, and only with `import type`: nothing of them runs there. */
 const ONLY_TYPES: Record<string, string> = {
   'sequence/base': 'color sequence/captions sequence/framing audio/sequence sequence/finish',
 }
 /** Who may read the code of the animation engine (animation/src, also by its name `@clipforge/animation`). */
-const ENGINE_READERS = 'shared animation sequence/base'
+const ENGINE_READERS = 'shared animation sequence/base sequence/stage'
 /** Who may read the painter of the carousel (carousel/canvas.mjs), the one the video is drawn with. Nothing else outside src/ is imported. */
 const PAINTER_READERS = 'motion'
 
@@ -66,6 +67,16 @@ const USED_BY_THE_REST: Record<string, string> = {
   'sequence/finish/SequenceFinishFields.tsx < color/sequenceColor': 'videoClock',
   'sequence/finish/VideoFields.tsx < color/sequenceColor': 'oldColors',
   'sequence/base/sequenceFinishForm.ts < color/sequenceColor': 'Grade',
+  // The stage plays the edited video with the colour of the panel: the same tables, masks and shader.
+  'sequence/stage/stagePlan.ts < color/sequenceColor': 'cutFinish',
+  'sequence/stage/stageNotices.ts < color/sequenceColor': 'Grade isOnEffect',
+  'sequence/stage/stagePlayer.ts < color/sequenceColor': 'ColorCapabilities',
+  'sequence/stage/stageColour.ts < color/sequenceColor': 'ColorCapabilities Grade gradeText partClock',
+  'sequence/stage/stageColour.ts < color/sequenceColorApi': 'fetchTables',
+  'sequence/stage/stageColour.ts < color/sequenceColorLive': 'lastOnes tableKeeper',
+  'sequence/stage/stageColour.ts < color/sequenceColorMask': 'maskAsk',
+  'sequence/stage/stageColour.ts < color/sequenceColorStage': 'ColorStage StageMask StageStep StageTable',
+  'sequence/stage/stageColour.ts < color/sequenceColorSteps': 'gradeSteps readMask',
 }
 const USED_BY_THE_COLOR: Record<string, string> = {
   'sequence/base/SequenceCurveField': 'SequenceCurveField',
@@ -73,12 +84,14 @@ const USED_BY_THE_COLOR: Record<string, string> = {
   'shared/DragHandle': 'BoxPlace DragHandle',
   'animation/documentHistory': 'gestureOf record redo seal startHistory undo',
   'shared/isTyped': 'isTyped',
+  'shared/latestOnly': 'latestOnly',
+  'shared/plainReason': 'plainReason',
   'shared/projectMedia': 'API Project RequestError isRefusal request requestResponse',
   'sequence/base/sequenceFinishForm': 'CurrentFinish currentFinish',
   'sequence/base/useSequenceScreen': 'useSequenceScreen',
   'sequence/base/sequenceReviewApi': 'ReviewJob jsonPost reviewIsActive reviewStatusText',
   'shared/navigation': 'projectPath',
-  'sequence/base/sequenceEasing': 'progress',
+  'sequence/base/sequenceEasing': 'sampleKeys',
 }
 
 type Link = { from: string; module: string; names: string[]; types: boolean }

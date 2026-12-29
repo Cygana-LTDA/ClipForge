@@ -3,10 +3,9 @@ import type { AssemblyResult, Operation, RevisionInfo, SequenceDocument, Sequenc
 import type { Hold } from '../base/sequenceReviewApi'
 import { undoTargets } from '../base/sequenceUndo.ts'
 import { fits, most, sameChanges, stepsOf } from './waitingChanges.ts'
-import type { Change } from './waitingChanges'
+import type { Change, Problem, Trial } from './waitingChanges'
 
-/** Why the server did not do it. `refusal`: it read the request and said no, as opposed to being offline, busy or broken. */
-export type Problem = { message: string; refusal: boolean; cause?: unknown }
+export type { Problem } from './waitingChanges'
 export type Asked = { requestId: string; expectedCurrentRevisionId: string; name: string; operations: Operation[] }
 /** What a look at the changes found, and the request that asked for it, with which the pictures of them are made. */
 export type Preview = { result: AssemblyResult; asked: Asked }
@@ -25,8 +24,11 @@ export type Listener = {
   nameOf: (changes: Change[], document: SequenceDocument, before?: string) => string
 }
 
-/** One version still to be written. `panel`: another panel waits for the answer, and says itself what went wrong. */
-type Save = { id: string; op: 'gesture' | 'undo' | 'redo' | 'panel'; name: string; steps: Operation[]; answer?: (problem: Problem | null) => void }
+/**
+ * One version still to be written. `panel`: another panel waits for the answer, and says itself what went wrong. `document`: how the server said that it
+ * comes out, for what the screen cannot work out alone. `trial`: as in Change.
+ */
+type Save = { id: string; op: 'gesture' | 'undo' | 'redo' | 'panel'; name: string; steps: Operation[]; document?: SequenceDocument; trial?: Trial; answer?: (problem: Problem | null) => void }
 type Again = 'preview' | 'apply' | 'save'
 type Failure = Problem & {
   /** What did not reach the server, so it can be tried once more. */
@@ -127,7 +129,7 @@ export class SequenceWriter {
         const before = coming.get(restored.id) ?? this.documents.get(restored.id)
         known = Boolean(before)
         document = before ?? document
-      } else document = projectOperations(document, save.steps)
+      } else document = save.document ?? projectOperations(document, save.steps)
       shown = { id: localId(save.id), parentRevisionId: shown.id, number: (history[0]?.number ?? 0) + 1, name: restored?.name ?? save.name, restoredFromRevisionId: restored?.id ?? null }
       history = [shown, ...history]
       coming.set(shown.id, document)
@@ -152,6 +154,7 @@ export class SequenceWriter {
     const state = stateOf(history, shown.id)
     const lastUndone = core.undone.at(-1)
     const idle = busy !== 'apply'
+    const last = kept.at(-1) ?? saves.at(-1)
     const defaultName = this.defaultName(kept, document)
     return {
       saved, list, refused, busy, preview, document: under,
@@ -159,13 +162,21 @@ export class SequenceWriter {
       /** Why the refused change was refused, while something else went wrong after it. */
       refusal: failure ? refusal : null,
       /** What the timeline shows. */
-      draft: coming.length ? projectOperations(under, stepsOf(coming)) : under,
+      draft: coming.length ? coming.at(-1)!.document ?? projectOperations(under, stepsOf(coming)) : under,
+      /** Every operation between the saved version and what is on the screen, or null when an undo that is on its way is among them. */
+      coming: saves.some(({ op }) => op === 'undo' || op === 'redo') ? null : [...saves.flatMap(({ steps }) => steps), ...stepsOf(kept)],
       /** The version that it is, or that it will be when what is on its way is saved. */
       shown,
       /** Whether a gesture can start from what is on the screen. */
       ready: known,
       /** Gestures, undos and redos that the server does not have yet. */
       unsaved: saves.length,
+      /** Whether something on its way changes the finishing of a picture. The colour sends the whole of it, and would put the old one back. */
+      finishing: saves.some(({ op, steps }) => op === 'undo' || op === 'redo' || steps.some(({ op }) => op === 'finish-video' || op === 'zoom' || op === 'grade-sequence')),
+      /** Whether something on its way was not tried yet, and `draft` may not have what it does. */
+      uncertain: saves.some(({ trial }) => trial) || kept.some(({ trial }) => trial),
+      /** The same, of the last thing that was done. */
+      trying: Boolean(last?.trial),
       saving: saves.length > 0, stalled: failure?.again === 'save',
       hold: this.hold(),
       name: core.typedName ?? defaultName,
@@ -199,28 +210,29 @@ export class SequenceWriter {
     return list.length ? this.listener.nameOf(list, document, name) : name
   }
 
-  /** Saves a gesture at once, or puts it after the changes that wait. False when it cannot be taken now. */
-  gesture(name: string, steps: Operation[]) {
+  /** Saves a gesture at once, or puts it after the changes that wait. False when it cannot be taken now. `document`: what is on the screen with it. `trial`: nobody knows that yet. */
+  gesture(name: string, steps: Operation[], document?: SequenceDocument, trial?: Trial) {
     const { saves, refused, since } = this.core
     if (!steps.length || steps.length > most || !this.snapshot.ready) return false
     // A form that was refused changes nothing, so there is nothing for the gesture to wait for.
-    if (this.kept().length) return this.add(steps, name, true)
-    this.update({ saves: [...saves, { id: crypto.randomUUID(), op: 'gesture', name, steps }], undone: [], failure: null, since: refused ? since + 1 : 0 })
+    if (this.kept().length) return this.add(steps, name, true, document, trial)
+    this.update({ saves: [...saves, { id: crypto.randomUUID(), op: 'gesture', name, steps, document, trial }], undone: [], failure: null, since: refused ? since + 1 : 0 })
     void this.work()
     return true
   }
 
   /** Puts a change on the list. False when there is no room for it. */
-  add(steps: Operation[], name?: string, gesture = false) {
+  add(steps: Operation[], name?: string, gesture = false, document?: SequenceDocument, trial?: Trial) {
     const kept = this.kept()
     if ((!gesture && this.snapshot.room < 1) || !fits(kept, steps)) return false
     this.core.undone = []
-    this.relist([...gesture ? this.core.list : kept, { id: crypto.randomUUID(), name, steps, ...(gesture && { gesture }) }], gesture)
+    this.relist([...gesture ? this.core.list : kept, { id: crypto.randomUUID(), name, steps, ...(gesture && { gesture }), ...(document && { document }), ...(trial && { trial }) }], gesture)
     return true
   }
   remove(id: string) {
     this.core.undone = []
-    this.relist(this.core.list.filter(change => change.id !== id))
+    // What the others were seen with had this one in it.
+    this.relist(this.core.list.filter(change => change.id !== id).map(change => change.document ? { ...change, document: undefined } : change))
   }
 
   /** `leaves`: what changed has nothing to do with the refused one, which stays as it is. Otherwise it is asked for again. */
@@ -301,7 +313,8 @@ export class SequenceWriter {
     if (this.core.list.length) this.apply(); else this.again()
     await settled
     this.leaving = false
-    return this.clean
+    // What was taken back meanwhile is not here any more, and the person has to know.
+    return this.clean && !this.core.failure
   }
   /** Nothing of the person is only here. */
   get clean() { return !this.core.saves.length && !this.core.list.length }
@@ -327,6 +340,7 @@ export class SequenceWriter {
 
   /** One version. The answer says whether the work goes on. */
   private async record(save: Save) {
+    if (save.trial) return this.tryOut(save, save.trial)
     const { saved, history } = this.core
     const target = save.op === 'undo' || save.op === 'redo' ? undoTargets(history, saved.revision.id)[save.op] : undefined
     if ((save.op === 'undo' || save.op === 'redo') && !target) { this.update({ saves: this.core.saves.slice(1) }); return true }
@@ -347,8 +361,32 @@ export class SequenceWriter {
     if (!problem.refusal && !save.answer) { this.update({ busy: '', failure: { ...problem, again: 'save' } }); return false }
     // What came after was made over what was refused, so all of it goes back.
     const { saves, since } = this.core
-    this.update({ busy: '', saves: [], undone: [], since: Math.max(0, since - saves.filter(({ op }) => op === 'gesture').length), failure: save.answer ? null : { ...problem, again: null, lost: save.name || (save.op === 'undo' ? 'Desfazer' : 'Refazer') } })
+    // Except what has not been tried: it is asked over what is there now.
+    this.update({ busy: '', saves: saves.slice(1).filter(({ trial }) => trial), undone: [], since: Math.max(0, since - saves.filter(({ op }) => op === 'gesture').length), failure: save.answer ? null : { ...problem, again: null, lost: save.name || (save.op === 'undo' ? 'Desfazer' : 'Refazer') } })
     for (const { answer } of saves) answer?.(problem)
+    return true
+  }
+
+  /** Asks whether a control that was let go can be saved, and how it comes out. It has been in the line since it was let go, so nothing passes ahead of it. */
+  private async tryOut(save: Save, trial: Trial) {
+    const { saved } = this.core
+    this.update({ busy: 'save' })
+    const answer = await this.server.ask('preview', { requestId: crypto.randomUUID(), expectedCurrentRevisionId: saved.revision.id, name: save.name, operations: save.steps })
+    if (!this.open || this.core.saves[0] !== save) { this.update({ busy: '' }); return this.open }
+    const rest = this.core.saves.slice(1)
+    if ('result' in answer) {
+      const { document } = answer.result
+      // What was already so is no version, and the «Desfazer» made after it has nothing to take back.
+      this.update(sameVideo(document, saved.document) ? { busy: '', saves: without(save, rest), since: Math.max(0, this.core.since - 1) }
+        : { busy: '', saves: [{ ...save, document, trial: undefined }, ...rest] })
+      trial(null, document)
+      return true
+    }
+    const { problem } = answer
+    if (!problem.refusal) { this.update({ busy: '', failure: { ...problem, again: 'save' } }); return false }
+    this.listener.onActivity('refusal', 'preview-batch', saved.revision.id)
+    const told = trial(problem, saved.document) && !problem.overtaken
+    this.update({ busy: '', saves: without(save, rest), since: Math.max(0, this.core.since - 1), failure: told ? null : { ...problem, again: null, lost: save.name } })
     return true
   }
 
@@ -404,8 +442,22 @@ export class SequenceWriter {
       this.wanted = !sameChanges(now, next)
       // Something of it was taken away meanwhile: shown now, it would come back to the screen. Redoing it still finds how it looks.
       if (!stays) { this.update({ busy: '' }); return true }
+      const before = taken.length ? this.looks.get(keyOf(taken))?.result.document : saved.document
+      if (added?.trial && before && sameVideo(answer.result.document, before)) {
+        this.takeOut(added, taken)
+        added.trial(null, before)
+        return true
+      }
       this.last = look
+      const tried = next.filter(({ trial }) => trial)
       this.update({ busy: '', taken: next })
+      for (const change of tried) {
+        const { trial } = change
+        // In place: the lists know a change by the object that it is.
+        change.trial = undefined
+        trial!(null, answer.result.document)
+      }
+      if (tried.length) this.update({})
       return true
     }
     const { problem } = answer
@@ -413,6 +465,12 @@ export class SequenceWriter {
     // The list changed while the server read the other one, and this answer is about nothing that is here.
     if (!stays) { this.update({ busy: '' }); return true }
     if (problem.refusal && grew && !added) { this.oneByOne = true; this.update({ busy: '' }); return true }
+    if (problem.refusal && added?.trial) {
+      const told = added.trial(problem, saved.document) && !problem.overtaken
+      this.takeOut(added, taken)
+      if (!told) this.update({ failure: { ...problem, again: null, lost: added.name } })
+      return true
+    }
     this.wanted = false
     // It stayed on the screen only until this answer, and may show what is no longer on the list.
     this.last = null
@@ -431,6 +489,16 @@ export class SequenceWriter {
     return true
   }
 
+  /** A control that was let go and changes nothing, or cannot be saved, leaves the list as if it had not been there. `taken`: what was before it. */
+  private takeOut(change: Change, taken: Change[]) {
+    const { list } = this.core
+    const at = list.indexOf(change)
+    this.last = this.looks.get(keyOf(taken)) ?? null
+    this.update({ busy: '', list: [...list.slice(0, at), ...list.slice(at + 1).map(after => after.document ? { ...after, document: undefined } : after)] })
+    this.goOn()
+    this.wanted = !sameChanges(this.kept(), this.core.taken)
+  }
+
   /** With no form left before them, the gestures have nothing to wait for, and are saved. */
   private goOn() {
     const kept = this.kept()
@@ -439,7 +507,7 @@ export class SequenceWriter {
     if (!kept.length || !kept.every(change => change.gesture)) return
     this.wanted = false
     this.update({ list: this.core.list.filter(change => !kept.includes(change)), taken: [], since: refused ? kept.length : 0,
-      saves: [...this.core.saves, ...kept.map(({ id, name = '', steps }): Save => ({ id, op: 'gesture', name, steps }))] })
+      saves: [...this.core.saves, ...kept.map(({ id, name = '', steps, document, trial }): Save => ({ id, op: 'gesture', name, steps, document, trial }))] })
   }
 
   private written({ revision, document }: AssemblyResult, change: Partial<Core>, how: 'gesture' | 'apply', save?: string) {
@@ -486,6 +554,22 @@ export class SequenceWriter {
 export type Writing = ReturnType<SequenceWriter['view']>
 
 const localId = (save: string) => `local:${save}`
+/** The document has the name of its version too, and a change that only gives it another one is no change. */
+export const sameVideo = (one: SequenceDocument, other: SequenceDocument) => JSON.stringify({ ...one, name: '' }) === JSON.stringify({ ...other, name: '' })
+/**
+ * What came after a gesture that was not done, without it. The undo that would take it back goes along, or it would take back what was done before, and
+ * so does the redo that would bring it. Nothing is known any more of how the others come out.
+ */
+function without(gone: Save, after: Save[]) {
+  const done: (Save | null)[] = [gone], undone: (Save | null)[] = []
+  return after.flatMap(save => {
+    if (save.op !== 'undo' && save.op !== 'redo') { done.push(save); undone.length = 0; return [{ ...save, document: undefined }] }
+    const [from, to] = save.op === 'undo' ? [done, undone] : [undone, done]
+    const last = from.pop() ?? null
+    to.push(last)
+    return last === gone ? [] : [save]
+  })
+}
 const keyOf = (list: Change[]) => list.map(change => change.id).join(' ')
 /** The version that somebody made by editing, whose document this one has. */
 function stateOf(history: RevisionInfo[], id: string) {

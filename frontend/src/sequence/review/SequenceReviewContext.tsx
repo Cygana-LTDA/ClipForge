@@ -6,6 +6,7 @@ import { SecondsInput } from '../base/SequenceTimeFields'
 import { clockText, lengthText, spanText } from '../base/sequenceTime'
 import { jsonPost, reviewIsActive, reviewModes, reviewStatusText } from '../base/sequenceReviewApi'
 import type { Hold, ReviewJob, ReviewMode, ReviewStatus } from '../base/sequenceReviewApi'
+import { plainReason } from '../../shared/plainReason'
 
 type FrameWindow = { startFrame: number; endFrame: number }
 type ContextQuery = FrameWindow & { baseRevisionId?: string; transcriptId?: string; jobId?: string }
@@ -350,7 +351,7 @@ export default function SequenceReviewContext({ path, revision, history, hold }:
           <strong>{reviewModes[job.mode]} · {range(job)}</strong>
           <span role="status">{reviewStatusText(job.status, job.progress, job.cacheStatus)}</span>
         </div>
-        {job.error && <p role={job.status === 'failed' ? 'alert' : 'status'}>{job.error}</p>}
+        {job.error && <p role={job.status === 'failed' ? 'alert' : 'status'}>{plainReason(job.error)}</p>}
         <div className="assembly-actions">
           <a href={pageLink({ ...query, jobId: job.id })} aria-label={'Abrir ' + reviewModes[job.mode]}>Abrir</a>
           {reviewIsActive(job) && job.id !== watch?.id &&

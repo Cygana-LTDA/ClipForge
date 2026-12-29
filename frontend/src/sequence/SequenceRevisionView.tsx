@@ -39,12 +39,15 @@ export default function SequenceRevisionView({ path, id, projectId, current, cli
     return () => controller.abort()
   }, [load])
 
-  if (failure) return <Docked to="pending"><div className="sequence-feedback"><p role="alert">{failure}</p>
-    <button type="button" className="secondary" onClick={() => void load()}>Tentar abrir de novo</button></div></Docked>
+  if (failure) return <>
+    <Docked to="stage"><p>A montagem não abriu. A gravação está em «Original».</p></Docked>
+    <Docked to="pending"><div className="sequence-feedback"><p role="alert">{failure}</p>
+      <button type="button" className="secondary" onClick={() => void load()}>Tentar abrir de novo</button></div></Docked>
+  </>
   if (!data) return <Docked to="timeline"><p className="timeline-empty" role="status">Abrindo a versão…</p></Docked>
   return <SequenceScreenContext value={screen}>
     {id === current ? <SequenceEditor path={path} projectId={projectId} basis={data} clips={clips} history={history} capabilities={capabilities}
         onSaved={onSaved} onWritten={onWritten} onReload={onReload} onActivity={onActivity} />
-      : <SequenceOldVersion path={path} revision={data} history={history} busy={busy} onRestore={onRestore} />}
+      : <SequenceOldVersion path={path} revision={data} history={history} capabilities={capabilities.value} busy={busy} onRestore={onRestore} />}
   </SequenceScreenContext>
 }

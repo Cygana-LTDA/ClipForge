@@ -14,6 +14,7 @@ import EditorDesk from './desk/EditorDesk'
 import { useEditorDesk } from './desk/useEditorDesk'
 import SourceTranscript from './source/SourceTranscript'
 import type { Transcript } from './source/SourceTranscript'
+import { plainReason } from '../shared/plainReason'
 
 const activeJob = (job: Job) => job.status === 'queued' || job.status === 'running'
 
@@ -66,7 +67,7 @@ export default function ProjectEditor({ projectId, picker, onChanged }: {
           setJob(next)
           return
         }
-        if (next.status === 'failed') setError(next.errorMessage || 'O processamento falhou.')
+        if (next.status === 'failed') setError(plainReason(next.errorMessage || 'O processamento falhou.'))
         else setMessage(next.status === 'cancelled' ? 'Processamento cancelado.' : 'Processamento concluído.')
         // A terminal status stops polling this job. Refresh to pick up the next queued render, if any.
         await load(controller.signal)

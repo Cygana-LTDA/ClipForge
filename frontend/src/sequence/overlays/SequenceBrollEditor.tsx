@@ -9,12 +9,14 @@ import SequenceAssetImport, { AssetCredits } from '../base/SequenceAssetImport'
 import type { BrollAsset, BrollOperation, BrollPlacement } from '../base/sequenceAssembly'
 import { TimeField } from '../base/SequenceTimeFields'
 import { clockText, lengthText, spanText } from '../base/sequenceTime'
+import { useLiveForm } from '../base/useLiveForm'
+import { useOpening } from '../base/useOpening'
 import { suggestedLength, useMarker } from '../base/usePlayhead'
 
-export default function SequenceBrollEditor({ path, items, chosen, duration, canStage, onStage }: {
+export default function SequenceBrollEditor({ path, items, chosen, duration, canStage }: {
   path: string; items: BrollPlacement[]
   /** The one chosen on the timeline. */
-  chosen?: string; duration: number; canStage: boolean; onStage: (operation: BrollOperation) => void
+  chosen?: string; duration: number; canStage: boolean
 }) {
   const catalog = `${path}/broll-assets`
   const { format, pictures } = useSequenceScreen()
@@ -28,8 +30,14 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const placement = items.find(item => item.id === id)
+  const form = useRef<HTMLFormElement>(null)
+  // Another file asks for its own authorization, and comes in by the button.
+  const placed = placement !== undefined && assetId === placement.asset.id
+  const opening = useOpening(id)
+  const [round, setRound] = useState(opening.round)
+  const held = opening.held && placement !== undefined
+  const live = useLiveForm(form, { read, on: placed && !held, about: id })
   const asset = assets?.find(item => item.id === assetId) ?? (assetId === placement?.asset.id ? placement?.asset : undefined)
   const source = asset ? `${API}${catalog}/${asset.id}/content` : ''
   const maxDuration = asset?.media.durationSeconds == null ? duration : Math.floor((asset.media.durationSeconds + .000001) * 30)
@@ -42,6 +50,11 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
     setFollowed(chosen)
     const item = items.find(item => item.id === chosen)
     if (item) edit(item)
+  }
+
+  if (round !== opening.round) {
+    setRound(opening.round)
+    if (placement) edit(placement)
   }
 
   function choose(next: string, chosen = '') {
@@ -70,23 +83,27 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
   function stage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canStage || !asset) return
-    const fields = new FormData(event.currentTarget)
+    if (placed) { live.settle(); return }
+    const confirmation = event.currentTarget.elements.namedItem('creditsConfirmed')
+    if (!(confirmation instanceof HTMLInputElement) || !confirmation.checked) return
+    try { void put(read()!, confirmation) } catch (reason) { setError((reason as Error).message) }
+  }
+  async function put(operation: BrollOperation, confirmation: HTMLInputElement) {
+    setError('')
+    if (!await live.keep(operation)) return
+    confirmation.checked = false
+    if (!placement) { setId(''); setMade(made + 1) }
+  }
+  /** What the fields say. The ones of a file that is there keep the authorization that it came with. */
+  function read(own = form.current!): BrollOperation | null {
+    if (!asset) return null
+    const fields = new FormData(own)
     const startFrame = Number(fields.get('startFrame'))
     const endFrame = Number(fields.get('endFrame'))
-    if (endFrame <= startFrame || endFrame - startFrame > maxDuration) {
-      setError('Escolha um fim depois do começo, sem passar da duração do arquivo.')
-      return
-    }
-    if (!fields.has('creditsConfirmed')) return
-    const confirmation = event.currentTarget.elements.namedItem('creditsConfirmed')
-    if (confirmation instanceof HTMLInputElement) confirmation.checked = false
-    setError('')
-    setNotice('Está na lista de mudanças. Veja na linha do tempo e aplique.')
+    if (endFrame <= startFrame || endFrame - startFrame > maxDuration) throw new Error('Escolha um fim depois do começo, sem passar da duração do arquivo.')
     // Kept as it was saved when nobody changed it: the API takes a fill with a background, which has no option of its own here.
     const chosen = picture && picture === pictureKey(placement?.picture) ? placement?.picture : pictures.find(item => item.key === picture)?.value
-    onStage({ op: 'put-broll', id: placement?.id ?? crypto.randomUUID(), assetId: asset.id, startFrame, endFrame, creditsConfirmed: true,
-      ...(chosen && { picture: chosen }) })
-    if (!placement) { setId(''); setMade(made + 1) }
+    return { op: 'put-broll', id: placement?.id ?? crypto.randomUUID(), assetId: asset.id, startFrame, endFrame, creditsConfirmed: true, ...(chosen && { picture: chosen }) }
   }
 
   return <div className="sequence-broll">
@@ -98,8 +115,8 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
     </label>}
     {id && !placement && <p role="alert">A imagem que você estava mudando saiu da montagem. O que está escrito aqui entra como uma nova.</p>}
     {loading && <p role="status">Carregando os arquivos do projeto…</p>}
-    <form className="sequence-form" onSubmit={stage}>
-      <fieldset disabled={!canStage || duration === 0}>
+    <form ref={form} className="sequence-form" onSubmit={stage}>
+      <fieldset disabled={!canStage || held || duration === 0}>
         <label>Arquivo
           <select value={asset?.id ?? ''} onChange={event => choose(event.target.value)} required>
             <option value="">Escolha um arquivo</option>
@@ -107,7 +124,7 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
             {assets?.map(item => <option key={item.id} value={item.id}>{item.credit.title} · {item.credit.creator}</option>)}
           </select>
         </label>
-        <PlacementTimes key={id || `nova ${made}`} placement={placement} duration={duration} most={maxDuration} />
+        <PlacementTimes key={id ? `${id} ${round}` : `nova ${made}`} placement={placement} duration={duration} most={maxDuration} />
         {asset && <>
           {asset.media.extension === 'mp4' ?
             <video className="sequence-broll-media" aria-label={asset.credit.title} src={source} controls muted preload="metadata"
@@ -120,35 +137,37 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
             {size && <p>Este arquivo tem {size.width} × {size.height}, e a tela tem {format.width} × {format.height}.</p>}
           </>}
           {asset.media.extension === 'mp4' && <p>Este vídeo dá para até {lengthText(maxDuration)}. O som dele não entra.</p>}
-          <label className="assembly-check" key={asset.id}><input type="checkbox" name="creditsConfirmed" required />
+          {!placed && <label className="assembly-check" key={asset.id}><input type="checkbox" name="creditsConfirmed" required />
             Confirmei a autorização e os créditos deste arquivo
-          </label>
+          </label>}
         </>}
         <div className="assembly-actions">
-          <button type="submit" className="primary" disabled={!asset}>{placement ? 'Trocar' : 'Cobrir a imagem'}</button>
+          {!placed && <button type="submit" className="primary" disabled={!asset}>{placement ? 'Trocar' : 'Cobrir a imagem'}</button>}
           {placement && <button type="button" className="secondary" onClick={() => {
-            onStage({ op: 'delete-broll', id: placement.id })
+            void live.keep({ op: 'delete-broll', id: placement.id })
             setId('')
-            setNotice('A retirada está na lista de mudanças. Falta aplicar.')
           }}>Tirar esta imagem</button>}
         </div>
+        {placed && <p className="form-live">Muda no vídeo na hora e já fica gravado. «Desfazer» volta.</p>}
       </fieldset>
     </form>
     <SequenceAssetImport<BrollAsset> catalog={catalog} fileLabel="Imagem ou vídeo" titleLabel="Nome do arquivo" accept=".jpg,.jpeg,.png,.webp,.mp4"
       onImported={result => { setAssets(previous => [...(previous ?? []).filter(item => item.id !== result.id), result]); choose(result.id) }} />
-    {notice && <p role="status">{notice}</p>}
-    {error && <Problem>{error}</Problem>}
+    {(error || live.problem) && <Problem>{error || live.problem}</Problem>}
   </div>
 }
 
 /** For a new one, 3 s from where the video is, or what the file has. */
 function PlacementTimes({ placement, duration, most }: { placement?: BrollPlacement; duration: number; most: number }) {
   const [typed, setTyped] = useState(false)
+  // Of one that was taken away, the times stay for the new one that the fields can still make.
+  const [last, setLast] = useState(placement)
+  if (placement && placement !== last) setLast(placement)
   const marker = useMarker(0, duration - 1, 0, typed)
   const mine = () => setTyped(true)
   return <div className="assembly-pair">
-    <TimeField follows label="Aparece em" name="startFrame" max={Math.max(0, duration - 1)} initial={placement?.startFrame ?? marker} from={0} onFrames={mine} />
-    <TimeField follows label="Some em" name="endFrame" min={1} max={duration} initial={placement?.endFrame ?? Math.min(duration, marker + Math.min(suggestedLength, most))} from={0} onFrames={mine} />
+    <TimeField follows label="Aparece em" name="startFrame" max={Math.max(0, duration - 1)} initial={last?.startFrame ?? marker} from={0} onFrames={mine} />
+    <TimeField follows label="Some em" name="endFrame" min={1} max={duration} initial={last?.endFrame ?? Math.min(duration, marker + Math.min(suggestedLength, most))} from={0} onFrames={mine} />
   </div>
 }
 

@@ -8,9 +8,13 @@ import { useSequenceScreen } from '../base/useSequenceScreen'
 import { animationApi, apiRoot, errorText, isAbort } from '../../animation/animationApi'
 import type { AnimationProject, AnimationRevision, RenderStatus } from '../../animation/animationApi'
 import type { GraphicsItem, GraphicsOperation } from '../base/sequenceAssembly'
+import NumberField from '../base/NumberField'
 import { SecondsInput, TimeField } from '../base/SequenceTimeFields'
 import { clockText, lengthText, spanText } from '../base/sequenceTime'
+import { useLiveForm } from '../base/useLiveForm'
+import { useOpening } from '../base/useOpening'
 import { useMarker } from '../base/usePlayhead'
+import { plainReason } from '../../shared/plainReason'
 
 /**
  * Graphics track of the sequence (clipforge.sequence-document v5, docs/index.html#animacao-overlay): picks a saved
@@ -42,10 +46,10 @@ async function startOverlay(project: string, revision: string, startFrame: numbe
   return body
 }
 
-export default function SequenceGraphicsEditor({ items, chosen, duration, canStage, onStage }: {
+export default function SequenceGraphicsEditor({ items, chosen, duration, canStage }: {
   items: GraphicsItem[]
   /** The one chosen on the timeline. */
-  chosen?: string; duration: number; canStage: boolean; onStage: (operation: GraphicsOperation) => void
+  chosen?: string; duration: number; canStage: boolean
 }) {
   const [followed, setFollowed] = useState<string>()
   const [projects, setProjects] = useState<AnimationProject[] | null>(null)
@@ -66,6 +70,12 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
   const ready = job?.job.status === 'completed' && job.revisionId === revisionId &&
     job.overlay?.startFrame === range.from && job.overlay?.endFrame === range.to
   const { from, to } = range
+  const form = useRef<HTMLFormElement>(null)
+  // The file of what is there is ready: only another stretch of an animation has to be prepared, and comes in by the button.
+  const placed = item !== undefined && revisionId === item.animationRevisionId && from === item.fromFrame && to === item.toFrame
+  const opening = useOpening(itemId)
+  const held = opening.held && item !== undefined
+  const live = useLiveForm(form, { read, on: placed && !held, about: itemId })
   const running = job !== null && !terminal(job.job.status)
 
   useEffect(() => {
@@ -159,23 +169,25 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
     setRange({ from: chosen.fromFrame, to: chosen.toFrame })
   }
 
-  function stage(event: FormEvent<HTMLFormElement>) {
+  async function stage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!canStage || !ready || from === undefined || to === undefined) return
-    const fields = new FormData(event.currentTarget)
+    if (placed) { live.settle(); return }
+    if (!canStage || !ready) return
+    try {
+      setError('')
+      if (await live.keep(read()!) && !item) { setItemId(''); setMade(made + 1); setNotice('') }
+    } catch (reason) { setError((reason as Error).message) }
+  }
+  function read(own = form.current!): GraphicsOperation | null {
+    if (from === undefined || to === undefined) return null
+    const fields = new FormData(own)
     const startFrame = Number(fields.get('startFrame'))
     const opacity = Number(fields.get('opacity')) / 100
-    if (startFrame < 0 || startFrame + to - from > duration) {
-      setError('A animação precisa caber inteira no vídeo: escolha um começo mais cedo.')
-      return
-    }
-    setError('')
-    setNotice('Está na lista de mudanças. Veja na linha do tempo e aplique.')
-    onStage({
+    if (startFrame < 0 || startFrame + to - from > duration) throw new Error('A animação precisa caber inteira no vídeo: escolha um começo mais cedo.')
+    return {
       op: 'put-graphics', id: item?.id ?? crypto.randomUUID(), animationProjectId: projectId, animationRevisionId: revisionId,
       fromFrame: from, toFrame: to, startFrame, ...(opacity < 1 && { opacity }),
-    })
-    if (!item) { setItemId(''); setMade(made + 1) }
+    }
   }
 
   return <div className="sequence-graphics">
@@ -189,8 +201,8 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
     </label>}
     {itemId && !item && <p role="alert">A animação que você estava mudando saiu da montagem. O que está escrito aqui entra como uma nova.</p>}
     {busy === 'catalog' && <p role="status">Carregando projetos de animação…</p>}
-    <form className="sequence-form" onSubmit={stage}>
-      <fieldset disabled={!canStage || duration === 0}>
+    <form ref={form} className="sequence-form" onSubmit={event => void stage(event)}>
+      <fieldset disabled={!canStage || held || duration === 0}>
         <div className="assembly-pair">
           <label>Animação
             <select value={projectId} required onChange={event => {
@@ -224,21 +236,21 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
         {running && <p role="status">Animação: {job.job.status === 'queued' ? 'na fila' : stageLabels[job.job.stage ?? ''] ?? 'preparando'}
           {' · '}<progress max={100} value={job.job.progress} aria-label="Progresso da animação" /> {job.job.progress}%</p>}
         {job && <JobWaitReason jobId={job.job.id} status={job.job.status} />}
-        {job?.job.status === 'failed' && <p role="alert">A animação falhou: {job.failure?.code ?? ''} {job.failure?.message ?? job.job.errorMessage}</p>}
-        <PlacementFields key={itemId || `nova ${made}`} item={item} duration={duration} />
+        {job?.job.status === 'failed' && <p role="alert">A animação falhou: {plainReason(job.failure?.message ?? job.job.errorMessage ?? '')}</p>}
+        <PlacementFields key={itemId ? `${itemId} ${opening.round}` : `nova ${made}`} item={item} duration={duration} />
         <div className="assembly-actions">
-          <button type="submit" className="primary" disabled={!ready}>{item ? 'Trocar' : 'Pôr no vídeo'}</button>
+          {!placed && <button type="submit" className="primary" disabled={!ready}>{item ? 'Trocar' : 'Pôr no vídeo'}</button>}
           {item && <button type="button" className="secondary" onClick={() => {
-            onStage({ op: 'delete-graphics', id: item.id })
+            void live.keep({ op: 'delete-graphics', id: item.id })
             setItemId('')
-            setNotice('A retirada está na lista de mudanças. Falta aplicar.')
           }}>Tirar esta animação</button>}
         </div>
-        {!ready && revision && <p>Prepare este pedaço antes de pôr no vídeo. Se ele já foi preparado, é na hora.</p>}
+        {placed && <p className="form-live">O começo e a opacidade mudam na hora e já ficam gravados. «Desfazer» volta.</p>}
+        {!ready && !placed && revision && <p>Prepare este pedaço antes de pôr no vídeo. Se ele já foi preparado, é na hora.</p>}
       </fieldset>
     </form>
     {notice && <p role="status">{notice}</p>}
-    {error && <Problem>{error}</Problem>}
+    {(error || live.problem) && <Problem>{error || live.problem}</Problem>}
   </div>
 }
 
@@ -247,9 +259,7 @@ function PlacementFields({ item, duration }: { item?: GraphicsItem; duration: nu
   const marker = useMarker(0, duration - 1, 0, typed)
   return <div className="assembly-pair">
     <TimeField follows label="Entra no vídeo em" name="startFrame" max={Math.max(0, duration - 1)} initial={item?.startFrame ?? marker} from={0} onFrames={() => setTyped(true)} />
-    <label>Opacidade (100 cobre tudo)
-      <input type="number" min={1} max={100} name="opacity" defaultValue={Math.round((item?.opacity ?? 1) * 100)} required />
-    </label>
+    <NumberField label="Opacidade (100 cobre tudo)" name="opacity" min={1} max={100} initial={Math.round((item?.opacity ?? 1) * 100)} />
   </div>
 }
 

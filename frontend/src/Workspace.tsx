@@ -2,7 +2,6 @@ import { Component, lazy, Suspense, useEffect, useRef, useState, useSyncExternal
 import type { MouseEvent, ReactNode } from 'react'
 import App from './App'
 import Radar from './radar/RadarRoute'
-import Ads from './verticalad/VerticalAdsRoute'
 import { navigate, readLocation, resolveRoute, subscribeLocation, workspacePaths } from './shared/navigation'
 import type { WorkspaceRoute, WorkspaceSection } from './shared/navigation'
 import './shared/ProductionStudio.css'
@@ -25,14 +24,13 @@ const labels: Record<WorkspaceSection, string> = {
   narrative: 'Produção narrativa',
   opportunities: 'Oportunidades',
   planning: 'Planejamento',
-  ads: 'Anúncios verticais',
   motion: 'Carrossel em vídeo',
   animation: 'Animação',
 }
 
 const groups: { label: string; sections: WorkspaceSection[] }[] = [
   { label: 'Biblioteca', sections: ['projects', 'library', 'overview'] },
-  { label: 'Produção', sections: ['editing', 'radar', 'narrative', 'opportunities', 'planning', 'ads', 'motion', 'animation'] },
+  { label: 'Produção', sections: ['editing', 'radar', 'narrative', 'opportunities', 'planning', 'motion', 'animation'] },
 ]
 
 type IconName = WorkspaceSection | 'menu' | 'storage'
@@ -46,7 +44,6 @@ const iconPaths: Record<IconName, string> = {
   narrative: 'M4 5h16v14H4zM4 9h16M8 12h8M8 15h5',
   opportunities: 'M4 19V5m0 14h16M7 14l4-4 3 2 5-6m-3 0h3v3',
   planning: 'M5 5h14a2 2 0 0 1 2 2v12H3V7a2 2 0 0 1 2-2ZM3 10h18M8 3v4m8-4v4M7 14h3m4 0h3',
-  ads: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 14h4',
   motion: 'm12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5',
   animation: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 6v6l5-3-5-3Z',
   menu: 'M4 7h16M4 12h16M4 17h16',
@@ -64,7 +61,7 @@ function Screen({ route, entry }: { route: WorkspaceRoute; entry: string }) {
     case 'projects':
       return <App view="projects" />
     case 'editing':
-      return <Editing projectId={route.detail} />
+      return <Editing projectId={route.detail} ad={route.ad} />
     case 'overview':
       return <App view="dashboard" />
     case 'library':
@@ -77,8 +74,6 @@ function Screen({ route, entry }: { route: WorkspaceRoute; entry: string }) {
       return <div className="production-studio"><main className="production-main"><Opportunities key={entry} /></main></div>
     case 'planning':
       return <div className="production-studio"><Planning key={entry} planId={route.detail} /></div>
-    case 'ads':
-      return <Ads key={route.detail} slug={route.detail} />
     case 'motion':
       return <Motion key={route.detail} projectId={route.detail} />
     case 'animation':

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { isRefusal, RequestError } from '../shared/projectMedia'
+import { plainReason } from '../shared/plainReason'
 import { propose, reasonOf } from './sequenceColorApi'
 import { autoBody, basisOf, foundOn, matchBody, skinBody } from './sequenceColorAuto'
 import type { ColorProposal, Found, Marks, Pair, Region, Shot, Subject, Task } from './sequenceColorAuto'
@@ -120,7 +121,7 @@ export function useColorAuto({ path, revisionId, segmentId, order, gradeOf, wind
           answer = { segmentId: id, status: 'failed', problem: reasonOf(reason, shot.grade), layers: [], grade: null, confidence: 0, notes: [], regions: [] }
         }
         if (controller.signal.aborted) return
-        if (answer.problem) answer = { ...answer, problem: reasonOf(new RequestError(422, answer.problem, answer.refusal), shot.grade) }
+        if (answer.problem) answer = { ...answer, problem: reasonOf(new RequestError(422, plainReason(answer.problem), answer.refusal), shot.grade) }
         made.push(foundOn(answer, shot.grade, from?.grade))
       }
       setFound(made)

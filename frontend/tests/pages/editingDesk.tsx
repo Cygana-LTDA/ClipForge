@@ -1,10 +1,11 @@
 /**
  * The whole of a project in Edição, with a server of make-believe: a version with three stretches, that takes the changes and saves them
- * (tests/editingDesk.test.ts, tests/waitingChanges.test.ts, tests/timelineGestures.test.ts). `?empty`: no version yet. `?layers`: with a title, an image and an animation
+ * (tests/editingDesk.test.ts, tests/waitingChanges.test.ts, tests/timelineGestures.test.ts, tests/liveControls.test.ts). `?empty`: no version yet. `?layers`: with a title, an image and an animation
  * over the video. `?named`: the first stretch has a title of its own. `?words`: the recording has a transcript. `?twice`: a second layer uses a part of the recording again,
  * and comes first in the list of stretches. `?music`: a song that repeats to the end, below everything; `?music=20` begins at 20 s. `?colour`: the colour panel opens. `window.refuse`: what the server answers to the next change,
  * as an error. `window.drop`: the next one does not reach it. `window.hold`: they wait until `window.letGo()`. `window.overtake()`: another version is
- * saved somewhere else.
+ * saved somewhere else. `window.files`: the files that the server has, by their path, as addresses that the page opens; `window.away`: it does not answer at all.
+ * `?files`: `sessionStorage.files` has them before the page opens. `?soft`: the first stretch has its own picture, blurred, behind it. `?logo`: the image of `?layers` is a PNG.
  */
 import { createRoot } from 'react-dom/client'
 import EditingShell from '../../src/editing/EditingShell'
@@ -26,11 +27,26 @@ declare global { interface Window {
   ready?: boolean; refuse: string; drop: boolean; hold: boolean; holdPack: boolean; letGo: () => void; overtake: () => void; go: (to: string) => void
   /** The versions that a video or a check was asked of. */
   checked: string[]
+  files: Record<string, string>; away: boolean
   asked: { url: string; operations: Operation[]; name: string }[]; saved: () => SequenceDocument
 } }
 const query = new URLSearchParams(location.search)
 window.asked = []
 window.checked = []
+window.files = query.has('files') ? JSON.parse(sessionStorage.files as string) as Record<string, string> : {}
+window.away = false
+/** The path of a file of the server, without what the stage adds to it. */
+const pathOf = (url: string) => url.replace(/^.*\/api/, '').replace(/\?.*$/, '')
+// A page that is a file has no server for its images, videos and sounds: what they ask for is one of `window.files`, or does not come.
+const sources = new WeakMap<Element, string>()
+for (const { prototype } of [HTMLMediaElement, HTMLImageElement]) {
+  const own = Object.getOwnPropertyDescriptor(prototype, 'src')!
+  const put = (element: Element) => own.set!.call(element, window.away ? 'missing' : window.files[pathOf(sources.get(element)!)] ?? 'missing')
+  Object.defineProperty(prototype, 'src', { ...own, set(this: Element, url: string) { if (url.includes('/api/')) { sources.set(this, url); put(this) } else own.set!.call(this, url) } })
+  if (prototype instanceof HTMLImageElement || !('load' in prototype)) continue
+  const load = prototype.load
+  prototype.load = function () { if (sources.has(this)) put(this); else load.call(this) }
+}
 // The page is a file, and its address may only change after the «?».
 const push = history.pushState.bind(history)
 history.pushState = (state, unused, to) => { const { search, hash } = new URL(String(to), 'http://page'); push(state, unused, search + hash) }
@@ -44,7 +60,7 @@ const versionOf = (number: number) => { const { parent, restored, name } = versi
 const letters = { font: 'Anton', size: 80, color: '#ffffff', outline: 4, shadow: 0, box: false, bold: true, align: 'center', x: 540, y: 400, tracking: 0 }
 const own = query.has('layers')
 const over = { title: { id: 't', text: 'Olha isso', startFrame: 60, endFrame: 150, style: letters, fadeInFrames: 10, fadeOutFrames: 10 },
-  image: { id: 'i', startFrame: 330, endFrame: 420, asset: { id: 'file', media: { sha256: '', extension: 'mp4', bytes: 1, durationSeconds: 5 }, credit: { title: 'Praia', creator: 'Equipe', license: 'Própria', authorization: 'Equipe', accessedAt: '2026-12-29', restrictions: null, sourceUrl: null, licenseUrl: null, reviewFlags: [] } } },
+  image: { id: 'i', startFrame: 330, endFrame: 420, asset: { id: 'file', media: { sha256: '', extension: query.has('logo') ? 'png' : 'mp4', bytes: 1, durationSeconds: 5 }, credit: { title: 'Praia', creator: 'Equipe', license: 'Própria', authorization: 'Equipe', accessedAt: '2026-12-29', restrictions: null, sourceUrl: null, licenseUrl: null, reviewFlags: [] } } },
   graphic: { id: 'g', animationProjectId: 'ap', animationRevisionId: 'ar', fromFrame: 0, toFrame: 60, startFrame: 500, endFrame: 560, overlay: {} } }
 const song = query.has('music') ? { assetId: 'm', startFrame: Number(query.get('music')) * 30, endFrame: 900, fromSeconds: 0, gainDb: -10, fadeInFrames: 15, fadeOutFrames: 45, loop: true } : undefined
 const item = (id: string, start: number, end: number, more = {}) => ({ id: `${id}:item`, segmentId: id, start, end, source: null, text: null, ...more })
@@ -63,6 +79,7 @@ const documentOf = (stretches: Stretch[]) => ({
   ...(own && { broll: { baseVersion: 1, items: [over.image] }, graphics: { baseVersion: 1, items: [over.graphic] } }),
   assembly: { ...(own && { titles: [over.title] }), ...(song && { music: song }), durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],
     segments: stretches.map(([id, startFrame]) => ({ input: { id, label: 'fonte.mp4', captions: [] }, startFrame, video: { trackId: 'video', fade: null }, audio: { trackId: 'audio', fade: null }, captionsEnabled: true,
+      ...(query.has('soft') && startFrame === 0 && { videoFinish: { settings: { fit: 'fit', background: 'blur' } } }),
       ...(query.has('forgot') && { rest: { startSeconds: 0, endSeconds: 30, forgot: [{ startSeconds: Number(query.get('forgot')), endSeconds: 30 }] } }) })) },
 }) as unknown as SequenceDocument
 type Version = { document: SequenceDocument; name: string; parent: number; restored: number }
@@ -81,12 +98,24 @@ const project = { id: 'p', name: 'Gravação', originalFileName: 'fonte.mp4', du
 const capabilities = {
   music: { minGainDb: -60, maxGainDb: 12, minDuckDb: 1, maxDuckDb: 40, formats: ['wav'] },
   finishing: { ...(query.has('colour') && { grade, gradeMotion: { maxFrames: 1800 } }), video: {}, audio: {}, title: {}, timedTitle: {}, motion: { curves: [], maxFrames: 900 }, curves: ['linear'], transitions: [], fonts: ['Anton'], heavyFonts: [], maxKeys: 8, maxTransition: 60,
-    maxAnimatedTitle: 900, maxTimedTitles: 20, maxTitleFade: 90, wordCaptions: { maxWordsPerBlock: 8 }, videoPresets: {}, textPresets: { 'safe-title': letters }, mixPresets: {}, framing: {}, voice: {} },
+    maxAnimatedTitle: 900, maxTimedTitles: 20, maxTitleFade: 90, wordCaptions: { maxWordsPerBlock: 8 }, videoPresets: { 'full-screen': { fit: 'fill', background: 'black', crop: null, blur: 0, transition: null, keys: null } }, textPresets: { 'safe-title': letters }, mixPresets: {}, framing: {}, voice: { parts: ['lowCut'], minStrength: 1, maxStrength: 100, presets: {} } },
   zoom: { presets: { in: { factor: 1.5, rampFrames: 30, requiresReturn: false }, 'punch-in': { factor: 1.5, rampFrames: 0, requiresReturn: true } } },
 }
 
+/** The settings that the tests change, which only the real server knows how to put in a version. */
+const withSettings = (document: SequenceDocument, operations: Operation[]) => operations.reduce((made, step) => {
+  const assembly = made.assembly!
+  if (step.op === 'mix-track') return { ...made, assembly: { ...assembly, tracks: assembly.tracks.map(track => track.id === step.trackId ? { ...track, mix: step.settings ?? undefined } : track) } }
+  if (step.op === 'finish-video') return { ...made, assembly: { ...assembly, segments: assembly.segments.map(entry => entry.input.id === step.segmentId ? { ...entry, videoFinish: step.settings ? { settings: step.settings } : undefined } : entry) } }
+  if (step.op !== 'put-title') return made
+  const { op: _, ...title } = step
+  return { ...made, assembly: { ...assembly, titles: [...assembly.titles?.filter(({ id }) => id !== title.id) ?? [], title] } }
+}, document)
+
 window.fetch = async (url, init) => {
   const path = String(url).replace(/^.*\/api/, '')
+  if (window.away) throw new TypeError('Failed to fetch')
+  if (/\/(video|content)$/.test(pathOf(path))) return new Response(null, { status: window.files[pathOf(path)] ? 206 : 404 })
   if (path === '/projects/p/sequence/capabilities') return Response.json(capabilities)
   if (path === '/projects/p') return Response.json(project)
   if (path === '/projects/p/jobs/active') return Response.json({ job: null })
@@ -120,7 +149,7 @@ window.fetch = async (url, init) => {
     if (window.refuse) { const error = window.refuse; window.refuse = ''; return Response.json({ error }, { status: 400 }) }
     const [{ op }] = operations
     const back = op === 'undo' || op === 'redo' ? undoTargets(versions.map((_, index) => versionOf(index + 1)), `r${current}`)[op] : undefined
-    const next = back ? versions[back.number - 1].document : projectOperations(versions[current - 1].document, operations)
+    const next = back ? versions[back.number - 1].document : withSettings(projectOperations(versions[current - 1].document, operations), operations)
     if (path.endsWith('apply')) write(next, name, back?.number)
     return Response.json({ revision: path.endsWith('apply') ? versionOf(current) : null, document: next, diff: { beforeFrames: 900, afterFrames: 900, segments: { added: ['x'], removed: [], changed: [] }, tracks: { added: [], removed: [], changed: [] } } })
   }

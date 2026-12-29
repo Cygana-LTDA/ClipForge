@@ -5,14 +5,17 @@ import ColorScopes from './ColorScopes'
 import type { ScopePicture } from './ColorScopes'
 import { API, isRefusal } from '../shared/projectMedia'
 import { both, fetchPicture, fetchTables, isUncut, reasonOf } from './sequenceColorApi'
-import { draftFirst, lastOnes, latestOnly, stepsOf, tableKeeper } from './sequenceColorLive'
-import { isOfOneFrame, maskAsk, needsServer, tableGrade, usesPerson, withoutPerson } from './sequenceColorMask'
+import { latestOnly } from '../shared/latestOnly'
+import { draftFirst, lastOnes, tableKeeper } from './sequenceColorLive'
+import { gradeSteps, readMask } from './sequenceColorSteps'
+import type { GradeMoment } from './sequenceColorSteps'
+import { maskAsk, needsServer, usesPerson, withoutPerson } from './sequenceColorMask'
 import type { Size } from './sequenceColorMask'
 import { ColorStage, TooManyTextures } from './sequenceColorStage'
 import type { StageMask, StageStep, StageTable } from './sequenceColorStage'
 import { GAVE_UP, runColorJob } from './colorJob'
 import { reviewStatusText } from '../sequence/base/sequenceReviewApi'
-import { clamp, gradeParts, isOn, layerTitle, missingEffects, partClock } from './sequenceColor'
+import { clamp, isOn, layerTitle, missingEffects } from './sequenceColor'
 import type { ColorCapabilities, EffectName, Grade } from './sequenceColor'
 
 /** Pixels on each side of the point the dropper reads: one alone would be the noise of the sensor. */
@@ -175,44 +178,15 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
   const maskOf = useCallback((colour: Grade, layer: string, frame: number, clock: number, signal: AbortSignal): Promise<StageMask> => {
     const { place } = now.current
     const { body, key } = maskAsk(colour, layer, frame, clock)!
-    return keptMasks.current(`${place} ${key}`, async () => {
-      const image = await createImageBitmap(await fetchPicture(`${place}/mask?frame=${frame}&layer=${encodeURIComponent(layer)}&clock=${clock}`, signal, body), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
-      return { image, width: image.width, height: image.height }
-    })
+    return keptMasks.current(`${place} ${key}`, () => readMask(place, layer, frame, clock, body, signal))
   }, [])
   const tables = useRef<ReturnType<typeof draftFirst<Ask, Tables>> | null>(null)
   useEffect(() => {
     const keep = tableKeeper((text, clock, signal) => fetchTables(path, text, clock, signal))
-    const make = async (which: Props['editing'], text: string | null, { clock, frame, moving }: { clock: number; frame: number; moving: boolean }, signal: AbortSignal, whole: boolean) => {
-      const none = { tables: [] as (StageTable | StageStep)[], effects: [] as string[], draft: false, hidden: [] as string[], uncut: false }
-      if (text === null) return none
-      let draft = false
-      const colour = JSON.parse(text) as Grade
-      try {
-        const tables = await Promise.all(gradeParts(tableGrade(colour), now.current.known).map(part => {
-          const [words, at] = [JSON.stringify(part), partClock(part, clock)]
-          // A conversion takes tenths of a second: first a smaller one, which follows the hand, and the whole one as soon as the hand stops.
-          if (whole || keep.has(words, at) || !part.layers.some(layer => now.current.known.types[layer.type]?.first)) return keep.get(words, at, signal)
-          draft = true
-          return fetchTables(path, words, at, signal, true)
-        }))
-        // Only the masks that the server says it mixes: a layer that changes nothing yet has none to wait for.
-        const masks = new Map<string, StageMask | null>()
-        const [hidden, waiting]: string[][] = [[], []]
-        await Promise.all(tables.flatMap(part => part[0]?.steps?.steps ?? []).map(async ({ layer: id }) => {
-          const layer = id && colour.layers.find(item => item.id === id)
-          if (!layer || !layer.mask) return
-          if (moving && isOfOneFrame(layer.mask)) { masks.set(layer.id, null); hidden.push(layerTitle(layer)); return }
-          try { masks.set(layer.id, await maskOf(colour, layer.id, frame, clock, signal)) } catch (error) {
-            if (!isUncut(error)) throw error
-            masks.set(layer.id, null)
-            waiting.push(layer.id)
-          }
-        }))
-        return { tables: tables.flatMap(part => stepsOf(part, masks)), effects: tables.flat().flatMap(({ effects = [] }) => effects), draft, hidden, uncut: waiting.length > 0 }
-      } catch (error) {
+    const make = async (which: Props['editing'], text: string | null, moment: GradeMoment, signal: AbortSignal, whole: boolean) => {
+      try { return await gradeSteps(text, moment, signal, whole, { path, known: now.current.known, keep, maskOf }) } catch (error) {
         // Not the colour that the hand is changing: there is no control here to blame.
-        if (which !== now.current.editing && isRefusal(error)) throw new Error(`${which === 'segment' ? 'A cor deste trecho' : 'A cor da sequência inteira'} não pôde ser feita. ${reasonOf(error, colour)}`, { cause: error })
+        if (which !== now.current.editing && isRefusal(error)) throw new Error(`${which === 'segment' ? 'A cor deste trecho' : 'A cor da sequência inteira'} não pôde ser feita. ${reasonOf(error, JSON.parse(text!) as Grade)}`, { cause: error })
         throw error
       }
     }

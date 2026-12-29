@@ -42,7 +42,7 @@ internal sealed partial record SequenceRenderPlan
         var corners = names.Select(_ => new double[count]).ToArray();
         for (var frame = 0L; frame < count; frame++)
         {
-            var places = Corners(now, start + frame);
+            var places = Corners(Width, Height, now, start + frame);
             for (var i = 0; i < names.Length; i++) corners[i][frame] = places[i];
         }
 
@@ -90,13 +90,13 @@ internal sealed partial record SequenceRenderPlan
     }
 
     /// <summary>Where the four corners of the padded picture go: the same arithmetic as the expressions in
-    /// <see cref="FinishVideo"/>, which stay for the simple curves.</summary>
-    private double[] Corners(IReadOnlyDictionary<string, Func<long, double>> values, long clock)
+    /// <see cref="FinishVideo"/>, which stay for the simple curves. The stage of the screen does it too (Fixtures/sequence-stage.json).</summary>
+    internal static double[] Corners(int screenWidth, int screenHeight, IReadOnlyDictionary<string, Func<long, double>> values, long clock)
     {
-        double width = Width + 4, height = Height + 4;
+        double width = screenWidth + 4, height = screenHeight + 4;
         double Now(string name) => values[name](clock);
         var (sin, cos) = Math.SinCos(Now("rotation") * Math.PI / 180);
-        var (pivotX, pivotY) = (2 + Width * Now("anchorX"), 2 + Height * Now("anchorY"));
+        var (pivotX, pivotY) = (2 + screenWidth * Now("anchorX"), 2 + screenHeight * Now("anchorY"));
         var (scaleX, scaleY) = (Now("scaleX"), Now("scaleY"));
         var (centreX, centreY) = (width / 2 + Now("x"), height / 2 + Now("y"));
         return new[] { (0d, 0d), (width, 0d), (0d, height), (width, height) }.SelectMany(corner =>

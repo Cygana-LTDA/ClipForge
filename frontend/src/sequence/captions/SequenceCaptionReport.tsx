@@ -7,6 +7,7 @@ import type { FrameFormat } from '../../shared/frameFormats'
 import { restingCaption } from '../base/sequenceFormat'
 import type { TextProfile } from '../base/sequenceFormat'
 import { useSequenceScreen } from '../base/useSequenceScreen'
+import NumberField from '../base/NumberField'
 import { TimeField } from '../base/SequenceTimeFields'
 import { clockText, spanText } from '../base/sequenceTime'
 
@@ -154,8 +155,8 @@ export function CaptionLayoutFields({ text, position, allowClear }: { text: stri
       {allowClear && <option value="clear">No lugar normal da legenda</option>}
     </select></label>
     {placement === 'set' && <div className="assembly-pair">
-      <label>Da esquerda (0 a {format.width})<input name="layoutX" type="number" min="0" max={format.width} step="any" defaultValue={position?.x ?? resting.x} required /></label>
-      <label>Do alto (0 a {format.height})<input name="layoutY" type="number" min="0" max={format.height} step="any" defaultValue={position?.y ?? resting.y} required /></label>
+      <NumberField label={`Da esquerda (0 a ${format.width})`} name="layoutX" min={0} max={format.width} initial={position?.x ?? resting.x} />
+      <NumberField label={`Do alto (0 a ${format.height})`} name="layoutY" min={0} max={format.height} initial={position?.y ?? resting.y} />
     </div>}
   </>
 }

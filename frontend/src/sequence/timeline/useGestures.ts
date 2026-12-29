@@ -6,7 +6,7 @@ import type { GestureAct } from '../tools/tools'
 import { refused, remove, split, step, subjectOf, trimAtLine } from './gestures'
 import type { Answer } from './gestures'
 import { segmentOf } from './timelineItems'
-import { frameOfSource, sourceOfFrame } from './timelineMap'
+import { goToFrame, lineOf } from './timelineMap'
 import { turnMagnet } from './useMagnet'
 
 /** Saves a gesture, or says why it cannot be saved now. */
@@ -43,7 +43,7 @@ export function useGestures(document: SequenceDocument, commit: Commit | undefin
   const track = document.tracks.find(track => track.id === selection?.trackId)
   const item = track?.items.find(item => item.id === selection?.itemId)
   const chosen = track && item ? subjectOf(document, track, item) : null
-  const line = () => frameOfSource(document.segments, source.read(), source.place(), segmentOf(document, item)?.id)
+  const line = () => lineOf(source, document.segments, segmentOf(document, item)?.id)
 
   /** Saves it, and takes the video to where the person goes on from. */
   function finish(answer: Answer) {
@@ -52,8 +52,7 @@ export function useGestures(document: SequenceDocument, commit: Commit | undefin
     const warns = refused(answer) ? undefined : answer.warns
     say(why || warns || (answer as { name: string }).name, Boolean(why || warns))
     if (why || refused(answer)) return false
-    const place = answer.at !== undefined && sourceOfFrame(projectOperations(document, answer.steps).segments, answer.at)
-    if (place) source.goTo(place)
+    if (answer.at !== undefined) { const next = projectOperations(document, answer.steps); goToFrame(source, next, answer.at, next) }
     return true
   }
 

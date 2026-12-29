@@ -6,16 +6,20 @@ import { trackName } from '../base/sequenceAssembly'
 import type { AvKind, FinishCapabilities, Operation, Segment, SequenceDocument, ZoomCapabilities, ZoomPreset } from '../base/sequenceAssembly'
 import { RangeFields, TimeField } from '../base/SequenceTimeFields'
 import { clockText, spanText } from '../base/sequenceTime'
+import { useLiveForm } from '../base/useLiveForm'
 import { useMarker } from '../base/usePlayhead'
 import SequenceWordPicker from '../base/SequenceWordPicker'
 import { isFinishing } from '../base/sequenceFinishForm'
+import { changesVoice } from '../../audio/sequence/sequenceVoice'
 import { CaptionFields, ManualCaptionLayout, WordCaptionFields } from '../captions/SequenceCaptionFields'
 import SequenceFadeFields from '../finish/SequenceFadeFields'
 import SequenceFinishFields from '../finish/SequenceFinishFields'
 import SequenceTitleFields from '../finish/SequenceTitleFields'
 import SequenceZoomFields from '../framing/SequenceZoomFields'
+import ToolIcon from '../tools/ToolIcon'
 import type { FormOpening } from '../tools/tools'
 import { useDesk } from '../desk/sequenceDesk'
+import { howItSaves } from './howItSaves'
 import { insertAt } from './insertAt'
 import { readOperation } from './readOperation'
 import SequenceCutVersions from './SequenceCutVersions'
@@ -36,15 +40,20 @@ function refusal(op: Operation['op'], document: SequenceDocument, selected: Segm
   return null
 }
 
-export default function OperationForm({ opening, document, segment: selected, item, clips, path, disabled, finishing, zoom, batch, onSegment, onAdd }: {
+export default function OperationForm({ opening, document, segment: selected, item, clips, path, disabled: closed, held, finishing, zoom, batch, onSegment, onAdd, onKept }: {
   opening: FormOpening
+  /** The fields may still have old values, and wait (useOpening). */
+  held: boolean
   document: SequenceDocument; segment?: Segment
   /** Id of the caption or of the title that is chosen on the timeline. */
   item?: string
   clips: Clip[]; path: string; disabled: boolean; finishing?: FinishCapabilities; zoom?: ZoomCapabilities; batch: Operation[]
   onSegment: (id: string) => void; onAdd: (steps: Operation[], name?: string) => void
+  /** One of its changes was saved by itself, and this is the version with it. Null: the form has to start again from it. */
+  onKept: (document: SequenceDocument | null) => void
 }) {
   const { op } = opening
+  const disabled = closed || held
   const [error, setError] = useState('')
   const [usesWords, setUsesWords] = useState(Boolean(opening.words))
   const [source, setSource] = useState<'original' | 'cut'>('original')
@@ -71,12 +80,24 @@ export default function OperationForm({ opening, document, segment: selected, it
   const refused = refusal(op, document, selected, finishing, zoom) ??
     ((op === 'delete-caption' || op === 'layout-caption') && !cues.length ? 'Este trecho ainda não tem legenda. Use «Legendar pela fala» ou «Escrever ou corrigir».' : null)
 
+  const way = howItSaves(op)
+  const read = (own = form.current!) => readOperation(op, selected?.id ?? '', new FormData(own), usesWords)
+  const live = useLiveForm(form, {
+    read, on: !refused && !held && (way === 'live' || way === 'tried'), button: way === 'tried', opens: op === 'finish-video' && opening.preset !== undefined,
+    waits: step => changesVoice(step, document, batch),
+    // Without any setting left, or with the zoom done, the fields are about nothing that is there.
+    onKept: (step, next) => onKept(('settings' in step && step.settings === null) || way !== 'live' ? null : next),
+  })
+  const button = way !== 'live' || live.waiting
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (refused || disabled) return
+    if (!button) { live.settle(); return }
     try {
       setError('')
-      const operation = readOperation(op, selected?.id ?? '', new FormData(event.currentTarget), usesWords)
+      const operation = read()
+      if (way === 'tried' || way === 'at once') { void live.keep(operation); return }
       if (operation.op === 'insert') onAdd(insertAt(operation, document.segments), `Inserir · em ${clockText(operation.atFrame)}`)
       else onAdd([operation])
     } catch (reason) { setError((reason as Error).message) }
@@ -139,10 +160,12 @@ export default function OperationForm({ opening, document, segment: selected, it
           {op === 'zoom' && selected && zoom && <SequenceZoomFields segment={selected} capabilities={zoom} start={opening.preset as ZoomPreset | undefined}
             curves={finishing?.curves ?? []} shapes={finishing?.motion.curves ?? []} path={path} usesWords={usesWords} onAnchor={setUsesWords} />}
         </div>
-        <button type="submit" className="primary">{op.startsWith('delete') ? 'Tirar' : 'Usar'}</button>
+        {live.waiting && <p>A limpeza da voz só se escuta na prévia exata. Por isso ela espera na lista até «Aplicar».</p>}
+        {button ? <button type="submit" className="primary">{op.startsWith('delete') ? 'Tirar' : 'Usar'}</button>
+          : <p className="form-live"><ToolIcon name="check" /> Muda no vídeo na hora e já fica gravado. «Desfazer» volta.</p>}
       </>}
     </fieldset>
-    {error && <Problem>{error}</Problem>}
+    {(error || live.problem) && <Problem>{error || live.problem}</Problem>}
   </form>
 }
 

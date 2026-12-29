@@ -25,6 +25,8 @@ export type ToolOpening = { form: FormOpening } | { shelf: ShelfPanel } | { revi
   | { act: 'undo' | 'redo' | 'search' }
   /** Done at once on the timeline (src/sequence/timeline/useGestures.ts). */
   | { act: GestureAct }
+  /** A panel of the vertical ad on the screen (src/editing/ad). */
+  | { ad: true }
 /** What the timeline does without a form. */
 export type GestureAct = 'split' | 'delete' | 'delete-space' | 'trim-start' | 'trim-end' | 'move-before' | 'move-after' | 'magnet'
 
@@ -157,8 +159,19 @@ export const tools = [
   { id: 'search', name: 'O que dá para fazer?', phrase: 'Mostra todas as ferramentas, com exemplo', icon: 'search', shortcut: 'Ctrl K', opens: { act: 'search' } },
 ] as const satisfies readonly Tool[]
 
-export type ToolId = (typeof tools)[number]['id']
-const byId = new Map<string, Tool>(tools.map(tool => [tool.id, tool]))
+/** What there is to do with a vertical ad. The ids are the words of the address (`?aba=`), which people already have in their links. */
+export const adTools = [
+  { id: 'escuta', name: 'Escuta', phrase: 'Ouça cada ponto e diga se a legenda confere', icon: 'listen', also: 'ouvir decidir conferir confere trocar corrigir legenda assistida revisar', opens: { ad: true } },
+  { id: 'vozes', name: 'Vozes', phrase: 'Quem fala em cada momento da gravação', icon: 'speech', also: 'mapa fala apresentador ditado olhar volume transcrição', opens: { ad: true } },
+  { id: 'trechos', name: 'Trechos', phrase: 'De que gravação saiu cada pedaço do anúncio', icon: 'clips', also: 'fontes gravações cortes enquadramento zoom arquivo', opens: { ad: true } },
+  { id: 'trilha', name: 'Trilha', phrase: 'Escolha a música e gere outra versão com ela', icon: 'music', also: 'música som virada faixa licença versões', opens: { ad: true } },
+  { id: 'previa', name: 'Quadros', phrase: 'Imagens do anúncio todo numa folha', icon: 'board', also: 'prévia prancha folha fotos conferir', opens: { ad: true } },
+  { id: 'resumo', name: 'Resumo', phrase: 'A marca, as cores e o que já está pronto', icon: 'project', also: 'marca cores duração arquivo pasta detalhes', opens: { ad: true } },
+] as const satisfies readonly Tool[]
+
+export type AdToolId = (typeof adTools)[number]['id']
+export type ToolId = (typeof tools)[number]['id'] | AdToolId
+const byId = new Map<string, Tool>([...tools, ...adTools].map(tool => [tool.id, tool]))
 export const toolOf = (id: string) => byId.get(id)
 export const toolsOf = (group: ToolGroup): readonly Tool[] => (tools as readonly Tool[]).filter(tool => tool.group === group)
 /** The checks of the review, in the order of the screen. The ones that have a place on the shelf are here too. */
@@ -167,11 +180,11 @@ export const reviewTools: readonly Tool[] = ['segment', 'export', 'frame', 'boar
 export const cutsTools: readonly Tool[] = (tools as readonly Tool[]).filter(tool => 'cuts' in tool.opens)
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-/** The tools that have every word typed, the ones with it in the name first. */
-export function findTools(typed: string): readonly Tool[] {
+/** The tools that have every word typed, the ones with it in the name first. `among`: the ones of what is open. */
+export function findTools(typed: string, among: readonly Tool[] = tools): readonly Tool[] {
   const words = plain(typed).split(/\s+/).filter(Boolean)
   const groupName = (tool: Tool) => groups.find(group => group.id === tool.group)?.name ?? ''
-  const found = (tools as readonly Tool[]).filter(tool => {
+  const found = among.filter(tool => {
     const text = plain([tool.name, tool.phrase, tool.also, groupName(tool)].join(' '))
     return words.every(word => text.includes(word))
   })

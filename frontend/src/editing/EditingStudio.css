@@ -1,5 +1,9 @@
 /* Choosing a project */
 .editing-sources h2 { margin: 0 0 .75rem; font-size: 1rem; font-weight: 600; }
+.editing-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: 1.5rem; align-items: start; }
+.editing-sources { min-width: 0; }
+.editing-sources > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: .75rem; }
+.editing-sources > header h2 { margin: 0; }
 .editing-sources p { color: var(--muted); }
 .editing-sources p a { color: var(--accent); }
 .editing-sources ul { display: grid; gap: 1px; margin: 0; padding: 0; overflow: hidden; border-radius: var(--radius); background: var(--workspace-black); list-style: none; }
@@ -9,6 +13,9 @@
 .editing-sources li strong { font-weight: 600; }
 .editing-sources li small { color: var(--muted); font-size: .8125rem; }
 .editing-sources li span[aria-hidden] { color: var(--muted); }
+.editing-sources li .technical { padding: 0 1rem .625rem; background: var(--panel); color: var(--muted); font-size: .8125rem; }
+.editing-sources li .technical summary { cursor: pointer; }
+.editing-sources li .technical p { margin: .375rem 0 0; overflow-wrap: anywhere; }
 
 .app-shell > main.editing-main { display: flex; flex-direction: column; max-width: none; height: calc(100dvh - var(--workspace-bar)); min-height: 34rem; padding: 0; }
 .editing-main > .notice { flex: none; margin: .5rem .75rem 0; }

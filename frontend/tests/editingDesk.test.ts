@@ -156,6 +156,15 @@ test('a change that the server refuses says why, cannot be applied and gives its
   assert.equal(await page.evaluate('document.querySelectorAll(".pending-changes ol > li").length'), 1)
 })
 
+test('a refusal that names a field of the document is read in the words of the form', { skip }, async () => {
+  await open()
+  await page.evaluate('window.refuse = "Operação 1: A caixa da palavra exige captionStyle, sem o fundo da linha (box): escolha uma caixa ou a outra."')
+  await exact('split-at')
+  await page.click('document.querySelector(".sequence-options button[type=submit]")')
+  await page.until('document.querySelector(".pending-changes [role=alert]")')
+  assert.match(await text('.pending-changes [role=alert]'), /A caixa em volta da palavra precisa de «Escolher a letra das legendas deste trecho» ligado, sem «Fundo atrás do texto»/)
+})
+
 test('Ctrl K finds a tool by any word and opens its form with the keyboard in it, and one Esc closes it, also with something written', { skip }, async () => {
   await open()
   await page.key('k', { ctrl: true })

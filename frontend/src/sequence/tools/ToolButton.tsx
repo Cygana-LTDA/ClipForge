@@ -10,8 +10,11 @@ import { useToolExamples } from './toolExamples'
 const wait = 350
 
 /** A tool as a button: icon and name always there, and the example in a card while the pointer or the keyboard is on it. */
-export default function ToolButton({ id, name, main, pressed, disabled, onClick, children }: {
-  id: ToolId; name?: string; main?: boolean; pressed?: boolean; disabled?: boolean; onClick: () => void; children?: ReactNode
+export default function ToolButton({ id, name, main, beside, stop, pressed, disabled, onClick, children }: {
+  /** `beside`: the card opens at the right, over what is not another button of the same bar. */
+  id: ToolId; name?: string; main?: boolean; beside?: boolean;
+  /** Given in a list with one stop of the Tab key (src/shared/useOneStop.ts): whether it is this one. */
+  stop?: boolean; pressed?: boolean; disabled?: boolean; onClick: () => void; children?: ReactNode
 }) {
   const tool = toolOf(id)!
   const examples = useToolExamples()
@@ -28,7 +31,8 @@ export default function ToolButton({ id, name, main, pressed, disabled, onClick,
       if (!box) return
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
       const [width, height] = [16.5 * rem, 15 * rem]
-      setAt({ left: Math.max(8, Math.min(box.left, window.innerWidth - width - 8)), top: box.bottom + height > window.innerHeight ? Math.max(8, box.top - height) : box.bottom + 8 })
+      if (beside) setAt({ left: box.right + 8, top: Math.max(8, Math.min(box.top, window.innerHeight - height)) })
+      else setAt({ left: Math.max(8, Math.min(box.left, window.innerWidth - width - 8)), top: box.bottom + height > window.innerHeight ? Math.max(8, box.top - height) : box.bottom + 8 })
     }, wait)
   }
   function hide() {
@@ -37,7 +41,7 @@ export default function ToolButton({ id, name, main, pressed, disabled, onClick,
   }
 
   return <>
-    <button ref={button} type="button" className={main ? 'tool-button tool-main' : 'tool-button'} data-tool={id} aria-pressed={pressed} disabled={disabled} aria-description={tool.phrase}
+    <button ref={button} type="button" className={main ? 'tool-button tool-main' : 'tool-button'} data-tool={id} data-stop={stop === undefined ? undefined : true} tabIndex={stop === false ? -1 : undefined} aria-pressed={pressed} disabled={disabled} aria-description={tool.phrase}
       onPointerEnter={show} onPointerLeave={hide} onBlur={hide} onFocus={event => { if (event.currentTarget.matches(':focus-visible')) show() }}
       onKeyDown={event => { if (event.key === 'Escape') hide() }} onClick={() => { hide(); onClick() }}>
       <ToolIcon name={tool.icon} />{name ?? tool.name}{children}

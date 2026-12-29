@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { NumberSlider } from '../base/NumberField'
 import SequenceCurveField from '../base/SequenceCurveField'
 import { SecondsInput } from '../base/SequenceTimeFields'
 import { lengthText } from '../base/sequenceTime'
@@ -57,6 +58,7 @@ export default function Keyframes({ parameters, initial, capabilities, length, o
           onFrames={frames => edit(name, index, 'frame', frames === undefined ? NaN : frames + offset)} /></label>
         <label>Valor ({units[parameters[name].unit] ?? parameters[name].unit})<input type="number" step="any" required
           min={parameters[name].min} max={parameters[name].max} value={Number.isNaN(point.value) ? '' : point.value} onChange={event => edit(name, index, 'value', event.target.valueAsNumber)} /></label>
+        <NumberSlider label={`${nameOf(name)}, ponto ${index + 1}`} min={parameters[name].min} max={parameters[name].max} value={point.value} onChange={value => edit(name, index, 'value', value)} />
         <SequenceCurveField label="Como vai até o próximo" value={point.curve} simple={capabilities.curves} shapes={shapes} stretch={stretchOf(name, index)}
           onChange={curve => edit(name, index, 'curve', curve)} />
         <button type="button" className="mini-button" aria-label={`Tirar o ponto ${index + 1} de ${nameOf(name)}`} onClick={() => remove(name, index)}>Tirar</button>

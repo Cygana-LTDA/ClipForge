@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FinishCapabilities, FinishType } from '../base/sequenceAssembly'
+import NumberField from '../base/NumberField'
 import { formColors, medianColor, weakPairs, weakText } from './captionContrast'
 import { requestResponse } from '../../shared/projectMedia'
 import { readHighlight } from '../base/sequenceFinishForm'
@@ -26,8 +27,7 @@ export default function SequenceHighlightFields({ initial, capabilities, resting
   const [enter, setEnter] = useState(initial?.box?.enterScale !== undefined)
   const { box } = capabilities
   const from = initial?.box
-  const field = (label: string, name: string, value: number, min: number, max: number) =>
-    <label>{label}<input name={name} type="number" min={min} max={max} step="any" defaultValue={value} required /></label>
+  const field = (label: string, name: string, value: number, min: number, max: number) => <NumberField label={label} name={name} initial={value} min={min} max={max} />
   return <>
     <div className="assembly-pair">
       <label>Cor da palavra falada<input name="highlightColor" type="color" defaultValue={initial?.color ?? '#ffffff'} /></label>

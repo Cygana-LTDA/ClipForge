@@ -26,7 +26,7 @@ export default function EditorDesk({ project, state, picker, notices, cuts }: {
       <DeskList state={state} area="cuts" />
       <DeskList state={state} area="review" />
       <section className="desk-color" id="editing-color" tabIndex={-1} aria-label="Cor" hidden={area !== 'color'}><header><h2>Cor</h2></header><div ref={dockOf('color')} /></section>
-      <DeskStage project={project} state={state} dock={dockOf('changes')} />
+      <DeskStage project={project} state={state} />
       <section className="desk-cuts" aria-label="Cortes do vídeo" hidden={area !== 'cuts'}>{cuts}</section>
       <section className="desk-review" id="editing-review" tabIndex={-1} aria-label="Resultados" ref={dockOf('review')} hidden={area !== 'review'} />
       <aside className="desk-options" aria-label="Opções do que está escolhido" ref={dockOf('options')} hidden={area !== 'edit'} />

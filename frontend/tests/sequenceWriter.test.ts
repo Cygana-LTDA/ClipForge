@@ -78,6 +78,24 @@ test('a gesture is on the screen before the answer, and is one version with its 
   assert.deepEqual(said, ['command split', 'gesture r2'])
 })
 
+test('what the screen cannot work out alone is on it as the server said, and what comes next is asked over all that is on its way', async () => {
+  const { writer, versions, hold, letGo } = desk()
+  const louder: Operation = { op: 'mix-track', trackId: 'audio', settings: { gain: 4, pan: 0, muted: false } }
+  const told = { ...first, assembly: { ...first.assembly!, tracks: [{ id: 'audio', kind: 'audio', name: 'Fala', mix: louder.settings! }] } } as SequenceDocument
+  assert.deepEqual(writer.read().coming, [])
+  hold()
+  assert.ok(writer.gesture('Volume da faixa', [louder], told))
+  assert.equal(writer.read().draft, told)
+  assert.ok(writer.gesture('Dividir', [split(300)]))
+  // The next gesture is made over what the server said, and does not take it back.
+  assert.deepEqual([cuts(writer.read().draft), writer.read().draft.assembly!.tracks[0].mix?.gain], [[0, 300], 4])
+  assert.deepEqual(writer.read().coming, [louder, split(300)])
+  writer.undo()
+  assert.equal(writer.read().coming, null)
+  await letGo()
+  assert.deepEqual([versions.length, writer.read().coming], [4, []])
+})
+
 test('quick gestures go one after the other, each over the answer of the one before', async () => {
   const { writer, asked, hold, letGo, names } = desk()
   hold()
@@ -357,4 +375,99 @@ test('leaving saves what is on its way, and giving up leaves nothing', async () 
   await quiet()
   writer.discard()
   assert.deepEqual([writer.clean, cuts(writer.read().draft), names().length], [true, [0, 300], 2])
+})
+
+/** A control that was let go, and what its form was told. */
+function letGoOf(writer: SequenceWriter, name: string, steps: Operation[], shows = true) {
+  const told: (string | null)[] = []
+  assert.equal(writer.gesture(name, steps, undefined, problem => { told.push(problem?.message ?? null); return shows }), true)
+  return told
+}
+
+test('a control counts from the moment it is let go: it holds the page, and «Desfazer» is about it', async () => {
+  const { writer, asked, hold, letGo, names, history } = desk()
+  writer.gesture('Antes', [split(300)])
+  await quiet()
+  hold()
+  const told = letGoOf(writer, 'Tamanho', [split(600, 'at300')])
+  const { saving, unsaved, uncertain, trying } = writer.read()
+  assert.deepEqual([saving, unsaved, uncertain, trying, writer.clean], [true, 1, true, true, false])
+  writer.undo()
+  assert.equal(writer.read().trying, false)
+  await letGo()
+  assert.deepEqual(told, [null])
+  assert.deepEqual(names(), ['Primeira', 'Antes', 'Tamanho', 'Antes'])
+  assert.equal(history()[0].restoredFromRevisionId, 'r2')
+  assert.deepEqual(asked.map(({ action }) => action), ['apply', 'preview', 'apply', 'apply'])
+  assert.deepEqual(cuts(writer.read().draft), [0, 300])
+})
+
+test('a control that the server refuses goes away with its own «Desfazer», and what came after it stays', async () => {
+  const { writer, refuse, hold, letGo, names } = desk()
+  writer.gesture('Antes', [split(300)])
+  await quiet()
+  refuse(steps => steps.some(step => step.op === 'split' && step.atFrame === 600) ? 'Assim não dá.' : undefined)
+  hold()
+  const told = letGoOf(writer, 'Tamanho', [split(600)])
+  writer.undo()
+  letGoOf(writer, 'Volume', [split(700, 'at300')])
+  await letGo()
+  assert.deepEqual([told, names(), writer.read().failure], [['Assim não dá.'], ['Primeira', 'Antes', 'Volume'], null])
+})
+
+test('a control that changes nothing is no version, and one whose form is gone says why it was not done', async () => {
+  const { writer, refuse, names } = desk()
+  const nothing = letGoOf(writer, 'Igual', [{ op: 'mix-track', trackId: 'audio', settings: null }])
+  await quiet()
+  assert.deepEqual([nothing, names(), writer.clean], [[null], ['Primeira'], true])
+  // Neither has the «Desfazer» made before the answer anything to take back.
+  writer.gesture('Antes', [split(300)])
+  await quiet()
+  letGoOf(writer, 'Igual', [{ op: 'mix-track', trackId: 'audio', settings: null }])
+  writer.undo()
+  await quiet()
+  assert.deepEqual([names(), cuts(writer.read().draft)], [['Primeira', 'Antes'], [0, 300]])
+  refuse(() => 'Assim não dá.')
+  letGoOf(writer, 'Tamanho', [split(600)], false)
+  await quiet()
+  assert.deepEqual([writer.read().failure?.lost, writer.read().failure?.message, names().length], ['Tamanho', 'Assim não dá.', 2])
+})
+
+test('without the network a control waits as any gesture, and leaving does not go while it was not saved', async () => {
+  const { writer, lose, refuse, names } = desk()
+  lose('request')
+  const told = letGoOf(writer, 'Tamanho', [split(600)], false)
+  await quiet()
+  assert.deepEqual([told, writer.read().stalled, writer.clean], [[], true, false])
+  refuse(() => 'Assim não dá.')
+  assert.equal(await writer.finish(), false)
+  assert.equal(writer.read().failure?.lost, 'Tamanho')
+  refuse(undefined)
+  letGoOf(writer, 'Tamanho', [split(500)])
+  assert.equal(await writer.finish(), true)
+  assert.deepEqual(names(), ['Primeira', 'Tamanho'])
+})
+
+test('while a form waits, a control joins the list at once: undone first, refused alone, and nothing of it when it changes nothing', async () => {
+  const { writer, refuse, hold, letGo } = desk()
+  const list = () => writer.read().list.map(({ name }) => name)
+  writer.add([split(300)], 'Formulário')
+  await quiet()
+  hold()
+  letGoOf(writer, 'Tamanho', [split(600, 'at300')])
+  assert.deepEqual([list(), writer.read().applicable, writer.read().uncertain], [['Formulário', 'Tamanho'], false, true])
+  writer.undo()
+  assert.deepEqual(list(), ['Formulário'])
+  await letGo()
+  refuse(steps => steps.length > 1 ? 'Assim não dá.' : undefined)
+  const told = letGoOf(writer, 'Volume', [split(700, 'at300')])
+  await quiet()
+  assert.deepEqual([told, list(), writer.read().failure, writer.read().applicable], [['Assim não dá.'], ['Formulário'], null, true])
+  refuse(undefined)
+  const nothing = letGoOf(writer, 'Igual', [{ op: 'mix-track', trackId: 'audio', settings: null }])
+  await quiet()
+  assert.deepEqual([nothing, list(), writer.read().applicable], [[null], ['Formulário'], true])
+  const taken = letGoOf(writer, 'Tamanho', [split(600, 'at300')])
+  await quiet()
+  assert.deepEqual([taken, list(), writer.read().uncertain, writer.read().applicable], [[null], ['Formulário', 'Tamanho'], false, true])
 })

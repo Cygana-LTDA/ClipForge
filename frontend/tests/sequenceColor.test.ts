@@ -5,9 +5,10 @@ import * as color from '../src/color/sequenceColor.ts'
 import { refusalOf } from '../src/color/sequenceColorWords.ts'
 import type { ColorCapabilities, ColorCurveSpec, ColorLayerType, ColorPoint, Grade } from '../src/color/sequenceColor.ts'
 import { addPoint, colorCurve, dropPoint, movePoint } from '../src/color/sequenceColorCurve.ts'
-import { draftFirst, latestOnly, readTables, tableKeeper } from '../src/color/sequenceColorLive.ts'
+import { draftFirst, readTables, tableKeeper } from '../src/color/sequenceColorLive.ts'
 import { clippedShares, LEVELS, vectorPlace, vectorscope, waveform } from '../src/color/sequenceColorScopes.ts'
 import { readFinishing } from '../src/sequence/base/sequenceFinishForm.ts'
+import { latestOnly } from '../src/shared/latestOnly.ts'
 import type { SequenceDocument, VideoFinish } from '../src/sequence/base/sequenceAssembly.ts'
 
 const spec = (min: number, max: number, standard = 0) => ({ default: standard, min, max, unit: '' })

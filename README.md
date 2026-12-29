@@ -15,7 +15,7 @@ do zero: anúncios, carrosséis, animações narradas e histórias em pixel art,
 | Achar os melhores trechos de um vídeo longo e cortar | Projetos, Edição | `clipforge-clips-from-video` |
 | Editar um vídeo: cortes, legendas, enquadramento, zoom, B-roll, som, títulos | Edição | `clipforge-editorial-editing` |
 | Corrigir a cor ou dar um visual | Edição, painel Cor | `clipforge-color` |
-| Montar um anúncio vertical com pessoa gravada | Anúncios verticais | `clipforge-vertical-ad` |
+| Montar um anúncio vertical com pessoa gravada | Edição | `clipforge-vertical-ad` |
 | Pôr a pessoa gravada numa sala 3D | | `clipforge-scene3d` |
 | Fazer um carrossel em vídeo | Carrossel em vídeo | `clipforge-motion-composer` |
 | Fazer uma animação narrada | Animação | `clipforge-animation-composer` |

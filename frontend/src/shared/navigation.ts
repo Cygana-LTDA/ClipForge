@@ -9,13 +9,13 @@ export const workspacePaths = {
   narrative: '/production',
   opportunities: '/production/opportunities',
   planning: '/production/planning',
-  ads: '/vertical-ads',
   motion: '/motion',
   animation: '/animation',
 } as const
 
 export type WorkspaceSection = keyof typeof workspacePaths
-export type WorkspaceRoute = { section: WorkspaceSection | 'missing'; detail?: string }
+/** `ad`: the folder of a vertical ad, which opens in Edição. */
+export type WorkspaceRoute = { section: WorkspaceSection | 'missing'; detail?: string; ad?: string }
 
 const detailRoutes = (['editing', 'narrative', 'opportunities', 'planning', 'motion', 'animation'] as const)
   .map(section => ({
@@ -38,9 +38,11 @@ export function resolveRoute(pathname: string): WorkspaceRoute {
     if (match) return { section: entry.section, detail: match[1].toLowerCase() }
   }
 
-  const ad = /^\/vertical-ads\/([^/]+)$/.exec(path)
+  // The vertical ads had a screen of their own until 29/12/2026, and its links lead to where they are now.
+  if (path === '/vertical-ads') return { section: 'editing' }
+  const ad = /^\/(?:editing\/ads|vertical-ads)\/([^/]+)$/.exec(path)
   if (ad) {
-    try { return { section: 'ads', detail: decodeURIComponent(ad[1]) } }
+    try { return { section: 'editing', ad: decodeURIComponent(ad[1]) } }
     catch { return { section: 'missing' } }
   }
   return { section: 'missing' }
@@ -105,6 +107,17 @@ export function replaceLocation(to: string | URL) {
 
 export function projectPath(id: string) {
   return workspacePaths.editing + '/' + encodeURIComponent(id)
+}
+
+/** Where an ad is in Edição. `?aba=` says which tool is open. */
+export const adPath = (slug: string) => `${workspacePaths.editing}/ads/${encodeURIComponent(slug)}`
+export const adsAnchor = 'anuncios'
+/** The place, today, of an address of the old screen of the vertical ads, or nothing for any other address. */
+export function movedAd(location: string) {
+  const url = new URL(location)
+  if (!/^\/vertical-ads(\/|$)/.test(url.pathname)) return
+  const { ad } = resolveRoute(url.pathname)
+  return ad ? adPath(ad) + url.search : `${workspacePaths.editing}#${adsAnchor}`
 }
 
 /** Whoever has work on the screen that nothing saved yet, while it does. */
