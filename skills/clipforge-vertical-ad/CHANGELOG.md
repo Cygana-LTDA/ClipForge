@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.29.1 (2026-12-29)
+
+- **Atualizar** traz o vídeo e a folha de quadros que o agente refez, sem recarregar a página. A decisão gravada não tira mais a pessoa de onde ela está, e a recusa de um anúncio aparece quando ela volta a ele. Volume e tela cheia na barra do vídeo.
+
 ## 1.29.0 (2026-12-29)
 
 - **O anúncio abre na tela Edição**, ao lado dos projetos, com o vídeo no centro e linha do tempo para ler. **Anúncios verticais** saiu do menu; o endereço antigo leva ao lugar novo.

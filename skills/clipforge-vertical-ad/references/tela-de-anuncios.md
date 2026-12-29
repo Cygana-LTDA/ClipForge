@@ -22,6 +22,9 @@ tela lê o que os programas gravaram. Não monta, não renderiza a imagem e não
 A linha do tempo mostra pontos da escuta, legendas, trechos e música, com a virada. Clicar leva o vídeo ao ponto e abre o
 item. Ela não corta nem arrasta: a pessoa pede a mudança a você.
 
+Montou de novo com a tela aberta? Peça à pessoa para clicar em **Atualizar**: o vídeo e a folha novos entram no lugar dos
+antigos, no mesmo ponto. O volume e a tela cheia ficam na barra do vídeo.
+
 Ferramenta vazia quer dizer que o programa daquela parte ainda não rodou: `review.py`, `speakers.py` ou `preview.py`.
 
 ## Decidir a escuta

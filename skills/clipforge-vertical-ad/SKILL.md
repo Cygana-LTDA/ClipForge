@@ -2,7 +2,7 @@
 name: clipforge-vertical-ad
 description: Edita anúncios e vídeos verticais 9:16 com pessoa gravada, do bruto ao MP4, com trechos, plano aprovado, legenda, interface animada, trilha, cor, revisão e capa, no estilo aprovado do canal. Use para montar, refazer ou ajustar um vídeo desses; não para cortes de candidatos do ClipForge nem para publicar.
 metadata:
-  version: "1.29.0"
+  version: "1.29.1"
   requests: "monta um anúncio com essa gravação; faz um vídeo em pé comigo falando e a interface do lado; refaz a abertura do anúncio; põe a legenda e a tela final; faz a capa do vídeo; o que falta ouvir nesse anúncio?"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-editorial-editing: o anúncio é um edit.json montado por outro programa, fora do banco do ClipForge."
