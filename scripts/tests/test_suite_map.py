@@ -237,7 +237,7 @@ def test_a_catalogue_the_library_reads_also_runs_the_library():
     own = {"scene3d/library/library.json": "scene3d", "pixelstudio/acervo/objetos/casa.py": "pixelstudio",
            "verticalad/caption-looks.json": "vertical-ad", "skills/clipforge-vertical-ad/references/scenes.md": "scripts",
            "skills/clipforge-vertical-ad/brands/pixel/brand.json": "vertical-ad",
-           "backend/src/ClipForge.Api/Services/Narration/NarrationEngines.cs": "api"}
+           "backend/src/ClipForge.Api/Services/NarrationVoices/NarrationEngines.cs": "api"}
     for path, suite in own.items():
         assert (common.ROOT / path).parent.is_dir(), path
         plan, _ = suite_map.plan_changed([path])
