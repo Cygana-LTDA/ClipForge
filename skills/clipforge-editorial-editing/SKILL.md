@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos na área Edição do ClipForge, pela interface ou pela API local, com gancho, ritmo, enquadramento, legenda, música, cor, B-roll, gráficos e variantes por conta. Use para montar ou ajustar uma sequência; para achar trechos num vídeo longo, baixar por link ou renderizar cortes simples, use clipforge-clips-from-video.
 metadata:
-  version: "1.36.0"
+  version: "1.37.0"
   requests: "edita esse vídeo na Edição; tira as pausas; põe legenda palavra por palavra na sequência; traduz a legenda; coloca uma imagem por cima quando eu falo X; dá um zoom no rosto; põe música embaixo da fala; exporta uma versão para cada conta; corta o começo da frase, arruma; põe uma caixa na palavra que eu falo"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-clips-from-video: lá se acham e montam trechos de uma vez; aqui se monta e ajusta uma sequência, versão por versão."
@@ -46,7 +46,7 @@ Em uma montagem completa, use gancho e roteiro para decidir a estrutura, enquadr
 
 ## O programa exige
 
-No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editing/{id}. A mesma tela guarda os **cortes** e a **sequência** (na tela, a montagem): confira [qual está aberto](references/corte-ou-sequencia.md), porque esta Skill muda só a sequência. Pela API, confirme os mesmos IDs de projeto, transcrição e revisão antes de editar.
+No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editing/{id}. A mesma tela guarda os **cortes** e a **sequência** (na tela, a montagem): confira [qual está aberto](references/corte-ou-sequencia.md), porque esta Skill muda só a sequência. Os **anúncios verticais** abrem ali também, mas mudam pela [Skill deles](../clipforge-vertical-ad/SKILL.md). Pela API, confirme os mesmos IDs de projeto, transcrição e revisão antes de editar.
 
 - Resolva a fonte e a versão em revisão. Use o objetivo, o idioma do público e as referências já informados. O idioma vem do público do trabalho.
 - Cruze a transcrição com os frames e, quando disponível, com o áudio. Ancore decisões ligadas à fala nos índices de palavras da revisão de transcrição do projeto. Tempos relativos de preview servem à revisão. Para candidatos importáveis, siga a [seleção de trechos](../clipforge-clips-from-video/references/selection.md).

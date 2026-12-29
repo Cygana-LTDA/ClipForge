@@ -1,22 +1,28 @@
-# A tela Anúncios verticais
+# O anúncio na tela Edição
 
 Conteúdo: [O que ela mostra](#o-que-ela-mostra) · [Decidir a escuta](#decidir-a-escuta) · [Trocar a trilha](#trocar-a-trilha) · [Rotas](#rotas)
 
-`/vertical-ads` mostra os anúncios que já têm pasta em `artifacts/vertical-ad/<slug>/` com `edit.json`; pasta que
-começa com `_` não aparece. Ela lê o que os programas gravaram. Não monta, não renderiza a imagem e não edita o
-`edit.json`: isso continua no [fluxo](../SKILL.md#fluxo).
+Abra **Edição** e escolha o anúncio, ao lado dos projetos, ou vá direto a `/editing/ads/<slug>`; `?aba=` abre uma
+ferramenta (`escuta`, `vozes`, `trechos`, `trilha`, `previa`, `resumo`). O endereço antigo, `/vertical-ads`, leva ao mesmo
+lugar. Aparecem os anúncios com pasta em `artifacts/vertical-ad/<slug>/` e `edit.json`; pasta que começa com `_` não. A
+tela lê o que os programas gravaram. Não monta, não renderiza a imagem e não edita o `edit.json`: isso continua no
+[fluxo](../SKILL.md#fluxo).
 
 ## O que ela mostra
 
-| Aba | Serve para |
+| Ferramenta | Serve para |
 |---|---|
-| **Escuta assistida** | Ouvir os pontos que a revisão marcou e decidir cada um |
+| **Escuta** | Ouvir os pontos que a revisão marcou e decidir cada um; o número é o que falta decidir |
 | **Vozes** | O mapa de quem fala, com as tiras do olhar |
-| **Trechos e fontes** | Os trechos do `edit.json` e de que gravação vêm |
-| **Trilha** | Validar e aplicar outra faixa do catálogo, sem render |
-| **Prévia** | Os quadros feitos pelo `preview.py` |
+| **Trechos** | Os trechos do `edit.json` e de que gravação vêm |
+| **Trilha** | Conferir e aplicar outra faixa do catálogo, sem render |
+| **Quadros** | A folha de quadros do `preview.py`, que aparece no centro enquanto não há vídeo |
+| **Resumo** | Marca, duração, cores e o que já está pronto; os caminhos ficam em **Detalhes técnicos** |
 
-Aba vazia quer dizer que o programa daquela parte ainda não rodou: `review.py`, `speakers.py` ou `preview.py`.
+A linha do tempo mostra pontos da escuta, legendas, trechos e música, com a virada. Clicar leva o vídeo ao ponto e abre o
+item. Ela não corta nem arrasta: a pessoa pede a mudança a você.
+
+Ferramenta vazia quer dizer que o programa daquela parte ainda não rodou: `review.py`, `speakers.py` ou `preview.py`.
 
 ## Decidir a escuta
 
@@ -29,9 +35,9 @@ resolve pela legenda: ajuste o corte. Nunca registre uma decisão no lugar dela.
 
 1. Escolha a faixa. A tela sugere onde a virada cai. A regra é do programa: a âncora não pode estar no vídeo
    antes de a música poder começar, e a tela diz o limite.
-2. **Validar** simula e mostra a âncora e a virada usadas. **Aplicar trilha** cria um job e grava um arquivo novo,
+2. **Conferir** simula e mostra a âncora e a virada usadas. **Aplicar música** cria um job e grava um arquivo novo,
    `NNN - Título.mp4`; nome que já existe é recusado.
-3. Acompanhe na mesma aba, que diz por que o job espera e deixa cancelar.
+3. Acompanhe na mesma ferramenta, que diz por que o job espera e deixa cancelar. O vídeo novo abre no centro.
 
 A imagem é reaproveitada, então leva segundos. Pelo terminal, o mesmo serviço é o `music.py apply`
 ([trilha](trilha.md)). Faixa sem licença ou não aprovada pelo usuário não entra numa entrega.

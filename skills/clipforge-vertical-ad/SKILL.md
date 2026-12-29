@@ -2,7 +2,7 @@
 name: clipforge-vertical-ad
 description: Edita anúncios e vídeos verticais 9:16 com pessoa gravada, do bruto ao MP4, com trechos, plano aprovado, legenda, interface animada, trilha, cor, revisão e capa, no estilo aprovado do canal. Use para montar, refazer ou ajustar um vídeo desses; não para cortes de candidatos do ClipForge nem para publicar.
 metadata:
-  version: "1.28.1"
+  version: "1.29.0"
   requests: "monta um anúncio com essa gravação; faz um vídeo em pé comigo falando e a interface do lado; refaz a abertura do anúncio; põe a legenda e a tela final; faz a capa do vídeo; o que falta ouvir nesse anúncio?"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-editorial-editing: o anúncio é um edit.json montado por outro programa, fora do banco do ClipForge."
@@ -165,7 +165,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 | Bordas dos trechos, B-roll, esquete de diálogo, `paperedit.py` | [trechos-e-esquete.md](references/trechos-e-esquete.md) |
 | Trilha: geração por código, aprovação, reajuste, catálogo, `music.py apply` | [trilha.md](references/trilha.md) |
 | Detalhes do passo 6: cor, pessoa recortada (`layout_test.py`), cenas | [montagem.md](references/montagem.md) |
-| Ver o anúncio no navegador, decidir a escuta, trocar a trilha pela tela ou pela API | [tela-de-anuncios.md](references/tela-de-anuncios.md) |
+| Ver o anúncio na tela Edição, decidir a escuta, trocar a trilha pela tela ou pela API | [tela-de-anuncios.md](references/tela-de-anuncios.md) |
 | Build incremental, ganchos, `--blocks`, `--plan`, `preview.py`, `--range` | [build-e-previas.md](references/build-e-previas.md) |
 | Resumo de QC, comparação com a referência, fila de escuta, legenda × rosto | [revisao.md](references/revisao.md) |
 | Capa, foto HEIC, pessoa recortada sobre fundo | [capa.md](references/capa.md) |

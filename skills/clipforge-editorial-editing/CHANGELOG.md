@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.37.0 (2026-12-29)
+
+- **Os anúncios verticais abrem na mesma tela**, separados dos projetos na entrada e no seletor do topo. Eles são de outra Skill: um anúncio se muda pelo `edit.json`, em `clipforge-vertical-ad`, nunca pelas operações da sequência.
+- **Recusa da API em português na tela**, sem nome de campo. A resposta da API não mudou.
+
 ## 1.36.0 (2026-12-29)
 
 - **O vídeo editado toca na hora**, no centro da tela, com cortes, enquadramento, legenda, títulos, imagens, cor e música. **Original** continua a um toque. O que só a prévia exata mostra aparece com o nome.
