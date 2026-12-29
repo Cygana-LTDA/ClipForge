@@ -14,10 +14,15 @@ test('every refusal of the ads in the code of the server has a sentence of its o
   for (const folder of folders) for (const file of readdirSync(folder).filter(name => name.endsWith('.cs'))) {
     const code = readFileSync(join(folder, file), 'utf8')
     // The refusal of a request, and not the list of defects of a document, which goes whole under one of these.
-    for (const [, name] of code.matchAll(/(?:StatusCodes\.\w+,|Conflict\(|return \()\s*"([a-z]+(?:_[a-z]+)+)"/g)) codes.add(name)
+    for (const [, name] of code.matchAll(/(?:StatusCodes\.\w+,|Conflict\(|BadRequest\(|return \()\s*"([a-z]+(?:_[a-z]+)+)"/g)) codes.add(name)
   }
   assert.ok(codes.size > 20, `só ${codes.size} códigos foram lidos: a forma de recusar mudou, atualize este teste`)
+  assert.ok(codes.has('invalid_drop_on'), 'os pedidos recusados por BadRequest não foram lidos')
   assert.deepEqual([...codes].filter(code => !plainAdCode(code)), [])
+})
+
+test('a file that another program holds is not said to be a decision being saved', () => {
+  assert.match(plainAdCode('decisions_busy')!, /outro programa.*não foi gravada/i)
 })
 
 test('no sentence of an ad brings a word of the programs', () => {

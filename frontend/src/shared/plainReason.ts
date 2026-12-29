@@ -21,6 +21,12 @@ const sentences: [RegExp, string][] = [
   [/^Preserve as palavras e a pontuação/, 'Ao quebrar a linha da legenda, mantenha as mesmas palavras e a mesma pontuação.'],
   [/^As novas bordas deixariam palavras deste cue de fora/, 'Assim, a legenda perderia palavras. Troque só o texto ou refaça a legenda pela fala neste pedaço.'],
   [/^O cue .+ atravessa a borda do intervalo/, 'Uma legenda começa antes ou termina depois do pedaço escolhido. Tire essa legenda antes, ou escolha palavras que a cubram inteira.'],
+  // The grid of the output goes on for centuries, so what a person passes is the number of pieces.
+  [/^A montagem excede os limites de segmentos/, 'Esta mudança passaria de 50 trechos, o máximo de uma montagem. Tire algum trecho antes.'],
+  [/^Informe de um a (\S+) segmentos/, 'Uma montagem tem de 1 a $1 trechos. Escolha menos trechos.'],
+  // A document that was already in the computer and does not open: asking again, or opening the page again, changes nothing in it.
+  [/^(O JSON da transcrição|O hash do JSON|A revisão declara|A revisão de transcrição não contém JSON|Não foi possível ler o JSON da)|^A revisão não informa o caminho|^A duração do JSON|^(Os segmentos|As palavras) da transcrição estão fora de ordem|^A transcrição contém (uma palavra|probabilidade|timestamp)|^Versão de schema de transcrição|^A revisão possui (duração|quantidade)/,
+    'A transcrição deste vídeo está danificada e não pode ser lida. Use «Transcrever de novo».'],
   [/fora da grade|na grade de saída|da grade de saída/, 'Este tempo não cabe na montagem. Escolha outro ponto do vídeo.'],
   [/^Escolha um asset autorizado( do projeto|\.)/, 'Escolha um arquivo autorizado deste projeto.'],
   [/^Escolha um asset autorizado e confirme/, 'Escolha um arquivo autorizado e confirme que os créditos foram conferidos.'],
@@ -31,6 +37,7 @@ const sentences: [RegExp, string][] = [
   [/^Este zoom afasta a imagem até aparecer a borda dela, no quadro (\S+) deste trecho.*$/s, 'Este zoom afasta a imagem até aparecer a borda dela, no quadro $1 deste trecho. Comece mais de perto, ou escolha o fundo «Desfocado» em «Encaixe, fundo e desfoque».'],
   [/^O tremor mostraria a borda da imagem no quadro (\S+)\. Dê folga com scaleX e scaleY a partir de ([\d.,]*\d).*$/, 'O tremor mostraria a borda da imagem no quadro $1. Aumente «Largura» e «Altura» para pelo menos $2, ou diminua o tremor.'],
   [/^Parte da tela deitada fica sem imagem no quadro (\S+) deste trecho.*$/, 'Parte da tela deitada fica sem imagem no quadro $1 deste trecho. Em «Fundo», escolha o que aparece ali.'],
+  [/o trecho («[\s\S]+?»), no quadro (\S+), não tem transcrição vinculada/, 'O trecho $1, no quadro $2, ainda não tem as palavras transcritas, e a música não sabe quando abaixar nele. Faça a legenda pela fala nesse trecho, ou desligue a redução sob a fala: o volume da música continua valendo.'],
   [/não tem transcrição vinculada/, 'Uma parte da fala ainda não tem as palavras transcritas, e a música não sabe quando abaixar. Faça a legenda pela fala nesse trecho, ou desligue a redução sob a fala: o volume da música continua valendo.'],
   [/^(.*?)\.? ?Ajuste ou retire a música antes, no mesmo lote/, '$1. Ajuste ou retire a música antes.'],
   [/^A redução sob a fala segue as palavras/, 'A redução sob a fala segue as palavras: use um vídeo transcrito, ou fique só com o volume da música.'],
@@ -66,10 +73,11 @@ const sentences: [RegExp, string][] = [
   [/as batidas de elastic e bounce/, 'As curvas com elástico e com quique não aceitam mudar a duração de cada repetição.'],
   [/diga repeat ou wobble em live/, 'Escolha se o movimento se repete ou treme.'],
   [/^(\S+: )?repetição e tremor duram até (\S+) minutos/, 'Repetição e tremor duram até $2 minutos por trecho. Divida o trecho e anime cada parte, ou diga quanto duram.'],
-  [/requestId já pertence/, alreadyAsked],
+  [/requestId já (pertence|foi usado)/, alreadyAsked],
   [/^Afaste o centro da janela/, 'Afaste o centro da janela da câmera, ou diminua o tamanho dela.'],
-  // What only a program can get wrong: whoever is at the screen has nothing to correct in it.
-  [/\b(UUID|requestId|revisionId|contentHash|transcriptId|assetId|startSeconds|layerId|skinLayerId|beforeLayer|projectId|notLog|JSON|SHA-256)\b|^O índice da operação|eventos por lote|^reference\.skin|^Informe word|^Conta-gotas: envie/, wrongRequest],
+  // What only a program can get wrong: whoever is at the screen has nothing to correct in it. Each one is known by how the refusal of a request begins,
+  // and not by the name of a field anywhere in it, because the name of a file or what FFmpeg says may bring the same word.
+  [/^(Informe|Envie) .*\b(UUID|requestId|revisionId|assetId|startSeconds|objeto JSON|SHA-256|word|eventos por lote)\b|^O índice da operação|^A revisão não existe, é de outro vídeo|^O requestId do lote|^A camada .+ (Tire beforeLayer|Use outro (skinLayerId|layerId))|^(skinLayerId|beforeLayer|reference)\b|^Conta-gotas: envie/, wrongRequest],
 ]
 
 /** The controls as the forms call them. The name between parentheses, after the one of the screen, only goes away. */

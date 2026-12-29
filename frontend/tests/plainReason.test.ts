@@ -20,8 +20,24 @@ test('the number of the operation stays, because the sequence reads it', () => {
 })
 
 test('what names nothing of the program passes as it came, also with the name of a file of the person', () => {
-  for (const said of ['Este trecho é curto demais.', 'O FFmpeg não abriu a gravação: MinhaViagem-final.mov', 'Volume: use um valor entre −60 e 12.', '', 'Linha um.\nLinha dois.'])
+  for (const said of ['Este trecho é curto demais.', 'O FFmpeg não abriu a gravação: MinhaViagem-final.mov', 'Volume: use um valor entre −60 e 12.', '',
+    'O FFmpeg não abriu a gravação: entrevista JSON final.mov', 'O FFmpeg não abriu a gravação: JSON da reunião.mov', 'Não foi possível ler «SHA-256 e UUID.mp4».', 'O arquivo «requestId.mov» não tem imagem.', 'Linha um.\nLinha dois.'])
     assert.equal(plainReason(said), said)
+})
+
+test('a transcript that is damaged is not said to be a wrong request', () => {
+  const source = fileURLToPath(new URL('../../backend/src/', import.meta.url))
+  const code = readFileSync(join(source, 'ClipForge.Core/Transcripts/TranscriptSnapshotParser.cs'), 'utf8') + readFileSync(join(source, 'ClipForge.Api/Services/TranscriptSnapshotReader.cs'), 'utf8')
+  const said = [...code.matchAll(/TranscriptValidationException\(\$?"([^"]+)"/g)].map(([, message]) => message.replace(/\{[^}]*\}/g, '7'))
+  assert.ok(said.length > 12, `só ${said.length} mensagens foram lidas: a forma de recusar mudou, atualize este teste`)
+  for (const message of said) assert.equal(plainReason(message), 'A transcrição deste vídeo está danificada e não pode ser lida. Use «Transcrever de novo».', message)
+})
+
+test('the piece without a transcript is named, and the limit of pieces is not said to be a matter of time', () => {
+  const mute = plainReason('A redução automática da música segue as palavras da transcrição, e o trecho «Trecho 5», no quadro 1830, não tem transcrição vinculada. Crie a legenda por palavras.')
+  assert.match(mute, /^O trecho «Trecho 5», no quadro 1830, ainda não tem as palavras transcritas/)
+  assert.match(plainReason('Operação 2: A montagem excede os limites de segmentos ou da grade de saída.'), /^Operação 2: .*50 trechos/)
+  assert.equal(plainReason('Informe de um a 50 segmentos com IDs válidos e distintos.'), 'Uma montagem tem de 1 a 50 trechos. Escolha menos trechos.')
 })
 
 test('only the answers to Edição change, because elsewhere the message is about a file the person brought', () => {
