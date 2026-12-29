@@ -134,6 +134,18 @@ def test_a_suite_that_skipped_itself_whole_is_not_an_ok_nor_reused(sample, monke
         assert ("REAPROVEITADO" in out) is (ran and again)
 
 
+def test_a_quick_run_of_chosen_files_that_all_skip_is_not_an_ok(sample, monkeypatch, capfd):
+    def run_process(cmd, cwd, env, *args):
+        Path(env[suite_parts.RECORD_ENV]).write_text(json.dumps({"ended": "a", "seconds": 0, "skipped": True}) + "\n", encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(execution, "run_process", run_process)
+    own_rules(monkeypatch, (r"mudou/", {"amostra": ["test_sample.py"]}))
+    monkeypatch.setattr(changes, "named_files", lambda paths: paths)
+    assert run_tests.main(["--changed", "mudou/a.py"]) == common.NO_TEST_FOUND
+    assert "amostra: NADA RODOU" in capfd.readouterr().out
+
+
 @pytest.mark.parametrize("events, code", [([], 5), ([{"ended": "a", "seconds": 0, "skipped": True}], 5), ([{"ended": "a", "seconds": 0}], 0)])
 def test_a_focused_run_where_nothing_ran_is_not_an_ok_nor_reused(sample, monkeypatch, capfd, events, code):
     def run_process(cmd, cwd, env, *args):

@@ -153,7 +153,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
 def test_changed_files_choose_their_suites(files, expected):
     plan, unmapped = suite_map.plan_changed(files)
     # code also asks for the links between the modules, and what may be a function of the system, for the Skill that teaches it
-    for asks, tests in ((suite_map.LINKS, ["test_boundaries.py"]), (suite_map.TAUGHT, [TAUGHT_TEST])):
+    for asks, tests in ((suite_map.LINKS, ["test_boundaries.py"]), (suite_map.TAUGHT, [TAUGHT_TEST]), (suite_map.API_USES, ["test_api_folders.py"])):
         if any(asks.match(f) for f in files):
             focused = expected.get("scripts")
             expected = {**expected, "scripts": [] if focused == [] else [*(focused or []), *tests]}

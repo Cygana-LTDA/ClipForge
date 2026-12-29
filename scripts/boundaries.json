@@ -472,7 +472,7 @@
   "resources": [
     {
       "what": "medir, limitar ou levar um som ao volume certo",
-      "mark": "loudnorm=|alimiter=|ebur128[=@\"]|(?:def|class) (?:limiter|Limitador|true_peak|lufs)\\b",
+      "mark": "loudnorm=|alimiter=|ebur128[=@\"]|['`]ebur128['`]|\\bvolumedetect\\b|(?:def|class) (?:limiter|Limitador|true_peak|lufs)\\b",
       "home": ["audio/__init__.py", "audio/base/", "audio/analisar/volume.py", "audio/tratar/voz.py", "backend/src/ClipForge.Api/Services/Audio/"],
       "others": {
         "audio/analisar/folga.py": "o volume aos poucos, de um filtro que já vem com a mistura do anúncio",
@@ -511,16 +511,22 @@
     },
     {
       "what": "achar o rosto numa imagem: a cor da pele e a cascata do OpenCV",
-      "mark": "def (?:skin_mask|detect_faces?)\\b|data\\.haarcascades|CascadeClassifier\\(",
+      "mark": "def (?:skin_mask|detect_faces?)\\b|data\\.haarcascades|CascadeClassifier\\(|\\bFaceDetectorYN\\b|\\bmediapipe\\b",
       "home": ["media/face.py"],
-      "others": {}
+      "others": {
+        "verticalad/scripts/material/gaze.py": "não procura o rosto: mede para onde a pessoa olha, com um modelo próprio que face.py não tem",
+        "verticalad/scripts/material/gaze_worker.py": "o mesmo olhar, no ambiente Python do modelo"
+      }
     },
     {
       "what": "rodar a rede que recorta a pessoa",
-      "words": ["downsample_ratio"],
-      "mark": "[\"']downsample_ratio[\"']|\\bdownsample_ratio\\s*=",
+      "words": ["downsample_ratio", "InferenceSession"],
+      "mark": "[\"']downsample_ratio[\"']|\\bdownsample_ratio\\s*=|\\bInferenceSession\\(",
       "home": ["media/matte.py"],
-      "others": {}
+      "others": {
+        "audio/narracao/narrate.py": "outra rede, a da voz pronta; a narração roda em outro ambiente Python",
+        "skills/clipforge-animation-benchmarks/scripts/voice/tts_worker.py": "outra rede, a da voz pronta, que a bancada mede"
+      }
     },
     {
       "what": "a área da tela que cada aplicativo cobre, e o que sobra livre",
@@ -530,8 +536,8 @@
     },
     {
       "what": "procurar o Chrome ou o Edge da máquina",
-      "words": ["which(", "chrome.exe", "msedge", "/Application", "\\Application", "google-chrome", "chromium"],
-      "mark": "\\bwhich\\(\\s*[\"'](?:chrome|chromium)[\"']|(?<![\\w-])chrome\\.exe|\\bmsedge\\b|\\b(?:Chrome|Edge)[\\\\/]+Application\\b|/usr/bin/(?:google-chrome|chromium)|[\"']google-chrome[\"']",
+      "words": ["which(", "chrome.exe", "msedge", "/Application", "\\Application", "\"Application\"", "'Application'", "google-chrome", "chromium"],
+      "mark": "\\bwhich\\(\\s*[\"'](?:chrome|chromium)[\"']|(?<![\\w-])chrome\\.exe|\\bmsedge\\b|\\b(?:Chrome|Edge)[\\\\/]+Application\\b|[\"'](?:Chrome|Edge)[\"']\\s*[,/]\\s*[\"']Application[\"']|/usr/bin/(?:google-chrome|chromium)|[\"']google-chrome[\"']",
       "home": ["media/browsers.json"],
       "others": {"scripts/testrunner/kept_results.py": "o corredor de testes não escolhe nenhum: anota a versão de cada um, para não reaproveitar um resultado depois de uma atualização"}
     },

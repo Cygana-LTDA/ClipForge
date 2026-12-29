@@ -49,6 +49,7 @@ def own_rules(monkeypatch, *rules) -> None:
     """The rules of --changed for the suites of this test (call it after changing suite_map.SUITES)."""
     monkeypatch.setattr(suite_map, "CHANGE_RULES", list(rules))
     monkeypatch.setattr(suite_map, "LINK_TESTS", {})
+    monkeypatch.setattr(suite_map, "API_USES_TESTS", {})
 
 
 def own_root(tmp_path: Path) -> None:

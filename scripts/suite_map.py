@@ -454,6 +454,10 @@ TAUGHT = re.compile(r"(?!(?:animation|frontend)/src/|(?:.*/)?(?:tests?|fixtures|
                     r"|backend/tests/ClipForge\.Api\.Tests/Fixtures/api-routes\.txt$|frontend/src/shared/navigation\.ts$|animation/package\.json$")
 TAUGHT_TESTS: dict[str, list[str]] = {"scripts": ["test_check_skills.py::test_repository_follows_the_standard"]}
 
+# The tests that a folder of the API calls (API_FOLDERS) are counted again when either side changes: a new use makes the list old.
+API_USES = re.compile(r"backend/(?:src/ClipForge\.Api|tests/ClipForge\.Api\.Tests)/.*\.cs$")
+API_USES_TESTS: dict[str, list[str]] = {"scripts": ["test_api_folders.py"]}
+
 
 def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
     """({suite: focused args, [] = the whole suite}, files no rule covers)."""
@@ -469,7 +473,7 @@ def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
                     wanted.setdefault(suite, []).append(args)
         if not matched:
             unmapped.append(path)
-    for asks, tests_of in ((LINKS, LINK_TESTS), (TAUGHT, TAUGHT_TESTS)):
+    for asks, tests_of in ((LINKS, LINK_TESTS), (TAUGHT, TAUGHT_TESTS), (API_USES, API_USES_TESTS)):
         if any(asks.match(name.replace("\\", "/")) for name in files):
             for suite, tests in tests_of.items():
                 wanted.setdefault(suite, []).append(tests)
