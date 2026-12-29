@@ -45,13 +45,13 @@ export default function NewCutForm({ project, busy, run, onCreated: refresh, onM
           return { title: title.join(' | ') || null, startSeconds: Number(start), endSeconds: Number(end), ...caption }
         })
         const result = await request<{ clips: unknown[]; failures: unknown[] }>(path + '/clips/batch', json({ clips }))
-        setMessage(clipCount(result.clips.length) + (result.clips.length === 1 ? ' enviado' : ' enviados') + ' para renderização.')
-        if (result.failures.length) setError(clipCount(result.failures.length) + (result.failures.length === 1 ? ' do lote não pôde ser criado.' : ' do lote não puderam ser criados.'))
+        setMessage(clipCount(result.clips.length) + ' na fila para gerar.')
+        if (result.failures.length) setError(clipCount(result.failures.length) + (result.failures.length === 1 ? ' da lista não pôde ser criado.' : ' da lista não puderam ser criados.'))
       } else {
         await request(path + '/clips', json({
           title: data.get('title') || null, startSeconds: Number(data.get('start')), endSeconds: Number(data.get('end')), ...caption,
         }))
-        setMessage('Corte criado e enviado para renderização.')
+        setMessage('Corte criado. Está na fila para gerar.')
       }
       form.reset()
       await refresh()
@@ -59,16 +59,16 @@ export default function NewCutForm({ project, busy, run, onCreated: refresh, onM
   }
 
   return <section className="card clip-form" id="editing-cut" tabIndex={-1} aria-labelledby="editing-cut-title">
-    <div><h2 id="editing-cut-title">Novo corte</h2><p>Cortes criados entram na fila de renderização local.</p></div>
+    <div><h2 id="editing-cut-title">Novo corte</h2><p>Diga onde começa e onde termina. O vídeo é gerado neste computador.</p></div>
     <form onSubmit={createClip}>
-      <label>Título opcional<input name="title" placeholder="Gerado pela transcrição quando vazio" /></label>
+      <label>Título opcional<input name="title" placeholder="Vazio, vem da fala" /></label>
       {/* Milliseconds, as the batch and the editor of the cut take them: FFmpeg receives three decimals. */}
       <label>Início (segundos)<input name="start" type="number" min="0" max={project.durationSeconds} step="0.001" defaultValue="0" required /></label>
       <label>Fim (segundos)<input name="end" type="number" min="0.1" max={project.durationSeconds} step="0.001" defaultValue={Math.floor(Math.min(60, project.durationSeconds) * 10) / 10} required /></label>
-      <label>Layout da legenda<select value={captionStyle} onChange={event => setCaptionStyle(event.target.value as CaptionStyle)}>
+      <label>Estilo da legenda<select value={captionStyle} onChange={event => setCaptionStyle(event.target.value as CaptionStyle)}>
         {(Object.keys(captionStyles) as CaptionStyle[]).map(style => <option key={style} value={style}>{captionStyles[style]}</option>)}
       </select></label>
-      <div className="caption-preset-preview"><CaptionStylePreview style={captionStyle} options={captionOptions} /><small>Prévia do layout selecionado</small></div>
+      <div className="caption-preset-preview"><CaptionStylePreview style={captionStyle} options={captionOptions} /><small>É assim que a legenda fica</small></div>
       {captionStyle === 'custom' && <div className="caption-custom-options">
         <label>Fonte<input value={captionOptions.fontName} maxLength={60} onChange={event => setCaptionOptions(value => ({ ...value, fontName: event.target.value }))} /></label>
         <label>Texto<input type="color" value={captionOptions.textColor} onChange={event => setCaptionOptions(value => ({ ...value, textColor: event.target.value }))} /></label>
@@ -79,11 +79,11 @@ export default function NewCutForm({ project, busy, run, onCreated: refresh, onM
         </select></label>
       </div>}
       <ClipAppearanceFields value={appearance} onChange={setAppearance} />
-      <label className="batch-input">Criar em lote <small>Uma linha por corte: início | fim | título opcional</small>
+      <label className="batch-input">Ou vários de uma vez <small>Uma linha por corte: início | fim | título, se quiser</small>
         <textarea name="batch" rows={4} placeholder={'0 | 28 | Abertura\n42.5 | 75 | Virada'} />
       </label>
-      <span className="automatic-features">Legendas animadas com destaque de palavras</span>
-      <button className="primary" disabled={busy}>Criar e renderizar</button>
+      <span className="automatic-features">A legenda destaca a palavra falada</span>
+      <button className="primary" disabled={busy}>Criar</button>
     </form>
   </section>
 }

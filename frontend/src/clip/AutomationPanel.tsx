@@ -26,7 +26,7 @@ export default function AutomationPanel({ clipIds }: { clipIds: string[] }) {
 
   useEffect(() => {
     void fetch(`${API}/editorial-preparation/proposals`).then(async response => {
-      if (!response.ok) throw new Error('Não foi possível carregar propostas editoriais.')
+      if (!response.ok) throw new Error('Não foi possível carregar a lista de projetos.')
       setProposals(await response.json() as Proposal[])
     }).catch(reason => setError((reason as Error).message))
   }, [])
@@ -40,13 +40,13 @@ export default function AutomationPanel({ clipIds }: { clipIds: string[] }) {
       })
       if (!response.ok) {
         const body = await response.json().catch(() => ({})) as { error?: string }
-        throw new Error(body.error || 'Falha ao preparar lote.')
+        throw new Error(body.error || 'Não foi possível preparar os arquivos.')
       }
       const url = URL.createObjectURL(await response.blob())
       const link = window.document.createElement('a'); link.href = url
       link.download = response.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/)?.[1] || 'clipforge-editorial-batch.zip'
       link.click(); URL.revokeObjectURL(url)
-      setMessage(`Lote preparado com ${selected.length} projeto(s). Nenhuma análise ou publicação externa foi iniciada.`)
+      setMessage(`Arquivo pronto com ${selected.length === 1 ? '1 projeto' : `${selected.length} projetos`}. Nada foi publicado nem enviado.`)
     } catch (reason) { setError((reason as Error).message) }
     finally { setBusy(false) }
   }
@@ -58,8 +58,8 @@ export default function AutomationPanel({ clipIds }: { clipIds: string[] }) {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: await file.text()
       })
       const body = await response.json() as { error?: string; observationCount?: number; alreadyImported?: boolean }
-      if (!response.ok) throw new Error(body.error || 'Falha ao importar métricas.')
-      setMessage(body.alreadyImported ? 'Este arquivo de métricas já estava registrado.' : `${body.observationCount} observação(ões) de desempenho vinculada(s) aos cortes.`)
+      if (!response.ok) throw new Error(body.error || 'Não foi possível ler os resultados.')
+      setMessage(body.alreadyImported ? 'Este arquivo já tinha sido trazido.' : `${body.observationCount === 1 ? '1 resultado ligado ao seu corte' : `${body.observationCount} resultados ligados aos cortes`}.`)
     } catch (reason) { setError((reason as Error).message) }
     finally { setBusy(false) }
   }
@@ -69,7 +69,7 @@ export default function AutomationPanel({ clipIds }: { clipIds: string[] }) {
     try {
       const response = await fetch(`${API}/editorial-quality/cohorts/${encodeURIComponent(cohort)}`)
       const body = await response.json() as QualityReport & { error?: string }
-      if (!response.ok) throw new Error(body.error || 'Falha ao carregar métricas editoriais.')
+      if (!response.ok) throw new Error(body.error || 'Não foi possível fazer a conta.')
       setReport(body)
     } catch (reason) { setError((reason as Error).message) }
     finally { setBusy(false) }
@@ -83,18 +83,36 @@ export default function AutomationPanel({ clipIds }: { clipIds: string[] }) {
         body: JSON.stringify({ clipIds, testModeConfirmed: sandboxConfirmed, scenario: 'baseline' })
       })
       const body = await response.json() as { error?: string; observationCount?: number; alreadyImported?: boolean; provider?: string; synthetic?: boolean }
-      if (!response.ok) throw new Error(body.error || 'Falha ao gerar métricas sandbox.')
+      if (!response.ok) throw new Error(body.error || 'Não foi possível gerar os números de teste.')
       setMessage(body.alreadyImported
-        ? 'As métricas sintéticas sandbox deste cenário já estavam registradas.'
-        : `${body.observationCount} observação(ões) sintética(s) criadas pelo provedor sandbox-test.`)
+        ? 'Os números de teste já estavam aqui.'
+        : `${body.observationCount === 1 ? '1 número de teste criado' : `${body.observationCount} números de teste criados`}. Não são reais.`)
     } catch (reason) { setError((reason as Error).message) }
     finally { setBusy(false) }
   }
 
   return <section className="card automation-panel">
-    <div><h2>Preparação editorial e desempenho</h2><p>Prepare pacotes em lote, importe métricas reais por arquivo ou gere dados sintéticos locais. O ClipForge não publica conteúdo nesta área.</p></div>
-    {error && <div className="notice error">{error}</div>}{message && <div className="notice">{message}</div>}
-    <div className="quality-report"><div className="quality-report-head"><label>Coorte P3<input value={cohort} onChange={event => setCohort(event.target.value)}/></label><button className="secondary" disabled={busy || !cohort} onClick={loadQualityReport}>Calcular métricas</button></div>{report && <><p>{report.candidateCount} candidatos · {report.projectCount} vídeos · {report.isPairedVersionComparison ? 'comparação pareada' : 'comparação ainda não pareada'}</p><div>{report.versions.map(version => <article key={`${version.skillVersion}-${version.rubricVersion}`}><b>Skill {version.skillVersion}</b><small>{version.candidateCount} candidatos · {version.approvedCount} aprovados · {version.rejectedCount} rejeitados</small><span>Completude {version.meanCompleteness.toFixed(2)} · Gancho {version.meanHookStrength.toFixed(2)} · Payoff {version.meanPayoff.toFixed(2)} · Bordas {version.meanBoundaryQuality.toFixed(2)}</span><span>Redundância {version.redundancyRate == null ? 'n/d' : `${(version.redundancyRate * 100).toFixed(1)}%`} · Ajustes início/fim {version.meanAbsoluteStartAdjustmentSeconds?.toFixed(2) ?? 'n/d'}s / {version.meanAbsoluteEndAdjustmentSeconds?.toFixed(2) ?? 'n/d'}s</span></article>)}</div>{report.warnings.map(warning => <small className="quality-warning" key={warning}>{warning}</small>)}</>}</div>
-    <div className="automation-grid"><div><h3>Projetos elegíveis</h3><div className="proposal-list">{proposals.map(item => <label className={!item.eligible ? 'disabled' : ''} key={item.projectId}><input type="checkbox" disabled={!item.eligible || busy} checked={selected.includes(item.projectId)} onChange={event => setSelected(current => event.target.checked ? [...current, item.projectId] : current.filter(id => id !== item.projectId))}/><span><b>{item.projectName}</b><small>{item.reason}{item.lastExternalBatchAt ? ` Último lote: ${new Date(item.lastExternalBatchAt).toLocaleDateString('pt-BR')}.` : ''}</small></span></label>)}</div></div><div className="automation-actions"><label>Objetivo do lote<textarea maxLength={500} value={purpose} onChange={event => setPurpose(event.target.value)} placeholder="Ex.: comparar Skill 1.1.0 na coorte p3-pilot-v1"/></label><label className="check"><input type="checkbox" checked={approved} onChange={event => setApproved(event.target.checked)}/><span>Aprovo preparar estes pacotes</span></label><button className="primary" disabled={busy || !approved || selected.length === 0} onClick={prepare}>Baixar lote aprovado</button><label className="secondary performance-upload">Importar métricas reais<input type="file" accept="application/json,.json" disabled={busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importPerformance(file) }}/></label><label className="check"><input type="checkbox" checked={sandboxConfirmed} onChange={event => setSandboxConfirmed(event.target.checked)}/><span>Confirmo que o provedor sandbox-test gera métricas sintéticas</span></label><button className="secondary" disabled={busy || !sandboxConfirmed || clipIds.length === 0} onClick={generateSandboxPerformance}>Gerar métricas sandbox ({clipIds.length})</button></div></div>
+    <div><h2>Resultados</h2><p>Traga os números dos cortes que você publicou. Nada é publicado daqui.</p></div>
+    {error && <div className="notice error" role="alert">{error}</div>}{message && <div className="notice" role="status">{message}</div>}
+    <div className="automation-actions">
+      <label className="primary performance-upload">Trazer os números<input type="file" accept="application/json,.json" disabled={busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importPerformance(file) }}/></label>
+    </div>
+    <section className="automation-part"><h3>Baixar a fala de vários projetos</h3>
+      <div className="proposal-list">{proposals.map(item => <label className={!item.eligible ? 'disabled' : ''} key={item.projectId}><input type="checkbox" disabled={!item.eligible || busy} checked={selected.includes(item.projectId)} onChange={event => setSelected(current => event.target.checked ? [...current, item.projectId] : current.filter(id => id !== item.projectId))}/><span><b>{item.projectName}</b><small>{item.reason}{item.lastExternalBatchAt ? ` Última vez: ${new Date(item.lastExternalBatchAt).toLocaleDateString('pt-BR')}.` : ''}</small></span></label>)}{!proposals.length && <p>Nenhum projeto para baixar.</p>}</div>
+      <label>Para quê<textarea maxLength={500} value={purpose} onChange={event => setPurpose(event.target.value)} placeholder="Se quiser, escreva o objetivo"/></label>
+      <label className="check"><input type="checkbox" checked={approved} onChange={event => setApproved(event.target.checked)}/><span>Pode preparar estes arquivos</span></label>
+      <button className="secondary" type="button" disabled={busy || !approved || selected.length === 0} onClick={prepare}>Baixar os escolhidos</button>
+    </section>
+    <section className="automation-part quality-report"><h3>Como foram as suas avaliações</h3>
+      <div className="quality-report-head"><label>Grupo de comparação<input value={cohort} onChange={event => setCohort(event.target.value)}/></label><button className="secondary" type="button" disabled={busy || !cohort} onClick={loadQualityReport}>Fazer a conta</button></div>
+      {report && <><p>{report.candidateCount === 1 ? '1 sugestão' : `${report.candidateCount} sugestões`} · {report.projectCount === 1 ? '1 vídeo' : `${report.projectCount} vídeos`} · {report.isPairedVersionComparison ? 'os mesmos vídeos em cada versão' : 'cada versão com vídeos diferentes'}</p>
+        <div>{report.versions.map(version => <article key={`${version.skillVersion}-${version.rubricVersion}`}><b>Instruções {version.skillVersion}</b><small>{version.candidateCount} sugestões · {version.approvedCount} aprovadas · {version.rejectedCount} recusadas</small><span>Completo {version.meanCompleteness.toFixed(2)} · Começo {version.meanHookStrength.toFixed(2)} · Conclusão {version.meanPayoff.toFixed(2)} · Pontas {version.meanBoundaryQuality.toFixed(2)}</span><span>Repetidas {version.redundancyRate == null ? 'sem conta' : `${(version.redundancyRate * 100).toFixed(1)}%`} · Ajuste no início e no fim {version.meanAbsoluteStartAdjustmentSeconds?.toFixed(2) ?? '–'} s / {version.meanAbsoluteEndAdjustmentSeconds?.toFixed(2) ?? '–'} s</span></article>)}</div>
+        {report.warnings.map(warning => <small className="quality-warning" key={warning}>{warning}</small>)}</>}
+    </section>
+    <details className="technical"><summary>Detalhes técnicos</summary>
+      <p>Números inventados, só para testar o programa. Ficam marcados como teste.</p>
+      <label className="check"><input type="checkbox" checked={sandboxConfirmed} onChange={event => setSandboxConfirmed(event.target.checked)}/><span>Sei que não são reais</span></label>
+      <button className="secondary" type="button" disabled={busy || !sandboxConfirmed || clipIds.length === 0} onClick={generateSandboxPerformance}>Criar números de teste ({clipIds.length})</button>
+    </details>
   </section>
 }

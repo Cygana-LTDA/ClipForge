@@ -14,8 +14,8 @@ export default function ProjectCuts({ project, segments, job: renderJob, busy, o
   return <section className="clips-section" id="editing-renders" tabIndex={-1} aria-labelledby="editing-renders-title">
     <div className="heading-row"><h2 id="editing-renders-title">Cortes do projeto</h2><span>{clipCount(clips.length)}</span></div>
     {renderJob && <div className="render-feedback">
-      <div><span role="status">{renderJob.status === 'queued' ? 'Render na fila' : 'Renderizando'} · {renderJob.progress}%</span>
-        <button className="danger-button" type="button" disabled={busy} onClick={() => onCancel()}>Cancelar render</button></div>
+      <div><span role="status">{renderJob.status === 'queued' ? 'Corte na fila' : 'Gerando o corte'} · {renderJob.progress}%</span>
+        <button className="danger-button" type="button" disabled={busy} onClick={() => onCancel()}>Cancelar</button></div>
       <progress aria-label="Progresso do render" max={100} value={renderJob.progress} />
       <JobWaitReason jobId={renderJob.id} status={renderJob.status} />
     </div>}
@@ -27,23 +27,23 @@ export default function ProjectCuts({ project, segments, job: renderJob, busy, o
             <span className={'status ' + clip.status}>{clipStatuses[clip.status] ?? clip.status}</span>
             <h3>#{String(clip.sequenceNumber).padStart(2, '0')} · {clip.title}</h3>
             <p>{clip.description}</p>
-            <p>{formatTime(clip.startSeconds)} — {formatTime(clip.endSeconds)} · {clip.subtitlesEnabled ? 'legendas ' + (captionStyles[clip.captionStyle] || clip.captionStyle) : 'motion graphics'}</p>
+            <p>{formatTime(clip.startSeconds)} — {formatTime(clip.endSeconds)} · {clip.subtitlesEnabled ? 'legendas ' + (captionStyles[clip.captionStyle] || clip.captionStyle) : 'com animação'}</p>
             {clip.errorMessage && <p className="clip-error">{clip.errorMessage}</p>}
             <div className="clip-actions">
               <button type="button" className="mini-button" aria-expanded={editingClipId === clip.id} onClick={() => setEditingClipId(editingClipId === clip.id ? '' : clip.id)}>
                 {editingClipId === clip.id ? 'Fechar editor' : 'Editar'}
               </button>
-              {clip.hasOutput ? <a className="primary button-link" href={API + '/clips/' + clip.id + '/download'}>Baixar MP4</a>
+              {clip.hasOutput ? <a className="primary button-link" href={API + '/clips/' + clip.id + '/download'}>Baixar</a>
                 : clip.status === 'failed' || clip.status === 'cancelled' ?
                   <button type="button" className="secondary" disabled={busy} onClick={() => onRetry(clip.id)}>Tentar novamente</button>
-                  : <span className="render-pending">Render automático em andamento</span>}
+                  : <span className="render-pending">Sendo gerado</span>}
             </div>
           </div>
         </article>
         {editingClipId === clip.id && <ClipEditor clipId={clip.id} projectId={project.id}
           projectDuration={project.durationSeconds} title={clip.title} number={clip.sequenceNumber} segments={segments} hasAudio={project.hasAudio} onChanged={refresh} />}
       </Fragment>)}
-      {!clips.length && <p className="empty-clips">Nenhum corte criado.</p>}
+      {!clips.length && <p className="empty-clips">Nenhum corte ainda. Comece por «Novo corte» ou «Sugestões de cortes».</p>}
     </div>
   </section>
 }

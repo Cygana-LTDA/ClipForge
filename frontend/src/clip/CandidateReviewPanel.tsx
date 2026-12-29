@@ -57,17 +57,22 @@ function formatTime(seconds: number) {
   return `${minutes}:${String(rest).padStart(2, '0')}`
 }
 
+const rankings: Record<string, string> = { pending: 'Sem ordem', selected: 'Entre os melhores', not_selected: 'Fora dos melhores', rejected: 'Descartada', suppressed: 'Repetida' }
+const reviews: Record<string, string> = { pending: 'Para ver', approved: 'Aprovada', rejected: 'Recusada' }
+const kinds: Record<string, string> = { storytelling: 'História', humor_stream: 'Humor', informative: 'Informação', tutorial: 'Passo a passo' }
+const runStates: Record<string, string> = { queued: 'na fila', running: 'em andamento', completed: 'pronto', completed_with_errors: 'pronto, com erros', failed: 'falhou', cancelled: 'cancelado' }
+
 const labels: Record<string, string> = {
-  hook_strength: 'Gancho', clarity: 'Clareza', self_containment: 'Autonomia', payoff: 'Conclusão',
-  value: 'Valor', pacing: 'Ritmo', content_fit: 'Aderência', narrative_coherence: 'Coerência narrativa',
-  duration_fit: 'Duração', speech_coverage: 'Cobertura de fala', speech_density: 'Densidade',
-  word_confidence: 'Confiança', boundary_pause: 'Pausas', textual_variety: 'Variedade', audio_energy: 'Energia de áudio'
+  hook_strength: 'Começo', clarity: 'Clareza', self_containment: 'Entende-se sozinho', payoff: 'Conclusão',
+  value: 'Valor', pacing: 'Ritmo', content_fit: 'Combina com o tema', narrative_coherence: 'Coerência da história',
+  duration_fit: 'Duração', speech_coverage: 'Parte com fala', speech_density: 'Velocidade da fala',
+  word_confidence: 'Certeza da transcrição', boundary_pause: 'Pausas nas pontas', textual_variety: 'Variedade de palavras', audio_energy: 'Energia do som'
 }
 
 const qualityReasonLabels: Record<string, string> = {
-  missing_context: 'Contexto ausente', weak_hook: 'Gancho fraco', missing_payoff: 'Payoff ausente',
-  start_too_early: 'Início cedo', start_too_late: 'Início tarde', end_too_early: 'Fim cedo',
-  end_too_late: 'Fim tarde', redundant: 'Redundante', unclear: 'Pouco claro', low_value: 'Baixo valor', other: 'Outro'
+  missing_context: 'Falta contexto', weak_hook: 'Começo fraco', missing_payoff: 'Falta a conclusão',
+  start_too_early: 'Começa cedo', start_too_late: 'Começa tarde', end_too_early: 'Termina cedo',
+  end_too_late: 'Termina tarde', redundant: 'Repetido', unclear: 'Pouco claro', low_value: 'Pouco valor', other: 'Outro'
 }
 
 function CandidateCard({ candidate, busy, onPreview, onReview, onPromote, onEvaluate }: {
@@ -97,37 +102,37 @@ function CandidateCard({ candidate, busy, onPreview, onReview, onPromote, onEval
 
   return <article className={`card candidate-card ${!candidate.isFromCurrentTranscript ? 'stale' : ''}`}>
     <div className="candidate-head">
-      <div className="score"><strong>{candidate.editorialScore?.toFixed(1) ?? '—'}</strong><small>nota editorial</small></div>
-      <div><div className="candidate-badges"><span className={`status ${candidate.rankingState}`}>{candidate.rankingState.replace('_', ' ')}</span><span className={`review-state ${candidate.reviewState}`}>{candidate.reviewState}</span>{candidate.rankingPosition && <span>Top {candidate.rankingPosition}</span>}<span>{candidate.narrativeRecipe}</span></div><h3>{candidate.title}</h3><p>{candidate.justification}</p></div>
+      <div className="score"><strong>{candidate.editorialScore?.toFixed(1) ?? '—'}</strong><small>nota</small></div>
+      <div><div className="candidate-badges"><span className={`status ${candidate.rankingState}`}>{rankings[candidate.rankingState] ?? candidate.rankingState}</span><span className={`review-state ${candidate.reviewState}`}>{reviews[candidate.reviewState] ?? candidate.reviewState}</span>{candidate.rankingPosition && <span>{candidate.rankingPosition}º lugar</span>}<span>{kinds[candidate.narrativeRecipe] ?? candidate.narrativeRecipe}</span></div><h3>{candidate.title}</h3><p>{candidate.justification}</p></div>
     </div>
-    {!candidate.isFromCurrentTranscript && <div className="stale-warning">Revisão antiga: visualize para auditoria, mas use uma análise atual para promover.</div>}
+    {!candidate.isFromCurrentTranscript && <div className="stale-warning">Feita com uma transcrição antiga: dá para ver, mas não para virar corte. Peça sugestões de novo.</div>}
     <blockquote>“{candidate.hook}”</blockquote>
-    {!!evidence.length && <div className="candidate-evidence"><strong>Evidências</strong>{evidence.map((item, index) => <span key={index}>{item.text || 'Trecho materializado da transcrição'}</span>)}</div>}
-    {!!explanation.components?.length && <details className="candidate-components"><summary>Como a nota foi calculada</summary><div>{explanation.components.map(component => <span className={!component.available ? 'unavailable' : ''} key={component.name}><b>{labels[component.name] || component.name}</b><i>{component.available ? component.score.toFixed(1) : 'n/d'}</i><small>peso {Math.round(component.effectiveWeight * 100)}% no grupo · {component.source}</small></span>)}</div>{!!explanation.rejectionReasons?.length && <p>Descartes: {explanation.rejectionReasons.join(', ')}</p>}</details>}
-    {candidate.deduplicationState === 'suppressed' && <p className="candidate-reason">Duplicata suprimida: {candidate.deduplicationReason || 'sobreposição editorial'}</p>}
+    {!!evidence.length && <div className="candidate-evidence"><strong>O que é dito</strong>{evidence.map((item, index) => <span key={index}>{item.text || 'Trecho da transcrição'}</span>)}</div>}
+    {!!explanation.components?.length && <details className="candidate-components"><summary>Como a nota foi calculada</summary><div>{explanation.components.map(component => <span className={!component.available ? 'unavailable' : ''} key={component.name}><b>{labels[component.name] || component.name}</b><i>{component.available ? component.score.toFixed(1) : 'n/d'}</i><small>peso {Math.round(component.effectiveWeight * 100)}% no grupo · {component.source}</small></span>)}</div>{!!explanation.rejectionReasons?.length && <p>Por que foi descartada: {explanation.rejectionReasons.join(', ')}</p>}</details>}
+    {candidate.deduplicationState === 'suppressed' && <p className="candidate-reason">Repetida: {candidate.deduplicationReason || 'fala do mesmo que outra'}</p>}
     <div className="candidate-timing">
       <label>Início<input type="number" min="0" step="0.001" value={start} disabled={promoted} onChange={event => setStart(Number(event.target.value))}/></label>
       <label>Fim<input type="number" min="0.1" step="0.001" value={end} disabled={promoted} onChange={event => setEnd(Number(event.target.value))}/></label>
-      <button className="secondary" type="button" onClick={() => onPreview(start, end)}>▶ Preview {formatTime(start)}–{formatTime(end)}</button>
+      <button className="secondary" type="button" onClick={() => onPreview(start, end)}>▶ Ver {formatTime(start)}–{formatTime(end)}</button>
       {changed && <button className="mini-button" type="button" disabled={busy || promoted} onClick={() => onReview(candidate, candidate.reviewState, start, end, captionStyle, look)}>Salvar ajuste</button>}
     </div>
     {!promoted && <details><summary>Aparência do corte</summary><ClipAppearanceFields value={appearance} onChange={setAppearance} /></details>}
     <div className="candidate-actions">
-      {!promoted && candidate.reviewState !== 'approved' && <><label>Layout<select value={captionStyle} onChange={event => setCaptionStyle(event.target.value as CaptionStyle)}>{(Object.keys(captionStyleLabels) as CaptionStyle[]).map(style => <option value={style} key={style}>{captionStyleLabels[style]}</option>)}</select></label><button className="approve-button" disabled={busy} onClick={() => onReview(candidate, 'approved', start, end, captionStyle, look)}>✓ Aprovar e renderizar</button></>}
-      {!promoted && candidate.reviewState !== 'rejected' && <button className="reject-button" disabled={busy} onClick={() => onReview(candidate, 'rejected', start, end, captionStyle, look)}>× Rejeitar</button>}
-      {candidate.reviewState === 'approved' && !promoted && <><label className="check"><input type="checkbox" checked={subtitles} onChange={event => setSubtitles(event.target.checked)}/><span>Legendas animadas</span></label><label>Layout<select value={captionStyle} onChange={event => setCaptionStyle(event.target.value as CaptionStyle)}>{(Object.keys(captionStyleLabels) as CaptionStyle[]).map(style => <option value={style} key={style}>{captionStyleLabels[style]}</option>)}</select></label><button className="primary" disabled={busy || !candidate.isFromCurrentTranscript} onClick={() => onPromote(candidate, subtitles, captionStyle, look)}>Criar e renderizar</button></>}
-      {candidate.reviewState === 'rejected' && !promoted && <button className="mini-button" disabled={busy} onClick={() => onReview(candidate, 'pending', start, end, captionStyle, look)}>Restaurar revisão</button>}
-      {promoted && <span className="promoted-label">✓ Corte criado · renderização automática na fila</span>}
+      {!promoted && candidate.reviewState !== 'approved' && <><label>Estilo da legenda<select value={captionStyle} onChange={event => setCaptionStyle(event.target.value as CaptionStyle)}>{(Object.keys(captionStyleLabels) as CaptionStyle[]).map(style => <option value={style} key={style}>{captionStyleLabels[style]}</option>)}</select></label><button className="approve-button" disabled={busy} onClick={() => onReview(candidate, 'approved', start, end, captionStyle, look)}>Aprovar e criar o corte</button></>}
+      {!promoted && candidate.reviewState !== 'rejected' && <button className="reject-button" disabled={busy} onClick={() => onReview(candidate, 'rejected', start, end, captionStyle, look)}>Recusar</button>}
+      {candidate.reviewState === 'approved' && !promoted && <><label className="check"><input type="checkbox" checked={subtitles} onChange={event => setSubtitles(event.target.checked)}/><span>Legendas animadas</span></label><label>Estilo da legenda<select value={captionStyle} onChange={event => setCaptionStyle(event.target.value as CaptionStyle)}>{(Object.keys(captionStyleLabels) as CaptionStyle[]).map(style => <option value={style} key={style}>{captionStyleLabels[style]}</option>)}</select></label><button className="primary" disabled={busy || !candidate.isFromCurrentTranscript} onClick={() => onPromote(candidate, subtitles, captionStyle, look)}>Criar o corte</button></>}
+      {candidate.reviewState === 'rejected' && !promoted && <button className="mini-button" disabled={busy} onClick={() => onReview(candidate, 'pending', start, end, captionStyle, look)}>Voltar para a lista</button>}
+      {promoted && <span className="promoted-label">✓ Corte criado, na fila para gerar</span>}
     </div>
     <details className="quality-evaluation">
-      <summary>Avaliação humana P3 {qualitySaved && <span>✓ registrada</span>}</summary>
-      <p>Preencha somente após assistir ao trecho. Cada envio cria uma revisão imutável; o relatório usa a avaliação mais recente deste avaliador.</p>
-      <div className="quality-meta"><label>Coorte<input value={cohort} onChange={event => setCohort(event.target.value)}/></label><label>Avaliador<input value={evaluator} onChange={event => setEvaluator(event.target.value)}/></label></div>
+      <summary>Dar sua avaliação {qualitySaved && <span>✓ registrada</span>}</summary>
+      <p>Veja o trecho antes. Você pode avaliar de novo: vale a última.</p>
+      <div className="quality-meta"><label>Grupo de comparação<input value={cohort} onChange={event => setCohort(event.target.value)}/></label><label>Quem avalia<input value={evaluator} onChange={event => setEvaluator(event.target.value)}/></label></div>
       <div className="quality-scores">{([
-        ['completeness', 'Completude'], ['hook', 'Gancho'], ['payoff', 'Payoff'], ['boundary', 'Bordas']
+        ['completeness', 'Está completo'], ['hook', 'Começo'], ['payoff', 'Conclusão'], ['boundary', 'Pontas']
       ] as const).map(([key, label]) => <label key={key}>{label}<select value={qualityScores[key]} onChange={event => setQualityScores(current => ({ ...current, [key]: event.target.value }))}><option value="">—</option>{[1, 2, 3, 4, 5].map(score => <option value={score} key={score}>{score}</option>)}</select></label>)}</div>
-      <label>Redundância<select value={redundancy} onChange={event => setRedundancy(event.target.value)}><option value="distinct">Distinto</option><option value="redundant">Redundante</option><option value="uncertain">Incerto</option></select></label>
-      <fieldset><legend>Motivos observados</legend>{Object.entries(qualityReasonLabels).map(([code, label]) => <label className="check" key={code}><input type="checkbox" checked={reasonCodes.includes(code)} onChange={event => setReasonCodes(current => event.target.checked ? [...current, code] : current.filter(item => item !== code))}/><span>{label}</span></label>)}</fieldset>
+      <label>Repete outra<select value={redundancy} onChange={event => setRedundancy(event.target.value)}><option value="distinct">Não</option><option value="redundant">Sim</option><option value="uncertain">Não sei</option></select></label>
+      <fieldset><legend>O que você notou</legend>{Object.entries(qualityReasonLabels).map(([code, label]) => <label className="check" key={code}><input type="checkbox" checked={reasonCodes.includes(code)} onChange={event => setReasonCodes(current => event.target.checked ? [...current, code] : current.filter(item => item !== code))}/><span>{label}</span></label>)}</fieldset>
       <label>Observações<textarea value={qualityNotes} maxLength={2000} onChange={event => setQualityNotes(event.target.value)} placeholder="Exemplo concreto do que funcionou ou falhou"/></label>
       <button className="secondary" type="button" disabled={busy || !cohort || !evaluator || Object.values(qualityScores).some(value => !value)} onClick={async () => {
         await onEvaluate(candidate, {
@@ -212,8 +217,8 @@ export default function CandidateReviewPanel({ projectId, onPreview, onPromoted 
       setImportErrors(result.errors || [])
       if (!response.ok) throw new Error(result.error || result.detail || `Falha na importação (${response.status})`)
       await refresh(result.analysis.id)
-      const rejected = result.errors.length ? ` ${result.errors.length} item(ns) inválido(s) foram rejeitados e permanecem listados no diagnóstico do lote.` : ''
-      setImportNotice(result.alreadyImported ? `Este arquivo já havia sido importado; o lote existente foi aberto.${rejected}` : `Lote externo importado com ${result.analysis.candidateCount} candidato(s).${rejected}`)
+      const rejected = result.errors.length ? ` ${result.errors.length === 1 ? '1 item tinha erro e ficou de fora' : `${result.errors.length} itens tinham erro e ficaram de fora`}: veja abaixo.` : ''
+      setImportNotice(result.alreadyImported ? `Este arquivo já tinha sido trazido: aqui estão as sugestões dele.${rejected}` : `${result.analysis.candidateCount === 1 ? '1 sugestão chegou' : `${result.analysis.candidateCount} sugestões chegaram`}.${rejected}`)
     } catch (reason) { setError((reason as Error).message) }
     finally { setWorking(false) }
   }
@@ -223,19 +228,19 @@ export default function CandidateReviewPanel({ projectId, onPreview, onPromoted 
   const activeRun = runs.find(run => run.id === activeRunId)
   const displayedImportErrors = importErrors.length ? importErrors : activeRun?.validationErrors || []
   return <section className="candidate-section">
-    <div className="candidate-section-heading"><div><h2>Pacotes e candidatos</h2><p>Baixe a transcrição indexada, use-a com a Skill editorial e importe o JSON resultante. Os tempos serão sempre recalculados localmente.</p></div><div className="exchange-actions"><a className="secondary" href={packageUrl} download>↓ Baixar pacote</a><label className="primary exchange-upload">↑ Importar candidatos<input type="file" accept="application/json,.json" disabled={working} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importCandidates(file) }}/></label></div></div>
-    {error && <div className="notice error">{error}<button onClick={() => setError('')}>×</button></div>}
-    <details className="candidate-limits"><summary><strong>Limites dos trechos</strong> · <span>{chosenLimits.length ? 'escolhidos para este pacote' : 'os do programa'}</span></summary>
-      <p>Valem para o próximo pacote baixado. Campo vazio fica com o valor do programa.</p>
+    <div className="candidate-section-heading"><div><h2>Sugestões de cortes</h2><p>Baixe o arquivo com a fala, peça as sugestões ao Claude ou ao ChatGPT e traga a resposta. O início e o fim são calculados aqui, pela fala.</p></div><div className="exchange-actions"><a className="secondary" href={packageUrl} download>Baixar a fala</a><label className="primary exchange-upload">Trazer as sugestões<input type="file" accept="application/json,.json" disabled={working} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importCandidates(file) }}/></label></div></div>
+    {error && <div className="notice error" role="alert">{error}<button aria-label="Fechar o aviso" onClick={() => setError('')}>×</button></div>}
+    <details className="candidate-limits"><summary><strong>Tamanho dos trechos</strong> · <span>{chosenLimits.length ? 'escolhido por você' : 'o do programa'}</span></summary>
+      <p>Vale para o próximo arquivo que você baixar. Campo vazio fica com o valor do programa.</p>
       {limitFields.map(field => <label key={field.name}>{field.label}
         <input type="number" min={field.min} max={field.max} step={field.step} placeholder={field.initial} value={limits[field.name] ?? ''}
           onChange={event => { const value = event.target.value; setLimits(current => ({ ...current, [field.name]: value })) }}/></label>)}
     </details>
-    {importNotice && <div className="notice">{importNotice}<button onClick={() => setImportNotice('')}>×</button></div>}
-    {!!displayedImportErrors.length && <details className="import-diagnostics" open={importErrors.length > 0}><summary><strong>Diagnóstico da importação</strong><span>{displayedImportErrors.length} erro(s) rejeitado(s), sem correção automática.</span></summary><ul>{displayedImportErrors.map((item, index) => <li key={`${item.path}-${item.code}-${index}`}><code>{item.path}</code><span>{item.message}</span><small>{item.code}</small></li>)}</ul></details>}
+    {importNotice && <div className="notice" role="status">{importNotice}<button aria-label="Fechar o aviso" onClick={() => setImportNotice('')}>×</button></div>}
+    {!!displayedImportErrors.length && <details className="import-diagnostics" open={importErrors.length > 0}><summary><strong>O que ficou de fora</strong><span>{displayedImportErrors.length === 1 ? '1 erro' : `${displayedImportErrors.length} erros`} no arquivo. Nada foi corrigido sozinho.</span></summary><ul>{displayedImportErrors.map((item, index) => <li key={`${item.path}-${item.code}-${index}`}><code>{item.path}</code><span>{item.message}</span><small>{item.code}</small></li>)}</ul></details>}
     <>
-      {!!runs.length && <div className="analysis-history"><label>Lote<select value={activeRunId} onChange={async event => { setActiveRunId(event.target.value); try { await loadCandidates(event.target.value) } catch (reason) { setError((reason as Error).message) } }}>{runs.map(run => <option value={run.id} key={run.id}>{new Date(run.createdAt).toLocaleString('pt-BR')} · {run.provider === 'gpt-file-import' ? 'importado' : 'histórico'} · {run.status}</option>)}</select></label>{activeRun && <div><span className={`status ${activeRun.status}`}>{activeRun.status.replaceAll('_', ' ')}</span><span>{activeRun.provider === 'gpt-file-import' ? 'origem: arquivo externo validado' : <>tipo: <b>{activeRun.effectiveContentType}</b></>}</span><span>{activeRun.candidateCount} candidatos</span>{activeRun.failedChunks > 0 && <span>{activeRun.failedChunks} janelas com erro</span>}</div>}</div>}
-      <div className="candidate-grid">{candidates.map(candidate => <CandidateCard key={`${candidate.id}-${candidate.reviewState}-${candidate.startSeconds}-${candidate.promotedClipId || ''}`} candidate={candidate} busy={working} onPreview={onPreview} onReview={review} onPromote={promote} onEvaluate={evaluate}/>)}{!runs.length && <div className="empty-clips">Não há lotes editoriais históricos neste projeto.</div>}{!!runs.length && !candidates.length && <div className="empty-clips">Esta execução não produziu candidatos válidos.</div>}</div>
+      {!!runs.length && <div className="analysis-history"><label>Sugestões de<select value={activeRunId} onChange={async event => { setActiveRunId(event.target.value); try { await loadCandidates(event.target.value) } catch (reason) { setError((reason as Error).message) } }}>{runs.map(run => <option value={run.id} key={run.id}>{new Date(run.createdAt).toLocaleString('pt-BR')} · {runStates[run.status] ?? run.status}</option>)}</select></label>{activeRun && <div><span className={`status ${activeRun.status}`}>{runStates[activeRun.status] ?? activeRun.status}</span><span>{activeRun.provider === 'gpt-file-import' ? 'vieram de um arquivo' : <>tipo: <b>{kinds[activeRun.effectiveContentType] ?? activeRun.effectiveContentType}</b></>}</span><span>{activeRun.candidateCount === 1 ? '1 sugestão' : `${activeRun.candidateCount} sugestões`}</span>{activeRun.failedChunks > 0 && <span>{activeRun.failedChunks} partes com erro</span>}</div>}</div>}
+      <div className="candidate-grid">{candidates.map(candidate => <CandidateCard key={`${candidate.id}-${candidate.reviewState}-${candidate.startSeconds}-${candidate.promotedClipId || ''}`} candidate={candidate} busy={working} onPreview={onPreview} onReview={review} onPromote={promote} onEvaluate={evaluate}/>)}{!runs.length && <div className="empty-clips">Nenhuma sugestão ainda. Baixe a fala e peça as sugestões ao Claude ou ao ChatGPT.</div>}{!!runs.length && !candidates.length && <div className="empty-clips">Nenhuma sugestão deste arquivo pôde ser usada.</div>}</div>
     </>
   </section>
 }
