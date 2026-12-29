@@ -18,15 +18,11 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import adpaths  # noqa: E402,F401  (every subject folder, scheduler/ and the repository on sys.path)
+from scene3d import for_ad
+
 W, H = 1080, 1920
-
-
-def _moves():
-    root = str(Path(__file__).resolve().parents[3])
-    if root not in sys.path:
-        sys.path.insert(0, root)
-    from scene3d.validate import moves
-    return moves
 
 
 class LayerMove:
@@ -35,7 +31,7 @@ class LayerMove:
 
     def __init__(self, camera: dict, mark, frames: int, at: int):
         self.frames, self.at = frames, at
-        self.gain, self.zooms = _moves().layer_gain(camera, mark), _moves().layer_zoom(camera, mark, frames)
+        self.gain, self.zooms = for_ad.layer_gain(camera, mark), for_ad.layer_zoom(camera, mark, frames)
 
     def zoom(self, n: int) -> float:
         """Enlargement about the centre of the frame in plate frame n."""

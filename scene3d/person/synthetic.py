@@ -316,8 +316,8 @@ def make_recording(out: Path, camera: dict, mark, height: float, take_seconds: f
     bursts = [(a + PRE_ROLL, b + PRE_ROLL) for a, b in times]
     raw = out / "raw.mp4"
     _videos_cached(out, fig, total, bursts, audio)
-    from . import adlink
-    sid = adlink.media_cache().source_id(raw)
+    from media.media_cache import source_id
+    sid = source_id(raw)
     info = {"schema": "clipforge.vertical-ad-matte", "version": 1, "source": str(raw.resolve()), "sourceId": sid,
             "start": 0.0, "end": round(frames / FPS, 4), "fps": FPS, "frames": frames, "width": W, "height": H,
             "tonemap": False, "warmupFrames": 0, "warmStart": 0.0, "cuts": [], "innerCuts": [], "ratio": 0.25,

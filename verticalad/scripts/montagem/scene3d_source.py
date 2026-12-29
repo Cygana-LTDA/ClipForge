@@ -20,6 +20,7 @@ from layer_plan import LayerPlan, layer_plans
 from media import media_cache, media_tools
 from media.safe_write import write_json
 from render_lock import render_turn
+from scene3d import for_ad
 
 # sources.<id>.kind "scene3d" (F5 of the Cenário 3D, docs/index.html#cenario-3d-anuncio;
 # references/edit-json-fontes.md «Fonte scene3d»): a room the build renders with `python -m
@@ -39,25 +40,14 @@ def scene3d_uses(ed: adlib.Edit, sid: str) -> bool:
     return any(k.video_source == sid or any(ly["source"] == sid for ly in k.layers or []) for k in ed.takes)
 
 
-def _scene3d_lib():
-    """The Cenário 3D's pure-Python validator (repository root `scene3d/`), imported only when an edit
-    has a scene3d source: edits without one never load it."""
-    if str(ad_files.REPO) not in sys.path:
-        sys.path.insert(0, str(ad_files.REPO))
-    from scene3d.validate.document import validate_file
-    from scene3d.validate.edit import load_edit as load_scene_edit
-    return validate_file, load_scene_edit
-
-
 def resolve_scene3d(ed: adlib.Edit, sid: str):
     """The scene of source `sid` validated against THIS edit (the time authority). Raises ValueError with
     the validator's issues; returns scene3d's ResolvedScene."""
-    validate_file, load_scene_edit = _scene3d_lib()
     s = ed.sources[sid]
     doc = s.scene3d["document"]
     if not doc.is_file():
         raise FileNotFoundError(f"sources.{sid}.document: {doc} not found")
-    res = validate_file(doc, edit=load_scene_edit(ed.path))
+    res = for_ad.validate_file(doc, edit=for_ad.load_edit(ed.path))
     if not res.valid:
         lines = "; ".join(i.line() for i in res.issues if i.severity == "error")
         raise ValueError(f"sources.{sid}: o documento de cena {doc} é inválido contra este edit: {lines}")
@@ -286,17 +276,13 @@ def ensure_scene3d(ed: adlib.Edit, words: Path | None) -> list[dict]:
 def scene3d_credits(scene) -> list[dict]:
     """Credits of the CC BY assets the room shows (scene3d/library/credits.py), from the scene the build
     itself validated: never read back from the render's output, which is untrusted process output."""
-    _scene3d_lib()                       # puts the repository root on sys.path
-    from scene3d.library.credits import credit_entries, scene_asset_ids
-    return credit_entries(scene.library, scene_asset_ids(scene))
+    return for_ad.credit_entries(scene.library, for_ad.scene_asset_ids(scene))
 
 
 def write_scene3d_credits(ed: adlib.Edit, delivery: Path, done: list[dict]) -> Path | None:
     """`<delivery>.creditos.txt` next to the ad when its rooms use CC BY assets (decision of the user,
     19/12/2026: the credit goes in the post's description). The file is ready to paste; publishing stays
     the user's. Deliveries get new names, so each one gets its own credits file. A delivery at N7 warns."""
-    _scene3d_lib()                       # puts the repository root on sys.path
-    from scene3d.library.credits import write_credits
     entries, seen = [], set()
     for d in done or []:
         for e in d.get("credits") or []:
@@ -305,7 +291,7 @@ def write_scene3d_credits(ed: adlib.Edit, delivery: Path, done: list[dict]) -> P
                 entries.append(e)
     if not entries:
         return None
-    path = write_credits(delivery.with_name(delivery.stem + ".creditos.txt"), entries)
+    path = for_ad.write_credits(delivery.with_name(delivery.stem + ".creditos.txt"), entries)
     level = "entrega N7" if any(d.get("profile") == "N7" for d in done) else "rascunho"
     media_tools.log(f"! crédito pendente ({level}): {len(entries)} asset(s) CC BY na sala; cole {path} na descrição do post")
     return path

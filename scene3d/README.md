@@ -18,6 +18,8 @@ com a RX 9060 XT.
 | `preview/` | Escolha determinística dos quadros das pranchas, com o motivo de cada quadro. |
 | `author/` | Comandos de autoria da Skill `clipforge-scene3d` (F5): `kits`, `rooms`, `new`, `ls`, `prop`, `light`, `event`, `set`, `apply`, `layer`, `diff`, `revisions` e `attach`, com edição por id (`ops.py`), validação antes de gravar, revisões em `revisoes/` e câmeras iniciais (`starters.py`). |
 | `rooms/` | Salas-base com variantes (`*.room.json`, `clipforge.scene3d-room` v1), copiadas pelo `author new` e listadas pelo `author kits`; `positions.py` resolve as regras de posição. |
+| `person/` | A pessoa filmada na sala: o recorte, o lugar dela, a sombra, a luz e o piloto. `adlink.py` é o único arquivo daqui que conhece o anúncio, pela porta [`for_scene3d.py`](../verticalad/scripts/montagem/for_scene3d.py). |
+| `for_ad.py` | A porta no outro sentido: tudo o que o anúncio pode usar daqui. O render ele pede pelo comando. |
 | `fixtures/` | Documentos e inputs válidos e inválidos (um por regra), `edit.json` e `words.json` fictícios, catálogo de teste e casos das pranchas. Veja `fixtures/README.md`. |
 | `tests/` | pytest. O render real fica atrás de `CLIPFORGE_SCENE3D_E2E=1`. |
 

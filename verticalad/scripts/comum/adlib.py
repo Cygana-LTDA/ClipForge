@@ -723,7 +723,7 @@ SCENE3D_PROFILES = ("N2", "N6", "N7")
 def validate_scene3d_source(sid: str, s: dict, ed_dir: Path) -> dict:
     """sources.<id> with "kind": "scene3d": the scene document (a .json path relative to edit.json) and
     the render profile. The document itself is validated by scene3d when the build renders it (the
-    vertical ad never imports scene3d at load time); here only the shape. Returns
+    vertical ad opens scene3d by its door, only when asked); here only the shape. Returns
     {"document": resolved Path, "profile"}."""
     where = f"edit.json sources.{sid}"
     refuse_unknown(s, SCENE3D_KEYS, where, f" for a scene3d source (allowed: {', '.join(SCENE3D_KEYS)}; "

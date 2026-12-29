@@ -4,7 +4,7 @@ The person is never modelled: she is a recording cut out by the RVM of the verti
 (`matte.py`: fgr.mp4 + pha.mp4 + matte.json). This package connects that recording to the room:
 
 - footage.py    which matte belongs to a cast entry, read through the ad's OWN code
-                (adlib.load_edit + layer_plan.layer_plans), so the frame the room uses is the frame the
+                (load_edit + layer_plans, by its door), so the frame the room uses is the frame the
                 ad composes; never a copy of the ad's rules;
 - placement.py  pure geometry: the plane in the room that projects exactly onto the ad's layer
                 rectangle (layer mode: shadow-only plane; card mode: the visible card);
@@ -18,7 +18,10 @@ The person is never modelled: she is a recording cut out by the RVM of the verti
 - fit.py        the measure of the cut-out and the layer that puts her feet on the mark;
 - recording.py  the pilot with a real recording (a workspace over the versioned pilot or over an edit).
 
-Only footage.py and synthetic.py touch the ad's scripts; placement.py is pure Python.
+- adlink.py     the only file of scene3d that opens the door of the ad; whoever needs the ad, here or in
+                checks/, boards/, author/ and preview/, asks `adlink.ad()`.
+
+placement.py is pure Python.
 """
 
 # The same option in the lint, the boards, the approval and the render commands

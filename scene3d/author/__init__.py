@@ -260,11 +260,10 @@ def check_edit(edit: dict, edit_path: Path) -> None:
     """The ad's own validator on the attached edit (adlib.load_edit), written to a temporary file next
     to the real one so relative paths resolve the same way."""
     from scene3d.person import adlink
-    adlib = adlink.adlib()
     tmp = Path(edit_path).with_name(f".{Path(edit_path).stem}.attach-check.json")
     try:
         tmp.write_text(json.dumps(edit, ensure_ascii=False), encoding="utf-8")
-        adlib.load_edit(tmp)
+        adlink.ad().load_edit(tmp)
     finally:
         tmp.unlink(missing_ok=True)
 

@@ -181,7 +181,7 @@ AD_BUILD_TESTS = ("ad_color", "build_incremental", "build_music_endings", "build
 # The api tests that read each fixture of the narrative production Skill, by the start of the file name.
 SKILL_FIXTURES_API = {"script": "EnglishScriptServiceTests", "google-trends": "OpportunityServiceTests", "research-import": "ResearchDossierServiceTests",
                       "publication": "PublicationArchiveTests"}
-# The Cenário 3D tests that go through the ad's own code (scene3d/person/adlink.py), and the subjects it uses.
+# The Cenário 3D tests that go through the ad's own code (verticalad/scripts/montagem/for_scene3d.py), and the subjects it uses.
 AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_edit.py", "test_feet.py", "test_fit.py",
                     "test_front.py", "test_lint.py", "test_moves.py", "test_person.py", "test_relight.py", "test_stance.py"]
 AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
@@ -382,7 +382,9 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # its tests draw with the fonts and a logo of two brands
     (r"skills/clipforge-vertical-ad/brands/(shiva-labs/(fonts/|logo-vertical-red\.svg$)|irisac/fonts/)", {"carousel": None}),
     (r"scene3d/(fixtures/library/library\.json|pilots/pixel-escritorio/|library/catalog\.py)", {"vertical-ad": ["test_scene3d_source.py"]}),
-    (r"scene3d/(person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
+    # what the ad takes from the door of the room, and every file that opens with it (test_ad_subjects.py opens the door and looks)
+    (r"scene3d/((__init__|for_ad)|(validate|lint)/(__init__|\w+)|library/(__init__|catalog|credits|imagesize))\.py$", {"vertical-ad": ["test_scene3d_source.py", "test_scene_move.py"]}),
+    (r"scene3d/(for_ad\.py|person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
     (r"backend/src/ClipForge\.Api/appsettings\.json$", {"scripts": ["test_ffmpeg_version.py"]}),
     (r"library/index\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
     (r"scheduler/scheduler\.py$", {"audio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),

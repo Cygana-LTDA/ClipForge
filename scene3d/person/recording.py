@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from media import media_tools
 from scene3d.author import AuthorError, attach, check_edit, read_json, relative
 from scene3d.author.revisions import write_revision
 from scene3d.validate.edit import load_edit, load_words, parse_edit, synthetic_words
@@ -110,7 +111,7 @@ def prepare(out: Path, recording: Path, *, pilot: Path, take: str, matte: Path |
         raise AuthorError(f"a sala {', '.join(anchored)} tem evento de luz preso a uma palavra: passe --words "
                           "WORDS.json (o do build do anúncio) ou --words synthetic, com os tempos espaçados pelo "
                           "texto, só para ver a sala")
-    probe = adlink.media_tools().ffprobe_json(str(recording))
+    probe = media_tools.ffprobe_json(str(recording))
     if not any(s.get("codec_type") == "video" for s in probe.get("streams", [])):
         raise AuthorError(f"{recording}: não tem vídeo")
     try:

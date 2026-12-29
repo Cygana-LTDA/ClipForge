@@ -79,26 +79,8 @@
     "scene3d -> scheduler": {"why": "a fila da máquina é de todos"},
     "scene3d -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "scene3d -> verticalad": {
-      "debt_note": "o desenho da pessoa e a legenda moram no anúncio (achado 2)",
-      "debt": {
-        "scene3d/checks/caption.py": ["capcontrast"],
-        "scene3d/person/adlink.py": [
-          "ad_grade",
-          "adcolor",
-          "adlib",
-          "adpaths",
-          "capface",
-          "capgroups",
-          "contact_shadow",
-          "layer_plan",
-          "plate_filters",
-          "scene_light",
-          "scene_move",
-          "speech",
-          "take_speech",
-          "verticalad/scripts"
-        ]
-      }
+      "why": "a pessoa, a cor e a legenda da sala são as do anúncio, pelo código dele; o piloto monta o anúncio pelo comando",
+      "door": ["verticalad.scripts.montagem.for_scene3d", "verticalad/scripts/montagem/build.py"]
     },
     "scheduler -> scripts": {"why": "a medida da vez usa de propósito a árvore de processos dos testes, só na hora de medir", "door": ["testrunner"]},
     "skills/clipforge-animation-benchmarks -> audio": {"why": "a bancada compara vozes com os textos e as medidas da narração", "door": ["audio.narracao"]},
@@ -119,13 +101,8 @@
     },
     "verticalad -> media": {"why": "rodar o FFmpeg, gravar sem deixar arquivo pela metade, o cache da máquina e as chaves dele"},
     "verticalad -> scene3d": {
-      "why": "o anúncio pede o render do 3D pelo comando",
-      "door": ["-m scene3d.render", "scene3d"],
-      "debt_note": "os dois se usam (achado 2)",
-      "debt": {
-        "verticalad/scripts/montagem/scene3d_source.py": ["scene3d.library.credits", "scene3d.validate.document", "scene3d.validate.edit"],
-        "verticalad/scripts/montagem/scene_move.py": ["scene3d.validate"]
-      }
+      "why": "a sala no anúncio: o render pelo comando; a validação da cena, a câmera que chega e os créditos pela porta",
+      "door": ["-m scene3d.render", "scene3d", "scene3d.for_ad"]
     },
     "verticalad -> scheduler": {
       "why": "a fila da máquina é de todos",
@@ -189,6 +166,7 @@
     },
     {
       "what": "rodar a rede que recorta a pessoa",
+      "words": ["downsample_ratio"],
       "mark": "[\"']downsample_ratio[\"']|\\bdownsample_ratio\\s*=",
       "home": ["media/matte.py"],
       "others": {}
@@ -201,8 +179,16 @@
     },
     {
       "what": "desenhar um quadro do carrossel",
+      "words": ["paintFrame", "paintSceneFrame", "pillBox"],
       "mark": "\\b(?:function|const|let|def) (?:paintFrame|paintSceneFrame|pillBox)\\b",
       "home": ["carousel/canvas.mjs"],
+      "others": {}
+    },
+    {
+      "what": "abrir a porta do anúncio no Cenário 3D",
+      "words": ["for_scene3d"],
+      "mark": "\\b(?:import|from)\\s(?:[^\\n(]|\\([^)]*)*\\bfor_scene3d\\b|import_module\\([^)]*for_scene3d",
+      "home": ["scene3d/person/adlink.py"],
       "others": {}
     },
     {

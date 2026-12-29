@@ -53,7 +53,7 @@ def feet_shadow(alphas: dict[int, np.ndarray], fig: dict | None, height: float |
     {"frames", "contact", "gapPx" (median, soles - shadow start, output pixels, > 0 = soles below),
     "gapMetres", "worst": [frame, px, metres], "gapRuns": [[first, last]], "noFeetRuns": [[first, last]],
     "flags"}. A gap counts beyond GAP_M."""
-    find = adlink.contact_shadow().find_feet
+    find = adlink.ad().find_feet
     expected = fig is not None and fig["cutAtMetres"] is None
     metre = fig["pixelHeight"] / (height or R.TYPICAL_PERSON_HEIGHT_M) if fig else None
     gaps, lost = {}, []
