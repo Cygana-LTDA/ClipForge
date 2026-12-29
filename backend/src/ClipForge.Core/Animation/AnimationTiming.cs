@@ -1,3 +1,4 @@
+using ClipForge.Core.Audio;
 using ClipForge.Core.Transcripts;
 
 namespace ClipForge.Core.Animation;
@@ -39,6 +40,10 @@ public static class AnimationTiming
     /// <summary>First frame boundary at or after the instant.</summary>
     public static int CeilFrame(long microseconds) =>
         checked((int)-FloorDiv(-(microseconds * Fps), MicrosecondsPerSecond));
+
+    /// <summary>When each word of a composition is spoken, in seconds, from the frames that it was resolved to.</summary>
+    public static IEnumerable<AnimationSpeechRegion> Spoken(IReadOnlyList<AnimationCompositionWord>? words) =>
+        (words ?? []).Select(word => new AnimationSpeechRegion(word.StartFrame / (double)Fps, word.EndFrame / (double)Fps));
 
     /// <summary>Frame where the word starts: <c>floor</c> of its start.</summary>
     public static int WordStartFrame(TranscriptWordSnapshot word) =>

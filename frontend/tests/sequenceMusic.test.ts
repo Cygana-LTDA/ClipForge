@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { SequenceDocument } from '../src/sequence/base/sequenceAssembly.ts'
-import { currentMusic, framesOf, musicNote, musicProblem, readMusic, secondsOf, withoutWords } from '../src/sequence/sound/sequenceMusic.ts'
-import type { MusicBed } from '../src/sequence/sound/sequenceMusic.ts'
+import { currentMusic, framesOf, musicNote, musicProblem, readMusic, secondsOf, withoutWords } from '../src/audio/sequence/sequenceMusic.ts'
+import type { MusicBed } from '../src/audio/sequence/sequenceMusic.ts'
 
 const bed: MusicBed = { assetId: 'm', startFrame: 0, endFrame: 543, fromSeconds: 0, gainDb: -6, fadeInFrames: 15, fadeOutFrames: 45 }
 const pin = { revisionId: 'r', contentHash: 'h' }

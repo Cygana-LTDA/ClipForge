@@ -1,4 +1,4 @@
-import type { FinishKeys, Operation, SequenceDocument, TrackMix } from '../base/sequenceAssembly'
+import type { FinishKeys, Operation, SequenceDocument, TrackMix } from '../../sequence/base/sequenceAssembly'
 
 /** Treatment of a recorded voice: each part with its own strength, and a missing part is off (docs/index.html#producao). */
 export type VoiceFinish = Partial<Record<string, number>>

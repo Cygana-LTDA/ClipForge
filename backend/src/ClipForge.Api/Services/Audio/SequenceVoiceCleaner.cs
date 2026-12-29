@@ -1,7 +1,9 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using ClipForge.Core.Audio;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Audio;
 
 /// <summary>
 /// The program that separates the voice from the rest: DeepFilterNet3 0.5.6, a ready-made executable with the model inside
@@ -105,7 +107,6 @@ public sealed class VoiceCleaner(IExternalProcessRunner runner, string? program 
 /// <summary>Interleaved 16-bit sound at 48 kHz, which is what the program reads and writes.</summary>
 internal sealed record VoicePcm(int Channels, short[] Samples)
 {
-    internal const int Header = 44;
     internal int Frames => Samples.Length / Channels;
 
     internal VoicePcm Slice(int from, int frames) => new(Channels, Samples[(from * Channels)..((from + frames) * Channels)]);
@@ -125,55 +126,18 @@ internal sealed record VoicePcm(int Channels, short[] Samples)
 
     internal byte[] ToWave()
     {
-        var bytes = new byte[Header + Samples.Length * 2];
-        WriteHeader(bytes, Channels, Samples.Length * 2L);
-        Buffer.BlockCopy(Samples, 0, bytes, Header, Samples.Length * 2);
+        var bytes = new byte[WavFile.HeaderBytes + Samples.Length * 2];
+        WavFile.WriteHeader(bytes, WavFile.Pcm, 16, Channels, Samples.Length * 2L);
+        Buffer.BlockCopy(Samples, 0, bytes, WavFile.HeaderBytes, Samples.Length * 2);
         return bytes;
     }
 
-    internal static void WriteHeader(Span<byte> bytes, int channels, long data)
-    {
-        "RIFF"u8.CopyTo(bytes);
-        BitConverter.TryWriteBytes(bytes[4..], checked((uint)(data + Header - 8)));
-        "WAVEfmt "u8.CopyTo(bytes[8..]);
-        BitConverter.TryWriteBytes(bytes[16..], 16);
-        BitConverter.TryWriteBytes(bytes[20..], (short)1);
-        BitConverter.TryWriteBytes(bytes[22..], (short)channels);
-        BitConverter.TryWriteBytes(bytes[24..], SequenceRenderPlan.SampleRate);
-        BitConverter.TryWriteBytes(bytes[28..], SequenceRenderPlan.SampleRate * channels * 2);
-        BitConverter.TryWriteBytes(bytes[32..], (short)(channels * 2));
-        BitConverter.TryWriteBytes(bytes[34..], (short)16);
-        "data"u8.CopyTo(bytes[36..]);
-        BitConverter.TryWriteBytes(bytes[40..], (uint)data);
-    }
-
     /// <summary>Null for anything other than a whole 16-bit WAV at 48 kHz with one or two channels.</summary>
-    internal static VoicePcm? Read(ReadOnlySpan<byte> bytes)
+    internal static VoicePcm? Read(byte[] bytes)
     {
-        if (bytes.Length < 12 || !bytes[..4].SequenceEqual("RIFF"u8) || !bytes[8..12].SequenceEqual("WAVE"u8)) return null;
-        var channels = 0;
-        for (var rest = bytes[12..]; rest.Length >= 8;)
-        {
-            var size = BitConverter.ToUInt32(rest[4..]);
-            var body = rest[8..];
-            if (size > body.Length) return null;
-            var chunk = body[..(int)size];
-            if (rest[..4].SequenceEqual("fmt "u8))
-            {
-                if (chunk.Length < 16 || BitConverter.ToInt16(chunk) != 1 || BitConverter.ToInt32(chunk[4..]) != SequenceRenderPlan.SampleRate ||
-                    BitConverter.ToInt16(chunk[14..]) != 16) return null;
-                channels = BitConverter.ToInt16(chunk[2..]);
-                if (channels is not (1 or 2)) return null;
-            }
-            else if (rest[..4].SequenceEqual("data"u8))
-            {
-                if (channels == 0 || chunk.Length % (2 * channels) != 0) return null;
-                var samples = new short[chunk.Length / 2];
-                System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>(chunk).CopyTo(samples);
-                return new(channels, samples);
-            }
-            rest = body[Math.Min(body.Length, (int)size + (int)(size & 1))..];
-        }
-        return null;
+        using var stream = new MemoryStream(bytes, writable: false);
+        if (WavFile.Find(stream) is not { Format: WavFile.Pcm, Bits: 16, Channels: 1 or 2, Rate: AudioFormat.SampleRate } sound ||
+            sound.Length % (2 * sound.Channels) != 0) return null;
+        return new(sound.Channels, MemoryMarshal.Cast<byte, short>(bytes.AsSpan((int)sound.Start, (int)sound.Length)).ToArray());
     }
 }

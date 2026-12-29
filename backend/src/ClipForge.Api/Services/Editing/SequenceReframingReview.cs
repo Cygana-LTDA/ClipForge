@@ -73,7 +73,7 @@ public sealed partial class SequenceReviewService
     {
         if (artifact.Name != SequenceReviewRenderer.ReframeName(frame, side) || artifact.ContentType != "image/png")
             throw new SequenceMediaException("A identidade do quadro de reenquadramento está inválida.");
-        return OpenVerifiedFileAsync(Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), artifact.Name),
+        return VerifiedFile.OpenAsync(Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), artifact.Name),
             artifact.Bytes, artifact.Sha256, "O quadro de reenquadramento está ausente ou alterado. Solicite uma nova execução.", ct);
     }
 }

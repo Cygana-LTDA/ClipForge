@@ -5,8 +5,8 @@ import type { ColorCapabilities, Grade } from '../../color/sequenceColor'
 import type { FadeOperation } from '../finish/sequenceFade'
 import type { SourceFraming } from '../framing/sequenceFraming'
 import type { PictureFit } from './sequenceFormat'
-import type { MusicBed, MusicOperation } from '../sound/sequenceMusic'
-import type { AudioFinish, VoiceCapabilities, VoiceFinish } from '../sound/sequenceVoice'
+import type { MusicBed, MusicOperation } from '../../audio/sequence/sequenceMusic'
+import type { AudioFinish, VoiceCapabilities, VoiceFinish } from '../../audio/sequence/sequenceVoice'
 
 export type TranscriptPin = { revisionId: string; contentHash: string }
 export type WordRange = { transcriptRevisionId: string; contentHash: string; startWordIndex: number; endWordIndex: number }

@@ -1,6 +1,7 @@
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
+using ClipForge.Api.Services.Audio;
 using ClipForge.Api.Services.Editing;
 using ClipForge.Core.Editing;
 using ClipForge.Core.Transcripts;
@@ -96,7 +97,7 @@ public sealed partial class SequenceVoiceRenderTests
 
         async Task<double[]> SideAsync(string side) => await DecodeAsync(await SavedSideAsync(side));
 
-        async Task<double> LoudnessAsync(string side) => (double)SequenceReviewRenderer.ParseLevel((await runner.RunAsync("ffmpeg", ["-hide_banner",
+        async Task<double> LoudnessAsync(string side) => (double)FfmpegLoudness.ReadLevel((await runner.RunAsync("ffmpeg", ["-hide_banner",
             "-nostats", "-i", await SavedSideAsync(side), "-af", "loudnorm=print_format=json", "-f", "null", "-"], default)).StandardError).IntegratedLufs!;
 
         async Task<double[]> SamplesAsync(SequenceReviewJob of, Guid revision)

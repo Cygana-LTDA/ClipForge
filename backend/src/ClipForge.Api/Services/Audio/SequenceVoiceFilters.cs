@@ -1,7 +1,8 @@
 using System.Numerics;
+using ClipForge.Core.Audio;
 using ClipForge.Core.Editing;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Audio;
 
 /// <summary>
 /// The measured side of a treatment: the level the filters are tuned for and the noise of this recording. It is not in the document,
@@ -58,7 +59,7 @@ internal static class SequenceVoiceFilters
     /// first sample of the stream there is only silence, which <c>aresample</c> fills in.</summary>
     internal static long WarmStart(long from, long streamStart, int rate)
     {
-        var step = rate / (long)BigInteger.GreatestCommonDivisor(rate, SequenceRenderPlan.SampleRate / Grid);
+        var step = rate / (long)BigInteger.GreatestCommonDivisor(rate, AudioFormat.SampleRate / Grid);
         var earliest = from - (long)WarmSeconds * rate;
         return earliest >= streamStart ? -Floor(-earliest, step) : Floor(streamStart, step);
 

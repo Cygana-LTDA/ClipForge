@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { followNarrationModels } from '../src/production/narration/narrationModels.ts'
-import { takeChoices } from '../src/production/narration/takeChoices.ts'
-import type { NarrationModel } from '../src/production/narration/productionNarrationApi.ts'
+import { followNarrationModels } from '../src/audio/narration/narrationModels.ts'
+import { takeChoices } from '../src/audio/narration/takeChoices.ts'
+import type { NarrationModel } from '../src/audio/narration/productionNarrationApi.ts'
 
 const model = (checking?: boolean): NarrationModel => ({
   id: 'modelo', version: '1', provider: 'gpu', modelSha256: 'a', voicesSha256: '', voices: checking ? [] : ['voz'],

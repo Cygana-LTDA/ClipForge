@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { API, request } from '../../shared/projectMedia'
-import type { Operation } from '../base/sequenceAssembly'
-import type { ReviewJob } from '../base/sequenceReviewApi'
-import type { AudioProfile as Profile } from '../base/sequenceFormat'
-import { useSequenceScreen } from '../base/useSequenceScreen'
+import type { Operation } from '../../sequence/base/sequenceAssembly'
+import type { ReviewJob } from '../../sequence/base/sequenceReviewApi'
+import type { AudioProfile as Profile } from '../../sequence/base/sequenceFormat'
+import { useSequenceScreen } from '../../sequence/base/useSequenceScreen'
 
 export type LevelAdjustment = 'measure' | 'gain' | 'normalize'
 export type StagePause = (operations: Operation[]) => boolean

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ClipForge.Core.Audio;
 
 namespace ClipForge.Core.Animation;
 
@@ -45,7 +46,7 @@ public sealed record AnimationSonifyTone(int Frame, string SceneId, int MetricIn
 /// </remarks>
 public static class AnimationSonify
 {
-    public const int SampleRate = 48000;
+    public const int SampleRate = AudioFormat.SampleRate;
     public const int SamplesPerFrame = SampleRate / AnimationTiming.Fps;
     /// <summary>HOLD_FRAMES of data-sound.* v1 (<c>animation/src/templates/data-sound/timing.ts</c>).</summary>
     public const int HoldFrames = 4;

@@ -12,7 +12,7 @@ import type {
   NarrationDecision, NarrationGeneration, NarrationJob, NarrationLanguage, NarrationModel, NarrationPreview, NarrationProfile, NarrationRevision,
   NarrationSegment, NarrationState, NarrationTranscriptStatus, PendingNarration, VoiceOption,
 } from './productionNarrationApi'
-import type { ProductionLanguage } from '../base/productionApi'
+import type { ProductionLanguage } from '../../production/base/productionApi'
 import '../../shared/ProductionMediaPanels.css'
 
 const jobLabels: Record<string, string> = {

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using ClipForge.Api.Services.Audio;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
@@ -148,8 +149,8 @@ public sealed partial class SequenceReviewRenderer
             const int chunk = 1 << 16;
             var from = stretch.Source;
             await using var file = File.Create(path);
-            var header = new byte[VoicePcm.Header];
-            VoicePcm.WriteHeader(header, 2, (stretch.To - stretch.From) * 4);
+            var header = new byte[WavFile.HeaderBytes];
+            WavFile.WriteHeader(header, WavFile.Pcm, 16, 2, (stretch.To - stretch.From) * 4);
             await file.WriteAsync(header, ct);
             var buffer = new short[2 * chunk];
             var bytes = new byte[4 * chunk];

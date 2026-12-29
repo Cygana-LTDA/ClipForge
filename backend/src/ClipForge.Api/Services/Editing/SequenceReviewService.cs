@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Audio;
 using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Editing;
 using Microsoft.Data.Sqlite;
@@ -76,33 +77,9 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var job = await ReadAsync(projectId, revisionId, jobId, ct);
         if (job.Result is not { } receipt)
             throw new KeyNotFoundException("O artefato ainda não foi confirmado.");
-        var stream = await OpenVerifiedFileAsync(ArtifactPath(receipt), receipt.Artifact.Bytes, receipt.Artifact.Sha256,
+        var stream = await VerifiedFile.OpenAsync(ArtifactPath(receipt), receipt.Artifact.Bytes, receipt.Artifact.Sha256,
             "O artefato confirmado está ausente ou alterado. Solicite uma nova execução.", ct);
         return (stream, receipt);
-    }
-
-    internal static async Task<FileStream> OpenVerifiedFileAsync(string path, long bytes, string sha256, string error,
-        CancellationToken ct)
-    {
-        FileStream? stream = null;
-        try
-        {
-            stream = File.OpenRead(path);
-            if (stream.Length != bytes || stream.Length == 0 || await HashAsync(stream, ct) != sha256)
-                throw new IOException();
-            stream.Position = 0;
-            return stream;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            if (stream is not null) await stream.DisposeAsync();
-            throw new SequenceMediaException(error);
-        }
-        catch
-        {
-            if (stream is not null) await stream.DisposeAsync();
-            throw;
-        }
     }
 
     internal async Task ProcessAsync(AppDbContext db, Job job, CancellationToken ct)

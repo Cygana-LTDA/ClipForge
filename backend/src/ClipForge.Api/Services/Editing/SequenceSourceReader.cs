@@ -154,5 +154,3 @@ public sealed class SequenceSourceReader(IExternalProcessRunner runner)
     private static long CheckSafe(long value) => value is >= -MaxSafeJsonInteger and <= MaxSafeJsonInteger
         ? value : throw new InvalidDataException();
 }
-
-public class SequenceMediaException(string message) : Exception(message);

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Animation;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services;
 using ClipForge.Core.Animation;
 using ClipForge.Core.Editing;
 
