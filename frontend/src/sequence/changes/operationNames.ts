@@ -30,8 +30,14 @@ export function describeOperation(operation: Operation, documents: SequenceDocum
 
 export const describeChange = ({ name, steps }: Change, documents: SequenceDocument[]) => name ?? describeOperation(steps[0], documents)
 
-/** The name of a version made by these changes. The API takes 120 letters. */
-export function nameOfChanges(changes: Change[], document: SequenceDocument) {
+/** How a version is called when nobody gave it a name: what was done, and to what. */
+const givenHere = /^(Dividir|Aparar|Apagar|Mover)\b.* · /
+/**
+ * The name of a version made by these changes. The one that the person gave to the version before stays; one that only said which gesture had
+ * made it would be about something else. The API takes 120 letters.
+ */
+export function nameOfChanges(changes: Change[], document: SequenceDocument, before?: string) {
+  if (before && !givenHere.test(before)) return before
   const more = changes.length > 1 ? ` e mais ${changes.length - 1}` : ''
   return describeChange(changes[0], [document]).slice(0, 120 - more.length) + more
 }

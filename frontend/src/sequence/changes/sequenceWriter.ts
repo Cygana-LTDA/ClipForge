@@ -20,8 +20,8 @@ export type Written = 'gesture' | 'apply' | 'leaving'
 export type Listener = {
   onWritten: (revision: RevisionInfo, how: Written) => void
   onActivity: (kind: 'command' | 'refusal', command: string, revisionId: string) => void
-  /** The name of a version, from what was done to make it. */
-  nameOf: (changes: Change[], document: SequenceDocument) => string
+  /** The name of a version, from what was done to make it and the name that the one before had. */
+  nameOf: (changes: Change[], document: SequenceDocument, before?: string) => string
 }
 
 /** One version still to be written. `panel`: another panel waits for the answer, and says itself what went wrong. */
@@ -167,10 +167,9 @@ export class SequenceWriter {
     }
   }
 
-  /** The name that a version had stays, unless it only said which gesture had made it: then it says what is done now. */
   private defaultName(list: Change[], document: SequenceDocument) {
     const { name } = this.core.saved.revision
-    return list.length && name.includes(' · ') ? this.listener.nameOf(list, document) : name
+    return list.length ? this.listener.nameOf(list, document, name) : name
   }
 
   /** Saves a gesture at once, or puts it after the changes that wait. False when it cannot be taken now. */

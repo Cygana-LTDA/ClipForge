@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { projectOperations } from '../src/sequence/base/projectOperations.ts'
+import type { Operation, SequenceDocument, TrackItem } from '../src/sequence/base/sequenceAssembly.ts'
+import { move, remove, split, step, subjectOf, trim, trimAtLine } from '../src/sequence/timeline/gestures.ts'
+import type { Answer, Subject } from '../src/sequence/timeline/gestures.ts'
+import { hold, marksOf } from '../src/sequence/timeline/magnet.ts'
+
+// The version of the examples: the pieces 1 [0, 120), 2 [120, 180) and 3 [180, 330) in a row, and 4 [400, 430) on another layer.
+const { document } = JSON.parse(readFileSync(new URL('../../backend/tests/ClipForge.Core.Tests/Fixtures/gestures.json', import.meta.url), 'utf8')) as { document: SequenceDocument }
+const bare: SequenceDocument = { ...document, broll: undefined, graphics: undefined, assembly: { ...document.assembly!, titles: undefined, music: undefined } }
+const ids = document.segments.map(segment => segment.id)
+const item = (of: SequenceDocument, trackId: string, index = 0) => {
+  const track = of.tracks.find(track => track.id === trackId)!
+  return subjectOf(of, track, track.items[index] as TrackItem)
+}
+const piece = (index: number, of = document) => item(of, 'video', index)
+const why = (answer: Answer) => 'why' in answer ? answer.why : ''
+const steps = (answer: Answer) => { assert.ok('steps' in answer, why(answer)); return answer.steps }
+const spans = (of: SequenceDocument, operations: Operation[]) => projectOperations(of, operations).segments.map(({ id, startFrame, endFrame }) => `${ids.indexOf(id) + 1}: ${startFrame}-${endFrame}`)
+
+test('dividing cuts the piece under the line, and the one that is chosen when both are there', () => {
+  assert.deepEqual(split(document, 130, null, 'new'), { name: 'Dividir · trecho 2', steps: [{ op: 'split', segmentId: ids[1], newSegmentId: 'new', atFrame: 130 }] })
+  const layers = { ...bare, segments: [...bare.segments, { ...bare.segments[0], id: 'over', startFrame: 0, endFrame: 200 }] }
+  assert.match(JSON.stringify(split(layers, 130, { kind: 'segment', id: 'over', start: 0, end: 200, called: '' }, 'new')), /"segmentId":"over"/)
+  assert.match(why(split(document, null, null, 'new')), /régua/)
+  assert.match(why(split(document, 350, null, 'new')), /nenhum trecho/)
+  assert.match(why(split(document, 120, null, 'new')), /bem no começo/)
+  assert.match(why(split({ ...document, segments: Array(50).fill(document.segments[0]) }, 60, null, 'new')), /50 trechos, o máximo/)
+})
+
+test('trimming at the line keeps what the line does not cut, and equals dividing there and deleting', () => {
+  const start = trimAtLine(bare, 'start', 130, null), end = trimAtLine(bare, 'end', 130, null)
+  assert.deepEqual([start, end], [
+    { name: 'Aparar o começo · trecho 2', at: 120, steps: [{ op: 'trim', segmentId: ids[1], fromFrame: 10, toFrame: 60, gap: 'close' }] },
+    { name: 'Aparar o fim · trecho 2', at: 130, steps: [{ op: 'trim', segmentId: ids[1], fromFrame: 0, toFrame: 10, gap: 'close' }] }])
+  assert.deepEqual(spans(bare, steps(end)), spans(bare, [{ op: 'split', segmentId: ids[1], newSegmentId: 'new', atFrame: 130 }, { op: 'delete', segmentId: 'new', gap: 'close' }]))
+  assert.deepEqual(spans(bare, steps(trimAtLine(bare, 'start', 130, null, true))), ['1: 0-120', '2: 130-180', '3: 180-330', '4: 400-430'])
+  assert.match(why(trimAtLine(bare, 'start', 120, null)), /já está no começo/)
+  assert.match(why(trimAtLine(bare, 'end', 120, null)), /não sobraria nada/)
+  // The line decides among the pieces, also when another one is chosen.
+  assert.equal((trimAtLine(bare, 'start', 10, piece(1, bare)) as { name: string }).name, 'Aparar o começo · trecho 1')
+  assert.match(why(trimAtLine(document, 'start', 440, item(document, 'broll:video'))), /fora do que você escolheu/)
+})
+
+test('an edge stops where the piece ends in the recording, and never leaves it empty', () => {
+  assert.match(why(trim(bare, piece(1, bare), 'start', 90)), /só encurta/)
+  assert.match(why(trim(bare, piece(1, bare), 'end', 400)), /Inserir/)
+  assert.deepEqual(steps(trim(bare, piece(1, bare), 'start', 999)), [{ op: 'trim', segmentId: ids[1], fromFrame: 59, toFrame: 60, gap: 'close' }])
+})
+
+test('deleting closes the space, unless the person asks for it empty', () => {
+  assert.deepEqual(remove(bare, piece(1, bare)), { name: 'Apagar · trecho 2', at: 120, steps: [{ op: 'delete', segmentId: ids[1], gap: 'close' }] })
+  assert.deepEqual(spans(bare, steps(remove(bare, piece(1, bare), true))), ['1: 0-120', '3: 180-330', '4: 400-430'])
+  assert.match(why(remove(document, null)), /Escolha antes/)
+  const over = { ...bare, segments: bare.segments.map((segment, index) => index === 3 ? { ...segment, startFrame: 130, endFrame: 160 } : segment) }
+  assert.match(why(remove(over, piece(1, over))), /outra camada.*Shift/i)
+  assert.ok('steps' in remove(over, piece(1, over), true))
+})
+
+test('what has a time of its own cannot be left after the end of the video', () => {
+  const late = { ...bare, assembly: { ...bare.assembly!, titles: [{ ...document.assembly!.titles![0], startFrame: 400, endFrame: 450, text: 'Fim' }] } }
+  assert.match(why(remove(late, piece(0, late))), /O título «Fim» termina em 0:15,0, depois do fim novo do vídeo/)
+  assert.ok('steps' in remove(late, piece(0, late), true))
+})
+
+test('a piece dropped over another changes the order, and everything settles', () => {
+  const later = move(bare, piece(0, bare), 40), earlier = move(bare, piece(2, bare), 10)
+  assert.deepEqual(spans(bare, steps(later)), ['2: 0-60', '1: 60-180', '3: 180-330', '4: 400-430'])
+  assert.deepEqual([(later as { beside?: string }).beside, 'at' in later && later.at], ['antes do trecho 3', 60])
+  assert.deepEqual(spans(bare, steps(earlier)), ['3: 0-150', '1: 150-270', '2: 270-330', '4: 400-430'])
+  // How each one appears and goes away is what it was.
+  const fades = (of: SequenceDocument) => Object.fromEntries(of.assembly!.segments.map(entry => [entry.input.id, [entry.video?.fade, entry.audio?.fade]]))
+  assert.deepEqual(fades(projectOperations(bare, steps(later))), fades(bare))
+  assert.deepEqual(spans(bare, steps(move(bare, piece(0, bare), 209))), ['2: 0-60', '3: 60-210', '1: 210-330', '4: 400-430'])
+})
+
+test('in a free place it stays there, and near a neighbour it leans on it', () => {
+  assert.deepEqual(move(bare, piece(1, bare), 340), { name: 'Mover · trecho 2', start: 340, at: 340, steps: [{ op: 'move', segmentId: ids[1], atFrame: 340 }] })
+  const spaced = projectOperations(bare, [{ op: 'move', segmentId: ids[1], atFrame: 360 }])
+  assert.deepEqual(steps(move(spaced, subjectOf(spaced, spaced.tracks[0], spaced.tracks[0].items[2]), 325)), [{ op: 'move', segmentId: ids[1], atFrame: 330 }])
+  assert.match(why(move(bare, piece(1, bare), 122)), /mesmo lugar/)
+})
+
+test('with the keyboard a piece changes places with its neighbour', () => {
+  assert.deepEqual(spans(bare, steps(step(bare, piece(1, bare), -1, 3))), ['2: 0-60', '1: 60-180', '3: 180-330', '4: 400-430'])
+  assert.deepEqual([why(step(bare, piece(0, bare), -1, 3)), why(step(bare, piece(2, bare), 1, 3))], ['Já é o primeiro.', 'Já é o último.'])
+})
+
+test('a change of order that needs more operations than a version takes says so', () => {
+  const many = (count: number): SequenceDocument => ({ ...bare, durationFrames: count * 10, segments: Array.from({ length: count }, (_, index) => ({ ...bare.segments[1], id: `s${index}`, startFrame: index * 10, endFrame: index * 10 + 10 })),
+    assembly: { ...bare.assembly!, segments: Array.from({ length: count }, (_, index) => ({ ...bare.assembly!.segments[1], input: { id: `s${index}`, captions: [] }, startFrame: index * 10 })) } })
+  const first: Subject = { kind: 'segment', id: 's0', start: 0, end: 10, called: 'trecho 1' }
+  assert.ok(steps(move(many(46), first, 450)).length <= 50)
+  assert.match(why(move(many(50), first, 490)), /trechos demais.*49/)
+})
+
+test('titles, images and animations move and change size by their own operation, with all that they had', () => {
+  const title = item(document, 'titles:timed'), broll = item(document, 'broll:video'), graphic = item(document, 'graphics:overlay')
+  const [{ op, ...moved }] = steps(move(document, title, title.start + 7)) as [{ op: 'put-title' } & NonNullable<NonNullable<SequenceDocument['assembly']>['titles']>[number]]
+  const before = document.assembly!.titles![0]
+  assert.deepEqual([op, moved], ['put-title', { ...before, startFrame: before.startFrame + 7, endFrame: before.endFrame + 7 }])
+  const short = steps(trim(document, title, 'end', title.start + 2))[0] as { fadeInFrames?: number; fadeOutFrames?: number }
+  assert.ok((short.fadeInFrames ?? 0) + (short.fadeOutFrames ?? 0) <= 2)
+  const image = document.broll!.items[0]
+  const put = steps(move(document, broll, broll.start + 5))[0]
+  assert.deepEqual(put, { op: 'put-broll', id: image.id, assetId: image.asset.id, startFrame: broll.start + 5, endFrame: broll.end + 5, creditsConfirmed: true, ...(image.picture && { picture: image.picture }) })
+  const animation = document.graphics!.items[0]
+  assert.equal((steps(move(document, graphic, graphic.start + 3))[0] as { fromFrame: number }).fromFrame, animation.fromFrame)
+  assert.match(why(trim(document, graphic, 'end', graphic.end - 5)), /desenhada de novo/)
+  for (const answer of [move(document, title, title.start + 7), move(document, broll, broll.start + 5), trim(document, broll, 'start', broll.start + 9)]) assert.match((answer as { name: string }).name, /^(Mover|Aparar o começo) · (título|B-roll) «/)
+})
+
+test('two images are never one over the other: the second leans on the first', () => {
+  const [first] = document.broll!.items
+  const two = { ...document, broll: { ...document.broll!, items: [first, { ...first, id: 'second', startFrame: 200, endFrame: 240 }] } }
+  const second: Subject = { kind: 'broll', id: 'second', start: 200, end: 240, called: '' }
+  assert.equal((move(two, second, first.startFrame + 30) as { start: number }).start, first.endFrame)
+})
+
+test('captions, music and the title of a piece say where they are changed', () => {
+  assert.match(why(move(document, item(document, 'captions'), 0)), /anda com a fala/)
+  assert.match(why(remove(document, item(document, 'finish:titles'))), /Título do trecho/)
+  assert.equal(steps(remove(document, item(document, 'captions')))[0].op, 'delete-caption')
+  const music = document.tracks.find(track => track.kind === 'music')!
+  assert.deepEqual(steps(remove(document, subjectOf(document, music, music.items[0]))), [{ op: 'delete-music' }])
+})
+
+test('the magnet holds at the line, the cuts and the words, and lets go out of its reach', () => {
+  const at = document.segments[1].sourceStartSeconds
+  const words = [{ startSeconds: at + .51, endSeconds: at + .99 }]
+  const marks = marksOf(bare, 77, words)
+  for (const mark of [0, 77, 120, 120 + 15, 120 + 30, 180, 330, 450]) assert.ok(marks.includes(mark), `${mark}`)
+  assert.ok(!marksOf(bare, null, words, [ids[1]]).includes(135))
+  assert.deepEqual(hold([118, 60], marks, 5), { by: 2, mark: 120 })
+  assert.deepEqual(hold([58, 118], marks, 1), null)
+  assert.deepEqual(hold([100, 181], marks, 4), { by: -1, mark: 180 })
+})
