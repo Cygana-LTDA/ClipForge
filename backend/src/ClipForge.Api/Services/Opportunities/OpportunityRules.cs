@@ -127,15 +127,11 @@ internal static class OpportunityRules
         });
     }
 
-    public static bool IsIdentifier(string? value, bool allowPlus = false) => value is { Length: > 0 and <= 128 } &&
-        value.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-' or ':'
-            || (allowPlus && character == '+'));
-
     public static void ValidateActor(ProductionActor? actor)
     {
-        if (actor?.RequestId is not null && !IsIdentifier(actor.RequestId)
-            || actor?.IsAgent == true && (!IsIdentifier(actor.RequestId) || !IsIdentifier(actor.AgentRunId)
-                || !IsIdentifier(actor.Skill) || !IsIdentifier(actor.SkillVersion, allowPlus: true)))
+        if (actor?.RequestId is not null && !RequestIdentifier.IsIdentifier(actor.RequestId)
+            || actor?.IsAgent == true && (!RequestIdentifier.IsIdentifier(actor.RequestId) || !RequestIdentifier.IsIdentifier(actor.AgentRunId)
+                || !RequestIdentifier.IsIdentifier(actor.Skill) || !RequestIdentifier.IsIdentifier(actor.SkillVersion, allowPlus: true)))
             throw Invalid("invalid_actor", "Use identificadores válidos e identifique a execução, a Skill e sua versão em ações de agentes.");
     }
 

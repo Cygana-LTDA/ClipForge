@@ -255,7 +255,7 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
 
     private static void RequireKey(string key)
     {
-        if (!IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw Invalid("invalid_idempotency_key", "Informe um Idempotency-Key válido de até 128 caracteres.");
     }
 
