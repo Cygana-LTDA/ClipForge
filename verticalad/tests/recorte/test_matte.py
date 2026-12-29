@@ -8,6 +8,7 @@ goes to Git: GPL-3.0)."""
 import json
 import shutil
 import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -330,3 +331,8 @@ def test_a_loose_matte_is_converted_by_the_grade_of_the_ad(tmp_path, fake_model,
     src = _video(tmp_path / "a.mp4", 30, 0.2)
     assert command.main([str(src), "--edit", "edit.json", "--out", str(tmp_path / "R1"), "--cuts", "none", "--warmup", "0"]) == 0
     assert asked == [("edit.json", str(src), False, 30)] and seen == ["negate"]
+
+
+def test_the_command_of_the_cut_out_opens_from_any_folder(tmp_path):
+    done = subprocess.run([sys.executable, command.__file__, "--help"], cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    assert done.returncode == 0 and "--preview" in done.stdout, done.stderr
