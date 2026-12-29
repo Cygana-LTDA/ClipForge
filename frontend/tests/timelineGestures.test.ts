@@ -265,6 +265,18 @@ test('the right button shows the gestures of the item, at most eight, with icon,
   assert.deepEqual(await saved(), [[0, 10], [20, 30]])
 })
 
+test('Esc closes the menu that has nothing to choose, and the keys work again', { skip }, async () => {
+  await open({ rest: '&named', at: 12 })
+  await page.click(lane(0, 'titles'), 'right')
+  await page.until('document.querySelector("[role=menu]")')
+  assert.match(await text('[role=menu]'), /Este título dura o trecho inteiro/)
+  await page.key('ArrowDown')
+  await page.key('Escape')
+  await page.until('!document.querySelector("[role=menu]")')
+  await page.key('b', { ctrl: true })
+  await done('Dividir · trecho 2')
+})
+
 test('quick gestures are all on the screen at once and are saved in order', { skip }, async () => {
   await open({ at: 4 })
   await page.evaluate('window.hold = true')

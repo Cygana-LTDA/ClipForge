@@ -1,7 +1,7 @@
 /**
  * The whole of a project in Edição, with a server of make-believe: a version with three stretches, that takes the changes and saves them
  * (tests/editingDesk.test.ts, tests/waitingChanges.test.ts, tests/timelineGestures.test.ts). `?empty`: no version yet. `?layers`: with a title, an image and an animation
- * over the video. `?words`: the recording has a transcript. `?twice`: a second layer uses a part of the recording again,
+ * over the video. `?named`: the first stretch has a title of its own. `?words`: the recording has a transcript. `?twice`: a second layer uses a part of the recording again,
  * and comes first in the list of stretches. `window.refuse`: what the server answers to the next change,
  * as an error. `window.drop`: the next one does not reach it. `window.hold`: they wait until `window.letGo()`. `window.overtake()`: another version is
  * saved somewhere else.
@@ -53,6 +53,7 @@ const documentOf = (stretches: Stretch[]) => ({
     { id: 'video', kind: 'video', unit: 'frame', items: stretches.map(([id, start, end]) => ({ id: `${id}:video`, segmentId: id, start, end, source: { streamIndex: 0, startPts: start, endPts: end } })) },
     ...query.has('twice') ? [{ id: 'video-2', kind: 'video', unit: 'frame', items: [{ id: 'z:video', segmentId: 'z', start: 750, end: 900, source: { streamIndex: 0, startPts: 360, endPts: 510 } }] }] : [],
     { id: 'audio', kind: 'audio', unit: 'sample', items: stretches.map(([id, start, end]) => ({ id: `${id}:audio`, segmentId: id, start: start * 1600, end: end * 1600, source: { streamIndex: 1, startPts: start * 1600, endPts: end * 1600 } })) },
+    ...query.has('named') ? [{ id: 'finish:titles', kind: 'titles', unit: 'frame', items: [item('a', 0, 300, { text: 'Do trecho' })] }] : [],
     ...[{ id: 'captions', kind: 'captions', items: [] }, { id: 'music', kind: 'music', items: [] }, ...layers].map(track => ({ ...track, unit: 'frame' }))],
   ...(own && { broll: { baseVersion: 1, items: [over.image] }, graphics: { baseVersion: 1, items: [over.graphic] } }),
   assembly: { ...(own && { titles: [over.title] }), durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],

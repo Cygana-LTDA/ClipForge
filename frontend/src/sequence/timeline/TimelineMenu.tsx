@@ -21,7 +21,8 @@ export default function TimelineMenu({ at, subject, onAct, onClose }: { at: { x:
   useLayoutEffect(() => {
     const { width, height } = menu.current!.getBoundingClientRect()
     setPlace({ left: Math.max(4, Math.min(at.x, window.innerWidth - width - 4)), top: at.y + height + 4 > window.innerHeight ? Math.max(4, at.y - height) : at.y })
-    menu.current!.querySelector('button')?.focus()
+    // With nothing to choose the menu itself has the keyboard, or Esc would not get here.
+    ;(menu.current!.querySelector('button') ?? menu.current!).focus()
   }, [at])
   useEffect(() => {
     const away = (event: Event) => { if (!(event.target instanceof Node) || !menu.current?.contains(event.target)) close.current() }
@@ -32,12 +33,12 @@ export default function TimelineMenu({ at, subject, onAct, onClose }: { at: { x:
     return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('blur', gone); window.removeEventListener('resize', gone) }
   }, [])
 
-  return createPortal(<div ref={menu} className="timeline-menu" role="menu" aria-label={`O que fazer com ${subject.called}`} style={place} onContextMenu={event => event.preventDefault()}
+  return createPortal(<div ref={menu} className="timeline-menu" role="menu" tabIndex={-1} aria-label={`O que fazer com ${subject.called}`} style={place} onContextMenu={event => event.preventDefault()}
     onKeyDown={event => {
       const all = [...menu.current!.querySelectorAll('button')]
       const from = all.indexOf(event.target as HTMLButtonElement)
       const to = { ArrowDown: (from + 1) % all.length, ArrowUp: (from + all.length - 1) % all.length, Home: 0, End: all.length - 1 }[event.key]
-      if (to !== undefined) all[to].focus()
+      if (to !== undefined) all[to]?.focus()
       else if (event.key === 'Escape' || event.key === 'Tab') onClose()
       else return
       event.preventDefault()
