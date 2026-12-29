@@ -32,6 +32,7 @@ const MODULE = path.resolve(__dirname, '..');
 const ROOT = path.resolve(MODULE, '..');
 const BRANDS = path.join(ROOT, 'skills', 'clipforge-vertical-ad', 'brands');   // the same as module_home.BRANDS_DIR
 const puppeteer = require(path.join(MODULE, 'renderer/node_modules/puppeteer-core'));
+const { findBrowser } = require('../../media/browser.cjs');
 const { look } = require('./look.js');
 
 const args = process.argv.slice(2);
@@ -43,13 +44,6 @@ const WORK = path.join(HERE, 'work');
 fs.mkdirSync(WORK, { recursive: true });
 const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
 const covers = cfg.covers || [cfg];
-
-function browserPath() {
-  const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'];
-  return c.find(x => x && fs.existsSync(x));
-}
 
 const rel = p => path.isAbsolute(p) ? p : path.join(HERE, p);
 const NO_BROWSER = /\.(heic|heif|tif|tiff)$/i;          // formats Chrome cannot draw
@@ -193,7 +187,7 @@ document.fonts.ready.then(() => {
 }
 
 (async () => {
-  const exe = browserPath();
+  const exe = findBrowser();
   if (!exe) throw new Error('Chrome/Edge não encontrado (defina CHROME_PATH)');
   const browser = await puppeteer.launch({ executablePath: exe, headless: true, args: ['--allow-file-access-from-files'] });
   try {

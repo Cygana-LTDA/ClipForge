@@ -317,6 +317,11 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # (PERSON_FILES) and what the API copies are further down. test_suite_map.py reads who imports media/ and fails when a suite is missing
     (r"media/(?!tests/|.*\.md$)", {"vertical-ad": None, "scene3d": AD_USERS_SCENE3D, "library": None,
                                    "scripts": ["test_ad_subjects.py", "test_retrato_modulos.py", "test_suite_map.py"]}),
+    # the browser of the machine: who opens it, the tests that ask if there is one, and the example of the API, which reads the list
+    (r"media/browser.*$", {"carousel": None}),
+    (r"media/(__init__\.py|browser\.py|browsers\.json)$", {"motion-composer": None}),
+    (r"media/(browser\.cjs|browsers\.json)$", {"api": ["--filter", "FullyQualifiedName~MotionRendering"]}),
+    (r"(media/browser.*|carousel/[^/]*\.cjs)$", {"scripts": ["test_browser_choice.py"]}),
     # the painter of the carousel: the API draws the video with it, and the screen draws the preview and reads the types of the document
     (r"carousel/(?!.*\.md$)", {"carousel": None}),
     (r"carousel/(?!tests/|.*\.md$)", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
@@ -386,7 +391,10 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"scene3d/((__init__|for_ad)|(validate|lint)/(__init__|\w+)|library/(__init__|catalog|credits|imagesize))\.py$", {"vertical-ad": ["test_scene3d_source.py", "test_scene_move.py"]}),
     (r"scene3d/(for_ad\.py|person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
     (r"backend/src/ClipForge\.Api/appsettings\.json$", {"scripts": ["test_ffmpeg_version.py"]}),
-    (r"library/index\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
+    # what the library asks the ad to draw with, and its stamp reads
+    (r"verticalad/scripts/revisao/library_(page\.py|samples\.js)$", {"library": None}),
+    # the ad asks for the card of a sound by the command of the library
+    (r"library/(__main__|index|paths|contract|exporters/(__init__|audio))\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
     (r"scheduler/scheduler\.py$", {"audio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),
     (r"media/(__init__|face|media_tools)\.py$", {"worker": ["test_reframing_follow.py"]}),
     # a test that starts to read another module needs a rule here

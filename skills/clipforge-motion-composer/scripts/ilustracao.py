@@ -27,12 +27,17 @@ from __future__ import annotations
 import json
 import random
 import re
-import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Callable
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
+# No fim do sys.path: nada da raiz do repositório pode vencer a biblioteca padrão.
+if (_RAIZ := str(SCRIPTS_DIR.parents[2])) not in sys.path:
+    sys.path.append(_RAIZ)
+from media import browser  # noqa: E402
+
 BRANDS = SCRIPTS_DIR.parents[1] / "clipforge-vertical-ad" / "brands"
 ILUS_W = 660
 
@@ -58,18 +63,11 @@ def definir_paleta(**cores: str) -> tuple[str, ...]:
 def _rgba(hexa: str, alfa: str) -> str:
     return f"rgba({','.join(str(int(hexa[i:i + 2], 16)) for i in (1, 3, 5))},{alfa})"
 
-CHROMES = (r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-           r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-           r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
-
 
 def achar_chrome() -> str:
-    for c in CHROMES:
-        if Path(c).exists():
-            return c
-    for nome in ("chrome", "google-chrome", "chromium", "msedge"):
-        if shutil.which(nome):
-            return shutil.which(nome)
+    """O de `CHROME_PATH`, o primeiro da lista do projeto (`media/browsers.json`) ou o que só se acha pelo nome."""
+    if achado := browser.find() or browser.on_path():
+        return achado
     raise FileNotFoundError("Chrome ou Edge não encontrado para exportar as ilustrações")
 
 

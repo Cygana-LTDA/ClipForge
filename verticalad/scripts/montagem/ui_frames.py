@@ -14,7 +14,7 @@ import adlib
 import module_home
 import scheduler
 from build_cache import StageReceipt, tree_content
-from media import media_tools
+from media import browser, media_tools
 from media.keys import content_hash, file_stamp, input_key, tool_stamp
 
 
@@ -25,14 +25,10 @@ def frames_receipt(ed: adlib.Edit, work: Path, overlay: Path | None = None) -> S
     renderer = module_home.MODULE_DIR / "renderer"
     frames = [work / "ov" / f"o_{i:04d}.png" for i in range(ed.total_frames)]
     dependencies = work / ".build-cache" / "frame-dependencies.json"
-    # Same candidates as frames.js's browserPath(). When that executable changes, its
-    # screenshots and font rendering must be regenerated even if the overlay bytes stayed put.
-    browsers = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
-                "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-                "C:/Program Files/Microsoft/Edge/Application/msedge.exe"]
     key = input_key("frames-v1", ed.fps, ed.total_frames, tree_content(overlay or work / "overlay"),
-                    [content_hash(renderer / name) for name in ("frames.js", "probe.js", "package-lock.json")],
-                    tool_stamp("node"), [file_stamp(Path(path)) if path else None for path in browsers],
+                    [content_hash(p) for p in (*(renderer / name for name in ("frames.js", "probe.js", "package-lock.json")), browser.FINDER)],
+                    # When the browser that opens changes, its screenshots and the drawing of the letters are made again even if the overlay stayed put.
+                    tool_stamp("node"), file_stamp(Path(found)) if (found := browser.find()) else None,
                     *adlib.browser_args(ed))
     return StageReceipt(work, "frames", key, [work / "rects.json", work / "frames-sigs.json", dependencies, *frames])
 

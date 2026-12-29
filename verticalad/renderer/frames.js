@@ -53,6 +53,7 @@ const reuseSigs = arg('reuse-sigs', null);
 const dependenciesFile = arg('cache-dependencies', null);
 const probing = !!(rectsFile || sigsFile || probeOnly || reuseFrom || dependenciesFile);
 const crypto = require('crypto');
+const { findBrowser } = require('../../media/browser.cjs');
 // Repeated in determinism.cjs (BASE, CONFIGS.software), which measures both; a test compares them.
 const BASE = ['--allow-file-access-from-files', '--force-color-profile=srgb'];
 const BROWSERS = {
@@ -63,9 +64,7 @@ const browserMode = arg('browser', 'gpu');
 if (!Object.hasOwn(BROWSERS, browserMode)) { console.error(`--browser must be gpu or software, got ${browserMode}`); process.exit(1); }
 
 function browserPath() {
-  const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'];
-  const p = c.find(x => x && fs.existsSync(x));
+  const p = findBrowser();
   if (!p) throw new Error('Chrome/Edge not found; set CHROME_PATH');
   return p;
 }

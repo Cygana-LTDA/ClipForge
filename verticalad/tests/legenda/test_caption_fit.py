@@ -4,9 +4,7 @@ up to +86 px, because the preview only probed ~12 key frames. safearea.py gives 
 and rule, measures caption groups in the overlay page (renderer/capfit.js) and, with the opt-in
 captions.fitSafe, splits the groups that do not fit at word boundaries."""
 import json
-import os
 import shutil
-from pathlib import Path
 
 import pytest
 
@@ -16,6 +14,7 @@ import overlay_folder
 import safearea
 import words_stage
 from formats import zones
+from media import browser
 
 CENTRE, Y0, Y1 = 540, 1140, 1222
 
@@ -116,14 +115,8 @@ def test_fitsafe_is_a_boolean_opt_in(tmp_path):
 
 # ---------------------------------------------------------------- capfit.js in the real page
 
-def _browser():
-    c = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
-         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe"]
-    return next((x for x in c if x and Path(x).exists()), None)
-
-
 real_page = pytest.mark.skipif(
-    not shutil.which("node") or _browser() is None
+    not shutil.which("node") or browser.find() is None
     or not (module_home.MODULE_DIR / "renderer" / "node_modules" / "puppeteer-core").exists(),
     reason="needs node, Chrome/Edge and the renderer's node_modules")
 

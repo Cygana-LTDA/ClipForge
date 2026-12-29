@@ -164,6 +164,19 @@ def test_estrela_do_irisac_vem_do_logotipo(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------- navegador
+def test_o_navegador_de_chrome_path_vem_primeiro_e_o_do_path_por_ultimo(tmp_path, monkeypatch):
+    meu = tmp_path / "chrome.exe"
+    meu.write_bytes(b"")
+    monkeypatch.setenv("CHROME_PATH", str(meu))
+    assert il.achar_chrome() == str(meu)
+    monkeypatch.setattr(il.browser, "find", lambda: None)
+    monkeypatch.setattr(il.browser.shutil, "which", lambda nome: f"/x/{nome}" if nome == "chromium" else None)
+    assert il.achar_chrome() == "/x/chromium"
+    monkeypatch.setattr(il.browser.shutil, "which", lambda nome: None)
+    with pytest.raises(FileNotFoundError, match="Chrome ou Edge não encontrado"):
+        il.achar_chrome()
+
+
 def test_a_pagina_vira_png_transparente_no_dobro_do_tamanho(tmp_path):
     try:
         il.achar_chrome()

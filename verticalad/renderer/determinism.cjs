@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const puppeteer = require('puppeteer-core');
+const { findBrowser } = require('../../media/browser.cjs');
 
 const [html, outdir] = process.argv.slice(2);
 function arg(name, def) { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : def; }
@@ -18,9 +19,7 @@ const frames = arg('list', '').split(',').filter(Boolean).map(Number);
 if (!html || !outdir || !frames.length || frames.some(f => !Number.isInteger(f) || f < 0)) throw new Error('usage: see the header');
 
 function browserPath() {
-  const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'];
-  const p = c.find(x => x && fs.existsSync(x));
+  const p = findBrowser();
   if (!p) throw new Error('Chrome/Edge not found; set CHROME_PATH');
   return p;
 }

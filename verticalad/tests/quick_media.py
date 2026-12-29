@@ -12,7 +12,9 @@ import os
 import subprocess
 from pathlib import Path
 
-ENV = "CHROME_PATH"
+from media import browser
+
+ENV = browser.ENV
 SLOW = ("medium", "slow")
 # ultrafast alone would drop the B-frames, the CABAC, the 8x8 transform and the keyframe at a scene cut. The blocks are
 # joined around exactly those (reordered timestamps, parameter sets, closed groups), so they stay.
@@ -20,8 +22,7 @@ HURRY = ["-preset", "ultrafast", "-bf", "3", "-coder", "1", "-sc_threshold", "40
 
 
 def common_chrome() -> str | None:
-    paths = (Path(f"C:/Program Files{x86}/Google/Chrome/Application/chrome.exe") for x86 in ("", " (x86)"))
-    return next((str(p) for p in paths if p.is_file()), None)
+    return next((p for p in browser.LIST["paths"] if p.endswith("/chrome.exe") and Path(p).is_file()), None)
 
 
 def use_test_browser(shell: Path | None) -> str | None:

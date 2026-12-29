@@ -6,6 +6,8 @@ import os
 import re
 from pathlib import Path
 
+from media import checkout
+
 ROOT = Path(__file__).resolve().parents[1]
 # The brand kits live in the Skill of the ad, and the manifest of the animation cites their fonts (docs/index.html#kits-de-marca).
 KITS = "skills/clipforge-vertical-ad/brands"
@@ -13,15 +15,7 @@ KITS = "skills/clipforge-vertical-ad/brands"
 
 def main_checkout(root: Path = ROOT) -> Path:
     """The main checkout of a worktree, where the folders outside Git live (Clips/, models/); `root` itself outside one."""
-    marker = root / ".git"
-    try:
-        if not marker.is_file():
-            return root
-        gitdir = Path(marker.read_text(encoding="utf-8").strip().removeprefix("gitdir:").strip())
-        common = (gitdir / (gitdir / "commondir").read_text(encoding="utf-8").strip()).resolve()
-    except OSError:
-        return root
-    return common.parent if common.name == ".git" else root
+    return checkout.main_checkout(root) or root
 
 
 def written(path: Path, root: Path = ROOT) -> str:

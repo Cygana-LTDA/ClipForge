@@ -16,17 +16,14 @@ import pytest
 
 import cover_frames
 import module_home
-from media import matte
+from media import browser, matte
 from media import media_tools
 
 COVER = module_home.MODULE_DIR / "covers" / "cover.js"
 PUPPETEER = module_home.MODULE_DIR / "renderer" / "node_modules" / "puppeteer-core"
-BROWSERS = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
-            "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-            "/usr/bin/google-chrome", "/usr/bin/chromium"]
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 needs_browser = pytest.mark.skipif(shutil.which("node") is None or not PUPPETEER.exists()
-                                   or not any(b and os.path.exists(b) for b in BROWSERS),
+                                   or browser.find() is None,
                                    reason="needs node, renderer/node_modules and Chrome or Edge")
 
 

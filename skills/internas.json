@@ -8,7 +8,6 @@
   "audio/narracao/voicebase/transcribe_batch.py": "Processo que o comando da base de voz abre para transcrever as gravações de uma vez.",
   "carousel/motion.cjs": "Desenha o carrossel quando a API pede o quadro ou o vídeo; o agente usa as rotas do carrossel.",
   "carousel/svg.cjs": "Transforma SVG em PNG quando a API importa um arquivo no carrossel; ninguém o roda à mão.",
-  "library/previews/verticalad_page.py": "Monta a página que o comando de prévias da biblioteca fotografa; ninguém o roda à mão.",
   "pixelstudio/acervo/lugares/sala_atomx.py": "Rodar o arquivo de um lugar só mostra o próprio lugar; o agente usa a folha do acervo.",
   "pixelstudio/acervo/lugares/sala_irisac.py": "Rodar o arquivo de um lugar só mostra o próprio lugar; o agente usa a folha do acervo.",
   "pixelstudio/acervo/lugares/sala_lotus.py": "Rodar o arquivo de um lugar só mostra o próprio lugar; o agente usa a folha do acervo.",
@@ -31,6 +30,7 @@
   "skills/clipforge-animation-benchmarks/scripts/render/dxgi-adapters.ps1": "O bench.mjs da medição o chama para achar a placa de vídeo; ninguém o roda à mão.",
   "skills/clipforge-animation-benchmarks/scripts/voice/tts_worker.py": "Processo que o supervise.py do teste de vozes abre para cada motor; ninguém o roda sozinho.",
   "verticalad/scripts/material/gaze_worker.py": "Processo que o mapa de vozes abre para medir o olhar, no ambiente Python separado.",
+  "verticalad/scripts/revisao/library_page.py": "Desenha as cenas e as legendas que o comando de prévias da biblioteca pede; ninguém o roda à mão.",
   "worker/matting/person.py": "A API o roda quando a máscara da pessoa é pedida na Edição; o agente usa a revisão da sequência.",
   "worker/reframing/detect.py": "A API o roda no reenquadramento assistido da Edição; o agente pede a proposta pela tela ou pela rota.",
   "worker/transcription/install_model.py": "Instalação de um modelo de transcrição, feita uma vez pelo usuário e explicada no README.md da raiz."

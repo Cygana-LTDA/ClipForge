@@ -5,18 +5,11 @@
 // The SVG is decoded as an <img> from a data URL, so Chromium runs no script inside it and fetches no
 // external resource. Only the root size is read and rewritten; the drawing itself is untouched.
 const fs = require('node:fs/promises');
-const { existsSync } = require('node:fs');
 const puppeteer = require('puppeteer-core');
+const { findBrowser } = require('../media/browser.cjs');
 
 function browserPath() {
-  const candidates = [
-    process.env.CHROME_PATH,
-    'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-    'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-    '/usr/bin/chromium', '/usr/bin/google-chrome',
-  ];
-  const browser = candidates.find(path => path && existsSync(path));
+  const browser = findBrowser();
   if (!browser) throw new Error('Chrome ou Edge não encontrado. Configure CHROME_PATH.');
   return browser;
 }

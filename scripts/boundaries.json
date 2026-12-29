@@ -8,14 +8,14 @@
       "isolated": ["narracao"]
     },
     "backend": {"what": "API e Core"},
-    "carousel": {"what": "o desenhista do carrossel em vídeo, o mesmo na prévia e no arquivo; não usa nenhum outro módulo"},
+    "carousel": {"what": "o desenhista do carrossel em vídeo, o mesmo na prévia e no arquivo; dos outros módulos, só acha o navegador por media/"},
     "docs": {"what": "a referência de arquitetura e os programas dela"},
     "formats": {"what": "formatos de vídeo e áreas cobertas pelos aplicativos, de todos"},
     "frontend": {"what": "tela"},
     "library": {"what": "lista única do que cada módulo tem para reusar"},
     "media": {
-      "what": "vídeo, recorte da pessoa, rosto, gravação segura e cache, para todos os módulos; não usa nenhum deles",
-      "door": ["media.checkout", "media.face", "media.keys", "media.matte", "media.media_cache", "media.media_tools", "media.safe_write"]
+      "what": "vídeo, recorte da pessoa, rosto, navegador da máquina, gravação segura e cache, para todos os módulos; não usa nenhum deles",
+      "door": ["media.browser", "media/browser.cjs", "media.checkout", "media.face", "media.keys", "media.matte", "media.media_cache", "media.media_tools", "media.safe_write"]
     },
     "pixelstudio": {"what": "estúdio de pixel art"},
     "scene3d": {"what": "Cenário 3D"},
@@ -51,6 +51,7 @@
       "door": ["verticalad/scripts/trilha/music.py"]
     },
     "backend -> worker": {"why": "a API roda os programas do worker"},
+    "carousel -> media": {"why": "achar o Chrome ou o Edge que desenha", "door": ["media/browser.cjs"]},
     "frontend -> animation": {"why": "a tela toca as cenas com o próprio motor"},
     "frontend -> carousel": {"why": "a prévia desenha com o desenhista do vídeo, e o documento é o dele", "door": ["carousel/canvas.mjs"]},
     "frontend -> skills/*": {"why": "as fontes das marcas, de qualquer Skill que as tenha", "door": ["skills/*/brands*"]},
@@ -58,17 +59,13 @@
     "library -> animation": {"why": "a lista lê o catálogo de cada módulo"},
     "library -> audio": {"why": "a lista lê o catálogo de cada módulo", "door": ["-m audio", "audio/acervo*", "audio/comandos/acervo.py"]},
     "library -> backend": {"why": "os motores de voz estão no C# e na configuração da API"},
-    "library -> media": {"why": "a prévia do anúncio roda o FFmpeg"},
+    "library -> media": {"why": "achar a cópia principal do projeto, onde moram as pastas fora do Git"},
     "library -> pixelstudio": {"why": "a lista lê o catálogo de cada módulo"},
     "library -> scene3d": {"why": "a lista lê o catálogo de cada módulo e desenha as prévias"},
     "library -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "library -> verticalad": {
-      "why": "a lista lê o catálogo de cada módulo",
-      "door": ["verticalad/caption-looks.json", "verticalad/template*", "verticalad/scripts/comum/capstyle.py"],
-      "debt_note": "a prévia monta a página por dentro do anúncio",
-      "debt": {
-        "library/previews/verticalad_page.py": ["adpaths", "capstyle", "caption_options", "module_home", "overlay_folder", "preview", "verticalad/scripts"]
-      }
+      "why": "a lista lê o catálogo do anúncio e pede a ele as imagens, pelo comando library_page.py; o carimbo da imagem lê o que a desenha",
+      "door": ["verticalad/caption-looks.json", "verticalad/template*", "verticalad/scripts/comum/capstyle.py", "verticalad/scripts/revisao/library_page.py", "verticalad/scripts/revisao/library_samples.js"]
     },
     "pixelstudio -> audio": {"why": "a história ouve a voz e põe os sons e a música"},
     "pixelstudio -> formats": {"why": "os formatos de vídeo são de todos"},
@@ -88,6 +85,7 @@
     "skills/clipforge-animation-composer -> audio": {"why": "a pausa real da narração se mede no som"},
     "skills/clipforge-animation-composer -> formats": {"why": "os formatos de vídeo são de todos"},
     "skills/clipforge-motion-composer -> audio": {"why": "a trilha do carrossel: medir, cortar com a virada no lugar e o volume da entrega"},
+    "skills/clipforge-motion-composer -> media": {"why": "achar o navegador que desenha as ilustrações dos cards", "door": ["media.browser"]},
     "skills/clipforge-motion-composer -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "skills/clipforge-vertical-ad -> audio": {"why": "atalho do endereço antigo do gerador de trilhas (pendência 77)", "door": ["audio", "audio/comandos/climas.py", "audio.compor.climas"]},
     "skills/clipforge-vertical-ad -> scheduler": {"why": "atalho dos endereços antigos (pendência 77)"},
@@ -95,11 +93,8 @@
     "verticalad -> audio": {"why": "medir, tratar, compor e misturar o som do anúncio; o som da biblioteca é feito pelo comando do módulo", "door": ["audio", "-m audio"]},
     "verticalad -> backend": {"why": "a cor é a do Core, por um programa pequeno"},
     "verticalad -> formats": {"why": "as áreas da tela cobertas por cada aplicativo são de todos"},
-    "verticalad -> library": {
-      "debt_note": "o som da biblioteca é aberto por dentro dela",
-      "debt": {"verticalad/scripts/montagem/sfxfile.py": ["library.index", "library.paths"]}
-    },
-    "verticalad -> media": {"why": "rodar o FFmpeg, gravar sem deixar arquivo pela metade, o cache da máquina e as chaves dele"},
+    "verticalad -> library": {"why": "o efeito que é um som da biblioteca pede a ficha pelo comando", "door": ["-m library"]},
+    "verticalad -> media": {"why": "rodar o FFmpeg, achar o navegador, gravar sem deixar arquivo pela metade, o cache da máquina e as chaves dele"},
     "verticalad -> scene3d": {
       "why": "a sala no anúncio: o render pelo comando; a validação da cena, a câmera que chega e os créditos pela porta",
       "door": ["-m scene3d.render", "scene3d", "scene3d.for_ad"]
@@ -178,6 +173,13 @@
       "others": {}
     },
     {
+      "what": "procurar o Chrome ou o Edge da máquina",
+      "words": ["which(", "chrome.exe", "msedge", "/Application", "\\Application", "google-chrome", "chromium"],
+      "mark": "\\bwhich\\(\\s*[\"'](?:chrome|chromium)[\"']|(?<![\\w-])chrome\\.exe|\\bmsedge\\b|\\b(?:Chrome|Edge)[\\\\/]+Application\\b|/usr/bin/(?:google-chrome|chromium)|[\"']google-chrome[\"']",
+      "home": ["media/browsers.json"],
+      "others": {"scripts/testrunner/kept_results.py": "o corredor de testes não escolhe nenhum: anota a versão de cada um, para não reaproveitar um resultado depois de uma atualização"}
+    },
+    {
       "what": "desenhar um quadro do carrossel",
       "words": ["paintFrame", "paintSceneFrame", "pillBox"],
       "mark": "\\b(?:function|const|let|def) (?:paintFrame|paintSceneFrame|pillBox)\\b",
@@ -202,7 +204,6 @@
       "mark": "\"commondir\"",
       "home": ["media/checkout.py"],
       "others": {
-        "library/paths.py": "passa a usar media.checkout na etapa 8 do plano",
         "scheduler/whisper_lock.py": "a fila tem de funcionar sozinha",
         "scripts/retrato/chaves.py": "faz uma pasta de trabalho falsa, para a prova"
       }

@@ -8,7 +8,6 @@ import json
 import os
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
@@ -19,24 +18,17 @@ import overlay_folder
 import pagetext
 import review
 import site_source
-from media import media_cache, media_tools
+from media import browser, media_cache, media_tools
 
 MODULE = module_home.MODULE_DIR
 FIXTURE = MODULE / "tests" / "fixtures" / "site" / "index.html"
-
-
-def _browser():
-    c = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
-         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-         "/usr/bin/google-chrome", "/usr/bin/chromium"]
-    return next((p for p in c if p and Path(p).exists()), None)
 
 
 needs_browser = [
     pytest.mark.skipif(not shutil.which("node"), reason="node not on PATH"),
     pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="ffmpeg not on PATH"),
     pytest.mark.skipif(not (MODULE / "renderer" / "node_modules" / "puppeteer-core").exists(), reason="renderer node_modules missing"),
-    pytest.mark.skipif(_browser() is None, reason="Chrome/Edge not found"),
+    pytest.mark.skipif(browser.find() is None, reason="Chrome/Edge not found"),
 ]
 
 

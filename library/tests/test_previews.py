@@ -1,4 +1,5 @@
 """The pictures of the items: made once per stamp, in batches that can stop anywhere, and never invented."""
+import hashlib
 import json
 import os
 import time
@@ -142,6 +143,13 @@ def test_a_long_model_is_seen_from_its_long_side_and_what_lies_down_from_above()
     seen = {size: _view(Asset(kind="model", size=size)) for size in ((0.4, 1.1, 1.6), (0.5, 0.65, 0.9), (1.8, 0.7, 0.9), (0.2, 0.3, 0.01), None)}
     assert list(seen.values()) == ["lado", "frente", "frente", "cima", "frente"]
     assert _view(Asset(kind="material", size=None)) == "perto"
+
+
+def test_the_page_that_moved_to_the_ad_keeps_the_stamp_of_its_pictures():
+    """Its code, as the stamp reads it, is the one it had in library/previews/. Did you change what the page draws? Its pictures are made again
+    anyway: delete MOVED and this test."""
+    from library.previews import verticalad
+    assert hashlib.sha256(verticalad._page(ROOT)).hexdigest() == "4f29765b9fb3c08973f0f1aed3dee4df63261c84789babed426959a30f5f15b2"
 
 
 def test_every_drawer_knows_every_item_of_its_module_and_what_is_only_heard_has_none():

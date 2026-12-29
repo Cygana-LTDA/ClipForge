@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
@@ -283,7 +284,7 @@ public sealed class MotionRenderingTests
     {
         public RendererFactAttribute()
         {
-            if (Sandbox.Root() is not { } root || Sandbox.Chrome() is null ||
+            if (Sandbox.Root() is not { } root || Sandbox.Chrome(root) is null ||
                 !Directory.Exists(Path.Combine(root, "carousel", "node_modules", "puppeteer-core")))
                 Skip = "Requer Node, Chrome/Edge e puppeteer-core em carousel/.";
         }
@@ -344,14 +345,14 @@ public sealed class MotionRenderingTests
 
         public static string? Root() => RepositoryRoot.Find();
 
-        public static string? Chrome() => new[]
+        /// <summary>The browser motion.cjs would open, by the same list.</summary>
+        public static string? Chrome(string root)
         {
-            Environment.GetEnvironmentVariable("CHROME_PATH"),
-            "C:/Program Files/Google/Chrome/Application/chrome.exe",
-            "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-            "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-            "/usr/bin/chromium", "/usr/bin/google-chrome",
-        }.FirstOrDefault(path => path is not null && System.IO.File.Exists(path));
+            using var list = JsonDocument.Parse(System.IO.File.ReadAllText(Path.Combine(root, "media", "browsers.json")));
+            return list.RootElement.GetProperty("paths").EnumerateArray().Select(path => path.GetString())
+                .Prepend(Environment.GetEnvironmentVariable("CHROME_PATH"))
+                .FirstOrDefault(path => path is not null && System.IO.File.Exists(path));
+        }
 
         public void Dispose()
         {

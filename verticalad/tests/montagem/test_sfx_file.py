@@ -63,15 +63,32 @@ def test_what_is_not_sound_or_leaves_the_folder_is_refused(tmp_path, monkeypatch
 
 
 def test_a_library_sound_brings_its_own_owner_and_license(monkeypatch):
-    from library import index
     card = {"id": "pixelstudio/sound/trovao", "module": "pixelstudio", "kind": "sound", "owner": "livre", "license": "ClipForge",
             "source": "audio/acervo/sons/clima.py"}
-    monkeypatch.setattr(index, "load", lambda: SimpleNamespace(cards=[card, {**card, "id": "x/sound/sem", "license": ""}]))
+    monkeypatch.setattr(sfxfile, "library_cards", lambda: {card["id"]: card, "x/sound/sem": {**card, "license": ""}})
     sfxfile.library_sound.cache_clear()
     assert sfxfile.library_sound("pixelstudio/sound/trovao") == (None, "livre", "ClipForge")
     for ref, why in (("x/sound/sem", "sem licença"), ("pixelstudio/sound/nada", "não é um som")):
         with pytest.raises(ValueError, match=why):
             sfxfile.library_sound(ref)
+    sfxfile.library_sound.cache_clear()
+
+
+def test_the_cards_come_from_the_command_of_the_library_once(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)                                  # the command starts in the root of the repository
+    monkeypatch.setenv("CLIPFORGE_LIBRARY_INDEX", str(tmp_path / "index.json"))
+    asked, run = [], sfxfile.media_tools.run
+    monkeypatch.setattr(sfxfile.media_tools, "run", lambda cmd, **options: asked.append(cmd) or run(cmd, **options))
+    sfxfile.library_cards.cache_clear()
+    sfxfile.library_sound.cache_clear()
+    assert sfxfile.library_sound("pixelstudio/sound/trovao") == sfxfile.library_sound("pixelstudio/sound/patinho:triste") == (None, "livre", "ClipForge")
+    with pytest.raises(ValueError, match="não é um som"):
+        sfxfile.library_sound("pixelstudio/place/rua")
+    assert len(asked) == 1
+    sfxfile.library_cards.cache_clear()
+    monkeypatch.setattr(sfxfile.media_tools, "run", lambda *a, **k: SimpleNamespace(stdout="aviso de um programa"))
+    with pytest.raises(ValueError, match="a biblioteca não respondeu com a lista dela.*aviso de um programa"):
+        sfxfile.library_cards()
     sfxfile.library_sound.cache_clear()
 
 
