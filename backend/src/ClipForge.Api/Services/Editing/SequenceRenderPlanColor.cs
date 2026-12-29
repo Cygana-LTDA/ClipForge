@@ -51,7 +51,7 @@ internal sealed partial record SequenceRenderPlan
     /// <param name="old">With the old controls of brightness, contrast and saturation of the segment.</param>
     internal IReadOnlyList<string> Sampling(string source, SequenceItem item, SequenceSegment segment, IReadOnlyCollection<(long Frame, int Side)> picks, bool log, bool old)
     {
-        Sources.KeptSource.Require(Kept, segment.SourceStartSeconds, segment.SourceEndSeconds);
+        KeptSource.Require(Kept, segment.SourceStartSeconds, segment.SourceEndSeconds);
         var range = item.Source!;
         var stream = Document.Source.Streams.Single(entry => entry.Index == range.StreamIndex);
         var groups = new List<List<(long Frame, int Side)>>();

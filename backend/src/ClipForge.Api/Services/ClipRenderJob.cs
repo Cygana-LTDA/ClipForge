@@ -82,7 +82,7 @@ public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderVali
             appearance);
         if (captionsExpected && !captionsGenerated)
             throw new InvalidOperationException("As legendas foram solicitadas, mas não há palavras oficiais no intervalo do corte.");
-        Sources.KeptSource.Of(clip.Project)?.Require((decimal)start, (decimal)end);
+        KeptSource.Of(clip.Project)?.Require((decimal)start, (decimal)end);
         var drawing = new ProgressSpan(new JobBar(db, job, logger, ct).AtAsync, job.Progress, ProgressSpan.Drawn);
         var renderTimer = PipelineTimings.Start();
         var picture = await media.ReadPictureAsync(clip.Project.SourcePath, start, end, appearance, ct);

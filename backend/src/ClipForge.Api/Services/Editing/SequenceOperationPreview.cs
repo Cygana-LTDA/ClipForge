@@ -70,7 +70,7 @@ public sealed partial class SequenceReviewService
         await using var db = await factory.CreateDbContextAsync(ct);
         var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId, ct);
         var sourcePath = project.SourcePath;
-        var kept = Sources.KeptSource.Of(project);
+        var kept = KeptSource.Of(project);
         var editIds = document.Segments.Concat(reference?.Segments ?? []).Select(s => s.EditRevisionId).OfType<Guid>().Distinct().ToArray();
         var edits = await ReadRenderEditsAsync(db, projectId, editIds, ct);
         await using var source = File.OpenRead(sourcePath);

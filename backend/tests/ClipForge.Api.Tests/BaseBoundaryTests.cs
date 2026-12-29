@@ -4,8 +4,8 @@ namespace ClipForge.Api.Tests;
 
 /// <summary>
 /// The base is what every subject of the API uses, so it knows none of them (docs/index.html#arquitetura-fronteiras). Everything it uses of the
-/// rest of the API is written here, as <see cref="ModuleBoundary"/> reads it: the list of folders in scripts/boundaries.json does not see a type
-/// written after its namespace, and takes a member with the name of a type for a link.
+/// rest of the API is written here, as <see cref="ModuleBoundary"/> reads it: the list of folders in scripts/boundaries.json says only that the
+/// base uses the models, because it takes a member with the name of a type for a link.
 /// </summary>
 public sealed class BaseBoundaryTests
 {

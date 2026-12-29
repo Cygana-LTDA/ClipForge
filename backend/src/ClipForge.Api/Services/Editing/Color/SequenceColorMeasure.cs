@@ -384,7 +384,7 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
         var marks = await colors.ColorSourceAsync(projectId, ct);
         var edits = await SequenceReviewService.ReadRenderEditsAsync(db, projectId, document.Segments.Select(item => item.EditRevisionId).OfType<Guid>().Distinct().ToArray(), ct);
         var file = new FileInfo(project.SourcePath);
-        return new(new(document, new Dictionary<Guid, EditDocument>()) { Kept = Sources.KeptSource.Of(project)?.Ranges }, project.SourcePath, file.LastWriteTimeUtc, file.Length, marks,
+        return new(new(document, new Dictionary<Guid, EditDocument>()) { Kept = KeptSource.Of(project)?.Ranges }, project.SourcePath, file.LastWriteTimeUtc, file.Length, marks,
             await colors.IsSilentAsync(projectId, ct), edits.ToDictionary(row => row.Key, row => EditRevisionService.Parse(row.Value)));
     }
 

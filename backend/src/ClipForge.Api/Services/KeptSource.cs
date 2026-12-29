@@ -2,10 +2,9 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ClipForge.Api.Models;
-using ClipForge.Api.Services.Editing;
 using ClipForge.Core.Editing;
 
-namespace ClipForge.Api.Services.Sources;
+namespace ClipForge.Api.Services;
 
 /// <summary>
 /// <c>clipforge.source-pieces</c> v1 (docs/index.html#fonte-trechos): the stretches of an original kept in a smaller file, on
