@@ -70,7 +70,7 @@ internal sealed class RouteRecord
     /// <summary>
     /// Listing the endpoints compiles every handler, to answer requests that never come here: half of the work of the test. The metadata is
     /// ready before that step, so it is taken out. It is a step inside ASP.NET: if a version changes it, the handlers are compiled again and
-    /// the record is the same, only slower.
+    /// the record is the same, but the test goes back to about 1 s, its time limit.
     /// </summary>
     private static void DoNotCompile(EndpointDataSource source)
     {
