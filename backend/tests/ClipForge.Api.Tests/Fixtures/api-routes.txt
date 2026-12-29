@@ -2045,6 +2045,7 @@ FinishKey { frame: long obrigatório; value: double obrigatório; curve: string 
 FinishParameter { default: double; min: double; max: double; unit: string }
 FinishTransition { kind: string obrigatório; frames: int obrigatório; curve: string }
 FinishType { font: string; size: int; bold: bool; color: string; align: string; outline: double; shadow: double; box: bool; tracking: double; x: double; y: double; weight: string? às vezes }
+ForgottenPart { startSeconds: decimal; endSeconds: decimal }
 FrameArea { left: int; top: int; right: int; bottom: int }
 FrameFormat { name: string; width: int; height: int; fps: int; maxFrames: int; pixelGrid: PixelGrid; textArea: FrameArea?; captionArea: FrameArea? }
 FramingPoint { frame: long obrigatório; x: double obrigatório; y: double obrigatório; curve: string }
@@ -2266,7 +2267,7 @@ ReviseVideoPlanRequest { expectedRevisionId: Guid; document: VideoPlanDocument?;
 RouteSegment { segmentId: Guid; kind: string; trackId: string? obrigatório }
 SandboxPerformanceImportResult { batchId: Guid; observationCount: int; alreadyImported: bool; provider: string; synthetic: bool }
 SaveSequenceRequest { requestId: Guid; expectedCurrentRevisionId: Guid? obrigatório; name: string; segments: SequenceSegmentRequest[]; format: string?; original: PictureFit?; e mais nada }
-SegmentRest { startSeconds: decimal; endSeconds: decimal; video: AssemblyFade? às vezes; audio: AssemblyFade? às vezes; transition: FinishTransition? às vezes; wordSelection: WordRange? às vezes; captions: CaptionRest? às vezes; steps: SegmentStep[]? às vezes; forgotBefore: decimal? às vezes; forgotAfter: decimal? às vezes }
+SegmentRest { startSeconds: decimal; endSeconds: decimal; video: AssemblyFade? às vezes; audio: AssemblyFade? às vezes; transition: FinishTransition? às vezes; wordSelection: WordRange? às vezes; captions: CaptionRest? às vezes; steps: SegmentStep[]? às vezes; forgot: ForgottenPart[]? às vezes }
 SegmentStep { startSeconds: decimal; endSeconds: decimal; video: AssemblyFade? às vezes; audio: AssemblyFade? às vezes; transition: FinishTransition? às vezes; wordSelection: WordRange? às vezes; born: bool às vezes; rest: SegmentRest? às vezes }
 SelectEditRevisionRequest { revisionId: Guid; expectedCurrentRevisionId: Guid? }
 SelectSequenceRequest { revisionId: Guid; expectedCurrentRevisionId: Guid; e mais nada }

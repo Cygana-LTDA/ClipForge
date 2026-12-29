@@ -171,16 +171,33 @@ public sealed class SequenceExtendTests
         var split = Apply(made, new PutCaption(Id, first.Id, null, null, "Cedo"), new PutCaption(Id, near.Id, null, null, "Perto"),
             new PutCaption(Id, far.Id, null, null, "Longe"), new SplitSegment(Id, Next, 600));
         var (left, right) = (split.Segments.Single(entry => entry.Input.Id == Id), split.Segments.Single(entry => entry.Input.Id == Next));
-        Assert.Equal((null, far.StartSeconds), (left.Rest!.ForgotBefore, left.Rest.ForgotAfter));
-        Assert.Equal((first.EndSeconds, null), (right.Rest!.ForgotBefore, right.Rest.ForgotAfter));
+        static ForgottenPart[] Forgot(AssemblySegment entry) => [.. entry.Rest?.Forgot ?? []];
+        static ForgottenPart Part(SequenceCaption cue) => new(cue.StartSeconds, cue.EndSeconds);
+        Assert.Equal([Part(far)], Forgot(left));
+        Assert.Equal([Part(first)], Forgot(right));
 
         // Up to there it is all back; past it, the piece shows what it has, and there is nothing left to say.
         var alone = Apply(split, new DeleteSegment(Next, "close"));
         var reached = (long)Math.Floor(far.StartSeconds * 30) - 600;
-        Assert.Equal(far.StartSeconds, Apply(alone, new ExtendSegment(Id, 0, reached, "ripple")).Segments[0].Rest!.ForgotAfter);
-        Assert.Null(Apply(alone, new ExtendSegment(Id, 0, reached + 60, "ripple")).Segments[0].Rest?.ForgotAfter);
+        Assert.Equal([Part(far)], Forgot(Apply(alone, new ExtendSegment(Id, 0, reached, "ripple")).Segments[0]));
+        Assert.Empty(Forgot(Apply(alone, new ExtendSegment(Id, 0, reached + 120, "ripple")).Segments[0]));
+        // One more is still out there, and the captions made again do not bring it back either.
+        var last = At(53);
+        var two = Apply(made, new PutCaption(Id, far.Id, null, null, "Longe"), new PutCaption(Id, last.Id, null, null, "Mais longe"),
+            new SplitSegment(Id, Next, 600), new DeleteSegment(Next, "close"));
+        Assert.Equal([Part(far), Part(last)], Forgot(two.Segments[0]));
+        Assert.Equal([Part(last)], Forgot(Apply(two, new ExtendSegment(Id, 0, reached + 120, "ripple")).Segments[0]));
+        var again = new WordCaptions(Id, Words.RevisionId, Words.ContentHash, 5);
+        Assert.Equal([Part(far), Part(last)], Forgot(Apply(two, again).Segments[0]));
+        Assert.Equal([Part(last)], Forgot(Apply(two, again, new ExtendSegment(Id, 0, reached + 120, "ripple")).Segments[0]));
+        // Many of them take little room, and none is left out.
+        var all = cues.Where(cue => cue.StartSeconds > 31).Where((_, at) => at % 2 == 0).ToArray();
+        var many = Forgot(Apply(made, [.. all.Select(cue => new PutCaption(Id, cue.Id, null, null, "Outra")), new SplitSegment(Id, Next, 600)])
+            .Segments.Single(entry => entry.Input.Id == Id));
+        Assert.InRange(many.Length, 1, 20);
+        Assert.All(all, cue => Assert.Contains(many, part => part.StartSeconds <= cue.StartSeconds && part.EndSeconds >= cue.EndSeconds));
         // Nobody changed anything: nothing is forgotten.
-        Assert.All(Apply(made, new SplitSegment(Id, Next, 600)).Segments, entry => Assert.Equal((null, null), (entry.Rest?.ForgotBefore, entry.Rest?.ForgotAfter)));
+        Assert.All(Apply(made, new SplitSegment(Id, Next, 600)).Segments, entry => Assert.Empty(Forgot(entry)));
     }
 
     [Fact]

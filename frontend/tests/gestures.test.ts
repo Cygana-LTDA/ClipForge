@@ -59,7 +59,8 @@ test('an edge that goes out brings the recording back, and what comes after move
 test('an edge that reaches what a split forgot says so, and only then', () => {
   const { sourceStartSeconds, sourceEndSeconds } = bare.segments[1]
   const cut = { ...bare, assembly: { ...bare.assembly!, segments: bare.assembly!.segments.map((entry, index) => index === 1
-    ? { ...entry, rest: { startSeconds: 0, endSeconds: 60, forgotBefore: sourceStartSeconds - 1, forgotAfter: sourceEndSeconds + 1 } } : entry) } }
+    ? { ...entry, rest: { startSeconds: 0, endSeconds: 60, forgot: [
+      { startSeconds: 0, endSeconds: sourceStartSeconds - 1 }, { startSeconds: sourceEndSeconds + 1, endSeconds: sourceEndSeconds + 2 }] } } : entry) } }
   const warns = (edge: 'start' | 'end', to: number) => (trim(cut, piece(1, cut), edge, to) as { warns?: string }).warns
   assert.deepEqual([warns('start', 90), warns('end', 210)], [undefined, undefined])
   for (const said of [warns('start', 89), warns('end', 211)]) assert.match(said!, /antes de dividir, não voltou/)

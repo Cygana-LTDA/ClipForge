@@ -150,9 +150,10 @@ function stretch(document: SequenceDocument, subject: Piece, edge: Edge, frame: 
   if (!keepsSpace && crowded(document, subject)) return { why: 'Há outra camada ao mesmo tempo, e os trechos seguintes não podem se afastar. Segure Shift para usar só o espaço livre.' }
   const [startFrames, endFrames] = edge === 'start' ? [subject.start - frame, 0] : [0, frame - subject.end]
   const segment = document.segments.find(segment => segment.id === subject.id)!
-  const { forgotBefore = -1, forgotAfter = Infinity } = document.assembly?.segments.find(entry => entry.input.id === subject.id)?.rest ?? {}
+  const forgot = document.assembly?.segments.find(entry => entry.input.id === subject.id)?.rest?.forgot ?? []
   // Half a frame: the part comes back with the frame that shows it.
-  const lost = segment.sourceStartSeconds - startFrames / 30 < forgotBefore - 1 / 60 || segment.sourceEndSeconds + endFrames / 30 > forgotAfter + 1 / 60
+  const [from, to] = [segment.sourceStartSeconds - startFrames / 30 + 1 / 60, segment.sourceEndSeconds + endFrames / 30 - 1 / 60]
+  const lost = forgot.some(part => part.startSeconds < to && part.endSeconds > from)
   return { ...lost && { warns: forgotten }, name: `Esticar o ${edge === 'start' ? 'começo' : 'fim'} · ${subject.called}`, at: edge === 'end' ? frame - 1 : keepsSpace ? frame : subject.start,
     steps: [{ op: 'extend', segmentId: subject.id, startFrames, endFrames, placement: keepsSpace ? 'gap' : 'ripple' }] }
 }
