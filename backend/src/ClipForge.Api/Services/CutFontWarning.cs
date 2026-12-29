@@ -1,3 +1,5 @@
+using ClipForge.Api.Models;
+
 namespace ClipForge.Api.Services;
 
 /// <summary>The warning a cut gives by itself, on its own screen and inside a sequence.</summary>

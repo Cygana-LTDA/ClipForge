@@ -1,8 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using ClipForge.Api.Models;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Models;
 
 public static partial class CaptionStyles
 {
