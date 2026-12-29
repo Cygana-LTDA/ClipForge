@@ -104,3 +104,9 @@ def test_the_folders_of_the_csharp():
     assert check({lut: 'public sealed class Lut { /* Cut */ string s = "Cut"; } // Cut'}) == []
     assert check({"backend/src/ClipForge.Core/Editing/Cut.cs": "public sealed class Cut { }"}) == [
         "dívida paga no C#: Core:Editing não usa mais Core:Color, tire da lista"]
+
+
+def test_in_the_core_a_type_of_the_api_is_only_a_word():
+    """The Core cannot see the API: a member there with the name of a type of it, like «Narration», is not a link."""
+    api = "backend/src/ClipForge.Api/Models/Shot.cs"
+    assert check({api: "public sealed class Shot { }", "backend/src/ClipForge.Core/Color/Lut.cs": "public sealed class Lut { int Shot; }"}) == []

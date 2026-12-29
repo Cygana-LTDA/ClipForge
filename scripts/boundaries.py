@@ -205,7 +205,9 @@ class Code:
         out = defaultdict(set)
         for path, text in clean.items():
             mine = cs_folder(path)
-            out[mine] |= {where[w] for w in set(CS_NAME.findall(text)) if where.get(w, mine) != mine}
+            used = {where[w] for w in set(CS_NAME.findall(text)) if where.get(w, mine) != mine}
+            # the Core does not see the API: there it is only a word with the name of a type
+            out[mine] |= {f for f in used if not (mine.startswith("Core:") and f.startswith("Api:"))}
         return {k: v for k, v in out.items() if v}
 
 
