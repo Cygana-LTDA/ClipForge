@@ -1,7 +1,7 @@
 """Where each cut-out person or picture of takes[].layers goes on the frame, and how big: the plan of one layer (its FFmpeg
 inputs, its filters, its place in the cache key), made by layer_plans().
 
-The ad (build.py) composes the plates with it and the 3D room (scene3d/person, through adlink) reads the same plan to know
+The ad (build.py) composes the plates with it and the 3D room (scene3d/person, by the door for_scene3d.py) reads the same plan to know
 where the person stands, so there is one calculation. Nothing here imports build.py: the room needs the position of the
 person, not the program that puts the ad together. The size a recording has once normalized is here too, because the
 place of a layer is counted on it.
