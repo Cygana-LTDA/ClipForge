@@ -118,7 +118,7 @@ class LayerPlan:
         self.matte = layer["matte"]
         self.folder = None
         if self.matte and self.matte != "auto":
-            import matte as mattelib
+            from media import matte as mattelib
             self.folder = mattelib.read_matte_folder(ed.rel(self.matte))
             info = self.folder["info"]
             if int(info["fps"]) != ed.fps:
@@ -273,7 +273,7 @@ class LayerPlan:
 
     def matte_key(self) -> tuple:
         """matte.matte_key of an "auto" layer: the request resolve() makes."""
-        import matte as mattelib
+        from media import matte as mattelib
         return mattelib.matte_key(self.src, self.seek, self.frames, **self._matte_request())
 
     def _matte_request(self) -> dict:
@@ -288,7 +288,7 @@ class LayerPlan:
         if self.folder:
             r = self.folder
         else:
-            import matte as mattelib
+            from media import matte as mattelib
             r = mattelib.matte_frames(self.src, self.seek, self.frames, **self._matte_request())
         files = {self.token["fgr"]: str(r["fgr"]), self.token["pha"]: str(r["pha"])}
         if self.contact and (folder or not self.light):

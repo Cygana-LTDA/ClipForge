@@ -14,7 +14,7 @@ import adlib
 import capface
 import layer_matte
 import layer_plan
-import matte
+from media import matte
 from test_layers import _doc, _solid
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")

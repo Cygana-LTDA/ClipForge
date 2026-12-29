@@ -62,10 +62,11 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["animation/render/lib/a.mjs"], {"animation-render": []}),
     (["animation/src/a.ts"], {"animation": [], "animation-render": [], "frontend": []}),
     (["animation/scripts/new-template.ts"], {"animation": []}),
-    (["verticalad/scripts/comum/module_home.py"], {"scripts": [], "vertical-ad": [], "worker": ["test_person_matting.py"], "scene3d": suite_map.AD_USERS_SCENE3D}),
+    (["verticalad/scripts/comum/module_home.py"], {"scripts": [], "vertical-ad": [], "scene3d": suite_map.AD_USERS_SCENE3D}),
     # the tools of media/ call who uses them, by import or by the copy beside the API
     (["media/tests/test_media_tools.py"], {"media": [], "scripts": ["test_map_reads.py"]}),
     (["media/media_cache.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py"]}),
+    (["media/matte.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py"]}),
     (["media/media_tools.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py", "test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     (["media/face.py"], {**MEDIA_USERS, "worker": ["test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     (["animation/fixtures/x.json"], {"core": ["--filter", "FullyQualifiedName~Animation"], "animation": []}),

@@ -97,6 +97,11 @@ def test_other_weights_are_refused_and_nothing_is_downloaded(tmp_path, monkeypat
     assert refused.value.code == person.NO_WEIGHTS
 
 
+def test_the_application_names_its_masks_by_the_weights_the_program_runs():
+    code = (ROOT / "backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs").read_text(encoding="utf-8")
+    assert re.search(r'WeightsSha256 = "(\w+)"', code)[1] == person.matte.MODEL_SHA256
+
+
 def test_the_application_carries_every_file_the_program_loads():
     """PersonCutter.Files and the copies of the project file: a missing one only fails on a computer that has no repository."""
     loaded = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import person; "

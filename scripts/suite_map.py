@@ -192,8 +192,8 @@ AD_ASSEMBLER = ("ad_delivery", "ad_files", "ad_sound", "ad_timing", "base_stage"
                 "ui_frames", "words_stage")
 AD_ASSEMBLER_USERS_SCENE3D = ["test_boards.py", "test_fit.py"]
 
-# What the cut-out of the person loads from the ad and from media/: PersonCutter.Files (SequencePerson.cs), without the worker's own.
-PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/module_home)\.py", r"media/(__init__|checkout|keys|media_cache|media_tools|safe_write)\.py")
+# What the cut-out of the person loads from media/: PersonCutter.Files (SequencePerson.cs), without the worker's own.
+PERSON_FILES = r"media/(__init__|checkout|keys|matte|media_cache|media_tools|safe_write)\.py$"
 
 # {example of the Core: test of the screen that reads the same one}
 SCREEN_EXAMPLES = {"caption-contrast": "captionContrast", "color-curves": "sequenceColor", "source-framing": "sequenceFraming", "word-box": "sequenceWordBox"}
@@ -312,7 +312,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"formats/zones\.py$", {"scripts": ["test_zones.py", "test_ad_subjects.py"], "vertical-ad": None, "scene3d": AD_USERS_SCENE3D,
                              "animation": ["tests/captions.test.ts"]}),
     (r"media/(?!.*\.md$)", {"media": None}),
-    # the tools for video, the face, safe writing and cache, under all the ad: who uses them runs as when they were in verticalad/scripts/comum. The cut-out
+    # the tools for video, the cut-out of the person, the face, safe writing and cache, under all the ad: who uses them runs as when they were in verticalad/scripts/comum. The cut-out
     # (PERSON_FILES) and what the API copies are further down. test_suite_map.py reads who imports media/ and fails when a suite is missing
     (r"media/(?!tests/|.*\.md$)", {"vertical-ad": None, "scene3d": AD_USERS_SCENE3D, "library": None,
                                    "scripts": ["test_ad_subjects.py", "test_retrato_modulos.py", "test_suite_map.py"]}),
@@ -362,7 +362,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     *((rf"backend/tests/ClipForge\.Core\.Tests/Fixtures/{example}\.json$", {"frontend": [f"tests/{test}.test.ts"]}) for example, test in SCREEN_EXAMPLES.items()),
     # the list of files of the cut-out of the person, which a test in Python compares with what person.py imports
     (r"backend/src/ClipForge\.Api/(Services/Editing/Color/SequencePerson\.cs|ClipForge\.Api\.csproj)$", {"worker": ["test_person_matting.py"]}),
-    (rf"({'|'.join(PERSON_FILES)})$", {"worker": ["test_person_matting.py"]}),      # one more import there needs a place in the list
+    (PERSON_FILES, {"worker": ["test_person_matting.py"]}),      # one more import there needs a place in the list
     (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts", "tests/lint-pattern.test.ts"]}),
     # who reads or imports a file of another module (scripts/tests/test_map_reads.py finds them)
     (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/vertical-ad/", {"vertical-ad": AD_EXAMPLES}),

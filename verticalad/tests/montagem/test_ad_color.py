@@ -18,7 +18,6 @@ import cached_blocks
 import color_preview
 import cover_frames
 import layer_plan
-import matte
 import module_home
 import paperedit
 import plate_commands as plates
@@ -30,6 +29,7 @@ import scene_move
 import sheet
 import speed_ramp
 import take_plates
+from media import matte
 from media import media_tools
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")

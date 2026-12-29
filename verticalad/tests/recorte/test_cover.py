@@ -15,8 +15,8 @@ import numpy as np
 import pytest
 
 import cover_frames
-import matte
 import module_home
+from media import matte
 from media import media_tools
 
 COVER = module_home.MODULE_DIR / "covers" / "cover.js"

@@ -77,7 +77,7 @@ def _isolated_machine_state(request, tmp_path_factory, monkeypatch):
     adcolor.program.cache_clear()
     adcolor._sweep.cache_clear()
     monkeypatch.setenv(media_cache.ENV, str(tmp_path_factory.mktemp("va-cache")))
-    # The fake RVM models of the tests are not in matte.MODELS; the tests of the check itself unset this.
+    # The fake RVM models of the tests are not in the MODELS of media/matte.py; the tests of the check itself unset this.
     monkeypatch.setenv("CLIPFORGE_RVM_ALLOW_UNKNOWN", "1")
     monkeypatch.setenv("CLIPFORGE_RENDER_LOCK_DIR", str(tmp_path_factory.mktemp("render-lock")))
     monkeypatch.setenv("CLIPFORGE_WHISPER_LOCK_DIR", str(tmp_path_factory.mktemp("whisper-lock")))

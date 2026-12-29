@@ -94,8 +94,7 @@ def plate_filters():
 
 
 def matte():
-    scripts_on_path()
-    import matte as m
+    from media import matte as m
     return m
 
 

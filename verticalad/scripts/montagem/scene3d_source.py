@@ -150,13 +150,14 @@ def _matte_turn(plan: "LayerPlan", what: str):
     Also none inside a turn this process (or whisper_lock.py, its parent) already holds: the matte's
     row asks for every slot and counts as the whole machine, so asking for the slots the held turn
     lacks would wait for that very turn to end. It then runs in the held turn, as in stage_base."""
-    import matte as mattelib
+    import matte
     import scheduler
+    from media import matte as mattelib
     cid, key, _ = plan.matte_key()
     if scheduler.holding_turn() or mattelib.cached_matte(cid, key):
         yield
         return
-    with render_turn(what, kind=mattelib.JOB_KIND):
+    with render_turn(what, kind=matte.JOB_KIND):
         if mattelib.cached_matte(cid, key):     # another build made it while this one waited
             scheduler.note_reused()
         yield
