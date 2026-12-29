@@ -222,14 +222,6 @@ def normalize_vf(fps: int, size: tuple[int, int], tonemap: bool, convert: str = 
     return ",".join([f"fps={fps}", f"scale={size[0]}:{size[1]}:flags=lanczos", *media_tools.to_sdr(tonemap, convert)])
 
 
-def _with_tables(vf: str) -> str:
-    """adcolor.ready, only when a table of the ad's grade is named: a cut-out by itself asks nothing of the colour program."""
-    if "<cor-" not in vf:
-        return vf
-    import adcolor
-    return adcolor.ready(vf)
-
-
 def frame_size(src: str | Path, width: int = WIDTH) -> tuple[int, int]:
     p = media_tools.probe_source(str(src))
     return width, int(round(p["height"] * width / p["width"] / 2.0)) * 2
@@ -405,7 +397,7 @@ def matte_frames(src: str | Path, start: float, frames: int, *, fps: int = FPS, 
            f", bruto a {conversion['sourceFps']:g} qps: quadros descartados até {fps}" if conversion["kind"] == "drop" else "")
         + ")")
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{w0:.4f}", "-i", str(src), "-an", "-vf",
-                            _with_tables(f"{normalize_vf(fps, size, tonemap, convert)},format=rgb24"), "-frames:v", str(n_warm + frames),
+                            media_tools.with_colours(f"{normalize_vf(fps, size, tonemap, convert)},format=rgb24"), "-frames:v", str(n_warm + frames),
                             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
     encs = {"fgr": _encoder(tmp["fgr"], size, fps, "rgb24", "yuv444p"), "pha": _encoder(tmp["pha"], size, fps, "gray", "gray")}
     rvm = Rvm(_session(model), ratio)
