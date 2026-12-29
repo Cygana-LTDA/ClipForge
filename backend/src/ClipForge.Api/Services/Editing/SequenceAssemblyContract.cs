@@ -63,6 +63,7 @@ public static class SequenceAssemblyContract
         {
             ["split"] = ["segmentId", "newSegmentId", "atFrame"],
             ["trim"] = ["segmentId", "gap", "fromFrame + toFrame | words"],
+            ["extend"] = ["segmentId", "startFrames", "endFrames", "placement"],
             ["move"] = ["segmentId", "atFrame"],
             ["insert"] = ["newSegmentId", "editRevisionId", "atFrame", "placement", "words?"],
             ["delete"] = ["segmentId", "gap"],

@@ -1928,10 +1928,10 @@ AssemblyChangeSet<Guid> { added: Guid[]; removed: Guid[]; changed: Guid[] }
 AssemblyChangeSet<String> { added: string[]; removed: string[]; changed: string[] }
 AssemblyDiff { fromVersion: int; toVersion: int; beforeFrames: long; afterFrames: long; segments: AssemblyChangeSet<Guid>; tracks: AssemblyChangeSet<String> }
 AssemblyFade { inFrames: long; outFrames: long }
-AssemblyOperation { op=split: SplitSegment; op=trim: TrimSegment; op=move: MoveSegment; op=insert: InsertSegment; op=delete: DeleteSegment; op=add-track: AddTrack; op=route: RouteSegment; op=fade: SetFade; op=captions: SetCaptions; op=put-caption: PutCaption; op=layout-caption: LayoutCaption; op=delete-caption: DeleteCaption; op=word-captions: WordCaptions; op=finish-video: SetVideoFinish; op=zoom: ZoomSegment; op=finish-audio: SetAudioFinish; op=finish-text: SetTextFinish; op=mix-track: SetTrackMix; op=put-broll: PutBroll; op=delete-broll: DeleteBroll; op=put-graphics: PutGraphics; op=delete-graphics: DeleteGraphics; op=put-title: PutTitle; op=delete-title: DeleteTitle; op=put-music: PutMusic; op=delete-music: DeleteMusic; op=fast-fade: SetFastFade; op=grade-sequence: SetSequenceGrade; op=undo: UndoAssembly; op=redo: RedoAssembly }
+AssemblyOperation { op=split: SplitSegment; op=trim: TrimSegment; op=extend: ExtendSegment; op=move: MoveSegment; op=insert: InsertSegment; op=delete: DeleteSegment; op=add-track: AddTrack; op=route: RouteSegment; op=fade: SetFade; op=captions: SetCaptions; op=put-caption: PutCaption; op=layout-caption: LayoutCaption; op=delete-caption: DeleteCaption; op=word-captions: WordCaptions; op=finish-video: SetVideoFinish; op=zoom: ZoomSegment; op=finish-audio: SetAudioFinish; op=finish-text: SetTextFinish; op=mix-track: SetTrackMix; op=put-broll: PutBroll; op=delete-broll: DeleteBroll; op=put-graphics: PutGraphics; op=delete-graphics: DeleteGraphics; op=put-title: PutTitle; op=delete-title: DeleteTitle; op=put-music: PutMusic; op=delete-music: DeleteMusic; op=fast-fade: SetFastFade; op=grade-sequence: SetSequenceGrade; op=undo: UndoAssembly; op=redo: RedoAssembly }
 AssemblyResult { revision: SequenceRevisionInfo?; document: SequenceDocument; diff: AssemblyDiff; zoomPreviews: AssemblyZoomPreview[]? às vezes; captionPreviews: AssemblyCaptionPreview[]? às vezes; warnings: SequenceTextWarning[]? às vezes }
 AssemblyRoute { trackId: string; fade: AssemblyFade? }
-AssemblySegment { input: SequenceSegmentInput; startFrame: long; video: AssemblyRoute?; audio: AssemblyRoute?; captionsEnabled: bool; wordSelection: WordRange?; videoFinish: TimedFinish<VideoFinish>? às vezes; audioFinish: TimedFinish<AudioFinish>? às vezes; textFinish: TimedFinish<TextFinish>? às vezes; fastFade: bool? às vezes; length: long às vezes só entra; endFrame: long às vezes só entra }
+AssemblySegment { input: SequenceSegmentInput; startFrame: long; video: AssemblyRoute?; audio: AssemblyRoute?; captionsEnabled: bool; wordSelection: WordRange?; videoFinish: TimedFinish<VideoFinish>? às vezes; audioFinish: TimedFinish<AudioFinish>? às vezes; textFinish: TimedFinish<TextFinish>? às vezes; fastFade: bool? às vezes; rest: SegmentRest? às vezes; length: long às vezes só entra; endFrame: long às vezes só entra }
 AssemblyTrack { id: string; kind: string; name: string; mix: TrackMix? às vezes }
 AssemblyTranscriptInfo { id: Guid; contentHash: string; wordCount: int; isCurrent: bool }
 AssemblyWord { index: int; startSeconds: decimal; endSeconds: decimal; text: string }
@@ -1942,6 +1942,7 @@ CancelProductionRequest { confirmed: bool; reason: string?; actor: ProductionAct
 CandidateValidationError { code: string; path: string; message: string }
 CaptionHighlight { color: string obrigatório; scale: double obrigatório; box: CaptionWordBox? às vezes }
 CaptionPosition { x: double obrigatório; y: double obrigatório }
+CaptionRest { maxWords: int? às vezes; position: CaptionPosition? às vezes; texts: CaptionWordText[]? às vezes; cues: SequenceCaption[]? às vezes; gone: string[]? às vezes; all: bool às vezes }
 CaptionStyleOptions { fontName: string?; textColor: string?; highlightColor: string?; fontSize: int?; position: string? }
 CaptionWord { index: int obrigatório; startSeconds: decimal obrigatório; endSeconds: decimal obrigatório; text: string obrigatório; shown: int? às vezes }
 CaptionWordBox { color: string obrigatório; radius: double obrigatório; paddingX: double obrigatório; paddingY: double obrigatório; moveFrames: int obrigatório; overshoot: double obrigatório; border: double? às vezes; enterScale: double? às vezes }
@@ -2038,6 +2039,7 @@ EnqueueTimelineJobRequest { revisionId: Guid; mode: string?; actor: ProductionAc
 Entry { schema: string; version: int; media: SequenceBrollMedia; credit: SequenceBrollCredit }
 Envelope { contract: string; version: int; requestId: Guid; expectedCurrentRevisionId: Guid; name: string; operations: JsonElement[] }
 ExportPublicationPackageRequest { expectedRevisionId: Guid; expectedOutputId: Guid; actor: ProductionActor?; e mais nada }
+ExtendSegment { segmentId: Guid; startFrames: long obrigatório; endFrames: long obrigatório; placement: string obrigatório }
 FinishCrop { left: double; top: double; right: double; bottom: double }
 FinishKey { frame: long obrigatório; value: double obrigatório; curve: string }
 FinishParameter { default: double; min: double; max: double; unit: string }
@@ -2264,6 +2266,8 @@ ReviseVideoPlanRequest { expectedRevisionId: Guid; document: VideoPlanDocument?;
 RouteSegment { segmentId: Guid; kind: string; trackId: string? obrigatório }
 SandboxPerformanceImportResult { batchId: Guid; observationCount: int; alreadyImported: bool; provider: string; synthetic: bool }
 SaveSequenceRequest { requestId: Guid; expectedCurrentRevisionId: Guid? obrigatório; name: string; segments: SequenceSegmentRequest[]; format: string?; original: PictureFit?; e mais nada }
+SegmentRest { startSeconds: decimal; endSeconds: decimal; video: AssemblyFade? às vezes; audio: AssemblyFade? às vezes; transition: FinishTransition? às vezes; wordSelection: WordRange? às vezes; captions: CaptionRest? às vezes; steps: SegmentStep[]? às vezes }
+SegmentStep { startSeconds: decimal; endSeconds: decimal; video: AssemblyFade? às vezes; audio: AssemblyFade? às vezes; transition: FinishTransition? às vezes; wordSelection: WordRange? às vezes; born: bool às vezes; rest: SegmentRest? às vezes }
 SelectEditRevisionRequest { revisionId: Guid; expectedCurrentRevisionId: Guid? }
 SelectSequenceRequest { revisionId: Guid; expectedCurrentRevisionId: Guid; e mais nada }
 SelectVisualAssetInput { expectedScriptRevisionId: Guid; expectedSelectionId: Guid? obrigatório; assetId: Guid? obrigatório; confirmed: bool; reason: string?; actor: ProductionActor?; e mais nada }

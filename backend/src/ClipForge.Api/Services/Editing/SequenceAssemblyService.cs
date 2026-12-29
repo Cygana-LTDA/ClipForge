@@ -113,7 +113,7 @@ public sealed partial class SequenceService
             return SequenceGraphics.Project(SequenceBroll.Project(SequenceGraphics.Strip(basis), request.Name, updated.Broll),
                 request.Name, updated.Graphics);
         }
-        var musicAssets = await ReadMusicAsync(basis.Source.ProjectId, request.Operations, ct);
+        var musicAssets = await ReadMusicAsync(basis.Source.ProjectId, request.Operations, ct, basis.Assembly?.Music);
         RequireLuts(basis, request.Operations);
         var hasAudio = basis.Source.Streams.Any(s => s.Kind == "audio");
         var hasZoom = request.Operations.Any(op => op is ZoomSegment);
@@ -177,10 +177,22 @@ public sealed partial class SequenceService
                 throw new AssemblyOperationException(i, error.Message, error);
             }
         }
+        // Whatever changes an edge or a caption also changes what the segment keeps beyond its edges, which comes from the words.
+        if (request.Operations.Any(operation => operation is SplitSegment or TrimSegment or ExtendSegment or InsertSegment { Words: not null } or
+            PutCaption or LayoutCaption or DeleteCaption))
+            foreach (var pin in assembly.Segments.Concat(insertions.Values).Where(entry => entry.Input.Transcript is not null &&
+                (entry.Rest?.Captions is not null || entry.Input.Captions.Any(cue => cue.Words is not null))).Select(entry => entry.Input.Transcript!).DistinctBy(pin => pin.RevisionId))
+            {
+                if (transcriptCache.ContainsKey(pin.RevisionId)) continue;
+                // Only stretching needs it. Without it the others work as always, and Core says why this one cannot.
+                try { transcriptCache.Add(pin.RevisionId, await LoadPinnedWordsAsync(db, basis.Source, pin, ct)); }
+                catch (Exception error) when (error is SequenceMediaException or TranscriptValidationException) { continue; }
+            }
         var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => SegmentFraming(EditRevisionService.Parse(e.Value), basis)) : null;
         return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations,
             hasAudio, insertions, transcripts, ct, cutFraming,
-            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets, graphicsSources, musicAssets));
+            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets, graphicsSources, musicAssets,
+            duration, transcriptCache));
     }
 
     private async Task<Dictionary<int, SequenceBrollAsset>> ReadInsertionAssetsAsync(Guid projectId,
