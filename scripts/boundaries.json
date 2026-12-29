@@ -473,6 +473,7 @@
     {
       "what": "medir, limitar ou levar um som ao volume certo",
       "mark": "loudnorm=|alimiter=|ebur128[=@\"]|['`]ebur128['`]|\\bvolumedetect\\b|(?:def|class) (?:limiter|Limitador|true_peak|lufs)\\b",
+      "words": ["loudnorm", "alimiter", "ebur128", "volumedetect", "limiter", "Limitador", "true_peak", "lufs"],
       "home": ["audio/__init__.py", "audio/base/", "audio/analisar/volume.py", "audio/tratar/voz.py", "backend/src/ClipForge.Api/Services/Audio/"],
       "others": {
         "audio/analisar/folga.py": "o volume aos poucos, de um filtro que já vem com a mistura do anúncio",
@@ -490,6 +491,7 @@
     {
       "what": "abrir ou gravar um WAV à mão",
       "mark": "wave\\.open\\(|\"RIFF\"[\\s\\S]{0,300}\"WAVE",
+      "words": ["wave.open", "RIFF"],
       "home": ["audio/base/", "backend/src/ClipForge.Api/Services/Audio/"],
       "others": {
         "audio/acervo/geradas.py": "a trilha da máquina tem 24 bits, e o arquivo só aparece junto com a nota",
@@ -512,6 +514,7 @@
     {
       "what": "achar o rosto numa imagem: a cor da pele e a cascata do OpenCV",
       "mark": "def (?:skin_mask|detect_faces?)\\b|data\\.haarcascades|CascadeClassifier\\(|\\bFaceDetectorYN\\b|\\bmediapipe\\b",
+      "words": ["skin_mask", "detect_face", "haarcascades", "CascadeClassifier", "FaceDetectorYN", "mediapipe"],
       "home": ["media/face.py"],
       "others": {
         "verticalad/scripts/material/gaze.py": "não procura o rosto: mede para onde a pessoa olha, com um modelo próprio que face.py não tem",
