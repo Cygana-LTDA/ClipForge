@@ -27,8 +27,8 @@ def frames_receipt(ed: adlib.Edit, work: Path, overlay: Path | None = None) -> S
     dependencies = work / ".build-cache" / "frame-dependencies.json"
     key = input_key("frames-v1", ed.fps, ed.total_frames, tree_content(overlay or work / "overlay"),
                     [content_hash(p) for p in (*(renderer / name for name in ("frames.js", "probe.js", "package-lock.json")), browser.FINDER)],
-                    # When the browser changes, its screenshots and the drawing of the letters are made again even if the overlay stayed put.
-                    tool_stamp("node"), [file_stamp(Path(path)) for path in browser.candidates()],
+                    # When the browser that opens changes, its screenshots and the drawing of the letters are made again even if the overlay stayed put.
+                    tool_stamp("node"), file_stamp(Path(found)) if (found := browser.find()) else None,
                     *adlib.browser_args(ed))
     return StageReceipt(work, "frames", key, [work / "rects.json", work / "frames-sigs.json", dependencies, *frames])
 

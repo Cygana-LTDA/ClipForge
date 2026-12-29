@@ -50,6 +50,19 @@ def test_only_software_changes_the_command_and_the_receipt(tmp_path, monkeypatch
     assert keys["absent"] == keys["gpu"] != keys["software"]
 
 
+def test_only_the_browser_that_opens_is_in_the_receipt(tmp_path, monkeypatch):
+    """CHROME_PATH in quotes, or of a file that is gone, opens the next of the list: the frames are the same, and so is the key."""
+    ed, work = overlay_workspace(tmp_path, [group(["Oi"])])
+    overlay_folder.stage_overlay(ed, work)
+    other = tmp_path / "chrome.exe"
+    other.write_bytes(b"x")
+
+    def key(chosen):
+        monkeypatch.setenv("CHROME_PATH", chosen)
+        return ui_frames.frames_receipt(ed, work).key
+    assert key("") == key(str(tmp_path / "sumiu.exe")) == key(f'"{other}"') != key(str(other))
+
+
 @real_page
 def test_a_frame_of_the_other_mode_is_never_copied(tmp_path):
     ed, work = overlay_workspace(tmp_path, [group(["Uma", "legenda"], t0=0.0)])

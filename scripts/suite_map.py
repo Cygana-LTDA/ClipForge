@@ -394,7 +394,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # what the library asks the ad to draw with, and its stamp reads
     (r"verticalad/scripts/revisao/library_(page\.py|samples\.js)$", {"library": None}),
     # the ad asks for the card of a sound by the command of the library
-    (r"library/(__main__|index)\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
+    (r"library/(__main__|index|paths|contract|exporters/(__init__|audio))\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
     (r"scheduler/scheduler\.py$", {"audio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),
     (r"media/(__init__|face|media_tools)\.py$", {"worker": ["test_reframing_follow.py"]}),
     # a test that starts to read another module needs a rule here

@@ -41,7 +41,10 @@ def library_cards() -> dict[str, dict]:
     """{id: card} of everything there is to reuse, old versions too, by the command of the library: asked once per build, and only by a video
     that uses a sound of it."""
     said = media_tools.run([sys.executable, "-X", "utf8", "-m", "library", "list", "--json", "--all-versions"], cwd=ROOT, timeout=120).stdout
-    return {card["id"]: card for card in json.loads(said)}
+    try:
+        return {card["id"]: card for card in json.loads(said)}
+    except json.JSONDecodeError:
+        raise ValueError(f"sfx: a biblioteca não respondeu com a lista dela (python -m library list --json): {said.strip()[:200]!r}") from None
 
 
 @functools.lru_cache(maxsize=None)

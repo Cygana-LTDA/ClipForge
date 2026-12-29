@@ -86,6 +86,9 @@ def test_the_cards_come_from_the_command_of_the_library_once(tmp_path, monkeypat
         sfxfile.library_sound("pixelstudio/place/rua")
     assert len(asked) == 1
     sfxfile.library_cards.cache_clear()
+    monkeypatch.setattr(sfxfile.media_tools, "run", lambda *a, **k: SimpleNamespace(stdout="aviso de um programa"))
+    with pytest.raises(ValueError, match="a biblioteca não respondeu com a lista dela.*aviso de um programa"):
+        sfxfile.library_cards()
     sfxfile.library_sound.cache_clear()
 
 
