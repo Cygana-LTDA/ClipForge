@@ -23,11 +23,14 @@ import '../../src/editing/EditingStudio.css'
 const again: Segment = { id: 'z', label: 'fonte.mp4', startFrame: 750, endFrame: 900, sourceStartSeconds: 12, sourceEndSeconds: 17, editRevisionId: null, clipId: null, transcript: null }
 type Stretch = [id: string, start: number, end: number]
 declare global { interface Window {
-  ready?: boolean; refuse: string; drop: boolean; hold: boolean; letGo: () => void; overtake: () => void; go: (to: string) => void
+  ready?: boolean; refuse: string; drop: boolean; hold: boolean; holdPack: boolean; letGo: () => void; overtake: () => void; go: (to: string) => void
+  /** The versions that a video or a check was asked of. */
+  checked: string[]
   asked: { url: string; operations: Operation[]; name: string }[]; saved: () => SequenceDocument
 } }
 const query = new URLSearchParams(location.search)
 window.asked = []
+window.checked = []
 // The page is a file, and its address may only change after the «?».
 const push = history.pushState.bind(history)
 history.pushState = (state, unused, to) => { const { search, hash } = new URL(String(to), 'http://page'); push(state, unused, search + hash) }
@@ -94,7 +97,18 @@ window.fetch = async (url, init) => {
   if (revision) return Response.json({ revision: versionOf(Number(revision[1])), document: versions[Number(revision[1]) - 1].document })
   if (query.has('words') && /\/transcripts$/.test(path)) return Response.json([{ id: 'w', contentHash: 'h', wordCount: 2, isCurrent: true }])
   if (query.has('words') && path.includes('/transcripts/w/words')) return Response.json({ words: [{ index: 0, startSeconds: 12, endSeconds: 12.5, text: 'olha' }, { index: 1, startSeconds: 12.6, endSeconds: 13, text: 'isso' }] })
-  if (/\/reviews$/.test(path)) return Response.json([])
+  const reviews = /^\/projects\/p\/sequence\/revisions\/(r\d+)\/reviews$/.exec(path)
+  if (reviews && init?.method === 'POST') {
+    window.checked.push(reviews[1])
+    return Response.json({ id: `job${window.checked.length}`, status: 'completed', progress: 100, spec: { ...JSON.parse(init.body as string) as object, startFrame: 0, endFrame: 30 } })
+  }
+  if (reviews) return Response.json([])
+  const pack = /\/revisions\/r(\d+)\/review-context\?startFrame=(\d+)&endFrame=(\d+)/.exec(path)
+  if (pack) {
+    if (window.holdPack) await new Promise<void>(resolve => held.push(resolve))
+    return Response.json({ revision: { id: `r${pack[1]}`, number: Number(pack[1]) }, source: { fileName: 'fonte.mp4', sha256: '' }, window: { startFrame: Number(pack[2]), endFrame: Number(pack[3]) },
+      changes: null, speech: [], frames: [], jobs: [], perception: null, qc: null, omitted: [], links: { self: '/api/x', transcripts: '/api/x', reviews: `/api/projects/p/sequence/revisions/r${pack[1]}/reviews`, maxFrames: 900 } })
+  }
   if (query.has('music') && path.endsWith('/music-assets')) return Response.json([{ id: 'm', media: { sha256: '', extension: 'wav', bytes: 1, samples: 480000, loudnessLufs: -14 }, credit: over.image.asset.credit }])
   if (/\/operations\/(preview|apply)$/.test(path)) {
     const { operations, name, expectedCurrentRevisionId } = JSON.parse(init!.body as string) as { operations: Operation[]; name: string; expectedCurrentRevisionId: string }

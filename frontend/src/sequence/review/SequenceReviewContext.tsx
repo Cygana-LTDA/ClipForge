@@ -82,6 +82,23 @@ export default function SequenceReviewContext({ path, revision, history }: {
   const [failure, setFailure] = useState('')
   const [watch, setWatch] = useState<ContextJob | null>(null)
   const [live, setLive] = useState<ContextJob | null>(null)
+  // Another version arrived: what was found is of the one before, and is asked for again. What was written stays, cut to what the video still has.
+  const [version, setVersion] = useState(path)
+  if (version !== path) {
+    setVersion(path)
+    setData(null)
+    setWatch(null)
+    setLive(null)
+    setTranscripts(null)
+    setTranscriptError('')
+    setFailure('')
+    const endFrame = Math.min(query.endFrame, duration), startFrame = Math.max(0, Math.min(query.startFrame, endFrame - 1))
+    if (start === query.startFrame) setStart(startFrame)
+    if (end === query.endFrame) setEnd(endFrame)
+    setQuery({ ...query, startFrame, endFrame, jobId: undefined })
+  }
+  const shown = useRef(path)
+  useEffect(() => { shown.current = path }, [path])
   const requestIdentity = useRef<{ key: string; id: string } | null>(null)
   const contextPath = path + '/review-context?' + queryString(query)
 
@@ -168,6 +185,7 @@ export default function SequenceReviewContext({ path, revision, history }: {
         schema: 'clipforge.sequence-review', version: 1, requestId: id, ...spec,
       }))
       requestIdentity.current = null
+      if (shown.current !== path) return
       const jobPath = data.links.reviews + '/' + result.id
       const job: ContextJob = {
         startFrame: result.spec.startFrame, endFrame: result.spec.endFrame,

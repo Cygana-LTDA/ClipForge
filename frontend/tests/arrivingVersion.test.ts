@@ -125,6 +125,23 @@ test('what was filled in to check the version stays for the next one', { skip },
   assert.equal(await value('Quantas imagens'), '9')
 })
 
+test('the package for the AI is made again of the version that arrives, with the times that were written', { skip }, async () => {
+  await open('', 25)
+  await page.evaluate('location.hash = "sequence-review-context"')
+  const pack = () => page.evaluate<string>('document.querySelector(".sequence-context").textContent')
+  await page.until('document.querySelector(".sequence-context")?.textContent.includes("v2 · fonte.mp4")')
+  await write('até (segundos)', '7')
+  await page.evaluate('location.hash = "editing-sequence"')
+  await page.settle()
+  await page.evaluate('window.holdPack = true')
+  await gesture('b', { ctrl: true })
+  // The answer of the new version is still on its way: what is there is not about the one before.
+  assert.doesNotMatch(await pack(), /v2 · fonte/)
+  await page.evaluate('window.letGo()')
+  await page.until('document.querySelector(".sequence-context").textContent.includes("v3 · fonte.mp4")')
+  assert.equal(await page.evaluate('[...document.querySelectorAll(".sequence-context label")].find(item => item.textContent.startsWith("até")).querySelector("input").value'), '7')
+})
+
 test('the options of an item that was taken away say that what was written left with it', { skip }, async () => {
   await open('&layers', 12)
   await page.click(lane(0, 'titles'))
