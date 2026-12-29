@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from formats import zones
 from scene3d.checks import caption as cap_check
 from scene3d.checks import feet as feet_check
 from scene3d.checks import image as img_check
@@ -86,7 +87,6 @@ def _scene(document: Path, edit: Path | None):
 
 
 def _unsafe(scene) -> list:
-    zones = adlink.zones()
     return [rect for _, _, rect in zones.unsafe_rects(zones.destinations_of(scene.edit.destinations))]
 
 

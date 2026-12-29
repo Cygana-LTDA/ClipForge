@@ -118,9 +118,10 @@ def edge_report(footage, frames: int | None = None, full_body: bool = False) -> 
 def folder_footage(folder: Path, edit: Path | None = None, take: str | None = None, layer: int | None = None):
     """(every frame of a matte.py --out folder as a Footage, its matte.json), with the `feather` of
     the edit's layer when an edit is given."""
+    from media.matte import read_matte_folder
     from scene3d.person import adlink
     from scene3d.person.footage import Footage
-    found = adlink.matte().read_matte_folder(folder)
+    found = read_matte_folder(folder)
     size = media.probe_size(found["pha"])
     feather = None
     if edit is not None:

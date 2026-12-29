@@ -34,12 +34,6 @@ def ad_grade():
     return m
 
 
-def media_tools():
-    """FFmpeg and ffprobe, as the ad opens a recording."""
-    from media import media_tools as m
-    return m
-
-
 def speech():
     """The text of a take on the times Whisper heard."""
     scripts_on_path()
@@ -93,16 +87,6 @@ def plate_filters():
     return m
 
 
-def matte():
-    from media import matte as m
-    return m
-
-
-def media_cache():
-    from media import media_cache as m
-    return m
-
-
 def contact_shadow():
     scripts_on_path()
     import contact_shadow as m
@@ -130,9 +114,4 @@ def capface():
 def capgroups():
     scripts_on_path()
     import capgroups as m
-    return m
-
-
-def zones():
-    from formats import zones as m
     return m

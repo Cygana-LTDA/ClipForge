@@ -197,8 +197,9 @@ def test_matte_folder_reads_the_feather_of_the_layer(tmp_path, monkeypatch, caps
 def test_missing_auto_matte_names_the_ones_of_another_model(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from scene3d.person import adlink, footage
-    lib, cache = adlink.matte(), adlink.media_cache()
+    from media import matte as lib
+    from media import media_cache as cache
+    from scene3d.person import footage
     monkeypatch.setenv("CLIPFORGE_VA_CACHE_DIR", str(tmp_path / "cache"))
     src = tmp_path / "bruto.mp4"
     src.write_bytes(b"bruto")

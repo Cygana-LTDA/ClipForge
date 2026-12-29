@@ -103,6 +103,7 @@ def _with_hint(reason: str, matte, plan) -> str:
 
 def take_footage(edit_path: Path, take_id: str, override: Path | None = None) -> tuple[list[Footage], list[str], str | None]:
     """(footage of each matte layer of the take, notes, reason when nothing can be read)."""
+    from media import matte, media_cache            # only when there is a person to read
     adlib = adlink.adlib()
     try:
         ed = adlib.load_edit(Path(edit_path))
@@ -132,8 +133,6 @@ def take_footage(edit_path: Path, take_id: str, override: Path | None = None) ->
         k.layers[i] = {**k.layers[i], "matte": str(Path(override).resolve())}
         origin[i] = "override"
     layers = adlink.layer_plan()
-    matte = adlink.matte()
-    media_cache = adlink.media_cache()
     lead = _lead_frames(ed, k)
     try:
         plans = {p.i: p for p in layers.layer_plans(ed, k, k.frames + lead, lead)}

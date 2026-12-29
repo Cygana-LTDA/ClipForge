@@ -129,10 +129,11 @@ def face_opinion(img: np.ndarray, alpha: np.ndarray, band) -> dict | None:
     """What the ad's face detector (capface.person_boxes: the Haar cascade when OpenCV is installed, else
     skin inside the matte) says of one composed frame: {"over": bool, "method"}, or None when it finds
     no face. A second opinion for whoever reads the board; the alpha box stays the check."""
+    from media import face
     capface = adlink.capface()
     h, w = alpha.shape
     step = round(1080 / w)
-    faces = capface.face.detect_faces(img)
+    faces = face.detect_faces(img)
     found = capface.person_boxes(img, None, step, [tuple(v * step for v in b) for b in faces], alpha)
     if found is None:
         return None

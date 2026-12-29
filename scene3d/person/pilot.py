@@ -40,6 +40,7 @@ import sys
 import time
 from pathlib import Path
 
+from media import media_cache
 from scene3d.validate import registry as R
 from scene3d.validate.issues import loads_strict, read_text
 
@@ -94,7 +95,6 @@ def prepare(out: Path, *, audio: Path | None = None, transcript: Path | None = N
         (out / "scene.json").write_text(json.dumps(scene, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     # words: Whisper words relative to the take audio, aligned to the take text's tokens like the
     # ad does (speech.align_text), so words.json has one entry per token of the text
-    media_cache = adlink.media_cache()
     speech = adlink.speech()
     take_speech = adlink.take_speech()
     ww = [{"text": w["text"], "start": float(w["start"]), "end": float(w["end"]), "p": float(w.get("probability", 0.95))}
