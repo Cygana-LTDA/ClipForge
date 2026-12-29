@@ -257,7 +257,7 @@ public static class SequenceEndpoints
         catch (KeyNotFoundException error) { return Results.NotFound(new Refused(error.Message, EditRefusal.Find(error))); }
         catch (SequenceConflictException error) { return Results.Conflict(new { error = error.Message }); }
         catch (SequenceMediaException error) { return Results.UnprocessableEntity(new Refused(error.Message, EditRefusal.Find(error))); }
-        catch (Production.ProductionRequestException error) { return Results.Json(new { code = error.Code, error = error.Message }, statusCode: error.StatusCode); }
+        catch (ProductionRequestException error) { return Results.Json(new { code = error.Code, error = error.Message }, statusCode: error.StatusCode); }
         catch (TranscriptValidationException error) { return Results.UnprocessableEntity(new { error = error.Message }); }
     }
 }

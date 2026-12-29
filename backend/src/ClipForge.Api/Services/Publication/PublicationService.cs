@@ -222,7 +222,7 @@ public sealed partial class PublicationService(IDbContextFactory<AppDbContext> d
 
     private static string Fingerprint(Guid projectId, string action, object request, ProductionActor? actor, string key)
     {
-        if (!ProductionProjectService.IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw BadRequest("invalid_idempotency_key", "Informe um Idempotency-Key válido de até 128 caracteres.");
         ProductionProjectService.ValidateActor(actor);
         return PublicationArchive.HashText(JsonSerializer.Serialize(new { version = 1, projectId, action, request }, ProductionJson.Options));

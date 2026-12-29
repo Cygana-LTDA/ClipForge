@@ -76,7 +76,7 @@ public sealed partial class NarrationService
     public Task<NarrationTestDetail> CreateTestAsync(CreateNarrationTestRequest input, string key, CancellationToken ct)
     {
         ProductionProjectService.ValidateActor(input.Actor);
-        if (!ProductionProjectService.IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw BadRequest("invalid_idempotency_key", "Informe um Idempotency-Key válido de até 128 caracteres.");
         var language = NarrationEngines.NormalizeLanguage(input.Language);
         if (language is null || string.IsNullOrWhiteSpace(input.ModelId) || string.IsNullOrWhiteSpace(input.Voice)

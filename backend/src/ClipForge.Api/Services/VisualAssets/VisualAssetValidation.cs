@@ -58,11 +58,11 @@ internal static partial class VisualAssetValidation
             .Where(word => !Stopwords.Contains(word)).Distinct(StringComparer.Ordinal).Take(6).ToArray();
 
     public static string Fingerprint(object payload) =>
-        ProductionArtifactStore.GetHash(JsonSerializer.SerializeToUtf8Bytes(payload, ProductionJson.Options));
+        ContentDigest.GetHash(JsonSerializer.SerializeToUtf8Bytes(payload, ProductionJson.Options));
 
     public static void RequireKey(string key)
     {
-        if (!ProductionProjectService.IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw Error(400, "invalid_idempotency_key", "Informe um único Idempotency-Key válido de até 128 caracteres.");
     }
 

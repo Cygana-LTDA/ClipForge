@@ -52,7 +52,7 @@ public sealed partial class PublicationService
                 {
                     Id = Guid.NewGuid(), ProductionProjectId = projectId, RevisionId = ready.Revision.Id, OutputId = ready.Output.Id,
                     TimelineRevisionId = ready.Output.TimelineRevisionId, ArchiveSha256 = stage.Sha256, ArchiveLength = stage.Length,
-                    ManifestJson = System.Text.Json.JsonSerializer.Serialize(stage.Manifest, Production.ProductionJson.Options),
+                    ManifestJson = System.Text.Json.JsonSerializer.Serialize(stage.Manifest, ProductionJson.Options),
                     CreatedAt = timeProvider.GetUtcNow(),
                 };
                 db.Add(package);

@@ -103,7 +103,7 @@ internal static class OpportunityRules
     }
 
     public static string Hash(object value) =>
-        ProductionArtifactStore.GetHash(JsonSerializer.SerializeToUtf8Bytes(value, ProductionJson.Options));
+        ContentDigest.GetHash(JsonSerializer.SerializeToUtf8Bytes(value, ProductionJson.Options));
 
     public static string Identity(ObservationCandidate candidate) =>
         Hash(new { candidate.Source, candidate.NormalizedTerm, candidate.Region, candidate.Language });

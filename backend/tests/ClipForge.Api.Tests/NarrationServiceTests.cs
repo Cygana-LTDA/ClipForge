@@ -56,7 +56,7 @@ public sealed partial class NarrationServiceTests(MigratedDatabase migrated) : I
             voicesSha256 = profile.Document.VoicesSha256, voice = profile.Document.Voice, speed = profile.Document.Speed,
             language = profile.Document.Language,
         };
-        Assert.Equal(ProductionArtifactStore.GetHash(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+        Assert.Equal(ContentDigest.GetHash(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
                 new { synthesisVersion = 1, profile = legacyProfile, text = store.Worker.SpokenTexts[0] }, ProductionJson.Options)),
             original.Segments[0].InputSha256);
         Assert.Contains("Ay Bee Cee", store.Worker.SpokenTexts[0]);

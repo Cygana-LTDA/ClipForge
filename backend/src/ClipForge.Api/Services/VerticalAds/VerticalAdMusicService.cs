@@ -5,7 +5,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
-using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Scheduling;
 using ClipForge.Core.VerticalAds;
 using Microsoft.Data.Sqlite;
@@ -48,7 +47,7 @@ public sealed partial class VerticalAdMusicService(
     /// </summary>
     public async Task<VerticalAdMusicJobDto> EnqueueAsync(string slug, VerticalAdMusicJobRequest input, string key, CancellationToken ct)
     {
-        if (!ProductionProjectService.IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw new VerticalAdRequestException(StatusCodes.Status400BadRequest, "invalid_idempotency_key",
                 "Informe um único Idempotency-Key válido de até 128 caracteres.");
         var fingerprint = Fingerprint(slug, input);

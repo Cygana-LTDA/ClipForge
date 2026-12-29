@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace ClipForge.Api.Services.Production;
@@ -14,7 +13,7 @@ public sealed class ProductionArtifactStore(AppPaths paths)
         var version = brief.Language == ProductionLanguages.English ? 1 : 2;
         var content = JsonSerializer.SerializeToUtf8Bytes(new BriefArtifact("clipforge.production-brief", version, brief),
             ProductionJson.Options);
-        var hash = GetHash(content);
+        var hash = ContentDigest.GetHash(content);
         var fullPath = paths.SafeUnderRoot(Path.Combine(paths.Root, RelativePath(hash)));
         if (File.Exists(fullPath))
         {
@@ -51,5 +50,4 @@ public sealed class ProductionArtifactStore(AppPaths paths)
     }
 
     internal static string RelativePath(string hash) => $"production/brief-artifacts/{hash}.json";
-    internal static string GetHash(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content));
 }

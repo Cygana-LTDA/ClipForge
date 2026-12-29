@@ -140,13 +140,13 @@ public sealed class ProductionProjectService(
         string action, string key, Guid? projectId, object payload, ProductionActor? actor, bool? confirmed, string? reason,
         Func<AppDbContext, DateTimeOffset, CancellationToken, Task<MutationTarget>> apply, CancellationToken ct)
     {
-        if (!IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw BadRequest("invalid_idempotency_key", "Informe um Idempotency-Key válido de até 128 caracteres.");
         ValidateActor(actor);
 
         // A retry can come from a different request/run. Hash the intended effect and retain the first audit event.
         var canonical = JsonSerializer.SerializeToUtf8Bytes(new { version = 1, action, projectId, payload }, ProductionJson.Options);
-        var fingerprint = ProductionArtifactStore.GetHash(canonical);
+        var fingerprint = ContentDigest.GetHash(canonical);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await db.Database.OpenConnectionAsync(ct);
         // BEGIN IMMEDIATE serializes the idempotency and revision checks with their writes, across API processes.
@@ -257,10 +257,10 @@ public sealed class ProductionProjectService(
     {
         if (actor is null)
             return;
-        if (actor.RequestId is not null && !IsIdentifier(actor.RequestId))
+        if (actor.RequestId is not null && !RequestIdentifier.IsIdentifier(actor.RequestId))
             throw BadRequest("invalid_actor", "Informe um requestId válido de até 128 caracteres.");
-        if (actor.IsAgent && (!IsIdentifier(actor.RequestId) || !IsIdentifier(actor.AgentRunId)
-            || !IsIdentifier(actor.Skill) || !IsIdentifier(actor.SkillVersion, allowPlus: true)))
+        if (actor.IsAgent && (!RequestIdentifier.IsIdentifier(actor.RequestId) || !RequestIdentifier.IsIdentifier(actor.AgentRunId)
+            || !RequestIdentifier.IsIdentifier(actor.Skill) || !RequestIdentifier.IsIdentifier(actor.SkillVersion, allowPlus: true)))
             throw BadRequest("invalid_actor", "Identifique a ação do agente com requestId, agentRunId, skill e skillVersion.");
     }
 
@@ -273,11 +273,6 @@ public sealed class ProductionProjectService(
     }
 
     private static bool HasText(string? value, int length) => !string.IsNullOrWhiteSpace(value) && value.Length <= length;
-
-    internal static bool IsIdentifier(string? value, bool allowPlus = false) =>
-        value is { Length: > 0 and <= 128 }
-        && value.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-' or ':'
-            || (allowPlus && character == '+'));
 
     private static void EnsureActive(ProductionProject project)
     {
