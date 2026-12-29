@@ -174,9 +174,9 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
       if (await live.keep(read()!) && !item) { setItemId(''); setMade(made + 1); setNotice('') }
     } catch (reason) { setError((reason as Error).message) }
   }
-  function read(): GraphicsOperation | null {
+  function read(own = form.current!): GraphicsOperation | null {
     if (from === undefined || to === undefined) return null
-    const fields = new FormData(form.current!)
+    const fields = new FormData(own)
     const startFrame = Number(fields.get('startFrame'))
     const opacity = Number(fields.get('opacity')) / 100
     if (startFrame < 0 || startFrame + to - from > duration) throw new Error('A animação precisa caber inteira no vídeo: escolha um começo mais cedo.')

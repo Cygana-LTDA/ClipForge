@@ -9,7 +9,8 @@ import { watchForm } from './watchForm'
  * is saved when the hand lets go. `opens`: what the form brings already chosen is a change by itself.
  */
 export function useLiveForm(form: RefObject<HTMLFormElement | null>, options: {
-  read: () => Operation | null
+  /** What the fields of the form say. It is given, because the last reading is made when the form has already left the page and nothing points to it. */
+  read: (form: HTMLFormElement) => Operation | null
   on: boolean; button?: boolean; opens?: boolean
   /** What the fields are about, for a form that stays when it goes to another thing. */
   about?: string
@@ -29,8 +30,9 @@ export function useLiveForm(form: RefObject<HTMLFormElement | null>, options: {
   useEffect(() => {
     if (!on || !form.current) return
     let gone = false
-    const made = watched.current = watchForm(form.current, {
-      read: () => latest.current.read(),
+    const element = form.current
+    const made = watched.current = watchForm(element, {
+      read: () => latest.current.read(element),
       look: step => {
         const { live, waits } = latest.current
         setWaiting(Boolean(step && waits?.(step)))

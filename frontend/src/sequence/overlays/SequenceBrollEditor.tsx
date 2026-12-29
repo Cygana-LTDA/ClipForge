@@ -86,9 +86,9 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
     if (!placement) { setId(''); setMade(made + 1) }
   }
   /** What the fields say. The ones of a file that is there keep the authorization that it came with. */
-  function read(): BrollOperation | null {
+  function read(own = form.current!): BrollOperation | null {
     if (!asset) return null
-    const fields = new FormData(form.current!)
+    const fields = new FormData(own)
     const startFrame = Number(fields.get('startFrame'))
     const endFrame = Number(fields.get('endFrame'))
     if (endFrame <= startFrame || endFrame - startFrame > maxDuration) throw new Error('Escolha um fim depois do começo, sem passar da duração do arquivo.')
