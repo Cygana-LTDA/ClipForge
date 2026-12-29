@@ -49,18 +49,26 @@ const ahead = 10, kept = 30
 export class Film {
   private readonly url: string
   private readonly changed: () => void
+  private readonly lost: () => void
   private readonly table: Promise<Table | null>
   private readonly frames = new Map<number, ImageBitmap | null>()
   private readonly gone = new AbortController()
   /** The file could not be read, and only the exact preview shows it. */
   failed = false
+  /** The server did not answer, and the film has to be opened again. */
+  away = false
 
-  constructor(url: string, changed: () => void) {
+  /** `lost`: the server did not answer. */
+  constructor(url: string, changed: () => void, lost: () => void) {
     this.url = url
     this.changed = changed
-    this.table = this.open().catch(() => null)
-    void this.table.then(table => { if (!table && !this.gone.signal.aborted) { this.failed = true; changed() } })
+    this.lost = lost
+    this.table = this.open().catch((reason: Error) => { this.miss(reason); return null })
+    void this.table.then(table => { if (!table && !this.away && !this.gone.signal.aborted) { this.failed = true; changed() } })
   }
+
+  /** `fetch` only says that there was no answer by the kind of its error. */
+  private miss(reason: Error) { if (reason instanceof TypeError && !this.gone.signal.aborted) { this.away = true; this.lost() } }
 
   private async read(from: number, size: number): Promise<ArrayBuffer> {
     const response = await fetch(this.url, { headers: { Range: `bytes=${from}-${from + size - 1}` }, signal: this.gone.signal })
@@ -97,7 +105,7 @@ export class Film {
       this.frames.set(frame, image)
       for (const old of [...this.frames.keys()].sort((a, b) => Math.abs(b - frame) - Math.abs(a - frame)).slice(0, Math.max(0, this.frames.size - kept))) { this.frames.get(old)?.close(); this.frames.delete(old) }
       this.changed()
-    } catch { this.frames.delete(frame) }
+    } catch (reason) { this.frames.delete(frame); this.miss(reason as Error) }
   }
 
   close() {

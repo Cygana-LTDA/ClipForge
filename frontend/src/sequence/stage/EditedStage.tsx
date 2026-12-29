@@ -8,12 +8,10 @@ import { useDesk } from '../desk/sequenceDesk'
 import { frameOfSource, sourceOfFrame } from '../timeline/timelineMap'
 import ToolIcon from '../tools/ToolIcon'
 import { onlyInRender } from './stageNotices'
-import { StagePlayer } from './stagePlayer'
-import type { StageState } from './stagePlayer'
+import { nothingYet, songFile, StagePlayer } from './stagePlayer'
 import { useStageParts } from './useStageParts'
 import './stage.css'
 
-const nothing: StageState = { frame: 0, playing: false, slow: false, colour: '', hidden: [], unreadable: false, lost: [] }
 /** What has a use of its own for the space bar. A piece of the timeline is chosen with Enter too, and there the space plays, as in any editor. */
 const typesSpace = 'button:not(.timeline-item), a, input:not([type="range"]), select, textarea, video, summary, [contenteditable]'
 
@@ -34,7 +32,7 @@ export default function EditedStage({ document, path, revisionId, music, finishi
     const listeners = new Set<() => void>()
     return { tell: () => { for (const listener of listeners) listener() }, subscribe: (onChange: () => void) => { listeners.add(onChange); return () => { listeners.delete(onChange) } } }
   })
-  const state = useSyncExternalStore(subscribe, () => player?.state ?? nothing)
+  const state = useSyncExternalStore(subscribe, () => player?.state ?? nothingYet)
   /** While something is carried, the version as it would be with it. It goes away with the next version. */
   const [carried, setCarried] = useState<{ document: SequenceDocument; over: SequenceDocument } | null>(null)
   const drawn = carried?.over === document ? carried.document : document
@@ -105,12 +103,26 @@ export default function EditedStage({ document, path, revisionId, music, finishi
     return () => watch.disconnect()
   }, [player])
 
+  // The player is who asks whether the server is back, also for what the version only names.
+  const { failed, retry: readAgain } = parts
+  const { away } = state
+  useEffect(() => { if (failed === 'away') player?.lose() }, [failed, player])
+  const wasAway = useRef(false)
+  useEffect(() => { if (wasAway.current && !away && failed === 'away') readAgain(); wasAway.current = away }, [away, failed, readAgain])
+  const again = () => { readAgain(); player?.retry() }
+  const named = (ids: string[], why: string) => ids.flatMap(id => {
+    const title = id === songFile ? document.assembly?.music && 'Música' : document.broll?.items.find(item => item.asset.id === id)?.asset.credit.title
+    return title ? [`${id === songFile ? title : `Imagem «${title}»`}: ${why}`] : []
+  })
   const notices = useMemo(() => onlyInRender(document), [document])
   const said = [...notices.map(({ name, why }) => `${name}: ${why}`), ...state.hidden.map(name => `Cor «${name}»: a área se move, e aparece com o vídeo parado`),
+    ...named(state.broken, 'este navegador não abriu o arquivo'), ...named(state.mixed, 'a cor das partes transparentes pode ser outra'),
     ...state.lost.length ? ['Animação: este navegador não abriu o arquivo'] : [], ...state.unreadable ? ['Este navegador não toca esta gravação: aqui ela aparece quadro a quadro, sem som'] : []]
   return <div className="stage-edited">
     <div className="stage-screen"><canvas ref={canvas} role="img" aria-label="Vídeo editado" style={{ '--shape': format.width / format.height } as CSSProperties} onClick={toggle} /></div>
-    {(state.colour || parts.failed) && <p role="alert" className="stage-problem">{state.colour ? `A cor não apareceu aqui. ${state.colour}` : 'Parte da montagem não abriu, e a imagem pode estar incompleta.'}</p>}
+    {(state.away || state.colour || failed) && <div role="alert" className="stage-problem"><span>{state.away || failed === 'away' ? 'O ClipForge não respondeu, e parte do vídeo não abriu. Ela volta sozinha quando ele responder.'
+      : state.colour ? `A cor não apareceu aqui. ${state.colour}` : 'Parte da montagem não abriu, e a imagem pode estar incompleta.'}</span>
+      {(state.away || failed) && <button type="button" className="secondary" onClick={again}>Tentar de novo</button>}</div>}
     <div className="stage-bar">
       <button type="button" className="primary stage-play" onClick={toggle} aria-keyshortcuts="Space" title="Tocar ou pausar (barra de espaço)"><ToolIcon name={state.playing ? 'pause' : 'play'} />{state.playing ? 'Pausar' : 'Tocar'}</button>
       <span className="stage-time"><b>{clockText(state.frame)}</b> / {clockText(document.durationFrames)}</span>

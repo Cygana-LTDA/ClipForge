@@ -10,24 +10,11 @@ import { maskAsk } from '../../color/sequenceColorMask'
 import { ColorStage } from '../../color/sequenceColorStage'
 import type { StageMask, StageStep, StageTable } from '../../color/sequenceColorStage'
 import { gradeSteps, readMask } from '../../color/sequenceColorSteps'
-import type { VideoFinish } from '../base/sequenceAssembly'
+import { RequestError } from '../../shared/projectMedia'
 import type { Recorded } from './stagePlan'
-import { valueOf } from './stageMotion.ts'
+import { toneTable } from './stageTone'
 
 type Step = StageTable | StageStep
-/** Brightness, contrast and saturation are one straight map of the three colours, so a table of two points on each side says all of it. The numbers are of the `eq` of FFmpeg, in the range of a video. */
-export function toneTable(finish: VideoFinish, clock: number): StageTable | null {
-  if (!['brightness', 'contrast', 'saturation'].some(name => finish.keys?.[name])) return null
-  const [brightness, contrast, saturation] = ['brightness', 'contrast', 'saturation'].map(name => valueOf(finish, name, clock))
-  const lift = ((contrast - 1) * -111.5 + 255 * brightness) / 219
-  const values = new Float32Array(24)
-  for (let corner = 0; corner < 8; corner++) {
-    const color = [corner & 1, corner >> 1 & 1, corner >> 2]
-    const luma = .2126 * color[0] + .7152 * color[1] + .0722 * color[2]
-    color.forEach((value, index) => { values[3 * corner + index] = contrast * luma + lift + saturation * (value - luma) })
-  }
-  return { size: 2, values }
-}
 
 /** The words of a colour, which is the same object while the version is. */
 const texts = new WeakMap<Grade, string>()
@@ -41,10 +28,13 @@ export type ColourAddress = { path: string; revisionId: string }
 export class StageColour {
   private readonly known: ColorCapabilities
   private readonly changed: () => void
+  private readonly lost: () => void
   private readonly keep
   private readonly masks = lastOnes<StageMask>(16)
   private readonly made = new Map<string, Step[]>()
   private readonly asked = new Map<string, AbortController>()
+  /** The ones that the server did not answer. They wait for `retry`: asked for at each drawing, they would never stop. */
+  private readonly missed = new Set<string>()
   /** The last colour that was drawn for each segment. */
   private readonly last = new Map<string, Step[]>()
   private card: ColorStage | null = null
@@ -56,7 +46,9 @@ export class StageColour {
   /** Layers of the colour that only the render draws while the video plays. */
   hidden: string[] = []
 
-  constructor(address: ColourAddress, known: ColorCapabilities, changed: () => void) {
+  /** `lost`: the server did not answer. */
+  constructor(address: ColourAddress, known: ColorCapabilities, changed: () => void, lost: () => void) {
+    this.lost = lost
     this.address = address
     this.known = known
     this.changed = changed
@@ -64,7 +56,7 @@ export class StageColour {
   }
 
   private ask(key: string, text: string, moment: { clock: number; frame: number; moving: boolean }, segmentId: string) {
-    if (this.asked.has(key)) return
+    if (this.asked.has(key) || this.missed.has(key)) return
     // A drag along a colour that moves asks for a table at each frame: the ones that nobody waits for any more are given up.
     if (this.asked.size > 5) { const [oldest, controller] = this.asked.entries().next().value!; controller.abort(); this.asked.delete(oldest) }
     const controller = new AbortController()
@@ -79,9 +71,18 @@ export class StageColour {
         this.problem = ''
         this.hidden = hidden
         this.changed()
-      }, (reason: Error) => { if (!controller.signal.aborted) { this.problem = reason.message; this.made.set(key, []); this.changed() } })
+      }, (reason: Error) => {
+        if (controller.signal.aborted) return
+        if (!(reason instanceof RequestError)) { this.missed.add(key); this.lost(); return }
+        this.problem = reason.message
+        this.made.set(key, [])
+        this.changed()
+      })
       .finally(() => { if (this.asked.get(key) === controller) this.asked.delete(key) })
   }
+
+  /** The colours that did not come are asked for again, by the next drawing. */
+  retry() { this.missed.clear() }
 
   private part(grade: Grade | null | undefined, clock: number, layer: Recorded, frame: number, moving: boolean, whose: string): Step[] {
     if (!grade) return []

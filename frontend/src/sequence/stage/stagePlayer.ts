@@ -7,6 +7,7 @@ import type { MusicAsset } from '../../audio/sequence/sequenceMusic'
 import type { FrameFormat } from '../../shared/frameFormats'
 import { API } from '../../shared/projectMedia'
 import type { FinishCapabilities, SequenceDocument } from '../base/sequenceAssembly'
+import { opaquePicture } from './opaquePicture'
 import { StageColour } from './stageColour'
 import type { ColourAddress } from './stageColour'
 import { Film } from './stageFilms'
@@ -14,6 +15,7 @@ import { measureLetters, StagePainter } from './stagePainter'
 import type { Drawn, Picture } from './stagePainter'
 import { coversAll, layersAt, shapeOfRecording, storedSize } from './stagePlan'
 import type { CutEdits, Recorded, StageLayer } from './stagePlan'
+import { Comeback, reach } from './stageReach'
 import { joined, needKey, Reels } from './stageReels'
 import type { Need } from './stageReels'
 import { heardAt, musicGain, musicPlace, speechUnder } from './stageSound'
@@ -28,8 +30,14 @@ export type StageVersion = {
   presets: FinishCapabilities['textPresets']; colours?: ColorCapabilities; address: ColourAddress
   music: MusicAsset | null; words: ReadonlyMap<string, StageWord[]>
 }
-/** `slow`: the files are still arriving, and the video waits for them. */
-export type StageState = { frame: number; playing: boolean; slow: boolean; colour: string; hidden: string[]; unreadable: boolean; lost: string[] }
+/**
+ * `slow`: the files are still arriving, and the video waits for them. `away`: the server did not answer, and what is missing comes when it does.
+ * `lost`: animations, `broken`: images over the video and the music, that this browser does not open. `mixed`: images whose see-through parts are not as in the render.
+ */
+export type StageState = { frame: number; playing: boolean; slow: boolean; colour: string; hidden: string[]; unreadable: boolean; away: boolean; lost: string[]; broken: string[]; mixed: string[] }
+export const nothingYet: StageState = { frame: 0, playing: false, slow: false, colour: '', hidden: [], unreadable: false, away: false, lost: [], broken: [], mixed: [] }
+/** The music among the files that are not opened, which are known by the asset. */
+export const songFile = 'song'
 
 const root = (projectId: string) => `${API}/projects/${projectId}`
 /**
@@ -46,7 +54,8 @@ export class StagePlayer {
   private recording: Reels | null = null
   private song: Reels | null = null
   private readonly covers = new Map<string, Reels>()
-  private readonly images = new Map<string, HTMLImageElement>()
+  /** `drawn`: the picture as it goes to the stage, once it arrived. */
+  private readonly images = new Map<string, { image: HTMLImageElement; drawn: CanvasImageSource | null }>()
   private readonly films = new Map<string, Film>()
   private colour: StageColour | null = null
   /** The last pictures of the segments that end in a transition, kept while the next one passes over them. */
@@ -65,7 +74,8 @@ export class StagePlayer {
   private still: { at: string; image: HTMLImageElement } | null = null
   /** How fast the clock walks: 1, unless a proof runs faster. */
   speed = 1
-  state: StageState = { frame: 0, playing: false, slow: false, colour: '', hidden: [], unreadable: false, lost: [] }
+  state = nothingYet
+  private readonly comeback = new Comeback(async () => !this.version || await reach(this.recordingFile()) !== 'away', () => this.retry())
 
   constructor(canvas: HTMLCanvasElement, screen: { width: number; height: number }, changed: () => void) {
     this.canvas = canvas
@@ -81,7 +91,7 @@ export class StagePlayer {
     this.version = version
     const { document } = version
     if (before?.document.source.projectId !== document.source.projectId) { this.recording?.close(); this.recording = null }
-    if (version.colours && !this.colour) this.colour = new StageColour(version.address, version.colours, this.again)
+    if (version.colours && !this.colour) this.colour = new StageColour(version.address, version.colours, this.again, this.lose)
     if (this.colour) this.colour.address = version.address
     if (before?.music?.id !== version.music?.id) { this.song?.close(); this.song = null }
     if (before?.document !== document || before.words !== version.words) this.speech = speechUnder(document, id => version.words.get(id) ?? [])
@@ -147,20 +157,58 @@ export class StagePlayer {
 
   // ---- The files ----
 
+  private recordingFile() { return readable(`${root(this.version!.document.source.projectId)}/video`) }
+
+  /** The server did not answer. What did not come is asked for again when it does. */
+  readonly lose = () => { if (this.version) { this.tell({ away: true }); this.comeback.lose() } }
+
+  /** An element goes on trying for a long time before it says that there was no answer. */
+  private doubt: ReturnType<typeof setTimeout> | undefined
+  private wonder() {
+    this.doubt ??= setTimeout(async () => {
+      this.doubt = undefined
+      if (this.waits() && this.version && await reach(this.recordingFile()) === 'away') this.lose()
+    }, 2000)
+  }
+  /** Whether what is on the screen is not yet the picture of this moment. */
+  private waits() { return !this.state.away && (this.state.slow || this.canvas.dataset.frame !== String(this.state.frame)) }
+
+  /** Everything that did not arrive is asked for once more. */
+  retry() {
+    this.comeback.stop()
+    this.tell({ away: false })
+    for (const reels of [this.recording, this.song, ...this.covers.values()]) reels?.revive()
+    for (const [id, { image }] of this.images) if (image.complete && !image.naturalWidth) this.images.delete(id)
+    for (const [id, film] of this.films) if (film.away) { film.close(); this.films.delete(id) }
+    if (this.still?.image.complete && !this.still.image.naturalWidth) this.still = null
+    this.colour?.retry()
+    this.again()
+  }
+
+  /** A file did not open: either the server is away, or this browser does not know how. `what`: the recording, or the name of the file in `broken`. */
+  private async failed(url: string, what: string | null) {
+    const found = await reach(readable(url))
+    if (!this.version) return
+    if (found === 'away') { this.lose(); return }
+    if (what === null) this.tell({ unreadable: true })
+    else if (!this.state.broken.includes(what)) this.tell({ broken: [...this.state.broken, what] })
+    this.again()
+  }
+
   private reels(kind: 'recording' | 'song', url: string, tag: 'video' | 'audio'): Reels {
     const known = this[kind]
     if (known) return known
-    const made = this.film(url, tag)
+    const made = this.film(url, tag, kind === 'song' ? songFile : null)
     this[kind] = made
     return made
   }
-  private film(url: string, tag: 'video' | 'audio'): Reels {
+  private film(url: string, tag: 'video' | 'audio', what: string | null): Reels {
     const made = new Reels(() => {
       const element = document.createElement(tag)
       // Without this the picture could be drawn but not coloured, and the sound could not have a volume of its own.
       element.crossOrigin = 'anonymous'
       element.src = readable(url)
-      if (tag === 'video') element.addEventListener('error', () => { if (url.endsWith('/video') && element.error && element.error.code !== MediaError.MEDIA_ERR_ABORTED) { this.tell({ unreadable: true }); this.again() } })
+      element.addEventListener('error', () => { if (element.error && element.error.code !== MediaError.MEDIA_ERR_ABORTED && element.hasAttribute('src')) void this.failed(url, what) })
       return element
     }, this.again)
     if (this.context) made.listen(this.context, this.context.destination)
@@ -171,9 +219,9 @@ export class StagePlayer {
     const sequence = `${root(document.source.projectId)}/sequence`
     return {
       recording: this.reels('recording', `${root(document.source.projectId)}/video`, 'video'),
-      song: music && this.needs.song.length ? this.reels('song', `${sequence}/music-assets/${music.id}/content`, 'audio') : null,
-      covers: [...this.needs.covers].map(([id, needs]) => {
-        if (!this.covers.has(id)) this.covers.set(id, this.film(`${sequence}/broll-assets/${id}/content`, 'video'))
+      song: music && this.needs.song.length && !this.state.broken.includes(songFile) ? this.reels('song', `${sequence}/music-assets/${music.id}/content`, 'audio') : null,
+      covers: [...this.needs.covers].filter(([id]) => !this.state.broken.includes(id)).map(([id, needs]) => {
+        if (!this.covers.has(id)) this.covers.set(id, this.film(`${sequence}/broll-assets/${id}/content`, 'video', id))
         return { reels: this.covers.get(id)!, needs }
       }),
     }
@@ -229,7 +277,7 @@ export class StagePlayer {
         files.song?.hold(this.now(this.needs.song, this.from), this.from)
         for (const { reels, needs } of files.covers) reels.hold(this.now(needs, this.from), this.from)
         const ready = files.recording.ready(this.needs.recording, this.from) && files.covers.every(({ reels, needs }) => reels.ready(needs, this.from))
-        if (!this.state.unreadable && !ready) { this.tell({ slow: true }); return }
+        if (!this.state.unreadable && !ready) { this.tell({ slow: true }); this.wonder(); return }
         this.pressed = now
       }
       files.recording.follow(this.needs.recording, this.from, this.speed)
@@ -297,6 +345,7 @@ export class StagePlayer {
     files.song?.pause()
     for (const { reels, needs } of files.covers) reels.hold(this.now(needs, at), at)
     this.draw(frame, false)
+    if (this.waits()) this.wonder()
     this.tell({ colour: this.colour?.problem ?? '', hidden: this.colour?.hidden ?? [] })
   }
 
@@ -316,7 +365,7 @@ export class StagePlayer {
       if (layer.kind === 'plate') drawn.push(layer)
       else if (layer.kind === 'graphics') {
         const id = layer.item.overlay.renderJobId
-        if (!this.films.has(id)) this.films.set(id, new Film(readable(`${API}/animation/renders/${id}/video`), this.again))
+        if (!this.films.has(id)) this.films.set(id, new Film(readable(`${API}/animation/renders/${id}/video`), this.again, this.lose))
         const film = this.films.get(id)!
         const image = film.at(layer.frame, playing)
         if (image) drawn.push({ kind: 'whole', opacity: layer.opacity, picture: { source: image, size: image } })
@@ -340,15 +389,23 @@ export class StagePlayer {
       const element = this.covers.get(asset.id)?.find(-startFrame / 30)?.element as HTMLVideoElement | undefined
       return element && element.readyState >= 2 ? { source: element, size: { width: element.videoWidth, height: element.videoHeight } } : null
     }
-    let image = this.images.get(asset.id)
-    if (!image) {
-      image = new Image()
-      image.crossOrigin = 'anonymous'
-      image.onload = this.again
-      image.src = readable(`${root(this.version!.document.source.projectId)}/sequence/broll-assets/${asset.id}/content`)
-      this.images.set(asset.id, image)
+    const known = this.images.get(asset.id)
+    if (known) return known.drawn && { source: known.drawn, size: { width: known.image.naturalWidth, height: known.image.naturalHeight }, clear: known.drawn === known.image ? undefined : known.image }
+    const image = new Image()
+    const url = `${root(this.version!.document.source.projectId)}/sequence/broll-assets/${asset.id}/content`
+    const entry = { image, drawn: null as CanvasImageSource | null }
+    this.images.set(asset.id, entry)
+    image.crossOrigin = 'anonymous'
+    image.onload = () => {
+      // A photo has nothing to see through.
+      const opaque = asset.media.extension === 'jpg' ? image : opaquePicture(image)
+      if (!opaque && !this.state.mixed.includes(asset.id)) this.tell({ mixed: [...this.state.mixed, asset.id] })
+      entry.drawn = opaque ?? image
+      this.again()
     }
-    return image.complete && image.naturalWidth ? { source: image, size: { width: image.naturalWidth, height: image.naturalHeight } } : null
+    image.onerror = () => void this.failed(url, asset.id)
+    image.src = readable(url)
+    return null
   }
 
   /** The coloured pictures of one drawing. */
@@ -411,6 +468,7 @@ export class StagePlayer {
       const image = new Image()
       image.crossOrigin = 'anonymous'
       image.onload = this.again
+      image.onerror = this.lose
       image.src = `${root(this.version!.document.source.projectId)}/source-frame?seconds=${at}&stage`
       this.still = { at, image }
     }
@@ -418,6 +476,8 @@ export class StagePlayer {
   }
 
   close() {
+    this.comeback.stop()
+    clearTimeout(this.doubt)
     cancelAnimationFrame(this.drawing)
     cancelAnimationFrame(this.repaint)
     for (const reels of [this.recording, this.song, ...this.covers.values()]) reels?.close()

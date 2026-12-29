@@ -202,6 +202,9 @@ export class Reels {
     return past.length ? Math.max(...past) > .004 ? Math.max(...past) : null : 0
   }
 
+  /** What failed, or is still waiting for the server, is asked for again. What is needed goes to its place in the next drawing. */
+  revive() { for (const reel of this.reels) if (reel.element.error || reel.element.seeking || reel.element.readyState < 2) { reel.next = null; reel.element.load() } }
+
   pause() { for (const { element } of this.reels) element.pause() }
 
   close() {

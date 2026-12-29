@@ -16,4 +16,5 @@
 .stage-notices ul, .stage-notices p { margin: 0; }
 .stage-notices > div { position: absolute; right: .75rem; bottom: 100%; z-index: 3; display: grid; gap: .375rem; max-width: 26rem; padding: .625rem .75rem; border: 1px solid var(--workspace-line-strong); border-radius: .5rem; background: var(--workspace-raised); }
 .stage-notices ul { padding-left: 1rem; }
-.stage-problem { margin: 0; padding: .375rem .75rem; font-size: .8125rem; }
+.stage-problem { display: flex; flex: none; align-items: center; justify-content: space-between; gap: .75rem; margin: 0; padding: .375rem .75rem; font-size: .8125rem; }
+.stage-problem button { flex: none; }
