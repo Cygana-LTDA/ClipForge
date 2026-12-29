@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.13.0 (2026-12-29)
 
+- Diz o que não faz: não há como acrescentar uma voz sem mudar o código. A versão que vai na autoria é lida do cabeçalho. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.
 - **A narração mudou de pasta (2026-12-28).** `references/voice-base.md`: o comando é `python -m audio.narracao.voicebase`; nada muda nas vozes nem nas tomadas gravadas. No `evaluate`, um agente passa `--agent-run-id` e `--skill-version` juntos: o programa não lê mais a versão neste `SKILL.md`.
 
 - **Tomadas e transcrição em português (2026-12-28).** `references/narration-api.md`: semente por parágrafo (`seeds`), volta a uma tomada (`takes`, `GET …/takes`), grafia do roteiro para a legenda (`GET …/spelling`), `medium` em português quando já instalado e nova tentativa de uma transcrição inválida (`refused`), conferência da fala por uma passada sem pista (`speechCheck`) e modelo que falta com o comando que o instala.

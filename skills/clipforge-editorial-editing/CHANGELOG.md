@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.29.0 (2026-12-29)
 
+- O que o programa exige, o que o sistema sabe fazer e o que se escolhe ficam em seções separadas, e a Skill manda procurar antes na biblioteca. Entram a legenda em outro idioma, a caixa na palavra falada, a estimativa da exportação e o conta-gotas pela API. As variantes por conta e as medidas da prévia saíram do `SKILL.md` para capítulos. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.
 - **1.28.0 (2026-12-28). Muitos cortes, e o que perguntar antes.** Exportação, prévia em vídeo e QC da sequência inteira não têm mais limite de cortes por causa da memória ou do comando do Windows. As capacidades dizem se a gravação pede a escolha de `original` e trazem os pontos de partida e os limites de `personFraming`.
 - **1.27.1 (2026-12-26). O que a prévia em movimento não mostra.** Nem halo, nem grão, nem a camada cuja máscara muda a cada quadro, e a tela avisa. Gravar, pôr no lote ou fechar com proposta sem aceitar ou rosto sendo seguido pergunta antes.
 - **1.27.0 (2026-12-26). Igualar sem lavar os pretos.** A proposta não passa dos pretos nem das luzes da referência, e pode usar meios-tons (`gamma`). O que fazer com a nota «A proposta parou antes».

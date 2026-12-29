@@ -2,7 +2,10 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 e horizontais 1920 × 1080 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.56.0"
+  version: "0.57.0"
+  requests: "que modelos de animação existem?; valida esse documento de animação; cria um template novo; renderiza a revisão tal; esse erro do lint, como resolvo?"
+  creates: "no: é a mecânica do motor; a história e o estilo vêm da clipforge-animation-composer"
+  why-own-skill: "Não é capítulo de clipforge-animation-composer: serve também a quem só opera a API, muda o motor ou faz um trecho para outro vídeo."
 ---
 
 # Motor de animação do ClipForge
@@ -32,10 +35,6 @@ Referências desta Skill:
   determinismo, lint, versões, quadros dourados, revisão no Git e checklist de
   qualidade). Leia quando o manifesto não tem o template ou elemento que a
   história precisa; é mudança de código, não de documento.
-- A autoria de ponta a ponta (narrativa aprovada pelo usuário, narração,
-  documento, lint, prévia, ajuste por cena, render) está na Skill
-  [`clipforge-animation-composer`](../clipforge-animation-composer/SKILL.md);
-  esta Skill é a mecânica do motor.
 - [`references/renderer-cli.md`](references/renderer-cli.md): o renderer
   direto pela CLI, códigos de saída e diagnóstico de GPU e navegador.
 - [`references/elements-brand.md`](references/elements-brand.md): o gesto de
@@ -124,9 +123,8 @@ A especificação normativa e as decisões de desenho ficam em
   palavras de uma revisão de transcrição.
 - Renderizar, aprovar ou baixar não autoriza publicar. A publicação é decisão
   humana, fora do aplicativo.
-- A autoria de ponta a ponta (narrativa aprovada pelo usuário, narração,
-  documento, lint, prévia, ajuste por cena, render) está na Skill
-  `clipforge-animation-composer`; esta Skill é a mecânica do motor.
+- Do tema ao MP4, com a narrativa aprovada pelo usuário, o caminho é a
+  [`clipforge-animation-composer`](../clipforge-animation-composer/SKILL.md).
 - Antes de animar, leia o guia do kit: `Invoke-RestMethod "$api/brands/pixel/guide"`
   (tom, faça/não faça, ritmo, quando usar cada token de cor, fonte e movimento e
   cada template). Cores e fontes só pelos tokens da marca.
@@ -143,7 +141,8 @@ A especificação normativa e as decisões de desenho ficam em
   `brand` ao pedir o pacote com mais de uma marca.
 - O motor não tem estilo próprio: os templates e exemplos mostram o que existe, e
   a escolha vem do canal ([`canais/README.md`](../../canais/README.md)).
-- Antes de criar um template ou elemento, pergunte ao usuário se ele é vertical, horizontal ou
+- Antes de criar um template ou elemento, procure na
+  [biblioteca](../clipforge-asset-library/SKILL.md) e pergunte ao usuário se ele é vertical, horizontal ou
   os dois, ou leia o formato do projeto, e passe a resposta em `--format`.
 - O scaffold de template (`npm run new`) lê as margens conservadoras do lint
   (`CONSERVATIVE_MARGINS`); não copie números de área segura à mão.

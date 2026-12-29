@@ -19,6 +19,7 @@ Três rotas medem a gravação e propõem números. Nada é gravado até você e
 | O usuário pediu | Rota, depois de `…/revisions/{id}/color/` |
 |---|---|
 | Corrigir branco, luz ou véu cinza | `auto` |
+| Deixar cinza um ponto escolhido, como o conta-gotas da tela | `POST /color/white`, que devolve `temperature` e `tint` para a camada ([corpo](../../../docs/index.html#api-cor)) |
 | Deixar uma tomada com a cor de outra | `match` |
 | Acertar a pele de uma pessoa | `skin` |
 

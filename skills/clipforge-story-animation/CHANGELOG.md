@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (2026-12-29)
 
+- O que o programa exige, o que o sistema sabe fazer e o que se escolhe ficam em seções separadas, e a Skill manda procurar antes na biblioteca. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.
 - **O som tem módulo próprio (28/12/2026).** Sons, músicas, mistura e toque de robô passaram de `pixelstudio/` para `audio/`, com um comando só: `python -m audio`. Os sons e as músicas são os mesmos.
 - **Conferência por plano (28/12/2026).** `conferencia.md` e `direcao.md` trazem a folha de movimento (`movimento`), o `confere` só dos planos mexidos e `de_proposito=` para o aviso que é intencional.
 - **Sem voz (28/12/2026).** `direcao.md` ensina a legenda muda, com o nome em cada fala. É opção.

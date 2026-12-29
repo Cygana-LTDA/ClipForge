@@ -2,12 +2,15 @@
 name: clipforge-content-radar
 description: Executa ou retoma pesquisas de tendência no Radar de Conteúdo do ClipForge, nos modos Lotus, Clipes e Canal Dark. Use quando o usuário pedir uma rodada de pesquisa, comparar sinais e concorrentes, priorizar ideias ou registrar um relatório do Radar.
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
+  requests: "o que está em alta?; me dá ideias de vídeo; pesquisa os concorrentes; roda o radar"
+  creates: "no: pesquisa e registra; o que é boa pauta vem da ficha do canal"
+  why-own-skill: "Não é capítulo de clipforge-narrative-production: a pauta serve a qualquer tipo de vídeo, e o registro é um banco próprio."
 ---
 
 # Radar de Conteúdo
 
-Execute a pesquisa no navegador e registre o resultado no Radar local. Use esta rotina para descobrir e revisar pautas. A edição de cortes, a produção e a publicação seguem os fluxos próprios do ClipForge.
+Execute a pesquisa no navegador e registre o resultado no Radar local, que é a tela `/radar`. Use esta rotina para descobrir e revisar pautas. A edição de cortes, a produção e a publicação seguem os fluxos próprios do ClipForge.
 
 ## Passo a passo
 
@@ -27,5 +30,12 @@ Execute a pesquisa no navegador e registre o resultado no Radar local. Use esta 
 Durante a coleta, registre cada URL direta de vídeo relevante como uma evidência própria. Use o campo URL da consulta para o endereço exato do vídeo e descreva no texto observado por que ele importa. Preserve as páginas de busca e filtros em evidências separadas. Em Clipes, informe o intervalo que de fato conferiu ou marque a decupagem como pendente.
 
 Depois de aplicar a rodada, abra **Histórico → Referências em vídeo** ou consulte `GET /api/radar/runs/{id}/references`. Selecione os vídeos observados e escolha o formato por item. Execute o download só depois que o usuário confirmar a autorização de cada mídia ou indicar a licença aplicável. Registre a base da autorização e, quando houver, o link da licença. Use o UUID da seleção para retomar uma requisição já feita. Confira o briefing, o manifesto e os estados dos itens. A pasta de referências fica separada da biblioteca de edição. Não converta uma consulta, canal, perfil ou link indisponível em um download.
+
+Pela API, tudo fica sob `/api/radar/runs/{id}/references`: `POST` pede o lote autorizado, `/{batchId}/items/{index}/retry` repete só o item que falhou, `/{batchId}/briefing` e `/{batchId}/manifest` baixam o resumo e a lista do lote. Uma captura da rodada abre em `/api/radar/runs/{id}/captures/{nome}` ([rotas](../../docs/index.html#api)).
+
+## Depois da rodada
+
+- **Marcar o que aconteceu com uma ideia:** `PUT /api/radar/ideas/{mode}/{key}/status` com `{"expectedStatus": "…", "status": "…"}`, ou pelo painel. `expectedStatus` é o que você leu; se mudou, leia de novo. O status é decisão do usuário.
+- **Levar o banco de ideias para outro lugar:** `GET /api/radar/ideas/export` devolve todas, num JSON `clipforge.radar-idea-bank` v1.
 
 As notas expressam prioridade editorial. Preserve as evidências originais e os limites da coleta. A rodada pesquisa e grava dados localmente. Publicações, mensagens, alterações de conta, mídia de terceiros e consultas pagas exigem autorização no fluxo correspondente.

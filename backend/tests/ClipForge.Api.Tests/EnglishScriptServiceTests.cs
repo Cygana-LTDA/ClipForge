@@ -242,7 +242,7 @@ public sealed class EnglishScriptServiceTests
 
     private static async Task<EnglishScriptImport> ImportFixtureAsync(LabContext context, string name = "script.valid.json")
     {
-        await using var stream = File.OpenRead(RepositoryRoot.PathOf("skills", "clipforge-english-scriptwriter", "fixtures", name));
+        await using var stream = File.OpenRead(RepositoryRoot.PathOf("skills", "clipforge-narrative-production", "fixtures", name));
         var input = await JsonSerializer.DeserializeAsync<EnglishScriptImport>(stream,
             new JsonSerializerOptions(JsonSerializerDefaults.Web), Ct) ?? throw new InvalidOperationException("Fixture vazio.");
         return input with { ProductionProjectId = context.ProjectId, BriefRevisionId = context.BriefId, ResearchRevisionId = context.ResearchId };

@@ -75,8 +75,8 @@ explica o motivo), avise o usuário e **pare**: não troque de voz sozinho.
 
 Detalhes de perfis, seeds, regeneração por parágrafo, erros e auditoria estão
 na Skill [`clipforge-narration-producer`](../../clipforge-narration-producer/SKILL.md);
-roteiro e pesquisa, em `clipforge-english-scriptwriter` e
-`clipforge-research-dossier`. Na **raiz de dados real**, os portões são do
+roteiro e pesquisa, em
+[`clipforge-narrative-production`](../../clipforge-narrative-production/SKILL.md). Na **raiz de dados real**, os portões são do
 usuário (ele aprova em `/production/{id}`): entregue-lhe a narrativa e os IDs e
 espere. Quem tem delegação explícita, ou trabalha numa raiz descartável, pode
 usar o auxiliar:

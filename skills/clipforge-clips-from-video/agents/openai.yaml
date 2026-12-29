@@ -1,0 +1,4 @@
+interface:
+  display_name: "Clipes a partir de um vídeo"
+  short_description: "Baixa, escolhe os trechos, monta e renderiza clipes"
+  default_prompt: "Use $clipforge-clips-from-video para transformar este vídeo autorizado em clipes, com a aparência aprovada do canal."

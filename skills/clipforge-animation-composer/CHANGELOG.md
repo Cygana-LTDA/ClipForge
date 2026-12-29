@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-29)
 
+- O que o programa exige, o que o sistema sabe fazer e o que se escolhe ficam em seções separadas, e a Skill manda procurar antes na biblioteca. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.
 - **A narração mudou de pasta (2026-12-28).** `references/narration.md`: numa raiz de dados descartável, a junção é `audio` (a narração fica em `audio/narracao/`), além de `worker` e `voices`.
 - **A pausa real se mede em `audio/` (2026-12-28).** A conta saiu de `word_timing.py`, sem mudar resultado nem comando.
 

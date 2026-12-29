@@ -12,7 +12,7 @@ do zero: anúncios, carrosséis, animações narradas e histórias em pixel art,
 
 | Para | Na tela | Pelo agente (Skill) |
 |---|---|---|
-| Achar os melhores trechos de um vídeo longo e cortar | Projetos, Edição | `clipforge-end-to-end` |
+| Achar os melhores trechos de um vídeo longo e cortar | Projetos, Edição | `clipforge-clips-from-video` |
 | Editar um vídeo: cortes, legendas, enquadramento, zoom, B-roll, som, títulos | Edição | `clipforge-editorial-editing` |
 | Corrigir a cor ou dar um visual | Edição, painel Cor | `clipforge-color` |
 | Montar um anúncio vertical com pessoa gravada | Anúncios verticais | `clipforge-vertical-ad` |
@@ -20,11 +20,11 @@ do zero: anúncios, carrosséis, animações narradas e histórias em pixel art,
 | Fazer um carrossel em vídeo | Carrossel em vídeo | `clipforge-motion-composer` |
 | Fazer uma animação narrada | Animação | `clipforge-animation-composer` |
 | Contar uma história com personagens em pixel art | | `clipforge-story-animation` |
-| Produzir um vídeo narrado, da pesquisa à entrega | Produção narrativa, Oportunidades, Planejamento | `clipforge-production-end-to-end` |
+| Produzir um vídeo narrado, da pesquisa à entrega | Produção narrativa, Oportunidades, Planejamento | `clipforge-narrative-production` |
 | Gerar ou testar uma narração | Produção narrativa | `clipforge-narration-producer` |
 | Pesquisar tendências | Radar de Conteúdo | `clipforge-content-radar` |
-| Ver o que já existe para reusar: peças, trilhas, sons, marcas | Acervo | `python -m library` |
-| Criar efeitos e música por código, tratar e misturar som | | `python -m audio` |
+| Ver o que já existe para reusar: peças, trilhas, sons, marcas | Acervo | `clipforge-asset-library` |
+| Criar efeitos e música por código, tratar e misturar som | | `clipforge-sound-and-music` |
 
 Edição, animação, história e produção narrada saem em pé (1080 × 1920) ou deitadas (1920 × 1080). O anúncio e o Cenário 3D são só
 em pé, e o carrossel faz 4:5, 1:1 e 9:16 ([medidas](docs/index.html#formato-video)).

@@ -1,0 +1,14 @@
+# Changelog
+
+- **1.0.0 (2026-12-29, quatro Skills numa só).** O caminho do vídeo ao clipe vira uma Skill com capítulos. Novos: baixar por link (lote, metadados, trecho, saúde do YouTube, liberar a fonte), mudar um corte pronto e notas e resultados. O valor `clipforge-editorial-selection` do contrato não muda: ele identifica o procedimento de seleção nos pacotes, não a pasta.
+
+## O que veio antes
+
+O texto completo de cada uma está no Git, no commit `31ba3418`, inclusive a seleção 1.0.0, que ficava em `versions/`.
+
+| Skill antiga, com a última versão | Capítulo | O que mudou nela, em resumo |
+|---|---|---|
+| `clipforge-end-to-end` 1.1.0 | `SKILL.md`, `references/pipeline-workflow.md` | O tipo de clipe é escolhido com o usuário (23/12). |
+| `clipforge-editorial-selection` 1.4.1 | `references/selection.md`, régua, duas passadas e exemplos | 1.1: proveniência no pacote v2. 1.2: cobertura em blocos e consolidação global. 1.3: o critério vem do pedido ou do canal. 1.4: limites por pedido. 1.4.1: ritmo não é densidade. |
+| `clipforge-candidate-importer` 1.0.0 | `references/import.md` | |
+| `clipforge-clip-producer` 1.5.0 | `references/simple-cuts.md`, `cuts-api.md`, `caption-styles.md`, `composed-clip.md` | 1.1 e 1.2: a aparência é uma escolha. 1.3: o clipe montado. 1.4: comparar cores antes de salvar. 1.5: música, movimento e clipe deitado. |
