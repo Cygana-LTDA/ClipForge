@@ -146,3 +146,12 @@ def test_who_waits_for_the_machine_is_in_line_too_and_counts_once(tmp_path):
         run.end(0)
         for name, handle in held:
             jq.release(queue, name, handle)
+
+
+def test_a_branch_with_the_name_of_a_folder(repo):
+    """28/12/2026: the branch `audio`, once the folder audio/ was born in it, stopped the program."""
+    git(repo, "worktree", "add", "-qb", "som", str(repo / ".claude/worktrees/som"))
+    git(repo, "worktree", "add", "-qb", "um", str(repo / ".claude/worktrees/um"), "som")
+    (repo / ".claude/worktrees/um/som").mkdir()
+    (repo / ".claude/worktrees/um/som/a.py").write_text("", encoding="utf-8")
+    assert {f.branch: f.files for f in af.folders(repo, "som")}["um"] == {"som/a.py"}
