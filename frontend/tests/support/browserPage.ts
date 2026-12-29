@@ -3,9 +3,8 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import react from '@vitejs/plugin-react'
-import { build } from 'vite'
+import { pathToFileURL } from 'node:url'
+import { pageBundle } from './pageBundle.ts'
 
 /** The browser with a fixed version that the animation also uses. Empty when it is not installed. */
 const installed = join(homedir(), '.cache', 'clipforge', 'chrome-headless-shell', 'browser.json')
@@ -16,23 +15,13 @@ type Answer = { result?: { value?: unknown }; exceptionDetails?: { exception?: {
 /** What a page waits for something before it says that it did not happen. Only a test that fails takes this long: a page is ten times slower on a full machine, and that is not a failure. */
 const patience = 15_000
 
-const bundles = new Map<string, Promise<{ code: string; css: string }>>()
-/** Built once for all the pages of a file of tests. */
-function bundled(entry: string) {
-  if (!bundles.has(entry)) bundles.set(entry, bundle(entry))
-  return bundles.get(entry)!
-}
-
-async function bundle(entry: string) {
-  const root = fileURLToPath(new URL('../..', import.meta.url))
-  const built = await build({
-    root, configFile: false, logLevel: 'silent', plugins: [react()], define: { 'process.env.NODE_ENV': '"production"' },
-    build: { write: false, minify: false, cssMinify: false, rollupOptions: { input: join(root, 'tests', 'pages', entry), output: { format: 'iife' } } },
-  })
-  const files = (Array.isArray(built) ? built : [built]).flatMap(result => ('output' in result ? result.output : []))
-  const code = files.flatMap(file => (file.type === 'chunk' ? [file.code] : [])).join('\n')
-  const css = files.flatMap(file => (file.type === 'asset' && file.fileName.endsWith('.css') ? [String(file.source)] : [])).join('\n')
-  return { code, css }
+/** What the browser waits before it is taken for stuck. The page gives up before that, and says what did not happen. */
+const silence = 2 * patience
+async function inTime<T>(work: Promise<T>, what: () => string, limit = silence): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([work, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`${what()} (esperei ${limit / 1000} s).`)), limit) })])
+  } finally { clearTimeout(timer) }
 }
 
 /**
@@ -40,7 +29,7 @@ async function bundle(entry: string) {
  * exactly what no imitation of the page knows. `entry` is a module of tests/pages, built as the app is.
  */
 export async function openPage(entry: string, { width = 1366, height = 768, lang = 'pt-BR' } = {}) {
-  const { code, css } = await bundled(entry)
+  const { code, css } = await pageBundle(entry)
   const folder = mkdtempSync(join(tmpdir(), 'clipforge-page-'))
   writeFileSync(join(folder, 'page.js'), code)
   writeFileSync(join(folder, 'page.css'), css)
@@ -51,31 +40,43 @@ export async function openPage(entry: string, { width = 1366, height = 768, lang
     '--disable-gpu', '--disable-frame-rate-limit', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   const gone = new Promise<void>(resolve => child.once('exit', () => resolve()))
   let text = ''
-  const address = await new Promise<string>((resolve, reject) => {
+  const address = await inTime(new Promise<string>((resolve, reject) => {
     child.stderr.on('data', (part: Buffer) => {
       text += part
       const found = /DevTools listening on (ws:\S+)/.exec(text)
       if (found) resolve(found[1])
     })
     child.once('exit', () => reject(new Error(`O navegador fechou: ${text}`)))
-  })
-  const targets = await (await fetch(`http://${new URL(address).host}/json/list`)).json() as { type: string; webSocketDebuggerUrl: string }[]
+  }), () => `O navegador abriu e não disse o endereço dele. ${text}`)
+  const targets = await (await fetch(`http://${new URL(address).host}/json/list`, { signal: AbortSignal.timeout(silence) })).json() as { type: string; webSocketDebuggerUrl: string }[]
   const socket = new WebSocket(targets.find(target => target.type === 'page')!.webSocketDebuggerUrl)
-  await new Promise(resolve => socket.addEventListener('open', resolve, { once: true }))
+  await inTime(new Promise(resolve => socket.addEventListener('open', resolve, { once: true })), () => 'O navegador não aceitou a conversa com o teste')
   const waiting = new Map<number, { resolve: (value: Answer) => void; reject: (error: Error) => void }>()
   let last = 0
+  /** Why there will be no more answers. */
+  let over = ''
+  function finish(why: string) {
+    over ||= why
+    for (const { reject } of waiting.values()) reject(new Error(over))
+    waiting.clear()
+  }
+  socket.addEventListener('close', () => finish('O navegador fechou no meio do teste.'))
   socket.addEventListener('message', event => {
-    const { id, result, error } = JSON.parse(String(event.data)) as { id?: number; result: Answer; error?: { message: string } }
+    const { id, result, error, method } = JSON.parse(String(event.data)) as { id?: number; result: Answer; error?: { message: string }; method?: string }
+    // With the machine out of memory the page falls and the browser stays, without ever answering.
+    if (method === 'Inspector.targetCrashed') { finish('A página caiu no meio do teste. Costuma ser falta de memória.'); return }
     const asked = id === undefined ? undefined : waiting.get(id)
     if (!asked) return
     waiting.delete(id!)
     if (error) asked.reject(new Error(error.message))
     else asked.resolve(result)
   })
-  const send = (method: string, params: object = {}) => new Promise<Answer>((resolve, reject) => {
+  const send = (method: string, params: object = {}) => inTime(new Promise<Answer>((resolve, reject) => {
+    if (over) { reject(new Error(over)); return }
     waiting.set(++last, { resolve, reject })
     socket.send(JSON.stringify({ id: last, method, params }))
-  })
+  }), () => `O navegador não respondeu a ${method}: ${JSON.stringify(params).slice(0, 300)}`)
+  await send('Inspector.enable')
 
   /** The value of an expression in the page, once it is one. */
   async function evaluate<T>(expression: string): Promise<T> {
@@ -163,7 +164,7 @@ export async function openPage(entry: string, { width = 1366, height = 768, lang
     async close() {
       socket.close()
       child.kill()
-      await gone
+      await inTime(gone, () => 'O navegador não fechou')
       // The helpers of the browser let go of the profile a moment later. `rmSync` of Node 26 gives up at the first refusal on Windows, whatever the retries.
       await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
     },
