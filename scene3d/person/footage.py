@@ -91,11 +91,6 @@ class CastFootage:
     contact: bool = False                  # cast[].contactShadow on: the shadow follows the soles (stance.py)
 
 
-def _lead_frames(ed, k) -> int:
-    first = ed.takes[0] if ed.takes else None
-    return int(round(ed.lead * ed.fps)) if first is not None and first.id == k.id else 0
-
-
 def _with_hint(reason: str, matte, plan) -> str:
     hint = matte.other_mattes_hint(plan.src, plan.seek, plan.frames, plan.fps)
     return f"{reason}; {hint}" if hint else reason
@@ -133,7 +128,7 @@ def take_footage(edit_path: Path, take_id: str, override: Path | None = None) ->
         k.layers[i] = {**k.layers[i], "matte": str(Path(override).resolve())}
         origin[i] = "override"
     layers = adlink.layer_plan()
-    lead = _lead_frames(ed, k)
+    lead = layers.lead_frames(ed, k)
     try:
         plans = {p.i: p for p in layers.layer_plans(ed, k, k.frames + lead, lead)}
     except (OSError, ValueError) as e:

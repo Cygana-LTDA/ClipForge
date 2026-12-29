@@ -29,11 +29,6 @@ import scene_mask
 from media import media_cache, media_tools
 
 
-def _lead_frames(ed, k) -> int:
-    first = ed.takes[0] if ed.takes else None
-    return int(round(ed.lead * ed.fps)) if first is k or (first is not None and first.id == k.id) else 0
-
-
 def _pha_source(plan, k) -> tuple[Path, int] | None:
     """(pha file, frame of that file at plate frame `plan.pad`) of a layer, or None when the matte
     is not ready. Never runs the network."""
@@ -121,7 +116,7 @@ def provider(ed, k, work, frames, size) -> dict | None:
     if not layers or not frames:
         return None
     import layer_plan
-    lf = _lead_frames(ed, k)
+    lf = layer_plan.lead_frames(ed, k)
     plans = {p.i: p for p in layer_plan.layer_plans(ed, k, k.frames + lf, lf)}
     first = int(round(k.out * ed.fps))
     rel = {f: f - first for f in frames if 0 <= f - first < k.frames}

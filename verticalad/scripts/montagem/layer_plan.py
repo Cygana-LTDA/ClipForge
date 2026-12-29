@@ -338,6 +338,11 @@ def take_contact_shadows(ed: adlib.Edit, k: adlib.Take) -> list[dict | None]:
     return out
 
 
+def lead_frames(ed: adlib.Edit, k: adlib.Take) -> int:
+    """Frames of the intro before the take in its plate: only the first take has them."""
+    return int(round(ed.lead * ed.fps)) if ed.takes and ed.takes[0].id == k.id else 0
+
+
 def layer_plans(ed: adlib.Edit, k: adlib.Take, frames: int, lead: int) -> list[LayerPlan]:
     plans, nxt = [], 1                    # input 0 is the take's image
     contact = take_contact_shadows(ed, k)
