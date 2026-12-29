@@ -45,6 +45,7 @@ def test_it_refuses_a_busy_port_and_ends_with_a_server_that_dies(capfd):
     finally:
         server.kill()
         server.wait()
+    assert wait(lambda: not dev_server.port_busy(port))  # the python of a venv is a launcher: the server itself ends a moment after it
     assert dev_server.main(["run", "--port", str(port), "--", sys.executable, "-c", "raise SystemExit(3)"]) == 2
     assert "código 3" in capfd.readouterr().out
     assert dev_server.main(["run", "--port", str(port), "--minutes", "0.05", "--", sys.executable, "-c", SERVER, str(port)]) == 0
