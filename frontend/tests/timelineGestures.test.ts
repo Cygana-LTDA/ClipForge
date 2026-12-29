@@ -100,6 +100,25 @@ test('the keys of the timeline are of the field while the person types, and do n
   assert.deepEqual(await asked(), [])
 })
 
+test('the keys of the timeline are not of a button or a slider that has the focus', { skip }, async () => {
+  await open({ at: 12 })
+  await page.click(lane(1))
+  const focus = (element: string) => page.evaluate(`${element}.focus()`)
+  for (const element of ['document.querySelector(".timeline-scale input")', 'document.querySelector(".options-nearby button")', 'document.querySelector(".desk-rail button")']) {
+    await focus(element)
+    for (const key of ['Delete', 'q', 'w']) await page.key(key)
+    await page.key('b', { ctrl: true })
+    assert.deepEqual(await asked(), [], element)
+  }
+  // On the bar and on the ruler they are the ones of the timeline.
+  await focus('document.querySelector(".timeline-bar [data-tool=split]")')
+  await page.key('b', { ctrl: true })
+  await done('Dividir · trecho 2')
+  await focus('document.querySelector(".timeline-ruler input")')
+  await page.key('Delete')
+  await page.until('window.asked.length === 2')
+})
+
 test('dragging an edge trims, shows the time and the picture there, and Esc gives it up', { skip }, async () => {
   await open()
   const [from, to] = [await spot(19.95, 1), await spot(15.95, 1)]

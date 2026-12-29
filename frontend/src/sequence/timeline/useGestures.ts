@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isTyped } from '../../shared/isTyped'
 import { projectOperations } from '../base/projectOperations'
 import type { SequenceDocument } from '../base/sequenceAssembly'
 import { useDesk } from '../desk/sequenceDesk'
@@ -15,6 +14,15 @@ export type Commit = (name: string, steps: Extract<Answer, { steps: unknown }>['
 export type Said = { text: string; bad: boolean; turn: number }
 /** Frames that an arrow carries what has a time of its own: a tenth of a second, and a whole one with Shift. */
 const nudge = 3, stride = 30
+
+/**
+ * Whether the keys are of the timeline: the focus is there, or on nothing. A button or a slider has keys of its own, and Delete on it would take
+ * away a piece that the person was not looking at. The ruler is where the line of the timeline is.
+ */
+function onTimeline(target: Element | null) {
+  if (!target?.matches('button, a, input, select, textarea, video, summary, [contenteditable], [tabindex="0"]')) return true
+  return Boolean(target.closest('.sequence-timeline')) && (!target.matches('input') || Boolean(target.closest('.timeline-ruler')))
+}
 
 /** The key of each gesture, as its tool shows it (`shortcut`). */
 function actOfKey(event: KeyboardEvent): GestureAct | undefined {
@@ -73,8 +81,8 @@ export function useGestures(document: SequenceDocument, commit: Commit | undefin
     const listen = (event: KeyboardEvent) => {
       const target = event.target instanceof Element ? event.target : null
       const what = actOfKey(event)
-      // In a field the key is what the person writes, a list goes to the letter, and a panel over the screen has its own keys.
-      if (!what || event.defaultPrevented || isTyped(target) || target?.matches('select') || window.document.querySelector('dialog[open], [role=menu]')) return
+      // A panel over the screen has its own keys.
+      if (!what || event.defaultPrevented || !onTimeline(target) || window.document.querySelector('dialog[open], [role=menu]')) return
       event.preventDefault()
       // Held down, a key would take the video away piece by piece.
       if (!event.repeat || what.startsWith('move-')) latest.current(what, event.shiftKey)
