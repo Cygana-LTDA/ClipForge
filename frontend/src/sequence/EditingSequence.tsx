@@ -127,6 +127,7 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
         : <p role="status">{pending ? 'Trocando de versão…' : notice}</p>}
     </div></Docked>}
     {!state && !loadFailure && <Docked to="timeline"><p className="timeline-empty" role="status">Abrindo a montagem…</p></Docked>}
+    {((!state && loadFailure) || (viewed && state && !known)) && <Docked to="stage"><p>A montagem não abriu. A gravação está em «Original».</p></Docked>}
     {state && <>
       <ShelfPanel tool="history"><SequenceHistory projectId={projectId} versions={state.history} viewed={viewed} current={state.currentRevisionId} busy={pending} onSelect={id => beforeLeaving(() => void select(id))} /></ShelfPanel>
       {viewed && !known && <Docked to="timeline"><p className="timeline-empty" role="alert">Esta versão não está no histórico do projeto. <a href={revisionLink(projectId)}>Abrir a montagem do projeto</a></p></Docked>}

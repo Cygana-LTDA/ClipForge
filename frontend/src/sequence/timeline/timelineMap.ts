@@ -1,6 +1,6 @@
 import type { Segment, SequenceDocument } from '../base/sequenceAssembly'
 import { framesOf } from '../base/sequenceTime.ts'
-import type { Place } from '../desk/sequenceDesk'
+import type { Place, SourceClock } from '../desk/sequenceDesk'
 
 /**
  * Between the moment of the recording that the stage shows and its place in the version. The recording alone does not say the place of a stretch
@@ -23,6 +23,17 @@ export function sourceOfFrame(segments: Segment[], frame: number): Place | null 
   if (!segment) return null
   const inside = Math.min(Math.max(0, frame - segment.startFrame), segment.endFrame - segment.startFrame - 1)
   return { segmentId: segment.id, frame: segment.startFrame + inside, seconds: segment.sourceStartSeconds + inside / 30 + .0005 }
+}
+
+/** Where the video of the stage is in the version. The edited one knows it, and the original is placed by its moment. */
+export const lineOf = (source: SourceClock, segments: Segment[], preferred?: string): number | null =>
+  source.frame() ?? frameOfSource(segments, source.read(), source.place(), preferred)
+
+/** Takes the video of the stage to a frame of a version: `of`, when it is not the one on the screen yet. */
+export function goToFrame(source: SourceClock, { segments }: Pick<SequenceDocument, 'segments'>, frame: number, of?: SequenceDocument) {
+  if (source.show(frame, of)) return
+  const place = sourceOfFrame(segments, frame)
+  if (place) source.goTo(place)
 }
 
 const steps = [.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600]

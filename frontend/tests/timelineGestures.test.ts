@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import type { Operation } from '../src/sequence/base/sequenceAssembly.ts'
 import { browser, openPage } from './support/browserPage.ts'
+import { recordingAt } from './support/recording.ts'
 
 /** Cutting on the timeline itself: with the mouse, the keys, the bar and the menu, each one a version with its name. */
 let page: Awaited<ReturnType<typeof openPage>>
@@ -14,7 +15,7 @@ async function open({ rest = '', at }: { rest?: string; at?: number } = {}) {
   if (at !== undefined) await video(at)
 }
 const video = async (seconds: number) => {
-  await page.evaluate(`(() => { const video = document.querySelector('.stage-source video'); video.currentTime = ${seconds}; video.dispatchEvent(new Event('seeked')) })()`)
+  await page.evaluate(recordingAt(seconds))
   await page.settle()
 }
 if (browser) {
@@ -120,7 +121,7 @@ test('the keys of the timeline are not of a button or a slider that has the focu
 })
 
 test('dragging an edge trims, shows the time and the picture there, and Esc gives it up', { skip }, async () => {
-  await open()
+  await open({ at: 0 })
   const [from, to] = [await spot(19.95, 1), await spot(15.95, 1)]
   await page.press(from)
   await page.carry(to)
@@ -138,7 +139,7 @@ test('dragging an edge trims, shows the time and the picture there, and Esc give
 })
 
 test('an edge pulled out brings the recording back, with everything after it moving away', { skip }, async () => {
-  await open()
+  await open({ at: 0 })
   await page.press(await spot(19.95, 1))
   await page.carry(await spot(23.95, 1))
   assert.match(await text('.timeline-carried output'), /mais 4 s · fica com 14 s/)

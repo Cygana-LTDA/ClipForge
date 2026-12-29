@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { browser, openPage } from './support/browserPage.ts'
+import { recordingAt } from './support/recording.ts'
 
 /** A video, a check or a package is always made of a version that has all that the screen shows. */
 let page: Awaited<ReturnType<typeof openPage>>
@@ -13,7 +14,7 @@ if (browser) {
 async function open() {
   await page.open(`?n=${++opened}`)
   await page.until('document.querySelector(".timeline-item") && document.querySelector(".options-nearby")')
-  await page.evaluate(`(() => { const video = document.querySelector('.stage-source video'); video.currentTime = 25; video.dispatchEvent(new Event('seeked')) })()`)
+  await page.evaluate(recordingAt(25))
   await page.settle()
 }
 const split = () => page.key('b', { ctrl: true })

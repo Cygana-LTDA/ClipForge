@@ -48,6 +48,7 @@ export const toolIcons = {
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21',
   export: 'M12 15V3M8 7l4-4 4 4M4 14v6h16v-6',
   play: 'M7 4l13 8-13 8z',
+  pause: 'M7 4h3v16H7zM14 4h3v16h-3z',
   edit: 'M3 5h18v14H3zM3 9h18M7 5v4m10-4v4M6 13h5m-5 3h9',
   review: 'M4 12l5 5L20 6',
   cuts: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',

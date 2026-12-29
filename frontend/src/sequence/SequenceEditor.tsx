@@ -23,10 +23,11 @@ import SequenceOptions from './options/SequenceOptions'
 import SequenceBrollEditor from './overlays/SequenceBrollEditor'
 import SequenceGraphicsEditor from './overlays/SequenceGraphicsEditor'
 import SequenceReviewPanels from './review/SequenceReviewPanels'
+import EditedStage from './stage/EditedStage'
 import SequenceTimeline from './timeline/SequenceTimeline'
 import { chosenItem, segmentOf, useMusicAsset } from './timeline/timelineItems'
 import { withMusic } from './timeline/gestures'
-import { frameOfSource } from './timeline/timelineMap'
+import { lineOf } from './timeline/timelineMap'
 import type { Commit } from './timeline/useGestures'
 import SequenceVersionForm from './SequenceVersionForm'
 import { showsCurrent } from './sequenceVersions'
@@ -49,12 +50,12 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
   const [formAt, setFormAt] = useState<{ turn: number; under?: string }>({ turn: -1 })
   if (formAt.turn !== desk.form.turn) {
     // The same answer that the line of the timeline shows, also when the recording is used twice.
-    const frame = frameOfSource(draft.segments, source.read(), source.place(), segmentOf(draft, chosenItem(draft, null).item)?.id)
+    const frame = lineOf(source, draft.segments, segmentOf(draft, chosenItem(draft, null).item)?.id)
     setFormAt({ turn: desk.form.turn, under: draft.segments.find(segment => frame !== null && frame >= segment.startFrame && frame < segment.endFrame)?.id })
   }
   const chosen = chosenItem(draft, desk.selection, formAt.under)
   const segmentId = segmentOf(draft, chosen.item)?.id
-  const playhead = useMemo(() => () => frameOfSource(draft.segments, source.read(), source.place(), segmentId), [draft, source, segmentId])
+  const playhead = useMemo(() => () => lineOf(source, draft.segments, segmentId), [draft, source, segmentId])
   const canStage = changes.room > 0
   const picked = chosen.track.kind === 'graphics' || chosen.item?.assetId ? chosen.item?.segmentId : undefined
 
@@ -77,6 +78,7 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
   const stagePause: StagePause = (proposed, name) => !operations.length && changes.add(proposed, name)
 
   return <PlayheadContext value={playhead}>
+    <Docked to="stage"><EditedStage document={draft} path={path} revisionId={basis.revision.id} music={music} finishing={capabilities?.finishing} /></Docked>
     <Docked to="timeline">
       <SequenceTimeline document={draft} title={`v${shown.number} · ${shown.name}`} state={operations.length ? 'forms' : changes.stalled ? 'stalled' : changes.saving ? 'saving' : undefined} music={music} editor={{ commit, transcripts: `${path}/revisions/${opened.revision.id}/transcripts` }} />
     </Docked>

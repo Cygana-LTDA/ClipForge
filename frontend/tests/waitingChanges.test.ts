@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { browser, openPage } from './support/browserPage.ts'
+import { recordingAt } from './support/recording.ts'
 
 /** Nobody loses what they did: the changes that wait stay until they are saved, taken away one by one or given up in so many words. */
 let page: Awaited<ReturnType<typeof openPage>>
@@ -10,7 +11,7 @@ let opened = 0
 const open = async ({ rest = '', video = 0 } = {}) => {
   await page.open(`?n=w${++opened}${rest}`)
   await page.until('document.querySelector(".timeline-item") && document.querySelector(".options-nearby")')
-  if (video) await page.evaluate(`(() => { const video = document.querySelector('.stage-source video'); video.currentTime = ${video}; video.dispatchEvent(new Event('seeked')) })()`)
+  if (video) await page.evaluate(recordingAt(video))
 }
 if (browser) {
   page = await openPage('editingDesk.tsx')
@@ -209,13 +210,14 @@ test('a tool starts where the video is, on the piece that is there', { skip }, a
   assert.deepEqual([await seconds('fromFrame'), await seconds('toFrame')], [2.5, 5.5])
   // Out of the piece that the person chose, it is the middle of the piece, as before.
   await page.click('document.querySelectorAll(".timeline-lane[data-kind=audio] .timeline-item")[2]')
-  await page.evaluate(`(() => { const video = document.querySelector('.stage-source video'); video.currentTime = 1; video.dispatchEvent(new Event('seeked')) })()`)
+  await page.evaluate(recordingAt(1))
   await exact('split-at')
   assert.equal(await seconds('atFrame'), 25)
 })
 
 test('with nothing chosen, the tool acts on the piece under the line of the timeline, also on another layer', { skip }, async () => {
-  await open({ rest: '&twice', video: 12.5 })
+  await open({ rest: '&twice' })
+  await page.evaluate(`(() => { const line = document.querySelector('.timeline-ruler input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(line, 765); line.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await exact('split-at')
   assert.deepEqual([Number(await page.evaluate('document.querySelector(".timeline-ruler input").value')), await seconds('atFrame')], [765, 25.5])
   assert.match(await text('.sequence-options h3'), /Trecho 1/)
@@ -227,7 +229,7 @@ test('a panel that comes back starts where the video is now, and keeps a time th
   const shelf = () => page.click('[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === "B-roll")')
   const elsewhere = async (video: number) => {
     await exact('split-at')
-    await page.evaluate(`(() => { const video = document.querySelector('.stage-source video'); video.currentTime = ${video}; video.dispatchEvent(new Event('seeked')) })()`)
+    await page.evaluate(recordingAt(video))
     await shelf()
   }
   await open({ video: 5 })

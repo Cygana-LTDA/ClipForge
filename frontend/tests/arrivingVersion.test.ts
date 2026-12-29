@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { browser, openPage } from './support/browserPage.ts'
+import { recordingAt } from './support/recording.ts'
 
 /** A version that arrives, because a gesture was saved, takes nothing that the person has open or wrote somewhere else. */
 let page: Awaited<ReturnType<typeof openPage>>
@@ -14,7 +15,7 @@ if (browser) {
 async function open(rest: string, at: number) {
   await page.open(`?n=${++opened}${rest}`)
   await page.until('document.querySelector(".timeline-item") && document.querySelector(".options-nearby")')
-  await page.evaluate(`(() => { const video = document.querySelector('.stage-source video'); video.currentTime = ${at}; video.dispatchEvent(new Event('seeked')) })()`)
+  await page.evaluate(recordingAt(at))
   await page.settle()
 }
 const lane = (index: number, kind = 'video') => `document.querySelectorAll('.timeline-lane[data-kind=${kind}] .timeline-item')[${index}]`

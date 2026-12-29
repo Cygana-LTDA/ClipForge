@@ -8,13 +8,12 @@ import { clockText, spanText } from '../base/sequenceTime'
 import type { MusicAsset } from '../../audio/sequence/sequenceMusic'
 import { useOneStop } from '../../shared/useOneStop'
 import { useDesk } from '../desk/sequenceDesk'
-import type { SourceClock } from '../desk/sequenceDesk'
 import ToolIcon from '../tools/ToolIcon'
 import type { ToolIconName } from '../tools/toolIcons'
 import { subjectOf } from './gestures'
 import type { Subject } from './gestures'
 import { chooseItem, chosenItem, followItem, framesOfItem, itemLabel, itemName, segmentOf } from './timelineItems'
-import { frameOfSource, lanesInOrder, rulerMarks, sourceOfFrame } from './timelineMap'
+import { frameOfSource, goToFrame, lanesInOrder, lineOf, rulerMarks, sourceOfFrame } from './timelineMap'
 import TimelineMenu from './TimelineMenu'
 import { useDrag } from './useDrag'
 import type { Drag } from './useDrag'
@@ -45,6 +44,8 @@ export default function TimelineLanes({ document, scale, music, gestures, transc
     chooseItem(desk, document, track, item)
     const { start, end } = framesOfItem(document, track, item)
     const { source } = desk
+    const line = source.frame()
+    if (line !== null) { if (line < start || line >= end) source.show(start); return }
     // A piece is read by itself: the same moment may also be in another one, and two layers may be at the same place.
     const own = document.segments.filter(piece => piece.id === item.segmentId)
     const pieces = own.length ? own : document.segments
@@ -136,21 +137,14 @@ function Lane({ document, track, main, total, drag, music, selected, onChoose, o
   </div>
 }
 
-function goTo(document: SequenceDocument, source: SourceClock, frame: number) {
-  const place = sourceOfFrame(document.segments, frame)
-  if (place) source.goTo(place)
-}
-
 /** Where the video of the stage is in this version. A native slider, so the ruler takes a click, a drag and the arrows. */
 function Playhead({ document, preferred }: { document: SequenceDocument; preferred?: string }) {
   const { source } = useDesk()
-  const seconds = useSyncExternalStore(source.subscribe, source.read)
-  const place = useSyncExternalStore(source.subscribe, source.place)
-  const frame = frameOfSource(document.segments, seconds, place, preferred)
+  const frame = useSyncExternalStore(source.subscribe, () => lineOf(source, document.segments, preferred))
   return <>
     {frame !== null && <i className="timeline-head" style={{ left: `${100 * frame / document.durationFrames}%` }} />}
     <input type="range" min={0} max={Math.max(0, document.durationFrames - 1)} step={1} value={frame ?? 0} aria-label="Ponto do vídeo na linha do tempo"
-      aria-valuetext={frame === null ? 'Esta parte da gravação não está na montagem' : clockText(frame)} onChange={event => goTo(document, source, Number(event.target.value))} />
+      aria-valuetext={frame === null ? 'Esta parte da gravação não está na montagem' : clockText(frame)} onChange={event => goToFrame(source, document, Number(event.target.value))} />
   </>
 }
 

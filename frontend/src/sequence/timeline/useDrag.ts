@@ -3,11 +3,11 @@ import type { PointerEvent as ReactPointerEvent } from 'react'
 import { projectOperations } from '../base/projectOperations'
 import type { SequenceDocument, TrackItem } from '../base/sequenceAssembly'
 import { clockText, lengthText } from '../base/sequenceTime'
+import type { SpokenWord } from '../base/spokenWords'
 import { useDesk } from '../desk/sequenceDesk'
 import { edgeLimits, move, refused, subjectOf, trim } from './gestures'
 import type { Answer, Edge, Subject } from './gestures'
 import { hold, marksBeyond, marksOf } from './magnet'
-import type { SpokenWord } from './magnet'
 import { sourceOfFrame } from './timelineMap'
 import type { Gestures } from './useGestures'
 
@@ -52,12 +52,15 @@ export function useDrag({ document, words, magnet, gestures, onTake }: {
     const frameAt = (x: number) => { const { left, width } = lane.getBoundingClientRect(); return (x - left) / width * total }
     const first = event.clientX
     const grip = frameAt(first)
-    const before = { place: source.place(), seconds: source.read() }
-    let marks: number[] = [], x = first, wide = event.shiftKey, going = false, answer: Answer | null = null, drawing = 0, shown = -1
+    const before = { place: source.place(), seconds: source.read(), frame: source.frame() }
+    let marks: number[] = [], x = first, wide = event.shiftKey, going = false, answer: Answer | null = null, drawing = 0, shown = -1, carried = document
 
     const watch = (frame: number, of = document) => {
       const own = of.segments.filter(segment => subject.kind === 'segment' && segment.id === subject.id)
       const place = sourceOfFrame(own.length ? own : of.segments, frame)
+      // The edited video shows the version as it would be. An edge that comes in still has its picture in the version as it is.
+      const at = own.length ? place?.frame ?? frame : frame
+      if (before.frame !== null) { if (at !== shown || of !== carried) { shown = at; carried = of; source.show(at, of) } return }
       if (!place || place.seconds === shown) return
       shown = place.seconds
       source.goTo(place)
@@ -128,6 +131,7 @@ export function useDrag({ document, words, magnet, gestures, onTake }: {
       if (keeps && answer && !refused(answer) && gestures.finish(answer)) return
       // The video goes back to where the person had it.
       if (keeps && answer && refused(answer) && !answer.why.startsWith('Está no mesmo')) gestures.say(answer.why, true)
+      if (before.frame !== null) { source.show(before.frame); return }
       if (before.place) source.goTo(before.place, true)
       source.seek(before.seconds)
     }

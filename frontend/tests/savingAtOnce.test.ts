@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { browser, openPage } from './support/browserPage.ts'
+import { recordingAt } from './support/recording.ts'
 
 /** What is saved without a step in between: the screen goes on as it was, and what did not get to the server is not lost. */
 let page: Awaited<ReturnType<typeof openPage>>
@@ -30,9 +31,9 @@ test('saving keeps the scroll, the enlarging, the place of the video and what is
   await press('Trechos', '.desk-rail')
   await page.click('document.querySelector(".desk-shelf [data-tool=split-at]")')
   await page.until('document.querySelector(".sequence-options .time-field input")')
+  await page.evaluate(recordingAt(7))
   await page.evaluate(`(() => {
     const type = (input, value) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })) }
-    const video = document.querySelector('.stage-source video'); video.currentTime = 7; video.dispatchEvent(new Event('seeked'))
     type(document.querySelector('.timeline-scale input'), '6'); type(document.querySelector('.sequence-options .time-field input'), '3')
     const scroll = document.querySelector('.timeline-scroll'); scroll.mark = 1; requestAnimationFrame(() => { scroll.scrollLeft = 400 })
   })()`)

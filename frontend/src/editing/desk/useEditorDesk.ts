@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { navigate, readLocation, subscribeLocation } from '../../shared/navigation'
 import type { Project } from '../../shared/projectMedia'
-import type { Desk, DockName, ReviewAsked, Selection, VersionState } from '../../sequence/desk/sequenceDesk'
+import type { Desk, DockName, ReviewAsked, Selection, StageView, VersionState } from '../../sequence/desk/sequenceDesk'
 import { areas, toolOf, toolsOf } from '../../sequence/tools/tools'
 import type { FormOpening, GestureAct, Tool, ToolGroup } from '../../sequence/tools/tools'
 import { anchorLink, checkAnchor, cutsAnchors, placeOf } from './deskArea'
 import { useSourcePlayer } from './useSourcePlayer'
 
-const dockNames: DockName[] = ['shelf', 'options', 'changes', 'pending', 'timeline', 'color', 'check', 'review']
+const dockNames: DockName[] = ['stage', 'shelf', 'options', 'changes', 'pending', 'timeline', 'color', 'check', 'review']
 const opensShelf = (tool?: Tool) => Boolean(tool && 'shelf' in tool.opens)
 /** What only makes sense with sound in the recording. */
 const needsSound = ['voice', 'mix-track', 'sound-fade', 'voice-comparison', 'audio-recovery', 'pauses', 'word-captions']
@@ -19,7 +19,8 @@ export function useEditorDesk(project: Project | null) {
   const location = useSyncExternalStore(subscribeLocation, readLocation)
   const place = placeOf(location)
   const { area } = place
-  const player = useSourcePlayer()
+  const [view, showView] = useState<StageView>('edited')
+  const player = useSourcePlayer(showView)
   const [docks, setDocks] = useState<Desk['docks']>({})
   const [group, setGroup] = useState<ToolGroup>('speech')
   const [tool, setTool] = useState<string>('transcript')
@@ -109,9 +110,9 @@ export function useEditorDesk(project: Project | null) {
 
   const sourceSeconds = project?.durationSeconds ?? 0
   const desk = useMemo<Desk>(() => ({
-    area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, showChanges, sourceSeconds,
+    area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, showChanges, view, showView, sourceSeconds,
     source: player.clock, inspectSource: player.inspect, setVersion, setGestures,
-  }), [area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, sourceSeconds, player.clock, player.inspect, setGestures])
+  }), [area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, view, sourceSeconds, player.clock, player.inspect, setGestures])
 
   /** Why a tool cannot be used now, or nothing. */
   const unavailable = useCallback((asked: Tool) => {
