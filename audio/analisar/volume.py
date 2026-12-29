@@ -17,7 +17,18 @@ PEDACO=SR*10      # múltiplo do vigésimo de segundo de rms: assim a conta em p
 def cortes(n): return [(a,min(n,a+PEDACO)) for a in range(0,n,PEDACO)]
 def volume(a):
     """(LUFS, dBTP) de um arquivo."""
-    t=roda('ffmpeg','-hide_banner','-nostats','-i',a,'-map','0:a:0','-af','loudnorm=print_format=json','-f','null','-').stderr.decode('utf-8','replace'); d=json.loads(t[t.rindex('{'):t.rindex('}')+1]); return float(d['input_i']),float(d['input_tp'])
+    d=measured(roda('ffmpeg','-hide_banner','-nostats','-i',a,'-map','0:a:0','-af','loudnorm=print_format=json','-f','null','-').stderr.decode('utf-8','replace')); return float(d['input_i']),float(d['input_tp'])
+
+
+def measured(said: str) -> dict:
+    """What loudnorm measured, in the text that FFmpeg wrote: the last JSON of it. The values are texts, as they came."""
+    return json.loads(said[said.rindex("{"):said.rindex("}") + 1])
+
+
+def _integrated(said: str) -> float | None:
+    """The LUFS of the whole sound in the text of ebur128: the last one, because it also writes one per moment."""
+    found = re.findall(r"I: +(-?\d+(?:\.\d+)?) LUFS", said)
+    return float(found[-1]) if found else None
 
 
 def loudness_command(path: Path, *flags: str) -> list[str]:
@@ -27,10 +38,10 @@ def loudness_command(path: Path, *flags: str) -> list[str]:
 
 def loudness(path: Path, *flags: str) -> float:
     r = subprocess.run(loudness_command(path, *flags), capture_output=True, text=True, encoding="utf-8", errors="replace")
-    m = re.findall(r"I: +(-?\d+(?:\.\d+)?) LUFS", r.stderr)
-    if not m:
+    lufs = _integrated(r.stderr)
+    if lufs is None:
         raise RuntimeError(f"could not measure loudness of {path}")
-    return float(m[-1])
+    return lufs
 
 
 def ebur128(path: Path, extra: str = "") -> tuple[list[tuple[float, float]], float | None, float | None]:
@@ -41,6 +52,5 @@ def ebur128(path: Path, extra: str = "") -> tuple[list[tuple[float, float]], flo
     if r.returncode != 0:
         raise RuntimeError(f"ebur128 failed on {path}:\n{r.stderr[-1500:]}")
     series = [(float(t), float(m)) for t, m in re.findall(r"t: *([\d.]+)\s+TARGET:\S+\s+LUFS\s+M: *(-?[\d.]+)", r.stderr)]
-    i = re.findall(r"I: +(-?\d+(?:\.\d+)?) LUFS", r.stderr)
     p = re.findall(r"Peak:\s+(-?(?:\d+(?:\.\d+)?|inf)) dBFS", r.stderr)
-    return series, (float(i[-1]) if i else None), (float(p[-1]) if p else None)
+    return series, _integrated(r.stderr), (float(p[-1]) if p else None)

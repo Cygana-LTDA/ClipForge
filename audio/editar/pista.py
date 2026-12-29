@@ -27,7 +27,7 @@ import os
 import numpy as np
 
 from audio import acervo
-from audio.base import sinal as B
+from audio.base import sinal as B, wav
 from audio.base.erros import Erro
 
 SR = B.SR
@@ -71,7 +71,7 @@ def gera(ref):
 def som(ref):
     """O som como sairia do WAV dele, guardado para as repetições."""
     if ref not in _SONS:
-        _SONS[ref] = B.pronto(gera(ref)[0])
+        _SONS[ref] = wav.pronto(gera(ref)[0])
     return _SONS[ref]
 
 
@@ -272,7 +272,7 @@ def _lado(de, ate, m, i, j):
     return p
 
 
-def camadas(lista, T, n, pasta=".", abre=B.le):
+def camadas(lista, T, n, pasta=".", abre=wav.le):
     """[(linha, nome do som, segundo do vídeo, amostra inicial, Camada já no volume)], já com cortes e silêncios.
     `lista` já passou por `acerta`. `abre` lê um WAV da pasta da lista."""
     arquivos = {}

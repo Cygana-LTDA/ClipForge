@@ -4,11 +4,11 @@ vídeos de pixel art, feita em numpy, é audio/editar/mistura.py.
 Todo número vem em `mix`, de quem chama: lufs, truePeak, musicDb, sfxDb, duckThreshold e duckRatio."""
 from __future__ import annotations
 
-import json
 import math
 import subprocess
 from pathlib import Path
 
+from audio.analisar.volume import measured as measured_loudness
 from audio.base.gravacao import wav_samples
 from audio.base.processo import log
 from audio.base.processo import run as run_command
@@ -93,7 +93,7 @@ def mix_tracks(voice: Path, music: Path, sfx: Path, mix: dict, out: Path, *, run
     samples = wav_samples(voice)
     ins = [voice, music, sfx]
     r = (run or _measure)(measure_command(ins, mix, samples))
-    j = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
+    j = measured_loudness(r.stderr)
     if on_measured:
         on_measured()
     if not math.isfinite(float(j["input_i"])):

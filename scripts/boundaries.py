@@ -1,10 +1,12 @@
 """Which module of the repository uses which, and what scripts/boundaries.json allows (docs/index.html#arquitetura-fronteiras).
 
 The code is read, never run. A link is an import, or a text that names a file or folder of another module: a module
-that puts a folder of another one in sys.path uses it as much as one that imports it. The list has three parts:
+that puts a folder of another one in sys.path uses it as much as one that imports it. The list has four parts:
 
 - modules: every folder with code, and what it is. A module may have a door (the only names others use) and an inner order.
 - links: "a -> b", with why it is right (and through which names), or the debt: today's wrong links, file by file.
+- resources: what only one place does, by the mark it leaves in the code (a filter of FFmpeg, the header of a format). Another file
+  with the mark is a new copy, unless the list says why it has one.
 - csharp: the folders of the Core and of the API, and which folder names the types of which; only the debt of today too.
 
 A link outside the list fails, and so does one that is in the list and no longer in the code: the debt only shrinks.
@@ -31,6 +33,7 @@ PY_IMPORT = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import|import[ \t]+([
 JS_TEXT = re.compile(r"""["'`]([^"'`\n]{2,200})["'`]""")
 JS_COMMENT = re.compile(r"^\s*(//|\*|/\*)")
 LINKS = (ast.Import, ast.ImportFrom, ast.Constant, ast.List, ast.Tuple, ast.BinOp)
+COMMENT_LINE = re.compile(r"^[ \t]*(?:#|//|\*).*$", re.M)
 CS_TYPE = re.compile(r"^(?:(?:public|internal|sealed|static|abstract|partial|readonly|file) )*"
                      r"(?:record struct|record|class|struct|interface|enum) (\w+)", re.M)
 CS_NAME = re.compile(r"(?<!\.)\b[A-Z]\w+")
@@ -279,8 +282,20 @@ def through_door(name: str, door: list[str]) -> bool:
     return any(name == d or d.endswith("*") and name.startswith(d[:-1].rstrip(".")) for d in door)
 
 
-def problems(code: Code, listed: dict) -> list[str]:
+def copies(code: Code, resources: list[dict]) -> list[str]:
+    """Who does by itself what has a place of its own. A copy by another name, with no mark, passes: only a review sees it."""
     out = []
+    for rule in resources:
+        mark, home, others = re.compile(rule["mark"]), tuple(rule["home"]), rule["others"]
+        having = {path for path, text in code.texts.items() if mark.search(text) and mark.search(COMMENT_LINE.sub("", text))}
+        out += [f"cópia nova: {path} faz por conta própria «{rule['what']}», que mora em {', '.join(home)}"
+                for path in sorted(having) if not path.startswith(home) and path not in others]
+        out += [f"{path} não faz mais «{rule['what']}»: tire de resources" for path in others if path not in having]
+    return out
+
+
+def problems(code: Code, listed: dict) -> list[str]:
+    out = copies(code, listed["resources"])
     modules, links = listed["modules"], listed["links"]
     out += [f"pasta sem dono: declare «{m}» em modules" for m in code.modules if m not in modules]
     out += [f"«{m}» está em modules e não tem código: tire de lá" for m in modules if m not in code.modules]

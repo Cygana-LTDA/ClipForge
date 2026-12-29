@@ -32,7 +32,8 @@ from pathlib import Path
 
 import numpy as np
 
-from audio.base.sinal import SR, limiter, true_peak
+from audio.base.medida import limiter, true_peak
+from audio.base.sinal import SR
 
 TABLE = 2048
 PEAK_CEIL = 10 ** (-1.5 / 20)          # sample-peak ceiling of the limiter

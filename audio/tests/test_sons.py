@@ -10,7 +10,7 @@ import numpy as np, pytest
 P=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); RAIZ=os.path.dirname(P)
 if RAIZ not in sys.path: sys.path.insert(0,RAIZ)      # rodado direto, para `grava`
 from audio import acervo
-from audio.base import sinal as B
+from audio.base import medida, sinal as B, wav
 from audio.base.erros import CURTO
 from audio.compor import partitura as C
 from audio.editar import pista
@@ -74,18 +74,18 @@ def test_musica_sem_ficha_completa_nao_entra(monkeypatch):
     with pytest.raises(pista.Erro,match='incompleta'): sons.modulo(d['id'])
 @pytest.mark.parametrize('ref',REFS)
 def test_som(ref,antes):
-    d,q=pista.ficha(ref); x,at=pista.gera(ref); y=pista._SONS.setdefault(ref,B.pronto(x))      # guardado: as listas aprovadas usam os mesmos sons
+    d,q=pista.ficha(ref); x,at=pista.gera(ref); y=pista._SONS.setdefault(ref,wav.pronto(x))      # guardado: as listas aprovadas usam os mesmos sons
     assert x.shape[0]==2 and np.isfinite(x).all() and .02<np.abs(x).max()<.99
     assert abs(x.shape[1]/B.SR-q['dura'])<.006 and abs(at-q['ataque'])<.0006      # a ficha diz a verdade
     assert igual(impressao(y),antes['som/'+ref]) and sons.intensidade(ref)==q['soa']
-    if d.get('fundo'): e=B.cliques(np.concatenate([y,y],1)); assert not [t for t in e if abs(t-y.shape[1]/B.SR)<.01]      # o laço emenda
+    if d.get('fundo'): e=medida.cliques(np.concatenate([y,y],1)); assert not [t for t in e if abs(t-y.shape[1]/B.SR)<.01]      # o laço emenda
     else: assert np.abs(y[:,0]).max()<.01 and np.abs(y[:,-1]).max()<.01
 def test_a_semente_basta():
     a,b=pista.gera('patinho:triste')[0],pista.gera('patinho:triste')[0]; assert np.array_equal(a,b)
 def test_as_pecas_iguais_as_da_trilha_dos_anuncios():
     """O medidor de pico e o limitador têm uma casa só: a música dos anúncios usa os mesmos, com o teto dela."""
     from audio.compor import climas
-    assert climas.limiter is B.limiter and climas.true_peak is B.true_peak and climas.SR==B.SR
+    assert climas.limiter is medida.limiter and climas.true_peak is medida.true_peak and climas.SR==B.SR
 
 # a lista -----------------------------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize('m',LISTAS)
@@ -126,7 +126,7 @@ def test_tema_de_qualquer_duracao(m):
         q=C.plano_da_musica(sons.modulo(m).tema(d),pista.Tempos(dict(dur=d,planos=[dict(plano=1,ini=0,dur=d)],falas=[]))); assert q['avisos']==[] and d-1<=q['trechos'][-1]['fim']<=d+1e-6
     with pytest.raises(ValueError): sons.modulo(m).tema(4)
 @pytest.mark.parametrize('m',MUSICAS)
-def test_trecho_curto(m,antes): x,_,info=trecho(m); assert igual(impressao(x),antes['trecho/'+m]) and abs(info['lufs']+16)<1 and B.true_peak(x)<=10**(-1.5/20)+1e-6
+def test_trecho_curto(m,antes): x,_,info=trecho(m); assert igual(impressao(x),antes['trecho/'+m]) and abs(info['lufs']+16)<1 and medida.true_peak(x)<=10**(-1.5/20)+1e-6
 def test_o_ultimo_trecho_toca_mesmo_sem_dizer_como_sai():
     """O padrão de `tr` é «segue», e o grupo que ninguém fechava sumia inteiro, sem aviso."""
     m=lambda *S: C.grupos([{'sai':s} for s in S]); assert m('segue','segue')==[(0,1)] and m('seco','segue','segue')==[(0,0),(1,2)] and m('segue','sala')==[(0,1)] and m()==[]

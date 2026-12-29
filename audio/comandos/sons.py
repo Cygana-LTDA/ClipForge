@@ -13,7 +13,7 @@ Quem junta vozes, música e efeitos no vídeo é `mixar`. Nada é sobrescrito.""
 import os,sys,re,json,shutil,argparse,contextlib,dataclasses,importlib.util
 import numpy as np
 from audio import acervo
-from audio.base import fita as F, sinal as B
+from audio.base import fita as F, medida, sinal as B, wav
 from audio.base.erros import CURTO
 from audio.compor import partitura as C
 from audio.editar import pista as P
@@ -33,19 +33,18 @@ def gerar(pasta,ids):
     """Um WAV por som, com o segundo do ataque e o volume com que foi aprovado."""
     pasta=os.path.abspath(pasta); L=[(r,_novo(os.path.join(pasta,r.replace(':','-')+'.wav'),'.wav')) for r in refs(ids)]
     for r,a in L:
-        x,at=P.gera(r); B.grava(a,x); print(f'{a}  {_s(x.shape[1]/B.SR,2)} s, ataque em {_s(at,3)} s, aprovado em {_s(P.ficha(r)[1]["volume_db"])} dB, onde soa {P.ficha(r)[1]["soa"]}')
+        x,at=P.gera(r); wav.grava(a,x); print(f'{a}  {_s(x.shape[1]/B.SR,2)} s, ataque em {_s(at,3)} s, aprovado em {_s(P.ficha(r)[1]["volume_db"])} dB, onde soa {P.ficha(r)[1]["soa"]}')
 def ouvir(ids):
     if os.name!='nt': raise P.Erro('ouvir só funciona no Windows; use gerar e abra o WAV')
-    import io,wave,winsound
+    import io,winsound
     for r in refs(ids):
-        x,_=P.gera(r); f=io.BytesIO()
-        with wave.open(f,'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(B.SR); w.writeframes(B.inteiros(x).tobytes())
+        x,_=P.gera(r); f=io.BytesIO(); wav.escreve(f,lambda i,j: x[:,i:j],x.shape[1])
         print(r,flush=True); winsound.PlaySound(f.getvalue(),winsound.SND_MEMORY)
 def pista(lista,tempos,saida,musica=None):
     """A lista de efeitos montada no tempo do vídeo."""
     saida=_novo(saida,'.wav'); q=P.pulsos_de(musica) if musica else None
     if musica and q is None: raise P.Erro(f'não achei o -quebras.json de {musica}; gere a música com «python -m audio compor»')
-    y=P.monta(P.abre_json(lista),P.tempos(tempos),os.path.dirname(os.path.abspath(lista)),q); B.grava(saida,y); medir([saida])
+    y=P.monta(P.abre_json(lista),P.tempos(tempos),os.path.dirname(os.path.abspath(lista)),q); wav.grava(saida,y); medir([saida])
 def modulo(musica):
     """O arquivo da música: um id do acervo ou um .py do vídeo."""
     if musica.lower().endswith('.py'):
@@ -81,8 +80,8 @@ def compor(part,T,saida,faixas=None,proc=2):
     with _vez(part,T,proc,os.path.basename(saida)):
         try:
             with C.composta(part,T,proc=proc) as (mix,n,L,info):
-                B.grava_aos_poucos(parcial,mix,n)
-                if faixas: os.makedirs(faixas); minha=True; [B.grava_aos_poucos(os.path.join(faixas,k+'.wav'),v,n) for k,v in L.items()]
+                wav.grava_aos_poucos(parcial,mix,n)
+                if faixas: os.makedirs(faixas); minha=True; [wav.grava_aos_poucos(os.path.join(faixas,k+'.wav'),v,n) for k,v in L.items()]
             os.rename(parcial,saida)
         except BaseException:      # cancelada ou com erro: não sobra nada pela metade
             if os.path.exists(parcial): os.remove(parcial)
@@ -105,7 +104,7 @@ def provar(musica,tempos,vezes=150):
     print(f'{vezes} vídeos simulados, de {_s(min(D))} a {_s(max(D))} s; fora da faixa: '+('; '.join(f'{k} ({n}x)' for k,n in ruim.items()) or 'nenhum')); return ruim
 def medir(arquivos):
     for a in arquivos:
-        with B.aberto(a) as (le,n): c=B.cliques_aos_poucos(le,n); p=F.pico_real(le,n,F.passo(n)); v=F.volume(le,n,F.passo(n))
+        with wav.aberto(a) as (le,n): c=medida.cliques_aos_poucos(le,n); p=F.pico_real(le,n,F.passo(n)); v=F.volume(le,n,F.passo(n))
         print(f'{a}  {_s(n/B.SR,2)} s, {_s(v)} LUFS, pico real {_s(20*np.log10(p+1e-9))} dB, '+(f'cliques em {", ".join(_s(t,2) for t in c)} s' if c else 'nenhum clique'))
 def main(argv=None):
     for f in (sys.stdout,sys.stderr):

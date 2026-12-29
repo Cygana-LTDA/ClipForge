@@ -5,7 +5,7 @@ As portas, a ordem das pastas e o que não entra aqui: `docs/index.html#audio`.
 
 | Onde | O que tem |
 |---|---|
-| `base/` | o sinal, o WAV, o som comprido em arquivo provisório, a gravação e o som que vem de fora, o FFmpeg e o filho que morre com quem cancela, o erro comum |
+| `base/` | criar e filtrar o sinal (`sinal.py`), medir e limitar (`medida.py`), o WAV (`wav.py`), o som comprido em arquivo provisório, a gravação e o som que vem de fora, o FFmpeg e o filho que morre com quem cancela, o erro comum |
 | `analisar/` | volume e nível; onde a fala começa e acaba; voz de fundo; a folga da música embaixo da voz; a altura da voz (`altura.py`) e onde cortar uma fala (`corte_na_fala.py`); BPM e virada (`batida.py`); alinhar gravações (`sincronia.py`) |
 | `tratar/` | a limpeza e o volume da voz, o lugar dela e o toque de robô |
 | `compor/` | instrumentos, notas e os motores que tocam uma partitura; `efeitos_simples.py`, os do anúncio; `climas.py`, a trilha por clima |

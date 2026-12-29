@@ -20,7 +20,7 @@ LISTED = {
     "modules": {"som": {"what": "x", "door": ["som"], "order": ["base", "editar"], "isolated": ["voz"]},
                 "video": {"what": "x"}, "backend": {"what": "x"}},
     "links": {"video -> som": {"why": "usa o som"}}, "circles": [],
-    "csharp": {"uses": {"Core:Editing": ["Core:Color"]}, "circles": []},
+    "csharp": {"uses": {"Core:Editing": ["Core:Color"]}, "circles": []}, "resources": [],
 }
 
 
@@ -115,3 +115,22 @@ def test_in_the_core_a_type_of_the_api_is_only_a_word():
     """The Core cannot see the API: a member there with the name of a type of it, like «Narration», is not a link."""
     api = "backend/src/ClipForge.Api/Models/Shot.cs"
     assert check({api: "public sealed class Shot { }", "backend/src/ClipForge.Core/Color/Lut.cs": "public sealed class Lut { int Shot; }"}) == []
+
+
+@pytest.mark.parametrize("path, text", [
+    ("video/a.py", 'f = "loudnorm=I=-14"'), ("video/a.py", "def true_peak(x): pass"), ("video/a.ts", 'const f = `alimiter=limit=0.9`'),
+    ("video/a.py", 'w = wave.open(path)'), ("backend/src/ClipForge.Core/A.cs", 'h[..4].SequenceEqual("RIFF"u8) &&\n  h[8..12].SequenceEqual("WAVE"u8)')])
+def test_a_new_copy_of_a_sum_of_sound_is_reported(path, text):
+    """With the marks of the real list: what they stop finding, nobody sees."""
+    real = json.loads(boundaries.LIST.read_text(encoding="utf-8"))["resources"]
+    listed = {**LISTED, "resources": [{**rule, "others": {}} for rule in real]}
+    found = check({path: text}, listed)
+    assert len(found) == 1 and found[0].startswith(f"cópia nova: {path} faz por conta própria")
+    assert check({path: "x = 1"}, listed) == []
+    assert check({path: text}, {**listed, "resources": [{**rule, "others": {path: "why"}} for rule in listed["resources"]]})[0].startswith(f"{path} não faz mais")
+
+
+def test_a_comment_or_the_image_of_the_same_family_is_not_a_copy():
+    real = json.loads(boundaries.LIST.read_text(encoding="utf-8"))["resources"]
+    listed = {**LISTED, "resources": [{**rule, "others": {}} for rule in real]}
+    assert check({"video/a.py": "# loudnorm= is of the sound", "backend/src/ClipForge.Core/A.cs": '// alimiter=\nh.SequenceEqual("RIFF"u8) && h.SequenceEqual("WEBP"u8)'}, listed) == []

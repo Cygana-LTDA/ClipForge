@@ -13,7 +13,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from audio.base import sinal as B
+from audio.base import medida, sinal as B
 from audio.base.erros import Erro
 
 SR = B.SR
@@ -91,7 +91,7 @@ def _peso(n):
     fala = 1 / (1 + (90 / np.maximum(f, 1)) ** 6) / (1 + (f / 500) ** 2)
     d = np.zeros(n)
     d[0] = 1
-    return fala * np.abs(np.fft.rfft(B._k(d))) ** 2
+    return fala * np.abs(np.fft.rfft(medida._k(d))) ** 2
 
 
 @lru_cache(maxsize=32)
@@ -128,7 +128,7 @@ def _proxima():
 
 
 def _forca(x):
-    return math.sqrt((B._k(x) ** 2).mean())
+    return math.sqrt((medida._k(x) ** 2).mean())
 
 
 def _ouvido(x):

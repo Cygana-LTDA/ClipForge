@@ -253,8 +253,8 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"audio/__init__\.py$", {"narration": ["test_porta.py"]}),      # opened by whoever opens the door of the narration
     # who uses the sound: the voice commands of the studio and the picture kept in step with it; the sounds and the music of the HD; the
     # list of sounds; the ad that makes one by its name. Not their whole suites: they draw, and the sound does not change a picture
-    (r"audio/(__init__|base/(erros|ffmpeg|fita|sinal)|analisar/(fala|volume)|editar/(corte|mistura))\.py$", {"pixelstudio": SOUND_USERS_STUDIO}),
-    (r"audio/((oficina|base/sinal|compor/(?!climas|efeitos_simples).*|editar/pista)\.py|acervo/(__init__|sons/hd|musicas/hd_por_dentro)\.py)$", {"pixelstudio": ["test_hd_por_dentro.py"]}),
+    (r"audio/(__init__|base/(erros|ffmpeg|fita|medida|sinal|wav)|analisar/(fala|volume)|editar/(corte|mistura))\.py$", {"pixelstudio": SOUND_USERS_STUDIO}),
+    (r"audio/((oficina|base/(medida|sinal|wav)|compor/(?!climas|efeitos_simples).*|editar/pista)\.py|acervo/(__init__|sons/hd|musicas/hd_por_dentro)\.py)$", {"pixelstudio": ["test_hd_por_dentro.py"]}),
     (r"audio/((__main__|comandos/acervo)\.py|acervo/(?!sons/listas/|catalogo|geradas))", {"library": None}),
     (r"audio/(__main__|comandos/sons)\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
     # what the ad, the carousel, the composer and the room take from the door. test_suite_map.py reads who uses each name and fails when one is

@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from audio.base import sinal as B
+from audio.base import medida, sinal as B
 from audio.tratar import lugar as E
 
 SR = B.SR
@@ -19,7 +19,7 @@ def fala():
 
 
 def _db(y, x):
-    return 10 * np.log10((B._k(np.atleast_2d(y)) ** 2).sum(1).mean() / (B._k(x) ** 2).sum())
+    return 10 * np.log10((medida._k(np.atleast_2d(y)) ** 2).sum(1).mean() / (medida._k(x) ** 2).sum())
 
 
 def _onde(lugar, distancia, lado=0):

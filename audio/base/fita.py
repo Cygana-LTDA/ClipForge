@@ -4,7 +4,7 @@ diferença para a conta inteira é menor que o último bit de um WAV. Só as pon
 música no começo dela, e aqui não. Um som aqui é uma função le(i, j) -> (2, j - i)."""
 import numpy as np
 
-from audio.base import sinal as B
+from audio.base import medida, sinal as B
 
 SR = B.SR
 INTEIRO = SR * 90      # as músicas do acervo foram conferidas até 90 s
@@ -73,31 +73,31 @@ def maior(le, n, p):
 
 
 def volume(le, n, p):
-    return B.lufs(le(0, n)) if n <= p else B.lufs_aos_poucos(le, n, p // SR)
+    return medida.lufs(le(0, n)) if n <= p else medida.lufs_aos_poucos(le, n, p // SR)
 
 
 def potencia(le, i, j, p):
     """A média do quadrado, com o peso do ouvido, do trecho i..j."""
     s = 0.0
     for a, b, u, v in janelas(j - i, p, SR):
-        s += (B._k(le(i + u, i + v))[:, a - u:b - u] ** 2).sum()
+        s += (medida._k(le(i + u, i + v))[:, a - u:b - u] ** 2).sum()
     return s / (2 * (j - i))
 
 
 def pico_real(le, n, p):
     p = min(p, SR * 10)      # quatro vezes mais amostras: a música inteira de uma vez seria o maior gasto de memória de todos
     if n <= p:
-        return B.true_peak(le(0, n))
+        return medida.true_peak(le(0, n))
     return max(float(np.abs(_quatro(le(i, j))[:, (a - i) * 4:(b - i) * 4]).max()) for a, b, i, j in janelas(n, p, SR))
 
 
 def _quatro(x):
-    """O som com quatro vezes mais amostras, como em B.true_peak."""
+    """O som com quatro vezes mais amostras, como em medida.true_peak."""
     return np.fft.irfft(np.fft.rfft(x, axis=1), x.shape[1] * 4, axis=1) * 4
 
 
 class Limitador:
-    """B.limiter andando pelo som: a mesma conta, bit a bit, sem precisar dele inteiro. O pico de cada bloco é medido uma vez só."""
+    """medida.limiter andando pelo som: a mesma conta, bit a bit, sem precisar dele inteiro. O pico de cada bloco é medido uma vez só."""
 
     def __init__(s, le, n, p):
         s.le, s.n, s.p, s.b = le, n, p, 64

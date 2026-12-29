@@ -3,7 +3,7 @@ import contextlib,json,math,os,sys,tempfile
 import numpy as np
 from audio.analisar.fala import util
 from audio.analisar.volume import cortes,db,rms,volume
-from audio.base import sinal as B
+from audio.base import medida
 from audio.base.erros import CURTO,Erro
 from audio.base.ffmpeg import le_som,roda
 from audio.base.sinal import SR
@@ -29,7 +29,7 @@ def _musica(m,repete,a,b):
     x=np.zeros((b-a,2),np.float32); i=a
     while i<b and (repete or i<m.n): j=i%m.n; k=min(b-i,m.n-j); x[i-a:i-a+k]=m.le(j,j+k); i+=k
     return x
-def _lufs(d): return B.lufs(d.le(0,d.n).T) if d.n<=CURTO else B.lufs_aos_poucos(lambda i,j:d.le(i,j).T,d.n)
+def _lufs(d): return medida.lufs(d.le(0,d.n).T) if d.n<=CURTO else medida.lufs_aos_poucos(lambda i,j:d.le(i,j).T,d.n)
 def _rampa(alvo,desce,sobe):
     """Suaviza um ganho (um valor a cada 10 ms) e o estica para as amostras: desce em `desce` segundos, antes da fala, e sobe em `sobe`, depois dela."""
     n=max(1,round(desce*100)); m=max(1,round(sobe*100)); g=alvo.copy()
@@ -173,7 +173,7 @@ class _Longe:
     """Quanto a música e os efeitos somam em mono embaixo de cada fala posta num lugar. A música não abaixa por causa da distância, então quem está longe pode sumir nela."""
     def __init__(s): s.L=[]
     def poe(s,i,x,a,n): m=x[:n].mean(1); s.L.append([i,a,a+len(m),s.forca(m),0.])
-    def forca(s,m): return float((B._k(m.astype(float))**2).sum())
+    def forca(s,m): return float((medida._k(m.astype(float))**2).sum())
     def soma(s,a,y):
         for f in s.L:
             i,j=max(a,f[1])-a,min(a+len(y),f[2])-a

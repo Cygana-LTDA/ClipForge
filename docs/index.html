@@ -270,10 +270,11 @@
         <li><strong>Ligação fora da lista.</strong> Conta o import e também o texto que aponta para um arquivo ou uma pasta de outro módulo, como em <code>sys.path</code> ou num comando.</li>
         <li><strong>Pasta sem dono</strong> em <code>modules</code>, e <strong>dois módulos que passam a usar um ao outro</strong>.</li>
         <li><strong>Pasta do Core ou da API</strong> que passa a usar os tipos de outra (<code>csharp</code>).</li>
+        <li><strong>Conta que tem casa própria e aparece em outro lugar</strong> (<code>resources</code>): hoje, volume, limitador e WAV, que moram em <code>audio/</code> e em <code>Services/Audio</code>. O programa procura a marca que ela deixa no código, como um filtro do FFmpeg. Cada exceção diz o motivo.</li>
         <li><strong>Linha que sobrou:</strong> uma ligação que saiu do código sai também da lista.</li>
       </ul>
       <p>Na lista, <code>why</code> diz por que a ligação está certa e <code>door</code>, por quais nomes ela passa. <code>debt</code> guarda, arquivo por arquivo, as ligações erradas que já existiam, com o motivo em <code>debt_note</code>. Ao ver a reprovação, use a porta do outro módulo ou leve a peça para o módulo certo; aumentar <code>debt</code> só com o ok do usuário. Um módulo com <code>order</code> tem ordem interna: cada pasta usa só as que vêm antes, e a que está em <code>isolated</code> não usa nem é usada pelas outras.</p>
-      <p>O conferidor não vê a mesma conta escrita em dois lugares, dois assuntos num arquivo, caminho montado durante a execução nem, em C#, uma chamada em cadeia que não escreve o nome do tipo. Isso continua com a revisão. Por dentro da cor e da tela valem também os testes delas (<a href="#cor-codigo">cor</a>, <a href="#tela-pastas">tela</a>).</p>
+      <p>O conferidor não vê a mesma conta escrita em dois lugares sem uma dessas marcas, dois assuntos num arquivo, caminho montado durante a execução nem, em C#, uma chamada em cadeia que não escreve o nome do tipo. Isso continua com a revisão. Por dentro da cor e da tela valem também os testes delas (<a href="#cor-codigo">cor</a>, <a href="#tela-pastas">tela</a>).</p>
       <h3 id="fila-recursos">Fila e isolamento de recursos</h3>
       <figure class="flow-diagram">
         <figcaption>Ciclo de um job de mídia</figcaption>
@@ -2467,7 +2468,7 @@ window.__clipforge = {
         <li><strong>Ordem.</strong> Cada pasta usa só as que vêm antes dela, e <a href="#arquitetura-fronteiras"><code>scripts/boundaries.py</code></a> reprova o contrário e quem entrar sem ser pela porta.</li>
       </ul>
       <div class="table-wrap"><table><thead><tr><th>Pasta, na ordem</th><th>O que tem</th></tr></thead><tbody>
-        <tr><td><code>base</code></td><td>o sinal e o WAV, o som comprido em arquivo provisório, a leitura de uma gravação e de um som que veio de fora, a chamada ao FFmpeg e o erro comum</td></tr>
+        <tr><td><code>base</code></td><td>criar e filtrar o sinal (<code>sinal.py</code>), medir e limitar (<code>medida.py</code>), o WAV (<code>wav.py</code>), o som comprido em arquivo provisório, a leitura de uma gravação e de um som que veio de fora, a chamada ao FFmpeg e o erro comum</td></tr>
         <tr><td><code>analisar</code></td><td>o volume, onde a fala começa e acaba, a voz de fundo, a altura da voz e onde cortar uma fala, a música embaixo da voz, o BPM e a virada de uma faixa, e em que ponto de uma gravação a outra entra</td></tr>
         <tr><td><code>tratar</code></td><td>a limpeza da voz, o lugar dela e o toque de robô</td></tr>
         <tr><td><code>compor</code></td><td>notas, instrumentos e os dois motores que tocam uma partitura, com a parte comum em <code>comum.py</code>; os efeitos simples do anúncio; a trilha por clima</td></tr>

@@ -174,6 +174,29 @@
     "scene3d <-> verticalad",
     "skills/clipforge-vertical-ad <-> verticalad"
   ],
+  "resources": [
+    {
+      "what": "medir, limitar ou levar um som ao volume certo",
+      "mark": "loudnorm=|alimiter=|ebur128[=@\"]|(?:def|class) (?:limiter|Limitador|true_peak|lufs)\\b",
+      "home": ["audio/", "backend/src/ClipForge.Api/Services/Audio/"],
+      "others": {
+        "backend/src/ClipForge.Api/Services/Animation/AnimationAudioMixer.cs": "a mistura da animação conhece as cenas; quem lê a medida é FfmpegLoudness",
+        "backend/src/ClipForge.Api/Services/Editing/SequenceAudioLevel.cs": "o volume da entrega conhece a sequência; quem lê a medida é FfmpegLoudness",
+        "backend/src/ClipForge.Api/Services/Editing/SequenceVoiceLevel.cs": "o volume de cada voz conhece a sequência; quem lê a medida é FfmpegLoudness",
+        "backend/src/ClipForge.Api/Services/Timeline/NarrativeRenderer.cs": "a mistura da produção narrativa, numa passada; outra forma muda o som, e isso é do usuário (AUD S3)",
+        "skills/clipforge-animation-benchmarks/scripts/voice/normalize_audio.py": "a bancada iguala as vozes que compara, com a regra dela"
+      }
+    },
+    {
+      "what": "abrir ou gravar um WAV à mão",
+      "mark": "wave\\.open\\(|\"RIFF\"[\\s\\S]{0,300}\"WAVE",
+      "home": ["audio/", "backend/src/ClipForge.Api/Services/Audio/"],
+      "others": {
+        "scene3d/person/synthetic.py": "material falso, de teste",
+        "verticalad/scripts/material/sample_ad.py": "material falso, de teste"
+      }
+    }
+  ],
   "csharp": {
     "uses": {
       "Api:(raiz)": [
