@@ -168,8 +168,9 @@ test('an answer that comes late leaves the person at the point, in the tool and 
   await page.evaluate('window.held = true')
   await page.key('c')
   await caption('R2:caption:1')
-  await page.key(' ')
+  // It stands still while it plays: a stretch that ends by itself, on a busy machine, would look like one that the answer stopped.
   await page.evaluate('window.speed = 0')
+  await page.key(' ')
   await page.evaluate('window.release()')
   await page.until('document.querySelector(".ad-notice")')
   assert.deepEqual([await chosen(), await playing(), await text('.ad-notice')], ['R2:caption:1', true, 'Em «Seu cliente chama»: Gravado: a legenda confere.'])
