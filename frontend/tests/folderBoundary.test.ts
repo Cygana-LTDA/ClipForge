@@ -36,7 +36,9 @@ const FOLDERS: Record<string, string> = {
   'sequence/finish': 'shared sequence/base color sequence/captions sequence/framing audio/sequence',
   'sequence/review': 'shared sequence/base sequence/captions sequence/framing audio/sequence',
   'sequence': 'shared animation sequence/base color sequence/captions sequence/framing audio/sequence sequence/overlays sequence/finish sequence/review',
-  'editing': 'shared clip sequence',
+  'editing/source': 'shared',
+  'editing/cuts': 'shared clip',
+  'editing': 'shared clip sequence editing/source editing/cuts',
 }
 /** The document of the sequence holds what each part writes in it, so its base reads their types, and only with `import type`: nothing of them runs there. */
 const ONLY_TYPES: Record<string, string> = {
