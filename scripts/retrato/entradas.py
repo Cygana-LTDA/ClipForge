@@ -4,7 +4,6 @@ from __future__ import annotations
 import math
 import shutil
 import subprocess
-import wave
 from pathlib import Path
 
 import numpy as np
@@ -54,9 +53,7 @@ def speech(path: Path, seconds: float) -> Path:
     t = np.arange(n) / 48000
     voice = sum(np.sin(2 * np.pi * 125 * h * t + h) / h for h in range(1, 12)) * np.maximum(0, np.sin(2 * np.pi * 2.3 * t)) ** 0.5 * 0.14
     noise = np.random.default_rng(11).normal(0, 0.002, n)
-    with wave.open(str(path), "wb") as w:
-        w.setparams((1, 2, 48000, 0, "NONE", "not compressed"))
-        w.writeframes((np.clip(voice + noise, -1, 1) * 32767).astype("<i2").tobytes())
+    ffmpeg("-f", "s16le", "-ar", "48000", "-ac", "1", "-i", "-", "-c", "copy", "-fflags", "+bitexact", path, feed=(np.clip(voice + noise, -1, 1) * 32767).astype("<i2").tobytes())
     return path
 
 
