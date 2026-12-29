@@ -26,4 +26,10 @@ const page: BuiltPage = {
   read: texts.some(text => text.includes('import.meta.glob(')) ? null : read.map((path, index) => [path, createHash('sha256').update(texts[index]).digest('hex')]),
 }
 writeFileSync(`${target}.${process.pid}`, JSON.stringify(page))
-renameSync(`${target}.${process.pid}`, target)
+// Whoever waits for this page reads the old one again and again, and Windows does not put a file in the place of one that is open.
+for (let left = 200; ; left--) {
+  try { renameSync(`${target}.${process.pid}`, target); break } catch (error) {
+    if (!left || (error as NodeJS.ErrnoException).code === 'ENOENT') throw error
+    await new Promise(resolve => setTimeout(resolve, 25))
+  }
+}
