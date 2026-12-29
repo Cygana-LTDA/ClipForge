@@ -86,6 +86,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["backend/tests/ClipForge.Core.Tests/Fixtures/word-box.json"], {"core": [], "frontend": ["tests/sequenceWordBox.test.ts"]}),
     (["animation/src/lint/motion.ts"], {"animation": [], "animation-render": [], "frontend": [], "scene3d": ["test_flash.py"]}),
     (["library/index.py"], {"library": [], "vertical-ad": ["test_sfx_file.py"]}),
+    (["library/__main__.py"], {"library": [], "vertical-ad": ["test_sfx_file.py"]}),
     # the vertical ad runs the subject that changed and the ones that import it
     (["verticalad/scripts/trilha/music.py"], {"scripts": [], "vertical-ad": ["trilha"]}),
     (["verticalad/tests/material/test_sync.py"], {"scripts": [], "vertical-ad": ["material", "comum", "legenda", "montagem", "revisao"]}),

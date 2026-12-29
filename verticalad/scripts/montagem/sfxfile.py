@@ -8,6 +8,7 @@ read: the samples go to sfx.wav, never back to the file.
 from __future__ import annotations
 
 import functools
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -36,16 +37,23 @@ def video_file(ed, spec: str) -> Path:
 
 
 @functools.lru_cache(maxsize=None)
+def library_cards() -> dict[str, dict]:
+    """{id: card} of everything there is to reuse, old versions too, by the command of the library: asked once per build, and only by a video
+    that uses a sound of it."""
+    said = media_tools.run([sys.executable, "-X", "utf8", "-m", "library", "list", "--json", "--all-versions"], cwd=ROOT, timeout=120).stdout
+    return {card["id"]: card for card in json.loads(said)}
+
+
+@functools.lru_cache(maxsize=None)
 def library_sound(ref: str) -> tuple[Path | None, str, str]:
     """(file, owner, license) of a library item. No file means a sound made by code."""
-    from library import index, paths
-    cards = {c["id"]: c for c in index.load().cards}
+    cards = library_cards()
     card = cards.get(ref) or cards.get(ref.split(":")[0])       # «patinho:triste» is a variant of one item
     if card is None or card["kind"] not in HEARD:
         raise ValueError(f"sfx: {ref!r} não é um som da biblioteca (veja: python -m library list --kind sound)")
     if not card["owner"] or not card["license"]:
         raise ValueError(f"sfx: {ref!r} está na biblioteca sem dono ou sem licença, então não entra no vídeo")
-    source = paths.resolve(card["source"])
+    source = ROOT / Path(card["source"]).expanduser()           # as a card writes it: from the repository, or «~/...» outside it
     if source.suffix.lower() in adlib.SFX_FILE_EXT:
         if not source.is_file():
             raise FileNotFoundError(f"sfx: {ref!r}: {source} not found")

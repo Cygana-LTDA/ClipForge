@@ -95,10 +95,7 @@
     "verticalad -> audio": {"why": "medir, tratar, compor e misturar o som do anúncio; o som da biblioteca é feito pelo comando do módulo", "door": ["audio", "-m audio"]},
     "verticalad -> backend": {"why": "a cor é a do Core, por um programa pequeno"},
     "verticalad -> formats": {"why": "as áreas da tela cobertas por cada aplicativo são de todos"},
-    "verticalad -> library": {
-      "debt_note": "o som da biblioteca é aberto por dentro dela",
-      "debt": {"verticalad/scripts/montagem/sfxfile.py": ["library.index", "library.paths"]}
-    },
+    "verticalad -> library": {"why": "o efeito que é um som da biblioteca pede a ficha pelo comando", "door": ["-m library"]},
     "verticalad -> media": {"why": "rodar o FFmpeg, gravar sem deixar arquivo pela metade, o cache da máquina e as chaves dele"},
     "verticalad -> scene3d": {
       "why": "a sala no anúncio: o render pelo comando; a validação da cena, a câmera que chega e os créditos pela porta",
