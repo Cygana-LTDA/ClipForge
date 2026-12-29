@@ -185,13 +185,13 @@
     },
     {
       "what": "achar o rosto numa imagem: a cor da pele e a cascata do OpenCV",
-      "mark": "def (?:skin_mask|detect_faces?)\\b|data\\.haarcascades",
+      "mark": "def (?:skin_mask|detect_faces?)\\b|data\\.haarcascades|CascadeClassifier\\(",
       "home": ["media/face.py"],
       "others": {}
     },
     {
       "what": "rodar a rede que recorta a pessoa",
-      "mark": "[\"']downsample_ratio[\"']",
+      "mark": "[\"']downsample_ratio[\"']|\\bdownsample_ratio\\s*=",
       "home": ["media/matte.py"],
       "others": {}
     },
