@@ -82,7 +82,8 @@ def changed_files(base: str | None, root: Path = common.ROOT) -> tuple[list[str]
         elif base is not None:
             origin += f" e commits desde {base}"
         if base is not None:
-            files += git_lines(root, "diff", "--name-only", "-z", f"{base}...HEAD")
+            # --no-renames: a moved file also counts at its old address, whose suites say that nobody misses it.
+            files += git_lines(root, "diff", "--name-only", "--no-renames", "-z", f"{base}...HEAD")
     except (OSError, subprocess.CalledProcessError, IndexError) as error:
         raise common.UsageError(f"não consegui ler o que mudou pelo git ({error}): diga os caminhos depois de --changed") from error
     return sorted(set(files)), origin

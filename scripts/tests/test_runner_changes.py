@@ -27,7 +27,7 @@ def test_changed_reads_git_status_and_falls_back_to_the_branch(tmp_path):
     git(repo, "add", ".")
     git(repo, "commit", "-m", "y")
     files, origin = changes.changed_files(None, repo)
-    assert files == ["a.py", "c.py", "pasta nova/d.py"] and "desde o main" in origin
+    assert files == ["a.py", "b.py", "c.py", "pasta nova/d.py"] and "desde o main" in origin
 
 
 def test_a_folder_means_what_changed_inside_it_and_a_wrong_path_is_refused(tmp_path):
