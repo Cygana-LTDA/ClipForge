@@ -2,7 +2,7 @@
 name: clipforge-clips-from-video
 description: Transforma um vídeo, live ou link autorizado em clipes prontos no ClipForge - baixa, transcreve, escolhe os trechos, importa candidatos, monta cortes simples ou um clipe montado, corrige e renderiza. Use para qualquer uma dessas etapas ou para o caminho inteiro; não para editar uma sequência na tela Edição nem para publicar.
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   requests: "corta os melhores momentos desse vídeo; faz clipes dessa live; baixa esse link; baixa só o trecho de 10:00 a 12:00; escolhe os trechos desse pacote; importa esses candidatos; divide a tela com a câmera em cima; muda a legenda do corte 12"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-editorial-editing: aqui o trabalho começa num vídeo longo e termina em vários arquivos curtos; lá ele muda uma sequência que já existe."

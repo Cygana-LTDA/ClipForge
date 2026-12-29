@@ -2,8 +2,8 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos na área Edição do ClipForge, pela interface ou pela API local, com gancho, ritmo, enquadramento, legenda, música, cor, B-roll, gráficos e variantes por conta. Use para montar ou ajustar uma sequência; para achar trechos num vídeo longo, baixar por link ou renderizar cortes simples, use clipforge-clips-from-video.
 metadata:
-  version: "1.30.0"
-  requests: "edita esse vídeo na Edição; tira as pausas; põe legenda palavra por palavra na sequência; traduz a legenda; coloca uma imagem por cima quando eu falo X; dá um zoom no rosto; põe música embaixo da fala; exporta uma versão para cada conta"
+  version: "1.31.0"
+  requests: "edita esse vídeo na Edição; tira as pausas; põe legenda palavra por palavra na sequência; traduz a legenda; coloca uma imagem por cima quando eu falo X; dá um zoom no rosto; põe música embaixo da fala; exporta uma versão para cada conta; corta o começo da frase, arruma; põe uma caixa na palavra que eu falo"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-clips-from-video: lá se acham e montam trechos de uma vez; aqui se monta e ajusta uma sequência, versão por versão."
 ---
@@ -30,7 +30,7 @@ Abra só a referência pertinente:
 | Aproximar ou seguir a pessoa numa sequência deitada | [A pessoa na tela deitada](references/pessoa-na-tela-deitada.md) |
 | Criar, corrigir ou [traduzir](references/legenda-e-titulo.md#legenda-em-outro-idioma) legenda, acender a palavra falada, pôr título | [Legenda e título](references/legenda-e-titulo.md) |
 | Corrigir áudio, sincronismo ou validar uma exportação | [Revisão do áudio](references/revisao-do-audio.md) |
-| Saber se é corte ou sequência, e onde existe a caixa na palavra falada | [Corte ou sequência](references/corte-ou-sequencia.md) |
+| Saber se é corte ou sequência, trazer de volta uma fala cortada, achar um clipe antigo, e onde existe a caixa na palavra falada | [Corte ou sequência](references/corte-ou-sequencia.md) |
 | Limpar a voz gravada: vento, barulho, «s», fala desigual | [Tratamento de voz](references/tratamento-de-voz.md) |
 | Corrigir a cor, igualar tomadas, acertar a pele, converter gravação HDR ou Log, usar LUT, pôr cor na sequência inteira, halo ou grão de filme, guardar um estilo, ou fazer tudo isso pela API | [Cor pela API](references/cor-pela-api.md) |
 | Pôr música por baixo da fala, com volume, entrada, saída e redução | [Música sob a fala](references/musica-sob-a-fala.md) |
@@ -62,7 +62,7 @@ No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editin
 - **Sem enquadramento escolhido, a imagem entra inteira sobre o próprio fundo desfocado.** É o ponto de partida do programa, não uma escolha de estilo: decida com o usuário antes de exportar. [Enquadramento](references/enquadramento.md).
 - **«Original inteiro» entra sem legenda.** As **Revisões salvas de cortes** trazem a legenda que tinham. [Como criar](references/legenda-e-titulo.md#legenda-com-o-tempo-de-cada-palavra).
 - **B-roll é mudo e começa no quadro 0 do arquivo.** Não há ponto de entrada: para usar o meio de um vídeo, prepare antes um arquivo que comece ali.
-- **Música só entra se o usuário quiser**, uma por sequência, de um arquivo local que ele autorizou. [Música sob a fala](references/musica-sob-a-fala.md). Outro som externo, como efeito, não entra: se o pedido incluir, diga isso antes de montar.
+- **Música só entra se o usuário quiser**, uma por sequência, de um arquivo local que ele autorizou. [Música sob a fala](references/musica-sob-a-fala.md). Não há faixa de efeito: se o pedido incluir um, diga antes de montar [o que dá para fazer, e o que se perde](references/musica-sob-a-fala.md#efeito-sonoro-numa-sequência).
 
 ## Retome ou monte uma versão da sequência
 

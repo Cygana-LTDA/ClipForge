@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.57.2 (2026-12-29)
+
+- `references/overlay.md`: nenhum template entra no overlay, só elementos com alpha; o texto dizia as duas coisas. O efeito sonoro num gráfico aponta para o lugar certo (o link «história» abria a Skill de som).
+
 ## 0.57.1 (2026-12-29)
 
 - `references/overlay.md` dizia que narração e efeito se fazem na sequência. A sequência só tem o som da gravação e uma música: o texto diz isso e onde o efeito existe.

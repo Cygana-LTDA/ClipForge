@@ -1,6 +1,6 @@
 # Operar pela API: o que vale em todas as etapas
 
-Conteúdo: [Antes de gravar](#antes-de-gravar) · [Simular e gravar](#simular-e-gravar) · [Identidade do agente](#identidade-do-agente) · [Conferir e retomar](#conferir-e-retomar) · [Erros](#erros) · [Decisão da pessoa](#decisão-da-pessoa) · [Relatório](#relatório)
+Conteúdo: [Antes de gravar](#antes-de-gravar) · [Simular e gravar](#simular-e-gravar) · [Identidade do agente](#identidade-do-agente) · [Conferir e retomar](#conferir-e-retomar) · [Erros](#erros) · [Decisão da pessoa](#decisão-da-pessoa) · [Quantas decisões](#quantas-decisões) · [Relatório](#relatório)
 
 A base padrão é `http://127.0.0.1:5187/api`. Cada capítulo traz só as rotas dele e o que muda em relação a esta página.
 
@@ -64,6 +64,19 @@ Os erros trazem `code` e `error`.
 Entregue o ID e o link da tela, a revisão atual, o que há para conferir, os bloqueios e a ação esperada, e pare. Depois que ela voltar, leia o estado de novo e confirme a decisão **na revisão que você entregou**; se a atual mudou, vale o gate novo. No navegador, ache campos e botões pelo nome que aparece na tela.
 
 Aprovar uma etapa não autoriza operação externa nenhuma.
+
+## Quantas decisões
+
+São **2 × parágrafos + 6**, uma por vez, sem aprovação em lote: briefing, dossiê, roteiro, cada trecho da voz, a narração inteira, a imagem de cada cena (uma por parágrafo), o vídeo final e o checklist. Se a produção vem de uma pauta, some o tema.
+
+Um vídeo de 10 minutos em português tem perto de 1.800 palavras (180 por minuto):
+
+| Parágrafos | Quantos | Decisões |
+|---|---|---|
+| de umas 60 palavras, 20 s | 30 | 66 |
+| de umas 30 palavras, 10 s | 60 | 126 |
+
+Trecho regenerado, imagem trocada ou revisão nova somam mais. Diga o número ao usuário antes do roteiro. Parágrafo longo diminui a conta, mas cada um tem uma imagem só, e a legenda mostra o parágrafo inteiro, com letra menor quando ele não cabe. O tamanho é escolha dele.
 
 ## Relatório
 

@@ -38,7 +38,18 @@ O MP4 de 1920 × 1080 do motor de animação ou do estúdio em pixel art aparece
 - O som da peça é ignorado. Não ponha nela efeito ou música de que a cena dependa.
 - Dê à peça pelo menos a duração da cena; se for mais curta, o último quadro fica parado até o fim.
 - Uma peça longa pode servir a várias cenas: cada uma começa no seu `sourceInMilliseconds`, na timeline.
-- Confira o tamanho. O teste de 10 min em `delivery` deu 492 MiB, acima do limite de 256 MiB por arquivo.
+- Confira o tamanho: o limite é 256 MiB por arquivo, e o teste de 10 min em `delivery` deu 492 MiB. Naquela medida cabem uns 5 min; imagem com muito movimento pesa mais.
+
+**Passou do limite?** O perfil `draft` não resolve: a taxa de vídeo pedida é a mesma. Há duas saídas, e nas duas cada parte vira um asset, com a escolha da pessoa por cena:
+
+- fazer peças menores, uma por bloco do roteiro;
+- partir o MP4 pronto com o FFmpeg, que não refaz a imagem. Escolha segundos em que uma cena da produção acaba, porque a que atravessar o corte segura o último quadro da parte:
+
+  ```powershell
+  ffmpeg -i peca.mp4 -map 0:v:0 -c copy -f segment -segment_times 183,366 -reset_timestamps 1 peca-parte-%d.mp4
+  ```
+
+  O corte cai no quadro-chave seguinte, até 1 s depois do pedido. Meça a duração de cada parte com `ffprobe`: `sourceInMilliseconds` conta do começo da parte, não da peça.
 
 ## Assets antigos de bancos de imagem
 

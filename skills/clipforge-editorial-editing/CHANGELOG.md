@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.31.0 (2026-12-29)
+
+- [Corte ou sequência](references/corte-ou-sequencia.md) ensina a trazer de volta uma fala cortada (um trecho não cresce), a recuperar um clipe montado cujo JSON se perdeu e a achar «o clipe de ontem».
+- [Música sob a fala](references/musica-sob-a-fala.md#efeito-sonoro-numa-sequência) diz como pôr um efeito no lugar da música, o que se perde, e que só vai com o sim do usuário.
+- [Legenda e título](references/legenda-e-titulo.md#destaque-e-fonte-pesada): o nome dos controles do destaque na tela, e o aviso de que `settings` troca o grupo inteiro.
+- [Enquadramento](references/enquadramento.md) dizia que template com alpha entra como gráfico: nenhum entra.
+- Pedidos novos no índice: o começo da frase cortado e a caixa na palavra falada.
+
 ## 1.30.0 (2026-12-29)
 
 - Capítulo novo: [corte ou sequência](references/corte-ou-sequencia.md), com a conferência de qual está aberto e onde existe a caixa na palavra falada. As rotas de cor, música, B-roll, pausa, palavras e variantes que faltavam entram nos capítulos.

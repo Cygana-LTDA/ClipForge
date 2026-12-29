@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.1 (2026-12-29)
+
+- Voz de mulher em português: a «mais próxima» é de um homem, e o texto diz que quase não atende. Novo: [testar outra descrição e voltar](references/narration-api.md#testar-outra-descrição-e-voltar), sem mexer na API do usuário.
+
 ## 1.14.0 (2026-12-29)
 
 - [Quem é cada voz](references/narration-api.md#quem-é-cada-voz): idioma, sexo, idade e origem, com «não sei» onde ninguém escreveu; o que `style` muda; a voz desenhada, que muda pela configuração, e não só pelo código; e o que oferecer quando a voz pedida não existe.

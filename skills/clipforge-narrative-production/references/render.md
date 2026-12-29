@@ -43,7 +43,7 @@ Com autorização, envie o mesmo corpo para `"$timeline/jobs"` com `-Headers $he
 
 ## Paridade e retomada
 
-- A prévia de 960×540 e o final de 1920×1080 usam as mesmas cenas compostas a 30 fps. A trilha de voz e música usa o mesmo mix nas duas entregas.
+- A prévia de 960×540 e o final de 1920×1080 usam as mesmas cenas compostas a 30 fps. O som é o mesmo nas duas: a narração. Só uma revisão antiga que já tinha faixa toca música também ([regra](montagem.md#rotas)).
 - A duração da cena vem das amostras medidas do WAV de narração aprovado e da pausa registrada. A quantização preserva a fala completa com até um frame de margem por cena. A legenda aparece durante a fala do parágrafo e sai durante a pausa. A API oferece granularidade por parágrafo.
 - O cache de cada cena usa os hashes das entradas, o texto, os frames e as escolhas visuais. Uma alteração em outra cena conserva a composição idêntica. O renderer valida codec, dimensões, número de frames, duração e decodificação do MP4 antes de registrar a saída. Alteração em bytes arquivados deve ser tratada na cópia local antes de repetir o job.
 - Em Windows, indexação ou sincronização de arquivos pode reter a pasta temporária por instantes. A publicação tenta novamente a troca atômica por um intervalo curto. Se o bloqueio persistir, libere a pasta e solicite novo job para a mesma revisão. As cenas já publicadas permanecem disponíveis para reuso.

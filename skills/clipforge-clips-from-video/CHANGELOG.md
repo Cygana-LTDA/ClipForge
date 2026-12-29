@@ -1,5 +1,7 @@
 # Changelog
 
+- **1.1.1 (2026-12-29).** Baixar por link: `quality` é obrigatório para vídeo e qual usar em «sem mexer em nada»; o clipe montado sai em 1080p a 30 quadros por segundo; quando o pedido já escolheu, não perguntar. As páginas do corte e do clipe avisam que um trecho da sequência não cresce e dizem onde está o conserto.
+
 - **1.1.0 (2026-12-29).** Entregar só o trecho, sem enfeite, com o que cada caminho perde; o que acontece com as legendas quando o começo do corte muda, e como consertar; legenda traduzida em cada tipo de clipe. Entram tocar o original, ver um lote de candidatos, refazer o render e o que apagar um projeto leva junto.
 
 - **1.0.0 (2026-12-29, quatro Skills numa só).** O caminho do vídeo ao clipe vira uma Skill com capítulos. Novos: baixar por link (lote, metadados, trecho, saúde do YouTube, liberar a fonte), mudar um corte pronto e notas e resultados. O valor `clipforge-editorial-selection` do contrato não muda: ele identifica o procedimento de seleção nos pacotes, não a pasta.

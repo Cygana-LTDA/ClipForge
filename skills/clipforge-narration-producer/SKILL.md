@@ -2,7 +2,7 @@
 name: clipforge-narration-producer
 description: Gera e retoma jobs locais de narração no ClipForge (Kokoro em inglês; Qwen3-TTS e VoxCPM2 na GPU, inclusive pt-BR). Use para criar perfis de voz, sintetizar um roteiro aprovado, regenerar parágrafos, ouvir uma voz num teste sem produção e preparar a audição humana de trechos e do áudio completo.
 metadata:
-  version: "1.14.0"
+  version: "1.14.1"
   requests: "narra esse roteiro; quero ouvir outra voz; refaz esse parágrafo da narração; que vozes a gente tem?; a voz falou essa palavra errado"
   creates: "no: lê um roteiro pronto; voz, estilo de fala e ritmo vêm da ficha do canal"
   why-own-skill: "Não é capítulo de clipforge-sound-and-music: aqui modelos de voz geram a fala, com perfis, revisões, transcrição e aceite humano."
