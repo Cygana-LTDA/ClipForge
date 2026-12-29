@@ -1,4 +1,4 @@
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Services.Jobs;
 
 /// <summary>
 /// What the kind of a job does not say about its turn of the machine (docs/index.html#agendador-regras). It only orders the

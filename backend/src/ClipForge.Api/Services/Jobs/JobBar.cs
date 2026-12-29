@@ -3,7 +3,7 @@ using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Services.Jobs;
 
 /// <summary>Writes how far a job has gone while its program works, for the bar on the screen.</summary>
 internal sealed class JobBar(AppDbContext db, Job job, ILogger logger, CancellationToken ct)

@@ -1,7 +1,7 @@
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Services.Jobs;
 
 /// <summary>
 /// Everything <see cref="JobQueue"/> knows about a kind of job (docs/index.html#fila-tipos). The module that makes the job describes it and

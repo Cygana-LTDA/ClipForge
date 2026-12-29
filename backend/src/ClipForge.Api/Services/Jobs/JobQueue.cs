@@ -5,7 +5,7 @@ using ClipForge.Api.Models;
 using ClipForge.Api.Services.Scheduling;
 using Microsoft.EntityFrameworkCore;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Services.Jobs;
 
 /// <summary>
 /// Dispatches, resumes, cancels and ends the jobs of every kind (docs/index.html#fila-tipos). What a kind does, where it waits, what it takes of

@@ -1,6 +1,6 @@
 using ClipForge.Api.Services.Scheduling;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Services.Jobs;
 
 public sealed record JobQueueOptions
 {

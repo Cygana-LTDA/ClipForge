@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Threading.Channels;
 using ClipForge.Core;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Services.Base;
 
 /// <summary>The stretch of the progress of a job that a step fills.</summary>
 internal readonly record struct ProgressSpan(Func<int, Task> Report, int From, int To)

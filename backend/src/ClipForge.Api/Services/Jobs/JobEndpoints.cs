@@ -4,7 +4,7 @@ using ClipForge.Api.Services.Scheduling;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Services.Jobs;
 
 public static class JobEndpoints
 {

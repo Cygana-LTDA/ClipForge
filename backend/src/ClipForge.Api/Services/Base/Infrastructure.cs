@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Services.Base;
 
 public sealed record StorageOptions
 {
