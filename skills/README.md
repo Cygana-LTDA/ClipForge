@@ -1,24 +1,46 @@
 # Padrão de autoria das Skills do ClipForge
 
-Siga este padrão antes de criar ou mudar uma Skill. Ele existe porque as Skills cresceram
-até virar manuais (um `SKILL.md` de ~15 mil tokens) e mandavam ler a referência de
-arquitetura inteira (`docs/index.html#…`, ~86 mil tokens). O verificador
-`scripts/check_skills.py` faz cumprir as regras marcadas com ✔; ele roda em
-suíte `scripts` e precisa passar.
+Uma Skill ensina um agente a usar o ClipForge num tipo de trabalho: tudo o que o sistema sabe fazer ali, o que ele
+exige, e o que fica livre para criar. Siga este padrão antes de criar ou mudar uma. O verificador
+`scripts/check_skills.py` faz cumprir as regras marcadas com ✔, roda na suíte `scripts` e em cada commit que toca
+Skills, e diz como consertar o que reprova.
 
 Base: a orientação da Anthropic para Skills
 (<https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>) e para
 `CLAUDE.md`/`AGENTS.md` (<https://code.claude.com/docs/en/memory>).
 
+## Onde entra o que é novo
+
+| O que surgiu | Onde vai |
+|---|---|
+| Função nova num assunto que já tem Skill | Um capítulo em `references/` daquela Skill, ou uma parte de um que existe, com uma linha em «O sistema sabe fazer» |
+| Tipo de trabalho novo, que o usuário pede com outras palavras e que nenhuma Skill conduz | Uma Skill nova, com `why-own-skill` |
+| Programa que só outro programa chama | `skills/internas.json`, com o motivo |
+| Marca, canal ou estilo aprovado | A ficha em `canais/`, nunca uma Skill |
+| Regra igual em várias Skills | Um arquivo só, citado pelas outras |
+
+Na dúvida, é capítulo. Muitas Skills parecidas fazem o agente abrir a errada, e a `description` de todas é lida em toda conversa.
+
+O cabeçalho de cada Skill diz isso, dentro de `metadata`, com valores de uma linha entre aspas:
+
+```yaml
+metadata:
+  version: "1.0.0"
+  requests: "troca a música desse vídeo; faz uma trilha mais calma; a música está alta demais"
+  creates: "yes"
+  why-own-skill: "Não é capítulo de clipforge-story-animation: os mesmos comandos servem a todos os módulos."
+```
+
 ## Regras
 
 1. ✔ **O `SKILL.md` é um índice**: até ~5 mil tokens (caracteres ÷ 4) e 500 linhas. Ele
    traz o propósito, as regras que não mudam, o fluxo com um parágrafo e um comando por
-   passo e uma tabela «Abra quando» apontando as references.
+   passo e uma tabela que aponta as references.
 2. ✔ **A `description` é curta**: até 400 caracteres, em terceira pessoa, dizendo o que a
-   Skill faz e quando usá-la (e quando não). Não lista o conteúdo nem cita arquivos.
+   Skill faz e quando usá-la (e quando não). Não lista o conteúdo nem cita arquivos, e não leva dois-pontos seguidos de
+   espaço, que quebram o cabeçalho.
 3. **O detalhe vai para `references/`**, a um nível de profundidade do `SKILL.md`, lido
-   sob demanda. Uma reference não manda abrir outra reference para ser entendida. ✔ Teto de
+   sob demanda. Uma reference não manda abrir outra reference para ser entendida, fora a que guarda as regras comuns da Skill. ✔ Teto de
    ~8 mil tokens por reference (32 mil caracteres): acima disso, divida por assunto.
 4. ✔ **Reference com mais de 100 linhas tem sumário no topo**: uma linha `Conteúdo:`
    seguida dos links para as seções, nas primeiras 30 linhas.
@@ -42,16 +64,18 @@ Base: a orientação da Anthropic para Skills
    fica, o caso vai para o `CHANGELOG.md` ou para a reference de armadilhas da Skill.
 10. ✔ **Versão e `CHANGELOG.md` em toda mudança**: `metadata.version` no frontmatter (patch
     para texto, minor para fluxo novo) e uma entrada no `CHANGELOG.md` ao lado. O verificador
-    exige que a primeira entrada com versão seja a do frontmatter. Se a Skill
-    grava `skillVersion` numa proveniência, o texto acompanha a versão. **Com vários agentes na
+    exige que a primeira entrada com versão seja a do frontmatter, e recusa outro número no texto: quem
+    grava `skillVersion` numa proveniência manda ler o cabeçalho. **Com vários agentes na
     mesma branch, ninguém escolhe o número:** cada um põe a sua entrada em `## Unreleased`, sem
     versão (`- **O que mudou (data).** …`), e não mexe no `metadata.version`; quem integra junta as
     entradas, dá um número só e atualiza o frontmatter.
-11. ✔ **Toda Skill entra na tabela de roteamento do `AGENTS.md`** («Skill routing»), e o
-    `name` do frontmatter é o nome da pasta.
+11. ✔ **O índice do `AGENTS.md` sai das Skills.** `metadata.requests` traz pelo menos três pedidos, do jeito que o
+    usuário fala, sem repetir o de outra Skill. Depois de mudar um, rode `python scripts/check_skills.py --write-index`;
+    a tabela não se edita à mão. O `name` do frontmatter é o nome da pasta.
 12. Não mova nem renomeie uma reference que código cite pelo caminho (`git grep` antes).
-    Skill de marco encerrado que nada usa vai para `skills/_arquivadas/`, fora do
-    verificador.
+    Nome de Skill também é gravado em registros e contratos (`skillName`, `actor.skill`): ao juntar
+    Skills, o valor antigo continua valendo e a nova explica. Skill de marco encerrado que nada usa vai
+    para `skills/_arquivadas/`, fora do verificador.
 
 13. ✔ **Script de Skill serve só a ela.** O que a API, um módulo ou outra Skill importa ou roda
     mora num módulo na raiz (`scheduler/`, `verticalad/`, `scene3d/`…), e a Skill aponta para
@@ -64,6 +88,17 @@ Base: a orientação da Anthropic para Skills
     e guarda o que foi aprovado na ficha do canal, nunca na Skill. O que é de uma marca vira perfil
     opcional, lido só quando o pedido for dela. Onde o programa ainda obriga, escreva «hoje o programa
     exige isto». Não crie teste que exija um estilo.
+    ✔ Skill que cria (`creates: "yes"`) separa três seções com estes nomes: **«O programa exige»** (o que é recusado,
+    direito, segurança, aprovação), **«O sistema sabe fazer»** (tudo, com o caminho, e o que ele não faz) e **«Você
+    escolhe»** (o que está aberto, com exemplos bem diferentes entre si e chamados de exemplo). Também aponta o passo
+    comum e manda procurar na [biblioteca](clipforge-asset-library/SKILL.md) antes de fazer algo novo. As outras escrevem
+    `creates: "no: <motivo>"`.
+15. ✔ **Toda função do sistema tem uma Skill que a ensina.** O verificador tira do código a lista de programas,
+    subcomandos, telas e rotas (`scripts/skills_catalog.py`) e reprova o que nenhum arquivo alcançado pelos links de uma
+    Skill cita com uma explicação. Citar não é ensinar: diga para que serve, quando usar e o limite. O que nenhum agente
+    usa vai para `skills/internas.json` com o motivo; linha que sobra ali também reprova.
+16. ✔ **Skill nova se justifica.** `metadata.why-own-skill` cita a Skill existente mais próxima e diz por que o trabalho
+    não é um capítulo dela.
 
 ## Exceções
 
@@ -73,6 +108,7 @@ próprio `scripts/check_skills.py`, com o motivo. Nunca afrouxe o limite para to
 ## Conferir
 
 ```powershell
+& .venv/Scripts/python.exe scripts/check_skills.py --write-index    # só depois de mudar um pedido
 & .venv/Scripts/python.exe scripts/check_skills.py
 & .venv/Scripts/python.exe scripts/run_tests.py scripts -- test_check_skills.py
 ```
