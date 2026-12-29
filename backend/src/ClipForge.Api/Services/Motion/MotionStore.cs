@@ -217,7 +217,7 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
         File.Move(raster, source, true);
     }
 
-    private static int MediaFrames(JsonElement probe, JsonElement stream, bool audio)
+    internal static int MediaFrames(JsonElement probe, JsonElement stream, bool audio)
     {
         // The track duration avoids accepting an audio interval covered only by a longer container.
         if (!audio || !stream.TryGetProperty("duration", out var value) || value.GetString() is null or "N/A")
@@ -227,7 +227,9 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
             !double.TryParse(value.GetString(), System.Globalization.CultureInfo.InvariantCulture, out var seconds) ||
             !double.IsFinite(seconds) || seconds * MotionDocument.Fps < 1)
             throw new ArgumentException("A duração da trilha é inválida.");
-        return (int)Math.Min(int.MaxValue, Math.Floor(seconds * MotionDocument.Fps + 0.000001));
+        // FFprobe writes six decimals and who cuts a track writes three: 601 frames come as 20.033333 or 20.033, and without this
+        // millisecond a track with the exact length of the video lost its last frame and was refused.
+        return (int)Math.Min(int.MaxValue, Math.Floor((seconds + 0.001) * MotionDocument.Fps));
     }
 
     internal string AssetFile(Guid project, MotionAsset asset) => Path.Combine(AssetPath(project, asset.Id), asset.ContentType switch
@@ -241,30 +243,9 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
         _ => throw new InvalidOperationException("Tipo de mídia inválido.")
     });
 
-    internal static async Task<T?> ReadAsync<T>(string file, CancellationToken ct) where T : class
-    {
-        try
-        {
-            await using var stream = File.OpenRead(file);
-            return await JsonSerializer.DeserializeAsync<T>(stream, Json, ct);
-        }
-        catch (FileNotFoundException) { return null; }
-        catch (DirectoryNotFoundException) { return null; }
-    }
+    internal static Task<T?> ReadAsync<T>(string file, CancellationToken ct) where T : class => JsonFile.ReadAsync<T>(file, Json, ct);
 
-    internal static async Task WriteAsync<T>(string file, T document, CancellationToken ct)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        var temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            await using (var stream = File.Create(temporary))
-                await JsonSerializer.SerializeAsync(stream, document, Json, ct);
-            ct.ThrowIfCancellationRequested();
-            File.Move(temporary, file, true);
-        }
-        finally { File.Delete(temporary); }
-    }
+    internal static Task WriteAsync<T>(string file, T value, CancellationToken ct) => JsonFile.WriteAsync(file, value, Json, ct);
 }
 
 internal sealed record MotionRenderPointer(Guid JobId);

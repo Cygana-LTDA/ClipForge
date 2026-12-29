@@ -383,30 +383,9 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
         return new(project, revision, result.Composition, built);
     }
 
-    internal static async Task<T?> ReadAsync<T>(string file, CancellationToken ct) where T : class
-    {
-        try
-        {
-            await using var stream = File.OpenRead(file);
-            return await JsonSerializer.DeserializeAsync<T>(stream, Json, ct);
-        }
-        catch (FileNotFoundException) { return null; }
-        catch (DirectoryNotFoundException) { return null; }
-    }
+    internal static Task<T?> ReadAsync<T>(string file, CancellationToken ct) where T : class => JsonFile.ReadAsync<T>(file, Json, ct);
 
-    internal static async Task WriteAsync<T>(string file, T value, CancellationToken ct)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        var temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            await using (var stream = File.Create(temporary))
-                await JsonSerializer.SerializeAsync(stream, value, Json, ct);
-            ct.ThrowIfCancellationRequested();
-            File.Move(temporary, file, true);
-        }
-        finally { File.Delete(temporary); }
-    }
+    internal static Task WriteAsync<T>(string file, T value, CancellationToken ct) => JsonFile.WriteAsync(file, value, Json, ct);
 
     /// <summary>Writes immutable bytes: the move never overwrites, so an existing revision document can never change.</summary>
     internal static async Task WriteBytesOnceAsync(string file, byte[] bytes, CancellationToken ct)
