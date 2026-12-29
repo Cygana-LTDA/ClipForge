@@ -73,3 +73,11 @@ def test_a_library_sound_brings_its_own_owner_and_license(monkeypatch):
         with pytest.raises(ValueError, match=why):
             sfxfile.library_sound(ref)
     sfxfile.library_sound.cache_clear()
+
+
+def test_a_sound_made_by_code_comes_from_the_audio_module(tmp_path, monkeypatch):
+    """The command starts in the root of the repository: from anywhere else there is no `audio` to ask."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sfxfile, "library_sound", lambda ref: (None, "ClipForge", "própria"))
+    sound = sfxfile.samples(SimpleNamespace(path=tmp_path / "edit.json"), {"type": "file", "library": "audio/sound/toque_agudo"}, 0.0, None)
+    assert sound.shape[0] == 2 and sound.shape[1] > 100 and np.abs(sound).max() > .01
