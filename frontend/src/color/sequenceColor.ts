@@ -3,7 +3,7 @@ import { currentFinish } from '../sequence/base/sequenceFinishForm.ts'
 import type { CurrentFinish } from '../sequence/base/sequenceFinishForm'
 import { plainMask, shiftMask, withoutGaps } from './sequenceColorMask.ts'
 import type { ColorMask, MaskCapabilities } from './sequenceColorMask'
-import { progress } from '../sequence/base/sequenceEasing.ts'
+import { sampleKeys } from '../sequence/base/sequenceEasing.ts'
 
 /**
  * The document `clipforge.grade` as the screen edits it (docs/index.html#cor-tela). Names, limits and defaults come from the
@@ -302,15 +302,6 @@ export function missingEffects(segment: Grade | null, ofSegment: readonly string
 }
 
 // ---- Values and keys ---------------------------------------------------------------------------------------------------
-
-export function sampleKeys(points: readonly FinishKey[], frame: number): number {
-  if (frame <= points[0].frame) return points[0].value
-  for (let index = 1; index < points.length; index++) {
-    const [from, to] = [points[index - 1], points[index]]
-    if (frame < to.frame) return from.value + (to.value - from.value) * progress(from.curve, (frame - from.frame) / (to.frame - from.frame), to.frame - from.frame)
-  }
-  return points[points.length - 1].value
-}
 
 export const isMoving = (layer: ColorLayer, name: string) => Boolean(layer.keys?.[name])
 
