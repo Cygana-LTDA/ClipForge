@@ -28,6 +28,7 @@ const FOLDERS: Record<string, string> = {
   'production': 'shared production/base production/editorial audio/narration production/assets production/timeline production/publication',
   'clip': 'shared',
   'sequence/base': 'shared animation',
+  'sequence/tools': 'sequence/base',
   'color': 'shared animation sequence/base',
   'sequence/captions': 'shared sequence/base',
   'sequence/framing': 'shared sequence/base',
