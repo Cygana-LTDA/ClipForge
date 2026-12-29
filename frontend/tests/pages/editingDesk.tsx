@@ -81,14 +81,15 @@ const project = { id: 'p', name: 'Gravação', originalFileName: 'fonte.mp4', du
 const capabilities = {
   music: { minGainDb: -60, maxGainDb: 12, minDuckDb: 1, maxDuckDb: 40, formats: ['wav'] },
   finishing: { ...(query.has('colour') && { grade, gradeMotion: { maxFrames: 1800 } }), video: {}, audio: {}, title: {}, timedTitle: {}, motion: { curves: [], maxFrames: 900 }, curves: ['linear'], transitions: [], fonts: ['Anton'], heavyFonts: [], maxKeys: 8, maxTransition: 60,
-    maxAnimatedTitle: 900, maxTimedTitles: 20, maxTitleFade: 90, wordCaptions: { maxWordsPerBlock: 8 }, videoPresets: {}, textPresets: { 'safe-title': letters }, mixPresets: {}, framing: {}, voice: { parts: ['lowCut'], minStrength: 1, maxStrength: 100, presets: {} } },
+    maxAnimatedTitle: 900, maxTimedTitles: 20, maxTitleFade: 90, wordCaptions: { maxWordsPerBlock: 8 }, videoPresets: { 'full-screen': { fit: 'fill', background: 'black', crop: null, blur: 0, transition: null, keys: null } }, textPresets: { 'safe-title': letters }, mixPresets: {}, framing: {}, voice: { parts: ['lowCut'], minStrength: 1, maxStrength: 100, presets: {} } },
   zoom: { presets: { in: { factor: 1.5, rampFrames: 30, requiresReturn: false }, 'punch-in': { factor: 1.5, rampFrames: 0, requiresReturn: true } } },
 }
 
-/** The two settings that the tests change, which only the real server knows how to put in a version. */
+/** The settings that the tests change, which only the real server knows how to put in a version. */
 const withSettings = (document: SequenceDocument, operations: Operation[]) => operations.reduce((made, step) => {
   const assembly = made.assembly!
   if (step.op === 'mix-track') return { ...made, assembly: { ...assembly, tracks: assembly.tracks.map(track => track.id === step.trackId ? { ...track, mix: step.settings ?? undefined } : track) } }
+  if (step.op === 'finish-video') return { ...made, assembly: { ...assembly, segments: assembly.segments.map(entry => entry.input.id === step.segmentId ? { ...entry, videoFinish: step.settings ? { settings: step.settings } : undefined } : entry) } }
   if (step.op !== 'put-title') return made
   const { op: _, ...title } = step
   return { ...made, assembly: { ...assembly, titles: [...assembly.titles?.filter(({ id }) => id !== title.id) ?? [], title] } }

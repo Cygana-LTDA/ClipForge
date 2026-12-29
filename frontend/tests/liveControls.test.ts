@@ -94,6 +94,21 @@ test('what is written is saved when the field is left, and what comes next chang
   assert.deepEqual((await saves()).map(({ ops }) => ops), [['put-title'], ['put-title']])
 })
 
+test('a ready choice is one version, of the piece that was chosen and not of the next one', { skip }, async () => {
+  const fits = () => page.evaluate('window.saved().assembly.segments.map(entry => entry.videoFinish?.settings.fit ?? "")')
+  const piece = (index: number) => page.click(`document.querySelectorAll('.timeline-lane[data-kind=video] .timeline-item')[${index}]`)
+  await open()
+  await piece(1)
+  await tool('Encaixe', 'full-screen')
+  await page.until('window.asked.some(({ url }) => url === "apply")')
+  await settled()
+  assert.deepEqual([(await saves()).length, await fits()], [1, ['', 'fill', '']])
+  await piece(2)
+  await page.until(`${field('fit')} || document.querySelector(".sequence-options select").value === "c"`)
+  await page.settle()
+  assert.deepEqual([(await saves()).length, await fits()], [1, ['', 'fill', '']])
+})
+
 test('a change that the server refuses is not saved, and the form says why', { skip }, async () => {
   await open()
   await tool('Som', 'mix-track')

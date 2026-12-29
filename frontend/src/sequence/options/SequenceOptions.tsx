@@ -97,17 +97,17 @@ const about = (document: SequenceDocument, segmentId?: string) => JSON.stringify
  */
 function FreshForm({ turn, item, version, live, exists, children }: {
   turn: number; item: string; version: string; live: boolean; exists: (item: string) => boolean
-  /** `sent`: what was written went on its way; with the version that has it, or null when the form has to start again. `fresh`: it is as the person opened it. */
+  /** `sent`: what was written went on its way; with the version that has it, or null when the form has to start again. `fresh`: it is as the person opened it, and what the tool brings chosen is for this item and not for the next one that is chosen. */
   children: (key: string, sent: (version?: string | null) => void, fresh: boolean) => ReactNode
 }) {
-  const [form, setForm] = useState({ turn, item, version, round: 0, touched: false, inside: false, lost: false })
-  if (form.turn !== turn || form.item !== item) setForm({ turn, item, version, round: 0, touched: false, inside: false, lost: form.turn === turn && form.touched && !exists(form.item) })
+  const [form, setForm] = useState({ turn, item, version, round: 0, moved: false, touched: false, inside: false, lost: false })
+  if (form.turn !== turn || form.item !== item) setForm({ turn, item, version, round: 0, moved: form.turn === turn, touched: false, inside: false, lost: form.turn === turn && form.touched && !exists(form.item) })
   else if (form.version !== version && !form.touched && (live || !form.inside)) setForm({ ...form, version, round: form.round + 1 })
   const change = (now: Partial<typeof form>) => setForm(before => ({ ...before, ...now }))
   const leaves = (event: FocusEvent) => { if (!event.currentTarget.contains(event.relatedTarget)) change({ inside: false }) }
   const sent = (next?: string | null) => setForm(before => ({ ...before, touched: false, ...(next && { version: next }), ...(next === null && { round: before.round + 1 }) }))
   return <div onInput={() => change({ touched: true, lost: false })} onFocus={() => change({ inside: true })} onBlur={leaves}>
     {form.lost && <p role="alert">O item que você estava mudando saiu da montagem, e o que estava escrito aqui saiu com ele.</p>}
-    {children(`${form.turn} ${form.item} ${form.round}`, sent, form.round === 0)}
+    {children(`${form.turn} ${form.item} ${form.round}`, sent, form.round === 0 && !(live && form.moved))}
   </div>
 }
