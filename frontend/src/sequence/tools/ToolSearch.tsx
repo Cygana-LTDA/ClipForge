@@ -21,6 +21,8 @@ export default function ToolSearch({ unavailable, onOpen, onClose }: {
       <h2 id="tool-search-title">O que dá para fazer?</h2>
       <input type="search" value={typed} placeholder="Escreva legenda, zoom, música…" aria-label="Procurar uma ferramenta" autoFocus onChange={event => setTyped(event.target.value)}
         onKeyDown={event => {
+          // The browser would only clear the words, and a second Esc would close.
+          if (event.key === 'Escape') { event.preventDefault(); dialog.current?.close(); return }
           if (event.key !== 'Enter' || !typed.trim() || !first) return
           event.preventDefault()
           onOpen(first)

@@ -17,6 +17,7 @@ import { jsonPost, reviewIsActive as active, reviewModes, reviewStatuses as stat
 import type { ReviewJob, ReviewMode as Mode } from '../base/sequenceReviewApi'
 import SequenceVoiceComparison from '../../audio/sequence/SequenceVoiceComparison'
 import { SecondsInput } from '../base/SequenceTimeFields'
+import { usePlayhead } from '../base/usePlayhead'
 import { lengthText, spanText } from '../base/sequenceTime'
 import { Docked } from '../desk/DeskPanel'
 import { useDesk } from '../desk/sequenceDesk'
@@ -30,6 +31,9 @@ import SequencePersonFields from '../framing/SequencePersonFields'
 import { useSequenceScreen } from '../base/useSequenceScreen'
 
 /** What the person checks on this version: the fields at the right, and what came out in the middle. */
+/** The checks that show a moment of the version, and not all of it. */
+const atTheVideo: string[] = ['frame', 'segment', 'board', 'audio', 'comparison'] satisfies Mode[]
+
 export default function SequenceReview({ path, revision, history, stageCaptionLayout, stageReframe, stagePause }: {
   path: string; revision: SequenceRevision; history: RevisionInfo[]; stageCaptionLayout?: StageCaptionLayout; stageReframe?: StageReframe
   stagePause?: StagePause
@@ -46,7 +50,12 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const own = check === 'context' || check === 'accounts'
   const mode: Mode = own ? 'segment' : check
   const tool = reviewTools.find(item => 'review' in item.opens && item.opens.review === check)
-  const [start, setStart] = useState<number | undefined>(0)
+  const playhead = usePlayhead()
+  // Looking at a moment starts where the video is, until the person writes another one.
+  const [opened, setOpened] = useState<{ check: string; at: number }>({ check: '', at: 0 })
+  if (opened.check !== check) setOpened({ check, at: atTheVideo.includes(check) ? playhead?.() ?? 0 : 0 })
+  const [written, setStart] = useState<number | null | undefined>(null)
+  const start = written === null ? opened.at : written
   const [end, setEnd] = useState<number | undefined>()
   const [count, setCount] = useState('6')
   const [trackId, setTrackId] = useState('')
@@ -225,7 +234,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
           <SecondsInput frames={start} required={false} max={document.durationFrames - 1} onFrames={setStart} />
         </label>}
         {interval && <label>até (segundos)
-          <SecondsInput frames={end} required={false} min={(start ?? 0) + 1} max={last} onFrames={setEnd} />
+          <SecondsInput frames={end} required={false} min={(start ?? 0) + 1} max={last} onFrames={next => { setStart(start); setEnd(next) }} />
           <small>Vazio vai até {lengthText(last)}.</small>
         </label>}
         {textReview && <TextProfileFields path={path.split('/revisions/')[0] + '/capabilities'} />}
@@ -319,7 +328,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
           alertLink={reviewLink(job.spec.pause.perceptionJobId, job.spec.pause.alertId)} stage={stagePause} />}
         {!job.result && job.spec.pause && !active(job) &&
           <a href={reviewLink(job.spec.pause.perceptionJobId, job.spec.pause.alertId)}>Voltar para a pausa</a>}
-        {job.result && <ReviewArtifact key={job.id} path={`${path}/${job.id}/artifact`} job={job} history={history} />}
+        {job.result && <ReviewArtifact key={job.id} path={`${path}/${job.id}/artifact`} job={job} document={document} history={history} />}
       </div>}
     </section></Docked>
 

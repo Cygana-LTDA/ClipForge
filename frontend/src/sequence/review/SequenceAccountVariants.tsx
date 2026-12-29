@@ -179,7 +179,7 @@ export default function SequenceAccountVariants({ path, reviewsPath, revision, j
           <TextField label="Texto da postagem" name="postText" max={5000} multiline />
           <TextField label="Autoria" name="author" max={160} />
           <label>Créditos, um por linha<textarea name="credits" rows={2} maxLength={3611} /></label>
-          <TimeField label="Imagem da capa em" name="coverFrame" required={false} max={revision.document.durationFrames - 1} from={0} />
+          <TimeField label="Imagem da capa em" name="coverFrame" required={false} max={revision.document.durationFrames - 1} from={0} onFrames={invalidate} />
           <fieldset className="sequence-variant-tags">
             <legend>Gravar dentro do arquivo de vídeo</legend>
             {Object.entries(tagLabels).map(([key, label]) => <label className="sequence-variant-check" key={key}>

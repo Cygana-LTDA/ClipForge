@@ -33,10 +33,9 @@ export default function ProjectCuts({ project, segments, job: renderJob, busy, o
               <button type="button" className="mini-button" aria-expanded={editingClipId === clip.id} onClick={() => setEditingClipId(editingClipId === clip.id ? '' : clip.id)}>
                 {editingClipId === clip.id ? 'Fechar editor' : 'Editar'}
               </button>
-              {clip.hasOutput ? <a className="primary button-link" href={API + '/clips/' + clip.id + '/download'}>Baixar</a>
-                : clip.status === 'failed' || clip.status === 'cancelled' ?
-                  <button type="button" className="secondary" disabled={busy} onClick={() => onRetry(clip.id)}>Tentar novamente</button>
-                  : <span className="render-pending">Sendo gerado</span>}
+              {clip.hasOutput ? <a className="primary button-link" href={API + '/clips/' + clip.id + '/download'} download>Baixar</a>
+                : clip.status === 'queued' || clip.status === 'rendering' ? <span className="render-pending">Sendo gerado</span>
+                  : <button type="button" className="secondary" disabled={busy} onClick={() => onRetry(clip.id)}>{clip.status === 'draft' ? 'Gerar o corte' : 'Tentar novamente'}</button>}
             </div>
           </div>
         </article>

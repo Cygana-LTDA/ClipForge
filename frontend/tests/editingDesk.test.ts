@@ -94,6 +94,25 @@ test('Ctrl K finds a tool by any word and opens its form with the keyboard in it
   assert.match(await text('.sequence-options h4'), /Dividir/)
 })
 
+test('one Esc closes the search, also with something written in it', { skip }, async () => {
+  await open()
+  await page.key('k', { ctrl: true })
+  await page.until('document.querySelector(".tool-search[open]")')
+  await page.write('zoom')
+  await page.key('Escape')
+  await page.until('!document.querySelector(".tool-search")')
+})
+
+test('the picture and the sound of the video are in sight without scrolling the timeline', { skip }, async () => {
+  for (const [width, height] of [[1366, 768], [1440, 810]]) {
+    await page.resize({ width, height })
+    await open()
+    assert.deepEqual(await page.evaluate(`(() => { const { bottom } = document.querySelector('.timeline-scroll').getBoundingClientRect()
+      return ['video', 'audio'].filter(kind => document.querySelector('.timeline-lane[data-kind=' + kind + ']').getBoundingClientRect().bottom > bottom) })()`), [], `${width}×${height}`)
+  }
+  await page.resize()
+})
+
 test('without a version, what needs one says so, and the way to start is there', { skip }, async () => {
   await open('&empty', '.sequence-start')
   await page.click('[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === "Trechos")')

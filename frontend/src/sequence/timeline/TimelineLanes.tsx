@@ -50,7 +50,7 @@ function Lane({ document, track, music, selected, onChoose }: { document: Sequen
   const { stop, list } = useOneStop(track.items.length, track.items.findIndex(item => item.id === selected), 'ArrowLeft', 'ArrowRight')
   const total = document.durationFrames
   const name = trackName(document, track.id, track.kind)
-  return <div className="timeline-lane" role="group" data-kind={track.id === brollTrackId ? 'broll' : track.kind} aria-label={name}>
+  return <div className="timeline-lane" role="group" data-kind={track.id === brollTrackId ? 'broll' : track.kind} aria-label={name} data-empty={!track.items.length || undefined}>
     <span className="timeline-name"><ToolIcon name={track.id === brollTrackId ? 'broll' : laneIcons[track.kind]} /><span>{name}</span></span>
     <div className="timeline-items" {...list}>
       {track.items.map((item, index) => {

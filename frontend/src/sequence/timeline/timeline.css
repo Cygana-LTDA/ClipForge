@@ -9,7 +9,7 @@
 .timeline-empty { margin: 0; padding: 1rem; color: var(--workspace-muted); }
 .timeline-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; }
 .timeline-lanes { --names: 7.5rem; display: grid; grid-template-columns: var(--names) minmax(0, 1fr); width: calc(var(--names) + (100% - var(--names)) * var(--scale)); padding-bottom: .375rem; }
-.timeline-lane { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; --lane: var(--track-video); margin-top: .25rem; }
+.timeline-lane { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; --lane: var(--track-video); margin-top: .1875rem; }
 .timeline-name { position: sticky; left: 0; z-index: 2; display: flex; align-items: center; gap: .4375rem; min-width: 0; padding: 0 .5rem 0 .75rem; background: var(--workspace-ground); color: var(--workspace-soft); font-size: .8125rem; }
 .timeline-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .timeline-name .tool-icon { width: 1rem; height: 1rem; color: var(--workspace-muted); }
@@ -24,8 +24,12 @@
 /* The line goes down over the lanes: it is inside the ruler, which stays on top, and the scroll box cuts it. */
 .timeline-head { position: absolute; top: 0; width: 2px; height: 100vh; margin-left: -1px; background: var(--workspace-accent); pointer-events: none; }
 .timeline-head::before { content: ""; position: absolute; left: -.3125rem; border: .375rem solid transparent; border-top-color: var(--workspace-accent); }
-.timeline-items { position: relative; height: 1.625rem; margin-right: .75rem; border-radius: .3125rem; background: #ffffff0a; }
-.timeline-lane:is([data-kind="video"], [data-kind="audio"]) .timeline-items { height: 2.375rem; }
+.timeline-items { position: relative; height: 1.5rem; margin-right: .75rem; border-radius: .3125rem; background: #ffffff0a; }
+.timeline-lane:is([data-kind="video"], [data-kind="audio"]) .timeline-items { height: 2.25rem; }
+/* What has nothing leaves the room to what has: the picture and the sound of the video are in sight without scrolling. */
+.timeline-lane[data-empty] .timeline-items { height: 1rem; }
+.timeline-lane[data-empty] .timeline-name { font-size: .75rem; line-height: 1; color: var(--workspace-muted); }
+.timeline-lane[data-empty] .tool-icon { height: .875rem; }
 .timeline-lane[data-kind="audio"] { --lane: var(--track-audio); }
 .timeline-lane[data-kind="music"] { --lane: var(--track-music); }
 .timeline-lane[data-kind="captions"] { --lane: var(--track-captions); }

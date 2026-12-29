@@ -1,24 +1,34 @@
 /**
  * The whole of a project in Edição, with a server of make-believe: a version with three stretches, that takes the changes and saves them
- * (tests/editingDesk.test.ts). `?empty`: no version yet. `window.refuse`: what the server answers to the next change, as an error.
+ * (tests/editingDesk.test.ts, tests/waitingChanges.test.ts). `?empty`: no version yet. `window.refuse`: what the server answers to the next change,
+ * as an error. `window.drop`: the next one does not reach it. `window.hold`: they wait until `window.letGo()`. `window.overtake()`: another version is
+ * saved somewhere else.
  */
 import { createRoot } from 'react-dom/client'
 import EditingShell from '../../src/editing/EditingShell'
 import ProjectEditor from '../../src/editing/ProjectEditor'
 import type { Operation } from '../../src/sequence/base/sequenceAssembly'
+import { navigate } from '../../src/shared/navigation'
 import '../../src/index.css'
 import '../../src/App.css'
 import '../../src/Workspace.css'
 import '../../src/editing/EditingStudio.css'
 
 type Stretch = [id: string, start: number, end: number]
-declare global { interface Window { ready?: boolean; refuse: string; asked: { url: string; operations: Operation[]; name: string }[]; slow: boolean } }
+declare global { interface Window {
+  ready?: boolean; refuse: string; drop: boolean; hold: boolean; letGo: () => void; overtake: () => void; go: (to: string) => void
+  asked: { url: string; operations: Operation[]; name: string }[]
+} }
 const query = new URLSearchParams(location.search)
 window.asked = []
 // The page is a file, and its address may only change after the «?».
 const push = history.pushState.bind(history)
 history.pushState = (state, unused, to) => { const { search, hash } = new URL(String(to), 'http://page'); push(state, unused, search + hash) }
 window.refuse = ''
+window.go = to => navigate(to)
+window.overtake = () => { versions.push(versions[0]); current = versions.length }
+const held: (() => void)[] = []
+window.letGo = () => { window.hold = false; held.splice(0).forEach(go => go()) }
 const versionOf = (number: number) => ({ id: `r${number}`, number, name: number === 1 ? 'Primeira' : `Versão ${number}`, parentRevisionId: number > 1 ? `r${number - 1}` : null, restoredFromRevisionId: null, createdAt: '' })
 const documentOf = (stretches: Stretch[]) => ({
   schema: 'clipforge.sequence-document', version: 2, sequenceId: 's', name: 'x', frameRate: { numerator: 30, denominator: 1 }, audioSampleRate: 48000, durationFrames: 900,
@@ -27,7 +37,7 @@ const documentOf = (stretches: Stretch[]) => ({
   tracks: [
     { id: 'video', kind: 'video', unit: 'frame', items: stretches.map(([id, start, end]) => ({ id: `${id}:video`, segmentId: id, start, end, source: { streamIndex: 0, startPts: start, endPts: end } })) },
     { id: 'audio', kind: 'audio', unit: 'sample', items: stretches.map(([id, start, end]) => ({ id: `${id}:audio`, segmentId: id, start: start * 1600, end: end * 1600, source: { streamIndex: 1, startPts: start * 1600, endPts: end * 1600 } })) },
-    { id: 'captions', kind: 'captions', unit: 'frame', items: [] }],
+    ...[['captions'], ['titles'], ['music'], ['broll:video', 'video'], ['graphics:overlay', 'graphics']].map(([id, kind = id]) => ({ id, kind, unit: 'frame', items: [] }))],
   assembly: { durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],
     segments: stretches.map(([id, startFrame]) => ({ input: { id, label: 'fonte.mp4', captions: [] }, startFrame, video: { trackId: 'video', fade: null }, audio: { trackId: 'audio', fade: null }, captionsEnabled: true })) },
 })
@@ -38,8 +48,16 @@ const apply = (stretches: Stretch[], operations: Operation[]) => operations.redu
   : step.op === 'undo' ? versions[current - 2] : now, stretches)
 const project = { id: 'p', name: 'Gravação', originalFileName: 'fonte.mp4', durationSeconds: 30, width: 1920, height: 1080, fps: 30, videoCodec: 'h264', hasAudio: true, fileSizeBytes: 1, hasTranscript: true, clips: [] }
 
+const letters = { font: 'Anton', size: 80, color: '#ffffff', outline: 4, shadow: 0, box: false, bold: true, align: 'center', x: 540, y: 400, tracking: 0 }
+const capabilities = {
+  finishing: { video: {}, audio: {}, title: {}, timedTitle: {}, motion: { curves: [], maxFrames: 900 }, curves: ['linear'], transitions: [], fonts: ['Anton'], heavyFonts: [], maxKeys: 8, maxTransition: 60,
+    maxAnimatedTitle: 900, maxTimedTitles: 20, maxTitleFade: 90, wordCaptions: { maxWordsPerBlock: 8 }, videoPresets: {}, textPresets: { 'safe-title': letters }, mixPresets: {}, framing: {}, voice: {} },
+  zoom: { presets: { in: { factor: 1.5, rampFrames: 30, requiresReturn: false }, 'punch-in': { factor: 1.5, rampFrames: 0, requiresReturn: true } } },
+}
+
 window.fetch = async (url, init) => {
   const path = String(url).replace(/^.*\/api/, '')
+  if (path === '/projects/p/sequence/capabilities') return Response.json(capabilities)
   if (path === '/projects/p') return Response.json(project)
   if (path === '/projects/p/jobs/active') return Response.json({ job: null })
   if (path === '/projects/p/transcript') return Response.json({ language: 'pt', segments: [{ start: 2, end: 4, text: 'Primeira frase.' }, { start: 12, end: 15, text: 'Segunda frase.' }] })
@@ -50,8 +68,11 @@ window.fetch = async (url, init) => {
   if (revision) return Response.json({ revision: versionOf(Number(revision[1])), document: documentOf(versions[Number(revision[1]) - 1]) })
   if (/\/reviews$/.test(path)) return Response.json([])
   if (/\/operations\/(preview|apply)$/.test(path)) {
-    const { operations, name } = JSON.parse(init!.body as string) as { operations: Operation[]; name: string }
+    const { operations, name, expectedCurrentRevisionId } = JSON.parse(init!.body as string) as { operations: Operation[]; name: string; expectedCurrentRevisionId: string }
     window.asked.push({ url: path.split('/').at(-1)!, operations, name })
+    if (window.drop) { window.drop = false; throw new TypeError('Failed to fetch') }
+    if (window.hold) await new Promise<void>(resolve => held.push(resolve))
+    if (expectedCurrentRevisionId !== `r${current}`) return Response.json({ error: 'A montagem mudou em outro lugar.' }, { status: 409 })
     if (window.refuse) { const error = window.refuse; window.refuse = ''; return Response.json({ error }, { status: 400 }) }
     const next = apply(versions[current - 1], operations)
     if (path.endsWith('apply')) { versions.push(next); current = versions.length }

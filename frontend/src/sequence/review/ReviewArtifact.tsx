@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { API, request } from '../../shared/projectMedia'
-import type { RevisionInfo } from '../base/sequenceAssembly'
+import { trackName } from '../base/sequenceAssembly'
+import type { RevisionInfo, SequenceDocument } from '../base/sequenceAssembly'
 import { reviewModes } from '../base/sequenceReviewApi'
 import type { ReviewJob } from '../base/sequenceReviewApi'
 import { clockText, spanText } from '../base/sequenceTime'
@@ -13,7 +14,7 @@ type QualityReport = {
   streams: { kind: string; codec: string; frames?: number; sampleRate?: number; startSeconds: number; durationSeconds: number }[]
   findings: Finding[]
 }
-export function ReviewArtifact({ path, job, history }: { path: string; job: ReviewJob; history: RevisionInfo[] }) {
+export function ReviewArtifact({ path, job, document, history }: { path: string; job: ReviewJob; document: SequenceDocument; history: RevisionInfo[] }) {
   const artifact = job.result!.artifact
   const url = API + path
   const { format } = useSequenceScreen()
@@ -27,7 +28,7 @@ export function ReviewArtifact({ path, job, history }: { path: string; job: Revi
     {job.spec.mode === 'board' && <p>Da esquerda para a direita, de cima para baixo: {job.spec.frames.map(clockText).join('; ')}</p>}
     {['segment', 'export'].includes(job.spec.mode) && <video aria-label={job.spec.mode === 'export' ? 'O vídeo exportado' : 'O pedaço, já editado'} src={url} controls preload="metadata" playsInline />}
     {job.spec.mode === 'audio' && <audio aria-label="O som, já misturado" src={url} controls preload="metadata" />}
-    {job.spec.mode === 'qc' && <QualityDetails path={path} />}
+    {job.spec.mode === 'qc' && <QualityDetails path={path} document={document} />}
     <a href={url + '?download=true'} download={artifact.name} className={job.spec.mode === 'export' ? 'primary button-link' : undefined}>{job.spec.mode === 'export' ? 'Baixar o vídeo'
       : job.spec.mode === 'audio-recovery' || job.spec.mode === 'voice-comparison' ? 'Baixar os dados desta comparação'
         : ['audio-level', 'pause-cut'].includes(job.spec.mode) ? 'Baixar os dados deste resultado' : 'Baixar'}</a>
@@ -67,7 +68,7 @@ export function AudioRecovery({ path, link, retry }: { path: string; link: strin
   </div>
 }
 
-function QualityDetails({ path }: { path: string }) {
+function QualityDetails({ path, document }: { path: string; document: SequenceDocument }) {
   const [report, setReport] = useState<QualityReport | null>(null)
   const [failure, setFailure] = useState('')
   useEffect(() => {
@@ -80,13 +81,17 @@ function QualityDetails({ path }: { path: string }) {
   if (failure) return <p role="alert">{failure}</p>
   if (!report) return <p role="status">Carregando o resultado…</p>
   const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
+  const laneOf = ({ trackId }: Finding) => {
+    const lane = document.tracks.find(track => track.id === trackId)
+    return lane ? ` · ${trackName(document, lane.id, lane.kind)}` : ''
+  }
   return <div className="sequence-review-quality">
     <strong>{{ pass: 'Tudo certo', review: 'Vale olhar de perto', fail: 'Tem defeito' }[report.status]}</strong>
     <p>{report.silentMix ? 'O vídeo está sem som.' : `Som mais alto · ${number.format(report.mixSamplePeakDbfs ?? 0)} dBFS`}</p>
     {report.findings.length ? <ul className="sequence-review-findings">{report.findings.map((finding, index) =>
       <li key={index} data-severity={finding.severity}><strong>
         {finding.severity === 'error' ? 'Falha' : finding.severity === 'warning' ? 'Aviso' : 'Informação'}
-      </strong> · {finding.unit === 'sample' ? spanText(finding.start / 1600, finding.end / 1600) : spanText(finding.start, finding.end)}<p>{finding.evidence}</p></li>)}</ul> : <p>Nada achado neste pedaço.</p>}
+      </strong> · {finding.unit === 'sample' ? spanText(finding.start / 1600, finding.end / 1600) : spanText(finding.start, finding.end)}{laneOf(finding)}<p>{finding.evidence}</p></li>)}</ul> : <p>Nada achado neste pedaço.</p>}
     <details className="technical"><summary>Detalhes técnicos</summary><ul>{report.streams.map(stream => <li key={stream.kind}>
       {stream.codec} · {stream.kind === 'video' ? `${stream.frames} quadros` : `${stream.sampleRate} Hz`} · {number.format(stream.durationSeconds)} s
     </li>)}</ul><p>
