@@ -61,21 +61,7 @@ test('a change is seen at once, waits, and is only saved by «Aplicar»', { skip
   await page.until('!document.querySelector(".pending-changes")')
 })
 
-test('«Desfazer» takes the last change away, and with none it goes back a version', { skip }, async () => {
-  await open()
-  await exact('split-at')
-  await page.click('document.querySelector(".sequence-options button[type=submit]")')
-  await page.until('document.querySelector(".pending-changes .primary:enabled")')
-  await tool('undo', '.desk-actions')
-  await page.until('!document.querySelector(".pending-changes")')
-  assert.equal(await items(), 3)
-  await tool('undo', '.desk-actions')
-  await page.until('window.asked.at(-1).url === "apply"')
-  assert.deepEqual(await page.evaluate('window.asked.at(-1).operations'), [{ op: 'undo' }])
-  await page.until('document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length === 1')
-})
-
-test('«Refazer» puts back what was undone, change by change and version by version, until something else is done', { skip }, async () => {
+test('«Desfazer» and «Refazer» go change by change and, with none, version by version, until something else is done', { skip }, async () => {
   const can = () => page.evaluate<string[]>('[...document.querySelectorAll(".desk-actions button:enabled")].map(button => button.dataset.tool).filter(id => id.endsWith("do"))')
   const shows = (many: number) => page.until(`document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length === ${many} && !document.querySelector(".pending-changes [role=status]")?.textContent.includes("…")`)
   await open()
@@ -91,9 +77,13 @@ test('«Refazer» puts back what was undone, change by change and version by ver
   await page.key('z', { ctrl: true, shift: true })
   await shows(4)
   assert.deepEqual(await page.evaluate('window.asked.map(({ url }) => url)'), ['preview', 'preview'])
-  await page.key('z', { ctrl: true })
-  await shows(3)
-  await page.key('z', { ctrl: true })
+  // By the buttons: the last change is taken away, and with none it goes back a version.
+  await tool('undo', '.desk-actions')
+  await page.until('!document.querySelector(".pending-changes")')
+  assert.equal(await items(), 3)
+  await tool('undo', '.desk-actions')
+  await page.until('window.asked.at(-1).url === "apply"')
+  assert.deepEqual(await page.evaluate('window.asked.at(-1).operations'), [{ op: 'undo' }])
   await shows(1)
   assert.deepEqual(await can(), ['redo'])
   assert.match(await text('.timeline-bar h3'), /v3 · Primeira/)
@@ -166,8 +156,13 @@ test('a change that the server refuses says why, cannot be applied and gives its
   assert.equal(await page.evaluate('document.querySelectorAll(".pending-changes ol > li").length'), 1)
 })
 
-test('Ctrl K finds a tool by any word and opens its form with the keyboard in it', { skip }, async () => {
+test('Ctrl K finds a tool by any word and opens its form with the keyboard in it, and one Esc closes it, also with something written', { skip }, async () => {
   await open()
+  await page.key('k', { ctrl: true })
+  await page.until('document.querySelector(".tool-search[open]")')
+  await page.write('zoom')
+  await page.key('Escape')
+  await page.until('!document.querySelector(".tool-search")')
   await page.key('k', { ctrl: true })
   await page.until('document.querySelector(".tool-search[open]")')
   await page.write('separar número')
@@ -175,15 +170,6 @@ test('Ctrl K finds a tool by any word and opens its form with the keyboard in it
   await page.click('document.querySelector(".tool-search .tool-card")')
   await page.until('!document.querySelector(".tool-search") && document.activeElement.matches(".sequence-form")')
   assert.match(await text('.sequence-options h4'), /Dividir/)
-})
-
-test('one Esc closes the search, also with something written in it', { skip }, async () => {
-  await open()
-  await page.key('k', { ctrl: true })
-  await page.until('document.querySelector(".tool-search[open]")')
-  await page.write('zoom')
-  await page.key('Escape')
-  await page.until('!document.querySelector(".tool-search")')
 })
 
 test('the picture and the sound of the video are in sight without scrolling the timeline', { skip }, async () => {

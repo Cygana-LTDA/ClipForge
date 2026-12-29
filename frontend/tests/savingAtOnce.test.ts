@@ -47,8 +47,14 @@ test('saving keeps the scroll, the enlarging, the place of the video and what is
   assert.equal(await text('.pending-changes'), '')
 })
 
-test('the timeline does not wait for the server', { skip }, async () => {
+test('what the server refuses goes back, and says why, and the timeline does not wait for the answer', { skip }, async () => {
   await open()
+  await page.evaluate('window.refuse = "Não dá para desfazer agora."')
+  await undo()
+  await page.until('document.querySelector(".pending-changes [role=alert]")')
+  assert.match(await text('.pending-changes [role=alert]'), /«Desfazer» não foi feito\. A linha do tempo voltou ao que está gravado\. Não dá para desfazer agora\./)
+  assert.equal(await pieces(), 3)
+  assert.equal(await unload(), true)
   // The version before was read when there was nothing else to do.
   await page.until('document.querySelector(".desk-actions [data-tool=undo]:enabled")')
   await page.evaluate('window.hold = true')
@@ -58,16 +64,6 @@ test('the timeline does not wait for the server', { skip }, async () => {
   assert.equal(await unload(), false)
   await page.evaluate('window.letGo()')
   await saved('v3 · Primeira')
-  assert.equal(await unload(), true)
-})
-
-test('what the server refuses goes back, and says why', { skip }, async () => {
-  await open()
-  await page.evaluate('window.refuse = "Não dá para desfazer agora."')
-  await undo()
-  await page.until('document.querySelector(".pending-changes [role=alert]")')
-  assert.match(await text('.pending-changes [role=alert]'), /«Desfazer» não foi feito\. A linha do tempo voltou ao que está gravado\. Não dá para desfazer agora\./)
-  assert.equal(await pieces(), 3)
   assert.equal(await unload(), true)
 })
 

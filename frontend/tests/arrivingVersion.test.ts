@@ -67,13 +67,21 @@ test('the colour panel closes only when its segment does not exist any more, and
   assert.match(await alerts(), /painel de cor fechou: o trecho «fonte\.mp4» não existe mais/)
 })
 
-test('the name of another version stays when a cut is saved', { skip }, async () => {
+test('the name of another version and what was filled in to check this one stay when a cut is saved', { skip }, async () => {
   await open('', 25)
+  await page.evaluate('location.hash = "editing-review"')
+  await page.click('document.querySelector("[data-tool=review-board], [data-tool=board]")')
+  await write('Quantas imagens', '9')
+  await page.evaluate('location.hash = "editing-sequence"')
+  await page.settle()
   await page.click(button('Versões', '.desk-rail'))
   await page.click('document.querySelector(".desk-shelf [data-tool=new-version]")')
   await write('Nome da versão', 'Outra')
   await gesture('b', { ctrl: true })
   assert.equal(await value('Nome da versão'), 'Outra')
+  await page.evaluate('location.hash = "editing-review"')
+  await page.settle()
+  assert.equal(await value('Quantas imagens'), '9')
 })
 
 test('what was written about the music stays, and the rest follows the version', { skip }, async () => {
@@ -87,7 +95,7 @@ test('what was written about the music stays, and the rest follows the version',
   assert.deepEqual([await value('Volume da música'), await value('Termina no vídeo em')], ['-20', '25'])
 })
 
-test('a field of an image follows it on the timeline until somebody writes there', { skip }, async () => {
+test('a field of an image or an animation follows it until somebody writes there, and of one that is gone it says so', { skip }, async () => {
   await open('&layers', 12)
   await page.click(lane(0, 'broll'))
   await page.click(button('B-roll', '.desk-rail'))
@@ -98,10 +106,7 @@ test('a field of an image follows it on the timeline until somebody writes there
   await gesture('Delete')
   assert.match(await alerts(), /imagem que você estava mudando saiu da montagem/)
   assert.equal(await value('Some em'), '14.5')
-})
 
-test('a field of an animation stays too, and of one that is gone it says so', { skip }, async () => {
-  await open('&layers', 12)
   await page.click(lane(0, 'graphics'))
   await page.click(button('Gráficos', '.desk-rail'))
   await write('Opacidade', '70')
@@ -110,19 +115,6 @@ test('a field of an animation stays too, and of one that is gone it says so', { 
   await gesture('Delete')
   assert.match(await alerts(), /animação que você estava mudando saiu da montagem/)
   assert.equal(await value('Opacidade'), '70')
-})
-
-test('what was filled in to check the version stays for the next one', { skip }, async () => {
-  await open('', 25)
-  await page.evaluate('location.hash = "editing-review"')
-  await page.click('document.querySelector("[data-tool=review-board], [data-tool=board]")')
-  await write('Quantas imagens', '9')
-  await page.evaluate('location.hash = "editing-sequence"')
-  await page.settle()
-  await gesture('b', { ctrl: true })
-  await page.evaluate('location.hash = "editing-review"')
-  await page.settle()
-  assert.equal(await value('Quantas imagens'), '9')
 })
 
 test('the package for the AI is made again of the version that arrives, with the times that were written', { skip }, async () => {
