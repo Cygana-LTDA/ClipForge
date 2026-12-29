@@ -36,6 +36,8 @@ public static partial class SequenceAssembler
     /// <summary>Each step is a drag of the edge outwards. Past this many, the oldest ones are the ones nobody goes back to.</summary>
     private const int MaxSteps = 12;
     private const decimal Near = 1e-9m;
+    /// <summary>How far past the cut a piece of a split remembers what somebody wrote in the captions (docs/index.html#esticar-trecho).</summary>
+    private const decimal CaptionReach = 10;
     private const decimal Frame = 1m / 30;
 
     private readonly record struct Span(decimal Start, decimal End)
@@ -137,7 +139,8 @@ public static partial class SequenceAssembler
         return next;
     }
 
-    private static AssemblySegment Resize(AssemblySegment entry, Span to, Recording recording, out bool known)
+    /// <param name="near">Where the captions are remembered as they are; null is everywhere.</param>
+    private static AssemblySegment Resize(AssemblySegment entry, Span to, Recording recording, out bool known, Span? near = null)
     {
         var transcript = recording.Words;
         var from = Range(entry);
@@ -199,6 +202,8 @@ public static partial class SequenceAssembler
             WordSelection = edges.WordSelection,
             VideoFinish = video, AudioFinish = Advance(entry.AudioFinish, advance), TextFinish = Advance(entry.TextFinish, advance), Rest = null
         };
+        if (near is { } kept && captions is not null)
+            captions = SequenceWordCaptions.Nearby(captions, asked, newWide.Start, newWide.End, kept.Start - newWide.Start, kept.End - newWide.Start, transcript);
         SegmentRest? left = null;
         if (!to.Is(newWide))
             left = new(newWide.Start, newWide.End, entry.Video is null ? null : newHeld.Video, entry.Audio is null ? null : newHeld.Audio,
@@ -273,7 +278,8 @@ public static partial class SequenceAssembler
         entry = entry with { WordSelection = null, Video = Routed(entry.Video), Audio = Routed(entry.Audio) };
         if (!left && entry.VideoFinish is { Settings.Transition: not null } video)
             entry = entry with { VideoFinish = video with { Settings = video.Settings with { Transition = null } } };
-        return Resize(entry, to, recording, out _);
+        var wide = WideRange(entry);
+        return Resize(entry, to, recording, out _, left ? new(wide.Start, to.End + CaptionReach) : new(to.Start - CaptionReach, wide.End));
 
         AssemblyRoute? Routed(AssemblyRoute? route) => route is null ? null : route with { Fade = Own(route.Fade) };
         AssemblyFade? Own(AssemblyFade? fade) => fade is null ? null : left ? fade with { OutFrames = 0 } : fade with { InFrames = 0 };

@@ -23,7 +23,7 @@ Num corte simples, mude as [bordas](../../clipforge-clips-from-video/references/
 3. **Pela sequência**, esticando o trecho. Na tela, arraste a borda dele para fora. Pela API, `extend` ([regra](../../../docs/index.html#esticar-trecho)):
    - `startFrames` e `endFrames`: quadros a 30 por segundo que voltam antes e depois. Para voltar até uma palavra, tire do começo do trecho (`sourceStartSeconds`) o `startSeconds` dela, multiplique por 30 e arredonde para cima.
    - `placement: "ripple"` afasta os trechos seguintes; `"gap"` só ocupa o espaço livre.
-   - A legenda das palavras que entram vem junto, e o que alguém corrigiu fica. Enquadramento, cor, volume e fades continuam como estavam: não refaça nada.
+   - A legenda das palavras que entram vem junto, e o que alguém corrigiu fica. Num trecho que foi dividido, a correção volta até 10 s além do corte; mais longe, confira o texto, que vem da transcrição. Enquadramento, cor, volume e fades continuam como estavam: não refaça nada.
 
    B-roll, gráfico, título com tempo próprio e música ficam no quadro em que estavam: confira cada um depois.
 

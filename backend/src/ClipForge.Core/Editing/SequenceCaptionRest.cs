@@ -44,6 +44,7 @@ public static partial class SequenceWordCaptions
         var style = Style(captions, asked);
         var whole = new CaptionRest(style?.MaxWords, Cues: captions, All: true);
         if (transcript is null || style is null) return whole;
+        style = style with { Texts = InStep(captions, style.MaxWords!.Value, transcript) };
         if (TryMake(style, start, end, transcript) is not { } made) return whole;
         if (Same(made, captions)) return style;
         var known = made.ToDictionary(cue => cue.Id, StringComparer.Ordinal);
@@ -53,7 +54,24 @@ public static partial class SequenceWordCaptions
             Cues = captions.Where(cue => !Same(known.GetValueOrDefault(cue.Id), cue)).ToArray(),
             Gone = made.Where(cue => !ids.Contains(cue.Id)).Select(cue => cue.Id).ToArray()
         };
-        return packed.Cues.Count + packed.Gone.Count < captions.Count / 2 && Same(Unpack(packed, start, end, transcript), captions) ? packed : whole;
+        return packed.Cues.Count < captions.Count && Same(Unpack(packed, start, end, transcript), captions) ? packed : whole;
+    }
+
+    /// <summary>The corrections that leave the blocks after them where they are. A caption corrected with fewer words is as short as it was, but the
+    /// request would complete it with the words of the next one, and so on to the next pause: that one is remembered whole, and the others are made.</summary>
+    private static CaptionWordText[]? InStep(IReadOnlyList<SequenceCaption> captions, int most, AssemblyTranscript transcript)
+    {
+        var texts = new List<CaptionWordText>();
+        var places = transcript.Words.Index().ToDictionary(item => item.Item.Index, item => item.Index);
+        foreach (var cue in captions)
+        {
+            if (cue.Words is not { } words) continue;
+            var changed = Changed(cue).ToArray();
+            if (changed.Length == 0 || !changed.All(Asks)) continue;
+            var next = places.TryGetValue(words[^1].Index, out var at) && at + 1 < transcript.Words.Count ? transcript.Words[at + 1] : null;
+            if (words.Count(word => word.Shown != 0) == most || next is null || next.StartSeconds - transcript.Words[at].EndSeconds > Pause) texts.AddRange(changed);
+        }
+        return texts.Count == 0 ? null : [.. texts];
     }
 
     /// <summary>Null when they cannot be made without the transcript.</summary>
@@ -186,6 +204,24 @@ public static partial class SequenceWordCaptions
     private static decimal Middle(CaptionWord word) => (word.StartSeconds + word.EndSeconds) / 2;
     private static bool Within(decimal instant, SequenceCaption cue) => cue.StartSeconds <= instant && instant < cue.EndSeconds;
 
+    /// <summary>The captions that a piece of a split remembers: those between two instants, and beyond them the ones that the transcript gives.
+    /// Each piece with all that somebody wrote in the others would make the document grow with the pieces times the captions.</summary>
+    /// <param name="captions">Of <c>[start, end)</c>; <paramref name="from"/> and <paramref name="to"/> are on their clock.</param>
+    internal static IReadOnlyList<SequenceCaption> Nearby(IReadOnlyList<SequenceCaption> captions, int asked, decimal start, decimal end,
+        decimal from, decimal to, AssemblyTranscript? transcript)
+    {
+        var style = Style(captions, asked);
+        // Without the transcript of these words, what is forgotten here would never come back.
+        if (from <= 0 && to >= end - start || style is not null && transcript is null) return captions;
+        var near = captions.Where(cue => cue.EndSeconds > from && cue.StartSeconds < to).ToArray();
+        if (transcript is null || style is null || TryMake(style with { Texts = null }, start, end, transcript) is not { } made) return near;
+        foreach (var cue in near) (from, to) = (Math.Min(from, cue.StartSeconds), Math.Max(to, cue.EndSeconds));
+        // What was deleted here stays so: no word of this stretch comes from the transcript.
+        SequenceCaption[] here = [new("", from, to, "", Words: near.SelectMany(cue => cue.Words ?? []).ToArray())];
+        var ids = near.Select(cue => cue.Id).ToHashSet(StringComparer.Ordinal);
+        return near.Concat(made.SelectMany(cue => Beside(cue, here)).Select(cue => cue with { Id = Rename(ids, cue) })).OrderBy(cue => cue.StartSeconds).ToArray();
+    }
+
     private static SequenceCaption Join(SequenceCaption cue, SequenceCaption seen, SequenceCaption now, SequenceCaption? first, SequenceCaption? last, decimal lead)
     {
         var placed = Move(now, lead) with { StartSeconds = 0, EndSeconds = 0 };
@@ -222,26 +258,29 @@ public static partial class SequenceWordCaptions
     /// <summary>How the captions of words were asked for. Null when there is none.</summary>
     private static CaptionRest? Style(IReadOnlyList<SequenceCaption> captions, int asked)
     {
-        SequenceCaption? first = null;
-        var most = 1;
-        var texts = new List<CaptionWordText>();
-        foreach (var cue in captions)
-        {
-            if (cue.Words is not { } words) continue;
-            first ??= cue;
-            most = Math.Max(most, words.Count(word => word.Shown != 0));
-            var pieces = Pieces(cue.Text);
-            var at = 0;
-            foreach (var word in words)
-            {
-                var shown = string.Join(' ', pieces.Skip(at).Take(word.Shown ?? 1));
-                at += word.Shown ?? 1;
-                // A sentence written over one word is more than the request takes for it: that caption is kept as it is.
-                if (shown != string.Join(' ', Pieces(word.Text)) && shown.Length <= 100 && !shown.Any(char.IsControl)) texts.Add(new(word.Index, shown));
-            }
-        }
-        return first is null ? null : new(Math.Min(Math.Max(most, asked), MaxWordsPerBlock), first.Position, texts.Count == 0 ? null : texts);
+        var spoken = captions.Where(cue => cue.Words is not null).ToArray();
+        if (spoken.Length == 0) return null;
+        var most = Math.Max(1, spoken.Max(cue => cue.Words!.Count(word => word.Shown != 0)));
+        var texts = spoken.SelectMany(Changed).Where(Asks).ToArray();
+        // One caption with a place of its own does not say where the others go.
+        return new(Math.Min(Math.Max(most, asked), MaxWordsPerBlock), spoken.GroupBy(cue => cue.Position).MaxBy(group => group.Count())!.Key, texts.Length == 0 ? null : texts);
     }
+
+    /// <summary>The words of a caption that say something else than the transcript.</summary>
+    private static IEnumerable<CaptionWordText> Changed(SequenceCaption cue)
+    {
+        var pieces = Pieces(cue.Text);
+        var at = 0;
+        foreach (var word in cue.Words ?? [])
+        {
+            var shown = string.Join(' ', pieces.Skip(at).Take(word.Shown ?? 1));
+            at += word.Shown ?? 1;
+            if (shown != string.Join(' ', Pieces(word.Text))) yield return new(word.Index, shown);
+        }
+    }
+
+    /// <summary>A sentence written over one word is more than the request takes for it: that caption is kept as it is.</summary>
+    private static bool Asks(CaptionWordText text) => text.Text.Length <= 100 && !text.Text.Any(char.IsControl);
 
     /// <summary>Null when the request would be refused, which only says that the captions did not come from it.</summary>
     private static IReadOnlyList<SequenceCaption>? TryMake(CaptionRest style, decimal start, decimal end, AssemblyTranscript transcript)
@@ -253,7 +292,7 @@ public static partial class SequenceWordCaptions
     /// <summary>The text somebody wrote, or a caption of theirs, that is not on screen now.</summary>
     internal static bool HasOwn(IReadOnlyList<SequenceCaption> captions, decimal start, decimal end) =>
         captions.Where(cue => cue.StartSeconds < start || cue.EndSeconds > end).ToArray() is { Length: > 0 } outside &&
-        (outside.Any(cue => cue.Words is null) || Style(outside, 0)!.Texts is not null);
+        outside.Any(cue => cue.Words is null || Changed(cue).Any());
 
     private static IReadOnlyList<SequenceCaption> Make(CaptionRest style, decimal start, decimal end, AssemblyTranscript transcript)
     {

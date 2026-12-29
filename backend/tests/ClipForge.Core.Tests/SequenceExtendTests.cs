@@ -142,6 +142,66 @@ public sealed class SequenceExtendTests
     }
 
     [Fact]
+    public void APieceRemembersWhatIsNearItsEdgeAndTheRestComesFromTheTranscript()
+    {
+        var cut = Apply(Doc(Entry(0, 60)), new WordCaptions(Id, Words.RevisionId, Words.ContentHash, 3));
+        var cues = cut.Segments[0].Input.Captions;
+        var (near, far) = (cues.First(cue => cue.StartSeconds > 25), cues.First(cue => cue.StartSeconds > 40));
+        var gone = cues.First(cue => cue.StartSeconds > 27);
+        var split = Apply(cut, new PutCaption(Id, near.Id, null, null, "Perto da borda"), new PutCaption(Id, far.Id, null, null, "Longe"), new DeleteCaption(Id, gone.Id),
+            new SplitSegment(Id, Next, 600), new DeleteSegment(Next, "close"));
+        var back = Apply(split, new ExtendSegment(Id, 0, 1200, "ripple")).Segments[0].Input.Captions;
+        Assert.Equal("Perto da borda", back.Single(cue => cue.Id == near.Id).Text);
+        // Further than that, it says what was said, and not what somebody wrote.
+        Assert.Equal((far.Text, far.StartSeconds, far.EndSeconds), back.Where(cue => cue.Id == far.Id).Select(cue => (cue.Text, cue.StartSeconds, cue.EndSeconds)).Single());
+        Assert.DoesNotContain(back, cue => cue.Id == gone.Id);
+        Assert.Equal(cues.Count - 1, back.Count);
+        // Cut without dividing, nothing is forgotten: there is only one of it.
+        var trimmed = Apply(cut, new PutCaption(Id, far.Id, null, null, "Longe"), new TrimSegment(Id, 0, 600, null, "close"), new ExtendSegment(Id, 0, 1200, "ripple"));
+        Assert.Contains(trimmed.Segments[0].Input.Captions, cue => cue.Text == "Longe");
+    }
+
+    [Fact]
+    public void TheDocumentDoesNotGrowWithThePiecesTimesTheCaptions()
+    {
+        // Two minutes without a pause to start the blocks again, which is where one correction used to move all the others.
+        var said = Words with { Words = [.. Enumerable.Range(0, 400).Select(index => new AssemblyWord(index, index * .3m, index * .3m + .3m, $" p{index}"))] };
+        var entry = Entry(0, 120);
+        var cut = Run(Doc(entry), new WordCaptions(Id, said.RevisionId, said.ContentHash, 4));
+        cut = Run(cut, new PutCaption(Id, cut.Segments[0].Input.Captions[1].Id, null, null, "Menos palavras"), new LayoutCaption(Id, cut.Segments[0].Input.Captions[0].Id, null, new(300, 700)));
+        var one = Run(cut, new TrimSegment(Id, 30, 3600, null, "close")).Segments[0].Rest!.Captions!;
+        Assert.Equal((false, 2), (one.All, one.Cues!.Count));
+        Assert.Empty(one.Gone ?? []);
+
+        // Nothing makes captions without words again, so here each piece has a copy of the ones near it.
+        var typed = Doc(entry with { Input = entry.Input with { Captions = [.. cut.Segments[0].Input.Captions.Select((cue, index) => cue with { Id = $"c{index}", Words = null })] } });
+        foreach (var (start, most) in new[] { (cut, 2), (typed, 24) })
+        {
+            var pieces = start;
+            for (var at = 144; at < 3600; at += 144) pieces = Run(pieces, new SplitSegment(pieces.Segments[^1].Input.Id, Guid.NewGuid(), at));
+            Assert.Equal(25, pieces.Segments.Count);
+            Assert.All(pieces.Segments, piece => Assert.InRange(piece.Rest!.Captions!.Cues?.Count ?? 0, 0, most));
+        }
+
+        SequenceAssembly Run(SequenceAssembly assembly, params AssemblyOperation[] operations) => SequenceAssembler.Apply(assembly, operations, true, new Dictionary<int, AssemblySegment>(),
+            operations.Index().Where(step => step.Item is WordCaptions).ToDictionary(step => step.Index, _ => said), recordingSeconds: 120, pinned: new Dictionary<Guid, AssemblyTranscript> { [said.RevisionId] = said });
+    }
+
+    [Fact]
+    public void ADocumentWithEveryCaptionInItsMemoryStillOpens()
+    {
+        // As it was written when one correction made the short form give up: all of them, the ones on screen too.
+        var whole = Apply(Doc(Entry(10, 20)), new WordCaptions(Id, Words.RevisionId, Words.ContentHash, 3));
+        var cues = whole.Segments[0].Input.Captions;
+        var written = Apply(whole, new PutCaption(Id, cues[^1].Id, null, null, "Certo"));
+        var old = Apply(written, new TrimSegment(Id, 0, 60, null, "close"));
+        old = old with { Segments = [old.Segments[0] with { Rest = new(10, 20, Captions: new(3, Cues: written.Segments[0].Input.Captions, All: true)) }] };
+        old = JsonSerializer.Deserialize<SequenceAssembly>(JsonSerializer.Serialize(old, Json), new JsonSerializerOptions(Json) { AllowOutOfOrderMetadataProperties = true })!;
+        Same(Shown(written), Shown(Apply(old, new ExtendSegment(Id, 0, 240, "ripple"))), "o documento antigo volta inteiro");
+        Assert.Contains(Apply(old, new SplitSegment(Id, Next, 30), new ExtendSegment(Next, 0, 240, "ripple")).Segments[1].Input.Captions, cue => cue.Text == "Certo");
+    }
+
+    [Fact]
     public void WithoutATranscriptOnlyTheCaptionsItHadComeBack()
     {
         var entry = Entry(10, 20);
