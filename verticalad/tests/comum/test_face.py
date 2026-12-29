@@ -133,3 +133,10 @@ def test_the_command_says_the_frame_and_the_face_and_draws_them(tmp_path, monkey
     answer = json.loads(next(line for line in (said.out + said.err).splitlines() if line.startswith("{")))
     assert answer["frame"] == [360, 640] and (answer["x"], answer["y"]) == (180, 200)
     assert picture.read_bytes().startswith(b"\x89PNG")
+
+
+def test_the_commands_of_the_face_and_of_the_cut_out_open_from_any_folder(tmp_path):
+    scripts = Path(face.__file__).resolve().parents[1]
+    for name in ("comum/face.py", "recorte/matte.py"):
+        done = subprocess.run([sys.executable, str(scripts / name), "--help"], cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        assert done.returncode == 0 and "--preview" in done.stdout, done.stderr
