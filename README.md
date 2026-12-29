@@ -124,7 +124,7 @@ candidatos por número de palavra, e o ClipForge confere tudo e calcula os tempo
 | `skills/`, `canais/` | o que os agentes leem |
 | `scheduler/` | a fila que divide a CPU e a placa de vídeo ([guia](scheduler/README.md)) |
 | `scripts/` | preparação, partida, testes e conferências |
-| `docs/` | a [referência técnica](docs/index.html), as [pendências](docs/pendencias.md) e os planos |
+| `docs/` | a [referência técnica](docs/index.html), o [diagrama dos módulos](docs/modulos.html), as [pendências](docs/pendencias.md) e os planos |
 
 Cada assunto mora num módulo só, e `scripts/boundaries.py` confere quem pode usar quem
 ([regras](docs/index.html#arquitetura-fronteiras)).
