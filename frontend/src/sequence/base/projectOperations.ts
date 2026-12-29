@@ -1,5 +1,7 @@
 import { brollTrackId, graphicsTrackId, titlesTrackId } from './sequenceAssembly.ts'
-import type { AssemblyEntry, AvKind, Cue, Operation, Segment, SequenceDocument, TrackItem } from './sequenceAssembly'
+import { reach, withEdges } from './segmentEdges.ts'
+import type { Range } from './segmentEdges.ts'
+import type { AssemblyEntry, AvKind, Cue, Fade, Operation, Segment, SequenceDocument, TrackItem } from './sequenceAssembly'
 
 /**
  * What a gesture does to the version, worked out here so that the timeline shows it before the server answers. The answer always takes its
@@ -22,12 +24,14 @@ class Work {
   private document: SequenceDocument
   private pieces: Piece[]
   private duration: number
-  private readonly whole: number
+  /** Music that goes to the end of the video goes on to the end when a cut or a stretch moves it. */
+  private readonly musicToEnd: boolean
   private readonly kindOf: Map<string, string>
 
   constructor(document: SequenceDocument) {
     this.document = document
-    this.duration = this.whole = document.durationFrames
+    this.duration = document.durationFrames
+    this.musicToEnd = document.assembly?.music?.endFrame === document.durationFrames
     this.kindOf = new Map(document.tracks.map(track => [track.id, track.kind]))
     this.pieces = document.segments.map(segment => ({
       segment, hidden: {}, entry: document.assembly?.segments.find(entry => entry.input.id === segment.id),
@@ -50,7 +54,7 @@ class Work {
       case 'split': {
         const cut = operation.atFrame - startFrame
         if (cut <= 0 || cut >= length) return
-        this.pieces.splice(at, 1, this.slice(piece, 0, cut, startFrame), named(this.slice(piece, cut, length, operation.atFrame), operation.newSegmentId))
+        this.pieces.splice(at, 1, this.slice(half(piece, 'outFrames'), 0, cut, startFrame), named(this.slice(half(piece, 'inFrames'), cut, length, operation.atFrame), operation.newSegmentId))
         return
       }
       case 'trim': {
@@ -58,6 +62,23 @@ class Work {
         const closes = operation.gap === 'close'
         this.pieces[at] = this.slice(piece, operation.fromFrame, operation.toFrame, closes ? startFrame : startFrame + operation.fromFrame)
         if (closes) this.close(endFrame, length - (operation.toFrame - operation.fromFrame), at)
+        return
+      }
+      case 'extend': {
+        const { startFrames, endFrames, placement } = operation
+        const range = { start: piece.segment.sourceStartSeconds, end: piece.segment.sourceEndSeconds }
+        const to = startFrames >= 0 && endFrames >= 0 && startFrames + endFrames > 0 ? reach(piece.entry, range, startFrames, endFrames, (this.document.source.durationMicroseconds ?? 0) / 1e6) : null
+        const others = this.pieces.filter(other => other !== piece)
+        const ripples = placement === 'ripple'
+        const from = ripples ? startFrame : startFrame - startFrames
+        if (!to || from < 0 || ripples && others.some(({ segment }) => segment.startFrame < endFrame && segment.endFrame > startFrame)) return
+        const before = this.duration
+        this.pieces[at] = this.stretch(piece, to, from, startFrames, length + startFrames + endFrames)
+        if (ripples) this.close(endFrame, -(startFrames + endFrames), at)
+        const { assembly } = this.document
+        const longer = Math.max(this.duration, from + length + startFrames + endFrames)
+        // Only the server knows how much sound the file of the music has.
+        if (this.musicToEnd && assembly?.music && assembly.music.endFrame >= before) this.document = { ...this.document, assembly: { ...assembly, music: { ...assembly.music, endFrame: longer } } }
         return
       }
       case 'delete':
@@ -155,9 +176,27 @@ class Work {
       return start < end ? [{ trackId, item: { ...item, start: start + (at - begin - from) * unit, end: end + (at - begin - from) * unit, source } }] : []
     })
     return { ...piece, items, segment: { ...segment, startFrame: at, endFrame: at + to - from, sourceStartSeconds, sourceEndSeconds: whole ? segment.sourceEndSeconds : segment.sourceStartSeconds + to / 30 },
-      entry: entry && { ...entry, startFrame: at, input: { ...entry.input, captions: entry.input.captions.flatMap(cue => cueWithin(cue, from / 30, to / 30)) },
-        video: faded(entry.video, from === 0, whole, to - from), audio: faded(entry.audio, from === 0, whole, to - from),
+      entry: entry && { ...withEdges(entry, rangeOf(segment), { start: sourceStartSeconds, end: whole ? segment.sourceEndSeconds : segment.sourceStartSeconds + to / 30 }),
+        startFrame: at, input: { ...entry.input, captions: entry.input.captions.flatMap(cue => cueWithin(cue, from / 30, to / 30)) },
         videoFinish: later(entry.videoFinish, from), audioFinish: later(entry.audioFinish, from), textFinish: later(entry.textFinish, from) } }
+  }
+
+  /** A segment with more of the recording. What it has inside stays at its moment, `startFrames` later; the words that come in, only the server knows. */
+  private stretch(piece: Piece, to: Range, at: number, startFrames: number, length: number): Piece {
+    const { segment, entry } = piece
+    const moved = this.shift(piece, at - segment.startFrame + startFrames)
+    const seconds = to.end - to.start
+    const longer = (item: TrackItem, unit: number): TrackItem => {
+      const [start, end] = [at * unit, unit === 1 ? at + length : at * unit + Math.ceil(seconds * this.document.audioSampleRate - 1e-3)]
+      return { ...item, start, end, source: item.source && { ...item.source, ...along(item, start, end) } }
+    }
+    const spans = ({ trackId, item }: Placed) => item.source || this.kindOf.get(trackId) === 'titles'
+    return { ...moved, segment: { ...segment, startFrame: at, endFrame: at + length, sourceStartSeconds: to.start, sourceEndSeconds: to.end },
+      items: moved.items.map(placed => spans(placed) ? { ...placed, item: longer(placed.item, this.unit(placed.trackId)) } : placed),
+      hidden: Object.fromEntries(Object.entries(moved.hidden).map(([kind, item]) => [kind, item && longer(item, kind === 'audio' ? this.document.audioSampleRate / 30 : 1)])),
+      entry: entry && { ...withEdges(entry, rangeOf(segment), to), startFrame: at,
+        input: { ...entry.input, captions: entry.input.captions.map(cue => ({ ...cue, startSeconds: cue.startSeconds + startFrames / 30, endSeconds: cue.endSeconds + startFrames / 30 })) },
+        videoFinish: later(entry.videoFinish, -startFrames), audioFinish: later(entry.audioFinish, -startFrames), textFinish: later(entry.textFinish, -startFrames) } }
   }
 
   done(): SequenceDocument {
@@ -165,8 +204,7 @@ class Work {
     const pieces = [...this.pieces].sort((a, b) => a.segment.startFrame - b.segment.startFrame || (a.segment.id < b.segment.id ? -1 : 1))
     const own = new Set(this.document.segments.map(segment => segment.id))
     const { music } = this.document.assembly ?? {}
-    // Music that goes to the end of the video keeps going to the end when a cut makes the video shorter.
-    const settled = music && music.endFrame === this.whole && music.endFrame > this.duration ? { ...music, endFrame: this.duration } : music
+    const settled = music && this.musicToEnd && music.endFrame > this.duration ? { ...music, endFrame: this.duration } : music
     return { ...this.document, durationFrames: this.duration, segments: pieces.map(({ segment }) => segment),
       assembly: this.document.assembly && { ...this.document.assembly, ...(settled && { music: settled }), segments: pieces.flatMap(({ entry }) => entry ?? []) },
       tracks: this.document.tracks.map(track => {
@@ -184,14 +222,19 @@ function along({ start, end, source }: TrackItem, from: number, to: number) {
   return { startPts: at(from), endPts: at(to) }
 }
 
+/** One of the pieces of a split, before it is cut: the fade of the other end belongs to the other piece, also when an edge is pulled back out. */
+function half(piece: Piece, lost: keyof Fade): Piece {
+  const { entry } = piece
+  const own = (fade: Fade) => ({ ...fade, [lost]: 0 })
+  const route = (of: AssemblyEntry['video']) => of?.fade ? { ...of, fade: own(of.fade) } : of
+  return { ...piece, entry: entry && { ...entry, video: route(entry.video), audio: route(entry.audio),
+    rest: entry.rest && { ...entry.rest, steps: undefined, video: entry.rest.video && own(entry.rest.video), audio: entry.rest.audio && own(entry.rest.audio) } } }
+}
+
 const named = ({ segment, entry, items, hidden }: Piece, id: string): Piece => ({ hidden, segment: { ...segment, id }, entry: entry && { ...entry, input: { ...entry.input, id } },
   items: items.map(({ trackId, item }) => ({ trackId, item: { ...item, segmentId: id, id: plain(id) + item.id.slice(item.id.indexOf(':')) } })) })
 
-function faded(route: AssemblyEntry['video'], keepsIn: boolean, keepsOut: boolean, length: number): AssemblyEntry['video'] {
-  if (!route?.fade) return route
-  const inFrames = keepsIn ? Math.min(length, route.fade.inFrames) : 0
-  return { ...route, fade: { inFrames, outFrames: keepsOut ? Math.min(length - inFrames, route.fade.outFrames) : 0 } }
-}
+const rangeOf = ({ sourceStartSeconds, sourceEndSeconds }: Segment): Range => ({ start: sourceStartSeconds, end: sourceEndSeconds })
 
 const later = <T extends { offset: number }>(finish: T | undefined, by: number) => finish && { ...finish, offset: finish.offset + by }
 

@@ -6,7 +6,7 @@ import { clockText, lengthText } from '../base/sequenceTime'
 import { useDesk } from '../desk/sequenceDesk'
 import { edgeLimits, move, refused, subjectOf, trim } from './gestures'
 import type { Answer, Edge, Subject } from './gestures'
-import { hold, marksOf } from './magnet'
+import { hold, marksBeyond, marksOf } from './magnet'
 import type { SpokenWord } from './magnet'
 import { sourceOfFrame } from './timelineMap'
 import type { Gestures } from './useGestures'
@@ -55,23 +55,33 @@ export function useDrag({ document, words, magnet, gestures, onTake }: {
     const before = { place: source.place(), seconds: source.read() }
     let marks: number[] = [], x = first, wide = event.shiftKey, going = false, answer: Answer | null = null, drawing = 0, shown = -1
 
-    const watch = (frame: number) => {
-      if (frame === shown) return
-      shown = frame
-      const own = document.segments.filter(segment => subject.kind === 'segment' && segment.id === subject.id)
-      const place = sourceOfFrame(own.length ? own : document.segments, frame)
-      if (place) source.goTo(place)
+    const watch = (frame: number, of = document) => {
+      const own = of.segments.filter(segment => subject.kind === 'segment' && segment.id === subject.id)
+      const place = sourceOfFrame(own.length ? own : of.segments, frame)
+      if (!place || place.seconds === shown) return
+      shown = place.seconds
+      source.goTo(place)
     }
     const look = () => {
       const by = frameAt(x) - grip
       const { width } = lane.getBoundingClientRect()
-      const near = (edges: number[]) => magnet ? hold(edges, marks, reach / width * total) : null
+      const near = (edges: number[], places = marks) => magnet ? hold(edges, places, reach / width * total) : null
       if (edge) {
-        const [least, most] = edgeLimits(document, subject, edge)
+        const [least, most] = edgeLimits(document, subject, edge, wide)
         const asked = Math.round((edge === 'start' ? subject.start : subject.end) + by)
-        const held = near([asked])
+        const out = subject.kind === 'segment' && (edge === 'start' ? asked < subject.start : asked > subject.end)
+        const held = near([asked], out ? marksBeyond(document, subject.id, edge, gestures.line(), words(), wide) : marks)
         const frame = Math.min(most, Math.max(least, held?.mark ?? asked))
         answer = trim(document, subject, edge, frame, wide)
+        if (!refused(answer) && answer.steps[0].op === 'extend') {
+          // What comes back pushes the rest away, so the version is shown as it will be: the start of a piece stays, and its end moves away.
+          const longer = projectOperations(document, answer.steps)
+          const { startFrame, endFrame } = longer.segments.find(segment => 'id' in subject && segment.id === subject.id)!
+          setDrag({ subject, edge, document: longer, start: startFrame, end: endFrame, bad: false, mark: held?.mark === frame ? edge === 'start' ? startFrame : endFrame : null,
+            label: `mais ${lengthText(edge === 'start' ? subject.start - frame : frame - subject.end)} · fica com ${lengthText(endFrame - startFrame)}` })
+          watch(edge === 'start' ? startFrame : endFrame - 1, longer)
+          return
+        }
         const [start, end] = edge === 'start' ? [frame, subject.end] : [subject.start, frame]
         const past = subject.kind === 'segment' && (asked < subject.start - 1 || asked > subject.end + 1)
         const bad = refused(answer) && (past || start !== subject.start || end !== subject.end || subject.kind === 'graphics')

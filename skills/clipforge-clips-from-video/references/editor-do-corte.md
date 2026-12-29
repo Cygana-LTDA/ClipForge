@@ -1,6 +1,6 @@
 # Mudar um corte pronto
 
-Vale para o **corte simples**. Um clipe montado é uma sequência: mude o documento dele ou use a [`clipforge-editorial-editing`](../../clipforge-editorial-editing/SKILL.md). Lá um trecho não cresce: para trazer de volta uma fala cortada, há [três caminhos](../../clipforge-editorial-editing/references/corte-ou-sequencia.md#trazer-de-volta-uma-fala-cortada). Não sabe qual é, ou não acha o clipe? [Corte ou sequência](../../clipforge-editorial-editing/references/corte-ou-sequencia.md).
+Vale para o **corte simples**. Um clipe montado é uma sequência: mude o documento dele ou use a [`clipforge-editorial-editing`](../../clipforge-editorial-editing/SKILL.md). Lá, para trazer de volta uma fala cortada, há [três caminhos](../../clipforge-editorial-editing/references/corte-ou-sequencia.md#trazer-de-volta-uma-fala-cortada). Não sabe qual é, ou não acha o clipe? [Corte ou sequência](../../clipforge-editorial-editing/references/corte-ou-sequencia.md).
 
 Conteúdo: [O documento](#o-documento) · [Mudar o começo ou o fim](#mudar-o-começo-ou-o-fim)
 

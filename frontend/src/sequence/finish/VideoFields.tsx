@@ -25,13 +25,13 @@ export default function VideoFields({ focus, preset: asked, segment, projectId, 
   const grade = initial?.grade
   // A ready choice is about the framing: the colour of the segment stays, on the clock where its keys are.
   const current = capabilities.videoPresets[preset] ? { ...capabilities.videoPresets[preset], ...(grade && { grade }) } : initial
-  const preserveClock = (!preset || colourMoves) && (offset > 0 || keyExtent > length)
+  const preserveClock = (!preset || colourMoves) && (offset !== 0 || keyExtent > length)
   return <>
     {(focus === 'fit' || !focus) && <ToolChoices legend="Encaixe na tela" name="videoPreset" value={preset} onChange={setPreset}
       choices={[{ value: '', label: 'Como está agora' }, ...Object.keys(capabilities.videoPresets).map(drawn)]} />}
     {preserveClock && <>
       <input type="hidden" name="preserveClock" value="true" />
-      <p>Este trecho foi aparado. Os pontos marcados antes do começo aparecem com tempo negativo e continuam valendo, para o movimento não mudar.</p>
+      {offset >= 0 && <p>Este trecho foi aparado. Os pontos marcados antes do começo aparecem com tempo negativo e continuam valendo, para o movimento não mudar.</p>}
     </>}
     <VideoParameters key={preset} focus={focus} preset={asked} segment={segment} projectId={projectId} offset={preserveClock ? offset : 0} settings={current} keys={current?.keys ?? {}}
       capabilities={capabilities} length={length} keyExtent={preserveClock ? keyExtent : length} />

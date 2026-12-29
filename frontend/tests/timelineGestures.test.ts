@@ -116,10 +116,36 @@ test('dragging an edge trims, shows the time and the picture there, and Esc give
   await done('Aparar o fim · trecho 2')
   // A pixel is more than a frame here, so what the mouse does is known to a tenth of a second.
   assert.deepEqual((await saved()).map(piece => piece.map(tenth)), [[0, 10], [10, 16], [16, 26]])
-  // A piece does not get longer than what it has, and the screen says how to bring more.
-  await page.drag([await spot(10.05, 1), await spot(7, 1)])
-  assert.match(await note(), /só encurta.*Inserir/)
-  assert.equal((await asked()).length, 1)
+})
+
+test('an edge pulled out brings the recording back, with everything after it moving away', { skip }, async () => {
+  await open()
+  await page.press(await spot(19.95, 1))
+  await page.carry(await spot(23.95, 1))
+  assert.match(await text('.timeline-carried output'), /mais 4 s · fica com 14 s/)
+  // What comes after is already where it will be, and the video shows the last picture that comes in.
+  assert.deepEqual((await shown()).map(piece => piece.map(Math.round)), [[0, 10], [10, 24], [24, 34]])
+  assert.ok(Math.abs(await page.evaluate<number>('document.querySelector(".stage-source video").currentTime') - 23.97) < .1)
+  assert.deepEqual(await saved(), [[0, 10], [10, 20], [20, 30]])
+  await page.letGo()
+  await done('Esticar o fim · trecho 2')
+  assert.deepEqual((await saved()).map(piece => piece.map(tenth)), [[0, 10], [10, 24], [24, 34]])
+  await page.press(await spot(10.05, 1))
+  await page.carry(await spot(7.05, 1))
+  assert.match(await text('.timeline-carried output'), /mais 3 s · fica com 17 s/)
+  assert.ok(Math.abs(await page.evaluate<number>('document.querySelector(".stage-source video").currentTime') - 7) < .1)
+  await page.letGo()
+  await done('Esticar o começo · trecho 2')
+  assert.deepEqual((await saved()).map(piece => piece.map(tenth)), [[0, 10], [10, 27], [27, 37]])
+  assert.deepEqual((await asked()).map(({ operations }) => operations.map(({ op }) => op).join()), ['extend', 'extend'])
+  await page.click('document.querySelector(".desk-actions [data-tool=undo]")')
+  await page.click('document.querySelector(".desk-actions [data-tool=undo]")')
+  await page.until('window.saved().durationFrames === 900')
+  // Where the recording begins and ends there is nothing more to bring.
+  await page.drag([await spot(.05), await spot(-1)])
+  assert.match(await note(), /gravação original começa aqui/)
+  await page.drag([await spot(29.95, 2), await spot(28, 2)])
+  await done('Aparar o fim · trecho 3')
 })
 
 test('a piece dropped over another changes the order, with everything settled while it goes', { skip }, async () => {

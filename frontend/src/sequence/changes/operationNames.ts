@@ -7,7 +7,7 @@ import { clockText, lengthText, spanText } from '../base/sequenceTime'
 import { fadeNote } from '../finish/sequenceFade'
 
 export const operationNames: Record<Operation['op'], string> = {
-  split: 'Dividir', trim: 'Aparar', move: 'Mover', insert: 'Inserir', delete: 'Apagar trecho', 'add-track': 'Nova faixa', route: 'Trocar de faixa',
+  split: 'Dividir', trim: 'Aparar', extend: 'Esticar', move: 'Mover', insert: 'Inserir', delete: 'Apagar trecho', 'add-track': 'Nova faixa', route: 'Trocar de faixa',
   fade: 'Entrar e sair suave', captions: 'Mostrar ou esconder legendas', 'put-caption': 'Escrever legenda', 'delete-caption': 'Apagar legenda',
   'layout-caption': 'Lugar e quebra da legenda', undo: 'Desfazer', redo: 'Refazer', 'finish-video': 'Ajustar a imagem', 'finish-audio': 'Ajustar a voz',
   'finish-text': 'Ajustar título e legenda', 'mix-track': 'Volume da faixa', 'fast-fade': 'Transparência', zoom: 'Zoom', 'word-captions': 'Legendar pela fala',
@@ -23,7 +23,8 @@ export function describeOperation(operation: Operation, documents: SequenceDocum
   const name = operation.op === 'zoom' ? zoomNames[operation.preset] : operationNames[operation.op]
   const when = operation.op === 'put-broll' || operation.op === 'put-title' ? ` · ${spanText(operation.startFrame, operation.endFrame)}`
     : operation.op === 'put-graphics' ? ` · ${spanText(operation.startFrame, operation.startFrame + operation.toFrame - operation.fromFrame)}`
-      : 'atFrame' in operation ? ` · em ${clockText(operation.atFrame)}` : operation.op === 'trim' && 'fromFrame' in operation ? ` · fica com ${lengthText(operation.toFrame - operation.fromFrame)}` : ''
+      : 'atFrame' in operation ? ` · em ${clockText(operation.atFrame)}` : operation.op === 'trim' && 'fromFrame' in operation ? ` · fica com ${lengthText(operation.toFrame - operation.fromFrame)}`
+        : operation.op === 'extend' ? ` · mais ${lengthText(operation.startFrames + operation.endFrames)}` : ''
   const what = operation.op === 'put-title' ? ` «${operation.text}»` : operation.op === 'word-captions' ? ` · até ${operation.maxWords} palavra${operation.maxWords === 1 ? '' : 's'} por vez` : ''
   return name + what + place + when + voiceNote(operation) + musicNote(operation) + fadeNote(operation)
 }
@@ -31,7 +32,7 @@ export function describeOperation(operation: Operation, documents: SequenceDocum
 export const describeChange = ({ name, steps }: Change, documents: SequenceDocument[]) => name ?? describeOperation(steps[0], documents)
 
 /** How a version is called when nobody gave it a name: what was done, and to what. */
-const givenHere = /^(Dividir|Aparar|Apagar|Mover)\b.* · /
+const givenHere = /^(Dividir|Aparar|Esticar|Apagar|Mover)\b.* · /
 /**
  * The name of a version made by these changes. The one that the person gave to the version before stays; one that only said which gesture had
  * made it would be about something else. The API takes 120 letters.

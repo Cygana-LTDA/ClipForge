@@ -25,7 +25,7 @@ export type AvKind = 'video' | 'audio'
 export type TrackKind = AvKind | 'captions' | 'titles' | 'graphics' | 'music'
 export type TrackItem = { id: string; segmentId: string; start: number; end: number; source: SourceRange | null; text: string | null; assetId?: string }
 type Track = { id: string; kind: TrackKind; unit: 'frame' | 'sample'; items: TrackItem[] }
-type Fade = { inFrames: number; outFrames: number }
+export type Fade = { inFrames: number; outFrames: number }
 type Route = { trackId: string; fade: Fade | null }
 export type CaptionPosition = { x: number; y: number }
 /** A transcribed word inside a caption: `text` is what was heard, `shown` how many pieces of the displayed text it owns (1 when absent). */
@@ -77,7 +77,14 @@ export type AssemblyEntry = {
   input: { id: string; captions: Cue[] }; startFrame: number; video: Route | null; audio: Route | null; captionsEnabled: boolean
   videoFinish?: TimedFinish<VideoFinish>; audioFinish?: TimedFinish<AudioFinish>
   textFinish?: TimedFinish<TextFinish>; fastFade?: boolean
+  rest?: SegmentRest
 }
+type EdgeFades = { startSeconds: number; endSeconds: number; video?: Fade; audio?: Fade }
+/**
+ * What a trimmed segment had beyond its edges, for when they are pulled back out (docs/index.html#esticar-trecho). `steps`: the ranges it went
+ * through on the way out. It also holds captions, which only the server reads.
+ */
+export type SegmentRest = EdgeFades & { steps?: (EdgeFades & { rest?: SegmentRest })[] }
 export const brollTrackId = 'broll:video'
 export type BrollAsset = {
   id: string
@@ -110,7 +117,7 @@ export type SequenceDocument = {
   /** Only in the horizontal: how the recording is seen, and the choice made for one of another shape. */
   original?: { width: number; height: number; fit?: string; background?: string }
   durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
-  source: { projectId: string; fileName: string; sha256: string; streams: SourceStream[] }
+  source: { projectId: string; fileName: string; sha256: string; durationMicroseconds?: number; streams: SourceStream[] }
   assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[]; titles?: TimedTitle[]; music?: MusicBed; fastFade?: boolean
     /** The colour of the whole sequence, after the one of each segment. */
     grade?: Grade }
@@ -140,6 +147,7 @@ type Gap = 'keep' | 'close'
 export type Operation =
   | { op: 'split'; segmentId: string; newSegmentId: string; atFrame: number }
   | ({ op: 'trim'; segmentId: string; gap: Gap } & ({ fromFrame: number; toFrame: number } | { words: WordRange }))
+  | { op: 'extend'; segmentId: string; startFrames: number; endFrames: number; placement: 'gap' | 'ripple' }
   | { op: 'move'; segmentId: string; atFrame: number }
   | { op: 'insert'; newSegmentId: string; editRevisionId: string | null; atFrame: number; placement: 'gap' | 'ripple'; words?: WordRange }
   | { op: 'delete'; segmentId: string; gap: Gap }

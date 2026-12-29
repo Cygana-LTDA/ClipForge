@@ -23,6 +23,23 @@ export function marksOf(document: SequenceDocument, line: number | null, words: 
   return [...marks].sort((a, b) => a - b)
 }
 
+/**
+ * The marks beyond an edge of a piece that is pulled out: the words of its own recording that are about to come in, and what does not move away.
+ * With `keepsSpace` nothing moves; without it, the pieces around go with the edge, and only what has a time of its own stays.
+ */
+export function marksBeyond(document: SequenceDocument, id: string, edge: 'start' | 'end', line: number | null, words: SpokenWord[], keepsSpace: boolean) {
+  const { startFrame, endFrame, sourceStartSeconds } = document.segments.find(segment => segment.id === id)!
+  const out = (frame: number) => edge === 'start' ? frame < startFrame : frame > endFrame
+  const marks = new Set(words.flatMap(word => [startFrame + Math.floor((word.startSeconds - sourceStartSeconds) * 30 + 1e-6), startFrame + Math.ceil((word.endSeconds - sourceStartSeconds) * 30 - 1e-6)]))
+  // Pulled at the start, everything goes to the right and nothing is beside the hand.
+  if (keepsSpace || edge === 'end') {
+    const { titles } = document.assembly ?? {}
+    for (const { startFrame: from, endFrame: to } of [...keepsSpace ? document.segments : [], ...titles ?? [], ...document.broll?.items ?? [], ...document.graphics?.items ?? []]) marks.add(from).add(to)
+    if (line !== null) marks.add(line)
+  }
+  return [...marks].filter(out).sort((a, b) => a - b)
+}
+
 /** The nearest mark of one of the edges, not farther than `reach` frames. `by`: how much to add to every edge. */
 export function hold(edges: number[], marks: number[], reach: number) {
   let best: { by: number; mark: number } | null = null

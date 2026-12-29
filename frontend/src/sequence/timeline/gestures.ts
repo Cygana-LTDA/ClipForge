@@ -13,6 +13,7 @@ export type Edge = 'start' | 'end'
 export type Gesture = { name: string; steps: Operation[]; at?: number }
 /** `why`, in words for the screen, when it cannot be done. */
 export type Answer = Gesture | { why: string }
+type Piece = Subject & { id: string }
 export const refused = (answer: Answer): answer is { why: string } => 'why' in answer
 
 /** What an item of the timeline is for a gesture. The picture and the sound of a piece are the same piece. */
@@ -82,8 +83,14 @@ export function trimAtLine(document: SequenceDocument, edge: Edge, frame: number
   return trim(document, subject, edge, frame, keepsSpace)
 }
 
-/** The least that an edge may leave, and the most that it may reach. */
-export function edgeLimits(document: SequenceDocument, subject: Subject, edge: Edge): [number, number] {
+/** Frames of the recording before and after a piece. The last one may be a piece of a frame, as in a piece that was inserted whole. */
+function around(document: SequenceDocument, { startFrame, endFrame, sourceStartSeconds }: Segment) {
+  const recording = (document.source.durationMicroseconds ?? 0) / 1e6
+  return { before: Math.max(0, Math.floor(sourceStartSeconds * 30 + 1e-6)), after: Math.max(0, Math.ceil((recording - sourceStartSeconds) * 30 - 1e-6) - (endFrame - startFrame)) }
+}
+
+/** The least that an edge may leave, and the most that it may reach. With `keepsSpace` the pieces around stay, and are in the way. */
+export function edgeLimits(document: SequenceDocument, subject: Subject, edge: Edge, keepsSpace = false): [number, number] {
   const { start, end } = subject
   const { broll } = document
   switch (subject.kind) {
@@ -100,27 +107,50 @@ export function edgeLimits(document: SequenceDocument, subject: Subject, edge: E
       return edge === 'start' ? [Math.max(0, end - most, ...others.filter(item => item.endFrame <= start).map(item => item.endFrame)), end - 1]
         : [start + 1, Math.min(document.durationFrames, start + most, ...others.filter(item => item.startFrame >= end).map(item => item.startFrame))]
     }
-    // A piece only gets shorter: what is around it in the recording comes back with «Inserir».
-    default: return edge === 'start' ? [start, end - 1] : [start + 1, end]
+    case 'segment': {
+      const { before, after } = around(document, document.segments.find(segment => segment.id === subject.id)!)
+      const beside = keepsSpace ? rowOf(document, subject.id) : []
+      return edge === 'start' ? [Math.max(start - before, ...keepsSpace ? [0] : [], ...beside.filter(segment => segment.endFrame <= start).map(segment => segment.endFrame)), end - 1]
+        : [start + 1, Math.min(end + after, ...beside.filter(segment => segment.startFrame >= end).map(segment => segment.startFrame))]
+    }
+    default: return [start, end]
   }
 }
 
-/** Takes an edge to a frame of the version. */
+/**
+ * Takes an edge to a frame of the version. Past where a piece ends, the recording around it comes back (docs/index.html#esticar-trecho): the pieces after it
+ * move away, or with `keepsSpace` it only takes the free space.
+ */
 export function trim(document: SequenceDocument, subject: Subject, edge: Edge, to: number, keepsSpace = false): Answer {
   const { start, end, called } = subject
   if (subject.kind === 'fixed') return { why: subject.why }
   if (subject.kind === 'caption') return { why: 'O tempo da legenda é o das palavras. Para mudar, use «Escrever ou corrigir».' }
   if (subject.kind === 'music') return { why: 'A música começa e termina onde o painel «Música de fundo» diz.' }
   if (subject.kind === 'graphics') return { why: 'A animação precisa ser desenhada de novo para mudar de tamanho. Faça isso em «Gráfico animado».' }
-  const [least, most] = edgeLimits(document, subject, edge)
+  const [least, most] = edgeLimits(document, subject, edge, keepsSpace)
   const frame = Math.min(most, Math.max(least, to))
-  if (frame === (edge === 'start' ? start : end)) return { why: subject.kind === 'segment' ? 'O trecho só encurta por aqui. Para trazer mais da gravação, use «Inserir».' : 'Não dá para passar daqui.' }
+  if (frame === (edge === 'start' ? start : end)) return { why: subject.kind === 'segment' ? stopped(document, subject, edge) : 'Não dá para passar daqui.' }
+  if (subject.kind === 'segment' && (frame < start || frame > end)) return stretch(document, subject, edge, frame, keepsSpace)
   const name = `Aparar o ${edge === 'start' ? 'começo' : 'fim'} · ${called}`
   const [from, until] = edge === 'start' ? [frame, end] : [start, frame]
   if (subject.kind !== 'segment') return { name, steps: placed(document, subject, from, until), at: edge === 'start' ? from : until - 1 }
   if (!keepsSpace && crowded(document, subject)) return { why: closed }
   return settled(document, { name, at: edge === 'start' && !keepsSpace ? start : frame,
     steps: [{ op: 'trim', segmentId: subject.id, fromFrame: from - start, toFrame: until - start, gap: keepsSpace ? 'keep' : 'close' }] })
+}
+
+/** Why the edge of a piece does not go out. */
+function stopped(document: SequenceDocument, { id }: Piece, edge: Edge) {
+  const { before, after } = around(document, document.segments.find(segment => segment.id === id)!)
+  if (edge === 'start' ? before > 0 : after > 0) return 'Não há espaço livre ao lado. Solte o Shift, e os trechos seguintes se afastam.'
+  return edge === 'start' ? 'A gravação original começa aqui.' : 'A gravação original termina aqui.'
+}
+
+function stretch(document: SequenceDocument, subject: Piece, edge: Edge, frame: number, keepsSpace: boolean): Answer {
+  if (!keepsSpace && crowded(document, subject)) return { why: 'Há outra camada ao mesmo tempo, e os trechos seguintes não podem se afastar. Segure Shift para usar só o espaço livre.' }
+  const [startFrames, endFrames] = edge === 'start' ? [subject.start - frame, 0] : [0, frame - subject.end]
+  return { name: `Esticar o ${edge === 'start' ? 'começo' : 'fim'} · ${subject.called}`, at: edge === 'end' ? frame - 1 : keepsSpace ? frame : subject.start,
+    steps: [{ op: 'extend', segmentId: subject.id, startFrames, endFrames, placement: keepsSpace ? 'gap' : 'ripple' }] }
 }
 
 export function remove(document: SequenceDocument, subject: Subject | null, keepsSpace = false): Answer {

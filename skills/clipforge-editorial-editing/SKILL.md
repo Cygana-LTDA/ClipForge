@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos na área Edição do ClipForge, pela interface ou pela API local, com gancho, ritmo, enquadramento, legenda, música, cor, B-roll, gráficos e variantes por conta. Use para montar ou ajustar uma sequência; para achar trechos num vídeo longo, baixar por link ou renderizar cortes simples, use clipforge-clips-from-video.
 metadata:
-  version: "1.34.0"
+  version: "1.35.0"
   requests: "edita esse vídeo na Edição; tira as pausas; põe legenda palavra por palavra na sequência; traduz a legenda; coloca uma imagem por cima quando eu falo X; dá um zoom no rosto; põe música embaixo da fala; exporta uma versão para cada conta; corta o começo da frase, arruma; põe uma caixa na palavra que eu falo"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-clips-from-video: lá se acham e montam trechos de uma vez; aqui se monta e ajusta uma sequência, versão por versão."
@@ -81,6 +81,7 @@ Cada gesto grava na hora uma versão com o nome dele, sem **Aplicar**, e um **De
 |---|---|
 | Dividir | Leve a linha ao ponto e use **Dividir** (Ctrl B) |
 | Aparar | Arraste a borda, ou use **Aparar o começo** (Q) e **Aparar o fim** (W) até a linha |
+| Esticar | Arraste a borda do trecho para fora: a gravação volta, e os trechos seguintes se afastam. Com Shift, só ocupa o espaço livre |
 | Trocar a ordem | Arraste o trecho sobre outro, ou Alt com as setas |
 | Mover | Arraste para um espaço livre. Vale para título, B-roll e gráfico |
 | Apagar | Escolha o item e use **Apagar** (Delete). O espaço fecha; Shift Delete o deixa vazio |

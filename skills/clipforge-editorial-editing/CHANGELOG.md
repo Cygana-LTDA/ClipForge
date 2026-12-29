@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.35.0 (2026-12-29)
+
+- **Esticar um trecho:** arraste a borda para fora, ou use `extend` na API, e a gravação em volta volta com a legenda, os fades e o enquadramento no lugar. Trazer de volta uma fala cortada não pede mais inserir e apagar.
+- `trim` não mudou: passar da borda continua recusado.
+
 ## 1.34.0 (2026-12-29)
 
 - **Cortar, aparar, mover e apagar na própria linha do tempo**, com o mouse, as teclas ou o botão direito. Cada gesto grava na hora, e um Desfazer o desfaz inteiro.

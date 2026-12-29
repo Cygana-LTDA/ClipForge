@@ -6,7 +6,7 @@ import type { AssemblyEntry, Operation, SequenceDocument } from '../src/sequence
 
 /** The same results that SequenceGestureFixtureTests.cs asks of the Core: what the timeline shows at once is what the server saves. */
 const { document, cases } = JSON.parse(readFileSync(new URL('../../backend/tests/ClipForge.Core.Tests/Fixtures/gestures.json', import.meta.url), 'utf8')) as {
-  document: SequenceDocument; cases: { name: string; operations: Operation[]; result: object }[]
+  document: SequenceDocument; cases: { name: string; operations: Operation[]; result: { items: string[] }; screen?: Record<string, string | null> }[]
 }
 const milliseconds = (seconds: number) => Math.round(seconds * 1000)
 const route = (route: AssemblyEntry['video']) => route ? `${route.trackId}(${route.fade?.inFrames ?? 0},${route.fade?.outFrames ?? 0})` : '-'
@@ -17,9 +17,11 @@ const summary = ({ durationFrames, segments, assembly, tracks }: SequenceDocumen
   items: tracks.flatMap(track => track.items.map(item => `${track.id} ${item.id} ${item.start}-${item.end}`)),
 })
 
-for (const { name, operations, result } of cases) test(`the screen shows what the server does: ${name}`, () => {
+/** `screen`: captions that come back with the edge of a piece, as they are here until the answer arrives. Only the server knows them (docs/index.html#esticar-trecho). */
+for (const { name, operations, result, screen = {} } of cases) test(`the screen shows what the server does: ${name}`, () => {
   const before = JSON.stringify(document)
-  assert.deepEqual(summary(projectOperations(document, operations)), result)
+  assert.ok(Object.keys(screen).every(line => line.startsWith('captions ') && result.items.includes(line)))
+  assert.deepEqual(summary(projectOperations(document, operations)), { ...result, items: result.items.flatMap(line => line in screen ? screen[line] ?? [] : line) })
   assert.equal(JSON.stringify(document), before)
 })
 

@@ -5,7 +5,7 @@ import { projectOperations } from '../src/sequence/base/projectOperations.ts'
 import type { Operation, SequenceDocument, TrackItem } from '../src/sequence/base/sequenceAssembly.ts'
 import { move, remove, split, step, subjectOf, trim, trimAtLine } from '../src/sequence/timeline/gestures.ts'
 import type { Answer, Subject } from '../src/sequence/timeline/gestures.ts'
-import { hold, marksOf } from '../src/sequence/timeline/magnet.ts'
+import { hold, marksBeyond, marksOf } from '../src/sequence/timeline/magnet.ts'
 
 // The version of the examples: the pieces 1 [0, 120), 2 [120, 180) and 3 [180, 330) in a row, and 4 [400, 430) on another layer.
 const { document } = JSON.parse(readFileSync(new URL('../../backend/tests/ClipForge.Core.Tests/Fixtures/gestures.json', import.meta.url), 'utf8')) as { document: SequenceDocument }
@@ -44,9 +44,34 @@ test('trimming at the line keeps what the line does not cut, and equals dividing
   assert.match(why(trimAtLine(document, 'start', 440, item(document, 'broll:video'))), /fora do que você escolheu/)
 })
 
-test('an edge stops where the piece ends in the recording, and never leaves it empty', () => {
-  assert.match(why(trim(bare, piece(1, bare), 'start', 90)), /só encurta/)
-  assert.match(why(trim(bare, piece(1, bare), 'end', 400)), /Inserir/)
+test('an edge that goes out brings the recording back, and what comes after moves away', () => {
+  const start = trim(bare, piece(1, bare), 'start', 90), end = trim(bare, piece(1, bare), 'end', 210)
+  assert.deepEqual([start, end], [
+    { name: 'Esticar o começo · trecho 2', at: 120, steps: [{ op: 'extend', segmentId: ids[1], startFrames: 30, endFrames: 0, placement: 'ripple' }] },
+    { name: 'Esticar o fim · trecho 2', at: 209, steps: [{ op: 'extend', segmentId: ids[1], startFrames: 0, endFrames: 30, placement: 'ripple' }] }])
+  for (const answer of [start, end]) assert.deepEqual(spans(bare, steps(answer)), ['1: 0-120', '2: 120-210', '3: 210-360', '4: 430-460'])
+  // Trimmed back, it is the version that there was. Only `rest` says that it was longer once.
+  const longer = projectOperations(bare, steps(end))
+  const seen = (of: SequenceDocument) => JSON.parse(JSON.stringify(of, (key, value: unknown) => key === 'rest' ? undefined : value)) as unknown
+  assert.deepEqual(seen(projectOperations(longer, steps(trim(longer, piece(1, longer), 'end', 180)))), seen(projectOperations(bare, [])))
+})
+
+test('with Shift an edge takes only the free space, and stops at the neighbour', () => {
+  const last = item(bare, 'video-2')
+  assert.deepEqual(trim(bare, last, 'start', 385, true), { name: 'Esticar o começo · trecho 4', at: 385, steps: [{ op: 'extend', segmentId: ids[3], startFrames: 15, endFrames: 0, placement: 'gap' }] })
+  const spaced = projectOperations(bare, [{ op: 'move', segmentId: ids[2], atFrame: 200 }])
+  assert.deepEqual(steps(trim(spaced, piece(1, spaced), 'end', 300, true)), [{ op: 'extend', segmentId: ids[1], startFrames: 0, endFrames: 20, placement: 'gap' }])
+  assert.match(why(trim(bare, piece(1, bare), 'end', 300, true)), /espaço livre.*Solte o Shift/)
+})
+
+test('an edge stops where the recording begins and ends, and never leaves the piece empty', () => {
+  assert.match(why(trim(bare, piece(0, bare), 'start', -20)), /gravação original começa aqui/)
+  assert.deepEqual(steps(trim(bare, piece(1, bare), 'start', -900)), [{ op: 'extend', segmentId: ids[1], startFrames: 300, endFrames: 0, placement: 'ripple' }])
+  assert.deepEqual(steps(trim(bare, piece(1, bare), 'end', 9000)), [{ op: 'extend', segmentId: ids[1], startFrames: 0, endFrames: 1440, placement: 'ripple' }])
+  const all = projectOperations(bare, steps(trim(bare, piece(1, bare), 'end', 9000)))
+  assert.match(why(trim(all, piece(1, all), 'end', 9000)), /gravação original termina aqui/)
+  const over = { ...bare, segments: bare.segments.map((segment, index) => index === 3 ? { ...segment, startFrame: 130, endFrame: 160 } : segment) }
+  assert.match(why(trim(over, piece(1, over), 'end', 200)), /outra camada.*Shift/i)
   assert.deepEqual(steps(trim(bare, piece(1, bare), 'start', 999)), [{ op: 'trim', segmentId: ids[1], fromFrame: 59, toFrame: 60, gap: 'close' }])
 })
 
@@ -136,4 +161,9 @@ test('the magnet holds at the line, the cuts and the words, and lets go out of i
   assert.deepEqual(hold([118, 60], marks, 5), { by: 2, mark: 120 })
   assert.deepEqual(hold([58, 118], marks, 1), null)
   assert.deepEqual(hold([100, 181], marks, 4), { by: -1, mark: 180 })
+  // Outside the piece it holds at the words that are about to come in. The pieces beside go with the edge, unless they stay where they are.
+  const near = [{ startSeconds: at - .51, endSeconds: at - .2 }, { startSeconds: at + 2.21, endSeconds: at + 2.5 }]
+  assert.deepEqual(marksBeyond(bare, ids[1], 'start', 77, near, false), [104, 114])
+  assert.deepEqual(marksBeyond(bare, ids[1], 'end', 200, near, false), [186, 195, 200])
+  assert.deepEqual(marksBeyond(bare, ids[1], 'end', null, near, true), [186, 195, 330, 400, 430])
 })
