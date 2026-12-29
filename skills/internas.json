@@ -26,6 +26,7 @@
   "scripts/ffmpeg-version.ps1": "O setup.ps1 o chama para dizer a versão do FFmpeg; ninguém o roda à mão.",
   "scripts/measure_suites.py": "Mede quanto cada suíte de testes gasta, para a fila da máquina; é manutenção e está na arquitetura.",
   "scripts/module_map.py": "Refaz o desenho dos módulos a partir da lista das ligações; é manutenção do repositório, e o próprio programa se explica.",
+  "scripts/no_long_sleep.py": "O Claude Code o chama sozinho antes de cada comando, pelo .claude/settings.json; ninguém o roda à mão.",
   "scripts/setup.ps1": "Instalação do ClipForge, feita uma vez pelo usuário e explicada no README.md da raiz.",
   "skills/clipforge-animation-benchmarks/scripts/render/dxgi-adapters.ps1": "O bench.mjs da medição o chama para achar a placa de vídeo; ninguém o roda à mão.",
   "skills/clipforge-animation-benchmarks/scripts/voice/tts_worker.py": "Processo que o supervise.py do teste de vozes abre para cada motor; ninguém o roda sozinho.",

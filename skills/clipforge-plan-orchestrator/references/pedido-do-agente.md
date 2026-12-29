@@ -29,6 +29,7 @@ Copie no pedido, tirando o que não se aplica:
 - Comando demorado: segundo plano, e encerre a vez. Você é avisado na hora em que ele acaba. Nunca espere um comando seu com
   sleep, nem uma vez só: se ele acabar antes, você continua parado. Também não fique olhando o --status. A fila não pede
   espera: o próprio run_tests.py aguarda a vez e começa. Só um servidor que está abrindo se espera em laço, de 1 em 1 segundo.
+  No Claude Code, uma trava recusa sleep de 5 segundos ou mais na frente.
 - Nunca enfraqueça, pule ou apague teste, nem crie exceção de tempo para passar.
 - Render, Whisper e Blender só pela fila da máquina. Pare só os processos que você abriu.
 - Commit só dos seus arquivos, com python scripts/commit_paths.py e mensagem em português. Sem push e sem merge.

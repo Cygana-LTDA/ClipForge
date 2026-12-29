@@ -172,7 +172,7 @@ python scripts/run_tests.py --full                 # whoever coordinates, once, 
 `--changed [paths]` leaves out the tests marked `render` / `Category=Render` and says so: it is
 not a full validation. Agents sharing a worktree pass their own paths (files or folders). `dotnet build -m:2` before
 `--full` if the solution must compile as a whole. A suite that passed is reused, from another worktree
-too, while the files, tools and arguments are the same; the runner says so. `--no-reuse` is only for a suspected flaky test.
+too, while the files, tools and arguments are the same; the runner says so. `--no-reuse` is only for a suspected flaky test. Never wait with `sleep`: run it in the background and end the turn (`scripts/no_long_sleep.py` refuses 5 s or more in Claude Code).
 
 - `animation/` or its contracts: in `animation`, `npm run build`, `npm test` and
   `npm run lint:determinism`; in `animation/render`, `npm test`. When the renderer, the runtime

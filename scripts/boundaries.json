@@ -249,7 +249,7 @@
         {"name": "Testes", "what": "Roda os testes certos para o que mudou, sem travar o computador.", "at": ["run_tests.py", "testrunner", "suite_map.py"]},
         {"name": "Fiscal das ligações", "what": "Reprova quando um módulo passa a usar outro sem estar combinado. É de onde sai este desenho.", "at": ["boundaries.py", "boundaries.json"]},
         {"name": "Fiscal dos guias", "what": "Confere se os guias dos agentes estão completos e em dia.", "at": ["check_skills.py", "skills_catalog.py"]},
-        {"name": "Trabalho em equipe", "what": "Deixa vários agentes mexerem no sistema sem um apagar o do outro.", "at": ["agent_folder.py", "commit_paths.py"]}
+        {"name": "Trabalho em equipe", "what": "Deixa vários agentes mexerem no sistema sem um apagar o do outro.", "at": ["agent_folder.py", "commit_paths.py", "no_long_sleep.py"]}
       ]}],
       "entries": [
         {"says": "A ferramenta que acompanha tudo o que um programa abriu.", "door": ["testrunner"]},
