@@ -256,6 +256,26 @@ Vale se a decisão 2 for **a**.
 - **Retirar o retrato:** depois do último `confere`, em que só podem restar diferenças dos casos de `EXPECTED`, cada uma julgada por escrito, saem do repositório `scripts/retrato_modulos.py`, `scripts/retrato/`, o teste deles e a linha em `skills/internas.json`.
 - **Outras máquinas:** depois de receber a versão, instalar a peça do carrossel (decisão 3). Os caches continuam valendo.
 
+### Etapa 11. Documentação revista e diagrama dos módulos
+
+Pedido do usuário em 29/12/2026: «eu quero que a documentacao do projeto seja revista, acho que esta desatualizada e esta faltando diagramas. Quero principalmente o diagrama dos modulos e seu inteiror e como conversam. Seria legal se fosse tipo, eu posso clicar no balao do fluxograma e ele expande e mostra aonde conecta e tudo mais.» Vem depois da etapa 10 e das etapas da Edição que entrarem na mesma entrega, para descrever o sistema como ficou.
+
+**O diagrama, no começo de `docs/index.html#arquitetura`**
+- Um balão por módulo, com nome, ícone e uma frase do que ele faz. As linhas dizem quem usa quem.
+- Clicar num balão o abre no lugar: as partes de dentro, o que cada uma faz, por onde os outros entram (as portas) e as ligações dele, com o motivo de cada uma em palavras simples. O resto fica apagado. Clicar numa ligação leva ao módulo do outro lado; clicar fora ou Esc volta.
+- Também pelo teclado e no celular. Endereço próprio por módulo, para mandar o link de um deles aberto. Sem JavaScript, a mesma informação aparece em lista.
+- Sai do código, não da mão: os módulos, as portas, as ligações e os motivos vêm de `scripts/boundaries.json` e da leitura de `scripts/boundaries.py`. Um comando refaz o desenho, e um teste reprova quando ele ficou velho. O que a lista ainda não tem (a frase e as partes de cada módulo) entra nela, ao lado do módulo.
+- Uma página só, escura, sem nada baixado da internet, com o desenho dos outros diagramas da documentação.
+
+**Outros desenhos, só onde ajudam:** o caminho de um vídeo da entrada à entrega, a fila de trabalhos, a Edição (tela, versão gravada, prévia e render) e o anúncio vertical.
+
+**A revisão**
+- Cada capítulo de `docs/index.html` conferido com o código: o que mudou se corrige, o que não existe mais sai, o que falta entra. Já se sabe de um: o título «Oito módulos, cada um com um ofício».
+- Também `README.md`, os guias das pastas, `AGENTS.md` e `docs/funcionalidades_edicao_casos_de_uso.md`. Pasta vazia e texto repetido saem, com a lista mostrada antes ao usuário.
+- Onde der, a conferência vira teste: arquivo, comando, rota e contrato citados existem.
+
+**Pronto quando:** alguém que nunca viu o sistema entende pelo diagrama o que cada módulo faz e com quem fala, e o usuário aprova o desenho por uma prova na tela antes de o resto ser desenhado.
+
 ## 5. O paralelismo
 
 ### Quem depende de quem
