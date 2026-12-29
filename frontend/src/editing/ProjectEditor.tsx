@@ -140,6 +140,7 @@ export default function ProjectEditor({ projectId, picker, onChanged }: {
       <div hidden={panel !== 'renders'}>
         <ProjectCuts project={project} segments={transcript?.segments} job={renderJob} busy={busy} onCancel={() => void run(cancelProcessing)} onRetry={clipId => void run(async () => {
           setJob(await request<Job>('/clips/' + clipId + '/render', { method: 'POST' }))
+          await refresh()
           setMessage('Corte na fila para gerar.')
         })} onChanged={refresh} />
       </div>

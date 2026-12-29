@@ -28,6 +28,14 @@ test('the state of a cut is said in Portuguese, and one cut is not «1 cortes»'
   assert.match(await text('.project-summary p'), / · 2 cortes · /)
 })
 
+test('a cancelled cut can be asked again, and its card says at once that it waits', { skip }, async () => {
+  await open('&clip=cancelled')
+  assert.equal(await text('.clip .status'), 'Cancelado')
+  await page.click('[...document.querySelectorAll(".clip button")].find(button => button.textContent === "Tentar novamente")')
+  await page.until('document.querySelector(".clip .status").textContent === "Na fila"')
+  assert.equal(await page.evaluate('window.asked[0].url'), '/clips/c1/render')
+})
+
 test('the bar of a cut shows what the server says between the start and the end', { skip }, async () => {
   await open()
   assert.equal(await page.evaluate('document.querySelector("[aria-label=\\"Progresso do render\\"]").value'), 5)
