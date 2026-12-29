@@ -44,6 +44,7 @@ python scripts/agent_folder.py --base <plano>                                   
 - **Junte primeiro, teste depois.** Entregas que ficam prontas perto uma da outra entram juntas, e o grupo é testado uma vez. Falhou? Repita só o que falhou para achar de qual delas veio. Não espere uma entrega demorada só para aumentar o grupo.
 - **O que passou não roda de novo.** O rodador reconhece os mesmos arquivos em outra pasta e com outro commit, e diz `REAPROVEITADO`. Isso é resposta, não falta de teste. `--no-reuse` só com suspeita de teste que falha de vez em quando.
 - **Um teste para cada comportamento que pode dar errado,** não um para cada detalhe. Antes de criar, procure o que já percebe o mesmo defeito e aumente aquele. Sobra teste? Prove plantando o defeito: só sai o que outro também pega.
+- **Rodada longa tem vigia.** Acima de 2 minutos, ligue junto `python scripts/run_log.py --watch`, na mesma pasta: ele escreve uma linha na hora em que uma suíte falha e termina com a rodada, também quando ela morre. No Claude Code, pela ferramenta Monitor com o prazo máximo (30 min); se o prazo acabar antes da rodada, ligue de novo. Falhou: prepare o conserto enquanto o resto roda, sem mudar a pasta em teste, e a coordenação conta ao usuário na hora, sem esperar a pergunta.
 - Antes de medir tempo ou memória, espere os agentes pararem e use `--measure`. Número tirado com a máquina cheia é provisório, e se diz isso.
 
 ## Máquina

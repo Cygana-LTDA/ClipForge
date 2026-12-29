@@ -187,6 +187,41 @@ def test_a_runner_that_was_killed_is_told_by_the_next_one(tmp_path):
     assert [line["what"] for line in run_log.read(folder)] == ["x", "y", *("z" for _ in after)]        # told once
 
 
+def test_who_watches_knows_of_a_failure_while_the_run_goes_on(tmp_path, capsys):
+    log = run_log.Log(tmp_path, tmp_path, {"asked": time.time(), "what": "--full", "suites": {}, "where": {"folder": "minha"}})
+    other = run_log.Log(tmp_path, tmp_path, {"asked": time.time(), "what": "de outra pasta", "where": {"folder": "outra"}})
+    log.case("scripts").took([Timed("a.py", "test_a", failed=True, error="AssertionError: falta a regra")])
+    said = []
+
+    def next_step(_seconds: float) -> None:
+        said.append(capsys.readouterr().out)
+        if len(said) == 1:
+            log.ended("scripts", 1)
+            log.case("api")                                              # the next suite does not hide it
+        elif len(said) == 4:
+            log.end(1, suites={"scripts": 1, "api": 0})
+    assert run_log.watch(tmp_path, "minha", next_step) == 1
+    assert said[0] == "" and said[2:] == ["", ""]                         # once, and at the next look
+    assert "FALHOU scripts, e a rodada continua" in said[1] and "falta a regra" in said[1]
+    end = capsys.readouterr().out
+    assert end.startswith("ACABOU, com falha") and "outra pasta" not in end
+    other.end(0, suites={})
+
+
+def test_the_watcher_tells_a_clean_end_a_dead_runner_and_that_there_is_nothing_to_watch(tmp_path, capsys):
+    clean, dead = (run_log.Log(tmp_path, tmp_path, {"asked": time.time(), "what": what, "suites": {}, "where": {"folder": "x"}}) for what in ("a", "b"))
+
+    def next_step(_seconds: float) -> None:
+        if clean.handle.closed:
+            dead.handle.close()                                          # killed: the lock goes away and no line is written
+        else:
+            clean.end(0, suites={"core": 0})
+    assert run_log.watch(tmp_path, "x", next_step) == 1
+    assert capsys.readouterr().out.splitlines() == ["ACABOU, tudo passou: a", "ACABOU SEM RESULTADO, o rodador morreu: b"]
+    assert run_log.watch(tmp_path, "vazia", lambda _seconds: None) == 1
+    assert "nada a vigiar" in capsys.readouterr().out
+
+
 def test_a_failure_that_does_not_come_back_over_the_same_tree_is_told_apart(ask, tmp_path):
     comes_and_goes = f"from pathlib import Path\ndef test_a():\n  p = Path({str(tmp_path / 'ja')!r})\n  if not p.exists(): p.touch(); assert False\ndef test_b(): pass\n"
     assert ask(comes_and_goes)["cause"] == "teste"

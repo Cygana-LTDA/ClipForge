@@ -263,6 +263,7 @@ API_FOLDERS = {
 # (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).
 # Every matching rule applies.
 CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
+    (r"\.claude/settings\.json$", {"scripts": ["test_no_long_sleep.py"]}),
     (r"backend/src/ClipForge\.Core/", {"core": None, "api": None}),
     (rf"backend/src/ClipForge\.Api/(?!Services/({'|'.join(API_FOLDERS)})/)", {"api": None}),
     *((rf"backend/src/ClipForge\.Api/Services/{folder}/", {"api": ["--filter", "|".join(f"FullyQualifiedName~{name}" for name in (*tests, *API_ALWAYS))]})

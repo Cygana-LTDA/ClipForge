@@ -24,6 +24,8 @@ import time_limit
 from testrunner import (builds, commands, common, execution, kept_results, lanes, machine_turns, new_tests, outputs, rendering, reporting, reserves, rooms,
                         suite_run, timing)
 
+WATCH_FROM_S = 120          # a run foreseen to be this long tells how to know of a failure before its end
+
 
 @dataclass
 class Request:
@@ -214,6 +216,8 @@ class Round:
         guess = timing.only_a_guess(waiting, changed)
         if not self.said_expected and any(waiting.values()):
             common.say(f"tempo previsto: {expected:.0f} s" + (", só um palpite, porque há teste pedido que nunca rodou aqui: não passa à frente de quem espera" if guess else ""))
+            if expected >= WATCH_FROM_S:
+                common.say("para saber de uma falha na hora, ligue o vigia: python scripts/run_log.py --watch")
             self.said_expected = True
         short = short and not guess             # what nobody timed does not pass ahead as a short run
         light = reserves.light_ram_mib(waiting, expected) if lane == common.LIGHT else None
@@ -269,6 +273,7 @@ class Round:
             for name, focused in todo.items():
                 record = self.run_together(turn, name, focused) or self.run_one(turn, name, focused)
                 self.results[name] = record["code"]
+                self.log.ended(name, record["code"])
                 self.counts.append(record["tests"])
                 self.new_tests_s += record["newTestsS"]
                 self.deselected += record["deselected"]

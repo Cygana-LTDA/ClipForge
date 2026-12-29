@@ -2,6 +2,7 @@
 
     python scripts/run_log.py                    the runs of the last 24 h that did not end clean, and how many of each cause
     python scripts/run_log.py --hours 6 --json   every run of the period, one JSON per line, for another program
+    python scripts/run_log.py --watch            one line when a suite of this folder fails, and one when the run ends
 
 From Python: `run_log.read(folder, since)`. scripts/run_tests.py writes it, in <its folder>/rodadas-2.jsonl
 (docs/index.html#registro-das-rodadas). The cause comes only from what the run left behind; without proof it is UNKNOWN.
@@ -35,6 +36,7 @@ OUTPUT_BYTES = 3_000_000        # of one suite: the beginning and, above all, th
 OUTPUTS_BYTES, OUTPUTS_KEEP_S = 300_000_000, 7 * 24 * 60 * 60
 TESTS, ERROR_CHARS = 10, 200    # kept of each suite
 _NUMBER = itertools.count(1)
+WATCH_WAIT_S = 60               # for a run to appear: who starts one and the watcher together must not lose it
 RECENT_BYTES = 2_000_000        # how far back a run looks for the failure that it did not repeat
 
 TEST, SLOW, BUILD, MISSING, MEMORY, TIMEOUT, STOPPED, NOTHING, NO_RULE, RUNNER, UNKNOWN = (
@@ -230,6 +232,7 @@ class Log:
     def __init__(self, folder: Path, root: Path, line: dict):
         self.folder, self.root, self.line = folder, root, {"id": f"{time.time_ns()}-{os.getpid()}-{next(_NUMBER)}", **line}      # the clock of Windows repeats
         self.cases: dict[str, Case] = {}
+        self.failing: dict[str, dict] = {}
         self.marker = folder / OPEN / f"{self.line['id']}.json"
         self.handle = None
         with suppress(OSError):                         # only for measuring: a log that fails never fails a run
@@ -246,7 +249,8 @@ class Log:
         with suppress(OSError, ValueError):
             self.handle.seek(0)
             self.handle.truncate()
-            self.handle.write(json.dumps({**self.line, **more}, ensure_ascii=False).encode("utf-8"))
+            failing = {"failing": self.failing} if self.failing else {}
+            self.handle.write(json.dumps({**self.line, **failing, **more}, ensure_ascii=False).encode("utf-8"))
             self.handle.flush()
 
     def case(self, suite: str) -> Case:
@@ -260,6 +264,13 @@ class Log:
         if self.handle:
             self._mark(running=suite)
         return case
+
+    def ended(self, suite: str, code: int) -> None:
+        """A suite ended and the run goes on: whoever watches it knows now, and not when everything ends."""
+        why = self.cases[suite].why(code) if suite in self.cases else {"cause": UNKNOWN} if code else None
+        if why and self.handle:
+            self.failing[suite] = why
+            self._mark()
 
     def _sweep(self) -> None:
         """The runs that died without a word: killed from outside, or the computer went off."""
@@ -280,12 +291,12 @@ class Log:
                 continue
             if not line:
                 continue
-            suite, why = line.pop("running", None), {}
+            suite, why = line.pop("running", None), line.pop("failing", {})
             if suite:
                 output = self.folder / OUTPUTS / f"{line['id']}-{suite}.txt"
                 with suppress(OSError):
                     last = max(last, output.stat().st_mtime)        # the last thing it printed
-                why = {suite: {"cause": STOPPED, "code": 130, "error": "o rodador morreu no meio", "output": f"{OUTPUTS}/{output.name}"}}
+                why[suite] = {"cause": STOPPED, "code": 130, "error": "o rodador morreu no meio", "output": f"{OUTPUTS}/{output.name}"}
                 line["suites"] = {**line.get("suites", {}), suite: 130}
             self._append({**line, "ended": round(last, 1), "exit": 130, "cause": STOPPED, **({"why": why} if why else {})})
 
@@ -409,14 +420,55 @@ def read(folder: Path, since: float = 0.0) -> list[dict]:
     return runs
 
 
+def _told(why: dict) -> str:
+    named = [test["name"] + (f": {test['error']}" if test["error"] else "") for test in why.get("tests", [])]
+    return CAUSES.get(why["cause"], why["cause"]) + "".join(f" | {text}" for text in ([why["error"]] if why.get("error") else []) + named)
+
+
+def watch(folder: Path, name: str, pause=time.sleep) -> int:
+    """Follows the runs of the folder of this name until they end: each failure at once, and how each run ended. A run that was
+    killed writes nothing, and is told too. 0 only when all of them ended clean."""
+    since, told, followed, code, seen = time.time() - 24 * 3600, set(), {}, 0, False
+    say = lambda text: print(text, flush=True)
+    for turn in itertools.count():
+        now = {run["id"]: run for run in alive(folder) if run.get("where", {}).get("folder") == name}
+        for gone in followed.keys() - now.keys():
+            run = next((run for run in read(folder, since) if run.get("id") == gone), None)
+            what = followed.pop(gone).get("what", "")
+            code = code or int(not run or bool(run.get("exit")))
+            if not run:
+                say(f"ACABOU SEM RESULTADO, o rodador morreu: {what}")
+                continue
+            for suite, why in (run.get("why") or {}).items():
+                if (gone, suite) not in told:
+                    say(f"FALHOU {suite}: {_told(why)}")
+            say(f"ACABOU, {'tudo passou' if not run.get('exit') else 'com falha: ' + CAUSES.get(run.get('cause'), 'código ' + str(run['exit']))}: {what}")
+        followed |= now
+        seen = seen or bool(now)
+        for run in now.values():
+            for suite, why in run.get("failing", {}).items():
+                if (run["id"], suite) not in told:
+                    told.add((run["id"], suite))
+                    say(f"FALHOU {suite}, e a rodada continua: {_told(why)}")
+        if seen and not followed:
+            return code
+        if not seen and turn >= WATCH_WAIT_S:
+            say(f"Nenhuma rodada de testes aberta em {name} há {WATCH_WAIT_S} s: nada a vigiar")
+            return 1
+        pause(1)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="O registro das rodadas de teste: como cada uma acabou e por quê.")
     ap.add_argument("--hours", type=float, default=24, metavar="N", help="as últimas N horas (padrão: 24)")
     ap.add_argument("--cause", choices=CAUSES, help="só esta causa")
     ap.add_argument("--json", action="store_true", help="todas as rodadas do período, uma por linha, para outro programa ler")
+    ap.add_argument("--watch", action="store_true", help="segue as rodadas desta pasta e avisa na hora em que uma suíte falha; termina junto com elas")
     options = ap.parse_args(argv)
     jq.utf8_stdio()
     folder = Path(os.environ.get("CLIPFORGE_TEST_LOCK_DIR") or Path.home() / ".cache" / "clipforge" / "run-tests")
+    if options.watch:
+        return watch(folder, Path(__file__).resolve().parents[1].name)
     runs = [run for run in read(folder, time.time() - options.hours * 3600) if not options.cause or run.get("cause") == options.cause]
     if options.json:
         for run in runs:

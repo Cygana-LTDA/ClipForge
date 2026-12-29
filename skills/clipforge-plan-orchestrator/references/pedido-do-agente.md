@@ -30,6 +30,9 @@ Copie no pedido, tirando o que não se aplica:
   sleep, nem uma vez só: se ele acabar antes, você continua parado. Também não fique olhando o --status. A fila não pede
   espera: o próprio run_tests.py aguarda a vez e começa. Só um servidor que está abrindo se espera em laço, de 1 em 1 segundo.
   No Claude Code, uma trava recusa sleep de 5 segundos ou mais na frente.
+- Rodada de testes de mais de 2 minutos: ligue junto o vigia, python scripts/run_log.py --watch (no Claude Code, pela ferramenta
+  Monitor). Ele chama na hora em que uma suíte falha. Leia a falha e prepare o conserto enquanto o resto roda, sem mudar arquivo
+  da pasta em teste. Na entrega, diga o que falhou, mesmo que já esteja consertado.
 - Nunca enfraqueça, pule ou apague teste, nem crie exceção de tempo para passar.
 - Render, Whisper e Blender só pela fila da máquina. Pare só os processos que você abriu.
 - Commit só dos seus arquivos, com python scripts/commit_paths.py e mensagem em português. Sem push e sem merge.
