@@ -10,410 +10,183 @@
 
 /api/animation/brands/{brand}/guide GET
   endereço brand: string
+  usa AnimationEndpoints.Handle
   responde Json JsonObject
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
 
 /api/animation/environment GET
   responde Ok AnimationEnvironmentReport
 
 /api/animation/manifest GET
+  usa AnimationEndpoints.Handle
   responde Bytes
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
 
 /api/animation/projects GET
   responde Ok AnimationProject[]
 
 /api/animation/projects POST
+  usa AnimationEndpoints.Handle
   lê CreateProject
   responde Created AnimationProject
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
 
 /api/animation/projects/{project:guid} GET
   endereço project: Guid
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  usa AnimationEndpoints.Handle
   responde Ok AnimationProjectDetail
 
 /api/animation/projects/{project:guid}/assets GET
   endereço project: Guid
+  usa AnimationEndpoints.Handle
   monta { assetId: Guid; projectId: Guid; kind: string?; fileName: string?; mediaType: string?; bytes: long; sha256: string?; createdAt: DateTimeOffset; video: AnimationAssetVideo?; lottie: AnimationLottieInfo?; url: string? }
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
   responde Ok object[]
 
 /api/animation/projects/{project:guid}/assets POST
   endereço project: Guid
   consulta fileName: string?
+  usa AnimationEndpoints.Handle
   monta { assetId: Guid; projectId: Guid; kind: string?; fileName: string?; mediaType: string?; bytes: long; sha256: string?; createdAt: DateTimeOffset; video: AnimationAssetVideo?; lottie: AnimationLottieInfo?; url: string? }
   responde Created { asset: object?; created: bool }
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
   responde Ok { asset: object?; created: bool }
 
 /api/animation/projects/{project:guid}/assets/{asset:guid} GET
   endereço project: Guid
   endereço asset: Guid
+  usa AnimationEndpoints.Handle
   monta { assetId: Guid; projectId: Guid; kind: string?; fileName: string?; mediaType: string?; bytes: long; sha256: string?; createdAt: DateTimeOffset; video: AnimationAssetVideo?; lottie: AnimationLottieInfo?; url: string? }
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
   responde Ok
 
 /api/animation/projects/{project:guid}/assets/{asset:guid}/content GET
   endereço project: Guid
   endereço asset: Guid
+  usa AnimationEndpoints.Handle
   responde File
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
 
 /api/animation/projects/{project:guid}/assets/{asset:guid}/frames/{name} GET
   endereço project: Guid
   endereço asset: Guid
   endereço name: string
   consulta format: string?
+  usa AnimationEndpoints.Handle
   responde File
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
 
 /api/animation/projects/{project:guid}/current PUT
   endereço project: Guid
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  usa AnimationEndpoints.Handle
   responde Ok AnimationProject
 
 /api/animation/projects/{project:guid}/imports/apply POST
   endereço project: Guid
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.Summary
   monta { document: string?; composition: string?; frame: string?; frames: string?; contactSheet: string?; renders: string?; lint: string? }
-  monta { durationFrames: int; durationSeconds: double; fps: int; brand: string?; documentVersion: int; narration: bool; musicTrackId: string?; sonify: bool; scenes: { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }[]? }
-  monta { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }
   responde Created { project: AnimationProject?; revision: AnimationRevision?; created: bool; replayed: bool; summary: object?; links: object? }
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
   responde Ok { project: AnimationProject?; revision: AnimationRevision?; created: bool; replayed: bool; summary: object?; links: object? }
 
 /api/animation/projects/{project:guid}/imports/preview POST
   endereço project: Guid
-  monta { durationFrames: int; durationSeconds: double; fps: int; brand: string?; documentVersion: int; narration: bool; musicTrackId: string?; sonify: bool; scenes: { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }[]? }
-  monta { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.Summary
   responde Ok { valid: bool; stale: bool; alreadyApplied: bool; importSha256: string?; documentSha256: string?; manifestSha256: string?; currentRevisionId: Guid?; nextRevisionNumber: int; issues: AnimationIssue[]?; summary: object? }
 
 /api/animation/projects/{project:guid}/package POST
   endereço project: Guid
+  usa AnimationEndpoints.Handle
   lê AnimationPackageRequest
   responde File
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
 
 /api/animation/projects/{project:guid}/player-assets POST
   endereço project: Guid
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  usa AnimationEndpoints.Handle
   responde Ok { assets: {string: AnimationPlayerAsset}?; extractedFrames: int }
 
 /api/animation/projects/{project:guid}/revisions GET
   endereço project: Guid
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  usa AnimationEndpoints.Handle
   responde Ok AnimationRevision[]
 
 /api/animation/projects/{project:guid}/revisions POST
   endereço project: Guid
   consulta expectedCurrentRevisionId: string?
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.Summary
   monta { document: string?; composition: string?; frame: string?; frames: string?; contactSheet: string?; renders: string?; lint: string? }
-  monta { durationFrames: int; durationSeconds: double; fps: int; brand: string?; documentVersion: int; narration: bool; musicTrackId: string?; sonify: bool; scenes: { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }[]? }
-  monta { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }
   responde Created { project: AnimationProject?; revision: AnimationRevision?; created: bool; summary: object?; links: object? }
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
   responde Ok { project: AnimationProject?; revision: AnimationRevision?; created: bool; summary: object?; links: object? }
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid} GET
   endereço project: Guid
   endereço revision: Guid
+  usa AnimationEndpoints.Handle
   monta { document: string?; composition: string?; frame: string?; frames: string?; contactSheet: string?; renders: string?; lint: string? }
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
   responde Ok { revision: AnimationRevision?; current: bool; renders: {string: Guid}?; links: object? }
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/composition GET
   endereço project: Guid
   endereço revision: Guid
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  usa AnimationEndpoints.Handle
   responde Text
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/contact-sheet GET
   endereço project: Guid
   endereço revision: Guid
   consulta samples: int??
+  usa AnimationEndpoints.Handle
   responde File
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/document GET
   endereço project: Guid
   endereço revision: Guid
+  usa AnimationEndpoints.Handle
   responde Bytes
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/frames GET
   endereço project: Guid
   endereço revision: Guid
   consulta at: string?
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  usa AnimationEndpoints.Handle
   responde Ok { frames: { frame: int; sha256: string?; url: string? }[]? }
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/frames/{frame:int} GET
   endereço project: Guid
   endereço revision: Guid
   endereço frame: int
+  usa AnimationEndpoints.Handle
   responde File
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/lint POST
   endereço project: Guid
   endereço revision: Guid
-  monta { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }
-  monta { job: JobDto?; projectId: Guid; revisionId: Guid; profile: string?; overlay: AnimationRenderOverlay?; output: { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }?; failure: AnimationRenderFailure?; lint: { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }?; next: string? }
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.StatusBody
   monta { projectId: Guid; revisionId: Guid; documentSha256: string?; blocking: bool; errors: int; warnings: int; layoutFrames: int; motionFrames: int; captureMethod: string?; lintedAt: DateTimeOffset; cached: bool; issues: AnimationIssue[]?; next: string? }
-  monta { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }
   responde Accepted
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
   responde Ok
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/renders POST
   endereço project: Guid
   endereço revision: Guid
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.StatusBody
   lê RenderRequest
-  monta { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }
-  monta { job: JobDto?; projectId: Guid; revisionId: Guid; profile: string?; overlay: AnimationRenderOverlay?; output: { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }?; failure: AnimationRenderFailure?; lint: { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }?; next: string? }
-  monta { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }
   responde Accepted
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
   responde Ok
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/tone GET
   endereço project: Guid
   endereço revision: Guid
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  usa AnimationEndpoints.Handle
   responde Text
 
 /api/animation/renders/{job:guid} GET
   endereço job: Guid
-  monta { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }
-  monta { job: JobDto?; projectId: Guid; revisionId: Guid; profile: string?; overlay: AnimationRenderOverlay?; output: { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }?; failure: AnimationRenderFailure?; lint: { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }?; next: string? }
-  monta { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.StatusBody
   responde Ok
 
 /api/animation/renders/{job:guid}/cancel POST
   endereço job: Guid
-  monta { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }
-  monta { job: JobDto?; projectId: Guid; revisionId: Guid; profile: string?; overlay: AnimationRenderOverlay?; output: { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }?; failure: AnimationRenderFailure?; lint: { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }?; next: string? }
-  monta { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.StatusBody
   responde Accepted
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
 
 /api/animation/renders/{job:guid}/frame-hashes GET
   endereço job: Guid
@@ -428,46 +201,19 @@
 /api/animation/renders/{job:guid}/wait GET
   endereço job: Guid
   consulta timeoutSeconds: int??
-  monta { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }
-  monta { job: JobDto?; projectId: Guid; revisionId: Guid; profile: string?; overlay: AnimationRenderOverlay?; output: { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }?; failure: AnimationRenderFailure?; lint: { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }?; next: string? }
-  monta { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.StatusBody
   responde Ok
 
 /api/animation/tracks GET
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  usa AnimationEndpoints.Handle
   responde Ok { tracks: AnimationMusicTrack[]?; searched: string[]?; notice: string? }
 
 /api/animation/validate POST
   consulta includeComposition: bool??
   consulta projectId: Guid??
-  monta { durationFrames: int; durationSeconds: double; fps: int; brand: string?; documentVersion: int; narration: bool; musicTrackId: string?; sonify: bool; scenes: { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }[]? }
-  monta { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.Summary
   responde Ok { valid: bool; documentSha256: string?; manifestSha256: string?; issues: AnimationIssue[]?; buildNotice: string?; summary: object?; composition: JsonNode? }
 
 /api/candidates/{id:guid}/promote POST
@@ -549,119 +295,47 @@
 
 /api/color/luts/ GET
   consulta retired: bool??
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok ColorLut[]
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/color/luts/ POST
   até 83951616 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok ColorLut
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/color/luts/{sha256} DELETE
   endereço sha256: string
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok ColorLut
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/color/luts/{sha256} GET
   endereço sha256: string
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok ColorLut
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/color/styles/ GET
   consulta retired: bool??
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok Listed[]
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/color/styles/{id:guid} DELETE
   endereço id: Guid
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok Listed
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/color/styles/{id:guid} GET
   endereço id: Guid
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok Listed
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/color/styles/{id:guid} PUT
   endereço id: Guid
   corpo body: JsonElement
   aceita application/json JsonElement
   até 196608 bytes
+  usa SequenceEndpoints.RunResultAsync
   lê Input
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
   responde Ok Listed
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/downloads POST
   corpo input: YoutubeDownloadRequest
@@ -776,67 +450,46 @@
   responde Ok MotionProject[]
 
 /api/motion/projects POST
+  usa MotionEndpoints.Handle
   lê MotionCreate
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
   responde Created MotionWorkspace
-  responde NotFound { error: string? }
-  responde Problem
 
 /api/motion/projects/{project:guid} GET
   endereço project: Guid
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde NotFound { error: string? }
+  usa MotionEndpoints.Handle
   responde Ok MotionWorkspace
-  responde Problem
 
 /api/motion/projects/{project:guid} PUT
   endereço project: Guid
+  usa MotionEndpoints.Handle
   lê MotionSave
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde NotFound { error: string? }
   responde Ok MotionWorkspace
-  responde Problem
 
 /api/motion/projects/{project:guid}/assets POST
   endereço project: Guid
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde NotFound { error: string? }
+  usa MotionEndpoints.Handle
   responde Ok MotionAsset
-  responde Problem
 
 /api/motion/projects/{project:guid}/assets/{id:guid} GET
   endereço project: Guid
   endereço id: Guid
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
+  usa MotionEndpoints.Handle
   responde File
   responde NotFound
-  responde NotFound { error: string? }
-  responde Problem
 
 /api/motion/projects/{project:guid}/revisions/{revision:guid}/frames/{frame:int} GET
   endereço project: Guid
   endereço revision: Guid
   endereço frame: int
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
+  usa MotionEndpoints.Handle
   responde File
-  responde NotFound { error: string? }
-  responde Problem
 
 /api/motion/projects/{project:guid}/revisions/{revision:guid}/render POST
   endereço project: Guid
   endereço revision: Guid
+  usa MotionEndpoints.Handle
   responde Accepted JobDto
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde NotFound { error: string? }
   responde Ok JobDto
-  responde Problem
 
 /api/motion/renders/{id:guid} GET
   endereço id: Guid
@@ -911,15 +564,13 @@
   consulta language: string?
   consulta limit: int??
   consulta offset: int??
-  responde BadRequest { code: string?; error: string? }
-  responde Json { code: string?; error: string? }
+  usa OpportunityEndpoints.ExecuteAsync
   responde Ok OpportunityList
 
 /api/opportunities/ POST
   aceita application/json ManualOpportunityInput
+  usa OpportunityEndpoints.ExecuteAsync
   lê ManualOpportunityInput
-  responde BadRequest { code: string?; error: string? }
-  responde Json { code: string?; error: string? }
   responde Ok OpportunityDetail
 
 /api/opportunities/imports/apply POST
@@ -930,9 +581,8 @@
 
 /api/opportunities/trends/collect POST
   aceita application/json TrendsCollectionInput
+  usa OpportunityEndpoints.ExecuteAsync
   lê TrendsCollectionInput
-  responde BadRequest { code: string?; error: string? }
-  responde Json { code: string?; error: string? }
   responde Ok OpportunityIngestResult
 
 /api/opportunities/trends/status GET
@@ -940,16 +590,14 @@
 
 /api/opportunities/{id:guid} GET
   endereço id: Guid
-  responde BadRequest { code: string?; error: string? }
-  responde Json { code: string?; error: string? }
+  usa OpportunityEndpoints.ExecuteAsync
   responde Ok OpportunityDetail
 
 /api/opportunities/{id:guid}/review POST
   endereço id: Guid
   aceita application/json OpportunityReviewInput
+  usa OpportunityEndpoints.ExecuteAsync
   lê OpportunityReviewInput
-  responde BadRequest { code: string?; error: string? }
-  responde Json { code: string?; error: string? }
   responde Ok OpportunityDetail
 
 /api/performance-imports POST
@@ -963,10 +611,8 @@
 
 /api/production-projects/ POST
   aceita application/json CreateProductionRequest
+  usa ProductionEndpoints.WriteAsync
   lê CreateProductionRequest
-  responde Created ProductionDetail
-  responde Json { code: string?; error: string? }
-  responde Ok ProductionDetail
 
 /api/production-projects/{id:guid} GET
   endereço id: Guid
@@ -1007,10 +653,8 @@
 /api/production-projects/{id:guid}/cancel POST
   endereço id: Guid
   aceita application/json CancelProductionRequest
+  usa ProductionEndpoints.WriteAsync
   lê CancelProductionRequest
-  responde Created ProductionDetail
-  responde Json { code: string?; error: string? }
-  responde Ok ProductionDetail
 
 /api/production-projects/{id:guid}/narration/ GET
   endereço id: Guid
@@ -1204,19 +848,15 @@
 /api/production-projects/{id:guid}/revisions POST
   endereço id: Guid
   aceita application/json CreateProductionRevisionRequest
+  usa ProductionEndpoints.WriteAsync
   lê CreateProductionRevisionRequest
-  responde Created ProductionDetail
-  responde Json { code: string?; error: string? }
-  responde Ok ProductionDetail
 
 /api/production-projects/{id:guid}/revisions/{revisionId:guid}/review POST
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewProductionRevisionRequest
+  usa ProductionEndpoints.WriteAsync
   lê ReviewProductionRevisionRequest
-  responde Created ProductionDetail
-  responde Json { code: string?; error: string? }
-  responde Ok ProductionDetail
 
 /api/production-projects/{id:guid}/script/ GET
   endereço id: Guid
@@ -1336,12 +976,9 @@
 /api/projects/local POST
   corpo input: LocalSourceRequest
   aceita application/json LocalSourceRequest
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
+  usa SourceEndpoints.RunAsync
   responde Created ProjectDto
-  responde NotFound { error: string? }
   responde Ok ProjectDto
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{id:guid} DELETE
   endereço id: Guid
@@ -1425,64 +1062,28 @@
 /api/projects/{projectId:guid}/sequence/ GET
   endereço projectId: Guid
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceState
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/broll-assets/ GET
   endereço projectId: Guid
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceBrollAsset[]
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/broll-assets/ POST
   endereço projectId: Guid
   até 268500992 bytes
+  usa SequenceEndpoints.RunResultAsync
   escreve Entry
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
   responde Ok SequenceBrollAsset
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/broll-assets/{assetId}/content GET
   endereço projectId: Guid
   endereço assetId: string
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/capabilities GET
   endereço projectId: Guid
@@ -1496,17 +1097,8 @@
   consulta licenseConfirmed: bool??
   aceita application/json JsonElement
   até 196608 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/color/notices POST
   endereço projectId: Guid
@@ -1514,66 +1106,30 @@
   consulta size: int??
   aceita application/json JsonElement
   até 196608 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceColorNotices
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/color/range POST
   endereço projectId: Guid
   corpo input: JsonElement
   aceita application/json JsonElement
   até 196608 bytes
+  usa SequenceEndpoints.RunResultAsync
   lê ColorWhiteRequest
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
   responde Ok ColorRange
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/color/skin-mask POST
   corpo skin: SkinMaskRequest
   aceita application/json SkinMaskRequest
   até 196608 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok GradeMask
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/color/source GET
   endereço projectId: Guid
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceColorSource
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/color/table POST
   endereço projectId: Guid
@@ -1582,89 +1138,44 @@
   consulta draft: bool??
   aceita application/json JsonElement
   até 196608 bytes
+  usa SequenceEndpoints.RunResultAsync
   escreve ColorSteps
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
   responde Bytes
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/color/white POST
   endereço projectId: Guid
   corpo input: JsonElement
   aceita application/json JsonElement
   até 196608 bytes
+  usa SequenceEndpoints.RunResultAsync
   lê ColorWhiteRequest
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
   responde Ok ColorWhite
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/current PUT
   endereço projectId: Guid
   corpo input: SelectSequenceRequest
   aceita application/json SelectSequenceRequest
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceRevision
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/montage/apply POST
   endereço projectId: Guid
   corpo input: JsonElement
   aceita application/json JsonElement
   até 262144 bytes
+  usa SequenceEndpoints.RunResultAsync
   lê ClipMontage
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
   responde Ok MontageResponse
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/montage/preview POST
   endereço projectId: Guid
   corpo input: JsonElement
   aceita application/json JsonElement
   até 262144 bytes
+  usa SequenceEndpoints.RunResultAsync
   lê ClipMontage
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
   responde Ok MontageResponse
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/montage/preview/frame POST
   endereço projectId: Guid
@@ -1672,102 +1183,46 @@
   corpo input: JsonElement
   aceita application/json JsonElement
   até 262144 bytes
+  usa SequenceEndpoints.RunResultAsync
   lê ClipMontage
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/music-assets/ GET
   endereço projectId: Guid
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceMusicAsset[]
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/music-assets/ POST
   endereço projectId: Guid
   até 268500992 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceMusicAsset
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/music-assets/{assetId}/content GET
   endereço projectId: Guid
   endereço assetId: string
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/operations/apply POST
   endereço projectId: Guid
   corpo input: JsonElement
   aceita application/json JsonElement
   até 196608 bytes
-  lê AssemblyOperation
-  lê Envelope
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceAssemblyContract.Parse
+  usa SequenceEndpoints.RunResultAsync
   responde Ok AssemblyResult
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/operations/preview POST
   endereço projectId: Guid
   corpo input: JsonElement
   aceita application/json JsonElement
   até 196608 bytes
-  lê AssemblyOperation
-  lê Envelope
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceAssemblyContract.Parse
+  usa SequenceEndpoints.RunResultAsync
   responde Ok AssemblyResult
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/operations/preview/broll/{insertionId:guid} POST
   endereço projectId: Guid
@@ -1775,19 +1230,9 @@
   corpo input: JsonElement
   aceita application/json JsonElement
   até 196608 bytes
-  lê AssemblyOperation
-  lê Envelope
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceAssemblyContract.Parse
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/operations/preview/caption/{operationIndex:int} POST
   endereço projectId: Guid
@@ -1796,19 +1241,9 @@
   corpo input: JsonElement
   aceita application/json JsonElement
   até 196608 bytes
-  lê AssemblyOperation
-  lê Envelope
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceAssemblyContract.Parse
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/operations/preview/graphics/{itemId:guid} POST
   endereço projectId: Guid
@@ -1816,19 +1251,9 @@
   corpo input: JsonElement
   aceita application/json JsonElement
   até 196608 bytes
-  lê AssemblyOperation
-  lê Envelope
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceAssemblyContract.Parse
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/operations/preview/zoom/{operationIndex:int} POST
   endereço projectId: Guid
@@ -1836,52 +1261,24 @@
   corpo input: JsonElement
   aceita application/json JsonElement
   até 196608 bytes
-  lê AssemblyOperation
-  lê Envelope
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceAssemblyContract.Parse
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions POST
   endereço projectId: Guid
   corpo input: SaveSequenceRequest
   aceita application/json SaveSequenceRequest
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceRevision
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid} GET
   endereço projectId: Guid
   endereço revisionId: Guid
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceRevision
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/color/auto POST
   endereço projectId: Guid
@@ -1889,18 +1286,9 @@
   corpo input: JsonElement
   aceita application/json JsonElement
   até 1048576 bytes
+  usa SequenceEndpoints.RunResultAsync
   lê ColorAutoRequest
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
   responde Ok ColorProposalList
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/color/match POST
   endereço projectId: Guid
@@ -1908,18 +1296,9 @@
   corpo input: JsonElement
   aceita application/json JsonElement
   até 1048576 bytes
+  usa SequenceEndpoints.RunResultAsync
   lê ColorMatchRequest
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
   responde Ok ColorProposalList
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/color/skin POST
   endereço projectId: Guid
@@ -1927,34 +1306,16 @@
   corpo input: JsonElement
   aceita application/json JsonElement
   até 1048576 bytes
+  usa SequenceEndpoints.RunResultAsync
   lê ColorSkinRequest
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
   responde Ok ColorProposalList
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/export-estimate GET
   endereço projectId: Guid
   endereço revisionId: Guid
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceExportEstimate
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/review-context GET
   endereço projectId: Guid
@@ -1965,33 +1326,15 @@
   consulta transcriptId: Guid??
   consulta jobId: Guid??
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceReviewContext
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/ GET
   endereço projectId: Guid
   endereço revisionId: Guid
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceReviewJob[]
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/ POST
   endereço projectId: Guid
@@ -1999,52 +1342,25 @@
   corpo input: JsonElement
   aceita application/json JsonElement
   até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
   lê SequenceReviewRequest
   responde Accepted SequenceReviewJob
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid} GET
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceReviewJob
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/alerts/ GET
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequencePerceptionView
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/alerts/{alertId} GET
   endereço projectId: Guid
@@ -2052,17 +1368,8 @@
   endereço jobId: Guid
   endereço alertId: string
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceAlertView
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/alerts/{alertId}/decisions POST
   endereço projectId: Guid
@@ -2072,18 +1379,9 @@
   corpo input: JsonElement
   aceita application/json JsonElement
   até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
   lê SequenceAlertDecisionRequest
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
   responde Ok SequenceAlertDecisionEntry
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/alerts/{alertId}/frames/{frame:long} GET
   endereço projectId: Guid
@@ -2092,17 +1390,8 @@
   endereço alertId: string
   endereço frame: long
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/artifact GET
   endereço projectId: Guid
@@ -2110,17 +1399,8 @@
   endereço jobId: Guid
   consulta download: bool??
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/audio-level/{side} GET
   endereço projectId: Guid
@@ -2129,17 +1409,8 @@
   endereço side: string
   consulta download: bool??
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/audio-recovery/{side} GET
   endereço projectId: Guid
@@ -2148,17 +1419,8 @@
   endereço side: string
   consulta download: bool??
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/pause-cut/{side} GET
   endereço projectId: Guid
@@ -2167,17 +1429,8 @@
   endereço side: string
   consulta download: bool??
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/reframing/frames/{frame:long}/{side} GET
   endereço projectId: Guid
@@ -2186,17 +1439,8 @@
   endereço frame: long
   endereço side: string
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/voice-comparison/{side} GET
   endereço projectId: Guid
@@ -2205,17 +1449,8 @@
   endereço side: string
   consulta download: bool??
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/wait GET
   endereço projectId: Guid
@@ -2225,34 +1460,16 @@
   consulta afterProgress: int??
   consulta timeoutSeconds: int??
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceReviewJob
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/segments/{segmentId:guid}/caption-background GET
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço segmentId: Guid
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame GET
   endereço projectId: Guid
@@ -2261,17 +1478,8 @@
   consulta frame: long
   consulta final: bool??
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame POST
   endereço projectId: Guid
@@ -2283,17 +1491,8 @@
   corpo grade: JsonElement
   aceita application/json JsonElement
   até 393216 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/mask POST
   endereço projectId: Guid
@@ -2305,33 +1504,15 @@
   corpo grade: JsonElement
   aceita application/json JsonElement
   até 196608 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/transcripts GET
   endereço projectId: Guid
   endereço revisionId: Guid
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok AssemblyTranscriptInfo[]
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/transcripts/{transcriptId:guid}/words GET
   endereço projectId: Guid
@@ -2340,17 +1521,8 @@
   consulta startIndex: int??
   consulta count: int??
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok AssemblyWords
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/ GET
   endereço projectId: Guid
@@ -2358,17 +1530,8 @@
   consulta offset: int??
   consulta limit: int??
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceVariantPage
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/ POST
   endereço projectId: Guid
@@ -2376,19 +1539,10 @@
   corpo input: JsonElement
   aceita application/json JsonElement
   até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
   lê SequenceVariantRequest
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
   responde Created SequenceVariantResult
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
   responde Ok SequenceVariantResult
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/preview POST
   endereço projectId: Guid
@@ -2396,35 +1550,17 @@
   corpo input: JsonElement
   aceita application/json JsonElement
   até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
   lê SequenceVariantRequest
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
   responde Ok SequenceVariantPreview
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/{id:guid} GET
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço id: Guid
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
+  usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceVariantResult
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/{id:guid}/files/{name} GET
   endereço projectId: Guid
@@ -2433,55 +1569,34 @@
   endereço name: string
   consulta download: bool??
   até 32768 bytes
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
+  usa SequenceEndpoints.RunResultAsync
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/source-frame GET
   endereço projectId: Guid
   consulta seconds: decimal
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
+  usa SourceEndpoints.RunAsync
   responde File
-  responde NotFound { error: string? }
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/source-pieces/ GET
   endereço projectId: Guid
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde NotFound { error: string? }
+  usa SourceEndpoints.RunAsync
   responde Ok SourcePiecesState
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/source-pieces/ POST
   endereço projectId: Guid
   corpo input: KeepSourceRequest
   aceita application/json KeepSourceRequest
+  usa SourceEndpoints.RunAsync
   responde Accepted SourcePiecesState
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde NotFound { error: string? }
-  responde UnprocessableEntity { error: string? }
 
 /api/projects/{projectId:guid}/source-pieces/{retentionId:guid}/release POST
   endereço projectId: Guid
   endereço retentionId: Guid
   corpo input: ReleaseSourceRequest
   aceita application/json ReleaseSourceRequest
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde NotFound { error: string? }
+  usa SourceEndpoints.RunAsync
   responde Ok SourceReleaseResult
-  responde UnprocessableEntity { error: string? }
 
 /api/radar/ GET
   responde Ok RadarWorkspace
@@ -2493,41 +1608,28 @@
 /api/radar/ideas/{mode}/{key}/status PUT
   endereço mode: string
   endereço key: string
+  usa RadarEndpoints.Handle
   lê RadarStatusUpdate
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde Json { error: string? }
-  responde NotFound { error: string? }
   responde Ok { status: string? }
 
 /api/radar/imports/apply POST
-  escreve { id: Guid; mode: string?; researchedAt: DateTimeOffset; importedAt: DateTimeOffset; sha256: string? }
-  lê RadarResearch
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde Json { error: string? }
-  responde NotFound { error: string? }
+  usa RadarEndpoints.Handle
+  usa RadarStore.ImportAsync
   responde Ok RadarImportResult
 
 /api/radar/imports/preview POST
-  escreve { id: Guid; mode: string?; researchedAt: DateTimeOffset; importedAt: DateTimeOffset; sha256: string? }
-  lê RadarResearch
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde Json { error: string? }
-  responde NotFound { error: string? }
+  usa RadarEndpoints.Handle
+  usa RadarStore.ImportAsync
   responde Ok RadarImportResult
 
 /api/radar/runs/{id:guid}/captures/{name} GET
   endereço id: Guid
   endereço name: string
-  responde File
-  responde NotFound
+  usa RadarEndpoints.Download
 
 /api/radar/runs/{id:guid}/package GET
   endereço id: Guid
-  responde File
-  responde NotFound
+  usa RadarEndpoints.Download
 
 /api/radar/runs/{id:guid}/references/ GET
   endereço id: Guid
@@ -2536,18 +1638,14 @@
 
 /api/radar/runs/{id:guid}/references/ POST
   endereço id: Guid
+  usa RadarEndpoints.Handle
   lê RadarReferenceRequest
   responde Accepted RadarReferenceBatchDto
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde Json { error: string? }
-  responde NotFound { error: string? }
 
 /api/radar/runs/{id:guid}/references/{batchId:guid}/briefing GET
   endereço id: Guid
   endereço batchId: Guid
-  responde File
-  responde NotFound
+  usa RadarEndpoints.Download
 
 /api/radar/runs/{id:guid}/references/{batchId:guid}/items/{index:int}/media GET
   endereço id: Guid
@@ -2560,29 +1658,23 @@
   endereço id: Guid
   endereço batchId: Guid
   endereço index: int
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde Json { error: string? }
+  usa RadarEndpoints.Handle
   responde NotFound
-  responde NotFound { error: string? }
   responde Ok RadarReferenceBatchDto
 
 /api/radar/runs/{id:guid}/references/{batchId:guid}/manifest GET
   endereço id: Guid
   endereço batchId: Guid
-  responde File
-  responde NotFound
+  usa RadarEndpoints.Download
 
 /api/radar/runs/{id:guid}/report GET
   endereço id: Guid
-  responde File
-  responde NotFound
+  usa RadarEndpoints.Download
 
 /api/radar/runs/{id:guid}/scripts/{key} GET
   endereço id: Guid
   endereço key: string
-  responde File
-  responde NotFound
+  usa RadarEndpoints.Download
 
 /api/test-providers/sandbox/performance-imports POST
   corpo input: CreateSandboxPerformanceRequest
@@ -2666,11 +1758,8 @@
 /api/video-plans/ POST
   consulta dryRun: bool??
   aceita application/json CreateVideoPlanRequest
+  usa VideoPlanEndpoints.WriteOrPreviewAsync
   lê CreateVideoPlanRequest
-  responde Created VideoPlanDetail
-  responde Json { code: string?; error: string? }
-  responde Ok VideoPlanDetail
-  responde Ok VideoPlanPreview
 
 /api/video-plans/{id:guid} GET
   endereço id: Guid
@@ -2687,11 +1776,8 @@
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json HandoffVideoPlanRequest
+  usa VideoPlanEndpoints.WriteOrPreviewAsync
   lê HandoffVideoPlanRequest
-  responde Created VideoPlanDetail
-  responde Json { code: string?; error: string? }
-  responde Ok VideoPlanDetail
-  responde Ok VideoPlanPreview
 
 /api/video-plans/{id:guid}/package GET
   endereço id: Guid
@@ -2719,11 +1805,8 @@
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json ReviseVideoPlanRequest
+  usa VideoPlanEndpoints.WriteOrPreviewAsync
   lê ReviseVideoPlanRequest
-  responde Created VideoPlanDetail
-  responde Json { code: string?; error: string? }
-  responde Ok VideoPlanDetail
-  responde Ok VideoPlanPreview
 
 /api/video-plans/{id:guid}/revisions/{revisionId:guid} GET
   endereço id: Guid
@@ -2735,7 +1818,83 @@
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json ReviewVideoPlanThemeRequest
+  usa VideoPlanEndpoints.WriteOrPreviewAsync
   lê ReviewVideoPlanThemeRequest
+
+---- ajudantes ----
+
+AnimationEndpoints.Handle
+  responde Json { code: string?; error: string? }
+  responde Json { code: string?; error: string?; assetId: string? }
+  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
+  responde Json { code: string?; error: string?; expected: string?; actual: string? }
+  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
+  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
+  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
+  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
+  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+
+AnimationEndpoints.StatusBody
+  monta { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }
+  monta { job: JobDto?; projectId: Guid; revisionId: Guid; profile: string?; overlay: AnimationRenderOverlay?; output: { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }?; failure: AnimationRenderFailure?; lint: { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }?; next: string? }
+  monta { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }
+
+AnimationEndpoints.Summary
+  monta { durationFrames: int; durationSeconds: double; fps: int; brand: string?; documentVersion: int; narration: bool; musicTrackId: string?; sonify: bool; scenes: { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }[]? }
+  monta { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }
+
+MotionEndpoints.Handle
+  responde BadRequest { error: string? }
+  responde Conflict { error: string? }
+  responde NotFound { error: string? }
+  responde Problem
+
+OpportunityEndpoints.ExecuteAsync
+  responde BadRequest { code: string?; error: string? }
+  responde Json { code: string?; error: string? }
+
+ProductionEndpoints.WriteAsync
+  responde Created ProductionDetail
+  responde Json { code: string?; error: string? }
+  responde Ok ProductionDetail
+
+RadarEndpoints.Download
+  responde File
+  responde NotFound
+
+RadarEndpoints.Handle
+  responde BadRequest { error: string? }
+  responde Conflict { error: string? }
+  responde Json { error: string? }
+  responde NotFound { error: string? }
+
+RadarStore.ImportAsync
+  escreve { id: Guid; mode: string?; researchedAt: DateTimeOffset; importedAt: DateTimeOffset; sha256: string? }
+  lê RadarResearch
+
+SequenceAssemblyContract.Parse
+  lê AssemblyOperation
+  lê Envelope
+
+SequenceEndpoints.RunResultAsync
+  responde BadRequest Refused
+  responde BadRequest RefusedOperation
+  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
+  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
+  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
+  responde Conflict { error: string? }
+  responde Json { code: string?; error: string? }
+  responde NotFound Refused
+  responde UnprocessableEntity Refused
+  responde UnprocessableEntity { error: string? }
+
+SourceEndpoints.RunAsync
+  responde BadRequest { error: string? }
+  responde Conflict { error: string? }
+  responde NotFound { error: string? }
+  responde UnprocessableEntity { error: string? }
+
+VideoPlanEndpoints.WriteOrPreviewAsync
   responde Created VideoPlanDetail
   responde Json { code: string?; error: string? }
   responde Ok VideoPlanDetail
