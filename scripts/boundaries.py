@@ -334,11 +334,14 @@ def through_door(name: str, door: list[str]) -> bool:
 
 
 def copies(code: Code, resources: list[dict]) -> list[str]:
-    """Who does by itself what has a place of its own. A copy by another name, with no mark, passes: only a review sees it."""
+    """Who does by itself what has a place of its own. A copy by another name, with no mark, passes: only a review sees it.
+
+    `words`: every text that the mark finds has one of them. Looking for a word first is what keeps a mark that begins with no fixed text cheap."""
     out = []
     for rule in resources:
         mark, home, others = re.compile(rule["mark"]), tuple(rule["home"]), rule["others"]
-        having = {path for path, text in code.texts.items() if mark.search(text) and mark.search(COMMENT_LINE.sub("", text))}
+        words = rule.get("words", [""])
+        having = {path for path, text in code.texts.items() if any(w in text for w in words) and mark.search(text) and mark.search(COMMENT_LINE.sub("", text))}
         out += [f"cópia nova: {path} faz por conta própria «{rule['what']}», que mora em {', '.join(home)}"
                 for path in sorted(having) if not path.startswith(home) and path not in others]
         out += [f"{path} não faz mais «{rule['what']}»: tire de resources" for path in others if path not in having]

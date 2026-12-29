@@ -79,10 +79,8 @@
     "scene3d -> scheduler": {"why": "a fila da máquina é de todos"},
     "scene3d -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "scene3d -> verticalad": {
-      "why": "a pessoa, a cor e a legenda da sala são as do anúncio, pelo código dele",
-      "door": ["verticalad.scripts.montagem.for_scene3d"],
-      "debt_note": "o piloto monta o anúncio pelo comando build.py, e nenhuma das duas portas cobre isso",
-      "debt": {"scene3d/person/adlink.py": ["verticalad/scripts/montagem/build.py"]}
+      "why": "a pessoa, a cor e a legenda da sala são as do anúncio, pelo código dele; o piloto monta o anúncio pelo comando",
+      "door": ["verticalad.scripts.montagem.for_scene3d", "verticalad/scripts/montagem/build.py"]
     },
     "scheduler -> scripts": {"why": "a medida da vez usa de propósito a árvore de processos dos testes, só na hora de medir", "door": ["testrunner"]},
     "skills/clipforge-animation-benchmarks -> audio": {"why": "a bancada compara vozes com os textos e as medidas da narração", "door": ["audio.narracao"]},
@@ -168,6 +166,7 @@
     },
     {
       "what": "rodar a rede que recorta a pessoa",
+      "words": ["downsample_ratio"],
       "mark": "[\"']downsample_ratio[\"']|\\bdownsample_ratio\\s*=",
       "home": ["media/matte.py"],
       "others": {}
@@ -180,12 +179,14 @@
     },
     {
       "what": "desenhar um quadro do carrossel",
+      "words": ["paintFrame", "paintSceneFrame", "pillBox"],
       "mark": "\\b(?:function|const|let|def) (?:paintFrame|paintSceneFrame|pillBox)\\b",
       "home": ["carousel/canvas.mjs"],
       "others": {}
     },
     {
       "what": "abrir a porta do anúncio no Cenário 3D",
+      "words": ["for_scene3d"],
       "mark": "\\b(?:import|from)\\s[^\\n]*\\bfor_scene3d\\b|import_module\\([^)\\n]*for_scene3d",
       "home": ["scene3d/person/adlink.py"],
       "others": {}
