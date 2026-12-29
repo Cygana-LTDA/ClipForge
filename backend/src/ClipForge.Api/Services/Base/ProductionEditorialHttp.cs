@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.Features;
 
-namespace ClipForge.Api.Services.Production;
+namespace ClipForge.Api.Services.Base;
 
 internal static class ProductionEditorialHttp
 {
@@ -21,7 +21,7 @@ internal static class ProductionEditorialHttp
         CancellationToken ct) where T : class
     {
         if (!request.Headers.TryGetValue("Idempotency-Key", out var keys) || keys.Count != 1
-            || !ProductionProjectService.IsIdentifier(keys[0]))
+            || !RequestIdentifier.IsIdentifier(keys[0]))
             return Task.FromResult(Error(StatusCodes.Status400BadRequest, "invalid_idempotency_key",
                 "Informe um único Idempotency-Key válido de até 128 caracteres."));
         return WithBodyAsync<T>(request, async input => Results.Ok(await mutate(input, keys[0]!)), ct);

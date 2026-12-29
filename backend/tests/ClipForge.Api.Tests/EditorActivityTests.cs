@@ -178,7 +178,7 @@ public sealed class EditorActivityTests : IAsyncLifetime
 
         foreach (var stranger in new[] { outside, foreign })
         {
-            var refused = await Assert.ThrowsAsync<ClipForge.Api.Services.Production.ProductionRequestException>(() =>
+            var refused = await Assert.ThrowsAsync<ProductionRequestException>(() =>
                 service.RecordAsync(Batch(new EditorActivityEventInput(0, now, "command", "clip-cut", stranger)), default));
             Assert.Equal("activity_revision_not_found", refused.Code);
         }

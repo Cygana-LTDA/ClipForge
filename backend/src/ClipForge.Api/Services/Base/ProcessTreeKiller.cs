@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Services.Base;
 
 /// <summary>
 /// Terminates a process and every descendant. <see cref="Process.Kill(bool)"/> is not enough on Windows when the root

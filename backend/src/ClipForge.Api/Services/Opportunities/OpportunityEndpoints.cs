@@ -1,5 +1,4 @@
 using System.Text.Json;
-using ClipForge.Api.Services.Production;
 using static ClipForge.Api.Services.Opportunities.OpportunityRules;
 
 namespace ClipForge.Api.Services.Opportunities;
@@ -86,7 +85,7 @@ internal static class OpportunityEndpoints
 
     private static string Key(HttpRequest request)
     {
-        if (!request.Headers.TryGetValue("Idempotency-Key", out var keys) || keys.Count != 1 || !IsIdentifier(keys[0]))
+        if (!request.Headers.TryGetValue("Idempotency-Key", out var keys) || keys.Count != 1 || !RequestIdentifier.IsIdentifier(keys[0]))
             throw Invalid("invalid_idempotency_key", "Informe um único Idempotency-Key válido.");
         return keys[0]!;
     }

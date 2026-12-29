@@ -4,7 +4,7 @@ using ClipForge.Api.Models;
 using ClipForge.Api.Services.Scheduling;
 using Microsoft.EntityFrameworkCore;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Services.Jobs;
 
 /// <summary>
 /// Says to the person why a queued job has not started. The machine scheduler writes the reason in the job's ticket

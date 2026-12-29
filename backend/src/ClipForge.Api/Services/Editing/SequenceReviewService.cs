@@ -123,7 +123,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var parsed = edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value));
         await using var source = File.OpenRead(project.SourcePath);
         var fileHash = await HashAsync(source, ct);
-        var kept = Sources.KeptSource.Of(project);
+        var kept = KeptSource.Of(project);
         // After a release the file holds only pieces. The frames are the same, so what identifies a result is still the original.
         var actualHash = kept is null ? fileHash : fileHash == kept.FileSha256 ? kept.Source.Sha256 : null;
         if (actualHash != document.Source.Sha256)

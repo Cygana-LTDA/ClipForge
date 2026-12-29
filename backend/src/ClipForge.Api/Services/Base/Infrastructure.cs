@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Services.Base;
 
 public sealed record StorageOptions
 {
@@ -170,17 +170,4 @@ public sealed class ProcessFailedException(string executable, ProcessResult resu
     // an NTSTATUS (0xC0000005 is an access violation), readable only in hexadecimal.
     private static string ExitCodeText(int code) => code < -1 ? $"0x{code:X8}" : code.ToString(System.Globalization.CultureInfo.InvariantCulture);
     private static string LastLines(string text) => string.Join(Environment.NewLine, text.Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(8));
-}
-
-public static class ProjectValidation
-{
-    public static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase) { ".mp4", ".mov", ".mkv" };
-    public static string? ValidateInterval(double start, double end, double duration)
-    {
-        if (double.IsNaN(start) || double.IsInfinity(start) || start < 0) return "O início deve ser zero ou maior.";
-        if (double.IsNaN(end) || double.IsInfinity(end) || end <= start) return "O fim deve ser maior que o início.";
-        if (end > duration + 0.05) return "O intervalo ultrapassa a duração do vídeo.";
-        if (end - start > 180) return "O corte pode ter no máximo 3 minutos.";
-        return null;
-    }
 }

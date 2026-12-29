@@ -92,7 +92,7 @@ internal sealed partial record SequenceRenderPlan
             var segment = segments[item.SegmentId];
             var stream = streams[item.Source!.StreamIndex];
             var (rate, from, to) = NativeSamples(stream, item.Source!);
-            Sources.KeptSource.Require(Kept, segment.SourceStartSeconds, segment.SourceEndSeconds);
+            KeptSource.Require(Kept, segment.SourceStartSeconds, segment.SourceEndSeconds);
             var margin = around ? SequenceVoiceFilters.WarmSeconds * rate : 0;
             (from, to) = (from - margin, to + margin);
             if (parts.Count > 0 && parts[^1] is var last && last.Stream.Index == stream.Index && from >= last.From && from <= last.To)

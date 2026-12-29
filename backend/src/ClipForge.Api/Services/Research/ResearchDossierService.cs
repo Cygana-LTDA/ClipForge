@@ -153,9 +153,9 @@ public sealed class ResearchDossierService(
         Func<AppDbContext, DateTimeOffset, CancellationToken, Task<Guid>> apply, CancellationToken ct)
     {
         ProductionProjectService.ValidateActor(actor);
-        if (!ProductionProjectService.IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw BadRequest("invalid_idempotency_key", "Informe um Idempotency-Key válido de até 128 caracteres.");
-        var fingerprint = ProductionArtifactStore.GetHash(
+        var fingerprint = ContentDigest.GetHash(
             JsonSerializer.SerializeToUtf8Bytes(new { version = 1, action, id, body }, ProductionJson.Options));
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await db.Database.OpenConnectionAsync(ct);

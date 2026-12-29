@@ -173,7 +173,7 @@ public sealed class TimelineServiceTests
             {
                 Id = Guid.NewGuid(), ProductionProjectId = projectId, NarrationRevisionId = first.NarrationRevisionId,
                 ScriptRevisionId = first.ScriptRevisionId, Number = first.Number + 1, CreatedAt = DateTimeOffset.UtcNow,
-                DocumentJson = json, DocumentSha256 = ProductionArtifactStore.GetHash(System.Text.Encoding.UTF8.GetBytes(json)),
+                DocumentJson = json, DocumentSha256 = ContentDigest.GetHash(System.Text.Encoding.UTF8.GetBytes(json)),
             };
             db.Add(asset);
             db.Add(revision);

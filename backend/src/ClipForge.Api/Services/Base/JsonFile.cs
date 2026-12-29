@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Services.Base;
 
 /// <summary>A JSON document in a file of its own: whoever reads finds the old one or the new one, never a part of it.</summary>
 internal static class JsonFile

@@ -200,7 +200,7 @@ public sealed partial class NarrationService(
         Func<AppDbContext, OperationTarget, CancellationToken, Task<T>> read, CancellationToken ct)
     {
         ProductionProjectService.ValidateActor(actor);
-        if (!ProductionProjectService.IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw BadRequest("invalid_idempotency_key", "Informe um Idempotency-Key válido de até 128 caracteres.");
         var fingerprint = Hash(new { version = 1, action, id, payload });
         return WithTransactionAsync(write: true, async (db, token) =>
@@ -329,7 +329,7 @@ public sealed partial class NarrationService(
     }
 
     private static string Serialize<T>(T value) => JsonSerializer.Serialize(value, ProductionJson.Options);
-    private static string Hash<T>(T value) => ProductionArtifactStore.GetHash(JsonSerializer.SerializeToUtf8Bytes(value, ProductionJson.Options));
+    private static string Hash<T>(T value) => ContentDigest.GetHash(JsonSerializer.SerializeToUtf8Bytes(value, ProductionJson.Options));
     private static ProductionRequestException BadRequest(string code, string message) => new(StatusCodes.Status400BadRequest, code, message);
     private static ProductionRequestException Conflict(string code, string message) => new(StatusCodes.Status409Conflict, code, message);
     private static ProductionRequestException NotFound(string code, string message) => new(StatusCodes.Status404NotFound, code, message);

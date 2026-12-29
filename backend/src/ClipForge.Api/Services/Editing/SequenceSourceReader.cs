@@ -13,7 +13,7 @@ public sealed class SequenceSourceReader(IExternalProcessRunner runner)
 
     public async Task<SequenceSource> ReadAsync(Project project, CancellationToken ct)
     {
-        if (Sources.KeptSource.Of(project) is { } kept) return await ReadKeptAsync(project, kept, ct);
+        if (KeptSource.Of(project) is { } kept) return await ReadKeptAsync(project, kept, ct);
         try
         {
             // Keep the same local file open for both hashing and probing, with write sharing disabled.
@@ -104,7 +104,7 @@ public sealed class SequenceSourceReader(IExternalProcessRunner runner)
 
     // The original was released. Its identity is what the sequences were cut from, and the kept file stands for it only while
     // its own bytes are the ones that were checked.
-    private static async Task<SequenceSource> ReadKeptAsync(Project project, Sources.KeptSource kept, CancellationToken ct)
+    private static async Task<SequenceSource> ReadKeptAsync(Project project, KeptSource kept, CancellationToken ct)
     {
         try
         {

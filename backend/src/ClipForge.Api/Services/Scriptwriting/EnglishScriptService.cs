@@ -180,7 +180,7 @@ public sealed class EnglishScriptService(
         var duration = ValidateDocument(document, sources.Research.Document.Claims, sources.Brief.Language, input.Version);
         var json = JsonSerializer.Serialize(document, ProductionJson.Options);
         return new ValidatedImport((current?.Number ?? 0) + 1, duration, json,
-            ProductionArtifactStore.GetHash(Encoding.UTF8.GetBytes(json)));
+            ContentDigest.GetHash(Encoding.UTF8.GetBytes(json)));
     }
 
     private static async Task<ApprovedSources> GetApprovedSourcesAsync(AppDbContext db, Guid id, CancellationToken ct)
@@ -201,9 +201,9 @@ public sealed class EnglishScriptService(
     private async Task<EnglishScriptMutation> MutateAsync(Guid id, string key, string action, object effect, ProductionActor? actor,
         bool? confirmed, string? reason, Func<AppDbContext, DateTimeOffset, CancellationToken, Task<Guid>> apply, CancellationToken ct)
     {
-        if (!ProductionProjectService.IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw Invalid("invalid_idempotency_key", "Informe um Idempotency-Key válido de até 128 caracteres.");
-        var hash = ProductionArtifactStore.GetHash(
+        var hash = ContentDigest.GetHash(
             JsonSerializer.SerializeToUtf8Bytes(new { version = 1, id, action, effect }, ProductionJson.Options));
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await db.Database.OpenConnectionAsync(ct);

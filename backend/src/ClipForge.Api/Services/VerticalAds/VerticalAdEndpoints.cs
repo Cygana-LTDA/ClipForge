@@ -1,6 +1,5 @@
 using System.Text.Json;
 using ClipForge.Api.Models;
-using ClipForge.Api.Services.Production;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Net.Http.Headers;
 
@@ -80,7 +79,7 @@ public static class VerticalAdModule
     private static Task<IResult> WithKeyAndBodyAsync<T, TResult>(HttpRequest request, Func<T, string, Task<TResult>> operate, CancellationToken ct)
         where T : class
     {
-        if (!request.Headers.TryGetValue("Idempotency-Key", out var keys) || keys.Count != 1 || !ProductionProjectService.IsIdentifier(keys[0]))
+        if (!request.Headers.TryGetValue("Idempotency-Key", out var keys) || keys.Count != 1 || !RequestIdentifier.IsIdentifier(keys[0]))
             return Task.FromResult(Error(new VerticalAdRequestException(StatusCodes.Status400BadRequest, "invalid_idempotency_key",
                 "Informe um único Idempotency-Key válido de até 128 caracteres.")));
         return WithBodyAsync<T, TResult>(request, input => operate(input, keys[0]!), ct);

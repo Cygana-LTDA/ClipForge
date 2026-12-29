@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Services.Base;
 
 /// <summary>A file of the user that cannot be used as it is. The message is shown to them.</summary>
 public class SequenceMediaException(string message) : Exception(message);
