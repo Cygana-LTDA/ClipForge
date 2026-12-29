@@ -200,6 +200,12 @@
       "others": {}
     },
     {
+      "what": "desenhar um quadro do carrossel",
+      "mark": "\\b(?:function|const|let|def) (?:paintFrame|paintSceneFrame|pillBox)\\b",
+      "home": ["carousel/canvas.mjs"],
+      "others": {}
+    },
+    {
       "what": "o carimbo e a identidade de um arquivo, para uma chave de cache",
       "mark": "\\.st_ino\\b",
       "home": ["media/keys.py", "media/media_cache.py"],
