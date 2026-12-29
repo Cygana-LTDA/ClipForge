@@ -196,6 +196,33 @@ test('among several quick changes on the list, only the one that the server refu
   assert.deepEqual(cuts(draft), [0, 500, 600])
 })
 
+test('a change undone before its answer does not come back when the next one is refused', async () => {
+  const { writer, refuse, hold, letGo } = desk()
+  refuse(operations => operations.some(step => step.op === 'split' && step.atFrame === 400) ? 'Não cabe.' : undefined)
+  hold()
+  writer.add([split(600)], 'A')
+  writer.undo()
+  await letGo()
+  assert.deepEqual(cuts(writer.read().draft), [0])
+  writer.add([split(400)], 'B')
+  await quiet()
+  const { list, refused, failure, draft } = writer.read()
+  assert.deepEqual([list.map(change => change.name), list[0].id === refused, failure?.message], [['B'], true, 'Não cabe.'])
+  assert.deepEqual(cuts(draft), [0])
+})
+
+test('what is taken from the middle does not stay on the screen when the rest is refused', async () => {
+  const { writer, refuse } = desk()
+  writer.add([split(600)], 'A')
+  await quiet()
+  writer.add([split(700, 'at600')], 'B')
+  await quiet()
+  refuse(() => 'Falta o trecho.')
+  writer.remove(writer.read().list[0].id)
+  await quiet()
+  assert.deepEqual([writer.read().failure?.message, cuts(writer.read().draft)], ['Falta o trecho.', [0]])
+})
+
 test('a version that somebody else saved is not written over', async () => {
   const { writer, versions } = desk()
   versions.push({ info: { ...versions[0].info, id: 'r2', number: 2, name: 'De fora' }, document: first })

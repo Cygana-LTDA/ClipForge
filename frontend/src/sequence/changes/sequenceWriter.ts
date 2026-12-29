@@ -344,19 +344,25 @@ export class SequenceWriter {
     const answer = await this.server.ask('preview', asked)
     if (!this.open) return false
     const now = this.core.list
+    const stays = sameChanges(now.slice(0, next.length), next)
     if ('result' in answer) {
-      this.last = { result: answer.result, asked }
-      this.looks.set(keyOf(next), this.last)
+      const look = { result: answer.result, asked }
+      this.looks.set(keyOf(next), look)
       this.wanted = !sameChanges(now, next)
+      // Something of it was taken away meanwhile: shown now, it would come back to the screen. Redoing it still finds how it looks.
+      if (!stays) { this.update({ busy: '' }); return true }
+      this.last = look
       this.update({ busy: '', taken: next })
       return true
     }
     const { problem } = answer
     if (problem.refusal) this.listener.onActivity('refusal', 'preview-batch', saved.revision.id)
     // The list changed while the server read the other one, and this answer is about nothing that is here.
-    if (!sameChanges(now.slice(0, next.length), next)) { this.update({ busy: '' }); return true }
+    if (!stays) { this.update({ busy: '' }); return true }
     if (problem.refusal && grew && !added) { this.oneByOne = true; this.update({ busy: '' }); return true }
     this.wanted = false
+    // It stayed on the screen only until this answer, and may show what is no longer on the list.
+    this.last = null
     // What came after the refused one was made over it.
     this.update({ busy: '', ...(problem.refusal && added && { refused: added.id, list: next }),
       failure: { ...problem, again: problem.refusal && added ? null : 'preview' } })
