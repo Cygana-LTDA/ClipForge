@@ -24,9 +24,9 @@
 /* The line goes down over the lanes: it is inside the ruler, which stays on top, and the scroll box cuts it. */
 .timeline-head { position: absolute; top: 0; width: 2px; height: 100vh; margin-left: -1px; background: var(--workspace-accent); pointer-events: none; }
 .timeline-head::before { content: ""; position: absolute; left: -.3125rem; border: .375rem solid transparent; border-top-color: var(--workspace-accent); }
-.timeline-items { position: relative; height: 1.5rem; margin-right: .75rem; border-radius: .3125rem; background: #ffffff0a; }
-.timeline-lane:is([data-kind="video"], [data-kind="audio"]) .timeline-items { height: 2.25rem; }
-/* What has nothing leaves the room to what has: the picture and the sound of the video are in sight without scrolling. */
+.timeline-items { position: relative; height: 1.25rem; margin-right: .75rem; border-radius: .3125rem; background: #ffffff0a; }
+/* The picture and the sound of the video are in sight without scrolling: they are the tall ones, and what has nothing leaves them the room. */
+.timeline-lane[data-main] .timeline-items { height: 2rem; }
 .timeline-lane[data-empty] .timeline-items { height: 1rem; }
 .timeline-lane[data-empty] .timeline-name { font-size: .75rem; line-height: 1; color: var(--workspace-muted); }
 .timeline-lane[data-empty] .tool-icon { height: .875rem; }
@@ -34,7 +34,7 @@
 .timeline-lane[data-kind="music"] { --lane: var(--track-music); }
 .timeline-lane[data-kind="captions"] { --lane: var(--track-captions); }
 .timeline-lane[data-kind="titles"] { --lane: var(--track-titles); }
-.timeline-item { position: absolute; inset-block: 0; min-width: 3px; padding: 0; overflow: hidden; border: 0; border-right: 2px solid var(--workspace-ground); border-radius: .3125rem; background: var(--lane); color: #fff; font-size: .8125rem; text-align: left; cursor: pointer; }
+.timeline-item { position: absolute; inset-block: 0; min-width: 3px; min-height: 0; padding: 0; overflow: hidden; border: 0; border-right: 2px solid var(--workspace-ground); border-radius: .3125rem; background: var(--lane); color: #fff; font-size: .8125rem; text-align: left; cursor: pointer; }
 .timeline-item span { position: relative; display: block; overflow: hidden; padding: 0 .4375rem; text-overflow: ellipsis; white-space: nowrap; }
 .timeline-item img { position: absolute; bottom: 0; height: 70%; max-width: none; filter: grayscale(1); mix-blend-mode: screen; opacity: .55; }
 .timeline-item:hover { filter: brightness(1.15); }

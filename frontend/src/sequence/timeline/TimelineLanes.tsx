@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import type { CSSProperties } from 'react'
 import { API } from '../../shared/projectMedia'
 import { trackName } from '../base/sequenceAssembly'
@@ -33,24 +33,32 @@ export default function TimelineLanes({ document, scale, music }: { document: Se
     if (now === null || now < start || now >= end) seek(document, desk.source.seek, start)
   }
 
-  return <div className="timeline-scroll">
+  // The layers of the video and of its sound come first in the document. With many more of them the timeline opens at the sound, and not at the titles.
+  const main = (['video', 'audio'] as const).map(kind => document.tracks.find(track => track.kind === kind && track.id !== brollTrackId)?.id)
+  const scroller = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const sound = scroller.current?.querySelector('[data-main][data-kind="audio"]')
+    if (sound) scroller.current!.scrollTop += Math.max(0, sound.getBoundingClientRect().bottom - scroller.current!.getBoundingClientRect().bottom)
+  }, [])
+
+  return <div className="timeline-scroll" ref={scroller}>
     <div className="timeline-lanes" style={{ '--scale': scale } as CSSProperties}>
       <span className="timeline-name timeline-corner" />
       <div className="timeline-ruler">
         {rulerMarks(total / 30, scale).map(second => <span key={second} style={{ left: `${100 * second * 30 / total}%` }}>{clockText(second * 30).replace(/,0$/, '')}</span>)}
         <Playhead document={document} preferred={segment?.id} />
       </div>
-      {lanesInOrder(document.tracks, brollTrackId).map(track => <Lane key={track.id} document={document} track={track} music={music} selected={selected?.id} onChoose={item => choose(track, item)} />)}
+      {lanesInOrder(document.tracks, brollTrackId).map(track => <Lane key={track.id} main={main.includes(track.id)} document={document} track={track} music={music} selected={selected?.id} onChoose={item => choose(track, item)} />)}
     </div>
   </div>
 }
 
-function Lane({ document, track, music, selected, onChoose }: { document: SequenceDocument; track: Track; music: MusicAsset | null; selected?: string; onChoose: (item: TrackItem) => void }) {
+function Lane({ document, track, main, music, selected, onChoose }: { document: SequenceDocument; track: Track; main: boolean; music: MusicAsset | null; selected?: string; onChoose: (item: TrackItem) => void }) {
   const { sourceSeconds } = useDesk()
   const { stop, list } = useOneStop(track.items.length, track.items.findIndex(item => item.id === selected), 'ArrowLeft', 'ArrowRight')
   const total = document.durationFrames
   const name = trackName(document, track.id, track.kind)
-  return <div className="timeline-lane" role="group" data-kind={track.id === brollTrackId ? 'broll' : track.kind} aria-label={name} data-empty={!track.items.length || undefined}>
+  return <div className="timeline-lane" role="group" data-kind={track.id === brollTrackId ? 'broll' : track.kind} aria-label={name} data-main={main || undefined} data-empty={!track.items.length || undefined}>
     <span className="timeline-name"><ToolIcon name={track.id === brollTrackId ? 'broll' : laneIcons[track.kind]} /><span>{name}</span></span>
     <div className="timeline-items" {...list}>
       {track.items.map((item, index) => {

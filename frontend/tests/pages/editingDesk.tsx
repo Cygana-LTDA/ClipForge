@@ -1,19 +1,22 @@
 /**
  * The whole of a project in Edição, with a server of make-believe: a version with three stretches, that takes the changes and saves them
- * (tests/editingDesk.test.ts, tests/waitingChanges.test.ts). `?empty`: no version yet. `window.refuse`: what the server answers to the next change,
+ * (tests/editingDesk.test.ts, tests/waitingChanges.test.ts). `?empty`: no version yet. `?twice`: a second layer uses a part of the recording again,
+ * and comes first in the list of stretches. `window.refuse`: what the server answers to the next change,
  * as an error. `window.drop`: the next one does not reach it. `window.hold`: they wait until `window.letGo()`. `window.overtake()`: another version is
  * saved somewhere else.
  */
 import { createRoot } from 'react-dom/client'
 import EditingShell from '../../src/editing/EditingShell'
 import ProjectEditor from '../../src/editing/ProjectEditor'
-import type { Operation } from '../../src/sequence/base/sequenceAssembly'
+import type { Operation, Segment } from '../../src/sequence/base/sequenceAssembly'
 import { navigate } from '../../src/shared/navigation'
 import '../../src/index.css'
 import '../../src/App.css'
 import '../../src/Workspace.css'
 import '../../src/editing/EditingStudio.css'
 
+/** The second layer of `?twice`: from 25 s of the version, with the recording from 12 s. */
+const again: Segment = { id: 'z', label: 'fonte.mp4', startFrame: 750, endFrame: 900, sourceStartSeconds: 12, sourceEndSeconds: 17, editRevisionId: null, clipId: null, transcript: null }
 type Stretch = [id: string, start: number, end: number]
 declare global { interface Window {
   ready?: boolean; refuse: string; drop: boolean; hold: boolean; letGo: () => void; overtake: () => void; go: (to: string) => void
@@ -33,9 +36,10 @@ const versionOf = (number: number) => ({ id: `r${number}`, number, name: number 
 const documentOf = (stretches: Stretch[]) => ({
   schema: 'clipforge.sequence-document', version: 2, sequenceId: 's', name: 'x', frameRate: { numerator: 30, denominator: 1 }, audioSampleRate: 48000, durationFrames: 900,
   source: { projectId: 'p', fileName: 'fonte.mp4', sha256: 'abc', originMicroseconds: 0, durationMicroseconds: 3e7, streams: [{ index: 0, kind: 'video', timeBase: { numerator: 1, denominator: 30 }, startPts: 0, durationTicks: 900 }, { index: 1, kind: 'audio', timeBase: { numerator: 1, denominator: 48000 }, startPts: 0, durationTicks: 1440000, sampleRate: 48000 }] },
-  segments: stretches.map(([id, startFrame, endFrame]) => ({ id, label: 'fonte.mp4', startFrame, endFrame, sourceStartSeconds: startFrame / 30, sourceEndSeconds: endFrame / 30, editRevisionId: null, clipId: null, transcript: null })),
+  segments: [...query.has('twice') ? [again] : [], ...stretches.map(([id, startFrame, endFrame]) => ({ id, label: 'fonte.mp4', startFrame, endFrame, sourceStartSeconds: startFrame / 30, sourceEndSeconds: endFrame / 30, editRevisionId: null, clipId: null, transcript: null }))],
   tracks: [
     { id: 'video', kind: 'video', unit: 'frame', items: stretches.map(([id, start, end]) => ({ id: `${id}:video`, segmentId: id, start, end, source: { streamIndex: 0, startPts: start, endPts: end } })) },
+    ...query.has('twice') ? [{ id: 'video-2', kind: 'video', unit: 'frame', items: [{ id: 'z:video', segmentId: 'z', start: 750, end: 900, source: { streamIndex: 0, startPts: 360, endPts: 510 } }] }] : [],
     { id: 'audio', kind: 'audio', unit: 'sample', items: stretches.map(([id, start, end]) => ({ id: `${id}:audio`, segmentId: id, start: start * 1600, end: end * 1600, source: { streamIndex: 1, startPts: start * 1600, endPts: end * 1600 } })) },
     ...[['captions'], ['titles'], ['music'], ['broll:video', 'video'], ['graphics:overlay', 'graphics']].map(([id, kind = id]) => ({ id, kind, unit: 'frame', items: [] }))],
   assembly: { durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],

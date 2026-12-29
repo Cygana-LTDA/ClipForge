@@ -209,6 +209,13 @@ test('a tool starts where the video is, on the piece that is there', { skip }, a
   assert.equal(await seconds('atFrame'), 25)
 })
 
+test('with nothing chosen, the tool acts on the piece under the line of the timeline, also on another layer', { skip }, async () => {
+  await open({ rest: '&twice', video: 12.5 })
+  await tool('split', '.timeline-bar')
+  assert.deepEqual([Number(await page.evaluate('document.querySelector(".timeline-ruler input").value')), await seconds('atFrame')], [765, 25.5])
+  assert.match(await text('.sequence-options h3'), /Trecho 1/)
+})
+
 test('the form keeps its name while the shelf shows something else', { skip }, async () => {
   await open()
   await tool('split', '.timeline-bar')

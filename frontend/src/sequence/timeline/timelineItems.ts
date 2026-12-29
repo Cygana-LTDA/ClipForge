@@ -17,8 +17,13 @@ export function chosenItem(document: SequenceDocument, selection: Selection | nu
   const track = document.tracks.find(candidate => candidate.id === selection?.trackId)
   const item = track?.items.find(candidate => candidate.id === selection?.itemId)
   if (track && item) return { track, item }
-  const first = document.tracks.find(candidate => candidate.kind === 'video' && candidate.id !== brollTrackId && candidate.items.length) ?? document.tracks[0]
-  return { track: first, item: first.items.find(candidate => candidate.segmentId === under) ?? first.items[0] }
+  const pictures = document.tracks.filter(candidate => candidate.kind === 'video' && candidate.id !== brollTrackId && candidate.items.length)
+  for (const layer of pictures) {
+    const there = layer.items.find(candidate => candidate.segmentId === under)
+    if (there) return { track: layer, item: there }
+  }
+  const first = pictures[0] ?? document.tracks[0]
+  return { track: first, item: first.items[0] }
 }
 
 /** The segment of an item, when it has one: a B-roll, a graphic, a music or a title with its own time does not. */

@@ -11,6 +11,8 @@ import type { Change } from './waitingChanges'
 type Trying = 'preview' | 'apply' | 'undo'
 /** `again`: what failed without the server saying no to the change itself, so it can be tried once more. */
 type Failure = { message: string; refusal: boolean; again: Trying | null }
+/** The browser has words of its own, in English, for a server that did not answer. */
+const told = (problem: Error) => problem instanceof TypeError ? 'O ClipForge não respondeu.' : problem.message
 export const focusChanges = () => document.getElementById('sequence-batch')?.focus({ preventScroll: true })
 
 /**
@@ -99,7 +101,7 @@ export function useChanges({ path, basis, canUndo, stays, onSaved, onActivity }:
     if (!problem) { setTaken(next); return }
     const refusal = isRefusal(problem)
     if (refusal && sure) setRefused(added.id)
-    setFailure({ message: problem.message, refusal, again: refusal && sure ? null : 'preview' })
+    setFailure({ message: told(problem), refusal, again: refusal && sure ? null : 'preview' })
   }
 
   const room = busy ? 0 : most - stepsOf(kept).length
@@ -115,7 +117,7 @@ export function useChanges({ path, basis, canUndo, stays, onSaved, onActivity }:
 
   async function write(steps: Operation[], again: Trying, leaving = false) {
     const problem = await send('apply', steps, leaving)
-    if (problem) setFailure({ message: problem.message, refusal: isRefusal(problem), again: isRefusal(problem) ? null : again })
+    if (problem) setFailure({ message: told(problem), refusal: isRefusal(problem), again: isRefusal(problem) ? null : again })
     return !problem
   }
   const apply = () => write(operations, 'apply')
