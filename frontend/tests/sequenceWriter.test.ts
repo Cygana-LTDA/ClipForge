@@ -223,6 +223,60 @@ test('what is taken from the middle does not stay on the screen when the rest is
   assert.deepEqual([writer.read().failure?.message, cuts(writer.read().draft)], ['Falta o trecho.', [0]])
 })
 
+test('a gesture after a refused form is saved, and the form stays there with why', async () => {
+  const { writer, refuse, names } = desk()
+  const why = 'Não cabe.'
+  refuse(operations => operations.some(step => step.op === 'split' && step.atFrame === 400) ? why : undefined)
+  writer.add([split(400)], 'Formulário')
+  await quiet()
+  const form = writer.read().list[0].id
+  const stays = () => { const { list, refused, failure } = writer.read(); return [list.map(change => change.id), refused, failure?.message] }
+  assert.deepEqual(stays(), [[form], form, why])
+  assert.ok(writer.gesture('em 600', [split(600)]))
+  await quiet()
+  assert.deepEqual([names(), cuts(writer.read().draft), stays()], [['Primeira', 'em 600'], [0, 600], [[form], form, why]])
+  // What was done last is what «Desfazer» takes back.
+  writer.undo()
+  await quiet()
+  assert.deepEqual([cuts(writer.read().draft), stays()], [[0], [[form], form, why]])
+  writer.undo()
+  assert.deepEqual([writer.read().list, writer.read().failure], [[], null])
+})
+
+test('a gesture made while the form was on its way goes on without it, and one that was made over it says that it was not done', async () => {
+  const { writer, refuse, hold, letGo, names } = desk()
+  refuse(operations => operations.some(step => step.op === 'split' && step.atFrame === 400) ? 'Não cabe.' : operations.some(step => 'segmentId' in step && step.segmentId === 'at400') ? 'Este trecho não existe.' : undefined)
+  hold()
+  writer.add([split(400)], 'Formulário')
+  writer.gesture('em 200', [split(200)])
+  writer.gesture('em 600', [split(600, 'at400')])
+  await letGo()
+  const { list, refused, refusal, failure, draft } = writer.read()
+  assert.deepEqual([names(), cuts(draft)], [['Primeira', 'em 200'], [0, 200]])
+  assert.deepEqual([list.map(change => change.name), list[0].id === refused, refusal?.message], [['Formulário'], true, 'Não cabe.'])
+  assert.deepEqual([failure?.lost, failure?.message], ['em 600', 'Este trecho não existe.'])
+})
+
+test('with another form waiting, the gesture joins it, and the refused one stays with why', async () => {
+  const { writer, refuse, names } = desk()
+  refuse(operations => operations.some(step => step.op === 'split' && step.atFrame === 400) ? 'Não cabe.' : undefined)
+  writer.add([split(600)], 'Aceito')
+  await quiet()
+  writer.add([split(400)], 'Recusado')
+  await quiet()
+  writer.gesture('em 200', [split(200)])
+  await quiet()
+  const { list, refused, failure, draft, applicable } = writer.read()
+  assert.deepEqual([list.map(change => change.name), list[1].id === refused, failure?.message, applicable], [['Aceito', 'Recusado', 'em 200'], true, 'Não cabe.', false])
+  assert.deepEqual(cuts(draft), [0, 200, 600])
+  writer.remove(refused)
+  await quiet()
+  assert.ok(writer.read().applicable)
+  writer.apply()
+  await quiet()
+  assert.deepEqual([names().length, cuts(writer.read().draft)], [2, [0, 200, 600]])
+})
+
 test('a version that somebody else saved is not written over', async () => {
   const { writer, versions } = desk()
   versions.push({ info: { ...versions[0].info, id: 'r2', number: 2, name: 'De fora' }, document: first })

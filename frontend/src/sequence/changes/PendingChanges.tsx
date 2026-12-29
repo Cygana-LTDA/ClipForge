@@ -10,7 +10,7 @@ import './changes.css'
 /** What was changed and not saved yet. It is there in every area while something waits, so no change is forgotten behind a tab. */
 export default function PendingChanges({ changes, onReload }: { changes: Changes; onReload: () => Promise<void> }) {
   const desk = useDesk()
-  const { list, preview, busy, failure, refused, document } = changes
+  const { list, preview, busy, failure, refused, refusal, document } = changes
   // A gesture on its way says nothing here: the timeline already shows it.
   const shows = list.length > 0 || failure
   const documents = [document, changes.saved.document]
@@ -24,6 +24,8 @@ export default function PendingChanges({ changes, onReload }: { changes: Changes
             const text = describeChange(change, documents)
             return <li key={change.id} data-refused={change.id === refused || undefined}>
               <span title={text}>{text}</span>
+              {/* The line below is about what went wrong after it. */}
+              {change.id === refused && refusal && <small>{refusal.message}</small>}
               <button type="button" disabled={Boolean(busy)} aria-label={`Tirar a mudança ${index + 1}: ${text}`} onClick={() => changes.remove(change.id)}>×</button>
             </li>
           })}
