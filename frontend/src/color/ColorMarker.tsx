@@ -4,7 +4,7 @@ import DragHandle from '../shared/DragHandle'
 import { fetchPicture, reasonOf } from './sequenceColorApi'
 import { between, holds, moved, pairName, subjectNames } from './sequenceColorAuto'
 import type { Region, Subject } from './sequenceColorAuto'
-import { latestOnly } from './sequenceColorLive'
+import { latestOnly } from '../shared/latestOnly'
 import { clamp } from './sequenceColor'
 import type { Marking } from './useColorAuto'
 
