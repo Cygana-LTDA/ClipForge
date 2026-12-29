@@ -28,6 +28,7 @@ export function useLiveForm(form: RefObject<HTMLFormElement | null>, options: {
 
   useEffect(() => {
     if (!on || !form.current) return
+    let gone = false
     const made = watched.current = watchForm(form.current, {
       read: () => latest.current.read(),
       look: step => {
@@ -38,14 +39,15 @@ export function useLiveForm(form: RefObject<HTMLFormElement | null>, options: {
       saves: step => !button && !latest.current.waits?.(step),
       keep: async step => {
         const { live, onKept } = latest.current
-        const answer = await live?.keep(step) ?? { problem: '' }
+        const answer = await live?.keep(step, () => !gone) ?? { problem: '' }
         if ('problem' in answer) return answer.problem
         onKept?.(step, answer.document)
         return ''
       },
+      hold: on => latest.current.live?.hold(on ? () => void made.settle() : null),
       onProblem: setProblem,
     }, rest)
-    return () => { made.close(); watched.current = null }
+    return () => { made.close(); gone = true; watched.current = null }
     // oxlint-disable-next-line react/exhaustive-deps
   }, [on, form, button, about])
 
@@ -55,7 +57,7 @@ export function useLiveForm(form: RefObject<HTMLFormElement | null>, options: {
     settle: () => void watched.current?.settle(),
     /** Saves what a button asked for. */
     async keep(step: Operation) {
-      const answer = await live?.keep(step) ?? { problem: 'A tela ainda está abrindo.' }
+      const answer = await live?.keep(step, () => form.current !== null) ?? { problem: 'A tela ainda está abrindo.' }
       setProblem('problem' in answer ? answer.problem : '')
       if ('document' in answer) options.onKept?.(step, answer.document)
       return !('problem' in answer)
