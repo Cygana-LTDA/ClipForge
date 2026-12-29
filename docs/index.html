@@ -560,7 +560,9 @@
       <ul>
         <li><strong>A conta é a do render.</strong> Movimento, títulos, palavra destacada, quebra de linha e volume da música saem dos mesmos números dos dois lados: <code>Fixtures/sequence-stage.json</code> é lida pelos testes do Core, da API e da tela. A cor usa as tabelas, as máscaras e o WebGL2 do <a href="#cor-tela">painel de cor</a>.</li>
         <li><strong>O corte não para.</strong> O trecho que vem depois abre 2,5 s antes, num segundo elemento de vídeo, e já corre em silêncio quando o corte chega. São no máximo sete elementos, e os que sobram fecham.</li>
-        <li><strong>Som e imagem saem do mesmo elemento.</strong> O relógio é o do som. Se a máquina atrasa, o palco pula quadro, e o som não muda.</li>
+        <li><strong>Som e imagem saem do mesmo elemento.</strong> O relógio é o do som. Se a máquina atrasa, o palco pula quadro, e o som não muda. Um elemento que se afasta do relógio volta aos poucos, até 4% mais rápido ou mais devagar; perto do lugar, o passo dele não muda.</li>
+        <li><strong>O tamanho é o do arquivo.</strong> O render conta os pixels do arquivo, e o navegador já os mostra com a forma que o arquivo diz (<code>shapeOfRecording</code>). Só o deitado mede essa forma.</li>
+        <li><strong>Endereço próprio.</strong> O palco pede os arquivos com <code>?stage</code>. Sem isso, o navegador daria a ele a cópia que o resto da tela guardou sem licença de leitura, e recusaria.</li>
         <li><strong>Aba escondida:</strong> pausa tudo.</li>
         <li><strong>O que só o render mostra é dito pelo nome,</strong> no pé do palco, e só quando a versão usa: limpeza da voz, halo e grão. Uma área de cor que anda aparece com o vídeo parado. A lista fica em <code>stageNotices.ts</code>.</li>
         <li>A letra é desenhada pelo navegador com a fonte do Windows, e a borda dela pode diferir do render em fração de ponto.</li>

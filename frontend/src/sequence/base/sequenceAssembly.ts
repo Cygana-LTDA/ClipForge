@@ -116,7 +116,7 @@ export type SequenceDocument = {
   /** Absent, the vertical (docs/index.html#formato-sequencia). */
   format?: FrameFormatName
   /** Only in the horizontal: how the recording is seen, and the choice made for one of another shape. */
-  original?: { width: number; height: number; fit?: string; background?: string }
+  original?: { width: number; height: number; pixelAspect?: number; fit?: string; background?: string }
   durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
   source: { projectId: string; fileName: string; sha256: string; durationMicroseconds?: number; streams: SourceStream[] }
   assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[]; titles?: TimedTitle[]; music?: MusicBed; fastFade?: boolean

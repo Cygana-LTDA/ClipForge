@@ -70,6 +70,8 @@ export type Desk = {
   changes: boolean
   showChanges: (on: boolean) => void
   sourceSeconds: number
+  /** The pixels of the recording, as the file has them. */
+  sourceSize: { width: number; height: number }
   source: SourceClock
   inspectSource: (start: number, end: number) => void
   setVersion: (version: VersionState) => void

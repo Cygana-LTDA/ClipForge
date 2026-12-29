@@ -24,7 +24,7 @@ const typesSpace = 'button:not(.timeline-item), a, input:not([type="range"]), se
 export default function EditedStage({ document, path, revisionId, music, finishing }: {
   document: SequenceDocument; path: string; revisionId: string; music: MusicAsset | null; finishing?: FinishCapabilities
 }) {
-  const { source, view, area } = useDesk()
+  const { source, view, area, sourceSize: recording } = useDesk()
   const { format } = useSequenceScreen()
   const shown = view === 'edited' && area !== 'cuts' && area !== 'review'
   const parts = useStageParts(document, `${path}/revisions/${revisionId}/transcripts`)
@@ -47,8 +47,8 @@ export default function EditedStage({ document, path, revisionId, music, finishi
     setPlayer(made)
     return () => { made.close(); setPlayer(null) }
   }, [format, tell])
-  const version = useMemo(() => ({ document: drawn, format, edits: parts.edits, words: parts.words, presets: finishing?.textPresets ?? {}, colours: finishing?.grade, address: { path, revisionId }, music }),
-    [drawn, format, parts, finishing, path, revisionId, music])
+  const version = useMemo(() => ({ document: drawn, format, recording, edits: parts.edits, words: parts.words, presets: finishing?.textPresets ?? {}, colours: finishing?.grade, address: { path, revisionId }, music }),
+    [drawn, format, recording, parts, finishing, path, revisionId, music])
   useEffect(() => { if (player && shown) player.show(version) }, [player, version, shown])
 
   // The two views are of one clock: each one starts at the moment where the other was.

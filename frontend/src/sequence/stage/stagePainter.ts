@@ -4,7 +4,8 @@ import { fitted, laid, movement } from './stageMotion.ts'
 import type { Size } from './stageMotion'
 import type { Letters, Measure, Run, TextEvent } from './stageLetters'
 
-export type Picture = { source: CanvasImageSource; size: Size }
+/** `shape`: the size by which it is laid on the screen, when that is not the one that the browser gives it. */
+export type Picture = { source: CanvasImageSource; size: Size; shape?: Size }
 /** What is ready to be drawn, from the bottom to the top. */
 export type Drawn =
   | { kind: 'recorded'; picture: Picture; finish: VideoFinish; clock: number; opacity: number; shift: number }
@@ -126,7 +127,8 @@ export class StagePainter {
     context.imageSmoothingQuality = 'high'
     const { screen } = this
     const picture = finish.blur ? this.softened(sharp, finish.blur) : sharp
-    const place = laid(finish, clock, sharp.size, screen)
+    const shape = sharp.shape ?? sharp.size
+    const place = laid(finish, clock, shape, screen)
     const moved = movement(finish, clock, screen)
     const covered = !moved && place.onScreen.width >= screen.width - .01 && place.onScreen.height >= screen.height - .01
     if (finish.background === 'blur' && !covered) this.blurred(context, picture)
@@ -139,8 +141,8 @@ export class StagePainter {
     if (moved) context.transform(...moved)
     if (place.cut) { context.beginPath(); context.rect(0, 0, screen.width, screen.height); context.clip() }
     const { width, height } = place.onScreen
-    context.drawImage(picture.source, place.left * picture.size.width / sharp.size.width, place.top * picture.size.height / sharp.size.height,
-      place.width * picture.size.width / sharp.size.width, place.height * picture.size.height / sharp.size.height, (screen.width - width) / 2, (screen.height - height) / 2, width, height)
+    context.drawImage(picture.source, place.left * picture.size.width / shape.width, place.top * picture.size.height / shape.height,
+      place.width * picture.size.width / shape.width, place.height * picture.size.height / shape.height, (screen.width - width) / 2, (screen.height - height) / 2, width, height)
     context.restore()
     if (joined) {
       this.context.setTransform(1, 0, 0, 1, shift * this.scale, 0)
@@ -152,7 +154,7 @@ export class StagePainter {
   }
 
   /** The recording out of focus. The render does it at the size of the file, so the strength follows the size here. */
-  private softened({ source, size }: Picture, strength: number): Picture {
+  private softened({ source, size, shape }: Picture, strength: number): Picture {
     const smaller = Math.min(1, 1080 / Math.max(size.width, size.height), 2 / strength + .15)
     const context = this.clean('soft', { width: size.width * smaller, height: size.height * smaller })
     const { width, height } = context.canvas
@@ -161,17 +163,17 @@ export class StagePainter {
     context.filter = `blur(${strength * smaller}px)`
     context.drawImage(source, 0, 0, width, height)
     context.filter = 'none'
-    return { source: context.canvas, size: { width, height } }
+    return { source: context.canvas, size: { width, height }, shape }
   }
 
   /** The same picture filling the screen, out of focus. Past its edges it goes on mirrored, as the blur of the render reads it. */
-  private blurred(context: CanvasRenderingContext2D, { source, size }: Picture) {
+  private blurred(context: CanvasRenderingContext2D, { source, size, shape = size }: Picture) {
     const { screen } = this
     const [width, height] = [Math.ceil(screen.width / shrunk), Math.ceil(screen.height / shrunk)]
     const margin = Math.ceil(5 * backgroundBlur / shrunk)
     const small = this.clean('small', { width, height })
     small.imageSmoothingQuality = 'high'
-    const full = fitted(size, { width, height }, true)
+    const full = fitted(shape, { width, height }, true)
     small.drawImage(source, (width - full.width) / 2, (height - full.height) / 2, full.width, full.height)
     const wide = this.clean('wide', { width: width + 2 * margin, height: height + 2 * margin })
     for (const column of [-1, 0, 1]) for (const row of [-1, 0, 1]) {

@@ -41,6 +41,21 @@ export function secondsAt(document: SequenceDocument, { source, start }: TrackIt
   return source!.startPts * base.numerator / base.denominator + (frame - start) / 30
 }
 
+/**
+ * The size by which the recording is laid on the screen. The render works with the pixels of the file, and the browser already shows them with the shape
+ * that the file says each one has. Only a lying video measures that shape, and its version keeps the size that came out of it.
+ */
+export function shapeOfRecording({ original }: SequenceDocument, stored: Size, shown: Size): Size {
+  return original?.pixelAspect ? { width: original.width, height: original.height } : storedSize(stored, shown)
+}
+/** The pixels of the recording, turned to the side on which it is shown. */
+export function storedSize(stored: Size, shown: Size): Size {
+  if (!stored.width || !stored.height) return shown
+  // A phone writes a standing video as a lying one, with a note to turn it.
+  const turned = shown.width > shown.height !== stored.width > stored.height && shown.width !== shown.height && stored.width !== stored.height
+  return turned ? { width: stored.height, height: stored.width } : { width: stored.width, height: stored.height }
+}
+
 /** The fades of an older version, from before the assembly, are the ones of the cut, and in seconds. */
 const edges = (fade: Fade | null | undefined, edit: CutEdit | undefined, historical: boolean): Fade => fade ??
   (historical && edit ? { inFrames: Math.round(edit.audio.fadeInSeconds * 30), outFrames: Math.round(edit.audio.fadeOutSeconds * 30) } : { inFrames: 0, outFrames: 0 })

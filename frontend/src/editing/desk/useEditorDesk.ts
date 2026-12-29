@@ -109,10 +109,11 @@ export function useEditorDesk(project: Project | null) {
   }, [openForm])
 
   const sourceSeconds = project?.durationSeconds ?? 0
+  const sourceSize = useMemo(() => ({ width: project?.width ?? 0, height: project?.height ?? 0 }), [project?.width, project?.height])
   const desk = useMemo<Desk>(() => ({
-    area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, showChanges, view, showView, sourceSeconds,
+    area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, showChanges, view, showView, sourceSeconds, sourceSize,
     source: player.clock, inspectSource: player.inspect, setVersion, setGestures,
-  }), [area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, view, sourceSeconds, player.clock, player.inspect, setGestures])
+  }), [area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, view, sourceSeconds, sourceSize, player.clock, player.inspect, setGestures])
 
   /** Why a tool cannot be used now, or nothing. */
   const unavailable = useCallback((asked: Tool) => {

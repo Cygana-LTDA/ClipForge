@@ -9,7 +9,7 @@ import { brokenLines, placedText } from '../src/sequence/stage/stageLetters.ts'
 import type { Measure } from '../src/sequence/stage/stageLetters'
 import { laid, movement, passage, valueOf } from '../src/sequence/stage/stageMotion.ts'
 import { onlyInRender } from '../src/sequence/stage/stageNotices.ts'
-import { coversAll, layersAt } from '../src/sequence/stage/stagePlan.ts'
+import { coversAll, layersAt, shapeOfRecording } from '../src/sequence/stage/stagePlan.ts'
 import type { Recorded, StageLayer } from '../src/sequence/stage/stagePlan'
 import { heardAt, musicGain } from '../src/sequence/stage/stageSound.ts'
 import { textAt, timedPlace } from '../src/sequence/stage/stageText.ts'
@@ -127,6 +127,16 @@ test('the picture covers the screen from its middle, or shows whole, with its bo
   assert.deepEqual([Math.round(width), height], [3413, 1920])
   const cropped = laid({ fit: 'fit', background: 'black', crop: { left: .25, top: 0, right: .25, bottom: 0 } }, 0, lying, vertical)
   assert.deepEqual([cropped.left, cropped.width, cropped.onScreen.width, cropped.onScreen.height, cropped.cut], [480, 960, 1080, 1215, false])
+})
+
+test('the recording is laid by the pixels of the file, and not by the shape in which the browser shows them', () => {
+  const vertical = {} as SequenceDocument, lying = { original: { width: 1920, height: 1080, pixelAspect: 4 / 3 } } as SequenceDocument
+  const narrow = { width: 1440, height: 1080 }
+  assert.deepEqual(shapeOfRecording(vertical, narrow, { width: 1920, height: 1080 }), narrow)
+  assert.deepEqual(shapeOfRecording(lying, narrow, { width: 1920, height: 1080 }), { width: 1920, height: 1080 })
+  // Filmed standing, and written lying with a note to turn it.
+  assert.deepEqual(shapeOfRecording(vertical, { width: 1920, height: 1080 }, { width: 1080, height: 1920 }), { width: 1080, height: 1920 })
+  assert.deepEqual(shapeOfRecording(vertical, { width: 0, height: 0 }, { width: 640, height: 360 }), { width: 640, height: 360 })
 })
 
 test('the sound of a piece has its volume, its side and its fades, and a silent track has none', () => {

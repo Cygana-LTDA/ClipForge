@@ -12,7 +12,7 @@ import type { ColourAddress } from './stageColour'
 import { Film } from './stageFilms'
 import { measureLetters, StagePainter } from './stagePainter'
 import type { Drawn, Picture } from './stagePainter'
-import { coversAll, layersAt } from './stagePlan'
+import { coversAll, layersAt, shapeOfRecording, storedSize } from './stagePlan'
 import type { CutEdits, Recorded, StageLayer } from './stagePlan'
 import { joined, needKey, Reels } from './stageReels'
 import type { Need } from './stageReels'
@@ -23,6 +23,8 @@ import { textAt } from './stageText'
 export type StageWord = { startSeconds: number; endSeconds: number }
 export type StageVersion = {
   document: SequenceDocument; format: FrameFormat; edits: CutEdits
+  /** The pixels of the recording, as the file has them. */
+  recording: { width: number; height: number }
   presets: FinishCapabilities['textPresets']; colours?: ColorCapabilities; address: ColourAddress
   music: MusicAsset | null; words: ReadonlyMap<string, StageWord[]>
 }
@@ -354,6 +356,8 @@ export class StagePlayer {
   private copied = 0
   private recorded(layer: Recorded, frame: number, playing: boolean): Picture | null {
     let source: CanvasImageSource & TexImageSource, size: { width: number; height: number }
+    // A video goes to the colour with the pixels of the file. On a canvas of another size one of them would be doubled, in the middle of the picture.
+    let pixels: { width: number; height: number } | undefined
     const lastKey = `${layer.itemId} ${layer.seconds.toFixed(3)}`
     const kept = playing && layer.still ? this.lasts.get(lastKey) : undefined
     if (kept) { source = kept; size = kept }
@@ -365,18 +369,21 @@ export class StagePlayer {
       const element = this.recording?.find(layer.seconds - frame / 30)?.element as HTMLVideoElement | undefined
       if (!element || element.readyState < 2 || (!playing && element.seeking)) return null
       source = element; size = { width: element.videoWidth, height: element.videoHeight }
+      pixels = storedSize(this.version!.recording, size)
       if (playing) this.keep(layer, frame, element)
       else if (layer.still && !this.lasts.has(lastKey)) this.store(lastKey, element)
     }
+    const shape = shapeOfRecording(this.version!.document, this.version!.recording, size)
     const steps = this.colour?.steps(layer, this.version!.document.assembly?.grade, frame, playing) ?? []
-    if (!steps.length) return { source, size }
-    const coloured = this.colour!.paint(source, size.width, size.height, steps)
-    if (!coloured) return { source, size }
+    if (!steps.length) return { source, size, shape }
+    const { width, height } = pixels ?? size
+    const coloured = this.colour!.paint(source, width, height, steps)
+    if (!coloured) return { source, size, shape }
     // The canvas of the colour is one, and there may be another picture to colour in this same frame.
     const copy = this.copies[this.copied++] ??= document.createElement('canvas').getContext('2d')!
-    if (copy.canvas.width !== size.width || copy.canvas.height !== size.height) { copy.canvas.width = size.width; copy.canvas.height = size.height }
+    if (copy.canvas.width !== width || copy.canvas.height !== height) { copy.canvas.width = width; copy.canvas.height = height }
     copy.drawImage(coloured, 0, 0)
-    return { source: copy.canvas, size }
+    return { source: copy.canvas, size: { width, height }, shape }
   }
 
   /** The end of a segment stays for the transition that comes over it: by then its element is already somewhere else. */
