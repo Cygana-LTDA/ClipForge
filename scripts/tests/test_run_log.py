@@ -368,23 +368,28 @@ def test_a_branch_answers_against_the_one_it_was_born_from(tmp_path, monkeypatch
     """The branch of an agent, born from one of integration that is ahead of main."""
     monkeypatch.delenv(changed_tests.BASE_ENV, raising=False)
 
-    def write(name: str, *more: str) -> str:
-        (tmp_path / "test_a.py").write_text("\n\n".join(f"def {test}():\n    pass\n" for test in (name, *more)), encoding="utf-8")
-        git(tmp_path, "add", ".")
-        git(tmp_path, "commit", "-qm", name)
+    def write(*tests: str) -> None:
+        (tmp_path / "test_a.py").write_text("\n\n".join(f"def {test}():\n    pass\n" for test in tests), encoding="utf-8")
+        git(tmp_path, "commit", "-qam", tests[-1])
+
+    def head() -> str:
         return changed_tests._git(tmp_path, "rev-parse", "HEAD").strip()
 
     def mine(*tests: str) -> list[bool | None]:
         changed_tests.branch_base.cache_clear()
         return [changed_tests.changed_here(Timed("test_a.py", test), tmp_path) for test in tests]
     git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "test_a.py").touch()
+    git(tmp_path, "add", ".")
     write("test_main")
     git(tmp_path, "checkout", "-qb", "antigo")
     git(tmp_path, "checkout", "-qb", "integracao")
-    born = write("test_main", "test_pai")
+    write("test_main", "test_pai")
+    born = head()
     git(tmp_path, "checkout", "-qb", "agente")
     assert mine("test_main", "test_pai") == [False, False]              # born now, nothing of its own
-    last = write("test_main", "test_pai", "test_meu")
+    write("test_main", "test_pai", "test_meu")
+    last = head()
     git(tmp_path, "branch", "irmao", "integracao")
     assert mine("test_main", "test_pai", "test_meu") == [False, False, True]
     git(tmp_path, "checkout", "-q", "integracao")                       # asked from another folder, by the commit
@@ -395,12 +400,22 @@ def test_a_branch_answers_against_the_one_it_was_born_from(tmp_path, monkeypatch
     assert mine("test_meu") == [False]                                  # delivered
     write("test_main", "test_pai", "test_meu", "test_novo")
     assert mine("test_meu", "test_novo") == [False, True]
-    git(tmp_path, "checkout", "-q", "main")
-    git(tmp_path, "branch", "-D", "antigo", "irmao", "integracao", "agente")
-    assert mine("test_main") == [False]                                 # main alone: only what is not committed is new
-    monkeypatch.setenv(changed_tests.BASE_ENV, born)                    # a copy, which only has main
     changed_tests.branch_base.cache_clear()
-    assert changed_tests.branch_base(tmp_path) == born
+
+
+def test_with_main_alone_only_what_is_not_committed_is_new_and_a_copy_is_told_its_base(tmp_path, monkeypatch):
+    monkeypatch.delenv(changed_tests.BASE_ENV, raising=False)
+    changed_tests.branch_base.cache_clear()
+    code = "def test_main():\n    pass\n"
+    (tmp_path / "test_a.py").write_text(code, encoding="utf-8")
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-qm", "x")
+    (tmp_path / "test_a.py").write_text(code + "\n\ndef test_novo():\n    pass\n", encoding="utf-8")
+    assert [changed_tests.changed_here(Timed("test_a.py", test), tmp_path) for test in ("test_main", "test_novo")] == [False, True]
+    monkeypatch.setenv(changed_tests.BASE_ENV, "a-base-da-pasta-de-origem")
+    changed_tests.branch_base.cache_clear()
+    assert changed_tests.branch_base(tmp_path) == "a-base-da-pasta-de-origem"
     changed_tests.branch_base.cache_clear()
 
 
