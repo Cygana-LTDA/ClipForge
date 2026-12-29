@@ -304,3 +304,27 @@ def test_real_rvm_on_a_few_small_frames(tmp_path):
     assert pha.shape == (4, 320, 180) and 0 <= pha.min() <= pha.max() <= 255
     still = matte.matte_still(src.with_suffix(".mp4"), width=180, passes=2)
     assert still["png"].is_file()
+
+
+def test_the_model_asked_for_is_published_only_when_it_is_the_one(tmp_path):
+    """Without the network: the «release» is a file of this machine."""
+    import hashlib
+    release = tmp_path / "rvm.onnx"
+    release.write_bytes(b"pesos")
+    right, dest = hashlib.sha256(b"pesos").hexdigest(), tmp_path / "modelos" / "rvm.onnx"
+    dest.parent.mkdir()
+    with pytest.raises(RuntimeError, match="diferente do esperado"):
+        matte.download_model(dest, release.as_uri(), "0" * 64)
+    assert list(dest.parent.iterdir()) == []
+    assert matte.download_model(dest, release.as_uri(), right) == dest and dest.read_bytes() == b"pesos"
+
+
+@needs_ffmpeg
+def test_a_loose_matte_is_converted_by_the_grade_of_the_ad(tmp_path, fake_model, monkeypatch):
+    import adcolor
+    asked, seen, real = [], [], matte.matte_frames
+    monkeypatch.setattr(adcolor, "raw", lambda *a: asked.append(a) or "negate")
+    monkeypatch.setattr(matte, "matte_frames", lambda *a, **k: seen.append(k["convert"]) or real(*a, **k))
+    src = _video(tmp_path / "a.mp4", 30, 0.2)
+    assert matte.main([str(src), "--edit", "edit.json", "--out", str(tmp_path / "R1"), "--cuts", "none", "--warmup", "0"]) == 0
+    assert asked == [("edit.json", str(src), False, 30)] and seen == ["negate"]

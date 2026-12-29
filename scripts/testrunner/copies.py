@@ -32,7 +32,7 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
     started = time.monotonic()
     try:
         chosen = commit_paths.asked_parts(mine, options, lambda name: commit_paths.relative(common.ROOT, str(common.ROOT / name)))
-        with cc.kept_checkout(common.ROOT, options.commit or "HEAD", common.lock_dir() / "copias", jq._try_lock, jq._unlock,
+        with cc.kept_checkout(common.ROOT, options.commit or "HEAD", common.lock_dir() / "copias", jq.try_lock, jq.unlock,
                             [common.ROOT] + ([main_root] if main_root else [])) as (copy, commit, missing):
             if missing:
                 common.say(f"sem node_modules em {', '.join(missing)}: o package-lock.json do commit não é o de nenhum checkout")

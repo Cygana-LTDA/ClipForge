@@ -147,7 +147,7 @@ class Store:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with open(self.path.with_suffix(".lock"), "a+b") as lock:
                 deadline = time.monotonic() + LOCK_S
-                while not jq._try_lock(lock):
+                while not jq.try_lock(lock):
                     if time.monotonic() > deadline:
                         return False
                     time.sleep(0.01)
@@ -167,7 +167,7 @@ class Store:
                                         and now - (e.get("updatedNs") or 0) <= self.keep_s * 1e9}
                     return jq.write_json_atomic(self.path, data)
                 finally:
-                    jq._unlock(lock)
+                    jq.unlock(lock)
         except (OSError, TypeError, ValueError):
             return False
 

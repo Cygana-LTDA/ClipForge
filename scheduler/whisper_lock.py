@@ -55,7 +55,7 @@ import scheduler
 # Re-exported: callers and tests use these names from whisper_lock (the interface before F1.5).
 from jobqueue import (  # noqa: F401
     HELD_ENV, IMPASSE_HINT, LOCK_OFFSET, LOG_ENV, LONG, MAX_SHORT_BYPASS, PRIORITY_PT, REPORT_EVERY_S, SHORT,
-    STALE_GRACE_S, Ticket, Turn, _is_stale, _parent_pids, _pid, _say, _ticket_ns, _try_lock, _unlock, ahead_of,
+    STALE_GRACE_S, Ticket, Turn, _is_stale, _parent_pids, _pid, _say, _ticket_ns, try_lock, unlock, ahead_of,
     ancestors, bypass_count, enqueue, held_turn, impasses, live_ahead, live_tickets, max_short_bypass, order_key,
     parse_ticket, queue_view, read_running, release, shorts_first, status,
 )
