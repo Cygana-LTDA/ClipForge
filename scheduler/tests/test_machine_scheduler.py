@@ -285,7 +285,7 @@ def test_the_heavy_measure_lock_holds_new_jobs(dirs, monkeypatch, living):
     _render_tickets(dirs, 1)
     time.sleep(1.0)
     assert not _started(dirs, "A")
-    lock.unlink()
+    assert scheduler._try_delete(lock)                    # Windows refuses it at the instant that the job reads it
     errs = _finish({"A": p})
     assert "medição pesada em curso (scene3d-f0" in errs["A"]
 
