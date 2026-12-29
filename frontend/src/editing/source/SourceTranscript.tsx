@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import JobWaitReason from '../../shared/JobWaitReason'
 import { formatTime } from '../../shared/projectMedia'
 import type { Job, Project } from '../../shared/projectMedia'
+import { useOneStop } from '../../shared/useOneStop'
 
 export type Transcript = { language: string; wordTimestamps?: boolean; segments: { start: number; end: number; text: string }[] }
 type Clock = { read: () => number; subscribe: (onChange: () => void) => () => void; seek: (seconds: number) => void }
@@ -41,6 +42,7 @@ function Phrases({ segments, source }: { segments: Transcript['segments']; sourc
     const now = source.read() + .001
     return segments.findIndex(segment => now >= segment.start && now < segment.end)
   })
+  const { stop, list } = useOneStop(segments.length, current, 'ArrowUp', 'ArrowDown')
   const [copied, setCopied] = useState(-1)
   const timer = useRef(0)
   useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -50,9 +52,9 @@ function Phrases({ segments, source }: { segments: Transcript['segments']; sourc
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setCopied(-1), 1500)
   }
-  return <ol className="phrases">{segments.map((segment, index) => <li key={index}>
-    <button type="button" className="phrase" aria-current={index === current ? 'true' : undefined} onClick={() => source.seek(segment.start)}>
+  return <ol className="phrases" aria-label="Frases" {...list}>{segments.map((segment, index) => <li key={index}>
+    <button type="button" className="phrase" data-stop tabIndex={index === stop ? 0 : -1} aria-current={index === current ? 'true' : undefined} onClick={() => source.seek(segment.start)}>
       <time>{formatTime(segment.start)}</time><span>{segment.text}</span></button>
-    <button type="button" className="mini-button" aria-label={`Copiar a frase de ${formatTime(segment.start)}`} onClick={() => void copy(index)}>{copied === index ? 'Copiado' : 'Copiar'}</button>
+    <button type="button" className="mini-button" tabIndex={index === stop ? 0 : -1} aria-label={`Copiar a frase de ${formatTime(segment.start)}`} onClick={() => void copy(index)}>{copied === index ? 'Copiado' : 'Copiar'}</button>
   </li>)}</ol>
 }

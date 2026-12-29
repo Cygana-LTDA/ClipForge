@@ -125,3 +125,18 @@ test('the answer to a form comes into sight, even in a column that scrolls', { s
     return line.top >= shelf.top && line.bottom <= shelf.bottom + 1 })()`), true)
   await page.resize()
 })
+
+test('the arrows walk inside a list, and Tab leaves it at once', { skip }, async () => {
+  await open()
+  const focused = () => page.evaluate<string>('(document.activeElement.getAttribute("aria-label") ?? "") + "|" + document.activeElement.textContent')
+  await page.evaluate('document.querySelector(".phrases .phrase").focus()')
+  await page.key('ArrowDown')
+  assert.match(await focused(), /Segunda frase/)
+  await page.key('Tab')
+  await page.key('Tab')
+  assert.match(await focused(), /Transcrever de novo/)
+  await page.evaluate('document.querySelector(".timeline-lane[data-kind=video] .timeline-item").focus()')
+  await page.key('End')
+  assert.equal(await page.evaluate('document.activeElement === [...document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item")].at(-1)'), true)
+  assert.equal(await page.evaluate('document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item[tabindex=\'0\']").length'), 1)
+})

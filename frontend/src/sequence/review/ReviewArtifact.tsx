@@ -25,7 +25,7 @@ export function ReviewArtifact({ path, job, history }: { path: string; job: Revi
     {artifact.contentType === 'image/png' && <img className="sequence-review-image" src={url}
       alt={`${reviewModes[job.spec.mode]}: o vídeo em ${job.spec.frames.map(clockText).join('; ')}`} />}
     {job.spec.mode === 'board' && <p>Da esquerda para a direita, de cima para baixo: {job.spec.frames.map(clockText).join('; ')}</p>}
-    {job.spec.mode === 'segment' && <video aria-label="O pedaço, já editado" src={url} controls preload="metadata" playsInline />}
+    {['segment', 'export'].includes(job.spec.mode) && <video aria-label={job.spec.mode === 'export' ? 'O vídeo exportado' : 'O pedaço, já editado'} src={url} controls preload="metadata" playsInline />}
     {job.spec.mode === 'audio' && <audio aria-label="O som, já misturado" src={url} controls preload="metadata" />}
     {job.spec.mode === 'qc' && <QualityDetails path={path} />}
     <a href={url + '?download=true'} download={artifact.name} className={job.spec.mode === 'export' ? 'primary button-link' : undefined}>{job.spec.mode === 'export' ? 'Baixar o vídeo'

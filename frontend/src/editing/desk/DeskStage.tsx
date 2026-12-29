@@ -9,7 +9,7 @@ export default function DeskStage({ project, state: { desk, setPlayer }, dock }:
   const showing = desk.changes && desk.area !== 'cuts'
   return <section className="desk-stage" aria-label="Vídeo original" hidden={desk.area === 'review'}>
     <div className="stage-source" hidden={showing}>
-      <video ref={setPlayer} controls preload="metadata" src={API + '/projects/' + project.id + '/video'} />
+      <video ref={setPlayer} aria-label="Gravação original" controls preload="metadata" src={API + '/projects/' + project.id + '/video'} />
       <div className="project-summary">
         <h2>{project.name}</h2>
         <p><b>Gravação original, sem as edições</b> · {project.originalCreator || project.originalFileName} · {formatTime(project.durationSeconds)} · {project.width}×{project.height} · {clipCount(project.clips?.length ?? 0)} · {project.hasTranscript ? 'Transcrição pronta' : 'Sem transcrição'}</p>
