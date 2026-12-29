@@ -1928,7 +1928,7 @@ AssemblyChangeSet<Guid> { added: Guid[]; removed: Guid[]; changed: Guid[] }
 AssemblyChangeSet<String> { added: string[]; removed: string[]; changed: string[] }
 AssemblyDiff { fromVersion: int; toVersion: int; beforeFrames: long; afterFrames: long; segments: AssemblyChangeSet<Guid>; tracks: AssemblyChangeSet<String> }
 AssemblyFade { inFrames: long; outFrames: long }
-AssemblyOperation { op=split: SplitSegment; op=trim: TrimSegment; op=move: MoveSegment; op=insert: InsertSegment; op=delete: DeleteSegment; op=add-track: AddTrack; op=route: RouteSegment; op=fade: SetFade; op=captions: SetCaptions; op=put-caption: PutCaption; op=layout-caption: LayoutCaption; op=delete-caption: DeleteCaption; op=word-captions: WordCaptions; op=finish-video: SetVideoFinish; op=zoom: ZoomSegment; op=finish-audio: SetAudioFinish; op=finish-text: SetTextFinish; op=mix-track: SetTrackMix; op=put-broll: PutBroll; op=delete-broll: DeleteBroll; op=put-graphics: PutGraphics; op=delete-graphics: DeleteGraphics; op=put-title: PutTitle; op=delete-title: DeleteTitle; op=put-music: PutMusic; op=delete-music: DeleteMusic; op=fast-fade: SetFastFade; op=grade-sequence: SetSequenceGrade; op=undo: UndoAssembly }
+AssemblyOperation { op=split: SplitSegment; op=trim: TrimSegment; op=move: MoveSegment; op=insert: InsertSegment; op=delete: DeleteSegment; op=add-track: AddTrack; op=route: RouteSegment; op=fade: SetFade; op=captions: SetCaptions; op=put-caption: PutCaption; op=layout-caption: LayoutCaption; op=delete-caption: DeleteCaption; op=word-captions: WordCaptions; op=finish-video: SetVideoFinish; op=zoom: ZoomSegment; op=finish-audio: SetAudioFinish; op=finish-text: SetTextFinish; op=mix-track: SetTrackMix; op=put-broll: PutBroll; op=delete-broll: DeleteBroll; op=put-graphics: PutGraphics; op=delete-graphics: DeleteGraphics; op=put-title: PutTitle; op=delete-title: DeleteTitle; op=put-music: PutMusic; op=delete-music: DeleteMusic; op=fast-fade: SetFastFade; op=grade-sequence: SetSequenceGrade; op=undo: UndoAssembly; op=redo: RedoAssembly }
 AssemblyResult { revision: SequenceRevisionInfo?; document: SequenceDocument; diff: AssemblyDiff; zoomPreviews: AssemblyZoomPreview[]? às vezes; captionPreviews: AssemblyCaptionPreview[]? às vezes; warnings: SequenceTextWarning[]? às vezes }
 AssemblyRoute { trackId: string; fade: AssemblyFade? }
 AssemblySegment { input: SequenceSegmentInput; startFrame: long; video: AssemblyRoute?; audio: AssemblyRoute?; captionsEnabled: bool; wordSelection: WordRange?; videoFinish: TimedFinish<VideoFinish>? às vezes; audioFinish: TimedFinish<AudioFinish>? às vezes; textFinish: TimedFinish<TextFinish>? às vezes; fastFade: bool? às vezes; length: long às vezes só entra; endFrame: long às vezes só entra }
@@ -2216,6 +2216,7 @@ RadarScore { demand: int; momentum: int; fit: int; differentiation: int; feasibi
 RadarScriptRef { key: string; title: string }
 RadarStatusUpdate { expectedStatus: string; status: string }
 RadarWorkspace { ideas: RadarIdeaEntry[]; runs: RadarRun[] }
+RedoAssembly {  }
 Refused { error: string; refusal: EditRefusal? às vezes }
 RefusedOperation { error: string; operationIndex: int; refusal: EditRefusal? às vezes; code: string }
 RefusedTranscription { model: string; sequential: bool às vezes; reason: string }
