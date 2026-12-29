@@ -220,7 +220,8 @@ class Reuse:
         # RENDER_SUITES depend on the GPU, its driver and what else the machine draws: they always run
         return suite not in suite_map.RENDER_SUITES and reusable_args(args)
 
-    def find(self, suite: str, args: list[str], state: TreeState | None) -> dict | None:
+    def find(self, suite: str, args: list[str], state: TreeState | None, answers=None) -> dict | None:
+        """`answers(test)`: whether who asks answers for the time of a test. Without it, for all of them, as --full does."""
         if not self.read or state is None or not self.allowed(suite, args):
             return None
         try:
@@ -230,12 +231,14 @@ class Reuse:
             # only between two folders, and never for the whole validation, a line ending that Git picks is let through
             same_lines = record["exact"] == state.exact or (self.quick and record["root"] != state.root)
             fresh = 0 <= age <= REUSE_MAX_AGE_S and record["suite"] == suite
-            return record if fresh and same_place and same_lines else None
+            # it passed with somebody else's slow test in it: its author, and --full, still have to measure it
+            not_mine = all(answers and not answers(test) for test in record["warned"])
+            return record if fresh and same_place and same_lines and not_mine else None
         except (OSError, ValueError, KeyError, TypeError):
             return None
 
     def keep(self, suite: str, args: list[str], before: TreeState | None, after: TreeState | None, code: int,
-             seconds: float, deselected: int, asked_git: bool = True) -> None:
+             seconds: float, deselected: int, asked_git: bool = True, warned: tuple[str, ...] = ()) -> None:
         if not self.write or before is None or not self.allowed(suite, args):
             return
         path = self.path(suite, args, before)
@@ -254,7 +257,7 @@ class Reuse:
             except OSError:
                 pass                                # another worktree's runner removed it first
         record = {"suite": suite, "finished": time.time(), "seconds": round(seconds, 1), "deselected": deselected,
-                  "root": before.root, "place": before.place if asked_git else None, "exact": before.exact}
+                  "root": before.root, "place": before.place if asked_git else None, "exact": before.exact, "warned": sorted(warned)}
         temporary = path.with_suffix(f".{os.getpid()}.tmp")
         temporary.write_text(json.dumps(record), encoding="utf-8")
         os.replace(temporary, path)
@@ -265,7 +268,8 @@ def say_reused(suite: str, record: dict) -> None:
     where = f", na pasta {Path(record['root']).name}" if record["root"] not in ("", str(common.ROOT)) else ""
     common.say(f"{suite}: REAPROVEITADO, não rodou agora. Passou em {datetime.fromtimestamp(record['finished']):%d/%m %H:%M} "
                f"(há {minutes:.0f} min, levou {record['seconds']:.0f} s{where}) com os mesmos arquivos, os mesmos argumentos e as mesmas "
-               "ferramentas. Para rodar de novo: --no-reuse")
+               "ferramentas. Para rodar de novo: --no-reuse"
+               + (f". Tinha teste lento de outra mudança, que o --full cobra: {common.some(record['warned'], 3)}" if record["warned"] else ""))
 
 
 def say_together(suite: str, record: dict) -> None:

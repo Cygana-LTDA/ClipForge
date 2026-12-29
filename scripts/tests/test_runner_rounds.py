@@ -271,7 +271,7 @@ def test_anything_the_result_depends_on_makes_it_run_again(sample, monkeypatch):
 def test_a_suite_that_asks_git_is_tied_to_its_folder_by_the_runner(sample, monkeypatch):
     """The whole way: the git process of a test, its trace, and the record."""
     kept = []
-    monkeypatch.setattr(kept_results.Reuse, "keep", lambda self, *a: kept.append(a[-1]))
+    monkeypatch.setattr(kept_results.Reuse, "keep", lambda self, *a: kept.append(a[7]))
     case = Path(suite_map.SUITES["amostra"][0].target)
     assert run_tests.main(["amostra"]) == 0
     case.write_text(f"import subprocess\ndef test_x(): subprocess.run(['git', '-C', {str(common.ROOT)!r}, 'rev-parse', 'HEAD'], check=True)\n",

@@ -158,6 +158,10 @@ def test_a_result_serves_another_folder_unless_the_suite_asked_git_about_the_pro
     reuse(True).keep("scripts", [], agent, agent, 0, 1.0, 0, asked_git=False)
     reuse(True).keep("scripts", [], joined, joined, 1, 1.0, 0, asked_git=False)
     assert not found(agent)
+    # with a slow test in it, it serves who does not answer for that test, and never --full, which answers for all
+    reuse(True).keep("scripts", [], agent, agent, 0, 1.0, 0, asked_git=False, warned=("a.py::lento", "b.py::outro"))
+    for answers, kept in ((None, False), (lambda test: test == "b.py::outro", False), (lambda test: False, True)):
+        assert (reuse(True).find("scripts", [], agent, answers) is not None) is kept
     # a commit in the middle of the run matters only to who asks Git
     for asked, kept in ((True, False), (False, True)):
         reuse(True).keep("scripts", [], agent, replace(agent, place="outro commit"), 0, 1.0, 0, asked_git=asked)

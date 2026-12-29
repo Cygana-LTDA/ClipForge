@@ -18,8 +18,12 @@ from suite_map import Step
 from testrunner import commands, common, execution
 
 
+def by_name(test: str) -> time_limit.Timed:
+    return time_limit.Timed(*time_limit.split_name(test.partition("[")[0]))
+
+
 def changed_in_this_branch(test: str) -> bool | None:
-    return changed_tests.changed_here(time_limit.Timed(*time_limit.split_name(test.partition("[")[0])), common.ROOT) if "::" in test or test.count(".") > 1 else None
+    return changed_tests.changed_here(by_name(test), common.ROOT) if "::" in test or test.count(".") > 1 else None
 
 
 READ_TIMES = {"pytest": lambda path, root: time_limit.read_pytest(path), "dotnet": lambda path, root: time_limit.read_trx(path),
