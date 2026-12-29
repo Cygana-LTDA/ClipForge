@@ -54,7 +54,7 @@
 .desk-shelf > header p { margin: .125rem 0 0; color: var(--workspace-muted); font-size: .8125rem; line-height: 1.4; }
 .desk-shelf > * { flex: none; }
 .shelf-tools { display: flex; flex-wrap: wrap; gap: .1875rem; padding-bottom: .5rem; border-bottom: 1px solid var(--workspace-line); }
-.shelf-tools .tool-button { padding-inline: .4375rem; }
+.shelf-tools .tool-button { padding-inline: .4375rem; white-space: normal; text-align: left; }
 .shelf-panel > * { margin-top: 0; }
 .shelf-panel .editor-activity { padding: 0; border: 0; }
 .shelf-panel .editor-activity summary { display: none; }
