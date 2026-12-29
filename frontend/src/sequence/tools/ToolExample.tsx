@@ -146,6 +146,13 @@ const drawings: Record<ToolId, ReactNode> = {
   undo: <><Ground /><Go a="translateX(46px)"><Clip x={18} w={64} /></Go><Arrow d="M124 26a22 22 0 0 0-44-4M80 12v11h11" /></>,
   redo: <><Ground /><Go b="translateX(46px)"><Clip x={18} w={64} /></Go><Arrow d="M36 26a22 22 0 0 1 44-4M80 12v11H69" /></>,
   search: <Page>{[0, 1, 2, 3].map(index => <rect key={index} x={42 + index % 2 * 40} y={34 + Math.floor(index / 2) * 22} width="34" height="17" rx="3" fill={index ? '#48484b' : amber} />)}<rect x="42" y="16" width="74" height="11" rx="3" fill={dark} /><Go a="scaleX(.1)" origin="46px 0px"><rect x="46" y="20" width="36" height="3" rx="1.5" fill={ink} /></Go></Page>,
+
+  escuta: <><Shot of="person" /><Wave y={20} size={.5} /><rect x="22" y="58" width="116" height="24" rx="4" fill="#000a" /><Words y={74} size={11}>olha esse giro</Words><Go a="scale(.4)" ao={0} origin="140px 18px"><circle cx="140" cy="18" r="11" fill="#1c3125" /><Mark ok x={135} y={18} /></Go></>,
+  vozes: <><Ground /><Wave y={30} size={.8} n={14} /><Wave x={80} y={62} size={.8} n={14} color="#f0a58f" /><Go a="translateX(-60px)" b="translateX(60px)"><path d="M80 10v70" stroke={amber} strokeWidth="2" /></Go></>,
+  trechos: <><Ground /><Shot of="person" x={10} y={8} w={56} h={32} /><Shot of="bike" x={94} y={8} w={56} h={32} /><Go a="translateY(-14px)" ao={.2}><Clip x={14} w={40} y={56} /><Clip x={98} w={48} y={56} /></Go><Clip x={57} w={38} y={56} color={sound} /></>,
+  trilha: <><Ground /><Wave y={34} size={.9} color={music} to={index => index < 14 ? .3 : 1.2} /><Go ao={.1}><path d="M80 10v52" stroke={amber} strokeWidth="2" strokeDasharray="4 3" /></Go><Clip x={14} w={64} y={66} h={14} /><Clip x={81} w={66} y={66} h={14} /></>,
+  previa: <><Ground />{Array.from({ length: 8 }, (_, index) => <Go key={index} ao={.15} at={2.2 - index * .15}><Shot of={(['person', 'bike', 'hills'] as const)[index % 3]} x={12 + index % 4 * 35} y={index > 3 ? 47 : 6} w={31} h={37} fill /></Go>)}</>,
+  resumo: <><Page><Lines x={44} y={18} widths={[70, 48, 60]} color="#8d8d92" /></Page>{[amber, sound, music].map((color, index) => <Go key={color} a="translateY(10px)" ao={.2} at={1.7 - index * .25}><rect x={44 + index * 22} y="54" width="17" height="17" rx="4" fill={color} /></Go>)}</>,
 }
 
 export default function ToolExample({ id }: { id: ToolId }) {

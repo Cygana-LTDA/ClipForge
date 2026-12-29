@@ -132,7 +132,7 @@
         {"name": "Criar outros vídeos", "at": "src", "parts": [
           {"name": "Animação", "what": "O estúdio de animação, com prévia ao vivo.", "at": ["animation"]},
           {"name": "Carrossel", "what": "Os cartões animados.", "at": ["motion"]},
-          {"name": "Anúncios", "what": "Os anúncios prontos, a música e as vozes de cada um.", "at": ["verticalad"]},
+          {"name": "Anúncios", "what": "Os anúncios prontos, a música e as vozes de cada um.", "at": ["editing/ad"]},
           {"name": "Produção narrativa", "what": "O vídeo narrado deitado, etapa por etapa.", "at": ["production"]}
         ]},
         {"name": "Ter ideias e achar material", "at": "src", "parts": [

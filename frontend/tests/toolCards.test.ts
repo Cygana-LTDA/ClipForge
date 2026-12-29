@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
-import { tools } from '../src/sequence/tools/tools.ts'
+import { adTools, tools as projectTools } from '../src/sequence/tools/tools.ts'
 import { browser, openPage } from './support/browserPage.ts'
 
+const tools = [...projectTools, ...adTools]
 /** What the person sees of each tool: the example, the icon, the name and the phrase. */
 let page: Awaited<ReturnType<typeof openPage>>
 const skip = !browser && 'o navegador da animação não está instalado'

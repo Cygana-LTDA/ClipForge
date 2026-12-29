@@ -50,3 +50,6 @@ export const lanesInOrder = (tracks: SequenceDocument['tracks'], brollId: string
   const place = (track: SequenceDocument['tracks'][number]) => order.indexOf(track.id === brollId ? 'broll' : track.kind)
   return [...tracks].sort((a, b) => place(a) - place(b))
 }
+
+/** Where an item is in its lane, from the first frame to the one after the last. */
+export const timelinePlace = (start: number, end: number, total: number) => ({ left: `${100 * start / total}%`, width: `${100 * (end - start) / total}%` })

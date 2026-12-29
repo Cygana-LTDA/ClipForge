@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { defaultAnchor, queueNote, suggestedAnchor, suggestedName } from '../src/verticalad/verticalAdMusic.ts'
-import type { Track, VerticalAdDetail, VerticalAdMusicJob, VerticalAdTake } from '../src/verticalad/verticalAdsApi.ts'
+import { defaultAnchor, queueNote, suggestedAnchor, suggestedName } from '../src/editing/ad/adMusic.ts'
+import type { Track, VerticalAdDetail, VerticalAdMusicJob, VerticalAdTake } from '../src/editing/ad/adApi.ts'
 
 const takes = [{ id: 'R1', out: 0 }, { id: 'R2', out: 4.2 }, { id: 'R3', out: 9 }, { id: 'B1', out: null }] as unknown as VerticalAdTake[]
 
@@ -36,7 +36,7 @@ test('a queued job says what it waits for, and no other status does', () => {
   const first = job('a', 'queued', '2026-12-01T10:00:00Z', 'Esperando a vez no computador: há 2 trabalhos na frente.')
   const second = job('b', 'queued', '2026-12-01T10:01:00Z')
   assert.equal(queueNote(first, [first, second]), first.waitReason)
-  assert.equal(queueNote(second, [first, second]), 'Esperando a trilha anterior terminar.')
+  assert.equal(queueNote(second, [first, second]), 'Esperando a versão anterior terminar.')
   assert.equal(queueNote(second, [second, job('c', 'completed', '2026-12-01T09:00:00Z')]), '')
   assert.equal(queueNote(job('a', 'running', '', 'antigo'), []), '')
 })

@@ -15,7 +15,6 @@ const FOLDERS: Record<string, string> = {
   'library': 'shared',
   'motion': 'shared',
   'animation': 'shared',
-  'verticalad': 'shared',
   'radar': 'projects',
   'opportunities': 'shared',
   'planning': 'shared opportunities radar',
@@ -45,7 +44,8 @@ const FOLDERS: Record<string, string> = {
   'editing/source': 'shared',
   'editing/cuts': 'shared clip',
   'editing/desk': 'shared sequence/tools sequence/desk editing/cuts',
-  'editing': 'shared clip sequence sequence/desk editing/source editing/cuts editing/desk',
+  'editing/ad': 'shared sequence/base sequence/tools sequence/timeline sequence/stage editing/desk',
+  'editing': 'shared clip sequence sequence/desk editing/source editing/cuts editing/desk editing/ad',
 }
 /** The document of the sequence holds what each part writes in it, so its base reads their types, and only with `import type`: nothing of them runs there. */
 const ONLY_TYPES: Record<string, string> = {

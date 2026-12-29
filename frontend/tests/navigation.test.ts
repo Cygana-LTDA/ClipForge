@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { keepWork, staysOnPage, subscribeLocation } from '../src/shared/navigation.ts'
+import { adPath, keepWork, movedAd, resolveRoute, staysOnPage, subscribeLocation, workspacePaths } from '../src/shared/navigation.ts'
 
 const mine = '/editing/11111111-1111-4111-8111-111111111111'
+
+test('an ad opens in Edição, and the addresses of the old screen lead to the same place', () => {
+  const ad = { section: 'editing', ad: 'oferta de janeiro' }
+  assert.deepEqual([resolveRoute(adPath(ad.ad)), resolveRoute('/vertical-ads/oferta%20de%20janeiro/'), resolveRoute('/vertical-ads')], [ad, ad, { section: 'editing' }])
+  assert.deepEqual(resolveRoute('/vertical-ads/%E0%A4%A'), { section: 'missing' })
+  assert.equal(movedAd('http://app/vertical-ads/oferta%20de%20janeiro?aba=trilha'), `${adPath(ad.ad)}?aba=trilha`)
+  assert.equal(movedAd('http://app/vertical-ads'), '/editing#anuncios')
+  for (const other of ['/editing', adPath('x'), '/vertical-adsx']) assert.equal(movedAd(`http://app${other}`), undefined)
+  assert.ok(!Object.values<string>(workspacePaths).includes('/vertical-ads'), 'o menu ainda tem os anúncios')
+})
 
 /** A window with a history of its own: the page of the other tests is a file, and cannot go to another path. */
 class Tab extends EventTarget {

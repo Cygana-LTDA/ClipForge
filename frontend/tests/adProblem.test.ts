@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { problemMessage } from '../src/verticalad/verticalAdProblem.ts'
+import { problemMessage } from '../src/editing/ad/adProblem.ts'
 
 test('the first contract error, already in the main text, is not repeated', () => {
   const first = { path: '$.phrases[0].start', message: 'Deve ser um número.' }

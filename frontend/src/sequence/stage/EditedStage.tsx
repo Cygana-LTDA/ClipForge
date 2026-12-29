@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import type { CSSProperties } from 'react'
 import type { MusicAsset } from '../../audio/sequence/sequenceMusic'
 import type { FinishCapabilities, SequenceDocument } from '../base/sequenceAssembly'
-import { clockText } from '../base/sequenceTime'
 import { useSequenceScreen } from '../base/useSequenceScreen'
 import { useDesk } from '../desk/sequenceDesk'
 import { frameOfSource, sourceOfFrame } from '../timeline/timelineMap'
@@ -10,12 +9,11 @@ import ToolIcon from '../tools/ToolIcon'
 import { onlyInRender } from './stageNotices'
 import { StagePlayer } from './stagePlayer'
 import type { StageState } from './stagePlayer'
+import { StageBar } from './StageBar'
+import { useSpaceKey } from './useSpaceKey'
 import { useStageParts } from './useStageParts'
-import './stage.css'
 
 const nothing: StageState = { frame: 0, playing: false, slow: false, colour: '', hidden: [], unreadable: false, lost: [] }
-/** What has a use of its own for the space bar. A piece of the timeline is chosen with Enter too, and there the space plays, as in any editor. */
-const typesSpace = 'button:not(.timeline-item), a, input:not([type="range"]), select, textarea, video, summary, [contenteditable]'
 
 /**
  * The edited video in the middle of the screen, made here from the recording and the version, without a render (docs/index.html#palco-editado).
@@ -80,22 +78,7 @@ export default function EditedStage({ document, path, revisionId, music, finishi
   }, [player])
 
   const toggle = () => { if (player?.state.playing) player.pause(); else void player?.play() }
-  const act = useRef(toggle)
-  useEffect(() => { act.current = toggle })
-  useEffect(() => {
-    if (!shown) return
-    const listen = (event: KeyboardEvent) => {
-      if (event.key !== ' ' || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.defaultPrevented) return
-      if ((event.target instanceof Element && event.target.closest(typesSpace)) || window.document.querySelector('dialog[open], [role=menu]')) return
-      event.preventDefault()
-      act.current()
-    }
-    // The click of a button comes with the key going up.
-    const release = (event: KeyboardEvent) => { if (event.key === ' ' && event.target instanceof Element && event.target.matches('.timeline-item')) event.preventDefault() }
-    window.addEventListener('keydown', listen)
-    window.addEventListener('keyup', release)
-    return () => { window.removeEventListener('keydown', listen); window.removeEventListener('keyup', release) }
-  }, [shown])
+  useSpaceKey(shown, toggle)
 
   // The sharpness follows the size on the screen.
   useEffect(() => {
@@ -111,12 +94,10 @@ export default function EditedStage({ document, path, revisionId, music, finishi
   return <div className="stage-edited">
     <div className="stage-screen"><canvas ref={canvas} role="img" aria-label="Vídeo editado" style={{ '--shape': format.width / format.height } as CSSProperties} onClick={toggle} /></div>
     {(state.colour || parts.failed) && <p role="alert" className="stage-problem">{state.colour ? `A cor não apareceu aqui. ${state.colour}` : 'Parte da montagem não abriu, e a imagem pode estar incompleta.'}</p>}
-    <div className="stage-bar">
-      <button type="button" className="primary stage-play" onClick={toggle} aria-keyshortcuts="Space" title="Tocar ou pausar (barra de espaço)"><ToolIcon name={state.playing ? 'pause' : 'play'} />{state.playing ? 'Pausar' : 'Tocar'}</button>
-      <span className="stage-time"><b>{clockText(state.frame)}</b> / {clockText(document.durationFrames)}</span>
+    <StageBar playing={state.playing} frame={state.frame} total={document.durationFrames} onToggle={toggle}>
       {state.playing && state.slow && <span role="status">Abrindo…</span>}
       {said.length > 0 && <details className="stage-notices"><summary><ToolIcon name="alert" /><span>{said.length === 1 && notices.length === 1 ? `${notices[0].name}: só na prévia exata` : `${said.length} ${said.length === 1 ? 'coisa só aparece' : 'coisas só aparecem'} na prévia exata`}</span></summary>
         <div><ul>{said.map(text => <li key={text}>{text}</li>)}</ul><p>Veja em «Revisar», na prévia exata.</p></div></details>}
-    </div>
+    </StageBar>
   </div>
 }

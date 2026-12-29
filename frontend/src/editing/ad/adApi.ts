@@ -1,12 +1,13 @@
-import { problemMessage } from './verticalAdProblem'
-import type { Problem } from './verticalAdProblem'
-import { ProductionApiError } from '../shared/productionMediaApi'
-import { withStripAddresses } from './verticalAdSpeakers'
+import { problemMessage } from './adProblem'
+import type { Problem } from './adProblem'
+import { plainAdCode } from '../../shared/plainAdReason'
+import { plainReason } from '../../shared/plainReason'
+import { ProductionApiError } from '../../shared/productionMediaApi'
+import { withStripAddresses } from './adSpeakers'
 
 // Vertical ads are rendered by the `clipforge-vertical-ad` Skill. The app only reads the Skill
 // workspaces through the local API, records listening decisions and queues "apply music" jobs.
 // It never edits `edit.json`: a caption replacement still needs a new render by the Skill.
-export const verticalAdsPath = '/vertical-ads'
 const endpoint = '/vertical-ads'
 const api = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 
@@ -141,22 +142,23 @@ export type PendingMusicJob = { key: string; request: MusicJobRequest }
 
 const workspace = (slug: string) => `${endpoint}/${encodeURIComponent(slug)}`
 
-export function verticalAdPath(slug: string) { return `${verticalAdsPath}/${encodeURIComponent(slug)}` }
 export function verticalAdVideoUrl(slug: string, job?: VerticalAdMusicJob) {
   if (job?.videoUrl) return /^https?:/i.test(job.videoUrl) ? job.videoUrl : `${api}${job.videoUrl.replace(/^\/api(?=\/)/, '')}`
   return `${api}${workspace(slug)}/video${job ? `?output=${encodeURIComponent(job.id)}` : ''}`
 }
 export function verticalAdPreviewUrl(slug: string) { return `${api}${workspace(slug)}/preview` }
 
+/** The API answers either `{ error, code }` or RFC 7807 problem+json. */
+async function refusalOf(response: Response) {
+  const problem = await response.json().catch(() => ({})) as Problem
+  return new ProductionApiError(response.status, problem.code, problemMessage(response.status, problem))
+}
+
 async function request<T>(path: string, init?: RequestInit, milliseconds = 15_000): Promise<T> {
   const timeout = AbortSignal.timeout(milliseconds)
   const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout
   const response = await fetch(api + path, { ...init, signal })
-  if (!response.ok) {
-    // The API answers either `{ error, code }` or RFC 7807 problem+json; both are shown verbatim.
-    const problem = await response.json().catch(() => ({})) as Problem
-    throw new ProductionApiError(response.status, problem.code, problemMessage(response.status, problem))
-  }
+  if (!response.ok) throw await refusalOf(response)
   return response.json() as Promise<T>
 }
 
@@ -167,10 +169,15 @@ function post<T>(path: string, value: object, key: string, signal?: AbortSignal)
   })
 }
 
-export function verticalAdError(error: unknown) {
-  if (error instanceof DOMException && error.name === 'TimeoutError') return 'A API local excedeu o tempo de resposta.'
-  if (error instanceof TypeError) return 'Não foi possível acessar a API local. Verifique se ela está em execução.'
-  return error instanceof Error ? error.message : 'A operação não pôde ser concluída.'
+/** What went wrong, for the person. `technical`: the answer as it came, for whoever takes it to the agent. */
+export type Said = { text: string; technical?: string }
+
+export function adProblem(error: unknown): Said {
+  if (error instanceof DOMException && error.name === 'TimeoutError') return { text: 'O ClipForge demorou demais para responder. Tente de novo.' }
+  if (error instanceof TypeError) return { text: 'Não deu para falar com o ClipForge neste computador. Veja se ele está aberto.' }
+  if (!(error instanceof ProductionApiError)) return { text: error instanceof Error ? error.message : 'Não deu certo. Tente de novo.' }
+  const technical = error.code ? `${error.message} (${error.code})` : error.message
+  return { text: plainAdCode(error.code) ?? (error.status >= 500 ? 'O ClipForge teve um problema com este pedido. Tente de novo.' : plainReason(error.message)), technical }
 }
 
 /** 4xx answers (except timeouts and rate limits) will not change on retry, so the pending key is dropped. */
@@ -200,10 +207,7 @@ export async function readPreviewImage(slug: string, signal?: AbortSignal) {
   const timeout = AbortSignal.timeout(30_000)
   const response = await fetch(verticalAdPreviewUrl(slug), { signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
   if (response.status === 404) return null
-  if (!response.ok) {
-    const problem = await response.json().catch(() => ({})) as Problem
-    throw new ProductionApiError(response.status, problem.code, problemMessage(response.status, problem))
-  }
+  if (!response.ok) throw await refusalOf(response)
   return response.blob()
 }
 
@@ -257,11 +261,11 @@ export function storePending(slug: string, kind: 'decision' | 'music', value: un
 }
 
 export const listeningKindLabels: Record<ListeningKind, string> = {
-  caption: 'Legenda', elision: 'Elisão', 'cut-edge': 'Borda de corte', cover: 'Capa',
+  caption: 'Legenda', elision: 'Palavra encurtada', 'cut-edge': 'Borda do corte', cover: 'Capa',
 }
 
 export const jobStatusLabels: Record<JobStatus, string> = {
-  queued: 'Na fila', running: 'Em execução', completed: 'Concluído', failed: 'Falhou', cancelled: 'Cancelado',
+  queued: 'Na fila', running: 'Fazendo', completed: 'Pronta', failed: 'Não ficou pronta', cancelled: 'Cancelada',
 }
 
 /** Paths for the Skill commands shown in empty states; the work folder comes from the API when it is known. */
@@ -271,21 +275,10 @@ export function skillPaths(ad: VerticalAdDetail) {
   return { edit: `${folder}/edit.json`, work: work ?? '<pasta de trabalho>', known: !!work }
 }
 
-/** Items the API marks as pending; older answers without `pending` fall back to the contract rule. */
-export function isPendingItem(item: ListeningItem) {
-  return item.pending ?? (!item.resolved && (!item.decision || !!item.decision.stale))
-}
-
 export function isActiveJob(job: VerticalAdMusicJob) { return job.status === 'queued' || job.status === 'running' }
 
 const secondsFormat = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export function seconds(value: number | null | undefined) { return value == null ? '—' : `${secondsFormat.format(value)} s` }
-
-export function clock(value: number) {
-  const minutes = Math.floor(value / 60)
-  const rest = value - minutes * 60
-  return `${String(minutes).padStart(2, '0')}:${rest.toFixed(2).padStart(5, '0').replace('.', ',')}`
-}
 
 export function decibels(value: number | null | undefined) {
   return value == null ? '—' : `${value.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} dB`
