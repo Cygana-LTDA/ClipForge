@@ -1,4 +1,5 @@
 """The map of the tests (scripts/suite_map.py): what each suite runs and which ones a changed file calls."""
+import ast
 import json
 import re
 import sys
@@ -72,7 +73,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["animation/src/lint/motion.ts"], {"animation": [], "animation-render": [], "frontend": [], "scene3d": ["test_flash.py"]}),
     (["library/index.py"], {"library": [], "vertical-ad": ["test_sfx_file.py"]}),
     # the vertical ad runs the subject that changed and the ones that import it
-    (["verticalad/scripts/trilha/music.py"], {"scripts": [], "vertical-ad": ["trilha", "material", "montagem"], "motion-composer": []}),
+    (["verticalad/scripts/trilha/music.py"], {"scripts": [], "vertical-ad": ["trilha"]}),
     (["verticalad/tests/material/test_sync.py"], {"scripts": [], "vertical-ad": ["material", "comum", "legenda", "montagem", "revisao"]}),
     (["canais/lotus.md"], {"scripts": []}),
     (["skills/clipforge-story-animation/SKILL.md"], {"scripts": [], "audio": ["test_acervo_do_som.py"], "pixelstudio": ["test_organizacao.py"]}),
@@ -113,6 +114,11 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["audio/acervo/sons/clima.py"], {"audio": [], "library": []}),
     (["audio/comandos/sons.py"], {"audio": [], "vertical-ad": ["test_sfx_file.py"]}),
     (["audio/tratar/lugar.py", "audio/README.md"], {"audio": []}),
+    # the ad, the carousel, the composer and the room take it from the door
+    (["audio/analisar/sincronia.py"], {"audio": [], "vertical-ad": ["test_sync.py"]}),
+    (["audio/editar/virada.py"], {"audio": [], "motion-composer": []}),
+    (["audio/analisar/janelas.py"], {"audio": [], "animation-composer": []}),
+    (["audio/comandos/climas.py"], {"audio": [], "scripts": ["test_script_help.py"], "vertical-ad": ["trilha", "test_build_music_endings.py"]}),
     (["pixelstudio/comandos/imagens.py"], {"pixelstudio": [], "library": []}),
     (["animation/scripts/lib/preview-plan.ts"], {"animation": [], "library": []}),
     (["animation/scripts/preview.ts"], {"animation": [], "library": []}),
@@ -236,3 +242,30 @@ def test_a_catalogue_the_library_reads_also_runs_the_library():
         plan, _ = suite_map.plan_changed([path])
         assert plan["library"] == [] and suite in plan, path
     assert "library" not in suite_map.plan_changed(["scene3d/render/run.py", "pixelstudio/gente/gente.py", "library/README.md"])[0]
+
+
+# The suites of who takes sound from the door of audio/. The studio is not here: it calls a few tests, chosen by hand (SOUND_USERS_STUDIO).
+SOUND_USERS = ("vertical-ad", "motion-composer", "animation-composer", "scene3d")
+
+
+def taken_from_the_door(source: str) -> set[str]:
+    """The names a file takes from `audio`: `import audio [as x]` and x.name, or `from audio import name`."""
+    if "import audio" not in source and "from audio import" not in source:      # reading the tree of every program takes a second
+        return set()
+    tree = ast.parse(source)
+    called = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names if a.name == "audio"}
+    return {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in called} \
+        | {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "audio" and not n.level for a in n.names}
+
+
+def test_a_piece_of_the_sound_calls_the_suite_of_who_takes_it_from_the_door():
+    door = next(ast.literal_eval(n.value) for n in ast.parse((common.ROOT / "audio/__init__.py").read_text(encoding="utf-8")).body
+                if isinstance(n, ast.Assign) and n.targets[0].id == "_PORTA")
+    taken = {(name, suite) for suite in SOUND_USERS
+             for path in (common.ROOT / suite_map.SUITES[suite][0].target.removesuffix("/tests")).rglob("*.py") if "tests" not in path.parts
+             for name in taken_from_the_door(path.read_text(encoding="utf-8-sig")) & door.keys()}
+    assert len(taken) > 40 and {suite for _, suite in taken} == set(SOUND_USERS), "the reader of the door stopped finding who uses it"
+    files = {name: f"audio/{door[name].split(':')[0].replace('.', '/')}.py" for name, _ in taken}
+    calls = {file: suite_map.plan_changed([file])[0] for file in set(files.values())}
+    late = {f"{name}: {files[name]} não chama {suite}" for name, suite in taken if suite not in calls[files[name]]}
+    assert not late, "ponha a regra em CHANGE_RULES, no scripts/suite_map.py"

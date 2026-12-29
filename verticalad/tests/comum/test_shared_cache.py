@@ -16,6 +16,7 @@ import pytest
 
 import ad_files
 import adlib
+import audio
 import base_stage
 import build
 import media_cache
@@ -195,7 +196,7 @@ def test_legacy_per_folder_entries_still_hit_and_are_promoted(tmp_path, monkeypa
         key = input_key("words-medium-novad-v2", take_speech.take_audio_key(k), tool_stamp("ffmpeg"), "", "pt")
         (legacy / f"words-{key}.json").write_text(json.dumps(old_words), encoding="utf-8")
         pcm = legacy / f"pcm-{input_key('take-pcm-v1', take_speech.take_audio_key(k), 16000, tool_stamp('ffmpeg'))}.wav"
-        speech.extract_wav(ad_files.take_source(k), pcm, k.start, k.end - k.start)
+        audio.extract_wav(ad_files.take_source(k), pcm, k.start, k.end - k.start)
     whisper = FakeWhisper(monkeypatch)
     run_words(edit, work)
     assert whisper.calls == 0

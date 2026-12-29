@@ -5,12 +5,12 @@ As portas, a ordem das pastas e o que não entra aqui: `docs/index.html#audio`.
 
 | Onde | O que tem |
 |---|---|
-| `base/` | o sinal, o WAV, o som comprido em arquivo provisório, o FFmpeg, o erro comum |
-| `analisar/` | o volume e onde a fala começa e acaba |
-| `tratar/` | o lugar da voz e o toque de robô |
-| `compor/` | instrumentos, notas e os motores que tocam uma partitura |
-| `acervo/` | `sons/` (com as listas de efeitos aprovadas) e `musicas/`, um arquivo por assunto |
-| `editar/` | a lista de efeitos no tempo do vídeo, o corte de um bloco de voz e a mistura |
+| `base/` | o sinal, o WAV, o som comprido em arquivo provisório, a gravação e o som que vem de fora, o FFmpeg e o filho que morre com quem cancela, o erro comum |
+| `analisar/` | volume e nível; onde a fala começa e acaba; voz de fundo; a folga da música embaixo da voz; a altura da voz (`altura.py`) e onde cortar uma fala (`corte_na_fala.py`); BPM e virada (`batida.py`); alinhar gravações (`sincronia.py`) |
+| `tratar/` | a limpeza e o volume da voz, o lugar dela e o toque de robô |
+| `compor/` | instrumentos, notas e os motores que tocam uma partitura; `efeitos_simples.py`, os do anúncio; `climas.py`, a trilha por clima |
+| `acervo/` | `sons/` (com as listas de efeitos aprovadas) e `musicas/`, um arquivo por assunto; `catalogo.py` e `geradas.py`, as trilhas da máquina (`Clips/_trilhas`) e a nota de cada uma |
+| `editar/` | a lista de efeitos no tempo do vídeo, o corte de um bloco de voz, a mistura da história (`mistura.py`) e a do anúncio (`mistura_ffmpeg.py`), o trecho com a virada no lugar (`virada.py`) |
 | `comandos/` | o que se chama por `python -m audio` |
 | `narracao/` | a narração por IA, à parte: outro ambiente Python, com PyTorch e pesos próprios |
 
@@ -19,6 +19,7 @@ As portas, a ordem das pastas e o que não entra aqui: `docs/index.html#audio`.
 | O que é | Onde entra |
 |---|---|
 | Efeito sonoro ou música | **arquivo novo** (ou o do mesmo assunto) em `acervo/sons/` ou `acervo/musicas/`; peça de síntese que serve a vários, em `compor/pecas.py` |
+| Medida, filtro ou corte que outro módulo pede | na pasta do assunto, com o nome em `_PORTA` (`__init__.py`) e a regra em `scripts/suite_map.py`; valor que muda de um vídeo para outro é parâmetro |
 | Só de um vídeo | na pasta da história, com `from audio.oficina import …` |
 | O que conhece roteiro, falas ou tela | no módulo do vídeo, que chama `audio` |
 | Voz gerada por modelo | `narracao/`, que não importa as outras pastas nem é importada por elas (`docs/index.html#audio-narracao`) |
@@ -34,6 +35,7 @@ python -m audio compor <música> <tempos.json> musica.wav      # grava também m
 python -m audio pista <lista.json> <tempos.json> efeitos.wav --musica musica.wav      # só para ouvir os efeitos sozinhos
 python -m audio mixar <video.mp4> <tempos.json> <vozes ou -> saida.mp4 --trilha musica.wav --efeitos <lista.json> --cama
 python -m audio robo entrada.wav saida.wav --dose 0.45
+python -m audio clima --mood punchy --duration 30 --drop-at 5 --out faixa.wav      # trilha por clima; --register guarda em Clips/_trilhas
 ```
 
 - A lista de efeitos (formato no começo de `editar/pista.py`) prende cada som a um plano ou a uma fala. Mudou a duração das vozes, componha e misture de novo com o `-tempos.json` novo: a lista não muda. As duas listas
@@ -42,6 +44,8 @@ python -m audio robo entrada.wav saida.wav --dose 0.45
   Lugares: `ouvido`, `sala pequena`, `sala média`, `rua`, `estação`, e `nenhum`, a voz como foi gravada. Distância: `perto` (padrão), `média`, `longe` ou metros. Lado: de -1 a 1, só se percebe no fone. A fala que não diz o lugar completa o do
   personagem. O eco passa do fim da fala; boca, legenda e as outras falas não mudam de tempo, e o nível da música continua o da voz gravada.
   Por isso uma fala longe pode sumir embaixo de música ou chuva: `mixar` avisa qual e quanto falta. Os números de cada lugar estão em `tratar/lugar.py`.
+- **Trilha por clima:** a mesma semente dá sempre a mesma faixa. `clima` escreve ao lado a nota de licença, com tudo o que é preciso para refazê-la; as opções, o clima próprio e a aprovação estão em
+  `skills/clipforge-vertical-ad/references/trilha.md`. Para um anúncio, `verticalad/scripts/trilha/generate_track.py` tira a duração e a virada do vídeo e chama o mesmo gerador.
 - `--cama` mantém a relação de volume entre a música e os efeitos que foram acertados com ela. Sem `--cama`, a trilha é uma faixa qualquer.
 - A mistura anda de dez em dez segundos, com o som em arquivos provisórios: a memória não cresce com o vídeo, e a pasta temporária precisa de uns 45 MB por minuto de vídeo com música, 70 com `--cama`. Um vídeo com mais de 3 minutos espera a vez da máquina.
 - Música composta com mais de 3 minutos espera a vez da máquina, como a mistura. Dez minutos levam de 7 a 10 minutos para compor, com cerca de 450 MB de memória, e pedem até 4,6 GB livres na pasta temporária do Windows enquanto compõem.

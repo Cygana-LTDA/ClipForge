@@ -45,53 +45,6 @@ def _wav(path, a):
     return path
 
 
-def test_ncc_matches_the_direct_formula():
-    rng = np.random.default_rng(1)
-    ref, piece = rng.normal(size=300), rng.normal(size=40)
-    got = sync.ncc(piece, ref)
-    want = [np.corrcoef(piece, ref[i:i + 40])[0, 1] for i in range(261)]
-    assert np.allclose(got, want, atol=1e-9)
-    assert sync.ncc(piece, np.zeros(300)).max() == 0                     # flat reference: no match
-    lag, corr = sync.best_lag(ref[100:140] * 3 + 5, ref)
-    assert abs(lag - 100) < 0.05 and corr > 0.999
-    lag, _ = sync.best_lag(ref, ref[100:140])                             # piece longer than the ref
-    assert abs(lag + 100) < 0.05
-
-
-def test_a_take_with_a_pause_gets_one_offset_per_piece_without_picture_cuts():
-    ref = _speechlike(40)
-    take = _take(ref, [(5, 12), (20, 31)])                                # pause: ref 12-20 not recorded
-    pieces = sync.find_pieces(sync.envelope_db(take), sync.envelope_db(ref), [])
-    assert [round(p["offset"], 1) for p in pieces] == [5.0, 13.0]
-    assert pieces[0]["split"] == "início" and pieces[1]["split"] == "correlação"
-    # the joint, found by the audio: within a quarter second (a gap of silence at the joint matches both
-    # sides); a picture cut, when there is one, gives the exact frame
-    assert abs(pieces[1]["start"] - 7.0) <= 0.25
-    assert all(abs(p["offset"] - round(p["offset"])) < 0.012 for p in pieces)   # sub-10 ms
-    assert all(p["corr"] > 0.9 and not p["check"] for p in pieces)
-    # the whole file against the reference: what made the IMG_0252 look out of sync
-    _, whole = sync.best_lag(sync.envelope_db(take), sync.envelope_db(ref))
-    assert whole < min(p["corr"] for p in pieces)
-
-
-def test_a_take_without_pause_is_one_piece():
-    ref = _speechlike(30)
-    pieces = sync.find_pieces(sync.envelope_db(_take(ref, [(8.25, 22)])), sync.envelope_db(ref), [])
-    assert len(pieces) == 1 and abs(pieces[0]["offset"] - 8.25) < 0.012
-
-
-def test_speech_missing_from_the_reference_is_marked_for_review():
-    ref = _speechlike(30)
-    other = _speechlike(6, seed=99)
-    take = np.concatenate([_take(ref, [(4, 14)]), other * 0.3]).astype(np.float32)
-    pieces = sync.find_pieces(sync.envelope_db(take), sync.envelope_db(ref), [])
-    assert len(pieces) == 2
-    assert abs(pieces[0]["offset"] - 4) < 0.012 and not pieces[0]["check"]
-    assert abs(pieces[1]["start"] - 10) < 0.3                            # the joint of the extra speech
-    assert pieces[1]["offset"] is None and pieces[1]["check"]
-    assert "não está na referência" in sync.markdown({"refs": ["r.mp4"], "takes": [{"file": "t.mov", "pieces": pieces}]})
-
-
 @needs_ffmpeg
 def test_cli_uses_the_picture_cut_and_writes_the_tables(tmp_path):
     ref = _speechlike(40)
@@ -119,25 +72,10 @@ def test_cli_uses_the_picture_cut_and_writes_the_tables(tmp_path):
     assert sync.main([str(tmp_path / "ref.wav"), str(tmp_path / "IMG_0252.mov"), "--out", str(out)]) == 2
 
 
-def test_each_piece_goes_to_the_reference_it_matches():
-    # Cygana: the IMG_0252 talks over Tela 2 (the bakery) and then over Tela 3 (LE METHOD)
-    tela2, tela3 = _speechlike(40, seed=21), _speechlike(50, seed=22)
-    take = np.concatenate([_take(tela2, [(10, 18)]), _take(tela3, [(30, 39)], seed=4)]).astype(np.float32)
-    envs = [sync.envelope_db(tela2), sync.envelope_db(tela3)]
-    joined, starts = sync.joined_refs(envs)
-    pieces = sync.localize(sync.find_pieces(sync.envelope_db(take), joined, []), starts, [len(e) for e in envs])
-    assert [p["ref"] for p in pieces] == [0, 1]
-    assert abs(pieces[0]["offset"] - 10) < 0.012 and abs(pieces[1]["offset"] - 22) < 0.012
-    assert abs(pieces[1]["refStart"] - 30) < 0.3 and not any(p["check"] for p in pieces)
-    md = sync.markdown({"refs": ["Tela 2.mp4", "Tela 3.mp4"], "takes": [{"file": "IMG_0252.MOV", "pieces": pieces}]})
+def test_the_table_says_the_reference_of_each_piece_and_what_has_no_pair():
+    piece = {"start": 0.0, "end": 8.0, "ref": 0, "offset": 10.0, "refStart": 10.0, "refEnd": 18.0, "corr": 0.95, "split": "início", "check": None}
+    other = {**piece, "start": 8.0, "end": 17.0, "ref": 1, "offset": 22.0, "refStart": 30.0, "refEnd": 39.0, "split": "correlação"}
+    md = sync.markdown({"refs": ["Tela 2.mp4", "Tela 3.mp4"], "takes": [{"file": "IMG_0252.MOV", "pieces": [piece, other]}]})
     assert "1 = `Tela 2.mp4`, 2 = `Tela 3.mp4`" in md and "| 2 |" in md and "+22,00" in md
-
-
-def test_short_pieces_are_marked_with_the_reason():
-    ref = _speechlike(40, seed=5)
-    take = _take(ref, [(3, 13), (20, 22.5)])                              # the second piece is 2.5 s long
-    pieces = sync.find_pieces(sync.envelope_db(take), sync.envelope_db(ref), [10.0])   # a picture cut at the joint
-    assert [p["split"] for p in pieces] == ["início", "imagem"]
-    assert pieces[0]["check"] is None and pieces[1]["check"] == "curto"
-    assert abs(pieces[1]["offset"] - 10) < 0.012                          # placed all the same
-    assert sync.why_check(None, 0.9, 9, 0.6) == "sem par" and sync.why_check(1.0, 0.5, 9, 0.6) == "correlação baixa"
+    lost = {**other, "ref": None, "offset": None, "refStart": None, "refEnd": None, "corr": 0.31, "check": "sem par"}
+    assert "não está na referência" in sync.markdown({"refs": ["r.mp4"], "takes": [{"file": "t.mov", "pieces": [piece, lost]}]})

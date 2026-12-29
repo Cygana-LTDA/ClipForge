@@ -5,7 +5,7 @@ P=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); RAIZ=os.path.dirn
 if RAIZ not in sys.path: sys.path.insert(0,RAIZ)      # rodado direto, para `grava`
 import audio
 from audio import __main__ as comandos,acervo
-from audio.comandos import acervo as lista,sons,voz
+from audio.comandos import acervo as lista,climas,sons,voz
 FICHAS=os.path.join(P,'tests','fichas.json')
 def _hashes(): return {f"{d['tipo']}/{d['id']}":hashlib.sha1(json.dumps({k:v for k,v in d.items() if k not in ('arquivo','nome')},ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:12] for d in acervo.fichas()}
 def _py(*a): return subprocess.run([sys.executable,'-X','utf8',*map(str,a)],cwd=RAIZ,stdin=subprocess.DEVNULL,capture_output=True,text=True,encoding='utf-8',timeout=120)
@@ -45,10 +45,10 @@ def test_a_porta_abre_tudo_o_que_promete_e_so_isso():
 def test_importar_a_porta_nao_carrega_nada():
     r=_py('-c',"import sys,audio; assert 'numpy' not in sys.modules and not [m for m in sys.modules if m.startswith('audio.')]"); assert r.returncode==0,r.stderr
 def test_cada_comando_tem_um_dono(capsys):
-    N=[n for g in (lista,sons,voz) for n in g.NOMES]; assert len(N)==len(set(N)) and comandos.main(['nada'])==2 and 'mixar' in capsys.readouterr().err
+    N=[n for g in (lista,sons,climas,voz) for n in g.NOMES]; assert len(N)==len(set(N)) and comandos.main(['nada'])==2 and 'mixar' in capsys.readouterr().err
     assert comandos.main([])==0; s=capsys.readouterr().out; assert all(f'python -m audio {n} ' in s for n in N)
 def test_os_textos_so_citam_comando_e_arquivo_que_existem():
-    N={n for g in (lista,sons,voz) for n in g.NOMES}; junta=lambda *p: os.path.join(RAIZ,*p)
+    N={n for g in (lista,sons,climas,voz) for n in g.NOMES}; junta=lambda *p: os.path.join(RAIZ,*p)
     T=[os.path.join(d,a) for r in ('audio','pixelstudio',os.path.join('skills','clipforge-story-animation')) for d,_,L in os.walk(junta(r)) for a in L if a.endswith('.md') and a!='CHANGELOG.md']; vistos=0
     for a in T:
         t=open(a,encoding='utf-8').read(); C=re.findall(r'-m audio (\w+)',t); vistos+=len(C); assert set(C)<=N,(a,set(C)-N)

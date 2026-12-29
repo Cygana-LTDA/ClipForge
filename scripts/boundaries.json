@@ -96,6 +96,7 @@
     "pixelstudio -> audio": {"why": "a história ouve a voz e põe os sons e a música"},
     "pixelstudio -> formats": {"why": "os formatos de vídeo são de todos"},
     "pixelstudio -> scheduler": {"why": "a fila da máquina é de todos"},
+    "scene3d -> audio": {"why": "a voz da prévia do 3D sai no mesmo volume da voz do anúncio"},
     "scene3d -> animation": {
       "debt_note": "a bancada do 3D pega um programa de medir da bancada da animação",
       "debt": {"scene3d/bench/runner.py": ["animation/render/tools/dxgi-adapters.ps1"]}
@@ -131,18 +132,14 @@
     "scheduler -> scripts": {"debt_note": "a medida da vez usa a execução dos testes", "debt": {"scheduler/measure_turn.py": ["testrunner"]}},
     "skills/clipforge-animation-benchmarks -> audio": {"why": "a bancada compara vozes com os textos e as medidas da narração", "door": ["audio.narracao"]},
     "skills/clipforge-animation-benchmarks -> scheduler": {"why": "a fila da máquina é de todos"},
+    "skills/clipforge-animation-composer -> audio": {"why": "a pausa real da narração se mede no som"},
     "skills/clipforge-animation-composer -> formats": {"why": "os formatos de vídeo são de todos"},
+    "skills/clipforge-motion-composer -> audio": {"why": "a trilha do carrossel: medir, cortar com a virada no lugar e o volume da entrega"},
     "skills/clipforge-motion-composer -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
-    "skills/clipforge-motion-composer -> verticalad": {
-      "debt_note": "a trilha do carrossel sai do anúncio; muda com o áudio",
-      "debt": {
-        "skills/clipforge-motion-composer/scripts/trilha_banco.py": ["music", "verticalad/scripts/trilha"],
-        "skills/clipforge-motion-composer/scripts/trilha_clima.py": ["musicgen", "verticalad/scripts/trilha"]
-      }
-    },
+    "skills/clipforge-vertical-ad -> audio": {"why": "atalho do endereço antigo do gerador de trilhas (pendência 77)", "door": ["audio", "audio/comandos/climas.py"]},
     "skills/clipforge-vertical-ad -> scheduler": {"why": "atalho dos endereços antigos (pendência 77)"},
     "skills/clipforge-vertical-ad -> verticalad": {"why": "atalhos dos endereços antigos, até as outras máquinas se atualizarem (pendência 77)"},
-    "verticalad -> audio": {"why": "o som da biblioteca é feito pelo comando do módulo", "door": ["-m audio"]},
+    "verticalad -> audio": {"why": "medir, tratar, compor e misturar o som do anúncio; o som da biblioteca é feito pelo comando do módulo", "door": ["audio", "-m audio"]},
     "verticalad -> backend": {"why": "a cor é a do Core, por um programa pequeno"},
     "verticalad -> library": {
       "debt_note": "o som da biblioteca é aberto por dentro dela",

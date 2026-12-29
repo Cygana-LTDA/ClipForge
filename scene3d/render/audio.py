@@ -19,11 +19,12 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from audio import loudnorm
 from scene3d.validate.issues import loads_strict, read_text
 
 from . import encode
 
-VOICE_FILTER = "loudnorm=I=-20:TP=-1.5:LRA=11"
+VOICE_FILTER = loudnorm(-20, -1.5)
 RATE = 48000
 
 

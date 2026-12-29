@@ -24,7 +24,6 @@ import final_video
 import media_cache
 import media_tools
 import module_home
-import sfx
 import speech
 from build_cache import file_stamp
 from build_molds import Molds, fingerprint
@@ -190,7 +189,7 @@ def built_base(molds, monkeypatch):
 
 
 def run_build(monkeypatch, edit: Path, work: Path, out: Path, *extra) -> None:
-    monkeypatch.setattr(sfx, "_rng", np.random.default_rng(7))     # one CLI invocation each
+    monkeypatch.setattr("audio.compor.efeitos_simples._rng", np.random.default_rng(7))     # one CLI invocation each
     monkeypatch.setattr("sys.argv", ["build.py", str(edit), "--work", str(work), "--output", str(out), *extra])
     build.main()
 

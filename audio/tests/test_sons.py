@@ -5,7 +5,7 @@ Não é um hash das amostras porque seno, exponencial e FFT arredondam o último
 numpy, e o ruído de um som passa por eles: o mesmo som, ao ouvido, daria outro hash. A folga é menor do que se ouve, e
 qualquer mudança de nota, volume, ataque ou timbre passa dela.
 Som novo entra com `python audio/tests/test_sons.py grava`, que recusa mudar os antigos."""
-import ast,copy,json,os,sys
+import copy,json,os,sys
 import numpy as np, pytest
 P=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); RAIZ=os.path.dirname(P)
 if RAIZ not in sys.path: sys.path.insert(0,RAIZ)      # rodado direto, para `grava`
@@ -83,14 +83,9 @@ def test_som(ref,antes):
 def test_a_semente_basta():
     a,b=pista.gera('patinho:triste')[0],pista.gera('patinho:triste')[0]; assert np.array_equal(a,b)
 def test_as_pecas_iguais_as_da_trilha_dos_anuncios():
-    """O medidor de pico e o limitador vieram de verticalad/scripts/trilha/musicgen.py, que não se importa daqui. Só o teto padrão é outro."""
-    def f(a,n):
-        t=ast.parse(open(a,encoding='utf-8').read()); g=next(q for q in t.body if isinstance(q,ast.FunctionDef) and q.name==n); g.args.defaults=g.args.defaults[-2:]; g.returns=None
-        if isinstance(g.body[0],ast.Expr): g.body=g.body[1:]
-        for q in ast.walk(g):
-            if isinstance(q,ast.arg): q.annotation=None
-        return ast.dump(g)
-    for n in ('limiter','true_peak'): assert f(os.path.join(P,'base','sinal.py'),n)==f(os.path.join(RAIZ,'verticalad','scripts','trilha','musicgen.py'),n),n
+    """O medidor de pico e o limitador têm uma casa só: a música dos anúncios usa os mesmos, com o teto dela."""
+    from audio.compor import climas
+    assert climas.limiter is B.limiter and climas.true_peak is B.true_peak and climas.SR==B.SR
 
 # a lista -----------------------------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize('m',LISTAS)

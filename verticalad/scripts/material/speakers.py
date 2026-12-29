@@ -9,7 +9,7 @@ Treat the labels as evidence to confirm with takes.py and the strips, not as a f
 
 ``--by pitch`` (2026-12-07, Pixel «O chamado»: the client is a phone voice at almost the T.I.'s
 level, so the level split cannot tell them apart) labels by voice pitch instead: the median F0 of
-each word (ingest.median_f0, the same measure ingest.py writes per word) and the two-means on log-F0
+each word (audio.median_f0, the same measure ingest.py writes per word) and the two-means on log-F0
 of ingest.pitch_groups, which only splits when the group medians are >= 1.35x apart AND the labels
 are coherent in time (2026-12-09, IRISAC «O desconto das duas»: one man's intonation split 1.68x
 apart, the labels flipping word by word inside his sentences). More than ``--pitch-max-flips`` (4 %)
@@ -46,6 +46,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import audio
 import media_tools
 import speech
 import face as facelib
@@ -242,7 +243,7 @@ def refine_phrases(words: list[dict], phrases: list[list[dict]], a: np.ndarray, 
     apart. A limit never crosses the neighbouring word, a phrase whose voice does not stand
     REFINE_MIN_CONTRAST dB over the room keeps Whisper's times, and a pair of limits that would cross
     each other stays as it was. Whisper's own time is start or end minus ``boundaryShiftMs``."""
-    env = speech.envelope(a, sr, REFINE_STEP)
+    env = audio.envelope(a, sr, REFINE_STEP)
     if not len(env):
         return []
     env = 10 * np.log10(np.convolve(10 ** (env / 10), np.ones(3) / 3, mode="same") + 1e-12)
@@ -311,7 +312,7 @@ def measure_levels(words: list[dict], a: np.ndarray, sr: int, offset: float = 0.
         if e - s < min_span:
             mid = (s + e) / 2
             s, e = mid - min_span / 2, mid + min_span / 2
-        w["db"] = round(speech.db(a[max(0, int(s * sr)):max(0, int(e * sr))]), 1)
+        w["db"] = round(audio.level_db(a[max(0, int(s * sr)):max(0, int(e * sr))]), 1)
 
 
 def two_centres(values: list[float]) -> tuple[float, float] | None:
@@ -373,12 +374,12 @@ def label_words(words: list[dict], threshold: float, split: bool) -> None:
 
 
 def measure_pitch(words: list[dict], a: np.ndarray, sr: int, offset: float = 0.0, min_span: float = PITCH_MIN_SPAN) -> None:
-    """Median F0 (Hz, rounded) of each word, None when unvoiced: ingest.median_f0 over the word,
+    """Median F0 (Hz, rounded) of each word, None when unvoiced: audio.median_f0 over the word,
     at least ``min_span`` seconds long."""
     for w in words:
         s, e = w["start"] - offset, max(w["end"], w["start"] + min_span) - offset
         seg = a[max(0, int(s * sr)):max(0, int(e * sr))]
-        f = ingest.median_f0(seg, sr) if len(seg) else None
+        f = audio.median_f0(seg, sr) if len(seg) else None
         w["f0"] = round(f) if f else None
 
 
@@ -608,15 +609,15 @@ def main():
         now = time.monotonic()
         timings[step] = round(timings.get(step, 0.0) + now - clock[0], 2)
         clock[0] = now
-    wav = speech.extract_wav(args.source, work / wav_name, t0 if windowed else None, (t1 - t0) if windowed else None)
-    a, sr = speech.read_wav(wav)
-    regions = speech.speech_regions(a, sr)
+    wav = audio.extract_wav(args.source, work / wav_name, t0 if windowed else None, (t1 - t0) if windowed else None)
+    a, sr = audio.read_wav(wav)
+    regions = audio.speech_regions(a, sr)
     lap("audio")
     if args.whole_pass:
         media_tools.log(f"transcribing {len(a) / sr:.1f} s in one pass without VAD (faster-whisper medium)...")
         words = speech.transcribe(a, args.hotwords, args.language)
     else:
-        units = split_by_level(speech.envelope(a, sr, 0.1), regions, args.floor)
+        units = split_by_level(audio.envelope(a, sr, 0.1), regions, args.floor)
         media_tools.log(f"transcribing {len(units)} stretches ({len(regions)} energy regions split at level changes) "
                         f"of {len(a) / sr:.1f} s one by one, without VAD (faster-whisper medium)...")
         words = transcribe_by_region(a, sr, units, args.hotwords, args.language, offset=t0,

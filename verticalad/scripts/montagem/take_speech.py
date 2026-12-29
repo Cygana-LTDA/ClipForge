@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import ad_files
 import adlib
+import audio
 import media_cache
 import media_tools
 import speech
@@ -141,13 +142,13 @@ def has_sound(k: adlib.Take, wav: Path, synthetic: bool = False) -> bool:
     """False for a silent voice take over synthetic words (a draft before the recording). Any other
     silent voice take stops here with its reason: further on it was «could not measure loudness» or
     a loudnorm error about measured_I=-inf that named no take."""
-    peak = speech.peak_db(speech.read_wav(wav)[0])
-    if peak >= speech.SILENT_PEAK_DB:
+    peak = audio.peak_db(audio.read_wav(wav)[0])
+    if peak >= audio.SILENT_PEAK_DB:
         return True
     if synthetic:
         return False
     raise RuntimeError(f"o take {k.id} não tem som: pico de {peak:.0f} dB entre {k.start:.2f} e {k.end:.2f} s de "
-                       f"{Path(ad_files.take_source(k)).name} (o mínimo é {speech.SILENT_PEAK_DB:.0f} dB). Confira o áudio da gravação; "
+                       f"{Path(ad_files.take_source(k)).name} (o mínimo é {audio.SILENT_PEAK_DB:.0f} dB). Confira o áudio da gravação; "
                        'se ninguém fala no trecho, use "audio": "mute" ou "ambient"')
 
 
@@ -196,7 +197,7 @@ WAV_OF_ALWAYS = "fe56157e830d808f049f58aafc33a1fdc75263bc366ace42dd68c93d3a44ae2
 
 def code_wav() -> str:
     """How the code takes the sound of a take out of its recording, which edit.json does not choose."""
-    return code_digest(speech.wav_command("<recording>", Path("<wav>"), 1.0, 2.0, 48000))
+    return code_digest(audio.wav_command("<recording>", Path("<wav>"), 1.0, 2.0, 48000))
 
 
 def take_pcm_paths(k: adlib.Take, sr: int, cache: Path) -> tuple[Path, Path]:
@@ -223,7 +224,7 @@ def extract_take_wav(k: adlib.Take, out: Path, sr: int, cache: Path | None) -> P
     if cache is None:
         out.unlink(missing_ok=True)      # may still be a hard link to a cache entry: never write through it
         media_cache.note(k.id, f"pcm{sr}", "processed", "sem cache")
-        return speech.extract_wav(ad_files.take_source(k), out, k.start, k.end - k.start, sr=sr)
+        return audio.extract_wav(ad_files.take_source(k), out, k.start, k.end - k.start, sr=sr)
     shared, legacy = take_pcm_paths(k, sr, cache)
     if media_cache.has_file(shared):
         media_tools.log(f"take {k.id}: áudio {sr} Hz do cache compartilhado")
@@ -235,7 +236,7 @@ def extract_take_wav(k: adlib.Take, out: Path, sr: int, cache: Path | None) -> P
     else:
         tmp = media_cache.temp_for(shared)
         try:
-            speech.extract_wav(ad_files.take_source(k), tmp, k.start, k.end - k.start, sr=sr)
+            audio.extract_wav(ad_files.take_source(k), tmp, k.start, k.end - k.start, sr=sr)
             media_cache.publish(tmp, shared)
         finally:
             tmp.unlink(missing_ok=True)

@@ -60,6 +60,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import audio  # noqa: E402
 import media_cache  # noqa: E402
 import media_tools  # noqa: E402
 import roteiro  # noqa: E402
@@ -69,8 +70,6 @@ from safe_write import write_json  # noqa: E402
 SCHEMA = "clipforge.vertical-ad-ingest"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv"}
 SPEECH_MIN_DB = -40.0     # loudest word below this: no speech (Pixel IMG_0215/0219 sat at -43..-52 dB)
-F0_MIN, F0_MAX = 70.0, 400.0
-F0_FRAME = 0.04           # 40 ms analysis frames, 20 ms hop
 PITCH_MIN_SEP = 1.35      # two voices only when the group medians differ by >= 35 % (~5 semitones)
 # ...and only when the labels are coherent in time: one voice per phrase. IRISAC «O desconto das
 # duas» (09/12): one man (the João reading the client and answering) split 1.68x apart (~127 and
@@ -131,31 +130,11 @@ def list_videos(root: Path) -> list[Path]:
 
 # ------------------------------------------------------------------ audio analysis
 
-def f0_frame(x: np.ndarray, sr: int) -> float | None:
-    """Autocorrelation pitch of one frame, None when unvoiced or too quiet."""
-    x = x - x.mean()
-    if len(x) < sr * 0.02 or np.sqrt((x ** 2).mean()) < 1e-3:
-        return None
-    ac = np.correlate(x, x, "full")[len(x) - 1:]
-    lo, hi = int(sr / F0_MAX), min(int(sr / F0_MIN), len(ac) - 1)
-    if hi <= lo or ac[0] <= 0:
-        return None
-    k = lo + int(np.argmax(ac[lo:hi]))
-    return sr / k if ac[k] > 0.3 * ac[0] else None
-
-
-def median_f0(seg: np.ndarray, sr: int) -> float | None:
-    n, hop = int(sr * F0_FRAME), int(sr * F0_FRAME / 2)
-    vals = [f0_frame(seg[i:i + n], sr) for i in range(0, max(0, len(seg) - n) + 1, hop)]
-    vals = [v for v in vals if v]
-    return float(np.median(vals)) if vals else None
-
-
 def measure_words(words: list[dict], a: np.ndarray, sr: int) -> None:
     for w in words:
         seg = a[int(w["start"] * sr):int(max(w["end"], w["start"] + 0.08) * sr)]
-        w["db"] = round(speech.db(seg), 1) if len(seg) else -99.0
-        f = median_f0(seg, sr) if len(seg) else None
+        w["db"] = round(audio.level_db(seg), 1) if len(seg) else -99.0
+        f = audio.median_f0(seg, sr) if len(seg) else None
         w["f0"] = round(f) if f else None
 
 
@@ -287,8 +266,8 @@ def transcribe_all(takes: list[dict], work: Path, args) -> dict:
             if not t["audio"]:
                 t.update(speech=False, peakDb=None, words=[])
                 continue
-            a, sr = speech.read_wav(speech.extract_wav(t["file"], tmp))
-            env = speech.envelope(a, sr, 0.1)
+            a, sr = audio.read_wav(audio.extract_wav(t["file"], tmp))
+            env = audio.envelope(a, sr, 0.1)
             words = speech.transcribe(a, args.hotwords, args.language)
             measure_words(words, a, sr)
             peak = max((w["db"] for w in words), default=-99.0)

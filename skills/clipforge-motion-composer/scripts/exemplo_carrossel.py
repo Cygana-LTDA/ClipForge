@@ -10,7 +10,7 @@ Copie este arquivo, troque BRACO, TITULO, CARDS, os textos de build() e a trilha
 A pasta de entrega sai de `motion_base.pasta_entrega(BRACO, TITULO)`:
 `Clips\\Prontos\\Shiva\\Shiva Labs - <TITULO> (carrossel motion)` (ou sob `CLIPFORGE_CLIPS`).
 A trilha vem de `CARROSSEL_TRILHA` ou de TRILHA; gere-a com os cortes que `leitura()` imprime
-(`musicgen.py --mood punchy --duration 19 --drop-at 11.5 --cuts 11.5,16 --hit-at 16 --register`).
+(`python -m audio clima --mood punchy --duration 19 --drop-at 11.5 --cuts 11.5,16 --hit-at 16 --register`).
 Rode com o Python do .venv do ClipForge.
 """
 import os

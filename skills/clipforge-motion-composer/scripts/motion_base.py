@@ -54,6 +54,9 @@ import numpy as np
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 REPO = SCRIPTS_DIR.parents[2]                       # skills/clipforge-motion-composer/scripts -> raiz
+if str(REPO) not in sys.path:
+    sys.path.append(str(REPO))                      # no fim: nada da raiz pode vencer a biblioteca padrão
+import audio as som  # noqa: E402  (`audio` aqui é o campo de um formato)
 BRANDS = REPO / "skills" / "clipforge-vertical-ad" / "brands"
 API_PADRAO = "http://127.0.0.1:5187/api"
 FPS = 30
@@ -724,7 +727,7 @@ def cortes(cards: list, fps: int = FPS) -> dict:
 
 def bpm_para_cortes(cards: list, lo: float = 90, hi: float = 170, fps: int = FPS) -> list[float]:
     """BPMs (de `lo` a `hi`) em que a virada e o fim caem numa linha de compasso e todos os cortes
-    secos caem na batida. É a mesma conta do `musicgen.py --cuts`."""
+    secos caem na batida. É a mesma conta de `python -m audio clima --cuts`."""
     c = cortes(cards, fps)
     span = c["total"] - c["virada"]
     ok = []
@@ -750,7 +753,7 @@ def resumo_bpm(cards: list, lo: float = 90, hi: float = 170, fps: int = FPS) -> 
     cuts = ",".join(_s(x) for x in c["cortes"])
     return (f"trilha: virada {_s(c['virada'])} s, fecho {_s(c['fecho'])} s, total {_s(c['total'])} s; "
             f"BPM com os cortes na batida ({lo:g}-{hi:g}): {lista}\n"
-            f"  musicgen.py --mood <mood> --duration {_s(c['total'])} --drop-at {_s(c['virada'])} "
+            f"  python -m audio clima --mood <mood> --duration {_s(c['total'])} --drop-at {_s(c['virada'])} "
             f"--cuts {cuts} --hit-at {_s(c['fecho'])} --register")
 
 
@@ -870,14 +873,13 @@ def quadros_de_transicao(doc: dict) -> set[int]:
 
 def loudness(mp4: Path) -> tuple[float, float]:
     """(LUFS integrados, pico real em dBTP) pelo filtro ebur128 do ffmpeg."""
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(mp4), "-af", "ebur128=peak=true",
-                        "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
-    s = r[r.rfind("Summary:"):]
-    m_i = re.search(r"I:\s+(-?[\d.]+|-inf) LUFS", s)
-    m_p = re.search(r"Peak:\s+(-?[\d.]+|-inf) dBFS", s)
-    if not m_i or not m_p:
+    try:
+        _, lufs, pico = som.ebur128(mp4)
+    except RuntimeError:
+        lufs = pico = None
+    if lufs is None or pico is None:
         raise RuntimeError(f"{mp4}: ebur128 sem resumo (o arquivo tem áudio?)")
-    return float(m_i.group(1)), float(m_p.group(1))
+    return lufs, pico
 
 
 ALVO_LUFS, TOLERANCIA_LUFS, MAX_DBTP = -14.0, 1.0, -1.0

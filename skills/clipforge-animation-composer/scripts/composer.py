@@ -61,6 +61,7 @@ from typing import Any
 # At the end of sys.path, as formats/__init__.py asks: nothing at the root may win over the standard library.
 if (_ROOT := str(Path(__file__).resolve().parents[3])) not in sys.path:
     sys.path.append(_ROOT)
+import audio as sound  # noqa: E402
 import formats  # noqa: E402
 # The commands and the documents written as code (examples/) read these names from here.
 from narrative_file import (DEFAULT_WPS, SOURCE_NAMES, ComposerError, is_silent, load_narrative, pace_rows, paragraphs_of,  # noqa: E402
@@ -68,7 +69,7 @@ from narrative_file import (DEFAULT_WPS, SOURCE_NAMES, ComposerError, is_silent,
 import narration_takes  # noqa: E402
 from narration_wait import Progress, audio_line, job_line, voice_catalog  # noqa: E402
 from word_timing import (FPS, add_pauses, align_scenes, frame_ceil, frame_floor, load_transcript,  # noqa: E402
-                         loudness_windows, speech_windows, word_end_frame)
+                         word_end_frame)
 
 DEFAULT_API = "http://127.0.0.1:5187"
 # Voice ids that are a clone of the user (docs/index.html#animacao-voz).
@@ -208,7 +209,11 @@ def cmd_align(args: argparse.Namespace) -> int:
         results = align_scenes(narrative, words)
         audio = Path(args.audio) if args.audio else Path(args.transcript).with_name("narration.wav")
         if args.audio or audio.exists():
-            add_pauses(results, words, speech_windows(loudness_windows(audio)))
+            try:
+                levels = sound.loudness_windows(audio)
+            except ValueError as error:
+                raise ComposerError(str(error)) from error
+            add_pauses(results, words, sound.speech_windows(levels))
         else:
             print(f"sem {audio.name} ao lado da transcrição: as pausas reais não foram medidas (use --audio).", file=sys.stderr)
     for r in results:

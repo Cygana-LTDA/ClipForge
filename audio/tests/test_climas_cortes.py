@@ -1,4 +1,4 @@
-"""musicgen.py --hit-at e --cuts (carrosséis em motion, 10/12/2026) e a virada tardia no music.py.
+"""python -m audio clima --hit-at e --cuts (carrosséis em motion, 10/12/2026) e a virada tardia na medição (audio/analisar/batida.py).
 
 Shiva Labs «Dicionário do técnico»: virada em 19,5 s, corte do fecho em 24,0 s e fim em 27,0 s; a
 128 BPM o fecho caía 0,6 tempo depois de uma batida e só 160 BPM põe os três na linha. IRISAC «Onde o
@@ -7,26 +7,18 @@ pedido se perde»: o fecho (24,0 s) caía num tempo da cadência, sem acento, e 
 import hashlib
 import json
 import shutil
-import subprocess
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-import music
-import track_catalog
-import musicgen as mg
+import audio.compor.climas as mg
+from audio.acervo import catalogo, geradas
+from audio.analisar import batida
+from test_climas import read_wav, run
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "trilha" / "musicgen.py"
 SR = mg.SR
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
                                   reason="ffmpeg/ffprobe fora do PATH")
-
-
-def run(*args):
-    return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
 
 
 def rms_db(x, a, b):
@@ -125,10 +117,10 @@ def test_cli_cuts_chooses_and_prints_the_tempo_and_keeps_the_cuts_on_the_beat(tm
     assert "aviso" not in r.stderr
     note = (tmp_path / "trilha - licença.txt").read_text(encoding="utf-8")
     assert "Cortes na batida: 6.000, 9.000 s" in note and "Acentos: 9.000 s" in note
-    meta = track_catalog.parse_note(note)                                          # o catálogo continua lendo a nota
+    meta = catalogo.parse_note(note)                                          # o catálogo continua lendo a nota
     assert meta["bpm"] == 120 and meta["dropAt"] == 6.0
     x, _ = mg.render("punchy", duration=12, drop_at=6, bpm=120, seed=2, hits=[9.0])
-    a, _ = mg.read_wav(out)
+    a, _ = read_wav(out)
     assert np.abs(a - x).max() < 3 / 2 ** 23
 
 
@@ -149,7 +141,7 @@ def test_cli_hit_off_the_beat_warns(tmp_path):
     assert "aviso: o acento em 7.3 s" in r.stderr
 
 
-# ---------------------------------------------------------------- virada tardia no music.py
+# ---------------------------------------------------------------- virada tardia na medição
 
 def meas(declared_rise=None, **over):
     c = {"bpmAcf": 119.48, "bpmLongLag": 119.92, "bpmLongLag16": None, "kickPhase": 0.469, "dropRaw": 7.012,
@@ -161,15 +153,15 @@ def meas(declared_rise=None, **over):
 
 
 def test_late_drop_with_a_clear_rise_at_the_generator_drop_agrees():
-    a = music.assess(meas(6.35), {"bpm": 120, "dropAt": 19.0})
+    a = batida.assess(meas(6.35), {"bpm": 120, "dropAt": 19.0})
     assert a["drop"] == "concorda" and not a["lowConfidence"], a["text"]
     assert "6.35 dB em 19 s" in a["text"] and "entrada do groove" in a["text"]
 
 
 def test_late_drop_without_a_rise_at_the_generator_drop_still_diverges():
-    a = music.assess(meas(0.8), {"bpm": 120, "dropAt": 19.0})
+    a = batida.assess(meas(0.8), {"bpm": 120, "dropAt": 19.0})
     assert a["drop"] == "DIVERGE" and a["lowConfidence"]
-    old = music.assess(meas(), {"bpm": 120, "dropAt": 19.0})              # medição antiga, sem o campo
+    old = batida.assess(meas(), {"bpm": 120, "dropAt": 19.0})              # medição antiga, sem o campo
     assert old["drop"] == "DIVERGE" and old["text"] == a["text"]
 
 
@@ -178,13 +170,13 @@ def test_irisac_pedido_track_is_no_longer_a_divergence(tmp_path):
     """tech-pulse 27 s com virada em 19 s (IRISAC de 10/12): a maior subida é a entrada do groove (~7 s)."""
     x, info = mg.render("tech-pulse", duration=27.0, drop_at=19.0, seed=1)
     wav = tmp_path / "irisac.wav"
-    mg.save(x, info, wav, "teste")
-    m = music.analyze(wav, info["dropAt"])
+    geradas.save(x, info, wav, "teste")
+    m = batida.analyze(wav, info["dropAt"])
     assert abs(m["check"]["dropRaw"] - 7.0) < 0.5                         # a medição bruta continua vendo o groove
-    assert m["check"]["declaredRiseDb"] >= music.CLEAR_JUMP_DB
-    a = music.assess(m, {"bpm": info["bpm"], "dropAt": info["dropAt"]})
+    assert m["check"]["declaredRiseDb"] >= batida.CLEAR_JUMP_DB
+    a = batida.assess(m, {"bpm": info["bpm"], "dropAt": info["dropAt"]})
     assert a["drop"] == "concorda" and not a["lowConfidence"], a["text"]
     # uma virada declarada no meio do groove (12 s) não tem ataque: continua DIVERGE
-    m12 = music.analyze(wav, 12.0)
-    a12 = music.assess(m12, {"bpm": info["bpm"], "dropAt": 12.0})
+    m12 = batida.analyze(wav, 12.0)
+    a12 = batida.assess(m12, {"bpm": info["bpm"], "dropAt": 12.0})
     assert a12["drop"] == "DIVERGE", a12["text"]

@@ -2,7 +2,7 @@
 
 Events come from edit.json "sfx": {"type", "at" (anchor), optional "pan" -1..1, "gain" (peak 0..1; 0 is mute,
 absent is the volume of the type) and type parameters}. Types: pop(freq,dur), click, tick, ding, whoosh(dur, up), glitch(dur),
-impact, typing(until), ticks(count, step), file(file or library, start, dur, until): a recording, read by sfxfile.py.
+impact, typing(until), ticks(count, step), file(file or library, start, dur, until): a recording, which verticalad/scripts/montagem/sfxfile.py reads.
 """
 from __future__ import annotations
 

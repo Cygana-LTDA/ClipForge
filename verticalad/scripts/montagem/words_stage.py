@@ -15,6 +15,7 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_files
 import ad_timing
 import adlib
+import audio
 import capgroups
 import media_cache
 import media_tools
@@ -60,11 +61,11 @@ def write_words(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_w
             all_words[k.id] = []
             media_tools.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  sem fala ({k.audio})")
             continue
-        wav = take_wav(k) if take_wav else take_speech.extract_take_wav(k, work / f"take_{k.id}16k.wav", speech.SR, cache)
+        wav = take_wav(k) if take_wav else take_speech.extract_take_wav(k, work / f"take_{k.id}16k.wav", audio.SR_FALA, cache)
         fake = cache is not None and take_speech.synthetic_words(k, hot, d.get("language", "pt"))
         synthetic = synthetic or fake
         take_speech.has_sound(k, wav, fake)                # before Whisper: a silent take ends as «no speech recognized»
-        a, sr = speech.read_wav(wav)
+        a, sr = audio.read_wav(wav)
         ww = take_words(k, a) if take_words else take_speech.cached_transcription(k, a, hot, d.get("language", "pt"), cache)
         if not ww:
             raise RuntimeError(f"take {k.id}: o Whisper não ouviu fala entre {k.start:.2f} e {k.end:.2f} s de "
@@ -76,7 +77,7 @@ def write_words(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_w
             t["kw"] = t["kw"] or speech.norm(t["text"]) in extra_kw
         al = speech.align_text(ww, tokens)
         background = background_tokens(k, al, ww, a, sr) if drop_bg else set()
-        on, off = speech.speech_edges(a, sr, thr=-38.0)
+        on, off = audio.speech_edges(a, sr, thr=-38.0)
         if on is not None and abs(on - al[0]["start"]) < 0.6:
             al[0]["start"] = on            # Whisper starts the first word early
         if off is not None and abs(off - al[-1]["end"]) < 1.0:
@@ -203,14 +204,14 @@ def words_and_width(ed: adlib.Edit, work: Path, cache: Path, cache_only: bool) -
 
 def background_tokens(k: adlib.Take, al: list[dict], ww: list[dict], a, sr: int) -> set[int]:
     """captions.dropBackground (opt-in, 2026-12-10): indices of the take's caption tokens that are
-    background voice, by the review's measure (bgvoice.py: heard words 25 dB or more under the
+    background voice, by the review's measure (audio/analisar/voz_de_fundo.py: heard words 25 dB or more under the
     median word level of the take, on the raw take audio `a`). `al` and `ww` are take-relative."""
-    import bgvoice
-    if len(ww) < bgvoice.BACKGROUND_MIN_WORDS:
+    import background_words
+    if len(ww) < audio.BACKGROUND_MIN_WORDS:
         return set()
-    levels = bgvoice.word_levels(a, sr, ww)
-    med, flags = bgvoice.background_flags(levels)
-    drops = bgvoice.caption_drops(al, ww, flags)
+    levels = audio.word_levels(a, sr, ww)
+    med, flags = audio.background_flags(levels)
+    drops = background_words.caption_drops(al, ww, flags)
     for j in drops:
         media_tools.log(f"take {k.id}: «{al[j]['text']}» em {k.out + al[j]['start']:.2f} s é voz de fundo "
                         f"(captions.dropBackground): fora da legenda")

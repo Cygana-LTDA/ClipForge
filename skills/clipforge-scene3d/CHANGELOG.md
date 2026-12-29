@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- O volume da voz da prévia N2 é escrito por `audio/` (28/12/2026). O filtro é o mesmo, e nenhum MP4 muda.
+
 ## 1.21.0 (2026-12-23)
 
 - `library inspect` mostra também o lado do modelo.

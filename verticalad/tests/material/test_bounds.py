@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 import adlib
+import audio
 import bounds
 import media_cache
 import module_home
@@ -53,7 +54,7 @@ PAUSED_WORDS = [W("Agora", 0.72, 1.80), W("veja", 1.86, 2.40), W("esse", 3.50, 4
 
 
 def test_bounds_follow_the_voice_not_the_whisper_edges():
-    en = bounds.analyse(signal(6.0, PAUSED), SR, 0.0)
+    en = audio.voice_energy(signal(6.0, PAUSED), SR, 0.0)
     r = bounds.take_bounds(en, PAUSED_WORDS, (0.8, 5.6))
     s, e = r["suggest"]
     assert s == pytest.approx(1.00 - bounds.LEAD, abs=0.02)
@@ -63,7 +64,7 @@ def test_bounds_follow_the_voice_not_the_whisper_edges():
 
 
 def test_a_pause_over_the_limit_splits_the_take():
-    en = bounds.analyse(signal(6.0, PAUSED), SR, 0.0)
+    en = audio.voice_energy(signal(6.0, PAUSED), SR, 0.0)
     (p,) = bounds.take_bounds(en, PAUSED_WORDS, (0.8, 5.6))["pauses"]
     assert (p["after"], p["before"]) == ("veja", "esse")
     assert p["seconds"] == pytest.approx(1.1, abs=0.05)          # the 25 ms frames smear the edges a little
@@ -75,7 +76,7 @@ def test_a_pause_over_the_limit_splits_the_take():
 
 
 def test_the_suggestion_widens_a_take_that_cuts_a_syllable():
-    en = bounds.analyse(signal(6.0, PAUSED), SR, 0.0)
+    en = audio.voice_energy(signal(6.0, PAUSED), SR, 0.0)
     r = bounds.take_bounds(en, PAUSED_WORDS, (1.20, 4.60))       # current bounds inside the voice
     assert r["suggest"][0] < 1.0 and r["suggest"][1] > 4.9
 
@@ -83,7 +84,7 @@ def test_the_suggestion_widens_a_take_that_cuts_a_syllable():
 def test_tail_and_lead_stop_halfway_to_the_neighbouring_voice():
     # another sentence 0.16 s after: the tail (0.12 s) shrinks to half the silence (0.08 s)
     parts = [(0.50, 0.89, "voice", 0.2), (1.05, 1.80, "voice", 0.2), (1.96, 2.40, "voice", 0.2)]
-    en = bounds.analyse(signal(3.0, parts), SR, 0.0)
+    en = audio.voice_energy(signal(3.0, parts), SR, 0.0)
     r = bounds.take_bounds(en, [W("só", 1.05, 1.80)], (1.0, 1.85))
     assert not r["start"]["joined"] and not r["end"]["joined"]
     assert r["suggest"][0] == pytest.approx(1.05 - bounds.LEAD, abs=0.02)
@@ -95,7 +96,7 @@ JOINED = [(1.00, 2.00, "voice", 0.2), (2.00, 2.06, "voice", 0.03), (2.06, 2.20, 
 
 
 def test_joined_speech_is_cut_before_the_fricative_of_the_next_word():
-    en = bounds.analyse(signal(4.0, JOINED), SR, 0.0)
+    en = audio.voice_energy(signal(4.0, JOINED), SR, 0.0)
     r = bounds.take_bounds(en, [W("Uma", 0.7, 1.4), W("imagem", 1.45, 2.0)], (0.9, 2.1))
     assert r["end"]["joined"]
     c = r["end"]["cut"]
@@ -106,36 +107,27 @@ def test_joined_speech_is_cut_before_the_fricative_of_the_next_word():
 
 
 def test_a_word_ending_in_s_keeps_its_own_fricative():
-    en = bounds.analyse(signal(4.0, JOINED), SR, 0.0)
+    en = audio.voice_energy(signal(4.0, JOINED), SR, 0.0)
     c = bounds.take_bounds(en, [W("imagens", 1.0, 2.1)], (0.9, 2.2))["end"]["cut"]
     assert c["t"] == pytest.approx(2.21, abs=0.02) and "imagens" in c["why"]
 
 
-def test_a_short_silence_is_the_cut_and_a_flat_join_uses_the_valley():
-    gap = [(1.00, 2.00, "voice", 0.2), (2.10, 3.00, "voice", 0.2)]
-    c = bounds.cut_point(bounds.analyse(signal(3.5, gap), SR, 0.0), 1.85, 2.3)
-    assert c["valley"]["aboveThr"] < 0 and 2.0 <= c["t"] <= 2.1 and "pausa" in c["why"]
-    flat = [(1.00, 2.00, "voice", 0.2), (2.00, 2.08, "voice", 0.02), (2.08, 3.00, "voice", 0.2)]
-    c = bounds.cut_point(bounds.analyse(signal(3.5, flat), SR, 0.0), 1.85, 2.3)
-    assert c["fricative"] is None and c["t"] == pytest.approx(2.04, abs=0.04) and "vale" in c["why"]
-
-
 def test_joined_start_is_cut_between_the_sentences():
     parts = [(0.40, 1.94, "voice", 0.2), (1.94, 2.00, "voice", 0.03), (2.00, 3.00, "voice", 0.2)]
-    en = bounds.analyse(signal(3.5, parts), SR, 0.0)
+    en = audio.voice_energy(signal(3.5, parts), SR, 0.0)
     r = bounds.take_bounds(en, [W("Agora", 2.0, 2.6), W("vou", 2.6, 3.0)], (1.9, 3.1))
     assert r["start"]["joined"] and r["suggest"][0] == pytest.approx(1.97, abs=0.04)
 
 
 def test_without_words_the_voice_inside_the_take_is_used():
-    en = bounds.analyse(signal(6.0, PAUSED), SR, 0.0)
+    en = audio.voice_energy(signal(6.0, PAUSED), SR, 0.0)
     r = bounds.take_bounds(en, [], (0.8, 5.6))
     assert r["suggest"][0] == pytest.approx(0.94, abs=0.02) and r["suggest"][1] == pytest.approx(5.02, abs=0.02)
     assert any("só pela energia" in n for n in r["notes"])
 
 
 def test_cut_after_a_named_word():
-    en = bounds.analyse(signal(4.0, JOINED), SR, 0.0)
+    en = audio.voice_energy(signal(4.0, JOINED), SR, 0.0)
     words = [W("Uma", 0.7, 1.4), W("imagem", 1.45, 2.0), W("sem", 2.06, 2.5), W("nada", 2.5, 3.2)]
     c = bounds.cut_after(en, words, 1)
     assert c["after"] == "imagem" and c["t"] == pytest.approx(2.05, abs=0.02)

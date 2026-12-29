@@ -31,6 +31,7 @@ import ad_delivery
 import ad_sound
 import ad_timing
 import adlib
+import audio
 import base_stage
 import build_stages
 import cached_blocks
@@ -41,7 +42,6 @@ import media_tools
 import overlay_folder
 import scene3d_source
 import site_source
-import speech
 import take_plates
 import take_speech
 import ui_frames
@@ -120,7 +120,7 @@ class Plan:
         pcm = {}
         for k in ed.takes:
             if k.audio == "voice":
-                pcm[k.id], _ = take_speech.cached_take_pcm(k, speech.SR, self.cache)
+                pcm[k.id], _ = take_speech.cached_take_pcm(k, audio.SR_FALA, self.cache)
         missing = [kid for kid, f in pcm.items() if f is None]
         if missing:
             return item, f"words (áudio 16 kHz fora do cache: {', '.join(missing)})"

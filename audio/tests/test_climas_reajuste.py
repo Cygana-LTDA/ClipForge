@@ -1,4 +1,4 @@
-"""musicgen.py --from-track (reajuste, 2026-12-07, Pixel «O chamado que todo T.I. recebe»): an
+"""python -m audio clima --from-track (reajuste, 2026-12-07, Pixel «O chamado que todo T.I. recebe»): an
 approved generated track regenerated with the same mood, BPM, key and seed at a new length and
 drop. The new note and the catalog say where it came from (derivedFrom); the approval is inherited
 only from an approved original whose tempo, refitted, moved at most 3%; a colliding id gets a
@@ -7,25 +7,17 @@ import hashlib
 import json
 import re
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-import music
-import track_catalog
-import musicgen as mg
+import audio.compor.climas as mg
+from audio.acervo import catalogo, geradas
+from test_climas import read_wav, run
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "trilha" / "musicgen.py"
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
                                   reason="ffmpeg/ffprobe not on PATH")
-
-
-def run(*args):
-    return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
 
 
 def md5(p: Path) -> str:
@@ -46,23 +38,23 @@ def last_json(r) -> dict:
 
 def test_note_params_read_back_what_the_generator_wrote():
     _, info = mg.render("calm-tech", duration=8.0, drop_at=3.0, seed=4, key="C#", scale="dorian")
-    p = mg.note_params(mg.licence_note(info, "x", "musicgen.py ..."))
+    p = geradas.note_params(geradas.licence_note(info, "x", "musicgen.py ..."))
     assert p == {"mood": "calm-tech", "bpm": info["bpm"], "key": "C#", "scale": "dorian", "seed": 4,
                  "duration": pytest.approx(8.0, abs=1e-3)}
     with pytest.raises(ValueError, match="Parâmetros"):
-        mg.note_params('Faixa: "x", de Alguém\nOrigem: gerada por código\n')
+        geradas.note_params('Faixa: "x", de Alguém\nOrigem: gerada por código\n')
 
 
 def test_approval_is_inherited_only_from_an_approved_original_at_almost_the_same_tempo():
     src = {"id": "musicgen-a", "bpm": 120.0, "approved": True, "duration": 11.0, "dropAt": 3.0}
     same = {"bpm": 121.5, "duration": 9.0, "dropAt": 2.0}                       # +1.25%
-    assert mg.approval_text(src, same) == "herdada de musicgen-a, mesmos parâmetros, só a duração mudou"
-    assert track_catalog.parse_note(f"Origem: gerada por código\nAprovação: {mg.approval_text(src, same)}\n")["approved"] is True
-    moved = mg.approval_text(src, {**same, "bpm": 126.0})                       # +5%
+    assert geradas.approval_text(src, same) == "herdada de musicgen-a, mesmos parâmetros, só a duração mudou"
+    assert catalogo.parse_note(f"Origem: gerada por código\nAprovação: {geradas.approval_text(src, same)}\n")["approved"] is True
+    moved = geradas.approval_text(src, {**same, "bpm": 126.0})                       # +5%
     assert moved.startswith("pendente") and "+5.0%" in moved
-    pending = mg.approval_text({**src, "approved": False}, same)
+    pending = geradas.approval_text({**src, "approved": False}, same)
     assert pending.startswith("pendente") and "musicgen-a" in pending
-    assert mg.approval_text(None, same).startswith("pendente (ouça")             # a new track: as before
+    assert geradas.approval_text(None, same).startswith("pendente (ouça")             # a new track: as before
 
 
 @needs_ffmpeg
@@ -76,7 +68,7 @@ def test_reajuste_registers_a_new_track_with_lineage_and_inherited_approval(tmp_
     oid = orig["id"]
     onote = tmp_path / f"{oid} - licença.txt"
     approve(onote)
-    music.register(tmp_path, [tmp_path / f"{oid}.wav"])                        # the scan sees the approval
+    catalogo.register(tmp_path, [tmp_path / f"{oid}.wav"])                        # the scan sees the approval
     before = {p.name: md5(p) for p in tmp_path.iterdir() if p.name != "catalogo.json"}
 
     r = run("--from-track", oid, "--duration", 9, "--drop-at", 2, "--register", "--dir", tmp_path, "--json")
@@ -85,9 +77,9 @@ def test_reajuste_registers_a_new_track_with_lineage_and_inherited_approval(tmp_
     assert new["derivedFrom"] == oid and new["id"] != oid
     assert (new["mood"], new["key"], new["seed"]) == ("tech-pulse", "A minor", 2)
     assert new["duration"] == pytest.approx(9.0, abs=1e-4) and new["dropAt"] == 2.0
-    assert abs(new["bpm"] / orig["bpm"] - 1) <= mg.INHERIT_TEMPO
+    assert abs(new["bpm"] / orig["bpm"] - 1) <= geradas.INHERIT_TEMPO
     # the same samples as a direct render with the original's parameters
-    a, _ = mg.read_wav(Path(new["file"]))
+    a, _ = read_wav(Path(new["file"]))
     x, _ = mg.render("tech-pulse", bpm=orig["bpm"], key="A", scale="minor", seed=2, duration=9.0, drop_at=2.0)
     assert np.abs(a - x).max() < 3 / 2 ** 23
     text = Path(new["licenseNote"]).read_text(encoding="utf-8")
@@ -114,7 +106,7 @@ def test_reajuste_of_a_pending_track_stays_pending_and_keeps_the_old_drop(tmp_pa
     assert new["dropAt"] == 4.0 and new["derivedFrom"] == "orig"             # no --drop-at: the original's drop
     text = (tmp_path / "curta - licença.txt").read_text(encoding="utf-8")
     assert "Aprovação: pendente (orig também não foi aprovada" in text
-    assert track_catalog.parse_note(text)["approved"] is False and track_catalog.parse_note(text)["derivedFrom"] == "orig"
+    assert catalogo.parse_note(text)["approved"] is False and catalogo.parse_note(text)["derivedFrom"] == "orig"
 
 
 def test_reajuste_refuses_what_it_cannot_inherit(tmp_path):
@@ -136,7 +128,7 @@ def test_reajuste_refuses_what_it_cannot_inherit(tmp_path):
 
 def test_tempo_keeping_drops_leave_whole_bars_at_the_original_tempo():
     # the Pixel track (127.208 BPM, 24.267 s, drop 14.833) cut to 20 s: 5 or 4 bars after the drop
-    drops = mg.tempo_keeping_drops(127.208, 20.0, 11.0)
+    drops = geradas.tempo_keeping_drops(127.208, 20.0, 11.0)
     assert drops == pytest.approx([10.5665, 12.4532], abs=1e-3)
     for d in drops:
         assert mg.fit_plan(127.208, duration=20.0, bars=None, drop_at=d)["bpm"] == pytest.approx(127.208, rel=1e-3)

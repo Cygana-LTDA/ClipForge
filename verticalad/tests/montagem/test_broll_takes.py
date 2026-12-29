@@ -10,7 +10,6 @@ import pytest
 import ad_sound
 import adlib
 import review
-import speech
 import take_speech
 import words_stage
 
@@ -63,7 +62,7 @@ def test_words_stage_skips_whisper_for_broll(tmp_path, monkeypatch):
     seen = []
     monkeypatch.setattr(take_speech, "extract_take_wav", lambda k, out, sr, cache: seen.append(k.id) or out)
     # a faint room tone (-60 dB): a voice take with no sound at all is an error (test_synthetic_words)
-    monkeypatch.setattr(speech, "read_wav", lambda p: (__import__("numpy").full(16000, .001, "float32"), 16000))
+    monkeypatch.setattr("audio.base.gravacao.read_wav", lambda p: (__import__("numpy").full(16000, .001, "float32"), 16000))
     monkeypatch.setattr(take_speech, "cached_transcription", lambda k, a, hot, lang, cache: [
         {"text": "Chamado", "start": 0.1, "end": 0.5}, {"text": "bom", "start": 0.5, "end": 0.9}])
     words_stage.stage_words(ed, tmp_path)
@@ -78,8 +77,8 @@ def test_words_stage_skips_whisper_for_broll(tmp_path, monkeypatch):
 
 def test_review_skips_broll_takes(tmp_path, monkeypatch):
     ed = _load(tmp_path, [{"id": "B1", "start": 2.0, "end": 3.0, "audio": "mute"}])
-    monkeypatch.setattr(speech, "extract_wav", lambda *a, **k: tmp_path / "x.wav")
-    monkeypatch.setattr(speech, "read_wav", lambda p: (__import__("numpy").zeros(16000, "float32"), 16000))
+    monkeypatch.setattr("audio.base.gravacao.extract_wav", lambda *a, **k: tmp_path / "x.wav")
+    monkeypatch.setattr("audio.base.gravacao.read_wav", lambda p: (__import__("numpy").zeros(16000, "float32"), 16000))
     report, problems, items = {}, [], []
     review.check_voice(ed, tmp_path, tmp_path, problems, items, report)
     assert report["takes"] == [] and problems == [] and items == []
