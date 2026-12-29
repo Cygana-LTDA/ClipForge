@@ -1,7 +1,8 @@
 """Every program that opens a browser looks for it in the same places, in the same order (media/browsers.json).
 
 The programs run for real up to the moment they would open it: a file loaded before them says which browsers this machine
-has, and takes the place of puppeteer-core. The order is written here again on purpose: a change in the list changes which
+has, and takes the place of puppeteer-core. One Node runs them all, each case in a thread with its own arguments and
+environment: a process for each took over three seconds. The order is written here again on purpose: a change in the list changes which
 browser draws the videos."""
 import json
 import os
@@ -42,6 +43,17 @@ Module._load = function (name, ...rest) {
   return { launch: async options => { console.log('OPENS ' + options.executablePath); process.exit(0); } };
 };
 """
+RUNS = r"""
+const { Worker } = require('worker_threads');
+const run = ({ program, argv, env }) => new Promise(done => {
+  let said = '';
+  const worker = new Worker(program, { argv, env: { ...process.env, ...env }, execArgv: ['-r', './machine.cjs'], stdout: true, stderr: true });
+  for (const out of [worker.stdout, worker.stderr]) out.on('data', text => { said += text; });
+  worker.on('error', error => { said += error.message; });
+  worker.on('exit', () => setImmediate(() => done(said)));
+});
+Promise.all(JSON.parse(require('fs').readFileSync('runs.json', 'utf8')).map(run)).then(all => console.log(JSON.stringify(all)));
+"""
 # program -> (its arguments, what it says without a browser)
 PROGRAMS = {
     "carousel/motion.cjs": (["{repo}/carousel/canvas.mjs", "motion.json", "saida", "--frames", "0"], "Chrome ou Edge não encontrado. Configure CHROME_PATH."),
@@ -52,16 +64,24 @@ PROGRAMS = {
     "verticalad/renderer/site.cjs": (["map", "page.html"], "Chrome/Edge not found; set CHROME_PATH"),
     "verticalad/covers/cover.js": (["capa.json"], "Chrome/Edge não encontrado (defina CHROME_PATH)"),
 }
-FILES = {"machine.cjs": MACHINE, "page.html": "", "a.svg": "<svg/>", "groups.json": '{"items": []}',
+FILES = {"machine.cjs": MACHINE, "runs.cjs": RUNS, "page.html": "", "a.svg": "<svg/>", "groups.json": '{"items": []}',
          "capa.json": '{"image": "x.png", "out": "capa.jpg"}',
          "motion.json": json.dumps({"document": {"contract": "clipforge.motion-document", "version": 1, "durationFrames": 1, "background": "#111111", "layers": []}, "assets": []})}
 
 
-def opened(repo: Path, program: str, folder: Path, chosen: str, there: list[str]) -> str:
-    env = {k: v for k, v in os.environ.items() if k != "CHROME_PATH"} | {"BROWSERS_HERE": json.dumps(there)} | ({"CHROME_PATH": chosen} if chosen else {})
-    args = [a.replace("{repo}", repo.as_posix()) for a in PROGRAMS[program][0]]
-    done = subprocess.run(["node", "-r", "./machine.cjs", str(repo / program), *args], cwd=folder, env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)
-    return done.stdout.partition("OPENS ")[2].strip() or done.stderr
+@pytest.fixture(scope="module")
+def said(tmp_path_factory) -> dict[tuple[str, str], str]:
+    """What each program printed in each case."""
+    folder = tmp_path_factory.mktemp("navegador")
+    asked = [(program, case) for program in PROGRAMS for case in CASES]
+    runs = [{"program": str(REPO / program), "argv": [a.replace("{repo}", REPO.as_posix()) for a in PROGRAMS[program][0]],
+             "env": {"BROWSERS_HERE": json.dumps(CASES[case][1])} | ({"CHROME_PATH": CASES[case][0]} if CASES[case][0] else {})} for program, case in asked]
+    for name, text in (FILES | {"runs.json": json.dumps(runs)}).items():
+        (folder / name).write_text(text, encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k != "CHROME_PATH"}
+    done = subprocess.run(["node", "runs.cjs"], cwd=folder, env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert done.returncode == 0, done.stderr
+    return dict(zip(asked, json.loads(done.stdout), strict=True))
 
 
 @pytest.mark.parametrize("case", CASES)
@@ -74,9 +94,10 @@ def test_python_chooses_as_node_does(monkeypatch, case):
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node não disponível")
 @pytest.mark.parametrize("program", PROGRAMS)
-def test_a_program_opens_the_browser_of_the_list(tmp_path, program):
-    for name, text in FILES.items():
-        (tmp_path / name).write_text(text, encoding="utf-8")
-    for case, (chosen, there, expected) in CASES.items():
-        found = opened(REPO, program, tmp_path, chosen, there)
-        assert found == expected if expected else PROGRAMS[program][1] in found, case
+def test_a_program_opens_the_browser_of_the_list(said, program):
+    for case, (_, _, expected) in CASES.items():
+        found = said[program, case]
+        if expected:
+            assert found.partition("OPENS ")[2].strip() == expected, (case, found)
+        else:
+            assert PROGRAMS[program][1] in found and "OPENS" not in found, (case, found)
