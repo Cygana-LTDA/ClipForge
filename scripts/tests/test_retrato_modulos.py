@@ -328,6 +328,18 @@ def test_a_small_icon_that_is_lost_in_a_whole_frame_is_flagged(tmp_path):
     assert "o mínimo é 45" in new.changed["grupo/tarefa/a"]["says"]
 
 
+@pytest.mark.parametrize("level", [0, 128, 255])
+def test_a_card_that_disappears_is_flagged_in_any_colour(tmp_path, level):
+    empty = np.zeros((256, 256, 4), np.uint8)
+    card = empty.copy()
+    card[64:192, 64:192] = (level, level, level, 255)
+    old = notebook(tmp_path, "um")
+    old.screen("a", png_of(old.work / "a.png", card))
+    new = notebook(tmp_path, "dois", old)
+    new.screen("a", png_of(new.work / "a.png", empty))
+    assert "o mínimo é 45" in new.changed["grupo/tarefa/a"]["says"]
+
+
 def test_a_picture_of_the_browser_of_another_size_or_kind_is_flagged(tmp_path):
     pixels = np.full((40, 30, 4), 255, np.uint8)
     old = notebook(tmp_path, "um")

@@ -279,11 +279,14 @@ SCREEN_DB = 45                      # the tolerance of docs/index.html, «Determ
 
 
 def screen_db(before: np.ndarray, now: np.ndarray) -> float:
-    """The lowest PSNR of the squares of two RGBA pictures over grey, each measured as frame_determinism.py measures the frame (the colour under
-    alpha 0 is not seen). By squares because over a whole frame a small icon that is lost still gives 45 dB."""
-    seen = [p[..., :3] * (p[..., 3:] / 255.0) + 128 * (1 - p[..., 3:] / 255.0) for p in (before, now)]
-    error = ((seen[0] - seen[1]) ** 2).mean(axis=2)
-    worst = max(float(error[y:y + SQUARE, x:x + SQUARE].mean()) for y in range(0, error.shape[0], SQUARE) for x in range(0, error.shape[1], SQUARE))
+    """The lowest PSNR of the squares of two RGBA pictures, over black and over white, whichever shows more: over one colour only, a card of that
+    colour could come or go unseen. The colour under alpha 0 is not seen, as in frame_determinism.py. By squares because over a whole frame a small
+    icon that is lost still gives 45 dB."""
+    worst = 0.0
+    for back in (0, 255):
+        seen = [p[..., :3] * (p[..., 3:] / 255.0) + back * (1 - p[..., 3:] / 255.0) for p in (before, now)]
+        error = ((seen[0] - seen[1]) ** 2).mean(axis=2)
+        worst = max(worst, *(float(error[y:y + SQUARE, x:x + SQUARE].mean()) for y in range(0, error.shape[0], SQUARE) for x in range(0, error.shape[1], SQUARE)))
     return math.inf if worst == 0 else 10 * math.log10(255 ** 2 / worst)
 
 
