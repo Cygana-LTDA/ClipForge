@@ -1,6 +1,5 @@
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
-using ClipForge.Api.Services.Editing;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services;
@@ -33,7 +32,7 @@ public static class ClipEndpoints
         {
             try
             {
-                var revision = await edits.CreateAsync(id, input, ct, EditorActivityService.ClientOf(request));
+                var revision = await edits.CreateAsync(id, input, ct, RequestClient.ClientOf(request));
                 await production.ScheduleRenderAsync(id, ct);
                 return Results.Created($"/api/clips/{id}/edit-revisions/{revision.Id}", revision);
             }

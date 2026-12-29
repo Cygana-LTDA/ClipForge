@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
 using ClipForge.Core.Editing;
 using Microsoft.AspNetCore.Builder;
@@ -144,10 +145,10 @@ public sealed class EditorActivityTests : IAsyncLifetime
                     ProductionKey = id == second ? "lote-de-agente" : null });
             await db.SaveChangesAsync();
         }
-        var edits = new ClipForge.Api.Services.EditRevisionService(_factory);
+        var edits = new EditRevisionService(_factory);
         var document = (await edits.GetCurrentAsync(first, default)).Document;
         var agent = (await edits.CreateAsync(first, new(null, document), default)).Id!.Value;
-        var person = (await edits.CreateAsync(second, new(null, document), default, EditorActivityService.EditorClient)).Id!.Value;
+        var person = (await edits.CreateAsync(second, new(null, document), default, RequestClient.EditorClient)).Id!.Value;
         var old = Guid.NewGuid();
         await using (var db = _factory.CreateDbContext())
         {

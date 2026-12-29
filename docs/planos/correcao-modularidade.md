@@ -107,7 +107,7 @@ Linhas e arquivos foram medidos. «Usam» conta quem importa a peça. As listas 
 | Arquivos soltos → Edição, pelo aviso de fonte | `MissingFont` sai de `Editing/SequenceTextWarnings.cs` para `Services/CutFontWarning.cs`. `InstalledFonts` sai de `Editing/FontMetrics.cs` para `Services/InstalledFonts.cs`, junto com `Unreadable`, de que ela depende. `EditDocument` e os registros dele saem de `EditRevisionService.cs` para `EditDocument.cs` |
 | Arquivos soltos → Edição, por «quem pediu» | `ApiClient`, `EditorClient`, `ClientHeader` e `ClientOf` saem de `EditorActivityService.cs` para `Services/RequestClient.cs` |
 | Modelos → arquivos soltos | `CaptionStyles.cs`, `ClipAppearance.cs`, `PipelineTimings.cs` e o registro `DownloadProgress` vão para `Models/`: só dependem dos modelos. A classe `TranscriptionJob` vira `TranscriptionJobRunner`, porque o conferidor a confunde com o campo do mesmo nome |
-| Roteiro → Narração | `NarrationEngines.cs` e `NarrationVoiceProfileDocument` vão para `Services/Voices/`, usada pelos dois. `library/exporters/voices.py` lê o arquivo no endereço novo |
+| Roteiro → Narração | `NarrationEngines.cs` e `NarrationVoiceProfileDocument` vão para `Services/NarrationVoices/`, usada pelos dois. `library/exporters/voices.py` lê o arquivo no endereço novo |
 | Core: transcrição → animação | O limite de 80 letras vira uma constante em `Transcripts/`; `AnimationCaptionFix` e `ScriptSpelling` leem dela |
 
 O namespace acompanha a pasta, como em toda a casa. Nenhuma entidade do banco muda de lugar, então não há migração.
@@ -382,7 +382,7 @@ Se for para parar cedo, a onda 2 é o melhor lugar. O item da etapa 10 sobre tes
 - raiz e `Models/`: `ClipForgeServices.cs`, `Entities.cs`, `NarrationEntities.cs`, + `CaptionStyles.cs`, + `ClipAppearance.cs`, + `PipelineTimings.cs`
 - `Services/`: `EditRevisionService.cs`, `ClipEndpoints.cs`, `YoutubeDownloadService.cs`, `CaptionStyles.cs`, `ClipAppearance.cs`, `PipelineTimings.cs`, `JobQueue.cs`, `JobEndpoints.cs`, `TranscriptionJob.cs`, + `EditDocument.cs`, + `CutFontWarning.cs`, + `InstalledFonts.cs`, + `RequestClient.cs`
 - `Services/Editing/`: `SequenceTextWarnings.cs`, `FontMetrics.cs`, `EditorActivityService.cs`, `SequenceAss.cs`, `SequenceAssemblyService.cs`, `SequenceEndpoints.cs`, `SequenceMontageService.cs`
-- `Services/Narration/`, `Services/Scriptwriting/` e + `Services/Voices/`: os que usam `NarrationEngines` ou `NarrationVoiceProfileDocument`
+- `Services/Narration/`, `Services/Scriptwriting/` e + `Services/NarrationVoices/`: os que usam `NarrationEngines` ou `NarrationVoiceProfileDocument`
 
 E mais: em `ClipForge.Core/`, `Transcripts/ScriptSpelling.cs`, + `Transcripts/CaptionText.cs`, `Animation/AnimationDocumentValidation.CaptionFixes.cs`; em `ClipForge.Api.Tests/`, `MachineSchedulerProtocolTests.cs`, `NarrationServiceTests.cs`, `NarrationWorkerGpuTests.cs`, `TimelineServiceTests.cs` e o teste novo das rotas; `library/exporters/voices.py`. O compilador pode pedir um `using` em outros arquivos de `backend/`: pode, menos nos sete reservados.
 

@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Models;
 
 /// <summary>What surrounds the picture of a simple cut. Every field starts with the look the cuts always had.</summary>
 /// <remarks>

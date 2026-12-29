@@ -215,8 +215,8 @@ public sealed class SequenceWordCaptionAssTests
 
         // A cut names its own font; Arial is the starting point of every style, never a request.
         EditDocument Cut(string font) => new(1, 0, 2, new(), new(), new(true, [], CaptionStyles.Custom, new(font, null, null, null, null)));
-        Assert.Contains("«Fonte Que Nao Existe»", SequenceTextWarnings.MissingFont(Cut("Fonte Que Nao Existe")));
-        Assert.Null(SequenceTextWarnings.MissingFont(Cut("Arial")));
+        Assert.Contains("«Fonte Que Nao Existe»", CutFontWarning.MissingFont(Cut("Fonte Que Nao Existe")));
+        Assert.Null(CutFontWarning.MissingFont(Cut("Arial")));
     }
 
     [Fact]

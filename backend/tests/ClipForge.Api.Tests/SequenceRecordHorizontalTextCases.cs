@@ -1,4 +1,4 @@
-using ClipForge.Api.Services;
+using ClipForge.Api.Models;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Tests;
