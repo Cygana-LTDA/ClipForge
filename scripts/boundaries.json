@@ -8,14 +8,14 @@
       "isolated": ["narracao"]
     },
     "backend": {"what": "API e Core"},
-    "carousel": {"what": "o desenhista do carrossel em vídeo, o mesmo na prévia e no arquivo; não usa nenhum outro módulo"},
+    "carousel": {"what": "o desenhista do carrossel em vídeo, o mesmo na prévia e no arquivo; dos outros módulos, só acha o navegador por media/"},
     "docs": {"what": "a referência de arquitetura e os programas dela"},
     "formats": {"what": "formatos de vídeo e áreas cobertas pelos aplicativos, de todos"},
     "frontend": {"what": "tela"},
     "library": {"what": "lista única do que cada módulo tem para reusar"},
     "media": {
-      "what": "vídeo, recorte da pessoa, rosto, gravação segura e cache, para todos os módulos; não usa nenhum deles",
-      "door": ["media.checkout", "media.face", "media.keys", "media.matte", "media.media_cache", "media.media_tools", "media.safe_write"]
+      "what": "vídeo, recorte da pessoa, rosto, navegador da máquina, gravação segura e cache, para todos os módulos; não usa nenhum deles",
+      "door": ["media.browser", "media/browser.cjs", "media.checkout", "media.face", "media.keys", "media.matte", "media.media_cache", "media.media_tools", "media.safe_write"]
     },
     "pixelstudio": {"what": "estúdio de pixel art"},
     "scene3d": {"what": "Cenário 3D"},
@@ -51,6 +51,7 @@
       "door": ["verticalad/scripts/trilha/music.py"]
     },
     "backend -> worker": {"why": "a API roda os programas do worker"},
+    "carousel -> media": {"why": "achar o Chrome ou o Edge que desenha", "door": ["media/browser.cjs"]},
     "frontend -> animation": {"why": "a tela toca as cenas com o próprio motor"},
     "frontend -> carousel": {"why": "a prévia desenha com o desenhista do vídeo, e o documento é o dele", "door": ["carousel/canvas.mjs"]},
     "frontend -> skills/*": {"why": "as fontes das marcas, de qualquer Skill que as tenha", "door": ["skills/*/brands*"]},
@@ -92,7 +93,7 @@
     "verticalad -> backend": {"why": "a cor é a do Core, por um programa pequeno"},
     "verticalad -> formats": {"why": "as áreas da tela cobertas por cada aplicativo são de todos"},
     "verticalad -> library": {"why": "o efeito que é um som da biblioteca pede a ficha pelo comando", "door": ["-m library"]},
-    "verticalad -> media": {"why": "rodar o FFmpeg, gravar sem deixar arquivo pela metade, o cache da máquina e as chaves dele"},
+    "verticalad -> media": {"why": "rodar o FFmpeg, achar o navegador, gravar sem deixar arquivo pela metade, o cache da máquina e as chaves dele"},
     "verticalad -> scene3d": {
       "why": "a sala no anúncio: o render pelo comando; a validação da cena, a câmera que chega e os créditos pela porta",
       "door": ["-m scene3d.render", "scene3d", "scene3d.for_ad"]

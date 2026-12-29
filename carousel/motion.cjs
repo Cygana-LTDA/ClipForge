@@ -8,22 +8,15 @@
 // in the same pass: only the frames inside an entry transition are painted a second time.
 // --frames writes frame-<n>.png for a quick look without encoding a video.
 const fs = require('node:fs/promises');
-const { existsSync } = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { pathToFileURL } = require('node:url');
 const puppeteer = require('puppeteer-core');
+const { findBrowser } = require('../media/browser.cjs');
 
 function browserPath() {
-  const candidates = [
-    process.env.CHROME_PATH,
-    'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-    'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-    '/usr/bin/chromium', '/usr/bin/google-chrome',
-  ];
-  const browser = candidates.find(path => path && existsSync(path));
+  const browser = findBrowser();
   if (!browser) throw new Error('Chrome ou Edge não encontrado. Configure CHROME_PATH.');
   return browser;
 }

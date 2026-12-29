@@ -72,6 +72,8 @@ def test_a_link_outside_the_list_is_reported(path, text, said):
 @pytest.mark.parametrize(("said", "others", "counts"), [
     ("../som/tela.js", ["som/tela.ts"], True), ("../som/dist/tela.js", ["som/tela.ts"], True), ("../som/${n}.ts", ["som/tela.ts"], True),
     ("../som/lista", ["som/lista.json"], True), ("../som/lista.json", ["som/lista.json"], True), ("../som/base", [], True),
+    ("../som/X.tsx", ["som/tela.ts"], True), ("../som/X.tsx", ["som/tela.ts", "video/telas/som/X.tsx"], False),      # right from video/telas/<folder>/
+    ("../som/X.tsx", ["som/X.tsx", "video/telas/som/X.tsx"], True),
     ("../som/X.tsx", [], False),        # som has no script: the program writes a file for another folder, and this is an import of that one
 ])
 def test_an_address_of_a_script_counts_also_when_no_file_has_that_name(said, others, counts):

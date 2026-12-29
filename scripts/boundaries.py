@@ -178,7 +178,7 @@ class Code:
                         yield "animation", said
                 elif said.startswith("."):
                     to = posixpath.normpath(posixpath.join(posixpath.dirname(path), said.split("?")[0]))
-                    if self.of_a_written_file(to):
+                    if self.of_a_written_file(to, own):
                         continue
                     if not to.startswith("..") and "/" in to and to.split("/")[0] in {m.split("/")[0] for m in self.modules}:
                         if (target := module_of(to + "/x")) != own:
@@ -190,10 +190,13 @@ class Code:
     def with_script(self) -> set[str]:
         return {p.split("/")[0] for p in self.paths if re.search(r"\.([mc]?[jt]s|[jt]sx)$", p)}
 
-    def of_a_written_file(self, to: str) -> bool:
-        """A program that writes another has in it the imports of what it writes, which count from another folder. When the module it seems to
-        point to has no script at all, and nothing with that name, it is one of those. Any other address counts, also of a file made by a build."""
-        return to.split("/")[0] not in self.with_script and "*" not in to and not any(p == to or p.startswith((to + ".", to + "/")) for p in self.paths)
+    def of_a_written_file(self, to: str, own: str) -> bool:
+        """A program that writes another has in it the imports of what it writes, which count from another folder. When there is nothing with that
+        name, and the module it seems to point to has no script at all or the address is right from another folder of its own module, it is one of
+        those. Any other address counts, also of a file made by a build."""
+        if "*" in to or any(p == to or p.startswith((to + ".", to + "/")) for p in self.paths):
+            return False
+        return to.split("/")[0] not in self.with_script or any(p.startswith(own + "/") and p.endswith("/" + to) for p in self.paths)
 
     def csharp(self, path: str, text: str):
         own = module_of(path)

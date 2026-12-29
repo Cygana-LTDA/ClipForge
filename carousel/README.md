@@ -12,7 +12,7 @@ vídeo usam o mesmo desenhista. O fluxo de trabalho está na Skill
 | `motion.cjs` | Abre o Chrome, pinta cada quadro com o desenhista e manda para o FFmpeg. O uso está no começo do arquivo. | A API (`MotionTools.cs`) |
 | `svg.cjs` | Transforma um SVG local em PNG transparente. | A API |
 
-O módulo não usa nenhum outro. A tela, a API (rotas, revisões e fila) e os programas da Skill ficam onde estão, e
+Dos outros módulos, usa só quem acha o navegador (`media/browser.cjs`). A tela, a API (rotas, revisões e fila) e os programas da Skill ficam onde estão, e
 `scripts/boundaries.json` diz quem entra aqui e por quais arquivos. Uma segunda cópia do desenhista é reprovada.
 
 Uma vez por máquina, com Chrome ou Edge instalado: `npm ci --prefix carousel`. Instala o `puppeteer-core` 23.11.1 e não baixa navegador.
