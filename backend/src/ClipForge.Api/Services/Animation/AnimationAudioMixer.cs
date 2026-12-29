@@ -2,9 +2,9 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using ClipForge.Api.Services.Audio;
 using ClipForge.Core.Animation;
+using ClipForge.Core.Audio;
 
 namespace ClipForge.Api.Services.Animation;
 
@@ -26,10 +26,6 @@ public sealed record AnimationMixPlan(int Samples, string? NarrationPath, string
         new[] { NarrationPath is null ? null : "narration", MusicPath is null ? null : DuckEnvelopePath is null ? "music" : "music-ducked",
             SonifyPath is null ? null : "sonify" }.OfType<string>().ToArray();
 }
-
-/// <summary>The loudnorm measurement FFmpeg prints as JSON; every value is untrusted and checked before use.</summary>
-public sealed record AnimationLoudnorm(double InputIntegrated, double InputTruePeak, double InputRange, double InputThreshold, double TargetOffset,
-    double? OutputIntegrated, double? OutputTruePeak, string? NormalizationType);
 
 /// <summary>
 /// Builds the final audio of a render (docs/index.html#animacao-audio) before the renderer
@@ -86,11 +82,11 @@ public sealed class AnimationAudioMixer(IExternalProcessRunner processes)
             music = revision.Context.MusicFile;
             if (music is null || !File.Exists(music))
                 throw Failed("audio.source_missing", $"O arquivo da faixa \"{track.TrackId}\" não foi encontrado na pasta do catálogo de trilhas.");
-            var regions = track.DuckUnderSpeech ? AnimationDucking.SpeechRegions(composition.Words) : [];
+            var regions = track.DuckUnderSpeech ? AnimationDucking.SpeechRegions(AnimationTiming.Spoken(composition.Words)) : [];
             if (regions.Count > 0)
             {
                 envelope = Path.Combine(folder, "duck.wav");
-                await WriteWavAsync(envelope, 3, 32, samples, (first, block) =>
+                await WavFile.WriteWavAsync(envelope, WavFile.Float, 32, samples, (first, block) =>
                 {
                     var gains = new float[block.Length / 4];
                     AnimationDucking.Fill(gains, first, regions, AnimationSonify.SampleRate);
@@ -103,13 +99,13 @@ public sealed class AnimationAudioMixer(IExternalProcessRunner processes)
         if (composition.Sonify is not null)
         {
             sonify = Path.Combine(folder, "sonify.wav");
-            await WritePcm16WavAsync(sonify, AnimationSonify.Synthesize(composition), ct);
+            await WavFile.WritePcm16WavAsync(sonify, AnimationSonify.Synthesize(composition), ct);
         }
 
         var plan = new AnimationMixPlan(samples, narration, music, composition.Music?.Volume ?? 0, composition.Music?.StartSeconds ?? 0,
             envelope, sonify);
         var measure = await RunAsync(ffmpeg, Arguments(plan, LoudnormMeasure(), null), folder, "audio.loudness_failed", ct);
-        var measured = ParseLoudnorm(measure.StandardError)
+        var measured = FfmpegLoudness.ReadLoudnorm(measure.StandardError)
             ?? throw Failed("audio.loudness_failed", "O FFmpeg não devolveu a medição de loudness (loudnorm) do mix.", measure.StandardError);
 
         var silent = !double.IsFinite(measured.InputIntegrated) || measured.InputIntegrated < SilenceLufs;
@@ -120,9 +116,9 @@ public sealed class AnimationAudioMixer(IExternalProcessRunner processes)
         var partial = Path.Combine(folder, "mix.partial.wav");
         var final = Path.Combine(folder, MixFileName);
         var apply = await RunAsync(ffmpeg, Arguments(plan, silent ? null : LoudnormApply(measured), partial), folder, "audio.mix_failed", ct);
-        if (!IsExpectedWav(partial, samples))
+        if (!WavFile.IsExpectedWav(partial, samples))
             throw Failed("audio.mix_failed", "O FFmpeg não gravou um WAV 48 kHz estéreo de 16 bits com a duração exata do documento.", apply.StandardError);
-        var output = silent ? null : ParseLoudnorm(apply.StandardError);
+        var output = silent ? null : FfmpegLoudness.ReadLoudnorm(apply.StandardError);
         File.Move(partial, final, true);
 
         var report = new AnimationMixReport(plan.Sources, silent ? "skipped_silent" : output?.NormalizationType ?? "unknown",
@@ -213,125 +209,6 @@ public sealed class AnimationAudioMixer(IExternalProcessRunner processes)
         $":measured_I={Number(measured.InputIntegrated)}:measured_TP={Number(measured.InputTruePeak)}" +
         $":measured_LRA={Number(measured.InputRange)}:measured_thresh={Number(measured.InputThreshold)}" +
         $":offset={Number(measured.TargetOffset)}:linear=true:print_format=json";
-
-    /// <summary>
-    /// The last JSON object loudnorm printed on stderr, or null. Only the known keys are read; a value is a decimal string,
-    /// <c>-inf</c> (silence) or <c>inf</c>; anything else makes the whole measurement unusable.
-    /// </summary>
-    public static AnimationLoudnorm? ParseLoudnorm(string stderr)
-    {
-        var text = stderr.Length > 65536 ? stderr[^65536..] : stderr;
-        var end = text.LastIndexOf('}');
-        var start = end < 0 ? -1 : text.LastIndexOf('{', end);
-        if (start < 0) return null;
-        try
-        {
-            if (JsonNode.Parse(text[start..(end + 1)]) is not JsonObject json) return null;
-            double? Read(string key)
-            {
-                if (json[key] is not JsonValue value || !value.TryGetValue<string>(out var raw)) return null;
-                raw = raw.Trim();
-                if (raw == "-inf") return double.NegativeInfinity;
-                if (raw == "inf") return double.PositiveInfinity;
-                return double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number) &&
-                    Math.Abs(number) < 1000 ? number : null;
-            }
-
-            if (Read("input_i") is not { } inputI || Read("input_tp") is not { } inputTp || Read("input_lra") is not { } inputLra ||
-                Read("input_thresh") is not { } inputThresh || Read("target_offset") is not { } offset)
-                return null;
-            var type = json["normalization_type"] is JsonValue kind && kind.TryGetValue<string>(out var typeText) && typeText.Length <= 32 &&
-                typeText.All(char.IsAsciiLetterLower) ? typeText : null;
-            return new(inputI, inputTp, inputLra, inputThresh, offset, Read("output_i"), Read("output_tp"), type);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>A RIFF/WAVE file with PCM 16-bit, 48 kHz, 2 channels and exactly <paramref name="samples"/> frames of data.</summary>
-    public static bool IsExpectedWav(string path, int samples)
-    {
-        if (!File.Exists(path)) return false;
-        using var stream = File.OpenRead(path);
-        Span<byte> header = stackalloc byte[12];
-        if (stream.ReadAtLeast(header, 12, throwOnEndOfStream: false) < 12 ||
-            !header[..4].SequenceEqual("RIFF"u8) || !header[8..12].SequenceEqual("WAVE"u8))
-            return false;
-        var format = false;
-        Span<byte> chunk = stackalloc byte[8];
-        Span<byte> fmt = stackalloc byte[16];
-        while (stream.ReadAtLeast(chunk, 8, throwOnEndOfStream: false) == 8)
-        {
-            var size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
-            if (chunk[..4].SequenceEqual("fmt "u8))
-            {
-                if (size < 16) return false;
-                if (stream.ReadAtLeast(fmt, 16, throwOnEndOfStream: false) < 16) return false;
-                format = BinaryPrimitives.ReadUInt16LittleEndian(fmt) == 1 && BinaryPrimitives.ReadUInt16LittleEndian(fmt[2..]) == 2 &&
-                    BinaryPrimitives.ReadUInt32LittleEndian(fmt[4..]) == AnimationSonify.SampleRate &&
-                    BinaryPrimitives.ReadUInt16LittleEndian(fmt[14..]) == 16;
-                stream.Seek(size - 16 + (size & 1), SeekOrigin.Current);
-            }
-            else if (chunk[..4].SequenceEqual("data"u8))
-            {
-                return format && size == (long)samples * 4 && stream.Position + size <= stream.Length;
-            }
-            else
-            {
-                stream.Seek(size + (size & 1), SeekOrigin.Current);
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>16-bit PCM mono WAV at 48 kHz (the Sonify track).</summary>
-    public static Task WritePcm16WavAsync(string path, short[] samples, CancellationToken ct) =>
-        WriteWavAsync(path, 1, 16, samples.Length, (first, block) =>
-        {
-            for (var i = 0; i < block.Length / 2; i++) BinaryPrimitives.WriteInt16LittleEndian(block[(i * 2)..], samples[first + i]);
-        }, ct);
-
-    /// <summary>32-bit float mono WAV at 48 kHz (the ducking curve: a gain, not a sound).</summary>
-    public static Task WriteFloatWavAsync(string path, float[] samples, CancellationToken ct) =>
-        WriteWavAsync(path, 3, 32, samples.Length, (first, block) =>
-        {
-            for (var i = 0; i < block.Length / 4; i++) BinaryPrimitives.WriteSingleLittleEndian(block[(i * 4)..], samples[first + i]);
-        }, ct);
-
-    /// <summary>Writes the bytes of the samples that start at <paramref name="firstSample"/> into <paramref name="block"/>.</summary>
-    private delegate void SampleBlock(int firstSample, Span<byte> block);
-
-    /// <summary>One second at a time: 20 minutes of a float curve are 230 MB, which never need to be in memory.</summary>
-    private static async Task WriteWavAsync(string path, ushort format, ushort bits, int samples, SampleBlock fill, CancellationToken ct)
-    {
-        var width = bits / 8;
-        var length = checked((uint)((long)samples * width));
-        var header = new byte[44];
-        "RIFF"u8.CopyTo(header);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), checked(36 + length));
-        "WAVEfmt "u8.CopyTo(header.AsSpan(8));
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(16), 16);
-        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(20), format);
-        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(22), 1);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(24), AnimationSonify.SampleRate);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(28), (uint)(AnimationSonify.SampleRate * bits / 8));
-        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(32), (ushort)(bits / 8));
-        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(34), bits);
-        "data"u8.CopyTo(header.AsSpan(36));
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(40), length);
-        await using var stream = File.Create(path);
-        await stream.WriteAsync(header, ct);
-        var block = new byte[AnimationSonify.SampleRate * width];
-        for (var first = 0; first < samples; first += AnimationSonify.SampleRate)
-        {
-            var bytes = Math.Min(AnimationSonify.SampleRate, samples - first) * width;
-            fill(first, block.AsSpan(0, bytes));
-            await stream.WriteAsync(block.AsMemory(0, bytes), ct);
-        }
-    }
 
     private async Task<ProcessResult> RunAsync(string ffmpeg, IReadOnlyList<string> arguments, string folder, string code, CancellationToken ct)
     {

@@ -3,12 +3,7 @@ ducking and the two-pass loudness. music.py remixes with the same functions.
 """
 import hashlib
 import io
-import json
-import math
-import re
-import subprocess
 import sys
-from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,15 +11,14 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import ad_files
 import ad_timing
 import adlib
+import audio
 import media_cache
 import media_tools
-import sfx as sfxlib
 import sfxfile
-import speech
 import take_speech
-import track_catalog
 from build_cache import StageReceipt, code_digest, file_stamp, input_key, other_code, tool_stamp
 from safe_write import write_text
 
@@ -40,18 +34,6 @@ def mix_settings(d: dict) -> dict:
     return {**MIX_DEFAULTS, **(d.get("mix") or {})}
 
 
-def loudness_command(path: Path) -> list[str]:
-    return ["ffmpeg", "-hide_banner", "-i", str(path), "-af", "ebur128", "-f", "null", "-"]
-
-
-def loudness(path: Path) -> float:
-    r = subprocess.run(loudness_command(path), capture_output=True, text=True, encoding="utf-8", errors="replace")
-    m = re.findall(r"I:\s+(-?\d+(?:\.\d+)?) LUFS", r.stderr)
-    if not m:
-        raise RuntimeError(f"could not measure loudness of {path}")
-    return float(m[-1])
-
-
 RAW_LEVEL = "volume=0.00dB"
 
 
@@ -64,21 +46,7 @@ def take_voice_gain(k: adlib.Take, wav: Path, measure=None) -> str:
         return "volume=0"
     if k.audio == "ambient":
         return RAW_LEVEL
-    return f"volume={-20.0 - (measure or loudness)(wav):.2f}dB"
-
-
-def voice_chain(sync: bool = False, rate: int = 48000) -> str:
-    """The treatment of the voice bus. Two of its filters hold the sound back: afftdn two of its steps of rate // 80
-    samples, and alimiter its look-ahead of 5 ms. Together, 1439 samples at 48 kHz: the voice came 30 ms after the mouth.
-
-    `sync` (`mix.voiceSync`) gives the time back where it is lost, at any rate, and the sound is otherwise the same: silence
-    after the last sample, so nothing is cut at the end, and the first samples of afftdn dropped; alimiter has its own switch.
-    It is a choice because a voice that moves changes every video already made (docs/index.html#contratos)."""
-    held = 2 * (rate // 80)
-    before, after, limiter = (f"apad=pad_len={held},", f"atrim=start_sample={held},asetpts=PTS-STARTPTS,", ":latency=1") if sync else ("",) * 3
-    return (f"{before}highpass=f=85,afftdn=nr=12:nf=-40:tn=1,{after}equalizer=f=220:t=q:w=1.0:g=-2,equalizer=f=3200:t=q:w=1.2:g=2.5,"
-            "equalizer=f=9000:t=h:g=1.5,agate=threshold=0.012:ratio=2:attack=5:release=180:range=0.35,"
-            f"acompressor=threshold=-20dB:ratio=3:attack=6:release=90:makeup=2,alimiter=limit=0.9:level=false{limiter}")
+    return f"volume={-20.0 - (measure or audio.loudness)(wav):.2f}dB"
 
 
 def voice_command(ed: adlib.Edit, takes: list[tuple[int, Path, str]], sync: bool, out: Path) -> list[str]:
@@ -91,7 +59,7 @@ def voice_command(ed: adlib.Edit, takes: list[tuple[int, Path, str]], sync: bool
     n = len(takes)
     chains.append(f"anullsrc=r=48000:cl=mono,atrim=0:{ed.intro:.4f}[si]" +
                   (f";anullsrc=r=48000:cl=mono,atrim=0:{ed.end_frames / ed.fps:.4f}[se]" if ed.end_frames else ""))
-    chain = voice_chain(sync)
+    chain = audio.voice_chain(sync)
     tail, segs = ("[se]", n + 2) if ed.end_frames else ("", n + 1)
     chains.append("[si]" + "".join(f"[t{i}]" for i in range(n)) + f"{tail}concat=n={segs}:v=0:a=1,{chain},atrim=0:{ed.total:.4f}[v]")
     return ["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(chains), "-map", "[v]", "-ar", "48000", "-c:a", "pcm_s16le", str(out)]
@@ -117,16 +85,16 @@ def code_sound() -> str:
     here: the key has them already."""
     where = lambda name: Path(f"<{name}>")
     mix = {"lufs": -10, "truePeak": -1, "musicDb": -5, "sfxDb": -6, "duckThreshold": 0.5, "duckRatio": 2}
-    gains = [take_voice_gain(SimpleNamespace(audio=audio), where("take"), lambda _: -30.0) for audio in ("voice", "ambient", "mute")]
-    drawn = [take_speech.code_wav(), loudness_command(where("take")), speech.SILENT_PEAK_DB, silence_command(10.0, where("music")),
+    gains = [take_voice_gain(SimpleNamespace(audio=kind), where("take"), lambda _: -30.0) for kind in ("voice", "ambient", "mute")]
+    drawn = [take_speech.code_wav(), audio.loudness_command(where("take")), audio.SILENT_PEAK_DB, silence_command(10.0, where("music")),
              music_command(where("track"), "<graph>", where("music"))]
     for end_frames, sync in ((0, False), (30, True)):
         ed = SimpleNamespace(fps=30, intro=0.5, end_frames=end_frames, total=10.0)
         drawn.append(voice_command(ed, [(60, where(f"take {i}"), gain) for i, gain in enumerate(gains)], sync, where("voice")))
     ins, measured = [where("voice"), where("music"), where("sfx")], dict.fromkeys(("input_i", "input_tp", "input_lra", "input_thresh", "target_offset"), "-20.0")
-    drawn += [measure_command(ins, mix, 480000), mix_command(ins, mix, 480000, measured, where("mix"))]
+    drawn += [audio.measure_command(ins, mix, 480000), audio.mix_command(ins, mix, 480000, measured, where("mix"))]
     effects = io.BytesIO()
-    sfxlib.render([(0.0, np.array([0.5, -0.25]), 0.0), (0.001, np.array([[1.0, 2.0], [0.5, 0.25]]), 0.5)], 0.01, effects)
+    audio.render_effects([(0.0, np.array([0.5, -0.25]), 0.0), (0.001, np.array([[1.0, 2.0], [0.5, 0.25]]), 0.5)], 0.01, effects)
     return code_digest([*drawn, hashlib.sha256(effects.getvalue()).hexdigest()])
 
 
@@ -163,7 +131,7 @@ def audio_inputs(ed: adlib.Edit, work: Path, cache: Path | None):
     # The synth's seeded generator is shared by the build and its hooks. Generate effects on
     # a hit too, so later variants keep the same sequence as a full build.
     evs = [(t, x, float(ev.get("pan", 0))) for ev, at, until in effects
-           for t, x in ([(at, sfxfile.samples(ed, ev, at, until))] if ev["type"] == "file" else sfxlib.expand(ev, at, until))]
+           for t, x in ([(at, sfxfile.samples(ed, ev, at, until))] if ev["type"] == "file" else audio.expand_effect(ev, at, until))]
     audio_takes = [work / f"a_{k.id}.wav" for k in ed.takes]
     receipt = None
     if cache is not None:
@@ -216,112 +184,14 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
         stage_music(ed, m, work, track=track)
 
     # sfx
-    sfxlib.render(evs, ed.total, str(work / "sfx.wav"))
+    audio.render_effects(evs, ed.total, str(work / "sfx.wav"))
 
-    mix_tracks(work / "voice.wav", work / "music.wav", work / "sfx.wav", mix, work / "mix.wav")
+    audio.mix_tracks(work / "voice.wav", work / "music.wav", work / "sfx.wav", mix, work / "mix.wav")
     lufs = float(mix["lufs"])
-    media_tools.log(f"mix.wav: {loudness(work / 'mix.wav'):.1f} LUFS (target {lufs})")
+    media_tools.log(f"mix.wav: {audio.loudness(work / 'mix.wav'):.1f} LUFS (target {lufs})")
     note_sound(work)
     if receipt:
         receipt.save()
-
-
-def voice_music_filter(mix: dict, inputs: tuple[str, str] = ("[0]", "[1]")) -> str:
-    """The voice and ducked-music buses of mix_filter, labelled [v1] (voice, stereo) and [duck]
-    (music after the sidechain). They lose their last blocks when an input ends: bus_filter is the
-    one to render."""
-    return (f"{inputs[0]}pan=stereo|c0=c0|c1=c0,asplit=2[v1][vsc];{inputs[1]}volume={mix['musicDb']}dB[mus];"
-            f"[mus][vsc]sidechaincompress=threshold={mix['duckThreshold']}:ratio={mix['duckRatio']}:attack=25:release=400:knee=6[duck]")
-
-
-def bus_filter(mix: dict, samples: int) -> str:
-    """The two buses with exactly `samples` samples each, always the same ones: [voiceBus] and
-    [musicBus]. The mix adds them up and review.py renders them apart to measure how far the music
-    sits under the voice; loudnorm's second pass is linear, so that gap is the one of the delivery.
-
-    When an input of sidechaincompress ends, the filter drops the blocks of the other input it still
-    holds, and how many they are depends on the order FFmpeg reads the inputs: the last 0.09 to
-    0.26 s of the mix came out silent in two builds of three (23/12/2026, 120 runs of the same
-    files). So the voice and the music go into it with endless silence after them, and each bus is
-    cut after it. The rate is pinned where the samples are counted: loudnorm, next in the graph of
-    the mix, asks for 192 kHz, and FFmpeg may move that conversion up to the buses, where the same
-    count is a quarter of the time."""
-    cut = f"aformat=sample_rates=48000,atrim=end_sample={samples}"
-    return ("[0]apad[voice];[1]apad[music];" + voice_music_filter(mix, ("[voice]", "[music]")) +
-            f";[v1]{cut}[voiceBus];[duck]{cut}[musicBus]")
-
-
-def mix_filter(mix: dict, samples: int | None = None) -> str:
-    """Mix graph: voice (mono -> stereo) + music ducked by the voice + sfx. Inputs: 0 = voice,
-    1 = music, 2 = sfx. `mix` values are formatted as given (see mix_settings).
-
-    `samples`: exactly that many samples come out, always the same ones (bus_filter says why)."""
-    if samples is None:
-        return (voice_music_filter(mix) +
-                f";[2]volume={mix['sfxDb']}dB[fx];[v1][duck][fx]amix=inputs=3:normalize=0")
-    return (bus_filter(mix, samples) + f";[2]{fixed_length(samples)},volume={mix['sfxDb']}dB[fx];"
-            "[voiceBus][musicBus][fx]amix=inputs=3:normalize=0")
-
-
-def fixed_length(samples: int) -> str:
-    """Audio filter: silence up to `samples`, nothing after it."""
-    return f"apad=whole_len={samples},atrim=end_sample={samples}"
-
-
-def wav_samples(path: Path) -> int:
-    """Samples per channel of a PCM WAV (its stream duration in 1/sample_rate units)."""
-    s = next(x for x in media_tools.ffprobe_json(str(path))["streams"] if x.get("codec_type") == "audio")
-    return round(float(Fraction(int(s["duration_ts"])) * Fraction(s["time_base"]) * int(s["sample_rate"])))
-
-
-def _measure(cmd: list[str]) -> subprocess.CompletedProcess:
-    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if r.returncode != 0:
-        raise RuntimeError(f"loudnorm measurement failed ({r.returncode}):\n{r.stderr[-2000:]}")
-    return r
-
-
-def measure_command(ins: list[Path], mix: dict, samples: int) -> list[str]:
-    """First pass of the loudness: the mix is measured and goes nowhere. `ins`: voice, music, sfx."""
-    return ["ffmpeg", "-hide_banner", *[a for p in ins for a in ("-i", str(p))], "-filter_complex",
-            f"{mix_filter(mix, samples)},loudnorm=I={float(mix['lufs'])}:TP={float(mix['truePeak'])}:LRA=11:print_format=json", "-f", "null", "-"]
-
-
-def mix_command(ins: list[Path], mix: dict, samples: int, measured: dict | None, out: Path) -> list[str]:
-    """Second pass: the mix brought to the loudness of `mix` by what the first one measured, or left as it is without it."""
-    level = "" if measured is None else (
-        f"loudnorm=I={float(mix['lufs'])}:TP={float(mix['truePeak'])}:LRA=11:measured_I={measured['input_i']}:measured_TP={measured['input_tp']}:measured_LRA={measured['input_lra']}"
-        f":measured_thresh={measured['input_thresh']}:offset={measured['target_offset']}:linear=true,")
-    return ["ffmpeg", "-v", "error", "-y", *[a for p in ins for a in ("-i", str(p))], "-filter_complex",
-            f"{mix_filter(mix, samples)},{level}aresample=48000,{fixed_length(samples)}", "-c:a", "pcm_s16le", str(out)]
-
-
-def mix_tracks(voice: Path, music: Path, sfx: Path, mix: dict, out: Path, *, run=None, on_measured=None) -> Path:
-    """voice + music + sfx -> `out` (48 kHz s16 stereo WAV) with mix_filter and a two-pass
-    loudnorm (pass 1 measures, pass 2 applies linearly) to mix["lufs"] / mix["truePeak"].
-
-    The single implementation for stage_audio and music.py apply: a remix with a new track
-    must sound like a fresh build with the same parameters, so the graph lives only here. The mix
-    has exactly the length of `voice` (cut at the video's total by stage_audio), and the same
-    inputs always give the same samples (tests/test_determinism.py).
-    `mix` is completed with MIX_DEFAULTS. `run(cmd)` executes both FFmpeg passes and must return
-    an object with text `.stderr` and raise on failure (music.py passes its cancellable runner);
-    by default pass 1 uses subprocess.run and pass 2 media_tools.run. `on_measured()` is called between
-    the passes (progress reporting)."""
-    mix = mix_settings({"mix": mix})
-    samples = wav_samples(voice)
-    ins = [voice, music, sfx]
-    r = (run or _measure)(measure_command(ins, mix, samples))
-    j = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
-    if on_measured:
-        on_measured()
-    if not math.isfinite(float(j["input_i"])):
-        # nothing sounds (every take mute, no music, no effect): there is no loudness to bring to the
-        # target, and loudnorm refuses measured_I=-inf
-        media_tools.log("! mixagem sem som nenhum: volume final não ajustado")
-        j = None
-    (run or media_tools.run)(mix_command(ins, mix, samples, j, out))
-    return out
 
 
 FIT_TOLERANCE = 0.05     # s: a generated track this close to the video length was made for it (musicgen --edit)
@@ -336,24 +206,24 @@ def music_track(ed: adlib.Edit, m: dict) -> dict:
     `generated` is true when the catalog entry or the note says origin "generated" (musicgen)."""
     spec = str(m["file"])
     entry = None
-    if Path(spec).suffix.lower() not in track_catalog.AUDIO_EXT and "/" not in spec and "\\" not in spec:
-        cpath = track_catalog.DEFAULT_DIR / track_catalog.CATALOG_NAME
+    if Path(spec).suffix.lower() not in audio.AUDIO_EXT and "/" not in spec and "\\" not in spec:
+        cpath = ad_files.TRACKS / audio.CATALOG_NAME
         if not cpath.exists():
             raise ValueError(f"music.file {spec!r} is a catalog id but {cpath} does not exist (run music.py scan)")
-        entry = next((t for t in track_catalog.load_catalog(cpath)["tracks"] if t["id"] == spec), None)
+        entry = next((t for t in audio.load_catalog(cpath)["tracks"] if t["id"] == spec), None)
         if entry is None:
             raise ValueError(f"music.file {spec!r} is not a track of {cpath}")
-        path = track_catalog.DEFAULT_DIR / entry["file"]
+        path = ad_files.TRACKS / entry["file"]
     else:
         path = ed.rel(spec)
-        cpath = path.parent / track_catalog.CATALOG_NAME
+        cpath = path.parent / audio.CATALOG_NAME
         if cpath.exists():
-            entry = next((t for t in track_catalog.load_catalog(cpath)["tracks"] if t["id"] == path.stem), None)
+            entry = next((t for t in audio.load_catalog(cpath)["tracks"] if t["id"] == path.stem), None)
     if not path.is_file():
         raise FileNotFoundError(f"music.file: {path} not found")
-    from_catalog = entry is not None and "/" not in spec and "\\" not in spec and Path(spec).suffix.lower() not in track_catalog.AUDIO_EXT
-    note = track_catalog.find_note(path)
-    meta = track_catalog.parse_note(note.read_text(encoding="utf-8", errors="replace")) if note else {}
+    from_catalog = entry is not None and "/" not in spec and "\\" not in spec and Path(spec).suffix.lower() not in audio.AUDIO_EXT
+    note = audio.find_note(path)
+    meta = audio.parse_note(note.read_text(encoding="utf-8", errors="replace")) if note else {}
     entry = entry or {}
     info = {"path": path, "id": entry.get("id", path.stem),
             "generated": "generated" in (entry.get("origin"), meta.get("origin")),

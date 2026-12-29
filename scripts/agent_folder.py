@@ -65,7 +65,7 @@ def folders(root: Path, base: str) -> list[Folder]:
         if branch == base or not path.is_dir():
             continue
         status = cc.git(path, "-c", "core.quotepath=false", "status", "--porcelain", "-uall", "--no-renames", "-z")
-        names = lambda *args: set(filter(None, cc.git(path, "diff", "--name-only", "--no-renames", "-z", *args).split("\0")))
+        names = lambda *args: set(filter(None, cc.git(path, "diff", "--name-only", "--no-renames", "-z", *args, "--").split("\0")))
         # what was merged there is behind the merge base; what came by another way is equal
         found.append(Folder(path, branch, {re.sub(r"^..? ", "", one) for one in status.split("\0") if one},
                             names(f"{base}...HEAD") & names(base, "HEAD")))

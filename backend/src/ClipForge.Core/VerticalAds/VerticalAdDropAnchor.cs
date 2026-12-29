@@ -23,7 +23,7 @@ public sealed partial record VerticalAdDropAnchor(string Text, string Source)
         return string.IsNullOrEmpty(track) ? new(lastTakeId, LastTake) : new(track, Track);
     }
 
-    /// <summary>The anchor in the «Âncora da virada:» line that <c>musicgen.py</c> writes in the licence note, or null.</summary>
+    /// <summary>The anchor in the «Âncora da virada:» line that <c>the track generator (audio/acervo/geradas.py)</c> writes in the licence note, or null.</summary>
     public static string? FromLicenseNote(string text) =>
         NoteLine().Match(text) is { Success: true } match ? match.Groups[1].Value : null;
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Motion;
 using ClipForge.Core;
@@ -7,6 +8,19 @@ namespace ClipForge.Api.Tests;
 
 public sealed class MotionStoreTests
 {
+    [Theory]
+    [InlineData("20.000000", 600)]
+    [InlineData("20.033333", 601)]          // the exact length, as FFprobe writes it
+    [InlineData("20.066667", 602)]
+    [InlineData("20.033", 601)]             // cut in milliseconds
+    [InlineData("20.030000", 600)]          // three milliseconds short is short
+    public void A_track_with_the_exact_length_of_the_video_has_all_its_frames(string seconds, int frames)
+    {
+        using var probe = JsonDocument.Parse("{}");
+        using var stream = JsonDocument.Parse($$"""{"duration":"{{seconds}}"}""");
+        Assert.Equal(frames, MotionStore.MediaFrames(probe.RootElement, stream.RootElement, audio: true));
+    }
+
     [Fact]
     public async Task Saving_keeps_the_renderable_old_revision_and_rejects_a_stale_writer()
     {

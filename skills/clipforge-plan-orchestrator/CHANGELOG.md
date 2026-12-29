@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **O rodador em partes (27/12/2026).** O pedido de quem mexe nos arquivos vivos cita também `scripts/testrunner/`, a pasta com as partes do `run_tests.py`.
+- **Quem usa quem tem programa (28/12/2026).** A tabela do que já é conferido cita `scripts/boundaries.py`.
 
 ## 0.2.1 — 26/12/2026
 

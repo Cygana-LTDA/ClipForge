@@ -15,12 +15,11 @@ import unicodedata
 from pathlib import Path
 
 # Os normalizadores são os da narração de produção (só biblioteca padrão, servem também no venv do benchmark).
-NARRATION = str(Path(__file__).resolve().parents[4] / "worker" / "narration")
-if NARRATION not in sys.path:
-    sys.path.append(NARRATION)        # no fim: nada de lá fica na frente dos módulos do benchmark
+REPO = str(Path(__file__).resolve().parents[4])
+if REPO not in sys.path:
+    sys.path.append(REPO)        # no fim: nada de lá fica na frente dos módulos do benchmark
 
-import normalize_en
-import normalize_ptbr
+from audio.narracao import normalize_en, normalize_ptbr
 
 # Spelling variants that are equally correct and must not count as errors.
 ALIASES = {

@@ -1,6 +1,8 @@
 """One file per module. Each has MODULE, inputs(root) (the files whose change makes the export stale; one that does not
 exist yet counts too) and export(root) -> Export. They read the catalogue the module already has and never write.
-A new item of a module shows up by itself; only a new module needs a file here, listed in ALL."""
+A new item of a module shows up by itself; only a new module needs a file here, listed in ALL.
+CARDS is the module written in the cards, when it is not MODULE: an id is in the edit.json of videos already made, so it does not
+follow the code to a new folder."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -26,6 +28,21 @@ def tags(*values) -> list[str]:
     return list(dict.fromkeys(str(v) for v in values if v))
 
 
-from . import animation, brands, pixelstudio, scene3d, tracks, verticalad, voices  # noqa: E402  (they use the above)
+def one_owner(names: list[str]) -> str:
+    """`owner` is one channel: something shared by two of them is known, but has no single answer."""
+    channels = set(map(channel, names))
+    return channels.pop() if len(channels) == 1 else ""
 
-ALL = (animation, scene3d, pixelstudio, verticalad, tracks, voices, brands)
+
+def approved(said: dict | None) -> dict | None:
+    """The `aprovacao` of a card written in Portuguese, as the contract has it."""
+    return {"words": said["palavras"], "date": said["data"], "where": said["onde"]} if said else None
+
+
+def cards_module(exporter) -> str:
+    return getattr(exporter, "CARDS", exporter.MODULE)
+
+
+from . import animation, audio, brands, pixelstudio, scene3d, tracks, verticalad, voices  # noqa: E402  (they use the above)
+
+ALL = (animation, scene3d, pixelstudio, audio, verticalad, tracks, voices, brands)

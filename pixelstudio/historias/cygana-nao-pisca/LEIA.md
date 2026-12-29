@@ -13,11 +13,11 @@ python pixelstudio/historias/cygana-nao-pisca/video.py final      # pede a vez d
 
 ## Som
 
-O estúdio já guarda a música e a lista de efeitos, em `acervo/`; aqui não há cópia:
+O módulo de som já guarda a música e a lista de efeitos, em `audio/acervo/`; aqui não há cópia:
 
 ```bash
-python pixelstudio/comandos/sons.py compor cygana_assalto pixelstudio/historias/cygana-nao-pisca/tempos.json <pasta>/musica.wav
-python pixelstudio/comandos/sons.py pista pixelstudio/acervo/sons/listas/cygana_nao_pisca.json pixelstudio/historias/cygana-nao-pisca/tempos.json <pasta>/som.wav --musica <pasta>/musica.wav
+python -m audio compor cygana_assalto pixelstudio/historias/cygana-nao-pisca/tempos.json <pasta>/musica.wav
+python -m audio pista audio/acervo/sons/listas/cygana_nao_pisca.json pixelstudio/historias/cygana-nao-pisca/tempos.json <pasta>/som.wav --musica <pasta>/musica.wav
 ```
 
 ## O que mudou do roteiro

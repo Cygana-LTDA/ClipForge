@@ -3,7 +3,7 @@
 Lista curta do que espera uma decisão, um material ou uma conferência do usuário, e dos itens abertos
 que não cabem num plano. O trabalho a fazer está nos planos `docs/melhorias-*.md`,
 na seção «Itens em aberto» de cada um: eles guardam só o que falta. O código entre parênteses aponta a linha do plano:
-MOT é o do motor, SKI o de Skills e contexto, C3D o do Cenário 3D, PRO o de produção, VOZ o da voz, COR o da correção de cor
+MOT é o do motor, SKI o de Skills e contexto, C3D o do Cenário 3D, PRO o de produção, VOZ o da voz, COR o da correção de cor, AUD o do áudio
 e ORG o da organização e biblioteca. Quando uma pendência for resolvida, apague o item no
 mesmo commit; o histórico fica no Git. A numeração não é refeita, porque código e testes citam alguns
 itens pelo número.
@@ -105,6 +105,34 @@ intervalo e arrastar a janela no celular. (PRO S37)
 96. **Uma ideia dos agentes, que ele não pediu.** Importar só um trecho de um arquivo do computador, sem transcrever a live
     inteira (PRO S38). Fazer?
 97. **Som do clipe feito num pedido só.** Ninguém ouviu `artifacts/melhorias-ondas/clipes-3/clipe-num-pedido.mp4` (35 s). Está bom?
+
+## Áudio
+
+O que vem primeiro, e por quê: `docs/planos/melhorias-audio.md`. A pesquisa inteira, com 477 itens, está em `docs/planos/audio/`: nada nela foi
+descartado, e cada item entra conforme a necessidade (usuário, 28/12/2026). O som já mora num módulo só (`docs/index.html#audio`); nenhuma função nova
+foi construída.
+
+### Decisões do usuário
+
+268. **Pastas de som fora do Git.** O vídeo do HD, a demonstração do gato e «lugar da voz» já acabaram? Nelas os programas ainda chamam o endereço antigo.
+    Se uma for reaberta: `from som import …` vira `from audio.oficina import B, C, P, notas`, e `comandos/voz.py mixar` vira `python -m audio mixar`.
+277. **Doze diferenças de som entre os módulos,** como o volume final (−14 ou −16) e o jeito de a música descer na fala. Igualar muda o som, então cada uma
+    ficou como estava. A lista: `docs/planos/audio/A2-plano-da-mudanca.md`, seção 3.2. As de volume se decidem na 269.
+
+### As próximas, nesta ordem
+
+269. **Volume final igual em todo vídeo,** com o arquivo pronto medido. Muda o som de vídeo novo: o usuário ouve antes. Resolve a 119. (AUD S3)
+270. **Versões de som num comando, e trocar só o som.** Resolve a 258. (AUD S4)
+271. **Ouvir no Acervo antes de escolher.** (AUD S5)
+272. **Efeito sonoro na hora certa** na animação, na Edição e no carrossel. Resolve a parte de som da 190. (AUD S6)
+273. **Som antes ou depois da imagem, na Edição:** é a 160, junto com a 106. (AUD S7)
+274. **Música do tamanho do vídeo** na Edição e no carrossel. (AUD S8)
+
+### Esperam um vídeo que precise
+
+275. **Sete funções com o sinal que chama cada uma:** origem da música, juntar câmeras pelo som, voz difícil no anúncio, som de lugar e silêncio, vídeo
+    contínuo (254), como sai no celular e corte na batida. (AUD S11 a S17)
+276. **O resto da pesquisa.** Quando um pedido precisar, procurar em `docs/planos/audio/pesquisa.html` e passar o item para o plano.
 
 ## Motor de animação
 
@@ -256,7 +284,8 @@ O que falta: `docs/planos/melhorias-organizacao.md`.
 O que ainda deixa o ClipForge lento de mexer. Vem do levantamento pedido pelo usuário em 26/12/2026. A maior parte foi corrigida no mesmo dia, e
 aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as provas fica só nesta máquina, em
 `artifacts/modularidade-2026-12/relatorio.html`; o número entre parênteses é o do item lá. Fila, avisos e atalhos antigos têm item próprio (77,
-117, 163, 169).
+117, 163, 169). A auditoria das ligações entre os módulos, de 28/12/2026, está em `docs/planos/modularidade-geral.md`:
+consertar depende do ok do usuário.
 
 ### Para uma próxima rodada
 
@@ -342,7 +371,7 @@ relato de quem produziu.
 119. **Estalo de 1 ms em vídeo da Edição sem música: corrigir muda o som de hoje.** O codificador AAC do FFmpeg pode criar um pico
     curto acima do teto. Com música já está corrigido (`-aac_pns 0`). Sem música, usar a mesma opção muda o arquivo de som de todo
     vídeo novo; na fala da prova o estalo não apareceu. Medir em vídeos reais e perguntar ao usuário antes de mudar.
-    O `voz.py mixar` do estúdio também não usa a opção: nele, som igual nos dois lados sai com até −23 dB de diferença, contra −44 com ela.
+    O `python -m audio mixar` também não usa a opção: nele, som igual nos dois lados sai com até −23 dB de diferença, contra −44 com ela.
 
 ### Estúdio em pixel art
 
@@ -371,9 +400,7 @@ cada uma, está em `artifacts/historias/shiva-hd-por-dentro/dificuldades-e-melho
 253. **Conferir o MP4 pronto num comando só.** O `confere` olha gente, fala e letra de placa. Falta receber o MP4 e uma lista de tempos e medir entradas fora da
     batida, emenda do fim com o começo, trecho parado, tremor de câmera e atraso entre som e imagem, dizendo também o que não conferiu.
 254. **Vídeo contínuo, que emenda no começo.** O jeito manual está no `pixelstudio/README.md`. Falta o estúdio fazer sozinho: `Video.continuo(...)`, com câmera e efeitos
-    que não recomeçam a cada plano, e `volta=True` em `som/compor.py`, com a cauda do fim passando para o começo.
-255. **A música some sem aviso.** Em `som/compor.py`, `grupos` só fecha um grupo quando a saída do trecho não é «segue», que é o padrão de `tr`. Se o último trecho
-    termina assim, o grupo inteiro não toca. Fechar no fim da partitura ou recusar com a frase que ensina, com teste. É pequeno.
+    que não recomeçam a cada plano, e `volta=True` em `audio/compor/partitura.py`, com a cauda do fim passando para o começo.
 256. **Placa, painel e etiqueta: o que falta.** Já existem em `acervo/efeitos/explica.py`. Falta a etiqueta receber o nome da peça e achar sozinha um ponto visível dela,
     e o conjunto funcionar na horizontal.
 257. **Fato técnico conferido antes do desenho.** A Skill pede fatos com fonte só em caso real ou curiosidade. Levar para todo vídeo que explica: tabela de fatos no

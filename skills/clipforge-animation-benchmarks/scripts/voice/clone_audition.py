@@ -30,15 +30,13 @@ from typing import Callable
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
-for folder in (REPO, REPO / "worker" / "narration", REPO / "scheduler"):
+for folder in (REPO, REPO / "scheduler"):
     if str(folder) not in sys.path:
         sys.path.append(str(folder))      # no fim: nada daqui fica na frente dos módulos do benchmark
 
 import bench_common as common
 import corpus as corpus_module
-import textprep
-from worker.narration.voicebase import blind, evaluate, importer, manifest, metrics
-from worker.narration.voicebase._paths import normalize_ptbr
+from audio.narracao import blind, evaluate, importer, manifest, metrics, normalize_ptbr, textprep
 
 FORMAT = "clipforge.voice-clone-audition"
 VOICE_ID = "vox-clone-pt"

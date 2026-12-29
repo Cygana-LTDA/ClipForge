@@ -12,12 +12,12 @@ import pytest
 
 import ad_files
 import adlib
+import audio
 import build
 import cached_blocks
 import media_tools
 import module_home
 import range_preview
-import sfx
 import speech
 from test_build_compose import write_png
 
@@ -43,10 +43,10 @@ def write_edit(root: Path) -> Path:
     return path
 
 
-def fake_words(audio, *a):
+def fake_words(sound, *a):
     # one call per take; the first take has two words, the second one
     return [{"text": "Oi", "start": 0.02, "end": 0.2}, {"text": "tudo", "start": 0.22, "end": 0.45}] \
-        if len(audio) > 0.45 * speech.SR else [{"text": "Bem", "start": 0.02, "end": 0.3}]
+        if len(sound) > 0.45 * audio.SR_FALA else [{"text": "Bem", "start": 0.02, "end": 0.3}]
 
 
 def load(tmp_path, words=True):
@@ -154,7 +154,7 @@ def test_range_preview_matches_the_full_render(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(subprocess, "run", run)
 
     def cli(*extra):
-        monkeypatch.setattr(sfx, "_rng", np.random.default_rng(7))
+        monkeypatch.setattr("audio.compor.efeitos_simples._rng", np.random.default_rng(7))
         monkeypatch.setattr("sys.argv", ["build.py", str(edit), "--work", str(work), *extra])
         build.main()
         return capsys.readouterr().out

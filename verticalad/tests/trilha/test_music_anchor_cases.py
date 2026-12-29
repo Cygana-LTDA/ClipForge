@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
+import audio
 import music
-import track_catalog
 
 FIXTURE = json.loads((Path(__file__).parents[1] / "fixtures" / "music-anchor" / "cases.json").read_text(encoding="utf-8"))
 SOURCES = {"--drop-on": "request", "music.dropOn do edit": "edit", "âncora da faixa": "track", "último trecho": "last-take"}
@@ -22,7 +22,7 @@ def test_music_py_chooses_the_shared_anchor(case, tmp_path):
     entry = {"id": "faixa", "file": "faixa.mp3", "licenseNote": "faixa - licença.txt", "bpm": 120.0, "dropAt": 9.0}
     if case["catalog"] is not None:
         entry["dropOn"] = case["catalog"]
-    (tmp_path / track_catalog.CATALOG_NAME).write_text(
+    (tmp_path / audio.CATALOG_NAME).write_text(
         json.dumps({"schema": "clipforge.track-catalog", "version": 1, "tracks": [entry]}), encoding="utf-8")
     edit = SimpleNamespace(data={"music": {} if case["edit"] is None else {"dropOn": case["edit"]}},
                            takes=[SimpleNamespace(id=take) for take in FIXTURE["takes"]])

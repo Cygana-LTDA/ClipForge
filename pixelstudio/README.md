@@ -8,9 +8,8 @@ deitado, 480×270 entregue em 1920×1080 (veja [Formato da tela](#formato-da-tel
 | `estudio.py` | a porta de entrada: `from estudio import *` traz tudo o que um vídeo usa. `salas.py` é só o nome antigo dos lugares |
 | `motor/` | formato da tela, câmera, luz, letra, legenda, conferência e render |
 | `gente/` | esqueleto, roupa, cabeça, rosto e as peças com que se monta uma pessoa |
-| `acervo/` | o que já existe para reusar: `personagens`, `lugares`, `objetos`, `acoes`, `efeitos`, `sons`, `musicas` e `tecnicas`, um arquivo por assunto |
-| `som/` | o motor de som: peças, instrumentos, partitura presa aos tempos do vídeo e montagem da lista de efeitos |
-| `comandos/` | `novo.py`, `esqueleto.py`, `acervo.py`, `folha.py`, `voz.py`, `sons.py`, `imagens.py` (uma imagem por item, para a biblioteca) e `daqui.py` (o formato da pasta em que `acervo.py` e `imagens.py` rodam) |
+| `acervo/` | o que já existe para reusar: `personagens`, `lugares`, `objetos`, `acoes`, `efeitos` e `tecnicas`, um arquivo por assunto |
+| `comandos/` | `novo.py`, `esqueleto.py`, `acervo.py`, `folha.py`, `voz.py`, `imagens.py` (uma imagem por item, para a biblioteca) e `daqui.py` (o formato da pasta em que `acervo.py` e `imagens.py` rodam) |
 | `modelos/` | os arquivos com que uma história nova começa |
 | `historias/` | as fontes de cada história aprovada, uma pasta por vídeo, com `LEIA.md`: o que é preciso para gerar o vídeo de novo |
 
@@ -22,7 +21,7 @@ Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`
 | O que é | Onde entra |
 |---|---|
 | Personagem, lugar, objeto, objeto na mão, ação, efeito, transição, moldura ou cartela | **arquivo novo** na pasta certa de `acervo/`, ou no arquivo do mesmo assunto |
-| Efeito sonoro ou música | **arquivo novo** (ou o do mesmo assunto) em `acervo/sons/` ou `acervo/musicas/`; peça de síntese que serve a vários, em `som/` |
+| Efeito sonoro ou música | no módulo de som: [`audio/README.md`](../audio/README.md) |
 | Só de uma história | na pasta da história, nunca no acervo nem no motor |
 | Fontes de uma história **aprovada** | `historias/<canal>-<nome-curto>/` ([história aprovada](#história-aprovada)) |
 | Quadro-chave, `Caminho`, `Tremor`; a curva escrita em texto | `motor/movimento_.py`; `motor/curvas.py` |
@@ -53,7 +52,7 @@ de objeto que vai na mão, personagem, lugar, ação e efeito, volta o nome a us
   refaz o cache dos outros.
 
 Enquanto está em produção, o vídeo mora na **pasta dele, fora do repositório**: ali ficam `video.py`, `ambientes.py`, as falas, o cache, as folhas e o MP4. Aprovado,
-as fontes dele vêm para `historias/`. `comandos/novo.py` cria a pasta de uma história, `comandos/esqueleto.py` escreve o rascunho do `video.py` a partir das tabelas do roteiro, `comandos/acervo.py` mostra o que já existe para reusar (`vistas <id> saida.png` faz a folha de uma pessoa sozinha, em quatro vistas e close) e `comandos/voz.py` corta, mede e mistura as vozes.
+as fontes dele vêm para `historias/`. `comandos/novo.py` cria a pasta de uma história, `comandos/esqueleto.py` escreve o rascunho do `video.py` a partir das tabelas do roteiro, `comandos/acervo.py` mostra o que já existe para reusar (`vistas <id> saida.png` faz a folha de uma pessoa sozinha, em quatro vistas e close) e `comandos/voz.py` corta e mede as vozes.
 `python comandos/esqueleto.py <pasta>` lê «Elenco», «Ações por personagem», «Planos» e «Falas em ordem» de `roteiro.md` e grava `video-do-roteiro.py`, um plano por linha, que já roda em `planos` e `quadros`.
 O que ele não resolve (câmera, som, peça que ainda não existe) fica em comentário, com `FALTA:`. `--falas` grava a próxima versão das falas com o texto do roteiro. Nunca escreve por cima.
 `comandos/acervo.py exemplo quadro` escreve a chamada pronta, com o nome de cada argumento: a ordem deles muda de um móvel para outro, então chame pelo nome.
@@ -261,44 +260,16 @@ A sombra comum do ator é a da sala. Esta sai de uma luz escolhida, dobra em mó
 
 ## Som
 
-Efeitos e música são código, sem amostra e sem download; WAV não entra no Git.
-
-```
-python comandos/acervo.py listar --tipo som --busca telefone
-python comandos/sons.py ouvir patinho:triste                 # ou gerar <pasta> <ids>
-python comandos/sons.py compor <música> <tempos.json> musica.wav      # grava também musica-quebras.json
-python comandos/sons.py pista <lista.json> <tempos.json> efeitos.wav --musica musica.wav      # só para ouvir os efeitos sozinhos
-python comandos/voz.py mixar <video.mp4> <tempos.json> <vozes ou -> saida.mp4 --trilha musica.wav --efeitos <lista.json> --cama
-```
-
-- A lista de efeitos (formato no começo de `som/pista.py`) prende cada som a um plano ou a uma fala. Mudou a duração das vozes, componha e misture de novo com o `-tempos.json` novo: a lista não muda. As duas listas
-  aprovadas, em `acervo/sons/listas/`, servem de exemplo.
-- **Lugar da voz (opção, desligada):** `{"personagem": "grilo", "voz": {"lugar": "rua", "distancia": "longe", "lado": -0.4}}` na lista de `mixar` vale para todas as falas dele; `{"fala": "x-f03", "voz": {"lugar": "ouvido"}}` vence numa fala.
-  Lugares: `ouvido`, `sala pequena`, `sala média`, `rua`, `estação`, e `nenhum`, a voz como foi gravada. Distância: `perto` (padrão), `média`, `longe` ou metros. Lado: de -1 a 1, só se percebe no fone. A fala que não diz o lugar completa o do
-  personagem. O eco passa do fim da fala; boca, legenda e as outras falas não mudam de tempo, e o nível da música continua o da voz gravada.
-  Por isso uma fala longe pode sumir embaixo de música ou chuva: `mixar` avisa qual e quanto falta. Os números de cada lugar estão em `som/espaco.py`.
-- `--cama` mantém a relação de volume entre a música e os efeitos que foram acertados com ela. Sem `--cama`, a trilha é uma faixa qualquer.
-- A mistura anda de dez em dez segundos, com o som em arquivos provisórios: a memória não cresce com o vídeo, e a pasta temporária precisa de uns 45 MB por minuto de vídeo com música, 70 com `--cama`. Um vídeo com mais de 3 minutos espera a vez da máquina.
-- Música composta com mais de 3 minutos espera a vez da máquina, como a mistura. Dez minutos levam de 7 a 10 minutos para compor, com cerca de 450 MB de memória, e pedem até 4,6 GB livres na pasta temporária do Windows enquanto compõem.
-  O comando confere o espaço antes de começar e apaga os provisórios no fim, também se for cancelado.
-- **Efeito novo:** uma função `nome(rng)` que devolve `(som, segundo do ataque)`, com a ficha ao lado: `semente`, `ataque`, `dura`, `volume_db`, `soa` (fraco, médio ou forte nesse volume, conferido por teste) e `direitos`, ou `variantes` com esses números para cada uma. `cena` diz onde ele cabe, quando o resumo não basta. `fundo` é laço.
-  Depois, `python tests/test_sons.py grava`, que também recusa mudança em som já aprovado: para mudar um, crie uma variante.
-- **Escolher música:** leia a ficha antes (`acervo.py ficha <música>`): gênero, clima, energia, tom, andamento, instrumentos, cada trecho com a cena para que serve, e como reusar. Quem escolhe não ouve; a ficha diz.
-- **Música nova:** um arquivo com `partitura()`, em notas (`som/notas.py`), presa aos planos e às falas da história, e `tema(segundos)`, para outro vídeo da mesma marca. `sons.py provar` simula falas mais curtas e mais longas antes de gerar som. Música sem ficha completa
-  não entra: `descricao` é de quem lê a partitura, `reuso` diz como usar de novo, e `medido` sai de `sons.py medido <música> <tempos.json>` e é conferido por teste.
-- `aprovacao` na ficha só com as palavras literais do usuário. Quem gera não ouve: mede, e diz isso.
-- **Vídeo que dá a volta:** `compor` apaga os últimos 0,45 s da música, e a volta ficaria com um buraco. Sem fala, a história mistura a própria trilha num anel, em que a cauda do fim entra no começo: `historias/shiva-hd-por-dentro/trilha.py` serve de exemplo.
-
-### Vozes: cortar um bloco e toque de robô
+Efeitos, música, mistura e toque de robô são do módulo `audio/`: comandos e formato da lista em [`audio/README.md`](../audio/README.md), sempre da raiz do repositório (`python -m audio mixar …`).
+A história que mistura a própria trilha usa `from audio.oficina import …`, como `historias/shiva-hd-por-dentro/trilha.py`. Aqui fica só o que lê as falas da história:
 
 ```
 python comandos/voz.py cortar <pasta do vídeo> bloco.wav ouvido.json <quem> <pasta nova> --dose 0.25
-python comandos/voz.py robo entrada.wav saida.wav --dose 0.45
+python comandos/voz.py medir <pasta do vídeo> <pasta dos áudios>
 ```
 
 - `cortar` separa o áudio com todas as falas de um personagem, em ordem, em `<id>.wav` e `<id>.palavras.json`, prontos para `medir`. `ouvido.json` é o que o Whisper ouviu no bloco, `[["palavra", ini, fim], ...]` em segundos.
-  Palavra que não bate com o roteiro para tudo, e nada é gravado. O corte cai no silêncio mais longo entre duas falas, e silêncio curto demais vira aviso. O bloco recebe um volume só.
-- **Toque de robô (opção, desligada):** a mesma voz com a altura presa numa nota e um brilho de metal, por cima da original, que continua clara. `--dose` vai de 0 a 1: 0.25 é leve, 0.45 é médio. Duração e força não mudam. A conta está em `som/robo.py`.
+  Palavra que não bate com o roteiro para tudo, e nada é gravado. O corte cai no silêncio mais longo entre duas falas, e silêncio curto demais vira aviso. O bloco recebe um volume só. `--dose` põe o [toque de robô](../audio/README.md) em todas as falas.
 
 ## As cinco salas
 

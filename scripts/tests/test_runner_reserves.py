@@ -62,9 +62,9 @@ def test_only_a_small_focused_run_that_renders_nothing_is_light(no_switch, monke
     keep("scripts", ["test_run_tests.py"], False, lanes.LIGHT_S + 1, 0, 100, 100)
     assert light(file) is None
     # a render mark, unless the run leaves those tests out
-    assert light({"pixelstudio": ["test_sons.py"]}) is None
-    keep("pixelstudio", ["test_sons.py", "-m", "not render"], False, 20, 0, 900, 700)
-    assert light({"pixelstudio": ["test_sons.py", "-m", "not render"]}) == 770
+    assert light({"audio": ["test_sons.py"]}) is None
+    keep("audio", ["test_sons.py", "-m", "not render"], False, 20, 0, 900, 700)
+    assert light({"audio": ["test_sons.py", "-m", "not render"]}) == 770
     # .NET: a filter that names a class with render tests, and the compiler when there is something to compile
     named = "FullyQualifiedName~SequenceReviewTests"
     assert light({"api": ["--filter", named]}) is None
@@ -261,7 +261,7 @@ def test_a_focused_render_declares_one_part_or_what_it_took_before(no_switch, mo
     monkeypatch.delitem(suite_map.SPLITS, "pixelstudio")
     assert declared("pixelstudio", *ask) == row("pixelstudio").ram_mib
     reserves.keep_seconds("pixelstudio", ask, False, 1, 1, 50, 40)             # died at the first line
-    reserves.keep_seconds("pixelstudio", ["test_sons.py"], False, 30, 0, 50, 40)
+    reserves.keep_seconds("pixelstudio", ["test_longo.py"], False, 30, 0, 50, 40)
     assert declared("pixelstudio", *ask) == row("pixelstudio").ram_mib
     reserves.keep_seconds("pixelstudio", ask, False, 30, 0, 900, 800)
     assert declared("pixelstudio", *ask) == 880

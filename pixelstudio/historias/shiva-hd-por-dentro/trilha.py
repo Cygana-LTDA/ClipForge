@@ -1,15 +1,13 @@
 """A trilha do vídeo, em volta fechada: python trilha.py som | video <mudo.mp4>. Nada é sobrescrito.
 Todo som é posto num anel de 28 s: a cauda que passa do fim entra no começo. O som sai 12 ms antes do tempo da grade (ADIANTA), contado no ataque dele.
-Os sons e a música moram em acervo/sons/hd.py e acervo/musicas/hd_por_dentro.py; aqui fica só onde cada um cai e a mistura."""
+Os sons e a música moram em audio/acervo/sons/hd.py e audio/acervo/musicas/hd_por_dentro.py; aqui fica só onde cada um cai e a mistura."""
 import os, subprocess, sys; AQUI = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [AQUI, os.path.dirname(os.path.dirname(AQUI))]
 import estudio
 import numpy as np
 import filme_hd as F
-from acervo.musicas import hd_por_dentro as M
-from acervo.sons import hd as H
-from som import base as B, compor as C, pista as P
-from som.notas import pl
+from audio.oficina import B, C, P, arquivo, notas
 
+H, M, pl = arquivo("sons/hd"), arquivo("musicas/hd_por_dentro"), notas.pl
 SR, N, ADIANTA = B.SR, 28 * B.SR, .012
 ALVO, TETO = -14., -1.5
 PLANOS = [0, 1.25, 4, 8, 12, 16, 18, 20, 22, 24, 25, 26, 28, 30]      # o 13 é vazio: o compositor apaga o fim dele, e não o da música

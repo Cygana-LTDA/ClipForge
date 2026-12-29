@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A narração mudou de pasta (2026-12-28).** `references/voice-base.md`: o comando é `python -m audio.narracao.voicebase`; nada muda nas vozes nem nas tomadas gravadas. No `evaluate`, um agente passa `--agent-run-id` e `--skill-version` juntos: o programa não lê mais a versão neste `SKILL.md`.
+
 - **Tomadas e transcrição em português (2026-12-28).** `references/narration-api.md`: semente por parágrafo (`seeds`), volta a uma tomada (`takes`, `GET …/takes`), grafia do roteiro para a legenda (`GET …/spelling`), `medium` em português quando já instalado e nova tentativa de uma transcrição inválida (`refused`), conferência da fala por uma passada sem pista (`speechCheck`) e modelo que falta com o comando que o instala.
 
 - **1.12.1 (2026-12-23, lista de vozes sem espera).** `references/narration-api.md`: a primeira leitura de `GET /narration-models` confere os arquivos das vozes; `?wait=false` responde logo, com `checking` no que falta. `actor.skillVersion=1.12.1`.

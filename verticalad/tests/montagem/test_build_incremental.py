@@ -16,7 +16,6 @@ import media_cache
 import media_tools
 import module_home
 import scheduler
-import sfx
 import speech
 import take_speech
 from build_cache import workspace_lock
@@ -97,7 +96,7 @@ def test_build_cli_reuses_words_audio_base_and_overlay_when_inputs_allow(tmp_pat
         args = ["build.py", str(edit), "--work", str(work), "--output", str(dest)]
         if stages:
             args += ["--stages", stages]
-        monkeypatch.setattr(sfx, "_rng", np.random.default_rng(7))  # separate CLI invocation
+        monkeypatch.setattr("audio.compor.efeitos_simples._rng", np.random.default_rng(7))  # separate CLI invocation
         monkeypatch.setattr("sys.argv", args)
         build.main()
         assert ad_files.count_frames(dest) == 18

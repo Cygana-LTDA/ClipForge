@@ -12,11 +12,11 @@ import ad_delivery
 import ad_files
 import ad_sound
 import adlib
+import audio
 import build
 import media_tools
 import module_home
 import speech
-import track_catalog
 import sample_ad
 import take_speech
 import words_stage
@@ -57,7 +57,7 @@ def test_the_voice_sounds_only_where_there_are_words():
     ed = adlib.load_edit(FIXTURE)
     k = ed.take("R1")
     sound = sample_ad.voice([k], 1.9, 118.0)
-    at = lambda a, b: speech.db(sound[int(a * sample_ad.SR):int(b * sample_ad.SR)])
+    at = lambda a, b: audio.level_db(sound[int(a * sample_ad.SR):int(b * sample_ad.SR)])
     for w in sample_ad.spaced_words(k.text, k.end - k.start):
         assert at(k.start + w["start"], k.start + w["end"]) > -30
     assert at(0, k.start) < -55 and at(k.end, 1.9) < -55
@@ -79,7 +79,7 @@ def test_every_input_of_the_examples_is_made_and_the_words_need_no_whisper(tmp_p
         assert json.loads((work / "words.json").read_text(encoding="utf-8"))["synthetic"] is True
         if made.data.get("music"):
             track = ad_sound.music_track(made, made.data["music"])
-            assert track["generated"] and track["approved"] is False and track_catalog.find_note(track["path"])
+            assert track["generated"] and track["approved"] is False and audio.find_note(track["path"])
             ad_sound.music_filter(made, made.data["music"], track)
         assert {p: p.read_bytes() for p in edit.parent.iterdir()} == before
 
@@ -120,4 +120,4 @@ def test_the_sample_ad_runs_from_start_to_end(tmp_path, monkeypatch, final_quali
 
     t = ed.take("R1").out_end - 0.2
     assert np.abs(row(out, t) - row(tmp_path / "work" / "base.mp4", t)).max() > 40
-    assert speech.peak_db(speech.read_wav(tmp_path / "work" / "mix.wav")[0]) > -12
+    assert audio.peak_db(audio.read_wav(tmp_path / "work" / "mix.wav")[0]) > -12

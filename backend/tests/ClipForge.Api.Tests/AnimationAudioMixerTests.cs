@@ -3,13 +3,14 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Animation;
+using ClipForge.Api.Services.Audio;
 using ClipForge.Core.Animation;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ClipForge.Api.Tests;
 
 /// <summary>
-/// The audio mix of a render (AnimationAudioMixer): FFmpeg arguments, the untrusted loudnorm JSON and WAV header, and
+/// The audio mix of a render (AnimationAudioMixer): FFmpeg arguments and
 /// one real mix with FFmpeg (narration + ducked music + Sonify) measured against the −14 LUFS / −1 dBTP target.
 /// </summary>
 public sealed class AnimationAudioMixerTests
@@ -48,86 +49,6 @@ public sealed class AnimationAudioMixerTests
         Assert.Throws<ArgumentException>(() => AnimationAudioMixer.Arguments(new(Samples, null, null, 0, 0, null, null), null, null));
     }
 
-    [Fact]
-    public void Loudnorm_json_is_read_defensively()
-    {
-        const string Measure = """
-            [Parsed_loudnorm_0 @ 000001]
-            {
-            	"input_i" : "-23.41",
-            	"input_tp" : "-6.02",
-            	"input_lra" : "2.10",
-            	"input_thresh" : "-33.66",
-            	"output_i" : "-14.02",
-            	"output_tp" : "-1.00",
-            	"output_lra" : "1.90",
-            	"output_thresh" : "-24.20",
-            	"normalization_type" : "linear",
-            	"target_offset" : "0.02"
-            }
-            """;
-        var parsed = AnimationAudioMixer.ParseLoudnorm("lixo {\"a\":1}\n" + Measure)!;
-        Assert.Equal((-23.41, -6.02, 2.10, -33.66, 0.02, -14.02, -1.00, "linear"),
-            (parsed.InputIntegrated, parsed.InputTruePeak, parsed.InputRange, parsed.InputThreshold, parsed.TargetOffset,
-                parsed.OutputIntegrated, parsed.OutputTruePeak, parsed.NormalizationType));
-
-        var silent = AnimationAudioMixer.ParseLoudnorm(Measure.Replace("\"-23.41\"", "\"-inf\"", StringComparison.Ordinal))!;
-        Assert.Equal(double.NegativeInfinity, silent.InputIntegrated);
-
-        Assert.Null(AnimationAudioMixer.ParseLoudnorm("sem json"));
-        Assert.Null(AnimationAudioMixer.ParseLoudnorm(Measure.Replace("\"-6.02\"", "\"1e999\"", StringComparison.Ordinal)));
-        Assert.Null(AnimationAudioMixer.ParseLoudnorm(Measure.Replace("\"-6.02\"", "\"-6000\"", StringComparison.Ordinal)));
-        Assert.Null(AnimationAudioMixer.ParseLoudnorm(Measure.Replace("\"-6.02\"", "-6.02", StringComparison.Ordinal)));
-        Assert.Null(AnimationAudioMixer.ParseLoudnorm(Measure.Replace("\"target_offset\" : \"0.02\"", "\"x\" : \"0\"", StringComparison.Ordinal)));
-        Assert.Null(AnimationAudioMixer.ParseLoudnorm("{ \"input_i\" : "));
-        // An unexpected normalization type is dropped, not echoed to agents.
-        Assert.Null(AnimationAudioMixer.ParseLoudnorm(Measure.Replace("\"linear\"", "\"<script>\"", StringComparison.Ordinal))!.NormalizationType);
-    }
-
-    [Fact]
-    public async Task Wav_header_must_match_the_document_exactly()
-    {
-        var folder = Directory.CreateTempSubdirectory("clipforge-mix-wav-").FullName;
-        try
-        {
-            var good = Path.Combine(folder, "good.wav");
-            await File.WriteAllBytesAsync(good, Wav(2, 48000, 16, 1, Samples));
-            Assert.True(AnimationAudioMixer.IsExpectedWav(good, Samples));
-            Assert.False(AnimationAudioMixer.IsExpectedWav(good, Samples + 1));
-
-            foreach (var (name, bytes) in new[]
-                     {
-                         ("mono.wav", Wav(1, 48000, 16, 1, Samples)), ("44k.wav", Wav(2, 44100, 16, 1, Samples)),
-                         ("float.wav", Wav(2, 48000, 32, 3, Samples)), ("short.wav", Wav(2, 48000, 16, 1, Samples)[..^4]),
-                         ("text.wav", "not a wav"u8.ToArray()),
-                     })
-            {
-                var path = Path.Combine(folder, name);
-                await File.WriteAllBytesAsync(path, bytes);
-                Assert.False(AnimationAudioMixer.IsExpectedWav(path, Samples), name);
-            }
-
-            Assert.False(AnimationAudioMixer.IsExpectedWav(Path.Combine(folder, "none.wav"), Samples));
-
-            // The writers produce the mono inputs of the mix (Sonify 16-bit, ducking curve float).
-            var pcm = Path.Combine(folder, "sonify.wav");
-            await AnimationAudioMixer.WritePcm16WavAsync(pcm, [0, 1, -1, short.MaxValue], default);
-            var bytesPcm = await File.ReadAllBytesAsync(pcm);
-            Assert.Equal(44 + 8, bytesPcm.Length);
-            Assert.Equal((1, 1, 48000, 16), (BinaryPrimitives.ReadUInt16LittleEndian(bytesPcm.AsSpan(20)), BinaryPrimitives.ReadUInt16LittleEndian(bytesPcm.AsSpan(22)),
-                BinaryPrimitives.ReadInt32LittleEndian(bytesPcm.AsSpan(24)), BinaryPrimitives.ReadUInt16LittleEndian(bytesPcm.AsSpan(34))));
-            var curve = Path.Combine(folder, "duck.wav");
-            await AnimationAudioMixer.WriteFloatWavAsync(curve, [1f, 0.25f], default);
-            var bytesCurve = await File.ReadAllBytesAsync(curve);
-            Assert.Equal((3, 32), (BinaryPrimitives.ReadUInt16LittleEndian(bytesCurve.AsSpan(20)), BinaryPrimitives.ReadUInt16LittleEndian(bytesCurve.AsSpan(34))));
-            Assert.Equal(0.25f, BinaryPrimitives.ReadSingleLittleEndian(bytesCurve.AsSpan(48)));
-        }
-        finally
-        {
-            Directory.Delete(folder, true);
-        }
-    }
-
     /// <summary>
     /// Real FFmpeg (the API tests already require it on PATH): a 3 s narration with two words, a louder music track that
     /// must duck under them, and Sonify. The result is the exact length, normalized to about −14 LUFS, and the music is
@@ -162,7 +83,7 @@ public sealed class AnimationAudioMixerTests
             Assert.Equal(["narration", "music-ducked", "sonify"], result.Report.Sources);
             Assert.Equal(Path.Combine(audio, AnimationAudioMixer.MixFileName), result.Mix.Path);
             Assert.Equal(3, result.Mix.DurationSeconds);
-            Assert.True(AnimationAudioMixer.IsExpectedWav(result.Mix.Path, Samples));
+            Assert.True(WavFile.IsExpectedWav(result.Mix.Path, Samples));
             Assert.False(File.Exists(Path.Combine(audio, "mix.partial.wav")));
             Assert.Matches("^[0-9a-f]{64}$", result.Mix.Sha256);
             Assert.Contains(result.Report.Normalization, new[] { "linear", "dynamic" });
@@ -236,25 +157,6 @@ public sealed class AnimationAudioMixerTests
         }
 
         return Math.Sqrt(previous * previous + before * before - coefficient * previous * before);
-    }
-
-    private static byte[] Wav(ushort channels, int rate, ushort bits, ushort format, int frames)
-    {
-        var dataSize = frames * channels * bits / 8;
-        var bytes = new byte[44 + dataSize];
-        "RIFF"u8.CopyTo(bytes);
-        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4), 36 + dataSize);
-        "WAVEfmt "u8.CopyTo(bytes.AsSpan(8));
-        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(16), 16);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(20), format);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(22), channels);
-        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(24), rate);
-        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(28), rate * channels * bits / 8);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(32), (ushort)(channels * bits / 8));
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(34), bits);
-        "data"u8.CopyTo(bytes.AsSpan(36));
-        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(40), dataSize);
-        return bytes;
     }
 
     private sealed class ThrowingRunner : IExternalProcessRunner

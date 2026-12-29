@@ -455,7 +455,7 @@ public static class VerticalAdEditContract
                 else reader.Error("invalid_type", "$.captions.fitSafe", "captions.fitSafe deve ser true ou false.");
             }
             // captions.dropBackground (opt-in, 2026-12-10): the words stage leaves background voice (25 dB or more under
-            // the take's median word level, bgvoice.py) out of captions.js. Strictly true/false like adlib.
+            // the take's median word level, audio/analisar/voz_de_fundo.py) out of captions.js. Strictly true/false like adlib.
             if (captions.TryGetProperty("dropBackground", out var dropBackground))
             {
                 if (dropBackground.ValueKind is JsonValueKind.True or JsonValueKind.False) captionsDropBackground = dropBackground.GetBoolean();
@@ -507,7 +507,7 @@ public static class VerticalAdEditContract
                     reader.Error("invalid_type", path, "Cada efeito deve ser um objeto.");
                     continue;
                 }
-                // Synthesis parameters belong to sfx.py; the contract only pins the type and the anchors.
+                // Synthesis parameters belong to audio/compor/efeitos_simples.py; the contract only pins the type and the anchors.
                 // The exception is a recording, which only enters with a safe path, an owner and a licence.
                 if (reader.RequiredString(effect, "type", path + ".type", 40) == "file") ReadSfxFile(reader, effect, path);
                 ReadAnchor(reader, effect, "at", path + ".at", takesById, required: true);

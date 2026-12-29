@@ -25,6 +25,9 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "scheduler": (Step("pytest", "scheduler/tests"),),
     "vertical-ad": (Step("pytest", "verticalad/tests"),),
     "scene3d": (Step("pytest", "scene3d"),),
+    "audio": (Step("pytest", "audio/tests"),),
+    # the narration is isolated from the rest of the sound: neither suite runs for a change in the other
+    "narration": (Step("pytest", "audio/narracao/tests"),),
     "pixelstudio": (Step("pytest", "pixelstudio/tests"),),
     # the build first: the manifest of the animation is not in Git, and an old one is of other code
     "library": (Step("npm", "build", "animation", tests=False), Step("pytest", "library/tests")),
@@ -91,6 +94,7 @@ SPLITS = {
     # most of them requests never seen, which took their slot (1,000) as the first guess
     "api": Split(4, 700, 13, render_mib=2250, ceiling_mib=3072, by_method=("SequenceReviewTests",)),
     # test_sons.py stays one file: its two musics composed whole take most of the memory and never run side by side
+    "audio": Split(3, 550, 8, ceiling_mib=4096),
     "pixelstudio": Split(3, 550, 8, ceiling_mib=4096),
     "scripts": Split(3, 100, 5, ceiling_mib=2048),
     "scene3d": Split(3, 400, 11, ceiling_mib=3072),
@@ -98,8 +102,8 @@ SPLITS = {
 
 # Seconds of a whole suite in the quick level and in full (desktop, 24/12/2026), until this machine has its own.
 SUITE_SECONDS = {
-    "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "pixelstudio": (155, 350),
-    "library": (5, 8), "worker": (25, 25), "animation-composer": (10, 10), "motion-composer": (10, 10),
+    "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "audio": (80, 80), "pixelstudio": (155, 350),
+    "library": (5, 8), "narration": (25, 25), "worker": (15, 15), "animation-composer": (10, 10), "motion-composer": (10, 10),
     "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
     "animation-render": (5, 5), "frontend": (5, 5), "animation-golden": (390, 390), "animation-transitions": (35, 35),
     "animation-integration": (140, 140), "animation-e2e": (155, 155),
@@ -110,6 +114,22 @@ SUITE_SECONDS = {
 
 SCHEDULER_FILTER = ["--filter", "FullyQualifiedName~MachineScheduler|FullyQualifiedName~JobMemoryTests"]
 SCHEDULER_TESTS = ["test_scheduler.py", "test_machine_scheduler.py", "test_job_memory.py"]
+# The tests of the studio that go through the sound: the times of the voice and the cut of a take, and ten minutes of picture and sound.
+SOUND_USERS_STUDIO = ["test_comandos.py::test_medir_nova_versao", "test_comandos.py::test_cortar_um_bloco", "test_longo.py::test_dez_minutos_em_sincronia"]
+# The files of audio/ that few tests of the suite reach: a change there runs those and the one that opens every name of the door. The rest is the
+# base of all of it, or goes through the long music, and runs the whole suite. test_suite_map.py follows the imports and fails when a test is missing.
+AUDIO_DOOR_TEST = "test_acervo_do_som.py::test_a_porta_abre_tudo_o_que_promete_e_so_isso"
+_CLIMATES = ("acervo_do_som", "batida", "climas", "climas_cortes", "climas_proprios", "climas_reajuste")
+AUDIO_TESTS: dict[str, list[str]] = {file: [f"test_{name}.py" for name in tests] + [AUDIO_DOOR_TEST] * ("acervo_do_som" not in tests) for file, tests in {
+    "__init__": ("acervo_do_som",),
+    "acervo/catalogo": ("catalogo", *_CLIMATES), "acervo/geradas": _CLIMATES, "comandos/climas": ("acervo_do_som", "climas", "climas_proprios"),
+    "analisar/altura": ("altura",), "analisar/batida": ("catalogo", *_CLIMATES), "analisar/corte_na_fala": ("corte_na_fala",),
+    "analisar/folga": ("folga",), "analisar/janelas": ("janelas",), "analisar/sincronia": ("sincronia",), "analisar/voz_de_fundo": ("voz_de_fundo",),
+    "base/gravacao": ("folga", "sincronia"), "compor/efeitos_simples": ("efeitos_simples",),
+    "editar/mistura_ffmpeg": ("folga",), "editar/virada": ("virada",),
+}.items()}
+# no other test imports these (three import test_climas.py): a change in one runs only itself
+AUDIO_ALONE = sorted({test for tests in AUDIO_TESTS.values() for test in tests if "::" not in test} - {"test_climas.py"})
 SCHEDULER_USERS_AD = ["test_build_incremental.py", "test_build_turns.py", "test_scene3d_mattes.py", "test_shared_cache.py", "test_render_flow.py"]
 
 # The vertical ad by subject (verticalad/scripts/<subject>, verticalad/tests/<subject>): what a change there runs, the
@@ -120,7 +140,7 @@ AD_SUBJECTS: dict[str, list[str] | None] = {
     "comum": None,
     "montagem": None,
     "legenda": ["legenda", "comum", "montagem", "recorte", "revisao"],
-    "trilha": ["trilha", "material", "montagem"],
+    "trilha": ["trilha"],
     "recorte": ["recorte", "legenda", "material", "montagem"],
     "material": ["material", "comum", "legenda", "montagem", "revisao"],
     "revisao": ["revisao", "comum", "legenda", "montagem", "recorte", "trilha"],
@@ -152,7 +172,7 @@ AD_BUILD_FILE = re.compile(rf"verticalad/scripts/montagem/({'|'.join(AD_BUILD_FI
 # {(file, script that imports it): the only functions there that use it}. The tests of the script that name none of them are not
 # called: music.py and review.py do much more than mix, and their other tests (captions, colour, the musics made by code) never
 # reach the sound of the build.
-AD_USED_ONLY_IN = {("ad_sound", "music"): {"cmd_apply", "update_stems"}, ("ad_sound", "review"): {"check_audio_gap", "music_of_delivery"}}
+AD_USED_ONLY_IN = {("ad_sound", "music"): {"cmd_apply", "update_stems"}, ("ad_sound", "review"): {"music_of_delivery"}}
 # Tests of `montagem` that no other file imports: a change in one of them, with the file it tests, runs only itself.
 AD_BUILD_TESTS = ("ad_color", "build_incremental", "build_music_endings", "build_plan", "build_range", "build_turns", "code_in_keys",
                   "overlay_browser", "overlay_color", "overlay_folder", "scene3d_mattes", "scene3d_source", "site_source", "voice_sync")
@@ -165,9 +185,9 @@ AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_
 AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
 # What only build.py uses inside `montagem`. The room reads the plan of the person (layer_plan.py) and not the program that puts the ad
 # together: only the pilot and the colour of the board open it. A new file of `montagem` that is not here runs them all.
-AD_ASSEMBLER = ("ad_delivery", "ad_files", "ad_sound", "ad_timing", "base_stage", "bgvoice", "build", "build_stages", "buildplan",
+AD_ASSEMBLER = ("ad_delivery", "ad_files", "ad_sound", "ad_timing", "base_stage", "build", "build_stages", "buildplan",
                 "cached_blocks", "compose_stage", "final_video", "overlay_folder", "pagetext", "plate_filters", "range_preview",
-                "scene3d_source", "scene_mask", "sfx", "sfxfile", "site_source", "speed_ramp", "take_plates", "take_speech",
+                "scene3d_source", "scene_mask", "sfxfile", "site_source", "speed_ramp", "take_plates", "take_speech",
                 "ui_frames", "words_stage")
 AD_ASSEMBLER_USERS_SCENE3D = ["test_boards.py", "test_fit.py"]
 
@@ -241,6 +261,36 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"animation/fixtures/render-input/", {"animation-render": None}),
     (r"animation/fixtures/", {"core": ["--filter", "FullyQualifiedName~Animation"]}),
     (r"scene3d/", {"scene3d": None}),
+    (rf"audio/(?!narracao/|.*\.md$|({'|'.join(AUDIO_TESTS)})\.py$|tests/({'|'.join(AUDIO_ALONE)})$)", {"audio": None}),
+    *((rf"audio/{file}\.py$", {"audio": tests}) for file, tests in AUDIO_TESTS.items()),
+    *((rf"audio/tests/{test}$", {"audio": [test]}) for test in AUDIO_ALONE),
+    # the voice benchmark imports the narration from here
+    (r"audio/narracao/(?!.*\.md$)", {"narration": None, "animation-benchmarks": None}),
+    # the door only says where each name is: one test opens them all, and another finds a name that somebody uses and it does not have. Who takes a name
+    # runs when the file it comes from changes. The narration opens this file too, in an environment without numpy
+    (r"audio/__init__\.py$", {"scripts": ["test_suite_map.py"], "narration": ["test_porta.py"]}),
+    # who uses the sound: the voice commands of the studio and the picture kept in step with it; the sounds and the music of the HD; the
+    # list of sounds; the ad that makes one by its name. Not their whole suites: they draw, and the sound does not change a picture
+    (r"audio/(base/(erros|ffmpeg|fita|medida|sinal|wav)|analisar/(fala|volume)|editar/(corte|mistura))\.py$", {"pixelstudio": SOUND_USERS_STUDIO}),
+    (r"audio/((oficina|base/(medida|sinal|wav)|compor/(?!climas|efeitos_simples).*|editar/pista)\.py|acervo/(__init__|sons/hd|musicas/hd_por_dentro)\.py)$", {"pixelstudio": ["test_hd_por_dentro.py"]}),
+    (r"audio/((__main__|comandos/acervo)\.py|acervo/(?!sons/listas/|catalogo|geradas))", {"library": None}),
+    (r"audio/(__main__|comandos/sons)\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
+    # what the ad, the carousel, the composer and the room take from the door. test_suite_map.py reads who uses each name, follows what its file
+    # imports, and fails when one is not called here
+    (r"audio/base/(erros|ffmpeg|medida|sinal)\.py$", {"vertical-ad": ["trilha", "test_sync.py", "test_sample_ad.py"], "motion-composer": None}),
+    (r"audio/(base/(erros|ffmpeg|sinal)|tratar/(__init__|robo|voz))\.py$", {"scene3d": ["test_pieces.py"]}),
+    (r"audio/(base/gravacao|analisar/(nivel|volume)|tratar/(__init__|robo|voz)|compor/efeitos_simples|editar/mistura_ffmpeg)\.py$",
+     {"vertical-ad": [*AD_BUILD_FILES["ad_sound"], "test_sfx_file.py"]}),
+    (r"audio/(base/(gravacao|processo)|analisar/(nivel|fala|voz_de_fundo|altura|corte_na_fala))\.py$",
+     {"vertical-ad": ["material", "test_caption_drop_background.py", "test_capgroups.py", "test_review.py", "test_voice_background.py"]}),
+    (r"audio/(base/processo|analisar/(batida|volume)|acervo/(catalogo|geradas)|compor/climas|comandos/climas|editar/mistura_ffmpeg)\.py$",
+     {"vertical-ad": ["trilha", "test_build_music_endings.py"]}),
+    (r"audio/(analisar/sincronia|base/(gravacao|processo))\.py$", {"vertical-ad": ["test_sync.py"]}),
+    (r"audio/editar/mistura_ffmpeg\.py$", {"vertical-ad": ["test_edit_shared_cases.py"]}),
+    (r"audio/comandos/climas\.py$", {"scripts": ["test_script_help.py"]}),
+    (r"audio/analisar/folga\.py$", {"vertical-ad": ["test_edit_defaults.py", "test_qc.py", "test_review.py"]}),
+    (r"audio/(base/processo|analisar/(batida|volume)|compor/climas|editar/virada)\.py$", {"motion-composer": None}),
+    (r"audio/analisar/janelas\.py$", {"animation-composer": None}),
     (r"pixelstudio/(?!historias/|.*\.md$)", {"pixelstudio": None}),
     # the approved stories use the studio and nothing uses them
     (r"pixelstudio/historias/", {"pixelstudio": ["test_historias.py"]}),
@@ -257,8 +307,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/Narration/NarrationEngines\.cs)$", {"library": None}),
     (r"formats/formats\.json$", FORMAT_PARITY),
     (r"formats/.*\.py$", FORMAT_USERS),
-    # the voice benchmark imports the narration from here
-    (r"worker/", {"worker": None, "animation-benchmarks": None}),
+    (r"worker/", {"worker": None}),
     # the real errors of yt-dlp, which Python and C# must read the same way
     (r"worker/(tests/fixtures/ytdlp-errors\.json|youtube/)", {"api": ["--filter", "FullyQualifiedName~YtDlp"]}),
     (r"scheduler/(?!.*\.md$)", {"scheduler": None}),
@@ -275,7 +324,6 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # who imports the ad from outside
     (rf"verticalad/scripts/(?!montagem/({'|'.join(AD_ASSEMBLER)})\.py$)({'|'.join(AD_SUBJECTS_SCENE3D)})/", {"scene3d": AD_USERS_SCENE3D}),
     (rf"verticalad/scripts/montagem/({'|'.join(AD_ASSEMBLER)})\.py$", {"scene3d": AD_ASSEMBLER_USERS_SCENE3D}),
-    (r"verticalad/scripts/trilha/", {"motion-composer": None}),
     (r"verticalad/scripts/comum/zones\.py$", {"animation": ["tests/captions.test.ts"]}),
     (r"verticalad/renderer/(motion|svg)\.cjs$", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
     (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),
@@ -288,6 +336,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"skills/clipforge-vertical-ad/brands/", {"scene3d": ["test_registry.py"]}),
     # the texts that name the studio's files
     (r"(pixelstudio/.*\.md|skills/clipforge-story-animation/.*)$", {"pixelstudio": ["test_organizacao.py"]}),
+    (r"(audio/.*\.md|pixelstudio/.*\.md|skills/clipforge-story-animation/.*\.md)$", {"audio": ["test_acervo_do_som.py"]}),
     # contracts shared by Python and C#: both sides, even in the quick level
     (r"scheduler/((scheduler|jobqueue|job_memory)\.py|job-resources\.json|tests/fixtures/)",
      {"api": SCHEDULER_FILTER}),
@@ -323,7 +372,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"scene3d/(person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
     (r"backend/src/ClipForge\.Api/appsettings\.json$", {"scripts": ["test_ffmpeg_version.py"]}),
     (r"library/index\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
-    (r"scheduler/scheduler\.py$", {"pixelstudio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),
+    (r"scheduler/scheduler\.py$", {"audio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),
     (r"verticalad/scripts/comum/face\.py$", {"worker": ["test_reframing_follow.py"]}),
     # a test that starts to read another module needs a rule here
     (r"(?!scripts/).*\btests?/.*\.(py|cs|tsx?|mjs)$", {"scripts": ["test_map_reads.py"]}),
@@ -348,6 +397,12 @@ NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar
                       r"|clipforge-animation-package_[^/]+_rev\d+_[^/]+\.json)$")
 
 
+# Any code may start to use another module (scripts/boundaries.json). Apart from CHANGE_RULES: a rule there says that the
+# file has tests, and this one would say it of a new folder that has none. The links of a test are not looked at.
+LINKS = re.compile(r"(?!(?:.*/)?tests?/).*\.(py|tsx?|mjs|cjs|js|cs|csproj)$|scripts/boundaries\.json$")
+LINK_TESTS: dict[str, list[str]] = {"scripts": ["test_boundaries.py"]}
+
+
 def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
     """({suite: focused args, [] = the whole suite}, files no rule covers)."""
     wanted: dict[str, list[list[str] | None]] = {}
@@ -362,6 +417,9 @@ def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
                     wanted.setdefault(suite, []).append(args)
         if not matched:
             unmapped.append(path)
+    if any(LINKS.match(name.replace("\\", "/")) for name in files):
+        for suite, tests in LINK_TESTS.items():
+            wanted.setdefault(suite, []).append(tests)
     for one, suite in ((RUNNER_PART, "scripts"), (AD_BUILD_FILE, "vertical-ad")):
         if len({name for name in files if one.match(name.replace("\\", "/"))}) > 1:
             wanted[suite].append(None)

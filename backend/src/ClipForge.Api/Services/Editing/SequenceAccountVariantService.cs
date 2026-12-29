@@ -260,7 +260,7 @@ internal sealed class SequenceAccountVariantService(IDbContextFactory<AppDbConte
     }
 
     private Task<FileStream> OpenAsync(SequenceAccountVariant row, PublicationManifestEntry file, CancellationToken ct) =>
-        SequenceReviewService.OpenVerifiedFileAsync(Path.Combine(ResultFolder(row.ProjectId, row.Id), file.Path), file.Bytes,
+        VerifiedFile.OpenAsync(Path.Combine(ResultFolder(row.ProjectId, row.Id), file.Path), file.Bytes,
             file.Sha256, "O arquivo confirmado da variante está ausente ou alterado.", ct);
 
     private string ResultFolder(Guid projectId, Guid id) =>

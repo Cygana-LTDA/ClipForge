@@ -36,7 +36,6 @@ import json
 import re
 import sys
 import tempfile
-from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -44,127 +43,29 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib  # noqa: E402
+import audio  # noqa: E402
 import media_tools  # noqa: E402
 import speech  # noqa: E402
 
 SR = 32000              # analysis rate: the fricative band goes up to 8 kHz
-HOP = 0.01              # energy frame step (s)
-WIN = 0.025             # energy frame length (s)
 LEAD = 0.06             # kept before the voice onset (the attack of a plosive)
 TAIL = 0.12             # kept after the voice offset (the decay of the last syllable)
 PAUSE_S = 0.8           # a silence this long between two words splits the take (Cygana frente B: 1.1 s)
 JOIN_S = 0.6            # voice running this far past the edge word: the speech goes on without a pause
-DIP_S = 0.08            # unvoiced gaps shorter than this are inside a word (stop consonants)
 EARLY_S = 0.4           # how far a Whisper start may be early (or an end late, x2) before the voice
-HF_BAND = (3000.0, 8000.0)
-HF_RATIO = 0.5          # share of the frame power in HF_BAND for a fricative frame
-FRIC_MIN_S = 0.03
-SIBILANT_END = re.compile(r"[szx]\W*$", re.IGNORECASE)
-
-
-# ---------------------------------------------------------------- energy (pure)
-
-@dataclass
-class Energy:
-    t0: float               # source time of frame 0's centre
-    db: np.ndarray          # frame energy, dB (smoothed over 3 frames)
-    hf: np.ndarray          # share of the frame power in HF_BAND
-    floor: float            # noise floor (10th percentile)
-    thr: float              # voice threshold
-
-    def t(self, i: int) -> float:
-        return self.t0 + i * HOP
-
-    def i(self, t: float) -> int:
-        return int(np.clip(round((t - self.t0) / HOP), 0, len(self.db) - 1))
-
-    def voiced(self) -> np.ndarray:
-        v = self.db >= self.thr
-        # close short dips (stops inside a word)
-        gap = int(round(DIP_S / HOP))
-        idx = np.nonzero(v)[0]
-        for a, b in zip(idx[:-1], idx[1:]):
-            if 1 < b - a <= gap:
-                v[a:b] = True
-        return v
-
-
-def analyse(a: np.ndarray, sr: int, t0: float = 0.0) -> Energy:
-    """10 ms frames of a mono signal starting at source time t0."""
-    n, hop = int(round(WIN * sr)), int(round(HOP * sr))
-    if len(a) < n:
-        a = np.pad(a, (0, n - len(a)))
-    count = 1 + (len(a) - n) // hop
-    idx = np.arange(n)[None, :] + hop * np.arange(count)[:, None]
-    frames = a[idx] * np.hanning(n)[None, :]
-    spec = np.abs(np.fft.rfft(frames, axis=1)) ** 2
-    freqs = np.fft.rfftfreq(n, 1.0 / sr)
-    band = (freqs >= HF_BAND[0]) & (freqs <= min(HF_BAND[1], sr / 2))
-    total = spec.sum(axis=1) + 1e-20
-    hf = spec[:, band].sum(axis=1) / total
-    db = 10 * np.log10(np.mean(frames ** 2, axis=1) / np.mean(np.hanning(n) ** 2) + 1e-12)
-    db = np.convolve(np.pad(db, 1, mode="edge"), np.ones(3) / 3, mode="valid")
-    floor, peak = float(np.percentile(db, 10)), float(np.percentile(db, 98))
-    thr = max(floor + 8.0, peak - 40.0)
-    return Energy(t0 + WIN / 2, db, hf, floor, thr)
-
-
-def runs(mask: np.ndarray) -> list[tuple[int, int]]:
-    """[(i0, i1)) of the True runs."""
-    d = np.diff(np.concatenate([[0], mask.astype(np.int8), [0]]))
-    return list(zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]))
-
-
-def voice_run_at(en: Energy, voiced: np.ndarray, t: float, search: float, after: bool) -> tuple[int, int] | None:
-    """The voiced run that holds t, else the nearest one within `search` s on the preferred side
-    (after t for a first word, whose Whisper start is early; before t for a last word, whose end is
-    stretched), else the nearest on the other side, else None."""
-    i = en.i(t)
-    rs = runs(voiced)
-    for a, b in rs:
-        if a <= i < b:
-            return a, b
-    fwd = [(a - i, (a, b)) for a, b in rs if a > i and (a - i) * HOP <= search]
-    back = [(i - b + 1, (a, b)) for a, b in rs if b <= i and (i - b + 1) * HOP <= search]
-    for side in ((fwd, back) if after else (back, fwd)):
-        if side:
-            return min(side)[1]
-    return None
-
-
-def cut_point(en: Energy, t0: float, t1: float, before: str | None = None) -> dict:
-    """Where to cut between two words in [t0, t1] (source seconds). `before` is the text of the word
-    that ends there (a word ending in s/z/x keeps its own fricative)."""
-    a, b = en.i(t0), en.i(t1) + 1
-    seg = en.db[a:b]
-    iv = a + int(np.argmin(seg))
-    valley = {"t": round(en.t(iv), 3), "db": round(float(en.db[iv]), 1), "aboveThr": round(float(en.db[iv] - en.thr), 1)}
-    fr = (en.hf[a:b] >= HF_RATIO) & (en.db[a:b] >= en.floor + 6.0)
-    fric = next(((a + x, a + y) for x, y in runs(fr) if (y - x) * HOP >= FRIC_MIN_S), None)
-    out = {"window": [round(t0, 3), round(t1, 3)], "valley": valley,
-           "fricative": [round(en.t(fric[0]) - HOP / 2, 3), round(en.t(fric[1]) - HOP / 2, 3)] if fric else None}
-    if en.db[iv] < en.thr:
-        out.update(t=valley["t"], why="vale abaixo do limiar de voz (pausa curta)")
-    elif fric and before and SIBILANT_END.search(before):
-        out.update(t=round(out["fricative"][1] + 0.01, 3), why=f"fim da fricativa de «{before}» (3–8 kHz)")
-    elif fric:
-        out.update(t=round(out["fricative"][0] - 0.01, 3), why="antes do início da fricativa (3–8 kHz)")
-    else:
-        out.update(t=valley["t"], why=f"vale de energia ({valley['aboveThr']:+.1f} dB sobre o limiar)")
-    return out
 
 
 # ---------------------------------------------------------------- one take (pure)
 
-def take_bounds(en: Energy, words: list[dict], cur: tuple[float, float], pause: float = PAUSE_S) -> dict:
+def take_bounds(en, words: list[dict], cur: tuple[float, float], pause: float = PAUSE_S) -> dict:
     """Suggested bounds of one take. `words`: [{text, start, end}] in SOURCE seconds, in order (may
     be empty); `cur`: the take's current src [start, end]."""
     voiced = en.voiced()
-    vruns = runs(voiced)
+    vruns = audio.voice_runs(voiced)
     res = {"src": [round(cur[0], 3), round(cur[1], 3)], "suggest": None, "start": {}, "end": {}, "pauses": [], "notes": []}
     if words:
-        first = voice_run_at(en, voiced, words[0]["start"], EARLY_S, after=True)
-        last = voice_run_at(en, voiced, words[-1]["end"], 2 * EARLY_S, after=False)
+        first = audio.voice_run_at(en, voiced, words[0]["start"], EARLY_S, after=True)
+        last = audio.voice_run_at(en, voiced, words[-1]["end"], 2 * EARLY_S, after=False)
     else:
         inside = [(a, b) for a, b in vruns if en.t(b) > cur[0] and en.t(a) < cur[1]]
         first, last = (inside[0], inside[-1]) if inside else (None, None)
@@ -176,9 +77,9 @@ def take_bounds(en: Energy, words: list[dict], cur: tuple[float, float], pause: 
     # start: the onset of the run; a run that starts JOIN_S or more before the first word is speech
     # running on from the previous sentence, so cut between the words instead
     w0 = words[0] if words else None
-    on = en.t(first[0]) - HOP / 2
+    on = en.t(first[0]) - audio.VOICE_HOP / 2
     if w0 and w0["start"] - on >= JOIN_S:
-        cp = cut_point(en, w0["start"] - EARLY_S, w0["start"] + 0.1)
+        cp = audio.cut_point(en, w0["start"] - EARLY_S, w0["start"] + 0.1)
         start = cp["t"]
         res["start"] = {"joined": True, "cut": cp}
     else:
@@ -188,9 +89,9 @@ def take_bounds(en: Energy, words: list[dict], cur: tuple[float, float], pause: 
         res["start"] = {"joined": False, "onset": round(on, 3)}
 
     wl = words[-1] if words else None
-    off = en.t(last[1]) - HOP / 2
+    off = en.t(last[1]) - audio.VOICE_HOP / 2
     if wl and off - wl["end"] >= JOIN_S:
-        cp = cut_point(en, wl["end"] - 0.15, wl["end"] + EARLY_S, before=wl["text"])
+        cp = audio.cut_point(en, wl["end"] - 0.15, wl["end"] + EARLY_S, before=wl["text"])
         end = cp["t"]
         res["end"] = {"joined": True, "cut": cp}
     else:
@@ -202,12 +103,12 @@ def take_bounds(en: Energy, words: list[dict], cur: tuple[float, float], pause: 
 
     # pauses: unvoiced runs of `pause` s or more between the first and the last voice of the take,
     # named by the words around them (by word centre: Whisper edges are early or stretched)
-    for s0, s1 in runs(~voiced[first[1]:last[0]]):
+    for s0, s1 in audio.voice_runs(~voiced[first[1]:last[0]]):
         s0, s1 = s0 + first[1], s1 + first[1]
-        length = (s1 - s0) * HOP
+        length = (s1 - s0) * audio.VOICE_HOP
         if length < pause:
             continue
-        t_off, t_on = en.t(s0) - HOP / 2, en.t(s1) - HOP / 2
+        t_off, t_on = en.t(s0) - audio.VOICE_HOP / 2, en.t(s1) - audio.VOICE_HOP / 2
         mid = (t_off + t_on) / 2
         before = [w for w in words if (w["start"] + w["end"]) / 2 < mid]
         after = [w for w in words if (w["start"] + w["end"]) / 2 >= mid]
@@ -218,11 +119,11 @@ def take_bounds(en: Energy, words: list[dict], cur: tuple[float, float], pause: 
     return res
 
 
-def cut_after(en: Energy, words: list[dict], index: int) -> dict:
+def cut_after(en, words: list[dict], index: int) -> dict:
     """Cut point after words[index] (the next word of the take, or EARLY_S of voice after it)."""
     w = words[index]
     t1 = words[index + 1]["start"] + 0.1 if index + 1 < len(words) else w["end"] + EARLY_S
-    return {"after": w["text"], **cut_point(en, w["end"] - 0.15, max(t1, w["end"] + 0.1), before=w["text"])}
+    return {"after": w["text"], **audio.cut_point(en, w["end"] - 0.15, max(t1, w["end"] + 0.1), before=w["text"])}
 
 
 # ---------------------------------------------------------------- words and audio of the edit
@@ -255,8 +156,8 @@ def take_words(ed, k, work: Path) -> tuple[list[dict], str | None]:
 def take_audio(k, pad: float, tmp: Path) -> tuple[np.ndarray, int, float]:
     t0 = max(0.0, k.start - pad)
     out = tmp / f"{k.id}.wav"
-    speech.extract_wav(str(k.source_path), out, t0, (k.end + pad) - t0, sr=SR)
-    a, sr = speech.read_wav(out)
+    audio.extract_wav(str(k.source_path), out, t0, (k.end + pad) - t0, sr=SR)
+    a, sr = audio.read_wav(out)
     return a, sr, t0
 
 
@@ -349,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             words, source = take_words(ed, k, work)
             a, sr, t0 = take_audio(k, args.pad, Path(tmp))
-            en = analyse(a, sr, t0)
+            en = audio.voice_energy(a, sr, t0)
             r = {"take": k.id, "words": source, **take_bounds(en, words, (k.start, k.end), args.pause),
                  "thresholdDb": round(en.thr, 1), "floorDb": round(en.floor, 1)}
             r["cuts"] = []

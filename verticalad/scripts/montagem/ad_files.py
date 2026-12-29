@@ -15,6 +15,7 @@ import module_home
 import safe_write
 
 REPO = module_home.MODULE_DIR.parent
+TRACKS = REPO / "Clips" / "_trilhas"      # the tracks of this machine and their catalog, outside Git
 
 # Shared-cache key generation (media_cache); bump to orphan every shared entry of one kind.
 SHARED_KEY = "shared-v1"

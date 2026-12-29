@@ -9,6 +9,7 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_files
 import ad_sound
 import adlib
+import audio
 import media_tools
 from safe_write import write_json
 
@@ -54,7 +55,7 @@ def mux_delivery(video: Path, mix: Path, out: Path) -> Path:
     v = next(s for s in media_tools.ffprobe_json(str(video))["streams"] if s.get("codec_type") == "video")
     samples = round(float(Fraction(int(v["duration_ts"])) * Fraction(v["time_base"]) * 48000))
     media_tools.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(mix), "-map", "0:v", "-map", "1:a",
-                     "-c:v", "copy", "-af", f"aresample=48000,{ad_sound.fixed_length(samples)}", "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
+                     "-c:v", "copy", "-af", f"aresample=48000,{audio.fixed_length(samples)}", "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
                      "-movflags", "+faststart", str(out)])
     return out
 

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Audio;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
 using ClipForge.Core.Editing;

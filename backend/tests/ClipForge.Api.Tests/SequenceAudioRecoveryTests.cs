@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services;
 
 namespace ClipForge.Api.Tests;
 

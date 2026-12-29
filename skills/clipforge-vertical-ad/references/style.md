@@ -75,7 +75,7 @@ As áreas cobertas de cada destino estão em [limites-do-programa.md](limites-do
   - a virada cai na palavra da marca;
   - o fim é uma emenda com o final real da faixa, alinhada ao compasso, em vez de um fade.
 - **Efeitos sonoros:** sintetizados (pop, whoosh, glitch, impacto, clique, ding, tique, digitação), um para cada entrada de elemento.
-- **Origem da trilha:** o padrão da agência desde 02/12/2026 é a faixa gerada por código (`musicgen.py`), aprovada depois de ouvir.
+- **Origem da trilha:** o padrão da agência desde 02/12/2026 é a faixa gerada por código (`python -m audio clima`), aprovada depois de ouvir.
 
 ## Esquete de diálogo
 

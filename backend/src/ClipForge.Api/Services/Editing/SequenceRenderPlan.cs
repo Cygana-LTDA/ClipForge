@@ -1,5 +1,6 @@
 using System.Globalization;
 using ClipForge.Api.Services.Editing.Color;
+using ClipForge.Core.Audio;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
@@ -18,7 +19,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
     internal const int VerticalWidth = 1080;
     internal const int VerticalHeight = 1920;
     internal const int Fps = 30;
-    internal const int SampleRate = 48_000;
+    internal const int SampleRate = AudioFormat.SampleRate;
     internal const int SamplesPerFrame = SampleRate / Fps;
 
     /// <summary>The picture at the size it is shown, before the shape of its pixels is forgotten. Only the horizontal measures it.</summary>

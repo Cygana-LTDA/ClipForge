@@ -8,9 +8,9 @@ import estudio,efeitos,formato
 from estudio import Sala
 from acervo.efeitos import encaixe,explica
 from acervo.objetos import hd_aberto as hd
-from acervo.sons import hd as sons
 from acervo.tecnicas import forma_livre as F
-from som import base as B
+from audio.oficina import B,arquivo
+sons=arquivo('sons/hd')
 
 def _fundo(): return np.zeros((formato.H,formato.W,3),np.float32)+.4
 def _roda(codigo,**env):

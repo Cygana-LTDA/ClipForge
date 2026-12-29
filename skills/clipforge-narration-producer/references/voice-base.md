@@ -2,7 +2,7 @@
 
 Para melhorar a voz pt-BR clonada: gravar uma base, medir e escolher a referência. Critérios e
 métricas em `docs/index.html#animacao-voz`. Todos os comandos rodam da raiz do repositório com o
-venv do projeto (`.venv\Scripts\python.exe -m worker.narration.voicebase ...`) e são locais: nunca
+venv do projeto (`.venv\Scripts\python.exe -m audio.narracao.voicebase ...`) e são locais: nunca
 copie, mova, apague, faça commit ou push de nada de `voices/`.
 
 Conteúdo: [Gravação](#gravação) · [Gravador comum](#gravações-feitas-com-um-gravador-comum) ·
@@ -25,7 +25,7 @@ Conteúdo: [Gravação](#gravação) · [Gravador comum](#gravações-feitas-com
 Quando o usuário grava tudo com o Gravador do Windows (`Gravando (n).m4a`), sem nomes do roteiro:
 
 ```powershell
-& .venv\Scripts\python.exe -m worker.narration.voicebase import "<pasta das gravações>" `
+& .venv\Scripts\python.exe -m audio.narracao.voicebase import "<pasta das gravações>" `
   --output artifacts\<tarefa>\voz-sessao1 --script <roteiro.json> --files "Gravando.m4a" "Gravando (2).m4a"
 ```
 
@@ -77,7 +77,8 @@ a voz de hoje: meça-a como `atual`, é a linha de base). Gera pela API e pela f
    variáveis `Narration__Gpu__...` com que a API precisa ser iniciada para essa candidata.
 3. Com a API iniciada assim, repita com `--apply` (usa a GPU: 20 frases por 3 sementes). O comando
    recusa começar se o hash da voz no catálogo não for o da candidata. Interrompeu: `--resume <pasta>`
-   reusa as chaves. Job que falhou: execução nova. Se o Whisper escreve certo de outro jeito, passe
+   reusa as chaves. Job que falhou: execução nova. Agente: `--agent-run-id <id> --skill-version <versão do
+   SKILL.md>`, os dois juntos, para a auditoria da API. Se o Whisper escreve certo de outro jeito, passe
    `--equivalences <json>` com `{"9h30": "nove e meia"}` (grafia ouvida: grafia esperada), a mesma lista
    para todas as candidatas.
 4. Sai em `voices/pt-BR/avaliacao/<data>-<nome>/` (`relatorio.json`, `relatorio.md`, `audio/`).
@@ -94,7 +95,7 @@ errada (cópia do par, `.txt` alterado, `--experimental`); referência de 15 s �
 Audição curta, quando o usuário só quer dizer qual soa melhor:
 
 ```powershell
-& .venv\Scripts\python.exe -m worker.narration.voicebase blind pairs --baseline <atual>\relatorio.json `
+& .venv\Scripts\python.exe -m audio.narracao.voicebase blind pairs --baseline <atual>\relatorio.json `
   --style neutro=<neutro>\relatorio.json --style anuncio=<anuncio>\relatorio.json --open
 ```
 

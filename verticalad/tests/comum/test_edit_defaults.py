@@ -6,6 +6,7 @@ import pytest
 
 import ad_grade
 import adlib
+import audio
 import migrate_edit
 import qc
 
@@ -87,7 +88,7 @@ def test_the_glitch_and_music_limits_follow_the_edit():
     assert "glitchMax do edit (0)" in qc.glitch_warning(1, 0)
     t = np.arange(50) / 10
     voice, music = np.c_[t, np.full(50, -20.0)], np.c_[t, np.full(50, -34.0)]
-    assert qc.voice_music_gap(voice, music)["shareUnder"] == 1.0
-    gap = qc.voice_music_gap(voice, music, 12.0)
+    assert audio.voice_music_gap(voice, music)["shareUnder"] == 1.0
+    gap = audio.voice_music_gap(voice, music, 12.0)
     assert gap["shareUnder"] == 0.0 and gap["targetDb"] == 12.0
     assert "alvo >= 12" in qc.format_summary({"audio": {"voiceMusic": gap}})

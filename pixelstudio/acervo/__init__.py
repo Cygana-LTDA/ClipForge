@@ -1,10 +1,10 @@
-"""O que já existe para reusar: personagens, lugares, objetos, ações, efeitos, técnicas, sons e músicas. Um arquivo por assunto, com o desenho (ou o som) e a ficha dele (FICHAS) juntos.
+"""O que já existe para reusar: personagens, lugares, objetos, ações, efeitos e técnicas. Um arquivo por assunto, com o desenho e a ficha dele (FICHAS) juntos. Os sons e as músicas são do módulo audio/.
 Importar um arquivo registra o que ele traz:   from acervo.lugares import padaria      -> sala('padaria_pronta'), padaria.forno(S, ...)
 Sem saber o arquivo, pelo id:   from acervo import traz; capacho=traz('capacho')      -> capacho(S,0,3), já com as cores do assunto
 Arquivo novo entra sozinho na lista de `comandos/acervo.py` e nos testes: não há índice para editar."""
 import os,sys,ast,functools,importlib
 import estudio      # abre motor/ e gente/, de onde quer que o acervo seja chamado
-TIPOS={'personagem':'personagens','lugar':'lugares','objeto':'objetos','acao':'acoes','efeito':'efeitos','tecnica':'tecnicas','som':'sons','musica':'musicas'}      # tipo do item -> pasta
+TIPOS={'personagem':'personagens','lugar':'lugares','objeto':'objetos','acao':'acoes','efeito':'efeitos','tecnica':'tecnicas'}      # tipo do item -> pasta
 _A=os.path.dirname(os.path.abspath(__file__))
 def arquivos(pasta): return sorted(f[:-3] for f in os.listdir(os.path.join(_A,pasta)) if f.endswith('.py') and f!='__init__.py')
 @functools.cache
@@ -42,7 +42,7 @@ def traz(id,tipo=None):
     if not L: import difflib; p=difflib.get_close_matches(id,[d['id'] for d in fichas()],3,.6); raise ValueError(f"não há {id!r} no acervo{f' como {tipo}' if tipo else ''}."+(f" Parecidos: {', '.join(p)}." if p else '')+' Veja: comandos/acervo.py listar')
     if len(L)>1: raise ValueError(f"{id!r} é mais de um item; diga qual: {', '.join('tipo='+repr(d['tipo']) for d in L)}")
     d=L[0]; n=d['arquivo'][:-3].replace('/','.')
-    if d['tipo'] in ('som','musica','tecnica'): raise ValueError(f"{id!r} é {d['tipo']}, e não se traz para o desenho: veja comandos/acervo.py exemplo {id}")
+    if d['tipo']=='tecnica': raise ValueError(f"{id!r} é tecnica, e não se traz para o desenho: veja comandos/acervo.py exemplo {id}")
     if n not in sys.modules and sys._getframe(1).f_code.co_name!='<module>': raise RuntimeError(f"traz({id!r}) dentro de uma função: chame no alto do arquivo, fora de def, e use aqui o que ela devolveu; assim o cache sabe que o vídeo depende de {d['arquivo']}")
     m=importlib.import_module(n); c=d.get('codigo',d['id'])
     if d['tipo']!='objeto' or d['id'].startswith('mao_'): return c

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **O som do anúncio mora em `audio/` (28/12/2026).** Medir, tratar, compor e misturar saíram do programa do anúncio, sem mudar nenhum som: vídeo pronto não refaz o áudio.
+  A trilha feita para um anúncio é `verticalad/scripts/trilha/generate_track.py --edit ... --work ...`; sem anúncio, `python -m audio clima`. O endereço antigo do `musicgen.py`
+  nesta Skill continua funcionando, e o `music.py` não mudou de lugar.
+
 - **Pedido conferido ao abrir (28/12/2026).** O programa passa a recusar o que o aplicativo já recusava, antes de transcrever ou montar: número ou texto
   fora dos limites, falta de `brand` ou de `overlay.timeline`. O aplicativo passa a recusar a imagem acelerada que não cobre o trecho, como o programa.
   Nenhum pedido guardado deixou de abrir.

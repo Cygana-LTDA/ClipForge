@@ -37,7 +37,7 @@ Em fundo claro, use tons escuros também em `cinza` (rótulo e rodapé) e em `br
 | Transição entre cards | A de cada `Card` | `cut`, `slide` ou `fade`, com `quadros_transicao` em `cena()` |
 | Fundo | Preto, grade e brilho | Cor lisa; `Tema(grade=72, alfa_brilho=80)` liga a grade e o brilho; `executar(fundos={"4x5": png})` usa a arte do canal, no tamanho do formato |
 | Trilha | Volume 1, sem fades | `documento(..., audio={"volume": 0.6, "fadeOutFrames": 20})` |
-| Clima da trilha gerada | Três climas do `musicgen.py` | [Um clima próprio](#tempos-e-trilha), ou uma faixa autorizada do usuário |
+| Clima da trilha gerada | Três climas de fábrica do `python -m audio clima` | [Um clima próprio](#tempos-e-trilha), ou uma faixa autorizada do usuário |
 | Cartão translúcido e sobretítulo | O desenho do manual | Escreva as camadas com `shape`, `text`, `pill` e `image` |
 
 - **Tempo mínimo do card.** Existe para dar tempo de ler, em qualquer canal, e um card mais curto para o comando. `--aceitar-curto` libera, com o motivo na entrega.
@@ -52,7 +52,7 @@ Em fundo claro, use tons escuros também em `cinza` (rótulo e rodapé) e em `br
 4. **Trilha.** A tabela de tempos termina com o comando da trilha, com a duração, a virada (primeiro corte seco depois da capa) e os cortes secos. O `--cuts` escolhe o BPM em que todos os cortes caem na batida, e o `--hit-at` põe um acento no corte do fecho:
 
    ```
-   python verticalad/scripts/trilha/musicgen.py --mood punchy --duration 27 --drop-at 19.5 --cuts 19.5,24 --hit-at 24 --register
+   python -m audio clima --mood punchy --duration 27 --drop-at 19.5 --cuts 19.5,24 --hit-at 24 --register
    ```
 
    Aponte `TRILHA` (ou a variável `CARROSSEL_TRILHA` do exemplo) para o WAV gerado. A faixa entra no catálogo como não aprovada, e o usuário precisa ouvi-la antes da entrega.
@@ -119,8 +119,8 @@ Ponto de partida: `modelo_checklist.py` mais `modelo_ilustracoes.py`. Ordem de t
 - **Fórmula** Tempo por card = 1,0 s + máx(1,5 s; caracteres ÷ 15), arredondado para cima em 0,5 s, com mínimo de 3,0 s (`tempo_formula`). A capa, o fecho e o piso da virada entram em `minimos` (`{índice: segundos}`). A virada fica com o maior valor entre 4,0 s e a fórmula.
 - **Contagem (regra de 10/12/2026)** Conte os caracteres sem aspas (`«» “” "" ‘’`), sem sobretítulo e sem rótulo (`contar_caracteres(texto, ignorar=(sobretítulo, "Tradução:"))`). Quebras de linha e espaços repetidos contam como um espaço. Com as aspas, um verbete perto de um degrau de 0,5 s ganharia meio segundo sem motivo.
 - **`quadros_para(texto, mínimo)`** Dá os quadros de um card pela fórmula. `tabela_tempos` e `leitura` mostram a tabela, e um card curto aparece como `CURTO`.
-- **`cortes(CARDS)`** Dá os cortes secos depois da capa, a virada, o fecho e o total. `bpm_para_cortes(CARDS, lo, hi)` lista os BPMs em que a virada e o fim caem numa linha de compasso e todos os cortes secos caem na batida, com a mesma conta do `musicgen.py --cuts`. O deslize do miolo não precisa cair na batida.
-- **Clima próprio** `python trilha_clima.py meu-clima.json --duration 27 --drop-at 19.5 --cuts 19.5,24 --register` gera uma faixa com o clima do canal: andamento, tom, acordes, instrumentos e força da virada. É um atalho para `musicgen.py --mood-file meu-clima.json`, com a mesma faixa. `--modelo calm-tech` imprime um clima de fábrica para copiar e mudar. O clima fica escrito na nota de licença. O arranjo é o comum, ou o de um clima de fábrica com `family`; sempre tem introdução, virada e final: quem não quer virada usa uma faixa autorizada. A faixa continua sem aprovação até o usuário ouvir.
+- **`cortes(CARDS)`** Dá os cortes secos depois da capa, a virada, o fecho e o total. `bpm_para_cortes(CARDS, lo, hi)` lista os BPMs em que a virada e o fim caem numa linha de compasso e todos os cortes secos caem na batida, com a mesma conta do `--cuts` da trilha. O deslize do miolo não precisa cair na batida.
+- **Clima próprio** `python -m audio clima --mood-file meu-clima.json --duration 27 --drop-at 19.5 --cuts 19.5,24 --register` gera uma faixa com o clima do canal: andamento, tom, acordes, instrumentos e força da virada. Rode na raiz do repositório. `python -m audio clima --modelo calm-tech` imprime um clima de fábrica para copiar e mudar. O clima fica escrito na nota de licença. O arranjo é o comum, ou o de um clima de fábrica com `family`; sempre tem introdução, virada e final: quem não quer virada usa uma faixa autorizada. A faixa continua sem aprovação até o usuário ouvir.
 
 ## API do módulo
 

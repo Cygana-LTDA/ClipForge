@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
-using ClipForge.Core.Animation;
+using ClipForge.Core.Audio;
 
 namespace ClipForge.Core.Editing;
 
@@ -37,9 +37,7 @@ public static class SequenceMusic
     public const string TrackKind = "music";
     public const double MinGainDb = -60, MaxGainDb = 12;
     public const double MinDuckDb = 1, MaxDuckDb = 40;
-    private const long SampleRate = 48_000, SamplesPerFrame = 1600;
-    // Where a track is joined to its own start the wave jumps, and a jump is a click. 5 ms on each side is not heard as a pause.
-    private const long SeamSamples = 240;
+    private const long SampleRate = AudioFormat.SampleRate, SamplesPerFrame = 1600;
 
     internal static SequenceTrack Track(MusicBed music) => new(TrackId, TrackKind, "frame",
         [new(TrackId, Guid.Empty, music.StartFrame, music.EndFrame, null, null, AssetId: music.AssetId)]);
@@ -51,7 +49,7 @@ public static class SequenceMusic
     public static IReadOnlyList<AnimationSpeechRegion> Speech(SequenceAssembly assembly, IReadOnlyDictionary<Guid, AssemblyTranscript> transcripts)
     {
         if (assembly.Music is not { DuckDb: not null } music) return [];
-        var words = new List<AnimationCompositionWord>();
+        var words = new List<AnimationSpeechRegion>();
         foreach (var entry in Audible(assembly.Tracks, assembly.Segments, music))
         {
             var (from, to) = (entry.Input.StartSeconds, entry.Input.EndSeconds);
@@ -60,54 +58,20 @@ public static class SequenceMusic
                 if (word.EndSeconds <= from || word.StartSeconds >= to || word.EndSeconds <= word.StartSeconds) continue;
                 var start = entry.StartFrame + SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, Math.Max(word.StartSeconds, from) - from, floor: true);
                 var end = entry.StartFrame + SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, Math.Min(word.EndSeconds, to) - from);
-                words.Add(new(word.Index, word.Text, checked((int)start), checked((int)end)));
+                words.Add(new(Seconds(start), Seconds(end)));
             }
         }
         return AnimationDucking.SpeechRegions(words);
+
+        static double Seconds(long frame) => frame * SamplesPerFrame / (double)SampleRate;
     }
 
     /// <summary>The volume of the music, one factor per sample from <paramref name="firstSample"/> of the sequence on.</summary>
-    /// <remarks>Each factor depends only on its own sample, so a window has the same curve as the whole video.</remarks>
     /// <param name="trackSamples">Length of the file at 48 kHz, which says where a repeated track is joined.</param>
-    public static void Gain(MusicBed music, long trackSamples, IReadOnlyList<AnimationSpeechRegion> speech, long firstSample, Span<float> gains)
-    {
-        var volume = Math.Pow(10, music.GainDb / 20);
-        var depth = 1 - Math.Pow(10, -(music.DuckDb ?? 0) / 20);
-        var length = (music.EndFrame - music.StartFrame) * SamplesPerFrame;
-        var period = music.Loop ? trackSamples - music.FromSample : long.MaxValue;
-        // A frame at a time: only the regions that reach it are looked at, so the cost does not grow with the length of the video.
-        var next = 0;
-        for (var done = 0; done < gains.Length;)
-        {
-            var count = Math.Min((int)SamplesPerFrame, gains.Length - done);
-            var from = (double)(firstSample + done) / SampleRate;
-            var to = (double)(firstSample + done + count) / SampleRate;
-            while (next < speech.Count && speech[next].EndSeconds + AnimationDucking.ReleaseSeconds < from) next++;
-            var last = next;
-            while (last < speech.Count && speech[last].StartSeconds - AnimationDucking.AttackSeconds < to) last++;
-            var near = depth == 0 || next == last ? [] : speech.Skip(next).Take(last - next).ToArray();
-            for (var i = 0; i < count; i++)
-            {
-                var sample = firstSample + done + i;
-                var place = sample - music.StartFrame * SamplesPerFrame;
-                if (place < 0 || place >= length) { gains[done + i] = 0; continue; }
-                var gain = volume * Ramp(place, music.FadeInFrames * SamplesPerFrame) * Ramp(length - place, music.FadeOutFrames * SamplesPerFrame);
-                if (length > period)
-                {
-                    var turn = place / period;
-                    if (turn > 0) gain *= Ramp(place - turn * period, SeamSamples);
-                    if ((turn + 1) * period < length) gain *= Ramp((turn + 1) * period - place, SeamSamples);
-                }
-                // The shape is the one of the narration in an animation, stretched to the depth that was asked.
-                if (near.Length != 0)
-                    gain *= 1 - depth * (1 - AnimationDucking.GainAt((double)sample / SampleRate, near)) / (1 - AnimationDucking.DuckGain);
-                gains[done + i] = (float)gain;
-            }
-            done += count;
-        }
-
-        static double Ramp(long position, long over) => position >= over ? 1 : (double)position / over;
-    }
+    public static void Gain(MusicBed music, long trackSamples, IReadOnlyList<AnimationSpeechRegion> speech, long firstSample, Span<float> gains) =>
+        MusicGain.Fill(new(music.GainDb, music.DuckDb ?? 0, music.StartFrame * SamplesPerFrame, (music.EndFrame - music.StartFrame) * SamplesPerFrame,
+            music.FadeInFrames * SamplesPerFrame, music.FadeOutFrames * SamplesPerFrame, music.Loop ? trackSamples - music.FromSample : null),
+            speech, firstSample, gains);
 
     internal static IEnumerable<AssemblySegment> Audible(IReadOnlyList<AssemblyTrack> tracks, IReadOnlyList<AssemblySegment> segments, MusicBed music)
     {

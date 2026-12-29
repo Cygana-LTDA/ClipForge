@@ -16,7 +16,14 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 
 
+# The music generator is of the sound module now. With --edit it follows an ad, and then its new address is a command of the ad.
+GENERATOR = REPO / "audio" / "comandos" / "climas.py"
+GENERATOR_FOR_AN_AD = REPO / "verticalad" / "scripts" / "trilha" / "generate_track.py"
+
+
 def new_address(name: str) -> Path:
+    if name == "musicgen":
+        return GENERATOR
     found = [*(REPO / "verticalad" / "scripts").glob(f"*/{name}.py"), *(REPO / "scheduler").glob(f"{name}.py")]
     if len(found) != 1:
         raise ImportError(f"{name}.py: esperava um arquivo novo, achei {len(found)}")
@@ -26,6 +33,16 @@ def new_address(name: str) -> Path:
 def forward(module: str, old: str) -> None:
     """What an old file does: run its new address as the program, or become the real module."""
     new = new_address(Path(old).stem)
+    if new == GENERATOR:
+        if any(a.split("=")[0] == "--edit" for a in sys.argv[1:]):
+            new = GENERATOR_FOR_AN_AD
+        else:
+            sys.path.append(str(REPO))
+            import audio
+            if module == "__main__":
+                raise SystemExit(audio.generate_track())
+            sys.modules[module] = importlib.import_module("audio.compor.climas")
+            return
     if module == "__main__":
         # as if the new file had been called: its folder first, this one out of the way
         sys.path[:] = [str(new.parent), *(p for p in sys.path if Path(p or ".").resolve() != HERE)]

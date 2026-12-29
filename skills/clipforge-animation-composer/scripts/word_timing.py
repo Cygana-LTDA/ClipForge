@@ -5,27 +5,18 @@ pause that Whisper hides, because the end it gives to a word usually touches the
 """
 from __future__ import annotations
 
-import array
 import json
-import math
 import re
-import sys
-import wave
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
-from narrative_file import ComposerError, is_silent, paragraphs_of, spoken_scenes, tokens
+from narrative_file import is_silent, paragraphs_of, spoken_scenes, tokens  # puts the repository on sys.path
+import audio as sound
 from spoken_numbers import comparable
 
 FPS = 30
 SENTENCE_END = re.compile(r"[.?!…]+[\"”’')\]]*$")
-# Windows of 10 ms; speech is what stays within 35 dB of the loud parts of the same narration, never below -55 dBFS.
-WINDOW_SECONDS = 0.01
-SPEECH_BELOW_LOUD_DB = 35.0
-SPEECH_FLOOR_DB = -55.0
-# A click of one window is not a word.
-MIN_SPEECH_WINDOWS = 3
 # From here on, a stretch said wrong is worth hearing again.
 WELL_SPOKEN = 0.8
 
@@ -125,56 +116,20 @@ def align_scenes(narrative: dict[str, Any], words: list[dict[str, Any]]) -> list
 
 # ------------------------------------------------------------------------- the audio
 
-def loudness_windows(path: Path) -> list[float]:
-    """dBFS of each 10 ms of a 16-bit PCM WAV, as the narration of the API is."""
-    with wave.open(str(path), "rb") as wav:
-        if wav.getsampwidth() != 2:
-            raise ComposerError(f"{path}: esperado WAV PCM de 16 bits")
-        channels, rate = wav.getnchannels(), wav.getframerate()
-        samples = array.array("h")
-        samples.frombytes(wav.readframes(wav.getnframes()))
-    if sys.byteorder == "big":
-        samples.byteswap()
-    size = max(1, round(rate * WINDOW_SECONDS)) * channels
-    levels = []
-    for at in range(0, len(samples), size):
-        window = samples[at:at + size]
-        mean = sum(s * s for s in window) / len(window)
-        levels.append(10 * math.log10(mean / 32768**2) if mean else -120.0)
-    return levels
-
-
-def speech_windows(levels: list[float]) -> list[bool]:
-    """Which windows have voice, relative to the loud parts of the same narration."""
-    if not levels:
-        return []
-    loud = sorted(levels)[int(len(levels) * 0.95)] if len(levels) > 1 else levels[0]
-    floor = max(SPEECH_FLOOR_DB, loud - SPEECH_BELOW_LOUD_DB)
-    voiced = [level > floor for level in levels]
-    start = None
-    for i in range(len(voiced) + 1):
-        if i < len(voiced) and voiced[i]:
-            start = i if start is None else start
-        elif start is not None:
-            if i - start < MIN_SPEECH_WINDOWS:
-                voiced[start:i] = [False] * (i - start)
-            start = None
-    return voiced
-
 
 def real_end(voiced: list[bool], start: float, limit: float) -> float | None:
     """When the voice stops before `limit`, looking back from it but never before `start`."""
-    first, at = int(start / WINDOW_SECONDS), min(len(voiced), int(limit / WINDOW_SECONDS + 1e-6))
+    first, at = int(start / sound.WINDOW_SECONDS), min(len(voiced), int(limit / sound.WINDOW_SECONDS + 1e-6))
     while at > first and not voiced[at - 1]:
         at -= 1
-    return at * WINDOW_SECONDS if at > first else None
+    return at * sound.WINDOW_SECONDS if at > first else None
 
 
 def add_pauses(results: list[dict[str, Any]], words: list[dict[str, Any]], voiced: list[bool]) -> None:
     """In each spoken scene: when the voice really stops, the pause until the next word, and the `tailFrames` that holds
     the picture through that pause without covering the first word of the next scene. Silent scenes in the way take
     their own frames of the pause first."""
-    audio_end = len(voiced) * WINDOW_SECONDS
+    audio_end = len(voiced) * sound.WINDOW_SECONDS
     for i, r in enumerate(results):
         if r.get("wordEnd") is None:
             continue

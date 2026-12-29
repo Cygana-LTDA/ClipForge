@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **A trilha vem de `audio/` (28/12/2026).** Medir a faixa, cortar com o drop na virada e gerar por código saíram do anúncio vertical, sem mudar nenhum som. `trilha_banco.py` continua igual.
+  `trilha_clima.py` saiu: use `python -m audio clima --mood-file meu-clima.json ...`, e `--modelo <clima>` para copiar um de fábrica.
+
 ## 1.10.0 (2026-12-23)
 
 - **Outro canal não herda a aparência da Lotus (23/12/2026).** A paleta fica escrita por inteiro só em `TEMA_ECOSSISTEMA`. `Tema(...)` sem a fonte ou uma cor dá erro com o nome do campo; grade, brilho e rótulo começam desligados; `executar` usa o tema do `Canal` quando o script não chamou `definir_tema`. `fundo_marca.py` exige `--cor` (ou `--alfa 0`) e ganha `--grade`. `ilustracao.py` ganha `definir_paleta` e `gerar(fonte=)`, e `gerar` exige o kit ou a fonte. As peças da Lotus saem iguais. Um script que contava com a herança parte do perfil: `definir_tema(mb.TEMA_ECOSSISTEMA, destaque="#...")`.

@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "trilha" / "music.py"
-MUSICGEN = Path(__file__).resolve().parents[2] / "scripts" / "trilha" / "musicgen.py"
+REPO = SCRIPT.parents[3]
 
 pytestmark = [pytest.mark.render,
               pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
@@ -152,29 +152,13 @@ def test_scan_refuses_invalid_catalog(tmp_path):
     assert json.loads((tmp_path / "catalogo.json").read_text())["schema"] == "outro"
 
 
-def test_parse_note_origin_platforms_approval():
-    sys.path.insert(0, str(SCRIPT.parent))
-    import track_catalog
-    lic = track_catalog.parse_note('Faixa: "X", de Y\nLicença: Pixabay Content License\n')
-    assert (lic["origin"], lic["platforms"], lic["approved"]) == ("licensed", None, None)
-    gen = track_catalog.parse_note('Faixa: "Tech Pulse 120 BPM (seed 1)", de ClipForge musicgen\n'
-                        "Origem: gerada por código (ClipForge musicgen), uso livre em todas as plataformas e anúncios\n"
-                        "Plataformas: instagram, facebook, tiktok, youtube, ads\nContent ID: sem registro\n"
-                        "BPM: 120.0\nVirada: 5.000 s\nFinal: 26.000 s (cadência)\nAprovação: pendente (ouça)\n")
-    assert gen["origin"] == "generated" and gen["platforms"] == ["instagram", "facebook", "tiktok", "youtube", "ads"]
-    assert (gen["bpm"], gen["dropAt"], gen["outroAt"]) == (120.0, 5.0, 26.0)
-    assert gen["approved"] is False and gen["contentIdFree"] is True and gen["sourceUrl"] is None
-    ok = track_catalog.parse_note("Origem: gerada por código\nAprovação: aprovada pelo usuário em 02/12/2026\n")
-    assert ok["approved"] is True
-
-
 @pytest.fixture(scope="module")
 def generated(tmp_path_factory):
     """A musicgen track (12 s, drop at 5 s) registered in its own track folder, then a full scan."""
     folder = tmp_path_factory.mktemp("geradas")
-    r = subprocess.run([sys.executable, str(MUSICGEN), "--mood", "tech-pulse", "--duration", "12", "--drop-at", "5",
+    r = subprocess.run([sys.executable, "-m", "audio", "clima", "--mood", "tech-pulse", "--duration", "12", "--drop-at", "5",
                         "--seed", "9", "--register", "--dir", str(folder), "--id", "gerada-teste", "--json"],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
     assert r.returncode == 0, r.stderr
     info = json.loads(r.stdout.strip().splitlines()[-1])
     r = music("scan", "--dir", folder)

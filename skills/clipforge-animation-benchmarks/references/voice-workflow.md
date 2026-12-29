@@ -215,7 +215,7 @@ Scorecards from another panel ID are rejected.
 ## Measuring a new clone reference in the product
 
 This benchmark compares models outside the product. To compare references of the adopted clone, use
-`python -m worker.narration.voicebase evaluate` (Skill `clipforge-narration-producer`,
+`python -m audio.narracao.voicebase evaluate` (Skill `clipforge-narration-producer`,
 `references/voice-base.md`): it generates through the narration API and the machine queue, so the
 normalization and post-processing are the production ones. Its default test set is the reserved
 sentences of the recording script. The 30 pt-BR sentences of `scripts/voice/corpus_sentences.json`
@@ -265,4 +265,4 @@ a new panel with a new order: never do it while the user is still answering the 
 They cover WER/CER, corpus
 validation and hashing, job planning and resumability, loudness gain, panel
 selection and blinding, score aggregation and the lock. The text normalizers are the ones of the
-narration, `worker/narration/normalize_{ptbr,en}.py`, tested in `worker/tests/test_narration_text.py`.
+narration, `audio/narracao/normalize_{ptbr,en}.py`, tested in `audio/narracao/tests/test_narration_text.py`.

@@ -25,7 +25,7 @@ public sealed partial class SequenceReviewService
             var (service, spec, ct) = (run.Service, run.Spec, run.Ct);
             var export = await service.FindExportAsync(run.ProjectId, run.RevisionId, spec.AudioLevel!.ExportJobId, ct);
             var exportPath = service.ArtifactPath(export);
-            await using var movie = await OpenVerifiedFileAsync(exportPath, export.Artifact.Bytes, export.Artifact.Sha256,
+            await using var movie = await VerifiedFile.OpenAsync(exportPath, export.Artifact.Bytes, export.Artifact.Sha256,
                 "O MP4 de exportação está ausente ou alterado.", ct);
             // The confirmed export already binds all render dependencies. Measurement must
             // follow those bytes even when the original media is no longer online.
@@ -147,6 +147,6 @@ public sealed partial class SequenceReviewService
     }
 
     private Task<FileStream> OpenAudioFinishingFileAsync(SequenceReviewReceipt receipt, SequenceReviewArtifact artifact,
-        CancellationToken ct) => OpenVerifiedFileAsync(Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), artifact.Name),
+        CancellationToken ct) => VerifiedFile.OpenAsync(Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), artifact.Name),
             artifact.Bytes, artifact.Sha256, "A saída de áudio está ausente ou alterada. Solicite uma nova execução.", ct);
 }

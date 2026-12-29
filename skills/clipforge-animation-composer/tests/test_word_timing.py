@@ -6,9 +6,10 @@ import wave
 
 import pytest
 
+import audio
 import composer
 from spoken_numbers import comparable
-from word_timing import add_pauses, align_scenes, check_speech, loudness_windows, speech_lines, speech_windows
+from word_timing import add_pauses, align_scenes, check_speech, speech_lines
 
 RATE = 8000
 
@@ -68,7 +69,7 @@ def test_the_pause_hidden_by_the_transcript_is_measured_in_the_audio(tmp_path):
     wav = write_wav(tmp_path / "narration.wav", (1.2, 9000), (0.4, 12), (0.01, 9000), (0.39, 12), (1.0, 9000))
     heard = words(("Parou", 0, 0.6), ("tudo.", 0.6, 1.9), ("Voltou.", 2.0, 3.0))
     result = align_scenes(narrative("Parou tudo.", "Voltou."), heard)
-    add_pauses(result, heard, speech_windows(loudness_windows(wav)))
+    add_pauses(result, heard, audio.speech_windows(audio.loudness_windows(wav)))
     assert (result[0]["speechEndSeconds"], result[0]["speechEndFrame"], result[0]["pauseSeconds"]) == (1.2, 36, 0.8)
     assert result[0]["tailFrames"] == 60 - 57
     assert "tailFrames" not in result[1] and result[1]["pauseSeconds"] == 0
@@ -77,7 +78,7 @@ def test_the_pause_hidden_by_the_transcript_is_measured_in_the_audio(tmp_path):
 def test_a_silent_scene_takes_its_frames_of_the_pause_first(tmp_path):
     wav = write_wav(tmp_path / "n.wav", (1.0, 9000), (2.0, 0), (1.0, 9000))
     heard = words(("Um.", 0, 1.0), ("Dois.", 3.0, 4.0))
-    voiced = speech_windows(loudness_windows(wav))
+    voiced = audio.speech_windows(audio.loudness_windows(wav))
     for seconds, tail, note in ((1.5, 15, ""), (3, 0, "faltam 30 quadros")):
         result = align_scenes(narrative("Um.", seconds, "Dois."), heard)
         add_pauses(result, heard, voiced)

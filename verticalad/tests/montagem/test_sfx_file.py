@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 import adlib
-import sfx
+import audio
 import sfxfile
 
 CASES = json.loads((Path(__file__).parents[1] / "fixtures" / "overlay" / "sfx-file.json").read_text(encoding="utf-8"))["cases"]
@@ -26,25 +26,25 @@ def test_the_entry_has_a_safe_path_an_owner_and_a_license(case):
 
 def write(path: Path, left, right) -> None:
     with wave.open(str(path), "wb") as w:
-        w.setnchannels(2); w.setsampwidth(2); w.setframerate(sfx.SR)
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(audio.SR)
         w.writeframes((np.stack([left, right], 1) * 32767).astype(np.int16).tobytes())
 
 
 def test_the_recording_plays_as_it_is_with_gain_cut_and_both_sides(tmp_path):
-    t = np.arange(sfx.SR) / sfx.SR
-    write(tmp_path / "s.wav", .5 * np.sin(2 * np.pi * 440 * t), np.zeros(sfx.SR))
+    t = np.arange(audio.SR) / audio.SR
+    write(tmp_path / "s.wav", .5 * np.sin(2 * np.pi * 440 * t), np.zeros(audio.SR))
     before = (tmp_path / "s.wav").read_bytes()
     ed = SimpleNamespace(path=tmp_path / "edit.json")
     own = sfxfile.samples(ed, EV, 1.0, None)
-    assert own.shape == (2, sfx.SR) and abs(np.abs(own[0]).max() - .5) < .001 and not own[1].any()
+    assert own.shape == (2, audio.SR) and abs(np.abs(own[0]).max() - .5) < .001 and not own[1].any()
     assert abs(np.abs(sfxfile.samples(ed, {**EV, "gain": .9}, 1.0, None)).max() - .9) < 1e-6
     assert not sfxfile.samples(ed, {**EV, "gain": 0}, 1.0, None).any()
     cut = sfxfile.samples(ed, {**EV, "start": .25, "dur": .5}, 1.0, 1.1)       # the nearest end wins
-    assert abs(cut.shape[1] - .1 * sfx.SR) < 2 and cut[0, 0] == cut[0, -1] == 0
-    sfx.render([(1.0, own, 0.0)], 2.5, str(tmp_path / "out.wav"))
+    assert abs(cut.shape[1] - .1 * audio.SR) < 2 and cut[0, 0] == cut[0, -1] == 0
+    audio.render_effects([(1.0, own, 0.0)], 2.5, str(tmp_path / "out.wav"))
     with wave.open(str(tmp_path / "out.wav")) as w:
         out = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, 2)
-    assert out[sfx.SR:2 * sfx.SR, 0].any() and not out[:sfx.SR].any() and not out[:, 1].any()
+    assert out[audio.SR:2 * audio.SR, 0].any() and not out[:audio.SR].any() and not out[:, 1].any()
     assert (tmp_path / "s.wav").read_bytes() == before
 
 
@@ -65,7 +65,7 @@ def test_what_is_not_sound_or_leaves_the_folder_is_refused(tmp_path, monkeypatch
 def test_a_library_sound_brings_its_own_owner_and_license(monkeypatch):
     from library import index
     card = {"id": "pixelstudio/sound/trovao", "module": "pixelstudio", "kind": "sound", "owner": "livre", "license": "ClipForge",
-            "source": "pixelstudio/acervo/sons/clima.py"}
+            "source": "audio/acervo/sons/clima.py"}
     monkeypatch.setattr(index, "load", lambda: SimpleNamespace(cards=[card, {**card, "id": "x/sound/sem", "license": ""}]))
     sfxfile.library_sound.cache_clear()
     assert sfxfile.library_sound("pixelstudio/sound/trovao") == (None, "livre", "ClipForge")

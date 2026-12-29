@@ -10,6 +10,7 @@ import pytest
 
 import ad_sound
 import adlib
+import audio
 import base_stage
 import build
 import build_stages
@@ -72,7 +73,7 @@ def test_synthetic_words_build_a_draft_and_mark_words_json(silent, capsys):
     ad_sound.stage_audio(ed, work, work / "cache")
     log = capsys.readouterr().out
     assert "take R1 sem som: nível da voz não ajustado" in log and "mixagem sem som nenhum" in log
-    assert ad_sound.wav_samples(work / "mix.wav") == ad_sound.wav_samples(work / "voice.wav")
+    assert audio.wav_samples(work / "mix.wav") == audio.wav_samples(work / "voice.wav")
 
 
 def test_real_words_leave_words_json_as_it_was(tmp_path, monkeypatch):
