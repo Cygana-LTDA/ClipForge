@@ -49,6 +49,8 @@ export default function SequenceAccountVariants({ path, reviewsPath, revision, j
   const id = useId()
   const resultRef = useRef<HTMLElement>(null)
   const operation = useRef<AbortController | null>(null)
+  const shown = useRef(path)
+  useEffect(() => { shown.current = path }, [path])
   const [sourceId, setSourceId] = useState('')
   const [draft, setDraft] = useState<{ input: VariantRequest; preview: Preview } | null>(null)
   const [approved, setApproved] = useState(false)
@@ -59,6 +61,15 @@ export default function SequenceAccountVariants({ path, reviewsPath, revision, j
   const [failure, setFailure] = useState('')
   const [historyError, setHistoryError] = useState('')
   const [message, setMessage] = useState('')
+  // What was seen and approved is of one version, and goes with it. What was written for the account stays.
+  const [version, setVersion] = useState(path)
+  if (version !== path) {
+    setVersion(path)
+    invalidate()
+    setVariants(null)
+    setNextOffset(null)
+    setHistoryError('')
+  }
   const sources: Source[] = []
   for (const job of jobs) {
     if (job.status !== 'completed' || !job.result) continue
@@ -145,50 +156,51 @@ export default function SequenceAccountVariants({ path, reviewsPath, revision, j
     setHistoryError('')
     try {
       const page = await request<VariantPage>(path + '?offset=' + offset)
+      if (shown.current !== path) return
       setVariants(items => offset === 0 ? page.items : [...(items ?? []),
         ...page.items.filter(item => !items?.some(previous => previous.manifest.id === item.manifest.id))])
       setNextOffset(page.nextOffset)
-    } catch (error) { setHistoryError((error as Error).message) }
+    } catch (error) { if (shown.current === path) setHistoryError((error as Error).message) }
     finally { setPaging(false) }
   }
 
   return <section className="sequence-variants" aria-label="Uma versão por conta">
     <h3>Uma versão por conta</h3>
-    {!sources.length ? <p>Exporte esta versão primeiro. Depois, prepare aqui o vídeo e o texto de cada conta.</p> :
-      <form className="sequence-form" onSubmit={event => void preview(event)} onChange={invalidate}>
-        <fieldset className="sequence-variant-fields" disabled={pending !== null}>
-          <label>Qual vídeo
-            <select required value={sourceId} onChange={event => setSourceId(event.target.value)}>
-              <option value="">Escolha um vídeo</option>
-              {sources.map(item => <option key={item.jobId} value={item.jobId}>{sourceLabel(item)}</option>)}
-            </select>
-          </label>
-          {source && <video key={source.jobId} controls preload="none" src={movieUrl(reviewsPath, source)} aria-label="O vídeo escolhido" />}
-          <div className="assembly-pair">
-            <TextField label="Conta de destino" name="account" max={120} required placeholder="instagram:@conta" />
-            <TextField label="Idioma" name="language" max={53} required placeholder="pt-BR" />
-          </div>
-          <div className="assembly-pair">
-            <TextField label="Público" name="audience" max={500} required multiline />
-            <TextField label="Abertura" name="opening" max={500} required multiline />
-          </div>
-          <TextField label="Chamada" name="callToAction" max={500} multiline />
-          <TextField label="Título" name="title" max={160} required />
-          <p>Preencha a descrição ou o texto da postagem.</p>
-          <TextField label="Descrição" name="description" max={5000} multiline />
-          <TextField label="Texto da postagem" name="postText" max={5000} multiline />
-          <TextField label="Autoria" name="author" max={160} />
-          <label>Créditos, um por linha<textarea name="credits" rows={2} maxLength={3611} /></label>
-          <TimeField label="Imagem da capa em" name="coverFrame" required={false} max={revision.document.durationFrames - 1} from={0} onFrames={invalidate} />
-          <fieldset className="sequence-variant-tags">
-            <legend>Gravar dentro do arquivo de vídeo</legend>
-            {Object.entries(tagLabels).map(([key, label]) => <label className="sequence-variant-check" key={key}>
-              <input type="checkbox" name="tag" value={key} />{label}
-            </label>)}
-          </fieldset>
-          <button type="submit" disabled={!source}>Ver antes de gerar</button>
+    {!sources.length && <p>Exporte esta versão primeiro. Depois, prepare aqui o vídeo e o texto de cada conta.</p>}
+    <form className="sequence-form" hidden={!sources.length} onSubmit={event => void preview(event)} onChange={invalidate}>
+      <fieldset className="sequence-variant-fields" disabled={pending !== null}>
+        <label>Qual vídeo
+          <select required value={sourceId} onChange={event => setSourceId(event.target.value)}>
+            <option value="">Escolha um vídeo</option>
+            {sources.map(item => <option key={item.jobId} value={item.jobId}>{sourceLabel(item)}</option>)}
+          </select>
+        </label>
+        {source && <video key={source.jobId} controls preload="none" src={movieUrl(reviewsPath, source)} aria-label="O vídeo escolhido" />}
+        <div className="assembly-pair">
+          <TextField label="Conta de destino" name="account" max={120} required placeholder="instagram:@conta" />
+          <TextField label="Idioma" name="language" max={53} required placeholder="pt-BR" />
+        </div>
+        <div className="assembly-pair">
+          <TextField label="Público" name="audience" max={500} required multiline />
+          <TextField label="Abertura" name="opening" max={500} required multiline />
+        </div>
+        <TextField label="Chamada" name="callToAction" max={500} multiline />
+        <TextField label="Título" name="title" max={160} required />
+        <p>Preencha a descrição ou o texto da postagem.</p>
+        <TextField label="Descrição" name="description" max={5000} multiline />
+        <TextField label="Texto da postagem" name="postText" max={5000} multiline />
+        <TextField label="Autoria" name="author" max={160} />
+        <label>Créditos, um por linha<textarea name="credits" rows={2} maxLength={3611} /></label>
+        <TimeField label="Imagem da capa em" name="coverFrame" required={false} max={revision.document.durationFrames - 1} from={0} onFrames={invalidate} />
+        <fieldset className="sequence-variant-tags">
+          <legend>Gravar dentro do arquivo de vídeo</legend>
+          {Object.entries(tagLabels).map(([key, label]) => <label className="sequence-variant-check" key={key}>
+            <input type="checkbox" name="tag" value={key} />{label}
+          </label>)}
         </fieldset>
-      </form>}
+        <button type="submit" disabled={!source}>Ver antes de gerar</button>
+      </fieldset>
+    </form>
     {draft && <section ref={resultRef} tabIndex={-1} aria-labelledby={id} className="sequence-variant-preview">
       <h4 id={id}>Como vai ficar</h4>
       <VariantFields plan={draft.preview.plan} version={revision.revision.number} />

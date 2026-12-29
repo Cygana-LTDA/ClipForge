@@ -20,12 +20,15 @@ type DraftSegment = SegmentInput & { label: string }
 export default function SequenceVersionForm({ path, projectId, current, clips, capabilities, document, onActivity, onSaved }: {
   path: string; projectId: string; current: string | null; clips: Clip[]; capabilities: CapabilitiesState; document?: SequenceDocument; onActivity: RecordActivity; onSaved: () => Promise<void>
 }) {
-  const [mode, setMode] = useState(document?.segments[0]?.editRevisionId ? 'clips' : 'original')
-  const [draft, setDraft] = useState<DraftSegment[]>(() => document?.segments.filter(segment => segment.editRevisionId) ?? [])
+  // What nobody chose here follows the version, and what the person changed stays when another one arrives.
+  const [picked, setPicked] = useState<{ mode?: string; draft?: DraftSegment[]; picture?: string }>({})
+  const pick = (choice: typeof picked) => setPicked(before => ({ ...before, ...choice }))
+  const mode = picked.mode ?? (document?.segments[0]?.editRevisionId ? 'clips' : 'original')
+  const draft: DraftSegment[] = picked.draft ?? document?.segments.filter(segment => segment.editRevisionId) ?? []
   const [clipId, setClipId] = useState('')
   const [format, setFormat] = useState<FrameFormatName>(DEFAULT_FRAME_FORMAT)
   const savedPicture = pictureKey(document?.original)
-  const [picture, setPicture] = useState(savedPicture)
+  const picture = picked.picture ?? savedPicture
   // Only the API knows how the recording is seen. When it could not say, a first version asks after its refusal, which has the numbers.
   const [refused, setRefused] = useState(false)
   const recording = capabilities.value?.formats?.original.recording
@@ -34,7 +37,7 @@ export default function SequenceVersionForm({ path, projectId, current, clips, c
   const original = picture !== savedPicture && pictures.find(item => item.key === picture)?.value
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
-  const originalId = useRef(document?.segments.find(segment => !segment.editRevisionId)?.id)
+  const newId = useRef<string | null>(null)
   const lastRequest = useRef<{ content: string; id: string } | null>(null)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -42,9 +45,9 @@ export default function SequenceVersionForm({ path, projectId, current, clips, c
     const name = String(new FormData(event.currentTarget).get('versionName') ?? '').trim()
     if (!name) { setFailure('Dê um nome a esta versão.'); return }
     if (workWaits()) { setFailure('Há mudanças que esperam na montagem atual. Aplique ou tire essas mudanças antes de começar outra.'); return }
-    originalId.current ??= crypto.randomUUID()
+    const originalId = document?.segments.find(segment => !segment.editRevisionId)?.id ?? (newId.current ??= crypto.randomUUID())
     const segments: SegmentInput[] = mode === 'clips'
-      ? draft.map(({ id, editRevisionId }) => ({ id, editRevisionId })) : [{ id: originalId.current, editRevisionId: null }]
+      ? draft.map(({ id, editRevisionId }) => ({ id, editRevisionId })) : [{ id: originalId, editRevisionId: null }]
     // Only the first version chooses, and the vertical is what the API makes when nothing is said.
     const body = { expectedCurrentRevisionId: current, name, segments, ...(!document && format !== DEFAULT_FRAME_FORMAT && { format }),
       ...(original && { original }) }
@@ -70,7 +73,7 @@ export default function SequenceVersionForm({ path, projectId, current, clips, c
       <label>Nome da versão<input name="versionName" required maxLength={120} /></label>
       {document ? <p>Formato {formatLabel(frameFormat(document.format))}, escolhido na primeira versão. Para o outro, use outro projeto.</p> :
         <FormatChoice capabilities={capabilities} value={format} onChange={setFormat} />}
-      <label>O que entra<select value={mode} onChange={event => setMode(event.target.value)}>
+      <label>O que entra<select value={mode} onChange={event => pick({ mode: event.target.value })}>
         <option value="original">A gravação inteira</option><option value="clips" disabled={!clips.length}>Cortes que você já fez</option>
       </select></label>
       {mode === 'clips' && <>
@@ -80,18 +83,18 @@ export default function SequenceVersionForm({ path, projectId, current, clips, c
         </select></label>
         {clipId && <SequenceCutVersions key={clipId} clipId={clipId} canAdd={draft.length < 50} onAdd={revision => {
           const title = clips.find(clip => clip.id === clipId)?.title ?? ''
-          setDraft(previous => [...previous, { id: crypto.randomUUID(), editRevisionId: revision.id, label: `${title} · v${revision.revisionNumber}` }])
+          pick({ mode, draft: [...draft, { id: crypto.randomUUID(), editRevisionId: revision.id, label: `${title} · v${revision.revisionNumber}` }] })
         }} />}
         {draft.length > 0 && <ol className="sequence-draft" aria-label="Ordem dos cortes na nova versão">
           {draft.map((segment, index) => <li key={segment.id}>
             <span>{segment.label}</span>
             <button type="button" className="mini-button" aria-label={`Remover trecho ${index + 1} da nova versão`}
-              onClick={() => setDraft(previous => previous.filter(candidate => candidate.id !== segment.id))}>Remover</button>
+              onClick={() => pick({ mode, draft: draft.filter(candidate => candidate.id !== segment.id) })}>Remover</button>
           </li>)}
         </ol>}
       </>}
       {pictures.length > 0 && (document || asked) && <SequencePictureFit label="Gravação que não tem a forma da tela"
-        none={savedPicture ? 'Deixar como está' : 'Sem escolha'} choices={pictures} value={picture} onChange={setPicture} />}
+        none={savedPicture ? 'Deixar como está' : 'Sem escolha'} choices={pictures} value={picture} onChange={next => pick({ picture: next })} />}
       <button type="submit" className="primary" disabled={mode === 'clips' && !draft.length}>Gravar esta versão</button>
     </fieldset>
     {busy && <p role="status">Conferindo a gravação e gravando a versão…</p>}

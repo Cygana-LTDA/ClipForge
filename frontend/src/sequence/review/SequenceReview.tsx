@@ -63,7 +63,9 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const [reference, setReference] = useState('')
   const [exportJobId, setExportJobId] = useState('')
   const [adjustment, setAdjustment] = useState<LevelAdjustment>('measure')
-  const [jobs, setJobs] = useState<ReviewJob[] | null>(null)
+  // Of the version that they were asked for: another one may arrive under a form half filled, which stays.
+  const [read, setRead] = useState<{ path: string; list: ReviewJob[] } | null>(null)
+  const jobs = read?.path === path ? read.list : null
   // What was picked in the list holds while its check is open: another check shows what came out of it.
   const [picked, setPicked] = useState<{ check: string; id: string } | null>(null)
   const [pending, setPending] = useState(false)
@@ -85,7 +87,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
       const list = await request<ReviewJob[]>(path, { signal })
-      if (!signal?.aborted) { setJobs(list); setFailure('') }
+      if (!signal?.aborted) { setRead({ path, list }); setFailure('') }
     } catch (error) {
       if (!signal?.aborted) setFailure((error as Error).message)
     }
@@ -141,7 +143,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
       schema: 'clipforge.sequence-review', version: 1, requestId: crypto.randomUUID(), mode: intent, ...options,
     }))
     selectJob(queued.id)
-    setJobs(list => [queued, ...(list ?? []).filter(entry => entry.id !== queued.id)])
+    setRead(now => now && now.path !== path ? now : { path, list: [queued, ...(now?.list ?? []).filter(entry => entry.id !== queued.id)] })
   }
 
   async function cancel(target: ReviewJob) {

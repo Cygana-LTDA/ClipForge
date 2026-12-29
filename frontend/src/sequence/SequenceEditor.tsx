@@ -82,7 +82,7 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
         <button type="button" className="secondary" onClick={reload}>Tentar de novo</button></div>} />
     </Docked>
     <Docked to="color" when={desk.area === 'color'}>
-      <SequenceColorSection key={basis.revision.id} path={path} revisionId={basis.revision.id} document={basis.document} capabilities={finishing} batch={operations}
+      <SequenceColorSection path={path} revisionId={basis.revision.id} document={basis.document} capabilities={finishing} batch={operations}
         most={changes.room} disabled={!canStage} onStage={steps => changes.add(steps, colorName(steps))} onSave={changes.save} />
     </Docked>
     <ShelfPanel tool="broll"><SequenceBrollEditor path={path} items={draft.broll?.items ?? []} chosen={picked} duration={draft.durationFrames}
@@ -92,10 +92,10 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
     <ShelfPanel tool="graphics"><SequenceGraphicsEditor items={draft.graphics?.items ?? []} chosen={picked} duration={draft.durationFrames}
       canStage={canStage} onStage={step => changes.add([step])} /></ShelfPanel>
     <ShelfPanel tool="new-version">
-      <SequenceVersionForm key={basis.document.segments.map(segment => segment.editRevisionId ?? '').join()} path={path} projectId={projectId} current={basis.revision.id} clips={clips}
+      <SequenceVersionForm path={path} projectId={projectId} current={basis.revision.id} clips={clips}
         capabilities={{ value: capabilities, error: capabilitiesError, reload }} document={basis.document} onActivity={onActivity} onSaved={onSaved} />
     </ShelfPanel>
-    <SequenceReviewPanels key={`review ${basis.revision.id}`} path={`${path}/revisions/${basis.revision.id}`} revision={basis} history={history}
+    <SequenceReviewPanels path={`${path}/revisions/${basis.revision.id}`} revision={basis} history={history}
       stageCaptionLayout={stageCaption} stageReframe={stageReframe} stagePause={stagePause} />
   </PlayheadContext>
 }

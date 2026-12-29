@@ -24,7 +24,16 @@ export default function SequenceColorSection({ path, revisionId, document, capab
   onSave: (operations: Operation[]) => Promise<Error | null>; onStage: (operations: Operation[]) => void
 }) {
   /** A segment, or null for the whole sequence. */
-  const [open, setOpen] = useState<{ segmentId: string | null } | null>(null)
+  /** `saved`: what the panel had to do is done, over this version. */
+  const [open, setOpen] = useState<{ segmentId: string | null; name?: string; saved?: string } | null>(null)
+  const [gone, setGone] = useState('')
+  // The panel stays through the versions that arrive meanwhile, until its own. Only without its segment there is nothing left to show.
+  if (open?.saved !== undefined && open.saved !== revisionId) setOpen(null)
+  else if (open?.segmentId && !document.segments.some(item => item.id === open.segmentId)) {
+    setOpen(null)
+    setGone(`O painel de cor fechou: o trecho «${open.name}» não existe mais na montagem.`)
+  }
+  const show = (segmentId: string | null, name?: string) => { setGone(''); setOpen({ segmentId, name }) }
   const [recording, setRecording] = useState<Recording | null>(null)
   const { grade } = capabilities ?? {}
   const ready = Boolean(grade && document.segments.length)
@@ -47,19 +56,20 @@ export default function SequenceColorSection({ path, revisionId, document, capab
   const cannot = disabled || blocked || most < 1
   return <section className="color-section" aria-label="Cor">
     <p>Luz, branco, rodas, curvas e estilos, com o resultado na hora.</p>
+    {gone && <p role="alert">{gone}</p>}
     {blocked && <p>Há uma mudança esperando que mexe nos trechos ou no recorte. Aplique ou tire essa mudança antes de mexer na cor.</p>}
     {raw > 0 && <p className="color-warning">A gravação é HDR, e {raw === 1 ? '1 trecho está' : `${raw} trechos estão`} sem conversão: as cores saem lavadas. Abra a cor de um trecho para converter {raw === 1 ? 'a gravação' : 'todos de uma vez'}.</p>}
     <h4>O vídeo inteiro</h4>
     <ul><li><span>Por cima da cor de cada trecho<small>{whole ? count(whole) : 'sem ajuste'} · não alcança legendas, títulos, gráficos e B-roll</small></span>
-      <button type="button" className="secondary" disabled={cannot || !pictureAt(document, 0)} onClick={() => setOpen({ segmentId: null })}>Abrir a cor do vídeo</button></li></ul>
+      <button type="button" className="secondary" disabled={cannot || !pictureAt(document, 0)} onClick={() => show(null)}>Abrir a cor do vídeo</button></li></ul>
     <h4>Cada trecho</h4>
     <ul>
       {segments.map(({ segment, index, settings, blind }) => <li key={segment.id}><span>{index + 1} · {segment.label}
         <small>{blind ? 'sem imagem' : settings?.grade ? count(settings.grade) : usesOldColors(settings) ? 'controles antigos' : 'sem ajuste'}</small></span>
-        <button type="button" className="secondary" disabled={cannot || blind} aria-label={`Abrir a cor do trecho ${index + 1}, ${segment.label}`} onClick={() => setOpen({ segmentId: segment.id })}>Abrir a cor</button></li>)}
+        <button type="button" className="secondary" disabled={cannot || blind} aria-label={`Abrir a cor do trecho ${index + 1}, ${segment.label}`} onClick={() => show(segment.id, segment.label)}>Abrir a cor</button></li>)}
     </ul>
     {open && <ColorPanel path={path} revisionId={revisionId} document={document} segmentId={open.segmentId} capabilities={{ ...capabilities, grade }} batch={batch} most={most}
       recording={recording ?? {}} onReadRecording={read}
-      onSave={onSave} onStage={operations => { onStage(operations); setOpen(null) }} onClose={() => setOpen(null)} />}
+      onSave={async operations => { const problem = await onSave(operations); if (!problem) setOpen({ ...open, saved: revisionId }); return problem }} onStage={operations => { onStage(operations); setOpen(null) }} onClose={() => setOpen(null)} />}
   </section>
 }

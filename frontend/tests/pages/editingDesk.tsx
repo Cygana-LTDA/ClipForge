@@ -2,13 +2,14 @@
  * The whole of a project in Edição, with a server of make-believe: a version with three stretches, that takes the changes and saves them
  * (tests/editingDesk.test.ts, tests/waitingChanges.test.ts, tests/timelineGestures.test.ts). `?empty`: no version yet. `?layers`: with a title, an image and an animation
  * over the video. `?named`: the first stretch has a title of its own. `?words`: the recording has a transcript. `?twice`: a second layer uses a part of the recording again,
- * and comes first in the list of stretches. `window.refuse`: what the server answers to the next change,
+ * and comes first in the list of stretches. `?music`: a song that repeats to the end, below everything. `?colour`: the colour panel opens. `window.refuse`: what the server answers to the next change,
  * as an error. `window.drop`: the next one does not reach it. `window.hold`: they wait until `window.letGo()`. `window.overtake()`: another version is
  * saved somewhere else.
  */
 import { createRoot } from 'react-dom/client'
 import EditingShell from '../../src/editing/EditingShell'
 import ProjectEditor from '../../src/editing/ProjectEditor'
+import { grade } from './colorCapabilities'
 import { projectOperations } from '../../src/sequence/base/projectOperations'
 import type { Operation, Segment, SequenceDocument } from '../../src/sequence/base/sequenceAssembly'
 import { undoTargets } from '../../src/sequence/base/sequenceUndo'
@@ -42,6 +43,7 @@ const own = query.has('layers')
 const over = { title: { id: 't', text: 'Olha isso', startFrame: 60, endFrame: 150, style: letters, fadeInFrames: 10, fadeOutFrames: 10 },
   image: { id: 'i', startFrame: 330, endFrame: 420, asset: { id: 'file', media: { sha256: '', extension: 'mp4', bytes: 1, durationSeconds: 5 }, credit: { title: 'Praia', creator: 'Equipe', license: 'Própria', authorization: 'Equipe', accessedAt: '2026-12-29', restrictions: null, sourceUrl: null, licenseUrl: null, reviewFlags: [] } } },
   graphic: { id: 'g', animationProjectId: 'ap', animationRevisionId: 'ar', fromFrame: 0, toFrame: 60, startFrame: 500, endFrame: 560, overlay: {} } }
+const song = query.has('music') ? { assetId: 'm', startFrame: 0, endFrame: 900, fromSeconds: 0, gainDb: -10, fadeInFrames: 15, fadeOutFrames: 45, loop: true } : undefined
 const item = (id: string, start: number, end: number, more = {}) => ({ id: `${id}:item`, segmentId: id, start, end, source: null, text: null, ...more })
 const layers = own ? [{ id: 'titles:timed', kind: 'titles', items: [item('t', 60, 150, { text: 'Olha isso' })] }, { id: 'broll:video', kind: 'video', items: [item('i', 330, 420, { assetId: 'file' })] },
   { id: 'graphics:overlay', kind: 'graphics', items: [item('g', 500, 560)] }] : [{ id: 'titles', kind: 'titles', items: [] }, { id: 'broll:video', kind: 'video', items: [] }, { id: 'graphics:overlay', kind: 'graphics', items: [] }]
@@ -54,9 +56,9 @@ const documentOf = (stretches: Stretch[]) => ({
     ...query.has('twice') ? [{ id: 'video-2', kind: 'video', unit: 'frame', items: [{ id: 'z:video', segmentId: 'z', start: 750, end: 900, source: { streamIndex: 0, startPts: 360, endPts: 510 } }] }] : [],
     { id: 'audio', kind: 'audio', unit: 'sample', items: stretches.map(([id, start, end]) => ({ id: `${id}:audio`, segmentId: id, start: start * 1600, end: end * 1600, source: { streamIndex: 1, startPts: start * 1600, endPts: end * 1600 } })) },
     ...query.has('named') ? [{ id: 'finish:titles', kind: 'titles', unit: 'frame', items: [item('a', 0, 300, { text: 'Do trecho' })] }] : [],
-    ...[{ id: 'captions', kind: 'captions', items: [] }, { id: 'music', kind: 'music', items: [] }, ...layers].map(track => ({ ...track, unit: 'frame' }))],
+    ...[{ id: 'captions', kind: 'captions', items: [] }, { id: 'music:bed', kind: 'music', items: song ? [{ id: 'music:bed', segmentId: '0', start: 0, end: 900, source: null, text: null, assetId: 'm' }] : [] }, ...layers].map(track => ({ ...track, unit: 'frame' }))],
   ...(own && { broll: { baseVersion: 1, items: [over.image] }, graphics: { baseVersion: 1, items: [over.graphic] } }),
-  assembly: { ...(own && { titles: [over.title] }), durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],
+  assembly: { ...(own && { titles: [over.title] }), ...(song && { music: song }), durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],
     segments: stretches.map(([id, startFrame]) => ({ input: { id, label: 'fonte.mp4', captions: [] }, startFrame, video: { trackId: 'video', fade: null }, audio: { trackId: 'audio', fade: null }, captionsEnabled: true })) },
 }) as unknown as SequenceDocument
 type Version = { document: SequenceDocument; name: string; parent: number; restored: number }
@@ -73,7 +75,8 @@ if (!query.has('empty')) {
 const project = { id: 'p', name: 'Gravação', originalFileName: 'fonte.mp4', durationSeconds: 30, width: 1920, height: 1080, fps: 30, videoCodec: 'h264', hasAudio: true, fileSizeBytes: 1, hasTranscript: true, clips: [] }
 
 const capabilities = {
-  finishing: { video: {}, audio: {}, title: {}, timedTitle: {}, motion: { curves: [], maxFrames: 900 }, curves: ['linear'], transitions: [], fonts: ['Anton'], heavyFonts: [], maxKeys: 8, maxTransition: 60,
+  music: { minGainDb: -60, maxGainDb: 12, minDuckDb: 1, maxDuckDb: 40, formats: ['wav'] },
+  finishing: { ...(query.has('colour') && { grade, gradeMotion: { maxFrames: 1800 } }), video: {}, audio: {}, title: {}, timedTitle: {}, motion: { curves: [], maxFrames: 900 }, curves: ['linear'], transitions: [], fonts: ['Anton'], heavyFonts: [], maxKeys: 8, maxTransition: 60,
     maxAnimatedTitle: 900, maxTimedTitles: 20, maxTitleFade: 90, wordCaptions: { maxWordsPerBlock: 8 }, videoPresets: {}, textPresets: { 'safe-title': letters }, mixPresets: {}, framing: {}, voice: {} },
   zoom: { presets: { in: { factor: 1.5, rampFrames: 30, requiresReturn: false }, 'punch-in': { factor: 1.5, rampFrames: 0, requiresReturn: true } } },
 }
@@ -92,6 +95,7 @@ window.fetch = async (url, init) => {
   if (query.has('words') && /\/transcripts$/.test(path)) return Response.json([{ id: 'w', contentHash: 'h', wordCount: 2, isCurrent: true }])
   if (query.has('words') && path.includes('/transcripts/w/words')) return Response.json({ words: [{ index: 0, startSeconds: 12, endSeconds: 12.5, text: 'olha' }, { index: 1, startSeconds: 12.6, endSeconds: 13, text: 'isso' }] })
   if (/\/reviews$/.test(path)) return Response.json([])
+  if (query.has('music') && path.endsWith('/music-assets')) return Response.json([{ id: 'm', media: { sha256: '', extension: 'wav', bytes: 1, samples: 480000, loudnessLufs: -14 }, credit: over.image.asset.credit }])
   if (/\/operations\/(preview|apply)$/.test(path)) {
     const { operations, name, expectedCurrentRevisionId } = JSON.parse(init!.body as string) as { operations: Operation[]; name: string; expectedCurrentRevisionId: string }
     window.asked.push({ url: path.split('/').at(-1)!, operations, name })
