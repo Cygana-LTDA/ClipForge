@@ -279,7 +279,7 @@ test('a change undone before its answer does not come back when the next one is 
   assert.deepEqual(cuts(draft), [0])
 })
 
-test('what is taken from the middle does not stay on the screen when the rest is refused', async () => {
+test('what is taken from the middle does not stay on the screen when the rest is refused, which is the fault of nobody and can be tried again', async () => {
   const { writer, refuse } = desk()
   writer.add([split(600)], 'A')
   await quiet()
@@ -288,7 +288,12 @@ test('what is taken from the middle does not stay on the screen when the rest is
   refuse(() => 'Falta o trecho.')
   writer.remove(writer.read().list[0].id)
   await quiet()
-  assert.deepEqual([writer.read().failure?.message, cuts(writer.read().draft)], ['Falta o trecho.', [0]])
+  const { refused, failure, draft } = writer.read()
+  assert.deepEqual([failure?.message, cuts(draft)], ['Falta o trecho.', [0]])
+  assert.deepEqual([refused, failure?.again], ['', 'preview'])
+  // The next form does not take the place of the one before, as it would of a refused one.
+  assert.equal(writer.add([split(300)], 'C'), true)
+  assert.deepEqual(writer.read().list.map(change => change.name), ['B', 'C'])
 })
 
 test('a gesture after a refused form is saved, and the form stays there with why', async () => {
