@@ -3,7 +3,6 @@ each stage, which says what was reused and what was made again."""
 from __future__ import annotations
 
 import json
-import os
 import sys
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -11,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder, scheduler/ and the repository on sys.path)
-from media import media_cache  # noqa: E402
+from media import media_cache, safe_write  # noqa: E402
 
 # ------------------------------------------------------------------ words entries
 
@@ -155,10 +154,4 @@ def reuse_scope(work: Path, section: str, log=print):
     doc["cacheDir"] = str(media_cache.root())
     doc["sections"][section] = {
         "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "items": items}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = media_cache.temp_for(path)
-    try:
-        tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
+    safe_write.write_json(path, doc, indent=1)

@@ -70,11 +70,11 @@ def test_the_app_reading_the_stems_does_not_stop_the_build(tmp_path, held):
 
 
 def test_nobody_writes_a_small_file_apart():
-    """A text written beside the file and put in its place is safe_write's work, which waits for who is reading. The files left out give way
+    """A text written beside the file and put in its place is safe_write's work, which waits for who is reading. The two files left out give way
     on purpose: what they write is a copy another build may be making at the same moment."""
     apart = re.compile(r"(\w+)\.write_text\((?:(?!\ndef ).)*?os\.replace\(\1,", re.S)
     media = Path(safe_write.__file__).resolve().parent
-    assert {p.name for home in (media, adpaths.SCRIPTS) for p in home.rglob("*.py") if "tests" not in p.parts and apart.search(p.read_text(encoding="utf-8"))} == {"safe_write.py", "adcolor.py", "media_cache.py", "reuse_report.py"}
+    assert {p.name for home in (media, adpaths.SCRIPTS) for p in home.rglob("*.py") if "tests" not in p.parts and apart.search(p.read_text(encoding="utf-8"))} == {"safe_write.py", "adcolor.py", "media_cache.py"}
 
 
 def test_a_reader_that_never_lets_go_is_the_error_of_windows(tmp_path, held):
