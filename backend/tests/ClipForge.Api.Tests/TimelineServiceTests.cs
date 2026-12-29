@@ -9,6 +9,7 @@ using ClipForge.Api.Services.Research;
 using ClipForge.Api.Services.Scriptwriting;
 using ClipForge.Api.Services.Timeline;
 using ClipForge.Api.Services.VisualAssets;
+using ClipForge.Api.Services.NarrationVoices;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 

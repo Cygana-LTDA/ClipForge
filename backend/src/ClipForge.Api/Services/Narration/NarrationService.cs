@@ -3,6 +3,7 @@ using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Scriptwriting;
+using ClipForge.Api.Services.NarrationVoices;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -300,7 +301,7 @@ public sealed partial class NarrationService(
             if (string.IsNullOrWhiteSpace(style) || style.Length > NarrationEngines.MaxStyleLength || style.Any(char.IsControl))
                 throw BadRequest("invalid_narration_style",
                     $"A instrução de estilo deve ter texto de até {NarrationEngines.MaxStyleLength} caracteres, sem quebras de linha.");
-            if (!NarrationEngines.SupportsStyle(modelId))
+            if (!GpuModelSpec.TakesStyle(modelId))
                 throw BadRequest("narration_style_unsupported",
                     "Esta voz não aceita instrução de estilo: as vozes clonadas seguem só o áudio de referência.");
         }
