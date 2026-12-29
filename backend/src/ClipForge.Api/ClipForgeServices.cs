@@ -57,7 +57,7 @@ internal static class ClipForgeServices
         services.AddSingleton<TranscriptRevisionService>();
         services.AddSingleton<YoutubeDownloadService>();
         // Each kind of job is described beside the services that make it (docs/index.html#fila-tipos), and the queue follows the description.
-        services.AddSingleton<TranscriptionJob>().AddSingleton(sp => sp.GetRequiredService<TranscriptionJob>().Definition);
+        services.AddSingleton<TranscriptionJobRunner>().AddSingleton(sp => sp.GetRequiredService<TranscriptionJobRunner>().Definition);
         services.AddSingleton<ClipRenderJob>().AddSingleton(sp => sp.GetRequiredService<ClipRenderJob>().Definition);
         services.AddSingleton<YtDlpHealthStore>();
         services.AddHostedService<YtDlpHealthMonitor>();

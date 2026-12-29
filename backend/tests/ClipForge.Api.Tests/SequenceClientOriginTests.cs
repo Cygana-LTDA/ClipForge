@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,7 +32,7 @@ public sealed partial class SequenceReviewTests
         async Task<HttpResponseMessage> ApplyAsync(string? origin)
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/projects/{project}/sequence/operations/apply") { Content = JsonContent.Create(edit) };
-            if (origin is not null) request.Headers.Add(EditorActivityService.ClientHeader, origin);
+            if (origin is not null) request.Headers.Add(RequestClient.ClientHeader, origin);
             return await client.SendAsync(request);
         }
     }

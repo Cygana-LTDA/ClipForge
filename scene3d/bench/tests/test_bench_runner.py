@@ -27,6 +27,13 @@ def test_summarize_gpu_without_samples(tmp_path):
     assert runner.summarize_gpu(tmp_path / "missing.jsonl", [])["samples"] == 0
 
 
+def test_the_cards_come_from_the_queue_with_the_luid_the_sampler_writes(monkeypatch):
+    card = runner.machine_usage.Adapter("RX", 4098, 16311.0, -1, 0x14CE9, 0)
+    monkeypatch.setattr(runner.machine_usage, "list_adapters", lambda: [card])
+    assert runner.dxgi_adapters() == [{"index": 0, "description": "RX", "vendorId": 4098, "dedicatedVideoMemory": 16311 * 2**20,
+                                       "luidHigh": -1, "luidLow": 0x14CE9, "flags": 0, "luid": "0xFFFFFFFF_0x00014CE9"}]
+
+
 @pytest.mark.parametrize("name, engine, device, hiprt, height", [
     ("eevee-540", "EEVEE", None, None, 960),
     ("cycles-gpu-hiprt-1080", "CYCLES", "GPU", True, 1920),

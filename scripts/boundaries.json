@@ -18,10 +18,9 @@
     "scripts": {"what": "ferramentas do repositório: conhecem todos os módulos, e as ligações delas não são conferidas"},
     "skills/clipforge-animation-benchmarks": {"what": "programas da Skill"},
     "skills/clipforge-animation-composer": {"what": "programas da Skill"},
-    "skills/clipforge-candidate-importer": {"what": "programas da Skill"},
-    "skills/clipforge-clip-producer": {"what": "programas da Skill"},
+    "skills/clipforge-clips-from-video": {"what": "programas da Skill"},
     "skills/clipforge-motion-composer": {"what": "programas da Skill"},
-    "skills/clipforge-publication-packager": {"what": "programas da Skill"},
+    "skills/clipforge-narrative-production": {"what": "programas da Skill"},
     "skills/clipforge-vertical-ad": {"what": "programas da Skill"},
     "verticalad": {"what": "programa do anúncio vertical"},
     "worker": {"what": "transcrição, recorte, enquadramento e downloads em Python"}
@@ -98,10 +97,6 @@
     "pixelstudio -> formats": {"why": "os formatos de vídeo são de todos"},
     "pixelstudio -> scheduler": {"why": "a fila da máquina é de todos"},
     "scene3d -> audio": {"why": "a voz da prévia do 3D sai no mesmo volume da voz do anúncio"},
-    "scene3d -> animation": {
-      "debt_note": "a bancada do 3D pega um programa de medir da bancada da animação",
-      "debt": {"scene3d/bench/runner.py": ["animation/render/tools/dxgi-adapters.ps1"]}
-    },
     "scene3d -> scheduler": {"why": "a fila da máquina é de todos"},
     "scene3d -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "scene3d -> verticalad": {
@@ -130,7 +125,7 @@
         ]
       }
     },
-    "scheduler -> scripts": {"debt_note": "a medida da vez usa a execução dos testes", "debt": {"scheduler/measure_turn.py": ["testrunner"]}},
+    "scheduler -> scripts": {"why": "a medida da vez usa de propósito a árvore de processos dos testes, só na hora de medir", "door": ["testrunner"]},
     "skills/clipforge-animation-benchmarks -> audio": {"why": "a bancada compara vozes com os textos e as medidas da narração", "door": ["audio.narracao"]},
     "skills/clipforge-animation-benchmarks -> scheduler": {"why": "a fila da máquina é de todos"},
     "skills/clipforge-animation-composer -> audio": {"why": "a pausa real da narração se mede no som"},
@@ -148,19 +143,16 @@
     },
     "verticalad -> scene3d": {
       "why": "o anúncio pede o render do 3D pelo comando",
-      "door": ["-m scene3d.render"],
+      "door": ["-m scene3d.render", "scene3d"],
       "debt_note": "os dois se usam (achado 2)",
       "debt": {
-        "verticalad/scripts/comum/adlib.py": ["scene3d"],
         "verticalad/scripts/montagem/scene3d_source.py": ["scene3d.library.credits", "scene3d.validate.document", "scene3d.validate.edit"],
         "verticalad/scripts/montagem/scene_move.py": ["scene3d.validate"]
       }
     },
     "verticalad -> scheduler": {
       "why": "a fila da máquina é de todos",
-      "door": ["scheduler", "jobqueue", "render_lock", "whisper_lock", "measure_lock", "machine_usage"],
-      "debt_note": "o cache de montagem usa a trava interna da fila (achado 8)",
-      "debt": {"verticalad/scripts/comum/build_cache.py": ["whisper_lock._try_lock", "whisper_lock._unlock"]}
+      "door": ["scheduler", "jobqueue", "render_lock", "whisper_lock", "measure_lock", "machine_usage"]
     },
     "verticalad -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio; o endereço antigo do renderer também"},
     "worker -> verticalad": {
@@ -230,7 +222,7 @@
         "Api:Timeline",
         "Core:Transcripts"
       ],
-      "Api:(soltos)": ["Api:Data", "Api:Editing", "Api:Models", "Api:Scheduling", "Core:(raiz)", "Core:Editing", "Core:Transcripts"],
+      "Api:(soltos)": ["Api:Data", "Api:Models", "Api:Scheduling", "Core:(raiz)", "Core:Editing", "Core:Transcripts"],
       "Api:Animation": [
         "Api:(soltos)",
         "Api:Audio",
@@ -265,16 +257,16 @@
       ],
       "Api:Editing/Color": ["Api:(soltos)", "Api:Data", "Api:Editing", "Api:Models", "Api:Production", "Api:Scheduling", "Api:VisualAssets", "Core:Color", "Core:Editing"],
       "Api:Library": ["Api:(soltos)"],
-      "Api:Models": ["Api:(soltos)", "Core:Animation", "Core:Transcripts", "Core:VerticalAds"],
+      "Api:Models": ["Core:Animation", "Core:Transcripts", "Core:VerticalAds"],
       "Api:Motion": ["Api:(soltos)", "Api:Data", "Api:Models", "Core:(raiz)"],
-      "Api:Narration": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Scriptwriting", "Core:Transcripts"],
+      "Api:Narration": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:NarrationVoices", "Api:Production", "Api:Scriptwriting", "Core:Transcripts"],
       "Api:Opportunities": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:VisualAssets"],
       "Api:Planning": ["Api:Data", "Api:Models", "Api:Production"],
       "Api:Production": ["Api:(soltos)", "Api:Data", "Api:Models"],
       "Api:Publication": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Research", "Api:Scriptwriting", "Api:Timeline"],
       "Api:Radar": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Opportunities", "Api:Production"],
       "Api:Research": ["Api:Data", "Api:Models", "Api:Planning", "Api:Production", "Core:Animation"],
-      "Api:Scriptwriting": ["Api:Data", "Api:Models", "Api:Narration", "Api:Planning", "Api:Production", "Api:Research", "Core:(raiz)"],
+      "Api:Scriptwriting": ["Api:Data", "Api:Models", "Api:NarrationVoices", "Api:Planning", "Api:Production", "Api:Research", "Core:(raiz)"],
       "Api:Sources": ["Api:(soltos)", "Api:Data", "Api:Editing", "Api:Models", "Core:Editing"],
       "Api:Timeline": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Narration", "Api:Production", "Api:Scriptwriting", "Api:VisualAssets", "Core:Timeline"],
       "Api:VerticalAds": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Scheduling", "Core:VerticalAds"],
@@ -282,15 +274,10 @@
       "Core:Animation": ["Core:(raiz)", "Core:Audio", "Core:Motion", "Core:Transcripts"],
       "Core:Color": ["Core:Editing"],
       "Core:Editing": ["Core:(raiz)", "Core:Audio", "Core:Color", "Core:Motion"],
-      "Core:Transcripts": ["Core:Animation"],
       "Core:VerticalAds": ["Core:Color", "Core:Editing"]
     },
     "circles": [
-      "Api:(soltos) <-> Api:Editing",
-      "Api:(soltos) <-> Api:Models",
       "Api:Editing <-> Api:Editing/Color",
-      "Api:Narration <-> Api:Scriptwriting",
-      "Core:Animation <-> Core:Transcripts",
       "Core:Color <-> Core:Editing"
     ]
   }

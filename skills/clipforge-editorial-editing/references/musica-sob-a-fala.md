@@ -20,13 +20,38 @@ Em **Edição → Sequência → Montagem**, abra **Música sob a fala**:
 
 ## Pela API
 
-Importe em `/music-assets`, use o `id` devolvido em `put-music` e retire com `delete-music`. [Rotas e exemplo](../../../docs/index.html#api-musica-sequencia) No clipe num pedido só, é o campo `music`, em segundos. [Campos](../../../docs/index.html#api-montagem-clipe)
+Importe com `POST /music-assets`, ouça de novo em `/music-assets/{assetId}/content`, use o `id` devolvido em `put-music` e retire com `delete-music`. [Rotas e exemplo](../../../docs/index.html#api-musica-sequencia) No clipe num pedido só, é o campo `music`, em segundos. [Campos](../../../docs/index.html#api-montagem-clipe)
 
 ## Baixar sob a fala
 
 `duckDb` diz quantos dB a música desce enquanto alguém fala. Ela segue as palavras da transcrição, então acompanha cortes e trechos movidos. O usuário aprovou de ouvido 12 dB com a música em −6 dB (24/12). É a oferta da tela, não a regra de todo vídeo: uma gravação mais alta ou uma música mais cheia pede outro número.
 
 Um trecho com som e sem transcrição recusa a redução. Use **Legendar por palavra** nele, ou deixe só o volume.
+
+## Efeito sonoro numa sequência
+
+A sequência não tem faixa de efeito. O único lugar que aceita som de fora é o da música, e nele cabe um arquivo. Dá para pôr ali um WAV só de efeitos, com perdas. Conte-as ao usuário e só faça com o sim dele:
+
+- **Ocupa o lugar da música.** Para ter os dois, o arquivo já precisa chegar somado, e nenhum comando do ClipForge grava essa soma: `pista` grava só os efeitos, e `mixar` grava um MP4. Somar é um passo de FFmpeg, fora do programa, e depois disso não se muda um sem o outro.
+- **O tempo é o do vídeo, não o da fala.** Cortar, mover ou inserir um trecho antes do efeito o deixa fora do lugar, e nada avisa. Faça isso por último; mudou a montagem, refaça o WAV e troque a música.
+- **A redução e o volume pegam tudo.** Com `duckDb`, o efeito que cai sobre a fala desce junto. `gainDb` é um só; o volume de cada efeito vai na lista.
+- **Repetir repete os efeitos.** Faça o arquivo com a duração do vídeo e deixe `loop` desligado.
+
+Como fazer, com a montagem fechada:
+
+1. Leia `durationFrames` da versão e divida por 30: é a duração em segundos. Ache na prévia o segundo de cada efeito.
+2. Escreva `tempos.json`, com o vídeo como um plano só, e `lista.json`. `em` é quando o som começa; a ficha dele diz quanto depois vem o ataque:
+
+   ```json
+   {"dur": 12.0, "planos": [{"plano": 1, "ini": 0, "dur": 12.0}], "falas": []}
+   ```
+   ```json
+   [{"som": "patinho:triste", "plano": 1, "em": 3.2}]
+   ```
+3. `python -m audio pista lista.json tempos.json efeitos.wav`. Os sons que existem: [Som e música](../../clipforge-sound-and-music/SKILL.md).
+4. Importe o WAV e use `put-music` de 0 a `durationFrames`, com `fromSeconds` 0, sem `duckDb` nem `loop`. Ouça o trecho antes de entregar.
+
+Quem precisa de vários efeitos presos à imagem ou à fala tem isso, sem essas perdas, no [anúncio vertical](../../clipforge-vertical-ad/SKILL.md) e na [história](../../clipforge-story-animation/references/voz-e-som.md#3-trilha-e-efeitos).
 
 ## Quando algo é recusado
 

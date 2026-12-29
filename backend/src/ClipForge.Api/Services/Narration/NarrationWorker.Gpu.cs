@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using ClipForge.Api.Services.Production;
+using ClipForge.Api.Services.NarrationVoices;
 
 namespace ClipForge.Api.Services.Narration;
 
@@ -57,6 +58,14 @@ internal sealed record GpuModelSpec(
                 ("speech_tokenizer/model.safetensors", QwenTokenizer)], "clone",
             Voice(NarrationEngines.QwenCloneUser), NarrationEngines.PortugueseLanguages, "qwen_tts", SupportsStyle: false),
     ];
+
+    /// <summary>
+    /// Built-in and designed voices accept a style instruction (Qwen <c>instruct</c>, or an extension of the design
+    /// description). Clones follow only their reference clip and transcript: neither engine's cloning mode has an
+    /// instruction input.
+    /// </summary>
+    public static bool TakesStyle(string modelId) =>
+        Pinned.FirstOrDefault(spec => spec.Id == modelId)?.SupportsStyle == true;
 }
 
 /// <summary>

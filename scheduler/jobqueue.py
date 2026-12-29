@@ -83,7 +83,7 @@ _seq = itertools.count()               # unique names for several turns of one p
 if os.name == "nt":
     import msvcrt
 
-    def _try_lock(fh) -> bool:
+    def try_lock(fh) -> bool:
         fh.seek(LOCK_OFFSET)
         try:
             msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
@@ -91,20 +91,20 @@ if os.name == "nt":
         except OSError:
             return False
 
-    def _unlock(fh) -> None:
+    def unlock(fh) -> None:
         fh.seek(LOCK_OFFSET)
         msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
 else:
     import fcntl
 
-    def _try_lock(fh) -> bool:
+    def try_lock(fh) -> bool:
         try:
             fcntl.lockf(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB, 1, LOCK_OFFSET)
             return True
         except OSError:
             return False
 
-    def _unlock(fh) -> None:
+    def unlock(fh) -> None:
         fcntl.lockf(fh.fileno(), fcntl.LOCK_UN, 1, LOCK_OFFSET)
 
 
@@ -227,9 +227,9 @@ def _is_stale(path: Path, now_ns: int) -> bool:
         return False
     try:
         with open(path, "r+") as fh:
-            if not _try_lock(fh):
+            if not try_lock(fh):
                 return False
-            _unlock(fh)
+            unlock(fh)
             return True
     except OSError:  # vanished, or open/locked by its owner on Windows
         return False
@@ -309,7 +309,7 @@ def enqueue(queue: Path, command: str, label: str = "whisper_lock", priority: st
             continue
     fh.write(command)
     fh.flush()
-    if not _try_lock(fh):  # brand-new file: only fails if the OS has no byte-range locks
+    if not try_lock(fh):  # brand-new file: only fails if the OS has no byte-range locks
         fh.close()
         raise SystemExit(f"[{label}] não consegui travar o próprio ticket")
     return name, fh
@@ -317,7 +317,7 @@ def enqueue(queue: Path, command: str, label: str = "whisper_lock", priority: st
 
 def release(queue: Path, name: str, fh) -> None:
     try:
-        _unlock(fh)
+        unlock(fh)
     finally:
         fh.close()
         # Windows refuses to delete a file another process has open, and every waiting job opens each ticket when it looks
@@ -646,7 +646,7 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
             finally:
                 if active is not None:
                     _clear_running(queue, name)
-                    _unlock(active)
+                    unlock(active)
 
     try:
         with (queue.parent / "active.lock").open("a+b") as active:
@@ -658,7 +658,7 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
                 # an older copy of this script orders the queue differently.
                 live = live_tickets(queue, label)
                 first = shorts_first(queue)
-                if not ahead_of(me, live, first) and _try_lock(active):
+                if not ahead_of(me, live, first) and try_lock(active):
                     break
                 if leave is not None and leave():
                     raise Left

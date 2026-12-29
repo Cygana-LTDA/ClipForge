@@ -116,12 +116,12 @@ class Delivery:
     @contextmanager
     def _alone(self):
         with open(self.home / "mesa.lock", "a+b") as handle:
-            while not jq._try_lock(handle):
+            while not jq.try_lock(handle):
                 time.sleep(0.02)
             try:
                 yield
             finally:
-                jq._unlock(handle)
+                jq.unlock(handle)
 
     def _live(self) -> list[str]:
         return [ticket.name for ticket in jq.live_tickets(self.home, "entregas")]

@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import safe_write
-from whisper_lock import _try_lock, _unlock
+from whisper_lock import try_lock, unlock
 
 
 def file_stamp(path: Path) -> list | None:
@@ -85,9 +85,9 @@ def workspace_lock(root: Path):
     # Two CLI builds can use different work folders at once. A single folder cannot describe
     # two edits at once: timing, frames and receipts must all belong to the same build.
     with (root / ".build.lock").open("a+b") as active:
-        if not _try_lock(active):
+        if not try_lock(active):
             raise RuntimeError(f"{root}: build em andamento; use outro --work ou aguarde")
         try:
             yield
         finally:
-            _unlock(active)
+            unlock(active)

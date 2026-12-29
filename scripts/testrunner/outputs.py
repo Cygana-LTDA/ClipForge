@@ -32,7 +32,7 @@ def shared_output(suite: str, step: Step, poll: float = 0.5):
     checkout = hashlib.sha256(str(common.ROOT).lower().encode("utf-8")).hexdigest()[:16]
     with open(folder / f"{checkout}-{names[0]}.lock", "a+b") as handle:
         said = False
-        while not (jq._try_lock(handle) if writes else jq.try_lock_shared(handle)):
+        while not (jq.try_lock(handle) if writes else jq.try_lock_shared(handle)):
             if not said:
                 common.say(f"{suite}: esperando a outra rodada largar {names[0]}/dist")
                 said = True
@@ -40,7 +40,7 @@ def shared_output(suite: str, step: Step, poll: float = 0.5):
         try:
             yield
         finally:
-            (jq._unlock if writes else jq.unlock_shared)(handle)
+            (jq.unlock if writes else jq.unlock_shared)(handle)
 
 
 @contextmanager
@@ -60,11 +60,11 @@ def output_folder(suite: str, lane: str, poll: float = 0.5, wait: bool = True):
     while True:
         for name in names:
             with open(folder / f"{checkout}-{group}-{name}.lock", "a+b") as handle:
-                if jq._try_lock(handle):
+                if jq.try_lock(handle):
                     try:
                         yield name
                     finally:
-                        jq._unlock(handle)
+                        jq.unlock(handle)
                     return
         if not wait:
             yield None
@@ -95,7 +95,7 @@ def only_compiler():
     common.lock_dir().mkdir(parents=True, exist_ok=True)
     limit, told = time.monotonic() + BUILD_WAIT_S, False
     with open(common.lock_dir() / "compila.lock", "a+b") as handle:
-        while not (got := jq._try_lock(handle)) and time.monotonic() < limit:
+        while not (got := jq.try_lock(handle)) and time.monotonic() < limit:
             if not told:
                 common.say("espero a compilação de outra rodada, antes de entrar na fila")
                 told = True
@@ -104,7 +104,7 @@ def only_compiler():
             yield got
         finally:
             if got:
-                jq._unlock(handle)
+                jq.unlock(handle)
 
 
 def compile_first(plan: dict[str, list[str]], lane: str, env: dict[str, str], ram_mib: int, root: Path = common.ROOT, log: run_log.Log | None = None) -> dict[str, int]:

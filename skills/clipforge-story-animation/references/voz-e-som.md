@@ -2,6 +2,28 @@
 
 **Situação:** duas histórias já passaram por aqui com vozes geradas no site do ElevenLabs. O que está abaixo veio delas.
 
+Conteúdo: [História sem fala](#história-sem-fala) · [Conseguir as falas](#1-conseguir-as-falas) · [Medir e ajustar](#2-medir-e-ajustar) · [Trilha e efeitos](#3-trilha-e-efeitos) · [Conferir](#4-conferir)
+
+## História sem fala
+
+O que muda em cada passo, num lugar só. O resto do fluxo e os quatro portões continuam.
+
+| Passo | O que muda |
+|---|---|
+| Roteiro | Diga nele que ninguém fala, e o que conta a história no lugar: gesto, som, texto na tela. O arquivo `<nome>.falas.json` continua existindo, com a lista vazia: `[]`. Tire as falas de exemplo que o `novo.py` pôs. |
+| Planos | Todo plano leva `dur=`, em segundos, porque não há voz para dar o tempo. Sem ele, `video.py planos` para e pede. Tire `falas=` dos planos de exemplo. No `esqueleto.py`, plano sem duração sai com 2 s e a marca FALTA. |
+| Portão 3 | «Você aprova o vídeo mudo para eu pôr o som, ou quer ajustes?» Ninguém pergunta por vozes. |
+| Medir | Pule. `voz.py medir` responde «não há falas». Nada estica: a duração é a dos planos, e não há segundo `final` por causa da voz. |
+| Som | `-` no lugar da pasta de áudios. Os efeitos se prendem ao plano, com `{"plano": 14}`, e não à fala. |
+
+```powershell
+& $py -m audio mixar <video.mp4> <tempos.json> - <saida.mp4> --trilha <faixa.wav> --efeitos <lista.json>
+```
+
+- **Só com efeitos, ou só com música,** também vale. Sem nenhum dos dois, não há o que misturar: a entrega é o próprio MP4 mudo, e o portão 4 é sobre ele.
+- **Falas escritas, sem voz,** são outra opção: as falas existem no arquivo e aparecem na tela, com o tempo de ler ([legenda muda](direcao.md)). Aí a lista não é vazia, e `dur=` só é preciso no plano sem texto.
+- **Vídeo que volta ao começo sem emenda** pede que o som também dê a volta. O exemplo é `pixelstudio/historias/shiva-hd-por-dentro/trilha.py` ([Som](../../../audio/README.md)).
+
 ## 1. Conseguir as falas
 
 Um arquivo por fala, com o id no nome: `<nome>-f01.wav`. **Quem faz cada voz** se pergunta no passo 1, com o contexto, e fica escrito no roteiro; aqui, só confirme. Se ninguém perguntou, pergunte antes de tudo.

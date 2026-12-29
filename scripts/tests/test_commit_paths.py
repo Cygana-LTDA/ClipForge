@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import check_skills  # noqa: E402
 import commit_paths  # noqa: E402
 
 
@@ -283,24 +284,35 @@ name: clipforge-demo
 description: Does the demo. Use it for demos.
 metadata:
   version: "1.0.0"
+  requests: "faz a demo; mostra a demo; refaz a demo"
+  creates: "no: só mostra o que já existe"
+  why-own-skill: "Não é capítulo de clipforge-peer: a demo tem outro programa, outra tela e outro resultado."
 ---
 
 # Demo
 """
+PEER = SKILL.replace("clipforge-peer", "clipforge-x").replace("clipforge-demo", "clipforge-peer").replace("clipforge-x", "clipforge-demo").replace("a demo", "o par")
 BAD_SKILL = SKILL.replace("name: clipforge-demo", "name: outro")
 SCRIPTS = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
 def skilled(repo):
-    """The throwaway repository with the real checker and one Skill that passes it."""
+    """The throwaway repository with the real checker, one Skill that passes it and the one it is compared with."""
     skill = repo / "skills" / "clipforge-demo"
     skill.mkdir(parents=True)
     (repo / "scripts").mkdir()
     write(skill / "SKILL.md", *SKILL.splitlines())
     write(skill / "CHANGELOG.md", "## 1.0.0")
-    write(repo / "AGENTS.md", "## Skill routing", "`clipforge-demo`", "## Fim")
-    (repo / "scripts" / "check_skills.py").write_bytes((SCRIPTS / "check_skills.py").read_bytes())
+    peer = repo / "skills" / "clipforge-peer"
+    peer.mkdir()
+    write(peer / "SKILL.md", *PEER.splitlines())
+    write(peer / "CHANGELOG.md", "## 1.0.0")
+    write(repo / "skills" / "internas.json", '{"scripts/check_skills.py": "Confere as Skills; nenhum agente o usa num pedido."}')
+    write(repo / "AGENTS.md", "## Skill routing", check_skills.INDEX_BEGIN, check_skills.INDEX_END, "## Fim")
+    assert check_skills.Checker(repo).write_index()
+    for name in ("check_skills.py", "skills_catalog.py"):
+        (repo / "scripts" / name).write_bytes((SCRIPTS / name).read_bytes())
     git(repo, "add", ".")
     git(repo, "commit", "-m", "skill")
     return skill / "SKILL.md"

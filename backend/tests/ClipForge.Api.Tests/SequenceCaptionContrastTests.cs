@@ -82,7 +82,7 @@ public sealed partial class SequenceReviewTests
     [Fact]
     public void OnlyChosenColoursAreMeasuredAndAClearedOneIsNot()
     {
-        var delivered = new ClipForge.Api.Services.CaptionVisualStyle[] { ClipForge.Api.Services.CaptionStyles.Resolve(null, null) }[0];
+        var delivered = new ClipForge.Api.Models.CaptionVisualStyle[] { ClipForge.Api.Models.CaptionStyles.Resolve(null, null) }[0];
         var box = new CaptionWordBox("#FFFFFF", 0, 0, 0, 0, 0);
         Assert.Null(SequenceCaptionContrast.Colors(new(), delivered, true));
         Assert.Null(SequenceCaptionContrast.Colors(new(CaptionStyle: new(Box: true), Highlight: new("#FFFFFF", 1)), delivered, true));

@@ -368,6 +368,22 @@ def test_cache_dir_option_and_environment(tmp_path, monkeypatch):
     assert media_cache.root() == (tmp_path / "env").resolve()
 
 
+def test_the_old_folders_are_the_ones_of_this_checkout_and_of_the_main_one(tmp_path, monkeypatch):
+    """In a worktree, without the main checkout the old entries and the model are not found, and nothing says so."""
+    main, tree = tmp_path / "principal", tmp_path / "arvore"
+    ours = main / ".git" / "worktrees" / "arvore"
+    ours.mkdir(parents=True)
+    (ours / "commondir").write_text("../..\n", encoding="utf-8")
+    tree.mkdir()
+    (tree / ".git").write_text(f"gitdir: {ours.as_posix()}\n", encoding="utf-8")
+    here = Path(__file__).resolve().parents[3]
+    assert media_cache.REPO == here and media_cache.legacy_checkouts()[0] == here
+    monkeypatch.setattr(media_cache, "REPO", tree)
+    assert media_cache.legacy_checkouts() == [tree, main]
+    monkeypatch.setattr(media_cache, "REPO", main)
+    assert media_cache.legacy_checkouts() == [main]
+
+
 def test_old_checkout_cache_is_only_read_and_only_behind_the_default_root(tmp_path, monkeypatch):
     # until 12/2026 the default cache was inside each checkout: its entries still answer, new ones never go there
     monkeypatch.delenv(media_cache.ENV)

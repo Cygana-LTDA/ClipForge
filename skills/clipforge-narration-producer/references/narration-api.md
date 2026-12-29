@@ -1,6 +1,6 @@
 # Narração pela API local
 
-Conteúdo: [Motores e vozes](#motores-e-vozes) · [Teste de voz sem produção](#teste-de-voz-sem-produção) · [Configuração da máquina](#configuração-da-máquina) · [Transcrição da narração](#transcrição-da-narração) · [Audição e aceite](#audição-e-aceite) · [Cenários reproduzíveis](#cenários-reproduzíveis).
+Conteúdo: [Motores e vozes](#motores-e-vozes) · [Quem é cada voz](#quem-é-cada-voz) · [Teste de voz sem produção](#teste-de-voz-sem-produção) · [Configuração da máquina](#configuração-da-máquina) · [Transcrição da narração](#transcrição-da-narração) · [Audição e aceite](#audição-e-aceite) · [Cenários reproduzíveis](#cenários-reproduzíveis).
 
 Base padrão `http://127.0.0.1:5187/api`. Use `GET /narration-models` para IDs, versões, hashes e vozes disponíveis. As rotas abaixo estão sob `/production-projects/{productionProjectId}/narration`.
 
@@ -53,6 +53,55 @@ O perfil recebe `expectedScriptRevisionId`, `modelId` e `voice` (juntos, ou ambo
 | `invalid_narration_seed`, `invalid_narration_style` | Seed negativa; estilo vazio, longo ou com quebra de linha |
 
 O job recebe `scriptRevisionId`, `profileId`, `expectedRevisionId` e `regenerateParagraphIds` opcional. Use `null` explícito para a base na primeira geração. A regeneração seletiva exige o mesmo perfil e roteiro da revisão atual. A seleção usa IDs de parágrafo, e a audição e as decisões usam IDs de trecho da revisão gerada. Pronúncias do glossário são aplicadas ao texto de síntese. Pausas são aplicadas durante a montagem do WAV completo.
+
+## Quem é cada voz
+
+O que o código, a configuração e o catálogo dizem. Onde está «não sei», ninguém escreveu: gere um [teste](#teste-de-voz-sem-produção) e deixe o usuário ouvir, em vez de descrever a voz.
+
+| Voz | Idioma | Sexo | Idade | De onde vem |
+| --- | --- | --- | --- | --- |
+| `voxcpm2:clone-user`, `qwen:clone-user` | português do Brasil | o da pessoa | a da pessoa | gravação do próprio usuário; só narra quando ele pede |
+| `voxcpm2:designed-ptbr`, `qwen:designed-ptbr` | português do Brasil | homem | uns 30 anos | descrição escrita na configuração: narrador brasileiro, sotaque de São Paulo, tom médio para grave |
+| `qwen:ryan`, `qwen:aiden` | inglês | não sei | não sei | vozes prontas do Qwen3-TTS |
+| Kokoro `af_…` | inglês americano | mulher | não sei | o prefixo do nome diz idioma e sexo |
+| Kokoro `am_…`, como `am_michael` | inglês americano | homem | não sei | idem |
+| Kokoro `bf_…` | inglês britânico | mulher | não sei | idem |
+| Kokoro `bm_…` | inglês britânico | homem | não sei | idem |
+
+Não há voz de mulher em português, voz de criança nem outro idioma.
+
+**O que `style` muda.** Vale nas vozes desenhadas, em `qwen:ryan` e em `qwen:aiden`. Diz o jeito de falar: calmo, animado, sussurrado. Na voz desenhada ele entra depois da descrição, que pede para a pessoa continuar a mesma. Não é o caminho para trocar sexo, idade ou sotaque, e não há garantia do que sai. Clones e Kokoro o recusam. Outra `seed` dá outra tomada.
+
+**A voz desenhada muda pela configuração.** O texto em inglês de `Narration:Gpu:DesignedVoiceDescription` (`appsettings.json`, ou a variável `Narration__Gpu__DesignedVoiceDescription`, até 2.000 caracteres) descreve a pessoa, e outro texto faz outra voz em português, sem mudar código. Conte antes:
+
+- é uma descrição por vez, a mesma para as duas vozes desenhadas;
+- os perfis feitos com a descrição anterior param de gerar: a API confere o hash da voz. As narrações prontas continuam;
+- mudar a configuração da máquina e reiniciar a API é decisão do usuário;
+- uma voz descrita não foi ouvida por ninguém: teste antes de prometer.
+
+Um nome novo na lista, com as outras vozes no lugar, é mudança de código.
+
+### Testar outra descrição e voltar
+
+1. **Teste longe da API do usuário.** Suba outra, com banco vazio, que nasce com a descrição nova. A dele não muda nem reinicia:
+
+   ```powershell
+   $env:Narration__Gpu__DesignedVoiceDescription = '<a pessoa descrita em inglês>'
+   .venv\Scripts\python.exe scripts/dev_server.py api --port 5199 --minutes 60
+   ```
+
+   Noutro terminal, gere as falas com `composer.py voice-test … --voice voxcpm2-design/voxcpm2:designed-ptbr --api http://127.0.0.1:5199` ([exemplo](../../clipforge-animation-composer/references/narration.md#escolher-a-voz)). Os WAVs ficam em `--out`. Para outra descrição, feche a API, troque o texto e suba de novo. Fechar o terminal desfaz tudo.
+2. **O usuário ouviu e escolheu.** Guarde antes o texto que vale na API dele: o da variável, se ela existir, senão o do `appsettings.json`. Com o sim dele, ponha o novo na variável e reinicie a API.
+3. **Voltar.** Tire a variável, e volta a valer o `appsettings.json`; ou reponha o texto guardado, igual letra por letra. Reinicie. Os perfis antigos voltam a gerar, e os feitos com a outra descrição param.
+
+**Pediram uma voz que não existe?** Diga que não existe e ofereça, para o usuário escolher:
+
+1. a mais próxima da tabela, num teste curto com a fala do vídeo. Para voz de mulher em português isso quase não atende: fora o clone do usuário, só há a voz desenhada, que é de homem de uns 30 anos. Diga isso e ofereça logo a segunda;
+2. [outra descrição para a voz desenhada](#testar-outra-descrição-e-voltar), quando o idioma é português;
+3. a gravação de uma pessoa que concorde; o vídeo que recebe gravação é o de [história](../../clipforge-story-animation/references/voz-e-som.md#1-conseguir-as-falas) ou o gravado, não a produção narrativa;
+4. contar sem voz, se o tipo de vídeo deixar.
+
+Voz de pessoa real só com a gravação e o sim dela, nunca de criança, e nunca a partir de áudio de um serviço que proíba isso. Para comparar candidatas às cegas antes de pedir uma voz nova no código, há o [teste dos benchmarks](../../clipforge-animation-benchmarks/references/voice-workflow.md).
 
 ### Tomadas de um parágrafo
 

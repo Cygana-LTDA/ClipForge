@@ -400,3 +400,17 @@ def test_auto_face_window_past_the_end(tmp_path, monkeypatch):
     face.auto_face(src, 0.0, 3.0)                              # the window ends 2 s after the file
     assert seen and max(seen) <= 1.0 - 1 / 30                  # sampled inside the file, not held
     assert face.auto_face(src, 2.0, 3.0) is None               # nothing left to sample
+
+
+# ---------------------------------------------------------------- the command
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
+def test_the_command_says_the_frame_and_the_face_and_draws_them(tmp_path, monkeypatch, capsys):
+    video, picture = tmp_path / "a.mp4", tmp_path / "previa.png"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0x5a6e8c:s=360x640:r=30:d=0.3", str(video)], check=True)
+    monkeypatch.setattr(sys, "argv", ["face.py", str(video), "--face", "180,200", "--preview", str(picture)])
+    face.main()
+    said = capsys.readouterr()
+    answer = json.loads(next(line for line in (said.out + said.err).splitlines() if line.startswith("{")))
+    assert answer["frame"] == [360, 640] and (answer["x"], answer["y"]) == (180, 200)
+    assert picture.read_bytes().startswith(b"\x89PNG")

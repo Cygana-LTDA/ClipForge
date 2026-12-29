@@ -127,7 +127,7 @@ def window(command: str, poll: float = 2.0):
         finally:
             hand_over(folder, name)
     finally:
-        jq._unlock(ticket)
+        jq.unlock(ticket)
         ticket.close()
         scheduler._try_delete(folder / name, attempts=50)
 

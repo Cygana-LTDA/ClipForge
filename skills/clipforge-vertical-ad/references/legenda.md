@@ -6,7 +6,8 @@ Conteúdo:
 
 - [Posição e estilo da legenda](#posição-e-estilo-da-legenda): opções para mostrar ao usuário, campos e limites;
 - [Legenda × rosto conferida](#legenda--rosto-conferida): `faceChecked`;
-- [Trecho sem legenda](#trecho-sem-legenda): `hide`.
+- [Trecho sem legenda](#trecho-sem-legenda): `hide`;
+- [Legenda em outro idioma](#legenda-em-outro-idioma): o anúncio não tem.
 
 ## Posição e estilo da legenda
 
@@ -93,3 +94,9 @@ Quando a fala já está escrita na tela (a mensagem lida de um balão do painel,
 - O estágio `overlay` tira os grupos do trecho de `overlay/captions.js`; o `captions.js` da etapa `words` e o `timing.js` não mudam, então `--stages overlay` basta. As palavras continuam valendo para âncoras (`R1:combo`).
 - O trecho não conta para áreas seguras nem para legenda × rosto: não há legenda a medir.
 - O `text` continua sendo a fala aprovada: o `review.py` ainda compara a voz com ele, e a similaridade abaixo de 0,8 continua sendo problema. As divergências de palavra (`caption` e `elision`) não vão para a fila de escuta, porque não há legenda a corrigir; o trecho sai com `captionHidden: true` em `review.json`. O paper edit anota `legenda escondida (caption.hide)`.
+
+### Legenda em outro idioma
+
+O anúncio não tem. O `text` do trecho é a grafia da fala, casada palavra por palavra com o que o Whisper ouviu. Uma tradução ali não é recusada, mas as palavras que não foram ouvidas ficam com o tempo repartido por igual, a etapa `words` avisa que texto e voz não batem, e a revisão compara os dois e aponta problema. `language` só diz em que idioma a pessoa fala.
+
+Para a legenda traduzida, monte o vídeo na Edição ou como clipe montado: [como traduzir](../../clipforge-editorial-editing/references/legenda-e-titulo.md#legenda-em-outro-idioma). Lá não há a interface animada nem os efeitos do anúncio: diga isso ao usuário antes de trocar.

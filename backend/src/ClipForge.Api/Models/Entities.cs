@@ -1,5 +1,3 @@
-using ClipForge.Api.Services;
-
 namespace ClipForge.Api.Models;
 
 public sealed class Project

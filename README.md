@@ -1,71 +1,74 @@
 # ClipForge
 
-Aplicação local para importar vídeos autorizados, transcrever com
-faster-whisper, trocar pacotes editoriais versionados com o GPT, revisar
-candidatos e renderizar vídeos verticais com legendas via FFmpeg.
+Estúdio de vídeo que roda no seu computador. Ele importa vídeos autorizados, transcreve, corta, edita e também cria vídeos
+do zero: anúncios, carrosséis, animações narradas e histórias em pixel art, em pé ou deitados.
 
-A seleção editorial por modelo local foi removida. O ClipForge não instala,
-configura nem consulta Ollama. O intercâmbio inicial com GPT é manual por
-arquivos: o aplicativo exporta palavras indexadas e importa candidatos que são
-validados integralmente contra a revisão local.
+- **Local.** Mídia, banco, transcrição, vozes e renders ficam na máquina. O aplicativo não chama serviço de IA nenhum nem usa LLM local.
+- **Feito para trabalhar com um agente.** O Claude Code ou o Codex lê as [Skills](#trabalhar-com-um-agente) e usa os mesmos
+  comandos e a mesma API que a tela.
+- **A decisão é sua.** Estilo, cor, trilha e texto são escolhas do pedido. O ClipForge nunca publica nada.
 
-## Requisitos
+## O que ele faz
 
-- Windows 10/11;
-- .NET SDK 10;
-- Python 3.12;
-- Node.js 24 ou mais novo, com npm;
-- FFmpeg e ffprobe no `PATH` (a preparação avisa, sem parar, quando a versão
-  não é a testada);
-- Deno 2+ recomendado para yt-dlp; Node.js é o fallback.
+| Para | Na tela | Pelo agente (Skill) |
+|---|---|---|
+| Achar os melhores trechos de um vídeo longo e cortar | Projetos, Edição | `clipforge-clips-from-video` |
+| Editar um vídeo: cortes, legendas, enquadramento, zoom, B-roll, som, títulos | Edição | `clipforge-editorial-editing` |
+| Corrigir a cor ou dar um visual | Edição, painel Cor | `clipforge-color` |
+| Montar um anúncio vertical com pessoa gravada | Anúncios verticais | `clipforge-vertical-ad` |
+| Pôr a pessoa gravada numa sala 3D | | `clipforge-scene3d` |
+| Fazer um carrossel em vídeo | Carrossel em vídeo | `clipforge-motion-composer` |
+| Fazer uma animação narrada | Animação | `clipforge-animation-composer` |
+| Contar uma história com personagens em pixel art | | `clipforge-story-animation` |
+| Produzir um vídeo narrado, da pesquisa à entrega | Produção narrativa, Oportunidades, Planejamento | `clipforge-narrative-production` |
+| Gerar ou testar uma narração | Produção narrativa | `clipforge-narration-producer` |
+| Pesquisar tendências | Radar de Conteúdo | `clipforge-content-radar` |
+| Ver o que já existe para reusar: peças, trilhas, sons, marcas | Acervo | `clipforge-asset-library` |
+| Criar efeitos e música por código, tratar e misturar som | | `clipforge-sound-and-music` |
 
-O modelo Whisper padrão é `small.en`, executado localmente em CPU/int8. A
-primeira transcrição de um vídeo baixa o modelo; a narração nunca baixa
-([modelos da narração](#modelos-do-whisper-para-a-narração)). Nenhum runtime de
-LLM é necessário.
+Edição, animação e história saem em pé (1080 × 1920) ou deitadas (1920 × 1080). A produção narrada é só deitada, o anúncio e o
+Cenário 3D são só em pé, e o carrossel faz 4:5, 1:1 e 9:16 ([medidas](docs/index.html#formato-video)).
 
-## Preparação e execução
+## Começar
+
+Precisa de:
+
+- Windows 10 ou 11;
+- .NET SDK 10, Python 3.12 e Node.js 24 ou mais novo, com npm;
+- FFmpeg e ffprobe no `PATH` (a preparação avisa, sem parar, quando a versão não é a testada);
+- Deno 2 ou mais novo, recomendado para baixar do YouTube; sem ele, vale o Node.js.
+
+Na raiz do repositório:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
 powershell -ExecutionPolicy Bypass -File scripts/start.ps1
 ```
 
-Abra `http://127.0.0.1:5173`. A API usa
-`http://127.0.0.1:5187`. O primeiro `start.ps1` compila a API: se ele disser que
+Abra `http://127.0.0.1:5173`. A API fica em `http://127.0.0.1:5187`. O primeiro `start.ps1` compila a API: se ele disser que
 não respondeu a tempo, rode de novo.
 
-Isso basta para importar, transcrever e cortar. O resto se prepara quando for usar
-(os `.ps1` com o mesmo `powershell -ExecutionPolicy Bypass -File`):
+Isso basta para importar, transcrever, cortar e editar, e para as histórias em pixel art sem narração. A primeira transcrição
+baixa o modelo do Whisper (`small.en`, em inglês, na CPU).
+
+### O que se prepara quando for usar
+
+Os `.ps1` rodam com o mesmo `powershell -ExecutionPolicy Bypass -File`:
 
 | Para usar | Rode uma vez |
 |---|---|
-| Anúncio vertical | `npm install --prefix verticalad/renderer`, com Chrome ou Edge instalado |
-| Motor de animação e a página Acervo | `scripts/setup-animation.ps1` e o build ([Motor de animação](#motor-de-animação)) |
-| Cenário 3D (só no desktop) | `scripts/setup-scene3d.ps1 -Download` e `python -m scene3d.library fetch --download` |
-| Narração | `scripts/setup-narration.ps1` (abaixo) |
+| Anúncio vertical e carrossel em vídeo | `npm install --prefix verticalad/renderer`, com Chrome ou Edge instalado |
+| Animação e a página Acervo | [Motor de animação](#motor-de-animação) |
+| Cenário 3D (só no desktop com a RX) | `scripts/setup-scene3d.ps1 -Download` e `& .venv/Scripts/python.exe -m scene3d.library fetch --download` |
+| Narração por IA | [Narração](#narração) |
+| Recorte da pessoa sem fundo verde | `& .venv/Scripts/python.exe verticalad/scripts/recorte/matte.py --download` (modelo RVM, GPL-3.0) |
+| Limpador de voz da Edição | [Limpador de voz](#limpador-de-voz) |
 
-Para prévias compostas, o FFmpeg precisa aceitar grafos com
-`-/filter_complex` e oferecer libass, libx264 e AAC. Se o yt-dlp falhar com
-o runtime JavaScript, confira Deno e o setup do worker. O extrator de TikTok
-usa o extra `pin-curl-cffi` do yt-dlp. Para saber se o YouTube ainda funciona nesta
-máquina, sem baixar nada: `& .venv/Scripts/python.exe worker/youtube/health.py`.
+Fora o Whisper da primeira transcrição, programa e modelo só são baixados por um comando seu. Render, conferência e narração nunca
+baixam nada sozinhos.
 
-A narração local tem setup próprio. Com os arquivos licenciados do Kokoro
-ONNX v1.0 FP32 e seu catálogo de vozes, execute
-`scripts/setup-narration.ps1 -ModelFile CAMINHO_ONNX -VoicesFile CAMINHO_BIN`.
-O script valida os hashes e prepara `.venv-narration` e `models/kokoro`.
-As vozes de GPU (Qwen3-TTS e VoxCPM2, pt-BR e inglês) usam
-`scripts/setup-narration.ps1 -Gpu`, que confere o SHA-256 dos pesos fixados e
-nunca baixa modelos.
-
-O limpador de voz da Edição é opcional e roda na CPU. Baixe
-`deep-filter-0.5.6-x86_64-pc-windows-msvc.exe` da
-[versão 0.5.6 do DeepFilterNet](https://github.com/Rikorose/DeepFilterNet/releases/tag/v0.5.6)
-(27 MB, MIT ou Apache-2.0) e ponha em `%USERPROFILE%\.cache\clipforge\voice-cleaner\`, com esse nome.
-`Get-FileHash` tem de dar `75e11fa16445f560cb6b021521ddb89e89270d13b83089705d98776f58fd7915`; outro arquivo
-é recusado. A origem não publica essa soma
-([detalhes](docs/index.html#tratamento-voz-limpador)).
+Se o YouTube parar de baixar, `& .venv/Scripts/python.exe worker/youtube/health.py` diz se ele ainda funciona nesta máquina, sem
+baixar o vídeo. Se faltar o runtime JavaScript, confira o Deno e rode o `setup.ps1` de novo.
 
 ### Atualizar uma instalação
 
@@ -88,7 +91,93 @@ Com o app fechado e a fila vazia (`& .venv/Scripts/python.exe scheduler/schedule
 6. Pacote de animação exportado antes e ainda não importado: exporte de novo, porque
    o catálogo mudou.
 
-### Configuração da narração nesta máquina
+## Trabalhar com um agente
+
+Abra o repositório no Claude Code ou no Codex e peça em português: «faz um carrossel sobre X», «tira as pausas desse vídeo». O
+[`AGENTS.md`](AGENTS.md) traz as regras do repositório e a tabela que leva cada pedido à Skill certa. Cada Skill, em
+[`skills/`](skills/), ensina a usar uma parte do sistema; o padrão de escrita delas está em [`skills/README.md`](skills/README.md).
+
+Skill não escolhe estilo. O jeito de cada canal fica na ficha dele, em [`canais/`](canais/README.md).
+
+A escolha de trechos por um agente passa por arquivos: a tela exporta um pacote com as palavras numeradas, o agente devolve os
+candidatos por número de palavra, e o ClipForge confere tudo e calcula os tempos ([contrato](docs/index.html#editorial)).
+
+## O que há em cada pasta
+
+| Pasta | O que é |
+|---|---|
+| `backend/` | a API, o núcleo de regras (`ClipForge.Core`) e os testes deles |
+| `frontend/` | a tela, em React |
+| `worker/` | transcrição, recorte da pessoa, enquadramento que a segue e a verificação do YouTube |
+| `verticalad/` | o programa dos anúncios verticais ([guia](verticalad/README.md)) |
+| `animation/` | o motor de animação |
+| `pixelstudio/` | o estúdio de pixel art, com o acervo de personagens, lugares e objetos ([guia](pixelstudio/README.md)) |
+| `scene3d/` | o Cenário 3D, com o Blender ([guia](scene3d/README.md)) |
+| `audio/` | todo o som feito ou tratado por código, e a narração por IA ([guia](audio/README.md)) |
+| `formats/` | as medidas de vídeo que os módulos dividem |
+| `library/` | a lista única do que existe para reusar ([guia](library/README.md)) |
+| `radar/` | a pesquisa de tendências |
+| `skills/`, `canais/` | o que os agentes leem |
+| `scheduler/` | a fila que divide a CPU e a placa de vídeo ([guia](scheduler/README.md)) |
+| `scripts/` | preparação, partida, testes e conferências |
+| `docs/` | a [referência técnica](docs/index.html), as [pendências](docs/pendencias.md) e os planos |
+
+Cada assunto mora num módulo só, e `scripts/boundaries.py` confere quem pode usar quem
+([regras](docs/index.html#arquitetura-fronteiras)).
+
+## Onde ficam os arquivos
+
+Nada disto vai para o Git:
+
+| Pasta | O que guarda |
+|---|---|
+| `Clips/{projeto}/` | os cortes prontos, `{número} - {título}.mp4` |
+| `Clips/Originais/` | os vídeos baixados (instalação antiga que usa `videos/` continua valendo) |
+| `data/` | o banco SQLite, as transcrições, os projetos e os renders da API |
+| `artifacts/` | os trabalhos dos agentes, como cada anúncio em `artifacts/vertical-ad/` |
+| `voices/` | as suas gravações de referência para a voz clonada |
+| `%USERPROFILE%\.cache\clipforge\` | programas e modelos pesados: Blender, narração, recorte |
+
+### Backup e migrations
+
+1. Pare a API antes de copiar ou restaurar o banco.
+2. Preserve o SQLite, o WAL e o SHM do mesmo conjunto, quando presentes, e os
+   originais, transcrições e artefatos referenciados.
+3. A API copia e verifica o banco em `data\database\backups` antes de aplicar
+   migrations pendentes. A cópia cobre só o SQLite, não os artefatos.
+4. Rode a versão nova sobre uma cópia isolada. Verifique a integridade do banco,
+   as revisões atuais, os projetos e as saídas existentes antes de usar a base real.
+
+## Preparações detalhadas
+
+### Motor de animação
+
+O pacote `animation/` pede Node.js 24 ou mais novo.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-animation.ps1
+Push-Location animation
+npm run build
+Pop-Location
+```
+
+O script instala as dependências, baixa o `chrome-headless-shell` 159.0.8154.59 para
+`%USERPROFILE%\.cache\clipforge\chrome-headless-shell\` só quando ele falta, confere o SHA-256 e mostra a placa de vídeo escolhida.
+Um binário com outro hash nunca é sobrescrito: apague a pasta indicada e rode de novo. Refaça o `npm run build` depois de mudar
+modelos ou elementos. Para conferir a máquina, `GET /api/animation/environment`. Desenho e contratos:
+[docs/index.html#motor-animacao](docs/index.html#motor-animacao).
+
+### Narração
+
+A narração local tem setup próprio. Com os arquivos licenciados do Kokoro
+ONNX v1.0 FP32 e seu catálogo de vozes, execute
+`scripts/setup-narration.ps1 -ModelFile CAMINHO_ONNX -VoicesFile CAMINHO_BIN`.
+O script valida os hashes e prepara `.venv-narration` e `models/kokoro`.
+As vozes de GPU (Qwen3-TTS e VoxCPM2, pt-BR e inglês) usam
+`scripts/setup-narration.ps1 -Gpu`, que confere o SHA-256 dos pesos fixados e
+nunca baixa modelos.
+
+#### Configuração da narração nesta máquina
 
 Sem variáveis de ambiente: a API acha a narração por convenção. Os arquivos
 ficam divididos assim:
@@ -138,7 +227,7 @@ tamanho ou data de um arquivo mudam. Cada revisão de narração gerada é
 transcrita pelo Whisper do pipeline, com os modelos do cache local do Hugging
 Face.
 
-### Modelos do Whisper para a narração
+#### Modelos do Whisper para a narração
 
 A narração não procura modelo na rede. Instale uma vez, com internet:
 
@@ -152,164 +241,27 @@ Em português, o `medium` é usado quando está instalado. Se falta o modelo, o
 trabalho de transcrição falha e diz qual comando rodar; o áudio da narração fica
 pronto, e a transcrição pode ser pedida de novo.
 
-## Fluxos preservados
+### Limpador de voz
 
-- upload de MP4, MOV ou MKV com confirmação de autorização;
-- consulta e importação autorizada do YouTube e de VODs/clips da Twitch por yt-dlp;
-- importação autorizada de links em lote, com MP3 ou vídeo por item;
-- transcrição e retranscrição atômica com timestamps por palavra;
-- cache PCM mono/16 kHz do áudio do Whisper, identificado por SHA-256 do vídeo-fonte e reutilizado entre tentativas e reinicializações;
-- criação unitária ou em lote de cortes com renderização assíncrona automática;
-- numeração, título e descrição derivados da transcrição quando não informados;
-- legendas ASS animadas, destaque sincronizado de palavras e motion graphics;
-- consulta de lotes editoriais históricos;
-- ajuste ancorado em palavras, aprovação, rejeição e promoção de candidatos
-  históricos para `Clip`;
-- download de `clipforge.analysis-package` v1 e importação idempotente de
-  `clipforge.candidate-import` v2 (com compatibilidade v1), sem aceitar
-  timestamps externos;
-- avaliação humana por coorte e métricas de completude, gancho, payoff,
-  boundaries e redundância;
-- editor não destrutivo com timeline, waveform, crop, posição, volume, fades,
-  cues de legenda e undo/redo persistente;
-- preparação aprovada de lotes editoriais e importação manual de métricas reais;
-- download do resultado renderizado.
-
-Os MP4 finais são organizados automaticamente em
-`Clips\{Nome do Projeto}\{Número} - {Título}.mp4`. A pasta do projeto é criada
-no primeiro render e não há uma etapa manual de confirmação da renderização.
-Vídeos baixados ficam em `Clips\Originais`; instalações antigas que já apontam
-para `videos\` continuam válidas e nenhum arquivo é movido automaticamente.
-
-Análises antigas e seus candidatos continuam no SQLite. Novos lotes só nascem
-de importação explícita de arquivo; não há inferência local. Jobs `analyze`
-deixados como `queued` ou `running` por uma versão anterior são encerrados como
-`cancelled` no startup, sem apagar execuções, chunks ou candidatos.
-
-## Skill editorial
-
-A Skill versionada está em
-`skills/clipforge-editorial-selection/SKILL.md`. Use-a com o arquivo baixado na
-área **Pacotes e candidatos**. Ela faz cobertura cronológica
-completa em blocos e uma segunda passagem global para boundaries, diversidade,
-deduplicação e ranking; ela aceita
-`clipforge.analysis-package` v1 e responde somente com
-`clipforge.candidate-import` v2 contendo proveniência e `candidateDocument` v2;
-depois, importe esse JSON na mesma área.
-
-A Skill escolhe trechos e evidências por índices de palavras. O aplicativo
-valida o resultado, deriva os tempos localmente e mantém preview e aprovação
-humana antes de qualquer corte ou renderização.
-
-## Skill end-to-end
-
-A orquestração completa está em
-`skills/clipforge-end-to-end/SKILL.md`. Use-a quando o pedido incluir o fluxo
-inteiro de um projeto autorizado: retomada de estado, transcrição, exportação
-do pacote, seleção editorial em duas passagens, importação auditável, produção
-em pipeline, espera dos jobs e validação final dos MP4s. Ela encaminha cada
-etapa para as skills editorial, importadora e produtora sem duplicar seus
-contratos ou contornar a API local.
-
-## Motor de animação
-
-O motor de animação gera vídeos verticais a partir de um documento JSON
-versionado, pela API local em `/api/animation`. A Skill
-`skills/clipforge-animation-engine/SKILL.md` descreve o fluxo para agentes;
-as decisões de desenho e a especificação estão em `docs/index.html#motor-animacao`.
-
-Preparação (idempotente), na raiz do repositório. O pacote `animation/` pede
-Node.js 24 ou mais novo; o renderer, 22 ou mais novo.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-animation.ps1
-Push-Location animation
-npm run build
-Pop-Location
-```
-
-O script confere Node.js, npm, FFmpeg e ffprobe, roda `npm ci` em
-`animation/render` e em `animation/` (com `-SkipNpm`, rode você mesmo
-`npm ci` nas duas pastas antes do build: `npm ci && npm run build` em
-`animation/`), baixa o
-`chrome-headless-shell` 159.0.8154.59 para
-`%USERPROFILE%\.cache\clipforge\chrome-headless-shell\` só quando ele falta,
-confere o SHA-256 do executável e mostra a GPU escolhida com o LUID. Um
-binário com outro hash nunca é sobrescrito: apague a pasta indicada e rode de
-novo. `npm run build` em `animation/` gera `animation/dist/runtime/` (bundle
-com `build-info.json`) e `animation/dist/animation.manifest.json`; rode de novo
-depois de mudar templates ou elementos. A API recusa um bundle cujos arquivos
-não batem com `build-info.json`, e o renderer recusa um `runtime.js` diferente
-do `bundleSha256` da entrada (`render.bundle_mismatch`). Confira a máquina com
-`GET /api/animation/environment`.
-
-Saídas em `data/animation/`: revisões em `projects/{id}/revisions/`, PNGs de
-quadro e folhas de contato em `projects/{id}/previews/`, e cada render em
-`renders/{jobId}/animation.mp4` com `result.json` e `frame-hashes.json`. O
-render ocupa todas as vagas de trabalho pesado da API e a vaga de GPU da
-máquina (veja «Agendador da máquina»). Seção opcional
-`Animation` do `appsettings`: `Ffmpeg`, `Ffprobe`, `GpuMode`
-(`auto`, `gpu` ou `software`), `GpuNameHint` e `PreferHardwareEncoder`.
-
-Uso direto do renderer, para diagnóstico:
-`node animation/render/cli.mjs --input <render-input.json> [--dry-run]`.
-Os testes são as suítes `animation*` do `scripts/run_tests.py` (veja
-[Validação](#validação)).
-
-## Cenário 3D
-
-Salas 3D montadas por código no Blender 5.2.6, com a pessoa filmada recortada
-por cima, para o anúncio vertical. O escopo, as regras e os contratos estão em
-`docs/index.html` (seção «Cenário 3D»), as pendências em `docs/pendencias.md` e
-os comandos em `scene3d/README.md`. Render e
-prévias só rodam no desktop com a RX 9060 XT; o Blender e os assets CC0 ficam
-em `%USERPROFILE%\.cache\clipforge\` e só são baixados por comando explícito.
-
-A Skill `skills/clipforge-scene3d/SKILL.md` conduz a peça do roteiro aprovado
-ao anúncio. O documento de cena é escrito só pelos comandos de autoria, que
-validam antes de gravar e guardam as revisões em `revisoes/`:
-
-```powershell
-& .venv/Scripts/python.exe -m scene3d.author new --edit edit.json --out cena/scene.json `
-    --brand pixel --look sala-servidor-fria --room rack:sala-servidor:R1 --cast R1=leon
-& .venv/Scripts/python.exe -m scene3d.author event --document cena/scene.json --room rack `
-    --do flicker --target teto-fluorescente --word esbarra
-& .venv/Scripts/python.exe -m scene3d.boards --document cena/scene.json --words <work>/words.json `
-    --profile N1 --out pranchas
-& .venv/Scripts/python.exe -m scene3d.author attach --document cena/scene.json --edit edit.json --profile N6
-& .venv/Scripts/python.exe verticalad/scripts/montagem/build.py edit.json --work <work>
-```
-
-O `attach` declara a sala como fonte `scene3d` do `edit.json`; o build do
-anúncio renderiza a sala pela fila da máquina e reaproveita o cache por take do
-Cenário 3D. A entrega (perfil `N7`) só roda com a aprovação da peça pelo
-usuário, registrada com a frase literal dele (`python -m scene3d.approval
-record`). Aprovar não autoriza publicar.
+O limpador de voz da Edição é opcional e roda na CPU. Baixe
+`deep-filter-0.5.6-x86_64-pc-windows-msvc.exe` da
+[versão 0.5.6 do DeepFilterNet](https://github.com/Rikorose/DeepFilterNet/releases/tag/v0.5.6)
+(27 MB, MIT ou Apache-2.0) e ponha em `%USERPROFILE%\.cache\clipforge\voice-cleaner\`, com esse nome.
+`Get-FileHash` tem de dar `75e11fa16445f560cb6b021521ddb89e89270d13b83089705d98776f58fd7915`; outro arquivo
+é recusado. A origem não publica essa soma
+([detalhes](docs/index.html#tratamento-voz-limpador)).
 
 ## Configuração
 
-A configuração principal fica em
-`backend/src/ClipForge.Api/appsettings.json`.
-
-- `Storage`: raiz dos dados e limites de armazenamento;
-- `Youtube`: yt-dlp, runtime JavaScript, fila de importação de mídia e a verificação
-  diária do YouTube (`HealthCheck`, com `Enabled: false` para desligar);
-- `Worker`: Python, modelo Whisper, idioma, threads, lote e hotwords.
-- `JobQueue`: um download, uma transcrição e até dois renders. O orçamento
-  pesado (`HeavyWorkSlots`, 2) fica limitado às vagas de CPU do
-  `machine.json`. Sem o arquivo, a API roda um trabalho pesado por vez.
-
-O perfil padrão usa `small.en`, inglês, 10 threads e lote 8. Não altere o
-modelo sem uma regressão comparável de qualidade e sincronismo.
+A configuração da API fica em `backend/src/ClipForge.Api/appsettings.json`, e cada bloco está explicado em
+[docs/index.html#configuracao](docs/index.html#configuracao). Uma variável de ambiente com `__` no lugar de `:` vence o arquivo. Não
+troque o modelo padrão do Whisper sem comparar a qualidade e o tempo das palavras.
 
 ### Agendador da máquina
 
-Os scripts das Skills e a API dividem as vagas de CPU e de GPU do computador
-por um agendador em `%LOCALAPPDATA%\ClipForge\scheduler\`, fora do
-repositório (desenho em `docs/index.html#agendador-regras`). Há uma vaga de GPU
-por máquina. O número de vagas de CPU e os limites de uso vêm de um
-`machine.json` próprio de cada máquina. Sem o arquivo, roda um trabalho pesado
-por vez, com limites de 85%.
+A tela, os agentes e os testes dividem o computador por uma fila só. O número de trabalhos pesados ao mesmo tempo vem de um
+`machine.json` de cada máquina, em `%LOCALAPPDATA%\ClipForge\scheduler\`. Sem o arquivo, roda um por vez, com limites de 85%
+([regras da fila](docs/index.html#agendador-regras)).
 
 Crie o arquivo **num terminal do Windows**, fora do app do Claude. Um processo
 do app que cria uma pasta nova em `%LOCALAPPDATA%` a grava numa cópia
@@ -336,26 +288,7 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 - Um arquivo inválido é erro, nunca conserto: a API não sobe e os scripts
   param com a mensagem.
 - A API lê o arquivo na partida, então reinicie-a depois de mudar o arquivo.
-- `scheduler/scheduler.py --status` mostra:
-  - a configuração lida e as vagas ocupadas;
-  - o uso medido de CPU, RAM e VRAM da RX;
-  - a trava de medição;
-  - a fila, com os tickets da API marcados `API` e o motivo de cada espera;
-  - as cópias antigas dos scripts na fila de render.
-- O que cada trabalho declara está em
-  `scheduler/job-resources.json` (por etapa no build
-  do anúncio; o Blender das prévias declara pela sala). Um trabalho sem pico
-  medido ocupa a máquina inteira. `--status --json` dá o estado em JSON.
-- Troca de vez entre pedaços: um trabalho longo em pedaços (as etapas do build
-  do anúncio, as sessões do Blender do Cenário 3D) solta as vagas no fim de
-  cada pedaço e guarda o lugar com o tempo que falta, medido no próprio
-  trabalho. Uma prévia, ou um trabalho que acaba antes, roda nesse intervalo;
-  se ninguém espera, o trabalho longo segue sem esperar. Ele dá a vez no
-  máximo 3 vezes seguidas e nunca é interrompido no meio de um pedaço. O
-  `history.jsonl` da pasta do agendador registra o início e o fim de cada vez
-  e uma linha `hold` quando o limite de 3 é atingido.
-- Para medir um trabalho e preencher a linha dele, rode
-  `scheduler/scheduler.py --measure -- <comando>` com a máquina parada.
+- `scheduler/scheduler.py --status` mostra o que está rodando, a fila, o motivo de cada espera e o uso da máquina.
 
 ## Validação
 
@@ -366,42 +299,7 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 & .venv/Scripts/python.exe scripts/run_tests.py --full         # tudo, com os renders de verdade
 ```
 
-Rode os testes sempre por ele: `pytest` e `dotnet test` chamados direto não entram
-na fila da máquina e disputam o computador com um render
-(`docs/index.html#fila-recursos`).
-
-Um commit do `scripts/commit_paths.py` que mexe em `skills/` ou no `AGENTS.md` passa antes pelo `check_skills.py`.
-Para o `git commit` comum fazer o mesmo (opcional, por máquina; o Git deixa de ler `.git/hooks`):
+Rode os testes sempre por ele: `pytest` e `dotnet test` chamados direto não entram na fila da máquina e disputam o computador com um
+render. Quem mexe em `skills/` ou no `AGENTS.md` roda também o `scripts/check_skills.py`; o `scripts/commit_paths.py` já faz isso. Para
+o `git commit` comum fazer o mesmo (opcional, por máquina; o Git deixa de ler `.git/hooks`):
 `git config core.hooksPath scripts/git-hooks`
-
-Os testes do núcleo cobrem leitura de snapshots, índices globais, contrato de
-candidatos, mapeamento para timestamps, refinamento de boundaries,
-deduplicação e ranking determinístico. Os testes da API cobrem migrations,
-revisões, importação, download, mídia, revisão/promoção e fila. Os testes
-Python exercitam agrupamento de palavras e geração de SRT sem executar uma
-transcrição real.
-
-A suíte de Anúncios verticais usa FFmpeg, Node.js, as dependências de
-`verticalad/renderer` e Chrome ou Edge para os testes de
-render. Os casos de regressão de workspaces dependem dos artefatos locais.
-
-## Dados locais
-
-Banco, vídeos, transcrições, modelos e renders ficam fora do Git. Os renders
-finais ficam em `Clips\{Nome do Projeto}` e os downloads novos em
-`Clips\Originais`. O SQLite é
-evoluído por migrations; as tabelas e colunas de análises locais permanecem
-para compatibilidade histórica e não devem ser removidas de forma destrutiva.
-
-### Backup e migrations
-
-1. Pare a API antes de copiar ou restaurar o banco.
-2. Preserve o SQLite, o WAL e o SHM do mesmo conjunto, quando presentes, e os
-   originais, transcrições e artefatos referenciados.
-3. A API copia e verifica o banco em `data\database\backups` antes de aplicar
-   migrations pendentes. A cópia cobre só o SQLite, não os artefatos.
-4. Rode a versão nova sobre uma cópia isolada. Verifique a integridade do banco,
-   as revisões atuais, os projetos e as saídas existentes antes de usar a base real.
-
-Consulte a [arquitetura do ClipForge](docs/index.html) para componentes,
-fluxos, contratos, API e persistência.

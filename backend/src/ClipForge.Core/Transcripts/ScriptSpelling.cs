@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using ClipForge.Core.Animation;
 
 namespace ClipForge.Core.Transcripts;
 
@@ -182,7 +181,7 @@ public static class ScriptSpelling
             var (a, b) = from[i, j];
             var alike = a == 0 || b == 0 ? 0 : Alike(string.Concat(script[(i - a)..i].Select(item => item.Key)), string.Concat(heard[(j - b)..j].Select(item => item.Key)));
             var owner = script.Length == 0 ? 0 : script[Math.Clamp(i - 1, 0, script.Length - 1)].Owner;
-            var fits = string.Join(' ', script[(i - a)..i].Select(item => item.Text)).Length <= AnimationCaptionFix.MaxTextLength;
+            var fits = string.Join(' ', script[(i - a)..i].Select(item => item.Text)).Length <= CaptionText.MaxLength;
             steps.Add(new(new(i - a, i), new(j - b, j), owner, a == 1 && b == 1 && alike >= 1 && fits, alike >= AlikeLetters && fits));
             (i, j) = (i - a, j - b);
         }

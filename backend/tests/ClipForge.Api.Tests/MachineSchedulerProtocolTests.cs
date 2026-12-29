@@ -6,6 +6,7 @@ using ClipForge.Api.Services.Editing;
 using ClipForge.Api.Services.Narration;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Scheduling;
+using ClipForge.Api.Services.NarrationVoices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;

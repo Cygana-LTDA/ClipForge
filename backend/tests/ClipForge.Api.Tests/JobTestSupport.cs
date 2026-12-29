@@ -79,7 +79,7 @@ internal static class JobTestSupport
         var narration = Program.Value.GetRequiredService<NarrationService>();
         var definition = configuration is null ? ByKind.Value[job.Kind] : job.Kind switch
         {
-            JobKinds.Transcribe => ActivatorUtilities.CreateInstance<TranscriptionJob>(Program.Value, configuration).Definition,
+            JobKinds.Transcribe => ActivatorUtilities.CreateInstance<TranscriptionJobRunner>(Program.Value, configuration).Definition,
             JobKinds.NarrationTranscribe => NarrationJobs.Transcribe(narration, configuration),
             JobKinds.NarrationTestTranscribe => NarrationJobs.TestTranscribe(narration, configuration),
             _ => throw new ArgumentException($"A vez de {job.Kind} não depende da configuração.")
