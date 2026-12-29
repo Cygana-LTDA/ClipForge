@@ -21,26 +21,26 @@ const FOLDERS: Record<string, string> = {
   'planning': 'shared opportunities radar',
   'production/base': 'shared',
   'production/editorial': 'shared',
-  'production/narration': 'shared production/base',
+  'audio/narration': 'shared production/base',
   'production/assets': 'shared production/base',
   'production/timeline': 'shared',
   'production/publication': 'shared',
-  'production': 'shared production/base production/editorial production/narration production/assets production/timeline production/publication',
+  'production': 'shared production/base production/editorial audio/narration production/assets production/timeline production/publication',
   'clip': 'shared',
   'sequence/base': 'shared animation',
   'color': 'shared animation sequence/base',
   'sequence/captions': 'shared sequence/base',
   'sequence/framing': 'shared sequence/base',
-  'sequence/sound': 'shared sequence/base',
+  'audio/sequence': 'shared sequence/base',
   'sequence/overlays': 'shared animation sequence/base',
-  'sequence/finish': 'shared sequence/base color sequence/captions sequence/framing sequence/sound',
-  'sequence/review': 'shared sequence/base sequence/captions sequence/framing sequence/sound',
-  'sequence': 'shared animation sequence/base color sequence/captions sequence/framing sequence/sound sequence/overlays sequence/finish sequence/review',
+  'sequence/finish': 'shared sequence/base color sequence/captions sequence/framing audio/sequence',
+  'sequence/review': 'shared sequence/base sequence/captions sequence/framing audio/sequence',
+  'sequence': 'shared animation sequence/base color sequence/captions sequence/framing audio/sequence sequence/overlays sequence/finish sequence/review',
   'editing': 'shared clip sequence',
 }
 /** The document of the sequence holds what each part writes in it, so its base reads their types, and only with `import type`: nothing of them runs there. */
 const ONLY_TYPES: Record<string, string> = {
-  'sequence/base': 'color sequence/captions sequence/framing sequence/sound sequence/finish',
+  'sequence/base': 'color sequence/captions sequence/framing audio/sequence sequence/finish',
 }
 /** Who may read the code of the animation engine (animation/src, also by its name `@clipforge/animation`). Nothing else outside src/ is imported. */
 const ENGINE_READERS = 'shared animation sequence/base'

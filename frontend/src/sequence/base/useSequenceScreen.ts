@@ -3,7 +3,7 @@ import { request } from '../../shared/projectMedia'
 import type { FinishCapabilities, ZoomCapabilities } from './sequenceAssembly'
 import { sequenceScreen } from './sequenceFormat'
 import type { SequenceFormats } from './sequenceFormat'
-import type { MusicCapabilities } from '../sound/sequenceMusic'
+import type { MusicCapabilities } from '../../audio/sequence/sequenceMusic'
 
 export type SequenceCapabilities = { finishing: FinishCapabilities; zoom: ZoomCapabilities; music?: MusicCapabilities; formats?: SequenceFormats }
 export type CapabilitiesState = { value: SequenceCapabilities | null; error: string; reload: () => void }

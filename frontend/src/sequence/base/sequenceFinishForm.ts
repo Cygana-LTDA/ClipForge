@@ -2,7 +2,7 @@ import type { FinishKeys, FinishType, Operation, SequenceDocument, TextFinish, T
 import type { Grade } from '../../color/sequenceColor'
 import type { SourceFraming } from '../framing/sequenceFraming'
 import type { WordHighlight } from '../captions/sequenceWordBox'
-import type { AudioFinish, VoiceFinish } from '../sound/sequenceVoice'
+import type { AudioFinish, VoiceFinish } from '../../audio/sequence/sequenceVoice'
 
 export type FinishOperation = Extract<Operation, { op: 'finish-video' | 'finish-audio' | 'finish-text' | 'mix-track' }>
 export const isFinishing = (op: Operation['op']): op is FinishOperation['op'] =>

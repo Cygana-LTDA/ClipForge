@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { API, request } from '../../shared/projectMedia'
-import type { Operation, SequenceDocument } from '../base/sequenceAssembly'
-import SequenceAssetImport, { AssetCredits } from '../base/SequenceAssetImport'
+import type { Operation, SequenceDocument } from '../../sequence/base/sequenceAssembly'
+import SequenceAssetImport, { AssetCredits } from '../../sequence/base/SequenceAssetImport'
 import { assetSeconds, currentMusic, musicProblem, musicSeconds, musicStart, readMusic, secondsOf, withoutWords } from './sequenceMusic'
 import type { MusicAsset, MusicBed, MusicCapabilities, MusicOperation } from './sequenceMusic'
 

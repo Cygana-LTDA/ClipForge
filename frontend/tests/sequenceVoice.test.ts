@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Operation, SequenceDocument } from '../src/sequence/base/sequenceAssembly.ts'
 import { currentFinish, readFinishing } from '../src/sequence/base/sequenceFinishForm.ts'
-import { currentMix, describeVoice, soundTrackOf, voiceChoice, voiceNote, withPart } from '../src/sequence/sound/sequenceVoice.ts'
+import { currentMix, describeVoice, soundTrackOf, voiceChoice, voiceNote, withPart } from '../src/audio/sequence/sequenceVoice.ts'
 
 const keys = { gain: [{ frame: 0, value: -3, curve: 'linear' }] }
 const wind = { lowCut: 90, noise: 45 }

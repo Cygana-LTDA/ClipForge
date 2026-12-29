@@ -1,4 +1,4 @@
-import type { Operation, SequenceDocument } from '../base/sequenceAssembly'
+import type { Operation, SequenceDocument } from '../../sequence/base/sequenceAssembly'
 
 /** Music under the sequence (docs/index.html#musica-sequencia). `duckDb` is how much it goes down under speech; without it, nothing. */
 export type MusicBed = {
