@@ -104,8 +104,8 @@ class Work {
         return
       }
       case 'delete-caption':
-        this.pieces[at] = { ...piece, items: piece.items.filter(({ item }) => !item.id.endsWith(`:caption:${operation.cueId}`)),
-          entry: piece.entry && { ...piece.entry, input: { ...piece.entry.input, captions: piece.entry.input.captions.filter(cue => cue.id !== operation.cueId) } } }
+        this.pieces[at] = captioned({ ...piece,
+          entry: piece.entry && { ...piece.entry, input: { ...piece.entry.input, captions: piece.entry.input.captions.filter(cue => cue.id !== operation.cueId) } } })
     }
   }
 
@@ -180,10 +180,10 @@ class Work {
       const source = item.source && { ...item.source, ...along(item, start, end) }
       return start < end ? [{ trackId, item: { ...item, start: start + (at - begin - from) * unit, end: end + (at - begin - from) * unit, source } }] : []
     })
-    return { ...piece, items, segment: { ...segment, startFrame: at, endFrame: at + to - from, sourceStartSeconds, sourceEndSeconds: whole ? segment.sourceEndSeconds : segment.sourceStartSeconds + to / 30 },
+    return captioned({ ...piece, items, segment: { ...segment, startFrame: at, endFrame: at + to - from, sourceStartSeconds, sourceEndSeconds: whole ? segment.sourceEndSeconds : segment.sourceStartSeconds + to / 30 },
       entry: entry && { ...withEdges(entry, rangeOf(segment), { start: sourceStartSeconds, end: whole ? segment.sourceEndSeconds : segment.sourceStartSeconds + to / 30 }),
         startFrame: at, input: { ...entry.input, captions: entry.input.captions.flatMap(cue => cueWithin(cue, from / 30, to / 30)) },
-        videoFinish: later(entry.videoFinish, from), audioFinish: later(entry.audioFinish, from), textFinish: later(entry.textFinish, from) } }
+        videoFinish: later(entry.videoFinish, from), audioFinish: later(entry.audioFinish, from), textFinish: later(entry.textFinish, from) } })
   }
 
   /** A segment with more of the recording. What it has inside stays at its moment, `startFrames` later; the words that come in, only the server knows. */
@@ -196,12 +196,12 @@ class Work {
       return { ...item, start, end, source: item.source && { ...item.source, ...along(item, start, end) } }
     }
     const spans = ({ trackId, item }: Placed) => item.source || this.kindOf.get(trackId) === 'titles'
-    return { ...moved, segment: { ...segment, startFrame: at, endFrame: at + length, sourceStartSeconds: to.start, sourceEndSeconds: to.end },
+    return captioned({ ...moved, segment: { ...segment, startFrame: at, endFrame: at + length, sourceStartSeconds: to.start, sourceEndSeconds: to.end },
       items: moved.items.map(placed => spans(placed) ? { ...placed, item: longer(placed.item, this.unit(placed.trackId)) } : placed),
       hidden: Object.fromEntries(Object.entries(moved.hidden).map(([kind, item]) => [kind, item && longer(item, kind === 'audio' ? this.document.audioSampleRate / 30 : 1)])),
       entry: entry && { ...withEdges(entry, rangeOf(segment), to), startFrame: at,
         input: { ...entry.input, captions: entry.input.captions.map(cue => ({ ...cue, startSeconds: cue.startSeconds + startFrames / 30, endSeconds: cue.endSeconds + startFrames / 30 })) },
-        videoFinish: later(entry.videoFinish, -startFrames), audioFinish: later(entry.audioFinish, -startFrames), textFinish: later(entry.textFinish, -startFrames) } }
+        videoFinish: later(entry.videoFinish, -startFrames), audioFinish: later(entry.audioFinish, -startFrames), textFinish: later(entry.textFinish, -startFrames) } })
   }
 
   done(): SequenceDocument {
@@ -216,7 +216,7 @@ class Work {
         if (track.kind === 'music') return settled ? { ...track, items: track.items.map(item => ({ ...item, end: settled.endFrame })) } : track
         const mine = pieces.flatMap(({ items }) => items.flatMap(({ trackId, item }) => trackId === track.id ? item : []))
         if (!mine.length && !track.items.some(item => own.has(item.segmentId))) return track
-        return { ...track, items: [...track.items.filter(item => item.assetId || !own.has(item.segmentId)), ...mine].sort((a, b) => a.start - b.start) }
+        return { ...track, items: [...track.items.filter(item => item.assetId || !own.has(item.segmentId)), ...mine].sort((a, b) => a.start - b.start || (a.id < b.id ? -1 : 1)) }
       }) }
   }
 }
@@ -225,6 +225,29 @@ class Work {
 function along({ start, end, source }: TrackItem, from: number, to: number) {
   const at = (place: number) => Math.round(source!.startPts + (place - start) / (end - start) * (source!.endPts - source!.startPts))
   return { startPts: at(from), endPts: at(to) }
+}
+
+const captionMark = ':caption:'
+/** A place in seconds on the grid of frames. What was cut at a frame may come back from the seconds a hair beside it. */
+const onGrid = (seconds: number, round: (frames: number) => number) => { const near = Math.round(seconds * 30); return Math.abs(seconds * 30 - near) < 1e-6 ? near : round(seconds * 30) }
+/**
+ * The captions of a piece in frames, from their seconds, by the rule of the server (`Project`, SequenceAssembly.cs): a block of words leaves the frame that it
+ * would share with the next one. Cutting the items would keep that place empty after the next block went to the other piece.
+ */
+function captioned(piece: Piece): Piece {
+  const { segment, entry } = piece
+  if (!entry) return piece
+  const cues = entry.captionsEnabled ? entry.input.captions : []
+  const starts = cues.filter(cue => cue.words).map(cue => onGrid(cue.startSeconds, Math.floor)).sort((a, b) => a - b)
+  const old = new Map(piece.items.map(({ item }) => [item.id.slice(item.id.indexOf(captionMark) + captionMark.length), item]))
+  const items = cues.flatMap((cue): Placed[] => {
+    const from = onGrid(cue.startSeconds, Math.floor), end = onGrid(cue.endSeconds, Math.ceil)
+    const next = cue.words && starts.find(start => start > from)
+    const to = next ? Math.min(end, next) : end
+    return from < to ? [{ trackId: 'captions', item: { id: `${plain(segment.id)}${captionMark}${cue.id}`, segmentId: segment.id, source: null, text: cue.text, ...old.get(cue.id),
+      start: segment.startFrame + from, end: segment.startFrame + to } }] : []
+  })
+  return { ...piece, items: [...piece.items.filter(({ item }) => !item.id.includes(captionMark)), ...items] }
 }
 
 /** One of the pieces of a split, before it is cut: the fade of the other end belongs to the other piece, also when an edge is pulled back out. */

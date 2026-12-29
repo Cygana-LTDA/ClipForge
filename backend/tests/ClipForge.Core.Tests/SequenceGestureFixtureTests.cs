@@ -20,7 +20,15 @@ public sealed class SequenceGestureFixtureTests
     public void TheGestureDoesWhatTheScreenShows(string name)
     {
         var item = Fixture["cases"]!.AsArray().Single(item => item!["name"]!.GetValue<string>() == name)!;
-        var result = Summary(Apply(Fixture["document"]!.Deserialize<SequenceDocument>(Json)!, item["operations"]!.Deserialize<AssemblyOperation[]>(Json)!));
+        var document = Fixture["document"]!.Deserialize<SequenceDocument>(Json)!;
+        // Blocks of words, in the last segment of this case only: without a transcript they could not be stretched in the other ones.
+        if (item["words"] is { } words)
+        {
+            var last = document.Assembly!.Segments[^1];
+            var captions = words["captions"]!.Deserialize<SequenceCaption[]>(Json)!;
+            document = document with { Assembly = document.Assembly with { Segments = [.. document.Assembly.Segments.SkipLast(1), last with { Input = last.Input with { Captions = captions } }] } };
+        }
+        var result = Summary(Apply(document, item["operations"]!.Deserialize<AssemblyOperation[]>(Json)!));
         Assert.True(JsonNode.DeepEquals(item["result"], result), result.ToJsonString());
     }
 
