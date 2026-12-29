@@ -93,3 +93,7 @@ export function plainReason(message: string): string {
   return place + said.replace(aside, '').replace(/^([xy])(?=:| )/, (_, axis: string) => axis === 'x' ? '«Lugar na horizontal»' : '«Lugar na vertical»')
     .replace(known, (_, name: string) => `«${controls[name]}»`)
 }
+
+/** What is asked from Edição. Elsewhere a message may be about a file that the person brought, and «recarregue a página» would hide what is wrong in it. */
+const ofEditing = /^\/(?:clips|color|projects\/[^/]+\/(?:sequence|clips|source-pieces))(?:[/?]|$)/
+export const reasonOfAnswer = (url: string, message: string) => ofEditing.test(url) ? plainReason(message) : message

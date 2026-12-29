@@ -1,4 +1,4 @@
-import { plainReason } from './plainReason.ts'
+import { reasonOfAnswer } from './plainReason.ts'
 
 export const API = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 
@@ -12,11 +12,11 @@ export type Job = { id: string; kind: string; status: string; progress: number; 
 
 export class RequestError extends Error {
   readonly status: number
-  /** Why the server refused, as data (docs/index.html#cor-recusas): the colour makes its sentence from here, and the others show the message, already in plain words. */
+  /** Why the server refused, as data (docs/index.html#cor-recusas): the colour makes its sentence from here, and the others show the message. */
   readonly refusal?: { code: string; layer?: string; part?: string; away?: boolean; values?: Record<string, string | number | boolean> }
 
   constructor(status: number, message: string, refusal?: RequestError['refusal']) {
-    super(plainReason(message))
+    super(message)
     this.status = status
     this.refusal = refusal
   }
@@ -35,7 +35,7 @@ export async function requestResponse(url: string, init?: RequestInit): Promise<
   const response = await fetch(`${API}${url}`, init)
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
-    throw new RequestError(response.status, body.error || body.detail || `Falha na requisição (${response.status})`, body.refusal)
+    throw new RequestError(response.status, reasonOfAnswer(url, body.error || body.detail || `Falha na requisição (${response.status})`), body.refusal)
   }
   return response
 }

@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { plainReason } from '../src/shared/plainReason.ts'
+import { plainReason, reasonOfAnswer } from '../src/shared/plainReason.ts'
 
 test('a message that names a field of the document reaches the person in the words of the form', () => {
   assert.equal(plainReason('A caixa da palavra exige captionStyle, sem o fundo da linha (box): escolha uma caixa ou a outra.'),
@@ -22,6 +22,12 @@ test('the number of the operation stays, because the sequence reads it', () => {
 test('what names nothing of the program passes as it came, also with the name of a file of the person', () => {
   for (const said of ['Este trecho é curto demais.', 'O FFmpeg não abriu a gravação: MinhaViagem-final.mov', 'Volume: use um valor entre −60 e 12.', '', 'Linha um.\nLinha dois.'])
     assert.equal(plainReason(said), said)
+})
+
+test('only the answers to Edição change, because elsewhere the message is about a file the person brought', () => {
+  const broken = 'O arquivo não contém um único JSON válido: falta uma chave na linha 3.'
+  for (const url of ['/projects/a1/analyses/import', '/projects', '/downloads/dependencies', '/library']) assert.equal(reasonOfAnswer(url, broken), broken)
+  for (const url of ['/projects/a1/sequence/operations/apply', '/projects/a1/clips', '/clips/b2/edit', '/color/luts']) assert.notEqual(reasonOfAnswer(url, 'O requestId já pertence a outro pedido.'), 'O requestId já pertence a outro pedido.')
 })
 
 const operations = ['add-track', 'put-caption', 'layout-caption', 'delete-caption', 'word-captions', 'finish-video', 'finish-audio', 'finish-text', 'mix-track', 'put-broll', 'delete-broll', 'put-graphics',
