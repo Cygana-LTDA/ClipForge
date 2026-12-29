@@ -34,7 +34,7 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "worker": (Step("pytest", "worker/tests"),),
     "animation-composer": (Step("pytest", "skills/clipforge-animation-composer/tests"),),
     "motion-composer": (Step("pytest", "skills/clipforge-motion-composer/tests"),),
-    "clip-producer": (Step("pytest", "skills/clipforge-clip-producer/tests"),),
+    "clip-producer": (Step("pytest", "skills/clipforge-clips-from-video/tests"),),
     "animation-benchmarks": (Step("pytest", "skills/clipforge-animation-benchmarks/tests/voice"),
                              Step("node", "skills/clipforge-animation-benchmarks/tests/render/helpers.test.mjs")),
     "core": (Step("dotnet", "backend/tests/ClipForge.Core.Tests/ClipForge.Core.Tests.csproj"),),
@@ -176,9 +176,9 @@ AD_USED_ONLY_IN = {("ad_sound", "music"): {"cmd_apply", "update_stems"}, ("ad_so
 # Tests of `montagem` that no other file imports: a change in one of them, with the file it tests, runs only itself.
 AD_BUILD_TESTS = ("ad_color", "build_incremental", "build_music_endings", "build_plan", "build_range", "build_turns", "code_in_keys",
                   "overlay_browser", "overlay_color", "overlay_folder", "scene3d_mattes", "scene3d_source", "site_source", "voice_sync")
-# The api tests that read the fixtures of a production Skill.
-SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests", "research-dossier": "ResearchDossierServiceTests",
-                      "publication-packager": "PublicationArchiveTests"}
+# The api tests that read each fixture of the narrative production Skill, by the start of the file name.
+SKILL_FIXTURES_API = {"script": "EnglishScriptServiceTests", "google-trends": "OpportunityServiceTests", "research-import": "ResearchDossierServiceTests",
+                      "publication": "PublicationArchiveTests"}
 # The Cenário 3D tests that go through the ad's own code (scene3d/person/adlink.py), and the subjects it uses.
 AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_edit.py", "test_feet.py", "test_fit.py",
                     "test_front.py", "test_lint.py", "test_moves.py", "test_person.py", "test_relight.py", "test_stance.py"]
@@ -328,11 +328,11 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"verticalad/renderer/(motion|svg)\.cjs$", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
     (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),
     (r"skills/clipforge-(motion-composer)/(?!.*\.md$)", {"motion-composer": None}),
-    (r"skills/clipforge-(clip-producer)/(?!.*\.md$)", {"clip-producer": None}),
+    (r"skills/clipforge-(clips-from-video)/(?!references/|.*\.md$)", {"clip-producer": None}),
     (r"skills/clipforge-animation-benchmarks/(?!.*\.md$)", {"animation-benchmarks": None}),
-    (r"skills/clipforge-editorial-selection/references/fixtures/", {"core": None}),
-    *((rf"skills/clipforge-{skill}/fixtures/", {"api": ["--filter", f"FullyQualifiedName~{tests}"]})
-      for skill, tests in SKILL_FIXTURES_API.items()),
+    (r"skills/clipforge-(clips-from-video)/references/fixtures/", {"core": None}),
+    *((rf"skills/clipforge-narrative-production/fixtures/{name}[.-]", {"api": ["--filter", f"FullyQualifiedName~{tests}"]})
+      for name, tests in SKILL_FIXTURES_API.items()),
     (r"skills/clipforge-vertical-ad/brands/", {"scene3d": ["test_registry.py"]}),
     # the texts that name the studio's files
     (r"(pixelstudio/.*\.md|skills/clipforge-story-animation/.*)$", {"pixelstudio": ["test_organizacao.py"]}),

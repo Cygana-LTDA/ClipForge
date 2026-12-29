@@ -81,7 +81,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["pixelstudio/README.md"], {"audio": ["test_acervo_do_som.py"], "pixelstudio": ["test_organizacao.py"]}),
     (["pixelstudio/historias/shiva-plantao/video.py"], {"pixelstudio": ["test_historias.py"]}),
     (["pixelstudio/historias/shiva-plantao/LEIA.md"], {"audio": ["test_acervo_do_som.py"], "pixelstudio": ["test_historias.py", "test_organizacao.py"]}),
-    (["skills/clipforge-publication-packager/fixtures/a.json"],
+    (["skills/clipforge-narrative-production/fixtures/publication-manifest.example.json"],
      {"scripts": [], "api": ["--filter", "FullyQualifiedName~PublicationArchiveTests"]}),
     (["backend/tools/ClipForge.Color/ColorTables.cs"], {"core": ["--filter", "FullyQualifiedName~ColorProgram"], "vertical-ad": ["test_ad_color.py"]}),
     (["backend/src/ClipForge.Core/Color/Grading.cs"], {"core": [], "api": [], "vertical-ad": ["test_ad_color.py"]}),
@@ -123,7 +123,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["pixelstudio/comandos/imagens.py"], {"pixelstudio": [], "library": []}),
     (["animation/scripts/lib/preview-plan.ts"], {"animation": [], "library": []}),
     (["animation/scripts/preview.ts"], {"animation": [], "library": []}),
-    (["skills/clipforge-clip-producer/tests/test_produce_clips.py"], {"scripts": [], "clip-producer": []}),
+    (["skills/clipforge-clips-from-video/tests/test_produce_clips.py"], {"scripts": [], "clip-producer": []}),
     (["verticalad/README.md"], {"scripts": []}),
     # the shared video formats: only the tests that compare the copies, never a whole suite
     (["formats/formats.json"], suite_map.FORMAT_PARITY),
