@@ -1,8 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
-using ClipForge.Api.Models;
 
-namespace ClipForge.Api.Services;
+namespace ClipForge.Api.Models;
 
 public sealed record PipelineStageTiming(
     long DurationMilliseconds,

@@ -107,7 +107,7 @@ Linhas e arquivos foram medidos. «Usam» conta quem importa a peça. As listas 
 | Arquivos soltos → Edição, pelo aviso de fonte | `MissingFont` sai de `Editing/SequenceTextWarnings.cs` para `Services/CutFontWarning.cs`. `InstalledFonts` sai de `Editing/FontMetrics.cs` para `Services/InstalledFonts.cs`, junto com `Unreadable`, de que ela depende. `EditDocument` e os registros dele saem de `EditRevisionService.cs` para `EditDocument.cs` |
 | Arquivos soltos → Edição, por «quem pediu» | `ApiClient`, `EditorClient`, `ClientHeader` e `ClientOf` saem de `EditorActivityService.cs` para `Services/RequestClient.cs` |
 | Modelos → arquivos soltos | `CaptionStyles.cs`, `ClipAppearance.cs`, `PipelineTimings.cs` e o registro `DownloadProgress` vão para `Models/`: só dependem dos modelos. A classe `TranscriptionJob` vira `TranscriptionJobRunner`, porque o conferidor a confunde com o campo do mesmo nome |
-| Roteiro → Narração | `NarrationEngines.cs` e `NarrationVoiceProfileDocument` vão para `Services/Voices/`, usada pelos dois. `library/exporters/voices.py` lê o arquivo no endereço novo |
+| Roteiro → Narração | `NarrationEngines.cs` e `NarrationVoiceProfileDocument` vão para `Services/NarrationVoices/`, usada pelos dois. `library/exporters/voices.py` lê o arquivo no endereço novo |
 | Core: transcrição → animação | O limite de 80 letras vira uma constante em `Transcripts/`; `AnimationCaptionFix` e `ScriptSpelling` leem dela |
 
 O namespace acompanha a pasta, como em toda a casa. Nenhuma entidade do banco muda de lugar, então não há migração.
@@ -253,6 +253,7 @@ Vale se a decisão 2 for **a**.
 - **Testes por pasta na API (pendência 231).** Regras no mapa para `Narration`, `Motion`, `Library`, `Opportunities`, `Radar`, `Sources`, `Timeline` e `Publication`: na simulação, cada uma chama de 1 a 13 arquivos de teste, de 132. Antes de ligar, provar cada regra: um erro proposital na pasta tem de ser pego pelos testes escolhidos. O `--full` continua rodando tudo.
 - **`boundaries.json`:** nenhuma ligação com «debt»; portas de `media`, `carousel`, `verticalad` e `scene3d`; marcas contra segunda lista de navegador, segundo carregador da rede de recorte e segundo detector de rosto.
 - **Documentação:** `docs/index.html#arquitetura-fronteiras` e as seções que citam os arquivos movidos; mapa do repositório no `AGENTS.md`, que tem limite de 200 linhas e já está nelas: duas linhas entram e duas saem; `README.md`; `CHANGELOG.md` das Skills tocadas. A pendência feita sai da lista.
+- **Retirar o retrato:** depois do último `confere`, em que só podem restar diferenças dos casos de `EXPECTED`, cada uma julgada por escrito, saem do repositório `scripts/retrato_modulos.py`, `scripts/retrato/`, o teste deles e a linha em `skills/internas.json`.
 - **Outras máquinas:** depois de receber a versão, instalar a peça do carrossel (decisão 3). Os caches continuam valendo.
 
 ## 5. O paralelismo
@@ -312,7 +313,7 @@ O `.csproj` pega arquivos novos sozinho, então as etapas 2 e 7 não precisam de
 
 ### Os arquivos que todos disputam
 
-Um dono só: a coordenação. São `scripts/suite_map.py`, `scripts/boundaries.json`, `scheduler/job-resources.json`, `scripts/test-time/existing.json`, `scripts/commit_checkout.py`, `AGENTS.md`, `README.md`, `docs/index.html` e `docs/pendencias.md`. Nenhum está na lista de uma etapa; foi conferido.
+Um dono só: a coordenação. São `scripts/suite_map.py`, `scripts/boundaries.json`, `scheduler/job-resources.json`, `scripts/test-time/existing.json`, `scripts/commit_checkout.py`, `AGENTS.md`, `README.md`, `docs/index.html`, `docs/pendencias.md` e `skills/internas.json`, a lista dos programas que nenhuma Skill ensina, cujas chaves são caminhos: as etapas 6 e 8 mudam `motion.cjs`, `svg.cjs` e `verticalad_page.py` de pasta. Nenhum está na lista de uma etapa; foi conferido.
 
 1. **Antes da onda**, a coordenação faz um commit de preparo no ramo do plano: a pasta nova com um `__init__.py` ou `README.md`, o módulo e a porta em `boundaries.json`, a suíte e as regras novas no mapa. As frentes saem desse commit.
 2. **Durante a onda**, a frente não edita esses arquivos. Ela roda `python scripts/boundaries.py`: só podem aparecer linhas «dívida paga», «ligação acabou», «círculo desfeito» ou «não usa mais». Uma «ligação nova» é erro da frente.
@@ -382,7 +383,7 @@ Se for para parar cedo, a onda 2 é o melhor lugar. O item da etapa 10 sobre tes
 - raiz e `Models/`: `ClipForgeServices.cs`, `Entities.cs`, `NarrationEntities.cs`, + `CaptionStyles.cs`, + `ClipAppearance.cs`, + `PipelineTimings.cs`
 - `Services/`: `EditRevisionService.cs`, `ClipEndpoints.cs`, `YoutubeDownloadService.cs`, `CaptionStyles.cs`, `ClipAppearance.cs`, `PipelineTimings.cs`, `JobQueue.cs`, `JobEndpoints.cs`, `TranscriptionJob.cs`, + `EditDocument.cs`, + `CutFontWarning.cs`, + `InstalledFonts.cs`, + `RequestClient.cs`
 - `Services/Editing/`: `SequenceTextWarnings.cs`, `FontMetrics.cs`, `EditorActivityService.cs`, `SequenceAss.cs`, `SequenceAssemblyService.cs`, `SequenceEndpoints.cs`, `SequenceMontageService.cs`
-- `Services/Narration/`, `Services/Scriptwriting/` e + `Services/Voices/`: os que usam `NarrationEngines` ou `NarrationVoiceProfileDocument`
+- `Services/Narration/`, `Services/Scriptwriting/` e + `Services/NarrationVoices/`: os que usam `NarrationEngines` ou `NarrationVoiceProfileDocument`
 
 E mais: em `ClipForge.Core/`, `Transcripts/ScriptSpelling.cs`, + `Transcripts/CaptionText.cs`, `Animation/AnimationDocumentValidation.CaptionFixes.cs`; em `ClipForge.Api.Tests/`, `MachineSchedulerProtocolTests.cs`, `NarrationServiceTests.cs`, `NarrationWorkerGpuTests.cs`, `TimelineServiceTests.cs` e o teste novo das rotas; `library/exporters/voices.py`. O compilador pode pedir um `using` em outros arquivos de `backend/`: pode, menos nos sete reservados.
 

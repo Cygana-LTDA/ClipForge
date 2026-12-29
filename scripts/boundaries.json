@@ -229,7 +229,7 @@
         "Api:Timeline",
         "Core:Transcripts"
       ],
-      "Api:(soltos)": ["Api:Data", "Api:Editing", "Api:Models", "Api:Scheduling", "Core:(raiz)", "Core:Editing", "Core:Transcripts"],
+      "Api:(soltos)": ["Api:Data", "Api:Models", "Api:Scheduling", "Core:(raiz)", "Core:Editing", "Core:Transcripts"],
       "Api:Animation": [
         "Api:(soltos)",
         "Api:Audio",
@@ -264,16 +264,16 @@
       ],
       "Api:Editing/Color": ["Api:(soltos)", "Api:Data", "Api:Editing", "Api:Models", "Api:Production", "Api:Scheduling", "Api:VisualAssets", "Core:Color", "Core:Editing"],
       "Api:Library": ["Api:(soltos)"],
-      "Api:Models": ["Api:(soltos)", "Core:Animation", "Core:Transcripts", "Core:VerticalAds"],
+      "Api:Models": ["Core:Animation", "Core:Transcripts", "Core:VerticalAds"],
       "Api:Motion": ["Api:(soltos)", "Api:Data", "Api:Models", "Core:(raiz)"],
-      "Api:Narration": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Scriptwriting", "Core:Transcripts"],
+      "Api:Narration": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:NarrationVoices", "Api:Production", "Api:Scriptwriting", "Core:Transcripts"],
       "Api:Opportunities": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:VisualAssets"],
       "Api:Planning": ["Api:Data", "Api:Models", "Api:Production"],
       "Api:Production": ["Api:(soltos)", "Api:Data", "Api:Models"],
       "Api:Publication": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Research", "Api:Scriptwriting", "Api:Timeline"],
       "Api:Radar": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Opportunities", "Api:Production"],
       "Api:Research": ["Api:Data", "Api:Models", "Api:Planning", "Api:Production", "Core:Animation"],
-      "Api:Scriptwriting": ["Api:Data", "Api:Models", "Api:Narration", "Api:Planning", "Api:Production", "Api:Research", "Core:(raiz)"],
+      "Api:Scriptwriting": ["Api:Data", "Api:Models", "Api:NarrationVoices", "Api:Planning", "Api:Production", "Api:Research", "Core:(raiz)"],
       "Api:Sources": ["Api:(soltos)", "Api:Data", "Api:Editing", "Api:Models", "Core:Editing"],
       "Api:Timeline": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Narration", "Api:Production", "Api:Scriptwriting", "Api:VisualAssets", "Core:Timeline"],
       "Api:VerticalAds": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Scheduling", "Core:VerticalAds"],
@@ -281,15 +281,10 @@
       "Core:Animation": ["Core:(raiz)", "Core:Audio", "Core:Motion", "Core:Transcripts"],
       "Core:Color": ["Core:Editing"],
       "Core:Editing": ["Core:(raiz)", "Core:Audio", "Core:Color", "Core:Motion"],
-      "Core:Transcripts": ["Core:Animation"],
       "Core:VerticalAds": ["Core:Color", "Core:Editing"]
     },
     "circles": [
-      "Api:(soltos) <-> Api:Editing",
-      "Api:(soltos) <-> Api:Models",
       "Api:Editing <-> Api:Editing/Color",
-      "Api:Narration <-> Api:Scriptwriting",
-      "Core:Animation <-> Core:Transcripts",
       "Core:Color <-> Core:Editing"
     ]
   }

@@ -2538,7 +2538,7 @@ window.__clipforge = {
 
     <section class="doc-section" id="api" data-title="API endpoints rotas projetos clips jobs downloads editorial performance">
       <h2>API local</h2>
-      <p>Base padrão: <code>http://127.0.0.1:5187</code>. A tabela agrupa a superfície pública atual; os contratos exatos vivem nos records de request e nos serviços da API.</p>
+      <p>Base padrão: <code>http://127.0.0.1:5187</code>. A tabela agrupa a superfície pública atual; os contratos exatos vivem nos records de request e nos serviços da API. Toda rota, com o que ela recebe e responde, está registrada em <code>backend/tests/ClipForge.Api.Tests/Fixtures/api-routes.txt</code>: <code>RouteRecordTests</code> reprova quando uma muda e diz como gravar a mudança desejada.</p>
       <div class="table-wrap"><table><thead><tr><th>Área</th><th>Rotas principais</th><th>Finalidade</th></tr></thead><tbody>
         <tr><td>Sistema</td><td class="endpoint"><span class="method get">GET</span>/api/health</td><td>Disponibilidade da API.</td></tr>
         <tr><td>Projetos</td><td><div class="endpoint"><span class="method post">POST</span>/api/projects</div><div class="endpoint"><span class="method get">GET</span>/api/projects[/{id}]</div><div class="endpoint"><span class="method delete">DELETE</span>/api/projects/{id}</div></td><td>Criar, listar, consultar e excluir projeto.</td></tr>

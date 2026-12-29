@@ -1,4 +1,4 @@
-namespace ClipForge.Api.Services.Narration;
+namespace ClipForge.Api.Services.NarrationVoices;
 
 /// <summary>
 /// Engine-independent narration rules: profile languages, the script language they can narrate, and the options each
@@ -37,14 +37,6 @@ internal static class NarrationEngines
 
     /// <summary>GPU engines take a seed and get master finishing; Kokoro takes neither.</summary>
     public static bool IsGpu(string modelId) => GpuModelPrefixes.Any(prefix => modelId.StartsWith(prefix, StringComparison.Ordinal));
-
-    /// <summary>
-    /// Built-in and designed voices accept a style instruction (Qwen <c>instruct</c>, or an extension of the design
-    /// description). Clones follow only their reference clip and transcript: neither engine's cloning mode has an
-    /// instruction input.
-    /// </summary>
-    public static bool SupportsStyle(string modelId) =>
-        GpuModelSpec.Pinned.FirstOrDefault(spec => spec.Id == modelId)?.SupportsStyle == true;
 
     /// <summary>
     /// Whether a profile language can narrate a script declared in <paramref name="scriptLanguage"/>: an English profile

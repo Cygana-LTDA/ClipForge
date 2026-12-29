@@ -3,6 +3,7 @@ using System.Text.Json;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Narration;
 using ClipForge.Api.Services.Production;
+using ClipForge.Api.Services.NarrationVoices;
 using Microsoft.Extensions.Configuration;
 
 namespace ClipForge.Api.Tests;

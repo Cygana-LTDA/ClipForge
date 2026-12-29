@@ -575,8 +575,6 @@ public sealed record YoutubeVideoMetadata(string Provider, string Id, string Tit
     IReadOnlyList<int> AvailableHeights, IReadOnlyList<string> AvailableQualities);
 
 public sealed record DependencyStatus(string Name, bool Required, bool Installed, string? Version, string? Note, YtDlpHealth? Health = null);
-public sealed record DownloadProgress(string Stage, double Percent, long? DownloadedBytes, long? TotalBytes, double? SpeedBytesPerSecond, int? EtaSeconds,
-    DateTimeOffset? ActivityAt = null);
 
 public sealed class DownloadProgressStore
 {

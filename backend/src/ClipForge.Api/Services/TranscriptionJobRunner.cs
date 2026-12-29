@@ -4,8 +4,8 @@ using ClipForge.Api.Models;
 namespace ClipForge.Api.Services;
 
 /// <summary>The transcription of a project (<see cref="JobKinds.Transcribe"/>): the sound, Whisper and the new revision.</summary>
-public sealed class TranscriptionJob(AppPaths paths, TranscriptService transcripts, TranscriptRevisionService transcriptRevisions,
-    TranscriptionAudioCache audioCache, DownloadProgressStore downloadProgress, IConfiguration configuration, ILogger<TranscriptionJob> logger)
+public sealed class TranscriptionJobRunner(AppPaths paths, TranscriptService transcripts, TranscriptRevisionService transcriptRevisions,
+    TranscriptionAudioCache audioCache, DownloadProgressStore downloadProgress, IConfiguration configuration, ILogger<TranscriptionJobRunner> logger)
 {
     private static readonly JobLane Lane = new("transcriptions", options => options.TranscriptionWorkers);
 

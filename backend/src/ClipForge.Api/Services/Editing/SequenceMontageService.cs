@@ -48,7 +48,7 @@ public sealed partial class SequenceService
 {
     /// <summary>Compiles a whole clip into exactly one revision, or into none. A project without a sequence gets it here.</summary>
     public async Task<MontageResponse> MontageAsync(Guid projectId, ClipMontage montage, bool dryRun, CancellationToken ct,
-        string client = EditorActivityService.ApiClient)
+        string client = RequestClient.ApiClient)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         var requestHash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(montage, SequenceMontageContract.Json)));
