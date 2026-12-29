@@ -3,7 +3,7 @@
 Lista curta do que espera uma decisão, um material ou uma conferência do usuário, e dos itens abertos
 que não cabem num plano. O trabalho a fazer está nos planos `docs/melhorias-*.md`,
 na seção «Itens em aberto» de cada um: eles guardam só o que falta. O código entre parênteses aponta a linha do plano:
-MOT é o do motor, SKI o de Skills e contexto, C3D o do Cenário 3D, PRO o de produção, VOZ o da voz, COR o da correção de cor
+MOT é o do motor, SKI o de Skills e contexto, C3D o do Cenário 3D, PRO o de produção, VOZ o da voz, COR o da correção de cor, AUD o do áudio
 e ORG o da organização e biblioteca. Quando uma pendência for resolvida, apague o item no
 mesmo commit; o histórico fica no Git. A numeração não é refeita, porque código e testes citam alguns
 itens pelo número.
@@ -105,6 +105,32 @@ intervalo e arrastar a janela no celular. (PRO S37)
 96. **Uma ideia dos agentes, que ele não pediu.** Importar só um trecho de um arquivo do computador, sem transcrever a live
     inteira (PRO S38). Fazer?
 97. **Som do clipe feito num pedido só.** Ninguém ouviu `artifacts/melhorias-ondas/clipes-3/clipe-num-pedido.mp4` (35 s). Está bom?
+
+## Áudio
+
+O que vem primeiro, e por quê: `docs/planos/melhorias-audio.md`. A pesquisa inteira, com 477 itens, está em `docs/planos/audio/`: nada nela foi
+descartado, e cada item entra conforme a necessidade (usuário, 28/12/2026). Nada foi construído.
+
+### Decisões do usuário
+
+267. **Começar a mudança do áudio.** Falta o ok para criar o conferidor de ligações e mover todo o som para um módulo só, sem mudar nenhum som. (AUD S1 e S2)
+268. **Pastas de som fora do Git.** O vídeo do HD, a demonstração do gato e «lugar da voz» já acabaram? Se alguma ainda for usada, os endereços mudam nela
+    também. A atualização das outras máquinas (77) só trava o último lote. (AUD S2)
+
+### Depois da mudança, nesta ordem
+
+269. **Volume final igual em todo vídeo,** com o arquivo pronto medido. Muda o som de vídeo novo: o usuário ouve antes. Resolve a 119. (AUD S3)
+270. **Versões de som num comando, e trocar só o som.** Resolve a 258. (AUD S4)
+271. **Ouvir no Acervo antes de escolher.** (AUD S5)
+272. **Efeito sonoro na hora certa** na animação, na Edição e no carrossel. Resolve a parte de som da 190. (AUD S6)
+273. **Som antes ou depois da imagem, na Edição:** é a 160, junto com a 106. (AUD S7)
+274. **Música do tamanho do vídeo** na Edição e no carrossel. (AUD S8)
+
+### Esperam um vídeo que precise
+
+275. **Sete funções com o sinal que chama cada uma:** origem da música, juntar câmeras pelo som, voz difícil no anúncio, som de lugar e silêncio, vídeo
+    contínuo (254), como sai no celular e corte na batida. (AUD S11 a S17)
+276. **O resto da pesquisa.** Quando um pedido precisar, procurar em `docs/planos/audio/pesquisa.html` e passar o item para o plano.
 
 ## Motor de animação
 
@@ -256,7 +282,8 @@ O que falta: `docs/planos/melhorias-organizacao.md`.
 O que ainda deixa o ClipForge lento de mexer. Vem do levantamento pedido pelo usuário em 26/12/2026. A maior parte foi corrigida no mesmo dia, e
 aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as provas fica só nesta máquina, em
 `artifacts/modularidade-2026-12/relatorio.html`; o número entre parênteses é o do item lá. Fila, avisos e atalhos antigos têm item próprio (77,
-117, 163, 169).
+117, 163, 169). A auditoria das ligações entre os módulos, de 28/12/2026, está em `docs/planos/modularidade-geral.md`:
+consertar depende do ok do usuário.
 
 ### Para uma próxima rodada
 
