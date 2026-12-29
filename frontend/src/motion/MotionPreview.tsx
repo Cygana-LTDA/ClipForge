@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
 import { API } from './api'
-import { AUDIO_RATE, FPS, activeSceneAt, audioPlan, audioVolumeAt, frameSize, loadFonts, loadMedia, paintFrame, transformAt, usedFonts } from './canvas.mjs'
+import { AUDIO_RATE, FPS, activeSceneAt, audioPlan, audioVolumeAt, frameSize, loadFonts, loadMedia, paintFrame, transformAt, usedFonts } from '../../../carousel/canvas.mjs'
 import type { Asset, Composition, Layer, Transform } from './types'
 
 type Props = {

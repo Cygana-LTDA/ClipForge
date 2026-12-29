@@ -16,6 +16,9 @@ const brandKits = fileURLToPath(new URL('../skills/clipforge-vertical-ad/brands'
 // Player fails to load its fonts (the production build is not affected).
 const animationFonts = fileURLToPath(new URL('../animation/fonts', import.meta.url))
 
+// The carousel preview draws with the painter of the export (carousel/canvas.mjs), also outside this folder.
+const carousel = fileURLToPath(new URL('../carousel', import.meta.url))
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
@@ -24,6 +27,6 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
   },
   server: {
-    fs: { allow: [searchForWorkspaceRoot(process.cwd()), animationSource, animationFonts, brandKits] },
+    fs: { allow: [searchForWorkspaceRoot(process.cwd()), animationSource, animationFonts, brandKits, carousel] },
   },
 })

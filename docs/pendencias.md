@@ -274,10 +274,11 @@ O que falta: `docs/planos/melhorias-organizacao.md`.
 
 67. **Onde estão as trilhas.** A pasta `Clips/_trilhas`, com o `catalogo.json` que a API lê, não existe na máquina de mesa. Em
     qual notebook ela está? (ORG S20)
-77. **Atualizar as outras máquinas.** O programa dos anúncios foi para `verticalad/` e a fila para `scheduler/`. Em cada máquina,
-    depois de puxar, com a fila vazia e o app fechado: mover `skills/clipforge-vertical-ad/renderer/node_modules` para
-    `verticalad/renderer/node_modules`, compilar a API com `dotnet build -m:2` e abrir de novo. Quando as três estiverem
-    atualizadas, saem os atalhos de `skills/clipforge-vertical-ad/{scripts,covers,renderer}` e o teste deles.
+77. **Atualizar as outras máquinas.** O programa dos anúncios foi para `verticalad/` e a fila para `scheduler/`. Em cada
+    máquina, depois de puxar, com a fila vazia e o app fechado: mover `skills/clipforge-vertical-ad/renderer/node_modules`
+    para `verticalad/renderer/node_modules`, rodar `npm install --prefix carousel`, compilar a API com `dotnet build -m:2` e
+    abrir de novo. Quando as três estiverem atualizadas, saem os atalhos de
+    `skills/clipforge-vertical-ad/{scripts,covers,renderer}` e o teste deles.
 
 ## Modularidade e tempo de manutenção
 

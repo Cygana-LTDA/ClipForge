@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FPS } from './canvas.mjs'
+import { FPS } from '../../../carousel/canvas.mjs'
 import NumberField from './NumberField'
 import { newScene } from './defaults'
 import type { ScenePreset } from './defaults'

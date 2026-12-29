@@ -145,7 +145,8 @@ def test_in_the_core_a_type_of_the_api_is_only_a_word():
     ("video/a.py", 'f = "loudnorm=I=-14"'), ("video/a.py", "def true_peak(x): pass"), ("video/a.ts", 'const f = `alimiter=limit=0.9`'),
     ("video/a.py", 'w = wave.open(path)'), ("backend/src/ClipForge.Core/A.cs", 'h[..4].SequenceEqual("RIFF"u8) &&\n  h[8..12].SequenceEqual("WAVE"u8)'),
     ("video/a.py", 'f = "zscale=t=linear,tonemap=tonemap=hable:desat=0"'), ("video/a.py", 'stamp = [info.st_dev, info.st_ino]'), ("video/a.py", 'x = gitdir / "commondir"'),
-    ("video/a.py", 'c = cv2.CascadeClassifier(path)'), ("video/a.py", 'x = net.run(None, dict(downsample_ratio=r))'), ("video/a.py", 'def free_box(box): pass')])
+    ("video/a.py", 'c = cv2.CascadeClassifier(path)'), ("video/a.py", 'x = net.run(None, dict(downsample_ratio=r))'), ("video/a.py", 'def free_box(box): pass'),
+    ("video/a.mjs", "export async function paintFrame(canvas, composition) {}"), ("video/a.ts", "const paintSceneFrame = () => 1")])
 def test_a_new_copy_of_what_has_a_home_is_reported(path, text):
     """With the marks of the real list: what they stop finding, nobody sees."""
     real = json.loads(boundaries.LIST.read_text(encoding="utf-8"))["resources"]

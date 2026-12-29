@@ -1,4 +1,4 @@
-// Renders a clipforge.motion-document with the same painter the preview uses (frontend/src/motion/canvas.mjs).
+// Renders a clipforge.motion-document with the same painter the preview uses (canvas.mjs, beside this file).
 //
 //   node motion.cjs <canvas.mjs> <input.json> <output.mp4> [--cards <dir>]
 //   node motion.cjs <canvas.mjs> <input.json> <output-dir> --frames 0,45,90

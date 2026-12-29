@@ -57,7 +57,8 @@ Os `.ps1` rodam com o mesmo `powershell -ExecutionPolicy Bypass -File`:
 
 | Para usar | Rode uma vez |
 |---|---|
-| Anúncio vertical e carrossel em vídeo | `npm install --prefix verticalad/renderer`, com Chrome ou Edge instalado |
+| Anúncio vertical | `npm install --prefix verticalad/renderer`, com Chrome ou Edge instalado |
+| Carrossel em vídeo | `npm install --prefix carousel`, com Chrome ou Edge instalado |
 | Animação e a página Acervo | [Motor de animação](#motor-de-animação) |
 | Cenário 3D (só no desktop com a RX) | `scripts/setup-scene3d.ps1 -Download` e `& .venv/Scripts/python.exe -m scene3d.library fetch --download` |
 | Narração por IA | [Narração](#narração) |
@@ -79,7 +80,8 @@ Com o app fechado e a fila vazia (`& .venv/Scripts/python.exe scheduler/schedule
    `skills/clipforge-vertical-ad/renderer/node_modules` para
    `verticalad/renderer/node_modules`. Quem trocou `VerticalAds__SkillRoot` por
    variável de ambiente passa a usar `VerticalAds__ProgramRoot` e
-   `VerticalAds__BrandsRoot`.
+   `VerticalAds__BrandsRoot`. Só ao vir de uma versão sem a pasta `carousel/`: rode
+   `npm install --prefix carousel`, ou o carrossel não desenha.
 3. Rode `dotnet build ClipForge.slnx -m:2` e, em `animation/`, `npm run build`.
 4. Atualize o Python com `& .venv/Scripts/python.exe -m pip install -r worker/requirements.txt`.
    É o passo que traz o yt-dlp novo: com um antigo, o YouTube para de baixar. O `.venv` é
@@ -110,6 +112,7 @@ candidatos por número de palavra, e o ClipForge confere tudo e calcula os tempo
 | `frontend/` | a tela, em React |
 | `worker/` | transcrição, recorte da pessoa, enquadramento que a segue e a verificação do YouTube |
 | `verticalad/` | o programa dos anúncios verticais ([guia](verticalad/README.md)) |
+| `carousel/` | o desenhista do carrossel em vídeo, o mesmo na prévia e no MP4 ([guia](carousel/README.md)) |
 | `animation/` | o motor de animação |
 | `pixelstudio/` | o estúdio de pixel art, com o acervo de personagens, lugares e objetos ([guia](pixelstudio/README.md)) |
 | `scene3d/` | o Cenário 3D, com o Blender ([guia](scene3d/README.md)) |

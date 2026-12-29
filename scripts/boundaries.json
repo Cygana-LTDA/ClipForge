@@ -8,6 +8,7 @@
       "isolated": ["narracao"]
     },
     "backend": {"what": "API e Core"},
+    "carousel": {"what": "o desenhista do carrossel em vídeo, o mesmo na prévia e no arquivo; não usa nenhum outro módulo"},
     "docs": {"what": "a referência de arquitetura e os programas dela"},
     "formats": {"what": "formatos de vídeo e áreas cobertas pelos aplicativos, de todos"},
     "frontend": {"what": "tela"},
@@ -34,9 +35,9 @@
     "audio -> scheduler": {"why": "a fila da máquina é de todos"},
     "backend -> animation": {"why": "a API chama o renderer e confere com os lints do motor"},
     "backend -> audio": {"why": "a API roda o programa da narração, no ambiente Python dela", "door": ["audio/narracao/narrate.py"]},
-    "backend -> frontend": {
-      "debt_note": "o carrossel não tem casa (modularidade-geral, achado 3)",
-      "debt": {"backend/src/ClipForge.Api/Services/Motion/MotionTools.cs": ["frontend/src/motion/canvas.mjs"]}
+    "backend -> carousel": {
+      "why": "a API roda o render, o desenhista e o conversor de SVG do carrossel",
+      "door": ["carousel/canvas.mjs", "carousel/motion.cjs", "carousel/svg.cjs"]
     },
     "backend -> library": {"why": "a API lê a lista pelo comando", "door": ["-m library"]},
     "backend -> media": {
@@ -47,14 +48,11 @@
     "backend -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "backend -> verticalad": {
       "why": "a API roda a escolha de música do anúncio, que conhece o documento dele",
-      "door": ["verticalad/scripts/trilha/music.py"],
-      "debt_note": "o desenho do carrossel mora no anúncio (achado 3)",
-      "debt": {
-        "backend/src/ClipForge.Api/Services/Motion/MotionTools.cs": ["verticalad/renderer/motion.cjs", "verticalad/renderer/svg.cjs"]
-      }
+      "door": ["verticalad/scripts/trilha/music.py"]
     },
     "backend -> worker": {"why": "a API roda os programas do worker"},
     "frontend -> animation": {"why": "a tela toca as cenas com o próprio motor"},
+    "frontend -> carousel": {"why": "a prévia desenha com o desenhista do vídeo, e o documento é o dele", "door": ["carousel/canvas.mjs"]},
     "frontend -> skills/*": {"why": "as fontes das marcas, de qualquer Skill que as tenha", "door": ["skills/*/brands*"]},
     "frontend -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "library -> animation": {"why": "a lista lê o catálogo de cada módulo"},
@@ -202,6 +200,12 @@
       "others": {}
     },
     {
+      "what": "desenhar um quadro do carrossel",
+      "mark": "\\b(?:function|const|let|def) (?:paintFrame|paintSceneFrame|pillBox)\\b",
+      "home": ["carousel/canvas.mjs"],
+      "others": {}
+    },
+    {
       "what": "o carimbo e a identidade de um arquivo, para uma chave de cache",
       "mark": "\\.st_ino\\b",
       "home": ["media/keys.py", "media/media_cache.py"],
@@ -284,7 +288,7 @@
       "Api:Jobs": ["Api:Data", "Api:Models", "Api:Scheduling"],
       "Api:Library": ["Api:Base"],
       "Api:Models": ["Core:Animation", "Core:Transcripts", "Core:VerticalAds"],
-      "Api:Motion": ["Api:(soltos)", "Api:Base", "Api:Data", "Api:Jobs", "Api:Models", "Api:VerticalAds", "Core:(raiz)"],
+      "Api:Motion": ["Api:(soltos)", "Api:Base", "Api:Data", "Api:Jobs", "Api:Models", "Core:(raiz)"],
       "Api:Narration": ["Api:(soltos)", "Api:Base", "Api:Data", "Api:Jobs", "Api:Models", "Api:NarrationVoices", "Api:Production", "Api:Scheduling", "Api:Scriptwriting", "Core:Transcripts"],
       "Api:Opportunities": ["Api:Base", "Api:Data", "Api:Models", "Api:Production", "Api:VisualAssets"],
       "Api:Planning": ["Api:Base", "Api:Data", "Api:Models", "Api:Production"],

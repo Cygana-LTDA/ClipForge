@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import commit_paths  # noqa: E402  (beside this file)
 from check_skills import INDEX_ANCHOR_RE, TEXT_SUFFIXES, html_ids  # noqa: E402
 
-NODE_FOLDERS = ("animation", "animation/render", "frontend", "verticalad/renderer")
+NODE_FOLDERS = ("animation", "animation/render", "carousel", "frontend", "verticalad/renderer")
 OWNER = "dono.lock"                 # held open while the copy is in use
 
 
