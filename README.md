@@ -116,6 +116,7 @@ candidatos por número de palavra, e o ClipForge confere tudo e calcula os tempo
 | `audio/` | todo o som feito ou tratado por código, e a narração por IA ([guia](audio/README.md)) |
 | `formats/` | as medidas de vídeo que os módulos dividem |
 | `library/` | a lista única do que existe para reusar ([guia](library/README.md)) |
+| `media/` | FFmpeg, gravação segura de arquivos e o cache da máquina, para todos os módulos |
 | `radar/` | a pesquisa de tendências |
 | `skills/`, `canais/` | o que os agentes leem |
 | `scheduler/` | a fila que divide a CPU e a placa de vídeo ([guia](scheduler/README.md)) |
