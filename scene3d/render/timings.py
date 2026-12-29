@@ -77,7 +77,7 @@ class Timings:
 
     def source(self, rooms) -> str:
         n = sum(bool(self._measured(r)) for r in rooms)
-        return "medida nesta máquina" if n == len(rooms) else "tabela da F0" if n == 0 else "medida e tabela da F0"
+        return "medida nesta máquina" if n == len(rooms) else "tabela de medição" if n == 0 else "medida e tabela de medição"
 
     def record(self, frames: list[dict], session_seconds: float) -> None:
         """One finished session: `frames` [{"room", "seconds", "blackout"}] and its whole duration,
