@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 import { beforeLeaving, readLocation, subscribeLocation } from '../shared/navigation'
 import { isRefusal, request } from '../shared/projectMedia'
 import type { Clip } from '../shared/projectMedia'
 import type { RevisionInfo, SequenceRevision } from './base/sequenceAssembly'
-import { undoTargets } from './base/sequenceUndo'
 import { useEditorActivity } from '../shared/editorActivity'
 import EditorActivityStatus from '../shared/EditorActivityStatus'
+import type { Written } from './changes/sequenceWriter'
 import { DeskActivity, Docked, ShelfPanel } from './desk/DeskPanel'
 import { useDesk } from './desk/sequenceDesk'
 import ToolButton from './tools/ToolButton'
@@ -13,7 +14,7 @@ import SequenceHistory from './SequenceHistory'
 import SequenceRevisionView from './SequenceRevisionView'
 import SequenceVersionForm from './SequenceVersionForm'
 import SourcePiecesPanel from './SourcePiecesPanel'
-import { editSelection, revisionLink, showVersion } from './sequenceVersions'
+import { editSelection, followVersion, revisionLink, showVersion } from './sequenceVersions'
 import { useSequenceCapabilities } from './base/useSequenceScreen'
 import './EditingSequence.css'
 
@@ -26,6 +27,8 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
   const location = useSyncExternalStore(subscribeLocation, readLocation)
   const requested = new URL(location).searchParams.get('sequenceRevision') || ''
   const [state, setState] = useState<SequenceState | null>(null)
+  /** Changes when the current version is another one that this screen did not write: then the screen starts again from it. */
+  const [turn, setTurn] = useState(0)
   const [loadFailure, setLoadFailure] = useState('')
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
@@ -39,7 +42,11 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
       const data = await request<SequenceState>(path, { signal })
       if (signal?.aborted) return
       setLoadFailure('')
-      const show = () => { latest.current = data; setState(data) }
+      const show = () => {
+        if (latest.current && data.currentRevisionId !== latest.current.currentRevisionId) setTurn(turn => turn + 1)
+        latest.current = data
+        setState(data)
+      }
       // The changes that wait start from the version that was current. When it is not any more, they go away with it.
       if (asks && data.currentRevisionId !== latest.current?.currentRevisionId) beforeLeaving(show, { overtaken: true })
       else show()
@@ -67,6 +74,22 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
     setNotice('Versão gravada.')
   }
 
+  /** The screen wrote a version, and goes on from it without starting again: nothing blinks, and what was chosen or typed is still there. */
+  function written(revision: RevisionInfo, how: Written) {
+    const before = latest.current
+    if (!before) return
+    const next = { ...before, id: before.id, currentRevisionId: revision.id, history: [revision, ...before.history] }
+    // The version and the address change in the same drawing. Between one and the other, this version would look like an old one.
+    flushSync(() => {
+      latest.current = next
+      setState(next)
+      if (how === 'apply') showVersion(projectId, revision.id, readLocation())
+      else followVersion(projectId, before.currentRevisionId, revision.id)
+      setNotice(how === 'apply' ? 'Versão gravada.' : '')
+      setLoadFailure('')
+    })
+  }
+
   async function select(id: string) {
     const current = latest.current?.currentRevisionId
     if (!current) return
@@ -90,7 +113,6 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
 
   const viewed = requested || state?.currentRevisionId || ''
   const known = Boolean(state?.history.some(version => version.id === viewed))
-  const targets = useMemo(() => undoTargets(state?.history ?? [], viewed), [state, viewed])
   const empty = state !== null && !viewed
   const { setVersion } = desk
   useEffect(() => { if (empty) setVersion({ kind: 'none' }) }, [empty, setVersion])
@@ -108,8 +130,8 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
     {state && <>
       <ShelfPanel tool="history"><SequenceHistory projectId={projectId} versions={state.history} viewed={viewed} current={state.currentRevisionId} busy={pending} onSelect={id => beforeLeaving(() => void select(id))} /></ShelfPanel>
       {viewed && !known && <Docked to="timeline"><p className="timeline-empty" role="alert">Esta versão não está no histórico do projeto. <a href={revisionLink(projectId)}>Abrir a montagem do projeto</a></p></Docked>}
-      {viewed && known && <SequenceRevisionView key={viewed} path={path} id={viewed} projectId={projectId} current={state.currentRevisionId} clips={clips} history={state.history}
-        capabilities={capabilities} targets={targets} busy={pending} onReload={() => load(undefined, true)} onSaved={save} onActivity={record} onRestore={() => void select(viewed)} />}
+      {viewed && known && <SequenceRevisionView key={viewed === state.currentRevisionId ? `current ${turn}` : viewed} path={path} id={viewed} projectId={projectId} current={state.currentRevisionId} clips={clips} history={state.history}
+        capabilities={capabilities} busy={pending} onReload={() => load(undefined, true)} onSaved={save} onWritten={written} onActivity={record} onRestore={() => void select(viewed)} />}
       {empty && <>
         {(['timeline', 'color', 'review'] as const).map(dock => <Docked key={dock} to={dock}>{start}</Docked>)}
         <Docked to="options"><p>As opções do que você escolher na linha do tempo aparecem aqui.</p></Docked>

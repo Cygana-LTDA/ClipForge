@@ -196,7 +196,7 @@ AD_ASSEMBLER_USERS_SCENE3D = ["test_boards.py", "test_fit.py"]
 PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/module_home)\.py", r"media/(__init__|checkout|keys|media_cache|media_tools|safe_write)\.py")
 
 # {example of the Core: test of the screen that reads the same one}
-SCREEN_EXAMPLES = {"caption-contrast": "captionContrast", "color-curves": "sequenceColor", "source-framing": "sequenceFraming", "word-box": "sequenceWordBox"}
+SCREEN_EXAMPLES = {"caption-contrast": "captionContrast", "color-curves": "sequenceColor", "gestures": "projectOperations", "source-framing": "sequenceFraming", "word-box": "sequenceWordBox"}
 # The tests of the ad that open the documents the Core refuses or accepts.
 AD_EXAMPLES = ["test_ad_color.py", "test_code_in_keys.py", "test_edit_shared_cases.py", "test_caption_face_checked.py", "test_caption_hide.py", "test_layers.py", "test_picture_takes.py", "test_redact.py"]
 

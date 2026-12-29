@@ -74,7 +74,7 @@ export type FinishCapabilities = {
   gradeUse?: { lut: { maxBytes: number }; cubeSizes: number[]; style: { maxName: number } }
 }
 export type AssemblyEntry = {
-  input: { id: string; captions: Cue[] }; video: Route | null; audio: Route | null; captionsEnabled: boolean
+  input: { id: string; captions: Cue[] }; startFrame: number; video: Route | null; audio: Route | null; captionsEnabled: boolean
   videoFinish?: TimedFinish<VideoFinish>; audioFinish?: TimedFinish<AudioFinish>
   textFinish?: TimedFinish<TextFinish>; fastFade?: boolean
 }
@@ -91,6 +91,8 @@ export type BrollOperation = { op: 'put-broll'; id: string; assetId: string; sta
   | { op: 'delete-broll'; id: string }
 /** Graphics track of clipforge.sequence-document v5: animation overlays (RGBA MOV) composed above video and B-roll. */
 export const graphicsTrackId = 'graphics:overlay'
+/** Titles with their own time (docs/index.html#titulo-tempo-proprio). */
+export const titlesTrackId = 'titles:timed'
 export type GraphicsItem = {
   id: string; animationProjectId: string; animationRevisionId: string; documentSha256: string
   /** Animation frames [fromFrame, toFrame) shown 1:1 at sequence frames [startFrame, endFrame). */

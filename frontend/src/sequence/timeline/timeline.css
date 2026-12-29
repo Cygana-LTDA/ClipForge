@@ -4,6 +4,10 @@
 .timeline-bar h3 { display: flex; flex: 1; overflow: hidden; align-items: baseline; justify-content: flex-end; gap: .5rem; min-width: 0; margin: 0 .75rem; font-size: .8125rem; font-weight: 600; white-space: nowrap; }
 .timeline-bar h3 > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .timeline-bar h3 small { color: var(--workspace-muted); font-weight: 400; }
+/* Most gestures are saved before this has the time to show, and a word that comes and goes at each one would only call the eye. */
+.timeline-saving { flex: none; animation: timeline-saving 0s .6s both; }
+@keyframes timeline-saving { from { visibility: hidden; } to { visibility: visible; } }
+.timeline-bar h3 .timeline-stalled { flex: none; color: var(--workspace-warning); }
 .timeline-scale { display: flex; flex: none; margin-left: .75rem; align-items: center; gap: .5rem; color: var(--workspace-muted); font-size: .8125rem; }
 .timeline-scale input { width: 6rem; padding: 0; }
 .timeline-empty { margin: 0; padding: 1rem; color: var(--workspace-muted); }

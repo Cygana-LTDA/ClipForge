@@ -2,6 +2,7 @@ import { voiceNote } from '../../audio/sequence/sequenceVoice'
 import { musicNote } from '../../audio/sequence/sequenceMusic'
 import { zoomNames } from '../base/sequenceAssembly'
 import type { Operation, SequenceDocument } from '../base/sequenceAssembly'
+import type { Change } from './waitingChanges'
 import { clockText, lengthText, spanText } from '../base/sequenceTime'
 import { fadeNote } from '../finish/sequenceFade'
 
@@ -25,4 +26,12 @@ export function describeOperation(operation: Operation, documents: SequenceDocum
       : 'atFrame' in operation ? ` · em ${clockText(operation.atFrame)}` : operation.op === 'trim' && 'fromFrame' in operation ? ` · fica com ${lengthText(operation.toFrame - operation.fromFrame)}` : ''
   const what = operation.op === 'put-title' ? ` «${operation.text}»` : operation.op === 'word-captions' ? ` · até ${operation.maxWords} palavra${operation.maxWords === 1 ? '' : 's'} por vez` : ''
   return name + what + place + when + voiceNote(operation) + musicNote(operation) + fadeNote(operation)
+}
+
+export const describeChange = ({ name, steps }: Change, documents: SequenceDocument[]) => name ?? describeOperation(steps[0], documents)
+
+/** The name of a version made by these changes. The API takes 120 letters. */
+export function nameOfChanges(changes: Change[], document: SequenceDocument) {
+  const more = changes.length > 1 ? ` e mais ${changes.length - 1}` : ''
+  return describeChange(changes[0], [document]).slice(0, 120 - more.length) + more
 }
