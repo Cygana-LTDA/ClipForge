@@ -183,11 +183,15 @@ test('what only the render does is said by name, and nothing is said when the ve
 test('brightness, contrast and saturation have the strength of the filter that the render uses', () => {
   const key = (value: number) => [{ frame: 0, value, curve: 'linear' }]
   const picture = Uint8Array.from([90, 120, 150, 150, 110, 90, 100, 100, 100, 160, 160, 160, 110, 150, 100, 140, 100, 150])
-  for (const [brightness, contrast, saturation] of [[.1, 1, 1], [0, 1.3, 1], [0, 1, .5], [-.08, 1.2, 1.4]]) {
-    // As SequenceFinishFilters.cs writes it, over the numbers of a video.
-    const told = execFileSync('ffmpeg', ['-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '6x1', '-i', '-', '-vf',
-      `scale=out_color_matrix=bt709:out_range=tv,format=yuv444p,eq=brightness='${brightness}':contrast='${contrast}':saturation='${saturation}':eval=frame,scale=in_color_matrix=bt709:in_range=tv,format=rgb24`,
-      '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { input: picture })
+  const settings = [[.1, 1, 1], [0, 1.3, 1], [0, 1, .5], [-.08, 1.2, 1.4]]
+  // As SequenceFinishFilters.cs writes it, over the numbers of a video: one frame for each.
+  const eq = settings.map(([brightness, contrast, saturation], index) => `eq=brightness='${brightness}':contrast='${contrast}':saturation='${saturation}':eval=frame:enable='eq(n,${index})'`)
+  const frames = execFileSync('ffmpeg', ['-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '6x1', '-i', '-', '-vf',
+    ['scale=out_color_matrix=bt709:out_range=tv', 'format=yuv444p', ...eq, 'scale=in_color_matrix=bt709:in_range=tv', 'format=rgb24'].join(','),
+    '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { input: Buffer.concat(settings.map(() => picture)) })
+  assert.equal(frames.length, settings.length * picture.length)
+  for (const [turn, [brightness, contrast, saturation]] of settings.entries()) {
+    const told = frames.subarray(turn * picture.length, (turn + 1) * picture.length)
     const { values } = toneTable({ keys: { brightness: key(brightness), contrast: key(contrast), saturation: key(saturation) } } as unknown as VideoFinish, 0)!
     const at = (corner: number, channel: number) => values[3 * corner + channel]
     told.forEach((value, index) => {
