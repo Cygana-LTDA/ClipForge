@@ -90,9 +90,9 @@ def test_a_lock_nobody_releases_costs_one_measure_and_no_more(tmp_path, monkeypa
     monkeypatch.setattr(job_memory, "LOCK_S", 0.05)
     store = job_memory.Store(tmp_path / "job-memory.json")
     with open(tmp_path / "job-memory.lock", "a+b") as other:
-        assert scheduler._try_lock(other)
+        assert scheduler.try_lock(other)
         assert not store.note("k", 100, 1000)
-        scheduler._unlock(other)
+        scheduler.unlock(other)
     assert store.note("k", 100, 1000)
     assert not job_memory.Store(tmp_path / "job-memory.json" / "nunca").note("k", 100, 1000)       # a file where the folder should be
 

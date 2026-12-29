@@ -160,7 +160,7 @@ from pathlib import Path
 
 import job_memory
 import jobqueue as jq
-from jobqueue import LONG, PRIORITY_PT, SHORT, _say, _try_lock, _unlock
+from jobqueue import LONG, PRIORITY_PT, SHORT, _say, try_lock, unlock
 from jobqueue import write_json_atomic as _write_json_atomic
 from machine_usage import Usage, UsageMonitor, gpu_seconds
 
@@ -919,7 +919,7 @@ class Slots:
         handles, self.handles = self.handles, []
         for _, fh in handles:
             try:
-                _unlock(fh)
+                unlock(fh)
             except OSError:
                 pass
             finally:
@@ -933,7 +933,7 @@ def try_slots(directory: Path, need: Need, profile: MachineProfile) -> tuple[Slo
         if len(got.handles) == need.cpu_slots:
             break
         fh = open(directory / f"cpu-{i}.lock", "a+b")
-        if _try_lock(fh):
+        if try_lock(fh):
             got.handles.append((f"cpu-{i}", fh))
         else:
             fh.close()
@@ -943,7 +943,7 @@ def try_slots(directory: Path, need: Need, profile: MachineProfile) -> tuple[Slo
         return None, (f"vagas de CPU: precisa de {need.cpu_slots}, {free} livre(s) de {profile.cpu_slots}")
     if need.gpu:
         fh = open(directory / "gpu.lock", "a+b")
-        if not _try_lock(fh):
+        if not try_lock(fh):
             fh.close()
             got.release()
             return None, "GPU ocupada por outro trabalho (uma vaga de GPU por máquina)"
@@ -960,9 +960,9 @@ def probe_slots(directory: Path, profile: MachineProfile) -> dict[str, bool]:
             out[name] = False
             continue
         with open(path, "a+b") as fh:
-            free = _try_lock(fh)
+            free = try_lock(fh)
             if free:
-                _unlock(fh)
+                unlock(fh)
         out[name] = not free
     return out
 
@@ -992,7 +992,7 @@ def _history_append(directory: Path, record: dict) -> None:
     try:
         with open(directory / "history.lock", "a+b") as lk:
             deadline = time.monotonic() + 1.0
-            while not _try_lock(lk):
+            while not try_lock(lk):
                 if time.monotonic() > deadline:
                     return
                 time.sleep(0.01)
@@ -1000,7 +1000,7 @@ def _history_append(directory: Path, record: dict) -> None:
                 with open(directory / "history.jsonl", "a", encoding="utf-8") as f:
                     f.write(json.dumps(record, ensure_ascii=False) + "\n")
             finally:
-                _unlock(lk)
+                unlock(lk)
     except OSError:
         pass
 
@@ -1288,7 +1288,7 @@ def _create_locked(path: Path, body: str):
     fh = open(path, "x+", encoding="utf-8")
     fh.write(body)
     fh.flush()
-    if not _try_lock(fh):
+    if not try_lock(fh):
         fh.close()
         path.unlink(missing_ok=True)
         raise SystemExit(f"[agendador] não consegui travar o próprio ticket {path.name}")
@@ -1326,7 +1326,7 @@ def _drop(queue: Path, rqueue: Path, name: str, ticket, bridge) -> None:
     for fh, path in ((bridge, rqueue / name), (ticket, queue / name)):
         if fh is not None:
             try:
-                _unlock(fh)
+                unlock(fh)
             except OSError:
                 pass
             fh.close()
@@ -1847,7 +1847,7 @@ def reclaim_lock(path: Path, holder: dict) -> bool:
     """Remove the lock of a holder that is gone. One reclaimer at a time (an OS lock beside it) and only
     while the file is still that holder's, so a lock someone just took is never removed."""
     with open(path.with_name(path.name + ".reclaim"), "a+b") as guard:      # closing releases it
-        if not jq._try_lock(guard) or _read_measure_lock(path) != holder or not _holder_gone(holder):
+        if not jq.try_lock(guard) or _read_measure_lock(path) != holder or not _holder_gone(holder):
             return False
         _try_delete(path, attempts=50)
         return True

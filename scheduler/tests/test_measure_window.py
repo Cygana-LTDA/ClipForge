@@ -94,7 +94,7 @@ def living_ticket():
     ns = scheduler.time.time_ns() + 10**12              # behind the one of the test
     ticket = scheduler._create_locked(folder / f"{ns:020d}-{pid}-long-{ns:020d}-0.ticket", "segunda")
     yield pid
-    jobqueue._unlock(ticket)
+    jobqueue.unlock(ticket)
     ticket.close()
 
 

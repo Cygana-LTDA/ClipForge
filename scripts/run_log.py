@@ -237,7 +237,7 @@ class Log:
             self._sweep()
             self.handle = open(self.marker, "a+b")
             for _ in range(100):                        # a run that looks for the dead may have it for an instant
-                if jq._try_lock(self.handle):
+                if jq.try_lock(self.handle):
                     break
                 time.sleep(0.01)
             self._mark()
@@ -266,14 +266,14 @@ class Log:
         for path in self.marker.parent.glob("*.json"):
             try:
                 with open(path, "r+b") as handle:
-                    if not jq._try_lock(handle):
+                    if not jq.try_lock(handle):
                         continue                        # alive
                     try:
                         handle.seek(0)
                         line = json.loads(handle.read() or b"{}")
                         handle.truncate(0)              # an empty one was written already
                     finally:
-                        jq._unlock(handle)
+                        jq.unlock(handle)
                 last = path.stat().st_mtime
                 path.unlink(missing_ok=True)
             except (OSError, ValueError):
@@ -336,7 +336,7 @@ class Log:
             with suppress(OSError, ValueError):
                 self.handle.seek(0)
                 self.handle.truncate()                  # written: whoever finds the file here writes nothing
-                jq._unlock(self.handle)
+                jq.unlock(self.handle)
             self.handle.close()
             with suppress(OSError):
                 self.marker.unlink(missing_ok=True)
@@ -383,8 +383,8 @@ def alive(folder: Path) -> list[dict]:
     found = []
     for path in (folder / OPEN).glob("*.json"):
         with suppress(OSError, ValueError), open(path, "r+b") as handle:
-            if jq._try_lock(handle):                    # its runner died
-                jq._unlock(handle)
+            if jq.try_lock(handle):                    # its runner died
+                jq.unlock(handle)
             else:
                 handle.seek(0)
                 found.append(json.loads(handle.read()))

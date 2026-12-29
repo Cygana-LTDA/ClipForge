@@ -70,7 +70,7 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
         extra = [] if running else [f"-{n}" for n in range(2, 2 + WAITERS_OUT.get(lane, 0))]
         for name in (*extra, ""):
             handle = open(folder.parent / f"{OUT_OF_THE_LANE}{name}.lock", "a+b")
-            if jq._try_lock(handle):
+            if jq.try_lock(handle):
                 return handle
             handle.close()
         return None
@@ -90,15 +90,15 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
                     with open(folder / ticket, "w+", encoding="utf-8") as mine:
                         mine.write(" ".join(description.split()))       # for --status; before the lock, which moves to its far offset
                         mine.flush()
-                        jq._try_lock(mine)
+                        jq.try_lock(mine)
                         why = f"{'passei' if running else 'espero a máquina há mais'} de {limit:.0f} s: " if limit else ""
                         common.say(f"{why}a {common.LANES[lane]} vai para o próximo, e eu sigo com o meu lugar na fila da máquina")
                         let_go()
                         done.wait()
-                        jq._unlock(mine)
+                        jq.unlock(mine)
                     (folder / ticket).unlink(missing_ok=True)
                 finally:
-                    jq._unlock(place)
+                    jq.unlock(place)
             return
 
     thread = threading.Thread(target=watch, daemon=True)
