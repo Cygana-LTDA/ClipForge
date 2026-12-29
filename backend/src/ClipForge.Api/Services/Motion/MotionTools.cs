@@ -23,7 +23,7 @@ public sealed class MotionTools(string root)
     public string? FontFile(string family)
     {
         if (!FontFiles.TryGetValue(family, out var file)) return null;
-        var brands = Path.Combine(Root, VerticalAds.VerticalAdOptions.Brands);
+        var brands = Path.Combine(Root, BrandKits.Folder);
         if (!Directory.Exists(brands)) return null;
         return Directory.EnumerateDirectories(brands).Order(StringComparer.Ordinal)
             .Select(folder => Path.Combine(folder, "fonts", file)).FirstOrDefault(File.Exists);

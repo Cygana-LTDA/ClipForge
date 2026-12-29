@@ -284,7 +284,7 @@
       "Api:Jobs": ["Api:Data", "Api:Models", "Api:Scheduling"],
       "Api:Library": ["Api:Base"],
       "Api:Models": ["Core:Animation", "Core:Transcripts", "Core:VerticalAds"],
-      "Api:Motion": ["Api:(soltos)", "Api:Base", "Api:Data", "Api:Jobs", "Api:Models", "Api:VerticalAds", "Core:(raiz)"],
+      "Api:Motion": ["Api:(soltos)", "Api:Base", "Api:Data", "Api:Jobs", "Api:Models", "Core:(raiz)"],
       "Api:Narration": ["Api:(soltos)", "Api:Base", "Api:Data", "Api:Jobs", "Api:Models", "Api:NarrationVoices", "Api:Production", "Api:Scheduling", "Api:Scriptwriting", "Core:Transcripts"],
       "Api:Opportunities": ["Api:Base", "Api:Data", "Api:Models", "Api:Production", "Api:VisualAssets"],
       "Api:Planning": ["Api:Base", "Api:Data", "Api:Models", "Api:Production"],
