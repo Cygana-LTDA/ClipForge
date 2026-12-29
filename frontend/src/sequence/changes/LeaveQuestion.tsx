@@ -10,13 +10,20 @@ export default function LeaveQuestion({ changes, question }: { changes: Changes;
   useEffect(() => { dialog.current?.showModal(); safest.current?.focus() }, [])
   const { busy, failure } = changes
   const many = changes.list.length
-  const waiting = many === 1 ? 'A mudança que espera' : `As ${many} mudanças que esperam`
+  const gestures = changes.unsaved
+  const total = many + gestures
+  const waiting = [
+    many > 0 && (many === 1 ? 'a mudança que espera' : `as ${many} mudanças que esperam`),
+    // None is one that was saved while the question was coming up.
+    (gestures > 0 || many === 0) && (gestures > 1 ? `os ${gestures} últimos gestos na linha do tempo` : 'o último gesto na linha do tempo'),
+  ].filter(Boolean).join(' e ')
+  const lost = waiting[0].toUpperCase() + waiting.slice(1)
+  const one = total <= 1
   const writing = busy === 'apply'
-  const title = question.overtaken ? 'Outra versão foi gravada' : many === 0 ? 'Ainda falta gravar o que você fez' : many === 1 ? 'Há 1 mudança sem gravar' : `Há ${many} mudanças sem gravar`
+  const title = question.overtaken ? 'Outra versão foi gravada' : many === 0 ? 'Ainda falta gravar o que você fez' : one ? 'Há 1 mudança sem gravar' : `Há ${total} mudanças sem gravar`
   const text = question.overtaken
-    ? many === 0 ? 'O que você acabou de fazer parte de uma versão que não é mais a atual e não pode ser gravado por cima da nova.'
-      : `${waiting} ${many === 1 ? 'parte' : 'partem'} de uma versão que não é mais a atual e não ${many === 1 ? 'pode' : 'podem'} ser ${many === 1 ? 'gravada' : 'gravadas'} por cima da nova.`
-    : many === 0 ? 'O último gesto na linha do tempo se perde se você sair agora.' : `${waiting} ${many === 1 ? 'se perde' : 'se perdem'} se você sair agora.`
+    ? `${lost} ${one ? 'parte' : 'partem'} de uma versão que não é mais a atual e não ${one ? 'pode' : 'podem'} ser ${gestures > 0 || many === 0 ? 'gravado' : 'gravada'}${one ? '' : 's'} por cima da nova.`
+    : `${lost} ${one ? 'se perde' : 'se perdem'} se você sair agora.`
   return <dialog ref={dialog} className="leave-question" aria-labelledby={`${id}-title`} aria-describedby={`${id}-text`}
     onCancel={event => { event.preventDefault(); if (!writing) question.stay() }}>
     <h2 id={`${id}-title`}>{title}</h2>

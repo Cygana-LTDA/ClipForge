@@ -82,6 +82,7 @@ test('what did not reach the server waits for «Tentar de novo», and leaving as
   await page.evaluate('window.go("/editing/outro?outro")')
   await page.until(`document.querySelector("${dialog}")`)
   assert.equal(await page.evaluate(`[...document.querySelectorAll("${dialog} button")].map(button => button.textContent).join("|")`), 'Gravar e sair|Descartar|Ficar aqui')
+  assert.match(await text(`${dialog} p`), /^O último gesto na linha do tempo se perde se você sair agora\.$/)
   await press('Ficar aqui', dialog)
   await press('Tentar de novo', '.pending-changes')
   await saved('v3 · Primeira')
@@ -100,9 +101,13 @@ test('what did not reach the server waits for «Tentar de novo», and leaving as
 test('the question goes away by itself when what was on its way is saved', { skip }, async () => {
   await open()
   await page.evaluate('window.hold = true')
-  await undo()
+  for (const tool of ['undo', 'redo', 'undo']) {
+    await page.until(`document.querySelector(".desk-actions [data-tool=${tool}]:enabled")`)
+    await page.click(`document.querySelector(".desk-actions [data-tool=${tool}]")`)
+  }
   await page.evaluate('window.go("?sequenceRevision=r1")')
   await page.until(`document.querySelector("${dialog}")`)
+  assert.match(await text(`${dialog} p`), /^Os 3 últimos gestos na linha do tempo se perdem se você sair agora\.$/)
   await page.evaluate('window.letGo()')
   await page.until(`!document.querySelector("${dialog}") && location.search === "?sequenceRevision=r1"`)
 })
