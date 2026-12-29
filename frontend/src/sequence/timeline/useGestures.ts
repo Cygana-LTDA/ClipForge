@@ -49,7 +49,8 @@ export function useGestures(document: SequenceDocument, commit: Commit | undefin
   function finish(answer: Answer) {
     const why = refused(answer) ? answer.why : commit?.(answer.name, answer.steps)
     if (why === undefined) return false
-    say(why || (answer as { name: string }).name, Boolean(why))
+    const warns = refused(answer) ? undefined : answer.warns
+    say(why || warns || (answer as { name: string }).name, Boolean(why || warns))
     if (why || refused(answer)) return false
     const place = answer.at !== undefined && sourceOfFrame(projectOperations(document, answer.steps).segments, answer.at)
     if (place) source.goTo(place)

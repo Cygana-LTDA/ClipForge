@@ -9,8 +9,8 @@ import { clockText } from '../base/sequenceTime.ts'
  */
 type Track = SequenceDocument['tracks'][number]
 export type Edge = 'start' | 'end'
-/** `at`: where the video goes after it, in frames of the version that results. */
-export type Gesture = { name: string; steps: Operation[]; at?: number }
+/** `at`: where the video goes after it, in frames of the version that results. `warns`: what the person has to check after it. */
+export type Gesture = { name: string; steps: Operation[]; at?: number; warns?: string }
 /** `why`, in words for the screen, when it cannot be done. */
 export type Answer = Gesture | { why: string }
 type Piece = Subject & { id: string }
@@ -149,9 +149,15 @@ function stopped(document: SequenceDocument, { id }: Piece, edge: Edge) {
 function stretch(document: SequenceDocument, subject: Piece, edge: Edge, frame: number, keepsSpace: boolean): Answer {
   if (!keepsSpace && crowded(document, subject)) return { why: 'Há outra camada ao mesmo tempo, e os trechos seguintes não podem se afastar. Segure Shift para usar só o espaço livre.' }
   const [startFrames, endFrames] = edge === 'start' ? [subject.start - frame, 0] : [0, frame - subject.end]
-  return { name: `Esticar o ${edge === 'start' ? 'começo' : 'fim'} · ${subject.called}`, at: edge === 'end' ? frame - 1 : keepsSpace ? frame : subject.start,
+  const segment = document.segments.find(segment => segment.id === subject.id)!
+  const { forgotBefore = -1, forgotAfter = Infinity } = document.assembly?.segments.find(entry => entry.input.id === subject.id)?.rest ?? {}
+  // Half a frame: the part comes back with the frame that shows it.
+  const lost = segment.sourceStartSeconds - startFrames / 30 < forgotBefore - 1 / 60 || segment.sourceEndSeconds + endFrames / 30 > forgotAfter + 1 / 60
+  return { ...lost && { warns: forgotten }, name: `Esticar o ${edge === 'start' ? 'começo' : 'fim'} · ${subject.called}`, at: edge === 'end' ? frame - 1 : keepsSpace ? frame : subject.start,
     steps: [{ op: 'extend', segmentId: subject.id, startFrames, endFrames, placement: keepsSpace ? 'gap' : 'ripple' }] }
 }
+
+const forgotten = 'O trecho esticou, mas o que você tinha mudado na legenda dessa parte, antes de dividir, não voltou. Confira a legenda.'
 
 export function remove(document: SequenceDocument, subject: Subject | null, keepsSpace = false): Answer {
   if (!subject) return { why: 'Escolha antes, na linha do tempo, o que vai ser apagado.' }

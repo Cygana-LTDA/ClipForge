@@ -62,7 +62,8 @@ const documentOf = (stretches: Stretch[]) => ({
     ...[{ id: 'captions', kind: 'captions', items: [] }, { id: 'music:bed', kind: 'music', items: song ? [{ id: 'music:bed', segmentId: '0', start: song.startFrame, end: 900, source: null, text: null, assetId: 'm' }] : [] }, ...layers].map(track => ({ ...track, unit: 'frame' }))],
   ...(own && { broll: { baseVersion: 1, items: [over.image] }, graphics: { baseVersion: 1, items: [over.graphic] } }),
   assembly: { ...(own && { titles: [over.title] }), ...(song && { music: song }), durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],
-    segments: stretches.map(([id, startFrame]) => ({ input: { id, label: 'fonte.mp4', captions: [] }, startFrame, video: { trackId: 'video', fade: null }, audio: { trackId: 'audio', fade: null }, captionsEnabled: true })) },
+    segments: stretches.map(([id, startFrame]) => ({ input: { id, label: 'fonte.mp4', captions: [] }, startFrame, video: { trackId: 'video', fade: null }, audio: { trackId: 'audio', fade: null }, captionsEnabled: true,
+      ...(query.has('forgot') && { rest: { startSeconds: 0, endSeconds: 30, forgotAfter: Number(query.get('forgot')) } }) })) },
 }) as unknown as SequenceDocument
 type Version = { document: SequenceDocument; name: string; parent: number; restored: number }
 const versions: Version[] = []

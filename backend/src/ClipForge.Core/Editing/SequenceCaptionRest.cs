@@ -222,6 +222,18 @@ public static partial class SequenceWordCaptions
         return near.Concat(made.SelectMany(cue => Beside(cue, here)).Select(cue => cue with { Id = Rename(ids, cue) })).OrderBy(cue => cue.StartSeconds).ToArray();
     }
 
+    /// <summary>The captions that only one of the two has as they are.</summary>
+    internal static IEnumerable<SequenceCaption> Different(IReadOnlyList<SequenceCaption> one, IReadOnlyList<SequenceCaption> other)
+    {
+        return ReferenceEquals(one, other) ? [] : Missing(one, other).Concat(Missing(other, one));
+
+        static IEnumerable<SequenceCaption> Missing(IReadOnlyList<SequenceCaption> from, IReadOnlyList<SequenceCaption> to)
+        {
+            var known = to.ToDictionary(cue => cue.Id, StringComparer.Ordinal);
+            return from.Where(cue => !known.TryGetValue(cue.Id, out var same) || !ReferenceEquals(cue, same) && !Same(cue, same));
+        }
+    }
+
     private static SequenceCaption Join(SequenceCaption cue, SequenceCaption seen, SequenceCaption now, SequenceCaption? first, SequenceCaption? last, decimal lead)
     {
         var placed = Move(now, lead) with { StartSeconds = 0, EndSeconds = 0 };

@@ -167,6 +167,13 @@ test('an edge pulled out brings the recording back, with everything after it mov
   await done('Aparar o fim · trecho 3')
 })
 
+test('a piece that reaches what the split forgot is saved, and the screen says what to check', { skip }, async () => {
+  await open({ rest: '&forgot=22' })
+  await page.drag([await spot(19.95, 1), await spot(23.95, 1)])
+  await done('Esticar o fim · trecho 2')
+  assert.match(await note(), /antes de dividir, não voltou. Confira a legenda/)
+})
+
 test('a piece dropped over another changes the order, with everything settled while it goes', { skip }, async () => {
   await open()
   await page.press(await spot(5))

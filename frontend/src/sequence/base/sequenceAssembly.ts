@@ -82,9 +82,10 @@ export type AssemblyEntry = {
 type EdgeFades = { startSeconds: number; endSeconds: number; video?: Fade; audio?: Fade }
 /**
  * What a trimmed segment had beyond its edges, for when they are pulled back out (docs/index.html#esticar-trecho). `steps`: the ranges it went
- * through on the way out. It also holds captions, which only the server reads.
+ * through on the way out. `forgotBefore` and `forgotAfter`: the seconds of the recording past which it lost what somebody changed in the captions.
+ * It also holds captions, which only the server reads.
  */
-export type SegmentRest = EdgeFades & { steps?: (EdgeFades & { rest?: SegmentRest })[] }
+export type SegmentRest = EdgeFades & { steps?: (EdgeFades & { rest?: SegmentRest })[]; forgotBefore?: number; forgotAfter?: number }
 export const brollTrackId = 'broll:video'
 export type BrollAsset = {
   id: string

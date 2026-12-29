@@ -56,6 +56,15 @@ test('an edge that goes out brings the recording back, and what comes after move
   assert.deepEqual(seen(projectOperations(longer, steps(trim(longer, piece(1, longer), 'end', 180)))), seen(projectOperations(bare, [])))
 })
 
+test('an edge that reaches what a split forgot says so, and only then', () => {
+  const { sourceStartSeconds, sourceEndSeconds } = bare.segments[1]
+  const cut = { ...bare, assembly: { ...bare.assembly!, segments: bare.assembly!.segments.map((entry, index) => index === 1
+    ? { ...entry, rest: { startSeconds: 0, endSeconds: 60, forgotBefore: sourceStartSeconds - 1, forgotAfter: sourceEndSeconds + 1 } } : entry) } }
+  const warns = (edge: 'start' | 'end', to: number) => (trim(cut, piece(1, cut), edge, to) as { warns?: string }).warns
+  assert.deepEqual([warns('start', 90), warns('end', 210)], [undefined, undefined])
+  for (const said of [warns('start', 89), warns('end', 211)]) assert.match(said!, /antes de dividir, não voltou/)
+})
+
 test('with Shift an edge takes only the free space, and stops at the neighbour', () => {
   const last = item(bare, 'video-2')
   assert.deepEqual(trim(bare, last, 'start', 385, true), { name: 'Esticar o começo · trecho 4', at: 385, steps: [{ op: 'extend', segmentId: ids[3], startFrames: 15, endFrames: 0, placement: 'gap' }] })

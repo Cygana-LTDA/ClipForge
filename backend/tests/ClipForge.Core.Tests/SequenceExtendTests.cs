@@ -162,6 +162,28 @@ public sealed class SequenceExtendTests
     }
 
     [Fact]
+    public void ThePieceSaysFromWhereItForgotWhatSomebodyChanged()
+    {
+        var made = Apply(Doc(Entry(0, 60)), new WordCaptions(Id, Words.RevisionId, Words.ContentHash, 3));
+        var cues = made.Segments[0].Input.Captions;
+        SequenceCaption At(decimal second) => cues.First(cue => cue.StartSeconds >= second);
+        var (first, near, far) = (At(2), At(25), At(45));
+        var split = Apply(made, new PutCaption(Id, first.Id, null, null, "Cedo"), new PutCaption(Id, near.Id, null, null, "Perto"),
+            new PutCaption(Id, far.Id, null, null, "Longe"), new SplitSegment(Id, Next, 600));
+        var (left, right) = (split.Segments.Single(entry => entry.Input.Id == Id), split.Segments.Single(entry => entry.Input.Id == Next));
+        Assert.Equal((null, far.StartSeconds), (left.Rest!.ForgotBefore, left.Rest.ForgotAfter));
+        Assert.Equal((first.EndSeconds, null), (right.Rest!.ForgotBefore, right.Rest.ForgotAfter));
+
+        // Up to there it is all back; past it, the piece shows what it has, and there is nothing left to say.
+        var alone = Apply(split, new DeleteSegment(Next, "close"));
+        var reached = (long)Math.Floor(far.StartSeconds * 30) - 600;
+        Assert.Equal(far.StartSeconds, Apply(alone, new ExtendSegment(Id, 0, reached, "ripple")).Segments[0].Rest!.ForgotAfter);
+        Assert.Null(Apply(alone, new ExtendSegment(Id, 0, reached + 60, "ripple")).Segments[0].Rest?.ForgotAfter);
+        // Nobody changed anything: nothing is forgotten.
+        Assert.All(Apply(made, new SplitSegment(Id, Next, 600)).Segments, entry => Assert.Equal((null, null), (entry.Rest?.ForgotBefore, entry.Rest?.ForgotAfter)));
+    }
+
+    [Fact]
     public void TheDocumentDoesNotGrowWithThePiecesTimesTheCaptions()
     {
         // Two minutes without a pause to start the blocks again, which is where one correction used to move all the others.

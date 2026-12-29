@@ -13,13 +13,17 @@ public sealed record ExtendSegment(Guid SegmentId, [property: JsonRequired] long
 /// document that was never cut this way stays byte for byte the same, and whoever does not know the field loses nothing that is on screen.</summary>
 /// <remarks>The range is the widest one the segment had, and the other fields are how it was then.</remarks>
 /// <param name="Steps">Ranges it went through on its way out, and how it was at each one.</param>
+/// <param name="ForgotBefore">Up to this instant of the recording, what somebody changed in the captions did not stay with this piece of a split;
+/// from <paramref name="ForgotAfter"/> on, neither. They go when the piece shows that part again: whoever stretches it has to say so.</param>
 public sealed record SegmentRest(decimal StartSeconds, decimal EndSeconds,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AssemblyFade? Video = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AssemblyFade? Audio = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FinishTransition? Transition = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WordRange? WordSelection = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionRest? Captions = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SegmentStep>? Steps = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SegmentStep>? Steps = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? ForgotBefore = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? ForgotAfter = null);
 
 /// <param name="Born">The captions came straight from the transcript (<see cref="SequenceWordCaptions.IsBorn"/>) over the widest range of then.</param>
 /// <param name="Rest">What it had beyond its edges then, without the captions.</param>
@@ -132,7 +136,7 @@ public static partial class SequenceAssembler
         {
             var born = SequenceWordCaptions.IsBorn(WideCaptions(entry, recording.Words) ?? [], Asked(entry), wide.Start, wide.End, recording.Words);
             var step = new SegmentStep(from.Start, from.End, entry.Video?.Fade, entry.Audio?.Fade, entry.VideoFinish?.Settings.Transition, entry.WordSelection, born,
-                wide.Is(from) ? null : entry.Rest! with { Captions = null, Steps = null });
+                wide.Is(from) ? null : entry.Rest! with { Captions = null, Steps = null, ForgotBefore = null, ForgotAfter = null });
             var steps = (next.Rest?.Steps ?? []).Append(step).TakeLast(MaxSteps).ToArray();
             next = next with { Rest = (next.Rest ?? new(to.Start, to.End)) with { Steps = steps } };
         }
@@ -202,8 +206,18 @@ public static partial class SequenceAssembler
             WordSelection = edges.WordSelection,
             VideoFinish = video, AudioFinish = Advance(entry.AudioFinish, advance), TextFinish = Advance(entry.TextFinish, advance), Rest = null
         };
+        var forgot = (Before: entry.Rest?.ForgotBefore, After: entry.Rest?.ForgotAfter);
         if (near is { } kept && captions is not null)
-            captions = SequenceWordCaptions.Nearby(captions, asked, newWide.Start, newWide.End, kept.Start - newWide.Start, kept.End - newWide.Start, transcript);
+        {
+            var nearby = SequenceWordCaptions.Nearby(captions, asked, newWide.Start, newWide.End, kept.Start - newWide.Start, kept.End - newWide.Start, transcript);
+            foreach (var cue in SequenceWordCaptions.Different(captions, nearby))
+            {
+                var (start, end) = (SequenceWordCaptions.Clean(cue.StartSeconds + newWide.Start), SequenceWordCaptions.Clean(cue.EndSeconds + newWide.Start));
+                if (start >= to.End) forgot.After = Math.Min(start, forgot.After ?? start);
+                else if (end <= to.Start) forgot.Before = Math.Max(end, forgot.Before ?? end);
+            }
+            captions = nearby;
+        }
         SegmentRest? left = null;
         if (!to.Is(newWide))
             left = new(newWide.Start, newWide.End, entry.Video is null ? null : newHeld.Video, entry.Audio is null ? null : newHeld.Audio,
@@ -211,6 +225,9 @@ public static partial class SequenceAssembler
                 captions is null ? entry.Rest?.Captions : SequenceWordCaptions.Pack(captions, asked, newWide.Start, newWide.End, transcript));
         else if (SequenceWordCaptions.Hint(shown, asked) is { } hint) left = new(to.Start, to.End, Captions: hint);
         if (steps.Length != 0) left = (left ?? new(to.Start, to.End)) with { Steps = steps };
+        // Shown again, that part is what the segment has now, and there is nothing left to say.
+        if (left is not null && !to.Is(newWide))
+            left = left with { ForgotBefore = forgot.Before > to.Start ? null : forgot.Before, ForgotAfter = forgot.After < to.End ? null : forgot.After };
         return Tidy(bare with { Rest = left }, recording);
     }
 
@@ -264,7 +281,7 @@ public static partial class SequenceAssembler
     /// <summary>Without what the recording alone gives back.</summary>
     private static AssemblySegment Tidy(AssemblySegment entry, Recording recording)
     {
-        if (entry.Rest is not { Captions: null, Transition: null, WordSelection: null } rest || !Silent(rest.Video) || !Silent(rest.Audio)) return entry;
+        if (entry.Rest is not { Captions: null, Transition: null, WordSelection: null, ForgotBefore: null, ForgotAfter: null } rest || !Silent(rest.Video) || !Silent(rest.Audio)) return entry;
         var (now, wide) = (Range(entry), WideRange(entry));
         if (!Whole(wide.Start - now.Start) || !Close(wide.End, now.End) && !Whole(wide.End - now.Start) && wide.End != recording.Seconds) return entry;
         return entry with { Rest = rest.Steps is { Count: > 0 } steps ? new(now.Start, now.End, Steps: steps) : null };
@@ -343,6 +360,6 @@ public static partial class SequenceAssembler
     {
         VideoFinish = entry.VideoFinish is { } video ? new(new VideoFinish(Transition: video.Settings.Transition), video.Offset) : null,
         AudioFinish = null, TextFinish = null,
-        Rest = entry.Rest is null || WideRange(entry).Is(Range(entry)) && entry.Rest.Captions is null ? null : entry.Rest with { Steps = null }
+        Rest = entry.Rest is null || WideRange(entry).Is(Range(entry)) && entry.Rest.Captions is null ? null : entry.Rest with { Steps = null, ForgotBefore = null, ForgotAfter = null }
     };
 }
