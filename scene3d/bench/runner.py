@@ -27,28 +27,23 @@ ASSETS = Path.home() / ".cache" / "clipforge" / "scene3d-assets"
 RAW_ROOT = Path.home() / ".cache" / "clipforge" / "scene3d-f0"
 JOB_SCRIPT = HERE / "blender" / "job.py"
 SAMPLER = HERE / "gpu_sampler.ps1"
-DXGI_ADAPTERS = REPO / "animation" / "render" / "tools" / "dxgi-adapters.ps1"
 GPU_NAME = "RX 9060 XT"
 # Reuse of the shared measurement lock (task rule: reuse, do not reimplement). Same file and JSON as
 # animation/scripts/lib/heavy-lock.ts, so the animation renders, the voice benchmarks and this F0
 # serialize against each other.
 sys.path.insert(0, str(REPO / "scheduler"))
+import machine_usage  # noqa: E402
 import measure_lock  # noqa: E402
 
 LOCK_OWNER = "scene3d-f0"
 
 
-def powershell(script: Path, *args: str) -> str:
-    return subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), *args],
-                          capture_output=True, text=True, check=True).stdout
-
-
 def dxgi_adapters() -> list[dict]:
-    """Adapters with their LUID formatted as the performance counters print it (0xHIGH_0xLOW)."""
-    adapters = json.loads(powershell(DXGI_ADAPTERS))
-    for adapter in adapters:
-        adapter["luid"] = f"0x{adapter['luidHigh'] & 0xFFFFFFFF:08X}_0x{adapter['luidLow']:08X}".replace("0X", "0x")
-    return adapters
+    """The machine's cards, read by the queue (machine_usage). The LUID is the text gpu_sampler.ps1 writes: 0xHIGH_0xLOW, capital hex."""
+    return [{"index": i, "description": a.description, "vendorId": a.vendor_id, "dedicatedVideoMemory": round(a.dedicated_mib * 2**20),
+             "luidHigh": a.luid_high, "luidLow": a.luid_low, "flags": a.flags,
+             "luid": f"0x{a.luid_high & 0xFFFFFFFF:08X}_0x{a.luid_low:08X}"}
+            for i, a in enumerate(machine_usage.list_adapters())]
 
 
 def vulkan_device_id(name_hint: str = GPU_NAME) -> str:
