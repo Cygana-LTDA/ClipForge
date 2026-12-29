@@ -1,0 +1,259 @@
+{
+  "modules": {
+    "animation": {"what": "motor de animação e o renderer dele"},
+    "backend": {"what": "API e Core"},
+    "docs": {"what": "a referência de arquitetura e os programas dela"},
+    "formats": {"what": "formatos de vídeo de todos"},
+    "frontend": {"what": "tela"},
+    "library": {"what": "lista única do que cada módulo tem para reusar"},
+    "pixelstudio": {"what": "estúdio de pixel art"},
+    "scene3d": {"what": "Cenário 3D"},
+    "scheduler": {"what": "fila da máquina"},
+    "scripts": {"what": "ferramentas do repositório: conhecem todos os módulos, e as ligações delas não são conferidas"},
+    "skills/clipforge-animation-benchmarks": {"what": "programas da Skill"},
+    "skills/clipforge-animation-composer": {"what": "programas da Skill"},
+    "skills/clipforge-candidate-importer": {"what": "programas da Skill"},
+    "skills/clipforge-clip-producer": {"what": "programas da Skill"},
+    "skills/clipforge-motion-composer": {"what": "programas da Skill"},
+    "skills/clipforge-publication-packager": {"what": "programas da Skill"},
+    "skills/clipforge-vertical-ad": {"what": "programas da Skill"},
+    "verticalad": {"what": "programa do anúncio vertical"},
+    "worker": {"what": "transcrição, narração, recorte e downloads em Python"}
+  },
+  "links": {
+    "animation -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
+    "backend -> animation": {"why": "a API chama o renderer e confere com os lints do motor"},
+    "backend -> frontend": {
+      "debt_note": "o carrossel não tem casa (modularidade-geral, achado 3)",
+      "debt": {"backend/src/ClipForge.Api/Services/Motion/MotionTools.cs": ["frontend/src/motion/canvas.mjs"]}
+    },
+    "backend -> library": {"why": "a API lê a lista pelo comando", "door": ["-m library"]},
+    "backend -> scheduler": {
+      "why": "a tabela de memória dos trabalhos é uma só, para C# e Python",
+      "door": ["scheduler/job-resources.json"],
+      "debt_note": "o recorte da pessoa roda de uma cópia, arquivo por arquivo (achado 1)",
+      "debt": {
+        "backend/src/ClipForge.Api/ClipForge.Api.csproj": ["scheduler/job_memory.py", "scheduler/jobqueue.py", "scheduler/machine_usage.py", "scheduler/scheduler.py", "scheduler/whisper_lock.py"],
+        "backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs": ["scheduler/job_memory.py", "scheduler/jobqueue.py", "scheduler/machine_usage.py", "scheduler/scheduler.py", "scheduler/whisper_lock.py"]
+      }
+    },
+    "backend -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
+    "backend -> verticalad": {
+      "debt_note": "recorte e carrossel moram no anúncio (achados 1 e 3); a música sai com a mudança do áudio",
+      "debt": {
+        "backend/src/ClipForge.Api/ClipForge.Api.csproj": [
+          "verticalad/scripts",
+          "verticalad/scripts/adpaths.py",
+          "verticalad/scripts/comum",
+          "verticalad/scripts/comum/build_cache.py",
+          "verticalad/scripts/comum/face.py",
+          "verticalad/scripts/comum/media_cache.py",
+          "verticalad/scripts/comum/media_tools.py",
+          "verticalad/scripts/comum/module_home.py",
+          "verticalad/scripts/comum/safe_write.py",
+          "verticalad/scripts/recorte",
+          "verticalad/scripts/recorte/matte.py"
+        ],
+        "backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs": [
+          "verticalad/scripts/adpaths.py",
+          "verticalad/scripts/comum/build_cache.py",
+          "verticalad/scripts/comum/media_cache.py",
+          "verticalad/scripts/comum/media_tools.py",
+          "verticalad/scripts/comum/module_home.py",
+          "verticalad/scripts/comum/safe_write.py",
+          "verticalad/scripts/recorte/matte.py"
+        ],
+        "backend/src/ClipForge.Api/Services/Motion/MotionTools.cs": ["verticalad/renderer/motion.cjs", "verticalad/renderer/svg.cjs"],
+        "backend/src/ClipForge.Api/Services/VerticalAds/VerticalAdMusicService.cs": ["verticalad/scripts/trilha/music.py"]
+      }
+    },
+    "backend -> worker": {"why": "a API roda os programas do worker"},
+    "frontend -> animation": {"why": "a tela toca as cenas com o próprio motor"},
+    "frontend -> skills/*": {"why": "as fontes das marcas, de qualquer Skill que as tenha", "door": ["skills/*/brands*"]},
+    "frontend -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
+    "library -> animation": {"why": "a lista lê o catálogo de cada módulo"},
+    "library -> backend": {"why": "os motores de voz estão no C# e na configuração da API"},
+    "library -> pixelstudio": {"why": "a lista lê o catálogo de cada módulo"},
+    "library -> scene3d": {"why": "a lista lê o catálogo de cada módulo e desenha as prévias"},
+    "library -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
+    "library -> verticalad": {
+      "why": "a lista lê o catálogo de cada módulo",
+      "door": ["verticalad/caption-looks.json", "verticalad/template*", "verticalad/scripts/comum/capstyle.py"],
+      "debt_note": "a prévia monta a página por dentro do anúncio",
+      "debt": {
+        "library/previews/verticalad_page.py": ["adpaths", "capstyle", "caption_options", "media_tools", "module_home", "overlay_folder", "preview", "verticalad/scripts"]
+      }
+    },
+    "pixelstudio -> formats": {"why": "os formatos de vídeo são de todos"},
+    "pixelstudio -> scheduler": {"why": "a fila da máquina é de todos"},
+    "scene3d -> animation": {
+      "debt_note": "a bancada do 3D pega um programa de medir da bancada da animação",
+      "debt": {"scene3d/bench/runner.py": ["animation/render/tools/dxgi-adapters.ps1"]}
+    },
+    "scene3d -> scheduler": {"why": "a fila da máquina é de todos"},
+    "scene3d -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
+    "scene3d -> verticalad": {
+      "debt_note": "pessoa, rosto e mídia moram no anúncio (achados 1 e 2)",
+      "debt": {
+        "scene3d/checks/caption.py": ["capcontrast"],
+        "scene3d/lint/geometry.py": ["verticalad/scripts/comum/zones.py"],
+        "scene3d/person/adlink.py": [
+          "ad_grade",
+          "adcolor",
+          "adlib",
+          "adpaths",
+          "capface",
+          "capgroups",
+          "contact_shadow",
+          "layer_plan",
+          "media_cache",
+          "media_tools",
+          "plate_filters",
+          "scene_light",
+          "scene_move",
+          "speech",
+          "take_speech",
+          "verticalad/scripts",
+          "zones"
+        ]
+      }
+    },
+    "scheduler -> scripts": {"debt_note": "a medida da vez usa a execução dos testes", "debt": {"scheduler/measure_turn.py": ["testrunner"]}},
+    "skills/clipforge-animation-benchmarks -> scheduler": {"why": "a fila da máquina é de todos"},
+    "skills/clipforge-animation-benchmarks -> worker": {
+      "debt_note": "a bancada de vozes entra na narração; muda com o áudio",
+      "debt": {
+        "skills/clipforge-animation-benchmarks/scripts/voice/clone_audition.py": ["textprep", "worker.narration.voicebase", "worker.narration.voicebase._paths", "worker/narration"],
+        "skills/clipforge-animation-benchmarks/scripts/voice/corpus.py": ["normalize_en", "normalize_ptbr", "worker/narration"],
+        "skills/clipforge-animation-benchmarks/scripts/voice/textmetrics.py": ["normalize_en", "normalize_ptbr", "worker/narration"]
+      }
+    },
+    "skills/clipforge-animation-composer -> formats": {"why": "os formatos de vídeo são de todos"},
+    "skills/clipforge-motion-composer -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
+    "skills/clipforge-motion-composer -> verticalad": {
+      "debt_note": "a trilha do carrossel sai do anúncio; muda com o áudio",
+      "debt": {
+        "skills/clipforge-motion-composer/scripts/trilha_banco.py": ["music", "verticalad/scripts/trilha"],
+        "skills/clipforge-motion-composer/scripts/trilha_clima.py": ["musicgen", "verticalad/scripts/trilha"]
+      }
+    },
+    "skills/clipforge-vertical-ad -> scheduler": {"why": "atalho dos endereços antigos (pendência 77)"},
+    "skills/clipforge-vertical-ad -> verticalad": {"why": "atalhos dos endereços antigos, até as outras máquinas se atualizarem (pendência 77)"},
+    "verticalad -> backend": {"why": "a cor é a do Core, por um programa pequeno"},
+    "verticalad -> library": {
+      "debt_note": "o som da biblioteca é aberto por dentro dela",
+      "debt": {"verticalad/scripts/montagem/sfxfile.py": ["library.index", "library.paths"]}
+    },
+    "verticalad -> pixelstudio": {
+      "debt_note": "o som do estúdio é feito pelo comando interno dele; muda com o áudio",
+      "debt": {"verticalad/scripts/montagem/sfxfile.py": ["pixelstudio"]}
+    },
+    "verticalad -> scene3d": {
+      "why": "o anúncio pede o render do 3D pelo comando",
+      "door": ["-m scene3d.render"],
+      "debt_note": "os dois se usam (achado 2)",
+      "debt": {
+        "verticalad/scripts/comum/adlib.py": ["scene3d"],
+        "verticalad/scripts/montagem/scene3d_source.py": ["scene3d.library.credits", "scene3d.validate.document", "scene3d.validate.edit"],
+        "verticalad/scripts/montagem/scene_move.py": ["scene3d.validate"]
+      }
+    },
+    "verticalad -> scheduler": {
+      "why": "a fila da máquina é de todos",
+      "door": ["scheduler", "jobqueue", "render_lock", "whisper_lock", "measure_lock", "machine_usage"],
+      "debt_note": "o cache de montagem usa a trava interna da fila (achado 8)",
+      "debt": {"verticalad/scripts/comum/build_cache.py": ["whisper_lock._try_lock", "whisper_lock._unlock"]}
+    },
+    "verticalad -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio; o endereço antigo do renderer também"},
+    "worker -> scheduler": {"why": "a fila da máquina é de todos"},
+    "worker -> verticalad": {
+      "debt_note": "rosto e recorte moram no anúncio (achado 1)",
+      "debt": {"worker/matting/person.py": ["matte", "verticalad/scripts/recorte"], "worker/reframing/detect.py": ["face"]}
+    }
+  },
+  "circles": [
+    "backend <-> library",
+    "backend <-> verticalad",
+    "library <-> verticalad",
+    "scene3d <-> verticalad",
+    "skills/clipforge-vertical-ad <-> verticalad"
+  ],
+  "csharp": {
+    "uses": {
+      "Api:(raiz)": [
+        "Api:(soltos)",
+        "Api:Data",
+        "Api:Editing",
+        "Api:Editing/Color",
+        "Api:Models",
+        "Api:Narration",
+        "Api:Planning",
+        "Api:Production",
+        "Api:Radar",
+        "Api:Research",
+        "Api:Scheduling",
+        "Api:Scriptwriting",
+        "Api:Sources",
+        "Api:Timeline",
+        "Core:Transcripts"
+      ],
+      "Api:(soltos)": ["Api:Data", "Api:Editing", "Api:Models", "Api:Scheduling", "Core:(raiz)", "Core:Editing", "Core:Transcripts"],
+      "Api:Animation": [
+        "Api:(soltos)",
+        "Api:Data",
+        "Api:Editing/Color",
+        "Api:Models",
+        "Api:Scheduling",
+        "Api:VerticalAds",
+        "Core:(raiz)",
+        "Core:Animation",
+        "Core:Transcripts",
+        "Core:VerticalAds"
+      ],
+      "Api:Data": ["Api:Models"],
+      "Api:Editing": [
+        "Api:(soltos)",
+        "Api:Animation",
+        "Api:Data",
+        "Api:Editing/Color",
+        "Api:Models",
+        "Api:Production",
+        "Api:Publication",
+        "Api:VisualAssets",
+        "Core:(raiz)",
+        "Core:Color",
+        "Core:Editing",
+        "Core:Transcripts"
+      ],
+      "Api:Editing/Color": ["Api:(soltos)", "Api:Data", "Api:Editing", "Api:Models", "Api:Production", "Api:Scheduling", "Api:VisualAssets", "Core:Color", "Core:Editing"],
+      "Api:Library": ["Api:(soltos)"],
+      "Api:Models": ["Api:(soltos)", "Core:Animation", "Core:Transcripts", "Core:VerticalAds"],
+      "Api:Motion": ["Api:(soltos)", "Api:Data", "Api:Models", "Core:(raiz)"],
+      "Api:Narration": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Scriptwriting", "Core:Transcripts"],
+      "Api:Opportunities": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:VisualAssets"],
+      "Api:Planning": ["Api:Data", "Api:Models", "Api:Production"],
+      "Api:Production": ["Api:(soltos)", "Api:Data", "Api:Models"],
+      "Api:Publication": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Research", "Api:Scriptwriting", "Api:Timeline"],
+      "Api:Radar": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Opportunities", "Api:Production"],
+      "Api:Research": ["Api:Data", "Api:Models", "Api:Planning", "Api:Production", "Core:Animation"],
+      "Api:Scriptwriting": ["Api:Data", "Api:Models", "Api:Narration", "Api:Planning", "Api:Production", "Api:Research", "Core:(raiz)"],
+      "Api:Sources": ["Api:(soltos)", "Api:Data", "Api:Editing", "Api:Models", "Core:Editing"],
+      "Api:Timeline": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Narration", "Api:Production", "Api:Scriptwriting", "Api:VisualAssets", "Core:Timeline"],
+      "Api:VerticalAds": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Scheduling", "Core:VerticalAds"],
+      "Api:VisualAssets": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Scriptwriting"],
+      "Core:Animation": ["Api:Narration", "Core:(raiz)", "Core:Motion", "Core:Transcripts"],
+      "Core:Color": ["Api:Models", "Core:Editing"],
+      "Core:Editing": ["Api:Models", "Core:(raiz)", "Core:Animation", "Core:Color", "Core:Motion"],
+      "Core:Transcripts": ["Core:Animation"],
+      "Core:VerticalAds": ["Core:Color", "Core:Editing"]
+    },
+    "circles": [
+      "Api:(soltos) <-> Api:Editing",
+      "Api:(soltos) <-> Api:Models",
+      "Api:Editing <-> Api:Editing/Color",
+      "Api:Narration <-> Api:Scriptwriting",
+      "Core:Animation <-> Core:Transcripts",
+      "Core:Color <-> Core:Editing"
+    ]
+  }
+}

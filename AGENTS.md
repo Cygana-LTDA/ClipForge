@@ -23,7 +23,7 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
 - `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
 - `canais`: the style step every creative Skill runs first, and the channel files (`canais/README.md`).
 - `radar`: Content Radar instructions and package model.
-- `scheduler`: the machine's job queue, shared by all. `scripts`: setup, startup, `run_tests.py` (its parts in `testrunner/`), `check_skills.py`.
+- `scheduler`: the machine's job queue, shared by all. `scripts`: setup, startup, `run_tests.py` (its parts in `testrunner/`), `check_skills.py`, `boundaries.py` (which module may use which: `docs/index.html#arquitetura-fronteiras`).
 - `docs/index.html#<anchor>`: architecture, contracts and API; `docs/pendencias.md`: open items (plans: `docs/planos/`).
 - `voices/`: the user's voice references (gitignored except its README).
 

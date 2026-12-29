@@ -18,6 +18,7 @@ Ele lê a resposta destes, não refaz a conta:
 | Assunto | Quem confere |
 |---|---|
 | Teste que lê arquivo de outro módulo fora do mapa | `scripts/tests/test_map_reads.py` |
+| Ligação nova entre módulos, ou entre pastas do Core e da API | `python scripts/boundaries.py` (suíte `scripts`) |
 | Ligação nova entre a cor e o resto da Edição | `ColorBoundaryTests` (suíte `api`) e `folderBoundary.test.ts` (suíte `frontend`) |
 | Arquivo solto ou ligação proibida entre as pastas da tela | `folderBoundary.test.ts` (suíte `frontend`) |
 | Assunto do anúncio que passou a usar outro | `scripts/tests/test_ad_subjects.py` |

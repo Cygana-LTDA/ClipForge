@@ -77,6 +77,7 @@
       <a href="#visao-geral">Visão geral</a>
       <a href="#algoritmos">Diagramas</a>
       <a href="#arquitetura">Componentes e execução</a>
+      <a href="#arquitetura-fronteiras">Quem pode usar quem</a>
       <a href="#fila-recursos">Fila e recursos</a>
       <p class="nav-label">Fluxos</p>
       <a href="#midia">Entrada de mídia</a>
@@ -261,6 +262,16 @@
         <tr><td><code>radar</code>, <code>motion</code>, <code>animation</code>, <code>verticalad</code> e <code>library</code></td><td>Radar, carrossel, Studio de animação, anúncios verticais e biblioteca.</td></tr>
       </tbody></table></div>
       <p>As ligações vão num sentido só: <code>shared</code> não usa nenhum assunto, e as partes de um assunto usam a <code>base</code> dele. A base da sequência conhece as partes apenas pelos tipos do documento. A lista do que cada pasta pode usar está em <code>FOLDERS</code>, em <code>frontend/tests/folderBoundary.test.ts</code>; para saber quem depende de uma pasta, procure o nome dela ali. Arquivo solto na raiz, pasta nova fora da lista e ligação proibida reprovam, com o que fazer.</p>
+      <h3 id="arquitetura-fronteiras">Quem pode usar quem</h3>
+      <p>Cada pasta da raiz que tem código é um módulo, e cada Skill com programas também. As ligações entre eles estão em <code>scripts/boundaries.json</code>, e <code>python scripts/boundaries.py</code> confere o código com a lista em cerca de dois segundos, sem rodar nada. O teste <code>scripts/tests/test_boundaries.py</code> faz o mesmo em toda mudança de código. Reprovam:</p>
+      <ul>
+        <li><strong>Ligação fora da lista.</strong> Conta o import e também o texto que aponta para um arquivo ou uma pasta de outro módulo, como em <code>sys.path</code> ou num comando.</li>
+        <li><strong>Pasta sem dono</strong> em <code>modules</code>, e <strong>dois módulos que passam a usar um ao outro</strong>.</li>
+        <li><strong>Pasta do Core ou da API</strong> que passa a usar os tipos de outra (<code>csharp</code>).</li>
+        <li><strong>Linha que sobrou:</strong> uma ligação que saiu do código sai também da lista.</li>
+      </ul>
+      <p>Na lista, <code>why</code> diz por que a ligação está certa e <code>door</code>, por quais nomes ela passa. <code>debt</code> guarda, arquivo por arquivo, as ligações erradas que já existiam, com o motivo em <code>debt_note</code>. Ao ver a reprovação, use a porta do outro módulo ou leve a peça para o módulo certo; aumentar <code>debt</code> só com o ok do usuário. Um módulo com <code>order</code> tem ordem interna: cada pasta usa só as que vêm antes, e a que está em <code>isolated</code> não usa nem é usada pelas outras.</p>
+      <p>O conferidor não vê a mesma conta escrita em dois lugares, dois assuntos num arquivo, caminho montado durante a execução nem, em C#, uma chamada em cadeia que não escreve o nome do tipo. Isso continua com a revisão. Por dentro da cor e da tela valem também os testes delas (<a href="#cor-codigo">cor</a>, <a href="#tela-pastas">tela</a>).</p>
       <h3 id="fila-recursos">Fila e isolamento de recursos</h3>
       <figure class="flow-diagram">
         <figcaption>Ciclo de um job de mídia</figcaption>

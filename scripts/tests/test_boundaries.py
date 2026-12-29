@@ -1,0 +1,99 @@
+"""scripts/boundaries.py: the real repository follows its list, and each kind of wrong link is reported."""
+import copy
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts"))
+import boundaries  # noqa: E402
+
+FILES = {
+    "som/__init__.py": "", "som/base/onda.py": "import math", "som/editar/pista.py": "from som.base import onda",
+    "som/voz/fala.py": "", "video/montagem/junta.py": "import som\n", "video/montagem/corte.py": "",
+    "backend/src/ClipForge.Core/Color/Lut.cs": "public sealed class Lut { }",
+    "backend/src/ClipForge.Core/Editing/Cut.cs": "public sealed class Cut { Lut look; }",
+}
+LISTED = {
+    "modules": {"som": {"what": "x", "door": ["som"], "order": ["base", "editar"], "isolated": ["voz"]},
+                "video": {"what": "x"}, "backend": {"what": "x"}},
+    "links": {"video -> som": {"why": "usa o som"}}, "circles": [],
+    "csharp": {"uses": {"Core:Editing": ["Core:Color"]}, "circles": []},
+}
+
+
+def check(changed: dict[str, str | None] = {}, listed: dict | None = None, others: list[str] = ()) -> list[str]:
+    files = {k: v for k, v in {**FILES, **changed}.items() if v is not None}
+    return boundaries.problems(boundaries.Code(files, others), listed or LISTED)
+
+
+def test_the_repository_follows_the_list():
+    code = boundaries.read_repo()
+    assert len(code.links) > 30 and len(code.folders) > 20, "the reader of links stopped finding them"
+    found = boundaries.problems(code, json.loads(boundaries.LIST.read_text(encoding="utf-8")))
+    assert found == [], "veja docs/index.html#arquitetura-fronteiras"
+
+
+def test_the_small_repository_of_these_tests_is_right():
+    assert check() == []
+
+
+@pytest.mark.parametrize(("path", "text", "said"), [
+    ("video/a.py", "from som.base import onda", "video/a.py usa som.base"),
+    ("video/a.py", "def f():\n    import onda", "video/a.py usa onda"),
+    ("video/a.py", "from som import base", "video/a.py usa som.base"),
+    ("video/a.py", "from som import _segredo", "video/a.py usa som._segredo"),
+    ("video/a.py", "sys.path.insert(0, str(ROOT / 'som' / 'base'))", "video/a.py usa som/base"),
+    ("video/a.py", "P = '../som/base/onda.py'", "video/a.py usa som/base/onda.py"),
+    ("video/a.py", "run([exe, '-m', 'som.editar'])", "video/a.py usa -m som.editar"),
+    ("video/a.py", "run([exe], cwd=ROOT / 'som')\nimport video", None),
+    ("som/base/b.py", "import corte", "som/base/b.py usa corte (som -> video)"),
+    ("video/a.ts", "import { x } from '../som/base/onda.py';", "video/a.ts usa som/base/onda.py"),
+    ("backend/src/ClipForge.Core/A.cs", 'var p = Path.Combine(root, "som", "base", "onda.py");', "usa som/base/onda.py"),
+    ("backend/src/ClipForge.Core/A.cs", 'Run(python, "-m", "som.base");', "usa -m som.base"),
+])
+def test_a_link_outside_the_list_is_reported(path, text, said):
+    found = check({path: text})
+    assert found == [] if said is None else any("ligação nova" in f and said in f for f in found), found
+
+
+@pytest.mark.parametrize("text", [
+    '"""Veja som/base/onda.py."""', "# import onda", "raise ValueError('o som/base não abriu')\nx = 'som/nada/aqui.py'",
+    "import base64", "NOTE = 'docs/index.html'"])
+def test_prose_is_not_a_link(text):
+    assert [f for f in check({"video/a.py": text}, others=["docs/index.html"]) if "x.py" in f] == []
+
+
+def test_what_left_the_code_leaves_the_list():
+    assert check({"video/montagem/junta.py": ""}) == ["a ligação video -> som acabou: tire da lista"]
+    listed = copy.deepcopy(LISTED)
+    listed["links"]["video -> som"] |= {"debt_note": "antiga", "debt": {"video/montagem/junta.py": ["som.base"]}}
+    assert check({"video/montagem/junta.py": "import som\nimport som.base"}, listed) == []
+    assert check(listed=listed) == ["dívida paga: tire som.base de video/montagem/junta.py em video -> som"]
+    del listed["links"]["video -> som"]["debt_note"]
+    assert any("debt_note" in f for f in check({"video/montagem/junta.py": "import som\nimport som.base"}, listed))
+
+
+def test_a_folder_without_owner_and_a_new_circle():
+    assert "pasta sem dono: declare «novo» em modules" in check({"novo/a.py": ""})
+    listed = copy.deepcopy(LISTED)
+    listed["links"]["som -> video"] = {"why": "x"}
+    assert check({"som/base/b.py": "import corte"}, listed) == ["círculo novo entre módulos: som <-> video"]
+
+
+def test_the_order_inside_a_module():
+    assert check({"som/base/b.py": "from som.editar import pista"}) == ["fora da ordem em som: som/base/b.py usa som/editar"]
+    assert check({"som/base/b.py": "from ..editar.pista import x"}) == ["fora da ordem em som: som/base/b.py usa som/editar"]
+    assert check({"som/voz/b.py": "import som.base.onda"}) == ["fora da ordem em som: som/voz/b.py usa som/base"]
+    assert check({"som/novo/b.py": "from som.base import onda"}) == ["som/novo não tem lugar na ordem de som"]
+
+
+def test_the_folders_of_the_csharp():
+    lut = "backend/src/ClipForge.Core/Color/Lut.cs"
+    assert check({lut: "public sealed class Lut { Cut c; }"}) == [
+        "ligação nova no C#: Core:Color passou a usar Core:Editing", "círculo novo entre pastas do C#: Core:Color <-> Core:Editing"]
+    assert check({lut: 'public sealed class Lut { /* Cut */ string s = "Cut"; } // Cut'}) == []
+    assert check({"backend/src/ClipForge.Core/Editing/Cut.cs": "public sealed class Cut { }"}) == [
+        "dívida paga no C#: Core:Editing não usa mais Core:Color, tire da lista"]

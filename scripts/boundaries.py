@@ -1,0 +1,329 @@
+"""Which module of the repository uses which, and what scripts/boundaries.json allows (docs/index.html#arquitetura-fronteiras).
+
+The code is read, never run. A link is an import, or a text that names a file or folder of another module: a module
+that puts a folder of another one in sys.path uses it as much as one that imports it. The list has three parts:
+
+- modules: every folder with code, and what it is. A module may have a door (the only names others use) and an inner order.
+- links: "a -> b", with why it is right (and through which names), or the debt: today's wrong links, file by file.
+- csharp: the folders of the Core and of the API, and which folder names the types of which; only the debt of today too.
+
+A link outside the list fails, and so does one that is in the list and no longer in the code: the debt only shrinks.
+What this does not see: the same sum written twice, two subjects in one file, a path put together while running, and in
+C# a chain of calls that never writes the name of the type."""
+import argparse
+import ast
+import json
+import posixpath
+import re
+import subprocess
+import sys
+from collections import defaultdict
+from functools import cached_property
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+LIST = REPO / "scripts" / "boundaries.json"
+CODE = re.compile(r"\.(py|tsx?|mjs|cjs|js|cs|csproj)$")
+TEST = re.compile(r"(^|/)(tests?|fixtures|e2e|testing)/|(^|/)(test_|conftest)[^/]*$|\.test\.|^backend/tests/")
+# old addresses that only forward to verticalad (pendência 77): the name is the one of the real file
+FORWARDS = "skills/clipforge-vertical-ad/"
+PY_IMPORT = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import|import[ \t]+([\w., \t]+))", re.M)
+JS_TEXT = re.compile(r"""["'`]([^"'`\n]{2,200})["'`]""")
+JS_COMMENT = re.compile(r"^\s*(//|\*|/\*)")
+CS_TYPE = re.compile(r"^(?:(?:public|internal|sealed|static|abstract|partial|readonly|file) )*"
+                     r"(?:record struct|record|class|struct|interface|enum) (\w+)", re.M)
+CS_NAME = re.compile(r"(?<!\.)\b[A-Z]\w+")
+
+
+def module_of(path: str) -> str:
+    """The first folder; each Skill is a module of its own."""
+    parts = path.split("/")
+    return "/".join(parts[:2]) if parts[0] == "skills" and len(parts) > 2 else parts[0]
+
+
+def read_repo(root: Path = REPO) -> "Code":
+    """The code of the repository, with what is still outside a commit: a new file is judged before it is committed."""
+    names = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=root, capture_output=True, text=True,
+                           encoding="utf-8", check=True).stdout.splitlines()
+    code = [n for n in dict.fromkeys(names) if "/" in n and CODE.search(n) and not TEST.search(n)]
+    return Code({n: (root / n).read_text(encoding="utf-8-sig", errors="replace") for n in code if (root / n).is_file()}, names)
+
+
+class Code:
+    """The links found in {path: text}. `others` are the names of files that are not code and that a text may point to."""
+
+    def __init__(self, texts: dict[str, str], others: list[str] = ()):
+        self.texts = texts
+        self.modules = sorted({module_of(p) for p in texts})
+        names = {*texts, *others}
+        self.paths = names | {"/".join(parts[:i]) for parts in (n.split("/") for n in names) for i in range(1, len(parts))}
+        tops = "|".join(sorted({re.escape(m.split("/")[0]) for m in self.modules}, key=len, reverse=True))
+        self.in_text = re.compile(rf"(?:^|/)((?:{tops})(?:/[\w.$-]+)+)")
+        self.maybe_path = re.compile(rf"""["'/](?:{tops})["'./]""")
+        self.command = re.compile(rf'"-m",\s*"((?:{tops})[\w.]*)"')
+        self.where = defaultdict(set)                          # the name a file is imported by -> modules that have it
+        for path in texts:
+            if path.endswith(".py") and not path.startswith(FORWARDS):
+                p = Path(path)
+                self.where[p.parent.name if p.stem == "__init__" else p.stem].add(module_of(path))
+
+    def text_link(self, text: str, own: str):
+        """What a text points to, when it names something that exists. «scripts/x» in a sentence is not a link, nor is
+        the address of a document to read."""
+        for found in self.in_text.finditer(text):
+            path = found.group(1).rstrip("/.")
+            if not path.endswith((".md", ".html")) and path in self.paths and (module := module_of(path + "/x")) != own:
+                yield module, path
+
+    def python(self, path: str, text: str):
+        own = module_of(path)
+        names = {n.strip().split(" ")[0] for m in PY_IMPORT.finditer(text) for n in (m[1] or m[2]).split(",") if n.strip()}
+        if not any(self.owner(n, own) for n in names) and not self.maybe_path.search(text):
+            return                                             # reading the tree of every file would take five seconds
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            return                                             # a template with gaps, not a program
+        prose = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}
+        part = {id(n.left) for n in ast.walk(tree) if isinstance(n, ast.BinOp)}      # of a / b / c only the whole counts
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Import):
+                found = [a.name for a in n.names]
+            elif isinstance(n, ast.ImportFrom) and not n.level and n.module:
+                found = [n.module]
+                if n.module in self.modules:                   # from audio import base: the name is audio.base
+                    found = [f"{n.module}.{a.name}" if self.is_inside(n.module, a.name) else n.module for a in n.names]
+                found += [f"{n.module}.{a.name}" for a in n.names if a.name.startswith("_")]      # what the other keeps to itself
+            elif isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in prose and len(n.value) < 300:
+                yield from self.text_link(n.value, own)
+                continue
+            elif isinstance(n, (ast.List, ast.Tuple)):         # [python, "-m", "library", ...]
+                said = [e.value if isinstance(e, ast.Constant) else None for e in n.elts]
+                found = [b for a, b in zip(said, said[1:]) if a == "-m" and isinstance(b, str)]
+                yield from ((m, f"-m {name}") for name in found if (m := name.split(".")[0]) in self.modules and m != own)
+                continue
+            elif isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div):
+                pieces = path_pieces(n) if id(n) not in part else []
+                if len(pieces) == 1 and pieces[0] in self.modules and pieces[0] not in (own, "scripts"):
+                    yield pieces[0], pieces[0]                 # cwd=REPO / "pixelstudio"; every Skill has its own «scripts»
+                yield from self.text_link("/".join(pieces), own)
+                continue
+            else:
+                continue
+            for name in found:
+                if target := self.owner(name, own):
+                    yield target, name
+
+    def is_inside(self, module: str, name: str) -> bool:
+        return f"{module}/{name}" in self.paths or f"{module}/{name}.py" in self.paths
+
+    def owner(self, name: str, own: str) -> str | None:
+        top = name.split(".")[0]
+        if top in self.modules:
+            return top if top != own.split("/")[0] else None
+        if top in sys.stdlib_module_names or top not in self.where or own in self.where[top]:
+            return None
+        return "|".join(sorted(self.where[top]))
+
+    def script(self, path: str, text: str):
+        own = module_of(path)
+        for line in text.split("\n"):
+            if len(line) > 3000 or JS_COMMENT.match(line):
+                continue
+            for said in JS_TEXT.findall(line):
+                if said.startswith("@clipforge/"):
+                    if own != "animation":
+                        yield "animation", said
+                elif said.startswith("."):
+                    to = posixpath.normpath(posixpath.join(posixpath.dirname(path), said.split("?")[0]))
+                    if not to.startswith("..") and "/" in to and to.split("/")[0] in {m.split("/")[0] for m in self.modules}:
+                        if (target := module_of(to + "/x")) != own:
+                            yield target, to
+                else:
+                    yield from self.text_link(said, own)
+
+    def csharp(self, path: str, text: str):
+        own = module_of(path)
+        for line in text.split("\n"):
+            if JS_COMMENT.match(line) or not self.maybe_path.search(line.replace("\\", "/")):
+                continue
+            said = re.findall(r'"([^"\n]{2,300})"', line)
+            for one in (*said, "/".join(said)):                # Path.Combine("worker", "matting") is worker/matting
+                yield from self.text_link(one.replace("\\", "/"), own)
+            yield from ((name.split(".")[0], f"-m {name}") for name in self.command.findall(line))
+
+    @cached_property
+    def links(self) -> dict[tuple[str, str], dict[str, set[str]]]:
+        """{(module, module it uses): {file: names it uses}}."""
+        out = defaultdict(lambda: defaultdict(set))
+        for path, text in self.texts.items():
+            if module_of(path) == "scripts":
+                continue                                       # the tools of the repository know every module, by trade
+            reader = self.python if path.endswith(".py") else self.csharp if path.endswith((".cs", ".csproj")) else self.script
+            found = list(reader(path, text) or ())
+            sure = {target for target, _ in found if "|" not in target}
+            for target, name in found:
+                if "|" in target and len(one := sure & set(target.split("|"))) == 1:
+                    target = one.pop()                         # two modules have a file with this name: the one it already uses
+                out[module_of(path), target][path].add(name)
+        return out
+
+    def inner(self, module: str) -> dict[tuple[str, str], set[str]]:
+        """{(folder, folder it uses): files} inside a Python module."""
+        out = defaultdict(set)
+        for path, text in self.texts.items():
+            parts = path.split("/")
+            if parts[0] != module or not path.endswith(".py"):
+                continue
+            for n in ast.walk(ast.parse(text)):
+                if isinstance(n, ast.ImportFrom):
+                    base = parts[:-1][:len(parts) - n.level] if n.level else []
+                    full = [*base, *(n.module or "").split(".")] if n.module else base
+                    said = [[*full, a.name] for a in n.names]
+                elif isinstance(n, ast.Import):
+                    said = [a.name.split(".") for a in n.names]
+                else:
+                    continue
+                for names in said:
+                    names = [x for x in names if x]
+                    if len(names) > 1 and names[0] == module and self.is_inside(module, names[1]):
+                        mine = parts[1] if len(parts) > 2 else "."
+                        if names[1] != mine:
+                            out[mine, names[1]].add(path)
+        return out
+
+    @cached_property
+    def folders(self) -> dict[str, set[str]]:
+        """{folder of the C#: folders whose types it names}. A type declared in two folders is left out."""
+        clean, own = {}, defaultdict(set)
+        for path, text in self.texts.items():
+            if path.startswith("backend/src/") and path.endswith(".cs") and "/Migrations/" not in path:
+                clean[path] = cs_code(text)
+                for name in CS_TYPE.findall(clean[path]):
+                    own[name].add(cs_folder(path))
+        where = {name: next(iter(f)) for name, f in own.items() if len(f) == 1}
+        out = defaultdict(set)
+        for path, text in clean.items():
+            mine = cs_folder(path)
+            out[mine] |= {where[w] for w in set(CS_NAME.findall(text)) if where.get(w, mine) != mine}
+        return {k: v for k, v in out.items() if v}
+
+
+def path_pieces(node: ast.AST) -> list[str]:
+    """REPO / "worker" / "matting": the texts, in order."""
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        return [*path_pieces(node.left), *path_pieces(node.right)]
+    return [node.value] if isinstance(node, ast.Constant) and isinstance(node.value, str) else []
+
+
+def cs_folder(path: str) -> str:
+    """ClipForge.Api/Services/Editing/Color/X.cs -> Api:Editing/Color. The loose files of Services are one folder."""
+    parts = path.split("/")[2:]
+    inner = parts[1:-1]
+    if inner[:1] == ["Services"]:
+        inner = inner[1:] or ["(soltos)"]
+    return f"{parts[0].split('.')[-1]}:{'/'.join(inner) or '(raiz)'}"
+
+
+def cs_code(text: str) -> str:
+    """Without comments and texts: a type cited there is not a link."""
+    text = re.sub(r"/\*[\s\S]*?\*/", "", text)
+    text = re.sub(r"(?<![:\"])//.*", "", text)
+    text = re.sub(r'"""[\s\S]*?"""', '""', text)
+    return re.sub(r'(?<!\$)(?<!\$@)"(?:\\.|[^"\\\n])*"', '""', text)
+
+
+def circles(uses: dict[str, set[str]]) -> set[str]:
+    """The pairs that use each other. Longer circles are not looked for: each of their links needs its line in the list."""
+    return {f"{a} <-> {b}" for a in uses for b in uses[a] if a < b and a in uses.get(b, ())}
+
+
+def through_door(name: str, door: list[str]) -> bool:
+    """«scene3d.validate» opens the module with that name, not what is inside it; «scene3d.validate.*» opens both."""
+    return any(name == d or d.endswith("*") and name.startswith(d[:-1].rstrip(".")) for d in door)
+
+
+def problems(code: Code, listed: dict) -> list[str]:
+    out = []
+    modules, links = listed["modules"], listed["links"]
+    out += [f"pasta sem dono: declare «{m}» em modules" for m in code.modules if m not in modules]
+    out += [f"«{m}» está em modules e não tem código: tire de lá" for m in modules if m not in code.modules]
+
+    for (a, b), files in sorted(code.links.items()):
+        rule = links.get(f"{a} -> {b}", {})
+        door = rule.get("door", modules.get(b, {}).get("door", ["*"])) if "why" in rule else []
+        debt = rule.get("debt", {})
+        for file, names in sorted(files.items()):
+            wrong = {n for n in names if not through_door(n, door)} - set(debt.get(file, []))
+            out += [f"ligação nova: {file} usa {n} ({a} -> {b})" for n in sorted(wrong)]
+    for pair, rule in links.items():
+        found = code.links.get(tuple(pair.split(" -> ")), {})
+        if not found:
+            out.append(f"a ligação {pair} acabou: tire da lista")
+            continue
+        if "why" not in rule and "debt" not in rule or bool(rule.get("debt")) != bool(rule.get("debt_note")):
+            out.append(f"{pair}: diga em «why» por que está certa, ou em «debt_note» por que é dívida")
+        for file, names in rule.get("debt", {}).items():
+            out += [f"dívida paga: tire {n} de {file} em {pair}" for n in names if n not in found.get(file, ())]
+
+    uses = defaultdict(set)
+    for a, b in code.links:
+        uses[a].add(b)
+    out += circle_problems("módulos", uses, listed["circles"])
+
+    for module, rule in modules.items():
+        if "order" in rule:
+            out += order_problems(module, rule, code.inner(module))
+
+    allowed, found = listed["csharp"]["uses"], code.folders
+    for a in sorted({*allowed, *found}):
+        now, may = found.get(a, set()), set(allowed.get(a, []))
+        out += [f"ligação nova no C#: {a} passou a usar {b}" for b in sorted(now - may)]
+        out += [f"dívida paga no C#: {a} não usa mais {b}, tire da lista" for b in sorted(may - now)]
+    return out + circle_problems("pastas do C#", found, listed["csharp"]["circles"])
+
+
+def circle_problems(what: str, uses: dict[str, set[str]], known: list[str]) -> list[str]:
+    now = circles(uses)
+    return [*(f"círculo novo entre {what}: {c}" for c in sorted(now - set(known))),
+            *(f"círculo desfeito entre {what}: tire {c} da lista" for c in sorted(set(known) - now))]
+
+
+def order_problems(module: str, rule: dict, found: dict[tuple[str, str], set[str]]) -> list[str]:
+    """Each folder uses only the ones before it; an isolated one uses none and is used by none."""
+    order, alone, out = rule["order"], rule.get("isolated", []), []
+    for (a, b), files in sorted(found.items()):
+        if a == ".":                                           # the door itself sees every folder but the isolated ones
+            wrong = b in alone
+        elif a in alone or b in alone:
+            wrong = True
+        elif a not in order or b not in order:
+            out.append(f"{module}/{a if a not in order else b} não tem lugar na ordem de {module}")
+            continue
+        else:
+            wrong = order.index(b) > order.index(a)
+        if wrong:
+            out += [f"fora da ordem em {module}: {f} usa {module}/{b}" for f in sorted(files)]
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Confere as ligações entre os módulos com scripts/boundaries.json.")
+    ap.add_argument("--show", nargs="+", metavar="MÓDULO", help="mostra as ligações achadas desse módulo, e não confere")
+    args = ap.parse_args()
+    code = read_repo()
+    if args.show:
+        for (a, b), files in sorted(code.links.items()):
+            if a in args.show or b in args.show:
+                print(f"{a} -> {b}")
+                for file, names in sorted(files.items()):
+                    print(f"   {file}: {', '.join(sorted(names))}")
+        return 0
+    found = problems(code, json.loads(LIST.read_text(encoding="utf-8")))
+    print("\n".join(found) or "ligações: ok")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main())

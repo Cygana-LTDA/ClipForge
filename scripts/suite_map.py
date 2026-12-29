@@ -348,6 +348,12 @@ NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar
                       r"|clipforge-animation-package_[^/]+_rev\d+_[^/]+\.json)$")
 
 
+# Any code may start to use another module (scripts/boundaries.json). Apart from CHANGE_RULES: a rule there says that the
+# file has tests, and this one would say it of a new folder that has none. The links of a test are not looked at.
+LINKS = re.compile(r"(?!(?:.*/)?tests?/).*\.(py|tsx?|mjs|cjs|js|cs|csproj)$|scripts/boundaries\.json$")
+LINK_TESTS: dict[str, list[str]] = {"scripts": ["test_boundaries.py"]}
+
+
 def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
     """({suite: focused args, [] = the whole suite}, files no rule covers)."""
     wanted: dict[str, list[list[str] | None]] = {}
@@ -362,6 +368,9 @@ def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
                     wanted.setdefault(suite, []).append(args)
         if not matched:
             unmapped.append(path)
+    if any(LINKS.match(name.replace("\\", "/")) for name in files):
+        for suite, tests in LINK_TESTS.items():
+            wanted.setdefault(suite, []).append(tests)
     for one, suite in ((RUNNER_PART, "scripts"), (AD_BUILD_FILE, "vertical-ad")):
         if len({name for name in files if one.match(name.replace("\\", "/"))}) > 1:
             wanted[suite].append(None)

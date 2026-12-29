@@ -119,8 +119,16 @@ def test_every_suite_has_a_first_guess_of_its_time():
 ])
 def test_changed_files_choose_their_suites(files, expected):
     plan, unmapped = suite_map.plan_changed(files)
+    if any(suite_map.LINKS.match(f) for f in files):           # code also asks for the links between the modules
+        focused = expected.get("scripts")
+        expected = {**expected, "scripts": [] if focused == [] else [*(focused or []), "test_boundaries.py"]}
     assert plan == expected
     assert unmapped == (files if not expected else [])
+
+
+def test_a_new_folder_with_code_still_asks_for_a_rule():
+    plan, unmapped = suite_map.plan_changed(["pasta_nova/a.py"])
+    assert plan == {"scripts": ["test_boundaries.py"]} and unmapped == ["pasta_nova/a.py"]
 
 
 def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests():
