@@ -19,7 +19,7 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
 - `audio`: all sound made and treated by code (effects, music, voice cut, mix), for every module, and `audio/narracao`, the AI narration, isolated in its own Python environment; its doors and what stays out: `docs/index.html#audio`.
 - `formats`: the video formats shared by the pixel art, the animation and Edição, vertical and horizontal (`docs/index.html#formato-video`), and the screen areas each app covers (`zones.py`).
 - `library`: one list of what every module has to reuse, read from its own catalogue (`docs/index.html#biblioteca`). `media`: video tools, the person cut-out, face finding, safe writing, the machine's cache and its keys, for every module; it uses none (`docs/index.html#modulo-media`).
-- `verticalad`: the program that builds the vertical ads (scripts by subject, Node renderer, template, tests).
+- `verticalad`: the program that builds the vertical ads (scripts by subject, Node renderer, template, tests). `carousel`: the painter of the video carousel, the same in the preview and in the file.
 - `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
 - `canais`: the style step every creative Skill runs first, and the channel files (`canais/README.md`).
 - `worker`: Python transcription, cut-out, framing and download checks. `radar`: Content Radar instructions and package model.
