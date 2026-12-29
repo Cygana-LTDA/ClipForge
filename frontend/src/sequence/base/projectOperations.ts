@@ -25,7 +25,7 @@ class Work {
   private pieces: Piece[]
   private duration: number
   /** Music that goes to the end of the video goes on to the end when a cut or a stretch moves it. */
-  private readonly musicToEnd: boolean
+  private musicToEnd: boolean
   private readonly kindOf: Map<string, string>
 
   constructor(document: SequenceDocument) {
@@ -131,6 +131,11 @@ class Work {
       this.lane(titlesTrackId, items)
     } else if (assembly?.music && operation.op === 'delete-music') {
       this.document = { ...this.document, assembly: { ...assembly, music: undefined }, tracks: this.document.tracks.filter(track => track.kind !== 'music') }
+    } else if (assembly?.music && operation.op === 'put-music') {
+      const { op: _, ...music } = operation
+      this.document = { ...this.document, assembly: { ...assembly, music }, tracks: this.document.tracks.map(track => track.kind !== 'music' ? track
+        : { ...track, items: track.items.map(item => ({ ...item, start: music.startFrame, end: music.endFrame, assetId: music.assetId })) }) }
+      this.musicToEnd = music.endFrame === this.duration
     }
   }
 

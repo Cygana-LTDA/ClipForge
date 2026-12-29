@@ -11,6 +11,7 @@ import { useSequenceScreen } from './base/useSequenceScreen'
 import type { CapabilitiesState } from './base/useSequenceScreen'
 import type { StageCaptionLayout } from './captions/SequenceCaptionReport'
 import ChangesPreview from './changes/ChangesPreview'
+import { describeOperation } from './changes/operationNames'
 import type { Written } from './changes/sequenceWriter'
 import PendingChanges from './changes/PendingChanges'
 import { useChanges } from './changes/useChanges'
@@ -24,6 +25,7 @@ import SequenceGraphicsEditor from './overlays/SequenceGraphicsEditor'
 import SequenceReviewPanels from './review/SequenceReviewPanels'
 import SequenceTimeline from './timeline/SequenceTimeline'
 import { chosenItem, segmentOf, useMusicAsset } from './timeline/timelineItems'
+import { withMusic } from './timeline/gestures'
 import { frameOfSource } from './timeline/timelineMap'
 import type { Commit } from './timeline/useGestures'
 import SequenceVersionForm from './SequenceVersionForm'
@@ -63,6 +65,12 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
   }
   const stageReframe: StageReframe = operation =>
     !operations.some(step => 'segmentId' in step && step.segmentId === operation.segmentId) && changes.add([operation])
+  /** The form of an exact time cuts the same as the gesture, and the music goes along in both. */
+  const addForm = (steps: Operation[], name?: string) => {
+    const cut = { name: name ?? describeOperation(steps[0], [draft]), steps }
+    const whole = withMusic(draft, cut)
+    changes.add(whole.steps, whole.name === cut.name ? name : whole.name)
+  }
   const commit: Commit = (name, steps) => changes.gesture(name, steps) ? '' : !changes.ready ? 'A tela ainda está abrindo a versão anterior. Tente de novo.'
     : `Não cabe junto com as mudanças que esperam: são ${most} de uma vez. Aplique essas antes.`
   // The cut of a pause was measured on the saved version: another change before it would move the place.
@@ -77,7 +85,7 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
     <Docked to="options">
       <SequenceOptions document={draft} chosen={chosen} music={music} editor={{
         version: `${shown.id} ${preview?.asked.requestId ?? ''}`, path: `${path}/revisions/${basis.revision.id}/transcripts`, clips, finishing, zoom: capabilities?.zoom, batch,
-        disabled: !canStage, onAdd: changes.add,
+        disabled: !canStage, onAdd: addForm,
       }} notice={capabilitiesError && <div className="assembly-actions"><p role="alert">Parte das ferramentas não abriu. {capabilitiesError}</p>
         <button type="button" className="secondary" onClick={reload}>Tentar de novo</button></div>} />
     </Docked>

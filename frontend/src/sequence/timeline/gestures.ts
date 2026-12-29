@@ -178,7 +178,23 @@ function settled(document: SequenceDocument, gesture: Gesture): Answer {
   const late = [...(document.assembly?.titles ?? []).map(title => ({ end: title.endFrame, what: `O título «${short(title.text)}»` })),
     ...(document.broll?.items ?? []).map(item => ({ end: item.endFrame, what: 'Uma imagem por cima' })),
     ...(document.graphics?.items ?? []).map(item => ({ end: item.endFrame, what: 'Uma animação' }))].find(item => item.end > durationFrames)
-  return late ? { why: `${late.what} termina em ${clockText(late.end)}, depois do fim novo do vídeo. Mude isso antes, ou segure Shift para deixar o espaço vazio.` } : gesture
+  return late ? { why: `${late.what} termina em ${clockText(late.end)}, depois do fim novo do vídeo. Mude isso antes, ou segure Shift para deixar o espaço vazio.` } : withMusic(document, gesture)
+}
+
+/**
+ * The music gets shorter with the video, in the same version, and keeps everything else (docs/index.html#gestos-linha-do-tempo). The one that goes to the
+ * end is shortened by the server, but only here do its entrance and exit fit in what is left. Music that would only begin after the end leaves.
+ */
+export function withMusic<T extends { name: string; steps: Operation[] }>(document: SequenceDocument, gesture: T): T {
+  const { name, steps } = gesture
+  const music = document.assembly?.music
+  const end = projectOperations(document, steps).durationFrames
+  if (!music || music.endFrame <= end || steps.some(step => step.op === 'put-music' || step.op === 'delete-music')) return gesture
+  if (music.startFrame >= end) return { ...gesture, name: `${name} · a música saiu junto`, steps: [...steps, { op: 'delete-music' }] }
+  const length = end - music.startFrame
+  const fadeInFrames = Math.min(length, music.fadeInFrames), fadeOutFrames = Math.min(length - fadeInFrames, music.fadeOutFrames)
+  if (music.endFrame === document.durationFrames && fadeInFrames === music.fadeInFrames && fadeOutFrames === music.fadeOutFrames) return gesture
+  return { ...gesture, steps: [...steps, { op: 'put-music', ...music, endFrame: end, fadeInFrames, fadeOutFrames }] }
 }
 
 /** The operation that puts something with a time of its own at another time, with all the rest that it had. */

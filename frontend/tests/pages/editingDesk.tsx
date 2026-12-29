@@ -2,7 +2,7 @@
  * The whole of a project in Edição, with a server of make-believe: a version with three stretches, that takes the changes and saves them
  * (tests/editingDesk.test.ts, tests/waitingChanges.test.ts, tests/timelineGestures.test.ts). `?empty`: no version yet. `?layers`: with a title, an image and an animation
  * over the video. `?named`: the first stretch has a title of its own. `?words`: the recording has a transcript. `?twice`: a second layer uses a part of the recording again,
- * and comes first in the list of stretches. `?music`: a song that repeats to the end, below everything. `?colour`: the colour panel opens. `window.refuse`: what the server answers to the next change,
+ * and comes first in the list of stretches. `?music`: a song that repeats to the end, below everything; `?music=20` begins at 20 s. `?colour`: the colour panel opens. `window.refuse`: what the server answers to the next change,
  * as an error. `window.drop`: the next one does not reach it. `window.hold`: they wait until `window.letGo()`. `window.overtake()`: another version is
  * saved somewhere else.
  */
@@ -43,7 +43,7 @@ const own = query.has('layers')
 const over = { title: { id: 't', text: 'Olha isso', startFrame: 60, endFrame: 150, style: letters, fadeInFrames: 10, fadeOutFrames: 10 },
   image: { id: 'i', startFrame: 330, endFrame: 420, asset: { id: 'file', media: { sha256: '', extension: 'mp4', bytes: 1, durationSeconds: 5 }, credit: { title: 'Praia', creator: 'Equipe', license: 'Própria', authorization: 'Equipe', accessedAt: '2026-12-29', restrictions: null, sourceUrl: null, licenseUrl: null, reviewFlags: [] } } },
   graphic: { id: 'g', animationProjectId: 'ap', animationRevisionId: 'ar', fromFrame: 0, toFrame: 60, startFrame: 500, endFrame: 560, overlay: {} } }
-const song = query.has('music') ? { assetId: 'm', startFrame: 0, endFrame: 900, fromSeconds: 0, gainDb: -10, fadeInFrames: 15, fadeOutFrames: 45, loop: true } : undefined
+const song = query.has('music') ? { assetId: 'm', startFrame: Number(query.get('music')) * 30, endFrame: 900, fromSeconds: 0, gainDb: -10, fadeInFrames: 15, fadeOutFrames: 45, loop: true } : undefined
 const item = (id: string, start: number, end: number, more = {}) => ({ id: `${id}:item`, segmentId: id, start, end, source: null, text: null, ...more })
 const layers = own ? [{ id: 'titles:timed', kind: 'titles', items: [item('t', 60, 150, { text: 'Olha isso' })] }, { id: 'broll:video', kind: 'video', items: [item('i', 330, 420, { assetId: 'file' })] },
   { id: 'graphics:overlay', kind: 'graphics', items: [item('g', 500, 560)] }] : [{ id: 'titles', kind: 'titles', items: [] }, { id: 'broll:video', kind: 'video', items: [] }, { id: 'graphics:overlay', kind: 'graphics', items: [] }]
@@ -56,7 +56,7 @@ const documentOf = (stretches: Stretch[]) => ({
     ...query.has('twice') ? [{ id: 'video-2', kind: 'video', unit: 'frame', items: [{ id: 'z:video', segmentId: 'z', start: 750, end: 900, source: { streamIndex: 0, startPts: 360, endPts: 510 } }] }] : [],
     { id: 'audio', kind: 'audio', unit: 'sample', items: stretches.map(([id, start, end]) => ({ id: `${id}:audio`, segmentId: id, start: start * 1600, end: end * 1600, source: { streamIndex: 1, startPts: start * 1600, endPts: end * 1600 } })) },
     ...query.has('named') ? [{ id: 'finish:titles', kind: 'titles', unit: 'frame', items: [item('a', 0, 300, { text: 'Do trecho' })] }] : [],
-    ...[{ id: 'captions', kind: 'captions', items: [] }, { id: 'music:bed', kind: 'music', items: song ? [{ id: 'music:bed', segmentId: '0', start: 0, end: 900, source: null, text: null, assetId: 'm' }] : [] }, ...layers].map(track => ({ ...track, unit: 'frame' }))],
+    ...[{ id: 'captions', kind: 'captions', items: [] }, { id: 'music:bed', kind: 'music', items: song ? [{ id: 'music:bed', segmentId: '0', start: song.startFrame, end: 900, source: null, text: null, assetId: 'm' }] : [] }, ...layers].map(track => ({ ...track, unit: 'frame' }))],
   ...(own && { broll: { baseVersion: 1, items: [over.image] }, graphics: { baseVersion: 1, items: [over.graphic] } }),
   assembly: { ...(own && { titles: [over.title] }), ...(song && { music: song }), durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],
     segments: stretches.map(([id, startFrame]) => ({ input: { id, label: 'fonte.mp4', captions: [] }, startFrame, video: { trackId: 'video', fade: null }, audio: { trackId: 'audio', fade: null }, captionsEnabled: true })) },

@@ -90,6 +90,21 @@ test('what has a time of its own cannot be left after the end of the video', () 
   assert.ok('steps' in remove(late, piece(0, late), true))
 })
 
+test('the music gets shorter with the video, and keeps everything else', () => {
+  const music = { assetId: 'm', startFrame: 30, endFrame: 440, fromSeconds: 2, gainDb: -18, fadeInFrames: 15, fadeOutFrames: 45, duckDb: 9, loop: true }
+  const under = (more: Partial<typeof music>): SequenceDocument => ({ ...bare, assembly: { ...bare.assembly!, music: { ...music, ...more } } })
+  const cut = { op: 'delete', segmentId: ids[1], gap: 'close' }
+  assert.deepEqual(remove(under({}), piece(1)), { name: 'Apagar · trecho 2', at: 120, steps: [cut, { op: 'put-music', ...music, endFrame: 390 }] })
+  assert.deepEqual(steps(trim(under({}), piece(2), 'end', 240)).at(-1), { op: 'put-music', ...music, endFrame: 360 })
+  // The one that goes to the end only needs it when its entrance and exit do not fit any more.
+  assert.deepEqual(steps(remove(under({ endFrame: 450 }), piece(1))), [cut])
+  assert.deepEqual(steps(remove(under({ startFrame: 370, endFrame: 450 }), piece(1))), [cut, { op: 'put-music', ...music, startFrame: 370, endFrame: 390, fadeOutFrames: 5 }])
+  assert.deepEqual(steps(remove(under({ endFrame: 390 }), piece(1))), [cut])
+  // With the space kept the video is as long as it was.
+  assert.equal(steps(remove(under({}), piece(1), true)).length, 1)
+  assert.deepEqual(remove(under({ startFrame: 400 }), piece(1)), { name: 'Apagar · trecho 2 · a música saiu junto', at: 120, steps: [cut, { op: 'delete-music' }] })
+})
+
 test('a piece dropped over another changes the order, and everything settles', () => {
   const later = move(bare, piece(0, bare), 40), earlier = move(bare, piece(2, bare), 10)
   assert.deepEqual(spans(bare, steps(later)), ['2: 0-60', '1: 60-180', '3: 180-330', '4: 400-430'])

@@ -4,6 +4,7 @@
 
 - **Esticar um trecho:** arraste a borda para fora, ou use `extend` na API, e a gravação em volta volta com a legenda, os fades e o enquadramento no lugar. Trazer de volta uma fala cortada não pede mais inserir e apagar.
 - `trim` não mudou: passar da borda continua recusado.
+- **Cortar com música:** na tela, a música encurta junto com o vídeo, na mesma versão. Na API nada muda: mande o `put-music` ou o `delete-music` no lote do corte.
 
 ## 1.34.0 (2026-12-29)
 

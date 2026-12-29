@@ -36,7 +36,7 @@ public sealed class SequenceGestureFixtureTests
         });
         return SequenceAssembler.Project(document, document.Name, SequenceAssembler.Apply(basis, operations, true, new Dictionary<int, AssemblySegment>(),
             new Dictionary<int, AssemblyTranscript>(), visualAssets: assets, graphicsSources: graphics, recordingSeconds: document.Source.DurationMicroseconds / 1_000_000m,
-            musicAssets: operations.Index().Where(step => step.Item is ExtendSegment).ToDictionary(step => step.Index, _ => new SequenceMusicAsset(basis.Music!.AssetId,
+            musicAssets: operations.Index().Where(step => step.Item is ExtendSegment or PutMusic).ToDictionary(step => step.Index, _ => new SequenceMusicAsset(basis.Music!.AssetId,
                 new("hash", "wav", 1, 100 * 48_000, null), new("Tom", "Teste", "Uso de teste", "Sintético", new(2026, 12, 24), null, null, null, [])))));
     }
 
