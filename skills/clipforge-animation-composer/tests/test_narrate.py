@@ -25,6 +25,13 @@ def test_an_old_narrative_sends_the_same_requests_byte_for_byte(tmp_path, fake, 
     assert narrate_fake.sent(fake) == json.loads((FIXTURES / "narrative-before.requests.json").read_text(encoding="utf-8"))
 
 
+def test_resuming_asks_for_no_approval_and_sends_none(tmp_path, fake):
+    narrate_fake.answer(fake)
+    assert composer.main(["narrate", str(FIXTURES / "narrative-before.json"), "--out", str(tmp_path), "--api", fake.base, "--poll", "0",
+                          "--resume", narrate_fake.PROJECT]) == 0
+    assert [path for path, _ in narrate_fake.sent(fake)] == ["/api/animation/projects", "/api/animation/projects/animation-1/package"]
+
+
 def test_paragraphs_and_pauses_of_the_file_reach_the_script(tmp_path, fake):
     data = json.loads((FIXTURES / "narrative-before.json").read_text(encoding="utf-8"))
     first = data["scenes"][0]

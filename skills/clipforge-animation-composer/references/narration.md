@@ -129,12 +129,12 @@ uma está em [operar pela API](../../clipforge-narrative-production/references/o
    arquivos de `--out`:
 
    ```powershell
-   # com --resume nada é criado nem aprovado na produção; o programa pede a opção mesmo assim
-   & $py $c narrate narrative.json --out work --api http://127.0.0.1:5187 --resume <produçãoId> --scratch-approve
+   # com --resume nada é criado nem aprovado na produção
+   & $py $c narrate narrative.json --out work --api http://127.0.0.1:5187 --resume <produçãoId>
    ```
 
-   Confira a linha antes de rodar: sem `--resume <produçãoId>`, ela criaria outra
-   produção e aprovaria tudo.
+   Não acrescente `--scratch-approve`: sem `--resume`, ele criaria outra produção e
+   aprovaria tudo.
 
 ### Raiz de dados descartável (provas e testes)
 

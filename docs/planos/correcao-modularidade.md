@@ -66,7 +66,7 @@ Os números de alcance vêm de uma simulação por nome de tipo. Servem para com
 4. **Sem atalho novo** no endereço antigo. Todos os que usam são ajustados na mesma etapa.
 5. **Depois de mover, uma regra contra a cópia.** Em `boundaries.json`, a porta do módulo ou uma marca em `resources`.
 6. **Testes:** só por `python scripts/run_tests.py`. Focado enquanto trabalha; `--changed` com os próprios caminhos ao entregar. O `--full` é da coordenação, uma vez por onda, com a máquina livre.
-7. **Teste movido** leva junto a chave dele em `scripts/test-time/existing.json`. Nenhuma conferência fica mais fraca.
+7. **Teste movido** com o mesmo nome não pede nada: `scripts/time_limit.py` o acha no lugar novo. Se o nome mudar e ele for lento, entra em `renamed`, no `scripts/test-time/exceptions.json`. O `existing.json` é uma lista congelada, e um teste reprova se ela mudar. Nenhuma conferência fica mais fraca.
 8. **Pasta de trabalho:** `python scripts/agent_folder.py`, uma por frente. Commit por `python scripts/commit_paths.py`.
 
 ## 4. As etapas
@@ -313,7 +313,7 @@ O `.csproj` pega arquivos novos sozinho, então as etapas 2 e 7 não precisam de
 
 ### Os arquivos que todos disputam
 
-Um dono só: a coordenação. São `scripts/suite_map.py`, `scripts/boundaries.json`, `scheduler/job-resources.json`, `scripts/test-time/existing.json`, `scripts/commit_checkout.py`, `AGENTS.md`, `README.md`, `docs/index.html`, `docs/pendencias.md` e `skills/internas.json`, a lista dos programas que nenhuma Skill ensina, cujas chaves são caminhos: as etapas 6 e 8 mudam `motion.cjs`, `svg.cjs` e `verticalad_page.py` de pasta. Nenhum está na lista de uma etapa; foi conferido.
+Um dono só: a coordenação. São `scripts/suite_map.py`, `scripts/boundaries.json`, `scheduler/job-resources.json`, `scripts/test-time/exceptions.json`, `scripts/commit_checkout.py`, `AGENTS.md`, `README.md`, `docs/index.html`, `docs/pendencias.md` e `skills/internas.json`, a lista dos programas que nenhuma Skill ensina, cujas chaves são caminhos: as etapas 6 e 8 mudam `motion.cjs`, `svg.cjs` e `verticalad_page.py` de pasta. Nenhum está na lista de uma etapa; foi conferido.
 
 1. **Antes da onda**, a coordenação faz um commit de preparo no ramo do plano: a pasta nova com um `__init__.py` ou `README.md`, o módulo e a porta em `boundaries.json`, a suíte e as regras novas no mapa. As frentes saem desse commit.
 2. **Durante a onda**, a frente não edita esses arquivos. Ela roda `python scripts/boundaries.py`: só podem aparecer linhas «dívida paga», «ligação acabou», «círculo desfeito» ou «não usa mais». Uma «ligação nova» é erro da frente.

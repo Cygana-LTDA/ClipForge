@@ -4,6 +4,7 @@
 
 - **Aprovações.** O exemplo do `narrate` usava a API normal com `--scratch-approve`, que aprova briefing, pesquisa e roteiro sozinho. Agora é o de uma raiz descartável, noutra porta, com a condição ao lado: na raiz real, só com ordem dita pelo usuário.
 - `references/narration.md`: a raiz real, passo a passo, também para vídeo em pé (o briefing vai em `16:9` só para gerar a voz), e a raiz descartável num comando.
+- `narrate --resume` não pede mais `--scratch-approve`: retomar não aprova nada.
 
 ## 0.7.1 (2026-12-29)
 
