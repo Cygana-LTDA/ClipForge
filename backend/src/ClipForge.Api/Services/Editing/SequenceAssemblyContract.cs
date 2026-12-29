@@ -74,7 +74,7 @@ public static class SequenceAssemblyContract
             ["fast-fade"] = ["segmentId | null", "fast | null"],
             ["grade-sequence"] = ["settings | null"],
             ["layout-caption"] = ["segmentId", "cueId", "text?", "position?", "clearPosition?"],
-            ["delete-caption"] = ["segmentId", "cueId"], ["undo"] = [],
+            ["delete-caption"] = ["segmentId", "cueId"], ["undo"] = [], ["redo"] = [],
             ["word-captions"] = ["segmentId", "transcriptRevisionId", "contentHash", "maxWords", "startWordIndex + endWordIndex?", "position?", "texts?"],
             ["finish-video"] = ["segmentId", "settings", "preserveClock?"], ["finish-audio"] = ["segmentId", "settings", "preserveClock?"],
             ["zoom"] = ["segmentId", "preset", "atFrame | word", "region", "factor", "rampFrames", "returnFrame?", "curve?"],
@@ -185,8 +185,8 @@ public static class SequenceAssemblyContract
             {
                 throw new AssemblyOperationException(i, SequenceTitleMotion.Refusal(envelope.Operations[i]) ?? "Operação desconhecida ou com campos inválidos, repetidos ou ausentes.");
             }
-            if (operations.Length != 1 && operations[i] is UndoAssembly)
-                throw new AssemblyOperationException(i, "Desfazer precisa ser a única operação do pedido.");
+            if (operations.Length != 1 && operations[i] is UndoAssembly or RedoAssembly)
+                throw new AssemblyOperationException(i, $"{(operations[i] is UndoAssembly ? "Desfazer" : "Refazer")} precisa ser a única operação do pedido.");
         }
         return new(envelope.Contract, envelope.Version, envelope.RequestId, envelope.ExpectedCurrentRevisionId, envelope.Name, operations);
     }

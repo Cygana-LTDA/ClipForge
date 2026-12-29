@@ -77,6 +77,7 @@ public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IRe
 [JsonDerivedType(typeof(SetFastFade), "fast-fade")]
 [JsonDerivedType(typeof(SetSequenceGrade), "grade-sequence")]
 [JsonDerivedType(typeof(UndoAssembly), "undo")]
+[JsonDerivedType(typeof(RedoAssembly), "redo")]
 public abstract record AssemblyOperation;
 
 public sealed record SplitSegment(Guid SegmentId, Guid NewSegmentId, long AtFrame) : AssemblyOperation;
@@ -116,7 +117,9 @@ public sealed record SetFastFade([property: JsonRequired] Guid? SegmentId, [prop
 /// before the background, the texts and the graphics. B-roll and inserted images keep their own colour.</summary>
 /// <param name="Settings">Its keys count the frames of the sequence, and stay where they are when a segment moves. Null takes the colour away.</param>
 public sealed record SetSequenceGrade([property: JsonRequired] GradeDocument? Settings) : AssemblyOperation;
+/// <summary>Undo and redo go through the versions already saved (<see cref="SequenceUndo"/>), so each one is alone in its request.</summary>
 public sealed record UndoAssembly : AssemblyOperation;
+public sealed record RedoAssembly : AssemblyOperation;
 
 public sealed class AssemblyOperationException(int index, string message, Exception? cause = null) : Exception(message, cause)
 {

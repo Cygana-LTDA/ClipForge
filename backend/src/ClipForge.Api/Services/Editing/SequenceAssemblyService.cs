@@ -41,16 +41,14 @@ public sealed partial class SequenceService
         Guid? restored = null;
         List<ZoomTrace>? zooms = dryRun && request.Operations.Any(op => op is ZoomSegment) ? [] : null;
         SequenceDocument proposed;
-        if (request.Operations is [UndoAssembly])
+        if (request.Operations is [UndoAssembly or RedoAssembly])
         {
-            var effective = basis.Revision;
-            // A checkpoint records the actual write parent, while undo walks the ancestry of
-            // the state it restored. Repeated undo therefore goes back instead of toggling.
-            while (effective.RestoredFromRevisionId is Guid previous)
-                effective = Info(await FindRevisionAsync(db, projectId, previous, ct));
-            if (effective.ParentRevisionId is not Guid parent)
-                throw new AssemblyOperationException(0, "Esta versão não tem uma montagem anterior para desfazer.");
-            var target = ToRevision(await FindRevisionAsync(db, projectId, parent, ct));
+            var undoes = request.Operations[0] is UndoAssembly;
+            var history = await Revisions(db, projectId).Select(r => new SequenceVersionLink(r.Id, r.ParentRevisionId, r.RestoredFromRevisionId))
+                .ToDictionaryAsync(link => link.Id, ct);
+            if ((undoes ? SequenceUndo.Undo(history, basis.Revision.Id) : SequenceUndo.Redo(history, basis.Revision.Id)) is not Guid origin)
+                throw new AssemblyOperationException(0, undoes ? "Esta versão não tem uma montagem anterior para desfazer." : "Não há nada para refazer nesta versão.");
+            var target = ToRevision(await FindRevisionAsync(db, projectId, origin, ct));
             restored = target.Revision.Id;
             proposed = target.Document with { Name = request.Name };
         }

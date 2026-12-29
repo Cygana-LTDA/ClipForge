@@ -18,7 +18,7 @@ Um corte vira trecho de uma sequência por **Cortes que você já fez**, ao come
 
 Num corte simples, mude as [bordas](../../clipforge-clips-from-video/references/editor-do-corte.md#mudar-o-começo-ou-o-fim). Numa sequência, um trecho **não cresce**: `trim` só tira. O original continua inteiro, e há três caminhos:
 
-1. **Acabou de cortar.** **Desfazer** (`undo`), ou **Voltar a esta** numa versão anterior. O que foi feito depois dela sai junto.
+1. **Acabou de cortar.** **Desfazer** (`undo`), quantas vezes precisar, ou **Voltar a esta** numa versão anterior. O que foi feito depois dela sai junto. **Refazer** (`redo`) traz de volta o que foi desfeito, até a próxima edição ([regra](../../../docs/index.html#desfazer-refazer)).
 2. **É um clipe montado e você tem o JSON.** Mude `startSeconds` ou `endSeconds` do trecho e aplique o documento de novo, com a versão atual em `expectedCurrentRevisionId`. Ele substitui a sequência: ajustes feitos na Edição depois da montagem não vêm. É também o caminho da tela dividida, que são dois trechos ao mesmo tempo.
 3. **Pela sequência**, nas mesmas mudanças que esperam:
    - `insert` (**Trechos → Inserir**, **Da gravação original**, **Pelas palavras da fala**), com `atFrame` no começo do trecho antigo e `placement: "ripple"`. Em `words`, vá da primeira palavra que falta até a última do trecho antigo; o trecho novo acaba junto com ela. Inserir só a palavra que falta come a pausa entre ela e a seguinte.

@@ -194,6 +194,18 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         Assert.Equal(undone.Revision.Id, (await newService.AssembleAsync(projectId, undo, false, default)).Revision!.Id);
         Assert.Equal(undoneAgain.Revision.Id, (await newService.GetStateAsync(projectId, default)).CurrentRevisionId);
         Assert.Equal(1, (await newService.GetRevisionAsync(projectId, assembled.Revision.Id, default)).Document.Version);
+
+        var redo = Batch(undoneAgain.Revision.Id, new RedoAssembly());
+        var redone = await newService.AssembleAsync(projectId, redo, false, default);
+        Assert.Equal(assembled.Revision.Id, redone.Revision!.RestoredFromRevisionId);
+        // Another program, opened again, still knows what there is to redo.
+        var last = await OpenService(new Factory(factory.Path)).AssembleAsync(projectId, Batch(redone.Revision.Id, new RedoAssembly()), false, default);
+        Assert.Equal(applied.Revision.Id, last.Revision!.RestoredFromRevisionId);
+        Assert.Equal(JsonSerializer.Serialize(applied.Document), JsonSerializer.Serialize(last.Document));
+        Assert.Equal(redone.Revision.Id, (await newService.AssembleAsync(projectId, redo, false, default)).Revision!.Id);
+        var nothing = await Assert.ThrowsAsync<AssemblyOperationException>(() => newService.AssembleAsync(projectId, Batch(last.Revision.Id, new RedoAssembly()), false, default));
+        Assert.Equal("Não há nada para refazer nesta versão.", nothing.Message);
+        await newService.SelectAsync(projectId, new(undoneAgain.Revision.Id, last.Revision.Id), default);
         Assert.Equal(transcriptHash, Hash(transcriptPath));
         Assert.Equal(sourceHash, Hash(sourcePath));
 
@@ -202,7 +214,7 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         var deliveries = await Task.WhenAll(newService.AssembleAsync(projectId, concurrent, false, default),
             reopened.AssembleAsync(projectId, concurrent, false, default));
         Assert.Equal(deliveries[0].Revision!.Id, deliveries[1].Revision!.Id);
-        Assert.Equal(7, (await newService.GetStateAsync(projectId, default)).History.Count);
+        Assert.Equal(9, (await newService.GetStateAsync(projectId, default)).History.Count);
 
         // Force a persistence error during pointer update, after the plan has been validated.
         await verification.Database.ExecuteSqlRawAsync("""
@@ -216,7 +228,7 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         await Assert.ThrowsAsync<DbUpdateException>(() => newService.AssembleAsync(projectId, failing, false, default));
         var intact = await newService.GetStateAsync(projectId, default);
         Assert.Equal(finalId, intact.CurrentRevisionId);
-        Assert.Equal(7, intact.History.Count);
+        Assert.Equal(9, intact.History.Count);
         Assert.Equal(transcriptHash, Hash(transcriptPath));
         Assert.Equal(sourceHash, Hash(sourcePath));
     }
@@ -237,6 +249,25 @@ public sealed class EditingSequenceTests : IAsyncLifetime
             """);
         var error = Assert.Throws<AssemblyOperationException>(() => SequenceAssemblyContract.Parse(json.RootElement));
         Assert.Equal(1, error.Index);
+    }
+
+    [Theory]
+    [InlineData("undo", "Desfazer")]
+    [InlineData("redo", "Refazer")]
+    public void UndoAndRedoAreAloneInTheirRequest(string op, string name)
+    {
+        AssemblyRequest Read(string operations)
+        {
+            using var json = JsonDocument.Parse($$$"""
+                {"contract":"clipforge.sequence-operations","version":1,"name":"Teste","requestId":"{{{Guid.NewGuid()}}}",
+                "expectedCurrentRevisionId":"{{{Guid.NewGuid()}}}","operations":[{{{operations}}}]}
+                """);
+            return SequenceAssemblyContract.Parse(json.RootElement);
+        }
+        Assert.Single(Read($$"""{"op":"{{op}}"}""").Operations);
+        var error = Assert.Throws<AssemblyOperationException>(() => Read($$"""{"op":"{{op}}"},{"op":"{{op}}"}"""));
+        Assert.Equal($"{name} precisa ser a única operação do pedido.", error.Message);
+        Assert.Throws<AssemblyOperationException>(() => Read($$"""{"op":"{{op}}","steps":2}"""));
     }
 
     private static AssemblyRequest Batch(Guid basis, params AssemblyOperation[] operations) =>

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.33.0 (2026-12-29)
+
+- **Refazer** (`redo`, sozinho no lote como `undo`) traz de volta o que foi desfeito, também depois de recarregar a página. Quem só usa `undo` não muda nada.
+
 ## 1.32.0 (2026-12-29)
 
 - A Edição virou uma tela só, com Cortes, Editar, Cor e Revisar: os passos na tela usam os nomes novos, em todos os capítulos. Na API nada muda.
