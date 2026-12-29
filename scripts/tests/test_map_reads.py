@@ -62,7 +62,7 @@ def python_reads(source: str) -> set[str]:
             found = found if found.endswith("*") else f"{found}/{text or '*'}".strip("/")
         return found
 
-    nodes = list(ast.walk(tree))
+    nodes = [node for node in ast.walk(tree) if isinstance(node, (ast.Assign, ast.BinOp, ast.Call, ast.Import, ast.ImportFrom))]      # a tenth of them
     for node in nodes:
         if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and len(pieces(node.value)) > 1:
             known[node.targets[0].id] = path(node.value)

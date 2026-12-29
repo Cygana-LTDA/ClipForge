@@ -18,7 +18,7 @@ import re
 import subprocess
 import sys
 from collections import defaultdict
-from functools import cached_property
+from functools import cached_property, lru_cache
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -30,6 +30,7 @@ FORWARDS = "skills/clipforge-vertical-ad/"
 PY_IMPORT = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import|import[ \t]+([\w., \t]+))", re.M)
 JS_TEXT = re.compile(r"""["'`]([^"'`\n]{2,200})["'`]""")
 JS_COMMENT = re.compile(r"^\s*(//|\*|/\*)")
+LINKS = (ast.Import, ast.ImportFrom, ast.Constant, ast.List, ast.Tuple, ast.BinOp)
 CS_TYPE = re.compile(r"^(?:(?:public|internal|sealed|static|abstract|partial|readonly|file) )*"
                      r"(?:record struct|record|class|struct|interface|enum) (\w+)", re.M)
 CS_NAME = re.compile(r"(?<!\.)\b[A-Z]\w+")
@@ -47,6 +48,28 @@ def read_repo(root: Path = REPO) -> "Code":
                            encoding="utf-8", check=True).stdout.splitlines()
     code = [n for n in dict.fromkeys(names) if "/" in n and CODE.search(n) and not TEST.search(n)]
     return Code({n: (root / n).read_text(encoding="utf-8-sig", errors="replace") for n in code if (root / n).is_file()}, names)
+
+
+@lru_cache(maxsize=None)
+def syntax(text: str) -> tuple[list[ast.AST], set[int], set[int]]:
+    """The nodes that may be a link; the texts that are only prose; and the pieces of a longer a / b / c, of which only the
+    whole counts. In one walk, kept: `ast.walk` three times over every file took most of the time of this program."""
+    nodes, prose, part, left = [], set(), set(), [ast.parse(text)]
+    while left:
+        node = left.pop()
+        if isinstance(node, LINKS):
+            nodes.append(node)
+        if isinstance(node, ast.Expr):
+            prose.add(id(node.value))
+        elif isinstance(node, ast.BinOp):
+            part.add(id(node.left))
+        for value in vars(node).values():
+            if isinstance(value, ast.AST):
+                if not isinstance(value, ast.expr_context):
+                    left.append(value)
+            elif isinstance(value, list):
+                left += [v for v in value if isinstance(v, ast.AST)]
+    return nodes, prose, part
 
 
 class Code:
@@ -81,12 +104,10 @@ class Code:
         if not any(self.owner(n, own) for n in names) and not self.maybe_path.search(text):
             return                                             # reading the tree of every file would take five seconds
         try:
-            tree = ast.parse(text)
+            nodes, prose, part = syntax(text)
         except SyntaxError:
             return                                             # a template with gaps, not a program
-        prose = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}
-        part = {id(n.left) for n in ast.walk(tree) if isinstance(n, ast.BinOp)}      # of a / b / c only the whole counts
-        for n in ast.walk(tree):
+        for n in nodes:
             if isinstance(n, ast.Import):
                 found = [a.name for a in n.names]
             elif isinstance(n, ast.ImportFrom) and not n.level and n.module:
@@ -176,9 +197,8 @@ class Code:
             parts = path.split("/")
             if parts[0] != module or not path.endswith(".py"):
                 continue
-            tree = ast.parse(text)
-            prose = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}
-            for n in ast.walk(tree):
+            nodes, prose, _ = syntax(text)
+            for n in nodes:
                 if isinstance(n, ast.ImportFrom):
                     base = parts[:-1][:len(parts) - n.level] if n.level else []
                     full = [*base, *(n.module or "").split(".")] if n.module else base
