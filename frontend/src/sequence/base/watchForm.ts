@@ -20,6 +20,8 @@ export type Watch = {
   keep: (step: Operation) => Promise<string>
   /** False for what the form does not save by itself. */
   saves: (step: Operation) => boolean
+  /** Whether the hand has something that would be saved when it lets go. */
+  hold: (on: boolean) => void
   onProblem: (problem: string) => void
 }
 
@@ -28,10 +30,10 @@ export type Watch = {
  * there before. It listens to the browser, because React does not tell when a slider was let go. `rest`: what the form says is already in the version;
  * without it, what the form brings chosen is shown, and saved, as soon as it opens.
  */
-export function watchForm(form: HTMLFormElement, { read, look, keep, saves, onProblem }: Watch, rest: boolean) {
+export function watchForm(form: HTMLFormElement, { read, look, keep, saves, hold, onProblem }: Watch, rest: boolean) {
   const over = new AbortController()
   let field: { element: Field; value: string } | null = null
-  let held = false, dropped = false, keyed = false, touched = false, owed = false, closed = false
+  let held = false, dropped = false, keyed = false, touched = false, owed = false, closed = false, holding = false
   let drawing = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   const said = () => { const step = form.checkValidity() ? read() : null; return step && { step, text: JSON.stringify(step) } }
@@ -39,8 +41,12 @@ export function watchForm(form: HTMLFormElement, { read, look, keep, saves, onPr
   let kept = rest ? quiet()?.text ?? '' : ''
   let now = kept
 
+  const holds = (on: boolean) => { if (on !== holding) { holding = on; hold(on) } }
+  const unsaved = (found: ReturnType<typeof said>) => found !== null && found.text !== kept && saves(found.step)
+
   function check() {
     const found = quiet()
+    if (found) holds(unsaved(found))
     if (found && found.text !== now) {
       now = found.text
       look(now === kept ? null : found.step)
@@ -56,12 +62,15 @@ export function watchForm(form: HTMLFormElement, { read, look, keep, saves, onPr
     clearTimeout(timer)
     owed = false
     const found = check()
-    if (!found) { if (touched) onProblem(reason()); return }
-    if (found.text === kept || !saves(found.step)) { onProblem(''); return }
+    if (!found) { holds(false); if (touched) onProblem(reason()); return }
+    if (!unsaved(found)) { onProblem(''); return }
     const before = kept
     kept = found.text
     if (field) field.value = field.element.value
-    const problem = await keep(found.step)
+    const answer = keep(found.step)
+    // Only now: it is in the line of the changes, and the page never sees the hand empty in between.
+    holds(false)
+    const problem = await answer
     // It may be corrected and tried again.
     if (problem && kept === found.text) kept = before
     if (!closed) onProblem(problem)
@@ -86,6 +95,9 @@ export function watchForm(form: HTMLFormElement, { read, look, keep, saves, onPr
     // The hand still has the slider that Esc gave back.
     if (dropped && field && target === field.element && field.element.value !== field.value) { write(field.element, field.value); return }
     touched = true
+    // Before the next drawing, which may come too late for who is already leaving. And after this event: React hears it later than the form does, and
+    // whatever draws the page now would give the field its old text back.
+    setTimeout(() => { if (!closed && unsaved(quiet())) holds(true) })
     see()
   })
   on(form, 'change', ({ target }) => {
@@ -120,6 +132,7 @@ export function watchForm(form: HTMLFormElement, { read, look, keep, saves, onPr
       cancelAnimationFrame(drawing)
       if (owed) void settle()
       closed = true
+      holds(false)
       clearTimeout(timer)
       look(null)
     },

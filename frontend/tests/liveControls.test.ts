@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { after, test } from 'node:test'
 import { browser, openPage } from './support/browserPage.ts'
 import { recordingAt } from './support/recording.ts'
@@ -160,4 +161,106 @@ test('«Editado» and «Original» are at the same moment, and the space bar is 
   assert.equal(await playing(), true)
   await page.key(' ')
   assert.equal(await playing(), false)
+})
+
+test('with a slow server, what was let go holds the page and «Desfazer» takes it back, and so does a text with the cursor in it', { skip }, async () => {
+  const closing = () => page.evaluate('(() => { const leave = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(leave); return leave.defaultPrevented })()')
+  await open()
+  await tool('Som', 'mix-track')
+  assert.equal(await closing(), false)
+  await page.evaluate('window.hold = true')
+  await carry('trackGain')
+  await page.letGo()
+  assert.equal(await closing(), true)
+  await page.click('document.querySelector(".desk-actions [data-tool=undo]")')
+  await page.evaluate('window.letGo()')
+  await settled()
+  assert.deepEqual((await saves()).map(({ ops }) => ops), [['mix-track'], ['undo']])
+  assert.equal(await closing(), false)
+  await tool('Títulos', 'title')
+  await page.click(field('titleText'))
+  await page.write('Olha')
+  assert.deepEqual([await closing(), (await saves()).length], [true, 2])
+  // Nobody left the field, and the browser never says that «Voltar» is coming.
+  await page.evaluate('window.hold = true')
+  await page.evaluate('window.go("http://page/library")')
+  await page.until('document.querySelector(".leave-question")')
+  await page.evaluate('window.letGo()')
+  await page.until('window.saved().assembly.titles?.length === 1')
+  assert.equal(await page.evaluate('window.saved().assembly.titles[0].text'), 'Olha')
+})
+
+/** The files that the page has when it opens next: a recording of one colour with a tone, and an orange square that is half see-through. */
+async function withFiles() {
+  await open()
+  const film = execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=0x3080D0:s=320x180:r=30:d=2', '-f', 'lavfi', '-i', 'sine=440:d=2', '-c:v', 'libvpx', '-deadline', 'realtime', '-c:a', 'libvorbis', '-f', 'webm', '-'])
+  await page.evaluate(`(() => { const square = document.createElement('canvas'); square.width = square.height = 40
+    const context = square.getContext('2d'); context.fillStyle = 'rgb(240 140 20 / .5)'; context.fillRect(0, 0, 40, 40)
+    sessionStorage.files = JSON.stringify({ '/projects/p/video': 'data:video/webm;base64,${film.toString('base64')}', '/projects/p/sequence/broll-assets/file/content': square.toDataURL() }) })()`)
+}
+/** The colour of the stage at a height of it, from 0 to 1. */
+const colour = `(height => { const canvas = document.querySelector('.stage-screen canvas'); return [...canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height * height, 1, 1).data].slice(0, 3) })`
+const isNear = (told: number[], height: number) => `${colour}(${height}).every((value, index) => Math.abs(value - ${JSON.stringify(told)}[index]) < 12)`
+
+test('the stage has the recording, its blur behind it and its sound', { skip }, async () => {
+  await withFiles()
+  await open('&files&soft')
+  await page.until(isNear([48, 128, 208], .5))
+  await page.until(isNear([48, 128, 208], .05))
+  // What goes to the speakers is heard by the test, and by nobody else.
+  await page.evaluate(`(() => { const connect = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (to, ...rest) { return connect.call(this, to instanceof AudioDestinationNode ? window.ear ??= this.context.createAnalyser() : to, ...rest) } })()`)
+  await page.click('document.querySelector(".stage-play")')
+  await page.until('(() => { const wave = new Float32Array(window.ear.fftSize); window.ear.getFloatTimeDomainData(wave); return wave.some(value => Math.abs(value) > .01) })()')
+  await page.click('document.querySelector(".stage-play")')
+})
+
+test('an image that did not come because the server went away says so and comes with «Tentar de novo», with its see-through parts as in the render', { skip }, async () => {
+  await withFiles()
+  await open('&files&layers&logo')
+  await page.until(isNear([48, 128, 208], .5))
+  await page.evaluate('window.away = true')
+  await page.evaluate(`(() => { const line = document.querySelector('.timeline-ruler input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(line, 375); line.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await page.until('/não respondeu/.test(document.querySelector(".stage-problem")?.textContent)')
+  assert.doesNotMatch(await page.evaluate('document.querySelector(".stage-edited").textContent'), /navegador não/)
+  await page.evaluate('window.away = false')
+  await page.click('document.querySelector(".stage-problem button")')
+  await page.until(isNear([240, 140, 20], .5))
+  assert.equal(await page.evaluate('document.querySelector(".stage-problem")'), null)
+})
+
+test('what was just changed is saved when another tool takes the place of the form', { skip }, async () => {
+  await open()
+  await tool('Som', 'mix-track')
+  await page.click(slider('trackGain'))
+  await page.until('window.saved().assembly.tracks[1].mix')
+  const before = (await saves()).length
+  await page.key('ArrowRight')
+  await page.evaluate(`document.querySelector('.desk-shelf [data-tool="sound-fade"]').click()`)
+  await page.until(`window.asked.filter(({ url }) => url === 'apply').length > ${before}`)
+  await settled()
+  // The same without the focus in the form, whose leaving would save it too.
+  await tool('Som', 'mix-track')
+  assert.equal(await page.evaluate('window.saved().assembly.tracks[1].mix.muted'), false)
+  await page.evaluate(`document.activeElement.blur(); ${field('trackMuted')}.click(); document.querySelector('.desk-shelf [data-tool="sound-fade"]').click()`)
+  await page.until('window.saved().assembly.tracks[1].mix.muted')
+})
+
+test('a change made while the hand holds a control stays on the screen when it lets go', { skip }, async () => {
+  await open()
+  await page.evaluate(recordingAt(5))
+  await tool('Som', 'mix-track')
+  await carry('trackGain')
+  await page.until('window.asked.length > 0')
+  await page.settle()
+  await page.evaluate('window.hold = true')
+  await page.evaluate('[...document.querySelectorAll(".timeline-bar button")].find(button => button.textContent === "Dividir").click()')
+  await page.settle()
+  const pieces = () => page.evaluate('document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length')
+  assert.equal(await pieces(), 4)
+  await page.letGo()
+  assert.equal(await pieces(), 4)
+  await page.evaluate('window.letGo()')
+  await settled()
+  assert.deepEqual([await pieces(), await page.evaluate('window.saved().assembly.tracks[1].mix.gain')], [4, 12])
 })

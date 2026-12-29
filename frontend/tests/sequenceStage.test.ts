@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import type { Cue, SequenceDocument, TimedTitle, VideoFinish } from '../src/sequence/base/sequenceAssembly'
@@ -11,8 +12,10 @@ import { laid, movement, passage, valueOf } from '../src/sequence/stage/stageMot
 import { onlyInRender } from '../src/sequence/stage/stageNotices.ts'
 import { coversAll, layersAt, shapeOfRecording } from '../src/sequence/stage/stagePlan.ts'
 import type { Recorded, StageLayer } from '../src/sequence/stage/stagePlan'
+import { Comeback, reach } from '../src/sequence/stage/stageReach.ts'
 import { heardAt, musicGain } from '../src/sequence/stage/stageSound.ts'
 import { textAt, timedPlace } from '../src/sequence/stage/stageText.ts'
+import { toneTable } from '../src/sequence/stage/stageTone.ts'
 import { litCaption, litWords } from '../src/sequence/stage/stageWords.ts'
 import type { FrameFormat } from '../src/shared/frameFormats'
 
@@ -175,4 +178,48 @@ test('what only the render does is said by name, and nothing is said when the ve
   off.assembly!.tracks[1].mix = { gain: 0, pan: 0, muted: false, voice: { lowCut: 50 } }
   assert.deepEqual(names(off), [])
   assert.deepEqual(names(version({ grade: { version: 1, mathVersion: 2, layers: [], grain: { enabled: true, values: {} } } as never })), ['grain'])
+})
+
+test('brightness, contrast and saturation have the strength of the filter that the render uses', () => {
+  const key = (value: number) => [{ frame: 0, value, curve: 'linear' }]
+  const picture = Uint8Array.from([90, 120, 150, 150, 110, 90, 100, 100, 100, 160, 160, 160, 110, 150, 100, 140, 100, 150])
+  const settings = [[.1, 1, 1], [0, 1.3, 1], [0, 1, .5], [-.08, 1.2, 1.4]]
+  // As SequenceFinishFilters.cs writes it, over the numbers of a video: one frame for each.
+  const eq = settings.map(([brightness, contrast, saturation], index) => `eq=brightness='${brightness}':contrast='${contrast}':saturation='${saturation}':eval=frame:enable='eq(n,${index})'`)
+  const frames = execFileSync('ffmpeg', ['-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '6x1', '-i', '-', '-vf',
+    ['scale=out_color_matrix=bt709:out_range=tv', 'format=yuv444p', ...eq, 'scale=in_color_matrix=bt709:in_range=tv', 'format=rgb24'].join(','),
+    '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { input: Buffer.concat(settings.map(() => picture)) })
+  assert.equal(frames.length, settings.length * picture.length)
+  for (const [turn, [brightness, contrast, saturation]] of settings.entries()) {
+    const told = frames.subarray(turn * picture.length, (turn + 1) * picture.length)
+    const { values } = toneTable({ keys: { brightness: key(brightness), contrast: key(contrast), saturation: key(saturation) } } as unknown as VideoFinish, 0)!
+    const at = (corner: number, channel: number) => values[3 * corner + channel]
+    told.forEach((value, index) => {
+      const [channel, first] = [index % 3, index - index % 3]
+      const found = 255 * [0, 1, 2].reduce((sum, axis) => sum + picture[first + axis] / 255 * (at(1 << axis, channel) - at(0, channel)), at(0, channel))
+      // The filter cuts light and colour down to whole numbers, which takes up to 6 levels off a strong mixture of the three. Twice the brightness would be 30.
+      close(found, value, `${[brightness, contrast, saturation]}, ${index}`, 6)
+    })
+  }
+})
+
+test('a server that does not answer is not a file that is not there, and its return is told once', async () => {
+  const real = globalThis.fetch
+  try {
+    const answers: Record<string, () => Response> = { there: () => new Response('x', { status: 206 }), gone: () => new Response(null, { status: 404 }), away: () => new Response(null, { status: 502 }) }
+    globalThis.fetch = async url => { if (!answers[String(url)]) throw new TypeError('Failed to fetch'); return answers[String(url)]() }
+    assert.deepEqual(await Promise.all(['there', 'gone', 'away', 'nobody'].map(reach)), ['there', 'gone', 'away', 'away'])
+  } finally { globalThis.fetch = real }
+  let asked = 0, told = 0
+  await new Promise<void>(resolve => {
+    const comeback = new Comeback(async () => ++asked === 3, () => { told++; resolve() }, 1)
+    comeback.lose()
+    comeback.lose()
+  })
+  assert.deepEqual([asked, told], [3, 1])
+  const stopped = new Comeback(async () => { asked++; return true }, () => { told++ }, 1)
+  stopped.lose()
+  stopped.stop()
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.deepEqual([asked, told], [3, 1])
 })

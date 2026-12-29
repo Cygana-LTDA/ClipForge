@@ -78,7 +78,7 @@ export default function OperationForm({ opening, document, segment: selected, it
     ((op === 'delete-caption' || op === 'layout-caption') && !cues.length ? 'Este trecho ainda não tem legenda. Use «Legendar pela fala» ou «Escrever ou corrigir».' : null)
 
   const way = howItSaves(op)
-  const read = () => readOperation(op, selected?.id ?? '', new FormData(form.current!), usesWords)
+  const read = (own = form.current!) => readOperation(op, selected?.id ?? '', new FormData(own), usesWords)
   const live = useLiveForm(form, {
     read, on: !refused && (way === 'live' || way === 'tried'), button: way === 'tried', opens: op === 'finish-video' && opening.preset !== undefined,
     waits: step => changesVoice(step, document, batch),

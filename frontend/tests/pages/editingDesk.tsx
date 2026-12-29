@@ -4,7 +4,8 @@
  * over the video. `?named`: the first stretch has a title of its own. `?words`: the recording has a transcript. `?twice`: a second layer uses a part of the recording again,
  * and comes first in the list of stretches. `?music`: a song that repeats to the end, below everything; `?music=20` begins at 20 s. `?colour`: the colour panel opens. `window.refuse`: what the server answers to the next change,
  * as an error. `window.drop`: the next one does not reach it. `window.hold`: they wait until `window.letGo()`. `window.overtake()`: another version is
- * saved somewhere else.
+ * saved somewhere else. `window.files`: the files that the server has, by their path, as addresses that the page opens; `window.away`: it does not answer at all.
+ * `?files`: `sessionStorage.files` has them before the page opens. `?soft`: the first stretch has its own picture, blurred, behind it. `?logo`: the image of `?layers` is a PNG.
  */
 import { createRoot } from 'react-dom/client'
 import EditingShell from '../../src/editing/EditingShell'
@@ -26,11 +27,26 @@ declare global { interface Window {
   ready?: boolean; refuse: string; drop: boolean; hold: boolean; holdPack: boolean; letGo: () => void; overtake: () => void; go: (to: string) => void
   /** The versions that a video or a check was asked of. */
   checked: string[]
+  files: Record<string, string>; away: boolean
   asked: { url: string; operations: Operation[]; name: string }[]; saved: () => SequenceDocument
 } }
 const query = new URLSearchParams(location.search)
 window.asked = []
 window.checked = []
+window.files = query.has('files') ? JSON.parse(sessionStorage.files as string) as Record<string, string> : {}
+window.away = false
+/** The path of a file of the server, without what the stage adds to it. */
+const pathOf = (url: string) => url.replace(/^.*\/api/, '').replace(/\?.*$/, '')
+// A page that is a file has no server for its images, videos and sounds: what they ask for is one of `window.files`, or does not come.
+const sources = new WeakMap<Element, string>()
+for (const { prototype } of [HTMLMediaElement, HTMLImageElement]) {
+  const own = Object.getOwnPropertyDescriptor(prototype, 'src')!
+  const put = (element: Element) => own.set!.call(element, window.away ? 'missing' : window.files[pathOf(sources.get(element)!)] ?? 'missing')
+  Object.defineProperty(prototype, 'src', { ...own, set(this: Element, url: string) { if (url.includes('/api/')) { sources.set(this, url); put(this) } else own.set!.call(this, url) } })
+  if (prototype instanceof HTMLImageElement || !('load' in prototype)) continue
+  const load = prototype.load
+  prototype.load = function () { if (sources.has(this)) put(this); else load.call(this) }
+}
 // The page is a file, and its address may only change after the «?».
 const push = history.pushState.bind(history)
 history.pushState = (state, unused, to) => { const { search, hash } = new URL(String(to), 'http://page'); push(state, unused, search + hash) }
@@ -44,7 +60,7 @@ const versionOf = (number: number) => { const { parent, restored, name } = versi
 const letters = { font: 'Anton', size: 80, color: '#ffffff', outline: 4, shadow: 0, box: false, bold: true, align: 'center', x: 540, y: 400, tracking: 0 }
 const own = query.has('layers')
 const over = { title: { id: 't', text: 'Olha isso', startFrame: 60, endFrame: 150, style: letters, fadeInFrames: 10, fadeOutFrames: 10 },
-  image: { id: 'i', startFrame: 330, endFrame: 420, asset: { id: 'file', media: { sha256: '', extension: 'mp4', bytes: 1, durationSeconds: 5 }, credit: { title: 'Praia', creator: 'Equipe', license: 'Própria', authorization: 'Equipe', accessedAt: '2026-12-29', restrictions: null, sourceUrl: null, licenseUrl: null, reviewFlags: [] } } },
+  image: { id: 'i', startFrame: 330, endFrame: 420, asset: { id: 'file', media: { sha256: '', extension: query.has('logo') ? 'png' : 'mp4', bytes: 1, durationSeconds: 5 }, credit: { title: 'Praia', creator: 'Equipe', license: 'Própria', authorization: 'Equipe', accessedAt: '2026-12-29', restrictions: null, sourceUrl: null, licenseUrl: null, reviewFlags: [] } } },
   graphic: { id: 'g', animationProjectId: 'ap', animationRevisionId: 'ar', fromFrame: 0, toFrame: 60, startFrame: 500, endFrame: 560, overlay: {} } }
 const song = query.has('music') ? { assetId: 'm', startFrame: Number(query.get('music')) * 30, endFrame: 900, fromSeconds: 0, gainDb: -10, fadeInFrames: 15, fadeOutFrames: 45, loop: true } : undefined
 const item = (id: string, start: number, end: number, more = {}) => ({ id: `${id}:item`, segmentId: id, start, end, source: null, text: null, ...more })
@@ -63,6 +79,7 @@ const documentOf = (stretches: Stretch[]) => ({
   ...(own && { broll: { baseVersion: 1, items: [over.image] }, graphics: { baseVersion: 1, items: [over.graphic] } }),
   assembly: { ...(own && { titles: [over.title] }), ...(song && { music: song }), durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],
     segments: stretches.map(([id, startFrame]) => ({ input: { id, label: 'fonte.mp4', captions: [] }, startFrame, video: { trackId: 'video', fade: null }, audio: { trackId: 'audio', fade: null }, captionsEnabled: true,
+      ...(query.has('soft') && startFrame === 0 && { videoFinish: { settings: { fit: 'fit', background: 'blur' } } }),
       ...(query.has('forgot') && { rest: { startSeconds: 0, endSeconds: 30, forgot: [{ startSeconds: Number(query.get('forgot')), endSeconds: 30 }] } }) })) },
 }) as unknown as SequenceDocument
 type Version = { document: SequenceDocument; name: string; parent: number; restored: number }
@@ -97,6 +114,8 @@ const withSettings = (document: SequenceDocument, operations: Operation[]) => op
 
 window.fetch = async (url, init) => {
   const path = String(url).replace(/^.*\/api/, '')
+  if (window.away) throw new TypeError('Failed to fetch')
+  if (/\/(video|content)$/.test(pathOf(path))) return new Response(null, { status: window.files[pathOf(path)] ? 206 : 404 })
   if (path === '/projects/p/sequence/capabilities') return Response.json(capabilities)
   if (path === '/projects/p') return Response.json(project)
   if (path === '/projects/p/jobs/active') return Response.json({ job: null })

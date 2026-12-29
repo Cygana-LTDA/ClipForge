@@ -4,8 +4,11 @@ import { fitted, laid, movement } from './stageMotion.ts'
 import type { Size } from './stageMotion'
 import type { Letters, Measure, Run, TextEvent } from './stageLetters'
 
-/** `shape`: the size by which it is laid on the screen, when that is not the one that the browser gives it. */
-export type Picture = { source: CanvasImageSource; size: Size; shape?: Size }
+/**
+ * `shape`: the size by which it is laid on the screen, when that is not the one that the browser gives it. `clear`: the same picture with its see-through
+ * parts, when `source` has them filled.
+ */
+export type Picture = { source: CanvasImageSource; size: Size; shape?: Size; clear?: CanvasImageSource }
 /** What is ready to be drawn, from the bottom to the top. */
 export type Drawn =
   | { kind: 'recorded'; picture: Picture; finish: VideoFinish; clock: number; opacity: number; shift: number }
@@ -65,6 +68,8 @@ export class StagePainter {
   private scale = 1
   /** Canvases for what has to be ready before it is seen through or softened. */
   private readonly spare = new Map<string, CanvasRenderingContext2D>()
+  /** The last picture with see-through parts that was joined to its own blur: it stands still for as long as it is on the screen. */
+  private through: { of: CanvasImageSource; canvas: HTMLCanvasElement } | null = null
   private text: { key: string; context: CanvasRenderingContext2D } | null = null
 
   constructor(canvas: HTMLCanvasElement, screen: Size) {
@@ -76,7 +81,7 @@ export class StagePainter {
   resize(scale: number) {
     const { canvas } = this.context
     const [width, height] = [Math.round(this.screen.width * scale), Math.round(this.screen.height * scale)]
-    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; this.spare.clear(); this.text = null }
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; this.spare.clear(); this.text = null; this.through = null }
     this.scale = width / this.screen.width
   }
 
@@ -109,9 +114,38 @@ export class StagePainter {
 
   private cover({ picture, fit, background }: Extract<Drawn, { kind: 'cover' }>) {
     const whole = fit === 'fit'
-    if (whole && background === 'blur') this.blurred(this.context, picture)
-    else { this.context.fillStyle = '#000'; this.context.fillRect(0, 0, this.screen.width, this.screen.height) }
+    if (whole && background === 'blur') {
+      this.blurred(this.context, picture)
+      if (picture.clear) { this.context.drawImage(this.joined(picture, picture.clear), 0, 0, this.screen.width, this.screen.height); return }
+    } else { this.context.fillStyle = '#000'; this.context.fillRect(0, 0, this.screen.width, this.screen.height) }
     this.centred(this.context, picture, fitted(picture.size, this.screen, !whole))
+  }
+
+  /**
+   * The only place where the render looks at the transparency of an image: a picture over its own blur. It mixes the two by how much of each can be seen, and
+   * only then lets go of it, which leaves the colour of the mixture with nothing of the black behind.
+   */
+  private joined(picture: Picture, clear: CanvasImageSource) {
+    if (this.through?.of === clear) return this.through.canvas
+    const layer = (name: string, draw: (context: CanvasRenderingContext2D, picture: Picture, mask: boolean) => void) => {
+      const [filled, mask] = [this.clean(name), this.clean('mask')]
+      for (const context of [filled, mask]) { context.setTransform(this.scale, 0, 0, this.scale, 0, 0); context.imageSmoothingQuality = 'high' }
+      draw(filled, picture, false)
+      draw(mask, { ...picture, source: clear }, true)
+      filled.setTransform(1, 0, 0, 1, 0, 0)
+      filled.globalCompositeOperation = 'destination-in'
+      filled.drawImage(mask.canvas, 0, 0)
+      filled.globalCompositeOperation = 'source-over'
+      return filled
+    }
+    const both = layer('through', (context, one, mask) => this.blurred(context, one, mask))
+    both.drawImage(layer('front', (context, one) => this.centred(context, one, fitted(picture.size, this.screen, false))).canvas, 0, 0)
+    const pixels = both.getImageData(0, 0, both.canvas.width, both.canvas.height)
+    // With almost nothing of either, what is left to divide has no colour any more, and the blur that is already there is the answer.
+    for (let at = 3; at < pixels.data.length; at += 4) pixels.data[at] = pixels.data[at] > 3 ? 255 : 0
+    both.putImageData(pixels, 0, 0)
+    this.through = { of: clear, canvas: both.canvas }
+    return both.canvas
   }
 
   private centred(context: CanvasRenderingContext2D, { source }: Picture, { width, height }: Size) {
@@ -166,8 +200,8 @@ export class StagePainter {
     return { source: context.canvas, size: { width, height }, shape }
   }
 
-  /** The same picture filling the screen, out of focus. Past its edges it goes on mirrored, as the blur of the render reads it. */
-  private blurred(context: CanvasRenderingContext2D, { source, size, shape = size }: Picture) {
+  /** The same picture filling the screen, out of focus. Past its edges it goes on mirrored, as the blur of the render reads it. `mask`: only how much of it can be seen matters. */
+  private blurred(context: CanvasRenderingContext2D, { source, size, shape = size }: Picture, mask = false) {
     const { screen } = this
     const [width, height] = [Math.ceil(screen.width / shrunk), Math.ceil(screen.height / shrunk)]
     const margin = Math.ceil(5 * backgroundBlur / shrunk)
@@ -183,9 +217,11 @@ export class StagePainter {
     }
     const soft = this.clean('background', { width, height })
     // The colour of a video has half of the points of its light, and the same box goes twice as far on it.
-    soft.filter = `blur(${2 * backgroundBlur / shrunk}px)`
-    soft.drawImage(wide.canvas, -margin, -margin)
-    soft.globalCompositeOperation = 'luminosity'
+    if (!mask) {
+      soft.filter = `blur(${2 * backgroundBlur / shrunk}px)`
+      soft.drawImage(wide.canvas, -margin, -margin)
+      soft.globalCompositeOperation = 'luminosity'
+    }
     soft.filter = `blur(${backgroundBlur / shrunk}px)`
     soft.drawImage(wide.canvas, -margin, -margin)
     soft.filter = 'none'
