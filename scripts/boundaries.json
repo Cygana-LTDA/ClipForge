@@ -47,7 +47,9 @@
     },
     "backend -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "backend -> verticalad": {
-      "debt_note": "recorte e carrossel moram no anúncio (achados 1 e 3); a música sai com a mudança do áudio",
+      "why": "a API roda a escolha de música do anúncio, que conhece o documento dele",
+      "door": ["verticalad/scripts/trilha/music.py"],
+      "debt_note": "recorte e carrossel moram no anúncio (achados 1 e 3)",
       "debt": {
         "backend/src/ClipForge.Api/ClipForge.Api.csproj": [
           "verticalad/scripts",
@@ -71,8 +73,7 @@
           "verticalad/scripts/comum/safe_write.py",
           "verticalad/scripts/recorte/matte.py"
         ],
-        "backend/src/ClipForge.Api/Services/Motion/MotionTools.cs": ["verticalad/renderer/motion.cjs", "verticalad/renderer/svg.cjs"],
-        "backend/src/ClipForge.Api/Services/VerticalAds/VerticalAdMusicService.cs": ["verticalad/scripts/trilha/music.py"]
+        "backend/src/ClipForge.Api/Services/Motion/MotionTools.cs": ["verticalad/renderer/motion.cjs", "verticalad/renderer/svg.cjs"]
       }
     },
     "backend -> worker": {"why": "a API roda os programas do worker"},
@@ -136,7 +137,7 @@
     "skills/clipforge-animation-composer -> formats": {"why": "os formatos de vídeo são de todos"},
     "skills/clipforge-motion-composer -> audio": {"why": "a trilha do carrossel: medir, cortar com a virada no lugar e o volume da entrega"},
     "skills/clipforge-motion-composer -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
-    "skills/clipforge-vertical-ad -> audio": {"why": "atalho do endereço antigo do gerador de trilhas (pendência 77)", "door": ["audio", "audio/comandos/climas.py"]},
+    "skills/clipforge-vertical-ad -> audio": {"why": "atalho do endereço antigo do gerador de trilhas (pendência 77)", "door": ["audio", "audio/comandos/climas.py", "audio.compor.climas"]},
     "skills/clipforge-vertical-ad -> scheduler": {"why": "atalho dos endereços antigos (pendência 77)"},
     "skills/clipforge-vertical-ad -> verticalad": {"why": "atalhos dos endereços antigos, até as outras máquinas se atualizarem (pendência 77)"},
     "verticalad -> audio": {"why": "medir, tratar, compor e misturar o som do anúncio; o som da biblioteca é feito pelo comando do módulo", "door": ["audio", "-m audio"]},
@@ -178,8 +179,13 @@
     {
       "what": "medir, limitar ou levar um som ao volume certo",
       "mark": "loudnorm=|alimiter=|ebur128[=@\"]|(?:def|class) (?:limiter|Limitador|true_peak|lufs)\\b",
-      "home": ["audio/", "backend/src/ClipForge.Api/Services/Audio/"],
+      "home": ["audio/__init__.py", "audio/base/", "audio/analisar/volume.py", "audio/tratar/voz.py", "backend/src/ClipForge.Api/Services/Audio/"],
       "others": {
+        "audio/analisar/folga.py": "o volume aos poucos, de um filtro que já vem com a mistura do anúncio",
+        "audio/editar/mistura.py": "a entrega da história: o limitador entra depois do ganho, na mesma chamada",
+        "audio/editar/mistura_ffmpeg.py": "a entrega do anúncio, em duas passadas dentro do grafo da mistura",
+        "audio/editar/virada.py": "o corte da música do carrossel, com o limitador dele",
+        "audio/narracao/narrate.py": "a narração roda em outro ambiente Python e não importa o resto do som",
         "backend/src/ClipForge.Api/Services/Animation/AnimationAudioMixer.cs": "a mistura da animação conhece as cenas; quem lê a medida é FfmpegLoudness",
         "backend/src/ClipForge.Api/Services/Editing/SequenceAudioLevel.cs": "o volume da entrega conhece a sequência; quem lê a medida é FfmpegLoudness",
         "backend/src/ClipForge.Api/Services/Editing/SequenceVoiceLevel.cs": "o volume de cada voz conhece a sequência; quem lê a medida é FfmpegLoudness",
@@ -190,8 +196,15 @@
     {
       "what": "abrir ou gravar um WAV à mão",
       "mark": "wave\\.open\\(|\"RIFF\"[\\s\\S]{0,300}\"WAVE",
-      "home": ["audio/", "backend/src/ClipForge.Api/Services/Audio/"],
+      "home": ["audio/base/", "backend/src/ClipForge.Api/Services/Audio/"],
       "others": {
+        "audio/acervo/geradas.py": "a trilha da máquina tem 24 bits, e o arquivo só aparece junto com a nota",
+        "audio/analisar/janelas.py": "quem usa não tem numpy, que as leituras de base pedem",
+        "audio/compor/efeitos_simples.py": "grava como sempre gravou; juntar com o de base muda o arredondamento (277)",
+        "audio/narracao/audio_post.py": "a narração roda em outro ambiente Python e não importa o resto do som",
+        "audio/narracao/narrate.py": "idem",
+        "audio/narracao/voicebase/analysis.py": "idem",
+        "audio/narracao/voicebase/blind.py": "idem",
         "scene3d/person/synthetic.py": "material falso, de teste",
         "verticalad/scripts/material/sample_ad.py": "material falso, de teste"
       }

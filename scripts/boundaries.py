@@ -32,7 +32,7 @@ FORWARDS = "skills/clipforge-vertical-ad/"
 PY_IMPORT = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import|import[ \t]+([\w., \t]+))", re.M)
 JS_TEXT = re.compile(r"""["'`]([^"'`\n]{2,200})["'`]""")
 JS_COMMENT = re.compile(r"^\s*(//|\*|/\*)")
-LINKS = (ast.Import, ast.ImportFrom, ast.Constant, ast.List, ast.Tuple, ast.BinOp)
+LINKS = (ast.Import, ast.ImportFrom, ast.Constant, ast.List, ast.Tuple, ast.BinOp, ast.Call, ast.Attribute)
 COMMENT_LINE = re.compile(r"^[ \t]*(?:#|//|\*).*$", re.M)
 CS_TYPE = re.compile(r"^(?:(?:public|internal|sealed|static|abstract|partial|readonly|file) )*"
                      r"(?:record struct|record|class|struct|interface|enum) (\w+)", re.M)
@@ -110,6 +110,7 @@ class Code:
             nodes, prose, part = syntax(text)
         except SyntaxError:
             return                                             # a template with gaps, not a program
+        yield from self.by_attribute(nodes, own)
         for n in nodes:
             if isinstance(n, ast.Import):
                 found = [a.name for a in n.names]
@@ -118,6 +119,8 @@ class Code:
                 if n.module in self.modules:                   # from audio import base: the name is audio.base
                     found = [f"{n.module}.{a.name}" if self.is_inside(n.module, a.name) else n.module for a in n.names]
                 found += [f"{n.module}.{a.name}" for a in n.names if a.name.startswith("_")]      # what the other keeps to itself
+            elif isinstance(n, ast.Call):
+                found = loaded_by_name(n)
             elif isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in prose and len(n.value) < 300:
                 yield from self.text_link(n.value, own)
                 continue
@@ -137,6 +140,15 @@ class Code:
             for name in found:
                 if target := self.owner(name, own):
                     yield target, name
+
+    def by_attribute(self, nodes: list[ast.AST], own: str):
+        """`import audio; audio.base.sinal` and `audio._PORTA` reach what is inside as much as the import of it."""
+        called = {a.asname or a.name: a.name for n in nodes if isinstance(n, ast.Import) for a in n.names
+                  if a.name in self.modules and a.name != own}
+        for n in nodes if called else ():
+            if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and (module := called.get(n.value.id)):
+                if self.is_inside(module, n.attr) or n.attr.startswith("_") and not n.attr.startswith("__"):
+                    yield module, f"{module}.{n.attr}"
 
     def is_inside(self, module: str, name: str) -> bool:
         return f"{module}/{name}" in self.paths or f"{module}/{name}.py" in self.paths
@@ -192,6 +204,14 @@ class Code:
                 out[module_of(path), target][path].add(name)
         return out
 
+    def alone(self, module: str, name: str) -> str | None:
+        """The folder of a module whose programs import each other by the bare name, as the narration does, when `name` is one of them."""
+        top = name.split(".")[0]
+        if top in self.modules or top in sys.stdlib_module_names or self.where.get(top) != {module}:
+            return None
+        homes = {p.split("/")[1] for p in self.texts if p.startswith(f"{module}/") and p.count("/") > 1 and Path(p).stem == top}
+        return homes.pop() if len(homes) == 1 else None
+
     def inner(self, module: str) -> dict[tuple[str, str], set[str]]:
         """{(folder, folder it uses): files} inside a Python module: by import, or by a text that names a path of it, which is
         how a folder that runs in another Python would be reached."""
@@ -206,8 +226,12 @@ class Code:
                     base = parts[:-1][:len(parts) - n.level] if n.level else []
                     full = [*base, *(n.module or "").split(".")] if n.module else base
                     said = [[*full, a.name] for a in n.names]
+                    if not n.level and (home := self.alone(module, full[0])):
+                        said = [[module, home]]
                 elif isinstance(n, ast.Import):
-                    said = [a.name.split(".") for a in n.names]
+                    said = [[module, home] if (home := self.alone(module, a.name)) else a.name.split(".") for a in n.names]
+                elif isinstance(n, ast.Call):
+                    said = [name.split(".") for name in loaded_by_name(n)]
                 elif isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div):
                     said = [path_pieces(n)]
                 elif isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in prose and len(n.value) < 300:
@@ -239,6 +263,13 @@ class Code:
             # the Core does not see the API: there it is only a word with the name of a type
             out[mine] |= {f for f in used if not (mine.startswith("Core:") and f.startswith("Api:"))}
         return {k: v for k, v in out.items() if v}
+
+
+def loaded_by_name(node: ast.Call) -> list[str]:
+    """importlib.import_module("audio.base.sinal") -> audio.base.sinal"""
+    name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+    said = node.args[0] if node.args else None
+    return [said.value] if name in ("import_module", "__import__") and isinstance(said, ast.Constant) and isinstance(said.value, str) else []
 
 
 def path_pieces(node: ast.AST) -> list[str]:

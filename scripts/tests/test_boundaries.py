@@ -45,6 +45,10 @@ def test_the_small_repository_of_these_tests_is_right():
     ("video/a.py", "def f():\n    import onda", "video/a.py usa onda"),
     ("video/a.py", "from som import base", "video/a.py usa som.base"),
     ("video/a.py", "from som import _segredo", "video/a.py usa som._segredo"),
+    ("video/a.py", "import som\nsom.base.onda", "video/a.py usa som.base"),
+    ("video/a.py", "import som as s\nx = s._PORTA", "video/a.py usa som._PORTA"),
+    ("video/a.py", "import som\nx = som.__all__, som.medir", None),
+    ("video/a.py", "importlib.import_module('som.base.onda')", "video/a.py usa som.base.onda"),
     ("video/a.py", "sys.path.insert(0, str(ROOT / 'som' / 'base'))", "video/a.py usa som/base"),
     ("video/a.py", "P = '../som/base/onda.py'", "video/a.py usa som/base/onda.py"),
     ("video/a.py", "run([exe, '-m', 'som.editar'])", "video/a.py usa -m som.editar"),
@@ -99,6 +103,10 @@ def test_the_order_inside_a_module():
         assert check({"som/editar/b.py": text}) == ["fora da ordem em som: som/editar/b.py usa som/voz"], text
         assert check({"som/__init__.py": text}) == ["fora da ordem em som: som/__init__.py usa som/voz"], text
     assert check({"som/editar/b.py": '"""Veja som/voz/fala.py."""'}) == []
+    # the programs of the isolated one import each other by the bare name; another folder that does the same is caught
+    assert check({"som/voz/b.py": "import fala"}) == []
+    assert check({"som/editar/b.py": "import fala"}) == ["fora da ordem em som: som/editar/b.py usa som/voz"]
+    assert check({"som/base/b.py": "import_module('som.editar.pista')"}) == ["fora da ordem em som: som/base/b.py usa som/editar"]
     assert check({"som/novo/b.py": "from som.base import onda"}) == ["som/novo não tem lugar na ordem de som"]
 
 

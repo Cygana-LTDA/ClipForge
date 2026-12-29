@@ -40,6 +40,17 @@ def escreve(f, le, n, passo=30 * SR):
             w.writeframes(inteiros(le(a, min(n, a + passo)), rng).tobytes())
 
 
+@contextmanager
+def _abre(path):
+    try:
+        w = wave.open(str(path))
+    except (wave.Error, EOFError) as e:
+        raise ValueError(f"{path}: não é um WAV que eu saiba ler, ou está cortado") from e
+    with w:
+        _confere(w, path)
+        yield w
+
+
 def _confere(w, path):
     if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (2, 2, SR):
         raise ValueError(f"{path}: precisa ser WAV estéreo, 16 bits, {SR} Hz")
@@ -47,17 +58,14 @@ def _confere(w, path):
 
 def le(path):
     """Um WAV estéreo de 16 bits a 48 kHz, como os que `grava` faz."""
-    with wave.open(str(path)) as w:
-        _confere(w, path)
+    with _abre(path) as w:
         return np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, 2).T / 32768
 
 
 @contextmanager
 def aberto(path):
     """(le, n) do mesmo WAV, lido só onde se pede."""
-    with wave.open(str(path)) as w:
-        _confere(w, path)
-
+    with _abre(path) as w:
         def trecho(i, j):
             w.setpos(i)
             return np.frombuffer(w.readframes(j - i), "<i2").reshape(-1, 2).T / 32768

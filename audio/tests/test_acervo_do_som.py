@@ -47,6 +47,8 @@ def test_importar_a_porta_nao_carrega_nada():
 def test_cada_comando_tem_um_dono(capsys):
     N=[n for g in (lista,sons,climas,voz) for n in g.NOMES]; assert len(N)==len(set(N)) and comandos.main(['nada'])==2 and 'mixar' in capsys.readouterr().err
     assert comandos.main([])==0; s=capsys.readouterr().out; assert all(f'python -m audio {n} ' in s for n in N)
+def test_medir_um_wav_cortado_e_recusado_com_frase(tmp_path,capsys):
+    a=tmp_path/'a.wav'; a.write_bytes(b'RIFF'); assert comandos.main(['medir',str(a)])==2 and 'não é um WAV' in capsys.readouterr().err
 def test_os_textos_so_citam_comando_e_arquivo_que_existem():
     N={n for g in (lista,sons,climas,voz) for n in g.NOMES}; junta=lambda *p: os.path.join(RAIZ,*p)
     T=[os.path.join(d,a) for r in ('audio','pixelstudio',os.path.join('skills','clipforge-story-animation')) for d,_,L in os.walk(junta(r)) for a in L if a.endswith('.md') and a!='CHANGELOG.md']; vistos=0

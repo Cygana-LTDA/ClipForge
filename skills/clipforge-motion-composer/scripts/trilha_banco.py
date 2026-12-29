@@ -14,8 +14,8 @@ escolheu de ouvido entre prévias. Por isso:
     python trilha_banco.py cortar "<faixa>" --virada 19 --duracao 26.1667 --saida <arquivo.wav> [--drop 46.491 | --drop-perto 131]
 
 Uma faixa é a pasta `Gênero\\Artista - Título` do banco (relativa a `Clips\\Banco de Musicas`) ou um caminho de MP3.
-O WAV sai com silêncio até a duração + 0,8 s: a API do motion recusa a trilha com a duração exata do vídeo
-(«curto demais para o trecho»). Rode com o Python do .venv do ClipForge (numpy), com ffmpeg no PATH.
+O WAV sai com 0,8 s de silêncio depois do fim do vídeo. A API já aceita a trilha com a duração exata; a folga ficou
+para o som não mudar. Rode com o Python do .venv do ClipForge (numpy), com ffmpeg no PATH.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ import audio  # noqa: E402
 FPS = 30
 ALVO_LUFS = -14.0
 FADE_S = 0.8
-FOLGA_S = 0.8                 # silêncio depois do fim: a API recusa trilha com a duração exata
+FOLGA_S = 0.8                 # silêncio depois do fim do vídeo
 LIMITE = 0.89                 # alimiter, cerca de −1 dBTP
 
 

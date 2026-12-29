@@ -19,7 +19,7 @@ As portas, a ordem das pastas e o que não entra aqui: `docs/index.html#audio`.
 | O que é | Onde entra |
 |---|---|
 | Efeito sonoro ou música | **arquivo novo** (ou o do mesmo assunto) em `acervo/sons/` ou `acervo/musicas/`; peça de síntese que serve a vários, em `compor/pecas.py` |
-| Medida, filtro ou corte que outro módulo pede | na pasta do assunto, com o nome em `_PORTA` (`__init__.py`) e a regra em `scripts/suite_map.py`; valor que muda de um vídeo para outro é parâmetro |
+| Medida, filtro ou corte que outro módulo pede | na pasta do assunto, com o nome em `_PORTA` (`__init__.py`), e em `scripts/suite_map.py` a suíte de quem usa e os testes do arquivo (`AUDIO_TESTS`); valor que muda de um vídeo para outro é parâmetro |
 | Só de um vídeo | na pasta da história, com `from audio.oficina import …` |
 | O que conhece roteiro, falas ou tela | no módulo do vídeo, que chama `audio` |
 | Voz gerada por modelo | `narracao/`, que não importa as outras pastas nem é importada por elas (`docs/index.html#audio-narracao`) |

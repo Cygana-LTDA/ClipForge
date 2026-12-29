@@ -5,7 +5,7 @@ Cada nome só abre o arquivo dele quando é pedido: ler o tempo de uma fala não
 import importlib
 
 _PORTA = {      # nome aqui -> pasta.arquivo, com «:nome de lá» quando o de lá não se explica sozinho do lado de fora
-    "Erro": "base.erros",          # o que toda função daqui levanta quando recusa um pedido
+    "Erro": "base.erros",          # pedido recusado pela oficina e pelos comandos; as medidas levantam RuntimeError ou ValueError
     "SR": "base.sinal",            # amostras por segundo de todo som daqui
     "le_som": "base.ffmpeg",       # qualquer áudio, em amostras
     "util": "analisar.fala",       # onde a fala começa e acaba numa gravação
