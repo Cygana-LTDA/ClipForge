@@ -1,7 +1,7 @@
 ## O que está nesta lista
 
 **Só o que o ClipForge ainda não tem, ou tem em parte.** O que já está pronto saiu da lista em 24/12/2026, a pedido do usuário; as 45 funções de cor (seções 10 e 11) saíram em 27/12/2026, depois de aprovadas; ao terminar uma
-funcionalidade, tire o item daqui. São 409 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 758 sem cobertura. «Vale incluir» traz o que outros programas acrescentam à mesma função.
+funcionalidade, tire o item daqui. São 409 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 756 sem cobertura. «Vale incluir» traz o que outros programas acrescentam à mesma função.
 
 O que já existe está descrito em: [Sequência e acabamento](index.html#sequencia-edicao) · [Cor](index.html#cor-funcoes) · [Prévia, QC e percepção](index.html#api-revisao-sequencia) · [Escuta A/B de redução de ruído](index.html#api-recuperacao-audio-sequencia) · [Tratamento de voz](index.html#tratamento-voz-sequencia) · [Legenda por palavra](index.html#legenda-por-palavra) · [Motor de animação](index.html#motor-animacao) · [Estúdio de pixel art](index.html#estudio-pixel) · [Cenário 3D](index.html#cenario-3d) · [Anúncios verticais](index.html#composicoes-verticais) · [Produção narrativa](index.html#producao-narrativa) · [Biblioteca](index.html#biblioteca)
 
@@ -11,11 +11,8 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** Sequência com faixas de vídeo, áudio, títulos e legendas.  
   **Caso de uso:** Montar uma entrevista com fala, música, imagens de apoio e legendas editáveis separadamente.
 - **Magnetic Timeline:** reorganização automática dos clipes para evitar espaços vazios e sobreposições indesejadas.  
-  **Cobertura parcial no ClipForge.** Aparar e apagar fecham o vazio, e inserir empurra os seguintes, quando a pessoa pede. Mover um trecho ainda deixa lacuna.  
+  **Cobertura parcial no ClipForge.** Aparar e apagar fecham o vazio, esticar e inserir empurram os seguintes, e arrastar um trecho sobre outro troca a ordem sem lacuna. Levar um trecho para um espaço livre ainda deixa o lugar dele vazio.  
   **Caso de uso:** Reorganizar uma sequência rapidamente sem criar lacunas acidentais entre cenas.
-- **Selection Tool:** seleção e movimentação de elementos.  
-  **Cobertura parcial no ClipForge.** Seleção de item e movimentação de trechos na linha do tempo da Edição, pelo tempo em segundos.  
-  **Caso de uso:** Selecionar e reposicionar um clipe, título ou efeito durante a montagem.
 - **Rolling Edit:** movimentação do ponto de corte entre dois clipes sem alterar a duração total da sequência.  
   **Caso de uso:** Ajustar o momento da troca de câmera sem modificar a duração do vídeo.
 - **Slip Edit:** alteração do trecho utilizado de um vídeo sem alterar sua posição ou duração na timeline.  
@@ -23,12 +20,13 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Slide Edit:** movimentação de um clipe ajustando a duração dos clipes adjacentes.  
   **Caso de uso:** Deslocar uma tomada entre suas vizinhas sem alterar a duração total do conjunto.
 - **Rate Stretch:** ajuste da velocidade de reprodução pela alteração da duração do clipe.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Anúncio: o trecho inteiro cabe na duração pedida, com velocidade constante.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Anúncio: o trecho inteiro cabe na duração pedida, com velocidade constante.  
   **Caso de uso:** Fazer uma demonstração caber em um intervalo de tempo predeterminado.
 - **Replace Clip:** substituição de um clipe preservando sua posição e, quando possível, seus atributos.  
   **Cobertura parcial no ClipForge.** B-roll e música podem ser trocados no mesmo lugar. O trecho de vídeo principal ainda não.  
   **Caso de uso:** Trocar uma gravação provisória pela definitiva mantendo o posicionamento e os efeitos compatíveis.
 - **Snapping:** encaixe automático entre clipes, marcadores e pontos de corte.  
+  **Cobertura parcial no ClipForge.** O ímã da linha do tempo gruda a borda na linha, nos cortes e nas palavras da fala. Não há marcadores para grudar.  
   **Caso de uso:** Alinhar cortes, legendas e efeitos sonoros com precisão sem ajustes manuais minuciosos.
 - **Track Lock:** bloqueio de trilhas contra alterações.  
   **Caso de uso:** Proteger a música ou as legendas enquanto outras trilhas são editadas.
@@ -56,7 +54,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Markers:** marcações temporais para referência.  
   **Caso de uso:** Marcar ganchos, erros ou pontos de revisão para retornar a eles posteriormente.
 - **Frame-by-frame Navigation:** navegação quadro a quadro.  
-  **Cobertura parcial no ClipForge.** A prévia da animação anda um quadro por vez. Em Revisar, a pessoa digita o instante exato, em segundos.  
+  **Cobertura parcial no ClipForge.** A prévia da animação anda um quadro por vez. Na Edição, as setas fazem o mesmo com a régua da linha do tempo escolhida. Não há botão nem atalho geral.  
   **Caso de uso:** Encontrar o quadro ideal para cortar uma ação ou sincronizar um efeito.
 - **Copy/Paste Attributes:** transferência de propriedades entre clipes.  
   **Caso de uso:** Replicar enquadramento, cor ou efeitos de um clipe em outros semelhantes.
@@ -105,7 +103,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** O recorte assistido preserva um rosto ou a região marcada pela pessoa. Não reconhece textos nem objetos sozinho.  
   **Caso de uso:** Recortar a imagem preservando rostos, objetos ou textos relevantes.
 - **Safe Zones:** delimitação de áreas seguras para textos e elementos.  
-  **Cobertura parcial no ClipForge.** Preset de título na área segura da sequência. A prévia de Anúncios verticais verifica áreas por destino.  
+  **Cobertura parcial no ClipForge.** Preset de título na área segura da sequência. A folha de quadros do anúncio verifica áreas por destino.  
   **Caso de uso:** Evitar que legendas sejam cobertas por botões e interfaces das plataformas.
 - **Alignment:** alinhamento de elementos.  
   **Caso de uso:** Organizar títulos e imagens em uma composição visual consistente.
@@ -177,18 +175,18 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** No anúncio vertical, a imagem do trecho pode ficar mais lenta ou mais rápida. O som não muda de velocidade, e a Edição não tem o controle.  
   **Caso de uso:** Ajustar o ritmo de uma cena para caber na duração pretendida.
 - **Slow Motion:** reprodução em câmera lenta.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Câmera lenta constante, com quadros interpolados, no anúncio.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Câmera lenta constante, com quadros interpolados, no anúncio.  
   **Caso de uso:** Destacar uma ação rápida ou reação que merece observação detalhada.
 - **Fast Motion:** reprodução acelerada.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Imagem acelerada até 30 vezes no anúncio.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Imagem acelerada até 30 vezes no anúncio.  
   **Caso de uso:** Condensar uma tarefa demorada sem precisar eliminar etapas.
 - **Reverse Playback:** reprodução invertida.  
   **Caso de uso:** Criar um efeito de retorno ou desfazer visualmente uma ação.
 - **Freeze Frame:** congelamento de um quadro.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Quadro congelado no anúncio, com a fala por cima.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Quadro congelado no anúncio, com a fala por cima.  
   **Caso de uso:** Pausar uma reação para adicionar uma explicação ou efeito cômico.
 - **Frame Hold:** manutenção de um quadro por determinado intervalo.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Quadro parado no anúncio e imagem parada sob a narração.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Quadro parado no anúncio e imagem parada sob a narração.  
   **Caso de uso:** Prolongar uma imagem estática enquanto a narração continua.
 - **Speed Ramping:** transição gradual entre velocidades diferentes.  
   **Cobertura parcial no ClipForge.** No anúncio vertical, a imagem acelera ou desacelera numa rampa por trecho. Não há várias mudanças no mesmo trecho nem na Edição.  
@@ -199,7 +197,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** No anúncio vertical, a imagem de um trecho é ajustada à duração. O som não estica nem encolhe.  
   **Caso de uso:** Ajustar a duração de uma gravação ao espaço disponível na montagem.
 - **Optical Flow:** geração de quadros intermediários baseada na estimativa de movimento.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Quadros intermediários por movimento na câmera lenta do anúncio.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Quadros intermediários por movimento na câmera lenta do anúncio.  
   **Caso de uso:** Suavizar câmera lenta produzida a partir de gravações com poucos quadros.
 - **Frame Blending:** combinação de quadros adjacentes para suavizar movimentos.  
   **Caso de uso:** Reduzir a sensação de saltos ao adaptar a velocidade de uma tomada.
@@ -207,7 +205,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** A Edição repete ou descarta quadros para chegar a 30 por segundo. Mudar velocidade assim só existe no anúncio vertical.  
   **Caso de uso:** Adaptar taxas de quadros ou velocidade com baixo custo de processamento.
 - **Frame Interpolation:** geração de quadros intermediários.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Quadros intermediários na câmera lenta do anúncio.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Quadros intermediários na câmera lenta do anúncio.  
   **Caso de uso:** Criar movimento mais fluido ao aumentar a taxa de quadros ou desacelerar uma cena.
 - **Time Lapse:** compressão temporal de acontecimentos longos.  
   **Cobertura parcial no ClipForge.** No anúncio vertical, um trecho pode correr até 30 vezes mais rápido. Horas em poucos segundos pedem mais que isso.  
@@ -242,7 +240,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** A imagem de apoio cobre a emenda com a fala contínua. Falta escolher quanto o som continua depois do corte.  
   **Caso de uso:** Mostrar imagens de apoio enquanto a fala anterior continua.
 - **Reaction Cut:** alternância para a reação de uma pessoa.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Contraplano de quem reage, com a fala do outro.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Contraplano de quem reage, com a fala do outro.  
   **Caso de uso:** Mostrar a resposta emocional de outra pessoa a um acontecimento.
 - **Cut on Action:** corte realizado durante um movimento.  
   **Caso de uso:** Trocar de câmera durante um gesto para disfarçar a mudança de tomada.
@@ -283,7 +281,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Motion Blur Transition:** transição com desfoque de movimento.  
   **Caso de uso:** Suavizar mudanças rápidas entre elementos animados.
 - **Glitch Transition:** transição simulando falhas digitais.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Janelas de glitch no anúncio, na imagem e na interface.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Janelas de glitch no anúncio, na imagem e na interface.  
   **Caso de uso:** Marcar uma mudança de assunto com estética tecnológica ou experimental.
 - **Blur Transition:** transição por desfoque.  
   **Caso de uso:** Mudar de cena sem um corte abrupto, especialmente em sequências contemplativas.
@@ -330,7 +328,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** A vinheta do anúncio vertical escurece as bordas com suavidade. O centro e o tamanho não são ajustáveis.  
   **Caso de uso:** Criar um foco suave em uma região central sem afetar bruscamente as bordas.
 - **Mask Feather:** suavização das bordas da máscara.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Borda suave nas camadas do anúncio.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Borda suave nas camadas do anúncio.  
   **Caso de uso:** Evitar que o recorte apresente bordas duras e artificiais.
 - **Mask Expansion:** expansão ou contração da área mascarada.  
   **Cobertura parcial no ClipForge.** No anúncio vertical, dá para apertar a borda do recorte da pessoa. Não há margem para outras áreas.  
@@ -358,20 +356,20 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** O anúncio vertical recorta pessoas automaticamente e as põe sobre outra imagem. Não há recorte manual nem de objetos.  
   **Caso de uso:** Isolar um personagem que passa na frente de gráficos ou efeitos.
 - **AI Rotoscoping:** isolamento automatizado de pessoas e objetos.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Recorte automático de pessoa com RVM.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Recorte automático de pessoa com RVM.  
   **Caso de uso:** Separar pessoas do fundo com menos trabalho manual quadro a quadro.
 - **Background Removal:** remoção automática do fundo.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Recorte sem fundo, sem chroma key.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Recorte sem fundo, sem chroma key.  
   **Caso de uso:** Produzir vídeos de apresentadores sobre fundos transparentes sem chroma key.
 - **Background Replacement:** substituição do cenário original.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Pessoa sobre site, imagem ou sala 3D.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Pessoa sobre site, imagem ou sala 3D.  
   **Caso de uso:** Inserir o apresentador em um ambiente visual diferente do original.
 - **Garbage Matte:** remoção de regiões indesejadas ao redor do elemento principal.  
   **Caso de uso:** Excluir suportes, equipamentos ou áreas externas ao recorte principal.
 - **Spill Suppression:** remoção de reflexos da cor utilizada no chroma key.  
   **Caso de uso:** Remover reflexos verdes ou azuis na pele e nas roupas após o recorte.
 - **Edge Refinement:** refinamento das extremidades do recorte.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Níveis da borda que tiram o halo do recorte.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Níveis da borda que tiram o halo do recorte.  
   **Caso de uso:** Melhorar contornos serrilhados ou halos artificiais na composição.
 - **Hair Masking:** isolamento detalhado de cabelos e fios.  
   **Cobertura parcial no ClipForge.** O recorte de pessoa do anúncio vertical tem borda semitransparente. Não há ajuste próprio para fios de cabelo.  
@@ -506,7 +504,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Zebra Pattern:** identificação de regiões que atingem determinados níveis de exposição.  
   **Caso de uso:** Identificar áreas próximas de um limite de exposição definido.
 - **Clipping Detection:** identificação de perda de informação nos extremos tonais.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Pretos e brancos estourados por trecho, na revisão do anúncio.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Pretos e brancos estourados por trecho, na revisão do anúncio.  
   **Caso de uso:** Detectar detalhes potencialmente perdidos por pretos esmagados ou brancos estourados.
 - **Focus Peaking:** destaque das regiões com maior nitidez aparente.  
   **Caso de uso:** Identificar regiões aparentemente nítidas ao conferir o foco.
@@ -681,7 +679,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Straight Alpha:** interpretação de transparência independente dos canais RGB.  
   **Caso de uso:** Compor imagens com cor independente do alfa, evitando halos por interpretação incorreta.
 - **Merge:** combinação de múltiplas fontes visuais.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Primeiro plano sobre outro fundo.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Primeiro plano sobre outro fundo.  
   **Caso de uso:** Combinar um elemento de primeiro plano com seu cenário de fundo.
 - **Clean Plate:** utilização de uma imagem limpa do cenário.  
   **Caso de uso:** Obter uma referência do cenário sem objetos para reconstruir partes ocultas.
@@ -750,7 +748,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 # **16. Legendas e transcrição**
 
 - **Sentence-level Timing:** sincronização por sentenças.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Uma legenda por frase no anúncio, no tempo da fala.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Uma legenda por frase no anúncio, no tempo da fala.  
   **Caso de uso:** Exibir frases completas no momento em que são pronunciadas.
 - **Character-level Timing:** sincronização individual de caracteres.  
   **Caso de uso:** Sincronizar animações de letras ou sistemas de escrita que exigem granularidade por caractere.
@@ -770,7 +768,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** Um texto corrigido herda os tempos das palavras ouvidas. Não alinha um roteiro inteiro à gravação.  
   **Caso de uso:** Corrigir os timestamps de um roteiro já existente usando a gravação real.
 - **Keyword Coloring:** aplicação de cores específicas a palavras-chave.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Cor própria para a palavra-chave; problema e solução em cores diferentes.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Cor própria para a palavra-chave; problema e solução em cores diferentes.  
   **Caso de uso:** Diferenciar termos importantes ou categorias por cores específicas.
 - **Emoji Insertion:** inserção de emojis associados ao conteúdo.  
   **Caso de uso:** Reforçar um significado ou tom de forma visual quando isso beneficia a comunicação.
@@ -823,7 +821,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** O anúncio vertical calcula quanto deslocar cada gravação pelo som. A troca pelo microfone externo é feita à mão.  
   **Caso de uso:** Alinhar o áudio capturado por um microfone externo com a câmera.
 - **Waveform Synchronization:** sincronização por comparação das ondas sonoras.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Deslocamento achado pela semelhança do som.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Deslocamento achado pela semelhança do som.  
   **Caso de uso:** Sincronizar gravações simultâneas que compartilham sons identificáveis.
 - **Timecode Synchronization:** sincronização por códigos temporais.  
   **Caso de uso:** Alinhar múltiplos equipamentos usando códigos temporais compatíveis.
@@ -963,7 +961,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** O programa mede o andamento e a virada da música. Não mostra cada batida.  
   **Caso de uso:** Localizar batidas para posicionar cortes ou mudanças visuais no ritmo da música.
 - **BPM Detection:** identificação do andamento musical.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Andamento medido em cada faixa do catálogo. No pixel art, o andamento da música composta já sai da partitura.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Andamento medido em cada faixa do catálogo. No pixel art, o andamento da música composta já sai da partitura.  
   **Caso de uso:** Selecionar faixas com andamento adequado ou ajustar a montagem ao tempo musical.
 - **Beat Markers:** geração de marcadores nas batidas.  
   **Cobertura parcial no ClipForge.** A música composta no pixel art grava o pulso de cada trecho num arquivo. A Edição não o lê.  
@@ -1060,7 +1058,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Vale incluir:** o logotipo em desenho vetorial com volume, girando em 3D (Blender).  
   **Caso de uso:** Criar uma assinatura visual animada para uma marca.
 - **Outro Templates:** criação e reutilização de encerramentos.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Encerramento da marca repetido em cada vídeo.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Encerramento da marca repetido em cada vídeo.  
   **Caso de uso:** Padronizar encerramentos e chamadas finais em diferentes publicações.
 
 # **21. Motion Graphics e simulações**
@@ -1378,10 +1376,8 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Project Backup:** criação de cópias de segurança.  
   **Caso de uso:** Recuperar a montagem após falha, corrupção ou perda de dados.
 - **Autosave:** salvamento automático.  
+  **Cobertura parcial no ClipForge.** Na Edição, os gestos e quase todos os controles gravam ao soltar, cada um como uma versão. Tempo exato, transparência rápida, cor e tratamento de voz esperam «Aplicar».  
   **Caso de uso:** Reduzir a perda de alterações em caso de fechamento inesperado.
-- **Undo/Redo:** reversão e reaplicação de operações.  
-  **Cobertura parcial no ClipForge.** O editor de corte tem Desfazer e Refazer. Na sequência, dá para desfazer a última montagem e escolher versões antigas.  
-  **Caso de uso:** Corrigir uma operação indesejada ou reaplicar uma alteração desfeita.
 - **Project Templates:** criação de estruturas reutilizáveis.  
   **Cobertura parcial no ClipForge.** O estúdio de pixel art cria a pasta de uma história nova já montada. A Edição não tem modelo de projeto.  
   **Caso de uso:** Iniciar novos episódios ou campanhas a partir de uma estrutura padronizada.
@@ -1392,7 +1388,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 # **26. Reprodução, preview e desempenho**
 
 - **Real-time Playback:** reprodução em tempo real.  
-  **Cobertura parcial no ClipForge.** A animação e o carrossel tocam na hora. Na Edição, a prévia de um trecho precisa ser gerada antes.  
+  **Cobertura parcial no ClipForge.** A animação, o carrossel e a montagem da Edição tocam na hora. Na Edição, limpeza da voz, halo e grão só aparecem na prévia exata, que é gerada antes.  
   **Caso de uso:** Avaliar o ritmo real da edição sem interrupções causadas por processamento.
 - **Preview Resolution:** controle da resolução de pré-visualização.  
   **Cobertura parcial no ClipForge.** Animação, anúncio e Cenário 3D têm prévia menor e mais rápida. A Edição não deixa escolher.  
@@ -1460,7 +1456,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Effect Enable/Disable:** ativação e desativação individual de efeitos.  
   **Caso de uso:** Comparar resultados e desativar tratamentos sem apagar suas configurações.
 - **Global Parameters:** parâmetros compartilhados entre elementos.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Uma cor trocada num lugar muda tudo que a usa.  
+  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Uma cor trocada num lugar muda tudo que a usa.  
   **Caso de uso:** Alterar a cor ou outro parâmetro de vários elementos a partir de um único controle.
 - **Master Properties:** exposição de propriedades de composições internas.  
   **Vale incluir:** cópias com valores próprios, peça matriz que atualiza todas as cópias e painel criado a partir dos ajustes do modelo (After Effects, Rive, Remotion).  
@@ -1478,7 +1474,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Custom Shaders:** criação de operações gráficas executadas pela GPU.  
   **Caso de uso:** Implementar filtros, transições e transformações gráficas eficientes na GPU.
 - **Keyboard Shortcuts:** execução de operações por atalhos.  
-  **Cobertura parcial no ClipForge.** As setas do teclado andam na linha do tempo narrativa e movem o enquadramento. Não há atalhos para as operações.  
+  **Cobertura parcial no ClipForge.** A Edição tem atalhos para tocar, dividir, aparar, mover, apagar, desfazer, refazer e procurar uma ferramenta. As outras telas têm poucos, e não dá para trocar as teclas.  
   **Caso de uso:** Reduzir o número de ações com mouse durante operações frequentes.
 - **Custom Workspaces:** personalização das áreas de trabalho.  
   **Caso de uso:** Organizar painéis conforme a atividade, como montagem, cor ou áudio.

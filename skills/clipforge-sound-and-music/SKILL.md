@@ -2,7 +2,7 @@
 name: clipforge-sound-and-music
 description: Cria efeitos e música por código, escolhe, mede e mistura som no ClipForge, e diz onde trocar a trilha de cada tipo de vídeo. Use quando o pedido é sobre som - trilha, efeito sonoro, volume, toque de robô, voz num lugar. Gerar a voz é da clipforge-narration-producer; limpar a voz de uma gravação é da Edição.
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   requests: "troca a música desse vídeo; faz uma trilha mais calma; preciso de um som de porta batendo; a música está alta demais; põe um toque de robô na voz; mistura a voz com a trilha; põe um barulho quando X aparece"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-story-animation nem de clipforge-vertical-ad: os mesmos comandos de som servem a todos os módulos, e o pedido costuma chegar só como «troca a música»."
@@ -24,7 +24,7 @@ O caminho depende de onde o vídeo foi feito. A imagem não muda em nenhum deles
 
 | O vídeo é | Caminho |
 |---|---|
-| Anúncio vertical | A tela **Anúncios verticais** ou `music.py apply`: [trilha](../clipforge-vertical-ad/references/trilha.md) e [a tela](../clipforge-vertical-ad/references/tela-de-anuncios.md). Leva segundos, sem render novo. |
+| Anúncio vertical | A ferramenta **Trilha** do anúncio, na tela **Edição**, ou `music.py apply`: [trilha](../clipforge-vertical-ad/references/trilha.md) e [a tela](../clipforge-vertical-ad/references/tela-de-anuncios.md). Leva segundos, sem render novo. |
 | Sequência da Edição | `put-music`: [música sob a fala](../clipforge-editorial-editing/references/musica-sob-a-fala.md) |
 | Clipe montado | o campo `music` do documento: [composed-clip.md](../clipforge-clips-from-video/references/composed-clip.md) |
 | História em pixel art | `python -m audio mixar`: [voz e som](../clipforge-story-animation/references/voz-e-som.md) |
