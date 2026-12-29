@@ -32,7 +32,8 @@ def check(changed: dict[str, str | None] = {}, listed: dict | None = None, other
 def test_the_repository_follows_the_list():
     code = boundaries.read_repo()
     assert len(code.links) > 30 and len(code.folders) > 20, "the reader of links stopped finding them"
-    found = boundaries.problems(code, json.loads(boundaries.LIST.read_text(encoding="utf-8")))
+    listed = json.loads(boundaries.LIST.read_text(encoding="utf-8"))
+    found = boundaries.problems(code, listed) + boundaries.drawing_problems(code, listed)
     assert found == [], "veja docs/index.html#arquitetura-fronteiras"
 
 
