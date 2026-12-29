@@ -2,7 +2,7 @@
 name: clipforge-plan-orchestrator
 description: Conduz a orquestração da implementação de um ou mais planos neste repositório, dividindo entre subagentes, conferindo cada entrega, integrando e mostrando o resultado. Use para "orquestre", "orquestração", "implemente estes planos" ou trabalho com vários agentes; não para uma mudança pequena que cabe num agente só, nem para produzir vídeos em lote.
 metadata:
-  version: "0.2.2"
+  version: "0.3.0"
   requests: "orquestra a implementação desse plano; divide isso entre agentes; faz esses planos em paralelo"
   creates: "no: conduz mudança no repositório, não faz vídeo"
   why-own-skill: "Não é capítulo de clipforge-animation-benchmarks, a outra que não faz vídeo: é a única sobre como trabalhar no código com vários agentes."
@@ -84,7 +84,7 @@ Assim que uma chega, antes de lançar a próxima que depende dela:
 3. O que se vê, olhe: quadro, folha ou tela.
 4. Falhou? Devolva ao mesmo agente, com o defeito e a prova. Assunto novo é agente novo.
 5. Mudou código de produção? Mande ao **agente de validação**, abaixo, antes de abrir trabalho em cima.
-6. Junte a branch dele à de integração, uma por vez (`git merge --no-ff <branch do agente>`).
+6. Junte a branch dele à de integração (`git merge --no-ff <branch do agente>`). Com as entregas prontas juntas, teste **uma vez** o grupo todo ([comando](references/pastas-e-testes.md#testes)).
 7. Conte ao usuário em poucas linhas o que ficou pronto, o que mudou da estimativa e o que ficou de fora.
 
 Falha que aparece de vez em quando tem causa. Ache-a, com um teste que a reproduza, antes da validação final. `python scripts/run_log.py` mostra por que cada rodada falhou.
@@ -101,7 +101,7 @@ modularidade interna, testes, fila e memória, trabalho em paralelo, e mensagens
 
 ### 6. Fechar a integração
 
-1. **Revisão de defeitos, por quem não escreveu.** Com tudo junto, um agente novo revisa o diff inteiro da branch, recebendo o código e o objetivo, sem a sua opinião. No Claude Code, `/code-review medium` faz isso. Depois, a validação sobre o conjunto.
+1. **Revisão de defeitos, por quem não escreveu.** Com tudo junto, um agente novo revisa o diff inteiro da branch, recebendo o código, o objetivo e o que já passou, sem a sua opinião. Ele não repete teste: abre a tela ou o programa de verdade e planta erros. No Claude Code, `/code-review medium` faz isso. Depois, a validação sobre o conjunto.
 2. Corrija o que os dois provarem, pela mesma regra dos achados do passo 5.
 3. Dê baixa na documentação ([sobras](#sobras-e-documentação)) e confira a «Definition of done» do `AGENTS.md`.
 4. Rode `python scripts/run_tests.py --full` em segundo plano. É uma rodada só, de fechamento, não uma por parte. Ela roda sozinha: espera quem já estava na fila de testes, e o teste de outro agente espera por ela. Render e transcrição não esperam: não os peça nessa hora. Se falhar, conserte e repita só o que falhou; repita tudo apenas se o conserto mudou código de produção.

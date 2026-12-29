@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test, { beforeEach, mock } from 'node:test'
 import { ActivitySession, setActivityEnabled } from '../src/shared/activitySession.ts'
-import { savedCommands } from '../src/clip/clipEdits.ts'
-import type { EditDocument } from '../src/clip/clipEdits.ts'
+import { captionsInside, savedCommands, startingAt } from '../src/clip/clipEdits.ts'
+import type { CaptionCue, EditDocument } from '../src/clip/clipEdits.ts'
 
 type Sent = { url: string; keepalive: boolean; body: { surface: string; sessionId: string; projectId: string; events: { sequence: number; at: string; kind: string; command?: string; revisionId?: string }[] } }
 let sent: Sent[]
@@ -135,4 +135,10 @@ test('a saved cut is named by the parts that changed', () => {
     ...before, startSeconds: 2, layout: { ...before.layout, scale: 2 }, audio: { ...before.audio, volume: 0 },
     captions: { ...before.captions, cues: [] },
   }), ['clip-cut', 'clip-layout', 'clip-audio', 'clip-captions'])
+  // The captions follow the speech when the cut starts somewhere else, and that is still only the cut.
+  const said = { ...before, captions: { ...before.captions, cues: [['a', 0, 1], ['b', 2.5, 4], ['c', 7, 8]].map(([id, startSeconds, endSeconds]) => ({ id, startSeconds, endSeconds, text: 'oi' }) as CaptionCue) } }
+  const later = startingAt(startingAt(said, 0), 4)
+  assert.deepEqual(captionsInside({ ...later, endSeconds: 8.5 }).map(({ id, startSeconds, endSeconds }) => [id, startSeconds, endSeconds]), [['b', 0, 1], ['c', 4, 4.5]])
+  assert.deepEqual(savedCommands(said, later), ['clip-cut'])
+  assert.deepEqual(startingAt(later, 1), said)
 })

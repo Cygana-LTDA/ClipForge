@@ -2,6 +2,7 @@
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -32,24 +33,31 @@ def test_the_tree_hash_sees_everything_a_test_can_see(tmp_path):
     git(repo, "commit", "-m", "x")
     base = kept_results.tree_state(repo)
     assert base == kept_results.tree_state(repo)
-    seen = {base.content}
+    seen, places = {base.content}, {base.place}
 
     def changed(what: str) -> None:
         state = kept_results.tree_state(repo)
         assert state.content not in seen, what
         seen.add(state.content)
 
+    def another_place(what: str) -> None:
+        """Only who asks Git sees the difference."""
+        state = kept_results.tree_state(repo)
+        assert state.content in seen and state.place not in places, what
+        places.add(state.place)
+
     (repo / "a.py").write_bytes(b"1\n")                     # `git diff` shows nothing here
-    changed("fim de linha")
+    changed("fim de linha")                                 # and no .gitattributes says that Git picks the ending
     (repo / "a.py").write_bytes(b"2\r\n")
     changed("diff")
     (repo / "nova pasta").mkdir()
     (repo / "nova pasta" / "é.py").write_text("x", encoding="utf-8")
     changed("arquivo novo")
+    places.add(kept_results.tree_state(repo).place)
     git(repo, "add", ".")
-    changed("índice")
+    another_place("índice")
     git(repo, "commit", "-m", "y")
-    changed("HEAD")
+    another_place("HEAD")
     (repo / "voz.wav").write_bytes(b"1")
     changed("ignorado que um teste pode ler")
     (repo / "node_modules").mkdir()
@@ -80,6 +88,84 @@ def test_the_tree_hash_sees_everything_a_test_can_see(tmp_path):
     back = kept_results.tree_state(repo)
     assert back.content == after.content and back.stamps != after.stamps
     assert kept_results.tree_state(tmp_path / "nada") is None
+
+
+def test_two_folders_with_the_same_files_are_equal_but_for_the_place(tmp_path):
+    """Only the line ending that Git itself picks is let through; a fixture marked -text is compared byte by byte."""
+    states = []
+    for name, end in (("a", b"\r\n"), ("b", b"\n")):
+        repo = tmp_path / name
+        repo.mkdir()
+        git(repo, "init", "-b", "main")
+        (repo / ".gitattributes").write_bytes(b"* text=auto" + end + b"*.json -text" + end)
+        (repo / "x.py").write_bytes(b"1" + end + b"2" + end)
+        (repo / "x.json").write_bytes(b"{}\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", name)
+        states.append(kept_results.tree_state(repo))
+    one, other = states
+    assert (one.content, one.dist) == (other.content, other.dist)
+    assert one.place != other.place and one.exact != other.exact and one.root != other.root
+    for file, data in (("x.json", b"{}\r\n"), ("x.py", b"1\r\n2\n")):          # mixed endings: Git never writes that
+        before = (repo / file).read_bytes()
+        (repo / file).write_bytes(data)
+        assert kept_results.tree_state(repo).content != one.content, file
+        (repo / file).write_bytes(before)
+        assert kept_results.tree_state(repo).content == one.content
+
+
+def test_git_itself_tells_who_asked_about_the_project(tmp_path, monkeypatch):
+    own, traces = tmp_path / "repo", tmp_path / "rastro"
+    own.mkdir()
+    traces.mkdir()
+    git(own, "init")
+    monkeypatch.setenv(kept_results.GIT_TRACE, str(traces))
+    git(own, "status")
+    subprocess.run(["git", "--version"], cwd=common.ROOT, check=True, capture_output=True)
+    assert len(list(traces.iterdir())) >= 2 and not kept_results.asked_this_repository(traces)
+    # a grandchild, asking from inside the project
+    subprocess.run([sys.executable, "-c", "import subprocess; subprocess.run(['git', 'rev-parse', 'HEAD'])"], cwd=common.ROOT / "scripts",
+                   check=True, capture_output=True)
+    assert kept_results.asked_this_repository(traces)
+    assert kept_results.asked_this_repository(tmp_path / "nada")
+    broken = tmp_path / "cortado"
+    broken.mkdir()
+    (broken / "x").write_text('{"event":"def_repo","worktr', encoding="utf-8")
+    assert kept_results.asked_this_repository(broken)
+
+
+def test_a_result_serves_another_folder_unless_the_suite_asked_git_about_the_project(tmp_path, capsys):
+    def reuse(quick: bool) -> kept_results.Reuse:
+        return kept_results.Reuse({}, quick, 1000, read=True, write=True, directory=tmp_path)
+
+    def found(state: kept_results.TreeState, quick: bool = True) -> bool:
+        return reuse(quick).find("scripts", [], state) is not None
+
+    agent = kept_results.TreeState("a", "d", "s", "C:/agente", "ramo", "crlf")
+    joined = replace(agent, root="C:/juntada", place="merge")
+    for quick in (True, False):
+        reuse(quick).keep("scripts", [], agent, agent, 0, 1.0, 0, asked_git=False)
+        assert found(agent, quick) and found(joined, quick)
+        assert not found(replace(joined, content="b"), quick) and not found(replace(joined, dist="e"), quick)
+        # the line ending Git picked in the other copy passes in the quick level only; in one folder, somebody changed it
+        assert found(replace(joined, exact="lf"), quick) is quick and not found(replace(agent, exact="lf"), quick)
+    kept_results.say_reused("scripts", reuse(True).find("scripts", [], joined))
+    assert "na pasta agente" in capsys.readouterr().out
+
+    reuse(True).keep("scripts", [], agent, agent, 0, 1.0, 0, asked_git=True)
+    assert found(agent) and not found(joined) and not found(replace(agent, place="outro commit"))
+    # a failure in one folder takes the pass of the other
+    reuse(True).keep("scripts", [], agent, agent, 0, 1.0, 0, asked_git=False)
+    reuse(True).keep("scripts", [], joined, joined, 1, 1.0, 0, asked_git=False)
+    assert not found(agent)
+    # with a slow test in it, it serves who does not answer for that test, and never --full, which answers for all
+    reuse(True).keep("scripts", [], agent, agent, 0, 1.0, 0, asked_git=False, warned=("a.py::lento", "b.py::outro"))
+    for answers, kept in ((None, False), (lambda test: test == "b.py::outro", False), (lambda test: False, True)):
+        assert (reuse(True).find("scripts", [], agent, answers) is not None) is kept
+    # a commit in the middle of the run matters only to who asks Git
+    for asked, kept in ((True, False), (False, True)):
+        reuse(True).keep("scripts", [], agent, replace(agent, place="outro commit"), 0, 1.0, 0, asked_git=asked)
+        assert found(agent) is kept
 
 
 def test_the_tree_hash_does_not_go_into_another_copy_of_the_repository(tmp_path, monkeypatch):

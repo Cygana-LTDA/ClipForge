@@ -7,6 +7,7 @@ Confere se o que acabou de ser implementado vai atrasar o desenvolvimento daqui 
 - **Uma parte por vez:** a branch, o commit de onde ela saiu e o objetivo em uma frase. Diff grande demais vira leitura por cima.
 - **Os tempos de antes**, das suítes que a parte toca. Sem eles, ele não separa o que a mudança somou.
 - **Onde estão as pendências** (`docs/pendencias.md` e o plano da área), para não trazer de novo o que já se sabe.
+- **O que já passou**, para não repetir: as suítes e as provas feitas na tela.
 - Na conferência do conserto: só os achados corrigidos e o commit de cada um.
 
 Não recebe a sua opinião nem o relatório de quem implementou: ele tende a confirmar o que lê.
@@ -44,12 +45,12 @@ Siga o AGENTS.md. O que programa já confere está na tabela de skills/clipforge
 Confira só o que mudou:
 1. Modularidade externa: surgiu ligação nova entre as partes, nos dois sentidos? Alguma regra, limite ou exemplo de contrato ficou escrito em dois lugares?
 2. Modularidade interna: algum arquivo passou a cuidar de dois assuntos ou cresceu demais? Há código repetido ou sem uso? Que lugar toda novidade vai precisar mudar?
-3. Testes: quanto a mudança soma à entrega típica e à completa? Algum teste está perto do limite, depende do relógio ou deixa pasta para trás? Quantos testes uma mudança pequena ali passa a chamar? Algum teste passou a ver menos do que via?
+3. Testes: quanto a mudança soma à entrega típica e à completa? Há teste novo que percebe o mesmo defeito que outro? Algum teste está perto do limite, depende do relógio ou deixa pasta para trás? Quantos testes uma mudança pequena ali passa a chamar? Algum teste passou a ver menos do que via?
 4. Fila e memória: a reservada bate com a usada? A mudança faz os outros esperarem?
 5. Trabalho em paralelo: ela mexe em arquivos que todos disputam? Vai dar conflito com outra branch aberta?
 6. Mensagens e documentos: o que está escrito bate com o que o programa faz? Há atalho provisório sem condição de saída?
 
-Cada achado tem prova: arquivo e linha, e o número antes e depois quando houver. Marque o que é medido, concluído ou suposto. Rode no máximo teste focado, por python scripts/run_tests.py.
+Cada achado tem prova: arquivo e linha, e o número antes e depois quando houver. Marque o que é medido, concluído ou suposto. Não repita teste que já passou: <o que passou, e onde>. Só com suspeita de que ele falha de vez em quando, e diga qual. O seu trabalho é achar o que os testes não viram: rode o que você plantar, focado, por python scripts/run_tests.py.
 Preferência de estilo não é achado. Não invente para preencher: zero achados é uma resposta. Defeito que você encontrar de passagem vai numa linha à parte.
 
 Responda em até 400 palavras:

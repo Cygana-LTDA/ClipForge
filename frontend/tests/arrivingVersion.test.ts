@@ -94,6 +94,17 @@ test('what was written about the music stays, and the rest follows the version',
   await gesture('w')
   assert.equal(await page.evaluate('window.saved().durationFrames'), 750)
   assert.deepEqual([await value('Volume da música'), await value('Termina no vídeo em')], ['-20', '25'])
+  // The answer about the volume arrives in the middle of another number.
+  await page.evaluate('window.hold = true')
+  await write('Volume da música', '-12')
+  await write('Entrada suave', '2')
+  await page.evaluate('window.letGo()')
+  await page.until('window.saved().assembly.music.gainDb === -12 && !document.querySelector(".timeline-saving")')
+  await page.write('.5')
+  await page.key('Tab')
+  await page.until('window.saved().assembly.music.fadeInFrames === 75 && !document.querySelector(".timeline-saving")')
+  await gesture('z', { ctrl: true })
+  assert.deepEqual([await value('Volume da música'), await value('Entrada suave')], ['-12', '0.5'])
 })
 
 test('a field of an image or an animation follows it until somebody writes there, and of one that is gone it says so', { skip }, async () => {

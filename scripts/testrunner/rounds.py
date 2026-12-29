@@ -141,9 +141,10 @@ class Round:
 
     def take_what_passed(self) -> None:
         state = kept_results.tree_state() if any(phase.reuse.read for phase in self.phases) else None
+        answers = None if self.options.full else lambda test: new_tests.answers_for(new_tests.by_name(test), self.asked_files())
         for phase in self.phases:
             for name, focused in phase.plan.items():
-                if name not in self.results and (record := phase.reuse.find(name, focused, state)):
+                if name not in self.results and (record := phase.reuse.find(name, focused, state, answers)):
                     kept_results.say_reused(name, record)
                     self.results[name] = 0
                     self.reused.add(name)
@@ -276,12 +277,17 @@ class Round:
 
     # --- one suite ------------------------------------------------------------------------------
 
+    def asked_files(self) -> list[str]:
+        return self.request.files if self.options.changed and self.options.suites else []
+
     def run_one(self, turn: Turn, name: str, focused: list[str], of_all: list[str] | None = None) -> dict:
         """The suite over the copy as it is now; its result goes to who runs and to `passed/`. `of_all`: the
         files of all the deliveries that are together in the copy."""
         changed, files, reuse, before = self.options.changed, self.request.files, turn.phase.reuse, turn.state
-        asked = of_all or (files if changed and self.options.suites else [])
+        asked = of_all or self.asked_files()
         turn.counter.unlink(missing_ok=True)
+        traces = turn.counter.with_name(f"git-{name}")
+        traces.mkdir(exist_ok=True)
         started = time.monotonic()
         peaks = execution.Peaks(case=self.log.case(name))
         peaks.case.tree = before.short if before else ""
@@ -290,7 +296,8 @@ class Round:
         with outputs.output_folder(name, turn.lane) as folder:
             compiled = builds.compiles(name, folder)
             try:
-                code = suite_run.run_suite(name, focused, self.request.python, turn.phase.ram_mib, {**self.env, **turn.env}, self.request.report_dir,
+                code = suite_run.run_suite(name, focused, self.request.python, turn.phase.ram_mib,
+                                           {**self.env, **turn.env, kept_results.GIT_TRACE: str(traces)}, self.request.report_dir,
                                            quick=changed, lane=folder, peaks=peaks, at_once=room, touched=files,
                                            mine=None if self.options.full else lambda test: new_tests.answers_for(test, asked))
             except KeyboardInterrupt:       # it still may have shown that more is needed
@@ -310,10 +317,9 @@ class Round:
                                   slots=peaks.by_slots(room.open))
         skipped = sum(int(n) for n in turn.counter.read_text().split()) if turn.counter.exists() else 0
         after = kept_results.tree_state() if reuse.write else None
-        # nothing ran: there is nothing to reuse. A pass with a warning is only good for who does not
-        # answer for that test: its author, or --full, would take it for theirs
-        if (peaks.tests != 0 or code) and not peaks.case.warned:
-            reuse.keep(name, focused, before, after, code, seconds, skipped)
+        # nothing ran: there is nothing to reuse
+        if peaks.tests != 0 or code:
+            reuse.keep(name, focused, before, after, code, seconds, skipped, kept_results.asked_this_repository(traces), tuple(peaks.case.warned))
         turn.state = after
         return {"code": code, "tests": peaks.tests, "newTestsS": peaks.new_tests_s, "seconds": round(seconds, 1),
                 "deselected": skipped, "finished": time.time()}

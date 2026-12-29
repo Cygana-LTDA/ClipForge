@@ -98,7 +98,7 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
     </Docked>
     <Docked to="color" when={desk.area === 'color'}>
       <SequenceColorSection path={path} revisionId={basis.revision.id} document={basis.document} capabilities={finishing} batch={operations}
-        most={changes.room} disabled={!canStage || changes.unsaved > 0} stalled={changes.stalled} onStage={steps => changes.add(steps, colorName(steps))} onSave={changes.save} />
+        most={changes.room} disabled={!canStage || changes.finishing} stalled={changes.stalled} onStage={steps => changes.add(steps, colorName(steps))} onSave={changes.save} />
     </Docked>
     <ShelfPanel tool="broll"><SequenceBrollEditor path={path} items={draft.broll?.items ?? []} chosen={picked} duration={draft.durationFrames}
       canStage={canStage} /></ShelfPanel>

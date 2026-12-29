@@ -165,14 +165,14 @@ Run tests only through `python scripts/run_tests.py` (three lanes, low priority,
 
 ```powershell
 python scripts/run_tests.py scene3d -- test_x.py   # while iterating: one suite, focused (code 5: no test ran)
-python scripts/run_tests.py --changed              # every agent: the suites of what changed
+python scripts/run_tests.py --changed              # every agent, once, at the end: the suites of what changed
 python scripts/run_tests.py --full                 # whoever coordinates, once, before integrating; every other test run waits for it
 ```
 
 `--changed [paths]` leaves out the tests marked `render` / `Category=Render` and says so: it is
 not a full validation. Agents sharing a worktree pass their own paths (files or folders). `dotnet build -m:2` before
-`--full` if the solution must compile as a whole. A suite that passed is reused while the tree, tools
-and arguments are the same; the runner says so, and `--no-reuse` runs it again.
+`--full` if the solution must compile as a whole. A suite that passed is reused, from another worktree
+too, while the files, tools and arguments are the same; the runner says so. `--no-reuse` is only for a suspected flaky test.
 
 - `animation/` or its contracts: in `animation`, `npm run build`, `npm test` and
   `npm run lint:determinism`; in `animation/render`, `npm test`. When the renderer, the runtime
@@ -182,7 +182,7 @@ and arguments are the same; the runner says so, and `--no-reuse` runs it again.
   `clipforge-scene3d` Skill (section «Para quem muda o módulo»).
 - `pixelstudio/`: its suite; a change in the base must keep the approved rooms and cast pixel-identical.
 - Skills or this file: `scripts/tests` runs `scripts/check_skills.py`.
-- Add or update tests for behavior changes; never weaken an assertion to make a change pass.
+- Add or update tests for behavior changes, one per behavior that can go wrong, not one per detail; never weaken an assertion to make a change pass.
 - A new test over 1 s (3 s if it starts a process, 15 s if `render`) fails the run of who made or changed it, and `--full`; the exception, with its reason, goes in `scripts/test-time/exceptions.json`.
 
 ## Documentation

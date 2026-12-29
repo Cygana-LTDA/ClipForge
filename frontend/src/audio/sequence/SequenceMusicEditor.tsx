@@ -82,11 +82,19 @@ function MusicForm({ source, asset, music, document, capabilities, batch, canSta
   // The settings of the music that is there are heard at once. Another file only comes in by the button.
   const placed = music?.assetId === asset.id
   const held = useOpening(asset.id).held && placed
-  const live = useLiveForm(form, { read: () => problem || refused ? null : draft, on: placed && !held, onKept: () => setTyped({}) })
+  /** What was written when each change was let go. Its answer only frees that: a field written since then is still the person's. */
+  const sent = useRef(new WeakMap<Operation, Partial<Fields>>())
+  const live = useLiveForm(form, {
+    read() { sent.current.set(draft, typed); return problem || refused ? null : draft }, on: placed && !held,
+    onKept(step) {
+      const gone = sent.current.get(step)
+      setTyped(now => Object.fromEntries(Object.entries(now).filter(([name, value]) => value !== gone?.[name as keyof Fields])))
+    },
+  })
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (placed) live.settle()
-    else if (canStage && !problem && !refused) await live.keep(draft)
+    else if (canStage && !problem && !refused) { sent.current.set(draft, typed); await live.keep(draft) }
   }
   function change({ target }: ChangeEvent<HTMLInputElement>) {
     const name = target.name as keyof Fields
