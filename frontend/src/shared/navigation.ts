@@ -83,6 +83,10 @@ export function readLocation() {
   return window.location.href
 }
 
+/** Whether an address leads to `path` or to the page on the screen, which old links open with another path. In «Voltar» the window already says the next one. */
+export const staysOnPage = (to: URL, path: string) =>
+  [path, new URL(shown || window.location.href).pathname].some(known => known.toLowerCase() === to.pathname.toLowerCase())
+
 export function navigate(to: string, from?: string) {
   if (from && window.location.href !== from) return
   const next = new URL(to, window.location.href)

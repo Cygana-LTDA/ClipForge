@@ -1,4 +1,4 @@
-import { navigate, projectPath, readLocation } from '../shared/navigation'
+import { navigate, projectPath, readLocation, staysOnPage } from '../shared/navigation'
 import { editorClientHeader } from '../shared/editorActivity'
 
 export const editSelection = (method: 'POST' | 'PUT', body: object): RequestInit => ({
@@ -26,5 +26,5 @@ export function showVersion(projectId: string, id: string, from: string) {
 
 /** Whether an address still shows the current version of the project, which is the one that takes changes. */
 export const showsCurrent = (to: URL, projectId: string, current: string) =>
-  [projectPath(projectId), window.location.pathname].some(path => path.toLowerCase() === to.pathname.toLowerCase()) &&
+  staysOnPage(to, projectPath(projectId)) &&
   ['', current].includes(to.searchParams.get('sequenceRevision') ?? '')
