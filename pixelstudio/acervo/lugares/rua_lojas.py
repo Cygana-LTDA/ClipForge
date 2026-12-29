@@ -6,8 +6,8 @@ from salas import *
 from motor import acaso_v,cidade
 from acervo.objetos.recepcao import cores
 FICHAS=[
- {'id': 'rua_chuva', 'resumo': 'rua de lojas molhada, com reflexos e postes acesos', 'canal': 'livre', 'exemplo': {'camera': {'x': -1.5, 'z': -1.2, 'y': 1.2}}},
- {'id': 'rua_sol', 'resumo': 'a mesma rua de lojas com sol', 'canal': 'livre', 'exemplo': {'camera': {'x': -1.5, 'z': -1.2, 'y': 1.2}}},
+ {'id': 'rua_chuva', 'nome': 'rua com padaria, livraria e café, chuva', 'resumo': 'rua de lojas molhada, com reflexos e postes acesos', 'canal': 'livre', 'exemplo': {'camera': {'x': -1.5, 'z': -1.2, 'y': 1.2}}},
+ {'id': 'rua_sol', 'nome': 'rua com padaria, livraria e café, sol', 'resumo': 'a mesma rua de lojas com sol', 'canal': 'livre', 'exemplo': {'camera': {'x': -1.5, 'z': -1.2, 'y': 1.2}}},
 ]
 
 LOJA=4.0      # x do meio da loja de vidro
