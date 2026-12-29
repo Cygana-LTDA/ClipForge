@@ -19,7 +19,9 @@ public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderVali
     {
         if (job.ClipId is not { } clipId) return;
         var clip = await db.Clips.FindAsync([clipId], ct);
-        if (clip is null || clip.CurrentEditRevisionId != job.EditRevisionId) return;
+        // The render has held this row since it began, and an edit may have been saved meanwhile.
+        if (clip is not null) await db.Entry(clip).ReloadAsync(ct);
+        if (clip is null || db.Entry(clip).State == EntityState.Detached || clip.CurrentEditRevisionId != job.EditRevisionId) return;
         if (status == JobStatus.Failed) (clip.Status, clip.ErrorMessage) = ("failed", error);
         else MarkCancelled(clip);
     }
