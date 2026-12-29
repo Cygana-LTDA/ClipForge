@@ -470,6 +470,10 @@ cada uma, está em `artifacts/historias/shiva-hd-por-dentro/dificuldades-e-melho
     as projeções e o atlas de países em C#, ou a API chamar o programa em Node ao validar.
 278. **Recusas da API em linguagem técnica.** Frases como «Operação 1», «lote» e «cue» aparecem como vieram na tela nova da Edição.
 279. **Painel Cor na tela única.** Ainda é uma janela de tela cheia, com termos técnicos.
+280. **Limites da linha do tempo.** Animação anda, mas não muda de tamanho; legenda e música não se arrastam. Levar um trecho por cima de cerca de 43
+    outros não cabe nas 50 operações de um pedido. Cada Alt+seta grava uma versão.
+281. **Legenda ao esticar, em dois casos raros.** Depois de mudar o tempo de uma legenda até a borda do trecho, ou de corrigi-la com menos palavras e refazer,
+    a palavra cortada pela borda pode voltar como foi dita ou ficar sem legenda. (`SequenceCaptionRest.cs`: `Merge` e `Fill`)
 154. **Grupo e vínculo: o que falta.** A Edição não tem grupo nem vínculo: título, imagem e trecho se movem cada um por si.
 155. **Padrões: o que falta.** O `motion.pattern` não repete a `ui.progress-bar`: as cópias dividiriam o mesmo recorte interno, e
     a barra precisa antes de uma versão com um recorte para cada cópia. E a Edição não tem padrões.

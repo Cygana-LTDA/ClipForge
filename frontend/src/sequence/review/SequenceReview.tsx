@@ -14,7 +14,7 @@ import { ReframeRegionFields, SequenceReframeReport } from '../framing/SequenceR
 import type { StageReframe } from '../framing/SequenceReframeReport'
 import JobWaitReason from '../../shared/JobWaitReason'
 import { jsonPost, reviewIsActive as active, reviewModes, reviewStatuses as statuses } from '../base/sequenceReviewApi'
-import type { ReviewJob, ReviewMode as Mode } from '../base/sequenceReviewApi'
+import type { Hold, ReviewJob, ReviewMode as Mode } from '../base/sequenceReviewApi'
 import SequenceVoiceComparison from '../../audio/sequence/SequenceVoiceComparison'
 import { SecondsInput } from '../base/SequenceTimeFields'
 import { usePlayhead } from '../base/usePlayhead'
@@ -34,8 +34,8 @@ import { useSequenceScreen } from '../base/useSequenceScreen'
 /** The checks that show a moment of the version, and not all of it. */
 const atTheVideo: string[] = ['frame', 'segment', 'board', 'audio', 'comparison'] satisfies Mode[]
 
-export default function SequenceReview({ path, revision, history, stageCaptionLayout, stageReframe, stagePause }: {
-  path: string; revision: SequenceRevision; history: RevisionInfo[]; stageCaptionLayout?: StageCaptionLayout; stageReframe?: StageReframe
+export default function SequenceReview({ path, revision, history, hold, stageCaptionLayout, stageReframe, stagePause }: {
+  path: string; revision: SequenceRevision; history: RevisionInfo[]; hold: Hold; stageCaptionLayout?: StageCaptionLayout; stageReframe?: StageReframe
   stagePause?: StagePause
 }) {
   const { document } = revision
@@ -63,7 +63,9 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const [reference, setReference] = useState('')
   const [exportJobId, setExportJobId] = useState('')
   const [adjustment, setAdjustment] = useState<LevelAdjustment>('measure')
-  const [jobs, setJobs] = useState<ReviewJob[] | null>(null)
+  // Of the version that they were asked for: another one may arrive under a form half filled, which stays.
+  const [read, setRead] = useState<{ path: string; list: ReviewJob[] } | null>(null)
+  const jobs = read?.path === path ? read.list : null
   // What was picked in the list holds while its check is open: another check shows what came out of it.
   const [picked, setPicked] = useState<{ check: string; id: string } | null>(null)
   const [pending, setPending] = useState(false)
@@ -85,7 +87,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
       const list = await request<ReviewJob[]>(path, { signal })
-      if (!signal?.aborted) { setJobs(list); setFailure('') }
+      if (!signal?.aborted) { setRead({ path, list }); setFailure('') }
     } catch (error) {
       if (!signal?.aborted) setFailure((error as Error).message)
     }
@@ -137,11 +139,13 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   }
 
   async function enqueue(intent: Mode, options: object) {
+    // The pause of a report comes this way too, without the button of the form.
+    if (hold) throw new Error(hold.why)
     const queued = await request<ReviewJob>(path, jsonPost({
       schema: 'clipforge.sequence-review', version: 1, requestId: crypto.randomUUID(), mode: intent, ...options,
     }))
     selectJob(queued.id)
-    setJobs(list => [queued, ...(list ?? []).filter(entry => entry.id !== queued.id)])
+    setRead(now => now && now.path !== path ? now : { path, list: [queued, ...(now?.list ?? []).filter(entry => entry.id !== queued.id)] })
   }
 
   async function cancel(target: ReviewJob) {
@@ -275,8 +279,9 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
           exportJobId={exportJobId} setExportJobId={setExportJobId} adjustment={adjustment} setAdjustment={setAdjustment} />}
         {mode === 'export' && !tooLong && <SequenceExportEstimate path={path.split('/revisions/')[0]} revisionId={revision.revision.id} />}
         {tooLong && <p role="status" className="sequence-refused">{tooLong}</p>}
-        <button type="submit" className="primary" disabled={pending || tooLong !== null || (reframing && format.name === 'horizontal' && !screen.personFraming)}>
-          {pending ? 'Enviando…' : submitNames[mode] ?? 'Gerar'}</button>
+        {hold && !hold.waits && <p role="status" className="sequence-refused">{hold.why}</p>}
+        <button type="submit" className="primary" disabled={pending || hold !== null || tooLong !== null || (reframing && format.name === 'horizontal' && !screen.personFraming)}>
+          {pending ? 'Enviando…' : hold?.waits ? 'Esperando gravar…' : submitNames[mode] ?? 'Gerar'}</button>
       </form> : <p>Não há nada nesta montagem para conferir.</p>}
     </section></Docked>
 
@@ -333,7 +338,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
     </section></Docked>
 
     <Docked to="review" when={check === 'accounts'}><div hidden={check !== 'accounts'}>
-      <SequenceAccountVariants path={path.substring(0, path.lastIndexOf('/')) + '/variants'} reviewsPath={path} revision={revision} jobs={jobs ?? []} />
+      <SequenceAccountVariants path={path.substring(0, path.lastIndexOf('/')) + '/variants'} reviewsPath={path} revision={revision} hold={hold} jobs={jobs ?? []} />
     </div></Docked>
   </>
 }

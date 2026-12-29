@@ -57,6 +57,20 @@ public sealed class EditorActivityTests
         Assert.All(report.Revisions.Where(row => row.RevisionId != Agent), row => Assert.Equal("unknown", row.Origin));
     }
 
+    [Theory]
+    [InlineData("split")]
+    [InlineData("redo")]
+    [InlineData("put-music")]
+    [InlineData("grade-sequence")]
+    [InlineData("fast-fade")]
+    [InlineData("select-version")]
+    public void EveryOperationOfTheSequenceIsACommandThatChangesTheEdit(string command)
+    {
+        Assert.True(EditorActivity.IsKnownCommand("sequence", command));
+        Assert.Equal(1, Aggregate(60, Event(Guid.NewGuid(), 0, 0, "command", command, Agent)).Totals.Interventions);
+        Assert.False(EditorActivity.IsKnownCommand("sequence", command + "-later"));
+    }
+
     [Fact]
     public void EventsOutOfOrderAndAnEmptyProjectAreAccepted()
     {

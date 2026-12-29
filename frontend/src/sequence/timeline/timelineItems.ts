@@ -62,6 +62,14 @@ export function openingOf(document: SequenceDocument, track: Track, item: TrackI
   }
 }
 
+/** Something is about this item without opening anything: a form of the same kind of item goes on, and any other is about nothing now. */
+export function followItem(desk: Desk, document: SequenceDocument, track: Track, item: TrackItem) {
+  if (desk.selection?.itemId === item.id && desk.selection.trackId === track.id) return
+  const before = chosenItem(document, desk.selection).track
+  const same = before.kind === track.kind && (before.id === brollTrackId) === (track.id === brollTrackId)
+  desk.select({ trackId: track.id, itemId: item.id }, same ? undefined : null)
+}
+
 export function chooseItem(desk: Desk, document: SequenceDocument, track: Track, item: TrackItem) {
   const before = chosenItem(document, desk.selection).track
   const opening = openingOf(document, track, item)

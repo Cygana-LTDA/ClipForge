@@ -11,8 +11,11 @@ import { useSequenceScreen } from './base/useSequenceScreen'
 import type { CapabilitiesState } from './base/useSequenceScreen'
 import type { StageCaptionLayout } from './captions/SequenceCaptionReport'
 import ChangesPreview from './changes/ChangesPreview'
+import { describeOperation } from './changes/operationNames'
+import type { Written } from './changes/sequenceWriter'
 import PendingChanges from './changes/PendingChanges'
 import { useChanges } from './changes/useChanges'
+import { most } from './changes/waitingChanges'
 import { Docked, ShelfPanel } from './desk/DeskPanel'
 import { useDesk } from './desk/sequenceDesk'
 import type { StageReframe } from './framing/SequenceReframeReport'
@@ -22,37 +25,36 @@ import SequenceGraphicsEditor from './overlays/SequenceGraphicsEditor'
 import SequenceReviewPanels from './review/SequenceReviewPanels'
 import SequenceTimeline from './timeline/SequenceTimeline'
 import { chosenItem, segmentOf, useMusicAsset } from './timeline/timelineItems'
+import { withMusic } from './timeline/gestures'
 import { frameOfSource } from './timeline/timelineMap'
-import { showsCurrent, showVersion } from './sequenceVersions'
+import type { Commit } from './timeline/useGestures'
+import SequenceVersionForm from './SequenceVersionForm'
+import { showsCurrent } from './sequenceVersions'
 
 /** The current version, with everything that changes it. Each part goes to its region of the screen. */
-export default function SequenceEditor({ path, projectId, basis, clips, history, canUndo, capabilities: { value: capabilities, error: capabilitiesError, reload }, onSaved, onReload, onActivity }: {
-  path: string; projectId: string; basis: SequenceRevision; clips: Clip[]; history: RevisionInfo[]; canUndo: boolean; capabilities: CapabilitiesState
-  onSaved: () => Promise<void>; onReload: () => Promise<void>; onActivity: RecordActivity
+export default function SequenceEditor({ path, projectId, basis: opened, clips, history, capabilities: { value: capabilities, error: capabilitiesError, reload }, onSaved, onWritten, onReload, onActivity }: {
+  path: string; projectId: string
+  /** The version that was current when the screen opened. The ones after it are in `useChanges`. */
+  basis: SequenceRevision; clips: Clip[]; history: RevisionInfo[]; capabilities: CapabilitiesState
+  onSaved: () => Promise<void>; onWritten: (revision: RevisionInfo, how: Written) => void; onReload: () => Promise<void>; onActivity: RecordActivity
 }) {
   const desk = useDesk()
   const screen = useSequenceScreen()
   const finishing = useMemo(() => capabilities ? finishingOn(screen, capabilities.finishing) : undefined, [capabilities, screen])
-  const changes = useChanges({ path, basis, canUndo, onActivity, stays: to => showsCurrent(to, projectId, basis.revision.id), onSaved: async (revisionId, from) => {
-    await onSaved()
-    if (from) showVersion(projectId, revisionId, from)
-  } })
-  const { operations, preview, busy } = changes
-  const draft = preview?.result.document ?? basis.document
+  const changes = useChanges({ path, basis: opened, history, onActivity, onWritten, stays: (to, revisionId) => showsCurrent(to, projectId, revisionId) })
+  const { operations, preview, draft, batch, saved: basis, shown } = changes
   const music = useMusicAsset(path, draft.assembly?.music?.assetId)
   const { source } = desk
   // With nothing chosen, a tool is about the piece where the video was when it opened. It stays on that one: a form half filled is not taken away.
-  const [opened, setOpened] = useState<{ turn: number; under?: string }>({ turn: -1 })
-  if (opened.turn !== desk.form.turn) {
+  const [formAt, setFormAt] = useState<{ turn: number; under?: string }>({ turn: -1 })
+  if (formAt.turn !== desk.form.turn) {
     // The same answer that the line of the timeline shows, also when the recording is used twice.
     const frame = frameOfSource(draft.segments, source.read(), source.place(), segmentOf(draft, chosenItem(draft, null).item)?.id)
-    setOpened({ turn: desk.form.turn, under: draft.segments.find(segment => frame !== null && frame >= segment.startFrame && frame < segment.endFrame)?.id })
+    setFormAt({ turn: desk.form.turn, under: draft.segments.find(segment => frame !== null && frame >= segment.startFrame && frame < segment.endFrame)?.id })
   }
-  const chosen = chosenItem(draft, desk.selection, opened.under)
+  const chosen = chosenItem(draft, desk.selection, formAt.under)
   const segmentId = segmentOf(draft, chosen.item)?.id
   const playhead = useMemo(() => () => frameOfSource(draft.segments, source.read(), source.place(), segmentId), [draft, source, segmentId])
-  // The forms read the version with the changes already in it. Until the server answers, the changes themselves complete what it has.
-  const batch = preview ? [] : operations
   const canStage = changes.room > 0
   const picked = chosen.track.kind === 'graphics' || chosen.item?.assetId ? chosen.item?.segmentId : undefined
 
@@ -63,25 +65,33 @@ export default function SequenceEditor({ path, projectId, basis, clips, history,
   }
   const stageReframe: StageReframe = operation =>
     !operations.some(step => 'segmentId' in step && step.segmentId === operation.segmentId) && changes.add([operation])
+  /** The form of an exact time cuts the same as the gesture, and the music goes along in both. */
+  const addForm = (steps: Operation[], name?: string) => {
+    const cut = { name: name ?? describeOperation(steps[0], [draft]), steps }
+    const whole = withMusic(draft, cut)
+    changes.add(whole.steps, whole.name === cut.name ? name : whole.name)
+  }
+  const commit: Commit = (name, steps) => changes.gesture(name, steps) ? '' : !changes.ready ? 'A tela ainda está abrindo a versão anterior. Tente de novo.'
+    : `Não cabe junto com as mudanças que esperam: são ${most} de uma vez. Aplique essas antes.`
   // The cut of a pause was measured on the saved version: another change before it would move the place.
   const stagePause: StagePause = (proposed, name) => !operations.length && changes.add(proposed, name)
 
   return <PlayheadContext value={playhead}>
     <Docked to="timeline">
-      <SequenceTimeline document={draft} title={`v${basis.revision.number} · ${basis.revision.name}`} proposed={Boolean(preview)} editable music={music} />
+      <SequenceTimeline document={draft} title={`v${shown.number} · ${shown.name}`} state={operations.length ? 'forms' : changes.stalled ? 'stalled' : changes.saving ? 'saving' : undefined} music={music} editor={{ commit, transcripts: `${path}/revisions/${opened.revision.id}/transcripts` }} />
     </Docked>
-    <Docked to="pending"><PendingChanges changes={changes} basis={basis.document} onReload={onReload} /></Docked>
+    <Docked to="pending"><PendingChanges changes={changes} onReload={onReload} /></Docked>
     <Docked to="changes" when={desk.changes}><ChangesPreview path={path} changes={changes} /></Docked>
     <Docked to="options">
       <SequenceOptions document={draft} chosen={chosen} music={music} editor={{
-        version: preview?.body ?? '', path: `${path}/revisions/${basis.revision.id}/transcripts`, clips, finishing, zoom: capabilities?.zoom, batch,
-        disabled: Boolean(busy) || !canStage, onAdd: changes.add,
+        version: `${shown.id} ${preview?.asked.requestId ?? ''}`, path: `${path}/revisions/${basis.revision.id}/transcripts`, clips, finishing, zoom: capabilities?.zoom, batch,
+        disabled: !canStage, onAdd: addForm,
       }} notice={capabilitiesError && <div className="assembly-actions"><p role="alert">Parte das ferramentas não abriu. {capabilitiesError}</p>
         <button type="button" className="secondary" onClick={reload}>Tentar de novo</button></div>} />
     </Docked>
     <Docked to="color" when={desk.area === 'color'}>
       <SequenceColorSection path={path} revisionId={basis.revision.id} document={basis.document} capabilities={finishing} batch={operations}
-        most={changes.room} disabled={Boolean(busy)} onStage={steps => changes.add(steps, colorName(steps))} onSave={changes.save} />
+        most={changes.room} disabled={!canStage} stalled={changes.stalled} onStage={steps => changes.add(steps, colorName(steps))} onSave={changes.save} />
     </Docked>
     <ShelfPanel tool="broll"><SequenceBrollEditor path={path} items={draft.broll?.items ?? []} chosen={picked} duration={draft.durationFrames}
       canStage={canStage} onStage={step => changes.add([step])} /></ShelfPanel>
@@ -89,7 +99,11 @@ export default function SequenceEditor({ path, projectId, basis, clips, history,
       canStage={canStage} onStage={step => changes.add([step])} /></ShelfPanel>
     <ShelfPanel tool="graphics"><SequenceGraphicsEditor items={draft.graphics?.items ?? []} chosen={picked} duration={draft.durationFrames}
       canStage={canStage} onStage={step => changes.add([step])} /></ShelfPanel>
-    <SequenceReviewPanels path={`${path}/revisions/${basis.revision.id}`} revision={basis} history={history}
+    <ShelfPanel tool="new-version">
+      <SequenceVersionForm path={path} projectId={projectId} current={basis.revision.id} clips={clips}
+        capabilities={{ value: capabilities, error: capabilitiesError, reload }} document={basis.document} onActivity={onActivity} onSaved={onSaved} />
+    </ShelfPanel>
+    <SequenceReviewPanels path={`${path}/revisions/${basis.revision.id}`} revision={basis} history={history} hold={changes.hold}
       stageCaptionLayout={stageCaption} stageReframe={stageReframe} stagePause={stagePause} />
   </PlayheadContext>
 }

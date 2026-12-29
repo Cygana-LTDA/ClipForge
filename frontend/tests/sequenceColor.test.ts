@@ -281,7 +281,21 @@ test('a colour that does not fit another segment says why', () => {
   assert.match(color.copyRefusal(document(), 's', [], moving, 60)!, /antes/)
   assert.equal(color.copyRefusal(document({ settings: {}, offset: 25 }), 's', [], moving, 60), null)
   assert.equal(color.shiftGrade(moving, -40).layers[0].keys!.exposure[1].frame, 70)
+  const short = grade({ id: 'a', type: 'adjust', keys: { exposure: [{ frame: 40, value: 1, curve: 'linear' }] } })
+  // A stretched segment begins before zero on its clock, and takes keys from its own beginning on.
+  assert.equal(color.copyRefusal(document({ settings: {}, offset: -30 }), 's', [], color.shiftGrade(short, -70), -30), null)
+  assert.match(color.copyRefusal(document({ settings: {}, offset: -30 }), 's', [], short, 45)!, /antes/)
   assert.match(color.copyRefusal(document({ settings: { keys: { contrast: [{ frame: 0, value: 1, curve: 'linear' }] } }, offset: 0 }), 's', [], moving, 0)!, /antigos/)
+})
+
+test('the colour of a stretched segment is asked for from zero, at the same moment of its keys', () => {
+  const at = (frame: number) => grade({ id: 'a', type: 'adjust', keys: { exposure: [{ frame, value: 1, curve: 'linear' }] } })
+  assert.deepEqual(color.fromZero({ grade: at(-20), frame: -30, layer: 'a' }), { grade: at(10), frame: 0, layer: 'a' })
+  assert.deepEqual(color.fromZero({ grade: at(20), frame: 30 }), { grade: at(20), frame: 30 })
+  assert.deepEqual(color.pictureFromZero('frame?frame=9&clock=-30', JSON.stringify(at(-20))), ['frame?frame=9&clock=0', JSON.stringify(at(10))])
+  // The sequence counts from its own beginning.
+  assert.deepEqual(color.pictureFromZero('frame?frame=9&clock=-30', JSON.stringify({ segment: at(0), sequence: at(5) })), ['frame?frame=9&clock=0', JSON.stringify({ segment: at(30), sequence: at(5) })])
+  assert.deepEqual(color.pictureFromZero('frame?frame=9&clock=30', '{"segment":null}'), ['frame?frame=9&clock=30', '{"segment":null}'])
 })
 
 test('a segment that stopped being able to receive the colour is not sent', () => {

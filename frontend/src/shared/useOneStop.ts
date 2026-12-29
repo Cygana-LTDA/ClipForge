@@ -17,6 +17,8 @@ export function useOneStop(count: number, start: number, back: string, next: str
         if (index >= 0) setLast(index)
       },
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+        // With Alt or Ctrl the arrows are of whoever uses the list, as when they carry an item.
+        if (event.altKey || event.ctrlKey || event.metaKey) return
         const all = stops(event.currentTarget)
         const from = all.indexOf(event.target as HTMLElement)
         const to = { [back]: from - 1, [next]: from + 1, Home: 0, End: all.length - 1 }[event.key]

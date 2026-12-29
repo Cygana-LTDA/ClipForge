@@ -44,3 +44,9 @@ export function reviewStatusText(status: ReviewStatus, progress: number, cacheSt
     cacheStatus === 'reused' ? 'Já estava pronto' : cacheStatus === 'recovered' ? 'Resultado recuperado' : null]
     .filter(Boolean).join(' · ')
 }
+
+/**
+ * Why the saved version is not all that the screen shows. What comes out of the saved one (a video, a check, a package) would come out
+ * without it. `waits`: it ends by itself in a moment.
+ */
+export type Hold = { why: string; waits: boolean } | null

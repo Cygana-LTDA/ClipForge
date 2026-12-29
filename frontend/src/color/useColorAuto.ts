@@ -42,17 +42,21 @@ export function useColorAuto({ path, revisionId, segmentId, order, gradeOf, wind
   const [task, setTask] = useState<Task | null>(null)
   const [targets, setTargets] = useState<string[]>([])
   const [marks, setMarks] = useState<Record<string, Marks>>({})
-  const [reference, setReferenceId] = useState('')
+  const [referenceId, setReferenceId] = useState('')
   /** Where the change of the skin stays: PERSON, FACE or the name of a window that is already in a layer. */
   const [area, setArea] = useState<string>(PERSON)
   // Set only when the reference is of another project; `reference` is then the id that it has there.
   const [away, setAwayShot] = useState<Away | null>(null)
+  // A gesture that was on its way may have taken a segment out of the sequence. What was about it goes with it, and the rest stays.
+  const reference = away || order.includes(referenceId) ? referenceId : ''
   // The marks of a segment go by its id, and one of another project may have the same id: there the project and the version come before it.
   const referenceMarks = away ? `${away.projectId}/${away.revisionId}/${away.segmentId}` : reference
   const [pairs, setPairs] = useState<Record<string, Pair[]>>({})
-  const [marking, setMarking] = useState<Marking | null>(null)
+  const [asked, setMarking] = useState<Marking | null>(null)
+  const marking = asked?.panes.every(pane => pane.source || order.includes(pane.segmentId)) ? asked : null
   const [run, setRun] = useState<{ done: number; total: number; id: string; since: number } | null>(null)
-  const [found, setFound] = useState<Found[]>([])
+  const [all, setFound] = useState<Found[]>([])
+  const found = all.filter(({ answer }) => order.includes(answer.segmentId))
   const [looking, setLooking] = useState('')
   const [refused, setRefused] = useState<string[]>([])
   const [error, setError] = useState('')

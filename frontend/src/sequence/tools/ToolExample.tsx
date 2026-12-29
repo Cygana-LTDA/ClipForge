@@ -63,6 +63,14 @@ const drawings: Record<ToolId, ReactNode> = {
   trim: <><Ground /><rect x="14" y="34" width="132" height="22" rx="3" fill={video} opacity=".25" /><Go b="scaleX(.62)" origin="146px 0px"><Clip x={14} w={132} /></Go><Head x={64} /></>,
   move: <><Ground /><Go b="translateX(48px)"><Clip x={14} w={40} color={sound} /></Go><Go b="translateX(-44px)"><Clip x={58} w={44} /></Go><Clip x={106} w={40} color={grey} /></>,
   delete: <><Ground /><Clip x={12} w={42} /><Go b="scaleY(.2)" bo={0} origin="0px 45px"><Clip x={58} w={42} color="#b4433c" /></Go><Go b="translateX(-46px)" at={1.1}><Clip x={104} w={42} /></Go></>,
+  'trim-start': <><Ground /><rect x="14" y="34" width="56" height="22" rx="3" fill={video} opacity=".25" /><Go ao={1} bo={0}><Clip x={14} w={54} color="#b4433c" /></Go><Clip x={70} w={76} /><Head x={70} /></>,
+  'trim-end': <><Ground /><rect x="92" y="34" width="54" height="22" rx="3" fill={video} opacity=".25" /><Go ao={1} bo={0}><Clip x={92} w={54} color="#b4433c" /></Go><Clip x={14} w={76} /><Head x={92} /></>,
+  'delete-space': <><Ground /><Clip x={12} w={42} /><rect x="58" y="34" width="42" height="22" rx="3" fill="none" stroke={grey} strokeDasharray="4 3" /><Go b="scaleY(.2)" bo={0} origin="0px 45px"><Clip x={58} w={42} color="#b4433c" /></Go><Clip x={104} w={42} /></>,
+  'move-before': <><Ground /><Go b="translateX(66px)"><Clip x={14} w={62} color={grey} /></Go><Go b="translateX(-66px)"><Clip x={80} w={62} /></Go><Arrow d="M104 72H56M64 65l-8 7 8 7" /></>,
+  'move-after': <><Ground /><Go b="translateX(66px)"><Clip x={14} w={62} /></Go><Go b="translateX(-66px)"><Clip x={80} w={62} color={grey} /></Go><Arrow d="M56 72h48M96 65l8 7-8 7" /></>,
+  magnet: <><Ground /><Clip x={14} w={56} color={grey} /><Go a="translateX(18px)"><Clip x={72} w={58} /></Go><path d="M71 20v50" stroke={amber} strokeWidth="2" strokeDasharray="4 3" /></>,
+  'split-at': <><Ground /><Clip x={14} w={65} /><Clip x={81} w={65} /><Go ao={.2}><Words x={80} y={24} size={13} color={amber}>0:12,5</Words></Go><path d="M80 30v34" stroke={amber} strokeWidth="2" /></>,
+  'delete-piece': <><Ground /><Clip x={12} w={42} color={grey} /><Clip x={58} w={42} color={grey} /><Go bo={0}><Clip x={58} w={42} color="#b4433c" /></Go><Clip x={104} w={42} color={grey} /><Lines x={58} y={66} widths={[42, 28]} /></>,
   insert: <><Ground /><Go a="translateX(-20px)"><Clip x={12} w={46} /></Go><Go a="translateX(20px)"><Clip x={102} w={46} /></Go><Go a="translateY(-34px)" ao={.2}><Clip x={62} w={36} color={sound} /></Go></>,
   pauses: <><Ground /><Wave to={index => silence(index) ? 0 : 1} /><Go ao={1} bo={0}><path d="M50 72h28M114 72h14" stroke={amber} strokeWidth="3" strokeLinecap="round" /></Go></>,
   route: <><Ground /><rect x="10" y="20" width="140" height="22" rx="3" fill="#242427" /><rect x="10" y="48" width="140" height="22" rx="3" fill="#242427" /><Clip x={14} w={52} y={48} /><Go a="translateY(28px)"><Clip x={74} w={56} y={20} color={sound} /></Go></>,
@@ -136,6 +144,7 @@ const drawings: Record<ToolId, ReactNode> = {
   context: <><Page><Lines x={44} y={18} widths={[70, 58, 66]} color="#8d8d92" /></Page><Go a="translateY(-12px)" ao={.3}><Shot of="person" x={44} y={48} w={32} h={24} fill /><Shot of="bike" x={82} y={48} w={32} h={24} fill /></Go></>,
 
   undo: <><Ground /><Go a="translateX(46px)"><Clip x={18} w={64} /></Go><Arrow d="M124 26a22 22 0 0 0-44-4M80 12v11h11" /></>,
+  redo: <><Ground /><Go b="translateX(46px)"><Clip x={18} w={64} /></Go><Arrow d="M36 26a22 22 0 0 1 44-4M80 12v11H69" /></>,
   search: <Page>{[0, 1, 2, 3].map(index => <rect key={index} x={42 + index % 2 * 40} y={34 + Math.floor(index / 2) * 22} width="34" height="17" rx="3" fill={index ? '#48484b' : amber} />)}<rect x="42" y="16" width="74" height="11" rx="3" fill={dark} /><Go a="scaleX(.1)" origin="46px 0px"><rect x="46" y="20" width="36" height="3" rx="1.5" fill={ink} /></Go></Page>,
 }
 

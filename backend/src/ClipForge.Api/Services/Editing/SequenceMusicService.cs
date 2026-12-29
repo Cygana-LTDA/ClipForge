@@ -5,13 +5,23 @@ namespace ClipForge.Api.Services.Editing;
 public sealed partial class SequenceService
 {
     /// <summary>The music each operation of a batch asks for, read from the catalog of the project and with its bytes checked.</summary>
+    /// <param name="there">The music the sequence already has. Stretching a segment may take it farther, and only its file says how far.</param>
     internal async Task<Dictionary<int, SequenceMusicAsset>> ReadMusicAsync(Guid projectId, IReadOnlyList<AssemblyOperation> operations,
-        CancellationToken ct)
+        CancellationToken ct, MusicBed? there = null)
     {
+        var current = there?.AssetId;
         var found = new Dictionary<int, SequenceMusicAsset>();
         for (var index = 0; index < operations.Count; index++)
         {
+            if (operations[index] is DeleteMusic) current = null;
+            if (operations[index] is ExtendSegment && current is not null)
+            {
+                // A file that changed or lost its license does not stop the segment: the music stays with the length it has.
+                try { found.Add(index, await ReadMusicAssetAsync(projectId, current, ct)); }
+                catch (ArgumentException) { continue; }
+            }
             if (operations[index] is not PutMusic operation) continue;
+            current = operation.AssetId;
             try { found.Add(index, await ReadMusicAssetAsync(projectId, operation.AssetId, ct)); }
             catch (ArgumentException error) { throw new AssemblyOperationException(index, error.Message); }
         }

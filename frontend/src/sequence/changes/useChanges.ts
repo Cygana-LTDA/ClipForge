@@ -1,162 +1,109 @@
-import { useEffect, useRef, useState } from 'react'
-import { keepWork, readLocation } from '../../shared/navigation'
-import { isRefusal, request } from '../../shared/projectMedia'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { editorClientHeader } from '../../shared/editorActivity'
 import type { RecordActivity } from '../../shared/editorActivity'
-import type { AssemblyResult, CaptionLayout, Operation, SequenceRevision } from '../base/sequenceAssembly'
+import { keepWork } from '../../shared/navigation'
+import { isRefusal, request } from '../../shared/projectMedia'
+import type { AssemblyResult, CaptionLayout, Operation, RevisionInfo, SequenceRevision } from '../base/sequenceAssembly'
 import { useDesk } from '../desk/sequenceDesk'
-import { fits, most, sameChanges, stepsOf } from './waitingChanges'
-import type { Change } from './waitingChanges'
+import { nameOfChanges } from './operationNames'
+import { SequenceWriter } from './sequenceWriter'
+import type { Asked, Listener, Server } from './sequenceWriter'
 
-type Trying = 'preview' | 'apply' | 'undo'
-/** `again`: what failed without the server saying no to the change itself, so it can be tried once more. */
-type Failure = { message: string; refusal: boolean; again: Trying | null }
 /** The browser has words of its own, in English, for a server that did not answer. */
 const told = (problem: Error) => problem instanceof TypeError ? 'O ClipForge não respondeu.' : problem.message
 export const focusChanges = () => document.getElementById('sequence-batch')?.focus({ preventScroll: true })
+/** The request as the API reads it. The pictures of the changes are asked for with the same one. */
+export const bodyOf = (asked: Asked) => JSON.stringify({ contract: 'clipforge.sequence-operations', version: 1, ...asked })
+
+const serverAt = (path: string): Server => ({
+  async ask(action, asked) {
+    try {
+      return { result: await request<AssemblyResult>(`${path}/operations/${action}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...editorClientHeader }, body: bodyOf(asked),
+      }) }
+    } catch (reason) { return { problem: { message: told(reason as Error), refusal: isRefusal(reason), cause: reason } } }
+  },
+  read: id => request<SequenceRevision>(`${path}/revisions/${id}`).then(({ document }) => document, () => null),
+})
 
 /**
- * The changes that wait to be saved. Each one is tried on the server as soon as it is made, so the timeline and the forms already show the
- * version as it will be; nothing is written before «Aplicar».
+ * The current version, what is on its way to it and what waits for «Aplicar» (SequenceWriter). A gesture of the timeline is saved at once; the
+ * change of a form is tried on the server, shown on the timeline, and only written by «Aplicar».
  */
-export function useChanges({ path, basis, canUndo, stays, onSaved, onActivity }: {
-  path: string; basis: SequenceRevision; canUndo: boolean; onActivity: RecordActivity
-  /** Whether this version is still on the screen at an address, with what waits here. */
-  stays: (to: URL) => boolean
-  /** `from`: where the person asked for it. Null when they are on their way out, and nothing has to be shown. */
-  onSaved: (revisionId: string, from: string | null) => Promise<void>
+export function useChanges({ path, basis, history, stays, onWritten, onActivity }: {
+  path: string; basis: SequenceRevision; history: RevisionInfo[]; onActivity: RecordActivity
+  /** Whether a version is still on the screen at an address, with what waits here. */
+  stays: (to: URL, revisionId: string) => boolean
+  onWritten: Listener['onWritten']
 }) {
   const { setVersion } = useDesk()
-  const [changes, setChanges] = useState<Change[]>([])
-  const [preview, setPreview] = useState<{ result: AssemblyResult; body: string } | null>(null)
-  const [name, setName] = useState(basis.revision.name)
-  const [busy, setBusy] = useState<Exclude<Trying, 'undo'> | ''>('')
-  const [failure, setFailure] = useState<Failure | null>(null)
-  /** The last list that the server took: what is on the screen, and what says whose fault a refusal is. */
-  const [taken, setTaken] = useState<Change[]>([])
-  /** The change that the server did not take. The next one takes its place, so correcting a form does not leave the mistake behind. */
-  const [refused, setRefused] = useState('')
+  const [writer] = useState(() => new SequenceWriter(basis, history, serverAt(path), { onActivity, onWritten, nameOf: nameOfChanges }))
+  const writing = useSyncExternalStore(writer.subscribe, writer.read)
+  const release = useRef(() => {})
+  useEffect(() => {
+    writer.listen({ onActivity, nameOf: nameOfChanges, onWritten: (revision, how) => {
+      // With everything saved, showing the new version loses nothing.
+      if (writer.clean) release.current()
+      onWritten(revision, how)
+    } })
+  })
+  useEffect(() => { writer.start(); return () => writer.stop() }, [writer])
   const [question, setQuestion] = useState<{ go: () => void; overtaken: boolean } | null>(null)
   const [hintedFrames, setHintedFrames] = useState(() => new Map<CaptionLayout, number>())
-  const latest = useRef<{ content: string; requestId: string } | null>(null)
-  const kept = changes.filter(change => change.id !== refused)
-  const operations = stepsOf(changes)
-  const waits = changes.length > 0
+  const { list, saving, undo, redo } = writing
+  const waits = list.length > 0 || saving
 
-  const release = useRef(() => {})
   const stay = useRef(stays)
   useEffect(() => { stay.current = stays })
   useEffect(() => {
     if (!waits) return
-    release.current = keepWork({ keeps: to => stay.current(to), ask: (go, overtaken) => setQuestion({ go, overtaken }) })
+    release.current = keepWork({ keeps: to => stay.current(to, writer.read().saved.revision.id), ask: (go, overtaken) => setQuestion({ go, overtaken }) })
     return () => release.current()
-  }, [waits])
-
-  async function send(action: 'preview' | 'apply', steps: Operation[], leaving = false): Promise<Error | null> {
-    const from = readLocation()
-    setBusy(action)
-    setFailure(null)
-    const body = {
-      contract: 'clipforge.sequence-operations', version: 1, expectedCurrentRevisionId: basis.revision.id,
-      // An empty name only stops the saving: what the change does is seen all the same.
-      name: name.trim() || basis.revision.name, operations: steps,
-    }
-    const content = JSON.stringify(body)
-    if (latest.current?.content !== content) latest.current = { content, requestId: crypto.randomUUID() }
-    const payload = JSON.stringify({ ...body, requestId: latest.current.requestId })
-    try {
-      const result = await request<AssemblyResult>(`${path}/operations/${action}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...editorClientHeader }, body: payload,
-      })
-      if (action === 'preview') setPreview({ result, body: payload })
-      else if (result.revision) {
-        for (const operation of steps) onActivity('command', operation.op, basis.revision.id)
-        // They are saved: from here on, showing the new version loses nothing.
-        release.current()
-        await onSaved(result.revision.id, leaving ? null : from)
-        forget()
-      }
-      return null
-    } catch (reason) {
-      if (isRefusal(reason)) onActivity('refusal', `${action}-batch`, basis.revision.id)
-      return reason as Error
-    } finally { setBusy('') }
-  }
-
-  function forget() {
-    setChanges([])
-    setTaken([])
-    setPreview(null)
-    setRefused('')
-    setFailure(null)
-  }
-
-  /** Shows what a new list does. Only a refusal that came with `added` over a list that the server had taken is the fault of `added`. */
-  async function change(next: Change[], added?: Change) {
-    if (!next.length) { forget(); return }
-    setChanges(next)
-    setRefused('')
-    const sure = added !== undefined && sameChanges(next.filter(one => one !== added), taken)
-    const problem = await send('preview', stepsOf(next))
-    if (!problem) { setTaken(next); return }
-    const refusal = isRefusal(problem)
-    if (refusal && sure) setRefused(added.id)
-    setFailure({ message: told(problem), refusal, again: refusal && sure ? null : 'preview' })
-  }
-
-  const room = busy ? 0 : most - stepsOf(kept).length
-  /** Answers whether there was room for them. Several operations that are one thing for the person come with its name, and are undone together. */
-  function add(steps: Operation[], name?: string) {
-    if (busy || !fits(kept, steps)) return false
-    const added = { id: crypto.randomUUID(), name, steps }
-    void change([...kept, added], added)
-    // The strip of the changes says what happened, and the button that was pressed may be gone with its form.
-    focusChanges()
-    return true
-  }
-
-  async function write(steps: Operation[], again: Trying, leaving = false) {
-    const problem = await send('apply', steps, leaving)
-    if (problem) setFailure({ message: told(problem), refusal: isRefusal(problem), again: isRefusal(problem) ? null : again })
-    return !problem
-  }
-  const apply = () => write(operations, 'apply')
-
-  const undo = useRef(() => {})
+  }, [waits, writer])
   useEffect(() => {
-    undo.current = () => { if (waits) void change(changes.slice(0, -1)); else void write([{ op: 'undo' }], 'undo') }
-  })
-  const undoable = !busy && (waits || canUndo)
-  useEffect(() => { setVersion({ kind: 'current', undo: undoable ? () => undo.current() : null }) }, [setVersion, undoable])
+    setVersion({ kind: 'current', undo: undo ? () => writer.undo() : undefined, redo: redo ? () => writer.redo() : undefined })
+  }, [setVersion, writer, undo, redo])
 
-  /** The answer to what the person is asked before the changes go off the screen. */
-  function answer(leaves: boolean) {
-    setQuestion(null)
-    if (leaves) question?.go()
-  }
+  const leave = () => { setQuestion(null); question?.go() }
+  // What was on its way arrived while the question was there: nothing is lost any more, and the person had asked to go.
+  const free = question !== null && !waits
+  const leaveNow = useRef(leave)
+  useEffect(() => { leaveNow.current = leave })
+  useEffect(() => { if (free) leaveNow.current() }, [free])
 
   return {
-    list: changes, operations, preview, name, setName, busy, failure, refused, room, hintedFrames, add, apply,
-    /** Whether the server has already taken the list as it is, so that saving it does what the screen shows. */
-    ready: !busy && waits && Boolean(preview) && sameChanges(changes, taken) && Boolean(name.trim()),
+    ...writing, hintedFrames,
+    /** Answers whether there was room for them. Several operations that are one thing for the person come with its name, and are undone together. */
+    add(steps: Operation[], name?: string) {
+      const taken = writer.add(steps, name)
+      // The strip of the changes says what happened, and the button that was pressed may be gone with its form.
+      if (taken) focusChanges()
+      return taken
+    },
+    gesture: (name: string, steps: Operation[]) => writer.gesture(name, steps),
     remove(id: string) {
-      void change(changes.filter(one => one.id !== id))
+      writer.remove(id)
       focusChanges()
     },
-    again() {
-      if (failure?.again === 'preview') void change(changes)
-      else if (failure?.again === 'undo') undo.current()
-      else void apply()
-    },
+    apply: () => writer.apply(),
+    again: () => writer.again(),
+    dismiss: () => { writer.dismiss(); focusChanges() },
+    setName: (name: string) => writer.rename(name),
     question: question && {
       overtaken: question.overtaken,
-      stay: () => answer(false),
-      discard() { forget(); answer(true) },
+      stay: () => setQuestion(null),
+      discard: () => writer.discard(),
       /** A problem in the saving stays on the strip, with the person on the page. */
-      apply: () => void write(operations, 'apply', true).then(answer),
+      async save() {
+        if (!await writer.finish()) setQuestion(null)
+      },
     },
     /** Another panel writes its own operations at once, while nothing waits here. The answer is why it was not done. */
-    save: (steps: Operation[]) => name.trim() ? send('apply', steps) : Promise.resolve(new Error('Dê um nome a esta versão antes de gravar.')),
+    async save(steps: Operation[]) {
+      if (!writing.name.trim()) return new Error('Dê um nome a esta versão antes de gravar.')
+      const problem = await writer.save(steps)
+      return problem && problem.cause as Error
+    },
     hint: (operation: CaptionLayout, frame: number) => setHintedFrames(previous => new Map(previous).set(operation, frame)),
   }
 }

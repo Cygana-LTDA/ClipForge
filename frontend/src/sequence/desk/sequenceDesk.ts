@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { ReviewMode } from '../base/sequenceReviewApi'
-import type { Area, FormOpening } from '../tools/tools'
+import type { Area, FormOpening, GestureAct } from '../tools/tools'
 
 /**
  * What the parts of the editing screen share. The page (src/editing/desk) lays the regions out; the sequence, which knows the version,
@@ -23,7 +23,7 @@ export type SourceClock = {
 }
 
 /** What the version on screen lets the person do. `none` is a project without any version yet, and `old` one that is not the current. */
-export type VersionState = { kind: 'loading' | 'none' | 'old' | 'current'; undo: (() => void) | null }
+export type VersionState = { kind: 'loading' | 'none' | 'old' | 'current'; undo?: () => void; redo?: () => void }
 
 export type Desk = {
   area: Area
@@ -49,6 +49,8 @@ export type Desk = {
   source: SourceClock
   inspectSource: (start: number, end: number) => void
   setVersion: (version: VersionState) => void
+  /** The timeline says how it does what needs no form, while there is a version that can be changed. */
+  setGestures: (act: ((act: GestureAct) => void) | null) => void
 }
 
 export const DeskContext = createContext<Desk | null>(null)

@@ -15,7 +15,8 @@ public sealed record AssemblySegment(SequenceSegmentInput Input, long StartFrame
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<VideoFinish>? VideoFinish = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<AudioFinish>? AudioFinish = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<TextFinish>? TextFinish = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FastFade = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FastFade = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SegmentRest? Rest = null)
 {
     [JsonIgnore] public long Length => SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, Input.EndSeconds - Input.StartSeconds);
     [JsonIgnore] public long EndFrame => StartFrame + Length;
@@ -50,6 +51,7 @@ public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IRe
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "op")]
 [JsonDerivedType(typeof(SplitSegment), "split")]
 [JsonDerivedType(typeof(TrimSegment), "trim")]
+[JsonDerivedType(typeof(ExtendSegment), "extend")]
 [JsonDerivedType(typeof(MoveSegment), "move")]
 [JsonDerivedType(typeof(InsertSegment), "insert")]
 [JsonDerivedType(typeof(DeleteSegment), "delete")]
@@ -77,6 +79,7 @@ public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IRe
 [JsonDerivedType(typeof(SetFastFade), "fast-fade")]
 [JsonDerivedType(typeof(SetSequenceGrade), "grade-sequence")]
 [JsonDerivedType(typeof(UndoAssembly), "undo")]
+[JsonDerivedType(typeof(RedoAssembly), "redo")]
 public abstract record AssemblyOperation;
 
 public sealed record SplitSegment(Guid SegmentId, Guid NewSegmentId, long AtFrame) : AssemblyOperation;
@@ -116,14 +119,16 @@ public sealed record SetFastFade([property: JsonRequired] Guid? SegmentId, [prop
 /// before the background, the texts and the graphics. B-roll and inserted images keep their own colour.</summary>
 /// <param name="Settings">Its keys count the frames of the sequence, and stay where they are when a segment moves. Null takes the colour away.</param>
 public sealed record SetSequenceGrade([property: JsonRequired] GradeDocument? Settings) : AssemblyOperation;
+/// <summary>Undo and redo go through the versions already saved (<see cref="SequenceUndo"/>), so each one is alone in its request.</summary>
 public sealed record UndoAssembly : AssemblyOperation;
+public sealed record RedoAssembly : AssemblyOperation;
 
 public sealed class AssemblyOperationException(int index, string message, Exception? cause = null) : Exception(message, cause)
 {
     public int Index { get; } = index;
 }
 
-public static class SequenceAssembler
+public static partial class SequenceAssembler
 {
     public const int Version = 2;
     public const int FinishVersion = 3;
@@ -139,13 +144,16 @@ public static class SequenceAssembler
     public static IReadOnlyList<AssemblyTrack> DefaultTracks { get; } =
         Array.AsReadOnly<AssemblyTrack>([new("video", "video", "Vídeo"), new("audio", "audio", "Áudio")]);
 
+    /// <param name="recordingSeconds">How long the original is: how far a segment can be stretched.</param>
+    /// <param name="pinned">The transcripts the segments have, by revision: where the captions beyond an edge come from.</param>
     public static SequenceAssembly Apply(SequenceAssembly original, IReadOnlyList<AssemblyOperation> commands,
         bool hasAudio, IReadOnlyDictionary<int, AssemblySegment> insertions, IReadOnlyDictionary<int, AssemblyTranscript> transcripts,
         CancellationToken ct = default, IReadOnlyDictionary<Guid, VideoFinish>? cutFraming = null,
         Action<int, AssemblySegment, ZoomFrames>? reportZoom = null,
         IReadOnlyDictionary<int, SequenceBrollAsset>? visualAssets = null,
         IReadOnlyDictionary<int, SequenceGraphicsSource>? graphicsSources = null,
-        IReadOnlyDictionary<int, SequenceMusicAsset>? musicAssets = null)
+        IReadOnlyDictionary<int, SequenceMusicAsset>? musicAssets = null, decimal? recordingSeconds = null,
+        IReadOnlyDictionary<Guid, AssemblyTranscript>? pinned = null)
     {
         var geometry = SequenceGeometry.For(original.Format);
         var tracks = original.Tracks.ToList();
@@ -173,19 +181,24 @@ public static class SequenceAssembler
                         if (split.AtFrame < 0 || split.AtFrame > MaxFrame || boundary <= 0 || boundary >= entry.Length)
                             throw Invalid("A divisão precisa estar dentro do segmento.");
                         var point = SourceAt(entry, boundary);
-                        Replace(segments, Slice(entry, entry.Input.StartSeconds, point, entry.StartFrame));
-                        var right = Slice(entry, point, entry.Input.EndSeconds, split.AtFrame);
-                        segments.Add(right with { Input = right.Input with { Id = split.NewSegmentId } });
+                        Replace(segments, Half(entry, new(entry.Input.StartSeconds, point), left: true, Source(entry)));
+                        var right = Half(entry, new(point, entry.Input.EndSeconds), left: false, Source(entry));
+                        segments.Add(right with { StartFrame = split.AtFrame, Input = right.Input with { Id = split.NewSegmentId } });
                         break;
                     case TrimSegment trim:
-                        duration -= Trim(segments, trim, transcript);
+                        duration -= Trim(segments, trim, transcript, Source(Find(segments, trim.SegmentId)));
+                        break;
+                    case ExtendSegment extend:
+                        var longer = Math.Max(Extend(segments, extend, Source(Find(segments, extend.SegmentId)), duration, geometry), segments.Max(s => s.EndFrame));
+                        music.Follow(musicAssets?.GetValueOrDefault(index), duration, longer);
+                        duration = longer;
                         break;
                     case MoveSegment move:
                         Replace(segments, Find(segments, move.SegmentId) with { StartFrame = move.AtFrame });
                         break;
                     case InsertSegment insert:
                         RequireNewId(usedIds, insert.NewSegmentId);
-                        duration = Insert(segments, insertions[index], insert, transcript, duration);
+                        duration = Insert(segments, insertions[index], insert, transcript, duration, Source(insertions[index]));
                         break;
                     case DeleteSegment delete:
                         var removed = Find(segments, delete.SegmentId);
@@ -217,15 +230,18 @@ public static class SequenceAssembler
                         break;
                     case PutCaption cue:
                         SetCue(segments, cue);
+                        KeepCaptions(segments, cue.SegmentId, Source(Find(segments, cue.SegmentId)));
                         break;
                     case LayoutCaption layout:
                         SetCaptionLayout(segments, layout, geometry);
+                        KeepCaptions(segments, layout.SegmentId, Source(Find(segments, layout.SegmentId)));
                         break;
                     case DeleteCaption cue:
                         var captioned = Find(segments, cue.SegmentId);
                         if (!captioned.Input.Captions.Any(c => c.Id == cue.CueId)) throw Invalid("Cue não encontrado.");
                         Replace(segments, captioned with { Input = captioned.Input with
                             { Captions = captioned.Input.Captions.Where(c => c.Id != cue.CueId).ToArray() } });
+                        KeepCaptions(segments, cue.SegmentId, Source(captioned));
                         break;
                     case WordCaptions request:
                         var spoken = Find(segments, request.SegmentId);
@@ -236,7 +252,8 @@ public static class SequenceAssembler
                             request.StartWordIndex ?? 0, request.EndWordIndex ?? 0);
                         if (request.StartWordIndex is null) RequireTranscript(spoken, spokenRange, transcript);
                         else ResolveWords(spoken, spokenRange, transcript);
-                        Replace(segments, PinTranscript(SequenceWordCaptions.Generate(spoken, request, transcript!), spokenRange));
+                        Replace(segments, PinTranscript(SequenceWordCaptions.Generate(spoken, request, transcript!, WideCaptions(spoken, transcript)), spokenRange));
+                        KeepCaptions(segments, request.SegmentId, new(transcript, recordingSeconds), request.StartWordIndex is null ? request.MaxWords : 0);
                         break;
                     case SetVideoFinish finish:
                         var visual = Find(segments, finish.SegmentId);
@@ -324,6 +341,9 @@ public static class SequenceAssembler
         return new(duration, tracks, segments.OrderBy(s => s.StartFrame).ThenBy(s => s.Input.Id).ToArray(), broll, graphics,
             timedTitles.Count == 0 ? null : timedTitles.OrderBy(title => title.StartFrame).ThenBy(title => title.Id).ToArray(),
             original.Loudness, music.Settle(tracks, segments, duration, commands.Count - 1), original.Format, original.Original, fastFade, grade);
+
+        Recording Source(AssemblySegment entry) => new(entry.Input.Transcript is { } pin && pinned?.GetValueOrDefault(pin.RevisionId) is { } words &&
+            words.ContentHash == pin.ContentHash ? words : null, recordingSeconds);
     }
 
     public static SequenceDocument Project(SequenceDocument basis, string name, SequenceAssembly assembly)
@@ -387,11 +407,11 @@ public static class SequenceAssembler
     {
         // Phase A accepted the saved cut editor's sub-frame cue tolerance. Keep its
         // exact intersection for the new plan; the saved cut remains untouched.
-        var cues = IntersectCues(input.Captions, 0, input.EndSeconds - input.StartSeconds);
+        var cues = SequenceWordCaptions.Slice(input.Captions, 0, input.EndSeconds - input.StartSeconds);
         return new(input with { Captions = cues }, atFrame, new("video"), hasAudio ? new("audio", audioFade) : null, captionsEnabled);
     }
 
-    private static long Trim(List<AssemblySegment> segments, TrimSegment trim, AssemblyTranscript? transcript)
+    private static long Trim(List<AssemblySegment> segments, TrimSegment trim, AssemblyTranscript? transcript, Recording recording)
     {
         var entry = Find(segments, trim.SegmentId);
         var close = CloseGap(trim.Gap);
@@ -405,10 +425,12 @@ public static class SequenceAssembler
         {
             if (trim.FromFrame is not long from || trim.ToFrame is not long to || from < 0 || to <= from || to > entry.Length)
                 throw Invalid("O trim exige um intervalo interno em quadros relativos ao segmento.");
-            (start, end) = (SourceAt(entry, from), SourceAt(entry, to));
+            var asked = new Span(SourceAt(entry, from), SourceAt(entry, to));
+            var reached = Known(entry, asked) ?? asked;
+            (start, end) = (reached.Start, reached.End);
         }
         var offset = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, start - entry.Input.StartSeconds, floor: true);
-        var adjusted = Slice(entry, start, end, close ? entry.StartFrame : entry.StartFrame + offset);
+        var adjusted = Resize(entry, new(start, end), recording) with { StartFrame = close ? entry.StartFrame : entry.StartFrame + offset };
         if (trim.Words is not null) adjusted = PinWords(adjusted, trim.Words);
         var freed = entry.Length - adjusted.Length;
         if (close && freed > 0) Close(segments, entry, freed);
@@ -417,14 +439,14 @@ public static class SequenceAssembler
     }
 
     private static long Insert(List<AssemblySegment> segments, AssemblySegment entry, InsertSegment insert, AssemblyTranscript? transcript,
-        long duration)
+        long duration, Recording recording)
     {
         if (insert.AtFrame is < 0 or > MaxFrame) throw Invalid("A posição de saída está fora da grade.");
         entry = entry with { StartFrame = insert.AtFrame };
         if (insert.Words is not null)
         {
             var (start, end) = ResolveWords(entry, insert.Words, transcript);
-            entry = PinWords(Slice(entry, start, end, insert.AtFrame), insert.Words);
+            entry = PinWords(Resize(entry, new(start, end), recording), insert.Words);
         }
         if (insert.Placement == "ripple")
         {
@@ -493,45 +515,8 @@ public static class SequenceAssembler
         return entry with { VideoFinish = new(settings, offset) };
     }
 
-    private static AssemblySegment Slice(AssemblySegment entry, decimal start, decimal end, long atFrame)
-    {
-        var keepIn = start == entry.Input.StartSeconds;
-        var keepOut = end == entry.Input.EndSeconds;
-        var length = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, end - start);
-        // Advance the animation on the output frame grid. Keep original knots so a nonlinear
-        // interval crossing the trim boundary retains its original slope and endpoints.
-        var advance = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, start - entry.Input.StartSeconds, floor: true);
-        var videoFinish = Advance(entry.VideoFinish, advance);
-        if (videoFinish?.Settings.Transition is { } transition)
-            videoFinish = videoFinish with { Settings = videoFinish.Settings with
-                { Transition = keepIn && length >= 2 ? transition with { Frames = (int)Math.Min(length, transition.Frames) } : null } };
-        return entry with
-        {
-            StartFrame = atFrame,
-            Input = entry.Input with { StartSeconds = start, EndSeconds = end, Captions =
-                IntersectCues(entry.Input.Captions, start - entry.Input.StartSeconds, end - entry.Input.StartSeconds) },
-            Video = SliceFade(entry.Video, keepIn, keepOut, length),
-            Audio = SliceFade(entry.Audio, keepIn, keepOut, length),
-            WordSelection = keepIn && keepOut ? entry.WordSelection : null,
-            VideoFinish = videoFinish,
-            AudioFinish = Advance(entry.AudioFinish, advance),
-            TextFinish = Advance(entry.TextFinish, advance)
-        };
-    }
-
     private static TimedFinish<T>? Advance<T>(TimedFinish<T>? finish, long frames) =>
         finish is null ? null : finish with { Offset = finish.Offset + frames };
-
-    private static SequenceCaption[] IntersectCues(IReadOnlyList<SequenceCaption> captions, decimal start, decimal end) =>
-        captions.Where(c => c.StartSeconds < end && c.EndSeconds > start)
-            .Select(c => SequenceWordCaptions.Intersect(c, start, end)).OfType<SequenceCaption>().ToArray();
-
-    private static AssemblyRoute? SliceFade(AssemblyRoute? route, bool keepIn, bool keepOut, long length)
-    {
-        if (route?.Fade is not { } fade) return route;
-        var fadeIn = keepIn ? Math.Min(length, fade.InFrames) : 0;
-        return route with { Fade = new(fadeIn, keepOut ? Math.Min(length - fadeIn, fade.OutFrames) : 0) };
-    }
 
     private static decimal SourceAt(AssemblySegment entry, long relativeFrame) => relativeFrame == entry.Length
         ? entry.Input.EndSeconds : entry.Input.StartSeconds + SequenceProjection.FrameRate.SecondsFor(relativeFrame);

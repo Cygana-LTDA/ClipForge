@@ -1,4 +1,4 @@
-import { navigate, projectPath, readLocation, staysOnPage } from '../shared/navigation'
+import { navigate, projectPath, readLocation, replaceLocation, staysOnPage } from '../shared/navigation'
 import { editorClientHeader } from '../shared/editorActivity'
 
 export const editSelection = (method: 'POST' | 'PUT', body: object): RequestInit => ({
@@ -22,6 +22,14 @@ const shownAt = (address: string) => {
 export function showVersion(projectId: string, id: string, from: string) {
   const now = readLocation()
   if (shownAt(now) === shownAt(from)) navigate(revisionLink(projectId, id, new URL(now).hash.slice(1) || undefined))
+}
+
+/** After a gesture, an address that named the version before it names the new one. It is the same place, so «Voltar» of the browser does not stop at each gesture. */
+export function followVersion(projectId: string, before: string | null, id: string) {
+  const now = new URL(readLocation())
+  if (now.searchParams.get('sequenceRevision') !== before || !staysOnPage(now, projectPath(projectId))) return
+  now.searchParams.set('sequenceRevision', id)
+  replaceLocation(now)
 }
 
 /** Whether an address still shows the current version of the project, which is the one that takes changes. */
