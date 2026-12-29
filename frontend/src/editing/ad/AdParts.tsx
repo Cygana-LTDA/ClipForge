@@ -8,10 +8,11 @@ export function Technical({ children }: { children: ReactNode }) {
 }
 
 /** What went wrong, in plain words, with the answer as it came one click away. */
-export function Trouble({ said, onAgain }: { said: Said; onAgain?: () => void }) {
+export function Trouble({ said, onAgain, onSeen }: { said: Said; onAgain?: () => void; onSeen?: () => void }) {
   return <div className="ad-trouble">
     <p role="alert">{said.text}</p>
     {onAgain && <button type="button" className="secondary" onClick={onAgain}>Tentar de novo</button>}
+    {onSeen && <button type="button" className="secondary" onClick={onSeen}>Entendi</button>}
     {said.technical && <Technical><p>{said.technical}</p></Technical>}
   </div>
 }

@@ -18,7 +18,7 @@ export default function AdList({ ads, problem, reading, readAgain }: Ads) {
   const section = useRef<HTMLElement>(null)
   useEffect(() => { if (ads && window.location.hash === `#${adsAnchor}`) section.current?.scrollIntoView({ block: 'start' }) }, [ads])
   return <section className="editing-sources" id={adsAnchor} ref={section} aria-labelledby="editing-ads-title">
-    <header><h2 id="editing-ads-title">Anúncios verticais</h2><button type="button" className="mini-button" disabled={reading} onClick={readAgain}>{reading ? 'Lendo…' : 'Atualizar'}</button></header>
+    <header><h2 id="editing-ads-title">Anúncios verticais</h2><button type="button" className="mini-button" aria-disabled={reading || undefined} onClick={() => { if (!reading) readAgain() }}>{reading ? 'Lendo…' : 'Atualizar'}</button></header>
     {!ads && !problem && <p className="workspace-loading" role="status">Carregando anúncios…</p>}
     {problem && <Trouble said={problem} onAgain={readAgain} />}
     {ads?.length === 0 && <><p>Nenhum anúncio ainda. Peça ao agente: «monte um anúncio vertical».</p>

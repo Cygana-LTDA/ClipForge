@@ -20,6 +20,10 @@ export function sameAction(pending: PendingDecision, itemId: string, decision: L
   return pending.itemId === itemId && pending.decision === decision && (pending.caption ?? '') === (caption ?? '')
 }
 
+/** What a point is called where its place in the list is not in sight. */
+export const pointName = (item: ListeningItem | undefined, kinds: Record<string, string>) =>
+  !item ? 'um ponto' : item.expected ? `«${item.expected}»` : `«${kinds[item.kind] ?? item.kind}${item.take ? `, trecho ${item.take}` : ''}»`
+
 /** The next one to decide, going back to the start of the list after the last. */
 export function nextPendingAfter(items: ListeningItem[], itemId: string) {
   const start = items.findIndex(item => item.id === itemId)

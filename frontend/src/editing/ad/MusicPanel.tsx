@@ -13,10 +13,10 @@ const versionName = (job: VerticalAdMusicJob) => job.outputName ?? (job.outputPa
 function TrackOption({ track, music }: { track: Track; music: Music }) {
   const blocker = trackBlocker(track)
   return <li className="ad-track" data-blocked={!!blocker || undefined}>
-    <label><input type="radio" name="ad-track" value={track.id} checked={music.track?.id === track.id} disabled={music.locked || !!blocker} aria-describedby={`ad-track-${track.id}`} onChange={() => music.pickTrack(track)} />
+    <label><input type="radio" name="ad-track" value={track.id} checked={music.track?.id === track.id} disabled={!!blocker} aria-describedby={`ad-track-${track.id}`} onChange={() => music.pickTrack(track)} />
       <span><strong>{track.title ?? track.id}</strong>{track.author && ` · ${track.author}`}</span></label>
     <small id={`ad-track-${track.id}`}>Vira em {seconds(track.dropAt)} · dura {seconds(track.duration)}{track.bpm != null && ` · ${track.bpm.toLocaleString('pt-BR')} batidas por minuto`}
-      {blocker ? <b data-bad> · {blocker}</b> : ' · licença confirmada'}
+      {blocker ? <><b data-bad> · {blocker}</b>{track.licenseNote && ` · nota de licença: ${track.licenseNote}`}</> : ' · licença confirmada'}
       {track.contentIdFree === false && <b data-warn> · pode ter aviso de direitos ao publicar</b>}{track.contentIdFree === true && ' · sem aviso de direitos'}</small>
   </li>
 }
@@ -30,7 +30,7 @@ function Version({ job, music }: { job: VerticalAdMusicJob; music: Music }) {
     {queueNote(job, music.versions) && <p role="status">{queueNote(job, music.versions)}</p>}
     {isActiveJob(job) && <>
       <label>Andamento: {job.progress}%<progress max={100} value={job.progress} /></label>
-      <button type="button" className="secondary" disabled={music.busy} onClick={() => music.cancel(job)}>Cancelar</button>
+      <button type="button" className="secondary" aria-disabled={music.busy || undefined} onClick={() => music.cancel(job)}>Cancelar</button>
     </>}
     {job.status === 'cancelled' && !job.errorMessage && <p>Nenhum arquivo ficou na pasta.</p>}
     {job.errorMessage && (job.status === 'failed' ? <Trouble said={{ text: plainAdFailure(job.errorMessage), technical: job.errorMessage }} /> : <Technical><p>{job.errorMessage}</p></Technical>)}
@@ -44,7 +44,7 @@ function Version({ job, music }: { job: VerticalAdMusicJob; music: Music }) {
 export function MusicShelf({ music }: { music: Music }) {
   const { catalog, catalogProblem, tracks, jobs, jobsProblem, versions } = music
   return <>
-    <button type="button" className="mini-button ad-again" disabled={music.busy} onClick={music.readAgain}>Atualizar músicas</button>
+    <button type="button" className="mini-button ad-again" aria-disabled={music.busy || undefined} onClick={music.readAgain}>Atualizar músicas</button>
     {catalogProblem && <Trouble said={catalogProblem} />}
     {catalog === undefined && !catalogProblem && <p role="status">Lendo as músicas…</p>}
     {catalog === null && <><p>Ainda não há músicas neste computador. Peça ao agente para guardar uma, com a nota de licença.</p>
@@ -90,7 +90,7 @@ export function MusicOptions({ ad, music }: { ad: VerticalAdDetail; music: Music
     <p className="ad-muted">{ad.music ? `Hoje o vídeo usa «${baseName(ad.music.file)}».` : 'Hoje o vídeo não tem música.'} A música escolhida vira um vídeo novo. O de agora fica como está, e nada é publicado.</p>
     {!possible && <p role="alert">Este anúncio ainda não tem vídeo. Peça ao agente para montar antes de pôr música.</p>}
     <form className="ad-form" noValidate onSubmit={event => { event.preventDefault(); music.check() }}>
-      <fieldset disabled={music.locked}>
+      <fieldset>
         {errors.track && <Problem>{errors.track}</Problem>}
         <label>Quando a música vira
           <select value={anchor} aria-describedby="ad-anchor-rule" onChange={event => music.pickAnchor(event.target.value)}>
@@ -114,8 +114,8 @@ export function MusicOptions({ ad, music }: { ad: VerticalAdDetail; music: Music
         {errors.outputName && <Problem>{errors.outputName}</Problem>}
         {music.named && <button type="button" className="mini-button" onClick={() => music.setOutputName(null)}>Usar o nome sugerido</button>}
         <div className="ad-actions ad-decide">
-          <button type="submit" className="secondary">Conferir</button>
-          <button type="button" className="primary" disabled={!music.checked} onClick={music.apply}>Aplicar música</button>
+          <button type="submit" className="secondary" aria-disabled={music.locked || undefined}>Conferir</button>
+          <button type="button" className="primary" aria-disabled={music.locked || !music.checked || undefined} onClick={music.apply}>Aplicar música</button>
         </div>
       </fieldset>
     </form>

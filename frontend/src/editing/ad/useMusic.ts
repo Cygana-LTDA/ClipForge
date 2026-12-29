@@ -3,6 +3,8 @@ import { adProblem, cancelVerticalAdJob, isActiveJob, isDefinitiveError, readMus
 import type { MusicJobPlan, MusicJobRequest, PendingMusicJob, Said, Track, TrackCatalog, VerticalAdDetail, VerticalAdMusicJob, VerticalAdMusicJobs } from './adApi'
 import { anchorGroups, defaultAnchor, isVideoName, suggestedAnchor, suggestedName, trackBlocker } from './adMusic'
 import type { Notice } from './AdParts'
+import { leaveAnswer, settlePending, useHere, useLateAnswer } from './lateAnswer'
+import { focusOn } from './useKeptFocus'
 
 /** The choice of a point written by hand. */
 export const CUSTOM = '__custom'
@@ -10,8 +12,14 @@ type Field = 'track' | 'anchor' | 'dropAt' | 'outputName'
 
 export type Music = ReturnType<typeof useMusic>
 
-/** The songs, the request of a version with one of them and the versions already made. `opened`: the tool was opened, so there is something to read. */
-export function useMusic(ad: VerticalAdDetail, opened: boolean) {
+const anotherWaits: Notice = { error: true, text: 'Um pedido ainda espera resposta. Envie de novo ou descarte, e depois faça este.' }
+const focusForm = () => focusOn('.desk-options .ad-form [type="submit"]')
+
+/**
+ * The songs, the request of a version with one of them and the versions already made. `opened`: the tool was opened, so there is something to read.
+ * `onLate`: a refusal that came while the person was in another ad.
+ */
+export function useMusic(ad: VerticalAdDetail, opened: boolean, onLate: (notice: Notice) => void) {
   const [catalog, setCatalog] = useState<TrackCatalog | null>()
   const [catalogProblem, setCatalogProblem] = useState<Said>()
   const [jobs, setJobs] = useState<VerticalAdMusicJobs>()
@@ -34,6 +42,7 @@ export function useMusic(ad: VerticalAdDetail, opened: boolean) {
   const [notice, setNotice] = useState<Notice>()
   const [playingId, setPlayingId] = useState('')
   const inFlight = useRef(false)
+  const here = useHere()
   const jobsRef = useRef<VerticalAdMusicJobs | undefined>(undefined)
 
   const applyJobs = useCallback((next: VerticalAdMusicJobs) => {
@@ -110,6 +119,7 @@ export function useMusic(ad: VerticalAdDetail, opened: boolean) {
   }
 
   function check() {
+    if (pending && !busy) { setNotice(anotherWaits); return }
     const value = buildRequest()
     if (!value) return
     void execute(async () => {
@@ -125,23 +135,39 @@ export function useMusic(ad: VerticalAdDetail, opened: boolean) {
       setPending(item); storePending(ad.slug, 'music', item)
       try {
         const job = await submitMusicJob(ad.slug, item)
-        setPending(null); storePending(ad.slug, 'music', null)
+        settlePending(ad.slug, 'music', item.key)
+        if (!here.current) { leaveAnswer(ad.slug, 'music', { key: item.key, settled: true }); return }
+        setPending(null)
         setPlan(undefined); setOutputName(null)
         setNotice({ text: 'Pedido feito. O andamento aparece em «Versões com música».' })
         const current = await readMusicJobs(ad.slug).catch(() => undefined)
         const base = current ?? jobsRef.current ?? { jobs: [] }
         applyJobs(base.jobs.some(entry => entry.id === job.id) ? base : { ...base, jobs: [job, ...base.jobs] })
       } catch (error) {
-        if (isDefinitiveError(error)) { setPending(null); storePending(ad.slug, 'music', null); setPlan(undefined) }
+        const settled = isDefinitiveError(error)
+        if (settled) settlePending(ad.slug, 'music', item.key)
+        if (!here.current) {
+          const said = adProblem(error)
+          leaveAnswer(ad.slug, 'music', { key: item.key, settled, notice: { ...said, error: true, text: `No pedido do vídeo «${item.request.outputName}»: ${said.text}` } })
+          return
+        }
+        if (settled) { setPending(null); setPlan(undefined) }
         throw error
       }
     })
   }
+  useLateAnswer(ad.slug, 'music', ({ key, settled, notice: late }) => {
+    if (settled) setPending(current => current?.key === key ? null : current)
+    if (late) onLate(late)
+    else setTurn(value => value + 1)
+  })
 
   function apply() {
+    if (busy) return
+    if (pending) { setNotice(anotherWaits); return }
     const value = buildRequest()
-    if (!value || pending) return
-    if (plan?.signature !== JSON.stringify(value)) { setNotice({ error: true, text: 'Algo mudou depois da conferência. Confira de novo antes de aplicar.' }); return }
+    if (!value) return
+    if (plan?.signature !== JSON.stringify(value)) { setNotice({ error: true, text: plan ? 'Algo mudou depois da conferência. Confira de novo antes de aplicar.' : 'Clique em «Conferir» antes de aplicar.' }); return }
     send({ key: crypto.randomUUID(), request: value })
   }
 
@@ -149,14 +175,15 @@ export function useMusic(ad: VerticalAdDetail, opened: boolean) {
     catalog, catalogProblem, tracks, track, jobs, jobsProblem, versions, groups, anchor, customAnchor, setCustomAnchor, dropAt, name, named: outputName !== null, setOutputName, errors, pending, busy, notice, anchorManual, effectiveDropAt,
     plan: plan?.value, checked: !!plan && plan.signature === JSON.stringify(draftRequest()), fallback: defaultAnchor(ad, track), locked: busy || !!pending,
     playing: versions.find(job => job.id === playingId), check, apply,
-    readAgain: () => setTurn(value => value + 1),
+    readAgain: () => { if (!busy) setTurn(value => value + 1) },
     hear: (id: string) => setPlayingId(id),
     pickTrack: (entry: Track) => { setTrackId(entry.id); autoAnchor(entry, numberIn(dropAt) ?? entry.dropAt); setErrors(current => ({ ...current, track: undefined })) },
     pickAnchor: (value: string) => { setAnchor(value); setAnchorManual(true) },
     suggestAnchor: () => { setAnchorManual(false); setAnchor(suggestion(track, effectiveDropAt)) },
     writeDropAt: (text: string) => { setDropAt(text); autoAnchor(track, numberIn(text) ?? track?.dropAt) },
-    sendAgain: () => { if (pending) send(pending) },
-    drop: () => { setPending(null); storePending(ad.slug, 'music', null) },
+    // The buttons of what waits go away with it.
+    sendAgain: () => { if (pending) { focusForm(); send(pending) } },
+    drop: () => { setPending(null); storePending(ad.slug, 'music', null); focusForm() },
     cancel: (job: VerticalAdMusicJob) => void execute(async () => {
       await cancelVerticalAdJob(job.id)
       setNotice({ text: 'Cancelamento pedido. O arquivo pela metade é apagado.' })

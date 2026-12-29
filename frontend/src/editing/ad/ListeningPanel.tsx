@@ -67,21 +67,21 @@ export function ListeningOptions({ listening, player }: { listening: Listening; 
         {selected.note && <div><dt>Nota</dt><dd>{selected.note}</dd></div>}
       </dl>
       <div className="ad-actions ad-decide">
-        <button type="button" className="primary" disabled={locked} onClick={() => listening.decide('confirmed')} aria-keyshortcuts="C">Confere</button>
-        {canReplace && <button type="button" className="secondary" disabled={locked} onClick={listening.openReplace} aria-keyshortcuts="T" aria-expanded={replacing}>Trocar legenda</button>}
+        <button type="button" className="primary" aria-disabled={locked || undefined} onClick={() => listening.decide('confirmed')} aria-keyshortcuts="C">Confere</button>
+        {canReplace && <button type="button" className="secondary" aria-disabled={locked || undefined} onClick={listening.openReplace} aria-keyshortcuts="T" aria-expanded={replacing}>Trocar legenda</button>}
         <button type="button" className="secondary" onClick={() => listening.step(1)} aria-keyshortcuts="J">Próximo</button>
       </div>
       {!canReplace && <p className="ad-muted">{selected.kind === 'cut-edge' ? 'Aqui a legenda não resolve: se a outra voz vazar, peça ao agente para mudar o corte.' : 'Este ponto não tem legenda para trocar.'}</p>}
       {replacing && <form className="ad-form" noValidate onSubmit={event => { event.preventDefault(); listening.submitReplace() }}>
         <label>Nova legenda
-          <input autoFocus value={listening.caption} maxLength={CAPTION_LIMIT + 20} aria-describedby="ad-caption-help ad-caption-error" aria-invalid={!!listening.captionError}
+          <input autoFocus value={listening.caption} readOnly={busy} maxLength={CAPTION_LIMIT + 20} aria-describedby="ad-caption-help ad-caption-error" aria-invalid={!!listening.captionError}
             onChange={event => listening.write(event.target.value)} />
         </label>
         <small id="ad-caption-help">{listening.caption.trim().length} de {CAPTION_LIMIT} letras</small>
         {listening.captionError && <p id="ad-caption-error" role="alert">{listening.captionError}</p>}
         <div className="ad-actions">
-          <button type="submit" className="primary" disabled={locked}>Gravar troca</button>
-          <button type="button" className="secondary" onClick={() => listening.setReplacing(false)}>Cancelar</button>
+          <button type="submit" className="primary" aria-disabled={locked || undefined}>Gravar troca</button>
+          <button type="button" className="secondary" onClick={listening.cancelReplace}>Cancelar</button>
         </div>
       </form>}
       {busy && <p role="status">Gravando…</p>}

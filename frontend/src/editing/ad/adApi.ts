@@ -205,10 +205,20 @@ export async function readTrackCatalog(signal?: AbortSignal) {
 /** Fetches the contact sheet as a blob so a 404 can be told apart from a failure. */
 export async function readPreviewImage(slug: string, signal?: AbortSignal) {
   const timeout = AbortSignal.timeout(30_000)
-  const response = await fetch(verticalAdPreviewUrl(slug), { signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
+  // Without `no-cache` the browser may give back the sheet that it already has, for as long as it thinks it is new.
+  const response = await fetch(verticalAdPreviewUrl(slug), { cache: 'no-cache', signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
   if (response.status === 404) return null
   if (!response.ok) throw await refusalOf(response)
   return response.blob()
+}
+
+/** What tells one file from the next at the same address: when it was written and its size. The body does not come. */
+export async function readFileStamp(address: string, signal: AbortSignal) {
+  const enough = new AbortController()
+  try {
+    const { ok, headers } = await fetch(address, { cache: 'no-store', signal: AbortSignal.any([signal, enough.signal, AbortSignal.timeout(15_000)]) })
+    return ok ? `${headers.get('Last-Modified') ?? ''}-${headers.get('Content-Length') ?? ''}` : undefined
+  } finally { enough.abort() }
 }
 
 export function submitListeningDecision(slug: string, pending: PendingDecision, signal?: AbortSignal) {
@@ -245,12 +255,14 @@ export function cancelVerticalAdJob(jobId: string) {
 // instead of recording a second decision or queueing a second job.
 const storagePrefix = `clipforge.vertical-ads.v1:${api}`
 
-export function readPending<T>(slug: string, kind: 'decision' | 'music'): T | null {
+type Kept = 'decision' | 'music' | 'decision-answer' | 'music-answer'
+
+export function readPending<T>(slug: string, kind: Kept): T | null {
   try { return JSON.parse(sessionStorage.getItem(`${storagePrefix}:${slug}:${kind}`) ?? 'null') as T | null }
   catch { return null }
 }
 
-export function storePending(slug: string, kind: 'decision' | 'music', value: unknown) {
+export function storePending(slug: string, kind: Kept, value: unknown) {
   try {
     const key = `${storagePrefix}:${slug}:${kind}`
     if (value === null) sessionStorage.removeItem(key)

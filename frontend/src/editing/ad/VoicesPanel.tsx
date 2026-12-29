@@ -10,13 +10,13 @@ const methods: Record<string, string> = { manual: 'marcado à mão', edit: 'do p
 /** Every phrase, with who says it. The map under the video shows the same in time. */
 export function VoicesShelf({ ad, voices: { map, problem, reading, readAgain } }: { ad: VerticalAdDetail; voices: Voices }) {
   if (problem) return <Trouble said={problem} onAgain={readAgain} />
-  if (reading) return <p role="status">Lendo o mapa de vozes…</p>
+  if (reading && !map) return <p role="status">Lendo o mapa de vozes…</p>
   if (!map) return <>
     <p>Este anúncio não tem mapa de vozes. Quando a gravação tem alguém falando fora do quadro, ele separa as duas vozes. Peça ao agente: «faça o mapa de vozes deste anúncio».</p>
     <AgentCommand ad={ad} of="voices" />
   </>
   return <>
-    <button type="button" className="mini-button ad-again" onClick={readAgain}>Atualizar mapa</button>
+    <button type="button" className="mini-button ad-again" aria-disabled={reading || undefined} onClick={() => { if (!reading) readAgain() }}>Atualizar mapa</button>
     {!map.phrases.length ? <p>O mapa não tem frases.</p> : <ol className="ad-list" aria-label="Frases">{map.phrases.map((phrase, index) => <li key={index} className="ad-phrase">
       <small><b data-speaker={phrase.speaker}>{speakerNames[phrase.speaker]}</b> {seconds(phrase.start)} a {seconds(phrase.end)} · {decibels(phrase.db)}</small>
       <span>{phrase.text}</span>
