@@ -13,7 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from testrunner import changes, commands, common, outputs, rendering  # noqa: E402
 import run_tests  # noqa: E402
 import scheduler  # noqa: E402
+import skills_catalog  # noqa: E402
 import suite_map  # noqa: E402
+
+TAUGHT_TEST = "test_check_skills.py::test_repository_follows_the_standard"
 
 
 def test_every_suite_points_at_something_that_exists():
@@ -133,16 +136,33 @@ def test_every_suite_has_a_first_guess_of_its_time():
 ])
 def test_changed_files_choose_their_suites(files, expected):
     plan, unmapped = suite_map.plan_changed(files)
-    if any(suite_map.LINKS.match(f) for f in files):           # code also asks for the links between the modules
-        focused = expected.get("scripts")
-        expected = {**expected, "scripts": [] if focused == [] else [*(focused or []), "test_boundaries.py"]}
+    # code also asks for the links between the modules, and what may be a function of the system, for the Skill that teaches it
+    for asks, tests in ((suite_map.LINKS, ["test_boundaries.py"]), (suite_map.TAUGHT, [TAUGHT_TEST])):
+        if any(asks.match(f) for f in files):
+            focused = expected.get("scripts")
+            expected = {**expected, "scripts": [] if focused == [] else [*(focused or []), *tests]}
     assert plan == expected
     assert unmapped == (files if not expected else [])
 
 
+@pytest.mark.parametrize("name, asks", [
+    (skills_catalog.ROUTES, True), (skills_catalog.NAVIGATION, True), *((name, True) for name in skills_catalog.NPM), ("audio/__main__.py", True), ("animation/render/tools/dxgi-adapters.ps1", True),
+    ("frontend/src/shared/api.ts", False), ("animation/src/runtime.ts", False), ("audio/tests/test_mistura.py", False), ("README.md", False)])
+def test_whoever_creates_a_function_runs_the_check_of_the_skills(name, asks):
+    """Only the test that reads the tree, never the whole suite because of it."""
+    chosen = suite_map.plan_changed([name])[0].get("scripts", [])
+    assert (TAUGHT_TEST in chosen) is asks
+
+
+def test_the_check_of_the_skills_is_called_by_all_that_the_catalogue_reads():
+    files = changes.git_lines(common.ROOT, "ls-files", "-z")
+    read = [f for f in files if f.endswith(skills_catalog.PROGRAM_SUFFIXES) and not skills_catalog.NOT_A_PROGRAM.search(f)]
+    assert len(read) > 100 and [f for f in read if not suite_map.TAUGHT.match(f)] == []
+
+
 def test_a_new_folder_with_code_still_asks_for_a_rule():
     plan, unmapped = suite_map.plan_changed(["pasta_nova/a.py"])
-    assert plan == {"scripts": ["test_boundaries.py"]} and unmapped == ["pasta_nova/a.py"]
+    assert plan == {"scripts": ["test_boundaries.py", TAUGHT_TEST]} and unmapped == ["pasta_nova/a.py"]
 
 
 def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests():
@@ -310,4 +330,4 @@ def test_a_piece_of_the_sound_calls_the_suite_of_who_takes_it_from_the_door():
 def test_the_door_of_the_sound_calls_the_two_tests_that_open_it():
     """Not everyone who comes in by it: every new function passes there, and what makes a name work is the file it comes from."""
     chosen, _ = suite_map.plan_changed(["audio/__init__.py"])
-    assert chosen == {"scripts": ["test_suite_map.py", "test_boundaries.py"], "audio": ["test_acervo_do_som.py"], "narration": ["test_porta.py"]}
+    assert chosen == {"scripts": ["test_suite_map.py", "test_boundaries.py", TAUGHT_TEST], "audio": ["test_acervo_do_som.py"], "narration": ["test_porta.py"]}

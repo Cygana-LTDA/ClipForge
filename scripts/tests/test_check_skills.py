@@ -9,6 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_skills  # noqa: E402
+import skills_catalog  # noqa: E402
 
 INDEX = '<html><body><main id="conteudo"><section id="contratos"></section><h4 id="cenario-3d-render"></h4></main></body></html>'
 AGENTS = f"""# Agents
@@ -388,7 +389,10 @@ FUNCTIONS = [
     ("som/__main__.py", "main()\n", "`python -m som` lista tudo o que toca"),
     ("tools/pinta.mjs", "main(process.argv)\n", "`pinta.mjs` desenha a folha de quadros"),
     ("frontend/src/shared/navigation.ts", "export const workspacePaths = {\n  demo: '/demo',\n} as const\n", "a tela `/demo` mostra o que está pronto"),
-    ("backend/src/Api/Deep/DemoEndpoints.cs", 'app.MapGroup("/api/demos").MapGet("/{id:guid}/resumo-curto", Run);\n', "`GET /demos/{id}/resumo-curto` diz o que falta"),
+    (skills_catalog.ROUTES, "/api/demos/{id:guid}/resumo-curto GET\n  responde Ok\n", "`GET /demos/{id}/resumo-curto` diz o que falta fazer"),
+    ("tools/capa.js", "main(process.argv)\n", "`capa.js` monta a capa do vídeo"),
+    ("tools/folha.ts", "main(process.argv.slice(2))\n", "`folha.ts` monta a folha de quadros"),
+    ("tools/liga.ps1", "Start-Process x\n", "`liga.ps1` abre o programa inteiro na tela"),
     ("animation/package.json", '{"scripts": {"folha": "node folha.ts"}}', "`npm run folha` mostra os quadros do documento"),
 ]
 
@@ -428,7 +432,80 @@ def test_an_internal_function_needs_a_reason_and_a_leftover_line_fails(tmp_path)
         repo = make_code(make_repo(tmp_path / folder, skill=skill), name, code)
         return rules(make_code(repo, "skills/internas.json", json.dumps(lines)))
     assert listed("a", {name: why}) == []
-    assert listed("b", {"tools/": why}) == []
+    assert listed("b", {"tools/*.py": why}) == []
+    assert listed("f", {"tools/": why}) == ["untaught", "internal"]          # a whole folder would hide the next program
+    assert listed("g", {"*.py": why}) == ["untaught", "internal"]            # and the star does not cross folders
     assert listed("c", {name: "interno"}) == ["internal"]
     assert listed("d", {name: why, "tools/sumiu.py": why}) == ["internal"]
     assert listed("e", {name: why}, SKILL + f"\n{lesson}.\n") == ["internal"]
+
+
+@pytest.mark.parametrize("code, names", [
+    ('for name in ("tocar", "medir-tudo"):\n    sub.add_parser(name)\n', ["tocar", "medir-tudo"]),
+    ('for name, text in (("tocar", "a"), ("medir-tudo", "b")):\n    sub.add_parser(name, help=text)\n', ["tocar", "medir-tudo"]),
+    ('def command(parent, name, text):\n    return parent.add_parser(name)\ncommand(sub, "tocar", "a")\ncommand(sub, name="medir-tudo", text="b")\n', ["tocar", "medir-tudo"]),
+    ('for name in ("a", "b"):\n    def command(parent, name): return parent.add_parser(name)\n    command(sub, name)\n', ["a", "b"]),
+    ("sub.add_parser(read_it())\n", [None]),
+])
+def test_a_subcommand_named_by_a_variable_is_seen(code, names):
+    assert skills_catalog.subcommands(code) == names
+
+
+def test_a_subcommand_whose_name_cannot_be_read_fails(tmp_path):
+    code = 'for name in names():\n    sub.add_parser(name)\nif __name__ == "__main__":\n    main()\n'
+    found = check_skills.Checker(make_code(make_repo(tmp_path, skill=SKILL + "\n`faz.py` corta o vídeo em partes iguais.\n"), "tools/faz.py", code)).run()
+    assert len(found) == 1 and "[untaught]" in found[0] and "tools/faz.py" in found[0]
+
+
+ROUTES = """# comentário
+/api/demos/ GET
+/api/demos/ POST
+/api/demos/{id:guid} GET
+/api/demos/{id:guid} DELETE
+/api/demos/{id:guid}/cancel POST
+/api/filmes/{id:guid}/cancel POST
+/api/filmes/{id:guid}/lados/{side} GET
+"""
+LEARNED = """
+- `GET /demos` traz a lista que existe agora.
+- `POST /demos` cria uma demonstração vazia nova.
+- `DELETE /demos/{id}` apaga uma delas sem volta.
+- `/demos/{id}/cancel` para a que está rodando.
+- Em `/filmes/{id}`, `…/cancel` para o filme em andamento.
+- Ouça cada um em `/lados/antes` e `/lados/depois`, com fone.
+"""
+
+
+@pytest.mark.parametrize("without, missing", [
+    ("", []),
+    ("- `GET /demos` traz a lista que existe agora.\n", []),                      # the address alone reads, whatever verb is beside it
+    ("- `POST /demos` cria uma demonstração vazia nova.\n", ["POST /api/demos"]),
+    ("- `DELETE /demos/{id}` apaga uma delas sem volta.\n", ["DELETE /api/demos/{id}"]),
+    ("- `/demos/{id}/cancel` para a que está rodando.\n", ["POST /api/demos/{id}/cancel"]),       # a word already taught for another thing
+    ("- Em `/filmes/{id}`, `…/cancel` para o filme em andamento.\n", ["POST /api/filmes/{id}/cancel", "GET /api/filmes/{id}/lados/{side}"]),
+    ("- Ouça cada um em `/lados/antes` e `/lados/depois`, com fone.\n", ["GET /api/filmes/{id}/lados/{side}"]),
+])
+def test_a_route_is_taught_by_its_verb_and_its_address(tmp_path, without, missing):
+    repo = make_code(make_repo(tmp_path, skill=SKILL + LEARNED.replace(without, "")), skills_catalog.ROUTES, ROUTES)
+    found = [p.partition("(api) ")[2].partition(": ")[0] for p in check_skills.Checker(repo).run()]
+    assert found == missing
+
+
+@pytest.mark.parametrize("text, fails", [
+    ("Veja também `tools/faz.py`.", True),
+    ("Veja também `tools/faz.py`.\nOutra frase, comprida, sobre um assunto qualquer.", True),
+    ("O programa `tools/faz.py`\ncorta o vídeo em partes iguais.", False),
+])
+def test_a_name_in_an_empty_sentence_teaches_nothing(tmp_path, text, fails):
+    name, code, _ = FUNCTIONS[0]
+    assert rules(make_code(make_repo(tmp_path, skill=f"{SKILL}\n{text}\n"), name, code)) == (["untaught"] if fails else [])
+
+
+# --- the links of docs/index.html to the Skills -------------------------------------------------
+
+@pytest.mark.parametrize("target, fails", [("clipforge-demo/SKILL.md", False), ("clipforge-demo/references/guide.md", False), ("clipforge-antiga/SKILL.md", True), ("clipforge-demo/SKILL.md#sumiu", True)])
+def test_a_broken_link_of_the_architecture_page_to_a_skill_fails(tmp_path, target, fails):
+    repo = make_repo(tmp_path)
+    index = repo / "docs" / "index.html"
+    index.write_text(index.read_text(encoding="utf-8") + f'\n<a href="../skills/{target}">Skill</a>\n', encoding="utf-8")
+    assert rules(repo) == (["link"] if fails else [])

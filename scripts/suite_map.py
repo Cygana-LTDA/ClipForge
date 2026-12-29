@@ -401,6 +401,13 @@ NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar
 # file has tests, and this one would say it of a new folder that has none. The links of a test are not looked at.
 LINKS = re.compile(r"(?!(?:.*/)?tests?/).*\.(py|tsx?|mjs|cjs|js|cs|csproj)$|scripts/boundaries\.json$")
 LINK_TESTS: dict[str, list[str]] = {"scripts": ["test_boundaries.py"]}
+# What scripts/skills_catalog.py reads to know what the system does: the record of the routes, the screens, the npm commands
+# and any file that may be a program. Whoever creates a function finds out there that no Skill teaches it, and not the next
+# person who changes a text. The routes come from the record, never from the C# code: RouteRecordTests.cs asks for it first.
+# test_suite_map.py keeps this line equal to what the catalogue reads.
+TAUGHT = re.compile(r"(?!(?:animation|frontend)/src/|(?:.*/)?(?:tests?|fixtures|examples|_arquivadas)/).*\.(py|ts|mjs|cjs|js|ps1)$"
+                    r"|backend/tests/ClipForge\.Api\.Tests/Fixtures/api-routes\.txt$|frontend/src/shared/navigation\.ts$|animation/package\.json$")
+TAUGHT_TESTS: dict[str, list[str]] = {"scripts": ["test_check_skills.py::test_repository_follows_the_standard"]}
 
 
 def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
@@ -417,9 +424,10 @@ def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
                     wanted.setdefault(suite, []).append(args)
         if not matched:
             unmapped.append(path)
-    if any(LINKS.match(name.replace("\\", "/")) for name in files):
-        for suite, tests in LINK_TESTS.items():
-            wanted.setdefault(suite, []).append(tests)
+    for asks, tests_of in ((LINKS, LINK_TESTS), (TAUGHT, TAUGHT_TESTS)):
+        if any(asks.match(name.replace("\\", "/")) for name in files):
+            for suite, tests in tests_of.items():
+                wanted.setdefault(suite, []).append(tests)
     for one, suite in ((RUNNER_PART, "scripts"), (AD_BUILD_FILE, "vertical-ad")):
         if len({name for name in files if one.match(name.replace("\\", "/"))}) > 1:
             wanted[suite].append(None)

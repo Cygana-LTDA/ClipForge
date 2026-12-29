@@ -60,6 +60,7 @@ EXCEPTIONS: dict[str, dict[str, str]] = {}
 LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
 # Only the architecture reference counts: other index.html files (the animation runtime
 # bundle, prototypes) are not docs/index.html. "#<anchor>" and "#…" are placeholders.
+DOCS_LINK_RE = re.compile(r'href="(\.\./skills/[^"]+)"')
 INDEX_REF_RE = re.compile(r"docs/index\.html(#\S*)?")
 INDEX_ANCHOR_RE = re.compile(r"docs/index\.html#([A-Za-z0-9_-]+)")
 # Citations that live outside Markdown links. A path under a Skill must exist (in any tracked file);
@@ -243,6 +244,17 @@ class Checker:
                 elif dest.suffix == ".html" and anchor not in self.html_anchors(dest):
                     self.problem(path, n, "link", f"âncora inexistente: {target}")
 
+    def check_docs_links(self) -> None:
+        """The architecture page sends people to the Skills, and a Skill that was joined to another leaves the link behind."""
+        for n, line in enumerate(self.index.read_text(encoding="utf-8").splitlines(), 1) if self.index.is_file() else ():
+            for target in DOCS_LINK_RE.findall(line):
+                file_part, _, anchor = target.partition("#")
+                dest = (self.index.parent / file_part).resolve()
+                if not dest.exists():
+                    self.problem(self.index, n, "link", f"link para arquivo inexistente: {target}")
+                elif anchor and dest.suffix == ".md" and anchor.lower() not in self._anchor_cache.setdefault(dest, md_anchors(dest)):
+                    self.problem(self.index, n, "link", f"âncora inexistente: {target}")
+
     def check_index_refs(self, path: Path, skill: str | None) -> None:
         """No whole-index reads: every mention of index.html carries an anchor that exists."""
         for n, line in strip_code(path.read_text(encoding="utf-8")):
@@ -397,7 +409,7 @@ class Checker:
         catalog = skills_catalog.functions(self.repo, self.tracked_files(), lambda rel: "\n".join(self.lines_of(rel)))
         missing = skills_catalog.untaught(catalog, skills_catalog.lessons(self.skill_dirs()))
         internal = skills_catalog.internal(self.repo)
-        covers = {key: {f.key for f in missing if f.key == key or key.endswith("/") and f.key.startswith(key)} for key in internal}
+        covers = {key: {f.key for f in missing if skills_catalog.covers(key, f)} for key in internal}
         where = self.repo / skills_catalog.INTERNAL
         for item in missing:
             if not any(item.key in found for found in covers.values()):
@@ -541,6 +553,7 @@ class Checker:
         for skill in sorted(routed):
             if not (self.skills_dir / skill / "SKILL.md").exists():
                 self.problem(self.repo / "AGENTS.md", None, "routing", f"a tabela de roteamento cita uma Skill que não existe: {skill}")
+        self.check_docs_links()
         self.check_requests_apart()
         self.check_catalog()
         self.check_channels()

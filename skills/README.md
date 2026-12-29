@@ -53,7 +53,8 @@ metadata:
    (ou `references/<arquivo>.md, "Título"`), o título precisa ser um cabeçalho do arquivo (pode
    ser só o começo dele), e todo caminho `skills/<skill>/(references|scripts)/…` citado em
    qualquer arquivo precisa existir. `CHANGELOG.md`, os planos em `docs/planos/` e
-   `docs/pendencias.md` ficam de fora: registram nomes de outra época.
+   `docs/pendencias.md` ficam de fora: registram nomes de outra época. Na página da arquitetura, os links para `../skills/` também
+   precisam existir.
 7. **O que é comum a várias Skills vira uma reference compartilhada**, citada por todas,
    nunca uma cópia (exemplo: a fila da máquina em
    [`clipforge-vertical-ad/references/fila-da-maquina.md`](clipforge-vertical-ad/references/fila-da-maquina.md)).
@@ -93,10 +94,19 @@ metadata:
     escolhe»** (o que está aberto, com exemplos bem diferentes entre si e chamados de exemplo). Também aponta o passo
     comum e manda procurar na [biblioteca](clipforge-asset-library/SKILL.md) antes de fazer algo novo. As outras escrevem
     `creates: "no: <motivo>"`.
-15. ✔ **Toda função do sistema tem uma Skill que a ensina.** O verificador tira do código a lista de programas,
-    subcomandos, telas e rotas (`scripts/skills_catalog.py`) e reprova o que nenhum arquivo alcançado pelos links de uma
-    Skill cita com uma explicação. Citar não é ensinar: diga para que serve, quando usar e o limite. O que nenhum agente
-    usa vai para `skills/internas.json` com o motivo; linha que sobra ali também reprova.
+15. ✔ **Toda função que o verificador enxerga tem uma Skill que a ensina, ou uma linha em `skills/internas.json`.** Ele monta a
+    lista (`scripts/skills_catalog.py`) com: programas em Python, Node e PowerShell; subcomandos, também os que saem de uma
+    lista ou de uma função do próprio arquivo; comandos npm da animação; telas; e as rotas da API, com verbo e endereço,
+    tiradas do registro `api-routes.txt`, que um teste da API mantém verdadeiro. Reprova o que nenhum arquivo alcançado pelos
+    links de uma Skill cita com uma explicação. Citar não é ensinar: diga para que serve, quando usar e o limite.
+    - **Rota.** O endereço pode ser curto (`…/cancel`): vale para a base escrita mais perto, na mesma linha ou antes dela. O
+      verbo só é preciso quando o endereço tem mais de um e a rota muda algo. Quem ensina uma lista já ensina a ler um item dela.
+    - **`skills/internas.json`** é para o que nenhum agente usa, com o motivo, um arquivo por linha. `*` vale por um nome só
+      (`historias/*/video.py`), nunca por uma pasta inteira. Linha que sobra também reprova.
+    - **O que ele não vê:** opção nova num comando (`--x`) e campo novo num corpo ou num documento; botão ou painel novo numa
+      tela que já existe; subcomando lido à mão de `sys.argv` ou `process.argv`, sem `add_parser`; programa `.sh`, `.bat` ou
+      em C#; função de uma biblioteca, como um efeito ou uma peça do acervo; e se a explicação está certa ou basta. Nada
+      disso reprova: quem cria escreve o capítulo, e quem revisa confere.
 16. ✔ **Skill nova se justifica.** `metadata.why-own-skill` cita a Skill existente mais próxima e diz por que o trabalho
     não é um capítulo dela.
 
