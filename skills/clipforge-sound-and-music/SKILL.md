@@ -2,8 +2,8 @@
 name: clipforge-sound-and-music
 description: Cria efeitos e música por código, escolhe, mede e mistura som no ClipForge, e diz onde trocar a trilha de cada tipo de vídeo. Use quando o pedido é sobre som - trilha, efeito sonoro, volume, toque de robô, voz num lugar. Gerar a voz é da clipforge-narration-producer; limpar a voz de uma gravação é da Edição.
 metadata:
-  version: "1.0.1"
-  requests: "troca a música desse vídeo; faz uma trilha mais calma; preciso de um som de porta batendo; a música está alta demais; põe um toque de robô na voz; mistura a voz com a trilha"
+  version: "1.0.2"
+  requests: "troca a música desse vídeo; faz uma trilha mais calma; preciso de um som de porta batendo; a música está alta demais; põe um toque de robô na voz; mistura a voz com a trilha; põe um barulho quando X aparece"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-story-animation nem de clipforge-vertical-ad: os mesmos comandos de som servem a todos os módulos, e o pedido costuma chegar só como «troca a música»."
 ---
@@ -50,12 +50,12 @@ O caminho depende de onde o vídeo foi feito. A imagem não muda em nenhum deles
 | Fazer uma faixa num clima, com duração, virada, cortes na batida, escala e acordes | `clima`: [criar som](references/criar-som.md#trilha-por-clima) |
 | Escrever uma música presa às cenas e às falas, ou só o tema da marca | `compor`, `provar`, `tema`, `medido`: [criar som](references/criar-som.md#música-escrita-para-um-vídeo) |
 | Fazer um efeito novo | [criar som](references/criar-som.md#efeito-novo) |
-| Pôr efeitos no tempo do vídeo, sozinhos ou com a música | `pista` |
+| Gravar num WAV só os efeitos, no tempo do vídeo | `pista` |
 | Juntar vozes, música e efeitos num vídeo, com a música cedendo à fala e cada voz num lugar | `mixar`: [mixar](references/mixar.md) |
 | Medir volume, pico e cliques | `medir` |
 | Pôr um toque de robô numa voz | `robo --dose` de 0 a 1 |
 
-Hoje o programa **não** faz: ouvir ou julgar o som, separar a música da voz num arquivo pronto, cantar, nem pôr efeito sonoro numa sequência da Edição.
+Hoje o programa **não** faz: ouvir ou julgar o som, separar a música da voz num arquivo pronto, cantar, nem ter uma faixa de efeito na sequência da Edição ([o que dá para fazer lá, e o que se perde](../clipforge-editorial-editing/references/musica-sob-a-fala.md#efeito-sonoro-numa-sequência)).
 
 ## Você escolhe
 

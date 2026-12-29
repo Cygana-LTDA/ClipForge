@@ -2,7 +2,7 @@
 name: clipforge-animation-composer
 description: Conduz uma animação narrada do ClipForge, em pé ou deitada, do tema ao MP4 - narrativa em cenas aprovada, narração, documento, prévia, ajuste por cena e render. Use para "faça uma animação sobre X" e para vídeo narrado em pé (TikTok, Reels, Shorts); não para produção deitada com pauta e dossiê, carrossel, vídeo gravado ou template novo.
 metadata:
-  version: "0.7.1"
+  version: "0.7.2"
   requests: "faz uma animação sobre X; faz um vídeo narrado em pé sobre X; quero um vídeo narrado para o TikTok; explica esse assunto com uma animação; muda a cena tal da animação; faz um vídeo de curiosidade com mapa e gráfico"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-animation-engine: lá está a mecânica do motor, e aqui a condução com o usuário, do tema às aprovações."
@@ -177,12 +177,24 @@ relatório final.
 
 Com a narrativa aprovada, produza a narração pelo pipeline de produção e
 espere a transcrição Whisper: o WAV gerado e **a transcrição imutável dele**
-são a autoridade temporal ([`narration.md`](references/narration.md)). O
-`composer.py narrate` faz a cadeia em raiz descartável; na raiz real, use as
-Skills de produção e o `/production` (aprovações do usuário).
+são a autoridade temporal ([`narration.md`](references/narration.md)). Antes da
+voz, a produção pede três aprovações: briefing, pesquisa e roteiro.
+
+- **Raiz real** (`data/`, a API da porta 5187), onde nasce a peça que o usuário
+  vai usar: quem aprova é ele, em `/production/{id}`. Siga
+  [a raiz real, passo a passo](references/narration.md#raiz-real-passo-a-passo),
+  que serve também ao vídeo em pé.
+- **Raiz descartável** (outra API, noutra porta, com banco vazio), para prova e
+  teste: [como abrir](references/narration.md#raiz-de-dados-descartável-provas-e-testes).
+  Ali o `narrate` faz a cadeia inteira.
+
+`--scratch-approve` aprova as três etapas sozinho. Na raiz real, só quando o
+usuário disser que você pode aprovar essas etapas por ele. O «aprovado» do passo 2
+é da narrativa e não é essa ordem.
 
 ```powershell
-& $py $c narrate narrative.json --out work --api http://127.0.0.1:5187 --scratch-approve
+# raiz descartável, na porta 5199; na raiz real, --scratch-approve só com ordem dita pelo usuário
+& $py $c narrate narrative.json --out work --api http://127.0.0.1:5199 --scratch-approve
 & $py $c words work/transcript.json        # índice, palavra, segundos, quadros
 & $py $c align narrative.json work/transcript.json   # wordStart/wordEnd propostos por cena
 ```

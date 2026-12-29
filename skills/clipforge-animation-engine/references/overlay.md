@@ -10,8 +10,8 @@ overlay com o FFmpeg. Especificação normativa:
 ## Antes de começar
 
 - O overlay sai de uma **revisão salva**. Escreva o documento com cenas de
-  camadas (ou templates) cujas entradas tenham `constraints.alpha: true` no
-  manifesto (`GET /api/animation/manifest`). Template ou elemento com alpha
+  camadas cujos elementos tenham `constraints.alpha: true` no
+  manifesto (`GET /api/animation/manifest`). O que tem alpha
   `false` desenha fundo de quadro inteiro e é recusado. Aceitam alpha os
   elementos que só desenham as próprias formas: `text.*` (pill, número,
   legenda, SelectionBox, faixa de título, texto digitado), `label.*` (chip,
@@ -22,12 +22,11 @@ overlay com o FFmpeg. Especificação normativa:
 - **Sem áudio.** Revisão com `audio.narration`, `audio.music` ou
   `audio.sonify` é recusada (`overlay.audio_not_allowed`). O som continua o da
   sequência. **Regra decidida** pelo usuário em 15/12/2026: manter a recusa.
-  A sequência tem o som da gravação e uma música sob a fala, e mais nada: não
-  recebe narração nem efeito sonoro, e B-roll entra mudo. Se o gráfico pede um
-  efeito, diga isso antes de montar e aponte onde o ClipForge põe efeito: no
-  [anúncio vertical](../../clipforge-vertical-ad/SKILL.md) e na
-  [história](../../clipforge-sound-and-music/SKILL.md). Não tente contornar a
-  recusa nem mover o áudio da animação para a mixagem.
+  A sequência tem o som da gravação e uma música sob a fala: não recebe
+  narração, não tem faixa de efeito, e B-roll entra mudo. Se o gráfico pede um
+  efeito, diga isso antes de montar e mostre
+  [o que dá para fazer, com as perdas](../../clipforge-editorial-editing/references/musica-sob-a-fala.md#efeito-sonoro-numa-sequência).
+  Não tente contornar a recusa nem mover o áudio da animação para a mixagem.
 - **30 fps nos dois lados.** O quadro `k` do trecho é o quadro `fromFrame + k`
   da animação e aparece no quadro `startFrame + k` da sequência. Nada é
   reamostrado. Para alinhar com uma fala da sequência, ache o quadro da palavra

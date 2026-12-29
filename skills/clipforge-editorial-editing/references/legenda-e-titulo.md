@@ -21,7 +21,19 @@ O trecho vindo de **Original inteiro** entra sem legenda. Para criar, use `word-
 
 ## Destaque e fonte pesada
 
-Vão em `finish-text`, no mesmo trecho:
+Vão em `finish-text` (na tela, **Estilizar título e legendas**), no mesmo trecho.
+
+**`settings` troca o grupo inteiro.** Leia antes o que o trecho já tem (título, `titleStyle`, `captionStyle`, `keys`, `highlight`) e mande tudo de novo com a mudança: o que ficar de fora some. Vale também para `finish-video`, `finish-audio` e `mix-track`.
+
+Os controles na tela:
+
+| Campo | Controle |
+|---|---|
+| `highlight` | **Destacar a palavra que está sendo falada**, com **Cor da palavra falada** e **Tamanho da palavra falada (%)** |
+| `highlight.box` | **Pôr uma caixa em volta da palavra falada**; pede **Personalizar tipografia das legendas** ligado e **Fundo do texto** desligado |
+| `box.border` | **Só o contorno da caixa** |
+| `box.enterScale` | **Palavra sozinha na tela entra menor** |
+| `captionStyle.weight` | **Peso acima do negrito** |
 
 - `settings.highlight` com `color` e `scale` (1 a 1,5) acende só a palavra falada. Os dois campos são obrigatórios. Sem `highlight`, a legenda fica parada. O espaço para a palavra crescer já fica reservado: a linha não treme e nada encosta. Em troca, quanto maior a escala, mais afastadas ficam as palavras, e a linha pode quebrar antes. Veja um quadro com a palavra mais longa.
 - `highlight.box` põe uma caixa atrás da palavra falada. Pede `color`, `radius` (0 a 80), `paddingX` e `paddingY` (0 a 60), `moveFrames` (0 a 15) e `overshoot` (0 a 0,3); `border` e `enterScale` são opcionais. Só funciona com `captionStyle.box: false`. Cores e medidas são escolha: veja um quadro. [Regras](../../../docs/index.html#legenda-caixa)

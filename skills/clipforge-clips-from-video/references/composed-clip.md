@@ -72,7 +72,7 @@ Fields, limits and two very different examples: [`#api-montagem-clipe`](../../..
 
 **Music is a choice, never a default.** Without `music` the clip only has the sound of the recording. With it, one local file goes under the speech and can go down while someone talks. Use only a file the user named and authorized: nothing is searched or downloaded. Import it first and write its `assetId` in the document. How to import, choose and check it: [`clipforge-editorial-editing`](../../clipforge-editorial-editing/references/musica-sob-a-fala.md) (in Portuguese).
 
-Save the document outside Git, in the channel's work folder or in `artifacts/`.
+Save the document outside Git, in the channel's work folder or in `artifacts/`. The API does not keep it.
 
 ## 5. Simulate, save, look
 
@@ -102,4 +102,6 @@ A long original can then give its space back: keep the used stretches and, only 
 | Warning that a cut drops a word | Move the cut to the edge of the word, or cut by `words`. |
 | Warning that a colour almost vanishes | Look at the frame it names. Offer another colour, an outline or another height; the user may also keep it. |
 | The person leaves the window | Add a point where they leave, or shorten the segment. |
-| A small correction in a finished clip | Use the [editorial editing Skill](../../clipforge-editorial-editing/SKILL.md): the clip is an ordinary sequence. |
+| A small correction in a finished clip | Use the [editorial editing Skill](../../clipforge-editorial-editing/SKILL.md): the clip is an ordinary sequence. A segment there only gets shorter. |
+| The clip cuts off speech that has to come back | Change the seconds in the document and apply it again, or see [the three ways](../../clipforge-editorial-editing/references/corte-ou-sequencia.md#trazer-de-volta-uma-fala-cortada) (in Portuguese). |
+| The JSON of the clip is lost, or nobody knows which clip it is | [Read it back from the saved version](../../clipforge-editorial-editing/references/corte-ou-sequencia.md#o-json-do-clipe-montado-se-perdeu), or [find it by date](../../clipforge-editorial-editing/references/corte-ou-sequencia.md#achar-o-clipe-de-ontem) (in Portuguese). |

@@ -81,10 +81,23 @@ Não há voz de mulher em português, voz de criança nem outro idioma.
 
 Um nome novo na lista, com as outras vozes no lugar, é mudança de código.
 
+### Testar outra descrição e voltar
+
+1. **Teste longe da API do usuário.** Suba outra, com banco vazio, que nasce com a descrição nova. A dele não muda nem reinicia:
+
+   ```powershell
+   $env:Narration__Gpu__DesignedVoiceDescription = '<a pessoa descrita em inglês>'
+   .venv\Scripts\python.exe scripts/dev_server.py api --port 5199 --minutes 60
+   ```
+
+   Noutro terminal, gere as falas com `composer.py voice-test … --voice voxcpm2-design/voxcpm2:designed-ptbr --api http://127.0.0.1:5199` ([exemplo](../../clipforge-animation-composer/references/narration.md#escolher-a-voz)). Os WAVs ficam em `--out`. Para outra descrição, feche a API, troque o texto e suba de novo. Fechar o terminal desfaz tudo.
+2. **O usuário ouviu e escolheu.** Guarde antes o texto que vale na API dele: o da variável, se ela existir, senão o do `appsettings.json`. Com o sim dele, ponha o novo na variável e reinicie a API.
+3. **Voltar.** Tire a variável, e volta a valer o `appsettings.json`; ou reponha o texto guardado, igual letra por letra. Reinicie. Os perfis antigos voltam a gerar, e os feitos com a outra descrição param.
+
 **Pediram uma voz que não existe?** Diga que não existe e ofereça, para o usuário escolher:
 
-1. a mais próxima da tabela, num teste curto com a fala do vídeo;
-2. outra descrição para a voz desenhada, quando o idioma é português;
+1. a mais próxima da tabela, num teste curto com a fala do vídeo. Para voz de mulher em português isso quase não atende: fora o clone do usuário, só há a voz desenhada, que é de homem de uns 30 anos. Diga isso e ofereça logo a segunda;
+2. [outra descrição para a voz desenhada](#testar-outra-descrição-e-voltar), quando o idioma é português;
 3. a gravação de uma pessoa que concorde; o vídeo que recebe gravação é o de [história](../../clipforge-story-animation/references/voz-e-som.md#1-conseguir-as-falas) ou o gravado, não a produção narrativa;
 4. contar sem voz, se o tipo de vídeo deixar.
 

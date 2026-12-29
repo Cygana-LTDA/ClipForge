@@ -2,7 +2,7 @@
 name: clipforge-narrative-production
 description: Faz um vídeo narrado deitado (16:9) na Produção narrativa do ClipForge, do tema ao pacote para upload manual, com pauta, dossiê de fontes, roteiro, imagem por cena, render, títulos, capa e aprovações gravadas, ou só uma dessas etapas. Vídeo narrado em pé, ou animação sem dossiê, é da clipforge-animation-composer; cortes e geração da voz têm Skill própria.
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   requests: "faz um vídeo narrado deitado sobre X, com pesquisa e roteiro; compara esses temas para uma produção; organiza as pautas; monta o dossiê com fontes; escreve o roteiro da produção; monta e renderiza a produção; faz título, descrição e capa"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-animation-composer: aqui a peça passa por briefing, dossiê, roteiro e aprovações gravados na API, com revisões próprias, e pode nem ter animação."
@@ -15,8 +15,17 @@ Uma produção é um projeto da API com etapas e revisões que não mudam depois
 ## Antes de criar
 
 1. Confira se é aqui: esta Skill só faz vídeo deitado e grava pauta, dossiê e aprovações. O pedido fala em TikTok, Reels ou Shorts, ou em vídeo em pé? É da [`clipforge-animation-composer`](../clipforge-animation-composer/SKILL.md). O pedido não diz o formato? Pergunte onde vai passar. Depois, identifique a instância local, a produção ou a pauta, e até onde o usuário pediu para ir. Consulte a API antes de continuar um trabalho anterior.
-2. Antes do roteiro, tenha o estilo do canal: a ficha aprovada ou o [passo comum](../../canais/README.md) com o usuário. O teste pequeno do roteiro é um parágrafo para ler em voz alta.
-3. Antes de fazer uma imagem, uma trilha ou uma peça, [procure na biblioteca](../clipforge-asset-library/SKILL.md) o que já existe.
+2. **Deitado e com fontes também sai como animação.** As duas pesquisam e narram. Mostre a diferença, porque o usuário costuma não saber que há escolha:
+
+   | | Aqui | [Animação](../clipforge-animation-composer/SKILL.md) deitada |
+   |---|---|---|
+   | Imagem | um arquivo por parágrafo: foto, vídeo ou peça pronta | cenas desenhadas pelo motor, com a mídia do usuário se ele quiser |
+   | Música | não | sim, do catálogo |
+   | Legenda | o parágrafo inteiro | por palavra, se ele quiser |
+   | Decisões do usuário | duas por parágrafo e mais seis: [66 a 126 em 10 minutos](references/operacao.md#quantas-decisões) | narrativa, briefing, pesquisa, roteiro, voz e vídeo, em qualquer duração |
+   | No fim | MP4 com títulos, descrição, capa e créditos num ZIP | MP4 |
+3. Antes do roteiro, tenha o estilo do canal: a ficha aprovada ou o [passo comum](../../canais/README.md) com o usuário. O teste pequeno do roteiro é um parágrafo para ler em voz alta.
+4. Antes de fazer uma imagem ou uma peça, [procure na biblioteca](../clipforge-asset-library/SKILL.md) o que já existe.
 
 ## O programa exige
 

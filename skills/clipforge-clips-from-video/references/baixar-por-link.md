@@ -24,7 +24,7 @@ O ClipForge baixa links individuais de YouTube, Twitch, TikTok, Instagram, Vimeo
 ```
 
 - `format`: `video` cria um projeto; `audio` devolve um MP3 em `GET /downloads/{id}/audio` e não cria projeto.
-- `quality`, só para vídeo: `best`, `2160p`, `1440p`, `1080p`, `720p`, `480p` ou `360p`. É um teto: sai a melhor que existir até ali.
+- `quality` é obrigatório para vídeo, e sem ele a API recusa: `best`, `2160p`, `1440p`, `1080p`, `720p`, `480p` ou `360p`. É um teto. Pediram «sem mexer em nada» ou «na melhor qualidade»? Use `best`. O programa procura primeiro a versão em H.264, que pode ser menor que a maior do site: confira `width` e `height` do projeto e diga o tamanho que veio.
 - `authorizationType`: `Uso próprio`, `Licença aberta`, `Autorização do titular` ou `Domínio público`, como na tela. Em `authorizationNotes`, escreva de onde veio.
 - `startSeconds` e `endSeconds` vão os dois ou nenhum, só para vídeo e só depois que uma live terminou. O arquivo pode começar alguns segundos antes do pedido, no quadro-chave anterior, e **o segundo zero do projeto é o começo do arquivo baixado** ([`#fonte-intervalo`](../../../docs/index.html#fonte-intervalo)).
 - O mesmo vídeo já importado responde 409 com o `projectId`: use esse projeto. Cada intervalo conta como uma fonte própria.
@@ -34,15 +34,15 @@ O vídeo vai para `Clips\Originais`. É original: não mova, não renomeie e nã
 
 ## Só o trecho, sem enfeite
 
-Para quem quer o pedaço como foi gravado, sem legenda, título nem barra. O começo exato e a imagem intocada não vêm juntos: escolha com o usuário.
+Para quem quer o pedaço como foi gravado, sem legenda, título nem barra. O começo exato e a imagem intocada não vêm juntos. Se o pedido já escolheu («sem mexer em nada», «começa exatamente aqui», «para o TikTok»), siga e diga o que se perde. Pergunte só quando ele pede as duas coisas ou nenhuma.
 
 | Entrega | Começo | Imagem |
 |---|---|---|
 | O arquivo baixado, em `Clips\Originais` (copie, não mova) | pode vir alguns segundos antes | a que a plataforma mandou, sem refazer |
 | [Corte simples](simple-cuts.md) com `--no-subtitles --no-number --no-title --no-progress` e `--background` | exato, até 180 s | sempre em pé, 1080 × 1920: `blur` mostra tudo sobre o fundo desfocado, `full-screen` perde as laterais |
-| [Clipe montado](composed-clip.md) sem `captions`, `titles`, `music` nem `volume` | exato, até 20 min | em pé, ou deitado em 1920 × 1080 com `format: "horizontal"` |
+| [Clipe montado](composed-clip.md) sem `captions`, `titles`, `music` nem `volume` | exato, até 20 min | em pé, 1080 × 1920, ou deitado, 1920 × 1080, com `format: "horizontal"`; sempre a 30 quadros por segundo |
 
-- **Para uma gravação deitada, o clipe montado deitado é o mais fiel.** Quem corta por segundos não precisa de transcrição. Gravação que não é 16:9 pede o campo `original`.
+- **Para uma gravação deitada, o clipe montado deitado é o mais fiel.** Uma gravação em 4K ou a 60 quadros por segundo perde isso nele, e só o arquivo baixado guarda. Quem corta por segundos não precisa de transcrição. Gravação que não é 16:9 pede o campo `original`.
 - **Ache o começo antes de cortar.** A API não diz quanto o arquivo começou antes do pedido. Veja os primeiros quadros com `GET /projects/{id}/source-frame?seconds=` e conte os segundos a partir do arquivo baixado, não do vídeo da internet.
 - **O que o programa não faz:** cortar no quadro exato e manter o tamanho e os bytes do original. Diga isso se o usuário pedir os dois.
 

@@ -14,6 +14,37 @@ A área **Edição** guarda duas coisas com o mesmo nome de «edição», e cada
 
 Um corte vira trecho de uma sequência por **Revisões salvas de cortes**. Dali em diante são separados: mudar um não muda o outro.
 
+## Trazer de volta uma fala cortada
+
+Num corte simples, mude as [bordas](../../clipforge-clips-from-video/references/editor-do-corte.md#mudar-o-começo-ou-o-fim). Numa sequência, um trecho **não cresce**: `trim` só tira. O original continua inteiro, e há três caminhos:
+
+1. **Acabou de cortar.** **Desfazer última montagem** (`undo`), ou torne atual uma versão anterior no histórico. O que foi feito depois dela sai junto.
+2. **É um clipe montado e você tem o JSON.** Mude `startSeconds` ou `endSeconds` do trecho e aplique o documento de novo, com a versão atual em `expectedCurrentRevisionId`. Ele substitui a sequência: ajustes feitos na Edição depois da montagem não vêm. É também o caminho da tela dividida, que são dois trechos ao mesmo tempo.
+3. **Pela sequência**, no mesmo lote:
+   - `insert` (**Inserir trecho**, origem **Original**, por **Índices de palavras**), com `atFrame` no começo do trecho antigo e `placement: "ripple"`. Em `words`, vá da primeira palavra que falta até a última do trecho antigo; o trecho novo acaba junto com ela. Inserir só a palavra que falta come a pausa entre ela e a seguinte.
+   - `delete` no trecho antigo, com `gap: "close"`.
+   - O trecho novo entra sem legenda, enquadramento, cor nem volume. Copie do antigo os grupos de `finish-*`, somando às chaves os quadros que entraram antes, e refaça `word-captions`.
+
+   B-roll, gráfico, título com tempo próprio e música ficam no quadro em que estavam: confira cada um depois.
+
+## O JSON do clipe montado se perdeu
+
+A API não guarda o JSON que você mandou, só a versão que saiu dele. `GET /projects/{id}/sequence/revisions/{revisionId}` devolve essa versão em `document`: os trechos com os segundos do original e, em `assembly`, o acabamento de cada um, os títulos e a música.
+
+- Mudança pequena: ajuste a sequência direto, com esta Skill.
+- Mudança grande: reescreva o JSON a partir daí. Um trecho de tela dividida ou de câmera com jogo aparece como dois, um deles na faixa `video-2`. Antes de aplicar, simule em `/montage/preview` e compare um quadro com o do clipe pronto.
+
+Desta vez, guarde o JSON ao lado do MP4.
+
+## Achar «o clipe de ontem»
+
+Não há uma lista única dos clipes montados.
+
+1. `GET /projects` traz os projetos, do importado por último ao mais antigo, com nome, arquivo e data. Cada um já lista os cortes simples dele em `clips`, com título e `createdAt`.
+2. Para os montados, leia `GET /projects/{id}/sequence` de cada projeto: `history` traz `number`, `name` e `createdAt` de cada versão. A data do projeto é a da importação, e o clipe de ontem pode estar num projeto antigo: não pare no primeiro.
+3. As datas estão em UTC. O que foi feito ontem à noite no Brasil pode aparecer com a data de hoje.
+4. Mostre o nome, a data e um quadro do que achou, e confirme com o usuário antes de mudar.
+
 ## Caixa na palavra falada
 
 A caixa que anda atrás da palavra que está sendo dita só existe em parte do sistema:
