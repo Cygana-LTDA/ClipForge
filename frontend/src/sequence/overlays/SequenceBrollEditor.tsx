@@ -138,10 +138,12 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
 
 /** For a new one, 3 s from where the video is, or what the file has. */
 function PlacementTimes({ placement, duration, most }: { placement?: BrollPlacement; duration: number; most: number }) {
-  const marker = useMarker(0, duration - 1, 0)
-  return <div className="assembly-pair">
-    <TimeField label="Aparece em" name="startFrame" max={Math.max(0, duration - 1)} initial={placement?.startFrame ?? marker} from={0} />
-    <TimeField label="Some em" name="endFrame" min={1} max={duration} initial={placement?.endFrame ?? Math.min(duration, marker + Math.min(suggestedLength, most))} from={0} />
+  const [typed, setTyped] = useState(false)
+  const marker = useMarker(0, duration - 1, 0, typed)
+  const mine = () => setTyped(true)
+  return <div className="assembly-pair" key={marker}>
+    <TimeField label="Aparece em" name="startFrame" max={Math.max(0, duration - 1)} initial={placement?.startFrame ?? marker} from={0} onFrames={mine} />
+    <TimeField label="Some em" name="endFrame" min={1} max={duration} initial={placement?.endFrame ?? Math.min(duration, marker + Math.min(suggestedLength, most))} from={0} onFrames={mine} />
   </div>
 }
 

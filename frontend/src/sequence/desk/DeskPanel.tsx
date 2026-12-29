@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useActivityArea } from '../../shared/editorActivity'
+import { PanelShownContext } from '../base/usePlayhead'
 import { useDesk } from './sequenceDesk'
 import type { DockName } from './sequenceDesk'
 
@@ -18,7 +19,9 @@ export function Docked({ to, when = true, children }: { to: DockName; when?: boo
  */
 export function ShelfPanel({ tool, children }: { tool: string; children: ReactNode }) {
   const open = useDesk().tool === tool
-  return <Docked to="shelf" when={open}><section className="shelf-panel" data-panel={tool} hidden={!open}>{children}</section></Docked>
+  return <Docked to="shelf" when={open}><section className="shelf-panel" data-panel={tool} hidden={!open}>
+    <PanelShownContext value={open}>{children}</PanelShownContext>
+  </section></Docked>
 }
 
 const worked: DockName[] = ['shelf', 'options', 'changes', 'pending', 'timeline', 'color', 'check', 'review']

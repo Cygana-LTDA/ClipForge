@@ -216,6 +216,30 @@ test('with nothing chosen, the tool acts on the piece under the line of the time
   assert.match(await text('.sequence-options h3'), /Trecho 1/)
 })
 
+test('a panel that comes back starts where the video is now, and keeps a time that the person typed', { skip }, async () => {
+  const field = (name: string) => `document.querySelector('[data-panel=broll] input[type=hidden][name=${name}]')`
+  const at = () => page.evaluate<number[]>(`[${field('startFrame')}, ${field('endFrame')}].map(input => Number(input.value) / 30)`)
+  const shelf = () => page.click('[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === "B-roll")')
+  const elsewhere = async (video: number) => {
+    await tool('split', '.timeline-bar')
+    await page.evaluate(`(() => { const video = document.querySelector('.stage-source video'); video.currentTime = ${video}; video.dispatchEvent(new Event('seeked')) })()`)
+    await shelf()
+  }
+  await open({ video: 5 })
+  await shelf()
+  await page.until(field('startFrame'))
+  assert.deepEqual(await at(), [5, 8])
+  await elsewhere(15)
+  assert.deepEqual(await at(), [15, 18])
+  await page.evaluate(`(() => {
+    const input = ${field('endFrame')}.closest('.time-field').querySelector('input[type=number]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '20')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })()`)
+  await elsewhere(25)
+  assert.deepEqual(await at(), [15, 20])
+})
+
 test('the form keeps its name while the shelf shows something else', { skip }, async () => {
   await open()
   await tool('split', '.timeline-bar')

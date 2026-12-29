@@ -238,9 +238,10 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
 }
 
 function PlacementFields({ item, duration }: { item?: GraphicsItem; duration: number }) {
-  const marker = useMarker(0, duration - 1, 0)
+  const [typed, setTyped] = useState(false)
+  const marker = useMarker(0, duration - 1, 0, typed)
   return <div className="assembly-pair">
-    <TimeField label="Entra no vídeo em" name="startFrame" max={Math.max(0, duration - 1)} initial={item?.startFrame ?? marker} from={0} />
+    <TimeField key={marker} label="Entra no vídeo em" name="startFrame" max={Math.max(0, duration - 1)} initial={item?.startFrame ?? marker} from={0} onFrames={() => setTyped(true)} />
     <label>Opacidade (100 cobre tudo)
       <input type="number" min={1} max={100} name="opacity" defaultValue={Math.round((item?.opacity ?? 1) * 100)} required />
     </label>
