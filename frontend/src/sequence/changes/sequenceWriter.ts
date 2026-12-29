@@ -171,6 +171,8 @@ export class SequenceWriter {
       ready: known,
       /** Gestures, undos and redos that the server does not have yet. */
       unsaved: saves.length,
+      /** Whether something on its way changes the finishing of a picture. The colour sends the whole of it, and would put the old one back. */
+      finishing: saves.some(({ op, steps }) => op === 'undo' || op === 'redo' || steps.some(({ op }) => op === 'finish-video' || op === 'zoom' || op === 'grade-sequence')),
       /** Whether something on its way was not tried yet, and `draft` may not have what it does. */
       uncertain: saves.some(({ trial }) => trial) || kept.some(({ trial }) => trial),
       /** The same, of the last thing that was done. */

@@ -115,7 +115,7 @@ test('a form opened before the answer to the last change waits for it, and does 
   const waits = (name: string) => page.evaluate<boolean>(`${field(name)}.matches(':disabled')`)
   const write = async (name: string, words: string) => { await page.click(field(name)); await page.key('a', { ctrl: true }); await page.write(words); await page.key('Tab') }
   const answer = async () => { await page.evaluate('window.letGo()'); await settled() }
-  await open()
+  await open('&colour')
   await piece(1)
   await tool('Encaixe', 'crop')
   await page.evaluate('window.hold = true')
@@ -124,6 +124,10 @@ test('a form opened before the answer to the last change waits for it, and does 
   await piece(0)
   await piece(1)
   assert.equal(await waits('bottom'), true)
+  // The colour sends the whole finishing of the picture, so it waits too.
+  await page.evaluate('location.hash = "editing-color"')
+  assert.equal(await page.evaluate(`[...document.querySelectorAll('.color-section button')].find(item => item.textContent === 'Abrir a cor').disabled`), true)
+  await page.evaluate('location.hash = "editing-sequence"')
   await answer()
   await write('bottom', '0.1')
   await settled()
@@ -136,6 +140,15 @@ test('a form opened before the answer to the last change waits for it, and does 
   await page.until('window.saved().assembly.segments[1].videoFinish.settings.fit === "fill"')
   await settled()
   assert.equal((await saves()).length, 4)
+  // And if the person leaves before that, the form says that it was not done.
+  await page.evaluate('window.hold = true')
+  await tool('Encaixe', 'crop')
+  await write('left', '0.2')
+  await tool('Encaixe', 'full-screen')
+  await piece(0)
+  assert.match(await page.evaluate('document.querySelector(".sequence-options [role=alert]")?.textContent ?? ""'), /escolheu antes não entrou/)
+  await answer()
+  assert.equal((await saves()).length, 5)
 })
 
 test('a change that the server refuses is not saved, and the form says why', { skip }, async () => {

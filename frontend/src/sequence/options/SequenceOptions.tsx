@@ -74,7 +74,7 @@ export default function SequenceOptions({ document, chosen, music, editor, notic
       {panel && !formTool ? <section aria-label="Opções"><p>Os ajustes ficam no painel à esquerda.</p>
         <ToolButton id={panel} pressed={desk.tool === panel} onClick={() => desk.openTool(panel)} /></section> : <section aria-label={formTool?.name ?? 'Encaixe'}>
         <h4>{formTool?.name ?? 'Encaixe'}</h4><p>{formTool?.phrase ?? 'Como a imagem ocupa a tela'}.</p>
-        <FreshForm turn={desk.form.turn} item={item?.id ?? ''} version={live ? about(document, target?.id) : editor.version} live={live} exists={id => document.tracks.some(lane => lane.items.some(entry => entry.id === id))}>
+        <FreshForm turn={desk.form.turn} brings={Boolean(desk.form.preset)} item={item?.id ?? ''} version={live ? about(document, target?.id) : editor.version} live={live} exists={id => document.tracks.some(lane => lane.items.some(entry => entry.id === id))}>
           {(key, sent, fresh, held) => <OperationForm key={key} held={held} opening={fresh ? desk.form : { ...desk.form, preset: undefined }} document={document} segment={target}
             item={track.kind === 'titles' ? item?.segmentId : item?.id} clips={editor.clips} path={editor.path} disabled={editor.disabled}
             finishing={editor.finishing} zoom={editor.zoom} batch={editor.batch} onSegment={chooseSegment} onAdd={(steps, name) => { sent(); editor.onAdd(steps, name) }}
@@ -96,23 +96,28 @@ const about = (document: SequenceDocument, segmentId?: string) => JSON.stringify
  * in any case. It says so when the person did not choose that: what was written was about an item that does not exist any more.
  * `live`: the form saves by itself, so what it says is in the version, and it only starts again when something else changed what it is about.
  */
-function FreshForm({ turn, item, version, live, exists, children }: {
-  turn: number; item: string; version: string; live: boolean; exists: (item: string) => boolean
+function FreshForm({ turn, brings, item, version, live, exists, children }: {
+  turn: number; item: string; version: string; live: boolean
+  /** Whether the tool came with a choice, that is done as soon as the form can. */
+  brings: boolean
+  exists: (item: string) => boolean
   /** `sent`: what was written went on its way; with the version that has it, or null when the form has to start again. `fresh`: it is as the person opened it, and what the tool brings chosen is for this item and not for the next one that is chosen. `held`: as in useOpening. */
   children: (key: string, sent: (version?: string | null) => void, fresh: boolean, held: boolean) => ReactNode
 }) {
-  const [form, setForm] = useState({ turn, item, version, round: 0, moved: false, touched: false, inside: false, lost: false })
+  const [form, setForm] = useState({ turn, brings, item, version, round: 0, moved: false, touched: false, inside: false, lost: false, undone: false })
   const opening = useOpening(`${form.turn} ${form.item} ${form.round}`)
   const held = live && opening.held
-  if (form.turn !== turn || form.item !== item) setForm({ turn, item, version, round: 0, moved: form.turn === turn, touched: false, inside: false, lost: form.turn === turn && form.touched && !exists(form.item) })
+  if (form.turn !== turn || form.item !== item) setForm({ turn, brings: brings && form.turn !== turn, item, version, round: 0, moved: form.turn === turn, touched: false, inside: false,
+    lost: form.turn === turn && form.touched && !exists(form.item), undone: held && form.brings })
   // What waits starts from the version that comes, and is still as the person opened it.
   else if (held && form.version !== version) setForm({ ...form, version })
   else if (form.version !== version && !form.touched && (live || !form.inside)) setForm({ ...form, version, round: form.round + 1 })
   const change = (now: Partial<typeof form>) => setForm(before => ({ ...before, ...now }))
   const leaves = (event: FocusEvent) => { if (!event.currentTarget.contains(event.relatedTarget)) change({ inside: false }) }
   const sent = (next?: string | null) => setForm(before => ({ ...before, touched: false, ...(next && { version: next }), ...(next === null && { round: before.round + 1 }) }))
-  return <div onInput={() => change({ touched: true, lost: false })} onFocus={() => change({ inside: true })} onBlur={leaves}>
+  return <div onInput={() => change({ touched: true, lost: false, undone: false })} onFocus={() => change({ inside: true })} onBlur={leaves}>
     {form.lost && <p role="alert">O item que você estava mudando saiu da montagem, e o que estava escrito aqui saiu com ele.</p>}
+    {form.undone && <p role="alert">O que você escolheu antes não entrou, porque a mudança anterior ainda estava sendo gravada. Volte ao trecho e escolha de novo.</p>}
     {children(`${form.turn} ${form.item} ${form.round} ${live ? opening.round : 0}`, sent, form.round === 0 && !(live && form.moved), held)}
   </div>
 }
