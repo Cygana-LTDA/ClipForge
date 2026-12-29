@@ -56,11 +56,14 @@ def test_the_small_repository_of_these_tests_is_right():
     ("video/a.py", "run([exe], cwd=root / 'video')\nx = pasta / 'som' / f'{n}.wav'", None),
     ("som/base/b.py", "import corte", "som/base/b.py usa corte (som -> video)"),
     ("video/a.ts", "import { x } from '../som/base/onda.py';", "video/a.ts usa som/base/onda.py"),
+    ("video/a.ts", "import { x } from '../som/tela';", "video/a.ts usa som/tela"),
+    ("video/a.ts", "const all = import.meta.glob('../som/*/tela.ts');", "video/a.ts usa som/*/tela.ts"),
+    ("video/a.ts", "const novo = `import { X } from '../som/X.tsx';`;", None),        # it writes a file for another folder, and som/X.tsx is not there
     ("backend/src/ClipForge.Core/A.cs", 'var p = Path.Combine(root, "som", "base", "onda.py");', "usa som/base/onda.py"),
     ("backend/src/ClipForge.Core/A.cs", 'Run(python, "-m", "som.base");', "usa -m som.base"),
 ])
 def test_a_link_outside_the_list_is_reported(path, text, said):
-    found = check({path: text})
+    found = check({path: text}, others=["som/tela.ts"])
     assert found == [] if said is None else any("ligação nova" in f and said in f for f in found), found
 
 

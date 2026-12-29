@@ -32,6 +32,7 @@ FORWARDS = "skills/clipforge-vertical-ad/"
 PY_IMPORT = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import|import[ \t]+([\w., \t]+))", re.M)
 JS_TEXT = re.compile(r"""["'`]([^"'`\n]{2,200})["'`]""")
 JS_COMMENT = re.compile(r"^\s*(//|\*|/\*)")
+JS_ENDINGS = ("", ".ts", ".tsx", ".mjs", ".cjs", ".js", ".d.ts", ".d.mts", "/index.ts", "/index.tsx")
 LINKS = (ast.Import, ast.ImportFrom, ast.Constant, ast.List, ast.Tuple, ast.BinOp, ast.Call, ast.Attribute)
 COMMENT_LINE = re.compile(r"^[ \t]*(?:#|//|\*).*$", re.M)
 CS_TYPE = re.compile(r"^(?:(?:public|internal|sealed|static|abstract|partial|readonly|file) )*"
@@ -172,7 +173,9 @@ class Code:
                         yield "animation", said
                 elif said.startswith("."):
                     to = posixpath.normpath(posixpath.join(posixpath.dirname(path), said.split("?")[0]))
-                    if not to.startswith("..") and "/" in to and to.split("/")[0] in {m.split("/")[0] for m in self.modules}:
+                    # a program that writes another has in it the imports of what it writes, which count from another folder
+                    there = "*" in to or any(to + end in self.paths for end in JS_ENDINGS)
+                    if there and not to.startswith("..") and "/" in to and to.split("/")[0] in {m.split("/")[0] for m in self.modules}:
                         if (target := module_of(to + "/x")) != own:
                             yield target, to
                 else:
