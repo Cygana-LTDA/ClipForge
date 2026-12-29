@@ -204,6 +204,7 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
     {
         if (tools is null || !File.Exists(tools.SvgRasterizer))
             throw new ArgumentException("A conversão de SVG não está disponível nesta instalação.");
+        tools.RequireInstalled();
         try
         {
             await processes.RunAsync("node", [tools.SvgRasterizer, source, raster, SvgRasterSide.ToString(System.Globalization.CultureInfo.InvariantCulture)],

@@ -16,6 +16,12 @@ public sealed class MotionTools(string root)
     public string SvgRasterizer => Path.Combine(Root, "carousel", "svg.cjs");
     public string Compositor => Path.Combine(Root, "carousel", "canvas.mjs");
 
+    /// <summary>Asked before Node, which only answers that a module was not found.</summary>
+    public void RequireInstalled()
+    {
+        if (!Directory.Exists(Path.Combine(Root, "carousel", "node_modules", "puppeteer-core"))) throw new MotionNotInstalledException();
+    }
+
     public static MotionTools From(IWebHostEnvironment environment) =>
         new(Path.Combine(environment.ContentRootPath, "../../.."));
 
@@ -29,3 +35,6 @@ public sealed class MotionTools(string root)
             .Select(folder => Path.Combine(folder, "fonts", file)).FirstOrDefault(File.Exists);
     }
 }
+
+public sealed class MotionNotInstalledException()
+    : Exception("Falta instalar o que desenha o carrossel nesta máquina. Na pasta do ClipForge, rode: npm install --prefix carousel");

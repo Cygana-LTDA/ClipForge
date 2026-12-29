@@ -168,6 +168,7 @@ public sealed class MotionRendering(MotionStore store, IDbContextFactory<AppDbCo
             .ToArray();
         // For the same reason a character the brand font lacks blocks the export and the frame preview.
         MotionFontCoverage.Require(document, tools);
+        tools.RequireInstalled();
         await MotionStore.WriteAsync(input, new MotionRenderInput(document, used, fonts), ct);
     }
 
