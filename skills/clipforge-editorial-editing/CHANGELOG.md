@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.36.0 (2026-12-29)
+
+- **O vídeo editado toca na hora**, no centro da tela, com cortes, enquadramento, legenda, títulos, imagens, cor e música. **Original** continua a um toque. O que só a prévia exata mostra aparece com o nome.
+- **Mexer num controle muda o vídeo enquanto se mexe, e soltar grava**, sem **Aplicar**. Um **Desfazer** volta. Zoom e **Legendar pela fala** mostram antes e gravam em **Usar**.
+- Continuam esperando por **Aplicar**: os formulários de tempo exato, a transparência rápida, o tratamento de voz e as sugestões da revisão.
+- **Um encaixe pronto** (**Fundo desfocado**, **Encher a tela**, **Janela pequena**) não tira mais o zoom, o recorte nem a transição do trecho. Na API nada muda.
+
 ## 1.35.0 (2026-12-29)
 
 - **Esticar um trecho:** arraste a borda para fora, ou use `extend` na API, e a gravação em volta volta com a legenda, os fades e o enquadramento no lugar. Trazer de volta uma fala cortada não pede mais inserir e apagar.
