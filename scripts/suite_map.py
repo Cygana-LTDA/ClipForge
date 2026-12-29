@@ -198,7 +198,7 @@ PERSON_FILES = r"media/(__init__|checkout|keys|matte|media_cache|media_tools|saf
 
 # {example of the Core: tests of the screen that read the same one}
 SCREEN_EXAMPLES = {"caption-contrast": ["captionContrast"], "color-curves": ["sequenceColor"], "gestures": ["gestures", "projectOperations"],
-                   "source-framing": ["sequenceFraming"], "word-box": ["sequenceWordBox"]}
+                   "sequence-stage": ["sequenceStage"], "source-framing": ["sequenceFraming"], "word-box": ["sequenceWordBox"]}
 # The tests of the ad that open the documents the Core refuses or accepts.
 AD_EXAMPLES = ["test_ad_color.py", "test_code_in_keys.py", "test_edit_shared_cases.py", "test_caption_face_checked.py", "test_caption_hide.py", "test_layers.py", "test_picture_takes.py", "test_redact.py"]
 
@@ -390,6 +390,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # the same filters of FFmpeg in C# and in Python, with one example
     (r"backend/(src/ClipForge\.Api/Services/Editing/Color/GradeGraph\.cs|tests/ClipForge\.Api\.Tests/Fixtures/color-filter\.json)$", {"vertical-ad": ["test_ad_color.py"]}),
     *((rf"backend/tests/ClipForge\.Core\.Tests/Fixtures/{example}\.json$", {"frontend": [f"tests/{test}.test.ts" for test in tests]}) for example, tests in SCREEN_EXAMPLES.items()),
+    (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/sequence-stage\.json$", {"api": ["--filter", "FullyQualifiedName~SequenceStageLayoutTests"]}),
     # the list of files of the cut-out of the person, which a test in Python compares with what person.py imports
     (r"backend/src/ClipForge\.Api/(Services/Editing/Color/SequencePerson\.cs|ClipForge\.Api\.csproj)$", {"worker": ["test_person_matting.py"]}),
     (PERSON_FILES, {"worker": ["test_person_matting.py"]}),      # one more import there needs a place in the list

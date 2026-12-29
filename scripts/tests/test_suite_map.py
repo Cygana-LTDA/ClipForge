@@ -107,6 +107,8 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs"], {"api": [], "worker": ["test_person_matting.py"]}),
     (["backend/src/ClipForge.Api/ClipForge.Api.csproj"], {"api": [], "worker": ["test_person_matting.py"]}),
     (["backend/src/ClipForge.Core/Animation/AnimationLint.cs"], {"core": [], "api": [], "animation": ["tests/f5-close.test.ts", "tests/lint-pattern.test.ts"]}),
+    (["backend/tests/ClipForge.Core.Tests/Fixtures/sequence-stage.json"],
+     {"core": [], "api": ["--filter", "FullyQualifiedName~SequenceStageLayoutTests"], "frontend": ["tests/sequenceStage.test.ts"]}),
     (["backend/tests/ClipForge.Core.Tests/Fixtures/source-framing.json"], {"core": [], "frontend": ["tests/sequenceFraming.test.ts"]}),
     # the narration is apart from the rest of the sound, and the voice benchmark imports it
     (["audio/narracao/narrate.py"], {"narration": [], "animation-benchmarks": []}),
