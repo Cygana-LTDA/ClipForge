@@ -116,6 +116,9 @@ def test_the_folders_of_the_csharp():
         "ligação nova no C#: Core:Color passou a usar Core:Editing", "círculo novo entre pastas do C#: Core:Color <-> Core:Editing"]
     assert check({lut: 'public sealed class Lut { /* Cut */ string s = "Cut"; } // Cut'}) == []
     assert check({lut: "public sealed class Lut { Editing.Cut c; }"})[0] == "ligação nova no C#: Core:Color passou a usar Core:Editing"      # with its folder before
+    assert check({lut: "public sealed class Lut { ClipForge.Core.Editing.Cut c; }"})[0].endswith("Core:Color passou a usar Core:Editing")
+    loose = {"backend/src/ClipForge.Api/Services/Loose.cs": "public class Loose { }", "backend/src/ClipForge.Api/Models/Shot.cs": "public class Shot { Services.Loose x; }"}
+    assert check(loose) == ["ligação nova no C#: Api:Models passou a usar Api:(soltos)"]
     assert check({lut: "public sealed class Lut { int x = Look.Cut + shot.Cut; }"}) == []
     assert check({"backend/src/ClipForge.Core/Editing/Cut.cs": "public sealed class Cut { }"}) == [
         "dívida paga no C#: Core:Editing não usa mais Core:Color, tire da lista"]

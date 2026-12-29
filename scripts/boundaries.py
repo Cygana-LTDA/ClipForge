@@ -37,7 +37,7 @@ COMMENT_LINE = re.compile(r"^[ \t]*(?:#|//|\*).*$", re.M)
 CS_TYPE = re.compile(r"^(?:(?:public|internal|sealed|static|abstract|partial|readonly|file) )*"
                      r"(?:record struct|record|class|struct|interface|enum) (\w+)", re.M)
 CS_NAME = re.compile(r"(?<!\.)\b[A-Z]\w+")
-CS_IN_SPACE = re.compile(r"\b([A-Z]\w+)\.([A-Z]\w+)")        # Editing.SequenceService: the type after the folder it is in
+CS_IN_SPACE = re.compile(r"\b([A-Z]\w+)\.(?=([A-Z]\w+))")    # Editing.SequenceService: the type after the folder it is in, each pair of a longer name
 
 
 def module_of(path: str) -> str:
@@ -261,10 +261,16 @@ class Code:
         for path, text in clean.items():
             mine = cs_folder(path)
             used = {where[w] for w in set(CS_NAME.findall(text)) if where.get(w, mine) != mine}
-            used |= {f for space, w in set(CS_IN_SPACE.findall(text)) if (f := where.get(w, mine)) != mine and re.split("[:/]", f)[-1] == space}
+            used |= {f for space, w in set(CS_IN_SPACE.findall(text)) if (f := where.get(w, mine)) != mine and cs_space(f) == space}
             # the Core does not see the API: there it is only a word with the name of a type
             out[mine] |= {f for f in used if not (mine.startswith("Core:") and f.startswith("Api:"))}
         return {k: v for k, v in out.items() if v}
+
+
+def cs_space(folder: str) -> str:
+    """The last name of the namespace of a folder: Api:Editing/Color is Color, and the loose files of Services are Services."""
+    project, inner = folder.split(":")
+    return {"(soltos)": "Services", "(raiz)": project}.get(inner, inner.split("/")[-1])
 
 
 def loaded_by_name(node: ast.Call) -> list[str]:

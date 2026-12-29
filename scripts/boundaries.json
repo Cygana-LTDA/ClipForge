@@ -258,6 +258,7 @@
         "Api:Scheduling",
         "Api:VisualAssets",
         "Core:(raiz)",
+        "Core:Animation",
         "Core:Audio",
         "Core:Color",
         "Core:Editing",
