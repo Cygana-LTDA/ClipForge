@@ -290,9 +290,9 @@ consertar depende do ok do usuário.
 
 ### Para uma próxima rodada
 
-231. **Qualquer mudança no programa central roda os testes dele todos.** Mexer na narração roda também os de cor. Separar os da Edição, que levam a
-    maior parte do tempo, não resolve sozinho: eles alcançam 245 dos 307 arquivos do programa, e quase toda mudança continuaria a chamá-los.
-    Fazer: primeiro diminuir essas ligações. Não apagar testes de vídeo. (`CHANGE_RULES` em `scripts/suite_map.py`, suíte `api`; item 8)
+231. **Mudar a Edição, a animação ou uma peça comum roda todos os testes do programa central.** Oito pastas já chamam só os seus
+    (`API_FOLDERS`, em `scripts/suite_map.py`). As outras não: os testes da Edição, que levam a maior parte do tempo, alcançam 245 dos 307 arquivos do programa.
+    Fazer: primeiro diminuir essas ligações. Não apagar testes de vídeo. (item 8)
 
 ### Quando alguém mexer ali
 

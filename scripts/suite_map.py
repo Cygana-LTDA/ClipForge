@@ -241,11 +241,31 @@ RUNNER_PART = re.compile(r"scripts/testrunner/\w+\.py$")
 RUNNER_ALWAYS = ["test_run_tests.py", "test_testrunner_parts.py", "test_check_skills.py::test_repository_follows_the_standard"]
 RUNNER_TESTS = sorted({name for tests in RUNNER_PARTS.values() for name in tests or () if name.startswith("runner_")} | {"runner_common"})
 
+# Folders of the API that few others use, and the tests a change there can break, by class or by name: the ones that name a type of the folder, or of a file that uses
+# it (test_api_folders.py counts them again and fails when one is missing). Any other folder runs the whole suite, and --full runs it for all of them.
+API_ALWAYS = ("ClipForgeServicesTests", "RouteRecordTests", "JobDefinitionTests", "BoundaryTests")
+API_FOLDERS = {
+    "Narration": ("NarrationServiceTests", "NarrationWorkerGpuTests", "MachineSchedulerProtocolTests", "MachineSchedulerHeavyWorkGateTests", "MachineSchedulerJobQueueTests", "TimelineServiceTests",
+                  "AnimationAssetTests", "AnimationAudioEndToEndTests", "AnimationAudioMixerTests", "AnimationEndToEndTests", "AnimationExchangeTests", "AnimationLintEndToEndTests",
+                  "AnimationNarrationSourceTests", "AnimationProjectFormatTests", "AnimationTrackSourceTests", "HeavyMeasureLockTests", "SequenceGraphicsEndToEndTests"),
+    "Motion": ("MotionRenderingTests", "MotionStoreTests"),
+    "Library": ("LibraryEndpointTests",),
+    "Opportunities": ("OpportunityServiceTests",),
+    "Radar": ("RadarStoreTests", "DownloadBatchServiceTests"),
+    # the tests of these two are among the others of SequenceReviewTests, a class of 28 files
+    "Sources": ("AFileOfTheUserBecomesOneProject", "AReleaseNeverDeletesAFile", "AReleasedOriginalStillRenders", "TheRetentionMigrationOnlyAdds"),
+    "Timeline": ("TimelineServiceTests", "NarrativeRendererTests", "NarrativeParityTests", "PublicationArchiveTests"),
+    "Publication": ("PublicationArchiveTests", "AccountVariant", "StreamHashParser", "SequencePiecesStoreTests", "AStretchThatFailsEndsTheJob", "AnInterruptedExportDoesOnly",
+                    "CancellingOrRunningOutOfDisk", "EveryFrameAndEverySampleOfThePieces", "TheColorsOfAFullRangeOriginal", "TheCoverOfAHorizontalVariant"),
+}
+
 # (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).
 # Every matching rule applies.
 CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Core/", {"core": None, "api": None}),
-    (r"backend/src/ClipForge\.Api/", {"api": None}),
+    (rf"backend/src/ClipForge\.Api/(?!Services/({'|'.join(API_FOLDERS)})/)", {"api": None}),
+    *((rf"backend/src/ClipForge\.Api/Services/{folder}/", {"api": ["--filter", "|".join(f"FullyQualifiedName~{name}" for name in (*tests, *API_ALWAYS))]})
+      for folder, tests in API_FOLDERS.items()),
     # the composer keeps the same origins of a source, list of asset types and pause limit as the API
     (r"backend/src/ClipForge\.Core/Animation/AnimationComposition\.cs$", {"animation-composer": ["test_narrative_file.py"]}),
     (r"backend/src/ClipForge\.Api/Services/Animation/AnimationAssetStore\.cs$", {"animation-composer": ["test_composer.py"]}),

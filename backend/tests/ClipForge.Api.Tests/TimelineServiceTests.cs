@@ -56,7 +56,9 @@ public sealed class TimelineServiceTests
             timeline.ReviewOutputAsync(id, previewId, decision, "review-preview", Ct))).Code);
         Assert.Equal("human_review_required", (await Assert.ThrowsAsync<ProductionRequestException>(() =>
             timeline.ReviewOutputAsync(id, outputId, decision with { Actor = new("trace", "sandbox", "timeline-test", "1.0.0") }, "agent", Ct))).Code);
+        Assert.Null((await timeline.GetAsync(id, Ct)).EffectiveApprovedOutputId);
         await timeline.ReviewOutputAsync(id, outputId, decision, "approve-final", Ct);
+        Assert.Equal(outputId, (await timeline.GetAsync(id, Ct)).EffectiveApprovedOutputId);
         var historical = await timeline.GetApprovedOutputAsync(id, Ct);
         Assert.Equal(first.Id, historical.TimelineRevisionId);
         Assert.Equal(first.DocumentSha256, historical.DocumentSha256);
