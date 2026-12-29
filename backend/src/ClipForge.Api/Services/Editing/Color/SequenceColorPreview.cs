@@ -33,7 +33,8 @@ internal static class SequenceColorPreview
     internal static GradeDocument Read(JsonElement grade)
     {
         var read = Grading.Read(grade.GetRawText());
-        Grading.Validate(read);
+        // A draft does not say where its clock starts, and that of a stretched segment starts before zero. Saving checks it.
+        Grading.Validate(read, first: -SequenceAssembler.MaxFrame);
         SequenceFinishing.RequireStillConversions(read);
         return read;
     }

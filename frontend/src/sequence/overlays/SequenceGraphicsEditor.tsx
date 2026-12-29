@@ -53,6 +53,8 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
   const [revisions, setRevisions] = useState<AnimationRevision[] | null>(null)
   const [revisionId, setRevisionId] = useState('')
   const [itemId, setItemId] = useState('')
+  // How many new ones went from here: each begins with empty fields.
+  const [made, setMade] = useState(0)
   const [range, setRange] = useState<{ from?: number; to?: number }>({ from: 0, to: 30 })
   const [job, setJob] = useState<OverlayStatus | null>(null)
   const [busy, setBusy] = useState<'' | 'catalog' | 'start' | 'cancel'>('')
@@ -173,6 +175,7 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
       op: 'put-graphics', id: item?.id ?? crypto.randomUUID(), animationProjectId: projectId, animationRevisionId: revisionId,
       fromFrame: from, toFrame: to, startFrame, ...(opacity < 1 && { opacity }),
     })
+    if (!item) { setItemId(''); setMade(made + 1) }
   }
 
   return <div className="sequence-graphics">
@@ -184,6 +187,7 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
           {spanText(entry.startFrame, entry.endFrame)}</option>)}
       </select>
     </label>}
+    {itemId && !item && <p role="alert">A animação que você estava mudando saiu da montagem. O que está escrito aqui entra como uma nova.</p>}
     {busy === 'catalog' && <p role="status">Carregando projetos de animação…</p>}
     <form className="sequence-form" onSubmit={stage}>
       <fieldset disabled={!canStage || duration === 0}>
@@ -221,11 +225,12 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
           {' · '}<progress max={100} value={job.job.progress} aria-label="Progresso da animação" /> {job.job.progress}%</p>}
         {job && <JobWaitReason jobId={job.job.id} status={job.job.status} />}
         {job?.job.status === 'failed' && <p role="alert">A animação falhou: {job.failure?.code ?? ''} {job.failure?.message ?? job.job.errorMessage}</p>}
-        <PlacementFields key={item?.id ?? items.length} item={item} duration={duration} />
+        <PlacementFields key={itemId || `nova ${made}`} item={item} duration={duration} />
         <div className="assembly-actions">
           <button type="submit" className="primary" disabled={!ready}>{item ? 'Trocar' : 'Pôr no vídeo'}</button>
           {item && <button type="button" className="secondary" onClick={() => {
             onStage({ op: 'delete-graphics', id: item.id })
+            setItemId('')
             setNotice('A retirada está na lista de mudanças. Falta aplicar.')
           }}>Tirar esta animação</button>}
         </div>
@@ -241,7 +246,7 @@ function PlacementFields({ item, duration }: { item?: GraphicsItem; duration: nu
   const [typed, setTyped] = useState(false)
   const marker = useMarker(0, duration - 1, 0, typed)
   return <div className="assembly-pair">
-    <TimeField key={marker} label="Entra no vídeo em" name="startFrame" max={Math.max(0, duration - 1)} initial={item?.startFrame ?? marker} from={0} onFrames={() => setTyped(true)} />
+    <TimeField follows label="Entra no vídeo em" name="startFrame" max={Math.max(0, duration - 1)} initial={item?.startFrame ?? marker} from={0} onFrames={() => setTyped(true)} />
     <label>Opacidade (100 cobre tudo)
       <input type="number" min={1} max={100} name="opacity" defaultValue={Math.round((item?.opacity ?? 1) * 100)} required />
     </label>

@@ -20,6 +20,8 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
   const { format, pictures } = useSequenceScreen()
   const [assets, setAssets] = useState<BrollAsset[] | null>(null)
   const [id, setId] = useState('')
+  // How many new ones went from here: each begins with empty fields.
+  const [made, setMade] = useState(0)
   const [assetId, setAssetId] = useState('')
   const [picture, setPicture] = useState('')
   const [followed, setFollowed] = useState<string>()
@@ -84,6 +86,7 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
     const chosen = picture && picture === pictureKey(placement?.picture) ? placement?.picture : pictures.find(item => item.key === picture)?.value
     onStage({ op: 'put-broll', id: placement?.id ?? crypto.randomUUID(), assetId: asset.id, startFrame, endFrame, creditsConfirmed: true,
       ...(chosen && { picture: chosen }) })
+    if (!placement) { setId(''); setMade(made + 1) }
   }
 
   return <div className="sequence-broll">
@@ -93,6 +96,7 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
         {items.map(item => <option key={item.id} value={item.id}>{item.asset.credit.title} · {spanText(item.startFrame, item.endFrame)}</option>)}
       </select>
     </label>}
+    {id && !placement && <p role="alert">A imagem que você estava mudando saiu da montagem. O que está escrito aqui entra como uma nova.</p>}
     {loading && <p role="status">Carregando os arquivos do projeto…</p>}
     <form className="sequence-form" onSubmit={stage}>
       <fieldset disabled={!canStage || duration === 0}>
@@ -103,7 +107,7 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
             {assets?.map(item => <option key={item.id} value={item.id}>{item.credit.title} · {item.credit.creator}</option>)}
           </select>
         </label>
-        <PlacementTimes key={placement?.id ?? `${items.length} ${Math.min(suggestedLength, maxDuration)}`} placement={placement} duration={duration} most={maxDuration} />
+        <PlacementTimes key={id || `nova ${made}`} placement={placement} duration={duration} most={maxDuration} />
         {asset && <>
           {asset.media.extension === 'mp4' ?
             <video className="sequence-broll-media" aria-label={asset.credit.title} src={source} controls muted preload="metadata"
@@ -124,6 +128,7 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
           <button type="submit" className="primary" disabled={!asset}>{placement ? 'Trocar' : 'Cobrir a imagem'}</button>
           {placement && <button type="button" className="secondary" onClick={() => {
             onStage({ op: 'delete-broll', id: placement.id })
+            setId('')
             setNotice('A retirada está na lista de mudanças. Falta aplicar.')
           }}>Tirar esta imagem</button>}
         </div>
@@ -141,9 +146,9 @@ function PlacementTimes({ placement, duration, most }: { placement?: BrollPlacem
   const [typed, setTyped] = useState(false)
   const marker = useMarker(0, duration - 1, 0, typed)
   const mine = () => setTyped(true)
-  return <div className="assembly-pair" key={marker}>
-    <TimeField label="Aparece em" name="startFrame" max={Math.max(0, duration - 1)} initial={placement?.startFrame ?? marker} from={0} onFrames={mine} />
-    <TimeField label="Some em" name="endFrame" min={1} max={duration} initial={placement?.endFrame ?? Math.min(duration, marker + Math.min(suggestedLength, most))} from={0} onFrames={mine} />
+  return <div className="assembly-pair">
+    <TimeField follows label="Aparece em" name="startFrame" max={Math.max(0, duration - 1)} initial={placement?.startFrame ?? marker} from={0} onFrames={mine} />
+    <TimeField follows label="Some em" name="endFrame" min={1} max={duration} initial={placement?.endFrame ?? Math.min(duration, marker + Math.min(suggestedLength, most))} from={0} onFrames={mine} />
   </div>
 }
 

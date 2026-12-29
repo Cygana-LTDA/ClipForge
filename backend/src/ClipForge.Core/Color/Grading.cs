@@ -43,8 +43,9 @@ public static partial class Grading
     public static string Write(GradeDocument grade) => JsonSerializer.Serialize(grade, Json);
 
     /// <param name="extent">Frames of the clock of the keys. Whoever keeps the clock of a trimmed segment passes the longer, original one.</param>
+    /// <param name="first">The first frame of that clock: below 0 in a segment stretched at the start.</param>
     /// <exception cref="ArgumentException">With the reason in Portuguese. Nothing is corrected.</exception>
-    public static void Validate(GradeDocument grade, long extent = long.MaxValue, GradeLayerTypes? types = null)
+    public static void Validate(GradeDocument grade, long extent = long.MaxValue, GradeLayerTypes? types = null, long first = 0)
     {
         types ??= GradeLayerTypes.Default;
         if (grade.Version != Version) throw new ArgumentException($"Cor: este programa lê a versão {Version} do ajuste, e este é da versão {grade.Version}.");
@@ -62,7 +63,7 @@ public static partial class Grading
                     throw new ArgumentException($"tipo desconhecido ({layer.Type}). Use {string.Join(", ", types.Select(known => known.Name))}.");
                 if (type.First && !converted) throw EditRefusal.Of(EditRefusal.ConversionLate, $"{type.Name} converte a gravação e precisa vir antes das outras camadas.");
                 converted = type.First;
-                Validate(layer, type, extent);
+                Validate(layer, type, extent, first);
             }
             // By the name the person sees, when it is one.
             catch (ArgumentException problem) { throw EditRefusal.Carry(new ArgumentException($"Cor, camada {(Named(layer) ? layer.Name : layer.Id)}: {problem.Message}", problem), problem, layer.Id); }
@@ -71,14 +72,14 @@ public static partial class Grading
         GradeEffects.Validate(grade);
     }
 
-    private static void Validate(GradeLayer layer, GradeLayerType type, long extent)
+    private static void Validate(GradeLayer layer, GradeLayerType type, long extent, long first)
     {
         // The type of an imported table is one, and only its role says that it converts.
         var (converts, called) = GradeStages.IsTechnical(layer) ? (true, "LUT técnica") : (type.First || !type.TakesStrength, type.Name);
         if (layer.Mask is { } mask)
         {
             if (converts) throw EditRefusal.Of(EditRefusal.ConversionTakes, $"{called} é uma conversão e vale para a imagem inteira. Tire mask.", ("what", "mask"));
-            GradeMasks.Validate(mask, extent);
+            GradeMasks.Validate(mask, extent, first);
         }
         if (layer.MathVersion is < 1 or > MathVersion) throw new ArgumentException($"mathVersion: {Unknown(layer.MathVersion.Value)}");
         if (layer.Name is not null && !Named(layer))
@@ -113,7 +114,7 @@ public static partial class Grading
                 if (layer.Values?.ContainsKey(name) == true || name == Strength && layer.Strength != 1)
                     throw EditRefusal.Of(EditRefusal.StillAndMoving, $"{name} está parado e animado ao mesmo tempo. Deixe em um lugar só.", ("control", name));
             var animated = new Dictionary<string, FinishParameter>(type.Parameters) { [Strength] = StrengthRange };
-            SequenceFinishing.Validate(keys, animated, extent, _ => null);
+            SequenceFinishing.Validate(keys, animated, extent, _ => null, first: first);
         }
         type.Validate(layer);
     }
@@ -158,6 +159,11 @@ public static partial class Grading
     /// <summary>One frame past the last key, on the clock of the keys; 0 without keys.</summary>
     public static long KeyExtent(GradeDocument? grade) => grade?.Layers.SelectMany(layer => (layer.Keys?.Values ?? []).Concat(layer.Mask?.Parts.SelectMany(part => part.Keys?.Values ?? []) ?? []))
         .Select(points => points[^1].Frame + 1).DefaultIfEmpty().Max() ?? 0;
+
+    /// <summary>The first frame of the clock that the keys and the gaps of the windows use, when it is below 0; 0 otherwise.</summary>
+    internal static long FirstFrame(GradeDocument? grade) => grade?.Layers.Select(layer => Math.Min(SequenceFinishing.FirstFrame(layer.Keys),
+        layer.Mask?.Parts.Select(part => Math.Min(SequenceFinishing.FirstFrame(part.Keys), part.Unseen is { Length: > 0 } gaps ? gaps[0].StartFrame : 0)).DefaultIfEmpty().Min() ?? 0))
+        .DefaultIfEmpty().Min() ?? 0;
 
     /// <summary>True when two frames may need different tables. A window that moves is not one: the colours stay, and only the place changes.</summary>
     public static bool IsAnimated(GradeDocument grade) =>

@@ -119,6 +119,21 @@ def test_a_filter_that_finds_nothing_is_not_an_ok(monkeypatch, capfd):
     assert "core: o filtro não achou NENHUM teste" in capfd.readouterr().out
 
 
+@pytest.mark.parametrize("skipped, ran", [((True, True), False), ((True, False), True)])
+def test_a_suite_that_skipped_itself_whole_is_not_an_ok_nor_reused(sample, monkeypatch, capfd, skipped, ran):
+    """The carousel without its package installed said «ok» with nine tests skipped (29/12/2026)."""
+    def run_process(cmd, cwd, env, *args):
+        Path(env[suite_parts.RECORD_ENV]).write_text("".join(json.dumps({"ended": str(n), "seconds": 0, "skipped": one}) + "\n" for n, one in enumerate(skipped)), encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(execution, "run_process", run_process)
+    for again in (False, True):
+        assert run_tests.main(["amostra"]) == (0 if ran else common.NO_TEST_FOUND)
+        out = capfd.readouterr().out
+        assert ("amostra: NADA RODOU" in out and "os 2 se pularam" in out) is not ran
+        assert ("REAPROVEITADO" in out) is (ran and again)
+
+
 @pytest.mark.parametrize("events, code", [([], 5), ([{"ended": "a", "seconds": 0, "skipped": True}], 5), ([{"ended": "a", "seconds": 0}], 0)])
 def test_a_focused_run_where_nothing_ran_is_not_an_ok_nor_reused(sample, monkeypatch, capfd, events, code):
     def run_process(cmd, cwd, env, *args):

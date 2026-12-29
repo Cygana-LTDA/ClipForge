@@ -16,14 +16,14 @@ Um corte vira trecho de uma sequência por **Cortes que você já fez**, ao come
 
 ## Trazer de volta uma fala cortada
 
-Num corte simples, mude as [bordas](../../clipforge-clips-from-video/references/editor-do-corte.md#mudar-o-começo-ou-o-fim). Numa sequência, um trecho **não cresce**: `trim` só tira. O original continua inteiro, e há três caminhos:
+Num corte simples, mude as [bordas](../../clipforge-clips-from-video/references/editor-do-corte.md#mudar-o-começo-ou-o-fim). Numa sequência, o original continua inteiro, e há três caminhos:
 
-1. **Acabou de cortar.** **Desfazer** (`undo`), ou **Voltar a esta** numa versão anterior. O que foi feito depois dela sai junto.
+1. **Acabou de cortar.** **Desfazer** (`undo`), quantas vezes precisar, ou **Voltar a esta** numa versão anterior. O que foi feito depois dela sai junto. **Refazer** (`redo`) traz de volta o que foi desfeito, até a próxima edição ([regra](../../../docs/index.html#desfazer-refazer)).
 2. **É um clipe montado e você tem o JSON.** Mude `startSeconds` ou `endSeconds` do trecho e aplique o documento de novo, com a versão atual em `expectedCurrentRevisionId`. Ele substitui a sequência: ajustes feitos na Edição depois da montagem não vêm. É também o caminho da tela dividida, que são dois trechos ao mesmo tempo.
-3. **Pela sequência**, nas mesmas mudanças que esperam:
-   - `insert` (**Trechos → Inserir**, **Da gravação original**, **Pelas palavras da fala**), com `atFrame` no começo do trecho antigo e `placement: "ripple"`. Em `words`, vá da primeira palavra que falta até a última do trecho antigo; o trecho novo acaba junto com ela. Inserir só a palavra que falta come a pausa entre ela e a seguinte.
-   - `delete` no trecho antigo, com `gap: "close"`.
-   - O trecho novo entra sem legenda, enquadramento, cor nem volume. Copie do antigo os grupos de `finish-*`, somando às chaves os quadros que entraram antes, e refaça `word-captions`.
+3. **Pela sequência**, esticando o trecho. Na tela, arraste a borda dele para fora. Pela API, `extend` ([regra](../../../docs/index.html#esticar-trecho)):
+   - `startFrames` e `endFrames`: quadros a 30 por segundo que voltam antes e depois. Para voltar até uma palavra, tire do começo do trecho (`sourceStartSeconds`) o `startSeconds` dela, multiplique por 30 e arredonde para cima.
+   - `placement: "ripple"` afasta os trechos seguintes; `"gap"` só ocupa o espaço livre.
+   - A legenda das palavras que entram vem junto, e o que alguém corrigiu fica. Num trecho que foi dividido, a correção volta até 10 s além do corte; mais longe, confira o texto, que vem da transcrição. Enquadramento, cor, volume e fades continuam como estavam: não refaça nada.
 
    B-roll, gráfico, título com tempo próprio e música ficam no quadro em que estavam: confira cada um depois.
 

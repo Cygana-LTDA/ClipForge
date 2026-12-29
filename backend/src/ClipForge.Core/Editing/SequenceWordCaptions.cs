@@ -94,7 +94,9 @@ public static partial class SequenceWordCaptions
             throw new ArgumentException("O texto de uma palavra tem até 100 caracteres, sem quebra de linha. Texto vazio esconde a palavra.");
     }
 
-    internal static AssemblySegment Generate(AssemblySegment entry, WordCaptions request, AssemblyTranscript transcript)
+    /// <param name="written">The captions that say how each word was corrected, when they are more than the ones on screen: a word that somebody wrote
+    /// out of a caption has nothing on screen to say so, once the rest of that caption was cut.</param>
+    internal static AssemblySegment Generate(AssemblySegment entry, WordCaptions request, AssemblyTranscript transcript, IReadOnlyList<SequenceCaption>? written = null)
     {
         if (request.MaxWords is < 1 or > MaxWordsPerBlock)
             throw new ArgumentException($"Informe de 1 a {MaxWordsPerBlock} palavras por bloco.");
@@ -106,7 +108,7 @@ public static partial class SequenceWordCaptions
 
         // A new block size must not throw away the text someone already corrected for these words.
         var corrected = new Dictionary<int, string[]>();
-        foreach (var cue in input.Captions.Where(cue => cue.Words is not null))
+        foreach (var cue in (written ?? input.Captions).Where(cue => cue.Words is not null))
         {
             var pieces = Pieces(cue.Text);
             var at = 0;
@@ -131,13 +133,13 @@ public static partial class SequenceWordCaptions
         var blocks = new List<List<AssemblyWord>>();
         foreach (var word in words)
         {
-            var written = Shown(word).Length != 0;
+            var shows = Shown(word).Length != 0;
             if (blocks.Count == 0 || word.StartSeconds - blocks[^1][^1].EndSeconds > Pause ||
-                written && blocks[^1].Count(other => Shown(other).Length != 0) >= request.MaxWords)
+                shows && blocks[^1].Count(other => Shown(other).Length != 0) >= request.MaxWords)
                 blocks.Add([]);
             blocks[^1].Add(word);
         }
-        var cues = new List<SequenceCaption>(kept);
+        var cues = new List<SequenceCaption>();
         for (var i = 0; i < blocks.Count; i++)
         {
             var block = blocks[i];
@@ -146,11 +148,13 @@ public static partial class SequenceWordCaptions
             var start = block[0].StartSeconds;
             // A word without duration still needs one frame on screen.
             var end = Math.Min(input.EndSeconds, Math.Max(block.Max(word => word.EndSeconds), start + 1m / 30));
-            if (i + 1 < blocks.Count && blocks[i + 1][0].StartSeconds is var next && next > end && next - end <= Bridge) end = next;
+            // Transcribed words can overlap by a few hundredths: the next block takes the screen, and two are never there together.
+            if (i + 1 < blocks.Count && blocks[i + 1][0].StartSeconds is var next && next > start && next - end <= Bridge) end = next;
             cues.Add(new(NewId(usedIds, block[0].Index), start - input.StartSeconds, end - input.StartSeconds, text, request.Position,
                 block.Select(word => new CaptionWord(word.Index, word.StartSeconds - input.StartSeconds,
                     word.EndSeconds - input.StartSeconds, word.Text, Count(Shown(word).Length))).ToArray()));
         }
+        cues.InsertRange(0, kept.SelectMany(cue => Beside(cue, cues)).ToArray());
         if (cues.Count > SequenceAssembler.MaxCues) throw new ArgumentException($"O segmento passaria de {SequenceAssembler.MaxCues} cues.");
         if (cues.Any(cue => cue.Text.Length > SequenceAssembler.MaxCueText))
             throw new ArgumentException($"Um bloco passaria de {SequenceAssembler.MaxCueText} caracteres. Use menos palavras por bloco.");
@@ -282,7 +286,7 @@ public static partial class SequenceWordCaptions
                     kept.Add(cue);
                     continue;
                 }
-                if (before is not null) kept.Add(before with { EndSeconds = before.Words!.Max(word => word.EndSeconds) });
+                if (before is not null) kept.Add(before with { EndSeconds = Math.Min(cue.EndSeconds, before.Words!.Max(word => word.EndSeconds)) });
                 if (after is not null)
                     kept.Add(after with { Id = before is null ? cue.Id : NewId(ids, after.Words![0].Index), StartSeconds = after.Words![0].StartSeconds });
             }

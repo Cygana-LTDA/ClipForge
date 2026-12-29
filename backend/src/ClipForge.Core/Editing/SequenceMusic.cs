@@ -37,7 +37,8 @@ public static class SequenceMusic
     public const string TrackKind = "music";
     public const double MinGainDb = -60, MaxGainDb = 12;
     public const double MinDuckDb = 1, MaxDuckDb = 40;
-    private const long SampleRate = AudioFormat.SampleRate, SamplesPerFrame = 1600;
+    private const long SampleRate = AudioFormat.SampleRate;
+    internal const long SamplesPerFrame = 1600;
 
     internal static SequenceTrack Track(MusicBed music) => new(TrackId, TrackKind, "frame",
         [new(TrackId, Guid.Empty, music.StartFrame, music.EndFrame, null, null, AssetId: music.AssetId)]);
@@ -139,6 +140,16 @@ internal sealed class SequenceMusicEdit(MusicBed? music, long duration)
         }
         else if (music is null) throw SequenceMusic.Invalid("A sequência não tem música para retirar.");
         else music = null;
+    }
+
+    /// <summary>Stretching a segment is the opposite of trimming it: music that goes to the end of the video goes on to the new end, as far as its
+    /// file has sound.</summary>
+    /// <param name="asset">The file of the music there is; without it nobody knows how far it goes, and it stays.</param>
+    internal void Follow(SequenceMusicAsset? asset, long before, long after)
+    {
+        if (!reachesEnd || music is null || music.EndFrame < before || after <= before || asset is null || asset.Id != music.AssetId) return;
+        var most = music.Loop ? after : music.StartFrame + (asset.Media.Samples - music.FromSample) / SequenceMusic.SamplesPerFrame;
+        music = music with { EndFrame = Math.Max(music.EndFrame, Math.Min(after, most)) };
     }
 
     internal MusicBed? Settle(IReadOnlyList<AssemblyTrack> tracks, IReadOnlyList<AssemblySegment> segments, long final, int lastOperation)

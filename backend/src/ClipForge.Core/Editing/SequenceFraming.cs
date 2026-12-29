@@ -25,13 +25,13 @@ public static class SequenceFraming
     public const double MinAspect = .25;
     public const double MaxAspect = 4;
 
-    public static void Validate(SourceFraming framing, long length)
+    public static void Validate(SourceFraming framing, long length, long first = 0)
     {
         if (framing.Points is not { Length: >= 1 and <= MaxPoints })
             throw new ArgumentException($"O enquadramento na fonte aceita de 1 a {MaxPoints} pontos.");
         SequenceFinishing.Range(framing.Size, MinSize, 1, "Tamanho do enquadramento");
         SequenceFinishing.Range(framing.Aspect, MinAspect, MaxAspect, "Proporção do enquadramento");
-        var previous = -1L;
+        var previous = first - 1;
         foreach (var point in framing.Points)
         {
             if (point is null || point.Frame <= previous || point.Frame >= length)

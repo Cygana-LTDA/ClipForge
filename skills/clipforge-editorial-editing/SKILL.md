@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos na área Edição do ClipForge, pela interface ou pela API local, com gancho, ritmo, enquadramento, legenda, música, cor, B-roll, gráficos e variantes por conta. Use para montar ou ajustar uma sequência; para achar trechos num vídeo longo, baixar por link ou renderizar cortes simples, use clipforge-clips-from-video.
 metadata:
-  version: "1.32.0"
+  version: "1.35.0"
   requests: "edita esse vídeo na Edição; tira as pausas; põe legenda palavra por palavra na sequência; traduz a legenda; coloca uma imagem por cima quando eu falo X; dá um zoom no rosto; põe música embaixo da fala; exporta uma versão para cada conta; corta o começo da frase, arruma; põe uma caixa na palavra que eu falo"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-clips-from-video: lá se acham e montam trechos de uma vez; aqui se monta e ajusta uma sequência, versão por versão."
@@ -69,9 +69,26 @@ No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editin
 A tela é uma só, com quatro áreas no alto: **Cortes**, **Editar**, **Cor** e **Revisar**. Em **Editar**, a prateleira à esquerda traz as ferramentas por assunto, a linha do tempo fica embaixo e as opções do que está escolhido, à direita. **O que dá para fazer?** (Ctrl K) acha qualquer ferramenta pelo nome.
 
 1. Abra o projeto em **Editar**. Em **Versões → Versões gravadas**, escolha a versão para vê-la. Use **Voltar a esta** quando o pedido exigir que ela seja a atual. Confirme o marcador **Atual**.
-2. Para criar a primeira versão ou reconstruí-la a partir das fontes, use **Versões → Começar outra montagem** e escolha **A gravação inteira** ou **Cortes que você já fez**, na ordem. Para editar a atual, clique no item da linha do tempo, escolha a ferramenta e toque em **Usar**. Dividir, inserir, zoom, título, legenda, B-roll, gráfico e música sugerem o ponto onde o vídeo está parado. Em **Aparar** e **Apagar**, **O espaço que sobra** vem em **Fechar**: escolha **Deixar vazio** se o resto não pode andar. Para editar pela fala, use **Fala → Aparar pela fala**, ou **Pelas palavras da fala** em **Inserir**.
-3. Cada mudança aparece na linha do tempo na hora e espera na faixa do alto, com o nome dela; o **×** tira uma. **Ver na gravação original** toca a fonte do item escolhido. **Aplicar** grava uma versão nova: confirme-a em **Versões gravadas**. **Desfazer** tira a última mudança que espera; sem nenhuma, volta uma versão. Sair com mudança esperando faz a tela perguntar: leia ao usuário e espere a resposta. Se a rede falhar, a lista fica inteira, com **Tentar de novo**.
+2. Para criar a primeira versão ou reconstruí-la a partir das fontes, use **Versões → Começar outra montagem** e escolha **A gravação inteira** ou **Cortes que você já fez**, na ordem. Para cortar, aparar, mover e apagar, use a [própria linha do tempo](#cortar-na-linha-do-tempo). Para o resto, clique no item, escolha a ferramenta e toque em **Usar**. Inserir, zoom, título, legenda, B-roll, gráfico e música sugerem o ponto onde o vídeo está parado. Para editar pela fala, use **Fala → Aparar pela fala**, ou **Pelas palavras da fala** em **Inserir**.
+3. A mudança feita num formulário aparece na linha do tempo na hora e espera na faixa do alto, com o nome dela; o **×** tira uma. **Ver na gravação original** toca a fonte do item escolhido. **Aplicar** grava uma versão nova: confirme-a em **Versões gravadas**. **Desfazer** tira a última mudança que espera; sem nenhuma, volta uma versão. Sair com mudança esperando faz a tela perguntar: leia ao usuário e espere a resposta. Se a rede falhar, a lista fica inteira, com **Tentar de novo**.
 4. Pela API, leia o estado e as capacidades em `/api/projects/{id}/sequence` e `/capabilities`. Para montar, envie o mesmo envelope `clipforge.sequence-operations` v1 a `/operations/preview` e, após revisar o diff, a `/operations/apply`. Fixe a revisão atual esperada. Reenvie o mesmo UUID e conteúdo ao repetir o pedido. Se receber 409, consulte o estado e revise a montagem antes de enviar um novo lote. Confirme a revisão gravada por ID, inclusive após reinício. A primeira versão nasce de `POST /api/projects/{id}/sequence/revisions`, só com o nome e os trechos; `PUT /api/projects/{id}/sequence/current` torna atual uma versão que já existe; e `GET …/revisions/{revisionId}/transcripts/{transcriptId}/words?startIndex=&count=` lê as palavras com índice e tempo. Os exemplos de criação, leitura de palavras e montagem estão na [documentação da API](../../docs/index.html#api-montagem-sequencia).
+
+### Cortar na linha do tempo
+
+Cada gesto grava na hora uma versão com o nome dele, sem **Aplicar**, e um **Desfazer** (Ctrl Z) o desfaz inteiro. Se um formulário já espera, o gesto entra na mesma lista.
+
+| Para | Faça |
+|---|---|
+| Dividir | Leve a linha ao ponto e use **Dividir** (Ctrl B) |
+| Aparar | Arraste a borda, ou use **Aparar o começo** (Q) e **Aparar o fim** (W) até a linha |
+| Esticar | Arraste a borda do trecho para fora: a gravação volta, e os trechos seguintes se afastam. Com Shift, só ocupa o espaço livre |
+| Trocar a ordem | Arraste o trecho sobre outro, ou Alt com as setas |
+| Mover | Arraste para um espaço livre. Vale para título, B-roll e gráfico |
+| Apagar | Escolha o item e use **Apagar** (Delete). O espaço fecha; Shift Delete o deixa vazio |
+
+- **Num tempo exato,** use **Trechos → Dividir num tempo exato**, **Aparar num tempo exato**, **Mover para um tempo exato** e **Apagar um trecho da lista**, que esperam por **Aplicar**. Para deixar vazio o espaço que sobra, escolha **Deixar vazio** ali.
+- **Ímã** (N) prende a borda na linha, nos cortes e nas palavras. Desligue para parar entre elas.
+- **O botão direito** mostra o que dá para fazer com o item.
 
 Quadros de vídeo e legenda usam a grade de 30 fps. Áudio de saída usa amostras de 48 kHz. A janela do original usa PTS e a base de tempo do stream. Para decisões ligadas à fala, use o ID, o hash e os índices inclusivos da revisão de transcrição. A simulação mostra o plano e oferece quadros renderizados para presets de zoom e ajustes de legenda. Para gerar uma prévia contínua ou exportação, aplique o lote autorizado e selecione a revisão gravada.
 

@@ -21,13 +21,20 @@ export function SecondsInput({ frames, min = 0, max = maxFrame, required = true,
 }
 
 /** A moment or a length in a form that is read by its names: `name` carries the frames. */
-export function TimeField({ label, name, initial, from, onFrames, ...limits }: Limits & {
+export function TimeField({ label, name, initial, follows = false, from, onFrames, ...limits }: Limits & {
   label: string; name: string; initial?: number
+  /** Goes with `initial` when it changes, until somebody writes here: what is on the timeline moved, and the field must not write the old time back. */
+  follows?: boolean
   /** Frame of the sequence where this field counts from, when the point where the video is may be used here. */
   from?: number
   onFrames?: (frames: number | undefined) => void
 }) {
   const [frames, setFrames] = useState(initial)
+  const [start, setStart] = useState(initial)
+  if (follows && start !== initial) {
+    setStart(initial)
+    if (frames === start) setFrames(initial)
+  }
   const playhead = usePlayhead()
   const change = (next: number | undefined) => { setFrames(next); onFrames?.(next) }
   const { min = 0, max = maxFrame } = limits

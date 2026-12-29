@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useState } from 'react'
+import type { FocusEvent, ReactNode } from 'react'
 import type { Clip } from '../../shared/projectMedia'
 import { AssetCredits } from '../base/SequenceAssetImport'
 import { brollTrackId } from '../base/sequenceAssembly'
@@ -28,7 +29,7 @@ export default function SequenceOptions({ document, chosen, music, editor, notic
   /** Why nothing can be changed here. It takes the place of the form. */
   notice?: ReactNode
   editor?: {
-    /** Changes when the version under the form changes, so its fields start again from what is there. */
+    /** Changes when the version under the form changes. */
     version: string; path: string; clips: Clip[]; finishing?: FinishCapabilities; zoom?: ZoomCapabilities; batch: Operation[]; disabled: boolean
     onAdd: (steps: Operation[], name?: string) => void
   }
@@ -70,11 +71,32 @@ export default function SequenceOptions({ document, chosen, music, editor, notic
       {panel && !formTool ? <section aria-label="Opções"><p>Os ajustes ficam no painel à esquerda.</p>
         <ToolButton id={panel} pressed={desk.tool === panel} onClick={() => desk.openTool(panel)} /></section> : <section aria-label={formTool?.name ?? 'Encaixe'}>
         <h4>{formTool?.name ?? 'Encaixe'}</h4><p>{formTool?.phrase ?? 'Como a imagem ocupa a tela'}.</p>
-        <OperationForm key={`${desk.form.turn} ${editor.version} ${item?.id ?? ''}`} opening={desk.form} document={document} segment={target}
-          item={track.kind === 'titles' ? item?.segmentId : item?.id} clips={editor.clips} path={editor.path} disabled={editor.disabled}
-          finishing={editor.finishing} zoom={editor.zoom} batch={editor.batch} onSegment={chooseSegment} onAdd={editor.onAdd} />
+        <FreshForm turn={desk.form.turn} item={item?.id ?? ''} version={editor.version} exists={id => document.tracks.some(lane => lane.items.some(entry => entry.id === id))}>
+          {(key, sent) => <OperationForm key={key} opening={desk.form} document={document} segment={target}
+            item={track.kind === 'titles' ? item?.segmentId : item?.id} clips={editor.clips} path={editor.path} disabled={editor.disabled}
+            finishing={editor.finishing} zoom={editor.zoom} batch={editor.batch} onSegment={chooseSegment} onAdd={(steps, name) => { sent(); editor.onAdd(steps, name) }} />}
+        </FreshForm>
       </section>}
     </>}
     <SequenceDetails document={document} chosen={chosen} />
+  </div>
+}
+
+/**
+ * Starts the fields again from the version, each time that it changes. A form that the person is using, or where something was already typed,
+ * stays as it is: a gesture on the timeline takes nothing from it. With another `turn` or `item` the form is about something else, and starts again
+ * in any case. It says so when the person did not choose that: what was written was about an item that does not exist any more.
+ */
+function FreshForm({ turn, item, version, exists, children }: {
+  turn: number; item: string; version: string; exists: (item: string) => boolean; children: (key: string, sent: () => void) => ReactNode
+}) {
+  const [form, setForm] = useState({ turn, item, version, touched: false, inside: false, lost: false })
+  if (form.turn !== turn || form.item !== item) setForm({ turn, item, version, touched: false, inside: false, lost: form.turn === turn && form.touched && !exists(form.item) })
+  else if (form.version !== version && !form.touched && !form.inside) setForm({ ...form, version })
+  const change = (now: Partial<typeof form>) => setForm(before => ({ ...before, ...now }))
+  const leaves = (event: FocusEvent) => { if (!event.currentTarget.contains(event.relatedTarget)) change({ inside: false }) }
+  return <div onInput={() => change({ touched: true, lost: false })} onFocus={() => change({ inside: true })} onBlur={leaves}>
+    {form.lost && <p role="alert">O item que você estava mudando saiu da montagem, e o que estava escrito aqui saiu com ele.</p>}
+    {children(`${form.turn} ${form.item} ${form.version}`, () => change({ touched: false }))}
   </div>
 }

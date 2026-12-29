@@ -193,6 +193,8 @@ def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests
             assert not commands.missing_paths({suite: args or []}), suite
             for name in "|".join(args[1:]).split("|") if args and args[0] == "--filter" else []:
                 word = name.partition("~")[2]
+                if any(word in one for one in (*suite_map.API_ALWAYS, *sum(suite_map.API_FOLDERS.values(), ()))):
+                    continue                    # a class or a test inside a file of another name: test_api_folders.py finds each one
                 tests = [f for f in files if f.startswith("backend/tests/") and word in Path(f).stem]
                 assert tests, f"nenhum arquivo de teste de .NET lembra {word}"
 

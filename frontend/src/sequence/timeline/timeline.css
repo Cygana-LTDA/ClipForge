@@ -1,11 +1,17 @@
 /* The timeline: colour tells the kind of the lane, amber tells what is chosen and where the video is. */
-.sequence-timeline { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--workspace-ground); }
+.sequence-timeline { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--workspace-ground); }
 .timeline-bar { display: flex; align-items: center; gap: .125rem; flex: none; min-width: 0; padding: .1875rem .625rem; border-bottom: 1px solid var(--workspace-line); }
 .timeline-bar h3 { display: flex; flex: 1; overflow: hidden; align-items: baseline; justify-content: flex-end; gap: .5rem; min-width: 0; margin: 0 .75rem; font-size: .8125rem; font-weight: 600; white-space: nowrap; }
 .timeline-bar h3 > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Without room for both, the name of the version is the one that stays. */
+.timeline-bar h3 > span { flex: none; max-width: 100%; }
 .timeline-bar h3 small { color: var(--workspace-muted); font-weight: 400; }
-.timeline-scale { display: flex; flex: none; margin-left: .75rem; align-items: center; gap: .5rem; color: var(--workspace-muted); font-size: .8125rem; }
-.timeline-scale input { width: 6rem; padding: 0; }
+/* Most gestures are saved before this has the time to show, and a word that comes and goes at each one would only call the eye. */
+.timeline-saving { flex: none; animation: timeline-saving 0s .6s both; }
+@keyframes timeline-saving { from { visibility: hidden; } to { visibility: visible; } }
+.timeline-bar h3 .timeline-stalled { flex: none; color: var(--workspace-warning); }
+.timeline-scale { display: flex; flex: none; margin-left: .25rem; align-items: center; gap: .5rem; color: var(--workspace-muted); font-size: .8125rem; }
+.timeline-scale input { width: 5rem; padding: 0; }
 .timeline-empty { margin: 0; padding: 1rem; color: var(--workspace-muted); }
 .timeline-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; }
 .timeline-lanes { --names: 7.5rem; display: grid; grid-template-columns: var(--names) minmax(0, 1fr); width: calc(var(--names) + (100% - var(--names)) * var(--scale)); padding-bottom: .375rem; }
@@ -40,4 +46,27 @@
 .timeline-item:hover { filter: brightness(1.15); }
 .timeline-item[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--workspace-accent); }
 .timeline-item:focus-visible { z-index: 1; outline: 2px solid var(--workspace-ink); outline-offset: -2px; }
+/* Each edge is taken by its own strip, which never covers more than a third of a narrow item. */
+.timeline-item i[data-edge] { position: absolute; inset-block: 0; width: min(10px, 33%); cursor: ew-resize; }
+.timeline-item i[data-edge="start"] { left: 0; border-left: 2px solid #fff6; }
+.timeline-item i[data-edge="end"] { right: 0; border-right: 2px solid #fff6; }
+.timeline-item:not(:hover, [aria-pressed="true"], [data-carried]) i[data-edge] { border-color: transparent; }
+.timeline-lanes { position: relative; user-select: none; }
+.timeline-scroll[data-dragging="item"], .timeline-scroll[data-dragging="item"] * { cursor: grabbing; }
+.timeline-scroll[data-dragging="edge"], .timeline-scroll[data-dragging="edge"] * { cursor: ew-resize; }
+.timeline-item[data-carried] { z-index: 2; box-shadow: inset 0 0 0 2px var(--workspace-accent), 0 .25rem .75rem #000a; }
+.timeline-item[data-carried="bad"] { box-shadow: inset 0 0 0 2px var(--workspace-danger); }
+.timeline-carried { position: absolute; inset: 0 .75rem 0 var(--names); z-index: 5; pointer-events: none; }
+.timeline-carried > i { position: absolute; inset-block: 1.375rem 0; width: 2px; margin-left: -1px; background: var(--workspace-ink); }
+.timeline-carried > output { position: sticky; top: 1.5rem; display: block; width: max-content; max-width: 26rem; padding: .1875rem .5rem; border-radius: .375rem; background: var(--workspace-accent); color: #1b1200; font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.timeline-carried[data-bad] > output { background: var(--workspace-danger-soft); color: var(--workspace-danger); font-weight: 400; }
+.timeline-note { position: absolute; bottom: .5rem; left: 50%; z-index: 6; width: max-content; max-width: min(44rem, 90%); margin: 0; padding: .4375rem .875rem; border: 1px solid var(--workspace-line-strong); border-radius: .5rem; background: var(--workspace-raised); color: var(--workspace-ink); font-size: .8125rem; box-shadow: 0 .5rem 1.5rem #000a; transform: translateX(-50%); }
+.timeline-menu { position: fixed; z-index: 60; display: grid; min-width: 15rem; padding: .3125rem; border: 1px solid var(--workspace-line-strong); border-radius: .625rem; background: var(--workspace-raised); color: var(--workspace-ink); font-size: .8125rem; box-shadow: 0 .75rem 2rem #000c; }
+.timeline-menu button { display: flex; align-items: center; gap: .625rem; min-height: 2rem; padding: .25rem .5rem; border: 0; border-radius: .375rem; background: none; color: inherit; font-size: inherit; font-weight: 400; text-align: left; cursor: pointer; }
+.timeline-menu:focus { outline: none; }
+.timeline-menu button:is(:hover, :focus-visible) { background: var(--workspace-hover-strong); outline: none; }
+.timeline-menu .tool-icon { width: 1.125rem; height: 1.125rem; }
+.timeline-menu span { flex: 1; }
+.timeline-menu kbd { color: var(--workspace-muted); font: inherit; }
+.timeline-menu p { max-width: 18rem; margin: 0; padding: .375rem .5rem; }
 @media (max-width: 1100px) { .timeline-lanes { --names: 5.5rem; } .timeline-bar { flex-wrap: wrap; } }

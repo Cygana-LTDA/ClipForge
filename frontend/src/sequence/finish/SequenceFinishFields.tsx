@@ -66,14 +66,14 @@ function SoundFields({ document, segment, length, batch, capabilities }: {
   const keys = sound?.settings.keys ?? {}
   const offset = sound?.offset ?? 0
   const extent = Math.max(length + offset, ...Object.values(keys).flatMap(points => points.map(point => point.frame + 1)))
-  // A trimmed segment keeps the clock of its keys: starting it again would lose the volume of who only changed the voice.
-  const preserveClock = Object.keys(keys).length > 0 && extent > length
+  // A trimmed or stretched segment keeps the clock of its keys: starting it again would lose the volume of who only changed the voice.
+  const preserveClock = Object.keys(keys).length > 0 && (offset !== 0 || extent > length)
   return <>
     <SegmentVoiceFields own={sound?.settings.voice} track={currentMix(document, trackId, batch)?.voice}
       trackLabel={trackId && trackName(document, trackId, 'audio')} capabilities={capabilities.voice} />
     {preserveClock && <>
       <input type="hidden" name="preserveClock" value="true" />
-      <p>O trecho foi aparado. O volume e o lado do som continuam como estavam: os pontos de antes do começo aparecem com tempo negativo.</p>
+      {offset >= 0 && <p>O trecho foi aparado. O volume e o lado do som continuam como estavam: os pontos de antes do começo aparecem com tempo negativo.</p>}
     </>}
     <Keyframes parameters={capabilities.audio} initial={keys} capabilities={capabilities} length={preserveClock ? extent : length} offset={preserveClock ? offset : 0} open />
   </>

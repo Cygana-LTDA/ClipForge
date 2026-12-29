@@ -1,5 +1,7 @@
 # Changelog
 
+- **1.1.3 (2026-12-29).** O trecho de um clipe montado agora estica pela borda: a página do corte só aponta os caminhos.
+
 - **1.1.2 (2026-12-29).** Nomes da tela nova da Edição para mover o recorte e seguir a pessoa.
 
 - **1.1.1 (2026-12-29).** Baixar por link: `quality` é obrigatório para vídeo e qual usar em «sem mexer em nada»; o clipe montado sai em 1080p a 30 quadros por segundo; quando o pedido já escolheu, não perguntar. As páginas do corte e do clipe avisam que um trecho da sequência não cresce e dizem onde está o conserto.

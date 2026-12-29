@@ -196,8 +196,9 @@ AD_ASSEMBLER_USERS_SCENE3D = ["test_boards.py", "test_fit.py"]
 # What the cut-out of the person loads from media/: PersonCutter.Files (SequencePerson.cs), without the worker's own.
 PERSON_FILES = r"media/(__init__|checkout|keys|matte|media_cache|media_tools|safe_write)\.py$"
 
-# {example of the Core: test of the screen that reads the same one}
-SCREEN_EXAMPLES = {"caption-contrast": "captionContrast", "color-curves": "sequenceColor", "source-framing": "sequenceFraming", "word-box": "sequenceWordBox"}
+# {example of the Core: tests of the screen that read the same one}
+SCREEN_EXAMPLES = {"caption-contrast": ["captionContrast"], "color-curves": ["sequenceColor"], "gestures": ["gestures", "projectOperations"],
+                   "source-framing": ["sequenceFraming"], "word-box": ["sequenceWordBox"]}
 # The tests of the ad that open the documents the Core refuses or accepts.
 AD_EXAMPLES = ["test_ad_color.py", "test_code_in_keys.py", "test_edit_shared_cases.py", "test_caption_face_checked.py", "test_caption_hide.py", "test_layers.py", "test_picture_takes.py", "test_redact.py"]
 
@@ -241,11 +242,31 @@ RUNNER_PART = re.compile(r"scripts/testrunner/\w+\.py$")
 RUNNER_ALWAYS = ["test_run_tests.py", "test_testrunner_parts.py", "test_check_skills.py::test_repository_follows_the_standard"]
 RUNNER_TESTS = sorted({name for tests in RUNNER_PARTS.values() for name in tests or () if name.startswith("runner_")} | {"runner_common"})
 
+# Folders of the API that few others use, and the tests a change there can break, by class or by name: the ones that name a type of the folder, or of a file that uses
+# it (test_api_folders.py counts them again and fails when one is missing). Any other folder runs the whole suite, and --full runs it for all of them.
+API_ALWAYS = ("ClipForgeServicesTests", "RouteRecordTests", "JobDefinitionTests", "BoundaryTests")
+API_FOLDERS = {
+    "Narration": ("NarrationServiceTests", "NarrationWorkerGpuTests", "MachineSchedulerProtocolTests", "MachineSchedulerHeavyWorkGateTests", "MachineSchedulerJobQueueTests", "TimelineServiceTests",
+                  "AnimationAssetTests", "AnimationAudioEndToEndTests", "AnimationAudioMixerTests", "AnimationEndToEndTests", "AnimationExchangeTests", "AnimationLintEndToEndTests",
+                  "AnimationNarrationSourceTests", "AnimationProjectFormatTests", "AnimationTrackSourceTests", "HeavyMeasureLockTests", "SequenceGraphicsEndToEndTests"),
+    "Motion": ("MotionRenderingTests", "MotionStoreTests"),
+    "Library": ("LibraryEndpointTests",),
+    "Opportunities": ("OpportunityServiceTests",),
+    "Radar": ("RadarStoreTests", "DownloadBatchServiceTests"),
+    # the tests of these two are among the others of SequenceReviewTests, a class of 28 files
+    "Sources": ("AFileOfTheUserBecomesOneProject", "AReleaseNeverDeletesAFile", "AReleasedOriginalStillRenders", "TheRetentionMigrationOnlyAdds"),
+    "Timeline": ("TimelineServiceTests", "NarrativeRendererTests", "NarrativeParityTests", "PublicationArchiveTests"),
+    "Publication": ("PublicationArchiveTests", "AccountVariant", "StreamHashParser", "SequencePiecesStoreTests", "AStretchThatFailsEndsTheJob", "AnInterruptedExportDoesOnly",
+                    "CancellingOrRunningOutOfDisk", "EveryFrameAndEverySampleOfThePieces", "TheColorsOfAFullRangeOriginal", "TheCoverOfAHorizontalVariant"),
+}
+
 # (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).
 # Every matching rule applies.
 CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Core/", {"core": None, "api": None}),
-    (r"backend/src/ClipForge\.Api/", {"api": None}),
+    (rf"backend/src/ClipForge\.Api/(?!Services/({'|'.join(API_FOLDERS)})/)", {"api": None}),
+    *((rf"backend/src/ClipForge\.Api/Services/{folder}/", {"api": ["--filter", "|".join(f"FullyQualifiedName~{name}" for name in (*tests, *API_ALWAYS))]})
+      for folder, tests in API_FOLDERS.items()),
     # the composer keeps the same origins of a source, list of asset types and pause limit as the API
     (r"backend/src/ClipForge\.Core/Animation/AnimationComposition\.cs$", {"animation-composer": ["test_narrative_file.py"]}),
     (r"backend/src/ClipForge\.Api/Services/Animation/AnimationAssetStore\.cs$", {"animation-composer": ["test_composer.py"]}),
@@ -368,7 +389,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Core/Color/", {"vertical-ad": ["test_ad_color.py"]}),
     # the same filters of FFmpeg in C# and in Python, with one example
     (r"backend/(src/ClipForge\.Api/Services/Editing/Color/GradeGraph\.cs|tests/ClipForge\.Api\.Tests/Fixtures/color-filter\.json)$", {"vertical-ad": ["test_ad_color.py"]}),
-    *((rf"backend/tests/ClipForge\.Core\.Tests/Fixtures/{example}\.json$", {"frontend": [f"tests/{test}.test.ts"]}) for example, test in SCREEN_EXAMPLES.items()),
+    *((rf"backend/tests/ClipForge\.Core\.Tests/Fixtures/{example}\.json$", {"frontend": [f"tests/{test}.test.ts" for test in tests]}) for example, tests in SCREEN_EXAMPLES.items()),
     # the list of files of the cut-out of the person, which a test in Python compares with what person.py imports
     (r"backend/src/ClipForge\.Api/(Services/Editing/Color/SequencePerson\.cs|ClipForge\.Api\.csproj)$", {"worker": ["test_person_matting.py"]}),
     (PERSON_FILES, {"worker": ["test_person_matting.py"]}),      # one more import there needs a place in the list

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.35.0 (2026-12-29)
+
+- **Esticar um trecho:** arraste a borda para fora, ou use `extend` na API, e a gravação em volta volta com a legenda, os fades e o enquadramento no lugar. Trazer de volta uma fala cortada não pede mais inserir e apagar.
+- `trim` não mudou: passar da borda continua recusado.
+- Depois de `split`, a legenda corrigida volta até 10 s além do corte. Mais longe, ela vem da transcrição, sem a correção.
+- **Cortar com música:** na tela, a música encurta junto com o vídeo, na mesma versão. Na API nada muda: mande o `put-music` ou o `delete-music` no lote do corte.
+
+## 1.34.0 (2026-12-29)
+
+- **Cortar, aparar, mover e apagar na própria linha do tempo**, com o mouse, as teclas ou o botão direito. Cada gesto grava na hora, e um Desfazer o desfaz inteiro.
+- Os formulários continuam, com outro nome: **Dividir num tempo exato**, **Aparar num tempo exato**, **Mover para um tempo exato** e **Apagar um trecho da lista**. Na API nada muda.
+
+## 1.33.0 (2026-12-29)
+
+- **Refazer** (`redo`, sozinho no lote como `undo`) traz de volta o que foi desfeito, também depois de recarregar a página. Quem só usa `undo` não muda nada.
+
 ## 1.32.0 (2026-12-29)
 
 - A Edição virou uma tela só, com Cortes, Editar, Cor e Revisar: os passos na tela usam os nomes novos, em todos os capítulos. Na API nada muda.

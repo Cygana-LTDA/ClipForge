@@ -95,14 +95,14 @@ export async function openPage(entry: string, { width = 1366, height = 768, lang
     // What one part of the page shows reaches the others in its next drawing.
     await settle()
   }
-  const codes: Record<string, number> = { Escape: 27, Delete: 46, Backspace: 8, Home: 36, Enter: 13, Tab: 9, ArrowUp: 38, ArrowRight: 39 }
-  async function key(name: string, { ctrl = false, shift = false } = {}) {
-    const press = { key: name, code: name.length === 1 ? `Key${name.toUpperCase()}` : name, windowsVirtualKeyCode: codes[name] ?? name.toUpperCase().charCodeAt(0), modifiers: (ctrl ? 2 : 0) + (shift ? 8 : 0) }
+  const codes: Record<string, number> = { Escape: 27, Delete: 46, Backspace: 8, Home: 36, Enter: 13, Tab: 9, ArrowUp: 38, ArrowRight: 39, ArrowLeft: 37 }
+  async function key(name: string, { ctrl = false, shift = false, alt = false } = {}) {
+    const press = { key: name, code: name.length === 1 ? `Key${name.toUpperCase()}` : name, windowsVirtualKeyCode: codes[name] ?? name.toUpperCase().charCodeAt(0), modifiers: (alt ? 1 : 0) + (ctrl ? 2 : 0) + (shift ? 8 : 0) }
     await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...press })
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...press })
     await settle()
   }
-  const mouse = (type: string, x: number, y: number, held = false) => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !held ? 'none' : 'left', buttons: held ? 1 : 0, clickCount: 1 })
+  const mouse = (type: string, x: number, y: number, held = false, button = 'left') => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !held ? 'none' : button, buttons: held ? button === 'right' ? 2 : 1 : 0, clickCount: 1 })
   /** A drag through some places of the page, in pixels: the hand stops at each one. */
   async function drag(places: { x: number; y: number }[]) {
     await mouse('mouseMoved', places[0].x, places[0].y)
@@ -113,6 +113,22 @@ export async function openPage(entry: string, { width = 1366, height = 768, lang
     await mouse('mouseReleased', x, y)
     await settle()
   }
+  /** A drag in parts, to see what is on the page while the button is down: `press`, any number of `carry`, and `letGo` where it is. */
+  let hand = { x: 0, y: 0 }
+  async function press({ x, y }: { x: number; y: number }) {
+    hand = { x, y }
+    await mouse('mouseMoved', x, y)
+    await mouse('mousePressed', x, y, true)
+    await settle()
+  }
+  async function carry({ x, y }: { x: number; y: number }) {
+    // As a hand does it: through the middle, and not from one place to the other.
+    await mouse('mouseMoved', (hand.x + x) / 2, (hand.y + y) / 2, true)
+    await mouse('mouseMoved', x, y, true)
+    hand = { x, y }
+    await settle()
+  }
+  async function letGo() { await mouse('mouseReleased', hand.x, hand.y); await settle() }
   /** Where an element is, once it is there and stops: an answer that arrives puts lines above it, and the click would fall on what took its place. */
   const middle = (selector: string) => evaluate<{ x: number; y: number }>(`new Promise((done, fail) => { let last = ''; const end = performance.now() + ${patience}
     const look = () => { try { const all = ${selector}
@@ -120,13 +136,13 @@ export async function openPage(entry: string, { width = 1366, height = 768, lang
       all.scrollIntoView({ block: 'nearest' }); const { left, top, width, height } = all.getBoundingClientRect(); const now = [left, top, width, height].join()
       if (now === last) done({ x: left + width / 2, y: top + height / 2 }); else { last = now; requestAnimationFrame(look) } } catch (error) { fail(error) } }; look() })`)
   return {
-    evaluate, settle, until, key, drag, middle,
+    evaluate, settle, until, key, drag, middle, press, carry, letGo,
     /** `element`: an expression of the page that gives an element. */
-    async click(element: string) {
+    async click(element: string, button: 'left' | 'right' = 'left') {
       const { x, y } = await middle(element)
       await mouse('mouseMoved', x, y)
-      await mouse('mousePressed', x, y, true)
-      await mouse('mouseReleased', x, y)
+      await mouse('mousePressed', x, y, true, button)
+      await mouse('mouseReleased', x, y, false, button)
       await settle()
     },
     /** As fingers do it, one key at a time: what a field refuses, or does at each letter, is part of the test. */

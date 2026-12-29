@@ -11,6 +11,10 @@
 .sequence-history small { grid-column: 1; grid-row: 2; }
 .sequence-current, .sequence-history button { grid-column: 2; grid-row: 1 / span 2; }
 .sequence-history small { color: var(--muted); font-size: .8125rem; }
+.sequence-history li.sequence-restored { display: block; }
+.sequence-restored summary { color: var(--muted); font-size: .8125rem; line-height: 1.6; cursor: pointer; }
+.sequence-restored summary .sequence-current { display: block; padding-left: 1rem; }
+.sequence-history .sequence-restored ol { margin-top: .25rem; }
 .sequence-form { margin-top: .75rem; }
 .sequence-form fieldset { display: grid; gap: .625rem; max-width: 34.375rem; border: 0; margin: 0; padding: 0; min-width: 0; }
 .sequence-form button { justify-self: start; }
