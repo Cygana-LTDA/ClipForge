@@ -1,8 +1,8 @@
 """The page that shows the modules to people: a balloon for each one, the lines of who uses whom, and what is inside.
 
 usage:
-  python scripts/module_map.py --out FILE.html     draws the page
-  python scripts/module_map.py --check FILE.html   ends with 1 when the page is not the one the list would draw today
+  python scripts/module_map.py --out docs/modulos.html     draws the page
+  python scripts/module_map.py --check docs/modulos.html   ends with 1 when the page is not the one the list would draw today
 
 Everything it says comes from scripts/boundaries.json, after scripts/boundaries.py has compared the list with the code: a list
 that is wrong draws nothing. The page is one file, opens from the disk and asks nothing of the network. Its look and its
@@ -262,6 +262,7 @@ def draw(code: boundaries.Code, listed: dict) -> str:
 </head>
 <body>
 <header class="topo">
+<a class="volta" href="index.html#modulos">‹ Documentação</a>
 <h1>Por dentro do ClipForge</h1>
 <p>Cada balão é um módulo: uma parte do programa com um trabalho só. <span class="so-js">Escolha um balão para ver o que há dentro dele e com quem ele fala.</span></p>
 </header>

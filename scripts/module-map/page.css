@@ -20,6 +20,8 @@ h3:focus { outline: none; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html:not(.js) :is(.so-js, .fechar) { display: none; }
 .topo p { max-width: 46rem; margin-top: .5rem; }
+.volta { display: inline-block; padding: .3rem 0; color: var(--accent); text-decoration: none; white-space: nowrap; }
+.volta:hover { text-decoration: underline; }
 .icone { flex: none; width: 2.6rem; height: 2.6rem; padding: .55rem; border-radius: .7rem; background: var(--cor); color: #fff; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 /* The list */
