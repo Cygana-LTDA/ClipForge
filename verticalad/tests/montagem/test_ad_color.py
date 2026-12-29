@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -11,13 +12,12 @@ import pytest
 import ad_grade
 import adcolor
 import adlib
+import adpaths
 import base_stage
 import cached_blocks
 import color_preview
 import cover_frames
 import layer_plan
-import matte
-import media_tools
 import module_home
 import paperedit
 import plate_commands as plates
@@ -29,6 +29,8 @@ import scene_move
 import sheet
 import speed_ramp
 import take_plates
+from media import matte
+from media import media_tools
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 LIGHT = {"id": "luz", "type": "adjust", "values": {"exposure": 0.4, "saturation": 1.2}}
@@ -307,6 +309,52 @@ def test_keys_name_the_table_and_ffmpeg_gets_its_path(tmp_path, monkeypatch, fak
     assert not any("<cor-" in str(a) for a in ready)
     with pytest.raises(RuntimeError, match="ninguém pediu"):
         adcolor.ready(f"lut3d=file=<{table('outra')}>")
+
+
+def negative(name: str) -> str:
+    """A table on the disk that turns a picture into its negative, and the filter that names it."""
+    corners = [f"{1 - r} {1 - g} {1 - b}" for b in (0, 1) for g in (0, 1) for r in (0, 1)]
+    path = adcolor.tables_folder() / table(name, 2)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("LUT_3D_SIZE 2\n" + "\n".join(corners) + "\n", encoding="utf-8")
+    return f"lut3d=file=<{path.name}>"
+
+
+@needs_ffmpeg
+def test_who_runs_ffmpeg_puts_the_table_in_the_place_of_its_name(tmp_path):
+    """media_tools.run and the cut-out: with the name left in the command FFmpeg looks for a file called «<cor-…>»."""
+    light, dark = tmp_path / "claro.png", tmp_path / "escuro.png"
+    media_tools.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0xe0e0e0:s=16x16", "-frames:v", "1", str(light)])
+    media_tools.run(["ffmpeg", "-v", "error", "-i", str(light), "-vf", negative("negativo"), "-frames:v", "1", str(dark)])
+    shown = subprocess.run(["ffmpeg", "-v", "error", "-i", str(dark), "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+    assert {round(v / 10) for v in shown} == {3}
+
+
+def test_who_imports_the_colour_of_the_ad_is_signed_up_in_the_tools():
+    """In a program of its own: here another test may have imported it."""
+    code = f"import sys; sys.path.insert(0, {str(adpaths.SCRIPTS)!r}); import adpaths, adcolor; from media import media_tools; print(media_tools._fill_colours is adcolor.ready)"
+    assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip() == "True"
+
+
+@needs_ffmpeg
+def test_the_cut_out_reads_the_recording_through_the_table_of_the_grade(tmp_path, monkeypatch):
+    seen = []
+
+    class Network:
+        def run(self, _, feeds):
+            seen.append(float(feeds["src"].mean()))
+            _, _, h, w = feeds["src"].shape
+            return [feeds["src"], np.ones((1, 1, h, w), np.float32), *(np.zeros((1, 1, 1, 1), np.float32) for _ in range(4))]
+    model = tmp_path / "rvm.onnx"
+    model.write_bytes(b"x")
+    monkeypatch.setenv(matte.MODEL_ENV, str(model))
+    monkeypatch.setenv("CLIPFORGE_RVM_ALLOW_UNKNOWN", "1")
+    monkeypatch.setattr(matte, "_session", lambda _: Network())
+    raw = tmp_path / "claro.mp4"
+    media_tools.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0xe0e0e0:s=64x64:r=30:d=0.5", "-pix_fmt", "yuv420p", str(raw)])
+    for convert in ("", negative("recorte")):
+        matte.matte_frames(raw, 0.1, 3, width=64, warmup=0.0, cuts=[], convert=convert, log=lambda *_: None)
+    assert seen[0] > 0.8 and seen[-1] < 0.2
 
 
 def test_an_answer_is_kept_until_the_table_goes(tmp_path, monkeypatch, fake_program):
@@ -621,7 +669,7 @@ def test_the_person_and_the_take_have_the_same_colour(tmp_path, monkeypatch, rea
     ed = real(tmp_path, grade(*layers), doc_shape)
 
     def cut_out(src, start, frames, *, fps, tonemap, warmup, convert=""):
-        vf = matte._with_tables(matte.normalize_vf(fps, (W, H), tonemap, convert)) + ",format=rgb24"
+        vf = media_tools.with_colours(matte.normalize_vf(fps, (W, H), tonemap, convert)) + ",format=rgb24"
         raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(src), "-vf", vf, "-frames:v", str(frames), "-f", "rawvideo", "-"],
                              capture_output=True, check=True).stdout
         alpha = np.zeros((H, W), np.uint8)

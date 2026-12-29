@@ -61,24 +61,27 @@ h1, h2, h3, h4, h5 { color: var(--title); font-family: var(--display); font-weig
 .faixa { padding: 3.4rem var(--gutter) 4rem; }
 .faixa.tom { background: var(--bg-2); }
 .faixa h2 { margin: 0 0 1.9rem; font-size: clamp(1.9rem, 2.9vw, 2.6rem); line-height: 1.1; letter-spacing: -.028em; font-weight: 700; }
-.passos, .modulos, .consulta { display: grid; max-width: none; margin: 0; padding: 0; list-style: none; }
-.passos { grid-template-columns: repeat(auto-fit, minmax(min(18.5rem, 100%), 1fr)); gap: 1.9rem 2.75rem; }
-.passos li + li { margin: 0; }
+.modulos, .consulta { display: grid; max-width: none; margin: 0; padding: 0; list-style: none; }
 .modulos { grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr)); gap: 1.8rem 3.25rem; }
 .consulta { grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr)); gap: 0 3.5rem; }
-.passos a, .modulos a, .consulta a { color: var(--muted); font-size: 1rem; line-height: 1.4; }
-.passos a { display: block; }
-.passos a:hover, .modulos a:hover, .consulta a:hover { text-decoration: none; }
-.passos strong, .modulos strong, .consulta strong { display: block; font-size: 1.18rem; letter-spacing: -.02em; }
-.passos a:hover strong, .modulos a:hover strong, .consulta a:hover strong { color: var(--link); }
+.modulos a, .consulta a { color: var(--muted); font-size: 1rem; line-height: 1.4; }
+.modulos a:hover, .consulta a:hover { text-decoration: none; }
+.modulos strong, .consulta strong { display: block; font-size: 1.18rem; letter-spacing: -.02em; }
+.modulos a:hover strong, .consulta a:hover strong { color: var(--link); }
 .modulos a { display: flex; align-items: center; gap: 1.1rem; }
 .modulos svg { flex: none; width: 4.75rem; height: 4.75rem; padding: 1.15rem; border-radius: 1.1rem; background: var(--cor); color: #fff; }
+.porta { display: flex; align-items: center; gap: 1.1rem; margin: 0 0 2.6rem; padding: 1.15rem 1.3rem; border: 1px solid var(--line); border-radius: 1.1rem; background: var(--bg); color: var(--muted); line-height: 1.4; }
+.porta:hover { border-color: var(--accent); text-decoration: none; }
+.porta svg { flex: none; width: 3rem; height: 3rem; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.porta span { flex: 1; min-width: 0; }
+.porta strong { display: block; font-size: 1.3rem; letter-spacing: -.02em; }
+.porta::after { content: "›" / ""; color: var(--accent); font-size: 1.8rem; line-height: 1; }
 .consulta a { display: flex; align-items: center; gap: 1rem; padding: .95rem .25rem; border-bottom: 1px solid var(--line); }
 .consulta svg { flex: none; width: 1.6rem; height: 1.6rem; color: var(--accent); }
 .consulta span { flex: 1; min-width: 0; }
 .consulta strong { font-size: 1.06rem; }
 .consulta a::after { content: "›" / ""; font-size: 1.4rem; line-height: 1; }
-.passos svg, .modulos svg, .consulta svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.modulos svg, .consulta svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Leitura: sumário ao lado, texto sem caixas */
 .leitura { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: 0 clamp(2rem, 5vw, 5rem); padding: 3.5rem var(--gutter) 5rem; border-top: 1px solid var(--line); }
@@ -196,6 +199,56 @@ footer { color: var(--muted); font-size: .92rem; }
 .diagrama figcaption ul { margin: 0 0 .7rem; }
 .diagrama figcaption a { font-size: .97rem; }
 
+/* Caminhos: o passo a passo no meio, com o fio amarelo atrás, e o que entra em cada passo dos lados.
+   Os fios correm sempre por trás dos balões, que são opacos. No celular tudo vira uma coluna. */
+.portas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: 1.2rem; margin: 0 0 2.6rem; }
+.portas .porta { margin: 0; }
+.caminho { margin: 1.6rem 0 2.4rem; }
+main .trilho { display: grid; gap: 1.9rem; max-width: none; margin: 0; padding: 0; list-style: none; }
+main .trilho .etapa { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr); gap: 0 2rem; align-items: center; margin: 0; }
+.etapa::before { position: absolute; top: 0; bottom: -1.9rem; left: calc(50% - 2px); width: 4px; background: var(--accent); content: ""; }
+.etapa:first-child::before { top: 50%; }
+.etapa:last-child::before { bottom: 50%; }
+/* A ponta da seta, encostada no balão a que ela chega. */
+.etapa + .etapa > .balao::after { position: absolute; top: calc(-.65rem - 1px); left: calc(50% - .5rem); width: 1rem; height: .65rem; background: var(--accent); clip-path: polygon(0 0, 100% 0, 50% 100%); content: ""; }
+.balao { position: relative; z-index: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 .9rem; align-items: center; padding: .95rem 1.05rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--bg-2); color: var(--text); font-size: 1rem; line-height: 1.4; }
+.etapa > .balao { grid-column: 2; grid-row: 1; }
+.balao:hover { border-color: var(--accent); text-decoration: none; }
+.balao svg { width: 2.6rem; height: 2.6rem; padding: .55rem; border-radius: .7rem; background: var(--cor); color: #fff; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.fala { display: block; min-width: 0; }
+.fala > span { display: block; }
+.fala strong { display: block; font-size: 1.1rem; line-height: 1.3; letter-spacing: -.01em; }
+.fala small { color: var(--muted); font-size: .82rem; font-weight: 400; letter-spacing: 0; }
+.balao.ponta { border: 1px dashed var(--accent); }
+.balao.decide { border: 2px solid var(--accent); }
+.quem { display: inline-block; padding: .1rem .55rem; border-radius: 1rem; font-size: .8rem; line-height: 1.45; }
+.fala > .quem { display: table; margin-bottom: .2rem; }
+.quem.voce { background: var(--accent); color: #1b1200; font-weight: 600; }
+.quem.agente { background: #35507a; color: #fff; }
+.quem.programa { background: var(--bg-3); color: var(--text); }
+.lado { position: relative; display: grid; gap: .7rem; grid-row: 1; }
+.lado.esq { grid-column: 1; }
+.lado.dir { grid-column: 3; }
+.balao.menor { gap: 0 .7rem; padding: .7rem .8rem; font-size: .93rem; line-height: 1.35; }
+.balao.menor svg { width: 2rem; height: 2rem; padding: .4rem; border-radius: .55rem; }
+.balao.menor strong { font-size: 1rem; }
+/* O ramo sai do balão do lado e chega ao fio do meio, atrás do balão do passo. */
+.lado > .balao::before { position: absolute; z-index: -1; top: calc(50% - 1px); width: 2rem; height: 2px; background: #85858b; content: ""; }
+.lado.esq > .balao::before { left: 100%; }
+.lado.dir > .balao::before { right: 100%; }
+main .trilho .juntos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; }
+.juntos > .balao { grid-column: auto; grid-row: auto; }
+.juntos::before { top: 50%; }
+/* Quem pede chega ao mesmo fio. */
+.juntos::after { position: absolute; top: calc(50% - 2px); right: 16%; left: 16%; height: 4px; background: var(--accent); content: ""; }
+.ordem { counter-reset: vez; margin-top: .55rem; }
+.ordem > span { display: block; padding: .22rem .1rem .22rem 1.6rem; text-indent: -1.5rem; border-top: 1px solid var(--line); color: var(--title); font-size: .95rem; counter-increment: vez; }
+.ordem > span::before { display: inline-block; width: 1.5rem; text-indent: 0; color: var(--accent); font-weight: 600; content: counter(vez); }
+.caminho figcaption { margin-top: 1.2rem; color: var(--muted); font-size: .95rem; }
+.legenda-caminho { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; max-width: none; }
+.caminho summary { width: fit-content; padding: .4rem 0; color: var(--link); cursor: pointer; font-size: 1rem; }
+.caminho details ul { margin: .4rem 0 0; color: var(--text); font-size: 1rem; }
+
 @media (max-width: 1240px) {
   main .flow { flex-direction: column; gap: 1.8rem; }
   .flow-step:not(:last-child)::after { top: calc(100% + .4rem); left: 1.4rem; transform: rotate(90deg); }
@@ -212,6 +265,16 @@ footer { color: var(--muted); font-size: .92rem; }
   .sidebar nav a { padding: .65rem .7rem; font-size: 1.05rem; }
 }
 @media (max-width: 720px) {
+  /* Caminhos no celular: uma coluna, com o fio à esquerda e o que entra recuado embaixo do passo. */
+  main .trilho .etapa, main .trilho .juntos { grid-template-columns: minmax(0, 1fr); gap: .7rem; }
+  .etapa > .balao, .lado.esq, .lado.dir { grid-column: 1; grid-row: auto; }
+  .etapa::before { left: calc(1.1rem - 2px); }
+  .etapa + .etapa > .balao::after { left: .55rem; }
+  .juntos::after { display: none; }
+  .etapa:first-child::before { top: 1rem; }
+  .etapa:last-child::before { bottom: 1rem; }
+  .lado { margin-left: 2.6rem; }
+  .lado.esq > .balao::before, .lado.dir > .balao::before { right: 100%; left: auto; width: 1.5rem; }
   /* No celular o desenho rola de lado: encolhido, o texto dele não se lê. */
   .tela-diagrama { padding: 1.1rem 1rem; }
   .diagrama svg { min-width: 40rem; }

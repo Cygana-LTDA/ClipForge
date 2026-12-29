@@ -1,30 +1,61 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import Problem from '../base/Problem'
 import { API, request, requestResponse } from '../../shared/projectMedia'
 import { boardWidth, pictureKey } from '../base/sequenceFormat'
 import { useSequenceScreen } from '../base/useSequenceScreen'
 import SequencePictureFit from '../base/SequencePictureFit'
 import SequenceAssetImport, { AssetCredits } from '../base/SequenceAssetImport'
 import type { BrollAsset, BrollOperation, BrollPlacement } from '../base/sequenceAssembly'
+import { TimeField } from '../base/SequenceTimeFields'
+import { clockText, lengthText, spanText } from '../base/sequenceTime'
+import { useLiveForm } from '../base/useLiveForm'
+import { useOpening } from '../base/useOpening'
+import { suggestedLength, useMarker } from '../base/usePlayhead'
 
-export default function SequenceBrollEditor({ path, items, duration, canStage, onStage }: {
-  path: string; items: BrollPlacement[]; duration: number; canStage: boolean; onStage: (operation: BrollOperation) => void
+export default function SequenceBrollEditor({ path, items, chosen, duration, canStage }: {
+  path: string; items: BrollPlacement[]
+  /** The one chosen on the timeline. */
+  chosen?: string; duration: number; canStage: boolean
 }) {
   const catalog = `${path}/broll-assets`
   const { format, pictures } = useSequenceScreen()
-  const [open, setOpen] = useState(false)
   const [assets, setAssets] = useState<BrollAsset[] | null>(null)
   const [id, setId] = useState('')
+  // How many new ones went from here: each begins with empty fields.
+  const [made, setMade] = useState(0)
   const [assetId, setAssetId] = useState('')
   const [picture, setPicture] = useState('')
+  const [followed, setFollowed] = useState<string>()
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const placement = items.find(item => item.id === id)
+  const form = useRef<HTMLFormElement>(null)
+  // Another file asks for its own authorization, and comes in by the button.
+  const placed = placement !== undefined && assetId === placement.asset.id
+  const opening = useOpening(id)
+  const [round, setRound] = useState(opening.round)
+  const held = opening.held && placement !== undefined
+  const live = useLiveForm(form, { read, on: placed && !held, about: id })
   const asset = assets?.find(item => item.id === assetId) ?? (assetId === placement?.asset.id ? placement?.asset : undefined)
   const source = asset ? `${API}${catalog}/${asset.id}/content` : ''
   const maxDuration = asset?.media.durationSeconds == null ? duration : Math.floor((asset.media.durationSeconds + .000001) * 30)
+
+  function edit(item?: BrollPlacement) {
+    setId(item?.id ?? '')
+    choose(item?.asset.id ?? '', pictureKey(item?.picture))
+  }
+  if (chosen !== followed) {
+    setFollowed(chosen)
+    const item = items.find(item => item.id === chosen)
+    if (item) edit(item)
+  }
+
+  if (round !== opening.round) {
+    setRound(opening.round)
+    if (placement) edit(placement)
+  }
 
   function choose(next: string, chosen = '') {
     setAssetId(next)
@@ -34,7 +65,6 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
   }
 
   useEffect(() => {
-    if (!open) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setLoading(true)
@@ -48,59 +78,53 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
         .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     }, 0)
     return () => { window.clearTimeout(timer); controller.abort() }
-  }, [catalog, open])
+  }, [catalog])
 
   function stage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canStage || !asset) return
-    const fields = new FormData(event.currentTarget)
+    if (placed) { live.settle(); return }
+    const confirmation = event.currentTarget.elements.namedItem('creditsConfirmed')
+    if (!(confirmation instanceof HTMLInputElement) || !confirmation.checked) return
+    try { void put(read()!, confirmation) } catch (reason) { setError((reason as Error).message) }
+  }
+  async function put(operation: BrollOperation, confirmation: HTMLInputElement) {
+    setError('')
+    if (!await live.keep(operation)) return
+    confirmation.checked = false
+    if (!placement) { setId(''); setMade(made + 1) }
+  }
+  /** What the fields say. The ones of a file that is there keep the authorization that it came with. */
+  function read(own = form.current!): BrollOperation | null {
+    if (!asset) return null
+    const fields = new FormData(own)
     const startFrame = Number(fields.get('startFrame'))
     const endFrame = Number(fields.get('endFrame'))
-    if (endFrame <= startFrame || endFrame - startFrame > maxDuration) {
-      setError('Escolha um fim depois do início que caiba na duração do asset.')
-      return
-    }
-    if (!fields.has('creditsConfirmed')) return
-    const confirmation = event.currentTarget.elements.namedItem('creditsConfirmed')
-    if (confirmation instanceof HTMLInputElement) confirmation.checked = false
-    setError('')
-    setNotice('Inserção adicionada ao lote. Simule para conferir as bordas.')
+    if (endFrame <= startFrame || endFrame - startFrame > maxDuration) throw new Error('Escolha um fim depois do começo, sem passar da duração do arquivo.')
     // Kept as it was saved when nobody changed it: the API takes a fill with a background, which has no option of its own here.
     const chosen = picture && picture === pictureKey(placement?.picture) ? placement?.picture : pictures.find(item => item.key === picture)?.value
-    onStage({ op: 'put-broll', id: placement?.id ?? crypto.randomUUID(), assetId: asset.id, startFrame, endFrame, creditsConfirmed: true,
-      ...(chosen && { picture: chosen }) })
+    return { op: 'put-broll', id: placement?.id ?? crypto.randomUUID(), assetId: asset.id, startFrame, endFrame, creditsConfirmed: true, ...(chosen && { picture: chosen }) }
   }
 
-  return <details className="finish-details sequence-broll" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>B-roll com fala contínua</summary>
-    {items.length > 0 && <label>Inserção de B-roll
-      <select value={placement?.id ?? ''} onChange={event => {
-        const item = items.find(item => item.id === event.target.value)
-        setId(item?.id ?? '')
-        choose(item?.asset.id ?? '', pictureKey(item?.picture))
-      }}>
-        <option value="">Nova inserção</option>
-        {items.map(item => <option key={item.id} value={item.id}>{item.asset.credit.title} · quadros {item.startFrame}–{item.endFrame}</option>)}
+  return <div className="sequence-broll">
+    {items.length > 0 && <label>Qual imagem
+      <select value={placement?.id ?? ''} onChange={event => edit(items.find(item => item.id === event.target.value))}>
+        <option value="">Uma nova</option>
+        {items.map(item => <option key={item.id} value={item.id}>{item.asset.credit.title} · {spanText(item.startFrame, item.endFrame)}</option>)}
       </select>
     </label>}
-    {loading && <p role="status">Carregando catálogo local…</p>}
-    <form className="sequence-form" onSubmit={stage}>
-      <fieldset disabled={!canStage || duration === 0}>
-        <label>Asset visual
+    {id && !placement && <p role="alert">A imagem que você estava mudando saiu da montagem. O que está escrito aqui entra como uma nova.</p>}
+    {loading && <p role="status">Carregando os arquivos do projeto…</p>}
+    <form ref={form} className="sequence-form" onSubmit={stage}>
+      <fieldset disabled={!canStage || held || duration === 0}>
+        <label>Arquivo
           <select value={asset?.id ?? ''} onChange={event => choose(event.target.value)} required>
-            <option value="">Selecione um asset</option>
+            <option value="">Escolha um arquivo</option>
             {asset && !assets?.some(item => item.id === asset.id) && <option value={asset.id}>{asset.credit.title}</option>}
             {assets?.map(item => <option key={item.id} value={item.id}>{item.credit.title} · {item.credit.creator}</option>)}
           </select>
         </label>
-        <div className="assembly-pair" key={placement?.id ?? 'new'}>
-          <label>Quadro inicial do B-roll
-            <input type="number" min={0} max={duration - 1} name="startFrame" defaultValue={placement?.startFrame ?? 0} required />
-          </label>
-          <label>Fim exclusivo do B-roll
-            <input type="number" min={1} max={duration} name="endFrame" defaultValue={placement?.endFrame ?? Math.min(30, duration)} required />
-          </label>
-        </div>
+        <PlacementTimes key={id ? `${id} ${round}` : `nova ${made}`} placement={placement} duration={duration} most={maxDuration} />
         {asset && <>
           {asset.media.extension === 'mp4' ?
             <video className="sequence-broll-media" aria-label={asset.credit.title} src={source} controls muted preload="metadata"
@@ -112,25 +136,39 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
             <SequencePictureFit label="Imagem que não tem a forma da tela" none="Sem escolha" choices={pictures} value={picture} onChange={setPicture} />
             {size && <p>Este arquivo tem {size.width} × {size.height}, e a tela tem {format.width} × {format.height}.</p>}
           </>}
-          {asset.media.extension === 'mp4' && <p>Até {maxDuration} quadros na sequência. O áudio do asset fica fora da mixagem.</p>}
-          <label className="assembly-check" key={asset.id}><input type="checkbox" name="creditsConfirmed" required />
-            Confirmei a autorização e os créditos desta inserção
-          </label>
+          {asset.media.extension === 'mp4' && <p>Este vídeo dá para até {lengthText(maxDuration)}. O som dele não entra.</p>}
+          {!placed && <label className="assembly-check" key={asset.id}><input type="checkbox" name="creditsConfirmed" required />
+            Confirmei a autorização e os créditos deste arquivo
+          </label>}
         </>}
         <div className="assembly-actions">
-          <button type="submit" className="secondary" disabled={!asset}>Adicionar B-roll ao lote</button>
+          {!placed && <button type="submit" className="primary" disabled={!asset}>{placement ? 'Trocar' : 'Cobrir a imagem'}</button>}
           {placement && <button type="button" className="secondary" onClick={() => {
-            onStage({ op: 'delete-broll', id: placement.id })
-            setNotice('Remoção da inserção adicionada ao lote.')
-          }}>Remover inserção no lote</button>}
+            void live.keep({ op: 'delete-broll', id: placement.id })
+            setId('')
+          }}>Tirar esta imagem</button>}
         </div>
+        {placed && <p className="form-live">Muda no vídeo na hora e já fica gravado. «Desfazer» volta.</p>}
       </fieldset>
     </form>
-    <SequenceAssetImport<BrollAsset> catalog={catalog} fileLabel="Arquivo visual" titleLabel="Título do asset" accept=".jpg,.jpeg,.png,.webp,.mp4"
+    <SequenceAssetImport<BrollAsset> catalog={catalog} fileLabel="Imagem ou vídeo" titleLabel="Nome do arquivo" accept=".jpg,.jpeg,.png,.webp,.mp4"
       onImported={result => { setAssets(previous => [...(previous ?? []).filter(item => item.id !== result.id), result]); choose(result.id) }} />
-    {notice && <p role="status">{notice}</p>}
-    {error && <p role="alert">{error}</p>}
-  </details>
+    {(error || live.problem) && <Problem>{error || live.problem}</Problem>}
+  </div>
+}
+
+/** For a new one, 3 s from where the video is, or what the file has. */
+function PlacementTimes({ placement, duration, most }: { placement?: BrollPlacement; duration: number; most: number }) {
+  const [typed, setTyped] = useState(false)
+  // Of one that was taken away, the times stay for the new one that the fields can still make.
+  const [last, setLast] = useState(placement)
+  if (placement && placement !== last) setLast(placement)
+  const marker = useMarker(0, duration - 1, 0, typed)
+  const mine = () => setTyped(true)
+  return <div className="assembly-pair">
+    <TimeField follows label="Aparece em" name="startFrame" max={Math.max(0, duration - 1)} initial={last?.startFrame ?? marker} from={0} onFrames={mine} />
+    <TimeField follows label="Some em" name="endFrame" min={1} max={duration} initial={last?.endFrame ?? Math.min(duration, marker + Math.min(suggestedLength, most))} from={0} onFrames={mine} />
+  </div>
 }
 
 export function SequenceBrollPreview({ path, body, items, duration }: {
@@ -166,23 +204,23 @@ export function SequenceBrollPreview({ path, body, items, duration }: {
     }
   }
 
-  return <section className="sequence-zoom-preview assembly-fields" aria-label="Quadros da inserção de B-roll">
-    <h3>Quadros da inserção de B-roll</h3>
-    {items.length > 1 && <label>Inserção na prévia<select value={chosen} disabled={busy} onChange={event => {
+  return <section className="sequence-zoom-preview assembly-fields" aria-label="A imagem entrando e saindo">
+    <h3>A imagem entrando e saindo</h3>
+    {items.length > 1 && <label>Qual imagem<select value={chosen} disabled={busy} onChange={event => {
       setChosen(event.target.value); setImage(''); setFailure('')
     }}>
-      {items.map(item => <option key={item.id} value={item.id}>{item.asset.credit.title} · quadro {item.startFrame}</option>)}
+      {items.map(item => <option key={item.id} value={item.id}>{item.asset.credit.title} · {clockText(item.startFrame)}</option>)}
     </select></label>}
     {!image && <div className="assembly-actions">
-      <button type="button" className="secondary" disabled={busy} onClick={() => void render()}>Gerar quadros do B-roll</button>
-      {busy && <button type="button" className="secondary" onClick={() => pending.current?.abort()}>Cancelar prévia</button>}
+      <button type="button" className="secondary" disabled={busy} onClick={() => void render()}>Ver as imagens</button>
+      {busy && <button type="button" className="secondary" onClick={() => pending.current?.abort()}>Cancelar</button>}
     </div>}
-    {busy && <p role="status">Renderizando as bordas…</p>}
+    {busy && <p role="status">Preparando as imagens…</p>}
     {failure && <p role="alert">{failure}</p>}
     {image && <figure style={{ maxWidth: boardWidth(format, frames.length) }}>
-      <img src={image} alt={`B-roll nos quadros ${frames.join(', ')}, da esquerda para a direita`} />
+      <img src={image} alt={`O vídeo em ${frames.map(clockText).join('; ')}, da esquerda para a direita`} />
       <figcaption style={{ gridTemplateColumns: `repeat(${frames.length}, minmax(0, 1fr))` }}>
-        {frames.map(frame => <span key={frame}>{frame} · {frame < item.startFrame ? 'Antes' : frame >= item.endFrame ? 'Depois' : 'Durante'}</span>)}
+        {frames.map(frame => <span key={frame}>{clockText(frame)} · {frame < item.startFrame ? 'Antes' : frame >= item.endFrame ? 'Depois' : 'Durante'}</span>)}
       </figcaption>
     </figure>}
   </section>

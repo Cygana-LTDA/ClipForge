@@ -47,14 +47,15 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import audio
-import media_tools
 import speech
-import face as facelib
+import face as edit_face
 import gaze as gazelib
 import ingest
-import media_cache
-from build_cache import input_key
-from safe_write import write_json
+import reuse_report
+from media import face as facelib
+from media import media_cache, media_tools
+from media.keys import input_key
+from media.safe_write import write_json
 
 SCHEMA = "clipforge.speaker-map"
 VERSION = 1
@@ -163,11 +164,11 @@ def region_cache(source: str, hotwords: str, language: str):
         cid = media_cache.source_id(source)       # memoised there
         key = input_key("speaker-region-v1", WHISPER, cid, f"{start:.4f}", f"{duration:.4f}", hotwords, language)
         path = media_cache.entry("words", cid, key, ".json")
-        words = media_cache.read_words_entry(path)
+        words = reuse_report.read_words_entry(path)
         if isinstance(words, list) and all(isinstance(w, dict) and {"text", "start", "end", "p"} <= w.keys() for w in words):
             return words, True
         words = speech.transcribe(clip, hotwords, language)
-        media_cache.write_entry_json(path, {"version": media_cache.WORDS_VERSION, "contentId": cid, "kind": "speaker-region",
+        media_cache.write_entry_json(path, {"version": reuse_report.WORDS_VERSION, "contentId": cid, "kind": "speaker-region",
                                             "start": f"{start:.4f}", "duration": f"{duration:.4f}", "hotwords": hotwords,
                                             "language": language, "model": WHISPER, "words": words})
         return words, False
@@ -673,7 +674,7 @@ def main():
     lap("pitch" if args.by == "pitch" else "levels")
 
     fw, fh, hdr = facelib.probe_frame(args.source)
-    face = facelib.resolve_face(args.source, args.face, args.edit, (t0, t1), auto=not args.no_auto_face,
+    face = edit_face.resolve_face(args.source, args.face, args.edit, (t0, t1), auto=not args.no_auto_face,
                                 measure_size=args.gaze, take=args.take)
     lap("face")
     motion = None

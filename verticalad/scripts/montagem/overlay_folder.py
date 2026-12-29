@@ -11,8 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import ad_timing
 import adlib
-import media_tools
 import module_home
+from media import media_tools
 
 
 def hex_rgb(h):
@@ -75,7 +75,7 @@ def stage_fit_safe(ed: adlib.Edit, ov: Path) -> bool:
     destinations (renderer/fitsafe.js, the zones.free_box rule). Writes safe.js, copies fitsafe.js
     and loads both in overlay.html; without the field both files are removed (an overlay folder
     reused after turning it off must hash like a fresh one) and the page is the template's."""
-    import zones
+    from formats import zones
     files = (ov / "safe.js", ov / "fitsafe.js")
     if (ed.data.get("scenes") or {}).get("fitSafe") is not True:
         for f in files:

@@ -12,9 +12,15 @@ public sealed class MotionTools(string root)
     };
 
     public string Root { get; } = Path.GetFullPath(root);
-    public string Renderer => Path.Combine(Root, "verticalad", "renderer", "motion.cjs");
-    public string SvgRasterizer => Path.Combine(Root, "verticalad", "renderer", "svg.cjs");
-    public string Compositor => Path.Combine(Root, "frontend", "src", "motion", "canvas.mjs");
+    public string Renderer => Path.Combine(Root, "carousel", "motion.cjs");
+    public string SvgRasterizer => Path.Combine(Root, "carousel", "svg.cjs");
+    public string Compositor => Path.Combine(Root, "carousel", "canvas.mjs");
+
+    /// <summary>Asked before Node, which only answers that a module was not found.</summary>
+    public void RequireInstalled()
+    {
+        if (!Directory.Exists(Path.Combine(Root, "carousel", "node_modules", "puppeteer-core"))) throw new MotionNotInstalledException();
+    }
 
     public static MotionTools From(IWebHostEnvironment environment) =>
         new(Path.Combine(environment.ContentRootPath, "../../.."));
@@ -23,9 +29,12 @@ public sealed class MotionTools(string root)
     public string? FontFile(string family)
     {
         if (!FontFiles.TryGetValue(family, out var file)) return null;
-        var brands = Path.Combine(Root, VerticalAds.VerticalAdOptions.Brands);
+        var brands = Path.Combine(Root, BrandKits.Folder);
         if (!Directory.Exists(brands)) return null;
         return Directory.EnumerateDirectories(brands).Order(StringComparer.Ordinal)
             .Select(folder => Path.Combine(folder, "fonts", file)).FirstOrDefault(File.Exists);
     }
 }
+
+public sealed class MotionNotInstalledException()
+    : Exception("Falta instalar o que desenha o carrossel nesta máquina. Na pasta do ClipForge, rode: npm install --prefix carousel");

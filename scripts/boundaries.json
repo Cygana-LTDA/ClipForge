@@ -1,171 +1,465 @@
 {
   "modules": {
-    "animation": {"what": "motor de animação e o renderer dele"},
+    "animation": {
+      "name": "Animação",
+      "what": "Desenha vídeos animados e narrados: textos, mapas, gráficos e cenas.",
+      "icon": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 8.5v7l6-3.5z",
+      "inside": [{"parts": [
+        {"name": "Peças", "what": "O que aparece na tela: textos, mapas, gráficos, setas, imagens e objetos.", "at": ["src/elements"]},
+        {"name": "Modelos de cena", "what": "Cenas já montadas com as peças, prontas para receber o seu texto.", "at": ["src/templates"]},
+        {"name": "Marcas", "what": "As cores, as letras e o fundo de cada marca, no jeito que a animação usa.", "at": ["src/brand"]},
+        {"name": "Tempo e movimento", "what": "Quando cada coisa entra e como ela anda, do primeiro ao último quadro.", "at": ["src/time", "src/composition"]},
+        {"name": "Sons das cenas", "what": "Decide que efeito toca junto com cada movimento.", "at": ["src/audio"]},
+        {"name": "Conferência", "what": "Procura erro antes de fazer o vídeo: texto cortado, letra pequena, coisa fora da tela.", "at": ["src/validate", "src/lint"]},
+        {"name": "Tocador", "what": "Mostra a animação num quadro qualquer. É o mesmo na prévia e no vídeo.", "at": ["src/runtime"]},
+        {"name": "Gravação do vídeo", "what": "Tira a foto de cada quadro num navegador sem janela e junta tudo num vídeo.", "at": ["render"]}
+      ]}],
+      "entries": [{"says": "Comandos para ver quadros, testar e criar um modelo de cena.", "door": ["npm run"]}]
+    },
     "audio": {
-      "what": "todo o som feito e tratado por código",
+      "name": "Som",
+      "what": "Cria efeitos e músicas, limpa a voz, faz a narração e mistura tudo.",
+      "icon": "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
       "door": ["audio", "audio.oficina"],
       "order": ["base", "analisar", "tratar", "compor", "acervo", "editar", "comandos"],
-      "isolated": ["narracao"]
+      "isolated": ["narracao"],
+      "inside": [{"parts": [
+        {"name": "Base", "what": "Abre, grava e mede um som. Todas as outras partes usam esta.", "at": ["base"]},
+        {"name": "Ouvir e medir", "what": "Acha onde a fala começa e acaba, o volume, a batida e a virada da música.", "at": ["analisar"]},
+        {"name": "Tratar a voz", "what": "Limpa a voz, acerta o volume e faz parecer que ela vem de uma sala, da rua ou de um robô.", "at": ["tratar"]},
+        {"name": "Compor", "what": "Os instrumentos e as notas que criam música e efeito do zero.", "at": ["compor"]},
+        {"name": "Acervo", "what": "Os efeitos e as músicas já prontos para usar de novo.", "at": ["acervo"]},
+        {"name": "Editar e misturar", "what": "Põe cada som no segundo certo e junta voz, música e efeitos.", "at": ["editar"]},
+        {"name": "Comandos", "what": "O que se pede por escrito: ouvir, compor, misturar.", "at": ["comandos"]},
+        {"name": "Narração", "what": "A voz criada por inteligência artificial, neste computador. Trabalha separada das outras partes.", "at": ["narracao"]}
+      ]}],
+      "entries": [
+        {"says": "A lista de funções prontas: medir a fala, limpar a voz, misturar.", "door": ["audio"]},
+        {"says": "A oficina, para quem vai escrever uma música ou um efeito novo.", "door": ["audio.oficina"]},
+        {"says": "Os comandos escritos: ouvir, compor, misturar.", "door": ["-m audio"]},
+        {"says": "O pedido de narração.", "door": ["audio/narracao/narrate.py"]},
+        {"says": "O catálogo do que já está pronto, para a Biblioteca ler.", "door": ["audio/acervo*", "audio/comandos/acervo.py"]},
+        {"says": "A música feita por clima (calma, animada), também pelo endereço antigo.", "door": ["audio/comandos/climas.py", "audio.compor.climas"]},
+        {"says": "Os textos e as medidas da narração, para comparar vozes.", "door": ["audio.narracao"]}
+      ]
     },
-    "backend": {"what": "API e Core"},
-    "docs": {"what": "a referência de arquitetura e os programas dela"},
-    "formats": {"what": "formatos de vídeo de todos"},
-    "frontend": {"what": "tela"},
-    "library": {"what": "lista única do que cada módulo tem para reusar"},
-    "pixelstudio": {"what": "estúdio de pixel art"},
-    "scene3d": {"what": "Cenário 3D"},
-    "scheduler": {"what": "fila da máquina"},
-    "scripts": {"what": "ferramentas do repositório: conhecem todos os módulos, e as ligações delas não são conferidas"},
+    "backend": {
+      "name": "Central",
+      "what": "Guarda os projetos, faz as contas da edição e monta o vídeo final.",
+      "icon": "M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5",
+      "inside": [
+        {"name": "As contas e as regras (Core)", "what": "Só calcula. Não abre arquivo nem internet, então a mesma conta dá sempre o mesmo resultado.", "at": "src/ClipForge.Core", "parts": [
+          {"name": "Edição", "what": "Cortes, enquadramento, legenda, títulos, imagens por cima e música.", "at": ["Editing"]},
+          {"name": "Cor", "what": "Corrige a cor e dá um estilo, como o de filme.", "at": ["Color"]},
+          {"name": "Fala e trechos", "what": "Usa o tempo de cada palavra para achar onde um trecho começa e acaba.", "at": ["Transcripts"]},
+          {"name": "Animação", "what": "Confere se o pedido de uma animação está certo.", "at": ["Animation"]},
+          {"name": "Movimento", "what": "Como uma coisa anda, cresce e para na tela.", "at": ["Motion"]},
+          {"name": "Volume", "what": "Quanto a música abaixa quando alguém fala.", "at": ["Audio"]},
+          {"name": "Anúncio", "what": "Confere o roteiro de montagem de um anúncio.", "at": ["VerticalAds"]},
+          {"name": "Vídeo narrado", "what": "A ordem das cenas de um vídeo narrado deitado.", "at": ["Timeline"]}
+        ]},
+        {"name": "Quem recebe os pedidos e faz (API)", "what": "Atende a Tela e os agentes, guarda tudo e chama os outros módulos.", "at": "src/ClipForge.Api", "parts": [
+          {"name": "Entrada do vídeo", "what": "Traz o vídeo do computador ou de um link e guarda o original sem mexer nele.", "at": ["Services/Sources", "Services/DownloadBatchService.cs", "Services/YoutubeDownloadService.cs"]},
+          {"name": "Transcrição", "what": "Manda transformar a fala em texto e guarda cada versão.", "at": ["Services/TranscriptService.cs", "Services/TranscriptionJobRunner.cs"]},
+          {"name": "Trechos e cortes", "what": "Recebe os trechos sugeridos e faz um vídeo curto de cada um que você aprovar.", "at": ["Services/CandidateReviewService.cs", "Services/ClipProductionService.cs"]},
+          {"name": "Edição", "what": "Guarda cada versão da edição e faz as prévias e o vídeo.", "at": ["Services/Editing"]},
+          {"name": "Cor na edição", "what": "Aplica a cor em cada quadro e recorta a pessoa quando ela pede cor própria.", "at": ["Services/Editing/Color"]},
+          {"name": "Som da edição", "what": "Limpa a voz e guarda as músicas que você põe num vídeo.", "at": ["Services/Audio"]},
+          {"name": "Narração", "what": "Pede a voz ao módulo Som e guarda cada parágrafo narrado.", "at": ["Services/Narration", "Services/NarrationVoices"]},
+          {"name": "Animação", "what": "Guarda as animações e pede o vídeo ao módulo Animação.", "at": ["Services/Animation"]},
+          {"name": "Carrossel", "what": "Guarda os cartões e pede o vídeo ao módulo Carrossel.", "at": ["Services/Motion"]},
+          {"name": "Anúncios", "what": "Mostra os anúncios prontos e troca a música deles.", "at": ["Services/VerticalAds"]},
+          {"name": "Vídeo narrado", "what": "Leva um vídeo deitado da ideia ao fim: plano, pesquisa, roteiro, imagens e montagem.", "at": ["Services/Production", "Services/Planning", "Services/Research", "Services/Scriptwriting", "Services/VisualAssets", "Services/Timeline"]},
+          {"name": "Pacote para publicar", "what": "Junta vídeo, título, descrição e capa. Quem publica é você.", "at": ["Services/Publication"]},
+          {"name": "Radar e oportunidades", "what": "Guarda as pesquisas do que está em alta e as ideias de vídeo.", "at": ["Services/Radar", "Services/Opportunities"]},
+          {"name": "Acervo", "what": "Entrega à Tela a lista da Biblioteca.", "at": ["Services/Library"]},
+          {"name": "Trabalhos na fila", "what": "Guarda cada trabalho demorado, mostra o andamento e espera a vez da máquina.", "at": ["Services/Jobs", "Services/Scheduling"]},
+          {"name": "Banco de dados", "what": "O caderno onde ficam projetos, versões e decisões, neste computador.", "at": ["Data", "Models"]},
+          {"name": "Peças comuns", "what": "Pastas, arquivos e avisos de erro que todas as partes acima usam.", "at": ["Services/Base"]}
+        ]}
+      ],
+      "entries": [{"says": "Um endereço que só existe dentro deste computador. Os outros mandam um pedido, e a Central responde.", "door": ["/api"]}]
+    },
+    "carousel": {
+      "name": "Carrossel",
+      "what": "Desenha os cartões animados que se passam de lado nas redes sociais.",
+      "icon": "M7 5h10v14H7zM4 7v10M20 7v10",
+      "inside": [{"parts": [
+        {"name": "Desenhista", "what": "Pinta cada cartão: fundo, texto, imagem e a passagem de um para o outro.", "at": ["canvas.mjs"]},
+        {"name": "Gravação do vídeo", "what": "Abre o navegador, pinta quadro por quadro e junta num vídeo.", "at": ["motion.cjs"]},
+        {"name": "Conversor de desenho", "what": "Transforma um desenho feito de linhas (SVG) numa imagem comum.", "at": ["svg.cjs"]}
+      ]}],
+      "entries": [
+        {"says": "O desenhista, para a prévia da Tela ser igual ao vídeo.", "door": ["carousel/canvas.mjs"]},
+        {"says": "O pedido de um quadro ou do vídeo inteiro.", "door": ["carousel/motion.cjs"]},
+        {"says": "O pedido de converter um desenho em imagem.", "door": ["carousel/svg.cjs"]}
+      ]
+    },
+    "docs": {
+      "name": "Documentação",
+      "what": "Explica como o sistema funciona e guarda o que ainda falta fazer.",
+      "icon": "M6 3h9l4 4v14H6zM9 11h7M9 15h7",
+      "note": "Nenhum módulo precisa dela para funcionar: é para pessoas e agentes lerem.",
+      "inside": [{"parts": [
+        {"name": "Como tudo funciona", "what": "A página principal, com desenhos e a explicação de cada assunto.", "at": ["index.html", "aparencia"]},
+        {"name": "Edição por exemplos", "what": "O que dá para fazer na Edição, caso por caso.", "at": ["funcionalidades_edicao_casos_de_uso.md"]},
+        {"name": "Pendências", "what": "O que falta corrigir ou decidir.", "at": ["pendencias.md"]},
+        {"name": "Planos", "what": "As melhorias combinadas com você, etapa por etapa.", "at": ["planos"]}
+      ]}]
+    },
+    "formats": {
+      "name": "Formatos de tela",
+      "what": "Diz o tamanho de cada vídeo e onde o texto não pode ficar.",
+      "icon": "M3 4h7v14H3zM12 11h10v7H12z",
+      "inside": [{"parts": [
+        {"name": "Tamanhos", "what": "O vídeo em pé e o deitado, com a área da legenda de cada um.", "at": ["formats.json", "__init__.py"]},
+        {"name": "Áreas cobertas", "what": "Onde os botões do TikTok, do Instagram e do YouTube ficam por cima do vídeo.", "at": ["zones.py"]}
+      ]}]
+    },
+    "frontend": {
+      "name": "Tela",
+      "what": "O que você vê e clica no navegador: projetos, edição e prévias.",
+      "icon": "M3 4h18v12H3zM12 16v4M8 20h8",
+      "inside": [
+        {"name": "Editar", "at": "src", "parts": [
+          {"name": "Projetos", "what": "A lista de projetos e a entrada de vídeos, do computador ou de um link.", "at": ["projects"]},
+          {"name": "Página da Edição", "what": "A mesa de trabalho: o vídeo, a fala escrita e os cortes.", "at": ["editing"]},
+          {"name": "Anúncios", "what": "Os anúncios verticais: a escuta, a música e as vozes de cada um.", "at": ["editing/ad"]},
+          {"name": "Linha do tempo", "what": "A montagem do vídeo: trechos, legenda, zoom, imagens por cima, acabamento e prévias.", "at": ["sequence"]},
+          {"name": "Corte curto", "what": "Os trechos sugeridos e a aparência de cada corte.", "at": ["clip"]},
+          {"name": "Cor", "what": "O painel de cor.", "at": ["color"]},
+          {"name": "Som", "what": "Música, voz e volume da edição, e a etapa de narração.", "at": ["audio"]}
+        ]},
+        {"name": "Criar outros vídeos", "at": "src", "parts": [
+          {"name": "Animação", "what": "O estúdio de animação, com prévia ao vivo.", "at": ["animation"]},
+          {"name": "Carrossel", "what": "Os cartões animados.", "at": ["motion"]},
+          {"name": "Produção narrativa", "what": "O vídeo narrado deitado, etapa por etapa.", "at": ["production"]}
+        ]},
+        {"name": "Ter ideias e achar material", "at": "src", "parts": [
+          {"name": "Radar", "what": "O que está em alta e os concorrentes.", "at": ["radar"]},
+          {"name": "Oportunidades e planos", "what": "As ideias de vídeo e o plano de cada uma.", "at": ["opportunities", "planning"]},
+          {"name": "Acervo", "what": "A Biblioteca, com imagem e busca.", "at": ["library"]}
+        ]},
+        {"name": "De todas as páginas", "at": "src", "parts": [
+          {"name": "Peças comuns", "what": "Menu, avisos de espera e os formatos que todas as páginas usam.", "at": ["shared"]}
+        ]}
+      ],
+      "note": "Nenhum módulo usa a Tela: quem a usa é você."
+    },
+    "library": {
+      "name": "Biblioteca",
+      "what": "Mostra numa lista só tudo o que já existe para usar de novo.",
+      "icon": "M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z",
+      "note": "Ela só lê. Cada personagem, som ou sala continua guardado no módulo que o criou.",
+      "inside": [{"parts": [
+        {"name": "Leitores", "what": "Um para cada módulo: vai lá e anota o que ele tem.", "at": ["exporters"]},
+        {"name": "Ficha", "what": "O que toda peça precisa dizer: nome, dono e se pode ser usada.", "at": ["contract.py"]},
+        {"name": "Lista", "what": "Junta todas as fichas e confere se alguma está errada.", "at": ["index.py"]},
+        {"name": "Busca", "what": "Procura em português e entende também o nome em inglês.", "at": ["search.py", "glossary.json"]},
+        {"name": "Imagens", "what": "Pede ao dono da peça a imagem que falta e monta uma página com todas.", "at": ["previews", "sheet.py"]},
+        {"name": "Conferência das marcas", "what": "Avisa se a cor de uma marca ficou diferente entre os módulos.", "at": ["brand_copies.py"]}
+      ]}],
+      "entries": [{"says": "Um comando só: procurar, listar ou mostrar as peças.", "door": ["-m library"]}]
+    },
+    "media": {
+      "name": "Kit de vídeo",
+      "what": "Abre os vídeos, recorta a pessoa do fundo e acha o rosto dela.",
+      "icon": "M12 6.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM6.5 19c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4",
+      "note": "Não usa nenhum outro módulo. Por isso pode servir a todos.",
+      "door": ["media.browser", "media/browser.cjs", "media.checkout", "media.face", "media.keys", "media.matte", "media.media_cache", "media.media_tools", "media.safe_write"],
+      "inside": [{"parts": [
+        {"name": "Leitor de vídeo", "what": "Abre a gravação, mede o tempo e acerta a cor de vídeos de celular com brilho alto (HDR).", "at": ["media_tools.py"]},
+        {"name": "Recorte da pessoa", "what": "Separa a pessoa do fundo, quadro por quadro.", "at": ["matte.py"]},
+        {"name": "Rosto", "what": "Acha onde está o rosto, para enquadrar e não pôr legenda em cima.", "at": ["face.py"]},
+        {"name": "Navegador", "what": "Acha o Chrome ou o Edge do computador, que desenha textos e cartões.", "at": ["browser.py", "browser.cjs", "browsers.json"]},
+        {"name": "Memória do que está pronto", "what": "Guarda o que já foi feito e reconhece quando pode ser usado de novo.", "at": ["media_cache.py", "keys.py"]},
+        {"name": "Gravação segura", "what": "Só mostra um arquivo quando ele está inteiro, nunca pela metade.", "at": ["safe_write.py"]},
+        {"name": "Pasta principal", "what": "Acha onde estão as músicas e as vozes, mesmo numa cópia de trabalho.", "at": ["checkout.py"]}
+      ]}],
+      "entries": [
+        {"says": "Abrir, medir e converter um vídeo.", "door": ["media.media_tools", "media/media_tools.py", "media/__init__.py"]},
+        {"says": "Recortar a pessoa.", "door": ["media.matte", "media/matte.py"]},
+        {"says": "Achar o rosto.", "door": ["media.face", "media/face.py"]},
+        {"says": "Achar o navegador.", "door": ["media.browser", "media/browser.cjs"]},
+        {"says": "Guardar e reconhecer o que já está pronto.", "door": ["media.media_cache", "media.keys", "media/media_cache.py", "media/keys.py"]},
+        {"says": "Gravar sem deixar arquivo pela metade.", "door": ["media.safe_write", "media/safe_write.py"]},
+        {"says": "Achar a pasta principal do projeto.", "door": ["media.checkout", "media/checkout.py"]}
+      ]
+    },
+    "pixelstudio": {
+      "name": "Pixel art",
+      "what": "Faz histórias com personagens desenhados em quadradinhos.",
+      "icon": "M4 4h5v5H4zM15 4h5v5h-5zM9 9h6v6H9zM4 15h5v5H4zM15 15h5v5h-5z",
+      "inside": [{"parts": [
+        {"name": "Motor", "what": "Câmera, luz, balões, legenda e a gravação do vídeo.", "at": ["motor"]},
+        {"name": "Gente", "what": "O corpo, o rosto, o cabelo e a roupa com que se monta uma pessoa.", "at": ["gente"]},
+        {"name": "Acervo", "what": "Personagens, lugares, objetos, ações e efeitos já desenhados.", "at": ["acervo"]},
+        {"name": "Histórias", "what": "O que é preciso para refazer cada vídeo aprovado.", "at": ["historias"]},
+        {"name": "Modelos", "what": "Os arquivos com que uma história nova começa.", "at": ["modelos"]},
+        {"name": "Comandos", "what": "Começar uma história, procurar um personagem, medir as falas.", "at": ["comandos"]}
+      ]}],
+      "entries": [{"says": "Os comandos que o guia de histórias manda rodar.", "door": ["pixelstudio/comandos"]}]
+    },
+    "scene3d": {
+      "name": "Cenário 3D",
+      "what": "Constrói salas em 3D e coloca nelas a pessoa que você filmou.",
+      "icon": "M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9",
+      "inside": [{"parts": [
+        {"name": "Salas prontas", "what": "Os cenários de partida: sala de servidores, escritório e bancada técnica.", "at": ["rooms"]},
+        {"name": "Objetos e materiais", "what": "A lista de móveis e superfícies, com a licença e o autor de cada um.", "at": ["library"]},
+        {"name": "Pedidos de mudança", "what": "Cria a sala, troca um objeto de lugar, muda a luz e guarda cada versão.", "at": ["author"]},
+        {"name": "Construtor", "what": "Monta a sala dentro do Blender, o programa de 3D.", "at": ["builder"]},
+        {"name": "Pessoa na sala", "what": "Coloca o recorte da pessoa no lugar certo, com sombra e luz.", "at": ["person"]},
+        {"name": "Conferência", "what": "Procura objeto atravessado, pessoa flutuando e cabeça cortada.", "at": ["validate", "lint", "checks"]},
+        {"name": "Prévias", "what": "Escolhe os quadros que valem a pena mostrar e monta as folhas.", "at": ["preview", "boards", "sheet"]},
+        {"name": "Gravação", "what": "Espera a vez da placa de vídeo e desenha as imagens ou o vídeo da sala.", "at": ["render"]},
+        {"name": "Aprovação", "what": "Guarda as suas palavras quando você aprova uma sala.", "at": ["approval"]}
+      ]}],
+      "entries": [
+        {"says": "O que o anúncio pode perguntar: a sala combina com a gravação? Quem recebe crédito?", "door": ["scene3d", "scene3d.for_ad"]},
+        {"says": "O pedido de desenhar a sala.", "door": ["-m scene3d.render"]},
+        {"says": "Os comandos que o guia do Cenário 3D manda rodar.", "door": ["-m scene3d.author"]}
+      ]
+    },
+    "scheduler": {
+      "name": "Fila da máquina",
+      "what": "Faz os trabalhos pesados esperarem a vez, para o computador não travar.",
+      "icon": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3.5 2",
+      "inside": [{"parts": [
+        {"name": "Vagas", "what": "Vê se o processador e a placa de vídeo estão livres e diz quem pode começar.", "at": ["scheduler.py"]},
+        {"name": "Ordem da fila", "what": "Quem chegou, quem passa na frente e quem espera.", "at": ["jobqueue.py"]},
+        {"name": "Tabela de trabalhos", "what": "Quanto cada tipo de trabalho costuma ocupar da máquina.", "at": ["job-resources.json"]},
+        {"name": "Memória", "what": "Aprende com os últimos trabalhos quanta memória o próximo vai pedir.", "at": ["job_memory.py", "machine_usage.py"]},
+        {"name": "Vez de cada tipo", "what": "As filas de quem grava vídeo, de quem transcreve fala e de quem mede.", "at": ["render_lock.py", "whisper_lock.py", "measure_lock.py"]},
+        {"name": "Medição", "what": "Mede quanto um trabalho gasta.", "at": ["measure_turn.py", "measure_window.py"]}
+      ]}],
+      "entries": [
+        {"says": "Pedir uma vaga e esperar a vez.", "door": ["scheduler", "jobqueue", "render_lock", "whisper_lock", "measure_lock"]},
+        {"says": "Ver quanto da máquina está ocupado agora.", "door": ["machine_usage"]},
+        {"says": "Ler a tabela de quanto cada trabalho ocupa.", "door": ["scheduler/job-resources.json"]}
+      ]
+    },
+    "scripts": {
+      "name": "Oficina",
+      "what": "Instala, abre e testa o ClipForge. Não faz parte de nenhum vídeo.",
+      "icon": "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2",
+      "note": "Para testar tudo, a Oficina conhece todos os módulos. Essas ligações são tantas que ficam fora do desenho.",
+      "inside": [{"parts": [
+        {"name": "Instalar e abrir", "what": "Prepara o computador e abre a Central e a Tela juntas.", "at": ["setup.ps1", "start.ps1", "dev_server.py"]},
+        {"name": "Testes", "what": "Roda os testes certos para o que mudou, sem travar o computador.", "at": ["run_tests.py", "testrunner", "suite_map.py"]},
+        {"name": "Fiscal das ligações", "what": "Reprova quando um módulo passa a usar outro sem estar combinado. É de onde sai este desenho.", "at": ["boundaries.py", "boundaries.json"]},
+        {"name": "Fiscal dos guias", "what": "Confere se os guias dos agentes estão completos e em dia.", "at": ["check_skills.py", "skills_catalog.py"]},
+        {"name": "Trabalho em equipe", "what": "Deixa vários agentes mexerem no sistema sem um apagar o do outro.", "at": ["agent_folder.py", "commit_paths.py", "no_long_sleep.py"]}
+      ]}],
+      "entries": [
+        {"says": "A ferramenta que acompanha tudo o que um programa abriu.", "door": ["testrunner"]},
+        {"says": "Os comandos de abrir, testar e guardar mudanças.", "door": ["scripts/"]}
+      ]
+    },
+    "skills": {
+      "name": "Guias dos agentes",
+      "what": "Ensinam os agentes de IA a fazer cada tipo de vídeo, passo a passo.",
+      "icon": "M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z",
+      "note": "Um agente é uma inteligência artificial que trabalha por você. O guia diz o que perguntar, que módulo usar e quando esperar a sua aprovação. No projeto, os guias se chamam Skills.",
+      "inside": [
+        {"name": "Fazer um vídeo", "parts": [
+          {"name": "Anúncio vertical", "what": "Da gravação ao vídeo em pé, com legenda e capa.", "at": ["clipforge-vertical-ad"]},
+          {"name": "Animação narrada", "what": "De um tema ao vídeo animado com voz.", "at": ["clipforge-animation-composer"]},
+          {"name": "História com personagens", "what": "Do roteiro ao vídeo em pixel art.", "at": ["clipforge-story-animation"]},
+          {"name": "Vídeo narrado deitado", "what": "Pesquisa, roteiro, imagens e o pacote para publicar.", "at": ["clipforge-narrative-production"]},
+          {"name": "Carrossel", "what": "Cartões animados para as redes.", "at": ["clipforge-motion-composer"]},
+          {"name": "Sala 3D", "what": "Cria e ajusta o cenário atrás da pessoa.", "at": ["clipforge-scene3d"]}
+        ]},
+        {"name": "Cortar e editar", "parts": [
+          {"name": "Cortes de um vídeo longo", "what": "Acha os melhores momentos e faz vídeos curtos.", "at": ["clipforge-clips-from-video"]},
+          {"name": "Edição", "what": "Monta e ajusta um vídeo na página Edição.", "at": ["clipforge-editorial-editing"]},
+          {"name": "Cor", "what": "Corrige a cor ou dá um estilo.", "at": ["clipforge-color"]}
+        ]},
+        {"name": "Cuidar do som", "parts": [
+          {"name": "Música e efeitos", "what": "Cria, escolhe e mistura.", "at": ["clipforge-sound-and-music"]},
+          {"name": "Narração", "what": "Gera a voz de um roteiro.", "at": ["clipforge-narration-producer"]}
+        ]},
+        {"name": "Ter ideias e achar material", "parts": [
+          {"name": "Radar", "what": "Pesquisa o que está em alta.", "at": ["clipforge-content-radar"]},
+          {"name": "Biblioteca", "what": "Procura o que já existe antes de criar.", "at": ["clipforge-asset-library"]}
+        ]},
+        {"name": "Mexer no próprio sistema", "parts": [
+          {"name": "Motor de animação", "what": "Cria cenas novas e confere erros.", "at": ["clipforge-animation-engine"]},
+          {"name": "Medições", "what": "Mede velocidade e compara vozes.", "at": ["clipforge-animation-benchmarks"]},
+          {"name": "Trabalho em equipe", "what": "Divide um plano entre vários agentes.", "at": ["clipforge-plan-orchestrator"]}
+        ]},
+        {"name": "Também mora aqui", "parts": [
+          {"name": "Marcas", "what": "Cores, letras e logotipos de cada marca. É por causa delas que tantos módulos vêm aqui.", "at": ["clipforge-vertical-ad/brands"]}
+        ]}
+      ],
+      "entries": [{"says": "A pasta das marcas: cores, letras e logotipos.", "door": ["skills/clipforge-vertical-ad/brands*", "skills/*/brands*"]}]
+    },
     "skills/clipforge-animation-benchmarks": {"what": "programas da Skill"},
     "skills/clipforge-animation-composer": {"what": "programas da Skill"},
-    "skills/clipforge-candidate-importer": {"what": "programas da Skill"},
-    "skills/clipforge-clip-producer": {"what": "programas da Skill"},
+    "skills/clipforge-clips-from-video": {"what": "programas da Skill"},
     "skills/clipforge-motion-composer": {"what": "programas da Skill"},
-    "skills/clipforge-publication-packager": {"what": "programas da Skill"},
+    "skills/clipforge-narrative-production": {"what": "programas da Skill"},
     "skills/clipforge-vertical-ad": {"what": "programas da Skill"},
-    "verticalad": {"what": "programa do anúncio vertical"},
-    "worker": {"what": "transcrição, recorte, enquadramento e downloads em Python"}
+    "verticalad": {
+      "name": "Anúncio vertical",
+      "what": "Monta o vídeo em pé de uma pessoa falando, com legenda, trilha e capa.",
+      "icon": "M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3",
+      "inside": [{"parts": [
+        {"name": "Material", "what": "Lê a gravação, acha quem fala e para onde a pessoa olha, e separa as tomadas.", "at": ["scripts/material"]},
+        {"name": "Montagem", "what": "Segue o roteiro e junta tudo, etapa por etapa, até o vídeo.", "at": ["scripts/montagem"]},
+        {"name": "Legenda", "what": "Divide a fala em pedaços e evita cobrir o rosto ou ficar atrás de botões.", "at": ["scripts/legenda"]},
+        {"name": "Trilha", "what": "Põe, mede e troca a música.", "at": ["scripts/trilha"]},
+        {"name": "Recorte e capa", "what": "Separa a pessoa do fundo e escolhe quadros para a capa.", "at": ["scripts/recorte", "covers"]},
+        {"name": "Revisão", "what": "Prévias e a lista do que olhar e ouvir antes de entregar.", "at": ["scripts/revisao"]},
+        {"name": "Telas animadas", "what": "As janelas, os botões e os textos que se mexem ao lado da pessoa.", "at": ["template", "renderer"]},
+        {"name": "Regras comuns", "what": "O que um roteiro de anúncio pode pedir, a cor e os estilos de legenda.", "at": ["scripts/comum", "caption-looks.json"]}
+      ]}],
+      "entries": [
+        {"says": "O pedido de montar o anúncio.", "door": ["verticalad/scripts/montagem/build.py"]},
+        {"says": "O que o Cenário 3D pode usar: onde a pessoa fica, a cor, a sombra e a legenda.", "door": ["verticalad.scripts.montagem.for_scene3d"]},
+        {"says": "O pedido de trocar a música de um anúncio pronto.", "door": ["verticalad/scripts/trilha/music.py"]},
+        {"says": "Os estilos de legenda e as cenas, para a Biblioteca ler e pedir a imagem.", "door": ["verticalad/caption-looks.json", "verticalad/template*", "verticalad/scripts/comum/capstyle.py", "verticalad/scripts/revisao/library_page.py", "verticalad/scripts/revisao/library_samples.js"]}
+      ]
+    },
+    "worker": {
+      "name": "Leitura do vídeo",
+      "what": "Ouve a gravação e escreve cada palavra, com o tempo em que foi dita.",
+      "icon": "M4 5h16v11H9l-5 4zM8 9h8M8 12.5h5",
+      "inside": [{"parts": [
+        {"name": "Fala em texto", "what": "Escreve o que foi dito e marca o começo e o fim de cada palavra.", "at": ["transcription"]},
+        {"name": "Recorte da pessoa", "what": "Separa a pessoa do fundo, para a Edição.", "at": ["matting"]},
+        {"name": "Rosto", "what": "Diz onde o rosto está, para a câmera acompanhar.", "at": ["reframing"]},
+        {"name": "Teste dos links", "what": "Vê uma vez por dia se ainda dá para baixar vídeos do YouTube.", "at": ["youtube"]}
+      ]}]
+    }
   },
+  "groups": [
+    {"name": "O caminho do vídeo", "at": [1, 2], "modules": ["worker", "frontend", "backend"]},
+    {"name": "Ajudam a começar", "at": [2, 1], "modules": ["skills", "library"]},
+    {"name": "Cuidam do próprio sistema", "at": [2, 4], "modules": ["scripts", "docs"]},
+    {"name": "Fazem cada tipo de vídeo", "at": [3, 1], "modules": ["verticalad", "scene3d", "animation", "pixelstudio", "carousel"]},
+    {"name": "Servem a todos", "at": [4, 1], "modules": ["audio", "media", "formats", "scheduler"]}
+  ],
   "links": {
-    "animation -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
-    "audio -> scheduler": {"why": "a fila da máquina é de todos"},
-    "backend -> animation": {"why": "a API chama o renderer e confere com os lints do motor"},
-    "backend -> audio": {"why": "a API roda o programa da narração, no ambiente Python dela", "door": ["audio/narracao/narrate.py"]},
-    "backend -> frontend": {
-      "debt_note": "o carrossel não tem casa (modularidade-geral, achado 3)",
-      "debt": {"backend/src/ClipForge.Api/Services/Motion/MotionTools.cs": ["frontend/src/motion/canvas.mjs"]}
+    "animation -> skills/clipforge-vertical-ad": {"why": "As cores, as letras e os logotipos de cada marca ficam guardados junto do guia do anúncio, e a Animação lê dali.", "door": ["skills/clipforge-vertical-ad/brands*"]},
+    "audio -> scheduler": {"why": "Fazer ou misturar um som comprido espera a vez na fila. Escrever as falas das gravações de voz também."},
+    "backend -> animation": {"why": "A Central manda a Animação procurar erros e desenhar o vídeo."},
+    "backend -> audio": {"why": "A Central pede a narração, e o Som cria a voz.", "door": ["audio/narracao/narrate.py"]},
+    "backend -> carousel": {
+      "why": "A Central pede os quadros e o vídeo do carrossel, e a troca de um desenho feito de linhas (SVG) por uma imagem comum.",
+      "door": ["carousel/canvas.mjs", "carousel/motion.cjs", "carousel/svg.cjs"]
     },
-    "backend -> library": {"why": "a API lê a lista pelo comando", "door": ["-m library"]},
-    "backend -> scheduler": {
-      "why": "a tabela de memória dos trabalhos é uma só, para C# e Python",
-      "door": ["scheduler/job-resources.json"],
-      "debt_note": "o recorte da pessoa roda de uma cópia, arquivo por arquivo (achado 1)",
-      "debt": {
-        "backend/src/ClipForge.Api/ClipForge.Api.csproj": ["scheduler/job_memory.py", "scheduler/jobqueue.py", "scheduler/machine_usage.py", "scheduler/scheduler.py", "scheduler/whisper_lock.py"],
-        "backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs": ["scheduler/job_memory.py", "scheduler/jobqueue.py", "scheduler/machine_usage.py", "scheduler/scheduler.py", "scheduler/whisper_lock.py"]
-      }
+    "backend -> library": {"why": "A Central pede a lista, e a Tela a mostra na página Acervo.", "door": ["-m library"]},
+    "backend -> media": {
+      "why": "Na Edição, separar a pessoa do fundo e achar o rosto usam estas ferramentas. A Central leva uma cópia delas, arquivo por arquivo.",
+      "door": ["media/__init__.py", "media/checkout.py", "media/face.py", "media/keys.py", "media/matte.py", "media/media_cache.py", "media/media_tools.py", "media/safe_write.py"]
     },
-    "backend -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
+    "backend -> scheduler": {"why": "A Central lê a mesma tabela que todos usam para saber quanto da máquina cada trabalho ocupa.", "door": ["scheduler/job-resources.json"]},
+    "backend -> skills/clipforge-vertical-ad": {"why": "A Central lê as cores, as letras e os logotipos das marcas, que ficam junto do guia do anúncio.", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "backend -> verticalad": {
-      "why": "a API roda a escolha de música do anúncio, que conhece o documento dele",
-      "door": ["verticalad/scripts/trilha/music.py"],
-      "debt_note": "recorte e carrossel moram no anúncio (achados 1 e 3)",
-      "debt": {
-        "backend/src/ClipForge.Api/ClipForge.Api.csproj": [
-          "verticalad/scripts",
-          "verticalad/scripts/adpaths.py",
-          "verticalad/scripts/comum",
-          "verticalad/scripts/comum/build_cache.py",
-          "verticalad/scripts/comum/face.py",
-          "verticalad/scripts/comum/media_cache.py",
-          "verticalad/scripts/comum/media_tools.py",
-          "verticalad/scripts/comum/module_home.py",
-          "verticalad/scripts/comum/safe_write.py",
-          "verticalad/scripts/recorte",
-          "verticalad/scripts/recorte/matte.py"
-        ],
-        "backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs": [
-          "verticalad/scripts/adpaths.py",
-          "verticalad/scripts/comum/build_cache.py",
-          "verticalad/scripts/comum/media_cache.py",
-          "verticalad/scripts/comum/media_tools.py",
-          "verticalad/scripts/comum/module_home.py",
-          "verticalad/scripts/comum/safe_write.py",
-          "verticalad/scripts/recorte/matte.py"
-        ],
-        "backend/src/ClipForge.Api/Services/Motion/MotionTools.cs": ["verticalad/renderer/motion.cjs", "verticalad/renderer/svg.cjs"]
-      }
+      "why": "Quando você troca a música de um anúncio pronto, a Central chama o programa do anúncio que faz essa troca.",
+      "door": ["verticalad/scripts/trilha/music.py"]
     },
-    "backend -> worker": {"why": "a API roda os programas do worker"},
-    "frontend -> animation": {"why": "a tela toca as cenas com o próprio motor"},
-    "frontend -> skills/*": {"why": "as fontes das marcas, de qualquer Skill que as tenha", "door": ["skills/*/brands*"]},
-    "frontend -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
-    "library -> animation": {"why": "a lista lê o catálogo de cada módulo"},
-    "library -> audio": {"why": "a lista lê o catálogo de cada módulo", "door": ["-m audio", "audio/acervo*", "audio/comandos/acervo.py"]},
-    "library -> backend": {"why": "os motores de voz estão no C# e na configuração da API"},
-    "library -> pixelstudio": {"why": "a lista lê o catálogo de cada módulo"},
-    "library -> scene3d": {"why": "a lista lê o catálogo de cada módulo e desenha as prévias"},
-    "library -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
+    "backend -> worker": {"why": "A Central manda escrever a fala, recortar a pessoa, achar o rosto e testar se os links do YouTube funcionam."},
+    "carousel -> media": {"why": "O Carrossel desenha com o Chrome ou o Edge deste computador, e o Kit de vídeo sabe onde ele está.", "door": ["media/browser.cjs"]},
+    "frontend -> animation": {"why": "A Tela toca a animação com o mesmo tocador que faz o vídeo, para a prévia ser igual ao resultado."},
+    "frontend -> carousel": {"why": "A prévia do carrossel é pintada pelo mesmo desenhista que faz o vídeo.", "door": ["carousel/canvas.mjs"]},
+    "frontend -> skills/*": {"why": "A Tela procura as letras das marcas em qualquer guia que tenha marcas guardadas.", "door": ["skills/*/brands*"]},
+    "frontend -> skills/clipforge-vertical-ad": {"why": "As prévias usam as letras das marcas, que ficam junto do guia do anúncio.", "door": ["skills/clipforge-vertical-ad/brands*"]},
+    "library -> animation": {"why": "A Biblioteca anota as peças e as cenas que a Animação já tem e pede a imagem delas."},
+    "library -> audio": {"why": "A Biblioteca anota os efeitos e as músicas que já existem.", "door": ["-m audio", "audio/acervo*", "audio/comandos/acervo.py"]},
+    "library -> backend": {"why": "A Biblioteca anota as vozes de narração, que estão escritas na Central."},
+    "library -> media": {"why": "O Kit de vídeo diz onde fica a pasta principal do projeto, com as músicas e as vozes."},
+    "library -> pixelstudio": {"why": "A Biblioteca anota os personagens, os lugares e os objetos já desenhados e pede a imagem deles."},
+    "library -> scene3d": {"why": "A Biblioteca anota as salas, os móveis e os materiais em 3D e pede a imagem deles."},
+    "library -> skills/clipforge-vertical-ad": {"why": "A Biblioteca anota as marcas: cores, letras e logotipos.", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "library -> verticalad": {
-      "why": "a lista lê o catálogo de cada módulo",
-      "door": ["verticalad/caption-looks.json", "verticalad/template*", "verticalad/scripts/comum/capstyle.py"],
-      "debt_note": "a prévia monta a página por dentro do anúncio",
-      "debt": {
-        "library/previews/verticalad_page.py": ["adpaths", "capstyle", "caption_options", "media_tools", "module_home", "overlay_folder", "preview", "verticalad/scripts"]
-      }
+      "why": "A Biblioteca anota os estilos de legenda e as cenas do anúncio e pede a imagem deles.",
+      "door": ["verticalad/caption-looks.json", "verticalad/template*", "verticalad/scripts/comum/capstyle.py", "verticalad/scripts/revisao/library_page.py", "verticalad/scripts/revisao/library_samples.js"]
     },
-    "pixelstudio -> audio": {"why": "a história ouve a voz e põe os sons e a música"},
-    "pixelstudio -> formats": {"why": "os formatos de vídeo são de todos"},
-    "pixelstudio -> scheduler": {"why": "a fila da máquina é de todos"},
-    "scene3d -> audio": {"why": "a voz da prévia do 3D sai no mesmo volume da voz do anúncio"},
-    "scene3d -> animation": {
-      "debt_note": "a bancada do 3D pega um programa de medir da bancada da animação",
-      "debt": {"scene3d/bench/runner.py": ["animation/render/tools/dxgi-adapters.ps1"]}
-    },
-    "scene3d -> scheduler": {"why": "a fila da máquina é de todos"},
-    "scene3d -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
+    "pixelstudio -> audio": {"why": "O Som mede as falas da história e cria a música e os efeitos dela."},
+    "pixelstudio -> formats": {"why": "O tamanho do desenho, em pé ou deitado, vem dos Formatos de tela."},
+    "pixelstudio -> scheduler": {"why": "Gravar o vídeo final da história espera a vez na fila."},
+    "scene3d -> audio": {"why": "Na prévia com som, a voz fica no mesmo volume da voz do anúncio."},
+    "scene3d -> formats": {"why": "O Cenário 3D confere se a cabeça da pessoa não fica atrás dos botões dos aplicativos."},
+    "scene3d -> media": {"why": "Para pôr a pessoa na sala, ele lê a gravação, usa o recorte dela e acha o rosto."},
+    "scene3d -> scheduler": {"why": "Desenhar uma sala ocupa a placa de vídeo, então espera a vez na fila."},
+    "scene3d -> skills/clipforge-vertical-ad": {"why": "As folhas de prévia são escritas com a letra de uma das marcas.", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "scene3d -> verticalad": {
-      "debt_note": "pessoa, rosto e mídia moram no anúncio (achados 1 e 2)",
-      "debt": {
-        "scene3d/checks/caption.py": ["capcontrast"],
-        "scene3d/lint/geometry.py": ["verticalad/scripts/comum/zones.py"],
-        "scene3d/person/adlink.py": [
-          "ad_grade",
-          "adcolor",
-          "adlib",
-          "adpaths",
-          "capface",
-          "capgroups",
-          "contact_shadow",
-          "layer_plan",
-          "media_cache",
-          "media_tools",
-          "plate_filters",
-          "scene_light",
-          "scene_move",
-          "speech",
-          "take_speech",
-          "verticalad/scripts",
-          "zones"
-        ]
-      }
+      "why": "A pessoa, a cor e a legenda na sala são feitas pelo próprio anúncio, para a prévia ser igual ao vídeo. No teste completo, o Cenário 3D também manda montar o anúncio.",
+      "door": ["verticalad.scripts.montagem.for_scene3d", "verticalad/scripts/montagem/build.py"]
     },
-    "scheduler -> scripts": {"debt_note": "a medida da vez usa a execução dos testes", "debt": {"scheduler/measure_turn.py": ["testrunner"]}},
-    "skills/clipforge-animation-benchmarks -> audio": {"why": "a bancada compara vozes com os textos e as medidas da narração", "door": ["audio.narracao"]},
-    "skills/clipforge-animation-benchmarks -> scheduler": {"why": "a fila da máquina é de todos"},
-    "skills/clipforge-animation-composer -> audio": {"why": "a pausa real da narração se mede no som"},
-    "skills/clipforge-animation-composer -> formats": {"why": "os formatos de vídeo são de todos"},
-    "skills/clipforge-motion-composer -> audio": {"why": "a trilha do carrossel: medir, cortar com a virada no lugar e o volume da entrega"},
-    "skills/clipforge-motion-composer -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
-    "skills/clipforge-vertical-ad -> audio": {"why": "atalho do endereço antigo do gerador de trilhas (pendência 77)", "door": ["audio", "audio/comandos/climas.py", "audio.compor.climas"]},
-    "skills/clipforge-vertical-ad -> scheduler": {"why": "atalho dos endereços antigos (pendência 77)"},
-    "skills/clipforge-vertical-ad -> verticalad": {"why": "atalhos dos endereços antigos, até as outras máquinas se atualizarem (pendência 77)"},
-    "verticalad -> audio": {"why": "medir, tratar, compor e misturar o som do anúncio; o som da biblioteca é feito pelo comando do módulo", "door": ["audio", "-m audio"]},
-    "verticalad -> backend": {"why": "a cor é a do Core, por um programa pequeno"},
-    "verticalad -> library": {
-      "debt_note": "o som da biblioteca é aberto por dentro dela",
-      "debt": {"verticalad/scripts/montagem/sfxfile.py": ["library.index", "library.paths"]}
-    },
+    "scheduler -> scripts": {"why": "Só quando alguém mede um trabalho: a Fila usa a ferramenta da Oficina que acompanha tudo o que um programa abriu.", "door": ["testrunner"]},
+    "skills/clipforge-animation-benchmarks -> audio": {"why": "O guia das medições compara vozes com os textos e as medidas da narração.", "door": ["audio.narracao"]},
+    "skills/clipforge-animation-benchmarks -> scheduler": {"why": "O guia das medições espera a vez: medir ao lado de outro trabalho dá número errado."},
+    "skills/clipforge-animation-composer -> audio": {"why": "O guia da animação narrada acha no som as pausas da voz."},
+    "skills/clipforge-animation-composer -> formats": {"why": "O guia da animação narrada lê aqui o tamanho do vídeo, em pé ou deitado."},
+    "skills/clipforge-motion-composer -> audio": {"why": "O guia do carrossel mede e corta a música, com a virada no lugar, e acerta o volume."},
+    "skills/clipforge-motion-composer -> media": {"why": "O guia do carrossel abre o navegador deste computador para desenhar as ilustrações dos cartões.", "door": ["media.browser"]},
+    "skills/clipforge-motion-composer -> skills/clipforge-vertical-ad": {"why": "O guia do carrossel lê as cores e as letras das marcas no guia do anúncio.", "door": ["skills/clipforge-vertical-ad/brands*"]},
+    "skills/clipforge-vertical-ad -> audio": {"why": "Endereço antigo: o comando que fazia música morava no guia do anúncio e agora mora no Som. Quem usa o antigo é levado ao novo (pendência 77).", "door": ["audio", "audio/comandos/climas.py", "audio.compor.climas"]},
+    "skills/clipforge-vertical-ad -> scheduler": {"why": "Endereço antigo: os comandos da fila moravam no guia do anúncio. Quem usa o antigo é levado ao novo (pendência 77)."},
+    "skills/clipforge-vertical-ad -> verticalad": {"why": "Endereço antigo: o programa do anúncio morava dentro do guia. Quem usa o antigo é levado ao novo, até todos os computadores se atualizarem (pendência 77)."},
+    "verticalad -> audio": {"why": "O Som mede a fala, limpa a voz, cria os efeitos e mistura tudo com a música.", "door": ["audio", "-m audio"]},
+    "verticalad -> backend": {"why": "A cor do anúncio sai da mesma conta da Edição, que mora na Central."},
+    "verticalad -> formats": {"why": "O anúncio confere se a legenda não fica atrás dos botões do TikTok, do Instagram e do YouTube."},
+    "verticalad -> library": {"why": "Quando o roteiro pede um som guardado, o anúncio pergunta à Biblioteca qual é.", "door": ["-m library"]},
+    "verticalad -> media": {"why": "O anúncio usa o Kit para abrir e gravar vídeos, recortar a pessoa, achar o rosto e não refazer o que já está pronto."},
     "verticalad -> scene3d": {
-      "why": "o anúncio pede o render do 3D pelo comando",
-      "door": ["-m scene3d.render"],
-      "debt_note": "os dois se usam (achado 2)",
-      "debt": {
-        "verticalad/scripts/comum/adlib.py": ["scene3d"],
-        "verticalad/scripts/montagem/scene3d_source.py": ["scene3d.library.credits", "scene3d.validate.document", "scene3d.validate.edit"],
-        "verticalad/scripts/montagem/scene_move.py": ["scene3d.validate"]
-      }
+      "why": "Quando o anúncio tem uma sala 3D, ele pede o desenho dela, confere se combina com a gravação e escreve os créditos dos objetos.",
+      "door": ["-m scene3d.render", "scene3d", "scene3d.for_ad"]
     },
     "verticalad -> scheduler": {
-      "why": "a fila da máquina é de todos",
-      "door": ["scheduler", "jobqueue", "render_lock", "whisper_lock", "measure_lock", "machine_usage"],
-      "debt_note": "o cache de montagem usa a trava interna da fila (achado 8)",
-      "debt": {"verticalad/scripts/comum/build_cache.py": ["whisper_lock._try_lock", "whisper_lock._unlock"]}
+      "why": "Montar um anúncio é pesado, então cada etapa espera a vez na fila.",
+      "door": ["scheduler", "jobqueue", "render_lock", "whisper_lock", "measure_lock", "machine_usage"]
     },
-    "verticalad -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio; o endereço antigo do renderer também"},
-    "worker -> verticalad": {
-      "debt_note": "rosto e recorte moram no anúncio (achado 1)",
-      "debt": {"worker/matting/person.py": ["matte", "verticalad/scripts/recorte"], "worker/reframing/detect.py": ["face"]}
+    "verticalad -> skills/clipforge-vertical-ad": {"why": "O anúncio lê as cores, as letras e os logotipos das marcas, que ficam junto do guia dele. Ele ainda aceita ali o endereço antigo do programa que desenha as telas."},
+    "worker -> media": {"why": "É o Kit que recorta a pessoa e acha o rosto dela. A Leitura só faz o pedido, para a Edição.", "door": ["media.face", "media.matte"]}
+  },
+  "talks": {
+    "animation -> backend": {
+      "why": "Um comando da Animação guarda um exemplo pronto na Central, para você abrir na Tela.",
+      "door": ["/api"], "seen": {"animation/scripts/lib/import-example.ts": "/api/animation"}
+    },
+    "audio -> backend": {
+      "why": "Para comparar duas vozes, o Som pede à Central falas de teste, pelo mesmo caminho da narração de verdade.",
+      "door": ["/api"], "seen": {"audio/narracao/voicebase/evaluate.py": "/narration-tests"}
+    },
+    "frontend -> backend": {
+      "why": "Tudo o que você faz na Tela vira um pedido à Central, que guarda, calcula e responde.",
+      "door": ["/api"], "seen": {"frontend/src/shared/projectMedia.ts": "http://127.0.0.1:5187/api"}
+    },
+    "skills -> animation": {
+      "why": "O guia do motor de animação manda rodar os comandos que testam e mostram as cenas.",
+      "door": ["npm run"], "seen": {"skills/clipforge-animation-engine/SKILL.md": "npm run"}
+    },
+    "skills -> audio": {
+      "why": "O guia de música e efeitos manda ouvir, compor e misturar com os comandos do Som.",
+      "door": ["-m audio"], "seen": {"skills/clipforge-sound-and-music/SKILL.md": "-m audio"}
+    },
+    "skills -> backend": {
+      "why": "Os guias de cortes, edição, animação, carrossel, narração e vídeo narrado fazem os mesmos pedidos que a Tela faz.",
+      "door": ["/api"], "seen": {"skills/clipforge-clips-from-video/scripts/produce_clips.py": "http://127.0.0.1:5187/api", "skills/clipforge-animation-composer/scripts/composer.py": "/api/animation", "skills/clipforge-motion-composer/scripts/motion_base.py": "http://127.0.0.1:5187/api"}
+    },
+    "skills -> library": {
+      "why": "Antes de criar algo novo, os guias mandam procurar aqui se já existe.",
+      "door": ["-m library"], "seen": {"skills/clipforge-asset-library/SKILL.md": "-m library"}
+    },
+    "skills -> pixelstudio": {
+      "why": "O guia das histórias manda começar o vídeo, procurar personagens e medir as falas por aqui.",
+      "door": ["pixelstudio/comandos"], "seen": {"skills/clipforge-story-animation/SKILL.md": "pixelstudio/comandos"}
+    },
+    "skills -> scene3d": {
+      "why": "O guia da sala 3D manda criar, mudar e mostrar a sala por aqui.",
+      "door": ["-m scene3d.author"], "seen": {"skills/clipforge-scene3d/SKILL.md": "scene3d.author"}
+    },
+    "skills -> scripts": {
+      "why": "O guia do trabalho em equipe manda testar e guardar cada mudança com os comandos da Oficina.",
+      "door": ["scripts/"], "seen": {"skills/clipforge-plan-orchestrator/SKILL.md": "scripts/"}
+    },
+    "skills -> verticalad": {
+      "why": "O guia do anúncio diz como preparar a gravação e manda montar e revisar o vídeo por aqui.",
+      "door": ["verticalad/scripts/montagem/build.py"], "seen": {"skills/clipforge-vertical-ad/references/build-e-previas.md": "verticalad/scripts/montagem/build.py"}
     }
   },
   "circles": [
@@ -178,7 +472,8 @@
   "resources": [
     {
       "what": "medir, limitar ou levar um som ao volume certo",
-      "mark": "loudnorm=|alimiter=|ebur128[=@\"]|(?:def|class) (?:limiter|Limitador|true_peak|lufs)\\b",
+      "mark": "loudnorm=|alimiter=|ebur128[=@\"]|['`]ebur128['`]|\\bvolumedetect\\b|(?:def|class) (?:limiter|Limitador|true_peak|lufs)\\b",
+      "words": ["loudnorm", "alimiter", "ebur128", "volumedetect", "limiter", "Limitador", "true_peak", "lufs"],
       "home": ["audio/__init__.py", "audio/base/", "audio/analisar/volume.py", "audio/tratar/voz.py", "backend/src/ClipForge.Api/Services/Audio/"],
       "others": {
         "audio/analisar/folga.py": "o volume aos poucos, de um filtro que já vem com a mistura do anúncio",
@@ -196,6 +491,7 @@
     {
       "what": "abrir ou gravar um WAV à mão",
       "mark": "wave\\.open\\(|\"RIFF\"[\\s\\S]{0,300}\"WAVE",
+      "words": ["wave.open", "RIFF"],
       "home": ["audio/base/", "backend/src/ClipForge.Api/Services/Audio/"],
       "others": {
         "audio/acervo/geradas.py": "a trilha da máquina tem 24 bits, e o arquivo só aparece junto com a nota",
@@ -208,6 +504,71 @@
         "scene3d/person/synthetic.py": "material falso, de teste",
         "verticalad/scripts/material/sample_ad.py": "material falso, de teste"
       }
+    },
+    {
+      "what": "converter uma gravação HDR em cor comum",
+      "mark": "tonemap=hable",
+      "home": ["media/media_tools.py"],
+      "others": {}
+    },
+    {
+      "what": "achar o rosto numa imagem: a cor da pele e a cascata do OpenCV",
+      "mark": "def (?:skin_mask|detect_faces?)\\b|data\\.haarcascades|CascadeClassifier\\(|\\bFaceDetectorYN\\b|\\bmediapipe\\b",
+      "words": ["skin_mask", "detect_face", "haarcascades", "CascadeClassifier", "FaceDetectorYN", "mediapipe"],
+      "home": ["media/face.py"],
+      "others": {
+        "verticalad/scripts/material/gaze.py": "não procura o rosto: mede para onde a pessoa olha, com um modelo próprio que face.py não tem",
+        "verticalad/scripts/material/gaze_worker.py": "o mesmo olhar, no ambiente Python do modelo"
+      }
+    },
+    {
+      "what": "rodar a rede que recorta a pessoa",
+      "words": ["downsample_ratio", "InferenceSession"],
+      "mark": "[\"']downsample_ratio[\"']|\\bdownsample_ratio\\s*=|\\bInferenceSession\\(",
+      "home": ["media/matte.py"],
+      "others": {
+        "audio/narracao/narrate.py": "outra rede, a da voz pronta; a narração roda em outro ambiente Python",
+        "skills/clipforge-animation-benchmarks/scripts/voice/tts_worker.py": "outra rede, a da voz pronta, que a bancada mede"
+      }
+    },
+    {
+      "what": "a área da tela que cada aplicativo cobre, e o que sobra livre",
+      "mark": "def (?:unsafe_rects|free_box|frame_violations)\\b",
+      "home": ["formats/zones.py"],
+      "others": {}
+    },
+    {
+      "what": "procurar o Chrome ou o Edge da máquina",
+      "words": ["which(", "chrome.exe", "msedge", "/Application", "\\Application", "\"Application\"", "'Application'", "google-chrome", "chromium"],
+      "mark": "\\bwhich\\(\\s*[\"'](?:chrome|chromium)[\"']|(?<![\\w-])chrome\\.exe|\\bmsedge\\b|\\b(?:Chrome|Edge)[\\\\/]+Application\\b|[\"'](?:Chrome|Edge)[\"']\\s*[,/]\\s*[\"']Application[\"']|/usr/bin/(?:google-chrome|chromium)|[\"']google-chrome[\"']",
+      "home": ["media/browsers.json"],
+      "others": {"scripts/testrunner/kept_results.py": "o corredor de testes não escolhe nenhum: anota a versão de cada um, para não reaproveitar um resultado depois de uma atualização"}
+    },
+    {
+      "what": "desenhar um quadro do carrossel",
+      "words": ["paintFrame", "paintSceneFrame", "pillBox"],
+      "mark": "\\b(?:function|const|let|def) (?:paintFrame|paintSceneFrame|pillBox)\\b",
+      "home": ["carousel/canvas.mjs"],
+      "others": {}
+    },
+    {
+      "what": "abrir a porta do anúncio no Cenário 3D",
+      "words": ["for_scene3d"],
+      "mark": "\\b(?:import|from)\\s(?:[^\\n(]|\\([^)]*)*\\bfor_scene3d\\b|import_module\\([^)]*for_scene3d",
+      "home": ["scene3d/person/adlink.py"],
+      "others": {}
+    },
+    {
+      "what": "o carimbo e a identidade de um arquivo, para uma chave de cache",
+      "mark": "\\.st_ino\\b",
+      "home": ["media/keys.py", "media/media_cache.py"],
+      "others": {}
+    },
+    {
+      "what": "achar a pasta principal de uma pasta de trabalho do Git",
+      "mark": "\"commondir\"",
+      "home": ["media/checkout.py"],
+      "others": {"scheduler/whisper_lock.py": "a fila tem de funcionar sozinha"}
     }
   ],
   "csharp": {
@@ -215,9 +576,11 @@
       "Api:(raiz)": [
         "Api:(soltos)",
         "Api:Audio",
+        "Api:Base",
         "Api:Data",
         "Api:Editing",
         "Api:Editing/Color",
+        "Api:Jobs",
         "Api:Models",
         "Api:Narration",
         "Api:Planning",
@@ -230,13 +593,16 @@
         "Api:Timeline",
         "Core:Transcripts"
       ],
-      "Api:(soltos)": ["Api:Data", "Api:Editing", "Api:Models", "Api:Scheduling", "Core:(raiz)", "Core:Editing", "Core:Transcripts"],
+      "Api:(soltos)": ["Api:Base", "Api:Data", "Api:Jobs", "Api:Models", "Core:Editing", "Core:Transcripts"],
       "Api:Animation": [
         "Api:(soltos)",
         "Api:Audio",
+        "Api:Base",
         "Api:Data",
         "Api:Editing/Color",
+        "Api:Jobs",
         "Api:Models",
+        "Api:Narration",
         "Api:Scheduling",
         "Api:VerticalAds",
         "Core:(raiz)",
@@ -245,52 +611,52 @@
         "Core:Transcripts",
         "Core:VerticalAds"
       ],
-      "Api:Audio": ["Api:(soltos)", "Api:Data", "Api:VisualAssets", "Core:Audio", "Core:Editing"],
+      "Api:Audio": ["Api:Base", "Api:Data", "Api:VisualAssets", "Core:Audio", "Core:Editing"],
+      "Api:Base": ["Api:Models", "Api:Scheduling", "Core:(raiz)"],
       "Api:Data": ["Api:Models"],
       "Api:Editing": [
         "Api:(soltos)",
         "Api:Animation",
         "Api:Audio",
+        "Api:Base",
         "Api:Data",
         "Api:Editing/Color",
+        "Api:Jobs",
         "Api:Models",
-        "Api:Production",
         "Api:Publication",
+        "Api:Scheduling",
         "Api:VisualAssets",
         "Core:(raiz)",
+        "Core:Animation",
         "Core:Audio",
         "Core:Color",
         "Core:Editing",
         "Core:Transcripts"
       ],
-      "Api:Editing/Color": ["Api:(soltos)", "Api:Data", "Api:Editing", "Api:Models", "Api:Production", "Api:Scheduling", "Api:VisualAssets", "Core:Color", "Core:Editing"],
-      "Api:Library": ["Api:(soltos)"],
-      "Api:Models": ["Api:(soltos)", "Core:Animation", "Core:Transcripts", "Core:VerticalAds"],
-      "Api:Motion": ["Api:(soltos)", "Api:Data", "Api:Models", "Core:(raiz)"],
-      "Api:Narration": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Scriptwriting", "Core:Transcripts"],
-      "Api:Opportunities": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:VisualAssets"],
-      "Api:Planning": ["Api:Data", "Api:Models", "Api:Production"],
-      "Api:Production": ["Api:(soltos)", "Api:Data", "Api:Models"],
-      "Api:Publication": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Research", "Api:Scriptwriting", "Api:Timeline"],
-      "Api:Radar": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Opportunities", "Api:Production"],
-      "Api:Research": ["Api:Data", "Api:Models", "Api:Planning", "Api:Production", "Core:Animation"],
-      "Api:Scriptwriting": ["Api:Data", "Api:Models", "Api:Narration", "Api:Planning", "Api:Production", "Api:Research", "Core:(raiz)"],
-      "Api:Sources": ["Api:(soltos)", "Api:Data", "Api:Editing", "Api:Models", "Core:Editing"],
-      "Api:Timeline": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Narration", "Api:Production", "Api:Scriptwriting", "Api:VisualAssets", "Core:Timeline"],
-      "Api:VerticalAds": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Scheduling", "Core:VerticalAds"],
-      "Api:VisualAssets": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Scriptwriting"],
+      "Api:Editing/Color": ["Api:(soltos)", "Api:Base", "Api:Data", "Api:Editing", "Api:Models", "Api:Scheduling", "Api:VisualAssets", "Core:Color", "Core:Editing"],
+      "Api:Jobs": ["Api:Data", "Api:Models", "Api:Scheduling"],
+      "Api:Library": ["Api:Base"],
+      "Api:Models": ["Core:Animation", "Core:Transcripts", "Core:VerticalAds"],
+      "Api:Motion": ["Api:(soltos)", "Api:Base", "Api:Data", "Api:Jobs", "Api:Models", "Core:(raiz)"],
+      "Api:Narration": ["Api:(soltos)", "Api:Base", "Api:Data", "Api:Jobs", "Api:Models", "Api:NarrationVoices", "Api:Production", "Api:Scheduling", "Api:Scriptwriting", "Core:Transcripts"],
+      "Api:Opportunities": ["Api:Base", "Api:Data", "Api:Models", "Api:Production", "Api:VisualAssets"],
+      "Api:Planning": ["Api:Base", "Api:Data", "Api:Models", "Api:Production"],
+      "Api:Production": ["Api:Base", "Api:Data", "Api:Models"],
+      "Api:Publication": ["Api:Base", "Api:Data", "Api:Models", "Api:Production", "Api:Research", "Api:Scriptwriting", "Api:Timeline"],
+      "Api:Radar": ["Api:(soltos)", "Api:Base", "Api:Data", "Api:Jobs", "Api:Models", "Api:Opportunities"],
+      "Api:Research": ["Api:Base", "Api:Data", "Api:Models", "Api:Planning", "Api:Production", "Core:Animation"],
+      "Api:Scriptwriting": ["Api:Base", "Api:Data", "Api:Models", "Api:NarrationVoices", "Api:Planning", "Api:Production", "Api:Research", "Core:(raiz)"],
+      "Api:Sources": ["Api:(soltos)", "Api:Base", "Api:Data", "Api:Editing", "Api:Jobs", "Api:Models", "Core:Editing"],
+      "Api:Timeline": ["Api:Base", "Api:Data", "Api:Jobs", "Api:Models", "Api:Narration", "Api:Production", "Api:Scheduling", "Api:Scriptwriting", "Api:VisualAssets", "Core:Timeline"],
+      "Api:VerticalAds": ["Api:Base", "Api:Data", "Api:Jobs", "Api:Models", "Api:Scheduling", "Core:VerticalAds"],
+      "Api:VisualAssets": ["Api:Base", "Api:Data", "Api:Models", "Api:Production", "Api:Scriptwriting"],
       "Core:Animation": ["Core:(raiz)", "Core:Audio", "Core:Motion", "Core:Transcripts"],
       "Core:Color": ["Core:Editing"],
       "Core:Editing": ["Core:(raiz)", "Core:Audio", "Core:Color", "Core:Motion"],
-      "Core:Transcripts": ["Core:Animation"],
       "Core:VerticalAds": ["Core:Color", "Core:Editing"]
     },
     "circles": [
-      "Api:(soltos) <-> Api:Editing",
-      "Api:(soltos) <-> Api:Models",
       "Api:Editing <-> Api:Editing/Color",
-      "Api:Narration <-> Api:Scriptwriting",
-      "Core:Animation <-> Core:Transcripts",
       "Core:Color <-> Core:Editing"
     ]
   }

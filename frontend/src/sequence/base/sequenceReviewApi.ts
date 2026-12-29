@@ -1,20 +1,18 @@
-import type { FrameFormatName } from '../../shared/frameFormats'
-
 export const reviewModes = {
-  frame: 'Quadro',
-  segment: 'Trecho em vídeo',
-  board: 'Prancha',
-  audio: 'Áudio',
-  'voice-comparison': 'Tratamento de voz (A/B)',
-  'audio-recovery': 'Redução de ruído (A/B)',
-  'audio-level': 'Nível de áudio do MP4',
-  'pause-cut': 'Encurtamento de pausa (A/B)',
-  comparison: 'Comparação lado a lado',
-  qc: 'Controle de qualidade',
-  'text-legibility': 'Legibilidade de legendas',
-  reframing: 'Reenquadramento assistido 9:16',
-  perception: 'Percepção assistida',
-  export: 'Exportação MP4',
+  frame: 'Um instante',
+  segment: 'Pedaço do vídeo',
+  board: 'Vários instantes',
+  audio: 'Som',
+  'voice-comparison': 'Voz: antes e depois',
+  'audio-recovery': 'Menos ruído: escuta',
+  'audio-level': 'Volume do vídeo pronto',
+  'pause-cut': 'Pausa mais curta',
+  comparison: 'Comparação',
+  qc: 'Procura de defeitos',
+  'text-legibility': 'Dá para ler?',
+  reframing: 'Seguir a pessoa',
+  perception: 'Pausas e mudanças de cena',
+  export: 'Vídeo exportado',
   'color-source': 'Vídeo leve para o painel Cor',
   'mask-follow': 'Seguir o rosto, para o painel Cor',
   'person-mask': 'Recorte da pessoa, para o painel Cor',
@@ -22,9 +20,6 @@ export const reviewModes = {
 
 export type ReviewMode = keyof typeof reviewModes
 
-/** The name of a mode, with the shape of the screen where the name says it. */
-export const reviewModeName = (mode: ReviewMode, format: FrameFormatName) =>
-  mode === 'reframing' && format === 'horizontal' ? 'Reenquadramento assistido 16:9' : reviewModes[mode]
 export type ReviewStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 export type ReviewJob = {
   id: string; status: ReviewStatus; progress: number
@@ -46,6 +41,12 @@ export const jsonPost = (body: object): RequestInit => ({
 
 export function reviewStatusText(status: ReviewStatus, progress: number, cacheStatus?: string | null) {
   return [reviewStatuses[status], reviewIsActive({ status }) ? progress + '%' : null,
-    cacheStatus === 'reused' ? 'Cache reutilizado' : cacheStatus === 'recovered' ? 'Resultado recuperado' : null]
+    cacheStatus === 'reused' ? 'Já estava pronto' : cacheStatus === 'recovered' ? 'Resultado recuperado' : null]
     .filter(Boolean).join(' · ')
 }
+
+/**
+ * Why the saved version is not all that the screen shows. What comes out of the saved one (a video, a check, a package) would come out
+ * without it. `waits`: it ends by itself in a moment.
+ */
+export type Hold = { why: string; waits: boolean } | null

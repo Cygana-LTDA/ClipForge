@@ -40,8 +40,8 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_files  # noqa: E402
 import adcolor  # noqa: E402
 import layer_plan  # noqa: E402
-import media_tools  # noqa: E402
 import module_home  # noqa: E402
+from media import media_tools  # noqa: E402
 
 TIME_SIZE = 64            # px on the 1080-wide plate (16 px on a 270-wide thumbnail)
 GRID_LABEL_SIZE = 40

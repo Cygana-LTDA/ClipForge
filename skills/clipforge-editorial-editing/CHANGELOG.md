@@ -1,7 +1,54 @@
 # Changelog
 
-## Unreleased
+## 1.37.0 (2026-12-29)
 
+- **Os anúncios verticais abrem na mesma tela**, separados dos projetos na entrada e no seletor do topo. Eles são de outra Skill: um anúncio se muda pelo `edit.json`, em `clipforge-vertical-ad`, nunca pelas operações da sequência.
+- **Recusa da API em português na tela**, sem nome de campo. A resposta da API não mudou.
+
+## 1.36.0 (2026-12-29)
+
+- **O vídeo editado toca na hora**, no centro da tela, com cortes, enquadramento, legenda, títulos, imagens, cor e música. **Original** continua a um toque. O que só a prévia exata mostra aparece com o nome.
+- **Mexer num controle muda o vídeo enquanto se mexe, e soltar grava**, sem **Aplicar**. Um **Desfazer** volta. Zoom e **Legendar pela fala** mostram antes e gravam em **Usar**.
+- Continuam esperando por **Aplicar**: os formulários de tempo exato, a transparência rápida, o tratamento de voz e as sugestões da revisão.
+- **Um encaixe pronto** (**Fundo desfocado**, **Encher a tela**, **Janela pequena**) não tira mais o zoom, o recorte nem a transição do trecho. Na API nada muda.
+
+## 1.35.0 (2026-12-29)
+
+- **Esticar um trecho:** arraste a borda para fora, ou use `extend` na API, e a gravação em volta volta com a legenda, os fades e o enquadramento no lugar. Trazer de volta uma fala cortada não pede mais inserir e apagar.
+- `trim` não mudou: passar da borda continua recusado.
+- Depois de `split`, a legenda corrigida volta até 10 s além do corte. Mais longe, ela vem da transcrição, sem a correção.
+- **Cortar com música:** na tela, a música encurta junto com o vídeo, na mesma versão. Na API nada muda: mande o `put-music` ou o `delete-music` no lote do corte.
+
+## 1.34.0 (2026-12-29)
+
+- **Cortar, aparar, mover e apagar na própria linha do tempo**, com o mouse, as teclas ou o botão direito. Cada gesto grava na hora, e um Desfazer o desfaz inteiro.
+- Os formulários continuam, com outro nome: **Dividir num tempo exato**, **Aparar num tempo exato**, **Mover para um tempo exato** e **Apagar um trecho da lista**. Na API nada muda.
+
+## 1.33.0 (2026-12-29)
+
+- **Refazer** (`redo`, sozinho no lote como `undo`) traz de volta o que foi desfeito, também depois de recarregar a página. Quem só usa `undo` não muda nada.
+
+## 1.32.0 (2026-12-29)
+
+- A Edição virou uma tela só, com Cortes, Editar, Cor e Revisar: os passos na tela usam os nomes novos, em todos os capítulos. Na API nada muda.
+- A mudança aparece na hora e espera por **Aplicar**; sair antes pergunta, e a Skill diz para levar a pergunta ao usuário.
+- As ferramentas sugerem o ponto do vídeo, e uma pausa encurtada é uma mudança só.
+
+## 1.31.0 (2026-12-29)
+
+- [Corte ou sequência](references/corte-ou-sequencia.md) ensina a trazer de volta uma fala cortada (um trecho não cresce), a recuperar um clipe montado cujo JSON se perdeu e a achar «o clipe de ontem».
+- [Música sob a fala](references/musica-sob-a-fala.md#efeito-sonoro-numa-sequência) diz como pôr um efeito no lugar da música, o que se perde, e que só vai com o sim do usuário.
+- [Legenda e título](references/legenda-e-titulo.md#destaque-e-fonte-pesada): o nome dos controles do destaque na tela, e o aviso de que `settings` troca o grupo inteiro.
+- [Enquadramento](references/enquadramento.md) dizia que template com alpha entra como gráfico: nenhum entra.
+- Pedidos novos no índice: o começo da frase cortado e a caixa na palavra falada.
+
+## 1.30.0 (2026-12-29)
+
+- Capítulo novo: [corte ou sequência](references/corte-ou-sequencia.md), com a conferência de qual está aberto e onde existe a caixa na palavra falada. As rotas de cor, música, B-roll, pausa, palavras e variantes que faltavam entram nos capítulos.
+
+## 1.29.0 (2026-12-29)
+
+- O que o programa exige, o que o sistema sabe fazer e o que se escolhe ficam em seções separadas, e a Skill manda procurar antes na biblioteca. Entram a legenda em outro idioma, a caixa na palavra falada, a estimativa da exportação e o conta-gotas pela API. As variantes por conta e as medidas da prévia saíram do `SKILL.md` para capítulos. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.
 - **1.28.0 (2026-12-28). Muitos cortes, e o que perguntar antes.** Exportação, prévia em vídeo e QC da sequência inteira não têm mais limite de cortes por causa da memória ou do comando do Windows. As capacidades dizem se a gravação pede a escolha de `original` e trazem os pontos de partida e os limites de `personFraming`.
 - **1.27.1 (2026-12-26). O que a prévia em movimento não mostra.** Nem halo, nem grão, nem a camada cuja máscara muda a cada quadro, e a tela avisa. Gravar, pôr no lote ou fechar com proposta sem aceitar ou rosto sendo seguido pergunta antes.
 - **1.27.0 (2026-12-26). Igualar sem lavar os pretos.** A proposta não passa dos pretos nem das luzes da referência, e pode usar meios-tons (`gamma`). O que fazer com a nota «A proposta parou antes».

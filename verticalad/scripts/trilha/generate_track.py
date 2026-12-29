@@ -1,6 +1,6 @@
 """A generated track (python -m audio clima) that covers one ad exactly: its duration is the total of the edit, and its drop falls on an anchor word.
 
-  .venv/Scripts/python.exe verticalad/scripts/trilha/generate_track.py --mood punchy --edit EDIT.json --work artifacts/vertical-ad/<slug>/build
+  .venv/Scripts/python.exe verticalad/scripts/trilha/generate_track.py --mood punchy --edit EDIT.json --work artifacts/vertical-ad/<slug>
        [--drop-on R1:IRISAC] (--out OUT.wav | --register [--dir Clips/_trilhas] [--id ID]) [--json]
   reajuste, the track of another cut of the ad with the length of this one: ... --from-track <id|file.wav> --edit EDIT.json --work DIR ...
 

@@ -1,4 +1,4 @@
-"""scripts/matte.py (2026-12-10, Cygana react «site feito por IA», nota geral item 2 e frente A item 4).
+"""media/matte.py and the command of the ad, scripts/recorte/matte.py (2026-12-10, Cygana react «site feito por IA», nota geral item 2 e frente A item 4).
 
 The Skill had no cutout: the person over the site was matted by a lot script (tools/matte.py) with RVM
 in ONNX, and the cover photo by another (matte_still.py). These tests run the pipeline with a fake
@@ -8,11 +8,14 @@ goes to Git: GPL-3.0)."""
 import json
 import shutil
 import subprocess
+import sys
 
 import numpy as np
 import pytest
 
-import matte
+import matte as command
+import module_home
+from media import matte
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
 
@@ -73,7 +76,7 @@ def test_missing_model_says_where_and_how(tmp_path, monkeypatch):
 
 def test_model_is_never_versioned():
     # the release file is GPL-3.0: *.onnx and artifacts/ stay out of Git
-    ignore = (matte.REPO / ".gitignore").read_text(encoding="utf-8").split()
+    ignore = (module_home.MODULE_DIR.parent / ".gitignore").read_text(encoding="utf-8").split()
     assert "*.onnx" in ignore and "/artifacts/" in ignore
     assert matte.MODEL_URL.startswith("https://github.com/PeterL1n/RobustVideoMatting/releases/download/")
     assert len(matte.MODEL_SHA256) == 64
@@ -236,33 +239,33 @@ def test_other_mattes_of_the_same_interval_are_named(tmp_path, fake_model, monke
 def test_cli_defaults_to_the_whole_file_and_previews(tmp_path, fake_model):
     src = _video(tmp_path / "a.mp4", 30, 0.5)
     out, other = tmp_path / "um", tmp_path / "outro"
-    assert matte.main([str(src), "--out", str(out), "--cuts", "none", "--preview"]) == 0
+    assert command.main([str(src), "--out", str(out), "--cuts", "none", "--preview"]) == 0
     assert matte.read_matte_folder(out)["info"]["frames"] == 15
     assert (out / "previa.mp4").is_file() and (out / "previa.png").is_file()
-    assert matte.main([str(src), "--start", "0.2", "--out", str(other), "--cuts", "none", "--warmup", "0.1"]) == 0
+    assert command.main([str(src), "--start", "0.2", "--out", str(other), "--cuts", "none", "--warmup", "0.1"]) == 0
     assert matte.read_matte_folder(other)["info"]["frames"] == 9
     # a finished folder, against another one: the seconds they share
-    assert matte.main([str(out), "--preview", "--compare", str(other)]) == 2                    # never overwrites
-    assert matte.main([str(out), "--preview", "--compare", str(other), "--overwrite"]) == 0
+    assert command.main([str(out), "--preview", "--compare", str(other)]) == 2                    # never overwrites
+    assert command.main([str(out), "--preview", "--compare", str(other), "--overwrite"]) == 0
     size = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries", "stream=width,nb_read_frames",
                            "-of", "csv=p=0", str(out / "previa.mp4")], capture_output=True, text=True, check=True).stdout
-    assert size.strip() == f"{4 * matte.PANEL_W},9"
+    assert size.strip() == f"{4 * command.PANEL_W},9"
     assert not list(out.glob(".previa*"))
     stranger = tmp_path / "estranho"
-    assert matte.main([str(_cut_video(tmp_path / "b.mp4")), "--end", "0.2", "--out", str(stranger), "--cuts", "none"]) == 0
-    assert matte.main([str(out), "--preview", "--compare", str(stranger), "--overwrite"]) == 2
+    assert command.main([str(_cut_video(tmp_path / "b.mp4")), "--end", "0.2", "--out", str(stranger), "--cuts", "none"]) == 0
+    assert command.main([str(out), "--preview", "--compare", str(stranger), "--overwrite"]) == 2
 
 
 @needs_ffmpeg
 def test_cli_out_folder_is_what_layers_read(tmp_path, fake_model):
     src = _cut_video(tmp_path / "a.mp4")
     out = tmp_path / "matte" / "R1"
-    assert matte.main([str(src), "--start", "0.2", "--end", "0.4", "--out", str(out), "--warmup", "0.1",
+    assert command.main([str(src), "--start", "0.2", "--end", "0.4", "--out", str(out), "--warmup", "0.1",
                        "--cuts", "none"]) == 0
     m = matte.read_matte_folder(out)
     assert m["info"]["frames"] == 6 and m["info"]["start"] == 0.2 and m["fgr"].is_file()
     # never overwrites a folder that already holds a matte
-    assert matte.main([str(src), "--start", "0.2", "--end", "0.4", "--out", str(out), "--cuts", "none"]) == 2
+    assert command.main([str(src), "--start", "0.2", "--end", "0.4", "--out", str(out), "--cuts", "none"]) == 2
     with pytest.raises(FileNotFoundError, match="matte.json"):
         matte.read_matte_folder(tmp_path)
 
@@ -274,12 +277,12 @@ def test_still_is_an_rgba_png_with_alpha_levels(tmp_path, fake_model):
                     str(photo)], check=True)
     out = tmp_path / "recorte.png"
     # fake alpha after 6 passes = 60/255; levels 0,100 stretch it to 153
-    assert matte.main(["--still", str(photo), "--out", str(out), "--levels", "0,100"]) == 0
+    assert command.main(["--still", str(photo), "--out", str(out), "--levels", "0,100"]) == 0
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
                          capture_output=True, check=True).stdout
     px = np.frombuffer(raw, np.uint8).reshape(1920, 1080, 4)
     assert abs(int(px[..., 3].mean()) - 153) <= 1
-    assert matte.main(["--still", str(photo), "--out", str(out)]) == 2          # never overwrites
+    assert command.main(["--still", str(photo), "--out", str(out)]) == 2          # never overwrites
 
 
 # ------------------------------------------------------------------ the real model (only where it is installed)
@@ -304,3 +307,32 @@ def test_real_rvm_on_a_few_small_frames(tmp_path):
     assert pha.shape == (4, 320, 180) and 0 <= pha.min() <= pha.max() <= 255
     still = matte.matte_still(src.with_suffix(".mp4"), width=180, passes=2)
     assert still["png"].is_file()
+
+
+def test_the_model_asked_for_is_published_only_when_it_is_the_one(tmp_path):
+    """Without the network: the «release» is a file of this machine."""
+    import hashlib
+    release = tmp_path / "rvm.onnx"
+    release.write_bytes(b"pesos")
+    right, dest = hashlib.sha256(b"pesos").hexdigest(), tmp_path / "modelos" / "rvm.onnx"
+    dest.parent.mkdir()
+    with pytest.raises(RuntimeError, match="diferente do esperado"):
+        matte.download_model(dest, release.as_uri(), "0" * 64)
+    assert list(dest.parent.iterdir()) == []
+    assert matte.download_model(dest, release.as_uri(), right) == dest and dest.read_bytes() == b"pesos"
+
+
+@needs_ffmpeg
+def test_a_loose_matte_is_converted_by_the_grade_of_the_ad(tmp_path, fake_model, monkeypatch):
+    import adcolor
+    asked, seen, real = [], [], matte.matte_frames
+    monkeypatch.setattr(adcolor, "raw", lambda *a: asked.append(a) or "negate")
+    monkeypatch.setattr(matte, "matte_frames", lambda *a, **k: seen.append(k["convert"]) or real(*a, **k))
+    src = _video(tmp_path / "a.mp4", 30, 0.2)
+    assert command.main([str(src), "--edit", "edit.json", "--out", str(tmp_path / "R1"), "--cuts", "none", "--warmup", "0"]) == 0
+    assert asked == [("edit.json", str(src), False, 30)] and seen == ["negate"]
+
+
+def test_the_command_of_the_cut_out_opens_from_any_folder(tmp_path):
+    done = subprocess.run([sys.executable, command.__file__, "--help"], cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    assert done.returncode == 0 and "--preview" in done.stdout, done.stderr

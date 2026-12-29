@@ -40,8 +40,8 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_files  # noqa: E402
 import adlib  # noqa: E402
 import audio  # noqa: E402
-import media_tools  # noqa: E402
-from safe_write import write_json  # noqa: E402
+from media import media_tools  # noqa: E402
+from media.safe_write import write_json  # noqa: E402
 
 STEMS_SCHEMA = "clipforge.vertical-ad-stems"
 

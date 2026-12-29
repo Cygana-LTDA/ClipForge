@@ -21,14 +21,13 @@ import base_stage
 import build
 import build_stages
 import compose_stage
-import media_cache
-import media_tools
 import module_home
 import overlay_folder
 import review
 import scene3d_source
 import ui_frames
 import words_stage
+from media import media_cache, media_tools
 
 REPO = module_home.MODULE_DIR.parent
 PILOT = REPO / "scene3d" / "pilots" / "pixel-escritorio"
@@ -395,7 +394,6 @@ def test_colour_review_treats_scene_takes_as_screens(tmp_path, monkeypatch):
 
 
 def _fixture_library():
-    scene3d_source._scene3d_lib()
     from scene3d.library.catalog import load_library
     return load_library(REPO / "scene3d" / "fixtures" / "library" / "library.json")
 

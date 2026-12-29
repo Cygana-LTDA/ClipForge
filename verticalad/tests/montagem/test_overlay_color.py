@@ -12,8 +12,8 @@ import adlib
 import cached_blocks
 import compose_stage
 import final_video
-import media_tools
-from build_cache import file_stamp, input_key, tool_stamp
+from media import media_tools
+from media.keys import file_stamp, input_key, tool_stamp
 from test_build_compose import FPS, H, W, make_workspace, pytestmark, write_png  # noqa: F401 (needs FFmpeg)
 
 CASES = json.loads((Path(__file__).parents[1] / "fixtures" / "overlay" / "color.json").read_text(encoding="utf-8"))["cases"]

@@ -28,7 +28,10 @@ public sealed class SequenceRecordTests : IDisposable
     public async Task TheSequenceKeepsItsDocumentItsCommandItsGraphAndItsCaptions(string name)
     {
         var item = SequenceRecordCases.Build(name);
-        var document = JsonSerializer.Serialize(item.Document, StoredJson);
+        // What a trimmed segment remembers beyond its edges (docs/index.html#esticar-trecho) came after the record and draws nothing: the text
+        // below is made from the document that has it, and the rest of the document has to be the recorded one.
+        var document = JsonSerializer.Serialize(item.Document with { Assembly = item.Document.Assembly is { } assembly
+            ? assembly with { Segments = [.. assembly.Segments.Select(entry => entry with { Rest = null })] } : null }, StoredJson);
         var text = await SequenceRecord.CaptureAsync(item, folder);
         SequenceRecord.Keep(name + ".json", document);
         SequenceRecord.Keep(name + ".txt", text);

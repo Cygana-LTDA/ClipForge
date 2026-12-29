@@ -21,6 +21,7 @@ ONLY_NAMED = {
     "test_runner_kept_results.py": "looks for one folder in every file, and makes repositories of its own",
     "test_runner_builds.py": "makes a repository of its own", "test_runner_rendering.py": "makes a repository of its own",
     "test_runner_timing.py": "asks for the name of a test of the animation",
+    "person_piece.py": "a helper, and test_fit.py, which uses it, is called by the rule of media/",
     "test_commit_checkout.py": "makes a repository of its own", "test_agent_folder.py": "makes a repository of its own",
     "AnimationLintQueueTests.cs": "deletes the renderer of a sandbox", "AnimationTestSupport.cs": "a brand guide with the name of its source"}
 BY_NAME = re.compile(r"e2e|EndToEnd|/(golden|integration)/")       # need Blender or a browser: RENDER_SUITE_RULES or their name

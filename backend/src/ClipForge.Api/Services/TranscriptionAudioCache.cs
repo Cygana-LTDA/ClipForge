@@ -20,7 +20,7 @@ public sealed class TranscriptionAudioCache(MediaService media, AppPaths paths, 
     {
         if (!File.Exists(project.SourcePath)) throw new FileNotFoundException("Vídeo-fonte não encontrado.", project.SourcePath);
         var fingerprintTimer = PipelineTimings.Start();
-        var kept = Sources.KeptSource.Of(project);
+        var kept = KeptSource.Of(project);
         var fingerprint = kept?.Source.Sha256 ?? await Sha256Async(project.SourcePath, ct);
         var fingerprintDuration = fingerprintTimer.Elapsed;
         var root = Path.Combine(paths.Project(project.Id), "cache", "whisper-audio");

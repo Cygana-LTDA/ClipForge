@@ -3,12 +3,14 @@ import type { FormEvent, MouseEvent } from 'react'
 import { API, request } from '../../shared/projectMedia'
 import { navigate } from '../../shared/navigation'
 import { useSequenceScreen } from '../base/useSequenceScreen'
+import { SecondsInput } from '../base/SequenceTimeFields'
+import { clockText } from '../base/sequenceTime'
 
-const kinds = { scene_cut: 'Mudança de cena', silence: 'Silêncio', video_gap: 'Lacuna de vídeo', audio_gap: 'Lacuna de áudio' }
+const kinds = { scene_cut: 'Mudança de cena', silence: 'Silêncio', video_gap: 'Sem imagem', audio_gap: 'Sem som' }
 const priorities = { high: 'Alta', medium: 'Média', low: 'Baixa' }
-const decisions = { confirmed: 'Confirmado', dismissed: 'Descartado', pending: 'Pendente' }
-const actions = { confirmed: 'Confirmar alerta', dismissed: 'Descartar alerta', pending: 'Marcar como pendente' }
-const numbers = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 })
+const decisions = { confirmed: 'É um problema', dismissed: 'Pode ficar', pending: 'Sem decisão' }
+const actions = { confirmed: 'É mesmo um problema', dismissed: 'Pode ficar assim', pending: 'Decidir depois' }
+const numbers = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 type Decision = keyof typeof decisions
 type Entry = { version: number; decision: Decision; note?: string; createdAt: string }
 type Origin = {
@@ -34,7 +36,7 @@ type AlertView = { alert: Alert; decisions: Entry[] }
 
 function interval(alert: Alert) {
   const rate = alert.clock === 'sample' ? 48000 : 30
-  return `${alert.start}–${alert.end} ${alert.clock === 'sample' ? 'amostras' : 'quadros'} · ${numbers.format(alert.start / rate)}–${numbers.format(alert.end / rate)} s`
+  return `${clockText(alert.start / rate * 30)}, dura ${numbers.format((alert.end - alert.start) / rate)} s`
 }
 
 export default function SequencePerception({ path, revisionId, jobId, alertId, prepareAudio, proposePause }: {
@@ -56,8 +58,8 @@ export default function SequencePerception({ path, revisionId, jobId, alertId, p
     return () => controller.abort()
   }, [path, reload])
   if (failure) return <div role="alert"><p>{failure}</p><button type="button" className="secondary"
-    onClick={() => { setFailure(''); setReload(attempt => attempt + 1) }}>Recarregar alertas</button></div>
-  if (!data) return <p role="status">Carregando alertas…</p>
+    onClick={() => { setFailure(''); setReload(attempt => attempt + 1) }}>Tentar de novo</button></div>
+  if (!data) return <p role="status">Carregando o que foi achado…</p>
   const { report, latest } = data
   const selected = report.alerts.find(alert => alert.id === alertId)
   const omitted = report.counts.filter(count => count.detected > count.returned)
@@ -83,21 +85,21 @@ export default function SequencePerception({ path, revisionId, jobId, alertId, p
   }
 
   return <div className="sequence-perception">
-    <h4 id="editing-sequence-alerts" tabIndex={-1}>Alertas priorizados</h4>
+    <h4 id="editing-sequence-alerts" tabIndex={-1}>O que foi achado</h4>
     {report.alerts.length > 0 ? <ul className="sequence-perception-list">{report.alerts.map(alert => <li key={alert.id}>
       <a href={link(alert.id)} onClick={follow} aria-current={selected?.id === alert.id ? 'true' : undefined}>
         {kinds[alert.kind]} · {interval(alert)}
       </a>
       <span>Prioridade {priorities[alert.priority].toLowerCase()} · {decisions[latest[alert.id]?.decision ?? 'pending']}</span>
-    </li>)}</ul> : <p>Nenhum alerta na janela analisada.</p>}
-    {omitted.length > 0 && <p role="status">Encurte a janela para inspecionar os alertas que excederam o limite desta execução.
+    </li>)}</ul> : <p>Nada achado neste pedaço.</p>}
+    {omitted.length > 0 && <p role="status">Há mais do que cabe aqui. Escolha um pedaço menor para ver o resto.
       {omitted.map(count => ` ${kinds[count.kind]} (${count.returned} de ${count.detected}).`)}</p>}
-    {alertId && !selected && <p role="alert">O alerta do link não pertence a esta execução.</p>}
+    {alertId && !selected && <p role="alert">O item do link não é deste resultado.</p>}
     {selected && <AlertDetails key={selected.id} path={`${path}/${selected.id}`} report={report}
       back={link()} follow={follow} prepareAudio={prepareAudio} proposePause={proposePause}
       onDecision={updateLatest} />}
     <details className="sequence-review-receipt">
-      <summary>Métodos e limites da análise</summary>
+      <summary>Detalhes técnicos</summary>
       <p>Quadros {report.startFrame}–{report.endFrame}, com fim exclusivo. A primeira imagem da janela não tem antecessor.
         Corte de cena a partir de {numbers.format(report.limits.sceneScore)}. Silêncio até {report.limits.silenceDbfs} dBFS
         em ambos os canais por pelo menos {report.limits.minimumSilenceSamples} amostras. Flashes podem gerar alertas.</p>
@@ -165,7 +167,7 @@ function AlertDetails({ path, report, back, follow, prepareAudio, proposePause, 
       onDecision(next.alert.id, next.decisions[0] ?? saved)
       setNote('')
       pendingRequest.current = null
-      setNotice('Decisão registrada.')
+      setNotice('Decisão guardada.')
     } catch (error) { setSaveFailure((error as Error).message) }
     finally { setSaving(false) }
   }
@@ -176,36 +178,35 @@ function AlertDetails({ path, report, back, follow, prepareAudio, proposePause, 
     setReload(attempt => attempt + 1)
   }
 
-  if (failure) return <div role="alert"><p>{failure}</p><button type="button" className="secondary" onClick={refresh}>Recarregar alerta</button></div>
-  if (!view) return <p role="status">Carregando evidências…</p>
+  if (failure) return <div role="alert"><p>{failure}</p><button type="button" className="secondary" onClick={refresh}>Tentar de novo</button></div>
+  if (!view) return <p role="status">Carregando as imagens…</p>
   const { alert } = view
   return <section className="sequence-alert" aria-labelledby={title}>
     <h4 id="editing-sequence-alert" ref={heading} tabIndex={-1}><span id={title}>{kinds[alert.kind]}</span> · {interval(alert)}</h4>
-    <a href={back} onClick={follow}>Voltar aos alertas</a>
+    <a href={back} onClick={follow}>Voltar à lista</a>
     <p>{alert.annotation.text}</p>
-    <p>Método <code>{alert.method}</code>{alert.sceneScore != null && ` · escore ${numbers.format(alert.sceneScore)}`}</p>
     <div className="sequence-perception-frames" data-format={format.name}>{alert.frames.map(frame => {
-      const evidence = report.frames.find(entry => entry.frame === frame)
       const url = API + path + '/frames/' + frame
       return <figure key={frame}>
         {broken.includes(frame)
-          ? <p role="alert">Quadro {frame} indisponível. Execute novamente a análise desta janela.</p>
-          : <img src={url} alt={`Quadro ${frame} da composição`} width={format.width / 4} height={format.height / 4}
+          ? <p role="alert">A imagem de {clockText(frame)} não abriu. Procure de novo.</p>
+          : <img src={url} alt={`O vídeo em ${clockText(frame)}`} width={format.width / 4} height={format.height / 4}
             onError={() => setBroken(frames => [...frames, frame])} />}
-        <figcaption><a href={url}>Quadro {frame}</a>
-          <details className="sequence-review-receipt"><summary>SHA-256</summary><code>{evidence?.sha256}</code></details>
+        <figcaption><a href={url}>{clockText(frame)}</a>
         </figcaption>
       </figure>
     })}</div>
     {alert.clock === 'sample' && <button type="button" className="secondary"
-      onClick={() => prepareAudio(alert.start, alert.end)}>Preparar escuta do intervalo</button>}
+      onClick={() => prepareAudio(alert.start, alert.end)}>Escutar este pedaço</button>}
     {alert.kind === 'silence' && <>
       <button type="button" className="secondary"
-        onClick={() => prepareAudio(alert.start, alert.end, true)}>Comparar redução de ruído estacionário</button>
+        onClick={() => prepareAudio(alert.start, alert.end, true)}>Testar com menos ruído</button>
       <PauseForm alertId={alert.id} propose={proposePause} />
     </>}
     <details className="sequence-review-receipt">
-      <summary>Origem da evidência</summary>
+      <summary>Detalhes técnicos</summary>
+      <p>Método <code>{alert.method}</code>{alert.sceneScore != null && ` · escore ${numbers.format(alert.sceneScore)}`} · {alert.start}–{alert.end} {alert.clock === 'sample' ? 'amostras' : 'quadros'}</p>
+      <ul>{alert.frames.map(frame => <li key={frame}>Quadro {frame} · SHA-256 <code>{report.frames.find(entry => entry.frame === frame)?.sha256}</code></li>)}</ul>
       {alert.annotation.origins.length ? <ul>{alert.annotation.origins.map(origin => <li key={origin.itemId}>
         <p>Faixa {origin.trackId} · saída {origin.outputStart}–{origin.outputEnd} {origin.outputUnit === 'sample' ? 'amostras' : 'quadros'}.</p>
         <p>Stream {origin.streamIndex} · item de origem PTS {origin.itemStartPts}–{origin.itemEndPts}
@@ -217,29 +218,29 @@ function AlertDetails({ path, report, back, follow, prepareAudio, proposePause, 
           {' '}na transcrição <code>{origin.wordSelection.transcriptRevisionId}</code></p>}
       </li>)}</ul> : <p>Intervalo sem item de origem nesta faixa da composição.</p>}
     </details>
-    <form className="sequence-alert-decision" aria-label="Revisar alerta" onSubmit={event => void save(event)}>
+    <form className="sequence-alert-decision" aria-label="O que você decide" onSubmit={event => void save(event)}>
       <label><span id={`${title}-decision`}>Decisão</span>
         <select aria-labelledby={`${title}-decision`} value={decision} onChange={event => setDecision(event.target.value as Decision)}>
           {Object.entries(actions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
-      <label>Nota de revisão <textarea rows={2} maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></label>
-      <button type="submit" className="primary" disabled={saving}>{saving ? 'Registrando…' : 'Registrar decisão'}</button>
+      <label>Anotação <textarea rows={2} maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></label>
+      <button type="submit" className="primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar a decisão'}</button>
     </form>
     {notice && <p role="status">{notice}</p>}
     {saveFailure && <div><p role="alert">{saveFailure}</p>
-      <button type="button" className="secondary" onClick={refresh}>Recarregar alerta</button></div>}
-    <details open><summary>Histórico de decisões</summary>
+      <button type="button" className="secondary" onClick={refresh}>Tentar de novo</button></div>}
+    <details open><summary>O que já foi decidido</summary>
       {view.decisions.length ? <ol>{view.decisions.map(entry => <li key={entry.version}>
         <strong>{decisions[entry.decision]}</strong> · <time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString('pt-BR')}</time>
         {entry.note && <p>{entry.note}</p>}
-      </li>)}</ol> : <p>Nenhuma decisão registrada.</p>}
+      </li>)}</ol> : <p>Nada decidido ainda.</p>}
     </details>
   </section>
 }
 
 function PauseForm({ alertId, propose }: { alertId: string; propose: (id: string, margin: number) => Promise<void> }) {
-  const [margin, setMargin] = useState('5')
+  const [margin, setMargin] = useState<number | undefined>(5)
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState('')
 
@@ -248,16 +249,15 @@ function PauseForm({ alertId, propose }: { alertId: string; propose: (id: string
     if (pending) return
     setPending(true)
     setFailure('')
-    try { await propose(alertId, Number(margin)) }
+    try { await propose(alertId, margin!) }
     catch (reason) { setFailure((reason as Error).message) }
     finally { setPending(false) }
   }
 
-  return <form aria-label="Sugerir corte de pausa" className="sequence-alert-decision" onSubmit={event => void submit(event)}>
-    <label>Margem por borda (quadros)<input type="number" min="2" max="30" step="1" value={margin} required
-      onChange={event => setMargin(event.target.value)} /></label>
-    <p>Aumente a margem para conservar mais tempo de pausa. Pela escuta, decida se a pausa deve ser mantida.</p>
-    <button type="submit" className="secondary" disabled={pending}>{pending ? 'Enviando…' : 'Comparar corte de pausa (A/B)'}</button>
+  return <form aria-label="Encurtar a pausa" className="sequence-alert-decision" onSubmit={event => void submit(event)}>
+    <label>Silêncio que sobra de cada lado (segundos)<SecondsInput min={2} max={30} frames={margin} onFrames={setMargin} /></label>
+    <p>Quanto maior, mais da pausa fica. Escute os dois antes de decidir.</p>
+    <button type="submit" className="secondary" disabled={pending}>{pending ? 'Enviando…' : 'Escutar com a pausa mais curta'}</button>
     {failure && <p role="alert">{failure}</p>}
   </form>
 }

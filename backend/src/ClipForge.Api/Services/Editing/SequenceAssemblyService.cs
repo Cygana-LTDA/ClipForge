@@ -12,7 +12,7 @@ namespace ClipForge.Api.Services.Editing;
 public sealed partial class SequenceService
 {
     public async Task<AssemblyResult> AssembleAsync(Guid projectId, AssemblyRequest request, bool dryRun, CancellationToken ct,
-        string client = EditorActivityService.ApiClient)
+        string client = RequestClient.ApiClient)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         // Take SQLite's write lock before checking the expected revision and dependencies.
@@ -41,16 +41,14 @@ public sealed partial class SequenceService
         Guid? restored = null;
         List<ZoomTrace>? zooms = dryRun && request.Operations.Any(op => op is ZoomSegment) ? [] : null;
         SequenceDocument proposed;
-        if (request.Operations is [UndoAssembly])
+        if (request.Operations is [UndoAssembly or RedoAssembly])
         {
-            var effective = basis.Revision;
-            // A checkpoint records the actual write parent, while undo walks the ancestry of
-            // the state it restored. Repeated undo therefore goes back instead of toggling.
-            while (effective.RestoredFromRevisionId is Guid previous)
-                effective = Info(await FindRevisionAsync(db, projectId, previous, ct));
-            if (effective.ParentRevisionId is not Guid parent)
-                throw new AssemblyOperationException(0, "Esta versão não tem uma montagem anterior para desfazer.");
-            var target = ToRevision(await FindRevisionAsync(db, projectId, parent, ct));
+            var undoes = request.Operations[0] is UndoAssembly;
+            var history = await Revisions(db, projectId).Select(r => new SequenceVersionLink(r.Id, r.ParentRevisionId, r.RestoredFromRevisionId))
+                .ToDictionaryAsync(link => link.Id, ct);
+            if ((undoes ? SequenceUndo.Undo(history, basis.Revision.Id) : SequenceUndo.Redo(history, basis.Revision.Id)) is not Guid origin)
+                throw new AssemblyOperationException(0, undoes ? "Esta versão não tem uma montagem anterior para desfazer." : "Não há nada para refazer nesta versão.");
+            var target = ToRevision(await FindRevisionAsync(db, projectId, origin, ct));
             restored = target.Revision.Id;
             proposed = target.Document with { Name = request.Name };
         }
@@ -115,7 +113,7 @@ public sealed partial class SequenceService
             return SequenceGraphics.Project(SequenceBroll.Project(SequenceGraphics.Strip(basis), request.Name, updated.Broll),
                 request.Name, updated.Graphics);
         }
-        var musicAssets = await ReadMusicAsync(basis.Source.ProjectId, request.Operations, ct);
+        var musicAssets = await ReadMusicAsync(basis.Source.ProjectId, request.Operations, ct, basis.Assembly?.Music);
         RequireLuts(basis, request.Operations);
         var hasAudio = basis.Source.Streams.Any(s => s.Kind == "audio");
         var hasZoom = request.Operations.Any(op => op is ZoomSegment);
@@ -179,10 +177,22 @@ public sealed partial class SequenceService
                 throw new AssemblyOperationException(i, error.Message, error);
             }
         }
+        // Whatever changes an edge or a caption also changes what the segment keeps beyond its edges, which comes from the words.
+        if (request.Operations.Any(operation => operation is SplitSegment or TrimSegment or ExtendSegment or InsertSegment { Words: not null } or
+            PutCaption or LayoutCaption or DeleteCaption))
+            foreach (var pin in assembly.Segments.Concat(insertions.Values).Where(entry => entry.Input.Transcript is not null &&
+                (entry.Rest?.Captions is not null || entry.Input.Captions.Any(cue => cue.Words is not null))).Select(entry => entry.Input.Transcript!).DistinctBy(pin => pin.RevisionId))
+            {
+                if (transcriptCache.ContainsKey(pin.RevisionId)) continue;
+                // Only stretching needs it. Without it the others work as always, and Core says why this one cannot.
+                try { transcriptCache.Add(pin.RevisionId, await LoadPinnedWordsAsync(db, basis.Source, pin, ct)); }
+                catch (Exception error) when (error is SequenceMediaException or TranscriptValidationException) { continue; }
+            }
         var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => SegmentFraming(EditRevisionService.Parse(e.Value), basis)) : null;
         return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations,
             hasAudio, insertions, transcripts, ct, cutFraming,
-            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets, graphicsSources, musicAssets));
+            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets, graphicsSources, musicAssets,
+            duration, transcriptCache));
     }
 
     private async Task<Dictionary<int, SequenceBrollAsset>> ReadInsertionAssetsAsync(Guid projectId,

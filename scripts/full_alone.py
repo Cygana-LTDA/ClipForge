@@ -34,8 +34,8 @@ def door(folder: Path, full: bool, say):
 
     with open(folder / "completa-porta.lock", "a+b") as outside, open(folder / "completa-sala.lock", "a+b") as inside:
         if full:
-            take(jq._try_lock, outside, "há outra validação completa em curso: espero ela acabar")
-            take(jq._try_lock, inside, "validação completa: ninguém mais entra, e espero acabar quem já estava na fila")
+            take(jq.try_lock, outside, "há outra validação completa em curso: espero ela acabar")
+            take(jq.try_lock, inside, "validação completa: ninguém mais entra, e espero acabar quem já estava na fila")
         else:
             take(jq.try_lock_shared, outside, "há uma validação completa em curso, que roda sozinha: espero ela acabar, fora da fila")
             take(jq.try_lock_shared, inside, "")
@@ -43,6 +43,6 @@ def door(folder: Path, full: bool, say):
         try:
             yield time.monotonic() - started if said else 0.0
         finally:
-            (jq._unlock if full else jq.unlock_shared)(inside)
+            (jq.unlock if full else jq.unlock_shared)(inside)
             if full:
-                jq._unlock(outside)
+                jq.unlock(outside)

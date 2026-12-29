@@ -13,7 +13,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from testrunner import changes, commands, common, outputs, rendering  # noqa: E402
 import run_tests  # noqa: E402
 import scheduler  # noqa: E402
+import skills_catalog  # noqa: E402
 import suite_map  # noqa: E402
+
+TAUGHT_TEST = "test_check_skills.py::test_repository_follows_the_standard"
+MEDIA_USERS = {"media": [], "vertical-ad": [], "scene3d": suite_map.AD_USERS_SCENE3D, "library": [], "scripts": ["test_ad_subjects.py", "test_suite_map.py"]}
 
 
 def test_every_suite_points_at_something_that_exists():
@@ -58,14 +62,25 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["animation/render/lib/a.mjs"], {"animation-render": []}),
     (["animation/src/a.ts"], {"animation": [], "animation-render": [], "frontend": []}),
     (["animation/scripts/new-template.ts"], {"animation": []}),
-    (["verticalad/scripts/comum/media_cache.py"], {"scripts": [], "vertical-ad": [], "worker": ["test_person_matting.py"], "scene3d": suite_map.AD_USERS_SCENE3D}),
+    (["verticalad/scripts/comum/module_home.py"], {"scripts": [], "vertical-ad": [], "scene3d": suite_map.AD_USERS_SCENE3D}),
+    # the tools of media/ call who uses them, by import or by the copy beside the API
+    (["media/tests/test_media_tools.py"], {"media": [], "scripts": ["test_map_reads.py"]}),
+    (["media/media_cache.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py"]}),
+    (["media/matte.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py"]}),
+    (["media/media_tools.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py", "test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
+    (["media/face.py"], {**MEDIA_USERS, "worker": ["test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
+    (["media/browser.cjs"], {**MEDIA_USERS, "carousel": [], "api": ["--filter", "FullyQualifiedName~MotionRendering"], "scripts": [*MEDIA_USERS["scripts"], "test_browser_choice.py"]}),
+    (["media/browser.py"], {**MEDIA_USERS, "motion-composer": [], "carousel": [], "scripts": [*MEDIA_USERS["scripts"], "test_browser_choice.py"]}),
+    (["carousel/motion.cjs"], {"carousel": [], "api": ["--filter", "FullyQualifiedName~Motion"], "scripts": ["test_browser_choice.py"]}),
+    (["carousel/canvas.mjs"], {"carousel": [], "api": ["--filter", "FullyQualifiedName~Motion"], "frontend": []}),
+    (["carousel/tests/test_motion_carousel.py"], {"carousel": [], "scripts": ["test_map_reads.py"]}),
     (["animation/fixtures/x.json"], {"core": ["--filter", "FullyQualifiedName~Animation"], "animation": []}),
     (["scripts/check_skills.py"], {"scripts": []}),
     (["docs/index.html", "skills/clipforge-vertical-ad/SKILL.md"], {"scripts": []}),
     # a contract shared by Python and C# runs on both sides
     (["scheduler/job-resources.json"],
      {"scripts": [], "scheduler": [], "vertical-ad": suite_map.SCHEDULER_USERS_AD, "animation-benchmarks": [], "scene3d": ["test_render.py"],
-      "worker": ["test_person_matting.py"], "api": suite_map.SCHEDULER_FILTER}),
+      "api": suite_map.SCHEDULER_FILTER}),
     (["backend/src/ClipForge.Api/Services/Scheduling/JobResourceTable.cs"],
      {"scheduler": suite_map.SCHEDULER_TESTS, "api": []}),
     (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": suite_map.SCHEDULER_TESTS, "api": [], "scripts": ["test_map_reads.py", "test_suite_map.py"]}),
@@ -73,6 +88,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["backend/tests/ClipForge.Core.Tests/Fixtures/word-box.json"], {"core": [], "frontend": ["tests/sequenceWordBox.test.ts"]}),
     (["animation/src/lint/motion.ts"], {"animation": [], "animation-render": [], "frontend": [], "scene3d": ["test_flash.py"]}),
     (["library/index.py"], {"library": [], "vertical-ad": ["test_sfx_file.py"]}),
+    (["library/__main__.py"], {"library": [], "vertical-ad": ["test_sfx_file.py"]}),
     # the vertical ad runs the subject that changed and the ones that import it
     (["verticalad/scripts/trilha/music.py"], {"scripts": [], "vertical-ad": ["trilha"]}),
     (["verticalad/tests/material/test_sync.py"], {"scripts": [], "vertical-ad": ["material", "comum", "legenda", "montagem", "revisao"]}),
@@ -81,7 +97,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["pixelstudio/README.md"], {"audio": ["test_acervo_do_som.py"], "pixelstudio": ["test_organizacao.py"]}),
     (["pixelstudio/historias/shiva-plantao/video.py"], {"pixelstudio": ["test_historias.py"]}),
     (["pixelstudio/historias/shiva-plantao/LEIA.md"], {"audio": ["test_acervo_do_som.py"], "pixelstudio": ["test_historias.py", "test_organizacao.py"]}),
-    (["skills/clipforge-publication-packager/fixtures/a.json"],
+    (["skills/clipforge-narrative-production/fixtures/publication-manifest.example.json"],
      {"scripts": [], "api": ["--filter", "FullyQualifiedName~PublicationArchiveTests"]}),
     (["backend/tools/ClipForge.Color/ColorTables.cs"], {"core": ["--filter", "FullyQualifiedName~ColorProgram"], "vertical-ad": ["test_ad_color.py"]}),
     (["backend/src/ClipForge.Core/Color/Grading.cs"], {"core": [], "api": [], "vertical-ad": ["test_ad_color.py"]}),
@@ -91,6 +107,8 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs"], {"api": [], "worker": ["test_person_matting.py"]}),
     (["backend/src/ClipForge.Api/ClipForge.Api.csproj"], {"api": [], "worker": ["test_person_matting.py"]}),
     (["backend/src/ClipForge.Core/Animation/AnimationLint.cs"], {"core": [], "api": [], "animation": ["tests/f5-close.test.ts", "tests/lint-pattern.test.ts"]}),
+    (["backend/tests/ClipForge.Core.Tests/Fixtures/sequence-stage.json"],
+     {"core": [], "api": ["--filter", "FullyQualifiedName~SequenceStageLayoutTests"], "frontend": ["tests/sequenceStage.test.ts"]}),
     (["backend/tests/ClipForge.Core.Tests/Fixtures/source-framing.json"], {"core": [], "frontend": ["tests/sequenceFraming.test.ts"]}),
     # the narration is apart from the rest of the sound, and the voice benchmark imports it
     (["audio/narracao/narrate.py"], {"narration": [], "animation-benchmarks": []}),
@@ -123,26 +141,46 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["pixelstudio/comandos/imagens.py"], {"pixelstudio": [], "library": []}),
     (["animation/scripts/lib/preview-plan.ts"], {"animation": [], "library": []}),
     (["animation/scripts/preview.ts"], {"animation": [], "library": []}),
-    (["skills/clipforge-clip-producer/tests/test_produce_clips.py"], {"scripts": [], "clip-producer": []}),
+    (["skills/clipforge-clips-from-video/tests/test_produce_clips.py"], {"scripts": [], "clip-producer": []}),
     (["verticalad/README.md"], {"scripts": []}),
     # the shared video formats: only the tests that compare the copies, never a whole suite
     (["formats/formats.json"], suite_map.FORMAT_PARITY),
-    (["formats/__init__.py"], {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"]}),
+    (["formats/__init__.py"], {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"],
+                               "vertical-ad": ["test_zones.py"], "scene3d": ["test_lint.py"]}),
+    # the areas of the screen: everything of the ad, and who else draws with them
+    (["formats/zones.py"], {"scripts": ["test_zones.py", "test_ad_subjects.py"], "vertical-ad": [], "scene3d": suite_map.AD_USERS_SCENE3D, "animation": ["tests/captions.test.ts"]}),
     (["formats/formats.json", "pixelstudio/motor/motor.py"], {**suite_map.FORMAT_PARITY, "pixelstudio": []}),
     (["README.md"], {}),
 ])
 def test_changed_files_choose_their_suites(files, expected):
     plan, unmapped = suite_map.plan_changed(files)
-    if any(suite_map.LINKS.match(f) for f in files):           # code also asks for the links between the modules
-        focused = expected.get("scripts")
-        expected = {**expected, "scripts": [] if focused == [] else [*(focused or []), "test_boundaries.py"]}
+    # code also asks for the links between the modules, and what may be a function of the system, for the Skill that teaches it
+    for asks, tests in ((suite_map.LINKS, ["test_boundaries.py"]), (suite_map.TAUGHT, [TAUGHT_TEST]), (suite_map.API_USES, ["test_api_folders.py"])):
+        if any(asks.match(f) for f in files):
+            focused = expected.get("scripts")
+            expected = {**expected, "scripts": [] if focused == [] else [*(focused or []), *tests]}
     assert plan == expected
     assert unmapped == (files if not expected else [])
 
 
+@pytest.mark.parametrize("name, asks", [
+    (skills_catalog.ROUTES, True), (skills_catalog.NAVIGATION, True), *((name, True) for name in skills_catalog.NPM), ("audio/__main__.py", True), ("animation/render/tools/dxgi-adapters.ps1", True),
+    ("frontend/src/shared/api.ts", False), ("animation/src/runtime.ts", False), ("audio/tests/test_mistura.py", False), ("README.md", False)])
+def test_whoever_creates_a_function_runs_the_check_of_the_skills(name, asks):
+    """Only the test that reads the tree, never the whole suite because of it."""
+    chosen = suite_map.plan_changed([name])[0].get("scripts", [])
+    assert (TAUGHT_TEST in chosen) is asks
+
+
+def test_the_check_of_the_skills_is_called_by_all_that_the_catalogue_reads():
+    files = changes.git_lines(common.ROOT, "ls-files", "-z")
+    read = [f for f in files if f.endswith(skills_catalog.PROGRAM_SUFFIXES) and not skills_catalog.NOT_A_PROGRAM.search(f)]
+    assert len(read) > 100 and [f for f in read if not suite_map.TAUGHT.match(f)] == []
+
+
 def test_a_new_folder_with_code_still_asks_for_a_rule():
     plan, unmapped = suite_map.plan_changed(["pasta_nova/a.py"])
-    assert plan == {"scripts": ["test_boundaries.py"]} and unmapped == ["pasta_nova/a.py"]
+    assert plan == {"scripts": ["test_boundaries.py", TAUGHT_TEST]} and unmapped == ["pasta_nova/a.py"]
 
 
 def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests():
@@ -157,6 +195,8 @@ def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests
             assert not commands.missing_paths({suite: args or []}), suite
             for name in "|".join(args[1:]).split("|") if args and args[0] == "--filter" else []:
                 word = name.partition("~")[2]
+                if any(word in one for one in (*suite_map.API_ALWAYS, *sum(suite_map.API_FOLDERS.values(), ()))):
+                    continue                    # a class or a test inside a file of another name: test_api_folders.py finds each one
                 tests = [f for f in files if f.startswith("backend/tests/") and word in Path(f).stem]
                 assert tests, f"nenhum arquivo de teste de .NET lembra {word}"
 
@@ -199,7 +239,7 @@ def test_the_contract_filters_of_the_quick_level_still_name_something():
                     assert found and (not test or f"def {test}(" in (common.ROOT / found[0]).read_text(encoding="utf-8")), (suite, args)
 
 
-def test_every_file_the_application_loads_from_the_ad_or_the_queue_calls_the_test_that_checks_the_list():
+def test_every_file_the_application_loads_from_another_module_calls_the_test_that_checks_the_list():
     root = common.ROOT
     editing = root / "backend/src/ClipForge.Api/Services/Editing"
     names = lambda file, field: re.findall(r'"([\w./-]+\.(?:py|json))"', (editing / file).read_text(encoding="utf-8").split(f"string[] {field} =")[1].split(";")[0])
@@ -208,8 +248,7 @@ def test_every_file_the_application_loads_from_the_ad_or_the_queue_calls_the_tes
     for path in person:
         assert "worker" in suite_map.plan_changed([path])[0], path
     for name in detector:
-        path = "worker/reframing/detect.py" if name == "detect.py" else f"verticalad/scripts/comum/{name}"
-        assert (root / path).is_file() and "FullyQualifiedName~SequenceReframing" in suite_map.plan_changed([path])[0]["api"][1], path
+        assert (root / name).is_file() and "FullyQualifiedName~SequenceReframing" in suite_map.plan_changed([name])[0]["api"][1], name
 
 
 def test_the_end_to_end_suite_turns_its_switch_on_and_keeps_its_filter():
@@ -235,9 +274,9 @@ def test_every_animation_end_to_end_test_is_in_its_suite_and_marked_render():
 
 def test_a_catalogue_the_library_reads_also_runs_the_library():
     own = {"scene3d/library/library.json": "scene3d", "pixelstudio/acervo/objetos/casa.py": "pixelstudio",
-           "verticalad/caption-looks.json": "vertical-ad", "skills/clipforge-vertical-ad/references/scenes.md": "scripts",
+           "verticalad/caption-looks.json": "vertical-ad", "verticalad/scripts/revisao/library_page.py": "vertical-ad", "verticalad/scripts/revisao/library_samples.js": "vertical-ad", "skills/clipforge-vertical-ad/references/scenes.md": "scripts",
            "skills/clipforge-vertical-ad/brands/pixel/brand.json": "vertical-ad",
-           "backend/src/ClipForge.Api/Services/Narration/NarrationEngines.cs": "api"}
+           "backend/src/ClipForge.Api/Services/NarrationVoices/NarrationEngines.cs": "api"}
     for path, suite in own.items():
         assert (common.ROOT / path).parent.is_dir(), path
         plan, _ = suite_map.plan_changed([path])
@@ -307,7 +346,40 @@ def test_a_piece_of_the_sound_calls_the_suite_of_who_takes_it_from_the_door():
     assert not late, "ponha a regra em CHANGE_RULES, no scripts/suite_map.py"
 
 
+def media_imports(source: str) -> set[str]:
+    """The files of media/ that a program imports, also inside a function."""
+    if "media" not in source:
+        return set()
+    said = {m for n in ast.walk(ast.parse(source)) for m in ([n.module, *(f"{n.module}.{a.name}" for a in n.names)] if isinstance(n, ast.ImportFrom) and n.module and not n.level
+                                                             else [a.name for a in n.names] if isinstance(n, ast.Import) else ())}
+    return {path for m in said if m.split(".")[0] == "media" for path in (f"{m.replace('.', '/')}.py", f"{m.replace('.', '/')}/__init__.py") if (common.ROOT / path).is_file()}
+
+
+def module_of(path: str) -> str:
+    """The first folder; each Skill is a module of its own, as in scripts/boundaries.py."""
+    return "/".join(path.split("/")[:2 if path.startswith("skills/") else 1])
+
+
+def test_a_tool_of_media_calls_the_suite_of_every_module_that_imports_it():
+    """Also through another tool: the plates take media_cache, which takes safe_write and checkout."""
+    listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=common.ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout.splitlines()
+    text = {name: (common.ROOT / name).read_text(encoding="utf-8-sig") for name in listed if "tests" not in name.split("/") and (common.ROOT / name).is_file()}
+    own = {name: media_imports(source) for name, source in text.items() if name.startswith("media/")}
+    suite_of = {module_of(step.target): suite for suite, (*_, step) in suite_map.SUITES.items() if step.kind == "pytest"}
+    users = {(module_of(name), file) for name, source in text.items() if module_of(name) not in ("media", "scripts") for file in media_imports(source)}
+    assert {"verticalad", "scene3d", "library", "skills/clipforge-motion-composer"} <= {module for module, _ in users} and len(own) > 5, "the reader of the imports stopped finding them"
+    late = set()
+    for module, file in users:
+        seen, left = set(), [file]
+        while left:
+            if (one := left.pop()) not in seen:
+                seen.add(one)
+                left += own[one]
+        late |= {f"{one} não chama {suite_of.get(module, module)}" for one in seen if suite_of.get(module) not in suite_map.plan_changed([one])[0]}
+    assert not late, "ponha a regra em CHANGE_RULES, no scripts/suite_map.py"
+
+
 def test_the_door_of_the_sound_calls_the_two_tests_that_open_it():
     """Not everyone who comes in by it: every new function passes there, and what makes a name work is the file it comes from."""
     chosen, _ = suite_map.plan_changed(["audio/__init__.py"])
-    assert chosen == {"scripts": ["test_suite_map.py", "test_boundaries.py"], "audio": ["test_acervo_do_som.py"], "narration": ["test_porta.py"]}
+    assert chosen == {"scripts": ["test_suite_map.py", "test_boundaries.py", TAUGHT_TEST], "audio": ["test_acervo_do_som.py"], "narration": ["test_porta.py"]}

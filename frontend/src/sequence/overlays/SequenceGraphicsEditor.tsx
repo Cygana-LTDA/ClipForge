@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import Problem from '../base/Problem'
 import JobWaitReason from '../../shared/JobWaitReason'
 import { requestResponse } from '../../shared/projectMedia'
 import { boardWidth } from '../base/sequenceFormat'
@@ -7,6 +8,13 @@ import { useSequenceScreen } from '../base/useSequenceScreen'
 import { animationApi, apiRoot, errorText, isAbort } from '../../animation/animationApi'
 import type { AnimationProject, AnimationRevision, RenderStatus } from '../../animation/animationApi'
 import type { GraphicsItem, GraphicsOperation } from '../base/sequenceAssembly'
+import NumberField from '../base/NumberField'
+import { SecondsInput, TimeField } from '../base/SequenceTimeFields'
+import { clockText, lengthText, spanText } from '../base/sequenceTime'
+import { useLiveForm } from '../base/useLiveForm'
+import { useOpening } from '../base/useOpening'
+import { useMarker } from '../base/usePlayhead'
+import { plainReason } from '../../shared/plainReason'
 
 /**
  * Graphics track of the sequence (clipforge.sequence-document v5, docs/index.html#animacao-overlay): picks a saved
@@ -20,7 +28,7 @@ type OverlayStatus = Omit<RenderStatus, 'profile'> & { profile: string; overlay?
 
 const terminal = (status: string) => status === 'completed' || status === 'failed' || status === 'cancelled'
 const stageLabels: Record<string, string> = {
-  preparing: 'preparando', capture: 'capturando quadros com alpha', pack: 'montando o MOV', probing: 'conferindo o MOV',
+  preparing: 'preparando', capture: 'desenhando a animação', pack: 'juntando as imagens', probing: 'conferindo o arquivo',
 }
 
 async function startOverlay(project: string, revision: string, startFrame: number, endFrame: number) {
@@ -33,21 +41,25 @@ async function startOverlay(project: string, revision: string, startFrame: numbe
   }
   if (!response.ok) {
     const issues = body.issues?.map(issue => `${issue.code} em ${issue.path || '/'}: ${issue.message}`).join(' ')
-    throw new Error(`${body.code ?? `http.${response.status}`}: ${body.error ?? 'Falha ao pedir o overlay.'}${issues ? ` ${issues}` : ''}`)
+    throw new Error(`${body.code ?? `http.${response.status}`}: ${body.error ?? 'Não foi possível preparar a animação.'}${issues ? ` ${issues}` : ''}`)
   }
   return body
 }
 
-export default function SequenceGraphicsEditor({ items, duration, canStage, onStage }: {
-  items: GraphicsItem[]; duration: number; canStage: boolean; onStage: (operation: GraphicsOperation) => void
+export default function SequenceGraphicsEditor({ items, chosen, duration, canStage }: {
+  items: GraphicsItem[]
+  /** The one chosen on the timeline. */
+  chosen?: string; duration: number; canStage: boolean
 }) {
-  const [open, setOpen] = useState(false)
+  const [followed, setFollowed] = useState<string>()
   const [projects, setProjects] = useState<AnimationProject[] | null>(null)
   const [projectId, setProjectId] = useState('')
   const [revisions, setRevisions] = useState<AnimationRevision[] | null>(null)
   const [revisionId, setRevisionId] = useState('')
   const [itemId, setItemId] = useState('')
-  const [range, setRange] = useState({ from: 0, to: 30 })
+  // How many new ones went from here: each begins with empty fields.
+  const [made, setMade] = useState(0)
+  const [range, setRange] = useState<{ from?: number; to?: number }>({ from: 0, to: 30 })
   const [job, setJob] = useState<OverlayStatus | null>(null)
   const [busy, setBusy] = useState<'' | 'catalog' | 'start' | 'cancel'>('')
   const [error, setError] = useState('')
@@ -57,10 +69,16 @@ export default function SequenceGraphicsEditor({ items, duration, canStage, onSt
   const revision = revisions?.find(entry => entry.id === revisionId)
   const ready = job?.job.status === 'completed' && job.revisionId === revisionId &&
     job.overlay?.startFrame === range.from && job.overlay?.endFrame === range.to
+  const { from, to } = range
+  const form = useRef<HTMLFormElement>(null)
+  // The file of what is there is ready: only another stretch of an animation has to be prepared, and comes in by the button.
+  const placed = item !== undefined && revisionId === item.animationRevisionId && from === item.fromFrame && to === item.toFrame
+  const opening = useOpening(itemId)
+  const held = opening.held && item !== undefined
+  const live = useLiveForm(form, { read, on: placed && !held, about: itemId })
   const running = job !== null && !terminal(job.job.status)
 
   useEffect(() => {
-    if (!open) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setBusy('catalog')
@@ -70,7 +88,7 @@ export default function SequenceGraphicsEditor({ items, duration, canStage, onSt
         .finally(() => { if (!controller.signal.aborted) setBusy('') })
     }, 0)
     return () => { window.clearTimeout(timer); controller.abort() }
-  }, [open])
+  }, [])
 
   useEffect(() => {
     if (!projectId) return
@@ -104,17 +122,17 @@ export default function SequenceGraphicsEditor({ items, duration, canStage, onSt
         if (controller.signal.aborted) return
         setJob(current)
       }
-      if (current.job.status === 'completed') setNotice('Overlay pronto. Adicione o gráfico ao lote e simule para ver as bordas.')
+      if (current.job.status === 'completed') setNotice('Animação pronta. Escolha onde ela entra e ponha no vídeo.')
     } catch (reason) {
       if (!isAbort(reason)) setError(errorText(reason))
     }
   }
 
   async function render() {
-    if (!projectId || !revisionId) return
+    if (!projectId || !revisionId || from === undefined || to === undefined) return
     setBusy('start'); setError(''); setNotice('')
     try {
-      await track(await startOverlay(projectId, revisionId, range.from, range.to))
+      await track(await startOverlay(projectId, revisionId, from, to))
     } catch (reason) {
       setError((reason as Error).message)
     } finally {
@@ -128,12 +146,17 @@ export default function SequenceGraphicsEditor({ items, duration, canStage, onSt
     try {
       follow.current?.abort()
       setJob(await animationApi.cancelRender(job.job.id) as OverlayStatus)
-      setNotice('Overlay cancelado; os parciais foram apagados.')
+      setNotice('Cancelado. O que estava pela metade foi apagado.')
     } catch (reason) {
       setError(errorText(reason))
     } finally {
       setBusy('')
     }
+  }
+
+  if (chosen !== followed) {
+    setFollowed(chosen)
+    if (items.some(entry => entry.id === chosen)) choose(chosen!)
   }
 
   function choose(id: string) {
@@ -146,97 +169,98 @@ export default function SequenceGraphicsEditor({ items, duration, canStage, onSt
     setRange({ from: chosen.fromFrame, to: chosen.toFrame })
   }
 
-  function stage(event: FormEvent<HTMLFormElement>) {
+  async function stage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (placed) { live.settle(); return }
     if (!canStage || !ready) return
-    const fields = new FormData(event.currentTarget)
+    try {
+      setError('')
+      if (await live.keep(read()!) && !item) { setItemId(''); setMade(made + 1); setNotice('') }
+    } catch (reason) { setError((reason as Error).message) }
+  }
+  function read(own = form.current!): GraphicsOperation | null {
+    if (from === undefined || to === undefined) return null
+    const fields = new FormData(own)
     const startFrame = Number(fields.get('startFrame'))
     const opacity = Number(fields.get('opacity')) / 100
-    if (startFrame < 0 || startFrame + range.to - range.from > duration) {
-      setError('O gráfico precisa caber inteiro na sequência: escolha um quadro inicial menor.')
-      return
-    }
-    setError('')
-    setNotice('Gráfico adicionado ao lote. Simule para conferir as bordas.')
-    onStage({
+    if (startFrame < 0 || startFrame + to - from > duration) throw new Error('A animação precisa caber inteira no vídeo: escolha um começo mais cedo.')
+    return {
       op: 'put-graphics', id: item?.id ?? crypto.randomUUID(), animationProjectId: projectId, animationRevisionId: revisionId,
-      fromFrame: range.from, toFrame: range.to, startFrame, ...(opacity < 1 && { opacity }),
-    })
+      fromFrame: from, toFrame: to, startFrame, ...(opacity < 1 && { opacity }),
+    }
   }
 
-  return <details className="finish-details sequence-graphics" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Gráficos do motor de animação (overlay)</summary>
-    <p>O trecho da animação é renderizado com transparência, sem áudio, e entra acima do vídeo e do B-roll, abaixo das
-      legendas. Quadros da animação e da sequência correspondem um a um, a 30 fps.</p>
-    {items.length > 0 && <label>Item de gráfico
+  return <div className="sequence-graphics">
+    <p>Um pedaço de uma animação feita no ClipForge entra por cima do vídeo e do B-roll, e por baixo das legendas. Não tem som.</p>
+    {items.length > 0 && <label>Qual animação
       <select value={item?.id ?? ''} onChange={event => choose(event.target.value)}>
-        <option value="">Novo gráfico</option>
+        <option value="">Uma nova</option>
         {items.map(entry => <option key={entry.id} value={entry.id}>
-          Animação quadros {entry.fromFrame}–{entry.toFrame} · sequência {entry.startFrame}–{entry.endFrame}</option>)}
+          {spanText(entry.startFrame, entry.endFrame)}</option>)}
       </select>
     </label>}
+    {itemId && !item && <p role="alert">A animação que você estava mudando saiu da montagem. O que está escrito aqui entra como uma nova.</p>}
     {busy === 'catalog' && <p role="status">Carregando projetos de animação…</p>}
-    <form className="sequence-form" onSubmit={stage}>
-      <fieldset disabled={!canStage || duration === 0}>
+    <form ref={form} className="sequence-form" onSubmit={event => void stage(event)}>
+      <fieldset disabled={!canStage || held || duration === 0}>
         <div className="assembly-pair">
-          <label>Projeto de animação
+          <label>Animação
             <select value={projectId} required onChange={event => {
               setProjectId(event.target.value); setRevisions(null); setRevisionId(''); setJob(null); setError('')
             }}>
-              <option value="">Selecione um projeto</option>
+              <option value="">Escolha uma animação</option>
               {projects?.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
               {projectId && !projects?.some(project => project.id === projectId) && <option value={projectId}>Projeto {projectId.slice(0, 8)}</option>}
             </select>
           </label>
-          <label>Revisão salva
+          <label>Versão gravada
             <select value={revisionId} required disabled={!revisions} onChange={event => { setRevisionId(event.target.value); setJob(null) }}>
-              <option value="">Selecione uma revisão</option>
+              <option value="">Escolha uma versão</option>
               {revisions?.map(entry => <option key={entry.id} value={entry.id}>
-                Revisão {entry.number} · {entry.durationFrames} quadros</option>)}
+                Versão {entry.number} · {entry.durationFrames == null ? 'sem duração' : lengthText(entry.durationFrames)}</option>)}
             </select>
           </label>
         </div>
         <div className="assembly-pair">
-          <label>Primeiro quadro da animação
-            <input type="number" min={0} max={(revision?.durationFrames ?? 1) - 1} value={range.from} required
-              onChange={event => { setRange(previous => ({ ...previous, from: Number(event.target.value) })); setJob(null) }} />
-          </label>
-          <label>Fim exclusivo na animação
-            <input type="number" min={1} max={revision?.durationFrames ?? undefined} value={range.to} required
-              onChange={event => { setRange(previous => ({ ...previous, to: Number(event.target.value) })); setJob(null) }} />
-          </label>
+          <label>Da animação, usar de (segundos)<SecondsInput frames={from} max={(revision?.durationFrames ?? 1) - 1}
+            onFrames={next => { setRange(previous => ({ ...previous, from: next })); setJob(null) }} /></label>
+          <label>até (segundos)<SecondsInput frames={to} min={1} max={revision?.durationFrames ?? undefined}
+            onFrames={next => { setRange(previous => ({ ...previous, to: next })); setJob(null) }} /></label>
         </div>
         <div className="assembly-actions">
-          <button type="button" className="secondary" disabled={!revision || range.to <= range.from || running || busy === 'start'}
-            onClick={() => void render()}>{busy === 'start' ? 'Pedindo overlay…' : 'Renderizar overlay do trecho'}</button>
+          <button type="button" className="secondary" disabled={!revision || from === undefined || to === undefined || to <= from || running || busy === 'start'}
+            onClick={() => void render()}>{busy === 'start' ? 'Pedindo…' : 'Preparar este pedaço'}</button>
           {running && <button type="button" className="secondary" disabled={busy === 'cancel'} onClick={() => void cancel()}>
-            {busy === 'cancel' ? 'Cancelando…' : 'Cancelar overlay'}</button>}
+            {busy === 'cancel' ? 'Cancelando…' : 'Cancelar'}</button>}
         </div>
-        {running && <p role="status">Overlay {job.job.status === 'queued' ? 'na fila' : stageLabels[job.job.stage ?? ''] ?? 'renderizando'}
-          {' · '}<progress max={100} value={job.job.progress} aria-label="Progresso do overlay" /> {job.job.progress}%</p>}
+        {running && <p role="status">Animação: {job.job.status === 'queued' ? 'na fila' : stageLabels[job.job.stage ?? ''] ?? 'preparando'}
+          {' · '}<progress max={100} value={job.job.progress} aria-label="Progresso da animação" /> {job.job.progress}%</p>}
         {job && <JobWaitReason jobId={job.job.id} status={job.job.status} />}
-        {job?.job.status === 'failed' && <p role="alert">O overlay falhou: {job.failure?.code ?? ''} {job.failure?.message ?? job.job.errorMessage}</p>}
-        <div className="assembly-pair" key={item?.id ?? 'new'}>
-          <label>Quadro inicial na sequência
-            <input type="number" min={0} max={Math.max(0, duration - 1)} name="startFrame" defaultValue={item?.startFrame ?? 0} required />
-          </label>
-          <label>Opacidade (%)
-            <input type="number" min={1} max={100} name="opacity" defaultValue={Math.round((item?.opacity ?? 1) * 100)} required />
-          </label>
-        </div>
+        {job?.job.status === 'failed' && <p role="alert">A animação falhou: {plainReason(job.failure?.message ?? job.job.errorMessage ?? '')}</p>}
+        <PlacementFields key={itemId ? `${itemId} ${opening.round}` : `nova ${made}`} item={item} duration={duration} />
         <div className="assembly-actions">
-          <button type="submit" className="secondary" disabled={!ready}>Adicionar gráfico ao lote</button>
+          {!placed && <button type="submit" className="primary" disabled={!ready}>{item ? 'Trocar' : 'Pôr no vídeo'}</button>}
           {item && <button type="button" className="secondary" onClick={() => {
-            onStage({ op: 'delete-graphics', id: item.id })
-            setNotice('Remoção do gráfico adicionada ao lote.')
-          }}>Remover gráfico no lote</button>}
+            void live.keep({ op: 'delete-graphics', id: item.id })
+            setItemId('')
+          }}>Tirar esta animação</button>}
         </div>
-        {!ready && revision && <p>Renderize o overlay deste trecho (ou reabra um já pronto) antes de adicioná-lo.</p>}
+        {placed && <p className="form-live">O começo e a opacidade mudam na hora e já ficam gravados. «Desfazer» volta.</p>}
+        {!ready && !placed && revision && <p>Prepare este pedaço antes de pôr no vídeo. Se ele já foi preparado, é na hora.</p>}
       </fieldset>
     </form>
     {notice && <p role="status">{notice}</p>}
-    {error && <p role="alert">{error}</p>}
-  </details>
+    {(error || live.problem) && <Problem>{error || live.problem}</Problem>}
+  </div>
+}
+
+function PlacementFields({ item, duration }: { item?: GraphicsItem; duration: number }) {
+  const [typed, setTyped] = useState(false)
+  const marker = useMarker(0, duration - 1, 0, typed)
+  return <div className="assembly-pair">
+    <TimeField follows label="Entra no vídeo em" name="startFrame" max={Math.max(0, duration - 1)} initial={item?.startFrame ?? marker} from={0} onFrames={() => setTyped(true)} />
+    <NumberField label="Opacidade (100 cobre tudo)" name="opacity" min={1} max={100} initial={Math.round((item?.opacity ?? 1) * 100)} />
+  </div>
 }
 
 export function SequenceGraphicsPreview({ path, body, items, duration }: {
@@ -273,23 +297,23 @@ export function SequenceGraphicsPreview({ path, body, items, duration }: {
     }
   }
 
-  return <section className="sequence-zoom-preview assembly-fields" aria-label="Quadros do gráfico">
-    <h3>Quadros do gráfico sobre o vídeo</h3>
-    {items.length > 1 && <label>Gráfico na prévia<select value={chosen} disabled={busy} onChange={event => {
+  return <section className="sequence-zoom-preview assembly-fields" aria-label="A animação sobre o vídeo">
+    <h3>A animação sobre o vídeo</h3>
+    {items.length > 1 && <label>Qual animação<select value={chosen} disabled={busy} onChange={event => {
       setChosen(event.target.value); setImage(''); setFailure('')
     }}>
-      {items.map(entry => <option key={entry.id} value={entry.id}>Sequência {entry.startFrame}–{entry.endFrame}</option>)}
+      {items.map(entry => <option key={entry.id} value={entry.id}>{spanText(entry.startFrame, entry.endFrame)}</option>)}
     </select></label>}
     {!image && <div className="assembly-actions">
-      <button type="button" className="secondary" disabled={busy} onClick={() => void render()}>Gerar quadros do gráfico</button>
-      {busy && <button type="button" className="secondary" onClick={() => pending.current?.abort()}>Cancelar prévia</button>}
+      <button type="button" className="secondary" disabled={busy} onClick={() => void render()}>Ver as imagens</button>
+      {busy && <button type="button" className="secondary" onClick={() => pending.current?.abort()}>Cancelar</button>}
     </div>}
-    {busy && <p role="status">Compondo o overlay com o FFmpeg…</p>}
+    {busy && <p role="status">Preparando as imagens…</p>}
     {failure && <p role="alert">{failure}</p>}
     {image && <figure style={{ maxWidth: boardWidth(format, frames.length) }}>
-      <img src={image} alt={`Gráfico nos quadros ${frames.join(', ')}, da esquerda para a direita`} />
+      <img src={image} alt={`O vídeo em ${frames.map(clockText).join('; ')}, da esquerda para a direita`} />
       <figcaption style={{ gridTemplateColumns: `repeat(${frames.length}, minmax(0, 1fr))` }}>
-        {frames.map(frame => <span key={frame}>{frame} · {frame < item.startFrame ? 'Antes' : frame >= item.endFrame ? 'Depois' : 'Durante'}</span>)}
+        {frames.map(frame => <span key={frame}>{clockText(frame)} · {frame < item.startFrame ? 'Antes' : frame >= item.endFrame ? 'Depois' : 'Durante'}</span>)}
       </figcaption>
     </figure>}
   </section>

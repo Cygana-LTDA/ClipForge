@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
@@ -204,6 +205,23 @@ public sealed class MotionRenderingTests
         Assert.InRange(spaced.Left + spaced.Right - 1080, -3, 3);
     }
 
+    /// <summary>A machine that pulled the module and did not install it: Node only says that a module was not found.</summary>
+    [Fact]
+    public async Task Without_the_installation_the_answer_is_the_command_that_installs_it()
+    {
+        using var sandbox = new Sandbox();
+        var tools = new MotionTools(Path.Combine(sandbox.Folder, "machine"));
+        Directory.CreateDirectory(Path.GetDirectoryName(tools.Renderer)!);
+        foreach (var file in new[] { tools.Renderer, tools.Compositor, tools.SvgRasterizer }) await System.IO.File.WriteAllTextAsync(file, "");
+        var store = sandbox.Store(tools);
+        var saved = (await store.CreateAsync("Sem instalar", Document([Text("Título", null, "Oi")], []), default)).Project;
+        const string command = "npm install --prefix carousel";
+        Assert.EndsWith(command, (await Assert.ThrowsAsync<MotionNotInstalledException>(
+            () => sandbox.Renderer(store, tools).RenderFrameAsync(saved.Id, saved.RevisionId, 0, default))).Message);
+        Assert.EndsWith(command, (await Assert.ThrowsAsync<MotionNotInstalledException>(
+            () => store.ImportAsync(saved.Id, File("selo.svg", "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/>"), default))).Message);
+    }
+
     [RendererFact]
     public async Task Documents_without_the_new_fields_paint_the_same_pixels_as_the_previous_painter()
     {
@@ -266,9 +284,9 @@ public sealed class MotionRenderingTests
     {
         public RendererFactAttribute()
         {
-            if (Sandbox.Root() is not { } root || Sandbox.Chrome() is null ||
-                !Directory.Exists(Path.Combine(root, "verticalad", "renderer", "node_modules", "puppeteer-core")))
-                Skip = "Requer Node, Chrome/Edge e puppeteer-core no renderer.";
+            if (Sandbox.Root() is not { } root || Sandbox.Chrome(root) is null ||
+                !Directory.Exists(Path.Combine(root, "carousel", "node_modules", "puppeteer-core")))
+                Skip = "Requer Node, Chrome/Edge e puppeteer-core em carousel/.";
         }
     }
 
@@ -290,9 +308,9 @@ public sealed class MotionRenderingTests
             db.Database.EnsureCreated();
         }
 
-        public MotionStore Store() => new(new AppPaths(Path.Combine(folder, "data")), runner, new MotionTools(Root()!));
-        public MotionRendering Renderer(MotionStore store) =>
-            new(store, factory, runner, Media, new MotionTools(Root()!), new DownloadProgressStore());
+        public MotionStore Store(MotionTools? tools = null) => new(new AppPaths(Path.Combine(folder, "data")), runner, tools ?? new MotionTools(Root()!));
+        public MotionRendering Renderer(MotionStore store, MotionTools? tools = null) =>
+            new(store, factory, runner, Media, tools ?? new MotionTools(Root()!), new DownloadProgressStore());
 
         public async Task CompleteAsync(Guid id)
         {
@@ -327,14 +345,14 @@ public sealed class MotionRenderingTests
 
         public static string? Root() => RepositoryRoot.Find();
 
-        public static string? Chrome() => new[]
+        /// <summary>The browser motion.cjs would open, by the same list.</summary>
+        public static string? Chrome(string root)
         {
-            Environment.GetEnvironmentVariable("CHROME_PATH"),
-            "C:/Program Files/Google/Chrome/Application/chrome.exe",
-            "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-            "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-            "/usr/bin/chromium", "/usr/bin/google-chrome",
-        }.FirstOrDefault(path => path is not null && System.IO.File.Exists(path));
+            using var list = JsonDocument.Parse(System.IO.File.ReadAllText(Path.Combine(root, "media", "browsers.json")));
+            return list.RootElement.GetProperty("paths").EnumerateArray().Select(path => path.GetString())
+                .Prepend(Environment.GetEnvironmentVariable("CHROME_PATH"))
+                .FirstOrDefault(path => path is not null && System.IO.File.Exists(path));
+        }
 
         public void Dispose()
         {

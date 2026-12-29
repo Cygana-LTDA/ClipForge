@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FinishCapabilities, FinishType } from '../base/sequenceAssembly'
+import NumberField from '../base/NumberField'
 import { formColors, medianColor, weakPairs, weakText } from './captionContrast'
 import { requestResponse } from '../../shared/projectMedia'
 import { readHighlight } from '../base/sequenceFinishForm'
 import { entranceScale, placeWords } from './sequenceWordBox'
 import type { WordHighlight } from './sequenceWordBox'
 import { useSequenceScreen } from '../base/useSequenceScreen'
+import { TimeField } from '../base/SequenceTimeFields'
 
 const sample = 'cada palavra falada acende na sua hora'
 const framesPerWord = 14
@@ -25,8 +27,7 @@ export default function SequenceHighlightFields({ initial, capabilities, resting
   const [enter, setEnter] = useState(initial?.box?.enterScale !== undefined)
   const { box } = capabilities
   const from = initial?.box
-  const field = (label: string, name: string, value: number, min: number, max: number, step: number | 'any' = 'any') =>
-    <label>{label}<input name={name} type="number" min={min} max={max} step={step} defaultValue={value} required /></label>
+  const field = (label: string, name: string, value: number, min: number, max: number) => <NumberField label={label} name={name} initial={value} min={min} max={max} />
   return <>
     <div className="assembly-pair">
       <label>Cor da palavra falada<input name="highlightColor" type="color" defaultValue={initial?.color ?? '#ffffff'} /></label>
@@ -35,18 +36,18 @@ export default function SequenceHighlightFields({ initial, capabilities, resting
     <label className="assembly-check"><input type="checkbox" name="wordBox" checked={boxed}
       onChange={event => setBoxed(event.target.checked)} /> Pôr uma caixa em volta da palavra falada</label>
     {boxed && <>
-      {!styled && <p role="alert">A caixa precisa de «Personalizar tipografia das legendas» ligado, sem «Fundo do texto».</p>}
+      {!styled && <p role="alert">A caixa precisa de «Escolher a letra das legendas deste trecho» ligado, sem «Fundo atrás do texto».</p>}
       <div className="assembly-pair">
         <label>Cor da caixa<input name="boxColor" type="color" defaultValue={from?.color ?? '#000000'} /></label>
-        {field('Cantos arredondados (px)', 'boxRadius', from?.radius ?? 12, 0, box.maxRadius)}
-        {field('Folga nos lados (px)', 'boxPaddingX', from?.paddingX ?? 14, 0, box.maxPadding)}
-        {field('Folga em cima e embaixo (px)', 'boxPaddingY', from?.paddingY ?? 4, 0, box.maxPadding)}
-        {field('Duração do movimento (quadros)', 'boxMoveFrames', from?.moveFrames ?? 6, 0, box.maxMoveFrames, 1)}
+        {field('Cantos arredondados', 'boxRadius', from?.radius ?? 12, 0, box.maxRadius)}
+        {field('Folga nos lados', 'boxPaddingX', from?.paddingX ?? 14, 0, box.maxPadding)}
+        {field('Folga em cima e embaixo', 'boxPaddingY', from?.paddingY ?? 4, 0, box.maxPadding)}
+        <TimeField label="O movimento dura" name="boxMoveFrames" initial={from?.moveFrames ?? 6} max={box.maxMoveFrames} />
         {field('Quanto passa do tamanho antes de assentar (%)', 'boxOvershoot', Math.round((from?.overshoot ?? .1) * 100), 0, box.maxOvershoot * 100)}
       </div>
       <label className="assembly-check"><input type="checkbox" name="boxHollow" checked={hollow}
         onChange={event => setHollow(event.target.checked)} /> Só o contorno da caixa</label>
-      {hollow && field('Espessura do contorno (px)', 'boxBorder', from?.border ?? 6, 2, box.maxBorder)}
+      {hollow && field('Espessura do contorno', 'boxBorder', from?.border ?? 6, 2, box.maxBorder)}
       <label className="assembly-check"><input type="checkbox" name="boxEnter" checked={enter}
         onChange={event => setEnter(event.target.checked)} /> Palavra sozinha na tela entra menor</label>
       {enter && field('Tamanho ao entrar (%)', 'boxEnterScale', Math.round((from?.enterScale ?? .7) * 100), box.minEnterScale * 100, 100)}
@@ -193,8 +194,8 @@ function HighlightPreview({ cues, background, resting }: { cues: string[]; backg
   }, [alone, cues.length, format, picture, resting, texts])
   return <figure className="word-box-preview">
     <canvas ref={canvas} width={shown} height={300} role="img" aria-label="Exemplo do movimento da palavra falada com estes valores" />
-    <figcaption>{picture ? 'Exemplo sobre quadros deste trecho, na altura da legenda.' : picture === undefined ? 'Buscando quadros deste trecho…' :
-      'Exemplo sobre cinza: ainda não há quadro deste trecho para mostrar.'} A fonte é a do navegador. Os quadros exatos saem na prévia da revisão.</figcaption>
+    <figcaption>{picture ? 'Exemplo sobre imagens deste trecho, na altura da legenda.' : picture === undefined ? 'Buscando imagens deste trecho…' :
+      'Exemplo sobre cinza: ainda não há imagem deste trecho para mostrar.'} A fonte é a do navegador. O resultado exato sai em «Assistir a um pedaço».</figcaption>
     {weak.length > 0 && <ul className="word-box-weak" role="status" aria-label="Cores difíceis de ver">
       {weak.map(text => <li key={text}>{text}</li>)}
       <li>Você decide: o vídeo sai com as cores que escolher.</li>

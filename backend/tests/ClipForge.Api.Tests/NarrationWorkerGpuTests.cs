@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Narration;
-using ClipForge.Api.Services.Production;
+using ClipForge.Api.Services.NarrationVoices;
 using Microsoft.Extensions.Configuration;
 
 namespace ClipForge.Api.Tests;
@@ -249,7 +249,7 @@ public sealed class NarrationWorkerGpuTests : IDisposable
         var verified = await Worker(Settings()).PeekCatalogAsync(Ct);
         Assert.Equal((await worker.GetCatalogAsync(Ct)).Select(model => (model.Id, model.VoicesSha256)), verified.Select(model => (model.Id, model.VoicesSha256)));
         Assert.All(verified, model => Assert.Null(model.Checking));
-        Assert.DoesNotContain("checking", JsonSerializer.Serialize(verified, ClipForge.Api.Services.Production.ProductionJson.Options));
+        Assert.DoesNotContain("checking", JsonSerializer.Serialize(verified, ProductionJson.Options));
     }
 
     [Fact]

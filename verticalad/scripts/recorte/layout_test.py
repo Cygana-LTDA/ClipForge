@@ -40,11 +40,11 @@ import adcolor  # noqa: E402
 import adlib  # noqa: E402
 import capstyle  # noqa: E402
 import layer_plan  # noqa: E402
-import media_tools  # noqa: E402
 import module_home  # noqa: E402
 import plate_filters  # noqa: E402
 import scene_mask  # noqa: E402
 import take_plates  # noqa: E402
+from media import media_tools  # noqa: E402
 
 LAYOUT_SCHEMA = "clipforge.vertical-ad-layout"
 COVER_WARN = 0.02           # fraction of the caption band under the layers that is reported

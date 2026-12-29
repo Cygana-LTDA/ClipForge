@@ -131,7 +131,7 @@ def api(options: argparse.Namespace, command: list[str], servers: Servers) -> in
     python = common.find_python()
     main_root = common.main_checkout()
     started = time.monotonic()
-    with cc.temporary(common.lock_dir().parent / "dev-server", "api", jq._try_lock, jq._unlock) as outer:
+    with cc.temporary(common.lock_dir().parent / "dev-server", "api", jq.try_lock, jq.unlock) as outer:
         try:
             copy = outer / "repo"
             copy.mkdir()

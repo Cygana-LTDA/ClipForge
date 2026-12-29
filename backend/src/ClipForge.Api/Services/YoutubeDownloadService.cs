@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -575,17 +574,6 @@ public sealed record YoutubeVideoMetadata(string Provider, string Id, string Tit
     IReadOnlyList<int> AvailableHeights, IReadOnlyList<string> AvailableQualities);
 
 public sealed record DependencyStatus(string Name, bool Required, bool Installed, string? Version, string? Note, YtDlpHealth? Health = null);
-public sealed record DownloadProgress(string Stage, double Percent, long? DownloadedBytes, long? TotalBytes, double? SpeedBytesPerSecond, int? EtaSeconds,
-    DateTimeOffset? ActivityAt = null);
-
-public sealed class DownloadProgressStore
-{
-    private readonly ConcurrentDictionary<Guid, DownloadProgress> _items = new();
-    public DownloadProgress? Get(Guid jobId) => _items.GetValueOrDefault(jobId);
-    public void Set(Guid jobId, DownloadProgress progress) =>
-        _items[jobId] = progress with { ActivityAt = progress.ActivityAt ?? DateTimeOffset.UtcNow };
-    public void Remove(Guid jobId) => _items.TryRemove(jobId, out _);
-}
 
 public sealed class DownloadCoordinator
 {

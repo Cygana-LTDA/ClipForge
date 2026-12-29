@@ -23,8 +23,10 @@ import os
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import adpaths  # noqa: E402,F401  (every subject folder, scheduler/ and the repository on sys.path)
 import adlib
-import media_tools
+from media import media_tools
 
 # Fields whose relative paths start at the edit.json folder (see references/edit-json.md).
 EDIT_RELATIVE = (("music", "file"), ("overlay", "timeline"), ("overlay", "html"), ("overlay", "css"), ("cover", "output"))

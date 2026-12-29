@@ -356,7 +356,8 @@ def choose_voice(api: Api, narrative: dict[str, Any], owner_request: str | None)
 
 
 def cmd_narrate(args: argparse.Namespace) -> int:
-    if not args.scratch_approve:
+    # Resuming approves nothing: it waits for what a production already approved by someone is making.
+    if not args.scratch_approve and not args.resume:
         raise ComposerError(
             "narrate aprova os portões de briefing, pesquisa e roteiro da produção por conta própria. "
             "Use --scratch-approve só em raiz de dados descartável ou quando o usuário mandou aprovar. "

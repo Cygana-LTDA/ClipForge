@@ -9,8 +9,8 @@ import json
 import pytest
 
 import capface
-import face
 from test_caption_style import load, skin_frame
+from media import face
 
 
 @pytest.fixture(autouse=True)

@@ -14,12 +14,12 @@ import ad_sound
 import adlib
 import audio
 import build
-import media_tools
 import module_home
 import speech
 import sample_ad
 import take_speech
 import words_stage
+from media import media_tools
 
 FIXTURE = module_home.MODULE_DIR / "tests" / "fixtures" / "ad" / "edit.json"
 EXAMPLES = sorted((module_home.MODULE_DIR.parent / "skills" / "clipforge-vertical-ad" / "examples").glob("*/edit.json"))

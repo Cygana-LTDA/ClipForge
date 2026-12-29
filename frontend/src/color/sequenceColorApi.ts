@@ -1,4 +1,5 @@
 import { request, RequestError, requestResponse } from '../shared/projectMedia'
+import { fromZero, pictureFromZero } from './sequenceColor'
 import type { ColorLayer, Grade } from './sequenceColor'
 import type { ColorProposal, Task } from './sequenceColorAuto'
 import { reasonIn } from './sequenceColorWords'
@@ -11,7 +12,8 @@ const post = (body: string) => ({ method: 'POST', headers: json, body })
 
 /** `draft`: a conversion with fewer points, in milliseconds, for while its controls move. */
 export async function fetchTables(path: string, grade: string, clock: number, signal: AbortSignal, draft = false): Promise<ColorTable[]> {
-  const response = await requestResponse(`${path}/color/table?frame=${clock}${draft ? '&draft=true' : ''}`, { ...post(grade), signal })
+  const ask = clock < 0 ? fromZero({ grade: JSON.parse(grade) as Grade, frame: clock }) : null
+  const response = await requestResponse(`${path}/color/table?frame=${ask?.frame ?? clock}${draft ? '&draft=true' : ''}`, { ...post(ask ? JSON.stringify(ask.grade) : grade), signal })
   const [first, ...rest] = readTables(response.headers.get('X-Color-Table-Size'), await response.arrayBuffer())
   const steps = response.headers.get('X-Color-Steps')
   return [{ ...first, effects: (response.headers.get('X-Color-Effects') ?? '').split(',').map(name => name.trim()).filter(Boolean), ...(steps && { steps: JSON.parse(steps) as ColorSteps }) }, ...rest]
@@ -22,17 +24,18 @@ export const both = (segment: string | null, sequence: string | null) => `{"segm
 
 /** Without `colors`, the picture as it was recorded; with them, the one FFmpeg coloured: a grade, or `{ segment, sequence }`. */
 export async function fetchPicture(url: string, signal: AbortSignal, colors?: string): Promise<Blob> {
-  const response = await requestResponse(url, { signal, ...(colors !== undefined && post(colors)) })
+  const [place, body] = colors === undefined ? [url] : pictureFromZero(url, colors)
+  const response = await requestResponse(place, { signal, ...(body !== undefined && post(body)) })
   return response.blob()
 }
 
 /** The temperature and the tint that turn these pixels of the recording grey. The calculation is the inverse of the white of the server. */
 export const pickWhite = (path: string, body: { grade: Grade; layer: string; frame: number; pixels: number[][] }) =>
-  request<{ temperature: number; tint: number }>(`${path}/color/white`, post(JSON.stringify(body)))
+  request<{ temperature: number; tint: number }>(`${path}/color/white`, post(JSON.stringify(fromZero(body))))
 
 /** The values of a range of colours that takes these pixels of the recording, as they arrive at the layer. */
 export const pickRange = (path: string, body: { grade: Grade; layer: string; frame: number; pixels: number[][] }) =>
-  request<{ values: Record<string, number> }>(`${path}/color/range`, post(JSON.stringify(body))).then(({ values }) => values)
+  request<{ values: Record<string, number> }>(`${path}/color/range`, post(JSON.stringify(fromZero(body)))).then(({ values }) => values)
 
 /** The picture cannot be made yet because the person was not cut out of this segment. It is a work to ask for, and not a colour that was refused. */
 export const isUncut = (error: unknown) => error instanceof RequestError && error.refusal?.code === 'person-missing'
@@ -52,7 +55,8 @@ export const readNotices = (path: string, grade: Grade, signal: AbortSignal, siz
   request<{ conversions: ColorNotice[]; export: ColorNotice[]; video?: ColorNotice[] }>(`${path}/color/notices${size ? `?size=${size}` : ''}`, { ...post(JSON.stringify(grade)), signal })
 
 export async function makeCube(path: string, grade: Grade, clock: number, size: number, licenseConfirmed: boolean): Promise<Blob> {
-  const response = await requestResponse(`${path}/color/cube?frame=${clock}&size=${size}${licenseConfirmed ? '&licenseConfirmed=true' : ''}`, post(JSON.stringify(grade)))
+  const ask = fromZero({ grade, frame: clock })
+  const response = await requestResponse(`${path}/color/cube?frame=${ask.frame}&size=${size}${licenseConfirmed ? '&licenseConfirmed=true' : ''}`, post(JSON.stringify(ask.grade)))
   return response.blob()
 }
 

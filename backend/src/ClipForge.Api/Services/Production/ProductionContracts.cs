@@ -1,17 +1,6 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace ClipForge.Api.Services.Production;
-
-internal static class ProductionJson
-{
-    internal static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web)
-    {
-        AllowDuplicateProperties = false,
-        NumberHandling = JsonNumberHandling.Strict,
-        PropertyNameCaseInsensitive = false,
-    };
-}
 
 /// <summary>
 /// Languages a narrative production can be made in. <c>en</c> is the original (and default) one; <c>pt-BR</c> arrived
@@ -88,9 +77,3 @@ public sealed record ProductionDetail : ProductionState
 }
 
 public sealed record ProductionMutation(ProductionDetail Detail, bool Replayed);
-
-public sealed class ProductionRequestException(int statusCode, string code, string message) : Exception(message)
-{
-    public int StatusCode { get; } = statusCode;
-    public string Code { get; } = code;
-}

@@ -19,8 +19,8 @@ import ad_timing
 import adlib
 import audio
 import frame_determinism
-import media_tools
 import module_home
+from media import media_tools
 
 FPS = 30
 

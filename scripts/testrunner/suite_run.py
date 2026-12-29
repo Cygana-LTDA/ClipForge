@@ -34,6 +34,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
     reports: list[Path] = []
     started = time.monotonic()
     code = 0
+    whole = (0, 0)                      # of a suite that nobody narrowed: tests that ran, tests that skipped themselves
     for index, step in enumerate(suite_map.SUITES[name]):
         if step.kind in ("pytest", "dotnet") and commands.splits(name, args):
             in_parts = run_pytest_parts if step.kind == "pytest" else run_dotnet_parts
@@ -102,6 +103,8 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             if step.kind == "pytest" and step_code in (4, 5) or not step_code and count is not None and not count[0]:
                 common.say(f"{name}: NENHUM teste rodou: " + (f"os {count[1]} escolhidos se pularam" if count and count[1] else
                     f"«{subprocess.list2cmdline(step_args)}» não achou nenhum{commands.maybe(commands.alike_tests(name, step, args, root))}"))
+        if (not args or quick) and timed and step.kind in ("pytest", "node") and not step_code and (count := reporting.focused_count(step, times)):
+            whole = (whole[0] + count[0], whole[1] + count[1])
         if report is not None and report.exists():
             reports.append(report)
         if timed:
@@ -114,6 +117,10 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         if step_code not in (0, common.TOO_SLOW) and step.kind != "script":
             break                       # a failed build makes the next steps meaningless; test programs are independent
     seconds = time.monotonic() - started
+    if not code and whole[1] and not whole[0] and all(step.kind in ("pytest", "node") for step in suite_map.SUITES[name] if step.tests):
+        # each test said why it cannot run here (a package that was not installed, a tool that is missing): that proves nothing about the change
+        peaks.tests = 0
+        common.say(f"{name}: NENHUM teste rodou: os {whole[1]} se pularam. O motivo de cada um: python scripts/run_tests.py {name} -- -rs")
     if peaks.case:
         peaks.case.nothing = peaks.tests == 0 and code in (0, 4, common.NO_TEST_FOUND)      # another code: it died before the first one ended
     if report_dir is not None:

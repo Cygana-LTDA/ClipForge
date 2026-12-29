@@ -14,7 +14,7 @@ internal sealed record PersonCut(SequenceSource Source, (int Width, int Height) 
 {
     /// <summary>Bump when the way the network is run changes. Its weights are pinned below.</summary>
     internal const string Recipe = "/person-v2";
-    /// <summary>The file the vertical ad already uses (<c>verticalad/scripts/recorte/matte.py</c>), which the program checks before it runs.</summary>
+    /// <summary>The file the vertical ad already uses (<c>media/matte.py</c>), which the program checks before it runs.</summary>
     internal const string WeightsSha256 = "88d4531297118f595bf2fd60f6f566aec2e559393802d1f436c380f0cbbd2828";
     internal const int BlockSeconds = 10;
     /// <summary>The shorter side of the mask. The network looks at a picture of 270 lines whatever arrives; this is how well it draws hair.</summary>
@@ -94,14 +94,12 @@ internal sealed record PersonCut(SequenceSource Source, (int Width, int Height) 
     }
 }
 
-/// <summary>Runs the network over a block. It is the program of the vertical ad, on the CPU, and never downloads.</summary>
+/// <summary>Runs the network over a block. It is the network the vertical ad also uses (<c>media/matte.py</c>), on the CPU, and never downloads.</summary>
 public sealed class PersonCutter(IExternalProcessRunner runner, IConfiguration? configuration = null, IWebHostEnvironment? environment = null)
 {
     /// <summary>The script and everything it loads, in the folders of the repository, because they find each other by them.</summary>
-    internal static readonly string[] Files = ["worker/matting/person.py", "verticalad/scripts/adpaths.py", "verticalad/scripts/recorte/matte.py", "verticalad/scripts/comum/build_cache.py",
-        "verticalad/scripts/comum/media_cache.py", "verticalad/scripts/comum/media_tools.py", "verticalad/scripts/comum/module_home.py",
-        "verticalad/scripts/comum/safe_write.py", "scheduler/scheduler.py", "scheduler/jobqueue.py",
-        "scheduler/job_memory.py", "scheduler/machine_usage.py", "scheduler/whisper_lock.py", "scheduler/job-resources.json"];
+    internal static readonly string[] Files = ["worker/matting/person.py",
+        "media/__init__.py", "media/checkout.py", "media/keys.py", "media/matte.py", "media/media_cache.py", "media/media_tools.py", "media/safe_write.py"];
     private const int NoWeights = 3;
     private const string WayOut = @"Eles ficam em %USERPROFILE%\.cache\clipforge\rvm\rvm_mobilenetv3_fp32.onnx, e o ClipForge nunca os baixa sozinho. Enquanto isso, tire a pessoa da máscara ou use uma janela.";
     /// <summary>Some 600 frames, each in a tenth of a second on this desktop, and in a full second on a slow and busy machine.</summary>

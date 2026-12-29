@@ -16,7 +16,8 @@ import ColorWheels from './ColorWheels'
 import ColorWindow from './ColorWindow'
 import { ColorKeys } from './ColorControl'
 import type { LayerEditing } from './ColorControl'
-import { gestureOf, isTyped, record, redo, seal, startHistory, undo } from '../animation/documentHistory'
+import { gestureOf, record, redo, seal, startHistory, undo } from '../animation/documentHistory'
+import { isTyped } from '../shared/isTyped'
 import { request } from '../shared/projectMedia'
 import { both, pickRange, pickWhite, readNotices, reasonOf } from './sequenceColorApi'
 import type { ColorNotice } from './sequenceColorApi'
@@ -72,17 +73,27 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const dialog = useRef<HTMLDialogElement>(null)
   const [at, setAt] = useState(0)
   const [local, setLocal] = useState(0)
+  // The version may change under the panel, when what was on its way to the server arrives: nothing that was done here is lost then.
+  const exists = (id: string) => sequence.segments.some(item => item.id === id)
   // In the whole sequence the picture is the one of the segment under the slider.
-  const shown = whole ? pictureAt(sequence, at)! : { segmentId, frame: local }
+  const shown = whole ? pictureAt(sequence, at)! : { segmentId, frame: Math.min(local, lengthOf(sequence.segments.find(item => item.id === segmentId)!) - 1) }
   const segment = sequence.segments.find(item => item.id === shown.segmentId)!
   const { frame } = shown
   const current = useMemo(() => currentFinish('finish-video', sequence, shown.segmentId, batch), [sequence, shown.segmentId, batch])
   const wholeSaved = useMemo(() => sequenceGrade(sequence, batch), [sequence, batch])
   const offset = current?.offset ?? 0
   const opened = (whole ? wholeSaved : current?.settings.grade) ?? null
-  const [history, setHistory] = useState(() => startHistory(panelText({ own: opened && (opened.layers.length || hasEffects(opened)) ? opened : addLayer(emptyGrade(known), newLayer(ADJUST, emptyGrade(known)), known), others: {} })))
+  const start = () => startHistory(panelText({ own: opened && (opened.layers.length || hasEffects(opened)) ? opened : addLayer(emptyGrade(known), newLayer(ADJUST, emptyGrade(known)), known), others: {} }))
+  const [history, setHistory] = useState(start)
+  const [from, setFrom] = useState(gradeText(opened))
+  if (from !== gradeText(opened)) {
+    setFrom(gradeText(opened))
+    // Untouched, it shows the colour that the segment has now. What the person did stays.
+    if (!history.past.length && !history.future.length) setHistory(start())
+  }
   // `received`: what other segments accepted here. It is in the same history, so one step undoes a proposal in all of them.
-  const { own: grade, others: received } = useMemo(() => JSON.parse(history.present) as PanelColors, [history.present])
+  const { own: grade, others: given } = useMemo(() => JSON.parse(history.present) as PanelColors, [history.present])
+  const received = useMemo(() => Object.fromEntries(Object.entries(given).filter(([id]) => sequence.segments.some(item => item.id === id))), [given, sequence])
   /** The colour of now, for an answer that was asked for some time ago. */
   const latest = useRef(history.present)
   useEffect(() => { latest.current = history.present }, [history.present])
@@ -105,7 +116,8 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const [renewed, setRenewed] = useState(0)
   const [pictureSize, setPictureSize] = useState({ width: 16, height: 9 })
   const work = useSegmentWork(path, revisionId, personBlocks(sequence, segment.id))
-  const [copies, setCopies] = useState<string[]>([])
+  const [checked, setCopies] = useState<string[]>([])
+  const copies = checked.filter(exists)
   const [convertAll, setConvertAll] = useState(false)
   const [withWhole, setWithWhole] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -117,14 +129,14 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   // The last layer can be taken away too: then there is none.
   const layer = grade.layers.find(item => item.id === chosen) ?? grade.layers.at(-1)
   const changed = gradeText(kept) !== gradeText(opened)
-  const others = whole ? [] : sequence.segments.filter(item => item.id !== segmentId)
+  const siblings = whole ? [] : sequence.segments.filter(item => item.id !== segmentId)
   /** The batch with what the other segments received here. */
   const pending = useMemo(() => withOthers(batch, received, (id, colour) => colorOperation(sequence, id, batch, colour)), [sequence, batch, received])
   const targets = whole ? [] : copyTargets(sequence, copies, pending, kept, offset)
   const conversions = grade.layers.filter(item => isConversion(item, known))
   // Every segment comes from the one recording of the project. One that receives the whole colour already receives the conversion with it.
   const numbered = (id: string) => { const index = sequence.segments.findIndex(item => item.id === id); return `${index + 1} · ${sequence.segments[index].label}` }
-  const waiting = others.filter(({ id }) => !targets.includes(id) && !(conversions.length && hasConversions(currentFinish('finish-video', sequence, id, pending)?.settings.grade, conversions, known)))
+  const waiting = siblings.filter(({ id }) => !targets.includes(id) && !(conversions.length && hasConversions(currentFinish('finish-video', sequence, id, pending)?.settings.grade, conversions, known)))
     .map(({ id }) => ({ id, reason: convertRefusal(sequence, id, pending, conversions, known) }))
   const convertible = waiting.filter(item => !item.reason)
   const toConvert = convertAll && conversions.length ? convertible : []
@@ -299,7 +311,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
         }
         for (const id of receivers) operations.push(colorOperation(sequence, id, batch, gradeToSave(received[id]), await framingOf(sequence, id, batch, format)))
       }
-      if (operations.length > most) throw new Error(`O lote ainda aceita ${most} ${most === 1 ? 'operação' : 'operações'}, e aqui são ${operations.length}. Aplique o que já está nele, ou mude menos trechos de uma vez.`)
+      if (operations.length > most) throw new Error(`Ainda ${most === 1 ? 'cabe 1 mudança' : `cabem ${most} mudanças`}, e aqui são ${operations.length}. Aplique as que esperam, ou mude menos trechos de uma vez.`)
       if (action === 'stage') { onStage(operations); return }
       const reason = await onSave(operations)
       setError(reason ? reasonOf(reason, grade) : '')
@@ -353,7 +365,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const underText = useMemo(() => under && JSON.stringify(under), [under])
   const wholeText = useMemo(() => wholeSaved && JSON.stringify(wholeSaved), [wholeSaved])
   const restore = accepted ? () => put(JSON.parse(accepted) as Grade) : undefined
-  const places: [Place, string][] = [['adjust', 'Ajuste'], ['library', 'Estilos e LUTs'], ['out', others.length ? 'Copiar e exportar' : 'Exportar']]
+  const places: [Place, string][] = [['adjust', 'Ajuste'], ['library', 'Estilos e LUTs'], ['out', siblings.length ? 'Copiar e exportar' : 'Exportar']]
   return <dialog ref={dialog} className="color-panel" aria-labelledby="color-title"
     // Ways of closing that are not a key, as the gesture of a phone. The one of a file field also comes up to here, and is only of that field.
     onCancel={event => { if (event.target !== event.currentTarget) return; event.preventDefault(); if (auto.marking) auto.setMarking(null); else if (dropping || drawing) rest(); else close() }}
@@ -371,7 +383,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
       <div className="color-row color-actions">
         <button type="button" className="secondary" disabled={busy} onClick={close}>Fechar</button>
         <button type="button" className={batch.length ? 'primary' : 'secondary'} disabled={!dirty || blocked || hasOld} onClick={() => void finish('stage')}
-          title="Junta com as outras operações da montagem, para gravar tudo de uma vez">Adicionar ao lote</button>
+          title="Junta com as outras mudanças que esperam, para gravar tudo de uma vez">Juntar às mudanças</button>
         {!batch.length && <button type="button" className="primary" disabled={!dirty || blocked || hasOld} onClick={() => void finish('save')}>Gravar nova versão</button>}
       </div>
     </header>
@@ -464,11 +476,11 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
               onUse={entry => { const entered = { ...entry, id: layerId(typeName(entry.type), grade.layers.map(item => item.id)) }; put(addLayer(grade, entered, known)); setChosen(entered.id) }} />
           </div>}
           {place === 'out' && <div className="color-shelves">
-            {others.length > 0 && <section className="color-shelf color-copy" aria-label="Copiar esta cor para outros trechos">
+            {siblings.length > 0 && <section className="color-shelf color-copy" aria-label="Copiar esta cor para outros trechos">
               <h3>Copiar esta cor para outros trechos</h3>
               <p className="color-note">A cor inteira dos trechos marcados é trocada por esta quando você gravar.</p>
               <CopiedMasks grade={kept} />
-              {others.map(other => {
+              {siblings.map(other => {
                 const reason = copyRefusal(sequence, other.id, pending, kept, offset)
                 return <label key={other.id} className="assembly-check"><input type="checkbox" checked={copies.includes(other.id) && !reason} disabled={Boolean(reason)}
                   onChange={event => setCopies(event.target.checked ? [...copies, other.id] : copies.filter(id => id !== other.id))} />
@@ -550,7 +562,7 @@ const oldText = (settings: VideoFinish) => oldColors.filter(name => settings.key
 function OldColors({ settings, onLeave, onClose }: { settings: VideoFinish; onLeave: () => void; onClose: () => void }) {
   return <section className="color-old">
     <h3>Este trecho usa os controles antigos</h3>
-    <p>Ele tem {oldText(settings)}, feitos em «Compor e tratar imagem». Eles não andam junto com este painel: é um ou outro.</p>
+    <p>Ele tem {oldText(settings)}, feitos no ajuste antigo de imagem. Eles não andam junto com este painel: é um ou outro.</p>
     <p>O ajuste novo trabalha com a luz de outro jeito, e não existe um número que dê exatamente a mesma imagem. Por isso ele começa neutro, e os números antigos ficam à vista para você se guiar.</p>
     <p>A imagem ao lado aparece sem eles. Nada muda no trecho até você gravar.</p>
     <div className="color-row"><button type="button" className="primary" onClick={onLeave}>Passar para o ajuste novo</button>

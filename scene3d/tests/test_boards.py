@@ -140,7 +140,7 @@ def test_the_board_has_the_colour_of_the_ad_s_plate(tmp_path):
     edit.write_text(json.dumps({"grade": {"preset": "lotus-dark", "exposure": -0.3}}), encoding="utf-8")
     take = SimpleNamespace(id="R1", frame={"scale": 1.0, "cropX": 0, "cropY": 0, "face": [540, 700]}, zoom=1.0, grade=None)
     ed = SimpleNamespace(version=2, fps=30, data={"grade": {"preset": "lotus-dark", "exposure": -0.3}})
-    _, post = adlink.plate_filters().take_filter_parts(ed, take, False)
+    _, post = adlink.ad().take_filter_parts(ed, take, False)
     plate = ",".join(f for f in post if not f.startswith("unsharp"))
     run = subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1080x1920", "-i", "-", "-vf",
                           f"{colour.TO_PLATE},{plate},{colour.FROM_PLATE}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
@@ -151,9 +151,9 @@ def test_the_board_has_the_colour_of_the_ad_s_plate(tmp_path):
     assert np.abs(got.astype(int) - want).mean() < 1.5 and np.abs(got.astype(int) - again).mean() < 1.5
     assert got[20:60, 20:60].mean() < img[20:60, 20:60].mean() - 15          # the vignette and the contrast are there
     (tmp_path / "padrao.json").write_text("{}", encoding="utf-8")
-    assert colour.grade_of(tmp_path / "padrao.json") == adlink.ad_grade().GRADES["lotus-dark"]
+    assert colour.grade_of(tmp_path / "padrao.json") == adlink.ad().GRADES["lotus-dark"]
     (tmp_path / "neutro.json").write_text('{"defaults": "neutral"}', encoding="utf-8")   # another channel: no Lotus colour
-    assert colour.grade_of(tmp_path / "neutro.json") == adlink.ad_grade().GRADES["neutral"]
+    assert colour.grade_of(tmp_path / "neutro.json") == adlink.ad().GRADES["neutral"]
     (tmp_path / "ruim.json").write_text('{"grade": "sepia"}', encoding="utf-8")
     with pytest.raises(ValueError):
         colour.grade_of(tmp_path / "ruim.json")

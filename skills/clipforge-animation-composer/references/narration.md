@@ -75,14 +75,14 @@ explica o motivo), avise o usuário e **pare**: não troque de voz sozinho.
 
 Detalhes de perfis, seeds, regeneração por parágrafo, erros e auditoria estão
 na Skill [`clipforge-narration-producer`](../../clipforge-narration-producer/SKILL.md);
-roteiro e pesquisa, em `clipforge-english-scriptwriter` e
-`clipforge-research-dossier`. Na **raiz de dados real**, os portões são do
-usuário (ele aprova em `/production/{id}`): entregue-lhe a narrativa e os IDs e
-espere. Quem tem delegação explícita, ou trabalha numa raiz descartável, pode
-usar o auxiliar:
+roteiro e pesquisa, em
+[`clipforge-narrative-production`](../../clipforge-narrative-production/SKILL.md). Na **raiz de dados real**, os portões são do
+usuário: siga a [raiz real, passo a passo](#raiz-real-passo-a-passo). Numa
+[raiz descartável](#raiz-de-dados-descartável-provas-e-testes), o auxiliar faz a cadeia:
 
 ```powershell
-& $py $c narrate narrative.json --out work --api http://127.0.0.1:5187 --scratch-approve [--seed 2]
+# porta 5199 = raiz descartável; na raiz real, --scratch-approve só com ordem dita pelo usuário
+& $py $c narrate narrative.json --out work --api http://127.0.0.1:5199 --scratch-approve [--seed 2]
 ```
 
 O comando cria a produção a partir do `narrative.json` (uma seção do roteiro
@@ -110,10 +110,46 @@ A aprovação da **narração** (ouvir trechos e o áudio completo) continua sen
 do usuário: ele é quem ouve a voz. A peça pode ser montada e renderizada antes
 disso, mas diga no relatório que a audição está pendente.
 
+### Raiz real, passo a passo
+
+Vale para vídeo em pé e deitado. As rotas são as da tabela acima; como gravar cada
+uma está em [operar pela API](../../clipforge-narrative-production/references/operacao.md).
+
+1. **Briefing.** Crie a produção com `format: "16:9"`, mesmo para um vídeo em pé: é o
+   único valor que ela aceita, e aqui ela só gera a voz. O tamanho do vídeo é o do
+   documento de animação. Avise o usuário, que vai ler «16:9» na hora de aprovar, e não
+   use a timeline nem o render da produção.
+2. **Três paradas.** Entregue o link `/production/{id}` e espere: ele aprova o briefing,
+   depois a pesquisa que você importar, depois o roteiro. Grave sempre com `actor`. Sem
+   ele, a API não sabe que é um agente, e uma aprovação sua ficaria gravada como dele.
+3. **Roteiro igual à narrativa.** Use `structure: "free"`, com uma seção por cena falada e um
+   parágrafo por fala, na ordem do `narrative.json`: o `align` e o `retake` contam assim.
+4. **Voz.** Crie o perfil com a voz combinada e peça o job.
+5. **Recolher.** O auxiliar espera a transcrição, cria o projeto de animação e grava os
+   arquivos de `--out`:
+
+   ```powershell
+   # com --resume nada é criado nem aprovado na produção
+   & $py $c narrate narrative.json --out work --api http://127.0.0.1:5187 --resume <produçãoId>
+   ```
+
+   Não acrescente `--scratch-approve`: sem `--resume`, ele criaria outra produção e
+   aprovaria tudo.
+
 ### Raiz de dados descartável (provas e testes)
 
-Para não tocar `data/`, rode a API com outra raiz (`--Storage:DataRoot=…` na
-linha de comando; `Worker__PythonExecutable` só no processo, se preciso). Os
+```powershell
+& $py scripts/dev_server.py api --port 5199 --minutes 240     # num terminal que fica aberto
+```
+
+Sobe a API numa cópia temporária do repositório, com banco vazio, longe de `data/`. **Ao
+fechar, tudo o que está nela some**, também o projeto de animação: baixe o MP4 e o que for
+guardar antes, e conte o render nos minutos. A cópia não leva `voices/`, então a voz clonada
+não existe ali.
+
+Para montar a raiz à mão, por exemplo com a voz clonada, rode a API com outra raiz
+(`--Storage:DataRoot=…` na linha de comando, `--Urls` com a porta;
+`Worker__PythonExecutable` só no processo, se preciso). Os
 caminhos relativos do programa da narração, do `worker/` e da pasta `voices/`
 contam a partir da **pasta que contém a raiz de dados**: numa raiz descartável,
 crie junções `audio`, `worker` e `voices` ao lado dela apontando para as pastas

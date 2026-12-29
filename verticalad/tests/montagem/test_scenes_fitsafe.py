@@ -11,7 +11,8 @@ import pytest
 import adlib
 import module_home
 import overlay_folder
-import zones
+from formats import zones
+from media import browser
 
 MODULE = module_home.MODULE_DIR
 FITSAFE = MODULE / "renderer" / "fitsafe.js"
@@ -89,16 +90,8 @@ def test_fitsafe_is_not_part_of_the_template():
 
 # ------------------------------------------------------------------ in the page
 
-def _browser():
-    import os
-    from pathlib import Path
-    c = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
-         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe"]
-    return next((p for p in c if p and Path(p).exists()), None)
-
-
 needs_renderer = pytest.mark.skipif(
-    not shutil.which("node") or not (MODULE / "renderer" / "node_modules" / "puppeteer-core").exists() or _browser() is None,
+    not shutil.which("node") or not (MODULE / "renderer" / "node_modules" / "puppeteer-core").exists() or browser.find() is None,
     reason="node, the renderer's node_modules or Chrome/Edge missing")
 
 BRAND = (":root{--font:'Segoe UI';--accent:#3D7BFF;--accentRgb:61,123,255;--accentDeep:#2A5CD0;--accentDeepRgb:42,92,208;"

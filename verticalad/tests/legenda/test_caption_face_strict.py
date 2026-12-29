@@ -14,9 +14,9 @@ import numpy as np
 import pytest
 
 import capface
-import face
 import review
 from test_caption_style import DESTS, caption_boxes, fake_edit, load, skin_frame
+from media import face
 
 FFMPEG = shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is not None
 CHECK = {"by": "Leon", "at": "2026-12-10"}

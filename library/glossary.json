@@ -3,6 +3,7 @@
   "words": {
     "aco": ["steel", "metal"], "almofada": ["pillow"], "armario": ["cabinet"], "arvore": ["tree"], "balcao": ["counter", "reception"],
     "banco": ["bench", "stool", "database"], "bancada": ["bench", "workbench"], "banqueta": ["stool"], "bule": ["kettle", "tea"], "cabo": ["cable"],
+    "cafe": ["cafeteria"], "cafeteria": ["cafe"],
     "cadeira": ["chair"], "caixa": ["box", "crate"], "caixote": ["crate"], "calculadora": ["calculator"], "calma": ["lofi", "tranquilo", "calm"],
     "carpete": ["carpet"], "carrinho": ["cart", "trolley"], "cesta": ["basket"], "chaleira": ["kettle"], "chao": ["floor", "flooring", "piso"],
     "computador": ["computer", "notebook", "laptop"], "concreto": ["concrete"], "duto": ["airduct", "duct"], "engradado": ["crate"], "escrivaninha": ["desk"],

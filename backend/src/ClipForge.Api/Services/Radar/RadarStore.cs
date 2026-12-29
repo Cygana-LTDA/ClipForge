@@ -1,6 +1,5 @@
 
 using System.Text.Json;
-using ClipForge.Api.Services.Production;
 
 namespace ClipForge.Api.Services.Radar;
 
@@ -38,7 +37,7 @@ public sealed class RadarStore(AppPaths paths, TimeProvider clock)
     public async Task<RadarImportResult> ImportAsync(byte[] bytes, bool preview, CancellationToken ct)
     {
         var research = RadarContract.Read(bytes);
-        var sha = ProductionArtifactStore.GetHash(bytes);
+        var sha = ContentDigest.GetHash(bytes);
         await gate.WaitAsync(ct);
         try
         {
@@ -181,7 +180,7 @@ public sealed class RadarStore(AppPaths paths, TimeProvider clock)
     private static RadarRun ToRun(RadarResearch run) =>
         new(run.Id, run.Mode, run.ResearchedAt, run.Region, run.Language, run.Scope, run.Summary, run.Evidence,
             run.Captures.Select(capture => new RadarCaptureInfo(capture.Name, capture.Kind,
-                ProductionArtifactStore.GetHash(capture.Content))).ToArray(),
+                ContentDigest.GetHash(capture.Content))).ToArray(),
             run.Ideas.Where(idea => idea.Script is not null).Select(idea => new RadarScriptRef(idea.Key, idea.Title)).ToArray(),
             run.Ideas.Count);
 

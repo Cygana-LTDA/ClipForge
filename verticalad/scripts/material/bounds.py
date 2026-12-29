@@ -44,8 +44,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib  # noqa: E402
 import audio  # noqa: E402
-import media_tools  # noqa: E402
 import speech  # noqa: E402
+from media import media_tools  # noqa: E402
 
 SR = 32000              # analysis rate: the fricative band goes up to 8 kHz
 LEAD = 0.06             # kept before the voice onset (the attack of a plosive)

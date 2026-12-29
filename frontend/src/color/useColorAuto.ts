@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { isRefusal, RequestError } from '../shared/projectMedia'
+import { plainReason } from '../shared/plainReason'
 import { propose, reasonOf } from './sequenceColorApi'
 import { autoBody, basisOf, foundOn, matchBody, skinBody } from './sequenceColorAuto'
 import type { ColorProposal, Found, Marks, Pair, Region, Shot, Subject, Task } from './sequenceColorAuto'
@@ -42,17 +43,21 @@ export function useColorAuto({ path, revisionId, segmentId, order, gradeOf, wind
   const [task, setTask] = useState<Task | null>(null)
   const [targets, setTargets] = useState<string[]>([])
   const [marks, setMarks] = useState<Record<string, Marks>>({})
-  const [reference, setReferenceId] = useState('')
+  const [referenceId, setReferenceId] = useState('')
   /** Where the change of the skin stays: PERSON, FACE or the name of a window that is already in a layer. */
   const [area, setArea] = useState<string>(PERSON)
   // Set only when the reference is of another project; `reference` is then the id that it has there.
   const [away, setAwayShot] = useState<Away | null>(null)
+  // A gesture that was on its way may have taken a segment out of the sequence. What was about it goes with it, and the rest stays.
+  const reference = away || order.includes(referenceId) ? referenceId : ''
   // The marks of a segment go by its id, and one of another project may have the same id: there the project and the version come before it.
   const referenceMarks = away ? `${away.projectId}/${away.revisionId}/${away.segmentId}` : reference
   const [pairs, setPairs] = useState<Record<string, Pair[]>>({})
-  const [marking, setMarking] = useState<Marking | null>(null)
+  const [asked, setMarking] = useState<Marking | null>(null)
+  const marking = asked?.panes.every(pane => pane.source || order.includes(pane.segmentId)) ? asked : null
   const [run, setRun] = useState<{ done: number; total: number; id: string; since: number } | null>(null)
-  const [found, setFound] = useState<Found[]>([])
+  const [all, setFound] = useState<Found[]>([])
+  const found = all.filter(({ answer }) => order.includes(answer.segmentId))
   const [looking, setLooking] = useState('')
   const [refused, setRefused] = useState<string[]>([])
   const [error, setError] = useState('')
@@ -116,7 +121,7 @@ export function useColorAuto({ path, revisionId, segmentId, order, gradeOf, wind
           answer = { segmentId: id, status: 'failed', problem: reasonOf(reason, shot.grade), layers: [], grade: null, confidence: 0, notes: [], regions: [] }
         }
         if (controller.signal.aborted) return
-        if (answer.problem) answer = { ...answer, problem: reasonOf(new RequestError(422, answer.problem, answer.refusal), shot.grade) }
+        if (answer.problem) answer = { ...answer, problem: reasonOf(new RequestError(422, plainReason(answer.problem), answer.refusal), shot.grade) }
         made.push(foundOn(answer, shot.grade, from?.grade))
       }
       setFound(made)

@@ -1,0 +1,2460 @@
+/api/analyses/{id:guid} GET
+  endereço id: Guid
+  responde NotFound
+  responde Ok AnalysisRunDto
+
+/api/analyses/{id:guid}/candidates GET
+  endereço id: Guid
+  responde NotFound
+  responde Ok ClipCandidateDto[]
+
+/api/animation/brands/{brand}/guide GET
+  endereço brand: string
+  usa AnimationEndpoints.Handle
+  responde Json JsonObject
+
+/api/animation/environment GET
+  responde Ok AnimationEnvironmentReport
+
+/api/animation/manifest GET
+  usa AnimationEndpoints.Handle
+  responde Bytes
+
+/api/animation/projects GET
+  responde Ok AnimationProject[]
+
+/api/animation/projects POST
+  usa AnimationEndpoints.Handle
+  lê CreateProject
+  responde Created AnimationProject
+
+/api/animation/projects/{project:guid} GET
+  endereço project: Guid
+  usa AnimationEndpoints.Handle
+  responde Ok AnimationProjectDetail
+
+/api/animation/projects/{project:guid}/assets GET
+  endereço project: Guid
+  usa AnimationEndpoints.Handle
+  monta { assetId: Guid; projectId: Guid; kind: string?; fileName: string?; mediaType: string?; bytes: long; sha256: string?; createdAt: DateTimeOffset; video: AnimationAssetVideo?; lottie: AnimationLottieInfo?; url: string? }
+  responde Ok object[]
+
+/api/animation/projects/{project:guid}/assets POST
+  endereço project: Guid
+  consulta fileName: string?
+  usa AnimationEndpoints.Handle
+  monta { assetId: Guid; projectId: Guid; kind: string?; fileName: string?; mediaType: string?; bytes: long; sha256: string?; createdAt: DateTimeOffset; video: AnimationAssetVideo?; lottie: AnimationLottieInfo?; url: string? }
+  responde Created { asset: object?; created: bool }
+  responde Ok { asset: object?; created: bool }
+
+/api/animation/projects/{project:guid}/assets/{asset:guid} GET
+  endereço project: Guid
+  endereço asset: Guid
+  usa AnimationEndpoints.Handle
+  monta { assetId: Guid; projectId: Guid; kind: string?; fileName: string?; mediaType: string?; bytes: long; sha256: string?; createdAt: DateTimeOffset; video: AnimationAssetVideo?; lottie: AnimationLottieInfo?; url: string? }
+  responde Ok
+
+/api/animation/projects/{project:guid}/assets/{asset:guid}/content GET
+  endereço project: Guid
+  endereço asset: Guid
+  usa AnimationEndpoints.Handle
+  responde File
+
+/api/animation/projects/{project:guid}/assets/{asset:guid}/frames/{name} GET
+  endereço project: Guid
+  endereço asset: Guid
+  endereço name: string
+  consulta format: string?
+  usa AnimationEndpoints.Handle
+  responde File
+
+/api/animation/projects/{project:guid}/current PUT
+  endereço project: Guid
+  usa AnimationEndpoints.Handle
+  responde Ok AnimationProject
+
+/api/animation/projects/{project:guid}/imports/apply POST
+  endereço project: Guid
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.Summary
+  monta { document: string?; composition: string?; frame: string?; frames: string?; contactSheet: string?; renders: string?; lint: string? }
+  responde Created { project: AnimationProject?; revision: AnimationRevision?; created: bool; replayed: bool; summary: object?; links: object? }
+  responde Ok { project: AnimationProject?; revision: AnimationRevision?; created: bool; replayed: bool; summary: object?; links: object? }
+
+/api/animation/projects/{project:guid}/imports/preview POST
+  endereço project: Guid
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.Summary
+  responde Ok { valid: bool; stale: bool; alreadyApplied: bool; importSha256: string?; documentSha256: string?; manifestSha256: string?; currentRevisionId: Guid?; nextRevisionNumber: int; issues: AnimationIssue[]?; summary: object? }
+
+/api/animation/projects/{project:guid}/package POST
+  endereço project: Guid
+  usa AnimationEndpoints.Handle
+  lê AnimationPackageRequest
+  responde File
+
+/api/animation/projects/{project:guid}/player-assets POST
+  endereço project: Guid
+  usa AnimationEndpoints.Handle
+  responde Ok { assets: {string: AnimationPlayerAsset}?; extractedFrames: int }
+
+/api/animation/projects/{project:guid}/revisions GET
+  endereço project: Guid
+  usa AnimationEndpoints.Handle
+  responde Ok AnimationRevision[]
+
+/api/animation/projects/{project:guid}/revisions POST
+  endereço project: Guid
+  consulta expectedCurrentRevisionId: string?
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.Summary
+  monta { document: string?; composition: string?; frame: string?; frames: string?; contactSheet: string?; renders: string?; lint: string? }
+  responde Created { project: AnimationProject?; revision: AnimationRevision?; created: bool; summary: object?; links: object? }
+  responde Ok { project: AnimationProject?; revision: AnimationRevision?; created: bool; summary: object?; links: object? }
+
+/api/animation/projects/{project:guid}/revisions/{revision:guid} GET
+  endereço project: Guid
+  endereço revision: Guid
+  usa AnimationEndpoints.Handle
+  monta { document: string?; composition: string?; frame: string?; frames: string?; contactSheet: string?; renders: string?; lint: string? }
+  responde Ok { revision: AnimationRevision?; current: bool; renders: {string: Guid}?; links: object? }
+
+/api/animation/projects/{project:guid}/revisions/{revision:guid}/composition GET
+  endereço project: Guid
+  endereço revision: Guid
+  usa AnimationEndpoints.Handle
+  responde Text
+
+/api/animation/projects/{project:guid}/revisions/{revision:guid}/contact-sheet GET
+  endereço project: Guid
+  endereço revision: Guid
+  consulta samples: int??
+  usa AnimationEndpoints.Handle
+  responde File
+
+/api/animation/projects/{project:guid}/revisions/{revision:guid}/document GET
+  endereço project: Guid
+  endereço revision: Guid
+  usa AnimationEndpoints.Handle
+  responde Bytes
+
+/api/animation/projects/{project:guid}/revisions/{revision:guid}/frames GET
+  endereço project: Guid
+  endereço revision: Guid
+  consulta at: string?
+  usa AnimationEndpoints.Handle
+  responde Ok { frames: { frame: int; sha256: string?; url: string? }[]? }
+
+/api/animation/projects/{project:guid}/revisions/{revision:guid}/frames/{frame:int} GET
+  endereço project: Guid
+  endereço revision: Guid
+  endereço frame: int
+  usa AnimationEndpoints.Handle
+  responde File
+
+/api/animation/projects/{project:guid}/revisions/{revision:guid}/lint POST
+  endereço project: Guid
+  endereço revision: Guid
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.StatusBody
+  monta { projectId: Guid; revisionId: Guid; documentSha256: string?; blocking: bool; errors: int; warnings: int; layoutFrames: int; motionFrames: int; captureMethod: string?; lintedAt: DateTimeOffset; cached: bool; issues: AnimationIssue[]?; next: string? }
+  responde Accepted
+  responde Ok
+
+/api/animation/projects/{project:guid}/revisions/{revision:guid}/renders POST
+  endereço project: Guid
+  endereço revision: Guid
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.StatusBody
+  lê RenderRequest
+  responde Accepted
+  responde Ok
+
+/api/animation/projects/{project:guid}/revisions/{revision:guid}/tone GET
+  endereço project: Guid
+  endereço revision: Guid
+  usa AnimationEndpoints.Handle
+  responde Text
+
+/api/animation/renders/{job:guid} GET
+  endereço job: Guid
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.StatusBody
+  responde Ok
+
+/api/animation/renders/{job:guid}/cancel POST
+  endereço job: Guid
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.StatusBody
+  responde Accepted
+
+/api/animation/renders/{job:guid}/frame-hashes GET
+  endereço job: Guid
+  responde File
+  responde Json { code: string?; error: string? }
+
+/api/animation/renders/{job:guid}/video GET
+  endereço job: Guid
+  responde File
+  responde Json { code: string?; error: string? }
+
+/api/animation/renders/{job:guid}/wait GET
+  endereço job: Guid
+  consulta timeoutSeconds: int??
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.StatusBody
+  responde Ok
+
+/api/animation/tracks GET
+  usa AnimationEndpoints.Handle
+  responde Ok { tracks: AnimationMusicTrack[]?; searched: string[]?; notice: string? }
+
+/api/animation/validate POST
+  consulta includeComposition: bool??
+  consulta projectId: Guid??
+  usa AnimationEndpoints.Handle
+  usa AnimationEndpoints.Summary
+  responde Ok { valid: bool; documentSha256: string?; manifestSha256: string?; issues: AnimationIssue[]?; buildNotice: string?; summary: object?; composition: JsonNode? }
+
+/api/candidates/{id:guid}/promote POST
+  endereço id: Guid
+  corpo input: PromoteCandidateRequest
+  aceita application/json PromoteCandidateRequest
+  responde BadRequest { error: string? }
+  responde Created ClipDto
+  responde NotFound
+  responde Ok ClipDto
+
+/api/candidates/{id:guid}/quality-evaluations GET
+  endereço id: Guid
+  responde NotFound
+  responde Ok EditorialQualityEvaluationDto[]
+
+/api/candidates/{id:guid}/quality-evaluations POST
+  endereço id: Guid
+  corpo input: SubmitEditorialQualityEvaluationRequest
+  aceita application/json SubmitEditorialQualityEvaluationRequest
+  responde BadRequest { error: string? }
+  responde Created EditorialQualityEvaluationDto
+  responde NotFound
+
+/api/candidates/{id:guid}/review PUT
+  endereço id: Guid
+  corpo input: UpdateCandidateReviewRequest
+  aceita application/json UpdateCandidateReviewRequest
+  responde BadRequest { error: string? }
+  responde NotFound
+  responde Ok ClipCandidateDto
+
+/api/clips/{id:guid}/download GET
+  endereço id: Guid
+  responde File
+  responde NotFound
+
+/api/clips/{id:guid}/edit GET
+  endereço id: Guid
+  responde BadRequest { error: string? }
+  responde NotFound
+  responde Ok EditRevisionDto
+
+/api/clips/{id:guid}/edit PUT
+  endereço id: Guid
+  corpo input: SelectEditRevisionRequest
+  aceita application/json SelectEditRevisionRequest
+  responde Conflict { error: string? }
+  responde NotFound
+  responde Ok EditRevisionDto
+
+/api/clips/{id:guid}/edit-revisions GET
+  endereço id: Guid
+  responde NotFound
+  responde Ok EditRevisionDto[]
+
+/api/clips/{id:guid}/edit-revisions POST
+  endereço id: Guid
+  corpo input: CreateEditRevisionRequest
+  aceita application/json CreateEditRevisionRequest
+  responde BadRequest { error: string? }
+  responde Created EditRevisionDto
+  responde NotFound
+
+/api/clips/{id:guid}/performance GET
+  endereço id: Guid
+  responde NotFound
+  responde Ok ClipPerformanceObservationDto[]
+
+/api/clips/{id:guid}/preview GET
+  endereço id: Guid
+  responde File
+  responde NotFound
+
+/api/clips/{id:guid}/render POST
+  endereço id: Guid
+  responde Accepted JobDto
+  responde NotFound
+
+/api/color/luts/ GET
+  consulta retired: bool??
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok ColorLut[]
+
+/api/color/luts/ POST
+  até 83951616 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok ColorLut
+
+/api/color/luts/{sha256} DELETE
+  endereço sha256: string
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok ColorLut
+
+/api/color/luts/{sha256} GET
+  endereço sha256: string
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok ColorLut
+
+/api/color/styles/ GET
+  consulta retired: bool??
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok Listed[]
+
+/api/color/styles/{id:guid} DELETE
+  endereço id: Guid
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok Listed
+
+/api/color/styles/{id:guid} GET
+  endereço id: Guid
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok Listed
+
+/api/color/styles/{id:guid} PUT
+  endereço id: Guid
+  corpo body: JsonElement
+  aceita application/json JsonElement
+  até 196608 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê Input
+  responde Ok Listed
+
+/api/downloads POST
+  corpo input: YoutubeDownloadRequest
+  aceita application/json YoutubeDownloadRequest
+  responde Accepted JobDto
+  responde BadRequest { error: string? }
+  responde Conflict { error: string?; projectId: Guid? }
+  responde Ok JobDto
+
+/api/downloads/batches/ GET
+  responde Ok DownloadBatchSummary[]
+
+/api/downloads/batches/ POST
+  corpo request: DownloadBatchRequest
+  aceita application/json DownloadBatchRequest
+  até 131072 bytes
+  responde Accepted DownloadBatchDto
+  responde BadRequest { error: string? }
+  responde Conflict { error: string? }
+
+/api/downloads/batches/{id:guid} GET
+  endereço id: Guid
+  responde NotFound
+  responde Ok DownloadBatchDto
+
+/api/downloads/batches/{id:guid}/items/{index:int}/retry POST
+  endereço id: Guid
+  endereço index: int
+  responde Accepted
+  responde Conflict { error: string? }
+  responde NotFound
+
+/api/downloads/dependencies GET
+  responde Ok DependencyStatus[]
+
+/api/downloads/metadata POST
+  corpo input: YoutubeMetadataRequest
+  aceita application/json YoutubeMetadataRequest
+  responde BadRequest { error: string? }
+  responde Ok YoutubeVideoMetadata
+
+/api/downloads/{id:guid}/audio GET
+  endereço id: Guid
+  responde File
+  responde NotFound
+
+/api/editor-activity/events POST
+  aceita application/json EditorActivityEventsRequest
+  lê EditorActivityEventsRequest
+  responde Json { code: string?; error: string? }
+  responde Ok EditorActivityReceipt
+
+/api/editor-activity/report GET
+  consulta surface: string?
+  consulta projectId: Guid
+  consulta idleSeconds: int??
+  consulta format: string?
+  responde Json { code: string?; error: string? }
+  responde Ok EditorActivityReport
+  responde Text
+
+/api/editorial-preparation/batches POST
+  corpo input: PrepareEditorialBatchRequest
+  aceita application/json PrepareEditorialBatchRequest
+  responde BadRequest { error: string? }
+  responde File
+  responde NotFound
+
+/api/editorial-preparation/proposals GET
+  responde Ok EditorialPreparationProposal[]
+
+/api/editorial-quality/cohorts GET
+  responde Ok string[]
+
+/api/editorial-quality/cohorts/{cohort} GET
+  endereço cohort: string
+  responde BadRequest { error: string? }
+  responde Ok EditorialQualityReport
+
+/api/jobs/{id:guid} GET
+  endereço id: Guid
+  responde NotFound
+  responde Ok JobDto
+
+/api/jobs/{id:guid}/cancel POST
+  endereço id: Guid
+  responde Accepted JobDto
+  responde NotFound
+
+/api/library/ GET
+  responde Json { code: string?; error: string? }
+  responde Ok LibraryDto
+
+/api/library/picture GET
+  consulta id: string?
+  responde File
+  responde Json { code: string?; error: string? }
+  responde NotFound { code: string?; error: string? }
+
+/api/library/search GET
+  consulta text: string?
+  responde BadRequest { code: string?; error: string? }
+  responde Json { code: string?; error: string? }
+  responde Ok LibrarySearchDto
+
+/api/motion/fonts/{family} GET
+  endereço family: string
+  responde File
+  responde NotFound
+
+/api/motion/projects GET
+  responde Ok MotionProject[]
+
+/api/motion/projects POST
+  usa MotionEndpoints.Handle
+  lê MotionCreate
+  responde Created MotionWorkspace
+
+/api/motion/projects/{project:guid} GET
+  endereço project: Guid
+  usa MotionEndpoints.Handle
+  responde Ok MotionWorkspace
+
+/api/motion/projects/{project:guid} PUT
+  endereço project: Guid
+  usa MotionEndpoints.Handle
+  lê MotionSave
+  responde Ok MotionWorkspace
+
+/api/motion/projects/{project:guid}/assets POST
+  endereço project: Guid
+  usa MotionEndpoints.Handle
+  responde Ok MotionAsset
+
+/api/motion/projects/{project:guid}/assets/{id:guid} GET
+  endereço project: Guid
+  endereço id: Guid
+  usa MotionEndpoints.Handle
+  responde File
+  responde NotFound
+
+/api/motion/projects/{project:guid}/revisions/{revision:guid}/frames/{frame:int} GET
+  endereço project: Guid
+  endereço revision: Guid
+  endereço frame: int
+  usa MotionEndpoints.Handle
+  responde File
+
+/api/motion/projects/{project:guid}/revisions/{revision:guid}/render POST
+  endereço project: Guid
+  endereço revision: Guid
+  usa MotionEndpoints.Handle
+  responde Accepted JobDto
+  responde Ok JobDto
+
+/api/motion/renders/{id:guid} GET
+  endereço id: Guid
+  responde File
+  responde NotFound
+
+/api/motion/renders/{id:guid}/cards GET
+  endereço id: Guid
+  responde NotFound
+  responde Ok { index: int; sceneId: Guid; name: string?; durationFrames: int; video: string?; poster: string? }[]
+
+/api/motion/renders/{id:guid}/cards/{index:int} GET
+  endereço id: Guid
+  endereço index: int
+  responde File
+  responde NotFound
+
+/api/motion/renders/{id:guid}/cards/{index:int}/poster GET
+  endereço id: Guid
+  endereço index: int
+  responde File
+  responde NotFound
+
+/api/narration-models GET
+  consulta wait: bool??
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationModel[]
+
+/api/narration-tests/ GET
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationTestDetail[]
+
+/api/narration-tests/ POST
+  aceita application/json CreateNarrationTestRequest
+  lê CreateNarrationTestRequest
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationTestDetail
+
+/api/narration-tests/{testId:guid} DELETE
+  endereço testId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationTestDeletion
+
+/api/narration-tests/{testId:guid} GET
+  endereço testId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationTestDetail
+
+/api/narration-tests/{testId:guid}/audio GET
+  endereço testId: Guid
+  responde File
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationAudioFile
+
+/api/narration-tests/{testId:guid}/segments/{number:int}/audio GET
+  endereço testId: Guid
+  endereço number: int
+  responde File
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationAudioFile
+
+/api/narration-tests/{testId:guid}/transcript GET
+  endereço testId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationTestTranscript
+
+/api/opportunities/ GET
+  consulta search: string?
+  consulta status: string?
+  consulta source: string?
+  consulta region: string?
+  consulta language: string?
+  consulta limit: int??
+  consulta offset: int??
+  usa OpportunityEndpoints.ExecuteAsync
+  responde Ok OpportunityList
+
+/api/opportunities/ POST
+  aceita application/json ManualOpportunityInput
+  usa OpportunityEndpoints.ExecuteAsync
+  lê ManualOpportunityInput
+  responde Ok OpportunityDetail
+
+/api/opportunities/imports/apply POST
+  responde Json { code: string?; error: string? }
+
+/api/opportunities/imports/preview POST
+  responde Json { code: string?; error: string? }
+
+/api/opportunities/trends/collect POST
+  aceita application/json TrendsCollectionInput
+  usa OpportunityEndpoints.ExecuteAsync
+  lê TrendsCollectionInput
+  responde Ok OpportunityIngestResult
+
+/api/opportunities/trends/status GET
+  responde Ok TrendsCollectionStatus
+
+/api/opportunities/{id:guid} GET
+  endereço id: Guid
+  usa OpportunityEndpoints.ExecuteAsync
+  responde Ok OpportunityDetail
+
+/api/opportunities/{id:guid}/review POST
+  endereço id: Guid
+  aceita application/json OpportunityReviewInput
+  usa OpportunityEndpoints.ExecuteAsync
+  lê OpportunityReviewInput
+  responde Ok OpportunityDetail
+
+/api/performance-imports POST
+  responde BadRequest { error: string? }
+  responde Created { batchId: Guid; observationCount: int; alreadyImported: bool }
+  responde Ok { batchId: Guid; observationCount: int; alreadyImported: bool }
+  responde UnprocessableEntity { error: string?; errors: CandidateValidationError[]? }
+
+/api/production-projects/ GET
+  responde Ok ProductionState[]
+
+/api/production-projects/ POST
+  aceita application/json CreateProductionRequest
+  usa ProductionEndpoints.WriteAsync
+  lê CreateProductionRequest
+
+/api/production-projects/{id:guid} GET
+  endereço id: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok ProductionDetail
+
+/api/production-projects/{id:guid}/assets/ GET
+  endereço id: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok VisualAssetState
+
+/api/production-projects/{id:guid}/assets/credits GET
+  endereço id: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok VisualAssetCredits
+
+/api/production-projects/{id:guid}/assets/imports/local POST
+  endereço id: Guid
+  lê LocalVisualAssetInput
+  responde Json { code: string?; error: string? }
+  responde Ok VisualAssetMutation
+
+/api/production-projects/{id:guid}/assets/scenes/{sceneId:guid}/selection POST
+  endereço id: Guid
+  endereço sceneId: Guid
+  aceita application/json SelectVisualAssetInput
+  lê SelectVisualAssetInput
+  responde Json { code: string?; error: string? }
+  responde Ok VisualSelectionMutation
+
+/api/production-projects/{id:guid}/assets/{assetId:guid}/content GET
+  endereço id: Guid
+  endereço assetId: Guid
+  responde File
+  responde Json { code: string?; error: string? }
+  responde Ok VisualAssetContent
+
+/api/production-projects/{id:guid}/cancel POST
+  endereço id: Guid
+  aceita application/json CancelProductionRequest
+  usa ProductionEndpoints.WriteAsync
+  lê CancelProductionRequest
+
+/api/production-projects/{id:guid}/narration/ GET
+  endereço id: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationState
+
+/api/production-projects/{id:guid}/narration/jobs POST
+  endereço id: Guid
+  consulta dryRun: bool??
+  aceita application/json EnqueueNarrationRequest
+  lê EnqueueNarrationRequest
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationJobDetail
+  responde Ok NarrationJobPreview
+
+/api/production-projects/{id:guid}/narration/profiles POST
+  endereço id: Guid
+  aceita application/json CreateNarrationProfileRequest
+  lê CreateNarrationProfileRequest
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationVoiceProfile
+
+/api/production-projects/{id:guid}/narration/revisions/{revisionId:guid} GET
+  endereço id: Guid
+  endereço revisionId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationRevisionDetail
+
+/api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/audio GET
+  endereço id: Guid
+  endereço revisionId: Guid
+  responde File
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationAudioFile
+
+/api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/review POST
+  endereço id: Guid
+  endereço revisionId: Guid
+  aceita application/json ReviewNarrationRequest
+  lê ReviewNarrationRequest
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationState
+
+/api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/segments/{segmentId:guid}/audio GET
+  endereço id: Guid
+  endereço revisionId: Guid
+  endereço segmentId: Guid
+  responde File
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationAudioFile
+
+/api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/segments/{segmentId:guid}/review POST
+  endereço id: Guid
+  endereço revisionId: Guid
+  endereço segmentId: Guid
+  aceita application/json ReviewNarrationRequest
+  lê ReviewNarrationRequest
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationState
+
+/api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/spelling GET
+  endereço id: Guid
+  endereço revisionId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationSpelling
+
+/api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/takes GET
+  endereço id: Guid
+  endereço revisionId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationParagraphTakes[]
+
+/api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/transcript GET
+  endereço id: Guid
+  endereço revisionId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationTranscriptDetail
+
+/api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/transcription POST
+  endereço id: Guid
+  endereço revisionId: Guid
+  aceita application/json TranscribeNarrationRequest
+  lê TranscribeNarrationRequest
+  responde Json { code: string?; error: string? }
+  responde Ok NarrationTranscriptStatus
+
+/api/production-projects/{id:guid}/publication/ GET
+  endereço id: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok PublicationState
+
+/api/production-projects/{id:guid}/publication/outputs/{outputId:guid}/provenance GET
+  endereço id: Guid
+  endereço outputId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok PublicationProvenance
+
+/api/production-projects/{id:guid}/publication/packages POST
+  endereço id: Guid
+  consulta dryRun: bool??
+  aceita application/json ExportPublicationPackageRequest
+  lê ExportPublicationPackageRequest
+  responde Json { code: string?; error: string? }
+  responde Ok PublicationPackageMutation
+  responde Ok PublicationPackagePreview
+
+/api/production-projects/{id:guid}/publication/packages/{packageId:guid} GET
+  endereço id: Guid
+  endereço packageId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok PublicationPackageDetail
+
+/api/production-projects/{id:guid}/publication/packages/{packageId:guid}/download GET
+  endereço id: Guid
+  endereço packageId: Guid
+  responde File
+  responde Json { code: string?; error: string? }
+  responde Ok FileStream
+
+/api/production-projects/{id:guid}/publication/proposals GET
+  endereço id: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok PublicationProposals
+
+/api/production-projects/{id:guid}/publication/revisions POST
+  endereço id: Guid
+  consulta dryRun: bool??
+  aceita application/json CreatePublicationRevisionRequest
+  lê CreatePublicationRevisionRequest
+  responde Json { code: string?; error: string? }
+  responde Ok PublicationRevisionMutation
+  responde Ok PublicationRevisionPreview
+
+/api/production-projects/{id:guid}/publication/revisions/{revisionId:guid} GET
+  endereço id: Guid
+  endereço revisionId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok PublicationRevisionDetail
+
+/api/production-projects/{id:guid}/publication/revisions/{revisionId:guid}/review POST
+  endereço id: Guid
+  endereço revisionId: Guid
+  aceita application/json ReviewPublicationRevisionRequest
+  lê ReviewPublicationRevisionRequest
+  responde Json { code: string?; error: string? }
+  responde Ok PublicationRevisionMutation
+
+/api/production-projects/{id:guid}/publication/revisions/{revisionId:guid}/thumbnail/{outputId:guid}.png GET
+  endereço id: Guid
+  endereço revisionId: Guid
+  endereço outputId: Guid
+  responde File
+  responde Json { code: string?; error: string? }
+  responde Ok Byte[]
+
+/api/production-projects/{id:guid}/research/ GET
+  endereço id: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok ResearchDossierDetail
+
+/api/production-projects/{id:guid}/research/imports POST
+  endereço id: Guid
+  consulta dryRun: bool??
+  aceita application/json ImportResearchDossierRequest
+  lê ImportResearchDossierRequest
+  responde Json { code: string?; error: string? }
+  responde Ok ResearchDossierDetail
+  responde Ok ResearchDossierPreview
+
+/api/production-projects/{id:guid}/research/package GET
+  endereço id: Guid
+  escreve ResearchExportPackage
+  responde File
+  responde Json { code: string?; error: string? }
+  responde Ok ResearchExportPackage
+
+/api/production-projects/{id:guid}/research/revisions/{revisionId:guid} GET
+  endereço id: Guid
+  endereço revisionId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok ResearchDossierRevisionDetail
+
+/api/production-projects/{id:guid}/research/revisions/{revisionId:guid}/review POST
+  endereço id: Guid
+  endereço revisionId: Guid
+  aceita application/json ReviewResearchDossierRequest
+  lê ReviewResearchDossierRequest
+  responde Json { code: string?; error: string? }
+  responde Ok ResearchDossierDetail
+
+/api/production-projects/{id:guid}/revisions POST
+  endereço id: Guid
+  aceita application/json CreateProductionRevisionRequest
+  usa ProductionEndpoints.WriteAsync
+  lê CreateProductionRevisionRequest
+
+/api/production-projects/{id:guid}/revisions/{revisionId:guid}/review POST
+  endereço id: Guid
+  endereço revisionId: Guid
+  aceita application/json ReviewProductionRevisionRequest
+  usa ProductionEndpoints.WriteAsync
+  lê ReviewProductionRevisionRequest
+
+/api/production-projects/{id:guid}/script/ GET
+  endereço id: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok EnglishScriptState
+
+/api/production-projects/{id:guid}/script/imports/apply POST
+  endereço id: Guid
+  aceita application/json EnglishScriptImport
+  lê EnglishScriptImport
+  responde Json { code: string?; error: string? }
+  responde Ok EnglishScriptMutation
+
+/api/production-projects/{id:guid}/script/imports/preview POST
+  endereço id: Guid
+  aceita application/json EnglishScriptImport
+  lê EnglishScriptImport
+  responde Json { code: string?; error: string? }
+  responde Ok EnglishScriptImportPreview
+
+/api/production-projects/{id:guid}/script/package GET
+  endereço id: Guid
+  escreve EnglishScriptPackage
+  responde File
+  responde Json { code: string?; error: string? }
+  responde Ok EnglishScriptPackage
+
+/api/production-projects/{id:guid}/script/revisions/{revisionId:guid} GET
+  endereço id: Guid
+  endereço revisionId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok EnglishScriptRevisionDetail
+
+/api/production-projects/{id:guid}/script/revisions/{revisionId:guid}/review POST
+  endereço id: Guid
+  endereço revisionId: Guid
+  aceita application/json ReviewEnglishScriptRequest
+  lê ReviewEnglishScriptRequest
+  responde Json { code: string?; error: string? }
+  responde Ok EnglishScriptMutation
+
+/api/production-projects/{id:guid}/state GET
+  endereço id: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok ProductionState
+
+/api/production-projects/{id:guid}/timeline/ GET
+  endereço id: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok TimelineState
+
+/api/production-projects/{id:guid}/timeline/jobs POST
+  endereço id: Guid
+  consulta dryRun: bool??
+  aceita application/json EnqueueTimelineJobRequest
+  lê EnqueueTimelineJobRequest
+  responde Json { code: string?; error: string? }
+  responde Ok TimelineJobDetail
+  responde Ok TimelineJobPreview
+
+/api/production-projects/{id:guid}/timeline/music POST
+  responde Json { code: string?; error: string? }
+
+/api/production-projects/{id:guid}/timeline/outputs/{outputId:guid}/review POST
+  endereço id: Guid
+  endereço outputId: Guid
+  aceita application/json ReviewTimelineOutputRequest
+  lê ReviewTimelineOutputRequest
+  responde Json { code: string?; error: string? }
+  responde Ok TimelineOutputDetail
+
+/api/production-projects/{id:guid}/timeline/outputs/{outputId:guid}/video GET
+  endereço id: Guid
+  endereço outputId: Guid
+  responde File
+  responde Json { code: string?; error: string? }
+  responde Ok TimelineVideoFile
+
+/api/production-projects/{id:guid}/timeline/revisions POST
+  endereço id: Guid
+  aceita application/json CreateTimelineRevisionRequest
+  lê CreateTimelineRevisionRequest
+  responde Json { code: string?; error: string? }
+  responde Ok TimelineRevisionDetail
+
+/api/production-projects/{id:guid}/timeline/revisions/{revisionId:guid} GET
+  endereço id: Guid
+  endereço revisionId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok TimelineRevisionDetail
+
+/api/production-projects/{id:guid}/timeline/revisions/{revisionId:guid}/document GET
+  endereço id: Guid
+  endereço revisionId: Guid
+  escreve TimelineDocument
+  responde File
+  responde Json { code: string?; error: string? }
+  responde Ok TimelineDocument
+
+/api/production-projects/{id:guid}/timeline/template GET
+  endereço id: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok TimelineTemplate
+
+/api/production-projects/{id:guid}/video-plan GET
+  endereço id: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok VideoPlanProductionSource
+
+/api/projects GET
+  responde Ok ProjectDto[]
+
+/api/projects POST
+  responde BadRequest { error: string? }
+  responde Created ProjectDto
+
+/api/projects/local POST
+  corpo input: LocalSourceRequest
+  aceita application/json LocalSourceRequest
+  usa SourceEndpoints.RunAsync
+  responde Created ProjectDto
+  responde Ok ProjectDto
+
+/api/projects/{id:guid} DELETE
+  endereço id: Guid
+  responde Conflict { error: string? }
+  responde NotFound
+  responde Ok ProjectDeletionResult
+
+/api/projects/{id:guid} GET
+  endereço id: Guid
+  responde NotFound
+  responde Ok ProjectDetailsDto
+
+/api/projects/{id:guid}/analyses GET
+  endereço id: Guid
+  responde Ok AnalysisRunDto[]
+
+/api/projects/{id:guid}/analysis-package GET
+  endereço id: Guid
+  consulta minimumDurationSeconds: double??
+  consulta maximumDurationSeconds: double??
+  consulta minimumSpokenWordCount: int??
+  consulta minimumSpeechCoverageRatio: double??
+  responde BadRequest { error: string? }
+  responde File
+  responde NotFound
+
+/api/projects/{id:guid}/candidate-imports POST
+  endereço id: Guid
+  responde BadRequest { error: string? }
+  responde Created { analysis: AnalysisRunDto?; errors: CandidateValidationError[]?; alreadyImported: bool }
+  responde NotFound
+  responde Ok { analysis: AnalysisRunDto?; errors: CandidateValidationError[]?; alreadyImported: bool }
+  responde UnprocessableEntity { error: string?; errors: CandidateValidationError[]? }
+
+/api/projects/{id:guid}/clips GET
+  endereço id: Guid
+  responde Ok ClipDto[]
+
+/api/projects/{id:guid}/clips POST
+  endereço id: Guid
+  corpo input: CreateClipRequest
+  aceita application/json CreateClipRequest
+  responde BadRequest { error: string? }
+  responde Created ClipDto
+  responde NotFound
+
+/api/projects/{id:guid}/clips/batch POST
+  endereço id: Guid
+  corpo input: CreateClipBatchRequest
+  aceita application/json CreateClipBatchRequest
+  responde Accepted { clips: ClipDto[]?; jobs: JobDto[]?; failures: ClipPreparationFailure[]? }
+  responde BadRequest { error: string? }
+  responde NotFound
+
+/api/projects/{id:guid}/jobs/active GET
+  endereço id: Guid
+  responde Ok { job: JobDto? }
+
+/api/projects/{id:guid}/transcribe POST
+  endereço id: Guid
+  responde Accepted JobDto
+  responde BadRequest { error: string? }
+  responde NotFound
+
+/api/projects/{id:guid}/transcript GET
+  endereço id: Guid
+  responde File
+  responde NotFound
+
+/api/projects/{id:guid}/video GET
+  endereço id: Guid
+  responde File
+  responde NotFound
+
+/api/projects/{id:guid}/waveform GET
+  endereço id: Guid
+  responde BadRequest { error: string? }
+  responde File
+  responde NotFound
+
+/api/projects/{projectId:guid}/sequence/ GET
+  endereço projectId: Guid
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceState
+
+/api/projects/{projectId:guid}/sequence/broll-assets/ GET
+  endereço projectId: Guid
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceBrollAsset[]
+
+/api/projects/{projectId:guid}/sequence/broll-assets/ POST
+  endereço projectId: Guid
+  até 268500992 bytes
+  usa SequenceEndpoints.RunResultAsync
+  escreve Entry
+  responde Ok SequenceBrollAsset
+
+/api/projects/{projectId:guid}/sequence/broll-assets/{assetId}/content GET
+  endereço projectId: Guid
+  endereço assetId: string
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/capabilities GET
+  endereço projectId: Guid
+  até 32768 bytes
+  responde Ok
+
+/api/projects/{projectId:guid}/sequence/color/cube POST
+  corpo grade: JsonElement
+  consulta frame: long??
+  consulta size: int??
+  consulta licenseConfirmed: bool??
+  aceita application/json JsonElement
+  até 196608 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/color/notices POST
+  endereço projectId: Guid
+  corpo grade: JsonElement
+  consulta size: int??
+  aceita application/json JsonElement
+  até 196608 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceColorNotices
+
+/api/projects/{projectId:guid}/sequence/color/range POST
+  endereço projectId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 196608 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê ColorWhiteRequest
+  responde Ok ColorRange
+
+/api/projects/{projectId:guid}/sequence/color/skin-mask POST
+  corpo skin: SkinMaskRequest
+  aceita application/json SkinMaskRequest
+  até 196608 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok GradeMask
+
+/api/projects/{projectId:guid}/sequence/color/source GET
+  endereço projectId: Guid
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceColorSource
+
+/api/projects/{projectId:guid}/sequence/color/table POST
+  endereço projectId: Guid
+  corpo grade: JsonElement
+  consulta frame: long??
+  consulta draft: bool??
+  aceita application/json JsonElement
+  até 196608 bytes
+  usa SequenceEndpoints.RunResultAsync
+  escreve ColorSteps
+  responde Bytes
+
+/api/projects/{projectId:guid}/sequence/color/white POST
+  endereço projectId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 196608 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê ColorWhiteRequest
+  responde Ok ColorWhite
+
+/api/projects/{projectId:guid}/sequence/current PUT
+  endereço projectId: Guid
+  corpo input: SelectSequenceRequest
+  aceita application/json SelectSequenceRequest
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceRevision
+
+/api/projects/{projectId:guid}/sequence/montage/apply POST
+  endereço projectId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 262144 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê ClipMontage
+  responde Ok MontageResponse
+
+/api/projects/{projectId:guid}/sequence/montage/preview POST
+  endereço projectId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 262144 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê ClipMontage
+  responde Ok MontageResponse
+
+/api/projects/{projectId:guid}/sequence/montage/preview/frame POST
+  endereço projectId: Guid
+  consulta frame: long
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 262144 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê ClipMontage
+  responde File
+
+/api/projects/{projectId:guid}/sequence/music-assets/ GET
+  endereço projectId: Guid
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceMusicAsset[]
+
+/api/projects/{projectId:guid}/sequence/music-assets/ POST
+  endereço projectId: Guid
+  até 268500992 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceMusicAsset
+
+/api/projects/{projectId:guid}/sequence/music-assets/{assetId}/content GET
+  endereço projectId: Guid
+  endereço assetId: string
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/operations/apply POST
+  endereço projectId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 196608 bytes
+  usa SequenceAssemblyContract.Parse
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok AssemblyResult
+
+/api/projects/{projectId:guid}/sequence/operations/preview POST
+  endereço projectId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 196608 bytes
+  usa SequenceAssemblyContract.Parse
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok AssemblyResult
+
+/api/projects/{projectId:guid}/sequence/operations/preview/broll/{insertionId:guid} POST
+  endereço projectId: Guid
+  endereço insertionId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 196608 bytes
+  usa SequenceAssemblyContract.Parse
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/operations/preview/caption/{operationIndex:int} POST
+  endereço projectId: Guid
+  endereço operationIndex: int
+  consulta frame: long??
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 196608 bytes
+  usa SequenceAssemblyContract.Parse
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/operations/preview/graphics/{itemId:guid} POST
+  endereço projectId: Guid
+  endereço itemId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 196608 bytes
+  usa SequenceAssemblyContract.Parse
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/operations/preview/zoom/{operationIndex:int} POST
+  endereço projectId: Guid
+  endereço operationIndex: int
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 196608 bytes
+  usa SequenceAssemblyContract.Parse
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/revisions POST
+  endereço projectId: Guid
+  corpo input: SaveSequenceRequest
+  aceita application/json SaveSequenceRequest
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceRevision
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid} GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceRevision
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/color/auto POST
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 1048576 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê ColorAutoRequest
+  responde Ok ColorProposalList
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/color/match POST
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 1048576 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê ColorMatchRequest
+  responde Ok ColorProposalList
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/color/skin POST
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 1048576 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê ColorSkinRequest
+  responde Ok ColorProposalList
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/export-estimate GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceExportEstimate
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/review-context GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  consulta startFrame: long??
+  consulta endFrame: long??
+  consulta baseRevisionId: Guid??
+  consulta transcriptId: Guid??
+  consulta jobId: Guid??
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceReviewContext
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/ GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceReviewJob[]
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/ POST
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê SequenceReviewRequest
+  responde Accepted SequenceReviewJob
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid} GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço jobId: Guid
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceReviewJob
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/alerts/ GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço jobId: Guid
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequencePerceptionView
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/alerts/{alertId} GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço jobId: Guid
+  endereço alertId: string
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceAlertView
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/alerts/{alertId}/decisions POST
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço jobId: Guid
+  endereço alertId: string
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê SequenceAlertDecisionRequest
+  responde Ok SequenceAlertDecisionEntry
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/alerts/{alertId}/frames/{frame:long} GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço jobId: Guid
+  endereço alertId: string
+  endereço frame: long
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/artifact GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço jobId: Guid
+  consulta download: bool??
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/audio-level/{side} GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço jobId: Guid
+  endereço side: string
+  consulta download: bool??
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/audio-recovery/{side} GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço jobId: Guid
+  endereço side: string
+  consulta download: bool??
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/pause-cut/{side} GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço jobId: Guid
+  endereço side: string
+  consulta download: bool??
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/reframing/frames/{frame:long}/{side} GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço jobId: Guid
+  endereço frame: long
+  endereço side: string
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/voice-comparison/{side} GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço jobId: Guid
+  endereço side: string
+  consulta download: bool??
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/wait GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço jobId: Guid
+  consulta afterStatus: string?
+  consulta afterProgress: int??
+  consulta timeoutSeconds: int??
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceReviewJob
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/segments/{segmentId:guid}/caption-background GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço segmentId: Guid
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço segmentId: Guid
+  consulta frame: long
+  consulta final: bool??
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame POST
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço segmentId: Guid
+  consulta frame: long
+  consulta clock: long??
+  consulta final: bool??
+  corpo grade: JsonElement
+  aceita application/json JsonElement
+  até 393216 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/mask POST
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço segmentId: Guid
+  consulta frame: long
+  consulta layer: string
+  consulta clock: long??
+  corpo grade: JsonElement
+  aceita application/json JsonElement
+  até 196608 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/transcripts GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok AssemblyTranscriptInfo[]
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/transcripts/{transcriptId:guid}/words GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço transcriptId: Guid
+  consulta startIndex: int??
+  consulta count: int??
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok AssemblyWords
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/ GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  consulta offset: int??
+  consulta limit: int??
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceVariantPage
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/ POST
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê SequenceVariantRequest
+  responde Created SequenceVariantResult
+  responde Ok SequenceVariantResult
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/preview POST
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê SequenceVariantRequest
+  responde Ok SequenceVariantPreview
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/{id:guid} GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço id: Guid
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde Ok SequenceVariantResult
+
+/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/{id:guid}/files/{name} GET
+  endereço projectId: Guid
+  endereço revisionId: Guid
+  endereço id: Guid
+  endereço name: string
+  consulta download: bool??
+  até 32768 bytes
+  usa SequenceEndpoints.RunResultAsync
+  responde File
+
+/api/projects/{projectId:guid}/source-frame GET
+  endereço projectId: Guid
+  consulta seconds: decimal
+  usa SourceEndpoints.RunAsync
+  responde File
+
+/api/projects/{projectId:guid}/source-pieces/ GET
+  endereço projectId: Guid
+  usa SourceEndpoints.RunAsync
+  responde Ok SourcePiecesState
+
+/api/projects/{projectId:guid}/source-pieces/ POST
+  endereço projectId: Guid
+  corpo input: KeepSourceRequest
+  aceita application/json KeepSourceRequest
+  usa SourceEndpoints.RunAsync
+  responde Accepted SourcePiecesState
+
+/api/projects/{projectId:guid}/source-pieces/{retentionId:guid}/release POST
+  endereço projectId: Guid
+  endereço retentionId: Guid
+  corpo input: ReleaseSourceRequest
+  aceita application/json ReleaseSourceRequest
+  usa SourceEndpoints.RunAsync
+  responde Ok SourceReleaseResult
+
+/api/radar/ GET
+  responde Ok RadarWorkspace
+
+/api/radar/ideas/export GET
+  escreve { contract: string?; version: int; ideas: RadarIdeaEntry[]? }
+  responde File
+
+/api/radar/ideas/{mode}/{key}/status PUT
+  endereço mode: string
+  endereço key: string
+  usa RadarEndpoints.Handle
+  lê RadarStatusUpdate
+  responde Ok { status: string? }
+
+/api/radar/imports/apply POST
+  usa RadarEndpoints.Handle
+  usa RadarStore.ImportAsync
+  responde Ok RadarImportResult
+
+/api/radar/imports/preview POST
+  usa RadarEndpoints.Handle
+  usa RadarStore.ImportAsync
+  responde Ok RadarImportResult
+
+/api/radar/runs/{id:guid}/captures/{name} GET
+  endereço id: Guid
+  endereço name: string
+  usa RadarEndpoints.Download
+
+/api/radar/runs/{id:guid}/package GET
+  endereço id: Guid
+  usa RadarEndpoints.Download
+
+/api/radar/runs/{id:guid}/references/ GET
+  endereço id: Guid
+  responde NotFound
+  responde Ok RadarReferenceWorkspace
+
+/api/radar/runs/{id:guid}/references/ POST
+  endereço id: Guid
+  usa RadarEndpoints.Handle
+  lê RadarReferenceRequest
+  responde Accepted RadarReferenceBatchDto
+
+/api/radar/runs/{id:guid}/references/{batchId:guid}/briefing GET
+  endereço id: Guid
+  endereço batchId: Guid
+  usa RadarEndpoints.Download
+
+/api/radar/runs/{id:guid}/references/{batchId:guid}/items/{index:int}/media GET
+  endereço id: Guid
+  endereço batchId: Guid
+  endereço index: int
+  responde File
+  responde NotFound
+
+/api/radar/runs/{id:guid}/references/{batchId:guid}/items/{index:int}/retry POST
+  endereço id: Guid
+  endereço batchId: Guid
+  endereço index: int
+  usa RadarEndpoints.Handle
+  responde NotFound
+  responde Ok RadarReferenceBatchDto
+
+/api/radar/runs/{id:guid}/references/{batchId:guid}/manifest GET
+  endereço id: Guid
+  endereço batchId: Guid
+  usa RadarEndpoints.Download
+
+/api/radar/runs/{id:guid}/report GET
+  endereço id: Guid
+  usa RadarEndpoints.Download
+
+/api/radar/runs/{id:guid}/scripts/{key} GET
+  endereço id: Guid
+  endereço key: string
+  usa RadarEndpoints.Download
+
+/api/test-providers/sandbox/performance-imports POST
+  corpo input: CreateSandboxPerformanceRequest
+  aceita application/json CreateSandboxPerformanceRequest
+  responde BadRequest { error: string? }
+  responde Created SandboxPerformanceImportResult
+  responde Ok SandboxPerformanceImportResult
+  responde UnprocessableEntity { error: string?; errors: CandidateValidationError[]? }
+
+/api/vertical-ads/ GET
+  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  responde Ok VerticalAdSummary[]
+
+/api/vertical-ads/tracks GET
+  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  responde Ok VerticalAdTrackCatalogDto
+
+/api/vertical-ads/{slug} GET
+  endereço slug: string
+  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  responde Ok VerticalAdDetail
+
+/api/vertical-ads/{slug}/listening/{itemId}/decision POST
+  endereço slug: string
+  endereço itemId: string
+  aceita application/json VerticalAdDecisionRequest
+  lê VerticalAdDecisionRequest
+  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  responde Ok VerticalAdDecisionDto
+
+/api/vertical-ads/{slug}/music-jobs GET
+  endereço slug: string
+  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  responde Ok VerticalAdMusicJobDto[]
+
+/api/vertical-ads/{slug}/music-jobs POST
+  endereço slug: string
+  consulta dryRun: bool??
+  aceita application/json VerticalAdMusicJobRequest
+  lê VerticalAdMusicJobRequest
+  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  responde Ok VerticalAdMusicJobDto
+  responde Ok VerticalAdMusicJobPreview
+
+/api/vertical-ads/{slug}/preview GET
+  endereço slug: string
+  responde File
+  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  responde Ok string
+
+/api/vertical-ads/{slug}/speakers GET
+  endereço slug: string
+  consulta map: string?
+  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  responde Ok VerticalAdSpeakerMapDto
+
+/api/vertical-ads/{slug}/speakers/gaze GET
+  endereço slug: string
+  consulta map: string?
+  consulta path: string?
+  responde File
+  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  responde Ok string
+
+/api/vertical-ads/{slug}/video GET
+  endereço slug: string
+  consulta output: Guid??
+  responde File
+  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  responde Ok string
+
+/api/video-plans/ GET
+  consulta q: string?
+  consulta status: string?
+  consulta series: string?
+  consulta targetFrom: DateOnly??
+  consulta targetTo: DateOnly??
+  responde Json { code: string?; error: string? }
+  responde Ok VideoPlanSummary[]
+
+/api/video-plans/ POST
+  consulta dryRun: bool??
+  aceita application/json CreateVideoPlanRequest
+  usa VideoPlanEndpoints.WriteOrPreviewAsync
+  lê CreateVideoPlanRequest
+
+/api/video-plans/{id:guid} GET
+  endereço id: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok VideoPlanDetail
+
+/api/video-plans/{id:guid}/context GET
+  endereço id: Guid
+  responde File
+  responde Json { code: string?; error: string? }
+  responde Ok string
+
+/api/video-plans/{id:guid}/handoff POST
+  endereço id: Guid
+  consulta dryRun: bool??
+  aceita application/json HandoffVideoPlanRequest
+  usa VideoPlanEndpoints.WriteOrPreviewAsync
+  lê HandoffVideoPlanRequest
+
+/api/video-plans/{id:guid}/package GET
+  endereço id: Guid
+  escreve VideoPlanPackage
+  responde File
+  responde Json { code: string?; error: string? }
+  responde Ok VideoPlanPackage
+
+/api/video-plans/{id:guid}/package/apply POST
+  endereço id: Guid
+  aceita application/json ApplyVideoPlanPackageRequest
+  lê ApplyVideoPlanPackageRequest
+  responde Created VideoPlanDetail
+  responde Json { code: string?; error: string? }
+  responde Ok VideoPlanDetail
+
+/api/video-plans/{id:guid}/package/preview POST
+  endereço id: Guid
+  aceita application/json ApplyVideoPlanPackageRequest
+  lê ApplyVideoPlanPackageRequest
+  responde Json { code: string?; error: string? }
+  responde Ok VideoPlanPreview
+
+/api/video-plans/{id:guid}/revisions POST
+  endereço id: Guid
+  consulta dryRun: bool??
+  aceita application/json ReviseVideoPlanRequest
+  usa VideoPlanEndpoints.WriteOrPreviewAsync
+  lê ReviseVideoPlanRequest
+
+/api/video-plans/{id:guid}/revisions/{revisionId:guid} GET
+  endereço id: Guid
+  endereço revisionId: Guid
+  responde Json { code: string?; error: string? }
+  responde Ok VideoPlanRevisionDetail
+
+/api/video-plans/{id:guid}/theme-review POST
+  endereço id: Guid
+  consulta dryRun: bool??
+  aceita application/json ReviewVideoPlanThemeRequest
+  usa VideoPlanEndpoints.WriteOrPreviewAsync
+  lê ReviewVideoPlanThemeRequest
+
+---- ajudantes ----
+
+AnimationEndpoints.Handle
+  responde Json { code: string?; error: string? }
+  responde Json { code: string?; error: string?; assetId: string? }
+  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
+  responde Json { code: string?; error: string?; expected: string?; actual: string? }
+  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
+  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
+  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
+  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
+  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+
+AnimationEndpoints.StatusBody
+  monta { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }
+  monta { job: JobDto?; projectId: Guid; revisionId: Guid; profile: string?; overlay: AnimationRenderOverlay?; output: { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }?; failure: AnimationRenderFailure?; lint: { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }?; next: string? }
+  monta { video: string?; frameHashes: string?; sha256: string?; bytes: long; probe: AnimationProbeResult?; encoder: string?; captureMethod: string?; elapsedMs: long?; warnings: AnimationRenderWarning[]?; audio: AnimationMixReport?; environment: JsonNode?; completedAt: DateTimeOffset; resumedFrames: int? }
+
+AnimationEndpoints.Summary
+  monta { durationFrames: int; durationSeconds: double; fps: int; brand: string?; documentVersion: int; narration: bool; musicTrackId: string?; sonify: bool; scenes: { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }[]? }
+  monta { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }
+
+MotionEndpoints.Handle
+  responde BadRequest { error: string? }
+  responde Conflict { error: string? }
+  responde NotFound { error: string? }
+  responde Problem
+
+OpportunityEndpoints.ExecuteAsync
+  responde BadRequest { code: string?; error: string? }
+  responde Json { code: string?; error: string? }
+
+ProductionEndpoints.WriteAsync
+  responde Created ProductionDetail
+  responde Json { code: string?; error: string? }
+  responde Ok ProductionDetail
+
+RadarEndpoints.Download
+  responde File
+  responde NotFound
+
+RadarEndpoints.Handle
+  responde BadRequest { error: string? }
+  responde Conflict { error: string? }
+  responde Json { error: string? }
+  responde NotFound { error: string? }
+
+RadarStore.ImportAsync
+  escreve { id: Guid; mode: string?; researchedAt: DateTimeOffset; importedAt: DateTimeOffset; sha256: string? }
+  lê RadarResearch
+
+SequenceAssemblyContract.Parse
+  lê AssemblyOperation
+  lê Envelope
+
+SequenceEndpoints.RunResultAsync
+  responde BadRequest Refused
+  responde BadRequest RefusedOperation
+  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
+  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
+  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
+  responde Conflict { error: string? }
+  responde Json { code: string?; error: string? }
+  responde NotFound Refused
+  responde UnprocessableEntity Refused
+  responde UnprocessableEntity { error: string? }
+
+SourceEndpoints.RunAsync
+  responde BadRequest { error: string? }
+  responde Conflict { error: string? }
+  responde NotFound { error: string? }
+  responde UnprocessableEntity { error: string? }
+
+VideoPlanEndpoints.WriteOrPreviewAsync
+  responde Created VideoPlanDetail
+  responde Json { code: string?; error: string? }
+  responde Ok VideoPlanDetail
+  responde Ok VideoPlanPreview
+
+---- tipos ----
+
+AddTrack { trackId: string; kind: string; name: string }
+AnalysisRunDto { id: Guid; projectId: Guid; transcriptRevisionId: Guid; status: string; provider: string; model: string; promptVersion: string; rubricVersion: string; candidateSchemaVersion: int; contentType: string; effectiveContentType: string; contentTypeSource: string; rankingPolicyVersion: string; rankingRubricVersion: string; objectiveSignalVersion: string; rankingPolicyFingerprint: string; audioSignalStatus: string; audioSignalError: string?; requestedCandidateCount: int; analysisFingerprint: string; rawResponsePolicy: string; errorMessage: string?; createdAt: DateTimeOffset; startedAt: DateTimeOffset?; completedAt: DateTimeOffset?; totalChunks: int; completedChunks: int; failedChunks: int; candidateCount: int; validationErrors: CandidateValidationError[]; timings: {string: PipelineStageTiming} }
+AnimationAssetVideo { width: int; height: int; durationSeconds: double? }
+AnimationEntryReference { id: string; version: int }
+AnimationEnvironmentComponent { name: string; ok: bool; code: string?; message: string?; hint: string?; detail: string? }
+AnimationEnvironmentReport { ready: bool; components: AnimationEnvironmentComponent[] }
+AnimationIssue { severity: string; code: string; path: string; message: string; expected: JsonNode? às vezes; actual: JsonNode? às vezes; hint: string? às vezes; frame: int? às vezes; isError: bool às vezes só entra }
+AnimationLottieInfo { width: double; height: double; frameRate: double; frames: int }
+AnimationMixReport { sources: string[]; normalization: string; inputIntegratedLufs: double?; inputTruePeakDb: double?; outputIntegratedLufs: double?; outputTruePeakDb: double? }
+AnimationMusicTrack { trackId: string; available: bool; durationSeconds: double? }
+AnimationPackageRequest { language: string obrigatório; brief: string?; narrationRevisionId: Guid?; transcriptRevisionId: Guid?; brand: string?; e mais nada }
+AnimationPlayerAsset { kind: string; url: string; frames: AnimationPlayerFrames?; data: JsonElement? }
+AnimationPlayerFrames { urlPattern: string; count: int; fps: int }
+AnimationProbeResult { videoCodec: string?; width: int; height: int; pixelFormat: string?; frameRate: string?; averageFrameRate: string?; frames: long?; durationSeconds: double; colorSpace: string?; colorPrimaries: string?; colorTransfer: string?; colorRange: string?; audioStreams: int; audioCodec: string?; audioSampleRate: int?; audioChannels: int? }
+AnimationProject { id: Guid; name: string; currentRevisionId: Guid?; revisionCount: int; createdAt: DateTimeOffset; updatedAt: DateTimeOffset; format: string? às vezes }
+AnimationProjectDetail { project: AnimationProject; revisions: AnimationRevision[] }
+AnimationRenderFailure { code: string; message: string; exitCode: int?; detail: JsonNode?; stderrTail: string[]; garbageLines: int; garbageSamples: string[]; warnings: AnimationRenderWarning[]; failedAt: DateTimeOffset }
+AnimationRenderOverlay { startFrame: int; endFrame: int; frames: int às vezes só entra }
+AnimationRenderWarning { code: string; message: string }
+AnimationRevision { id: Guid; projectId: Guid; number: int; documentSha256: string; documentBytes: long; manifestSha256: string; durationFrames: int; sceneCount: int; warnings: AnimationIssue[]; createdAt: DateTimeOffset }
+ApplyVideoPlanPackageRequest { package: VideoPlanPackage?; actor: ProductionActor?; previewToken: string?; e mais nada }
+AssemblyCaptionPreview { operationIndex: int; startFrame: long; endFrame: long }
+AssemblyChangeSet<Guid> { added: Guid[]; removed: Guid[]; changed: Guid[] }
+AssemblyChangeSet<String> { added: string[]; removed: string[]; changed: string[] }
+AssemblyDiff { fromVersion: int; toVersion: int; beforeFrames: long; afterFrames: long; segments: AssemblyChangeSet<Guid>; tracks: AssemblyChangeSet<String> }
+AssemblyFade { inFrames: long; outFrames: long }
+AssemblyOperation { op=split: SplitSegment; op=trim: TrimSegment; op=extend: ExtendSegment; op=move: MoveSegment; op=insert: InsertSegment; op=delete: DeleteSegment; op=add-track: AddTrack; op=route: RouteSegment; op=fade: SetFade; op=captions: SetCaptions; op=put-caption: PutCaption; op=layout-caption: LayoutCaption; op=delete-caption: DeleteCaption; op=word-captions: WordCaptions; op=finish-video: SetVideoFinish; op=zoom: ZoomSegment; op=finish-audio: SetAudioFinish; op=finish-text: SetTextFinish; op=mix-track: SetTrackMix; op=put-broll: PutBroll; op=delete-broll: DeleteBroll; op=put-graphics: PutGraphics; op=delete-graphics: DeleteGraphics; op=put-title: PutTitle; op=delete-title: DeleteTitle; op=put-music: PutMusic; op=delete-music: DeleteMusic; op=fast-fade: SetFastFade; op=grade-sequence: SetSequenceGrade; op=undo: UndoAssembly; op=redo: RedoAssembly }
+AssemblyResult { revision: SequenceRevisionInfo?; document: SequenceDocument; diff: AssemblyDiff; zoomPreviews: AssemblyZoomPreview[]? às vezes; captionPreviews: AssemblyCaptionPreview[]? às vezes; warnings: SequenceTextWarning[]? às vezes }
+AssemblyRoute { trackId: string; fade: AssemblyFade? }
+AssemblySegment { input: SequenceSegmentInput; startFrame: long; video: AssemblyRoute?; audio: AssemblyRoute?; captionsEnabled: bool; wordSelection: WordRange?; videoFinish: TimedFinish<VideoFinish>? às vezes; audioFinish: TimedFinish<AudioFinish>? às vezes; textFinish: TimedFinish<TextFinish>? às vezes; fastFade: bool? às vezes; rest: SegmentRest? às vezes; length: long às vezes só entra; endFrame: long às vezes só entra }
+AssemblyTrack { id: string; kind: string; name: string; mix: TrackMix? às vezes }
+AssemblyTranscriptInfo { id: Guid; contentHash: string; wordCount: int; isCurrent: bool }
+AssemblyWord { index: int; startSeconds: decimal; endSeconds: decimal; text: string }
+AssemblyWords { transcript: AssemblyTranscriptInfo; startIndex: int; words: AssemblyWord[] }
+AssemblyZoomPreview { operationIndex: int; frames: ZoomFrames }
+AudioFinish { keys: {string: FinishKey[]}?; voice: VoiceFinish? às vezes }
+CancelProductionRequest { confirmed: bool; reason: string?; actor: ProductionActor?; e mais nada }
+CandidateValidationError { code: string; path: string; message: string }
+CaptionHighlight { color: string obrigatório; scale: double obrigatório; box: CaptionWordBox? às vezes }
+CaptionPosition { x: double obrigatório; y: double obrigatório }
+CaptionRest { maxWords: int? às vezes; position: CaptionPosition? às vezes; texts: CaptionWordText[]? às vezes; cues: SequenceCaption[]? às vezes; gone: string[]? às vezes; all: bool às vezes }
+CaptionStyleOptions { fontName: string?; textColor: string?; highlightColor: string?; fontSize: int?; position: string? }
+CaptionWord { index: int obrigatório; startSeconds: decimal obrigatório; endSeconds: decimal obrigatório; text: string obrigatório; shown: int? às vezes }
+CaptionWordBox { color: string obrigatório; radius: double obrigatório; paddingX: double obrigatório; paddingY: double obrigatório; moveFrames: int obrigatório; overshoot: double obrigatório; border: double? às vezes; enterScale: double? às vezes }
+CaptionWordText { wordIndex: int obrigatório; text: string obrigatório }
+ClipAppearance { background: string; showNumber: bool; showTitle: bool; showProgress: bool; e mais nada }
+ClipCandidateDto { id: Guid; analysisRunId: Guid; transcriptRevisionId: Guid; startWordIndex: int; endWordIndex: int; startSeconds: double; endSeconds: double; title: string; hook: string; justification: string; narrativeRecipe: string; narrativeElementsJson: string; evidenceJson: string; editorialScore: double?; rankingPosition: int?; rankingState: string; rankingExplanationJson: string; rankingPolicyVersion: string; rankingPolicyFingerprint: string; hookStrengthScore: double; selfContainmentScore: double; payoffScore: double; clarityScore: double; valueScore: double; pacingScore: double; contentFitScore: double; objectiveSignalsJson: string; deduplicationGroupId: Guid?; deduplicationState: string; deduplicationReason: string?; reviewState: string; promotedClipId: Guid?; isFromCurrentTranscript: bool }
+ClipDto { id: Guid; projectId: Guid; sequenceNumber: int; title: string; description: string; startSeconds: double; endSeconds: double; subtitlesEnabled: bool; captionStyle: string; captionStyleOptions: CaptionStyleOptions; status: string; hasOutput: bool; errorMessage: string?; createdAt: DateTimeOffset; appearance: ClipAppearance? }
+ClipMontage { contract: string?; version: int?; requestId: Guid?; expectedCurrentRevisionId: Guid?; name: string?; source: MontageSource?; transcript: MontageTranscript?; segments: MontageSegment[]?; captions: MontageCaptions?; titles: MontageTitle[]?; volume: MontageVolume?; voice: VoiceFinish? às vezes; music: MontageMusic? às vezes; format: string? às vezes; original: PictureFit? às vezes }
+ClipPerformanceObservationDto { id: Guid; batchId: Guid; clipId: Guid; provider: string; campaignId: string?; assetId: string?; observedAt: DateTimeOffset; views: long; impressions: long; clicks: long; likes: long; comments: long; shares: long; watchTimeSeconds: double?; spend: decimal?; currency: string?; originCandidateId: Guid?; originSkillVersion: string? }
+ClipPreparationFailure { index: int; error: string }
+ColorAutoRequest { segments: ColorAutoTarget[]?; e mais nada }
+ColorAutoTarget { segmentId: Guid obrigatório; grade: JsonElement?; layerId: string?; beforeLayer: string?; neutral: ColorRegion?; skin: ColorRegion?; e mais nada }
+ColorDifference { before: double; after: double }
+ColorLook { rgb: double[]; black: double; middle: double; white: double; chroma: double; cut: double }
+ColorLut { sha256: string; fileName: string; bytes: long; is3D: bool; size: int; title: string; creator: string; license: string; licenseUrl: string?; sourceUrl: string?; authorization: string; accessedAt: DateOnly; restrictions: string?; role: string; expects: string; produces: string; notes: string[]; importedAt: DateTimeOffset; retired: bool }
+ColorMatchPair { name: string obrigatório; subject: string obrigatório; reference: ColorRegion obrigatório; shot: ColorRegion obrigatório; e mais nada }
+ColorMatchRequest { reference: ColorReference obrigatório; segments: ColorMatchTarget[]?; e mais nada }
+ColorMatchTarget { segmentId: Guid obrigatório; grade: JsonElement?; layerId: string?; beforeLayer: string?; regions: ColorMatchPair[]?; e mais nada }
+ColorProposal { segmentId: Guid; status: string; problem: string?; layers: ColorProposedLayer[]; grade: GradeDocument?; operation: AssemblyOperation?; confidence: double; notes: string[]; before: ColorLook?; after: ColorLook?; regions: ColorRegionLook[]; frames: long[]; difference: ColorDifference? às vezes; conversion: SequenceColorSource? às vezes; skin: ColorSkinLook? às vezes; refusal: EditRefusal? às vezes }
+ColorProposalList { revisionId: Guid; segments: ColorProposal[] }
+ColorProposedLayer { layer: GradeLayer; controls: ProposedControl[] }
+ColorRange { values: {string: double} }
+ColorReference { segmentId: Guid obrigatório; grade: JsonElement?; skin: ColorRegion?; projectId: Guid?; revisionId: Guid?; notLog: bool?; e mais nada }
+ColorRegion { frame: long obrigatório; x: double obrigatório; y: double obrigatório; width: double obrigatório; height: double obrigatório; e mais nada }
+ColorRegionLook { name: string; subject: string; frame: long; before: double[]; after: double[]; reference: double[]? às vezes; difference: ColorDifference? às vezes }
+ColorSkinLook { before: SkinTone; after: SkinTone }
+ColorSkinRequest { segmentId: Guid obrigatório; skin: ColorRegion obrigatório; grade: JsonElement?; layerId: string?; beforeLayer: string?; skinLayerId: string?; neutral: ColorRegion?; reference: ColorReference?; person: bool?; face: GradeMaskPart?; e mais nada }
+ColorStep { tables: int; fromBase: bool; layer: string?; strength: double }
+ColorSteps { base: int; steps: ColorStep[] }
+ColorWhite { temperature: double; tint: double }
+ColorWhiteRequest { grade: JsonElement obrigatório; layer: string obrigatório; pixels: int[][] obrigatório; frame: long; e mais nada }
+CreateClipBatchRequest { clips: CreateClipRequest[]; requestId: string? }
+CreateClipRequest { title: string?; startSeconds: double; endSeconds: double; subtitlesEnabled: bool; captionStyle: string; captionStyleOptions: CaptionStyleOptions?; appearance: ClipAppearance? }
+CreateEditRevisionRequest { expectedCurrentRevisionId: Guid?; document: EditDocument }
+CreateNarrationProfileRequest { expectedScriptRevisionId: Guid; modelId: string?; voice: string?; speed: decimal; language: string?; actor: ProductionActor?; seed: int?; style: string?; e mais nada }
+CreateNarrationTestRequest { modelId: string?; voice: string?; language: string?; texts: string[]?; speed: decimal; seed: int?; style: string?; pauseAfterMilliseconds: int; transcribe: bool; actor: ProductionActor?; e mais nada }
+CreateProductionRequest { brief: ProductionBrief?; actor: ProductionActor?; e mais nada }
+CreateProductionRevisionRequest { brief: ProductionBrief?; expectedRevisionId: Guid; actor: ProductionActor?; e mais nada }
+CreateProject { name: string obrigatório }
+CreatePublicationRevisionRequest { expectedScriptRevisionId: Guid; expectedRevisionId: Guid? obrigatório; document: PublicationEditorialDocument; actor: ProductionActor?; e mais nada }
+CreateSandboxPerformanceRequest { clipIds: Guid[]?; testModeConfirmed: bool; scenario: string? }
+CreateTimelineRevisionRequest { expectedRevisionId: Guid? obrigatório; document: TimelineDocument?; actor: ProductionActor?; e mais nada }
+CreateVideoPlanRequest { document: VideoPlanDocument?; actor: ProductionActor?; e mais nada }
+DeleteBroll { id: Guid obrigatório }
+DeleteCaption { segmentId: Guid; cueId: string }
+DeleteGraphics { id: Guid obrigatório }
+DeleteMusic {  }
+DeleteSegment { segmentId: Guid; gap: string }
+DeleteTitle { id: Guid obrigatório }
+DependencyStatus { name: string; required: bool; installed: bool; version: string?; note: string?; health: YtDlpHealth? }
+DownloadBatchDto { id: Guid; createdAt: DateTimeOffset; items: DownloadBatchItemDto[] }
+DownloadBatchItemDto { index: int; url: string; format: string; quality: string?; status: string; error: string?; projectId: Guid?; job: JobDto?; canRetry: bool; startSeconds: double?; endSeconds: double? }
+DownloadBatchItemRequest { url: string?; format: string?; quality: string?; authorizationConfirmed: bool; authorizationType: string?; authorizationNotes: string?; startSeconds: double? às vezes; endSeconds: double? às vezes }
+DownloadBatchRequest { id: Guid; items: DownloadBatchItemRequest[]? }
+DownloadBatchSummary { id: Guid; createdAt: DateTimeOffset; itemCount: int }
+EditAudio { volume: double; fadeInSeconds: double; fadeOutSeconds: double }
+EditCaptionCue { id: string; startSeconds: double; endSeconds: double; text: string; wordTimes: bool? às vezes }
+EditCaptions { enabled: bool; cues: EditCaptionCue[]; style: string; styleOptions: CaptionStyleOptions? }
+EditDocument { schemaVersion: int; startSeconds: double; endSeconds: double; layout: EditLayout; audio: EditAudio; captions: EditCaptions; appearance: ClipAppearance? às vezes }
+EditLayout { scale: double; positionX: double; positionY: double; cropX: double; cropY: double; cropWidth: double; cropHeight: double }
+EditRefusal { code: string; layer: string? às vezes; part: string? às vezes; away: bool às vezes; values: {string: object}? às vezes }
+EditRevisionDto { id: Guid?; clipId: Guid; parentRevisionId: Guid?; revisionNumber: int; isCurrent: bool; document: EditDocument; createdAt: DateTimeOffset?; warnings: string[]? às vezes }
+EditorActivityEventInput { sequence: int obrigatório; at: DateTimeOffset obrigatório; kind: string?; command: string?; revisionId: Guid?; e mais nada }
+EditorActivityEventsRequest { contract: string?; version: int; sessionId: Guid; surface: string?; projectId: Guid; events: EditorActivityEventInput[]?; e mais nada }
+EditorActivityReceipt { sessionId: Guid; recorded: int; alreadyRecorded: int }
+EditorActivityReport { contract: string; version: int; surface: string; projectId: Guid; idleLimitSeconds: int; totals: EditorActivityTotals; sessions: EditorActivitySession[]; revisions: EditorActivityRevisionTotals[] }
+EditorActivityRevisionTotals { revisionId: Guid?; number: int?; origin: string; totals: EditorActivityTotals }
+EditorActivitySession { sessionId: Guid; startedAt: DateTimeOffset; endedAt: DateTimeOffset; totals: EditorActivityTotals }
+EditorActivityTotals { activeSeconds: double; idleSeconds: double; commands: int; interventions: int; commandsOnUnknownOrigin: int; undos: int; refusals: int; commandsByType: {string: int} }
+EditorialPreparationProposal { projectId: Guid; projectName: string; transcriptRevisionId: Guid?; eligible: bool; reason: string; lastExternalBatchAt: DateTimeOffset? }
+EditorialQualityEvaluationDto { id: Guid; clipCandidateId: Guid; schemaVersion: int; cohort: string; evaluator: string; completenessScore: int; hookStrengthScore: int; payoffScore: int; boundaryScore: int; redundancyState: string; redundantWithCandidateId: Guid?; reasonCodes: string[]; notes: string?; createdAt: DateTimeOffset }
+EditorialQualityReport { schemaVersion: int; cohort: string; evaluationCount: int; candidateCount: int; projectCount: int; transcriptRevisionCount: int; sharedTranscriptRevisionCount: int; isPairedVersionComparison: bool; versions: EditorialVersionMetrics[]; warnings: string[] }
+EditorialVersionMetrics { skillVersion: string; rubricVersion: string; evaluationCount: int; candidateCount: int; projectCount: int; transcriptRevisionCount: int; approvedCount: int; rejectedCount: int; pendingCount: int; humanDecisionCoverage: double; meanCompleteness: double; meanHookStrength: double; meanPayoff: double; meanBoundaryQuality: double; distinctCount: int; redundantCount: int; uncertainRedundancyCount: int; redundancyRate: double?; boundaryAdjustmentCoverage: int; meanAbsoluteStartAdjustmentSeconds: double?; meanAbsoluteEndAdjustmentSeconds: double? }
+EnglishScriptAudit { action: string; revisionId: Guid; requestId: string; agentRunId: string?; skill: string?; skillVersion: string?; createdAt: DateTimeOffset; confirmed: bool?; reason: string? }
+EnglishScriptCapabilities { canImport: bool; canReview: bool }
+EnglishScriptDocument { title: string; language: string; sections: EnglishScriptSection[]; glossary: EnglishScriptPronunciation[]; structure: string? às vezes; e mais nada }
+EnglishScriptDuration { wordCount: int; pauseMilliseconds: int; estimatedMilliseconds: int; wordsPerMinute: decimal; baseline: string; tolerancePercent: decimal }
+EnglishScriptDurationModel { wordsPerMinute: decimal; baseline: string; tolerancePercent: decimal }
+EnglishScriptHumanGate { kind: string; revisionId: Guid }
+EnglishScriptImport { contract: string; version: int; productionProjectId: Guid; briefRevisionId: Guid; researchRevisionId: Guid; expectedRevisionId: Guid? obrigatório; document: EnglishScriptDocument; actor: ProductionActor?; e mais nada }
+EnglishScriptImportPreview { productionProjectId: Guid; expectedRevisionId: Guid?; briefRevisionId: Guid; researchRevisionId: Guid; nextRevisionNumber: int; duration: EnglishScriptDuration; documentSha256: string }
+EnglishScriptMutation { revision: EnglishScriptRevisionDetail; replayed: bool }
+EnglishScriptPackage { productionProjectId: Guid; briefRevisionId: Guid; researchRevisionId: Guid; expectedRevisionId: Guid?; brief: ProductionBrief; approvedResearch: ResearchDossierRevisionDetail; workingDraft: VideoPlanProductionSource?; currentScript: EnglishScriptRevisionDetail?; durationModel: EnglishScriptDurationModel; contract: string; version: int }
+EnglishScriptParagraph { id: Guid; text: string; kind: string; claimIds: Guid[]; pauseAfterMilliseconds: int obrigatório; e mais nada }
+EnglishScriptPronunciation { term: string; pronunciation: string; note: string?; e mais nada }
+EnglishScriptReviewDetail { decision: string; reason: string?; reviewedAt: DateTimeOffset }
+EnglishScriptRevisionDetail { id: Guid; number: int; briefRevisionId: Guid; researchRevisionId: Guid; createdAt: DateTimeOffset; document: EnglishScriptDocument; documentSha256: string; duration: EnglishScriptDuration; review: EnglishScriptReviewDetail? }
+EnglishScriptRevisionSummary { id: Guid; number: int; briefRevisionId: Guid; researchRevisionId: Guid; createdAt: DateTimeOffset; title: string; documentSha256: string; duration: EnglishScriptDuration; review: EnglishScriptReviewDetail? }
+EnglishScriptSection { id: Guid; title: string; kind: string; paragraphs: EnglishScriptParagraph[]; e mais nada }
+EnglishScriptState { productionProjectId: Guid; briefRevisionId: Guid; researchRevisionId: Guid?; currentRevisionId: Guid?; approvedRevisionId: Guid?; effectiveApprovedRevisionId: Guid?; capabilities: EnglishScriptCapabilities; pendingHumanGate: EnglishScriptHumanGate?; currentRevision: EnglishScriptRevisionDetail?; revisions: EnglishScriptRevisionSummary[]; audit: EnglishScriptAudit[]; blockers: string[]; voiceDuration: EnglishScriptVoiceDuration? }
+EnglishScriptVoiceDuration { modelId: string; voice: string; speed: decimal; measured: bool; duration: EnglishScriptDuration }
+EnqueueNarrationRequest { scriptRevisionId: Guid; profileId: Guid; expectedRevisionId: Guid? obrigatório; regenerateParagraphIds: Guid[]?; actor: ProductionActor?; seeds: NarrationSeedChoice[]?; takes: NarrationTakeChoice[]?; e mais nada }
+EnqueueTimelineJobRequest { revisionId: Guid; mode: string?; actor: ProductionActor?; e mais nada }
+Entry { schema: string; version: int; media: SequenceBrollMedia; credit: SequenceBrollCredit }
+Envelope { contract: string; version: int; requestId: Guid; expectedCurrentRevisionId: Guid; name: string; operations: JsonElement[] }
+ExportPublicationPackageRequest { expectedRevisionId: Guid; expectedOutputId: Guid; actor: ProductionActor?; e mais nada }
+ExtendSegment { segmentId: Guid; startFrames: long obrigatório; endFrames: long obrigatório; placement: string obrigatório }
+FinishCrop { left: double; top: double; right: double; bottom: double }
+FinishKey { frame: long obrigatório; value: double obrigatório; curve: string }
+FinishParameter { default: double; min: double; max: double; unit: string }
+FinishTransition { kind: string obrigatório; frames: int obrigatório; curve: string }
+FinishType { font: string; size: int; bold: bool; color: string; align: string; outline: double; shadow: double; box: bool; tracking: double; x: double; y: double; weight: string? às vezes }
+ForgottenPart { startSeconds: decimal; endSeconds: decimal }
+FrameArea { left: int; top: int; right: int; bottom: int }
+FrameFormat { name: string; width: int; height: int; fps: int; maxFrames: int; pixelGrid: PixelGrid; textArea: FrameArea?; captionArea: FrameArea? }
+FramingPoint { frame: long obrigatório; x: double obrigatório; y: double obrigatório; curve: string }
+GradeDocument { version: int obrigatório; mathVersion: int obrigatório; layers: GradeLayer[] obrigatório; halation: GradeEffect? às vezes; grain: GradeEffect? às vezes; e mais nada }
+GradeEffect { enabled: bool; values: {string: double}? às vezes; e mais nada }
+GradeLayer { id: string obrigatório; type: string obrigatório; enabled: bool; strength: double; values: {string: double}? às vezes; curves: {string: GradePoint[]}? às vezes; options: {string: string}? às vezes; grids: {string: double[][]}? às vezes; keys: {string: FinishKey[]}? às vezes; mask: GradeMask? às vezes; blend: string? às vezes; input: string? às vezes; name: string? às vezes; mathVersion: int? às vezes; e mais nada }
+GradeMask { parts: GradeMaskPart[] obrigatório; invert: bool às vezes; e mais nada }
+GradeMaskPart { id: string obrigatório; type: string obrigatório; combine: string; invert: bool às vezes; strength: double; values: {string: double}? às vezes; keys: {string: FinishKey[]}? às vezes; points: GradePoint[]? às vezes; unseen: MaskGap[]? às vezes; e mais nada }
+GradeNotice { layerId: string?; code: string; message: string }
+GradePoint { x: double obrigatório; y: double obrigatório; e mais nada }
+GradeSource { transfer: string?; primaries: string?; matrix: string?; range: string?; bitDepth: int?; make: string?; model: string?; maxContentLight: double?; masteringPeak: double?; brand: string?; isHlg: bool; isPq: bool; isHdr: bool; saysOrdinary: bool }
+GradeSourceHint { type: string; certain: bool; reason: string; profiles: string[] }
+HandoffVideoPlanRequest { expectedRevisionId: Guid; confirmed: bool; actor: ProductionActor?; e mais nada }
+ImportResearchDossierRequest { package: ResearchImportPackage?; actor: ProductionActor?; e mais nada }
+Input { name: string?; grade: JsonElement? }
+InsertSegment { newSegmentId: Guid; editRevisionId: Guid? obrigatório; atFrame: long obrigatório; placement: string; words: WordRange? }
+JobDto { id: Guid; kind: string; status: string; projectId: Guid?; clipId: Guid?; analysisRunId: Guid?; progress: int; errorMessage: string?; createdAt: DateTimeOffset; startedAt: DateTimeOffset?; completedAt: DateTimeOffset?; stage: string?; downloadedBytes: long?; totalBytes: long?; speedBytesPerSecond: double?; etaSeconds: int?; activityAt: DateTimeOffset?; timings: {string: PipelineStageTiming}?; waitReason: string? }
+KeepSourceRequest { requestId: Guid; marginSeconds: decimal?; extraRanges: SourceRange[]? }
+LayoutCaption { segmentId: Guid; cueId: string; text: string?; position: CaptionPosition?; clearPosition: bool }
+LibraryDto { kinds: {string: string}; items: LibraryItemDto[]; notices: string[] }
+LibraryItemDto { id: string; module: string; kind: string; title: string; summary: string; tags: string[]; style: string; owner: string; license: string; version: string; source: string; approved: bool; hasPicture: bool; withoutPicture: string }
+LibrarySearchDto { ids: string[]; only: string; notice: string }
+Listed { id: Guid; name: string; grade: GradeDocument; createdAt: DateTimeOffset; updatedAt: DateTimeOffset; retired: bool; missingTables: string[] }
+LiveMotion { repeat: LiveRepeat? às vezes; wobble: LiveWobble? às vezes; frames: long? às vezes }
+LiveRepeat { mode: string obrigatório; passes: int? às vezes; finish: string? às vezes; pauseFrames: int? às vezes; periodFrames: double? às vezes }
+LiveWobble { amount: double obrigatório; hz: double obrigatório; smooth: double obrigatório; seed: int obrigatório; loopFrames: int? às vezes }
+LocalSourceRequest { requestId: Guid; path: string?; name: string?; authorizationConfirmed: bool; authorizationType: string?; authorizationNotes: string?; originalCreator: string?; sourceReference: string? }
+LocalVisualAssetInput { title: string?; creator: string?; sourceUrl: string?; license: string?; licenseUrl: string?; accessedAt: DateOnly; authorization: string?; authorized: bool; restrictions: string?; reviewFlags: string[]?; actor: ProductionActor?; e mais nada }
+ManualOpportunityInput { term: string?; region: string?; language: string?; actor: ProductionActor?; sourceUrl: string?; observedAt: string?; e mais nada }
+MaskGap { startFrame: long obrigatório; endFrame: long obrigatório; reason: string obrigatório; e mais nada }
+MontageCaptions { maxWords: int?; style: FinishType?; highlight: CaptionHighlight?; replace: MontageWordText[]? }
+MontageKey { seconds: decimal?; value: double?; curve: string? }
+MontageLayout { kind: string?; background: string?; view: MontageView?; top: MontageView?; bottom: MontageView?; dividerY: int?; gap: int?; camera: MontageRect?; faceX: double?; cameraHeight: int?; game: MontageView?; allowCameraInGame: bool?; left: MontageView? às vezes; right: MontageView? às vezes; dividerX: int? às vezes; cameraWidth: int? às vezes; cameraSide: string? às vezes }
+MontageMusic { assetId: string?; gainDb: double?; startSeconds: decimal?; endSeconds: decimal?; fromSeconds: decimal?; fadeInFrames: int?; fadeOutFrames: int?; duckDb: double?; loop: bool? }
+MontageNote { code: string; field: string; message: string }
+MontagePiece { index: int; label: string?; startSeconds: decimal; endSeconds: decimal; startFrame: long; endFrame: long; segmentIds: Guid[]; words: int }
+MontagePoint { seconds: decimal?; x: double?; y: double?; curve: string? }
+MontageProblem { field: string; message: string; reason: string? às vezes; accepts: object[]? às vezes; sentence: string às vezes só entra }
+MontageRect { x: double?; y: double?; width: double?; height: double? }
+MontageResponse { revision: SequenceRevisionInfo?; document: SequenceDocument; segments: MontagePiece[]; notes: MontageNote[]? às vezes; warnings: SequenceTextWarning[]? às vezes }
+MontageSegment { label: string?; startSeconds: decimal?; endSeconds: decimal?; words: MontageWords?; layout: MontageLayout?; captions: MontageSegmentCaptions?; volume: MontageSegmentVolume?; voice: VoiceFinish? às vezes }
+MontageSegmentCaptions { enabled: bool?; maxWords: int?; style: FinishType?; highlight: CaptionHighlight?; position: CaptionPosition? }
+MontageSegmentVolume { gainDb: double?; muted: bool?; fadeInFrames: int?; fadeOutFrames: int? }
+MontageSource { sha256: string? }
+MontageTitle { text: string?; startSeconds: decimal?; endSeconds: decimal?; style: FinishType?; lineColors: string[]?; fadeInFrames: int?; fadeOutFrames: int?; keys: {string: MontageKey[]}? às vezes }
+MontageTranscript { revisionId: Guid?; contentHash: string? }
+MontageView { points: MontagePoint[]?; size: double? }
+MontageVolume { gainDb: double?; loudness: SequenceLoudness? }
+MontageWordText { word: int?; text: string? }
+MontageWords { start: int?; end: int?; leadSeconds: decimal?; tailSeconds: decimal? }
+MotionAsset { id: Guid; name: string; kind: string; contentType: string; durationFrames: int }
+MotionAudio { assetId: Guid obrigatório; startFrame: int obrigatório; endFrame: int obrigatório; sourceStartFrame: int obrigatório; volume: double obrigatório; fadeInFrames: int obrigatório; fadeOutFrames: int obrigatório }
+MotionCreate { name: string obrigatório; document: MotionDocument obrigatório }
+MotionDocument { contract: string obrigatório; version: int obrigatório; durationFrames: int obrigatório; background: string obrigatório; layers: MotionLayer[] obrigatório; scenes: MotionScene[]? às vezes; audio: MotionAudio? às vezes; width: int? às vezes; height: int? às vezes; color: string? às vezes; frameWidth: int às vezes só entra; frameHeight: int às vezes só entra }
+MotionKeyframe { frame: int obrigatório; x: double obrigatório; y: double obrigatório; scale: double obrigatório; opacity: double obrigatório; easing: string obrigatório }
+MotionLayer { id: Guid obrigatório; name: string obrigatório; kind: string obrigatório; startFrame: int obrigatório; endFrame: int obrigatório; width: int obrigatório; height: int obrigatório; fill: string obrigatório; radius: int obrigatório; fontSize: int obrigatório; text: string?; assetId: Guid?; sourceStartFrame: int obrigatório; keys: MotionKeyframe[] obrigatório; anchorX: double? às vezes; anchorY: double? às vezes; fontFamily: string? às vezes; fontWeight: int? às vezes; align: string? às vezes; color: string? às vezes; padding: int? às vezes; strokeColor: string? às vezes; strokeWidth: int? às vezes; letterSpacing: double? às vezes }
+MotionProject { id: Guid; name: string; revisionId: Guid; updatedAt: DateTimeOffset }
+MotionSave { expectedRevisionId: Guid obrigatório; document: MotionDocument obrigatório }
+MotionScene { id: Guid obrigatório; name: string obrigatório; durationFrames: int obrigatório; background: string obrigatório; layers: MotionLayer[] obrigatório; transition: string obrigatório; transitionFrames: int obrigatório }
+MotionWorkspace { project: MotionProject; document: MotionDocument; assets: MotionAsset[]; renderJobId: Guid? }
+MoveSegment { segmentId: Guid; atFrame: long obrigatório }
+MusicBed { assetId: string; startFrame: long; endFrame: long; fromSeconds: decimal; gainDb: double; fadeInFrames: long; fadeOutFrames: long; duckDb: double? às vezes; loop: bool às vezes; fromSample: long às vezes só entra }
+NarrationAudioFile { path: string; sha256: string }
+NarrationAudit { action: string; requestId: string; revisionId: Guid?; segmentId: Guid?; jobId: Guid?; profileId: Guid?; createdAt: DateTimeOffset; agentRunId: string?; skill: string?; skillVersion: string?; confirmed: bool?; reason: string? }
+NarrationCapabilities { canCreateProfile: bool; canGenerate: bool; canReviewSegments: bool; canReview: bool; canReject: bool }
+NarrationCaptionFix { word: int; text: string? às vezes; hide: bool às vezes }
+NarrationJobDetail { id: Guid; status: string; progress: int; errorMessage: string?; createdAt: DateTimeOffset; completedAt: DateTimeOffset?; scriptRevisionId: Guid; profileId: Guid; resultRevisionId: Guid? }
+NarrationJobPreview { scriptRevisionId: Guid; profileId: Guid; expectedRevisionId: Guid?; paragraphCount: int; requestedRegenerationCount: int; estimatedReusedCount: int; estimatedRenderCount: int }
+NarrationModel { id: string; version: string; provider: string; modelSha256: string; voicesSha256: string; voices: string[]; languages: string[]?; unavailableVoices: {string: string}?; defaultVoices: {string: string}?; supportsSeed: bool?; supportsStyle: bool?; checking: bool? às vezes }
+NarrationParagraphTakes { paragraphId: Guid; number: int; text: string; takes: NarrationTake[] }
+NarrationReview { decision: string; reason: string?; reviewedAt: DateTimeOffset; inheritedFromSegmentId: Guid? }
+NarrationRevisionDetail { segments: NarrationSegmentDetail[]; transcript: NarrationTranscriptStatus; id: Guid; number: int; scriptRevisionId: Guid; profileId: Guid; createdAt: DateTimeOffset; durationMilliseconds: int; loudnessLufs: decimal; truePeakDb: decimal; audioSha256: string; review: NarrationReview? }
+NarrationRevisionSummary { id: Guid; number: int; scriptRevisionId: Guid; profileId: Guid; createdAt: DateTimeOffset; durationMilliseconds: int; loudnessLufs: decimal; truePeakDb: decimal; audioSha256: string; review: NarrationReview? }
+NarrationSeedChoice { paragraphId: Guid; seed: int; e mais nada }
+NarrationSegmentDetail { id: Guid; paragraphId: Guid; number: int; text: string; pauseAfterMilliseconds: int; inputSha256: string; audioSha256: string; durationMilliseconds: int; reused: bool; review: NarrationReview?; seed: int? às vezes }
+NarrationSpeechCheck { status: string; model: string? às vezes; reason: string? às vezes; words: NarrationTranscriptWord[]? às vezes }
+NarrationSpelling { narrationRevisionId: Guid; transcriptRevisionId: Guid; model: string; captionFixes: NarrationCaptionFix[]; left: SpellingDifference[]; scriptWords: int; differentBefore: int; differentAfter: int; checked: bool }
+NarrationState { productionProjectId: Guid; scriptRevisionId: Guid?; currentRevisionId: Guid?; approvedRevisionId: Guid?; effectiveApprovedRevisionId: Guid?; currentRevision: NarrationRevisionDetail?; revisions: NarrationRevisionSummary[]; profiles: NarrationVoiceProfile[]; jobs: NarrationJobDetail[]; capabilities: NarrationCapabilities; blockers: string[]; audit: NarrationAudit[] }
+NarrationTake { segmentId: Guid; revisionId: Guid; revisionNumber: int; seed: int?; durationMilliseconds: int; audioSha256: string; current: bool; review: NarrationReview? }
+NarrationTakeChoice { paragraphId: Guid; segmentId: Guid; e mais nada }
+NarrationTestAudio { durationMilliseconds: int; loudnessLufs: decimal; truePeakDb: decimal; audioSha256: string; segments: NarrationTestSegment[] }
+NarrationTestDeletion { id: Guid; deleted: bool }
+NarrationTestDetail { id: Guid; number: int; createdAt: DateTimeOffset; document: NarrationTestDocument; job: NarrationTestJob; audio: NarrationTestAudio?; transcript: NarrationTranscriptStatus; requestId: string; agentRunId: string?; skill: string?; skillVersion: string? }
+NarrationTestDocument { contract: string; version: int; kind: string; profile: NarrationVoiceProfileDocument; texts: string[]; pauseAfterMilliseconds: int; transcribe: bool }
+NarrationTestJob { id: Guid; kind: string; status: string; progress: int; errorMessage: string?; createdAt: DateTimeOffset; completedAt: DateTimeOffset? }
+NarrationTestSegment { number: int; text: string; pauseAfterMilliseconds: int; durationMilliseconds: int; audioSha256: string }
+NarrationTestTranscript { testId: Guid; kind: string; audioSha256: string; language: string; model: string; durationMilliseconds: int; words: NarrationTranscriptWord[] }
+NarrationTranscriptDetail { id: Guid; narrationRevisionId: Guid; audioSha256: string; language: string; model: string; durationMilliseconds: int; createdAt: DateTimeOffset; words: NarrationTranscriptWord[]; refused: RefusedTranscription[]? às vezes; speechCheck: NarrationSpeechCheck? às vezes }
+NarrationTranscriptStatus { status: string; transcriptRevisionId: Guid?; jobId: Guid?; language: string?; model: string?; wordCount: int?; errorMessage: string?; speechChecked: bool? às vezes }
+NarrationTranscriptWord { index: int; text: string; startSeconds: double; endSeconds: double; probability: double }
+NarrationVoiceProfile { id: Guid; number: int; createdAt: DateTimeOffset; document: NarrationVoiceProfileDocument }
+NarrationVoiceProfileDocument { modelId: string; modelVersion: string; modelSha256: string; voicesSha256: string; voice: string; speed: decimal; language: string; seed: int? às vezes; style: string? às vezes }
+OpportunityAudit { action: string; requestId: string; agentRunId: string?; skill: string?; skillVersion: string?; at: DateTimeOffset }
+OpportunityDecision { status: string; at: DateTimeOffset; observationId: Guid; reason: string }
+OpportunityDetail { opportunity: OpportunitySummary; observations: OpportunityObservationView[]; decision: OpportunityDecision?; audit: OpportunityAudit[] }
+OpportunityIngestItem { term: string; region: string?; language: string?; opportunityId: Guid; observationId: Guid; effect: string; rank: OpportunityRank }
+OpportunityIngestResult { source: string; payloadSha256: string; createdOpportunities: int; createdObservations: int; skippedObservations: int; items: OpportunityIngestItem[] }
+OpportunityList { items: OpportunitySummary[]; total: int; limit: int; offset: int }
+OpportunityObservationView { id: Guid; observedAt: DateTimeOffset; recordedAt: DateTimeOffset; searchVolume: long?; competitionScore: decimal?; providerOverallScore: decimal?; observedCredits: int?; observedCost: decimal?; currency: string?; sourceReference: string?; payload: OpportunityPayload?; rank: OpportunityRank }
+OpportunityPayload { sha256: string; path: string }
+OpportunityRank { score: int; signals: OpportunitySignal[] }
+OpportunityReviewInput { expectedObservationId: Guid; decision: string?; confirmed: bool; reason: string?; actor: ProductionActor?; e mais nada }
+OpportunitySignal { name: string; value: decimal; points: int; maximumPoints: int }
+OpportunitySummary { id: Guid; term: string; source: string; region: string?; language: string?; status: string; createdAt: DateTimeOffset; latestObservation: OpportunityObservationView; canReview: bool }
+PersonFramingOptions { size: double obrigatório; amount: double?; slack: double; speed: double; headroom: double; lookRoom: double; facing: string? às vezes; e mais nada }
+PictureFit { fit: string obrigatório; background: string? às vezes }
+PipelineStageTiming { durationMilliseconds: long; completedAt: DateTimeOffset; detail: string? }
+PixelGrid { width: int; height: int; scale: int }
+PrepareEditorialBatchRequest { projectIds: Guid[]; approvedByUser: bool; purpose: string? }
+ProductionActor { requestId: string?; agentRunId: string?; skill: string?; skillVersion: string?; e mais nada }
+ProductionArtifact { path: string; sha256: string }
+ProductionAudit { action: string; requestId: string; agentRunId: string?; skill: string?; skillVersion: string?; createdAt: DateTimeOffset; revisionId: Guid; confirmed: bool?; reason: string? }
+ProductionBrief { title: string; language: string; audience: string; format: string; targetDurationSeconds: int; e mais nada }
+ProductionCapabilities { createRevision: bool; reviewRevision: bool; cancel: bool }
+ProductionDetail { revisions: ProductionRevisionDetail[]; audit: ProductionAudit[]; id: Guid; status: string; stageStatus: string; createdAt: DateTimeOffset; updatedAt: DateTimeOffset; currentRevisionId: Guid; approvedRevisionId: Guid?; brief: ProductionBrief; capabilities: ProductionCapabilities; pendingHumanGate: ProductionHumanGate?; contract: string; version: int; stage: string }
+ProductionHumanGate { kind: string; revisionId: Guid }
+ProductionRevisionDetail { id: Guid; number: int; brief: ProductionBrief; status: string; createdAt: DateTimeOffset; artifact: ProductionArtifact }
+ProductionState { id: Guid; status: string; stageStatus: string; createdAt: DateTimeOffset; updatedAt: DateTimeOffset; currentRevisionId: Guid; approvedRevisionId: Guid?; brief: ProductionBrief; capabilities: ProductionCapabilities; pendingHumanGate: ProductionHumanGate?; contract: string; version: int; stage: string }
+ProjectDeletionResult { name: string; removedClips: int; filesRemoved: bool; warning: string? }
+ProjectDetailsDto { id: Guid; name: string; originalFileName: string; durationSeconds: double; width: int; height: int; fps: double; videoCodec: string; audioCodec: string?; hasAudio: bool; fileSizeBytes: long; hasTranscript: bool; createdAt: DateTimeOffset; originalCreator: string; sourceReference: string; authorizationType: string; authorizationNotes: string; clips: ClipDto[] }
+ProjectDto { id: Guid; name: string; originalFileName: string; durationSeconds: double; width: int; height: int; fps: double; videoCodec: string; audioCodec: string?; hasAudio: bool; fileSizeBytes: long; hasTranscript: bool; createdAt: DateTimeOffset; clips: ClipDto[] }
+PromoteCandidateRequest { subtitlesEnabled: bool; captionStyle: string; captionStyleOptions: CaptionStyleOptions?; appearance: ClipAppearance? }
+ProposedControl { name: string; value: double; reason: string; confidence: double }
+PublicationAudit { action: string; revisionId: Guid; packageId: Guid?; requestId: string; agentRunId: string?; skill: string?; skillVersion: string?; confirmed: bool?; reason: string?; createdAt: DateTimeOffset }
+PublicationCapabilities { canPrepareMetadata: bool; canReview: bool; canApprove: bool; canExport: bool }
+PublicationChapter { paragraphId: Guid; title: string; e mais nada }
+PublicationChecklist { copyright: bool obrigatório; factuality: bool obrigatório; thumbnail: bool obrigatório; metadata: bool obrigatório; e mais nada }
+PublicationEditorialDocument { language: string; titles: string[]; descriptions: string[]; keywords: string[]; thumbnails: PublicationThumbnailProposal[]; selectedTitle: int obrigatório; selectedDescription: int obrigatório; selectedThumbnail: int obrigatório; disclosure: string?; chapters: PublicationChapter[]? às vezes; e mais nada }
+PublicationManifestEntry { path: string; mediaType: string; bytes: long; sha256: string }
+PublicationMusicCredit { assetId: Guid; title: string; creator: string; license: string; sha256: string; authorization: string; sourceUrl: string? }
+PublicationOutput { id: Guid; timelineRevisionId: Guid; scriptRevisionId: Guid; videoSha256: string }
+PublicationPackageDetail { package: PublicationPackageSummary; manifest: PublicationPackageManifest }
+PublicationPackageManifest { productionProjectId: Guid; revisionId: Guid; editorialDocumentSha256: string; briefRevisionId: Guid; researchRevisionId: Guid; scriptRevisionId: Guid; narrationRevisionId: Guid; timelineRevisionId: Guid; outputId: Guid; timelineDocumentSha256: string; width: int; height: int; framesPerSecond: int; durationFrames: long; thumbnailFrame: int; thumbnailParagraphId: Guid; videoReviewedAt: DateTimeOffset; editorialReview: PublicationReviewDetail; files: PublicationManifestEntry[]; contract: string; version: int; destination: string }
+PublicationPackageMutation { package: PublicationPackageSummary; replayed: bool }
+PublicationPackagePreview { productionProjectId: Guid; revisionId: Guid; outputId: Guid; timelineRevisionId: Guid; videoSha256: string; entries: string[] }
+PublicationPackageSummary { id: Guid; revisionId: Guid; outputId: Guid; timelineRevisionId: Guid; archiveSha256: string; archiveLength: long; createdAt: DateTimeOffset }
+PublicationProposals { scriptRevisionId: Guid; researchRevisionId: Guid; document: PublicationEditorialDocument; sources: ResearchSource[]; credits: PublicationVisualCredit[]; paragraphs: PublicationScriptParagraph[] }
+PublicationProvenance { briefRevisionId: Guid; researchRevisionId: Guid; scriptRevisionId: Guid; narrationRevisionId: Guid; timelineRevisionId: Guid; outputId: Guid; research: ResearchDossierDocument; credits: PublicationVisualCredit[]; music: PublicationMusicCredit?; disclosure: string? }
+PublicationReviewDetail { outputId: Guid?; decision: string; checklist: PublicationChecklist; reason: string?; reviewedAt: DateTimeOffset }
+PublicationRevisionDetail { id: Guid; scriptRevisionId: Guid; number: int; document: PublicationEditorialDocument; documentSha256: string; createdAt: DateTimeOffset; review: PublicationReviewDetail? }
+PublicationRevisionMutation { revision: PublicationRevisionDetail; replayed: bool }
+PublicationRevisionPreview { productionProjectId: Guid; scriptRevisionId: Guid; expectedRevisionId: Guid?; nextRevisionNumber: int; documentSha256: string }
+PublicationRevisionSummary { id: Guid; scriptRevisionId: Guid; number: int; documentSha256: string; createdAt: DateTimeOffset; review: PublicationReviewDetail? }
+PublicationScriptParagraph { paragraphId: Guid; sectionTitle: string; excerpt: string }
+PublicationState { productionProjectId: Guid; scriptRevisionId: Guid?; currentRevision: PublicationRevisionDetail?; currentApprovedOutput: PublicationOutput?; revisions: PublicationRevisionSummary[]; packages: PublicationPackageSummary[]; audit: PublicationAudit[]; capabilities: PublicationCapabilities; blockers: string[]; chapters: PublicationTimedChapter[]; warnings: string[] }
+PublicationThumbnailProposal { paragraphId: Guid; overlay: string?; direction: string; e mais nada }
+PublicationTimedChapter { paragraphId: Guid; title: string; startFrame: int; timestamp: string }
+PublicationVisualCredit { assetId: Guid; selectionId: Guid; paragraphId: Guid; title: string; provider: string; creator: string; sourceUrl: string?; license: string; licenseUrl: string?; accessedAt: DateOnly; sha256: string; authorization: string; restrictions: string?; reviewFlags: string[]; selectionReason: string? }
+PutBroll { id: Guid obrigatório; assetId: string obrigatório; startFrame: long obrigatório; endFrame: long obrigatório; creditsConfirmed: bool obrigatório; picture: PictureFit? às vezes }
+PutCaption { segmentId: Guid; cueId: string; fromFrame: long?; toFrame: long?; text: string }
+PutGraphics { id: Guid obrigatório; animationProjectId: Guid obrigatório; animationRevisionId: Guid obrigatório; fromFrame: int obrigatório; toFrame: int obrigatório; startFrame: long obrigatório; opacity: double? }
+PutMusic { assetId: string obrigatório; startFrame: long obrigatório; endFrame: long obrigatório; gainDb: double obrigatório; fromSeconds: decimal; fadeInFrames: long; fadeOutFrames: long; duckDb: double? às vezes; loop: bool às vezes }
+PutTitle { id: Guid obrigatório; text: string obrigatório; startFrame: long obrigatório; endFrame: long obrigatório; style: FinishType obrigatório; lineColors: string[]?; fadeInFrames: int; fadeOutFrames: int; keys: {string: FinishKey[]}? às vezes }
+RadarCapture { name: string; kind: string; content: Byte[] }
+RadarCaptureInfo { name: string; kind: string; sha256: string }
+RadarEvidence { id: string; platform: string; url: string; window: string; checkedAt: DateTimeOffset; query: string; status: string; observed: string?; limitation: string?; capture: string? }
+RadarIdea { key: string; theme: string; evidenceIds: string[]; audience: string; videoIdea: string; title: string; hook: string; format: string; difficulty: string; urgency: string; score: RadarScore; rationale: string; script: string?; thumbnail: string? }
+RadarIdeaEntry { key: string; mode: string; runId: Guid; researchedAt: DateTimeOffset; status: string; priority: string; score: int; idea: RadarIdea; evidence: RadarEvidence[]; history: RadarIdeaRevision[] }
+RadarIdeaRevision { runId: Guid; researchedAt: DateTimeOffset; theme: string; score: int }
+RadarImportItem { key: string; theme: string; effect: string }
+RadarImportResult { id: Guid; mode: string; sha256: string; alreadyImported: bool; ideas: RadarImportItem[]; evidenceCount: int; captureCount: int }
+RadarReferenceBatchDto { id: Guid; createdAt: DateTimeOffset; items: RadarReferenceItemDto[] }
+RadarReferenceItemDto { index: int; source: RadarReferenceSource; format: string; job: JobDto?; fileName: string? }
+RadarReferenceRequest { id: Guid; items: RadarReferenceSelection[]? }
+RadarReferenceSelection { evidenceId: string; format: string; authorizationConfirmed: bool; authorizationType: string; quality: string?; authorizationNotes: string? }
+RadarReferenceSource { id: string; platform: string; url: string; query: string }
+RadarReferenceWorkspace { sources: RadarReferenceSource[]; batches: RadarReferenceBatchDto[] }
+RadarResearch { contract: string; version: int; id: Guid; mode: string; researchedAt: DateTimeOffset; region: string; language: string; scope: string; summary: string; evidence: RadarEvidence[]; ideas: RadarIdea[]; captures: RadarCapture[] }
+RadarRun { id: Guid; mode: string; researchedAt: DateTimeOffset; region: string; language: string; scope: string; summary: string; evidence: RadarEvidence[]; captures: RadarCaptureInfo[]; scripts: RadarScriptRef[]; ideaCount: int }
+RadarScore { demand: int; momentum: int; fit: int; differentiation: int; feasibility: int; total: int às vezes só entra }
+RadarScriptRef { key: string; title: string }
+RadarStatusUpdate { expectedStatus: string; status: string }
+RadarWorkspace { ideas: RadarIdeaEntry[]; runs: RadarRun[] }
+RedoAssembly {  }
+Refused { error: string; refusal: EditRefusal? às vezes }
+RefusedOperation { error: string; operationIndex: int; refusal: EditRefusal? às vezes; code: string }
+RefusedTranscription { model: string; sequential: bool às vezes; reason: string }
+ReleaseSourceRequest { confirm: bool; deleteOriginal: bool; sourceBytes: long }
+RenderRequest { profile: string obrigatório; startFrame: int?; endFrame: int? }
+ResearchClaim { id: Guid; text: string; classification: string; evidence: ResearchEvidence[]; note: string?; e mais nada }
+ResearchDossierAudit { action: string; revisionId: Guid; requestId: string; agentRunId: string?; skill: string?; skillVersion: string?; createdAt: DateTimeOffset; confirmed: bool?; reason: string? }
+ResearchDossierCapabilities { import: bool; review: bool; approve: bool }
+ResearchDossierDecision { decision: string; reason: string?; reviewedAt: DateTimeOffset }
+ResearchDossierDetail { productionProjectId: Guid; briefRevisionId: Guid; currentRevisionId: Guid?; approvedRevisionId: Guid?; currentRevision: ResearchDossierRevisionDetail?; revisions: ResearchDossierRevisionSummary[]; audit: ResearchDossierAudit[]; capabilities: ResearchDossierCapabilities; blockers: string[] }
+ResearchDossierDocument { sources: ResearchSource[]; claims: ResearchClaim[]; gaps: ResearchGap[]; e mais nada }
+ResearchDossierPreview { action: string; briefRevisionId: Guid; expectedResearchRevisionId: Guid?; sourceCount: int; claimCount: int; gapCount: int; blockers: string[] }
+ResearchDossierRevisionDetail { id: Guid; number: int; briefRevisionId: Guid; createdAt: DateTimeOffset; document: ResearchDossierDocument; review: ResearchDossierDecision? }
+ResearchDossierRevisionSummary { id: Guid; number: int; briefRevisionId: Guid; createdAt: DateTimeOffset; review: ResearchDossierDecision? }
+ResearchEvidence { sourceId: Guid; excerpt: string; e mais nada }
+ResearchExportPackage { productionProjectId: Guid; briefRevisionId: Guid; brief: ProductionBrief; expectedResearchRevisionId: Guid?; currentRevision: ResearchDossierRevisionDetail?; planningSource: VideoPlanProductionSource?; contract: string; version: int }
+ResearchGap { id: Guid; description: string; e mais nada }
+ResearchImportPackage { contract: string?; version: int; productionProjectId: Guid; briefRevisionId: Guid; expectedResearchRevisionId: Guid? obrigatório; document: ResearchDossierDocument?; e mais nada }
+ResearchSource { id: Guid; title: string; url: string? às vezes; accessedAt: DateOnly; author: string?; note: string?; origin: string? às vezes; e mais nada }
+ReviewContextAlert { id: string; kind: string; priority: string; clock: string; start: long; end: long; frames: ReviewContextAlertFrame[]; decision: string?; href: string }
+ReviewContextAlertFrame { frame: long; evidence: ReviewContextArtifact }
+ReviewContextArtifact { href: string; sha256: string; bytes: long; boardIndex: int? }
+ReviewContextBroll { id: Guid; assetId: string; sha256: string; startFrame: long; endFrame: long; title: string; creator: string; license: string }
+ReviewContextChanges { baseRevisionId: Guid; baseRevisionSha256: string; diff: AssemblyDiff }
+ReviewContextFinding { index: int; code: string; severity: string; unit: string; start: long; end: long; trackId: string?; itemId: string? }
+ReviewContextFrame { role: string; frame: long?; basis: string?; evidence: ReviewContextArtifact? }
+ReviewContextJob { id: Guid; mode: string; startFrame: long; endFrame: long; status: string; progress: int; error: string?; cacheStatus: string?; signature: string?; ownerJobId: Guid?; href: string; waitHref: string; cancelHref: string?; artifact: ReviewContextArtifact? }
+ReviewContextLinks { self: string; revision: string; transcripts: string; reviews: string; maxFrames: int }
+ReviewContextOmission { kind: string; count: int?; reason: string }
+ReviewContextPerception { jobId: Guid; signature: string; coverage: ReviewContextWindow; href: string; countsInReport: SequencePerceptionCount[]; alerts: ReviewContextAlert[] }
+ReviewContextQc { jobId: Guid; signature: string; coverage: ReviewContextWindow; status: string; mixSamplePeakDbfs: double?; silentMix: bool; href: string; findings: ReviewContextFinding[] }
+ReviewContextRevision { id: Guid; number: int; name: string; sha256: string; durationFrames: long }
+ReviewContextSource { fileName: string; sha256: string; frameRate: SequenceRate; audioSampleRate: int }
+ReviewContextSpeech { segmentId: Guid; startFrame: long; endFrame: long; sourceStartSeconds: decimal; sourceEndSeconds: decimal; transcriptRevisionId: Guid?; transcriptSha256: string?; status: string; firstWordIndex: int?; lastWordIndex: int?; omittedWords: int; wordsHref: string?; words: ReviewContextWord[] }
+ReviewContextWindow { startFrame: long; endFrame: long }
+ReviewContextWord { index: int; text: string }
+ReviewEnglishScriptRequest { decision: string?; confirmed: bool; reason: string?; actor: ProductionActor?; e mais nada }
+ReviewNarrationRequest { decision: string?; confirmed: bool; reason: string?; actor: ProductionActor?; e mais nada }
+ReviewProductionRevisionRequest { decision: string?; confirmed: bool; reason: string?; actor: ProductionActor?; e mais nada }
+ReviewPublicationRevisionRequest { expectedOutputId: Guid? obrigatório; decision: string; confirmed: bool; checklist: PublicationChecklist; reason: string?; actor: ProductionActor?; e mais nada }
+ReviewResearchDossierRequest { decision: string?; confirmed: bool; reason: string?; actor: ProductionActor?; e mais nada }
+ReviewTimelineOutputRequest { decision: string?; confirmed: bool; reason: string?; actor: ProductionActor?; e mais nada }
+ReviewVideoPlanThemeRequest { expectedRevisionId: Guid; decision: string?; confirmed: bool; reason: string?; actor: ProductionActor?; e mais nada }
+ReviseVideoPlanRequest { expectedRevisionId: Guid; document: VideoPlanDocument?; actor: ProductionActor?; e mais nada }
+RouteSegment { segmentId: Guid; kind: string; trackId: string? obrigatório }
+SandboxPerformanceImportResult { batchId: Guid; observationCount: int; alreadyImported: bool; provider: string; synthetic: bool }
+SaveSequenceRequest { requestId: Guid; expectedCurrentRevisionId: Guid? obrigatório; name: string; segments: SequenceSegmentRequest[]; format: string?; original: PictureFit?; e mais nada }
+SegmentRest { startSeconds: decimal; endSeconds: decimal; video: AssemblyFade? às vezes; audio: AssemblyFade? às vezes; transition: FinishTransition? às vezes; wordSelection: WordRange? às vezes; captions: CaptionRest? às vezes; steps: SegmentStep[]? às vezes; forgot: ForgottenPart[]? às vezes }
+SegmentStep { startSeconds: decimal; endSeconds: decimal; video: AssemblyFade? às vezes; audio: AssemblyFade? às vezes; transition: FinishTransition? às vezes; wordSelection: WordRange? às vezes; born: bool às vezes; rest: SegmentRest? às vezes }
+SelectEditRevisionRequest { revisionId: Guid; expectedCurrentRevisionId: Guid? }
+SelectSequenceRequest { revisionId: Guid; expectedCurrentRevisionId: Guid; e mais nada }
+SelectVisualAssetInput { expectedScriptRevisionId: Guid; expectedSelectionId: Guid? obrigatório; assetId: Guid? obrigatório; confirmed: bool; reason: string?; actor: ProductionActor?; e mais nada }
+SequenceAlertDecisionEntry { version: int; requestId: Guid; decision: string; note: string?; createdAt: DateTimeOffset }
+SequenceAlertDecisionRequest { schema: string obrigatório; version: int obrigatório; requestId: Guid obrigatório; expectedVersion: int obrigatório; decision: string obrigatório; note: string?; e mais nada }
+SequenceAlertView { alert: SequencePerceptionAlert; decisions: SequenceAlertDecisionEntry[] }
+SequenceAssembly { durationFrames: long; tracks: AssemblyTrack[]; segments: AssemblySegment[]; broll: SequenceBrollPlacement[]? às vezes só entra; graphics: SequenceGraphicsItem[]? às vezes só entra; titles: TimedTitle[]? às vezes; loudness: SequenceLoudness? às vezes; music: MusicBed? às vezes; format: string? às vezes só entra; original: SequenceOriginal? às vezes só entra; fastFade: bool? às vezes; grade: GradeDocument? às vezes }
+SequenceAudioDeliveryProfile { targetLufs: decimal obrigatório; toleranceLufs: decimal obrigatório; maxTruePeakDbtp: decimal obrigatório; e mais nada }
+SequenceAudioLevelRequest { exportJobId: Guid obrigatório; adjustment: string obrigatório; gainDb: decimal?; profile: SequenceAudioDeliveryProfile?; limiter: bool; e mais nada }
+SequenceAudioLevelSpec { exportJobId: Guid; adjustment: string; gainDb: decimal?; profile: SequenceAudioDeliveryProfile; limiter: bool às vezes }
+SequenceBrollAsset { id: string; media: SequenceBrollMedia; credit: SequenceBrollCredit }
+SequenceBrollCredit { title: string; creator: string; license: string; authorization: string; accessedAt: DateOnly; sourceUrl: string?; licenseUrl: string?; restrictions: string?; reviewFlags: string[] }
+SequenceBrollDocument { baseVersion: int; items: SequenceBrollPlacement[] }
+SequenceBrollMedia { sha256: string; extension: string; bytes: long; width: int; height: int; durationSeconds: double? }
+SequenceBrollPlacement { id: Guid; startFrame: long; endFrame: long; asset: SequenceBrollAsset; picture: PictureFit? às vezes }
+SequenceCaption { id: string; startSeconds: decimal; endSeconds: decimal; text: string; position: CaptionPosition? às vezes; words: CaptionWord[]? às vezes }
+SequenceColorNotices { conversions: GradeNotice[]; export: GradeNotice[]; video: GradeNotice[] }
+SequenceColorSource { source: GradeSource; hint: GradeSourceHint?; layers: GradeLayer[]; logLayers: GradeLayer[] }
+SequenceDependency { id: Guid; sha256: string }
+SequenceDocument { schema: string; version: int; sequenceId: Guid; name: string; frameRate: SequenceRate; audioSampleRate: int; durationFrames: long; source: SequenceSource; segments: SequenceSegment[]; tracks: SequenceTrack[]; assembly: SequenceAssembly? às vezes; broll: SequenceBrollDocument? às vezes; graphics: SequenceGraphicsDocument? às vezes; format: string? às vezes; original: SequenceOriginal? às vezes; baseVersion: int às vezes só entra; geometry: SequenceGeometry às vezes só entra }
+SequenceExportEstimate { frames: long; seconds: double; grainBytes: long; grainMostBytes: long }
+SequenceGeometry { format: FrameFormat; width: int; height: int; aspect: double; video: {string: FinishParameter}; title: {string: FinishParameter}; timedTitle: {string: FinishParameter}; textPresets: {string: FinishType}; titleArea: FrameArea; captionMargin: int; titleMargin: int; captionWidth: int; titleWidth: int; size: string }
+SequenceGraphicsDocument { baseVersion: int; items: SequenceGraphicsItem[] }
+SequenceGraphicsItem { id: Guid; animationProjectId: Guid; animationRevisionId: Guid; documentSha256: string; fromFrame: int; toFrame: int; startFrame: long; endFrame: long; overlay: SequenceGraphicsOverlay; opacity: double? às vezes }
+SequenceGraphicsOverlay { renderJobId: Guid; sha256: string; bytes: long }
+SequenceItem { id: string; segmentId: Guid; start: long; end: long; source: SequenceSourceRange?; text: string?; position: CaptionPosition? às vezes; assetId: string? às vezes }
+SequenceLoudness { targetLufs: decimal obrigatório; toleranceLufs: decimal obrigatório; maxTruePeakDbtp: decimal obrigatório; limiter: bool às vezes }
+SequenceMusicAsset { id: string; media: SequenceMusicMedia; credit: SequenceBrollCredit }
+SequenceMusicMedia { sha256: string; extension: string; bytes: long; samples: long; loudnessLufs: double?; seconds: double às vezes só entra }
+SequenceOriginal { width: int; height: int; pixelAspect: double? às vezes; fit: string? às vezes; background: string? às vezes }
+SequencePauseRequest { perceptionJobId: Guid obrigatório; alertId: string obrigatório; marginFrames: int obrigatório; e mais nada }
+SequencePerceptionAlert { id: string; kind: string; priority: string; clock: string; start: long; end: long; method: string; sceneScore: double?; coveredByGap: bool?; annotation: SequencePerceptionAnnotation; frames: long[] }
+SequencePerceptionAnnotation { text: string; origins: SequencePerceptionOrigin[]; visualAssets: SequenceVisualDependency[]? às vezes }
+SequencePerceptionCount { kind: string; detected: int; returned: int }
+SequencePerceptionFrame { frame: long; name: string; bytes: long; sha256: string }
+SequencePerceptionLimits { sceneScore: double; silenceDbfs: double; minimumSilenceSamples: int; maxAlerts: int }
+SequencePerceptionOrigin { trackId: string; itemId: string; segmentId: Guid; outputUnit: string; outputStart: long; outputEnd: long; streamIndex: int; timeBase: SequenceRate; itemStartPts: long; itemEndPts: long; transcript: SequenceTranscript?; wordSelection: WordRange? }
+SequencePerceptionReport { schema: string; version: int; revisionId: Guid; signature: string; sourceSha256: string; startFrame: long; endFrame: long; framesPerSecond: int; samplesPerSecond: int; limits: SequencePerceptionLimits; counts: SequencePerceptionCount[]; alerts: SequencePerceptionAlert[]; frames: SequencePerceptionFrame[] }
+SequencePerceptionView { report: SequencePerceptionReport; latest: {string: SequenceAlertDecisionEntry} }
+SequenceRate { numerator: int; denominator: int }
+SequenceReelsProfile { left: int obrigatório; top: int obrigatório; right: int obrigatório; bottom: int obrigatório; maxWidth: int obrigatório; maxHeight: int obrigatório; maxCharactersPerSecond: double obrigatório; minFrames: int obrigatório; e mais nada }
+SequenceReframeRegion { x: double obrigatório; y: double obrigatório; width: double obrigatório; height: double obrigatório; right: double às vezes só entra; bottom: double às vezes só entra; isValid: bool às vezes só entra; e mais nada }
+SequenceReviewArtifact { name: string; contentType: string; bytes: long; sha256: string }
+SequenceReviewContext { schema: string; version: int; projectId: Guid; revision: ReviewContextRevision; source: ReviewContextSource; window: ReviewContextWindow; changes: ReviewContextChanges?; speech: ReviewContextSpeech[]; frames: ReviewContextFrame[]; perception: ReviewContextPerception?; qc: ReviewContextQc?; jobs: ReviewContextJob[]; omitted: ReviewContextOmission[]; links: ReviewContextLinks; broll: ReviewContextBroll[]? às vezes }
+SequenceReviewInputs { recipe: string; revisionSha256: string; sourceSha256: string; cuts: SequenceDependency[]; transcripts: SequenceDependency[]; referenceSha256: string?; toolsSha256: string; fontsSha256: string?; referenceArtifactSha256: string? às vezes; visualAssets: SequenceVisualDependency[]? às vezes }
+SequenceReviewJob { id: Guid; revisionId: Guid; status: string; progress: int; error: string?; spec: SequenceReviewSpec; result: SequenceReviewReceipt?; reused: bool; cacheStatus: string? }
+SequenceReviewReceipt { schema: string; version: int; projectId: Guid; revisionId: Guid; ownerJobId: Guid; signature: string; inputs: SequenceReviewInputs; spec: SequenceReviewSpec; artifact: SequenceReviewArtifact }
+SequenceReviewRequest { schema: string obrigatório; version: int obrigatório; requestId: Guid obrigatório; mode: string obrigatório; startFrame: long?; endFrame: long?; boardCount: int?; trackId: string?; itemId: string?; referenceRevisionId: Guid?; textProfile: SequenceReelsProfile?; reframeRegion: SequenceReframeRegion?; audioLevel: SequenceAudioLevelRequest?; pause: SequencePauseRequest?; followPerson: bool? às vezes; personFraming: PersonFramingOptions? às vezes; e mais nada }
+SequenceReviewSpec { mode: string; startFrame: long; endFrame: long; frames: long[]; trackId: string?; itemId: string?; referenceRevisionId: Guid?; textProfile: SequenceReelsProfile? às vezes; reframeRegion: SequenceReframeRegion? às vezes; audioLevel: SequenceAudioLevelSpec? às vezes; pause: SequencePauseRequest? às vezes; followPerson: bool? às vezes; personFraming: PersonFramingOptions? às vezes }
+SequenceRevision { revision: SequenceRevisionInfo; document: SequenceDocument }
+SequenceRevisionInfo { id: Guid; parentRevisionId: Guid?; number: int; name: string; createdAt: DateTimeOffset; restoredFromRevisionId: Guid? }
+SequenceSegment { id: Guid; editRevisionId: Guid?; clipId: Guid?; label: string; sourceStartSeconds: decimal; sourceEndSeconds: decimal; startFrame: long; endFrame: long; transcript: SequenceTranscript? }
+SequenceSegmentInput { id: Guid; editRevisionId: Guid?; clipId: Guid?; label: string; startSeconds: decimal; endSeconds: decimal; transcript: SequenceTranscript?; captions: SequenceCaption[] }
+SequenceSegmentRequest { id: Guid; editRevisionId: Guid?; e mais nada }
+SequenceSource { projectId: Guid; fileName: string; sha256: string; originMicroseconds: long; durationMicroseconds: long; streams: SequenceSourceStream[] }
+SequenceSourceRange { streamIndex: int; startPts: long; endPts: long }
+SequenceSourceStream { index: int; kind: string; timeBase: SequenceRate; startPts: long?; durationTicks: long?; sampleRate: int? }
+SequenceState { id: Guid?; currentRevisionId: Guid?; history: SequenceRevisionInfo[] }
+SequenceTextWarning { code: string; message: string; trackId: string; itemId: string?; segmentId: Guid? }
+SequenceTrack { id: string; kind: string; unit: string; items: SequenceItem[] }
+SequenceTranscript { revisionId: Guid; contentHash: string; candidateId: Guid?; startWordIndex: int?; endWordIndex: int? }
+SequenceVariantApproval { confirmed: bool; approvedAt: DateTimeOffset }
+SequenceVariantApprovedMovie { jobId: Guid; kind: string; signature: string; artifact: SequenceReviewArtifact; baseExportJobId: Guid?; baseExportSha256: string? }
+SequenceVariantEditorial { account: string; audience: string; opening: string; callToAction: string?; title: string; description: string?; postText: string?; language: string; author: string?; credits: string[]; coverFrame: long?; e mais nada }
+SequenceVariantManifest { schema: string; version: int; id: Guid; plan: SequenceVariantPlan; previewSha256: string; approval: SequenceVariantApproval; videoMode: string; streams: SequenceVariantStream[]; files: PublicationManifestEntry[] }
+SequenceVariantPage { items: SequenceVariantResult[]; nextOffset: int? }
+SequenceVariantPlan { schema: string; version: int; projectId: Guid; revisionId: Guid; revisionSha256: string; requestId: Guid; movie: SequenceVariantApprovedMovie; editorial: SequenceVariantEditorial; mp4Tags: {string: string}; durationFrames: long; brollCredits: SequenceBrollAsset[]? às vezes }
+SequenceVariantPreview { plan: SequenceVariantPlan; previewSha256: string }
+SequenceVariantRequest { schema: string; version: int; requestId: Guid; source: SequenceVariantSource; editorial: SequenceVariantEditorial; embed: string[]; approved: bool?; previewSha256: string?; e mais nada }
+SequenceVariantResult { manifest: SequenceVariantManifest; manifestSha256: string; replayed: bool }
+SequenceVariantSource { jobId: Guid; kind: string; e mais nada }
+SequenceVariantStream { kind: string; codec: string; sha256: string }
+SequenceVisualDependency { id: string; sha256: string }
+SetAudioFinish { segmentId: Guid; settings: AudioFinish? obrigatório; preserveClock: bool às vezes }
+SetCaptions { segmentId: Guid; enabled: bool obrigatório }
+SetFade { segmentId: Guid; kind: string; inFrames: long obrigatório; outFrames: long obrigatório }
+SetFastFade { segmentId: Guid? obrigatório; fast: bool? obrigatório }
+SetSequenceGrade { settings: GradeDocument? obrigatório }
+SetTextFinish { segmentId: Guid; settings: TextFinish? obrigatório }
+SetTrackMix { trackId: string; settings: TrackMix? obrigatório }
+SetVideoFinish { segmentId: Guid; settings: VideoFinish? obrigatório; preserveClock: bool às vezes; unsaid: string[]? às vezes só entra }
+SkinMaskRequest { skin: SkinTone obrigatório; person: bool; face: GradeMaskPart?; e mais nada }
+SkinTone { lightness: double; chroma: double; hue: double }
+SourceFraming { points: FramingPoint[] obrigatório; size: double; aspect: double }
+SourcePiecesState { kind: string; fileName: string; bytes: long; uses: SourceUse[]; retention: SourceRetentionState?; release: SourceReleaseState? }
+SourceRange { startSeconds: decimal; endSeconds: decimal }
+SourceReleaseResult { freedBytes: long; keptBytes: long; originalDeleted: bool; warning: string? }
+SourceReleaseState { ready: bool; notReadyBecause: string?; deletesOriginal: bool; keepsOriginalBecause: string?; sourceBytes: long; freesBytes: long }
+SourceRetentionState { id: Guid; jobId: Guid; jobStatus: string; progress: int; error: string?; bytes: long?; ranges: SourceRange[]?; createdAt: DateTimeOffset; releasedAt: DateTimeOffset? }
+SourceUse { startSeconds: decimal; endSeconds: decimal; reason: string }
+SpeakerFace { x: double?; y: double?; method: string }
+SpeakerRegion { start: double; end: double; p85: double }
+SpeakerWord { text: string; start: double; end: double; p: double?; db: double; speaker: string; gaze: string? }
+SpellingDifference { paragraphId: Guid; firstWord: int?; lastWord: int?; heard: string; script: string }
+SplitSegment { segmentId: Guid; newSegmentId: Guid; atFrame: long }
+SubmitEditorialQualityEvaluationRequest { schemaVersion: int; cohort: string; evaluator: string; completenessScore: int; hookStrengthScore: int; payoffScore: int; boundaryScore: int; redundancyState: string; redundantWithCandidateId: Guid?; reasonCodes: string[]; notes: string? }
+TextFinish { title: string?; titleStyle: FinishType?; captionStyle: FinishType?; keys: {string: FinishKey[]}?; highlight: CaptionHighlight? às vezes }
+TimedFinish<AudioFinish> { settings: AudioFinish?; offset: long }
+TimedFinish<TextFinish> { settings: TextFinish?; offset: long }
+TimedFinish<VideoFinish> { settings: VideoFinish?; offset: long }
+TimedTitle { id: Guid; text: string; startFrame: long; endFrame: long; style: FinishType; lineColors: string[]? às vezes; fadeInFrames: int às vezes; fadeOutFrames: int às vezes; keys: {string: FinishKey[]}? às vezes }
+TimelineAudit { action: string; requestId: string; agentRunId: string?; skill: string?; skillVersion: string?; createdAt: DateTimeOffset; revisionId: Guid?; jobId: Guid?; outputId: Guid?; musicId: Guid?; confirmed: bool?; reason: string? }
+TimelineCrop { x: decimal obrigatório; y: decimal obrigatório; width: decimal; height: decimal; e mais nada }
+TimelineDocument { contract: string; version: int; narrationRevisionId: Guid; scenes: TimelineScene[]; music: TimelineMusic?; e mais nada }
+TimelineJobDetail { id: Guid; revisionId: Guid; mode: string; status: string; progress: int; errorMessage: string?; outputId: Guid?; createdAt: DateTimeOffset; completedAt: DateTimeOffset? }
+TimelineJobPreview { revisionId: Guid; mode: string; sceneCount: int; durationFrames: int; framesPerSecond: int }
+TimelineKeyframe { frame: int obrigatório; x: decimal obrigatório; y: decimal obrigatório; scale: decimal; e mais nada }
+TimelineMusic { assetId: Guid; volume: decimal; e mais nada }
+TimelineMusicAssetDetail { id: Guid; title: string; creator: string; license: string; authorization: string; sourceUrl: string?; sha256: string; createdAt: DateTimeOffset }
+TimelineOutputDecision { decision: string; reason: string?; reviewedAt: DateTimeOffset }
+TimelineOutputDetail { id: Guid; revisionId: Guid; mode: string; videoSha256: string; durationFrames: int; framesPerSecond: int; width: int; height: int; reusedScenes: int; createdAt: DateTimeOffset; review: TimelineOutputDecision? }
+TimelineRevisionDetail { document: TimelineDocument; sceneSpans: TimelineSceneSpan[]; id: Guid; number: int; narrationRevisionId: Guid; scriptRevisionId: Guid; documentSha256: string; createdAt: DateTimeOffset }
+TimelineRevisionSummary { id: Guid; number: int; narrationRevisionId: Guid; scriptRevisionId: Guid; documentSha256: string; createdAt: DateTimeOffset }
+TimelineScene { paragraphId: Guid; visualSelectionId: Guid; visualAssetId: Guid; imageMotion: string; sourceInMilliseconds: int obrigatório; crop: TimelineCrop?; keyframes: TimelineKeyframe[]; transition: string; transitionFrames: int obrigatório; e mais nada }
+TimelineSceneSpan { paragraphId: Guid; startFrame: int; frameCount: int; text: string; visualTitle: string; visualKind: string; speechFrameCount: int }
+TimelineState { productionProjectId: Guid; currentNarrationRevisionId: Guid?; currentScriptRevisionId: Guid?; currentRevisionId: Guid?; currentRevision: TimelineRevisionDetail?; revisions: TimelineRevisionSummary[]; jobs: TimelineJobDetail[]; outputs: TimelineOutputDetail[]; effectiveApprovedOutputId: Guid?; musicAssets: TimelineMusicAssetDetail[]; canCreateRevision: bool; blockers: string[]; audit: TimelineAudit[] }
+TimelineTemplate { document: TimelineDocument; sceneSpans: TimelineSceneSpan[] }
+TimelineVideoFile { absolutePath: string; sha256: string }
+TrackMix { gain: double; pan: double; muted: bool; voice: VoiceFinish? às vezes }
+TranscribeNarrationRequest { actor: ProductionActor?; e mais nada }
+TrendsCollectionInput { region: string?; e mais nada }
+TrendsCollectionStatus { scheduleEnabled: bool; regions: string[]; intervalMinutes: int }
+TrimSegment { segmentId: Guid; fromFrame: long?; toFrame: long?; words: WordRange?; gap: string }
+UndoAssembly {  }
+UpdateCandidateReviewRequest { state: string; startSeconds: double; endSeconds: double; subtitlesEnabled: bool; captionStyle: string; captionStyleOptions: CaptionStyleOptions?; appearance: ClipAppearance? }
+VerticalAdContractError { code: string; path: string; message: string }
+VerticalAdDecisionDto { itemId: string; decision: string; caption: string?; expected: string?; heard: string?; decidedAt: DateTimeOffset; requestId: string; replayed: bool }
+VerticalAdDecisionRequest { decision: string?; caption: string?; e mais nada }
+VerticalAdDecisionView { decision: string; caption: string?; decidedAt: DateTimeOffset; stale: bool }
+VerticalAdDetail { slug: string; title: string; brand: string; version: int; fps: int; language: string; workPath: string; frame: VerticalAdFrameDto; sources: VerticalAdSourceDto[]; takes: VerticalAdTakeDto[]; music: VerticalAdMusicDto?; colors: {string: string}; output: VerticalAdOutputDto; stems: VerticalAdStemsDto?; stemsError: string?; listening: VerticalAdListeningDto; hasSpeakerMap: bool; hasPreview: bool; timeline: VerticalAdTimelineDto }
+VerticalAdFrameDto { scale: double; cropX: int; cropY: int; face: double[] }
+VerticalAdFrameOverride { scale: double?; cropX: int?; cropY: int?; faceX: double?; faceY: double? }
+VerticalAdListeningDto { available: bool; createdAt: DateTimeOffset?; total: int; pending: int; items: VerticalAdListeningItemDto[]; error: string? }
+VerticalAdListeningItemDto { id: string; kind: string; take: string?; start: double; end: double; expected: string?; heard: string?; note: string?; resolved: bool; pending: bool; decision: VerticalAdDecisionView? }
+VerticalAdListeningSummary { available: bool; total: int; pending: int; error: string? }
+VerticalAdMusicDto { file: string; license: string; bpm: double?; dropAt: double?; dropOn: string? }
+VerticalAdMusicJobDto { jobId: Guid; slug: string; status: string; progress: int; errorMessage: string?; trackId: string; dropOn: string?; dropAt: double?; outputName: string; outputPath: string; output: VerticalAdMusicOutputDto?; createdAt: DateTimeOffset; startedAt: DateTimeOffset?; completedAt: DateTimeOffset?; waitReason: string? }
+VerticalAdMusicJobPreview { dryRun: bool; slug: string; track: VerticalAdTrackDto; dropOn: string?; dropAt: double?; outputName: string; outputPath: string; videoSource: string; appliedDropOn: string; appliedDropOnSource: string }
+VerticalAdMusicJobRequest { trackId: string?; dropOn: string?; dropAt: double?; outputName: string?; e mais nada }
+VerticalAdMusicOutputDto { path: string; exists: bool; lufs: double?; truePeak: double?; sha256: string?; bytes: long?; registeredAt: DateTimeOffset; videoUrl: string }
+VerticalAdOutputDto { path: string; exists: bool }
+VerticalAdSourceDto { id: string; file: string; exists: bool; tonemap: string; verified: bool; unverifiedReason: string? }
+VerticalAdSpeakerMapDto { schema: string; version: int; sourceVersion: int; mapId: string; path: string; source: string; language: string?; threshold: double; floorDb: double?; split: bool?; face: SpeakerFace?; words: SpeakerWord[]; phrases: VerticalAdSpeakerPhraseDto[]; regions: SpeakerRegion[]; maps: VerticalAdSpeakerMapRef[] }
+VerticalAdSpeakerMapRef { id: string; path: string; modifiedAt: DateTimeOffset; sourceVersion: int?; error: string? }
+VerticalAdSpeakerPhraseDto { speaker: string; start: double; end: double; text: string; db: double; gazeStrip: string?; gazeStripUrl: string? }
+VerticalAdStemsDto { video: string; voice: string; sfx: string; fps: int; frames: int; total: double; mix: VerticalAdStemsMix; output: string; createdAt: DateTimeOffset; videoExists: bool }
+VerticalAdStemsMix { lufs: double; truePeak: double; musicDb: double; sfxDb: double; duckThreshold: double; duckRatio: double }
+VerticalAdSummary { slug: string; title: string?; brand: string?; version: int?; outputPath: string?; outputExists: bool; hasStems: bool; hasSpeakerMap: bool; hasPreview: bool; listening: VerticalAdListeningSummary; error: string? }
+VerticalAdTakeDto { id: string; source: string; start: double; end: double; zoom: double; text: string?; frame: VerticalAdFrameDto; frameOverride: VerticalAdFrameOverride?; out: double; outEnd: double }
+VerticalAdTimelineDto { fps: int; intro: double; endCard: double; total: double; frames: int }
+VerticalAdTrackCatalogDto { schema: string; version: int; path: string; tracks: VerticalAdTrackDto[] }
+VerticalAdTrackDto { id: string; file: string; title: string?; author: string?; sourceUrl: string?; licenseNote: string?; contentIdFree: bool?; duration: double?; bpm: double?; dropAt: double?; measuredAt: DateTimeOffset?; fileExists: bool; licenseNoteExists: bool; applicable: bool; dropOn: string? }
+VideoFinish { fit: string; background: string; crop: FinishCrop?; blur: double; transition: FinishTransition?; keys: {string: FinishKey[]}?; framing: SourceFraming? às vezes; live: {string: LiveMotion}? às vezes; grade: GradeDocument? às vezes }
+VideoPlanAudit { action: string; revisionId: Guid; requestId: string; agentRunId: string?; skill: string?; skillVersion: string?; createdAt: DateTimeOffset; confirmed: bool?; reason: string? }
+VideoPlanCapabilities { edit: bool; reviewTheme: bool; handoff: bool; openProduction: bool }
+VideoPlanChecklistItem { id: Guid; label: string?; done: bool obrigatório; e mais nada }
+VideoPlanDetail { currentRevision: VideoPlanRevisionDetail; revisions: VideoPlanRevisionSummary[]; link: VideoPlanLink?; audit: VideoPlanAudit[]; pendingChecklist: VideoPlanChecklistItem[]; capabilities: VideoPlanCapabilities; handoffBlockers: string[]; id: Guid; title: string; theme: string; series: string?; priority: string?; targetDate: DateOnly?; status: string; opportunityId: Guid?; productionProjectId: Guid?; currentRevisionId: Guid; createdAt: DateTimeOffset; updatedAt: DateTimeOffset }
+VideoPlanDocument { title: string?; theme: string?; objective: string?; audience: string?; format: string?; language: string?; targetDurationSeconds: int?; series: string?; priority: string?; targetDate: DateOnly?; owner: string?; synopsis: string?; script: string?; notes: string?; status: string?; opportunityId: Guid?; materials: VideoPlanMaterial[]?; checklist: VideoPlanChecklistItem[]?; e mais nada }
+VideoPlanLink { planId: Guid; revisionId: Guid; productionProjectId: Guid; createdAt: DateTimeOffset }
+VideoPlanMaterial { id: Guid; title: string?; kind: string?; description: string?; reference: string?; source: string?; license: string?; authorization: string?; e mais nada }
+VideoPlanPackage { contract: string?; version: int; planId: Guid; expectedRevisionId: Guid; document: VideoPlanDocument?; e mais nada }
+VideoPlanPreview { action: string; planId: Guid?; expectedRevisionId: Guid?; changes: string[]; productionBrief: ProductionBrief?; previewToken: string? }
+VideoPlanProductionSource { planId: Guid; revisionId: Guid; productionProjectId: Guid; createdAt: DateTimeOffset; revision: VideoPlanRevisionDetail }
+VideoPlanRevisionDetail { id: Guid; number: int; createdAt: DateTimeOffset; document: VideoPlanDocument; themeReview: VideoPlanThemeDecision? }
+VideoPlanRevisionSummary { id: Guid; number: int; createdAt: DateTimeOffset; themeReview: VideoPlanThemeDecision? }
+VideoPlanSummary { id: Guid; title: string; theme: string; series: string?; priority: string?; targetDate: DateOnly?; status: string; opportunityId: Guid?; productionProjectId: Guid?; currentRevisionId: Guid; createdAt: DateTimeOffset; updatedAt: DateTimeOffset }
+VideoPlanThemeDecision { decision: string; reason: string?; reviewedAt: DateTimeOffset }
+VisualAssetAudit { action: string; assetId: Guid?; selectionId: Guid?; requestId: string; agentRunId: string?; skill: string?; skillVersion: string?; createdAt: DateTimeOffset }
+VisualAssetCapabilities { canCurate: bool; canImport: bool }
+VisualAssetContent { absolutePath: string; contentType: string }
+VisualAssetCredit { assetId: Guid; title: string; provider: string; creator: string; sourceUrl: string?; license: string; licenseUrl: string?; accessedAt: DateOnly; sha256: string; authorization: string; restrictions: string?; reviewFlags: string[]; sceneIds: Guid[] }
+VisualAssetCredits { productionProjectId: Guid; scriptRevisionId: Guid?; credits: VisualAssetCredit[] }
+VisualAssetMutation { asset: VisualAssetView; replayed: bool }
+VisualAssetState { productionProjectId: Guid; scriptRevisionId: Guid?; scenes: VisualScene[]; library: VisualAssetView[]; capabilities: VisualAssetCapabilities; blockers: string[]; audit: VisualAssetAudit[] }
+VisualAssetView { id: Guid; kind: string; title: string; provider: string; creator: string; sourceUrl: string?; license: string; licenseUrl: string?; accessedAt: DateOnly; authorization: string; sha256: string; width: int; height: int; durationSeconds: double?; orientation: string; restrictions: string?; reviewFlags: string[]; createdAt: DateTimeOffset }
+VisualScene { id: Guid; sectionId: Guid; sectionTitle: string; text: string; keywords: string[]; selection: VisualSceneSelectionView? }
+VisualSceneSelectionView { id: Guid; assetId: Guid?; selectedAt: DateTimeOffset; reason: string? }
+VisualSelectionMutation { selection: VisualSceneSelectionView; replayed: bool }
+VoiceFinish { lowCut: int? às vezes; noise: int? às vezes; body: int? às vezes; clarity: int? às vezes; deEss: int? às vezes; compress: int? às vezes; clean: int? às vezes; isOn: bool às vezes só entra }
+WordCaptions { segmentId: Guid; transcriptRevisionId: Guid obrigatório; contentHash: string obrigatório; maxWords: int obrigatório; startWordIndex: int?; endWordIndex: int?; position: CaptionPosition?; texts: CaptionWordText[]? às vezes }
+WordRange { transcriptRevisionId: Guid obrigatório; contentHash: string obrigatório; startWordIndex: int obrigatório; endWordIndex: int obrigatório }
+YoutubeDownloadRequest { url: string; quality: string?; authorizationConfirmed: bool; authorizationType: string; authorizationNotes: string?; format: string; startSeconds: double?; endSeconds: double? }
+YoutubeMetadataRequest { url: string }
+YoutubeVideoMetadata { provider: string; id: string; title: string; durationSeconds: double; thumbnailUrl: string?; uploader: string?; uploaderId: string?; description: string?; webpageUrl: string; uploadDate: string?; viewCount: long?; liveStatus: string?; availableHeights: int[]; availableQualities: string[] }
+YtDlpHealth { status: string; message: string; statusAt: DateTimeOffset?; checkedAt: DateTimeOffset?; installedVersion: string?; pinnedVersion: string?; latestVersion: string?; versionMessage: string? }
+ZoomFrames { before: long?; during: long; after: long? }
+ZoomRegion { x: double obrigatório; y: double obrigatório; width: double obrigatório; height: double obrigatório }
+ZoomSegment { segmentId: Guid obrigatório; preset: string obrigatório; atFrame: long?; word: ZoomWord?; region: ZoomRegion obrigatório; factor: double obrigatório; rampFrames: int obrigatório; returnFrame: long?; curve: string? às vezes }
+ZoomWord { transcriptRevisionId: Guid obrigatório; contentHash: string obrigatório; index: int obrigatório }

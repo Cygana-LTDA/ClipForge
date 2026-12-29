@@ -112,7 +112,9 @@ public static partial class SequenceFinishing
         // Keep that extent editable without extending the original key grid.
         var inheritedEnd = Math.Max(KeyExtent(inherited?.Keys), inherited?.Framing?.Points[^1].Frame + 1 ?? 0);
         var extent = Math.Max(length + offset, Math.Max(inheritedEnd, Grading.KeyExtent(inherited?.Grade)));
-        Validate(finish.Keys, (geometry ?? SequenceGeometry.Vertical).Video, extent, _ => null);
+        // The clock of a segment stretched at the start begins before zero, and what is put there has a negative frame.
+        var first = Math.Min(Math.Min(0, offset), FirstFrame(inherited));
+        Validate(finish.Keys, (geometry ?? SequenceGeometry.Vertical).Video, extent, _ => null, first: first);
         // The seven of the geometry become the corners of one filter; the others are an expression each.
         SequenceCurves.RequireShort("Posição, escala e giro", offset, length, Geometry.Select(name => finish.Keys?.GetValueOrDefault(name)).ToArray());
         foreach (var name in Colors.Append("opacity")) SequenceCurves.RequireShort(name, offset, length, finish.Keys?.GetValueOrDefault(name));
@@ -122,7 +124,7 @@ public static partial class SequenceFinishing
             // Both would correct the same picture, and nobody could say in which order.
             if (Colors.Any(name => finish.Keys?.ContainsKey(name) == true))
                 throw EditRefusal.Of(EditRefusal.OldControls, "Use o ajuste de cor (grade) ou brilho, contraste e saturação do trecho, não os dois.");
-            Grading.Validate(grade, extent);
+            Grading.Validate(grade, extent, first: first);
             RequireStillConversions(grade);
             var moving = MovingGrade(grade, offset, length);
             if (moving > MaxGradeFrames)
@@ -138,7 +140,7 @@ public static partial class SequenceFinishing
         // Two crops of the same picture would leave the window's size and limits ambiguous.
         if (finish.Crop is { } edges && edges != new FinishCrop())
             throw new ArgumentException("Use o recorte por bordas ou o enquadramento na fonte, não os dois.");
-        SequenceFraming.Validate(framing, extent);
+        SequenceFraming.Validate(framing, extent, first);
         SequenceCurves.RequireShort("Enquadramento", offset, length, SequenceFraming.Keys(framing, point => point.X),
             SequenceFraming.Keys(framing, point => point.Y));
     }
@@ -179,6 +181,11 @@ public static partial class SequenceFinishing
             throw EditRefusal.OfLayer(EditRefusal.MaskOnWhole, masked.Id, "máscara é por trecho, porque o lugar dela é o da gravação de cada um. Na cor da sequência inteira, tire mask.");
     }
 
+    private static long FirstFrame(VideoFinish? finish) => Math.Min(FirstFrame(finish?.Keys), Math.Min(finish?.Framing?.Points[0].Frame ?? 0, Grading.FirstFrame(finish?.Grade)));
+
+    internal static long FirstFrame(IReadOnlyDictionary<string, FinishKey[]>? keys) =>
+        Math.Min(0, keys?.Values.Select(points => points[0].Frame).DefaultIfEmpty().Min() ?? 0);
+
     private static long KeyExtent(IReadOnlyDictionary<string, FinishKey[]>? keys) =>
         keys?.Values.Select(points => points[^1].Frame + 1).DefaultIfEmpty().Max() ?? 0;
 
@@ -201,7 +208,8 @@ public static partial class SequenceFinishing
     {
         // Like the picture: a trimmed segment keeps its keys and only advances the clock.
         // Sound is computed for every sample: one value for each frame would be heard as steps.
-        Validate(finish.Keys, Audio, Math.Max(length + offset, KeyExtent(inherited?.Keys)), _ => "curva com ritmo vale na imagem, não no som");
+        Validate(finish.Keys, Audio, Math.Max(length + offset, KeyExtent(inherited?.Keys)), _ => "curva com ritmo vale na imagem, não no som",
+            first: Math.Min(Math.Min(0, offset), FirstFrame(inherited?.Keys)));
         SequenceVoice.Validate(finish.Voice);
     }
 
@@ -241,16 +249,17 @@ public static partial class SequenceFinishing
         Range(style.Y, 0, geometry.Height, "Posição Y em pixels");
     }
 
+    /// <param name="first">The first frame of the clock.</param>
     /// <param name="simpleOnly">Why a parameter takes only the five simple curves; null when it takes every curve.</param>
     internal static void Validate(IReadOnlyDictionary<string, FinishKey[]>? keys,
-        IReadOnlyDictionary<string, FinishParameter> parameters, long length, Func<string, string?> simpleOnly, int most = MaxKeys)
+        IReadOnlyDictionary<string, FinishParameter> parameters, long length, Func<string, string?> simpleOnly, int most = MaxKeys, long first = 0)
     {
         if (keys is null) return;
         foreach (var (name, points) in keys)
         {
             if (!parameters.TryGetValue(name, out var parameter) || points is not { Length: >= 1 } || points.Length > most)
                 throw EditRefusal.Of(EditRefusal.KeysCount, $"Parâmetro desconhecido ou número inválido de quadros-chave: {name}.", ("control", name), ("max", most));
-            var previous = -1L;
+            var previous = first - 1;
             foreach (var point in points)
             {
                 if (point is null || point.Frame <= previous || point.Frame >= length)

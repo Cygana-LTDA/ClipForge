@@ -15,7 +15,6 @@ const FOLDERS: Record<string, string> = {
   'library': 'shared',
   'motion': 'shared',
   'animation': 'shared',
-  'verticalad': 'shared',
   'radar': 'projects',
   'opportunities': 'shared',
   'planning': 'shared opportunities radar',
@@ -28,22 +27,34 @@ const FOLDERS: Record<string, string> = {
   'production': 'shared production/base production/editorial audio/narration production/assets production/timeline production/publication',
   'clip': 'shared',
   'sequence/base': 'shared animation',
+  'sequence/tools': 'sequence/base',
+  'sequence/desk': 'shared sequence/base sequence/tools',
   'color': 'shared animation sequence/base',
   'sequence/captions': 'shared sequence/base',
-  'sequence/framing': 'shared sequence/base',
+  'sequence/framing': 'shared sequence/base sequence/tools',
   'audio/sequence': 'shared sequence/base',
   'sequence/overlays': 'shared animation sequence/base',
-  'sequence/finish': 'shared sequence/base color sequence/captions sequence/framing audio/sequence',
-  'sequence/review': 'shared sequence/base sequence/captions sequence/framing audio/sequence',
-  'sequence': 'shared animation sequence/base color sequence/captions sequence/framing audio/sequence sequence/overlays sequence/finish sequence/review',
-  'editing': 'shared clip sequence',
+  'sequence/finish': 'shared sequence/base sequence/tools color sequence/captions sequence/framing audio/sequence',
+  'sequence/review': 'shared sequence/base sequence/tools sequence/desk sequence/captions sequence/framing audio/sequence',
+  'sequence/timeline': 'shared animation sequence/base sequence/tools sequence/desk audio/sequence',
+  'sequence/stage': 'shared sequence/base sequence/tools sequence/desk color sequence/captions sequence/framing audio/sequence sequence/timeline',
+  'sequence/changes': 'shared sequence/base sequence/desk sequence/captions sequence/framing audio/sequence sequence/overlays sequence/finish',
+  'sequence/options': 'shared animation sequence/base sequence/tools sequence/desk sequence/captions sequence/framing audio/sequence sequence/finish sequence/timeline',
+  'sequence': 'shared animation sequence/base sequence/tools sequence/desk color sequence/captions sequence/framing audio/sequence sequence/overlays sequence/review sequence/timeline sequence/stage sequence/changes sequence/options',
+  'editing/source': 'shared',
+  'editing/cuts': 'shared clip',
+  'editing/desk': 'shared sequence/tools sequence/desk editing/cuts',
+  'editing/ad': 'shared sequence/base sequence/tools sequence/timeline sequence/stage editing/desk',
+  'editing': 'shared clip sequence sequence/desk editing/source editing/cuts editing/desk editing/ad',
 }
 /** The document of the sequence holds what each part writes in it, so its base reads their types, and only with `import type`: nothing of them runs there. */
 const ONLY_TYPES: Record<string, string> = {
   'sequence/base': 'color sequence/captions sequence/framing audio/sequence sequence/finish',
 }
-/** Who may read the code of the animation engine (animation/src, also by its name `@clipforge/animation`). Nothing else outside src/ is imported. */
-const ENGINE_READERS = 'shared animation sequence/base'
+/** Who may read the code of the animation engine (animation/src, also by its name `@clipforge/animation`). */
+const ENGINE_READERS = 'shared animation sequence/base sequence/stage'
+/** Who may read the painter of the carousel (carousel/canvas.mjs), the one the video is drawn with. Nothing else outside src/ is imported. */
+const PAINTER_READERS = 'motion'
 
 /**
  * The colour is a part of its own (docs/index.html#cor-codigo): what crosses the border of src/color is written here, both ways:
@@ -52,26 +63,42 @@ const ENGINE_READERS = 'shared animation sequence/base'
  */
 const USED_BY_THE_REST: Record<string, string> = {
   'sequence/base/sequenceAssembly.ts < color/sequenceColor': 'ColorCapabilities Grade',
-  'sequence/SequenceAssemblyEditor.tsx < color/SequenceColorSection': 'SequenceColorSection',
-  'sequence/finish/SequenceFinishFields.tsx < color/sequenceColor': 'oldColors videoClock',
+  'sequence/SequenceEditor.tsx < color/SequenceColorSection': 'SequenceColorSection',
+  'sequence/finish/SequenceFinishFields.tsx < color/sequenceColor': 'videoClock',
+  'sequence/finish/VideoFields.tsx < color/sequenceColor': 'oldColors',
   'sequence/base/sequenceFinishForm.ts < color/sequenceColor': 'Grade',
+  // The stage plays the edited video with the colour of the panel: the same tables, masks and shader.
+  'sequence/stage/stagePlan.ts < color/sequenceColor': 'cutFinish',
+  'sequence/stage/stageNotices.ts < color/sequenceColor': 'Grade isOnEffect',
+  'sequence/stage/stagePlayer.ts < color/sequenceColor': 'ColorCapabilities',
+  'sequence/stage/stageColour.ts < color/sequenceColor': 'ColorCapabilities Grade gradeText partClock',
+  'sequence/stage/stageColour.ts < color/sequenceColorApi': 'fetchTables',
+  'sequence/stage/stageColour.ts < color/sequenceColorLive': 'lastOnes tableKeeper',
+  'sequence/stage/stageColour.ts < color/sequenceColorMask': 'maskAsk',
+  'sequence/stage/stageColour.ts < color/sequenceColorStage': 'ColorStage StageMask StageStep StageTable',
+  'sequence/stage/stageColour.ts < color/sequenceColorSteps': 'gradeSteps readMask',
 }
 const USED_BY_THE_COLOR: Record<string, string> = {
   'sequence/base/SequenceCurveField': 'SequenceCurveField',
   'sequence/base/sequenceAssembly': 'AssemblyEntry FinishCapabilities FinishKey FinishKeys FinishParameter Operation RevisionInfo SequenceDocument SequenceRevision VideoFinish',
   'shared/DragHandle': 'BoxPlace DragHandle',
-  'animation/documentHistory': 'gestureOf isTyped record redo seal startHistory undo',
+  'animation/documentHistory': 'gestureOf record redo seal startHistory undo',
+  'shared/isTyped': 'isTyped',
+  'shared/latestOnly': 'latestOnly',
+  'shared/plainReason': 'plainReason',
   'shared/projectMedia': 'API Project RequestError isRefusal request requestResponse',
   'sequence/base/sequenceFinishForm': 'CurrentFinish currentFinish',
   'sequence/base/useSequenceScreen': 'useSequenceScreen',
   'sequence/base/sequenceReviewApi': 'ReviewJob jsonPost reviewIsActive reviewStatusText',
   'shared/navigation': 'projectPath',
-  'sequence/base/sequenceEasing': 'progress',
+  'sequence/base/sequenceEasing': 'sampleKeys',
 }
 
 type Link = { from: string; module: string; names: string[]; types: boolean }
 
 const ENGINE = '../../animation/src/'
+const CAROUSEL = '../../carousel/'
+const PAINTER = CAROUSEL + 'canvas.mjs'
 /** The lines that are only a comment say «import (…)» too. One in the middle of the code stays, and is refused. */
 const withoutProse = (source: string) => source.replace(/^\s*(?:\/\/|\*(?!\/)|\/\*(?!.*\*\/)).*$/gm, '')
 
@@ -94,7 +121,7 @@ function unreadable(name: string, source: string) {
   // Files that are not code, such as the fonts of the brands, may come by a pattern from outside src/. Code may not: its folder would not be seen.
   const patterns = source.split('import.meta.glob').slice(1).map(after => /^(?:<[^(]*>)?\(\s*(?:\[([^\]`]*)\]|('[^']*'|"[^"]*"))\s*[,)]/.exec(after))
   const seen = patterns.map(found => (found?.[1] ?? found?.[2])?.match(/'[^']*'|"[^"]*"/g)?.map(text => text.slice(1, -1).replace(/^!/, '')) ?? [])
-  if (seen.some(list => !list.length || list.some(path => !path.startsWith('.') || !posix.join(posix.dirname(name), path).startsWith('../') || posix.join(posix.dirname(name), path).startsWith(ENGINE))))
+  if (seen.some(list => !list.length || list.some(path => !path.startsWith('.') || !posix.join(posix.dirname(name), path).startsWith('../') || [ENGINE, CAROUSEL].some(code => posix.join(posix.dirname(name), path).startsWith(code)))))
     problems.push(`${name} usa import.meta.glob para achar código, e esta conferência não sabe o que ele traz: escreva um import para cada arquivo.`)
   return problems
 }
@@ -113,11 +140,16 @@ function crossing(all: Link[], fromTheColor: boolean) {
 const folderOf = (name: string) => posix.dirname(name)
 const words = (list?: string) => list?.split(' ').filter(Boolean) ?? []
 
-type Rules = { folders: Record<string, string>; onlyTypes: Record<string, string>; engine: string }
+type Rules = { folders: Record<string, string>; onlyTypes: Record<string, string>; engine: string; painter: string }
 
 /** Everything out of place among these files, each with what to do about it. */
-function outOfPlace(sources: Record<string, string>, { folders, onlyTypes, engine }: Rules) {
+function outOfPlace(sources: Record<string, string>, { folders, onlyTypes, engine, painter }: Rules) {
   const order = Object.keys(folders)
+  // The code outside src/ that the screen reads, each with who may.
+  const outside = [
+    { list: 'ENGINE_READERS', allowed: words(engine), is: (module: string) => module.startsWith(ENGINE), what: 'o motor de animação (animation/src)', short: 'animation/src', seen: new Set<string>() },
+    { list: 'PAINTER_READERS', allowed: words(painter), is: (module: string) => module === PAINTER, what: 'o desenhista do carrossel (carousel/canvas.mjs)', short: 'carousel/canvas.mjs', seen: new Set<string>() },
+  ]
   const problems = Object.entries(sources).flatMap(([name, source]) => unreadable(name, source))
   for (const name of Object.keys(sources)) {
     if (folderOf(name) === '.' && !words(ENTRY).includes(name))
@@ -125,18 +157,19 @@ function outOfPlace(sources: Record<string, string>, { folders, onlyTypes, engin
     else if (folderOf(name) !== '.' && !order.includes(folderOf(name)))
       problems.push(`${name} está numa pasta que não está em FOLDERS: use uma das que existem ou acrescente a pasta nova, abaixo das que ela usa.`)
   }
-  const [used, usedTypes, readers] = [new Set<string>(), new Set<string>(), new Set<string>()]
+  const [used, usedTypes] = [new Set<string>(), new Set<string>()]
   for (const { from, module, types } of Object.entries(sources).flatMap(([name, source]) => links(name, source))) {
     const [mine, other] = [folderOf(from), folderOf(module)]
-    if (module.startsWith('../') && !module.startsWith(ENGINE)) {
-      problems.push(`${from} importa ${module}, que fica fora de src: daí só se lê animation/src. Peça o dado pela API ou leve o que é da tela para uma pasta de src.`)
+    const there = outside.find(({ is }) => is(module))
+    if (module.startsWith('../') && !there) {
+      problems.push(`${from} importa ${module}, que fica fora de src: daí só se lê ${outside.map(({ short }) => short).join(' e ')}. Peça o dado pela API ou leve o que é da tela para uma pasta de src.`)
       continue
     }
     if (mine === '.' || mine === other || !order.includes(mine)) continue
-    if (module.startsWith(ENGINE)) {
-      readers.add(mine)
-      if (!words(engine).includes(mine)) problems.push(`${from} lê o motor de animação (animation/src), e ${mine} não está em ENGINE_READERS: `
-        + `use o que ${words(engine).join(', ')} já oferecem ou, se for mesmo necessário, acrescente ${mine} em ENGINE_READERS e diga o porquê no commit.`)
+    if (there) {
+      there.seen.add(mine)
+      if (!there.allowed.includes(mine)) problems.push(`${from} lê ${there.what}, e ${mine} não está em ${there.list}: `
+        + `use o que ${there.allowed.join(', ')} já oferecem ou, se for mesmo necessário, acrescente ${mine} em ${there.list} e diga o porquê no commit.`)
     }
     else if (other === '.') problems.push(`${from} importa ${module}, que é da entrada do site: leve o que ele precisa para shared.`)
     else if (words(folders[mine]).includes(other)) used.add(`${mine} < ${other}`)
@@ -151,7 +184,8 @@ function outOfPlace(sources: Record<string, string>, { folders, onlyTypes, engin
       if (list === 'FOLDERS' && order.indexOf(other) >= order.indexOf(mine)) problems.push(`Em FOLDERS, ${mine} usa ${other}, que não está acima dela: seria um círculo.`)
       if (!seen.has(`${mine} < ${other}`)) problems.push(`${mine} não usa mais ${other}: tire de ${list}, para a ligação não voltar sem ninguém ver.`)
     }
-  for (const mine of words(engine)) if (!readers.has(mine)) problems.push(`${mine} não lê mais animation/src: tire de ENGINE_READERS, para a ligação não voltar sem ninguém ver.`)
+  for (const { list, allowed, short, seen } of outside) for (const mine of allowed)
+    if (!seen.has(mine)) problems.push(`${mine} não lê mais ${short}: tire de ${list}, para a ligação não voltar sem ninguém ver.`)
   return problems
 }
 
@@ -160,12 +194,12 @@ const files = (readdirSync(src, { recursive: true }) as string[]).map(name => na
 const sources = Object.fromEntries(files.map(name => [name, /\.(tsx?|mjs)$/.test(name) ? withoutProse(readFileSync(new URL(name, src), 'utf8')) : '']))
 
 test('each file is in the folder of its subject, and the folders only depend one way', () => {
-  assert.deepEqual(outOfPlace(sources, { folders: FOLDERS, onlyTypes: ONLY_TYPES, engine: ENGINE_READERS }), [])
+  assert.deepEqual(outOfPlace(sources, { folders: FOLDERS, onlyTypes: ONLY_TYPES, engine: ENGINE_READERS, painter: PAINTER_READERS }), [])
 })
 
 test('what is out of place is refused with what to do, and doing it is enough', () => {
   // Folders invented for this test: the real lists change, and these examples do not follow them.
-  const rules: Rules = { folders: { common: '', news: 'common', base: 'common', part: 'common base', shop: 'common' }, onlyTypes: { base: 'part' }, engine: 'common' }
+  const rules: Rules = { folders: { common: '', news: 'common', base: 'common', part: 'common base', shop: 'common' }, onlyTypes: { base: 'part' }, engine: 'common', painter: '' }
   const site = {
     'main.tsx': "import './shop/page'",
     'common/api.ts': "import { a } from '@clipforge/animation'",
@@ -199,12 +233,20 @@ test('what is out of place is refused with what to do, and doing it is enough', 
   assert.match(problems({}, { engine: 'common shop' }).join(), /shop não lê mais animation\/src/)
   refused('shop/new.tsx', "import data from '../../../formats/formats.json'", /fora de src: daí só se lê animation\/src/)
 
+  // The painter of the carousel: only who is listed, and only that file of the module.
+  for (const painter of ["import { paintFrame } from '../../../carousel/canvas.mjs'", "export type { Scene } from '../../../carousel/canvas.mjs'"]) {
+    refused('shop/new.tsx', painter, /acrescente shop em PAINTER_READERS/)
+    assert.deepEqual(problems({ 'shop/new.tsx': painter }, { painter: 'shop' }), [])
+  }
+  assert.match(problems({}, { painter: 'shop' }).join(), /shop não lê mais carousel\/canvas\.mjs: tire de PAINTER_READERS/)
+  refused('shop/new.tsx', "import render from '../../../carousel/motion.cjs'", /fora de src: daí só se lê/)
+
   for (const late of ['import(`../news/list`)', "import(/* @vite-ignore */ '../news/list')", 'import(name)', 'import (`../news/list`)'])
     refused('shop/new.tsx', late, /escreva import\('\.\.\/pasta\/arquivo'\)/)
   refused('shop/new.tsx', withoutProse("/**\n * It is an import (`a`).\n */\nimport (/* late */ '../news/list')"), /sem crase, variável ou comentário/)
   assert.deepEqual(problems({ 'shop/new.tsx': withoutProse(' * An import (`a`).\n// import(b)') }), [])
   assert.deepEqual(problems({ 'shop/new.tsx': "const Late = lazy(() => import('../common/api'))" }), [])
-  for (const glob of ["('../news/*')", "<Page>(['../../../skills/*.ttf', '../news/*.ts'])", '(`../news/*`)', "('/src/news/*')", "('../../../animation/src/*.ts')"])
+  for (const glob of ["('../news/*')", "<Page>(['../../../skills/*.ttf', '../news/*.ts'])", '(`../news/*`)', "('/src/news/*')", "('../../../animation/src/*.ts')", "('../../../carousel/*.mjs')"])
     refused('shop/new.tsx', 'import.meta.glob' + glob, /escreva um import para cada arquivo/)
 })
 

@@ -11,10 +11,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
 import cached_blocks
-import media_tools
 import scheduler
 import ui_frames
-from build_cache import code_digest, input_key, other_code, tool_stamp
+from build_cache import code_digest, other_code
+from media import media_tools
+from media.keys import input_key, tool_stamp
 
 # Delivery video encode. stems/video.mp4 is encoded once with these options; every delivered MP4
 # (with or without music) is a remux of it, so changing them changes every future delivery.

@@ -69,9 +69,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
-import face
-import media_tools
-import zones
+from formats import zones
+from media import face, media_tools
 
 W, H = zones.W, zones.H
 STEP = 3                    # analysis at 360x640 (3 output px per analysis px)
@@ -85,7 +84,7 @@ SEED_CB, SEED_CR = 10.0, 7.0  # half axes of the chroma ellipse around that colo
 HAIR_UP, HAIR_SIDE, CHIN_DOWN = 0.7, 0.3, 0.04
 NECK_MAX_WIDTH = 1.2        # neck rows wider than this x the face width are shoulders or collar
 NECK_MAX_LEN = 1.0          # the neck ends at most one face height below the chin
-# the person's own skin (neck, auto blob) is face.strict_skin: one rule for face.py and capface
+# the person's own skin (neck, auto blob) is face.strict_skin: one rule for media/face.py and capface
 STRICT_CR_OFFSET = face.REL_CR_OFFSET
 STRICT_CR = face.REL_CR_FLOOR
 STRICT_CB_MAX = face.REL_CB_MAX

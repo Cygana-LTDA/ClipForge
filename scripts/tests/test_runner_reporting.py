@@ -39,6 +39,9 @@ def test_the_last_line_tells_slow_from_broken(capsys):
     assert reporting.how_it_ended(1) == "FALHOU (código 1)"
     reporting.summarize({"core": 0, "api": 7, "scripts": 1}, {"core": [], "api": [], "scripts": []}, 0, False)
     assert "FALHARAM: scripts; passaram, mas acima do limite de tempo: api (core, api, scripts)" in capsys.readouterr().out
+    reporting.summarize({"core": 0, "carousel": 0}, {"core": [], "carousel": []}, 0, False, nothing_ran=["carousel"])
+    out = capsys.readouterr().out
+    assert "NADA RODOU em carousel" in out and "INCOMPLETA" in out and "validação completa" not in out
 
 
 def test_the_render_suites_never_enter_the_quick_level_and_it_says_so(monkeypatch, capsys):

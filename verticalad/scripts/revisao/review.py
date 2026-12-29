@@ -67,21 +67,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
 import audio
-import media_cache
-import media_tools
 import module_home
 import speech
 from background_words import BACKGROUND_SLACK
 import qc
+import reuse_report
 import safearea
-import zones
 from ad_delivery import delivered_path
 from ad_files import take_source
 from ad_sound import mix_settings
 from ad_timing import load_timing
+from formats import zones
+from media import media_cache, media_tools
+from media.keys import input_key, tool_stamp
+from media.safe_write import new_temp, write_json
 from take_speech import WHISPER_TAG, valid_cached_words
-from build_cache import input_key, tool_stamp
-from safe_write import new_temp, write_json
 
 RENDERER = module_home.MODULE_DIR / "renderer"
 
@@ -800,7 +800,7 @@ def _recognize(clip: TakeClip, silence: float, hot: str, lang: str) -> list[dict
     key = input_key("review-voice-v1", clip.digest, *settings)
     rel = Path("review") / key[:2] / f"{key}.json"
     path = media_cache.root() / rel
-    words = media_cache.read_words_entry(media_cache.lookup(rel))      # an old default folder is only read
+    words = reuse_report.read_words_entry(media_cache.lookup(rel))      # an old default folder is only read
     if valid_cached_words(words):
         return words
     near = None
@@ -814,7 +814,7 @@ def _recognize(clip: TakeClip, silence: float, hot: str, lang: str) -> list[dict
                 stored = np.fromfile(entry.with_suffix(".pcm"), dtype="<i2")
             except OSError:
                 continue
-            words = media_cache.read_words_entry(entry)
+            words = reuse_report.read_words_entry(entry)
             if valid_cached_words(words) and equivalent_pcm(clip.pcm, stored):
                 clip.equivalent = True
                 media_cache.write_entry_json(path, {"version": 1, "words": words})

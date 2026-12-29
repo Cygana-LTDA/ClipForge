@@ -17,13 +17,13 @@ import ad_timing
 import adlib
 import audio
 import capgroups
-import media_cache
-import media_tools
 import module_home
 import overlay_folder
+import reuse_report
 import speech
 import take_speech
-from safe_write import write_json
+from media import media_tools
+from media.safe_write import write_json
 
 
 def stage_words(ed: adlib.Edit, work: Path, cache: Path | None = None, cache_only: bool = False):
@@ -37,7 +37,7 @@ def stage_words(ed: adlib.Edit, work: Path, cache: Path | None = None, cache_onl
             raise take_speech.WordsNotCached(missing)
     forbidden, take_speech.whisper_forbidden = take_speech.whisper_forbidden, cache_only
     try:
-        with media_cache.reuse_scope(work, "words", media_tools.log):
+        with reuse_report.reuse_scope(work, "words", media_tools.log):
             write_words(ed, work, cache)
     finally:
         take_speech.whisper_forbidden = forbidden

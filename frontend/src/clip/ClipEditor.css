@@ -1,4 +1,4 @@
-.clip-editor { grid-column: 1 / -1; container-type: inline-size; min-width: 0; overflow: hidden; border-radius: var(--radius); background: var(--workspace-black); font-size: .8125rem; scroll-margin-top: 3.75rem; }
+.clip-editor { grid-column: 1 / -1; container-type: inline-size; min-width: 0; overflow: hidden; border-radius: var(--radius); background: var(--workspace-black); font-size: .8125rem; scroll-margin-top: .5rem; }
 .clip-editor-loading { padding: 1rem; background: var(--panel); color: var(--muted); }
 .clip-editor .notice { margin: 0; border-radius: 0; }
 .studio-toolbar, .studio-actions, .studio-heading {

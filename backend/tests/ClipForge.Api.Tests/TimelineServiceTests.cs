@@ -9,6 +9,7 @@ using ClipForge.Api.Services.Research;
 using ClipForge.Api.Services.Scriptwriting;
 using ClipForge.Api.Services.Timeline;
 using ClipForge.Api.Services.VisualAssets;
+using ClipForge.Api.Services.NarrationVoices;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -55,7 +56,9 @@ public sealed class TimelineServiceTests
             timeline.ReviewOutputAsync(id, previewId, decision, "review-preview", Ct))).Code);
         Assert.Equal("human_review_required", (await Assert.ThrowsAsync<ProductionRequestException>(() =>
             timeline.ReviewOutputAsync(id, outputId, decision with { Actor = new("trace", "sandbox", "timeline-test", "1.0.0") }, "agent", Ct))).Code);
+        Assert.Null((await timeline.GetAsync(id, Ct)).EffectiveApprovedOutputId);
         await timeline.ReviewOutputAsync(id, outputId, decision, "approve-final", Ct);
+        Assert.Equal(outputId, (await timeline.GetAsync(id, Ct)).EffectiveApprovedOutputId);
         var historical = await timeline.GetApprovedOutputAsync(id, Ct);
         Assert.Equal(first.Id, historical.TimelineRevisionId);
         Assert.Equal(first.DocumentSha256, historical.DocumentSha256);
@@ -172,7 +175,7 @@ public sealed class TimelineServiceTests
             {
                 Id = Guid.NewGuid(), ProductionProjectId = projectId, NarrationRevisionId = first.NarrationRevisionId,
                 ScriptRevisionId = first.ScriptRevisionId, Number = first.Number + 1, CreatedAt = DateTimeOffset.UtcNow,
-                DocumentJson = json, DocumentSha256 = ProductionArtifactStore.GetHash(System.Text.Encoding.UTF8.GetBytes(json)),
+                DocumentJson = json, DocumentSha256 = ContentDigest.GetHash(System.Text.Encoding.UTF8.GetBytes(json)),
             };
             db.Add(asset);
             db.Add(revision);

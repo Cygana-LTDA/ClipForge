@@ -15,10 +15,10 @@ import adlib
 import audio
 import build
 import cached_blocks
-import media_tools
 import module_home
 import range_preview
 import speech
+from media import media_tools
 from test_build_compose import write_png
 
 FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")

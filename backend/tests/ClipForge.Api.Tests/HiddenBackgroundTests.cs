@@ -1,3 +1,4 @@
+using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
 using ClipForge.Core.Editing;

@@ -57,10 +57,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
 import capface
-import media_tools
 import module_home
 import safearea
-import zones
+from formats import zones
+from media import media_tools
 
 RENDERER = module_home.MODULE_DIR / "renderer"
 W, H = 1080, 1920

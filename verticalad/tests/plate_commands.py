@@ -3,8 +3,8 @@ as it was before it could read a clipforge.grade are in fixtures/edit-v2/plate-c
 import json
 
 import adlib
-import media_tools
 import take_plates
+from media import media_tools
 
 FACE = {"source": "cam", "matte": "auto", "scale": 0.52, "x": -30, "y": 922, "feather": {"right": 220}, "alpha": [120, 235]}
 LOOKS = {
@@ -51,7 +51,7 @@ def load(folder, doc: dict):
 
 def fake_probes(monkeypatch, hdr: bool = False) -> None:
     """No file is opened: the sources of these ads are not videos."""
-    import matte
+    from media import matte
     probe = {"width": 1080, "height": 1920, "rotation": 0, "fps": 30.0, "hdr": hdr, "videoStart": 0.0, "audioStart": 0.0}
     monkeypatch.setattr(media_tools, "probe_source", lambda path: probe)
     monkeypatch.setattr(media_tools, "is_hdr", lambda path: hdr)

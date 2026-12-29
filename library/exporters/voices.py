@@ -13,7 +13,7 @@ from ..paths import main_checkout, written
 from . import Export, tags
 
 MODULE = "voices"
-ENGINES = "backend/src/ClipForge.Api/Services/Narration/NarrationEngines.cs"
+ENGINES = "backend/src/ClipForge.Api/Services/NarrationVoices/NarrationEngines.cs"
 SETTINGS = "backend/src/ClipForge.Api/appsettings.json"
 KOKORO = "models/kokoro/voices-v1.0.bin"
 ENGINE = {"voxcpm2": "VoxCPM2", "qwen": "Qwen3-TTS"}

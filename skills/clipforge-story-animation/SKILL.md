@@ -1,8 +1,11 @@
 ---
 name: clipforge-story-animation
-description: Conduz animações com história e personagens, para qualquer canal, em vídeo vertical ou horizontal, do contexto ao MP4: roteiro, reuso ou criação de assets, quadros parados, vídeo mudo, voz e som, com aprovação do usuário em cada etapa. Use para "faça um vídeo com história" ou uma série deles; não para animação narrada sobre dados, carrossel ou anúncio com vídeo gravado.
+description: Conduz animações com história e personagens, para qualquer canal, em vídeo vertical ou horizontal, do contexto ao MP4, com roteiro, reuso ou criação de assets, quadros parados, vídeo mudo, voz e som, e aprovação do usuário em cada etapa. Use para "faça um vídeo com história" ou uma série; não para animação narrada sobre dados, carrossel ou anúncio com vídeo gravado.
 metadata:
-  version: "0.8.0"
+  version: "0.10.0"
+  requests: "faz um vídeo com historinha; cria um personagem para o canal; quero uma série com o mesmo elenco; põe esse personagem numa padaria; anima essa cena em pixel art"
+  creates: "yes"
+  why-own-skill: "Não é capítulo de clipforge-animation-composer: aqui personagens atuam num estúdio de pixel art, com outro programa e outros portões."
 ---
 
 # Animação com história
@@ -16,7 +19,15 @@ O desenho é feito pelo estúdio [`pixelstudio/`](../../pixelstudio/README.md): 
 vertical (1080 × 1920) ou na horizontal (1920 × 1080). Hoje é o único visual pronto: conte isso ao usuário já nas opções. Outro visual é decisão dele e trabalho novo ([elenco e
 reuso](references/elenco-e-reuso.md#estilo-novo)).
 
-## Regras que não mudam
+## Você escolhe
+
+O jeito de contar vem da ficha do canal ou do [passo comum](../../canais/README.md): gênero, ritmo, abertura, final, passagem entre planos,
+câmera, luz, elenco, lugar, legenda, falas ou silêncio, trilha. Exemplos, só para abrir ideias: um plano único em que as pessoas entram e
+saem; uma piada em três planos; uma história sem nenhuma fala; uma série em que só o lugar volta. O acervo é um ponto de partida, não o
+limite: gente, lugar, objeto, gesto e efeito novos são desenhados quando o roteiro pede. Procure antes no `acervo.py` (passo 3) e, para
+trilha, som e marca, na [biblioteca](../clipforge-asset-library/SKILL.md).
+
+## O programa exige
 
 - **Quatro portões:** roteiro, visual, vídeo mudo e vídeo final. Só a mensagem do usuário aprova; silêncio, pedido antigo ou «ok» de outro
   agente não valem. Guarde a frase literal na tabela «Aprovações» do `contexto.md` da história.
@@ -40,7 +51,7 @@ Leia a ficha do canal e, sem estilo aprovado para uma história, construa um pel
 ritmo, som e fecho, não só o visual. As opções daqui dizem **como o canal conta**; que história contar é do passo 2 ([o que cada escolha decide](references/contexto.md#estilo-ou-história)).
 O teste pequeno é um quadro parado com uma fala, feito com gente e lugar que já existem no acervo. O lugar pedido não existe? Use o mais parecido e diga que é provisório: o teste mostra o jeito de contar, não o lugar. Se o estilo pede alguém que ainda não existe, aqui fica só a escolha em palavras, e o teste
 passa a ser a primeira parte do portão 2; a ficha do canal é escrita depois desse sim. Abra a pasta da história e preencha o `contexto.md`: público, tipo de vídeo, onde vai passar, duração, objetivo e o que já foi contado.
-Pergunte já aqui quem faz cada voz, porque isso decide quem pode falar. O estilo e o plano da série se aprovam antes dos portões ([o que vai em cada mensagem](references/contexto.md#o-que-aprovar-e-em-que-mensagem)).
+Pergunte já aqui se há fala e quem faz cada voz, porque isso decide quem pode falar. Sem nenhuma fala, os passos mudam: [história sem fala](references/voz-e-som.md#história-sem-fala). O estilo e o plano da série se aprovam antes dos portões ([o que vai em cada mensagem](references/contexto.md#o-que-aprovar-e-em-que-mensagem)).
 
 ```powershell
 & $py pixelstudio/comandos/novo.py artifacts/historias/<nome> --nome <nome> --canal <canal>    # vertical; na horizontal, some --formato horizontal
@@ -95,7 +106,7 @@ Com mais de um vídeo, um agente dirige cada um ([agentes](references/agentes.md
 & $py artifacts/historias/<nome>/video.py final     # pede a vez da máquina: MP4 no tamanho do formato e o arquivo de tempos; nunca sobrescreve
 ```
 
-> **Portão 3.** Mande o MP4, diga o que ainda está fraco e que falta a voz. «Você aprova o vídeo mudo para eu pôr as vozes, ou quer ajustes?»
+> **Portão 3.** Mande o MP4, diga o que ainda está fraco e que falta a voz. «Você aprova o vídeo mudo para eu pôr as vozes, ou quer ajustes?» Sem fala, troque «as vozes» por «o som».
 
 ### 7. Voz e som
 
@@ -116,9 +127,9 @@ boca e legenda se ajustam a ela.
 vídeo aprovado vão para `pixelstudio/historias/<canal>-<nome-curto>/`, com `LEIA.md`: o que entra, o que nunca entra e a conferência estão em [história aprovada](../../pixelstudio/README.md#história-aprovada). Feche o `relatorio.md`. Dificuldades vão para `docs/pendencias.md`, soluções técnicas para o plano da área, e a ficha do canal
 ganha a história contada, o elenco novo e o que o usuário gostou ou recusou.
 
-## Abra quando
+## O sistema sabe fazer
 
-| Situação | Leia |
+| Para | Leia |
 |---|---|
 | Canal novo, ou falta saber para quem é o vídeo | [`contexto.md`](references/contexto.md) |
 | Escrever ou revisar o roteiro | [`historia.md`](references/historia.md) |
@@ -129,10 +140,10 @@ ganha a história contada, o elenco novo e o que o usuário gostou ou recusou.
 | Vários vídeos, ou subagentes | [`agentes.md`](references/agentes.md) |
 | Antes de mostrar qualquer coisa | [`conferencia.md`](references/conferencia.md) |
 | Voz, trilha e efeitos | [`voz-e-som.md`](references/voz-e-som.md) |
-| Comandos e API do desenho | [`pixelstudio/README.md`](../../pixelstudio/README.md) |
+| Comandos e API do desenho, folha de quadros de um vídeo (`comandos/folha.py`) e imagem por item (`comandos/imagens.py`) | [`pixelstudio/README.md`](../../pixelstudio/README.md) |
 
 ## Outras Skills
 
 - Narração sobre dados, mapas ou diagramas, sem personagens: [`clipforge-animation-composer`](../clipforge-animation-composer/SKILL.md).
-- Escolher a pauta: [`clipforge-content-radar`](../clipforge-content-radar/SKILL.md) e [`clipforge-video-planner`](../clipforge-video-planner/SKILL.md).
-- Gerar vozes: [`clipforge-narration-producer`](../clipforge-narration-producer/SKILL.md). Trilha: [`trilha.md`](../clipforge-vertical-ad/references/trilha.md).
+- Escolher a pauta: [`clipforge-content-radar`](../clipforge-content-radar/SKILL.md).
+- Gerar vozes: [`clipforge-narration-producer`](../clipforge-narration-producer/SKILL.md). Trilha e efeito: [`clipforge-sound-and-music`](../clipforge-sound-and-music/SKILL.md).

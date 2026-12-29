@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ClipForge.Core.Transcripts;
 
 namespace ClipForge.Core.Animation;
 
@@ -12,7 +13,7 @@ public sealed record AnimationCaptionFix(int Word, string? Text)
 {
     /// <summary>Every word of a 20 min narration, with room.</summary>
     public const int MaxFixes = 6000;
-    public const int MaxTextLength = 80;
+    public const int MaxTextLength = CaptionText.MaxLength;
 }
 
 /// <summary>Reads and resolves the caption fixes. Twin of animation/src/validate/caption-fixes.ts.</summary>

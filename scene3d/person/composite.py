@@ -91,7 +91,7 @@ def contact_of(scene, cf) -> dict | None:
         return None
     room = next(r for r in scene.rooms if r.id == cf.room)
     entry = next(p for p in room.data["cast"] if p["slot"] == cf.slot)
-    return adlink.contact_shadow().settings(entry.get("contactShadow"))
+    return adlink.ad().contact_settings(entry.get("contactShadow"))
 
 
 def visible_floor(f: Footage, out_h: int) -> int:
@@ -124,7 +124,7 @@ def with_contact(base: np.ndarray, alpha: np.ndarray, x: int, y: int, contact: d
     full[y0:y1, x0:x1] = alpha[y0 - y:y1 - y, x0 - x:x1 - x]
     s = max(1, W // 360)
     small = full[:H // s * s, :W // s * s].reshape(H // s, s, W // s, s).mean(axis=(1, 3))
-    dark = adlink.contact_shadow().shadow(small, **contact, floor=round(y1 / s))
+    dark = adlink.ad().contact_shadow(small, **contact, floor=round(y1 / s))
     if not dark.any():
         return base
     return np.clip(base.astype(np.float32) * (1 - _grow(dark, (H, W)))[..., None] + 0.5, 0, 255).astype(np.uint8)
@@ -167,7 +167,7 @@ def composite(base: np.ndarray, f: Footage, k: int, frames: dict | None = None, 
     rgb, a = frames[k]
     x, y, _, _ = scaled_rect(f, W)
     if contact and gain is not None:
-        contact = {**contact, "strength": contact["strength"] * adlink.scene_light().luma(gain)}
+        contact = {**contact, "strength": contact["strength"] * adlink.ad().luma(gain)}
     if f.zoom:
         return _moved(base, lit(rgb, gain), a, x, y, contact, f.zoom[k])
     out = over(with_contact(base, a, x, y, contact) if contact else base, lit(rgb, gain), a, x, y)

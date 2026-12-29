@@ -21,12 +21,11 @@ import adlib
 import build
 import cached_blocks
 import final_video
-import media_cache
-import media_tools
 import module_home
 import speech
-from build_cache import file_stamp
 from build_molds import Molds, fingerprint
+from media import media_cache, media_tools
+from media.keys import file_stamp
 from test_build_compose import png_bytes, write_png
 
 pytestmark = [pytest.mark.render,

@@ -34,11 +34,17 @@ python scripts/agent_folder.py --base <plano>                                   
 | Agente, enquanto mexe | `python scripts/run_tests.py <suíte> -- <arquivo ou filtro>` |
 | Agente, depois de uma falha | O mesmo, só com o que falhou |
 | Agente, no fim, uma vez | `python scripts/run_tests.py --changed <seus caminhos>` (com `--alone` se dividir a pasta) |
-| Coordenação, ao juntar partes que se tocam | As suítes das duas partes |
+| Coordenação, uma vez por grupo de entregas juntadas | `python scripts/run_tests.py --changed <arquivos do grupo>`, na pasta de integração |
+| Conferência | Nada do que já passou: só o que ela plantar ou achar |
 | Coordenação, uma vez, antes de pedir o ok | `python scripts/run_tests.py --full`, que não divide a máquina com outro teste |
 
 - `--changed` deixa de fora os testes de render. Mudança que os afeta pede o nome da suíte.
 - A suíte inteira no meio do trabalho é o desperdício mais comum: espera na fila e responde o que o teste focado já diria.
+- Os arquivos do grupo: `git diff --name-only <commit de antes do grupo>`.
+- **Junte primeiro, teste depois.** Entregas que ficam prontas perto uma da outra entram juntas, e o grupo é testado uma vez. Falhou? Repita só o que falhou para achar de qual delas veio. Não espere uma entrega demorada só para aumentar o grupo.
+- **O que passou não roda de novo.** O rodador reconhece os mesmos arquivos em outra pasta e com outro commit, e diz `REAPROVEITADO`. Isso é resposta, não falta de teste. `--no-reuse` só com suspeita de teste que falha de vez em quando.
+- **Um teste para cada comportamento que pode dar errado,** não um para cada detalhe. Antes de criar, procure o que já percebe o mesmo defeito e aumente aquele. Sobra teste? Prove plantando o defeito: só sai o que outro também pega.
+- **Rodada longa tem vigia.** Acima de 2 minutos, ligue junto `python scripts/run_log.py --watch`, na mesma pasta: ele escreve uma linha na hora em que uma suíte falha e termina com a rodada, também quando ela morre. No Claude Code, pela ferramenta Monitor com o prazo máximo (30 min); se o prazo acabar antes da rodada, ligue de novo. Falhou: prepare o conserto enquanto o resto roda, sem mudar a pasta em teste, e a coordenação conta ao usuário na hora, sem esperar a pergunta.
 - Antes de medir tempo ou memória, espere os agentes pararem e use `--measure`. Número tirado com a máquina cheia é provisório, e se diz isso.
 
 ## Máquina

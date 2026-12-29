@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text.Json;
 using ClipForge.Api.Data;
+using ClipForge.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services;

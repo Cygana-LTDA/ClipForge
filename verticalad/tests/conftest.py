@@ -69,7 +69,7 @@ def _isolated_machine_state(request, tmp_path_factory, monkeypatch):
     queues: a test must never read or fill the machine's cache (~/.cache/clipforge/vertical-ad), see entries
     of another test, or wait behind (or block) a real render running on this machine."""
     import adcolor
-    import media_cache
+    from media import media_cache
     if "color_program" in request.fixturenames:
         monkeypatch.delenv(adcolor.PROGRAM_ENV, raising=False)
     else:
@@ -77,7 +77,7 @@ def _isolated_machine_state(request, tmp_path_factory, monkeypatch):
     adcolor.program.cache_clear()
     adcolor._sweep.cache_clear()
     monkeypatch.setenv(media_cache.ENV, str(tmp_path_factory.mktemp("va-cache")))
-    # The fake RVM models of the tests are not in matte.MODELS; the tests of the check itself unset this.
+    # The fake RVM models of the tests are not in the MODELS of media/matte.py; the tests of the check itself unset this.
     monkeypatch.setenv("CLIPFORGE_RVM_ALLOW_UNKNOWN", "1")
     monkeypatch.setenv("CLIPFORGE_RENDER_LOCK_DIR", str(tmp_path_factory.mktemp("render-lock")))
     monkeypatch.setenv("CLIPFORGE_WHISPER_LOCK_DIR", str(tmp_path_factory.mktemp("whisper-lock")))

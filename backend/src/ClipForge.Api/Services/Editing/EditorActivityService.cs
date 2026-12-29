@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json.Serialization;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
-using ClipForge.Api.Services.Production;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,14 +26,7 @@ public sealed class EditorActivityService(IDbContextFactory<AppDbContext> factor
 {
     public const int MaximumEvents = 500;
 
-    /// <summary>Header the browser editor sends with a write. A sequence or clip revision written without it came from an agent or script.</summary>
-    public const string ClientHeader = "X-ClipForge-Client";
-    public const string EditorClient = "editor", ApiClient = "api";
-
     private static readonly DateTimeOffset Earliest = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-
-    internal static string ClientOf(HttpRequest request) =>
-        request.Headers.TryGetValue(ClientHeader, out var value) && value == EditorClient ? EditorClient : ApiClient;
 
     /// <summary>
     /// Appends a batch. The browser resends a batch it got no answer for, so an event already stored with the same content is
@@ -183,7 +175,7 @@ public sealed class EditorActivityService(IDbContextFactory<AppDbContext> factor
 
         static string Written(string? client) => client switch
         {
-            EditorClient => EditorActivity.EditorOrigin, ApiClient => EditorActivity.AgentOrigin,
+            RequestClient.EditorClient => EditorActivity.EditorOrigin, RequestClient.ApiClient => EditorActivity.AgentOrigin,
             // Written before the client was recorded: guessing would turn a person's own work into interventions.
             _ => EditorActivity.UnknownOrigin,
         };

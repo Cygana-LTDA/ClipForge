@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 (2026-12-29)
 
+- O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.
 - **Conta de cor 2 (28/12/2026).** Girar muito o tom de uma cor viva cabe na tela, sem borda entre cores vizinhas. Ajuste e estilo já salvos continuam na conta 1, com a
   mesma cor. O guia diz onde a conta nova entra ([mudar-o-codigo.md](references/mudar-o-codigo.md)).
 - **Três avisos nas propostas (28/12/2026).** Contraste demais na gravação, marca que se mexe ao igualar e cor que estoura com a proposta. Só

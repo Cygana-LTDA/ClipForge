@@ -145,7 +145,7 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
     internal async Task<OpportunityIngestResult> IngestAsync(string source, IReadOnlyList<ObservationCandidate> candidates,
         byte[] bytes, CancellationToken ct)
     {
-        var payloadHash = ProductionArtifactStore.GetHash(bytes);
+        var payloadHash = ContentDigest.GetHash(bytes);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await db.Database.OpenConnectionAsync(ct);
         await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: false);
@@ -255,7 +255,7 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
 
     private static void RequireKey(string key)
     {
-        if (!IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw Invalid("invalid_idempotency_key", "Informe um Idempotency-Key válido de até 128 caracteres.");
     }
 

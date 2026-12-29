@@ -145,7 +145,7 @@ public sealed class VisualAssetStorage(AppPaths paths, IExternalProcessRunner pr
         throw InvalidMedia();
     }
 
-    private static Production.ProductionRequestException InvalidMedia() =>
+    private static ProductionRequestException InvalidMedia() =>
         Error(400, "invalid_visual_media", "Use JPEG, PNG, WebP ou MP4 com vídeo H.264 válido.");
 
     private sealed record StagedBytes(string Sha256, long Length, byte[] Header);

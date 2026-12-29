@@ -160,7 +160,7 @@ public sealed class OpportunityServiceTests(MigratedDatabase migrated) : IClassF
         Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace(oldValue, newValue, StringComparison.Ordinal));
 
     private static Task<byte[]> FixtureAsync(string name) =>
-        File.ReadAllBytesAsync(RepositoryRoot.PathOf("skills", "clipforge-opportunity-researcher", "fixtures", name), Ct);
+        File.ReadAllBytesAsync(RepositoryRoot.PathOf("skills", "clipforge-narrative-production", "fixtures", name), Ct);
 
     private sealed class TestStore : IDisposable
     {

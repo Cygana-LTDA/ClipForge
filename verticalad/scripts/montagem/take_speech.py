@@ -11,10 +11,11 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import ad_files
 import adlib
 import audio
-import media_cache
-import media_tools
+import reuse_report
 import speech
-from build_cache import code_digest, file_stamp, input_key, other_code, tool_stamp
+from build_cache import code_digest, other_code
+from media import media_cache, media_tools
+from media.keys import file_stamp, input_key, tool_stamp
 
 
 def valid_cached_words(words) -> bool:
@@ -64,7 +65,7 @@ def shared_words(k: adlib.Take, hot: str, lang: str) -> tuple[Path, dict]:
     cid = media_cache.source_id(ad_files.take_source(k))
     start, duration = take_interval(k)
     key = input_key(WHISPER_TAG, ad_files.SHARED_KEY, cid, start, duration, tool_stamp("ffmpeg"), hot, lang)
-    meta = {"version": media_cache.WORDS_VERSION, "source": cid, "start": start, "duration": duration,
+    meta = {"version": reuse_report.WORDS_VERSION, "source": cid, "start": start, "duration": duration,
             "hotwords": hot, "language": lang, "model": WHISPER_TAG}
     return media_cache.entry("words", cid, key, ".json"), meta
 
@@ -75,7 +76,7 @@ def entry_problem(path: Path, meta: dict) -> str | None:
     (unreadable) or to stop every build at the same take (no words)."""
     if not path.exists():
         return None
-    words = media_cache.read_words_entry(path)
+    words = reuse_report.read_words_entry(path)
     if not valid_cached_words(words):
         return "entrada do cache ilegível"
     if not words:
@@ -94,7 +95,7 @@ def words_reason(k: adlib.Take, entry: Path, meta: dict) -> str:
     """Why the take goes to Whisper, for the reuse summary and --plan."""
     if must_redo(k, entry):
         return "pedido em --redo-words"
-    return entry_problem(entry, meta) or media_cache.words_miss_reason(meta["source"], meta["start"], meta["duration"])
+    return entry_problem(entry, meta) or reuse_report.words_miss_reason(meta["source"], meta["start"], meta["duration"])
 
 
 def lookup_words(k: adlib.Take, hot: str, lang: str, cache: Path, promote: bool = True) -> tuple[list | None, str | None]:
@@ -105,10 +106,10 @@ def lookup_words(k: adlib.Take, hot: str, lang: str, cache: Path, promote: bool 
     if must_redo(k, shared):
         return None, None
     problem = entry_problem(shared, meta)
-    words = None if problem else media_cache.read_words_entry(shared)
+    words = None if problem else reuse_report.read_words_entry(shared)
     if words:
         return words, "shared"
-    words = media_cache.read_words_entry(legacy_words_path(k, hot, lang, cache))
+    words = reuse_report.read_words_entry(legacy_words_path(k, hot, lang, cache))
     if words and valid_cached_words(words):
         if promote:
             (media_cache.replace_entry_json if problem else media_cache.write_entry_json)(shared, {**meta, "words": words})
@@ -165,12 +166,12 @@ def cached_transcription(k: adlib.Take, a, hot: str, lang: str, cache: Path | No
     building a hook or a sibling edit of the same raws in another work folder does not transcribe
     again. Entries of the old per-folder <cache>/words-*.json still hit and are promoted."""
     if cache is None:
-        media_cache.note(k.id, "words", "processed", "sem cache")
+        reuse_report.note(k.id, "words", "processed", "sem cache")
         return speech.transcribe(a, hot, lang)
     words, status = lookup_words(k, hot, lang, cache)
     if words is not None:
         media_tools.log(f"take {k.id}: Whisper do cache {'compartilhado' if status == 'shared' else 'da pasta (promovido ao compartilhado)'}")
-        media_cache.note(k.id, "words", status)
+        reuse_report.note(k.id, "words", status)
         return words
     if whisper_forbidden:
         raise WordsNotCached([k.id])
@@ -181,7 +182,7 @@ def cached_transcription(k: adlib.Take, a, hot: str, lang: str, cache: Path | No
     if ww:                                 # «nobody speaks» is an error of the stage, never something to remember
         (media_cache.replace_entry_json if wrong else media_cache.write_entry_json)(shared, {**meta, "words": ww})
         _redone.add(shared.name)
-    media_cache.note(k.id, "words", "processed", reason)
+    reuse_report.note(k.id, "words", "processed", reason)
     return ww
 
 
@@ -223,16 +224,16 @@ def cached_take_pcm(k: adlib.Take, sr: int, cache: Path) -> tuple[Path | None, s
 def extract_take_wav(k: adlib.Take, out: Path, sr: int, cache: Path | None) -> Path:
     if cache is None:
         out.unlink(missing_ok=True)      # may still be a hard link to a cache entry: never write through it
-        media_cache.note(k.id, f"pcm{sr}", "processed", "sem cache")
+        reuse_report.note(k.id, f"pcm{sr}", "processed", "sem cache")
         return audio.extract_wav(ad_files.take_source(k), out, k.start, k.end - k.start, sr=sr)
     shared, legacy = take_pcm_paths(k, sr, cache)
     if media_cache.has_file(shared):
         media_tools.log(f"take {k.id}: áudio {sr} Hz do cache compartilhado")
-        media_cache.note(k.id, f"pcm{sr}", "shared")
+        reuse_report.note(k.id, f"pcm{sr}", "shared")
     elif file_stamp(legacy) is not None:
         media_cache.adopt(legacy, shared)
         media_tools.log(f"take {k.id}: áudio {sr} Hz do cache da pasta (promovido ao compartilhado)")
-        media_cache.note(k.id, f"pcm{sr}", "legacy")
+        reuse_report.note(k.id, f"pcm{sr}", "legacy")
     else:
         tmp = media_cache.temp_for(shared)
         try:
@@ -240,7 +241,7 @@ def extract_take_wav(k: adlib.Take, out: Path, sr: int, cache: Path | None) -> P
             media_cache.publish(tmp, shared)
         finally:
             tmp.unlink(missing_ok=True)
-        media_cache.note(k.id, f"pcm{sr}", "processed")
+        reuse_report.note(k.id, f"pcm{sr}", "processed")
     ad_files.link_or_copy(shared, out)
     return out
 

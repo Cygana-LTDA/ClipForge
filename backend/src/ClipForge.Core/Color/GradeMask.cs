@@ -89,7 +89,7 @@ public static class GradeMasks
     private static readonly FinishParameter PartStrength = new(1, 0, 1, "factor");
 
     /// <exception cref="ArgumentException">With the reason in Portuguese. Nothing is corrected.</exception>
-    internal static void Validate(GradeMask mask, long extent)
+    internal static void Validate(GradeMask mask, long extent, long first = 0)
     {
         if (mask.Parts is not { Count: >= 1 and <= MaxParts } parts) throw EditRefusal.Of(EditRefusal.MaskParts, $"máscara: use de 1 a {MaxParts} partes, ou tire o campo mask.", ("max", MaxParts));
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -98,12 +98,12 @@ public static class GradeMasks
             var part = parts[index];
             if (part?.Id is null || !Grading.IsId(part.Id) || !ids.Add(part.Id))
                 throw new ArgumentException("máscara: cada parte precisa de um id só dela, de 1 a 64 letras, números, hífen ou sublinhado.");
-            try { Validate(part, index, extent); }
+            try { Validate(part, index, extent, first); }
             catch (ArgumentException problem) { throw EditRefusal.Carry(new ArgumentException($"máscara, parte {part.Id}: {problem.Message}", problem), problem, part: part.Id); }
         }
     }
 
-    private static void Validate(GradeMaskPart part, int index, long extent)
+    private static void Validate(GradeMaskPart part, int index, long extent, long first)
     {
         if (part.Type is null || !Kinds.TryGetValue(part.Type, out var kind)) throw new ArgumentException($"tipo desconhecido ({part.Type}). Use {string.Join(", ", Kinds.Keys)}.");
         if (!Combinations.Contains(part.Combine)) throw new ArgumentException($"combine: use {string.Join(", ", Combinations)}.");
@@ -119,7 +119,7 @@ public static class GradeMasks
             if (!kind.IsWindow) throw new ArgumentException("só as janelas aceitam quadros-chave.");
             foreach (var name in keys.Keys)
                 if (part.Values?.ContainsKey(name) == true) throw EditRefusal.Of(EditRefusal.StillAndMoving, $"{name} está parado e animado ao mesmo tempo. Deixe em um lugar só.", ("control", name));
-            SequenceFinishing.Validate(keys, kind.Values, extent, _ => null, MaxKeys);
+            SequenceFinishing.Validate(keys, kind.Values, extent, _ => null, MaxKeys, first);
         }
         if (part.Type == Polygon)
         {
@@ -140,10 +140,10 @@ public static class GradeMasks
         }
         if (part.Unseen is not { } gaps) return;
         if (!kind.IsWindow || gaps.Length > MaxKeys) throw new ArgumentException($"unseen é só das janelas que seguem um rosto, com até {MaxKeys} trechos.");
-        var before = -1L;
+        var before = first;
         foreach (var gap in gaps)
         {
-            if (gap is null || gap.StartFrame < Math.Max(0, before) || gap.EndFrame <= gap.StartFrame || gap.Reason is not { Length: >= 1 and <= 60 })
+            if (gap is null || gap.StartFrame < before || gap.EndFrame <= gap.StartFrame || gap.Reason is not { Length: >= 1 and <= 60 })
                 throw new ArgumentException("unseen: os trechos vão em ordem, cada um com começo, fim e motivo.");
             before = gap.EndFrame;
         }

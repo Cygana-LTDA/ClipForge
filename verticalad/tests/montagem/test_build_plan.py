@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 
 import build
-import media_cache
 import speech
 import take_speech
+from media import media_cache
 from test_build_blocks import built, cli, setup, write_edit  # noqa: F401 (built and setup are fixtures)
 
 pytestmark = [pytest.mark.render,

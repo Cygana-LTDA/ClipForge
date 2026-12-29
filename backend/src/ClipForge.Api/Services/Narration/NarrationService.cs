@@ -3,6 +3,7 @@ using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Scriptwriting;
+using ClipForge.Api.Services.NarrationVoices;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -199,7 +200,7 @@ public sealed partial class NarrationService(
         Func<AppDbContext, OperationTarget, CancellationToken, Task<T>> read, CancellationToken ct)
     {
         ProductionProjectService.ValidateActor(actor);
-        if (!ProductionProjectService.IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw BadRequest("invalid_idempotency_key", "Informe um Idempotency-Key válido de até 128 caracteres.");
         var fingerprint = Hash(new { version = 1, action, id, payload });
         return WithTransactionAsync(write: true, async (db, token) =>
@@ -300,7 +301,7 @@ public sealed partial class NarrationService(
             if (string.IsNullOrWhiteSpace(style) || style.Length > NarrationEngines.MaxStyleLength || style.Any(char.IsControl))
                 throw BadRequest("invalid_narration_style",
                     $"A instrução de estilo deve ter texto de até {NarrationEngines.MaxStyleLength} caracteres, sem quebras de linha.");
-            if (!NarrationEngines.SupportsStyle(modelId))
+            if (!GpuModelSpec.TakesStyle(modelId))
                 throw BadRequest("narration_style_unsupported",
                     "Esta voz não aceita instrução de estilo: as vozes clonadas seguem só o áudio de referência.");
         }
@@ -328,7 +329,7 @@ public sealed partial class NarrationService(
     }
 
     private static string Serialize<T>(T value) => JsonSerializer.Serialize(value, ProductionJson.Options);
-    private static string Hash<T>(T value) => ProductionArtifactStore.GetHash(JsonSerializer.SerializeToUtf8Bytes(value, ProductionJson.Options));
+    private static string Hash<T>(T value) => ContentDigest.GetHash(JsonSerializer.SerializeToUtf8Bytes(value, ProductionJson.Options));
     private static ProductionRequestException BadRequest(string code, string message) => new(StatusCodes.Status400BadRequest, code, message);
     private static ProductionRequestException Conflict(string code, string message) => new(StatusCodes.Status409Conflict, code, message);
     private static ProductionRequestException NotFound(string code, string message) => new(StatusCodes.Status404NotFound, code, message);

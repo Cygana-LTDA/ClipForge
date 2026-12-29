@@ -51,7 +51,7 @@ BRANDS = ("pixel", "shiva-labs", "irisac", "cygana", "atomx")
 # room budget. The E2E test checks the builder stays under it.
 KITS = {
     "sala-servidor": {"size": {"min": [2.0, 2.0, 2.4], "max": [8.0, 8.0, 3.6]}, "triangles": 60_000,
-                      "label": "sala de servidor (piloto Pixel, F2)"},
+                      "label": "sala de servidor"},
     "escritorio-pequeno": {"size": {"min": [2.4, 2.4, 2.4], "max": [8.0, 8.0, 3.6]}, "triangles": 60_000,
                            "label": "escritório pequeno"},
 }

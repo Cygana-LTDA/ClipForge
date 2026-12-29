@@ -1,7 +1,21 @@
 # Changelog
 
-## Unreleased
+## 1.29.1 (2026-12-29)
 
+- **Atualizar** traz o vídeo e a folha de quadros que o agente refez, sem recarregar a página. A decisão gravada não tira mais a pessoa de onde ela está, e a recusa de um anúncio aparece quando ela volta a ele. Volume e tela cheia na barra do vídeo.
+
+## 1.29.0 (2026-12-29)
+
+- **O anúncio abre na tela Edição**, ao lado dos projetos, com o vídeo no centro e linha do tempo para ler. **Anúncios verticais** saiu do menu; o endereço antigo leva ao lugar novo.
+- Nomes que mudaram na tela: **Escuta assistida** virou **Escuta**; **Trechos e fontes**, **Trechos**; **Prévia**, **Quadros**; **Validar**, **Conferir**; **Aplicar trilha**, **Aplicar música**. **Resumo** é nova. Arquivos, programas e API não mudaram.
+
+## 1.28.1 (2026-12-29)
+
+- Todo `--work` é a pasta do build, `artifacts/vertical-ad/<slug>`, e o texto diz o que fazer com anúncio antigo em `<slug>/build`. A trilha com `--edit` pede a etapa `words` antes. O anúncio não tem legenda em outro idioma: o texto diz por quê e aponta o caminho.
+
+## 1.28.0 (2026-12-29)
+
+- O que o programa exige, o que o sistema sabe fazer e o que se escolhe ficam em seções separadas, e a Skill manda procurar antes na biblioteca. Capítulo novo: [a tela Anúncios verticais](references/tela-de-anuncios.md), com a escuta e a troca de trilha. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.
 - **O som do anúncio mora em `audio/` (28/12/2026).** Medir, tratar, compor e misturar saíram do programa do anúncio, sem mudar nenhum som: vídeo pronto não refaz o áudio.
   A trilha feita para um anúncio é `verticalad/scripts/trilha/generate_track.py --edit ... --work ...`; sem anúncio, `python -m audio clima`. O endereço antigo do `musicgen.py`
   nesta Skill continua funcionando, e o `music.py` não mudou de lugar.

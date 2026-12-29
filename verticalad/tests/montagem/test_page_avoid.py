@@ -5,10 +5,8 @@ line of the site scrolls under it, reading the page's scroll.json (overlay.data)
 about overlay over the site's text through pagetext.check. The first tests run page.js in Node; the
 last renders a real overlay folder with frames.js --probe-only and reviews it."""
 import json
-import os
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
@@ -17,18 +15,12 @@ import adlib
 import module_home
 import overlay_folder
 import pagetext
+from media import browser
 
 MODULE = module_home.MODULE_DIR
 TEMPLATE = MODULE / "template"
 FPS = 30
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="node not on PATH")
-
-
-def _browser():
-    c = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
-         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-         "/usr/bin/google-chrome", "/usr/bin/chromium"]
-    return next((p for p in c if p and Path(p).exists()), None)
 
 
 def _doc(scroll):
@@ -177,7 +169,7 @@ setup(CONTENT, scene);
 
 @needs_node
 @pytest.mark.skipif(not (MODULE / "renderer" / "node_modules" / "puppeteer-core").exists(), reason="renderer node_modules missing")
-@pytest.mark.skipif(_browser() is None, reason="Chrome/Edge not found")
+@pytest.mark.skipif(browser.find() is None, reason="Chrome/Edge not found")
 def test_rendered_page_follows_the_scroll_and_review_flags_only_the_raw_seal(tmp_path):
     doc = _doc(SCROLL)
     ed = _edit(tmp_path, doc)

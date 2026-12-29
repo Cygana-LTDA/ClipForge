@@ -3,7 +3,6 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ClipForge.Api.Services;
-using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Publication;
 using ClipForge.Api.Services.Scriptwriting;
 using ClipForge.Api.Services.Timeline;
@@ -212,7 +211,7 @@ public sealed class PublicationArchiveTests
     public void Skill_fixtures_are_accepted(string name, string language)
     {
         var input = JsonSerializer.Deserialize<CreatePublicationRevisionRequest>(File.ReadAllText(RepositoryRoot.PathOf(
-            "skills", "clipforge-publication-packager", "fixtures", name)), ProductionJson.Options)!;
+            "skills", "clipforge-narrative-production", "fixtures", name)), ProductionJson.Options)!;
         var paragraphs = input.Document.Thumbnails.Select(item => item.ParagraphId)
             .Concat(input.Document.Chapters?.Select(item => item.ParagraphId) ?? []).Distinct()
             .Select(id => new EnglishScriptParagraph(id, "Text.", "editorial", [], 0)).ToArray();

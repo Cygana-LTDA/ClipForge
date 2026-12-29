@@ -37,8 +37,6 @@ import build_stages
 import cached_blocks
 import compose_stage
 import final_video
-import media_cache
-import media_tools
 import overlay_folder
 import scene3d_source
 import site_source
@@ -46,8 +44,9 @@ import take_plates
 import take_speech
 import ui_frames
 import words_stage
-from build_cache import file_stamp
-from safe_write import write_json
+from media import media_cache, media_tools
+from media.keys import file_stamp
+from media.safe_write import write_json
 
 PLAN_FILE = "plan.json"
 PLAN_VERSION = 1

@@ -25,6 +25,8 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "scheduler": (Step("pytest", "scheduler/tests"),),
     "vertical-ad": (Step("pytest", "verticalad/tests"),),
     "scene3d": (Step("pytest", "scene3d"),),
+    "media": (Step("pytest", "media/tests"),),
+    "carousel": (Step("pytest", "carousel/tests"),),
     "audio": (Step("pytest", "audio/tests"),),
     # the narration is isolated from the rest of the sound: neither suite runs for a change in the other
     "narration": (Step("pytest", "audio/narracao/tests"),),
@@ -34,7 +36,7 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "worker": (Step("pytest", "worker/tests"),),
     "animation-composer": (Step("pytest", "skills/clipforge-animation-composer/tests"),),
     "motion-composer": (Step("pytest", "skills/clipforge-motion-composer/tests"),),
-    "clip-producer": (Step("pytest", "skills/clipforge-clip-producer/tests"),),
+    "clip-producer": (Step("pytest", "skills/clipforge-clips-from-video/tests"),),
     "animation-benchmarks": (Step("pytest", "skills/clipforge-animation-benchmarks/tests/voice"),
                              Step("node", "skills/clipforge-animation-benchmarks/tests/render/helpers.test.mjs")),
     "core": (Step("dotnet", "backend/tests/ClipForge.Core.Tests/ClipForge.Core.Tests.csproj"),),
@@ -104,7 +106,7 @@ SPLITS = {
 SUITE_SECONDS = {
     "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "audio": (80, 80), "pixelstudio": (155, 350),
     "library": (5, 8), "narration": (25, 25), "worker": (15, 15), "animation-composer": (10, 10), "motion-composer": (10, 10),
-    "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
+    "media": (5, 5), "carousel": (15, 15), "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
     "animation-render": (5, 5), "frontend": (5, 5), "animation-golden": (390, 390), "animation-transitions": (35, 35),
     "animation-integration": (140, 140), "animation-e2e": (155, 155),
 }
@@ -176,10 +178,10 @@ AD_USED_ONLY_IN = {("ad_sound", "music"): {"cmd_apply", "update_stems"}, ("ad_so
 # Tests of `montagem` that no other file imports: a change in one of them, with the file it tests, runs only itself.
 AD_BUILD_TESTS = ("ad_color", "build_incremental", "build_music_endings", "build_plan", "build_range", "build_turns", "code_in_keys",
                   "overlay_browser", "overlay_color", "overlay_folder", "scene3d_mattes", "scene3d_source", "site_source", "voice_sync")
-# The api tests that read the fixtures of a production Skill.
-SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests", "research-dossier": "ResearchDossierServiceTests",
-                      "publication-packager": "PublicationArchiveTests"}
-# The Cenário 3D tests that go through the ad's own code (scene3d/person/adlink.py), and the subjects it uses.
+# The api tests that read each fixture of the narrative production Skill, by the start of the file name.
+SKILL_FIXTURES_API = {"script": "EnglishScriptServiceTests", "google-trends": "OpportunityServiceTests", "research-import": "ResearchDossierServiceTests",
+                      "publication": "PublicationArchiveTests"}
+# The Cenário 3D tests that go through the ad's own code (verticalad/scripts/montagem/for_scene3d.py), and the subjects it uses.
 AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_edit.py", "test_feet.py", "test_fit.py",
                     "test_front.py", "test_lint.py", "test_moves.py", "test_person.py", "test_relight.py", "test_stance.py"]
 AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
@@ -191,12 +193,12 @@ AD_ASSEMBLER = ("ad_delivery", "ad_files", "ad_sound", "ad_timing", "base_stage"
                 "ui_frames", "words_stage")
 AD_ASSEMBLER_USERS_SCENE3D = ["test_boards.py", "test_fit.py"]
 
-# What the cut-out of the person loads from the ad and the queue: PersonCutter.Files (SequencePerson.cs), without the worker's own.
-PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/(build_cache|media_cache|media_tools|module_home|safe_write))\.py",
-                r"scheduler/((scheduler|jobqueue|job_memory|machine_usage|whisper_lock)\.py|job-resources\.json)")
+# What the cut-out of the person loads from media/: PersonCutter.Files (SequencePerson.cs), without the worker's own.
+PERSON_FILES = r"media/(__init__|checkout|keys|matte|media_cache|media_tools|safe_write)\.py$"
 
-# {example of the Core: test of the screen that reads the same one}
-SCREEN_EXAMPLES = {"caption-contrast": "captionContrast", "color-curves": "sequenceColor", "source-framing": "sequenceFraming", "word-box": "sequenceWordBox"}
+# {example of the Core: tests of the screen that read the same one}
+SCREEN_EXAMPLES = {"caption-contrast": ["captionContrast"], "color-curves": ["sequenceColor"], "gestures": ["gestures", "projectOperations"],
+                   "sequence-stage": ["sequenceStage"], "source-framing": ["sequenceFraming"], "word-box": ["sequenceWordBox"]}
 # The tests of the ad that open the documents the Core refuses or accepts.
 AD_EXAMPLES = ["test_ad_color.py", "test_code_in_keys.py", "test_edit_shared_cases.py", "test_caption_face_checked.py", "test_caption_hide.py", "test_layers.py", "test_picture_takes.py", "test_redact.py"]
 
@@ -240,11 +242,32 @@ RUNNER_PART = re.compile(r"scripts/testrunner/\w+\.py$")
 RUNNER_ALWAYS = ["test_run_tests.py", "test_testrunner_parts.py", "test_check_skills.py::test_repository_follows_the_standard"]
 RUNNER_TESTS = sorted({name for tests in RUNNER_PARTS.values() for name in tests or () if name.startswith("runner_")} | {"runner_common"})
 
+# Folders of the API that few others use, and the tests a change there can break, by class or by name: the ones that name a type of the folder, or of a file that uses
+# it (test_api_folders.py counts them again and fails when one is missing). Any other folder runs the whole suite, and --full runs it for all of them.
+API_ALWAYS = ("ClipForgeServicesTests", "RouteRecordTests", "JobDefinitionTests", "BoundaryTests")
+API_FOLDERS = {
+    "Narration": ("NarrationServiceTests", "NarrationWorkerGpuTests", "MachineSchedulerProtocolTests", "MachineSchedulerHeavyWorkGateTests", "MachineSchedulerJobQueueTests", "TimelineServiceTests",
+                  "AnimationAssetTests", "AnimationAudioEndToEndTests", "AnimationAudioMixerTests", "AnimationEndToEndTests", "AnimationExchangeTests", "AnimationLintEndToEndTests",
+                  "AnimationNarrationSourceTests", "AnimationProjectFormatTests", "AnimationTrackSourceTests", "HeavyMeasureLockTests", "SequenceGraphicsEndToEndTests"),
+    "Motion": ("MotionRenderingTests", "MotionStoreTests"),
+    "Library": ("LibraryEndpointTests",),
+    "Opportunities": ("OpportunityServiceTests",),
+    "Radar": ("RadarStoreTests", "DownloadBatchServiceTests"),
+    # the tests of these two are among the others of SequenceReviewTests, a class of 28 files
+    "Sources": ("AFileOfTheUserBecomesOneProject", "AReleaseNeverDeletesAFile", "AReleasedOriginalStillRenders", "TheRetentionMigrationOnlyAdds"),
+    "Timeline": ("TimelineServiceTests", "NarrativeRendererTests", "NarrativeParityTests", "PublicationArchiveTests"),
+    "Publication": ("PublicationArchiveTests", "AccountVariant", "StreamHashParser", "SequencePiecesStoreTests", "AStretchThatFailsEndsTheJob", "AnInterruptedExportDoesOnly",
+                    "CancellingOrRunningOutOfDisk", "EveryFrameAndEverySampleOfThePieces", "TheColorsOfAFullRangeOriginal", "TheCoverOfAHorizontalVariant"),
+}
+
 # (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).
 # Every matching rule applies.
 CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
+    (r"\.claude/settings\.json$", {"scripts": ["test_no_long_sleep.py"]}),
     (r"backend/src/ClipForge\.Core/", {"core": None, "api": None}),
-    (r"backend/src/ClipForge\.Api/", {"api": None}),
+    (rf"backend/src/ClipForge\.Api/(?!Services/({'|'.join(API_FOLDERS)})/)", {"api": None}),
+    *((rf"backend/src/ClipForge\.Api/Services/{folder}/", {"api": ["--filter", "|".join(f"FullyQualifiedName~{name}" for name in (*tests, *API_ALWAYS))]})
+      for folder, tests in API_FOLDERS.items()),
     # the composer keeps the same origins of a source, list of asset types and pause limit as the API
     (r"backend/src/ClipForge\.Core/Animation/AnimationComposition\.cs$", {"animation-composer": ["test_narrative_file.py"]}),
     (r"backend/src/ClipForge\.Api/Services/Animation/AnimationAssetStore\.cs$", {"animation-composer": ["test_composer.py"]}),
@@ -252,6 +275,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/tests/ClipForge\.Core\.Tests/", {"core": None}),
     (r"backend/tests/Shared/", {"core": None, "api": None}),
     (r"backend/tests/ClipForge\.Api\.Tests/", {"api": None}),
+    (r"backend/tests/ClipForge\.Api\.Tests/Fixtures/api-routes\.txt$", {"scripts": ["test_docs_index.py"]}),     # the addresses that the reference cites
     (r"(ClipForge\.slnx|Directory\.[^/]*\.props)$", {"core": None, "api": None}),
     (r"frontend/", {"frontend": None}),
     (r"animation/render/", {"animation-render": None}),
@@ -304,9 +328,27 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"skills/clipforge-(motion-composer)/scripts/motion_base\.py$", {"library": None}),
     (r"(skills/clipforge-vertical-ad/brands/[^/]+/brand\.json|library/brand_copies\.py)$", {"motion-composer": None}),
     (r"(verticalad/caption-looks\.json|skills/clipforge-vertical-ad/(brands/[^/]+/brand\.json|references/scenes\.md))$", {"library": None}),
-    (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/Narration/NarrationEngines\.cs)$", {"library": None}),
+    (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/NarrationVoices/NarrationEngines\.cs)$", {"library": None}),
     (r"formats/formats\.json$", FORMAT_PARITY),
-    (r"formats/.*\.py$", FORMAT_USERS),
+    # who draws or checks with the areas of the screen loads the package, which reads the formats when it opens
+    (r"formats/(?!zones\.py$).*\.py$", {**FORMAT_USERS, "vertical-ad": ["test_zones.py"], "scene3d": ["test_lint.py"]}),
+    # the areas of the screen that each app covers: under the captions, the preview and the review of the ad, the room and the caption of the animation
+    (r"formats/zones\.py$", {"scripts": ["test_zones.py", "test_ad_subjects.py"], "vertical-ad": None, "scene3d": AD_USERS_SCENE3D,
+                             "animation": ["tests/captions.test.ts"]}),
+    (r"media/(?!.*\.md$)", {"media": None}),
+    # the tools for video, the cut-out of the person, the face, safe writing and cache, under all the ad: who uses them runs as when they were in verticalad/scripts/comum. The cut-out
+    # (PERSON_FILES) and what the API copies are further down. test_suite_map.py reads who imports media/ and fails when a suite is missing
+    (r"media/(?!tests/|.*\.md$)", {"vertical-ad": None, "scene3d": AD_USERS_SCENE3D, "library": None,
+                                   "scripts": ["test_ad_subjects.py", "test_suite_map.py"]}),
+    # the browser of the machine: who opens it, the tests that ask if there is one, and the example of the API, which reads the list
+    (r"media/browser.*$", {"carousel": None}),
+    (r"media/(__init__\.py|browser\.py|browsers\.json)$", {"motion-composer": None}),
+    (r"media/(browser\.cjs|browsers\.json)$", {"api": ["--filter", "FullyQualifiedName~MotionRendering"]}),
+    (r"(media/browser.*|carousel/[^/]*\.cjs)$", {"scripts": ["test_browser_choice.py"]}),
+    # the painter of the carousel: the API draws the video with it, and the screen draws the preview and reads the types of the document
+    (r"carousel/(?!.*\.md$)", {"carousel": None}),
+    (r"carousel/(?!tests/|.*\.md$)", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
+    (r"carousel/canvas\.(mjs|d\.mts)$", {"frontend": None}),
     (r"worker/", {"worker": None}),
     # the real errors of yt-dlp, which Python and C# must read the same way
     (r"worker/(tests/fixtures/ytdlp-errors\.json|youtube/)", {"api": ["--filter", "FullyQualifiedName~YtDlp"]}),
@@ -324,15 +366,13 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # who imports the ad from outside
     (rf"verticalad/scripts/(?!montagem/({'|'.join(AD_ASSEMBLER)})\.py$)({'|'.join(AD_SUBJECTS_SCENE3D)})/", {"scene3d": AD_USERS_SCENE3D}),
     (rf"verticalad/scripts/montagem/({'|'.join(AD_ASSEMBLER)})\.py$", {"scene3d": AD_ASSEMBLER_USERS_SCENE3D}),
-    (r"verticalad/scripts/comum/zones\.py$", {"animation": ["tests/captions.test.ts"]}),
-    (r"verticalad/renderer/(motion|svg)\.cjs$", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
     (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),
     (r"skills/clipforge-(motion-composer)/(?!.*\.md$)", {"motion-composer": None}),
-    (r"skills/clipforge-(clip-producer)/(?!.*\.md$)", {"clip-producer": None}),
+    (r"skills/clipforge-(clips-from-video)/(?!references/|.*\.md$)", {"clip-producer": None}),
     (r"skills/clipforge-animation-benchmarks/(?!.*\.md$)", {"animation-benchmarks": None}),
-    (r"skills/clipforge-editorial-selection/references/fixtures/", {"core": None}),
-    *((rf"skills/clipforge-{skill}/fixtures/", {"api": ["--filter", f"FullyQualifiedName~{tests}"]})
-      for skill, tests in SKILL_FIXTURES_API.items()),
+    (r"skills/clipforge-(clips-from-video)/references/fixtures/", {"core": None}),
+    *((rf"skills/clipforge-narrative-production/fixtures/{name}[.-]", {"api": ["--filter", f"FullyQualifiedName~{tests}"]})
+      for name, tests in SKILL_FIXTURES_API.items()),
     (r"skills/clipforge-vertical-ad/brands/", {"scene3d": ["test_registry.py"]}),
     # the texts that name the studio's files
     (r"(pixelstudio/.*\.md|skills/clipforge-story-animation/.*)$", {"pixelstudio": ["test_organizacao.py"]}),
@@ -351,10 +391,11 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Core/Color/", {"vertical-ad": ["test_ad_color.py"]}),
     # the same filters of FFmpeg in C# and in Python, with one example
     (r"backend/(src/ClipForge\.Api/Services/Editing/Color/GradeGraph\.cs|tests/ClipForge\.Api\.Tests/Fixtures/color-filter\.json)$", {"vertical-ad": ["test_ad_color.py"]}),
-    *((rf"backend/tests/ClipForge\.Core\.Tests/Fixtures/{example}\.json$", {"frontend": [f"tests/{test}.test.ts"]}) for example, test in SCREEN_EXAMPLES.items()),
+    *((rf"backend/tests/ClipForge\.Core\.Tests/Fixtures/{example}\.json$", {"frontend": [f"tests/{test}.test.ts" for test in tests]}) for example, tests in SCREEN_EXAMPLES.items()),
+    (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/sequence-stage\.json$", {"api": ["--filter", "FullyQualifiedName~SequenceStageLayoutTests"]}),
     # the list of files of the cut-out of the person, which a test in Python compares with what person.py imports
     (r"backend/src/ClipForge\.Api/(Services/Editing/Color/SequencePerson\.cs|ClipForge\.Api\.csproj)$", {"worker": ["test_person_matting.py"]}),
-    (rf"({'|'.join(PERSON_FILES)})$", {"worker": ["test_person_matting.py"]}),      # one more import there needs a place in the list
+    (PERSON_FILES, {"worker": ["test_person_matting.py"]}),      # one more import there needs a place in the list
     (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts", "tests/lint-pattern.test.ts"]}),
     # who reads or imports a file of another module (scripts/tests/test_map_reads.py finds them)
     (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/vertical-ad/", {"vertical-ad": AD_EXAMPLES}),
@@ -367,19 +408,25 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"animation/examples/assets/placeholder-check\.json$", {"frontend": ["tests/playerAssets.test.ts"]}),
     # the sentences of the screen for each reason of the server
     (r"backend/(src/ClipForge\.Core/Editing/EditRefusal\.cs|tests/Shared/edit-refusals\.json)$", {"frontend": ["tests/sequenceColorWords.test.ts"]}),
-    (r"frontend/src/motion/canvas\.mjs$", {"vertical-ad": ["test_motion_carousel.py"]}),
+    # its tests draw with the fonts and a logo of two brands
+    (r"skills/clipforge-vertical-ad/brands/(shiva-labs/(fonts/|logo-vertical-red\.svg$)|irisac/fonts/)", {"carousel": None}),
     (r"scene3d/(fixtures/library/library\.json|pilots/pixel-escritorio/|library/catalog\.py)", {"vertical-ad": ["test_scene3d_source.py"]}),
-    (r"scene3d/(person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
+    # what the ad takes from the door of the room, and every file that opens with it (test_ad_subjects.py opens the door and looks)
+    (r"scene3d/((__init__|for_ad)|(validate|lint)/(__init__|\w+)|library/(__init__|catalog|credits|imagesize))\.py$", {"vertical-ad": ["test_scene3d_source.py", "test_scene_move.py"]}),
+    (r"scene3d/(for_ad\.py|person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
     (r"backend/src/ClipForge\.Api/appsettings\.json$", {"scripts": ["test_ffmpeg_version.py"]}),
-    (r"library/index\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
+    # what the library asks the ad to draw with, and its stamp reads
+    (r"verticalad/scripts/revisao/library_(page\.py|samples\.js)$", {"library": None}),
+    # the ad asks for the card of a sound by the command of the library
+    (r"library/(__main__|index|paths|contract|exporters/(__init__|audio))\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
     (r"scheduler/scheduler\.py$", {"audio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),
-    (r"verticalad/scripts/comum/face\.py$", {"worker": ["test_reframing_follow.py"]}),
+    (r"media/(__init__|face|media_tools)\.py$", {"worker": ["test_reframing_follow.py"]}),
     # a test that starts to read another module needs a rule here
     (r"(?!scripts/).*\btests?/.*\.(py|cs|tsx?|mjs)$", {"scripts": ["test_map_reads.py"]}),
     # it looks for the classes that the rules above name, and for the marks of the tests end to end
     (r"backend/tests/.*\.cs$", {"scripts": ["test_suite_map.py"]}),
     # what the API copies beside its DLL (ClipForge.Api.csproj) and runs
-    (r"(worker/reframing/detect|verticalad/scripts/comum/(face|media_tools))\.py$",
+    (r"(worker/reframing/detect|media/(__init__|face|media_tools))\.py$",
      {"api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     *((rf"scripts/testrunner/{part}\.py$", {"scripts": tests and [*(f"test_{name}.py" for name in tests), *RUNNER_ALWAYS]})
       for part, tests in RUNNER_PARTS.items()),
@@ -387,12 +434,12 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # scheduler.py --measure-turn runs its command as the tests run theirs
     (r"scripts/testrunner/(common|execution|process_tree)\.py$", {"scheduler": ["test_measure_turn.py"]}),
     # the Skill checker reads these
-    (rf"(skills/|canais/|scripts/(?!testrunner/({'|'.join(RUNNER_PARTS)})\.py$|tests/test_({'|'.join(RUNNER_TESTS)})\.py$)|verticalad/|scheduler/|AGENTS\.md$|docs/index\.html$|pytest\.ini$|conftest\.py$)", {"scripts": None}),
+    (rf"(skills/|canais/|scripts/(?!testrunner/({'|'.join(RUNNER_PARTS)})\.py$|tests/test_({'|'.join(RUNNER_TESTS)})\.py$)|verticalad/|scheduler/|AGENTS\.md$|docs/(index|modulos)\.html$|pytest\.ini$|conftest\.py$)", {"scripts": None}),
 ]
 # What nothing tests, on purpose: texts for people, data and folders Git only keeps. Every other versioned file has a
 # rule above (test_suite_map.py reads the list from Git), so a new folder never passes in silence.
 # the packages of the exchange are what the user exported from the screen: the tests of it have their own, in animation/fixtures
-NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
+NO_SUITE = re.compile(r"(README\.md|docs/(?!(index|modulos)\.html$).*|(carousel|library)/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
                       r"|(.*/)?\.gitignore|\.gitattributes|dotnet-tools\.json"
                       r"|clipforge-animation-package_[^/]+_rev\d+_[^/]+\.json)$")
 
@@ -401,6 +448,17 @@ NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar
 # file has tests, and this one would say it of a new folder that has none. The links of a test are not looked at.
 LINKS = re.compile(r"(?!(?:.*/)?tests?/).*\.(py|tsx?|mjs|cjs|js|cs|csproj)$|scripts/boundaries\.json$")
 LINK_TESTS: dict[str, list[str]] = {"scripts": ["test_boundaries.py"]}
+# What scripts/skills_catalog.py reads to know what the system does: the record of the routes, the screens, the npm commands
+# and any file that may be a program. Whoever creates a function finds out there that no Skill teaches it, and not the next
+# person who changes a text. The routes come from the record, never from the C# code: RouteRecordTests.cs asks for it first.
+# test_suite_map.py keeps this line equal to what the catalogue reads.
+TAUGHT = re.compile(r"(?!(?:animation|frontend)/src/|(?:.*/)?(?:tests?|fixtures|examples|_arquivadas)/).*\.(py|ts|mjs|cjs|js|ps1)$"
+                    r"|backend/tests/ClipForge\.Api\.Tests/Fixtures/api-routes\.txt$|frontend/src/shared/navigation\.ts$|animation/package\.json$")
+TAUGHT_TESTS: dict[str, list[str]] = {"scripts": ["test_check_skills.py::test_repository_follows_the_standard"]}
+
+# The tests that a folder of the API calls (API_FOLDERS) are counted again when either side changes: a new use makes the list old.
+API_USES = re.compile(r"backend/(?:src/ClipForge\.Api|tests/ClipForge\.Api\.Tests)/.*\.cs$")
+API_USES_TESTS: dict[str, list[str]] = {"scripts": ["test_api_folders.py"]}
 
 
 def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
@@ -417,9 +475,10 @@ def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
                     wanted.setdefault(suite, []).append(args)
         if not matched:
             unmapped.append(path)
-    if any(LINKS.match(name.replace("\\", "/")) for name in files):
-        for suite, tests in LINK_TESTS.items():
-            wanted.setdefault(suite, []).append(tests)
+    for asks, tests_of in ((LINKS, LINK_TESTS), (TAUGHT, TAUGHT_TESTS), (API_USES, API_USES_TESTS)):
+        if any(asks.match(name.replace("\\", "/")) for name in files):
+            for suite, tests in tests_of.items():
+                wanted.setdefault(suite, []).append(tests)
     for one, suite in ((RUNNER_PART, "scripts"), (AD_BUILD_FILE, "vertical-ad")):
         if len({name for name in files if one.match(name.replace("\\", "/"))}) > 1:
             wanted[suite].append(None)

@@ -44,7 +44,7 @@ public static class SequenceEndpoints
         group.MapGet("/revisions/{revisionId:guid}", (Guid projectId, Guid revisionId, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.GetRevisionAsync(projectId, revisionId, ct)));
         group.MapPost("/revisions", (Guid projectId, SaveSequenceRequest input, HttpRequest request, SequenceService service, CancellationToken ct) =>
-            RunAsync(() => service.SaveAsync(projectId, input, ct, EditorActivityService.ClientOf(request))));
+            RunAsync(() => service.SaveAsync(projectId, input, ct, RequestClient.ClientOf(request))));
         group.MapPut("/current", (Guid projectId, SelectSequenceRequest input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.SelectAsync(projectId, input, ct)));
 
@@ -100,7 +100,7 @@ public static class SequenceEndpoints
             })).WithMetadata(new RequestSizeLimitAttribute(196_608));
         group.MapPost("/operations/apply", (Guid projectId, JsonElement input, HttpRequest request, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: false, ct,
-                EditorActivityService.ClientOf(request))))
+                RequestClient.ClientOf(request))))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
         group.MapPost("/montage/preview", (Guid projectId, JsonElement input, SequenceService service, SequenceReviewService reviews, CancellationToken ct) =>
             RunAsync(async () => await reviews.WithContrastAsync(await service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: true, ct), ct)))
@@ -113,7 +113,7 @@ public static class SequenceEndpoints
             })).WithMetadata(new RequestSizeLimitAttribute(SequenceMontageContract.MaxBytes));
         group.MapPost("/montage/apply", (Guid projectId, JsonElement input, HttpRequest request, SequenceService service, SequenceReviewService reviews, CancellationToken ct) =>
             RunAsync(async () => await reviews.WithContrastAsync(await service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: false, ct,
-                EditorActivityService.ClientOf(request)), ct)))
+                RequestClient.ClientOf(request)), ct)))
             .WithMetadata(new RequestSizeLimitAttribute(SequenceMontageContract.MaxBytes));
         group.MapPost("/operations/preview/broll/{insertionId:guid}", (Guid projectId, Guid insertionId, JsonElement input,
             SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
@@ -257,7 +257,7 @@ public static class SequenceEndpoints
         catch (KeyNotFoundException error) { return Results.NotFound(new Refused(error.Message, EditRefusal.Find(error))); }
         catch (SequenceConflictException error) { return Results.Conflict(new { error = error.Message }); }
         catch (SequenceMediaException error) { return Results.UnprocessableEntity(new Refused(error.Message, EditRefusal.Find(error))); }
-        catch (Production.ProductionRequestException error) { return Results.Json(new { code = error.Code, error = error.Message }, statusCode: error.StatusCode); }
+        catch (ProductionRequestException error) { return Results.Json(new { code = error.Code, error = error.Message }, statusCode: error.StatusCode); }
         catch (TranscriptValidationException error) { return Results.UnprocessableEntity(new { error = error.Message }); }
     }
 }

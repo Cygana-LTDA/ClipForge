@@ -31,12 +31,12 @@ internal static class JobTestSupport
     internal static T Service<T>() where T : notnull => Program.Value.GetRequiredService<T>();
 
     /// <summary>What the program says of the kind, with a work that the test chooses. Returns when the queue has let the job go.</summary>
-    internal static async Task FinishAsync(AnimationSandbox sandbox, Job job, Func<JobQueue, CancellationToken, Task> work)
+    internal static async Task FinishAsync(AnimationSandbox sandbox, Job job, Func<JobQueue, AppDbContext, CancellationToken, Task> work)
     {
         JobQueue? queue = null;
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         // The turn reads the document of the job, which these have not.
-        var definition = ByKind.Value[job.Kind] with { TurnAsync = null, RunAsync = (_, _, ct) => work(queue!, ct) };
+        var definition = ByKind.Value[job.Kind] with { TurnAsync = null, RunAsync = (db, _, ct) => work(queue!, db, ct) };
         queue = Queue(sandbox, definition);
         queue.StageHook = (stage, id) =>
         {
@@ -52,11 +52,27 @@ internal static class JobTestSupport
     internal static async Task CancelAsync(AnimationSandbox sandbox, Job job, bool running)
     {
         if (!running) await Queue(sandbox, ByKind.Value[job.Kind]).CancelAsync(job.Id, default);
-        else await FinishAsync(sandbox, job, async (queue, ct) =>
+        else await FinishAsync(sandbox, job, async (queue, _, ct) =>
         {
             await queue.CancelAsync(job.Id, default);
             ct.ThrowIfCancellationRequested();
         });
+    }
+
+    /// <summary>The user gives it up in the middle of a work that already holds its rows, with something else saved meanwhile.</summary>
+    internal static Task CancelAsync(AnimationSandbox sandbox, Job job, Func<AppDbContext, Task> begun) => FinishAsync(sandbox, job, async (queue, db, ct) =>
+    {
+        await begun(db);
+        await queue.CancelAsync(job.Id, default);
+        ct.ThrowIfCancellationRequested();
+    });
+
+    /// <summary>The program opens and closes, with a work of the kind that does nothing.</summary>
+    internal static async Task StartAsync(AnimationSandbox sandbox, string kind)
+    {
+        var queue = Queue(sandbox, ByKind.Value[kind] with { TurnAsync = null, RunAsync = (_, _, ct) => Task.Delay(Timeout.Infinite, ct) });
+        await queue.StartAsync(default);
+        await queue.StopAsync(default);
     }
 
     private static JobQueue Queue(AnimationSandbox sandbox, JobDefinition definition) =>
@@ -71,7 +87,7 @@ internal static class JobTestSupport
         var narration = Program.Value.GetRequiredService<NarrationService>();
         var definition = configuration is null ? ByKind.Value[job.Kind] : job.Kind switch
         {
-            JobKinds.Transcribe => ActivatorUtilities.CreateInstance<TranscriptionJob>(Program.Value, configuration).Definition,
+            JobKinds.Transcribe => ActivatorUtilities.CreateInstance<TranscriptionJobRunner>(Program.Value, configuration).Definition,
             JobKinds.NarrationTranscribe => NarrationJobs.Transcribe(narration, configuration),
             JobKinds.NarrationTestTranscribe => NarrationJobs.TestTranscribe(narration, configuration),
             _ => throw new ArgumentException($"A vez de {job.Kind} não depende da configuração.")

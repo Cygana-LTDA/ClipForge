@@ -1,4 +1,4 @@
-"""Puts every subject folder of this module, the machine scheduler (scheduler/) and the repository, for `import audio`, on sys.path.
+"""Puts every subject folder of this module, the machine scheduler (scheduler/) and the repository, for `import audio` and `from media import`, on sys.path.
 
 The scripts are plain modules that import each other by name, so a script that imports one of another folder starts
 with these two lines (scripts/tests/test_ad_subjects.py checks it):

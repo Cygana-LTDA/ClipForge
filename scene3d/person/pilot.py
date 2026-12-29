@@ -40,6 +40,7 @@ import sys
 import time
 from pathlib import Path
 
+from media import media_cache
 from scene3d.validate import registry as R
 from scene3d.validate.issues import loads_strict, read_text
 
@@ -94,19 +95,17 @@ def prepare(out: Path, *, audio: Path | None = None, transcript: Path | None = N
         (out / "scene.json").write_text(json.dumps(scene, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     # words: Whisper words relative to the take audio, aligned to the take text's tokens like the
     # ad does (speech.align_text), so words.json has one entry per token of the text
-    media_cache = adlink.media_cache()
-    speech = adlink.speech()
-    take_speech = adlink.take_speech()
     ww = [{"text": w["text"], "start": float(w["start"]), "end": float(w["end"]), "p": float(w.get("probability", 0.95))}
           for w in json.loads((out / "gravacao" / "whisper.json").read_text(encoding="utf-8"))]
-    ed = adlink.adlib().load_edit(str(out / "edit.json"))
+    ad = adlink.ad()
+    ed = ad.load_edit(str(out / "edit.json"))
     k = next(t for t in ed.takes if t.id == TAKE)
-    shared, meta = take_speech.shared_words(k, ed.data.get("hotwords", ""), ed.data.get("language", "pt"))
+    shared, meta = ad.shared_words(k, ed.data.get("hotwords", ""), ed.data.get("language", "pt"))
     # without a transcript the times were spaced from the text: the mark keeps them out of an approval and
     # of the ad's delivery, in the shared cache (the build reads it) and in words.json
     mark = {} if heard else {"synthetic": True}
     media_cache.write_entry_json(shared, {**meta, **mark, "words": ww})
-    al = speech.align_text(ww, speech.parse_marked_text(k.text))
+    al = ad.align_text(ww, ad.parse_marked_text(k.text))
     words = {**mark, TAKE: [[w["text"], round(k.out + w["start"], 4), round(k.out + w["end"], 4)] for w in al]}
     (out / "words.json").write_text(json.dumps(words, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     info = {"scene": str(out / "scene.json") if with_scene else None, "edit": str(out / "edit.json"),
@@ -141,7 +140,7 @@ def ladder(info: dict, out: Path, levels=("N1", "N3", "N4"), n6: bool = True, ad
         shutil.copyfile(mp4, dest)
         t0 = time.monotonic()
         env = {**os.environ, "CLIPFORGE_VA_CACHE_DIR": info["vaCache"]}
-        run = subprocess.run([sys.executable, str(adlink.SCRIPTS / "montagem" / "build.py"), info["edit"], "--work",
+        run = subprocess.run([sys.executable, str(adlink.BUILD), info["edit"], "--work",
                               str(out / "anuncio" / "work"), "--no-whisper", "--overwrite",
                               *([] if info["heard"] else ["--allow-synthetic-words"])], env=env, cwd=str(ROOT),
                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600)

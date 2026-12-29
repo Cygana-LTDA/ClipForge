@@ -43,7 +43,7 @@ public sealed class ResearchDossierServiceTests
     [InlineData("source-without-page", null, "document")]
     public void The_examples_of_the_Skill_are_valid(string name, string? url, string? origin)
     {
-        var file = Path.Combine(RepositoryRoot.Find()!, "skills", "clipforge-research-dossier", "fixtures", $"research-import.{name}.json");
+        var file = Path.Combine(RepositoryRoot.Find()!, "skills", "clipforge-narrative-production", "fixtures", $"research-import.{name}.json");
         var package = System.Text.Json.JsonSerializer.Deserialize<ResearchImportPackage>(File.ReadAllText(file), ProductionJson.Options)!;
         var source = Assert.Single(ResearchDossierValidation.Validate(package.ProductionProjectId, package, DateTimeOffset.UtcNow).Sources);
         Assert.Equal((url, origin), (source.Url, source.Origin));

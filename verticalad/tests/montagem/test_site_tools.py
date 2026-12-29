@@ -6,7 +6,6 @@ those sites hard to measure: a sticky 80 px header, a block revealed on scroll f
 that hides again off screen, an element with an infinite animation, a lazy image and a fixed button.
 The browser tests skip when Node, Chrome/Edge or the renderer's node_modules are missing."""
 import json
-import os
 import shutil
 import subprocess
 import time
@@ -14,19 +13,12 @@ from pathlib import Path
 
 import pytest
 
-import media_tools
 import plate
+from media import browser, media_tools
 
 MODULE = Path(__file__).resolve().parents[2]
 SITE_JS = MODULE / "renderer" / "site.cjs"
 FIXTURE = MODULE / "tests" / "fixtures" / "site" / "index.html"
-
-
-def _browser():
-    c = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
-         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-         "/usr/bin/google-chrome", "/usr/bin/chromium"]
-    return next((p for p in c if p and Path(p).exists()), None)
 
 
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="node not on PATH")
@@ -34,7 +26,7 @@ needs_ffmpeg = pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("
 needs_browser = [
     needs_node, needs_ffmpeg,
     pytest.mark.skipif(not (MODULE / "renderer" / "node_modules" / "puppeteer-core").exists(), reason="renderer node_modules missing"),
-    pytest.mark.skipif(_browser() is None, reason="Chrome/Edge not found"),
+    pytest.mark.skipif(browser.find() is None, reason="Chrome/Edge not found"),
 ]
 
 
@@ -73,12 +65,6 @@ def _frames(mp4: Path) -> int:
     r = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v", "-show_entries",
                         "stream=nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True, check=True)
     return media_tools.probe_count(r.stdout)
-
-
-def test_probe_count_reads_the_trailing_comma_of_ffprobe_9():
-    assert media_tools.probe_count("96\n") == media_tools.probe_count("96,\n") == 96
-    with pytest.raises(ValueError):
-        media_tools.probe_count("N/A\n")
 
 
 # ------------------------------------------------------------------ map: the page measured still

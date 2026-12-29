@@ -95,7 +95,7 @@ public static class MotionEndpoints
         catch (InvalidDataException ex) { return Results.BadRequest(new { error = ex.Message }); }
         catch (KeyNotFoundException ex) { return Results.NotFound(new { error = ex.Message }); }
         catch (MotionConflictException ex) { return Results.Conflict(new { error = ex.Message }); }
-        catch (ProcessFailedException ex) { return Results.Problem(ex.Message, statusCode: StatusCodes.Status500InternalServerError); }
+        catch (Exception ex) when (ex is ProcessFailedException or MotionNotInstalledException) { return Results.Problem(ex.Message, statusCode: StatusCodes.Status500InternalServerError); }
     }
 
     private sealed record MotionCreate([property: JsonRequired] string Name, [property: JsonRequired] MotionDocument Document);

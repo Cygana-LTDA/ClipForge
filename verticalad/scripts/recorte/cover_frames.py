@@ -34,8 +34,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adcolor  # noqa: E402
 import adlib  # noqa: E402
-import matte  # noqa: E402
-import media_tools  # noqa: E402
+from media import matte  # noqa: E402
+from media import media_tools  # noqa: E402
 
 TONEMAP = ("libplacebo=tonemapping=bt.2446a:colorspace=bt709:color_primaries=bt709:color_trc=bt709:"
            "range=tv:format=yuv420p")

@@ -1,5 +1,6 @@
 """Following the person someone pointed at: small synthetic pictures, no video and no face."""
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -7,7 +8,7 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "worker" / "reframing"), str(ROOT / "verticalad" / "scripts" / "comum")]
+sys.path.insert(0, str(ROOT / "worker" / "reframing"))
 import detect  # noqa: E402
 
 W, H = 120, 68
@@ -84,3 +85,11 @@ def test_the_command_reads_the_scan_and_reports_one_observation_per_burst(tmp_pa
     seen, gone = json.loads(capsys.readouterr().out)
     assert seen["gap"] is None and seen["region"]["x"] == pytest.approx(13 / W, abs=.02)
     assert gone["region"] is None and gone["gap"] == "subject-lost"
+
+
+def test_the_program_finds_the_face_from_any_folder(tmp_path):
+    """The application runs it from the folder of the job, where the repository is not on the path."""
+    asked = tmp_path / "bursts.json"
+    asked.write_text("[]", encoding="utf-8")
+    done = subprocess.run([sys.executable, str(ROOT / "worker" / "reframing" / "detect.py"), str(asked)], cwd=tmp_path, capture_output=True, text=True)
+    assert (done.returncode, done.stdout.strip()) == (0, "[]"), done.stderr

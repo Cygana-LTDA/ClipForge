@@ -161,3 +161,29 @@ def test_estrela_do_irisac_vem_do_logotipo(tmp_path, monkeypatch):
     pagina = (tmp_path / "estrela-irisac.html").read_text(encoding="utf-8")
     assert pagina.count('<path') == 1 and 'fill="url(#g)"' in pagina and "#DA4A61" in pagina and "#FF8FA3" in pagina
     assert 'viewBox="193.25 245.25 33.0 33.0"' in pagina        # as quatro pontas, sem folga nem corte
+
+
+# ---------------------------------------------------------------- navegador
+def test_o_navegador_de_chrome_path_vem_primeiro_e_o_do_path_por_ultimo(tmp_path, monkeypatch):
+    meu = tmp_path / "chrome.exe"
+    meu.write_bytes(b"")
+    monkeypatch.setenv("CHROME_PATH", str(meu))
+    assert il.achar_chrome() == str(meu)
+    monkeypatch.setattr(il.browser, "find", lambda: None)
+    monkeypatch.setattr(il.browser.shutil, "which", lambda nome: f"/x/{nome}" if nome == "chromium" else None)
+    assert il.achar_chrome() == "/x/chromium"
+    monkeypatch.setattr(il.browser.shutil, "which", lambda nome: None)
+    with pytest.raises(FileNotFoundError, match="Chrome ou Edge não encontrado"):
+        il.achar_chrome()
+
+
+def test_a_pagina_vira_png_transparente_no_dobro_do_tamanho(tmp_path):
+    try:
+        il.achar_chrome()
+    except FileNotFoundError:
+        pytest.skip("sem Chrome nem Edge nesta máquina")
+    pagina = tmp_path / "a.html"
+    pagina.write_text("<body style='margin:0'><div style='width:40px;height:40px;background:#f00'></div>", encoding="utf-8")
+    png = il.html_para_png(pagina, tmp_path / "a.png", 600, 400).read_bytes()
+    assert png.startswith(b"\x89PNG") and int.from_bytes(png[16:20], "big") == 1200 and int.from_bytes(png[20:24], "big") == 800
+    assert png[25] == 6                                  # com alfa: o fundo do card é transparente

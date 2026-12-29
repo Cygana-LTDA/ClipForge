@@ -67,8 +67,9 @@ def folders(root: Path, base: str) -> list[Folder]:
         status = cc.git(path, "-c", "core.quotepath=false", "status", "--porcelain", "-uall", "--no-renames", "-z")
         names = lambda *args: set(filter(None, cc.git(path, "diff", "--name-only", "--no-renames", "-z", *args, "--").split("\0")))
         # what was merged there is behind the merge base; what came by another way is equal
+        ahead = names(f"{base}...HEAD")
         found.append(Folder(path, branch, {re.sub(r"^..? ", "", one) for one in status.split("\0") if one},
-                            names(f"{base}...HEAD") & names(base, "HEAD")))
+                            ahead & names(base, "HEAD") if ahead else ahead))
     return found
 
 

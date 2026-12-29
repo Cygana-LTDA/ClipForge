@@ -1,4 +1,4 @@
-// Frozen copy of frontend/src/motion/canvas.mjs at b0ac54a, before alpha colors, outlines and letter spacing.
+// Frozen copy of carousel/canvas.mjs (then frontend/src/motion/canvas.mjs) at b0ac54a, before alpha colors, outlines and letter spacing.
 // MotionRenderingTests paints old documents with it and with the current painter and expects identical pixels.
 // Default 9:16 frame. Documents without width/height keep it, so older revisions paint unchanged.
 export const WIDTH = 1080

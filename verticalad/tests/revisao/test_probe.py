@@ -2,7 +2,6 @@
 signatures (--sigs) and frame reuse between two overlay folders (--reuse-from), as hook versions
 use it. Skips without Node, Chrome/Edge or the renderer's node_modules."""
 import json
-import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -10,22 +9,17 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from media import browser
+
 MODULE = Path(__file__).resolve().parents[2]
 FRAMES_JS = MODULE / "renderer" / "frames.js"
-
-
-def _browser():
-    c = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
-         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-         "/usr/bin/google-chrome", "/usr/bin/chromium"]
-    return next((x for x in c if x and Path(x).exists()), None)
 
 
 pytestmark = [
     pytest.mark.render,
     pytest.mark.skipif(not shutil.which("node"), reason="node not on PATH"),
     pytest.mark.skipif(not (MODULE / "renderer" / "node_modules" / "puppeteer-core").exists(), reason="renderer node_modules missing"),
-    pytest.mark.skipif(_browser() is None, reason="Chrome/Edge not found"),
+    pytest.mark.skipif(browser.find() is None, reason="Chrome/Edge not found"),
     pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not on PATH"),
 ]
 

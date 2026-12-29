@@ -1,7 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.7.2 (2026-12-29)
 
+- **Aprovações.** O exemplo do `narrate` usava a API normal com `--scratch-approve`, que aprova briefing, pesquisa e roteiro sozinho. Agora é o de uma raiz descartável, noutra porta, com a condição ao lado: na raiz real, só com ordem dita pelo usuário.
+- `references/narration.md`: a raiz real, passo a passo, também para vídeo em pé (o briefing vai em `16:9` só para gerar a voz), e a raiz descartável num comando.
+- `narrate --resume` não pede mais `--scratch-approve`: retomar não aprova nada.
+
+## 0.7.1 (2026-12-29)
+
+- Recebe o pedido de vídeo narrado em pé, também o feito só com fotos ou vídeos do usuário, e aponta a `clipforge-narrative-production` para o deitado com pauta e dossiê.
+
+## 0.7.0 (2026-12-29)
+
+- O que o programa exige, o que o sistema sabe fazer e o que se escolhe ficam em seções separadas, e a Skill manda procurar antes na biblioteca. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.
 - **A narração mudou de pasta (2026-12-28).** `references/narration.md`: numa raiz de dados descartável, a junção é `audio` (a narração fica em `audio/narracao/`), além de `worker` e `voices`.
 - **A pausa real se mede em `audio/` (2026-12-28).** A conta saiu de `word_timing.py`, sem mudar resultado nem comando.
 

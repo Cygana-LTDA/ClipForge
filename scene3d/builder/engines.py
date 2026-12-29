@@ -93,7 +93,7 @@ def cycles(scene, profile: dict, seed: int, gpu_name: str) -> dict:
         raise EngineError(f"nenhum dispositivo HIP com {gpu_name!r} no nome: {devices}. O Cycles não cai para a "
                           "CPU em silêncio; confira o driver e HIP_VISIBLE_DEVICES")
     if not prefs.has_oidn_gpu_devices():
-        raise EngineError("o OIDN não tem dispositivo de GPU: a entrega exige o filtro de ruído na GPU (F0)")
+        raise EngineError("o OIDN não tem dispositivo de GPU: a entrega exige o filtro de ruído na GPU")
     c = scene.cycles
     c.device = "GPU"
     c.samples = profile["samples"]

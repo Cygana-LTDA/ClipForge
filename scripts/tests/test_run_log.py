@@ -187,6 +187,41 @@ def test_a_runner_that_was_killed_is_told_by_the_next_one(tmp_path):
     assert [line["what"] for line in run_log.read(folder)] == ["x", "y", *("z" for _ in after)]        # told once
 
 
+def test_who_watches_knows_of_a_failure_while_the_run_goes_on(tmp_path, capsys):
+    log = run_log.Log(tmp_path, tmp_path, {"asked": time.time(), "what": "--full", "suites": {}, "where": {"folder": "minha"}})
+    other = run_log.Log(tmp_path, tmp_path, {"asked": time.time(), "what": "de outra pasta", "where": {"folder": "outra"}})
+    log.case("scripts").took([Timed("a.py", "test_a", failed=True, error="AssertionError: falta a regra")])
+    said = []
+
+    def next_step(_seconds: float) -> None:
+        said.append(capsys.readouterr().out)
+        if len(said) == 1:
+            log.ended("scripts", 1)
+            log.case("api")                                              # the next suite does not hide it
+        elif len(said) == 4:
+            log.end(1, suites={"scripts": 1, "api": 0})
+    assert run_log.watch(tmp_path, "minha", next_step) == 1
+    assert said[0] == "" and said[2:] == ["", ""]                         # once, and at the next look
+    assert "FALHOU scripts, e a rodada continua" in said[1] and "falta a regra" in said[1]
+    end = capsys.readouterr().out
+    assert end.startswith("ACABOU, com falha") and "outra pasta" not in end
+    other.end(0, suites={})
+
+
+def test_the_watcher_tells_a_clean_end_a_dead_runner_and_that_there_is_nothing_to_watch(tmp_path, capsys):
+    clean, dead = (run_log.Log(tmp_path, tmp_path, {"asked": time.time(), "what": what, "suites": {}, "where": {"folder": "x"}}) for what in ("a", "b"))
+
+    def next_step(_seconds: float) -> None:
+        if clean.handle.closed:
+            dead.handle.close()                                          # killed: the lock goes away and no line is written
+        else:
+            clean.end(0, suites={"core": 0})
+    assert run_log.watch(tmp_path, "x", next_step) == 1
+    assert capsys.readouterr().out.splitlines() == ["ACABOU, tudo passou: a", "ACABOU SEM RESULTADO, o rodador morreu: b"]
+    assert run_log.watch(tmp_path, "vazia", lambda _seconds: None) == 1
+    assert "nada a vigiar" in capsys.readouterr().out
+
+
 def test_a_failure_that_does_not_come_back_over_the_same_tree_is_told_apart(ask, tmp_path):
     comes_and_goes = f"from pathlib import Path\ndef test_a():\n  p = Path({str(tmp_path / 'ja')!r})\n  if not p.exists(): p.touch(); assert False\ndef test_b(): pass\n"
     assert ask(comes_and_goes)["cause"] == "teste"
@@ -333,23 +368,28 @@ def test_a_branch_answers_against_the_one_it_was_born_from(tmp_path, monkeypatch
     """The branch of an agent, born from one of integration that is ahead of main."""
     monkeypatch.delenv(changed_tests.BASE_ENV, raising=False)
 
-    def write(name: str, *more: str) -> str:
-        (tmp_path / "test_a.py").write_text("\n\n".join(f"def {test}():\n    pass\n" for test in (name, *more)), encoding="utf-8")
-        git(tmp_path, "add", ".")
-        git(tmp_path, "commit", "-qm", name)
+    def write(*tests: str) -> None:
+        (tmp_path / "test_a.py").write_text("\n\n".join(f"def {test}():\n    pass\n" for test in tests), encoding="utf-8")
+        git(tmp_path, "commit", "-qam", tests[-1])
+
+    def head() -> str:
         return changed_tests._git(tmp_path, "rev-parse", "HEAD").strip()
 
     def mine(*tests: str) -> list[bool | None]:
         changed_tests.branch_base.cache_clear()
         return [changed_tests.changed_here(Timed("test_a.py", test), tmp_path) for test in tests]
     git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "test_a.py").touch()
+    git(tmp_path, "add", ".")
     write("test_main")
     git(tmp_path, "checkout", "-qb", "antigo")
     git(tmp_path, "checkout", "-qb", "integracao")
-    born = write("test_main", "test_pai")
+    write("test_main", "test_pai")
+    born = head()
     git(tmp_path, "checkout", "-qb", "agente")
     assert mine("test_main", "test_pai") == [False, False]              # born now, nothing of its own
-    last = write("test_main", "test_pai", "test_meu")
+    write("test_main", "test_pai", "test_meu")
+    last = head()
     git(tmp_path, "branch", "irmao", "integracao")
     assert mine("test_main", "test_pai", "test_meu") == [False, False, True]
     git(tmp_path, "checkout", "-q", "integracao")                       # asked from another folder, by the commit
@@ -360,12 +400,22 @@ def test_a_branch_answers_against_the_one_it_was_born_from(tmp_path, monkeypatch
     assert mine("test_meu") == [False]                                  # delivered
     write("test_main", "test_pai", "test_meu", "test_novo")
     assert mine("test_meu", "test_novo") == [False, True]
-    git(tmp_path, "checkout", "-q", "main")
-    git(tmp_path, "branch", "-D", "antigo", "irmao", "integracao", "agente")
-    assert mine("test_main") == [False]                                 # main alone: only what is not committed is new
-    monkeypatch.setenv(changed_tests.BASE_ENV, born)                    # a copy, which only has main
     changed_tests.branch_base.cache_clear()
-    assert changed_tests.branch_base(tmp_path) == born
+
+
+def test_with_main_alone_only_what_is_not_committed_is_new_and_a_copy_is_told_its_base(tmp_path, monkeypatch):
+    monkeypatch.delenv(changed_tests.BASE_ENV, raising=False)
+    changed_tests.branch_base.cache_clear()
+    code = "def test_main():\n    pass\n"
+    (tmp_path / "test_a.py").write_text(code, encoding="utf-8")
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-qm", "x")
+    (tmp_path / "test_a.py").write_text(code + "\n\ndef test_novo():\n    pass\n", encoding="utf-8")
+    assert [changed_tests.changed_here(Timed("test_a.py", test), tmp_path) for test in ("test_main", "test_novo")] == [False, True]
+    monkeypatch.setenv(changed_tests.BASE_ENV, "a-base-da-pasta-de-origem")
+    changed_tests.branch_base.cache_clear()
+    assert changed_tests.branch_base(tmp_path) == "a-base-da-pasta-de-origem"
     changed_tests.branch_base.cache_clear()
 
 

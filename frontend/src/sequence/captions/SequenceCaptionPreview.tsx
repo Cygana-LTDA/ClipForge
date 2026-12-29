@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { requestResponse } from '../../shared/projectMedia'
 import type { CaptionPreview } from '../base/sequenceAssembly'
+import { SecondsInput } from '../base/SequenceTimeFields'
+import { clockText } from '../base/sequenceTime'
 import { useSequenceScreen } from '../base/useSequenceScreen'
 
 type Preview = CaptionPreview & { hintedFrame?: number }
@@ -45,37 +47,37 @@ export default function SequenceCaptionPreview({ path, body, previews }: { path:
     }
   }
 
-  return <section className="sequence-zoom-preview sequence-caption-preview assembly-fields" data-format={format.name} aria-label="Comparação da legenda simulada">
-    <h3>Comparação da legenda simulada</h3>
+  return <section className="sequence-zoom-preview sequence-caption-preview assembly-fields" data-format={format.name} aria-label="A legenda antes e depois">
+    <h3>A legenda antes e depois</h3>
     {selected ? <>
       <form className="assembly-fields" onSubmit={event => void render(event)}>
-        {previews.length > 1 && <label>Legenda para comparar<select value={index} disabled={busy} onChange={event => {
+        {previews.length > 1 && <label>Qual mudança<select value={index} disabled={busy} onChange={event => {
           const next = Number(event.target.value)
           setIndex(next)
           setFrame(preferredFrame(previews.find(item => item.operationIndex === next)))
           setImage(null)
           setError('')
         }}>
-          {previews.map(item => <option key={item.operationIndex} value={item.operationIndex}>Operação {item.operationIndex + 1}</option>)}
+          {previews.map(item => <option key={item.operationIndex} value={item.operationIndex}>Mudança {item.operationIndex + 1}</option>)}
         </select></label>}
-        <label>Quadro de comparação<input value={frame} type="number" min={selected.startFrame} max={selected.endFrame - 1}
-          step="1" required disabled={busy} onChange={event => { setFrame(event.target.value); setImage(null) }} /></label>
+        <label>Ver em (segundos)<SecondsInput frames={frame === '' ? undefined : Number(frame)} min={selected.startFrame} max={selected.endFrame - 1}
+          disabled={busy} onFrames={next => { setFrame(next === undefined ? '' : String(next)); setImage(null) }} /></label>
         <div className="assembly-actions">
-          <button type="submit" className="secondary" disabled={busy}>Gerar comparação da legenda</button>
+          <button type="submit" className="secondary" disabled={busy}>Ver antes e depois</button>
           {busy && <button type="button" className="secondary" onClick={() => {
             pending.current?.abort()
             pending.current = null
             setBusy(false)
-          }}>Cancelar comparação</button>}
+          }}>Cancelar</button>}
         </div>
       </form>
-      {busy && <p role="status">Renderizando a legenda antes e depois…</p>}
+      {busy && <p role="status">Preparando as duas imagens…</p>}
       {error && <p role="alert">{error}</p>}
       {image && <figure>
-        <img src={image.url} alt={'Legenda antes à esquerda e proposta à direita no quadro ' + image.frame} />
-        <figcaption className="assembly-pair"><span>Antes · {image.frame}</span><span>Proposta · {image.frame}</span></figcaption>
+        <img src={image.url} alt={'Legenda antes à esquerda e depois à direita, em ' + clockText(Number(image.frame))} />
+        <figcaption className="assembly-pair"><span>Antes · {clockText(Number(image.frame))}</span><span>Depois · {clockText(Number(image.frame))}</span></figcaption>
       </figure>}
-      {image && <a href={image.url} target="_blank" rel="noreferrer">Abrir comparação em tamanho original</a>}
-    </> : <p>A legenda ficou fora do intervalo comum da versão atual e da proposta.</p>}
+      {image && <a href={image.url} target="_blank" rel="noreferrer">Abrir em tamanho grande</a>}
+    </> : <p>Esta legenda não aparece no mesmo momento das duas versões, então não há o que comparar.</p>}
   </section>
 }

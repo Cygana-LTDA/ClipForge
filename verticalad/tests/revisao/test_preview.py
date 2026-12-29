@@ -4,7 +4,6 @@ Pure selection/filter helpers run without a browser; the FFmpeg and frames.js in
 skip when FFmpeg, Node, Chrome/Edge or the renderer's node_modules are missing.
 """
 import json
-import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -12,6 +11,7 @@ from pathlib import Path
 import pytest
 
 import preview
+from media import browser
 
 MODULE = Path(__file__).resolve().parents[2]
 FRAMES_JS = MODULE / "renderer" / "frames.js"
@@ -218,12 +218,6 @@ def test_sheet_keeps_alpha_when_first_ui_frame_is_opaque_rgb24(tmp_path):
 
 # ------------------------------------------------------------------ frames.js --list (browser)
 
-def _browser():
-    c = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
-         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe"]
-    return next((p for p in c if p and Path(p).exists()), None)
-
-
 # The page picks a random colour once per load and paints it in the top-left corner on every
 # render(t): every PNG carrying the same colour proves the frames came from one browser session.
 SESSION_HTML = """<!doctype html><html><head><style>html,body{margin:0;background:transparent}
@@ -238,7 +232,7 @@ window.render = t => { document.getElementById('b').style.width = Math.round(t *
 @needs_ffmpeg
 @pytest.mark.skipif(not shutil.which("node"), reason="node not on PATH")
 @pytest.mark.skipif(not (MODULE / "renderer" / "node_modules" / "puppeteer-core").exists(), reason="renderer node_modules missing (npm install)")
-@pytest.mark.skipif(_browser() is None, reason="Chrome/Edge not found")
+@pytest.mark.skipif(browser.find() is None, reason="Chrome/Edge not found")
 def test_frames_js_list_renders_only_listed_frames_in_one_session(tmp_path):
     html = tmp_path / "overlay.html"
     html.write_text(SESSION_HTML, encoding="utf-8")

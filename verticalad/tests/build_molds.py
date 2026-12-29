@@ -3,7 +3,7 @@ synthetic raw file and the first build of the same edit were the same 2 to 10 s 
 
 What keeps the tests as independent as when each one built its own:
 - build.py writes absolute paths (the plan, the receipts, the concat lists), and its receipts also hold the file id,
-  size and time of the raw file and of every output (build_cache.file_stamp): in a plain copy it would redo what the
+  size and time of the raw file and of every output (keys.file_stamp, in media/): in a plain copy it would redo what the
   test expects to see reused. So a mold is built at `site`, every test works at `site`, one at a time, and the files
   put back there are the very ones of the build: hard links to `files`, with the same id, path, size and time;
 - a second folder, `copy`, has the bytes. A file some test wrote in place is put right from it before the next test

@@ -65,6 +65,8 @@ Um card mais curto que a fórmula faz o `create` e o `revise` pararem. Use `--ac
 
 ## Cards ilustrados, manual e trilha do banco (padrão de 14/12/2026)
 
+Estes números são do estilo aprovado da Lotus. Para outro canal, são só um exemplo do que o script faz.
+
 Ponto de partida: `modelo_checklist.py` mais `modelo_ilustracoes.py`. Ordem de trabalho:
 
 1. **Manual.** Leia o manual do braço (`Manual da Marca - <Braço>.pdf`, guardado pelo usuário fora do repositório) e anote a versão preferencial do logotipo para fundo escuro. Na AtomX, é a «toda vermelha», e `logo_toda_vermelha()` gera o SVG a partir do kit.

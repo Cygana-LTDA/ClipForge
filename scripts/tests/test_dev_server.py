@@ -23,13 +23,14 @@ def wait(condition, seconds=20.0):
     return False
 
 
-def test_the_server_goes_when_the_shell_that_asked_for_it_goes():
-    port = dev_server.free_port()
-    shell = subprocess.Popen([sys.executable, "-c", "import subprocess,sys; subprocess.run(sys.argv[1:])", sys.executable, str(SCRIPT),
-                              "run", "--port", str(port), "--", sys.executable, "-c", SERVER, str(port)],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+def test_the_server_goes_when_the_shell_that_asked_for_it_goes(tmp_path):
+    port, said = dev_server.free_port(), tmp_path / "said.txt"
+    with said.open("wb") as out:
+        shell = subprocess.Popen([sys.executable, "-c", "import subprocess,sys; subprocess.run(sys.argv[1:])", sys.executable, str(SCRIPT),
+                                  "run", "--port", str(port), "--", sys.executable, "-c", SERVER, str(port)],
+                                 stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     try:
-        assert wait(lambda: dev_server.port_busy(port))
+        assert wait(lambda: dev_server.port_busy(port)), f"o servidor não subiu; shell: {shell.poll()}; {said.read_text('utf-8', 'replace')}"
     finally:
         shell.kill()                                    # only the shell, as when a task is stopped
     assert wait(lambda: not dev_server.port_busy(port))
@@ -45,6 +46,7 @@ def test_it_refuses_a_busy_port_and_ends_with_a_server_that_dies(capfd):
     finally:
         server.kill()
         server.wait()
+    assert wait(lambda: not dev_server.port_busy(port))  # the python of a venv is a launcher: the server itself ends a moment after it
     assert dev_server.main(["run", "--port", str(port), "--", sys.executable, "-c", "raise SystemExit(3)"]) == 2
     assert "código 3" in capfd.readouterr().out
     assert dev_server.main(["run", "--port", str(port), "--minutes", "0.05", "--", sys.executable, "-c", SERVER, str(port)]) == 0

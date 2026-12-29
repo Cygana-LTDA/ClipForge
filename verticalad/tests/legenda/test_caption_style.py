@@ -11,12 +11,12 @@ import pytest
 
 import adlib
 import capface
-import face
 import capstyle
 import module_home
 import overlay_folder
 import safearea
 from test_caption_fit import group, overlay_workspace, real_page
+from media import face
 
 DESTS = ["reels", "meta-ads", "tiktok", "shorts"]
 

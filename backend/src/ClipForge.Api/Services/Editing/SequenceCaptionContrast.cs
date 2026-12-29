@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using ClipForge.Api.Models;
 using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
@@ -273,7 +274,7 @@ public sealed partial class SequenceReviewService
             await using var visual = await brollAssets.VerifyAsync(document.Broll?.Items ?? [], deadline.Token);
             await using var graphics = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets, document.Graphics?.Items ?? [], deadline.Token);
             var plan = new SequenceRenderPlan(document, edits.ToDictionary(row => row.Key, row => EditRevisionService.Parse(row.Value)),
-                new SequenceFonts(), visual, graphics) { Kept = Sources.KeptSource.Of(project)?.Ranges };
+                new SequenceFonts(), visual, graphics) { Kept = KeptSource.Of(project)?.Ranges };
             plan = await renderer.ReadRangeAsync(plan, project.SourcePath, deadline.Token) with { Luts = await ColorLuts.OpenAsync(luts, SequenceGrades.Of(document), deadline.Token), PeopleFolder = PersonCut.Folder(paths, projectId) };
             return await read(plan, project.SourcePath, work, deadline.Token);
         }

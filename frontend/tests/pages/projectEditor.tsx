@@ -13,16 +13,18 @@ window.drawn = 5
 const wait = window.setTimeout.bind(window)
 window.setTimeout = ((act: () => void, delay = 0) => wait(act, Math.min(delay, 20))) as typeof window.setTimeout
 window.asked = []
+let status = query.get('clip') ?? 'queued'
 const clip = (number: number) => ({ id: `c${number}`, sequenceNumber: number, title: 'Abertura', description: '', startSeconds: 0, endSeconds: 9, subtitlesEnabled: true, captionStyle: 'karaoke',
-  captionStyleOptions: {}, status: query.get('clip') ?? 'queued', hasOutput: false })
+  captionStyleOptions: {}, status, hasOutput: false })
 const job = () => ({ id: 'j', kind: 'render', status: 'running', progress: window.drawn })
 const project = () => ({ id: 'p', name: 'Gravação', originalFileName: 'fonte.mp4', durationSeconds: 12.5125, width: 1920, height: 1080, fps: 30, videoCodec: 'h264', hasAudio: true, fileSizeBytes: 1,
   hasTranscript: false, clips: Array.from({ length: Number(query.get('clips') ?? 1) }, (_, index) => clip(index + 1)) })
 window.fetch = async (url, init) => {
   const path = String(url).replace(/^.*\/api/, '')
-  if (init?.method === 'POST') window.asked.push({ url: path, body: JSON.parse(init.body as string) })
+  if (init?.method === 'POST') window.asked.push({ url: path, body: init.body ? JSON.parse(init.body as string) : null })
   if (path === '/projects/p') return Response.json(project())
-  if (path === '/projects/p/jobs/active') return Response.json({ job: job() })
+  if (path === '/projects/p/jobs/active') return Response.json({ job: status === 'cancelled' ? null : job() })
+  if (path === '/clips/c1/render') { status = 'queued'; return Response.json(job()) }
   if (path === '/jobs/j') return Response.json(job())
   if (path === '/projects/p/clips/batch') return Response.json({ clips: [{}], failures: [{}] })
   if (path === '/projects/p/clips') return Response.json(clip(9))

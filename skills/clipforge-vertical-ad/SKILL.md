@@ -1,8 +1,11 @@
 ---
 name: clipforge-vertical-ad
-description: Edita anúncios e vídeos verticais 9:16 com pessoa gravada, do bruto ao MP4: escolha dos trechos, plano aprovado, legenda, interface animada, trilha, cor, revisão e capa, no estilo aprovado do canal. Use para montar, refazer ou ajustar um vídeo desses; não para cortes de candidatos do ClipForge nem para publicar.
+description: Edita anúncios e vídeos verticais 9:16 com pessoa gravada, do bruto ao MP4, com trechos, plano aprovado, legenda, interface animada, trilha, cor, revisão e capa, no estilo aprovado do canal. Use para montar, refazer ou ajustar um vídeo desses; não para cortes de candidatos do ClipForge nem para publicar.
 metadata:
-  version: "1.27.0"
+  version: "1.29.1"
+  requests: "monta um anúncio com essa gravação; faz um vídeo em pé comigo falando e a interface do lado; refaz a abertura do anúncio; põe a legenda e a tela final; faz a capa do vídeo; o que falta ouvir nesse anúncio?"
+  creates: "yes"
+  why-own-skill: "Não é capítulo de clipforge-editorial-editing: o anúncio é um edit.json montado por outro programa, fora do banco do ClipForge."
   contract: "clipforge.vertical-ad-edit/v2 (also reads v1)"
 ---
 
@@ -14,10 +17,10 @@ legenda, interface e composição a partir deles, sem passar pelo banco do ClipF
 Este arquivo é o índice. Leia sempre [references/pitfalls.md](references/pitfalls.md) (erros que já
 custaram refação) e [references/limites-do-programa.md](references/limites-do-programa.md) (áreas
 seguras, som, e o que o programa ainda exige ou põe sozinho). O resto é sob demanda, pela tabela
-[Abra quando](#abra-quando). Cada script tem `--help`; as opções descritas nas references são as que
+[O sistema sabe fazer](#o-sistema-sabe-fazer). Cada script tem `--help`; as opções descritas nas references são as que
 já mudaram uma entrega.
 
-## Antes do fluxo: o estilo
+## Você escolhe
 
 Gancho, estrutura, ritmo, duração, legenda, elementos na tela, efeitos, trilha, cor, capa e final vêm
 da ficha do canal. Sem estilo aprovado, construa um com o usuário pelo [passo comum](../../canais/README.md)
@@ -27,6 +30,11 @@ escolher:** sem os campos, todo vídeo sai com a mesma legenda branca de 3 palav
 `caption_options.py` desenha oito legendas no quadro do vídeo
 ([opções, inclusive antes de o bruto chegar](references/legenda.md#posição-e-estilo-da-legenda)); as trilhas estão em
 [trilha.md](references/trilha.md).
+
+Também é escolha: abrir com título, com uma fala, com a ação ou sem nada escrito; mostrar interface animada,
+gravação de tela, B-roll ou só a pessoa; terminar com tela final, com a fala ou em loop. Exemplos, só para abrir
+ideias: um relato parado, sem efeito nem música; um passo a passo com a tela ao lado; uma esquete a dois; um
+react de site. Antes de desenhar um elemento ou pedir um material, procure na [biblioteca](../clipforge-asset-library/SKILL.md).
 
 Título de abertura e tela final do template têm desenho de anúncio. Num post orgânico calmo, veja antes as
 [saídas](references/limites-do-programa.md#post-orgânico-sem-cara-de-anúncio).
@@ -40,7 +48,7 @@ Para títulos na área segura, enquadramento ou ganho entre voz e fundo numa seq
 na área Edição, use a
 [Skill de edição editorial](../clipforge-editorial-editing/SKILL.md#aplique-acabamento-à-sequência).
 
-## Regras que não mudam
+## O programa exige
 
 - **Plano aprovado antes do render.** Nada de render completo antes de o usuário aprovar o plano
   (passo 4). Esquete de diálogo: a montagem no papel também espera o ok.
@@ -104,8 +112,10 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
    e pergunte antes de baixar. Mande ouvir e só use depois da aprovação. Sem licença, sem trilha:
    omita `music` e o vídeo sai só com voz e, se houver, efeitos.
    ```powershell
-   & $py $va/trilha/generate_track.py --mood <clima> --edit <edit.json> --work artifacts/vertical-ad/<slug>/build --drop-on "R1:<marca>" --seed 1 --register
+   & $py $va/trilha/generate_track.py --mood <clima> --edit <edit.json> --work artifacts/vertical-ad/<slug> --drop-on "R1:<marca>" --seed 1 --register
    ```
+   Com `--edit`, a faixa lê os tempos que a etapa `words` do passo 7 grava: rode essa etapa antes. O `--work` é
+   [sempre a mesma pasta](references/build-e-previas.md#uma-pasta-só-em-todo---work).
 6. **`edit.json` e `timeline.js`.** Todo caminho relativo, o `output` também, parte da pasta do `edit.json`. Parta do formato de um exemplo e escreva o que o plano pede:
    brutos (v2 para mais de um), trechos, coreografia ancorada em palavras (`word('R1','recado')`),
    variante e destinos. Num vídeo novo, declare `"defaults": "neutral"`: sem ele, o que faltar sai com a cor e o corte da Lotus
@@ -139,14 +149,14 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
     uma nota curta com o que funcionou e o que deveria virar recurso do ClipForge. Relate os
     testes feitos e o que não foi verificado (por exemplo: áudio medido, não ouvido).
 
-## Abra quando
+## O sistema sabe fazer
 
-| Situação | Reference |
+| Para | Leia |
 |---|---|
 | Áreas seguras, som e o que o programa exige, põe sozinho ou só avisa | [limites-do-programa.md](references/limites-do-programa.md) |
 | Pedido da Lotus ou de um braço dela | [style.md](references/style.md) (perfil opcional) |
 | Escrever o `edit.json`: campos, cor, variante, âncoras, `timeline.js` | [edit-json.md](references/edit-json.md) |
-| Posição, tamanho e estilo da legenda, legenda sobre o rosto, trecho sem legenda | [legenda.md](references/legenda.md) |
+| Posição, tamanho e estilo da legenda, legenda sobre o rosto, trecho sem legenda, outro idioma | [legenda.md](references/legenda.md) |
 | Vários brutos (v2), contraplano e rampa (`picture`), react de site, camadas, sala 3D | [edit-json-fontes.md](references/edit-json-fontes.md) |
 | Ganchos, tarja, final da trilha, `music.py apply`, arquivos gerados | [edit-json-extras.md](references/edit-json-extras.md) |
 | Vários vídeos em paralelo, fila do Whisper e da máquina, `--status`, log no PowerShell 5.1 | [fila-da-maquina.md](references/fila-da-maquina.md) |
@@ -155,6 +165,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 | Bordas dos trechos, B-roll, esquete de diálogo, `paperedit.py` | [trechos-e-esquete.md](references/trechos-e-esquete.md) |
 | Trilha: geração por código, aprovação, reajuste, catálogo, `music.py apply` | [trilha.md](references/trilha.md) |
 | Detalhes do passo 6: cor, pessoa recortada (`layout_test.py`), cenas | [montagem.md](references/montagem.md) |
+| Ver o anúncio na tela Edição, decidir a escuta, trocar a trilha pela tela ou pela API | [tela-de-anuncios.md](references/tela-de-anuncios.md) |
 | Build incremental, ganchos, `--blocks`, `--plan`, `preview.py`, `--range` | [build-e-previas.md](references/build-e-previas.md) |
 | Resumo de QC, comparação com a referência, fila de escuta, legenda × rosto | [revisao.md](references/revisao.md) |
 | Capa, foto HEIC, pessoa recortada sobre fundo | [capa.md](references/capa.md) |

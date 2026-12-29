@@ -1,7 +1,7 @@
 """Where each cut-out person or picture of takes[].layers goes on the frame, and how big: the plan of one layer (its FFmpeg
 inputs, its filters, its place in the cache key), made by layer_plans().
 
-The ad (build.py) composes the plates with it and the 3D room (scene3d/person, through adlink) reads the same plan to know
+The ad (build.py) composes the plates with it and the 3D room (scene3d/person, by the door for_scene3d.py) reads the same plan to know
 where the person stands, so there is one calculation. Nothing here imports build.py: the room needs the position of the
 person, not the program that puts the ad together. The size a recording has once normalized is here too, because the
 place of a layer is counted on it.
@@ -19,11 +19,10 @@ import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.p
 import adcolor
 import adlib
 import contact_shadow
-import media_cache
-import media_tools
 import scene_light
 import scene_move
-from build_cache import input_key, tool_stamp
+from media import media_cache, media_tools
+from media.keys import input_key, tool_stamp
 
 # v2 source normalization (contract clipforge.vertical-ad-edit v2): every raw file becomes a
 # 1080-px-wide plate at the output fps BEFORE frame.scale/crop, so frame.scale means the same thing
@@ -119,7 +118,7 @@ class LayerPlan:
         self.matte = layer["matte"]
         self.folder = None
         if self.matte and self.matte != "auto":
-            import matte as mattelib
+            from media import matte as mattelib
             self.folder = mattelib.read_matte_folder(ed.rel(self.matte))
             info = self.folder["info"]
             if int(info["fps"]) != ed.fps:
@@ -274,7 +273,7 @@ class LayerPlan:
 
     def matte_key(self) -> tuple:
         """matte.matte_key of an "auto" layer: the request resolve() makes."""
-        import matte as mattelib
+        from media import matte as mattelib
         return mattelib.matte_key(self.src, self.seek, self.frames, **self._matte_request())
 
     def _matte_request(self) -> dict:
@@ -289,7 +288,7 @@ class LayerPlan:
         if self.folder:
             r = self.folder
         else:
-            import matte as mattelib
+            from media import matte as mattelib
             r = mattelib.matte_frames(self.src, self.seek, self.frames, **self._matte_request())
         files = {self.token["fgr"]: str(r["fgr"]), self.token["pha"]: str(r["pha"])}
         if self.contact and (folder or not self.light):
@@ -337,6 +336,11 @@ def take_contact_shadows(ed: adlib.Edit, k: adlib.Take) -> list[dict | None]:
         if mode == "layer":
             out[i] = contact_shadow.settings(value, f"{document.name}: contactShadow do take {k.id}")
     return out
+
+
+def lead_frames(ed: adlib.Edit, k: adlib.Take) -> int:
+    """Frames of the intro before the take in its plate: only the first take has them."""
+    return int(round(ed.lead * ed.fps)) if ed.takes and ed.takes[0].id == k.id else 0
 
 
 def layer_plans(ed: adlib.Edit, k: adlib.Take, frames: int, lead: int) -> list[LayerPlan]:

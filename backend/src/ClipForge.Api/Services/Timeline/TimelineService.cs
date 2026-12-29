@@ -35,7 +35,7 @@ public sealed partial class TimelineService(IDbContextFactory<AppDbContext> dbFa
             throw BadRequest("invalid_timeline_revision", "Informe a revisão atual esperada ou null para a primeira revisão.");
         var document = input.Document!;
         var json = JsonSerializer.Serialize(document, ProductionJson.Options);
-        var documentHash = ProductionArtifactStore.GetHash(System.Text.Encoding.UTF8.GetBytes(json));
+        var documentHash = ContentDigest.GetHash(System.Text.Encoding.UTF8.GetBytes(json));
         return MutateAsync(id, "create_timeline_revision", new { input.ExpectedRevisionId, documentHash }, key, input.Actor,
             async (db, now, token) =>
             {
@@ -287,9 +287,9 @@ public sealed partial class TimelineService(IDbContextFactory<AppDbContext> dbFa
         Func<AppDbContext, ReceiptTarget, CancellationToken, Task<T>> read, CancellationToken ct, bool? confirmed = null, string? reason = null)
     {
         ProductionProjectService.ValidateActor(actor);
-        if (!ProductionProjectService.IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw BadRequest("invalid_idempotency_key", "Informe um único Idempotency-Key válido de até 128 caracteres.");
-        var fingerprint = ProductionArtifactStore.GetHash(JsonSerializer.SerializeToUtf8Bytes(new { version = 1, id, action, payload }, ProductionJson.Options));
+        var fingerprint = ContentDigest.GetHash(JsonSerializer.SerializeToUtf8Bytes(new { version = 1, id, action, payload }, ProductionJson.Options));
         return InTransactionAsync(true, async (db, token) =>
         {
             var previous = await db.Set<TimelineOperation>().AsNoTracking().SingleOrDefaultAsync(row => row.IdempotencyKey == key, token);

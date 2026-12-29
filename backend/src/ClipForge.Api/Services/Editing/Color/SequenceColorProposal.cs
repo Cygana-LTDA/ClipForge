@@ -207,7 +207,7 @@ internal sealed record ColorPlace(string Id, int Index, bool Replaces)
     internal GradeDocument With(GradeDocument grade, params IReadOnlyList<GradeLayer> layers)
     {
         var made = grade with { Layers = [.. grade.Layers.Take(Index), .. layers, .. grade.Layers.Skip(Replaces ? Index + 1 : Index)] };
-        Grading.Validate(made);
+        Grading.Validate(made, first: -SequenceAssembler.MaxFrame);
         return made;
     }
 }

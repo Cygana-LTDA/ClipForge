@@ -8,6 +8,7 @@ read: the samples go to sfx.wav, never back to the file.
 from __future__ import annotations
 
 import functools
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -18,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import adlib
 import audio
-import media_tools
+from media import media_tools
 
 ROOT = adpaths.SCRIPTS.parents[1]
 SR = 48000
@@ -36,16 +37,26 @@ def video_file(ed, spec: str) -> Path:
 
 
 @functools.lru_cache(maxsize=None)
+def library_cards() -> dict[str, dict]:
+    """{id: card} of everything there is to reuse, old versions too, by the command of the library: asked once per build, and only by a video
+    that uses a sound of it."""
+    said = media_tools.run([sys.executable, "-X", "utf8", "-m", "library", "list", "--json", "--all-versions"], cwd=ROOT, timeout=120).stdout
+    try:
+        return {card["id"]: card for card in json.loads(said)}
+    except json.JSONDecodeError:
+        raise ValueError(f"sfx: a biblioteca não respondeu com a lista dela (python -m library list --json): {said.strip()[:200]!r}") from None
+
+
+@functools.lru_cache(maxsize=None)
 def library_sound(ref: str) -> tuple[Path | None, str, str]:
     """(file, owner, license) of a library item. No file means a sound made by code."""
-    from library import index, paths
-    cards = {c["id"]: c for c in index.load().cards}
+    cards = library_cards()
     card = cards.get(ref) or cards.get(ref.split(":")[0])       # «patinho:triste» is a variant of one item
     if card is None or card["kind"] not in HEARD:
         raise ValueError(f"sfx: {ref!r} não é um som da biblioteca (veja: python -m library list --kind sound)")
     if not card["owner"] or not card["license"]:
         raise ValueError(f"sfx: {ref!r} está na biblioteca sem dono ou sem licença, então não entra no vídeo")
-    source = paths.resolve(card["source"])
+    source = ROOT / Path(card["source"]).expanduser()           # as a card writes it: from the repository, or «~/...» outside it
     if source.suffix.lower() in adlib.SFX_FILE_EXT:
         if not source.is_file():
             raise FileNotFoundError(f"sfx: {ref!r}: {source} not found")

@@ -14,11 +14,10 @@ import audio
 import base_stage
 import build
 import build_stages
-import media_cache
-import media_tools
 import overlay_folder
 import take_speech
 import words_stage
+from media import media_cache, media_tools
 from test_shared_cache import TAKES, FakeWhisper, write_edit
 
 pytestmark = [pytest.mark.render, pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")]

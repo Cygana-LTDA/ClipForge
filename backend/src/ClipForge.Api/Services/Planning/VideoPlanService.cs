@@ -276,7 +276,7 @@ public sealed class VideoPlanService(
         Func<AppDbContext, DateTimeOffset, string, CancellationToken, Task<MutationTarget>> apply, CancellationToken ct)
     {
         ProductionProjectService.ValidateActor(actor);
-        if (!ProductionProjectService.IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw BadRequest("invalid_idempotency_key", "Informe um Idempotency-Key válido de até 128 caracteres.");
         var fingerprint = Fingerprint(action, id, payload);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -446,7 +446,7 @@ public sealed class VideoPlanService(
         return input;
     }
 
-    private static string Fingerprint(string action, Guid? id, object payload) => ProductionArtifactStore.GetHash(
+    private static string Fingerprint(string action, Guid? id, object payload) => ContentDigest.GetHash(
         JsonSerializer.SerializeToUtf8Bytes(new { version = 1, action, id, payload }, ProductionJson.Options));
 
     private string Sign(string fingerprint) => Convert.ToHexStringLower(HMACSHA256.HashData(previewKey, Convert.FromHexString(fingerprint)));

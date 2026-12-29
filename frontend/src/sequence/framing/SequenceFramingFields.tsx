@@ -7,6 +7,8 @@ import { framedPicture, framingWindow, grabWindow, holdWindow, placePoint } from
 import type { FramingCapabilities, FramingPoint, PicturePoint, SourceFraming } from './sequenceFraming'
 import { framingAspects } from '../base/sequenceFormat'
 import { useSequenceScreen } from '../base/useSequenceScreen'
+import { SecondsInput } from '../base/SequenceTimeFields'
+import { lengthText } from '../base/sequenceTime'
 
 const round = (value: number) => Math.round(value * 10_000) / 10_000
 
@@ -123,19 +125,19 @@ export default function SequenceFramingFields({ initial, capabilities, segment, 
           width: `${frameWindow.width / picture.width * 100}%`, height: `${frameWindow.height / picture.height * 100}%`,
         }} />}
       </SourceStage>
-      <canvas ref={result} width={format.width / 4} height={format.height / 4} className="framing-result" role="img" aria-label="Enquadramento resultante neste quadro" />
+      <canvas ref={result} width={format.width / 4} height={format.height / 4} className="framing-result" role="img" aria-label="Como fica neste momento" />
     </div>
-    <label>Quadro no trecho · {local}<input type="range" min={0} max={Math.max(0, length - 1)} step={1} value={local}
+    <label>Momento do trecho · {lengthText(local)}<input type="range" min={0} max={Math.max(0, length - 1)} step={1} value={local}
       onChange={event => seek(Number(event.target.value))} /></label>
     <div className="assembly-actions">
       <button type="button" className="secondary" disabled={!picture || still} onClick={play}>{playing ? 'Pausar' : 'Ver o movimento'}</button>
-      <button type="button" className="secondary" disabled={!picture || full} onClick={addHere}>Marcar ponto neste quadro</button>
+      <button type="button" className="secondary" disabled={!picture || full} onClick={addHere}>Marcar um ponto aqui</button>
     </div>
-    <p>Arraste a janela sobre a imagem, ou toque fora dela para levá-la até ali. Isso marca ou muda o ponto deste quadro. O recorte para na borda da imagem.</p>
-    {still && <p>O navegador não toca este arquivo: a imagem é um quadro parado. Confira o movimento na prévia da revisão.</p>}
-    {closed && <p role="status">O limite de {capabilities.maxPoints} pontos foi atingido. Vá a um ponto que já existe ou remova um.</p>}
+    <p>Arraste a janela sobre a imagem, ou toque fora dela para levá-la até ali. Isso marca ou muda o ponto deste momento. O recorte para na borda da imagem.</p>
+    {still && <p>O navegador não toca este arquivo: a imagem fica parada. Confira o movimento em «Assistir a um pedaço».</p>}
+    {closed && <p role="status">O limite de {capabilities.maxPoints} pontos foi atingido. Vá a um ponto que já existe ou tire um.</p>}
     <div className="assembly-pair">
-      <label>Tamanho do recorte (fração)<input type="number" min={capabilities.minSize} max={1} step="any" required value={size}
+      <label>Tamanho do recorte (1 é o maior)<input type="number" min={capabilities.minSize} max={1} step="any" required value={size}
         onChange={event => setSize(Number(event.target.value))} /></label>
       <label>Formato do recorte<select value={customAspect ? 'other' : known ?? 'other'} onChange={event => {
         const chosen = aspects.find(item => item.key === event.target.value)
@@ -146,19 +148,19 @@ export default function SequenceFramingFields({ initial, capabilities, segment, 
         step="any" required value={aspect} onChange={event => setAspect(Number(event.target.value))} /></label>}
     </div>
     <fieldset className="finish-keys">
-      <legend>Pontos do enquadramento · {points.length} de {capabilities.maxPoints}</legend>
+      <legend>Pontos do caminho · {points.length} de {capabilities.maxPoints}</legend>
       {points.map((point, index) => <div className="finish-key framing-point" key={index}>
-        <label>{offset ? 'Quadro no relógio da animação' : 'Quadro no trecho'}<input type="number" min={0} max={extent - 1} step={1} required value={point.frame}
-          onChange={event => edit(index, { frame: Number(event.target.value) })} /></label>
-        <label>Centro horizontal (0 a 1)<input type="number" min={0} max={1} step="any" required value={point.x}
+        <label>Em (segundos)<SecondsInput min={-offset} max={extent - 1 - offset} frames={Number.isNaN(point.frame) ? undefined : point.frame - offset}
+          onFrames={frames => edit(index, { frame: frames === undefined ? NaN : frames + offset })} /></label>
+        <label>Meio, da esquerda (0 a 1)<input type="number" min={0} max={1} step="any" required value={point.x}
           onChange={event => edit(index, { x: Number(event.target.value) })} /></label>
-        <label>Centro vertical (0 a 1)<input type="number" min={0} max={1} step="any" required value={point.y}
+        <label>Meio, do alto (0 a 1)<input type="number" min={0} max={1} step="any" required value={point.y}
           onChange={event => edit(index, { y: Number(event.target.value) })} /></label>
-        <SequenceCurveField label="Curva até o próximo ponto" value={point.curve} simple={curves} shapes={shapes} stretch={stretchOf(point)} onChange={curve => edit(index, { curve })} />
+        <SequenceCurveField label="Ritmo até o próximo" value={point.curve} simple={curves} shapes={shapes} stretch={stretchOf(point)} onChange={curve => edit(index, { curve })} />
         <button type="button" className="mini-button" disabled={point.frame < offset || point.frame >= offset + length}
           aria-label={`Ir ao ponto ${index + 1}`} onClick={() => seek(point.frame - offset)}>Ir</button>
-        <button type="button" className="mini-button" disabled={points.length === 1} aria-label={`Remover ponto ${index + 1}`}
-          onClick={() => setPoints(points.filter((_, position) => position !== index))}>Remover</button>
+        <button type="button" className="mini-button" disabled={points.length === 1} aria-label={`Tirar o ponto ${index + 1}`}
+          onClick={() => setPoints(points.filter((_, position) => position !== index))}>Tirar</button>
       </div>)}
     </fieldset>
   </div>

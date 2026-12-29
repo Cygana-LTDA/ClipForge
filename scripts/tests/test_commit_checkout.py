@@ -42,7 +42,7 @@ def repo(tmp_path):
 
 
 def checkout(repo: Path, home: Path, ref: str = "HEAD"):
-    return cc.checkout_of(repo, ref, home, jq._try_lock, jq._unlock, [repo])
+    return cc.checkout_of(repo, ref, home, jq.try_lock, jq.unlock, [repo])
 
 
 def test_the_copy_has_the_commit_and_deleting_it_leaves_the_real_folders_alone(repo, tmp_path):
@@ -89,7 +89,7 @@ def test_the_next_copy_deletes_what_a_killed_run_left_and_spares_the_one_in_use(
 
 
 def kept(repo: Path, home: Path, ref: str = "HEAD"):
-    return cc.kept_checkout(repo, ref, home, jq._try_lock, jq._unlock, [repo])
+    return cc.kept_checkout(repo, ref, home, jq.try_lock, jq.unlock, [repo])
 
 
 def test_a_kept_copy_is_brought_to_the_next_commit_with_nothing_of_the_last_run(repo, tmp_path):

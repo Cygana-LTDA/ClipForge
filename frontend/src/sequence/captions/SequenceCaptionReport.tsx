@@ -7,6 +7,9 @@ import type { FrameFormat } from '../../shared/frameFormats'
 import { restingCaption } from '../base/sequenceFormat'
 import type { TextProfile } from '../base/sequenceFormat'
 import { useSequenceScreen } from '../base/useSequenceScreen'
+import NumberField from '../base/NumberField'
+import { TimeField } from '../base/SequenceTimeFields'
+import { clockText, spanText } from '../base/sequenceTime'
 
 type Bounds = { x: number; y: number; width: number; height: number }
 type CueReport = {
@@ -23,8 +26,8 @@ export type StageCaptionLayout = (operation: CaptionLayout, frame: number) => bo
 
 const labels: Record<string, string> = {
   width: 'Largura excessiva', height: 'Altura excessiva', fast: 'Leitura rápida', short: 'Exibição curta',
-  title_overlap: 'Choque com título', controls: 'Área estimada dos controles', edge: 'Texto no limite do quadro',
-  not_visible: 'Nenhum pixel de legenda visível', simultaneous_captions: 'Legendas simultâneas',
+  title_overlap: 'Choque com título', controls: 'Embaixo dos botões do aplicativo', edge: 'Texto na borda da imagem',
+  not_visible: 'A legenda não aparece', simultaneous_captions: 'Legendas simultâneas',
   sample_limit: 'Medição parcial',
 }
 // The area keeps at least 120 px on each side, as the API asks.
@@ -36,7 +39,6 @@ const profileFields = ({ width, height }: FrameFormat): { key: keyof TextProfile
   { key: 'maxWidth', label: 'Largura máxima da legenda', min: 24, max: width },
   { key: 'maxHeight', label: 'Altura máxima da legenda', min: 24, max: height },
   { key: 'maxCharactersPerSecond', label: 'Caracteres por segundo', min: 1, max: 100, step: 0.1 },
-  { key: 'minFrames', label: 'Duração mínima em quadros', min: 1, max: 900 },
 ]
 
 export function TextProfileFields({ path }: { path: string }) {
@@ -55,13 +57,14 @@ export function TextProfileFields({ path }: { path: string }) {
   // The general profile is that of the vertical networks.
   const start = limits?.textLegibility ?? profile
   return <div className="assembly-fields">
-    <p>A zona dos controles é uma estimativa local no quadro de {format.width} × {format.height}.</p>
+    <p>O lugar dos botões do aplicativo é uma estimativa, numa tela de {format.width} × {format.height} pontos.</p>
     <label className="assembly-check"><input type="checkbox" name="customTextProfile" checked={custom}
-      onChange={event => { setCustom(event.target.checked); setError('') }} /> Ajustar perfil desta revisão</label>
-    {custom && (error ? <p role="alert">{error}</p> : !start ? <p role="status">Carregando perfil…</p> :
-      <fieldset className="assembly-pair" aria-label="Perfil local de legibilidade">
+      onChange={event => { setCustom(event.target.checked); setError('') }} /> Usar outros limites</label>
+    {custom && (error ? <p role="alert">{error}</p> : !start ? <p role="status">Carregando os limites…</p> :
+      <fieldset className="assembly-pair" aria-label="Limites para ler a legenda">
         {profileFields(format).map(field => <label key={field.key}>{field.label}<input type="number" name={field.key}
           defaultValue={start[field.key]} min={field.min} max={field.max} step={field.step ?? 1} required /></label>)}
+        <TimeField label="Tempo mínimo na tela" name="minFrames" initial={start.minFrames} min={1} max={900} />
       </fieldset>)}
   </div>
 }
@@ -76,22 +79,22 @@ export function SequenceCaptionReport({ path, stage }: { path: string; stage?: S
     return () => controller.abort()
   }, [path])
   if (error) return <p role="alert">{error}</p>
-  if (!report) return <p role="status">Carregando caixas renderizadas…</p>
+  if (!report) return <p role="status">Carregando as medidas…</p>
   const { profile } = report
   const flagged = report.captions.filter(cue => cue.findings.length)
   const checked = report.captions.filter(cue => !cue.findings.length)
   const titles = new Map(report.titles.map(title => [title.itemId, title.text]))
   return <div className="sequence-caption-report">
-    <p>Quadros {report.startFrame}–{report.endFrame} (fim exclusivo) · {report.captions.length} legenda(s) medida(s) · {flagged.length} com aviso.</p>
-    <p>Área segura estimada de ({profile.left}, {profile.top}) a ({profile.right}, {profile.bottom}) px ·
-      até {profile.maxWidth} × {profile.maxHeight} px e {profile.maxCharactersPerSecond} caracteres/s.</p>
+    <p>De {spanText(report.startFrame, report.endFrame)} · {report.captions.length} legenda(s) medida(s) · {flagged.length} com aviso.</p>
+    <details className="technical"><summary>Detalhes técnicos</summary><p>Área segura estimada de ({profile.left}, {profile.top}) a ({profile.right}, {profile.bottom}) px ·
+      até {profile.maxWidth} × {profile.maxHeight} px e {profile.maxCharactersPerSecond} caracteres/s.</p></details>
     {(report.omittedCaptions > 0 || report.omittedTitleSamples > 0) && <p role="status">
-      Janela parcial. {report.omittedCaptions} legenda(s) e {report.omittedTitleSamples} amostra(s) de título omitidas.
-      Reduza a janela para inspecionar os demais quadros.
+      Ficaram de fora {report.omittedCaptions} legenda(s) e {report.omittedTitleSamples} medida(s) de título.
+      Escolha um pedaço menor do vídeo para conferir o resto.
     </p>}
     {flagged.map(cue => <CaptionFinding key={cue.itemId} cue={cue} titles={titles} stage={stage} />)}
     {checked.length > 0 && <details><summary>Legendas sem aviso ({checked.length})</summary>
-      <ul>{checked.map(cue => <li key={cue.itemId}>{cue.startFrame}–{cue.endFrame} · {cue.maxWidth} × {cue.maxHeight} px · {cue.text}</li>)}</ul>
+      <ul>{checked.map(cue => <li key={cue.itemId}>{spanText(cue.startFrame, cue.endFrame)} · {cue.maxWidth} × {cue.maxHeight} px · {cue.text}</li>)}</ul>
     </details>}
     {report.titles.length > 0 && <details><summary>Títulos medidos ({report.titles.length})</summary>
       <ul>{report.titles.map(title => <li key={title.itemId}>{title.text} · {describeBounds(title.bounds)}</li>)}</ul>
@@ -115,25 +118,25 @@ function CaptionFinding({ cue, titles, stage }: { cue: CueReport; titles: Map<st
     setError('')
     try {
       const operation = readCaptionLayout(new FormData(event.currentTarget), proposal.operation.segmentId, proposal.operation.cueId)
-      if (!stage(operation, proposal.previewFrame)) throw new Error('Conclua o lote atual ou libere espaço para adicionar a sugestão.')
-      setNotice('Sugestão adicionada à montagem.')
+      if (!stage(operation, proposal.previewFrame)) throw new Error('Aplique ou tire as mudanças que esperam antes de usar a sugestão.')
+      setNotice('Sugestão na lista de mudanças. Falta aplicar.')
     } catch (reason) { setError((reason as Error).message) }
   }
   return <details className="sequence-caption-finding">
-    <summary>{cue.startFrame}–{cue.endFrame} · {cue.findings.map(finding => labels[finding.code] ?? finding.code).join(', ')}</summary>
+    <summary>{spanText(cue.startFrame, cue.endFrame)} · {cue.findings.map(finding => labels[finding.code] ?? finding.code).join(', ')}</summary>
     <p className="sequence-caption-literal">{cue.text}</p>
     <p>{describeBounds(cue.bounds)} · {number.format(cue.charactersPerSecond)} caracteres/s</p>
-    <ul>{cue.findings.map(finding => <li key={finding.code}>{labels[finding.code] ?? finding.code} · quadro {finding.frame}
+    <ul>{cue.findings.map(finding => <li key={finding.code}>{labels[finding.code] ?? finding.code} · em {clockText(finding.frame)}
       {finding.relatedItemId && titles.has(finding.relatedItemId) && ' · ' + titles.get(finding.relatedItemId)}
     </li>)}</ul>
     {proposal && <>
-      <p>Caixa prevista após a sugestão · {describeBounds(proposal.bounds)}
+      <p>Como fica com a sugestão · {describeBounds(proposal.bounds)}
         {!!proposal.remainingGeometryFindings.length && ' · Avisos restantes: ' +
           proposal.remainingGeometryFindings.map(code => labels[code] ?? code).join(', ')}.</p>
       {stage ? <form className="assembly-fields" onSubmit={submit}>
         <CaptionLayoutFields text={proposal.operation.text ?? cue.text} position={proposal.operation.position} />
-        <button type="submit" className="secondary">Adicionar sugestão ao lote</button>
-      </form> : <p>Defina esta versão como atual para editar a sugestão.</p>}
+        <button type="submit" className="secondary">Usar esta sugestão</button>
+      </form> : <p>Volte a esta versão para usar a sugestão.</p>}
     </>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
@@ -145,15 +148,15 @@ export function CaptionLayoutFields({ text, position, allowClear }: { text: stri
   const resting = restingCaption(format)
   const [placement, setPlacement] = useState(position ? 'set' : 'keep')
   return <>
-    <label>Quebras da legenda<textarea name="layoutText" defaultValue={text} required maxLength={500} /></label>
-    <label>Posição da legenda<select name="layoutPlacement" value={placement} onChange={event => setPlacement(event.target.value)}>
-      <option value="keep">Manter posição atual</option>
-      <option value="set">Usar coordenadas</option>
-      {allowClear && <option value="clear">Voltar à posição do estilo</option>}
+    <label>Texto, com as linhas onde você quiser<textarea name="layoutText" defaultValue={text} required maxLength={500} /></label>
+    <label>Onde fica<select name="layoutPlacement" value={placement} onChange={event => setPlacement(event.target.value)}>
+      <option value="keep">Onde está agora</option>
+      <option value="set">Em outro lugar</option>
+      {allowClear && <option value="clear">No lugar normal da legenda</option>}
     </select></label>
     {placement === 'set' && <div className="assembly-pair">
-      <label>Âncora X (px)<input name="layoutX" type="number" min="0" max={format.width} step="any" defaultValue={position?.x ?? resting.x} required /></label>
-      <label>Âncora Y (px)<input name="layoutY" type="number" min="0" max={format.height} step="any" defaultValue={position?.y ?? resting.y} required /></label>
+      <NumberField label={`Da esquerda (0 a ${format.width})`} name="layoutX" min={0} max={format.width} initial={position?.x ?? resting.x} />
+      <NumberField label={`Do alto (0 a ${format.height})`} name="layoutY" min={0} max={format.height} initial={position?.y ?? resting.y} />
     </div>}
   </>
 }

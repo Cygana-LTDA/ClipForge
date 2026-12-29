@@ -13,9 +13,9 @@ import pytest
 import ad_files
 import adlib
 import base_stage
-import media_tools
 import speed_ramp
 import take_plates
+from media import media_tools
 
 
 def _doc(takes, version=2):

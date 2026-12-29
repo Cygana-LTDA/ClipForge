@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Production;
+using ClipForge.Api.Services.NarrationVoices;
 using ClipForge.Core.Transcripts;
 using Microsoft.EntityFrameworkCore;
 
@@ -75,7 +76,7 @@ public sealed partial class NarrationService
     public Task<NarrationTestDetail> CreateTestAsync(CreateNarrationTestRequest input, string key, CancellationToken ct)
     {
         ProductionProjectService.ValidateActor(input.Actor);
-        if (!ProductionProjectService.IsIdentifier(key))
+        if (!RequestIdentifier.IsIdentifier(key))
             throw BadRequest("invalid_idempotency_key", "Informe um Idempotency-Key válido de até 128 caracteres.");
         var language = NarrationEngines.NormalizeLanguage(input.Language);
         if (language is null || string.IsNullOrWhiteSpace(input.ModelId) || string.IsNullOrWhiteSpace(input.Voice)

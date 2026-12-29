@@ -42,7 +42,7 @@ def cast_refusal(mode: str, rig: str, has_footage: bool) -> tuple[str, str] | No
     if rigs is not None and rig not in rigs:
         return ("cast.card_needs_static_camera",
                 f"o modo {mode!r} só existe com a câmera parada ({', '.join(rigs)}); com o rig {rig!r} ele "
-                "entra na F4 (pessoa dentro da cena)")
+                "ainda não existe: use o modo layer")
     if mode == "card" and not has_footage:
         return ("cast.card_without_footage",
                 "o cartão mostra a gravação recortada: falta o recorte do take (takes[].layers[].matte "

@@ -119,6 +119,33 @@ def test_a_filter_that_finds_nothing_is_not_an_ok(monkeypatch, capfd):
     assert "core: o filtro não achou NENHUM teste" in capfd.readouterr().out
 
 
+@pytest.mark.parametrize("skipped, ran", [((True, True), False), ((True, False), True)])
+def test_a_suite_that_skipped_itself_whole_is_not_an_ok_nor_reused(sample, monkeypatch, capfd, skipped, ran):
+    """The carousel without its package installed said «ok» with nine tests skipped (29/12/2026)."""
+    def run_process(cmd, cwd, env, *args):
+        Path(env[suite_parts.RECORD_ENV]).write_text("".join(json.dumps({"ended": str(n), "seconds": 0, "skipped": one}) + "\n" for n, one in enumerate(skipped)), encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(execution, "run_process", run_process)
+    for again in (False, True):
+        assert run_tests.main(["amostra"]) == (0 if ran else common.NO_TEST_FOUND)
+        out = capfd.readouterr().out
+        assert ("amostra: NADA RODOU" in out and "os 2 se pularam" in out) is not ran
+        assert ("REAPROVEITADO" in out) is (ran and again)
+
+
+def test_a_quick_run_of_chosen_files_that_all_skip_is_not_an_ok(sample, monkeypatch, capfd):
+    def run_process(cmd, cwd, env, *args):
+        Path(env[suite_parts.RECORD_ENV]).write_text(json.dumps({"ended": "a", "seconds": 0, "skipped": True}) + "\n", encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(execution, "run_process", run_process)
+    own_rules(monkeypatch, (r"mudou/", {"amostra": ["test_sample.py"]}))
+    monkeypatch.setattr(changes, "named_files", lambda paths: paths)
+    assert run_tests.main(["--changed", "mudou/a.py"]) == common.NO_TEST_FOUND
+    assert "amostra: NADA RODOU" in capfd.readouterr().out
+
+
 @pytest.mark.parametrize("events, code", [([], 5), ([{"ended": "a", "seconds": 0, "skipped": True}], 5), ([{"ended": "a", "seconds": 0}], 0)])
 def test_a_focused_run_where_nothing_ran_is_not_an_ok_nor_reused(sample, monkeypatch, capfd, events, code):
     def run_process(cmd, cwd, env, *args):
@@ -239,6 +266,18 @@ def test_anything_the_result_depends_on_makes_it_run_again(sample, monkeypatch):
     ran("amostra", "--", "--tb=short")
     monkeypatch.setattr(time, "time", lambda now=time.time: now() + kept_results.REUSE_MAX_AGE_S + 60)
     ran("amostra")
+
+
+def test_a_suite_that_asks_git_is_tied_to_its_folder_by_the_runner(sample, monkeypatch):
+    """The whole way: the git process of a test, its trace, and the record."""
+    kept = []
+    monkeypatch.setattr(kept_results.Reuse, "keep", lambda self, *a: kept.append(a[7]))
+    case = Path(suite_map.SUITES["amostra"][0].target)
+    assert run_tests.main(["amostra"]) == 0
+    case.write_text(f"import subprocess\ndef test_x(): subprocess.run(['git', '-C', {str(common.ROOT)!r}, 'rev-parse', 'HEAD'], check=True)\n",
+                    encoding="utf-8")
+    assert run_tests.main(["amostra"]) == 0
+    assert kept == [False, True]
 
 
 def test_a_failure_is_never_reused_and_takes_the_old_pass_with_it(sample):

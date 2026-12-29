@@ -63,7 +63,7 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
     }
 
     public async Task<SequenceRevision> SaveAsync(Guid projectId, SaveSequenceRequest request, CancellationToken ct,
-        string client = EditorActivityService.ApiClient)
+        string client = RequestClient.ApiClient)
     {
         Validate(request);
         await using var db = await factory.CreateDbContextAsync(ct);

@@ -111,7 +111,7 @@ def keep_test_seconds(suite: str, timed: list[time_limit.Timed], whole: bool) ->
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(common.lock_dir() / "testes.lock", "a+b") as handle:             # two lanes may end together
             for _ in range(100):
-                if jq._try_lock(handle):
+                if jq.try_lock(handle):
                     break
                 time.sleep(0.02)
             else:
@@ -125,7 +125,7 @@ def keep_test_seconds(suite: str, timed: list[time_limit.Timed], whole: bool) ->
                 temporary.write_text(json.dumps({**before, **now}, ensure_ascii=False), encoding="utf-8")
                 os.replace(temporary, path)
             finally:
-                jq._unlock(handle)
+                jq.unlock(handle)
     except OSError:
         pass
 

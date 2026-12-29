@@ -72,11 +72,11 @@ export default function SequenceVoiceComparison({ path, link }: { path: string; 
     </div>
     <p>{measured ? 'Os dois lados tocam no mesmo volume.' + (lowered < .05 ? ''
       : ` Só nesta escuta, «${names[report.beforeGainDb < 0 ? 'before' : 'after']}» baixou ${number.format(lowered)} dB.`)
-      : 'Há pouco som nesta janela para medir: os volumes não foram igualados.'}</p>
+      : 'Há pouco som neste pedaço para medir: os volumes não foram igualados.'}</p>
     <div className="sequence-heading">
-      <a href={link}>Link da comparação</a>
+      <a href={link}>Link deste resultado</a>
       {(['before', 'after'] as const).map(which => <a key={which} href={`${API}${path}/voice-comparison/${which}?download=true`} download>
-        Baixar WAV · {names[which].toLowerCase()}</a>)}
+        Baixar o som · {names[which].toLowerCase()}</a>)}
     </div>
   </div>
 }

@@ -3,7 +3,7 @@ import { currentFinish } from '../sequence/base/sequenceFinishForm.ts'
 import type { CurrentFinish } from '../sequence/base/sequenceFinishForm'
 import { plainMask, shiftMask, withoutGaps } from './sequenceColorMask.ts'
 import type { ColorMask, MaskCapabilities } from './sequenceColorMask'
-import { progress } from '../sequence/base/sequenceEasing.ts'
+import { sampleKeys } from '../sequence/base/sequenceEasing.ts'
 
 /**
  * The document `clipforge.grade` as the screen edits it (docs/index.html#cor-tela). Names, limits and defaults come from the
@@ -303,15 +303,6 @@ export function missingEffects(segment: Grade | null, ofSegment: readonly string
 
 // ---- Values and keys ---------------------------------------------------------------------------------------------------
 
-export function sampleKeys(points: readonly FinishKey[], frame: number): number {
-  if (frame <= points[0].frame) return points[0].value
-  for (let index = 1; index < points.length; index++) {
-    const [from, to] = [points[index - 1], points[index]]
-    if (frame < to.frame) return from.value + (to.value - from.value) * progress(from.curve, (frame - from.frame) / (to.frame - from.frame), to.frame - from.frame)
-  }
-  return points[points.length - 1].value
-}
-
 export const isMoving = (layer: ColorLayer, name: string) => Boolean(layer.keys?.[name])
 
 /** The number of a control at a frame of the clock of the keys. */
@@ -463,7 +454,7 @@ export const oldColors = ['brightness', 'contrast', 'saturation'] as const
 export const usesOldColors = (finish?: VideoFinish) => oldColors.some(name => finish?.keys?.[name])
 
 /** Operations of the batch that change which frames a segment has, or its picture, in a way only the server can tell. */
-const reshaping = new Set<Operation['op']>(['split', 'trim', 'delete', 'undo', 'zoom'])
+const reshaping = new Set<Operation['op']>(['split', 'trim', 'extend', 'delete', 'undo', 'zoom'])
 export const batchBlocksColor = (batch: Operation[]) => batch.some(operation => reshaping.has(operation.op))
 
 type CutLook = { layout: { scale: number; positionX: number; positionY: number; cropX: number; cropY: number; cropWidth: number; cropHeight: number }
@@ -565,7 +556,9 @@ export function copyRefusal(document: SequenceDocument, segmentId: string, batch
   const last = Math.max(-1, ...frames)
   if (segment && last - clockHere >= lengthOf(segment)) return 'é mais curto que a animação da cor'
   const first = Math.min(...frames)
-  return first - clockHere + (current?.offset ?? 0) < 0 ? 'começa antes da animação da cor' : null
+  // A stretched segment begins before zero on its clock, and its own beginning is as far as a key goes.
+  const there = current?.offset ?? 0
+  return first - clockHere + there < Math.min(0, there) ? 'começa antes da animação da cor' : null
 }
 
 /** The segments marked to receive the colour that still can. One that was marked and stopped being able shows its reason and is not sent. */
@@ -584,6 +577,21 @@ export function videoClock(image: CurrentFinish<VideoFinish> | undefined, length
   const colour = grade ? keysOf(grade) : []
   const frames = [...Object.values(keys ?? {}), framing?.points ?? [], ...colour].flatMap(points => points.map(({ frame }) => frame + 1))
   return { extent: frames.reduce((last, frame) => Math.max(last, frame), length + (image?.offset ?? 0)), colourMoves: colour.length > 0 }
+}
+
+/**
+ * A segment that was stretched begins before zero on the clock of its keys (docs/index.html#esticar-trecho), and these routes count from zero: it is the same
+ * moment with the keys that much later.
+ */
+export const fromZero = <T extends { grade: Grade; frame: number }>(ask: T): T => (ask.frame < 0 ? { ...ask, grade: shiftGrade(ask.grade, -ask.frame), frame: 0 } : ask)
+/** The same for a picture, whose clock is in the address and whose colours are one grade, or the one of the segment and the one of the sequence. */
+export function pictureFromZero(url: string, colors: string): [string, string] {
+  const [clock, before] = /clock=-(\d+)/.exec(url) ?? []
+  if (!clock) return [url, colors]
+  const asked = JSON.parse(colors) as Grade | { segment: Grade | null; sequence: Grade | null }
+  const later = (grade: Grade) => shiftGrade(grade, Number(before))
+  // The sequence has a clock of its own.
+  return [url.replace(clock, 'clock=0'), JSON.stringify('layers' in asked ? later(asked) : { ...asked, segment: asked.segment && later(asked.segment) })]
 }
 
 /** The keys count from the start of each segment, wherever it is on its own clock. */

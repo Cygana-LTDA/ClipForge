@@ -6,7 +6,8 @@ import json
 import subprocess
 from pathlib import Path
 
-from scene3d.person import adlink, placement
+from media import media_cache
+from scene3d.person import placement
 from scene3d.person.synthetic import figure_frame, make_recording
 
 from .conftest import FIXTURES, load_json
@@ -29,7 +30,7 @@ def still_recording(out: Path, camera: dict, mark, height: float) -> None:
                        input=img.tobytes() * STILL_FRAMES, check=True)
     (out / "matte" / "matte.json").write_text(json.dumps({
         "schema": "clipforge.vertical-ad-matte", "version": 1, "source": str((out / "raw.mp4").resolve()),
-        "sourceId": adlink.media_cache().source_id(out / "raw.mp4"), "start": 0.0, "end": STILL_FRAMES / 30, "fps": 30,
+        "sourceId": media_cache.source_id(out / "raw.mp4"), "start": 0.0, "end": STILL_FRAMES / 30, "fps": 30,
         "frames": STILL_FRAMES, "width": 1080, "height": 1920}), encoding="utf-8")
 
 

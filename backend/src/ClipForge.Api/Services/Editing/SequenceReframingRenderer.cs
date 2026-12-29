@@ -13,8 +13,8 @@ internal sealed record ReframeDetector(string Python, string Directory, string I
 public sealed partial class SequenceReviewRenderer
 {
     internal const string ReframingRecipe = Recipe + "/reframing-v1.1";
-    /// <summary>Every script the detector loads. Their hashes are part of the review cache identity.</summary>
-    internal static readonly string[] DetectorFiles = ["detect.py", "face.py", "media_tools.py"];
+    /// <summary>Every script the detector loads, in the folders of the repository, which the copy keeps. Their hashes are part of the review cache identity.</summary>
+    internal static readonly string[] DetectorFiles = ["worker/reframing/detect.py", "media/__init__.py", "media/face.py", "media/media_tools.py"];
     private const double CutScore = .30;
     private sealed record Candidate(SequenceTrack Track, SequenceItem Item, SequenceSegment Segment);
     private sealed record Detection(SequenceReframeRegion? Region, double? Confidence, string? Gap);
@@ -319,7 +319,7 @@ public sealed partial class SequenceReviewRenderer
             .Select(value => value.ToString("R", CultureInfo.InvariantCulture)), .. before is null
                 ? new[] { "--from", Array.BinarySearch(positions, from).ToString(CultureInfo.InvariantCulture) } : ["--before", before]];
         // Searching the whole picture for someone who left costs about a third of a second per frame of the scan.
-        var result = await runner.RunAsync(detector.Python, ["-B", Path.Combine(detector.Directory, "detect.py"), input, .. target],
+        var result = await runner.RunAsync(detector.Python, ["-B", Path.Combine(detector.Directory, "worker", "reframing", "detect.py"), input, .. target],
             ct, work, TimeSpan.FromMinutes(person is null ? 2 : 5));
         if (result.StandardOutput.Length > bursts.Length * 512)
             throw new InvalidDataException("O detector excedeu o tamanho previsto.");

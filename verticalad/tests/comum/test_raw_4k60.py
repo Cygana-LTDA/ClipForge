@@ -17,9 +17,8 @@ import numpy as np
 import pytest
 
 import adlib
-import face
-import media_tools
 import raw4k60
+from media import face, media_tools
 
 SCRIPTS = Path(adlib.__file__).resolve().parents[1]
 WANTED = os.environ.get("CLIPFORGE_VA_RAW4K60", "")

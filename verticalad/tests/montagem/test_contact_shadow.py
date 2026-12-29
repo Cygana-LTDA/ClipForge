@@ -12,8 +12,8 @@ import adlib
 import base_stage
 import contact_shadow
 import layer_plan
-import media_cache
 import take_plates
+from media import media_cache
 from test_layer_matte import FPS, _bar_matte
 from test_layers import _doc, _solid
 

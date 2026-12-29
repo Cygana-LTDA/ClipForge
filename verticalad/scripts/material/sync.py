@@ -48,7 +48,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import audio  # noqa: E402
-import media_tools  # noqa: E402
+from media import media_tools  # noqa: E402
 
 SYNC_SCHEMA = "clipforge.vertical-ad-sync"
 
@@ -65,7 +65,7 @@ def sync(refs: str | Path | list, takes: list[str | Path], cuts: str = "auto", c
     def picture_cuts(take, seconds):
         if cuts != "auto" or not has_video(take):
             return []
-        import matte
+        from media import matte
         return matte.detect_cuts(take, 0.0, seconds + 1.0, cut_threshold)
     return {"schema": SYNC_SCHEMA, "version": 1, "refs": [str(Path(r).resolve()) for r in refs], "step": audio.SYNC_STEP,
             "takes": audio.align_takes(refs, takes, min_corr, picture_cuts, log)}

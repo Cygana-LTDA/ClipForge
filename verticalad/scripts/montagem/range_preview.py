@@ -14,12 +14,12 @@ import ad_timing
 import adlib
 import cached_blocks
 import final_video
-import media_cache
-import media_tools
 import module_home
 import plate_filters
+import reuse_report
 import take_plates
 import ui_frames
+from media import media_tools
 
 # Pixel 07/12: each opening test (slow motion, freeze, ramp) cost a full 5-6 min render, and the
 # fast tests were hand-made FFmpeg cuts without UI or captions. --range renders only an interval of
@@ -91,7 +91,7 @@ def range_base(ed: adlib.Edit, work: Path, cache: Path | None, f0: int, f1: int,
     the plate cache when present), trimmed and concatenated like stage_base does."""
     touched = [(seg, start, n) for seg, start, n in cached_blocks.base_segments(ed) if n > 0 and start < f1 and start + n > f0]
     plates = {seg: folder / f"v_{ed.takes[seg].id}.mp4" for seg, _, _ in touched if isinstance(seg, int)}
-    with media_cache.reuse_scope(work, "rangePlates", media_tools.log):
+    with reuse_report.reuse_scope(work, "rangePlates", media_tools.log):
         take_plates.build_plates(ed, work, cache, plates)
     inputs, filt = [], []
     for j, (seg, start, n) in enumerate(touched):

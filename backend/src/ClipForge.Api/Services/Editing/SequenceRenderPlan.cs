@@ -1,4 +1,5 @@
 using System.Globalization;
+using ClipForge.Api.Models;
 using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Audio;
 using ClipForge.Core.Color;
@@ -211,7 +212,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
 
         int OpenOriginal(SequenceSegment segment, long frame)
         {
-            Sources.KeptSource.Require(Kept, segment.SourceStartSeconds, segment.SourceEndSeconds);
+            KeptSource.Require(Kept, segment.SourceStartSeconds, segment.SourceEndSeconds);
             // Independent decoders bound buffering when montage order differs from source order.
             // Preroll lets the CFR sampler retain a predecessor at a VFR cut.
             args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-noaccurate_seek",

@@ -12,7 +12,8 @@ export function readCaptionLayout(data: FormData, segmentId: string, cueId: stri
 
 export function readWordCaptions(data: FormData, segmentId: string, range: boolean): WordCaptions {
   const transcriptRevisionId = String(data.get('transcriptRevisionId') ?? '')
-  if (!transcriptRevisionId) throw new Error('Escolha uma revisão de transcrição disponível.')
+  if (!transcriptRevisionId) throw new Error('Este trecho não tem transcrição para legendar.')
+  if (range && !data.get('startWordIndex')) throw new Error('Toque na primeira palavra e depois na última.')
   return {
     op: 'word-captions', segmentId, transcriptRevisionId, contentHash: String(data.get('contentHash') ?? ''),
     maxWords: Number(data.get('maxWords')),

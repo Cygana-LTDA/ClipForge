@@ -18,9 +18,10 @@ from pathlib import Path
 
 import numpy as np
 
+from media import media_tools
 from scene3d.validate import registry as R
 
-from . import adlink, composite, media, placement
+from . import composite, media, placement
 from .footage import CastFootage, Footage, cast_footage
 
 SAMPLES = 15                # frames of the take measured, evenly spaced
@@ -74,7 +75,7 @@ def measure(f: Footage, samples: int = SAMPLES) -> Measure:
 
 def recorded_width(f: Footage) -> int:
     """Width in px of the recording as filmed, upright as the ad decodes it: `size` is already 1080 wide."""
-    return int(adlink.media_tools().probe_source(str(f.source))["width"])
+    return int(media_tools.probe_source(str(f.source))["width"])
 
 
 def in_output(f: Footage, m: Measure) -> tuple[float, float, float]:

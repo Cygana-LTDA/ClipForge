@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Threading.Channels;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
-using ClipForge.Api.Services.Production;
+using ClipForge.Api.Services.NarrationVoices;
 using ClipForge.Core.Transcripts;
 using Microsoft.EntityFrameworkCore;
 

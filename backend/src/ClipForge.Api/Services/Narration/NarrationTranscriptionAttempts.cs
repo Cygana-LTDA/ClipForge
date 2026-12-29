@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ClipForge.Api.Models;
-using ClipForge.Api.Services.Production;
 using ClipForge.Core.Transcripts;
 
 namespace ClipForge.Api.Services.Narration;

@@ -1,7 +1,7 @@
 # ClipForge Agent Guidance
 
 ClipForge is the production tool, local-first: it imports authorized media, transcribes it,
-exchanges versioned editorial packages, reviews candidates and renders vertical videos.
+exchanges versioned editorial packages, reviews candidates and renders vertical and horizontal videos.
 The creative hub is the neighbour repository Content Creation: requests arrive in its folder
 «Relatórios do ClipForge», and creative decisions and channel rules stay there. The two
 repositories stay separate. This file holds only what applies to every task; module detail
@@ -17,9 +17,9 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
 - `scene3d`: Cenário 3D, rooms built by code in Blender with the filmed person cut out.
 - `pixelstudio`: pixel-art studio in Python for story videos with characters: engine, people, commands, `acervo/`, the reusable library (one file per subject), and `historias/`, the sources of each approved video.
 - `audio`: all sound made and treated by code (effects, music, voice cut, mix), for every module, and `audio/narracao`, the AI narration, isolated in its own Python environment; its doors and what stays out: `docs/index.html#audio`.
-- `formats`: the video formats shared by the pixel art, the animation and Edição, vertical and horizontal (`docs/index.html#formato-video`).
-- `library`: one list of what every module has to reuse, read from its own catalogue (`docs/index.html#biblioteca`).
-- `verticalad`: the program that builds the vertical ads (scripts by subject, Node renderer, template, tests).
+- `formats`: the video formats shared by the pixel art, the animation and Edição, vertical and horizontal (`docs/index.html#formato-video`), and the screen areas each app covers (`zones.py`).
+- `library`: one list of what every module has to reuse, read from its own catalogue (`docs/index.html#biblioteca`). `media`: video tools, the person cut-out, face finding, safe writing, the machine's cache and its keys, where Chrome or Edge is, for every module; it uses none (`docs/index.html#modulo-media`).
+- `verticalad`: the program that builds the vertical ads (scripts by subject, Node renderer, template, tests). `carousel`: the painter of the video carousel, the same in the preview and in the file.
 - `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
 - `canais`: the style step every creative Skill runs first, and the channel files (`canais/README.md`).
 - `worker`: Python transcription, cut-out, framing and download checks. `radar`: Content Radar instructions and package model.
@@ -29,7 +29,7 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
 
 ## Reading the architecture reference by anchor
 
-`docs/index.html#<anchor>` has ~86k tokens in total: never read it whole. Find the section with
+`docs/index.html#<anchor>` has ~250k tokens in total: never read it whole. Find the section with
 `Grep -n 'id="<anchor>"'` and read from that line to the next `id=`. Read the matching section
 before changing architecture, a contract, persistence or a production workflow.
 
@@ -38,7 +38,7 @@ before changing architecture, a contract, persistence or a production workflow.
 | `#visao-geral`, `#arquitetura` | scope, components, execution |
 | `#fila-recursos`, `#agendador-regras` | job queues and the machine scheduler |
 | `#midia`, `#transcricao`, `#editorial` | media input, Whisper, candidate exchange |
-| `#producao`, `#composicoes-verticais` | editing, render, vertical ads |
+| `#producao`, `#anuncios-verticais`, `#composicoes-verticais` | editing and render, vertical ads, video carousel |
 | `#producao-narrativa` | narrative production |
 | `#contratos` | every versioned contract with its current version |
 | `#motor-animacao` (and `#animacao-*`) | animation engine; narration voices in `#animacao-voz` |
@@ -135,29 +135,29 @@ states its reason and removal condition.
 
 ## Skill routing
 
-Pick the Skill for the task, read its `SKILL.md`, then only the references it points to.
+Pick the Skill whose requests look like the user's, read its `SKILL.md`, then only the references it points to. Before
+creating or changing one, follow `skills/README.md`: something new in a subject is a chapter of its Skill, not a new Skill.
 
-| Task | Skill |
+<!-- índice das Skills: gerado por `python scripts/check_skills.py --write-index`; não edite à mão -->
+| Quando o usuário pede algo como | Skill |
 |---|---|
-| Orchestrating one or more plans with subagents («orquestração») | `clipforge-plan-orchestrator` |
-| Vertical ad from recorded footage | `clipforge-vertical-ad` |
-| 3D room in a vertical ad | `clipforge-scene3d` |
-| Narrated animation, theme to MP4 | `clipforge-animation-composer` |
-| Story video acted by characters, any channel | `clipforge-story-animation` |
-| Animation engine API, documents, templates | `clipforge-animation-engine` |
-| Re-measure the engine or voice benchmarks | `clipforge-animation-benchmarks` |
-| Video carousel (`/motion`) | `clipforge-motion-composer` |
-| Narration jobs | `clipforge-narration-producer` |
-| Editing a sequence in Edição | `clipforge-editorial-editing` |
-| Colour only: correction, look, or changing its code | `clipforge-color` |
-| Clip pipeline end to end | `clipforge-end-to-end` |
-| Clip steps: select, import, compose or render | `clipforge-editorial-selection`, `clipforge-candidate-importer`, `clipforge-clip-producer` |
-| Trend research (Radar) | `clipforge-content-radar` |
-| Narrative production end to end | `clipforge-production-end-to-end` |
-| Narrative production steps | `clipforge-production-manager`, `clipforge-opportunity-researcher`, `clipforge-video-planner`, `clipforge-research-dossier`, `clipforge-english-scriptwriter`, `clipforge-visual-asset-curator`, `clipforge-timeline-editor`, `clipforge-production-renderer`, `clipforge-publication-packager` |
-
-Before creating or changing a Skill, follow `skills/README.md` (SKILL.md as a short index, detail in
-references, sections cited by anchor); `scripts/check_skills.py` must pass. A new Skill gets a row here.
+| «mede de novo a velocidade do render», «troquei o driver da placa, confere», «compara as vozes às cegas» | `clipforge-animation-benchmarks` |
+| «faz uma animação sobre X», «faz um vídeo narrado em pé sobre X», «quero um vídeo narrado para o TikTok», «explica esse assunto com uma animação», «muda a cena tal da animação», «faz um vídeo de curiosidade com mapa e gráfico» | `clipforge-animation-composer` |
+| «que modelos de animação existem?», «valida esse documento de animação», «cria um template novo», «renderiza a revisão tal», «esse erro do lint, como resolvo?» | `clipforge-animation-engine` |
+| «o que a gente já tem de X?», «tem algum personagem pronto?», «mostra o acervo», «já existe uma peça de balcão?», «que trilhas a gente já tem?», «guarda isso para usar de novo» | `clipforge-asset-library` |
+| «corta os melhores momentos desse vídeo», «faz clipes dessa live», «baixa esse link», «baixa só o trecho de 10:00 a 12:00», «escolhe os trechos desse pacote», «importa esses candidatos», «divide a tela com a câmera em cima», «muda a legenda do corte 12» | `clipforge-clips-from-video` |
+| «corrige a cor desse vídeo», «a pele ficou laranja», «deixa com cara de filme», «iguala a cor dos dois takes», «usa essa LUT» | `clipforge-color` |
+| «o que está em alta?», «me dá ideias de vídeo», «pesquisa os concorrentes», «roda o radar» | `clipforge-content-radar` |
+| «edita esse vídeo na Edição», «tira as pausas», «põe legenda palavra por palavra na sequência», «traduz a legenda», «coloca uma imagem por cima quando eu falo X», «dá um zoom no rosto», «põe música embaixo da fala», «exporta uma versão para cada conta», «corta o começo da frase, arruma», «põe uma caixa na palavra que eu falo» | `clipforge-editorial-editing` |
+| «faz um carrossel animado», «transforma esses textos em cards», «quero os cards do feed em vídeo», «troca o texto do card 3» | `clipforge-motion-composer` |
+| «narra esse roteiro», «quero ouvir outra voz», «refaz esse parágrafo da narração», «que vozes a gente tem?», «a voz falou essa palavra errado» | `clipforge-narration-producer` |
+| «faz um vídeo narrado deitado sobre X, com pesquisa e roteiro», «compara esses temas para uma produção», «organiza as pautas», «monta o dossiê com fontes», «escreve o roteiro da produção», «monta e renderiza a produção», «faz título, descrição e capa» | `clipforge-narrative-production` |
+| «orquestra a implementação desse plano», «divide isso entre agentes», «faz esses planos em paralelo» | `clipforge-plan-orchestrator` |
+| «quero uma sala 3D atrás de mim», «muda a mesa de lugar no take 2», «faz a luz piscar quando eu falo X», «mostra a prévia da sala», «põe essa pessoa numa sala de servidores» | `clipforge-scene3d` |
+| «troca a música desse vídeo», «faz uma trilha mais calma», «preciso de um som de porta batendo», «a música está alta demais», «põe um toque de robô na voz», «mistura a voz com a trilha», «põe um barulho quando X aparece» | `clipforge-sound-and-music` |
+| «faz um vídeo com historinha», «cria um personagem para o canal», «quero uma série com o mesmo elenco», «põe esse personagem numa padaria», «anima essa cena em pixel art» | `clipforge-story-animation` |
+| «monta um anúncio com essa gravação», «faz um vídeo em pé comigo falando e a interface do lado», «refaz a abertura do anúncio», «põe a legenda e a tela final», «faz a capa do vídeo», «o que falta ouvir nesse anúncio?» | `clipforge-vertical-ad` |
+<!-- fim do índice das Skills -->
 
 ## Validation
 
@@ -165,14 +165,14 @@ Run tests only through `python scripts/run_tests.py` (three lanes, low priority,
 
 ```powershell
 python scripts/run_tests.py scene3d -- test_x.py   # while iterating: one suite, focused (code 5: no test ran)
-python scripts/run_tests.py --changed              # every agent: the suites of what changed
+python scripts/run_tests.py --changed              # every agent, once, at the end: the suites of what changed
 python scripts/run_tests.py --full                 # whoever coordinates, once, before integrating; every other test run waits for it
 ```
 
 `--changed [paths]` leaves out the tests marked `render` / `Category=Render` and says so: it is
 not a full validation. Agents sharing a worktree pass their own paths (files or folders). `dotnet build -m:2` before
-`--full` if the solution must compile as a whole. A suite that passed is reused while the tree, tools
-and arguments are the same; the runner says so, and `--no-reuse` runs it again.
+`--full` if the solution must compile as a whole. A suite that passed is reused, from another worktree
+too, while the files, tools and arguments are the same; the runner says so. `--no-reuse` is only for a suspected flaky test. Never wait with `sleep`: run it in the background and end the turn (`scripts/no_long_sleep.py` refuses 5 s or more in Claude Code). With a run over 2 minutes, also start `python scripts/run_log.py --watch` (Monitor tool): it calls at the first failure; tell the user at once.
 
 - `animation/` or its contracts: in `animation`, `npm run build`, `npm test` and
   `npm run lint:determinism`; in `animation/render`, `npm test`. When the renderer, the runtime
@@ -182,7 +182,7 @@ and arguments are the same; the runner says so, and `--no-reuse` runs it again.
   `clipforge-scene3d` Skill (section «Para quem muda o módulo»).
 - `pixelstudio/`: its suite; a change in the base must keep the approved rooms and cast pixel-identical.
 - Skills or this file: `scripts/tests` runs `scripts/check_skills.py`.
-- Add or update tests for behavior changes; never weaken an assertion to make a change pass.
+- Add or update tests for behavior changes, one per behavior that can go wrong, not one per detail; never weaken an assertion to make a change pass.
 - A new test over 1 s (3 s if it starts a process, 15 s if `render`) fails the run of who made or changed it, and `--full`; the exception, with its reason, goes in `scripts/test-time/exceptions.json`.
 
 ## Documentation

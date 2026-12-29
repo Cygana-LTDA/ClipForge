@@ -87,10 +87,10 @@ import ad_files  # noqa: E402
 import adcolor  # noqa: E402
 import adlib  # noqa: E402
 import layer_plan  # noqa: E402
-import media_tools  # noqa: E402
 import plate_filters  # noqa: E402
-from build_cache import file_stamp, input_key, tool_stamp  # noqa: E402
-from safe_write import write_text  # noqa: E402
+from media import media_tools  # noqa: E402
+from media.keys import file_stamp, input_key, tool_stamp  # noqa: E402
+from media.safe_write import write_text  # noqa: E402
 
 AUDIO_MODE = {"voice": "", "ambient": "som ambiente", "mute": "mudo"}
 COLUMNS = ["#", "Quadros", "No vídeo", "Trecho", "Aparece", "Fala", "Roteiro", "Imagem", "Voz", "Fala ouvida",
@@ -271,7 +271,7 @@ class Evidence:
 
 def _content_id(path: Path) -> str | None:
     """media_cache.source_id (SHA-256, memoized per file version) or None for a missing file."""
-    import media_cache
+    from media import media_cache
     try:
         return media_cache.source_id(path) if path.is_file() else None
     except (OSError, RuntimeError):
