@@ -25,7 +25,7 @@ internal static class SequenceTextWarnings
                 if (text?.CaptionStyle is { } style) Font(plan.Fonts!.Resolve(style).Warning, "captions", segment: id);
                 else if (segment.EditRevisionId is Guid cut)
                 {
-                    Font(MissingFont(edits[cut]), "captions", segment: id);
+                    Font(CutFontWarning.MissingFont(edits[cut]), "captions", segment: id);
                     if (lying) warnings.Add(new("caption-from-vertical-cut", "A legenda deste trecho vem de um corte feito para a tela em pé. " +
                         $"No vídeo deitado ela mantém a letra e as cores do corte, com {plan.Geometry.TextPresets["clean-caption"].Size} px e no lugar padrão da tela deitada. Para escolher, informe captionStyle em finish-text.",
                         "captions", SegmentId: id));
@@ -64,15 +64,5 @@ internal static class SequenceTextWarnings
                 warnings.Add(new("x-of-vertical", $"O texto está em x 540, o meio da tela em pé e o valor de quem não informa x. No vídeo deitado o meio é {SequenceGeometry.Horizontal.Width / 2}. Informe x se este não é o lugar escolhido.",
                     track, item, segment));
         }
-    }
-
-    /// <summary>A cut with its own font hands the name straight to libass, which replaces an unknown one without a word.
-    /// Arial is what every style starts from, never a request.</summary>
-    internal static string? MissingFont(EditDocument cut)
-    {
-        if (cut.Captions is not { Enabled: true, Style: { } style } || CaptionStyles.Normalize(style) != CaptionStyles.Custom) return null;
-        var family = CaptionStyles.Resolve(style, cut.Captions.StyleOptions).FontName;
-        return family == "Arial" || InstalledFonts.Has(family) ? null :
-            $"A fonte «{family}» não existe nesta máquina. O vídeo sai com outra fonte, escolhida pelo sistema.";
     }
 }

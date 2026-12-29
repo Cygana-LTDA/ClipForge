@@ -12,7 +12,7 @@ namespace ClipForge.Api.Services.Editing;
 public sealed partial class SequenceService
 {
     public async Task<AssemblyResult> AssembleAsync(Guid projectId, AssemblyRequest request, bool dryRun, CancellationToken ct,
-        string client = EditorActivityService.ApiClient)
+        string client = RequestClient.ApiClient)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         // Take SQLite's write lock before checking the expected revision and dependencies.
