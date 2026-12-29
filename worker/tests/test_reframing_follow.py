@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "worker" / "reframing"), str(ROOT / "verticalad" / "scripts" / "comum")]
+sys.path.insert(0, str(ROOT / "worker" / "reframing"))
 import detect  # noqa: E402
 
 W, H = 120, 68

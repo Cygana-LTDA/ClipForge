@@ -13,8 +13,8 @@
     "frontend": {"what": "tela"},
     "library": {"what": "lista única do que cada módulo tem para reusar"},
     "media": {
-      "what": "vídeo, gravação segura e cache, para todos os módulos; não usa nenhum deles",
-      "door": ["media.checkout", "media.keys", "media.media_cache", "media.media_tools", "media.safe_write"]
+      "what": "vídeo, rosto, gravação segura e cache, para todos os módulos; não usa nenhum deles",
+      "door": ["media.checkout", "media.face", "media.keys", "media.media_cache", "media.media_tools", "media.safe_write"]
     },
     "pixelstudio": {"what": "estúdio de pixel art"},
     "scene3d": {"what": "Cenário 3D"},
@@ -41,7 +41,7 @@
     "backend -> library": {"why": "a API lê a lista pelo comando", "door": ["-m library"]},
     "backend -> media": {
       "why": "o recorte da pessoa e a procura do rosto rodam de uma cópia ao lado da API, arquivo por arquivo",
-      "door": ["media/__init__.py", "media/checkout.py", "media/keys.py", "media/media_cache.py", "media/media_tools.py", "media/safe_write.py"]
+      "door": ["media/__init__.py", "media/checkout.py", "media/face.py", "media/keys.py", "media/media_cache.py", "media/media_tools.py", "media/safe_write.py"]
     },
     "backend -> scheduler": {"why": "a tabela de memória dos trabalhos é uma só, para C# e Python", "door": ["scheduler/job-resources.json"]},
     "backend -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
@@ -54,7 +54,6 @@
           "verticalad/scripts",
           "verticalad/scripts/adpaths.py",
           "verticalad/scripts/comum",
-          "verticalad/scripts/comum/face.py",
           "verticalad/scripts/comum/module_home.py",
           "verticalad/scripts/recorte",
           "verticalad/scripts/recorte/matte.py"
@@ -95,7 +94,7 @@
     "scene3d -> scheduler": {"why": "a fila da máquina é de todos"},
     "scene3d -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "scene3d -> verticalad": {
-      "debt_note": "pessoa e rosto moram no anúncio (achados 1 e 2)",
+      "debt_note": "o recorte e o desenho da pessoa moram no anúncio (achados 1 e 2)",
       "debt": {
         "scene3d/checks/caption.py": ["capcontrast"],
         "scene3d/person/adlink.py": [
@@ -148,9 +147,10 @@
       "door": ["scheduler", "jobqueue", "render_lock", "whisper_lock", "measure_lock", "machine_usage"]
     },
     "verticalad -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio; o endereço antigo do renderer também"},
+    "worker -> media": {"why": "achar o rosto para o reenquadramento", "door": ["media.face"]},
     "worker -> verticalad": {
-      "debt_note": "rosto e recorte moram no anúncio (achado 1)",
-      "debt": {"worker/matting/person.py": ["matte", "verticalad/scripts/recorte"], "worker/reframing/detect.py": ["face"]}
+      "debt_note": "o recorte mora no anúncio (achado 1)",
+      "debt": {"worker/matting/person.py": ["matte", "verticalad/scripts/recorte"]}
     }
   },
   "circles": [
@@ -198,6 +198,12 @@
       "what": "converter uma gravação HDR em cor comum",
       "mark": "tonemap=hable",
       "home": ["media/media_tools.py"],
+      "others": {}
+    },
+    {
+      "what": "achar o rosto numa imagem: a cor da pele e a cascata do OpenCV",
+      "mark": "def (?:skin_mask|detect_faces?)\\b|data\\.haarcascades",
+      "home": ["media/face.py"],
       "others": {}
     },
     {

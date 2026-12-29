@@ -67,6 +67,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["media/tests/test_media_tools.py"], {"media": [], "scripts": ["test_map_reads.py"]}),
     (["media/media_cache.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py"]}),
     (["media/media_tools.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py", "test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
+    (["media/face.py"], {**MEDIA_USERS, "worker": ["test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     (["animation/fixtures/x.json"], {"core": ["--filter", "FullyQualifiedName~Animation"], "animation": []}),
     (["scripts/check_skills.py"], {"scripts": []}),
     (["docs/index.html", "skills/clipforge-vertical-ad/SKILL.md"], {"scripts": []}),
@@ -236,8 +237,7 @@ def test_every_file_the_application_loads_from_another_module_calls_the_test_tha
     for path in person:
         assert "worker" in suite_map.plan_changed([path])[0], path
     for name in detector:
-        path = {"detect.py": "worker/reframing/detect.py", "face.py": "verticalad/scripts/comum/face.py"}.get(name, name)
-        assert (root / path).is_file() and "FullyQualifiedName~SequenceReframing" in suite_map.plan_changed([path])[0]["api"][1], path
+        assert (root / name).is_file() and "FullyQualifiedName~SequenceReframing" in suite_map.plan_changed([name])[0]["api"][1], name
 
 
 def test_the_end_to_end_suite_turns_its_switch_on_and_keeps_its_filter():

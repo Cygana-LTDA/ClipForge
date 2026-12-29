@@ -16,7 +16,8 @@ import numpy as np
 import pytest
 
 import capface
-import face
+import face as edit_face
+from media import face
 from test_caption_style import skin_frame
 
 SKIN = (219, 153, 123)          # Cygana face (tone-mapped), Cr ~163
@@ -304,7 +305,7 @@ def test_capface_auto_face_drops_lit_hair():
 def test_the_review_summary_says_which_detector_answered(no_cv2):
     import qc
     takes = [{"take": "R1", "method": "edit"}, {"take": "R2", "method": "auto"}, {"take": "R3", "method": None}]
-    det = face.detector_summary(takes)
+    det = edit_face.detector_summary(takes)
     assert det == {"available": "skin", "haar": [], "edit": ["R1"], "skin": ["R2"], "none": ["R3"]}
     line = next(x for x in qc.format_summary({"video": "x.mp4", "captionFace": {"detector": det}}).splitlines()
                 if x.startswith("rosto"))
@@ -313,7 +314,7 @@ def test_the_review_summary_says_which_detector_answered(no_cv2):
 
 def test_the_review_summary_with_the_cascade(fake_cv2):
     import qc
-    det = face.detector_summary([{"take": "R1", "method": "detector"}])
+    det = edit_face.detector_summary([{"take": "R1", "method": "detector"}])
     assert det["available"] == "haar" and det["haar"] == ["R1"]
     s = qc.format_summary({"video": "x.mp4", "captionFace": {"detector": det}})
     assert "Haar em 1" in s and "sem OpenCV" not in s
@@ -323,5 +324,5 @@ def test_the_review_summary_with_the_cascade(fake_cv2):
 def test_a_size_lent_by_the_detector_names_it(monkeypatch):
     monkeypatch.setattr(face, "probe_frame", lambda s: (1080, 1920, False))
     monkeypatch.setattr(face, "auto_face", lambda *a, **k: {"x": 505.0, "y": 610.0, "size": 200.0, "detector": "skin"})
-    out = face.resolve_face("raw.MOV", "500,600", window=(0.0, 5.0), measure_size=True)
+    out = edit_face.resolve_face("raw.MOV", "500,600", window=(0.0, 5.0), measure_size=True)
     assert out == {"x": 500.0, "y": 600.0, "method": "manual", "size": 200.0, "sizeDetector": "skin"}

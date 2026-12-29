@@ -21,10 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- detect.py and everything it imports without an edit.json (face, and media_tools in its folder, media/): the rules of the ad are not copied, so changing one leaves the reviews of Edição alone. The same list is SequenceReviewRenderer.DetectorFiles. -->
-    <Content Include="../../../worker/reframing/detect.py;../../../verticalad/scripts/comum/face.py"
-      Link="reframing/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../../media/__init__.py;../../../media/media_tools.py"
+    <!-- detect.py and everything it imports, in the folders of the repository, by which they find each other. The same list is SequenceReviewRenderer.DetectorFiles. -->
+    <Content Include="../../../worker/reframing/detect.py"
+      Link="reframing/worker/reframing/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../../media/__init__.py;../../../media/face.py;../../../media/media_tools.py"
       Link="reframing/media/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- person.py and everything it imports, in the folders of the repository; the same list is PersonCutter.Files. «None», because «Content» takes a file once. -->
     <None Include="../../../worker/matting/person.py" Link="person/worker/matting/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

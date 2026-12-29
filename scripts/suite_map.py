@@ -312,7 +312,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"formats/zones\.py$", {"scripts": ["test_zones.py", "test_ad_subjects.py"], "vertical-ad": None, "scene3d": AD_USERS_SCENE3D,
                              "animation": ["tests/captions.test.ts"]}),
     (r"media/(?!.*\.md$)", {"media": None}),
-    # the tools for video, safe writing and cache, under all the ad: who uses them runs as when they were in verticalad/scripts/comum. The cut-out
+    # the tools for video, the face, safe writing and cache, under all the ad: who uses them runs as when they were in verticalad/scripts/comum. The cut-out
     # (PERSON_FILES) and what the API copies are further down. test_suite_map.py reads who imports media/ and fails when a suite is missing
     (r"media/(?!tests/|.*\.md$)", {"vertical-ad": None, "scene3d": AD_USERS_SCENE3D, "library": None,
                                    "scripts": ["test_ad_subjects.py", "test_retrato_modulos.py", "test_suite_map.py"]}),
@@ -381,13 +381,13 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Api/appsettings\.json$", {"scripts": ["test_ffmpeg_version.py"]}),
     (r"library/index\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
     (r"scheduler/scheduler\.py$", {"audio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),
-    (r"(verticalad/scripts/comum/face|media/(__init__|media_tools))\.py$", {"worker": ["test_reframing_follow.py"]}),
+    (r"media/(__init__|face|media_tools)\.py$", {"worker": ["test_reframing_follow.py"]}),
     # a test that starts to read another module needs a rule here
     (r"(?!scripts/).*\btests?/.*\.(py|cs|tsx?|mjs)$", {"scripts": ["test_map_reads.py"]}),
     # it looks for the classes that the rules above name, and for the marks of the tests end to end
     (r"backend/tests/.*\.cs$", {"scripts": ["test_suite_map.py"]}),
     # what the API copies beside its DLL (ClipForge.Api.csproj) and runs
-    (r"(worker/reframing/detect|verticalad/scripts/comum/face|media/(__init__|media_tools))\.py$",
+    (r"(worker/reframing/detect|media/(__init__|face|media_tools))\.py$",
      {"api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     *((rf"scripts/testrunner/{part}\.py$", {"scripts": tests and [*(f"test_{name}.py" for name in tests), *RUNNER_ALWAYS]})
       for part, tests in RUNNER_PARTS.items()),

@@ -170,11 +170,11 @@ def test_the_room_and_the_plan_of_the_person_do_not_load_the_assembler():
 
 
 def test_the_tools_do_not_load_the_rules_of_the_ad():
-    """The application copies face.py and matte.py with the tools they open (SequenceReframingRenderer.cs, SequencePerson.cs): a rule of
-    edit.json that changes must not reach them, nor make a review of Edição again. The tools of media/ use nothing of the ad (boundaries.json)."""
+    """The application copies matte.py with the tools it opens (SequencePerson.cs): a rule of edit.json that changes must not reach it. What finds
+    the face for a review of Edição is in media/, which uses nothing of the ad (boundaries.json)."""
     rules = {"adlib", "ad_grade", "ad_limits", "capstyle", "field_check"}
     assert loaded_with({"adlib"}) >= rules
-    assert not loaded_with({"face", "matte", "speech", "module_home", "build_cache"}) & rules
+    assert not loaded_with({"matte", "speech", "module_home", "build_cache"}) & rules
 
 
 def loaded_with(names: set[str]) -> set[str]:

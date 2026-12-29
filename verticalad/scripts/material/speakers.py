@@ -48,10 +48,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import audio
 import speech
-import face as facelib
+import face as edit_face
 import gaze as gazelib
 import ingest
 import reuse_report
+from media import face as facelib
 from media import media_cache, media_tools
 from media.keys import input_key
 from media.safe_write import write_json
@@ -673,7 +674,7 @@ def main():
     lap("pitch" if args.by == "pitch" else "levels")
 
     fw, fh, hdr = facelib.probe_frame(args.source)
-    face = facelib.resolve_face(args.source, args.face, args.edit, (t0, t1), auto=not args.no_auto_face,
+    face = edit_face.resolve_face(args.source, args.face, args.edit, (t0, t1), auto=not args.no_auto_face,
                                 measure_size=args.gaze, take=args.take)
     lap("face")
     motion = None

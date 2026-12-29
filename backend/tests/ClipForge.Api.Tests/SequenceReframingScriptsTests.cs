@@ -18,7 +18,7 @@ public sealed class SequenceReframingScriptsTests
         {
             await File.WriteAllTextAsync(input, "[]");
             var result = await new ProcessRunner(NullLogger<ProcessRunner>.Instance).RunAsync(SchedulerRepository.Python,
-                ["-B", Path.Combine(directory, "detect.py"), input], default, timeout: TimeSpan.FromMinutes(1));
+                ["-B", Path.Combine(directory, "worker", "reframing", "detect.py"), input], default, timeout: TimeSpan.FromMinutes(1));
             Assert.Equal("[]", result.StandardOutput.Trim());
         }
         finally { File.Delete(input); }

@@ -2,11 +2,13 @@
 import argparse
 import json
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
 
-from face import box_mean, components, detect_face, skin_mask
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))     # here and in the copy of the API, which keeps these folders (ClipForge.Api.csproj)
+from media.face import box_mean, components, detect_face, skin_mask  # noqa: E402
 
 
 def read_ppm(path):
