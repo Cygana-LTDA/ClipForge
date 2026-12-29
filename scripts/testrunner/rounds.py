@@ -363,7 +363,7 @@ class Round:
         request, options = self.request, self.options
         self.results = {name: self.results[name] for name in self.plan}
         if options.changed or options.full:
-            reporting.summarize(self.results, self.plan, self.deselected, options.changed, self.reused, request.left_out, request.touched, self.together)
+            reporting.summarize(self.results, self.plan, self.deselected, options.changed, self.reused, request.left_out, request.touched, self.together, self.nothing_ran)
         if late := [test for case in self.log.cases.values() for test in case.warned]:
             common.say(f"aviso: {len(late)} teste(s) de outra mudança acima do limite de tempo, que não reprovam esta rodada e reprovam o --full: {common.some(late)}")
         if self.new_tests_s > time_limit.PHASE_BUDGET_S:

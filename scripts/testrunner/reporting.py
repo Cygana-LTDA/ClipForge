@@ -103,14 +103,18 @@ def how_it_ended(code: int) -> str:
 
 def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: int, quick: bool,
               reused: set[str] = frozenset(), left_out: str = "", touched: list[str] = (),
-              together: set[str] = frozenset()) -> None:
+              together: set[str] = frozenset(), nothing_ran: list[str] = ()) -> None:
     """What passed and, above all, what did not run: «ok» of the quick level is not a full validation."""
     failed, slow = ([s for s, code in results.items() if code and (code == common.TOO_SLOW) is late] for late in (False, True))
     common.say(f"{'; '.join(filter(None, ['FALHARAM: ' + ', '.join(failed) if failed else '', 'passaram, mas acima do limite de tempo: ' + ', '.join(slow) if slow else ''])) or 'tudo ok'} "
                f"({', '.join(s + (' [só o contrato]' if plan[s] else '') + (' [reaproveitado]' if s in reused else ' [junto com outra entrega]' if s in together else '') for s in results)})")
+    if nothing_ran:
+        common.say(f"NADA RODOU em {', '.join(nothing_ran)}: todos os testes se pularam nesta máquina, e isso não é um «ok»")
     if not quick:
         if left_out:
             common.say(f"validação INCOMPLETA: {', '.join(s for s in suite_map.SUITES if s in suite_map.RENDER_SUITES)} não rodaram, falta {left_out}")
+        elif nothing_ran:
+            common.say("validação INCOMPLETA por causa disso")
         else:
             common.say("validação completa das suítes. Os testes ligados por variável de ambiente (Blender do Cenário 3D, "
                        "narração na GPU, aceites do agendador) continuam à parte")
