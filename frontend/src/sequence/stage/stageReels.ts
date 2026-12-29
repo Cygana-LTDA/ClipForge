@@ -22,6 +22,9 @@ export type Reel = {
   element: Element; key: string; shift: number
   /** The place asked for while another one was still on its way. */
   next: number | null
+  /** How late it runs, in seconds, over the last drawings: one reading alone is wrong by a whole block of sound. `chasing`: it is being brought back. */
+  late: number
+  chasing: boolean
   /** The left and the right volume, once there is sound. */
   sides?: [GainNode, GainNode]
   used: number
@@ -99,7 +102,7 @@ export class Reels {
     const element = this.make()
     element.muted = true
     element.preload = 'auto'
-    const reel: Reel = { element, key: '', shift: 0, next: null, used: 0 }
+    const reel: Reel = { element, key: '', shift: 0, next: null, late: 0, chasing: false, used: 0 }
     element.addEventListener('seeked', () => {
       if (reel.next !== null) { const to = reel.next; reel.next = null; element.currentTime = to }
       else this.changed()
@@ -154,12 +157,17 @@ export class Reels {
       if (at < need.from - lead) { element.pause(); this.seek(reel, first - lead); continue }
       if (element.seeking) continue
       const late = want - element.currentTime
-      if (Math.abs(late) > jump * speed) { this.seek(reel, want + (element.paused ? 0 : .05)); continue }
-      if (element.paused) { element.playbackRate = speed; void element.play().catch(() => undefined); continue }
-      // Before its cut nobody hears it, and it may hurry. After it, only as much as the ear forgives.
-      const most = at < need.from ? .5 : .04
-      const rate = speed * (Math.abs(late) < .012 ? 1 : 1 + Math.max(-most, Math.min(most, late * 2.5)))
-      if (Math.abs(element.playbackRate - rate) > .002) element.playbackRate = rate
+      if (Math.abs(late) > jump * speed) { this.seek(reel, want + (element.paused ? 0 : .05)); reel.late = 0; continue }
+      if (element.paused) { element.playbackRate = speed; reel.late = 0; reel.chasing = false; void element.play().catch(() => undefined); continue }
+      // Before its cut nobody hears it, and it may hurry. After it, it is left alone until it is a whole frame away, because each change of pace is a small wound in the sound.
+      const early = at < need.from
+      reel.late = early ? late : reel.late + (late - reel.late) * .1
+      const away = Math.abs(reel.late)
+      reel.chasing = away > (reel.chasing ? .006 : early ? .012 : .034)
+      const most = early ? .5 : .04
+      const rate = speed * (reel.chasing ? 1 + Math.max(-most, Math.min(most, reel.late * 2.5)) : 1)
+      // Tiny differences are not worth another change.
+      if (Math.abs(element.playbackRate - rate) > (reel.chasing ? .01 : 0) * speed) element.playbackRate = rate
     }
     for (const reel of this.reels) if (!this.wanted.has(reel.key) && !reel.element.paused) reel.element.pause()
   }

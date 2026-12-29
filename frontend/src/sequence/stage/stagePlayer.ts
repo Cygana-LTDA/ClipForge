@@ -30,6 +30,11 @@ export type StageVersion = {
 export type StageState = { frame: number; playing: boolean; slow: boolean; colour: string; hidden: string[]; unreadable: boolean; lost: string[] }
 
 const root = (projectId: string) => `${API}/projects/${projectId}`
+/**
+ * The stage reads the picture, not only shows it, so it asks for its files with permission from the server. The rest of the app asks for the same ones
+ * without it, and the browser would hand the stage that copy, kept without the permission, and refuse it. An address of its own keeps them apart.
+ */
+const readable = (url: string) => `${url}?stage`
 
 export class StagePlayer {
   private version: StageVersion | null = null
@@ -152,7 +157,7 @@ export class StagePlayer {
       const element = document.createElement(tag)
       // Without this the picture could be drawn but not coloured, and the sound could not have a volume of its own.
       element.crossOrigin = 'anonymous'
-      element.src = url
+      element.src = readable(url)
       if (tag === 'video') element.addEventListener('error', () => { if (url.endsWith('/video') && element.error && element.error.code !== MediaError.MEDIA_ERR_ABORTED) { this.tell({ unreadable: true }); this.again() } })
       return element
     }, this.again)
@@ -309,7 +314,7 @@ export class StagePlayer {
       if (layer.kind === 'plate') drawn.push(layer)
       else if (layer.kind === 'graphics') {
         const id = layer.item.overlay.renderJobId
-        if (!this.films.has(id)) this.films.set(id, new Film(`${API}/animation/renders/${id}/video`, this.again))
+        if (!this.films.has(id)) this.films.set(id, new Film(readable(`${API}/animation/renders/${id}/video`), this.again))
         const film = this.films.get(id)!
         const image = film.at(layer.frame, playing)
         if (image) drawn.push({ kind: 'whole', opacity: layer.opacity, picture: { source: image, size: image } })
@@ -338,7 +343,7 @@ export class StagePlayer {
       image = new Image()
       image.crossOrigin = 'anonymous'
       image.onload = this.again
-      image.src = `${root(this.version!.document.source.projectId)}/sequence/broll-assets/${asset.id}/content`
+      image.src = readable(`${root(this.version!.document.source.projectId)}/sequence/broll-assets/${asset.id}/content`)
       this.images.set(asset.id, image)
     }
     return image.complete && image.naturalWidth ? { source: image, size: { width: image.naturalWidth, height: image.naturalHeight } } : null
@@ -399,7 +404,7 @@ export class StagePlayer {
       const image = new Image()
       image.crossOrigin = 'anonymous'
       image.onload = this.again
-      image.src = `${root(this.version!.document.source.projectId)}/source-frame?seconds=${at}`
+      image.src = `${root(this.version!.document.source.projectId)}/source-frame?seconds=${at}&stage`
       this.still = { at, image }
     }
     return this.still?.image.naturalWidth ? this.still.image : null
