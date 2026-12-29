@@ -91,7 +91,7 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
     </Docked>
     <Docked to="color" when={desk.area === 'color'}>
       <SequenceColorSection path={path} revisionId={basis.revision.id} document={basis.document} capabilities={finishing} batch={operations}
-        most={changes.room} disabled={!canStage} onStage={steps => changes.add(steps, colorName(steps))} onSave={changes.save} />
+        most={changes.room} disabled={!canStage} stalled={changes.stalled} onStage={steps => changes.add(steps, colorName(steps))} onSave={changes.save} />
     </Docked>
     <ShelfPanel tool="broll"><SequenceBrollEditor path={path} items={draft.broll?.items ?? []} chosen={picked} duration={draft.durationFrames}
       canStage={canStage} onStage={step => changes.add([step])} /></ShelfPanel>
@@ -103,7 +103,7 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
       <SequenceVersionForm path={path} projectId={projectId} current={basis.revision.id} clips={clips}
         capabilities={{ value: capabilities, error: capabilitiesError, reload }} document={basis.document} onActivity={onActivity} onSaved={onSaved} />
     </ShelfPanel>
-    <SequenceReviewPanels path={`${path}/revisions/${basis.revision.id}`} revision={basis} history={history}
+    <SequenceReviewPanels path={`${path}/revisions/${basis.revision.id}`} revision={basis} history={history} hold={changes.hold}
       stageCaptionLayout={stageCaption} stageReframe={stageReframe} stagePause={stagePause} />
   </PlayheadContext>
 }

@@ -87,6 +87,7 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
     },
     apply: () => writer.apply(),
     again: () => writer.again(),
+    dismiss: () => { writer.dismiss(); focusChanges() },
     setName: (name: string) => writer.rename(name),
     question: question && {
       overtaken: question.overtaken,

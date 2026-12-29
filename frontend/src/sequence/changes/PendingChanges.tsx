@@ -35,6 +35,7 @@ export default function PendingChanges({ changes, onReload }: { changes: Changes
         <p role="alert">{failure.lost && <><strong>«{failure.lost}» não foi feito.</strong> A linha do tempo voltou ao que está gravado. </>}{failure.message}
           {failure.again === 'save' && ' O que você fez continua aqui, sem gravar.'}{failure.again === 'preview' && ' A linha do tempo ainda não mostra esta lista.'}</p>
         {failure.again && <button type="button" className="secondary" disabled={Boolean(busy)} onClick={() => changes.again()}>Tentar de novo</button>}
+        {failure.lost && <button type="button" className="secondary" onClick={() => changes.dismiss()}>Entendi</button>}
         {failure.refusal && <button type="button" className="secondary" disabled={Boolean(busy)} onClick={() => void onReload()}>Recarregar as versões</button>}
       </div> : <p role="status">{busy === 'preview' ? 'Vendo como fica…' : busy === 'apply' ? 'Gravando a versão…' : preview ? differenceText(preview.result.diff) : ''}</p>}
       {list.length > 0 && !!preview?.result.warnings?.length && <ul aria-label="Avisos do texto" className="pending-warnings">

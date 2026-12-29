@@ -1,5 +1,6 @@
 import { projectOperations } from '../base/projectOperations.ts'
 import type { AssemblyResult, Operation, RevisionInfo, SequenceDocument, SequenceRevision } from '../base/sequenceAssembly'
+import type { Hold } from '../base/sequenceReviewApi'
 import { undoTargets } from '../base/sequenceUndo.ts'
 import { fits, most, sameChanges, stepsOf } from './waitingChanges.ts'
 import type { Change } from './waitingChanges'
@@ -162,6 +163,7 @@ export class SequenceWriter {
       /** Whether a gesture can start from what is on the screen. */
       ready: known,
       saving: saves.length > 0, stalled: failure?.again === 'save',
+      hold: this.hold(),
       name: core.typedName ?? defaultName,
       operations: stepsOf(kept),
       /** The changes that the forms have to add themselves to the version that they read. */
@@ -174,6 +176,15 @@ export class SequenceWriter {
       redo: idle && (lastUndone?.state === state || (!kept.length && Boolean(targets.redo))),
       targets, state,
     }
+  }
+
+  private hold(): Hold {
+    const { saves, list, busy, failure } = this.core
+    if (saves.length && failure?.again === 'save') return { why: `O que você fez ainda não foi gravado. ${failure.message} Toque em «Tentar de novo» antes.`, waits: false }
+    if (saves.length || busy === 'apply') return { why: 'Gravando o que você fez…', waits: true }
+    if (list.length) return { why: 'Há mudanças que esperam. Aplique ou tire antes, para o resultado sair com elas.', waits: false }
+    // The screen went back to what is saved, and the person may not have seen that yet.
+    return failure?.lost ? { why: `«${failure.lost}» não foi feito, e o resultado sairia sem isso. Veja o aviso e toque em «Entendi».`, waits: false } : null
   }
 
   /** The list without the change that was refused. */
@@ -267,6 +278,8 @@ export class SequenceWriter {
     this.update({ failure: null })
     void this.work()
   }
+  /** The person saw that a gesture was taken back. */
+  dismiss() { if (this.core.failure?.lost) this.update({ failure: null }) }
   /** Gives up everything that is not saved. */
   discard() {
     this.applying = null

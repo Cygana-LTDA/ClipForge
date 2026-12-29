@@ -5,7 +5,7 @@ import type { AssemblyResult, RevisionInfo, SequenceRevision } from '../base/seq
 import { SecondsInput } from '../base/SequenceTimeFields'
 import { clockText, lengthText, spanText } from '../base/sequenceTime'
 import { jsonPost, reviewIsActive, reviewModes, reviewStatusText } from '../base/sequenceReviewApi'
-import type { ReviewJob, ReviewMode, ReviewStatus } from '../base/sequenceReviewApi'
+import type { Hold, ReviewJob, ReviewMode, ReviewStatus } from '../base/sequenceReviewApi'
 
 type FrameWindow = { startFrame: number; endFrame: number }
 type ContextQuery = FrameWindow & { baseRevisionId?: string; transcriptId?: string; jobId?: string }
@@ -63,8 +63,8 @@ function queryString(query: ContextQuery) {
     value === undefined ? [] : [[key, String(value)]])).toString()
 }
 
-export default function SequenceReviewContext({ path, revision, history }: {
-  path: string; revision: SequenceRevision; history: RevisionInfo[]
+export default function SequenceReviewContext({ path, revision, history, hold }: {
+  path: string; revision: SequenceRevision; history: RevisionInfo[]; hold: Hold
 }) {
   const duration = revision.document.durationFrames
   const sectionId = useId()
@@ -100,6 +100,7 @@ export default function SequenceReviewContext({ path, revision, history }: {
   const shown = useRef(path)
   useEffect(() => { shown.current = path }, [path])
   const requestIdentity = useRef<{ key: string; id: string } | null>(null)
+  const blocked = submitting || hold !== null
   const contextPath = path + '/review-context?' + queryString(query)
 
   useEffect(() => {
@@ -155,7 +156,7 @@ export default function SequenceReviewContext({ path, revision, history }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (start === undefined || end === undefined) return
+    if (hold || start === undefined || end === undefined) return
     load({ startFrame: start, endFrame: end, baseRevisionId: base || undefined, transcriptId: transcript || undefined })
   }
 
@@ -173,7 +174,7 @@ export default function SequenceReviewContext({ path, revision, history }: {
   }
 
   async function schedule(mode: ReviewMode, frame?: number) {
-    if (!data || submitting) return
+    if (!data || blocked) return
     setSubmitting(true)
     setFailure('')
     const spec = { mode, startFrame: frame ?? data.window.startFrame, endFrame: frame === undefined ? data.window.endFrame : undefined }
@@ -247,8 +248,9 @@ export default function SequenceReviewContext({ path, revision, history }: {
             <option key={item.id} value={item.id}>v{item.number} · {item.name}</option>)}
         </select>
       </label>
-      <button type="submit" className="primary" disabled={submitting}>Montar o pacote</button>
+      <button type="submit" className="primary" disabled={blocked}>{hold?.waits ? 'Esperando gravar…' : 'Montar o pacote'}</button>
     </form>
+    {hold && !hold.waits && <p role="status" className="sequence-refused">{hold.why}</p>}
     {!data && !failure && <p role="status">Montando o pacote…</p>}
     {failure && <div className="sequence-feedback"><p role="alert">{failure}</p>
       <button className="secondary" type="button" onClick={() => { setFailure(''); setReload(value => value + 1) }}>Tentar de novo</button></div>}
@@ -267,12 +269,13 @@ export default function SequenceReviewContext({ path, revision, history }: {
         <ul>{data.broll.map(item => <li key={item.id}>{item.title} · {item.creator} · {item.license} · {range(item)}</li>)}</ul>
       </details>}
       <div className="assembly-actions">
-        <button type="button" className="secondary" onClick={expand} disabled={submitting ||
+        <button type="button" className="secondary" onClick={expand} disabled={blocked ||
           data.window.endFrame - data.window.startFrame >= data.links.maxFrames || (data.window.startFrame === 0 && data.window.endFrame === duration)}>
           Pegar mais tempo
         </button>
-        <a href={pageLink(query)}>Link deste pacote</a>
-        <a href={href(data.links.self)} target="_blank" rel="noreferrer">Abrir o arquivo do pacote</a>
+        {/* Both are of the saved version, and are for sending to somebody. */}
+        {!hold && <><a href={pageLink(query)}>Link deste pacote</a>
+          <a href={href(data.links.self)} target="_blank" rel="noreferrer">Abrir o arquivo do pacote</a></>}
       </div>
       <div className="sequence-context-frames">
         {data.frames.map(slot => <div key={slot.role}>
@@ -282,14 +285,14 @@ export default function SequenceReviewContext({ path, revision, history }: {
               {slot.evidence.boardIndex === null ? 'Abrir a imagem' : 'Abrir a folha, imagem ' + (slot.evidence.boardIndex + 1)}
             </a>
             : slot.frame !== null
-              ? <button className="secondary" type="button" disabled={submitting} onClick={() => void schedule('frame', slot.frame!)}>Gerar a imagem</button>
+              ? <button className="secondary" type="button" disabled={blocked} onClick={() => void schedule('frame', slot.frame!)}>Gerar a imagem</button>
               : <p>Nada mudou neste pedaço.</p>}
         </div>)}
       </div>
       <div className="assembly-actions">
-        <button type="button" className="secondary" disabled={submitting} onClick={() => void schedule('perception')}>Procurar pausas e cenas</button>
-        <button type="button" className="secondary" disabled={submitting} onClick={() => void schedule('qc')}>Procurar defeitos</button>
-        <button type="button" className="secondary" disabled={submitting} onClick={() => void schedule('audio')}>Preparar o som</button>
+        <button type="button" className="secondary" disabled={blocked} onClick={() => void schedule('perception')}>Procurar pausas e cenas</button>
+        <button type="button" className="secondary" disabled={blocked} onClick={() => void schedule('qc')}>Procurar defeitos</button>
+        <button type="button" className="secondary" disabled={blocked} onClick={() => void schedule('audio')}>Preparar o som</button>
       </div>
       <details>
         <summary>O que é dito</summary>
@@ -313,7 +316,7 @@ export default function SequenceReviewContext({ path, revision, history }: {
               </select>
             </label>
             {!transcripts.length && <p>Nenhuma transcrição serve para estes trechos.</p>}
-            <button type="button" className="secondary" disabled={!transcript || submitting}
+            <button type="button" className="secondary" disabled={!transcript || blocked}
               onClick={() => load({ ...query, transcriptId: transcript })}>Usar esta transcrição</button>
           </div> : <p role="status">Consultando transcrições…</p>)}
       </details>

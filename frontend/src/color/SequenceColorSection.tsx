@@ -15,12 +15,14 @@ const count = (grade: Grade) => {
 }
 
 /** The colour of the whole sequence and the one of each segment, and the way into the panel (docs/index.html#cor-tela). */
-export default function SequenceColorSection({ path, revisionId, document, capabilities, batch, most, disabled, onSave, onStage }: {
+export default function SequenceColorSection({ path, revisionId, document, capabilities, batch, most, disabled, stalled, onSave, onStage }: {
   path: string; revisionId: string
   /** The saved version: the picture of the panel comes from it. */
   document: SequenceDocument; capabilities?: FinishCapabilities; batch: Operation[]
   /** Operations the batch still takes. */
   most: number; disabled: boolean
+  /** What was done before could not be saved, and the picture of the panel would be from before it. */
+  stalled?: boolean
   onSave: (operations: Operation[]) => Promise<Error | null>; onStage: (operations: Operation[]) => void
 }) {
   /** A segment, or null for the whole sequence. */
@@ -53,10 +55,11 @@ export default function SequenceColorSection({ path, revisionId, document, capab
     return { segment, index, settings, blind: Boolean(entry && !entry.video) }
   })
   const raw = recording?.value?.hint?.type === 'hdr' ? segments.filter(({ blind, settings }) => !blind && !settings?.grade?.layers.some(layer => isOn(layer) && isConversion(layer, grade))).length : 0
-  const cannot = disabled || blocked || most < 1
+  const cannot = disabled || stalled || blocked || most < 1
   return <section className="color-section" aria-label="Cor">
     <p>Luz, branco, rodas, curvas e estilos, com o resultado na hora.</p>
     {gone && <p role="alert">{gone}</p>}
+    {stalled && <p>O que você fez ainda não foi gravado. Toque em «Tentar de novo» antes de abrir a cor.</p>}
     {blocked && <p>Há uma mudança esperando que mexe nos trechos ou no recorte. Aplique ou tire essa mudança antes de mexer na cor.</p>}
     {raw > 0 && <p className="color-warning">A gravação é HDR, e {raw === 1 ? '1 trecho está' : `${raw} trechos estão`} sem conversão: as cores saem lavadas. Abra a cor de um trecho para converter {raw === 1 ? 'a gravação' : 'todos de uma vez'}.</p>}
     <h4>O vídeo inteiro</h4>

@@ -6,7 +6,7 @@ import { AssetCredits } from '../base/SequenceAssetImport'
 import { TimeField } from '../base/SequenceTimeFields'
 import { clockText, lengthText } from '../base/sequenceTime'
 import { jsonPost } from '../base/sequenceReviewApi'
-import type { ReviewJob } from '../base/sequenceReviewApi'
+import type { Hold, ReviewJob } from '../base/sequenceReviewApi'
 
 const tagLabels = { title: 'Título', description: 'Descrição', language: 'Idioma', author: 'Autoria', credits: 'Créditos' }
 type Tag = keyof typeof tagLabels
@@ -43,8 +43,8 @@ function sourceLabel(source: Source) {
   return (source.kind === 'export' ? 'Vídeo exportado' : 'Vídeo com o volume acertado') + ' · ' + source.jobId.slice(0, 4)
 }
 
-export default function SequenceAccountVariants({ path, reviewsPath, revision, jobs }: {
-  path: string; reviewsPath: string; revision: SequenceRevision; jobs: ReviewJob[]
+export default function SequenceAccountVariants({ path, reviewsPath, revision, hold, jobs }: {
+  path: string; reviewsPath: string; revision: SequenceRevision; hold: Hold; jobs: ReviewJob[]
 }) {
   const id = useId()
   const resultRef = useRef<HTMLElement>(null)
@@ -97,7 +97,7 @@ export default function SequenceAccountVariants({ path, reviewsPath, revision, j
 
   async function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!source || operation.current) return
+    if (!source || hold || operation.current) return
     const fields = new FormData(event.currentTarget)
     const coverFrame = optional(fields, 'coverFrame')
     const input: VariantRequest = {
@@ -123,7 +123,7 @@ export default function SequenceAccountVariants({ path, reviewsPath, revision, j
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!draft || !approved || operation.current) return
+    if (!draft || !approved || hold || operation.current) return
     await run('export', async signal => {
       const output = await request<Variant>(path, { ...jsonPost({
         ...draft.input, approved: true, previewSha256: draft.preview.previewSha256,
@@ -167,6 +167,7 @@ export default function SequenceAccountVariants({ path, reviewsPath, revision, j
   return <section className="sequence-variants" aria-label="Uma versão por conta">
     <h3>Uma versão por conta</h3>
     {!sources.length && <p>Exporte esta versão primeiro. Depois, prepare aqui o vídeo e o texto de cada conta.</p>}
+    {hold && sources.length > 0 && <p role="status" className="sequence-refused">{hold.why}</p>}
     <form className="sequence-form" hidden={!sources.length} onSubmit={event => void preview(event)} onChange={invalidate}>
       <fieldset className="sequence-variant-fields" disabled={pending !== null}>
         <label>Qual vídeo
@@ -198,7 +199,7 @@ export default function SequenceAccountVariants({ path, reviewsPath, revision, j
             <input type="checkbox" name="tag" value={key} />{label}
           </label>)}
         </fieldset>
-        <button type="submit" disabled={!source}>Ver antes de gerar</button>
+        <button type="submit" disabled={!source || hold !== null}>Ver antes de gerar</button>
       </fieldset>
     </form>
     {draft && <section ref={resultRef} tabIndex={-1} aria-labelledby={id} className="sequence-variant-preview">
@@ -209,7 +210,7 @@ export default function SequenceAccountVariants({ path, reviewsPath, revision, j
           <input type="checkbox" checked={approved} onChange={event => setApproved(event.target.checked)} disabled={pending !== null} />
           Aprovo esta versão e este vídeo para a conta escolhida.
         </label>
-        <button type="submit" disabled={!approved || pending !== null}>Gerar neste computador</button>
+        <button type="submit" disabled={!approved || hold !== null || pending !== null}>Gerar neste computador</button>
       </form>
     </section>}
     {pending && <div className="sequence-feedback">
