@@ -4,6 +4,7 @@ import type { Operation } from '../../sequence/base/sequenceAssembly'
 import type { ReviewJob } from '../../sequence/base/sequenceReviewApi'
 import type { AudioProfile as Profile } from '../../sequence/base/sequenceFormat'
 import { useSequenceScreen } from '../../sequence/base/useSequenceScreen'
+import { spanText } from '../../sequence/base/sequenceTime'
 
 export type LevelAdjustment = 'measure' | 'gain' | 'normalize'
 export type StagePause = (operations: Operation[]) => boolean
@@ -23,7 +24,7 @@ type PauseReport = {
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 const format = (value: number | null, unit: string) => value === null ? 'Sem leitura' : `${number.format(value)} ${unit}`
 const describe = (profile: Profile) => `${format(profile.targetLufs, 'LUFS')} ± ${format(profile.toleranceLufs, 'LU')}, teto ${format(profile.maxTruePeakDbtp, 'dBTP')}`
-const assessment = (value: boolean | null) => value === null ? 'Sem leitura' : value ? 'Dentro do perfil' : 'Fora do perfil'
+const assessment = (value: boolean | null) => value === null ? 'Sem leitura' : value ? 'Dentro do alvo' : 'Fora do alvo'
 
 export function AudioLevelFields({ path, jobs, exportJobId, setExportJobId, adjustment, setAdjustment }: {
   path: string; jobs: ReviewJob[]; exportJobId: string; setExportJobId: (id: string) => void
@@ -36,29 +37,29 @@ export function AudioLevelFields({ path, jobs, exportJobId, setExportJobId, adju
   const [choice, setChoice] = useState('local')
   const start = profile?.audioLevel.profiles.find(entry => entry.id === choice)?.profile ?? local
   return <>
-    <label>MP4 confirmado
+    <label>Vídeo exportado
       <select name="exportJobId" required value={exportJobId} onChange={event => setExportJobId(event.target.value)}>
-        <option value="" disabled>Escolha uma exportação desta versão</option>
-        {jobs.map(job => <option key={job.id} value={job.id}>MP4 · {job.id.slice(0, 8)}</option>)}
+        <option value="" disabled>Escolha um vídeo desta versão</option>
+        {jobs.map(job => <option key={job.id} value={job.id}>Exportação de {spanText(job.spec.startFrame, job.spec.endFrame)} · {job.id.slice(0, 4)}</option>)}
       </select>
     </label>
-    {jobs.length === 0 && <p>Gere uma exportação MP4 desta versão para medir seus níveis.</p>}
-    <label>Ajuste de nível
+    {jobs.length === 0 && <p>Exporte esta versão primeiro: a medida é feita no vídeo pronto.</p>}
+    <label>O que fazer
       <select value={adjustment} onChange={event => setAdjustment(event.target.value as LevelAdjustment)}>
-        <option value="measure">Medir MP4</option>
-        <option value="gain">Ganho manual e escuta A/B</option>
-        <option value="normalize">Normalizar e comparar A/B</option>
+        <option value="measure">Só medir</option>
+        <option value="gain">Aumentar ou baixar, e comparar</option>
+        <option value="normalize">Acertar para o alvo, e comparar</option>
       </select>
     </label>
-    {adjustment === 'gain' && <label>Ganho em dB<input name="gainDb" type="number" min="-24" max="24" step="0.01" defaultValue="0" required /></label>}
+    {adjustment === 'gain' && <label>Quanto mudar (dB)<input name="gainDb" type="number" min="-24" max="24" step="0.01" defaultValue="0" required /></label>}
     {adjustment === 'normalize' && <label className="sequence-audio-check"><input type="checkbox" name="limiter" />
-      Segurar os picos com limitador se o teto impedir de chegar ao alvo
+      Segurar os sons mais altos se for preciso para chegar ao alvo
     </label>}
     {failure && <p role="alert">{failure}</p>}
     {profile && local && start && <fieldset className="sequence-audio-profile">
-      <legend>Perfil de entrega</legend>
-      <label>Perfil<select value={choice} onChange={event => setChoice(event.target.value)}>
-        <option value="local">Padrão local · {describe(local)}</option>
+      <legend>Volume que se quer</legend>
+      <label>Alvo<select value={choice} onChange={event => setChoice(event.target.value)}>
+        <option value="local">O da casa · {describe(local)}</option>
         {profile.audioLevel.profiles.map(entry => <option key={entry.id} value={entry.id}>
           {entry.id === 'clips' ? 'Clipes' : entry.id} · {describe(entry.profile)}</option>)}
         <option value="custom">Outros valores</option>
@@ -91,24 +92,24 @@ function useReport<T>(path: string) {
 export function AudioLevelReport({ path, link }: { path: string; link: string }) {
   const { report, failure } = useReport<LevelReport>(path + '/artifact')
   if (failure) return <p role="alert">{failure}</p>
-  if (!report) return <p role="status">Carregando medições do MP4…</p>
+  if (!report) return <p role="status">Carregando as medidas…</p>
   const { profile, before, beforeCheck, measuredAfter, afterCheck, estimatedAfter } = report
   return <div className="sequence-review-recovery">
-    <p>Perfil desta execução · {format(profile.targetLufs, 'LUFS')} ± {format(profile.toleranceLufs, 'LU')}
+    <p>Alvo · {format(profile.targetLufs, 'LUFS')} ± {format(profile.toleranceLufs, 'LU')}
       {' · teto '}{format(profile.maxTruePeakDbtp, 'dBTP')}</p>
-    <LevelValues label="MP4 de exportação" reading={before} check={beforeCheck} />
+    <LevelValues label="Vídeo exportado" reading={before} check={beforeCheck} />
     {estimatedAfter && <p>Ganho de {format(report.appliedGainDb, 'dB')} · estimativa linear de{' '}
       {format(estimatedAfter.integratedLufs, 'LUFS')} e {format(estimatedAfter.truePeakDbtp, 'dBTP')}.</p>}
-    {report.limiterApplied && <p>Ganho de {format(report.appliedGainDb, 'dB')} com limitador segurando os picos abaixo do teto.</p>}
+    {report.limiterApplied && <p>Ganho de {format(report.appliedGainDb, 'dB')} com os sons mais altos segurados abaixo do teto.</p>}
     {report.limit && <p role="alert">{limitMessage(report.limit, profile, afterCheck)}</p>}
     {measuredAfter && afterCheck && <>
-      <LevelValues label="MP4 ajustado, medido após AAC" reading={measuredAfter} check={afterCheck} />
+      <LevelValues label="Vídeo com o volume acertado" reading={measuredAfter} check={afterCheck} />
       <p>Escuta de {format(report.startSample / report.sampleRate, 's')} a {format(report.endSample / report.sampleRate, 's')}.</p>
       <AudioPair path={path + '/audio-level'} before="Antes do ajuste" after="Com ajuste de nível" />
-      <a href={API + path + '/audio-level/mp4?download=true'} download>Baixar MP4 com ajuste de nível</a>
+      <a href={API + path + '/audio-level/mp4?download=true'} download>Baixar o vídeo com o volume acertado</a>
     </>}
-    <div><a href={link}>Link da revisão de nível</a></div>
-    <details className="sequence-review-receipt"><summary>MP4 medido</summary>
+    <div><a href={link}>Link deste resultado</a></div>
+    <details className="sequence-review-receipt"><summary>Detalhes técnicos</summary>
       <p>Exportação <code>{report.exportJobId}</code></p><p>SHA-256 <code>{report.exportSha256}</code></p>
     </details>
   </div>
@@ -119,15 +120,15 @@ function limitMessage(limit: Limit, profile: Profile, check: Check | null) {
   const reach = check?.withinLoudness ? 'ainda dentro da tolerância' : 'fora da tolerância'
   const gap = `O volume parou ${format(limit.shortfallLu, 'LU')} antes do alvo de ${format(profile.targetLufs, 'LUFS')}, ${reach}`
   return limit.reason === 'true-peak'
-    ? `${gap}: um ganho de ${format(limit.desiredGainDb, 'dB')} faria os picos passarem do teto de ${format(profile.maxTruePeakDbtp, 'dBTP')}. Para chegar ao alvo, repita com o limitador ou baixe os picos na mixagem.`
+    ? `${gap}: um ganho de ${format(limit.desiredGainDb, 'dB')} faria os picos passarem do teto de ${format(profile.maxTruePeakDbtp, 'dBTP')}. Para chegar ao alvo, repita segurando os sons mais altos ou baixe-os na edição.`
     : `${gap}: o ajuste vai no máximo a 24 dB, e o alvo pede ${format(limit.desiredGainDb, 'dB')}.`
 }
 
 function LevelValues({ label, reading, check }: { label: string; reading: Reading; check: Check }) {
   return <div><strong>{label}</strong>
     <ul>
-      <li>Loudness integrado · {format(reading.integratedLufs, 'LUFS')} · {assessment(check.withinLoudness)}</li>
-      <li>Pico verdadeiro · {format(reading.truePeakDbtp, 'dBTP')} · {assessment(check.withinPeak)}</li>
+      <li>Volume médio · {format(reading.integratedLufs, 'LUFS')} · {assessment(check.withinLoudness)}</li>
+      <li>Som mais alto · {format(reading.truePeakDbtp, 'dBTP')} · {assessment(check.withinPeak)}</li>
     </ul>
   </div>
 }
@@ -137,16 +138,16 @@ export function PauseCutReport({ path, alertLink, stage }: { path: string; alert
   const [reviewed, setReviewed] = useState(false)
   const [status, setStatus] = useState<'staged' | 'conflict' | ''>('')
   if (failure) return <p role="alert">{failure}</p>
-  if (!report) return <p role="status">Carregando bordas e escuta da pausa…</p>
+  if (!report) return <p role="status">Carregando a pausa…</p>
   const removedFrames = report.cutEndFrame - report.cutStartFrame
   return <div className="sequence-review-recovery">
-    <p>Bordas de fala na transcrição vinculada</p>
+    <p>O que é dito em volta da pausa</p>
     <ul>
-      <li>Antes · palavra {report.leftWord.index} · {report.leftWord.text} · fim em {format(report.leftWord.endSeconds, 's')}</li>
-      <li>Depois · palavra {report.rightWord.index} · {report.rightWord.text} · início em {format(report.rightWord.startSeconds, 's')}</li>
+      <li>Antes · «{report.leftWord.text}» · termina em {format(report.leftWord.endSeconds, 's')}</li>
+      <li>Depois · «{report.rightWord.text}» · começa em {format(report.rightWord.startSeconds, 's')}</li>
     </ul>
-    <p>Remover quadros {report.cutStartFrame}–{report.cutEndFrame} (fim exclusivo), {format(removedFrames / 30, 's')}.
-      Margem de pelo menos {report.marginFrames} quadros por borda.</p>
+    <p>Tira {format(removedFrames / 30, 's')}, de {spanText(report.cutStartFrame, report.cutEndFrame)}.
+      Sobra pelo menos {format(report.marginFrames / 30, 's')} de cada lado.</p>
     <AudioPair path={path + '/pause-cut'} before="Pausa original" after="Pausa encurtada" />
     {stage && <>
       <label className="sequence-audio-check"><input type="checkbox" checked={reviewed}
@@ -154,12 +155,12 @@ export function PauseCutReport({ path, alertLink, stage }: { path: string; alert
         Ouvi a emenda e conferi a fala e a intenção da pausa
       </label>
       <button type="button" className="secondary" disabled={!reviewed}
-        onClick={() => setStatus(stage(report.operations) ? 'staged' : 'conflict')}>Adicionar corte de pausa ao lote</button>
-      {status === 'staged' && <p role="status">Corte adicionado. Simule o lote antes de aplicar.</p>}
-      {status === 'conflict' && <p role="alert">Resolva o lote em andamento antes de carregar esta montagem.</p>}
+        onClick={() => setStatus(stage(report.operations) ? 'staged' : 'conflict')}>Encurtar esta pausa</button>
+      {status === 'staged' && <p role="status">A pausa está na lista de mudanças. Falta aplicar.</p>}
+      {status === 'conflict' && <p role="alert">Aplique ou tire as mudanças que esperam antes desta.</p>}
     </>}
-    <div><a href={alertLink}>Voltar ao alerta para editar a margem</a></div>
-    <details className="sequence-review-receipt"><summary>Identidade da transcrição</summary>
+    <div><a href={alertLink}>Voltar e deixar mais ou menos tempo</a></div>
+    <details className="sequence-review-receipt"><summary>Detalhes técnicos</summary>
       <p>Revisão <code>{report.transcriptRevisionId}</code></p><p>SHA-256 <code>{report.transcriptSha256}</code></p>
     </details>
   </div>
@@ -172,9 +173,9 @@ function AudioPair({ path, before, after }: { path: string; before: string; afte
   return <>
     <div className="sequence-review-recovery-players">
       <div><strong>{before}</strong><audio ref={first} aria-label={before} controls preload="metadata" src={API + path + '/before'}
-        onPlay={() => second.current?.pause()} onError={() => setFailure(`Falha no WAV ${before.toLowerCase()}.`)} /></div>
+        onPlay={() => second.current?.pause()} onError={() => setFailure(`O som «${before}» não abriu.`)} /></div>
       <div><strong>{after}</strong><audio ref={second} aria-label={after} controls preload="metadata" src={API + path + '/after'}
-        onPlay={() => first.current?.pause()} onError={() => setFailure(`Falha no WAV ${after.toLowerCase()}.`)} /></div>
+        onPlay={() => first.current?.pause()} onError={() => setFailure(`O som «${after}» não abriu.`)} /></div>
     </div>
     {failure && <p role="alert">{failure}</p>}
   </>

@@ -118,7 +118,7 @@ export type SequenceDocument = {
 export type SequenceRevision = { revision: RevisionInfo; document: SequenceDocument }
 export type ZoomPreset = 'in' | 'out' | 'punch-in' | 'progressive'
 export const zoomNames: Record<ZoomPreset, string> = {
-  in: 'Aproximar', out: 'Afastar', 'punch-in': 'Punch-in', progressive: 'Zoom progressivo',
+  in: 'Aproximar', out: 'Afastar', 'punch-in': 'Aproximar de uma vez', progressive: 'Aproximar devagar',
 }
 export type ZoomCapabilities = { presets: Record<ZoomPreset, { factor: number; rampFrames: number; requiresReturn: boolean }> }
 type ZoomWord = { transcriptRevisionId: string; contentHash: string; index: number }

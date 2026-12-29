@@ -1,18 +1,27 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import AutomationPanel from '../clip/AutomationPanel'
 import CandidateReviewPanel from '../clip/CandidateReviewPanel'
 import EditingSequence from '../sequence/EditingSequence'
-import { API, formatTime, request } from '../shared/projectMedia'
+import { ShelfPanel } from '../sequence/desk/DeskPanel'
+import { DeskContext } from '../sequence/desk/sequenceDesk'
+import { API, request } from '../shared/projectMedia'
 import type { Job, Project } from '../shared/projectMedia'
 import NewCutForm from './cuts/NewCutForm'
 import ProjectCuts from './cuts/ProjectCuts'
-import { clipCount } from './cuts/cutNames'
+import DeskHeader from './desk/DeskHeader'
+import EditorDesk from './desk/EditorDesk'
+import { useEditorDesk } from './desk/useEditorDesk'
 import SourceTranscript from './source/SourceTranscript'
 import type { Transcript } from './source/SourceTranscript'
 
 const activeJob = (job: Job) => job.status === 'queued' || job.status === 'running'
 
-export default function ProjectEditor({ projectId, onChanged }: { projectId: string; onChanged: () => Promise<void> }) {
+export default function ProjectEditor({ projectId, picker, onChanged }: {
+  projectId: string; onChanged: () => Promise<void>
+  /** The choice of another project, on the top of the screen. */
+  picker?: ReactNode
+}) {
   const path = '/projects/' + projectId
   const [project, setProject] = useState<Project | null>(null)
   const [transcript, setTranscript] = useState<Transcript | null>(null)
@@ -21,12 +30,8 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [job, setJob] = useState<Job | null>(null)
-  const player = useRef<HTMLVideoElement>(null)
-  const previewEnd = useRef<number | null>(null)
-  const [timelineDock, setTimelineDock] = useState<HTMLElement | null>(null)
-  const [inspectorDock, setInspectorDock] = useState<HTMLElement | null>(null)
-  const sourceSeconds = project?.durationSeconds ?? 0
-  const docks = useMemo(() => ({ timeline: timelineDock, inspector: inspectorDock, sourceSeconds }), [timelineDock, inspectorDock, sourceSeconds])
+  const state = useEditorDesk(project)
+  const { desk } = state
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const [next, processing] = await Promise.all([
@@ -98,19 +103,6 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
     }
   }
 
-  function previewCandidate(start: number, end: number) {
-    if (!player.current || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) return
-    previewEnd.current = end
-    player.current.currentTime = start
-    void player.current.play().catch(() => undefined)
-    player.current.scrollIntoView({ block: 'center' })
-  }
-
-  function inspectSequenceSource(start: number, end: number) {
-    previewCandidate(start, end)
-    player.current?.focus({ preventScroll: true })
-  }
-
   function transcribe() {
     return run(async () => {
       setJob(await request<Job>(path + '/transcribe', { method: 'POST' }))
@@ -118,56 +110,43 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
     })
   }
 
-  if (!project) return loadError
-    ? <p className="notice error" role="alert">{loadError}</p>
-    : <p className="workspace-loading" role="status">Carregando projeto…</p>
+  if (!project) return <div className="editor-desk">
+    <DeskHeader state={state} picker={picker} ready={false} />
+    {loadError ? <p className="notice error" role="alert">{loadError}</p> : <p className="workspace-loading" role="status">Carregando projeto…</p>}
+  </div>
 
   const clips = project.clips ?? []
   const transcriptionJob = job?.kind === 'transcribe' && activeJob(job) ? job : null
   const renderJob = job?.kind === 'render' && activeJob(job) ? job : null
+  const { area } = desk
+  const { cuts: panel } = state.place
+  // The progress is on the panel of each work. Away from it, one line keeps it in sight.
+  const away = transcriptionJob && (area !== 'edit' || desk.tool !== 'transcript') ? { job: transcriptionJob, name: 'Transcrevendo a fala', tool: 'transcript' }
+    : renderJob && (area !== 'cuts' || panel !== 'renders') ? { job: renderJob, name: 'Gerando um corte', tool: 'renders' } : null
 
-  return <section className="editor-page" aria-label={'Edição de ' + project.name}>
-    {(error || message) && <p className={error ? 'notice error' : 'notice'} role={error ? 'alert' : 'status'}>{error || message}</p>}
-    <div className="project-summary">
-      <h2>{project.name}</h2>
-      <p>{project.originalCreator || project.originalFileName} · {formatTime(project.durationSeconds)} · {project.width}×{project.height} · {clipCount(clips.length)} · {project.hasTranscript ? 'Transcrição pronta' : 'Sem transcrição'}</p>
-      <nav className="editor-jumps" aria-label="Etapas de edição">
-        <a href="#editing-transcription">Mesa de edição</a>
-        <a href="#editing-sequence">Sequência</a>
-        <a href="#editing-candidates">Candidatos</a>
-        <a href="#editing-cut">Novo corte</a>
-        <a href="#editing-renders">Cortes</a>
-      </nav>
-    </div>
-    <section className="edit-desk" id="editing-transcription" tabIndex={-1} aria-label="Fonte e transcrição">
-      <div className="player-card">
-        <div className="card-title"><span>Vídeo original</span><small>{project.width}×{project.height} · {project.videoCodec}</small></div>
-        <video ref={player} controls src={API + path + '/video'} onTimeUpdate={event => {
-          if (previewEnd.current !== null && event.currentTarget.currentTime >= previewEnd.current) {
-            event.currentTarget.pause()
-            previewEnd.current = null
-          }
-        }} />
+  return <DeskContext value={desk}>
+    <EditorDesk project={project} state={state} picker={picker} notices={<>
+      {(error || message) && <div className={error ? 'notice error' : 'notice'} role={error ? 'alert' : 'status'}>{error || message}</div>}
+      {away && <div className="desk-working"><progress aria-hidden="true" max={100} value={away.job.progress} /><span>{away.name} · {away.job.status === 'queued' ? 'na fila' : `${away.job.progress}%`}</span>
+        <button type="button" className="mini-button" onClick={() => desk.openTool(away.tool)}>Ver</button></div>}
+    </>} cuts={<>
+      <div hidden={panel !== 'renders'}>
+        <ProjectCuts project={project} segments={transcript?.segments} job={renderJob} busy={busy} onCancel={() => void run(cancelProcessing)} onRetry={clipId => void run(async () => {
+          setJob(await request<Job>('/clips/' + clipId + '/render', { method: 'POST' }))
+          setMessage('Corte na fila para gerar.')
+        })} onChanged={refresh} />
       </div>
-      <SourceTranscript project={project} transcript={transcript} job={transcriptionJob} busy={busy} onTranscribe={() => void transcribe()} onCancel={() => void run(cancelProcessing)} />
-      {/* Filled by the sequence: the version on screen shows its timeline and the selected piece next to the video. */}
-      <aside className="edit-inspector" aria-label="Trecho selecionado" ref={setInspectorDock} />
-      <div className="edit-timeline" ref={setTimelineDock} />
-    </section>
-
-    <div className="editor-panels">
-    <EditingSequence projectId={projectId} clips={clips} docks={docks} onInspectSource={inspectSequenceSource} />
-    <div id="editing-candidates" tabIndex={-1}>
-      <CandidateReviewPanel projectId={projectId} onPreview={previewCandidate} onPromoted={refresh} />
-    </div>
-
-    <NewCutForm project={project} busy={busy} run={run} onCreated={refresh} onMessage={setMessage} onError={setError} />
-
-    <ProjectCuts project={project} segments={transcript?.segments} job={renderJob} busy={busy} onCancel={() => void run(cancelProcessing)} onRetry={clipId => void run(async () => {
-      setJob(await request<Job>('/clips/' + clipId + '/render', { method: 'POST' }))
-      setMessage('Render na fila.')
-    })} onChanged={refresh} />
-    <AutomationPanel clipIds={clips.map(clip => clip.id)} />
-    </div>
-  </section>
+      <div id="editing-candidates" tabIndex={-1} hidden={panel !== 'candidates'}>
+        <CandidateReviewPanel projectId={projectId} onPreview={desk.inspectSource} onPromoted={refresh} />
+      </div>
+      <div hidden={panel !== 'new-cut'}>
+        <NewCutForm project={project} busy={busy} run={run} onCreated={refresh} onMessage={setMessage} onError={setError} />
+      </div>
+      <div id="editing-metrics" tabIndex={-1} hidden={panel !== 'metrics'}><AutomationPanel clipIds={clips.map(clip => clip.id)} /></div>
+    </>} />
+    <ShelfPanel tool="transcript">
+      <SourceTranscript project={project} transcript={transcript} job={transcriptionJob} busy={busy} onTranscribe={() => void transcribe()} onCancel={() => void run(cancelProcessing)} source={desk.source} />
+    </ShelfPanel>
+    <EditingSequence projectId={projectId} clips={clips} codec={project.videoCodec} />
+  </DeskContext>
 }

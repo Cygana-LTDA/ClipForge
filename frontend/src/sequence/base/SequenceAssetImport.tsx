@@ -56,7 +56,7 @@ export default function SequenceAssetImport<T extends { credit: AssetCredit }>({
       const result = await request<T>(catalog, { method: 'POST', body, signal: controller.signal })
       if (controller.signal.aborted) return
       onImported(result)
-      setNotice(`${result.credit.title} adicionado ao catálogo.`)
+      setNotice(`${result.credit.title} está no projeto.`)
       form.reset()
     } catch (reason) {
       if (!controller.signal.aborted) setError((reason as Error).message)
@@ -70,7 +70,7 @@ export default function SequenceAssetImport<T extends { credit: AssetCredit }>({
 
   return <>
     <details className="finish-details">
-      <summary>Importar arquivo autorizado</summary>
+      <summary>Trazer um arquivo deste computador</summary>
       <form className="sequence-form" onSubmit={upload}>
         <fieldset disabled={uploading}>
           <label>{fileLabel}<input name="file" type="file" accept={accept} required /></label>
@@ -83,20 +83,20 @@ export default function SequenceAssetImport<T extends { credit: AssetCredit }>({
           <label>Registro da autorização<textarea name="authorization" maxLength={1000} rows={2} required /></label>
           <label>Restrições de uso<textarea name="restrictions" maxLength={1000} rows={2} /></label>
           <div className="assembly-pair">
-            <label>URL da origem<input name="sourceUrl" type="url" maxLength={2048} /></label>
-            <label>URL da licença<input name="licenseUrl" type="url" maxLength={2048} /></label>
+            <label>Endereço de onde veio<input name="sourceUrl" type="url" maxLength={2048} /></label>
+            <label>Endereço da licença<input name="licenseUrl" type="url" maxLength={2048} /></label>
           </div>
           <label className="assembly-check"><input name="authorized" type="checkbox" required />Confirmo a autorização para usar este arquivo</label>
-          <button type="submit" className="secondary">Importar para o catálogo local</button>
+          <button type="submit" className="secondary">Trazer para o projeto</button>
         </fieldset>
       </form>
       {uploading && <button type="button" className="secondary" onClick={() => {
         pending.current?.abort()
         setUploading(false)
-        setNotice('Importação cancelada.')
-      }}>Cancelar importação</button>}
+        setNotice('Cancelado.')
+      }}>Cancelar</button>}
     </details>
-    {uploading && <p role="status">Importando e conferindo o arquivo…</p>}
+    {uploading && <p role="status">Copiando e conferindo o arquivo…</p>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
   </>

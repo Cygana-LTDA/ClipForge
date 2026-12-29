@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import ColorPanel from './ColorPanel'
 import type { Recording } from './ColorRecording'
 import type { FinishCapabilities, Operation, SequenceDocument } from '../sequence/base/sequenceAssembly'
@@ -27,11 +27,15 @@ export default function SequenceColorSection({ path, revisionId, document, capab
   const [open, setOpen] = useState<{ segmentId: string | null } | null>(null)
   const [recording, setRecording] = useState<Recording | null>(null)
   const { grade } = capabilities ?? {}
-  if (!capabilities || !grade || !document.segments.length) return null
-  const read = () => {
+  const ready = Boolean(grade && document.segments.length)
+  const read = useCallback(() => {
     setRecording({})
     readRecording(path).then(value => setRecording({ value }), (error: unknown) => setRecording({ error }))
-  }
+  }, [path])
+  // oxlint-disable-next-line react/set-state-in-effect
+  useEffect(() => { if (ready) read() }, [ready, read])
+  if (!capabilities || !grade || !document.segments.length)
+    return <p role="status">{capabilities ? 'Não há nenhum trecho para colorir nesta montagem.' : 'Carregando a cor…'}</p>
   const blocked = batchBlocksColor(batch)
   const whole = sequenceGrade(document, batch)
   const segments = document.segments.map((segment, index) => {
@@ -41,14 +45,13 @@ export default function SequenceColorSection({ path, revisionId, document, capab
   })
   const raw = recording?.value?.hint?.type === 'hdr' ? segments.filter(({ blind, settings }) => !blind && !settings?.grade?.layers.some(layer => isOn(layer) && isConversion(layer, grade))).length : 0
   const cannot = disabled || blocked || most < 1
-  return <details className="finish-details color-section" onToggle={event => { if (event.target === event.currentTarget && event.currentTarget.open && !recording) read() }}>
-    <summary>Cor</summary>
+  return <section className="color-section" aria-label="Cor">
     <p>Luz, branco, rodas, curvas e estilos, com o resultado na hora.</p>
-    {blocked && <p>O lote tem uma operação que muda os trechos ou o enquadramento. Aplique ou remova essa operação antes de mexer na cor.</p>}
+    {blocked && <p>Há uma mudança esperando que mexe nos trechos ou no recorte. Aplique ou tire essa mudança antes de mexer na cor.</p>}
     {raw > 0 && <p className="color-warning">A gravação é HDR, e {raw === 1 ? '1 trecho está' : `${raw} trechos estão`} sem conversão: as cores saem lavadas. Abra a cor de um trecho para converter {raw === 1 ? 'a gravação' : 'todos de uma vez'}.</p>}
-    <h4>A sequência inteira</h4>
+    <h4>O vídeo inteiro</h4>
     <ul><li><span>Por cima da cor de cada trecho<small>{whole ? count(whole) : 'sem ajuste'} · não alcança legendas, títulos, gráficos e B-roll</small></span>
-      <button type="button" className="secondary" disabled={cannot || !pictureAt(document, 0)} onClick={() => setOpen({ segmentId: null })}>Abrir a cor da sequência</button></li></ul>
+      <button type="button" className="secondary" disabled={cannot || !pictureAt(document, 0)} onClick={() => setOpen({ segmentId: null })}>Abrir a cor do vídeo</button></li></ul>
     <h4>Cada trecho</h4>
     <ul>
       {segments.map(({ segment, index, settings, blind }) => <li key={segment.id}><span>{index + 1} · {segment.label}
@@ -58,5 +61,5 @@ export default function SequenceColorSection({ path, revisionId, document, capab
     {open && <ColorPanel path={path} revisionId={revisionId} document={document} segmentId={open.segmentId} capabilities={{ ...capabilities, grade }} batch={batch} most={most}
       recording={recording ?? {}} onReadRecording={read}
       onSave={onSave} onStage={operations => { onStage(operations); setOpen(null) }} onClose={() => setOpen(null)} />}
-  </details>
+  </section>
 }

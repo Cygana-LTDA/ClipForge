@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import { after, test } from 'node:test'
+import { browser, openPage } from './support/browserPage.ts'
+
+/** The editing screen with a version open: one screen, an item that opens its options, and changes that wait until they are saved. */
+let page: Awaited<ReturnType<typeof openPage>>
+const skip = !browser && 'o navegador da animação não está instalado'
+let opened = 0
+const open = async (rest = '', ready = '.timeline-item') => { await page.open(`?n=${++opened}${rest}`); await page.until(`document.querySelector(${JSON.stringify(ready)})`) }
+if (browser) {
+  page = await openPage('editingDesk.tsx')
+  after(() => page.close())
+  await open()
+}
+const text = (selector: string) => page.evaluate<string>(`document.querySelector(${JSON.stringify(selector)})?.textContent ?? ''`)
+const tool = (id: string, inside = '') => page.click(`document.querySelector(${JSON.stringify(`${inside} [data-tool="${id}"]`)})`)
+const items = () => page.evaluate<number>('document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length')
+
+test('the screen fits the window in every area, and only its columns scroll', { skip }, async () => {
+  for (const [width, height] of [[1600, 900], [1366, 768], [1280, 720]]) {
+    await page.resize({ width, height })
+    for (const anchor of ['editing-sequence', 'editing-color', 'editing-review', 'editing-renders', 'editing-cut']) {
+      await page.evaluate(`location.hash = ${JSON.stringify(anchor)}`)
+      await page.settle()
+      const size = await page.evaluate<{ page: number[]; out: string[] }>(`({ page: [document.documentElement.scrollHeight, document.documentElement.scrollWidth],
+        out: [...document.querySelectorAll('.desk > :not([hidden])')].filter(region => { const box = region.getBoundingClientRect(); return box.right > innerWidth + 1 || box.bottom > innerHeight + 1 || region.scrollWidth > region.clientWidth + 1 }).map(region => region.className) })`)
+      assert.deepEqual(size, { page: [height, width], out: [] }, `${width}×${height}, ${anchor}`)
+    }
+  }
+  await page.resize()
+})
+
+test('clicking an item of the timeline opens its options', { skip }, async () => {
+  await open()
+  await page.click('document.querySelectorAll(".timeline-lane[data-kind=audio] .timeline-item")[1]')
+  assert.match(await text('.sequence-options h3'), /Áudio · Trecho 2/)
+  assert.equal(await page.evaluate('document.querySelectorAll(".timeline-item[aria-pressed=true]").length'), 1)
+  assert.ok(await page.evaluate('Boolean(document.querySelector(".options-nearby [data-tool=voice]"))'))
+})
+
+test('a change is seen at once, waits, and is only saved by «Aplicar»', { skip }, async () => {
+  await open()
+  await tool('split', '.timeline-bar')
+  await page.click('document.querySelector(".sequence-options button[type=submit]")')
+  await page.until('document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length === 4')
+  assert.match(await text('.timeline-bar h3'), /ainda não gravado/)
+  assert.match(await text('.pending-changes'), /1 mudança espera.*Dividir · trecho 1 · em 0:05,0/s)
+  assert.deepEqual(await page.evaluate('window.asked.map(({ url, operations }) => [url, operations.length])'), [['preview', 1]])
+  // It waits in the other areas too.
+  await page.evaluate('location.hash = "editing-review"')
+  await page.settle()
+  assert.ok(await page.evaluate('document.querySelector(".pending-changes").getBoundingClientRect().height > 0'))
+  await page.click('document.querySelector(".pending-changes .primary")')
+  await page.until('location.search.includes("sequenceRevision=r3")')
+  assert.equal(await page.evaluate('location.hash'), '#editing-review')
+  await page.until('!document.querySelector(".pending-changes")')
+})
+
+test('«Desfazer» takes the last change away, and with none it goes back a version', { skip }, async () => {
+  await open()
+  await tool('split', '.timeline-bar')
+  await page.click('document.querySelector(".sequence-options button[type=submit]")')
+  await page.until('document.querySelector(".pending-changes .primary:enabled")')
+  await tool('undo', '.desk-actions')
+  await page.until('!document.querySelector(".pending-changes")')
+  assert.equal(await items(), 3)
+  await tool('undo', '.desk-actions')
+  await page.until('window.asked.at(-1).url === "apply"')
+  assert.deepEqual(await page.evaluate('window.asked.at(-1).operations'), [{ op: 'undo' }])
+  await page.until('document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length === 1')
+})
+
+test('a change that the server refuses says why, cannot be applied and gives its place to the next', { skip }, async () => {
+  await open()
+  await page.evaluate('window.refuse = "Este trecho é curto demais."')
+  await tool('split', '.timeline-bar')
+  await page.click('document.querySelector(".sequence-options button[type=submit]")')
+  await page.until('document.querySelector(".pending-changes [role=alert]")')
+  assert.equal(await text('.pending-changes [role=alert]'), 'Este trecho é curto demais.')
+  assert.equal(await page.evaluate('document.querySelector(".pending-changes .primary").disabled'), true)
+  await page.click('document.querySelector(".sequence-options button[type=submit]")')
+  await page.until('document.querySelector(".pending-changes .primary:enabled")')
+  assert.equal(await page.evaluate('document.querySelectorAll(".pending-changes ol > li").length'), 1)
+})
+
+test('Ctrl K finds a tool by any word and opens its form with the keyboard in it', { skip }, async () => {
+  await open()
+  await page.key('k', { ctrl: true })
+  await page.until('document.querySelector(".tool-search[open]")')
+  await page.write('tesoura')
+  assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".tool-search .tool-card")].map(card => card.dataset.tool)'), ['split'])
+  await page.click('document.querySelector(".tool-search .tool-card")')
+  await page.until('!document.querySelector(".tool-search") && document.activeElement.matches(".sequence-form")')
+  assert.match(await text('.sequence-options h4'), /Dividir/)
+})
+
+test('without a version, what needs one says so, and the way to start is there', { skip }, async () => {
+  await open('&empty', '.sequence-start')
+  await page.click('[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === "Trechos")')
+  assert.equal(await page.evaluate('document.querySelector(".desk-shelf [data-tool=split]").disabled'), true)
+  assert.match(await text('.desk-shelf [data-tool=split]'), /Comece uma montagem primeiro/)
+  await page.click('document.querySelector(".desk-timeline .sequence-start button")')
+  await page.until('document.querySelector(".desk-shelf [name=versionName]")')
+})

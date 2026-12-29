@@ -29,23 +29,26 @@ export default function EditingStudio({ projectId }: { projectId?: string }) {
   }, [loadProjects])
 
   const selected = projects?.find(project => project.id.toLowerCase() === projectId)
+  const failure = error && <div className="notice error">
+    <span role="alert">Não foi possível listar os projetos. {error}</span>
+    <button type="button" className="secondary" onClick={() => void loadProjects()}>Tentar novamente</button>
+  </div>
+  if (projectId) return <EditingShell>
+    <main className="editing-main">
+      {failure}
+      <ProjectEditor key={projectId} projectId={projectId} onChanged={loadProjects} picker={projects?.length ? <label className="desk-picker"><span className="visually-hidden">Projeto para editar</span>
+        <select value={projectId} onChange={event => navigate(projectPath(event.target.value))}>
+          {!selected && <option value={projectId}>Projeto atual</option>}
+          {projects.map(project => <option key={project.id} value={project.id.toLowerCase()}>{project.name}</option>)}
+        </select>
+      </label> : undefined} />
+    </main>
+  </EditingShell>
   return <EditingShell>
-    <main className={projectId && 'editing-main'}>
-      <header className="topbar editing-header">
-        {projectId && <a className="back-link" href={workspacePaths.editing}>← Escolher outro projeto</a>}
-        <h1>Edição</h1>
-        {projectId && projects?.length ? <label className="editing-picker">Projeto para editar
-          <select value={projectId} onChange={event => navigate(projectPath(event.target.value))}>
-            {!selected && <option value={projectId}>Projeto atual</option>}
-            {projects.map(project => <option key={project.id} value={project.id.toLowerCase()}>{project.name}</option>)}
-          </select>
-        </label> : null}
-      </header>
-      {error && <div className="notice error">
-        <span role="alert">Não foi possível listar os projetos. {error}</span>
-        <button type="button" className="secondary" onClick={() => void loadProjects()}>Tentar novamente</button>
-      </div>}
-      {projectId ? <ProjectEditor key={projectId} projectId={projectId} onChanged={loadProjects} /> : <section className="editing-sources" aria-labelledby="editing-sources-title">
+    <main>
+      <header className="topbar editing-header"><h1>Edição</h1></header>
+      {failure}
+      <section className="editing-sources" aria-labelledby="editing-sources-title">
         <h2 id="editing-sources-title">Projetos disponíveis</h2>
         {projects == null && !error && <p className="workspace-loading" role="status">Carregando projetos…</p>}
         {projects?.length === 0 && <p>Importe um vídeo em <a href={workspacePaths.projects}>Projetos</a> para começar a edição.</p>}
@@ -58,7 +61,7 @@ export default function EditingStudio({ projectId }: { projectId?: string }) {
             </a>
           </li>)}
         </ul>}
-      </section>}
+      </section>
     </main>
   </EditingShell>
 }

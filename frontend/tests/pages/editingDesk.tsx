@@ -1,0 +1,61 @@
+/**
+ * The whole of a project in Edição, with a server of make-believe: a version with three stretches, that takes the changes and saves them
+ * (tests/editingDesk.test.ts). `?empty`: no version yet. `window.refuse`: what the server answers to the next change, as an error.
+ */
+import { createRoot } from 'react-dom/client'
+import EditingShell from '../../src/editing/EditingShell'
+import ProjectEditor from '../../src/editing/ProjectEditor'
+import type { Operation } from '../../src/sequence/base/sequenceAssembly'
+import '../../src/index.css'
+import '../../src/App.css'
+import '../../src/Workspace.css'
+import '../../src/editing/EditingStudio.css'
+
+type Stretch = [id: string, start: number, end: number]
+declare global { interface Window { ready?: boolean; refuse: string; asked: { url: string; operations: Operation[]; name: string }[]; slow: boolean } }
+const query = new URLSearchParams(location.search)
+window.asked = []
+// The page is a file, and its address may only change after the «?».
+const push = history.pushState.bind(history)
+history.pushState = (state, unused, to) => { const { search, hash } = new URL(String(to), 'http://page'); push(state, unused, search + hash) }
+window.refuse = ''
+const versionOf = (number: number) => ({ id: `r${number}`, number, name: number === 1 ? 'Primeira' : `Versão ${number}`, parentRevisionId: number > 1 ? `r${number - 1}` : null, restoredFromRevisionId: null, createdAt: '' })
+const documentOf = (stretches: Stretch[]) => ({
+  schema: 'clipforge.sequence-document', version: 2, sequenceId: 's', name: 'x', frameRate: { numerator: 30, denominator: 1 }, audioSampleRate: 48000, durationFrames: 900,
+  source: { projectId: 'p', fileName: 'fonte.mp4', sha256: 'abc', originMicroseconds: 0, durationMicroseconds: 3e7, streams: [{ index: 0, kind: 'video', timeBase: { numerator: 1, denominator: 30 }, startPts: 0, durationTicks: 900 }, { index: 1, kind: 'audio', timeBase: { numerator: 1, denominator: 48000 }, startPts: 0, durationTicks: 1440000, sampleRate: 48000 }] },
+  segments: stretches.map(([id, startFrame, endFrame]) => ({ id, label: 'fonte.mp4', startFrame, endFrame, sourceStartSeconds: startFrame / 30, sourceEndSeconds: endFrame / 30, editRevisionId: null, clipId: null, transcript: null })),
+  tracks: [
+    { id: 'video', kind: 'video', unit: 'frame', items: stretches.map(([id, start, end]) => ({ id: `${id}:video`, segmentId: id, start, end, source: { streamIndex: 0, startPts: start, endPts: end } })) },
+    { id: 'audio', kind: 'audio', unit: 'sample', items: stretches.map(([id, start, end]) => ({ id: `${id}:audio`, segmentId: id, start: start * 1600, end: end * 1600, source: { streamIndex: 1, startPts: start * 1600, endPts: end * 1600 } })) },
+    { id: 'captions', kind: 'captions', unit: 'frame', items: [] }],
+  assembly: { durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],
+    segments: stretches.map(([id, startFrame]) => ({ input: { id, label: 'fonte.mp4', captions: [] }, startFrame, video: { trackId: 'video', fade: null }, audio: { trackId: 'audio', fade: null }, captionsEnabled: true })) },
+})
+const versions: Stretch[][] = [[['a', 0, 900]], [['a', 0, 300], ['b', 300, 600], ['c', 600, 900]]]
+let current = query.has('empty') ? 0 : versions.length
+const apply = (stretches: Stretch[], operations: Operation[]) => operations.reduce<Stretch[]>((now, step) => step.op === 'split'
+  ? now.flatMap(([id, start, end]): Stretch[] => id === step.segmentId ? [[id, start, step.atFrame], [step.newSegmentId, step.atFrame, end]] : [[id, start, end]])
+  : step.op === 'undo' ? versions[current - 2] : now, stretches)
+const project = { id: 'p', name: 'Gravação', originalFileName: 'fonte.mp4', durationSeconds: 30, width: 1920, height: 1080, fps: 30, videoCodec: 'h264', hasAudio: true, fileSizeBytes: 1, hasTranscript: true, clips: [] }
+
+window.fetch = async (url, init) => {
+  const path = String(url).replace(/^.*\/api/, '')
+  if (path === '/projects/p') return Response.json(project)
+  if (path === '/projects/p/jobs/active') return Response.json({ job: null })
+  if (path === '/projects/p/transcript') return Response.json({ language: 'pt', segments: [{ start: 2, end: 4, text: 'Primeira frase.' }, { start: 12, end: 15, text: 'Segunda frase.' }] })
+  if (path === '/projects/p/sequence') return Response.json({ id: current ? 's' : null, currentRevisionId: current ? `r${current}` : null, history: versions.slice(0, current).map((_, index) => versionOf(index + 1)).reverse() })
+  const revision = /^\/projects\/p\/sequence\/revisions\/r(\d+)$/.exec(path)
+  if (revision) return Response.json({ revision: versionOf(Number(revision[1])), document: documentOf(versions[Number(revision[1]) - 1]) })
+  if (/\/reviews$/.test(path)) return Response.json([])
+  if (/\/operations\/(preview|apply)$/.test(path)) {
+    const { operations, name } = JSON.parse(init!.body as string) as { operations: Operation[]; name: string }
+    window.asked.push({ url: path.split('/').at(-1)!, operations, name })
+    if (window.refuse) { const error = window.refuse; window.refuse = ''; return Response.json({ error }, { status: 400 }) }
+    const next = apply(versions[current - 1], operations)
+    if (path.endsWith('apply')) { versions.push(next); current = versions.length }
+    return Response.json({ revision: path.endsWith('apply') ? versionOf(current) : null, document: documentOf(next), diff: { beforeFrames: 900, afterFrames: 900, segments: { added: ['x'], removed: [], changed: [] }, tracks: { added: [], removed: [], changed: [] } } })
+  }
+  return Response.json({ error: 'Fora deste teste.' }, { status: 503 })
+}
+createRoot(document.getElementById('root')!).render(<EditingShell><main className="editing-main"><ProjectEditor projectId="p" onChanged={async () => {}} /></main></EditingShell>)
+document.fonts.ready.then(() => { window.ready = true })

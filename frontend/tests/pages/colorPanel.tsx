@@ -133,4 +133,4 @@ function Page() {
     onSave={async operations => { window.saved.push(operations); return query.has('saving') ? new Promise(done => { window.endSave = done }) : null }} onStage={operations => setBatch([...batch, ...operations])} /></EditingShell>
 }
 createRoot(document.getElementById('root')!).render(<Page />)
-document.fonts.ready.then(() => { document.querySelector('details')!.open = true; window.ready = true })
+document.fonts.ready.then(() => { window.ready = true })

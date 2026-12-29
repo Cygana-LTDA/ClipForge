@@ -5,7 +5,7 @@ import { isRefusal, request } from '../shared/projectMedia'
 import type { Clip } from '../shared/projectMedia'
 import type { SegmentInput, SequenceDocument, SequenceRevision } from './base/sequenceAssembly'
 import type { RecordActivity } from '../shared/editorActivity'
-import SequenceCutVersions from './SequenceCutVersions'
+import SequenceCutVersions from './options/SequenceCutVersions'
 import SequencePictureFit from './base/SequencePictureFit'
 import { formatLabel } from '../animation/documentFormat'
 import { DEFAULT_FRAME_FORMAT, frameFormat } from '../shared/frameFormats'
@@ -39,7 +39,7 @@ export default function SequenceVersionForm({ path, projectId, current, clips, c
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = String(new FormData(event.currentTarget).get('versionName') ?? '').trim()
-    if (!name) { setFailure('Informe um nome para a versão.'); return }
+    if (!name) { setFailure('Dê um nome a esta versão.'); return }
     originalId.current ??= crypto.randomUUID()
     const segments: SegmentInput[] = mode === 'clips'
       ? draft.map(({ id, editRevisionId }) => ({ id, editRevisionId })) : [{ id: originalId.current, editRevisionId: null }]
@@ -66,19 +66,19 @@ export default function SequenceVersionForm({ path, projectId, current, clips, c
   return <form className="sequence-form" onSubmit={submit}>
     <fieldset disabled={busy}>
       <label>Nome da versão<input name="versionName" required maxLength={120} /></label>
-      {document ? <p>Formato: {formatLabel(frameFormat(document.format))}, escolhido na primeira versão. Para o outro formato, use outro projeto.</p> :
+      {document ? <p>Formato {formatLabel(frameFormat(document.format))}, escolhido na primeira versão. Para o outro, use outro projeto.</p> :
         <FormatChoice capabilities={capabilities} value={format} onChange={setFormat} />}
-      <label>Conteúdo da versão<select value={mode} onChange={event => setMode(event.target.value)}>
-        <option value="original">Original inteiro</option><option value="clips" disabled={!clips.length}>Revisões salvas de cortes</option>
+      <label>O que entra<select value={mode} onChange={event => setMode(event.target.value)}>
+        <option value="original">A gravação inteira</option><option value="clips" disabled={!clips.length}>Cortes que você já fez</option>
       </select></label>
       {mode === 'clips' && <>
-        <label>Corte do projeto<select value={clipId} onChange={event => setClipId(event.target.value)}>
-          <option value="">Escolher corte</option>
+        <label>Qual corte<select value={clipId} onChange={event => setClipId(event.target.value)}>
+          <option value="">Escolha um corte</option>
           {clips.map(clip => <option value={clip.id} key={clip.id}>{clip.sequenceNumber} · {clip.title}</option>)}
         </select></label>
         {clipId && <SequenceCutVersions key={clipId} clipId={clipId} canAdd={draft.length < 50} onAdd={revision => {
           const title = clips.find(clip => clip.id === clipId)?.title ?? ''
-          setDraft(previous => [...previous, { id: crypto.randomUUID(), editRevisionId: revision.id, label: `${title} · revisão ${revision.revisionNumber}` }])
+          setDraft(previous => [...previous, { id: crypto.randomUUID(), editRevisionId: revision.id, label: `${title} · v${revision.revisionNumber}` }])
         }} />}
         {draft.length > 0 && <ol className="sequence-draft" aria-label="Ordem dos cortes na nova versão">
           {draft.map((segment, index) => <li key={segment.id}>
@@ -89,10 +89,10 @@ export default function SequenceVersionForm({ path, projectId, current, clips, c
         </ol>}
       </>}
       {pictures.length > 0 && (document || asked) && <SequencePictureFit label="Gravação que não tem a forma da tela"
-        none={savedPicture ? 'Manter a escolha da sequência' : 'Sem escolha'} choices={pictures} value={picture} onChange={setPicture} />}
-      <button type="submit" className="primary" disabled={mode === 'clips' && !draft.length}>Salvar versão</button>
+        none={savedPicture ? 'Deixar como está' : 'Sem escolha'} choices={pictures} value={picture} onChange={setPicture} />}
+      <button type="submit" className="primary" disabled={mode === 'clips' && !draft.length}>Gravar esta versão</button>
     </fieldset>
-    {busy && <p role="status">Verificando o original e salvando a versão…</p>}
+    {busy && <p role="status">Conferindo a gravação e gravando a versão…</p>}
     {failure && <p role="alert">{failure}</p>}
   </form>
 }

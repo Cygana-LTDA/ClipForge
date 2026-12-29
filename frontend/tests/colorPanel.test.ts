@@ -201,7 +201,7 @@ test('the conversion waits for the person, goes to every segment and is not aske
 test('the colour of the sequence goes over the one of the segment, each with its own clock', { skip }, async () => {
   const moving = { ...adjust, layers: [{ id: 'a', type: 'adjust', keys: { exposure: [{ frame: 0, value: 0, curve: 'linear' }, { frame: 80, value: 1, curve: 'linear' }] } }] }
   await page.open(`?grade=${encodeURIComponent(JSON.stringify(moving))}`)
-  await page.click(button('Abrir a cor da sequência'))
+  await page.click(button('Abrir a cor do vídeo'))
   await page.until(`${panel}?.open`)
   await page.click(named('Exposição'))
   await page.key('ArrowUp')
@@ -754,7 +754,7 @@ test('a copy warns that the window may fall elsewhere, a .cube does not take it,
   assert.match(await page.evaluate<string>('document.querySelector("[aria-label=\'Exportar a cor\']").textContent'), /não guarda lugar na imagem\. «Correção» tem máscara/)
   assert.equal(await page.evaluate(`Boolean(${button('Exportar .cube')})`), false)
   await page.key('Escape')
-  await page.click(button('Abrir a cor da sequência'))
+  await page.click(button('Abrir a cor do vídeo'))
   await page.until(`${panel}?.open`)
   assert.equal(await page.evaluate('document.querySelector(".color-mask")'), null)
 })

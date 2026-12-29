@@ -1,0 +1,17 @@
+/* A strip across the screen, amber at the edge: what waits here is not in any version yet. */
+.pending-changes { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .75rem; padding: .375rem .75rem; border-top: 1px solid var(--workspace-black); box-shadow: inset .1875rem 0 0 var(--workspace-accent); background: var(--workspace-raised); font-size: .8125rem; }
+.pending-changes:focus { outline: none; }
+.pending-changes:focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: -2px; }
+.pending-changes p { margin: 0; color: var(--workspace-soft); }
+.pending-changes ol { display: flex; flex: 1 1 14rem; flex-wrap: wrap; gap: .25rem; max-height: 3.875rem; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.pending-changes li { max-width: 100%; }
+.pending-changes ol > li { display: flex; align-items: center; min-width: 0; padding-left: .625rem; border-radius: 1rem; background: var(--workspace-hover); }
+.pending-changes ol > li[data-refused] { background: var(--workspace-danger-soft); color: var(--workspace-danger); }
+.pending-changes ol span { overflow: hidden; max-width: 22rem; text-overflow: ellipsis; white-space: nowrap; }
+.pending-changes ol button { width: 1.625rem; height: 1.625rem; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1rem; cursor: pointer; }
+.pending-changes ol button:hover:not(:disabled) { background: var(--workspace-hover-strong); }
+.pending-error { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .75rem; }
+.pending-warnings { width: 100%; max-height: 3.5rem; margin: 0; padding-left: 1.125rem; overflow: auto; color: var(--workspace-warning); }
+.pending-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-left: auto; }
+.pending-actions label { display: flex; align-items: center; gap: .4375rem; color: var(--workspace-soft); font-weight: 400; white-space: nowrap; }
+.pending-actions input { width: 11rem; min-height: 2rem; padding-block: .25rem; }

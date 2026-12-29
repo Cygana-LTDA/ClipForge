@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { readLocation, subscribeLocation } from '../shared/navigation'
 import { isRefusal, request } from '../shared/projectMedia'
 import type { Clip } from '../shared/projectMedia'
 import type { RevisionInfo, SequenceRevision } from './base/sequenceAssembly'
-import { useActivityArea, useEditorActivity } from '../shared/editorActivity'
+import { useEditorActivity } from '../shared/editorActivity'
 import EditorActivityStatus from '../shared/EditorActivityStatus'
+import { DeskActivity, Docked, ShelfPanel } from './desk/DeskPanel'
+import { useDesk } from './desk/sequenceDesk'
+import ToolButton from './tools/ToolButton'
+import SequenceHistory from './SequenceHistory'
 import SequenceRevisionView from './SequenceRevisionView'
-import type { SequenceDocks } from './SequenceTimeline'
 import SequenceVersionForm from './SequenceVersionForm'
 import SourcePiecesPanel from './SourcePiecesPanel'
 import { editSelection, revisionLink } from './sequenceVersions'
@@ -15,17 +18,16 @@ import './EditingSequence.css'
 
 type SequenceState = { id: string | null; currentRevisionId: string | null; history: RevisionInfo[] }
 
-export default function EditingSequence({ projectId, clips, docks, onInspectSource }: {
-  projectId: string; clips: Clip[]; docks: SequenceDocks; onInspectSource: (start: number, end: number) => void
-}) {
+/** The sequence of a project: which version is on screen, and the panels about all of them. It draws nothing where it is: everything goes to the desk. */
+export default function EditingSequence({ projectId, clips, codec }: { projectId: string; clips: Clip[]; codec: string }) {
   const path = `/projects/${projectId}/sequence`
+  const desk = useDesk()
   const location = useSyncExternalStore(subscribeLocation, readLocation)
   const requested = new URL(location).searchParams.get('sequenceRevision') || ''
   const [state, setState] = useState<SequenceState | null>(null)
   const [loadFailure, setLoadFailure] = useState('')
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
-  const panel = useRef<HTMLElement>(null)
   const record = useEditorActivity('sequence', projectId)
   const capabilities = useSequenceCapabilities(path)
 
@@ -47,17 +49,9 @@ export default function EditingSequence({ projectId, clips, docks, onInspectSour
     return () => controller.abort()
   }, [load])
 
-  const directLink = Boolean(requested)
-  useEffect(() => {
-    if (directLink) {
-      panel.current?.scrollIntoView({ block: 'start' })
-      panel.current?.focus({ preventScroll: true })
-    }
-  }, [directLink, requested])
-
   async function save() {
     await load()
-    setNotice('Versão salva no histórico.')
+    setNotice('Versão gravada.')
   }
 
   async function select(id: string) {
@@ -70,7 +64,7 @@ export default function EditingSequence({ projectId, clips, docks, onInspectSour
       }))
       record('command', 'select-version', state.currentRevisionId)
       await load()
-      setNotice('Versão atualizada.')
+      setNotice('Esta é a versão atual agora.')
     } catch (reason) {
       if (isRefusal(reason)) record('refusal', 'select-version', state.currentRevisionId)
       setLoadFailure((reason as Error).message)
@@ -79,53 +73,36 @@ export default function EditingSequence({ projectId, clips, docks, onInspectSour
 
   const viewed = requested || state?.currentRevisionId || ''
   const history = new Map(state?.history.map(version => [version.id, version]))
-  const knownRevision = history.has(viewed)
-  useActivityArea(panel, 'sequence', projectId, knownRevision ? viewed : null)
-  // The docks are outside the panel, and work on them is work on the sequence too.
-  useActivityArea(useMemo(() => ({ current: docks.timeline }), [docks]), 'sequence', projectId, knownRevision ? viewed : null)
-  useActivityArea(useMemo(() => ({ current: docks.inspector }), [docks]), 'sequence', projectId, knownRevision ? viewed : null)
+  const known = history.has(viewed)
   let effective = history.get(viewed)
   while (effective?.restoredFromRevisionId) effective = history.get(effective.restoredFromRevisionId)
+  const empty = state !== null && !viewed
+  const { setVersion } = desk
+  useEffect(() => { if (empty) setVersion({ kind: 'none', undo: null }) }, [empty, setVersion])
+  const start = <div className="sequence-start"><p>Ainda não há nenhuma montagem deste vídeo.</p>
+    <ToolButton id="new-version" name="Começar uma montagem" main onClick={() => desk.openTool('new-version')} /></div>
 
-  return <section ref={panel} className="card sequence-panel" id="editing-sequence" tabIndex={-1} aria-labelledby="sequence-title">
-    <header className="sequence-heading">
-      <h2 id="sequence-title">Sequência de edição</h2>
-      {state?.history.length ? <a href={revisionLink(projectId)}>Abrir versão atual</a> : null}
-    </header>
-    {loadFailure && <div className="sequence-feedback">
-      <p role="alert">{loadFailure}</p>
-      <button type="button" className="secondary" onClick={() => void load()}>Recarregar histórico</button>
-    </div>}
-    {notice && <p className="sequence-status" role="status">{notice}</p>}
-    {!state && !loadFailure && <p role="status">Carregando histórico da sequência…</p>}
+  return <>
+    <DeskActivity projectId={projectId} revisionId={known ? viewed : null} />
+    {(loadFailure || notice || pending) && <Docked to="pending"><div className="sequence-feedback">
+      {loadFailure ? <><p role="alert">{loadFailure}</p>
+        <button type="button" className="secondary" onClick={() => void load()}>Recarregar as versões</button></>
+        : <p role="status">{pending ? 'Trocando de versão…' : notice}</p>}
+    </div></Docked>}
+    {!state && !loadFailure && <Docked to="timeline"><p className="timeline-empty" role="status">Abrindo a montagem…</p></Docked>}
     {state && <>
-      {state.history.length > 0 && <details className="sequence-history" open>
-        <summary>Histórico de versões</summary>
-        <ol aria-label="Versões da sequência">
-          {state.history.map(version => <li key={version.id}>
-            <a href={revisionLink(projectId, version.id)} aria-current={version.id === viewed ? 'true' : undefined}>
-              v{version.number} · {version.name}
-            </a>
-            <small>{version.restoredFromRevisionId
-              ? `Restaura a v${history.get(version.restoredFromRevisionId)?.number ?? '—'}`
-              : version.parentRevisionId && `Derivada da v${history.get(version.parentRevisionId)?.number ?? '—'}`}</small>
-            {version.id === state.currentRevisionId ? <span className="sequence-current">Atual</span> :
-              <button type="button" className="mini-button" disabled={pending} aria-label={`Definir versão ${version.number} como atual`}
-                onClick={() => void select(version.id)}>Definir como atual</button>}
-          </li>)}
-        </ol>
-      </details>}
-      {pending && <p role="status">Selecionando versão…</p>}
-      {viewed && !knownRevision && <p role="alert">Esta versão não está no histórico do projeto. <a href={revisionLink(projectId)}>Abrir sequência do projeto</a></p>}
-      {viewed && knownRevision && <SequenceRevisionView key={viewed} path={path} id={viewed}
-        projectId={projectId} docks={docks} current={state.currentRevisionId} clips={clips} history={state.history} capabilities={capabilities} canUndo={Boolean(effective?.parentRevisionId)}
-        onReload={load} onSaved={save} onActivity={record} onInspectSource={onInspectSource} />}
-      {!viewed && <>
-        <p>Ainda não há versões da sequência.</p>
-        <SequenceVersionForm path={path} projectId={projectId} current={state.currentRevisionId} clips={clips} capabilities={capabilities} onActivity={record} onSaved={save} />
+      <ShelfPanel tool="history"><SequenceHistory projectId={projectId} versions={state.history} viewed={viewed} current={state.currentRevisionId} busy={pending} onSelect={id => void select(id)} /></ShelfPanel>
+      {viewed && !known && <Docked to="timeline"><p className="timeline-empty" role="alert">Esta versão não está no histórico do projeto. <a href={revisionLink(projectId)}>Abrir a montagem do projeto</a></p></Docked>}
+      {viewed && known && <SequenceRevisionView key={viewed} path={path} id={viewed} projectId={projectId} current={state.currentRevisionId} clips={clips} history={state.history}
+        capabilities={capabilities} canUndo={Boolean(effective?.parentRevisionId)} busy={pending} onReload={load} onSaved={save} onActivity={record} onRestore={() => void select(viewed)} />}
+      {empty && <>
+        {(['timeline', 'color', 'review'] as const).map(dock => <Docked key={dock} to={dock}>{start}</Docked>)}
+        <ShelfPanel tool="new-version">
+          <SequenceVersionForm path={path} projectId={projectId} current={state.currentRevisionId} clips={clips} capabilities={capabilities} onActivity={record} onSaved={save} />
+        </ShelfPanel>
       </>}
-      <SourcePiecesPanel projectId={projectId} />
-      <EditorActivityStatus surface="sequence" projectId={projectId} />
     </>}
-  </section>
+    <ShelfPanel tool="source"><SourcePiecesPanel projectId={projectId} codec={codec} /></ShelfPanel>
+    <ShelfPanel tool="activity"><EditorActivityStatus surface="sequence" projectId={projectId} open /></ShelfPanel>
+  </>
 }

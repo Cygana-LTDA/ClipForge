@@ -1,55 +1,59 @@
 import { useState } from 'react'
-import { zoomNames } from '../base/sequenceAssembly'
 import type { Segment, ZoomCapabilities, ZoomPreset } from '../base/sequenceAssembly'
+import { zoomNames } from '../base/sequenceAssembly'
 import SequenceCurveField from '../base/SequenceCurveField'
 import SequenceWordPicker from '../base/SequenceWordPicker'
+import NumberField from '../base/NumberField'
+import { TimeField } from '../base/SequenceTimeFields'
+import ToolChoices from '../tools/ToolChoices'
+import type { ToolId } from '../tools/tools'
 
-export default function SequenceZoomFields({ segment, capabilities, curves, shapes, path, usesWords, onAnchor }: {
-  segment: Segment; capabilities: ZoomCapabilities; curves: string[]; shapes: string[]; path: string; usesWords: boolean; onAnchor: (word: boolean) => void
+const examples: Record<ZoomPreset, ToolId> = { in: 'zoom-in', out: 'zoom-out', 'punch-in': 'zoom-punch', progressive: 'zoom-slow' }
+
+export default function SequenceZoomFields({ segment, capabilities, start: asked, curves, shapes, path, usesWords, onAnchor }: {
+  segment: Segment; capabilities: ZoomCapabilities
+  /** The zoom that the person asked for on the shelf. */
+  start?: ZoomPreset
+  curves: string[]; shapes: string[]; path: string; usesWords: boolean; onAnchor: (word: boolean) => void
 }) {
-  const [preset, setPreset] = useState<ZoomPreset>('in')
+  const [preset, setPreset] = useState<ZoomPreset>(asked && capabilities.presets[asked] ? asked : 'in')
   const [curve, setCurve] = useState('')
-  const [typed, setTyped] = useState<{ preset: ZoomPreset; frames: number } | null>(null)
+  const [typed, setTyped] = useState<{ preset: ZoomPreset; frames?: number } | null>(null)
   const defaults = capabilities.presets[preset]
   const first = segment.startFrame
   const last = segment.endFrame - 1
   const start = Math.max(1, Math.min(defaults.rampFrames, last - first))
-  // The field starts again with each preset; what was typed is only for the drawing of the curve.
+  // The field starts again with each kind; what was typed is only for the drawing of the curve.
   const ramp = typed?.preset === preset ? typed.frames : start
 
   return <>
-    <label>Preset de zoom<select name="zoomPreset" value={preset} onChange={event => setPreset(event.target.value as ZoomPreset)}>
-      {Object.keys(capabilities.presets).map(key => <option key={key} value={key}>{zoomNames[key as ZoomPreset]}</option>)}
-    </select></label>
-    <label>Ancorar zoom em<select value={usesWords ? 'word' : 'frame'} onChange={event => onAnchor(event.target.value === 'word')}>
-      <option value="frame">Quadro da sequência</option><option value="word">Palavra da transcrição</option>
+    <ToolChoices legend="Tipo de zoom" name="zoomPreset" value={preset} onChange={value => setPreset(value as ZoomPreset)}
+      choices={(Object.keys(capabilities.presets) as ZoomPreset[]).map(key => ({ value: key, label: zoomNames[key] ?? key, example: examples[key] }))} />
+    <label>Começa<select value={usesWords ? 'word' : 'frame'} onChange={event => onAnchor(event.target.value === 'word')}>
+      <option value="frame">Em um momento</option><option value="word">Quando uma palavra é dita</option>
     </select></label>
     {usesWords ? <SequenceWordPicker path={path} pin={segment.transcript} single /> :
-      <label>Quadro da âncora<input type="number" name="atFrame" min={first} max={last}
-        defaultValue={first + Math.floor((last - first) / 3)} required /></label>}
+      <TimeField label="Começa em" name="atFrame" min={first} max={last} initial={first + Math.floor((last - first) / 3)} from={0} />}
     <div className="assembly-pair" key={preset}>
-      <label>Fator de zoom<input type="number" name="zoomFactor" min={preset === 'out' ? .05 : 1}
-        max={preset === 'out' ? 1 : 20} step="any" defaultValue={defaults.factor} required /></label>
+      <NumberField label={preset === 'out' ? 'Quanto afasta (1 é nada)' : 'Quanto aproxima (1 é nada)'} name="zoomFactor" min={preset === 'out' ? .05 : 1} max={preset === 'out' ? 1 : 20} initial={defaults.factor} />
       {defaults.requiresReturn ? <input type="hidden" name="rampFrames" value={0} /> :
-        <label>Duração da rampa (quadros)<input type="number" name="rampFrames" min={1} max={Math.max(1, last - first)}
-          defaultValue={start} onChange={event => setTyped({ preset, frames: event.target.valueAsNumber })} required /></label>}
-      <label>Quadro de retorno {defaults.requiresReturn ? '(obrigatório)' : '(opcional)'}
-        <input type="number" name="returnFrame" min={first} max={last} required={defaults.requiresReturn}
-          defaultValue={defaults.requiresReturn ? first + Math.floor((last - first) * 2 / 3) : undefined} /></label>
+        <TimeField label="Leva" name="rampFrames" min={1} max={Math.max(1, last - first)} initial={start} onFrames={frames => setTyped({ preset, frames })} />}
+      <TimeField label={defaults.requiresReturn ? 'Volta em' : 'Volta em (vazio não volta)'} name="returnFrame" min={first} max={last} required={defaults.requiresReturn}
+        initial={defaults.requiresReturn ? first + Math.floor((last - first) * 2 / 3) : undefined} from={0} />
     </div>
     {!defaults.requiresReturn && <div className="finish-key zoom-ramp">
-      <SequenceCurveField label="Curva da rampa" value={curve} none="A do preset" simple={curves.filter(name => name !== 'hold')} shapes={shapes}
-        stretch={{ from: 'início', to: 'zoom', frames: ramp > 0 ? Math.round(ramp) : null, now: null }} onChange={setCurve} />
+      <SequenceCurveField label="Ritmo do movimento" value={curve} none="O deste tipo de zoom" simple={curves.filter(name => name !== 'hold')} shapes={shapes}
+        stretch={{ from: 'início', to: 'zoom', frames: ramp && ramp > 0 ? ramp : null, now: null }} onChange={setCurve} />
       <input type="hidden" name="zoomCurve" value={curve} />
     </div>}
     <fieldset className="finish-keys">
-      <legend>Região de interesse no quadro</legend>
-      <p>Use valores de 0 a 1, a partir da esquerda e do topo da imagem.</p>
+      <legend>Para onde aproxima</legend>
+      <p>De 0 a 1, a partir da esquerda e do alto da imagem. 0,5 e 0,5 é o meio.</p>
       <div className="assembly-pair">
-        <label>Centro horizontal<input name="zoomX" type="number" step="any" min={0} max={1} defaultValue={.5} required /></label>
-        <label>Centro vertical<input name="zoomY" type="number" step="any" min={0} max={1} defaultValue={.5} required /></label>
-        <label>Largura<input name="zoomWidth" type="number" step="any" min={0} max={1} defaultValue={.3} required /></label>
-        <label>Altura<input name="zoomHeight" type="number" step="any" min={0} max={1} defaultValue={.3} required /></label>
+        <NumberField label="Da esquerda" name="zoomX" min={0} max={1} initial={.5} />
+        <NumberField label="Do alto" name="zoomY" min={0} max={1} initial={.5} />
+        <NumberField label="Largura que interessa" name="zoomWidth" min={0} max={1} initial={.3} />
+        <NumberField label="Altura que interessa" name="zoomHeight" min={0} max={1} initial={.3} />
       </div>
     </fieldset>
   </>

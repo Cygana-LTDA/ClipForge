@@ -1,4 +1,5 @@
 import type { Operation, SequenceDocument } from '../../sequence/base/sequenceAssembly'
+import { framesOf, secondsOf } from '../../sequence/base/sequenceTime.ts'
 
 /** Music under the sequence (docs/index.html#musica-sequencia). `duckDb` is how much it goes down under speech; without it, nothing. */
 export type MusicBed = {
@@ -22,9 +23,6 @@ export const musicStart = { gainDb: -6, duckDb: 12, fadeInSeconds: .5, fadeOutSe
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 export const musicSeconds = (seconds: number) => `${number.format(seconds)} s`
 export const assetSeconds = (asset: MusicAsset) => asset.media.samples / 48_000
-/** Three decimals tell every frame of 30 fps apart, so a time goes to the form and back to the same frame. */
-export const secondsOf = (frame: number) => Math.round(frame / fps * 1000) / 1000
-export const framesOf = (seconds: number) => Math.round(seconds * fps)
 const decibels = (value: number) => `${value > 0 ? '+' : ''}${number.format(value).replace('-', '−')} dB`
 
 /** The music the next operation starts from: what the batch already asks for, or what the document has. */

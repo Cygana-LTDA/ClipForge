@@ -29,17 +29,22 @@ const FOLDERS: Record<string, string> = {
   'clip': 'shared',
   'sequence/base': 'shared animation',
   'sequence/tools': 'sequence/base',
+  'sequence/desk': 'shared sequence/base sequence/tools',
   'color': 'shared animation sequence/base',
   'sequence/captions': 'shared sequence/base',
-  'sequence/framing': 'shared sequence/base',
+  'sequence/framing': 'shared sequence/base sequence/tools',
   'audio/sequence': 'shared sequence/base',
   'sequence/overlays': 'shared animation sequence/base',
-  'sequence/finish': 'shared sequence/base color sequence/captions sequence/framing audio/sequence',
-  'sequence/review': 'shared sequence/base sequence/captions sequence/framing audio/sequence',
-  'sequence': 'shared animation sequence/base color sequence/captions sequence/framing audio/sequence sequence/overlays sequence/finish sequence/review',
+  'sequence/finish': 'shared sequence/base sequence/tools color sequence/captions sequence/framing audio/sequence',
+  'sequence/review': 'shared sequence/base sequence/tools sequence/desk sequence/captions sequence/framing audio/sequence',
+  'sequence/timeline': 'shared animation sequence/base sequence/tools sequence/desk audio/sequence',
+  'sequence/changes': 'shared sequence/base sequence/desk sequence/captions sequence/framing audio/sequence sequence/overlays sequence/finish',
+  'sequence/options': 'shared animation sequence/base sequence/tools sequence/desk sequence/captions sequence/framing audio/sequence sequence/finish sequence/timeline',
+  'sequence': 'shared animation sequence/base sequence/tools sequence/desk color sequence/captions sequence/framing audio/sequence sequence/overlays sequence/review sequence/timeline sequence/changes sequence/options',
   'editing/source': 'shared',
   'editing/cuts': 'shared clip',
-  'editing': 'shared clip sequence editing/source editing/cuts',
+  'editing/desk': 'shared sequence/tools sequence/desk editing/cuts',
+  'editing': 'shared clip sequence sequence/desk editing/source editing/cuts editing/desk',
 }
 /** The document of the sequence holds what each part writes in it, so its base reads their types, and only with `import type`: nothing of them runs there. */
 const ONLY_TYPES: Record<string, string> = {
@@ -55,8 +60,9 @@ const ENGINE_READERS = 'shared animation sequence/base'
  */
 const USED_BY_THE_REST: Record<string, string> = {
   'sequence/base/sequenceAssembly.ts < color/sequenceColor': 'ColorCapabilities Grade',
-  'sequence/SequenceAssemblyEditor.tsx < color/SequenceColorSection': 'SequenceColorSection',
-  'sequence/finish/SequenceFinishFields.tsx < color/sequenceColor': 'oldColors videoClock',
+  'sequence/SequenceEditor.tsx < color/SequenceColorSection': 'SequenceColorSection',
+  'sequence/finish/SequenceFinishFields.tsx < color/sequenceColor': 'videoClock',
+  'sequence/finish/VideoFields.tsx < color/sequenceColor': 'oldColors',
   'sequence/base/sequenceFinishForm.ts < color/sequenceColor': 'Grade',
 }
 const USED_BY_THE_COLOR: Record<string, string> = {
