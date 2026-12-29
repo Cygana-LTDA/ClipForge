@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, SyntheticEvent } from 'react'
 import { boxStyle, chosenAppearance, classicAppearance, clipPicture } from './clipAppearance'
 import ClipAppearanceFields from './ClipAppearanceFields'
-import { savedCommands } from './clipEdits'
+import { captionsInside, savedCommands, startingAt } from './clipEdits'
 import type { CaptionCue, CaptionStyle, CaptionStyleOptions, EditDocument } from './clipEdits'
 import { editorClientHeader, useActivityArea, useEditorActivity } from '../shared/editorActivity'
 import EditorActivityStatus from '../shared/EditorActivityStatus'
@@ -95,12 +95,13 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
   const duration = Math.max(0, cutEnd - cutStart)
   const excerpt = useMemo(() => segments?.filter(segment =>
     segment.end > cutStart && segment.start < cutEnd) ?? [], [segments, cutStart, cutEnd])
-  const activeCue = useMemo(() => document?.captions.cues.find(cue => {
+  const cues = useMemo(() => document ? captionsInside(document) : [], [document])
+  const activeCue = useMemo(() => document && cues.find(cue => {
     const local = playhead - document.startSeconds
     return local >= cue.startSeconds && local <= cue.endSeconds
-  }), [document, playhead])
+  }), [document, cues, playhead])
   const activeSegment = excerpt.find(segment => segment.start <= playhead && playhead < segment.end)
-  const selectedCue = document?.captions.cues.find(cue => cue.id === selectedCueId) ?? activeCue ?? document?.captions.cues[0]
+  const selectedCue = cues.find(cue => cue.id === selectedCueId) ?? activeCue ?? cues[0]
   const undoRevision = current?.id ? history.find(item => item.id === current.parentRevisionId) : undefined
   const redoRevision = current?.id ? [...history].reverse().find(item => item.parentRevisionId === current.id) : undefined
   const captionOptions = { ...defaultCaptionOptions, ...document?.captions.styleOptions }
@@ -122,7 +123,7 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
     try {
       const saved = await request<EditRevision>(`/clips/${clipId}/edit-revisions`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...editorClientHeader },
-        body: JSON.stringify({ expectedCurrentRevisionId: current.id || null, document })
+        body: JSON.stringify({ expectedCurrentRevisionId: current.id || null, document: { ...document, captions: { ...document.captions, cues } } })
       })
       // The commands belong to the revision they changed, not to the one they created.
       for (const command of savedCommands(current.document, document)) record('command', command, activityRevision)
@@ -233,9 +234,8 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
     left: `${position(start)}%`, width: `${Math.max(0, position(end) - position(start))}%`
   })
   const tickCount = Math.round(4 * zoom)
-  const visibleCues = document.captions.cues.filter(cue => cue.endSeconds > cue.startSeconds && cue.startSeconds < duration)
   const captionRows: number[] = []
-  const captionBlocks = [...visibleCues].sort((a, b) => a.startSeconds - b.startSeconds).map(cue => {
+  const captionBlocks = [...cues].sort((a, b) => a.startSeconds - b.startSeconds).map(cue => {
     // Historical edit documents may have overlapping cues. Keep each selectable in the timeline.
     let row = captionRows.findIndex(end => end <= cue.startSeconds)
     if (row === -1) row = captionRows.length
@@ -325,10 +325,10 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
         <div className="studio-inspector-body">
           {section === 'Corte' && <>
             <div className="studio-fields">
-              <label>Começa em (s da gravação)<input type="number" min={0} max={cutEnd} step="any" value={cutStart} onChange={event => update(value => ({ ...value, startSeconds: Number(event.target.value) }))}/></label>
+              <label>Começa em (s da gravação)<input type="number" min={0} max={cutEnd} step="any" value={cutStart} onChange={event => update(value => startingAt(value, Number(event.target.value)))}/></label>
               <label>Termina em (s da gravação)<input type="number" min={cutStart} max={projectDuration} step="any" value={cutEnd} onChange={event => update(value => ({ ...value, endSeconds: Number(event.target.value) }))}/></label>
             </div>
-            <p className="studio-note">Os tempos das legendas contam do começo do corte. Se encurtar o trecho, confira as legendas do fim.</p>
+            <p className="studio-note">As legendas acompanham a fala quando você muda o começo ou o fim. As que ficarem fora do corte saem quando você salva.</p>
           </>}
           {section === 'Vídeo' && <>
             <label className="check"><input type="checkbox" checked={showSafeArea} onChange={event => setShowSafeArea(event.target.checked)}/> Mostrar área segura</label>
@@ -361,9 +361,9 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
             </div>}
             {selectedCue ? <>
               <label>Trecho da legenda<select value={selectedCue.id} onChange={event => {
-                const cue = document.captions.cues.find(item => item.id === event.target.value)
+                const cue = cues.find(item => item.id === event.target.value)
                 if (cue) pickCue(cue)
-              }}>{document.captions.cues.map((cue, index) => <option value={cue.id} key={cue.id}>{index + 1} · {timecode(cue.startSeconds, true)} · {cue.text.slice(0, 45)}</option>)}</select></label>
+              }}>{cues.map((cue, index) => <option value={cue.id} key={cue.id}>{index + 1} · {timecode(cue.startSeconds, true)} · {cue.text.slice(0, 45)}</option>)}</select></label>
               <label>Texto do trecho<textarea rows={3} value={selectedCue.text} maxLength={500} onFocus={() => { videoRef.current?.pause(); setSelectedCueId(selectedCue.id) }} onChange={event => changeCue(selectedCue.id, { text: event.target.value, wordTimes: true })}/></label>
               <div className="studio-fields">
                 <label>Início no corte (s)<input type="number" min={0} max={duration} step="any" value={selectedCue.startSeconds} onFocus={() => { videoRef.current?.pause(); setSelectedCueId(selectedCue.id) }} onChange={event => changeCue(selectedCue.id, { startSeconds: Number(event.target.value) })}/></label>

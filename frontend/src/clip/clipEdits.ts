@@ -24,9 +24,26 @@ export function savedCommands(before: EditDocument, after: EditDocument): string
     ...(before.startSeconds !== after.startSeconds || before.endSeconds !== after.endSeconds ? ['clip-cut'] : []),
     ...(differs(before.layout, after.layout) || differs(before.appearance, after.appearance) ? ['clip-layout'] : []),
     ...(differs(before.audio, after.audio) ? ['clip-audio'] : []),
-    ...(differs(before.captions, after.captions) ? ['clip-captions'] : []),
+    ...(differs(startingAt(before, after.startSeconds).captions, after.captions) ? ['clip-captions'] : []),
   ]
   return commands.length ? commands : ['save-version']
+}
+
+/**
+ * The cut starting somewhere else. The times of the captions count from its start, so they go the other way and stay over the same words. Those that end up
+ * outside are kept while the person is still choosing, because half of a number that is being typed is another start.
+ */
+export function startingAt(document: EditDocument, startSeconds: number): EditDocument {
+  if (startSeconds === document.startSeconds) return document
+  const moved = (seconds: number) => Math.round(1e6 * (seconds + document.startSeconds - startSeconds)) / 1e6
+  return { ...document, startSeconds, captions: { ...document.captions,
+    cues: document.captions.cues.map(cue => ({ ...cue, startSeconds: moved(cue.startSeconds), endSeconds: moved(cue.endSeconds) })) } }
+}
+
+/** The captions that are heard inside the cut, each one ending with it. The server refuses the others. */
+export function captionsInside({ startSeconds, endSeconds, captions }: EditDocument): CaptionCue[] {
+  return captions.cues.map(cue => ({ ...cue, startSeconds: Math.max(0, cue.startSeconds), endSeconds: Math.min(endSeconds - startSeconds, cue.endSeconds) }))
+    .filter(cue => cue.endSeconds > cue.startSeconds)
 }
 
 /** Whether two times are the same on a screen that takes thousandths. A time read from the transcript has more digits than what is typed. */
