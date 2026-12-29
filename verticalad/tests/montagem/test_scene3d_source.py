@@ -394,7 +394,6 @@ def test_colour_review_treats_scene_takes_as_screens(tmp_path, monkeypatch):
 
 
 def _fixture_library():
-    scene3d_source._scene3d_lib()
     from scene3d.library.catalog import load_library
     return load_library(REPO / "scene3d" / "fixtures" / "library" / "library.json")
 

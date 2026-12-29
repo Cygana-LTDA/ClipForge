@@ -7,6 +7,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 import suite_map  # noqa: E402
@@ -155,7 +157,7 @@ def test_a_script_that_imports_another_folder_calls_adpaths_first():
         lines = {m: n.lineno for n in ast.walk(ast.parse(source)) if isinstance(n, (ast.Import, ast.ImportFrom))
                  for m in ([a.name for a in n.names] if isinstance(n, ast.Import) else [n.module])}
         # the folder of the ad is alone on sys.path when one of its files is the command: audio/, formats/ and media/ are at the root of the repository
-        other = [line for m, line in lines.items() if m in queue or m and m.split(".")[0] in ("audio", "formats", "media") or known.get(m, subject) != subject]
+        other = [line for m, line in lines.items() if m in queue or m and m.split(".")[0] in ("audio", "formats", "media", "scene3d") or known.get(m, subject) != subject]
         if other and not lines.get("adpaths", 10 ** 9) < min(other):
             wrong.append(name)
     assert wrong == []
@@ -167,6 +169,19 @@ def test_the_room_and_the_plan_of_the_person_do_not_load_the_assembler():
     assert users == {"pilot.py"}
     seen = loaded_with({"layer_plan"})
     assert "adlib" in seen and "build" not in seen
+
+
+def test_the_door_of_the_room_hands_over_what_the_ad_uses_and_calls_its_tests():
+    """scene3d/for_ad.py: a name that nobody asks for only widens the door, and one that it does not have fails while the ad is built."""
+    sys.path.insert(0, str(REPO))
+    from scene3d import for_ad
+    asked = {name for p in (AD / "scripts").rglob("*.py") for name in re.findall(r"\bfor_ad\.(\w+)", p.read_text(encoding="utf-8"))}
+    assert asked == set(for_ad.__all__) and all(callable(getattr(for_ad, name)) for name in asked)
+    with pytest.raises(AttributeError, match="a porta tem"):
+        for_ad.resolve_scene
+    files = {"scene3d/for_ad.py", *(f"scene3d/{home.replace('.', '/')}.py" for home in for_ad._DOOR.values())}
+    late = {f for f in files if set(suite_map.plan_changed([f])[0]["vertical-ad"]) != {"test_scene3d_source.py", "test_scene_move.py"}}
+    assert not late, "ponha a regra em CHANGE_RULES, no scripts/suite_map.py"
 
 
 def test_the_tools_do_not_load_the_rules_of_the_ad():

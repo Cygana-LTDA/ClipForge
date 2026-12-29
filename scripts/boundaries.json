@@ -119,13 +119,8 @@
     },
     "verticalad -> media": {"why": "rodar o FFmpeg, gravar sem deixar arquivo pela metade, o cache da máquina e as chaves dele"},
     "verticalad -> scene3d": {
-      "why": "o anúncio pede o render do 3D pelo comando",
-      "door": ["-m scene3d.render", "scene3d"],
-      "debt_note": "os dois se usam (achado 2)",
-      "debt": {
-        "verticalad/scripts/montagem/scene3d_source.py": ["scene3d.library.credits", "scene3d.validate.document", "scene3d.validate.edit"],
-        "verticalad/scripts/montagem/scene_move.py": ["scene3d.validate"]
-      }
+      "why": "a sala no anúncio: o render pelo comando; a validação da cena, a câmera que chega e os créditos pela porta",
+      "door": ["-m scene3d.render", "scene3d", "scene3d.for_ad"]
     },
     "verticalad -> scheduler": {
       "why": "a fila da máquina é de todos",
