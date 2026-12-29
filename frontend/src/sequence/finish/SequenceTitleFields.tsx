@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FinishCapabilities, SequenceDocument, TimedTitle } from '../base/sequenceAssembly'
 import { TimeField } from '../base/SequenceTimeFields'
 import { spanText } from '../base/sequenceTime'
+import { suggestedLength, useMarker } from '../base/usePlayhead'
 import { titleLines } from '../base/sequenceFinishForm'
 import Keyframes from './Keyframes'
 import Typography from './Typography'
@@ -27,8 +28,9 @@ export default function SequenceTitleFields({ document, capabilities, chosen }: 
 function TitleForm({ title, duration, capabilities }: { title?: TimedTitle; duration: number; capabilities: FinishCapabilities }) {
   const [text, setText] = useState(title?.text ?? '')
   const [colored, setColored] = useState(Boolean(title?.lineColors))
-  const [start, setStart] = useState(title?.startFrame)
-  const [end, setEnd] = useState(title?.endFrame)
+  const marker = useMarker(0, duration - 1, 0)
+  const [start, setStart] = useState<number | undefined>(title?.startFrame ?? marker)
+  const [end, setEnd] = useState<number | undefined>(title?.endFrame ?? Math.min(duration, marker + suggestedLength))
   const style = title?.style ?? capabilities.textPresets['safe-title']
   return <>
     <label>Texto<textarea name="titleText" value={text} maxLength={200} required onChange={event => setText(event.target.value)} /></label>

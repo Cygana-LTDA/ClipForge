@@ -61,7 +61,6 @@ export function readOperation(op: Operation['op'], segmentId: string, data: Form
     case 'put-title': return readTitle(data)
     case 'delete-title': return { op, id: value(data, 'titleId') }
     case 'fast-fade': return readFade(data)
-    case 'undo': return { op }
     default: throw new Error('Esta mudança tem o próprio painel.')
   }
 }

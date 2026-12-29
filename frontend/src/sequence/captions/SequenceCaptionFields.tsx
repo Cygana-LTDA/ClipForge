@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { SequenceDocument, TranscriptPin } from '../base/sequenceAssembly'
 import { RangeFields } from '../base/SequenceTimeFields'
+import { suggestedLength, useMarker } from '../base/usePlayhead'
 import SequenceWordPicker from '../base/SequenceWordPicker'
 import { useSequenceScreen } from '../base/useSequenceScreen'
 import { CaptionLayoutFields } from './SequenceCaptionReport'
@@ -46,6 +47,7 @@ export function CaptionFields({ cues, chosen = '', length, start }: { cues: Cues
   const [id, setId] = useState(chosen)
   const [timing, setTiming] = useState(false)
   const selected = cues.find(cue => cue.id === id)
+  const marker = useMarker(start, start + length - 1, start) - start
   return <>
     <label>Qual legenda<select name="cueId" value={id} onChange={event => { setId(event.target.value); setTiming(false) }}>
       <option value="">Nova legenda</option>{cues.map(cue => <option key={cue.id} value={cue.id}>{cue.text}</option>)}
@@ -55,7 +57,7 @@ export function CaptionFields({ cues, chosen = '', length, start }: { cues: Cues
       onChange={event => setTiming(event.target.checked)} /> Mudar quando ela aparece</label>
       : <input type="hidden" name="editTiming" value="on" />}
     {(!selected || timing) && <RangeFields key={id} length={length} start={start}
-      from={selected ? Math.floor(selected.startSeconds * 30 + 1e-9) : 0}
-      to={selected ? Math.ceil(selected.endSeconds * 30 - 1e-9) : length} />}
+      from={selected ? Math.floor(selected.startSeconds * 30 + 1e-9) : marker}
+      to={selected ? Math.ceil(selected.endSeconds * 30 - 1e-9) : Math.min(length, marker + suggestedLength)} />}
   </>
 }

@@ -48,7 +48,27 @@ export function resolveRoute(pathname: string): WorkspaceRoute {
 
 const navigationEvent = 'clipforge:navigation'
 
+/** The address of what is on the screen. Empty until somebody follows it. */
+let shown = ''
+const remember = () => { shown = window.location.href }
+/**
+ * «Voltar» of the browser has already changed the address when it says so. While somebody would lose work with it, the address comes back until
+ * the answer, and the page never sees it go.
+ */
+function travel(event: Event) {
+  if (!keeper || keeper.keeps(new URL(window.location.href))) { remember(); return }
+  event.stopImmediatePropagation()
+  window.history.pushState(null, '', shown)
+  keeper.ask(() => window.history.back(), false)
+}
+
 export function subscribeLocation(onChange: () => void) {
+  if (!shown) {
+    remember()
+    // Before everybody who follows the address: the window calls its listeners in the order they came.
+    window.addEventListener('popstate', travel)
+    window.addEventListener(navigationEvent, remember)
+  }
   window.addEventListener('popstate', onChange)
   window.addEventListener('hashchange', onChange)
   window.addEventListener(navigationEvent, onChange)
@@ -67,9 +87,11 @@ export function navigate(to: string, from?: string) {
   if (from && window.location.href !== from) return
   const next = new URL(to, window.location.href)
   if (next.href === window.location.href) return
-  window.history.pushState(null, '', next)
-  window.dispatchEvent(new Event(navigationEvent))
-  window.scrollTo(0, 0)
+  beforeLeaving(() => {
+    window.history.pushState(null, '', next)
+    window.dispatchEvent(new Event(navigationEvent))
+    window.scrollTo(0, 0)
+  }, { to: next })
 }
 
 export function replaceLocation(to: string | URL) {
@@ -79,4 +101,41 @@ export function replaceLocation(to: string | URL) {
 
 export function projectPath(id: string) {
   return workspacePaths.editing + '/' + encodeURIComponent(id)
+}
+
+/** Whoever has work on the screen that nothing saved yet, while it does. */
+export type Keeper = {
+  /** Whether the work is still on the screen at this address. */
+  keeps: (to: URL) => boolean
+  /**
+   * Asks the person, and calls `go` once there is nothing to lose. `overtaken`: another version was saved somewhere else, so this work can no
+   * longer be saved over it.
+   */
+  ask: (go: () => void, overtaken: boolean) => void
+}
+let keeper: Keeper | null = null
+
+/** Runs what takes the work off the screen, after asking when there is some. `to`: the address that it leads to, when it is only that. */
+export function beforeLeaving(go: () => void, { to, overtaken = false }: { to?: URL; overtaken?: boolean } = {}) {
+  if (!keeper || (to && keeper.keeps(to))) go()
+  else keeper.ask(go, overtaken)
+}
+export const workWaits = () => keeper !== null
+
+/** Keeps the work until the answer is called: a link and a button of the app ask in the page, and closing the tab asks with the window of the browser. */
+export function keepWork(next: Keeper) {
+  const mine: Keeper = { keeps: next.keeps, ask: (go, overtaken) => next.ask(() => { release(); go() }, overtaken) }
+  // A download by a link looks like leaving to the browser, and the page stays.
+  let download = -Infinity
+  const click = (event: Event) => { if ((event.target as Element).closest?.('a[download]')) download = performance.now() }
+  const unload = (event: Event) => { if (performance.now() - download > 1000) event.preventDefault() }
+  function release() {
+    if (keeper === mine) keeper = null
+    window.removeEventListener('click', click, true)
+    window.removeEventListener('beforeunload', unload)
+  }
+  keeper = mine
+  window.addEventListener('click', click, true)
+  window.addEventListener('beforeunload', unload)
+  return release
 }

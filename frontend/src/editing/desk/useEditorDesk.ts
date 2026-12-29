@@ -23,7 +23,7 @@ export function useEditorDesk(project: Project | null) {
   const [docks, setDocks] = useState<Desk['docks']>({})
   const [group, setGroup] = useState<ToolGroup>('speech')
   const [tool, setTool] = useState<string>('transcript')
-  const [form, setForm] = useState<Desk['form']>({ op: 'finish-video', focus: 'fit', takesFocus: false, turn: 0 })
+  const [form, setForm] = useState<Desk['form']>({ op: 'finish-video', focus: 'fit', tool: '', turn: 0 })
   const [selection, setSelection] = useState<Selection | null>(null)
   const [check, setCheck] = useState<ReviewAsked>(place.check ?? 'segment')
   const [changes, showChanges] = useState(false)
@@ -53,7 +53,16 @@ export function useEditorDesk(project: Project | null) {
     setCheck(next)
     if (!keepResult) go(checkAnchor(next))
   }, [go])
-  const openForm = useCallback((opening: FormOpening, takesFocus: boolean) => setForm(previous => ({ ...opening, takesFocus, turn: previous.turn + 1 })), [])
+  const wantsFocus = useRef(false)
+  const claimFocus = useCallback(() => {
+    const wanted = wantsFocus.current
+    wantsFocus.current = false
+    return wanted
+  }, [])
+  const openForm = useCallback((opening: FormOpening, tool: string, takesFocus: boolean) => {
+    wantsFocus.current = takesFocus
+    setForm(previous => ({ ...opening, tool, turn: previous.turn + 1 }))
+  }, [])
   const undo = useRef(version.undo)
   useEffect(() => { undo.current = version.undo })
 
@@ -68,7 +77,7 @@ export function useEditorDesk(project: Project | null) {
     if ('review' in opens) { openCheck(opens.review); return }
     setTool(id)
     if (chosen.group) setGroup(chosen.group)
-    if ('form' in opens) openForm(opens.form, true)
+    if ('form' in opens) openForm(opens.form, id, true)
     if (placeOf(readLocation()).area !== 'edit') go('editing-sequence')
     // The card that was pressed gives its place to the panel, and the keyboard goes with it.
     if ('shelf' in opens) window.setTimeout(() => document.getElementById('editing-transcription')?.focus({ preventScroll: true }))
@@ -81,18 +90,19 @@ export function useEditorDesk(project: Project | null) {
     else setTool('')
   }, [openTool])
 
-  const select = useCallback((next: Selection, opening?: FormOpening) => {
+  const select = useCallback<Desk['select']>((next, opening) => {
     setSelection(next)
+    if (opening === null) setForm(previous => ({ ...previous, tool: '' }))
     if (!opening) return
     setTool('')
-    openForm(opening, false)
+    openForm(opening.form, opening.tool ?? '', false)
   }, [openForm])
 
   const sourceSeconds = project?.durationSeconds ?? 0
   const desk = useMemo<Desk>(() => ({
-    area, docks, tool, openTool, form, selection, select, check, openCheck, changes, showChanges, sourceSeconds,
+    area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, showChanges, sourceSeconds,
     source: player.clock, inspectSource: player.inspect, setVersion,
-  }), [area, docks, tool, openTool, form, selection, select, check, openCheck, changes, sourceSeconds, player.clock, player.inspect])
+  }), [area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, sourceSeconds, player.clock, player.inspect])
 
   /** Why a tool cannot be used now, or nothing. */
   const unavailable = useCallback((asked: Tool) => {

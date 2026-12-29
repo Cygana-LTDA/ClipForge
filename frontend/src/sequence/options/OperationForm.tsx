@@ -5,7 +5,8 @@ import type { Clip } from '../../shared/projectMedia'
 import { trackName } from '../base/sequenceAssembly'
 import type { AvKind, FinishCapabilities, Operation, Segment, SequenceDocument, ZoomCapabilities, ZoomPreset } from '../base/sequenceAssembly'
 import { RangeFields, TimeField } from '../base/SequenceTimeFields'
-import { spanText } from '../base/sequenceTime'
+import { clockText, spanText } from '../base/sequenceTime'
+import { useMarker } from '../base/usePlayhead'
 import SequenceWordPicker from '../base/SequenceWordPicker'
 import { isFinishing } from '../base/sequenceFinishForm'
 import { CaptionFields, ManualCaptionLayout, WordCaptionFields } from '../captions/SequenceCaptionFields'
@@ -14,11 +15,13 @@ import SequenceFinishFields from '../finish/SequenceFinishFields'
 import SequenceTitleFields from '../finish/SequenceTitleFields'
 import SequenceZoomFields from '../framing/SequenceZoomFields'
 import type { FormOpening } from '../tools/tools'
+import { useDesk } from '../desk/sequenceDesk'
+import { insertAt } from './insertAt'
 import { readOperation } from './readOperation'
 import SequenceCutVersions from './SequenceCutVersions'
 
 /** The operations about the whole version or about something that is not a segment. */
-const withoutSegment: Operation['op'][] = ['insert', 'add-track', 'undo', 'mix-track', 'put-title', 'delete-title', 'fast-fade', 'grade-sequence']
+const withoutSegment: Operation['op'][] = ['insert', 'add-track', 'mix-track', 'put-title', 'delete-title', 'fast-fade', 'grade-sequence']
 const needsFinishing = (op: Operation['op']) => isFinishing(op) || op === 'put-title' || op === 'word-captions'
 
 /** Why this form cannot be used on what is chosen, or null. */
@@ -33,15 +36,13 @@ function refusal(op: Operation['op'], document: SequenceDocument, selected: Segm
   return null
 }
 
-export default function OperationForm({ opening, focus, document, segment: selected, item, clips, path, disabled, finishing, zoom, batch, onSegment, onAdd }: {
+export default function OperationForm({ opening, document, segment: selected, item, clips, path, disabled, finishing, zoom, batch, onSegment, onAdd }: {
   opening: FormOpening
-  /** Whether the form takes the keyboard when it opens. */
-  focus: boolean
   document: SequenceDocument; segment?: Segment
   /** Id of the caption or of the title that is chosen on the timeline. */
   item?: string
   clips: Clip[]; path: string; disabled: boolean; finishing?: FinishCapabilities; zoom?: ZoomCapabilities; batch: Operation[]
-  onSegment: (id: string) => void; onAdd: (operation: Operation) => void
+  onSegment: (id: string) => void; onAdd: (steps: Operation[], name?: string) => void
 }) {
   const { op } = opening
   const [error, setError] = useState('')
@@ -49,14 +50,16 @@ export default function OperationForm({ opening, focus, document, segment: selec
   const [source, setSource] = useState<'original' | 'cut'>('original')
   const [clipId, setClipId] = useState('')
   const form = useRef<HTMLFormElement>(null)
+  const { claimFocus } = useDesk()
   useEffect(() => {
-    if (!focus) return
     // After the anchor of the page, which would take it back when the tool came from another area.
-    const timer = window.setTimeout(() => form.current?.focus())
+    const timer = window.setTimeout(() => { if (claimFocus()) form.current?.focus() })
     return () => window.clearTimeout(timer)
-  }, [focus])
+  }, [claimFocus])
   const from = selected?.startFrame ?? 0
   const length = selected ? selected.endFrame - from : 0
+  const splitting = useMarker(from + 1, from + length - 1, from + Math.floor(length / 2))
+  const inserting = useMarker(0, document.durationFrames, document.durationFrames)
   const entry = document.assembly?.segments.find(segment => segment.input.id === selected?.id)
   const captionsProjected = document.tracks.find(track => track.kind === 'captions')?.items ?? []
   const cues = entry?.input.captions ?? captionsProjected.filter(cue => cue.segmentId === selected?.id).map(cue => ({
@@ -73,7 +76,9 @@ export default function OperationForm({ opening, focus, document, segment: selec
     if (refused || disabled) return
     try {
       setError('')
-      onAdd(readOperation(op, selected?.id ?? '', new FormData(event.currentTarget), usesWords))
+      const operation = readOperation(op, selected?.id ?? '', new FormData(event.currentTarget), usesWords)
+      if (operation.op === 'insert') onAdd(insertAt(operation, document.segments), `Inserir · em ${clockText(operation.atFrame)}`)
+      else onAdd([operation])
     } catch (reason) { setError((reason as Error).message) }
   }
 
@@ -84,7 +89,7 @@ export default function OperationForm({ opening, focus, document, segment: selec
       </select></label>}
       {refused ? <p role="status">{refused}</p> : <>
         <div className="assembly-fields">
-          {op === 'split' && <TimeField label="Dividir em" name="atFrame" min={from + 1} max={from + length - 1} initial={from + Math.floor(length / 2)} from={0} />}
+          {op === 'split' && <TimeField label="Dividir em" name="atFrame" min={from + 1} max={from + length - 1} initial={splitting} from={0} />}
           {op === 'move' && <>
             <TimeField label="Levar o começo para" name="atFrame" initial={from} from={0} />
             <p>O lugar precisa estar livre. Para abrir espaço, mova ou apague o que está nele.</p>
@@ -106,10 +111,11 @@ export default function OperationForm({ opening, focus, document, segment: selec
               </select></label>
               {clipId && <SequenceCutVersions key={clipId} clipId={clipId} />}
             </>}
-            <TimeField label="Colocar em" name="atFrame" initial={document.durationFrames} from={0} />
-            <label>O que já está ali<select name="placement">
+            <TimeField label="Colocar em" name="atFrame" initial={inserting} from={0} />
+            <label>O que já está ali<select name="placement" defaultValue={inserting < document.durationFrames ? 'ripple' : 'gap'}>
               <option value="gap">Usar só espaço livre</option><option value="ripple">Empurrar para depois</option>
             </select></label>
+            <p>Para empurrar no meio de um trecho, ele é dividido ali.</p>
           </>}
           {(op === 'trim' || op === 'insert') && usesWords && <SequenceWordPicker path={path} pin={op === 'trim' ? selected?.transcript : null} />}
           {(op === 'trim' || op === 'delete') && <label>O espaço que sobra<select name="gap">

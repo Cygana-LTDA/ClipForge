@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import Problem from './base/Problem'
-import { navigate, readLocation } from '../shared/navigation'
+import { readLocation, workWaits } from '../shared/navigation'
 import { isRefusal, request } from '../shared/projectMedia'
 import type { Clip } from '../shared/projectMedia'
 import type { SegmentInput, SequenceDocument, SequenceRevision } from './base/sequenceAssembly'
@@ -13,7 +13,7 @@ import { DEFAULT_FRAME_FORMAT, frameFormat } from '../shared/frameFormats'
 import type { FrameFormatName } from '../shared/frameFormats'
 import { formatUses, offeredFormats, pictureChoices, pictureKey } from './base/sequenceFormat'
 import type { CapabilitiesState } from './base/useSequenceScreen'
-import { editSelection, revisionLink } from './sequenceVersions'
+import { editSelection, showVersion } from './sequenceVersions'
 
 type DraftSegment = SegmentInput & { label: string }
 
@@ -41,6 +41,7 @@ export default function SequenceVersionForm({ path, projectId, current, clips, c
     event.preventDefault()
     const name = String(new FormData(event.currentTarget).get('versionName') ?? '').trim()
     if (!name) { setFailure('Dê um nome a esta versão.'); return }
+    if (workWaits()) { setFailure('Há mudanças que esperam na montagem atual. Aplique ou tire essas mudanças antes de começar outra.'); return }
     originalId.current ??= crypto.randomUUID()
     const segments: SegmentInput[] = mode === 'clips'
       ? draft.map(({ id, editRevisionId }) => ({ id, editRevisionId })) : [{ id: originalId.current, editRevisionId: null }]
@@ -56,7 +57,7 @@ export default function SequenceVersionForm({ path, projectId, current, clips, c
       const saved = await request<SequenceRevision>(path + '/revisions', editSelection('POST', { ...body, requestId: lastRequest.current.id }))
       onActivity('command', 'save-version', current)
       await onSaved()
-      navigate(revisionLink(projectId, saved.revision.id), from)
+      showVersion(projectId, saved.revision.id, from)
     } catch (reason) {
       if (isRefusal(reason)) { onActivity('refusal', 'save-version', current); setRefused(true) }
       setFailure((reason as Error).message)

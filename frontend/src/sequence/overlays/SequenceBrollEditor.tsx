@@ -9,6 +9,7 @@ import SequenceAssetImport, { AssetCredits } from '../base/SequenceAssetImport'
 import type { BrollAsset, BrollOperation, BrollPlacement } from '../base/sequenceAssembly'
 import { TimeField } from '../base/SequenceTimeFields'
 import { clockText, lengthText, spanText } from '../base/sequenceTime'
+import { suggestedLength, useMarker } from '../base/usePlayhead'
 
 export default function SequenceBrollEditor({ path, items, chosen, duration, canStage, onStage }: {
   path: string; items: BrollPlacement[]
@@ -102,10 +103,7 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
             {assets?.map(item => <option key={item.id} value={item.id}>{item.credit.title} · {item.credit.creator}</option>)}
           </select>
         </label>
-        <div className="assembly-pair" key={placement?.id ?? 'new'}>
-          <TimeField label="Aparece em" name="startFrame" max={Math.max(0, duration - 1)} initial={placement?.startFrame ?? 0} from={0} />
-          <TimeField label="Some em" name="endFrame" min={1} max={duration} initial={placement?.endFrame ?? Math.min(30, duration)} from={0} />
-        </div>
+        <PlacementTimes key={placement?.id ?? `${items.length} ${Math.min(suggestedLength, maxDuration)}`} placement={placement} duration={duration} most={maxDuration} />
         {asset && <>
           {asset.media.extension === 'mp4' ?
             <video className="sequence-broll-media" aria-label={asset.credit.title} src={source} controls muted preload="metadata"
@@ -135,6 +133,15 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
       onImported={result => { setAssets(previous => [...(previous ?? []).filter(item => item.id !== result.id), result]); choose(result.id) }} />
     {notice && <p role="status">{notice}</p>}
     {error && <Problem>{error}</Problem>}
+  </div>
+}
+
+/** For a new one, 3 s from where the video is, or what the file has. */
+function PlacementTimes({ placement, duration, most }: { placement?: BrollPlacement; duration: number; most: number }) {
+  const marker = useMarker(0, duration - 1, 0)
+  return <div className="assembly-pair">
+    <TimeField label="Aparece em" name="startFrame" max={Math.max(0, duration - 1)} initial={placement?.startFrame ?? marker} from={0} />
+    <TimeField label="Some em" name="endFrame" min={1} max={duration} initial={placement?.endFrame ?? Math.min(duration, marker + Math.min(suggestedLength, most))} from={0} />
   </div>
 }
 

@@ -10,6 +10,7 @@ import type { AnimationProject, AnimationRevision, RenderStatus } from '../../an
 import type { GraphicsItem, GraphicsOperation } from '../base/sequenceAssembly'
 import { SecondsInput, TimeField } from '../base/SequenceTimeFields'
 import { clockText, lengthText, spanText } from '../base/sequenceTime'
+import { useMarker } from '../base/usePlayhead'
 
 /**
  * Graphics track of the sequence (clipforge.sequence-document v5, docs/index.html#animacao-overlay): picks a saved
@@ -220,12 +221,7 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
           {' · '}<progress max={100} value={job.job.progress} aria-label="Progresso da animação" /> {job.job.progress}%</p>}
         {job && <JobWaitReason jobId={job.job.id} status={job.job.status} />}
         {job?.job.status === 'failed' && <p role="alert">A animação falhou: {job.failure?.code ?? ''} {job.failure?.message ?? job.job.errorMessage}</p>}
-        <div className="assembly-pair" key={item?.id ?? 'new'}>
-          <TimeField label="Entra no vídeo em" name="startFrame" max={Math.max(0, duration - 1)} initial={item?.startFrame ?? 0} from={0} />
-          <label>Opacidade (100 cobre tudo)
-            <input type="number" min={1} max={100} name="opacity" defaultValue={Math.round((item?.opacity ?? 1) * 100)} required />
-          </label>
-        </div>
+        <PlacementFields key={item?.id ?? items.length} item={item} duration={duration} />
         <div className="assembly-actions">
           <button type="submit" className="primary" disabled={!ready}>{item ? 'Trocar' : 'Pôr no vídeo'}</button>
           {item && <button type="button" className="secondary" onClick={() => {
@@ -238,6 +234,16 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
     </form>
     {notice && <p role="status">{notice}</p>}
     {error && <Problem>{error}</Problem>}
+  </div>
+}
+
+function PlacementFields({ item, duration }: { item?: GraphicsItem; duration: number }) {
+  const marker = useMarker(0, duration - 1, 0)
+  return <div className="assembly-pair">
+    <TimeField label="Entra no vídeo em" name="startFrame" max={Math.max(0, duration - 1)} initial={item?.startFrame ?? marker} from={0} />
+    <label>Opacidade (100 cobre tudo)
+      <input type="number" min={1} max={100} name="opacity" defaultValue={Math.round((item?.opacity ?? 1) * 100)} required />
+    </label>
   </div>
 }
 

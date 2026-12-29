@@ -12,12 +12,13 @@ type Track = SequenceDocument['tracks'][number]
 /** The item that the person chose, or the first piece of video of the version. */
 export type ChosenItem = { track: Track; item: TrackItem | undefined }
 
-export function chosenItem(document: SequenceDocument, selection: Selection | null): ChosenItem {
+/** `under`: the segment where the video is, which stands for the choice while the person has made none. */
+export function chosenItem(document: SequenceDocument, selection: Selection | null, under?: string): ChosenItem {
   const track = document.tracks.find(candidate => candidate.id === selection?.trackId)
   const item = track?.items.find(candidate => candidate.id === selection?.itemId)
   if (track && item) return { track, item }
   const first = document.tracks.find(candidate => candidate.kind === 'video' && candidate.id !== brollTrackId && candidate.items.length) ?? document.tracks[0]
-  return { track: first, item: first.items[0] }
+  return { track: first, item: first.items.find(candidate => candidate.segmentId === under) ?? first.items[0] }
 }
 
 /** The segment of an item, when it has one: a B-roll, a graphic, a music or a title with its own time does not. */
@@ -43,15 +44,15 @@ export const itemName = (document: SequenceDocument, track: Track, item: TrackIt
   `${trackName(document, track.id, track.kind)} · ${itemLabel(document, item, music)}`
 
 /** What opens when an item is chosen: its options, or the shelf where it came from. */
-export function openingOf(document: SequenceDocument, track: Track, item: TrackItem): { form: FormOpening } | { tool: ToolId } {
-  if (track.id === brollTrackId) return { tool: 'broll' }
+export function openingOf(document: SequenceDocument, track: Track, item: TrackItem): { form: FormOpening; tool?: ToolId } | { shelf: ToolId } {
+  if (track.id === brollTrackId) return { shelf: 'broll' }
   switch (track.kind) {
-    case 'graphics': return { tool: 'graphics' }
-    case 'music': return { tool: 'music' }
-    case 'audio': return { form: { op: 'finish-audio' } }
-    case 'captions': return { form: { op: 'put-caption' } }
-    case 'titles': return { form: document.assembly?.titles?.some(title => title.id === item.segmentId)
-      ? { op: 'put-title' } : { op: 'finish-text', focus: 'title' } }
+    case 'graphics': return { shelf: 'graphics' }
+    case 'music': return { shelf: 'music' }
+    case 'audio': return { form: { op: 'finish-audio' }, tool: 'voice' }
+    case 'captions': return { form: { op: 'put-caption' }, tool: 'put-caption' }
+    case 'titles': return document.assembly?.titles?.some(title => title.id === item.segmentId)
+      ? { form: { op: 'put-title' }, tool: 'title' } : { form: { op: 'finish-text', focus: 'title' }, tool: 'segment-title' }
     default: return { form: { op: 'finish-video', focus: 'fit' } }
   }
 }
@@ -60,9 +61,9 @@ export function chooseItem(desk: Desk, document: SequenceDocument, track: Track,
   const before = chosenItem(document, desk.selection).track
   const opening = openingOf(document, track, item)
   const selection = { trackId: track.id, itemId: item.id }
-  if ('tool' in opening) { desk.select(selection); desk.openTool(opening.tool); return }
+  if ('shelf' in opening) { desk.select(selection, null); desk.openTool(opening.shelf); return }
   // Going to another piece of the same kind keeps the tool: a zoom on this one and then on the next.
-  desk.select(selection, before.kind === track.kind && before.id !== brollTrackId ? undefined : opening.form)
+  desk.select(selection, before.kind === track.kind && before.id !== brollTrackId ? undefined : opening)
 }
 
 /** The document keeps only the ID of the music; its name and credit come from the catalog of the project. */

@@ -24,11 +24,13 @@ export type Desk = {
   /** The tool that is open; empty when the person only chose an item. */
   tool: string
   openTool: (id: string) => void
-  /** The form on the right. `turn` changes each time something asks for a form, also for the same one, and `takesFocus` says that it takes the keyboard. */
-  form: FormOpening & { turn: number; takesFocus: boolean }
+  /** The form on the right, and the tool that it is, if it came from one. `turn` changes each time something asks for a form, also for the same one. */
+  form: FormOpening & { turn: number; tool: string }
+  /** True once for each tool that the person opens: its form takes the keyboard. Drawn again later, as when a change is answered, it does not. */
+  claimFocus: () => boolean
   selection: Selection | null
-  /** Choosing an item may open what can be done with it. */
-  select: (selection: Selection, form?: FormOpening) => void
+  /** Choosing an item may open what can be done with it, or say, with null, that no form is about it. */
+  select: (selection: Selection, opening?: { form: FormOpening; tool?: string } | null) => void
   /** The check of the review that is open. */
   check: ReviewAsked
   /** `keepResult`: the check of the result that a link opened, which stays on screen. */

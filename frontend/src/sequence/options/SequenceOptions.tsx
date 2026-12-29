@@ -30,7 +30,7 @@ export default function SequenceOptions({ document, chosen, music, editor, notic
   editor?: {
     /** Changes when the version under the form changes, so its fields start again from what is there. */
     version: string; path: string; clips: Clip[]; finishing?: FinishCapabilities; zoom?: ZoomCapabilities; batch: Operation[]; disabled: boolean
-    onAdd: (operation: Operation) => void
+    onAdd: (steps: Operation[], name?: string) => void
   }
 }) {
   const desk = useDesk()
@@ -42,10 +42,10 @@ export default function SequenceOptions({ document, chosen, music, editor, notic
   const mix = document.assembly?.tracks.find(candidate => candidate.id === track.id)?.mix
   const added = document.assembly?.music
   const credit = item?.id === musicTrackId ? music?.credit : item?.assetId ? document.broll?.items.find(entry => entry.id === item.segmentId)?.asset.credit : undefined
-  const tool = toolOf(desk.tool)
   // These have their fields on the shelf, where their files are: a form about a stretch would not be about them.
   const panel: ToolId | undefined = !item ? undefined : track.id === brollTrackId ? 'broll' : item.id === musicTrackId ? 'music' : track.kind === 'graphics' ? 'graphics' : undefined
-  const formTool = tool && 'form' in tool.opens && tool.opens.form.op === desk.form.op ? tool : undefined
+  // The form keeps its name while it is there, also when the shelf goes to another subject.
+  const formTool = toolOf(desk.form.tool)
 
   function chooseSegment(id: string) {
     const lane = document.tracks.find(candidate => candidate.kind === (track.kind === 'audio' ? 'audio' : 'video') && candidate.id !== brollTrackId && candidate.items.some(entry => entry.segmentId === id && !entry.assetId))
@@ -65,12 +65,12 @@ export default function SequenceOptions({ document, chosen, music, editor, notic
     {notice}
     {editor && <>
       {nearby[track.kind] && track.id !== brollTrackId && <div className="options-nearby" role="group" aria-label="Mais usados com este item">
-        {nearby[track.kind].map(id => <ToolButton key={id} id={id} pressed={desk.tool === id} onClick={() => desk.openTool(id)} />)}
+        {nearby[track.kind].map(id => <ToolButton key={id} id={id} pressed={desk.form.tool === id} onClick={() => desk.openTool(id)} />)}
       </div>}
       {panel && !formTool ? <section aria-label="Opções"><p>Os ajustes ficam no painel à esquerda.</p>
-        <ToolButton id={panel} pressed={desk.tool === panel} onClick={() => desk.openTool(panel)} /></section> : <section aria-label={formTool?.name ?? 'Opções'}>
-        {formTool && <><h4>{formTool.name}</h4><p>{formTool.phrase}.</p></>}
-        <OperationForm key={`${desk.form.turn} ${editor.version} ${item?.id ?? ''}`} opening={desk.form} focus={desk.form.takesFocus} document={document} segment={target}
+        <ToolButton id={panel} pressed={desk.tool === panel} onClick={() => desk.openTool(panel)} /></section> : <section aria-label={formTool?.name ?? 'Encaixe'}>
+        <h4>{formTool?.name ?? 'Encaixe'}</h4><p>{formTool?.phrase ?? 'Como a imagem ocupa a tela'}.</p>
+        <OperationForm key={`${desk.form.turn} ${editor.version} ${item?.id ?? ''}`} opening={desk.form} document={document} segment={target}
           item={track.kind === 'titles' ? item?.segmentId : item?.id} clips={editor.clips} path={editor.path} disabled={editor.disabled}
           finishing={editor.finishing} zoom={editor.zoom} batch={editor.batch} onSegment={chooseSegment} onAdd={editor.onAdd} />
       </section>}

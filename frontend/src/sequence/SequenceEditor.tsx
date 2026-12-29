@@ -1,11 +1,10 @@
-import { useMemo } from 'react'
-import { navigate } from '../shared/navigation'
+import { useMemo, useState } from 'react'
 import type { Clip } from '../shared/projectMedia'
 import type { RecordActivity } from '../shared/editorActivity'
 import SequenceMusicEditor from '../audio/sequence/SequenceMusicEditor'
 import type { StagePause } from '../audio/sequence/SequenceAudioFinishing'
 import SequenceColorSection from '../color/SequenceColorSection'
-import type { RevisionInfo, SequenceRevision } from './base/sequenceAssembly'
+import type { Operation, RevisionInfo, SequenceRevision } from './base/sequenceAssembly'
 import { finishingOn } from './base/sequenceFormat'
 import { PlayheadContext } from './base/usePlayhead'
 import { useSequenceScreen } from './base/useSequenceScreen'
@@ -24,7 +23,7 @@ import SequenceReviewPanels from './review/SequenceReviewPanels'
 import SequenceTimeline from './timeline/SequenceTimeline'
 import { chosenItem, segmentOf, useMusicAsset } from './timeline/timelineItems'
 import { frameOfSource } from './timeline/timelineMap'
-import { anchorOf, revisionLink } from './sequenceVersions'
+import { showsCurrent, showVersion } from './sequenceVersions'
 
 /** The current version, with everything that changes it. Each part goes to its region of the screen. */
 export default function SequenceEditor({ path, projectId, basis, clips, history, canUndo, capabilities: { value: capabilities, error: capabilitiesError, reload }, onSaved, onReload, onActivity }: {
@@ -34,16 +33,22 @@ export default function SequenceEditor({ path, projectId, basis, clips, history,
   const desk = useDesk()
   const screen = useSequenceScreen()
   const finishing = useMemo(() => capabilities ? finishingOn(screen, capabilities.finishing) : undefined, [capabilities, screen])
-  const changes = useChanges({ path, basis, canUndo, onActivity, onSaved: async (revisionId, from) => {
+  const changes = useChanges({ path, basis, canUndo, onActivity, stays: to => showsCurrent(to, projectId, basis.revision.id), onSaved: async (revisionId, from) => {
     await onSaved()
-    navigate(revisionLink(projectId, revisionId, anchorOf(from)), from)
+    if (from) showVersion(projectId, revisionId, from)
   } })
   const { operations, preview, busy } = changes
   const draft = preview?.result.document ?? basis.document
   const music = useMusicAsset(path, draft.assembly?.music?.assetId)
-  const chosen = chosenItem(draft, desk.selection)
-  const segmentId = segmentOf(draft, chosen.item)?.id
   const { source } = desk
+  // With nothing chosen, a tool is about the piece where the video was when it opened. It stays on that one: a form half filled is not taken away.
+  const [opened, setOpened] = useState<{ turn: number; under?: string }>({ turn: -1 })
+  if (opened.turn !== desk.form.turn) {
+    const frame = frameOfSource(draft.segments, source.read())
+    setOpened({ turn: desk.form.turn, under: draft.segments.find(segment => frame !== null && frame >= segment.startFrame && frame < segment.endFrame)?.id })
+  }
+  const chosen = chosenItem(draft, desk.selection, opened.under)
+  const segmentId = segmentOf(draft, chosen.item)?.id
   const playhead = useMemo(() => () => frameOfSource(draft.segments, source.read(), segmentId), [draft, source, segmentId])
   // The forms read the version with the changes already in it. Until the server answers, the changes themselves complete what it has.
   const batch = preview ? [] : operations
@@ -58,7 +63,7 @@ export default function SequenceEditor({ path, projectId, basis, clips, history,
   const stageReframe: StageReframe = operation =>
     !operations.some(step => 'segmentId' in step && step.segmentId === operation.segmentId) && changes.add([operation])
   // The cut of a pause was measured on the saved version: another change before it would move the place.
-  const stagePause: StagePause = proposed => !operations.length && changes.add(proposed)
+  const stagePause: StagePause = (proposed, name) => !operations.length && changes.add(proposed, name)
 
   return <PlayheadContext value={playhead}>
     <Docked to="timeline">
@@ -69,13 +74,13 @@ export default function SequenceEditor({ path, projectId, basis, clips, history,
     <Docked to="options">
       <SequenceOptions document={draft} chosen={chosen} music={music} editor={{
         version: preview?.body ?? '', path: `${path}/revisions/${basis.revision.id}/transcripts`, clips, finishing, zoom: capabilities?.zoom, batch,
-        disabled: Boolean(busy) || !canStage, onAdd: operation => changes.add([operation]),
+        disabled: Boolean(busy) || !canStage, onAdd: changes.add,
       }} notice={capabilitiesError && <div className="assembly-actions"><p role="alert">Parte das ferramentas não abriu. {capabilitiesError}</p>
         <button type="button" className="secondary" onClick={reload}>Tentar de novo</button></div>} />
     </Docked>
     <Docked to="color" when={desk.area === 'color'}>
       <SequenceColorSection path={path} revisionId={basis.revision.id} document={basis.document} capabilities={finishing} batch={operations}
-        most={changes.room} disabled={Boolean(busy)} onStage={steps => changes.add(steps)} onSave={changes.save} />
+        most={changes.room} disabled={Boolean(busy)} onStage={steps => changes.add(steps, colorName(steps))} onSave={changes.save} />
     </Docked>
     <ShelfPanel tool="broll"><SequenceBrollEditor path={path} items={draft.broll?.items ?? []} chosen={picked} duration={draft.durationFrames}
       canStage={canStage} onStage={step => changes.add([step])} /></ShelfPanel>
@@ -86,4 +91,10 @@ export default function SequenceEditor({ path, projectId, basis, clips, history,
     <SequenceReviewPanels path={`${path}/revisions/${basis.revision.id}`} revision={basis} history={history}
       stageCaptionLayout={stageCaption} stageReframe={stageReframe} stagePause={stagePause} />
   </PlayheadContext>
+}
+
+/** The colour of several pieces that was made at once, in one name. One piece alone is described as any other change. */
+function colorName(steps: Operation[]) {
+  const pieces = steps.filter(step => step.op !== 'grade-sequence').length
+  return pieces > 1 ? `Cor ${pieces < steps.length ? 'do vídeo inteiro e ' : ''}de ${pieces} trechos` : steps.length > 1 ? 'Cor do vídeo inteiro e de 1 trecho' : undefined
 }

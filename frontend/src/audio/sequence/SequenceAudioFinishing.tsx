@@ -7,7 +7,8 @@ import { useSequenceScreen } from '../../sequence/base/useSequenceScreen'
 import { spanText } from '../../sequence/base/sequenceTime'
 
 export type LevelAdjustment = 'measure' | 'gain' | 'normalize'
-export type StagePause = (operations: Operation[]) => boolean
+/** `name`: what these operations do together, as the person sees it. */
+export type StagePause = (operations: Operation[], name: string) => boolean
 type Limit = { reason: 'true-peak' | 'gain-range'; desiredGainDb: number; shortfallLu: number }
 type Reading = { integratedLufs: number | null; truePeakDbtp: number | null }
 type Check = { withinLoudness: boolean | null; withinPeak: boolean | null }
@@ -155,7 +156,7 @@ export function PauseCutReport({ path, alertLink, stage }: { path: string; alert
         Ouvi a emenda e conferi a fala e a intenção da pausa
       </label>
       <button type="button" className="secondary" disabled={!reviewed}
-        onClick={() => setStatus(stage(report.operations) ? 'staged' : 'conflict')}>Encurtar esta pausa</button>
+        onClick={() => setStatus(stage(report.operations, `Encurtar pausa · ${spanText(report.cutStartFrame, report.cutEndFrame)}`) ? 'staged' : 'conflict')}>Encurtar esta pausa</button>
       {status === 'staged' && <p role="status">A pausa está na lista de mudanças. Falta aplicar.</p>}
       {status === 'conflict' && <p role="alert">Aplique ou tire as mudanças que esperam antes desta.</p>}
     </>}

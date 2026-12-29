@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { navigate, readLocation, subscribeLocation } from '../shared/navigation'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { beforeLeaving, readLocation, subscribeLocation } from '../shared/navigation'
 import { isRefusal, request } from '../shared/projectMedia'
 import type { Clip } from '../shared/projectMedia'
 import type { RevisionInfo, SequenceRevision } from './base/sequenceAssembly'
@@ -12,7 +12,7 @@ import SequenceHistory from './SequenceHistory'
 import SequenceRevisionView from './SequenceRevisionView'
 import SequenceVersionForm from './SequenceVersionForm'
 import SourcePiecesPanel from './SourcePiecesPanel'
-import { anchorOf, editSelection, revisionLink } from './sequenceVersions'
+import { editSelection, revisionLink, showVersion } from './sequenceVersions'
 import { useSequenceCapabilities } from './base/useSequenceScreen'
 import './EditingSequence.css'
 
@@ -31,12 +31,17 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
   const record = useEditorActivity('sequence', projectId)
   const capabilities = useSequenceCapabilities(path)
 
-  const load = useCallback(async (signal?: AbortSignal) => {
+  // What the server said last, for what goes on after the changes were saved on the way.
+  const latest = useRef<SequenceState | null>(null)
+  const load = useCallback(async (signal?: AbortSignal, asks = false) => {
     try {
       const data = await request<SequenceState>(path, { signal })
       if (signal?.aborted) return
-      setState(data)
       setLoadFailure('')
+      const show = () => { latest.current = data; setState(data) }
+      // The changes that wait start from the version that was current. When it is not any more, they go away with it.
+      if (asks && data.currentRevisionId !== latest.current?.currentRevisionId) beforeLeaving(show, { overtaken: true })
+      else show()
     } catch (reason) {
       if (!signal?.aborted) setLoadFailure((reason as Error).message)
     }
@@ -62,21 +67,22 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
   }
 
   async function select(id: string) {
-    if (!state?.currentRevisionId) return
+    const current = latest.current?.currentRevisionId
+    if (!current) return
     setPending(true)
     setNotice('')
     const from = readLocation()
     try {
       await request<SequenceRevision>(path + '/current', editSelection('PUT', {
-        revisionId: id, expectedCurrentRevisionId: state.currentRevisionId,
+        revisionId: id, expectedCurrentRevisionId: current,
       }))
-      record('command', 'select-version', state.currentRevisionId)
+      record('command', 'select-version', current)
       await load()
       // The screen goes to the version that was asked for. Staying would leave it on one that can no longer be changed.
-      navigate(revisionLink(projectId, id, anchorOf(from)), from)
+      showVersion(projectId, id, from)
       setNotice('Esta é a versão atual agora.')
     } catch (reason) {
-      if (isRefusal(reason)) record('refusal', 'select-version', state.currentRevisionId)
+      if (isRefusal(reason)) record('refusal', 'select-version', current)
       setLoadFailure((reason as Error).message)
     } finally { setPending(false) }
   }
@@ -96,15 +102,15 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
     <DeskActivity projectId={projectId} revisionId={known ? viewed : null} />
     {(loadFailure || notice || pending) && <Docked to="pending"><div className="sequence-feedback">
       {loadFailure ? <><p role="alert">{loadFailure}</p>
-        <button type="button" className="secondary" onClick={() => void load()}>Recarregar as versões</button></>
+        <button type="button" className="secondary" onClick={() => void load(undefined, true)}>Recarregar as versões</button></>
         : <p role="status">{pending ? 'Trocando de versão…' : notice}</p>}
     </div></Docked>}
     {!state && !loadFailure && <Docked to="timeline"><p className="timeline-empty" role="status">Abrindo a montagem…</p></Docked>}
     {state && <>
-      <ShelfPanel tool="history"><SequenceHistory projectId={projectId} versions={state.history} viewed={viewed} current={state.currentRevisionId} busy={pending} onSelect={id => void select(id)} /></ShelfPanel>
+      <ShelfPanel tool="history"><SequenceHistory projectId={projectId} versions={state.history} viewed={viewed} current={state.currentRevisionId} busy={pending} onSelect={id => beforeLeaving(() => void select(id))} /></ShelfPanel>
       {viewed && !known && <Docked to="timeline"><p className="timeline-empty" role="alert">Esta versão não está no histórico do projeto. <a href={revisionLink(projectId)}>Abrir a montagem do projeto</a></p></Docked>}
       {viewed && known && <SequenceRevisionView key={viewed} path={path} id={viewed} projectId={projectId} current={state.currentRevisionId} clips={clips} history={state.history}
-        capabilities={capabilities} canUndo={Boolean(effective?.parentRevisionId)} busy={pending} onReload={load} onSaved={save} onActivity={record} onRestore={() => void select(viewed)} />}
+        capabilities={capabilities} canUndo={Boolean(effective?.parentRevisionId)} busy={pending} onReload={() => load(undefined, true)} onSaved={save} onActivity={record} onRestore={() => void select(viewed)} />}
       {empty && <>
         {(['timeline', 'color', 'review'] as const).map(dock => <Docked key={dock} to={dock}>{start}</Docked>)}
         <Docked to="options"><p>As opções do que você escolher na linha do tempo aparecem aqui.</p></Docked>

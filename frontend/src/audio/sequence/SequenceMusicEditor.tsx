@@ -6,6 +6,7 @@ import type { Operation, SequenceDocument } from '../../sequence/base/sequenceAs
 import SequenceAssetImport, { AssetCredits } from '../../sequence/base/SequenceAssetImport'
 import { assetSeconds, currentMusic, musicProblem, musicSeconds, musicStart, readMusic, withoutWords } from './sequenceMusic'
 import { secondsOf } from '../../sequence/base/sequenceTime'
+import { useMarker } from '../../sequence/base/usePlayhead'
 import type { MusicAsset, MusicBed, MusicCapabilities, MusicOperation } from './sequenceMusic'
 
 /** Music under the speech: one authorized file, chosen here and heard the same in the preview and in the MP4. Always optional. */
@@ -56,9 +57,10 @@ function MusicForm({ source, asset, music, document, capabilities, batch, canSta
 }) {
   const duration = secondsOf(document.durationFrames)
   const track = assetSeconds(asset)
-  const short = document.durationFrames < 60
+  const marker = useMarker(0, document.durationFrames - 1, 0)
+  const short = document.durationFrames - marker < 60
   const [draft, setDraft] = useState<MusicBed>(() => music ?? {
-    assetId: asset.id, startFrame: 0, endFrame: document.durationFrames, fromSeconds: 0, gainDb: musicStart.gainDb,
+    assetId: asset.id, startFrame: marker, endFrame: document.durationFrames, fromSeconds: 0, gainDb: musicStart.gainDb,
     fadeInFrames: short ? 0 : musicStart.fadeInSeconds * 30, fadeOutFrames: short ? 0 : musicStart.fadeOutSeconds * 30,
   })
   const wordless = withoutWords(document, draft, batch)
