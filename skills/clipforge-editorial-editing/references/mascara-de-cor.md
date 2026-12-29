@@ -8,7 +8,7 @@ Use quando a cor deve valer só para uma parte da imagem: o rosto, a pele, a pes
 |---|---|
 | Um lugar da imagem | `ellipse`, `rectangle` ou `polygon` |
 | Céu ou chão, com passagem suave | `gradient` |
-| Uma roupa ou objeto de cor própria | `range` |
+| Uma roupa ou objeto de cor própria | `range`; `POST …/sequence/color/range` mede um ponto do quadro e devolve os números da faixa |
 | Quem aparece, ou tudo menos quem aparece | `person`, com `invert` na máscara para o fundo |
 | A pele | a máscara de `color/skin-mask` |
 
@@ -18,7 +18,7 @@ Se a faixa de cor pega algo parecido em outro canto, cruze com uma janela (`comb
 
 1. **Rosto que se move.** Peça a revisão `mask-follow` do trecho e use `part` na máscara. Leia `unseen`: nesses quadros a janela fica parada, então confira e ajuste as chaves à mão. Com mais de um rosto, marque o certo com `reframeRegion`.
 2. **Pessoa.** Peça antes a revisão `person-mask` do trecho. Demora cerca de 0,1 s por quadro da gravação, uma vez só. Se faltar o arquivo de pesos, avise o usuário: não baixe nada.
-3. **Veja a máscara.** `color/mask` devolve a imagem em preto e branco. Olhe pelo menos o começo, o meio e o fim do trecho. Se ela falha, a cor falha junto.
+3. **Veja a máscara.** `POST …/segments/{segmentId}/color/mask` devolve a imagem em preto e branco. Olhe pelo menos o começo, o meio e o fim do trecho. Se ela falha, a cor falha junto.
 4. **Veja a cor** na rota de quadro, com o mesmo ajuste, e depois um **Trecho em vídeo**: borda que treme só aparece em movimento.
 
 A imagem de `color/mask` vale para um quadro e um ajuste. Peça outra ao mudar de quadro ou a máscara e, com faixa de cor, ao mudar uma camada anterior ou o halo. O que uma tela ao vivo não mostra está em [Máscaras numa tela ao vivo](../../../docs/index.html#cor-mascaras-ao-vivo).

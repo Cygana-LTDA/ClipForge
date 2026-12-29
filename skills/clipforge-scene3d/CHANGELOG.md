@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.1 (2026-12-29)
+
+- `estimate`, que confere a escala e o peso de um modelo novo, entra em `references/documento.md`.
+
 ## 1.22.0 (2026-12-29)
 
 - O que o programa exige, o que o sistema sabe fazer e o que se escolhe ficam em seções separadas, e a Skill manda procurar antes na biblioteca. Duração, número de takes e estrutura deixam de vir escritos no roteiro: são do estilo, pelo passo comum de `canais/README.md`. Entram os comandos `validate plan` e `render-input`. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.

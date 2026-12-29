@@ -17,9 +17,9 @@ Prefixo `/production-projects/{productionProjectId}/research`.
 
 | Método | Recurso | Resultado |
 | --- | --- | --- |
-| GET | base da pesquisa | Revisões atuais e históricas, auditoria, capacidades e bloqueios |
+| GET | `/production-projects/{productionProjectId}/research` | Revisões atuais e históricas, auditoria, capacidades e bloqueios |
 | GET | `/revisions/{revisionId}` | Documento imutável e decisão, inclusive revisões anteriores |
-| GET | `/package` | Arquivo `clipforge.research-package` v1 |
+| GET | `/package` | Baixa o contexto para pesquisar fora, num arquivo `clipforge.research-package` v1 |
 | POST | `/imports?dryRun=true` | Validação, contagens e bloqueios, sem gravação |
 | POST | `/imports` | Nova revisão e confirmação por leitura do detalhe |
 | POST | `/revisions/{revisionId}/review` | Decisão humana para a revisão atual |

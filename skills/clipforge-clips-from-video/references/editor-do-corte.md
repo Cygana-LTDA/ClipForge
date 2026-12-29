@@ -1,8 +1,10 @@
 # Mudar um corte pronto
 
-Vale para o **corte simples**. Um clipe montado é uma sequência: mude o documento dele ou use a [`clipforge-editorial-editing`](../../clipforge-editorial-editing/SKILL.md).
+Vale para o **corte simples**. Um clipe montado é uma sequência: mude o documento dele ou use a [`clipforge-editorial-editing`](../../clipforge-editorial-editing/SKILL.md). Não sabe qual é? [Corte ou sequência](../../clipforge-editorial-editing/references/corte-ou-sequencia.md).
 
-Na tela, abra o projeto em **Edição** e escolha o corte. Ali estão a prévia, a transcrição, a linha do tempo e o inspetor, com **Desfazer** e **Refazer**. Pela API (`http://127.0.0.1:5187/api`):
+Conteúdo: [O documento](#o-documento) · [Mudar o começo ou o fim](#mudar-o-começo-ou-o-fim)
+
+Na tela, abra o projeto em **Edição**, vá a **Cortes** e use **Editar** no corte. Ali estão a prévia, a transcrição, a linha do tempo e o inspetor, com **Desfazer** e **Refazer**. Pela API (`http://127.0.0.1:5187/api`):
 
 | Rota | Efeito |
 |---|---|
@@ -29,4 +31,19 @@ Na tela, abra o projeto em **Edição** e escolha o corte. Ali estão a prévia,
 
 `schemaVersion` é 1. Ao mudar o texto de uma legenda, ponha `"wordTimes": true` nela: cada palavra guarda o tempo em que foi falada. Sem isso, a legenda acende inteira.
 
-Mudar as bordas não muda os `cues` sozinho: ajuste os que sobraram para fora. O corte simples não tem mais de um enquadramento, música, cor nem B-roll.
+O texto de cada legenda é livre: dá para escrever a tradução, mantendo o tempo da legenda inteira. Palavra traduzida não tem tempo próprio, e a legenda acende de uma vez.
+
+O corte simples não tem mais de um enquadramento, música, cor nem B-roll.
+
+## Mudar o começo ou o fim
+
+O tempo das legendas conta **do começo do corte**, e nem a tela nem a API as movem quando ele muda: mudar só `startSeconds` atrasa ou adianta todas pela mesma diferença. O render sai assim, sem aviso; a API só recusa quando uma legenda passa do fim do corte.
+
+Do fim, só muda o que ficou para fora ou entrou de novo. Do começo, conserte todas, no mesmo pedido em que muda a borda:
+
+1. Para cada legenda, some a diferença ao começo e ao fim dela: `novo = antigo + (começo antigo − começo novo)`. Começo de 100 s para 97 s: some 3. De 100 s para 102 s: tire 2.
+2. Tire a legenda que ficou inteira fora do corte e apare a que atravessa a borda.
+3. A fala que passou a entrar **não tem legenda**. Leia as palavras dela na transcrição (`GET /projects/{id}/transcript`), e escreva as legendas novas: `id` sem repetir, até 500 caracteres, e tempo igual ao da palavra no vídeo menos o começo novo. Texto igual à fala, com as bordas nos tempos das palavras, acende palavra por palavra; senão, use `"wordTimes": true`.
+4. Confira no MP4 a primeira legenda, uma do meio e a última.
+
+**O outro caminho** é criar um corte novo com o intervalo certo: a legenda já sai pronta. Ele ganha outro número, e os ajustes do antigo (texto corrigido, enquadramento, volume) se refazem. Vale mais quando entra muita fala ou quase nada tinha sido ajustado. Diga ao usuário qual dos dois vai usar.

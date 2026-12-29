@@ -1,5 +1,7 @@
 # Changelog
 
+- **1.1.0 (2026-12-29).** Entregar só o trecho, sem enfeite, com o que cada caminho perde; o que acontece com as legendas quando o começo do corte muda, e como consertar; legenda traduzida em cada tipo de clipe. Entram tocar o original, ver um lote de candidatos, refazer o render e o que apagar um projeto leva junto.
+
 - **1.0.0 (2026-12-29, quatro Skills numa só).** O caminho do vídeo ao clipe vira uma Skill com capítulos. Novos: baixar por link (lote, metadados, trecho, saúde do YouTube, liberar a fonte), mudar um corte pronto e notas e resultados. O valor `clipforge-editorial-selection` do contrato não muda: ele identifica o procedimento de seleção nos pacotes, não a pasta.
 
 ## O que veio antes

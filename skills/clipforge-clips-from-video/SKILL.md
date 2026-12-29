@@ -2,8 +2,8 @@
 name: clipforge-clips-from-video
 description: Transforma um vídeo, live ou link autorizado em clipes prontos no ClipForge - baixa, transcreve, escolhe os trechos, importa candidatos, monta cortes simples ou um clipe montado, corrige e renderiza. Use para qualquer uma dessas etapas ou para o caminho inteiro; não para editar uma sequência na tela Edição nem para publicar.
 metadata:
-  version: "1.0.0"
-  requests: "corta os melhores momentos desse vídeo; faz clipes dessa live; baixa esse link; baixa só o trecho de 10:00 a 12:00; escolhe os trechos desse pacote; importa esses candidatos; divide a tela com a câmera em cima; muda a legenda desse corte"
+  version: "1.1.0"
+  requests: "corta os melhores momentos desse vídeo; faz clipes dessa live; baixa esse link; baixa só o trecho de 10:00 a 12:00; escolhe os trechos desse pacote; importa esses candidatos; divide a tela com a câmera em cima; muda a legenda do corte 12"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-editorial-editing: aqui o trabalho começa num vídeo longo e termina em vários arquivos curtos; lá ele muda uma sequência que já existe."
 ---
@@ -47,12 +47,13 @@ O corte simples mostra a imagem inteira sobre um fundo desfocado, ou cobre a tel
 | Importar os candidatos escolhidos | [import.md](references/import.md) |
 | Criar um lote de cortes simples; campos da API; estilos de legenda | [simple-cuts.md](references/simple-cuts.md), [cuts-api.md](references/cuts-api.md), [caption-styles.md](references/caption-styles.md) |
 | Compor um clipe com enquadramento, legenda, títulos e música | [composed-clip.md](references/composed-clip.md) |
+| Entregar só um pedaço do vídeo, sem legenda, título nem barra | [baixar-por-link.md](references/baixar-por-link.md#só-o-trecho-sem-enfeite) |
 | Mudar um corte pronto: bordas, enquadramento, volume, legenda, texto, voltar uma versão | [editor-do-corte.md](references/editor-do-corte.md) |
 | Dar nota aos trechos, comparar versões da escolha, importar números de desempenho, preparar pacotes de vários projetos | [avaliacao-e-resultados.md](references/avaliacao-e-resultados.md) |
 
 O corte simples tem 1080 × 1920 a 60 quadros por segundo. O clipe montado também sai deitado, com `format: "horizontal"`. Cor, tratamento de voz, B-roll e transições são da [`clipforge-editorial-editing`](../clipforge-editorial-editing/SKILL.md), que abre o clipe montado como uma sequência comum.
 
-Hoje o programa **não** faz: baixar conteúdo que pede conta ou cookie, traduzir a legenda, prever alcance, agendar ou publicar.
+Hoje o programa **não** faz: baixar conteúdo que pede conta ou cookie, traduzir sozinho, prever alcance, agendar ou publicar. A legenda pode sair em outro idioma quando você escreve a tradução: no clipe montado, em [`captions.replace`](../clipforge-editorial-editing/references/legenda-e-titulo.md#legenda-em-outro-idioma); no corte simples, no [texto de cada legenda](references/editor-do-corte.md#o-documento).
 
 ## Você escolhe
 

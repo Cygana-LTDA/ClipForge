@@ -29,7 +29,7 @@ Prefixo `/opportunities`. Corpo em JSON UTF-8.
 | --- | --- |
 | `GET /` | Lista paginada `{items,total,limit,offset}`. Filtros opcionais `search`, `source`, `status`, `region`, `language`, `limit` (1–100), `offset`. |
 | `GET /{id}` | Ficha `{opportunity,observations,decision,audit}`, com IDs estáveis e observações mais recentes pelo horário informado pela fonte. |
-| `POST /` | Registra tema manual com `{term,region?,language?,sourceUrl?,observedAt?,actor?}` e `Idempotency-Key`. Retorna a ficha. O mesmo tema recupera a ficha já existente e, com uma fonte nova, ganha outra observação. |
+| `POST /opportunities` | Registra tema manual com `{term,region?,language?,sourceUrl?,observedAt?,actor?}` e `Idempotency-Key`. Retorna a ficha. O mesmo tema recupera a ficha já existente e, com uma fonte nova, ganha outra observação. |
 | `POST /{id}/review` | Pessoa registra `{expectedObservationId,decision,confirmed:true,reason}` e `Idempotency-Key`. A decisão é `approved` ou `rejected`. A API bloqueia um agente identificado e também uma decisão sobre uma observação que deixou de ser atual. |
 | `GET /trends/status` | Conjunto de países configurados, intervalo e estado de habilitação do agendamento. |
 | `POST /trends/collect` | Coleta imediata para `{region:"BR"}` no RSS público. A origem fica restrita ao endpoint oficial. |

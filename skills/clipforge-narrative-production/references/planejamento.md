@@ -30,7 +30,7 @@ No relatório, inclua o estado do tema, as pendências e, se houver vínculo, a 
 | GET `P/{id}/revisions/{revisionId}` | Documento de uma revisão, recuperável por ID estável. |
 | GET `P/{id}/context` | Contexto Markdown da pauta. |
 | GET `P/{id}/package` | `clipforge.video-plan-package` v1 em JSON. |
-| POST `P` | Cria com `{document, actor}`. `title` e `theme` iniciam uma ideia. |
+| POST `/video-plans` | Cria com `{document, actor}`. `title` e `theme` iniciam uma ideia. |
 | POST `P/{id}/revisions` | Salva uma nova revisão com `{expectedRevisionId, document, actor}`. |
 | POST `P/{id}/package/preview` | Valida `{package, actor?}`, lista mudanças e emite `previewToken`. |
 | POST `P/{id}/package/apply` | Aplica `{package, previewToken, actor}`. |

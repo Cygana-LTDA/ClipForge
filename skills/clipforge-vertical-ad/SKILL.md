@@ -2,7 +2,7 @@
 name: clipforge-vertical-ad
 description: Edita anúncios e vídeos verticais 9:16 com pessoa gravada, do bruto ao MP4, com trechos, plano aprovado, legenda, interface animada, trilha, cor, revisão e capa, no estilo aprovado do canal. Use para montar, refazer ou ajustar um vídeo desses; não para cortes de candidatos do ClipForge nem para publicar.
 metadata:
-  version: "1.28.0"
+  version: "1.28.1"
   requests: "monta um anúncio com essa gravação; faz um vídeo em pé comigo falando e a interface do lado; refaz a abertura do anúncio; põe a legenda e a tela final; faz a capa do vídeo; o que falta ouvir nesse anúncio?"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-editorial-editing: o anúncio é um edit.json montado por outro programa, fora do banco do ClipForge."
@@ -112,8 +112,10 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
    e pergunte antes de baixar. Mande ouvir e só use depois da aprovação. Sem licença, sem trilha:
    omita `music` e o vídeo sai só com voz e, se houver, efeitos.
    ```powershell
-   & $py $va/trilha/generate_track.py --mood <clima> --edit <edit.json> --work artifacts/vertical-ad/<slug>/build --drop-on "R1:<marca>" --seed 1 --register
+   & $py $va/trilha/generate_track.py --mood <clima> --edit <edit.json> --work artifacts/vertical-ad/<slug> --drop-on "R1:<marca>" --seed 1 --register
    ```
+   Com `--edit`, a faixa lê os tempos que a etapa `words` do passo 7 grava: rode essa etapa antes. O `--work` é
+   [sempre a mesma pasta](references/build-e-previas.md#uma-pasta-só-em-todo---work).
 6. **`edit.json` e `timeline.js`.** Todo caminho relativo, o `output` também, parte da pasta do `edit.json`. Parta do formato de um exemplo e escreva o que o plano pede:
    brutos (v2 para mais de um), trechos, coreografia ancorada em palavras (`word('R1','recado')`),
    variante e destinos. Num vídeo novo, declare `"defaults": "neutral"`: sem ele, o que faltar sai com a cor e o corte da Lotus
@@ -154,7 +156,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 | Áreas seguras, som e o que o programa exige, põe sozinho ou só avisa | [limites-do-programa.md](references/limites-do-programa.md) |
 | Pedido da Lotus ou de um braço dela | [style.md](references/style.md) (perfil opcional) |
 | Escrever o `edit.json`: campos, cor, variante, âncoras, `timeline.js` | [edit-json.md](references/edit-json.md) |
-| Posição, tamanho e estilo da legenda, legenda sobre o rosto, trecho sem legenda | [legenda.md](references/legenda.md) |
+| Posição, tamanho e estilo da legenda, legenda sobre o rosto, trecho sem legenda, outro idioma | [legenda.md](references/legenda.md) |
 | Vários brutos (v2), contraplano e rampa (`picture`), react de site, camadas, sala 3D | [edit-json-fontes.md](references/edit-json-fontes.md) |
 | Ganchos, tarja, final da trilha, `music.py apply`, arquivos gerados | [edit-json-extras.md](references/edit-json-extras.md) |
 | Vários vídeos em paralelo, fila do Whisper e da máquina, `--status`, log no PowerShell 5.1 | [fila-da-maquina.md](references/fila-da-maquina.md) |

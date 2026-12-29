@@ -1,6 +1,6 @@
 # Baixar por link e cuidar da fonte
 
-Conteúdo: [Antes](#antes) · [Um link](#um-link) · [Vários links](#vários-links) · [Quando não baixa](#quando-não-baixa) · [Arquivo do computador](#arquivo-do-computador) · [Guardar só o que foi usado](#guardar-só-o-que-foi-usado)
+Conteúdo: [Antes](#antes) · [Um link](#um-link) · [Só o trecho, sem enfeite](#só-o-trecho-sem-enfeite) · [Vários links](#vários-links) · [Quando não baixa](#quando-não-baixa) · [Arquivo do computador](#arquivo-do-computador) · [Guardar só o que foi usado](#guardar-só-o-que-foi-usado)
 
 O ClipForge baixa links individuais de YouTube, Twitch, TikTok, Instagram, Vimeo e Dailymotion. Na tela, é **Importar vídeo**, em Projetos (`/`) ou na Visão geral (`/overview`), que resume o último projeto e as quatro etapas. Base das rotas: `http://127.0.0.1:5187/api`. Regras: [`#midia`](../../../docs/index.html#midia).
 
@@ -32,6 +32,20 @@ O ClipForge baixa links individuais de YouTube, Twitch, TikTok, Instagram, Vimeo
 
 O vídeo vai para `Clips\Originais`. É original: não mova, não renomeie e não apague.
 
+## Só o trecho, sem enfeite
+
+Para quem quer o pedaço como foi gravado, sem legenda, título nem barra. O começo exato e a imagem intocada não vêm juntos: escolha com o usuário.
+
+| Entrega | Começo | Imagem |
+|---|---|---|
+| O arquivo baixado, em `Clips\Originais` (copie, não mova) | pode vir alguns segundos antes | a que a plataforma mandou, sem refazer |
+| [Corte simples](simple-cuts.md) com `--no-subtitles --no-number --no-title --no-progress` e `--background` | exato, até 180 s | sempre em pé, 1080 × 1920: `blur` mostra tudo sobre o fundo desfocado, `full-screen` perde as laterais |
+| [Clipe montado](composed-clip.md) sem `captions`, `titles`, `music` nem `volume` | exato, até 20 min | em pé, ou deitado em 1920 × 1080 com `format: "horizontal"` |
+
+- **Para uma gravação deitada, o clipe montado deitado é o mais fiel.** Quem corta por segundos não precisa de transcrição. Gravação que não é 16:9 pede o campo `original`.
+- **Ache o começo antes de cortar.** A API não diz quanto o arquivo começou antes do pedido. Veja os primeiros quadros com `GET /projects/{id}/source-frame?seconds=` e conte os segundos a partir do arquivo baixado, não do vídeo da internet.
+- **O que o programa não faz:** cortar no quadro exato e manter o tamanho e os bytes do original. Diga isso se o usuário pedir os dois.
+
 ## Vários links
 
 `POST /downloads/batches` com `{ "id": "<GUID novo>", "items": [ … ] }`, de 1 a 20 itens, cada um com os mesmos campos de cima. O `id` é seu: repetir o mesmo pedido devolve o mesmo lote.
@@ -61,7 +75,7 @@ Depois de atualizar o yt-dlp, `scripts/youtube_trial.py` baixa até 60 s de um l
 
 `POST /projects/local` com `requestId` (GUID novo, que vira o ID do projeto), `path` completo, `name`, `authorizationConfirmed` e `authorizationType` lê um MP4, MOV ou MKV onde ele está, sem copiar. Se o arquivo mudar de lugar, os cortes param com erro ([`#fonte-local`](../../../docs/index.html#fonte-local)).
 
-`GET /projects/{id}/source-frame?seconds=` mostra um quadro do original, e `GET /projects/{id}/waveform`, o desenho do som.
+`GET /projects/{id}/source-frame?seconds=` mostra um quadro do original, `GET /projects/{id}/waveform`, o desenho do som, e `GET /projects/{id}/video` toca o original.
 
 ## Guardar só o que foi usado
 
@@ -69,5 +83,7 @@ Uma live longa ocupa muito espaço por poucos minutos usados. São dois pedidos 
 
 1. `GET /projects/{id}/source-pieces` mostra o que ainda depende do vídeo. `POST` na mesma rota, com `requestId` e, se quiser, `marginSeconds` e `extraRanges`, copia só esses trechos, sem perder qualidade, e confere a cópia. O original continua no lugar.
 2. `POST /projects/{id}/source-pieces/{pedido}/release` libera o original, e **pode apagá-lo sem volta**. Só com o pedido explícito do usuário, depois de mostrar o tamanho, o que será apagado e o que deixa de funcionar: transcrever de novo pode ficar impossível, e um instante que não foi guardado não existe mais. O pedido leva `confirm`, `deleteOriginal` e `sourceBytes`, iguais ao que o `GET` mostrou em `release`.
+
+`DELETE /projects/{id}` apaga **o projeto inteiro, sem volta**: transcrições, cortes, edições, a pasta dos MP4 com o nome dele e o vídeo baixado. Não é jeito de liberar espaço. Só com o pedido explícito do usuário, depois de listar o que some; com trabalho em andamento, a API recusa.
 
 Arquivo do próprio usuário, lido do lugar, nunca é apagado.

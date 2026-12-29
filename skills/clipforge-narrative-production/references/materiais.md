@@ -18,7 +18,7 @@ Prefixo `/production-projects/{productionProjectId}/assets`.
 
 | Método e caminho | Efeito |
 | --- | --- |
-| `GET /` | Biblioteca, cenas com seleção atual, capacidades, bloqueios e auditoria. |
+| `GET /production-projects/{productionProjectId}/assets` | Biblioteca, cenas com seleção atual, capacidades, bloqueios e auditoria. |
 | `GET /{assetId}/content` | Abre o arquivo local do asset. Vídeos aceitam requisições por intervalo de bytes. |
 | `GET /credits` | Lista de créditos e restrições das seleções atuais, agrupados por asset com seus IDs de cena. |
 | `POST /imports/local` | Copia uma mídia autorizada enviada em multipart, valida arquivo e proveniência e retorna `{asset,replayed}`. |

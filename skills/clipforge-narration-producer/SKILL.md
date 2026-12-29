@@ -2,7 +2,7 @@
 name: clipforge-narration-producer
 description: Gera e retoma jobs locais de narração no ClipForge (Kokoro em inglês; Qwen3-TTS e VoxCPM2 na GPU, inclusive pt-BR). Use para criar perfis de voz, sintetizar um roteiro aprovado, regenerar parágrafos, ouvir uma voz num teste sem produção e preparar a audição humana de trechos e do áudio completo.
 metadata:
-  version: "1.13.0"
+  version: "1.14.0"
   requests: "narra esse roteiro; quero ouvir outra voz; refaz esse parágrafo da narração; que vozes a gente tem?; a voz falou essa palavra errado"
   creates: "no: lê um roteiro pronto; voz, estilo de fala e ritmo vêm da ficha do canal"
   why-own-skill: "Não é capítulo de clipforge-sound-and-music: aqui modelos de voz geram a fala, com perfis, revisões, transcrição e aceite humano."
@@ -21,7 +21,7 @@ Regras que não mudam (motores e voz em `docs/index.html#animacao-voz`; configur
 
 **Só para ouvir uma voz** ou comparar vozes com algumas falas, use o [teste de voz](references/narration-api.md#teste-de-voz-sem-produção): não precisa de produção nem de roteiro aprovado, e o resultado nunca entra numa peça. Os passos abaixo são para a narração de um vídeo.
 
-**O que ela não faz.** As vozes são uma lista fechada, a de `GET /narration-models`: não há comando nem tela para acrescentar uma, e voz nova é mudança de código. Nas vozes com estilo, um `style` diferente muda o jeito da mesma voz; outra `seed` muda a tomada. Para comparar candidatas antes de pedir uma voz nova, use o [teste cego dos benchmarks](../clipforge-animation-benchmarks/references/voice-workflow.md). Voz de pessoa real só com a gravação e o sim dela, e nunca a partir de áudio de um serviço que proíba isso. Canto e efeito na voz são da [Skill de som](../clipforge-sound-and-music/SKILL.md), que diz o que existe.
+**Quem são as vozes** (idioma, sexo e o que se sabe da idade) e **o que oferecer quando a voz pedida não existe** (mulher em português, criança, outro idioma): [Quem é cada voz](references/narration-api.md#quem-é-cada-voz). A lista é a de `GET /narration-models`; não há tela nem comando para acrescentar uma. Voz de pessoa real só com a gravação e o sim dela, e nunca a partir de áudio de um serviço que proíba isso. Canto e efeito na voz são da [Skill de som](../clipforge-sound-and-music/SKILL.md), que diz o que existe.
 
 1. Se a síntese precisar de perfil, mostre modelo, versão, voz, idioma, velocidade e, nas vozes de GPU, seed e estilo. Reaproveite o perfil compatível ou crie o perfil autorizado. A voz, o estilo e a velocidade são do canal: use os da ficha dele ([onde fica](../../canais/README.md#a-ficha)) ou ofereça as vozes do catálogo com uma amostra curta (o teste de voz a gera). Diga qual sai sem escolha: sem `modelId` e `voice` a API usa a voz padrão do idioma (`voxcpm2:clone-user` em pt-BR, Kokoro `am_michael` em inglês), então, se o vídeo não é do usuário, envie sempre a voz escolhida. Voz indisponível ou sem modelo instalado: informe a dependência que o erro descreve e pare antes de enviar o job.
 2. Em `dry-run` consulte a prévia do job. Confira IDs de roteiro, perfil e narração-base, parágrafos pedidos e contagens estimadas de renderização e reuso. Para regenerar, relacione IDs de parágrafo do roteiro aos trechos da revisão atual. Fixe o mesmo roteiro e perfil e selecione apenas os parágrafos pedidos.

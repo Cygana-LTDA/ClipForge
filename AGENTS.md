@@ -142,19 +142,19 @@ creating or changing one, follow `skills/README.md`: something new in a subject 
 | Quando o usuário pede algo como | Skill |
 |---|---|
 | «mede de novo a velocidade do render», «troquei o driver da placa, confere», «compara as vozes às cegas» | `clipforge-animation-benchmarks` |
-| «faz uma animação sobre X», «explica esse assunto com uma animação», «muda a cena tal da animação», «faz um vídeo de curiosidade com mapa e gráfico» | `clipforge-animation-composer` |
+| «faz uma animação sobre X», «faz um vídeo narrado em pé sobre X», «quero um vídeo narrado para o TikTok», «explica esse assunto com uma animação», «muda a cena tal da animação», «faz um vídeo de curiosidade com mapa e gráfico» | `clipforge-animation-composer` |
 | «que modelos de animação existem?», «valida esse documento de animação», «cria um template novo», «renderiza a revisão tal», «esse erro do lint, como resolvo?» | `clipforge-animation-engine` |
-| «o que a gente já tem de X?», «tem algum personagem pronto?», «mostra o acervo», «já existe uma peça de balcão?», «que trilhas são da Lotus?», «guarda isso para usar de novo» | `clipforge-asset-library` |
-| «corta os melhores momentos desse vídeo», «faz clipes dessa live», «baixa esse link», «baixa só o trecho de 10:00 a 12:00», «escolhe os trechos desse pacote», «importa esses candidatos», «divide a tela com a câmera em cima», «muda a legenda desse corte» | `clipforge-clips-from-video` |
+| «o que a gente já tem de X?», «tem algum personagem pronto?», «mostra o acervo», «já existe uma peça de balcão?», «que trilhas a gente já tem?», «guarda isso para usar de novo» | `clipforge-asset-library` |
+| «corta os melhores momentos desse vídeo», «faz clipes dessa live», «baixa esse link», «baixa só o trecho de 10:00 a 12:00», «escolhe os trechos desse pacote», «importa esses candidatos», «divide a tela com a câmera em cima», «muda a legenda do corte 12» | `clipforge-clips-from-video` |
 | «corrige a cor desse vídeo», «a pele ficou laranja», «deixa com cara de filme», «iguala a cor dos dois takes», «usa essa LUT» | `clipforge-color` |
 | «o que está em alta?», «me dá ideias de vídeo», «pesquisa os concorrentes», «roda o radar» | `clipforge-content-radar` |
-| «edita esse vídeo», «tira as pausas», «põe legenda palavra por palavra», «traduz a legenda», «coloca uma imagem por cima quando eu falo X», «dá um zoom no rosto», «põe música embaixo», «exporta uma versão para cada conta» | `clipforge-editorial-editing` |
+| «edita esse vídeo na Edição», «tira as pausas», «põe legenda palavra por palavra na sequência», «traduz a legenda», «coloca uma imagem por cima quando eu falo X», «dá um zoom no rosto», «põe música embaixo da fala», «exporta uma versão para cada conta» | `clipforge-editorial-editing` |
 | «faz um carrossel animado», «transforma esses textos em cards», «quero os cards do feed em vídeo», «troca o texto do card 3» | `clipforge-motion-composer` |
 | «narra esse roteiro», «quero ouvir outra voz», «refaz esse parágrafo da narração», «que vozes a gente tem?», «a voz falou essa palavra errado» | `clipforge-narration-producer` |
-| «faz um vídeo narrado sobre X», «acha um tema bom para o canal», «organiza as pautas», «pesquisa esse assunto com fontes», «escreve o roteiro», «monta e renderiza a produção», «faz título, descrição e capa» | `clipforge-narrative-production` |
+| «faz um vídeo narrado deitado sobre X, com pesquisa e roteiro», «compara esses temas para uma produção», «organiza as pautas», «monta o dossiê com fontes», «escreve o roteiro da produção», «monta e renderiza a produção», «faz título, descrição e capa» | `clipforge-narrative-production` |
 | «orquestra a implementação desse plano», «divide isso entre agentes», «faz esses planos em paralelo» | `clipforge-plan-orchestrator` |
 | «quero uma sala 3D atrás de mim», «muda a mesa de lugar no take 2», «faz a luz piscar quando eu falo X», «mostra a prévia da sala», «põe essa pessoa numa sala de servidores» | `clipforge-scene3d` |
-| «troca a música desse vídeo», «faz uma trilha mais calma», «preciso de um som de porta batendo», «a música está alta demais», «põe um toque de robô na voz», «que músicas a gente já tem?» | `clipforge-sound-and-music` |
+| «troca a música desse vídeo», «faz uma trilha mais calma», «preciso de um som de porta batendo», «a música está alta demais», «põe um toque de robô na voz», «mistura a voz com a trilha» | `clipforge-sound-and-music` |
 | «faz um vídeo com historinha», «cria um personagem para o canal», «quero uma série com o mesmo elenco», «põe esse personagem numa padaria», «anima essa cena em pixel art» | `clipforge-story-animation` |
 | «monta um anúncio com essa gravação», «faz um vídeo em pé comigo falando e a interface do lado», «refaz a abertura do anúncio», «põe a legenda e a tela final», «faz a capa do vídeo», «o que falta ouvir nesse anúncio?» | `clipforge-vertical-ad` |
 <!-- fim do índice das Skills -->

@@ -30,8 +30,8 @@ de entrada para todo título. Exemplo: `animation/examples/title-pop-demo.json`.
 Regras que valem para os cinco:
 
 - **O tamanho pedido é o máximo.** O elemento mede as letras numa tabela gerada da fonte do kit e
-  diminui até a linha mais longa caber na área segura. Letra fora da tabela falha o quadro; peso novo de
-  título pede `node scripts/build-glyph-advances.ts`.
+  diminui até a linha mais longa caber na área segura. Letra fora da tabela falha o quadro.
+  `node scripts/build-glyph-advances.ts` mede as letras de novo: rode quando a fonte ou o peso do título de uma marca mudar.
 - **Tempo pela narração.** `cueWords` (ou `cueWord`) recebe índices da transcrição, um por parte. Índice
   que não existe ou lista de outro tamanho falha: tempo adivinhado se afasta da fala sem ninguém notar.
 - **Destaque é um por frase**, e a cor dele sai da superfície da cena.

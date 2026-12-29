@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.28.1 (2026-12-29)
+
+- Todo `--work` é a pasta do build, `artifacts/vertical-ad/<slug>`, e o texto diz o que fazer com anúncio antigo em `<slug>/build`. A trilha com `--edit` pede a etapa `words` antes. O anúncio não tem legenda em outro idioma: o texto diz por quê e aponta o caminho.
+
 ## 1.28.0 (2026-12-29)
 
 - O que o programa exige, o que o sistema sabe fazer e o que se escolhe ficam em seções separadas, e a Skill manda procurar antes na biblioteca. Capítulo novo: [a tela Anúncios verticais](references/tela-de-anuncios.md), com a escuta e a troca de trilha. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.

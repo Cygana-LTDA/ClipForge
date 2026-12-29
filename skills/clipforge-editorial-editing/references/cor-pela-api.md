@@ -16,19 +16,19 @@ Legenda, título, gráfico e B-roll não recebem cor. Para tratar um B-roll, pre
 
 Três rotas medem a gravação e propõem números. Nada é gravado até você enviar a `operation`. [Campos e estados](../../../docs/index.html#api-cor) · [O que cada conta sabe](../../../docs/index.html#cor-automatico)
 
-| O usuário pediu | Rota, depois de `…/revisions/{id}/color/` |
+| O usuário pediu | Rota, depois de `…/revisions/{id}/` |
 |---|---|
-| Corrigir branco, luz ou véu cinza | `auto` |
+| Corrigir branco, luz ou véu cinza | `color/auto` |
 | Deixar cinza um ponto escolhido, como o conta-gotas da tela | `POST /color/white`, que devolve `temperature` e `tint` para a camada ([corpo](../../../docs/index.html#api-cor)) |
-| Deixar uma tomada com a cor de outra | `match` |
-| Acertar a pele de uma pessoa | `skin` |
+| Deixar uma tomada com a cor de outra | `color/match` |
+| Acertar a pele de uma pessoa | `color/skin` |
 
 **Não use** sem pedido, sobre cor feita de propósito (noite, luz colorida, estilo), antes de converter HDR ou Log, nem entre tomadas sem nada em comum. Para um estilo, use o ajuste que o usuário escolheu.
 
 1. **Marque regiões.** Abra o PNG de `color/frame` e dê o quadro e o retângulo, de 0 a 1. No `auto`, algo branco ou cinza. No `match`, de duas a seis coisas que estão nas duas tomadas, paradas e em luz parecida.
 2. **Com gente na imagem, marque as peles.** `same-person` só se for a mesma pessoa. `different-people` nunca entra na conta. Sem regiões, a imagem inteira pode ficar mais parecida e o rosto, pior.
 3. **Leia `status` e conte `notes` ao usuário.** Com `needs-conversion`, ponha a conversão e peça de novo. `nothing` é uma boa resposta: não force um número.
-4. **Mostre antes e depois.** Envie `grade` a `color/frame` e olhe a pele, o branco e as sombras. Em `match`, uma região com `after` maior que `before` piorou. A nota «A proposta parou antes» diz o que ficou de fora para não estragar os pretos ou as luzes: conte ao usuário e não force o contraste.
+4. **Mostre antes e depois.** Envie `grade` com `POST …/segments/{segmentId}/color/frame`, que devolve o quadro com o ajuste sem gravar nada, e olhe a pele, o branco e as sombras. Em `match`, uma região com `after` maior que `before` piorou. A nota «A proposta parou antes» diz o que ficou de fora para não estragar os pretos ou as luzes: conte ao usuário e não force o contraste.
 5. **Aceito?** Envie a `operation` de cada trecho pelo fluxo normal. Vários trechos cabem num lote.
 
 **Duas câmeras, dois projetos.** No `match` e no `skin`, `reference` aceita `projectId` e `revisionId` do outro projeto, que é só lido. [Regras](../../../docs/index.html#cor-outro-projeto)
@@ -60,7 +60,7 @@ Só um arquivo `.cube` que o usuário tem e autorizou. Você não busca nem baix
 - se ela é **técnica** (converte a gravação de uma câmera) ou **criativa** (dá um estilo);
 - que cor ela espera e que cor entrega. Se ele não sabe, escreva `unknown`.
 
-Envie `file` e `metadata` a `POST /api/color/luts` e use o `sha256` devolvido em `table`, com o mesmo `role`, `expects` e `produces`. Ela serve para todos os projetos. Retirar esconde da lista e não muda vídeo salvo.
+Envie `file` e `metadata` a `POST /api/color/luts` e use o `sha256` devolvido em `table`, com o mesmo `role`, `expects` e `produces`. Ela serve para todos os projetos. `GET` na mesma rota lista as LUTs. `DELETE /api/color/luts/{sha256}` a retira: some da lista e não muda vídeo salvo.
 
 ## Halo e grão de filme
 
@@ -75,7 +75,7 @@ São opções do estilo: só entram quando o usuário ou a ficha do canal pede, 
 
 ## Estilos salvos
 
-`PUT /api/color/styles/{uuid novo}` com `name` e `grade` guarda um ajuste para usar de novo. Salve só o que o usuário pediu para salvar, com o nome que ele der. Para aplicar, leia o estilo e copie o `grade` para `finish-video` ou `grade-sequence`. O vídeo fica com a cópia: mudar ou retirar o estilo depois não muda nada nele. Se `missingTables` não vier vazio, falta importar uma LUT.
+`PUT /api/color/styles/{uuid novo}` com `name` e `grade` guarda um ajuste para usar de novo. Salve só o que o usuário pediu para salvar, com o nome que ele der. `GET /api/color/styles` lista os guardados, e `DELETE /api/color/styles/{id}` retira um da lista, a pedido do usuário. Para aplicar, leia o estilo e copie o `grade` para `finish-video` ou `grade-sequence`. O vídeo fica com a cópia: mudar ou retirar o estilo depois não muda nada nele. Se `missingTables` não vier vazio, falta importar uma LUT.
 
 ## Levar a cor para outro programa
 

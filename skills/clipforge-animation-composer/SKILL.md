@@ -1,9 +1,9 @@
 ---
 name: clipforge-animation-composer
-description: Conduz uma animação narrada do motor do ClipForge, do tema ao MP4 - narrativa em cenas nomeadas aprovada pelo usuário, narração, documento, lint, prévia, ajuste por cena e render. Use para "faça uma animação sobre X" ou para ajustar uma cena pelo nome; não para carrosséis, anúncios com vídeo gravado ou templates novos.
+description: Conduz uma animação narrada do ClipForge, em pé ou deitada, do tema ao MP4 - narrativa em cenas aprovada, narração, documento, prévia, ajuste por cena e render. Use para "faça uma animação sobre X" e para vídeo narrado em pé (TikTok, Reels, Shorts); não para produção deitada com pauta e dossiê, carrossel, vídeo gravado ou template novo.
 metadata:
-  version: "0.7.0"
-  requests: "faz uma animação sobre X; explica esse assunto com uma animação; muda a cena tal da animação; faz um vídeo de curiosidade com mapa e gráfico"
+  version: "0.7.1"
+  requests: "faz uma animação sobre X; faz um vídeo narrado em pé sobre X; quero um vídeo narrado para o TikTok; explica esse assunto com uma animação; muda a cena tal da animação; faz um vídeo de curiosidade com mapa e gráfico"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-animation-engine: lá está a mecânica do motor, e aqui a condução com o usuário, do tema às aprovações."
 ---
@@ -36,7 +36,9 @@ Antes de criar peça nova, procure na [biblioteca](../clipforge-asset-library/SK
 ## O sistema sabe fazer
 
 Texto que se mexe, gráficos com fonte, mapas, diagramas, fórmulas, contadores, cenas em perspectiva, imagem e vídeo
-do projeto, Lottie, legenda por palavra, música do catálogo e som que segue os dados. O catálogo é o do
+do projeto, Lottie, legenda por palavra, música do catálogo e som que segue os dados. Um vídeo narrado só com fotos ou vídeos do usuário também cabe
+aqui: cada cena leva a mídia dele. Se ele quer pauta, dossiê e aprovações gravadas, e o vídeo é deitado, use a
+[`clipforge-narrative-production`](../clipforge-narrative-production/SKILL.md). O catálogo é o do
 [manifesto](../clipforge-animation-engine/SKILL.md). Não desenha pessoas atuando: para isso há a
 [`clipforge-story-animation`](../clipforge-story-animation/SKILL.md). Como fazer cada parte:
 

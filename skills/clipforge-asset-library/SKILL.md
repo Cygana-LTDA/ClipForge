@@ -2,8 +2,8 @@
 name: clipforge-asset-library
 description: Acha o que já existe para reusar em todos os módulos do ClipForge - personagens, lugares, objetos, peças de animação, materiais 3D, legendas, trilhas, sons, vozes e marcas - pelo terminal ou pela tela Acervo. Use antes de desenhar, compor ou pedir um material novo, e para guardar o que foi aprovado.
 metadata:
-  version: "1.0.0"
-  requests: "o que a gente já tem de X?; tem algum personagem pronto?; mostra o acervo; já existe uma peça de balcão?; que trilhas são da Lotus?; guarda isso para usar de novo"
+  version: "1.0.1"
+  requests: "o que a gente já tem de X?; tem algum personagem pronto?; mostra o acervo; já existe uma peça de balcão?; que trilhas a gente já tem?; guarda isso para usar de novo"
   creates: "no: mostra o que existe; quem cria é a Skill do módulo"
   why-own-skill: "Não é capítulo de clipforge-animation-engine nem de outra Skill que cria: a lista junta todos os módulos, e todas elas mandam passar por aqui antes de fazer algo novo."
 ---
@@ -28,6 +28,8 @@ Na raiz do repositório, com o Python do `.venv`:
 4. Use o item pelo `id`, do jeito que a Skill do módulo ensina.
 
 Filtros: `--module` (`animation`, `scene3d`, `pixelstudio`, `verticalad`, `tracks`, `voices`, `brands`), `--kind` (`character`, `place`, `object`, `action`, `effect`, `material`, `light`, `template`, `element`, `caption`, `track`, `sound`, `voice`, `brand`), `--owner`, `--license` e `--all-versions`.
+
+Pela API, só leitura: `GET /api/library` traz a lista inteira, `GET /api/library/search?text=`, os ids do que a busca acha, e `GET /api/library/picture?id=`, a imagem de um item.
 
 Na tela, **Acervo** (`/library`) mostra a última versão de cada item, com busca, filtros e um botão que copia o id. É só leitura.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.1 (2026-12-29)
+
+- O texto da rota que baixa o MP4 diz o que ela devolve.
+
 ## 1.11.0 (2026-12-29)
 
 - O que o programa exige, o que o sistema sabe fazer e o que se escolhe ficam em seções separadas, e a Skill manda procurar antes na biblioteca. O mínimo de 3 s por card é um freio do script, que `--aceitar-curto` solta, e não uma regra. A duração da entrada do texto deixou de ter número. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.

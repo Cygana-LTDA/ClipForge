@@ -8,13 +8,15 @@ Relevant endpoints:
 - `GET /projects`: project discovery.
 - `GET /projects/{projectId}`: project, duration, transcript state, clips, and clip render state.
 - `GET /projects/{projectId}/analyses`: candidate batches.
+- `GET /analyses/{analysisId}`: one batch, with its state and counts.
 - `GET /analyses/{analysisId}/candidates`: reviewed candidates and eligibility fields.
 - `PUT /candidates/{candidateId}/review`: approving a candidate also promotes it and schedules render. Send `state`, boundaries, `captionStyle`, and optional `captionStyleOptions`.
 - `POST /candidates/{candidateId}/promote`: idempotent compatibility endpoint; accepts subtitle/style settings and ensures render is scheduled.
 - `POST /projects/{projectId}/clips`: creates one explicit interval and schedules render.
 - `POST /projects/{projectId}/clips/batch`: prepares 1–100 explicit intervals as a pipeline and returns `clips`, `jobs`, and per-item `failures`. Each successful item is persisted and can start rendering before later items finish preparation. Send a stable `requestId` to make retries idempotent.
 - `GET /jobs/{jobId}`: render status for batch-created clips.
-- `GET /clips/{clipId}/download`: completed MP4.
+- `GET /clips/{clipId}/download`: the finished MP4, with the title as the file name. `GET /clips/{clipId}/preview` plays the same file in a page. Both answer 404 while there is no render.
+- `POST /clips/{clipId}/render`: renders the cut again as it is now, after a failed or cancelled job. Creating, promoting and saving an edit already do it.
 
 Creation payload fields:
 

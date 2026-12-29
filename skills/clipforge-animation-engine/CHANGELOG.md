@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.57.1 (2026-12-29)
+
+- `references/overlay.md` dizia que narração e efeito se fazem na sequência. A sequência só tem o som da gravação e uma música: o texto diz isso e onde o efeito existe.
+
 ## 0.57.0 (2026-12-29)
 
 - Manda procurar na biblioteca antes de criar template. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.

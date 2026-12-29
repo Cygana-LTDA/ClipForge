@@ -2,8 +2,8 @@
 name: clipforge-sound-and-music
 description: Cria efeitos e música por código, escolhe, mede e mistura som no ClipForge, e diz onde trocar a trilha de cada tipo de vídeo. Use quando o pedido é sobre som - trilha, efeito sonoro, volume, toque de robô, voz num lugar. Gerar a voz é da clipforge-narration-producer; limpar a voz de uma gravação é da Edição.
 metadata:
-  version: "1.0.0"
-  requests: "troca a música desse vídeo; faz uma trilha mais calma; preciso de um som de porta batendo; a música está alta demais; põe um toque de robô na voz; que músicas a gente já tem?"
+  version: "1.0.1"
+  requests: "troca a música desse vídeo; faz uma trilha mais calma; preciso de um som de porta batendo; a música está alta demais; põe um toque de robô na voz; mistura a voz com a trilha"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-story-animation nem de clipforge-vertical-ad: os mesmos comandos de som servem a todos os módulos, e o pedido costuma chegar só como «troca a música»."
 ---

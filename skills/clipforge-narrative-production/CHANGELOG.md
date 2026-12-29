@@ -1,5 +1,7 @@
 # Changelog
 
+- **1.0.1 (2026-12-29).** Diz logo que só faz vídeo deitado, com pauta, dossiê e aprovações, e manda o vídeo em pé para a `clipforge-animation-composer`. As rotas de criar e de listar trazem o endereço inteiro.
+
 - **1.0.0 (2026-12-29, dez Skills numa só).** Os passos da produção narrativa viram capítulos em `references/`. O que valia para todos (simular e gravar, `Idempotency-Key`, `actor`, resposta perdida, conflito, decisão da pessoa) fica escrito uma vez, em `operacao.md`. A versão gravada em `actor.skillVersion` é lida do cabeçalho. O contrato e a API não mudam, e registros com os nomes antigos continuam válidos. Corrigidos: o roteiro aceita 80 blocos (o texto dizia 40) e o encaminhamento da pauta usa o idioma dela (o texto dizia sempre `en`).
 
 ## O que veio antes

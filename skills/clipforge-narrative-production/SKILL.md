@@ -1,9 +1,9 @@
 ---
 name: clipforge-narrative-production
-description: Faz um vídeo narrado no ClipForge, do tema ao pacote para upload manual, ou só uma etapa - oportunidade, pauta, briefing, pesquisa com fontes, roteiro, imagens por cena, timeline, render, títulos e capa. Use em qualquer trabalho da Produção narrativa; cortes de um vídeo pronto, animação e geração da voz têm Skill própria.
+description: Faz um vídeo narrado deitado (16:9) na Produção narrativa do ClipForge, do tema ao pacote para upload manual, com pauta, dossiê de fontes, roteiro, imagem por cena, render, títulos, capa e aprovações gravadas, ou só uma dessas etapas. Vídeo narrado em pé, ou animação sem dossiê, é da clipforge-animation-composer; cortes e geração da voz têm Skill própria.
 metadata:
-  version: "1.0.0"
-  requests: "faz um vídeo narrado sobre X; acha um tema bom para o canal; organiza as pautas; pesquisa esse assunto com fontes; escreve o roteiro; monta e renderiza a produção; faz título, descrição e capa"
+  version: "1.0.1"
+  requests: "faz um vídeo narrado deitado sobre X, com pesquisa e roteiro; compara esses temas para uma produção; organiza as pautas; monta o dossiê com fontes; escreve o roteiro da produção; monta e renderiza a produção; faz título, descrição e capa"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-animation-composer: aqui a peça passa por briefing, dossiê, roteiro e aprovações gravados na API, com revisões próprias, e pode nem ter animação."
 ---
@@ -14,7 +14,7 @@ Uma produção é um projeto da API com etapas e revisões que não mudam depois
 
 ## Antes de criar
 
-1. Identifique a instância local, a produção ou a pauta, e até onde o usuário pediu para ir. Consulte a API antes de continuar um trabalho anterior.
+1. Confira se é aqui: esta Skill só faz vídeo deitado e grava pauta, dossiê e aprovações. O pedido fala em TikTok, Reels ou Shorts, ou em vídeo em pé? É da [`clipforge-animation-composer`](../clipforge-animation-composer/SKILL.md). O pedido não diz o formato? Pergunte onde vai passar. Depois, identifique a instância local, a produção ou a pauta, e até onde o usuário pediu para ir. Consulte a API antes de continuar um trabalho anterior.
 2. Antes do roteiro, tenha o estilo do canal: a ficha aprovada ou o [passo comum](../../canais/README.md) com o usuário. O teste pequeno do roteiro é um parágrafo para ler em voz alta.
 3. Antes de fazer uma imagem, uma trilha ou uma peça, [procure na biblioteca](../clipforge-asset-library/SKILL.md) o que já existe.
 
@@ -46,7 +46,7 @@ Uma produção é um projeto da API com etapas e revisões que não mudam depois
 | Títulos, descrição, capítulos, capa e o ZIP | [publicação](references/publicacao.md) |
 | Conferir uma mudança no código desta área | [conferência](references/conferencia.md) |
 
-Hoje o programa **não** faz: vídeo em pé, música na timeline (revisão nova leva `music: null`), busca em banco de imagem, legenda palavra por palavra, texto desenhado na capa, agendamento ou publicação. Se o pedido depende disso, diga antes de começar. Vídeo em pé com narração é da [`clipforge-animation-composer`](../clipforge-animation-composer/SKILL.md).
+Hoje o programa **não** faz: vídeo em pé, música na timeline (revisão nova leva `music: null`), busca em banco de imagem, legenda palavra por palavra, texto desenhado na capa, agendamento ou publicação. Se o pedido depende disso, diga antes de começar.
 
 ## Você escolhe
 

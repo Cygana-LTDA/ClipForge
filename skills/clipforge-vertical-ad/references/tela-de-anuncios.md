@@ -45,7 +45,7 @@ Base `http://127.0.0.1:5187/api/vertical-ads`. As que gravam pedem o cabeçalho 
 | `GET /` e `GET /{slug}` | Lista e detalhe |
 | `GET /tracks` | Faixas do catálogo que servem a um anúncio |
 | `GET /{slug}/speakers`, `/speakers/gaze`, `/preview`, `/video?output=` | Vozes, tiras do olhar, quadros e o MP4 |
-| `POST /{slug}/listening/{itemId}/decision` | `{decision, caption?}`, a decisão da pessoa |
+| `POST /{slug}/listening/{itemId}/decision` | `{decision, caption?}`: grava o que a pessoa decidiu depois de ouvir |
 | `POST /{slug}/music-jobs?dryRun=true` | `{trackId, dropOn?, dropAt?, outputName?}`; devolve `appliedDropOn` e `appliedDropOnSource` |
 | `POST /{slug}/music-jobs`, `GET /{slug}/music-jobs` | Aplica, e lista os jobs |
 

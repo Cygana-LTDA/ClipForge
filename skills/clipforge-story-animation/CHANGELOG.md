@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0 (2026-12-29)
+
+- [História sem fala](references/voz-e-som.md#história-sem-fala) reúne o que muda em cada passo: a lista de falas vazia, `dur=` nos planos, a pergunta do portão 3, a medida que se pula e o `-` no `mixar`.
+
 ## 0.9.0 (2026-12-29)
 
 - O que o programa exige, o que o sistema sabe fazer e o que se escolhe ficam em seções separadas, e a Skill manda procurar antes na biblioteca. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.

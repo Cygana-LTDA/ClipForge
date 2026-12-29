@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.0 (2026-12-29)
+
+- [Quem é cada voz](references/narration-api.md#quem-é-cada-voz): idioma, sexo, idade e origem, com «não sei» onde ninguém escreveu; o que `style` muda; a voz desenhada, que muda pela configuração, e não só pelo código; e o que oferecer quando a voz pedida não existe.
+
 ## 1.13.0 (2026-12-29)
 
 - Diz o que não faz: não há como acrescentar uma voz sem mudar o código. A versão que vai na autoria é lida do cabeçalho. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.

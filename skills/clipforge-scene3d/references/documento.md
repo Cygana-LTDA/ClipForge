@@ -222,6 +222,7 @@ estreita passa sem aviso. O campo não muda a sala nem derruba a aprovação.
   peças de qualquer modelo, rode `python -m scene3d.library inspect <asset> --out <pasta>`
   e abra a prancha (frente, fundo, de cima), em vez de renderizar a sala para descobrir. Num material,
   o mesmo comando mostra a parede com uma pessoa, 50 cm de perto e o chão.
+- **Escala e peso de um modelo novo.** `python -m scene3d.library estimate --asset ID --ruler altura=1.10` compara o modelo com uma medida real que você conhece e calcula o peso dele para o catálogo. Use duas réguas: se elas discordam em mais de 15%, o comando avisa.
 - **Tamanho dos objetos.** `python -m scene3d.library sheet --out <pasta> [--asset ID]` põe os assets ao lado de
   uma pessoa de 1,75 m. Escala errada se corrige com uma entrada nova (`rescales`), nunca na antiga: use a
   corrigida em sala nova (`vintage_microwave_65`, não `vintage_microwave`).

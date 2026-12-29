@@ -81,7 +81,7 @@ Save the document outside Git, in the channel's work folder or in `artifacts/`.
 & .venv\Scripts\python.exe skills/clipforge-clips-from-video/scripts/compose_clip.py clipe.json --project-id "<project-id>" --apply --frames quadros
 ```
 
-The first line saves no version: it lists the segments and the warnings and, with `--frames`, writes three finished frames of every segment; `--at 0,1.5,8` picks other moments. An error names the field and what to do; fix them all at once. The second one saves the version and takes the frames from it. Look at each frame: face and object inside, caption not over them, nothing cut at the divider. To change something, edit the document, put the version the helper printed in `expectedCurrentRevisionId` and run it again. The earlier version stays in the history.
+The first line saves no version: it lists the segments and the warnings and, with `--frames`, writes three finished frames of every segment; `--at 0,1.5,8` picks other moments. Without the script, `POST /api/projects/{id}/sequence/montage/preview/frame?frame=` answers one finished frame of the same document. An error names the field and what to do; fix them all at once. The second one saves the version and takes the frames from it. Look at each frame: face and object inside, caption not over them, nothing cut at the divider. To change something, edit the document, put the version the helper printed in `expectedCurrentRevisionId` and run it again. The earlier version stays in the history.
 
 To test one segment in motion, write a second document with only that segment and export it (section 6). It becomes a version too, and the whole clip then replaces it.
 

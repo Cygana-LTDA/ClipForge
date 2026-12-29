@@ -26,6 +26,8 @@ None is the recommended one; `karaoke` is only what the API uses when the field 
 | `clean` | Compact lower caption with restrained outline and fade. |
 | `custom` | User-controlled font, text/highlight colors, size, and vertical position. |
 
+None of them draws a box that follows the spoken word; `tiktok` has a fixed dark backing. [Where that box exists](../../clipforge-editorial-editing/references/corte-ou-sequencia.md#caixa-na-palavra-falada).
+
 `custom` constraints:
 
 - `fontName`: letters, digits, spaces, `_`, or `-`, maximum 60 characters. FFmpeg/libass falls back when the font is not installed.

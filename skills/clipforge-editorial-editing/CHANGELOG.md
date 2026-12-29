@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.30.0 (2026-12-29)
+
+- Capítulo novo: [corte ou sequência](references/corte-ou-sequencia.md), com a conferência de qual está aberto e onde existe a caixa na palavra falada. As rotas de cor, música, B-roll, pausa, palavras e variantes que faltavam entram nos capítulos.
+
 ## 1.29.0 (2026-12-29)
 
 - O que o programa exige, o que o sistema sabe fazer e o que se escolhe ficam em seções separadas, e a Skill manda procurar antes na biblioteca. Entram a legenda em outro idioma, a caixa na palavra falada, a estimativa da exportação e o conta-gotas pela API. As variantes por conta e as medidas da prévia saíram do `SKILL.md` para capítulos. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.

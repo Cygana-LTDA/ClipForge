@@ -2,7 +2,7 @@
 name: clipforge-scene3d
 description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada), com roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
 metadata:
-  version: "1.22.0"
+  version: "1.22.1"
   requests: "quero uma sala 3D atrás de mim; muda a mesa de lugar no take 2; faz a luz piscar quando eu falo X; mostra a prévia da sala; põe essa pessoa numa sala de servidores"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-vertical-ad: a sala tem documento, prévias, aprovação e fila próprios, e serve a mais de um anúncio."

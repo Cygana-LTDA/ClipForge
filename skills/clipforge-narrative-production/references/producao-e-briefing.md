@@ -8,7 +8,7 @@ Nas rotas a seguir, `P` representa `/production-projects`. O que vale em toda gr
 | GET `P` | Lista de projeções de estado. |
 | GET `P/{id}` | Projeção, revisões, artefatos referenciados e auditoria. |
 | GET `P/{id}/state` | Projeção de estado e capacidades da produção. |
-| POST `P` | Cria produção com revisão 1 pendente. Corpo `{brief, actor?}`. |
+| POST `/production-projects` | Cria produção com revisão 1 pendente. Corpo `{brief, actor?}`. |
 | POST `P/{id}/revisions` | Cria revisão pendente. Corpo `{brief, expectedRevisionId, actor?}`. |
 | POST `P/{id}/revisions/{revisionId}/review` | Registra decisão humana sobre a revisão atual pendente. Corpo `{decision, confirmed, reason?, actor?}`. |
 | POST `P/{id}/cancel` | Encerra o projeto, preservando histórico. Corpo `{confirmed, reason?, actor?}`. |
