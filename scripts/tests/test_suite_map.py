@@ -70,7 +70,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["media/media_tools.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py", "test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     (["media/face.py"], {**MEDIA_USERS, "worker": ["test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     (["media/browser.cjs"], {**MEDIA_USERS, "carousel": [], "api": ["--filter", "FullyQualifiedName~MotionRendering"], "scripts": [*MEDIA_USERS["scripts"], "test_browser_choice.py"]}),
-    (["media/browser.py"], {**MEDIA_USERS, "motion-composer": [], "scripts": [*MEDIA_USERS["scripts"], "test_browser_choice.py"]}),
+    (["media/browser.py"], {**MEDIA_USERS, "motion-composer": [], "carousel": [], "scripts": [*MEDIA_USERS["scripts"], "test_browser_choice.py"]}),
     (["carousel/motion.cjs"], {"carousel": [], "api": ["--filter", "FullyQualifiedName~Motion"], "scripts": ["test_browser_choice.py"]}),
     (["carousel/canvas.mjs"], {"carousel": [], "api": ["--filter", "FullyQualifiedName~Motion"], "frontend": []}),
     (["carousel/tests/test_motion_carousel.py"], {"carousel": [], "scripts": ["test_map_reads.py"]}),

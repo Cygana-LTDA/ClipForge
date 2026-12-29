@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 import qc
+from media import browser
 
 MODULE = Path(__file__).resolve().parents[2]
 TEMPLATE = MODULE / "template"
@@ -19,15 +20,8 @@ SCENES_DIR = TEMPLATE / "scenes"
 FRAMES_JS = MODULE / "renderer" / "frames.js"
 
 
-def _browser():
-    import os
-    c = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
-         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe"]
-    return next((p for p in c if p and Path(p).exists()), None)
-
-
 needs_renderer = pytest.mark.skipif(
-    not shutil.which("node") or not (MODULE / "renderer" / "node_modules" / "puppeteer-core").exists() or _browser() is None,
+    not shutil.which("node") or not (MODULE / "renderer" / "node_modules" / "puppeteer-core").exists() or browser.find() is None,
     reason="node, the renderer node_modules or Chrome/Edge missing")
 
 

@@ -1,6 +1,5 @@
 """Render the shared v1 painter and a v2 visual transition with frame-aligned audio."""
 import json
-import os
 import shutil
 import subprocess
 import wave
@@ -9,24 +8,18 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from media import browser
+
 MODULE = Path(__file__).resolve().parents[1]
 ROOT = MODULE.parent
 RENDERER = MODULE / "motion.cjs"
 COMPOSITOR = MODULE / "canvas.mjs"
 
 
-def _browser():
-    """The browser motion.cjs would open, in the same order."""
-    places = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
-              "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-              "/usr/bin/chromium", "/usr/bin/google-chrome"]
-    return next((place for place in places if place and Path(place).exists()), None)
-
-
 pytestmark = [
     pytest.mark.skipif(not shutil.which("node"), reason="Node não disponível"),
     pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="FFmpeg/FFprobe não disponíveis"),
-    pytest.mark.skipif(_browser() is None, reason="Chrome/Edge não encontrado"),
+    pytest.mark.skipif(browser.find() is None, reason="Chrome/Edge não encontrado"),
     pytest.mark.skipif(not (MODULE / "node_modules" / "puppeteer-core").exists(),
                        reason="puppeteer-core não instalado"),
 ]

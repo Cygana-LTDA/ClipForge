@@ -6,7 +6,6 @@ button) and the isolation rules that keep the approved videos rendering identica
 they skip when Node, Chrome/Edge or the renderer's node_modules are missing.
 """
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -15,6 +14,7 @@ from pathlib import Path
 import pytest
 
 import adlib
+from media import browser
 
 MODULE = Path(__file__).resolve().parents[2]
 TEMPLATE = MODULE / "template"
@@ -87,17 +87,10 @@ def test_scene_files_hold_no_client_text():
 
 # ------------------------------------------------------------------ render checks
 
-def _browser():
-    c = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
-         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-         "/usr/bin/google-chrome", "/usr/bin/chromium"]
-    return next((p for p in c if p and Path(p).exists()), None)
-
-
 needs_renderer = [
     pytest.mark.skipif(not shutil.which("node"), reason="node not on PATH"),
     pytest.mark.skipif(not (MODULE / "renderer" / "node_modules" / "puppeteer-core").exists(), reason="renderer node_modules missing (npm install)"),
-    pytest.mark.skipif(_browser() is None, reason="Chrome/Edge not found"),
+    pytest.mark.skipif(browser.find() is None, reason="Chrome/Edge not found"),
 ]
 
 BRAND = (":root{--font:'Segoe UI';--accent:#3D7BFF;--accentRgb:61,123,255;--accentDeep:#2A5CD0;--accentDeepRgb:42,92,208;"
