@@ -62,11 +62,13 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["animation/render/lib/a.mjs"], {"animation-render": []}),
     (["animation/src/a.ts"], {"animation": [], "animation-render": [], "frontend": []}),
     (["animation/scripts/new-template.ts"], {"animation": []}),
-    (["verticalad/scripts/comum/module_home.py"], {"scripts": [], "vertical-ad": [], "worker": ["test_person_matting.py"], "scene3d": suite_map.AD_USERS_SCENE3D}),
+    (["verticalad/scripts/comum/module_home.py"], {"scripts": [], "vertical-ad": [], "scene3d": suite_map.AD_USERS_SCENE3D}),
     # the tools of media/ call who uses them, by import or by the copy beside the API
     (["media/tests/test_media_tools.py"], {"media": [], "scripts": ["test_map_reads.py"]}),
     (["media/media_cache.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py"]}),
+    (["media/matte.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py"]}),
     (["media/media_tools.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py", "test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
+    (["media/face.py"], {**MEDIA_USERS, "worker": ["test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     (["animation/fixtures/x.json"], {"core": ["--filter", "FullyQualifiedName~Animation"], "animation": []}),
     (["scripts/check_skills.py"], {"scripts": []}),
     (["docs/index.html", "skills/clipforge-vertical-ad/SKILL.md"], {"scripts": []}),
@@ -135,7 +137,10 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["verticalad/README.md"], {"scripts": []}),
     # the shared video formats: only the tests that compare the copies, never a whole suite
     (["formats/formats.json"], suite_map.FORMAT_PARITY),
-    (["formats/__init__.py"], {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"]}),
+    (["formats/__init__.py"], {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"],
+                               "vertical-ad": ["test_zones.py"], "scene3d": ["test_lint.py"]}),
+    # the areas of the screen: everything of the ad, and who else draws with them
+    (["formats/zones.py"], {"scripts": ["test_zones.py", "test_ad_subjects.py"], "vertical-ad": [], "scene3d": suite_map.AD_USERS_SCENE3D, "animation": ["tests/captions.test.ts"]}),
     (["formats/formats.json", "pixelstudio/motor/motor.py"], {**suite_map.FORMAT_PARITY, "pixelstudio": []}),
     (["README.md"], {}),
 ])
@@ -233,8 +238,7 @@ def test_every_file_the_application_loads_from_another_module_calls_the_test_tha
     for path in person:
         assert "worker" in suite_map.plan_changed([path])[0], path
     for name in detector:
-        path = {"detect.py": "worker/reframing/detect.py", "face.py": "verticalad/scripts/comum/face.py"}.get(name, name)
-        assert (root / path).is_file() and "FullyQualifiedName~SequenceReframing" in suite_map.plan_changed([path])[0]["api"][1], path
+        assert (root / name).is_file() and "FullyQualifiedName~SequenceReframing" in suite_map.plan_changed([name])[0]["api"][1], name
 
 
 def test_the_end_to_end_suite_turns_its_switch_on_and_keeps_its_filter():

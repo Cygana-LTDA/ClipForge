@@ -463,7 +463,7 @@ def validate_logo(v) -> str:
 
 
 VARIANTS = ("ad", "organic")
-# Safe-zone destinations (zones.py holds the rectangles). Kept here so load_edit does not import zones.
+# Safe-zone destinations (formats/zones.py holds the rectangles). Kept here so load_edit does not import it.
 DESTINATIONS = ("reels", "meta-ads", "tiktok", "shorts")
 ORGANIC_END_CARD = 2.0                 # endCard.seconds of the variant organic when the edit has no endCard
 END_CARD_MAX = 60.0                    # both variants: longer than this is a typo (seconds written as frames)

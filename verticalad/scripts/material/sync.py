@@ -65,7 +65,7 @@ def sync(refs: str | Path | list, takes: list[str | Path], cuts: str = "auto", c
     def picture_cuts(take, seconds):
         if cuts != "auto" or not has_video(take):
             return []
-        import matte
+        from media import matte
         return matte.detect_cuts(take, 0.0, seconds + 1.0, cut_threshold)
     return {"schema": SYNC_SCHEMA, "version": 1, "refs": [str(Path(r).resolve()) for r in refs], "step": audio.SYNC_STEP,
             "takes": audio.align_takes(refs, takes, min_corr, picture_cuts, log)}

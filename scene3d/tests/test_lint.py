@@ -81,13 +81,14 @@ def test_lint_runs_every_frame(context, monkeypatch):
 
 
 def test_same_rules_as_the_vertical_ad():
-    """The caption margin is capface.MARGIN and the zones are zones.py of the ad."""
+    """The caption margin is capface.MARGIN and the zones are the same file (formats/zones.py)."""
     scripts = ROOT / "verticalad" / "scripts" / "legenda"
     if str(scripts) not in sys.path:
         sys.path.insert(0, str(scripts))
     capface = pytest.importorskip("capface")
     assert geometry.MARGIN == capface.MARGIN
-    zones = geometry.zones_module()
+    assert geometry.zones is capface.zones
+    zones = geometry.zones
     assert zones.W == 1080 and zones.H == 1920 and "tiktok" in zones.DESTINATIONS
 
 

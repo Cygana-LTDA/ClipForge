@@ -1,6 +1,6 @@
 """Cuts the person out of a stretch of a recording, for the colour masks of Edição (docs/index.html#cor-mascaras).
 
-The network, its weights and the way it is run are the ones of the vertical ad (verticalad/scripts/recorte/matte.py), read and never changed here. What differs is what
+The network, its weights and the way it is run are the ones of the vertical ad (media/matte.py), read and never changed here. What differs is what
 Edição needs: only the mask, one picture for each frame of the file with the very time it has there, so that whoever trims or moves a segment samples the mask as it samples
 the recording.
 
@@ -22,8 +22,8 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "verticalad" / "scripts" / "recorte"))
-import matte  # noqa: E402
+sys.path.insert(0, str(ROOT))
+from media import matte  # noqa: E402
 
 NO_WEIGHTS = 3
 WARMUP = matte.DEFAULT_WARMUP     # seconds before the stretch, for the network to know the scene

@@ -51,7 +51,7 @@ def load(folder, doc: dict):
 
 def fake_probes(monkeypatch, hdr: bool = False) -> None:
     """No file is opened: the sources of these ads are not videos."""
-    import matte
+    from media import matte
     probe = {"width": 1080, "height": 1920, "rotation": 0, "fps": 30.0, "hdr": hdr, "videoStart": 0.0, "audioStart": 0.0}
     monkeypatch.setattr(media_tools, "probe_source", lambda path: probe)
     monkeypatch.setattr(media_tools, "is_hdr", lambda path: hdr)

@@ -99,7 +99,7 @@ def test_a_matte_under_a_turn_of_the_parent_process_does_not_queue(room, monkeyp
 
 def test_a_cached_matte_asks_for_no_turn(room, monkeypatch):
     plan, make = room
-    monkeypatch.setattr(matte, "cached_matte", lambda cid, key: {"cached": True})
+    monkeypatch.setattr(matte.cutout, "cached_matte", lambda cid, key: {"cached": True})
     monkeypatch.setattr(scene3d_source, "render_turn", lambda *a, **k: pytest.fail("queued for a cached matte"))
     make()
     assert plan.held == [[]]

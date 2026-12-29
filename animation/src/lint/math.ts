@@ -45,7 +45,7 @@ export const CAPTION_LIMIT_Y = FRAME_HEIGHT - CAPTION_CONSERVATIVE_MARGINS.botto
 /**
  * The other ruler: what no interface covers in Reels, Meta Ads, TikTok and Shorts at the same time, for a
  * piece that also runs as an ad. Common free area of DESTINATIONS in
- * verticalad/scripts/comum/zones.py (parity checked in tests/captions.test.ts). The lint
+ * formats/zones.py (parity checked in tests/captions.test.ts). The lint
  * uses it in place of the conservative area when the document says `destination: "ad"`.
  */
 export const AD_FREE_AREA = { left: 120, right: 780, top: 288, bottom: 1248 } as const;

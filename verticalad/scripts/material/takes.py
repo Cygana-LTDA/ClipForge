@@ -33,7 +33,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import audio
 import speech
-import face as facelib
+import face as edit_face
+from media import face as facelib
 from media import media_tools
 from speakers import DEFAULT_FLOOR, measure_levels, speaker_threshold
 
@@ -119,7 +120,7 @@ def pick_face(args, smap: dict | None, window: tuple[float, float]) -> dict:
     """The face for the whole run when one is given (--face / --edit, with the size measured
     once), else ``{"method": "per-range"}``: each range then gets its own (range_face)."""
     if args.face or args.edit:
-        return facelib.resolve_face(args.source, args.face, args.edit, window, measure_size=True, take=args.take)
+        return edit_face.resolve_face(args.source, args.face, args.edit, window, measure_size=True, take=args.take)
     return {"x": None, "y": None, "method": "per-range"}
 
 
@@ -136,7 +137,7 @@ def range_face(args, fc: dict, smap: dict | None, t0: float, t1: float, auto=Non
     if args.face:
         return fc
     if args.edit:
-        rf = facelib.face_from_edit(args.edit, args.source, args.take, (t0, t1))
+        rf = edit_face.face_from_edit(args.edit, args.source, args.take, (t0, t1))
         if fc.get("size") and (rf["x"], rf["y"]) == (fc.get("x"), fc.get("y")):
             rf["size"] = fc["size"]
         return rf

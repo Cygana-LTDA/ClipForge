@@ -94,8 +94,7 @@ def plate_filters():
 
 
 def matte():
-    scripts_on_path()
-    import matte as m
+    from media import matte as m
     return m
 
 
@@ -135,6 +134,5 @@ def capgroups():
 
 
 def zones():
-    scripts_on_path()
-    import zones as m
+    from formats import zones as m
     return m

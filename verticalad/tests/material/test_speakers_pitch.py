@@ -107,7 +107,7 @@ def test_cli_by_pitch_keeps_the_speaker_map_shape(tmp_path, monkeypatch, dialogu
     monkeypatch.setattr("audio.base.gravacao.read_wav", lambda p: (a, SR))
     monkeypatch.setattr(speakers, "transcribe_by_region", lambda *args, **kw: [dict(w) for w in plain])
     monkeypatch.setattr(speakers.facelib, "probe_frame", lambda src: (1080, 1920, False))
-    monkeypatch.setattr(speakers.facelib, "resolve_face", lambda *args, **kw: {"x": None, "y": None, "method": "none"})
+    monkeypatch.setattr(speakers.edit_face, "resolve_face", lambda *args, **kw: {"x": None, "y": None, "method": "none"})
 
     def run(*extra):
         monkeypatch.setattr(sys, "argv", ["speakers.py", "raw.MOV", "--work", str(tmp_path), *extra])
@@ -184,7 +184,7 @@ def test_cli_by_pitch_one_voice_alternating_keeps_everyone_presenter(tmp_path, m
     monkeypatch.setattr("audio.base.gravacao.read_wav", lambda p: (a, SR))
     monkeypatch.setattr(speakers, "transcribe_by_region", lambda *args, **kw: [dict(w) for w in plain])
     monkeypatch.setattr(speakers.facelib, "probe_frame", lambda src: (1080, 1920, False))
-    monkeypatch.setattr(speakers.facelib, "resolve_face", lambda *args, **kw: {"x": None, "y": None, "method": "none"})
+    monkeypatch.setattr(speakers.edit_face, "resolve_face", lambda *args, **kw: {"x": None, "y": None, "method": "none"})
     monkeypatch.setattr(sys, "argv", ["speakers.py", "raw.MOV", "--work", str(tmp_path), "--by", "pitch"])
     speakers.main()
     d = json.loads((tmp_path / "speakers.json").read_text(encoding="utf-8"))

@@ -18,7 +18,6 @@ import cached_blocks
 import color_preview
 import cover_frames
 import layer_plan
-import matte
 import module_home
 import paperedit
 import plate_commands as plates
@@ -30,6 +29,7 @@ import scene_move
 import sheet
 import speed_ramp
 import take_plates
+from media import matte
 from media import media_tools
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
@@ -669,7 +669,7 @@ def test_the_person_and_the_take_have_the_same_colour(tmp_path, monkeypatch, rea
     ed = real(tmp_path, grade(*layers), doc_shape)
 
     def cut_out(src, start, frames, *, fps, tonemap, warmup, convert=""):
-        vf = matte._with_tables(matte.normalize_vf(fps, (W, H), tonemap, convert)) + ",format=rgb24"
+        vf = media_tools.with_colours(matte.normalize_vf(fps, (W, H), tonemap, convert)) + ",format=rgb24"
         raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(src), "-vf", vf, "-frames:v", str(frames), "-f", "rawvideo", "-"],
                              capture_output=True, check=True).stdout
         alpha = np.zeros((H, W), np.uint8)

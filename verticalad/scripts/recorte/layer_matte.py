@@ -37,7 +37,7 @@ def _lead_frames(ed, k) -> int:
 def _pha_source(plan, k) -> tuple[Path, int] | None:
     """(pha file, frame of that file at plate frame `plan.pad`) of a layer, or None when the matte
     is not ready. Never runs the network."""
-    import matte as mattelib
+    from media import matte as mattelib
     if plan.folder:
         return Path(plan.folder["pha"]), int(plan.offset)
     try:

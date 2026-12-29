@@ -59,7 +59,7 @@ import adlib
 import capface
 import module_home
 import safearea
-import zones
+from formats import zones
 from media import media_tools
 
 RENDERER = module_home.MODULE_DIR / "renderer"

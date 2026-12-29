@@ -6,7 +6,7 @@ queue, the cache and the hashes are the render command's) and builds what the us
 - one board per take and one of the whole piece, with the frames chosen by
   scene3d/preview/frames.py (never changed here: F3 adds candidates there), each labelled with
   take, number, time in the finished ad and reason, and the guides drawn: the safe zones of the
-  ad's destinations (the ad's zones.py), the caption band, and the head/neck box found in the
+  ad's destinations (formats/zones.py), the caption band, and the head/neck box found in the
   person's alpha;
 - the person composed over the room in layer mode (scene3d/person/composite.py: the ad's layer
   geometry, without its punch-in, so the label says «aproximado»; N6 in the ad is the reference);

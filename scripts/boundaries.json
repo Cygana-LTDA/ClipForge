@@ -9,12 +9,12 @@
     },
     "backend": {"what": "API e Core"},
     "docs": {"what": "a referência de arquitetura e os programas dela"},
-    "formats": {"what": "formatos de vídeo de todos"},
+    "formats": {"what": "formatos de vídeo e áreas cobertas pelos aplicativos, de todos"},
     "frontend": {"what": "tela"},
     "library": {"what": "lista única do que cada módulo tem para reusar"},
     "media": {
-      "what": "vídeo, gravação segura e cache, para todos os módulos; não usa nenhum deles",
-      "door": ["media.checkout", "media.keys", "media.media_cache", "media.media_tools", "media.safe_write"]
+      "what": "vídeo, recorte da pessoa, rosto, gravação segura e cache, para todos os módulos; não usa nenhum deles",
+      "door": ["media.checkout", "media.face", "media.keys", "media.matte", "media.media_cache", "media.media_tools", "media.safe_write"]
     },
     "pixelstudio": {"what": "estúdio de pixel art"},
     "scene3d": {"what": "Cenário 3D"},
@@ -41,29 +41,15 @@
     "backend -> library": {"why": "a API lê a lista pelo comando", "door": ["-m library"]},
     "backend -> media": {
       "why": "o recorte da pessoa e a procura do rosto rodam de uma cópia ao lado da API, arquivo por arquivo",
-      "door": ["media/__init__.py", "media/checkout.py", "media/keys.py", "media/media_cache.py", "media/media_tools.py", "media/safe_write.py"]
+      "door": ["media/__init__.py", "media/checkout.py", "media/face.py", "media/keys.py", "media/matte.py", "media/media_cache.py", "media/media_tools.py", "media/safe_write.py"]
     },
     "backend -> scheduler": {"why": "a tabela de memória dos trabalhos é uma só, para C# e Python", "door": ["scheduler/job-resources.json"]},
     "backend -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "backend -> verticalad": {
       "why": "a API roda a escolha de música do anúncio, que conhece o documento dele",
       "door": ["verticalad/scripts/trilha/music.py"],
-      "debt_note": "recorte e carrossel moram no anúncio (achados 1 e 3)",
+      "debt_note": "o desenho do carrossel mora no anúncio (achado 3)",
       "debt": {
-        "backend/src/ClipForge.Api/ClipForge.Api.csproj": [
-          "verticalad/scripts",
-          "verticalad/scripts/adpaths.py",
-          "verticalad/scripts/comum",
-          "verticalad/scripts/comum/face.py",
-          "verticalad/scripts/comum/module_home.py",
-          "verticalad/scripts/recorte",
-          "verticalad/scripts/recorte/matte.py"
-        ],
-        "backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs": [
-          "verticalad/scripts/adpaths.py",
-          "verticalad/scripts/comum/module_home.py",
-          "verticalad/scripts/recorte/matte.py"
-        ],
         "backend/src/ClipForge.Api/Services/Motion/MotionTools.cs": ["verticalad/renderer/motion.cjs", "verticalad/renderer/svg.cjs"]
       }
     },
@@ -90,14 +76,14 @@
     "pixelstudio -> formats": {"why": "os formatos de vídeo são de todos"},
     "pixelstudio -> scheduler": {"why": "a fila da máquina é de todos"},
     "scene3d -> audio": {"why": "a voz da prévia do 3D sai no mesmo volume da voz do anúncio"},
+    "scene3d -> formats": {"why": "a área livre da tela é a mesma do anúncio e da animação"},
     "scene3d -> media": {"why": "ler a gravação e achar o recorte no cache da máquina"},
     "scene3d -> scheduler": {"why": "a fila da máquina é de todos"},
     "scene3d -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "scene3d -> verticalad": {
-      "debt_note": "pessoa e rosto moram no anúncio (achados 1 e 2)",
+      "debt_note": "o desenho da pessoa e a legenda moram no anúncio (achado 2)",
       "debt": {
         "scene3d/checks/caption.py": ["capcontrast"],
-        "scene3d/lint/geometry.py": ["verticalad/scripts/comum/zones.py"],
         "scene3d/person/adlink.py": [
           "ad_grade",
           "adcolor",
@@ -112,8 +98,7 @@
           "scene_move",
           "speech",
           "take_speech",
-          "verticalad/scripts",
-          "zones"
+          "verticalad/scripts"
         ]
       }
     },
@@ -129,6 +114,7 @@
     "skills/clipforge-vertical-ad -> verticalad": {"why": "atalhos dos endereços antigos, até as outras máquinas se atualizarem (pendência 77)"},
     "verticalad -> audio": {"why": "medir, tratar, compor e misturar o som do anúncio; o som da biblioteca é feito pelo comando do módulo", "door": ["audio", "-m audio"]},
     "verticalad -> backend": {"why": "a cor é a do Core, por um programa pequeno"},
+    "verticalad -> formats": {"why": "as áreas da tela cobertas por cada aplicativo são de todos"},
     "verticalad -> library": {
       "debt_note": "o som da biblioteca é aberto por dentro dela",
       "debt": {"verticalad/scripts/montagem/sfxfile.py": ["library.index", "library.paths"]}
@@ -148,10 +134,7 @@
       "door": ["scheduler", "jobqueue", "render_lock", "whisper_lock", "measure_lock", "machine_usage"]
     },
     "verticalad -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio; o endereço antigo do renderer também"},
-    "worker -> verticalad": {
-      "debt_note": "rosto e recorte moram no anúncio (achado 1)",
-      "debt": {"worker/matting/person.py": ["matte", "verticalad/scripts/recorte"], "worker/reframing/detect.py": ["face"]}
-    }
+    "worker -> media": {"why": "recortar a pessoa e achar o rosto dela, para a Edição", "door": ["media.face", "media.matte"]}
   },
   "circles": [
     "backend <-> library",
@@ -198,6 +181,24 @@
       "what": "converter uma gravação HDR em cor comum",
       "mark": "tonemap=hable",
       "home": ["media/media_tools.py"],
+      "others": {}
+    },
+    {
+      "what": "achar o rosto numa imagem: a cor da pele e a cascata do OpenCV",
+      "mark": "def (?:skin_mask|detect_faces?)\\b|data\\.haarcascades|CascadeClassifier\\(",
+      "home": ["media/face.py"],
+      "others": {}
+    },
+    {
+      "what": "rodar a rede que recorta a pessoa",
+      "mark": "[\"']downsample_ratio[\"']|\\bdownsample_ratio\\s*=",
+      "home": ["media/matte.py"],
+      "others": {}
+    },
+    {
+      "what": "a área da tela que cada aplicativo cobre, e o que sobra livre",
+      "mark": "def (?:unsafe_rects|free_box|frame_violations)\\b",
+      "home": ["formats/zones.py"],
       "others": {}
     },
     {
