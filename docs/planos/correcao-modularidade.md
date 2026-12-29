@@ -315,10 +315,10 @@ O `.csproj` pega arquivos novos sozinho, então as etapas 2 e 7 não precisam de
 
 Um dono só: a coordenação. São `scripts/suite_map.py`, `scripts/boundaries.json`, `scheduler/job-resources.json`, `scripts/test-time/exceptions.json`, `scripts/commit_checkout.py`, `AGENTS.md`, `README.md`, `docs/index.html`, `docs/pendencias.md` e `skills/internas.json`, a lista dos programas que nenhuma Skill ensina, cujas chaves são caminhos: as etapas 6 e 8 mudam `motion.cjs`, `svg.cjs` e `verticalad_page.py` de pasta. Nenhum está na lista de uma etapa; foi conferido.
 
-1. **Antes da onda**, a coordenação faz um commit de preparo no ramo do plano: a pasta nova com um `__init__.py` ou `README.md`, o módulo e a porta em `boundaries.json`, a suíte e as regras novas no mapa. As frentes saem desse commit.
-2. **Durante a onda**, a frente não edita esses arquivos. Ela roda `python scripts/boundaries.py`: só podem aparecer linhas «dívida paga», «ligação acabou», «círculo desfeito» ou «não usa mais». Uma «ligação nova» é erro da frente.
-3. **Na entrega**, a frente informa: as linhas a tirar, os testes que mudaram de lugar, os trechos da documentação que ficaram velhos e as suítes que rodou.
-4. **Ao juntar**, uma frente por vez com `git merge --no-ff`. A coordenação aplica as linhas da entrega, roda o conferidor e a suíte `scripts`, e só então junta a segunda.
+1. **Cada frente escreve só as suas linhas** de `boundaries.json`, `suite_map.py`, `commit_checkout.py` e `skills/internas.json`, no mesmo commit que muda o lugar da peça. Assim cada commit passa sozinho, com o conferidor em «ok». Uma porta só se abre com o motivo em «why», e uma dívida nova é erro da frente.
+2. **Os outros continuam só da coordenação:** `job-resources.json`, `exceptions.json`, `AGENTS.md`, `README.md`, `docs/index.html` e `docs/pendencias.md`. A frente entrega o texto pronto.
+3. **Na entrega**, a frente informa: as linhas que tirou e pôs, os testes que mudaram de lugar, os trechos da documentação que ficaram velhos e as suítes que rodou.
+4. **Ao juntar**, uma frente por vez com `git merge --no-ff`. A coordenação lê essas linhas, roda o conferidor e a suíte `scripts`, e só então junta a segunda.
 
 `job-resources.json` não muda de regra: os nomes de trabalho ficam. Só o texto que cita `renderer/motion.cjs` é corrigido.
 
