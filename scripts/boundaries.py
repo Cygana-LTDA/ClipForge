@@ -30,6 +30,7 @@ TEST = re.compile(r"(^|/)(tests?|fixtures|e2e|testing)/|(^|/)(test_|conftest)[^/
 # old addresses that only forward to verticalad (pendência 77): the name is the one of the real file
 FORWARDS = "skills/clipforge-vertical-ad/"
 PY_IMPORT = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import|import[ \t]+([\w., \t]+))", re.M)
+PY_LOADED = re.compile(r"""\b(?:import_module|__import__)\(\s*["']([\w.]+)""")
 JS_TEXT = re.compile(r"""["'`]([^"'`\n]{2,200})["'`]""")
 JS_COMMENT = re.compile(r"^\s*(//|\*|/\*)")
 LINKS = (ast.Import, ast.ImportFrom, ast.Constant, ast.List, ast.Tuple, ast.BinOp, ast.Call, ast.Attribute)
@@ -104,7 +105,7 @@ class Code:
 
     def python(self, path: str, text: str):
         own = module_of(path)
-        names = {n.strip().split(" ")[0] for m in PY_IMPORT.finditer(text) for n in (m[1] or m[2]).split(",") if n.strip()}
+        names = {n.strip().split(" ")[0] for m in PY_IMPORT.finditer(text) for n in (m[1] or m[2]).split(",") if n.strip()} | set(PY_LOADED.findall(text))
         if not any(self.owner(n, own) for n in names) and not self.maybe_path.search(text):
             return                                             # reading the tree of every file would take five seconds
         try:
