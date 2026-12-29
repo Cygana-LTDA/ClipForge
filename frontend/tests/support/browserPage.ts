@@ -65,6 +65,8 @@ export async function openPage(entry: string, { width = 1366, height = 768, lang
     const { id, result, error, method } = JSON.parse(String(event.data)) as { id?: number; result: Answer; error?: { message: string }; method?: string }
     // With the machine out of memory the page falls and the browser stays, without ever answering.
     if (method === 'Inspector.targetCrashed') { finish('A página caiu no meio do teste. Costuma ser falta de memória.'); return }
+    // «Sair da página?», when a test leaves one with something not saved. The browser of the animation goes on by itself; the installed Chrome waits for somebody.
+    if (method === 'Page.javascriptDialogOpening') { void send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {}); return }
     const asked = id === undefined ? undefined : waiting.get(id)
     if (!asked) return
     waiting.delete(id!)
@@ -76,7 +78,7 @@ export async function openPage(entry: string, { width = 1366, height = 768, lang
     waiting.set(++last, { resolve, reject })
     socket.send(JSON.stringify({ id: last, method, params }))
   }), () => `O navegador não respondeu a ${method}: ${JSON.stringify(params).slice(0, 300)}`)
-  await send('Inspector.enable')
+  await Promise.all([send('Inspector.enable'), send('Page.enable')])
 
   /** The value of an expression in the page, once it is one. */
   async function evaluate<T>(expression: string): Promise<T> {
