@@ -58,17 +58,13 @@
     "library -> animation": {"why": "a lista lê o catálogo de cada módulo"},
     "library -> audio": {"why": "a lista lê o catálogo de cada módulo", "door": ["-m audio", "audio/acervo*", "audio/comandos/acervo.py"]},
     "library -> backend": {"why": "os motores de voz estão no C# e na configuração da API"},
-    "library -> media": {"why": "achar a cópia principal do projeto, onde moram as pastas fora do Git; a prévia do anúncio roda o FFmpeg"},
+    "library -> media": {"why": "achar a cópia principal do projeto, onde moram as pastas fora do Git"},
     "library -> pixelstudio": {"why": "a lista lê o catálogo de cada módulo"},
     "library -> scene3d": {"why": "a lista lê o catálogo de cada módulo e desenha as prévias"},
     "library -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "library -> verticalad": {
-      "why": "a lista lê o catálogo de cada módulo",
-      "door": ["verticalad/caption-looks.json", "verticalad/template*", "verticalad/scripts/comum/capstyle.py"],
-      "debt_note": "a prévia monta a página por dentro do anúncio",
-      "debt": {
-        "library/previews/verticalad_page.py": ["adpaths", "capstyle", "caption_options", "module_home", "overlay_folder", "preview", "verticalad/scripts"]
-      }
+      "why": "a lista lê o catálogo do anúncio e pede a ele as imagens, pelo comando library_page.py; o carimbo da imagem lê o que a desenha",
+      "door": ["verticalad/caption-looks.json", "verticalad/template*", "verticalad/scripts/comum/capstyle.py", "verticalad/scripts/revisao/library_page.py", "verticalad/scripts/revisao/library_samples.js"]
     },
     "pixelstudio -> audio": {"why": "a história ouve a voz e põe os sons e a música"},
     "pixelstudio -> formats": {"why": "os formatos de vídeo são de todos"},

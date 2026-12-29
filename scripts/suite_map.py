@@ -386,6 +386,8 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"scene3d/((__init__|for_ad)|(validate|lint)/(__init__|\w+)|library/(__init__|catalog|credits|imagesize))\.py$", {"vertical-ad": ["test_scene3d_source.py", "test_scene_move.py"]}),
     (r"scene3d/(for_ad\.py|person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
     (r"backend/src/ClipForge\.Api/appsettings\.json$", {"scripts": ["test_ffmpeg_version.py"]}),
+    # what the library asks the ad to draw with, and its stamp reads
+    (r"verticalad/scripts/revisao/library_(page\.py|samples\.js)$", {"library": None}),
     # the ad asks for the card of a sound by the command of the library
     (r"library/(__main__|index)\.py$", {"vertical-ad": ["test_sfx_file.py"]}),
     (r"scheduler/scheduler\.py$", {"audio": ["test_sons.py::test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada"]}),

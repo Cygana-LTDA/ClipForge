@@ -1,6 +1,6 @@
 """The pictures of the vertical ad's interface scenes and caption looks, on the module's own template and renderer.
 
-  python library/previews/verticalad_page.py --out FOLDER [--item element/chat] [--item caption/caixa]
+  python verticalad/scripts/revisao/library_page.py --out FOLDER [--item element/chat] [--item caption/caixa]
 
 A process of its own: the ad's scripts are loose names on the import path. One browser session draws everything."""
 from __future__ import annotations
@@ -13,8 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "verticalad/scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401
 import caption_options  # noqa: E402
 import capstyle  # noqa: E402
@@ -23,7 +22,7 @@ import overlay_folder  # noqa: E402
 import preview  # noqa: E402
 from media import media_tools  # noqa: E402
 
-SAMPLES = Path(__file__).with_name("verticalad_samples.js")
+SAMPLES = Path(__file__).with_name("library_samples.js")
 BRAND = "pixel"                       # any kit serves: it only lends the font and the colours
 FPS, SECONDS, AT = 10, 10, 9
 WORDS = [("Isto", False), ("é", False), ("destaque", True), ("na", False), ("legenda", False)]
@@ -74,8 +73,8 @@ def _cut(png: Path, kind: str) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--item", action="append", required=True)
+    ap.add_argument("--out", type=Path, required=True, help="pasta onde gravar as imagens")
+    ap.add_argument("--item", action="append", required=True, help="uma cena ou legenda, como element/chat (repetível)")
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     kit = json.loads((module_home.BRANDS_DIR / BRAND / "brand.json").read_text(encoding="utf-8"))

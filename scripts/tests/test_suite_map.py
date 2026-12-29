@@ -268,7 +268,7 @@ def test_every_animation_end_to_end_test_is_in_its_suite_and_marked_render():
 
 def test_a_catalogue_the_library_reads_also_runs_the_library():
     own = {"scene3d/library/library.json": "scene3d", "pixelstudio/acervo/objetos/casa.py": "pixelstudio",
-           "verticalad/caption-looks.json": "vertical-ad", "skills/clipforge-vertical-ad/references/scenes.md": "scripts",
+           "verticalad/caption-looks.json": "vertical-ad", "verticalad/scripts/revisao/library_page.py": "vertical-ad", "verticalad/scripts/revisao/library_samples.js": "vertical-ad", "skills/clipforge-vertical-ad/references/scenes.md": "scripts",
            "skills/clipforge-vertical-ad/brands/pixel/brand.json": "vertical-ad",
            "backend/src/ClipForge.Api/Services/NarrationVoices/NarrationEngines.cs": "api"}
     for path, suite in own.items():
