@@ -187,7 +187,7 @@
     {
       "what": "abrir a porta do anúncio no Cenário 3D",
       "words": ["for_scene3d"],
-      "mark": "\\b(?:import|from)\\s[^\\n]*\\bfor_scene3d\\b|import_module\\([^)\\n]*for_scene3d",
+      "mark": "\\b(?:import|from)\\s(?:[^\\n(]|\\([^)]*)*\\bfor_scene3d\\b|import_module\\([^)]*for_scene3d",
       "home": ["scene3d/person/adlink.py"],
       "others": {}
     },

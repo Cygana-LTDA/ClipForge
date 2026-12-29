@@ -183,8 +183,11 @@ def test_the_door_of_the_room_hands_over_what_the_ad_uses_and_calls_its_tests():
     assert asked == set(for_ad.__all__) and all(callable(getattr(for_ad, name)) for name in asked)
     with pytest.raises(AttributeError, match="a porta tem"):
         for_ad.resolve_scene
-    files = {"scene3d/for_ad.py", *(f"scene3d/{home.replace('.', '/')}.py" for home in for_ad._DOOR.values())}
-    late = {f for f in files if set(suite_map.plan_changed([f])[0]["vertical-ad"]) != {"test_scene3d_source.py", "test_scene_move.py"}}
+    code = "import sys; from scene3d import for_ad; [getattr(for_ad, n) for n in for_ad.__all__]; print(*(m.__file__ for n, m in sys.modules.items() if n.startswith('scene3d')), sep='\\n')"
+    opened = subprocess.run([sys.executable, "-c", code], cwd=REPO, capture_output=True, text=True, check=True).stdout.split("\n")
+    files = {Path(f).relative_to(REPO).as_posix() for f in opened if f}
+    assert len(files) > 20
+    late = {f for f in files if not {"test_scene3d_source.py", "test_scene_move.py"} <= set(suite_map.plan_changed([f])[0]["vertical-ad"])}
     assert not late, "ponha a regra em CHANGE_RULES, no scripts/suite_map.py"
 
 

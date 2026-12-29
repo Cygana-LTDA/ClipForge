@@ -382,8 +382,8 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # its tests draw with the fonts and a logo of two brands
     (r"skills/clipforge-vertical-ad/brands/(shiva-labs/(fonts/|logo-vertical-red\.svg$)|irisac/fonts/)", {"carousel": None}),
     (r"scene3d/(fixtures/library/library\.json|pilots/pixel-escritorio/|library/catalog\.py)", {"vertical-ad": ["test_scene3d_source.py"]}),
-    # what the ad takes from the door of the room, and the file each name comes from (test_ad_subjects.py reads the door)
-    (r"scene3d/(for_ad|validate/(document|edit|moves)|library/credits)\.py$", {"vertical-ad": ["test_scene3d_source.py", "test_scene_move.py"]}),
+    # what the ad takes from the door of the room, and every file that opens with it (test_ad_subjects.py opens the door and looks)
+    (r"scene3d/((__init__|for_ad)|(validate|lint)/(__init__|\w+)|library/(__init__|catalog|credits|imagesize))\.py$", {"vertical-ad": ["test_scene3d_source.py", "test_scene_move.py"]}),
     (r"scene3d/(for_ad\.py|person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
     (r"backend/src/ClipForge\.Api/appsettings\.json$", {"scripts": ["test_ffmpeg_version.py"]}),
     (r"library/index\.py$", {"vertical-ad": ["test_sfx_file.py"]}),

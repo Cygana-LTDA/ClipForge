@@ -30,7 +30,7 @@ TEST = re.compile(r"(^|/)(tests?|fixtures|e2e|testing)/|(^|/)(test_|conftest)[^/
 # old addresses that only forward to verticalad (pendência 77): the name is the one of the real file
 FORWARDS = "skills/clipforge-vertical-ad/"
 PY_IMPORT = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import|import[ \t]+([\w., \t]+))", re.M)
-PY_LOADED = re.compile(r"""\b(?:import_module|__import__)\(\s*["']([\w.]+)""")
+PY_LOADED = re.compile(r"""\b(?:import_module|__import__|run_module)\(\s*["']([\w.]+)""")
 JS_TEXT = re.compile(r"""["'`]([^"'`\n]{2,200})["'`]""")
 JS_COMMENT = re.compile(r"^\s*(//|\*|/\*)")
 LINKS = (ast.Import, ast.ImportFrom, ast.Constant, ast.List, ast.Tuple, ast.BinOp, ast.Call, ast.Attribute)
@@ -159,7 +159,11 @@ class Code:
         top = name.split(".")[0]
         if top in self.modules:
             return top if top != own.split("/")[0] else None
-        if top in sys.stdlib_module_names or top not in self.where or own in self.where[top] or f"{own}/{top}" in self.paths:
+        if top in sys.stdlib_module_names or top not in self.where:
+            return None
+        if own in self.where[top] and f"{own}/__init__.py" in self.paths:
+            return "|".join(sorted(self.where[top] - {own})) or None        # a package calls its own files by the whole name: the bare one is of the other
+        if own in self.where[top] or f"{own}/{top}" in self.paths:
             return None                                        # the last one: a folder of its own is imported without an __init__.py too
         return "|".join(sorted(self.where[top]))
 
@@ -289,7 +293,7 @@ def loaded_by_name(node: ast.Call) -> list[str]:
     """importlib.import_module("audio.base.sinal") -> audio.base.sinal"""
     name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
     said = node.args[0] if node.args else None
-    return [said.value] if name in ("import_module", "__import__") and isinstance(said, ast.Constant) and isinstance(said.value, str) else []
+    return [said.value] if name in ("import_module", "__import__", "run_module") and isinstance(said, ast.Constant) and isinstance(said.value, str) else []
 
 
 def path_pieces(node: ast.AST) -> list[str]:

@@ -51,6 +51,7 @@ def test_the_small_repository_of_these_tests_is_right():
     ("video/a.py", "importlib.import_module('som.base.onda')", "video/a.py usa som.base.onda"),
     ("video/a.py", "x = import_module('onda')", "video/a.py usa onda"),
     ("video/a.py", "x = __import__('onda')", "video/a.py usa onda"),
+    ("video/a.py", "runpy.run_module('onda')", "video/a.py usa onda"),
     ("video/a.py", "sys.path.insert(0, str(ROOT / 'som' / 'base'))", "video/a.py usa som/base"),
     ("video/a.py", "P = '../som/base/onda.py'", "video/a.py usa som/base/onda.py"),
     ("video/a.py", "run([exe, '-m', 'som.editar'])", "video/a.py usa -m som.editar"),
@@ -123,6 +124,14 @@ def test_the_order_inside_a_module():
     assert check({"som/novo/b.py": "from som.base import onda"}) == ["som/novo não tem lugar na ordem de som"]
 
 
+def test_the_bare_name_in_a_package_is_the_file_of_the_other():
+    """scene3d and the ad both have a matte.py: with the folder of the ad open, `import matte` in scene3d loads the one of the ad."""
+    both = {"pacote/__init__.py": "", "pacote/corte.py": "", "pacote/usa.py": "import corte"}
+    listed = {**LISTED, "modules": {**LISTED["modules"], "pacote": {"what": "x"}}}
+    assert check(both, listed) == ["ligação nova: pacote/usa.py usa corte (pacote -> video)"]
+    assert check({**both, "pacote/usa.py": "from pacote import corte"}, listed) == []
+
+
 def test_the_folders_of_the_csharp():
     lut = "backend/src/ClipForge.Core/Color/Lut.cs"
     assert check({lut: "public sealed class Lut { Cut c; }"}) == [
@@ -149,6 +158,7 @@ def test_in_the_core_a_type_of_the_api_is_only_a_word():
     ("video/a.py", 'f = "zscale=t=linear,tonemap=tonemap=hable:desat=0"'), ("video/a.py", 'stamp = [info.st_dev, info.st_ino]'), ("video/a.py", 'x = gitdir / "commondir"'),
     ("video/a.py", 'c = cv2.CascadeClassifier(path)'), ("video/a.py", 'x = net.run(None, dict(downsample_ratio=r))'), ("video/a.py", 'def free_box(box): pass'),
     ("video/a.py", "import verticalad.scripts.montagem.for_scene3d as porta"), ("video/a.py", 'porta = import_module("for_scene3d")'),
+    ("video/a.py", "from verticalad.scripts.montagem import (\n    for_scene3d)"), ("video/a.py", 'porta = import_module(\n    "for_scene3d")'),
     ("video/a.mjs", "export async function paintFrame(canvas, composition) {}"), ("video/a.ts", "const paintSceneFrame = () => 1")])
 def test_a_new_copy_of_what_has_a_home_is_reported(path, text):
     """With the marks of the real list: what they stop finding, nobody sees."""
