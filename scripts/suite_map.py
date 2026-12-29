@@ -274,6 +274,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/tests/ClipForge\.Core\.Tests/", {"core": None}),
     (r"backend/tests/Shared/", {"core": None, "api": None}),
     (r"backend/tests/ClipForge\.Api\.Tests/", {"api": None}),
+    (r"backend/tests/ClipForge\.Api\.Tests/Fixtures/api-routes\.txt$", {"scripts": ["test_docs_index.py"]}),     # the addresses that the reference cites
     (r"(ClipForge\.slnx|Directory\.[^/]*\.props)$", {"core": None, "api": None}),
     (r"frontend/", {"frontend": None}),
     (r"animation/render/", {"animation-render": None}),
