@@ -45,12 +45,12 @@ export default function SequenceEditor({ path, projectId, basis, clips, history,
   const [opened, setOpened] = useState<{ turn: number; under?: string }>({ turn: -1 })
   if (opened.turn !== desk.form.turn) {
     // The same answer that the line of the timeline shows, also when the recording is used twice.
-    const frame = frameOfSource(draft.segments, source.read(), segmentOf(draft, chosenItem(draft, null).item)?.id)
+    const frame = frameOfSource(draft.segments, source.read(), source.place(), segmentOf(draft, chosenItem(draft, null).item)?.id)
     setOpened({ turn: desk.form.turn, under: draft.segments.find(segment => frame !== null && frame >= segment.startFrame && frame < segment.endFrame)?.id })
   }
   const chosen = chosenItem(draft, desk.selection, opened.under)
   const segmentId = segmentOf(draft, chosen.item)?.id
-  const playhead = useMemo(() => () => frameOfSource(draft.segments, source.read(), segmentId), [draft, source, segmentId])
+  const playhead = useMemo(() => () => frameOfSource(draft.segments, source.read(), source.place(), segmentId), [draft, source, segmentId])
   // The forms read the version with the changes already in it. Until the server answers, the changes themselves complete what it has.
   const batch = preview ? [] : operations
   const canStage = changes.room > 0

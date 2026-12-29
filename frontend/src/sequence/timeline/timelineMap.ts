@@ -1,20 +1,28 @@
 import type { Segment, SequenceDocument } from '../base/sequenceAssembly'
 import { framesOf } from '../base/sequenceTime.ts'
+import type { Place } from '../desk/sequenceDesk'
 
-/** Between the moment of the recording that the stage shows and its place in the version. A stretch used twice answers for `preferred`. */
-export function frameOfSource(segments: Segment[], seconds: number, preferred?: string): number | null {
-  const holds = (segment: Segment) => seconds >= segment.sourceStartSeconds - .0005 && seconds < segment.sourceEndSeconds
-  const segment = segments.find(item => item.id === preferred && holds(item)) ?? segments.find(holds)
-  return segment ? Math.min(segment.endFrame - 1, segment.startFrame + framesOf(Math.max(0, seconds - segment.sourceStartSeconds))) : null
+/**
+ * Between the moment of the recording that the stage shows and its place in the version. The recording alone does not say the place of a stretch
+ * used twice: it is in the piece where the person last went, or, when that one no longer has it (it was divided, or the video ran on), in the
+ * place nearest to where the video would be by now. Before anybody goes anywhere, `preferred` answers.
+ */
+export function frameOfSource(segments: Segment[], seconds: number, last: Place | null, preferred?: string): number | null {
+  const places = segments.filter(item => seconds >= item.sourceStartSeconds - .0005 && seconds < item.sourceEndSeconds)
+    .map(({ id, startFrame, endFrame, sourceStartSeconds }) => ({ id, frame: Math.min(endFrame - 1, startFrame + framesOf(Math.max(0, seconds - sourceStartSeconds))) }))
+  const known = places.find(item => item.id === (last ? last.segmentId : preferred))
+  if (known || !last) return (known ?? places[0])?.frame ?? null
+  const far = (frame: number) => Math.abs(frame - last.frame - framesOf(seconds - last.seconds))
+  return places.length ? places.reduce((near, item) => far(item.frame) < far(near.frame) ? item : near).frame : null
 }
 
 /** The recording at a frame of the version. A place without any segment goes to the next one, and past the end to the last picture. */
-export function sourceOfFrame(segments: Segment[], frame: number): { segmentId: string; seconds: number } | null {
+export function sourceOfFrame(segments: Segment[], frame: number): Place | null {
   const inOrder = [...segments].sort((a, b) => a.startFrame - b.startFrame)
   const segment = inOrder.find(item => frame < item.endFrame) ?? inOrder.at(-1)
   if (!segment) return null
   const inside = Math.min(Math.max(0, frame - segment.startFrame), segment.endFrame - segment.startFrame - 1)
-  return { segmentId: segment.id, seconds: segment.sourceStartSeconds + inside / 30 + .0005 }
+  return { segmentId: segment.id, frame: segment.startFrame + inside, seconds: segment.sourceStartSeconds + inside / 30 + .0005 }
 }
 
 const steps = [.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600]

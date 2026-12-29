@@ -8,6 +8,7 @@ import { clockText, spanText } from '../base/sequenceTime'
 import type { MusicAsset } from '../../audio/sequence/sequenceMusic'
 import { useOneStop } from '../../shared/useOneStop'
 import { useDesk } from '../desk/sequenceDesk'
+import type { SourceClock } from '../desk/sequenceDesk'
 import ToolIcon from '../tools/ToolIcon'
 import type { ToolIconName } from '../tools/toolIcons'
 import { chooseItem, chosenItem, framesOfItem, itemLabel, itemName, segmentOf } from './timelineItems'
@@ -28,9 +29,15 @@ export default function TimelineLanes({ document, scale, music }: { document: Se
   function choose(track: Track, item: TrackItem) {
     chooseItem(desk, document, track, item)
     const { start, end } = framesOfItem(document, track, item)
-    const now = frameOfSource(document.segments, desk.source.read(), item.segmentId)
-    // The video goes to the item, and stays where it was when it is already inside it.
-    if (now === null || now < start || now >= end) seek(document, desk.source.seek, start)
+    const { source } = desk
+    // A piece is read by itself: the same moment may also be in another one, and two layers may be at the same place.
+    const own = document.segments.filter(piece => piece.id === item.segmentId)
+    const pieces = own.length ? own : document.segments
+    const now = frameOfSource(pieces, source.read(), own.length ? null : source.place())
+    // The video goes to the item, and stays where it was when it already shows a moment of it.
+    const inside = now !== null && now >= start && now < end
+    const place = sourceOfFrame(pieces, inside ? now : start)
+    if (place) source.goTo(inside ? { ...place, seconds: source.read() } : place, inside)
   }
 
   // The layers of the video and of its sound come first in the document. With many more of them the timeline opens at the sound, and not at the titles.
@@ -73,20 +80,21 @@ function Lane({ document, track, main, music, selected, onChoose }: { document: 
   </div>
 }
 
-function seek(document: SequenceDocument, go: (seconds: number) => void, frame: number) {
-  const at = sourceOfFrame(document.segments, frame)
-  if (at) go(at.seconds)
+function goTo(document: SequenceDocument, source: SourceClock, frame: number) {
+  const place = sourceOfFrame(document.segments, frame)
+  if (place) source.goTo(place)
 }
 
 /** Where the video of the stage is in this version. A native slider, so the ruler takes a click, a drag and the arrows. */
 function Playhead({ document, preferred }: { document: SequenceDocument; preferred?: string }) {
   const { source } = useDesk()
   const seconds = useSyncExternalStore(source.subscribe, source.read)
-  const frame = frameOfSource(document.segments, seconds, preferred)
+  const place = useSyncExternalStore(source.subscribe, source.place)
+  const frame = frameOfSource(document.segments, seconds, place, preferred)
   return <>
     {frame !== null && <i className="timeline-head" style={{ left: `${100 * frame / document.durationFrames}%` }} />}
     <input type="range" min={0} max={Math.max(0, document.durationFrames - 1)} step={1} value={frame ?? 0} aria-label="Ponto do vídeo na linha do tempo"
-      aria-valuetext={frame === null ? 'Esta parte da gravação não está na montagem' : clockText(frame)} onChange={event => seek(document, source.seek, Number(event.target.value))} />
+      aria-valuetext={frame === null ? 'Esta parte da gravação não está na montagem' : clockText(frame)} onChange={event => goTo(document, source, Number(event.target.value))} />
   </>
 }
 

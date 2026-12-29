@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { SourceClock } from '../../sequence/desk/sequenceDesk'
+import type { Place, SourceClock } from '../../sequence/desk/sequenceDesk'
 
 /** The original video on the stage: its clock for the timeline, and playing only a stretch of it. */
 export function useSourcePlayer() {
@@ -8,6 +8,7 @@ export function useSourcePlayer() {
   const end = useRef<number | null>(null)
   // Kept here, and not read from the element each time: while it plays, two readings of the same drawing would not agree.
   const now = useRef(0)
+  const place = useRef<Place | null>(null)
   const listeners = useRef(new Set<() => void>())
 
   useEffect(() => {
@@ -44,6 +45,12 @@ export function useSourcePlayer() {
     }
     const clock: SourceClock = {
       read: () => now.current, seek,
+      place: () => place.current,
+      goTo: (to, stay) => {
+        place.current = to
+        if (!stay) seek(to.seconds)
+        for (const listener of listeners.current) listener()
+      },
       subscribe: onChange => { listeners.current.add(onChange); return () => { listeners.current.delete(onChange) } },
     }
     const inspect = (from: number, to: number) => {

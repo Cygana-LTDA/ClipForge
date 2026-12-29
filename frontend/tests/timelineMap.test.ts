@@ -10,19 +10,31 @@ const segment = (id: string, startFrame: number, endFrame: number, from: number)
 const segments = [segment('a', 0, 90, 20), segment('b', 120, 180, 0), segment('c', 180, 240, 0)]
 
 test('the point of the recording is found in the version, and a stretch used twice answers for the chosen one', () => {
-  assert.equal(frameOfSource(segments, 21), 30)
-  assert.equal(frameOfSource(segments, 1), 150)
-  assert.equal(frameOfSource(segments, 1, 'c'), 210)
-  assert.equal(frameOfSource(segments, 10), null)
+  assert.equal(frameOfSource(segments, 21, null), 30)
+  assert.equal(frameOfSource(segments, 1, null), 150)
+  assert.equal(frameOfSource(segments, 1, null, 'c'), 210)
+  assert.equal(frameOfSource(segments, 10, null), null)
   // The end of a stretch is not in it any more.
-  assert.equal(frameOfSource(segments, 23), null)
+  assert.equal(frameOfSource(segments, 23, null), null)
+})
+
+test('a stretch used twice stays where the person went, also when another piece is chosen, it is divided or the video runs', () => {
+  const second = sourceOfFrame(segments, 210)!
+  assert.equal(frameOfSource(segments, second.seconds, second, 'b'), 210)
+  assert.equal(frameOfSource(segments, second.seconds + .5, second), 225)
+  const divided = [...segments.slice(0, 2), segment('c', 180, 205, 0), segment('d', 205, 240, 25 / 30)]
+  assert.equal(frameOfSource(divided, second.seconds, second), 210)
+  // A sentence that is only in another piece takes it there, and one that is in no piece has no place.
+  assert.equal(frameOfSource(segments, 21, second), 30)
+  assert.equal(frameOfSource(segments, 10, second), null)
 })
 
 test('a frame of the version goes to its moment of the recording and back', () => {
   for (const item of segments) for (let frame = item.startFrame; frame < item.endFrame; frame++) {
     const at = sourceOfFrame(segments, frame)!
     assert.equal(at.segmentId, item.id)
-    assert.equal(frameOfSource(segments, at.seconds, at.segmentId), frame)
+    assert.equal(at.frame, frame)
+    assert.equal(frameOfSource(segments, at.seconds, at), frame)
   }
   assert.equal(sourceOfFrame(segments, 100)?.segmentId, 'b')
   assert.equal(sourceOfFrame(segments, 9999)?.segmentId, 'c')
