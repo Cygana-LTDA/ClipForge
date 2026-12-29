@@ -32,7 +32,6 @@ FORWARDS = "skills/clipforge-vertical-ad/"
 PY_IMPORT = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import|import[ \t]+([\w., \t]+))", re.M)
 JS_TEXT = re.compile(r"""["'`]([^"'`\n]{2,200})["'`]""")
 JS_COMMENT = re.compile(r"^\s*(//|\*|/\*)")
-JS_ENDINGS = ("", ".ts", ".tsx", ".mjs", ".cjs", ".js", ".d.ts", ".d.mts", "/index.ts", "/index.tsx")
 LINKS = (ast.Import, ast.ImportFrom, ast.Constant, ast.List, ast.Tuple, ast.BinOp, ast.Call, ast.Attribute)
 COMMENT_LINE = re.compile(r"^[ \t]*(?:#|//|\*).*$", re.M)
 CS_TYPE = re.compile(r"^(?:(?:public|internal|sealed|static|abstract|partial|readonly|file) )*"
@@ -173,13 +172,22 @@ class Code:
                         yield "animation", said
                 elif said.startswith("."):
                     to = posixpath.normpath(posixpath.join(posixpath.dirname(path), said.split("?")[0]))
-                    # a program that writes another has in it the imports of what it writes, which count from another folder
-                    there = "*" in to or any(to + end in self.paths for end in JS_ENDINGS)
-                    if there and not to.startswith("..") and "/" in to and to.split("/")[0] in {m.split("/")[0] for m in self.modules}:
+                    if self.of_a_written_file(to):
+                        continue
+                    if not to.startswith("..") and "/" in to and to.split("/")[0] in {m.split("/")[0] for m in self.modules}:
                         if (target := module_of(to + "/x")) != own:
                             yield target, to
                 else:
                     yield from self.text_link(said, own)
+
+    @cached_property
+    def with_script(self) -> set[str]:
+        return {p.split("/")[0] for p in self.paths if re.search(r"\.([mc]?[jt]s|[jt]sx)$", p)}
+
+    def of_a_written_file(self, to: str) -> bool:
+        """A program that writes another has in it the imports of what it writes, which count from another folder. When the module it seems to
+        point to has no script at all, and nothing with that name, it is one of those. Any other address counts, also of a file made by a build."""
+        return to.split("/")[0] not in self.with_script and "*" not in to and not any(p == to or p.startswith((to + ".", to + "/")) for p in self.paths)
 
     def csharp(self, path: str, text: str):
         own = module_of(path)
