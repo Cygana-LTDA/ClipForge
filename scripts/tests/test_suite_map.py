@@ -17,7 +17,7 @@ import skills_catalog  # noqa: E402
 import suite_map  # noqa: E402
 
 TAUGHT_TEST = "test_check_skills.py::test_repository_follows_the_standard"
-MEDIA_USERS = {"media": [], "vertical-ad": [], "scene3d": suite_map.AD_USERS_SCENE3D, "library": [], "scripts": ["test_ad_subjects.py", "test_retrato_modulos.py", "test_suite_map.py"]}
+MEDIA_USERS = {"media": [], "vertical-ad": [], "scene3d": suite_map.AD_USERS_SCENE3D, "library": [], "scripts": ["test_ad_subjects.py", "test_suite_map.py"]}
 
 
 def test_every_suite_points_at_something_that_exists():

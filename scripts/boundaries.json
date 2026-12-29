@@ -553,16 +553,13 @@
       "what": "o carimbo e a identidade de um arquivo, para uma chave de cache",
       "mark": "\\.st_ino\\b",
       "home": ["media/keys.py", "media/media_cache.py"],
-      "others": {"scripts/retrato/caderno.py": "confere o carimbo com o arquivo, sem usar o código que prova"}
+      "others": {}
     },
     {
       "what": "achar a pasta principal de uma pasta de trabalho do Git",
       "mark": "\"commondir\"",
       "home": ["media/checkout.py"],
-      "others": {
-        "scheduler/whisper_lock.py": "a fila tem de funcionar sozinha",
-        "scripts/retrato/chaves.py": "faz uma pasta de trabalho falsa, para a prova"
-      }
+      "others": {"scheduler/whisper_lock.py": "a fila tem de funcionar sozinha"}
     }
   ],
   "csharp": {

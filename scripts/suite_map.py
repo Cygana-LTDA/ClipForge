@@ -338,7 +338,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # the tools for video, the cut-out of the person, the face, safe writing and cache, under all the ad: who uses them runs as when they were in verticalad/scripts/comum. The cut-out
     # (PERSON_FILES) and what the API copies are further down. test_suite_map.py reads who imports media/ and fails when a suite is missing
     (r"media/(?!tests/|.*\.md$)", {"vertical-ad": None, "scene3d": AD_USERS_SCENE3D, "library": None,
-                                   "scripts": ["test_ad_subjects.py", "test_retrato_modulos.py", "test_suite_map.py"]}),
+                                   "scripts": ["test_ad_subjects.py", "test_suite_map.py"]}),
     # the browser of the machine: who opens it, the tests that ask if there is one, and the example of the API, which reads the list
     (r"media/browser.*$", {"carousel": None}),
     (r"media/(__init__\.py|browser\.py|browsers\.json)$", {"motion-composer": None}),
