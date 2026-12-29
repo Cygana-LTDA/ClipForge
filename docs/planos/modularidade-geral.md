@@ -1,6 +1,6 @@
 # O resto do sistema está misturado como o áudio?
 
-Auditoria de 28/12/2026, na versão `d7c50047`. Só leitura: nada foi consertado. O áudio tem estudo próprio, em `docs/planos/audio/`; aqui ele só aparece quando se liga a outra parte.
+Auditoria de 28/12/2026, na versão `d7c50047`: o texto é o retrato daquele dia. **Feito desde então:** o conferidor (seção 5, `docs/index.html#arquitetura-fronteiras`), o módulo do áudio e o achado 6 (`Services/JsonFile.cs`). O resto espera o ok do usuário. O áudio tem estudo próprio, em `docs/planos/audio/`; aqui ele só aparece quando se liga a outra parte.
 
 ## A resposta em uma página
 
@@ -248,7 +248,7 @@ Os testes da cor e da tela continuam: são mais finos por dentro.
 
 **Como nasce sem travar ninguém.** Entra com tudo o que existe hoje anotado, então passa no primeiro dia. Só reclama de ligação nova. Ele precisa rodar quando qualquer código mudar, o que pede uma regra em `scripts/suite_map.py`.
 
-**O áudio usa o mesmo.** O plano do áudio (`pesquisa/A2-plano-da-mudanca.md`, seção 7) já escreveu as regras dele como dados para este conferidor.
+**O áudio usa o mesmo.** O plano do áudio (`docs/planos/audio/A2-plano-da-mudanca.md`, seção 7) já escreveu as regras dele como dados para este conferidor.
 
 **O que ele não pega.**
 

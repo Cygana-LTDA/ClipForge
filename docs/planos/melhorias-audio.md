@@ -3,11 +3,11 @@
 Escolha a dedo, pelo uso real. O usuário decidiu em 28/12/2026: «vamos escolher a dedo quais adicionar primeiro e priorizar essa
 modularização do sistema de audio», e, sobre o resto da pesquisa, «todas serão feitos ainda, mas, dps conforme necessidade».
 
-- **Este arquivo** é o plano: a mudança para um módulo só, seis funções depois dela e sete que esperam a vez.
+- **Este arquivo** é o plano: seis funções e sete que esperam a vez. A mudança para um módulo só, que vinha antes, está feita.
 - **A pesquisa inteira** está em `docs/planos/audio/` e continua valendo: 477 itens, com as formas de fazer cada um.
 - **Para ler na tela:** `docs/planos/audio/prioridade.html` e `docs/planos/audio/pesquisa.html`. São retratos de 28/12/2026. Se divergirem, vale este arquivo.
 
-Nada foi construído. Começar cada etapa depende do ok do usuário. Item feito sai daqui e de `docs/pendencias.md` no mesmo commit.
+Nenhuma função daqui foi construída. Começar cada uma depende do ok do usuário. Item feito sai daqui e de `docs/pendencias.md` no mesmo commit.
 Tamanho é estimativa de trabalho de agente com testes, não medida: P até um dia, M alguns dias, G semanas.
 
 ## De onde saiu a escolha
@@ -23,16 +23,13 @@ peça de verdade, ou foi pedida pelo usuário, e ainda não existe onde a peça 
 
 Limite da conta: vem de notas e código, e ninguém ouviu nada. Pedido feito só em conversa, sem registro, não aparece.
 
-## Primeiro: a mudança para o módulo
+## A mudança para o módulo: feita
 
-| Item | O que fazer | Pronto quando | Tam. |
-|---|---|---|---|
-| S1 | Conferidor de ligações do sistema inteiro. As ligações de hoje entram como dívida, e nenhuma nova passa. Regras em `docs/planos/modularidade-geral.md` | Uma ligação inventada reprova, e a lista de hoje passa | M |
-| S2 | Mover todo o áudio para `audio/`, `Core/Audio`, `Services/Audio` e `frontend/src/audio`, em dez lotes: `docs/planos/audio/A2-plano-da-mudanca.md`. Uma branch, uma entrada na `main` | Todo som sai igual ao de antes, amostra por amostra, e o conferidor fecha a lista do áudio | G |
+Em 29/12/2026 todo o som passou a morar em `audio/`, `Core/Audio`, `Services/Audio` e `frontend/src/audio` (`docs/index.html#audio`), com 631 sons comparados
+amostra por amostra com os de antes. `python scripts/boundaries.py` reprova ligação nova entre módulos e conta de som fora do lugar
+(`docs/index.html#arquitetura-fronteiras`). As funções abaixo nascem dentro do módulo.
 
-As funções abaixo nascem dentro do módulo. Fazer alguma antes da mudança criaria mais um lugar para mover.
-
-## Depois: as seis escolhidas, nesta ordem
+## As seis escolhidas, nesta ordem
 
 | Item | O que você passa a conseguir | Onde fez falta | Já existe em | Itens da pesquisa | Tam. |
 |---|---|---|---|---|---|
@@ -57,12 +54,6 @@ para mostrar o antes e o depois. S6 é a maior falta. S7 é o pedido do usuário
 - **S7** segue o que a pendência 160 já define, com o critério de pronto. A 106 se decide junto.
 - **S8** refaz a música feita por código e nunca estica o áudio. Música pronta é cortada em compasso inteiro. A aprovação continua valendo quando só o comprimento
   muda? É pergunta para o usuário na hora de fazer.
-
-### Consertos pequenos, no mesmo caminho
-
-- **S9. A música some sem aviso** no pixel art quando o último trecho termina em «segue» (pendência 255). Já fez perder uma rodada de trilha. P.
-- **S10. O carrossel recusou música do tamanho exato do vídeo,** segundo as notas da Lotus, que passaram a deixar 0,8 s de sobra. Pelo código, o tamanho
-  exato passaria (`MotionStore.cs:128`); a causa pode ser o arredondamento da duração. Conferir, e entrar com a S8. P.
 
 ## Esperam a vez, com o sinal que chama cada uma
 

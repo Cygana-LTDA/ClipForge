@@ -109,15 +109,17 @@ intervalo e arrastar a janela no celular. (PRO S37)
 ## Áudio
 
 O que vem primeiro, e por quê: `docs/planos/melhorias-audio.md`. A pesquisa inteira, com 477 itens, está em `docs/planos/audio/`: nada nela foi
-descartado, e cada item entra conforme a necessidade (usuário, 28/12/2026). Nada foi construído.
+descartado, e cada item entra conforme a necessidade (usuário, 28/12/2026). O som já mora num módulo só (`docs/index.html#audio`); nenhuma função nova
+foi construída.
 
 ### Decisões do usuário
 
-267. **Começar a mudança do áudio.** Falta o ok para criar o conferidor de ligações e mover todo o som para um módulo só, sem mudar nenhum som. (AUD S1 e S2)
-268. **Pastas de som fora do Git.** O vídeo do HD, a demonstração do gato e «lugar da voz» já acabaram? Se alguma ainda for usada, os endereços mudam nela
-    também. A atualização das outras máquinas (77) só trava o último lote. (AUD S2)
+268. **Pastas de som fora do Git.** O vídeo do HD, a demonstração do gato e «lugar da voz» já acabaram? Nelas os programas ainda chamam o endereço antigo.
+    Se uma for reaberta: `from som import …` vira `from audio.oficina import B, C, P, notas`, e `comandos/voz.py mixar` vira `python -m audio mixar`.
+277. **Doze diferenças de som entre os módulos,** como o volume final (−14 ou −16) e o jeito de a música descer na fala. Igualar muda o som, então cada uma
+    ficou como estava. A lista: `docs/planos/audio/A2-plano-da-mudanca.md`, seção 3.2. As de volume se decidem na 269.
 
-### Depois da mudança, nesta ordem
+### As próximas, nesta ordem
 
 269. **Volume final igual em todo vídeo,** com o arquivo pronto medido. Muda o som de vídeo novo: o usuário ouve antes. Resolve a 119. (AUD S3)
 270. **Versões de som num comando, e trocar só o som.** Resolve a 258. (AUD S4)

@@ -1,5 +1,7 @@
 # A2. Plano da mudança: todo o som num módulo só
 
+**Feito em 29/12/2026.** Este arquivo fica como registro; o que vale hoje está em `docs/index.html#audio`. Em aberto, só a seção 3.2, que é do usuário.
+
 Só leitura: nada foi movido, testado nem renderizado. Tamanhos: P (até um dia de trabalho de agente), M (alguns dias), G (o maior bloco). São estimativa minha, não medida.
 
 **Decisão do usuário:** «O ideal é que mova tudo já, pra ficar no local correto e não bagunçar».
