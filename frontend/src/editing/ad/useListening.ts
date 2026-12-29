@@ -133,7 +133,8 @@ export function useListening({ ad, items, decided, player, open, onDecided, onLa
   function decide(decision: ListeningDecisionKind, text?: string) {
     if (!selected || busy) return
     // Nobody has heard a point that opened under the finger: a second click or key is still the decision of the one before.
-    if (arrived.current.id === selected.id && performance.now() - arrived.current.at < SAME_GESTURE) return
+    // That click left the focus on its button, and there the space bar would decide the point instead of playing it.
+    if (arrived.current.id === selected.id && performance.now() - arrived.current.at < SAME_GESTURE) { focusItem(selected.id); return }
     // Repeating the same action reuses its Idempotency-Key, so the API records it only once.
     if (pending) {
       if (sameAction(pending, selected.id, decision, text)) void send(pending)

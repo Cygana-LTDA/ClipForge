@@ -374,8 +374,9 @@ export class SequenceWriter {
     const rest = this.core.saves.slice(1)
     if ('result' in answer) {
       const { document } = answer.result
-      // What was already so is no version.
-      this.update({ busy: '', saves: sameVideo(document, saved.document) ? rest : [{ ...save, document, trial: undefined }, ...rest] })
+      // What was already so is no version, and the «Desfazer» made after it has nothing to take back.
+      this.update(sameVideo(document, saved.document) ? { busy: '', saves: without(save, rest), since: Math.max(0, this.core.since - 1) }
+        : { busy: '', saves: [{ ...save, document, trial: undefined }, ...rest] })
       trial(null, document)
       return true
     }

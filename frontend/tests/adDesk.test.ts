@@ -155,6 +155,8 @@ test('a second click or key of the same gesture does not decide the point that o
   await button('Confere')
   await page.until('document.activeElement.dataset.listenItem === "R2:cut-edge:1"')
   await button('Confere')
+  // The space bar has to play the new point: on the button it would decide it, unheard.
+  assert.equal(await focus(), 'R2:cut-edge:1')
   await page.key('c')
   assert.deepEqual([(await asked<object[]>()).length, await chosen()], [1, 'R2:cut-edge:1'])
   // What the person opens is decided as soon as they want.

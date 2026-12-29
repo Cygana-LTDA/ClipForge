@@ -7,6 +7,7 @@ import SequenceAssetImport, { AssetCredits } from '../../sequence/base/SequenceA
 import { assetSeconds, currentMusic, musicProblem, musicSeconds, musicStart, readMusic, withoutWords } from './sequenceMusic'
 import { NumberSlider } from '../../sequence/base/NumberField'
 import { useLiveForm } from '../../sequence/base/useLiveForm'
+import { useOpening } from '../../sequence/base/useOpening'
 import { secondsOf } from '../../sequence/base/sequenceTime'
 import { useMarker } from '../../sequence/base/usePlayhead'
 import type { MusicAsset, MusicBed, MusicCapabilities, MusicOperation } from './sequenceMusic'
@@ -80,7 +81,8 @@ function MusicForm({ source, asset, music, document, capabilities, batch, canSta
   const form = useRef<HTMLFormElement>(null)
   // The settings of the music that is there are heard at once. Another file only comes in by the button.
   const placed = music?.assetId === asset.id
-  const live = useLiveForm(form, { read: () => problem || refused ? null : draft, on: placed, onKept: () => setTyped({}) })
+  const held = useOpening(asset.id).held && placed
+  const live = useLiveForm(form, { read: () => problem || refused ? null : draft, on: placed && !held, onKept: () => setTyped({}) })
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (placed) live.settle()
@@ -96,7 +98,7 @@ function MusicForm({ source, asset, music, document, capabilities, batch, canSta
     <label>{label}<input type="number" name={name} required step="any" min={0} max={max} value={String(values[name])} onChange={change} /></label>
 
   return <form ref={form} className="sequence-form" onSubmit={event => void submit(event)}>
-    <fieldset disabled={!canStage}>
+    <fieldset disabled={!canStage || held}>
       <audio controls preload="metadata" src={source} aria-label={`Ouvir ${asset.credit.title}`} />
       <AssetCredits credit={asset.credit} />
       <div className="assembly-pair">

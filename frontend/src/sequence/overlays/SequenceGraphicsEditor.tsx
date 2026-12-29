@@ -12,6 +12,7 @@ import NumberField from '../base/NumberField'
 import { SecondsInput, TimeField } from '../base/SequenceTimeFields'
 import { clockText, lengthText, spanText } from '../base/sequenceTime'
 import { useLiveForm } from '../base/useLiveForm'
+import { useOpening } from '../base/useOpening'
 import { useMarker } from '../base/usePlayhead'
 import { plainReason } from '../../shared/plainReason'
 
@@ -72,7 +73,9 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
   const form = useRef<HTMLFormElement>(null)
   // The file of what is there is ready: only another stretch of an animation has to be prepared, and comes in by the button.
   const placed = item !== undefined && revisionId === item.animationRevisionId && from === item.fromFrame && to === item.toFrame
-  const live = useLiveForm(form, { read, on: placed, about: itemId })
+  const opening = useOpening(itemId)
+  const held = opening.held && item !== undefined
+  const live = useLiveForm(form, { read, on: placed && !held, about: itemId })
   const running = job !== null && !terminal(job.job.status)
 
   useEffect(() => {
@@ -199,7 +202,7 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
     {itemId && !item && <p role="alert">A animação que você estava mudando saiu da montagem. O que está escrito aqui entra como uma nova.</p>}
     {busy === 'catalog' && <p role="status">Carregando projetos de animação…</p>}
     <form ref={form} className="sequence-form" onSubmit={event => void stage(event)}>
-      <fieldset disabled={!canStage || duration === 0}>
+      <fieldset disabled={!canStage || held || duration === 0}>
         <div className="assembly-pair">
           <label>Animação
             <select value={projectId} required onChange={event => {
@@ -234,7 +237,7 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
           {' · '}<progress max={100} value={job.job.progress} aria-label="Progresso da animação" /> {job.job.progress}%</p>}
         {job && <JobWaitReason jobId={job.job.id} status={job.job.status} />}
         {job?.job.status === 'failed' && <p role="alert">A animação falhou: {plainReason(job.failure?.message ?? job.job.errorMessage ?? '')}</p>}
-        <PlacementFields key={itemId || `nova ${made}`} item={item} duration={duration} />
+        <PlacementFields key={itemId ? `${itemId} ${opening.round}` : `nova ${made}`} item={item} duration={duration} />
         <div className="assembly-actions">
           {!placed && <button type="submit" className="primary" disabled={!ready}>{item ? 'Trocar' : 'Pôr no vídeo'}</button>}
           {item && <button type="button" className="secondary" onClick={() => {

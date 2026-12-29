@@ -420,10 +420,17 @@ test('a control that changes nothing is no version, and one whose form is gone s
   const nothing = letGoOf(writer, 'Igual', [{ op: 'mix-track', trackId: 'audio', settings: null }])
   await quiet()
   assert.deepEqual([nothing, names(), writer.clean], [[null], ['Primeira'], true])
+  // Neither has the «Desfazer» made before the answer anything to take back.
+  writer.gesture('Antes', [split(300)])
+  await quiet()
+  letGoOf(writer, 'Igual', [{ op: 'mix-track', trackId: 'audio', settings: null }])
+  writer.undo()
+  await quiet()
+  assert.deepEqual([names(), cuts(writer.read().draft)], [['Primeira', 'Antes'], [0, 300]])
   refuse(() => 'Assim não dá.')
   letGoOf(writer, 'Tamanho', [split(600)], false)
   await quiet()
-  assert.deepEqual([writer.read().failure?.lost, writer.read().failure?.message, names().length], ['Tamanho', 'Assim não dá.', 1])
+  assert.deepEqual([writer.read().failure?.lost, writer.read().failure?.message, names().length], ['Tamanho', 'Assim não dá.', 2])
 })
 
 test('without the network a control waits as any gesture, and leaving does not go while it was not saved', async () => {

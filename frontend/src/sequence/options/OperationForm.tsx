@@ -40,8 +40,10 @@ function refusal(op: Operation['op'], document: SequenceDocument, selected: Segm
   return null
 }
 
-export default function OperationForm({ opening, document, segment: selected, item, clips, path, disabled, finishing, zoom, batch, onSegment, onAdd, onKept }: {
+export default function OperationForm({ opening, document, segment: selected, item, clips, path, disabled: closed, held, finishing, zoom, batch, onSegment, onAdd, onKept }: {
   opening: FormOpening
+  /** The fields may still have old values, and wait (useOpening). */
+  held: boolean
   document: SequenceDocument; segment?: Segment
   /** Id of the caption or of the title that is chosen on the timeline. */
   item?: string
@@ -51,6 +53,7 @@ export default function OperationForm({ opening, document, segment: selected, it
   onKept: (document: SequenceDocument | null) => void
 }) {
   const { op } = opening
+  const disabled = closed || held
   const [error, setError] = useState('')
   const [usesWords, setUsesWords] = useState(Boolean(opening.words))
   const [source, setSource] = useState<'original' | 'cut'>('original')
@@ -80,7 +83,7 @@ export default function OperationForm({ opening, document, segment: selected, it
   const way = howItSaves(op)
   const read = (own = form.current!) => readOperation(op, selected?.id ?? '', new FormData(own), usesWords)
   const live = useLiveForm(form, {
-    read, on: !refused && (way === 'live' || way === 'tried'), button: way === 'tried', opens: op === 'finish-video' && opening.preset !== undefined,
+    read, on: !refused && !held && (way === 'live' || way === 'tried'), button: way === 'tried', opens: op === 'finish-video' && opening.preset !== undefined,
     waits: step => changesVoice(step, document, batch),
     // Without any setting left, or with the zoom done, the fields are about nothing that is there.
     onKept: (step, next) => onKept(('settings' in step && step.settings === null) || way !== 'live' ? null : next),

@@ -110,6 +110,34 @@ test('a ready choice is one version, of the piece that was chosen and not of the
   assert.deepEqual([(await saves()).length, await fits()], [1, ['', 'fill', '']])
 })
 
+test('a form opened before the answer to the last change waits for it, and does not put the old value back', { skip }, async () => {
+  const piece = (index: number) => page.click(`document.querySelectorAll('.timeline-lane[data-kind=video] .timeline-item')[${index}]`)
+  const waits = (name: string) => page.evaluate<boolean>(`${field(name)}.matches(':disabled')`)
+  const write = async (name: string, words: string) => { await page.click(field(name)); await page.key('a', { ctrl: true }); await page.write(words); await page.key('Tab') }
+  const answer = async () => { await page.evaluate('window.letGo()'); await settled() }
+  await open()
+  await piece(1)
+  await tool('Encaixe', 'crop')
+  await page.evaluate('window.hold = true')
+  await write('top', '0.2')
+  assert.equal(await waits('top'), false)
+  await piece(0)
+  await piece(1)
+  assert.equal(await waits('bottom'), true)
+  await answer()
+  await write('bottom', '0.1')
+  await settled()
+  assert.deepEqual(await page.evaluate('(({ top, bottom }) => [top, bottom])(window.saved().assembly.segments[1].videoFinish.settings.crop)'), [.2, .1])
+  // What a tool brings chosen is still done, once the answer is there.
+  await page.evaluate('window.hold = true')
+  await write('left', '0.3')
+  await tool('Encaixe', 'full-screen')
+  await answer()
+  await page.until('window.saved().assembly.segments[1].videoFinish.settings.fit === "fill"')
+  await settled()
+  assert.equal((await saves()).length, 4)
+})
+
 test('a change that the server refuses is not saved, and the form says why', { skip }, async () => {
   await open()
   await tool('Som', 'mix-track')

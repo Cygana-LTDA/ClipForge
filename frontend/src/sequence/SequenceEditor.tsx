@@ -11,6 +11,7 @@ import { useSequenceScreen } from './base/useSequenceScreen'
 import type { CapabilitiesState } from './base/useSequenceScreen'
 import type { StageCaptionLayout } from './captions/SequenceCaptionReport'
 import { LiveContext } from './base/live'
+import { UnansweredContext } from './base/useOpening'
 import ChangesPreview from './changes/ChangesPreview'
 import { describeOperation } from './changes/operationNames'
 import type { Written } from './changes/sequenceWriter'
@@ -81,7 +82,7 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
   // The cut of a pause was measured on the saved version: another change before it would move the place.
   const stagePause: StagePause = (proposed, name) => !operations.length && changes.add(proposed, name)
 
-  return <PlayheadContext value={playhead}><LiveContext value={live}>
+  return <PlayheadContext value={playhead}><LiveContext value={live}><UnansweredContext value={changes.uncertain}>
     <Docked to="stage"><EditedStage document={held ?? draft} path={path} revisionId={basis.revision.id} music={music} finishing={capabilities?.finishing} /></Docked>
     <Docked to="timeline">
       <SequenceTimeline document={draft} title={`v${shown.number} · ${shown.name}`} state={operations.length ? 'forms' : changes.stalled ? 'stalled' : changes.saving ? 'saving' : undefined} music={music} editor={{ commit, transcripts: `${path}/revisions/${opened.revision.id}/transcripts` }} />
@@ -97,7 +98,7 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
     </Docked>
     <Docked to="color" when={desk.area === 'color'}>
       <SequenceColorSection path={path} revisionId={basis.revision.id} document={basis.document} capabilities={finishing} batch={operations}
-        most={changes.room} disabled={!canStage} stalled={changes.stalled} onStage={steps => changes.add(steps, colorName(steps))} onSave={changes.save} />
+        most={changes.room} disabled={!canStage || changes.unsaved > 0} stalled={changes.stalled} onStage={steps => changes.add(steps, colorName(steps))} onSave={changes.save} />
     </Docked>
     <ShelfPanel tool="broll"><SequenceBrollEditor path={path} items={draft.broll?.items ?? []} chosen={picked} duration={draft.durationFrames}
       canStage={canStage} /></ShelfPanel>
@@ -111,7 +112,7 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
     </ShelfPanel>
     <SequenceReviewPanels path={`${path}/revisions/${basis.revision.id}`} revision={basis} history={history} hold={changes.hold}
       stageCaptionLayout={stageCaption} stageReframe={stageReframe} stagePause={stagePause} />
-  </LiveContext></PlayheadContext>
+  </UnansweredContext></LiveContext></PlayheadContext>
 }
 
 /** The colour of several pieces that was made at once, in one name. One piece alone is described as any other change. */

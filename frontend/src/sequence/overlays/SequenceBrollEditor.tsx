@@ -10,6 +10,7 @@ import type { BrollAsset, BrollOperation, BrollPlacement } from '../base/sequenc
 import { TimeField } from '../base/SequenceTimeFields'
 import { clockText, lengthText, spanText } from '../base/sequenceTime'
 import { useLiveForm } from '../base/useLiveForm'
+import { useOpening } from '../base/useOpening'
 import { suggestedLength, useMarker } from '../base/usePlayhead'
 
 export default function SequenceBrollEditor({ path, items, chosen, duration, canStage }: {
@@ -33,7 +34,10 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
   const form = useRef<HTMLFormElement>(null)
   // Another file asks for its own authorization, and comes in by the button.
   const placed = placement !== undefined && assetId === placement.asset.id
-  const live = useLiveForm(form, { read, on: placed, about: id })
+  const opening = useOpening(id)
+  const [round, setRound] = useState(opening.round)
+  const held = opening.held && placement !== undefined
+  const live = useLiveForm(form, { read, on: placed && !held, about: id })
   const asset = assets?.find(item => item.id === assetId) ?? (assetId === placement?.asset.id ? placement?.asset : undefined)
   const source = asset ? `${API}${catalog}/${asset.id}/content` : ''
   const maxDuration = asset?.media.durationSeconds == null ? duration : Math.floor((asset.media.durationSeconds + .000001) * 30)
@@ -46,6 +50,11 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
     setFollowed(chosen)
     const item = items.find(item => item.id === chosen)
     if (item) edit(item)
+  }
+
+  if (round !== opening.round) {
+    setRound(opening.round)
+    if (placement) edit(placement)
   }
 
   function choose(next: string, chosen = '') {
@@ -107,7 +116,7 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
     {id && !placement && <p role="alert">A imagem que você estava mudando saiu da montagem. O que está escrito aqui entra como uma nova.</p>}
     {loading && <p role="status">Carregando os arquivos do projeto…</p>}
     <form ref={form} className="sequence-form" onSubmit={stage}>
-      <fieldset disabled={!canStage || duration === 0}>
+      <fieldset disabled={!canStage || held || duration === 0}>
         <label>Arquivo
           <select value={asset?.id ?? ''} onChange={event => choose(event.target.value)} required>
             <option value="">Escolha um arquivo</option>
@@ -115,7 +124,7 @@ export default function SequenceBrollEditor({ path, items, chosen, duration, can
             {assets?.map(item => <option key={item.id} value={item.id}>{item.credit.title} · {item.credit.creator}</option>)}
           </select>
         </label>
-        <PlacementTimes key={id || `nova ${made}`} placement={placement} duration={duration} most={maxDuration} />
+        <PlacementTimes key={id ? `${id} ${round}` : `nova ${made}`} placement={placement} duration={duration} most={maxDuration} />
         {asset && <>
           {asset.media.extension === 'mp4' ?
             <video className="sequence-broll-media" aria-label={asset.credit.title} src={source} controls muted preload="metadata"
