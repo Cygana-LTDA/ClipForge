@@ -85,7 +85,7 @@ export function MusicOptions({ ad, music }: { ad: VerticalAdDetail; music: Music
   const { track, errors, pending, busy, anchor, anchorManual, effectiveDropAt } = music
   const possible = ad.output.exists || !!ad.stems
   return <>
-    {pending && !busy && <Unanswered disabled={busy} onAgain={music.sendAgain} onDrop={music.drop}>O pedido do vídeo «{pending.request.outputName}» ainda não teve resposta.</Unanswered>}
+    {pending && !busy && <Unanswered disabled={busy} onAgain={music.sendAgain} onDrop={music.drop}>O pedido do vídeo «{pending.request.outputName}» ainda não foi confirmado.</Unanswered>}
     <h3>{track ? track.title ?? track.id : 'Outra versão, com música'}</h3>
     <p className="ad-muted">{ad.music ? `Hoje o vídeo usa «${baseName(ad.music.file)}».` : 'Hoje o vídeo não tem música.'} A música escolhida vira um vídeo novo. O de agora fica como está, e nada é publicado.</p>
     {!possible && <p role="alert">Este anúncio ainda não tem vídeo. Peça ao agente para montar antes de pôr música.</p>}

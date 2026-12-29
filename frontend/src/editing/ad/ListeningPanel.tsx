@@ -50,7 +50,7 @@ export function ListeningOptions({ listening, player }: { listening: Listening; 
   const hasWords = selected?.expected != null || selected?.heard != null
   return <>
     {pending && !busy && <Unanswered disabled={busy} onAgain={listening.sendAgain} onDrop={listening.drop}>
-      A decisão «{pending.decision === 'confirmed' ? 'Confere' : 'Trocar legenda'}» ainda não teve resposta.</Unanswered>}
+      A decisão «{pending.decision === 'confirmed' ? 'Confere' : 'Trocar legenda'}» ainda não foi confirmada.</Unanswered>}
     {!selected ? <p>Quando houver um ponto para ouvir, a decisão aparece aqui.</p> : <article className="ad-item" aria-labelledby="ad-item-title">
       <h3 id="ad-item-title">{listeningKindLabels[selected.kind] ?? selected.kind}{selected.take && `, trecho ${selected.take}`}</h3>
       <p>{kindHelp[selected.kind] ?? ''}</p>

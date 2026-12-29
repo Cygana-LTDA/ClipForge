@@ -74,7 +74,7 @@ test('a decision without an answer waits, goes again with the same key, and no o
   await page.until('document.querySelector(".ad-unanswered")')
   await tool('resumo')
   await tool('escuta')
-  assert.match(await text('.ad-unanswered'), /ainda não teve resposta/)
+  assert.match(await text('.ad-unanswered'), /ainda não foi confirmada/)
   await page.key('j')
   await page.key('c')
   assert.equal((await asked<object[]>()).length, 1)
