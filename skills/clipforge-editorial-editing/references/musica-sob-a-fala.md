@@ -16,7 +16,7 @@ Em **Editar**, abra **Som → Música de fundo**:
 4. Se o usuário quiser, marque **Baixar a música quando alguém fala** e **Repetir a música se ela acabar antes**.
 5. **Pôr a música**. Ela grava na hora, toca no vídeo do centro e aparece na linha do tempo, na faixa **Música**.
 
-Com música no vídeo, **Usar estes ajustes** substitui tudo o que foi escolhido antes. **Tirar a música** remove. Os números que a tela mostra ao abrir são só um ponto de partida.
+Com música no vídeo, **Trocar a música** substitui tudo o que foi escolhido antes. **Tirar a música** remove. Os números que a tela mostra ao abrir são só um ponto de partida.
 
 ## Pela API
 
