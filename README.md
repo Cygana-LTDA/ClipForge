@@ -26,8 +26,8 @@ do zero: anúncios, carrosséis, animações narradas e histórias em pixel art,
 | Ver o que já existe para reusar: peças, trilhas, sons, marcas | Acervo | `clipforge-asset-library` |
 | Criar efeitos e música por código, tratar e misturar som | | `clipforge-sound-and-music` |
 
-Edição, animação, história e produção narrada saem em pé (1080 × 1920) ou deitadas (1920 × 1080). O anúncio e o Cenário 3D são só
-em pé, e o carrossel faz 4:5, 1:1 e 9:16 ([medidas](docs/index.html#formato-video)).
+Edição, animação e história saem em pé (1080 × 1920) ou deitadas (1920 × 1080). A produção narrada é só deitada, o anúncio e o
+Cenário 3D são só em pé, e o carrossel faz 4:5, 1:1 e 9:16 ([medidas](docs/index.html#formato-video)).
 
 ## Começar
 
