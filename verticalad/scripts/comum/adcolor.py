@@ -8,7 +8,7 @@ of always, byte for byte: every approved video and every cache key depend on it.
 A `clipforge.grade` becomes tables made by the Core, through the command-line program backend/tools/ClipForge.Color: there is
 no colour formula in Python, and there must never be one. The texts name a table as `<cor-...>`, by its content, never by a
 path, so the cache keys of the plates are the same in any folder; `ready` writes what is missing and puts the paths in right
-before FFmpeg runs (media_tools.run calls it).
+before FFmpeg runs. It signs up in media_tools when this file is imported, and media_tools.run refuses a name while nobody did.
 """
 from __future__ import annotations
 
@@ -254,6 +254,9 @@ def ready(command):
     if names:
         _sweep()
     return TOKEN.sub(lambda m: media_tools.ff_value(str(tables_folder() / m.group(1))), command)
+
+
+media_tools.fill_colours_with(ready)
 
 
 @functools.lru_cache(maxsize=1)

@@ -37,10 +37,30 @@ def probe_count(stdout: str) -> int:
     return int(stdout.strip().rstrip(","))
 
 
+# A filter names a table of colour as <cor-…>, by its content and never by a path, so that the cache keys are the same in any folder.
+# Who makes the tables signs up here and puts the files in the place of the names: these tools know no module that uses them.
+COLOUR_NAME = "<cor-"
+_fill_colours = None
+
+
+def fill_colours_with(fill) -> None:
+    """`fill` receives a command (a list) or a filter (a text) with names in it and gives it back with the files in their place."""
+    global _fill_colours
+    _fill_colours = fill
+
+
+def with_colours(command):
+    """A command or a filter ready for FFmpeg. A name that nobody signed up to change is refused here: FFmpeg would look for a file with it."""
+    if not any(isinstance(a, str) and COLOUR_NAME in a for a in ([command] if isinstance(command, str) else command)):
+        return command
+    if _fill_colours is None:
+        raise RuntimeError("O filtro cita uma tabela de cor pelo nome (<cor-…>) e ninguém se inscreveu para pôr o arquivo no lugar: "
+                           "quem usa a cor do anúncio importa adcolor antes de rodar o FFmpeg.")
+    return _fill_colours(command)
+
+
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
-    if any(isinstance(a, str) and "<cor-" in a for a in cmd):      # a table of a clipforge.grade, still by its name
-        import adcolor
-        cmd = adcolor.ready(cmd)
+    cmd = with_colours(cmd)
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", **kw)
     if r.returncode != 0:
         raise RuntimeError(f"command failed ({r.returncode}): {' '.join(cmd[:6])} ...\n{r.stderr[-2000:]}")
