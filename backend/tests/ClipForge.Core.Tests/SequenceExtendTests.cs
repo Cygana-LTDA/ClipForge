@@ -92,6 +92,56 @@ public sealed class SequenceExtendTests
     }
 
     [Fact]
+    public void AWordWrittenOutOfACaptionDoesNotComeBackOverIt()
+    {
+        var whole = Apply(Doc(Entry(0, 10)), new WordCaptions(Id, Words.RevisionId, Words.ContentHash, 3));
+        // Three words that become two: the last one is heard and not written.
+        var cue = whole.Segments[0].Input.Captions.First(cue => cue.Words!.Count == 3 && cue.StartSeconds > 6);
+        var last = (long)decimal.Ceiling(cue.Words![2].StartSeconds * 30) - 1;
+        var written = Apply(whole, new PutCaption(Id, cue.Id, null, null, "Texto corrigido"));
+        foreach (var most in new[] { 1, 2, 3, 4 })
+        {
+            // Of that caption, only the word that was written out is still on screen when the captions are made again.
+            var made = Apply(written, new TrimSegment(Id, last, 300, null, "close"), new WordCaptions(Id, Words.RevisionId, Words.ContentHash, most));
+            Assert.DoesNotContain(made.Segments[0].Input.Captions, cue => cue.Text.Contains(Words.Words[cue.Words![0].Index].Text.Trim()) && cue.Words[0].Shown == 0);
+            var back = Apply(made, new ExtendSegment(Id, last, 0, "ripple")).Segments[0].Input.Captions;
+            Assert.Equal((cue.StartSeconds, cue.Words[0].Index), back.Where(cue => cue.Text == "Texto corrigido").Select(cue => (cue.StartSeconds, cue.Words![0].Index)).Single());
+            Assert.DoesNotContain(back, other => other.Text.Contains(cue.Words[2].Text.Trim()));
+        }
+    }
+
+    /// <summary>Corrects a caption, cuts through the middle of it, makes the captions again and brings the recording back, with any of these left out and in any
+    /// order that comes: <see cref="Apply"/> looks at what comes out of each gesture.</summary>
+    [Fact]
+    public void NoTwoCaptionsAreOnScreenTogetherWhateverTheGestures()
+    {
+        var random = new Random(5);
+        for (var round = 0; round < 40; round++)
+        {
+            var start = random.Next(0, 1200) / 30m;
+            var assembly = Again(Doc(Entry(start, start + 10)));
+            for (var turn = 0; turn < 3; turn++)
+            {
+                if (assembly.Segments[0].Input.Captions is not { Count: > 0 } cues) { assembly = Again(assembly); continue; }
+                var cue = cues[random.Next(cues.Count)];
+                if (random.Next(4) != 0) assembly = Apply(assembly, new PutCaption(Id, cue.Id, null, null, random.Next(2) == 0 ? "certo" : "bem certo"));
+                var (length, inside) = (assembly.Segments[0].Length, (long)(cue.Words![^random.Next(1, Math.Min(3, cue.Words.Count + 1))].StartSeconds * 30));
+                if (inside > 0 && inside < length) assembly = Apply(assembly, random.Next(3) != 0 ? new TrimSegment(Id, inside, length, null, "close") : new TrimSegment(Id, 0, inside, null, "close"));
+                if (random.Next(4) != 0) assembly = Again(assembly);
+                if (random.Next(4) == 0 && assembly.Segments[0].Input.Captions is { Count: > 0 } left) assembly = Apply(assembly, new DeleteCaption(Id, left[random.Next(left.Count)].Id));
+                var (before, after) = Room(assembly.Segments[0]);
+                if (before + after > 0) assembly = Apply(assembly, new ExtendSegment(Id, Math.Min(before, random.Next(30, 300)), Math.Min(after, random.Next(30, 300)), "ripple"));
+            }
+        }
+
+        SequenceAssembly Again(SequenceAssembly assembly)
+        {
+            try { return Apply(assembly, new WordCaptions(Id, Words.RevisionId, Words.ContentHash, random.Next(1, 6))); }
+            catch (AssemblyOperationException) { return assembly; }     // nobody speaks there
+        }
+    }
+
+    [Fact]
     public void WithoutATranscriptOnlyTheCaptionsItHadComeBack()
     {
         var entry = Entry(10, 20);
@@ -200,10 +250,22 @@ public sealed class SequenceExtendTests
     /// <summary>Everything that reaches the video, without the memory of where the edges were.</summary>
     private static SequenceAssembly Shown(SequenceAssembly assembly) => assembly with { Segments = [.. assembly.Segments.Select(entry => entry with { Rest = null })] };
 
-    private static SequenceAssembly Apply(SequenceAssembly assembly, params AssemblyOperation[] operations) =>
-        SequenceAssembler.Apply(assembly, operations, true, new Dictionary<int, AssemblySegment>(),
+    /// <summary>Whatever the gestures, what comes out of them is looked at here: two captions of a segment are never on screen together, nor the same word in two.</summary>
+    private static SequenceAssembly Apply(SequenceAssembly assembly, params AssemblyOperation[] operations)
+    {
+        var made = SequenceAssembler.Apply(assembly, operations, true, new Dictionary<int, AssemblySegment>(),
             operations.Index().Where(step => step.Item is WordCaptions or TrimSegment { Words: not null }).ToDictionary(step => step.Index, _ => Words),
             recordingSeconds: Recording, pinned: new Dictionary<Guid, AssemblyTranscript> { [Words.RevisionId] = Words });
+        foreach (var captions in made.Segments.Select(entry => entry.Input.Captions))
+        {
+            foreach (var (one, next) in captions.Zip(captions.Skip(1)))
+                if (next.StartSeconds < one.EndSeconds - 1e-9m)
+                    Assert.Fail($"«{one.Text}» {one.StartSeconds:0.###}–{one.EndSeconds:0.###} e «{next.Text}» {next.StartSeconds:0.###}–{next.EndSeconds:0.###} se cruzam, depois de {string.Join("; ", operations.Select(step => step.ToString()))}");
+            var said = captions.SelectMany(cue => cue.Words ?? []).Select(word => word.Index).ToArray();
+            Assert.Equal(said.Distinct(), said);
+        }
+        return made;
+    }
 
     private static string Refused(SequenceAssembly assembly, AssemblyOperation operation) => Assert.Throws<AssemblyOperationException>(() => Apply(assembly, operation)).Message;
 
@@ -215,7 +277,8 @@ public sealed class SequenceExtendTests
         {
             var length = random.Next(8, 60) / 100m;
             words.Add(new(words.Count, at, at + length, $" palavra{words.Count}{(random.Next(6) == 0 ? "." : "")}"));
-            at += length + (random.Next(8) == 0 ? random.Next(80, 180) / 100m : random.Next(0, 9) / 100m);
+            // Words of a transcript can overlap by a few hundredths.
+            at += length + (random.Next(8) == 0 ? random.Next(80, 180) / 100m : random.Next(-2, 9) / 100m);
         }
         return new(Guid.Parse("33333333-3333-4333-8333-333333333333"), "hash", words);
     }
@@ -238,7 +301,7 @@ public sealed class SequenceExtendTests
             var cues = entry.Input.Captions;
             var (before, after) = Room(entry);
             var length = entry.Length;
-            AssemblyOperation? operation = random.Next(12) switch
+            AssemblyOperation? operation = random.Next(14) switch
             {
                 0 or 1 => new WordCaptions(Id, Words.RevisionId, Words.ContentHash, random.Next(1, 6), Position: random.Next(2) == 0 ? new(500, 1500) : null),
                 2 => new SetFade(Id, random.Next(2) == 0 ? "video" : "audio", random.NextInt64(Math.Min(20, length / 2) + 1), random.NextInt64(Math.Min(20, length / 2) + 1)),
@@ -250,16 +313,26 @@ public sealed class SequenceExtendTests
                 8 when cues.Count > 0 => new DeleteCaption(Id, cues[random.Next(cues.Count)].Id),
                 9 when length > 4 => new TrimSegment(Id, random.NextInt64(length / 3), length - random.NextInt64(length / 3), null, "close"),
                 10 when before + after > 0 => new ExtendSegment(Id, random.NextInt64(Math.Min(before, 60) + 1), random.NextInt64(Math.Min(after, 60) + 1), "ripple"),
+                12 when cues.Count > 0 => new PutCaption(Id, cues[random.Next(cues.Count)].Id, null, null, "certo"),
+                13 when cues.Count > 0 => Timed(cues, random.Next(cues.Count), length),
                 11 when length > 4 => new SplitSegment(Id, Guid.NewGuid(), entry.StartFrame + random.NextInt64(length / 2, length)),
                 _ => null
             };
             if (operation is null or ExtendSegment { StartFrames: 0, EndFrames: 0 }) continue;
             try { assembly = Apply(assembly, operation); done.Add(operation.ToString()); }
-            // A zoom over another movement, or a caption where nobody speaks: the draw goes on without it.
-            catch (AssemblyOperationException error) when (operation is ZoomSegment or WordCaptions) { _ = error; }
+            // A zoom over another movement, a caption where nobody speaks, or times that leave a word of it out: the draw goes on without it.
+            catch (AssemblyOperationException error) when (operation is ZoomSegment or WordCaptions or PutCaption { FromFrame: not null }) { _ = error; }
         }
         made = string.Join("; ", done);
         return assembly;
+
+        // A caption that somebody holds on screen for all the time that its neighbours leave.
+        static PutCaption? Timed(IReadOnlyList<SequenceCaption> cues, int index, long length)
+        {
+            var from = index == 0 ? 0 : (long)decimal.Ceiling(cues[index - 1].EndSeconds * 30);
+            var to = index == cues.Count - 1 ? length : (long)decimal.Floor(cues[index + 1].StartSeconds * 30);
+            return to > from ? new(Id, cues[index].Id, from, to, cues[index].Text) : null;
+        }
     }
 
     private static void Same(SequenceAssembly expected, SequenceAssembly actual, string what)

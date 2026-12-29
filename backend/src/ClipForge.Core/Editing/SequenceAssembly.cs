@@ -252,7 +252,7 @@ public static partial class SequenceAssembler
                             request.StartWordIndex ?? 0, request.EndWordIndex ?? 0);
                         if (request.StartWordIndex is null) RequireTranscript(spoken, spokenRange, transcript);
                         else ResolveWords(spoken, spokenRange, transcript);
-                        Replace(segments, PinTranscript(SequenceWordCaptions.Generate(spoken, request, transcript!), spokenRange));
+                        Replace(segments, PinTranscript(SequenceWordCaptions.Generate(spoken, request, transcript!, WideCaptions(spoken, transcript)), spokenRange));
                         KeepCaptions(segments, request.SegmentId, new(transcript, recordingSeconds), request.StartWordIndex is null ? request.MaxWords : 0);
                         break;
                     case SetVideoFinish finish:

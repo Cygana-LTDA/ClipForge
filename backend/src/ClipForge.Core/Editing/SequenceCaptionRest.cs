@@ -90,18 +90,26 @@ public static partial class SequenceWordCaptions
     {
         if (Style(captions, asked) is not { } style) return captions;
         var known = captions.SelectMany(cue => cue.Words ?? []).Select(word => word.Index).ToHashSet();
-        var entering = transcript.Words.Where(word => word.StartSeconds >= newStart && word.EndSeconds <= newEnd && !known.Contains(word.Index) &&
-            (word.StartSeconds < start || word.EndSeconds > end) &&
-            !captions.Any(cue => cue.StartSeconds < word.EndSeconds - newStart && cue.EndSeconds > word.StartSeconds - newStart)).ToArray();
-        if (entering.Length == 0) return captions;
+        var runs = new List<List<AssemblyWord>>();
+        AssemblyWord? before = null;
+        foreach (var word in transcript.Words)
+        {
+            if (word.StartSeconds < newStart || word.EndSeconds > newEnd || word.StartSeconds >= start && word.EndSeconds <= end || known.Contains(word.Index) ||
+                captions.Any(cue => Within(Middle(word) - newStart, cue))) { before = null; continue; }
+            // A block of words from both sides of a caption that is already there would be on screen together with it.
+            if (before is null || before.StartSeconds < start != word.StartSeconds < start ||
+                captions.Any(cue => cue.StartSeconds < Middle(word) - newStart && cue.EndSeconds > Middle(before) - newStart)) runs.Add([]);
+            runs[^1].Add(before = word);
+        }
+        if (runs.Count == 0) return captions;
         var ids = captions.Select(cue => cue.Id).ToHashSet(StringComparer.Ordinal);
         var fresh = new List<SequenceCaption>();
-        foreach (var side in entering.GroupBy(word => word.StartSeconds < start))
+        foreach (var run in runs)
         {
-            var (from, to) = side.Key ? (newStart, start) : (end, newEnd);
-            fresh.AddRange(Make(style, newStart, newEnd, transcript with { Words = side.ToArray() })
-                .Select(cue => cue with { Id = Rename(ids, cue), StartSeconds = Math.Max(cue.StartSeconds, from - newStart), EndSeconds = Math.Min(cue.EndSeconds, to - newStart) })
-                .Where(cue => cue.EndSeconds > cue.StartSeconds));
+            var (from, to) = run[0].StartSeconds < start ? (newStart, start) : (end, newEnd);
+            fresh.AddRange(Make(style, newStart, newEnd, transcript with { Words = run })
+                .Select(cue => cue with { StartSeconds = Math.Max(cue.StartSeconds, from - newStart), EndSeconds = Math.Min(cue.EndSeconds, to - newStart) })
+                .Where(cue => cue.EndSeconds > cue.StartSeconds).SelectMany(cue => Beside(cue, captions)).Select(cue => cue with { Id = Rename(ids, cue) }));
         }
         var all = captions.Concat(fresh).OrderBy(cue => cue.StartSeconds).ToArray();
         return all.Length <= SequenceAssembler.MaxCues ? all : throw new ArgumentException($"O segmento passaria de {SequenceAssembler.MaxCues} cues.");
@@ -120,19 +128,65 @@ public static partial class SequenceWordCaptions
         var current = now.ToDictionary(cue => cue.Id, StringComparer.Ordinal);
         var ids = now.Select(cue => cue.Id).ToHashSet(StringComparer.Ordinal);
         var merged = new List<SequenceCaption>();
+        var hidden = new List<SequenceCaption>();
         foreach (var cue in wide)
         {
-            if (!before.TryGetValue(cue.Id, out var seen)) { merged.Add(cue with { Id = Rename(ids, cue) }); continue; }
-            if (current.TryGetValue(cue.Id, out var kept)) { merged.Add(Same(seen, kept) ? cue : Join(cue, seen, kept, lead)); continue; }
+            if (!before.TryGetValue(cue.Id, out var seen)) { hidden.Add(cue); continue; }
+            var (first, last) = (Hidden(cue, seen, after: false), Hidden(cue, seen, after: true));
+            // The same id over other words is another block: captions made again are named after their first word. And one that no longer ends where
+            // the cut was does not go on past it.
+            if (current.TryGetValue(cue.Id, out var kept) && Indexes(seen).SequenceEqual(Indexes(kept)) &&
+                (first is null || Same(kept.StartSeconds, seen.StartSeconds)) && (last is null || Same(kept.EndSeconds, seen.EndSeconds)))
+            {
+                merged.Add(Same(seen, kept) ? cue : Join(cue, seen, kept, first, last, lead));
+                current.Remove(cue.Id);
+                continue;
+            }
             // Deleted, or made again in other blocks. The words of it that were off screen were not.
-            if (Hidden(cue, seen, after: false) is { } first) merged.Add(first with { Id = Rename(ids, first) });
-            if (Hidden(cue, seen, after: true) is { } last) merged.Add(last with { Id = Rename(ids, last) });
+            if (first is not null) hidden.Add(first);
+            if (last is not null) hidden.Add(last);
         }
-        merged.AddRange(now.Where(cue => !before.ContainsKey(cue.Id)).Select(cue => Move(cue, lead)));
-        return merged.OrderBy(cue => cue.StartSeconds).ToArray();
+        merged.AddRange(current.Values.Select(cue => Move(cue, lead)));
+        merged.Sort((one, other) => one.StartSeconds.CompareTo(other.StartSeconds));
+        // A caption can reach into the screen with nothing to show there, when the words of that part were written out of it.
+        var around = hidden.SelectMany(cue => Beside(cue, merged)).Select(cue => cue with { Id = Rename(ids, cue) }).ToArray();
+        return merged.Concat(around).OrderBy(cue => cue.StartSeconds).ToArray();
+
+        static IEnumerable<int> Indexes(SequenceCaption cue) => cue.Words?.Select(word => word.Index) ?? [];
     }
 
-    private static SequenceCaption Join(SequenceCaption cue, SequenceCaption seen, SequenceCaption now, decimal lead)
+    /// <summary>What a caption keeps next to others that are already in place: the words that they do not have, for the time that they leave.</summary>
+    /// <param name="others">In order, none over another.</param>
+    private static IEnumerable<SequenceCaption> Beside(SequenceCaption cue, IReadOnlyList<SequenceCaption> others)
+    {
+        const decimal crumb = 1e-12m;
+        foreach (var other in others)
+        {
+            if (cue.EndSeconds - other.StartSeconds <= crumb || other.EndSeconds - cue.StartSeconds <= crumb) continue;
+            var taken = other.Words?.Select(word => word.Index).ToHashSet() ?? [];
+            var first = Part(word => Middle(word) < other.StartSeconds, cue.StartSeconds, other.StartSeconds);
+            var last = Part(word => Middle(word) >= other.EndSeconds, other.EndSeconds, cue.EndSeconds);
+            if (first is not null) yield return first;
+            // Text without words cannot be divided, and twice on screen it would be another caption.
+            if (last is null || first is not null && cue.Words is null) yield break;
+            cue = last;
+
+            SequenceCaption? Part(Func<CaptionWord, bool> there, decimal from, decimal to)
+            {
+                var part = cue.Words is null ? cue : Keep(cue, word => !taken.Contains(word.Index) && there(word));
+                if (part is null) return null;
+                if (part.Words is { } words && words.Count != cue.Words!.Count) (from, to) = (Math.Max(from, words.Min(word => word.StartSeconds)), Math.Min(to, words.Max(word => word.EndSeconds)));
+                return to - from > crumb ? part with { StartSeconds = from, EndSeconds = to } : null;
+            }
+        }
+        yield return cue;
+    }
+
+    private static decimal Middle(AssemblyWord word) => (word.StartSeconds + word.EndSeconds) / 2;
+    private static decimal Middle(CaptionWord word) => (word.StartSeconds + word.EndSeconds) / 2;
+    private static bool Within(decimal instant, SequenceCaption cue) => cue.StartSeconds <= instant && instant < cue.EndSeconds;
+
+    private static SequenceCaption Join(SequenceCaption cue, SequenceCaption seen, SequenceCaption now, SequenceCaption? first, SequenceCaption? last, decimal lead)
     {
         var placed = Move(now, lead) with { StartSeconds = 0, EndSeconds = 0 };
         placed = placed with
@@ -142,7 +196,6 @@ public static partial class SequenceWordCaptions
         };
         if (cue.Words is null || placed.Words is null) return placed;
         var full = cue.Words.ToDictionary(word => word.Index);
-        var (first, last) = (Hidden(cue, seen, after: false), Hidden(cue, seen, after: true));
         return placed with
         {
             Text = string.Join(' ', new[] { first?.Text, now.Text, last?.Text }.Where(text => text is not null)),
@@ -155,7 +208,9 @@ public static partial class SequenceWordCaptions
     {
         if (cue.Words is null || seen.Words is not { Count: > 0 } words) return null;
         var kept = Keep(cue, word => after ? word.Index > words[^1].Index : word.Index < words[0].Index);
-        return kept is null ? null : kept with { StartSeconds = kept.Words!.Min(word => word.StartSeconds), EndSeconds = kept.Words!.Max(word => word.EndSeconds) };
+        // Never past the caption itself: a word can end a few hundredths after the next one began.
+        return kept is null ? null : kept with { StartSeconds = Math.Max(cue.StartSeconds, kept.Words!.Min(word => word.StartSeconds)),
+            EndSeconds = Math.Min(cue.EndSeconds, kept.Words!.Max(word => word.EndSeconds)) };
     }
 
     /// <summary>What a segment at its widest has to remember of <paramref name="asked"/>: nothing, when its captions show it.</summary>
