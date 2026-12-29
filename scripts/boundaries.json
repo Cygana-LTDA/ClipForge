@@ -182,6 +182,7 @@
     "uses": {
       "Api:(raiz)": [
         "Api:(soltos)",
+        "Api:Audio",
         "Api:Data",
         "Api:Editing",
         "Api:Editing/Color",
@@ -200,6 +201,7 @@
       "Api:(soltos)": ["Api:Data", "Api:Editing", "Api:Models", "Api:Scheduling", "Core:(raiz)", "Core:Editing", "Core:Transcripts"],
       "Api:Animation": [
         "Api:(soltos)",
+        "Api:Audio",
         "Api:Data",
         "Api:Editing/Color",
         "Api:Models",
@@ -207,13 +209,16 @@
         "Api:VerticalAds",
         "Core:(raiz)",
         "Core:Animation",
+        "Core:Audio",
         "Core:Transcripts",
         "Core:VerticalAds"
       ],
+      "Api:Audio": ["Api:(soltos)", "Api:Data", "Api:VisualAssets", "Core:Audio", "Core:Editing"],
       "Api:Data": ["Api:Models"],
       "Api:Editing": [
         "Api:(soltos)",
         "Api:Animation",
+        "Api:Audio",
         "Api:Data",
         "Api:Editing/Color",
         "Api:Models",
@@ -221,6 +226,7 @@
         "Api:Publication",
         "Api:VisualAssets",
         "Core:(raiz)",
+        "Core:Audio",
         "Core:Color",
         "Core:Editing",
         "Core:Transcripts"
@@ -241,9 +247,9 @@
       "Api:Timeline": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Narration", "Api:Production", "Api:Scriptwriting", "Api:VisualAssets", "Core:Timeline"],
       "Api:VerticalAds": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Scheduling", "Core:VerticalAds"],
       "Api:VisualAssets": ["Api:(soltos)", "Api:Data", "Api:Models", "Api:Production", "Api:Scriptwriting"],
-      "Core:Animation": ["Api:Narration", "Core:(raiz)", "Core:Motion", "Core:Transcripts"],
+      "Core:Animation": ["Api:Narration", "Core:(raiz)", "Core:Audio", "Core:Motion", "Core:Transcripts"],
       "Core:Color": ["Api:Models", "Core:Editing"],
-      "Core:Editing": ["Api:Models", "Core:(raiz)", "Core:Animation", "Core:Color", "Core:Motion"],
+      "Core:Editing": ["Api:Models", "Core:(raiz)", "Core:Audio", "Core:Color", "Core:Motion"],
       "Core:Transcripts": ["Core:Animation"],
       "Core:VerticalAds": ["Core:Color", "Core:Editing"]
     },

@@ -4,10 +4,11 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClipForge.Api.Data;
 using ClipForge.Api.Services.VisualAssets;
+using ClipForge.Core.Audio;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Audio;
 
 /// <summary>
 /// The music a project may use (docs/index.html#musica-sequencia): only files the user sends, with their license and authorization.
@@ -20,7 +21,6 @@ public sealed partial class SequenceMusicAssets(IDbContextFactory<AppDbContext> 
     /// <summary>From the decoder to the samples of the sequence. The length is counted, and the render cuts, on this same sound.</summary>
     internal const string Sound = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=N/SR/TB";
     private const string InvalidFile = "Use uma música em WAV, FLAC, MP3 ou M4A, sem faixa de vídeo e sem erro de leitura. Se o arquivo toca em outros programas, exporte-o de novo em WAV.";
-    private const double SilentLufs = -69;
     internal static readonly string[] Formats = ["wav", "flac", "mp3", "m4a"];
     private sealed record Entry(string Schema, int Version, SequenceMusicMedia Media, SequenceBrollCredit Credit);
 
@@ -61,7 +61,7 @@ public sealed partial class SequenceMusicAssets(IDbContextFactory<AppDbContext> 
         {
             var bytes = await File.ReadAllBytesAsync(CatalogPath(projectId, id), ct);
             if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != id ||
-                JsonSerializer.Deserialize<Entry>(bytes, SequenceReviewJson.Options) is not
+                JsonSerializer.Deserialize<Entry>(bytes, JsonSerializerOptions.Web) is not
                     { Schema: Contract, Version: 1, Media: not null, Credit: not null } entry)
                 throw new SequenceMediaException("O registro da música foi alterado depois da autorização. Envie o arquivo de novo.");
             if (string.IsNullOrWhiteSpace(entry.Credit.License) || string.IsNullOrWhiteSpace(entry.Credit.Authorization))
@@ -87,7 +87,7 @@ public sealed partial class SequenceMusicAssets(IDbContextFactory<AppDbContext> 
 
     /// <summary>Opens the file after checking it against the hash that was authorized. The render holds the stream while it reads the path.</summary>
     internal Task<FileStream> OpenVerifiedAsync(SequenceMusicMedia media, CancellationToken ct) =>
-        SequenceReviewService.OpenVerifiedFileAsync(BlobPath(media), media.Bytes, media.Sha256,
+        VerifiedFile.OpenAsync(BlobPath(media), media.Bytes, media.Sha256,
             "O arquivo da música não está no acervo ou mudou desde a autorização. Envie o arquivo de novo, ou retire a música da sequência.", ct);
 
     /// <summary>How FFmpeg opens a file of the catalog. The demuxer follows the signature seen on import, so that a playlist
@@ -125,11 +125,10 @@ public sealed partial class SequenceMusicAssets(IDbContextFactory<AppDbContext> 
                 $"{Sound},ebur128@music=framelog=quiet,astats@music=measure_perchannel=none:measure_overall=Number_of_samples",
                 "-f", "null", "-"], ct, timeout: TimeSpan.FromMinutes(5))).StandardError;
             if (!long.TryParse(SampleCount().Match(log).Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var samples) ||
-                samples < SequenceRenderPlan.SampleRate)
+                samples < AudioFormat.SampleRate)
                 throw new ArgumentException("A música precisa ter pelo menos 1 segundo de som.");
-            return new(sha256, extension, bytes, samples,
-                double.TryParse(Loudness().Match(log).Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var lufs) &&
-                double.IsFinite(lufs) && lufs > SilentLufs ? lufs : null);
+            FfmpegLoudness.TryEbur128(log, "music", out var lufs);
+            return new(sha256, extension, bytes, samples, lufs);
         }
         catch (ProcessFailedException) { throw new ArgumentException(InvalidFile); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new ArgumentException(InvalidFile); }
@@ -153,7 +152,7 @@ public sealed partial class SequenceMusicAssets(IDbContextFactory<AppDbContext> 
 
     private async Task<SequenceMusicAsset> RecordAsync(Guid projectId, SequenceMusicMedia media, SequenceBrollCredit credit, CancellationToken ct)
     {
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(new Entry(Contract, 1, media, credit), SequenceReviewJson.Options);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new Entry(Contract, 1, media, credit), JsonSerializerOptions.Web);
         var id = Convert.ToHexStringLower(SHA256.HashData(bytes));
         var target = CatalogPath(projectId, id);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -186,5 +185,4 @@ public sealed partial class SequenceMusicAssets(IDbContextFactory<AppDbContext> 
 
     // From the end: the log also prints the tags of the file, which anyone can write.
     [GeneratedRegex(@"\[astats@music\b[^\]]*\] Number of samples: (\d+)", RegexOptions.RightToLeft)] private static partial Regex SampleCount();
-    [GeneratedRegex(@"\[ebur128@music\b[^\]]*\] Summary:\s+Integrated loudness:\s+I:\s+(\S+) LUFS", RegexOptions.RightToLeft)] private static partial Regex Loudness();
 }

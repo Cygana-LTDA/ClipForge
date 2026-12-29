@@ -1,35 +1,8 @@
-using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Serialization;
+using ClipForge.Api.Services.Audio;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
-
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record SequenceAudioDeliveryProfile(
-    [property: JsonRequired] decimal TargetLufs,
-    [property: JsonRequired] decimal ToleranceLufs,
-    [property: JsonRequired] decimal MaxTruePeakDbtp)
-{
-    internal static SequenceAudioDeliveryProfile Default { get; } = new(-16, 1, -1.5m);
-
-    /// <summary>Named choices offered next to the local profile. None of them is applied unless the request sends its values.</summary>
-    internal static IReadOnlyList<SequenceAudioPreset> Presets { get; } = [new("clips", new(-14, 1, -1.5m))];
-
-    /// <summary>The long video of a computer or a TV starts louder than the vertical (docs/index.html#api-nivel-audio-sequencia).</summary>
-    internal static SequenceAudioDeliveryProfile Horizontal { get; } = new(-14, 1, -1.5m);
-
-    internal static SequenceAudioDeliveryProfile For(string? format) => SequenceHorizontal.Is(format) ? Horizontal : Default;
-
-    /// <summary>The profile of this machine for a screen. Each one has its own, so choosing the vertical never moves the horizontal.</summary>
-    internal static SequenceAudioDeliveryProfile Local(IConfiguration configuration, string? format = null) =>
-        configuration.GetSection(SequenceHorizontal.Is(format) ? "SequenceAudio:HorizontalDeliveryProfile" : "SequenceAudio:DeliveryProfile")
-            .Get<SequenceAudioDeliveryProfile>() ?? For(format);
-
-    internal void Validate() => SequenceFinishing.Validate(new SequenceLoudness(TargetLufs, ToleranceLufs, MaxTruePeakDbtp));
-}
-
-public sealed record SequenceAudioPreset(string Id, SequenceAudioDeliveryProfile Profile);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SequenceAudioLevelRequest(
@@ -53,10 +26,7 @@ public sealed record SequenceAudioLevelRequest(
 /// <remarks>The limiter is written only when chosen: a request without it keeps the spec, signature and cache it always had.</remarks>
 public sealed record SequenceAudioLevelSpec(Guid ExportJobId, string Adjustment, decimal? GainDb, SequenceAudioDeliveryProfile Profile,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Limiter = false);
-public sealed record SequenceAudioLevelReading(decimal? IntegratedLufs, decimal? TruePeakDbtp);
 public sealed record SequenceAudioLevelCheck(bool? WithinLoudness, bool? WithinPeak);
-/// <summary>Why a normalization stopped short of its target: <c>true-peak</c> or <c>gain-range</c>.</summary>
-public sealed record SequenceAudioLevelLimit(string Reason, decimal DesiredGainDb, decimal ShortfallLu);
 public sealed record SequenceAudioLevelReport(string Schema, int Version, Guid RevisionId, string Signature,
     Guid ExportJobId, string ExportSha256, string Method, SequenceAudioDeliveryProfile Profile, string Adjustment,
     long StartSample, long EndSample, int SampleRate, SequenceAudioLevelReading Before, SequenceAudioLevelCheck BeforeCheck,
@@ -95,8 +65,8 @@ public sealed partial class SequenceReviewRenderer
             export.Artifact.Sha256, LevelMethod, profile, level.Adjustment, start, end, SequenceRenderPlan.SampleRate,
             before, Check(before, profile), null, null, null, null, null, null, null);
         if (level.Adjustment == "measure") return report;
-        var gain = level.Adjustment == "gain" ? level.GainDb!.Value : NormalizationGain(before, profile);
-        var limit = level.Adjustment == "normalize" ? NormalizationLimit(before, profile, gain) : null;
+        var gain = level.Adjustment == "gain" ? level.GainDb!.Value : SequenceAudioNormalization.Gain(before, profile);
+        var limit = level.Adjustment == "normalize" ? SequenceAudioNormalization.Limit(before, profile, gain) : null;
         // Asking for the limiter changes nothing when plain gain already reaches the target.
         var limited = level.Limiter && limit is { Reason: "true-peak" };
         if (limited)
@@ -142,25 +112,6 @@ public sealed partial class SequenceReviewRenderer
         };
     }
 
-    internal static decimal NormalizationGain(SequenceAudioLevelReading before, SequenceAudioDeliveryProfile profile)
-    {
-        if (before.IntegratedLufs is not decimal integrated || before.TruePeakDbtp is not decimal peak)
-            throw new SequenceMediaException("O MP4 não contém sinal com loudness integrado mensurável para normalização.");
-        // Leave room for AAC overshoot and preserve the original dynamics. A profile can
-        // be infeasible with linear gain: the final reading reports each limit independently.
-        var desired = profile.TargetLufs - integrated;
-        var allowed = profile.MaxTruePeakDbtp - peak - .3m;
-        return Math.Clamp(decimal.Floor(Math.Min(desired, allowed) * 100) / 100, -24, 24);
-    }
-
-    /// <summary>What kept the gain below the one the target asks for, or null when nothing did.</summary>
-    internal static SequenceAudioLevelLimit? NormalizationLimit(SequenceAudioLevelReading before, SequenceAudioDeliveryProfile profile, decimal gain)
-    {
-        var desired = decimal.Floor((profile.TargetLufs - before.IntegratedLufs!.Value) * 100) / 100;
-        if (desired == gain) return null;
-        return new(gain is -24 or 24 ? "gain-range" : "true-peak", desired, Math.Abs(desired - gain));
-    }
-
     private static SequenceAudioLevelCheck Check(SequenceAudioLevelReading value, SequenceAudioDeliveryProfile profile) =>
         new(value.IntegratedLufs is { } integrated ? Math.Abs(integrated - profile.TargetLufs) <= profile.ToleranceLufs : null,
             value.TruePeakDbtp is { } peak ? peak <= profile.MaxTruePeakDbtp : null);
@@ -169,33 +120,7 @@ public sealed partial class SequenceReviewRenderer
     {
         var result = await RunAudioLevelAsync(["-i", path, "-map", "0:a:0", "-af", "loudnorm=print_format=json", "-f", "null", "-"],
             work, ct, verbose: true);
-        return ParseLevel(result.StandardError);
-    }
-
-    internal static SequenceAudioLevelReading ParseLevel(string log)
-    {
-        try
-        {
-            // Only the final filter JSON is accepted. Progress and stream metadata are not measurements.
-            var end = log.LastIndexOf('}');
-            var start = end >= 0 ? log.LastIndexOf('{', end) : -1;
-            if (start < 0) throw new JsonException();
-            using var json = JsonDocument.Parse(log[start..(end + 1)]);
-            return new(Read("input_i", -70), Read("input_tp", -180));
-
-            decimal? Read(string key, decimal minimum)
-            {
-                if (!json.RootElement.TryGetProperty(key, out var field) || field.ValueKind != JsonValueKind.String)
-                    throw new JsonException();
-                var value = field.GetString();
-                if (value == "-inf") return null;
-                if (!decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ||
-                    number < minimum || number > 20)
-                    throw new JsonException();
-                return number;
-            }
-        }
-        catch (JsonException) { throw new SequenceMediaException("O FFmpeg não retornou loudness e pico verdadeiro válidos."); }
+        return FfmpegLoudness.ReadLevel(result.StandardError);
     }
 
     private async Task<SequenceReviewArtifact> ExtractLevelWaveAsync(string movie, string name, SequenceReviewSpec spec,

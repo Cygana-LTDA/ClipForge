@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Audio;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Tests;
@@ -197,11 +199,11 @@ public sealed partial class SequenceReviewTests
     [Fact]
     public void AudioLevelParserAndPowerLimitedGainDistinguishSilenceAndHeadroom()
     {
-        Assert.Equal(new(null, null), SequenceReviewRenderer.ParseLevel("""{"input_i":"-inf","input_tp":"-inf"}"""));
-        Assert.Throws<SequenceMediaException>(() => SequenceReviewRenderer.ParseLevel("""{"input_i":"bad","input_tp":"0"}"""));
+        Assert.Equal(new(null, null), FfmpegLoudness.ReadLevel("""{"input_i":"-inf","input_tp":"-inf"}"""));
+        Assert.Throws<SequenceMediaException>(() => FfmpegLoudness.ReadLevel("""{"input_i":"bad","input_tp":"0"}"""));
         Assert.Throws<SequenceMediaException>(() =>
-            SequenceReviewRenderer.NormalizationGain(new(null, null), SequenceAudioDeliveryProfile.Default));
-        Assert.Equal(-.8m, SequenceReviewRenderer.NormalizationGain(new(-20, -1), SequenceAudioDeliveryProfile.Default));
+            SequenceAudioNormalization.Gain(new(null, null), SequenceAudioDeliveryProfile.Default));
+        Assert.Equal(-.8m, SequenceAudioNormalization.Gain(new(-20, -1), SequenceAudioDeliveryProfile.Default));
         Assert.Throws<ArgumentException>(() => new SequenceAudioLevelRequest(Guid.NewGuid(), "normalize", 4)
             .Resolve(SequenceAudioDeliveryProfile.Default));
     }
@@ -225,7 +227,7 @@ public sealed partial class SequenceReviewTests
                 adjustment == "gain" ? 1 : null, Limiter: true).Resolve(clips));
 
         static SequenceAudioLevelLimit? Limit(SequenceAudioLevelReading before, SequenceAudioDeliveryProfile profile) =>
-            SequenceReviewRenderer.NormalizationLimit(before, profile, SequenceReviewRenderer.NormalizationGain(before, profile));
+            SequenceAudioNormalization.Limit(before, profile, SequenceAudioNormalization.Gain(before, profile));
     }
 
     [Fact]

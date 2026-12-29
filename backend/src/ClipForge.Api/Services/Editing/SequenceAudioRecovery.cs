@@ -114,6 +114,6 @@ public sealed partial class SequenceReviewService
     }
 
     private Task<FileStream> OpenRecoveryWaveAsync(SequenceReviewReceipt receipt, SequenceReviewArtifact artifact, CancellationToken ct) =>
-        OpenVerifiedFileAsync(Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), artifact.Name),
+        VerifiedFile.OpenAsync(Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), artifact.Name),
             artifact.Bytes, artifact.Sha256, "O WAV confirmado está ausente ou alterado. Solicite outra comparação da mesma janela.", ct);
 }

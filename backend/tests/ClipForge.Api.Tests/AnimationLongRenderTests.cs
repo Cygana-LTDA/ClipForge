@@ -1,5 +1,7 @@
 using ClipForge.Api.Services.Animation;
+using ClipForge.Api.Services.Audio;
 using ClipForge.Core.Animation;
+using ClipForge.Core.Audio;
 
 namespace ClipForge.Api.Tests;
 
@@ -204,7 +206,7 @@ public sealed class AnimationLongRenderTests(AnimationLongRenderTests.Saved save
         var file = Path.Combine(Directory.CreateTempSubdirectory("clipforge-curve-").FullName, "duck.wav");
         try
         {
-            await AnimationAudioMixer.WriteFloatWavAsync(file, expected, default);
+            await WavFile.WriteFloatWavAsync(file, expected, default);
             var bytes = await File.ReadAllBytesAsync(file);
             Assert.Equal(44 + Samples * 4, bytes.Length);
             Assert.Equal(expected, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(bytes.AsSpan(44)).ToArray());

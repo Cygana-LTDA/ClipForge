@@ -1,12 +1,12 @@
-namespace ClipForge.Core.Animation;
+namespace ClipForge.Core.Audio;
 
 /// <summary>A stretch of narration speech, in seconds from frame 0 (end exclusive).</summary>
 public sealed record AnimationSpeechRegion(double StartSeconds, double EndSeconds);
 
 /// <summary>
-/// Music ducking under the narration (<c>audio.music.duckUnderSpeech</c>). The speech regions come
-/// only from the composition words, i.e. the transcript revision of the narration audio, which is the
-/// temporal authority of the project; external timestamps are never used. The gain curve is built
+/// Music ducking under speech: of the narration of an animation (<c>audio.music.duckUnderSpeech</c>) and of a sequence of Edição.
+/// Whoever calls gives only when each word starts and ends, in seconds, always from the words of a transcript revision, which is
+/// the temporal authority of the project; external timestamps are never used. The gain curve is built
 /// here (pure) and the API multiplies the music by it in FFmpeg (<c>amultiply</c>), so the curve is
 /// sample-accurate and testable without FFmpeg.
 /// </summary>
@@ -23,19 +23,12 @@ public static class AnimationDucking
     public const double ReleaseSeconds = 0.35;
     public const double MergeGapSeconds = 0.25;
 
-    /// <summary>Speech regions from the word frames (start = floor, end = ceil, as the composition resolves them).</summary>
-    public static IReadOnlyList<AnimationSpeechRegion> SpeechRegions(IReadOnlyList<AnimationCompositionWord>? words)
+    /// <summary>Speech regions from the words, each one with its start and its end in seconds, in any order.</summary>
+    public static IReadOnlyList<AnimationSpeechRegion> SpeechRegions(IEnumerable<AnimationSpeechRegion> words)
     {
         var regions = new List<AnimationSpeechRegion>();
-        if (words is null)
+        foreach (var (start, end) in words.OrderBy(word => word.StartSeconds).ThenBy(word => word.EndSeconds))
         {
-            return regions;
-        }
-
-        foreach (var word in words.OrderBy(word => word.StartFrame).ThenBy(word => word.EndFrame))
-        {
-            var start = word.StartFrame / (double)AnimationTiming.Fps;
-            var end = word.EndFrame / (double)AnimationTiming.Fps;
             if (regions.Count > 0 && start - regions[^1].EndSeconds < MergeGapSeconds)
             {
                 regions[^1] = regions[^1] with { EndSeconds = Math.Max(regions[^1].EndSeconds, end) };

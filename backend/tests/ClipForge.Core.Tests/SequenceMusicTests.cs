@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ClipForge.Core.Animation;
+using ClipForge.Core.Audio;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Core.Tests;

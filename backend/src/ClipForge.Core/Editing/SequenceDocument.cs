@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ClipForge.Core.Audio;
 
 namespace ClipForge.Core.Editing;
 
@@ -63,7 +64,7 @@ public static class SequenceProjection
     public const string Schema = "clipforge.sequence-document";
     public const int Version = 1;
     internal static readonly SequenceRate FrameRate = new(30, 1);
-    internal static readonly SequenceRate AudioRate = new(48_000, 1);
+    internal static readonly SequenceRate AudioRate = new(AudioFormat.SampleRate, 1);
     private const decimal Microseconds = 1_000_000m;
 
     public static SequenceDocument Build(Guid sequenceId, string name, SequenceSource source,

@@ -140,7 +140,7 @@ public sealed partial class SequenceReviewService
             !char.IsAsciiDigit(frame.Name[6]) || !char.IsAsciiDigit(frame.Name[7]) ||
             !frame.Name.EndsWith(".png", StringComparison.Ordinal))
             throw new SequenceMediaException("O quadro confirmado está ausente ou alterado. Solicite uma nova análise da mesma janela.");
-        return OpenVerifiedFileAsync(Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), frame.Name),
+        return VerifiedFile.OpenAsync(Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), frame.Name),
             frame.Bytes, frame.Sha256, "O quadro confirmado está ausente ou alterado. Solicite uma nova análise da mesma janela.", ct);
     }
 
