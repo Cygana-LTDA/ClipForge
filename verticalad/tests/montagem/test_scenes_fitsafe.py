@@ -11,7 +11,7 @@ import pytest
 import adlib
 import module_home
 import overlay_folder
-import zones
+from formats import zones
 
 MODULE = module_home.MODULE_DIR
 FITSAFE = MODULE / "renderer" / "fitsafe.js"

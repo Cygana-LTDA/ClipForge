@@ -135,7 +135,10 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["verticalad/README.md"], {"scripts": []}),
     # the shared video formats: only the tests that compare the copies, never a whole suite
     (["formats/formats.json"], suite_map.FORMAT_PARITY),
-    (["formats/__init__.py"], {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"]}),
+    (["formats/__init__.py"], {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"],
+                               "vertical-ad": ["test_zones.py"], "scene3d": ["test_lint.py"]}),
+    # the areas of the screen: everything of the ad, and who else draws with them
+    (["formats/zones.py"], {"scripts": ["test_zones.py", "test_ad_subjects.py"], "vertical-ad": [], "scene3d": suite_map.AD_USERS_SCENE3D, "animation": ["tests/captions.test.ts"]}),
     (["formats/formats.json", "pixelstudio/motor/motor.py"], {**suite_map.FORMAT_PARITY, "pixelstudio": []}),
     (["README.md"], {}),
 ])

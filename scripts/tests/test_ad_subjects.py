@@ -154,8 +154,8 @@ def test_a_script_that_imports_another_folder_calls_adpaths_first():
         source = (AD / "scripts" / subject / f"{name}.py").read_text(encoding="utf-8-sig")
         lines = {m: n.lineno for n in ast.walk(ast.parse(source)) if isinstance(n, (ast.Import, ast.ImportFrom))
                  for m in ([a.name for a in n.names] if isinstance(n, ast.Import) else [n.module])}
-        # the folder of the ad is alone on sys.path when one of its files is the command: media/ and audio/ are at the root of the repository
-        other = [line for m, line in lines.items() if m in queue or m and m.split(".")[0] in ("audio", "media") or known.get(m, subject) != subject]
+        # the folder of the ad is alone on sys.path when one of its files is the command: audio/, formats/ and media/ are at the root of the repository
+        other = [line for m, line in lines.items() if m in queue or m and m.split(".")[0] in ("audio", "formats", "media") or known.get(m, subject) != subject]
         if other and not lines.get("adpaths", 10 ** 9) < min(other):
             wrong.append(name)
     assert wrong == []

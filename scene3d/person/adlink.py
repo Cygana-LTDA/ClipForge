@@ -135,6 +135,5 @@ def capgroups():
 
 
 def zones():
-    scripts_on_path()
-    import zones as m
+    from formats import zones as m
     return m

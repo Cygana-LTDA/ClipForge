@@ -75,7 +75,7 @@ def stage_fit_safe(ed: adlib.Edit, ov: Path) -> bool:
     destinations (renderer/fitsafe.js, the zones.free_box rule). Writes safe.js, copies fitsafe.js
     and loads both in overlay.html; without the field both files are removed (an overlay folder
     reused after turning it off must hash like a fresh one) and the page is the template's."""
-    import zones
+    from formats import zones
     files = (ov / "safe.js", ov / "fitsafe.js")
     if (ed.data.get("scenes") or {}).get("fitSafe") is not True:
         for f in files:

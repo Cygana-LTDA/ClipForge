@@ -306,7 +306,11 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"(verticalad/caption-looks\.json|skills/clipforge-vertical-ad/(brands/[^/]+/brand\.json|references/scenes\.md))$", {"library": None}),
     (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/NarrationVoices/NarrationEngines\.cs)$", {"library": None}),
     (r"formats/formats\.json$", FORMAT_PARITY),
-    (r"formats/.*\.py$", FORMAT_USERS),
+    # who draws or checks with the areas of the screen loads the package, which reads the formats when it opens
+    (r"formats/(?!zones\.py$).*\.py$", {**FORMAT_USERS, "vertical-ad": ["test_zones.py"], "scene3d": ["test_lint.py"]}),
+    # the areas of the screen that each app covers: under the captions, the preview and the review of the ad, the room and the caption of the animation
+    (r"formats/zones\.py$", {"scripts": ["test_zones.py", "test_ad_subjects.py"], "vertical-ad": None, "scene3d": AD_USERS_SCENE3D,
+                             "animation": ["tests/captions.test.ts"]}),
     (r"media/(?!.*\.md$)", {"media": None}),
     # the tools for video, safe writing and cache, under all the ad: who uses them runs as when they were in verticalad/scripts/comum. The cut-out
     # (PERSON_FILES) and what the API copies are further down. test_suite_map.py reads who imports media/ and fails when a suite is missing
@@ -329,7 +333,6 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # who imports the ad from outside
     (rf"verticalad/scripts/(?!montagem/({'|'.join(AD_ASSEMBLER)})\.py$)({'|'.join(AD_SUBJECTS_SCENE3D)})/", {"scene3d": AD_USERS_SCENE3D}),
     (rf"verticalad/scripts/montagem/({'|'.join(AD_ASSEMBLER)})\.py$", {"scene3d": AD_ASSEMBLER_USERS_SCENE3D}),
-    (r"verticalad/scripts/comum/zones\.py$", {"animation": ["tests/captions.test.ts"]}),
     (r"verticalad/renderer/(motion|svg)\.cjs$", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
     (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),
     (r"skills/clipforge-(motion-composer)/(?!.*\.md$)", {"motion-composer": None}),

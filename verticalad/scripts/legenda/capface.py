@@ -70,7 +70,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
 import face
-import zones
+from formats import zones
 from media import media_tools
 
 W, H = zones.W, zones.H

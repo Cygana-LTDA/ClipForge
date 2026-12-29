@@ -73,11 +73,11 @@ from background_words import BACKGROUND_SLACK
 import qc
 import reuse_report
 import safearea
-import zones
 from ad_delivery import delivered_path
 from ad_files import take_source
 from ad_sound import mix_settings
 from ad_timing import load_timing
+from formats import zones
 from media import media_cache, media_tools
 from media.keys import input_key, tool_stamp
 from media.safe_write import new_temp, write_json

@@ -9,7 +9,7 @@
     },
     "backend": {"what": "API e Core"},
     "docs": {"what": "a referência de arquitetura e os programas dela"},
-    "formats": {"what": "formatos de vídeo de todos"},
+    "formats": {"what": "formatos de vídeo e áreas cobertas pelos aplicativos, de todos"},
     "frontend": {"what": "tela"},
     "library": {"what": "lista única do que cada módulo tem para reusar"},
     "media": {
@@ -90,6 +90,7 @@
     "pixelstudio -> formats": {"why": "os formatos de vídeo são de todos"},
     "pixelstudio -> scheduler": {"why": "a fila da máquina é de todos"},
     "scene3d -> audio": {"why": "a voz da prévia do 3D sai no mesmo volume da voz do anúncio"},
+    "scene3d -> formats": {"why": "a área livre da tela é a mesma do anúncio e da animação"},
     "scene3d -> media": {"why": "ler a gravação e achar o recorte no cache da máquina"},
     "scene3d -> scheduler": {"why": "a fila da máquina é de todos"},
     "scene3d -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
@@ -97,7 +98,6 @@
       "debt_note": "pessoa e rosto moram no anúncio (achados 1 e 2)",
       "debt": {
         "scene3d/checks/caption.py": ["capcontrast"],
-        "scene3d/lint/geometry.py": ["verticalad/scripts/comum/zones.py"],
         "scene3d/person/adlink.py": [
           "ad_grade",
           "adcolor",
@@ -112,8 +112,7 @@
           "scene_move",
           "speech",
           "take_speech",
-          "verticalad/scripts",
-          "zones"
+          "verticalad/scripts"
         ]
       }
     },
@@ -129,6 +128,7 @@
     "skills/clipforge-vertical-ad -> verticalad": {"why": "atalhos dos endereços antigos, até as outras máquinas se atualizarem (pendência 77)"},
     "verticalad -> audio": {"why": "medir, tratar, compor e misturar o som do anúncio; o som da biblioteca é feito pelo comando do módulo", "door": ["audio", "-m audio"]},
     "verticalad -> backend": {"why": "a cor é a do Core, por um programa pequeno"},
+    "verticalad -> formats": {"why": "as áreas da tela cobertas por cada aplicativo são de todos"},
     "verticalad -> library": {
       "debt_note": "o som da biblioteca é aberto por dentro dela",
       "debt": {"verticalad/scripts/montagem/sfxfile.py": ["library.index", "library.paths"]}
@@ -198,6 +198,12 @@
       "what": "converter uma gravação HDR em cor comum",
       "mark": "tonemap=hable",
       "home": ["media/media_tools.py"],
+      "others": {}
+    },
+    {
+      "what": "a área da tela que cada aplicativo cobre, e o que sobra livre",
+      "mark": "def (?:unsafe_rects|free_box|frame_violations)\\b",
+      "home": ["formats/zones.py"],
       "others": {}
     },
     {

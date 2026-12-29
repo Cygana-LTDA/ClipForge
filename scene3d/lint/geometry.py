@@ -7,7 +7,7 @@ height) on its floor mark is projected and checked against:
 
 - the frame: the head inside the 1080x1920 frame, the person in front of the lens;
 - the safe zones of the ad's destinations (the same rectangles as the ad, read from
-  verticalad/scripts/comum/zones.py so there is one source of truth);
+  formats/zones.py so there is one source of truth);
 - the caption of the take: the caption band (edit.json `captions.style` / `takes[].caption`, or the
   template's y 1180 and 64 px) must keep MARGIN px from the head and the neck. The caption never
   sits over the head, the face or the neck.
@@ -26,11 +26,10 @@ the later levels (capface.py with the layer's matte).
 """
 from __future__ import annotations
 
-import importlib.util
 import math
 from dataclasses import dataclass, field
-from pathlib import Path
 
+from formats import zones
 from scene3d.builder import looks, plan
 from scene3d.library import credits
 from scene3d.validate import front, moves
@@ -61,21 +60,6 @@ CAPTION_LINE = 1.3       # line box height / font size (pill and outline include
 # Strip of the front counter's top above which the body behind it gives the cut away. The proof of 19/12/2026
 # (0.74 m of top, lens at 1.35 m) left 85 px of trousers and read as wrong; a 0.5 m top seen from 1.2 m leaves 30.
 TOP_STRIP_WARN_PX = 40
-_ZONES = None
-
-
-def zones_module():
-    """The vertical ad's zones.py, loaded by path (the ad's scripts are not a package)."""
-    global _ZONES
-    if _ZONES is None:
-        path = Path(__file__).resolve().parents[2] / "verticalad" / "scripts" / "comum" / "zones.py"
-        if not path.is_file():
-            raise FileNotFoundError(f"zones.py do anúncio vertical não encontrado em {path}")
-        spec = importlib.util.spec_from_file_location("scene3d_va_zones", path)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        _ZONES = mod
-    return _ZONES
 
 
 @dataclass
@@ -190,7 +174,6 @@ def _runs(per_frame: dict[tuple, list[tuple[int, int, str]]]) -> list[tuple[tupl
 def lint_scene(scene: ResolvedScene, words: dict | None = None) -> LintReport:
     """`words` (edit.load_words) resolves the events anchored to a word for the flash forecast;
     without it those rooms are listed as not forecast."""
-    zones = zones_module()
     w, h = R.FRAME["width"], R.FRAME["height"]
     dests = zones.destinations_of(scene.edit.destinations)
     unsafe = zones.unsafe_rects(dests)

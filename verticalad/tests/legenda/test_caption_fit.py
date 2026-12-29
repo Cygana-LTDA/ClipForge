@@ -15,7 +15,7 @@ import module_home
 import overlay_folder
 import safearea
 import words_stage
-import zones
+from formats import zones
 
 CENTRE, Y0, Y1 = 540, 1140, 1222
 
