@@ -32,21 +32,12 @@
     <img src="aparencia/capa.jpg" width="1600" height="900" alt="">
   </header>
 
-  <section class="faixa abertura" aria-labelledby="passos">
-    <h2 id="passos">Um caminho só, em seis passos.</h2>
-    <ol class="passos" role="list">
-      <li><a href="#midia"><strong>Entrada de mídia</strong>O vídeo autorizado entra. O original nunca é alterado.</a></li>
-      <li><a href="#transcricao"><strong>Transcrição</strong>Cada palavra ganha um número e um tempo.</a></li>
-      <li><a href="#editorial"><strong>Intercâmbio editorial</strong>O GPT ou o Claude propõe cortes por arquivo.</a></li>
-      <li><a href="#producao"><strong>Edição</strong>Você monta a sequência sobre as palavras.</a></li>
-      <li><a href="#fila-recursos"><strong>Render</strong>A máquina faz, uma peça pesada por vez.</a></li>
-      <li><a href="#decisoes"><strong>Sua aprovação</strong>Nada fica pronto sem você. Publicar também é seu.</a></li>
-    </ol>
-  </section>
-
   <section class="faixa tom abertura" aria-labelledby="modulos">
     <h2 id="modulos">Um módulo para cada trabalho.</h2>
-    <a class="porta" href="modulos.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4"/></svg><span><strong>Diagrama dos módulos</strong>Clique num balão para ver o que há dentro e com quem ele conversa</span></a>
+    <div class="portas">
+      <a class="porta" href="modulos.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4"/></svg><span><strong>Diagrama dos módulos</strong>Clique num balão para ver o que há dentro e com quem ele conversa</span></a>
+      <a class="porta" href="#caminho-video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM7 5h9a4 4 0 0 1 0 8H8a4 4 0 0 0 0 8h9M17 19l2 2-2 2"/></svg><span><strong>O caminho de um vídeo</strong>Da gravação ao arquivo pronto, e onde você decide</span></a>
+    </div>
     <div class="modulos">
       <a href="#sequencia-edicao" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span><strong>Cortes e sequência</strong>Clipe ou sequência em MP4</span></a>
       <a href="#anuncios-verticais" style="--cor: #c94e0a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.500 18h3"/></svg><span><strong>Anúncios verticais</strong>Anúncio em pé, com legenda, trilha e capa</span></a>
@@ -115,6 +106,49 @@
         <article class="card"><h3>Autoridade temporal</h3><p class="muted">Os índices de palavras de uma revisão de transcrição resolvem as bordas do conteúdo falado.</p></article>
         <article class="card"><h3>Decisão humana</h3><p class="muted">Propostas externas chegam por arquivos versionados. A API valida e registra as decisões sobre candidatos, revisões e entregas locais.</p></article>
       </div>
+      <h3 id="caminho-video">O caminho de um vídeo</h3>
+      <p>Da gravação ao arquivo pronto. O contorno amarelo mostra onde você entra. Clique num passo para saber mais.</p>
+      <figure class="caminho" aria-label="O caminho de um vídeo, da gravação ao arquivo pronto">
+        <ol class="trilho" role="list">
+          <li class="etapa">
+            <a class="balao ponta" href="#midia" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3z"/></svg><span class="fala"><span class="quem voce">Você</span><strong>A gravação</strong><span>Um arquivo seu ou um link que você pode usar.</span></span></a>
+            <div class="lado dir">
+              <a class="balao menor" href="#motor-animacao" style="--cor: #b8480a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 8.5v7l6-3.5z"/></svg><span class="fala"><strong>Sem gravação?</strong><span>A animação narrada começa por um tema.</span></span></a>
+            </div>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#midia" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span class="fala"><span class="quem programa">ClipForge</span><strong>Entrada <small>importação</small></strong><span>Confere o arquivo. O original nunca muda.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#transcricao" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5"/></svg><span class="fala"><span class="quem programa">ClipForge</span><strong>Ouvir a fala <small>Whisper</small></strong><span>Cada palavra ganha um número e um tempo.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#editorial" style="--cor: #7c3f9e"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l2 2 3-3M4 15l2 2 3-3M12 7h8M12 16h8"/></svg><span class="fala"><span class="quem agente">Agente</span><strong>Achar os melhores trechos <small>candidatos</small></strong><span>Lê as palavras e propõe cortes, num arquivo.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao decide" href="#editorial" style="--cor: #b8480a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12l3 3 5-6"/></svg><span class="fala"><span class="quem voce">Você</span><strong>Você escolhe os trechos</strong><span>Só entra no vídeo o que você aprovar.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#sequencia-edicao" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5ZM3 13l9 5 9-5"/></svg><span class="fala"><span class="quem voce">Você ou o agente</span><strong>Montar <small>Edição</small></strong><span>Corta, junta e põe legenda e imagens.</span></span></a>
+            <div class="lado esq">
+              <a class="balao menor" href="#cor" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z"/></svg><span class="fala"><strong>Cor</strong><span>Correção ou um visual.</span></span></a>
+            </div>
+            <div class="lado dir">
+              <a class="balao menor" href="#tratamento-voz-sequencia" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span class="fala"><strong>Som</strong><span>Voz limpa, música e volume.</span></span></a>
+            </div>
+          </li>
+          <li class="etapa">
+            <a class="balao decide" href="#producao" style="--cor: #b8480a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg><span class="fala"><span class="quem voce">Você</span><strong>Você vê a prévia</strong><span>Não gostou? Volta para a montagem.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#fila-recursos" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><span class="fala"><span class="quem programa">ClipForge</span><strong>Gerar o arquivo <small>render</small></strong><span>Espera a vez na fila e desenha o vídeo.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao ponta" href="#decisoes" style="--cor: #b8480a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12l3 3 5-6"/></svg><span class="fala"><span class="quem voce">Você</span><strong>O vídeo pronto <small>MP4</small></strong><span>Fica no seu computador. Publicar é com você.</span></span></a>
+          </li>
+        </ol>
+        <figcaption><p class="legenda-caminho"><span><span class="quem voce">Você</span> decide ou grava</span> <span><span class="quem agente">Agente</span> o Claude ou o Codex</span> <span><span class="quem programa">ClipForge</span> o programa</span></p></figcaption>
+      </figure>
       <p>Os procedimentos de instalação, diagnóstico e testes ficam no <a href="../README.md">README</a>. As Skills mantêm os procedimentos editoriais de cada fluxo.</p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
@@ -123,6 +157,12 @@
       <h2>Diagramas</h2>
       <p>Como o sistema decide sozinho, um desenho por decisão. Os exemplos são inventados. Os números das regras são os que valem no sistema.</p>
       <nav class="indice-diagramas" aria-label="Diagramas">
+        <div><p>Ver o caminho inteiro</p><ul>
+          <li><a href="#caminho-video">O caminho de um vídeo</a></li>
+          <li><a href="#caminho-anuncio">O anúncio vertical</a></li>
+          <li><a href="#caminho-animacao">A animação narrada</a></li>
+          <li><a href="#diagrama-fila">Quem usa o computador primeiro</a></li>
+        </ul></div>
         <div><p>Escolher os trechos</p><ul>
           <li><a href="#diagrama-corte">Onde o corte começa e termina</a></li>
           <li><a href="#diagrama-importacao">O que entra e o que é recusado</a></li>
@@ -140,7 +180,6 @@
           <li><a href="#diagrama-nivel">Como o volume final chega ao alvo</a></li>
         </ul></div>
         <div><p>Gerar o vídeo</p><ul>
-          <li><a href="#diagrama-fila">Quem usa o computador primeiro</a></li>
           <li><a href="#diagrama-render">Como um vídeo longo é desenhado</a></li>
           <li><a href="#diagrama-sala">Como você entra na sala 3D</a></li>
           <li><a href="#diagrama-escada">Da prévia barata à entrega</a></li>
@@ -205,12 +244,6 @@
       <figure class="diagrama">
         <div class="tela-diagrama" tabindex="0" role="group" aria-label="Como o volume final chega ao alvo"><svg viewBox="0 26 760 202" role="img" aria-label="Duas réguas em dB. O volume medido sobe em direção ao alvo, mas para antes, porque o pico chega perto do teto."><path d="M110 34L110 196" class="gra1"/><text x="110" y="220" class="mut" text-anchor="middle">−24 dB</text><path d="M266 34L266 196" class="gra1"/><text x="266" y="220" class="mut" text-anchor="middle">−18 dB</text><path d="M422 34L422 196" class="gra1"/><text x="422" y="220" class="mut" text-anchor="middle">−12 dB</text><path d="M578 34L578 196" class="gra1"/><text x="578" y="220" class="mut" text-anchor="middle">−6 dB</text><path d="M734 34L734 196" class="gra1"/><text x="734" y="220" class="mut" text-anchor="middle">0 dB</text><text x="4" y="76" class="for">Volume</text><rect x="292" y="48" width="52" height="48" rx="4" class="ambar-f"/><path d="M318 48L318 96" class="curva"/><text x="354.4" y="77" class="for">alvo</text><circle cx="175" cy="72" r="7" class="cinzaf"/><path d="M185 72L275.2 72M267.1 68.1L275.2 72L267.1 75.9" class="seta"/><circle cx="284.2" cy="72" r="7" class="ambar"/><text x="175" y="108" class="mut" text-anchor="middle">medido</text><text x="284.2" y="118" class="cla" text-anchor="middle">fica aqui</text><text x="4" y="162" class="for">Pico</text><rect x="695" y="136" width="39" height="48" rx="2" class="sai"/><path d="M695 130L695 190" class="azull"/><text x="695" y="124" class="for" text-anchor="middle">teto</text><circle cx="578" cy="160" r="7" class="cinzaf"/><path d="M588 160L678.2 160M670.1 156.1L678.2 160L670.1 163.9" class="seta"/><circle cx="687.2" cy="160" r="7" class="ambar"/><text x="632.6" y="148" class="cla" text-anchor="middle">+4,2 dB</text></svg></div>
         <figcaption><ul><li>O alvo é seu. A instalação vem com −16 LUFS e teto de −1,5 dB.</li><li>O ganho para 0,3 dB antes do teto e nunca passa de 24 dB.</li><li>Quando para antes do alvo, o resultado diz quanto faltou.</li><li>O limitador, opcional, segura só os picos e deixa o resto chegar ao alvo.</li></ul><a href="#api-nivel-audio-sequencia">Volume do MP4, em detalhe</a></figcaption>
-      </figure>
-      <h3 id="diagrama-fila">Quem usa o computador primeiro</h3>
-      <p>Todo trabalho pesado do ClipForge entra na mesma fila, venha do aplicativo ou de um agente.</p>
-      <figure class="diagrama">
-        <div class="tela-diagrama" tabindex="0" role="group" aria-label="Quem usa o computador primeiro"><svg viewBox="0 0 760 282" role="img" aria-label="À esquerda, a ordem da fila, da prévia pedida na tela à pesquisa. À direita, o trabalho só começa se processador, memória e placa de vídeo ficarem abaixo do limite."><text x="4" y="20" class="for">1. Quem vai primeiro</text><rect x="4" y="34" width="254" height="28" rx="6" class="ambar-f"/><text x="18" y="53" class="cla">Prévia pedida na tela</text><rect x="4" y="68" width="254" height="28" rx="6" class="cinza"/><text x="18" y="87" class="cla">Outras prévias</text><rect x="4" y="102" width="254" height="28" rx="6" class="cinza"/><text x="18" y="121" class="cla">Pedidos feitos no aplicativo</text><rect x="4" y="136" width="254" height="28" rx="6" class="cinza"/><text x="18" y="155" class="cla">Teste curto</text><rect x="4" y="170" width="254" height="28" rx="6" class="cinza"/><text x="18" y="189" class="cla">Entrega</text><rect x="4" y="204" width="254" height="28" rx="6" class="cinza"/><text x="18" y="223" class="cla">Vídeo longo de prova</text><rect x="4" y="238" width="254" height="28" rx="6" class="cinza"/><text x="18" y="257" class="cla">Pesquisa e medição</text><path d="M274 262L274 142M270.1 150.1L274 142L277.9 150.1" class="seta"/><text x="286" y="196" class="mut">sobe uma</text><text x="286" y="215" class="mut">classe a cada</text><text x="286" y="234" class="mut">10 min de</text><text x="286" y="253" class="mut">espera</text><text x="420" y="20" class="for">2. Cabe agora?</text><text x="420" y="50" class="tex">Processador</text><rect x="420" y="58" width="220" height="20" rx="4" class="tela"/><rect x="420" y="58" width="79.2" height="20" rx="4" class="cinzaf2"/><rect x="501.2" y="58" width="70.4" height="20" rx="4" class="ambar"/><text x="420" y="116" class="tex">Memória</text><rect x="420" y="124" width="220" height="20" rx="4" class="tela"/><rect x="420" y="124" width="105.6" height="20" rx="4" class="cinzaf2"/><rect x="527.6" y="124" width="30.8" height="20" rx="4" class="ambar"/><text x="420" y="182" class="tex">Memória da placa de vídeo</text><rect x="420" y="190" width="220" height="20" rx="4" class="tela"/><rect x="420" y="190" width="26.4" height="20" rx="4" class="cinzaf2"/><rect x="448.4" y="190" width="79.2" height="20" rx="4" class="ambar"/><path d="M607 48L607 226" class="azull"/><text x="607" y="246" class="for" text-anchor="middle">limite: 85%</text><rect x="420" y="262" width="12" height="12" rx="3" class="cinzaf2"/><text x="438" y="273" class="mut">em uso</text><rect x="500" y="262" width="12" height="12" rx="3" class="ambar"/><text x="518" y="273" class="mut">o que ele pede</text><path d="M648 140L676 140M667.9 136.1L676 140L667.9 143.9" class="seta"/><rect x="682" y="112" width="74" height="56" rx="10" class="ambar"/><text x="719" y="145" class="esc" text-anchor="middle">Roda</text></svg></div>
-        <figcaption><ul><li>Na mesma classe, passa antes quem deve terminar antes.</li><li>Um trabalho pega tudo o que pediu ou nada. Assim, dois nunca travam esperando um ao outro.</li><li>Se nada do ClipForge está rodando, ele começa logo. Só espera se outros programas já passaram do limite.</li><li>O limite de cada recurso é ajustável por computador. O padrão é <strong>85%</strong>.</li><li>Um trabalho curto, de até 60 s, pode usar uma sobra enquanto o da frente não cabe. No máximo 3 vezes seguidas.</li></ul><a href="#fila-recursos">Fila e recursos, em detalhe</a></figcaption>
       </figure>
       <h3 id="diagrama-render">Como um vídeo longo é desenhado</h3>
       <p>O vídeo é dividido em trechos com dono certo desde o começo. O mesmo pedido dá sempre os mesmos quadros.</p>
@@ -282,15 +315,57 @@
       <p>O conferidor não vê a mesma conta escrita em dois lugares sem uma dessas marcas, dois assuntos num arquivo, caminho montado durante a execução nem, em C#, uma chamada em cadeia que não escreve o nome do tipo. Isso continua com a revisão. Por dentro da cor, da base da API e da tela valem também os testes delas (<a href="#cor-codigo">cor</a>, <code>BaseBoundaryTests</code>, <a href="#tela-pastas">tela</a>).</p>
       <p id="arquitetura-api-comum"><strong>As peças comuns da API.</strong> Em <code>backend/src/ClipForge.Api/Services</code>, duas pastas são de todos os assuntos. <code>Base</code> tem as pastas do programa (<code>AppPaths</code>), a pasta das marcas (<code>BrandKits</code>), a execução e o encerramento de processos, o progresso do FFmpeg, a gravação de JSON, o arquivo conferido pela soma, a soma do conteúdo, o identificador de um pedido, o erro padrão e a leitura dos pedidos em JSON. <code>Jobs</code> tem a <a href="#fila-recursos">fila de trabalhos</a>, a descrição de um tipo de trabalho, a vez na máquina, o motivo da espera e o progresso. Nenhuma das duas conhece um assunto: a peça que precisa de um é dele. <code>GlobalUsings.cs</code>, na API e nos testes, deixa as duas à vista, sem <code>using</code> em cada arquivo. As peças que vieram da produção narrativa mantêm o nome (<code>ProductionRequestException</code>, <code>ProductionJson</code>, <code>ProductionEditorialHttp</code>), mas são de todos.</p>
       <h3 id="fila-recursos">Fila e isolamento de recursos</h3>
-      <figure class="flow-diagram">
-        <figcaption>Ciclo de um job de mídia</figcaption>
-        <ol class="flow" role="list">
-          <li class="flow-step"><strong>Pedido validado</strong><span>Persiste estado e parâmetros</span></li>
-          <li class="flow-step"><strong>Fila por tipo</strong><span>Reserva recursos e reivindica o job</span></li>
-          <li class="flow-step"><strong>Processamento</strong><span>Propaga cancelamento e valida a saída</span></li>
-          <li class="flow-step"><strong>Resultado confirmado</strong><span>Grava recibo e conclui o job</span></li>
+      <h4 id="diagrama-fila">Quem usa o computador primeiro</h4>
+      <p>Tudo o que pesa entra na mesma fila, venha do aplicativo, de um agente ou de um teste.</p>
+      <figure class="caminho" aria-label="Como a máquina decide quem usa o computador primeiro">
+        <ol class="trilho" role="list">
+          <li class="etapa juntos">
+            <a class="balao menor" href="#api" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM9 21h6M12 17v4"/></svg><span class="fala"><strong>O aplicativo</strong><span>Você pede na tela.</span></span></a>
+            <a class="balao menor" href="#agendador-regras" style="--cor: #7c3f9e"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg><span class="fala"><strong>Os agentes</strong><span>Pedem por comando.</span></span></a>
+            <a class="balao menor" href="#agendador-regras" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l6 6"/></svg><span class="fala"><strong>Os testes</strong><span>Conferem o programa.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#agendador-regras" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l2 2 3-3M4 15l2 2 3-3M12 7h8M12 16h8"/></svg><span class="fala"><strong>Uma fila só <small>agendador</small></strong><span>Todo trabalho pesado desta máquina entra nela.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#agendador-regras" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg><span class="fala"><strong>Quem vai na frente</strong><span>Na mesma linha, passa quem termina antes.</span><span class="ordem"><span>A prévia que você pediu na tela</span><span>As outras prévias</span><span>O que você pediu no aplicativo</span><span>Teste curto</span><span>Entrega</span><span>Vídeo longo de prova</span><span>Pesquisa e medição</span></span></span></a>
+            <div class="lado esq">
+              <a class="balao menor" href="#agendador-regras" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3.5 2"/></svg><span class="fala"><strong>Esperou, subiu</strong><span>Sobe uma linha a cada 10 min.</span></span></a>
+            </div>
+            <div class="lado dir">
+              <a class="balao menor" href="#agendador-regras" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg><span class="fala"><strong>Curto usa a sobra</strong><span>Até 60 s, no máximo 3 vezes seguidas.</span></span></a>
+            </div>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#agendador-regras" style="--cor: #b8480a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><span class="fala"><strong>Cabe agora?</strong><span>Processador, memória e placa de vídeo têm de ficar abaixo de 85%.</span></span></a>
+            <div class="lado esq">
+              <a class="balao menor" href="#agendador-regras" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3.5 2"/></svg><span class="fala"><strong>Não cabe: espera</strong><span>O motivo aparece na fila.</span></span></a>
+            </div>
+            <div class="lado dir">
+              <a class="balao menor" href="#agendador-regras" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5"/></svg><span class="fala"><strong>Ouvir a fala <small>Whisper</small></strong><span>Espera antes numa fila própria, uma por vez.</span></span></a>
+            </div>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#agendador-regras" style="--cor: #277a39"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 8.5v7l6-3.5z"/></svg><span class="fala"><strong>Cabe: roda</strong><span>Ninguém é interrompido no meio.</span></span></a>
+            <div class="lado dir">
+              <a class="balao menor" href="#agendador-regras" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5ZM3 13l9 5 9-5"/></svg><span class="fala"><strong>Trabalho longo</strong><span>É feito em pedaços e pode dar a vez entre eles.</span></span></a>
+            </div>
+          </li>
+          <li class="etapa">
+            <a class="balao ponta" href="#fila-recursos" style="--cor: #277a39"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12l3 3 5-6"/></svg><span class="fala"><strong>Pronto</strong><span>Solta o lugar, e o próximo entra.</span></span></a>
+          </li>
         </ol>
+        <figcaption>
+          <details><summary>Por que um trabalho espera</summary><ul>
+            <li>A placa de vídeo faz um trabalho por vez.</li>
+            <li>Um trabalho pega tudo o que pediu ou nada. Assim, dois nunca travam esperando um ao outro.</li>
+            <li>Se nada do ClipForge está rodando, ele começa logo. Só espera se outros programas já passaram do limite.</li>
+            <li>Uma medição de velocidade está em curso, e nada novo começa até ela acabar.</li>
+            <li>O limite é ajustável por computador. O padrão é <strong>85%</strong>. Sem ajuste, roda um trabalho pesado por vez.</li>
+          </ul></details>
+        </figcaption>
       </figure>
+      <h4>As filas da API</h4>
       <p>O download tem fila própria. Transcrição e narração compartilham a reserva para modelos. Render de corte, render narrativo e de carrossel, revisão de sequência e remix de anúncios passam pelo orçamento de render. A revisão de sequência e o remix de anúncios têm um consumidor cada. Os limites gerais ficam em <a href="#configuracao">Configuração</a>.</p>
       <p id="fila-tipos"><strong>Tipo de trabalho.</strong> A <code>JobQueue</code> (<code>Services/Jobs</code>) não conhece nenhum tipo pelo nome. Cada módulo descreve o seu num <code>JobDefinition</code> e o registra ao lado dos próprios serviços (<code>AddSingleton(sp =&gt; new JobDefinition(…))</code>): quem processa, a fila em que ele espera (<code>JobLane</code>), o que ocupa da máquina (<code>JobDemand</code>: o peso no <code>HeavyWorkGate</code>, a linha de <code>job-resources.json</code> e o rótulo da memória), o que um pedido declara da própria vez (<code>TurnAsync</code>), um passo curto antes do trabalho (<code>FirstStep</code>), o que limpar depois de um cancelamento ou de uma falha (<code>CleanupAsync</code>), o que consertar ao abrir a API, antes de a fila andar (<code>RecoverAsync</code>: hoje, o corte que ficou «na fila» sem trabalho nenhum), e os trabalhos que ele deixou para depois (<code>FollowUpsAsync</code>). Para criar um tipo: acrescente o nome em <code>JobKinds</code> e a descrição no módulo; a fila não muda.</p>
       <p>Ao abrir, a API devolve à fila o que estava em andamento, qualquer que seja o tipo, e reencaminha tudo por ordem de criação. Um tipo aposentado (<code>Retired</code>, hoje só <code>analyze</code>) é cancelado com o motivo. Um tipo sem descrição, de um banco gravado por outra versão, fica na fila com um aviso no log. <code>JobDefinitionTests</code> confere que todo tipo agendado tem descrição.</p>
@@ -1172,14 +1247,55 @@
       <p><code>clipforge.motion-document</code> v2 guarda cenas, transições e áudio. Documentos v1 continuam legíveis e geram saída silenciosa. A trilha de áudio tem recorte, volume e fades próprios. A renderização fixa a versão e reaproveita o plano de recorte da prévia. Campos opcionais definem o quadro (1080 × 1350, 1080 × 1080 ou 1080 × 1920), a âncora da escala, a fonte dos kits (Exo 2 e Urbanist, servidas pela API), o peso e o alinhamento do texto. O tipo <code>pill</code> ajusta o fundo ao texto medido. Com <code>color: "bt709"</code> na raiz, o MP4 e os cards saem com a cor que o documento pediu, qualquer que seja, convertidos e marcados em BT.709. Sem o campo, vale a conversão anterior (BT.601, sem marca de matriz), e o arquivo é o mesmo de antes. Um carrossel novo, criado pela tela ou pelos scripts da Skill, nasce com o campo; editar ou salvar um antigo não o acrescenta, e a API grava o documento como o recebe. O export v2 grava um card MP4 sem áudio por cena na mesma passada, e um SVG importado vira PNG pelo Chromium local. <a href="../skills/clipforge-motion-composer/SKILL.md">Skill de Carrossel em vídeo</a></p>
       <p id="carrossel-codigo"><strong>Onde está o código.</strong> O que desenha mora em <code>carousel/</code>, que de outro módulo usa só <code>media/browser.cjs</code>, para achar o navegador: <code>canvas.mjs</code> é o desenhista, com os tipos do documento em <code>canvas.d.mts</code>; <code>motion.cjs</code> abre o Chrome, pinta os quadros com ele e chama o FFmpeg; <code>svg.cjs</code> transforma um SVG em PNG. A prévia (<code>frontend/src/motion</code>) importa só o desenhista, e a API chama os três pelo <code>MotionTools</code>. As rotas, as revisões e a fila ficam na API (<code>Services/Motion</code>), e os programas de montagem, na Skill. Uma segunda cópia do desenhista é reprovada (<a href="#arquitetura-fronteiras">fronteiras</a>), e um teste da API compara os quadros com os de uma versão congelada dele.</p>
       <h3 id="anuncios-verticais">Anúncios verticais</h3>
-      <figure class="flow-diagram">
-        <figcaption>Render de anúncios por workspace</figcaption>
-        <ol class="flow" role="list">
-          <li class="flow-step"><strong>Workspace do anúncio</strong><span>edit.json, timeline.js e kit de marca</span></li>
-          <li class="flow-step"><strong>Programa do anúncio</strong><span>Python, Chromium, FFmpeg e caches por etapa</span></li>
-          <li class="flow-step"><strong>MP4, evidências e stems</strong><span>Saída local vinculada ao workspace</span></li>
-          <li class="flow-step"><strong>API e painel</strong><span>Leitura validada, escuta e job de trilha</span></li>
+      <h4 id="caminho-anuncio">Das gravações ao MP4</h4>
+      <p>No meio, o que acontece com o anúncio. Dos lados, o que entra em cada etapa.</p>
+      <figure class="caminho" aria-label="O anúncio vertical, das gravações ao MP4">
+        <ol class="trilho" role="list">
+          <li class="etapa">
+            <a class="balao ponta" href="#midia" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3z"/></svg><span class="fala"><span class="quem voce">Você</span><strong>As gravações</strong><span>Você falando para a câmera, e o roteiro.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#transcricao" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5"/></svg><span class="fala"><span class="quem programa">ClipForge</span><strong>Ouvir as tomadas <small>Whisper</small></strong><span>Acha cada fala e o tempo das palavras.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#anuncios-verticais" style="--cor: #7c3f9e"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l2 2 3-3M4 15l2 2 3-3M12 7h8M12 16h8"/></svg><span class="fala"><span class="quem agente">Agente</span><strong>O plano</strong><span>Escolhe as melhores falas e o que aparece na tela.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao decide" href="#anuncios-verticais" style="--cor: #b8480a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12l3 3 5-6"/></svg><span class="fala"><span class="quem voce">Você</span><strong>Você aprova o plano</strong><span>Sem isso, nada é montado.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#anuncios-verticais" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span class="fala"><span class="quem programa">ClipForge</span><strong>A imagem <small>base</small></strong><span>Junta as tomadas, uma depois da outra.</span></span></a>
+            <div class="lado esq">
+              <a class="balao menor" href="#modulo-media" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21c0-5 4-7 8-7s8 2 8 7"/></svg><span class="fala"><strong>Recorte da pessoa</strong><span>Tira o fundo, quando o plano pede.</span></span></a>
+              <a class="balao menor" href="#cenario-3d-anuncio" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span class="fala"><strong>Sala 3D <small>Blender</small></strong><span>Entra atrás de você, depois do seu sim.</span></span></a>
+            </div>
+            <div class="lado dir">
+              <a class="balao menor" href="#cor-anuncio" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z"/></svg><span class="fala"><strong>Cor</strong><span>Entra aqui, em cada tomada.</span></span></a>
+            </div>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#audio" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span class="fala"><span class="quem programa">ClipForge</span><strong>O som <small>mixagem</small></strong><span>Mistura tudo e acerta o volume.</span></span></a>
+            <div class="lado esq">
+              <a class="balao menor" href="#audio" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="fala"><strong>A sua voz</strong><span>Cortada junto com a imagem.</span></span></a>
+            </div>
+            <div class="lado dir">
+              <a class="balao menor" href="#audio" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span class="fala"><strong>Música e efeitos</strong><span>A música, só depois de você ouvir.</span></span></a>
+            </div>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#anuncios-verticais" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span class="fala"><span class="quem programa">ClipForge</span><strong>A tela por cima <small>interface</small></strong><span>Desenha a legenda e os elementos do canal.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#anuncios-verticais" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5ZM3 13l9 5 9-5"/></svg><span class="fala"><span class="quem programa">ClipForge</span><strong>Juntar tudo <small>composição</small></strong><span>Imagem, tela e som viram um arquivo só.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#anuncios-verticais" style="--cor: #7c3f9e"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg><span class="fala"><span class="quem agente">Agente</span><strong>Conferir <small>revisão</small></strong><span>Vê e ouve o vídeo como quem assiste.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao ponta" href="#decisoes" style="--cor: #b8480a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12l3 3 5-6"/></svg><span class="fala"><span class="quem voce">Você</span><strong>O anúncio pronto <small>MP4</small></strong><span>Você aprova ou pede outra versão. Publicar é com você.</span></span></a>
+          </li>
         </ol>
+        <figcaption><p class="legenda-caminho"><span><span class="quem voce">Você</span> decide ou grava</span> <span><span class="quem agente">Agente</span> o Claude ou o Codex</span> <span><span class="quem programa">ClipForge</span> o programa</span></p></figcaption>
       </figure>
       <p>O programa que monta o anúncio fica em <code>verticalad/</code>, separado por assunto (<code>scripts/montagem</code>, <code>legenda</code>, <code>trilha</code>, <code>recorte</code>, <code>material</code>, <code>revisao</code> e <code>comum</code>), com o <code>renderer/</code> em Node e o <code>template/</code>. A Skill conduz o trabalho, documenta o <code>edit.json</code> e guarda os kits de marca. Todo caminho relativo do documento, inclusive <code>output</code> e <code>cover.output</code>, parte da pasta do <code>edit.json</code>. Esses dois partiam da raiz do repositório até 24/12/2026: o build avisa quando já existe arquivo no lugar antigo e não toca nele, e a API, a revisão e a troca de trilha leem a entrega antiga enquanto não há uma no lugar novo. A API valida os contratos no Core e serve os artefatos locais. As decisões de escuta ficam em <code>review/listen-decisions.json</code>. A troca de trilha é um job persistido no SQLite que remixa os stems e usa os quadros da entrega existente.</p>
       <p>O build limita render concorrente por usuário e serializa o uso do mesmo workspace. Extração de áudio, transcrição, base, mixagem, quadros de interface e imagem composta têm identidades de cache separadas. A versão v2 do documento aceita várias fontes e enquadramento por trecho. A v1 permanece legível. A cor do vídeo é a do anúncio ou a da Edição, escolhida em <a href="#cor-anuncio">um lugar só</a>. <a href="../skills/clipforge-vertical-ad/SKILL.md">Skill de Anúncios verticais</a></p>
@@ -1485,6 +1601,59 @@ python scripts/run_tests.py api -- --filter FullyQualifiedName~NarrativeParity</
       <p>O endpoint de teste <code>/api/test-providers/sandbox/performance-imports</code> gera dados sintéticos determinísticos somente após <code>testModeConfirmed=true</code>. Esses valores não são métricas reais nem previsão de alcance.</p>
 
       <h3 id="motor-animacao">Motor de animação</h3>
+      <h4 id="caminho-animacao">Do tema ao MP4</h4>
+      <p>No meio, o caminho da animação narrada. Dos lados, o que entra em cada etapa.</p>
+      <figure class="caminho" aria-label="A animação narrada, do tema ao MP4">
+        <ol class="trilho" role="list">
+          <li class="etapa">
+            <a class="balao ponta" href="#animacao-principios" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg><span class="fala"><span class="quem voce">Você</span><strong>O tema</strong><span>O assunto, para quem é e em que tela.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#animacao-principios" style="--cor: #7c3f9e"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l2 2 3-3M4 15l2 2 3-3M12 7h8M12 16h8"/></svg><span class="fala"><span class="quem agente">Agente</span><strong>A história em cenas <small>narrativa</small></strong><span>Escreve a fala e o que aparece em cada cena.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao decide" href="#animacao-principios" style="--cor: #b8480a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12l3 3 5-6"/></svg><span class="fala"><span class="quem voce">Você</span><strong>Você aprova a história</strong><span>Sem isso, nem a voz é gravada.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#animacao-voz" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="fala"><span class="quem programa">ClipForge</span><strong>A voz <small>narração</small></strong><span>Lê o texto aprovado, no seu computador.</span></span></a>
+            <div class="lado dir">
+              <a class="balao menor" href="#audio-narracao" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21c0-5 4-7 8-7s8 2 8 7"/></svg><span class="fala"><strong>Qual voz</strong><span>A sua, clonada, ou uma voz pronta.</span></span></a>
+            </div>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#transcricao" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5"/></svg><span class="fala"><span class="quem programa">ClipForge</span><strong>Conferir as palavras <small>Whisper</small></strong><span>Ouve a voz e anota o tempo de cada palavra.</span></span></a>
+            <div class="lado esq">
+              <a class="balao menor" href="#audio-narracao" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l6 6"/></svg><span class="fala"><strong>Falou errado?</strong><span>Dá para refazer só aquele trecho.</span></span></a>
+            </div>
+            <div class="lado dir">
+              <a class="balao menor decide" href="#animacao-voz" style="--cor: #b8480a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12l3 3 5-6"/></svg><span class="fala"><strong>Você ouve a voz</strong><span>Ela só vale com o seu sim.</span></span></a>
+            </div>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#animacao-documento" style="--cor: #7c3f9e"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5ZM3 13l9 5 9-5"/></svg><span class="fala"><span class="quem agente">Agente</span><strong>Montar as cenas <small>documento</small></strong><span>Prende cada movimento à palavra certa.</span></span></a>
+            <div class="lado esq">
+              <a class="balao menor" href="#animacao-catalogo" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span class="fala"><strong>Peças prontas</strong><span>Gráficos, mapas, textos e salas.</span></span></a>
+            </div>
+            <div class="lado dir">
+              <a class="balao menor" href="#animacao-audio" style="--cor: #5c5c61"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span class="fala"><strong>Música e efeitos</strong><span>Baixam quando alguém fala.</span></span></a>
+            </div>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#animacao-lint" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l6 6"/></svg><span class="fala"><span class="quem programa">ClipForge</span><strong>Conferir a tela <small>lint</small></strong><span>Texto cortado ou pequeno demais é recusado.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao decide" href="#animacao-studio" style="--cor: #b8480a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg><span class="fala"><span class="quem voce">Você</span><strong>Você vê a prévia</strong><span>Pede mudança pelo nome da cena.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao" href="#animacao-render-input" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><span class="fala"><span class="quem programa">ClipForge</span><strong>Desenhar o vídeo <small>render</small></strong><span>Quadro por quadro, na vez dele na fila.</span></span></a>
+          </li>
+          <li class="etapa">
+            <a class="balao ponta" href="#decisoes" style="--cor: #b8480a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12l3 3 5-6"/></svg><span class="fala"><span class="quem voce">Você</span><strong>A animação pronta <small>MP4</small></strong><span>Você aprova. Publicar é com você.</span></span></a>
+          </li>
+        </ol>
+        <figcaption><p class="legenda-caminho"><span><span class="quem voce">Você</span> decide ou grava</span> <span><span class="quem agente">Agente</span> o Claude ou o Codex</span> <span><span class="quem programa">ClipForge</span> o programa</span></p></figcaption>
+      </figure>
+      <h4>Como o motor se separa do resto</h4>
       <p>O motor é um módulo isolado do Carrossel em vídeo. Três contratos separam as fronteiras: o documento (autoria → API), o manifesto (pacote <code>animation/</code> → API e Core) e a entrada do renderer (API → renderer Node). A autoria por GPT/Claude usa o pacote e a importação de <a href="#animacao-intercambio">intercâmbio</a>, que carregam o documento sem mudar essa fronteira. O backend não sabe como o quadro é desenhado; o renderer não sabe de onde veio o documento. O primeiro autor é um agente, por isso todo campo é explícito, toda regra é determinística e todo erro traz código estável e caminho. As fixtures em <a href="../animation/fixtures/README.md"><code>animation/fixtures/</code></a> valem para os validadores em C# e em TypeScript, que precisam dar o mesmo resultado. As decisões de desenho (<a href="#animacao-principios">escopo e limites</a>, <a href="#animacao-pacote">pacote e determinismo</a>, <a href="#animacao-renderer">renderer</a>, <a href="#animacao-backend">backend</a>, <a href="#animacao-studio">Studio</a>, <a href="#animacao-catalogo">catálogo</a> e <a href="#animacao-voz">voz</a>) vêm antes das especificações.</p>
 
       <h4 id="animacao-principios">Escopo, decisões e limites</h4>
