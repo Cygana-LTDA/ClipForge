@@ -26,6 +26,7 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "vertical-ad": (Step("pytest", "verticalad/tests"),),
     "scene3d": (Step("pytest", "scene3d"),),
     "media": (Step("pytest", "media/tests"),),
+    "carousel": (Step("pytest", "carousel/tests"),),
     "audio": (Step("pytest", "audio/tests"),),
     # the narration is isolated from the rest of the sound: neither suite runs for a change in the other
     "narration": (Step("pytest", "audio/narracao/tests"),),
@@ -105,7 +106,7 @@ SPLITS = {
 SUITE_SECONDS = {
     "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "audio": (80, 80), "pixelstudio": (155, 350),
     "library": (5, 8), "narration": (25, 25), "worker": (15, 15), "animation-composer": (10, 10), "motion-composer": (10, 10),
-    "media": (5, 5), "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
+    "media": (5, 5), "carousel": (15, 15), "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
     "animation-render": (5, 5), "frontend": (5, 5), "animation-golden": (390, 390), "animation-transitions": (35, 35),
     "animation-integration": (140, 140), "animation-e2e": (155, 155),
 }
@@ -316,6 +317,10 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # (PERSON_FILES) and what the API copies are further down. test_suite_map.py reads who imports media/ and fails when a suite is missing
     (r"media/(?!tests/|.*\.md$)", {"vertical-ad": None, "scene3d": AD_USERS_SCENE3D, "library": None,
                                    "scripts": ["test_ad_subjects.py", "test_retrato_modulos.py", "test_suite_map.py"]}),
+    # the painter of the carousel: the API draws the video with it, and the screen draws the preview and reads the types of the document
+    (r"carousel/(?!.*\.md$)", {"carousel": None}),
+    (r"carousel/(?!tests/|.*\.md$)", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
+    (r"carousel/canvas\.(mjs|d\.mts)$", {"frontend": None}),
     (r"worker/", {"worker": None}),
     # the real errors of yt-dlp, which Python and C# must read the same way
     (r"worker/(tests/fixtures/ytdlp-errors\.json|youtube/)", {"api": ["--filter", "FullyQualifiedName~YtDlp"]}),
@@ -333,7 +338,6 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # who imports the ad from outside
     (rf"verticalad/scripts/(?!montagem/({'|'.join(AD_ASSEMBLER)})\.py$)({'|'.join(AD_SUBJECTS_SCENE3D)})/", {"scene3d": AD_USERS_SCENE3D}),
     (rf"verticalad/scripts/montagem/({'|'.join(AD_ASSEMBLER)})\.py$", {"scene3d": AD_ASSEMBLER_USERS_SCENE3D}),
-    (r"verticalad/renderer/(motion|svg)\.cjs$", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
     (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),
     (r"skills/clipforge-(motion-composer)/(?!.*\.md$)", {"motion-composer": None}),
     (r"skills/clipforge-(clips-from-video)/(?!references/|.*\.md$)", {"clip-producer": None}),
@@ -375,7 +379,8 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"animation/examples/assets/placeholder-check\.json$", {"frontend": ["tests/playerAssets.test.ts"]}),
     # the sentences of the screen for each reason of the server
     (r"backend/(src/ClipForge\.Core/Editing/EditRefusal\.cs|tests/Shared/edit-refusals\.json)$", {"frontend": ["tests/sequenceColorWords.test.ts"]}),
-    (r"frontend/src/motion/canvas\.mjs$", {"vertical-ad": ["test_motion_carousel.py"]}),
+    # its tests draw with the fonts and a logo of two brands
+    (r"skills/clipforge-vertical-ad/brands/(shiva-labs/(fonts/|logo-vertical-red\.svg$)|irisac/fonts/)", {"carousel": None}),
     (r"scene3d/(fixtures/library/library\.json|pilots/pixel-escritorio/|library/catalog\.py)", {"vertical-ad": ["test_scene3d_source.py"]}),
     (r"scene3d/(person/adlink\.py|tests/.*\.py)$", {"scripts": ["test_ad_subjects.py"]}),
     (r"backend/src/ClipForge\.Api/appsettings\.json$", {"scripts": ["test_ffmpeg_version.py"]}),
@@ -400,7 +405,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
 # What nothing tests, on purpose: texts for people, data and folders Git only keeps. Every other versioned file has a
 # rule above (test_suite_map.py reads the list from Git), so a new folder never passes in silence.
 # the packages of the exchange are what the user exported from the screen: the tests of it have their own, in animation/fixtures
-NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
+NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|(carousel|library)/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
                       r"|(.*/)?\.gitignore|\.gitattributes|dotnet-tools\.json"
                       r"|clipforge-animation-package_[^/]+_rev\d+_[^/]+\.json)$")
 

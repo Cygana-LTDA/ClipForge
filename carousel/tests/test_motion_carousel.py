@@ -1,5 +1,6 @@
 """Render the shared v1 painter and a v2 visual transition with frame-aligned audio."""
 import json
+import os
 import shutil
 import subprocess
 import wave
@@ -8,17 +9,25 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from test_probe import _browser
-
-MODULE = Path(__file__).resolve().parents[2]
+MODULE = Path(__file__).resolve().parents[1]
 ROOT = MODULE.parent
-RENDERER = MODULE / "renderer" / "motion.cjs"
-COMPOSITOR = ROOT / "frontend" / "src" / "motion" / "canvas.mjs"
+RENDERER = MODULE / "motion.cjs"
+COMPOSITOR = MODULE / "canvas.mjs"
+
+
+def _browser():
+    """The browser motion.cjs would open, in the same order."""
+    places = [os.environ.get("CHROME_PATH"), "C:/Program Files/Google/Chrome/Application/chrome.exe",
+              "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+              "/usr/bin/chromium", "/usr/bin/google-chrome"]
+    return next((place for place in places if place and Path(place).exists()), None)
+
+
 pytestmark = [
     pytest.mark.skipif(not shutil.which("node"), reason="Node não disponível"),
     pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="FFmpeg/FFprobe não disponíveis"),
     pytest.mark.skipif(_browser() is None, reason="Chrome/Edge não encontrado"),
-    pytest.mark.skipif(not (RENDERER.parent / "node_modules" / "puppeteer-core").exists(),
+    pytest.mark.skipif(not (MODULE / "node_modules" / "puppeteer-core").exists(),
                        reason="puppeteer-core não instalado"),
 ]
 
@@ -192,7 +201,7 @@ def test_unknown_brand_font_fails_instead_of_falling_back(tmp_path):
 
 def test_svg_logo_rasterizes_with_transparency(tmp_path):
     output = tmp_path / "logo.png"
-    result = subprocess.run(["node", str(MODULE / "renderer" / "svg.cjs"),
+    result = subprocess.run(["node", str(MODULE / "svg.cjs"),
                              str(ROOT / "skills" / "clipforge-vertical-ad" / "brands" / "shiva-labs" / "logo-vertical-red.svg"), str(output), "512"],
                             capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stderr
@@ -205,7 +214,7 @@ def test_svg_logo_rasterizes_with_transparency(tmp_path):
 
     broken = tmp_path / "broken.svg"
     broken.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
-    result = subprocess.run(["node", str(MODULE / "renderer" / "svg.cjs"), str(broken), str(tmp_path / "x.png")],
+    result = subprocess.run(["node", str(MODULE / "svg.cjs"), str(broken), str(tmp_path / "x.png")],
                             capture_output=True, text=True, timeout=60)
     assert result.returncode != 0 and "viewBox" in result.stderr
 

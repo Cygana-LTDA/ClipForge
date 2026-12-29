@@ -1,0 +1,8 @@
+{
+  "name": "clipforge-carousel",
+  "private": true,
+  "description": "Draws the video carousel frame by frame, and turns an SVG into a PNG, using the locally installed Chrome or Edge.",
+  "dependencies": {
+    "puppeteer-core": "23.11.1"
+  }
+}

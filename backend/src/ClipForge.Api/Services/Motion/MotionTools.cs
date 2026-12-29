@@ -12,9 +12,9 @@ public sealed class MotionTools(string root)
     };
 
     public string Root { get; } = Path.GetFullPath(root);
-    public string Renderer => Path.Combine(Root, "verticalad", "renderer", "motion.cjs");
-    public string SvgRasterizer => Path.Combine(Root, "verticalad", "renderer", "svg.cjs");
-    public string Compositor => Path.Combine(Root, "frontend", "src", "motion", "canvas.mjs");
+    public string Renderer => Path.Combine(Root, "carousel", "motion.cjs");
+    public string SvgRasterizer => Path.Combine(Root, "carousel", "svg.cjs");
+    public string Compositor => Path.Combine(Root, "carousel", "canvas.mjs");
 
     public static MotionTools From(IWebHostEnvironment environment) =>
         new(Path.Combine(environment.ContentRootPath, "../../.."));
