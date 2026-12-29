@@ -1,0 +1,593 @@
+<!doctype html>
+<!-- Feito por scripts/module_map.py a partir de scripts/boundaries.json. Não mude à mão. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#161617">
+<title>Por dentro do ClipForge</title>
+<link rel="icon" href="data:,">
+<style>
+/* The colours and the letters of docs/aparencia/estilo.css, copied: this page opens alone.
+   Written first as a list, which is what a phone and a browser without JavaScript show; the map comes after, for a wide screen. */
+:root {
+  color-scheme: dark;
+  --bg: #161617; --bg-2: #1f1f21; --bg-3: #2a2a2d; --line: #38383b;
+  --title: #f0f0f2; --text: #d2d2d6; --muted: #a4a4a9;
+  --accent: #ffb224; --usa: #93c0ff; --usado: #83d6a3; --fio: #85858b;
+  --font: Inter, "Segoe UI Variable Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); scroll-padding-top: 1rem; }
+body { margin: 0; min-width: 20rem; padding: 1.25rem 1.1rem 2.5rem; color: var(--text); font: 1rem/1.5 var(--font); }
+h1, h2, h3, h4, h5, p, ul { margin: 0; padding: 0; }
+h1, h2, h3, h4, h5, strong { color: var(--title); font-weight: 650; }
+h1 { font-size: 1.75rem; line-height: 1.15; letter-spacing: -.025em; }
+ul { list-style: none; }
+code { color: var(--muted); font: .84em/1.3 "Cascadia Code", "SFMono-Regular", Consolas, monospace; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: .5rem; }
+h3:focus { outline: none; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html:not(.js) :is(.so-js, .fechar) { display: none; }
+.topo p { max-width: 46rem; margin-top: .5rem; }
+.volta { display: inline-block; padding: .3rem 0; color: var(--accent); text-decoration: none; white-space: nowrap; }
+.volta:hover { text-decoration: underline; }
+.icone { flex: none; width: 2.6rem; height: 2.6rem; padding: .55rem; border-radius: .7rem; background: var(--cor); color: #fff; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The list */
+.linhas, .legenda, .com-mouse { display: none; }
+.mapa { position: relative; max-width: 46rem; margin: 1.5rem auto 0; }
+.topo { max-width: 46rem; margin: 0 auto; }
+.grupo h2 { margin: 2rem 0 .7rem; font-size: 1.15rem; }
+.grupo > ul { display: grid; gap: .7rem; }
+.balao { display: grid; grid-template-columns: auto 1fr; gap: .15rem .85rem; padding: .9rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--bg-2); color: inherit; text-decoration: none; }
+.balao .icone { grid-row: 1 / span 3; }
+.balao strong { font-size: 1.1rem; }
+.balao .nome { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .55rem; }
+.balao .conta { color: var(--muted); font-size: .9rem; }
+.ponto { padding: .8rem 1rem; border: 1px dashed var(--accent); border-radius: 1rem; }
+.ponto strong { display: block; color: var(--accent); }
+/* down the path of the video, an arrow from one balloon to the next */
+.grupo:has(.ponto) > ul { gap: 1.9rem; margin: 1.9rem 0; }
+.grupo:has(.ponto) .modulo, .sai { position: relative; }
+.grupo:has(.ponto) .modulo::before, .sai::before { position: absolute; bottom: 100%; left: 0; width: 100%; color: var(--accent); font-size: 1.5rem; line-height: 1.9rem; text-align: center; content: "↓" / ""; }
+.legenda { gap: .35rem; color: var(--muted); }
+.legenda li:not(.com-mouse) { display: flex; }
+.legenda li { align-items: center; }
+.amostra { flex: none; width: 1.7rem; border-top: 2px solid var(--fio); }
+.amostra.tracejada { border-top-style: dashed; }
+.amostra.video { border-top: 4px solid var(--accent); }
+.amostra.usa { border-color: var(--usa); }
+.amostra.usado { border-color: var(--usado); }
+
+/* A module, open */
+.detalhe { padding: 1rem; border: 1px solid #5a5a60; border-radius: 1.2rem; background: var(--bg-2); }
+html:not(.js) .detalhe { margin-top: .5rem; }
+html:not(.js) .detalhe > header { display: none; }
+.detalhe > header { display: grid; grid-template-columns: auto 1fr auto; gap: .5rem .85rem; align-items: center; }
+.detalhe > header p { grid-column: 1 / -1; font-size: 1.05em; }
+.detalhe h3 { font-size: 1.45em; line-height: 1.2; letter-spacing: -.02em; }
+.fechar { grid-area: 1 / 3; align-self: start; padding: .55rem .95rem; border-radius: .7rem; background: var(--bg-3); color: var(--title); font-weight: 600; text-decoration: none; }
+.fechar:hover { background: var(--line); }
+@media (max-width: 1279px) { .js .fechar { position: fixed; right: 1.1rem; bottom: 1.1rem; z-index: 6; padding: .8rem 1.3rem; background: var(--accent); color: #1b1200; box-shadow: 0 .3rem 1.2rem #000a; } }
+.nota { margin-top: .6rem; color: var(--muted); }
+.colunas { display: flex; flex-direction: column; gap: 1.6rem; margin-top: 1.1rem; }
+/* one column: what is inside, then who it talks to, then the entries. No link changes place for the keyboard. */
+.meio { display: contents; }
+.dentro { order: -1; }
+.entradas { order: 1; }
+.detalhe h4 { margin-bottom: .5rem; font-size: 1.12em; }
+.detalhe h5 { margin: 1rem 0 .1rem; color: var(--accent); font-size: 1em; }
+.detalhe section > p { margin-bottom: .5rem; color: var(--muted); font-size: .95em; }
+.meio ul { display: grid; gap: .45rem; }
+.meio li { padding: .55rem .75rem; border-radius: .7rem; background: var(--bg-3); line-height: 1.4; }
+.meio li strong { display: block; }
+.usa h4 { color: var(--usa); }
+.usado h4 { color: var(--usado); }
+.ligacao { position: relative; margin-top: .55rem; padding: .6rem .7rem .7rem; border: 1px solid var(--line); border-left: 3px solid var(--tom); border-radius: .8rem; }
+.usa { --tom: var(--usa); }
+.usado { --tom: var(--usado); }
+.ligacao a { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; color: var(--title); font-weight: 650; text-decoration: none; }
+.ligacao a::after { margin-left: auto; color: var(--tom); font-size: 1.3em; line-height: 1; content: "›" / ""; }
+/* the reason is part of the link: who touches the text goes too */
+.ligacao a::before { position: absolute; inset: 0; border-radius: inherit; content: ""; }
+.ligacao a:hover span { text-decoration: underline; text-underline-offset: .2em; }
+.ligacao .icone { width: 2rem; height: 2rem; padding: .4rem; border-radius: .55rem; background: var(--bg-3); color: var(--tom); }
+.ligacao p { font-size: .95em; line-height: 1.42; }
+.ligacao p + p { margin-top: .4rem; padding-top: .4rem; border-top: 1px solid var(--line); }
+
+.js .modulo:not(.aberto) .detalhe { display: none; }
+.js .aberto .balao { display: none; }
+.balao, .ponto, .grupo h2, .topo, .legenda, .linhas { transition: opacity .15s; }
+.com-aberto :is(.balao, .ponto, .grupo h2, .topo, .legenda, .linhas) { opacity: .22; }
+
+@media (min-width: 1280px) {
+  .js { scrollbar-gutter: stable; }
+  .js body { padding: 1rem 1.5rem; }
+  .js .topo { display: flex; align-items: baseline; gap: 1.6rem; max-width: none; }
+  .js .topo p { max-width: none; margin: 0; }
+  .js h1 { white-space: nowrap; font-size: 1.6rem; }
+  .js main { container-type: inline-size; }
+  /* Every size of the map is in em, and the em is a slice of its width (never of the letters: zoom gives the list back). */
+  .js .mapa { --em: calc(100cqw * 100 / var(--largo)); max-width: none; height: calc(var(--alto) / 100 * var(--em)); margin-top: 1rem; font-size: var(--em); line-height: 1.32; }
+  .js .linhas { position: absolute; inset: 0 0 auto; display: block; width: 100%; height: calc(var(--alto) / 100 * 1em); overflow: visible; fill: none; stroke: var(--fio); stroke-width: 1.5; }
+  .js :is(.balao, .ponto, .legenda) { position: absolute; left: calc(var(--x) / 100 * 1em); top: calc(var(--y) / 100 * 1em); width: calc(var(--balao) / 100 * 1em); height: calc(var(--altura) / 100 * 1em); margin: 0; }
+  .js .grupo h2 { position: absolute; left: calc(var(--x) / 100 * var(--em)); top: calc(var(--y) / 100 * var(--em)); display: flex; align-items: center; width: calc(8.2 * var(--em)); height: calc(var(--altura) / 100 * var(--em)); margin: 0; font-size: 1.12em; line-height: 1.25; }
+  .js .segundo h2 { justify-content: flex-end; width: calc(var(--balao) / 100 * var(--em)); padding-left: 5em; text-align: right; }
+  .js .balao { grid-template: auto 1fr / auto 1fr; gap: .5em .7em; align-items: center; padding: .7em .8em; border-radius: 1em; transition: opacity .15s, border-color .15s, background .15s; }
+  .js .balao:hover, .js .balao:focus-visible { background: var(--bg-3); }
+  .js .balao .icone { grid-row: 1; width: 2.5em; height: 2.5em; padding: .5em; border-radius: .65em; }
+  .js .balao .nome { display: block; line-height: 1.2; }
+  .js .balao strong { display: block; font-size: 1.14em; letter-spacing: -.01em; white-space: nowrap; }
+  .js .balao code { font-size: .88em; }
+  .js .balao .frase { grid-column: 1 / -1; align-self: start; }
+  .js .balao .conta { display: none; }
+  .js .grupo:has(.ponto) .modulo, .js .modulo { position: static; }
+  .js .modulo::before, .js .sai::before { display: none; }
+  .js .ponto { display: flex; flex-direction: column; justify-content: center; padding: 0 1em; }
+  .js .ponto strong { font-size: 1.14em; }
+  .js .sai { background: #ffb22414; }
+  .js .legenda { display: grid; align-content: center; gap: .35em; padding-left: .3em; font-size: 1em; }
+  .js .legenda li { gap: .5em; font-size: .94em; line-height: 1.2; }
+  .js .amostra { width: 1.5em; }
+
+  .linhas .ponta { fill: var(--fio); stroke: none; }
+  .linhas .sobe { stroke-dasharray: 5 4; }
+  .linhas .video { stroke: var(--accent); stroke-width: 4; }
+  .linhas .video .ponta { fill: var(--accent); }
+  .linhas .fio { visibility: hidden; stroke-width: 2.5; }
+  .linhas .fio.usa { visibility: visible; stroke: var(--usa); }
+  .linhas .fio.usado { visibility: visible; stroke: var(--usado); }
+  .linhas .fio.usa .ponta { fill: var(--usa); }
+  .linhas .fio.usado .ponta { fill: var(--usado); }
+  .olhando .todas, .olhando .video { opacity: .25; }
+  .olhando .modulo:not(.olhado, .usa, .usado) .balao { opacity: .35; }
+  .mapa .usa .balao { border-color: var(--usa); }
+  .mapa .usado .balao { border-color: var(--usado); }
+  .mapa .usa.usado .balao { border-color: var(--usa); box-shadow: 0 0 0 2px var(--usado); }
+  .mapa .olhado .balao { border-color: var(--title); }
+
+  /* Open, it grows over the map from its own place; page.js says from where and how far. */
+  .js .aberto .balao { display: grid; visibility: hidden; }
+  .js .detalhe { position: absolute; z-index: 5; width: min(100%, 78em); padding: 1.4em 1.6em 1.6em; border-radius: 1.4em; box-shadow: 0 1.5em 4em #000c; font-size: max(1em, 15px); line-height: 1.45; }
+  .js .detalhe > header { position: sticky; top: 0; z-index: 1; grid-template-columns: auto auto 1fr auto; gap: 0 1em; margin: -1.4em -1.6em 0; padding: 1.4em 1.6em .8em; border-radius: 1.4em 1.4em 0 0; background: var(--bg-2); }
+  .js .detalhe > header p { grid-column: 3; padding-left: .6em; }
+  .js .fechar { grid-area: 1 / 4; align-self: center; }
+  .js .colunas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr) minmax(0, 1fr); gap: 2.6em; align-items: start; margin-top: .5em; }
+  .js .meio { display: grid; gap: 1.4em; padding: 1.1em 1.2em 1.2em; border-radius: 1.1em; background: var(--bg); }
+  .js .meio ul { grid-template-columns: 1fr 1fr; }
+  .js .ligacao { border-left: 1px solid var(--line); }
+  .js .ligacao a { min-height: 2.2em; }
+  /* the arrow of each link, in the space between the columns: into the module on the left, out of it on the right */
+  .js .ligacao::before { position: absolute; top: 1.75em; width: 2.1em; border-top: 2px solid var(--tom); content: ""; }
+  .js .ligacao::after { position: absolute; top: calc(1.75em + 1px); width: .62em; height: .62em; border: solid var(--tom); border-width: 2px 2px 0 0; transform: translateY(-50%) rotate(45deg); content: ""; }
+  .js .usado .ligacao::before { left: calc(100% + 1px); }
+  .js .usado .ligacao::after { left: calc(100% + 1.5em); }
+  .js .usa .ligacao::before { right: calc(100% + 1px); }
+  .js .usa .ligacao::after { right: calc(100% + .1em); }
+}
+@media (min-width: 1280px) and (hover: hover) { .legenda .com-mouse { display: flex; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+<header class="topo">
+<a class="volta" href="index.html#modulos">‹ Documentação</a>
+<h1>Por dentro do ClipForge</h1>
+<p>Cada balão é um módulo: uma parte do programa com um trabalho só. <span class="so-js">Escolha um balão para ver o que há dentro dele e com quem ele fala.</span></p>
+</header>
+<main>
+<div class="mapa" style="--largo:9300;--alto:4557.1;--balao:1514.3;--altura:871.4">
+<svg class="linhas" viewBox="0 0 1302 638" aria-hidden="true">
+<g class="todas"><path class="desce" d="M244 138V166M244 288V332M244 454V498M244 620V632M442 122V138M482 122V166M482 288V332M482 454V498M595 138V470M720 122V138M720 304V332M720 470V498M918 288V304M918 620V632M958 122V138M958 304V332M958 454V498M1196 304V332M1196 454V470M826 75H852M244 138H958M350 241H376M350 255H376M244 304H1196M350 407H376M350 421H376M244 470H1196M244 632H918"/><path class="sobe" d="M284 150V166M284 288V332M284 482V498M522 150V166M522 288V332M607 150V482M760 316V332M998 122V150M998 288V316M998 482V498M284 150H998M284 316H998M284 482H998"/>
+<path class="ponta" d="M1196 332L1191.8 325L1200.2 325ZM244 166L239.8 159L248.2 159ZM244 332L239.8 325L248.2 325ZM244 498L239.8 491L248.2 491ZM284 288L288.2 295L279.8 295ZM350 255L357 259.2L357 250.8ZM350 421L357 425.2L357 416.8ZM376 241L369 236.8L369 245.2ZM376 407L369 402.8L369 411.2ZM442 122L446.2 129L437.8 129ZM482 166L477.8 159L486.2 159ZM482 332L477.8 325L486.2 325ZM482 498L477.8 491L486.2 491ZM522 288L526.2 295L517.8 295ZM720 332L715.8 325L724.2 325ZM720 498L715.8 491L724.2 491ZM852 75L845 70.8L845 79.2ZM918 288L922.2 295L913.8 295ZM918 620L922.2 627L913.8 627ZM958 332L953.8 325L962.2 325ZM958 498L953.8 491L962.2 491ZM998 122L1002.2 129L993.8 129ZM998 288L1002.2 295L993.8 295Z"/></g>
+<g class="video"><path d="M350 51H376M588 51H614M826 51H852M1064 51H1090"/><path class="ponta" d="M376 51L366 45L366 57ZM614 51L604 45L604 57ZM852 51L842 45L842 57ZM1090 51L1080 45L1080 57Z"/></g>
+<g class="fio" data-de="animation" data-para="backend"><path d="M760 332L760 323Q760 316 753 316L614 316Q607 316 607 309L607 157Q607 150 614 150L991 150Q998 150 998 143L998 122"/><path class="ponta" d="M998 122L1002.8 130L993.2 130Z"/></g>
+<g class="fio" data-de="animation" data-para="skills"><path d="M760 332L760 323Q760 316 753 316L291 316Q284 316 284 309L284 288"/><path class="ponta" d="M284 288L288.8 296L279.2 296Z"/></g>
+<g class="fio" data-de="audio" data-para="backend"><path d="M284 498L284 489Q284 482 291 482L600 482Q607 482 607 475L607 157Q607 150 614 150L991 150Q998 150 998 143L998 122"/><path class="ponta" d="M998 122L1002.8 130L993.2 130Z"/></g>
+<g class="fio" data-de="audio" data-para="scheduler"><path d="M244 620L244 626Q244 632 251 632L911 632Q918 632 918 626L918 620"/><path class="ponta" d="M918 620L922.8 628L913.2 628Z"/></g>
+<g class="fio" data-de="backend" data-para="animation"><path d="M958 122L958 131Q958 138 951 138L602 138Q595 138 595 145L595 297Q595 304 602 304L713 304Q720 304 720 311L720 332"/><path class="ponta" d="M720 332L715.2 324L724.8 324Z"/></g>
+<g class="fio" data-de="backend" data-para="audio"><path d="M958 122L958 131Q958 138 951 138L602 138Q595 138 595 145L595 463Q595 470 588 470L251 470Q244 470 244 477L244 498"/><path class="ponta" d="M244 498L239.2 490L248.8 490Z"/></g>
+<g class="fio" data-de="backend" data-para="carousel"><path d="M958 122L958 131Q958 138 951 138L602 138Q595 138 595 145L595 297Q595 304 602 304L1189 304Q1196 304 1196 311L1196 332"/><path class="ponta" d="M1196 332L1191.2 324L1200.8 324Z"/></g>
+<g class="fio" data-de="backend" data-para="library"><path d="M958 122L958 131Q958 138 951 138L489 138Q482 138 482 145L482 166"/><path class="ponta" d="M482 166L477.2 158L486.8 158Z"/></g>
+<g class="fio" data-de="backend" data-para="media"><path d="M958 122L958 131Q958 138 951 138L602 138Q595 138 595 145L595 463Q595 470 588 470L489 470Q482 470 482 477L482 498"/><path class="ponta" d="M482 498L477.2 490L486.8 490Z"/></g>
+<g class="fio" data-de="backend" data-para="scheduler"><path d="M958 122L958 131Q958 138 951 138L602 138Q595 138 595 145L595 463Q595 470 602 470L951 470Q958 470 958 477L958 498"/><path class="ponta" d="M958 498L953.2 490L962.8 490Z"/></g>
+<g class="fio" data-de="backend" data-para="skills"><path d="M958 122L958 131Q958 138 951 138L251 138Q244 138 244 145L244 166"/><path class="ponta" d="M244 166L239.2 158L248.8 158Z"/></g>
+<g class="fio" data-de="backend" data-para="verticalad"><path d="M958 122L958 131Q958 138 951 138L602 138Q595 138 595 145L595 297Q595 304 588 304L251 304Q244 304 244 311L244 332"/><path class="ponta" d="M244 332L239.2 324L248.8 324Z"/></g>
+<g class="fio" data-de="backend" data-para="worker"><path d="M958 122L958 131Q958 138 951 138L449 138Q442 138 442 131L442 122"/><path class="ponta" d="M442 122L446.8 130L437.2 130Z"/></g>
+<g class="fio" data-de="carousel" data-para="media"><path d="M1196 454L1196 463Q1196 470 1189 470L489 470Q482 470 482 477L482 498"/><path class="ponta" d="M482 498L477.2 490L486.8 490Z"/></g>
+<g class="fio" data-de="frontend" data-para="animation"><path d="M720 122L720 131Q720 138 713 138L602 138Q595 138 595 145L595 297Q595 304 602 304L713 304Q720 304 720 311L720 332"/><path class="ponta" d="M720 332L715.2 324L724.8 324Z"/></g>
+<g class="fio" data-de="frontend" data-para="backend"><path d="M826 75L852 75"/><path class="ponta" d="M852 75L844 70.2L844 79.8Z"/></g>
+<g class="fio" data-de="frontend" data-para="carousel"><path d="M720 122L720 131Q720 138 713 138L602 138Q595 138 595 145L595 297Q595 304 602 304L1189 304Q1196 304 1196 311L1196 332"/><path class="ponta" d="M1196 332L1191.2 324L1200.8 324Z"/></g>
+<g class="fio" data-de="frontend" data-para="skills"><path d="M720 122L720 131Q720 138 713 138L251 138Q244 138 244 145L244 166"/><path class="ponta" d="M244 166L239.2 158L248.8 158Z"/></g>
+<g class="fio" data-de="library" data-para="animation"><path d="M482 288L482 297Q482 304 489 304L713 304Q720 304 720 311L720 332"/><path class="ponta" d="M720 332L715.2 324L724.8 324Z"/></g>
+<g class="fio" data-de="library" data-para="audio"><path d="M482 288L482 297Q482 304 489 304L588 304Q595 304 595 311L595 463Q595 470 588 470L251 470Q244 470 244 477L244 498"/><path class="ponta" d="M244 498L239.2 490L248.8 490Z"/></g>
+<g class="fio" data-de="library" data-para="backend"><path d="M522 166L522 157Q522 150 529 150L991 150Q998 150 998 143L998 122"/><path class="ponta" d="M998 122L1002.8 130L993.2 130Z"/></g>
+<g class="fio" data-de="library" data-para="media"><path d="M482 288L482 297Q482 304 489 304L588 304Q595 304 595 311L595 463Q595 470 588 470L489 470Q482 470 482 477L482 498"/><path class="ponta" d="M482 498L477.2 490L486.8 490Z"/></g>
+<g class="fio" data-de="library" data-para="pixelstudio"><path d="M482 288L482 297Q482 304 489 304L951 304Q958 304 958 311L958 332"/><path class="ponta" d="M958 332L953.2 324L962.8 324Z"/></g>
+<g class="fio" data-de="library" data-para="scene3d"><path d="M482 288L482 297Q482 304 482 304L482 304Q482 304 482 311L482 332"/><path class="ponta" d="M482 332L477.2 324L486.8 324Z"/></g>
+<g class="fio" data-de="library" data-para="skills"><path d="M376 255L350 255"/><path class="ponta" d="M350 255L358 259.8L358 250.2Z"/></g>
+<g class="fio" data-de="library" data-para="verticalad"><path d="M482 288L482 297Q482 304 475 304L251 304Q244 304 244 311L244 332"/><path class="ponta" d="M244 332L239.2 324L248.8 324Z"/></g>
+<g class="fio" data-de="pixelstudio" data-para="audio"><path d="M958 454L958 463Q958 470 951 470L251 470Q244 470 244 477L244 498"/><path class="ponta" d="M244 498L239.2 490L248.8 490Z"/></g>
+<g class="fio" data-de="pixelstudio" data-para="formats"><path d="M958 454L958 463Q958 470 951 470L727 470Q720 470 720 477L720 498"/><path class="ponta" d="M720 498L715.2 490L724.8 490Z"/></g>
+<g class="fio" data-de="pixelstudio" data-para="scheduler"><path d="M958 454L958 463Q958 470 958 470L958 470Q958 470 958 477L958 498"/><path class="ponta" d="M958 498L953.2 490L962.8 490Z"/></g>
+<g class="fio" data-de="scene3d" data-para="audio"><path d="M482 454L482 463Q482 470 475 470L251 470Q244 470 244 477L244 498"/><path class="ponta" d="M244 498L239.2 490L248.8 490Z"/></g>
+<g class="fio" data-de="scene3d" data-para="formats"><path d="M482 454L482 463Q482 470 489 470L713 470Q720 470 720 477L720 498"/><path class="ponta" d="M720 498L715.2 490L724.8 490Z"/></g>
+<g class="fio" data-de="scene3d" data-para="media"><path d="M482 454L482 463Q482 470 482 470L482 470Q482 470 482 477L482 498"/><path class="ponta" d="M482 498L477.2 490L486.8 490Z"/></g>
+<g class="fio" data-de="scene3d" data-para="scheduler"><path d="M482 454L482 463Q482 470 489 470L951 470Q958 470 958 477L958 498"/><path class="ponta" d="M958 498L953.2 490L962.8 490Z"/></g>
+<g class="fio" data-de="scene3d" data-para="skills"><path d="M522 332L522 323Q522 316 515 316L291 316Q284 316 284 309L284 288"/><path class="ponta" d="M284 288L288.8 296L279.2 296Z"/></g>
+<g class="fio" data-de="scene3d" data-para="verticalad"><path d="M376 421L350 421"/><path class="ponta" d="M350 421L358 425.8L358 416.2Z"/></g>
+<g class="fio" data-de="scheduler" data-para="scripts"><path d="M998 498L998 489Q998 482 991 482L614 482Q607 482 607 475L607 323Q607 316 614 316L991 316Q998 316 998 309L998 288"/><path class="ponta" d="M998 288L1002.8 296L993.2 296Z"/></g>
+<g class="fio" data-de="skills" data-para="animation"><path d="M244 288L244 297Q244 304 251 304L713 304Q720 304 720 311L720 332"/><path class="ponta" d="M720 332L715.2 324L724.8 324Z"/></g>
+<g class="fio" data-de="skills" data-para="audio"><path d="M244 288L244 297Q244 304 251 304L588 304Q595 304 595 311L595 463Q595 470 588 470L251 470Q244 470 244 477L244 498"/><path class="ponta" d="M244 498L239.2 490L248.8 490Z"/></g>
+<g class="fio" data-de="skills" data-para="backend"><path d="M284 166L284 157Q284 150 291 150L991 150Q998 150 998 143L998 122"/><path class="ponta" d="M998 122L1002.8 130L993.2 130Z"/></g>
+<g class="fio" data-de="skills" data-para="formats"><path d="M244 288L244 297Q244 304 251 304L588 304Q595 304 595 311L595 463Q595 470 602 470L713 470Q720 470 720 477L720 498"/><path class="ponta" d="M720 498L715.2 490L724.8 490Z"/></g>
+<g class="fio" data-de="skills" data-para="library"><path d="M350 241L376 241"/><path class="ponta" d="M376 241L368 236.2L368 245.8Z"/></g>
+<g class="fio" data-de="skills" data-para="media"><path d="M244 288L244 297Q244 304 251 304L588 304Q595 304 595 311L595 463Q595 470 588 470L489 470Q482 470 482 477L482 498"/><path class="ponta" d="M482 498L477.2 490L486.8 490Z"/></g>
+<g class="fio" data-de="skills" data-para="pixelstudio"><path d="M244 288L244 297Q244 304 251 304L951 304Q958 304 958 311L958 332"/><path class="ponta" d="M958 332L953.2 324L962.8 324Z"/></g>
+<g class="fio" data-de="skills" data-para="scene3d"><path d="M244 288L244 297Q244 304 251 304L475 304Q482 304 482 311L482 332"/><path class="ponta" d="M482 332L477.2 324L486.8 324Z"/></g>
+<g class="fio" data-de="skills" data-para="scheduler"><path d="M244 288L244 297Q244 304 251 304L588 304Q595 304 595 311L595 463Q595 470 602 470L951 470Q958 470 958 477L958 498"/><path class="ponta" d="M958 498L953.2 490L962.8 490Z"/></g>
+<g class="fio" data-de="skills" data-para="scripts"><path d="M244 288L244 297Q244 304 251 304L911 304Q918 304 918 297L918 288"/><path class="ponta" d="M918 288L922.8 296L913.2 296Z"/></g>
+<g class="fio" data-de="skills" data-para="verticalad"><path d="M244 288L244 297Q244 304 244 304L244 304Q244 304 244 311L244 332"/><path class="ponta" d="M244 332L239.2 324L248.8 324Z"/></g>
+<g class="fio" data-de="verticalad" data-para="audio"><path d="M244 454L244 463Q244 470 244 470L244 470Q244 470 244 477L244 498"/><path class="ponta" d="M244 498L239.2 490L248.8 490Z"/></g>
+<g class="fio" data-de="verticalad" data-para="backend"><path d="M284 332L284 323Q284 316 291 316L600 316Q607 316 607 309L607 157Q607 150 614 150L991 150Q998 150 998 143L998 122"/><path class="ponta" d="M998 122L1002.8 130L993.2 130Z"/></g>
+<g class="fio" data-de="verticalad" data-para="formats"><path d="M244 454L244 463Q244 470 251 470L713 470Q720 470 720 477L720 498"/><path class="ponta" d="M720 498L715.2 490L724.8 490Z"/></g>
+<g class="fio" data-de="verticalad" data-para="library"><path d="M284 332L284 323Q284 316 291 316L515 316Q522 316 522 309L522 288"/><path class="ponta" d="M522 288L526.8 296L517.2 296Z"/></g>
+<g class="fio" data-de="verticalad" data-para="media"><path d="M244 454L244 463Q244 470 251 470L475 470Q482 470 482 477L482 498"/><path class="ponta" d="M482 498L477.2 490L486.8 490Z"/></g>
+<g class="fio" data-de="verticalad" data-para="scene3d"><path d="M350 407L376 407"/><path class="ponta" d="M376 407L368 402.2L368 411.8Z"/></g>
+<g class="fio" data-de="verticalad" data-para="scheduler"><path d="M244 454L244 463Q244 470 251 470L951 470Q958 470 958 477L958 498"/><path class="ponta" d="M958 498L953.2 490L962.8 490Z"/></g>
+<g class="fio" data-de="verticalad" data-para="skills"><path d="M284 332L284 323Q284 316 284 316L284 316Q284 316 284 309L284 288"/><path class="ponta" d="M284 288L288.8 296L279.2 296Z"/></g>
+<g class="fio" data-de="worker" data-para="media"><path d="M482 122L482 131Q482 138 489 138L588 138Q595 138 595 145L595 463Q595 470 588 470L489 470Q482 470 482 477L482 498"/><path class="ponta" d="M482 498L477.2 490L486.8 490Z"/></g>
+</svg>
+<section class="grupo" style="--cor:#0a63c9"><h2 style="--x:0;--y:0">O caminho do vídeo</h2>
+<p class="ponto entra" style="--x:985.7;--y:0"><strong>A gravação entra</strong> <span>Do computador ou de um link.</span></p>
+<ul>
+<li class="modulo" data-modulo="worker">
+<a class="balao" href="#modulo-worker" style="--x:2685.7;--y:0"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12.5h5"/></svg><span class="nome"><strong>Leitura do vídeo</strong> <code>worker</code></span> <span class="frase">Ouve a gravação e escreve cada palavra, com o tempo em que foi dita.</span> <span class="conta">Usa: Kit de vídeo. Usado por 1.</span></a>
+<article class="detalhe" id="modulo-worker" aria-labelledby="nome-worker">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12.5h5"/></svg><div><h3 id="nome-worker" tabindex="-1">Leitura do vídeo</h3> <code>pasta worker/</code></div><p>Ouve a gravação e escreve cada palavra, com o tempo em que foi dita.</p><a class="fechar" href="#modulos">Fechar</a></header>
+
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="backend -&gt; worker">A Central manda escrever a fala, recortar a pessoa, achar o rosto e testar se os links do YouTube funcionam.</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><ul><li><strong>Fala em texto</strong> <span>Escreve o que foi dito e marca o começo e o fim de cada palavra.</span></li><li><strong>Recorte da pessoa</strong> <span>Separa a pessoa do fundo, para a Edição.</span></li><li><strong>Rosto</strong> <span>Diz onde o rosto está, para a câmera acompanhar.</span></li><li><strong>Teste dos links</strong> <span>Vê uma vez por dia se ainda dá para baixar vídeos do YouTube.</span></li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Este módulo não tem uma entrada combinada: quem precisa dele usa direto as partes de dentro.</p></section></div>
+<section class="usa"><h4>O que ele usa</h4><div class="ligacao"><a href="#modulo-media"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM6.5 19c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"/></svg><span>Kit de vídeo</span></a><p data-liga="worker -&gt; media">É o Kit que recorta a pessoa e acha o rosto dela. A Leitura só faz o pedido, para a Edição.</p></div></section>
+</div>
+</article>
+</li>
+<li class="modulo" data-modulo="frontend">
+<a class="balao" href="#modulo-frontend" style="--x:4385.7;--y:0"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM12 16v4M8 20h8"/></svg><span class="nome"><strong>Tela</strong> <code>frontend</code></span> <span class="frase">O que você vê e clica no navegador: projetos, edição e prévias.</span> <span class="conta">Usa: Animação, Carrossel, Central e Guias dos agentes.</span></a>
+<article class="detalhe" id="modulo-frontend" aria-labelledby="nome-frontend">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM12 16v4M8 20h8"/></svg><div><h3 id="nome-frontend" tabindex="-1">Tela</h3> <code>pasta frontend/</code></div><p>O que você vê e clica no navegador: projetos, edição e prévias.</p><a class="fechar" href="#modulos">Fechar</a></header>
+<p class="nota">Nenhum módulo usa a Tela: quem a usa é você.</p>
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><p>Nenhum outro módulo usa este.</p></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><h5>Editar</h5><ul><li><strong>Projetos</strong> <span>A lista de projetos e a entrada de vídeos, do computador ou de um link.</span></li><li><strong>Página da Edição</strong> <span>A mesa de trabalho: o vídeo, a fala escrita e os cortes.</span></li><li><strong>Linha do tempo</strong> <span>A montagem do vídeo: trechos, legenda, zoom, imagens por cima, acabamento e prévias.</span></li><li><strong>Corte curto</strong> <span>Os trechos sugeridos e a aparência de cada corte.</span></li><li><strong>Cor</strong> <span>O painel de cor.</span></li><li><strong>Som</strong> <span>Música, voz e volume da edição, e a etapa de narração.</span></li></ul><h5>Criar outros vídeos</h5><ul><li><strong>Animação</strong> <span>O estúdio de animação, com prévia ao vivo.</span></li><li><strong>Carrossel</strong> <span>Os cartões animados.</span></li><li><strong>Anúncios</strong> <span>Os anúncios prontos, a música e as vozes de cada um.</span></li><li><strong>Produção narrativa</strong> <span>O vídeo narrado deitado, etapa por etapa.</span></li></ul><h5>Ter ideias e achar material</h5><ul><li><strong>Radar</strong> <span>O que está em alta e os concorrentes.</span></li><li><strong>Oportunidades e planos</strong> <span>As ideias de vídeo e o plano de cada uma.</span></li><li><strong>Acervo</strong> <span>A Biblioteca, com imagem e busca.</span></li></ul><h5>De todas as páginas</h5><ul><li><strong>Peças comuns</strong> <span>Menu, avisos de espera e os formatos que todas as páginas usam.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><div class="ligacao"><a href="#modulo-animation"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 8.5v7l6-3.5z"/></svg><span>Animação</span></a><p data-liga="frontend -&gt; animation">A Tela toca a animação com o mesmo tocador que faz o vídeo, para a prévia ser igual ao resultado.</p></div><div class="ligacao"><a href="#modulo-carousel"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10v14H7zM4 7v10M20 7v10"/></svg><span>Carrossel</span></a><p data-liga="frontend -&gt; carousel">A prévia do carrossel é pintada pelo mesmo desenhista que faz o vídeo.</p></div><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="frontend -&gt; backend">Tudo o que você faz na Tela vira um pedido à Central, que guarda, calcula e responde.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="frontend -&gt; skills/*">A Tela procura as letras das marcas em qualquer guia que tenha marcas guardadas.</p><p data-liga="frontend -&gt; skills/clipforge-vertical-ad">As prévias usam as letras das marcas, que ficam junto do guia do anúncio.</p></div></section>
+</div>
+</article>
+</li>
+<li class="modulo" data-modulo="backend">
+<a class="balao" href="#modulo-backend" style="--x:6085.7;--y:0"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span class="nome"><strong>Central</strong> <code>backend</code></span> <span class="frase">Guarda os projetos, faz as contas da edição e monta o vídeo final.</span> <span class="conta">Usa: Animação, Anúncio vertical, Biblioteca, Carrossel, Fila da máquina, Guias dos agentes, Kit de vídeo, Leitura do vídeo e Som. Usado por 6.</span></a>
+<article class="detalhe" id="modulo-backend" aria-labelledby="nome-backend">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><div><h3 id="nome-backend" tabindex="-1">Central</h3> <code>pasta backend/</code></div><p>Guarda os projetos, faz as contas da edição e monta o vídeo final.</p><a class="fechar" href="#modulos">Fechar</a></header>
+
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-animation"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 8.5v7l6-3.5z"/></svg><span>Animação</span></a><p data-liga="animation -&gt; backend">Um comando da Animação guarda um exemplo pronto na Central, para você abrir na Tela.</p></div><div class="ligacao"><a href="#modulo-verticalad"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span>Anúncio vertical</span></a><p data-liga="verticalad -&gt; backend">A cor do anúncio sai da mesma conta da Edição, que mora na Central.</p></div><div class="ligacao"><a href="#modulo-library"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></svg><span>Biblioteca</span></a><p data-liga="library -&gt; backend">A Biblioteca anota as vozes de narração, que estão escritas na Central.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="skills -&gt; backend">Os guias de cortes, edição, animação, carrossel, narração e vídeo narrado fazem os mesmos pedidos que a Tela faz.</p></div><div class="ligacao"><a href="#modulo-audio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span>Som</span></a><p data-liga="audio -&gt; backend">Para comparar duas vozes, o Som pede à Central falas de teste, pelo mesmo caminho da narração de verdade.</p></div><div class="ligacao"><a href="#modulo-frontend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM12 16v4M8 20h8"/></svg><span>Tela</span></a><p data-liga="frontend -&gt; backend">Tudo o que você faz na Tela vira um pedido à Central, que guarda, calcula e responde.</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><h5>As contas e as regras (Core)</h5><p>Só calcula. Não abre arquivo nem internet, então a mesma conta dá sempre o mesmo resultado.</p><ul><li><strong>Edição</strong> <span>Cortes, enquadramento, legenda, títulos, imagens por cima e música.</span></li><li><strong>Cor</strong> <span>Corrige a cor e dá um estilo, como o de filme.</span></li><li><strong>Fala e trechos</strong> <span>Usa o tempo de cada palavra para achar onde um trecho começa e acaba.</span></li><li><strong>Animação</strong> <span>Confere se o pedido de uma animação está certo.</span></li><li><strong>Movimento</strong> <span>Como uma coisa anda, cresce e para na tela.</span></li><li><strong>Volume</strong> <span>Quanto a música abaixa quando alguém fala.</span></li><li><strong>Anúncio</strong> <span>Confere o roteiro de montagem de um anúncio.</span></li><li><strong>Vídeo narrado</strong> <span>A ordem das cenas de um vídeo narrado deitado.</span></li></ul><h5>Quem recebe os pedidos e faz (API)</h5><p>Atende a Tela e os agentes, guarda tudo e chama os outros módulos.</p><ul><li><strong>Entrada do vídeo</strong> <span>Traz o vídeo do computador ou de um link e guarda o original sem mexer nele.</span></li><li><strong>Transcrição</strong> <span>Manda transformar a fala em texto e guarda cada versão.</span></li><li><strong>Trechos e cortes</strong> <span>Recebe os trechos sugeridos e faz um vídeo curto de cada um que você aprovar.</span></li><li><strong>Edição</strong> <span>Guarda cada versão da edição e faz as prévias e o vídeo.</span></li><li><strong>Cor na edição</strong> <span>Aplica a cor em cada quadro e recorta a pessoa quando ela pede cor própria.</span></li><li><strong>Som da edição</strong> <span>Limpa a voz e guarda as músicas que você põe num vídeo.</span></li><li><strong>Narração</strong> <span>Pede a voz ao módulo Som e guarda cada parágrafo narrado.</span></li><li><strong>Animação</strong> <span>Guarda as animações e pede o vídeo ao módulo Animação.</span></li><li><strong>Carrossel</strong> <span>Guarda os cartões e pede o vídeo ao módulo Carrossel.</span></li><li><strong>Anúncios</strong> <span>Mostra os anúncios prontos e troca a música deles.</span></li><li><strong>Vídeo narrado</strong> <span>Leva um vídeo deitado da ideia ao fim: plano, pesquisa, roteiro, imagens e montagem.</span></li><li><strong>Pacote para publicar</strong> <span>Junta vídeo, título, descrição e capa. Quem publica é você.</span></li><li><strong>Radar e oportunidades</strong> <span>Guarda as pesquisas do que está em alta e as ideias de vídeo.</span></li><li><strong>Acervo</strong> <span>Entrega à Tela a lista da Biblioteca.</span></li><li><strong>Trabalhos na fila</strong> <span>Guarda cada trabalho demorado, mostra o andamento e espera a vez da máquina.</span></li><li><strong>Banco de dados</strong> <span>O caderno onde ficam projetos, versões e decisões, neste computador.</span></li><li><strong>Peças comuns</strong> <span>Pastas, arquivos e avisos de erro que todas as partes acima usam.</span></li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Uma entrada é o que um módulo combina de oferecer aos outros.</p><ul><li><strong>Um endereço que só existe dentro deste computador. Os outros mandam um pedido, e a Central responde.</strong> <span>Quem usa: Animação, Guias dos agentes, Som e Tela.</span></li><li><strong>Direto nas partes de dentro, sem uma entrada combinada.</strong> <span>Quem usa: Anúncio vertical e Biblioteca.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><div class="ligacao"><a href="#modulo-animation"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 8.5v7l6-3.5z"/></svg><span>Animação</span></a><p data-liga="backend -&gt; animation">A Central manda a Animação procurar erros e desenhar o vídeo.</p></div><div class="ligacao"><a href="#modulo-verticalad"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span>Anúncio vertical</span></a><p data-liga="backend -&gt; verticalad">Quando você troca a música de um anúncio pronto, a Central chama o programa do anúncio que faz essa troca.</p></div><div class="ligacao"><a href="#modulo-library"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></svg><span>Biblioteca</span></a><p data-liga="backend -&gt; library">A Central pede a lista, e a Tela a mostra na página Acervo.</p></div><div class="ligacao"><a href="#modulo-carousel"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10v14H7zM4 7v10M20 7v10"/></svg><span>Carrossel</span></a><p data-liga="backend -&gt; carousel">A Central pede os quadros e o vídeo do carrossel, e a troca de um desenho feito de linhas (SVG) por uma imagem comum.</p></div><div class="ligacao"><a href="#modulo-scheduler"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3.5 2"/></svg><span>Fila da máquina</span></a><p data-liga="backend -&gt; scheduler">A Central lê a mesma tabela que todos usam para saber quanto da máquina cada trabalho ocupa.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="backend -&gt; skills/clipforge-vertical-ad">A Central lê as cores, as letras e os logotipos das marcas, que ficam junto do guia do anúncio.</p></div><div class="ligacao"><a href="#modulo-media"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM6.5 19c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"/></svg><span>Kit de vídeo</span></a><p data-liga="backend -&gt; media">Na Edição, separar a pessoa do fundo e achar o rosto usam estas ferramentas. A Central leva uma cópia delas, arquivo por arquivo.</p></div><div class="ligacao"><a href="#modulo-worker"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12.5h5"/></svg><span>Leitura do vídeo</span></a><p data-liga="backend -&gt; worker">A Central manda escrever a fala, recortar a pessoa, achar o rosto e testar se os links do YouTube funcionam.</p></div><div class="ligacao"><a href="#modulo-audio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span>Som</span></a><p data-liga="backend -&gt; audio">A Central pede a narração, e o Som cria a voz.</p></div></section>
+</div>
+</article>
+</li>
+</ul>
+<p class="ponto sai" style="--x:7785.7;--y:0"><strong>O vídeo sai</strong> <span>Pronto para você publicar.</span></p></section>
+<section class="grupo" style="--cor:#7c3f9e"><h2 style="--x:0;--y:1185.7">Ajudam a começar</h2>
+<ul>
+<li class="modulo" data-modulo="skills">
+<a class="balao" href="#modulo-skills" style="--x:985.7;--y:1185.7"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span class="nome"><strong>Guias dos agentes</strong> <code>skills</code></span> <span class="frase">Ensinam os agentes de IA a fazer cada tipo de vídeo, passo a passo.</span> <span class="conta">Usa: Animação, Anúncio vertical, Biblioteca, Central, Cenário 3D, Fila da máquina, Formatos de tela, Kit de vídeo, Oficina, Pixel art e Som. Usado por 6.</span></a>
+<article class="detalhe" id="modulo-skills" aria-labelledby="nome-skills">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><div><h3 id="nome-skills" tabindex="-1">Guias dos agentes</h3> <code>pasta skills/</code></div><p>Ensinam os agentes de IA a fazer cada tipo de vídeo, passo a passo.</p><a class="fechar" href="#modulos">Fechar</a></header>
+<p class="nota">Um agente é uma inteligência artificial que trabalha por você. O guia diz o que perguntar, que módulo usar e quando esperar a sua aprovação. No projeto, os guias se chamam Skills.</p>
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-animation"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 8.5v7l6-3.5z"/></svg><span>Animação</span></a><p data-liga="animation -&gt; skills/clipforge-vertical-ad">As cores, as letras e os logotipos de cada marca ficam guardados junto do guia do anúncio, e a Animação lê dali.</p></div><div class="ligacao"><a href="#modulo-verticalad"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span>Anúncio vertical</span></a><p data-liga="verticalad -&gt; skills/clipforge-vertical-ad">O anúncio lê as cores, as letras e os logotipos das marcas, que ficam junto do guia dele. Ele ainda aceita ali o endereço antigo do programa que desenha as telas.</p></div><div class="ligacao"><a href="#modulo-library"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></svg><span>Biblioteca</span></a><p data-liga="library -&gt; skills/clipforge-vertical-ad">A Biblioteca anota as marcas: cores, letras e logotipos.</p></div><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="backend -&gt; skills/clipforge-vertical-ad">A Central lê as cores, as letras e os logotipos das marcas, que ficam junto do guia do anúncio.</p></div><div class="ligacao"><a href="#modulo-scene3d"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Cenário 3D</span></a><p data-liga="scene3d -&gt; skills/clipforge-vertical-ad">As folhas de prévia são escritas com a letra de uma das marcas.</p></div><div class="ligacao"><a href="#modulo-frontend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM12 16v4M8 20h8"/></svg><span>Tela</span></a><p data-liga="frontend -&gt; skills/*">A Tela procura as letras das marcas em qualquer guia que tenha marcas guardadas.</p><p data-liga="frontend -&gt; skills/clipforge-vertical-ad">As prévias usam as letras das marcas, que ficam junto do guia do anúncio.</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><h5>Fazer um vídeo</h5><ul><li><strong>Anúncio vertical</strong> <span>Da gravação ao vídeo em pé, com legenda e capa.</span></li><li><strong>Animação narrada</strong> <span>De um tema ao vídeo animado com voz.</span></li><li><strong>História com personagens</strong> <span>Do roteiro ao vídeo em pixel art.</span></li><li><strong>Vídeo narrado deitado</strong> <span>Pesquisa, roteiro, imagens e o pacote para publicar.</span></li><li><strong>Carrossel</strong> <span>Cartões animados para as redes.</span></li><li><strong>Sala 3D</strong> <span>Cria e ajusta o cenário atrás da pessoa.</span></li></ul><h5>Cortar e editar</h5><ul><li><strong>Cortes de um vídeo longo</strong> <span>Acha os melhores momentos e faz vídeos curtos.</span></li><li><strong>Edição</strong> <span>Monta e ajusta um vídeo na página Edição.</span></li><li><strong>Cor</strong> <span>Corrige a cor ou dá um estilo.</span></li></ul><h5>Cuidar do som</h5><ul><li><strong>Música e efeitos</strong> <span>Cria, escolhe e mistura.</span></li><li><strong>Narração</strong> <span>Gera a voz de um roteiro.</span></li></ul><h5>Ter ideias e achar material</h5><ul><li><strong>Radar</strong> <span>Pesquisa o que está em alta.</span></li><li><strong>Biblioteca</strong> <span>Procura o que já existe antes de criar.</span></li></ul><h5>Mexer no próprio sistema</h5><ul><li><strong>Motor de animação</strong> <span>Cria cenas novas e confere erros.</span></li><li><strong>Medições</strong> <span>Mede velocidade e compara vozes.</span></li><li><strong>Trabalho em equipe</strong> <span>Divide um plano entre vários agentes.</span></li></ul><h5>Também mora aqui</h5><ul><li><strong>Marcas</strong> <span>Cores, letras e logotipos de cada marca. É por causa delas que tantos módulos vêm aqui.</span></li></ul><h5>Ligações aqui dentro</h5><ul><li data-liga="skills/clipforge-motion-composer -&gt; skills/clipforge-vertical-ad">O guia do carrossel lê as cores e as letras das marcas no guia do anúncio.</li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Uma entrada é o que um módulo combina de oferecer aos outros.</p><ul><li><strong>A pasta das marcas: cores, letras e logotipos.</strong> <span>Quem usa: Animação, Anúncio vertical, Biblioteca, Central, Cenário 3D e Tela.</span></li><li><strong>Direto nas partes de dentro, sem uma entrada combinada.</strong> <span>Quem usa: Anúncio vertical.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><div class="ligacao"><a href="#modulo-animation"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 8.5v7l6-3.5z"/></svg><span>Animação</span></a><p data-liga="skills -&gt; animation">O guia do motor de animação manda rodar os comandos que testam e mostram as cenas.</p></div><div class="ligacao"><a href="#modulo-verticalad"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span>Anúncio vertical</span></a><p data-liga="skills -&gt; verticalad">O guia do anúncio diz como preparar a gravação e manda montar e revisar o vídeo por aqui.</p><p data-liga="skills/clipforge-vertical-ad -&gt; verticalad">Endereço antigo: o programa do anúncio morava dentro do guia. Quem usa o antigo é levado ao novo, até todos os computadores se atualizarem (pendência 77).</p></div><div class="ligacao"><a href="#modulo-library"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></svg><span>Biblioteca</span></a><p data-liga="skills -&gt; library">Antes de criar algo novo, os guias mandam procurar aqui se já existe.</p></div><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="skills -&gt; backend">Os guias de cortes, edição, animação, carrossel, narração e vídeo narrado fazem os mesmos pedidos que a Tela faz.</p></div><div class="ligacao"><a href="#modulo-scene3d"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Cenário 3D</span></a><p data-liga="skills -&gt; scene3d">O guia da sala 3D manda criar, mudar e mostrar a sala por aqui.</p></div><div class="ligacao"><a href="#modulo-scheduler"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3.5 2"/></svg><span>Fila da máquina</span></a><p data-liga="skills/clipforge-animation-benchmarks -&gt; scheduler">O guia das medições espera a vez: medir ao lado de outro trabalho dá número errado.</p><p data-liga="skills/clipforge-vertical-ad -&gt; scheduler">Endereço antigo: os comandos da fila moravam no guia do anúncio. Quem usa o antigo é levado ao novo (pendência 77).</p></div><div class="ligacao"><a href="#modulo-formats"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v14H3zM12 11h10v7H12z"/></svg><span>Formatos de tela</span></a><p data-liga="skills/clipforge-animation-composer -&gt; formats">O guia da animação narrada lê aqui o tamanho do vídeo, em pé ou deitado.</p></div><div class="ligacao"><a href="#modulo-media"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM6.5 19c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"/></svg><span>Kit de vídeo</span></a><p data-liga="skills/clipforge-motion-composer -&gt; media">O guia do carrossel abre o navegador deste computador para desenhar as ilustrações dos cartões.</p></div><div class="ligacao"><a href="#modulo-scripts"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2"/></svg><span>Oficina</span></a><p data-liga="skills -&gt; scripts">O guia do trabalho em equipe manda testar e guardar cada mudança com os comandos da Oficina.</p></div><div class="ligacao"><a href="#modulo-pixelstudio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5v5H4zM15 4h5v5h-5zM9 9h6v6H9zM4 15h5v5H4zM15 15h5v5h-5z"/></svg><span>Pixel art</span></a><p data-liga="skills -&gt; pixelstudio">O guia das histórias manda começar o vídeo, procurar personagens e medir as falas por aqui.</p></div><div class="ligacao"><a href="#modulo-audio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span>Som</span></a><p data-liga="skills -&gt; audio">O guia de música e efeitos manda ouvir, compor e misturar com os comandos do Som.</p><p data-liga="skills/clipforge-animation-benchmarks -&gt; audio">O guia das medições compara vozes com os textos e as medidas da narração.</p><p data-liga="skills/clipforge-animation-composer -&gt; audio">O guia da animação narrada acha no som as pausas da voz.</p><p data-liga="skills/clipforge-motion-composer -&gt; audio">O guia do carrossel mede e corta a música, com a virada no lugar, e acerta o volume.</p><p data-liga="skills/clipforge-vertical-ad -&gt; audio">Endereço antigo: o comando que fazia música morava no guia do anúncio e agora mora no Som. Quem usa o antigo é levado ao novo (pendência 77).</p></div></section>
+</div>
+</article>
+</li>
+<li class="modulo" data-modulo="library">
+<a class="balao" href="#modulo-library" style="--x:2685.7;--y:1185.7"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></svg><span class="nome"><strong>Biblioteca</strong> <code>library</code></span> <span class="frase">Mostra numa lista só tudo o que já existe para usar de novo.</span> <span class="conta">Usa: Animação, Anúncio vertical, Central, Cenário 3D, Guias dos agentes, Kit de vídeo, Pixel art e Som. Usado por 3.</span></a>
+<article class="detalhe" id="modulo-library" aria-labelledby="nome-library">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></svg><div><h3 id="nome-library" tabindex="-1">Biblioteca</h3> <code>pasta library/</code></div><p>Mostra numa lista só tudo o que já existe para usar de novo.</p><a class="fechar" href="#modulos">Fechar</a></header>
+<p class="nota">Ela só lê. Cada personagem, som ou sala continua guardado no módulo que o criou.</p>
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-verticalad"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span>Anúncio vertical</span></a><p data-liga="verticalad -&gt; library">Quando o roteiro pede um som guardado, o anúncio pergunta à Biblioteca qual é.</p></div><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="backend -&gt; library">A Central pede a lista, e a Tela a mostra na página Acervo.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="skills -&gt; library">Antes de criar algo novo, os guias mandam procurar aqui se já existe.</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><ul><li><strong>Leitores</strong> <span>Um para cada módulo: vai lá e anota o que ele tem.</span></li><li><strong>Ficha</strong> <span>O que toda peça precisa dizer: nome, dono e se pode ser usada.</span></li><li><strong>Lista</strong> <span>Junta todas as fichas e confere se alguma está errada.</span></li><li><strong>Busca</strong> <span>Procura em português e entende também o nome em inglês.</span></li><li><strong>Imagens</strong> <span>Pede ao dono da peça a imagem que falta e monta uma página com todas.</span></li><li><strong>Conferência das marcas</strong> <span>Avisa se a cor de uma marca ficou diferente entre os módulos.</span></li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Uma entrada é o que um módulo combina de oferecer aos outros.</p><ul><li><strong>Um comando só: procurar, listar ou mostrar as peças.</strong> <span>Quem usa: Anúncio vertical, Central e Guias dos agentes.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><div class="ligacao"><a href="#modulo-animation"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 8.5v7l6-3.5z"/></svg><span>Animação</span></a><p data-liga="library -&gt; animation">A Biblioteca anota as peças e as cenas que a Animação já tem e pede a imagem delas.</p></div><div class="ligacao"><a href="#modulo-verticalad"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span>Anúncio vertical</span></a><p data-liga="library -&gt; verticalad">A Biblioteca anota os estilos de legenda e as cenas do anúncio e pede a imagem deles.</p></div><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="library -&gt; backend">A Biblioteca anota as vozes de narração, que estão escritas na Central.</p></div><div class="ligacao"><a href="#modulo-scene3d"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Cenário 3D</span></a><p data-liga="library -&gt; scene3d">A Biblioteca anota as salas, os móveis e os materiais em 3D e pede a imagem deles.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="library -&gt; skills/clipforge-vertical-ad">A Biblioteca anota as marcas: cores, letras e logotipos.</p></div><div class="ligacao"><a href="#modulo-media"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM6.5 19c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"/></svg><span>Kit de vídeo</span></a><p data-liga="library -&gt; media">O Kit de vídeo diz onde fica a pasta principal do projeto, com as músicas e as vozes.</p></div><div class="ligacao"><a href="#modulo-pixelstudio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5v5H4zM15 4h5v5h-5zM9 9h6v6H9zM4 15h5v5H4zM15 15h5v5h-5z"/></svg><span>Pixel art</span></a><p data-liga="library -&gt; pixelstudio">A Biblioteca anota os personagens, os lugares e os objetos já desenhados e pede a imagem deles.</p></div><div class="ligacao"><a href="#modulo-audio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span>Som</span></a><p data-liga="library -&gt; audio">A Biblioteca anota os efeitos e as músicas que já existem.</p></div></section>
+</div>
+</article>
+</li>
+</ul></section>
+<section class="grupo segundo" style="--cor:#5c5c61"><h2 style="--x:4385.7;--y:1185.7">Cuidam do próprio sistema</h2>
+<ul>
+<li class="modulo" data-modulo="scripts">
+<a class="balao" href="#modulo-scripts" style="--x:6085.7;--y:1185.7"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2"/></svg><span class="nome"><strong>Oficina</strong> <code>scripts</code></span> <span class="frase">Instala, abre e testa o ClipForge. Não faz parte de nenhum vídeo.</span> <span class="conta">Usado por 2.</span></a>
+<article class="detalhe" id="modulo-scripts" aria-labelledby="nome-scripts">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2"/></svg><div><h3 id="nome-scripts" tabindex="-1">Oficina</h3> <code>pasta scripts/</code></div><p>Instala, abre e testa o ClipForge. Não faz parte de nenhum vídeo.</p><a class="fechar" href="#modulos">Fechar</a></header>
+<p class="nota">Para testar tudo, a Oficina conhece todos os módulos. Essas ligações são tantas que ficam fora do desenho.</p>
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-scheduler"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3.5 2"/></svg><span>Fila da máquina</span></a><p data-liga="scheduler -&gt; scripts">Só quando alguém mede um trabalho: a Fila usa a ferramenta da Oficina que acompanha tudo o que um programa abriu.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="skills -&gt; scripts">O guia do trabalho em equipe manda testar e guardar cada mudança com os comandos da Oficina.</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><ul><li><strong>Instalar e abrir</strong> <span>Prepara o computador e abre a Central e a Tela juntas.</span></li><li><strong>Testes</strong> <span>Roda os testes certos para o que mudou, sem travar o computador.</span></li><li><strong>Fiscal das ligações</strong> <span>Reprova quando um módulo passa a usar outro sem estar combinado. É de onde sai este desenho.</span></li><li><strong>Fiscal dos guias</strong> <span>Confere se os guias dos agentes estão completos e em dia.</span></li><li><strong>Trabalho em equipe</strong> <span>Deixa vários agentes mexerem no sistema sem um apagar o do outro.</span></li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Uma entrada é o que um módulo combina de oferecer aos outros.</p><ul><li><strong>A ferramenta que acompanha tudo o que um programa abriu.</strong> <span>Quem usa: Fila da máquina.</span></li><li><strong>Os comandos de abrir, testar e guardar mudanças.</strong> <span>Quem usa: Guias dos agentes.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><p>Não usa nenhum outro módulo.</p></section>
+</div>
+</article>
+</li>
+<li class="modulo" data-modulo="docs">
+<a class="balao" href="#modulo-docs" style="--x:7785.7;--y:1185.7"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg><span class="nome"><strong>Documentação</strong> <code>docs</code></span> <span class="frase">Explica como o sistema funciona e guarda o que ainda falta fazer.</span> <span class="conta">Sem ligações.</span></a>
+<article class="detalhe" id="modulo-docs" aria-labelledby="nome-docs">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg><div><h3 id="nome-docs" tabindex="-1">Documentação</h3> <code>pasta docs/</code></div><p>Explica como o sistema funciona e guarda o que ainda falta fazer.</p><a class="fechar" href="#modulos">Fechar</a></header>
+<p class="nota">Nenhum módulo precisa dela para funcionar: é para pessoas e agentes lerem.</p>
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><p>Nenhum outro módulo usa este.</p></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><ul><li><strong>Como tudo funciona</strong> <span>A página principal, com desenhos e a explicação de cada assunto.</span></li><li><strong>Edição por exemplos</strong> <span>O que dá para fazer na Edição, caso por caso.</span></li><li><strong>Pendências</strong> <span>O que falta corrigir ou decidir.</span></li><li><strong>Planos</strong> <span>As melhorias combinadas com você, etapa por etapa.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><p>Não usa nenhum outro módulo.</p></section>
+</div>
+</article>
+</li>
+</ul></section>
+<section class="grupo" style="--cor:#b8480a"><h2 style="--x:0;--y:2371.4">Fazem cada tipo de vídeo</h2>
+<ul>
+<li class="modulo" data-modulo="verticalad">
+<a class="balao" href="#modulo-verticalad" style="--x:985.7;--y:2371.4"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span class="nome"><strong>Anúncio vertical</strong> <code>verticalad</code></span> <span class="frase">Monta o vídeo em pé de uma pessoa falando, com legenda, trilha e capa.</span> <span class="conta">Usa: Biblioteca, Central, Cenário 3D, Fila da máquina, Formatos de tela, Guias dos agentes, Kit de vídeo e Som. Usado por 4.</span></a>
+<article class="detalhe" id="modulo-verticalad" aria-labelledby="nome-verticalad">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><div><h3 id="nome-verticalad" tabindex="-1">Anúncio vertical</h3> <code>pasta verticalad/</code></div><p>Monta o vídeo em pé de uma pessoa falando, com legenda, trilha e capa.</p><a class="fechar" href="#modulos">Fechar</a></header>
+
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-library"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></svg><span>Biblioteca</span></a><p data-liga="library -&gt; verticalad">A Biblioteca anota os estilos de legenda e as cenas do anúncio e pede a imagem deles.</p></div><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="backend -&gt; verticalad">Quando você troca a música de um anúncio pronto, a Central chama o programa do anúncio que faz essa troca.</p></div><div class="ligacao"><a href="#modulo-scene3d"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Cenário 3D</span></a><p data-liga="scene3d -&gt; verticalad">A pessoa, a cor e a legenda na sala são feitas pelo próprio anúncio, para a prévia ser igual ao vídeo. No teste completo, o Cenário 3D também manda montar o anúncio.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="skills -&gt; verticalad">O guia do anúncio diz como preparar a gravação e manda montar e revisar o vídeo por aqui.</p><p data-liga="skills/clipforge-vertical-ad -&gt; verticalad">Endereço antigo: o programa do anúncio morava dentro do guia. Quem usa o antigo é levado ao novo, até todos os computadores se atualizarem (pendência 77).</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><ul><li><strong>Material</strong> <span>Lê a gravação, acha quem fala e para onde a pessoa olha, e separa as tomadas.</span></li><li><strong>Montagem</strong> <span>Segue o roteiro e junta tudo, etapa por etapa, até o vídeo.</span></li><li><strong>Legenda</strong> <span>Divide a fala em pedaços e evita cobrir o rosto ou ficar atrás de botões.</span></li><li><strong>Trilha</strong> <span>Põe, mede e troca a música.</span></li><li><strong>Recorte e capa</strong> <span>Separa a pessoa do fundo e escolhe quadros para a capa.</span></li><li><strong>Revisão</strong> <span>Prévias e a lista do que olhar e ouvir antes de entregar.</span></li><li><strong>Telas animadas</strong> <span>As janelas, os botões e os textos que se mexem ao lado da pessoa.</span></li><li><strong>Regras comuns</strong> <span>O que um roteiro de anúncio pode pedir, a cor e os estilos de legenda.</span></li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Uma entrada é o que um módulo combina de oferecer aos outros.</p><ul><li><strong>O pedido de montar o anúncio.</strong> <span>Quem usa: Cenário 3D e Guias dos agentes.</span></li><li><strong>O que o Cenário 3D pode usar: onde a pessoa fica, a cor, a sombra e a legenda.</strong> <span>Quem usa: Cenário 3D.</span></li><li><strong>O pedido de trocar a música de um anúncio pronto.</strong> <span>Quem usa: Central.</span></li><li><strong>Os estilos de legenda e as cenas, para a Biblioteca ler e pedir a imagem.</strong> <span>Quem usa: Biblioteca.</span></li><li><strong>Direto nas partes de dentro, sem uma entrada combinada.</strong> <span>Quem usa: Guias dos agentes.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><div class="ligacao"><a href="#modulo-library"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></svg><span>Biblioteca</span></a><p data-liga="verticalad -&gt; library">Quando o roteiro pede um som guardado, o anúncio pergunta à Biblioteca qual é.</p></div><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="verticalad -&gt; backend">A cor do anúncio sai da mesma conta da Edição, que mora na Central.</p></div><div class="ligacao"><a href="#modulo-scene3d"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Cenário 3D</span></a><p data-liga="verticalad -&gt; scene3d">Quando o anúncio tem uma sala 3D, ele pede o desenho dela, confere se combina com a gravação e escreve os créditos dos objetos.</p></div><div class="ligacao"><a href="#modulo-scheduler"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3.5 2"/></svg><span>Fila da máquina</span></a><p data-liga="verticalad -&gt; scheduler">Montar um anúncio é pesado, então cada etapa espera a vez na fila.</p></div><div class="ligacao"><a href="#modulo-formats"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v14H3zM12 11h10v7H12z"/></svg><span>Formatos de tela</span></a><p data-liga="verticalad -&gt; formats">O anúncio confere se a legenda não fica atrás dos botões do TikTok, do Instagram e do YouTube.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="verticalad -&gt; skills/clipforge-vertical-ad">O anúncio lê as cores, as letras e os logotipos das marcas, que ficam junto do guia dele. Ele ainda aceita ali o endereço antigo do programa que desenha as telas.</p></div><div class="ligacao"><a href="#modulo-media"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM6.5 19c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"/></svg><span>Kit de vídeo</span></a><p data-liga="verticalad -&gt; media">O anúncio usa o Kit para abrir e gravar vídeos, recortar a pessoa, achar o rosto e não refazer o que já está pronto.</p></div><div class="ligacao"><a href="#modulo-audio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span>Som</span></a><p data-liga="verticalad -&gt; audio">O Som mede a fala, limpa a voz, cria os efeitos e mistura tudo com a música.</p></div></section>
+</div>
+</article>
+</li>
+<li class="modulo" data-modulo="scene3d">
+<a class="balao" href="#modulo-scene3d" style="--x:2685.7;--y:2371.4"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span class="nome"><strong>Cenário 3D</strong> <code>scene3d</code></span> <span class="frase">Constrói salas em 3D e coloca nelas a pessoa que você filmou.</span> <span class="conta">Usa: Anúncio vertical, Fila da máquina, Formatos de tela, Guias dos agentes, Kit de vídeo e Som. Usado por 3.</span></a>
+<article class="detalhe" id="modulo-scene3d" aria-labelledby="nome-scene3d">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><div><h3 id="nome-scene3d" tabindex="-1">Cenário 3D</h3> <code>pasta scene3d/</code></div><p>Constrói salas em 3D e coloca nelas a pessoa que você filmou.</p><a class="fechar" href="#modulos">Fechar</a></header>
+
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-verticalad"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span>Anúncio vertical</span></a><p data-liga="verticalad -&gt; scene3d">Quando o anúncio tem uma sala 3D, ele pede o desenho dela, confere se combina com a gravação e escreve os créditos dos objetos.</p></div><div class="ligacao"><a href="#modulo-library"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></svg><span>Biblioteca</span></a><p data-liga="library -&gt; scene3d">A Biblioteca anota as salas, os móveis e os materiais em 3D e pede a imagem deles.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="skills -&gt; scene3d">O guia da sala 3D manda criar, mudar e mostrar a sala por aqui.</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><ul><li><strong>Salas prontas</strong> <span>Os cenários de partida: sala de servidores, escritório e bancada técnica.</span></li><li><strong>Objetos e materiais</strong> <span>A lista de móveis e superfícies, com a licença e o autor de cada um.</span></li><li><strong>Pedidos de mudança</strong> <span>Cria a sala, troca um objeto de lugar, muda a luz e guarda cada versão.</span></li><li><strong>Construtor</strong> <span>Monta a sala dentro do Blender, o programa de 3D.</span></li><li><strong>Pessoa na sala</strong> <span>Coloca o recorte da pessoa no lugar certo, com sombra e luz.</span></li><li><strong>Conferência</strong> <span>Procura objeto atravessado, pessoa flutuando e cabeça cortada.</span></li><li><strong>Prévias</strong> <span>Escolhe os quadros que valem a pena mostrar e monta as folhas.</span></li><li><strong>Gravação</strong> <span>Espera a vez da placa de vídeo e desenha as imagens ou o vídeo da sala.</span></li><li><strong>Aprovação</strong> <span>Guarda as suas palavras quando você aprova uma sala.</span></li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Uma entrada é o que um módulo combina de oferecer aos outros.</p><ul><li><strong>O que o anúncio pode perguntar: a sala combina com a gravação? Quem recebe crédito?</strong> <span>Quem usa: Anúncio vertical.</span></li><li><strong>O pedido de desenhar a sala.</strong> <span>Quem usa: Anúncio vertical.</span></li><li><strong>Os comandos que o guia do Cenário 3D manda rodar.</strong> <span>Quem usa: Guias dos agentes.</span></li><li><strong>Direto nas partes de dentro, sem uma entrada combinada.</strong> <span>Quem usa: Biblioteca.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><div class="ligacao"><a href="#modulo-verticalad"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span>Anúncio vertical</span></a><p data-liga="scene3d -&gt; verticalad">A pessoa, a cor e a legenda na sala são feitas pelo próprio anúncio, para a prévia ser igual ao vídeo. No teste completo, o Cenário 3D também manda montar o anúncio.</p></div><div class="ligacao"><a href="#modulo-scheduler"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3.5 2"/></svg><span>Fila da máquina</span></a><p data-liga="scene3d -&gt; scheduler">Desenhar uma sala ocupa a placa de vídeo, então espera a vez na fila.</p></div><div class="ligacao"><a href="#modulo-formats"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v14H3zM12 11h10v7H12z"/></svg><span>Formatos de tela</span></a><p data-liga="scene3d -&gt; formats">O Cenário 3D confere se a cabeça da pessoa não fica atrás dos botões dos aplicativos.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="scene3d -&gt; skills/clipforge-vertical-ad">As folhas de prévia são escritas com a letra de uma das marcas.</p></div><div class="ligacao"><a href="#modulo-media"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM6.5 19c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"/></svg><span>Kit de vídeo</span></a><p data-liga="scene3d -&gt; media">Para pôr a pessoa na sala, ele lê a gravação, usa o recorte dela e acha o rosto.</p></div><div class="ligacao"><a href="#modulo-audio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span>Som</span></a><p data-liga="scene3d -&gt; audio">Na prévia com som, a voz fica no mesmo volume da voz do anúncio.</p></div></section>
+</div>
+</article>
+</li>
+<li class="modulo" data-modulo="animation">
+<a class="balao" href="#modulo-animation" style="--x:4385.7;--y:2371.4"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 8.5v7l6-3.5z"/></svg><span class="nome"><strong>Animação</strong> <code>animation</code></span> <span class="frase">Desenha vídeos animados e narrados: textos, mapas, gráficos e cenas.</span> <span class="conta">Usa: Central e Guias dos agentes. Usado por 4.</span></a>
+<article class="detalhe" id="modulo-animation" aria-labelledby="nome-animation">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 8.5v7l6-3.5z"/></svg><div><h3 id="nome-animation" tabindex="-1">Animação</h3> <code>pasta animation/</code></div><p>Desenha vídeos animados e narrados: textos, mapas, gráficos e cenas.</p><a class="fechar" href="#modulos">Fechar</a></header>
+
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-library"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></svg><span>Biblioteca</span></a><p data-liga="library -&gt; animation">A Biblioteca anota as peças e as cenas que a Animação já tem e pede a imagem delas.</p></div><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="backend -&gt; animation">A Central manda a Animação procurar erros e desenhar o vídeo.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="skills -&gt; animation">O guia do motor de animação manda rodar os comandos que testam e mostram as cenas.</p></div><div class="ligacao"><a href="#modulo-frontend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM12 16v4M8 20h8"/></svg><span>Tela</span></a><p data-liga="frontend -&gt; animation">A Tela toca a animação com o mesmo tocador que faz o vídeo, para a prévia ser igual ao resultado.</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><ul><li><strong>Peças</strong> <span>O que aparece na tela: textos, mapas, gráficos, setas, imagens e objetos.</span></li><li><strong>Modelos de cena</strong> <span>Cenas já montadas com as peças, prontas para receber o seu texto.</span></li><li><strong>Marcas</strong> <span>As cores, as letras e o fundo de cada marca, no jeito que a animação usa.</span></li><li><strong>Tempo e movimento</strong> <span>Quando cada coisa entra e como ela anda, do primeiro ao último quadro.</span></li><li><strong>Sons das cenas</strong> <span>Decide que efeito toca junto com cada movimento.</span></li><li><strong>Conferência</strong> <span>Procura erro antes de fazer o vídeo: texto cortado, letra pequena, coisa fora da tela.</span></li><li><strong>Tocador</strong> <span>Mostra a animação num quadro qualquer. É o mesmo na prévia e no vídeo.</span></li><li><strong>Gravação do vídeo</strong> <span>Tira a foto de cada quadro num navegador sem janela e junta tudo num vídeo.</span></li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Uma entrada é o que um módulo combina de oferecer aos outros.</p><ul><li><strong>Comandos para ver quadros, testar e criar um modelo de cena.</strong> <span>Quem usa: Guias dos agentes.</span></li><li><strong>Direto nas partes de dentro, sem uma entrada combinada.</strong> <span>Quem usa: Biblioteca, Central e Tela.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="animation -&gt; backend">Um comando da Animação guarda um exemplo pronto na Central, para você abrir na Tela.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="animation -&gt; skills/clipforge-vertical-ad">As cores, as letras e os logotipos de cada marca ficam guardados junto do guia do anúncio, e a Animação lê dali.</p></div></section>
+</div>
+</article>
+</li>
+<li class="modulo" data-modulo="pixelstudio">
+<a class="balao" href="#modulo-pixelstudio" style="--x:6085.7;--y:2371.4"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5v5H4zM15 4h5v5h-5zM9 9h6v6H9zM4 15h5v5H4zM15 15h5v5h-5z"/></svg><span class="nome"><strong>Pixel art</strong> <code>pixelstudio</code></span> <span class="frase">Faz histórias com personagens desenhados em quadradinhos.</span> <span class="conta">Usa: Fila da máquina, Formatos de tela e Som. Usado por 2.</span></a>
+<article class="detalhe" id="modulo-pixelstudio" aria-labelledby="nome-pixelstudio">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5v5H4zM15 4h5v5h-5zM9 9h6v6H9zM4 15h5v5H4zM15 15h5v5h-5z"/></svg><div><h3 id="nome-pixelstudio" tabindex="-1">Pixel art</h3> <code>pasta pixelstudio/</code></div><p>Faz histórias com personagens desenhados em quadradinhos.</p><a class="fechar" href="#modulos">Fechar</a></header>
+
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-library"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></svg><span>Biblioteca</span></a><p data-liga="library -&gt; pixelstudio">A Biblioteca anota os personagens, os lugares e os objetos já desenhados e pede a imagem deles.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="skills -&gt; pixelstudio">O guia das histórias manda começar o vídeo, procurar personagens e medir as falas por aqui.</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><ul><li><strong>Motor</strong> <span>Câmera, luz, balões, legenda e a gravação do vídeo.</span></li><li><strong>Gente</strong> <span>O corpo, o rosto, o cabelo e a roupa com que se monta uma pessoa.</span></li><li><strong>Acervo</strong> <span>Personagens, lugares, objetos, ações e efeitos já desenhados.</span></li><li><strong>Histórias</strong> <span>O que é preciso para refazer cada vídeo aprovado.</span></li><li><strong>Modelos</strong> <span>Os arquivos com que uma história nova começa.</span></li><li><strong>Comandos</strong> <span>Começar uma história, procurar um personagem, medir as falas.</span></li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Uma entrada é o que um módulo combina de oferecer aos outros.</p><ul><li><strong>Os comandos que o guia de histórias manda rodar.</strong> <span>Quem usa: Guias dos agentes.</span></li><li><strong>Direto nas partes de dentro, sem uma entrada combinada.</strong> <span>Quem usa: Biblioteca.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><div class="ligacao"><a href="#modulo-scheduler"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3.5 2"/></svg><span>Fila da máquina</span></a><p data-liga="pixelstudio -&gt; scheduler">Gravar o vídeo final da história espera a vez na fila.</p></div><div class="ligacao"><a href="#modulo-formats"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v14H3zM12 11h10v7H12z"/></svg><span>Formatos de tela</span></a><p data-liga="pixelstudio -&gt; formats">O tamanho do desenho, em pé ou deitado, vem dos Formatos de tela.</p></div><div class="ligacao"><a href="#modulo-audio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span>Som</span></a><p data-liga="pixelstudio -&gt; audio">O Som mede as falas da história e cria a música e os efeitos dela.</p></div></section>
+</div>
+</article>
+</li>
+<li class="modulo" data-modulo="carousel">
+<a class="balao" href="#modulo-carousel" style="--x:7785.7;--y:2371.4"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10v14H7zM4 7v10M20 7v10"/></svg><span class="nome"><strong>Carrossel</strong> <code>carousel</code></span> <span class="frase">Desenha os cartões animados que se passam de lado nas redes sociais.</span> <span class="conta">Usa: Kit de vídeo. Usado por 2.</span></a>
+<article class="detalhe" id="modulo-carousel" aria-labelledby="nome-carousel">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10v14H7zM4 7v10M20 7v10"/></svg><div><h3 id="nome-carousel" tabindex="-1">Carrossel</h3> <code>pasta carousel/</code></div><p>Desenha os cartões animados que se passam de lado nas redes sociais.</p><a class="fechar" href="#modulos">Fechar</a></header>
+
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="backend -&gt; carousel">A Central pede os quadros e o vídeo do carrossel, e a troca de um desenho feito de linhas (SVG) por uma imagem comum.</p></div><div class="ligacao"><a href="#modulo-frontend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM12 16v4M8 20h8"/></svg><span>Tela</span></a><p data-liga="frontend -&gt; carousel">A prévia do carrossel é pintada pelo mesmo desenhista que faz o vídeo.</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><ul><li><strong>Desenhista</strong> <span>Pinta cada cartão: fundo, texto, imagem e a passagem de um para o outro.</span></li><li><strong>Gravação do vídeo</strong> <span>Abre o navegador, pinta quadro por quadro e junta num vídeo.</span></li><li><strong>Conversor de desenho</strong> <span>Transforma um desenho feito de linhas (SVG) numa imagem comum.</span></li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Uma entrada é o que um módulo combina de oferecer aos outros.</p><ul><li><strong>O desenhista, para a prévia da Tela ser igual ao vídeo.</strong> <span>Quem usa: Central e Tela.</span></li><li><strong>O pedido de um quadro ou do vídeo inteiro.</strong> <span>Quem usa: Central.</span></li><li><strong>O pedido de converter um desenho em imagem.</strong> <span>Quem usa: Central.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><div class="ligacao"><a href="#modulo-media"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM6.5 19c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"/></svg><span>Kit de vídeo</span></a><p data-liga="carousel -&gt; media">O Carrossel desenha com o Chrome ou o Edge deste computador, e o Kit de vídeo sabe onde ele está.</p></div></section>
+</div>
+</article>
+</li>
+</ul></section>
+<section class="grupo" style="--cor:#277a39"><h2 style="--x:0;--y:3557.1">Servem a todos</h2>
+<ul>
+<li class="modulo" data-modulo="audio">
+<a class="balao" href="#modulo-audio" style="--x:985.7;--y:3557.1"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span class="nome"><strong>Som</strong> <code>audio</code></span> <span class="frase">Cria efeitos e músicas, limpa a voz, faz a narração e mistura tudo.</span> <span class="conta">Usa: Central e Fila da máquina. Usado por 6.</span></a>
+<article class="detalhe" id="modulo-audio" aria-labelledby="nome-audio">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><div><h3 id="nome-audio" tabindex="-1">Som</h3> <code>pasta audio/</code></div><p>Cria efeitos e músicas, limpa a voz, faz a narração e mistura tudo.</p><a class="fechar" href="#modulos">Fechar</a></header>
+
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-verticalad"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span>Anúncio vertical</span></a><p data-liga="verticalad -&gt; audio">O Som mede a fala, limpa a voz, cria os efeitos e mistura tudo com a música.</p></div><div class="ligacao"><a href="#modulo-library"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></svg><span>Biblioteca</span></a><p data-liga="library -&gt; audio">A Biblioteca anota os efeitos e as músicas que já existem.</p></div><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="backend -&gt; audio">A Central pede a narração, e o Som cria a voz.</p></div><div class="ligacao"><a href="#modulo-scene3d"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Cenário 3D</span></a><p data-liga="scene3d -&gt; audio">Na prévia com som, a voz fica no mesmo volume da voz do anúncio.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="skills -&gt; audio">O guia de música e efeitos manda ouvir, compor e misturar com os comandos do Som.</p><p data-liga="skills/clipforge-animation-benchmarks -&gt; audio">O guia das medições compara vozes com os textos e as medidas da narração.</p><p data-liga="skills/clipforge-animation-composer -&gt; audio">O guia da animação narrada acha no som as pausas da voz.</p><p data-liga="skills/clipforge-motion-composer -&gt; audio">O guia do carrossel mede e corta a música, com a virada no lugar, e acerta o volume.</p><p data-liga="skills/clipforge-vertical-ad -&gt; audio">Endereço antigo: o comando que fazia música morava no guia do anúncio e agora mora no Som. Quem usa o antigo é levado ao novo (pendência 77).</p></div><div class="ligacao"><a href="#modulo-pixelstudio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5v5H4zM15 4h5v5h-5zM9 9h6v6H9zM4 15h5v5H4zM15 15h5v5h-5z"/></svg><span>Pixel art</span></a><p data-liga="pixelstudio -&gt; audio">O Som mede as falas da história e cria a música e os efeitos dela.</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><p>Cada parte só usa as que vêm antes dela nesta lista.</p><ul><li><strong>Base</strong> <span>Abre, grava e mede um som. Todas as outras partes usam esta.</span></li><li><strong>Ouvir e medir</strong> <span>Acha onde a fala começa e acaba, o volume, a batida e a virada da música.</span></li><li><strong>Tratar a voz</strong> <span>Limpa a voz, acerta o volume e faz parecer que ela vem de uma sala, da rua ou de um robô.</span></li><li><strong>Compor</strong> <span>Os instrumentos e as notas que criam música e efeito do zero.</span></li><li><strong>Acervo</strong> <span>Os efeitos e as músicas já prontos para usar de novo.</span></li><li><strong>Editar e misturar</strong> <span>Põe cada som no segundo certo e junta voz, música e efeitos.</span></li><li><strong>Comandos</strong> <span>O que se pede por escrito: ouvir, compor, misturar.</span></li><li><strong>Narração</strong> <span>A voz criada por inteligência artificial, neste computador. Trabalha separada das outras partes.</span></li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Uma entrada é o que um módulo combina de oferecer aos outros.</p><ul><li><strong>A lista de funções prontas: medir a fala, limpar a voz, misturar.</strong> <span>Quem usa: Anúncio vertical, Cenário 3D, Guias dos agentes e Pixel art.</span></li><li><strong>A oficina, para quem vai escrever uma música ou um efeito novo.</strong> <span>Quem usa: Pixel art.</span></li><li><strong>Os comandos escritos: ouvir, compor, misturar.</strong> <span>Quem usa: Anúncio vertical, Biblioteca e Guias dos agentes.</span></li><li><strong>O pedido de narração.</strong> <span>Quem usa: Central.</span></li><li><strong>O catálogo do que já está pronto, para a Biblioteca ler.</strong> <span>Quem usa: Biblioteca.</span></li><li><strong>A música feita por clima (calma, animada), também pelo endereço antigo.</strong> <span>Quem usa: Guias dos agentes.</span></li><li><strong>Os textos e as medidas da narração, para comparar vozes.</strong> <span>Quem usa: Guias dos agentes.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="audio -&gt; backend">Para comparar duas vozes, o Som pede à Central falas de teste, pelo mesmo caminho da narração de verdade.</p></div><div class="ligacao"><a href="#modulo-scheduler"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3.5 2"/></svg><span>Fila da máquina</span></a><p data-liga="audio -&gt; scheduler">Fazer ou misturar um som comprido espera a vez na fila. Escrever as falas das gravações de voz também.</p></div></section>
+</div>
+</article>
+</li>
+<li class="modulo" data-modulo="media">
+<a class="balao" href="#modulo-media" style="--x:2685.7;--y:3557.1"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM6.5 19c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"/></svg><span class="nome"><strong>Kit de vídeo</strong> <code>media</code></span> <span class="frase">Abre os vídeos, recorta a pessoa do fundo e acha o rosto dela.</span> <span class="conta">Usado por 7.</span></a>
+<article class="detalhe" id="modulo-media" aria-labelledby="nome-media">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM6.5 19c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"/></svg><div><h3 id="nome-media" tabindex="-1">Kit de vídeo</h3> <code>pasta media/</code></div><p>Abre os vídeos, recorta a pessoa do fundo e acha o rosto dela.</p><a class="fechar" href="#modulos">Fechar</a></header>
+<p class="nota">Não usa nenhum outro módulo. Por isso pode servir a todos.</p>
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-verticalad"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span>Anúncio vertical</span></a><p data-liga="verticalad -&gt; media">O anúncio usa o Kit para abrir e gravar vídeos, recortar a pessoa, achar o rosto e não refazer o que já está pronto.</p></div><div class="ligacao"><a href="#modulo-library"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></svg><span>Biblioteca</span></a><p data-liga="library -&gt; media">O Kit de vídeo diz onde fica a pasta principal do projeto, com as músicas e as vozes.</p></div><div class="ligacao"><a href="#modulo-carousel"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10v14H7zM4 7v10M20 7v10"/></svg><span>Carrossel</span></a><p data-liga="carousel -&gt; media">O Carrossel desenha com o Chrome ou o Edge deste computador, e o Kit de vídeo sabe onde ele está.</p></div><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="backend -&gt; media">Na Edição, separar a pessoa do fundo e achar o rosto usam estas ferramentas. A Central leva uma cópia delas, arquivo por arquivo.</p></div><div class="ligacao"><a href="#modulo-scene3d"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Cenário 3D</span></a><p data-liga="scene3d -&gt; media">Para pôr a pessoa na sala, ele lê a gravação, usa o recorte dela e acha o rosto.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="skills/clipforge-motion-composer -&gt; media">O guia do carrossel abre o navegador deste computador para desenhar as ilustrações dos cartões.</p></div><div class="ligacao"><a href="#modulo-worker"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12.5h5"/></svg><span>Leitura do vídeo</span></a><p data-liga="worker -&gt; media">É o Kit que recorta a pessoa e acha o rosto dela. A Leitura só faz o pedido, para a Edição.</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><ul><li><strong>Leitor de vídeo</strong> <span>Abre a gravação, mede o tempo e acerta a cor de vídeos de celular com brilho alto (HDR).</span></li><li><strong>Recorte da pessoa</strong> <span>Separa a pessoa do fundo, quadro por quadro.</span></li><li><strong>Rosto</strong> <span>Acha onde está o rosto, para enquadrar e não pôr legenda em cima.</span></li><li><strong>Navegador</strong> <span>Acha o Chrome ou o Edge do computador, que desenha textos e cartões.</span></li><li><strong>Memória do que está pronto</strong> <span>Guarda o que já foi feito e reconhece quando pode ser usado de novo.</span></li><li><strong>Gravação segura</strong> <span>Só mostra um arquivo quando ele está inteiro, nunca pela metade.</span></li><li><strong>Pasta principal</strong> <span>Acha onde estão as músicas e as vozes, mesmo numa cópia de trabalho.</span></li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Uma entrada é o que um módulo combina de oferecer aos outros.</p><ul><li><strong>Abrir, medir e converter um vídeo.</strong> <span>Quem usa: Anúncio vertical, Central e Cenário 3D.</span></li><li><strong>Recortar a pessoa.</strong> <span>Quem usa: Anúncio vertical, Central, Cenário 3D e Leitura do vídeo.</span></li><li><strong>Achar o rosto.</strong> <span>Quem usa: Anúncio vertical, Central, Cenário 3D e Leitura do vídeo.</span></li><li><strong>Achar o navegador.</strong> <span>Quem usa: Anúncio vertical, Carrossel e Guias dos agentes.</span></li><li><strong>Guardar e reconhecer o que já está pronto.</strong> <span>Quem usa: Anúncio vertical, Central e Cenário 3D.</span></li><li><strong>Gravar sem deixar arquivo pela metade.</strong> <span>Quem usa: Anúncio vertical e Central.</span></li><li><strong>Achar a pasta principal do projeto.</strong> <span>Quem usa: Anúncio vertical, Biblioteca e Central.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><p>Não usa nenhum outro módulo.</p></section>
+</div>
+</article>
+</li>
+<li class="modulo" data-modulo="formats">
+<a class="balao" href="#modulo-formats" style="--x:4385.7;--y:3557.1"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v14H3zM12 11h10v7H12z"/></svg><span class="nome"><strong>Formatos de tela</strong> <code>formats</code></span> <span class="frase">Diz o tamanho de cada vídeo e onde o texto não pode ficar.</span> <span class="conta">Usado por 4.</span></a>
+<article class="detalhe" id="modulo-formats" aria-labelledby="nome-formats">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v14H3zM12 11h10v7H12z"/></svg><div><h3 id="nome-formats" tabindex="-1">Formatos de tela</h3> <code>pasta formats/</code></div><p>Diz o tamanho de cada vídeo e onde o texto não pode ficar.</p><a class="fechar" href="#modulos">Fechar</a></header>
+
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-verticalad"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span>Anúncio vertical</span></a><p data-liga="verticalad -&gt; formats">O anúncio confere se a legenda não fica atrás dos botões do TikTok, do Instagram e do YouTube.</p></div><div class="ligacao"><a href="#modulo-scene3d"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Cenário 3D</span></a><p data-liga="scene3d -&gt; formats">O Cenário 3D confere se a cabeça da pessoa não fica atrás dos botões dos aplicativos.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="skills/clipforge-animation-composer -&gt; formats">O guia da animação narrada lê aqui o tamanho do vídeo, em pé ou deitado.</p></div><div class="ligacao"><a href="#modulo-pixelstudio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5v5H4zM15 4h5v5h-5zM9 9h6v6H9zM4 15h5v5H4zM15 15h5v5h-5z"/></svg><span>Pixel art</span></a><p data-liga="pixelstudio -&gt; formats">O tamanho do desenho, em pé ou deitado, vem dos Formatos de tela.</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><ul><li><strong>Tamanhos</strong> <span>O vídeo em pé e o deitado, com a área da legenda de cada um.</span></li><li><strong>Áreas cobertas</strong> <span>Onde os botões do TikTok, do Instagram e do YouTube ficam por cima do vídeo.</span></li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Este módulo não tem uma entrada combinada: quem precisa dele usa direto as partes de dentro.</p></section></div>
+<section class="usa"><h4>O que ele usa</h4><p>Não usa nenhum outro módulo.</p></section>
+</div>
+</article>
+</li>
+<li class="modulo" data-modulo="scheduler">
+<a class="balao" href="#modulo-scheduler" style="--x:6085.7;--y:3557.1"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3.5 2"/></svg><span class="nome"><strong>Fila da máquina</strong> <code>scheduler</code></span> <span class="frase">Faz os trabalhos pesados esperarem a vez, para o computador não travar.</span> <span class="conta">Usa: Oficina. Usado por 6.</span></a>
+<article class="detalhe" id="modulo-scheduler" aria-labelledby="nome-scheduler">
+<header><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3.5 2"/></svg><div><h3 id="nome-scheduler" tabindex="-1">Fila da máquina</h3> <code>pasta scheduler/</code></div><p>Faz os trabalhos pesados esperarem a vez, para o computador não travar.</p><a class="fechar" href="#modulos">Fechar</a></header>
+
+<div class="colunas">
+<section class="usado"><h4>Quem usa este módulo</h4><div class="ligacao"><a href="#modulo-verticalad"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.5 18h3"/></svg><span>Anúncio vertical</span></a><p data-liga="verticalad -&gt; scheduler">Montar um anúncio é pesado, então cada etapa espera a vez na fila.</p></div><div class="ligacao"><a href="#modulo-backend"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span>Central</span></a><p data-liga="backend -&gt; scheduler">A Central lê a mesma tabela que todos usam para saber quanto da máquina cada trabalho ocupa.</p></div><div class="ligacao"><a href="#modulo-scene3d"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Cenário 3D</span></a><p data-liga="scene3d -&gt; scheduler">Desenhar uma sala ocupa a placa de vídeo, então espera a vez na fila.</p></div><div class="ligacao"><a href="#modulo-skills"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 6-1.5 8 0v15c-2-1.5-5-1.5-8 0zM20 5c-3-1.5-6-1.5-8 0v15c2-1.5 5-1.5 8 0z"/></svg><span>Guias dos agentes</span></a><p data-liga="skills/clipforge-animation-benchmarks -&gt; scheduler">O guia das medições espera a vez: medir ao lado de outro trabalho dá número errado.</p><p data-liga="skills/clipforge-vertical-ad -&gt; scheduler">Endereço antigo: os comandos da fila moravam no guia do anúncio. Quem usa o antigo é levado ao novo (pendência 77).</p></div><div class="ligacao"><a href="#modulo-pixelstudio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5v5H4zM15 4h5v5h-5zM9 9h6v6H9zM4 15h5v5H4zM15 15h5v5h-5z"/></svg><span>Pixel art</span></a><p data-liga="pixelstudio -&gt; scheduler">Gravar o vídeo final da história espera a vez na fila.</p></div><div class="ligacao"><a href="#modulo-audio"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span>Som</span></a><p data-liga="audio -&gt; scheduler">Fazer ou misturar um som comprido espera a vez na fila. Escrever as falas das gravações de voz também.</p></div></section>
+<div class="meio"><section class="dentro"><h4>O que há dentro</h4><ul><li><strong>Vagas</strong> <span>Vê se o processador e a placa de vídeo estão livres e diz quem pode começar.</span></li><li><strong>Ordem da fila</strong> <span>Quem chegou, quem passa na frente e quem espera.</span></li><li><strong>Tabela de trabalhos</strong> <span>Quanto cada tipo de trabalho costuma ocupar da máquina.</span></li><li><strong>Memória</strong> <span>Aprende com os últimos trabalhos quanta memória o próximo vai pedir.</span></li><li><strong>Vez de cada tipo</strong> <span>As filas de quem grava vídeo, de quem transcreve fala e de quem mede.</span></li><li><strong>Medição</strong> <span>Mede quanto um trabalho gasta.</span></li></ul></section><section class="entradas"><h4>Por onde os outros entram</h4><p>Uma entrada é o que um módulo combina de oferecer aos outros.</p><ul><li><strong>Pedir uma vaga e esperar a vez.</strong> <span>Quem usa: Anúncio vertical, Cenário 3D, Guias dos agentes, Pixel art e Som.</span></li><li><strong>Ver quanto da máquina está ocupado agora.</strong> <span>Quem usa: Cenário 3D e Guias dos agentes.</span></li><li><strong>Ler a tabela de quanto cada trabalho ocupa.</strong> <span>Quem usa: Central.</span></li><li><strong>Direto nas partes de dentro, sem uma entrada combinada.</strong> <span>Quem usa: Som.</span></li></ul></section></div>
+<section class="usa"><h4>O que ele usa</h4><div class="ligacao"><a href="#modulo-scripts"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2"/></svg><span>Oficina</span></a><p data-liga="scheduler -&gt; scripts">Só quando alguém mede um trabalho: a Fila usa a ferramenta da Oficina que acompanha tudo o que um programa abriu.</p></div></section>
+</div>
+</article>
+</li>
+</ul></section>
+<ul class="legenda" style="--x:7785.7;--y:3557.1">
+<li><i class="amostra video"></i>o caminho do vídeo</li>
+<li><i class="amostra"></i>quem usa <b aria-hidden="true">→</b><span class="so-leitor">aponta para</span> quem é usado</li>
+<li><i class="amostra tracejada"></i>o mesmo, de baixo para cima</li>
+<li class="com-mouse"><i class="amostra usa"></i>com o mouse: o que ele usa</li>
+<li class="com-mouse"><i class="amostra usado"></i>com o mouse: quem o usa</li>
+</ul>
+</div>
+</main>
+<script>
+// The address says which module is open (#modulo-audio): a click only follows a link, so Back, a sent link and a new tab work by themselves.
+(() => {
+  const CLOSED = '#modulos';                            // no element has this id: closing does not scroll the page
+  const map = document.querySelector('.mapa');
+  const wide = matchMedia('(min-width: 1280px)');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const modules = [...map.querySelectorAll('.modulo')];
+  const balloon = module => module.querySelector('.balao');
+  const panel = module => module.querySelector('.detalhe');
+  const asked = () => modules.find(module => '#' + panel(module).id === decodeURIComponent(location.hash));
+  let open = null;
+  let moving = null;
+
+  for (const module of modules) {
+    balloon(module).setAttribute('aria-expanded', 'false');
+    balloon(module).setAttribute('aria-controls', panel(module).id);
+    panel(module).setAttribute('role', 'dialog');
+    panel(module).setAttribute('aria-modal', 'true');
+  }
+
+  function place() {
+    if (!open) return;
+    const box = panel(open);
+    map.style.minHeight = box.style.left = box.style.top = '';
+    if (!wide.matches) return;
+    const from = balloon(open);
+    const left = from.offsetLeft + from.offsetWidth / 2 - box.offsetWidth / 2;
+    const top = Math.max(0, Math.min(from.offsetTop, map.offsetHeight - box.offsetHeight));
+    box.style.left = Math.max(0, Math.min(left, map.clientWidth - box.offsetWidth)) + 'px';
+    box.style.top = top + 'px';
+    map.style.minHeight = top + box.offsetHeight + 'px';
+  }
+
+  // The place of the balloon, as a cut of the panel: growing the cut shows the panel without stretching its letters.
+  function closedShape(module, rect) {
+    const box = panel(module).getBoundingClientRect();
+    const cut = [rect.top - box.top, box.right - rect.right, box.bottom - rect.bottom, rect.left - box.left].map(n => Math.max(0, n) + 'px');
+    return `inset(${cut.join(' ')} round 14px)`;
+  }
+
+  function move(module, rect, growing) {
+    if (calm.matches || !panel(module).animate) return null;
+    const shapes = [closedShape(module, rect), 'inset(0px round 20px)'];
+    return panel(module).animate({ clipPath: growing ? shapes : shapes.reverse(), opacity: growing ? [.4, 1] : [1, .2] },
+      { duration: growing ? 240 : 150, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  }
+
+  function hide(module) {
+    module.classList.remove('aberto');
+    balloon(module).setAttribute('aria-expanded', 'false');
+    map.style.minHeight = '';
+  }
+
+  function show(module) {
+    moving?.finish();
+    const before = open;
+    if (before === module) return;
+    const rect = module && balloon(module).getBoundingClientRect();
+    if (before && module) hide(before);
+    open = module;
+    document.body.classList.toggle('com-aberto', !!module);
+    for (const outside of document.querySelectorAll('.topo, .balao')) outside.inert = !!module;
+    look(null);
+    if (module) {
+      module.classList.add('aberto');
+      balloon(module).setAttribute('aria-expanded', 'true');
+      place();
+      const now = balloon(module).getBoundingClientRect();
+      move(module, wide.matches ? now : { ...plain(panel(module)), bottom: panel(module).getBoundingClientRect().top + rect.height }, true);
+      panel(module).querySelector('h3').focus({ preventScroll: true });
+      bring(panel(module));
+      return;
+    }
+    const end = () => {
+      moving = null;
+      hide(before);
+      balloon(before).focus({ preventScroll: true });
+      bring(balloon(before));
+    };
+    moving = wide.matches ? move(before, balloon(before).getBoundingClientRect(), false) : null;
+    if (moving) moving.onfinish = end; else end();
+  }
+
+  const plain = element => {
+    const { top, right, bottom, left } = element.getBoundingClientRect();
+    return { top, right, bottom, left };
+  };
+
+  function bring(element) {
+    const { top, bottom, height } = element.getBoundingClientRect();
+    if (top >= 0 && bottom <= innerHeight) return;
+    const by = top < 0 || height > innerHeight ? top - 12 : bottom - innerHeight + 12;
+    scrollBy({ top: by, behavior: calm.matches ? 'auto' : 'smooth' });
+  }
+
+  // On the closed map, only the lines of the balloon under the mouse or with the focus.
+  function look(module) {
+    const name = module?.dataset.modulo;
+    map.classList.toggle('olhando', !!name);
+    const uses = new Set(), by = new Set();
+    for (const line of map.querySelectorAll('.fio')) {
+      const { de, para } = line.dataset;
+      line.classList.toggle('usa', de === name);
+      line.classList.toggle('usado', para === name);
+      if (de === name) uses.add(para);
+      if (para === name) by.add(de);
+    }
+    for (const other of modules) {
+      other.classList.toggle('olhado', other === module);
+      other.classList.toggle('usa', uses.has(other.dataset.modulo));
+      other.classList.toggle('usado', by.has(other.dataset.modulo));
+    }
+  }
+
+  const close = () => { location.hash = CLOSED; };
+  for (const module of modules) {
+    const link = balloon(module);
+    link.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse' && !open) look(module); });
+    link.addEventListener('pointerleave', () => { if (!open) look(null); });
+    link.addEventListener('focus', () => { if (!open && link.matches(':focus-visible')) look(module); });
+    link.addEventListener('blur', () => { if (!open) look(null); });
+  }
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && open) close(); });
+  document.addEventListener('click', event => { if (open && !panel(open).contains(event.target)) close(); });
+  addEventListener('hashchange', () => show(asked() ?? null));
+  addEventListener('resize', place);
+  show(asked() ?? null);
+})();
+</script>
+</body>
+</html>

@@ -73,6 +73,12 @@ h1, h2, h3, h4, h5 { color: var(--title); font-family: var(--display); font-weig
 .passos a:hover strong, .modulos a:hover strong, .consulta a:hover strong { color: var(--link); }
 .modulos a { display: flex; align-items: center; gap: 1.1rem; }
 .modulos svg { flex: none; width: 4.75rem; height: 4.75rem; padding: 1.15rem; border-radius: 1.1rem; background: var(--cor); color: #fff; }
+.porta { display: flex; align-items: center; gap: 1.1rem; margin: 0 0 2.6rem; padding: 1.15rem 1.3rem; border: 1px solid var(--line); border-radius: 1.1rem; background: var(--bg); color: var(--muted); line-height: 1.4; }
+.porta:hover { border-color: var(--accent); text-decoration: none; }
+.porta svg { flex: none; width: 3rem; height: 3rem; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.porta span { flex: 1; min-width: 0; }
+.porta strong { display: block; font-size: 1.3rem; letter-spacing: -.02em; }
+.porta::after { content: "›" / ""; color: var(--accent); font-size: 1.8rem; line-height: 1; }
 .consulta a { display: flex; align-items: center; gap: 1rem; padding: .95rem .25rem; border-bottom: 1px solid var(--line); }
 .consulta svg { flex: none; width: 1.6rem; height: 1.6rem; color: var(--accent); }
 .consulta span { flex: 1; min-width: 0; }

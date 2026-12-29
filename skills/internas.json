@@ -25,6 +25,7 @@
   "scripts/check_skills.py": "Confere as próprias Skills; quem as escreve lê sobre ele em skills/README.md e no AGENTS.md.",
   "scripts/ffmpeg-version.ps1": "O setup.ps1 o chama para dizer a versão do FFmpeg; ninguém o roda à mão.",
   "scripts/measure_suites.py": "Mede quanto cada suíte de testes gasta, para a fila da máquina; é manutenção e está na arquitetura.",
+  "scripts/module_map.py": "Refaz o desenho dos módulos a partir da lista das ligações; é manutenção do repositório, e o próprio programa se explica.",
   "scripts/retrato_modulos.py*": "Prova da modularização, rodada por quem move código entre módulos; o próprio programa se explica e sai do repositório no fim do plano.",
   "scripts/setup.ps1": "Instalação do ClipForge, feita uma vez pelo usuário e explicada no README.md da raiz.",
   "skills/clipforge-animation-benchmarks/scripts/render/dxgi-adapters.ps1": "O bench.mjs da medição o chama para achar a placa de vídeo; ninguém o roda à mão.",

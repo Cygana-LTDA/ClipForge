@@ -431,12 +431,12 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # scheduler.py --measure-turn runs its command as the tests run theirs
     (r"scripts/testrunner/(common|execution|process_tree)\.py$", {"scheduler": ["test_measure_turn.py"]}),
     # the Skill checker reads these
-    (rf"(skills/|canais/|scripts/(?!testrunner/({'|'.join(RUNNER_PARTS)})\.py$|tests/test_({'|'.join(RUNNER_TESTS)})\.py$)|verticalad/|scheduler/|AGENTS\.md$|docs/index\.html$|pytest\.ini$|conftest\.py$)", {"scripts": None}),
+    (rf"(skills/|canais/|scripts/(?!testrunner/({'|'.join(RUNNER_PARTS)})\.py$|tests/test_({'|'.join(RUNNER_TESTS)})\.py$)|verticalad/|scheduler/|AGENTS\.md$|docs/(index|modulos)\.html$|pytest\.ini$|conftest\.py$)", {"scripts": None}),
 ]
 # What nothing tests, on purpose: texts for people, data and folders Git only keeps. Every other versioned file has a
 # rule above (test_suite_map.py reads the list from Git), so a new folder never passes in silence.
 # the packages of the exchange are what the user exported from the screen: the tests of it have their own, in animation/fixtures
-NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|(carousel|library)/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
+NO_SUITE = re.compile(r"(README\.md|docs/(?!(index|modulos)\.html$).*|(carousel|library)/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
                       r"|(.*/)?\.gitignore|\.gitattributes|dotnet-tools\.json"
                       r"|clipforge-animation-package_[^/]+_rev\d+_[^/]+\.json)$")
 

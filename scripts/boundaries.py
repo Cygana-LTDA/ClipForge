@@ -1,15 +1,19 @@
 """Which module of the repository uses which, and what scripts/boundaries.json allows (docs/index.html#arquitetura-fronteiras).
 
 The code is read, never run. A link is an import, or a text that names a file or folder of another module: a module
-that puts a folder of another one in sys.path uses it as much as one that imports it. The list has four parts:
+that puts a folder of another one in sys.path uses it as much as one that imports it. The list has six parts:
 
 - modules: every folder with code, and what it is. A module may have a door (the only names others use) and an inner order.
 - links: "a -> b", with why it is right (and through which names), or the debt: today's wrong links, file by file.
+- talks: "a -> b" for who uses another by a request to the local API or by a command that a guide tells an agent to run. No import
+  shows them, so each one says in which file to see it.
+- groups: where each module goes in the drawing that scripts/module_map.py makes for people, from this same list.
 - resources: what only one place does, by the mark it leaves in the code (a filter of FFmpeg, the header of a format). Another file
   with the mark is a new copy, unless the list says why it has one.
 - csharp: the folders of the Core and of the API, and which folder names the types of which; only the debt of today too.
 
-A link outside the list fails, and so does one that is in the list and no longer in the code: the debt only shrinks.
+A link outside the list fails, and so does one that is in the list and no longer in the code: the debt only shrinks. The same goes for
+the drawing: a module without a name, an icon, a sentence and its parts fails, and so does a part that is not in the folder any more.
 What this does not see: the same sum written twice, two subjects in one file, a path put together while running, and in
 C# a chain of calls that never writes the name of the type."""
 import argparse
@@ -39,6 +43,10 @@ CS_TYPE = re.compile(r"^(?:(?:public|internal|sealed|static|abstract|partial|rea
                      r"(?:record struct|record|class|struct|interface|enum) (\w+)", re.M)
 CS_NAME = re.compile(r"(?<!\.)\b[A-Z]\w+")
 CS_IN_SPACE = re.compile(r"\b([A-Z]\w+)\.(?=([A-Z]\w+))")    # Editing.SequenceService: the type after the folder it is in, each pair of a longer name
+
+# how many letters fit in a balloon of the drawing, and words that whoever does not write code does not know
+FITS = {"name": 17, "what": 80}
+FOR_PROGRAMMERS = re.compile(r"\b(?:API|C#|JSON|CPU|GPU|FFmpeg|Python|import|cache|hash|commit|render|renderer|job|script|pipeline|contrato|dependência)\b|\w\.(?:py|cs|js|ts|json|md)\b|\w[_/]\w", re.I)
 
 
 def module_of(path: str) -> str:
@@ -364,7 +372,7 @@ def problems(code: Code, listed: dict) -> list[str]:
     out = copies(code, listed["resources"])
     modules, links = listed["modules"], listed["links"]
     out += [f"pasta sem dono: declare «{m}» em modules" for m in code.modules if m not in modules]
-    out += [f"«{m}» está em modules e não tem código: tire de lá" for m in modules if m not in code.modules]
+    out += [f"«{m}» está em modules e não tem código: tire de lá" for m in modules if m not in code.modules and m not in map(balloon, code.modules)]
 
     for (a, b), files in sorted(code.links.items()):
         rule = links.get(f"{a} -> {b}", {})
@@ -398,6 +406,59 @@ def problems(code: Code, listed: dict) -> list[str]:
         out += [f"ligação nova no C#: {a} passou a usar {b}" for b in sorted(now - may)]
         out += [f"dívida paga no C#: {a} não usa mais {b}, tire da lista" for b in sorted(may - now)]
     return out + circle_problems("pastas do C#", found, listed["csharp"]["circles"])
+
+
+def balloon(module: str) -> str:
+    """The balloon of a module in the drawing: all the Skills are one."""
+    return module.split("/")[0]
+
+
+def used_doors(code: Code, listed: dict) -> dict[str, dict[str, set[str]]]:
+    """{balloon: {door its entries explain: who the code shows coming in by it}}; the door is "" for who goes straight to what is inside."""
+    out = defaultdict(lambda: defaultdict(set))
+    for pair, rule in {**listed["links"], **listed["talks"]}.items():
+        a, b = pair.split(" -> ")
+        if balloon(a) != balloon(b):
+            told = [door for entry in listed["modules"].get(balloon(b), {}).get("entries", []) for door in entry["door"]]
+            for name in rule["door"] if pair in listed["talks"] else set().union(*code.links.get((a, b), {}).values()):
+                for door in [d for d in told if through_door(name, [d])] or [""]:
+                    out[balloon(b)][door].add(balloon(a))
+    return out
+
+
+def parts_of(module: str, rule: dict) -> list[tuple[str, dict]]:
+    """[(path, part)] of what the drawing shows inside a module."""
+    return [("/".join(filter(None, (module, group.get("at"), at))), part) for group in rule["inside"] for part in group["parts"] for at in part["at"]]
+
+
+def drawing_problems(code: Code, listed: dict, read=lambda path: (REPO / path).read_text(encoding="utf-8")) -> list[str]:
+    """What the drawing for people (scripts/module_map.py) lacks, or says of something that is gone."""
+    out, doors = [], used_doors(code, listed)
+    drawn = {m: rule for m, rule in listed["modules"].items() if balloon(m) == m}
+    placed = [m for group in listed["groups"] for m in group["modules"]]
+    out += [f"«{m}» aparece {placed.count(m)} vezes em groups, e tem de aparecer uma" for m in sorted({*drawn, *placed}) if (m in drawn) != (placed.count(m) == 1)]
+    for m, rule in drawn.items():
+        if missing := [field for field in ("name", "what", "icon", "inside") if not rule.get(field)]:
+            out.append(f"«{m}» não aparece no desenho sem {', '.join(missing)}")
+            continue
+        out += [f"«{m}»: {field} tem {len(rule[field])} letras, e no balão cabem {fits}" for field, fits in FITS.items() if len(rule[field]) > fits]
+        parts = parts_of(m, rule)
+        out += [f"a parte «{part['name']}» de {m} não existe mais: {path}" for path, part in parts if path not in code.paths]
+        if m == "skills":
+            shown = {path for path, _ in parts}
+            out += [f"guia fora do desenho: ponha {p[:-9]} em inside de skills" for p in sorted(code.paths) if p.endswith("/SKILL.md") and p.count("/") == 2 and p[:-9] not in shown]
+        said = {name for entry in rule.get("entries", []) for name in entry["door"]}
+        agreed = {name for pair, link in {**listed["links"], **listed["talks"]}.items() if balloon(pair.split(" -> ")[1]) == m for name in link.get("door", [])}
+        out += [f"«{m}»: diga em entries o que é {name}" for name in sorted({*agreed, *rule.get("door", [])} - said)]
+        out += [f"«{m}»: ninguém mais entra por {name}, tire de entries" for name in sorted(said - doors[m].keys())]
+    for pair, rule in listed["talks"].items():
+        a, b = pair.split(" -> ")
+        out += [f"{pair}: {m} não é um módulo do desenho" for m in (a, b) if m not in drawn]
+        out += [f"a conversa {pair} não se vê mais em {path}: tire de talks ou diga onde se vê" for path, mark in rule["seen"].items()
+                if balloon(path) != a or path not in code.paths or mark not in (code.texts.get(path) or read(path))]
+    said = {**{f"o motivo de {pair}": rule["why"] for pair, rule in {**listed["links"], **listed["talks"]}.items() if "why" in rule},
+            **{f"a frase de {m}": rule.get("what", "") for m, rule in drawn.items()}}
+    return out + [f"{where} é para quem não programa, e tem «{found[0]}»" for where, text in said.items() if (found := FOR_PROGRAMMERS.search(text))]
 
 
 def circle_problems(what: str, uses: dict[str, set[str]], known: list[str]) -> list[str]:
@@ -436,7 +497,8 @@ def main() -> int:
                 for file, names in sorted(files.items()):
                     print(f"   {file}: {', '.join(sorted(names))}")
         return 0
-    found = problems(code, json.loads(LIST.read_text(encoding="utf-8")))
+    listed = json.loads(LIST.read_text(encoding="utf-8"))
+    found = problems(code, listed) + drawing_problems(code, listed)
     print("\n".join(found) or "ligações: ok")
     return 1 if found else 0
 

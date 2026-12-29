@@ -9,6 +9,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 import boundaries  # noqa: E402
+import module_map  # noqa: E402
 
 FILES = {
     "som/__init__.py": "", "som/base/onda.py": "import math", "som/editar/pista.py": "from som.base import onda",
@@ -32,8 +33,12 @@ def check(changed: dict[str, str | None] = {}, listed: dict | None = None, other
 def test_the_repository_follows_the_list():
     code = boundaries.read_repo()
     assert len(code.links) > 30 and len(code.folders) > 20, "the reader of links stopped finding them"
-    found = boundaries.problems(code, json.loads(boundaries.LIST.read_text(encoding="utf-8")))
+    listed = json.loads(boundaries.LIST.read_text(encoding="utf-8"))
+    found = boundaries.problems(code, listed) + boundaries.drawing_problems(code, listed)
     assert found == [], "veja docs/index.html#arquitetura-fronteiras"
+    # The drawing here too: reading the whole repository again would be another two seconds.
+    drawn = (boundaries.REPO / "docs/modulos.html").read_text(encoding="utf-8")
+    assert drawn == module_map.draw(code, listed), "desenho velho: rode python scripts/module_map.py --out docs/modulos.html"
 
 
 def test_the_small_repository_of_these_tests_is_right():

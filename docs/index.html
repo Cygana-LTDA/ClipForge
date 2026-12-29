@@ -15,7 +15,7 @@
   <div class="barra">
     <a class="brand" href="#top">ClipForge</a>
     <nav class="atalhos" aria-label="Atalhos">
-      <a href="#modulos">Módulos</a>
+      <a href="modulos.html">Módulos</a>
       <a href="#algoritmos">Diagramas</a>
       <a href="#midia">Fluxos</a>
       <a href="#contratos">Contratos</a>
@@ -45,7 +45,8 @@
   </section>
 
   <section class="faixa tom abertura" aria-labelledby="modulos">
-    <h2 id="modulos">Oito módulos, cada um com um ofício.</h2>
+    <h2 id="modulos">Um módulo para cada trabalho.</h2>
+    <a class="porta" href="modulos.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4"/></svg><span><strong>Diagrama dos módulos</strong>Clique num balão para ver o que há dentro e com quem ele conversa</span></a>
     <div class="modulos">
       <a href="#sequencia-edicao" style="--cor: #0a63c9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM8 6v12M16 6v12M3 12h5M16 12h5"/></svg><span><strong>Cortes e sequência</strong>Clipe ou sequência em MP4</span></a>
       <a href="#anuncios-verticais" style="--cor: #c94e0a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10.500 18h3"/></svg><span><strong>Anúncios verticais</strong>Anúncio em pé, com legenda, trilha e capa</span></a>
@@ -77,6 +78,7 @@
       <a href="#visao-geral">Visão geral</a>
       <a href="#algoritmos">Diagramas</a>
       <a href="#arquitetura">Componentes e execução</a>
+      <a href="modulos.html">Diagrama dos módulos</a>
       <a href="#arquitetura-fronteiras">Quem pode usar quem</a>
       <a href="#fila-recursos">Fila e recursos</a>
       <p class="nav-label">Fluxos</p>
@@ -274,6 +276,7 @@
         <li><strong>Linha que sobrou:</strong> uma ligação que saiu do código sai também da lista.</li>
       </ul>
       <p>Na lista, <code>why</code> diz por que a ligação está certa e <code>door</code>, por quais nomes ela passa. <code>debt</code> guarda, arquivo por arquivo, as ligações erradas que já existiam, com o motivo em <code>debt_note</code>. Ao ver a reprovação, use a porta do outro módulo ou leve a peça para o módulo certo; aumentar <code>debt</code> só com o ok do usuário. Um módulo com <code>order</code> tem ordem interna: cada pasta usa só as que vêm antes, e a que está em <code>isolated</code> não usa nem é usada pelas outras.</p>
+      <p id="arquitetura-diagrama"><strong>O <a href="modulos.html">diagrama dos módulos</a></strong> sai da mesma lista. Cada módulo diz em <code>boundaries.json</code> o nome, o ícone, a frase, as partes e as entradas; <code>groups</code> dá o lugar no desenho, e <code>talks</code>, as conversas que a leitura do código não mostra, como a da tela com a API. Depois de mudar a lista, <code>python scripts/module_map.py --out docs/modulos.html</code> refaz a página; desenho velho reprova no mesmo teste das ligações.</p>
       <p id="arquitetura-portas-3d"><strong>Anúncio e Cenário 3D.</strong> Um usa o outro, por uma porta de cada lado. <code>scene3d/for_ad.py</code> entrega ao anúncio a validação da cena, o edit como a cena o lê, a conta da aproximação e os créditos; o render ele pede pelo comando <code>python -m scene3d.render</code>. <code>verticalad/scripts/montagem/for_scene3d.py</code> entrega à sala a leitura do anúncio, o plano das camadas, a cor, a sombra, a luz, a câmera, a legenda e a fala. As duas são uma tabela de nomes, e cada nome só abre o arquivo dele quando é pedido. Um nome novo entra na tabela junto com quem o usa: <code>scripts/tests/test_ad_subjects.py</code> reprova o que ninguém usa.</p>
       <p id="arquitetura-biblioteca-anuncio"><strong>Biblioteca e anúncio.</strong> Um chama o outro só por comando, sem import. O anúncio acha um som com <code>python -m library list --json --all-versions</code>, uma vez por montagem e só quando o <code>edit.json</code> cita um. A biblioteca pede as imagens das cenas e das legendas a <code>verticalad/scripts/revisao/library_page.py</code>.</p>
       <p>O conferidor não vê a mesma conta escrita em dois lugares sem uma dessas marcas, dois assuntos num arquivo, caminho montado durante a execução nem, em C#, uma chamada em cadeia que não escreve o nome do tipo. Isso continua com a revisão. Por dentro da cor, da base da API e da tela valem também os testes delas (<a href="#cor-codigo">cor</a>, <code>BaseBoundaryTests</code>, <a href="#tela-pastas">tela</a>).</p>
