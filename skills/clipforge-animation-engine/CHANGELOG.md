@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.57.1 (2026-12-29)
 
+- `references/overlay.md` dizia que narração e efeito se fazem na sequência. A sequência só tem o som da gravação e uma música: o texto diz isso e onde o efeito existe.
+
+## 0.57.0 (2026-12-29)
+
+- Manda procurar na biblioteca antes de criar template. O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.
 - **O que atrapalhou quem produziu os vídeos (2026-12-28).** Opções e versões novas; documento salvo dá os mesmos quadros.
   - Uma cena de template aceita `layers` por cima (v2 do documento): fonte, logotipo ou legenda sem refazer o template.
   - Templates v4: `curiosity.scene`, `keyword-pill.scene`, `story.hook-reveal`, `story.myth-truth`, `data-sound.metric` e `data-sound.sequence`.

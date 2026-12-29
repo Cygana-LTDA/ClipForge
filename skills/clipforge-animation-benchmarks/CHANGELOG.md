@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.12 (2026-12-29)
 
+- O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.
 - **A narração mudou de pasta (2026-12-28).** `corpus.py`, `textmetrics.py` e `clone_audition.py` importam da porta `audio.narracao`, e não mais arquivos de dentro dela; os caminhos citados nas referências mudaram.
 
 - **0.1.11 — um normalizador de texto só (25/12/2026).** `corpus.py` e `textmetrics.py` importam `worker/narration/normalize_{ptbr,en}.py`; as cópias `en_normalizer.py` e `ptbr_normalizer.py` (mesmo código) e o `tests/voice/test_normalizers.py`, igual a testes de `worker/tests/test_narration_text.py`, saíram.

@@ -41,7 +41,7 @@ Se a história tem solução, mostre-a como ação na tela.
 | Narrador de fora | Uma voz conta; na tela, as pessoas agem | `quem` é `narrador`: nenhuma boca mexe |
 | Personagem que lembra | Ele narra o que se vê, e às vezes aparece falando | Um `quem` para a voz de fora e o id dele para quando fala em cena |
 | Narrada com falas | O narrador liga as cenas, e a frase decisiva é dita em cena | Os dois tipos na mesma lista |
-| Sem fala | Gesto, som e texto | Lista de falas vazia; `dur=` em cada plano |
+| Sem fala | Gesto, som e texto | [História sem fala](voz-e-som.md#história-sem-fala) |
 
 Na narrada:
 
@@ -86,7 +86,6 @@ A **capa** é outra decisão: pode ser um quadro do meio ou uma imagem feita par
 ## Falas
 
 - Leia cada fala em voz alta. Frase longa não cabe na legenda nem na boca. Quem não fala faz alguma coisa.
-- História sem fala também vale: diga isso no roteiro, e o áudio fica com som e trilha.
 - Cada fala tem **id fixo** (`<nome>-f01`), quem fala, texto, duração estimada e intenção. O id é a chave de tudo depois: boca, legenda, voz e mixagem.
 - O silêncio também é escrito: marque a pausa.
 

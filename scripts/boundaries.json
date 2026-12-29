@@ -18,10 +18,9 @@
     "scripts": {"what": "ferramentas do repositório: conhecem todos os módulos, e as ligações delas não são conferidas"},
     "skills/clipforge-animation-benchmarks": {"what": "programas da Skill"},
     "skills/clipforge-animation-composer": {"what": "programas da Skill"},
-    "skills/clipforge-candidate-importer": {"what": "programas da Skill"},
-    "skills/clipforge-clip-producer": {"what": "programas da Skill"},
+    "skills/clipforge-clips-from-video": {"what": "programas da Skill"},
     "skills/clipforge-motion-composer": {"what": "programas da Skill"},
-    "skills/clipforge-publication-packager": {"what": "programas da Skill"},
+    "skills/clipforge-narrative-production": {"what": "programas da Skill"},
     "skills/clipforge-vertical-ad": {"what": "programas da Skill"},
     "verticalad": {"what": "programa do anúncio vertical"},
     "worker": {"what": "transcrição, recorte, enquadramento e downloads em Python"}

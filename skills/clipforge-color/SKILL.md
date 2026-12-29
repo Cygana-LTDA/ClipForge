@@ -2,7 +2,10 @@
 name: clipforge-color
 description: Guia de cor do ClipForge, da correção ao visual. Use quando o pedido for só de cor (corrigir, igualar tomadas, acertar pele, HDR, Log, LUT, estilo, máscara, halo, grão) ou quando alguém for mudar o código da cor. Para montar ou editar o vídeo use clipforge-editorial-editing; para o anúncio inteiro, clipforge-vertical-ad.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
+  requests: "corrige a cor desse vídeo; a pele ficou laranja; deixa com cara de filme; iguala a cor dos dois takes; usa essa LUT"
+  creates: "no: aponta o caminho; quem escolhe o visual é o usuário ou a ficha do canal"
+  why-own-skill: "Não é capítulo de clipforge-editorial-editing: serve à Edição, ao anúncio e a quem muda o código da cor."
 ---
 
 # Cor no ClipForge

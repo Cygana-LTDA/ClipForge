@@ -20,7 +20,7 @@ Em **Edição → Sequência → Montagem**, abra **Música sob a fala**:
 
 ## Pela API
 
-Importe em `/music-assets`, use o `id` devolvido em `put-music` e retire com `delete-music`. [Rotas e exemplo](../../../docs/index.html#api-musica-sequencia) No clipe num pedido só, é o campo `music`, em segundos. [Campos](../../../docs/index.html#api-montagem-clipe)
+Importe com `POST /music-assets`, ouça de novo em `/music-assets/{assetId}/content`, use o `id` devolvido em `put-music` e retire com `delete-music`. [Rotas e exemplo](../../../docs/index.html#api-musica-sequencia) No clipe num pedido só, é o campo `music`, em segundos. [Campos](../../../docs/index.html#api-montagem-clipe)
 
 ## Baixar sob a fala
 

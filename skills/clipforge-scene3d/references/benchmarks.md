@@ -89,8 +89,8 @@ escala de cada asset, e o validador deveria recusar um tamanho implausível.
 ## 1. Dispositivos e GPU certa
 
 Suítes `backend`, `hipmask` e `matrix`. A prova de qual adaptador trabalhou vem
-dos contadores `\GPU Engine(pid_<blender>*)` por LUID
-(`scene3d/bench/gpu_sampler.ps1`) e do `gpu.platform.renderer_get()` da sessão.
+dos contadores `\GPU Engine(pid_<blender>*)` por LUID,
+que o próprio teste lê com `scene3d/bench/gpu_sampler.ps1` enquanto o Blender trabalha, e do `gpu.platform.renderer_get()` da sessão.
 
 **Cycles (HIP):**
 

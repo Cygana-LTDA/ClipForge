@@ -1,13 +1,14 @@
 """Check the ClipForge Skills against the authoring standard in skills/README.md.
 
 Run from anywhere: ``python scripts/check_skills.py`` (exit 0 = ok, 1 = problems found).
+``--write-index`` writes the table of Skills of AGENTS.md from the header of each Skill, and then checks.
 
 Why it exists: the Skills are read by agents with a limited context. Without a check they
 grew back into monoliths (a 15k-token SKILL.md) and told agents to read the whole
-docs/index.html (~86k tokens). Every rule below is one of the standard's rules; an
+docs/index.html (~250k tokens). Every rule below is one of the standard's rules; an
 exception for a single Skill goes in EXCEPTIONS with its reason, never by raising a limit.
 
-Read-only: it never writes a file. Skills under skills/_arquivadas/ are out of scope.
+Read-only without --write-index. Skills under skills/_arquivadas/ are out of scope.
 """
 from __future__ import annotations
 
@@ -15,7 +16,11 @@ import ast
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import skills_catalog  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 SKILLS = REPO / "skills"
@@ -33,6 +38,20 @@ REFERENCE_MAX_TOKENS = 8000
 REFERENCE_SUMMARY_FROM_LINES = 100
 SUMMARY_WINDOW_LINES = 30
 
+# The table of Skills in AGENTS.md is generated from `metadata.requests`, between these two lines.
+INDEX_BEGIN = "<!-- índice das Skills: gerado por `python scripts/check_skills.py --write-index`; não edite à mão -->"
+INDEX_END = "<!-- fim do índice das Skills -->"
+WRITE_INDEX = "rode `python scripts/check_skills.py --write-index`"
+# What a Skill says about itself in the header, so that the next one does not come out for nothing.
+MIN_REQUESTS = 3
+MIN_REASON_WORDS = 8
+MIN_NOT_CREATIVE_WORDS = 4
+# A Skill that creates keeps apart what the program demands, what it can do and what the person chooses.
+CREATIVE_PARTS = ("O programa exige", "O sistema sabe fazer", "Você escolhe")
+CREATIVE_PART_MIN_WORDS = 25
+STYLE_STEP = "canais/README.md"
+LIBRARY_SKILL = "clipforge-asset-library"
+
 # Per-Skill exceptions: {"<skill>": {"<rule>": "<reason>"}}. Rules: skill-size,
 # description, whole-index, summary, version, reference-size:<file.md>. Keep it empty unless a Skill has a
 # real reason.
@@ -41,6 +60,7 @@ EXCEPTIONS: dict[str, dict[str, str]] = {}
 LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
 # Only the architecture reference counts: other index.html files (the animation runtime
 # bundle, prototypes) are not docs/index.html. "#<anchor>" and "#…" are placeholders.
+DOCS_LINK_RE = re.compile(r'href="(\.\./skills/[^"]+)"')
 INDEX_REF_RE = re.compile(r"docs/index\.html(#\S*)?")
 INDEX_ANCHOR_RE = re.compile(r"docs/index\.html#([A-Za-z0-9_-]+)")
 # Citations that live outside Markdown links. A path under a Skill must exist (in any tracked file);
@@ -109,6 +129,33 @@ def frontmatter(text: str) -> dict[str, str]:
     return fields
 
 
+def metadata(text: str) -> dict[str, str]:
+    """The fields under `metadata` of the frontmatter, one line each."""
+    m = re.search(r"\A---\n(?:.*\n)*?metadata:[ \t]*\n((?:[ \t]+.*\n)*)", text)
+    return {k: v.strip().strip('"') for k, v in re.findall(r"(?m)^[ \t]+([\w-]+):[ \t]*(.*)$", m.group(1))} if m else {}
+
+
+def requests_of(meta: dict[str, str]) -> list[str]:
+    return [part.strip() for part in meta.get("requests", "").split(";") if part.strip()]
+
+
+def plain_request(text: str) -> str:
+    """Two requests are the same when only accent, case or punctuation differ."""
+    text = "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
+    return " ".join(re.findall(r"\w+", text))
+
+
+def section_text(text: str, title: str) -> str | None:
+    """What is under a `## title`, down to the next `##`; None when there is no such heading."""
+    lines = strip_code(text)
+    start = next((i for i, (_, line) in enumerate(lines) if re.match(rf"^##\s+{re.escape(title)}\s*$", line)), None)
+    if start is None:
+        return None
+    rest = [line for _, line in lines[start + 1:]]
+    end = next((i for i, line in enumerate(rest) if re.match(r"^##?\s", line)), len(rest))
+    return "\n".join(rest[:end])
+
+
 def strip_code(text: str) -> list[tuple[int, str]]:
     """Lines outside fenced code blocks, with their 1-based numbers."""
     out, in_fence = [], False
@@ -171,6 +218,12 @@ class Checker:
     def excepted(self, skill: str, rule: str) -> bool:
         return rule in EXCEPTIONS.get(skill, {})
 
+    def html_anchors(self, path: Path) -> set[str]:
+        """Read once per run: hundreds of links point at sections of the same page."""
+        if path not in self._anchor_cache:
+            self._anchor_cache[path] = html_ids(path)
+        return self._anchor_cache[path]
+
     # --- links -------------------------------------------------------------------------
     def check_links(self, path: Path) -> None:
         for n, line in strip_code(path.read_text(encoding="utf-8")):
@@ -188,8 +241,19 @@ class Checker:
                     anchors = self._anchor_cache.setdefault(dest, md_anchors(dest))
                     if anchor.lower() not in anchors:
                         self.problem(path, n, "link", f"âncora inexistente: {target}")
-                elif dest.suffix == ".html" and anchor not in html_ids(dest):
+                elif dest.suffix == ".html" and anchor not in self.html_anchors(dest):
                     self.problem(path, n, "link", f"âncora inexistente: {target}")
+
+    def check_docs_links(self) -> None:
+        """The architecture page sends people to the Skills, and a Skill that was joined to another leaves the link behind."""
+        for n, line in enumerate(self.index.read_text(encoding="utf-8").splitlines(), 1) if self.index.is_file() else ():
+            for target in DOCS_LINK_RE.findall(line):
+                file_part, _, anchor = target.partition("#")
+                dest = (self.index.parent / file_part).resolve()
+                if not dest.exists():
+                    self.problem(self.index, n, "link", f"link para arquivo inexistente: {target}")
+                elif anchor and dest.suffix == ".md" and anchor.lower() not in self._anchor_cache.setdefault(dest, md_anchors(dest)):
+                    self.problem(self.index, n, "link", f"âncora inexistente: {target}")
 
     def check_index_refs(self, path: Path, skill: str | None) -> None:
         """No whole-index reads: every mention of index.html carries an anchor that exists."""
@@ -226,6 +290,9 @@ class Checker:
         if fm.get("name") != skill:
             self.problem(md, None, "name", f"name do frontmatter ({fm.get('name')!r}) difere da pasta")
         self.check_version(d, text)
+        self.check_body_version(d, text)
+        self.check_identity(d, text)
+        self.check_creative(d, text)
         if skill not in routed:
             self.problem(md, None, "routing", "Skill fora da tabela de roteamento do AGENTS.md")
         docs = [md] + sorted((d / "references").glob("*.md")) if (d / "references").is_dir() else [md]
@@ -257,6 +324,101 @@ class Checker:
             self.problem(changelog, None, "version", "CHANGELOG sem entrada com versão (## x.y.z ou - **x.y.z …**)")
         elif declared is not None and newest.group(1) != declared.group(1):
             self.problem(changelog, None, "version", f"a primeira entrada é a {newest.group(1)}, o SKILL.md diz {declared.group(1)}: suba os dois juntos")
+
+    def check_body_version(self, d: Path, text: str) -> None:
+        """The version is written once, in the header. A copy in the text goes stale at the next change."""
+        declared = SKILL_VERSION_RE.search(text)
+        said = re.compile(r"(?:skillVersion|metadata\.version|vers[ãa]o d(?:a|esta) Skill)[^\w\n]{0,8}v?(\d+\.\d+\.\d+)", re.I)
+        for path in sorted(p for p in d.rglob("*") if p.suffix in (".md", ".py", ".mjs", ".ps1", ".yaml") and p.name != "CHANGELOG.md" and "node_modules" not in p.parts):
+            for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                for number in said.findall(line):
+                    if declared is not None and number != declared.group(1):
+                        self.problem(path, n, "body-version", f"o texto diz versão {number}, o cabeçalho diz {declared.group(1)}: tire o número e mande ler o metadata.version")
+
+    def check_identity(self, d: Path, text: str) -> None:
+        """The header says which requests bring someone here and why this is a Skill and not a chapter of another."""
+        md, meta = d / "SKILL.md", metadata(text)
+        asked = requests_of(meta)
+        if len(asked) < MIN_REQUESTS or any(len(plain_request(r).split()) < 2 or "clipforge-" in r or "|" in r for r in asked):
+            self.problem(md, None, "requests", f"metadata.requests precisa de pelo menos {MIN_REQUESTS} pedidos separados por «;», com as palavras do usuário e sem nome de Skill")
+        why = meta.get("why-own-skill", "")
+        others = set(re.findall(r"clipforge-[a-z0-9-]*[a-z0-9]", why)) - {d.name}
+        if not any((self.skills_dir / other / "SKILL.md").is_file() for other in others) or len(skills_catalog.words(re.sub(r"clipforge-[a-z0-9-]+", " ", why))) < MIN_REASON_WORDS:
+            self.problem(md, None, "why-own-skill", "metadata.why-own-skill precisa citar a Skill existente mais próxima e dizer por que isto não é um capítulo dela. Se for, escreva um arquivo em references/ dela")
+
+    def check_requests_apart(self) -> None:
+        seen: dict[str, str] = {}
+        for d in self.skill_dirs():
+            for request in requests_of(metadata((d / "SKILL.md").read_text(encoding="utf-8"))):
+                first = seen.setdefault(plain_request(request), d.name)
+                if first != d.name:
+                    self.problem(d / "SKILL.md", None, "requests", f"o pedido «{request}» também está em {first}: deixe-o só na Skill que atende")
+
+    def check_creative(self, d: Path, text: str) -> None:
+        """A Skill that creates teaches the system and leaves the choices open (skills/README.md, rule 14)."""
+        md, creates = d / "SKILL.md", metadata(text).get("creates", "")
+        if creates != "yes":
+            if not creates.startswith("no:") or len(skills_catalog.words(creates[3:])) < MIN_NOT_CREATIVE_WORDS:
+                self.problem(md, None, "creative", 'metadata.creates precisa ser "yes" ou "no: <por que ela não cria nada>"')
+            return
+        for part in CREATIVE_PARTS:
+            body = section_text(text, part)
+            if body is None or len(skills_catalog.words(body)) < CREATIVE_PART_MIN_WORDS:
+                self.problem(md, None, "creative", f"Skill que cria precisa da seção «## {part}» com conteúdo (pelo menos {CREATIVE_PART_MIN_WORDS} palavras)")
+        links = [target.partition("#")[0] for _, line in strip_code(text) for target in LINK_RE.findall(line)]
+        if not any(target.endswith(STYLE_STEP) for target in links):
+            self.problem(md, None, "creative", f"Skill que cria aponta o passo comum do estilo: [passo comum](../../{STYLE_STEP})")
+        if (self.skills_dir / LIBRARY_SKILL).is_dir() and not any(target.endswith(f"{LIBRARY_SKILL}/SKILL.md") for target in links):
+            self.problem(md, None, "creative", f"Skill que cria manda procurar antes na biblioteca: ../{LIBRARY_SKILL}/SKILL.md")
+
+    # --- the index in AGENTS.md ---------------------------------------------------------------
+    def index_table(self) -> str:
+        rows = ["| Quando o usuário pede algo como | Skill |", "|---|---|"]
+        for d in self.skill_dirs():
+            asked = requests_of(metadata((d / "SKILL.md").read_text(encoding="utf-8")))
+            rows.append(f"| {', '.join(f'«{request}»' for request in asked)} | `{d.name}` |")
+        return "\n".join([INDEX_BEGIN, *rows, INDEX_END])
+
+    def index_span(self, text: str) -> tuple[int, int] | None:
+        start, end = text.find(INDEX_BEGIN), text.find(INDEX_END)
+        return (start, end + len(INDEX_END)) if 0 <= start < end else None
+
+    def check_index(self, agents: Path) -> None:
+        text = agents.read_text(encoding="utf-8")
+        span = self.index_span(text)
+        if span is None:
+            self.problem(agents, None, "index", f"a seção «Skill routing» precisa das duas linhas que cercam o índice: {INDEX_BEGIN} e {INDEX_END}")
+        elif text[span[0]:span[1]] != self.index_table():
+            self.problem(agents, text.count("\n", 0, span[0]) + 1, "index", f"o índice não é o que sai das Skills: mude o metadata.requests da Skill e {WRITE_INDEX}")
+
+    def write_index(self) -> bool:
+        """The only thing this program writes. False when AGENTS.md has no place for it."""
+        agents = self.repo / "AGENTS.md"
+        raw = agents.read_bytes().decode("utf-8")
+        text = raw.replace("\r\n", "\n")
+        span = self.index_span(text)
+        if span is None:
+            return False
+        new = text[:span[0]] + self.index_table() + text[span[1]:]
+        if new != text:
+            agents.write_bytes((new.replace("\n", "\r\n") if "\r\n" in raw else new).encode("utf-8"))
+        return True
+
+    # --- what the system does and no Skill teaches ----------------------------------------------
+    def check_catalog(self) -> None:
+        catalog = skills_catalog.functions(self.repo, self.tracked_files(), lambda rel: "\n".join(self.lines_of(rel)))
+        missing = skills_catalog.untaught(catalog, skills_catalog.lessons(self.skill_dirs()))
+        internal = skills_catalog.internal(self.repo)
+        covers = {key: {f.key for f in missing if skills_catalog.covers(key, f)} for key in internal}
+        where = self.repo / skills_catalog.INTERNAL
+        for item in missing:
+            if not any(item.key in found for found in covers.values()):
+                self.problem(self.skills_dir, None, "untaught", f"nenhuma Skill ensina ({item.kind}) {item.key}: explique-o no capítulo do assunto ou, se nenhum agente o usa, ponha em {skills_catalog.INTERNAL} com o motivo")
+        for key, why in internal.items():
+            if not covers[key]:
+                self.problem(where, None, "internal", f"«{key}» sobra na lista: não existe mais, ou uma Skill já o ensina. Apague a linha")
+            if len(skills_catalog.words(why)) < skills_catalog.MIN_REASON_WORDS:
+                self.problem(where, None, "internal", f"«{key}» precisa do motivo, numa frase: quem o chama, e por que nenhum agente")
 
     def routed_skills(self) -> set[str]:
         agents = self.repo / "AGENTS.md"
@@ -383,6 +545,7 @@ class Checker:
             self.check_skill(d, routed)
         if (self.repo / "AGENTS.md").exists():
             self.check_agents_size(self.repo / "AGENTS.md")
+            self.check_index(self.repo / "AGENTS.md")
         for doc in (self.repo / "AGENTS.md", self.skills_dir / "README.md"):
             if doc.exists():
                 self.check_links(doc)
@@ -390,6 +553,9 @@ class Checker:
         for skill in sorted(routed):
             if not (self.skills_dir / skill / "SKILL.md").exists():
                 self.problem(self.repo / "AGENTS.md", None, "routing", f"a tabela de roteamento cita uma Skill que não existe: {skill}")
+        self.check_docs_links()
+        self.check_requests_apart()
+        self.check_catalog()
         self.check_channels()
         self.check_repo_index_anchors()
         self.check_citations()
@@ -398,6 +564,14 @@ class Checker:
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if sys.argv[1:] not in ([], ["--write-index"]):
+        print(__doc__)
+        return 0 if sys.argv[1:] in (["-h"], ["--help"]) else 2
+    if sys.argv[1:] and not Checker().write_index():
+        print(f"AGENTS.md sem o lugar do índice: ponha as linhas {INDEX_BEGIN} e {INDEX_END} em «Skill routing»")
+        return 1
     problems = Checker().run()
     for p in problems:
         print(p)

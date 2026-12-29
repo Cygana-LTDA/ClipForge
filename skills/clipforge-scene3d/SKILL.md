@@ -1,8 +1,11 @@
 ---
 name: clipforge-scene3d
-description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada): roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
+description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada), com roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
 metadata:
-  version: "1.21.0"
+  version: "1.22.1"
+  requests: "quero uma sala 3D atrás de mim; muda a mesa de lugar no take 2; faz a luz piscar quando eu falo X; mostra a prévia da sala; põe essa pessoa numa sala de servidores"
+  creates: "yes"
+  why-own-skill: "Não é capítulo de clipforge-vertical-ad: a sala tem documento, prévias, aprovação e fila próprios, e serve a mais de um anúncio."
   contracts: "clipforge.scene3d-document/v1, clipforge.scene3d-approval/v1, clipforge.vertical-ad-edit/v2 (fonte scene3d)"
 ---
 
@@ -16,7 +19,28 @@ em `#cenario-3d-render`; a pessoa, em `#cenario-3d-pessoa`; a escada, em
 (legenda, trilha, capa, volume) pela Skill
 [`clipforge-vertical-ad`](../clipforge-vertical-ad/SKILL.md).
 
-Referências desta Skill:
+## Você escolhe
+
+O estilo vem da ficha do canal. Sem um aprovado, construa com o usuário pelo [passo comum](../../canais/README.md),
+antes do roteiro. O teste pequeno aqui é uma prancha N3 de uma sala com poucos objetos.
+
+- quantos takes, quanto dura cada um, em que ordem, e se há mesmo uma chamada no fim;
+- uma sala só ou várias; realista, limpa, vazia ou cheia; o visual, as luzes, as cores e a hora do dia;
+- a câmera parada, chegando, saindo ou deslizando de uma sala para outra;
+- o que acontece na sala, em que palavra, ou nada acontecer;
+- a pessoa inteira, de meio corpo, só a voz, ou ninguém.
+
+Exemplos, só para abrir ideias: um take único de 15 s numa sala que se apaga aos poucos; três salas ligadas pela
+mesma câmera, uma para cada parte da explicação; uma oficina parada, com uma narração por cima. O kit e o visual de
+fábrica são um começo: `prop`, `light` e `set` mudam o resto.
+
+Antes de pedir um objeto ou material novo, procure na [biblioteca](../clipforge-asset-library/SKILL.md) (`--module scene3d`).
+
+## O sistema sabe fazer
+
+Salas a partir de um kit, objetos, luzes, câmera, telas com dados fictícios, eventos presos à palavra, a pessoa
+filmada dentro da sala, prévias do rascunho à entrega e troca do cenário depois de pronto. Não faz pessoa modelada
+em 3D, marca de terceiros nem imagem deitada: a sala sai em 1080 × 1920. O detalhe de cada parte:
 
 - [`references/documento.md`](references/documento.md): o documento de cena
   pelos comandos `scene3d.author` (salas iniciais, objetos e luzes por id, eventos
@@ -32,7 +56,7 @@ Referências desta Skill:
 - [Para quem muda o módulo](#para-quem-muda-o-módulo), no fim deste arquivo: as
   regras do código do construtor, do render e das checagens, e os testes E2E.
 
-## Regras que não mudam
+## O programa exige
 
 - **Portão do roteiro.** Nada de documento, ficha ou render antes de o usuário
   aprovar o roteiro (a fala de cada take e o que cada sala mostra). Aprovação é
@@ -87,8 +111,8 @@ repositório com `& .venv/Scripts/python.exe`.
 
 Uma tabela por take: a fala (o `text` do take), a sala (kit e visual), o que
 acontece na sala e em qual palavra (luz que pisca, apaga, volta, corte para
-preto), quem aparece e onde. O anúncio tem de 30 a 50 s e 4 ou 5 takes (gancho,
-escalada, ação, conclusão, CTA). Mostre e espere a aprovação.
+preto), quem aparece e onde. Duração, número de takes e estrutura são os do estilo
+aprovado. Mostre e espere a aprovação.
 
 ### 2. Documento
 
@@ -216,6 +240,8 @@ Valem para quem mexe no código de `scene3d/`, não para a autoria de uma peça.
   `python -m scene3d.checks.matte PASTA` (`--full-body` se os pés devem aparecer).
   «Pés × sombra» avisa quando a sola fica longe de onde a sombra da sala começa
   (`docs/index.html#cenario-3d-sombra-contato`).
+- **Olhar o que vai para o Blender** sem renderizar: `python -m scene3d.validate plan SCENE.json --profile N3 --range 0:60 --out-dir DIR`
+  escreve o input do construtor, e `python -m scene3d.validate render-input INPUT.json --check-files` confere um.
 - **Testes E2E** (Blender e a GPU do desktop), quando o construtor, os perfis ou o comando
   de render mudam:
 

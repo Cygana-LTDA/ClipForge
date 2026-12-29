@@ -18,7 +18,7 @@ A base padrão é `http://127.0.0.1:5187/api`. Os caminhos abaixo são relativos
 | Salvar nova revisão | `PUT /motion/projects/{projectId}` com `expectedRevisionId` e o documento completo. |
 | Enfileirar exportação | `POST /motion/projects/{projectId}/revisions/{revisionId}/render` sem corpo. Um job já ativo ou um MP4 concluído é reaproveitado para a mesma revisão. |
 | Acompanhar ou cancelar | `GET /jobs/{jobId}` ou `POST /jobs/{jobId}/cancel` para o job solicitado. |
-| Obter MP4 concluído | `GET /motion/renders/{jobId}`. |
+| Obter MP4 concluído | `GET /motion/renders/{jobId}` devolve o vídeo do carrossel inteiro. |
 | Listar os cards do carrossel | `GET /motion/renders/{jobId}/cards`. Cada item traz `index`, `sceneId`, `name`, `durationFrames`, `video` e `poster`. Exports v1 e anteriores aos cards respondem 404. |
 | Obter um card | `GET /motion/renders/{jobId}/cards/{index}` para o MP4 e `GET /motion/renders/{jobId}/cards/{index}/poster` para o PNG do último quadro. |
 | Ver um quadro sem renderizar | `GET /motion/projects/{projectId}/revisions/{revisionId}/frames/{frame}` devolve o PNG do quadro no tamanho do documento, em poucos segundos. A revisão é imutável e o PNG fica em cache. |

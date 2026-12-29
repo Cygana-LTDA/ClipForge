@@ -1,8 +1,11 @@
 ---
 name: clipforge-animation-composer
-description: Conduz uma animação narrada do motor do ClipForge do tema ao MP4: narrativa em cenas nomeadas aprovada pelo usuário, narração, documento, lint, prévia, ajuste por cena e render. Use para "faça uma animação sobre X" ou para ajustar uma cena pelo nome; não para carrosséis, anúncios com vídeo gravado ou templates novos.
+description: Conduz uma animação narrada do ClipForge, em pé ou deitada, do tema ao MP4 - narrativa em cenas aprovada, narração, documento, prévia, ajuste por cena e render. Use para "faça uma animação sobre X" e para vídeo narrado em pé (TikTok, Reels, Shorts); não para produção deitada com pauta e dossiê, carrossel, vídeo gravado ou template novo.
 metadata:
-  version: "0.6.0"
+  version: "0.7.1"
+  requests: "faz uma animação sobre X; faz um vídeo narrado em pé sobre X; quero um vídeo narrado para o TikTok; explica esse assunto com uma animação; muda a cena tal da animação; faz um vídeo de curiosidade com mapa e gráfico"
+  creates: "yes"
+  why-own-skill: "Não é capítulo de clipforge-animation-engine: lá está a mecânica do motor, e aqui a condução com o usuário, do tema às aprovações."
 ---
 
 # Compor uma animação narrada no ClipForge
@@ -12,6 +15,8 @@ documento, lint, templates) está na Skill
 [`clipforge-animation-engine`](../clipforge-animation-engine/SKILL.md): leia as
 referências dela quando este texto mandar, em vez de repetir aqui.
 
+## Você escolhe
+
 **Antes da narrativa, o estilo.** Abertura, estrutura, ritmo, duração, imagem,
 texto na tela, trilha e final vêm da ficha do canal. Sem estilo aprovado,
 construa um com o usuário pelo [passo comum](../../canais/README.md). O teste
@@ -19,7 +24,23 @@ pequeno aqui é uma ou duas cenas sem narração, com `save` e `preview --sheet`
 Canal sem kit no motor: veja [Canal sem kit](#canal-sem-kit).
 O pedido é da Lotus? A ficha é [`canais/lotus.md`](../../canais/lotus.md).
 
-Referências desta Skill:
+Com o usuário, decida também: com ou sem narração; dados, mapa, diagrama, objeto acompanhado, texto que se mexe ou
+personagem; poucas cenas longas ou muitas curtas; em pé ou deitado; com ou sem legenda, música e chamada no fim. As
+[estruturas possíveis](references/narrative-method.md#1-escolher-a-estrutura) são exemplos: combine ou crie outra.
+Exemplos, só para abrir ideias: um cabo seguido de ponta a ponta, sem uma palavra na tela; um mapa que vai mudando
+com os anos; uma conta feita à mão numa lousa. Nenhum template é obrigatório: cena de camadas serve para o que não
+tem template.
+
+Antes de criar peça nova, procure na [biblioteca](../clipforge-asset-library/SKILL.md) (`--module animation`).
+
+## O sistema sabe fazer
+
+Texto que se mexe, gráficos com fonte, mapas, diagramas, fórmulas, contadores, cenas em perspectiva, imagem e vídeo
+do projeto, Lottie, legenda por palavra, música do catálogo e som que segue os dados. Um vídeo narrado só com fotos ou vídeos do usuário também cabe
+aqui: cada cena leva a mídia dele. Se ele quer pauta, dossiê e aprovações gravadas, e o vídeo é deitado, use a
+[`clipforge-narrative-production`](../clipforge-narrative-production/SKILL.md). O catálogo é o do
+[manifesto](../clipforge-animation-engine/SKILL.md). Não desenha pessoas atuando: para isso há a
+[`clipforge-story-animation`](../clipforge-story-animation/SKILL.md). Como fazer cada parte:
 
 - [`references/narrative-method.md`](references/narrative-method.md): estruturas
   possíveis, formato do `narrative.json`, ritmo da voz, checklist por cena e como
@@ -37,7 +58,7 @@ Referências desta Skill:
 - [`references/quality-and-safety.md`](references/quality-and-safety.md):
   barra de qualidade, regras de plataforma e regras de segurança.
 
-## Regras que não mudam
+## O programa exige
 
 - **Portão do usuário.** Sem a aprovação explícita da narrativa (passo 2), nada
   de narração, documento, lint, prévia nem render. Aprovação é uma mensagem do
@@ -262,7 +283,7 @@ leva mais ou menos o mesmo: 5 min 14 s num vídeo de 10 min 24 s. Acerte antes u
 mesmos layouts, e passe o longo inteiro só no fim (`--timeout` maior que esse tempo).
 
 Se a peça vai entrar numa produção narrativa, ela sai sem legenda e com o pé livre:
-[peça deitada numa cena](../clipforge-visual-asset-curator/references/visual-assets-api.md#peça-deitada-do-clipforge).
+[peça deitada numa cena](../clipforge-narrative-production/references/materiais.md#peça-deitada-do-clipforge).
 
 ## Caminho alternativo: autor externo
 

@@ -22,9 +22,12 @@ overlay com o FFmpeg. Especificação normativa:
 - **Sem áudio.** Revisão com `audio.narration`, `audio.music` ou
   `audio.sonify` é recusada (`overlay.audio_not_allowed`). O som continua o da
   sequência. **Regra decidida** pelo usuário em 15/12/2026: manter a recusa.
-  O som de uma peça que vira overlay (narração, música, efeitos) é feito na
-  própria sequência; não tente contornar a recusa nem mover o áudio da
-  animação para a mixagem.
+  A sequência tem o som da gravação e uma música sob a fala, e mais nada: não
+  recebe narração nem efeito sonoro, e B-roll entra mudo. Se o gráfico pede um
+  efeito, diga isso antes de montar e aponte onde o ClipForge põe efeito: no
+  [anúncio vertical](../../clipforge-vertical-ad/SKILL.md) e na
+  [história](../../clipforge-sound-and-music/SKILL.md). Não tente contornar a
+  recusa nem mover o áudio da animação para a mixagem.
 - **30 fps nos dois lados.** O quadro `k` do trecho é o quadro `fromFrame + k`
   da animação e aparece no quadro `startFrame + k` da sequência. Nada é
   reamostrado. Para alinhar com uma fala da sequência, ache o quadro da palavra

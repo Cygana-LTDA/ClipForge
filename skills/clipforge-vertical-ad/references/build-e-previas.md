@@ -4,6 +4,7 @@ Detalhe do passo 7 do [SKILL.md](../SKILL.md#fluxo).
 
 Conteúdo:
 
+- [uma pasta só em todo `--work`](#uma-pasta-só-em-todo---work);
 - build e etapas, ganchos, revisões incrementais;
 - blocos (`--blocks`) e plano antes do build (`--plan`);
 - gravação segura;
@@ -14,6 +15,14 @@ Conteúdo:
 
 Todas as opções estão em `build.py --help` e `preview.py --help`; aqui ficam só as que mudam o
 fluxo ou já mudaram uma entrega.
+
+## Uma pasta só em todo `--work`
+
+O build grava em `--work` o que os outros programas leem: `words.json`, `timing.js`, `stems/` e as prévias. Por isso `preview.py`, `review.py`, `color_preview.py`, `caption_options.py`, `bounds.py`, `generate_track.py --edit` e `music.py apply` recebem **a mesma pasta que o `build.py`**: `artifacts/vertical-ad/<slug>`. Com outra, o comando não acha esses arquivos.
+
+Num anúncio antigo, montado em `<slug>/build`, continue com essa pasta em todos os comandos, sem mover nada. A tela aceita as duas: usa `<slug>/build` quando há um `timing.js` ali.
+
+## Build
 
 **Build.**
 ```powershell
