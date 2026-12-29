@@ -23,7 +23,7 @@ export type SourceClock = {
 }
 
 /** What the version on screen lets the person do. `none` is a project without any version yet, and `old` one that is not the current. */
-export type VersionState = { kind: 'loading' | 'none' | 'old' | 'current'; undo: (() => void) | null }
+export type VersionState = { kind: 'loading' | 'none' | 'old' | 'current'; undo?: () => void; redo?: () => void }
 
 export type Desk = {
   area: Area

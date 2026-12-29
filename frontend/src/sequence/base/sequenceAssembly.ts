@@ -162,6 +162,7 @@ export type Operation =
   | FadeOperation
   | { op: 'grade-sequence'; settings: Grade | null }
   | { op: 'undo' }
+  | { op: 'redo' }
 
 type Changes = { added: string[]; removed: string[]; changed: string[] }
 export type AssemblyResult = {

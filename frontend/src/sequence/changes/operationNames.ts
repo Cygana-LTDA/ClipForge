@@ -8,7 +8,7 @@ import { fadeNote } from '../finish/sequenceFade'
 export const operationNames: Record<Operation['op'], string> = {
   split: 'Dividir', trim: 'Aparar', move: 'Mover', insert: 'Inserir', delete: 'Apagar trecho', 'add-track': 'Nova faixa', route: 'Trocar de faixa',
   fade: 'Entrar e sair suave', captions: 'Mostrar ou esconder legendas', 'put-caption': 'Escrever legenda', 'delete-caption': 'Apagar legenda',
-  'layout-caption': 'Lugar e quebra da legenda', undo: 'Desfazer', 'finish-video': 'Ajustar a imagem', 'finish-audio': 'Ajustar a voz',
+  'layout-caption': 'Lugar e quebra da legenda', undo: 'Desfazer', redo: 'Refazer', 'finish-video': 'Ajustar a imagem', 'finish-audio': 'Ajustar a voz',
   'finish-text': 'Ajustar título e legenda', 'mix-track': 'Volume da faixa', 'fast-fade': 'Transparência', zoom: 'Zoom', 'word-captions': 'Legendar pela fala',
   'put-broll': 'Cobrir com B-roll', 'delete-broll': 'Tirar B-roll', 'put-graphics': 'Gráfico animado', 'delete-graphics': 'Tirar gráfico',
   'put-title': 'Título', 'delete-title': 'Tirar título', 'put-music': 'Música de fundo', 'delete-music': 'Tirar a música', 'grade-sequence': 'Cor do vídeo inteiro',

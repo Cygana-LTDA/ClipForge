@@ -35,7 +35,7 @@ test('nothing that the screen does is out of the list', () => {
     split: 'split', trim: 'trim', move: 'move', insert: 'insert', delete: 'delete', 'add-track': 'add-track', route: 'route', fade: 'sound-fade', captions: 'captions',
     'put-caption': 'put-caption', 'layout-caption': 'layout-caption', 'delete-caption': 'delete-caption', 'word-captions': 'word-captions', 'finish-video': 'crop', zoom: 'zoom-in',
     'finish-audio': 'voice', 'finish-text': 'caption-style', 'mix-track': 'mix-track', 'put-broll': 'broll', 'delete-broll': 'broll', 'put-graphics': 'graphics', 'delete-graphics': 'graphics',
-    'put-title': 'title', 'delete-title': 'delete-title', 'put-music': 'music', 'delete-music': 'music', 'fast-fade': 'fast-fade', 'grade-sequence': 'color-all', undo: 'undo',
+    'put-title': 'title', 'delete-title': 'delete-title', 'put-music': 'music', 'delete-music': 'music', 'fast-fade': 'fast-fade', 'grade-sequence': 'color-all', undo: 'undo', redo: 'redo',
   }
   for (const [op, id] of Object.entries(operations)) {
     const opens = toolOf(id)?.opens
@@ -55,7 +55,7 @@ test('nothing that the screen does is out of the list', () => {
 })
 
 test('every tool can be reached without the search', () => {
-  const onTheBar = ['undo', 'search']
+  const onTheBar = ['undo', 'redo', 'search']
   const seen = new Set([...groups.flatMap(group => toolsOf(group.id)), ...reviewTools, ...cutsTools].map(tool => tool.id))
   assert.deepEqual(every.filter(tool => !seen.has(tool.id) && !onTheBar.includes(tool.id)).map(tool => tool.id), [])
   for (const group of groups) assert.ok(toolsOf(group.id).length, `${group.name} está sem ferramentas`)

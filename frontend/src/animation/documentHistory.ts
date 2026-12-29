@@ -1,3 +1,5 @@
+import { isTyped } from '../shared/isTyped.ts'
+
 /**
  * Undo and redo of the document in the editor. It keeps the text itself, not the changes: undoing back to what was
  * opened gives the same bytes, and the document is then not marked as changed.
@@ -38,10 +40,5 @@ export function redo({ past, present, future }: DocumentHistory): DocumentHistor
   return { past: [...past, present], present: future[0], future: future.slice(1), gesture: null }
 }
 
-const TYPED = 'textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])'
-
-/** The field takes text, so Ctrl+Z in it is the browser's. */
-export const isTyped = (element: Element | null) => !!element?.matches(TYPED)
-
 /** The gesture of a change made now. A button, a list or a choice is always a step of its own. */
-export const gestureOf = (element: Element | null) => (element?.matches(TYPED + ', [data-gesture]') ? element : null)
+export const gestureOf = (element: Element | null) => (isTyped(element) || element?.matches('[data-gesture]') ? element : null)

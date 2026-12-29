@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { beforeLeaving, readLocation, subscribeLocation } from '../shared/navigation'
 import { isRefusal, request } from '../shared/projectMedia'
 import type { Clip } from '../shared/projectMedia'
 import type { RevisionInfo, SequenceRevision } from './base/sequenceAssembly'
+import { undoTargets } from './base/sequenceUndo'
 import { useEditorActivity } from '../shared/editorActivity'
 import EditorActivityStatus from '../shared/EditorActivityStatus'
 import { DeskActivity, Docked, ShelfPanel } from './desk/DeskPanel'
@@ -88,13 +89,11 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
   }
 
   const viewed = requested || state?.currentRevisionId || ''
-  const history = new Map(state?.history.map(version => [version.id, version]))
-  const known = history.has(viewed)
-  let effective = history.get(viewed)
-  while (effective?.restoredFromRevisionId) effective = history.get(effective.restoredFromRevisionId)
+  const known = Boolean(state?.history.some(version => version.id === viewed))
+  const targets = useMemo(() => undoTargets(state?.history ?? [], viewed), [state, viewed])
   const empty = state !== null && !viewed
   const { setVersion } = desk
-  useEffect(() => { if (empty) setVersion({ kind: 'none', undo: null }) }, [empty, setVersion])
+  useEffect(() => { if (empty) setVersion({ kind: 'none' }) }, [empty, setVersion])
   const start = <div className="sequence-start"><p>Ainda não há nenhuma montagem deste vídeo.</p>
     <ToolButton id="new-version" name="Começar uma montagem" main onClick={() => desk.openTool('new-version')} /></div>
 
@@ -110,7 +109,7 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
       <ShelfPanel tool="history"><SequenceHistory projectId={projectId} versions={state.history} viewed={viewed} current={state.currentRevisionId} busy={pending} onSelect={id => beforeLeaving(() => void select(id))} /></ShelfPanel>
       {viewed && !known && <Docked to="timeline"><p className="timeline-empty" role="alert">Esta versão não está no histórico do projeto. <a href={revisionLink(projectId)}>Abrir a montagem do projeto</a></p></Docked>}
       {viewed && known && <SequenceRevisionView key={viewed} path={path} id={viewed} projectId={projectId} current={state.currentRevisionId} clips={clips} history={state.history}
-        capabilities={capabilities} canUndo={Boolean(effective?.parentRevisionId)} busy={pending} onReload={() => load(undefined, true)} onSaved={save} onActivity={record} onRestore={() => void select(viewed)} />}
+        capabilities={capabilities} targets={targets} busy={pending} onReload={() => load(undefined, true)} onSaved={save} onActivity={record} onRestore={() => void select(viewed)} />}
       {empty && <>
         {(['timeline', 'color', 'review'] as const).map(dock => <Docked key={dock} to={dock}>{start}</Docked>)}
         <Docked to="options"><p>As opções do que você escolher na linha do tempo aparecem aqui.</p></Docked>

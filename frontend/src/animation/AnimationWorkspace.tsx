@@ -18,7 +18,8 @@ import CaptionWords from './CaptionWords'
 import Checkpoints from './Checkpoints'
 import DataEditor from './DataEditor'
 import { draftSize, formatChange, formatLabel, formatOfText, limitLabel, manifestForFormat, sizeLabel } from './documentFormat'
-import { gestureOf, isTyped, record, redo, seal, startHistory, undo } from './documentHistory'
+import { gestureOf, record, redo, seal, startHistory, undo } from './documentHistory'
+import { isTyped } from '../shared/isTyped'
 import ExchangePanel from './ExchangePanel'
 import {
   asArr, asObj, clock, dataIds, entryKey, layersScene, locatePointer, parseDocument, pointerSegments, serializeDocument,

@@ -15,7 +15,7 @@ export default function SequenceOldVersion({ path, revision, history, busy, onRe
   const { document } = revision
   const music = useMusicAsset(path, document.assembly?.music?.assetId)
   const { setVersion } = desk
-  useEffect(() => { setVersion({ kind: 'old', undo: null }) }, [setVersion])
+  useEffect(() => { setVersion({ kind: 'old' }) }, [setVersion])
   const notice = <div className="old-version">
     <p>Você está vendo a versão {revision.revision.number}, que não é a atual. Para mudar alguma coisa, volte a ela. As outras continuam gravadas.</p>
     <button type="button" className="primary" disabled={busy} onClick={onRestore}>Voltar a esta versão</button>

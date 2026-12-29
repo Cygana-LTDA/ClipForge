@@ -136,6 +136,7 @@ const drawings: Record<ToolId, ReactNode> = {
   context: <><Page><Lines x={44} y={18} widths={[70, 58, 66]} color="#8d8d92" /></Page><Go a="translateY(-12px)" ao={.3}><Shot of="person" x={44} y={48} w={32} h={24} fill /><Shot of="bike" x={82} y={48} w={32} h={24} fill /></Go></>,
 
   undo: <><Ground /><Go a="translateX(46px)"><Clip x={18} w={64} /></Go><Arrow d="M124 26a22 22 0 0 0-44-4M80 12v11h11" /></>,
+  redo: <><Ground /><Go b="translateX(46px)"><Clip x={18} w={64} /></Go><Arrow d="M36 26a22 22 0 0 1 44-4M80 12v11H69" /></>,
   search: <Page>{[0, 1, 2, 3].map(index => <rect key={index} x={42 + index % 2 * 40} y={34 + Math.floor(index / 2) * 22} width="34" height="17" rx="3" fill={index ? '#48484b' : amber} />)}<rect x="42" y="16" width="74" height="11" rx="3" fill={dark} /><Go a="scaleX(.1)" origin="46px 0px"><rect x="46" y="20" width="36" height="3" rx="1.5" fill={ink} /></Go></Page>,
 }
 

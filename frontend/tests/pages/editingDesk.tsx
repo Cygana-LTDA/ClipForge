@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client'
 import EditingShell from '../../src/editing/EditingShell'
 import ProjectEditor from '../../src/editing/ProjectEditor'
 import type { Operation, Segment } from '../../src/sequence/base/sequenceAssembly'
+import { undoTargets } from '../../src/sequence/base/sequenceUndo'
 import { navigate } from '../../src/shared/navigation'
 import '../../src/index.css'
 import '../../src/App.css'
@@ -29,10 +30,10 @@ const push = history.pushState.bind(history)
 history.pushState = (state, unused, to) => { const { search, hash } = new URL(String(to), 'http://page'); push(state, unused, search + hash) }
 window.refuse = ''
 window.go = to => navigate(to)
-window.overtake = () => { versions.push(versions[0]); current = versions.length }
+window.overtake = () => { write(versions[0].stretches) }
 const held: (() => void)[] = []
 window.letGo = () => { window.hold = false; held.splice(0).forEach(go => go()) }
-const versionOf = (number: number) => ({ id: `r${number}`, number, name: number === 1 ? 'Primeira' : `Versão ${number}`, parentRevisionId: number > 1 ? `r${number - 1}` : null, restoredFromRevisionId: null, createdAt: '' })
+const versionOf = (number: number) => { const { parent, restored, name } = versions[number - 1]; return { id: `r${number}`, number, name, parentRevisionId: parent ? `r${parent}` : null, restoredFromRevisionId: restored ? `r${restored}` : null, createdAt: '' } }
 const documentOf = (stretches: Stretch[]) => ({
   schema: 'clipforge.sequence-document', version: 2, sequenceId: 's', name: 'x', frameRate: { numerator: 30, denominator: 1 }, audioSampleRate: 48000, durationFrames: 900,
   source: { projectId: 'p', fileName: 'fonte.mp4', sha256: 'abc', originMicroseconds: 0, durationMicroseconds: 3e7, streams: [{ index: 0, kind: 'video', timeBase: { numerator: 1, denominator: 30 }, startPts: 0, durationTicks: 900 }, { index: 1, kind: 'audio', timeBase: { numerator: 1, denominator: 48000 }, startPts: 0, durationTicks: 1440000, sampleRate: 48000 }] },
@@ -45,11 +46,20 @@ const documentOf = (stretches: Stretch[]) => ({
   assembly: { durationFrames: 900, tracks: [{ id: 'video', kind: 'video', name: 'Vídeo' }, { id: 'audio', kind: 'audio', name: 'Áudio' }],
     segments: stretches.map(([id, startFrame]) => ({ input: { id, label: 'fonte.mp4', captions: [] }, startFrame, video: { trackId: 'video', fade: null }, audio: { trackId: 'audio', fade: null }, captionsEnabled: true })) },
 })
-const versions: Stretch[][] = [[['a', 0, 900]], [['a', 0, 300], ['b', 300, 600], ['c', 600, 900]]]
-let current = query.has('empty') ? 0 : versions.length
+type Version = { stretches: Stretch[]; name: string; parent: number; restored: number }
+const versions: Version[] = []
+let current = 0
+function write(stretches: Stretch[], name = `Versão ${versions.length + 1}`, restored = 0) {
+  versions.push({ stretches, name, parent: current, restored })
+  current = versions.length
+}
+if (!query.has('empty')) {
+  write([['a', 0, 900]], 'Primeira')
+  write([['a', 0, 300], ['b', 300, 600], ['c', 600, 900]])
+}
 const apply = (stretches: Stretch[], operations: Operation[]) => operations.reduce<Stretch[]>((now, step) => step.op === 'split'
   ? now.flatMap(([id, start, end]): Stretch[] => id === step.segmentId ? [[id, start, step.atFrame], [step.newSegmentId, step.atFrame, end]] : [[id, start, end]])
-  : step.op === 'undo' ? versions[current - 2] : now, stretches)
+  : now, stretches)
 const project = { id: 'p', name: 'Gravação', originalFileName: 'fonte.mp4', durationSeconds: 30, width: 1920, height: 1080, fps: 30, videoCodec: 'h264', hasAudio: true, fileSizeBytes: 1, hasTranscript: true, clips: [] }
 
 const letters = { font: 'Anton', size: 80, color: '#ffffff', outline: 4, shadow: 0, box: false, bold: true, align: 'center', x: 540, y: 400, tracking: 0 }
@@ -65,11 +75,11 @@ window.fetch = async (url, init) => {
   if (path === '/projects/p') return Response.json(project)
   if (path === '/projects/p/jobs/active') return Response.json({ job: null })
   if (path === '/projects/p/transcript') return Response.json({ language: 'pt', segments: [{ start: 2, end: 4, text: 'Primeira frase.' }, { start: 12, end: 15, text: 'Segunda frase.' }] })
-  if (path === '/projects/p/sequence') return Response.json({ id: current ? 's' : null, currentRevisionId: current ? `r${current}` : null, history: versions.slice(0, current).map((_, index) => versionOf(index + 1)).reverse() })
+  if (path === '/projects/p/sequence') return Response.json({ id: current ? 's' : null, currentRevisionId: current ? `r${current}` : null, history: versions.map((_, index) => versionOf(index + 1)).reverse() })
   if (path === '/projects/p/sequence/current') { current = Number((JSON.parse(init!.body as string) as { revisionId: string }).revisionId.slice(1)); return Response.json({}) }
   if (path === '/projects/p/sequence/revisions') return Response.json({ error: 'Dê outro nome.' }, { status: 400 })
   const revision = /^\/projects\/p\/sequence\/revisions\/r(\d+)$/.exec(path)
-  if (revision) return Response.json({ revision: versionOf(Number(revision[1])), document: documentOf(versions[Number(revision[1]) - 1]) })
+  if (revision) return Response.json({ revision: versionOf(Number(revision[1])), document: documentOf(versions[Number(revision[1]) - 1].stretches) })
   if (/\/reviews$/.test(path)) return Response.json([])
   if (/\/operations\/(preview|apply)$/.test(path)) {
     const { operations, name, expectedCurrentRevisionId } = JSON.parse(init!.body as string) as { operations: Operation[]; name: string; expectedCurrentRevisionId: string }
@@ -78,8 +88,10 @@ window.fetch = async (url, init) => {
     if (window.hold) await new Promise<void>(resolve => held.push(resolve))
     if (expectedCurrentRevisionId !== `r${current}`) return Response.json({ error: 'A montagem mudou em outro lugar.' }, { status: 409 })
     if (window.refuse) { const error = window.refuse; window.refuse = ''; return Response.json({ error }, { status: 400 }) }
-    const next = apply(versions[current - 1], operations)
-    if (path.endsWith('apply')) { versions.push(next); current = versions.length }
+    const [{ op }] = operations
+    const back = op === 'undo' || op === 'redo' ? undoTargets(versions.map((_, index) => versionOf(index + 1)), `r${current}`)[op] : undefined
+    const next = back ? versions[back.number - 1].stretches : apply(versions[current - 1].stretches, operations)
+    if (path.endsWith('apply')) write(next, name, back?.number)
     return Response.json({ revision: path.endsWith('apply') ? versionOf(current) : null, document: documentOf(next), diff: { beforeFrames: 900, afterFrames: 900, segments: { added: ['x'], removed: [], changed: [] }, tracks: { added: [], removed: [], changed: [] } } })
   }
   return Response.json({ error: 'Fora deste teste.' }, { status: 503 })

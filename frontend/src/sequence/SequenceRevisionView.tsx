@@ -7,13 +7,14 @@ import { sequenceScreen } from './base/sequenceFormat'
 import { SequenceScreenContext } from './base/useSequenceScreen'
 import type { CapabilitiesState } from './base/useSequenceScreen'
 import { Docked, ShelfPanel } from './desk/DeskPanel'
+import type { UndoTargets } from './changes/useChanges'
 import SequenceEditor from './SequenceEditor'
 import SequenceOldVersion from './SequenceOldVersion'
 import SequenceVersionForm from './SequenceVersionForm'
 
-export default function SequenceRevisionView({ path, id, projectId, current, clips, history, capabilities, canUndo, busy, onSaved, onReload, onActivity, onRestore }: {
+export default function SequenceRevisionView({ path, id, projectId, current, clips, history, capabilities, targets, busy, onSaved, onReload, onActivity, onRestore }: {
   path: string; id: string; projectId: string; current: string | null; clips: Clip[]; onSaved: () => Promise<void>
-  canUndo: boolean; history: RevisionInfo[]; capabilities: CapabilitiesState; busy: boolean
+  targets: UndoTargets; history: RevisionInfo[]; capabilities: CapabilitiesState; busy: boolean
   onReload: () => Promise<void>; onActivity: RecordActivity
   /** Makes this version the current one. */
   onRestore: () => void
@@ -41,7 +42,7 @@ export default function SequenceRevisionView({ path, id, projectId, current, cli
   if (!data) return <Docked to="timeline"><p className="timeline-empty" role="status">Abrindo a versão…</p></Docked>
   return <SequenceScreenContext value={screen}>
     {id === current ? <>
-      <SequenceEditor path={path} projectId={projectId} basis={data} clips={clips} history={history} canUndo={canUndo} capabilities={capabilities}
+      <SequenceEditor path={path} projectId={projectId} basis={data} clips={clips} history={history} targets={targets} capabilities={capabilities}
         onSaved={onSaved} onReload={onReload} onActivity={onActivity} />
       <ShelfPanel tool="new-version">
         <SequenceVersionForm path={path} projectId={projectId} current={current} clips={clips} capabilities={capabilities} document={data.document} onActivity={onActivity} onSaved={onSaved} />

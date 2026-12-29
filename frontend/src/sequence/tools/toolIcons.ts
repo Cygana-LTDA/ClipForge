@@ -38,6 +38,7 @@ export const toolIcons = {
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
   project: 'M3 6h7l2 2h9v11H3z',
   undo: 'M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21',
   export: 'M12 15V3M8 7l4-4 4 4M4 14v6h16v-6',
   play: 'M7 4l13 8-13 8z',

@@ -13,6 +13,7 @@ import type { StageCaptionLayout } from './captions/SequenceCaptionReport'
 import ChangesPreview from './changes/ChangesPreview'
 import PendingChanges from './changes/PendingChanges'
 import { useChanges } from './changes/useChanges'
+import type { UndoTargets } from './changes/useChanges'
 import { Docked, ShelfPanel } from './desk/DeskPanel'
 import { useDesk } from './desk/sequenceDesk'
 import type { StageReframe } from './framing/SequenceReframeReport'
@@ -26,14 +27,14 @@ import { frameOfSource } from './timeline/timelineMap'
 import { showsCurrent, showVersion } from './sequenceVersions'
 
 /** The current version, with everything that changes it. Each part goes to its region of the screen. */
-export default function SequenceEditor({ path, projectId, basis, clips, history, canUndo, capabilities: { value: capabilities, error: capabilitiesError, reload }, onSaved, onReload, onActivity }: {
-  path: string; projectId: string; basis: SequenceRevision; clips: Clip[]; history: RevisionInfo[]; canUndo: boolean; capabilities: CapabilitiesState
+export default function SequenceEditor({ path, projectId, basis, clips, history, targets, capabilities: { value: capabilities, error: capabilitiesError, reload }, onSaved, onReload, onActivity }: {
+  path: string; projectId: string; basis: SequenceRevision; clips: Clip[]; history: RevisionInfo[]; targets: UndoTargets; capabilities: CapabilitiesState
   onSaved: () => Promise<void>; onReload: () => Promise<void>; onActivity: RecordActivity
 }) {
   const desk = useDesk()
   const screen = useSequenceScreen()
   const finishing = useMemo(() => capabilities ? finishingOn(screen, capabilities.finishing) : undefined, [capabilities, screen])
-  const changes = useChanges({ path, basis, canUndo, onActivity, stays: to => showsCurrent(to, projectId, basis.revision.id), onSaved: async (revisionId, from) => {
+  const changes = useChanges({ path, basis, targets, onActivity, stays: to => showsCurrent(to, projectId, basis.revision.id), onSaved: async (revisionId, from) => {
     await onSaved()
     if (from) showVersion(projectId, revisionId, from)
   } })

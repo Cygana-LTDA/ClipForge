@@ -22,7 +22,7 @@ export type FormOpening = {
 }
 export type ToolOpening = { form: FormOpening } | { shelf: ShelfPanel } | { review: ReviewMode | 'context' | 'accounts' } | { cuts: CutsPanel } | { area: Area }
   /** Handled by the page itself. */
-  | { act: 'undo' | 'search' }
+  | { act: 'undo' | 'redo' | 'search' }
 
 export type Tool = {
   id: string; name: string; phrase: string; icon: ToolIconName
@@ -140,7 +140,8 @@ export const tools = [
   { id: 'accounts', name: 'Uma versão por conta', phrase: 'O mesmo vídeo, com pequenas diferenças', icon: 'accounts', also: 'variantes redes perfis', opens: { review: 'accounts' } },
   { id: 'context', name: 'Pacote para a IA', phrase: 'Um arquivo para pedir opinião sobre a edição', icon: 'package', also: 'contexto revisão gpt claude compacto', opens: { review: 'context' } },
 
-  { id: 'undo', name: 'Desfazer', phrase: 'Volta a última mudança', icon: 'undo', also: 'voltar', opens: { act: 'undo' } },
+  { id: 'undo', name: 'Desfazer', phrase: 'Volta a última mudança', icon: 'undo', also: 'voltar', shortcut: 'Ctrl Z', opens: { act: 'undo' } },
+  { id: 'redo', name: 'Refazer', phrase: 'Traz de volta o que foi desfeito', icon: 'redo', also: 'repetir voltar', shortcut: 'Ctrl Shift Z', opens: { act: 'redo' } },
   { id: 'search', name: 'O que dá para fazer?', phrase: 'Mostra todas as ferramentas, com exemplo', icon: 'search', shortcut: 'Ctrl K', opens: { act: 'search' } },
 ] as const satisfies readonly Tool[]
 

@@ -27,7 +27,7 @@ export function useEditorDesk(project: Project | null) {
   const [selection, setSelection] = useState<Selection | null>(null)
   const [check, setCheck] = useState<ReviewAsked>(place.check ?? 'segment')
   const [changes, showChanges] = useState(false)
-  const [version, setVersion] = useState<VersionState>({ kind: 'loading', undo: null })
+  const [version, setVersion] = useState<VersionState>({ kind: 'loading' })
   const [searching, setSearching] = useState(false)
 
   // A link inside the page changes only the anchor: what it names opens, also over what the person had open.
@@ -63,15 +63,15 @@ export function useEditorDesk(project: Project | null) {
     wantsFocus.current = takesFocus
     setForm(previous => ({ ...opening, tool, turn: previous.turn + 1 }))
   }, [])
-  const undo = useRef(version.undo)
-  useEffect(() => { undo.current = version.undo })
+  const acts = useRef(version)
+  useEffect(() => { acts.current = version })
 
   const openTool = useCallback((id: string) => {
     const chosen = toolOf(id)
     if (!chosen) return
     const { opens } = chosen
     setSearching('act' in opens && opens.act === 'search')
-    if ('act' in opens) { if (opens.act === 'undo') undo.current?.(); return }
+    if ('act' in opens) { if (opens.act !== 'search') acts.current[opens.act]?.(); return }
     if ('cuts' in opens) { go(cutsAnchors[opens.cuts]); return }
     if ('area' in opens) { go(areas.find(item => item.id === opens.area)!.anchor); return }
     if ('review' in opens) { openCheck(opens.review); return }
@@ -109,7 +109,7 @@ export function useEditorDesk(project: Project | null) {
     const { opens, id } = asked
     if (needsSound.includes(id) && project && !project.hasAudio) return 'Este vídeo não tem som.'
     if ('cuts' in opens || 'area' in opens || always.includes(id)) return
-    if ('act' in opens) return opens.act === 'undo' && !version.undo ? 'Nada para desfazer.' : undefined
+    if ('act' in opens) return opens.act === 'search' || version[opens.act] ? undefined : `Nada para ${opens.act === 'undo' ? 'desfazer' : 'refazer'}.`
     if (version.kind === 'none') return id === 'new-version' ? undefined : 'Comece uma montagem primeiro.'
     if (version.kind === 'loading') return 'Abrindo a montagem…'
     if (version.kind === 'old' && !('review' in opens)) return 'Volte à versão atual para mudar.'
