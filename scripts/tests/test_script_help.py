@@ -27,9 +27,9 @@ PROGRAMS = [*(VERTICAL_AD / "scripts").rglob("*.py"), *SCHEDULER.glob("*.py")]
 # line at 0) when a script gains its help; never raise it and never add a script.
 HELP_DEBT: dict[str, int] = {}
 
-# A program that gives the options it does not know to another one: they are of both.
+# A program whose options are also in another file (one that is not absolute is beside it): they are of both.
 HANDS_OVER = {"generate_track.py": REPO / "audio" / "comandos" / "climas.py",
-              "composer.py": SKILLS / "clipforge-animation-composer" / "scripts" / "narration_takes.py"}
+              "composer.py": Path("narration_takes.py")}
 
 # Options of other programs that a reference names on their own.
 FOREIGN_OPTIONS = {"--factory-startup"}                  # Blender
@@ -132,7 +132,7 @@ def script_paths() -> dict[str, list[Path]]:
 def options_of(path: Path) -> set[str]:
     source = text_of(path)
     if path.suffix == ".py" and add_argument_calls(source):
-        more = script_options(text_of(HANDS_OVER[path.name])) if path.name in HANDS_OVER else set()
+        more = script_options(text_of(path.parent / HANDS_OVER[path.name])) if path.name in HANDS_OVER else set()
         return script_options(source) | more
     return set(OPTION_RE.findall(source))                # Node scripts and hand-written parsing
 
