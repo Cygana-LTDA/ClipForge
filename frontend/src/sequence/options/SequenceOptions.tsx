@@ -13,6 +13,7 @@ import type { ChosenItem } from '../timeline/timelineItems'
 import ToolButton from '../tools/ToolButton'
 import { toolOf } from '../tools/tools'
 import type { ToolId } from '../tools/tools'
+import { howItSaves } from './howItSaves'
 import OperationForm from './OperationForm'
 import SequenceDetails from './SequenceDetails'
 import './options.css'
@@ -47,6 +48,7 @@ export default function SequenceOptions({ document, chosen, music, editor, notic
   const panel: ToolId | undefined = !item ? undefined : track.id === brollTrackId ? 'broll' : item.id === musicTrackId ? 'music' : track.kind === 'graphics' ? 'graphics' : undefined
   // The form keeps its name while it is there, also when the shelf goes to another subject.
   const formTool = toolOf(desk.form.tool)
+  const live = howItSaves(desk.form.op) === 'live'
 
   function chooseSegment(id: string) {
     const lane = document.tracks.find(candidate => candidate.kind === (track.kind === 'audio' ? 'audio' : 'video') && candidate.id !== brollTrackId && candidate.items.some(entry => entry.segmentId === id && !entry.assetId))
@@ -71,10 +73,11 @@ export default function SequenceOptions({ document, chosen, music, editor, notic
       {panel && !formTool ? <section aria-label="Opções"><p>Os ajustes ficam no painel à esquerda.</p>
         <ToolButton id={panel} pressed={desk.tool === panel} onClick={() => desk.openTool(panel)} /></section> : <section aria-label={formTool?.name ?? 'Encaixe'}>
         <h4>{formTool?.name ?? 'Encaixe'}</h4><p>{formTool?.phrase ?? 'Como a imagem ocupa a tela'}.</p>
-        <FreshForm turn={desk.form.turn} item={item?.id ?? ''} version={editor.version} exists={id => document.tracks.some(lane => lane.items.some(entry => entry.id === id))}>
-          {(key, sent) => <OperationForm key={key} opening={desk.form} document={document} segment={target}
+        <FreshForm turn={desk.form.turn} item={item?.id ?? ''} version={live ? about(document, target?.id) : editor.version} live={live} exists={id => document.tracks.some(lane => lane.items.some(entry => entry.id === id))}>
+          {(key, sent, fresh) => <OperationForm key={key} opening={fresh ? desk.form : { ...desk.form, preset: undefined }} document={document} segment={target}
             item={track.kind === 'titles' ? item?.segmentId : item?.id} clips={editor.clips} path={editor.path} disabled={editor.disabled}
-            finishing={editor.finishing} zoom={editor.zoom} batch={editor.batch} onSegment={chooseSegment} onAdd={(steps, name) => { sent(); editor.onAdd(steps, name) }} />}
+            finishing={editor.finishing} zoom={editor.zoom} batch={editor.batch} onSegment={chooseSegment} onAdd={(steps, name) => { sent(); editor.onAdd(steps, name) }}
+            onKept={next => sent(next && about(next, target?.id))} />}
         </FreshForm>
       </section>}
     </>}
@@ -82,21 +85,29 @@ export default function SequenceOptions({ document, chosen, music, editor, notic
   </div>
 }
 
+/** Everything that the forms of settings are about: a piece with its place, and what belongs to the whole version. */
+const about = (document: SequenceDocument, segmentId?: string) => JSON.stringify([document.segments.find(segment => segment.id === segmentId),
+  document.assembly?.segments.find(segment => segment.input.id === segmentId), document.assembly?.titles, document.assembly?.tracks, document.durationFrames])
+
 /**
  * Starts the fields again from the version, each time that it changes. A form that the person is using, or where something was already typed,
  * stays as it is: a gesture on the timeline takes nothing from it. With another `turn` or `item` the form is about something else, and starts again
  * in any case. It says so when the person did not choose that: what was written was about an item that does not exist any more.
+ * `live`: the form saves by itself, so what it says is in the version, and it only starts again when something else changed what it is about.
  */
-function FreshForm({ turn, item, version, exists, children }: {
-  turn: number; item: string; version: string; exists: (item: string) => boolean; children: (key: string, sent: () => void) => ReactNode
+function FreshForm({ turn, item, version, live, exists, children }: {
+  turn: number; item: string; version: string; live: boolean; exists: (item: string) => boolean
+  /** `sent`: what was written went on its way; with the version that has it, or null when the form has to start again. `fresh`: it is as the person opened it. */
+  children: (key: string, sent: (version?: string | null) => void, fresh: boolean) => ReactNode
 }) {
-  const [form, setForm] = useState({ turn, item, version, touched: false, inside: false, lost: false })
-  if (form.turn !== turn || form.item !== item) setForm({ turn, item, version, touched: false, inside: false, lost: form.turn === turn && form.touched && !exists(form.item) })
-  else if (form.version !== version && !form.touched && !form.inside) setForm({ ...form, version })
+  const [form, setForm] = useState({ turn, item, version, round: 0, touched: false, inside: false, lost: false })
+  if (form.turn !== turn || form.item !== item) setForm({ turn, item, version, round: 0, touched: false, inside: false, lost: form.turn === turn && form.touched && !exists(form.item) })
+  else if (form.version !== version && !form.touched && (live || !form.inside)) setForm({ ...form, version, round: form.round + 1 })
   const change = (now: Partial<typeof form>) => setForm(before => ({ ...before, ...now }))
   const leaves = (event: FocusEvent) => { if (!event.currentTarget.contains(event.relatedTarget)) change({ inside: false }) }
+  const sent = (next?: string | null) => setForm(before => ({ ...before, touched: false, ...(next && { version: next }), ...(next === null && { round: before.round + 1 }) }))
   return <div onInput={() => change({ touched: true, lost: false })} onFocus={() => change({ inside: true })} onBlur={leaves}>
     {form.lost && <p role="alert">O item que você estava mudando saiu da montagem, e o que estava escrito aqui saiu com ele.</p>}
-    {children(`${form.turn} ${form.item} ${form.version}`, () => change({ touched: false }))}
+    {children(`${form.turn} ${form.item} ${form.round}`, sent, form.round === 0)}
   </div>
 }

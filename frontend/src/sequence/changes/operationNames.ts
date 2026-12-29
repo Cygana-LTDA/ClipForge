@@ -33,12 +33,13 @@ export const describeChange = ({ name, steps }: Change, documents: SequenceDocum
 
 /** How a version is called when nobody gave it a name: what was done, and to what. */
 const givenHere = /^(Dividir|Aparar|Esticar|Apagar|Mover)\b.* · /
+const isGivenHere = (name: string) => givenHere.test(name) || [...Object.values(operationNames), ...Object.values(zoomNames)].some(start => name === start || name.startsWith(`${start} · `) || name.startsWith(`${start} «`))
 /**
  * The name of a version made by these changes. The one that the person gave to the version before stays; one that only said which gesture had
  * made it would be about something else. The API takes 120 letters.
  */
 export function nameOfChanges(changes: Change[], document: SequenceDocument, before?: string) {
-  if (before && !givenHere.test(before)) return before
+  if (before && !isGivenHere(before)) return before
   const more = changes.length > 1 ? ` e mais ${changes.length - 1}` : ''
   return describeChange(changes[0], [document]).slice(0, 120 - more.length) + more
 }

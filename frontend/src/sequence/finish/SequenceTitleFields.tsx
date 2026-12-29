@@ -15,13 +15,16 @@ export default function SequenceTitleFields({ document, capabilities, chosen }: 
 }) {
   const titles = document.assembly?.titles ?? []
   const [id, setId] = useState(titles.some(item => item.id === chosen) ? chosen! : '')
+  // A new one has its name from the start: each change of it is saved over the one before.
+  const [fresh, setFresh] = useState(() => crypto.randomUUID())
+  const made = !id && titles.some(item => item.id === fresh)
   return <>
-    {titles.length > 0 && <label>Título<select value={id} onChange={event => setId(event.target.value)}>
+    {titles.length > 0 && <label>Título<select value={made ? fresh : id} onChange={event => { setId(event.target.value); setFresh(crypto.randomUUID()) }}>
       <option value="">Novo título</option>
       {titles.map(item => <option key={item.id} value={item.id}>{item.text} · {spanText(item.startFrame, item.endFrame)}</option>)}
     </select></label>}
-    <input type="hidden" name="titleId" value={id} />
-    <TitleForm key={id} title={titles.find(item => item.id === id)} duration={document.durationFrames} capabilities={capabilities} />
+    <input type="hidden" name="titleId" value={id || fresh} />
+    <TitleForm key={id || fresh} title={titles.find(item => item.id === id)} duration={document.durationFrames} capabilities={capabilities} />
   </>
 }
 

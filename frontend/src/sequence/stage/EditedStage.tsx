@@ -66,6 +66,7 @@ export default function EditedStage({ document, path, revisionId, music, finishi
       show: (frame, of) => { setCarried(of && of !== over.current ? { document: of, over: over.current } : null); if (of) latest.current = of; player.seek(frame, of) },
       frameOf: seconds => frameOfSource(latest.current.segments, seconds, sourceOfFrame(latest.current.segments, player.state.frame)),
       pause: () => player.pause(),
+      playing: () => player.state.playing,
       subscribe,
     })
     return () => { player.pause(); source.follow(null) }

@@ -25,8 +25,11 @@ export type Listener = {
   nameOf: (changes: Change[], document: SequenceDocument, before?: string) => string
 }
 
-/** One version still to be written. `panel`: another panel waits for the answer, and says itself what went wrong. */
-type Save = { id: string; op: 'gesture' | 'undo' | 'redo' | 'panel'; name: string; steps: Operation[]; answer?: (problem: Problem | null) => void }
+/**
+ * One version still to be written. `panel`: another panel waits for the answer, and says itself what went wrong. `document`: how the server said that it
+ * comes out, for what the screen cannot work out alone.
+ */
+type Save = { id: string; op: 'gesture' | 'undo' | 'redo' | 'panel'; name: string; steps: Operation[]; document?: SequenceDocument; answer?: (problem: Problem | null) => void }
 type Again = 'preview' | 'apply' | 'save'
 type Failure = Problem & {
   /** What did not reach the server, so it can be tried once more. */
@@ -127,7 +130,7 @@ export class SequenceWriter {
         const before = coming.get(restored.id) ?? this.documents.get(restored.id)
         known = Boolean(before)
         document = before ?? document
-      } else document = projectOperations(document, save.steps)
+      } else document = save.document ?? projectOperations(document, save.steps)
       shown = { id: localId(save.id), parentRevisionId: shown.id, number: (history[0]?.number ?? 0) + 1, name: restored?.name ?? save.name, restoredFromRevisionId: restored?.id ?? null }
       history = [shown, ...history]
       coming.set(shown.id, document)
@@ -159,7 +162,9 @@ export class SequenceWriter {
       /** Why the refused change was refused, while something else went wrong after it. */
       refusal: failure ? refusal : null,
       /** What the timeline shows. */
-      draft: coming.length ? projectOperations(under, stepsOf(coming)) : under,
+      draft: coming.length ? coming.at(-1)!.document ?? projectOperations(under, stepsOf(coming)) : under,
+      /** Every operation between the saved version and what is on the screen, or null when an undo that is on its way is among them. */
+      coming: saves.some(({ op }) => op === 'undo' || op === 'redo') ? null : [...saves.flatMap(({ steps }) => steps), ...stepsOf(kept)],
       /** The version that it is, or that it will be when what is on its way is saved. */
       shown,
       /** Whether a gesture can start from what is on the screen. */
@@ -199,28 +204,29 @@ export class SequenceWriter {
     return list.length ? this.listener.nameOf(list, document, name) : name
   }
 
-  /** Saves a gesture at once, or puts it after the changes that wait. False when it cannot be taken now. */
-  gesture(name: string, steps: Operation[]) {
+  /** Saves a gesture at once, or puts it after the changes that wait. False when it cannot be taken now. `document`: what is on the screen with it. */
+  gesture(name: string, steps: Operation[], document?: SequenceDocument) {
     const { saves, refused, since } = this.core
     if (!steps.length || steps.length > most || !this.snapshot.ready) return false
     // A form that was refused changes nothing, so there is nothing for the gesture to wait for.
-    if (this.kept().length) return this.add(steps, name, true)
-    this.update({ saves: [...saves, { id: crypto.randomUUID(), op: 'gesture', name, steps }], undone: [], failure: null, since: refused ? since + 1 : 0 })
+    if (this.kept().length) return this.add(steps, name, true, document)
+    this.update({ saves: [...saves, { id: crypto.randomUUID(), op: 'gesture', name, steps, document }], undone: [], failure: null, since: refused ? since + 1 : 0 })
     void this.work()
     return true
   }
 
   /** Puts a change on the list. False when there is no room for it. */
-  add(steps: Operation[], name?: string, gesture = false) {
+  add(steps: Operation[], name?: string, gesture = false, document?: SequenceDocument) {
     const kept = this.kept()
     if ((!gesture && this.snapshot.room < 1) || !fits(kept, steps)) return false
     this.core.undone = []
-    this.relist([...gesture ? this.core.list : kept, { id: crypto.randomUUID(), name, steps, ...(gesture && { gesture }) }], gesture)
+    this.relist([...gesture ? this.core.list : kept, { id: crypto.randomUUID(), name, steps, ...(gesture && { gesture }), ...(document && { document }) }], gesture)
     return true
   }
   remove(id: string) {
     this.core.undone = []
-    this.relist(this.core.list.filter(change => change.id !== id))
+    // What the others were seen with had this one in it.
+    this.relist(this.core.list.filter(change => change.id !== id).map(change => change.document ? { ...change, document: undefined } : change))
   }
 
   /** `leaves`: what changed has nothing to do with the refused one, which stays as it is. Otherwise it is asked for again. */
@@ -439,7 +445,7 @@ export class SequenceWriter {
     if (!kept.length || !kept.every(change => change.gesture)) return
     this.wanted = false
     this.update({ list: this.core.list.filter(change => !kept.includes(change)), taken: [], since: refused ? kept.length : 0,
-      saves: [...this.core.saves, ...kept.map(({ id, name = '', steps }): Save => ({ id, op: 'gesture', name, steps }))] })
+      saves: [...this.core.saves, ...kept.map(({ id, name = '', steps, document }): Save => ({ id, op: 'gesture', name, steps, document }))] })
   }
 
   private written({ revision, document }: AssemblyResult, change: Partial<Core>, how: 'gesture' | 'apply', save?: string) {

@@ -1,3 +1,4 @@
+import { currentFinish } from '../../sequence/base/sequenceFinishForm.ts'
 import type { FinishKeys, Operation, SequenceDocument, TrackMix } from '../../sequence/base/sequenceAssembly'
 
 /** Treatment of a recorded voice: each part with its own strength, and a missing part is off (docs/index.html#producao). */
@@ -44,6 +45,16 @@ export function currentMix(document: SequenceDocument, trackId: string | undefin
 export const soundTrackOf = (document: SequenceDocument, segmentId: string | undefined) => {
   const entry = document.assembly?.segments.find(candidate => candidate.input.id === segmentId)
   return entry ? entry.audio?.trackId : document.tracks.find(track => track.kind === 'audio')?.id
+}
+
+/** Whether an operation changes how the voice is treated, which only the render does, or just the volume and the side of the sound. */
+export function changesVoice(operation: Operation, document: SequenceDocument, batch: Operation[]) {
+  const now = operation.op === 'finish-audio' ? currentFinish('finish-audio', document, operation.segmentId, batch)?.settings.voice
+    : operation.op === 'mix-track' ? currentMix(document, operation.trackId, batch)?.voice : null
+  if (now === null) return false
+  const next = 'settings' in operation && operation.settings && 'voice' in operation.settings ? operation.settings.voice : undefined
+  const told = (voice?: VoiceFinish) => voice && JSON.stringify(Object.entries(voice).sort(([a], [b]) => a.localeCompare(b)))
+  return told(now) !== told(next)
 }
 
 /** What an operation does to the voice, for the list of the batch. */

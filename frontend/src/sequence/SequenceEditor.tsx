@@ -10,11 +10,13 @@ import { PlayheadContext } from './base/usePlayhead'
 import { useSequenceScreen } from './base/useSequenceScreen'
 import type { CapabilitiesState } from './base/useSequenceScreen'
 import type { StageCaptionLayout } from './captions/SequenceCaptionReport'
+import { LiveContext } from './base/live'
 import ChangesPreview from './changes/ChangesPreview'
 import { describeOperation } from './changes/operationNames'
 import type { Written } from './changes/sequenceWriter'
 import PendingChanges from './changes/PendingChanges'
 import { useChanges } from './changes/useChanges'
+import { useLive } from './changes/useLive'
 import { most } from './changes/waitingChanges'
 import { Docked, ShelfPanel } from './desk/DeskPanel'
 import { useDesk } from './desk/sequenceDesk'
@@ -44,6 +46,8 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
   const finishing = useMemo(() => capabilities ? finishingOn(screen, capabilities.finishing) : undefined, [capabilities, screen])
   const changes = useChanges({ path, basis: opened, history, onActivity, onWritten, stays: (to, revisionId) => showsCurrent(to, projectId, revisionId) })
   const { operations, preview, draft, batch, saved: basis, shown } = changes
+  // What the hand holds in a panel. It is on the stage and nowhere else until it lets go.
+  const { live, shown: held } = useLive(path, changes)
   const music = useMusicAsset(path, draft.assembly?.music?.assetId)
   const { source } = desk
   // With nothing chosen, a tool is about the piece where the video was when it opened. It stays on that one: a form half filled is not taken away.
@@ -77,8 +81,8 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
   // The cut of a pause was measured on the saved version: another change before it would move the place.
   const stagePause: StagePause = (proposed, name) => !operations.length && changes.add(proposed, name)
 
-  return <PlayheadContext value={playhead}>
-    <Docked to="stage"><EditedStage document={draft} path={path} revisionId={basis.revision.id} music={music} finishing={capabilities?.finishing} /></Docked>
+  return <PlayheadContext value={playhead}><LiveContext value={live}>
+    <Docked to="stage"><EditedStage document={held ?? draft} path={path} revisionId={basis.revision.id} music={music} finishing={capabilities?.finishing} /></Docked>
     <Docked to="timeline">
       <SequenceTimeline document={draft} title={`v${shown.number} · ${shown.name}`} state={operations.length ? 'forms' : changes.stalled ? 'stalled' : changes.saving ? 'saving' : undefined} music={music} editor={{ commit, transcripts: `${path}/revisions/${opened.revision.id}/transcripts` }} />
     </Docked>
@@ -96,18 +100,18 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
         most={changes.room} disabled={!canStage} stalled={changes.stalled} onStage={steps => changes.add(steps, colorName(steps))} onSave={changes.save} />
     </Docked>
     <ShelfPanel tool="broll"><SequenceBrollEditor path={path} items={draft.broll?.items ?? []} chosen={picked} duration={draft.durationFrames}
-      canStage={canStage} onStage={step => changes.add([step])} /></ShelfPanel>
+      canStage={canStage} /></ShelfPanel>
     <ShelfPanel tool="music"><SequenceMusicEditor path={path} document={draft} capabilities={capabilities?.music} batch={batch}
-      canStage={canStage} onStage={step => changes.add([step])} /></ShelfPanel>
+      canStage={canStage} /></ShelfPanel>
     <ShelfPanel tool="graphics"><SequenceGraphicsEditor items={draft.graphics?.items ?? []} chosen={picked} duration={draft.durationFrames}
-      canStage={canStage} onStage={step => changes.add([step])} /></ShelfPanel>
+      canStage={canStage} /></ShelfPanel>
     <ShelfPanel tool="new-version">
       <SequenceVersionForm path={path} projectId={projectId} current={basis.revision.id} clips={clips}
         capabilities={{ value: capabilities, error: capabilitiesError, reload }} document={basis.document} onActivity={onActivity} onSaved={onSaved} />
     </ShelfPanel>
     <SequenceReviewPanels path={`${path}/revisions/${basis.revision.id}`} revision={basis} history={history} hold={changes.hold}
       stageCaptionLayout={stageCaption} stageReframe={stageReframe} stagePause={stagePause} />
-  </PlayheadContext>
+  </LiveContext></PlayheadContext>
 }
 
 /** The colour of several pieces that was made at once, in one name. One piece alone is described as any other change. */

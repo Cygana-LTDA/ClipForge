@@ -106,8 +106,8 @@ function TextFields({ focus, entry, text, capabilities, initialKeys, length, bac
   focus?: FormFocus; entry?: AssemblyEntry; text?: TextFinish; capabilities: FinishCapabilities; initialKeys: FinishKeys; length: number; background?: string
 }) {
   const [title, setTitle] = useState(text?.title ?? '')
-  const [captions, setCaptions] = useState(Boolean(text?.captionStyle) || focus === 'caption-style')
-  const [highlight, setHighlight] = useState(Boolean(text?.highlight) || focus === 'highlight')
+  const [captions, setCaptions] = useState(Boolean(text?.captionStyle))
+  const [highlight, setHighlight] = useState(Boolean(text?.highlight))
   const words = entry?.input.captions.filter(cue => cue.words) ?? []
   return <>
     <details className="finish-details" open={focus === 'title' || !focus}><summary>Título do trecho</summary>

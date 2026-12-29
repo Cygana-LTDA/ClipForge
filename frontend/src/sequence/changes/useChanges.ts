@@ -3,7 +3,7 @@ import { editorClientHeader } from '../../shared/editorActivity'
 import type { RecordActivity } from '../../shared/editorActivity'
 import { keepWork } from '../../shared/navigation'
 import { isRefusal, request } from '../../shared/projectMedia'
-import type { AssemblyResult, CaptionLayout, Operation, RevisionInfo, SequenceRevision } from '../base/sequenceAssembly'
+import type { AssemblyResult, CaptionLayout, Operation, RevisionInfo, SequenceDocument, SequenceRevision } from '../base/sequenceAssembly'
 import { useDesk } from '../desk/sequenceDesk'
 import { nameOfChanges } from './operationNames'
 import { SequenceWriter } from './sequenceWriter'
@@ -80,7 +80,9 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
       if (taken) focusChanges()
       return taken
     },
-    gesture: (name: string, steps: Operation[]) => writer.gesture(name, steps),
+    gesture: (name: string, steps: Operation[], document?: SequenceDocument) => writer.gesture(name, steps, document),
+    /** The same as this, at this very moment: what one gesture changed is there before the screen draws it. */
+    now: () => writer.read(),
     remove(id: string) {
       writer.remove(id)
       focusChanges()

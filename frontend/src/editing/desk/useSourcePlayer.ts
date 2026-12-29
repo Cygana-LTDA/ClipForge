@@ -59,6 +59,7 @@ export function useSourcePlayer(showView: (view: StageView) => void) {
       read: () => edited.current ? edited.current.clock.place()?.seconds ?? 0 : now.current,
       place: () => edited.current ? edited.current.clock.place() : place.current,
       frame: () => edited.current?.clock.frame() ?? null,
+      playing: () => edited.current?.clock.playing() ?? false,
       show: (frame, of) => { edited.current?.clock.show(frame, of); return edited.current !== null },
       seek: seconds => {
         const frame = edited.current?.clock.frameOf(seconds)

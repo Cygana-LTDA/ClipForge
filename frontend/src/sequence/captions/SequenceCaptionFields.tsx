@@ -46,17 +46,21 @@ export function ManualCaptionLayout({ cues, chosen = '' }: { cues: Cues; chosen?
 export function CaptionFields({ cues, chosen = '', length, start }: { cues: Cues; chosen?: string; length: number; start: number }) {
   const [id, setId] = useState(chosen)
   const [timing, setTiming] = useState(false)
+  // A new one has its name from the start: each change of it is saved over the one before.
+  const [fresh, setFresh] = useState(() => crypto.randomUUID())
+  const made = !id && cues.some(cue => cue.id === fresh)
   const selected = cues.find(cue => cue.id === id)
   const marker = useMarker(start, start + length - 1, start) - start
   return <>
-    <label>Qual legenda<select name="cueId" value={id} onChange={event => { setId(event.target.value); setTiming(false) }}>
+    <label>Qual legenda<select value={made ? fresh : id} onChange={event => { setId(event.target.value); setTiming(false); setFresh(crypto.randomUUID()) }}>
       <option value="">Nova legenda</option>{cues.map(cue => <option key={cue.id} value={cue.id}>{cue.text}</option>)}
     </select></label>
-    <label>Texto<textarea key={id} name="text" maxLength={500} defaultValue={selected?.text ?? ''} required /></label>
+    <input type="hidden" name="cueId" value={id || fresh} />
+    <label>Texto<textarea key={id || fresh} name="text" maxLength={500} defaultValue={selected?.text ?? ''} required /></label>
     {selected ? <label className="assembly-check"><input type="checkbox" name="editTiming" checked={timing}
       onChange={event => setTiming(event.target.checked)} /> Mudar quando ela aparece</label>
       : <input type="hidden" name="editTiming" value="on" />}
-    {(!selected || timing) && <RangeFields key={id} length={length} start={start}
+    {(!selected || timing) && <RangeFields key={id || fresh} length={length} start={start}
       from={selected ? Math.floor(selected.startSeconds * 30 + 1e-9) : marker}
       to={selected ? Math.ceil(selected.endSeconds * 30 - 1e-9) : Math.min(length, marker + suggestedLength)} />}
   </>

@@ -1,18 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import Problem from '../../sequence/base/Problem'
 import { API, request } from '../../shared/projectMedia'
 import type { Operation, SequenceDocument } from '../../sequence/base/sequenceAssembly'
 import SequenceAssetImport, { AssetCredits } from '../../sequence/base/SequenceAssetImport'
 import { assetSeconds, currentMusic, musicProblem, musicSeconds, musicStart, readMusic, withoutWords } from './sequenceMusic'
+import { NumberSlider } from '../../sequence/base/NumberField'
+import { useLiveForm } from '../../sequence/base/useLiveForm'
 import { secondsOf } from '../../sequence/base/sequenceTime'
 import { useMarker } from '../../sequence/base/usePlayhead'
 import type { MusicAsset, MusicBed, MusicCapabilities, MusicOperation } from './sequenceMusic'
 
 /** Music under the speech: one authorized file, chosen here and heard the same in the preview and in the MP4. Always optional. */
-export default function SequenceMusicEditor({ path, document, capabilities, batch, canStage, onStage }: {
+export default function SequenceMusicEditor({ path, document, capabilities, batch, canStage }: {
   path: string; document: SequenceDocument; capabilities?: MusicCapabilities; batch: Operation[]; canStage: boolean
-  onStage: (operation: MusicOperation) => boolean
 }) {
   const catalog = `${path}/music-assets`
   const music = currentMusic(document, batch)
@@ -29,6 +30,8 @@ export default function SequenceMusicEditor({ path, document, capabilities, batc
   }, [catalog])
 
   const asset = assets?.find(item => item.id === (picked || music?.assetId))
+  const takeOut = useRef<HTMLFormElement>(null)
+  const live = useLiveForm(takeOut, { read: () => null, on: false })
   return <div className="sequence-broll sequence-music">
     <p>Opcional. A mesma música sai na escuta e no vídeo final. Só entra arquivo deste computador que você autorizar.</p>
     {!assets && !error && <p role="status">Carregando as músicas do projeto…</p>}
@@ -41,19 +44,19 @@ export default function SequenceMusicEditor({ path, document, capabilities, batc
         </select>
       </label>
       {asset && <MusicForm key={asset.id} source={`${API}${catalog}/${asset.id}/content`}
-        asset={asset} music={music} document={document} capabilities={capabilities} batch={batch} canStage={canStage} onStage={onStage} />}
+        asset={asset} music={music} document={document} capabilities={capabilities} batch={batch} canStage={canStage} />}
     </>}
-    {music && <button type="button" className="secondary" disabled={!canStage} onClick={() => onStage({ op: 'delete-music' })}>Tirar a música</button>}
+    {music && <button type="button" className="secondary" disabled={!canStage} onClick={() => void live.keep({ op: 'delete-music' })}>Tirar a música</button>}
     <SequenceAssetImport<MusicAsset> catalog={catalog} fileLabel="Arquivo de música" titleLabel="Nome da música"
       accept={(capabilities?.formats ?? ['wav', 'flac', 'mp3', 'm4a']).map(format => `.${format}`).join()}
       onImported={result => { setAssets(previous => [...(previous ?? []).filter(item => item.id !== result.id), result]); setPicked(result.id) }} />
-    {error && <Problem>{error}</Problem>}
+    {(error || live.problem) && <Problem>{error || live.problem}</Problem>}
   </div>
 }
 
-function MusicForm({ source, asset, music, document, capabilities, batch, canStage, onStage }: {
+function MusicForm({ source, asset, music, document, capabilities, batch, canStage }: {
   source: string; asset: MusicAsset; music?: MusicBed; document: SequenceDocument; capabilities: MusicCapabilities; batch: Operation[]
-  canStage: boolean; onStage: (operation: MusicOperation) => boolean
+  canStage: boolean
 }) {
   const duration = secondsOf(document.durationFrames)
   const track = assetSeconds(asset)
@@ -74,9 +77,14 @@ function MusicForm({ source, asset, music, document, capabilities, batch, canSta
   const refused = draft.duckDb !== undefined && wordless.length > 0
   const problem = musicProblem(draft, track, document.durationFrames)
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const form = useRef<HTMLFormElement>(null)
+  // The settings of the music that is there are heard at once. Another file only comes in by the button.
+  const placed = music?.assetId === asset.id
+  const live = useLiveForm(form, { read: () => problem || refused ? null : draft, on: placed, onKept: () => setTyped({}) })
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (canStage && !problem && !refused && onStage(draft)) setTyped({})
+    if (placed) live.settle()
+    else if (canStage && !problem && !refused) await live.keep(draft)
   }
   function change({ target }: ChangeEvent<HTMLInputElement>) {
     const name = target.name as keyof Fields
@@ -87,7 +95,7 @@ function MusicForm({ source, asset, music, document, capabilities, batch, canSta
   const seconds = (label: string, name: keyof Fields, max: number) =>
     <label>{label}<input type="number" name={name} required step="any" min={0} max={max} value={String(values[name])} onChange={change} /></label>
 
-  return <form className="sequence-form" onSubmit={submit}>
+  return <form ref={form} className="sequence-form" onSubmit={event => void submit(event)}>
     <fieldset disabled={!canStage}>
       <audio controls preload="metadata" src={source} aria-label={`Ouvir ${asset.credit.title}`} />
       <AssetCredits credit={asset.credit} />
@@ -95,8 +103,9 @@ function MusicForm({ source, asset, music, document, capabilities, batch, canSta
         {seconds('Começa no vídeo em (segundos)', 'start', duration)}
         {seconds('Termina no vídeo em (segundos)', 'end', duration)}
         {seconds('Entrar a partir de que segundo da música', 'from', track)}
-        <label>Volume da música (dB)<input type="number" name="gain" required step="any" min={capabilities.minGainDb} max={capabilities.maxGainDb}
+        <div className="number-field"><label>Volume da música (dB)<input type="number" name="gain" required step="any" min={capabilities.minGainDb} max={capabilities.maxGainDb}
           value={values.gain} onChange={change} /></label>
+          <NumberSlider label="Volume da música" min={capabilities.minGainDb} max={capabilities.maxGainDb} value={Number(values.gain)} onChange={gain => setTyped({ ...typed, gain: String(gain) })} /></div>
         {seconds('Entrada suave (segundos)', 'fadeIn', duration)}
         {seconds('Saída suave (segundos)', 'fadeOut', duration)}
       </div>
@@ -104,13 +113,16 @@ function MusicForm({ source, asset, music, document, capabilities, batch, canSta
       <label className="assembly-check"><input type="checkbox" name="loop" checked={values.loop} onChange={change} />Repetir a música se ela acabar antes</label>
       <label className="assembly-check"><input type="checkbox" name="duck" checked={values.duck} onChange={change} />
         Baixar a música quando alguém fala</label>
-      {values.duck && <label>Quanto baixar durante a fala (dB)<input type="number" name="duckDb" required step="any"
-        min={capabilities.minDuckDb} max={capabilities.maxDuckDb} value={values.duckDb} onChange={change} /></label>}
+      {values.duck && <div className="number-field"><label>Quanto baixar durante a fala (dB)<input type="number" name="duckDb" required step="any"
+        min={capabilities.minDuckDb} max={capabilities.maxDuckDb} value={values.duckDb} onChange={change} /></label>
+        <NumberSlider label="Quanto baixar durante a fala" min={capabilities.minDuckDb} max={capabilities.maxDuckDb} value={Number(values.duckDb)} onChange={duckDb => setTyped({ ...typed, duckDb: String(duckDb) })} /></div>}
       {refused && <p role="alert">Não dá para baixar a música sozinha aqui: ela segue as palavras da transcrição, e {wordless.length === 1
         ? 'este trecho não tem transcrição' : 'estes trechos não têm transcrição'}: {wordless.map(segment => `«${segment.label}»`).join(', ')}.
         Use «Legendar pela fala» {wordless.length === 1 ? 'nele' : 'neles'} ou desmarque essa opção. O volume escolhido acima continua valendo.</p>}
       {problem && <p role="alert">{problem}</p>}
-      <button type="submit" className="primary" disabled={Boolean(problem) || refused}>{music ? 'Usar estes ajustes' : 'Pôr a música'}</button>
+      {live.problem && <p role="alert">{live.problem}</p>}
+      {placed ? <p className="form-live">Muda na hora e já fica gravado. «Desfazer» volta.</p>
+        : <button type="submit" className="primary" disabled={Boolean(problem) || refused}>{music ? 'Trocar a música' : 'Pôr a música'}</button>}
     </fieldset>
   </form>
 }

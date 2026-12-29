@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Operation, SequenceDocument } from '../src/sequence/base/sequenceAssembly.ts'
 import { currentFinish, readFinishing } from '../src/sequence/base/sequenceFinishForm.ts'
-import { currentMix, describeVoice, soundTrackOf, voiceChoice, voiceNote, withPart } from '../src/audio/sequence/sequenceVoice.ts'
+import { changesVoice, currentMix, describeVoice, soundTrackOf, voiceChoice, voiceNote, withPart } from '../src/audio/sequence/sequenceVoice.ts'
 
 const keys = { gain: [{ frame: 0, value: -3, curve: 'linear' }] }
 const wind = { lowCut: 90, noise: 45 }
@@ -69,6 +69,18 @@ test('a second look or text of the same segment starts from the first one in the
   assert.deepEqual(currentFinish('finish-text', saved, 'a', [text, look]), { settings: { title: 'Depois' }, offset: 0 })
   assert.equal(currentFinish('finish-video', saved, 'a', [look, { op: 'finish-video', segmentId: 'a', settings: null }]), undefined)
   assert.equal(currentFinish('finish-text', saved, 'b', [text]), undefined)
+})
+
+test('only the treatment of the voice waits for the render, and not the volume that goes with it', () => {
+  const faixa = (settings: object | null) => changesVoice({ op: 'mix-track', trackId: 'audio', settings } as Operation, document, [])
+  assert.equal(faixa({ gain: 6, pan: 1, muted: true, voice: { noise: 45, lowCut: 90 } }), false)
+  assert.equal(faixa({ gain: -2, pan: 0, muted: false, voice: { ...wind, noise: 46 } }), true)
+  assert.equal(faixa(null), true)
+  const trecho = (segmentId: string, settings: object) => changesVoice({ op: 'finish-audio', segmentId, settings } as Operation, document, [])
+  assert.equal(trecho('a', { keys: {}, voice: { noise: 20 } }), false)
+  // An empty voice turns off the one of the track, and is not the same as following it.
+  assert.deepEqual([trecho('b', { keys }), trecho('b', { keys, voice: {} })], [false, true])
+  assert.equal(changesVoice({ op: 'route', segmentId: 'a' } as unknown as Operation, document, []), false)
 })
 
 test('the cleaner and the simple reduction take the place of each other', () => {

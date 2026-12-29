@@ -18,7 +18,7 @@ export type Place = { segmentId: string; frame: number; seconds: number }
 
 /** The edited video on the stage, by the frames of the version. */
 export type EditedClock = {
-  frame: () => number; place: () => Place | null; subscribe: (onChange: () => void) => () => void; pause: () => void
+  frame: () => number; place: () => Place | null; subscribe: (onChange: () => void) => () => void; pause: () => void; playing: () => boolean
   /** `of`: the version as it would be with what the hand carries. */
   show: (frame: number, of?: SequenceDocument) => void
   /** Where a moment of the recording is in the version, or null when it was cut out. */
@@ -34,6 +34,8 @@ export type SourceClock = {
   goTo: (place: Place, stay?: boolean) => void
   /** The frame of the version, which the edited video knows exactly, also where there is no recording. Null while the stage shows the original. */
   frame: () => number | null
+  /** Whether the edited video is being watched. */
+  playing: () => boolean
   /** Takes the edited video to a frame. False when it is not the one on the stage. */
   show: EditedShow
   /** The edited video keeps the time while it is on the stage, and gives it back with null. */

@@ -17,15 +17,25 @@ const liveNames = (live: NonNullable<VideoFinish['live']>) => [
   Object.values(live).some(item => item.repeat) && 'a repetição', Object.values(live).some(item => item.wobble) && 'o tremor',
 ].filter(Boolean).join(' e ')
 
+/**
+ * A ready choice is about how the picture is on the screen, and one press saves it: the zoom, the borders, the way in and the colour of the segment stay.
+ * Only what another ready choice had put there leaves with it.
+ */
+function withPreset(settings: VideoFinish | undefined, name: string, presets: FinishCapabilities['videoPresets']): VideoFinish | undefined {
+  const preset = presets[name]
+  if (!preset) return settings
+  const same = (one?: FinishKeys[string], other?: FinishKeys[string]) => JSON.stringify(one?.map(({ value }) => value)) === JSON.stringify(other?.map(({ value }) => value))
+  const own = Object.entries(settings?.keys ?? {}).filter(([key, points]) => !Object.values(presets).some(({ keys }) => keys?.[key] && same(keys[key], points)))
+  return { ...settings, fit: preset.fit, background: preset.background, keys: { ...Object.fromEntries(own), ...preset.keys } }
+}
+
 /** The picture of a segment. One operation takes all of it, so the parts that the person did not open go along closed, as they are. */
 export default function VideoFields({ focus, preset: asked, segment, projectId, capabilities, initial, length, offset, keyExtent, colourMoves }: Shared & {
   initial?: VideoFinish; offset: number; keyExtent: number; colourMoves: boolean
 }) {
   const [preset, setPreset] = useState(focus === 'fit' && asked ? asked : '')
-  const grade = initial?.grade
-  // A ready choice is about the framing: the colour of the segment stays, on the clock where its keys are.
-  const current = capabilities.videoPresets[preset] ? { ...capabilities.videoPresets[preset], ...(grade && { grade }) } : initial
-  const preserveClock = (!preset || colourMoves) && (offset !== 0 || keyExtent > length)
+  const current = withPreset(initial, preset, capabilities.videoPresets)
+  const preserveClock = (!preset || colourMoves || Object.keys(current?.keys ?? {}).length > 0) && (offset !== 0 || keyExtent > length)
   return <>
     {(focus === 'fit' || !focus) && <ToolChoices legend="Encaixe na tela" name="videoPreset" value={preset} onChange={setPreset}
       choices={[{ value: '', label: 'Como está agora' }, ...Object.keys(capabilities.videoPresets).map(drawn)]} />}

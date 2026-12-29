@@ -78,6 +78,24 @@ test('a gesture is on the screen before the answer, and is one version with its 
   assert.deepEqual(said, ['command split', 'gesture r2'])
 })
 
+test('what the screen cannot work out alone is on it as the server said, and what comes next is asked over all that is on its way', async () => {
+  const { writer, versions, hold, letGo } = desk()
+  const louder: Operation = { op: 'mix-track', trackId: 'audio', settings: { gain: 4, pan: 0, muted: false } }
+  const told = { ...first, assembly: { ...first.assembly!, tracks: [{ id: 'audio', kind: 'audio', name: 'Fala', mix: louder.settings! }] } } as SequenceDocument
+  assert.deepEqual(writer.read().coming, [])
+  hold()
+  assert.ok(writer.gesture('Volume da faixa', [louder], told))
+  assert.equal(writer.read().draft, told)
+  assert.ok(writer.gesture('Dividir', [split(300)]))
+  // The next gesture is made over what the server said, and does not take it back.
+  assert.deepEqual([cuts(writer.read().draft), writer.read().draft.assembly!.tracks[0].mix?.gain], [[0, 300], 4])
+  assert.deepEqual(writer.read().coming, [louder, split(300)])
+  writer.undo()
+  assert.equal(writer.read().coming, null)
+  await letGo()
+  assert.deepEqual([versions.length, writer.read().coming], [4, []])
+})
+
 test('quick gestures go one after the other, each over the answer of the one before', async () => {
   const { writer, asked, hold, letGo, names } = desk()
   hold()

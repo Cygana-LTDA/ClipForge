@@ -1,10 +1,10 @@
-import type { Operation } from '../base/sequenceAssembly'
+import type { Operation, SequenceDocument } from '../base/sequenceAssembly'
 
 /**
  * What the person did once, however many operations it takes: it is named, taken away and refused as one thing. `gesture`: it came from the
- * timeline, and would be saved at once if nothing were waiting before it.
+ * timeline, and would be saved at once if nothing were waiting before it. `document`: the version with it, when the server already said how it is.
  */
-export type Change = { id: string; name?: string; steps: Operation[]; gesture?: boolean }
+export type Change = { id: string; name?: string; steps: Operation[]; gesture?: boolean; document?: SequenceDocument }
 
 /** Operations that one version takes, as the API counts them. */
 export const most = 50

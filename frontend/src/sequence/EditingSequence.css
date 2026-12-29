@@ -48,6 +48,11 @@
 .assembly-fields:empty { display: none; }
 .assembly-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
 .assembly-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.number-field { display: grid; gap: .125rem; min-width: 0; }
+.number-field input[type="range"], .finish-key > input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--workspace-accent); }
+.finish-key > input[type="range"] { grid-column: 1 / -1; order: 1; }
+.form-live { display: flex; align-items: center; gap: .375rem; color: var(--workspace-muted); font-size: .8125rem; }
+.form-live svg { flex: none; width: 1rem; height: 1rem; }
 .assembly-check { display: flex; align-items: center; gap: .5rem; }
 .assembly-check input { width: auto; }
 .assembly-words { display: flex; flex-wrap: wrap; gap: .1875rem; }
