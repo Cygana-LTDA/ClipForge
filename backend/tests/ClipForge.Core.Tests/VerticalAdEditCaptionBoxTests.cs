@@ -5,7 +5,7 @@ namespace ClipForge.Core.Tests;
 
 /// <summary>
 /// 2026-12-10, mirrored from the skill: <c>captions.dropBackground</c> (adlib.validate_optional_fields; the words stage
-/// leaves background voice out of captions.js, bgvoice.py) and the caption <c>box</c> (capstyle.validate_style; a
+/// leaves background voice out of captions.js, audio/analisar/voz_de_fundo.py) and the caption <c>box</c> (capstyle.validate_style; a
 /// translucent box behind each caption word). The skill's tests/test_caption_drop_background.py and
 /// tests/test_caption_box.py check the same rules with adlib and capstyle.
 /// </summary>

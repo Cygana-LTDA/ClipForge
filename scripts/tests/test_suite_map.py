@@ -93,7 +93,6 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["backend/tests/ClipForge.Core.Tests/Fixtures/source-framing.json"], {"core": [], "frontend": ["tests/sequenceFraming.test.ts"]}),
     # the narration is apart from the rest of the sound, and the voice benchmark imports it
     (["audio/narracao/narrate.py"], {"narration": [], "animation-benchmarks": []}),
-    (["audio/__init__.py"], {"audio": [], "narration": ["test_porta.py"], "pixelstudio": suite_map.SOUND_USERS_STUDIO}),
     (["worker/reframing/detect.py"], {"worker": [], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     # the room opens build.py in two files only, and the plan of the person in all of them
     (["verticalad/scripts/montagem/build.py"], {"scripts": [], "vertical-ad": [], "scene3d": ["test_boards.py", "test_fit.py"]}),
@@ -269,3 +268,9 @@ def test_a_piece_of_the_sound_calls_the_suite_of_who_takes_it_from_the_door():
     calls = {file: suite_map.plan_changed([file])[0] for file in set(files.values())}
     late = {f"{name}: {files[name]} não chama {suite}" for name, suite in taken if suite not in calls[files[name]]}
     assert not late, "ponha a regra em CHANGE_RULES, no scripts/suite_map.py"
+
+
+def test_the_door_of_the_sound_calls_everyone_who_comes_in_by_it():
+    chosen, _ = suite_map.plan_changed(["audio/__init__.py"])
+    assert {"audio", "narration", "pixelstudio", "vertical-ad", "motion-composer", "animation-composer", "scene3d"} <= set(chosen)
+    assert chosen["narration"] == ["test_porta.py"]
