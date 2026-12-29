@@ -101,7 +101,6 @@ def partitura(fim=None):
         _tr("queda", "cai, e só o baixo fica", pl(9), pl(10), 8, a("F F F F", .55), _desloca(_baixo("Am Am Am Am".split(), .7), 4), _bate("b.h.c.h.........", .8)),
         _tr("volta", "a fita volta", pl(10), pl(11), 4, _baixo("Am Am Am Am".split(), .8), _bate("h.h.hhhh", .8)),
         _tr("cheia", "velocidade de verdade", pl(11), pl(12), 4, a("Am Am Am Am", .65), _bate("b.hbc.hb", 1.)),
-        # sem uma saída marcada no último, o motor não toca o grupo dele e não avisa
         _tr("placa", "a pergunta do fim", pl(12), fim or {"fim_video": 0}, 8, a("F F F F G G G G", .6), _bate(GROOVE, .9), sai="sala")])
 
 

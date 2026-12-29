@@ -132,6 +132,11 @@ def test_tema_de_qualquer_duracao(m):
     with pytest.raises(ValueError): sons.modulo(m).tema(4)
 @pytest.mark.parametrize('m',MUSICAS)
 def test_trecho_curto(m,antes): x,_,info=trecho(m); assert igual(impressao(x),antes['trecho/'+m]) and abs(info['lufs']+16)<1 and B.true_peak(x)<=10**(-1.5/20)+1e-6
+def test_o_ultimo_trecho_toca_mesmo_sem_dizer_como_sai():
+    """O padrão de `tr` é «segue», e o grupo que ninguém fechava sumia inteiro, sem aviso."""
+    m=lambda *S: C.grupos([{'sai':s} for s in S]); assert m('segue','segue')==[(0,1)] and m('seco','segue','segue')==[(0,0),(1,2)] and m('segue','sala')==[(0,1)] and m()==[]
+    p=sons.modulo('hd_por_dentro').tema(12.); p['trechos']=[{**p['trechos'][-1],'de':{'plano':1,'em':0},'sai':'segue'}]
+    x=C.compor(p,pista.Tempos(dict(dur=1.5,planos=[dict(plano=1,ini=0,dur=1.5)],falas=[])),proc=1)[0]; assert np.abs(x).max()>.1
 @pytest.mark.render
 @pytest.mark.parametrize('m',MUSICAS)
 def test_musica_inteira(m,antes):

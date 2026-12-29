@@ -246,6 +246,8 @@ def grupos(mapa):
         if m["sai"] != "segue":
             out.append((a, i))
             a = i + 1
+    if a < len(mapa):      # «segue» no último trecho não tem para onde seguir: o fim da música fecha o grupo, e a cauda morre
+        out.append((a, len(mapa) - 1))
     return out
 
 

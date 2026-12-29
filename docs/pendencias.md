@@ -369,7 +369,7 @@ relato de quem produziu.
 119. **Estalo de 1 ms em vídeo da Edição sem música: corrigir muda o som de hoje.** O codificador AAC do FFmpeg pode criar um pico
     curto acima do teto. Com música já está corrigido (`-aac_pns 0`). Sem música, usar a mesma opção muda o arquivo de som de todo
     vídeo novo; na fala da prova o estalo não apareceu. Medir em vídeos reais e perguntar ao usuário antes de mudar.
-    O `voz.py mixar` do estúdio também não usa a opção: nele, som igual nos dois lados sai com até −23 dB de diferença, contra −44 com ela.
+    O `python -m audio mixar` também não usa a opção: nele, som igual nos dois lados sai com até −23 dB de diferença, contra −44 com ela.
 
 ### Estúdio em pixel art
 
@@ -398,9 +398,7 @@ cada uma, está em `artifacts/historias/shiva-hd-por-dentro/dificuldades-e-melho
 253. **Conferir o MP4 pronto num comando só.** O `confere` olha gente, fala e letra de placa. Falta receber o MP4 e uma lista de tempos e medir entradas fora da
     batida, emenda do fim com o começo, trecho parado, tremor de câmera e atraso entre som e imagem, dizendo também o que não conferiu.
 254. **Vídeo contínuo, que emenda no começo.** O jeito manual está no `pixelstudio/README.md`. Falta o estúdio fazer sozinho: `Video.continuo(...)`, com câmera e efeitos
-    que não recomeçam a cada plano, e `volta=True` em `som/compor.py`, com a cauda do fim passando para o começo.
-255. **A música some sem aviso.** Em `som/compor.py`, `grupos` só fecha um grupo quando a saída do trecho não é «segue», que é o padrão de `tr`. Se o último trecho
-    termina assim, o grupo inteiro não toca. Fechar no fim da partitura ou recusar com a frase que ensina, com teste. É pequeno.
+    que não recomeçam a cada plano, e `volta=True` em `audio/compor/partitura.py`, com a cauda do fim passando para o começo.
 256. **Placa, painel e etiqueta: o que falta.** Já existem em `acervo/efeitos/explica.py`. Falta a etiqueta receber o nome da peça e achar sozinha um ponto visível dela,
     e o conjunto funcionar na horizontal.
 257. **Fato técnico conferido antes do desenho.** A Skill pede fatos com fonte só em caso real ou curiosidade. Levar para todo vídeo que explica: tabela de fatos no
