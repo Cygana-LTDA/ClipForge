@@ -550,7 +550,7 @@ const oldText = (settings: VideoFinish) => oldColors.filter(name => settings.key
 function OldColors({ settings, onLeave, onClose }: { settings: VideoFinish; onLeave: () => void; onClose: () => void }) {
   return <section className="color-old">
     <h3>Este trecho usa os controles antigos</h3>
-    <p>Ele tem {oldText(settings)}, feitos em «Compor e tratar imagem». Eles não andam junto com este painel: é um ou outro.</p>
+    <p>Ele tem {oldText(settings)}, feitos no ajuste antigo de imagem. Eles não andam junto com este painel: é um ou outro.</p>
     <p>O ajuste novo trabalha com a luz de outro jeito, e não existe um número que dê exatamente a mesma imagem. Por isso ele começa neutro, e os números antigos ficam à vista para você se guiar.</p>
     <p>A imagem ao lado aparece sem eles. Nada muda no trecho até você gravar.</p>
     <div className="color-row"><button type="button" className="primary" onClick={onLeave}>Passar para o ajuste novo</button>

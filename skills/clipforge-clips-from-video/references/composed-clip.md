@@ -47,7 +47,7 @@ Any of them may be the right one, and one clip may mix them. What the footage ne
 
 Two people in one wide picture can share the screen (`split`), or take turns in `full-screen`, one segment for each turn of speech. The transcript does not say who is speaking: look at the frames and listen.
 
-To follow a person, use several points in the window, on the seconds where they move; between points the window travels. On the screen, **Edição → Compor e tratar imagem → Enquadramento que se move na fonte** lets a person drag the window over the video, and **Reenquadramento assistido** proposes the points ([`#seguir-pessoa`](../../../docs/index.html#seguir-pessoa)).
+To follow a person, use several points in the window, on the seconds where they move; between points the window travels. On the screen, **Edição → Zoom → Câmera que passeia** lets a person drag the window over the video, and **Seguir a pessoa** proposes the points ([`#seguir-pessoa`](../../../docs/index.html#seguir-pessoa)).
 
 ## 4. Document
 

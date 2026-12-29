@@ -253,7 +253,7 @@ Um trecho de 10 segundos basta em cada caso.
     PQ que informe a luz máxima.
 214. **Duas câmeras na mesma cena,** com a cor errada em uma delas e gente se mexendo. «Igualar» e «Acertar a pele» só foram provados com imagens
     paradas da ARRI, também entre dois projetos: o erro de branco foi simulado, e a referência em HDR foi feita a partir de uma delas.
-215. **Os notebooks.** Abrir a Edição em cada um, entrar em «Montagem», «Cor», mexer num controle e dizer se a imagem acompanha a mão. Só o
+215. **Os notebooks.** Abrir a Edição em cada um, entrar na área «Cor», mexer num controle e dizer se a imagem acompanha a mão. Só o
     computador de mesa foi medido.
 
 ## Skills e contexto dos agentes
@@ -467,6 +467,8 @@ cada uma, está em `artifacts/historias/shiva-hd-por-dentro/dificuldades-e-melho
 141. **Rota no mapa: o que falta.** A API já recusa a rota que cruza a borda no mundo inteiro ou com `centerLongitude`.
     Parada fora do mapa, e cruzamento com `focus` sem `centerLongitude`, só o lint e o render recusam: levar isso à API pede
     as projeções e o atlas de países em C#, ou a API chamar o programa em Node ao validar.
+278. **Recusas da API em linguagem técnica.** Frases como «Operação 1», «lote» e «cue» aparecem como vieram na tela nova da Edição.
+279. **Painel Cor na tela única.** Ainda é uma janela de tela cheia, com termos técnicos.
 154. **Grupo e vínculo: o que falta.** A Edição não tem grupo nem vínculo: título, imagem e trecho se movem cada um por si.
 155. **Padrões: o que falta.** O `motion.pattern` não repete a `ui.progress-bar`: as cópias dividiriam o mesmo recorte interno, e
     a barra precisa antes de uma versão com um recorte para cada cópia. E a Edição não tem padrões.

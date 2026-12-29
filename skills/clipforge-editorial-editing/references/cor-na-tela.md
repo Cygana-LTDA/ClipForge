@@ -8,7 +8,7 @@ Conteúdo: abrir o painel · HDR ou Log · ordem que ajuda · só uma parte da i
 
 ## Abra o painel
 
-Em **Montagem → Cor**, escolha o trecho, ou **Abrir a cor da sequência** para uma cor por cima de todos. A da sequência não alcança legendas, títulos, gráficos nem B-roll. A imagem é a da gravação, antes do recorte e do encaixe. Nada muda no vídeo até **Gravar nova versão** ou **Adicionar ao lote**.
+Na área **Cor**, escolha o trecho, ou **Abrir a cor do vídeo** para uma cor por cima de todos. A do vídeo não alcança legendas, títulos, gráficos nem B-roll. A imagem é a da gravação, antes do recorte e do encaixe. Nada muda no vídeo até **Gravar nova versão**. Com outras mudanças esperando, o botão é **Juntar às mudanças**, e quem grava é **Aplicar**.
 
 ## Gravação HDR ou Log
 
@@ -73,7 +73,7 @@ Em **Ajuste → Acabamento de filme**, no trecho ou na sequência inteira. São 
 - **Halo** é um brilho avermelhado em volta das luzes fortes. O do trecho e o da sequência se somam.
 - **Grão** é a textura do filme. Só vale um: o do trecho toma o lugar do da sequência, e **Este trecho sempre sem grão** tira os dois.
 - A prévia ao vivo não mostra nenhum dos dois, nem parada nem em movimento, e a tela avisa. Pause e use **Ver como sai no vídeo**; para o grão, **Tamanho real**.
-- O grão aumenta o arquivo. Leia o aviso ao usuário antes de gravar; em **Prévia e QC**, **Exportação MP4** mostra o tempo e o tamanho previstos.
+- O grão aumenta o arquivo. Leia o aviso ao usuário antes de gravar; em **Revisar**, **Exportar** mostra o tempo e o tamanho previstos.
 - Se a cor for recusada com o halo ligado, uma camada lê a imagem original depois de uma correção. Desmarque **Ler a imagem original** nela ou desligue o halo.
 - Um estilo salvo leva os dois junto, e pode ter só eles.
 
@@ -91,7 +91,7 @@ O losango ao lado do controle cria o primeiro quadro-chave. Vá a outro quadro e
 | Refinando a cor… | A imagem já serve para escolher; a conversão exata chega em um instante |
 | Sem prévia ao vivo | O computador ou o navegador está sem WebGL2. A cor continua certa, feita pelo servidor, só que mais devagar |
 | Em movimento, o halo, o grão ou uma camada não aparece | A prévia ao vivo não desenha halo nem grão, nem, com o vídeo andando, a camada cuja máscara muda a cada quadro. Pause e use **Ver como sai no vídeo**, ou gere a prévia do trecho |
-| O painel pergunta antes de gravar, pôr no lote ou fechar | Há proposta sem aceitar, medida em curso ou rosto sendo seguido, e isso fica de fora. Leia ao usuário e espere a resposta |
+| O painel pergunta antes de gravar, juntar às mudanças ou fechar | Há proposta sem aceitar, medida em curso ou rosto sendo seguido, e isso fica de fora. Leia ao usuário e espere a resposta |
 | Falta recortar a pessoa | **Recortar a pessoa**, na máscara da camada |
 | É mais curto que a animação da cor | A cópia para esse trecho não cabe. Copie uma cor parada ou ajuste as chaves |
 
@@ -113,4 +113,4 @@ Em **Exportar .cube**, leia ao usuário o que fica de fora. Uma camada com janel
 
 ## Confira antes de entregar
 
-A prévia serve para escolher. Antes de entregar, gere um quadro ou a exportação em **Prévia e QC** e compare nos mesmos pontos.
+A prévia serve para escolher. Antes de entregar, use **Ver um instante** ou **Exportar**, em **Revisar**, e compare nos mesmos pontos.
