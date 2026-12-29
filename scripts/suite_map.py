@@ -26,6 +26,8 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "vertical-ad": (Step("pytest", "verticalad/tests"),),
     "scene3d": (Step("pytest", "scene3d"),),
     "audio": (Step("pytest", "audio/tests"),),
+    # the narration is isolated from the rest of the sound: neither suite runs for a change in the other
+    "narration": (Step("pytest", "audio/narracao/tests"),),
     "pixelstudio": (Step("pytest", "pixelstudio/tests"),),
     # the build first: the manifest of the animation is not in Git, and an old one is of other code
     "library": (Step("npm", "build", "animation", tests=False), Step("pytest", "library/tests")),
@@ -101,7 +103,7 @@ SPLITS = {
 # Seconds of a whole suite in the quick level and in full (desktop, 24/12/2026), until this machine has its own.
 SUITE_SECONDS = {
     "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "audio": (80, 80), "pixelstudio": (155, 350),
-    "library": (5, 8), "worker": (25, 25), "animation-composer": (10, 10), "motion-composer": (10, 10),
+    "library": (5, 8), "narration": (25, 25), "worker": (15, 15), "animation-composer": (10, 10), "motion-composer": (10, 10),
     "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
     "animation-render": (5, 5), "frontend": (5, 5), "animation-golden": (390, 390), "animation-transitions": (35, 35),
     "animation-integration": (140, 140), "animation-e2e": (155, 155),
@@ -245,7 +247,10 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"animation/fixtures/render-input/", {"animation-render": None}),
     (r"animation/fixtures/", {"core": ["--filter", "FullyQualifiedName~Animation"]}),
     (r"scene3d/", {"scene3d": None}),
-    (r"audio/(?!.*\.md$)", {"audio": None}),
+    (r"audio/(?!narracao/|.*\.md$)", {"audio": None}),
+    # the voice benchmark imports the narration from here
+    (r"audio/narracao/(?!.*\.md$)", {"narration": None, "animation-benchmarks": None}),
+    (r"audio/__init__\.py$", {"narration": ["test_porta.py"]}),      # opened by whoever opens the door of the narration
     # who uses the sound: the voice commands of the studio and the picture kept in step with it; the sounds and the music of the HD; the
     # list of sounds; the ad that makes one by its name. Not their whole suites: they draw, and the sound does not change a picture
     (r"audio/((__init__|base/.*|analisar/.*|editar/(corte|mistura))\.py)$", {"pixelstudio": SOUND_USERS_STUDIO}),
@@ -268,8 +273,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/Narration/NarrationEngines\.cs)$", {"library": None}),
     (r"formats/formats\.json$", FORMAT_PARITY),
     (r"formats/.*\.py$", FORMAT_USERS),
-    # the voice benchmark imports the narration from here
-    (r"worker/", {"worker": None, "animation-benchmarks": None}),
+    (r"worker/", {"worker": None}),
     # the real errors of yt-dlp, which Python and C# must read the same way
     (r"worker/(tests/fixtures/ytdlp-errors\.json|youtube/)", {"api": ["--filter", "FullyQualifiedName~YtDlp"]}),
     (r"scheduler/(?!.*\.md$)", {"scheduler": None}),

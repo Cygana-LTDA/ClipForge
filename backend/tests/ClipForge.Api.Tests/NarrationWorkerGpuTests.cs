@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Narration;
+using ClipForge.Api.Services.Production;
 using Microsoft.Extensions.Configuration;
 
 namespace ClipForge.Api.Tests;
@@ -114,6 +115,23 @@ public sealed class NarrationWorkerGpuTests : IDisposable
         Assert.Equal(2, (await Worker(Settings()).GetCatalogAsync(Ct)).Count);
         Directory.Delete(Path.Combine(root.FullName, "venv", "Lib"), recursive: true);
         Assert.Empty(await Worker(Settings()).GetCatalogAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_configured_program_that_left_its_address_is_an_error_that_names_it_and_not_an_empty_catalog()
+    {
+        Assert.True(File.Exists(RepositoryRoot.PathOf(NarrationWorker.RepositoryScript)));
+        var moved = Worker(Settings(new() { ["Narration:WorkerScript"] = "worker/antigo/narrate.py" }));
+        foreach (var read in new Func<Task>[] { () => moved.GetCatalogAsync(Ct), () => moved.PeekCatalogAsync(Ct),
+            () => moved.AssembleAsync([], null, Path.Combine(paths.Root, "master.wav"), Ct) })
+        {
+            var error = await Assert.ThrowsAsync<ProductionRequestException>(read);
+            Assert.Equal((503, "narration_worker_script_missing"), (error.StatusCode, error.Code));
+            Assert.Contains(NarrationWorker.RepositoryScript, error.Message);
+            Assert.Contains(Path.Combine("worker", "antigo", "narrate.py"), error.Message);
+        }
+        // Without configuration, a data root with no program beside it has no voices, as before.
+        Assert.Empty(await Worker(Settings(new() { ["Narration:WorkerScript"] = null })).GetCatalogAsync(Ct));
     }
 
     [Fact]

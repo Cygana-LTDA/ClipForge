@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 from voicebase_audio import analysis, breath, silence, speech, take, write
-from worker.narration.voicebase import evaluate, manifest, metrics
+from audio.narracao.voicebase import evaluate, manifest, metrics
+from audio.narracao.voicebase.__main__ import main
 
 RATE = 24_000
 
@@ -177,6 +178,9 @@ def candidate_in(tmp_path, **options):
     return evaluate.candidate("atual", path, None, tmp_path, [s["text"] for s in SENTENCES], **options)
 
 
+AGENT = {"agentRunId": "run-1", "skillVersion": "9.9.9"}
+
+
 def run(api, tmp_path, item, project="p1", **options):
     return evaluate.evaluate(evaluate.Api(transport=api), project, item, SENTENCES, tmp_path / "run",
                              sleep=lambda _: None, **options)
@@ -186,17 +190,23 @@ def test_evaluation_goes_through_the_api_with_the_same_take_seeds(tmp_path):
     item = candidate_in(tmp_path)
     api = FakeApi(item["voicesSha256"])
 
-    report = run(api, tmp_path, item, agent_run_id="run-1")
+    report = run(api, tmp_path, item, agent=AGENT)
 
     profiles = [body for kind, _, body in api.posts if kind == "profiles"]
     # A revisão N usa seed + N - 1: o perfil desconta as revisões anteriores e a tomada fica 1000, 2000, 3000.
     assert [body["seed"] for body in profiles] == [1000, 1999, 2998]
-    assert all(body["actor"]["requestId"] == key for _, key, body in api.posts)
+    assert all(body["actor"] == {"requestId": key, "skill": "clipforge-narration-producer", **AGENT} for _, key, body in api.posts)
     assert [body["expectedRevisionId"] for kind, _, body in api.posts if kind == "jobs"] == [None, "revision-1", "revision-2"]
     assert report["summary"]["takes"] == 6 and report["summary"]["wer"] == 0
     assert report["summary"]["similarity"]["status"] == "modelo não autorizado"
     assert report["transcription"] == {"model": "small", "language": "pt"}
     assert (tmp_path / "run" / "relatorio.md").read_text(encoding="utf-8").count("atual") == 1
+
+
+def test_an_agent_is_named_with_the_version_of_its_skill(tmp_path, capsys):
+    """A narração não lê a versão no SKILL.md: quem opera diz, e a API recusaria um agente sem ela."""
+    assert main(["evaluate", "--reference", str(tmp_path / "x.wav"), "--label", "x", "--agent-run-id", "run-1"]) == 1
+    assert "--skill-version" in capsys.readouterr().err
 
 
 def test_resume_reuses_the_keys_and_spends_no_new_job(tmp_path):
@@ -217,9 +227,9 @@ def test_without_a_production_the_voice_test_measures_the_same_way(tmp_path):
     api = FakeApi(item["voicesSha256"])
     api.fail_jobs_reads = 1
     with pytest.raises(ValueError):
-        run(api, tmp_path, item, project=None, agent_run_id="run-1")
+        run(api, tmp_path, item, project=None, agent=AGENT)
 
-    report = run(api, tmp_path, item, project=None, agent_run_id="run-1")       # retoma: nenhum teste a mais
+    report = run(api, tmp_path, item, project=None, agent=AGENT)       # retoma: nenhum teste a mais
 
     assert {kind for kind, _, _ in api.posts} == {"narration-tests"} and len(api.tests) == 3
     bodies = [body for _, _, body in api.posts]

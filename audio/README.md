@@ -12,6 +12,7 @@ As portas, a ordem das pastas e o que não entra aqui: `docs/index.html#audio`.
 | `acervo/` | `sons/` (com as listas de efeitos aprovadas) e `musicas/`, um arquivo por assunto |
 | `editar/` | a lista de efeitos no tempo do vídeo, o corte de um bloco de voz e a mistura |
 | `comandos/` | o que se chama por `python -m audio` |
+| `narracao/` | a narração por IA, à parte: outro ambiente Python, com PyTorch e pesos próprios |
 
 ## Onde entra cada coisa nova
 
@@ -20,6 +21,7 @@ As portas, a ordem das pastas e o que não entra aqui: `docs/index.html#audio`.
 | Efeito sonoro ou música | **arquivo novo** (ou o do mesmo assunto) em `acervo/sons/` ou `acervo/musicas/`; peça de síntese que serve a vários, em `compor/pecas.py` |
 | Só de um vídeo | na pasta da história, com `from audio.oficina import …` |
 | O que conhece roteiro, falas ou tela | no módulo do vídeo, que chama `audio` |
+| Voz gerada por modelo | `narracao/`, que não importa as outras pastas nem é importada por elas (`docs/index.html#audio-narracao`) |
 
 ## Comandos
 

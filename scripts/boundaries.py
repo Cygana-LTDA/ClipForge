@@ -169,19 +169,26 @@ class Code:
         return out
 
     def inner(self, module: str) -> dict[tuple[str, str], set[str]]:
-        """{(folder, folder it uses): files} inside a Python module."""
+        """{(folder, folder it uses): files} inside a Python module: by import, or by a text that names a path of it, which is
+        how a folder that runs in another Python would be reached."""
         out = defaultdict(set)
         for path, text in self.texts.items():
             parts = path.split("/")
             if parts[0] != module or not path.endswith(".py"):
                 continue
-            for n in ast.walk(ast.parse(text)):
+            tree = ast.parse(text)
+            prose = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}
+            for n in ast.walk(tree):
                 if isinstance(n, ast.ImportFrom):
                     base = parts[:-1][:len(parts) - n.level] if n.level else []
                     full = [*base, *(n.module or "").split(".")] if n.module else base
                     said = [[*full, a.name] for a in n.names]
                 elif isinstance(n, ast.Import):
                     said = [a.name.split(".") for a in n.names]
+                elif isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div):
+                    said = [path_pieces(n)]
+                elif isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in prose and len(n.value) < 300:
+                    said = [f.group(1).split("/") for f in self.in_text.finditer(n.value)]
                 else:
                     continue
                 for names in said:

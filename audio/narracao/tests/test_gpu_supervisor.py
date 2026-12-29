@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "narration"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import narrate  # noqa: E402
 import gpu_supervisor as supervisor  # noqa: E402
 

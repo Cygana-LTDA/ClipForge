@@ -90,9 +90,10 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["backend/src/ClipForge.Api/ClipForge.Api.csproj"], {"api": [], "worker": ["test_person_matting.py"]}),
     (["backend/src/ClipForge.Core/Animation/AnimationLint.cs"], {"core": [], "api": [], "animation": ["tests/f5-close.test.ts", "tests/lint-pattern.test.ts"]}),
     (["backend/tests/ClipForge.Core.Tests/Fixtures/source-framing.json"], {"core": [], "frontend": ["tests/sequenceFraming.test.ts"]}),
-    # the voice benchmark imports the narration
-    (["worker/narration/narrate.py"], {"worker": [], "animation-benchmarks": []}),
-    (["worker/reframing/detect.py"], {"worker": [], "animation-benchmarks": [], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
+    # the narration is apart from the rest of the sound, and the voice benchmark imports it
+    (["audio/narracao/narrate.py"], {"narration": [], "animation-benchmarks": []}),
+    (["audio/__init__.py"], {"audio": [], "narration": ["test_porta.py"], "pixelstudio": suite_map.SOUND_USERS_STUDIO}),
+    (["worker/reframing/detect.py"], {"worker": [], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     # the room opens build.py in two files only, and the plan of the person in all of them
     (["verticalad/scripts/montagem/build.py"], {"scripts": [], "vertical-ad": [], "scene3d": ["test_boards.py", "test_fit.py"]}),
     (["verticalad/scripts/montagem/layer_plan.py"], {"scripts": [], "vertical-ad": [], "scene3d": suite_map.AD_USERS_SCENE3D}),

@@ -14,7 +14,6 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
-import re
 import statistics
 import time
 import urllib.error
@@ -25,7 +24,6 @@ from pathlib import Path
 from typing import Callable
 
 from . import analysis, manifest, metrics, script_gen
-from ._paths import REPO
 from .prepare import ROLES
 
 REPORT_FORMAT = "clipforge.voice-evaluation"
@@ -47,12 +45,6 @@ def _direct(method: str, url: str, body: bytes | None, headers: dict) -> tuple[i
             return response.status, response.read()
     except urllib.error.HTTPError as error:
         return error.code, error.read()
-
-
-def skill_version() -> str:
-    """Versão da Skill que opera a avaliação, gravada na auditoria da API (`actor.skillVersion`)."""
-    text = (REPO / "skills" / "clipforge-narration-producer" / "SKILL.md").read_text(encoding="utf-8")
-    return re.search(r'^\s*version:\s*"([^"]+)"', text, re.M).group(1)
 
 
 class Api:
@@ -188,14 +180,14 @@ def _wait(api: Api, narration: str, read: Callable[[dict], "tuple[str, object, s
         sleep(poll)
 
 
-def _actor(key: str, agent_run_id: str | None) -> dict:
-    if not agent_run_id:
+def _actor(key: str, agent: dict | None) -> dict:
+    """`agent`: {agentRunId, skillVersion}, ditos por quem opera, para a auditoria da API. A narração não lê a Skill."""
+    if not agent:
         return {}
-    return {"actor": {"requestId": key, "agentRunId": agent_run_id, "skill": "clipforge-narration-producer",
-                      "skillVersion": skill_version()}}
+    return {"actor": {"requestId": key, "skill": "clipforge-narration-producer", **agent}}
 
 
-def _generate_test(api: Api, run: Run, item: dict, sentences: list[dict], seed: int, *, agent_run_id: str | None,
+def _generate_test(api: Api, run: Run, item: dict, sentences: list[dict], seed: int, *, agent: dict | None,
                    poll: float, timeout: float, sleep: Callable[[float], None]) -> dict:
     """As frases reservadas num teste de voz. Não há revisões, então a semente pedida é a que se usa."""
     record = run.state["takes"].setdefault(str(seed), {})
@@ -203,7 +195,7 @@ def _generate_test(api: Api, run: Run, item: dict, sentences: list[dict], seed: 
         key = str(uuid.uuid4())
         record["testRequest"] = {"key": key, "body": {
             "modelId": MODEL_ID, "voice": VOICE, "language": LANGUAGE, "seed": seed, "transcribe": True,
-            "texts": [sentence["text"] for sentence in sentences], **_actor(key, agent_run_id)}}
+            "texts": [sentence["text"] for sentence in sentences], **_actor(key, agent)}}
         run.save()
     if "testId" not in record:
         request = record["testRequest"]
@@ -224,7 +216,7 @@ def _generate_test(api: Api, run: Run, item: dict, sentences: list[dict], seed: 
     return {"segments": segments, "transcript": api.json("GET", f"{path}/transcript")}
 
 
-def _generate_seed(api: Api, project: str, run: Run, item: dict, model: dict, seed: int, *, agent_run_id: str | None,
+def _generate_seed(api: Api, project: str, run: Run, item: dict, model: dict, seed: int, *, agent: dict | None,
                    poll: float, timeout: float, sleep: Callable[[float], None]) -> dict:
     narration = f"/production-projects/{project}/narration"
     record = run.state["takes"].setdefault(str(seed), {})
@@ -241,7 +233,7 @@ def _generate_seed(api: Api, project: str, run: Run, item: dict, model: dict, se
         key = str(uuid.uuid4())
         record["profileRequest"] = {"key": key, "body": {
             "expectedScriptRevisionId": state["scriptRevisionId"], "modelId": model["id"], "voice": VOICE, "speed": 1.0,
-            "language": LANGUAGE, "seed": profile_seed, **_actor(key, agent_run_id)}}
+            "language": LANGUAGE, "seed": profile_seed, **_actor(key, agent)}}
         run.save()
     if "profileId" not in record:
         request = record["profileRequest"]
@@ -252,7 +244,7 @@ def _generate_seed(api: Api, project: str, run: Run, item: dict, model: dict, se
         key = str(uuid.uuid4())
         record["jobRequest"] = {"key": key, "body": {
             "scriptRevisionId": record["profileRequest"]["body"]["expectedScriptRevisionId"], "profileId": record["profileId"],
-            "expectedRevisionId": state.get("currentRevisionId"), **_actor(key, agent_run_id)}}
+            "expectedRevisionId": state.get("currentRevisionId"), **_actor(key, agent)}}
         run.save()
     if "jobId" not in record:
         request = record["jobRequest"]
@@ -323,7 +315,7 @@ def measure(takes: list[dict], equivalences: dict[str, str] | None = None, noise
 
 
 def evaluate(api: Api, project: str | None, item: dict, sentences: list[dict], folder: Path, *, seeds=TAKE_SEEDS,
-             equivalences: dict[str, str] | None = None, agent_run_id: str | None = None, poll: float = 5.0,
+             equivalences: dict[str, str] | None = None, agent: dict | None = None, poll: float = 5.0,
              timeout: float = 3600.0, sleep: Callable[[float], None] = time.sleep,
              log: Callable[[str], None] = lambda _: None) -> dict:
     """`sentences`: as frases de teste ({id, style, text}). `folder`: pasta da execução (nova ou a retomar).
@@ -340,7 +332,7 @@ def evaluate(api: Api, project: str | None, item: dict, sentences: list[dict], f
     takes, transcription = [], None
     for seed in seeds:
         log(f"seed {seed}: gerando pela API")
-        waiting = {"agent_run_id": agent_run_id, "poll": poll, "timeout": timeout, "sleep": sleep}
+        waiting = {"agent": agent, "poll": poll, "timeout": timeout, "sleep": sleep}
         result = (_generate_seed(api, project, run, item, model, seed, **waiting) if project
                   else _generate_test(api, run, item, sentences, seed, **waiting))
         segments = sorted(result["segments"], key=lambda entry: entry["number"])

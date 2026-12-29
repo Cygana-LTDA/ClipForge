@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from voicebase_audio import RATE, analysis, breath, silence, speech, take, write
-from worker.narration.voicebase import manifest, prepare
+from audio.narracao.voicebase import manifest, prepare
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="FFmpeg não está no PATH")
 

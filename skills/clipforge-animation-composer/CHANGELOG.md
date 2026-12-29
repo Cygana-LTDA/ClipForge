@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A narração mudou de pasta (2026-12-28).** `references/narration.md`: numa raiz de dados descartável, a junção é `audio` (a narração fica em `audio/narracao/`), além de `worker` e `voices`.
+
 - **O roteiro com personagens diz o que o motor tem (2026-12-28).** `references/character-script.md` dizia que não há personagem no catálogo; `character.client` existe. O texto diz o que ele cobre e o que continua sem personagem.
 
 - **A legenda se corrige e um trecho se refaz sozinho (2026-12-28).** Tudo opcional.

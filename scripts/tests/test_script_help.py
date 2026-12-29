@@ -115,7 +115,7 @@ def text_of(path: Path) -> str:
 @lru_cache(maxsize=None)
 def script_paths() -> dict[str, list[Path]]:
     paths: dict[str, list[Path]] = {}
-    for root in (SKILLS, VERTICAL_AD, SCHEDULER, REPO / "scripts", REPO / "worker", REPO / "animation", REPO / "pixelstudio"):
+    for root in (SKILLS, VERTICAL_AD, SCHEDULER, REPO / "scripts", REPO / "worker", REPO / "audio", REPO / "animation", REPO / "pixelstudio"):
         for pattern in ("*.py", "*.cjs", "*.js"):
             for p in root.rglob(pattern):
                 if not {"node_modules", "dist", "tests", "_arquivadas"} & set(p.parts) \

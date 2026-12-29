@@ -4,7 +4,8 @@
     "audio": {
       "what": "todo o som feito e tratado por código",
       "door": ["audio", "audio.oficina"],
-      "order": ["base", "analisar", "tratar", "compor", "acervo", "editar", "comandos"]
+      "order": ["base", "analisar", "tratar", "compor", "acervo", "editar", "comandos"],
+      "isolated": ["narracao"]
     },
     "backend": {"what": "API e Core"},
     "docs": {"what": "a referência de arquitetura e os programas dela"},
@@ -23,12 +24,13 @@
     "skills/clipforge-publication-packager": {"what": "programas da Skill"},
     "skills/clipforge-vertical-ad": {"what": "programas da Skill"},
     "verticalad": {"what": "programa do anúncio vertical"},
-    "worker": {"what": "transcrição, narração, recorte e downloads em Python"}
+    "worker": {"what": "transcrição, recorte, enquadramento e downloads em Python"}
   },
   "links": {
     "animation -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "audio -> scheduler": {"why": "a fila da máquina é de todos"},
     "backend -> animation": {"why": "a API chama o renderer e confere com os lints do motor"},
+    "backend -> audio": {"why": "a API roda o programa da narração, no ambiente Python dela", "door": ["audio/narracao/narrate.py"]},
     "backend -> frontend": {
       "debt_note": "o carrossel não tem casa (modularidade-geral, achado 3)",
       "debt": {"backend/src/ClipForge.Api/Services/Motion/MotionTools.cs": ["frontend/src/motion/canvas.mjs"]}
@@ -127,15 +129,8 @@
       }
     },
     "scheduler -> scripts": {"debt_note": "a medida da vez usa a execução dos testes", "debt": {"scheduler/measure_turn.py": ["testrunner"]}},
+    "skills/clipforge-animation-benchmarks -> audio": {"why": "a bancada compara vozes com os textos e as medidas da narração", "door": ["audio.narracao"]},
     "skills/clipforge-animation-benchmarks -> scheduler": {"why": "a fila da máquina é de todos"},
-    "skills/clipforge-animation-benchmarks -> worker": {
-      "debt_note": "a bancada de vozes entra na narração; muda com o áudio",
-      "debt": {
-        "skills/clipforge-animation-benchmarks/scripts/voice/clone_audition.py": ["textprep", "worker.narration.voicebase", "worker.narration.voicebase._paths", "worker/narration"],
-        "skills/clipforge-animation-benchmarks/scripts/voice/corpus.py": ["normalize_en", "normalize_ptbr", "worker/narration"],
-        "skills/clipforge-animation-benchmarks/scripts/voice/textmetrics.py": ["normalize_en", "normalize_ptbr", "worker/narration"]
-      }
-    },
     "skills/clipforge-animation-composer -> formats": {"why": "os formatos de vídeo são de todos"},
     "skills/clipforge-motion-composer -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "skills/clipforge-motion-composer -> verticalad": {
@@ -170,7 +165,6 @@
       "debt": {"verticalad/scripts/comum/build_cache.py": ["whisper_lock._try_lock", "whisper_lock._unlock"]}
     },
     "verticalad -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio; o endereço antigo do renderer também"},
-    "worker -> scheduler": {"why": "a fila da máquina é de todos"},
     "worker -> verticalad": {
       "debt_note": "rosto e recorte moram no anúncio (achado 1)",
       "debt": {"worker/matting/person.py": ["matte", "verticalad/scripts/recorte"], "worker/reframing/detect.py": ["face"]}

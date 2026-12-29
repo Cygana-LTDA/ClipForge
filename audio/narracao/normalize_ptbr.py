@@ -4,7 +4,7 @@ Ported from the F0 voice benchmark, which now imports this module.
 docs/index.html#animacao-voz requires numbers, dates, R$, acronyms,
 ordinals and times to be expanded *before* synthesis: the model must never
 guess how to read "1.299,90" or "14h30". The module is pure Python so the
-worker tests run in the project venv without num2words; the tests cross-check
+tests run in the project venv without num2words; the tests cross-check
 the cardinals against num2words when it is installed.
 
 `normalize(text, for_tts=True)` produces the text sent to the TTS model.

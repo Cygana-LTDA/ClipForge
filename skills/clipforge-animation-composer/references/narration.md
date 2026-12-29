@@ -114,11 +114,12 @@ disso, mas diga no relatório que a audição está pendente.
 
 Para não tocar `data/`, rode a API com outra raiz (`--Storage:DataRoot=…` na
 linha de comando; `Worker__PythonExecutable` só no processo, se preciso). Os
-caminhos relativos de `Narration:WorkerScript`, do worker e da pasta `voices/`
+caminhos relativos do programa da narração, do `worker/` e da pasta `voices/`
 contam a partir da **pasta que contém a raiz de dados**: numa raiz descartável,
-crie junções `worker` e `voices` ao lado dela apontando para o `worker/` e o
-`voices/` do repositório (sem `worker` o catálogo de narração vem vazio e o
-perfil dá `narration_default_unavailable`; sem `voices` a voz clonada aparece em
+crie junções `audio`, `worker` e `voices` ao lado dela apontando para as pastas
+de mesmo nome do repositório (sem `audio` o catálogo de narração vem vazio e o
+perfil dá `narration_default_unavailable`; sem `worker` a fala não é
+transcrita; sem `voices` a voz clonada aparece em
 `unavailableVoices` com os caminhos procurados) e remova as junções no fim
 (`rmdir`, ou `(Get-Item …).Delete()` no PowerShell; nunca apague o alvo). O venv
 de `%USERPROFILE%\.cache\clipforge\narration\venv-narration` é achado sem

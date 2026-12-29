@@ -3,7 +3,7 @@
 Standard library plus FFmpeg. For every raw clip with a valid manifest record
 and no normalized copy yet, FFmpeg's loudnorm filter *measures* integrated
 loudness and true peak, then one linear gain brings the clip to -16 LUFS (the
-target of worker/narration/narrate.py). A plain gain keeps each model's own
+target of audio/narracao/narrate.py). A plain gain keeps each model's own
 dynamics; loudnorm's dynamic mode would compress them and blur expressiveness
 differences between systems. When the gain would push peaks above the
 ceiling (Kokoro's peaks sit ~18 dB above its loudness), a fast peak limiter

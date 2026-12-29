@@ -9,7 +9,7 @@ namespace ClipForge.Api.Services.Narration;
 /// Hugging Face published for its large files) and how its voice is made (<paramref name="Mode"/>: <c>custom</c> built-in
 /// speakers, <c>design</c> from a text description, <c>clone</c> from the user's reference clip).
 /// </summary>
-/// <param name="Engine">Adapter in worker/narration/gpu_engine.py (<c>qwen</c> or <c>voxcpm2</c>).</param>
+/// <param name="Engine">Adapter in audio/narracao/gpu_engine.py (<c>qwen</c> or <c>voxcpm2</c>).</param>
 /// <param name="Files">Weight files under <paramref name="Directory"/> with their pinned SHA-256.</param>
 /// <param name="Voices">Profile voice → engine speaker (the speaker is only used by <c>custom</c>).</param>
 /// <param name="Package">Package folder in the venv's site-packages that the engine imports.</param>
@@ -18,7 +18,7 @@ internal sealed record GpuModelSpec(
     IReadOnlyDictionary<string, string> Voices, IReadOnlyList<string> Languages, string Package, bool SupportsStyle)
 {
     /// <summary>
-    /// Bump when the text normalizers, sentence pauses, engine settings or post-processing of worker/narration change:
+    /// Bump when the text normalizers, sentence pauses, engine settings or post-processing of audio/narracao change:
     /// the version is part of every profile, so existing profiles stop matching instead of mixing old and new audio in
     /// one narration.
     /// </summary>

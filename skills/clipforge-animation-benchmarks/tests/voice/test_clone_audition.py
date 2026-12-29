@@ -9,7 +9,7 @@ import pytest
 import bench_common as common
 import clone_audition
 import corpus as corpus_module
-from worker.narration.voicebase import manifest
+from audio.narracao import manifest
 
 SCRIPT = {"sentences": [
     {"id": "neutro-04", "style": "neutro", "test": True, "text": "Minha avó guardava os documentos numa caixa."},
