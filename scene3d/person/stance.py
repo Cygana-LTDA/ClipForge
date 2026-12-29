@@ -53,7 +53,7 @@ def _soles(f: Footage) -> tuple[np.ndarray, np.ndarray]:
         return _MEMO[key]
     w = min(MEASURE_W, f.size[0])
     h = max(2, int(round(f.size[1] * w / f.size[0])))
-    find = adlink.contact_shadow().find_feet
+    find = adlink.ad().find_feet
     index = [f.index(k) for k in range(f.frames)]
     unique = sorted(set(index))
     got = {}

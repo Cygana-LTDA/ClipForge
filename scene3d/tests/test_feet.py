@@ -56,7 +56,7 @@ def test_the_document_and_the_ad_accept_the_same_values(tmp_path, context, value
     data["rooms"][0]["cast"][0]["contactShadow"] = value
     valid = validate_document(data, doc_path=path, library=context["library"]).valid
     try:
-        adlink.contact_shadow().settings(value)
+        adlink.ad().contact_settings(value)
         drawn = value is not None                       # null is «absent» to the ad; the document has no null
     except ValueError:
         drawn = False
@@ -97,7 +97,7 @@ def test_the_boards_darken_the_floor_at_the_soles(width):
     # the ad computes it at 1/3 of 1080 x 1920: at the delivery size the two are the same drawing
     if width == 1080:
         small = alpha.reshape(640, 3, 360, 3).mean(axis=(1, 3))
-        want = adlink.contact_shadow().shadow(small, **CONTACT, floor=640) * 160
+        want = adlink.ad().contact_shadow(small, **CONTACT, floor=640) * 160
         got = drop.reshape(640, 3, 360, 3).mean(axis=(1, 3))
         outside = small == 0
         assert np.abs(want - got)[outside].max() < 6 and np.abs(want - got)[outside].mean() < 0.1

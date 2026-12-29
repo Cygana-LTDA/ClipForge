@@ -1,28 +1,19 @@
 """The scene's edit reader agrees with the vertical ad's own loader (adlib.load_edit), which stays the
 authority: same take frames, same output starts, one word per token of the take text."""
-import sys
-
 import pytest
 
+from scene3d.person import adlink
 from scene3d.validate.edit import EditError, load_edit, load_words, parse_edit, text_words
 
-from .conftest import FIXTURES, ROOT, load_json
+from .conftest import FIXTURES, load_json
 
 EDIT = FIXTURES / "edit" / "edit.json"
 
 
-@pytest.fixture(scope="module")
-def adlib():
-    scripts = ROOT / "verticalad" / "scripts" / "comum"
-    if str(scripts) not in sys.path:
-        sys.path.insert(0, str(scripts))
-    return pytest.importorskip("adlib")
-
-
-def test_matches_adlib(adlib):
-    speech = pytest.importorskip("speech")
+def test_matches_adlib():
+    ad = adlink.ad()
     ours = load_edit(EDIT)
-    theirs = adlib.load_edit(EDIT)
+    theirs = ad.load_edit(EDIT)
     assert ours.fps == theirs.fps
     assert ours.intro_frames == theirs.intro_frames
     assert [k.id for k in ours.takes] == [k.id for k in theirs.takes]
@@ -30,7 +21,7 @@ def test_matches_adlib(adlib):
         assert a.frames == b.frames
         assert a.start_frame == round(b.out * theirs.fps)
         assert a.audio == b.audio
-        assert len(a.words) == len(speech.parse_marked_text(b.text) if b.audio == "voice" else [])
+        assert len(a.words) == len(ad.parse_marked_text(b.text) if b.audio == "voice" else [])
 
 
 def test_takes_and_words():

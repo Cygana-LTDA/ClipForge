@@ -19,13 +19,14 @@ from pathlib import Path
 
 import pytest
 
+from scene3d.person import adlink
+
 from .conftest import same_builder, use_real_queue
 
 pytestmark = pytest.mark.skipif(os.environ.get("CLIPFORGE_SCENE3D_E2E") != "1",
                                 reason="E2E da Skill: defina CLIPFORGE_SCENE3D_E2E=1")
 
 ROOT = Path(__file__).resolve().parents[2]
-BUILD = ROOT / "verticalad" / "scripts" / "montagem" / "build.py"
 
 
 @pytest.fixture()
@@ -87,21 +88,20 @@ def _piece_to_the_ad(monkeypatch):
     # edit.json: the room as a scene3d source, then the ad's build renders it (N6)
     _py("-m", "scene3d.author", "attach", "--document", str(scene), "--edit", str(edit), "--profile", "N6")
     work = out / "anuncio" / "work"
-    first = _py(str(BUILD), str(edit), "--work", str(work), "--no-whisper", "--allow-synthetic-words",
+    first = _py(str(adlink.BUILD), str(edit), "--work", str(work), "--no-whisper", "--allow-synthetic-words",
                 "--overwrite", env=env)
     log = first.stdout + first.stderr
     assert "scene3d: " in log and "source SALA: sala ->" in log
     mp4 = Path(json.loads(edit.read_text(encoding="utf-8"))["output"])
     assert mp4.is_file()
-    import adlib  # noqa: E402  (the ad's scripts are on sys.path through scene3d.person.adlink)
-    ed = adlib.load_edit(edit)
+    ed = adlink.ad().load_edit(edit)
     side = json.loads(ed.sources["SALA"].path.with_suffix(".render.json").read_text(encoding="utf-8"))
     assert side["profile"]["id"] == "N6" and side["profile"]["range"] == [0, ed.take("R1").frames]
     assert [c["take"] for c in side["chunks"]] == ["R1"]
 
     # a second build: the Cenário 3D cache answers, the room video is the same file
     stamp = ed.sources["SALA"].path.stat().st_mtime_ns
-    second = _py(str(BUILD), str(edit), "--work", str(work), "--no-whisper", "--allow-synthetic-words",
+    second = _py(str(adlink.BUILD), str(edit), "--work", str(work), "--no-whisper", "--allow-synthetic-words",
                  "--overwrite", "--stages", "base", env=env)
     assert "tudo do cache" in second.stdout + second.stderr
     assert ed.sources["SALA"].path.stat().st_mtime_ns == stamp

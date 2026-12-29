@@ -184,7 +184,8 @@ def test_matte_folder_reads_the_feather_of_the_layer(tmp_path, monkeypatch, caps
         if name != "R1":
             raise KeyError(name)
         return take
-    monkeypatch.setattr(adlink.adlib(), "load_edit", lambda p: SimpleNamespace(take=find))
+    door = SimpleNamespace(load_edit=lambda p: SimpleNamespace(take=find), feather_edges=adlink.ad().feather_edges)
+    monkeypatch.setattr(adlink, "ad", lambda: door)
     ask = [str(folder), "--edit", str(tmp_path / "edit.json"), "--json", "--take"]
     assert matte.main([*ask, "R1"]) == 0
     rep = json.loads(capsys.readouterr().out)

@@ -4,6 +4,7 @@ one that the table does not know."""
 import ast
 import functools
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -15,7 +16,10 @@ import suite_map  # noqa: E402
 
 AD = REPO / "verticalad"
 SUBJECTS = list(suite_map.AD_SUBJECTS)
-ASSEMBLER = re.compile(r"adlink\.(take_speech|plate_filters)\(\)")         # the files of the assembler that adlink.py hands over
+DOOR = {name: home.partition(":")[0] for name, home in ast.literal_eval(re.search(
+    r"^_DOOR = (\{.*?^\})", (AD / "scripts" / "montagem" / "for_scene3d.py").read_text(encoding="utf-8"), re.M | re.S)[1]).items()}      # name -> file of the ad
+OF_THE_ASSEMBLER = {"take_speech", "plate_filters"}
+ASSEMBLER = re.compile(rf"\bad(?:\(\))?\.({'|'.join(name for name, home in DOOR.items() if home in OF_THE_ASSEMBLER)})\b")
 OWN_FILE = re.compile(r"(?:[\w-]+/)*([\w-]+)\.py")
 
 
@@ -175,7 +179,7 @@ def test_the_door_of_the_room_hands_over_what_the_ad_uses_and_calls_its_tests():
     """scene3d/for_ad.py: a name that nobody asks for only widens the door, and one that it does not have fails while the ad is built."""
     sys.path.insert(0, str(REPO))
     from scene3d import for_ad
-    asked = {name for p in (AD / "scripts").rglob("*.py") for name in re.findall(r"\bfor_ad\.(\w+)", p.read_text(encoding="utf-8"))}
+    asked = {name for p in (AD / "scripts").rglob("*.py") for name in re.findall(r"\bfor_ad\.(?!py\b)(\w+)", p.read_text(encoding="utf-8"))}
     assert asked == set(for_ad.__all__) and all(callable(getattr(for_ad, name)) for name in asked)
     with pytest.raises(AttributeError, match="a porta tem"):
         for_ad.resolve_scene
@@ -207,8 +211,7 @@ def loaded_with(names: set[str]) -> set[str]:
 def test_only_the_scene_tests_that_open_the_assembler_run_for_it():
     """A change in build.py runs two files of the Cenário 3D. The rest of what the room reads of `montagem` still runs them all."""
     scene = REPO / "scene3d"
-    named = set(re.findall(r"^    import (\w+) as m$", (scene / "person" / "adlink.py").read_text(encoding="utf-8"), re.M))
-    room = loaded_with(named - {"take_speech", "plate_filters"})
+    room = loaded_with({"for_scene3d", *DOOR.values()} - OF_THE_ASSEMBLER)
     assembled = {name for name, subject in modules("scripts").items() if subject == "montagem"} - room
     assert set(suite_map.AD_ASSEMBLER) == assembled and {"layer_plan", "contact_shadow", "scene_light", "scene_move"} <= room
     opens = re.compile(ASSEMBLER.pattern + r"|\bimport [^\n]*\bpilot\b")
@@ -222,5 +225,14 @@ def test_the_scene_tests_that_use_the_ad_are_in_the_rule():
     found = {p.name for p in (REPO / "scene3d" / "tests").glob("test_*.py")
              if "e2e" not in p.name and uses.search(p.read_text(encoding="utf-8"))}
     assert found <= set(suite_map.AD_USERS_SCENE3D)
-    named = set(re.findall(r"^    import (\w+) as m$", (REPO / "scene3d" / "person" / "adlink.py").read_text(encoding="utf-8"), re.M))
-    assert named and {modules("scripts")[m] for m in named} <= set(suite_map.AD_SUBJECTS_SCENE3D)
+    assert {modules("scripts")[home] for home in DOOR.values()} <= set(suite_map.AD_SUBJECTS_SCENE3D)
+
+
+def test_the_door_of_the_ad_hands_over_what_the_room_uses_and_opens_nothing_before():
+    """verticalad/scripts/montagem/for_scene3d.py: a name that nobody asks for only widens the door, and one that it does not have fails in the render."""
+    asked = {name for p in (REPO / "scene3d").rglob("*.py") for name in re.findall(r"\bad(?:\(\))?\.(\w+)", p.read_text(encoding="utf-8"))}
+    assert asked == set(DOOR)
+    code = ("import sys; from scene3d.person import adlink; door = adlink.ad(); print(sorted({'adlib', 'capface', 'numpy'} & set(sys.modules)));"
+            "[getattr(door, name) for name in door.__all__]")
+    opened = subprocess.run([sys.executable, "-c", code], cwd=REPO, capture_output=True, text=True)
+    assert (opened.returncode, opened.stdout.strip()) == (0, "[]"), opened.stderr

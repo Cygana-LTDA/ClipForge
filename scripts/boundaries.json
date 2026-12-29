@@ -79,26 +79,10 @@
     "scene3d -> scheduler": {"why": "a fila da máquina é de todos"},
     "scene3d -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
     "scene3d -> verticalad": {
-      "debt_note": "o desenho da pessoa e a legenda moram no anúncio (achado 2)",
-      "debt": {
-        "scene3d/checks/caption.py": ["capcontrast"],
-        "scene3d/person/adlink.py": [
-          "ad_grade",
-          "adcolor",
-          "adlib",
-          "adpaths",
-          "capface",
-          "capgroups",
-          "contact_shadow",
-          "layer_plan",
-          "plate_filters",
-          "scene_light",
-          "scene_move",
-          "speech",
-          "take_speech",
-          "verticalad/scripts"
-        ]
-      }
+      "why": "a pessoa, a cor e a legenda da sala são as do anúncio, pelo código dele",
+      "door": ["verticalad.scripts.montagem.for_scene3d"],
+      "debt_note": "o piloto monta o anúncio pelo comando build.py, e nenhuma das duas portas cobre isso",
+      "debt": {"scene3d/person/adlink.py": ["verticalad/scripts/montagem/build.py"]}
     },
     "scheduler -> scripts": {"why": "a medida da vez usa de propósito a árvore de processos dos testes, só na hora de medir", "door": ["testrunner"]},
     "skills/clipforge-animation-benchmarks -> audio": {"why": "a bancada compara vozes com os textos e as medidas da narração", "door": ["audio.narracao"]},

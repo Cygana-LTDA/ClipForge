@@ -181,7 +181,7 @@ AD_BUILD_TESTS = ("ad_color", "build_incremental", "build_music_endings", "build
 # The api tests that read each fixture of the narrative production Skill, by the start of the file name.
 SKILL_FIXTURES_API = {"script": "EnglishScriptServiceTests", "google-trends": "OpportunityServiceTests", "research-import": "ResearchDossierServiceTests",
                       "publication": "PublicationArchiveTests"}
-# The Cenário 3D tests that go through the ad's own code (scene3d/person/adlink.py), and the subjects it uses.
+# The Cenário 3D tests that go through the ad's own code (verticalad/scripts/montagem/for_scene3d.py), and the subjects it uses.
 AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_edit.py", "test_feet.py", "test_fit.py",
                     "test_front.py", "test_lint.py", "test_moves.py", "test_person.py", "test_relight.py", "test_stance.py"]
 AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")

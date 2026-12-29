@@ -383,9 +383,10 @@ def guides_video(scene, manifest: dict, people: dict, unsafe: list, dest: Path, 
         graph.append(f"[{i}:v]{trim}{pad},scale={w}:{h},{colour},format=rgb24[c{i}];[{i + 1}:v]{trim}{pad},format=gray,{lv}"
                      f"scale={w}:{h}[a{i}];[c{i}][a{i}]alphamerge{delay}[p{i}]")
         if f.zoom:                                       # the push-in enlarges her, as in the ad's plate
-            move = adlink.scene_move().LayerMove(scene.data["camera"], cf.mark, room.frames, k0)
+            ad = adlink.ad()
+            move = ad.LayerMove(scene.data["camera"], cf.mark, room.frames, k0)
             graph[-1] = graph[-1].removesuffix(f"{delay}[p{i}]") + (
-                f",format=yuva444p,scale={f.shown[0]}:{f.shown[1]},{adlink.scene_move().full_frame(f.shown, f.x, f.y)},"
+                f",format=yuva444p,scale={f.shown[0]}:{f.shown[1]},{ad.full_frame(f.shown, f.x, f.y)},"
                 f"{move.filter()},scale={W}:{H}{delay}[p{i}]")
             x = y = 0
         graph.append(f"{last}[p{i}]overlay=x={x}:y={y}:eof_action=pass[v{i}]")

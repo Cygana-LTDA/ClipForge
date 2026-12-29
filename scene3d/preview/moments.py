@@ -68,7 +68,7 @@ def add_captions(rooms: list[dict], scene, path: Path) -> None:
     visible group, in room frames. Raises ValueError when the file is invalid or belongs to another
     revision of the edit (another fps, an unknown take, a word the text does not have, a time outside
     the take): a caption of another cut would point at the wrong frame."""
-    doc = adlink.capgroups().read(Path(path))
+    doc = adlink.ad().read_captions(Path(path))
     if doc["fps"] != scene.fps:
         raise ValueError(f"captions.json: {doc['fps']} qps, o edit tem {scene.fps}")
     edit = scene.edit

@@ -130,11 +130,10 @@ def face_opinion(img: np.ndarray, alpha: np.ndarray, band) -> dict | None:
     skin inside the matte) says of one composed frame: {"over": bool, "method"}, or None when it finds
     no face. A second opinion for whoever reads the board; the alpha box stays the check."""
     from media import face
-    capface = adlink.capface()
     h, w = alpha.shape
     step = round(1080 / w)
     faces = face.detect_faces(img)
-    found = capface.person_boxes(img, None, step, [tuple(v * step for v in b) for b in faces], alpha)
+    found = adlink.ad().person_boxes(img, None, step, [tuple(v * step for v in b) for b in faces], alpha)
     if found is None:
         return None
     boxes = [b for b in (found["head"], found["neck"]) if b is not None]
@@ -170,15 +169,9 @@ def _third(rgb: np.ndarray) -> np.ndarray:
 
 
 def contrast(frames: list[np.ndarray], band) -> dict:
-    cc = adlink_capcontrast()
-    samples = [s for s in (cc.region_stats(_third(f), band, step=3) for f in frames) if s]
+    ad = adlink.ad()
+    samples = [s for s in (ad.region_stats(_third(f), band, step=3) for f in frames) if s]
     if not samples:
         return {"issue": None, "stats": None}
-    st = cc.combine(samples)
-    return {"issue": cc.issue(st), "stats": st}
-
-
-def adlink_capcontrast():
-    adlink.scripts_on_path()
-    import capcontrast
-    return capcontrast
+    st = ad.combine_stats(samples)
+    return {"issue": ad.contrast_issue(st), "stats": st}
