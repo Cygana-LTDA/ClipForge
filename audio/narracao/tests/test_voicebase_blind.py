@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from voicebase_audio import analysis, silence, speech, take, write
-from worker.narration.voicebase import blind, manifest
+from audio.narracao.voicebase import blind, manifest
 
 STYLES = {"neutro-05": "neutro", "serio-02": "serio"}
 

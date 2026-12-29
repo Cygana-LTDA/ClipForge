@@ -94,6 +94,11 @@ def test_the_order_inside_a_module():
     assert check({"som/base/b.py": "from som.editar import pista"}) == ["fora da ordem em som: som/base/b.py usa som/editar"]
     assert check({"som/base/b.py": "from ..editar.pista import x"}) == ["fora da ordem em som: som/base/b.py usa som/editar"]
     assert check({"som/voz/b.py": "import som.base.onda"}) == ["fora da ordem em som: som/voz/b.py usa som/base"]
+    # and nobody uses the isolated one, not even the door, by import or by the path of its program
+    for text in ("from som.voz import fala", "from som import voz", "P = ROOT / 'som' / 'voz' / 'fala.py'", "run([exe, 'som/voz/fala.py'])"):
+        assert check({"som/editar/b.py": text}) == ["fora da ordem em som: som/editar/b.py usa som/voz"], text
+        assert check({"som/__init__.py": text}) == ["fora da ordem em som: som/__init__.py usa som/voz"], text
+    assert check({"som/editar/b.py": '"""Veja som/voz/fala.py."""'}) == []
     assert check({"som/novo/b.py": "from som.base import onda"}) == ["som/novo não tem lugar na ordem de som"]
 
 

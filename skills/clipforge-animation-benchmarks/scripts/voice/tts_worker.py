@@ -229,7 +229,7 @@ class KokoroAdapter:
         from kokoro_onnx import Kokoro
 
         directory = Path(self.context["kokoro_dir"])
-        # Same CPU provider choice as worker/narration/narrate.py.
+        # Same CPU provider choice as audio/narracao/narrate.py.
         session = ort.InferenceSession(str(directory / "kokoro-v1.0.onnx"), providers=["CPUExecutionProvider"])
         self.model = Kokoro.from_session(session, str(directory / "voices-v1.0.bin"))
         return {"model": "kokoro-v1.0.onnx", "provider": "CPUExecutionProvider"}

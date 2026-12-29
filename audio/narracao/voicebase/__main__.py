@@ -1,4 +1,4 @@
-"""`python -m worker.narration.voicebase <comando>`; passos em
+"""`python -m audio.narracao.voicebase <comando>`; passos em
 skills/clipforge-narration-producer/references/voice-base.md."""
 from __future__ import annotations
 
@@ -43,6 +43,9 @@ def _review(args) -> int:
 
 
 def _evaluate(args) -> int:
+    if bool(args.agent_run_id) != bool(args.skill_version):
+        raise ValueError("--agent-run-id e --skill-version vão juntos: a API só registra um agente com os dois")
+    agent = {"agentRunId": args.agent_run_id, "skillVersion": args.skill_version} if args.agent_run_id else None
     script = args.script or args.base / "roteiro" / "roteiro.json"
     sentences = evaluate.reserved_sentences(script)
     item = evaluate.candidate(args.label, args.reference, args.text, args.base, [s["text"] for s in sentences],
@@ -59,7 +62,7 @@ def _evaluate(args) -> int:
     equivalences = metrics.load_equivalences(args.equivalences) if args.equivalences else None
     print(f"Execução em {folder} (retome com --resume)", file=sys.stderr)
     report = evaluate.evaluate(evaluate.Api(args.api), args.project, item, sentences, folder,
-                               equivalences=equivalences, agent_run_id=args.agent_run_id,
+                               equivalences=equivalences, agent=agent,
                                log=lambda line: print(line, file=sys.stderr, flush=True))
     print(evaluate.compare([report]))
     print(folder / "relatorio.json")
@@ -159,7 +162,8 @@ def parser() -> argparse.ArgumentParser:
     measure.add_argument("--equivalences", type=Path, help='JSON {"grafia ouvida": "grafia esperada"}')
     measure.add_argument("--experimental", action="store_true", help="aceita texto não revisado (teste de erro)")
     measure.add_argument("--resume", type=Path, help="pasta de uma execução interrompida")
-    measure.add_argument("--agent-run-id")
+    measure.add_argument("--agent-run-id", help="identificador da execução do agente, para a auditoria da API; pede --skill-version")
+    measure.add_argument("--skill-version", help="metadata.version do SKILL.md da Skill que o agente está seguindo")
     measure.add_argument("--apply", action="store_true", help="grava os pedidos na API (usa a GPU)")
     measure.set_defaults(run=_evaluate)
     table = commands.add_parser("compare", help="tabela de relatórios comparáveis")

@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 # Num programa à parte, que o teste encerra: com tempfile, o Windows faria o Python tentar dois bilhões de nomes.
 REFUSED = f"""import sys; from pathlib import Path; sys.path.insert(0, r'{ROOT}')
-from worker.narration.voicebase import manifest, prepare
+from audio.narracao.voicebase import manifest, prepare
 folder = Path(sys.argv[1])
 def scratch():
     with prepare._scratch(folder): pass

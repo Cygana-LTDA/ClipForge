@@ -40,8 +40,8 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-NARRATE = ROOT / "worker" / "narration" / "narrate.py"
+ROOT = Path(__file__).resolve().parents[3]
+NARRATE = ROOT / "audio" / "narracao" / "narrate.py"
 TRANSCRIBE = ROOT / "worker" / "transcription" / "transcribe.py"
 LOCK = Path.home() / ".cache" / "clipforge" / "animation-f0" / "heavy-measure.lock"
 LOCK_POLL_SECONDS = 2
@@ -57,7 +57,7 @@ EN_SENTENCE = "The team tested three engines in 2024 and shipped the fastest one
 pytestmark = pytest.mark.skipif(os.environ.get("CLIPFORGE_NARRATION_GPU_E2E") != "1",
                                 reason="set CLIPFORGE_NARRATION_GPU_E2E=1 to render on the real GPU")
 
-sys.path.insert(0, str(ROOT / "worker" / "narration"))
+sys.path.insert(0, str(ROOT / "audio" / "narracao"))
 
 
 def _required(name: str) -> str:

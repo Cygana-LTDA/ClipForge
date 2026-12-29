@@ -1,6 +1,6 @@
 """Acesso aos módulos irmãos do motor de narração.
 
-`worker/narration` é uma pasta de scripts (o motor roda como `python narrate.py`, com os vizinhos no
+`audio/narracao` é uma pasta de scripts (o motor roda como `python narrate.py`, com os vizinhos no
 sys.path), não um pacote. O voicebase só importa deles: quem muda o áudio das narrações são eles.
 """
 from __future__ import annotations

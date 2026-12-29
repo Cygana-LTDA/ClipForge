@@ -10,8 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from worker.narration.voicebase import analysis  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from audio.narracao.voicebase import analysis  # noqa: E402
 
 RATE = 48_000
 

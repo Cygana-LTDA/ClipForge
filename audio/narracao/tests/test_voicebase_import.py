@@ -9,7 +9,7 @@ import pytest
 
 import voicebase_fixtures as fixtures
 from voicebase_audio import RATE, analysis, silence, speech, take, write
-from worker.narration.voicebase import evaluate, importer, manifest, prepare
+from audio.narracao.voicebase import evaluate, importer, manifest, prepare
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
                                 reason="FFmpeg não está no PATH")

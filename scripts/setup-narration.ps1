@@ -87,9 +87,9 @@ function Install-Packages([string[]]$Arguments, [string]$Failure) {
     if ($LASTEXITCODE -ne 0) { throw $Failure }
 }
 
-Install-Packages @('-r', (Join-Path $repo 'worker/narration/requirements.txt')) 'Não foi possível instalar as dependências de narração.'
+Install-Packages @('-r', (Join-Path $repo 'audio/narracao/requirements.txt')) 'Não foi possível instalar as dependências de narração.'
 if ($Gpu) {
-    $narration = Join-Path $repo 'worker/narration'
+    $narration = Join-Path $repo 'audio/narracao'
     $torchSource = if ($WheelHouse) { @() } else { @('--index-url', 'https://stable.repo.amd.com/rocm/whl-next/') }
     Install-Packages (@('-r', (Join-Path $narration 'requirements-gpu-torch.txt')) + $torchSource) 'Não foi possível instalar o PyTorch ROCm.'
     # The constraints keep every later install from replacing the ROCm build of torch.

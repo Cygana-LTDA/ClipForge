@@ -6,7 +6,7 @@ using ClipForge.Api.Services.Production;
 namespace ClipForge.Api.Services.Narration;
 
 /// <summary>
-/// Runs <c>worker/narration/narrate.py</c> in the narration venv. Kokoro renders one paragraph per process on the CPU;
+/// Runs <c>audio/narracao/narrate.py</c> in the narration venv. Kokoro renders one paragraph per process on the CPU;
 /// the GPU engines (Qwen3-TTS, VoxCPM2) render a whole job per process (<see cref="RenderBatchAsync"/>,
 /// NarrationWorker.Gpu.cs). The catalog also marks the configured default voice of each language (Narration:DefaultVoices).
 /// </summary>
@@ -79,12 +79,30 @@ public sealed partial class NarrationWorker : INarrationWorker
         }
     }
 
-    private string Script => Resolve("WorkerScript", "worker/narration/narrate.py");
+    /// <summary>The program of the narration, in this repository.</summary>
+    internal const string RepositoryScript = "audio/narracao/narrate.py";
+
+    private string Script => Resolve("WorkerScript", RepositoryScript);
+
+    /// <summary>
+    /// A configured program that is not there is an error with its name, and never another file in its place: the
+    /// narration left the worker folder on 28/12/2026, and a local configuration written before that would only
+    /// empty the catalog. Without configuration a missing program still means no voices, as in a disposable data root.
+    /// </summary>
+    private void RequireConfiguredScript()
+    {
+        if (configuration["Narration:WorkerScript"] is not null && !File.Exists(Script))
+            throw new ProductionRequestException(StatusCodes.Status503ServiceUnavailable, "narration_worker_script_missing",
+                $"Narration:WorkerScript aponta para {Script}, que não existe. O programa da narração fica em {RepositoryScript}: "
+                + "apague essa chave da configuração local, ou corrija o caminho, e reinicie a API.");
+    }
+
     private string Model => Resolve("ModelPath", "models/kokoro/kokoro-v1.0.onnx");
     private string Voices => Resolve("VoicesPath", "models/kokoro/voices-v1.0.bin");
 
     public async Task<IReadOnlyList<NarrationModel>> GetCatalogAsync(CancellationToken ct)
     {
+        RequireConfiguredScript();
         await catalogLock.WaitAsync(ct);
         try
         {
@@ -106,6 +124,7 @@ public sealed partial class NarrationWorker : INarrationWorker
     /// </summary>
     public async Task<IReadOnlyList<NarrationModel>> PeekCatalogAsync(CancellationToken ct)
     {
+        RequireConfiguredScript();
         Task<IReadOnlyList<NarrationModel>> running;
         lock (verificationLock)
         {
@@ -217,6 +236,7 @@ public sealed partial class NarrationWorker : INarrationWorker
 
     private async Task<NarrationAudioMeasurement> RunAsync(object command, string outputPath, bool normalized, CancellationToken ct)
     {
+        RequireConfiguredScript();
         var path = paths.SafeUnderRoot(outputPath);
         var input = paths.SafeUnderRoot(Path.Combine(Path.GetDirectoryName(path)!, $"{Guid.NewGuid():N}.worker.json"));
         try

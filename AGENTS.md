@@ -16,13 +16,13 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
   renderer in `animation/render`; fixtures shared with C# in `animation/fixtures`.
 - `scene3d`: Cenário 3D, rooms built by code in Blender with the filmed person cut out.
 - `pixelstudio`: pixel-art studio in Python for story videos with characters: engine, people, commands, `acervo/`, the reusable library (one file per subject), and `historias/`, the sources of each approved video.
-- `audio`: all sound made and treated by code (effects, music, voice cut, mix), for every module; its doors and what stays out: `docs/index.html#audio`.
+- `audio`: all sound made and treated by code (effects, music, voice cut, mix), for every module, and `audio/narracao`, the AI narration, isolated in its own Python environment; its doors and what stays out: `docs/index.html#audio`.
 - `formats`: the video formats shared by the pixel art, the animation and Edição, vertical and horizontal (`docs/index.html#formato-video`).
 - `library`: one list of what every module has to reuse, read from its own catalogue (`docs/index.html#biblioteca`).
 - `verticalad`: the program that builds the vertical ads (scripts by subject, Node renderer, template, tests).
 - `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
 - `canais`: the style step every creative Skill runs first, and the channel files (`canais/README.md`).
-- `worker`: Python transcription and narration worker. `radar`: Content Radar instructions and package model.
+- `worker`: Python transcription, cut-out, framing and download checks. `radar`: Content Radar instructions and package model.
 - `scheduler`: the machine's job queue, shared by all. `scripts`: setup, startup, `run_tests.py` (its parts in `testrunner/`), `check_skills.py`, `boundaries.py` (which module may use which: `docs/index.html#arquitetura-fronteiras`).
 - `docs/index.html#<anchor>`: architecture, contracts and API; `docs/pendencias.md`: open items (plans: `docs/planos/`).
 - `voices/`: the user's voice references (gitignored except its README).

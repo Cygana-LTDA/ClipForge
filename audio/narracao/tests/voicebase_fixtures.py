@@ -4,8 +4,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from worker.narration.voicebase import coverage, script_gen  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from audio.narracao.voicebase import coverage, script_gen  # noqa: E402
 
 FOREIGN = ["rack", "switch", "cloud", "backup", "Wi-Fi", "firewall", "link", "software", "download", "data center"]
 # Poucas palavras que juntas cobrem todos os sons conferidos.

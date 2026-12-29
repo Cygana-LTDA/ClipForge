@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "narration"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import normalize_en as en  # noqa: E402
 import normalize_ptbr as pt  # noqa: E402
 import textprep  # noqa: E402

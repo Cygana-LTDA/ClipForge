@@ -119,7 +119,7 @@ def everything() -> tuple[set[str], dict[str, str]]:
     """The versioned files, and {"module.py": path} of the folders the tests put in sys.path."""
     listed = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z", "--cached", "--others", "--exclude-standard"], capture_output=True, check=True)
     files = {name for name in listed.stdout.decode("utf-8").split("\0") if name and (REPO / name).is_file()}
-    return files, {Path(name).name: name for name in files if re.match(r"(scheduler|worker|verticalad/scripts)/(?!.*tests/).*\.py$", name)}
+    return files, {Path(name).name: name for name in files if re.match(r"(scheduler|worker|verticalad/scripts)/(?!.*tests/).*\.py$|audio/narracao/[^/]+\.py$", name)}
 
 
 def test_a_test_is_called_by_the_files_of_other_modules_that_it_reads():

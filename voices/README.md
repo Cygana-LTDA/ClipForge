@@ -23,7 +23,7 @@ ou o texto exige um perfil de voz novo.
 
 A gravação que alimenta a escolha da referência fica ao lado, também só nesta
 máquina. O roteiro (o que ler e o nome de cada arquivo) é gerado por
-`python -m worker.narration.voicebase roteiro`; o fluxo está em
+`python -m audio.narracao.voicebase roteiro`; o fluxo está em
 `skills/clipforge-narration-producer/references/voice-base.md`.
 
 ```
