@@ -58,7 +58,7 @@
     "library -> animation": {"why": "a lista lê o catálogo de cada módulo"},
     "library -> audio": {"why": "a lista lê o catálogo de cada módulo", "door": ["-m audio", "audio/acervo*", "audio/comandos/acervo.py"]},
     "library -> backend": {"why": "os motores de voz estão no C# e na configuração da API"},
-    "library -> media": {"why": "a prévia do anúncio roda o FFmpeg"},
+    "library -> media": {"why": "achar a cópia principal do projeto, onde moram as pastas fora do Git; a prévia do anúncio roda o FFmpeg"},
     "library -> pixelstudio": {"why": "a lista lê o catálogo de cada módulo"},
     "library -> scene3d": {"why": "a lista lê o catálogo de cada módulo e desenha as prévias"},
     "library -> skills/clipforge-vertical-ad": {"why": "as marcas (cores, fontes, logos) moram na Skill do anúncio", "door": ["skills/clipforge-vertical-ad/brands*"]},
@@ -202,7 +202,6 @@
       "mark": "\"commondir\"",
       "home": ["media/checkout.py"],
       "others": {
-        "library/paths.py": "passa a usar media.checkout na etapa 8 do plano",
         "scheduler/whisper_lock.py": "a fila tem de funcionar sozinha",
         "scripts/retrato/chaves.py": "faz uma pasta de trabalho falsa, para a prova"
       }
