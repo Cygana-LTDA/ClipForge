@@ -468,12 +468,9 @@ cada uma, está em `artifacts/historias/shiva-hd-por-dentro/dificuldades-e-melho
 141. **Rota no mapa: o que falta.** A API já recusa a rota que cruza a borda no mundo inteiro ou com `centerLongitude`.
     Parada fora do mapa, e cruzamento com `focus` sem `centerLongitude`, só o lint e o render recusam: levar isso à API pede
     as projeções e o atlas de países em C#, ou a API chamar o programa em Node ao validar.
-279. **Painel Cor na tela única.** Ainda é uma janela de tela cheia, com termos técnicos.
 282. **Logo com fundo transparente por cima do vídeo (decisão do usuário).** Hoje a exportação ignora a transparência: aparece a cor guardada embaixo dela, muitas
     vezes um retângulo preto ou branco, e o palco mostra o mesmo. Só o fundo desfocado a usa. Respeitá-la pede mudar `OverlayBroll` e o palco, e muda a exportação refeita
     de versões que já têm essas imagens: passar a respeitar, ou oferecer como opção.
-280. **Limites da linha do tempo.** Animação anda, mas não muda de tamanho; legenda e música não se arrastam. Levar um trecho por cima de cerca de 43
-    outros não cabe nas 50 operações de um pedido. Cada Alt+seta grava uma versão.
 281. **Legenda ao esticar, em dois casos raros.** Depois de mudar o tempo de uma legenda até a borda do trecho, ou de corrigi-la com menos palavras e refazer,
     a palavra cortada pela borda pode voltar como foi dita ou ficar sem legenda. (`SequenceCaptionRest.cs`: `Merge` e `Fill`)
 154. **Grupo e vínculo: o que falta.** A Edição não tem grupo nem vínculo: título, imagem e trecho se movem cada um por si.
