@@ -18,6 +18,9 @@ export default function ColorPicture({ desk, cards, stage }: { desk: ColorDesk; 
   const over = wholeSaved && JSON.stringify(wholeSaved)
   // Only in the comparing: the edited video, the measures and what is saved always have both.
   const [alone, setAlone] = useState(false)
+  /** How many times in a row the picture did not come. It may fail before there are cards to tell. */
+  const [missed, setMissed] = useState(0)
+  useEffect(() => { if (missed) cards?.lose() }, [cards, missed])
   const seenOver = alone && desk.measuring ? null : over
   const underText = under && JSON.stringify(under)
   const windowed = Boolean(holding && isWindow(holding, masks!))
@@ -25,14 +28,14 @@ export default function ColorPicture({ desk, cards, stage }: { desk: ColorDesk; 
   const own = seen.id === segment.id
   const frame = desk.frameOf(seen.id)
   return <>
-    <ColorPreview path={desk.path} revisionId={desk.pictures} currentRevisionId={desk.revisionId} segment={seen} item={desk.itemOf(seen.id)} frame={frame} offset={desk.offsetOf(seen.id)} known={desk.known}
+    <ColorPreview path={desk.path} revisionId={desk.pictures} currentRevisionId={desk.revisionId} segment={seen} item={desk.itemOf(seen.id)} frame={frame} pictured={desk.picturedAt(seen.id, frame)} offset={desk.offsetOf(seen.id)} known={desk.known}
       active={shown && !desk.blind} open={open && !auto.marking} stage={stage} held={Boolean(hand.held) && !proposed} bare={desk.bare} measuring={desk.measuring}
       onFrame={value => desk.setWalking({ id: seen.id, frame: value })}
       onStill={value => { if (own) desk.goTo(whole ? segment.startFrame + value : value); else { desk.setWalking(null); desk.setLooks(now => ({ ...now, [seen.id]: value })) } }}
       editing={whole ? 'sequence' : 'segment'} grade={whole ? underText : proposed ? proposed.next : text} against={proposed?.judged ? proposed.now : undefined} whole={whole ? text : seenOver}
       tools={desk.measuring && !whole && over && <button type="button" className="mini-button" aria-pressed={!alone} onClick={() => setAlone(!alone)} title="A cor do vídeo inteiro entra por cima da cor deste trecho">Com a cor do vídeo inteiro</button>}
       video={whole ? both(underText, text) : both(proposed ? proposed.next : text, over)}
-      onPicture={(image, moment) => cards?.setPicture(image, moment)}
+      onPicture={(image, moment) => { setMissed(0); cards?.setPicture(image, moment) }} onNoPicture={() => setMissed(times => times + 1)} again={desk.asked}
       dropping={desk.over.dropping} onDrop={pixels => void desk.over.drop(pixels)} onCancelDrop={desk.over.rest}
       masked={desk.over.seesMask && masked ? masked.id : null} onUncut={desk.over.setUncut} renewed={desk.over.renewed}
       overlay={windowed ? size => <Sized size={size} onSize={desk.over.setPictureSize}><ColorWindow key={holding!.id} size={size} part={holding!} kind={masks!.types[holding!.type]} clock={clock} drawing={desk.over.drawing} onDrawn={() => desk.over.setDrawing(false)}

@@ -9,7 +9,8 @@ import { clamp } from './sequenceColor'
 import type { Marking } from './useColorAuto'
 
 /** Where the picture of a segment comes from, and how long it is. */
-export type MarkSource = { startFrame: number; length: number; at: number; url: (frame: number) => { url: string; colors?: string } }
+/** `frame`: the one of the sequence that stands for a moment of the segment, which has no picture at every one (`picturedAt`). */
+export type MarkSource = { startFrame: number; length: number; at: number; frame: (at: number) => number; url: (frame: number) => { url: string; colors?: string } }
 type Draft = { at: number; region?: Region }
 type Place = { x: number; y: number }
 
@@ -72,7 +73,7 @@ function MarkPicture({ title, source, draft: { at, region }, onDraft }: { title:
   const [picture, setPicture] = useState<{ url: string; of: string; ratio: number } | null>(null)
   const [failure, setFailure] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const frame = source.startFrame + at
+  const frame = source.frame(at)
   const { url, colors } = source.url(frame)
   const wanted = `${url} ${colors ?? ''}`
   const pictures = useRef<ReturnType<typeof latestOnly<{ url: string; colors?: string; of: string }, { url: string; ratio: number }>> | null>(null)

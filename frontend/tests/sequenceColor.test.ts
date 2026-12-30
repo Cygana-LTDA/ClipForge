@@ -5,6 +5,7 @@ import * as color from '../src/color/sequenceColor.ts'
 import { refusalOf } from '../src/color/sequenceColorWords.ts'
 import type { ColorCapabilities, ColorCurveSpec, ColorLayerType, ColorPoint, Grade } from '../src/color/sequenceColor.ts'
 import { addPoint, colorCurve, dropPoint, movePoint } from '../src/color/sequenceColorCurve.ts'
+import { correctionOf, styleOn, withStyle } from '../src/color/sequenceColorStyles.ts'
 import { ColourTables } from '../src/color/colorTables.ts'
 import { draftFirst, readTables } from '../src/color/sequenceColorLive.ts'
 import { clippedShares, LEVELS, vectorPlace, vectorscope, waveform } from '../src/color/sequenceColorScopes.ts'
@@ -65,6 +66,21 @@ test('the name of a layer is an id the contract accepts, and never repeats', () 
   assert.match(color.layerId('a'.repeat(200), ['a'.repeat(60)]), /^[A-Za-z0-9_-]{1,64}$/)
   assert.equal(color.layerTitle({ id: 'correcao-2', type: 'adjust' }), 'Correção 2')
   assert.equal(color.layerTitle({ id: 'pele-do-joao', type: 'adjust' }), 'Pele do joao')
+})
+
+test('the simple controls keep what the person put: neither what the program proposed nor a style takes their place', () => {
+  const mine = grade({ id: 'correcao', type: 'adjust', values: { exposure: 1 } }, { id: 'auto', type: 'adjust', values: { exposure: .2 } })
+  assert.equal(correctionOf(mine), mine.layers[0])
+  // Kept as a style, it is still the one of the person; the style itself, on another segment, is not.
+  assert.equal(styleOn(mine, [{ id: 'meu', grade: mine }], capabilities)?.kept, 'meu')
+  const other = withStyle(grade(), null, { kept: mine }, 0, capabilities) as Grade
+  assert.deepEqual([correctionOf(other), styleOn(other, [{ id: 'meu', grade: mine }], capabilities)?.layers.length, color.layerTitle(other.layers[0])], [undefined, 2, 'Correção'])
+})
+
+test('a frame without a picture, at the ends of a segment, has the nearest one', () => {
+  const document = { tracks: [{ kind: 'audio', items: [{ segmentId: 'a', start: 0, end: 12 }] }, { kind: 'video', items: [{ segmentId: 'a', start: 1, end: 10 }] }] } as unknown as SequenceDocument
+  assert.deepEqual([0, 5, 11].map(frame => color.picturedAt(document, 'a', frame)), [1, 5, 9])
+  assert.equal(color.picturedAt(document, 'sem imagem', 3), 3)
 })
 
 test('a conversion stays before the other layers', () => {

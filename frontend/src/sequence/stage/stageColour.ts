@@ -37,6 +37,8 @@ export class StageColour {
   private readonly asked = new Map<string, AbortController>()
   /** The ones that the server did not answer. They wait for `retry`: asked for at each drawing, they would never stop. */
   private readonly missed = new Set<string>()
+  /** The ones that were made without a person who was not cut out yet. */
+  private readonly uncut = new Set<string>()
   /** The last colour that was drawn for each segment. */
   private readonly last = new Map<string, Step[]>()
   private card: ColorStage | null = null
@@ -69,8 +71,9 @@ export class StageColour {
     const place = `${path}/revisions/${revisionId}/segments/${segmentId}/color`
     void gradeSteps(text, moment, controller.signal, true, { known: this.known, keep: this.keep,
       maskOf: (colour, layer, frame, clock, signal) => { const { body, key } = maskAsk(colour, layer, frame, clock)!; const mask = `${place} ${key}`; return this.masks(mask, () => this.requests.ask(mask, stop => readMask(place, layer, frame, clock, body, stop), signal)) } })
-      .then(({ tables, hidden }) => {
+      .then(({ tables, hidden, uncut }) => {
         this.made.set(key, tables)
+        if (uncut) this.uncut.add(key)
         for (const old of this.made.keys()) if (this.made.size > 60) this.made.delete(old); else break
         this.problem = ''
         this.hidden = hidden
@@ -85,8 +88,12 @@ export class StageColour {
       .finally(() => { if (this.asked.get(key) === controller) this.asked.delete(key) })
   }
 
-  /** The colours that did not come are asked for again, by the next drawing. */
-  retry() { this.missed.clear() }
+  /** The colours that did not come, and the ones that waited for a person to be cut out, are asked for again by the next drawing. */
+  retry() {
+    this.missed.clear()
+    for (const key of this.uncut) this.made.delete(key)
+    this.uncut.clear()
+  }
 
   private part(grade: Grade | null | undefined, clock: number, layer: Recorded, frame: number, moving: boolean, whose: string): Step[] {
     if (!grade) return []
@@ -133,9 +140,8 @@ export class StageColour {
   /** Whether the exact colour of this moment has arrived. */
   get waiting() { return this.asked.size > 0 }
 
-  /** The picture with these colours. It is drawn on the same canvas each time, so it has to be used before the next one. */
+  /** The picture with these colours, or with the numbers of its file when there is none. It is drawn on the same canvas each time, so it has to be used before the next one. */
   paint(picture: TexImageSource, width: number, height: number, steps: Step[]): CanvasImageSource | null {
-    if (!steps.length) return null
     try {
       this.card ??= new ColorStage(document.createElement('canvas'), () => { this.on = null; this.changed() })
       if (this.card.isLost) return null

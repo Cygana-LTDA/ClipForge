@@ -38,6 +38,32 @@ test('letting go saves the last colour once, when the server took it, and a drag
   assert.deepEqual([sent.length, hand.read().held], [1, null])
 })
 
+test('Esc gives back what was there before the hand took the control, also when that is still waiting to be saved', () => {
+  const { sent, hand, takes } = screenOf()
+  hand.change(light(1), false)
+  assert.equal(hand.giveBack(), true)
+  assert.deepEqual([hand.read().held, hand.giveBack()], [null, false])
+  hand.change(light(2), true)
+  hand.change(light(3), false)
+  hand.giveBack()
+  takes(light(2))
+  assert.deepEqual(sent, [['a 2']])
+})
+
+test('who asks to go on is told whether the colour is saved: nothing goes in front of the one that waits', () => {
+  const { sent, hand, show } = screenOf()
+  hand.change(light(1), false)
+  // Saving goes by the way of every change, which asks the hand again.
+  const send = (steps: never[]) => { sent.push([`${steps.length} ${hand.settle()}`]); return '' }
+  show({ send })
+  assert.deepEqual([hand.settle(), sent], [true, [['1 true']]])
+  show({ ready: false })
+  hand.change(light(2), true)
+  assert.deepEqual([hand.settle(), hand.read().waits], [false, true])
+  show({ ready: true })
+  assert.deepEqual([hand.settle(), hand.read().waits, sent.length], [true, false, 2])
+})
+
 test('a refused colour is never saved, by letting go or by leaving, and an undo does not leave it in front', () => {
   const refusal = new Error('não')
   for (const leave of ['release', 'settle', 'undo'] as const) {

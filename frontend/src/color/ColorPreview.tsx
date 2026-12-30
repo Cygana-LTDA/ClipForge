@@ -8,7 +8,6 @@ import { both, fetchPicture, isUncut, reasonOf, tablesOf } from './sequenceColor
 import { latestOnly } from '../shared/latestOnly'
 import { draftFirst, lastOnes } from './sequenceColorLive'
 import { gradeSteps, readMask } from './sequenceColorSteps'
-import type { GradeMoment } from './sequenceColorSteps'
 import { maskAsk, needsServer, usesPerson, withoutPerson } from './sequenceColorMask'
 import type { Size } from './sequenceColorMask'
 import { ColorStage, TooManyTextures } from './sequenceColorStage'
@@ -31,6 +30,8 @@ type Props = {
   /** The item of the timeline that shows the segment, for the light video. */
   item: { trackId: string; itemId: string } | null
   /** `onFrame`: the light video walks. `onStill`: it stopped there. */
+  /** The frame of the sequence whose picture stands for this one: a segment may have no picture at its ends. */
+  pictured: number
   frame: number; onFrame: (frame: number) => void; onStill: (frame: number) => void
   /** Where the segment begins on the clock of the keys. */
   offset: number
@@ -57,6 +58,8 @@ type Props = {
   measuring: boolean
   /** The picture of the recording at the frame of now, for whoever also draws it. */
   onPicture: (image: ImageBitmap, moment: CardMoment) => void
+  /** It could not be read. `again`: another number asks for it once more. */
+  onNoPicture: () => void; again: number
   /** More buttons for the picture. */
   tools?: ReactNode
   dropping: false | 'white' | 'range'; onDrop: (pixels: number[][]) => void; onCancelDrop: () => void
@@ -80,7 +83,7 @@ const dropWords = { white: { ask: 'Clique em algo que devia ser cinza ou branco 
 const MOST_MASKS = 16
 
 /** The picture of the segment with the colour being chosen (docs/index.html#cor-tela). */
-export default function ColorPreview({ path, revisionId, segment, item, frame, onFrame, offset, known, grade, whole, editing, against, video: finished, currentRevisionId, active, open, stage: edited, held, bare, measuring, onPicture, onStill, tools, dropping, onDrop, onCancelDrop, masked, overlay, onUncut, renewed = 0, onAnswer }: Props) {
+export default function ColorPreview({ path, revisionId, segment, item, frame, pictured, onFrame, offset, known, grade, whole, editing, against, video: finished, currentRevisionId, active, open, stage: edited, held, bare, measuring, onPicture, onNoPicture, again, onStill, tools, dropping, onDrop, onCancelDrop, masked, overlay, onUncut, renewed = 0, onAnswer }: Props) {
   const length = segment.endFrame - segment.startFrame
   const canvas = useRef<HTMLCanvasElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -127,8 +130,8 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
   const indirect = useMemo(() => needsServer(grade === null ? null : JSON.parse(grade) as Grade), [grade])
   const fromServer = Boolean(plain) || lost || (!playing && (crowded || indirect !== null))
   const place = `${path}/revisions/${revisionId}/segments/${segment.id}/color`
-  const picture = `${place}/frame?frame=${segment.startFrame + frame}`
-  const colors = useMemo<Colors>(() => ({ segment: grade, sequence: whole, against, clock: offset + frame, frame: segment.startFrame + frame, moving: playing }), [grade, whole, against, offset, frame, segment.startFrame, playing])
+  const picture = `${place}/frame?frame=${pictured}`
+  const colors = useMemo<Colors>(() => ({ segment: grade, sequence: whole, against, clock: offset + frame, frame: pictured, moving: playing }), [grade, whole, against, offset, frame, pictured, playing])
 
   // Read by the callbacks, which live as long as the area.
   const view = useRef({ split: 0, clipping: false })
@@ -137,9 +140,10 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
   const moveTo = useRef(onFrame)
   const told = useRef(onUncut)
   const drewPicture = useRef(onPicture)
-  const moment = { place, frame: segment.startFrame + frame, clock: offset + frame }
+  const noPicture = useRef(onNoPicture)
+  const moment = { place, frame: pictured, clock: offset + frame }
   const now = useRef({ known, editing, segment: segment.id, place, held, measuring, picture, moment })
-  useEffect(() => { answered.current = onAnswer; moveTo.current = onFrame; told.current = onUncut; drewPicture.current = onPicture; now.current = { known, editing, segment: segment.id, place, held, measuring, picture, moment } })
+  useEffect(() => { answered.current = onAnswer; moveTo.current = onFrame; told.current = onUncut; drewPicture.current = onPicture; noPicture.current = onNoPicture; now.current = { known, editing, segment: segment.id, place, held, measuring, picture, moment } })
   useEffect(() => { if (!held) edited.put(null) }, [held, edited])
   useEffect(() => () => edited.put(null), [edited])
   useEffect(() => told.current?.(uncut), [uncut])
@@ -191,7 +195,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
         draw()
         if (url === now.current.picture) drewPicture.current(image, now.current.moment)
       },
-      failed: error => { setFailure(reasonOf(error)) },
+      failed: error => { setFailure(reasonOf(error)); noPicture.current() },
     }, 4000)
     pictures.current = live
     return () => { live.cancel(); bitmap.current?.close(); bitmap.current = null }
@@ -199,23 +203,24 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
   useEffect(() => {
     if (playing || !active) return
     pictures.current?.ask(picture)
-  }, [picture, attempt, playing, draw, active])
+  }, [picture, attempt, again, playing, draw, active])
 
   // ---- The colour ----
-  type Ask = Colors & { at: number }
+  /** `place`: where the colour is from. By the time that a part of the picture is asked for, the area may be at another segment. */
+  type Ask = Colors & { at: number; place: string }
   type Tables = { after: (StageTable | StageStep)[]; before: (StageTable | StageStep)[]; own: (StageTable | StageStep)[]; left: EffectName[]; hidden: string[]; uncut: boolean }
   const keptMasks = useRef(lastOnes<StageMask>(MOST_MASKS))
-  const maskOf = useCallback((colour: Grade, layer: string, frame: number, clock: number, signal: AbortSignal): Promise<StageMask> => {
-    const { place } = now.current
+  const maskAt = useCallback((place: string) => (colour: Grade, layer: string, frame: number, clock: number, signal: AbortSignal): Promise<StageMask> => {
     const { body, key } = maskAsk(colour, layer, frame, clock)!
     const mask = `${place} ${key}`
     return keptMasks.current(mask, () => tablesOf(path).requests.ask(mask, stop => readMask(place, layer, frame, clock, body, stop), signal))
   }, [path])
+  const maskOf = useMemo(() => maskAt(place), [maskAt, place])
   const tables = useRef<ReturnType<typeof draftFirst<Ask, Tables>> | null>(null)
   useEffect(() => {
     const keep = tablesOf(path).keeper()
-    const make = async (which: Props['editing'], text: string | null, moment: GradeMoment, signal: AbortSignal, whole: boolean) => {
-      try { return await gradeSteps(text, moment, signal, whole, { known: now.current.known, keep, maskOf }) } catch (error) {
+    const make = async (which: Props['editing'], text: string | null, moment: Ask, signal: AbortSignal, whole: boolean) => {
+      try { return await gradeSteps(text, moment, signal, whole, { known: now.current.known, keep, maskOf: maskAt(moment.place) }) } catch (error) {
         // Not the colour that the hand is changing: there is no control here to blame.
         if (which !== now.current.editing && isRefusal(error)) throw new Error(`${which === 'segment' ? 'A cor deste trecho' : 'A cor do vídeo inteiro'} não pôde ser feita. ${reasonOf(error, JSON.parse(text!) as Grade)}`, { cause: error })
         throw error
@@ -251,10 +256,10 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
     })
     tables.current = live
     return () => { live.cancel(); keep.close() }
-  }, [path, draw, maskOf, edited])
+  }, [path, draw, maskAt, edited])
   useEffect(() => {
-    if (active) tables.current?.ask({ ...colors, at: performance.now() })
-  }, [colors, attempt, path, draw, renewed, active])
+    if (active) tables.current?.ask({ ...colors, place, at: performance.now() })
+  }, [colors, place, attempt, path, draw, renewed, active])
 
   useEffect(() => {
     view.current = { split: compare === 'after' ? 0 : compare === 'before' ? 1 : split, clipping }

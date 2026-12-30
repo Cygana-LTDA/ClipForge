@@ -4,7 +4,7 @@
  */
 import type { Grade } from '../../src/color/sequenceColor'
 
-declare global { interface Window { stopped: number; endStill?: () => void; worked?: boolean; endPick?: () => void; endPicture?: () => void; endTable?: () => void } }
+declare global { interface Window { stopped: number; endStill?: () => void; worked?: boolean; endPick?: () => void; endPicture?: () => void; endTable?: () => void; opens?: boolean } }
 const query = new URLSearchParams(location.search)
 window.stopped = 0
 const table = new Float32Array(24).map((_, index) => (Math.floor(index / 3) >> index % 3) & 1)
@@ -58,6 +58,8 @@ export async function colourAnswer(path: string, init: RequestInit | undefined, 
   if (query.has('video') && path.includes('/color/frame?frame=30')) await new Promise<void>(done => { window.endPicture = done })
   // `?still=` names the frame that only comes when the test says so.
   if (query.has('still') && path.includes(`/color/frame?frame=${query.get('still')}`)) await new Promise<void>(done => { window.endStill = done })
+  // With `?nopicture` the recording does not open until the test says so.
+  if (query.has('nopicture') && !window.opens && path.includes('/color/frame')) return Response.json({ error: 'A gravação não abriu.' }, { status: 400 })
   if (path.includes('/color/frame')) return new Response(await picture)
   if (path.includes('/color/source')) return Response.json({ source: { transfer: query.has('log') ? null : 'bt709' }, layers: query.has('log') ? [logLayer('s-log3')] : [], logLayers: ['s-log3', 'v-log'].map(logLayer),
     hint: query.has('log') ? { type: 'log', certain: false, reason: 'A câmera é Sony.', profiles: ['s-log3'] } : null })

@@ -33,9 +33,11 @@ const rests = 600, holds = 1500
 
 /**
  * Whether the keys are of the timeline: the focus is there, or on nothing. A button or a slider has keys of its own, and Delete on it would take
- * away a piece that the person was not looking at. The ruler is where the line of the timeline is.
+ * away a piece that the person was not looking at. The ruler is where the line of the timeline is. A slider has no use for a letter with Ctrl nor for an
+ * arrow with Alt, which are of the timeline there too.
  */
-function onTimeline(target: Element | null) {
+export function onTimeline(target: Element | null, what: GestureAct) {
+  if (target?.matches('input[type=range]') && (what === 'split' || what.startsWith('move-'))) return true
   if (!target?.matches('button, a, input, select, textarea, video, summary, [contenteditable], [tabindex="0"]')) return true
   return Boolean(target.closest('.sequence-timeline')) && (!target.matches('input') || Boolean(target.closest('.timeline-ruler')))
 }
@@ -130,7 +132,7 @@ export function useGestures(document: SequenceDocument, editor: TimelineEditor |
       const target = event.target instanceof Element ? event.target : null
       const what = actOfKey(event)
       // A panel over the screen has its own keys.
-      if (!what || event.defaultPrevented || !onTimeline(target) || window.document.querySelector('dialog[open], [role=menu]')) return
+      if (!what || event.defaultPrevented || !onTimeline(target, what) || window.document.querySelector('dialog[open], [role=menu]')) return
       event.preventDefault()
       // Held down, a key would take the video away piece by piece.
       if (!event.repeat || what.startsWith('move-')) latest.current(what, event.shiftKey)

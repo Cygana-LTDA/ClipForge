@@ -79,6 +79,8 @@ const USED_BY_THE_REST: Record<string, string> = {
   'sequence/stage/stagePlayer.ts < color/sequenceColor': 'ColorCapabilities',
   'sequence/stage/stageColour.ts < color/sequenceColor': 'ColorCapabilities Grade gradeText partClock',
   'sequence/stage/stageColour.ts < color/sequenceColorApi': 'tablesOf',
+  // The same reading that offers the conversion in the area Cor says that the stage has to show the numbers of the file.
+  'sequence/stage/useStageParts.ts < color/sequenceColorApi': 'readRecording',
   'sequence/stage/stageColour.ts < color/sequenceColorLive': 'lastOnes',
   'sequence/stage/stageColour.ts < color/sequenceColorMask': 'maskAsk',
   'sequence/stage/stageColour.ts < color/sequenceColorStage': 'ColorStage StageMask StageStep StageTable',

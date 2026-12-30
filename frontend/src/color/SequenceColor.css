@@ -1,5 +1,6 @@
 /* The colour on the editing screen: the styles on the left, what covers the video in the middle and the adjustments on the right. */
-.color-styles, .color-adjust, .color-fields, .color-groups, .color-kept { display: grid; align-content: start; gap: .75rem; min-width: 0; }
+/* A long name gets shorter in its column instead of making it wider. */
+.color-styles, .color-adjust, .color-fields, .color-groups, .color-kept { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .75rem; min-width: 0; }
 :is(.color-styles, .color-adjust, .stage-over) p { margin: 0; }
 :is(.color-styles, .color-adjust, .stage-over) small { color: var(--workspace-muted); font-weight: 400; }
 :is(.color-styles, .color-adjust, .stage-over) .mini-button { white-space: nowrap; }

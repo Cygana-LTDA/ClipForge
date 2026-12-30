@@ -117,7 +117,7 @@ const OpenProject = ({ id }: { id: string }) => <a href={projectPath(id)} target
 
 /** The middle of the shot, with the colour that enters the comparison. */
 function Still({ source, says }: { source: MarkSource; says: string }) {
-  const { url, colors } = source.url(source.startFrame + source.at)
+  const { url, colors } = source.url(source.frame(source.at))
   const [made, setMade] = useState<{ of: string; picture?: string; error?: string } | null>(null)
   const of = `${url} ${colors ?? ''}`
   useEffect(() => {

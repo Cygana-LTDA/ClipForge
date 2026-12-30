@@ -34,6 +34,8 @@ export class ColourCards {
   private picture: ImageBitmap | null = null
   private pictures = 0
   private asked = 0
+  /** The recording could not be read: a card that comes now says so too. */
+  private lost = false
   private moment: CardMoment | null = null
   private paused = true
 
@@ -55,6 +57,7 @@ export class ColourCards {
       this.picture = small
       this.pictures++
       this.moment = moment
+      this.lost = false
       this.stale()
     }, () => {})
   }
@@ -68,6 +71,7 @@ export class ColourCards {
   put(id: string, canvas: HTMLCanvasElement, colours: CardColours, onState: Card['onState']) {
     const before = this.cards.get(id)
     this.cards.set(id, { canvas, colours, onState, seen: before?.seen ?? false, drawn: before?.canvas === canvas ? before.drawn : '', failed: before?.failed ?? '' })
+    if (this.lost && !this.picture) onState('failed')
     this.stop((other, key) => other === id && key !== this.keyOf(this.cards.get(id)!))
     this.next()
   }
@@ -79,8 +83,10 @@ export class ColourCards {
     this.next()
   }
   take(id: string) { this.stop(other => other === id); this.cards.delete(id) }
+  /** The recording could not be read, and a card without a picture yet has nothing to show. */
+  lose() { this.lost = true; if (!this.picture) for (const card of this.cards.values()) card.onState('failed') }
   /** Asked for once more, after a failure. */
-  retry() { for (const card of this.cards.values()) card.failed = ''; this.next() }
+  retry() { this.lost = false; for (const card of this.cards.values()) { card.failed = ''; if (!card.drawn) card.onState('waiting') } this.next() }
   /** The area is out of sight: the tables and the place on the graphics card go, and the pictures that are ready stay on the cards. */
   release() {
     this.pause(true)

@@ -20,6 +20,8 @@ const exact = async (id: string) => {
   await page.click('[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === "Trechos")')
   await tool(id, '.desk-shelf')
 }
+/** The line of the timeline at a frame, as the hand on the ruler leaves it. */
+const recordingLine = (frame: number) => `(() => { const line = document.querySelector('.timeline-ruler input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(line, ${frame}); line.dispatchEvent(new Event('input', { bubbles: true })) })()`
 const items = () => page.evaluate<number>('document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length')
 
 test('the screen fits the window in every area, and only its columns scroll', { skip }, async () => {
@@ -42,6 +44,27 @@ test('the screen fits the window in every area, and only its columns scroll', { 
     }
   }
   await page.resize()
+})
+
+test('a colour in the hand goes before the cut, which gets it on both halves, and the arrows with Alt carry the piece also from a slider', { skip }, async () => {
+  await open('&colour#editing-color', '.color-simple')
+  const light = '[...document.querySelectorAll(".color-simple input[type=range]")][0]'
+  const ops = () => page.evaluate<string>('window.asked.filter(({ url }) => url === "apply").flatMap(({ operations }) => operations.map(({ op }) => op)).join()')
+  await page.evaluate(`${recordingLine(150)}; window.asked = []; window.hold = true`)
+  const { x, y } = await page.middle(light)
+  await page.press({ x, y })
+  await page.carry({ x: x + 70, y })
+  const now = await page.evaluate<string>(`${light}.value`)
+  await page.key('b', { ctrl: true })
+  await page.letGo()
+  await page.evaluate('window.letGo()')
+  await page.until('window.saved().segments.length === 4')
+  assert.equal(await ops(), 'finish-video,split')
+  await page.click('document.querySelector(".timeline-lane[data-kind=video] .timeline-item")')
+  await page.evaluate(`${light}.focus()`)
+  await page.key('ArrowRight', { alt: true })
+  await page.until('window.asked.at(-1).name.startsWith("Mover")')
+  assert.equal(await page.evaluate(`${light}.value`), now)
 })
 
 test('clicking an item of the timeline opens its options', { skip }, async () => {

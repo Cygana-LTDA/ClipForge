@@ -11,6 +11,7 @@ import { ColourOnStage } from '../../src/color/colorOnStage'
 import type { ColorClock } from '../../src/color/useColorDesk'
 import type { Grade } from '../../src/color/sequenceColor'
 import type { FinishCapabilities, Operation, SequenceDocument } from '../../src/sequence/base/sequenceAssembly'
+import { StageColour } from '../../src/sequence/stage/stageColour'
 import { isTyped } from '../../src/shared/isTyped'
 import { navigate, subscribeLocation } from '../../src/shared/navigation'
 import { grade } from './colorCapabilities'
@@ -38,8 +39,11 @@ declare global { interface Window {
   ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; endBusy: () => void; leave: () => void; held: ColourOnStage; colourOf: (id: string) => Grade | undefined; unmount: () => void
   /** The video: at which frame it is, and whether it plays. */
   clock: { at: number; plays: boolean; go: (frame: number) => void }
+  /** The colour of the edited video, which has no video here. */
+  edited: StageColour
 } }
 window.asked = []
+window.edited = new StageColour({ path: '/projects/p/sequence', revisionId: 'r0' }, grade, () => {}, () => {})
 window.saved = []
 window.questions = 0
 // With `?video` a segment plays without a file: a frame of the screen is a frame of the video, and the next still picture waits for the test.

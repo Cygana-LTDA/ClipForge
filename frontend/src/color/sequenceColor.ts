@@ -81,7 +81,7 @@ export const typeName = (type: string) => layerTypeNames[type]?.name ?? type
 const controlNames: Record<string, [name: string, technical?: string]> = {
   exposure: ['Luz', 'Exposição'], temperature: ['Quente ou frio', 'Temperatura'], tint: ['Verde ou rosa', 'Matiz do branco'],
   contrast: ['Contraste'], contrastPivot: ['Brilho que o contraste não muda', 'Pivot'], highlights: ['Partes claras', 'Altas-luzes'], shadows: ['Partes escuras', 'Sombras'],
-  whites: ['O branco', 'Whites'], blacks: ['O preto', 'Blacks'], saturation: ['Quantidade de cor', 'Saturação'], vibrance: ['Avivar as cores fracas', 'Vibração'],
+  whites: ['O branco', 'Whites'], blacks: ['O preto', 'Blacks'], saturation: ['Cor', 'Saturação'], vibrance: ['Avivar as cores fracas', 'Vibração'],
   skinProtection: ['Poupar a pele'], skinHue: ['Tom de pele a poupar'], skinWidth: ['Quantos tons de pele poupar'],
   shadowHue: ['Cor das partes escuras'], shadowAmount: ['Tinta nas partes escuras'], highlightHue: ['Cor das partes claras'], highlightAmount: ['Tinta nas partes claras'],
   balance: ['Mais para o escuro ou para o claro'], blending: ['Suavidade da passagem'], tealHue: ['Tom do azul'], orangeHue: ['Tom do laranja'], pull: ['Quanto puxa as cores'],
@@ -164,12 +164,15 @@ export function layerId(text: string, taken: readonly string[]): string {
   for (let copy = 2; taken.includes(id); copy++) id = `${base}-${copy}`
   return id
 }
+/** How the id of a layer that came with a style begins. */
+export const BROUGHT = 'estilo-'
 /** The id has no accents; a layer nobody named takes them back from the name of its type. */
 export function layerTitle({ id, type, name }: ColorLayer): string {
   if (name) return name
-  const [, base, copy] = /^(.*?)(?:-(\d+))?$/.exec(id)!
+  const own = id.startsWith(BROUGHT) ? id.slice(BROUGHT.length) : id
+  const [, base, copy] = /^(.*?)(?:-(\d+))?$/.exec(own)!
   if (base === layerId(typeName(type), []) || (formerNames[type] && base === layerId(formerNames[type], []))) return typeName(type) + (copy ? ` ${copy}` : '')
-  const text = id.replace(/[-_]+/g, ' ').trim()
+  const text = own.replace(/[-_]+/g, ' ').trim()
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
@@ -496,6 +499,13 @@ export function colorOperation(document: SequenceDocument, segmentId: string, ba
     op: 'finish-video', segmentId, ...(current && { preserveClock: true }),
     settings: { ...settings, ...(keys && { keys }), ...(grade && { grade }) },
   }
+}
+
+/** The frame of the sequence with a picture that is the nearest to this one. The picture of a segment may begin after its sound, or end before it. */
+export function picturedAt(document: SequenceDocument, segmentId: string, frame: number) {
+  const items = document.tracks.filter(({ kind }) => kind === 'video').flatMap(track => track.items).filter(item => item.segmentId === segmentId && !item.assetId)
+  const places = items.map(({ start, end }) => clamp(frame, start, end - 1))
+  return places.length ? places.reduce((best, place) => (Math.abs(place - frame) < Math.abs(best - frame) ? place : best)) : frame
 }
 
 /** The segment on top at a frame of the sequence, and the frame inside it. In a gap, the nearest picture there is. Null when no segment has a picture. */

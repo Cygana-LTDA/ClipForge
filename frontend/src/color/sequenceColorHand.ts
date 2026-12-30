@@ -22,6 +22,8 @@ export type HandScreen = {
 export type HandState = {
   /** What the person changed and is not in the version yet. */
   held: Grade | null
+  /** Colours that were let go and wait for something of the screen to be saved. */
+  waits: boolean
   /** Why the server does not take the colour that is in the area. */
   refusal: Error | null
   error: string
@@ -35,10 +37,13 @@ export const wordsOf = (grade: Grade) => { const written = gradeToSave(grade); r
  * colour that the server refuses is never saved: it stays in the area, with the reason, until the person changes it or gives it up.
  */
 export class ColourHand {
-  private state: HandState = { held: null, refusal: null, error: '' }
+  private state: HandState = { held: null, waits: false, refusal: null, error: '' }
   /** Whose colour is in the hand, and whether the person let go. `sent`: it was saved, and the screen does not have it yet. */
   private whose: string | null = null
   private loose = false
+  /** What was let go before the hand took the control again, and is not saved yet. */
+  private under: Grade | null = null
+  private sending = false
   private sent: SequenceDocument | null = null
   private answered: { words: string | null; refusal: Error | null } | null = null
   /** Colours of several segments that were accepted at once. */
@@ -55,7 +60,7 @@ export class ColourHand {
     for (const listener of this.listeners) listener()
   }
   private get words() { return this.state.held && wordsOf(this.state.held) }
-  private empty() { this.loose = false; this.sent = null; if (this.state.held || this.state.refusal) this.put({ held: null, refusal: null }) }
+  private empty() { this.loose = false; this.under = null; this.sent = null; if (this.state.held || this.state.refusal) this.put({ held: null, refusal: null }) }
 
   /** The colour of now: the one in the hand, or the one of the version. */
   get now(): Grade { return this.state.held ?? this.screen!.start }
@@ -80,6 +85,7 @@ export class ColourHand {
   /** `loose`: nothing holds it, as after the click of a button, so it is saved now. */
   change(next: Grade, loose: boolean) {
     this.whose = this.screen!.scope
+    if (this.loose && !this.sent) this.under = this.state.held
     this.sent = null
     this.loose = loose
     this.put({ held: next, error: '', refusal: this.answered?.refusal && this.answered.words === wordsOf(next) ? this.answered.refusal : null })
@@ -99,8 +105,25 @@ export class ColourHand {
   /** Gives up what is in the hand. */
   drop() { this.empty(); if (this.state.error) this.put({ error: '' }) }
 
-  /** Saves what is in the hand without waiting for the answer about it: the person is on the way to somewhere else. A refused colour is given up. */
-  settle() {
+  /** Esc while the hand holds a control: what was there before comes back. False when nothing is being held. */
+  giveBack(): boolean {
+    if (!this.state.held || this.loose || this.sent) return false
+    const { under } = this
+    if (under) { this.under = null; this.change(under, true) } else this.drop()
+    return true
+  }
+
+  /**
+   * Saves what is in the hand without waiting for the answer about it: the person is on the way to somewhere else, or to another change, which goes after it. A
+   * refused colour is given up. False while something still waits to be saved.
+   */
+  settle(): boolean {
+    // Saving goes by the way of every change, which asks the hand first.
+    if (this.sending) return true
+    this.letGo()
+    return !this.line.length
+  }
+  private letGo() {
     if (!this.state.held || this.sent) return
     if (this.answered?.refusal && this.answered.words === this.words) { this.empty(); return }
     this.loose = true
@@ -109,12 +132,13 @@ export class ColourHand {
     // It still waits for something of the screen, and does not take the place of what is made next.
     this.line.push({ colours: [{ id: this.whose, grade: gradeToSave(this.state.held) }], done: () => {} })
     this.empty()
+    this.tell()
   }
 
   /** Several colours in one step to undo. The answer is why they were not saved, or an empty text. */
   many(colours: readonly ColourToSave[]) {
     this.settle()
-    return new Promise<string>(done => { this.line.push({ colours, done }); this.pump() })
+    return new Promise<string>(done => { this.line.push({ colours, done }); this.pump(); this.tell() })
   }
 
   private pump(hurry = false) {
@@ -138,7 +162,9 @@ export class ColourHand {
       this.line.shift()
       done(problem)
     }
+    this.tell()
   }
+  private tell() { if (this.state.waits !== this.line.length > 0) this.put({ waits: this.line.length > 0 }) }
 
   /** Null while it waits for something. */
   private send(colours: readonly ColourToSave[]): string | null {
@@ -153,13 +179,15 @@ export class ColourHand {
           this.reading = false
           this.loose = false
           this.line.splice(0).forEach(({ done }) => done(reason.message))
-          this.put({ error: reason.message })
+          this.put({ error: reason.message, waits: false })
         })
       }
       return null
     }
     const document = withColours(screen.document, steps, screen.batch)
-    const problem = screen.send(steps, document)
+    this.sending = true
+    let problem
+    try { problem = screen.send(steps, document) } finally { this.sending = false }
     if (problem) return problem
     // The next one of the line may go before the screen is drawn again, and goes over this one.
     const own = colours.find(({ id }) => id === screen.scope)

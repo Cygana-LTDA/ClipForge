@@ -20,7 +20,7 @@ export function ColorNumber({ label, value, min, max, step, disabled, onChange }
       const number = event.target.valueAsNumber
       if (Number.isFinite(number)) onChange(number)
     }}
-    onBlur={() => setTyped(null)} />
+    onKeyDown={event => { if (event.key === 'Escape') setTyped(null) }} onBlur={() => setTyped(null)} />
 }
 
 /**

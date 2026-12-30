@@ -74,6 +74,22 @@ test('while the button is held the video has no colour, and nothing is saved', {
 })
 
 
+test('Esc in the middle of a drag gives the value back, and the hand that still holds it changes nothing more', { skip }, async () => {
+  await openArea(adjust)
+  const { x, y } = await page.middle(slider('Luz'))
+  await page.press({ x, y })
+  await page.carry({ x: x + 70, y })
+  assert.notEqual(await value('Luz'), '1')
+  await page.key('Escape')
+  await page.carry({ x: x + 90, y })
+  assert.equal(await value('Luz'), '1')
+  await page.letGo()
+  await page.settle()
+  assert.equal((await saves()).length, 0)
+  await nudge('Luz')
+  await saved(1)
+})
+
 test('choosing another segment, or another area, with the hand on a control saves it where it was made', { skip }, async () => {
   await openArea(adjust, '&busy')
   await nudge('Contraste')
@@ -841,12 +857,29 @@ test('a reading that waits can be cancelled, and one without an answer says what
   assert.equal((await saves()).length, 0)
 })
 
+test('the part of a picture is asked of the segment of its colour, also when the person already went to another one', { skip }, async () => {
+  await openArea(masked({ id: 'p', type: 'person' }), '&slow')
+  await page.until('window.endTable')
+  await page.evaluate(`${button('Trecho b')}.click()`)
+  await page.evaluate('window.endTable()')
+  const asked = 'window.asked.filter(({ url }) => url.includes("/color/mask")).map(({ url }) => url.split("/segments/")[1][0])'
+  await page.until(`${asked}.length`)
+  assert.deepEqual(await page.evaluate(`[...new Set(${asked})]`), ['a'])
+})
+
 test('the adjustment of a person waits for the cut-out, says so and appears after it', { skip }, async () => {
   await openMasked([{ id: 'p', type: 'person' }])
   await page.until('document.querySelector(".color-preview").textContent.includes("falta recortar a pessoa")')
+  const steps = 'window.edited.steps({ segmentId: "a", clock: 0, finish: { grade: window.colourOf("a") } }, undefined, 0, false)'
+  await page.until(`${steps}.length > 0`)
   await page.click(button('Recortar a pessoa'))
   await page.until('!document.querySelector(".color-preview").textContent.includes("falta recortar a pessoa")')
   assert.equal(await page.evaluate(`Boolean(${button('Recortar a pessoa')})`), false)
+  // The edited video hears of it, and asks again for the colours that it made without the person.
+  assert.equal(await page.evaluate('window.held.cuts'), 1)
+  assert.equal(await page.evaluate(`${steps}.some(({ mask }) => mask)`), false)
+  await page.evaluate('window.edited.retry()')
+  await page.until(`${steps}.some(({ mask }) => mask)`)
 })
 
 test('a copy warns that the window may fall elsewhere, a .cube does not take it, and the whole video offers no part of the picture', { skip }, async () => {
@@ -964,6 +997,14 @@ test('a style is one click, another one takes its place, and «Sem estilo» take
   }
   // The one whose file is not on this machine says so, and cannot be put on.
   assert.deepEqual(await page.evaluate(`[${card('sem')}.disabled, ${card('sem')}.textContent.includes('Falta neste computador')]`), [true, true])
+})
+
+test('cards without the picture of the recording say so, and «Tentar de novo» brings them', { skip }, async () => {
+  await openArea(undefined, '&styles&nopicture')
+  await alert('3 estilos ficaram sem o quadro')
+  await page.evaluate('window.opens = true')
+  await page.click(`[...document.querySelectorAll(".color-styles button")].find(item => item.textContent === "Tentar de novo")`)
+  await page.until('document.querySelectorAll(".color-style[data-state=ready]").length === 3 && !document.querySelector(".color-styles [role=alert]")')
 })
 
 test('the cards ask for few things at a time, and give up what nobody waits for any more', { skip }, async () => {

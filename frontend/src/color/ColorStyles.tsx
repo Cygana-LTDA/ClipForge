@@ -5,7 +5,7 @@ import { putStyle, retireStyle } from './sequenceColorApi'
 import type { ColorStyle } from './sequenceColorApi'
 import { useAct } from './useAct'
 import { wordsOf } from './sequenceColorHand'
-import { readyStyles, withoutStyle, withStyle } from './sequenceColorStyles'
+import { brought, readyStyles, withoutStyle, withStyle } from './sequenceColorStyles'
 import { applyStyle, effectNames, isConversion, isOnEffect, layerTitle, layerTypeNames, styleOf } from './sequenceColor'
 import type { Grade } from './sequenceColor'
 import { placedLayers } from './sequenceColorMask'
@@ -15,6 +15,8 @@ export default function ColorStyles({ desk, cards }: { desk: ColorDesk; cards: C
   const { grade, style, library, offered: known, span, whole, under, wholeSaved, hand, playing, shown, blocked, hasOld, blind } = desk
   const list = useRef<HTMLDivElement>(null)
   const [note, setNote] = useState('')
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set())
+  const onFailed = useCallback((id: string, on: boolean) => setFailed(now => { if (now.has(id) === on) return now; const next = new Set(now); if (on) next.add(id); else next.delete(id); return next }), [])
   const quiet = shown && !playing && (!hand.held || Boolean(hand.refusal)) && !blind
   // Only after the hand rests: a drag changes the colour of every card at each move.
   useEffect(() => {
@@ -43,9 +45,11 @@ export default function ColorStyles({ desk, cards }: { desk: ColorDesk; cards: C
   return <div className="color-styles" ref={list}>
     <header><h3>Estilos de cor</h3><p>O mesmo quadro do seu vídeo em cada estilo.</p></header>
     {note && <p className="color-note" role="status">{note}</p>}
+    {failed.size > 0 && <div className="color-refusal" role="alert"><p>{failed.size === 1 ? 'Um estilo ficou' : `${failed.size} estilos ficaram`} sem o quadro do vídeo. Eles funcionam mesmo assim.</p>
+      <button type="button" className="mini-button" onClick={() => { cards?.retry(); desk.askAgain() }}>Tentar de novo</button></div>}
     <ul className="color-cards">
-      <li><StyleCard id="none" cards={cards} colours={colours(plain)} name="Sem estilo" about="A cor sem nenhum estilo por cima." on={!style} disabled={off} onChoose={() => { if (style) apply(withoutStyle(grade, style), '') }} /></li>
-      {ready.map(({ type, look }) => <li key={type}><StyleCard id={type} cards={cards} colours={typeof look === 'string' ? null : colours(look)} name={layerTypeNames[type].name} technical={layerTypeNames[type].english} about={layerTypeNames[type].about}
+      <li><StyleCard id="none" cards={cards} onFailed={onFailed} colours={colours(plain)} name="Sem estilo" about="A cor sem nenhum estilo por cima." on={!style} disabled={off} onChoose={() => { if (style) apply(withoutStyle(grade, style), '') }} /></li>
+      {ready.map(({ type, look }) => <li key={type}><StyleCard id={type} cards={cards} onFailed={onFailed} colours={typeof look === 'string' ? null : colours(look)} name={layerTypeNames[type].name} technical={layerTypeNames[type].english} about={layerTypeNames[type].about}
         on={style?.type === type} disabled={off} refusal={typeof look === 'string' ? look : ''} onChoose={() => { if (style?.type !== type) apply(withStyle(grade, style, { type }, span.offset, known), layerTypeNames[type].name) }} /></li>)}
     </ul>
     <section aria-label="Estilos guardados" className="color-kept">
@@ -53,7 +57,7 @@ export default function ColorStyles({ desk, cards }: { desk: ColorDesk; cards: C
       {library.error && <div className="color-refusal" role="alert"><p>{library.error}</p><button type="button" className="mini-button" onClick={() => void library.reload()}>Tentar de novo</button></div>}
       {library.styles && !library.styles.length && <p className="color-note">Nenhum ainda. Guarde aqui um ajuste de que você gostou, para usar em outros vídeos.</p>}
       {kept.length > 0 && <ul className="color-cards">{kept.map(({ item, look }) => <li key={item.id}>
-        <StyleCard id={item.id} cards={cards} colours={typeof look === 'string' ? null : colours(look)} name={item.name} about={contentsOf(item)} on={style?.kept === item.id} disabled={off} refusal={typeof look === 'string' ? look : ''}
+        <StyleCard id={item.id} cards={cards} onFailed={onFailed} colours={typeof look === 'string' ? null : colours(look)} name={item.name} about={contentsOf(item)} on={style?.kept === item.id} disabled={off} refusal={typeof look === 'string' ? look : ''}
           onChoose={() => { if (style?.kept !== item.id) apply(withStyle(grade, style, { kept: item.grade }, span.offset, known), item.name, placedLayers(item.grade).length > 0) }} />
         <Manage desk={desk} item={item} usable={!off && typeof look !== 'string'} onApply={next => apply(next, item.name, placedLayers(item.grade).length > 0)} /></li>)}</ul>}
       <Keep desk={desk} />
@@ -74,14 +78,16 @@ function refusalOf(style: ColorStyle, whole: boolean, known: ColorDesk['known'])
     style.grade.layers.some(({ mask }) => mask) ? 'Este estilo vale numa parte da imagem, que muda de um trecho para outro. Use em cada trecho.' : null
 }
 
-function StyleCard({ id, cards, colours, name, technical, about, on, disabled, refusal = '', onChoose }: {
-  id: string; cards: ColourCards | null; colours: { segment: string | null; sequence: string | null } | null; name: string; technical?: string; about: string; on: boolean; disabled: boolean; refusal?: string; onChoose: () => void
+function StyleCard({ id, cards, onFailed, colours, name, technical, about, on, disabled, refusal = '', onChoose }: {
+  id: string; cards: ColourCards | null; onFailed: (id: string, on: boolean) => void; colours: { segment: string | null; sequence: string | null } | null; name: string; technical?: string; about: string; on: boolean; disabled: boolean; refusal?: string; onChoose: () => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [state, setState] = useState<'waiting' | 'ready' | 'failed'>('waiting')
   const [segment, sequence] = [colours?.segment ?? null, colours?.sequence ?? null]
   const drawable = colours !== null
   useEffect(() => { if (cards && drawable) cards.put(id, canvas.current!, { segment, sequence }, setState) }, [cards, id, segment, sequence, drawable])
+  const bad = drawable && state === 'failed'
+  useEffect(() => { onFailed(id, bad); return () => onFailed(id, false) }, [onFailed, id, bad])
   useEffect(() => {
     if (!cards) return
     const watch = new IntersectionObserver(entries => cards.see(id, entries.at(-1)!.isIntersecting))
@@ -102,8 +108,8 @@ function Manage({ desk, item, usable, onApply }: { desk: ColorDesk; item: ColorS
   const [name, setName] = useState<string | null>(null)
   return <details className="color-manage"><summary aria-label={`Mais sobre «${item.name}»`}>Mais</summary>
     <div className="color-row">
-      <button type="button" className="mini-button" disabled={!usable} title="O que já está na cor fica" onClick={() => onApply(applyStyle(grade, item.grade, 'add', span.offset, known))}>Somar ao que já está</button>
-      <button type="button" className="mini-button" disabled={!usable} title="Tira tudo o que está na cor. A conversão da gravação fica" onClick={() => onApply(applyStyle(grade, item.grade, 'replace', span.offset, known))}>Pôr no lugar de tudo</button>
+      <button type="button" className="mini-button" disabled={!usable} title="O que já está na cor fica" onClick={() => onApply(applyStyle(grade, brought(item.grade), 'add', span.offset, known))}>Somar ao que já está</button>
+      <button type="button" className="mini-button" disabled={!usable} title="Tira tudo o que está na cor. A conversão da gravação fica" onClick={() => onApply(applyStyle(grade, brought(item.grade), 'replace', span.offset, known))}>Pôr no lugar de tudo</button>
       <button type="button" className="mini-button" disabled={busy} onClick={() => setName(item.name)}>Trocar o nome</button>
       <button type="button" className="mini-button" disabled={busy} onClick={() => {
         if (window.confirm(`Retirar o estilo «${item.name}» da lista? Os vídeos que já o usaram ficam como estão.`)) void act(async () => { await retireStyle(item.id); return '' })

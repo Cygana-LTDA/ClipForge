@@ -13,7 +13,7 @@ import type { FollowReport } from './sequenceColorMask'
 import { correctionOf, styleOn, withCorrection } from './sequenceColorStyles'
 import { wordsOf } from './sequenceColorHand'
 import { refusalOf } from './sequenceColorWords'
-import { ADJUST, changeLayer, convertGrade, convertRefusal, copyRefusal, copyTargets, currentMath, emptyGrade, gradeToSave, hasConversions, isConversion, isOn, layerId, layerTitle, lengthOf, newLayer, pictureAt, sequenceGrade,
+import { ADJUST, changeLayer, convertGrade, convertRefusal, copyRefusal, copyTargets, currentMath, emptyGrade, gradeToSave, hasConversions, isConversion, isOn, layerId, layerTitle, lengthOf, newLayer, pictureAt, picturedAt, sequenceGrade,
   shiftGrade, typeName, usesOldColors } from './sequenceColor'
 import type { ColorCapabilities, ColorLayer, Grade } from './sequenceColor'
 import type { ColourOnStage } from './colorOnStage'
@@ -48,7 +48,7 @@ export type ColorDeskProps = {
   stage: ColourOnStage
   /** Saves them as one step to undo. The answer is why it was not done, or an empty text. */
   onSave: (steps: Operation[], document: SequenceDocument | null) => string
-  onHold: (settle: (() => void) | null) => void
+  onHold: (settle: (() => boolean) | null) => void
 }
 
 const has = (document: SequenceDocument, id: string) => document.segments.some(item => item.id === id)
@@ -116,6 +116,8 @@ export function useColorDesk({ path, revisionId, saved, document: sequence, capa
   const style = useMemo(() => styleOn(grade, library.styles ?? [], known), [grade, library.styles, known])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  /** The picture of the recording is asked for once more. */
+  const [asked, setAsked] = useState(0)
 
   /** A change made by a control. Out of the segment, the video goes to it: nobody would see what is changing. */
   function put(next: Grade) {
@@ -137,7 +139,7 @@ export function useColorDesk({ path, revisionId, saved, document: sequence, capa
   // ---- The adjustment that the controls move ----
   const [chosen, setChosen] = useState('')
   const layer = grade.layers.find(item => item.id === chosen)
-  const base = correctionOf(grade, style)
+  const base = correctionOf(grade)
   const target = useMemo(() => layer?.type === ADJUST && isOn(layer) ? layer : base ?? newLayer(ADJUST, grade), [layer, base, grade])
   /** The layer in its place, or one more when it is not there yet. */
   const placed = (next: ColorLayer) => (grade.layers.some(item => item.id === next.id) ? changeLayer(grade, next.id, now => currentMath(now, next, grade, known))
@@ -187,7 +189,7 @@ export function useColorDesk({ path, revisionId, saved, document: sequence, capa
     const { startFrame, endFrame } = saved.segments.find(item => item.id === id)!
     const colour = wordsOf(gradeOf(id))
     const address = `${path}/revisions/${place.revisionId}/segments/${id}/color/frame?frame=`
-    return { startFrame, length: endFrame - startFrame, at: frameOf(id),
+    return { startFrame, length: endFrame - startFrame, at: frameOf(id), frame: at => picturedAt(saved, id, startFrame + at),
       url: moment => (colour ? { url: `${address}${moment}&clock=${offsetOf(id) + moment - startFrame}`, colors: `{"segment":${colour},"sequence":null}` } : { url: `${address}${moment}` }) }
   }
   async function accept(found: Found[]) {
@@ -272,8 +274,9 @@ export function useColorDesk({ path, revisionId, saved, document: sequence, capa
   const proposed = looking && { now: wordsOf(gradeOf(seen.id)), next: looking.grade ? wordsOf(looking.grade) : wordsOf(gradeOf(seen.id)), judged: Boolean(looking.grade) }
   return {
     path, revisionId, pictures: place.revisionId, sequence, capabilities, known, offered, recording, readAgain: onReadAgain, most, blocked, shown, busy, error, setError, playing,
+    asked, askAgain: () => setAsked(now => now + 1),
     whole, setWhole: onWhole, asksWhole, segmentId, segment, numbered, blind: !whole && isBlind(sequence, segment.id), outside, waitsFor, unfinished, leave,
-    frame, clock, offset, span, canMove, at, go, goTo, setWalking, setLooks, frameOf, offsetOf, itemOf: (id: string) => itemOf(saved, id),
+    frame, clock, offset, span, canMove, at, go, goTo, setWalking, setLooks, frameOf, offsetOf, itemOf: (id: string) => itemOf(saved, id), picturedAt: (id: string, local: number) => picturedAt(saved, id, saved.segments.find(item => item.id === id)!.startFrame + local),
     hand, grade, changed, text, put, putMany, opened, under: underGrade, wholeSaved, old, hasOld, settings: current?.settings, leaveOld: () => setLeftOld(segment.id), leftOld: old && leftOld === segment.id,
     library, style, layer, base, target, choose, editingOf, placed,
     conversions, others, convertible, convert, convertOthers, entered, copies, copy,

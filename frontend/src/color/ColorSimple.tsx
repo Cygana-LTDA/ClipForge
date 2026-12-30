@@ -7,10 +7,10 @@ import type { LayerEditing } from './ColorControl'
 import { adjustGroups, controlName, isMoving, resetValue, setValue, stepOf, technicalName, valueAt, written } from './sequenceColor'
 
 /** What each end of the control does to the picture. */
-const looks: Record<typeof adjustGroups.simple[number], { icon: ToolIconName; label?: string; less: string; more: string }> = {
+const looks: Record<typeof adjustGroups.simple[number], { icon: ToolIconName; less: string; more: string }> = {
   exposure: { icon: 'light', less: 'mais escuro', more: 'mais claro' },
   contrast: { icon: 'contrast', less: 'mais suave', more: 'mais forte' },
-  saturation: { icon: 'drop', label: 'Cor', less: 'menos cor', more: 'mais cor' },
+  saturation: { icon: 'drop', less: 'menos cor', more: 'mais cor' },
   temperature: { icon: 'warmth', less: 'mais frio', more: 'mais quente' },
 }
 
@@ -21,7 +21,8 @@ export default function ColorSimple({ editing, specs }: { editing: LayerEditing;
 
 function Simple({ editing: { layer, clock, change }, name, spec }: { editing: LayerEditing; name: typeof adjustGroups.simple[number]; spec: FinishParameter }) {
   const id = useId()
-  const { icon, label = controlName(name), less, more } = looks[name]
+  const { icon, less, more } = looks[name]
+  const label = controlName(name)
   const technical = technicalName(name)
   const value = valueAt(layer, name, spec, clock)
   const step = stepOf(spec)

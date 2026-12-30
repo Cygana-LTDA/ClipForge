@@ -31,6 +31,7 @@ export function useLiveForm(form: RefObject<HTMLFormElement | null>, options: {
     if (!on || !form.current) return
     let gone = false
     const element = form.current
+    // The hand is asked for before anything is saved, also by the form that saves what it brings chosen as it opens.
     const made = watched.current = watchForm(element, {
       read: () => latest.current.read(element),
       look: step => {
@@ -46,7 +47,7 @@ export function useLiveForm(form: RefObject<HTMLFormElement | null>, options: {
         onKept?.(step, answer.document)
         return ''
       },
-      hold: on => latest.current.live?.hold(on ? () => void made.settle() : null),
+      hold: on => latest.current.live?.hold(on ? () => void watched.current?.settle() : null),
       onProblem: setProblem,
     }, rest)
     return () => { made.close(); gone = true; watched.current = null }

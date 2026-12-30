@@ -98,7 +98,8 @@ test('the keys of the timeline are not of a field, a button or a slider that has
   for (const element of ['document.querySelector(".sequence-options .time-field input")', 'document.querySelector(".timeline-scale input")', 'document.querySelector(".options-nearby button")', 'document.querySelector(".desk-rail button")']) {
     await focus(element)
     for (const key of ['Delete', 'q', 'w']) await page.key(key)
-    await page.key('b', { ctrl: true })
+    // A slider has no use for a letter with Ctrl: there it cuts (tests/editingDesk.test.ts).
+    if (!element.includes('timeline-scale')) await page.key('b', { ctrl: true })
     assert.deepEqual(await asked(), [], element)
   }
   // On the bar and on the ruler they are the ones of the timeline.

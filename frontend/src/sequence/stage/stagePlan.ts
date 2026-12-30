@@ -56,6 +56,12 @@ export function storedSize(stored: Size, shown: Size): Size {
   return turned ? { width: stored.height, height: stored.width } : { width: stored.width, height: stored.height }
 }
 
+/**
+ * Whether a picture of the recording goes through the shader of the colour: when there is a colour, and always for a live HDR recording, which the browser shows
+ * as HDR while the render takes the numbers of its file as they are until someone converts it. Any other one goes straight to the canvas.
+ */
+export const throughShader = (steps: number, hdr: boolean, live: boolean) => steps > 0 || (hdr && live)
+
 /** The fades of an older version, from before the assembly, are the ones of the cut, and in seconds. */
 const edges = (fade: Fade | null | undefined, edit: CutEdit | undefined, historical: boolean): Fade => fade ??
   (historical && edit ? { inFrames: Math.round(edit.audio.fadeInSeconds * 30), outFrames: Math.round(edit.audio.fadeOutSeconds * 30) } : { inFrames: 0, outFrames: 0 })

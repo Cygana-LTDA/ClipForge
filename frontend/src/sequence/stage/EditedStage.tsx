@@ -27,7 +27,7 @@ export default function EditedStage({ document, path, revisionId, music, finishi
   const { source, view, area, sourceSize: recording } = useDesk()
   const { format } = useSequenceScreen()
   const shown = view === 'edited' && area !== 'cuts' && area !== 'review'
-  const parts = useStageParts(document, `${path}/revisions/${revisionId}/transcripts`)
+  const parts = useStageParts(document, path, `${path}/revisions/${revisionId}/transcripts`)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [player, setPlayer] = useState<StagePlayer | null>(null)
   const [{ tell, subscribe }] = useState(() => {
@@ -47,7 +47,7 @@ export default function EditedStage({ document, path, revisionId, music, finishi
     setPlayer(made)
     return () => { made.close(); setPlayer(null) }
   }, [format, tell])
-  const version = useMemo(() => ({ document: drawn, format, recording, edits: parts.edits, words: parts.words, presets: finishing?.textPresets ?? {}, colours: finishing?.grade, address: { path, revisionId }, music }),
+  const version = useMemo(() => ({ document: drawn, format, recording, hdr: parts.hdr, edits: parts.edits, words: parts.words, presets: finishing?.textPresets ?? {}, colours: finishing?.grade, address: { path, revisionId }, music }),
     [drawn, format, recording, parts, finishing, path, revisionId, music])
   useEffect(() => { if (player && shown) player.show(version) }, [player, version, shown])
   useEffect(() => { if (player && colour) return player.follow(colour) }, [player, colour])

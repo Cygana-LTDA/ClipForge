@@ -12,6 +12,8 @@ export type HeldColour = { segmentId: string | null; steps: (StageTable | StageS
  */
 export class ColourOnStage {
   value: HeldColour | null = null
+  /** How many times a person was cut out while the area was here. */
+  cuts = 0
   private readonly listeners = new Set<() => void>()
   readonly subscribe = (onChange: () => void) => { this.listeners.add(onChange); return () => { this.listeners.delete(onChange) } }
   readonly put = (value: HeldColour | null) => {
@@ -19,4 +21,6 @@ export class ColourOnStage {
     this.value = value
     for (const listener of this.listeners) listener()
   }
+  /** The person of a segment was cut out now: the colours that were made without them are not right any more. */
+  readonly cut = () => { this.cuts++; for (const listener of this.listeners) listener() }
 }

@@ -1,4 +1,4 @@
-import { ADJUST, addLayer, applyStyle, freshIds, gradeText, isConversion, isOn, newLayer, putEffect } from './sequenceColor.ts'
+import { ADJUST, BROUGHT, addLayer, applyStyle, freshIds, gradeText, isConversion, isOn, newLayer, putEffect } from './sequenceColor.ts'
 import type { ColorCapabilities, ColorLayer, Grade } from './sequenceColor'
 
 /**
@@ -40,13 +40,20 @@ export function withoutStyle(grade: Grade, on: StyleOn | null): Grade {
 /** The colour with this style in the place of the one it had. `text` says why it does not fit. */
 export function withStyle(grade: Grade, on: StyleOn | null, style: { type: string } | { kept: Grade }, offset: number, known: ColorCapabilities): Grade | string {
   const base = withoutStyle(grade, on)
-  if ('kept' in style) return applyStyle(base, style.kept, 'add', offset, known)
+  if ('kept' in style) return applyStyle(base, brought(style.kept), 'add', offset, known)
   return base.layers.length >= known.maxLayers ? `São no máximo ${known.maxLayers} ajustes nesta cor. Tire um antes.` : addLayer(base, newLayer(style.type, base), known)
 }
 
-/** The correction that the simple controls move: of the whole picture, and not the one that a style brought. */
-export const correctionOf = (grade: Grade, on: StyleOn | null): ColorLayer | undefined =>
-  grade.layers.findLast(layer => layer.type === ADJUST && isOn(layer) && !layer.mask && !on?.layers.includes(layer.id))
+/** A style as it goes into a colour. Its corrections say in their ids that they came with it, so that they are never taken for the one of the person. */
+export const brought = (style: Grade): Grade => ({ ...style, layers: style.layers.map(layer => (layer.type !== ADJUST || layer.id.startsWith(BROUGHT) ? layer : { ...layer, id: (BROUGHT + layer.id).slice(0, 64) })) })
+
+/**
+ * The correction that the simple controls move and show: the first one of the whole picture, which is the one that the person made. What the program proposed
+ * comes after it, as a step of its own in «Tudo o que está aplicado», and moves nothing here; without one of the person, it is the one of the program. The
+ * one that a style brought is of the style. A correction that was kept as a style is still the one of the person.
+ */
+export const correctionOf = (grade: Grade): ColorLayer | undefined =>
+  grade.layers.find(layer => layer.type === ADJUST && isOn(layer) && !layer.mask && !layer.id.startsWith(BROUGHT))
 
 /** A new correction comes before the style, which then acts on a picture that is already right, and after the conversion. */
 export function withCorrection(grade: Grade, layer: ColorLayer, known: ColorCapabilities): Grade {

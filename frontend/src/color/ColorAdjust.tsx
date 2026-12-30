@@ -36,12 +36,13 @@ export default function ColorAdjust({ desk }: { desk: ColorDesk }) {
       list?.focus()
     })
   }
+  const title = whole ? 'O vídeo inteiro' : `Trecho ${index + 1} · ${segment.label}`
   return <div className="color-adjust" ref={top} inert={Boolean(auto.marking)}>
     <div className="color-scope" role="group" aria-label="De quem é a cor">
       <button type="button" aria-pressed={!asksWhole} title="Clique num trecho da linha do tempo para mudar a cor dele" onClick={() => desk.setWhole(false)}>Este trecho</button>
       <button type="button" aria-pressed={asksWhole} onClick={() => desk.setWhole(true)}>O vídeo inteiro</button>
     </div>
-    <header><h3 title={whole ? undefined : segment.label}>{whole ? 'O vídeo inteiro' : `Trecho ${index + 1} · ${segment.label}`}</h3>
+    <header><h3 title={title}>{title}</h3>
       {!whole && !auto.task && !desk.hasOld && !desk.blind && <button type="button" className="mini-button color-by-itself" disabled={Boolean(blocked) || desk.busy} title={`${autoTasks.auto.about} ${autoTasks.auto.technical}`} onClick={() => auto.open('auto')}><ToolIcon name="wand" />Corrigir sozinho</button>}
       {(whole || desk.outside) && <p>{whole ? 'Entra por cima da cor de cada trecho. Não alcança textos, gráficos nem B-roll.' + (desk.old && desk.measuring ? ' O trecho na tela usa brilho e contraste antigos, que esta comparação não mostra.' : '') : 'O vídeo está em outro momento. Ao mexer aqui, ele vem para este trecho.'}</p>}</header>
     {desk.waitsFor && <div className="color-card is-warning" role="alert"><p>Você ainda está {whole ? 'no vídeo inteiro' : `no trecho ${desk.numbered(segment.id)}`}. Ir para {desk.waitsFor} descarta {desk.unfinished}.</p>

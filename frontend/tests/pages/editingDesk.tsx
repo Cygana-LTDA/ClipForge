@@ -82,7 +82,7 @@ const cueItems = (stretches: Stretch[]) => stretches.flatMap(([id, from]) => cue
 const documentOf = (stretches: Stretch[]) => ({
   schema: 'clipforge.sequence-document', version: 2, sequenceId: 's', name: 'x', frameRate: { numerator: 30, denominator: 1 }, audioSampleRate: 48000, durationFrames: 900,
   source: { projectId: 'p', fileName: 'fonte.mp4', sha256: 'abc', originMicroseconds: 0, durationMicroseconds: 3e7, streams: [{ index: 0, kind: 'video', timeBase: { numerator: 1, denominator: 30 }, startPts: 0, durationTicks: 900 }, { index: 1, kind: 'audio', timeBase: { numerator: 1, denominator: 48000 }, startPts: 0, durationTicks: 1440000, sampleRate: 48000 }] },
-  segments: [...query.has('twice') ? [again] : [], ...stretches.map(([id, startFrame, endFrame]) => ({ id, label: 'fonte.mp4', startFrame, endFrame, sourceStartSeconds: startFrame / 30, sourceEndSeconds: endFrame / 30, editRevisionId: null, clipId: null, transcript: null }))],
+  segments: [...query.has('twice') ? [again] : [], ...stretches.map(([id, startFrame, endFrame]) => ({ id, label: query.has('colour') ? 'Crash_Replay 2026-11-19 00-37-20 gravação inteira.mp4' : 'fonte.mp4', startFrame, endFrame, sourceStartSeconds: startFrame / 30, sourceEndSeconds: endFrame / 30, editRevisionId: null, clipId: null, transcript: null }))],
   tracks: [
     { id: 'video', kind: 'video', unit: 'frame', items: stretches.map(([id, start, end]) => ({ id: `${id}:video`, segmentId: id, start, end, source: { streamIndex: 0, startPts: start, endPts: end } })) },
     ...query.has('twice') ? [{ id: 'video-2', kind: 'video', unit: 'frame', items: [{ id: 'z:video', segmentId: 'z', start: 750, end: 900, source: { streamIndex: 0, startPts: 360, endPts: 510 } }] }] : [],

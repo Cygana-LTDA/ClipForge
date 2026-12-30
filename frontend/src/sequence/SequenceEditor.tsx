@@ -19,7 +19,7 @@ import ChangesPreview from './changes/ChangesPreview'
 import { describeOperation } from './changes/operationNames'
 import type { Written } from './changes/sequenceWriter'
 import PendingChanges from './changes/PendingChanges'
-import { useChanges } from './changes/useChanges'
+import { handWaiting, useChanges } from './changes/useChanges'
 import { useLive } from './changes/useLive'
 import { Docked, ShelfPanel } from './desk/DeskPanel'
 import { useDesk } from './desk/sequenceDesk'
@@ -86,7 +86,7 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
     changes.add(whole.steps, whole.name === cut.name ? name : whole.name)
   }
   /** Why it was not taken, or an empty text. */
-  const answerOf = (taken: boolean) => taken ? '' : !changes.ready ? 'A tela ainda está abrindo a versão anterior. Tente de novo.'
+  const answerOf = (taken: boolean) => taken ? '' : changes.handWaits() ? handWaiting : !changes.ready ? 'A tela ainda está abrindo a versão anterior. Tente de novo.'
     : `Não cabe junto com as mudanças que esperam: são ${mostOperations} de uma vez. Aplique essas antes.`
   const commit: Commit = (name, steps, run) => answerOf(changes.gesture(name, steps, undefined, run))
   const saveColour = (steps: Operation[], document: SequenceDocument | null) => {
@@ -100,7 +100,7 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
   return <PlayheadContext value={playhead}><LiveContext value={live}><UnansweredContext value={changes.uncertain}>
     <Docked to="stage"><EditedStage document={held ?? draft} path={path} revisionId={basis.revision.id} music={music} finishing={capabilities?.finishing} colour={colour} overDock={setOverStage} barDock={setBarStage} /></Docked>
     <Docked to="timeline">
-      <SequenceTimeline document={draft} title={`v${shown.number} · ${shown.name}`} state={operations.length ? 'forms' : changes.stalled ? 'stalled' : changes.saving ? 'saving' : undefined} music={music} editor={{ commit, running: () => changes.now().running, settle: changes.settle, ready: changes.ready, holdPreparation: changes.holdPreparation, unmade: changes.unmade, transcripts: `${path}/revisions/${opened.revision.id}/transcripts` }} />
+      <SequenceTimeline document={draft} title={`v${shown.number} · ${shown.name}`} state={operations.length ? 'forms' : changes.stalled ? 'stalled' : changes.saving ? 'saving' : undefined} music={music} editor={{ commit, running: () => changes.handFull() ? null : changes.now().running, settle: changes.settle, ready: changes.ready, holdPreparation: changes.holdPreparation, unmade: changes.unmade, transcripts: `${path}/revisions/${opened.revision.id}/transcripts` }} />
     </Docked>
     <Docked to="pending"><PendingChanges changes={changes} onReload={onReload} /></Docked>
     <Docked to="changes" when={desk.changes}><ChangesPreview path={path} changes={changes} /></Docked>

@@ -10,7 +10,7 @@ import { brokenLines, placedText } from '../src/sequence/stage/stageLetters.ts'
 import type { Measure } from '../src/sequence/stage/stageLetters'
 import { laid, movement, passage, valueOf } from '../src/sequence/stage/stageMotion.ts'
 import { onlyInRender } from '../src/sequence/stage/stageNotices.ts'
-import { coversAll, layersAt, shapeOfRecording } from '../src/sequence/stage/stagePlan.ts'
+import { coversAll, layersAt, shapeOfRecording, throughShader } from '../src/sequence/stage/stagePlan.ts'
 import type { Recorded, StageLayer } from '../src/sequence/stage/stagePlan'
 import { Comeback, reach } from '../src/sequence/stage/stageReach.ts'
 import { heardAt, musicGain } from '../src/sequence/stage/stageSound.ts'
@@ -106,6 +106,12 @@ function version(second: Partial<VideoFinish> = {}, more: object = {}, first: ob
     assembly: { tracks: [{ id: 'v', kind: 'video', name: 'V' }, { id: 'a', kind: 'audio', name: 'A' }], segments: [entry('one', 0, {}, first), entry('two', 30, second)] }, ...more } as unknown as SequenceDocument
 }
 const told = (layers: StageLayer[]) => layers.map(layer => layer.kind === 'recorded' ? `${layer.segmentId} ${layer.seconds.toFixed(3)} ${layer.opacity.toFixed(2)} ${Math.round(layer.shift)}` : layer.kind === 'plate' ? layer.color : layer.kind)
+test('a live HDR recording is shown with the numbers of its file, as in the render, and an ordinary one takes the short way', () => {
+  assert.deepEqual([throughShader(0, true, true), throughShader(0, false, true), throughShader(1, false, true)], [true, false, true])
+  // A still of the server already is as the render makes it.
+  assert.equal(throughShader(0, true, false), false)
+})
+
 const at = (document: SequenceDocument, frame: number) => layersAt(document, frame, new Map(), vertical)
 
 test('a cut goes from the last frame of one piece to the first of the next, and a place without anything is black', () => {
