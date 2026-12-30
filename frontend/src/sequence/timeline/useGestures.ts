@@ -22,6 +22,8 @@ export type TimelineEditor = {
   /** False while the version on the screen is still arriving. */
   ready: boolean
   holdPreparation: (giveUp: (() => void) | null) => void
+  /** What was being prepared did not go into the version, and why. */
+  unmade: (name: string, why: string) => void
 }
 export type Said = { text: string; bad: boolean; turn: number }
 /** Frames that an arrow carries what has a time of its own: a tenth of a second, and a whole one with Shift. */
@@ -62,7 +64,7 @@ export function useGestures(document: SequenceDocument, editor: TimelineEditor |
   const chosen = track && item ? subject(track, item) : null
   const line = () => lineOf(source, document.segments, segmentOf(document, item)?.id)
   const [carrying, setCarrying] = useState(false)
-  const resizing = useResizing({ document, busy: carrying || !editor?.ready, commit: (name, steps) => commit?.(name, steps) ?? '', say, hold: giveUp => editor?.holdPreparation(giveUp) })
+  const resizing = useResizing({ document, busy: carrying || !editor?.ready, commit: (name, steps) => commit?.(name, steps) ?? '', say, hold: giveUp => editor?.holdPreparation(giveUp), unmade: (name, why) => editor?.unmade(name, why) })
 
   /** What the arrows are carrying, counted from where it was: `by` places for a piece, and frames for the rest. */
   const run = useRef<{ id: string; of: string; base: SequenceDocument; subject: Subject; by: number } | null>(null)

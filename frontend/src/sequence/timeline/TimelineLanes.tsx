@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, MouseEvent, PointerEvent } from 'react'
 import { API } from '../../shared/projectMedia'
+import { cueOfItem } from '../base/captionItems'
 import { trackName } from '../base/sequenceAssembly'
 import type { SequenceDocument, TrackItem } from '../base/sequenceAssembly'
 import { brollTrackId } from '../base/sequenceAssembly'
@@ -99,7 +100,7 @@ export default function TimelineLanes({ document, scale, music, gestures, transc
 /** Whether an item is the one in the hand. The captions of a piece all say its name, and only one of them is carried. */
 function isOf(subject: Subject, item: TrackItem) {
   if (subject.kind === 'fixed') return false
-  if (subject.kind === 'caption') return item.segmentId === subject.id && item.id.endsWith(`:caption:${subject.cue}`)
+  if (subject.kind === 'caption') return item.segmentId === subject.id && cueOfItem(item.id) === subject.cue
   return (subject.kind === 'music' ? item.id : item.segmentId) === subject.id
 }
 

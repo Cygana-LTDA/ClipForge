@@ -31,6 +31,8 @@ declare global { interface Window {
   checked: string[]
   files: Record<string, string>; away: boolean
   asked: { url: string; operations: Operation[]; name: string }[]; saved: () => SequenceDocument
+  /** The end of a drawing that was given up waits until `window.letGo()`. */
+  holdCancel: boolean
   drawn: { profile: string; startFrame: number; endFrame: number; status: string; progress: number; stage?: string; errorMessage?: string }[]; draw: (how: { status: string; progress?: number; stage?: string; errorMessage?: string }) => void
 } }
 const query = new URLSearchParams(location.search)
@@ -61,7 +63,7 @@ window.go = to => navigate(to)
 window.overtake = () => { write(versions[0].document) }
 window.saved = () => versions[current - 1].document
 const held: (() => void)[] = []
-window.letGo = () => { window.hold = false; held.splice(0).forEach(go => go()) }
+window.letGo = () => { window.hold = window.holdCancel = false; held.splice(0).forEach(go => go()) }
 const versionOf = (number: number) => { const { parent, restored, name } = versions[number - 1]; return { id: `r${number}`, number, name, parentRevisionId: parent ? `r${parent}` : null, restoredFromRevisionId: restored ? `r${restored}` : null, createdAt: '' } }
 const letters = { font: 'Anton', size: 80, color: '#ffffff', outline: 4, shadow: 0, box: false, bold: true, align: 'center', x: 540, y: 400, tracking: 0 }
 const own = query.has('layers')
@@ -169,7 +171,7 @@ window.fetch = async (url, init) => {
   const render = /^\/animation\/renders\/d(\d+)(\/wait|\/cancel|$)/.exec(path)
   if (render) {
     const index = Number(render[1])
-    if (render[2] === '/cancel') window.drawn[index].status = 'cancelled'
+    if (render[2] === '/cancel') { if (window.holdCancel) await new Promise<void>(resolve => held.push(resolve)); window.drawn[index].status = 'cancelled' }
     if (render[2] === '/wait') await new Promise<void>((resolve, reject) => { drawing.push(resolve); init?.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError'))) })
     return drawingAt(index)
   }

@@ -205,6 +205,10 @@ test('the music begins and ends where the hand leaves it, and what is heard stay
   // One that repeats goes back to where it enters: past its first turn the person has to listen again.
   const turned = pulled(...under({ loop: true, endFrame: 450, fromSeconds: 8 }), 'start', 90 + 150) as Answer & { warns?: string }
   assert.deepEqual([(put(turned) as typeof bed).fromSeconds, /repete/.test(turned.warns!)], [9, true])
+  // With less than a second left of a turn, which the contract does not take, it enters where it always did, and says that too. With a second, it goes on.
+  const late = (frames: number) => { const answer = pulled(...under({ loop: true, endFrame: 450, fromSeconds: 8 }), 'start', 90 + frames) as Answer & { warns?: string }; return [(put(answer) as typeof bed).fromSeconds, answer.warns ?? ''] as const }
+  assert.deepEqual([late(90)[0], late(91)[0], late(120)], [11, 8, [8, '']])
+  assert.match(late(91)[1], /menos de 1 segundo.*mudou de lugar/)
   // One that goes to the end of the video goes on to the end.
   assert.deepEqual(put(move(...under({ startFrame: 150, endFrame: 450 }), 200)), { ...bed, startFrame: 200, endFrame: 450 })
   assert.deepEqual(put(move(...under({ startFrame: 150, endFrame: 450 }), 0)), { ...bed, startFrame: 0, endFrame: 300 })

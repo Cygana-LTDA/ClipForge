@@ -62,6 +62,8 @@ type Core = {
    * above it is, always the last. It is on the screen as any other, and only goes to the server once `settle` says that the hand stopped.
    */
   run: { id: string; change: string } | null
+  /** How many things that the person did ended up not done. Who is on the way out has to stay and see why. */
+  misses: number
   /** What «Desfazer» took off the list, and on which version it was. */
   undone: { state: string; change: Change }[]
   typedName: string | null
@@ -100,7 +102,7 @@ export class SequenceWriter {
   constructor(saved: SequenceRevision, history: RevisionInfo[], server: Server, listener: Listener) {
     this.server = server
     this.listener = listener
-    this.core = { saved, history, saves: [], list: [], taken: [], refused: '', refusal: null, since: 0, run: null, undone: [], typedName: null, busy: '', failure: null }
+    this.core = { saved, history, saves: [], list: [], taken: [], refused: '', refusal: null, since: 0, run: null, misses: 0, undone: [], typedName: null, busy: '', failure: null }
     this.documents.set(saved.revision.id, saved.document)
     this.snapshot = this.view()
   }
@@ -183,6 +185,7 @@ export class SequenceWriter {
       uncertain: saves.some(({ trial }) => trial) || kept.some(({ trial }) => trial),
       /** The same, of the last thing that was done. */
       trying: Boolean(last?.trial),
+      misses: core.misses,
       saving: saves.length > 0, stalled: failure?.again === 'save',
       hold: this.hold(),
       name: core.typedName ?? defaultName,
@@ -346,6 +349,12 @@ export class SequenceWriter {
     this.update({ failure: null })
     void this.work()
   }
+  /** Something that was still being prepared for a gesture came to nothing while the person was on the way out. */
+  lose(name: string, message: string) {
+    const { misses, failure } = this.core
+    // What can be tried again says so, and cannot be put aside by this.
+    this.update({ misses: misses + 1, failure: failure?.again ? failure : { message, refusal: false, overtaken: false, cause: null, again: null, lost: name } })
+  }
   /** The person saw that a gesture was taken back. */
   dismiss() { if (this.core.failure?.lost) this.update({ failure: null }) }
   /** Gives up everything that is not saved. */
@@ -414,7 +423,7 @@ export class SequenceWriter {
     // What came after was made over what was refused, so all of it goes back.
     const { saves, since } = this.core
     // Except what has not been tried: it is asked over what is there now.
-    this.update({ busy: '', saves: saves.slice(1).filter(({ trial }) => trial), undone: [], since: Math.max(0, since - saves.filter(({ op }) => op === 'gesture').length), failure: save.answer ? null : { ...problem, again: null, lost: save.name || (save.op === 'undo' ? 'Desfazer' : 'Refazer') } })
+    this.update({ busy: '', saves: saves.slice(1).filter(({ trial }) => trial), misses: this.core.misses + 1, undone: [], since: Math.max(0, since - saves.filter(({ op }) => op === 'gesture').length), failure: save.answer ? null : { ...problem, again: null, lost: save.name || (save.op === 'undo' ? 'Desfazer' : 'Refazer') } })
     for (const { answer } of saves) answer?.(problem)
     return true
   }
@@ -438,7 +447,7 @@ export class SequenceWriter {
     if (!problem.refusal) { this.update({ busy: '', failure: { ...problem, again: 'save' } }); return false }
     this.listener.onActivity('refusal', 'preview-batch', saved.revision.id)
     const told = trial(problem, saved.document) && !problem.overtaken
-    this.update({ busy: '', saves: without(save, rest), since: Math.max(0, this.core.since - 1), failure: told ? null : { ...problem, again: null, lost: save.name } })
+    this.update({ busy: '', saves: without(save, rest), misses: this.core.misses + 1, since: Math.max(0, this.core.since - 1), failure: told ? null : { ...problem, again: null, lost: save.name } })
     return true
   }
 
@@ -520,6 +529,7 @@ export class SequenceWriter {
     if (problem.refusal && added?.trial) {
       const told = added.trial(problem, saved.document) && !problem.overtaken
       this.takeOut(added, taken)
+      this.update({ misses: this.core.misses + 1 })
       if (!told) this.update({ failure: { ...problem, again: null, lost: added.name } })
       return true
     }
@@ -530,7 +540,7 @@ export class SequenceWriter {
     if (this.core.refused) {
       // The form that was refused before keeps its place, and what was refused now goes back, with everything that was made over it.
       const gone = now.slice(next.length - 1)
-      this.update({ busy: '', list: this.core.list.filter(change => !gone.includes(change)), failure: { ...problem, again: null, lost: added.name } })
+      this.update({ busy: '', list: this.core.list.filter(change => !gone.includes(change)), misses: this.core.misses + 1, failure: { ...problem, again: null, lost: added.name } })
       return false
     }
     const after = added.gesture ? [] : now.slice(next.length)

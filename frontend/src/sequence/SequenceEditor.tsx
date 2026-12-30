@@ -29,7 +29,7 @@ import SequenceReviewPanels from './review/SequenceReviewPanels'
 import EditedStage from './stage/EditedStage'
 import SequenceTimeline from './timeline/SequenceTimeline'
 import { chosenItem, segmentOf, useMusicAsset } from './timeline/timelineItems'
-import { withMusic } from './timeline/gestures'
+import { withMusic } from './timeline/musicGestures'
 import { lineOf } from './timeline/timelineMap'
 import type { Commit } from './timeline/useGestures'
 import SequenceVersionForm from './SequenceVersionForm'
@@ -85,7 +85,7 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
   return <PlayheadContext value={playhead}><LiveContext value={live}><UnansweredContext value={changes.uncertain}>
     <Docked to="stage"><EditedStage document={held ?? draft} path={path} revisionId={basis.revision.id} music={music} finishing={capabilities?.finishing} /></Docked>
     <Docked to="timeline">
-      <SequenceTimeline document={draft} title={`v${shown.number} · ${shown.name}`} state={operations.length ? 'forms' : changes.stalled ? 'stalled' : changes.saving ? 'saving' : undefined} music={music} editor={{ commit, running: () => changes.now().running, settle: changes.settle, ready: changes.ready, holdPreparation: changes.holdPreparation, transcripts: `${path}/revisions/${opened.revision.id}/transcripts` }} />
+      <SequenceTimeline document={draft} title={`v${shown.number} · ${shown.name}`} state={operations.length ? 'forms' : changes.stalled ? 'stalled' : changes.saving ? 'saving' : undefined} music={music} editor={{ commit, running: () => changes.now().running, settle: changes.settle, ready: changes.ready, holdPreparation: changes.holdPreparation, unmade: changes.unmade, transcripts: `${path}/revisions/${opened.revision.id}/transcripts` }} />
     </Docked>
     <Docked to="pending"><PendingChanges changes={changes} onReload={onReload} /></Docked>
     <Docked to="changes" when={desk.changes}><ChangesPreview path={path} changes={changes} /></Docked>

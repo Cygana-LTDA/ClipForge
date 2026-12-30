@@ -1,8 +1,11 @@
-import type { MusicBed } from '../../audio/sequence/sequenceMusic'
-import { onGrid, projectOperations } from '../base/projectOperations.ts'
+import { cueOfItem } from '../base/captionItems.ts'
+import { projectOperations } from '../base/projectOperations.ts'
 import { brollTrackId, mostOperations } from '../base/sequenceAssembly.ts'
 import type { GraphicsItem, Operation, Segment, SequenceDocument, TrackItem } from '../base/sequenceAssembly'
 import { clockText } from '../base/sequenceTime.ts'
+import { captionLimits, captionStop, moveCaption, putCaption } from './captionGestures.ts'
+import { musicLimits, musicStop, musicWarning, putMusic, withMusic } from './musicGestures.ts'
+import { nearestFree, short, still, videoEnds, videoStarts } from './places.ts'
 
 /**
  * What the person does on the timeline, as operations of clipforge.sequence-operations (docs/index.html#gestos-linha-do-tempo). Nothing here
@@ -34,7 +37,6 @@ export type Lengths = { animations?: ReadonlyMap<string, number>; music?: number
 
 /** The API takes this many in one version (SequenceAssemblyContract.cs). */
 const mostSegments = 50
-const short = (text: string) => { const line = text.replace(/\s+/g, ' ').trim(); return line.length > 32 ? `${line.slice(0, 31).trimEnd()}…` : line }
 const pieceName = (document: SequenceDocument, id: string) => `trecho ${document.segments.findIndex(segment => segment.id === id) + 1}`
 const inTime = (document: SequenceDocument) => [...document.segments].sort((a, b) => a.startFrame - b.startFrame)
 const meets = (a: { start: number; end: number }, b: { start: number; end: number }) => a.start < b.end && b.start < a.end
@@ -53,7 +55,7 @@ export function subjectOf(document: SequenceDocument, track: Track, item: TrackI
   const title = track.kind === 'titles' && assembly?.titles?.find(entry => entry.id === id)
   if (title) return { kind: 'title', id, start: title.startFrame, end: title.endFrame, called: `título «${short(title.text)}»` }
   if (track.kind === 'titles') return { kind: 'fixed', start: item.start, end: item.end, called: 'título', why: 'Este título dura o trecho inteiro. Mude o trecho, ou o texto em «Título do trecho».' }
-  if (track.kind === 'captions') return { kind: 'caption', id, cue: item.id.slice(item.id.indexOf(':caption:') + 9), start: item.start, end: item.end, called: `legenda «${short(item.text ?? '')}»` }
+  if (track.kind === 'captions') return { kind: 'caption', id, cue: cueOfItem(item.id), start: item.start, end: item.end, called: `legenda «${short(item.text ?? '')}»` }
   const segment = document.segments.find(entry => entry.id === id)!
   return { kind: 'segment', id, ...spanOf(segment), called: pieceName(document, id) }
 }
@@ -100,23 +102,6 @@ function around(document: SequenceDocument, { startFrame, endFrame, sourceStartS
   return { before: Math.max(0, Math.floor(sourceStartSeconds * 30 + 1e-6)), after: Math.max(0, Math.ceil((recording - sourceStartSeconds) * 30 - 1e-6) - (endFrame - startFrame)) }
 }
 
-/** A caption where it is in the version, with the ones that share its piece. `from` and `to` hold its words, also the frame that the next caption takes from what is seen. */
-function captionOf(document: SequenceDocument, { id, cue, start, end }: Subject & { kind: 'caption' }) {
-  const segment = document.segments.find(entry => entry.id === id)!
-  const found = document.assembly?.segments.find(entry => entry.input.id === id)?.input.captions.find(entry => entry.id === cue)
-  if (!found) return null
-  const frame = (seconds: number, round: (frames: number) => number) => segment.startFrame + onGrid(seconds, round)
-  const words = found.words?.length ? found.words : null
-  const first = words?.reduce((one, other) => other.startSeconds < one.startSeconds ? other : one), last = words?.reduce((one, other) => other.endSeconds > one.endSeconds ? other : one)
-  const spoken = first && last && { first: first.text, from: frame(first.startSeconds, Math.floor), last: last.text, to: frame(last.endSeconds, Math.ceil) }
-  return { segment, text: found.text, from: start, to: Math.min(segment.endFrame, Math.max(end, frame(found.endSeconds, Math.ceil), spoken?.to ?? 0)), spoken,
-    others: document.tracks.filter(track => track.kind === 'captions').flatMap(track => track.items).filter(item => item.segmentId === id && item.id.slice(item.id.indexOf(':caption:') + 9) !== cue) }
-}
-
-/** Samples of the file in a frame of the version. */
-const frameSamples = 1600
-const enteringAt = (music: MusicBed) => Math.round(music.fromSeconds * 48_000)
-
 /** The least that an edge may leave, and the most that it may reach. With `keepsSpace` the pieces around stay, and are in the way. */
 export function edgeLimits(document: SequenceDocument, subject: Subject, edge: Edge, keepsSpace = false): [number, number] {
   const { start, end } = subject
@@ -148,41 +133,17 @@ export function edgeLimits(document: SequenceDocument, subject: Subject, edge: E
         // Without knowing how long the animation is, it only gets shorter.
         : [start + 1, Math.min(document.durationFrames, end + Math.max(0, (subject.frames ?? toFrame) - toFrame), ...others.filter(item => item.startFrame >= end).map(item => item.startFrame))]
     }
-    case 'music': {
-      const music = document.assembly!.music!
-      if (subject.samples === undefined) return edge === 'start' ? [start, start] : [end, end]
-      return edge === 'start' ? [Math.max(0, start - Math.floor(enteringAt(music) / frameSamples)), end - 1]
-        : [start + 1, Math.max(end, music.loop ? document.durationFrames : Math.min(document.durationFrames, start + Math.floor((subject.samples - enteringAt(music)) / frameSamples)))]
-    }
-    case 'caption': {
-      const caption = captionOf(document, subject)
-      if (!caption) return [start, end]
-      const { segment, spoken, others } = caption
-      return edge === 'start' ? [Math.max(segment.startFrame, ...others.filter(item => item.end <= start).map(item => item.end)), Math.max(start, Math.min(end - 1, spoken?.from ?? end))]
-        : [Math.min(end, Math.max(start + 1, spoken?.to ?? start)), Math.min(segment.endFrame, ...others.filter(item => item.start >= end).map(item => item.start))]
-    }
+    case 'music': return musicLimits(document, subject, edge)
+    case 'caption': return captionLimits(document, subject, edge)
     default: return edge === 'start' ? [start, start] : [end, end]
   }
 }
 
-const videoEnds = 'O vídeo termina aqui.', videoStarts = 'O vídeo começa aqui.'
 /** Why an edge stops where it does, when the hand goes on: `frame` is the place, and `out` says that the hand was going away from the item. */
 function edgeStop(document: SequenceDocument, subject: Subject, edge: Edge, frame: number, out: boolean): string {
-  const starts = edge === 'start'
-  if (subject.kind === 'caption') {
-    const caption = captionOf(document, subject)
-    if (!caption) return 'Para mudar o tempo desta legenda, use «Escrever ou corrigir».'
-    const { segment, spoken } = caption
-    if (!out) return spoken ? `A palavra «${short(starts ? spoken.first : spoken.last)}» ${starts ? 'começa' : 'termina'} aqui, e a legenda feita da fala não pode deixar palavra de fora.` : 'Não sobraria nada da legenda.'
-    return frame === (starts ? segment.startFrame : segment.endFrame) ? `O trecho ${starts ? 'começa' : 'termina'} aqui, e a legenda não sai dele.` : `Outra legenda ${starts ? 'termina' : 'começa'} aqui, e as duas ficariam juntas na tela.`
-  }
-  const total = document.durationFrames
-  if (subject.kind === 'music') {
-    if (subject.samples === undefined) return 'Não deu para ler o tamanho do arquivo da música. Recarregue a página e tente de novo.'
-    if (!out) return 'Não sobraria nada da música.'
-    if (starts) return frame === 0 ? videoStarts : 'O arquivo da música começa aqui. Para ela começar antes no vídeo, arraste pelo meio.'
-    return frame === total ? videoEnds : 'O arquivo da música acaba aqui. Para ir além, marque «Repetir a música se ela acabar antes» em «Música de fundo».'
-  }
+  const starts = edge === 'start', total = document.durationFrames
+  if (subject.kind === 'caption') return captionStop(document, subject, edge, frame, out)
+  if (subject.kind === 'music') return musicStop(document, subject, edge, frame, out)
   if (subject.kind === 'graphics') {
     if (!out) return 'Não sobraria nada da animação.'
     if (frame === (starts ? 0 : total)) return starts ? videoStarts : videoEnds
@@ -210,7 +171,7 @@ export function trim(document: SequenceDocument, subject: Subject, edge: Edge, t
   const name = `${out && ofItsOwn ? 'Esticar' : 'Aparar'} o ${edge === 'start' ? 'começo' : 'fim'} · ${called}`
   const [from, until] = edge === 'start' ? [frame, end] : [start, frame]
   if (subject.kind !== 'segment') {
-    const warns = [stop, subject.kind === 'music' && edge === 'start' ? turnsElsewhere(document.assembly!.music!, subject.samples!, from) : ''].filter(text => text && text !== videoEnds && text !== videoStarts).join(' ')
+    const warns = [stop, subject.kind === 'music' && edge === 'start' ? musicWarning(document, subject, from) : ''].filter(text => text && text !== videoEnds && text !== videoStarts).join(' ')
     return { name, steps: placed(document, subject, from, until, edge), at: edge === 'start' ? from : until - 1, ...warns && { warns }, ...subject.kind === 'graphics' && { draws: true } }
   }
   if (!keepsSpace && crowded(document, subject)) return { why: closed }
@@ -267,43 +228,6 @@ function settled(document: SequenceDocument, gesture: Gesture): Answer {
   return late ? { why: `${late.what} termina em ${clockText(late.end)}, depois do fim novo do vídeo. Mude isso antes, ou segure Shift para deixar o espaço vazio.` } : withMusic(document, gesture)
 }
 
-/**
- * The music gets shorter with the video, in the same version, and keeps everything else (docs/index.html#gestos-linha-do-tempo). The one that goes to the
- * end is shortened by the server, but only here do its entrance and exit fit in what is left. Music that would only begin after the end leaves.
- */
-export function withMusic<T extends { name: string; steps: Operation[] }>(document: SequenceDocument, gesture: T): T {
-  const { name, steps } = gesture
-  const music = document.assembly?.music
-  const end = projectOperations(document, steps).durationFrames
-  if (!music || music.endFrame <= end || steps.some(step => step.op === 'put-music' || step.op === 'delete-music')) return gesture
-  if (music.startFrame >= end) return { ...gesture, name: `${name} · a música saiu junto`, steps: [...steps, { op: 'delete-music' }] }
-  const shorter = within(music, music.startFrame, end)
-  if (music.endFrame === document.durationFrames && shorter.fadeInFrames === music.fadeInFrames && shorter.fadeOutFrames === music.fadeOutFrames) return gesture
-  return { ...gesture, steps: [...steps, { op: 'put-music', ...shorter }] }
-}
-
-/** The music in another stretch of the video. Its entrance and exit get shorter when they do not fit. */
-function within(music: MusicBed, startFrame: number, endFrame: number): MusicBed {
-  const length = endFrame - startFrame
-  const fadeInFrames = Math.min(length, music.fadeInFrames)
-  return { ...music, startFrame, endFrame, fadeInFrames, fadeOutFrames: Math.min(length - fadeInFrames, music.fadeOutFrames) }
-}
-
-/** Where in the file the music enters when it begins at another frame and what is heard stays where it was. One that repeats is still in one of its turns. */
-function enteringFrom(music: MusicBed, samples: number, startFrame: number) {
-  const first = enteringAt(music), turn = samples - first
-  const passed = (startFrame - music.startFrame) * frameSamples
-  const at = first + (passed < turn ? passed : passed % turn)
-  // The contract asks for a second before it repeats. With less than that, it is already the next turn.
-  return music.loop && samples - at < 48_000 ? first : at
-}
-
-/** The contract keeps one point, where the music enters and where it comes back to. Past the first turn, what is heard changes, and the person has to know. */
-const turnsElsewhere = (music: MusicBed, samples: number, startFrame: number) => {
-  const at = enteringFrom(music, samples, startFrame)
-  return music.loop && at !== enteringAt(music) && (music.endFrame - startFrame) * frameSamples > samples - at ? 'Quando a música repete, ela agora volta para este ponto, e não para o de antes. Escute a repetição.' : ''
-}
-
 /** The operation that puts something with a time of its own at another time, with all the rest that it had. `edge`: only that one moved, and what is inside stays where it was. */
 function placed(document: SequenceDocument, subject: Subject, startFrame: number, endFrame: number, edge?: Edge): Operation[] {
   if (subject.kind === 'title') {
@@ -324,51 +248,18 @@ function placed(document: SequenceDocument, subject: Subject, startFrame: number
     const fromFrame = item.fromFrame + (edge === 'start' ? startFrame - item.startFrame : 0)
     return [{ op: 'put-graphics', id: subject.id, animationProjectId, animationRevisionId, fromFrame, toFrame: fromFrame + endFrame - startFrame, startFrame, ...(opacity !== undefined && { opacity }) }]
   }
-  if (subject.kind === 'music') {
-    const music = document.assembly!.music!
-    // Five decimals tell every sample of the file apart, and are still a number that the panel can show.
-    const fromSeconds = edge === 'start' ? Math.round(enteringFrom(music, subject.samples!, startFrame) / 48_000 * 1e5) / 1e5 : music.fromSeconds
-    return [{ op: 'put-music', ...within(music, startFrame, endFrame), fromSeconds }]
-  }
-  if (subject.kind === 'caption') {
-    const { segment, text, from, to } = captionOf(document, subject)!
-    const by = edge ? 0 : startFrame - from
-    return [{ op: 'put-caption', segmentId: subject.id, cueId: subject.cue, text, fromFrame: (edge === 'start' ? startFrame : from + by) - segment.startFrame, toFrame: (edge === 'end' ? endFrame : to + by) - segment.startFrame }]
-  }
+  if (subject.kind === 'music') return [putMusic(document, subject, startFrame, endFrame, edge)]
+  if (subject.kind === 'caption') return [putCaption(document, subject, startFrame, endFrame, edge)]
   return []
 }
 
-/** Where something of `length` frames fits, among others that it cannot be over: the free place nearest to `to`, starting from `first` to `last`. */
-function nearestFree(to: number, length: number, others: { start: number; end: number }[], last: number, first = 0) {
-  const inOrder = [...others].sort((a, b) => a.start - b.start)
-  const places = [first, ...inOrder.map(item => item.end)].map((from, index) => [Math.max(first, from), Math.min(last, (inOrder[index]?.start ?? Infinity) - length)] as const).filter(([from, until]) => until >= from)
-  const near = places.map(([from, until]) => Math.min(until, Math.max(from, to)))
-  return near.length ? near.reduce((best, now) => Math.abs(now - to) < Math.abs(best - to) ? now : best) : null
-}
-
-const still = 'Está no mesmo lugar.'
 /** Whether the answer only says that nothing changed, which nobody has to be told. */
 export const isStill = (answer: Answer) => refused(answer) && answer.why === still
 
 /** The last frame where something may begin. Music that goes to the end of the video goes on to the end, and gets shorter. */
 export const lastStart = ({ durationFrames }: SequenceDocument, { kind, start, end }: Subject) => Math.max(0, durationFrames - (kind === 'music' && end === durationFrames ? 1 : end - start))
 
-/** Carries a caption inside its piece. The words that it is made of may not be left out, so one of them has only the room that it has around the speech. */
-function moveCaption(document: SequenceDocument, subject: Subject & { kind: 'caption' }, wanted: number): Moved {
-  const caption = captionOf(document, subject)
-  if (!caption) return { why: edgeStop(document, subject, 'start', subject.start, true) }
-  const { segment, spoken, others, from, to } = caption
-  const length = to - from
-  const [first, last] = [Math.max(segment.startFrame, (spoken?.to ?? 0) - length), Math.min(segment.endFrame - length, spoken?.from ?? Infinity)]
-  const start = nearestFree(wanted, subject.end - from, others, last, first)
-  if (start === null || (start === subject.start && wanted === start)) return { why: still }
-  const why = start === wanted ? '' : spoken && (wanted < first || wanted > last) ? 'A legenda feita da fala não pode deixar palavra de fora: ela só anda até onde as palavras dela cabem.'
-    : wanted < segment.startFrame || wanted > segment.endFrame - length ? 'A legenda não sai do trecho dela.' : 'Outra legenda está neste lugar, e as duas ficariam juntas na tela.'
-  if (start === subject.start) return { why }
-  return { name: `Mover · ${subject.called}`, start, end: start + subject.end - subject.start, at: start, steps: placed(document, subject, start, start + length), ...why && { warns: why } }
-}
-
-type Moved = (Gesture & { start: number; end?: number; beside?: string }) | { why: string }
+export type Moved = (Gesture & { start: number; end?: number; beside?: string }) | { why: string }
 /**
  * Takes something to a frame. Over another piece it changes the order, and everything settles; in a free place it stays there. `start` of the
  * answer is where it ends up, and `end` too when it did not only change places. `beside`: what it is now next to, for who is dragging.

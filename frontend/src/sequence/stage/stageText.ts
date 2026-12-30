@@ -1,5 +1,6 @@
 /** The captions and the titles of a version at one frame, with the styles and the places of `SequenceRenderPlan.Text` in C#. */
 import type { AssemblyEntry, Cue, FinishCapabilities, FinishType, Segment, SequenceDocument, TimedTitle, TrackItem } from '../base/sequenceAssembly'
+import { cueOfItem } from '../base/captionItems.ts'
 import { titlesTrackId } from '../base/sequenceAssembly.ts'
 import { sampleKeys } from '../base/sequenceEasing.ts'
 import type { FrameFormat } from '../../shared/frameFormats'
@@ -36,9 +37,8 @@ export function cutLetters(captions: CutEdit['captions'] | undefined): CutLetter
   }
 }
 
-const mark = ':caption:'
 export const cueOf = (entry: AssemblyEntry | undefined, item: TrackItem): Cue | undefined => {
-  const id = item.id.slice(item.id.indexOf(mark) + mark.length)
+  const id = cueOfItem(item.id)
   return entry?.input.captions.find(cue => cue.id === id)
 }
 

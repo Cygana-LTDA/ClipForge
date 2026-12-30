@@ -481,7 +481,8 @@ test('a control that the server refuses goes away with its own «Desfazer», and
   writer.undo()
   letGoOf(writer, 'Volume', [split(700, 'at300')])
   await letGo()
-  assert.deepEqual([told, names(), writer.read().failure], [['Assim não dá.'], ['Primeira', 'Antes', 'Volume'], null])
+  // The form says why, and whoever is on the way out has to know that there is something to read.
+  assert.deepEqual([told, names(), writer.read().failure, writer.read().misses], [['Assim não dá.'], ['Primeira', 'Antes', 'Volume'], null, 1])
 })
 
 test('a control that changes nothing is no version, and one whose form is gone says why it was not done', async () => {
@@ -535,7 +536,7 @@ test('while a form waits, a control joins the list at once: undone first, refuse
   refuse(undefined)
   const nothing = letGoOf(writer, 'Igual', [{ op: 'mix-track', trackId: 'audio', settings: null }])
   await quiet()
-  assert.deepEqual([nothing, list(), writer.read().applicable], [[null], ['Formulário'], true])
+  assert.deepEqual([nothing, list(), writer.read().applicable, writer.read().misses], [[null], ['Formulário'], true, 1])
   const taken = letGoOf(writer, 'Tamanho', [split(600, 'at300')])
   await quiet()
   assert.deepEqual([taken, list(), writer.read().uncertain, writer.read().applicable], [[null], ['Formulário', 'Tamanho'], false, true])

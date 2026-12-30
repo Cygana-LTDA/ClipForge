@@ -240,6 +240,8 @@ test('the music is carried by the middle and trimmed by the edges, and what is h
   await done('Esticar o começo · música')
   assert.deepEqual(await music(), [7, 14, 0, -10])
   assert.match(await note(), /arquivo da música começa aqui/)
+  // The note is over the lanes, and what is under it is still of the mouse.
+  assert.equal(await page.evaluate(`(() => { const box = document.querySelector('.timeline-note').getBoundingClientRect(); return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2).closest('.timeline-note') === null })()`), true)
 })
 
 test('a caption is carried and trimmed inside its piece, and one made of words stops at them and says why', { skip }, async () => {
@@ -327,9 +329,73 @@ test('a drawing that fails, is given up or comes late leaves the animation as it
   await resize(start / 30 + 1, start / 30 + 2)
   await page.until('window.drawn[3].status === "cancelled"')
   assert.equal(await page.evaluate('document.querySelectorAll(".timeline-preparing").length'), 1)
-  await page.evaluate('window.go("/ajuda")')
-  await page.until('document.querySelector("dialog[open]")')
-  assert.match(await text('dialog[open]'), /Preparando a animação/)
+  // The same size again waits until the server lets go of the one that was given up.
+  await page.evaluate('window.holdCancel = true')
+  await page.click('document.querySelector(".timeline-preparing button")')
+  await page.drag([await spot(start / 30 + 1.95, 0, 'graphics'), await spot(start / 30 + 1, 0, 'graphics')])
+  await page.until('document.querySelector(".timeline-preparing")')
+  await page.settle()
+  assert.equal((await drawn()).length, 5)
+  await page.evaluate('window.letGo()')
+  await page.until('window.drawn.length === 6')
+  // Deleted, it needs no new size.
+  await page.key('Delete')
+  await page.until('window.drawn[5].status === "cancelled" && !document.querySelector(".timeline-preparing")')
+})
+
+test('leaving with an animation on its way waits for it, and stays with the reason when it is not saved', { skip }, async () => {
+  const dialog = 'document.querySelector(".leave-question[open]")'
+  const strip = () => text('.pending-changes [role=alert]')
+  const leave = async () => { await page.evaluate('window.go("/editing/outro?outro")'); await page.until(dialog) }
+  const save = () => page.click(`${dialog}.querySelector(".primary")`)
+  const stayed = async () => { await page.until(`!${dialog}`); assert.equal(await page.evaluate('location.search.includes("outro")'), false) }
+  await open({ rest: '&layers' })
+  await resize(18)
+  // Something else that is saved does not make it safe to go.
+  await page.click(lane(0, 'titles'))
+  await page.key('Delete')
+  await done('Apagar · título «Olha isso»')
+  await leave()
+  assert.match(await page.evaluate(`${dialog}.textContent`), /Preparando a animação/)
+  await save()
+  await page.evaluate('window.draw({ status: "failed", errorMessage: "O disco encheu." })')
+  await stayed()
+  assert.match(await strip(), /«Aparar o fim · animação» não foi feito.*O disco encheu/)
+  await page.click('[...document.querySelectorAll(".pending-changes button")].find(button => button.textContent === "Entendi")')
+  // Drawn, but the server does not take it: nobody touched a button.
+  await resize(18)
+  await leave()
+  await page.evaluate('window.refuse = "Não cabe."; window.draw({ status: "completed", progress: 100 })')
+  await stayed()
+  assert.match(await strip(), /«Aparar o fim · animação» não foi feito.*Não cabe/)
+  // Saved, there is nothing to stay for.
+  await resize(18)
+  await leave()
+  await save()
+  await page.evaluate('window.draw({ status: "completed", progress: 100 })')
+  await page.until('location.search.includes("outro")')
+  assert.equal((await animation())![1] < 60, true)
+})
+
+test('a key that is held waits for the hand, and going away from the window saves what it did', { skip }, async () => {
+  await open({ rest: '&layers' })
+  await page.click(lane(0, 'titles'))
+  // The waits of the hand go by when the test says so.
+  await page.evaluate(`(() => { const [set, clear, all] = [window.setTimeout, window.clearTimeout, new Map()]; let now = 0, last = 1e9
+    window.setTimeout = (go, time, ...rest) => time >= 500 ? (all.set(++last, { go, at: now + time }), last) : set.call(window, go, time, ...rest)
+    window.clearTimeout = id => { if (!all.delete(id)) clear.call(window, id) }
+    window.pass = time => { now += time; for (const [id, { go, at }] of [...all]) if (at <= now) { all.delete(id); go() } } })()`)
+  const down = () => page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, cancelable: true }))')
+  const pass = async (time: number) => { await page.evaluate(`window.pass(${time})`); await page.settle(); return (await asked()).length }
+  // Windows takes up to a second to repeat a key.
+  await down()
+  assert.equal(await pass(1000), 0)
+  await down()
+  assert.equal(await pass(1000), 0)
+  assert.equal(await pass(500), 1)
+  await down()
+  await page.evaluate('window.dispatchEvent(new Event("blur"))')
+  await page.until('window.asked.length === 2')
 })
 
 test('the arrows held or touched again are one version, that one «Desfazer» takes back', { skip }, async () => {

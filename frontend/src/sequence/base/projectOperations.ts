@@ -1,3 +1,4 @@
+import { captionItemId, cueOfItem, isCaptionItem } from './captionItems.ts'
 import { brollTrackId, graphicsTrackId, titlesTrackId } from './sequenceAssembly.ts'
 import { reach, withEdges } from './segmentEdges.ts'
 import type { Range } from './segmentEdges.ts'
@@ -237,7 +238,6 @@ function along({ start, end, source }: TrackItem, from: number, to: number) {
   return { startPts: at(from), endPts: at(to) }
 }
 
-const captionMark = ':caption:'
 /** A place in seconds on the grid of frames. What was cut at a frame may come back from the seconds a hair beside it. */
 export const onGrid = (seconds: number, round: (frames: number) => number) => { const near = Math.round(seconds * 30); return Math.abs(seconds * 30 - near) < 1e-6 ? near : round(seconds * 30) }
 /**
@@ -249,15 +249,15 @@ function captioned(piece: Piece): Piece {
   if (!entry) return piece
   const cues = entry.captionsEnabled ? entry.input.captions : []
   const starts = cues.filter(cue => cue.words).map(cue => onGrid(cue.startSeconds, Math.floor)).sort((a, b) => a - b)
-  const old = new Map(piece.items.map(({ item }) => [item.id.slice(item.id.indexOf(captionMark) + captionMark.length), item]))
+  const old = new Map(piece.items.map(({ item }) => [cueOfItem(item.id), item]))
   const items = cues.flatMap((cue): Placed[] => {
     const from = onGrid(cue.startSeconds, Math.floor), end = onGrid(cue.endSeconds, Math.ceil)
     const next = cue.words && starts.find(start => start > from)
     const to = next ? Math.min(end, next) : end
-    return from < to ? [{ trackId: 'captions', item: { id: `${plain(segment.id)}${captionMark}${cue.id}`, segmentId: segment.id, source: null, text: cue.text, ...old.get(cue.id),
+    return from < to ? [{ trackId: 'captions', item: { id: captionItemId(plain(segment.id), cue.id), segmentId: segment.id, source: null, text: cue.text, ...old.get(cue.id),
       start: segment.startFrame + from, end: segment.startFrame + to } }] : []
   })
-  return { ...piece, items: [...piece.items.filter(({ item }) => !item.id.includes(captionMark)), ...items] }
+  return { ...piece, items: [...piece.items.filter(({ item }) => !isCaptionItem(item.id)), ...items] }
 }
 
 /** One of the pieces of a split, before it is cut: the fade of the other end belongs to the other piece, also when an edge is pulled back out. */

@@ -147,7 +147,8 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             var pointer = OverlayPointer(projectId, revisionId, range);
             if (await AnimationStore.ReadAsync<AnimationRenderPointer>(pointer, ct) is { } previous &&
                 await db.Jobs.AsNoTracking().FirstOrDefaultAsync(job => job.Id == previous.JobId && job.Kind == JobKinds.AnimationRender, ct) is { } existing &&
-                (existing.Status is JobStatus.Queued or JobStatus.Running ||
+                // A job stays running until its program ends, also after somebody gave it up: who asks now would wait for one that ends cancelled.
+                (existing.Status == JobStatus.Queued || existing.Status == JobStatus.Running && existing.ErrorMessage != JobQueue.CancelRequestedMessage ||
                  existing.Status == JobStatus.Completed && File.Exists(OverlayOutput(existing.Id))))
                 return existing;
 
