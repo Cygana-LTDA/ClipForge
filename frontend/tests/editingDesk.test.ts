@@ -23,7 +23,13 @@ const exact = async (id: string) => {
 const items = () => page.evaluate<number>('document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length')
 
 test('the screen fits the window in every area, and only its columns scroll', { skip }, async () => {
-  for (const [width, height] of [[1600, 900], [1366, 768], [1280, 720]]) {
+  await open('&colour#editing-color', '.color-more')
+  // The area Cor with everything open: over the video, at the end of its bar and in its column.
+  const button = (words: string) => `[...document.querySelectorAll('.stage-tools button, .color-more')].find(item => item.textContent.startsWith(${JSON.stringify(words)}))`
+  await page.click(button('Mais controles'))
+  await page.click(button('Comparar'))
+  await page.until('document.querySelector(".color-scopes")')
+  for (const [width, height] of [[1600, 900], [1440, 810], [1366, 768], [1280, 720]]) {
     await page.resize({ width, height })
     for (const anchor of ['editing-sequence', 'editing-color', 'editing-review', 'editing-renders', 'editing-cut']) {
       await page.evaluate(`location.hash = ${JSON.stringify(anchor)}`)
@@ -31,6 +37,8 @@ test('the screen fits the window in every area, and only its columns scroll', { 
       const size = await page.evaluate<{ page: number[]; out: string[] }>(`({ page: [document.documentElement.scrollHeight, document.documentElement.scrollWidth],
         out: [...document.querySelectorAll('.desk > :not([hidden])')].filter(region => { const box = region.getBoundingClientRect(); return box.right > innerWidth + 1 || box.bottom > innerHeight + 1 || region.scrollWidth > region.clientWidth + 1 }).map(region => region.className) })`)
       assert.deepEqual(size, { page: [height, width], out: [] }, `${width}×${height}, ${anchor}`)
+      // The note about the exact preview gives its room to the buttons of the area, and is not written over them.
+      if (anchor === 'editing-color') assert.ok(await page.evaluate('document.querySelector(".stage-notices summary").getBoundingClientRect().right <= document.querySelector(".stage-tools").getBoundingClientRect().left'), `${width}×${height}`)
     }
   }
   await page.resize()

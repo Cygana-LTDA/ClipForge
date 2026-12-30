@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties } from 'react'
 import type { MusicAsset } from '../../audio/sequence/sequenceMusic'
+import type { ColourOnStage } from '../../color/colorOnStage'
 import type { FinishCapabilities, SequenceDocument } from '../base/sequenceAssembly'
 import { useSequenceScreen } from '../base/useSequenceScreen'
 import { useDesk } from '../desk/sequenceDesk'
@@ -16,8 +17,12 @@ import { useStageParts } from './useStageParts'
  * The edited video in the middle of the screen, made here from the recording and the version, without a render (docs/index.html#palco-editado).
  * `document`: what the screen shows, with what is still on its way to be saved. `revisionId`: the last saved one, which the server knows.
  */
-export default function EditedStage({ document, path, revisionId, music, finishing }: {
+export default function EditedStage({ document, path, revisionId, music, finishing, colour, overDock, barDock }: {
   document: SequenceDocument; path: string; revisionId: string; music: MusicAsset | null; finishing?: FinishCapabilities
+  /** The colour that the area Cor has in the hand. */
+  colour?: ColourOnStage
+  /** Where that area puts what covers the video, as a window over the picture, and what goes at the end of the bar. */
+  overDock?: (element: HTMLElement | null) => void; barDock?: (element: HTMLElement | null) => void
 }) {
   const { source, view, area, sourceSize: recording } = useDesk()
   const { format } = useSequenceScreen()
@@ -45,6 +50,7 @@ export default function EditedStage({ document, path, revisionId, music, finishi
   const version = useMemo(() => ({ document: drawn, format, recording, edits: parts.edits, words: parts.words, presets: finishing?.textPresets ?? {}, colours: finishing?.grade, address: { path, revisionId }, music }),
     [drawn, format, recording, parts, finishing, path, revisionId, music])
   useEffect(() => { if (player && shown) player.show(version) }, [player, version, shown])
+  useEffect(() => { if (player && colour) return player.follow(colour) }, [player, colour])
 
   // The two views are of one clock: each one starts at the moment where the other was.
   const over = useRef(document)
@@ -100,15 +106,17 @@ export default function EditedStage({ document, path, revisionId, music, finishi
   const said = [...notices.map(({ name, why }) => `${name}: ${why}`), ...state.hidden.map(name => `Cor «${name}»: a área se move, e aparece com o vídeo parado`),
     ...named(state.broken, 'este navegador não abriu o arquivo'), ...named(state.mixed, 'a cor das partes transparentes pode ser outra'),
     ...state.lost.length ? ['Animação: este navegador não abriu o arquivo'] : [], ...state.unreadable ? ['Este navegador não toca esta gravação: aqui ela aparece quadro a quadro, sem som'] : []]
+  const saidShort = said.length === 1 && notices.length === 1 ? `${notices[0].name}: só na prévia exata` : `${said.length} ${said.length === 1 ? 'coisa só aparece' : 'coisas só aparecem'} na prévia exata`
   return <div className="stage-edited">
-    <div className="stage-screen"><canvas ref={canvas} role="img" aria-label="Vídeo editado" style={{ '--shape': format.width / format.height } as CSSProperties} onClick={toggle} /></div>
+    <div className="stage-screen"><canvas ref={canvas} role="img" aria-label="Vídeo editado" style={{ '--shape': format.width / format.height } as CSSProperties} onClick={toggle} />{overDock && <div className="stage-over" ref={overDock} />}</div>
     {(state.away || state.colour || failed) && <div role="alert" className="stage-problem"><span>{state.away || failed === 'away' ? 'O ClipForge não respondeu, e parte do vídeo não abriu. Ela volta sozinha quando ele responder.'
       : state.colour ? `A cor não apareceu aqui. ${state.colour}` : 'Parte da montagem não abriu, e a imagem pode estar incompleta.'}</span>
       {(state.away || failed) && <button type="button" className="secondary" onClick={again}>Tentar de novo</button>}</div>}
     <StageBar playing={state.playing} frame={state.frame} total={document.durationFrames} onToggle={toggle}>
       {state.playing && state.slow && <span role="status">Abrindo…</span>}
-      {said.length > 0 && <details className="stage-notices"><summary><ToolIcon name="alert" /><span>{said.length === 1 && notices.length === 1 ? `${notices[0].name}: só na prévia exata` : `${said.length} ${said.length === 1 ? 'coisa só aparece' : 'coisas só aparecem'} na prévia exata`}</span></summary>
+      {said.length > 0 && <details className="stage-notices"><summary title={saidShort}><ToolIcon name="alert" /><span>{saidShort}</span></summary>
         <div><ul>{said.map(text => <li key={text}>{text}</li>)}</ul><p>Veja em «Revisar», na prévia exata.</p></div></details>}
+      {barDock && <div className="stage-tools" ref={barDock} hidden={area !== 'color'} />}
     </StageBar>
   </div>
 }

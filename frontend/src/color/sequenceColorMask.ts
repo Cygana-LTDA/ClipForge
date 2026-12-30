@@ -147,7 +147,7 @@ export function maskAsk(grade: Grade, id: string, frame: number, clock: number):
 }
 /** Why the browser cannot join the layers by itself, or null: with the halation, a range reads a light that only the server spreads. */
 export const needsServer = (grade: Grade | null): string | null => (grade?.halation && grade.halation.enabled !== false && grade.layers.some(({ mask, enabled }) => mask && enabled !== false && readsColour(mask))
-  ? 'Com o halo ligado, a faixa de cor lê a imagem já com o brilho, e quem faz essa imagem é o servidor.' : null)
+  ? 'Com o halo ligado, a faixa de cor lê a imagem já com o brilho, e quem faz essa imagem é o programa do computador.' : null)
 /** What can be seen before the person is cut out. */
 export const withoutPerson = (grade: Grade): Grade => ({ ...grade, layers: grade.layers.map(layer => (usesPerson(layer.mask) ? { ...layer, enabled: false } : layer)) })
 
@@ -235,8 +235,8 @@ export const followed = (part: MaskPart, { keys, values, unseen }: MaskPart): Ma
 }
 /** `skin`: asked from the form of the skin, where there is no window in the hand. */
 export function followProblem({ reason, message }: FollowReport, skin = false): string {
-  if (reason === 'too-many-losses') return `O rosto some e volta vezes demais neste trecho para uma janela só. ${skin ? 'Volte às camadas e divida o trecho, ou escolha «Na pessoa inteira».' : 'Divida o trecho e siga o rosto em cada parte, ou mova a janela à mão com quadros-chave.'}`
-  if (skin && (reason === 'more-than-one' || reason === 'no-face')) return `${reason === 'no-face' ? 'O programa não achou o rosto sozinho.' : 'Há mais de um rosto neste trecho.'} Volte às camadas, ponha uma janela redonda no rosto certo, siga o rosto dela e depois escolha essa janela aqui.`
+  if (reason === 'too-many-losses') return `O rosto some e volta vezes demais neste trecho para uma janela só. ${skin ? 'Feche esta proposta e divida o trecho, ou escolha «Na pessoa inteira».' : 'Divida o trecho e siga o rosto em cada parte, ou mova a janela à mão com quadros-chave.'}`
+  if (skin && (reason === 'more-than-one' || reason === 'no-face')) return `${reason === 'no-face' ? 'O programa não achou o rosto sozinho.' : 'Há mais de um rosto neste trecho.'} Feche esta proposta, ponha uma janela redonda no rosto certo, siga o rosto dela e depois escolha essa janela aqui.`
   return { 'more-than-one': 'Há mais de um rosto neste trecho. Vá ao primeiro quadro, ponha a janela no rosto certo e use «Seguir o rosto desta janela».',
     'no-face': 'O rosto aparece em menos de um terço do trecho. Ponha a janela nele e use «Seguir o rosto desta janela», ou mova a janela à mão com quadros-chave.',
     'internal-cut': 'A gravação muda de cena dentro do trecho. Divida o trecho nesse ponto e siga o rosto em cada parte.' }[reason ?? ''] ?? message ?? 'Não deu para seguir o rosto.'

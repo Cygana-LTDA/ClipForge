@@ -74,7 +74,7 @@ export default function ColorMesh({ layer, specs, refusal, refused, change, onRe
   const home = meshHome(point, columns)
   const words = `${hueName(home.hue)}, ${ringNames[point.row] ?? `anel ${point.row + 1}`}`
   return <div className="color-mesh">
-    <p className="color-note">Arraste uma cor: em volta do círculo muda o tom, para fora ou para dentro muda a intensidade. O centro é o cinza.</p>
+    <p className="color-note">Arraste uma cor: em volta do círculo muda o tom, para fora ou para dentro muda a força. O centro é o cinza.</p>
     <div className="color-disc color-mesh-box" ref={box}
       onPointerDown={event => {
         if (event.button !== 0) return
@@ -96,7 +96,7 @@ export default function ColorMesh({ layer, specs, refusal, refused, change, onRe
           return <circle key={`${row}:${column}`} cx={x * 100} cy={y * 100} r={1.3} data-refused={(refused?.row === row && refused.column === column) || undefined} />
         }))}
       </svg>
-      <DragHandle box={box} shape="node" selected at={at(point)} label={`Ponto da malha: ${words}`} now={own.hue} min={specs.hue.min} max={specs.hue.max}
+      <DragHandle box={box} shape="node" selected at={at(point)} label={`Cor: ${words}`} now={own.hue} min={specs.hue.min} max={specs.hue.max}
         text={`giro ${written(own.hue)}°, intensidade ${written(own.saturation)}`} onStart={() => { held.current = grids }}
         onDrag={({ x, y }) => { if (held.current) move({ start: held.current, point, to: meaning(x, y, point) }) }} onEnd={() => { held.current = null }}
         onNudge={(right, up) => move({ start: grids, point, to: { hue: own.hue - right, saturation: own.saturation + up * .02 } })}
@@ -106,24 +106,24 @@ export default function ColorMesh({ layer, specs, refusal, refused, change, onRe
       <p>{refused ? 'Assim uma cor passaria por cima da outra, no ponto em vermelho.' : refusal}</p>
       <div className="color-row">
         {refused && <button type="button" className="mini-button" disabled={!last || reach >= farthest}
-          onClick={() => { setReach(reach + 1); if (last) move(last, reach + 1) }}>Levar mais vizinhos junto</button>}
-        {onRestore && <button type="button" className="mini-button" onClick={onRestore}>Voltar à última malha aceita</button>}
+          onClick={() => { setReach(reach + 1); if (last) move(last, reach + 1) }}>Levar mais cores vizinhas junto</button>}
+        {onRestore && <button type="button" className="mini-button" onClick={onRestore}>Voltar à última cor aceita</button>}
       </div>
     </div>}
     <div className="color-pair">
-      <label>Cor do ponto<select value={point.column} onChange={event => setPoint({ ...point, column: Number(event.target.value) })}>
+      <label>Qual cor<select value={point.column} onChange={event => setPoint({ ...point, column: Number(event.target.value) })}>
         {every(columns).map(column => <option key={column} value={column}>{hueName(meshHome({ row: 0, column }, columns).hue)}</option>)}
       </select></label>
-      <label>Intensidade do ponto<select value={point.row} onChange={event => setPoint({ ...point, row: Number(event.target.value) })}>
+      <label>Força dela hoje<select value={point.row} onChange={event => setPoint({ ...point, row: Number(event.target.value) })}>
         {every(rows).map(row => <option key={row} value={row}>{ringNames[row] ?? `anel ${row + 1}`}</option>)}
       </select></label>
-      <label>Giro (°)<ColorNumber label="Giro do ponto, em graus" value={own.hue} min={specs.hue.min} max={specs.hue.max} step={stepOf(specs.hue)}
+      <label>Trocar o tom (°)<ColorNumber label="Quanto o tom muda, em graus" value={own.hue} min={specs.hue.min} max={specs.hue.max} step={stepOf(specs.hue)}
         onChange={hue => move({ start: grids, point, to: { hue, saturation: own.saturation } })} /></label>
-      <label>Multiplica a intensidade<ColorNumber label="Quanto multiplica a intensidade do ponto" value={own.saturation} min={specs.saturation.min} max={specs.saturation.max} step={.05}
+      <label>Multiplicar a força<ColorNumber label="Quanto multiplica a força da cor" value={own.saturation} min={specs.saturation.min} max={specs.saturation.max} step={.05}
         onChange={saturation => move({ start: grids, point, to: { hue: own.hue, saturation } })} /></label>
     </div>
-    <label className="color-reach">Vizinhos que vão junto<input type="range" min={0} max={farthest} step={1} value={reach} aria-valuetext={reach ? `até ${reach} de distância` : 'nenhum'}
+    <label className="color-reach">Cores vizinhas que vão junto<input type="range" min={0} max={farthest} step={1} value={reach} aria-valuetext={reach ? `até ${reach} de distância` : 'nenhum'}
       onChange={event => setReach(event.target.valueAsNumber)} /><output>{reach || 'nenhum'}</output></label>
-    <button type="button" className="mini-button" disabled={!layer.grids} onClick={() => { setLast(null); const { grids: _, ...rest } = layer; change(rest) }}>Zerar a malha</button>
+    <button type="button" className="mini-button" disabled={!layer.grids} onClick={() => { setLast(null); const { grids: _, ...rest } = layer; change(rest) }}>Zerar</button>
   </div>
 }

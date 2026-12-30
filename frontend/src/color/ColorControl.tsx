@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import SequenceCurveField from '../sequence/base/SequenceCurveField'
 import type { FinishCapabilities, FinishKey, FinishParameter } from '../sequence/base/sequenceAssembly'
-import { controlName, isMoving, resetValue, setKeys, setValue, stepOf, STRENGTH, tidy, toggleMoving, unitName, valueAt, written } from './sequenceColor'
+import { controlName, isMoving, resetValue, setKeys, setValue, stepOf, STRENGTH, technicalName, tidy, toggleMoving, unitName, valueAt, written } from './sequenceColor'
 import type { ColorLayer } from './sequenceColor'
 
 /** What every control of a layer needs: the layer, where to put the changed one, and the frame on the clock of the keys. */
@@ -41,7 +41,7 @@ function KeyFrame({ value, min, max, taken, onChange }: { value: number; min: nu
 
 export function MoveButton({ name, moving, disabled, onClick }: { name: string; moving: boolean; disabled: boolean; onClick: () => void }) {
   return <button type="button" className="color-icon" aria-pressed={moving} disabled={disabled && !moving} onClick={onClick}
-    aria-label={moving ? `Parar a animação: ${name}` : `Animar: ${name}`} title={moving ? 'Parar a animação e ficar com o valor deste quadro' : 'Animar: cria um quadro-chave aqui'}>
+    aria-label={moving ? `Parar de mudar com o tempo: ${name}` : `Mudar com o tempo: ${name}`} title={moving ? 'Parar de mudar com o tempo e ficar com o valor de agora' : 'Mudar com o tempo: marca o valor de agora neste momento'}>
     <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 11 6 6 11 1 6Z" /></svg>
   </button>
 }
@@ -64,7 +64,7 @@ export function ColorControl({ layer, clock, change, canMove, name, spec, label 
   const reset = () => change(resetValue(layer, name, spec))
   const set = (next: number) => change(setValue(layer, name, next / scale, spec, clock))
   return <div className="color-control" data-moving={moving || undefined}>
-    <label htmlFor={id}>{label}{unit && <small> {unit}</small>}</label>
+    <label htmlFor={id}>{label}{unit && <small> {unit}</small>}{label === controlName(name) && technicalName(name) && <small className="color-technical"> {technicalName(name)}</small>}</label>
     <input id={id} type="range" data-gesture="" data-hue={(spec.unit === 'deg' && spec.max - spec.min > 300) || undefined} min={min} max={max} step={step} value={value}
       aria-valuetext={`${written(value)} ${unit}`} onChange={event => set(event.target.valueAsNumber)} onDoubleClick={reset} />
     <ColorNumber label={`${label}, valor`} value={value} min={min} max={max} step={step} onChange={set} />
@@ -82,8 +82,8 @@ export function ColorKeys({ layer, clock, change, offset, length, where, specs, 
   const moving = Object.entries(layer.keys ?? {})
   if (!moving.length) return null
   return <details className="color-keys" open>
-    <summary>Quadros-chave</summary>
-    <p>Mudar um controle que se move grava um quadro-chave no quadro que está na tela.</p>
+    <summary>Pontos no tempo <small className="color-technical">Keyframes</small></summary>
+    <p>Mexer num controle que muda com o tempo marca um ponto no momento que está na tela.</p>
     {moving.map(([name, points]) => {
       const spec = name === STRENGTH ? { ...specs[name], unit: '' } : specs[name]
       if (!spec) return null
@@ -93,12 +93,12 @@ export function ColorKeys({ layer, clock, change, offset, length, where, specs, 
         <legend>{controlName(name)}</legend>
         {points.map((point, index) => {
           const next = points[index + 1]
-          const place = `quadro-chave ${index + 1} de ${controlName(name)}`
+          const place = `ponto ${index + 1} de ${controlName(name)}`
           return <div className="finish-key color-key" key={index} data-now={point.frame === clock || undefined}>
             <label>Quadro {where}<KeyFrame value={point.frame - offset} min={-offset} max={length - 1} taken={points.map(({ frame }) => frame - offset)} onChange={frame => edit(index, { frame: frame + offset })} /></label>
             <label>Valor<ColorNumber label={`Valor do ${place}`} value={point.value} min={spec.min} max={spec.max} step={stepOf(spec)}
               onChange={value => { if (value >= spec.min && value <= spec.max) edit(index, { value }) }} /></label>
-            <SequenceCurveField label="Curva até a próxima chave" value={point.curve} simple={capabilities.curves} shapes={capabilities.motion.curves}
+            <SequenceCurveField label="Passagem até o próximo ponto" value={point.curve} simple={capabilities.curves} shapes={capabilities.motion.curves}
               stretch={next ? { from: written(point.value), to: written(next.value), frames: next.frame - point.frame, now: null } : null} onChange={curve => edit(index, { curve })} />
             <div className="color-row">
               <button type="button" className="mini-button" disabled={point.frame < offset || point.frame >= offset + length} aria-label={`Ir para o ${place}`}

@@ -12,7 +12,7 @@ export default function ColorWork({ mode, work: { work, failure, cancel } }: { m
 function Running({ title, text, progress, since, onCancel }: { title: string; text: string; progress: number; since: number; onCancel: () => void }) {
   const [now, setNow] = useState(since)
   const box = useRef<HTMLDivElement>(null)
-  // It may enter below what the panel shows, and then nothing would seem to have happened.
+  // It may enter below what the area shows, and then nothing would seem to have happened.
   useEffect(() => { box.current?.scrollIntoView({ block: 'nearest' }) }, [])
   useEffect(() => {
     const clock = setInterval(() => setNow(Date.now()), 500)

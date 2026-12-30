@@ -18,7 +18,7 @@ export function followTime(frames: number): string {
 
 /**
  * The two readings that a mask may need, which take a while and wait in the queue of the machine (docs/index.html#cor-mascaras): following a face and cutting
- * the person out. One at a time in the panel, with its progress, its failure and the way to stop it.
+ * the person out. One at a time in the area, with its progress, its failure and the way to stop it.
  */
 export function useSegmentWork(path: string, revisionId: string, blocks: number) {
   const [fps, setFps] = useState<number>()
@@ -28,7 +28,7 @@ export function useSegmentWork(path: string, revisionId: string, blocks: number)
   const [failure, setFailure] = useState<{ mode: WorkMode; text: string } | null>(null)
   const running = useRef<{ mode: WorkMode; controller: AbortController } | null>(null)
 
-  // A cut-out goes on without the panel, because it is kept for the next time. Nobody would be here to receive a face.
+  // A cut-out goes on without the area, because it is kept for the next time. Nobody would be here to receive a face.
   useEffect(() => () => {
     const now = running.current
     now?.controller.abort(now.mode === 'mask-follow' ? GAVE_UP : undefined)

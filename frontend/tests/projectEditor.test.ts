@@ -9,7 +9,7 @@ let opened = 0
 /** `at`: the anchor of the panel. The number makes each address new, or the browser would only change the anchor of the page that is open. */
 const open = async (query = '', at = 'editing-renders') => { await page.open(`?n=${++opened}${query}#${at}`); await page.until('document.querySelector("#editing-renders")') }
 if (browser) {
-  // Here, as in colorPanel.test.ts: the time that the browser takes to start is not of the first test.
+  // Here, as in colorArea.test.ts: the time that the browser takes to start is not of the first test.
   page = await openPage('projectEditor.tsx')
   after(() => page.close())
   await open()

@@ -30,8 +30,8 @@ export type Marking = {
 }
 
 /**
- * The automatic colour of the panel (docs/index.html#cor-tela): what was asked, what was marked, the reading that is running and the proposals. Nothing
- * here changes the colour: who accepts is the person, and then the panel writes ordinary layers.
+ * The automatic colour of the area (docs/index.html#cor-tela): what was asked, what was marked, the reading that is running and the proposals. Nothing
+ * here changes the colour: who accepts is the person, and then the area writes ordinary layers.
  */
 export function useColorAuto({ path, revisionId, segmentId, order, gradeOf, windowFor }: {
   path: string; revisionId: string; segmentId: string | null

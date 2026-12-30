@@ -51,7 +51,8 @@ export default function ColorMarker({ marking, sourceOf, onCancel }: { marking: 
       {pair && <>
         <fieldset><legend>O que há nas duas marcas?</legend>
           {(Object.keys(subjectNames) as Subject[]).map(key => <label key={key} className="assembly-check">
-            <input type="radio" name="subject" checked={subject === key} onChange={() => setSubject(key)} /><span>{subjectNames[key].name}<small> {subjectNames[key].about}</small></span></label>)}
+            <input type="radio" name="subject" checked={subject === key} onChange={() => setSubject(key)} /><span>{subjectNames[key].name}</span></label>)}
+          <small>{subjectNames[subject].about}</small>
         </fieldset>
         <label className="color-marker-name">Nome da marca<input value={typed} maxLength={60} placeholder={own} onChange={event => setTyped(event.target.value)} />
           {repeated && <span className="color-bad" role="alert">Já há uma marca com este nome.</span>}</label>
@@ -103,7 +104,7 @@ function MarkPicture({ title, source, draft: { at, region }, onDraft }: { title:
   }
   const says = here && `Marca de ${percent(here.width)} por ${percent(here.height)} da imagem, a ${percent(here.x)} da esquerda e ${percent(here.y)} do alto`
   const corners = here && [{ x: here.x, y: here.y }, { x: here.x + here.width, y: here.y + here.height }]
-  return <figure className="color-mark-pane">
+  return <figure className="color-mark-pane" title={title}>
     <figcaption>{title}</figcaption>
     <div className="color-mark-stage">
       <div className="color-picture" ref={box} data-dropping="" aria-label={`Quadro: ${title}`} role="group" style={picture ? { aspectRatio: picture.ratio, '--picture-ratio': picture.ratio } as React.CSSProperties : undefined}

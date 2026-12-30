@@ -1,4 +1,4 @@
-import type { Operation, SequenceDocument } from '../sequence/base/sequenceAssembly'
+import type { SequenceDocument } from '../sequence/base/sequenceAssembly'
 import { clamp, gradeText, isTouched, layerTitle } from './sequenceColor.ts'
 import type { RequestError } from '../shared/projectMedia'
 import type { ColorLayer, Grade } from './sequenceColor'
@@ -17,6 +17,11 @@ export type Pair = { name: string; subject: Subject; reference: Region; shot: Re
 /** What was marked in one segment, for the white and for the skin. */
 export type Marks = { neutral?: Region; skin?: Region }
 export type Task = 'auto' | 'match' | 'skin'
+export const autoTasks: Record<Task, { title: string; technical: string; about: string; measure: string }> = {
+  auto: { title: 'Corrigir sozinho', technical: 'Auto Color', about: 'Mede cada trecho e propõe números para o branco, a luz e o contraste. Uma imagem boa não recebe nada.', measure: 'Medir e propor' },
+  match: { title: 'Igualar a cor de outro trecho', technical: 'Color Match', about: 'Aproxima a cor dos trechos marcados da cor do trecho que você disser que está certo, deste projeto ou de outro.', measure: 'Comparar e propor' },
+  skin: { title: 'Acertar a pele', technical: 'Skin Tone', about: 'Você marca a pele, e o programa propõe o branco que a deixa natural. Não há uma cor de pele certa: se ela já está boa, nada é proposto.', measure: 'Medir e propor' },
+}
 
 export type ProposedControl = { name: string; value: number; reason: string; confidence: number }
 type Difference = { before: number; after: number }
@@ -73,7 +78,7 @@ export const MOST_PAIRS = 8
 
 /** The colour as it is now, saved or not. Without layers it says that there is none, which is not the same as leaving it out. */
 const sent = (grade: Grade): Grade => ({ ...grade, layers: grade.layers.filter(isTouched) })
-/** As it goes to be measured: the notes of the answer call a layer by its name or, without one, by its id, which nobody sees in the panel. */
+/** As it goes to be measured: the notes of the answer call a layer by its name or, without one, by its id, which nobody sees in the area. */
 const named = (grade: Grade): Grade => { const { layers, ...rest } = sent(grade); return { ...rest, layers: layers.map(layer => (layer.name ? layer : { ...layer, name: layerTitle(layer).slice(0, 60).trim() })) } }
 const given = (marks: Marks = {}) => ({ ...(marks.neutral && { neutral: marks.neutral }), ...(marks.skin && { skin: marks.skin }) })
 
@@ -93,7 +98,7 @@ export const skinBody = ({ segmentId, grade }: Shot, marks: Marks, reference?: (
 export function measureRefusal(document: SequenceDocument, segmentId: string, old: boolean): string | null {
   const entry = document.assembly?.segments.find(item => item.input.id === segmentId)
   if (entry && !entry.video) return 'não tem imagem'
-  return old ? 'usa brilho, contraste ou saturação antigos: abra a cor dele e passe para o ajuste novo' : null
+  return old ? 'usa os controles antigos de brilho e contraste: escolha esse trecho e passe para o ajuste novo' : null
 }
 
 // ---- The answer ----------------------------------------------------------------------------------------------------------
@@ -138,12 +143,3 @@ export function differenceText({ before, after }: Difference): { text: string; w
   const worse = tenth(after) > tenth(before)
   return { text: `diferença de ${tenths(before)} para ${tenths(after)}: ${worse ? 'piorou' : tenth(after) < tenth(before) ? 'mais parecida' : 'igual'}`, worse }
 }
-
-// ---- What goes to the other segments ----------------------------------------------------------------------------------------
-
-/** What the panel keeps for undo: the colour of the segment that is open and the ones that other segments received here and still have to be saved. */
-export type PanelColors = { own: Grade; others: Record<string, Grade> }
-export const panelText = ({ own, others }: PanelColors) => JSON.stringify({ own, others })
-/** The batch as it will be when these colours are saved, for whoever asks what a segment has. */
-export const withOthers = (batch: Operation[], others: Record<string, Grade>, operation: (id: string, grade: Grade) => Operation): Operation[] =>
-  (Object.keys(others).length ? [...batch, ...Object.entries(others).map(([id, grade]) => operation(id, grade))] : batch)

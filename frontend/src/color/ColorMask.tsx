@@ -48,25 +48,24 @@ export default function ColorMask(props: Props) {
     onDropping(type === 'range')
   }
   const offered = Object.keys(known.types)
-  return <details className="color-mask" open={parts.length > 0 || undefined}>
-    <summary>Onde esta camada age (Mask) <small>{parts.length ? `${parts.length} ${parts.length === 1 ? 'parte' : 'partes'}${mask!.invert ? ', pelo avesso' : ''}` : 'na imagem inteira'}</small></summary>
+  return <div className="color-mask">
     {!mask ? <>
       <p className="color-note">Escolha uma parte da imagem, e o resto fica como está.</p>
-      <ul className="color-choices">{offered.map(type => <li key={type}><button type="button" onClick={() => add(type)}>{maskNames[type]?.name ?? type}{maskNames[type] && ` (${maskNames[type].english})`}<small>{maskNames[type]?.about}</small></button></li>)}
-        {known.types.ellipse && <li><button type="button" disabled={Boolean(props.work.work)} onClick={() => onFollow(false)}>Rosto, seguido sozinho (Face Tracking)<small>Acha o rosto e faz a janela andar com ele. Leva {followTime(props.length)}, mais a espera na fila.</small></button></li>}</ul>
+      <ul className="color-choices">{offered.map(type => <li key={type}><button type="button" onClick={() => add(type)}>{maskNames[type]?.name ?? type}<small>{maskNames[type]?.about} {maskNames[type]?.english}</small></button></li>)}
+        {known.types.ellipse && <li><button type="button" disabled={Boolean(props.work.work)} onClick={() => onFollow(false)}>Rosto, seguido sozinho<small>Acha o rosto e faz a janela andar com ele. Leva {followTime(props.length)}, mais a espera na fila. Face Tracking</small></button></li>}</ul>
       <ColorWork mode="mask-follow" work={props.work} />
     </> : <>
       <div className="color-row">
-        <button type="button" className="mini-button" aria-pressed={seen} onClick={() => onSee(!seen)} title="Branco: a camada age inteira. Preto: não age">Ver a máscara</button>
-        <button type="button" className="mini-button" onClick={() => { onDrawing(false); onDropping(false); onSee(false); change(putParts(layer, [])) }}>Tirar a máscara</button>
+        <button type="button" className="mini-button" aria-pressed={seen} onClick={() => onSee(!seen)} title="Branco: o ajuste age inteiro. Preto: não age">Ver a parte escolhida</button>
+        <button type="button" className="mini-button" onClick={() => { onDrawing(false); onDropping(false); onSee(false); change(putParts(layer, [])) }}>Valer na imagem inteira</button>
       </div>
       <label className="assembly-check"><input type="checkbox" checked={Boolean(mask.invert)} onChange={event => change(invertMask(layer, event.target.checked))} />
-        <span>Pelo avesso (Invert)<small> a camada age em tudo, menos aqui</small></span></label>
-      <ol className="color-parts" aria-label="Partes da máscara">{parts.map(part => {
+        <span>Pelo avesso<small> age em tudo, menos aqui</small></span></label>
+      <ol className="color-parts" aria-label="Partes da imagem">{parts.map(part => {
         const title = partTitle(mask, part)
         return <li key={part.id} data-chosen={part === chosen || undefined}>
           <button type="button" aria-pressed={part === chosen} onClick={() => { onChoose(part.id); onDrawing(false); onDropping(false) }}>{title}{part !== parts[0] && <small>{(combineNames[part.combine ?? 'add'] ?? part.combine!).split(':')[0].toLowerCase()}</small>}</button>
-          <button type="button" className="mini-button" aria-label={`Tirar da máscara: ${title}`} title="Tirar esta parte" onClick={() => { onDrawing(false); onDropping(false); change(removePart(layer, part.id)) }}>×</button></li>
+          <button type="button" className="mini-button" aria-label={`Tirar a parte: ${title}`} title="Tirar esta parte" onClick={() => { onDrawing(false); onDropping(false); change(removePart(layer, part.id)) }}>×</button></li>
       })}</ol>
       <details className="color-add" ref={adding} onKeyDown={event => { if (event.key === 'Escape' && adding.current?.open) { event.preventDefault(); event.stopPropagation(); adding.current.open = false } }}>
         <summary className="mini-button" aria-disabled={full || undefined}>Juntar outra parte</summary>
@@ -75,7 +74,7 @@ export default function ColorMask(props: Props) {
       {chosen && known.types[chosen.type] ? <Part key={chosen.id} {...props} part={chosen} kind={known.types[chosen.type]} title={partTitle(mask, chosen)} first={chosen === parts[0]} />
         : chosen && <p>Esta versão da tela não conhece a parte «{chosen.type}». Ela fica como está.</p>}
     </>}
-  </details>
+  </div>
 }
 
 function Part({ part, kind, title, first, layer, known, clock, change, offset, length, onGo, drawing, onDrawing, dropping, onDropping, dropNote, uncut, onCut, onFollow, work }: Props & { part: MaskPart; kind: MaskKind; title: string; first: boolean }) {
@@ -108,7 +107,7 @@ function Part({ part, kind, title, first, layer, known, clock, change, offset, l
       {!part.values && <p className="color-note">Sem apontar uma cor, a faixa pega todas.</p>}
     </>}
     {part.type === 'person' && (work.work?.mode === 'person-mask' || uncut ? <div className="color-card">
-      <p><strong>Falta recortar a pessoa neste trecho.</strong> Até lá, esta camada não aparece na prévia. Leva {work.personTime}, mais a espera na fila, e é uma vez só: depois fica guardado.</p>
+      <p><strong>Falta recortar a pessoa neste trecho.</strong> Até lá, este ajuste não aparece na prévia. Leva {work.personTime}, mais a espera na fila, e é uma vez só: depois fica guardado.</p>
       <ColorWork mode="person-mask" work={work} />
       {work.work?.mode !== 'person-mask' && <div className="color-row"><button type="button" className="primary" disabled={busy} onClick={onCut}>Recortar a pessoa</button></div>}
     </div> : <p className="color-note">Pega todas as pessoas que aparecem, sem separar uma da outra.</p>)}
@@ -133,13 +132,13 @@ function WindowKeys({ part, put, clock, offset, length, onGo, title, kind, editi
   return <>
     <div className="color-window-path"><MoveButton name={`lugar e tamanho, ${title}`} moving={path} disabled={!editing.canMove} onClick={() => put(togglePath(part, kind, clock))} />
       <span>{path ? 'O lugar e o tamanho mudam com o tempo' : 'Mudar o lugar e o tamanho com o tempo'}</span></div>
-    {!editing.canMove && <p className="color-note">Só um trecho de até 2 minutos pode ter janela em movimento. Divida o trecho para animar.</p>}
+    {!editing.canMove && <p className="color-note">Só um trecho de até 2 minutos pode ter janela em movimento. Divida o trecho antes.</p>}
     {isMovingWindow(part) && <>
-      <p className="color-note">{frames.length} {frames.length === 1 ? 'quadro-chave' : 'quadros-chave'}. Mover a janela grava um no quadro que está na tela.</p>
-      <div className="color-row" role="group" aria-label={`Quadros-chave da ${title.toLowerCase()}`}>
+      <p className="color-note">{frames.length} {frames.length === 1 ? 'ponto no tempo' : 'pontos no tempo'}. Mover a janela marca um no momento que está na tela.</p>
+      <div className="color-row" role="group" aria-label={`Pontos no tempo da ${title.toLowerCase()}`}>
         <button type="button" className="mini-button" disabled={before === undefined} onClick={() => onGo(before! - offset)}>Anterior</button>
         <button type="button" className="mini-button" disabled={after === undefined} onClick={() => onGo(after! - offset)}>Próximo</button>
-        <button type="button" className="mini-button" disabled={!here || frames.length < 2} onClick={() => put(dropKeys(part, clock))}>Apagar o deste quadro</button>
+        <button type="button" className="mini-button" disabled={!here || frames.length < 2} onClick={() => put(dropKeys(part, clock))}>Apagar o de agora</button>
       </div></>}
     {part.unseen && part.unseen.length > 0 && <div className="color-card is-warning"><p><strong>O rosto não foi visto em {part.unseen.length === 1 ? 'uma parte' : `${part.unseen.length} partes`} do trecho.</strong> Ali a janela espera parada. Confira e, se precisar, mova à mão.</p>
       <ul>{part.unseen.map(gap => { const [from, to] = [Math.max(0, gap.startFrame - offset), Math.min(length, gap.endFrame - offset) - 1]

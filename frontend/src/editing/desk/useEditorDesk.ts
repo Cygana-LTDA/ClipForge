@@ -7,7 +7,7 @@ import type { FormOpening, GestureAct, Tool, ToolGroup } from '../../sequence/to
 import { anchorLink, checkAnchor, cutsAnchors, placeOf } from './deskArea'
 import { useSourcePlayer } from './useSourcePlayer'
 
-const dockNames: DockName[] = ['stage', 'shelf', 'options', 'changes', 'pending', 'timeline', 'color', 'check', 'review']
+const dockNames: DockName[] = ['stage', 'shelf', 'options', 'changes', 'pending', 'timeline', 'color', 'adjust', 'check', 'review']
 const opensShelf = (tool?: Tool) => Boolean(tool && 'shelf' in tool.opens)
 /** What only makes sense with sound in the recording. */
 const needsSound = ['voice', 'mix-track', 'sound-fade', 'voice-comparison', 'audio-recovery', 'pauses', 'word-captions']
@@ -30,6 +30,7 @@ export function useEditorDesk(project: Project | null) {
   const [changes, showChanges] = useState(false)
   const [version, setVersion] = useState<VersionState>({ kind: 'loading' })
   const [searching, setSearching] = useState(false)
+  const [wholeColour, setWholeColour] = useState(false)
 
   // A link inside the page changes only the anchor: what it names opens, also over what the person had open.
   const anchor = new URL(location).hash
@@ -83,6 +84,7 @@ export function useEditorDesk(project: Project | null) {
       return
     }
     if ('cuts' in opens) { go(cutsAnchors[opens.cuts]); return }
+    if (id === 'color' || id === 'color-all') setWholeColour(id === 'color-all')
     if ('area' in opens) { go(areas.find(item => item.id === opens.area)!.anchor); return }
     if ('review' in opens) { openCheck(opens.review); return }
     setTool(id)
@@ -111,9 +113,9 @@ export function useEditorDesk(project: Project | null) {
   const sourceSeconds = project?.durationSeconds ?? 0
   const sourceSize = useMemo(() => ({ width: project?.width ?? 0, height: project?.height ?? 0 }), [project?.width, project?.height])
   const desk = useMemo<Desk>(() => ({
-    area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, showChanges, view, showView, sourceSeconds, sourceSize,
+    area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, showChanges, view, showView, wholeColour, setWholeColour, sourceSeconds, sourceSize,
     source: player.clock, inspectSource: player.inspect, setVersion, setGestures,
-  }), [area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, view, sourceSeconds, sourceSize, player.clock, player.inspect, setGestures])
+  }), [area, docks, tool, openTool, form, claimFocus, selection, select, check, openCheck, changes, view, wholeColour, sourceSeconds, sourceSize, player.clock, player.inspect, setGestures])
 
   /** Why a tool cannot be used now, or nothing. */
   const unavailable = useCallback((asked: Tool) => {

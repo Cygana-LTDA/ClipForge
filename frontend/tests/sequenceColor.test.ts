@@ -139,7 +139,7 @@ test('a style is a copy: it counts from the start of the segment and leaves the 
   assert.deepEqual(style.layers.map(layer => [layer.id, layer.keys?.exposure[0].frame]), [['a', 5]])
   assert.equal((color.styleOf(mine, 20, true, capabilities) as Grade).layers.length, 2)
   assert.match(color.styleOf(mine, 30, false, capabilities) as string, /começa antes/)
-  assert.match(color.styleOf(grade(log, { id: 'b', type: 'adjust' }), 0, false, capabilities) as string, /Não há camada/)
+  assert.match(color.styleOf(grade(log, { id: 'b', type: 'adjust' }), 0, false, capabilities) as string, /Não há cor para guardar/)
 
   const there = grade(log, { id: 'a', type: 'sepia' })
   const ids = (result: Grade | string) => (result as Grade).layers.map(layer => layer.id)
@@ -403,18 +403,18 @@ test('only a conversion loses what belongs to a style', () => {
   const layer = { id: 'l', type: 'lut', options: { role: 'creative' }, blend: 'multiply', input: 'base', strength: .5, keys: { strength: [{ frame: 0, value: 1, curve: 'linear' as const }] }, mask: { parts: [] } } as unknown as Grade['layers'][number]
   assert.deepEqual(color.asConversion(layer, capabilities), { layer, left: [] })
   const made = color.asConversion({ ...layer, options: { role: 'technical' } }, capabilities)
-  assert.deepEqual(made, { layer: { id: 'l', type: 'lut', options: { role: 'technical' } }, left: ['o modo de mistura', '«Ler a imagem original»', 'a máscara', 'a força'] })
+  assert.deepEqual(made, { layer: { id: 'l', type: 'lut', options: { role: 'technical' } }, left: ['o jeito de juntar', '«Partir da imagem original»', 'a parte escolhida da imagem', 'a força'] })
   assert.deepEqual(color.asConversion(technical, capabilities).left, [])
 })
 
-test('a refusal of the server is about a layer by its name, and says what to do in the words of the panel', () => {
+test('a refusal of the server is about a layer by its name, and says what to do in the words of the screen', () => {
   const of = grade({ id: 'a', type: 'sepia', input: 'base' }, { ...technical, name: 'Da câmera' }, { id: 'b', type: 'adjust', name: 'Pele: fim', input: 'base' })
   const refused = (code: string, values?: Record<string, string | number>, layer = 'b') => refusalOf({ message: 'Do servidor.', refusal: { code, layer, values } }, of)
   const two = refused('two-bases', { table: technical.id })
   assert.equal(two.layer?.id, 'b')
-  assert.match(two.text, /^«Pele: fim» e uma camada mais acima .* a LUT técnica «Da câmera» fica entre as duas/)
-  assert.match(refused('base-after-mask').text, /«Pele: fim» só pode ler a imagem original com o modo de mistura normal/)
-  assert.deepEqual(refused('out-of-range', { control: 'exposure', min: -4, max: 4, unit: 'stops' }), { layer: of.layers[2], text: '«Pele: fim»: «Exposição (Exposure)»: use um valor entre -4 e 4.' })
+  assert.match(two.text, /^«Pele: fim» e um ajuste mais acima .* o arquivo que converte a gravação \(«Da câmera»\) fica entre os dois/)
+  assert.match(refused('base-after-mask').text, /«Pele: fim» só pode partir da imagem original no jeito de juntar comum/)
+  assert.deepEqual(refused('out-of-range', { control: 'exposure', min: -4, max: 4, unit: 'stops' }), { layer: of.layers[2], text: '«Pele: fim»: «Luz»: use um valor entre -4 e 4.' })
   assert.equal(refused('base-under-halation').halation, true)
   assert.deepEqual(refusalOf({ message: 'A gravação sumiu.' }, of), { text: 'A gravação sumiu.' })
 })

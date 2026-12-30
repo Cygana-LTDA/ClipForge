@@ -12,30 +12,30 @@ const text = (code: string, values?: Data['values'], place: Partial<Data> = {}) 
 
 test('a refusal is a sentence with the names, the scale and the comma of the screen', () => {
   const correction = { layer: 'correcao' }
-  assert.equal(text('hue-folds', { control: 'hueHue' }, correction), '«Correção»: «Mudar o tom de uma cor (Hue vs. Hue)»: a curva desce tão depressa que um matiz passaria por cima do outro. Diminua o deslocamento ou afaste os pontos.')
-  assert.equal(text('mask-order', { from: 'lumaStart', to: 'lumaEnd' }, { ...correction, part: 'faixa-de-cor-2' }), '«Correção»: na máscara, «Faixa de cor 2»: «Brilho: mínimo» precisa ser menor ou igual a «Brilho: máximo».')
-  assert.equal(text('lut-missing', undefined, correction), '«Correção»: a LUT importada não está neste computador. Importe o arquivo de novo.')
+  assert.equal(text('hue-folds', { control: 'hueHue' }, correction), '«Correção»: «Trocar o tom de uma cor»: a curva desce tão depressa que uma cor passaria por cima da outra. Diminua o deslocamento ou afaste os pontos.')
+  assert.equal(text('mask-order', { from: 'lumaStart', to: 'lumaEnd' }, { ...correction, part: 'faixa-de-cor-2' }), '«Correção»: na parte da imagem «Faixa de cor 2»: «Brilho: mínimo» precisa ser menor ou igual a «Brilho: máximo».')
+  assert.equal(text('lut-missing', undefined, correction), '«Correção»: o arquivo de cor não está neste computador. Importe o arquivo de novo.')
   assert.equal(text('out-of-range', { control: 'strength', min: 0, max: 1, unit: 'factor' }, correction), '«Correção»: «Força»: use um valor entre 0 e 1.')
   // A mask is shown in percentage.
-  assert.equal(text('out-of-range', { control: 'feather', min: 0, max: 2, unit: 'side' }, { ...correction, part: 'faixa-de-cor' }), '«Correção»: na máscara, «Faixa de cor 1»: «Suavidade da borda»: use um valor entre 0 e 200%.')
-  assert.equal(text('out-of-range', { control: 'size', min: .2, max: 3 }, { part: 'halation' }), 'Halo (Halation): «Largura do halo»: use um valor entre 0,2 e 3.')
-  assert.equal(text('out-of-range', { control: 'master', min: 0, max: 1, axis: 'y' }, correction), '«Correção»: «Todos os canais (RGB)», em «Saída»: use um valor entre 0 e 1.')
-  assert.equal(text('curve-gap', { control: 'master', gap: .04, around: false }, correction), '«Correção»: «Todos os canais (RGB)»: os pontos vão da esquerda para a direita, com pelo menos 0,04 entre um e outro.')
-  assert.equal(text('conversion-takes', { what: 'mask' }, { layer: 'gravacao' }), '«Câmera» converte a imagem toda, por inteiro. Não aceita máscara.')
+  assert.equal(text('out-of-range', { control: 'feather', min: 0, max: 2, unit: 'side' }, { ...correction, part: 'faixa-de-cor' }), '«Correção»: na parte da imagem «Faixa de cor 1»: «Suavidade da borda»: use um valor entre 0 e 200%.')
+  assert.equal(text('out-of-range', { control: 'size', min: .2, max: 3 }, { part: 'halation' }), 'Halo nas luzes: «Largura do halo»: use um valor entre 0,2 e 3.')
+  assert.equal(text('out-of-range', { control: 'master', min: 0, max: 1, axis: 'y' }, correction), '«Correção»: «Luz e contraste», em «Depois»: use um valor entre 0 e 1.')
+  assert.equal(text('curve-gap', { control: 'master', gap: .04, around: false }, correction), '«Correção»: «Luz e contraste»: os pontos vão da esquerda para a direita, com pelo menos 0,04 entre um e outro.')
+  assert.equal(text('conversion-takes', { what: 'mask' }, { layer: 'gravacao' }), '«Câmera» converte a imagem toda, por inteiro. Não aceita parte da imagem.')
   assert.equal(text('request-field', { field: 'frame', sentence: 'Escolha um quadro de 0 a 89, onde este trecho tem imagem.' }), 'Escolha um quadro de 0 a 89, onde este trecho tem imagem.')
   assert.deepEqual(refusalOf({ message: '', refusal: { code: 'mesh-folds', layer: 'malha', values: { row: 2, column: 11 } } }, grade).mesh, { row: 2, column: 11 })
 })
 
 test('the colour of another project is said to be of it, and its layers are not taken for these', () => {
   const answer = refusalOf({ message: '', refusal: { code: 'reference-unconverted', layer: 'correcao', away: true, values: { reason: 'A câmera é ARRI.', guess: true } } }, grade)
-  assert.equal(answer.text, 'No projeto da referência: A câmera é ARRI. Falta converter para cor comum. Abra a cor desse trecho no projeto dele, converta, grave e escolha a versão nova. Se não for Log, marque «Quem gravou disse que não é Log».')
+  assert.equal(answer.text, 'No projeto da referência: A câmera é ARRI. Falta converter para cor comum. Abra esse trecho em «Cor», no projeto dele, converta e escolha aqui a versão nova. Se a câmera não gravou assim, marque «Quem gravou disse que não é Log».')
   assert.equal(answer.layer, undefined)
 })
 
 test('what the server did not explain with a code, or with one from a newer version, keeps its text', () => {
   assert.equal(reasonIn(new Error('O FFmpeg não abriu a gravação: iPhone 12.mov'), null, grade), 'O FFmpeg não abriu a gravação: iPhone 12.mov')
   assert.equal(text('from-tomorrow'), 'Do servidor.')
-  assert.equal(reasonIn(Object.assign(new Error('Do servidor.'), { refusal: { code: 'mask-parts', layer: 'correcao', values: { max: 8 } } }), null, grade), '«Correção»: a máscara tem de 1 a 8 partes.')
+  assert.equal(reasonIn(Object.assign(new Error('Do servidor.'), { refusal: { code: 'mask-parts', layer: 'correcao', values: { max: 8 } } }), null, grade), '«Correção»: escolha de 1 a 8 partes da imagem.')
 })
 
 test('every code of the server has a sentence, and every sentence a code', () => {

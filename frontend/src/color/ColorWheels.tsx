@@ -3,7 +3,7 @@ import DragHandle from '../shared/DragHandle'
 import { ColorNumber, MoveButton, ResetButton } from './ColorControl'
 import type { LayerEditing } from './ColorControl'
 import type { FinishParameter } from '../sequence/base/sequenceAssembly'
-import { controlName, isMoving, resetValue, setValue, stepOf, toggleMoving, valueAt, wheelChannels, wheelNumbers, wheelPlace, wheelReach, wheels, written } from './sequenceColor'
+import { controlName, technicalName, isMoving, resetValue, setValue, stepOf, toggleMoving, valueAt, wheelChannels, wheelNumbers, wheelPlace, wheelReach, wheels, written } from './sequenceColor'
 import type { ColorLayer } from './sequenceColor'
 
 /** The four wheels. The place in the circle is the colour that enters, the slider is the light, and the numbers say the same without a mouse. */
@@ -13,7 +13,7 @@ export default function ColorWheels(props: LayerEditing & { specs: Record<string
   </div>
 }
 
-const letters = { Red: 'R', Green: 'G', Blue: 'B' }
+const lights = { Red: 'Vermelho', Green: 'Verde', Blue: 'Azul' }
 
 function Wheel({ layer, clock, change, canMove, specs, wheel }: LayerEditing & { specs: Record<string, FinishParameter>; wheel: string }) {
   const box = useRef<HTMLDivElement>(null)
@@ -34,9 +34,9 @@ function Wheel({ layer, clock, change, canMove, specs, wheel }: LayerEditing & {
     change(names.reduce((changed, name, index) => setValue(changed, name, next[index], specs[name], clock), layer))
   }
   const reset = () => change(all.reduce((changed, name) => resetValue(changed, name, specs[name]), layer))
-  const text = place.x || place.y ? names.map((_, index) => `${letters[wheelChannels[index]]} ${written(numbers[index])}`).join(', ') : 'sem cor'
+  const text = place.x || place.y ? names.map((_, index) => `${lights[wheelChannels[index]].toLowerCase()} ${written(numbers[index])}`).join(', ') : 'sem cor'
   return <fieldset className="color-wheel" data-moving={moving || undefined}>
-    <legend>{label}</legend>
+    <legend>{label} <small className="color-technical">{technicalName(wheel)}</small></legend>
     <div className="color-wheel-tools">
       <MoveButton name={label} moving={moving} disabled={!canMove}
         onClick={() => change(all.filter(name => isMoving(layer, name) === moving).reduce((changed, name) => toggleMoving(changed, name, specs[name], clock), layer))} />
@@ -49,7 +49,7 @@ function Wheel({ layer, clock, change, canMove, specs, wheel }: LayerEditing & {
     <input type="range" data-gesture="" aria-label={`Luz da roda ${label}`} aria-valuetext={written(light)} min={specs[wheel].min} max={specs[wheel].max} step={stepOf(specs[wheel])} value={light}
       onChange={event => change(setValue(layer, wheel, event.target.valueAsNumber, specs[wheel], clock))} onDoubleClick={() => change(resetValue(layer, wheel, specs[wheel]))} />
     <div className="color-wheel-numbers">
-      {all.map((name, index) => <label key={name}><span aria-hidden="true">{index ? letters[wheelChannels[index - 1]] : 'Luz'}</span>
+      {all.map((name, index) => <label key={name}><span aria-hidden="true">{index ? lights[wheelChannels[index - 1]] : 'Luz'}</span>
         <ColorNumber label={index ? controlName(name) : `${label}, luz`} value={valueAt(layer, name, specs[name], clock)} min={specs[name].min} max={specs[name].max} step={stepOf(specs[name])}
           onChange={value => change(setValue(layer, name, value, specs[name], clock))} /></label>)}
     </div>

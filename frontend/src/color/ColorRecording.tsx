@@ -21,12 +21,12 @@ function saysOf({ transfer, primaries, bitDepth, make, model, maxContentLight }:
  * How the recording was made and the conversion ready to be accepted (docs/index.html#cor-tela). For HDR the file declares it, and Log is only a
  * guess: the person says which camera it was, and nothing is converted before a click.
  */
-export default function ColorRecording({ recording, conversions, others, skipped, all, onAll, onConvert, onRetry, onLibrary }: {
+export default function ColorRecording({ recording, conversions, others, skipped, onAll, onConvert, onRetry, onLibrary }: {
   recording: Recording; conversions: ColorLayer[]
   /** How many other segments of this recording can take the conversion, and the ones that cannot, with the reason. */
   others: number; skipped: string[]
-  /** The other segments are converted too when the colour is saved. */
-  all: boolean; onAll: (all: boolean) => void
+  /** Takes the conversion of this segment to the others. */
+  onAll: () => void
   onConvert: (layer: ColorLayer, all: boolean) => void
   onRetry: () => void; onLibrary: () => void
 }) {
@@ -38,10 +38,9 @@ export default function ColorRecording({ recording, conversions, others, skipped
   const { hint, source, layers, logLayers } = value
   const left = skipped.length > 0 && <details className="color-skipped"><summary>{skipped.length === 1 ? '1 trecho fica' : `${skipped.length} trechos ficam`} de fora</summary><ul>{skipped.map(line => <li key={line}>{line}</li>)}</ul></details>
   if (conversions.length) return <div className="color-card is-quiet">
-    <p>A gravação é convertida para vídeo comum em «{layerTitle(conversions[0])}», antes das outras camadas.</p>
-    {others > 0 && <label className="assembly-check"><input type="checkbox" checked={all} onChange={event => onAll(event.target.checked)} />
-      <span>Converter também {others === 1 ? 'o outro trecho' : `os outros ${others} trechos`} ao gravar<small> (só a conversão; o resto da cor de cada um fica como está)</small></span></label>}
-    {all && left}
+    <p>A gravação é convertida para vídeo comum em «{layerTitle(conversions[0])}», antes dos outros ajustes.</p>
+    {others > 0 && <div className="color-row"><button type="button" className="secondary" onClick={onAll}>Converter também {others === 1 ? 'o outro trecho' : `os outros ${others} trechos`}</button><small>Só a conversão: o resto da cor de cada um fica como está.</small></div>}
+    {others > 0 && left}
   </div>
 
   const accept = (layer: ColorLayer | undefined) => <div className="color-row">
@@ -52,21 +51,21 @@ export default function ColorRecording({ recording, conversions, others, skipped
   const rest = [NEEDS_TABLE, ...logLayers.map(layer => layer.options!.profile)].filter(name => !suggested.includes(name)).sort((a, b) => controlName(a).localeCompare(controlName(b)))
   const cameras = <>
     <label htmlFor={id}>Câmera e perfil da gravação</label>
-    <select id={id} value={profile} onChange={event => setProfile(event.target.value)}>
+    <select id={id} className="color-camera" value={profile} onChange={event => setProfile(event.target.value)}>
       <option value="">Escolha…</option>
       {suggested.length > 0 && <optgroup label="Mais prováveis">{suggested.map(name => <option key={name} value={name}>{controlName(name)}</option>)}</optgroup>}
       <optgroup label={suggested.length ? 'Outras' : 'Todas'}>{rest.map(name => <option key={name} value={name}>{controlName(name)}</option>)}</optgroup>
     </select>
     {profile === NEEDS_TABLE ? <>
-      <p>A DJI não publicou a fórmula do D-Log M. Use a LUT que ela oferece no site dela: importe o arquivo como LUT técnica.</p>
-      <div className="color-row"><button type="button" className="secondary" onClick={onLibrary}>Ir para «Estilos e LUTs»</button></div>
+      <p>A DJI não publicou a fórmula do D-Log M. Use o arquivo de cor (LUT) que ela oferece no site dela: importe e diga que ele converte a gravação.</p>
+      <div className="color-row"><button type="button" className="secondary" onClick={onLibrary}>Ir para «Arquivos de cor»</button></div>
     </> : accept(logLayers.find(layer => layer.options?.profile === profile))}
   </>
   const says = <p className="color-note">O arquivo informa: {saysOf(source)}.</p>
-  if (!hint) return <details className="color-card is-quiet"><summary>A gravação é Log?</summary>
-    <p>Nada no arquivo aponta para HDR ou Log. Se você gravou em Log, a imagem aparece cinzenta e sem contraste: diga qual foi a câmera.</p>{says}{cameras}</details>
+  if (!hint) return <details className="color-card is-quiet"><summary>A imagem está cinzenta, sem contraste? <small className="color-technical">Log</small></summary>
+    <p>Nada no arquivo pede conversão. Mas algumas câmeras gravam num perfil cinzento (Log): se foi assim, diga qual foi a câmera.</p>{says}{cameras}</details>
   return <section className="color-card" aria-label="Conversão da gravação">
-    <h3>{hint.type === 'hdr' ? 'Esta gravação é HDR' : 'Esta gravação parece ser Log'}</h3>
+    <h3>{hint.type === 'hdr' ? 'Esta gravação é HDR e precisa ser convertida' : 'Esta gravação parece pedir conversão (Log)'}</h3>
     <p>{hint.reason}</p>
     <p>{hint.type === 'hdr' ? 'O vídeo final é de cor comum. Sem converter, as cores saem lavadas.' : 'Log guarda mais luz e aparece cinzento até ser convertido. Só você sabe qual perfil estava ligado na câmera.'} Nada muda até você aceitar.</p>
     {says}
