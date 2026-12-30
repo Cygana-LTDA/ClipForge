@@ -101,6 +101,18 @@ def nivela(x):
     return x * (10 ** (-3 / 20) / np.abs(x).max())
 
 
+def seno(f, n):
+    """Seno de n amostras, com a frequência parada ou em curva."""
+    return np.sin(2 * np.pi * np.cumsum(np.broadcast_to(f, n)) / SR)
+
+
+def abafa(x, corte=1500, ordem=4):
+    """O som do outro lado de um vidro ou de uma parede: sem agudo."""
+    n = x.shape[-1]
+    f = np.fft.rfftfreq(2 * n, 1 / SR)
+    return np.fft.irfft(np.fft.rfft(x, 2 * n) / np.sqrt(1 + (f / corte) ** ordem), 2 * n)[..., :n]
+
+
 def zumbido(rng, base, tabela, seg, ar, faixa_ar):
     n = S(seg)
     t = tempo(n)

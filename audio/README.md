@@ -38,7 +38,7 @@ python -m audio robo entrada.wav saida.wav --dose 0.45
 python -m audio clima --mood punchy --duration 30 --drop-at 5 --out faixa.wav      # trilha por clima; --register guarda em Clips/_trilhas
 ```
 
-- A lista de efeitos (formato no começo de `editar/pista.py`) prende cada som a um plano ou a uma fala. Mudou a duração das vozes, componha e misture de novo com o `-tempos.json` novo: a lista não muda. As duas listas
+- A lista de efeitos (formato no começo de `editar/pista.py`) prende cada som a um plano ou a uma fala. Mudou a duração das vozes, componha e misture de novo com o `-tempos.json` novo: a lista não muda. As cinco listas
   aprovadas, em `acervo/sons/listas/`, servem de exemplo.
 - **Lugar da voz (opção, desligada):** `{"personagem": "grilo", "voz": {"lugar": "rua", "distancia": "longe", "lado": -0.4}}` na lista de `mixar` vale para todas as falas dele; `{"fala": "x-f03", "voz": {"lugar": "ouvido"}}` vence numa fala.
   Lugares: `ouvido`, `sala pequena`, `sala média`, `rua`, `estação`, e `nenhum`, a voz como foi gravada. Distância: `perto` (padrão), `média`, `longe` ou metros. Lado: de -1 a 1, só se percebe no fone. A fala que não diz o lugar completa o do

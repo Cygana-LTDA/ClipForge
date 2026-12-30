@@ -271,6 +271,7 @@ Altura = da cabeça aos pés sobre a tela; largura = quanto de cena cabe naquela
 
 As cores estão numa tabela só, `gente/gente_cores.py`, que o corpo e o close leem. Cor nova: `rampa('nome', 5 tons)` para pano e pele, `cabelo('nome', 5 tons)` para cabelo e barba; as duas valem nos dois tamanhos. O que cada um usa está no arquivo dele em `acervo/personagens/`. Os personagens são chamados sempre pelo id.
 - Da casa, cada um preso à sua marca: `lotus`, `lotus_b`, `pixel`, `atomx`, `shiva`, `irisac`. Visual aprovado: não mude.
+- **Equipe da Lotus** (`from acervo.personagens import equipe`): quatro pessoas, A a D, com três roupas cada, só para os canais da casa. O id é `equipe_<a a d>_<roupa>`: `a_linho`, `a_polo`, `a_moletom`, `b_blusa`, `b_polo`, `b_jardineira`, `c_verde`, `c_polo`, `c_blazer`, `d_marrom`, `d_polo` e `d_vestido`. Roupa nova é mais uma linha `_poe(...)`. O campo `mechas` do corpo desenha cabelo comprido, que cai por cima do ombro; `vista='cima'` ainda mostra o cabelo curto.
 - De apoio, inventados, livres para qualquer canal: a tabela.
 
 | id | pele | cabelo (escuro, meio, claro) | barba | íris | roupa de cima | outras | como é |

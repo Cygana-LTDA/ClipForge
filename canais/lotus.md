@@ -99,7 +99,7 @@ Sem preço, prazo, garantia, plantão de 24 horas ou promessa de resolver tudo. 
 |---|---|---|---|
 | Com quem eu falo? (Lotus Squad) | Fornecedores empurram o problema, a Lotus junta todos e falta o pão | 22/12/2026 | Aprovada, sem voz |
 | A impressora assombrada (Pixel) | Folhas com olhos viram o cartaz de um gato perdido | 22/12/2026 | Aprovada, sem voz |
-| Duelo no galpão (AtomX) | Faroeste pelo único ponto com sinal | 22/12/2026 | Aprovada, sem voz |
+| Duelo no galpão (AtomX) | Faroeste pelo único ponto com sinal | 22/12/2026 | Aprovada sem voz; em 28/12/2026, também com vozes de teste, a música `atomx_faroeste` e os efeitos |
 | Plantão (Shiva Labs) | Mãe e filho levam o computador como a um hospital | 22/12/2026 | Aprovada, sem voz |
 | Casa comigo? (IRISAC) | Cartões de flores trocados quase estragam um pedido | 22/12/2026 | Aprovada sem voz; música `irisac_orquestra` escolhida; versão com vozes de teste espera aprovação |
 | Não pisca (Cygana) | Um «ajuste rápido» na sexta às seis apaga uma vírgula, e o olho passa o fim de semana procurando | 24/12/2026 | Aprovada sem voz; música `cygana_assalto` escolhida; duas versões com vozes de teste esperam escolha |
