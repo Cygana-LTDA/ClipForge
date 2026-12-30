@@ -206,6 +206,8 @@ imagens citadas estão em `artifacts/cor-2026-12/entregas/`. O visual da cor foi
 199. **Cores quase puras saem um pouco diferentes da conta.** Até 20 a 23 níveis em «Sombras e luzes tingidas» e «Azul-esverdeado e laranja», e
     até 9 numa curva quase vertical. A tela e o vídeo mostram a mesma cor, então não há surpresa ao exportar. Só mexer se aparecer num
     vídeo real. (COR S9)
+283. **Seguir o rosto sem perceber o erro.** Em 30/12, a janela pegou um reflexo no chão, e em outra vez largou o rosto no meio do trecho e parou no fundo.
+    O programa contou o rosto como visto em todas as leituras, então a tela só pode pedir para conferir. Falta ele notar a troca e o salto.
 200. **HDR: a prévia e a luz muito forte.** A prévia pode errar até 7 níveis em poucos pontos; o vídeo sai certo. Luz gravada acima do branco
     normal do arquivo vira branco nos dois. Nenhuma gravação medida tinha essa luz. (COR S10)
 
