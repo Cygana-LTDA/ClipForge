@@ -264,9 +264,6 @@ O que falta: `docs/planos/melhorias-skills-contexto.md`.
 
 ### Decisões do usuário
 
-1. **Cópias em `~/.codex/skills`** desatualizadas: sincronizar ou apagar.
-2. **Registrar as Skills no Claude Code** (cerca de 1,6 mil tokens fixos por sessão) ou ficar só com o
-   roteador do `AGENTS.md`.
 79. **Onde guardar a ficha de estilo de cada canal.** No Content Creation (em qual arquivo?) ou em `canais/` desta máquina, que o
     Git ignora. Enquanto não houver resposta, `canais/`.
 

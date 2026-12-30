@@ -110,6 +110,12 @@ metadata:
 16. ✔ **Skill nova se justifica.** `metadata.why-own-skill` cita a Skill existente mais próxima e diz por que o trabalho
     não é um capítulo dela.
 
+17. ✔ **A Skill mora em `skills/`; em `.claude/skills` e `.agents/skills` só há fichas.** São as pastas em que o Claude Code e o
+    Codex procuram Skills dentro do repositório. Cada ficha tem o `name` e a `description` da Skill e manda ler o arquivo
+    dela em `skills/`. O mesmo `--write-index` as escreve e apaga a de uma Skill que saiu: depois de criar, renomear ou mudar
+    a `description`, rode-o. O registro vale só aqui: não copie Skill do ClipForge para `~/.claude/skills` nem `~/.codex/skills`,
+    onde a cópia envelhece sem ninguém ver.
+
 ## Exceções
 
 Uma Skill que precise passar de um limite por um motivo real entra em `EXCEPTIONS`, no
@@ -118,7 +124,7 @@ próprio `scripts/check_skills.py`, com o motivo. Nunca afrouxe o limite para to
 ## Conferir
 
 ```powershell
-& .venv/Scripts/python.exe scripts/check_skills.py --write-index    # só depois de mudar um pedido
+& .venv/Scripts/python.exe scripts/check_skills.py --write-index    # depois de mudar um pedido, a description ou o nome
 & .venv/Scripts/python.exe scripts/check_skills.py
 & .venv/Scripts/python.exe scripts/run_tests.py scripts -- test_check_skills.py
 ```

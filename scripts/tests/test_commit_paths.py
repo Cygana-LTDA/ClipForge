@@ -311,7 +311,8 @@ def skilled(repo):
     write(repo / "skills" / "internas.json", '{"scripts/check_skills.py": "Confere as Skills; nenhum agente o usa num pedido."}')
     write(repo / "AGENTS.md", "## Skill routing", check_skills.INDEX_BEGIN, check_skills.INDEX_END, "## Fim")
     assert check_skills.Checker(repo).write_index()
-    for name in ("check_skills.py", "skills_catalog.py"):
+    check_skills.Checker(repo).write_cards()
+    for name in ("check_skills.py", "skills_cards.py", "skills_catalog.py"):
         (repo / "scripts" / name).write_bytes((SCRIPTS / name).read_bytes())
     git(repo, "add", ".")
     git(repo, "commit", "-m", "skill")

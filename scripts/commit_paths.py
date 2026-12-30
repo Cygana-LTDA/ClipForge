@@ -349,9 +349,9 @@ def fill_index(root: Path, env: dict, head: str, files: list[str], parts: Parts)
 
 
 def check_skills(root: Path, env: dict, paths: list[str]) -> str | None:
-    """Run the Skill checker on the index of `env` when `paths` hold a Skill or AGENTS.md: None when they do not,
+    """Run the Skill checker on the index of `env` when `paths` hold a Skill, its card or AGENTS.md: None when they do not,
     what it found when it passes, Refused with its report when it does not."""
-    if not any(path == "AGENTS.md" or path.startswith("skills/") for path in paths):
+    if not any(path == "AGENTS.md" or path.startswith(("skills/", ".claude/skills/", ".agents/skills/")) for path in paths):
         return None
     with tempfile.TemporaryDirectory(prefix="commit-skills-", ignore_cleanup_errors=True) as scratch:
         tree = Path(scratch)

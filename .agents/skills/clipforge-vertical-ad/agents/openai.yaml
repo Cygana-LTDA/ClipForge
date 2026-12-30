@@ -1,0 +1,4 @@
+interface:
+  display_name: "ClipForge Vertical Ad"
+  short_description: "Edita anúncios e vídeos verticais com pessoa gravada"
+  default_prompt: "Use $clipforge-vertical-ad para editar o vídeo vertical a partir do bruto e do roteiro, no estilo aprovado do canal; se ele ainda não existir, construa comigo antes."

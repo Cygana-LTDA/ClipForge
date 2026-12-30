@@ -20,7 +20,7 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
 - `formats`: the video formats shared by the pixel art, the animation and Edição, vertical and horizontal (`docs/index.html#formato-video`), and the screen areas each app covers (`zones.py`).
 - `library`: one list of what every module has to reuse, read from its own catalogue (`docs/index.html#biblioteca`). `media`: video tools, the person cut-out, face finding, safe writing, the machine's cache and its keys, where Chrome or Edge is, for every module; it uses none (`docs/index.html#modulo-media`).
 - `verticalad`: the program that builds the vertical ads (scripts by subject, Node renderer, template, tests). `carousel`: the painter of the video carousel, the same in the preview and in the file.
-- `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
+- `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard; the cards in `.claude/skills` and `.agents/skills` are generated from them.
 - `canais`: the style step every creative Skill runs first, and the channel files (`canais/README.md`).
 - `worker`: Python transcription, cut-out, framing and download checks. `radar`: Content Radar instructions and package model.
 - `scheduler`: the machine's job queue, shared by all. `scripts`: setup, startup, `run_tests.py` (its parts in `testrunner/`), `check_skills.py`, `boundaries.py` (which module may use which: `docs/index.html#arquitetura-fronteiras`).

@@ -9,6 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_skills  # noqa: E402
+import skills_cards  # noqa: E402
 import skills_catalog  # noqa: E402
 
 INDEX = '<html><body><main id="conteudo"><section id="contratos"></section><h4 id="cenario-3d-render"></h4></main></body></html>'
@@ -67,6 +68,7 @@ def make_repo(tmp_path: Path, skill: str = SKILL, reference: str = REFERENCE, ag
     peer.mkdir()
     (peer / "SKILL.md").write_text(PEER, encoding="utf-8")
     (peer / "CHANGELOG.md").write_text("## 1.0.0\n", encoding="utf-8")
+    check_skills.Checker(tmp_path).write_cards()
     return tmp_path
 
 
@@ -312,6 +314,35 @@ def test_the_index_keeps_the_line_ends_of_the_file(tmp_path):
     assert (repo / "AGENTS.md").read_bytes() == AGENTS.replace("\n", "\r\n").encode("utf-8")
 
 
+# --- the cards of .claude/skills and .agents/skills (rule 17) -----------------------------------
+
+def test_a_card_follows_its_skill_and_the_command_fixes_what_is_old_or_missing(tmp_path):
+    repo = make_repo(tmp_path)
+    face = repo / "skills/clipforge-demo/agents/openai.yaml"
+    face.parent.mkdir()
+    face.write_text("interface:\n", encoding="utf-8")
+    skill = repo / "skills/clipforge-demo/SKILL.md"
+    skill.write_text(SKILL.replace("Does the demo.", "Does another demo."), encoding="utf-8")
+    assert rules(repo) == ["card"] * 3
+    check_skills.Checker(repo).write_cards()
+    assert rules(repo) == []
+    for folder in (".claude/skills", ".agents/skills"):
+        text = (repo / folder / "clipforge-demo/SKILL.md").read_text(encoding="utf-8")
+        assert text.startswith("---\nname: clipforge-demo\ndescription: Does another demo. Use it for demos.\n---\n") and "`skills/clipforge-demo/SKILL.md`" in text
+
+
+def test_a_leftover_card_goes_and_a_skill_written_there_is_refused_but_never_deleted(tmp_path):
+    repo = make_repo(tmp_path)
+    old, by_hand = repo / ".claude/skills/clipforge-old", repo / ".agents/skills/minha"
+    old.mkdir()
+    (old / "SKILL.md").write_text(skills_cards.card("clipforge-old", SKILL), encoding="utf-8")
+    by_hand.mkdir()
+    (by_hand / "SKILL.md").write_text(SKILL, encoding="utf-8")
+    assert rules(repo) == ["card"] * 2
+    check_skills.Checker(repo).write_cards()
+    assert rules(repo) == ["card"] and not old.exists() and by_hand.is_dir()
+
+
 # --- what a Skill says of itself (rules 11 and 16) ---------------------------------------------
 
 def with_field(field: str, value: str) -> str:
@@ -321,6 +352,7 @@ def with_field(field: str, value: str) -> str:
 def indexed(repo: Path) -> Path:
     """The index follows the header, so that only the rule under test speaks."""
     check_skills.Checker(repo).write_index()
+    check_skills.Checker(repo).write_cards()
     return repo
 
 

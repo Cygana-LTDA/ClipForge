@@ -1,7 +1,8 @@
 """Check the ClipForge Skills against the authoring standard in skills/README.md.
 
 Run from anywhere: ``python scripts/check_skills.py`` (exit 0 = ok, 1 = problems found).
-``--write-index`` writes the table of Skills of AGENTS.md from the header of each Skill, and then checks.
+``--write-index`` writes, from the header of each Skill, the table of AGENTS.md and the cards of .claude/skills and
+.agents/skills (scripts/skills_cards.py), and then checks.
 
 Why it exists: the Skills are read by agents with a limited context. Without a check they
 grew back into monoliths (a 15k-token SKILL.md) and told agents to read the whole
@@ -20,6 +21,7 @@ import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import skills_cards  # noqa: E402
 import skills_catalog  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
@@ -392,7 +394,7 @@ class Checker:
             self.problem(agents, text.count("\n", 0, span[0]) + 1, "index", f"o índice não é o que sai das Skills: mude o metadata.requests da Skill e {WRITE_INDEX}")
 
     def write_index(self) -> bool:
-        """The only thing this program writes. False when AGENTS.md has no place for it."""
+        """The table of AGENTS.md. False when it has no place for it."""
         agents = self.repo / "AGENTS.md"
         raw = agents.read_bytes().decode("utf-8")
         text = raw.replace("\r\n", "\n")
@@ -403,6 +405,16 @@ class Checker:
         if new != text:
             agents.write_bytes((new.replace("\n", "\r\n") if "\r\n" in raw else new).encode("utf-8"))
         return True
+
+    # --- the registration in Claude Code and Codex ----------------------------------------------
+    def write_cards(self) -> None:
+        skills_cards.write(self.repo, self.skill_dirs())
+
+    def check_cards(self) -> None:
+        for rel in skills_cards.wrong(self.repo, self.skill_dirs()):
+            self.problem(self.repo / rel, None, "card", f"a ficha que registra a Skill falta ou não é a que sai dela: {WRITE_INDEX}")
+        for rel in skills_cards.left_over(self.skill_dirs(), self.tracked_files()):
+            self.problem(self.repo / rel, None, "card", f"não há Skill em skills/ para este arquivo: a Skill mora em skills/, e aqui só entra a ficha gerada ({WRITE_INDEX})")
 
     # --- what the system does and no Skill teaches ----------------------------------------------
     def check_catalog(self) -> None:
@@ -555,6 +567,7 @@ class Checker:
                 self.problem(self.repo / "AGENTS.md", None, "routing", f"a tabela de roteamento cita uma Skill que não existe: {skill}")
         self.check_docs_links()
         self.check_requests_apart()
+        self.check_cards()
         self.check_catalog()
         self.check_channels()
         self.check_repo_index_anchors()
@@ -572,6 +585,8 @@ def main() -> int:
     if sys.argv[1:] and not Checker().write_index():
         print(f"AGENTS.md sem o lugar do índice: ponha as linhas {INDEX_BEGIN} e {INDEX_END} em «Skill routing»")
         return 1
+    if sys.argv[1:]:
+        Checker().write_cards()
     problems = Checker().run()
     for p in problems:
         print(p)
