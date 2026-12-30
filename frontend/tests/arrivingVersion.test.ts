@@ -15,6 +15,8 @@ if (browser) {
 async function open(rest: string, at: number) {
   await page.open(`?n=${++opened}${rest}`)
   await page.until('document.querySelector(".timeline-item") && document.querySelector(".options-nearby")')
+  // The rest of the hand before the arrows are saved has its own test (timelineGestures.test.ts): here it only has to end.
+  await page.evaluate('void (window.setTimeout = (set => (act, delay = 0, ...rest) => set(act, delay >= 500 && delay <= 1500 ? 20 : delay, ...rest))(window.setTimeout.bind(window)))')
   await page.evaluate(recordingAt(at))
   await page.settle()
 }
