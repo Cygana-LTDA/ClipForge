@@ -20,10 +20,18 @@ const exact = async (id: string) => {
   await page.click('[...document.querySelectorAll(".desk-rail button")].find(button => button.textContent === "Trechos")')
   await tool(id, '.desk-shelf')
 }
+/** The line of the timeline at a frame, as the hand on the ruler leaves it. */
+const recordingLine = (frame: number) => `(() => { const line = document.querySelector('.timeline-ruler input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(line, ${frame}); line.dispatchEvent(new Event('input', { bubbles: true })) })()`
 const items = () => page.evaluate<number>('document.querySelectorAll(".timeline-lane[data-kind=video] .timeline-item").length')
 
 test('the screen fits the window in every area, and only its columns scroll', { skip }, async () => {
-  for (const [width, height] of [[1600, 900], [1366, 768], [1280, 720]]) {
+  await open('&colour#editing-color', '.color-more')
+  // The area Cor with everything open: over the video, at the end of its bar and in its column.
+  const button = (words: string) => `[...document.querySelectorAll('.stage-tools button, .color-more')].find(item => item.textContent.startsWith(${JSON.stringify(words)}))`
+  await page.click(button('Mais controles'))
+  await page.click(button('Comparar'))
+  await page.until('document.querySelector(".color-scopes")')
+  for (const [width, height] of [[1600, 900], [1440, 810], [1366, 768], [1280, 720]]) {
     await page.resize({ width, height })
     for (const anchor of ['editing-sequence', 'editing-color', 'editing-review', 'editing-renders', 'editing-cut']) {
       await page.evaluate(`location.hash = ${JSON.stringify(anchor)}`)
@@ -31,9 +39,51 @@ test('the screen fits the window in every area, and only its columns scroll', { 
       const size = await page.evaluate<{ page: number[]; out: string[] }>(`({ page: [document.documentElement.scrollHeight, document.documentElement.scrollWidth],
         out: [...document.querySelectorAll('.desk > :not([hidden])')].filter(region => { const box = region.getBoundingClientRect(); return box.right > innerWidth + 1 || box.bottom > innerHeight + 1 || region.scrollWidth > region.clientWidth + 1 }).map(region => region.className) })`)
       assert.deepEqual(size, { page: [height, width], out: [] }, `${width}×${height}, ${anchor}`)
+      // The note about the exact preview gives its room to the buttons of the area, and is not written over them.
+      if (anchor === 'editing-color') assert.ok(await page.evaluate('document.querySelector(".stage-notices summary").getBoundingClientRect().right <= document.querySelector(".stage-tools").getBoundingClientRect().left'), `${width}×${height}`)
     }
   }
   await page.resize()
+})
+
+test('a colour in the hand goes before the cut, which gets it on both halves, and the arrows with Alt carry the piece also from a slider', { skip }, async () => {
+  await open('&colour#editing-color', '.color-simple')
+  const light = '[...document.querySelectorAll(".color-simple input[type=range]")][0]'
+  const ops = () => page.evaluate<string>('window.asked.filter(({ url }) => url === "apply").flatMap(({ operations }) => operations.map(({ op }) => op)).join()')
+  await page.evaluate(`${recordingLine(150)}; window.asked = []; window.hold = true`)
+  const { x, y } = await page.middle(light)
+  await page.press({ x, y })
+  await page.carry({ x: x + 70, y })
+  const now = await page.evaluate<string>(`${light}.value`)
+  await page.key('b', { ctrl: true })
+  await page.letGo()
+  await page.evaluate('window.letGo()')
+  await page.until('window.saved().segments.length === 4')
+  assert.equal(await ops(), 'finish-video,split')
+  await page.click('document.querySelector(".timeline-lane[data-kind=video] .timeline-item")')
+  await page.evaluate(`${light}.focus()`)
+  await page.key('ArrowRight', { alt: true })
+  await page.until('window.asked.at(-1).name.startsWith("Mover")')
+  assert.equal(await page.evaluate(`${light}.value`), now)
+})
+
+test('with a colour that waits, «Refazer» says why it does nothing, and «Desfazer» takes the colour away', { skip }, async () => {
+  await open('&colour&unread#editing-color', '.color-simple')
+  const light = '[...document.querySelectorAll(".color-simple input[type=range]")][0]'
+  const act = (tool: string) => page.click(`document.querySelector(".desk-actions [data-tool=${tool}]")`)
+  await page.evaluate('window.asked = []; window.hold = true')
+  // Nobody knows yet how the version before is, so the colour cannot be made over it.
+  await act('undo')
+  await page.evaluate(`${light}.focus()`)
+  await page.key('ArrowRight')
+  assert.notEqual(await page.evaluate(`${light}.value`), '0')
+  await act('redo')
+  assert.match(await text('#sequence-batch [role=alert]'), /ainda está sendo gravado/)
+  await act('undo')
+  await page.evaluate('window.letGo()')
+  await page.until('!document.querySelector(".timeline-saving")')
+  await page.settle()
+  assert.equal(await page.evaluate(`window.asked.flatMap(({ operations }) => operations.map(({ op }) => op)).join() + ' ' + ${light}.value`), 'undo 0')
 })
 
 test('clicking an item of the timeline opens its options', { skip }, async () => {

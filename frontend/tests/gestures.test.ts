@@ -2,18 +2,19 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { projectOperations } from '../src/sequence/base/projectOperations.ts'
-import type { Operation, SequenceDocument, TrackItem } from '../src/sequence/base/sequenceAssembly.ts'
-import { move, remove, split, step, subjectOf, trim, trimAtLine } from '../src/sequence/timeline/gestures.ts'
-import type { Answer, Subject } from '../src/sequence/timeline/gestures.ts'
+import { mostOperations } from '../src/sequence/base/sequenceAssembly.ts'
+import type { Cue, Operation, SequenceDocument, TrackItem } from '../src/sequence/base/sequenceAssembly.ts'
+import { move, overtaken, remove, split, step, subjectOf, trim, trimAtLine } from '../src/sequence/timeline/gestures.ts'
+import type { Answer, Edge, Lengths, Subject } from '../src/sequence/timeline/gestures.ts'
 import { hold, marksBeyond, marksOf } from '../src/sequence/timeline/magnet.ts'
 
 // The version of the examples: the pieces 1 [0, 120), 2 [120, 180) and 3 [180, 330) in a row, and 4 [400, 430) on another layer.
-const { document } = JSON.parse(readFileSync(new URL('../../backend/tests/ClipForge.Core.Tests/Fixtures/gestures.json', import.meta.url), 'utf8')) as { document: SequenceDocument }
+const { document, maxOperations } = JSON.parse(readFileSync(new URL('../../backend/tests/ClipForge.Core.Tests/Fixtures/gestures.json', import.meta.url), 'utf8')) as { document: SequenceDocument; maxOperations: number }
 const bare: SequenceDocument = { ...document, broll: undefined, graphics: undefined, assembly: { ...document.assembly!, titles: undefined, music: undefined } }
 const ids = document.segments.map(segment => segment.id)
-const item = (of: SequenceDocument, trackId: string, index = 0) => {
+const item = (of: SequenceDocument, trackId: string, index = 0, lengths?: Lengths) => {
   const track = of.tracks.find(track => track.id === trackId)!
-  return subjectOf(of, track, track.items[index] as TrackItem)
+  return subjectOf(of, track, track.items[index] as TrackItem, lengths)
 }
 const piece = (index: number, of = document) => item(of, 'video', index)
 const why = (answer: Answer) => 'why' in answer ? answer.why : ''
@@ -138,12 +139,17 @@ test('with the keyboard a piece changes places with its neighbour', () => {
   assert.deepEqual([why(step(bare, piece(0, bare), -1, 3)), why(step(bare, piece(2, bare), 1, 3))], ['Já é o primeiro.', 'Já é o último.'])
 })
 
-test('a change of order that needs more operations than a version takes says so', () => {
+test('the longest change of order, of fifty pieces with fades, is one version, and one that would not fit says so', () => {
+  const fade = { inFrames: 3, outFrames: 3 }
   const many = (count: number): SequenceDocument => ({ ...bare, durationFrames: count * 10, segments: Array.from({ length: count }, (_, index) => ({ ...bare.segments[1], id: `s${index}`, startFrame: index * 10, endFrame: index * 10 + 10 })),
-    assembly: { ...bare.assembly!, segments: Array.from({ length: count }, (_, index) => ({ ...bare.assembly!.segments[1], input: { id: `s${index}`, captions: [] }, startFrame: index * 10 })) } })
+    assembly: { ...bare.assembly!, segments: Array.from({ length: count }, (_, index) => ({ ...bare.assembly!.segments[1], video: { trackId: 'video', fade }, audio: { trackId: 'audio', fade }, input: { id: `s${index}`, captions: [] }, startFrame: index * 10 })) } })
   const first: Subject = { kind: 'segment', id: 's0', start: 0, end: 10, called: 'trecho 1' }
-  assert.ok(steps(move(many(46), first, 450)).length <= 50)
-  assert.match(why(move(many(50), first, 490)), /trechos demais.*49/)
+  const all = move(many(50), first, 490)
+  assert.equal(steps(all).length, 56)
+  assert.equal(projectOperations(many(50), steps(all)).segments.at(-1)!.id, 's0')
+  assert.match(why(move(many(62), first, 610)), /trechos demais.*61/)
+  // The API counts them too, and refuses the whole version when the two numbers are not the same.
+  assert.equal(mostOperations, maxOperations)
 })
 
 test('titles, images and animations move and change size by their own operation, with all that they had', () => {
@@ -158,7 +164,6 @@ test('titles, images and animations move and change size by their own operation,
   assert.deepEqual(put, { op: 'put-broll', id: image.id, assetId: image.asset.id, startFrame: broll.start + 5, endFrame: broll.end + 5, creditsConfirmed: true, ...(image.picture && { picture: image.picture }) })
   const animation = document.graphics!.items[0]
   assert.equal((steps(move(document, graphic, graphic.start + 3))[0] as { fromFrame: number }).fromFrame, animation.fromFrame)
-  assert.match(why(trim(document, graphic, 'end', graphic.end - 5)), /desenhada de novo/)
   for (const answer of [move(document, title, title.start + 7), move(document, broll, broll.start + 5), trim(document, broll, 'start', broll.start + 9)]) assert.match((answer as { name: string }).name, /^(Mover|Aparar o começo) · (título|B-roll) «/)
 })
 
@@ -169,8 +174,118 @@ test('two images are never one over the other: the second leans on the first', (
   assert.equal((move(two, second, first.startFrame + 30) as { start: number }).start, first.endFrame)
 })
 
-test('captions, music and the title of a piece say where they are changed', () => {
-  assert.match(why(move(document, item(document, 'captions'), 0)), /anda com a fala/)
+/** Where an edge of something is taken, in frames, and why it stopped there. */
+const pulled = (of: SequenceDocument, subject: Subject, edge: Edge, to: number) => {
+  const answer = trim(of, subject, edge, to)
+  return 'why' in answer ? answer : { ...answer, step: answer.steps[0] as Operation & Record<string, unknown> }
+}
+
+test('the music begins and ends where the hand leaves it, and what is heard stays in its place', () => {
+  const bed = { assetId: 'm', startFrame: 90, endFrame: 300, fromSeconds: 2, gainDb: -18, fadeInFrames: 15, fadeOutFrames: 45, duckDb: 9 }
+  const under = (more: Partial<typeof bed & { loop: boolean }> = {}) => {
+    const music = { ...bed, ...more }
+    const of: SequenceDocument = { ...document, assembly: { ...document.assembly!, music }, tracks: document.tracks.map(track => track.kind === 'music' ? { ...track, items: [{ ...track.items[0], start: music.startFrame, end: music.endFrame }] } : track) }
+    // The file has 12 s.
+    return [of, item(of, 'music:bed', 0, { music: 12 * 48_000 })] as const
+  }
+  const put = (answer: Answer) => { const [{ op, ...music }] = steps(answer) as [{ op: string }]; assert.equal(op, 'put-music'); return music }
+  // By the middle: only the place.
+  assert.deepEqual([put(move(...under(), 120)), put(move(...under(), 900))], [{ ...bed, startFrame: 120, endFrame: 330 }, { ...bed, startFrame: 240, endFrame: 450 }])
+  // By the start: the file enters as much later, to the sample. By the end, only the end.
+  assert.deepEqual(put(pulled(...under(), 'start', 100) as Answer), { ...bed, startFrame: 100, fromSeconds: 2.33333 })
+  assert.equal(Math.round(2.33333 * 48_000), 96_000 + 10 * 1600)
+  assert.deepEqual(put(pulled(...under(), 'end', 200) as Answer), { ...bed, endFrame: 200 })
+  assert.deepEqual(put(pulled(...under(), 'end', 110) as Answer), { ...bed, endFrame: 110, fadeOutFrames: 5 })
+  // Not past the file on either side, nor past the video.
+  const [start, end] = [pulled(...under(), 'start', 0), pulled(...under(), 'end', 440)] as (Answer & { warns?: string })[]
+  assert.deepEqual([put(start), put(end)], [{ ...bed, startFrame: 30, fromSeconds: 0 }, { ...bed, endFrame: 390 }])
+  assert.match(start.warns!, /arquivo da música começa aqui/)
+  assert.match(end.warns!, /acaba aqui.*Repetir/)
+  assert.deepEqual(put(pulled(...under({ loop: true }), 'end', 900) as Answer), { ...bed, loop: true, endFrame: 450 })
+  // One that repeats goes back to where it enters: past its first turn the person has to listen again.
+  const turned = pulled(...under({ loop: true, endFrame: 450, fromSeconds: 8 }), 'start', 90 + 150) as Answer & { warns?: string }
+  assert.deepEqual([(put(turned) as typeof bed).fromSeconds, /repete/.test(turned.warns!)], [9, true])
+  // With less than a second left of a turn, which the contract does not take, it enters where it always did, and says that too. With a second, it goes on.
+  const late = (frames: number) => { const answer = pulled(...under({ loop: true, endFrame: 450, fromSeconds: 8 }), 'start', 90 + frames) as Answer & { warns?: string }; return [(put(answer) as typeof bed).fromSeconds, answer.warns ?? ''] as const }
+  assert.deepEqual([late(90)[0], late(91)[0], late(120)], [11, 8, [8, '']])
+  assert.match(late(91)[1], /menos de 1 segundo.*mudou de lugar/)
+  // One that goes to the end of the video goes on to the end.
+  assert.deepEqual(put(move(...under({ startFrame: 150, endFrame: 450 }), 200)), { ...bed, startFrame: 200, endFrame: 450 })
+  assert.deepEqual(put(move(...under({ startFrame: 150, endFrame: 450 }), 0)), { ...bed, startFrame: 0, endFrame: 300 })
+  assert.match(why(trim(document, item(document, 'music:bed'), 'start', 30)), /ler o tamanho do arquivo/)
+})
+
+/** The first piece, of [0, 120), with these captions. */
+const captioned = (captions: Cue[]) => {
+  const of: SequenceDocument = { ...bare, assembly: { ...bare.assembly!, segments: bare.assembly!.segments.map((entry, index) => index ? entry : { ...entry, input: { ...entry.input, captions } }) } }
+  // The projection writes the lane from the seconds, as the server does.
+  const [cue] = captions
+  const seen = projectOperations({ ...of, tracks: of.tracks.map(track => track.id === 'captions' ? { ...track, items: [] } : track) }, [{ op: 'put-caption', segmentId: ids[0], cueId: cue.id, text: cue.text, fromFrame: Math.floor(cue.startSeconds * 30 + 1e-6), toFrame: Math.ceil(cue.endSeconds * 30 - 1e-6) }])
+  return (id: string) => [seen, item(seen, 'captions', seen.tracks.find(track => track.id === 'captions')!.items.findIndex(item => item.id.endsWith(`:caption:${id}`)))] as const
+}
+
+test('a caption changes its time inside its piece, and never over another one', () => {
+  const of = captioned([{ id: 'um', startSeconds: .5, endSeconds: 1.5, text: 'Primeira\nfala', position: { x: 1, y: 2 } }, { id: 'dois', startSeconds: 2, endSeconds: 3.5, text: 'Segunda fala' }])
+  const time = (answer: Answer) => { const [step] = steps(answer) as [{ fromFrame: number; toFrame: number }]; return [step.fromFrame, step.toFrame] }
+  assert.deepEqual(steps(trim(...of('um'), 'end', 40)), [{ op: 'put-caption', segmentId: ids[0], cueId: 'um', text: 'Primeira\nfala', fromFrame: 15, toFrame: 40 }])
+  assert.deepEqual([time(trim(...of('um'), 'start', 5)), time(trim(...of('um'), 'end', 90)), time(trim(...of('dois'), 'start', 20)), time(trim(...of('dois'), 'end', 200))], [[5, 45], [15, 60], [45, 105], [60, 120]])
+  assert.match((trim(...of('um'), 'end', 90) as { warns: string }).warns, /Outra legenda começa aqui/)
+  assert.match((trim(...of('dois'), 'end', 200) as { warns: string }).warns, /trecho termina aqui.*não sai/)
+  assert.deepEqual([time(move(...of('um'), 22)), time(move(...of('um'), 40)), time(move(...of('dois'), 110))], [[22, 52], [30, 60], [75, 120]])
+  // Between the two there is no room for it, and after the other one there is.
+  const short = captioned([{ id: 'um', startSeconds: 0, endSeconds: .5, text: 'a' }, { id: 'dois', startSeconds: 1, endSeconds: 2, text: 'b' }])
+  assert.deepEqual(time(move(...short('um'), 70)), [70, 85])
+  // What the screen shows with it is what the server will say: the same text, the same place, the other one untouched.
+  const [seen, subject] = of('um')
+  const after = projectOperations(seen, steps(trim(seen, subject, 'end', 40)))
+  assert.deepEqual(after.assembly!.segments[0].input.captions[0], { id: 'um', startSeconds: .5, endSeconds: 40 / 30, text: 'Primeira\nfala', position: { x: 1, y: 2 } })
+})
+
+test('a caption made of what was said never leaves a word out, and says which one stopped it', () => {
+  const said = (index: number, startSeconds: number, endSeconds: number, text: string) => ({ index, startSeconds, endSeconds, text })
+  const of = captioned([
+    { id: 'w1', startSeconds: .5, endSeconds: 2, text: 'olha isso', words: [said(1, .7, 1, 'olha'), said(2, 1, 1.52, 'isso')] },
+    // As the server makes them when two words overlap: the block ends where the next one begins, before its own last word does.
+    { id: 'w2', startSeconds: 2, endSeconds: 3, text: 'aqui', words: [said(3, 2, 3.05, 'aqui')] }, { id: 'w3', startSeconds: 3, endSeconds: 3.6, text: 'ó', words: [said(4, 3, 3.6, 'ó')] }])
+  const at = (answer: Answer) => { const [{ fromFrame, toFrame }] = steps(answer) as [{ fromFrame: number; toFrame: number }]; return [fromFrame, toFrame, (answer as { warns?: string }).warns ?? ''] }
+  const [start, end] = [at(trim(...of('w1'), 'start', 30)), at(trim(...of('w1'), 'end', 20))]
+  assert.deepEqual([start.slice(0, 2), end.slice(0, 2)], [[21, 60], [15, 46]])
+  assert.match(String(start[2]), /palavra «olha» começa aqui.*não pode deixar palavra de fora/)
+  assert.match(String(end[2]), /palavra «isso» termina aqui/)
+  // Carried, it goes back until its last word is at its end, and forward it has the next one beside it.
+  assert.deepEqual(at(move(...of('w1'), 0)).slice(0, 2), [1, 46])
+  assert.match(why(move(...of('w1'), 100)), /não pode deixar palavra de fora/)
+  assert.match(why(move(...of('w2'), 70)), /não pode deixar palavra de fora/)
+  assert.match(why(trim(...of('w2'), 'start', 62)), /«aqui» começa aqui/)
+  // Going back, it takes along the frame of its last word that the next one covers, or the server would refuse it.
+  assert.deepEqual(at(trim(...captioned([{ id: 'w2', startSeconds: 2, endSeconds: 3, text: 'aqui', words: [said(3, 2, 3.05, 'aqui')] }, { id: 'w3', startSeconds: 3, endSeconds: 3.6, text: 'ó', words: [said(4, 3, 3.6, 'ó')] }])('w2'), 'start', 50)), [50, 92, ''])
+})
+
+test('an animation changes size inside what was saved, and asks to be drawn for it', () => {
+  const [one] = document.graphics!.items
+  const known = (of: SequenceDocument, frames?: number) => item(of, 'graphics:overlay', 0, { animations: new Map(frames ? [[one.animationRevisionId, frames]] : []) })
+  // It uses [10, 70) of the animation at [60, 120).
+  const size = (answer: Answer) => { const [{ fromFrame, toFrame, startFrame }] = steps(answer) as [{ fromFrame: number; toFrame: number; startFrame: number }]; assert.equal((answer as { draws?: boolean }).draws, true); return [fromFrame, toFrame, startFrame] }
+  assert.deepEqual([size(trim(document, known(document, 100), 'end', 110)), size(trim(document, known(document, 100), 'start', 75))], [[10, 60, 60], [25, 70, 75]])
+  const [start, end] = [trim(document, known(document, 100), 'start', 20), trim(document, known(document, 100), 'end', 400)] as (Answer & { warns: string })[]
+  assert.deepEqual([size(start), size(end)], [[0, 70, 50], [10, 100, 60]])
+  for (const answer of [start, end]) assert.match(answer.warns, /animação gravada (começa|termina) aqui/)
+  // Another one beside it, and one whose length nobody knows yet.
+  const two = { ...document, graphics: { ...document.graphics!, items: [one, { ...one, id: 'other', startFrame: 130, endFrame: 190 }] } }
+  assert.deepEqual(size(trim(two, known(two, 300), 'end', 160)), [10, 80, 60])
+  assert.match(why(trim(document, known(document), 'end', 160)), /ler o tamanho da animação/)
+  assert.deepEqual(size(trim(document, known(document), 'end', 100)), [10, 50, 60])
+  assert.equal((move(document, known(document, 100), 200) as { draws?: boolean }).draws, undefined)
+  // Ready after the person went on working: it only goes in when it is still about what is there.
+  const [step] = steps(end) as [Operation & { op: 'put-graphics' }]
+  const after = (steps: Operation[]) => overtaken(projectOperations(document, steps), { before: one, step })
+  assert.equal(after([{ op: 'delete-broll', id: document.broll!.items[0].id }]), '')
+  assert.match(after([{ op: 'delete-graphics', id: one.id }]), /saiu do vídeo/)
+  assert.match(after([{ ...step, toFrame: 70, startFrame: 80, fromFrame: 10 }]), /mudou enquanto/)
+  assert.match(after([{ op: 'delete', segmentId: ids[2], gap: 'close' }, { op: 'delete', segmentId: ids[1], gap: 'close' }, { op: 'delete', segmentId: ids[0], gap: 'close' }]), /não cabe mais/)
+})
+
+test('what cannot be carried or deleted by itself says where it is changed', () => {
   assert.match(why(remove(document, item(document, 'finish:titles'))), /Título do trecho/)
   assert.equal(steps(remove(document, item(document, 'captions')))[0].op, 'delete-caption')
   const music = document.tracks.find(track => track.kind === 'music')!

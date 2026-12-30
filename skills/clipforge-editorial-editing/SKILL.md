@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos na área Edição do ClipForge, pela interface ou pela API local, com gancho, ritmo, enquadramento, legenda, música, cor, B-roll, gráficos e variantes por conta. Use para montar ou ajustar uma sequência; para achar trechos num vídeo longo, baixar por link ou renderizar cortes simples, use clipforge-clips-from-video.
 metadata:
-  version: "1.37.0"
+  version: "1.38.0"
   requests: "edita esse vídeo na Edição; tira as pausas; põe legenda palavra por palavra na sequência; traduz a legenda; coloca uma imagem por cima quando eu falo X; dá um zoom no rosto; põe música embaixo da fala; exporta uma versão para cada conta; corta o começo da frase, arruma; põe uma caixa na palavra que eu falo"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-clips-from-video: lá se acham e montam trechos de uma vez; aqui se monta e ajusta uma sequência, versão por versão."
@@ -80,15 +80,18 @@ Cada gesto grava na hora uma versão com o nome dele, sem **Aplicar**, e um **De
 | Para | Faça |
 |---|---|
 | Dividir | Leve a linha ao ponto e use **Dividir** (Ctrl B) |
-| Aparar | Arraste a borda, ou use **Aparar o começo** (Q) e **Aparar o fim** (W) até a linha |
+| Aparar | Arraste a borda, ou use **Aparar o começo** (Q) e **Aparar o fim** (W) até a linha. Vale também para título, B-roll, gráfico, legenda e música |
 | Esticar | Arraste a borda do trecho para fora: a gravação volta, e os trechos seguintes se afastam. Com Shift, só ocupa o espaço livre |
 | Trocar a ordem | Arraste o trecho sobre outro, ou Alt com as setas |
-| Mover | Arraste para um espaço livre. Vale para título, B-roll e gráfico |
+| Mover | Arraste para um espaço livre, ou Alt com as setas. Vale para título, B-roll, gráfico, legenda (dentro do trecho dela) e música |
 | Apagar | Escolha o item e use **Apagar** (Delete). O espaço fecha; Shift Delete o deixa vazio |
 
 - **Num tempo exato,** use **Trechos → Dividir num tempo exato**, **Aparar num tempo exato**, **Mover para um tempo exato** e **Apagar um trecho da lista**, que esperam por **Aplicar**. Para deixar vazio o espaço que sobra, escolha **Deixar vazio** ali.
 - **Ímã** (N) prende a borda na linha, nos cortes e nas palavras. Desligue para parar entre elas.
 - **O botão direito** mostra o que dá para fazer com o item.
+- **Gráfico em outro tamanho** é preparado antes: a linha do tempo mostra o andamento, e a versão só muda quando ele fica pronto. Espere por isso antes de exportar.
+- **Quando a borda para antes,** a tela diz por quê: a legenda feita da fala não deixa palavra de fora, e a música e o gráfico não passam do que o arquivo tem.
+- **Alt com as setas,** várias vezes seguidas, é uma versão só, gravada quando a mão para.
 
 Quadros de vídeo e legenda usam a grade de 30 fps. Áudio de saída usa amostras de 48 kHz. A janela do original usa PTS e a base de tempo do stream. Para decisões ligadas à fala, use o ID, o hash e os índices inclusivos da revisão de transcrição. A simulação mostra o plano e oferece quadros renderizados para presets de zoom e ajustes de legenda. Para gerar uma prévia contínua ou exportação, aplique o lote autorizado e selecione a revisão gravada.
 

@@ -1,7 +1,7 @@
 import type { SequenceDocument, SequenceRevision } from '../sequence/base/sequenceAssembly'
 import type { MarkSource } from './ColorMarker'
 import { currentFinish } from '../sequence/base/sequenceFinishForm.ts'
-import { gradeText, gradeToSave, isConversion, isOn, lengthOf, sequenceGrade, usesOldColors } from './sequenceColor.ts'
+import { gradeText, gradeToSave, isConversion, isOn, picturedAt, lengthOf, sequenceGrade, usesOldColors } from './sequenceColor.ts'
 import type { ColorCapabilities, Grade } from './sequenceColor'
 import type { RecordingColor } from './sequenceColorApi'
 import { measureRefusal } from './sequenceColorAuto.ts'
@@ -33,7 +33,7 @@ export function awayOf(project: { id: string; name: string }, { revision, docume
   const base = `/projects/${project.id}/sequence/revisions/${revision.id}/segments/${segmentId}/color/frame?frame=`
   return {
     projectId: project.id, project: project.name, revisionId: revision.id, segmentId, title: segmentsOf(document).find(({ id }) => id === segmentId)!.title,
-    source: { startFrame, length: lengthOf(segment), at: Math.floor(lengthOf(segment) / 2),
+    source: { startFrame, length: lengthOf(segment), at: Math.floor(lengthOf(segment) / 2), frame: at => picturedAt(document, segmentId, startFrame + at),
       url: at => (own || top ? { url: `${base}${at}&clock=${(finish?.offset ?? 0) + at - startFrame}`, colors: `{"segment":${own},"sequence":${top}}` } : { url: `${base}${at}` }) },
   }
 }

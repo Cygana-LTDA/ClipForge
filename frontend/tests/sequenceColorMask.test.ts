@@ -101,7 +101,7 @@ test('dragging a window does not ask for the tables again, and a range alone liv
   assert.deepEqual(tableGrade(at(.1)), tableGrade(at(.9)))
   const colour = grade(layer({ parts: [{ id: 'f', type: 'range', values: { hueStart: 10 } }] }))
   assert.deepEqual([tableGrade(colour), isPlaced(colour.layers[0].mask!), placedLayers(colour), placedLayers(at(1)).length], [colour, false, [], 1])
-  assert.match(needsServer({ ...colour, halation: { enabled: true } })!, /servidor/)
+  assert.match(needsServer({ ...colour, halation: { enabled: true } })!, /programa do computador/)
   assert.equal(needsServer({ ...at(.1), halation: { enabled: true } }), null)
   assert.equal(withoutPerson(grade(layer({ parts: [{ id: 'p', type: 'person' }] }))).layers[0].enabled, false)
 })

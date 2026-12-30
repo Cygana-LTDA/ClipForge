@@ -108,6 +108,12 @@ public sealed class SequenceWordCaptionsTests
         var moved = Cues(Apply(state, new PutCaption(Id, "w0", 0, 40, "O jogo acabou,")))[0];
         Assert.Equal(before.Words, moved.Words);
         Assert.Throws<AssemblyOperationException>(() => Apply(state, new PutCaption(Id, "w0", 5, 40, "O jogo acabou,")));
+
+        // The timeline sends the text as it is: what each word shows is not worked out again from it.
+        const string Longer = "O belo e grande jogo já acabou, sim";
+        var written = Apply(state, new PutCaption(Id, "w0", null, null, Longer));
+        Assert.Equal([4, 2, 2], Cues(written)[0].Words!.Select(word => word.Shown));
+        Assert.Equal(Cues(written)[0].Words, Cues(Apply(written, new PutCaption(Id, "w0", 0, 40, Longer)))[0].Words);
     }
 
     [Theory]

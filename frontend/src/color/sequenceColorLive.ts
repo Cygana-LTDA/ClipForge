@@ -23,27 +23,6 @@ export function readTables(header: string | null, bytes: ArrayBuffer): ColorTabl
   return tables
 }
 
-/**
- * Keeps the last tables, so that only the part of the colour that changed is made again: the conversion of a recording has 26 MB and stands still while
- * the hand moves the rest. The same part gives the same arrays, and the graphics card does not receive them twice.
- */
-export function tableKeeper(make: (text: string, clock: number, signal: AbortSignal) => Promise<ColorTable[]>, most = 90 * 2 ** 20) {
-  const kept = new Map<string, ColorTable[]>()
-  const weight = () => [...kept.values()].flat().reduce((sum, { values }) => sum + values.byteLength, 0)
-  const keyOf = (text: string, clock: number) => `${clock} ${text}`
-  const has = (text: string, clock: number) => kept.has(keyOf(text, clock))
-  const get = async (text: string, clock: number, signal: AbortSignal): Promise<ColorTable[]> => {
-    const key = keyOf(text, clock)
-    const tables = kept.get(key) ?? await make(text, clock, signal)
-    // Last in the map: the first one is the one that nobody has used for the longest.
-    kept.delete(key)
-    kept.set(key, tables)
-    for (const old of kept.keys()) if (kept.size > 1 && weight() > most) kept.delete(old); else break
-    return tables
-  }
-  return { get, has }
-}
-
 /** The tables of one answer as the stage draws them. A mask that is null leaves its layer out: it has no picture yet, or not of this frame. */
 export function stepsOf(tables: ColorTable[], masks: ReadonlyMap<string, StageMask | null>): (StageTable | StageStep)[] {
   const plan = tables[0]?.steps
@@ -61,13 +40,14 @@ export function stepsOf(tables: ColorTable[], masks: ReadonlyMap<string, StageMa
 /** The last answers of something slow, by what makes them different. */
 export function lastOnes<R>(most: number) {
   const kept = new Map<string, R>()
-  return async (key: string, make: () => Promise<R>): Promise<R> => {
+  const get = async (key: string, make: () => Promise<R>): Promise<R> => {
     const found = kept.get(key) ?? await make()
     kept.delete(key)
     kept.set(key, found)
     for (const old of kept.keys()) if (kept.size > most) kept.delete(old); else break
     return found
   }
+  return Object.assign(get, { clear: () => kept.clear() })
 }
 
 /**

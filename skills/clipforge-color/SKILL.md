@@ -2,7 +2,7 @@
 name: clipforge-color
 description: Guia de cor do ClipForge, da correção ao visual. Use quando o pedido for só de cor (corrigir, igualar tomadas, acertar pele, HDR, Log, LUT, estilo, máscara, halo, grão) ou quando alguém for mudar o código da cor. Para montar ou editar o vídeo use clipforge-editorial-editing; para o anúncio inteiro, clipforge-vertical-ad.
 metadata:
-  version: "1.0.1"
+  version: "1.0.2"
   requests: "corrige a cor desse vídeo; a pele ficou laranja; deixa com cara de filme; iguala a cor dos dois takes; usa essa LUT"
   creates: "no: aponta o caminho; quem escolhe o visual é o usuário ou a ficha do canal"
   why-own-skill: "Não é capítulo de clipforge-editorial-editing: serve à Edição, ao anúncio e a quem muda o código da cor."
@@ -44,7 +44,7 @@ Depois, só a seção da arquitetura do que você vai mexer:
 | Halo e grão | [`#cor-halo-grao`](../../docs/index.html#cor-halo-grao) |
 | Corrigir, igualar e pele no automático | [`#cor-automatico`](../../docs/index.html#cor-automatico), [`#cor-outro-projeto`](../../docs/index.html#cor-outro-projeto) |
 | Vídeo final e cor animada | [`#cor-render`](../../docs/index.html#cor-render) |
-| Prévia ao vivo e painel | [`#cor-previa`](../../docs/index.html#cor-previa), [`#cor-tela`](../../docs/index.html#cor-tela) |
+| Prévia ao vivo e área Cor da tela | [`#cor-previa`](../../docs/index.html#cor-previa), [`#cor-tela`](../../docs/index.html#cor-tela) |
 | Mensagem de recusa | [`#cor-recusas`](../../docs/index.html#cor-recusas) |
 | Cor da sequência inteira, estilos salvos | [`#cor-sequencia`](../../docs/index.html#cor-sequencia), [`#cor-salvos`](../../docs/index.html#cor-salvos) |
 | Cor no anúncio | [`#cor-anuncio`](../../docs/index.html#cor-anuncio) |

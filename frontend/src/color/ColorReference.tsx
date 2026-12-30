@@ -103,7 +103,7 @@ function Elsewhere({ auto, known, over, question }: { auto: ColorAutoState; know
     {loading && <p role="status" className="color-note">Carregando…</p>}
     {failed && <div className="color-row"><p className="color-bad" role="alert">{failed.error}</p><button type="button" className="mini-button" onClick={failed.retry}>Tentar de novo</button></div>}
     {waits && <div className="color-card is-warning" role="alert">
-      <p><strong>{waits === 'needed' ? 'Falta converter essa gravação.' : 'Essa gravação parece Log.'}</strong> {recording.value!.hint!.reason} <OpenProject id={projectId} />, converta este trecho em Cor e grave.</p>
+      <p><strong>{waits === 'needed' ? 'Falta converter essa gravação.' : 'Essa gravação parece Log.'}</strong> {recording.value!.hint!.reason} <OpenProject id={projectId} />, converta este trecho em Cor.</p>
       <div className="color-row"><button type="button" className="secondary" onClick={() => { restart(projectId, ''); state.retry() }}>Já gravei: ler de novo</button></div>
       {waits === 'doubt' && <>
         {!notLog && <Still source={shotOf(chosen).source} says="Uma imagem cinzenta e sem contraste é sinal de Log." />}
@@ -117,7 +117,7 @@ const OpenProject = ({ id }: { id: string }) => <a href={projectPath(id)} target
 
 /** The middle of the shot, with the colour that enters the comparison. */
 function Still({ source, says }: { source: MarkSource; says: string }) {
-  const { url, colors } = source.url(source.startFrame + source.at)
+  const { url, colors } = source.url(source.frame(source.at))
   const [made, setMade] = useState<{ of: string; picture?: string; error?: string } | null>(null)
   const of = `${url} ${colors ?? ''}`
   useEffect(() => {

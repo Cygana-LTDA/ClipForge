@@ -1,31 +1,35 @@
 # Cor na tela
 
-Use quando o usuário quiser corrigir a cor de um trecho ou da sequência inteira, converter uma gravação HDR ou Log, ou usar estilos e LUTs. As contas e os limites estão em [Ajuste de cor](../../../docs/index.html#cor); o painel, em [Painel Cor na Edição](../../../docs/index.html#cor-tela).
+Use quando o usuário quiser corrigir a cor de um trecho ou do vídeo inteiro, converter uma gravação HDR ou Log, ou usar estilos e arquivos de cor (LUT). As contas e os limites estão em [Ajuste de cor](../../../docs/index.html#cor); a tela, em [Área Cor na Edição](../../../docs/index.html#cor-tela).
 
-Conteúdo: abrir o painel · HDR ou Log · ordem que ajuda · só uma parte da imagem · automático · halo e grão · cor que muda no tempo · avisos · estilos e LUTs · copiar · exportar · conferir.
+Conteúdo: a área Cor · HDR ou Log · ordem que ajuda · só uma parte da imagem · automático · halo e grão · cor que muda no tempo · avisos · estilos e arquivos de cor · copiar · exportar · conferir.
 
 **O estilo é do usuário.** Mostre opções lado a lado e espere a escolha. Nunca aplique um estilo por conta própria nem diga que um deles é o certo.
 
-## Abra o painel
+## A área Cor
 
-Na área **Cor**, escolha o trecho, ou **Abrir a cor do vídeo** para uma cor por cima de todos. A do vídeo não alcança legendas, títulos, gráficos nem B-roll. A imagem é a da gravação, antes do recorte e do encaixe. Nada muda no vídeo até **Gravar nova versão**. Com outras mudanças esperando, o botão é **Juntar às mudanças**, e quem grava é **Aplicar**.
+À esquerda ficam os estilos, no meio o vídeo, à direita os ajustes e embaixo a linha do tempo. Clique num trecho para mudar a cor dele, ou escolha **O vídeo inteiro**, no alto dos ajustes, para uma cor por cima de todos. A do vídeo inteiro não alcança legendas, títulos, gráficos nem B-roll.
+
+- **Soltar um controle grava** uma versão, e **Desfazer** a traz de volta. Só a proposta automática espera por **Aceitar**.
+- À vista ficam **Corrigir sozinho**, **Luz**, **Contraste**, **Cor** e **Quente ou frio**. O resto está em **Mais controles**, em grupos: os nomes abaixo são deles.
+- **Segure para ver sem a cor**, ao lado do vídeo, mostra a gravação como veio. **Comparar e medir** abre a imagem da gravação, antes do recorte e do encaixe, com antes e depois e os medidores.
 
 ## Gravação HDR ou Log
 
-Quando o arquivo pede conversão, um aviso aparece no alto da aba **Ajuste**, com o motivo. Em Log, pergunte ao usuário qual perfil estava ligado na câmera e escolha esse. **Converter os N trechos** põe a conversão em todos os da mesma gravação. Converta antes de qualquer outro ajuste. Se o arquivo é Log e não avisou, abra **A gravação é Log?**.
+Quando o arquivo pede conversão, um aviso aparece no alto dos ajustes, com o motivo. Em Log, pergunte ao usuário qual perfil estava ligado na câmera e escolha esse. **Converter os N trechos** põe a conversão em todos os da mesma gravação. Converta antes de qualquer outro ajuste. Se o arquivo é Log e não avisou, use **Converter a gravação → A imagem está cinzenta, sem contraste?**.
 
 ## Uma ordem que ajuda
 
-1. **Branco.** Com o **Conta-gotas do branco**, aponte algo que devia ser cinza ou branco na cena. Pele, céu e luz estourada não servem: a tela recusa ou a cor vira.
-2. **Luz.** Exposição, contraste, altas-luzes e sombras. Olhe a forma de onda e o aviso de luzes e sombras cortadas. O que já veio estourado na gravação não volta.
-3. **Rodas e curvas.** Para o que os controles simples não resolvem. Toda roda e toda curva tem campos numéricos.
-4. **Estilo**, se o usuário pedir: **Adicionar camada**. A **força** diminui o efeito, e **Ler a imagem original** faz a camada ignorar as de cima, menos a conversão.
+1. **Branco.** Em **Luz e branco em detalhe → Apontar o branco na imagem**, aponte algo que devia ser cinza ou branco na cena. Pele, céu e luz estourada não servem: a tela recusa ou a cor vira.
+2. **Luz.** **Luz** e **Contraste**, à vista; **Partes claras** e **Partes escuras**, em **Luz e branco em detalhe**. Olhe os medidores e **Onde o detalhe se perde**, em **Comparar e medir**. O que já veio estourado na gravação não volta.
+3. **Tingir escuro, meio e claro**, **Curvas de luz e de cor** e **Mudar só uma cor**, para o que os controles simples não resolvem. Todos têm campos numéricos.
+4. **Estilo**, se o usuário pedir: um clique no cartão, que já mostra o quadro do vídeo naquela cor. Outro cartão toma o lugar dele, e **Sem estilo** tira. **Regular o estilo** tem a **Força** e os números. **Partir da imagem original**, em **Nome, força e jeito de juntar**, ignora os ajustes de antes, menos a conversão.
 
-Compare com **Dividir** e com **Sem a cor**, e veja o trecho inteiro em **Ver em movimento**: uma cor boa num quadro pode ser ruim no seguinte.
+Em **Comparar e medir**, use **Dividir** e **Sem a cor**, e veja o trecho em **Ver este trecho em movimento**: uma cor boa num quadro pode ser ruim no seguinte.
 
 ## Mudar só uma parte da imagem
 
-Na camada, abra **Onde esta camada age (Mask)**. O resto da imagem fica como está. Só na cor de um trecho: a da sequência inteira não aceita. Para outra parte da imagem, use outra camada.
+Abra **Só uma parte da imagem**. Ela faz um ajuste novo só para a parte, e o resto fica como está. Só na cor de um trecho: a do vídeo inteiro não aceita. Enquanto esse ajuste está escolhido, **Luz** e os outros mexem só nele; **Voltar à imagem inteira** sai dele. Para outra parte, comece de novo com **Fazer um ajuste novo só para a parte**.
 
 | O usuário quer mudar | Escolha |
 |---|---|
@@ -35,21 +39,21 @@ Na camada, abra **Onde esta camada age (Mask)**. O resto da imagem fica como est
 | Uma placa, uma tela, o céu | **Janela reta**, **Janela de pontos** ou **Passagem suave** |
 
 1. Desenhe a janela na imagem; depois arraste-a, ou use as setas nas alças.
-2. Abra **Ver a máscara**: branco é onde a camada age. Só então mexa na cor.
-3. Depois de seguir um rosto, confira alguns quadros. Vá a cada intervalo de **O rosto não foi visto** e, se precisar, mova a janela ali: isso grava um quadro-chave.
+2. Abra **Ver a parte escolhida**: branco é onde o ajuste age. Só então mexa na cor.
+3. Depois de seguir um rosto, toque o trecho e confira a janela: ela pode seguir outra coisa sem o programa perceber. No lugar errado, pare ali, ponha a janela no rosto e use de novo **Seguir o rosto desta janela**. Vá também a cada intervalo de **O rosto não foi visto** e, se precisar, mova a janela ali: isso marca um ponto no tempo.
 4. Confira a borda em **Ver como sai no vídeo**. A da prévia é aproximada.
 
 Seguir o rosto e recortar a pessoa vão para a fila da máquina; a tela diz antes quanto levam, e dá para cancelar. O recorte é feito uma vez por trecho.
 
 ## Automático: o programa propõe, o usuário aceita
 
-Em **Ajuste → Automático**. Converta HDR ou Log antes. Nada muda até **Aceitar**, que cria uma camada comum.
+Converta HDR ou Log antes. Nada muda até **Aceitar**, que cria um ajuste comum.
 
-| Botão | Para quê | O que marcar |
+| Onde | Para quê | O que marcar |
 |---|---|---|
-| **Corrigir (Auto Color)** | Branco, luz e véu cinza, em um ou vários trechos | Opcional: algo branco ou cinza, se a luz for colorida |
-| **Igualar (Color Match)** | Levar trechos à cor de outro, que o usuário diz que está certo. Com duas câmeras, escolha **Em outro projeto**, que é só lido | De duas a seis coisas paradas, vistas nos dois. **Com gente, marque também a pele**: sem isso o todo pode melhorar e o rosto piorar |
-| **Acertar a pele** | Pele esverdeada ou amarelada | A pele; se houver, um branco e a **mesma pessoa** em outro trecho, deste projeto ou de outro. Diga onde ela pode mudar: na pessoa inteira, só no rosto ou numa janela já desenhada, que é a escolha certa com dois rostos |
+| **Corrigir sozinho**, ao lado do nome do trecho | Branco, luz e véu cinza, em um ou vários trechos | Opcional: algo branco ou cinza, se a luz for colorida |
+| **Igualar e copiar → Igualar a cor de outro trecho** | Levar trechos à cor de outro, que o usuário diz que está certo. Com duas câmeras, escolha **Em outro projeto**, que é só lido | De duas a seis coisas paradas, vistas nos dois. **Com gente, marque também a pele**: sem isso o todo pode melhorar e o rosto piorar |
+| **Cor da pele → Acertar a pele** | Pele esverdeada ou amarelada | A pele; se houver, um branco e a **mesma pessoa** em outro trecho, deste projeto ou de outro. Diga onde ela pode mudar: na pessoa inteira, só no rosto ou numa janela já desenhada, que é a escolha certa com dois rostos |
 
 Marque testa ou bochecha, sem sombra dura nem brilho. Diga **São pessoas diferentes** quando forem: a pele delas fica fora da conta.
 
@@ -61,55 +65,53 @@ Antes de aceitar, leia as notas ao usuário, olhe a pele em **Com a proposta** e
 | Não dá para comparar | Os enquadramentos são diferentes. Marque a mesma coisa nos dois |
 | Falta converter | **Converter e medir de novo**, ou escolha a câmera em Log |
 | A gravação pode ser Log | Pergunte ao usuário antes de aceitar; se for, converta |
-| A proposta parou antes | Aproximar mais deixaria os pretos cinzentos, as sombras fechadas ou as luzes estouradas. Mostre a imagem; não aumente os números para compensar |
-| Falta converter a gravação do outro projeto | Abra o projeto dela pelo aviso, converta, grave e use **Já gravei: ler de novo** |
+| A proposta parou antes | Aproximar mais deixaria os pretos cinzentos, as partes escuras fechadas ou as claras estouradas. Mostre a imagem; não aumente os números para compensar |
+| Falta converter a gravação do outro projeto | Abra o projeto dela pelo aviso, converta e use **Já gravei: ler de novo** |
 | A do outro projeto parece Log | Pergunte ao usuário. Se for, converta lá; se não for, marque **Quem gravou disse que não é Log** |
 | Não deu para medir | Leia o motivo e use **Medir de novo** |
 
 ## Halo e grão de filme
 
-Em **Ajuste → Acabamento de filme**, no trecho ou na sequência inteira. São opção do usuário: não ligue por conta própria.
+Em **Acabamento de filme**, no trecho ou no vídeo inteiro. São opção do usuário: não ligue por conta própria.
 
-- **Halo** é um brilho avermelhado em volta das luzes fortes. O do trecho e o da sequência se somam.
-- **Grão** é a textura do filme. Só vale um: o do trecho toma o lugar do da sequência, e **Este trecho sempre sem grão** tira os dois.
-- A prévia ao vivo não mostra nenhum dos dois, nem parada nem em movimento, e a tela avisa. Pause e use **Ver como sai no vídeo**; para o grão, **Tamanho real**.
-- O grão aumenta o arquivo. Leia o aviso ao usuário antes de gravar; em **Revisar**, **Exportar** mostra o tempo e o tamanho previstos.
-- Se a cor for recusada com o halo ligado, uma camada lê a imagem original depois de uma correção. Desmarque **Ler a imagem original** nela ou desligue o halo.
-- Um estilo salvo leva os dois junto, e pode ter só eles.
+- **Halo** é um brilho avermelhado em volta das luzes fortes. O do trecho e o do vídeo inteiro se somam.
+- **Grão** é a textura do filme. Só vale um: o do trecho toma o lugar do que vem do vídeo inteiro, e **Este trecho sempre sem grão** tira os dois.
+- A prévia ao vivo não mostra nenhum dos dois, nem parada nem em movimento, e a tela avisa. Pause e, em **Comparar e medir**, use **Ver como sai no vídeo**; para o grão, **Tamanho real**.
+- O grão aumenta o arquivo. Leia o aviso ao usuário; em **Revisar**, **Exportar** mostra o tempo e o tamanho previstos.
+- Se a cor for recusada com o halo ligado, um ajuste parte da imagem original depois de uma correção. Desmarque **Partir da imagem original** nele ou use **Desligar o halo**.
+- Um estilo guardado leva os dois junto, e pode ter só eles.
 
 ## Cor que muda ao longo do trecho
 
-O losango ao lado do controle cria o primeiro quadro-chave. Vá a outro quadro e mude o valor: a tela grava outra chave ali.
+O losango ao lado do controle marca o valor daquele momento; o dos quatro controles à vista fica em **Mudar com o tempo**. Leve o vídeo a outro momento e mude o valor: a tela marca outro ponto ali.
 
 ## O que os avisos querem dizer
 
 | Aviso | O que fazer |
 |---|---|
-| O trecho usa brilho, contraste ou saturação antigos | Os dois jeitos não andam juntos. Passar para o novo começa do zero e a cor não fica igual: confirme com o usuário |
-| Cor recusada: a imagem mostra a última aceita | Leia o motivo no controle marcado. Na malha de cor, leve mais vizinhos junto ou volte à última aceita |
-| Uma camada marcada como **recusada** | **Ir para a camada** mostra qual é. Uma LUT técnica não aceita mistura, imagem original, força nem máscara |
+| O trecho usa brilho, contraste ou saturação antigos | Os dois jeitos não andam juntos. **Passar para o ajuste novo** começa do zero e a cor não fica igual: confirme com o usuário |
+| A cor foi recusada, com o motivo | Ela não é gravada, e a imagem mostra a última aceita. Mude o controle ou use **Voltar à última cor aceita**. Em **Arrastar uma cor**, leve mais cores vizinhas junto |
+| Um ajuste marcado como **recusado** | **Ver esse ajuste** mostra qual é. Um arquivo que converte a gravação não aceita outro jeito de juntar, imagem original, força nem parte da imagem |
 | Refinando a cor… | A imagem já serve para escolher; a conversão exata chega em um instante |
 | Sem prévia ao vivo | O computador ou o navegador está sem WebGL2. A cor continua certa, feita pelo servidor, só que mais devagar |
-| Em movimento, o halo, o grão ou uma camada não aparece | A prévia ao vivo não desenha halo nem grão, nem, com o vídeo andando, a camada cuja máscara muda a cada quadro. Pause e use **Ver como sai no vídeo**, ou gere a prévia do trecho |
-| O painel pergunta antes de gravar, juntar às mudanças ou fechar | Há proposta sem aceitar, medida em curso ou rosto sendo seguido, e isso fica de fora. Leia ao usuário e espere a resposta |
-| Falta recortar a pessoa | **Recortar a pessoa**, na máscara da camada |
-| É mais curto que a animação da cor | A cópia para esse trecho não cabe. Copie uma cor parada ou ajuste as chaves |
+| Em movimento, o halo, o grão ou um ajuste não aparece | A prévia ao vivo não desenha halo nem grão, nem, com o vídeo andando, o ajuste cuja parte da imagem muda a cada quadro. Pause e use **Ver como sai no vídeo**, ou gere a prévia do trecho |
+| Você ainda está em outro trecho, ou a tela pergunta antes de sair do projeto | Há proposta sem aceitar, medida em curso, marca feita ou rosto sendo seguido. Leia ao usuário e espere a resposta: **Aceitar e ir** ou **Descartar e ir** |
+| Falta recortar a pessoa | **Recortar a pessoa**, em **Só uma parte da imagem** |
+| É mais curto que a animação da cor | A cópia para esse trecho não cabe. Copie uma cor parada ou ajuste os pontos no tempo |
 
-## Estilos e LUTs
+## Estilos e arquivos de cor
 
-Na aba **Estilos e LUTs**:
-
-- **Guardar** salva o ajuste atual com o nome que o usuário der. **Somar às camadas** e **Trocar as camadas** copiam o estilo para cá; mudar o estilo depois não muda vídeo nenhum.
-- **Importar um arquivo .cube** pergunta quem fez, a licença, a autorização, se é técnica ou criativa e o que ela espera e entrega. Responda com as palavras do usuário e use «Não sei» quando ele não souber.
-- **Retirar** esconde da lista. Vídeo salvo não muda.
+- **Guardados por você**, à esquerda: **Guardar** salva a cor de agora com o nome que o usuário der. Um clique no cartão a aplica. Em **Mais**, dá para **Somar ao que já está** ou **Pôr no lugar de tudo**. O vídeo fica com uma cópia: mudar o estilo depois não muda vídeo nenhum.
+- **Arquivos de cor → Importar um arquivo .cube** pergunta quem fez, a licença, a autorização, se ele converte a gravação ou dá um estilo, e que cor espera e entrega. **Usar** o põe na cor. Responda com as palavras do usuário e use «Não sei» quando ele não souber.
+- **Retirar da lista** só o esconde. Vídeo salvo não muda.
 
 ## Copie para outros trechos
 
-Na aba **Copiar e exportar**, em **Copiar esta cor para outros trechos**, marque os trechos antes de gravar. A cor deles é trocada, não somada. Trechos gravados com outra luz pedem conferência um a um. Uma janela vai junto, no mesmo lugar da imagem: confira se ela cai no rosto ou no objeto certo.
+Em **Igualar e copiar**, marque os trechos e use **Copiar para N trechos**: é uma versão só. A cor deles é trocada, não somada. Trechos gravados com outra luz pedem conferência um a um. Uma janela vai junto, no mesmo lugar da imagem: confira se ela cai no rosto ou no objeto certo.
 
 ## Leve a cor para outro programa
 
-Em **Exportar .cube**, leia ao usuário o que fica de fora. Uma camada com janela ou pessoa não cabe no arquivo: desligue-a ou tire a máscara. Com LUT importada, só marque a confirmação da licença depois de ele dizer que ela deixa repassar.
+Em **Levar para outro programa → Exportar .cube**, leia ao usuário o que fica de fora. Um ajuste com janela ou pessoa não cabe no arquivo: desligue-o em **Tudo o que está aplicado**. Com arquivo de cor importado, só marque a confirmação da licença depois de ele dizer que ela deixa repassar.
 
 ## Confira antes de entregar
 

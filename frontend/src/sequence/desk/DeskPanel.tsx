@@ -24,7 +24,7 @@ export function ShelfPanel({ tool, children }: { tool: string; children: ReactNo
   </section></Docked>
 }
 
-const worked: DockName[] = ['stage', 'shelf', 'options', 'changes', 'pending', 'timeline', 'color', 'check', 'review']
+const worked: DockName[] = ['stage', 'shelf', 'options', 'changes', 'pending', 'timeline', 'color', 'adjust', 'check', 'review']
 /** Work on any region that the sequence fills is work on the sequence. */
 export function DeskActivity({ projectId, revisionId }: { projectId: string; revisionId: string | null }) {
   const { docks } = useDesk()

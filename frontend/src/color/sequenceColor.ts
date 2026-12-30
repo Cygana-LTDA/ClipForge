@@ -53,75 +53,85 @@ export const STRENGTH = 'strength'
 
 // ---- Names -------------------------------------------------------------------------------------------------------------
 
-/** What a person reads, with the name used by other editors. A type that this screen does not know keeps its own name. */
+/** What a person reads: what it does, in simple words. `english` is the name that other editors use, which only goes small beside it. */
 export const layerTypeNames: Record<string, { name: string; english: string; about: string }> = {
-  adjust: { name: 'Correção', english: 'Primary', about: 'Luz, branco, rodas, curvas e intensidade da cor.' },
-  'split-toning': { name: 'Sombras e luzes tingidas', english: 'Split Toning', about: 'Uma tinta nas sombras e outra nas luzes.' },
-  'teal-orange': { name: 'Azul-esverdeado e laranja', english: 'Teal and Orange', about: 'Leva as cores quentes ao laranja e as frias ao azul-esverdeado.' },
-  'bleach-bypass': { name: 'Prata retida', english: 'Bleach Bypass', about: 'Contraste duro e pouca cor.' },
-  sepia: { name: 'Sépia', english: 'Sepia', about: 'A imagem num tom só, de foto antiga.' },
-  duotone: { name: 'Duas cores', english: 'Duotone', about: 'Troca a imagem inteira por duas cores, conforme o brilho.' },
+  adjust: { name: 'Correção', english: 'Primary', about: 'Luz, branco, tintas, curvas e quantidade de cor.' },
+  'split-toning': { name: 'Claro e escuro tingidos', english: 'Split Toning', about: 'Uma cor nas partes escuras e outra nas claras.' },
+  'teal-orange': { name: 'Azul e laranja', english: 'Teal and Orange', about: 'Pele quente e fundo azulado.' },
+  'bleach-bypass': { name: 'Contraste duro', english: 'Bleach Bypass', about: 'Muito contraste e pouca cor.' },
+  sepia: { name: 'Foto antiga', english: 'Sepia', about: 'A imagem inteira num tom marrom.' },
+  duotone: { name: 'Duas cores', english: 'Duotone', about: 'Só duas cores: uma no escuro e outra no claro.' },
   'color-isolation': { name: 'Uma cor só', english: 'Color Isolation', about: 'Uma cor fica, e o resto vai para o preto e branco.' },
-  'film-fade': { name: 'Filme desbotado', english: 'Film Fade', about: 'Pretos e brancos mais suaves, como filme velho.' },
-  cinematic: { name: 'Contraste de cinema', english: 'Cinematic Grading', about: 'Contraste suave, sombras frias e luzes quentes.' },
-  'film-emulation': { name: 'Inspirado em película', english: 'Film Emulation', about: 'Um modelo próprio de negativo e cópia, sem imitar marca.' },
-  'color-warper': { name: 'Malha de cor', english: 'Color Warper', about: 'Arraste uma cor para mudar o tom e a intensidade dela.' },
-  hdr: { name: 'HDR para vídeo comum', english: 'Tone Mapping', about: 'Converte uma gravação HDR.' },
-  log: { name: 'Log para vídeo comum', english: 'Color Space Transform', about: 'Converte uma gravação em Log.' },
-  lut: { name: 'LUT importada', english: 'LUT', about: 'Uma tabela de cor feita fora.' },
+  'film-fade': { name: 'Filme desbotado', english: 'Film Fade', about: 'Pretos e brancos suaves, como filme velho.' },
+  cinematic: { name: 'Cinema', english: 'Cinematic Grading', about: 'Contraste suave, escuro frio e claro quente.' },
+  'film-emulation': { name: 'Película', english: 'Film Emulation', about: 'Cores de filme revelado, sem imitar marca.' },
+  'color-warper': { name: 'Trocar uma cor', english: 'Color Warper', about: 'Arraste uma cor para mudar o tom e a força dela.' },
+  hdr: { name: 'Conversão da gravação', english: 'Tone Mapping', about: 'Passa uma gravação HDR para vídeo comum.' },
+  log: { name: 'Conversão da gravação', english: 'Color Space Transform', about: 'Passa a imagem cinzenta da câmera (Log) para vídeo comum.' },
+  lut: { name: 'Arquivo de cor', english: 'LUT', about: 'Uma cor feita em outro programa.' },
+}
+/** The names from before 30/12/2026. The id of a layer is made of the name of its type, and the ones that were saved with these are still of a type and not of a person. */
+const formerNames: Record<string, string> = {
+  'split-toning': 'Sombras e luzes tingidas', 'teal-orange': 'Azul-esverdeado e laranja', 'bleach-bypass': 'Prata retida', sepia: 'Sépia', cinematic: 'Contraste de cinema', 'film-emulation': 'Inspirado em película',
+  'color-warper': 'Malha de cor', hdr: 'HDR para vídeo comum', log: 'Log para vídeo comum', lut: 'LUT importada',
 }
 export const typeName = (type: string) => layerTypeNames[type]?.name ?? type
-export const typeLabel = (type: string) => (layerTypeNames[type] ? `${layerTypeNames[type].name} (${layerTypeNames[type].english})` : type)
 
-const controlNames: Record<string, string> = {
-  exposure: 'Exposição (Exposure)', temperature: 'Temperatura (Temperature)', tint: 'Matiz do branco (Tint)',
-  contrast: 'Contraste (Contrast)', contrastPivot: 'Centro do contraste (Pivot)', highlights: 'Altas-luzes (Highlights)', shadows: 'Sombras (Shadows)',
-  whites: 'Brancos (Whites)', blacks: 'Pretos (Blacks)', saturation: 'Saturação (Saturation)', vibrance: 'Vibração (Vibrance)',
-  skinProtection: 'Poupar a pele', skinHue: 'Matiz da pele', skinWidth: 'Largura da faixa de pele',
-  shadowHue: 'Cor das sombras', shadowAmount: 'Tinta nas sombras', highlightHue: 'Cor das luzes', highlightAmount: 'Tinta nas luzes',
-  balance: 'Equilíbrio entre sombra e luz', blending: 'Suavidade da passagem', tealHue: 'Azul-esverdeado', orangeHue: 'Laranja', pull: 'Quanto puxa as cores',
-  silver: 'Prata', hue: 'Cor', amount: 'Quantidade', shadowSaturation: 'Intensidade nas sombras', shadowLight: 'Brilho das sombras',
-  highlightSaturation: 'Intensidade nas luzes', highlightLight: 'Brilho das luzes', width: 'Largura da faixa de cor', softness: 'Suavidade da borda',
-  rest: 'Cor que sobra no resto', black: 'Nível do preto', white: 'Nível do branco', shoulder: 'Suavidade das luzes', endsDesaturation: 'Menos cor nas pontas',
-  crossover: 'Sombras frias e luzes quentes', density: 'Densidade das cores fortes', peak: 'Pico da gravação', highlightsStart: 'Onde começam as luzes',
-  shadowsStart: 'Onde começam as sombras', strength: 'Força', style: 'Tipo', soft: 'Suave', classic: 'Clássico', transfer: 'Tipo de HDR', profile: 'Perfil da câmera',
-  levels: 'Níveis do arquivo', full: 'Faixa cheia', video: 'Faixa de vídeo', role: 'Uso da LUT', technical: 'Técnica: converte a gravação', creative: 'Criativa: dá um estilo',
-  'apple-log': 'Apple Log', 'apple-log-2': 'Apple Log 2', 's-log3': 'Sony S-Log3 com S-Gamut3', 's-log3-cine': 'Sony S-Log3 com S-Gamut3.Cine', 'v-log': 'Panasonic V-Log',
-  'c-log2': 'Canon Log 2', 'c-log3': 'Canon Log 3', 'd-log': 'DJI D-Log', 'd-log-m': 'DJI D-Log M', 'f-log2': 'Fujifilm F-Log2', logc3: 'ARRI LogC3 (EI 800)', logc4: 'ARRI LogC4',
-  'bmd-film-gen5': 'Blackmagic Film Gen 5',
-  expects: 'O que ela espera', produces: 'O que ela entrega', table: 'Identidade do arquivo', bt709: 'Cor comum (BT.709)', unknown: 'Não sei', hlg: 'HDR (HLG)', pq: 'HDR (PQ)',
-  lift: 'Sombras (Lift)', gamma: 'Meios-tons (Gamma)', gain: 'Luzes (Gain)', offset: 'Tudo (Offset)',
+/** The name of a control and, after it, the one that other editors use, when there is one worth saying. */
+const controlNames: Record<string, [name: string, technical?: string]> = {
+  exposure: ['Luz', 'Exposição'], temperature: ['Quente ou frio', 'Temperatura'], tint: ['Verde ou rosa', 'Matiz do branco'],
+  contrast: ['Contraste'], contrastPivot: ['Brilho que o contraste não muda', 'Pivot'], highlights: ['Partes claras', 'Altas-luzes'], shadows: ['Partes escuras', 'Sombras'],
+  whites: ['O branco', 'Whites'], blacks: ['O preto', 'Blacks'], saturation: ['Cor', 'Saturação'], vibrance: ['Avivar as cores fracas', 'Vibração'],
+  skinProtection: ['Poupar a pele'], skinHue: ['Tom de pele a poupar'], skinWidth: ['Quantos tons de pele poupar'],
+  shadowHue: ['Cor das partes escuras'], shadowAmount: ['Tinta nas partes escuras'], highlightHue: ['Cor das partes claras'], highlightAmount: ['Tinta nas partes claras'],
+  balance: ['Mais para o escuro ou para o claro'], blending: ['Suavidade da passagem'], tealHue: ['Tom do azul'], orangeHue: ['Tom do laranja'], pull: ['Quanto puxa as cores'],
+  silver: ['Dureza do contraste', 'Prata'], hue: ['Qual cor'], amount: ['Quantidade'], shadowSaturation: ['Força da cor no escuro'], shadowLight: ['Brilho do escuro'],
+  highlightSaturation: ['Força da cor no claro'], highlightLight: ['Brilho do claro'], width: ['Quantos tons parecidos'], softness: ['Suavidade da borda'],
+  rest: ['Cor que sobra no resto'], black: ['Quanto o preto clareia'], white: ['Até onde vai o branco'], shoulder: ['Suavidade das partes claras'], endsDesaturation: ['Menos cor no claro e no escuro'],
+  crossover: ['Escuro frio e claro quente'], density: ['Peso das cores fortes'], peak: ['Brilho máximo da gravação', 'Pico'], highlightsStart: ['Onde começam as partes claras'],
+  shadowsStart: ['Onde começam as partes escuras'], strength: ['Força'], style: ['Tipo'], soft: ['Suave'], classic: ['Clássico'], transfer: ['Tipo de HDR'], profile: ['Câmera e perfil'],
+  levels: ['Níveis do arquivo'], full: ['Faixa cheia'], video: ['Faixa de vídeo'], role: ['Para que o arquivo serve'], technical: ['Converte a gravação', 'LUT técnica'], creative: ['Dá um estilo', 'LUT criativa'],
+  'apple-log': ['Apple Log'], 'apple-log-2': ['Apple Log 2'], 's-log3': ['Sony S-Log3 com S-Gamut3'], 's-log3-cine': ['Sony S-Log3 com S-Gamut3.Cine'], 'v-log': ['Panasonic V-Log'],
+  'c-log2': ['Canon Log 2'], 'c-log3': ['Canon Log 3'], 'd-log': ['DJI D-Log'], 'd-log-m': ['DJI D-Log M'], 'f-log2': ['Fujifilm F-Log2'], logc3: ['ARRI LogC3 (EI 800)'], logc4: ['ARRI LogC4'],
+  'bmd-film-gen5': ['Blackmagic Film Gen 5'],
+  expects: ['A cor que ele espera'], produces: ['A cor que ele entrega'], table: ['Identidade do arquivo'], bt709: ['Cor comum', 'BT.709'], unknown: ['Não sei'], hlg: ['HDR', 'HLG'], pq: ['HDR', 'PQ'],
+  lift: ['Tinta do escuro', 'Lift'], gamma: ['Tinta do meio', 'Gamma'], gain: ['Tinta do claro', 'Gain'], offset: ['Tinta em tudo', 'Offset'],
 }
 const channels: Record<string, string> = { Red: 'vermelho', Green: 'verde', Blue: 'azul' }
 export function controlName(name: string): string {
-  if (controlNames[name]) return controlNames[name]
+  if (controlNames[name]) return controlNames[name][0]
   const [, wheel, channel] = /^([a-z]+)(Red|Green|Blue)$/.exec(name) ?? []
-  return wheel && controlNames[wheel] ? `${controlNames[wheel]}, ${channels[channel]}` : name
+  return wheel && controlNames[wheel] ? `${controlNames[wheel][0]}, ${channels[channel]}` : name
 }
+export const technicalName = (name: string) => controlNames[name]?.[1]
+/** For a list, where nothing can be written small. */
+export const choiceName = (name: string) => { const technical = technicalName(name); return controlName(name) + (technical ? ` · ${technical}` : '') }
 
-const units: Record<string, string> = { stops: 'pontos de luz', deg: '°', nits: 'nits' }
+const units: Record<string, string> = { stops: '', deg: '°', nits: 'nits' }
 export const unitName = (unit: string) => units[unit] ?? ''
 
 export const blendNames: Record<string, string> = {
-  normal: 'Normal', multiply: 'Multiplicar (Multiply)', screen: 'Clarear (Screen)', overlay: 'Sobrepor (Overlay)', 'soft-light': 'Luz suave (Soft Light)',
-  color: 'Só a cor (Color)', luminosity: 'Só o brilho (Luminosity)',
+  normal: 'No lugar do que estava · Normal', multiply: 'Escurecer · Multiply', screen: 'Clarear · Screen', overlay: 'Mais contraste · Overlay', 'soft-light': 'Contraste leve · Soft Light',
+  color: 'Só a cor · Color', luminosity: 'Só o brilho · Luminosity',
 }
-export const curveChoices: Record<string, { name: string; x: string; y: string }> = {
-  master: { name: 'Todos os canais (RGB)', x: 'Entrada', y: 'Saída' }, red: { name: 'Vermelho (Red)', x: 'Entrada', y: 'Saída' },
-  green: { name: 'Verde (Green)', x: 'Entrada', y: 'Saída' }, blue: { name: 'Azul (Blue)', x: 'Entrada', y: 'Saída' },
-  luma: { name: 'Só a luz (Luma)', x: 'Entrada', y: 'Saída' },
-  hueHue: { name: 'Mudar o tom de uma cor (Hue vs. Hue)', x: 'Cor', y: 'Giro' },
-  hueSaturation: { name: 'Mudar a intensidade de uma cor (Hue vs. Saturation)', x: 'Cor', y: 'Intensidade' },
-  hueLuma: { name: 'Mudar o brilho de uma cor (Hue vs. Luma)', x: 'Cor', y: 'Brilho' },
-  lumaSaturation: { name: 'Intensidade conforme o brilho (Luma vs. Saturation)', x: 'Brilho', y: 'Intensidade' },
-  saturationSaturation: { name: 'Intensidade conforme a intensidade (Saturation vs. Saturation)', x: 'Intensidade atual', y: 'Intensidade' },
+export const curveChoices: Record<string, { name: string; technical: string; x: string; y: string }> = {
+  master: { name: 'Luz e contraste', technical: 'RGB', x: 'Antes', y: 'Depois' }, red: { name: 'Só o vermelho', technical: 'Red', x: 'Antes', y: 'Depois' },
+  green: { name: 'Só o verde', technical: 'Green', x: 'Antes', y: 'Depois' }, blue: { name: 'Só o azul', technical: 'Blue', x: 'Antes', y: 'Depois' },
+  luma: { name: 'Só a luz, sem mudar a cor', technical: 'Luma', x: 'Antes', y: 'Depois' },
+  hueHue: { name: 'Trocar o tom de uma cor', technical: 'Hue vs. Hue', x: 'Cor', y: 'Giro' },
+  hueSaturation: { name: 'Mais ou menos força numa cor', technical: 'Hue vs. Saturation', x: 'Cor', y: 'Força' },
+  hueLuma: { name: 'Clarear ou escurecer uma cor', technical: 'Hue vs. Luma', x: 'Cor', y: 'Brilho' },
+  lumaSaturation: { name: 'Mais ou menos cor no claro e no escuro', technical: 'Luma vs. Saturation', x: 'Brilho', y: 'Força da cor' },
+  saturationSaturation: { name: 'Mais ou menos cor nas cores fortes', technical: 'Saturation vs. Saturation', x: 'Força atual', y: 'Força da cor' },
 }
+/** The curves that change one colour and leave the others. */
+export const isOfOneColour = (curve: string) => curve.startsWith('hue')
 
 /** The controls of a correction by what the person wants to do. A control of the API that is in no group still shows, at the end. */
 export const adjustGroups = {
-  light: ['exposure', 'contrast', 'contrastPivot', 'highlights', 'shadows', 'whites', 'blacks'],
-  white: ['temperature', 'tint'],
-  intensity: ['saturation', 'vibrance', 'skinProtection', 'skinHue', 'skinWidth'],
+  simple: ['exposure', 'contrast', 'saturation', 'temperature'],
+  light: ['tint', 'highlights', 'shadows', 'whites', 'blacks', 'contrastPivot'],
+  skin: ['vibrance', 'skinProtection', 'skinHue', 'skinWidth'],
 } as const
 export const wheels = ['lift', 'gamma', 'gain', 'offset'] as const
 export const wheelChannels = ['Red', 'Green', 'Blue'] as const
@@ -154,12 +164,15 @@ export function layerId(text: string, taken: readonly string[]): string {
   for (let copy = 2; taken.includes(id); copy++) id = `${base}-${copy}`
   return id
 }
+/** How the id of a layer that came with a style begins. */
+export const BROUGHT = 'estilo-'
 /** The id has no accents; a layer nobody named takes them back from the name of its type. */
 export function layerTitle({ id, type, name }: ColorLayer): string {
   if (name) return name
-  const [, base, copy] = /^(.*?)(?:-(\d+))?$/.exec(id)!
-  if (base === layerId(typeName(type), [])) return typeName(type) + (copy ? ` ${copy}` : '')
-  const text = id.replace(/[-_]+/g, ' ').trim()
+  const own = id.startsWith(BROUGHT) ? id.slice(BROUGHT.length) : id
+  const [, base, copy] = /^(.*?)(?:-(\d+))?$/.exec(own)!
+  if (base === layerId(typeName(type), []) || (formerNames[type] && base === layerId(formerNames[type], []))) return typeName(type) + (copy ? ` ${copy}` : '')
+  const text = own.replace(/[-_]+/g, ' ').trim()
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
@@ -251,7 +264,7 @@ const put = <K extends keyof ColorLayer>(layer: ColorLayer, key: K, group: Color
   return next
 }
 
-/** A layer nobody touched: the one the panel opens with is not a change by itself. */
+/** A layer nobody touched: the one the area opens with is not a change by itself. */
 const untouched = (layer: ColorLayer) => layer.type === ADJUST && Object.keys(layer).every(key => key === 'id' || key === 'type')
 export const isTouched = (layer: ColorLayer) => !untouched(layer)
 /**
@@ -277,11 +290,11 @@ export function putEffect(grade: Grade, name: EffectName, effect: ColorEffect | 
   return next
 }
 
-export const effectNames: Record<EffectName, { title: string; short: string; about: string; controls: Record<string, string> }> = {
-  halation: { title: 'Halo (Halation)', short: 'halo ligado', about: 'Um brilho avermelhado em volta das luzes fortes, como no filme. Não alcança textos, gráficos nem B-roll.',
+export const effectNames: Record<EffectName, { title: string; technical: string; short: string; about: string; controls: Record<string, string> }> = {
+  halation: { title: 'Halo nas luzes', technical: 'Halation', short: 'halo ligado', about: 'Um brilho avermelhado em volta das luzes fortes, como no filme. Não alcança textos, gráficos nem B-roll.',
     controls: { [STRENGTH]: 'Força do halo', size: 'Largura do halo', threshold: 'A partir de que brilho', hue: 'Cor do halo', saturation: 'Quanta cor no halo' } },
-  grain: { title: 'Grão de filme (Film Grain)', short: 'grão ligado', about: 'A textura do filme sobre a imagem. Não alcança textos, gráficos nem B-roll. O arquivo do vídeo fica maior.',
-    controls: { amount: 'Quantidade de grão', size: 'Tamanho do grão', color: 'Cor no grão', shadows: 'Grão nas sombras', midtones: 'Grão nos meios-tons', highlights: 'Grão nas luzes' } },
+  grain: { title: 'Grão de filme', technical: 'Film Grain', short: 'grão ligado', about: 'A textura do filme sobre a imagem. Não alcança textos, gráficos nem B-roll. O arquivo do vídeo fica maior.',
+    controls: { amount: 'Quantidade de grão', size: 'Tamanho do grão', color: 'Cor no grão', shadows: 'Grão no escuro', midtones: 'Grão no meio', highlights: 'Grão no claro' } },
 }
 /** In the order of the names above; one that this screen does not know comes last. */
 export function effectSpecs(known: ColorCapabilities, name: EffectName): Record<string, FinishParameter> {
@@ -369,12 +382,12 @@ const withMath = (layers: readonly ColorLayer[], from: Grade, to: Grade, known: 
 export const setChoice = (layer: ColorLayer, key: 'blend' | 'input', word: string, standard: string): ColorLayer => put(layer, key, word === standard ? undefined : word)
 /**
  * A conversion is of the whole picture, before everything else: without a way of joining, another picture to read, a mask or a strength, which the server refuses.
- * `left`: what the layer had to lose, in the words of the panel. A layer that is no conversion stays as it is.
+ * `left`: what the layer had to lose, in the words of the area. A layer that is no conversion stays as it is.
  */
 export function asConversion(layer: ColorLayer, known: ColorCapabilities): { layer: ColorLayer; left: string[] } {
   if (!isConversion(layer, known)) return { layer, left: [] }
   const { blend, input, mask, strength, ...rest } = layer
-  const left = [blend && blend !== known.blends[0] && 'o modo de mistura', input && input !== known.inputs[0] && '«Ler a imagem original»', mask && 'a máscara',
+  const left = [blend && blend !== known.blends[0] && 'o jeito de juntar', input && input !== known.inputs[0] && '«Partir da imagem original»', mask && 'a parte escolhida da imagem',
     ((strength ?? 1) !== 1 || layer.keys?.[STRENGTH]) && 'a força'].filter(word => typeof word === 'string')
   return { layer: put(rest, 'keys', without(layer.keys, STRENGTH)), left }
 }
@@ -488,6 +501,13 @@ export function colorOperation(document: SequenceDocument, segmentId: string, ba
   }
 }
 
+/** The frame of the sequence with a picture that is the nearest to this one. The picture of a segment may begin after its sound, or end before it. */
+export function picturedAt(document: SequenceDocument, segmentId: string, frame: number) {
+  const items = document.tracks.filter(({ kind }) => kind === 'video').flatMap(track => track.items).filter(item => item.segmentId === segmentId && !item.assetId)
+  const places = items.map(({ start, end }) => clamp(frame, start, end - 1))
+  return places.length ? places.reduce((best, place) => (Math.abs(place - frame) < Math.abs(best - frame) ? place : best)) : frame
+}
+
 /** The segment on top at a frame of the sequence, and the frame inside it. In a gap, the nearest picture there is. Null when no segment has a picture. */
 export function pictureAt(document: SequenceDocument, at: number): { segmentId: string; frame: number } | null {
   let best: { segmentId: string; frame: number; far: number } | null = null
@@ -511,9 +531,9 @@ export function convertRefusal(document: SequenceDocument, segmentId: string, ba
   const entry = document.assembly?.segments.find(item => item.input.id === segmentId)
   if (entry && !entry.video) return 'não tem imagem'
   const settings = currentFinish('finish-video', document, segmentId, batch)?.settings
-  if (usesOldColors(settings)) return 'usa brilho, contraste ou saturação antigos: abra a cor dele e passe para o ajuste novo'
-  if (settings?.grade?.layers.some(layer => isConversion(layer, known))) return 'já tem outra conversão: abra a cor dele para trocar'
-  return convertGrade(settings?.grade ?? emptyGrade(known), conversions, known).layers.length > known.maxLayers ? `já tem ${known.maxLayers} camadas` : null
+  if (usesOldColors(settings)) return 'usa os controles antigos de brilho e contraste: escolha esse trecho e passe para o ajuste novo'
+  if (settings?.grade?.layers.some(layer => isConversion(layer, known))) return 'já tem outra conversão: escolha esse trecho para trocar'
+  return convertGrade(settings?.grade ?? emptyGrade(known), conversions, known).layers.length > known.maxLayers ? `já tem ${known.maxLayers} ajustes` : null
 }
 /** True when the segment already has exactly these conversions, whatever their ids. */
 export function hasConversions(grade: Grade | null | undefined, conversions: readonly ColorLayer[], known: ColorCapabilities): boolean {
@@ -526,9 +546,9 @@ export function hasConversions(grade: Grade | null | undefined, conversions: rea
 /** What is kept as a style. The keys count from the start of the segment, so that the style enters any other; `text` says why it cannot. */
 export function styleOf(grade: Grade | null, offset: number, withConversion: boolean, known: ColorCapabilities): Grade | string {
   const layers = (grade?.layers ?? []).filter(layer => !untouched(layer) && (withConversion || !isConversion(layer, known)))
-  if (!layers.length && !(['halation', 'grain'] as const).some(name => grade && isOnEffect(grade, name))) return 'Não há camada para guardar. Faça um ajuste primeiro.'
+  if (!layers.length && !(['halation', 'grain'] as const).some(name => grade && isOnEffect(grade, name))) return 'Não há cor para guardar. Faça um ajuste primeiro.'
   const style = shiftGrade(withoutGaps({ ...grade!, layers }), -offset)
-  return keysOf(style).some(points => points[0].frame < 0) ? 'A animação desta cor começa antes do trecho. Traga os quadros-chave para dentro dele.' : style
+  return keysOf(style).some(points => points[0].frame < 0) ? 'A animação desta cor começa antes do trecho. Traga os pontos no tempo para dentro dele.' : style
 }
 
 /** The layers of a style copied into a grade, with its halation and grain. The conversion of the recording stays unless the style brings its own. `text` says why it does not fit. */
@@ -539,7 +559,7 @@ export function applyStyle(grade: Grade, style: Grade, how: 'add' | 'replace', o
   const fresh = freshIds(brought, base)
   const conversions = fresh.filter(layer => isConversion(layer, known))
   const layers = [...conversions, ...kept, ...fresh.filter(layer => !conversions.includes(layer))]
-  return layers.length > known.maxLayers ? `São no máximo ${known.maxLayers} camadas, e com este estilo seriam ${layers.length}.` :
+  return layers.length > known.maxLayers ? `São no máximo ${known.maxLayers} ajustes numa cor, e com este estilo seriam ${layers.length}.` :
     (['halation', 'grain'] as const).reduce((made, name) => putEffect(made, name, style[name] ?? (how === 'add' ? grade[name] : undefined)), { ...grade, layers })
 }
 
@@ -550,7 +570,7 @@ export function copyRefusal(document: SequenceDocument, segmentId: string, batch
   const entry: AssemblyEntry | undefined = document.assembly?.segments.find(item => item.input.id === segmentId)
   if (entry && !entry.video) return 'não tem imagem'
   const current = currentFinish('finish-video', document, segmentId, batch)
-  if (usesOldColors(current?.settings)) return 'usa brilho, contraste ou saturação antigos: abra a cor dele e passe para o ajuste novo'
+  if (usesOldColors(current?.settings)) return 'usa os controles antigos de brilho e contraste: escolha esse trecho e passe para o ajuste novo'
   const segment = document.segments.find(item => item.id === segmentId)
   const frames = grade ? keysOf(grade).flatMap(points => points.map(point => point.frame)) : []
   const last = Math.max(-1, ...frames)

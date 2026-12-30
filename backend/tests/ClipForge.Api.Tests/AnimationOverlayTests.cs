@@ -119,6 +119,42 @@ public sealed class AnimationOverlayTests
         Assert.EndsWith($"({SequenceGraphics.RevisionNotFound})", unknown.Message);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_render_asked_again_while_its_job_is_being_cancelled_is_another_job(bool overlay)
+    {
+        using var sandbox = Sandbox();
+        var (project, revision) = await SavedLayersAsync(sandbox, 60);
+        Task<Job> Ask() => overlay ? sandbox.Renderer.CreateOverlayAsync(project.Id, revision.Id, 10, 40, default)
+            : sandbox.Renderer.CreateAsync(project.Id, revision.Id, AnimationRenderProfiles.Draft, default);
+        var (started, stopped) = (new TaskCompletionSource(), new TaskCompletionSource());
+        sandbox.Processes.Renderer = async (_, _, _, ct) =>
+        {
+            started.TrySetResult();
+            try { await Task.Delay(Timeout.Infinite, ct); }
+            // The program takes a while to end, and the row is still running meanwhile.
+            finally { await stopped.Task; }
+            return 0;
+        };
+        var queue = AnimationRenderingTests.Queue(sandbox);
+        await queue.StartAsync(default);
+        try
+        {
+            var job = await Ask();
+            Assert.True(queue.Enqueue(job.Id));
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(job.Id, (await Ask()).Id);
+            Assert.Equal(JobStatus.Running, (await queue.CancelAsync(job.Id, default))!.Status);
+            var again = await Ask();
+            stopped.SetResult();
+            Assert.Equal(JobStatus.Cancelled, await AnimationRenderingTests.WaitForStatusAsync(sandbox, job.Id));
+            Assert.NotEqual(job.Id, again.Id);
+            Assert.Equal(JobStatus.Queued, again.Status);
+        }
+        finally { stopped.TrySetResult(); await queue.StopAsync(default); }
+    }
+
     /// <summary>The sandbox manifest with <c>basic.solid</c> accepting alpha, so a layers document may become an overlay.</summary>
     private static AnimationSandbox Sandbox()
     {

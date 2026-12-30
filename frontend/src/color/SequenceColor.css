@@ -1,31 +1,74 @@
-/* The colour panel: the picture on the left and the controls on the right, over the whole window. */
-.color-section > ul { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
-.color-section > ul > li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .375rem .375rem .375rem .75rem; border-radius: .5rem; background: var(--workspace-raised); }
-.color-section > ul > li > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
-.color-section > ul small { color: var(--workspace-muted); }
-.color-section > ul > li > button { flex: none; }
-/* A `details` does not take the gap of a grid. */
-.color-section > h4 { margin: .875rem 0 .375rem; font-size: .8125rem; }
-.color-section > .color-warning { margin-block-start: .5rem; color: var(--workspace-warning); }
+/* The colour on the editing screen: the styles on the left, what covers the video in the middle and the adjustments on the right. */
+/* A long name gets shorter in its column instead of making it wider. */
+.color-styles, .color-adjust, .color-fields, .color-groups, .color-kept { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .75rem; min-width: 0; }
+:is(.color-styles, .color-adjust, .stage-over) p { margin: 0; }
+:is(.color-styles, .color-adjust, .stage-over) small { color: var(--workspace-muted); font-weight: 400; }
+:is(.color-styles, .color-adjust, .stage-over) .mini-button { white-space: nowrap; }
+.color-fields { margin: 0; padding: 0; border: 0; }
+/* The name that other editors use, for who looks for it. */
+.color-technical { color: var(--workspace-muted); font-size: .6875rem; font-style: normal; font-weight: 400; }
+:is(.color-styles, .color-adjust) > header p { margin-top: .125rem; color: var(--workspace-muted); font-size: .8125rem; line-height: 1.4; }
+.color-styles > header h3 { font-size: 1rem; }
+.color-adjust > header { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .5rem; }
+.color-adjust > header h3 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.color-adjust > header p { flex-basis: 100%; }
+.color-by-itself { display: flex; align-items: center; gap: .375rem; }
+.color-by-itself .tool-icon { width: 1rem; height: 1rem; }
 
-/* The page behind has nothing to roll while the panel covers it. */
-:root:has(.color-panel[open]) { overflow: hidden; }
-.color-panel { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--workspace-ground); color: var(--workspace-ink); }
-.color-panel[open] { display: flex; flex-direction: column; }
-.color-panel p { margin: 0; }
-.color-panel small { color: var(--workspace-muted); font-weight: 400; }
-.color-panel .mini-button { white-space: nowrap; }
+/* The styles, each one on the frame of the video. */
+.color-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.25rem, 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.color-cards > li { display: flex; flex-direction: column; min-width: 0; }
+.color-cards .color-style { flex: 1; }
+.color-style canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--workspace-black); object-fit: contain; }
+.color-style[data-state="waiting"] canvas { opacity: .35; }
+.color-manage { font-size: .75rem; }
+.color-manage summary { padding: .25rem .5rem; color: var(--workspace-muted); font-weight: 400; }
+.color-manage[open] { padding-bottom: .5rem; }
+/* In a column of its own size a card has no room for the actions of a saved one. */
+.color-cards > li:has(.color-manage[open]) { grid-column: 1 / -1; }
+.color-kept { padding-top: .75rem; border-top: 1px solid var(--workspace-line); }
+
+/* Whose colour it is, and the four controls that are always in sight. */
+.color-scope { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: .1875rem; border-radius: .5625rem; background: var(--workspace-input); }
+.color-scope button { min-height: 1.875rem; padding: .25rem .375rem; background: none; color: var(--workspace-soft); font-size: .8125rem; font-weight: 500; }
+.color-scope button[aria-pressed="true"] { background: var(--workspace-raised); color: var(--workspace-accent-text); font-weight: 600; }
+.color-simple { display: grid; gap: .5rem; }
+.color-simple-control { display: grid; grid-template-columns: auto minmax(0, 1fr) 4.25rem 1.75rem; align-items: center; gap: 0 .4375rem; }
+.color-simple-control > .tool-icon { color: var(--workspace-soft); }
+.color-simple-control > label { display: block; font-size: .875rem; font-weight: 600; }
+.color-simple-control > input[type="range"], .color-ends { grid-column: 1 / -1; width: 100%; }
+.desk .color-simple-control > input[type="range"] { height: 1.125rem; min-height: 0; margin: 0; }
+.color-ends { display: flex; justify-content: space-between; color: var(--workspace-muted); font-size: .75rem; line-height: 1.1; }
+.color-simple-control[data-moving] > label { color: var(--workspace-accent-text); }
+.color-auto-button { display: grid; gap: .25rem; font-size: .75rem; line-height: 1.4; }
+.color-auto-button button, .color-more { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; }
+.color-warning { color: var(--workspace-warning); font-size: .8125rem; }
+
+/* What is closed until somebody needs it. */
+.color-groups { gap: .25rem; }
+.color-group { border-radius: .5rem; background: var(--workspace-raised); }
+.desk .color-group > summary { display: flex; align-items: center; gap: .5rem; width: auto; padding: .5rem .625rem; font-size: .8125rem; list-style: none; }
+.color-group > summary::-webkit-details-marker { display: none; }
+.color-group > summary > span { flex: 1; min-width: 0; }
+.color-group > summary::after { content: ""; width: .4375rem; height: .4375rem; border: solid var(--workspace-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.color-group[open] > summary::after { transform: rotate(-135deg); }
+.color-group > div { display: grid; gap: .75rem; min-width: 0; padding: .25rem .625rem .75rem; font-size: .8125rem; }
+/* A block inside a group is one step lighter than the group. */
+.color-group :is(.color-layers li, .color-choices button, .color-parts li, .color-wheel, .color-effect, .color-card, .color-shelf > ul > li) { background: var(--workspace-hover); }
+.color-warp { display: grid; gap: .5rem; padding-top: .75rem; border-top: 1px solid var(--workspace-line-strong); }
+.color-timed { display: grid; grid-template-columns: 1fr 1fr; gap: .125rem .5rem; }
+.color-timed li { display: flex; align-items: center; gap: .25rem; }
+
 .color-row { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
-.color-header { display: flex; align-items: center; gap: .5rem 1rem; padding: .5rem 1rem; border-bottom: 1px solid var(--workspace-line); }
-.color-header h2 { margin: 0; min-width: 0; font-size: 1.0625rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.color-header > .color-row { flex: none; }
-.color-header p { color: var(--workspace-muted); font-size: .8125rem; }
-.color-actions { margin-inline-start: auto; }
-.color-error { padding: .5rem 1rem; background: var(--workspace-danger-soft); color: var(--workspace-danger); }
-.color-body { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 26.5rem; }
 
 /* The picture. */
-.color-preview { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: .5rem; padding: .625rem 1rem; }
+.color-preview { position: absolute; inset: 0; z-index: 3; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: .375rem; padding: .375rem .5rem; background: var(--workspace-ground); cursor: default; }
+.color-preview[hidden] { display: none; }
+/* The scopes go beside the picture: the height is what a video lacks here. */
+.color-preview[data-measuring] { grid-template-columns: minmax(0, 1fr) minmax(12.5rem, 30%); }
+.color-preview[data-measuring] > * { grid-column: 1 / -1; }
+.color-preview[data-measuring] > .color-stage { grid-column: 1; grid-row: 2; }
+.color-preview[data-measuring] > .color-scopes { grid-column: 2; grid-row: 2; }
 .color-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem 1rem; font-size: .8125rem; }
 .color-status { flex: 1; min-width: 9rem; color: var(--workspace-muted); font-size: .8125rem; text-align: end; }
 /* Why there is no live preview is a whole sentence: it takes a line of its own, and the buttons stay together. */
@@ -42,36 +85,37 @@
 .color-side { position: absolute; bottom: .5rem; left: .5rem; padding: .125rem .5rem; border-radius: .375rem; background: #000a; font-size: .75rem; pointer-events: none; }
 .color-side.is-after { left: auto; right: .5rem; }
 .color-failure { position: absolute; inset-inline: .75rem; bottom: .75rem; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; width: fit-content; margin-inline: auto; padding: .5rem .75rem; border-radius: .5rem; background: var(--workspace-raised); color: var(--workspace-danger); font-size: .8125rem; }
-.color-time { display: flex; align-items: center; gap: .75rem; font-size: .8125rem; }
-.color-time label { flex: 1; min-width: 0; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .625rem; }
+.color-time { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; font-size: .8125rem; }
+.color-marker .color-time label { flex: 1; min-width: 0; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .625rem; }
 .color-time output { flex: none; min-width: 9.5rem; color: var(--workspace-muted); font-variant-numeric: tabular-nums; text-align: end; }
 
-.color-scopes { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .375rem .75rem; }
-.color-scopes figure { display: grid; grid-template-rows: auto 1fr; gap: .25rem; min-width: 0; margin: 0; }
-.color-scopes figcaption { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 1.5rem; color: var(--workspace-muted); font-size: .75rem; }
+.color-scopes { display: flex; flex-direction: column; gap: .375rem; min-height: 0; }
+.color-scopes figure { display: grid; flex: 1 1 0; grid-template-rows: auto minmax(0, 1fr); gap: .25rem; min-width: 0; min-height: 0; margin: 0; }
+.color-scopes figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; min-height: 1.5rem; color: var(--workspace-muted); font-size: .75rem; }
 .color-scopes .mini-button { min-height: 1.5rem; padding: 0 .5rem; font-size: .75rem; }
-.color-wave, .color-vector { position: relative; height: clamp(6.5rem, 21vh, 14rem); border-radius: .375rem; background: #000; overflow: hidden; }
+.color-wave, .color-vector { position: relative; min-height: 0; border-radius: .375rem; background: #000; overflow: hidden; }
 /* A quarter, a half and three quarters of the light. */
 .color-wave::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, transparent 0 calc(25% - 1px), #ffffff26 calc(25% - 1px) 25%); pointer-events: none; }
 .color-wave canvas { width: 100%; height: 100%; display: block; }
-.color-vector { aspect-ratio: 1; justify-self: end; }
+.color-vector { height: 100%; max-width: 100%; aspect-ratio: 1; justify-self: center; }
 .color-vector :is(canvas, svg) { position: absolute; inset: 0; width: 100%; height: 100%; }
 .color-vector svg :is(circle, path) { fill: none; stroke: #ffffff40; stroke-width: .012; }
 .color-vector text { fill: var(--workspace-muted); font-size: .15px; text-anchor: middle; }
-.color-clipped { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .125rem 1.25rem; font-size: .75rem; }
-.color-clipped [data-warn] { color: var(--workspace-warning); }
-/* A standing picture leaves room at its side, so the scopes go there and it keeps the height of the window. */
-@media (min-width: 1000px) {
-  .color-preview[data-standing] { grid-template-columns: minmax(0, 1fr) minmax(13rem, 34%); grid-template-rows: auto minmax(0, 1fr) auto auto; }
-  .color-preview[data-standing] > * { grid-column: 1 / -1; }
-  .color-preview[data-standing] > .color-stage { grid-column: 1; grid-row: 2; }
-  .color-preview[data-standing] > .color-scopes { grid-column: 2; grid-row: 2; grid-template-columns: minmax(0, 1fr); align-content: start; overflow: auto; }
-  .color-preview[data-standing] .color-vector { height: auto; width: min(100%, 26vh); justify-self: center; }
+/* On a low screen the two go side by side, and share the width with the picture. The container is the place of the video. */
+@container (max-height: 26rem) {
+  .color-preview[data-measuring] { grid-template-columns: minmax(0, 1fr) minmax(13rem, 44%); }
+  .color-preview[data-measuring] > .color-scopes { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .color-preview[data-measuring] .color-clipped { grid-column: 1 / -1; }
+  .color-preview[data-measuring] .color-scopes figure { grid-template-rows: 3.25rem minmax(0, 1fr); }
+  .color-preview[data-measuring] .color-scopes figcaption { align-content: start; justify-content: start; gap: .125rem .375rem; }
+  .color-preview[data-measuring] .color-scopes .color-row { flex-wrap: nowrap; gap: .25rem; }
+  .color-preview[data-measuring] .color-scopes .mini-button { padding-inline: .375rem; font-size: .6875rem; white-space: nowrap; }
+  .color-preview[data-measuring] .color-vector { width: auto; height: auto; max-height: 100%; align-self: start; justify-self: stretch; }
 }
+.color-clipped { display: grid; flex: none; gap: .125rem; font-size: .6875rem; line-height: 1.3; }
+.color-clipped [data-warn] { color: var(--workspace-warning); }
 
 /* The controls. */
-.color-side-panel { scroll-padding-top: 3.25rem; min-width: 0; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; display: grid; align-content: start; gap: .75rem; padding: .625rem .5rem 1.5rem .875rem; border-inline-start: 1px solid var(--workspace-line); background: var(--workspace-surface); }
-.color-side-panel h3 { margin: 0; font-size: .9375rem; }
 .color-layers, .color-layer, .color-old, .color-curves, .color-mesh { display: grid; gap: .625rem; min-width: 0; }
 .color-layers { gap: .5rem; }
 .color-layers > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .625rem; }
@@ -82,9 +126,9 @@
 .color-layers li[data-off] button { color: var(--workspace-muted); text-decoration: line-through; }
 .color-layers li button { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; background: none; text-align: start; overflow-wrap: anywhere; }
 .color-add { position: relative; }
-.color-panel .color-add > summary { margin: 0; display: inline-flex; align-items: center; list-style: none; cursor: pointer; }
+.color-adjust .color-add > summary { margin: 0; display: inline-flex; align-items: center; list-style: none; cursor: pointer; }
 .color-add > summary::-webkit-details-marker { display: none; }
-.color-add :is(ul, p) { position: absolute; z-index: 5; top: calc(100% + .25rem); left: 0; width: 23rem; max-height: min(24rem, 55vh); overflow: auto; margin: 0; padding: .375rem; border-radius: .5rem; background: var(--workspace-raised); box-shadow: 0 0 0 1px var(--workspace-line-strong), 0 1rem 2.5rem #000c; list-style: none; }
+.color-add :is(ul, p) { position: absolute; z-index: 5; top: calc(100% + .25rem); left: 0; width: min(18rem, 80vw); max-height: min(24rem, 55vh); overflow: auto; margin: 0; padding: .375rem; border-radius: .5rem; background: var(--workspace-raised); box-shadow: 0 0 0 1px var(--workspace-line-strong), 0 1rem 2.5rem #000c; list-style: none; }
 .color-add li button { width: 100%; display: grid; gap: .125rem; background: none; text-align: start; }
 .color-add li button:hover { background: var(--workspace-hover); }
 .color-blend { display: grid; }
@@ -92,26 +136,19 @@
 .color-blend > :not(summary), .color-keys > :not(summary) { margin-block-start: .5rem; }
 .color-blend .assembly-check span, .color-copy .assembly-check span { min-width: 0; overflow-wrap: anywhere; }
 .color-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .5rem; }
-.color-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 2px; padding: .1875rem; border-radius: .5625rem; background: var(--workspace-input); }
-.color-tabs button { min-height: 1.875rem; padding: .25rem .375rem; background: none; color: var(--workspace-muted); font-weight: 500; }
-.color-tabs button[aria-pressed="true"] { background: var(--workspace-hover); color: var(--workspace-ink); }
-.color-white { display: flex; align-items: center; gap: .625rem; font-size: .75rem; color: var(--workspace-muted); }
+.color-white { display: grid; justify-items: start; gap: .25rem; font-size: .75rem; color: var(--workspace-muted); }
 .color-note { color: var(--workspace-muted); font-size: .8125rem; line-height: 1.4; }
 .color-refusal { display: grid; gap: .5rem; padding: .5rem .75rem; border-radius: .5rem; background: var(--workspace-danger-soft); font-size: .8125rem; }
 .color-mesh > .mini-button { justify-self: start; }
-.color-side-panel ul { margin: 0; padding: 0; list-style: none; }
-.color-places { position: sticky; top: -.625rem; z-index: 6; }
-.color-places button[aria-pressed="true"] { font-weight: 600; }
+.color-adjust ul { margin: 0; padding: 0; list-style: none; }
 /* What the recording says of itself. It only calls the eye while there is something to decide. */
 .color-card { display: grid; gap: .5rem; min-width: 0; padding: .625rem .75rem; border-radius: .5rem; background: var(--workspace-raised); box-shadow: inset 3px 0 0 var(--workspace-accent); font-size: .8125rem; line-height: 1.4; overflow-wrap: anywhere; }
 .color-card.is-quiet { box-shadow: none; background: none; padding: 0; color: var(--workspace-muted); }
 .color-card > summary, .color-skipped > summary, .color-import summary { cursor: pointer; font-weight: 600; }
 details.color-card > :not(summary) { margin-block-start: .5rem; }
 details.color-card { display: block; }
-.color-panel .color-notices { display: grid; gap: .375rem; padding: .5rem .75rem; border-radius: .5rem; background: var(--workspace-raised); color: var(--workspace-warning); font-size: .8125rem; line-height: 1.4; overflow-wrap: anywhere; }
+.color-adjust .color-notices { display: grid; gap: .375rem; padding: .5rem .75rem; border-radius: .5rem; background: var(--workspace-raised); color: var(--workspace-warning); font-size: .8125rem; line-height: 1.4; overflow-wrap: anywhere; }
 .color-bad { color: var(--workspace-danger); font-size: .8125rem; overflow-wrap: anywhere; }
-.color-shelves { display: grid; gap: 1.5rem; min-width: 0; }
-.color-shelves[hidden] { display: none; }
 .color-shelf { display: grid; gap: .625rem; min-width: 0; font-size: .8125rem; }
 .color-shelf > .secondary { justify-self: start; }
 .color-shelf > ul { display: grid; gap: .375rem; }
@@ -126,7 +163,6 @@ details.color-card { display: block; }
 .color-refusal p { color: var(--workspace-danger); overflow-wrap: anywhere; }
 
 /* The automatic colour: a row of three buttons until one is chosen, and then its own form and proposal. */
-.color-view, .color-recorded { display: contents; }
 .color-auto { display: grid; gap: .5rem; min-width: 0; font-size: .8125rem; line-height: 1.4; }
 .color-auto.is-open { gap: .75rem; }
 .color-auto > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .625rem; }
@@ -159,10 +195,10 @@ details.color-card { display: block; }
 .color-swatches { flex: none; display: inline-flex; gap: 2px; }
 .color-swatches i { width: 1.125rem; height: 1.125rem; border-radius: .1875rem; box-shadow: inset 0 0 0 1px #ffffff26; }
 /* The answer may be long: what decides stays in sight. */
-.color-decide { position: sticky; bottom: -1.5rem; z-index: 4; margin-block-end: -.25rem; padding-block: .5rem .75rem; background: var(--workspace-surface); }
+.color-decide { position: sticky; bottom: -.75rem; z-index: 4; margin-block-end: -.25rem; padding-block: .5rem .75rem; background: var(--workspace-surface); }
 
-/* Marking takes the whole window: a face in a wide shot is small, and two pictures have to fit side by side. */
-.color-marker { position: absolute; inset: 0; z-index: 7; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .625rem; padding: .75rem 1rem; background: var(--workspace-ground); outline: 0; font-size: .8125rem; }
+/* Marking takes the whole middle of the screen: a face in a wide shot is small, and two pictures have to fit side by side. */
+.color-marker { position: absolute; inset: 0; z-index: 7; overflow: auto; cursor: default; display: grid; grid-template-rows: auto minmax(18rem, 1fr); gap: .5rem; padding: .5rem .75rem; background: var(--workspace-ground); outline: 0; font-size: .8125rem; }
 .color-marker > header { display: grid; gap: .125rem; }
 .color-marker h3 { margin: 0; font-size: .9375rem; }
 .color-marker > header p { color: var(--workspace-soft); }
@@ -179,18 +215,18 @@ details.color-card { display: block; }
 .color-mark-stage .drag-handle::before { width: .625rem; height: .625rem; border-width: .125rem; }
 .color-mark-stage .drag-handle[data-shape="square"] { pointer-events: none; }
 .color-mark-stage .drag-handle[data-shape="square"]:not(:focus-visible)::before { visibility: hidden; }
-.color-marker > footer { display: grid; grid-template-columns: minmax(0, 1fr) 15rem; align-items: end; gap: .5rem 1.5rem; }
-.color-marker > footer > .color-row { grid-column: 1 / -1; }
-.color-marker fieldset { display: grid; gap: .25rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.color-marker > footer { display: contents; }
+.color-marker-name { max-width: 20rem; }
+/* The way out is always in sight, however short the screen is. */
+.color-marker > footer > .color-row { position: sticky; bottom: -.5rem; margin-bottom: -.5rem; padding-block: .375rem .5rem; background: var(--workspace-ground); }
+.color-marker fieldset { display: flex; flex-wrap: wrap; gap: .25rem .875rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.color-marker fieldset > small { flex-basis: 100%; color: var(--workspace-muted); }
 .color-marker legend { padding: 0 0 .25rem; font-weight: 600; }
 
 .color-controls { display: grid; gap: .5rem; }
 
 /* Where in the picture a layer acts. */
-.color-mask { min-width: 0; font-size: .8125rem; line-height: 1.4; }
-.color-mask > summary { padding-block: .25rem; cursor: pointer; font-weight: 600; }
-.color-mask > summary small { margin-inline-start: .25rem; }
-.color-mask > :not(summary) { margin-block-start: .5rem; }
+.color-mask { display: grid; gap: .5rem; min-width: 0; font-size: .8125rem; line-height: 1.4; }
 .color-choices { display: grid; gap: .1875rem; }
 .color-choices button { width: 100%; display: grid; gap: .125rem; background: var(--workspace-raised); text-align: start; }
 .color-choices button:hover:not(:disabled) { background: var(--workspace-hover); }
@@ -222,8 +258,6 @@ details.color-card { display: block; }
 /* Halation and grain. */
 .color-finish .color-warning { color: var(--workspace-warning); }
 .color-finish { display: grid; gap: .5rem; min-width: 0; font-size: .8125rem; }
-.color-effects > summary { padding-block: .25rem; cursor: pointer; font-weight: 600; }
-.color-effects > summary small { margin-inline-start: .375rem; color: var(--workspace-soft); font-weight: 400; }
 .color-effect { display: grid; gap: .5rem; min-width: 0; margin-block-start: .5rem; padding: .625rem; border-radius: .4375rem; background: var(--workspace-raised); }
 .color-effect fieldset { display: grid; gap: .25rem; min-width: 0; margin: 0; padding: 0; border: 0; }
 .color-effect legend { padding: 0 0 .25rem; font-weight: 600; }
@@ -242,7 +276,7 @@ details.color-card { display: block; }
 .color-control[data-moving] > label { color: var(--workspace-accent-text); }
 /* The hue of the document is the one of OKLCH, so the browser paints the scale itself. In thirds: from 0 to 360 it would not go around. */
 .color-control > input[data-hue] { border-radius: .25rem; background: linear-gradient(to right in oklch, oklch(.72 .13 0), oklch(.72 .13 120), oklch(.72 .13 240), oklch(.72 .13 0)) no-repeat center / calc(100% - 1rem) .375rem; }
-.color-panel .color-number { min-height: 1.875rem; padding: .125rem .375rem; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.desk .color-adjust .color-number { min-height: 1.625rem; padding: .125rem .375rem; font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .app-shell .color-icon { display: grid; place-items: center; width: 1.75rem; min-height: 1.75rem; padding: 0; background: none; color: var(--workspace-muted); }
 .app-shell .color-icon:hover:not(:disabled) { background: var(--workspace-hover); color: var(--workspace-ink); }
 .app-shell .color-icon:disabled { opacity: .25; }
@@ -252,18 +286,19 @@ details.color-card { display: block; }
 
 .color-wheels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; }
 .color-wheel { position: relative; display: grid; justify-items: center; gap: .375rem; min-width: 0; margin: 0; padding: .375rem .5rem .5rem; border: 0; border-radius: .5rem; background: var(--workspace-raised); }
-.color-wheel legend { float: left; width: 100%; padding: 0 3.25rem 0 0; font-size: .75rem; font-weight: 600; line-height: 1.75rem; white-space: nowrap; }
+.color-wheel legend { float: left; width: 100%; padding: 0; font-size: .75rem; font-weight: 600; line-height: 1.25rem; white-space: nowrap; }
+.color-wheel legend small { display: block; }
 .color-wheel[data-moving] legend { color: var(--workspace-accent-text); }
-.color-wheel-tools { position: absolute; top: .375rem; right: .25rem; display: flex; }
+.color-wheel-tools { position: absolute; top: 1.5rem; right: .25rem; display: flex; }
 .color-wheel-tools .color-icon { width: 1.5rem; }
 .color-disc { position: relative; width: 7.25rem; aspect-ratio: 1; border-radius: 50%; touch-action: none;
   /* As in the vectorscope: red a little to the left of the top, blue on the right and green down on the left. */
   background: radial-gradient(circle, var(--workspace-raised) 0 6%, transparent 75%), conic-gradient(from 90deg, #4d6bff, #28b7c4 60deg, #36b24a 135deg, #b0b02e 200deg, #ea4b3c 255deg, #cc46cc 310deg, #4d6bff); }
 .color-wheel input[type="range"] { width: 100%; }
-.color-wheel-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem .375rem; width: 100%; }
-.color-wheel-numbers label { grid-template-columns: 1.375rem minmax(0, 1fr); align-items: center; gap: .125rem; font-size: .75rem; }
+.color-wheel-numbers { display: grid; gap: .25rem; width: 100%; }
+.color-wheel-numbers label { grid-template-columns: 3.5rem minmax(0, 1fr); align-items: center; gap: .125rem; font-size: .75rem; }
 /* The arrows of the browser take their place even while they are hidden, and the number was cut. The keyboard has the same steps. */
-.color-panel .color-wheel-numbers .color-number { padding-inline: .25rem 0; appearance: textfield; }
+.desk .color-adjust .color-wheel-numbers .color-number { padding-inline: .25rem 0; appearance: textfield; }
 .color-wheel-numbers .color-number::-webkit-inner-spin-button { appearance: none; margin: 0; }
 
 .color-plot { padding: 1.125rem; border-radius: .5rem; background: var(--workspace-input); }
@@ -287,22 +322,14 @@ details.color-card { display: block; }
 .color-reach { grid-template-columns: auto minmax(0, 1fr) 3.5rem; align-items: center; }
 .color-reach output { text-align: end; }
 
-.color-panel .finish-keys { min-width: 0; margin: .5rem 0 0; padding: .5rem; border: 1px solid var(--workspace-line); border-radius: .5rem; }
-.color-panel .color-key { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.color-panel .color-key > :is(label:nth-of-type(3), .color-row, .curve-drawing) { grid-column: 1 / -1; }
+.color-adjust .finish-keys { min-width: 0; margin: .5rem 0 0; padding: .5rem; border: 1px solid var(--workspace-line); border-radius: .5rem; }
+.color-adjust .color-key { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.color-adjust .color-key > :is(label:nth-of-type(3), .color-row, .curve-drawing) { grid-column: 1 / -1; }
 .color-key + .color-key { padding-block-start: .5rem; border-block-start: 1px solid var(--workspace-line); }
 .color-key[data-now] > label:first-child { color: var(--workspace-accent-text); }
 
-/* On a narrow window the picture stays in sight while the controls roll. */
-@media (max-width: 999px) {
-  .color-header { flex-wrap: wrap; }
-  .color-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 46%) minmax(0, 1fr); }
-  .color-preview { grid-template-rows: auto minmax(0, 1fr) auto; padding-block: .375rem; }
-  .color-scopes { display: none; }
-  /* The frame goes to a line of its own when it does not fit beside the button and the number. */
-  .color-time { flex-wrap: wrap; justify-content: space-between; row-gap: .25rem; }
-  .color-time label { order: 1; flex: 1 1 18rem; }
-  .color-marker { overflow: auto; grid-template-rows: auto minmax(18rem, 1fr) auto; }
-  .color-marker > footer { grid-template-columns: minmax(0, 1fr); }
-  .color-side-panel { border-inline-start: 0; border-block-start: 1px solid var(--workspace-line); }
+@media (min-width: 901px) and (max-width: 1400px) { .color-longer { display: none; } .stage-bar:has(.stage-tools:not([hidden])) { gap: .375rem; padding-inline: .5rem; .stage-play { min-width: 0; } .stage-notices { flex: none; } } .stage-tools .tool-button { padding-inline: .375rem; } }
+/* In one column the page scrolls, and the picture is as high as the video. */
+@media (max-width: 900px) {
+  .color-preview[data-measuring] { grid-template-columns: minmax(0, 1fr) minmax(9rem, 32%); }
 }

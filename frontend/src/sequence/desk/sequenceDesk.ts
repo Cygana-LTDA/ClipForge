@@ -7,7 +7,7 @@ import type { Area, FormOpening, GestureAct } from '../tools/tools'
  * What the parts of the editing screen share. The page (src/editing/desk) lays the regions out; the sequence, which knows the version,
  * fills them through `docks`, so its state lives in one place however the screen is arranged.
  */
-export type DockName = 'stage' | 'shelf' | 'options' | 'changes' | 'pending' | 'timeline' | 'color' | 'check' | 'review'
+export type DockName = 'stage' | 'shelf' | 'options' | 'changes' | 'pending' | 'timeline' | 'color' | 'adjust' | 'check' | 'review'
 /** The video as it is edited, or the recording as it came. */
 export type StageView = 'edited' | 'original'
 export type Selection = { trackId: string; itemId: string }
@@ -69,6 +69,9 @@ export type Desk = {
   /** Whether the stage shows the exact pictures of the changes that wait, instead of a video. */
   changes: boolean
   showChanges: (on: boolean) => void
+  /** Whether the area Cor is about the whole video, and not about the piece that is chosen. */
+  wholeColour: boolean
+  setWholeColour: (whole: boolean) => void
   sourceSeconds: number
   /** The pixels of the recording, as the file has them. */
   sourceSize: { width: number; height: number }

@@ -1,14 +1,15 @@
 /**
  * The colour of a moment of the recording on the stage: the tables that the server makes for the render, applied by the same card and the same shader as the
- * panel of the colour (docs/index.html#cor-tela). What takes a while to arrive shows the last colour of the segment meanwhile.
+ * area of the colour (docs/index.html#cor-tela). What takes a while to arrive shows the last colour of the segment meanwhile.
  */
 import { gradeText, partClock } from '../../color/sequenceColor'
 import type { ColorCapabilities, Grade } from '../../color/sequenceColor'
-import { fetchTables } from '../../color/sequenceColorApi'
-import { lastOnes, tableKeeper } from '../../color/sequenceColorLive'
+import { tablesOf } from '../../color/sequenceColorApi'
+import { lastOnes } from '../../color/sequenceColorLive'
 import { maskAsk } from '../../color/sequenceColorMask'
 import { ColorStage } from '../../color/sequenceColorStage'
 import type { StageMask, StageStep, StageTable } from '../../color/sequenceColorStage'
+import type { HeldColour } from '../../color/colorOnStage'
 import { gradeSteps, readMask } from '../../color/sequenceColorSteps'
 import { RequestError } from '../../shared/projectMedia'
 import type { Recorded } from './stagePlan'
@@ -30,11 +31,14 @@ export class StageColour {
   private readonly changed: () => void
   private readonly lost: () => void
   private readonly keep
+  private readonly requests
   private readonly masks = lastOnes<StageMask>(16)
   private readonly made = new Map<string, Step[]>()
   private readonly asked = new Map<string, AbortController>()
   /** The ones that the server did not answer. They wait for `retry`: asked for at each drawing, they would never stop. */
   private readonly missed = new Set<string>()
+  /** The ones that were made without a person who was not cut out yet. */
+  private readonly uncut = new Set<string>()
   /** The last colour that was drawn for each segment. */
   private readonly last = new Map<string, Step[]>()
   private card: ColorStage | null = null
@@ -52,7 +56,9 @@ export class StageColour {
     this.address = address
     this.known = known
     this.changed = changed
-    this.keep = tableKeeper((text, clock, signal) => fetchTables(this.address.path, text, clock, signal))
+    const tables = tablesOf(address.path)
+    this.keep = tables.keeper()
+    this.requests = tables.requests
   }
 
   private ask(key: string, text: string, moment: { clock: number; frame: number; moving: boolean }, segmentId: string) {
@@ -63,10 +69,11 @@ export class StageColour {
     this.asked.set(key, controller)
     const { path, revisionId } = this.address
     const place = `${path}/revisions/${revisionId}/segments/${segmentId}/color`
-    void gradeSteps(text, moment, controller.signal, true, { path, known: this.known, keep: this.keep,
-      maskOf: (colour, layer, frame, clock, signal) => { const { body, key } = maskAsk(colour, layer, frame, clock)!; return this.masks(`${place} ${key}`, () => readMask(place, layer, frame, clock, body, signal)) } })
-      .then(({ tables, hidden }) => {
+    void gradeSteps(text, moment, controller.signal, true, { known: this.known, keep: this.keep,
+      maskOf: (colour, layer, frame, clock, signal) => { const { body, key } = maskAsk(colour, layer, frame, clock)!; const mask = `${place} ${key}`; return this.masks(mask, () => this.requests.ask(mask, stop => readMask(place, layer, frame, clock, body, stop), signal)) } })
+      .then(({ tables, hidden, uncut }) => {
         this.made.set(key, tables)
+        if (uncut) this.uncut.add(key)
         for (const old of this.made.keys()) if (this.made.size > 60) this.made.delete(old); else break
         this.problem = ''
         this.hidden = hidden
@@ -81,8 +88,12 @@ export class StageColour {
       .finally(() => { if (this.asked.get(key) === controller) this.asked.delete(key) })
   }
 
-  /** The colours that did not come are asked for again, by the next drawing. */
-  retry() { this.missed.clear() }
+  /** The colours that did not come, and the ones that waited for a person to be cut out, are asked for again by the next drawing. */
+  retry() {
+    this.missed.clear()
+    for (const key of this.uncut) this.made.delete(key)
+    this.uncut.clear()
+  }
 
   private part(grade: Grade | null | undefined, clock: number, layer: Recorded, frame: number, moving: boolean, whose: string): Step[] {
     if (!grade) return []
@@ -97,11 +108,20 @@ export class StageColour {
     return this.last.get(whose) ?? []
   }
 
-  /** What changes the colour of this moment, in the order of the render: the one of the whole sequence comes after everything of the segment. */
-  steps(layer: Recorded, sequence: Grade | undefined, at: number, moving: boolean): Step[] {
-    const segment = this.part(layer.finish.grade, layer.clock, layer, at, moving, layer.segmentId)
-    const whole = this.part(sequence, at, layer, at, moving, `sequence ${sequence?.layers.some(item => item.mask) ? layer.segmentId : ''}`)
-    const tone = this.tone(layer)
+  /** The colour in the hand. It is also the last one that was drawn, so nothing blinks between letting go and the table of the saved one. */
+  private inHand(steps: Step[], whose: string) { this.last.set(whose, steps); return steps }
+
+  /**
+   * What changes the colour of this moment, in the order of the render: the one of the whole sequence comes after everything of the segment. `held`: what is
+   * in the hand goes in the place of the saved one.
+   */
+  steps(layer: Recorded, sequence: Grade | undefined, at: number, moving: boolean, held: HeldColour | null = null): Step[] {
+    if (held === 'bare') return []
+    const sequenceKey = `sequence ${sequence?.layers.some(item => item.mask) ? layer.segmentId : ''}`
+    const segment = held?.segmentId === layer.segmentId ? this.inHand(held.steps, layer.segmentId) : this.part(layer.finish.grade, layer.clock, layer, at, moving, layer.segmentId)
+    const whole = held?.segmentId === null ? this.inHand(held.steps, sequenceKey) : this.part(sequence, at, layer, at, moving, sequenceKey)
+    // A new colour takes the place of the old brightness and contrast, and the version still has them while the hand holds it.
+    const tone = held?.segmentId === layer.segmentId ? null : this.tone(layer)
     return !tone ? [...segment, ...whole] : whole.length ? [tone, ...segment, ...whole] : [...segment, tone]
   }
 
@@ -120,9 +140,8 @@ export class StageColour {
   /** Whether the exact colour of this moment has arrived. */
   get waiting() { return this.asked.size > 0 }
 
-  /** The picture with these colours. It is drawn on the same canvas each time, so it has to be used before the next one. */
+  /** The picture with these colours, or with the numbers of its file when there is none. It is drawn on the same canvas each time, so it has to be used before the next one. */
   paint(picture: TexImageSource, width: number, height: number, steps: Step[]): CanvasImageSource | null {
-    if (!steps.length) return null
     try {
       this.card ??= new ColorStage(document.createElement('canvas'), () => { this.on = null; this.changed() })
       if (this.card.isLost) return null
@@ -137,5 +156,5 @@ export class StageColour {
     }
   }
 
-  close() { for (const controller of this.asked.values()) controller.abort(); this.card?.close(); this.card = null }
+  close() { for (const controller of this.asked.values()) controller.abort(); this.keep.close(); this.card?.close(); this.card = null }
 }

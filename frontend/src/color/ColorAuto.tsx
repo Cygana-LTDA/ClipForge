@@ -3,8 +3,8 @@ import { ColorControl } from './ColorControl'
 import ColorWork from './ColorWork'
 import type { MarkSource } from './ColorMarker'
 import ColorReference from './ColorReference'
-import { acceptable, confidenceText, differenceText, MOST_PAIRS, pairName, statusNames, tenths, wasChanged } from './sequenceColorAuto'
-import type { Conversion, Found, Marks, Pair, Task } from './sequenceColorAuto'
+import { acceptable, autoTasks, confidenceText, differenceText, MOST_PAIRS, pairName, statusNames, tenths, wasChanged } from './sequenceColorAuto'
+import type { Conversion, Found, Marks, Pair } from './sequenceColorAuto'
 import { ADJUST, changeLayer, controlName, curveChoices, layerTitle, written } from './sequenceColor'
 import type { ColorCapabilities, ColorLayer, Grade } from './sequenceColor'
 import { usesPerson } from './sequenceColorMask'
@@ -22,6 +22,8 @@ type Props = {
   /** The colour of the whole sequence, as it is written in the document. */
   over: string | null
   onAccept: (found: Found[]) => void
+  /** What was accepted is still being saved. */
+  busy: boolean
   /** Converts the recording in these segments and measures again. */
   onConvert: (conversion: ColorLayer, ids: string[]) => void
   /** The windows that the layers of this segment already have, for the skin. */
@@ -34,24 +36,14 @@ type Props = {
   onCamera: () => void
 }
 
-const tasks: Record<Task, { button: string; title: string; about: string; measure: string }> = {
-  auto: { button: 'Corrigir (Auto Color)', title: 'Corrigir branco e luz (Auto Color)', about: 'Mede cada trecho e propõe números para o branco, a luz e o contraste. Uma imagem boa não recebe nada.', measure: 'Medir e propor' },
-  match: { button: 'Igualar (Color Match)', title: 'Igualar a cor de outro trecho (Color Match)', about: 'Aproxima a cor dos trechos marcados da cor do trecho que você disser que está certo, deste projeto ou de outro.', measure: 'Comparar e propor' },
-  skin: { button: 'Acertar a pele', title: 'Acertar a pele', about: 'Você marca a pele, e o programa propõe o branco que a deixa natural. Não há uma cor de pele certa: se ela já está boa, nada é proposto.', measure: 'Medir e propor' },
-}
-
 /** The automatic colour (docs/index.html#cor-tela): it measures and proposes, and the person accepts, changes or throws away. */
 export default function ColorAuto(props: Props) {
   const { auto } = props
   const { task, run, found, error } = auto
-  if (!task) return <section className="color-auto" aria-label="Automático">
-    <header><h3>Automático</h3><small>Propõe números. Nada muda até você aceitar</small></header>
-    <div className="color-row">{(Object.keys(tasks) as Task[]).map(key =>
-      <button key={key} type="button" className="mini-button" title={tasks[key].about} onClick={() => auto.open(key)}>{tasks[key].button}</button>)}</div>
-  </section>
-  return <section className="color-auto is-open" aria-label={tasks[task].title}>
-    <header><h3>{tasks[task].title}</h3><button type="button" className="mini-button" onClick={auto.close}>Voltar às camadas</button></header>
-    {!found.length && <p className="color-note">{tasks[task].about}</p>}
+  if (!task) return null
+  return <section className="color-auto is-open" aria-label={autoTasks[task].title}>
+    <header><h3>{autoTasks[task].title} <small className="color-technical">{autoTasks[task].technical}</small></h3><button type="button" className="mini-button" onClick={auto.close}>Voltar aos ajustes</button></header>
+    {!found.length && <p className="color-note">{autoTasks[task].about}</p>}
     {error && <p className="color-bad" role="alert">{error}</p>}
     {run ? <Running {...props} /> : found.length ? <Results {...props} /> : task === 'skin' ? <SkinForm {...props} /> : <Form {...props} />}
   </section>
@@ -115,7 +107,7 @@ function Form({ auto, known, segments, segmentId, sourceOf, over }: Props) {
     </fieldset>
     {!match && <p className="color-note">As marcas são opcionais. Marque algo branco ou cinza quando a luz for colorida, e a pele quando houver gente.</p>}
     {match && reference && <p className="color-note">Marque de duas a seis coisas paradas que aparecem nos dois trechos, em luz parecida. Sem marcas, a comparação usa a imagem inteira, e só serve para enquadramentos parecidos.</p>}
-    <div className="color-row"><button type="button" className="primary" disabled={Boolean(waits)} onClick={() => void auto.measure()}>{tasks[task!].measure}</button>
+    <div className="color-row"><button type="button" className="primary" disabled={Boolean(waits)} onClick={() => void auto.measure()}>{autoTasks[task!].measure}</button>
       {waits && <p className="color-note">{waits}</p>}</div>
   </>
 }
@@ -172,13 +164,13 @@ function SkinForm({ auto, known, segments, segmentId, sourceOf, over, windows, l
         <span>Na janela de {words}<small> já desenhada neste trecho</small></span></label>)}
     </fieldset>
     <ColorWork mode="mask-follow" work={work} />
-    <div className="color-row"><button type="button" className="primary" disabled={Boolean(waits) || Boolean(work.work)} onClick={() => void auto.measure()}>{tasks.skin.measure}</button>
+    <div className="color-row"><button type="button" className="primary" disabled={Boolean(waits) || Boolean(work.work)} onClick={() => void auto.measure()}>{autoTasks.skin.measure}</button>
       {waits && <p className="color-note">{waits}</p>}</div>
   </>
 }
 
 function Results(props: Props) {
-  const { auto, segments, onAccept } = props
+  const { auto, segments, onAccept, busy } = props
   const { found, looking, ready, refused } = auto
   const title = (id: string) => segments.find(item => item.id === id)?.title
   const many = found.length > 1
@@ -193,12 +185,13 @@ function Results(props: Props) {
     })}</ul>}
     {looking && <Answer {...props} item={looking} key={looking.answer.segmentId} alone={!many} />}
     <div className="color-row color-decide">
-      {proposed && <button type="button" className="primary" disabled={!ready.length} onClick={() => onAccept(ready)}>{many ? `Aceitar em ${ready.length} ${ready.length === 1 ? 'trecho' : 'trechos'}` : 'Aceitar'}</button>}
+      {proposed && <button type="button" className="primary" disabled={!ready.length || busy} onClick={() => onAccept(ready)}>{many ? `Aceitar em ${ready.length} ${ready.length === 1 ? 'trecho' : 'trechos'}` : 'Aceitar'}</button>}
       <button type="button" className="secondary" onClick={auto.close}>{proposed ? 'Descartar' : 'Fechar'}</button>
       <button type="button" className="mini-button" onClick={auto.back}>Mudar as marcas</button>
       {found.some(item => item.answer.status === 'failed' || auto.stale(item)) && <button type="button" className="mini-button" onClick={() => void auto.measure()}>Medir de novo</button>}
     </div>
-    {proposed && <p className="color-note">Aceitar cria uma camada comum: dá para mudar, desligar, apagar ou desfazer. O vídeo só muda quando você gravar.</p>}
+    {proposed && auto.task === 'skin' && auto.area === FACE && <p className="color-note">A janela seguiu o rosto sozinha, e pode ter pegado um reflexo ou largado o rosto no meio sem o programa perceber. Depois de aceitar, confira no vídeo. Se estiver no lugar errado, ponha a janela no rosto e use «Seguir o rosto desta janela».</p>}
+    {proposed && <p className="color-note">Nada muda até você aceitar. Depois dá para mudar, desligar ou desfazer.</p>}
   </>
 }
 
@@ -215,12 +208,12 @@ function Answer({ auto, known, segments, item, alone, onConvert, onCamera, uncut
     {problem && <p className="color-bad" role="alert">{problem}</p>}
     {grade && <p className="color-note">Na imagem, à esquerda da linha está como hoje e à direita, com a proposta.</p>}
     {status === 'needs-conversion' && conversion ? <Convert auto={auto} conversion={conversion} onConvert={onConvert} onCamera={onCamera} /> :
-      conversion?.hint && <div className="color-card is-warning"><p><strong>A gravação pode ser Log.</strong> Se for, escolha a câmera e converta antes: sem isso, estes números não servem.</p>
+      conversion?.hint && <div className="color-card is-warning"><p><strong>A gravação pode pedir conversão (Log).</strong> Se for, escolha a câmera e converta antes: sem isso, estes números não servem.</p>
         <div className="color-row"><button type="button" className="secondary" onClick={onCamera}>Escolher a câmera</button></div></div>}
     {status === 'not-comparable' && <div className="color-card is-warning"><p>Os dois trechos mostram a cena de jeitos diferentes. Marque a mesma coisa nos dois para o programa ter o que comparar.</p>
       <div className="color-row"><button type="button" className="secondary" onClick={auto.back}>Marcar nos dois trechos</button></div></div>}
     {grade && layers.some(({ mask }) => usesPerson(mask)) && (uncut || work.work?.mode === 'person-mask') && <div className="color-card">
-      <p><strong>Para ver a pele mudar, falta recortar a pessoa.</strong> Leva {work.personTime}, mais a espera na fila, e é uma vez só. Dá para aceitar antes: a camada fica pronta e o recorte pode vir depois.</p>
+      <p><strong>Para ver a pele mudar, falta recortar a pessoa.</strong> Leva {work.personTime}, mais a espera na fila, e é uma vez só. Dá para aceitar antes: o ajuste fica pronto e o recorte pode vir depois.</p>
       <ColorWork mode="person-mask" work={work} />
       {work.work?.mode !== 'person-mask' && <div className="color-row"><button type="button" className="secondary" disabled={Boolean(work.work)} onClick={onCut}>Recortar a pessoa</button></div>}</div>}
     {layers.map(layer => {

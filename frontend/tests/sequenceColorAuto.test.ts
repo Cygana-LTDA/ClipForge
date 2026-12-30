@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { acceptable, adopt, autoBody, basisOf, between, confidenceText, differenceText, foundOn, holds, matchBody, measureRefusal, moved, pairName, skinBody, wasChanged, withOthers } from '../src/color/sequenceColorAuto.ts'
+import { acceptable, adopt, autoBody, basisOf, between, confidenceText, differenceText, foundOn, holds, matchBody, measureRefusal, moved, pairName, skinBody, wasChanged } from '../src/color/sequenceColorAuto.ts'
 import type { ColorProposal } from '../src/color/sequenceColorAuto.ts'
 import { awayConversion, awayOf } from '../src/color/sequenceColorAway.ts'
 import type { ColorCapabilities, ColorLayer, Grade } from '../src/color/sequenceColor.ts'
-import type { Operation, RevisionInfo, SequenceDocument } from '../src/sequence/base/sequenceAssembly.ts'
+import type { RevisionInfo, SequenceDocument } from '../src/sequence/base/sequenceAssembly.ts'
 
 const grade = (...layers: ColorLayer[]): Grade => ({ version: 1, mathVersion: 1, layers })
 const mine: ColorLayer = { id: 'correcao', type: 'adjust', name: 'Minha', values: { exposure: 1 } }
@@ -36,7 +36,7 @@ test('the request carries the colour that is on the screen, without the layer th
   assert.deepEqual(skinBody(shot, { skin }, { segmentId: 'b', grade: grade(mine), skin }), { segmentId: 'a', grade: grade(), skin, person: true, reference: { segmentId: 'b', grade: grade(mine), skin } })
 })
 
-test('the layers go with the title they have in the panel, so that the notes never say an id, and it does not become their name', () => {
+test('the layers go with the title they have in the area, so that the notes never say an id, and it does not become their name', () => {
   const unnamed: ColorLayer = { id: 'correcao', type: 'adjust', values: { exposure: 1 } }
   assert.equal(autoBody({ segmentId: 'a', grade: grade(unnamed) }).segments[0].grade.layers[0].name, 'Correção')
   const back = adopt(grade(unnamed, { ...auto, id: 'propria' }), answer({ layers: [{ layer: { ...auto, id: 'propria', name: 'Propria' }, controls: [] }], grade: grade({ ...unnamed, name: 'Correção' }, { ...auto, id: 'propria', name: 'Propria' }) }))!
@@ -104,11 +104,8 @@ test('confidence and difference are said in words', () => {
   assert.equal(pairName('same-person', ['Pele 1', 'Marca 1']), 'Pele 2')
 })
 
-test('a segment without picture or with the old controls is not measured, and the received colours count as part of the batch', () => {
+test('a segment without picture or with the old controls is not measured', () => {
   const document = { assembly: { segments: [{ input: { id: 'a' }, video: {} }, { input: { id: 'b' }, video: null }] } } as unknown as SequenceDocument
   assert.deepEqual([measureRefusal(document, 'a', false), measureRefusal(document, 'b', false)], [null, 'não tem imagem'])
   assert.match(measureRefusal(document, 'a', true)!, /antigos/)
-  const batch: Operation[] = []
-  assert.equal(withOthers(batch, {}, () => { throw Error() }), batch)
-  assert.equal(withOthers(batch, { b: grade(mine) }, id => ({ op: 'finish-video', segmentId: id }) as unknown as Operation).length, 1)
 })

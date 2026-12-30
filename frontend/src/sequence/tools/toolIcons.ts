@@ -65,6 +65,12 @@ export const toolIcons = {
   accounts: 'M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM2.5 19c.5-4 2.5-5 5.5-5s5 1 5.5 5M16 6a2.5 2.5 0 1 1 0 5M16 14c3 0 5 1 5.5 5',
   star: 'M12 3l2.7 6 6.3.6-4.8 4.2 1.5 6.4L12 16.8 6.3 20.2l1.5-6.4L3 9.6 9.3 9z',
   back: 'M15 5l-7 7 7 7',
+  light: 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8',
+  contrast: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M12 7.5h7.5M12 12h9M12 16.5h7.5',
+  drop: 'M12 3c4 5 6.5 8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 11 8 8 12 3zM9 15a3 3 0 0 0 3 3',
+  warmth: 'M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0zM12 9v8M17.5 6H21M17.5 10H20',
+  wand: 'M4 20 14 10M12.5 8.5l3 3M17 3v4M15 5h4M20 10v3M18.5 11.5h3M9 3v3M7.5 4.5h3',
+  turn: 'M20 12a8 8 0 1 1-2.5-5.800M20 3v5h-5',
 } satisfies Record<string, string>
 
 export type ToolIconName = keyof typeof toolIcons

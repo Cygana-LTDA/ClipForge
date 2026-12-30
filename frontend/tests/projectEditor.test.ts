@@ -9,7 +9,7 @@ let opened = 0
 /** `at`: the anchor of the panel. The number makes each address new, or the browser would only change the anchor of the page that is open. */
 const open = async (query = '', at = 'editing-renders') => { await page.open(`?n=${++opened}${query}#${at}`); await page.until('document.querySelector("#editing-renders")') }
 if (browser) {
-  // Here, as in colorPanel.test.ts: the time that the browser takes to start is not of the first test.
+  // Here, as in colorArea.test.ts: the time that the browser takes to start is not of the first test.
   page = await openPage('projectEditor.tsx')
   after(() => page.close())
   await open()
@@ -26,6 +26,15 @@ test('the state of a cut is said in Portuguese, and one cut is not «1 cortes»'
   await open('&clips=2')
   assert.equal(await text('#editing-renders .heading-row span'), '2 cortes')
   assert.match(await text('.project-summary p'), / · 2 cortes · /)
+})
+
+test('a project opened with the ClipForge closed says so in Portuguese, and one button opens it and reads the list', { skip }, async () => {
+  await page.open(`?n=${++opened}&away#editing-renders`)
+  await page.until('document.querySelector("[role=alert]")')
+  assert.match(await text('[role=alert]'), /^O projeto não abriu\. O ClipForge não respondeu\. Veja se ele está aberto/)
+  await page.evaluate('window.away = false')
+  await page.click('document.querySelector(".notice button")')
+  await page.until('document.querySelector("#editing-renders") && window.listed === 1')
 })
 
 test('a cancelled cut can be asked again, and its card says at once that it waits', { skip }, async () => {

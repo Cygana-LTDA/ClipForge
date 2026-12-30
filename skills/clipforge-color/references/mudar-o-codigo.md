@@ -6,7 +6,7 @@
 |---|---|---|
 | Conta | `backend/src/ClipForge.Core/Color` | Toda fórmula, limite e recusa. Não abre arquivo nem roda programa |
 | Servidor | `backend/src/ClipForge.Api/Services/Editing/Color` | Ler a gravação, desenhar no FFmpeg, medir, responder à tela |
-| Tela | `frontend/src/color` | Painel, prévia ao vivo, frases de aviso |
+| Tela | `frontend/src/color` | Área Cor, prévia ao vivo, frases de aviso |
 | Anúncio | `backend/tools/ClipForge.Color` e `verticalad/scripts/comum/adcolor.py` | Pedir as tabelas ao Core. Nenhuma conta de cor |
 
 As exceções e o porquê de cada uma estão em [`#cor-codigo`](../../../docs/index.html#cor-codigo).

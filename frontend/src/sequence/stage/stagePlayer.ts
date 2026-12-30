@@ -3,6 +3,7 @@
  * frame, without any render. Nothing here writes to the version.
  */
 import type { ColorCapabilities } from '../../color/sequenceColor'
+import type { ColourOnStage } from '../../color/colorOnStage'
 import type { MusicAsset } from '../../audio/sequence/sequenceMusic'
 import type { FrameFormat } from '../../shared/frameFormats'
 import { API } from '../../shared/projectMedia'
@@ -13,7 +14,7 @@ import type { ColourAddress } from './stageColour'
 import { Film } from './stageFilms'
 import { measureLetters, StagePainter } from './stagePainter'
 import type { Drawn, Picture } from './stagePainter'
-import { coversAll, layersAt, shapeOfRecording, storedSize } from './stagePlan'
+import { coversAll, layersAt, shapeOfRecording, storedSize, throughShader } from './stagePlan'
 import type { CutEdits, Recorded, StageLayer } from './stagePlan'
 import { Comeback, reach } from './stageReach'
 import { joined, needKey, Reels } from './stageReels'
@@ -27,6 +28,8 @@ export type StageVersion = {
   document: SequenceDocument; format: FrameFormat; edits: CutEdits
   /** The pixels of the recording, as the file has them. */
   recording: { width: number; height: number }
+  /** The recording says that it is HDR. The browser would show it as such, and the render uses its numbers as they are until someone converts it. */
+  hdr: boolean
   presets: FinishCapabilities['textPresets']; colours?: ColorCapabilities; address: ColourAddress
   music: MusicAsset | null; words: ReadonlyMap<string, StageWord[]>
 }
@@ -58,6 +61,7 @@ export class StagePlayer {
   private readonly images = new Map<string, { image: HTMLImageElement; drawn: CanvasImageSource | null }>()
   private readonly films = new Map<string, Film>()
   private colour: StageColour | null = null
+  private hand: ColourOnStage | null = null
   /** The last pictures of the segments that end in a transition, kept while the next one passes over them. */
   private readonly lasts = new Map<string, ImageBitmap>()
   private context: AudioContext | null = null
@@ -229,6 +233,15 @@ export class StagePlayer {
 
   /** The place on the screen has another size. */
   redraw() { this.again() }
+  /** The colour that a hand is changing goes over the one of the version. */
+  follow(hand: ColourOnStage) {
+    this.hand = hand
+    let { cuts } = hand
+    return hand.subscribe(() => {
+      if (hand.cuts !== cuts) { ({ cuts } = hand); this.colour?.retry() }
+      this.again()
+    })
+  }
 
   // ---- Moving ----
 
@@ -431,10 +444,10 @@ export class StagePlayer {
       else if (layer.still && !this.lasts.has(lastKey)) this.store(lastKey, element)
     }
     const shape = shapeOfRecording(this.version!.document, this.version!.recording, size)
-    const steps = this.colour?.steps(layer, this.version!.document.assembly?.grade, frame, playing) ?? []
-    if (!steps.length) return { source, size, shape }
+    const steps = this.colour?.steps(layer, this.version!.document.assembly?.grade, frame, playing, this.hand?.value) ?? []
+    if (!throughShader(steps.length, this.version!.hdr, Boolean(pixels)) || !this.colour) return { source, size, shape }
     const { width, height } = pixels ?? size
-    const coloured = this.colour!.paint(source, width, height, steps)
+    const coloured = this.colour.paint(source, width, height, steps)
     if (!coloured) return { source, size, shape }
     // The canvas of the colour is one, and there may be another picture to colour in this same frame.
     const copy = this.copies[this.copied++] ??= document.createElement('canvas').getContext('2d')!
@@ -455,7 +468,7 @@ export class StagePlayer {
     this.store(key, element)
   }
   private store(key: string, element: HTMLVideoElement) {
-    void createImageBitmap(element).then(image => {
+    void createImageBitmap(element, this.version?.hdr ? { colorSpaceConversion: 'none' } : undefined).then(image => {
       this.lasts.get(key)?.close()
       this.lasts.set(key, image)
       for (const [old, bitmap] of this.lasts) if (this.lasts.size > 3) { bitmap.close(); this.lasts.delete(old) } else break

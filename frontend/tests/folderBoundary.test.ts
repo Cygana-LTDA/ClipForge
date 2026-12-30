@@ -29,7 +29,7 @@ const FOLDERS: Record<string, string> = {
   'sequence/base': 'shared animation',
   'sequence/tools': 'sequence/base',
   'sequence/desk': 'shared sequence/base sequence/tools',
-  'color': 'shared animation sequence/base',
+  'color': 'shared animation sequence/base sequence/tools',
   'sequence/captions': 'shared sequence/base',
   'sequence/framing': 'shared sequence/base sequence/tools',
   'audio/sequence': 'shared sequence/base',
@@ -63,17 +63,25 @@ const PAINTER_READERS = 'motion'
  */
 const USED_BY_THE_REST: Record<string, string> = {
   'sequence/base/sequenceAssembly.ts < color/sequenceColor': 'ColorCapabilities Grade',
-  'sequence/SequenceEditor.tsx < color/SequenceColorSection': 'SequenceColorSection',
+  'sequence/SequenceEditor.tsx < color/ColorArea': 'ColorArea',
+  'sequence/SequenceEditor.tsx < color/sequenceColor': 'batchBlocksColor',
+  // The colour that is still in the hand: the area Cor puts it there, and the stage draws with it.
+  'sequence/SequenceEditor.tsx < color/colorOnStage': 'ColourOnStage',
+  'sequence/stage/EditedStage.tsx < color/colorOnStage': 'ColourOnStage',
+  'sequence/stage/stagePlayer.ts < color/colorOnStage': 'ColourOnStage',
+  'sequence/stage/stageColour.ts < color/colorOnStage': 'HeldColour',
   'sequence/finish/SequenceFinishFields.tsx < color/sequenceColor': 'videoClock',
   'sequence/finish/VideoFields.tsx < color/sequenceColor': 'oldColors',
   'sequence/base/sequenceFinishForm.ts < color/sequenceColor': 'Grade',
-  // The stage plays the edited video with the colour of the panel: the same tables, masks and shader.
+  // The stage plays the edited video with the colour of the area Cor: the same tables, masks and shader.
   'sequence/stage/stagePlan.ts < color/sequenceColor': 'cutFinish',
   'sequence/stage/stageNotices.ts < color/sequenceColor': 'Grade isOnEffect',
   'sequence/stage/stagePlayer.ts < color/sequenceColor': 'ColorCapabilities',
   'sequence/stage/stageColour.ts < color/sequenceColor': 'ColorCapabilities Grade gradeText partClock',
-  'sequence/stage/stageColour.ts < color/sequenceColorApi': 'fetchTables',
-  'sequence/stage/stageColour.ts < color/sequenceColorLive': 'lastOnes tableKeeper',
+  'sequence/stage/stageColour.ts < color/sequenceColorApi': 'tablesOf',
+  // The same reading that offers the conversion in the area Cor says that the stage has to show the numbers of the file.
+  'sequence/stage/useStageParts.ts < color/sequenceColorApi': 'readRecording',
+  'sequence/stage/stageColour.ts < color/sequenceColorLive': 'lastOnes',
   'sequence/stage/stageColour.ts < color/sequenceColorMask': 'maskAsk',
   'sequence/stage/stageColour.ts < color/sequenceColorStage': 'ColorStage StageMask StageStep StageTable',
   'sequence/stage/stageColour.ts < color/sequenceColorSteps': 'gradeSteps readMask',
@@ -82,7 +90,7 @@ const USED_BY_THE_COLOR: Record<string, string> = {
   'sequence/base/SequenceCurveField': 'SequenceCurveField',
   'sequence/base/sequenceAssembly': 'AssemblyEntry FinishCapabilities FinishKey FinishKeys FinishParameter Operation RevisionInfo SequenceDocument SequenceRevision VideoFinish',
   'shared/DragHandle': 'BoxPlace DragHandle',
-  'animation/documentHistory': 'gestureOf record redo seal startHistory undo',
+  'animation/documentHistory': 'gestureOf',
   'shared/isTyped': 'isTyped',
   'shared/latestOnly': 'latestOnly',
   'shared/plainReason': 'plainReason',
@@ -90,8 +98,13 @@ const USED_BY_THE_COLOR: Record<string, string> = {
   'sequence/base/sequenceFinishForm': 'CurrentFinish currentFinish',
   'sequence/base/useSequenceScreen': 'useSequenceScreen',
   'sequence/base/sequenceReviewApi': 'ReviewJob jsonPost reviewIsActive reviewStatusText',
-  'shared/navigation': 'projectPath',
+  'shared/navigation': 'keepWork projectPath staysOnPage',
   'sequence/base/sequenceEasing': 'sampleKeys',
+  // Where a face was lost is said with the times of the ruler, which have one home.
+  'sequence/base/sequenceTime': 'spanText',
+  // The same icons as the tools of the other areas.
+  'sequence/tools/ToolIcon': 'ToolIcon',
+  'sequence/tools/toolIcons': 'ToolIconName',
 }
 
 type Link = { from: string; module: string; names: string[]; types: boolean }

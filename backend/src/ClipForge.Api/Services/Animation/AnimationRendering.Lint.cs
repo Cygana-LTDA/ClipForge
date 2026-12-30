@@ -164,7 +164,7 @@ public sealed partial class AnimationRendering
             return false;
         await using var db = await factory.CreateDbContextAsync(ct);
         var job = await db.Jobs.AsNoTracking().FirstOrDefaultAsync(item => item.Id == pointer.JobId && item.Kind == JobKinds.AnimationRender, ct);
-        return job is not null && (job.Status is JobStatus.Queued or JobStatus.Running || job.Status == JobStatus.Completed && File.Exists(Output(job.Id)));
+        return job is not null && Serves(job, Output(job.Id));
     }
 
     private static void RequireLintDiskSpace(AnimationValidatedRevision revision, string folder, Func<string, long> freeBytes) =>

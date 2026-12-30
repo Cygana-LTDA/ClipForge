@@ -4,19 +4,20 @@ import { hasPictures } from './changePictures'
 import LeaveQuestion from './LeaveQuestion'
 import { describeChange } from './operationNames'
 import type { Changes } from './useChanges'
-import { most } from './waitingChanges'
+import { mostOperations } from '../base/sequenceAssembly'
 import { plainReason } from '../../shared/plainReason'
 import './changes.css'
 
 /** What was changed and not saved yet. It is there in every area while something waits, so no change is forgotten behind a tab. */
 export default function PendingChanges({ changes, onReload }: { changes: Changes; onReload: () => Promise<void> }) {
   const desk = useDesk()
-  const { list, preview, busy, failure, refused, refusal, document } = changes
+  const { list, preview, busy, failure, refused, refusal, document, unable } = changes
   // A gesture on its way says nothing here: the timeline already shows it.
-  const shows = list.length > 0 || failure
+  const shows = list.length > 0 || failure || unable
   const documents = [document, changes.saved.document]
   // Always the same element: the keyboard goes to it when a change is made, and would be lost if it gave its place to another.
   return <section className={shows ? 'pending-changes' : 'visually-hidden'} id="sequence-batch" tabIndex={-1} aria-label="Mudanças que ainda não foram gravadas">
+    {unable && <p role="alert">{unable}</p>}
     {shows && <>
       {list.length > 0 && <>
         <strong>{list.length === 1 ? '1 mudança espera' : `${list.length} mudanças esperam`}</strong>
@@ -43,7 +44,7 @@ export default function PendingChanges({ changes, onReload }: { changes: Changes
         {preview.result.warnings.map((warning, index) => <li key={index}>{plainReason(warning.message)}</li>)}
       </ul>}
       {list.length > 0 && <div className="pending-actions">
-        {changes.room < 1 && !busy && <p>Chegou a {most} mudanças, o máximo de uma vez. Aplique para continuar.</p>}
+        {changes.room < 1 && !busy && <p>Chegou a {mostOperations} mudanças, o máximo de uma vez. Aplique para continuar.</p>}
         {preview && hasPictures(preview.result, preview.asked.operations) && <button type="button" className="secondary" aria-pressed={desk.changes} onClick={() => desk.showChanges(!desk.changes)}>
           {desk.changes ? 'Voltar ao vídeo' : 'Ver como fica'}</button>}
         <label>Nome desta versão<input value={changes.name} maxLength={120} disabled={busy === 'apply'} onChange={event => changes.setName(event.target.value)} /></label>

@@ -1,3 +1,4 @@
+import { captionItemId, cueOfItem, isCaptionItem } from './captionItems.ts'
 import { brollTrackId, graphicsTrackId, titlesTrackId } from './sequenceAssembly.ts'
 import { reach, withEdges } from './segmentEdges.ts'
 import type { Range } from './segmentEdges.ts'
@@ -101,6 +102,16 @@ class Work {
         const { kind, inFrames, outFrames } = operation
         const route = piece.entry?.[kind]
         if (route) this.pieces[at] = { ...piece, entry: { ...piece.entry!, [kind]: { ...route, fade: { inFrames, outFrames } } } }
+        return
+      }
+      case 'put-caption': {
+        const { cueId, text, fromFrame, toFrame } = operation
+        const cue = piece.entry?.input.captions.find(cue => cue.id === cueId)
+        // Only its time. How another text is shared among the words, only the server knows.
+        if (!cue || text !== cue.text || fromFrame === undefined || toFrame === undefined || fromFrame < 0 || toFrame <= fromFrame || toFrame > length) return
+        const { sourceStartSeconds, sourceEndSeconds } = piece.segment
+        const timed = { ...cue, startSeconds: fromFrame / 30, endSeconds: toFrame === length ? sourceEndSeconds - sourceStartSeconds : toFrame / 30 }
+        this.pieces[at] = captioned({ ...piece, entry: { ...piece.entry!, input: { ...piece.entry!.input, captions: piece.entry!.input.captions.map(other => other === cue ? timed : other) } } })
         return
       }
       case 'delete-caption':
@@ -227,9 +238,8 @@ function along({ start, end, source }: TrackItem, from: number, to: number) {
   return { startPts: at(from), endPts: at(to) }
 }
 
-const captionMark = ':caption:'
 /** A place in seconds on the grid of frames. What was cut at a frame may come back from the seconds a hair beside it. */
-const onGrid = (seconds: number, round: (frames: number) => number) => { const near = Math.round(seconds * 30); return Math.abs(seconds * 30 - near) < 1e-6 ? near : round(seconds * 30) }
+export const onGrid = (seconds: number, round: (frames: number) => number) => { const near = Math.round(seconds * 30); return Math.abs(seconds * 30 - near) < 1e-6 ? near : round(seconds * 30) }
 /**
  * The captions of a piece in frames, from their seconds, by the rule of the server (`Project`, SequenceAssembly.cs): a block of words leaves the frame that it
  * would share with the next one. Cutting the items would keep that place empty after the next block went to the other piece.
@@ -239,15 +249,15 @@ function captioned(piece: Piece): Piece {
   if (!entry) return piece
   const cues = entry.captionsEnabled ? entry.input.captions : []
   const starts = cues.filter(cue => cue.words).map(cue => onGrid(cue.startSeconds, Math.floor)).sort((a, b) => a - b)
-  const old = new Map(piece.items.map(({ item }) => [item.id.slice(item.id.indexOf(captionMark) + captionMark.length), item]))
+  const old = new Map(piece.items.map(({ item }) => [cueOfItem(item.id), item]))
   const items = cues.flatMap((cue): Placed[] => {
     const from = onGrid(cue.startSeconds, Math.floor), end = onGrid(cue.endSeconds, Math.ceil)
     const next = cue.words && starts.find(start => start > from)
     const to = next ? Math.min(end, next) : end
-    return from < to ? [{ trackId: 'captions', item: { id: `${plain(segment.id)}${captionMark}${cue.id}`, segmentId: segment.id, source: null, text: cue.text, ...old.get(cue.id),
+    return from < to ? [{ trackId: 'captions', item: { id: captionItemId(plain(segment.id), cue.id), segmentId: segment.id, source: null, text: cue.text, ...old.get(cue.id),
       start: segment.startFrame + from, end: segment.startFrame + to } }] : []
   })
-  return { ...piece, items: [...piece.items.filter(({ item }) => !item.id.includes(captionMark)), ...items] }
+  return { ...piece, items: [...piece.items.filter(({ item }) => !isCaptionItem(item.id)), ...items] }
 }
 
 /** One of the pieces of a split, before it is cut: the fade of the other end belongs to the other piece, also when an edge is pulled back out. */

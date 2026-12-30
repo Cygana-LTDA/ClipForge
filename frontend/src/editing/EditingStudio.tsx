@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { adPath, movedAd, projectPath, readLocation, replaceLocation, workspacePaths } from '../shared/navigation'
-import { formatTime, request } from '../shared/projectMedia'
+import { formatTime, reasonToTell, request } from '../shared/projectMedia'
 import type { Project } from '../shared/projectMedia'
 import AdList from './ad/AdList'
 import { useAds } from './ad/useAds'
@@ -29,7 +29,7 @@ export default function EditingStudio({ projectId, ad }: { projectId?: string; a
       setProjects(list)
       setError('')
     } catch (reason) {
-      if (!signal?.aborted) setError((reason as Error).message)
+      if (!signal?.aborted) setError(reasonToTell(reason))
     }
   }, [])
   useEffect(() => {
@@ -42,7 +42,7 @@ export default function EditingStudio({ projectId, ad }: { projectId?: string; a
 
   const failure = error && <div className="notice error">
     <span role="alert">Não foi possível listar os projetos. {error}</span>
-    <button type="button" className="secondary" onClick={() => void loadProjects()}>Tentar novamente</button>
+    <button type="button" className="secondary" onClick={() => void loadProjects()}>Tentar de novo</button>
   </div>
   const picker = (current: string, name: string) => projects?.length || ads.ads?.length ? <SourcePicker current={current} name={name} projects={projects ?? []} ads={ads.ads ?? []} /> : undefined
   if (ad) return <EditingShell>
@@ -52,8 +52,7 @@ export default function EditingStudio({ projectId, ad }: { projectId?: string; a
   </EditingShell>
   if (projectId) return <EditingShell>
     <main className="editing-main">
-      {failure}
-      <ProjectEditor key={projectId} projectId={projectId} onChanged={loadProjects} picker={picker(projectPath(projectId), 'Projeto atual')} />
+      <ProjectEditor key={projectId} projectId={projectId} failure={failure} onChanged={loadProjects} picker={picker(projectPath(projectId), 'Projeto atual')} />
     </main>
   </EditingShell>
   return <EditingShell>

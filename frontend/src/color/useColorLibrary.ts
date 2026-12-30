@@ -4,7 +4,7 @@ import type { ColorLut, ColorStyle } from './sequenceColorApi'
 
 export type ColorLibraryState = { luts?: ColorLut[]; styles?: ColorStyle[]; error: string; reload: () => Promise<void> }
 
-/** The styles and the imported tables of this computer, read when the panel first needs them. */
+/** The styles and the imported tables of this computer, read when the area first needs them. */
 export function useColorLibrary(wanted: boolean): ColorLibraryState {
   const [found, setFound] = useState<{ luts?: ColorLut[]; styles?: ColorStyle[]; error: string }>({ error: '' })
   const reload = useCallback(async () => {

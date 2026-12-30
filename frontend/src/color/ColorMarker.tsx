@@ -9,7 +9,8 @@ import { clamp } from './sequenceColor'
 import type { Marking } from './useColorAuto'
 
 /** Where the picture of a segment comes from, and how long it is. */
-export type MarkSource = { startFrame: number; length: number; at: number; url: (frame: number) => { url: string; colors?: string } }
+/** `frame`: the one of the sequence that stands for a moment of the segment, which has no picture at every one (`picturedAt`). */
+export type MarkSource = { startFrame: number; length: number; at: number; frame: (at: number) => number; url: (frame: number) => { url: string; colors?: string } }
 type Draft = { at: number; region?: Region }
 type Place = { x: number; y: number }
 
@@ -51,7 +52,8 @@ export default function ColorMarker({ marking, sourceOf, onCancel }: { marking: 
       {pair && <>
         <fieldset><legend>O que há nas duas marcas?</legend>
           {(Object.keys(subjectNames) as Subject[]).map(key => <label key={key} className="assembly-check">
-            <input type="radio" name="subject" checked={subject === key} onChange={() => setSubject(key)} /><span>{subjectNames[key].name}<small> {subjectNames[key].about}</small></span></label>)}
+            <input type="radio" name="subject" checked={subject === key} onChange={() => setSubject(key)} /><span>{subjectNames[key].name}</span></label>)}
+          <small>{subjectNames[subject].about}</small>
         </fieldset>
         <label className="color-marker-name">Nome da marca<input value={typed} maxLength={60} placeholder={own} onChange={event => setTyped(event.target.value)} />
           {repeated && <span className="color-bad" role="alert">Já há uma marca com este nome.</span>}</label>
@@ -71,7 +73,7 @@ function MarkPicture({ title, source, draft: { at, region }, onDraft }: { title:
   const [picture, setPicture] = useState<{ url: string; of: string; ratio: number } | null>(null)
   const [failure, setFailure] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const frame = source.startFrame + at
+  const frame = source.frame(at)
   const { url, colors } = source.url(frame)
   const wanted = `${url} ${colors ?? ''}`
   const pictures = useRef<ReturnType<typeof latestOnly<{ url: string; colors?: string; of: string }, { url: string; ratio: number }>> | null>(null)
@@ -103,7 +105,7 @@ function MarkPicture({ title, source, draft: { at, region }, onDraft }: { title:
   }
   const says = here && `Marca de ${percent(here.width)} por ${percent(here.height)} da imagem, a ${percent(here.x)} da esquerda e ${percent(here.y)} do alto`
   const corners = here && [{ x: here.x, y: here.y }, { x: here.x + here.width, y: here.y + here.height }]
-  return <figure className="color-mark-pane">
+  return <figure className="color-mark-pane" title={title}>
     <figcaption>{title}</figcaption>
     <div className="color-mark-stage">
       <div className="color-picture" ref={box} data-dropping="" aria-label={`Quadro: ${title}`} role="group" style={picture ? { aspectRatio: picture.ratio, '--picture-ratio': picture.ratio } as React.CSSProperties : undefined}

@@ -1,7 +1,10 @@
+using ClipForge.Api.Models;
 using ClipForge.Api.Services.Animation;
 using ClipForge.Api.Services.Audio;
+using ClipForge.Api.Services.Jobs;
 using ClipForge.Core.Animation;
 using ClipForge.Core.Audio;
+using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
 
@@ -162,13 +165,24 @@ public sealed class AnimationLongRenderTests(AnimationLongRenderTests.Saved save
 
         sandbox.Renderer.FreeBytes = _ => 3_000_000_000;
         var job = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default);
-        // The disk filled up while the job waited in the queue.
+        // The disk filled up while the job waited in the queue. Who asks again gets this job, but not while it is being cancelled: that one is refused as at first.
         sandbox.Renderer.FreeBytes = _ => 0;
+        Assert.Equal(job.Id, (await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default)).Id);
+        await SetAsync(JobStatus.Running, JobQueue.CancelRequestedMessage);
+        Assert.Equal("environment.disk_space", (await Assert.ThrowsAsync<AnimationEnvironmentException>(() =>
+            sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default))).Code);
+        await SetAsync(JobStatus.Queued, null);
         var late = await Assert.ThrowsAsync<AnimationRenderFailedException>(() => sandbox.Renderer.ProcessAsync(job.Id, default));
         Assert.Equal("environment.disk_space", late.Failure.Code);
         sandbox.Renderer.FreeBytes = _ => 3_000_000_000;
         await sandbox.Renderer.ProcessAsync(job.Id, default);
         Assert.Equal([TimeSpan.FromMinutes(20 * 4 / 3d), TimeSpan.FromMinutes(40)], sandbox.Processes.Limits.Select(call => call.Timeout));
+
+        async Task SetAsync(string status, string? message)
+        {
+            await using var db = sandbox.Factory.CreateDbContext();
+            await db.Jobs.Where(item => item.Id == job.Id).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, status).SetProperty(item => item.ErrorMessage, message));
+        }
     }
 
     [Fact]

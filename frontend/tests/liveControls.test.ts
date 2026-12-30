@@ -124,11 +124,19 @@ test('a form opened before the answer to the last change waits for it, and does 
   await piece(0)
   await piece(1)
   assert.equal(await waits('bottom'), true)
-  // The colour sends the whole finishing of the picture, so it waits too.
+  // The colour sends the whole finishing of the picture, so it waits too: what the hand does there is saved after the answer, over it.
+  const light = '[...document.querySelectorAll(".color-simple label")].find(item => item.textContent.startsWith("Luz")).control'
   await page.evaluate('location.hash = "editing-color"')
-  assert.equal(await page.evaluate(`[...document.querySelectorAll('.color-section button')].find(item => item.textContent === 'Abrir a cor').disabled`), true)
+  await page.until(light)
+  await page.evaluate(`${light}.focus()`)
+  await page.key('ArrowUp')
+  const lighter = Number(await page.evaluate(`${light}.value`))
+  assert.notEqual(lighter, 0)
   await page.evaluate('location.hash = "editing-sequence"')
   await answer()
+  await page.until('window.saved().assembly.segments[1].videoFinish.settings.grade')
+  await settled()
+  assert.equal(await page.evaluate('window.saved().assembly.segments[1].videoFinish.settings.grade.layers[0].values.exposure'), lighter)
   await write('bottom', '0.1')
   await settled()
   assert.deepEqual(await page.evaluate('(({ top, bottom }) => [top, bottom])(window.saved().assembly.segments[1].videoFinish.settings.crop)'), [.2, .1])
@@ -139,7 +147,7 @@ test('a form opened before the answer to the last change waits for it, and does 
   await answer()
   await page.until('window.saved().assembly.segments[1].videoFinish.settings.fit === "fill"')
   await settled()
-  assert.equal((await saves()).length, 4)
+  assert.equal((await saves()).length, 5)
   // And if the person leaves before that, the form says that it was not done.
   await page.evaluate('window.hold = true')
   await tool('Encaixe', 'crop')
@@ -148,7 +156,7 @@ test('a form opened before the answer to the last change waits for it, and does 
   await piece(0)
   assert.match(await page.evaluate('document.querySelector(".sequence-options [role=alert]")?.textContent ?? ""'), /escolheu antes não entrou/)
   await answer()
-  assert.equal((await saves()).length, 5)
+  assert.equal((await saves()).length, 6)
 })
 
 test('a change that the server refuses is not saved, and the form says why', { skip }, async () => {

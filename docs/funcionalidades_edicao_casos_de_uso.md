@@ -1462,7 +1462,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Vale incluir:** cópias com valores próprios, peça matriz que atualiza todas as cópias e painel criado a partir dos ajustes do modelo (After Effects, Rive, Remotion).  
   **Caso de uso:** Editar propriedades de uma composição interna sem precisar abri-la.
 - **Macros:** agrupamento de operações repetitivas.  
-  **Cobertura parcial no ClipForge.** Um pedido só monta um clipe inteiro, e um lote junta até 50 operações. A pessoa não grava a própria macro.  
+  **Cobertura parcial no ClipForge.** Um pedido só monta um clipe inteiro, e um lote junta até 64 operações. A pessoa não grava a própria macro.  
   **Caso de uso:** Executar uma sequência frequente de ações com um único comando.
 - **Plugin Support:** suporte a extensões externas.  
   **Caso de uso:** Adicionar recursos especializados que não fazem parte do editor original.

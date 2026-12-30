@@ -48,22 +48,22 @@ export default function ColorScopes({ picture, before }: { picture: ScopePicture
   const then = picture && clippedShares(picture.before)
   return <div className="color-scopes">
     <figure>
-      <figcaption>Forma de onda <span className="color-row">
+      <figcaption title="Waveform">Claro e escuro <span className="color-row">
         <button type="button" className="mini-button" aria-pressed={channels === 'luma'} onClick={() => setChannels('luma')}>Luz</button>
-        <button type="button" className="mini-button" aria-pressed={channels === 'rgb'} onClick={() => setChannels('rgb')}>RGB</button></span></figcaption>
-      <div className="color-wave"><canvas ref={wave} role="img" aria-label="Forma de onda da imagem: o claro fica em cima, e a esquerda e a direita são as da imagem" /></div>
+        <button type="button" className="mini-button" aria-pressed={channels === 'rgb'} onClick={() => setChannels('rgb')}>Três cores</button></span></figcaption>
+      <div className="color-wave"><canvas ref={wave} role="img" aria-label="Medida do claro e do escuro: o claro fica em cima, e a esquerda e a direita são as da imagem" /></div>
     </figure>
     <figure>
-      <figcaption>Vetorscópio</figcaption>
-      <div className="color-vector"><canvas ref={vector} role="img" aria-label="Vetorscópio da imagem: em volta está a cor, e longe do centro ela é mais forte" />
+      <figcaption title="Vectorscope">Cores</figcaption>
+      <div className="color-vector"><canvas ref={vector} role="img" aria-label="Medida das cores: em volta está a cor, e longe do centro ela é mais forte" />
         <svg viewBox="-1.05 -1.05 2.1 2.1" aria-hidden="true">
           <circle r="1" /><path d={`M0 0L${Math.cos(SKIN)} ${-Math.sin(SKIN)}`} strokeDasharray=".05 .04" />
           {marks.map(({ name, x, y }) => <text key={name} x={x} y={-y} dy=".05">{name}</text>)}
         </svg></div>
     </figure>
     <p className="color-clipped" aria-live="off">
-      <span data-warn={(now && then && now.lights > then.lights + .002) || undefined}>Luzes cortadas: {now ? shareText(now.lights) : '…'}<small> ({before}: {then ? shareText(then.lights) : '…'})</small></span>
-      <span data-warn={(now && then && now.shadows > then.shadows + .002) || undefined}>Sombras cortadas: {now ? shareText(now.shadows) : '…'}<small> ({before}: {then ? shareText(then.shadows) : '…'})</small></span>
+      <span data-warn={(now && then && now.lights > then.lights + .002) || undefined}>Claro sem detalhe: {now ? shareText(now.lights) : '…'}<small> ({before}: {then ? shareText(then.lights) : '…'})</small></span>
+      <span data-warn={(now && then && now.shadows > then.shadows + .002) || undefined}>Escuro sem detalhe: {now ? shareText(now.shadows) : '…'}<small> ({before}: {then ? shareText(then.shadows) : '…'})</small></span>
     </p>
   </div>
 }

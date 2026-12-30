@@ -3,6 +3,7 @@ import { fromZero, pictureFromZero } from './sequenceColor'
 import type { ColorLayer, Grade } from './sequenceColor'
 import type { ColorProposal, Task } from './sequenceColorAuto'
 import { reasonIn } from './sequenceColorWords'
+import { ColourTables } from './colorTables'
 import { readTables } from './sequenceColorLive'
 import type { ColorSteps, ColorTable } from './sequenceColorLive'
 
@@ -11,12 +12,20 @@ const json = { 'Content-Type': 'application/json' }
 const post = (body: string) => ({ method: 'POST', headers: json, body })
 
 /** `draft`: a conversion with fewer points, in milliseconds, for while its controls move. */
-export async function fetchTables(path: string, grade: string, clock: number, signal: AbortSignal, draft = false): Promise<ColorTable[]> {
+async function fetchTables(path: string, grade: string, clock: number, signal: AbortSignal, draft = false): Promise<ColorTable[]> {
   const ask = clock < 0 ? fromZero({ grade: JSON.parse(grade) as Grade, frame: clock }) : null
   const response = await requestResponse(`${path}/color/table?frame=${ask?.frame ?? clock}${draft ? '&draft=true' : ''}`, { ...post(ask ? JSON.stringify(ask.grade) : grade), signal })
   const [first, ...rest] = readTables(response.headers.get('X-Color-Table-Size'), await response.arrayBuffer())
   const steps = response.headers.get('X-Color-Steps')
   return [{ ...first, effects: (response.headers.get('X-Color-Effects') ?? '').split(',').map(name => name.trim()).filter(Boolean), ...(steps && { steps: JSON.parse(steps) as ColorSteps }) }, ...rest]
+}
+
+const places = new Map<string, ColourTables>()
+/** The tables of a project, which the area of the colour and the stage of the edited video share. */
+export function tablesOf(path: string): ColourTables {
+  const tables = places.get(path) ?? new ColourTables((text, clock, signal, draft) => fetchTables(path, text, clock, signal, draft))
+  places.set(path, tables)
+  return tables
 }
 
 /** The two grades as the server draws them, in the order of the render. */

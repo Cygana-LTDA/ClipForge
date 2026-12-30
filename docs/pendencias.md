@@ -206,6 +206,8 @@ imagens citadas estão em `artifacts/cor-2026-12/entregas/`. O visual da cor foi
 199. **Cores quase puras saem um pouco diferentes da conta.** Até 20 a 23 níveis em «Sombras e luzes tingidas» e «Azul-esverdeado e laranja», e
     até 9 numa curva quase vertical. A tela e o vídeo mostram a mesma cor, então não há surpresa ao exportar. Só mexer se aparecer num
     vídeo real. (COR S9)
+283. **Seguir o rosto sem perceber o erro.** Em 30/12, a janela pegou um reflexo no chão, e em outra vez largou o rosto no meio do trecho e parou no fundo.
+    O programa contou o rosto como visto em todas as leituras, então a tela só pode pedir para conferir. Falta ele notar a troca e o salto.
 200. **HDR: a prévia e a luz muito forte.** A prévia pode errar até 7 níveis em poucos pontos; o vídeo sai certo. Luz gravada acima do branco
     normal do arquivo vira branco nos dois. Nenhuma gravação medida tinha essa luz. (COR S10)
 
@@ -349,6 +351,9 @@ relato de quem produziu.
     - conferir a medida num trabalho de verdade do Blender;
     - separar os renders da API em `queue_waits.py`: o histórico não leva o rótulo, então corte, carrossel, narrativa e música de anúncio
       saem numa linha só. O `job-memory.json` já guarda cada um separado.
+284. **Peça nova no acervo estoura o tempo dos testes de som (decisão do usuário).** O limite soma todos os casos novos, e cada som ou música é um caso. O acervo de
+    30/12 pôs 3 músicas e cerca de 70 sons, e a rodada completa reprova por tempo, sem som errado: 46 s em `test_musica_inteira`, para um limite de 15. Proposta: nesses
+    testes de `audio/tests/test_sons.py`, contar o limite por peça, e não pela soma. (`scripts/time_limit.py`)
 201. **Testes perto do limite de tempo.** Podem reprovar na validação completa sem defeito nenhum, quando a máquina está cheia, e não se achou
     preparação para cortar neles:
     - `ReframingPreservesHistorical…` (1,7 s) e `TheOldControlsCount…` (2,0 s), com limite de 3 s: o que pesa é a partida do .NET;
@@ -468,12 +473,9 @@ cada uma, está em `artifacts/historias/shiva-hd-por-dentro/dificuldades-e-melho
 141. **Rota no mapa: o que falta.** A API já recusa a rota que cruza a borda no mundo inteiro ou com `centerLongitude`.
     Parada fora do mapa, e cruzamento com `focus` sem `centerLongitude`, só o lint e o render recusam: levar isso à API pede
     as projeções e o atlas de países em C#, ou a API chamar o programa em Node ao validar.
-279. **Painel Cor na tela única.** Ainda é uma janela de tela cheia, com termos técnicos.
 282. **Logo com fundo transparente por cima do vídeo (decisão do usuário).** Hoje a exportação ignora a transparência: aparece a cor guardada embaixo dela, muitas
     vezes um retângulo preto ou branco, e o palco mostra o mesmo. Só o fundo desfocado a usa. Respeitá-la pede mudar `OverlayBroll` e o palco, e muda a exportação refeita
     de versões que já têm essas imagens: passar a respeitar, ou oferecer como opção.
-280. **Limites da linha do tempo.** Animação anda, mas não muda de tamanho; legenda e música não se arrastam. Levar um trecho por cima de cerca de 43
-    outros não cabe nas 50 operações de um pedido. Cada Alt+seta grava uma versão.
 281. **Legenda ao esticar, em dois casos raros.** Depois de mudar o tempo de uma legenda até a borda do trecho, ou de corrigi-la com menos palavras e refazer,
     a palavra cortada pela borda pode voltar como foi dita ou ficar sem legenda. (`SequenceCaptionRest.cs`: `Merge` e `Fill`)
 154. **Grupo e vínculo: o que falta.** A Edição não tem grupo nem vínculo: título, imagem e trecho se movem cada um por si.

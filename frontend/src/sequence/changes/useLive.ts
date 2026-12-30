@@ -3,6 +3,7 @@ import { editorClientHeader } from '../../shared/editorActivity'
 import { latestOnly } from '../../shared/latestOnly'
 import { request } from '../../shared/projectMedia'
 import type { Live } from '../base/live'
+import { mostOperations } from '../base/sequenceAssembly'
 import type { AssemblyResult, Operation, SequenceDocument } from '../base/sequenceAssembly'
 import { useDesk } from '../desk/sequenceDesk'
 import { describeOperation } from './operationNames'
@@ -10,7 +11,6 @@ import { whereItShows } from './whereItShows'
 import { sameVideo } from './sequenceWriter'
 import { bodyOf } from './useChanges'
 import type { Changes } from './useChanges'
-import { most } from './waitingChanges'
 
 /** `hand`: the hand still holds it. Let go, it stays on the stage until the server says how it comes out. */
 type Seen = { document: SequenceDocument; over: SequenceDocument; hand: boolean }
@@ -53,7 +53,7 @@ export function useLive(path: string, changes: Changes): { live: Live; shown: Se
 
   const live = useMemo<Live>(() => {
     const stop = () => { wanted.current = null; looking.cancel(); setSeen(null) }
-    const full = { problem: `Não cabe junto com as mudanças que esperam: são ${most} de uma vez. Aplique essas antes.` }
+    const full = { problem: `Não cabe junto com as mudanças que esperam: são ${mostOperations} de uma vez. Aplique essas antes.` }
     return {
       look(step) {
         // What was let go is not the hand's any more, and stays on the stage until its answer.
