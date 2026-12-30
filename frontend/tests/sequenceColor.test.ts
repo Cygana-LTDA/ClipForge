@@ -5,7 +5,8 @@ import * as color from '../src/color/sequenceColor.ts'
 import { refusalOf } from '../src/color/sequenceColorWords.ts'
 import type { ColorCapabilities, ColorCurveSpec, ColorLayerType, ColorPoint, Grade } from '../src/color/sequenceColor.ts'
 import { addPoint, colorCurve, dropPoint, movePoint } from '../src/color/sequenceColorCurve.ts'
-import { draftFirst, readTables, tableKeeper } from '../src/color/sequenceColorLive.ts'
+import { ColourTables } from '../src/color/colorTables.ts'
+import { draftFirst, readTables } from '../src/color/sequenceColorLive.ts'
 import { clippedShares, LEVELS, vectorPlace, vectorscope, waveform } from '../src/color/sequenceColorScopes.ts'
 import { readFinishing } from '../src/sequence/base/sequenceFinishForm.ts'
 import { latestOnly } from '../src/shared/latestOnly.ts'
@@ -108,7 +109,7 @@ test('the still conversion is a part of its own, and its table is asked for once
 
   const asked: string[] = []
   const table = () => [{ size: 2, values: new Float32Array(24) }]
-  const keep = tableKeeper(async text => { asked.push(text); return table() }, 200)
+  const keep = new ColourTables(async text => { asked.push(text); return table() }).keeper(200)
   const { signal } = new AbortController()
   const first = await keep.get('conversão', 0, signal)
   for (const rest of ['a', 'b', 'c']) { await keep.get(rest, 0, signal); assert.equal(await keep.get('conversão', 0, signal), first) }

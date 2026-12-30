@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { ColourCards } from './colorCards'
 import type { ColorCapabilities } from './sequenceColor'
 
-/** One place for all the cards, for as long as the area is on the page. */
-export function useColourCards(path: string, known: ColorCapabilities) {
+/** One place for all the cards, for as long as the area is on the page. Out of sight it holds only the pictures that are ready. */
+export function useColourCards(path: string, known: ColorCapabilities, shown: boolean) {
   const [cards, setCards] = useState<ColourCards | null>(null)
   useEffect(() => {
     const made = new ColourCards(path, known)
@@ -12,5 +12,6 @@ export function useColourCards(path: string, known: ColorCapabilities) {
     setCards(made)
     return () => { made.close(); setCards(null) }
   }, [path, known])
+  useEffect(() => { if (!shown) cards?.release() }, [cards, shown])
   return cards
 }

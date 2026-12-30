@@ -1,15 +1,15 @@
-import { fetchPicture, fetchTables, isUncut } from './sequenceColorApi'
-import { gradeParts, layerTitle, partClock } from './sequenceColor'
+import { fetchPicture, isUncut } from './sequenceColorApi'
+import { gradeParts, gradeText, layerTitle, partClock } from './sequenceColor'
 import type { ColorCapabilities, Grade } from './sequenceColor'
 import { stepsOf } from './sequenceColorLive'
-import type { tableKeeper } from './sequenceColorLive'
+import type { TableKeeper } from './colorTables'
 import { isOfOneFrame, tableGrade } from './sequenceColorMask'
 import type { StageMask, StageStep, StageTable } from './sequenceColorStage'
 
 /** The moment that a colour is made for: the clock of its keys, and the frame of the sequence. `moving`: the video plays, and a mask of one frame alone would be of another. */
 export type GradeMoment = { clock: number; frame: number; moving: boolean }
 export type GradeTools = {
-  path: string; known: ColorCapabilities; keep: ReturnType<typeof tableKeeper>
+  known: ColorCapabilities; keep: TableKeeper
   maskOf: (colour: Grade, layer: string, frame: number, clock: number, signal: AbortSignal) => Promise<StageMask>
 }
 export type GradeSteps = {
@@ -21,16 +21,17 @@ export type GradeSteps = {
 }
 
 /** What the card needs to draw one colour, for the area of the colour and for the stage of the edited video. `whole`: no draft. */
-export async function gradeSteps(text: string | null, { clock, frame, moving }: GradeMoment, signal: AbortSignal, whole: boolean, { path, known, keep, maskOf }: GradeTools): Promise<GradeSteps> {
+export async function gradeSteps(text: string | null, { clock, frame, moving }: GradeMoment, signal: AbortSignal, whole: boolean, { known, keep, maskOf }: GradeTools): Promise<GradeSteps> {
   if (text === null) return { tables: [], effects: [], draft: false, hidden: [], uncut: false }
   let draft = false
   const colour = JSON.parse(text) as Grade
   const tables = await Promise.all(gradeParts(tableGrade(colour), known).map(part => {
-    const [words, at] = [JSON.stringify(part), partClock(part, clock)]
+    // The area and the edited video write the same colour in ways of their own, and its table is one.
+    const [words, at] = [gradeText(part)!, partClock(part, clock)]
     // A conversion takes tenths of a second: first a smaller one, which follows the hand, and the whole one as soon as the hand stops.
     if (whole || keep.has(words, at) || !part.layers.some(layer => known.types[layer.type]?.first)) return keep.get(words, at, signal)
     draft = true
-    return fetchTables(path, words, at, signal, true)
+    return keep.draft(words, at, signal)
   }))
   // Only the masks that the server says it mixes: a layer that changes nothing yet has none to wait for.
   const masks = new Map<string, StageMask | null>()

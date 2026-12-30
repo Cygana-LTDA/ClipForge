@@ -63,8 +63,6 @@ export class ColourHand {
   /** The screen changed: another version, another segment, or what was waited for. */
   sync(screen: HandScreen) {
     const before = this.screen
-    // A segment that is gone from the version takes its colour along.
-    if (this.state.held && this.whose && !screen.document.segments.some(({ id }) => id === this.whose)) this.empty()
     // What was in the hand belongs to the segment where it was made, whatever is chosen now.
     if (before && before.scope !== screen.scope) {
       this.screen = { ...screen, scope: before.scope, saved: before.saved, start: before.start }

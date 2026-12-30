@@ -1,9 +1,9 @@
 import { ColorStage } from './sequenceColorStage'
 import type { StageMask } from './sequenceColorStage'
-import { lastOnes, tableKeeper } from './sequenceColorLive'
-import { both, fetchPicture, fetchTables } from './sequenceColorApi'
+import { lastOnes } from './sequenceColorLive'
+import { both, fetchPicture, tablesOf } from './sequenceColorApi'
 import { gradeSteps, readMask } from './sequenceColorSteps'
-import { hasEffects } from './sequenceColor'
+import { isOnEffect } from './sequenceColor'
 import type { ColorCapabilities, Grade } from './sequenceColor'
 import { maskAsk, needsServer } from './sequenceColorMask'
 
@@ -13,22 +13,20 @@ export type CardColours = { segment: string | null; sequence: string | null }
 export type CardMoment = { place: string; frame: number; clock: number }
 type Card = { canvas: HTMLCanvasElement; colours: CardColours; seen: boolean; drawn: string; failed: string; onState: (state: 'waiting' | 'ready' | 'failed') => void }
 
-/** As many requests as run at once. The server makes a table with every core of the machine, and the hand on a control also needs it. */
-const AT_ONCE = 2
 /** Wide enough for the card on a dense screen. */
 const WIDE = 360
 
 /**
  * The frame of the video in each style (docs/index.html#cor-tela). One picture of the recording serves them all: for each card the server makes the table of the
- * render, and the card of the machine applies it, as in the live preview. What no table takes, as the halation, comes from the server as a picture. Only
- * the cards that are on the screen are asked for, and what nobody waits for any more is given up.
+ * render, and the card of the machine applies it, as in the live preview. The halation, which no table takes, comes from the server as a picture. Only the
+ * cards that are on the screen are asked for, behind what the hand asks for (ColourRequests), and what nobody waits for any more is given up.
  */
 export class ColourCards {
   private readonly cards = new Map<string, Card>()
   private readonly running = new Map<string, { key: string; controller: AbortController }>()
-  private readonly path: string
   private readonly known: ColorCapabilities
   private readonly keep
+  private readonly requests
   private readonly masks = lastOnes<StageMask>(8)
   private stage: ColorStage | null = null
   /** This browser draws no table, and the server makes every card. */
@@ -40,13 +38,16 @@ export class ColourCards {
   private paused = true
 
   constructor(path: string, known: ColorCapabilities) {
-    this.path = path
     this.known = known
-    this.keep = tableKeeper((text, clock, signal) => fetchTables(path, text, clock, signal), 60 * 2 ** 20)
+    const tables = tablesOf(path)
+    this.keep = tables.keeper(60 * 2 ** 20, true)
+    this.requests = tables.requests
   }
 
   /** The recording at a moment. It is copied small, because the area closes its own. */
   setPicture(image: ImageBitmap, moment: CardMoment) {
+    // The same one again, as when the area comes back: every card would be made once more.
+    if (this.picture && JSON.stringify(moment) === JSON.stringify(this.moment)) { this.asked++; return }
     const mine = ++this.asked
     void createImageBitmap(image, { resizeWidth: Math.min(WIDE, image.width), resizeQuality: 'high', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }).then(small => {
       if (mine !== this.asked) { small.close(); return }
@@ -80,14 +81,21 @@ export class ColourCards {
   take(id: string) { this.stop(other => other === id); this.cards.delete(id) }
   /** Asked for once more, after a failure. */
   retry() { for (const card of this.cards.values()) card.failed = ''; this.next() }
+  /** The area is out of sight: the tables and the place on the graphics card go, and the pictures that are ready stay on the cards. */
+  release() {
+    this.pause(true)
+    this.keep.clear()
+    this.masks.clear()
+    this.stage?.close()
+    this.stage = null
+  }
   close() {
-    this.stop(() => true)
+    this.release()
+    this.keep.close()
     this.cards.clear()
     this.asked++
     this.picture?.close()
     this.picture = null
-    this.stage?.close()
-    this.stage = null
   }
 
   private keyOf({ colours }: Card) { return `${this.pictures} ${JSON.stringify([this.moment, colours])}` }
@@ -99,7 +107,6 @@ export class ColourCards {
   private next() {
     if (this.paused || !this.picture || !this.moment) return
     for (const [id, card] of this.cards) {
-      if (this.running.size >= AT_ONCE) return
       const key = this.keyOf(card)
       if (!card.seen || this.running.has(id) || card.drawn === key || card.failed === key) continue
       const controller = new AbortController()
@@ -113,11 +120,12 @@ export class ColourCards {
   private async draw({ canvas, colours }: Card, signal: AbortSignal) {
     const { place, frame, clock } = this.moment!
     const grades = [colours.segment, colours.sequence].map(text => text === null ? null : JSON.parse(text) as Grade)
-    if (this.plain || grades.some(grade => grade && (hasEffects(grade) || needsServer(grade)))) { await this.fromServer(canvas, colours, signal); return }
+    if (this.plain || grades.some(grade => grade && (isOnEffect(grade, 'halation') || needsServer(grade)))) { await this.fromServer(canvas, colours, signal); return }
     const moment = { clock, frame, moving: false }
-    const tools = { path: this.path, known: this.known, keep: this.keep, maskOf: (colour: Grade, layer: string, at: number, of: number, stop: AbortSignal) => {
+    const tools = { known: this.known, keep: this.keep, maskOf: (colour: Grade, layer: string, at: number, of: number, stop: AbortSignal) => {
       const { body, key } = maskAsk(colour, layer, at, of)!
-      return this.masks(`${place} ${key}`, () => readMask(place, layer, at, of, body, stop))
+      const mask = `${place} ${key}`
+      return this.masks(mask, () => this.requests.ask(mask, gone => readMask(place, layer, at, of, body, gone), stop, true))
     } }
     const [segment, sequence] = await Promise.all([gradeSteps(colours.segment, moment, signal, true, tools), gradeSteps(colours.sequence, { ...moment, clock: frame }, signal, true, tools)])
     signal.throwIfAborted()
@@ -138,7 +146,8 @@ export class ColourCards {
   private async fromServer(canvas: HTMLCanvasElement, { segment, sequence }: CardColours, signal: AbortSignal) {
     const { place, frame, clock } = this.moment!
     const bare = segment === null && sequence === null
-    const image = await createImageBitmap(await fetchPicture(`${place}/frame?frame=${frame}${bare ? '' : `&clock=${clock}`}`, signal, bare ? undefined : both(segment, sequence)), { resizeWidth: WIDE, resizeQuality: 'high' })
+    const [url, colours] = [`${place}/frame?frame=${frame}${bare ? '' : `&clock=${clock}`}`, bare ? undefined : both(segment, sequence)]
+    const image = await createImageBitmap(await this.requests.ask(`${url} ${colours}`, gone => fetchPicture(url, gone, colours), signal, true), { resizeWidth: WIDE, resizeQuality: 'high' })
     if (!signal.aborted) this.show(canvas, image, image)
     image.close()
     signal.throwIfAborted()

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import type { Grade } from '../src/color/sequenceColor.ts'
+import { layerTypeNames } from '../src/color/sequenceColor.ts'
+import type { ColorCapabilities, Grade } from '../src/color/sequenceColor.ts'
 import { followProblem } from '../src/color/sequenceColorMask.ts'
+import { readyStyles } from '../src/color/sequenceColorStyles.ts'
 import { knownRefusals, reasonIn, refusalOf } from '../src/color/sequenceColorWords.ts'
 import type { Said } from '../src/color/sequenceColorWords.ts'
 
@@ -38,11 +40,19 @@ test('what the server did not explain with a code, or with one from a newer vers
   assert.equal(reasonIn(Object.assign(new Error('Do servidor.'), { refusal: { code: 'mask-parts', layer: 'correcao', values: { max: 8 } } }), null, grade), '«Correção»: escolha de 1 a 8 partes da imagem.')
 })
 
-test('every code of the server has a sentence, and every sentence a code', () => {
+test('every code of the server has a sentence, and every kind of layer a name and a sentence', () => {
   const source = readFileSync(new URL('../../backend/src/ClipForge.Core/Editing/EditRefusal.cs', import.meta.url), 'utf8')
   const codes = [...source.matchAll(/public const string \w+ = "([a-z-]+)";/g)].map(([, code]) => code)
   assert.ok(codes.length > 20, 'a lista de códigos mudou de lugar: atualize este teste')
   assert.deepEqual([...knownRefusals].sort(), codes.sort())
+
+  const folder = new URL('../../backend/src/ClipForge.Core/Color/', import.meta.url)
+  const types = readdirSync(folder).flatMap(name => [...readFileSync(new URL(name, folder), 'utf8').matchAll(/override string Name => "([a-z-]+)";/g)].map(([, type]) => type))
+  assert.deepEqual(Object.keys(layerTypeNames).sort(), types.sort())
+  for (const [type, { name, about }] of Object.entries(layerTypeNames)) assert.ok(name && about, type)
+  // Each one is a card of the area Cor, unless it is one of these, which are not a look that one click gives.
+  const styles = readyStyles({ types: Object.fromEntries(types.map(type => [type, {}])) } as unknown as ColorCapabilities)
+  assert.deepEqual([...styles, 'adjust', 'color-warper', 'hdr', 'log', 'lut'].sort(), types)
 })
 
 test('the data that the server really sends make the sentence of each case, with no gap and no name of the document', () => {

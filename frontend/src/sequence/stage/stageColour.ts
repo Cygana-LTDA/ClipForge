@@ -4,8 +4,8 @@
  */
 import { gradeText, partClock } from '../../color/sequenceColor'
 import type { ColorCapabilities, Grade } from '../../color/sequenceColor'
-import { fetchTables } from '../../color/sequenceColorApi'
-import { lastOnes, tableKeeper } from '../../color/sequenceColorLive'
+import { tablesOf } from '../../color/sequenceColorApi'
+import { lastOnes } from '../../color/sequenceColorLive'
 import { maskAsk } from '../../color/sequenceColorMask'
 import { ColorStage } from '../../color/sequenceColorStage'
 import type { StageMask, StageStep, StageTable } from '../../color/sequenceColorStage'
@@ -31,6 +31,7 @@ export class StageColour {
   private readonly changed: () => void
   private readonly lost: () => void
   private readonly keep
+  private readonly requests
   private readonly masks = lastOnes<StageMask>(16)
   private readonly made = new Map<string, Step[]>()
   private readonly asked = new Map<string, AbortController>()
@@ -53,7 +54,9 @@ export class StageColour {
     this.address = address
     this.known = known
     this.changed = changed
-    this.keep = tableKeeper((text, clock, signal) => fetchTables(this.address.path, text, clock, signal))
+    const tables = tablesOf(address.path)
+    this.keep = tables.keeper()
+    this.requests = tables.requests
   }
 
   private ask(key: string, text: string, moment: { clock: number; frame: number; moving: boolean }, segmentId: string) {
@@ -64,8 +67,8 @@ export class StageColour {
     this.asked.set(key, controller)
     const { path, revisionId } = this.address
     const place = `${path}/revisions/${revisionId}/segments/${segmentId}/color`
-    void gradeSteps(text, moment, controller.signal, true, { path, known: this.known, keep: this.keep,
-      maskOf: (colour, layer, frame, clock, signal) => { const { body, key } = maskAsk(colour, layer, frame, clock)!; return this.masks(`${place} ${key}`, () => readMask(place, layer, frame, clock, body, signal)) } })
+    void gradeSteps(text, moment, controller.signal, true, { known: this.known, keep: this.keep,
+      maskOf: (colour, layer, frame, clock, signal) => { const { body, key } = maskAsk(colour, layer, frame, clock)!; const mask = `${place} ${key}`; return this.masks(mask, () => this.requests.ask(mask, stop => readMask(place, layer, frame, clock, body, stop), signal)) } })
       .then(({ tables, hidden }) => {
         this.made.set(key, tables)
         for (const old of this.made.keys()) if (this.made.size > 60) this.made.delete(old); else break
@@ -147,5 +150,5 @@ export class StageColour {
     }
   }
 
-  close() { for (const controller of this.asked.values()) controller.abort(); this.card?.close(); this.card = null }
+  close() { for (const controller of this.asked.values()) controller.abort(); this.keep.close(); this.card?.close(); this.card = null }
 }

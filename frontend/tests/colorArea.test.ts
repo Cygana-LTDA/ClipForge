@@ -73,17 +73,6 @@ test('while the button is held the video has no colour, and nothing is saved', {
   assert.deepEqual([await page.evaluate('window.held.value'), (await saves()).length], [null, 0])
 })
 
-test('a colour made while another change is on its way is saved after it, and only once', { skip }, async () => {
-  await openArea(adjust, '&busy')
-  await nudge('Luz')
-  await live()
-  assert.equal((await saves()).length, 0)
-  const now = Number(await value('Luz'))
-  await page.evaluate('window.endBusy()')
-  await saved(1)
-  await page.settle()
-  assert.deepEqual([(await saves()).length, (await layersOf())[0].values!.exposure], [1, now])
-})
 
 test('choosing another segment, or another area, with the hand on a control saves it where it was made', { skip }, async () => {
   await openArea(adjust, '&busy')
@@ -91,9 +80,13 @@ test('choosing another segment, or another area, with the hand on a control save
   await page.click(button('Trecho b'))
   assert.equal(await value('Luz'), '0')
   await nudge('Luz')
+  await live()
   await page.click(button('Trocar de área'))
+  // Another change is on its way, and these go after it.
+  assert.equal((await saves()).length, 0)
   await page.evaluate('window.endBusy()')
   await saved(2)
+  await page.settle()
   assert.deepEqual((await saves()).map(([step]) => 'segmentId' in step && step.segmentId), ['a', 'b'])
   assert.deepEqual([(await layersOf('a'))[0].values!.exposure, Object.keys((await layersOf('b'))[0].values!)], [1, ['exposure']])
 })
@@ -771,7 +764,7 @@ test('in a narrow window the controls that are always in sight still have room',
   } finally { await page.resize() }
 })
 
-test('leaving the project gives the graphics card back', { skip }, async () => {
+test('leaving the area, or the project, gives the graphics card back, and coming back shows the picture at once and asks for nothing', { skip }, async () => {
   await page.open('?styles')
   await page.evaluate(`(() => {
     window.cards = new Set()
@@ -781,8 +774,25 @@ test('leaving the project gives the graphics card back', { skip }, async () => {
   // The live picture and the cards of the styles: one each, whatever the number of cards.
   await nudge('Luz')
   await page.until('document.querySelectorAll(".color-style[data-state=ready]").length === 3')
+  await live()
+  const tables = 'window.asked.filter(item => item.url.includes("/color/table")).length'
+  const asked = await page.evaluate<number>(tables)
+  await page.click(button('Trocar de área'))
+  const lost = (size: number) => page.until(`window.cards.size === ${size} && [...window.cards].every(card => card.isContextLost())`)
+  // Of the live picture only the next ones are counted: the first is from before the page was watched.
+  await lost(1)
+  // The size is of the picture of the recording: an empty canvas has another one.
+  assert.equal(await page.evaluate(`(async () => { ${button('Trocar de área')}.click(); await Promise.resolve(); return document.querySelector('.color-preview canvas').width })()`), 64)
+  await live()
+  // The cards wait for the hand to rest before they ask for anything.
+  await page.evaluate('new Promise(done => setTimeout(done, 350))')
+  assert.deepEqual([await page.evaluate(tables), await page.evaluate('document.querySelectorAll(".color-style[data-state=ready]").length')], [asked, 3])
+  await page.click(button('Trocar de área'))
+  await lost(2)
+  await page.click(button('Trocar de área'))
+  await live()
   await page.evaluate('window.unmount()')
-  await page.until('window.cards.size > 0 && [...window.cards].every(card => card.isContextLost())')
+  await lost(3)
 })
 
 test('a followed window says where the face was not seen, goes there, and comes back in one step', { skip }, async () => {
@@ -957,8 +967,19 @@ test('a style is one click, another one takes its place, and «Sem estilo» take
 })
 
 test('the cards ask for few things at a time, and give up what nobody waits for any more', { skip }, async () => {
-  await openArea(undefined, '&styles')
-  await page.until('document.querySelectorAll(".color-style[data-state=ready]").length === 3')
+  const ready = 'document.querySelectorAll(".color-style[data-state=ready]").length === 3'
+  const drawn = () => page.evaluate<number>('window.asked.filter(item => item.url.includes("/color/frame") && item.body).length')
+  // The server draws the card of a colour with the halation alone: of the grain it would draw nothing.
+  await openArea({ ...adjust, halation: { enabled: false }, grain: { enabled: true, values: { amount: 25 } } }, '&styles')
+  await page.until(ready)
+  assert.equal(await drawn(), 0)
+  await openArea({ ...adjust, halation: { enabled: true, values: { strength: 35 } } }, '&styles')
+  await page.until(ready)
+  assert.equal(await drawn(), 3)
+  // As the edited video writes the same colour, whoever wrote it: one table serves both.
+  await openArea({ ...adjust, layers: [{ enabled: true, strength: 1, ...adjust.layers[0] }] })
+  await live()
+  assert.deepEqual(await page.evaluate('window.asked.find(item => item.url.includes("/color/table")).body.layers'), adjust.layers)
   await openArea(undefined, '&styles&slow&kept')
   const waiting = () => page.evaluate<number>('window.asked.filter(item => item.url.includes("/color/table") && item.body.layers.length).length - window.stopped')
   await page.until('window.asked.filter(item => item.url.includes("/color/table") && item.body.layers.length).length === 2')

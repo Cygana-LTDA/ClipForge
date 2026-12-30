@@ -14,14 +14,14 @@ import type { ColorDesk } from './useColorDesk'
  * compare and to measure. The edited video shows through whenever none of that is being done, and the live picture goes on underneath, making the tables of both.
  */
 export default function ColorPicture({ desk, cards, stage }: { desk: ColorDesk; cards: ColourCards | null; stage: ColourOnStage }) {
-  const { auto, whole, seen, segment, proposed, text, under, wholeSaved, masked, holding, masks, clock, shown, playing, hand } = desk
+  const { auto, whole, seen, segment, proposed, text, under, wholeSaved, over: { masked, holding, masks }, clock, shown, playing, hand } = desk
   const over = wholeSaved && JSON.stringify(wholeSaved)
   // Only in the comparing: the edited video, the measures and what is saved always have both.
   const [alone, setAlone] = useState(false)
   const seenOver = alone && desk.measuring ? null : over
   const underText = under && JSON.stringify(under)
   const windowed = Boolean(holding && isWindow(holding, masks!))
-  const open = shown && !playing && (desk.measuring || Boolean(desk.dropping) || windowed || desk.seesMask || Boolean(auto.task && (proposed || auto.marking)))
+  const open = shown && !playing && (desk.measuring || Boolean(desk.over.dropping) || windowed || desk.over.seesMask || Boolean(auto.task && (proposed || auto.marking)))
   const own = seen.id === segment.id
   const frame = desk.frameOf(seen.id)
   return <>
@@ -33,9 +33,9 @@ export default function ColorPicture({ desk, cards, stage }: { desk: ColorDesk; 
       tools={desk.measuring && !whole && over && <button type="button" className="mini-button" aria-pressed={!alone} onClick={() => setAlone(!alone)} title="A cor do vídeo inteiro entra por cima da cor deste trecho">Com a cor do vídeo inteiro</button>}
       video={whole ? both(underText, text) : both(proposed ? proposed.next : text, over)}
       onPicture={(image, moment) => cards?.setPicture(image, moment)}
-      dropping={desk.dropping} onDrop={pixels => void desk.drop(pixels)} onCancelDrop={desk.rest}
-      masked={desk.seesMask && masked ? masked.id : null} onUncut={desk.setUncut} renewed={desk.renewed}
-      overlay={windowed ? size => <Sized size={size} onSize={desk.setPictureSize}><ColorWindow key={holding!.id} size={size} part={holding!} kind={masks!.types[holding!.type]} clock={clock} drawing={desk.drawing} onDrawn={() => desk.setDrawing(false)}
+      dropping={desk.over.dropping} onDrop={pixels => void desk.over.drop(pixels)} onCancelDrop={desk.over.rest}
+      masked={desk.over.seesMask && masked ? masked.id : null} onUncut={desk.over.setUncut} renewed={desk.over.renewed}
+      overlay={windowed ? size => <Sized size={size} onSize={desk.over.setPictureSize}><ColorWindow key={holding!.id} size={size} part={holding!} kind={masks!.types[holding!.type]} clock={clock} drawing={desk.over.drawing} onDrawn={() => desk.over.setDrawing(false)}
         change={next => desk.put(desk.placed(changePart(masked!, holding!.id, () => next)))} /></Sized> : undefined}
       onAnswer={(answered, refusal) => { if (!proposed) hand.hand.answer(answered, refusal) }} />
     {auto.marking && <ColorMarker key={auto.marking.title + auto.marking.panes.map(({ segmentId }) => segmentId).join()} marking={auto.marking} sourceOf={desk.markSource} onCancel={() => auto.setMarking(null)} />}

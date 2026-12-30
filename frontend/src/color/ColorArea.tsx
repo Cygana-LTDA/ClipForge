@@ -40,7 +40,7 @@ export default function ColorArea({ capabilities, docks, ...props }: Props) {
 
 function Area({ docks, stage, onReadAgain, ...props }: ColorDeskProps & { docks: ColorDocks; capabilities: FinishCapabilities & { grade: ColorCapabilities }; recording: Recording; onReadAgain: () => void }) {
   const desk: ColorDesk = useColorDesk({ ...props, stage, onReadAgain })
-  const cards = useColourCards(props.path, props.capabilities.grade)
+  const cards = useColourCards(props.path, props.capabilities.grade, props.shown)
   const { bare } = desk
   useEffect(() => {
     if (!bare) return

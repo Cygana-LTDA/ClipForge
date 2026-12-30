@@ -21,7 +21,7 @@ export default function ColorAdjust({ desk }: { desk: ColorDesk }) {
   // The adjustment that the controls move, when it is not the one of the whole picture.
   const other = layer && layer.type === ADJUST && layer === target && (layer.mask || layer !== desk.base) ? layer : undefined
   const cleaned = refused?.layer && asConversion(refused.layer, known)
-  const person = layer && desk.uncut && isOn(layer) && usesPerson(layer.mask)
+  const person = layer && desk.over.uncut && isOn(layer) && usesPerson(layer.mask)
   // What takes the place of the controls begins at its top, wherever the button for it was.
   const top = useRef<HTMLDivElement>(null)
   const { task } = auto
@@ -61,7 +61,7 @@ export default function ColorAdjust({ desk }: { desk: ColorDesk }) {
         {undecided && !auto.task && <Recorded desk={desk} onFiles={() => onOpen('files', true)} />}
         {auto.task ? <ColorAuto auto={auto} known={known} segmentId={desk.segmentId!} segments={desk.measured} sourceOf={desk.markSource} over={desk.wholeSaved && JSON.stringify(desk.wholeSaved)} busy={desk.busy} onAccept={found => void desk.accept(found)}
           onConvert={(conversion, ids) => void desk.convertAndMeasure(conversion, ids)} onCamera={toCamera}
-          windows={desk.windows} length={desk.span.length} work={desk.work} uncut={desk.uncut} onCut={() => void desk.cut()} /> : <>
+          windows={desk.windows} length={desk.span.length} work={desk.work} uncut={desk.over.uncut} onCut={() => void desk.over.cut()} /> : <>
           {other && <div className="color-card"><p>Mudando só <strong>«{layerTitle(other)}»</strong>{other.mask ? ', numa parte da imagem' : ''}.</p>
             <div className="color-row"><button type="button" className="mini-button" onClick={() => desk.choose('')}>Voltar à imagem inteira</button></div></div>}
           <ColorSimple editing={desk.editingOf(target)} specs={known.types[ADJUST].values} />

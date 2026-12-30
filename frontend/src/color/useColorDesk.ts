@@ -6,22 +6,22 @@ import { isTyped } from '../shared/isTyped'
 import { keepWork, projectPath, staysOnPage } from '../shared/navigation'
 import { currentFinish } from '../sequence/base/sequenceFinishForm'
 import type { FinishCapabilities, Operation, SequenceDocument } from '../sequence/base/sequenceAssembly'
-import { pickRange, pickWhite, reasonOf } from './sequenceColorApi'
 import { measureRefusal } from './sequenceColorAuto'
 import type { Found } from './sequenceColorAuto'
-import { addPart, changePart, followed, followProblem, heldAt, isWindow, newPart, partTitle, personBlocks, regionOf, setNumbers, withoutGaps } from './sequenceColorMask'
+import { followProblem, isWindow, partTitle, personBlocks, withoutGaps } from './sequenceColorMask'
 import type { FollowReport } from './sequenceColorMask'
 import { correctionOf, styleOn, withCorrection } from './sequenceColorStyles'
 import { wordsOf } from './sequenceColorHand'
 import { refusalOf } from './sequenceColorWords'
 import { ADJUST, changeLayer, convertGrade, convertRefusal, copyRefusal, copyTargets, currentMath, emptyGrade, gradeToSave, hasConversions, isConversion, isOn, layerId, layerTitle, lengthOf, newLayer, pictureAt, sequenceGrade,
-  setValue, shiftGrade, typeName, usesOldColors, written } from './sequenceColor'
+  shiftGrade, typeName, usesOldColors } from './sequenceColor'
 import type { ColorCapabilities, ColorLayer, Grade } from './sequenceColor'
 import type { ColourOnStage } from './colorOnStage'
 import { FACE, useColorAuto } from './useColorAuto'
 import { useColorHand } from './useColorHand'
 import { useColorLibrary } from './useColorLibrary'
 import { useColorNotices } from './useColorNotices'
+import { useOverPicture } from './useOverPicture'
 import { useSegmentWork } from './useSegmentWork'
 
 /** The edited video, by the frames of the version. Null while the stage shows the recording as it came. */
@@ -63,8 +63,8 @@ export const isBlind = (document: SequenceDocument, id: string) => { const entry
 const shapeOf = ({ segments, tracks }: SequenceDocument) => JSON.stringify([segments.map(({ id, startFrame, endFrame }) => [id, startFrame, endFrame]), tracks.filter(({ kind }) => kind === 'video')])
 
 /**
- * The state of the area Cor (docs/index.html#cor-tela): whose colour is in the area, the colour in the hand, what is being done over the picture and what the
- * program proposes. The regions of the screen only draw it.
+ * The state of the area Cor (docs/index.html#cor-tela): whose colour is in the area, the colour in the hand and what the program proposes; `over` is what is
+ * done over the picture. The regions of the screen only draw it.
  */
 export function useColorDesk({ path, revisionId, saved, document: sequence, capabilities, recording, batch, most, ready, blocked, selected, wantsWhole: asksWhole, onWhole, clock: video, playhead, shown, onLook, onSave, onHold, onReadAgain }: ColorDeskProps & {
   capabilities: FinishCapabilities & { grade: ColorCapabilities }; recording: Recording; onReadAgain: () => void
@@ -203,77 +203,10 @@ export function useColorDesk({ path, revisionId, saved, document: sequence, capa
     if (await putMany(Object.entries(made).map(([id, colour]) => ({ id, grade: colour })))) void auto.measure(id => ({ segmentId: id, grade: made[id] ?? gradeOf(id) }))
   }
 
-  // ---- What is done over the picture ----
-  const [dropping, setDropping] = useState<false | 'white' | 'range'>(false)
-  const [dropNote, setDropNote] = useState('')
-  const [partId, setPartId] = useState('')
-  const [drawing, setDrawing] = useState(false)
-  const [seesMask, setSeesMask] = useState(false)
-  const [uncut, setUncut] = useState(false)
-  const [renewed, setRenewed] = useState(0)
-  const [pictureSize, setPictureSize] = useState({ width: 16, height: 9 })
+  const over = useOverPicture({ path, known, whole, segmentId, grade, layer, target, placed, hand, clock, frame, busy: Boolean(auto.task), work, spanFrom, onChoose: setChosen })
+  const choose = (id: string) => { setChosen(id); over.clear() }
   const [measuring, setMeasuring] = useState(false)
   const [bare, setBare] = useState(false)
-  const masks = whole ? undefined : known.masks
-  const masked = masks && layer?.mask && !isConversion(layer, known) ? layer : undefined
-  const part = masked?.mask && (masked.mask.parts.find(item => item.id === partId) ?? masked.mask.parts[0])
-  const holding = !auto.task ? part : undefined
-  /** Leaves what was being done over the picture. */
-  const rest = useCallback(() => { setDropping(false); setDrawing(false); setDropNote('') }, [])
-  const choose = (id: string) => { setChosen(id); setPartId(''); rest(); setSeesMask(false) }
-  const reading = useRef<AbortController | null>(null)
-  // Whoever puts the dropper down, by any way, no longer wants the colour that is being read.
-  useEffect(() => () => reading.current?.abort(), [dropping, segmentId])
-
-  async function drop(pixels: number[][]) {
-    const controller = new AbortController()
-    reading.current?.abort()
-    reading.current = controller
-    setDropNote('Lendo o ponto…')
-    try {
-      if (dropping === 'range') {
-        if (!masked || !part || !masks) return
-        const values = await pickRange(path, { grade, layer: masked.id, frame: clock, pixels })
-        if (controller.signal.aborted) return
-        hand.update(now => changeLayer(now, masked.id, item => changePart(item, part.id, range => setNumbers(range, values, masks.types.range, clock))))
-        setDropNote('Pronto: o ajuste vale só nesta cor. Confira em «Ver a parte escolhida».')
-      } else {
-        const asked = placed(target)
-        const { temperature, tint } = await pickWhite(path, { grade: asked, layer: target.id, frame: clock, pixels })
-        if (controller.signal.aborted) return
-        const { values } = known.types[ADJUST]
-        const white = (item: ColorLayer) => setValue(setValue(item, 'temperature', temperature, values.temperature, clock), 'tint', tint, values.tint, clock)
-        // Over the colour of now: a control may have moved while the server was answering.
-        hand.update(now => (now.layers.some(({ id }) => id === target.id) ? changeLayer(now, target.id, white) : withCorrection(now, white(target), known)))
-        setDropNote(`Quente ou frio: ${written(temperature)}. Verde ou rosa: ${written(tint)}.`)
-      }
-      setDropping(false)
-    } catch (reason) { if (!controller.signal.aborted) setDropNote(reasonOf(reason, grade)) }
-  }
-  async function cut() {
-    const wanted = spanFrom()
-    if (wanted && await work.run('person-mask', wanted)) setRenewed(now => now + 1)
-  }
-  /** Follows the face under the window of now, from this frame on, or looks for the only one there is. The answer is a window with ordinary keys. `into`: the adjustment that is only for it. */
-  async function follow(into: ColorLayer, withWindow: boolean) {
-    if (!masks) return
-    const held = withWindow && part ? regionOf(heldAt(part, masks.types[part.type], clock, pictureSize), pictureSize) : null
-    const wanted = spanFrom(held ? frame : 0)
-    if (!wanted) return
-    rest()
-    const found = await work.run<FollowReport>('mask-follow', { ...wanted, ...(held && { reframeRegion: held }) })
-    if (!found) return
-    const { part: face } = found
-    if (!face) { work.fail('mask-follow', followProblem(found)); return }
-    // Over the colour of now, which may have changed meanwhile, and only where the window still is.
-    const now = hand.hand.now.layers.find(item => item.id === into.id)
-    if (!withWindow && (now?.mask?.parts.length ?? 0) >= masks.maxParts) { work.fail('mask-follow', `O rosto foi seguido, mas este ajuste já tem ${masks.maxParts} partes da imagem. Tire uma e siga o rosto de novo.`); return }
-    const enteredPart = part && withWindow ? part.id : newPart('ellipse', now?.mask).id
-    hand.update(colour => (withWindow ? changeLayer(colour, into.id, item => changePart(item, enteredPart, window => followed(window, face)))
-      : now ? changeLayer(colour, into.id, item => addPart(item, { ...face, id: enteredPart })) : withCorrection(colour, addPart(into, { ...face, id: enteredPart }), known)))
-    setChosen(into.id)
-    setPartId(enteredPart)
-  }
 
   // ---- Going to another segment ----
   /** What going away would throw away, or an empty text. The cut-out of a person goes on without the area. */
@@ -286,8 +219,8 @@ export function useColorDesk({ path, revisionId, saved, document: sequence, capa
     setWhole(nextWhole)
     setPiece(nextPiece)
     setChosen('')
-    setPartId('')
-    setDropping(false); setDrawing(false); setDropNote(''); setSeesMask(false); setWalking(null); setError('')
+    over.clear()
+    setWalking(null); setError('')
   }
   // The proposals of a segment that does not exist any more.
   const { close: closeAuto, task } = auto
@@ -308,7 +241,7 @@ export function useColorDesk({ path, revisionId, saved, document: sequence, capa
     pressed.current = event => {
       if (event.defaultPrevented || !shown) return
       if (event.key !== 'Escape' || event.repeat) return
-      if (auto.marking) auto.setMarking(null); else if (auto.run) auto.cancel(); else if (dropping || drawing) rest(); else if (auto.task && !auto.ready.length) auto.close(); else if (seesMask) setSeesMask(false); else if (measuring) setMeasuring(false); else return
+      if (auto.marking) auto.setMarking(null); else if (auto.run) auto.cancel(); else if (over.dropping || over.drawing) over.rest(); else if (auto.task && !auto.ready.length) auto.close(); else if (over.seesMask) over.setSeesMask(false); else if (measuring) setMeasuring(false); else return
       event.preventDefault()
     }
   })
@@ -345,8 +278,7 @@ export function useColorDesk({ path, revisionId, saved, document: sequence, capa
     library, style, layer, base, target, choose, editingOf, placed,
     conversions, others, convertible, convert, convertOthers, entered, copies, copy,
     measured, auto, windows, work, seen, proposed, markSource, accept, convertAndMeasure,
-    masks, masked, part, holding, setPartId, dropping, setDropping, dropNote, setDropNote, drawing, setDrawing, seesMask, setSeesMask, uncut, setUncut, renewed, setPictureSize, rest, drop, cut, follow,
-    measuring, setMeasuring, bare, setBare, said, growth, refused,
+    over, measuring, setMeasuring, bare, setBare, said, growth, refused,
   }
 }
 export type ColorDesk = ReturnType<typeof useColorDesk>

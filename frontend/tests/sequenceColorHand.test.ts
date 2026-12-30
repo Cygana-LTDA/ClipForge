@@ -59,7 +59,15 @@ test('who chooses another segment, or leaves, before the answer has the colour s
 })
 
 test('while the finishing may still change nothing is saved, and then everything goes in the order it was made', async () => {
-  const { sent, hand, show } = screenOf()
+  const { sent, hand, show, takes } = screenOf()
+  show({ ready: false })
+  // The server already took it: it waits only for the screen, and then goes once.
+  hand.change(light(3), true)
+  takes(light(3))
+  assert.deepEqual(sent, [])
+  show({ ready: true })
+  show({})
+  assert.deepEqual(sent.splice(0), [['a 3']])
   show({ ready: false })
   hand.change(light(1), true)
   const many = hand.many([{ id: 'a', grade: light(2) }, { id: 'b', grade: light(2) }])

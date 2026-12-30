@@ -27,7 +27,7 @@ const DEFAULT_CUBES = [17, 33, 65, 129]
 
 /** Everything that the simple controls do not do, by what the person wants (docs/index.html#cor-tela). What is closed is not on the page. */
 export default function ColorMore({ desk, open, onOpen, canExport }: Props) {
-  const { grade, known, offered, target, layer, style, whole, editingOf, conversions, dropping } = desk
+  const { grade, known, offered, target, layer, style, whole, editingOf, conversions, over: { dropping } } = desk
   const type = known.types[ADJUST]
   const editing = editingOf(target)
   const warper = known.types['color-warper'] && (grade.layers.findLast(item => item.type === 'color-warper' && !item.mask) ?? newLayer('color-warper', grade))
@@ -38,8 +38,8 @@ export default function ColorMore({ desk, open, onOpen, canExport }: Props) {
   return <div className="color-groups">
     {group('light', 'light', 'Luz e branco em detalhe', 'White Balance', () => <>
       <div className="color-white">
-        <button type="button" className="mini-button" aria-pressed={dropping === 'white'} onClick={() => { const on = dropping !== 'white'; desk.rest(); if (on) desk.setDropping('white') }}>Apontar o branco na imagem</button>
-        <p role="status">{(dropping !== 'range' && !desk.masked && desk.dropNote) || 'Aponte algo que devia ser cinza ou branco.'}</p>
+        <button type="button" className="mini-button" aria-pressed={dropping === 'white'} onClick={() => { const on = dropping !== 'white'; desk.over.rest(); if (on) desk.over.setDropping('white') }}>Apontar o branco na imagem</button>
+        <p role="status">{(dropping !== 'range' && !desk.over.masked && desk.over.dropNote) || 'Aponte algo que devia ser cinza ou branco.'}</p>
       </div>
       <Controls names={adjustGroups.light} specs={type.values} editing={editing} />
       <Controls names={ungrouped(type)} specs={type.values} editing={editing} />
@@ -53,7 +53,7 @@ export default function ColorMore({ desk, open, onOpen, canExport }: Props) {
       {warper && known.types['color-warper'].grids.hue && <section className="color-warp"><h4>Arrastar uma cor <small className="color-technical">Color Warper</small></h4>
         <ColorMesh layer={warper} specs={known.types['color-warper'].grids as { hue: typeof known.types[string]['grids'][string]; saturation: typeof known.types[string]['grids'][string] }} refusal={refusal?.text ?? ''} refused={refusal?.mesh} change={editingOf(warper).change} onRestore={restore} /></section>}
     </>)}
-    {desk.masks && group('part', 'window', 'Só uma parte da imagem', 'Masks', () => <Part desk={desk} />)}
+    {desk.over.masks && group('part', 'window', 'Só uma parte da imagem', 'Masks', () => <Part desk={desk} />)}
     {group('tint', 'color', 'Tingir escuro, meio e claro', 'Color Wheels', () => <ColorWheels {...editing} specs={type.values} />)}
     {group('curves', 'soften', 'Curvas de luz e de cor', 'Curves', () => <ColorCurves key={target.id} layer={target} specs={type.curves} only={ofOthers} most={known.maxCurvePoints} old={oldCurves(target, grade, known)} change={editing.change} />)}
     {styled && group('style', 'star', `Regular o estilo «${layerTitle(styled)}»`, '', () => <OneLayer desk={desk} layer={styled} />)}
@@ -102,13 +102,13 @@ function OneLayer({ desk, layer, named = false }: { desk: ColorDesk; layer: Colo
     <LayerHeader type={type} known={known} editing={editing} />
     {layer.type !== ADJUST ? <StyleControls type={type} known={known} editing={editing} refusal={layer === refused?.layer ? refused.text : ''} refused={refused?.mesh} onRestore={desk.hand.held ? () => desk.hand.hand.drop() : undefined} />
       : named && <p className="color-note">Os controles do alto mudam este ajuste.</p>}
-    {named && desk.masks && !isConversion(layer, known) && !layer.mask && <p className="color-note">Vale na imagem inteira. Para valer só num pedaço, abra «Só uma parte da imagem» com ele escolhido aqui.</p>}
+    {named && desk.over.masks && !isConversion(layer, known) && !layer.mask && <p className="color-note">Vale na imagem inteira. Para valer só num pedaço, abra «Só uma parte da imagem» com ele escolhido aqui.</p>}
   </div>
 }
 
 /** Where in the picture an adjustment acts. Nothing being chosen in the list, a new one is made for the part, and what was done to the whole picture stays. */
 function Part({ desk }: { desk: ColorDesk }) {
-  const { grade, layer, known, masks, masked } = desk
+  const { grade, layer, known, over: { masks, masked } } = desk
   const chosen = layer && known.types[layer.type] && !isConversion(layer, known) ? layer : undefined
   const fresh = useMemo(() => newLayer(ADJUST, grade), [grade])
   const item = chosen ?? fresh
@@ -119,10 +119,10 @@ function Part({ desk }: { desk: ColorDesk }) {
   }
   return <>
     {chosen && <div className="color-row"><p className="color-note">Vale para «{layerTitle(chosen)}».</p><button type="button" className="mini-button" onClick={() => desk.choose('')}>{masked ? 'Voltar à imagem inteira' : 'Fazer um ajuste novo só para a parte'}</button></div>}
-    <ColorMask layer={item} known={masks!} clock={desk.clock} change={change} offset={desk.offset} length={desk.span.length} onGo={desk.goTo} chosen={desk.part} onChoose={desk.setPartId}
-      drawing={desk.drawing} onDrawing={on => { desk.setDrawing(on); if (on) { desk.setDropping(false); desk.setSeesMask(false) } }}
-      dropping={desk.dropping === 'range'} onDropping={on => { desk.setDropping(on && 'range'); desk.setDropNote(''); if (on) { desk.setDrawing(false); desk.setSeesMask(false) } }} dropNote={desk.dropping === 'white' ? '' : desk.dropNote}
-      seen={desk.seesMask} onSee={on => { desk.setSeesMask(on); if (on) desk.rest() }} uncut={desk.uncut} onCut={() => void desk.cut()} onFollow={withWindow => void desk.follow(item === fresh ? { ...fresh, name: 'Rosto' } : item, withWindow)} work={desk.work} />
+    <ColorMask layer={item} known={masks!} clock={desk.clock} change={change} offset={desk.offset} length={desk.span.length} onGo={desk.goTo} chosen={desk.over.part} onChoose={desk.over.setPartId}
+      drawing={desk.over.drawing} onDrawing={on => { desk.over.setDrawing(on); if (on) { desk.over.setDropping(false); desk.over.setSeesMask(false) } }}
+      dropping={desk.over.dropping === 'range'} onDropping={on => { desk.over.setDropping(on && 'range'); desk.over.setDropNote(''); if (on) { desk.over.setDrawing(false); desk.over.setSeesMask(false) } }} dropNote={desk.over.dropping === 'white' ? '' : desk.over.dropNote}
+      seen={desk.over.seesMask} onSee={on => { desk.over.setSeesMask(on); if (on) desk.over.rest() }} uncut={desk.over.uncut} onCut={() => void desk.over.cut()} onFollow={withWindow => void desk.over.follow(item === fresh ? { ...fresh, name: 'Rosto' } : item, withWindow)} work={desk.work} />
   </>
 }
 

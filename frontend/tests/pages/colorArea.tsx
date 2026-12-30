@@ -109,7 +109,7 @@ function Page() {
     </div>
     <div className="editor-desk" style={{ height: 760 }}><div className="desk" data-area="color">
       {query.has('styles') && <section className="desk-color" ref={refs.styles} hidden={!shown} />}
-      <section className="desk-stage"><div className="stage-edited"><div className="stage-screen"><div className="stage-over" ref={refs.over} /></div><div className="stage-bar"><div className="stage-tools" ref={refs.bar} /></div></div></section>
+      <section className="desk-stage"><div className="stage-edited"><div className="stage-screen"><canvas ref={paint} width={320} height={180} /><div className="stage-over" ref={refs.over} /></div><div className="stage-bar"><div className="stage-tools" ref={refs.bar} /></div></div></section>
       <aside className="desk-options" ref={refs.adjust} hidden={!shown} />
     </div></div>
     <ColorArea path="/projects/p/sequence" revisionId={`r${at}`} saved={versions[at]} document={versions[at]} batch={[]} most={50} ready={!busy} blocked="" capabilities={capabilities}
@@ -117,6 +117,8 @@ function Page() {
       onSave={(steps, document) => { window.saved.push(steps); setHistory(now => ({ versions: [...now.versions.slice(0, now.at + 1), document!], at: now.at + 1 })); return '' }} />
   </EditingShell>
 }
+/** The edited video, as on the real screen. Without a picture there the browser draws the page 60 times a second instead of when it is asked, and every test waits for that. */
+const paint = (canvas: HTMLCanvasElement | null) => canvas?.getContext('2d')?.fillRect(0, 0, 320, 180)
 const withoutSegment = (document: SequenceDocument, gone: string): SequenceDocument => ({ ...document, segments: document.segments.filter(({ id }) => id !== gone), tracks: document.tracks.map(track => ({ ...track, items: track.items.filter(({ segmentId }) => segmentId !== gone) })),
   assembly: { ...document.assembly!, segments: document.assembly!.segments.filter(({ input }) => input.id !== gone) } })
 const root = createRoot(document.getElementById('root')!)

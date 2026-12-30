@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import DragHandle from '../shared/DragHandle'
 import ColorScopes from './ColorScopes'
 import type { ScopePicture } from './ColorScopes'
 import { API, isRefusal } from '../shared/projectMedia'
-import { both, fetchPicture, fetchTables, isUncut, reasonOf } from './sequenceColorApi'
+import { both, fetchPicture, isUncut, reasonOf, tablesOf } from './sequenceColorApi'
 import { latestOnly } from '../shared/latestOnly'
-import { draftFirst, lastOnes, tableKeeper } from './sequenceColorLive'
+import { draftFirst, lastOnes } from './sequenceColorLive'
 import { gradeSteps, readMask } from './sequenceColorSteps'
 import type { GradeMoment } from './sequenceColorSteps'
 import { maskAsk, needsServer, usesPerson, withoutPerson } from './sequenceColorMask'
@@ -45,7 +45,7 @@ type Props = {
   video: string
   /** The version that the server has now, for what depends on more than the picture of the recording. `revisionId` may be one before it, with the same picture. */
   currentRevisionId: string
-  /** The area is on the screen. Out of it nothing is asked for. */
+  /** The area is on the screen. Out of it nothing is asked for, and no place on the graphics card is held. */
   active: boolean
   /** The picture covers the edited video. Otherwise this only makes the tables, and the edited video draws with them through `stage`. */
   open: boolean; stage: ColourOnStage
@@ -86,6 +86,8 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<ColorStage | null>(null)
   const bitmap = useRef<ImageBitmap | null>(null)
+  /** The last colours that arrived, for a stage that is made again. */
+  const colored = useRef<{ after: (StageTable | StageStep)[]; before: (StageTable | StageStep)[] }>({ after: [], before: [] })
   const video = useRef<HTMLVideoElement>(null)
   /** Without the card the server draws every picture. */
   const [plain, setPlain] = useState('')
@@ -157,15 +159,21 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
   const draw = useCallback(() => { stage.current?.draw(view.current); measure() }, [measure])
   useEffect(() => { if (measuring) measure() }, [measuring, measure])
 
-  useEffect(() => {
+  // Before the page is painted: coming back to the area shows the picture with its colour at once.
+  useLayoutEffect(() => {
+    if (!active) return
     let made: ColorStage | null = null
-    try { made = new ColorStage(canvas.current!, isLost => { setLost(isLost); if (!isLost) draw() }) }
+    try {
+      made = new ColorStage(canvas.current!, isLost => { setLost(isLost); if (!isLost) draw() })
+      const image = bitmap.current
+      if (image) { made.setPicture(image, image.width, image.height); made.setTables(colored.current.after, colored.current.before) }
     // The reason only exists here, at the first drawing.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    catch (reason) { setPlain((reason as Error).message) }
+    } catch (reason) { if (reason instanceof TooManyTextures) setCrowded(true); else setPlain((reason as Error).message) }
     stage.current = made
-    return () => { cancelAnimationFrame(scoping.current); made?.close(); stage.current = null }
-  }, [draw])
+    if (made) draw()
+    return () => { cancelAnimationFrame(scoping.current); made?.close(); stage.current = null; setLost(false) }
+  }, [draw, active])
 
   // ---- The picture of the recording ----
   const pictures = useRef<ReturnType<typeof latestOnly<string, ImageBitmap>> | null>(null)
@@ -191,7 +199,6 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
   useEffect(() => {
     if (playing || !active) return
     pictures.current?.ask(picture)
-    // `draw` too: a stage that was made again has neither the picture nor the tables, and would keep showing the old ones.
   }, [picture, attempt, playing, draw, active])
 
   // ---- The colour ----
@@ -201,13 +208,14 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
   const maskOf = useCallback((colour: Grade, layer: string, frame: number, clock: number, signal: AbortSignal): Promise<StageMask> => {
     const { place } = now.current
     const { body, key } = maskAsk(colour, layer, frame, clock)!
-    return keptMasks.current(`${place} ${key}`, () => readMask(place, layer, frame, clock, body, signal))
-  }, [])
+    const mask = `${place} ${key}`
+    return keptMasks.current(mask, () => tablesOf(path).requests.ask(mask, stop => readMask(place, layer, frame, clock, body, stop), signal))
+  }, [path])
   const tables = useRef<ReturnType<typeof draftFirst<Ask, Tables>> | null>(null)
   useEffect(() => {
-    const keep = tableKeeper((text, clock, signal) => fetchTables(path, text, clock, signal))
+    const keep = tablesOf(path).keeper()
     const make = async (which: Props['editing'], text: string | null, moment: GradeMoment, signal: AbortSignal, whole: boolean) => {
-      try { return await gradeSteps(text, moment, signal, whole, { path, known: now.current.known, keep, maskOf }) } catch (error) {
+      try { return await gradeSteps(text, moment, signal, whole, { known: now.current.known, keep, maskOf }) } catch (error) {
         // Not the colour that the hand is changing: there is no control here to blame.
         if (which !== now.current.editing && isRefusal(error)) throw new Error(`${which === 'segment' ? 'A cor deste trecho' : 'A cor do vídeo inteiro'} não pôde ser feita. ${reasonOf(error, JSON.parse(text!) as Grade)}`, { cause: error })
         throw error
@@ -225,6 +233,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
         setHidden(now => (now.join() === hidden.join() ? now : hidden))
         setUncut(uncut)
         setLeft(now => (now.join() === left.join() ? now : left))
+        colored.current = { after, before }
         try { stage.current?.setTables(after, before); setCrowded(false) } catch (reason) { if (reason instanceof TooManyTextures) setCrowded(true); else setPlain((reason as Error).message) }
         draw()
         const { editing, segment, held } = now.current
@@ -241,7 +250,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
       },
     })
     tables.current = live
-    return () => live.cancel()
+    return () => { live.cancel(); keep.close() }
   }, [path, draw, maskOf, edited])
   useEffect(() => {
     if (active) tables.current?.ask({ ...colors, at: performance.now() })
@@ -432,7 +441,8 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
         {clip && <video ref={video} src={clip.url} muted playsInline tabIndex={-1} aria-hidden="true"
           // The last frames may end without a callback of their own.
           onEnded={() => { setPlaying(false); onStill(Math.min(length, clip.start + LONGEST) - 1) }} />}
-        <canvas ref={canvas} hidden={fromServer} role="img" aria-label={`Quadro do vídeo: ${compare === 'before' ? words.before : words.after}`} />
+        {/* Another one each time that the area comes back: a canvas has one place on the graphics card for life. */}
+        {active && <canvas ref={canvas} hidden={fromServer} role="img" aria-label={`Quadro do vídeo: ${compare === 'before' ? words.before : words.after}`} />}
         {fromServer && drawn.after && <>
           <img src={compare === 'before' ? drawn.before : drawn.after} alt={`Quadro do vídeo: ${compare === 'before' ? words.before : words.after}`} />
           {dividing && <img src={drawn.before} alt="" style={{ clipPath: `inset(0 ${(1 - split) * 100}% 0 0)` }} />}
