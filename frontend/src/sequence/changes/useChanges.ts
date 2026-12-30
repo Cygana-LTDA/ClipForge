@@ -44,24 +44,30 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
   /** Lets go of what the hand is still changing in a form. */
   const hand = useRef<(() => void) | null>(null)
   const [held, setHeld] = useState(false)
+  /** Gives up what the timeline is still preparing for a gesture, which has nothing to save yet and would be lost all the same. */
+  const preparing = useRef<(() => void) | null>(null)
+  const [prepares, setPrepares] = useState(false)
   useEffect(() => {
     writer.listen({ onActivity, nameOf: nameOfChanges, onWritten: (revision, how) => {
       // With everything saved, showing the new version loses nothing.
-      if (writer.clean && !hand.current) release.current()
+      if (writer.clean && !hand.current && !preparing.current) release.current()
       onWritten(revision, how)
     } })
   })
   useEffect(() => { writer.start(); return () => writer.stop() }, [writer])
-  const [question, setQuestion] = useState<{ go: () => void; overtaken: boolean } | null>(null)
+  const [question, setQuestion] = useState<{ go: () => void; overtaken: boolean; misses: number } | null>(null)
+  /** For who began before the question was there. */
+  const asking = useRef(false)
+  useEffect(() => { asking.current = question !== null })
   const [hintedFrames, setHintedFrames] = useState(() => new Map<CaptionLayout, number>())
   const { list, saving, undo, redo } = writing
-  const waits = list.length > 0 || saving || held
+  const waits = list.length > 0 || saving || held || prepares
 
   const stay = useRef(stays)
   useEffect(() => { stay.current = stays })
   useEffect(() => {
     if (!waits) return
-    release.current = keepWork({ keeps: to => stay.current(to, writer.read().saved.revision.id), ask: (go, overtaken) => { hand.current?.(); setQuestion({ go, overtaken }) } })
+    release.current = keepWork({ keeps: to => stay.current(to, writer.read().saved.revision.id), ask: (go, overtaken) => { hand.current?.(); writer.settle(); setQuestion({ go, overtaken, misses: writer.read().misses }) } })
     return () => release.current()
   }, [waits, writer])
   useEffect(() => {
@@ -69,8 +75,11 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
   }, [setVersion, writer, undo, redo, held])
 
   const leave = () => { setQuestion(null); question?.go() }
-  // What was on its way arrived while the question was there: nothing is lost any more, and the person had asked to go.
-  const free = question !== null && !waits
+  // Something that was on its way was not done: the person stays, with the strip of the changes or the form saying why.
+  const missed = question !== null && question.misses !== writing.misses
+  if (missed) setQuestion(null)
+  // Everything that was on its way arrived while the question was there: nothing is lost any more, and the person had asked to go.
+  const free = question !== null && !missed && !waits
   const leaveNow = useRef(leave)
   useEffect(() => { leaveNow.current = leave })
   useEffect(() => { if (free) leaveNow.current() }, [free])
@@ -84,10 +93,16 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
       if (taken) focusChanges()
       return taken
     },
-    gesture: (name: string, steps: Operation[], document?: SequenceDocument) => writer.gesture(name, steps, document),
+    /** `run`: one more step of the same gesture, that is only saved with `settle` (SequenceWriter). */
+    gesture: (name: string, steps: Operation[], document?: SequenceDocument, run?: string) => writer.gesture(name, steps, document, undefined, run),
+    settle: () => writer.settle(),
     /** A gesture that nobody tried yet. */
     tried: (name: string, steps: Operation[], trial: Trial) => writer.gesture(name, steps, undefined, trial),
     holdHand: (settle: (() => void) | null) => { hand.current = settle; setHeld(settle !== null) },
+    holdPreparation: (giveUp: (() => void) | null) => { preparing.current = giveUp; setPrepares(giveUp !== null) },
+    prepares,
+    /** What was being prepared did not go into the version. The timeline says it, but on the way out nobody may be looking there. */
+    unmade: (name: string, why: string) => { if (asking.current) writer.lose(name, why) },
     /** The same as this, at this very moment: what one gesture changed is there before the screen draws it. */
     now: () => writer.read(),
     remove(id: string) {
@@ -101,7 +116,7 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
     question: question && {
       overtaken: question.overtaken,
       stay: () => setQuestion(null),
-      discard: () => writer.discard(),
+      discard: () => { preparing.current?.(); writer.discard() },
       /** A problem in the saving stays on the strip, with the person on the page. */
       async save() {
         if (!await writer.finish()) setQuestion(null)

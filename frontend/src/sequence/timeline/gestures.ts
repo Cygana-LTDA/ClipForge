@@ -1,7 +1,11 @@
+import { cueOfItem } from '../base/captionItems.ts'
 import { projectOperations } from '../base/projectOperations.ts'
-import { brollTrackId } from '../base/sequenceAssembly.ts'
-import type { Operation, Segment, SequenceDocument, TrackItem } from '../base/sequenceAssembly'
+import { brollTrackId, mostOperations } from '../base/sequenceAssembly.ts'
+import type { GraphicsItem, Operation, Segment, SequenceDocument, TrackItem } from '../base/sequenceAssembly'
 import { clockText } from '../base/sequenceTime.ts'
+import { captionLimits, captionStop, moveCaption, putCaption } from './captionGestures.ts'
+import { musicLimits, musicStop, musicWarning, putMusic, withMusic } from './musicGestures.ts'
+import { nearestFree, short, still, videoEnds, videoStarts } from './places.ts'
 
 /**
  * What the person does on the timeline, as operations of clipforge.sequence-operations (docs/index.html#gestos-linha-do-tempo). Nothing here
@@ -9,8 +13,11 @@ import { clockText } from '../base/sequenceTime.ts'
  */
 type Track = SequenceDocument['tracks'][number]
 export type Edge = 'start' | 'end'
-/** `at`: where the video goes after it, in frames of the version that results. `warns`: what the person has to check after it. */
-export type Gesture = { name: string; steps: Operation[]; at?: number; warns?: string }
+/**
+ * `at`: where the video goes after it, in frames of the version that results. `warns`: what the person has to check after it, or why it stopped before
+ * where the hand went. `draws`: the animation has to be drawn for its new size before this can be saved (useResizing.ts).
+ */
+export type Gesture = { name: string; steps: Operation[]; at?: number; warns?: string; draws?: boolean }
 /** `why`, in words for the screen, when it cannot be done. */
 export type Answer = Gesture | { why: string }
 type Piece = Subject & { id: string }
@@ -18,31 +25,37 @@ export const refused = (answer: Answer): answer is { why: string } => 'why' in a
 
 /** What an item of the timeline is for a gesture. The picture and the sound of a piece are the same piece. */
 export type Subject = { start: number; end: number; called: string } & (
-  | { kind: 'segment' | 'title' | 'broll' | 'graphics' | 'music'; id: string }
+  | { kind: 'segment' | 'title' | 'broll'; id: string }
+  /** `frames`: how long the saved animation is. `samples`: how long the file of the music is, at 48 kHz. Absent while the screen has not read them. */
+  | { kind: 'graphics'; id: string; frames?: number }
+  | { kind: 'music'; id: string; samples?: number }
   | { kind: 'caption'; id: string; cue: string }
   | { kind: 'fixed'; why: string })
 
-/** The API takes this many of each in one version (SequenceAssemblyContract.cs). */
-const mostSegments = 50, mostSteps = 50
-const short = (text: string) => { const line = text.replace(/\s+/g, ' ').trim(); return line.length > 32 ? `${line.slice(0, 31).trimEnd()}…` : line }
+/** What the document does not have and a gesture needs: how long the animations are, by their revision, and the file of the music. */
+export type Lengths = { animations?: ReadonlyMap<string, number>; music?: number }
+
+/** The API takes this many in one version (SequenceAssemblyContract.cs). */
+const mostSegments = 50
 const pieceName = (document: SequenceDocument, id: string) => `trecho ${document.segments.findIndex(segment => segment.id === id) + 1}`
 const inTime = (document: SequenceDocument) => [...document.segments].sort((a, b) => a.startFrame - b.startFrame)
 const meets = (a: { start: number; end: number }, b: { start: number; end: number }) => a.start < b.end && b.start < a.end
 const spanOf = ({ startFrame, endFrame }: { startFrame: number; endFrame: number }) => ({ start: startFrame, end: endFrame })
 
-export function subjectOf(document: SequenceDocument, track: Track, item: TrackItem): Subject {
+export function subjectOf(document: SequenceDocument, track: Track, item: TrackItem, lengths: Lengths = {}): Subject {
   const id = item.segmentId
   const { assembly, broll, graphics } = document
   if (track.id === brollTrackId) {
     const placed = broll?.items.find(entry => entry.id === id)
     return { kind: 'broll', id, start: item.start, end: item.end, called: `B-roll «${short(placed?.asset.credit.title ?? 'imagem')}»` }
   }
-  if (track.kind === 'graphics') return { kind: 'graphics', id, start: item.start, end: item.end, called: `animação${(graphics?.items.length ?? 0) > 1 ? ` ${graphics!.items.findIndex(entry => entry.id === id) + 1}` : ''}` }
-  if (track.kind === 'music') return { kind: 'music', id: item.id, start: item.start, end: item.end, called: 'música' }
+  if (track.kind === 'graphics') return { kind: 'graphics', id, frames: lengths.animations?.get(graphics?.items.find(entry => entry.id === id)?.animationRevisionId ?? ''),
+    start: item.start, end: item.end, called: `animação${(graphics?.items.length ?? 0) > 1 ? ` ${graphics!.items.findIndex(entry => entry.id === id) + 1}` : ''}` }
+  if (track.kind === 'music') return { kind: 'music', id: item.id, samples: lengths.music, start: item.start, end: item.end, called: 'música' }
   const title = track.kind === 'titles' && assembly?.titles?.find(entry => entry.id === id)
   if (title) return { kind: 'title', id, start: title.startFrame, end: title.endFrame, called: `título «${short(title.text)}»` }
   if (track.kind === 'titles') return { kind: 'fixed', start: item.start, end: item.end, called: 'título', why: 'Este título dura o trecho inteiro. Mude o trecho, ou o texto em «Título do trecho».' }
-  if (track.kind === 'captions') return { kind: 'caption', id, cue: item.id.slice(item.id.indexOf(':caption:') + 9), start: item.start, end: item.end, called: `legenda «${short(item.text ?? '')}»` }
+  if (track.kind === 'captions') return { kind: 'caption', id, cue: cueOfItem(item.id), start: item.start, end: item.end, called: `legenda «${short(item.text ?? '')}»` }
   const segment = document.segments.find(entry => entry.id === id)!
   return { kind: 'segment', id, ...spanOf(segment), called: pieceName(document, id) }
 }
@@ -113,8 +126,31 @@ export function edgeLimits(document: SequenceDocument, subject: Subject, edge: E
       return edge === 'start' ? [Math.max(start - before, ...keepsSpace ? [0] : [], ...beside.filter(segment => segment.endFrame <= start).map(segment => segment.endFrame)), end - 1]
         : [start + 1, Math.min(end + after, ...beside.filter(segment => segment.startFrame >= end).map(segment => segment.startFrame))]
     }
-    default: return [start, end]
+    case 'graphics': {
+      const { fromFrame, toFrame } = document.graphics!.items.find(item => item.id === subject.id)!
+      const others = document.graphics!.items.filter(item => item.id !== subject.id)
+      return edge === 'start' ? [Math.max(0, start - fromFrame, ...others.filter(item => item.endFrame <= start).map(item => item.endFrame)), end - 1]
+        // Without knowing how long the animation is, it only gets shorter.
+        : [start + 1, Math.min(document.durationFrames, end + Math.max(0, (subject.frames ?? toFrame) - toFrame), ...others.filter(item => item.startFrame >= end).map(item => item.startFrame))]
+    }
+    case 'music': return musicLimits(document, subject, edge)
+    case 'caption': return captionLimits(document, subject, edge)
+    default: return edge === 'start' ? [start, start] : [end, end]
   }
+}
+
+/** Why an edge stops where it does, when the hand goes on: `frame` is the place, and `out` says that the hand was going away from the item. */
+function edgeStop(document: SequenceDocument, subject: Subject, edge: Edge, frame: number, out: boolean): string {
+  const starts = edge === 'start', total = document.durationFrames
+  if (subject.kind === 'caption') return captionStop(document, subject, edge, frame, out)
+  if (subject.kind === 'music') return musicStop(document, subject, edge, frame, out)
+  if (subject.kind === 'graphics') {
+    if (!out) return 'Não sobraria nada da animação.'
+    if (frame === (starts ? 0 : total)) return starts ? videoStarts : videoEnds
+    if (document.graphics!.items.some(item => item.id !== subject.id && (starts ? item.endFrame : item.startFrame) === frame)) return 'Há outra animação ao lado.'
+    return !starts && subject.frames === undefined ? 'Não deu para ler o tamanho da animação gravada. Recarregue a página e tente de novo.' : `A animação gravada ${starts ? 'começa' : 'termina'} aqui.`
+  }
+  return ''
 }
 
 /**
@@ -124,16 +160,20 @@ export function edgeLimits(document: SequenceDocument, subject: Subject, edge: E
 export function trim(document: SequenceDocument, subject: Subject, edge: Edge, to: number, keepsSpace = false): Answer {
   const { start, end, called } = subject
   if (subject.kind === 'fixed') return { why: subject.why }
-  if (subject.kind === 'caption') return { why: 'O tempo da legenda é o das palavras. Para mudar, use «Escrever ou corrigir».' }
-  if (subject.kind === 'music') return { why: 'A música começa e termina onde o painel «Música de fundo» diz.' }
-  if (subject.kind === 'graphics') return { why: 'A animação precisa ser desenhada de novo para mudar de tamanho. Faça isso em «Gráfico animado».' }
   const [least, most] = edgeLimits(document, subject, edge, keepsSpace)
   const frame = Math.min(most, Math.max(least, to))
-  if (frame === (edge === 'start' ? start : end)) return { why: subject.kind === 'segment' ? stopped(document, subject, edge) : 'Não dá para passar daqui.' }
-  if (subject.kind === 'segment' && (frame < start || frame > end)) return stretch(document, subject, edge, frame, keepsSpace)
-  const name = `Aparar o ${edge === 'start' ? 'começo' : 'fim'} · ${called}`
+  const now = edge === 'start' ? start : end
+  const stop = frame === to ? '' : edgeStop(document, subject, edge, frame, edge === 'start' ? to < frame : to > frame)
+  if (frame === now) return { why: subject.kind === 'segment' ? stopped(document, subject, edge) : stop || (to === now ? still : 'Não dá para passar daqui.') }
+  const out = edge === 'start' ? frame < start : frame > end
+  if (subject.kind === 'segment' && out) return stretch(document, subject, edge, frame, keepsSpace)
+  const ofItsOwn = subject.kind === 'caption' || subject.kind === 'music' || subject.kind === 'graphics'
+  const name = `${out && ofItsOwn ? 'Esticar' : 'Aparar'} o ${edge === 'start' ? 'começo' : 'fim'} · ${called}`
   const [from, until] = edge === 'start' ? [frame, end] : [start, frame]
-  if (subject.kind !== 'segment') return { name, steps: placed(document, subject, from, until), at: edge === 'start' ? from : until - 1 }
+  if (subject.kind !== 'segment') {
+    const warns = [stop, subject.kind === 'music' && edge === 'start' ? musicWarning(document, subject, from) : ''].filter(text => text && text !== videoEnds && text !== videoStarts).join(' ')
+    return { name, steps: placed(document, subject, from, until, edge), at: edge === 'start' ? from : until - 1, ...warns && { warns }, ...subject.kind === 'graphics' && { draws: true } }
+  }
   if (!keepsSpace && crowded(document, subject)) return { why: closed }
   return settled(document, { name, at: edge === 'start' && !keepsSpace ? start : frame,
     steps: [{ op: 'trim', segmentId: subject.id, fromFrame: from - start, toFrame: until - start, gap: keepsSpace ? 'keep' : 'close' }] })
@@ -188,24 +228,8 @@ function settled(document: SequenceDocument, gesture: Gesture): Answer {
   return late ? { why: `${late.what} termina em ${clockText(late.end)}, depois do fim novo do vídeo. Mude isso antes, ou segure Shift para deixar o espaço vazio.` } : withMusic(document, gesture)
 }
 
-/**
- * The music gets shorter with the video, in the same version, and keeps everything else (docs/index.html#gestos-linha-do-tempo). The one that goes to the
- * end is shortened by the server, but only here do its entrance and exit fit in what is left. Music that would only begin after the end leaves.
- */
-export function withMusic<T extends { name: string; steps: Operation[] }>(document: SequenceDocument, gesture: T): T {
-  const { name, steps } = gesture
-  const music = document.assembly?.music
-  const end = projectOperations(document, steps).durationFrames
-  if (!music || music.endFrame <= end || steps.some(step => step.op === 'put-music' || step.op === 'delete-music')) return gesture
-  if (music.startFrame >= end) return { ...gesture, name: `${name} · a música saiu junto`, steps: [...steps, { op: 'delete-music' }] }
-  const length = end - music.startFrame
-  const fadeInFrames = Math.min(length, music.fadeInFrames), fadeOutFrames = Math.min(length - fadeInFrames, music.fadeOutFrames)
-  if (music.endFrame === document.durationFrames && fadeInFrames === music.fadeInFrames && fadeOutFrames === music.fadeOutFrames) return gesture
-  return { ...gesture, steps: [...steps, { op: 'put-music', ...music, endFrame: end, fadeInFrames, fadeOutFrames }] }
-}
-
-/** The operation that puts something with a time of its own at another time, with all the rest that it had. */
-function placed(document: SequenceDocument, subject: Subject, startFrame: number, endFrame: number): Operation[] {
+/** The operation that puts something with a time of its own at another time, with all the rest that it had. `edge`: only that one moved, and what is inside stays where it was. */
+function placed(document: SequenceDocument, subject: Subject, startFrame: number, endFrame: number, edge?: Edge): Operation[] {
   if (subject.kind === 'title') {
     const title = document.assembly!.titles!.find(entry => entry.id === subject.id)!
     const length = endFrame - startFrame
@@ -220,41 +244,45 @@ function placed(document: SequenceDocument, subject: Subject, startFrame: number
     return [{ op: 'put-broll', id: subject.id, assetId: asset.id, startFrame, endFrame, creditsConfirmed: true, ...(picture && { picture }) }]
   }
   if (subject.kind === 'graphics') {
-    const { animationProjectId, animationRevisionId, fromFrame, toFrame, opacity } = document.graphics!.items.find(entry => entry.id === subject.id)!
-    return [{ op: 'put-graphics', id: subject.id, animationProjectId, animationRevisionId, fromFrame, toFrame, startFrame, ...(opacity !== undefined && { opacity }) }]
+    const { animationProjectId, animationRevisionId, opacity, ...item } = document.graphics!.items.find(entry => entry.id === subject.id)!
+    const fromFrame = item.fromFrame + (edge === 'start' ? startFrame - item.startFrame : 0)
+    return [{ op: 'put-graphics', id: subject.id, animationProjectId, animationRevisionId, fromFrame, toFrame: fromFrame + endFrame - startFrame, startFrame, ...(opacity !== undefined && { opacity }) }]
   }
+  if (subject.kind === 'music') return [putMusic(document, subject, startFrame, endFrame, edge)]
+  if (subject.kind === 'caption') return [putCaption(document, subject, startFrame, endFrame, edge)]
   return []
 }
 
-/** Where something of `length` frames fits, among others that it cannot be over: the free place nearest to `to`. */
-function nearestFree(to: number, length: number, others: { start: number; end: number }[], total: number) {
-  const inOrder = [...others].sort((a, b) => a.start - b.start)
-  const places = [0, ...inOrder.map(item => item.end)].map((from, index) => [from, (inOrder[index]?.start ?? total) - length] as const).filter(([from, until]) => until >= from)
-  const near = places.map(([from, until]) => Math.min(until, Math.max(from, to)))
-  return near.length ? near.reduce((best, now) => Math.abs(now - to) < Math.abs(best - to) ? now : best) : null
-}
+/** Whether the answer only says that nothing changed, which nobody has to be told. */
+export const isStill = (answer: Answer) => refused(answer) && answer.why === still
 
+/** The last frame where something may begin. Music that goes to the end of the video goes on to the end, and gets shorter. */
+export const lastStart = ({ durationFrames }: SequenceDocument, { kind, start, end }: Subject) => Math.max(0, durationFrames - (kind === 'music' && end === durationFrames ? 1 : end - start))
+
+export type Moved = (Gesture & { start: number; end?: number; beside?: string }) | { why: string }
 /**
  * Takes something to a frame. Over another piece it changes the order, and everything settles; in a free place it stays there. `start` of the
- * answer is where it ends up. `order`: what it is now next to, for who is dragging.
+ * answer is where it ends up, and `end` too when it did not only change places. `beside`: what it is now next to, for who is dragging.
  */
-export function move(document: SequenceDocument, subject: Subject, to: number): (Gesture & { start: number; beside?: string }) | { why: string } {
+export function move(document: SequenceDocument, subject: Subject, to: number): Moved {
   const length = subject.end - subject.start
   const total = document.durationFrames
-  const still = { why: 'Está no mesmo lugar.' }
   if (subject.kind === 'fixed') return { why: subject.why }
-  if (subject.kind === 'caption') return { why: 'A legenda anda com a fala do trecho. Para mudar o tempo, use «Escrever ou corrigir».' }
-  if (subject.kind === 'music') return { why: 'A música começa onde o painel «Música de fundo» diz.' }
   const name = `Mover · ${subject.called}`
-  const wanted = Math.min(Math.max(0, total - length), Math.max(0, to))
+  const wanted = Math.min(lastStart(document, subject), Math.max(0, to))
+  if (subject.kind === 'caption') return moveCaption(document, subject, wanted)
+  if (subject.kind === 'music') {
+    const end = Math.min(total, wanted + length)
+    return wanted === subject.start ? { why: still } : { name, start: wanted, end, at: wanted, steps: placed(document, subject, wanted, end) }
+  }
   if (subject.kind !== 'segment') {
     const others = subject.kind === 'title' ? [] : (subject.kind === 'broll' ? document.broll!.items : document.graphics!.items).filter(item => item.id !== subject.id).map(spanOf)
-    const start = nearestFree(wanted, length, others, total)
-    return start === null || start === subject.start ? still : { name, start, at: start, steps: placed(document, subject, start, start + length) }
+    const start = nearestFree(wanted, length, others, total - length)
+    return start === null || start === subject.start ? { why: still } : { name, start, at: start, steps: placed(document, subject, start, start + length) }
   }
   const row = rowOf(document, subject.id)
   const free = !row.some(segment => meets(spanOf(segment), { start: wanted, end: wanted + length }))
-  if (free) return wanted === subject.start ? still : { name, start: wanted, at: wanted, steps: [{ op: 'move', segmentId: subject.id, atFrame: wanted }] }
+  if (free) return wanted === subject.start ? { why: still } : { name, start: wanted, at: wanted, steps: [{ op: 'move', segmentId: subject.id, atFrame: wanted }] }
   // The edge that goes ahead says it: past the middle of a neighbour, this one takes its place. A long piece passes a short one as easily.
   const place0 = row.filter(segment => segment.startFrame < subject.start).length
   const half = (segment: Segment) => (segment.startFrame + segment.endFrame) / 2
@@ -262,15 +290,15 @@ export function move(document: SequenceDocument, subject: Subject, to: number): 
     : row.slice(0, place0).filter(segment => half(segment) <= wanted).length
   if (place === place0) {
     // Not enough to pass the neighbour: it leans on it.
-    const start = nearestFree(wanted, length, [row[place - 1], row[place]].filter(segment => segment !== undefined).map(spanOf), total)
-    return start === null || start === subject.start || row.some(segment => meets(spanOf(segment), { start, end: start + length })) ? still
+    const start = nearestFree(wanted, length, [row[place - 1], row[place]].filter(segment => segment !== undefined).map(spanOf), total - length)
+    return start === null || start === subject.start || row.some(segment => meets(spanOf(segment), { start, end: start + length })) ? { why: still }
       : { name, start, at: start, steps: [{ op: 'move', segmentId: subject.id, atFrame: start }] }
   }
   return reorder(document, subject, row, place0, place)
 }
 
-/** One place earlier or later: among the pieces, a change of order; for the rest, `by` frames. */
-export function step(document: SequenceDocument, subject: Subject | null, way: -1 | 1, by: number): Answer {
+/** So many places earlier or later: among the pieces, a change of order; for the rest, `by` frames each. */
+export function step(document: SequenceDocument, subject: Subject | null, way: number, by: number): Moved {
   if (!subject) return { why: 'Escolha antes, na linha do tempo, o que vai mudar de lugar.' }
   if (subject.kind !== 'segment') return move(document, subject, subject.start + way * by)
   const row = rowOf(document, subject.id)
@@ -306,7 +334,7 @@ function reorder(document: SequenceDocument, subject: Subject & { id?: string },
       // Out of its layer it forgets how it appears and goes away.
       ...(fade ? [{ op: 'fade', segmentId, kind, inFrames: fade.inFrames, outFrames: fade.outFrames } as const] : [])]),
   ]
-  if (steps.length > mostSteps) return { why: `São trechos demais para passar de uma vez: ${passed.length}. Leve este em duas vezes.` }
+  if (steps.length > mostOperations) return { why: `São trechos demais para passar de uma vez: ${passed.length}. Leve este em duas vezes.` }
   if (collides(projectOperations(document, steps))) return { why: 'Outra camada usa este espaço, e os trechos ficariam um por cima do outro.' }
   const beside = row[to] ? `antes do ${pieceName(document, row[to].id)}` : 'no fim'
   return { name: `Mover · ${subject.called}`, steps, start, at: start, beside }
@@ -316,3 +344,19 @@ const collides = (document: SequenceDocument) => document.assembly!.tracks.some(
   const mine = inTime(document).filter(segment => { const entry = document.assembly!.segments.find(entry => entry.input.id === segment.id); return entry?.[track.kind]?.trackId === track.id })
   return mine.some((segment, index) => index > 0 && segment.startFrame < mine[index - 1].endFrame)
 })
+
+/** What an animation is when its new size did not go in. */
+export const stays = 'A animação ficou do tamanho que estava.'
+const same = (one: GraphicsItem, other: GraphicsItem) => one.animationRevisionId === other.animationRevisionId && one.animationProjectId === other.animationProjectId &&
+  one.fromFrame === other.fromFrame && one.toFrame === other.toFrame && one.startFrame === other.startFrame && (one.opacity ?? 1) === (other.opacity ?? 1)
+
+/** Why an animation that got ready does not go into the version as it is now, or nothing. The person went on working meanwhile. */
+export function overtaken(document: SequenceDocument, { before, step }: { before: GraphicsItem; step: Extract<Operation, { op: 'put-graphics' }> }) {
+  const now = document.graphics?.items.find(item => item.id === step.id)
+  if (!now) return 'A animação saiu do vídeo enquanto o tamanho novo era preparado, e nada foi gravado.'
+  if (!same(now, before)) return 'A animação mudou enquanto o tamanho novo era preparado. Ficou como você deixou por último.'
+  const end = step.startFrame + step.toFrame - step.fromFrame
+  if (end > document.durationFrames || document.graphics!.items.some(item => item.id !== step.id && item.startFrame < end && step.startFrame < item.endFrame))
+    return `O tamanho novo não cabe mais no vídeo como ele está agora. ${stays}`
+  return ''
+}

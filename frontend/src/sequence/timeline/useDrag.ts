@@ -5,7 +5,7 @@ import type { SequenceDocument, TrackItem } from '../base/sequenceAssembly'
 import { clockText, lengthText } from '../base/sequenceTime'
 import type { SpokenWord } from '../base/spokenWords'
 import { useDesk } from '../desk/sequenceDesk'
-import { edgeLimits, move, refused, subjectOf, trim } from './gestures'
+import { edgeLimits, isStill, lastStart, move, refused, trim } from './gestures'
 import type { Answer, Edge, Subject } from './gestures'
 import { hold, marksBeyond, marksOf } from './magnet'
 import { sourceOfFrame } from './timelineMap'
@@ -47,7 +47,7 @@ export function useDrag({ document, words, magnet, gestures, onTake }: {
     const lane = event.currentTarget.closest<HTMLElement>('.timeline-items')!
     const scroller = event.currentTarget.closest<HTMLElement>('.timeline-scroll')!
     const edge = edgeUnder(event.currentTarget, event.clientX)
-    const subject = subjectOf(document, track, item)
+    const subject = gestures.subject(track, item)
     const total = document.durationFrames
     const frameAt = (x: number) => { const { left, width } = lane.getBoundingClientRect(); return (x - left) / width * total }
     const first = event.clientX
@@ -74,8 +74,9 @@ export function useDrag({ document, words, magnet, gestures, onTake }: {
         const asked = Math.round((edge === 'start' ? subject.start : subject.end) + by)
         const out = subject.kind === 'segment' && (edge === 'start' ? asked < subject.start : asked > subject.end)
         const held = near([asked], out ? marksBeyond(document, subject.id, edge, gestures.line(), words(), wide) : marks)
-        const frame = Math.min(most, Math.max(least, held?.mark ?? asked))
-        answer = trim(document, subject, edge, frame, wide)
+        const wanted = held?.mark ?? asked
+        const frame = Math.min(most, Math.max(least, wanted))
+        answer = trim(document, subject, edge, wanted, wide)
         if (!refused(answer) && answer.steps[0].op === 'extend') {
           // What comes back pushes the rest away, so the version is shown as it will be: the start of a piece stays, and its end moves away.
           const longer = projectOperations(document, answer.steps)
@@ -86,27 +87,29 @@ export function useDrag({ document, words, magnet, gestures, onTake }: {
           return
         }
         const [start, end] = edge === 'start' ? [frame, subject.end] : [subject.start, frame]
-        const past = subject.kind === 'segment' && (asked < subject.start - 1 || asked > subject.end + 1)
-        const bad = refused(answer) && (past || start !== subject.start || end !== subject.end || subject.kind === 'graphics')
-        setDrag({ subject, edge, document, bad, mark: held?.mark === frame ? frame : null, ...(subject.kind === 'graphics' ? subject : { start, end }),
-          label: bad && refused(answer) ? answer.why : `${clockText(frame)} · fica com ${lengthText(end - start)}` })
-        if (subject.kind !== 'graphics') watch(edge === 'start' ? frame : frame - 1)
+        const past = subject.kind === 'segment' ? asked < subject.start - 1 || asked > subject.end + 1
+          : (subject.kind === 'caption' || subject.kind === 'music' || subject.kind === 'graphics') && Math.abs(asked - (edge === 'start' ? subject.start : subject.end)) > 1
+        const bad = refused(answer) && (past || start !== subject.start || end !== subject.end)
+        setDrag({ subject, edge, document, bad, mark: held?.mark === frame ? frame : null, start, end,
+          label: bad && refused(answer) ? answer.why : `${clockText(frame)} · fica com ${lengthText(end - start)}${!refused(answer) && answer.warns ? ` · ${answer.warns}` : ''}` })
+        watch(edge === 'start' ? frame : frame - 1)
         return
       }
       const length = subject.end - subject.start
       const asked = Math.round(subject.start + by)
       const held = near([asked, asked + length])
-      const start = Math.min(Math.max(0, total - length), Math.max(0, asked + (held?.by ?? 0)))
+      const start = Math.min(lastStart(document, subject), Math.max(0, asked + (held?.by ?? 0)))
       const moved = move(document, subject, start)
       answer = moved
-      const still = start === subject.start || (refused(moved) && moved.why.startsWith('Está no mesmo'))
+      const still = start === subject.start || isStill(moved)
       const bad = refused(moved) && !still
       const beside = !refused(moved) && moved.beside
       // What changes the order goes with the hand, over the others already settled. The rest is shown where it will be.
       const at = refused(moved) || beside ? start : moved.start
-      setDrag({ subject, edge, bad, start: at, end: at + length, mark: held && !beside && at === asked + held.by ? held.mark : null,
+      const end = refused(moved) ? Math.min(total, at + length) : moved.end ?? at + length
+      setDrag({ subject, edge, bad, start: at, end, mark: held && !beside && at === asked + held.by ? held.mark : null,
         document: beside ? projectOperations(document, moved.steps) : document,
-        label: bad && refused(moved) ? moved.why : `${clockText(refused(moved) ? at : moved.start)}${beside ? ` · ${beside}` : ''}` })
+        label: bad && refused(moved) ? moved.why : [clockText(refused(moved) ? at : moved.start), beside, end - at < length && `fica com ${lengthText(end - at)}`, !refused(moved) && moved.warns].filter(Boolean).join(' · ') })
       watch(subject.kind === 'segment' ? subject.start : at)
     }
     const scroll = () => {
@@ -128,9 +131,10 @@ export function useDrag({ document, words, magnet, gestures, onTake }: {
       stop.current = null
       if (!going) return
       setDrag(null)
+      gestures.setCarrying(false)
       if (keeps && answer && !refused(answer) && gestures.finish(answer)) return
       // The video goes back to where the person had it.
-      if (keeps && answer && refused(answer) && !answer.why.startsWith('Está no mesmo')) gestures.say(answer.why, true)
+      if (keeps && answer && refused(answer) && !isStill(answer)) gestures.say(answer.why, true)
       if (before.frame !== null) { source.show(before.frame); return }
       if (before.place) source.goTo(before.place, true)
       source.seek(before.seconds)
@@ -141,7 +145,9 @@ export function useDrag({ document, words, magnet, gestures, onTake }: {
       if (!going && Math.abs(x - first) < slack) return
       if (!going) {
         going = dragged.current = true
-        marks = marksOf(document, gestures.line(), words(), edge || !('id' in subject) ? [] : [subject.id])
+        gestures.setCarrying(true)
+        // A caption is known by its piece, and that one stays where it is.
+        marks = marksOf(document, gestures.line(), words(), edge || !('id' in subject) || subject.kind === 'caption' ? [] : [subject.id])
         onTake(track, item)
         drawing = requestAnimationFrame(scroll)
       }

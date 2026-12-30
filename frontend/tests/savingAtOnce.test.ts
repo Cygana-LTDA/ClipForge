@@ -109,6 +109,18 @@ test('the question goes away by itself when what was on its way is saved', { ski
   await page.until(`!document.querySelector("${dialog}") && location.search === "?sequenceRevision=r1"`)
 })
 
+test('leaving stays when what was on its way is refused, with why, and nobody touched a button', { skip }, async () => {
+  await open()
+  await page.evaluate('window.hold = true; window.refuse = "Não dá para desfazer agora."')
+  await undo()
+  await page.evaluate('window.go("?sequenceRevision=r1")')
+  await page.until(`document.querySelector("${dialog}")`)
+  await page.evaluate('window.letGo()')
+  await page.until(`!document.querySelector("${dialog}")`)
+  assert.equal(await page.evaluate('location.search.includes("r1")'), false)
+  assert.match(await text('.pending-changes [role=alert]'), /«Desfazer» não foi feito.*Não dá para desfazer agora/)
+})
+
 test('in «Versões», what came from undoing and redoing is folded', { skip }, async () => {
   await open()
   await undo()

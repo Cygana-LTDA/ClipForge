@@ -1,3 +1,4 @@
+import { mostOperations } from '../base/sequenceAssembly.ts'
 import type { Operation, SequenceDocument } from '../base/sequenceAssembly'
 
 /** Why the server did not do it. `refusal`: it read the request and said no, as opposed to being offline, busy or broken. `overtaken`: another version is the current one. */
@@ -12,9 +13,6 @@ export type Trial = (problem: Problem | null, document: SequenceDocument) => boo
  */
 export type Change = { id: string; name?: string; steps: Operation[]; gesture?: boolean; document?: SequenceDocument; trial?: Trial }
 
-/** Operations that one version takes, as the API counts them. */
-export const most = 50
-
 export const stepsOf = (changes: Change[]) => changes.flatMap(change => change.steps)
-export const fits = (changes: Change[], steps: Operation[]) => stepsOf(changes).length + steps.length <= most
+export const fits = (changes: Change[], steps: Operation[]) => stepsOf(changes).length + steps.length <= mostOperations
 export const sameChanges = (some: Change[], others: Change[]) => some.length === others.length && some.every((change, index) => change === others[index])

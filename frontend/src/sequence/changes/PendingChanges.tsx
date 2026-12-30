@@ -4,7 +4,7 @@ import { hasPictures } from './changePictures'
 import LeaveQuestion from './LeaveQuestion'
 import { describeChange } from './operationNames'
 import type { Changes } from './useChanges'
-import { most } from './waitingChanges'
+import { mostOperations } from '../base/sequenceAssembly'
 import { plainReason } from '../../shared/plainReason'
 import './changes.css'
 
@@ -43,7 +43,7 @@ export default function PendingChanges({ changes, onReload }: { changes: Changes
         {preview.result.warnings.map((warning, index) => <li key={index}>{plainReason(warning.message)}</li>)}
       </ul>}
       {list.length > 0 && <div className="pending-actions">
-        {changes.room < 1 && !busy && <p>Chegou a {most} mudanças, o máximo de uma vez. Aplique para continuar.</p>}
+        {changes.room < 1 && !busy && <p>Chegou a {mostOperations} mudanças, o máximo de uma vez. Aplique para continuar.</p>}
         {preview && hasPictures(preview.result, preview.asked.operations) && <button type="button" className="secondary" aria-pressed={desk.changes} onClick={() => desk.showChanges(!desk.changes)}>
           {desk.changes ? 'Voltar ao vídeo' : 'Ver como fica'}</button>}
         <label>Nome desta versão<input value={changes.name} maxLength={120} disabled={busy === 'apply'} onChange={event => changes.setName(event.target.value)} /></label>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import Problem from '../base/Problem'
 import type { Clip } from '../../shared/projectMedia'
+import { cueOfItem, isCaptionItem } from '../base/captionItems'
 import { trackName } from '../base/sequenceAssembly'
 import type { AvKind, FinishCapabilities, Operation, Segment, SequenceDocument, ZoomCapabilities, ZoomPreset } from '../base/sequenceAssembly'
 import { RangeFields, TimeField } from '../base/SequenceTimeFields'
@@ -72,10 +73,10 @@ export default function OperationForm({ opening, document, segment: selected, it
   const entry = document.assembly?.segments.find(segment => segment.input.id === selected?.id)
   const captionsProjected = document.tracks.find(track => track.kind === 'captions')?.items ?? []
   const cues = entry?.input.captions ?? captionsProjected.filter(cue => cue.segmentId === selected?.id).map(cue => ({
-    id: cue.id.slice(cue.id.indexOf(':caption:') + ':caption:'.length),
+    id: cueOfItem(cue.id),
     startSeconds: (cue.start - from) / 30, endSeconds: (cue.end - from) / 30, text: cue.text ?? '',
   }))
-  const cue = cues.find(candidate => item?.endsWith(`:caption:${candidate.id}`))?.id
+  const cue = cues.find(candidate => item && isCaptionItem(item) && cueOfItem(item) === candidate.id)?.id
   const titles = document.assembly?.titles ?? []
   const refused = refusal(op, document, selected, finishing, zoom) ??
     ((op === 'delete-caption' || op === 'layout-caption') && !cues.length ? 'Este trecho ainda não tem legenda. Use «Legendar pela fala» ou «Escrever ou corrigir».' : null)

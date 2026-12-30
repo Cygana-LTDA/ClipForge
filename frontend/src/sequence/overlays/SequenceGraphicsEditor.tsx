@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import Problem from '../base/Problem'
 import JobWaitReason from '../../shared/JobWaitReason'
+import { cancelOverlay, followOverlay, overlayFailure, overlayStage, startOverlay } from '../base/overlayJob'
+import type { OverlayStatus } from '../base/overlayJob'
 import { requestResponse } from '../../shared/projectMedia'
 import { boardWidth } from '../base/sequenceFormat'
 import { useSequenceScreen } from '../base/useSequenceScreen'
-import { animationApi, apiRoot, errorText, isAbort } from '../../animation/animationApi'
-import type { AnimationProject, AnimationRevision, RenderStatus } from '../../animation/animationApi'
+import { animationApi, errorText, isAbort, isTerminal } from '../../animation/animationApi'
+import type { AnimationProject, AnimationRevision } from '../../animation/animationApi'
 import type { GraphicsItem, GraphicsOperation } from '../base/sequenceAssembly'
 import NumberField from '../base/NumberField'
 import { SecondsInput, TimeField } from '../base/SequenceTimeFields'
@@ -14,7 +16,6 @@ import { clockText, lengthText, spanText } from '../base/sequenceTime'
 import { useLiveForm } from '../base/useLiveForm'
 import { useOpening } from '../base/useOpening'
 import { useMarker } from '../base/usePlayhead'
-import { plainReason } from '../../shared/plainReason'
 
 /**
  * Graphics track of the sequence (clipforge.sequence-document v5, docs/index.html#animacao-overlay): picks a saved
@@ -23,28 +24,6 @@ import { plainReason } from '../../shared/plainReason'
  * before the item is accepted: the API pins its hash in the sequence document, so preview and export read the same
  * file. Rendering, progress and cancellation stay visible here; only the local API is called.
  */
-
-type OverlayStatus = Omit<RenderStatus, 'profile'> & { profile: string; overlay?: { startFrame: number; endFrame: number } }
-
-const terminal = (status: string) => status === 'completed' || status === 'failed' || status === 'cancelled'
-const stageLabels: Record<string, string> = {
-  preparing: 'preparando', capture: 'desenhando a animação', pack: 'juntando as imagens', probing: 'conferindo o arquivo',
-}
-
-async function startOverlay(project: string, revision: string, startFrame: number, endFrame: number) {
-  const response = await fetch(`${apiRoot}/animation/projects/${project}/revisions/${revision}/renders`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ profile: 'overlay', startFrame, endFrame }),
-  }).catch(() => { throw new Error('A API local não respondeu. Inicie o ClipForge (scripts/start.ps1).') })
-  const body = await response.json().catch(() => ({})) as OverlayStatus & {
-    code?: string; error?: string; issues?: { code: string; path: string; message: string }[]
-  }
-  if (!response.ok) {
-    const issues = body.issues?.map(issue => `${issue.code} em ${issue.path || '/'}: ${issue.message}`).join(' ')
-    throw new Error(`${body.code ?? `http.${response.status}`}: ${body.error ?? 'Não foi possível preparar a animação.'}${issues ? ` ${issues}` : ''}`)
-  }
-  return body
-}
 
 export default function SequenceGraphicsEditor({ items, chosen, duration, canStage }: {
   items: GraphicsItem[]
@@ -76,7 +55,13 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
   const opening = useOpening(itemId)
   const held = opening.held && item !== undefined
   const live = useLiveForm(form, { read, on: placed && !held, about: itemId })
-  const running = job !== null && !terminal(job.job.status)
+  const running = job !== null && !isTerminal(job.job.status)
+  // The timeline changes the size too, and what nobody changed here goes with it: the old stretch would be offered as another one.
+  const [placedAt, setPlacedAt] = useState(item)
+  if (item !== placedAt) {
+    setPlacedAt(item)
+    if (item && placedAt?.id === item.id && revisionId === placedAt.animationRevisionId && from === placedAt.fromFrame && to === placedAt.toFrame) setRange({ from: item.fromFrame, to: item.toFrame })
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -101,28 +86,13 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
 
   useEffect(() => () => follow.current?.abort(), [])
 
-  // Follows the overlay job like the Studio's render panel: long poll while queued, one read per second while it runs.
   async function track(first: OverlayStatus) {
     follow.current?.abort()
     const controller = new AbortController()
     follow.current = controller
-    let current = first
-    setJob(current)
     try {
-      while (!terminal(current.job.status)) {
-        if (current.job.status === 'queued') current = await animationApi.waitRender(current.job.id, controller.signal) as OverlayStatus
-        else {
-          await new Promise<void>((resolve, reject) => {
-            const timer = window.setTimeout(resolve, 1000)
-            controller.signal.addEventListener('abort', () => { window.clearTimeout(timer); reject(new DOMException('aborted', 'AbortError')) },
-              { once: true })
-          })
-          current = await animationApi.render(current.job.id, controller.signal) as OverlayStatus
-        }
-        if (controller.signal.aborted) return
-        setJob(current)
-      }
-      if (current.job.status === 'completed') setNotice('Animação pronta. Escolha onde ela entra e ponha no vídeo.')
+      const { job } = await followOverlay(first, controller.signal, setJob)
+      if (job.status === 'completed' && !controller.signal.aborted) setNotice('Animação pronta. Escolha onde ela entra e ponha no vídeo.')
     } catch (reason) {
       if (!isAbort(reason)) setError(errorText(reason))
     }
@@ -132,7 +102,7 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
     if (!projectId || !revisionId || from === undefined || to === undefined) return
     setBusy('start'); setError(''); setNotice('')
     try {
-      await track(await startOverlay(projectId, revisionId, from, to))
+      await track(await startOverlay({ project: projectId, revision: revisionId, from, to }))
     } catch (reason) {
       setError((reason as Error).message)
     } finally {
@@ -145,7 +115,7 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
     setBusy('cancel')
     try {
       follow.current?.abort()
-      setJob(await animationApi.cancelRender(job.job.id) as OverlayStatus)
+      setJob(await cancelOverlay(job.job.id))
       setNotice('Cancelado. O que estava pela metade foi apagado.')
     } catch (reason) {
       setError(errorText(reason))
@@ -233,10 +203,10 @@ export default function SequenceGraphicsEditor({ items, chosen, duration, canSta
           {running && <button type="button" className="secondary" disabled={busy === 'cancel'} onClick={() => void cancel()}>
             {busy === 'cancel' ? 'Cancelando…' : 'Cancelar'}</button>}
         </div>
-        {running && <p role="status">Animação: {job.job.status === 'queued' ? 'na fila' : stageLabels[job.job.stage ?? ''] ?? 'preparando'}
+        {running && <p role="status">Animação: {overlayStage(job)}
           {' · '}<progress max={100} value={job.job.progress} aria-label="Progresso da animação" /> {job.job.progress}%</p>}
         {job && <JobWaitReason jobId={job.job.id} status={job.job.status} />}
-        {job?.job.status === 'failed' && <p role="alert">A animação falhou: {plainReason(job.failure?.message ?? job.job.errorMessage ?? '')}</p>}
+        {job?.job.status === 'failed' && <p role="alert">{overlayFailure(job)}</p>}
         <PlacementFields key={itemId ? `${itemId} ${opening.round}` : `nova ${made}`} item={item} duration={duration} />
         <div className="assembly-actions">
           {!placed && <button type="submit" className="primary" disabled={!ready}>{item ? 'Trocar' : 'Pôr no vídeo'}</button>}
