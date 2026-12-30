@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 (2026-12-30)
+
+- A cor deixou de ser um painel e é uma área da tela da Edição: os dois textos que citavam o painel mudaram.
+
 ## 1.0.1 (2026-12-29)
 
 - O cabeçalho ganhou `requests`, `creates` e `why-own-skill`, de onde sai o índice do `AGENTS.md`.

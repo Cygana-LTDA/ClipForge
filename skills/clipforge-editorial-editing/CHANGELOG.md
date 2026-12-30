@@ -1,12 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.38.0 (2026-12-30)
 
 - **Música e legenda na linha do tempo:** arraste o meio para mudar de lugar e as bordas para mudar o começo e o fim. A legenda feita da fala para na palavra, e a tela diz qual.
 - **O gráfico muda de tamanho pela borda.** A tela prepara o tamanho novo, com andamento e **Cancelar**, e só então grava.
 - **Um lote aceita 64 operações** (eram 50), e a troca de ordem cabe em montagens de até 50 trechos. Na API, `maxOperations` diz o número.
 - **Alt com as setas** seguidas grava uma versão só.
 - `put-caption` com o mesmo texto não muda mais o que cada palavra mostra.
+- **A área Cor não abre mais uma janela.** Os estilos são cartões com o quadro do vídeo, quatro controles ficam à vista e o resto está em **Mais controles**. Clicar num trecho mostra a cor dele.
+- **Soltar um controle de cor grava**, e um **Desfazer** volta. Saíram **Abrir a cor**, **Gravar nova versão** e **Juntar às mudanças**. Só a proposta automática espera por **Aceitar**.
+- **Controles e recusas da cor em palavras simples**, com o nome técnico pequeno ao lado. Na API nada muda.
 
 ## 1.37.0 (2026-12-29)
 
