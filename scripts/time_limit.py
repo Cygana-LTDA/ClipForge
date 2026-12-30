@@ -9,6 +9,8 @@ What it knows of a test:
 - its parameters are not part of its name: a new test answers for the sum of its cases. A test of the list answers only
   for the cases it gained, so more cases of a slow test are not free, and renamed cases are not new;
 - a test of the list that only changed file (or class) is still the same, as long as it is not in the old place any more;
+- a test with a case for each piece of the library (`perPiece`, test-time/exceptions.json) answers for its slowest new case and
+  not for the sum: a new piece is not a slower test (the user, 30/12/2026). The budget of a phase still counts them all;
 - a test of the list with another name is told so in `renamed` (test-time/exceptions.json): a machine cannot tell it from
   a new one, and only a slow one needs the line.
 """
@@ -66,6 +68,7 @@ class Slow:
     seconds: float
     limit: float
     problem: str = ""               # what is wrong with its exception
+    one_piece: bool = False         # the time is of its slowest case
 
 
 def case_mark(case: str) -> str:
@@ -80,6 +83,11 @@ def sha_of(path: Path) -> str:
 def existing(path: Path = EXISTING) -> dict[str, dict[str, list[str] | None]]:
     """{group: {test: marks of its cases}}; null for a test whose cases only appear when it runs (.NET)."""
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def per_piece(path: Path = EXCEPTIONS) -> dict[str, str]:
+    """{test: why each of its cases is a piece of the library}."""
+    return {item["test"]: item["reason"] for item in json.loads(path.read_text(encoding="utf-8"))["perPiece"]}
 
 
 def exceptions(path: Path = EXCEPTIONS) -> tuple[dict[str, dict], dict[str, str]]:
@@ -148,23 +156,23 @@ def listed_as(group: str, name: str, root: Path, renamed: dict[str, str], known:
     return None
 
 
-def charged_seconds(timed: Timed, cases: list[str] | None | bool) -> float:
-    """What a test answers for. `cases`: what the list has of it, False for a new one."""
+def charged_seconds(timed: Timed, cases: list[str] | None | bool, together=sum) -> float:
+    """What a test answers for. `cases`: what the list has of it, False for a new one. `together`: how its cases count, sum or max."""
     if cases is False:
-        return sum(timed.cases.values())
+        return together(timed.cases.values())
     if cases is None:
         return 0.0
     gained = len(timed.cases) - max(1, len(cases))
     if gained <= 0:
         return 0.0
     unknown = sorted(seconds for case, seconds in timed.cases.items() if case_mark(case) not in cases)
-    return sum(unknown[:gained])            # some may be old ones with another text: the slow ones get the doubt
+    return together(unknown[:gained])            # some may be old ones with another text: the slow ones get the doubt
 
 
-def new_part(test: Timed, root: Path, renamed: dict[str, str], known: dict) -> float:
+def new_part(test: Timed, root: Path, renamed: dict[str, str], known: dict, together=sum) -> float:
     """The seconds of a test that are new, wherever the list has it."""
     place = listed_as(test.group, test.name, root, renamed, known)
-    return charged_seconds(test, known[place[0]][place[1]] if place else False)
+    return charged_seconds(test, known[place[0]][place[1]] if place else False, together)
 
 
 def too_slow(timed: list[Timed], root: Path, kind_of=None, slower: float = 1.0) -> list[Slow]:
@@ -177,14 +185,15 @@ def too_slow(timed: list[Timed], root: Path, kind_of=None, slower: float = 1.0) 
         if cases is not False and charged_seconds(test, cases) <= LIMITS[LOGIC] or sum(test.cases.values()) <= LIMITS[LOGIC]:
             continue
         written = written or exceptions()
-        seconds = new_part(test, root, written[1], known)
+        one_piece = test.test in per_piece()
+        seconds = new_part(test, root, written[1], known, max if one_piece else sum)
         limit = LIMITS[kind_of(test) if kind_of else test.kind]
         item = written[0].get(test.test)
         problem = problem_of(item) if item else ""
         if item and not problem:
             limit = max(limit, item["limitS"])
         if seconds > limit * slower:
-            found.append(Slow(test, seconds, limit, problem))
+            found.append(Slow(test, seconds, limit, problem, one_piece))
     return found
 
 
@@ -209,9 +218,11 @@ def broken(slow: list[Timed], alone: list[Timed]) -> dict[str, str]:
     return found
 
 
-def of_cases(test: Timed) -> str:
-    """What a time is the sum of: whoever sees each case of a [Theory] or of a parametrize pass quickly looks for another cause."""
-    return f", somados os {len(test.cases)} casos dele" if len(test.cases) > 1 else ""
+def of_cases(slow: Slow) -> str:
+    """What a time is made of: whoever sees each case of a [Theory] or of a parametrize pass quickly looks for another cause."""
+    if len(slow.test.cases) < 2:
+        return ""
+    return ", contado por peça do acervo: este é o tempo da mais lenta" if slow.one_piece else f", somados os {len(slow.test.cases)} casos dele"
 
 
 def broken_advice(test: str, what: str) -> list[str]:
@@ -223,7 +234,7 @@ def broken_advice(test: str, what: str) -> list[str]:
 def advice(slow: Slow, alone: float) -> list[str]:
     n = lambda s: f"{s:.1f}".replace(".", ",")
     return [f"teste novo lento: {slow.test.test}",
-            f"  levou {n(slow.seconds)} s na rodada e {n(alone)} s sozinho; o limite é {n(slow.limit)} s{of_cases(slow.test)}"
+            f"  levou {n(slow.seconds)} s na rodada e {n(alone)} s sozinho; o limite é {n(slow.limit)} s{of_cases(slow)}"
             + (f"; {slow.problem}" if slow.problem else ""),
             "  o que fazer: menos dados, uma preparação só para o arquivo, nenhuma espera por tempo, ou testar a regra sem abrir o processo.",
             "  se ele pega algo que nada mais barato pega, escreva a exceção com o motivo em scripts/test-time/exceptions.json;",
@@ -234,7 +245,7 @@ def not_yours(slow: list[Slow]) -> list[str]:
     """What a run says of the slow tests it does not answer for."""
     n = lambda s: f"{s:.1f}".replace(".", ",")
     return ["aviso: teste acima do limite de tempo que esta mudança não criou nem mudou. Não reprova aqui, reprova no --full:",
-            *(f"  {one.test.test}: {n(one.seconds)} s, limite de {n(one.limit)} s{of_cases(one.test)}" for one in slow),
+            *(f"  {one.test.test}: {n(one.seconds)} s, limite de {n(one.limit)} s{of_cases(one)}" for one in slow),
             "  não medi de novo: pode ser a máquina cheia. Se foi o seu código que o deixou lento, conserte antes de entregar"]
 
 

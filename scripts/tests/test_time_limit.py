@@ -60,6 +60,17 @@ def test_more_cases_are_not_free_and_other_texts_of_the_old_ones_are_not_new(rul
     assert not rules("N.Classe", "Na_hora", {"(x: 1)": 5, "(x: 2)": 5})
 
 
+def test_a_test_with_a_case_for_each_piece_answers_for_its_slowest_new_one(rules, monkeypatch, tmp_path):
+    monkeypatch.setattr(time_limit, "per_piece", lambda: {"t/test_a.py::test_casos": "um caso por som", "t/test_a.py::test_novo": "um caso por som"})
+    assert not rules("t/test_a.py", "test_novo", {f"[{n}]": 0.9 for n in range(70)})            # many new pieces, and none is slow
+    found, = rules("t/test_a.py", "test_novo", {"[a]": 0.9, "[b]": 1.2, "[c]": 0.9})
+    assert found.seconds == 1.2 and "o limite é 1,0 s, contado por peça do acervo: este é o tempo da mais lenta" in time_limit.advice(found, 1.1)[1]
+    assert not rules("t/test_a.py", "test_casos", {"[1]": 5, "[2]": 5, "[3]": 0.9, "[4]": 0.9})
+    assert rules("t/test_a.py", "test_casos", {"[1]": 5, "[2]": 5, "[3]": 0.9, "[4]": 1.2})[0].seconds == 1.2
+    # The budget of a phase is of them all: whoever brings many pieces hears how long they take together.
+    assert time_limit.new_seconds([Timed("t/test_a.py", "test_novo", {"[a]": 20, "[b]": 15})], ["t/test_a.py"], tmp_path) == 35
+
+
 def test_a_test_that_moved_is_the_same_and_one_with_another_name_needs_the_line(rules, tmp_path):
     (tmp_path / "t").mkdir()
     old = script(tmp_path / "t", "test_a.py", "def test_mudou(): pass")
@@ -102,6 +113,9 @@ def test_the_versioned_files_hold():
         "existing.json é a lista de 24/12/2026 e não cresce: para dar mais tempo a um teste, escreva a exceção em exceptions.json"
     written, renamed = time_limit.exceptions()
     assert {name: problem for name, item in written.items() if (problem := time_limit.problem_of(item))} == {}
+    for test, reason in time_limit.per_piece().items():
+        group, name = time_limit.split_name(test)
+        assert reason.strip() and time_limit.still_there(group, name, common.ROOT), f"perPiece: {test} não existe ou está sem motivo"
     for new, was in renamed.items():
         group, name = time_limit.split_name(was)
         assert name in time_limit.existing().get(group, {}) and not time_limit.still_there(group, name, common.ROOT), f"{new}: {was}"

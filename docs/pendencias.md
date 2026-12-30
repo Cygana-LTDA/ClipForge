@@ -351,9 +351,6 @@ relato de quem produziu.
     - conferir a medida num trabalho de verdade do Blender;
     - separar os renders da API em `queue_waits.py`: o histórico não leva o rótulo, então corte, carrossel, narrativa e música de anúncio
       saem numa linha só. O `job-memory.json` já guarda cada um separado.
-284. **Peça nova no acervo estoura o tempo dos testes de som (decisão do usuário).** O limite soma todos os casos novos, e cada som ou música é um caso. O acervo de
-    30/12 pôs 3 músicas e cerca de 70 sons, e a rodada completa reprova por tempo, sem som errado: 46 s em `test_musica_inteira`, para um limite de 15. Proposta: nesses
-    testes de `audio/tests/test_sons.py`, contar o limite por peça, e não pela soma. (`scripts/time_limit.py`)
 201. **Testes perto do limite de tempo.** Podem reprovar na validação completa sem defeito nenhum, quando a máquina está cheia, e não se achou
     preparação para cortar neles:
     - `ReframingPreservesHistorical…` (1,7 s) e `TheOldControlsCount…` (2,0 s), com limite de 3 s: o que pesa é a partida do .NET;

@@ -4,7 +4,17 @@
       "test": "ClipForge.Api.Tests.SequenceMusicRenderTests.TheServiceChecksTheFileInEveryListeningAndTheResultSaysWhichMusicItHas",
       "limitS": 5,
       "reason": "é o único que ouve a música pelo serviço inteiro (banco, acervo, assinatura e arquivo pronto) e vê o arquivo trocado ser recusado; sozinho leva de 3,3 a 3,7 s, quase tudo a primeira execução do banco e do render, que não dá para tirar dele"
+    },
+    {
+      "test": "audio/tests/test_sons.py::test_musica_inteira",
+      "limitS": 20,
+      "reason": "monta cada música inteira e compara com a aprovada, então o tempo cresce com a duração dela; a mais longa tem 57 s e leva 15,3 s sozinha. Vale por música (usuário, 30/12/2026)"
     }
+  ],
+  "perPiece": [
+    {"test": "audio/tests/test_sons.py::test_som", "reason": "um caso por som do acervo"},
+    {"test": "audio/tests/test_sons.py::test_trecho_curto", "reason": "um caso por música do acervo"},
+    {"test": "audio/tests/test_sons.py::test_musica_inteira", "reason": "um caso por música do acervo"}
   ],
   "renamed": []
 }

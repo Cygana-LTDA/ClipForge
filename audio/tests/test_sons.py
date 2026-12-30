@@ -135,7 +135,7 @@ def test_o_ultimo_trecho_toca_mesmo_sem_dizer_como_sai():
 @pytest.mark.render
 @pytest.mark.parametrize('m',MUSICAS)
 def test_musica_inteira(m,antes):
-    with C.composta(sons.modulo(m).partitura(),tempos(m)) as (le,n,_,info): x=le(0,n)      # só a música: compor() traria junto cada instrumento inteiro, centenas de MB
+    with C.composta(sons.modulo(m).partitura(),tempos(m),proc=4) as (le,n,_,info): x=le(0,n)      # o som não muda com o número de processos; só a música: compor() traria junto cada instrumento inteiro, centenas de MB
     assert igual(impressao(x,50),antes['musica/'+m]) and abs(info['lufs']-FM[m]['medido']['volume_lufs'])<.2
 
 # comandos ----------------------------------------------------------------------------------------------------------------------
