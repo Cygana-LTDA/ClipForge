@@ -119,11 +119,15 @@ public sealed class AnimationOverlayTests
         Assert.EndsWith($"({SequenceGraphics.RevisionNotFound})", unknown.Message);
     }
 
-    [Fact]
-    public async Task A_stretch_asked_again_while_its_job_is_being_cancelled_is_another_job()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_render_asked_again_while_its_job_is_being_cancelled_is_another_job(bool overlay)
     {
         using var sandbox = Sandbox();
         var (project, revision) = await SavedLayersAsync(sandbox, 60);
+        Task<Job> Ask() => overlay ? sandbox.Renderer.CreateOverlayAsync(project.Id, revision.Id, 10, 40, default)
+            : sandbox.Renderer.CreateAsync(project.Id, revision.Id, AnimationRenderProfiles.Draft, default);
         var (started, stopped) = (new TaskCompletionSource(), new TaskCompletionSource());
         sandbox.Processes.Renderer = async (_, _, _, ct) =>
         {
@@ -137,12 +141,12 @@ public sealed class AnimationOverlayTests
         await queue.StartAsync(default);
         try
         {
-            var job = await sandbox.Renderer.CreateOverlayAsync(project.Id, revision.Id, 10, 40, default);
+            var job = await Ask();
             Assert.True(queue.Enqueue(job.Id));
             await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.Equal(job.Id, (await sandbox.Renderer.CreateOverlayAsync(project.Id, revision.Id, 10, 40, default)).Id);
+            Assert.Equal(job.Id, (await Ask()).Id);
             Assert.Equal(JobStatus.Running, (await queue.CancelAsync(job.Id, default))!.Status);
-            var again = await sandbox.Renderer.CreateOverlayAsync(project.Id, revision.Id, 10, 40, default);
+            var again = await Ask();
             stopped.SetResult();
             Assert.Equal(JobStatus.Cancelled, await AnimationRenderingTests.WaitForStatusAsync(sandbox, job.Id));
             Assert.NotEqual(job.Id, again.Id);

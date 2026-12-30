@@ -147,9 +147,7 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             var pointer = OverlayPointer(projectId, revisionId, range);
             if (await AnimationStore.ReadAsync<AnimationRenderPointer>(pointer, ct) is { } previous &&
                 await db.Jobs.AsNoTracking().FirstOrDefaultAsync(job => job.Id == previous.JobId && job.Kind == JobKinds.AnimationRender, ct) is { } existing &&
-                // A job stays running until its program ends, also after somebody gave it up: who asks now would wait for one that ends cancelled.
-                (existing.Status == JobStatus.Queued || existing.Status == JobStatus.Running && existing.ErrorMessage != JobQueue.CancelRequestedMessage ||
-                 existing.Status == JobStatus.Completed && File.Exists(OverlayOutput(existing.Id))))
+                Serves(existing, OverlayOutput(existing.Id)))
                 return existing;
 
             var environment = await tools.ResolveAsync(ct);
@@ -191,6 +189,10 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         store.RenderPointer(projectId, revisionId,
             string.Create(CultureInfo.InvariantCulture, $"{AnimationRenderProfiles.Overlay}-{range.StartFrame}-{range.EndFrame}"));
 
+    /// <summary>Whether who asks for the same thing again gets this job. One that was given up stays running until its program ends, and would end cancelled.</summary>
+    private static bool Serves(Job job, string output) => job.Status == JobStatus.Queued ||
+        job.Status == JobStatus.Running && job.ErrorMessage != JobQueue.CancelRequestedMessage || job.Status == JobStatus.Completed && File.Exists(output);
+
     /// <summary>
     /// Creates (or returns) the render job of a revision and profile. Idempotent: a queued or running job, or a completed
     /// one whose MP4 still exists, is returned as is. The revision is validated again and the environment resolved
@@ -218,8 +220,7 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             var pointer = store.RenderPointer(projectId, revisionId, profile);
             if (await AnimationStore.ReadAsync<AnimationRenderPointer>(pointer, ct) is { } previous &&
                 await db.Jobs.AsNoTracking().FirstOrDefaultAsync(job => job.Id == previous.JobId && job.Kind == JobKinds.AnimationRender, ct) is { } existing &&
-                (existing.Status is JobStatus.Queued or JobStatus.Running ||
-                 existing.Status == JobStatus.Completed && File.Exists(Output(existing.Id))))
+                Serves(existing, Output(existing.Id)))
                 return existing;
 
             var environment = await tools.ResolveAsync(ct);
