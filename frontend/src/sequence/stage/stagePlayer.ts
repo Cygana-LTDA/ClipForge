@@ -3,6 +3,7 @@
  * frame, without any render. Nothing here writes to the version.
  */
 import type { ColorCapabilities } from '../../color/sequenceColor'
+import type { ColourOnStage } from '../../color/colorOnStage'
 import type { MusicAsset } from '../../audio/sequence/sequenceMusic'
 import type { FrameFormat } from '../../shared/frameFormats'
 import { API } from '../../shared/projectMedia'
@@ -58,6 +59,7 @@ export class StagePlayer {
   private readonly images = new Map<string, { image: HTMLImageElement; drawn: CanvasImageSource | null }>()
   private readonly films = new Map<string, Film>()
   private colour: StageColour | null = null
+  private hand: ColourOnStage | null = null
   /** The last pictures of the segments that end in a transition, kept while the next one passes over them. */
   private readonly lasts = new Map<string, ImageBitmap>()
   private context: AudioContext | null = null
@@ -229,6 +231,8 @@ export class StagePlayer {
 
   /** The place on the screen has another size. */
   redraw() { this.again() }
+  /** The colour that a hand is changing goes over the one of the version. */
+  follow(hand: ColourOnStage) { this.hand = hand; return hand.subscribe(this.again) }
 
   // ---- Moving ----
 
@@ -431,7 +435,7 @@ export class StagePlayer {
       else if (layer.still && !this.lasts.has(lastKey)) this.store(lastKey, element)
     }
     const shape = shapeOfRecording(this.version!.document, this.version!.recording, size)
-    const steps = this.colour?.steps(layer, this.version!.document.assembly?.grade, frame, playing) ?? []
+    const steps = this.colour?.steps(layer, this.version!.document.assembly?.grade, frame, playing, this.hand?.value) ?? []
     if (!steps.length) return { source, size, shape }
     const { width, height } = pixels ?? size
     const coloured = this.colour!.paint(source, width, height, steps)

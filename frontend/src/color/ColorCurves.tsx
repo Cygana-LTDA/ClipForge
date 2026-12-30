@@ -10,12 +10,15 @@ const across = (spec: ColorCurveSpec, x: number) => (x - spec.minX) / (spec.maxX
 const down = (spec: ColorCurveSpec, y: number) => 1 - (y - spec.minY) / (spec.maxY - spec.minY)
 
 /** The curves of a layer: press the drawing to make a point, drag it, Delete takes it away. The list below does the same with numbers. */
-export default function ColorCurves({ layer, specs, most, old, change }: {
+export default function ColorCurves({ layer, specs: every, only, most, old, change }: {
   layer: ColorLayer; specs: Record<string, ColorCurveSpec>; most: number
+  /** The curves that are offered here. Left out, all of them. */
+  only?: (name: string) => boolean
   /** The curves drawn with the formulas from before. */
   old?: string[]
   change: (layer: ColorLayer) => void
 }) {
+  const specs = useMemo(() => (only ? Object.fromEntries(Object.entries(every).filter(([key]) => only(key))) : every), [every, only])
   const [name, setName] = useState(() => Object.keys(specs).find(key => layer.curves?.[key]) ?? Object.keys(specs)[0])
   const [chosen, setChosen] = useState(-1)
   const [note, setNote] = useState('')
@@ -30,7 +33,7 @@ export default function ColorCurves({ layer, specs, most, old, change }: {
   }, [chosen, layer])
   const spec = specs[name]
   const points = useMemo(() => layer.curves?.[name] ?? [], [layer, name])
-  const words = curveChoices[name] ?? { name, x: 'Entrada', y: 'Saída' }
+  const words = curveChoices[name] ?? { name, x: 'Antes', y: 'Depois' }
   const line = useMemo(() => {
     const drawn = points.length ? points : restingCurve(spec)
     const at = drawn.length ? colorCurve(drawn, spec) : () => spec.neutral ?? 0
@@ -71,8 +74,8 @@ export default function ColorCurves({ layer, specs, most, old, change }: {
   const step = (range: number) => (range > 10 ? 1 : .01)
   const say = (point: ColorPoint) => `${words.x} ${written(point.x)}${spec.unitX === 'deg' ? '°' : ''}, ${words.y.toLowerCase()} ${written(point.y)}${spec.unitY === 'deg' ? '°' : ''}`
   return <div className="color-curves">
-    <label>Curva<select value={name} onChange={event => { setName(event.target.value); setChosen(-1); setNote('') }}>
-      {Object.keys(specs).map(key => <option key={key} value={key}>{curveChoices[key]?.name ?? key}{layer.curves?.[key] ? ' •' : ''}</option>)}
+    <label>O que mudar<select value={name} onChange={event => { setName(event.target.value); setChosen(-1); setNote('') }}>
+      {Object.keys(specs).map(key => <option key={key} value={key}>{curveChoices[key] ? `${curveChoices[key].name} · ${curveChoices[key].technical}` : key}{layer.curves?.[key] ? ' •' : ''}</option>)}
     </select></label>
     <div className="color-plot" data-around={spec.ends === 'around' || undefined}>
       <div className="color-plot-box" ref={box} onPointerDown={event => {
@@ -95,7 +98,7 @@ export default function ColorCurves({ layer, specs, most, old, change }: {
       </div>
     </div>
     {note && <p role="status" className="color-note">{note}</p>}
-    {old?.includes(name) && <p className="color-note">Esta curva foi salva com a conta de cor antiga, em que uma cor viva pode estourar, e continua igual. Para usar a conta nova, zere a curva e faça o ajuste de novo.</p>}
+    {old?.includes(name) && <p className="color-note">Esta curva foi feita com a conta de cor antiga, em que uma cor viva pode estourar, e continua igual. Para usar a nova, zere a curva e faça o ajuste de novo.</p>}
     <div className="color-row">
       <button type="button" ref={adding} className="mini-button" aria-disabled={points.length >= most || undefined} onClick={addInTheMiddle}>Adicionar ponto</button>
       <button type="button" className="mini-button" disabled={!points.length} onClick={() => { put(null); setChosen(-1) }}>Zerar esta curva</button>

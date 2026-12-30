@@ -2,7 +2,7 @@
  * The whole of a project in Edição, with a server of make-believe: a version with three stretches, that takes the changes and saves them
  * (tests/editingDesk.test.ts, tests/waitingChanges.test.ts, tests/timelineGestures.test.ts, tests/liveControls.test.ts). `?empty`: no version yet. `?layers`: with a title, an image and an animation
  * over the video. `?named`: the first stretch has a title of its own. `?words`: the recording has a transcript. `?twice`: a second layer uses a part of the recording again,
- * and comes first in the list of stretches. `?music`: a song that repeats to the end, below everything; `?music=20` begins at 20 s. `?colour`: the colour panel opens. `window.refuse`: what the server answers to the next change,
+ * and comes first in the list of stretches. `?music`: a song that repeats to the end, below everything; `?music=20` begins at 20 s. `?colour`: the area Cor works, with the answers of colorServer.ts. `window.refuse`: what the server answers to the next change,
  * as an error. `window.drop`: the next one does not reach it. `window.hold`: they wait until `window.letGo()`. `window.overtake()`: another version is
  * saved somewhere else. `window.files`: the files that the server has, by their path, as addresses that the page opens; `window.away`: it does not answer at all.
  * `?files`: `sessionStorage.files` has them before the page opens. `?soft`: the first stretch has its own picture, blurred, behind it. `?logo`: the image of `?layers` is a PNG.
@@ -13,6 +13,7 @@ import { createRoot } from 'react-dom/client'
 import EditingShell from '../../src/editing/EditingShell'
 import ProjectEditor from '../../src/editing/ProjectEditor'
 import { grade } from './colorCapabilities'
+import { colourAnswer } from './colorServer'
 import { projectOperations } from '../../src/sequence/base/projectOperations'
 import type { Cue, Operation, Segment, SequenceDocument } from '../../src/sequence/base/sequenceAssembly'
 import { undoTargets } from '../../src/sequence/base/sequenceUndo'
@@ -119,6 +120,7 @@ const withSettings = (document: SequenceDocument, operations: Operation[]) => op
   const assembly = made.assembly!
   if (step.op === 'mix-track') return { ...made, assembly: { ...assembly, tracks: assembly.tracks.map(track => track.id === step.trackId ? { ...track, mix: step.settings ?? undefined } : track) } }
   if (step.op === 'finish-video') return { ...made, assembly: { ...assembly, segments: assembly.segments.map(entry => entry.input.id === step.segmentId ? { ...entry, videoFinish: step.settings ? { settings: step.settings } : undefined } : entry) } }
+  if (step.op === 'grade-sequence') return { ...made, assembly: { ...assembly, grade: step.settings ?? undefined } }
   if (step.op !== 'put-title') return made
   const { op: _, ...title } = step
   return { ...made, assembly: { ...assembly, titles: [...assembly.titles?.filter(({ id }) => id !== title.id) ?? [], title] } }
@@ -128,6 +130,7 @@ window.fetch = async (url, init) => {
   const path = String(url).replace(/^.*\/api/, '')
   if (window.away) throw new TypeError('Failed to fetch')
   if (/\/(video|content)$/.test(pathOf(path))) return new Response(null, { status: window.files[pathOf(path)] ? 206 : 404 })
+  if (query.has('colour') && path.includes('/color/')) return await colourAnswer(path, init, []) ?? Response.json([])
   if (path === '/projects/p/sequence/capabilities') return Response.json(capabilities)
   if (path === '/projects/p') return Response.json(project)
   if (path === '/projects/p/jobs/active') return Response.json({ job: null })

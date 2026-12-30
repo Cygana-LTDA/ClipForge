@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { ColourHand, wordsOf } from '../src/color/sequenceColorHand.ts'
+import type { HandScreen } from '../src/color/sequenceColorHand.ts'
+import type { Grade } from '../src/color/sequenceColor.ts'
+import type { SequenceDocument } from '../src/sequence/base/sequenceAssembly.ts'
+
+/** The colour while the hand is on it (docs/index.html#cor-tela), without a screen: when it is saved, and when it must not be. */
+const light = (exposure: number): Grade => ({ version: 1, mathVersion: 1, layers: [{ id: 'correcao', type: 'adjust', values: { exposure } }] })
+const start: Grade = { version: 1, mathVersion: 1, layers: [] }
+const versionOf = (...ids: string[]) => ({ segments: ids.map(id => ({ id })), assembly: { segments: ids.map(id => ({ input: { id } })) } }) as unknown as SequenceDocument
+
+function screenOf() {
+  const sent: string[][] = []
+  const hand = new ColourHand()
+  const screen: HandScreen = { scope: 'a', saved: null, start, document: versionOf('a', 'b'), batch: [], ready: true, read: async () => {},
+    build: colours => colours.map(({ id, grade }) => ({ op: 'finish-video', segmentId: id!, settings: { grade } }) as never),
+    send: steps => { sent.push(steps.map(step => { const { segmentId, settings } = step as unknown as { segmentId: string; settings: { grade: Grade | null } }; return `${segmentId} ${settings.grade?.layers[0]?.values?.exposure}` })); return '' } }
+  const show = (change: Partial<HandScreen>) => { Object.assign(screen, change); hand.sync({ ...screen }) }
+  show({})
+  return { sent, hand, show, takes: (grade: Grade) => hand.answer(wordsOf(grade), null) }
+}
+
+test('letting go saves the last colour once, when the server took it, and a drag that came back saves nothing', () => {
+  const { sent, hand, takes } = screenOf()
+  for (const exposure of [1, 2, 3]) { hand.change(light(exposure), false); takes(light(exposure)) }
+  hand.change(light(4), false)
+  hand.release()
+  // The answer about the colour before this one says nothing of it.
+  takes(light(3))
+  assert.deepEqual(sent, [])
+  takes(light(4))
+  assert.deepEqual(sent, [['a 4']])
+  hand.change(light(5), false)
+  hand.change(light(4), false)
+  hand.release()
+  takes(light(4))
+  assert.deepEqual([sent.length, hand.read().held], [1, null])
+})
+
+test('a refused colour is never saved, by letting go or by leaving, and an undo does not leave it in front', () => {
+  const refusal = new Error('não')
+  for (const leave of ['release', 'settle', 'undo'] as const) {
+    const { sent, hand, show } = screenOf()
+    hand.change(light(9), false)
+    hand.answer(wordsOf(light(9)), refusal)
+    if (leave === 'undo') show({ saved: light(1), start: light(1) }); else hand[leave]()
+    assert.deepEqual([sent, Boolean(hand.read().held)], [[], leave === 'release'], leave)
+  }
+})
+
+test('who chooses another segment, or leaves, before the answer has the colour saved where it was made', () => {
+  const { sent, hand, show } = screenOf()
+  hand.change(light(1), false)
+  show({ scope: 'b' })
+  hand.change(light(2), false)
+  hand.settle()
+  assert.deepEqual([sent, hand.read().held], [[['a 1'], ['b 2']], null])
+})
+
+test('while the finishing may still change nothing is saved, and then everything goes in the order it was made', async () => {
+  const { sent, hand, show } = screenOf()
+  show({ ready: false })
+  hand.change(light(1), true)
+  const many = hand.many([{ id: 'a', grade: light(2) }, { id: 'b', grade: light(2) }])
+  assert.deepEqual(sent, [])
+  show({ ready: true })
+  assert.deepEqual([await many, sent], ['', [['a 1'], ['a 2', 'b 2']]])
+})
+
+test('a segment that is gone takes the colour in the hand along, and refuses the one that was accepted for it', async () => {
+  const { sent, hand, show } = screenOf()
+  show({ ready: false })
+  hand.change(light(1), true)
+  show({ document: versionOf('b'), scope: 'b' })
+  assert.equal(hand.read().held, null)
+  show({ ready: true })
+  assert.match(await hand.many([{ id: 'a', grade: light(2) }]), /não está mais na montagem/)
+  assert.deepEqual(sent, [])
+})

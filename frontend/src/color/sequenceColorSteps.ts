@@ -20,7 +20,7 @@ export type GradeSteps = {
   hidden: string[]; uncut: boolean
 }
 
-/** What the card needs to draw one colour, for the panel of the colour and for the stage of the edited video. `whole`: no draft. */
+/** What the card needs to draw one colour, for the area of the colour and for the stage of the edited video. `whole`: no draft. */
 export async function gradeSteps(text: string | null, { clock, frame, moving }: GradeMoment, signal: AbortSignal, whole: boolean, { path, known, keep, maskOf }: GradeTools): Promise<GradeSteps> {
   if (text === null) return { tables: [], effects: [], draft: false, hidden: [], uncut: false }
   let draft = false

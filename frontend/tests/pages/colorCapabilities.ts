@@ -11,8 +11,10 @@ const masks = { maxParts: 8, combine: ['add', 'subtract', 'intersect'], strength
 export const grade: ColorCapabilities = {
   version: 1, mathVersion: 1, maxLayers: 16, maxLayerName: 60, maxCurvePoints: 16, maxKeys: 32, strength: range(0, 1, 1), halation: { values: { strength: range(0, 100, 35), size: range(.2, 3, .6) } }, grain: { values: { amount: range(0, 100, 25) } }, masks, blends: ['normal', 'multiply'], inputs: ['previous', 'base'],
   types: {
-    adjust: { ...nothing, values: { exposure: range(-4, 4), temperature: range(-100, 100), tint: range(-100, 100), ...wheel('lift') },
+    adjust: { ...nothing, values: { exposure: range(-4, 4), contrast: range(.5, 2, 1), saturation: range(0, 2, 1), temperature: range(-100, 100), tint: range(-100, 100), ...wheel('lift') },
       curves: { master: { minX: 0, maxX: 1, minY: 0, maxY: 1, neutral: null, ends: 'extend', minGap: .04, unitX: '', unitY: '' } } },
+    cinematic: { ...nothing, values: { contrast: range(0, 100, 25, 'percent') } },
+    sepia: { ...nothing, values: { amount: range(0, 100, 50, 'percent') } },
     'color-warper': { ...nothing, grids: { hue: { rows: 5, columns: 12, ...range(-60, 60, 0, 'deg') }, saturation: { rows: 5, columns: 12, ...range(.25, 2, 1, 'factor') } } },
     log: { ...nothing, values: { exposure: range(-4, 4) }, options: { profile: { choices: ['s-log3', 'v-log'] } }, first: true, takesStrength: false },
     lut: { ...nothing, options: { role: { choices: ['technical', 'creative'] }, table: { choices: null } } },

@@ -47,5 +47,5 @@ test('a style brings its effects, and without them only the exchange takes mine 
   assert.deepEqual((styleOf(worked, 0, false, known) as Grade).halation, mine.halation)
   // Only the finishing of film is a style too, as long as it does something.
   assert.deepEqual(styleOf(mine, 0, false, known), { version: 1, mathVersion: 1, layers: [], halation: mine.halation })
-  assert.match(styleOf(grade({ grain: { enabled: false } }), 0, false, known) as string, /Não há camada/)
+  assert.match(styleOf(grade({ grain: { enabled: false } }), 0, false, known) as string, /Não há cor para guardar/)
 })

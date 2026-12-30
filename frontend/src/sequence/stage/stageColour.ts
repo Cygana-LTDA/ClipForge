@@ -1,6 +1,6 @@
 /**
  * The colour of a moment of the recording on the stage: the tables that the server makes for the render, applied by the same card and the same shader as the
- * panel of the colour (docs/index.html#cor-tela). What takes a while to arrive shows the last colour of the segment meanwhile.
+ * area of the colour (docs/index.html#cor-tela). What takes a while to arrive shows the last colour of the segment meanwhile.
  */
 import { gradeText, partClock } from '../../color/sequenceColor'
 import type { ColorCapabilities, Grade } from '../../color/sequenceColor'
@@ -9,6 +9,7 @@ import { lastOnes, tableKeeper } from '../../color/sequenceColorLive'
 import { maskAsk } from '../../color/sequenceColorMask'
 import { ColorStage } from '../../color/sequenceColorStage'
 import type { StageMask, StageStep, StageTable } from '../../color/sequenceColorStage'
+import type { HeldColour } from '../../color/colorOnStage'
 import { gradeSteps, readMask } from '../../color/sequenceColorSteps'
 import { RequestError } from '../../shared/projectMedia'
 import type { Recorded } from './stagePlan'
@@ -97,11 +98,20 @@ export class StageColour {
     return this.last.get(whose) ?? []
   }
 
-  /** What changes the colour of this moment, in the order of the render: the one of the whole sequence comes after everything of the segment. */
-  steps(layer: Recorded, sequence: Grade | undefined, at: number, moving: boolean): Step[] {
-    const segment = this.part(layer.finish.grade, layer.clock, layer, at, moving, layer.segmentId)
-    const whole = this.part(sequence, at, layer, at, moving, `sequence ${sequence?.layers.some(item => item.mask) ? layer.segmentId : ''}`)
-    const tone = this.tone(layer)
+  /** The colour in the hand. It is also the last one that was drawn, so nothing blinks between letting go and the table of the saved one. */
+  private inHand(steps: Step[], whose: string) { this.last.set(whose, steps); return steps }
+
+  /**
+   * What changes the colour of this moment, in the order of the render: the one of the whole sequence comes after everything of the segment. `held`: what is
+   * in the hand goes in the place of the saved one.
+   */
+  steps(layer: Recorded, sequence: Grade | undefined, at: number, moving: boolean, held: HeldColour | null = null): Step[] {
+    if (held === 'bare') return []
+    const sequenceKey = `sequence ${sequence?.layers.some(item => item.mask) ? layer.segmentId : ''}`
+    const segment = held?.segmentId === layer.segmentId ? this.inHand(held.steps, layer.segmentId) : this.part(layer.finish.grade, layer.clock, layer, at, moving, layer.segmentId)
+    const whole = held?.segmentId === null ? this.inHand(held.steps, sequenceKey) : this.part(sequence, at, layer, at, moving, sequenceKey)
+    // A new colour takes the place of the old brightness and contrast, and the version still has them while the hand holds it.
+    const tone = held?.segmentId === layer.segmentId ? null : this.tone(layer)
     return !tone ? [...segment, ...whole] : whole.length ? [tone, ...segment, ...whole] : [...segment, tone]
   }
 

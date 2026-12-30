@@ -37,35 +37,52 @@ async function gesture(key: string, how: { ctrl?: boolean; alt?: boolean } = {})
 }
 const alerts = () => page.evaluate<string>('[...document.querySelectorAll("[role=alert]")].filter(item => item.checkVisibility()).map(item => item.textContent).join(" ")')
 
-test('the colour panel stays open, with what was changed in it, when a gesture finishes being saved', { skip }, async () => {
+const light = '[...document.querySelectorAll(".color-simple label")].find(item => item.textContent.startsWith("Luz")).control'
+
+test('what was opened and changed in the colour stays when a gesture finishes being saved, and is saved after it', { skip }, async () => {
+  await open('&colour', 25)
+  await page.click(lane(0))
+  await page.evaluate(recordingAt(25))
+  await page.evaluate('window.hold = true')
+  await page.key('b', { ctrl: true })
+  await page.evaluate('location.hash = "editing-color"')
+  await page.click(button('Mais controles'))
+  await page.evaluate(`void (${light}.mark = 1, ${light}.focus())`)
+  await page.key('ArrowUp')
+  const now = await page.evaluate<string>(`${light}.value`)
+  assert.notEqual(now, '0')
+  await page.evaluate('window.letGo()')
+  await page.until('window.saved().segments.length === 4 && window.saved().assembly.segments.some(({ videoFinish }) => videoFinish?.settings.grade)')
+  await page.settle()
+  assert.deepEqual(await page.evaluate(`[${light}.mark, ${light}.value, Boolean(document.querySelector('.color-groups'))]`), [1, now, true])
+})
+
+test('the second half of a cut that is still being saved has the colour of its piece until it exists', { skip }, async () => {
   await open('&colour', 25)
   await page.evaluate('window.hold = true')
   await page.key('b', { ctrl: true })
   await page.evaluate('location.hash = "editing-color"')
-  await page.click(`[...document.querySelectorAll('.color-section button')].filter(item => item.textContent === 'Abrir a cor')[0]`)
-  const light = `[...document.querySelectorAll('.color-panel [role=slider], .color-panel input')].find(item => /Exposição/.test(item.getAttribute('aria-label') ?? item.labels?.[0]?.textContent ?? ''))`
-  await page.click(light)
-  await page.key('ArrowUp')
-  const now = await page.evaluate<string>(`${light}.value ?? ${light}.getAttribute('aria-valuenow')`)
-  await page.evaluate('window.letGo()')
-  await page.until('window.saved().segments.length === 4')
+  const piece = 'document.querySelector(".color-adjust h3")?.textContent ?? ""'
+  await page.until(`${piece}.startsWith('Trecho 3')`)
   await page.settle()
-  assert.ok(await page.evaluate('document.querySelector(".color-panel")?.open'))
-  assert.equal(await page.evaluate(`${light}.value ?? ${light}.getAttribute('aria-valuenow')`), now)
-  assert.match(await page.evaluate<string>('document.querySelector(".color-panel").textContent'), /não gravad|não salv/i)
+  assert.match(await page.evaluate(piece), /^Trecho 3/)
+  await page.evaluate('window.letGo()')
+  await page.until(`${piece}.startsWith('Trecho 4')`)
 })
 
-test('the colour panel closes only when its segment does not exist any more, and says so', { skip }, async () => {
+test('the colour goes to another segment when its own does not exist any more', { skip }, async () => {
   await open('&colour', 25)
   await page.click(lane(2))
-  await page.evaluate('window.hold = true')
-  await page.key('Delete')
   await page.evaluate('location.hash = "editing-color"')
-  await page.click(`[...document.querySelectorAll('.color-section button')].filter(item => item.textContent === 'Abrir a cor')[2]`)
-  await page.until('document.querySelector(".color-panel")?.open')
-  await page.evaluate('window.letGo()')
-  await page.until('!document.querySelector(".color-panel")')
-  assert.match(await alerts(), /painel de cor fechou: o trecho «fonte\.mp4» não existe mais/)
+  await page.until('document.querySelector(".color-adjust h3")?.textContent.startsWith("Trecho 3")')
+  await page.evaluate('document.activeElement.blur()')
+  await page.key('Delete')
+  await page.until('window.saved().segments.length === 2 && !document.querySelector(".timeline-saving")')
+  await page.until('/^Trecho [12] /.test(document.querySelector(".color-adjust h3").textContent)')
+  await page.evaluate(`${light}.focus()`)
+  await page.key('ArrowUp')
+  await page.until('window.saved().assembly.segments.some(({ videoFinish }) => videoFinish?.settings.grade)')
+  assert.equal(await page.evaluate('document.querySelector(".color-adjust [role=alert]")'), null)
 })
 
 test('the name of another version and what was filled in to check this one stay when a cut is saved', { skip }, async () => {

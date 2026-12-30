@@ -49,18 +49,17 @@ export default function ColorExport({ path, grade, clock, frame, sizes, name, di
     setBusy(false)
   }
   return <section className="color-shelf" aria-label="Exportar a cor">
-    <h3>Exportar em .cube</h3>
-    <p className="color-note">Leva esta cor para outro programa de edição, do jeito que está na tela, gravada ou não.</p>
-    {placed.length ? <p>Um arquivo .cube não guarda lugar na imagem. {placed.map(layer => `«${layerTitle(layer)}»`).join(' e ')} {placed.length === 1 ? 'tem' : 'têm'} máscara: tire a máscara ou desligue {placed.length === 1 ? 'a camada' : 'as camadas'} para exportar o resto.</p> : !text ? <p>Não há cor para exportar: nenhuma camada está ligada.</p> : <>
+        <p className="color-note">Leva esta cor para outro programa de edição, do jeito que está na tela, num arquivo .cube.</p>
+    {placed.length ? <p>Um arquivo .cube não guarda lugar na imagem. {placed.map(layer => `«${layerTitle(layer)}»`).join(' e ')} {placed.length === 1 ? 'vale' : 'valem'} só numa parte: desligue {placed.length === 1 ? 'esse ajuste' : 'esses ajustes'} em «Tudo o que está aplicado» para levar o resto.</p> : !text ? <p>Não há cor para levar: nenhum ajuste está ligado.</p> : <>
       <label>Tamanho da tabela<select value={size} onChange={event => setSize(Number(event.target.value))}>
         {sizes.map(points => <option key={points} value={points}>{points} pontos{{ 17: ' (leve, menos precisa)', 33: ' (a maioria dos programas lê)', 65: ' (mais precisa)', 129: ' (para conversões; poucos programas leem)' }[points]}</option>)}
       </select></label>
       {moving && <p>A cor se move. O arquivo leva a do quadro {frame}, que está na tela.</p>}
       {!ready ? <p className="color-note" role="status">Conferindo o que fica de fora…</p> : answer.error ? <p className="color-bad" role="alert">{answer.error}</p> : answer.notices.length > 0 ? <>
-        <p>O que saber antes:</p><ul className="color-notices">{answer.notices.map((notice, index) => <li key={index}>{title(notice.layerId)}{notice.code === 'animation' ? 'A animação não vai: uma LUT guarda um momento só.' : notice.message}</li>)}</ul></>
+        <p>O que saber antes:</p><ul className="color-notices">{answer.notices.map((notice, index) => <li key={index}>{title(notice.layerId)}{notice.code === 'animation' ? 'A mudança com o tempo não vai: o arquivo guarda um momento só.' : notice.message}</li>)}</ul></>
         : <p className="color-note">Nada fica de fora: a tabela leva a cor inteira.</p>}
       {imported && <label className="assembly-check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
-        <span>Conferi: a licença da LUT importada deixa repassar o resultado</span></label>}
+        <span>Conferi: a licença do arquivo de cor importado deixa repassar o resultado</span></label>}
       <button type="button" className="secondary" disabled={disabled || busy || !ready || (imported && !confirmed)} onClick={() => void save()}>{busy ? 'Exportando…' : 'Exportar .cube'}</button>
     </>}
     {note.text && <p className={note.bad ? 'color-bad' : 'color-note'} role={note.bad ? 'alert' : 'status'}>{note.text}</p>}
