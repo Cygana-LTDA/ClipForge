@@ -28,7 +28,7 @@ def test_quem_recebe_uma_ficha_pode_mudar_a_sua():
     a=acervo.fichas(); a[-1]['descricao']['genero'].append('valsa'); assert 'valsa' not in acervo.fichas()[-1]['descricao']['genero']
 def test_listar_exemplo_e_json(tmp_path,capsys):
     assert lista.filtra('musica','canal_que_nao_existe')==[] and {'patinho','fundo_mar'}<={d['id'] for d in lista.filtra('som','pixel')}      # do canal ou livre
-    assert lista.filtra(busca='RELÓGIO')==lista.filtra(busca='relogio')!=[] and [d['id'] for d in lista.filtra(busca='vibrafone')]==['cygana_assalto']
+    assert lista.filtra(busca='RELÓGIO')==lista.filtra(busca='relogio')!=[] and {d['id'] for d in lista.filtra(busca='vibrafone')}=={'atomx_faroeste','cygana_assalto','lotus_bossa_de_espera','lotus_obrigado'}
     assert comandos.main(['listar','--tipo','som','--busca','telefone'])==0; s=capsys.readouterr().out; assert 'telefone_de_mesa' in s and 'musica' not in s
     assert comandos.main(['exemplo','patinho','hd_por_dentro'])==0; s=capsys.readouterr().out; assert '"som": "patinho:minimo"' in s and 'python -m audio tema hd_por_dentro 20 tema.wav' in s
     assert comandos.main(['exemplo','patino'])==1 and 'Parecidos: patinho' in capsys.readouterr().out

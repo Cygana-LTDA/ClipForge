@@ -211,6 +211,8 @@ def test_no_real_card_carries_the_folder_of_the_user_or_an_invented_approval(rea
     said = {c["id"]: (c["approval"]["words"], c["approval"]["date"]) for e in real.values() for c in e.items if c["approval"]}
     assert said == {"pixelstudio/track/irisac_orquestra": ("Gostei da terceira", "2026-12-23"), "pixelstudio/track/cygana_assalto": ("B", "2026-12-24"),
                     "pixelstudio/track/hd_por_dentro": ("Aprovado a musica", "2026-12-28"),
+                    "pixelstudio/track/atomx_faroeste": ("Aprovados", "2026-12-28"),
+                    "pixelstudio/track/lotus_obrigado": ("Salva os assets", "2026-12-29"), "pixelstudio/track/lotus_bossa_de_espera": ("Salva os assets", "2026-12-29"),
                     # the pieces of the P1 proof that were not in the library yet
                     **{f"pixelstudio/object/{n}": ("Eu gostei dos assets desse daqui", "2026-12-25") for n in ("bacia", "desenho_buque_girassois")}}
 
@@ -223,7 +225,8 @@ def test_the_sounds_made_by_code_are_found_in_portuguese(real):
     assert all("/sound/" in i for i in ids("barulho")[:20]) and "pixelstudio/track/cygana_assalto" in ids("musica cygana")
     # a track is chosen by someone who cannot listen: by genre, mood, instrument and use
     tracks = lambda text: [i for i in ids(text) if i.startswith("pixelstudio/track/")]
-    assert ids("música engraçada de suspense") == ["pixelstudio/track/cygana_assalto"] == tracks("praia") == tracks("vibrafone") == tracks("detetive")
+    assert ids("música engraçada de suspense") == ["pixelstudio/track/cygana_assalto"] == tracks("praia") == tracks("detetive")
+    assert tracks("faroeste") == ["pixelstudio/track/atomx_faroeste"] and set(tracks("vibrafone")) == {f"pixelstudio/track/{n}" for n in ("atomx_faroeste", "cygana_assalto", "lotus_bossa_de_espera", "lotus_obrigado")}
     assert tracks("romântica") == ["pixelstudio/track/irisac_orquestra"] == tracks("música com violino") == tracks("música para um pedido")
     assert all(c["license"] == "ClipForge" and "sem amostra" in c["summary"] for c in cards if c["module"] == "pixelstudio" and c["kind"] in ("sound", "track"))
 

@@ -16,7 +16,7 @@ from audio.compor import partitura as C
 from audio.editar import pista
 from audio.comandos import sons,acervo as lista_acervo
 IMPRESSOES=os.path.join(P,'tests','sons.json'); TEMPOS=json.load(open(os.path.join(P,'tests','tempos.json'),encoding='utf-8')); PISO=-75.; FOLGA=.25
-LISTAS={'cygana_assalto':'cygana_nao_pisca','irisac_orquestra':'irisac_casa_comigo'}      # a trilha de hd_por_dentro é montada pela própria história (trilha.py), sem lista
+LISTAS={'atomx_faroeste':'atomx_duelo_no_galpao','cygana_assalto':'cygana_nao_pisca','irisac_orquestra':'irisac_casa_comigo','lotus_bossa_de_espera':'lotus_nao_aconteceu_nada','lotus_obrigado':'lotus_ultima_ligacao'}      # a trilha de hd_por_dentro é montada pela própria história (trilha.py), sem lista
 FICHAS=[d for d in acervo.fichas() if d['tipo']=='som']; REFS=[f"{d['id']}:{v}" if v else d['id'] for d in FICHAS for v in d.get('variantes',[''])]; MUSICAS=[d['id'] for d in acervo.fichas() if d['tipo']=='musica']
 
 def impressao(x,fatias=6):
