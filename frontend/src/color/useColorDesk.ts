@@ -48,7 +48,7 @@ export type ColorDeskProps = {
   stage: ColourOnStage
   /** Saves them as one step to undo. The answer is why it was not done, or an empty text. */
   onSave: (steps: Operation[], document: SequenceDocument | null) => string
-  onHold: (settle: (() => boolean) | null) => void
+  onHold: (settle: (() => boolean) | null, takeBack?: () => boolean) => void
 }
 
 const has = (document: SequenceDocument, id: string) => document.segments.some(item => item.id === id)

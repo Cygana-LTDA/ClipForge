@@ -22,6 +22,9 @@ export class RequestError extends Error {
   }
 }
 
+/** What to say of a request that failed. A browser says only, in English, that nobody answered. */
+export const reasonToTell = (reason: unknown) => reason instanceof TypeError ? 'O ClipForge não respondeu. Veja se ele está aberto neste computador e tente de novo.' : (reason as Error).message
+
 /** The API read the request and said no, as opposed to being offline, busy or broken. */
 export function isRefusal(error: unknown) {
   return error instanceof RequestError && error.status >= 400 && error.status < 500 && ![408, 425, 429].includes(error.status)

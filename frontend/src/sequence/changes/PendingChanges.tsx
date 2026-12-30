@@ -11,12 +11,13 @@ import './changes.css'
 /** What was changed and not saved yet. It is there in every area while something waits, so no change is forgotten behind a tab. */
 export default function PendingChanges({ changes, onReload }: { changes: Changes; onReload: () => Promise<void> }) {
   const desk = useDesk()
-  const { list, preview, busy, failure, refused, refusal, document } = changes
+  const { list, preview, busy, failure, refused, refusal, document, unable } = changes
   // A gesture on its way says nothing here: the timeline already shows it.
-  const shows = list.length > 0 || failure
+  const shows = list.length > 0 || failure || unable
   const documents = [document, changes.saved.document]
   // Always the same element: the keyboard goes to it when a change is made, and would be lost if it gave its place to another.
   return <section className={shows ? 'pending-changes' : 'visually-hidden'} id="sequence-batch" tabIndex={-1} aria-label="Mudanças que ainda não foram gravadas">
+    {unable && <p role="alert">{unable}</p>}
     {shows && <>
       {list.length > 0 && <>
         <strong>{list.length === 1 ? '1 mudança espera' : `${list.length} mudanças esperam`}</strong>

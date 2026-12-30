@@ -5,7 +5,7 @@ import CandidateReviewPanel from '../clip/CandidateReviewPanel'
 import EditingSequence from '../sequence/EditingSequence'
 import { ShelfPanel } from '../sequence/desk/DeskPanel'
 import { DeskContext } from '../sequence/desk/sequenceDesk'
-import { API, request } from '../shared/projectMedia'
+import { API, reasonToTell, request } from '../shared/projectMedia'
 import type { Job, Project } from '../shared/projectMedia'
 import NewCutForm from './cuts/NewCutForm'
 import ProjectCuts from './cuts/ProjectCuts'
@@ -18,10 +18,12 @@ import { plainReason } from '../shared/plainReason'
 
 const activeJob = (job: Job) => job.status === 'queued' || job.status === 'running'
 
-export default function ProjectEditor({ projectId, picker, onChanged }: {
+export default function ProjectEditor({ projectId, picker, failure, onChanged }: {
   projectId: string; onChanged: () => Promise<void>
   /** The choice of another project, on the top of the screen. */
   picker?: ReactNode
+  /** The list of the projects did not come. Without the project either, one notice is about both. */
+  failure?: ReactNode
 }) {
   const path = '/projects/' + projectId
   const [project, setProject] = useState<Project | null>(null)
@@ -52,7 +54,7 @@ export default function ProjectEditor({ projectId, picker, onChanged }: {
     const controller = new AbortController()
     // Preview and processing state must correspond to the selected project.
     // oxlint-disable-next-line react/set-state-in-effect
-    void load(controller.signal).catch(reason => { if (!controller.signal.aborted) setLoadError((reason as Error).message) })
+    void load(controller.signal).catch(reason => { if (!controller.signal.aborted) setLoadError(reasonToTell(reason)) })
     return () => controller.abort()
   }, [load])
 
@@ -73,7 +75,7 @@ export default function ProjectEditor({ projectId, picker, onChanged }: {
         await load(controller.signal)
         if (!controller.signal.aborted) await onChanged()
       } catch (reason) {
-        if (!controller.signal.aborted) { setJob(null); setError((reason as Error).message) }
+        if (!controller.signal.aborted) { setJob(null); setError(reasonToTell(reason)) }
       }
     }, 1200)
     return () => { controller.abort(); window.clearTimeout(timer) }
@@ -91,8 +93,14 @@ export default function ProjectEditor({ projectId, picker, onChanged }: {
     setError('')
     setMessage('')
     try { await action() }
-    catch (reason) { setError((reason as Error).message) }
+    catch (reason) { setError(reasonToTell(reason)) }
     finally { setBusy(false) }
+  }
+
+  /** The API may have been closed when the page was opened. */
+  async function again() {
+    setLoadError('')
+    await Promise.all([load().catch(reason => setLoadError(reasonToTell(reason))), onChanged()])
   }
 
   async function refresh() {
@@ -120,7 +128,7 @@ export default function ProjectEditor({ projectId, picker, onChanged }: {
 
   if (!project) return <div className="editor-desk">
     <DeskHeader state={state} picker={picker} ready={false} />
-    {loadError ? <p className="notice error" role="alert">{loadError}</p> : <p className="workspace-loading" role="status">Carregando projeto…</p>}
+    {loadError ? <div className="notice error"><span role="alert">O projeto não abriu. {loadError}</span><button type="button" className="secondary" onClick={() => void again()}>Tentar de novo</button></div> : <p className="workspace-loading" role="status">Carregando projeto…</p>}
   </div>
 
   const clips = project.clips ?? []
@@ -133,6 +141,7 @@ export default function ProjectEditor({ projectId, picker, onChanged }: {
     : renderJob && (area !== 'cuts' || panel !== 'renders') ? { job: renderJob, name: 'Gerando um corte', tool: 'renders' } : null
 
   return <DeskContext value={desk}>
+    {failure}
     <EditorDesk project={project} state={state} picker={picker} notices={<>
       {(error || message) && <div className={error ? 'notice error' : 'notice'} role={error ? 'alert' : 'status'}>{error || message}</div>}
       {away && <div className="desk-working"><progress aria-hidden="true" max={100} value={away.job.progress} /><span>{away.name} · {away.job.status === 'queued' ? 'na fila' : `${away.job.progress}%`}</span>

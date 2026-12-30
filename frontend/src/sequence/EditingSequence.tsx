@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { beforeLeaving, readLocation, subscribeLocation } from '../shared/navigation'
-import { isRefusal, request } from '../shared/projectMedia'
+import { isRefusal, reasonToTell, request } from '../shared/projectMedia'
 import type { Clip } from '../shared/projectMedia'
 import type { RevisionInfo, SequenceRevision } from './base/sequenceAssembly'
 import { useEditorActivity } from '../shared/editorActivity'
@@ -51,7 +51,7 @@ export default function EditingSequence({ projectId, clips, codec }: { projectId
       if (asks && data.currentRevisionId !== latest.current?.currentRevisionId) beforeLeaving(show, { overtaken: true })
       else show()
     } catch (reason) {
-      if (!signal?.aborted) setLoadFailure((reason as Error).message)
+      if (!signal?.aborted) setLoadFailure(reasonToTell(reason))
     }
   }, [path])
 

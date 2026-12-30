@@ -67,6 +67,25 @@ test('a colour in the hand goes before the cut, which gets it on both halves, an
   assert.equal(await page.evaluate(`${light}.value`), now)
 })
 
+test('with a colour that waits, «Refazer» says why it does nothing, and «Desfazer» takes the colour away', { skip }, async () => {
+  await open('&colour&unread#editing-color', '.color-simple')
+  const light = '[...document.querySelectorAll(".color-simple input[type=range]")][0]'
+  const act = (tool: string) => page.click(`document.querySelector(".desk-actions [data-tool=${tool}]")`)
+  await page.evaluate('window.asked = []; window.hold = true')
+  // Nobody knows yet how the version before is, so the colour cannot be made over it.
+  await act('undo')
+  await page.evaluate(`${light}.focus()`)
+  await page.key('ArrowRight')
+  assert.notEqual(await page.evaluate(`${light}.value`), '0')
+  await act('redo')
+  assert.match(await text('#sequence-batch [role=alert]'), /ainda está sendo gravado/)
+  await act('undo')
+  await page.evaluate('window.letGo()')
+  await page.until('!document.querySelector(".timeline-saving")')
+  await page.settle()
+  assert.equal(await page.evaluate(`window.asked.flatMap(({ operations }) => operations.map(({ op }) => op)).join() + ' ' + ${light}.value`), 'undo 0')
+})
+
 test('clicking an item of the timeline opens its options', { skip }, async () => {
   await open()
   await page.click('document.querySelectorAll(".timeline-lane[data-kind=audio] .timeline-item")[1]')

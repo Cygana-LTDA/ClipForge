@@ -40,7 +40,7 @@ Abra **Só uma parte da imagem**. Ela faz um ajuste novo só para a parte, e o r
 
 1. Desenhe a janela na imagem; depois arraste-a, ou use as setas nas alças.
 2. Abra **Ver a parte escolhida**: branco é onde o ajuste age. Só então mexa na cor.
-3. Depois de seguir um rosto, confira alguns quadros. Vá a cada intervalo de **O rosto não foi visto** e, se precisar, mova a janela ali: isso marca um ponto no tempo.
+3. Depois de seguir um rosto, toque o trecho e confira a janela: ela pode seguir outra coisa sem o programa perceber. No lugar errado, pare ali, ponha a janela no rosto e use de novo **Seguir o rosto desta janela**. Vá também a cada intervalo de **O rosto não foi visto** e, se precisar, mova a janela ali: isso marca um ponto no tempo.
 4. Confira a borda em **Ver como sai no vídeo**. A da prévia é aproximada.
 
 Seguir o rosto e recortar a pessoa vão para a fila da máquina; a tela diz antes quanto levam, e dá para cancelar. O recorte é feito uma vez por trecho.

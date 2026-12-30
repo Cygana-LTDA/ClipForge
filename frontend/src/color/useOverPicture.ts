@@ -23,6 +23,8 @@ export function useOverPicture({ path, known, whole, segmentId, grade, layer, ta
   const [dropNote, setDropNote] = useState('')
   const [partId, setPartId] = useState('')
   const [drawing, setDrawing] = useState(false)
+  /** The window that has just followed a face: whoever asked has to look at it. */
+  const [followedId, setFollowedId] = useState('')
   const [seesMask, setSeesMask] = useState(false)
   const [uncut, setUncut] = useState(false)
   const [renewed, setRenewed] = useState(0)
@@ -34,7 +36,7 @@ export function useOverPicture({ path, known, whole, segmentId, grade, layer, ta
   /** Leaves what was being done over the picture. */
   const rest = useCallback(() => { setDropping(false); setDrawing(false); setDropNote('') }, [])
   /** The same, and whatever was chosen of a mask: another adjustment, or another segment, is on the screen now. */
-  const clear = () => { setPartId(''); rest(); setSeesMask(false) }
+  const clear = () => { setPartId(''); setFollowedId(''); rest(); setSeesMask(false) }
   const reading = useRef<AbortController | null>(null)
   // Whoever puts the dropper down, by any way, no longer wants the colour that is being read.
   useEffect(() => () => reading.current?.abort(), [dropping, segmentId])
@@ -87,8 +89,9 @@ export function useOverPicture({ path, known, whole, segmentId, grade, layer, ta
       : now ? changeLayer(colour, into.id, item => addPart(item, { ...face, id: enteredPart })) : withCorrection(colour, addPart(into, { ...face, id: enteredPart }), known)))
     onChoose(into.id)
     setPartId(enteredPart)
+    setFollowedId(enteredPart)
   }
 
-  return { masks, masked, part, holding, setPartId, dropping, setDropping, dropNote, setDropNote, drawing, setDrawing, seesMask, setSeesMask, uncut, setUncut, renewed, setPictureSize, rest, clear, drop, cut, follow }
+  return { masks, masked, part, justFollowed: Boolean(part) && part!.id === followedId, holding, setPartId, dropping, setDropping, dropNote, setDropNote, drawing, setDrawing, seesMask, setSeesMask, uncut, setUncut, renewed, setPictureSize, rest, clear, drop, cut, follow }
 }
 export type OverPicture = ReturnType<typeof useOverPicture>

@@ -5,7 +5,7 @@
  * and comes first in the list of stretches. `?music`: a song that repeats to the end, below everything; `?music=20` begins at 20 s. `?colour`: the area Cor works, with the answers of colorServer.ts. `window.refuse`: what the server answers to the next change,
  * as an error. `window.drop`: the next one does not reach it. `window.hold`: they wait until `window.letGo()`. `window.overtake()`: another version is
  * saved somewhere else. `window.files`: the files that the server has, by their path, as addresses that the page opens; `window.away`: it does not answer at all.
- * `?files`: `sessionStorage.files` has them before the page opens. `?soft`: the first stretch has its own picture, blurred, behind it. `?logo`: the image of `?layers` is a PNG.
+ * `?unread`: the first version, which «Desfazer» brings back, is only read after `window.letGo()`. `?files`: `sessionStorage.files` has them before the page opens. `?soft`: the first stretch has its own picture, blurred, behind it. `?logo`: the image of `?layers` is a PNG.
  * `?captions`: the first stretch has two captions, and the second one a caption made of what was said. The animation of `?layers` has 90 frames saved, and `window.drawn` is what was asked to be
  * drawn of it: it waits in the queue until `window.draw()` says how it goes.
  */
@@ -139,6 +139,7 @@ window.fetch = async (url, init) => {
   if (path === '/projects/p/sequence/current') { current = Number((JSON.parse(init!.body as string) as { revisionId: string }).revisionId.slice(1)); return Response.json({}) }
   if (path === '/projects/p/sequence/revisions') return Response.json({ error: 'Dê outro nome.' }, { status: 400 })
   const revision = /^\/projects\/p\/sequence\/revisions\/r(\d+)$/.exec(path)
+  if (revision && revision[1] === '1' && query.has('unread')) await new Promise<void>(resolve => held.push(resolve))
   if (revision) return Response.json({ revision: versionOf(Number(revision[1])), document: versions[Number(revision[1]) - 1].document })
   if (query.has('words') && /\/transcripts$/.test(path)) return Response.json([{ id: 'w', contentHash: 'h', wordCount: 2, isCurrent: true }])
   if (query.has('words') && path.includes('/transcripts/w/words')) return Response.json({ words: [{ index: 0, startSeconds: 12, endSeconds: 12.5, text: 'olha' }, { index: 1, startSeconds: 12.6, endSeconds: 13, text: 'isso' }] })

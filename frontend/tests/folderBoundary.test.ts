@@ -100,6 +100,8 @@ const USED_BY_THE_COLOR: Record<string, string> = {
   'sequence/base/sequenceReviewApi': 'ReviewJob jsonPost reviewIsActive reviewStatusText',
   'shared/navigation': 'keepWork projectPath staysOnPage',
   'sequence/base/sequenceEasing': 'sampleKeys',
+  // Where a face was lost is said with the times of the ruler, which have one home.
+  'sequence/base/sequenceTime': 'spanText',
   // The same icons as the tools of the other areas.
   'sequence/tools/ToolIcon': 'ToolIcon',
   'sequence/tools/toolIcons': 'ToolIconName',

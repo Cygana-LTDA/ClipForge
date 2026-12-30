@@ -59,9 +59,35 @@ test('who asks to go on is told whether the colour is saved: nothing goes in fro
   assert.deepEqual([hand.settle(), sent], [true, [['1 true']]])
   show({ ready: false })
   hand.change(light(2), true)
-  assert.deepEqual([hand.settle(), hand.read().waits], [false, true])
+  // It stays on the screen meanwhile, and goes without the answer of the preview.
+  assert.deepEqual([hand.settle(), hand.read().held], [false, light(2)])
   show({ ready: true })
-  assert.deepEqual([hand.settle(), hand.read().waits, sent.length], [true, false, 2])
+  assert.deepEqual([hand.settle(), hand.read().held, sent.length], [true, null, 2])
+})
+
+test('undoing takes away the colour that still waits, which is never saved, and with nothing waiting it is of a version', () => {
+  const { sent, hand, show } = screenOf()
+  show({ ready: false })
+  hand.change(light(1), true)
+  // The second one is over the first, and gives it back.
+  hand.change(light(2), false)
+  assert.deepEqual([hand.takeBack(), hand.read().held], [true, light(1)])
+  assert.deepEqual([hand.takeBack(), hand.read().held], [true, null])
+  show({ ready: true })
+  assert.deepEqual([hand.takeBack(), sent], [false, []])
+  hand.change(light(3), false)
+  assert.deepEqual([hand.takeBack(), sent], [false, [['a 3']]])
+})
+
+test('a colour that waits for another segment goes before the one of the hand', () => {
+  const { sent, hand, show } = screenOf()
+  show({ ready: false })
+  hand.change(light(1), true)
+  show({ scope: 'b' })
+  hand.change(light(2), true)
+  hand.settle()
+  show({ ready: true })
+  assert.deepEqual(sent, [['a 1'], ['b 2']])
 })
 
 test('a refused colour is never saved, by letting go or by leaving, and an undo does not leave it in front', () => {

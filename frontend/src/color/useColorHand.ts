@@ -54,8 +54,8 @@ export function useColorHand({ scope, saved, start, document, batch, most, ready
   /** Whether the colour is on the screen. Out of it nothing stays in the hand. */
   shown: boolean
   onSave: (steps: Operation[], document: SequenceDocument | null) => string
-  /** What lets go of the hand for whoever leaves, or null. */
-  onHold: (settle: (() => boolean) | null) => void
+  /** What lets go of the hand for whoever goes on, and what takes away the colour that still waits; or null. */
+  onHold: (settle: (() => boolean) | null, takeBack?: () => boolean) => void
 }) {
   const { format } = useSequenceScreen()
   const [hand] = useState(() => new ColourHand())
@@ -80,7 +80,7 @@ export function useColorHand({ scope, saved, start, document, batch, most, ready
   // Only what was taken is let go: the form of another area may hold the same hand.
   useEffect(() => {
     if (!holds) return
-    holding.current(() => hand.settle())
+    holding.current(() => hand.settle(), () => hand.takeBack())
     return () => holding.current(null)
   }, [hand, holds])
 
@@ -93,7 +93,7 @@ export function useColorHand({ scope, saved, start, document, batch, most, ready
       hand.change(next, !(held && isTyped(held)) && !pressed.mouse && !pressed.keys.size)
     },
     /** A change over the colour of this very moment, by something that took a while: it is a step of its own. */
-    update(change: (grade: Grade) => Grade) { const next = change(hand.now); hand.settle(); hand.change(next, true) },
+    update(change: (grade: Grade) => Grade) { const next = change(hand.now); hand.settle(true); hand.change(next, true) },
   }), [state, hand, pressed])
 }
 export type ColorHand = ReturnType<typeof useColorHand>

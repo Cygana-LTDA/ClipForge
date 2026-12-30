@@ -190,6 +190,7 @@ function Results(props: Props) {
       <button type="button" className="mini-button" onClick={auto.back}>Mudar as marcas</button>
       {found.some(item => item.answer.status === 'failed' || auto.stale(item)) && <button type="button" className="mini-button" onClick={() => void auto.measure()}>Medir de novo</button>}
     </div>
+    {proposed && auto.task === 'skin' && auto.area === FACE && <p className="color-note">A janela seguiu o rosto sozinha, e pode ter pegado um reflexo ou largado o rosto no meio sem o programa perceber. Depois de aceitar, confira no vídeo. Se estiver no lugar errado, ponha a janela no rosto e use «Seguir o rosto desta janela».</p>}
     {proposed && <p className="color-note">Nada muda até você aceitar. Depois dá para mudar, desligar ou desfazer.</p>}
   </>
 }

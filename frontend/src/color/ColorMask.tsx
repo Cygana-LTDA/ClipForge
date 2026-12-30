@@ -7,6 +7,7 @@ import { addPart, asLayer, changePart, combineNames, dropKeys, fromLayer, gapRea
 import type { MaskCapabilities, MaskKind, MaskPart } from './sequenceColorMask'
 import { STRENGTH } from './sequenceColor'
 import type { ColorLayer } from './sequenceColor'
+import { spanText } from '../sequence/base/sequenceTime'
 import { followTime } from './useSegmentWork'
 import type { SegmentWork } from './useSegmentWork'
 
@@ -14,6 +15,10 @@ type Props = {
   layer: ColorLayer; known: MaskCapabilities; clock: number; change: (layer: ColorLayer) => void
   /** The segment, in frames, and where it begins on the clock of the keys. */
   offset: number; length: number; onGo: (frame: number) => void
+  /** Where the segment begins in the video, to say a moment as the ruler of the timeline does. */
+  start: number
+  /** The window has just followed a face, and nobody looked at it yet. */
+  justFollowed: boolean
   chosen: MaskPart | undefined; onChoose: (id: string) => void
   /** The next drag over the picture makes the window. */
   drawing: boolean; onDrawing: (on: boolean) => void
@@ -77,7 +82,7 @@ export default function ColorMask(props: Props) {
   </div>
 }
 
-function Part({ part, kind, title, first, layer, known, clock, change, offset, length, onGo, drawing, onDrawing, dropping, onDropping, dropNote, uncut, onCut, onFollow, work }: Props & { part: MaskPart; kind: MaskKind; title: string; first: boolean }) {
+function Part({ part, kind, title, first, layer, known, clock, change, offset, length, start, justFollowed, onGo, drawing, onDrawing, dropping, onDropping, dropNote, uncut, onCut, onFollow, work }: Props & { part: MaskPart; kind: MaskKind; title: string; first: boolean }) {
   const put = (next: MaskPart) => change(changePart(layer, part.id, () => next))
   const editing: LayerEditing = { layer: asLayer(part), clock, change: next => put(fromLayer(next)), canMove: kind.keys ? length <= known.maxMovingFrames : null }
   const control = (name: string) => kind.values[name] && <ColorControl key={name} {...editing} name={name} spec={kind.values[name]} label={maskControlNames[name] ?? name} scale={maskScale(kind.values[name])} />
@@ -96,10 +101,11 @@ function Part({ part, kind, title, first, layer, known, clock, change, offset, l
         : `Na imagem, arraste a janela ou use as setas do teclado nas alças.${kind.points ? ' Delete tira o ponto escolhido.' : ''}`}</p>
       {part.type === 'ellipse' && <>
         <div className="color-row"><button type="button" className="secondary" disabled={busy} onClick={() => onFollow(true)}>Seguir o rosto desta janela</button></div>
-        <p className="color-note">Ponha a janela no rosto antes. Ela segue o rosto <strong>deste quadro até o fim do trecho</strong>. Leva {followTime(length - (clock - offset))}, mais a espera na fila. Confira depois em alguns quadros: algo que passa na frente do rosto pode desviar a janela.</p>
+        <p className="color-note">Ponha a janela no rosto antes. Ela segue o rosto <strong>deste quadro até o fim do trecho</strong>. Leva {followTime(length - (clock - offset))}, mais a espera na fila.</p>
         <ColorWork mode="mask-follow" work={work} />
+        {justFollowed && !busy && <div className="color-card is-warning" role="status"><p><strong>Confira a janela no vídeo.</strong> Ela pode ter seguido um reflexo, ou largado o rosto no meio, sem o programa perceber. Toque o trecho e olhe. Se ela estiver no lugar errado, pare nesse momento, ponha a janela no rosto e use de novo <strong>Seguir o rosto desta janela</strong>.</p></div>}
       </>}
-      <WindowKeys part={part} kind={kind} editing={editing} put={put} clock={clock} offset={offset} length={length} onGo={onGo} title={title} />
+      <WindowKeys part={part} kind={kind} editing={editing} put={put} clock={clock} offset={offset} length={length} start={start} onGo={onGo} title={title} />
     </>}
     {part.type === 'range' && <>
       <div className="color-white"><button type="button" className="mini-button" aria-pressed={dropping} onClick={() => onDropping(!dropping)}>Conta-gotas da cor</button>
@@ -122,7 +128,7 @@ function Part({ part, kind, title, first, layer, known, clock, change, offset, l
 }
 
 /** The window along the time. A face that was followed has dozens of keys, so they are walked through and not listed. */
-function WindowKeys({ part, put, clock, offset, length, onGo, title, kind, editing }: { part: MaskPart; kind: MaskKind; editing: LayerEditing; put: (part: MaskPart) => void; clock: number; offset: number; length: number
+function WindowKeys({ part, put, clock, offset, length, start, onGo, title, kind, editing }: { part: MaskPart; kind: MaskKind; editing: LayerEditing; put: (part: MaskPart) => void; clock: number; offset: number; length: number; start: number
   onGo: (frame: number) => void; title: string }) {
   const frames = keyFrames(part)
   const inside = frames.filter(frame => frame >= offset && frame < offset + length)
@@ -142,6 +148,6 @@ function WindowKeys({ part, put, clock, offset, length, onGo, title, kind, editi
       </div></>}
     {part.unseen && part.unseen.length > 0 && <div className="color-card is-warning"><p><strong>O rosto não foi visto em {part.unseen.length === 1 ? 'uma parte' : `${part.unseen.length} partes`} do trecho.</strong> Ali a janela espera parada. Confira e, se precisar, mova à mão.</p>
       <ul>{part.unseen.map(gap => { const [from, to] = [Math.max(0, gap.startFrame - offset), Math.min(length, gap.endFrame - offset) - 1]
-        return to >= from && <li key={gap.startFrame}><button type="button" className="mini-button" onClick={() => onGo(from)}>Quadro {from}{to > from && ` a ${to}`}</button> {gapReason(gap.reason)}</li> })}</ul></div>}
+        return to >= from && <li key={gap.startFrame}><button type="button" className="mini-button" onClick={() => onGo(from)}>Ir para {spanText(start + from, start + to + 1)}</button> {gapReason(gap.reason)}</li> })}</ul></div>}
   </>
 }

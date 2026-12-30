@@ -119,7 +119,7 @@ function Part({ desk }: { desk: ColorDesk }) {
   }
   return <>
     {chosen && <div className="color-row"><p className="color-note">Vale para «{layerTitle(chosen)}».</p><button type="button" className="mini-button" onClick={() => desk.choose('')}>{masked ? 'Voltar à imagem inteira' : 'Fazer um ajuste novo só para a parte'}</button></div>}
-    <ColorMask layer={item} known={masks!} clock={desk.clock} change={change} offset={desk.offset} length={desk.span.length} onGo={desk.goTo} chosen={desk.over.part} onChoose={desk.over.setPartId}
+    <ColorMask layer={item} known={masks!} clock={desk.clock} change={change} offset={desk.offset} length={desk.span.length} start={desk.segment.startFrame} onGo={desk.goTo} justFollowed={desk.over.justFollowed} chosen={desk.over.part} onChoose={desk.over.setPartId}
       drawing={desk.over.drawing} onDrawing={on => { desk.over.setDrawing(on); if (on) { desk.over.setDropping(false); desk.over.setSeesMask(false) } }}
       dropping={desk.over.dropping === 'range'} onDropping={on => { desk.over.setDropping(on && 'range'); desk.over.setDropNote(''); if (on) { desk.over.setDrawing(false); desk.over.setSeesMask(false) } }} dropNote={desk.over.dropping === 'white' ? '' : desk.over.dropNote}
       seen={desk.over.seesMask} onSee={on => { desk.over.setSeesMask(on); if (on) desk.over.rest() }} uncut={desk.over.uncut} onCut={() => void desk.over.cut()} onFollow={withWindow => void desk.over.follow(item === fresh ? { ...fresh, name: 'Rosto' } : item, withWindow)} work={desk.work} />

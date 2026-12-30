@@ -48,6 +48,15 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
   const release = useRef(() => {})
   /** Lets go of what the hand is still changing in a form. */
   const hand = useRef<Settle | null>(null)
+  /** Takes away what the hand let go and could not save yet. False when there is no such thing. */
+  const takeBack = useRef<(() => boolean) | null>(null)
+  /** Why a button of the top or of the strip did nothing. A gesture says it on the timeline. */
+  const [unable, setUnable] = useState('')
+  useEffect(() => {
+    if (!unable) return
+    const timer = window.setTimeout(() => setUnable(''), 6000)
+    return () => window.clearTimeout(timer)
+  }, [unable])
   /** What the hand still has goes before anything else that is done. False while it waits for the server: nothing may pass in front of it. */
   const handFirst = () => hand.current?.() !== false
   const [held, setHeld] = useState(false)
@@ -78,7 +87,17 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
     return () => release.current()
   }, [waits, writer])
   useEffect(() => {
-    setVersion({ kind: 'current', undo: undo || held ? () => { if (hand.current?.() !== false) writer.undo() } : undefined, redo: redo ? () => { if (hand.current?.() !== false) writer.redo() } : undefined })
+    setVersion({ kind: 'current', undo: undo || held ? () => {
+      setUnable('')
+      // The last thing that the person did is not in any version yet: that is what goes.
+      if (takeBack.current?.()) return
+      hand.current?.()
+      if (writer.read().undo) writer.undo(); else setUnable(writer.read().busy === 'apply' ? handWaiting : 'Não há nada para desfazer.')
+    } : undefined, redo: redo ? () => {
+      const waits = hand.current?.() === false
+      setUnable(waits ? handWaiting : writer.read().redo ? '' : 'Não há mais o que refazer, porque você mudou outra coisa depois.')
+      if (!waits) writer.redo()
+    } : undefined })
   }, [setVersion, writer, undo, redo, held])
 
   const leave = () => { setQuestion(null); question?.go() }
@@ -92,7 +111,7 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
   useEffect(() => { if (free) leaveNow.current() }, [free])
 
   return {
-    ...writing, hintedFrames,
+    ...writing, hintedFrames, unable,
     /** Answers whether there was room for them. Several operations that are one thing for the person come with its name, and are undone together. */
     add(steps: Operation[], name?: string) {
       const taken = handFirst() && writer.add(steps, name)
@@ -108,7 +127,7 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
     /** Whether something is in the hand, and whether it could not be saved yet: then nothing else goes in. */
     handFull: () => hand.current !== null,
     handWaits: () => !handFirst(),
-    holdHand: (settle: Settle | null) => { hand.current = settle; setHeld(settle !== null) },
+    holdHand: (settle: Settle | null, back?: () => boolean) => { hand.current = settle; takeBack.current = back ?? null; setHeld(settle !== null) },
     holdPreparation: (giveUp: (() => void) | null) => { preparing.current = giveUp; setPrepares(giveUp !== null) },
     prepares,
     /** What was being prepared did not go into the version. The timeline says it, but on the way out nobody may be looking there. */
@@ -119,14 +138,19 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
       writer.remove(id)
       focusChanges()
     },
-    apply: () => { if (handFirst()) writer.apply() },
+    apply() {
+      // With no room left, what is in the hand waits for exactly this.
+      const goes = handFirst() || writer.read().room < 1
+      setUnable(goes ? '' : handWaiting)
+      if (goes) writer.apply()
+    },
     again: () => writer.again(),
     dismiss: () => { writer.dismiss(); focusChanges() },
     setName: (name: string) => writer.rename(name),
     question: question && {
       overtaken: question.overtaken,
       stay: () => setQuestion(null),
-      discard: () => { preparing.current?.(); writer.discard() },
+      discard: () => { preparing.current?.(); while (takeBack.current?.()); writer.discard() },
       /** A problem in the saving stays on the strip, with the person on the page. */
       async save() {
         if (!await writer.finish()) setQuestion(null)
