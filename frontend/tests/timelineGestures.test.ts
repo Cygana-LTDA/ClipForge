@@ -217,6 +217,144 @@ test('titles, images and animations are carried and trimmed by their own operati
   await done('Apagar · título «Olha isso»')
 })
 
+test('the music is carried by the middle and trimmed by the edges, and what is heard stays in its place', { skip }, async () => {
+  await open({ rest: '&music=20' })
+  const music = () => page.evaluate<number[]>('(({ startFrame, endFrame, fromSeconds, gainDb }) => [startFrame / 30, endFrame / 30, fromSeconds, gainDb].map(part => Math.round(part * 10) / 10))(window.saved().assembly.music)')
+  const [from, to] = [await spot(20.05, 0, 'music'), await spot(23.05, 0, 'music')]
+  await page.press(from)
+  await page.carry(to)
+  assert.match(await text('.timeline-carried output'), /0:23,0 · fica com 7 s/)
+  await page.key('Escape')
+  await page.letGo()
+  assert.deepEqual([await music(), (await asked()).length], [[20, 30, 0, -10], 0])
+  await page.drag([from, to])
+  await done('Aparar o começo · música')
+  assert.deepEqual(await music(), [23, 30, 3, -10])
+  await page.drag([await spot(29.95, 0, 'music'), await spot(26.95, 0, 'music')])
+  await done('Aparar o fim · música')
+  await page.drag([await spot(25, 0, 'music'), await spot(12, 0, 'music')])
+  await done('Mover · música')
+  assert.deepEqual(await music(), [10, 14, 3, -10])
+  // Back to where the file begins, and not before it.
+  await page.drag([await spot(10.05, 0, 'music'), await spot(2, 0, 'music')])
+  await done('Esticar o começo · música')
+  assert.deepEqual(await music(), [7, 14, 0, -10])
+  assert.match(await note(), /arquivo da música começa aqui/)
+})
+
+test('a caption is carried and trimmed inside its piece, and one made of words stops at them and says why', { skip }, async () => {
+  await open({ rest: '&captions' })
+  const cues = (piece: number) => page.evaluate<[string, number, number][]>(`window.saved().assembly.segments[${piece}].input.captions.map(({ id, startSeconds, endSeconds }) => [id, startSeconds, endSeconds].map(part => typeof part === 'string' ? part : Math.round(part)))`)
+  await page.drag([await spot(2.95, 0, 'captions'), await spot(4, 0, 'captions')])
+  await done('Esticar o fim · legenda «Primeira legenda»')
+  await page.press(await spot(2.5, 0, 'captions'))
+  await page.carry(await spot(4.6, 0, 'captions'))
+  // Over the next one it does not go, and the one that is not in the hand stays where it is.
+  assert.match(await text('.timeline-carried output'), /Outra legenda está neste lugar/)
+  assert.equal(await page.evaluate(`document.querySelectorAll('.timeline-lane[data-kind=captions] [data-carried]').length`), 1)
+  await page.letGo()
+  await done('Mover · legenda «Primeira legenda»')
+  assert.deepEqual(await cues(0), [['um', 2, 5], ['dois', 5, 7]])
+  await page.press(await spot(15.95, 2, 'captions'))
+  await page.carry(await spot(13.2, 2, 'captions'))
+  assert.match(await text('.timeline-carried output'), /«isso» termina aqui.*não pode deixar palavra de fora/)
+  await page.letGo()
+  await done('Aparar o fim · legenda «olha isso»')
+  assert.deepEqual(await cues(1), [['fala', 2, 4]])
+  await page.press(await spot(13.95, 2, 'captions'))
+  await page.carry(await spot(13.2, 2, 'captions'))
+  assert.equal(await page.evaluate('document.querySelector(".timeline-carried output").dataset.bad ?? document.querySelector(".timeline-carried").dataset.bad'), 'true')
+  await page.letGo()
+  assert.match(await note(), /palavra de fora/)
+  assert.equal((await asked()).length, 3)
+})
+
+/** The animation as it is saved: what it uses, and where it is. */
+const animation = () => page.evaluate<number[] | undefined>('(item => item && [item.fromFrame, item.toFrame, item.startFrame])(window.saved().graphics.items[0])')
+const drawn = () => page.evaluate<{ startFrame: number; endFrame: number; status: string }[]>('window.drawn')
+/** Pulls the end of the animation to a second of the video, and waits until its drawing is asked for. */
+async function resize(seconds: number, from = 560 / 30) {
+  const before = (await drawn()).length
+  await page.drag([await spot(from - .05, 0, 'graphics'), await spot(seconds, 0, 'graphics')])
+  await page.until(`window.drawn.length === ${before + 1} && document.querySelector('.timeline-preparing')`)
+}
+
+test('an animation in another size is drawn first, and only then the version changes', { skip }, async () => {
+  await open({ rest: '&layers' })
+  await resize(25)
+  // It goes as far as what was saved of it, and the screen says so.
+  assert.match(await note(), /animação gravada termina aqui/)
+  assert.deepEqual((await drawn()).map(({ startFrame, endFrame }) => [startFrame, endFrame]), [[0, 90]])
+  assert.match(await text('.timeline-preparing'), /Esticar o fim · animação.*na fila.*Cancelar/)
+  assert.ok(await page.evaluate('Boolean(document.querySelector(".timeline-lane[data-kind=graphics] .timeline-coming"))'))
+  // The person goes on working, and nothing of that is lost.
+  await page.click(lane(0, 'titles'))
+  await page.key('Delete')
+  await done('Apagar · título «Olha isso»')
+  assert.deepEqual(await animation(), [0, 60, 500])
+  await page.press(await spot(5))
+  await page.carry(await spot(6))
+  await page.evaluate('window.draw({ status: "completed", progress: 100 })')
+  await page.settle()
+  // Not under a hand that is carrying something.
+  assert.deepEqual([await animation(), (await asked()).length], [[0, 60, 500], 1])
+  await page.key('Escape')
+  await page.letGo()
+  await done('Esticar o fim · animação')
+  assert.deepEqual([await animation(), await page.evaluate('window.saved().assembly.titles?.length ?? 0'), await text('.timeline-preparing')], [[0, 90, 500], 0, ''])
+})
+
+test('a drawing that fails, is given up or comes late leaves the animation as it was, and says why', { skip }, async () => {
+  await open({ rest: '&layers' })
+  await resize(18)
+  await page.click('document.querySelector(".timeline-preparing button")')
+  await page.until('window.drawn[0].status === "cancelled"')
+  assert.match(await note(), /Cancelado.*do tamanho que estava/)
+  await resize(18)
+  await page.evaluate('window.draw({ status: "failed", errorMessage: "O disco encheu." })')
+  await page.until('!document.querySelector(".timeline-preparing")')
+  assert.match(await note(), /A animação falhou: O disco encheu.*do tamanho que estava/)
+  await resize(18)
+  await page.drag([await spot(17.5, 0, 'graphics'), await spot(25, 0, 'graphics')])
+  await done('Mover · animação')
+  const [, , start] = (await animation())!
+  await page.evaluate('window.draw({ status: "completed", progress: 100 })')
+  await page.until('!document.querySelector(".timeline-preparing")')
+  assert.match(await note(), /mudou enquanto o tamanho novo/)
+  assert.deepEqual([await animation(), (await asked()).length], [[0, 60, start], 1])
+  // Another size takes the place of the one that was on its way, and leaving asks before it is lost.
+  await resize(start / 30 + 1.5, start / 30 + 2)
+  await resize(start / 30 + 1, start / 30 + 2)
+  await page.until('window.drawn[3].status === "cancelled"')
+  assert.equal(await page.evaluate('document.querySelectorAll(".timeline-preparing").length'), 1)
+  await page.evaluate('window.go("/ajuda")')
+  await page.until('document.querySelector("dialog[open]")')
+  assert.match(await text('dialog[open]'), /Preparando a animação/)
+})
+
+test('the arrows held or touched again are one version, that one «Desfazer» takes back', { skip }, async () => {
+  await open({ rest: '&layers' })
+  await page.click(lane(0, 'titles'))
+  const left = () => page.evaluate<number>(`Math.round(parseFloat(${lane(0, 'titles')}.style.left) * 9)`)
+  const seen: number[] = []
+  for (const shift of [false, false, false, true, true]) { await page.key('ArrowRight', { alt: true, shift }); seen.push(await left()) }
+  assert.deepEqual([seen, (await asked()).length], [[63, 66, 69, 99, 129], 0])
+  await done('Mover · título «Olha isso»')
+  assert.deepEqual((await asked()).map(({ operations }) => operations.map(step => (step as { startFrame: number }).startFrame)), [[129]])
+  await page.click('document.querySelector(".desk-actions [data-tool=undo]")')
+  await page.until('window.saved().assembly.titles[0].startFrame === 60')
+  // Something else right after it comes after it, and what it reaches is said once.
+  await page.click(lane(2))
+  await page.key('ArrowLeft', { alt: true })
+  await page.key('ArrowLeft', { alt: true })
+  await page.key('ArrowLeft', { alt: true })
+  assert.match(await note(), /já é o primeiro/i)
+  await page.key('Delete')
+  await done('Apagar · trecho 1')
+  assert.deepEqual((await asked()).slice(1).map(({ name }) => name.replace(/^v\d+ · /, '')).slice(-2), ['Mover · trecho 3', 'Apagar · trecho 1'])
+  assert.deepEqual(await page.evaluate('window.saved().segments.map(({ id }) => id)'), ['a', 'b'])
+})
+
 test('the magnet holds the edge at the words and at the line, until it is turned off', { skip }, async () => {
   const drop = async () => {
     // The words are asked for when somebody comes to the timeline.

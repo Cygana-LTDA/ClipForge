@@ -4,6 +4,7 @@ import type { RecordActivity } from '../shared/editorActivity'
 import SequenceMusicEditor from '../audio/sequence/SequenceMusicEditor'
 import type { StagePause } from '../audio/sequence/SequenceAudioFinishing'
 import SequenceColorSection from '../color/SequenceColorSection'
+import { mostOperations } from './base/sequenceAssembly'
 import type { Operation, RevisionInfo, SequenceRevision } from './base/sequenceAssembly'
 import { finishingOn } from './base/sequenceFormat'
 import { PlayheadContext } from './base/usePlayhead'
@@ -18,7 +19,6 @@ import type { Written } from './changes/sequenceWriter'
 import PendingChanges from './changes/PendingChanges'
 import { useChanges } from './changes/useChanges'
 import { useLive } from './changes/useLive'
-import { most } from './changes/waitingChanges'
 import { Docked, ShelfPanel } from './desk/DeskPanel'
 import { useDesk } from './desk/sequenceDesk'
 import type { StageReframe } from './framing/SequenceReframeReport'
@@ -77,15 +77,15 @@ export default function SequenceEditor({ path, projectId, basis: opened, clips, 
     const whole = withMusic(draft, cut)
     changes.add(whole.steps, whole.name === cut.name ? name : whole.name)
   }
-  const commit: Commit = (name, steps) => changes.gesture(name, steps) ? '' : !changes.ready ? 'A tela ainda está abrindo a versão anterior. Tente de novo.'
-    : `Não cabe junto com as mudanças que esperam: são ${most} de uma vez. Aplique essas antes.`
+  const commit: Commit = (name, steps, run) => changes.gesture(name, steps, undefined, run) ? '' : !changes.ready ? 'A tela ainda está abrindo a versão anterior. Tente de novo.'
+    : `Não cabe junto com as mudanças que esperam: são ${mostOperations} de uma vez. Aplique essas antes.`
   // The cut of a pause was measured on the saved version: another change before it would move the place.
   const stagePause: StagePause = (proposed, name) => !operations.length && changes.add(proposed, name)
 
   return <PlayheadContext value={playhead}><LiveContext value={live}><UnansweredContext value={changes.uncertain}>
     <Docked to="stage"><EditedStage document={held ?? draft} path={path} revisionId={basis.revision.id} music={music} finishing={capabilities?.finishing} /></Docked>
     <Docked to="timeline">
-      <SequenceTimeline document={draft} title={`v${shown.number} · ${shown.name}`} state={operations.length ? 'forms' : changes.stalled ? 'stalled' : changes.saving ? 'saving' : undefined} music={music} editor={{ commit, transcripts: `${path}/revisions/${opened.revision.id}/transcripts` }} />
+      <SequenceTimeline document={draft} title={`v${shown.number} · ${shown.name}`} state={operations.length ? 'forms' : changes.stalled ? 'stalled' : changes.saving ? 'saving' : undefined} music={music} editor={{ commit, running: () => changes.now().running, settle: changes.settle, ready: changes.ready, holdPreparation: changes.holdPreparation, transcripts: `${path}/revisions/${opened.revision.id}/transcripts` }} />
     </Docked>
     <Docked to="pending"><PendingChanges changes={changes} onReload={onReload} /></Docked>
     <Docked to="changes" when={desk.changes}><ChangesPreview path={path} changes={changes} /></Docked>

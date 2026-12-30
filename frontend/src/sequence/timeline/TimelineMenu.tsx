@@ -8,7 +8,7 @@ import type { Subject } from './gestures'
 const ofPiece: GestureAct[] = ['split', 'trim-start', 'trim-end', 'move-before', 'move-after', 'delete', 'delete-space']
 const ofTime: GestureAct[] = ['trim-start', 'trim-end', 'move-before', 'move-after', 'delete']
 /** What each kind of item takes. Never more than eight: a menu is read at once. */
-const actsOf: Record<Subject['kind'], GestureAct[]> = { segment: ofPiece, title: ofTime, broll: ofTime, graphics: ['move-before', 'move-after', 'delete'], caption: ['delete'], music: ['delete'], fixed: [] }
+const actsOf: Record<Subject['kind'], GestureAct[]> = { segment: ofPiece, title: ofTime, broll: ofTime, graphics: ofTime, caption: ofTime, music: ofTime, fixed: [] }
 /** What has a time of its own does not change places with anybody. */
 const otherNames: Partial<Record<GestureAct, string>> = { 'move-before': 'Um pouco para antes', 'move-after': 'Um pouco para depois' }
 

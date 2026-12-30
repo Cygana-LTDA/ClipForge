@@ -144,6 +144,9 @@ export type WordCaptions = {
   startWordIndex?: number; endWordIndex?: number; position?: CaptionPosition
 }
 
+/** Operations that one version takes, as the API counts them (SequenceAssembler.MaxOperations). */
+export const mostOperations = 64
+
 type Gap = 'keep' | 'close'
 export type Operation =
   | { op: 'split'; segmentId: string; newSegmentId: string; atFrame: number }

@@ -32,6 +32,10 @@ public sealed class SequenceGestureFixtureTests
         Assert.True(JsonNode.DeepEquals(item["result"], result), result.ToJsonString());
     }
 
+    /// <summary>The screen refuses a gesture that needs more than this, and the API the whole request.</summary>
+    [Fact]
+    public void TheScreenKnowsHowManyOperationsAVersionTakes() => Assert.Equal(SequenceAssembler.MaxOperations, Fixture["maxOperations"]!.GetValue<int>());
+
     private static SequenceDocument Apply(SequenceDocument document, AssemblyOperation[] operations)
     {
         var basis = document.Assembly! with { Broll = document.Broll?.Items, Graphics = document.Graphics?.Items };

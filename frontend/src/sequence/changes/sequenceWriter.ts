@@ -1,8 +1,9 @@
 import { projectOperations } from '../base/projectOperations.ts'
+import { mostOperations } from '../base/sequenceAssembly.ts'
 import type { AssemblyResult, Operation, RevisionInfo, SequenceDocument, SequenceRevision } from '../base/sequenceAssembly'
 import type { Hold } from '../base/sequenceReviewApi'
 import { undoTargets } from '../base/sequenceUndo.ts'
-import { fits, most, sameChanges, stepsOf } from './waitingChanges.ts'
+import { fits, sameChanges, stepsOf } from './waitingChanges.ts'
 import type { Change, Problem, Trial } from './waitingChanges'
 
 export type { Problem } from './waitingChanges'
@@ -56,6 +57,11 @@ type Core = {
   refusal: Failure | null
   /** Gestures saved after the refusal, which are what «Desfazer» takes back first. */
   since: number
+  /**
+   * A gesture that may still grow: the arrows carry something while the key is held or touched again, and it is one version. `change`: which of the ones
+   * above it is, always the last. It is on the screen as any other, and only goes to the server once `settle` says that the hand stopped.
+   */
+  run: { id: string; change: string } | null
   /** What «Desfazer» took off the list, and on which version it was. */
   undone: { state: string; change: Change }[]
   typedName: string | null
@@ -94,7 +100,7 @@ export class SequenceWriter {
   constructor(saved: SequenceRevision, history: RevisionInfo[], server: Server, listener: Listener) {
     this.server = server
     this.listener = listener
-    this.core = { saved, history, saves: [], list: [], taken: [], refused: '', refusal: null, since: 0, undone: [], typedName: null, busy: '', failure: null }
+    this.core = { saved, history, saves: [], list: [], taken: [], refused: '', refusal: null, since: 0, run: null, undone: [], typedName: null, busy: '', failure: null }
     this.documents.set(saved.revision.id, saved.document)
     this.snapshot = this.view()
   }
@@ -184,7 +190,9 @@ export class SequenceWriter {
       /** The changes that the forms have to add themselves to the version that they read. */
       batch: preview ? [] : stepsOf(kept),
       /** Operations that still fit. None while a form waits for its answer. */
-      room: !idle || pendingForm ? 0 : most - stepsOf(kept).length,
+      room: !idle || pendingForm ? 0 : mostOperations - stepsOf(kept).length,
+      /** The run that the next step can still join, or null. */
+      running: this.growing()?.id ?? null,
       /** Whether the server has already taken the list as it is, so that saving it does what the screen shows. */
       applicable: !busy && !saves.length && !refused && list.length > 0 && sameChanges(list, core.taken) && seen === list.length && Boolean((core.typedName ?? defaultName).trim()),
       undo: idle && ((list.length > 0 && !since) || Boolean(targets.undo)),
@@ -210,26 +218,63 @@ export class SequenceWriter {
     return list.length ? this.listener.nameOf(list, document, name) : name
   }
 
-  /** Saves a gesture at once, or puts it after the changes that wait. False when it cannot be taken now. `document`: what is on the screen with it. `trial`: nobody knows that yet. */
-  gesture(name: string, steps: Operation[], document?: SequenceDocument, trial?: Trial) {
+  /**
+   * Saves a gesture at once, or puts it after the changes that wait. False when it cannot be taken now. `document`: what is on the screen with it. `trial`: nobody knows that yet.
+   * `run`: it waits for `settle`, and the next one of the same run takes its place, with `steps` counted from where the run began. Without steps, the run is back there.
+   */
+  gesture(name: string, steps: Operation[], document?: SequenceDocument, trial?: Trial, run?: string) {
+    if (steps.length > mostOperations || !this.snapshot.ready) return false
+    if (run && this.growing()?.id === run) return this.grow(name, steps)
+    if (!steps.length) return false
+    this.settle()
     const { saves, refused, since } = this.core
-    if (!steps.length || steps.length > most || !this.snapshot.ready) return false
+    const id = crypto.randomUUID()
+    const growing = run ? { id: run, change: id } : null
     // A form that was refused changes nothing, so there is nothing for the gesture to wait for.
-    if (this.kept().length) return this.add(steps, name, true, document, trial)
-    this.update({ saves: [...saves, { id: crypto.randomUUID(), op: 'gesture', name, steps, document, trial }], undone: [], failure: null, since: refused ? since + 1 : 0 })
+    if (this.kept().length) return this.add(steps, name, true, document, trial, growing)
+    this.update({ saves: [...saves, { id, op: 'gesture', name, steps, document, trial }], run: growing, undone: [], failure: null, since: refused ? since + 1 : 0 })
     void this.work()
     return true
   }
 
+  /** The run, while its change is still here: a refusal of what came before takes it along. */
+  private growing() {
+    const { run, saves, list } = this.core
+    return run && [...saves, ...list].some(({ id }) => id === run.change) ? run : null
+  }
+  private grow(name: string, steps: Operation[]) {
+    const { run, saves, list, since } = this.core
+    const mine = ({ id }: { id: string }) => id === run!.change
+    const waits = list.some(mine)
+    if (waits && !fits(this.kept().filter(change => !mine(change)), steps)) return false
+    const next = <T extends Save | Change>(all: T[]) => all.flatMap(item => !mine(item) ? item : steps.length ? { ...item, name, steps } : [])
+    if (!steps.length) this.core.run = null
+    if (waits) this.relist(next(list), true)
+    else {
+      this.update({ saves: next(saves), since: steps.length ? since : Math.max(0, since - 1) })
+      void this.work()
+    }
+    return true
+  }
+  /** The hand stopped, or went to something else: the run is a gesture like the others, and goes in its turn. */
+  settle() {
+    if (!this.core.run) return
+    this.update({ run: null })
+    void this.work()
+  }
+
   /** Puts a change on the list. False when there is no room for it. */
-  add(steps: Operation[], name?: string, gesture = false, document?: SequenceDocument, trial?: Trial) {
+  add(steps: Operation[], name?: string, gesture = false, document?: SequenceDocument, trial?: Trial, run: Core['run'] = null) {
+    this.settle()
     const kept = this.kept()
     if ((!gesture && this.snapshot.room < 1) || !fits(kept, steps)) return false
     this.core.undone = []
-    this.relist([...gesture ? this.core.list : kept, { id: crypto.randomUUID(), name, steps, ...(gesture && { gesture }), ...(document && { document }), ...(trial && { trial }) }], gesture)
+    this.core.run = run
+    this.relist([...gesture ? this.core.list : kept, { id: run?.change ?? crypto.randomUUID(), name, steps, ...(gesture && { gesture }), ...(document && { document }), ...(trial && { trial }) }], gesture)
     return true
   }
   remove(id: string) {
+    this.settle()
     this.core.undone = []
     // What the others were seen with had this one in it.
     this.relist(this.core.list.filter(change => change.id !== id).map(change => change.document ? { ...change, document: undefined } : change))
@@ -252,6 +297,7 @@ export class SequenceWriter {
   }
 
   undo() {
+    this.settle()
     const { list, undone, since } = this.core
     if (!this.snapshot.undo) return
     if (!list.length || since) { this.core.since = Math.max(0, since - 1); this.restore('undo'); return }
@@ -259,6 +305,7 @@ export class SequenceWriter {
     this.relist(list.slice(0, -1), true)
   }
   redo() {
+    this.settle()
     const { list, undone } = this.core
     if (!this.snapshot.redo) return
     const last = undone.at(-1)
@@ -273,6 +320,7 @@ export class SequenceWriter {
 
   rename(typedName: string) { this.update({ typedName }) }
   apply() {
+    this.settle()
     if (!this.core.list.length) return
     // On the way out everything is tried once more, the refused one too.
     if (this.core.refused) this.relist(this.core.list)
@@ -283,6 +331,7 @@ export class SequenceWriter {
   }
   /** Another panel writes its own operations at once. The answer is why it was not done. */
   save(steps: Operation[]) {
+    this.settle()
     return new Promise<Problem | null>(answer => {
       const name = this.core.typedName ?? this.defaultName([{ id: '', steps }], this.core.saved.document)
       this.update({ saves: [...this.core.saves, { id: crypto.randomUUID(), op: 'panel', name, steps, answer }], undone: [], failure: null })
@@ -290,6 +339,7 @@ export class SequenceWriter {
     })
   }
   again() {
+    this.settle()
     const again = this.core.failure?.again
     if (again === 'apply' && !this.unsettled()) this.applying = this.core.list
     if (again === 'preview') this.wanted = true
@@ -304,7 +354,7 @@ export class SequenceWriter {
     this.unanswered = null
     this.wanted = false
     this.last = null
-    this.update({ saves: [], list: [], taken: [], undone: [], refused: '', refusal: null, since: 0, failure: null })
+    this.update({ saves: [], list: [], taken: [], run: null, undone: [], refused: '', refusal: null, since: 0, failure: null })
   }
   /** Saves everything, for whoever is on the way out. False when something did not let it. */
   async finish() {
@@ -324,9 +374,11 @@ export class SequenceWriter {
     this.working = true
     let goes = true
     while (goes && this.open) {
-      const { saves, list, taken } = this.core
+      const { saves, list, taken, run } = this.core
       const sent = this.unsettled()
       if (sent) goes = await this.write(sent)
+      // It comes last, so nothing that could go is behind it.
+      else if (run && (saves[0] ?? this.kept().at(-1))?.id === run.change) break
       else if (saves.length) goes = await this.record(saves[0])
       else if (this.applying && sameChanges(list, taken)) goes = await this.write({ changes: this.applying, asked: this.request(this.snapshot.name, stepsOf(this.applying)) })
       else if (this.wanted && this.kept().length) goes = await this.look()

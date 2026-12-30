@@ -9,7 +9,6 @@ import type { MusicAsset } from '../../audio/sequence/sequenceMusic'
 import { useOneStop } from '../../shared/useOneStop'
 import { useDesk } from '../desk/sequenceDesk'
 import type { ToolIconName } from '../tools/toolIcons'
-import { subjectOf } from './gestures'
 import type { Subject } from './gestures'
 import { chooseItem, chosenItem, followItem, framesOfItem, itemLabel, itemName, segmentOf } from './timelineItems'
 import { frameOfSource, goToFrame, lanesInOrder, lineOf, sourceOfFrame, timelinePlace } from './timelineMap'
@@ -18,6 +17,7 @@ import { TimelineLane, TimelineLine, TimelineRuler } from './TimelineParts'
 import { useDrag } from './useDrag'
 import type { Drag } from './useDrag'
 import type { Gestures } from './useGestures'
+import type { Resizing } from './useResizing'
 import { useMagnetOn, useSpokenWords } from './useMagnet'
 
 const laneIcons: Record<string, ToolIconName> = { video: 'clips', audio: 'sound', captions: 'caption', titles: 'text', graphics: 'chart', music: 'music', broll: 'broll' }
@@ -77,7 +77,7 @@ export default function TimelineLanes({ document, scale, music, gestures, transc
     followItem(desk, document, track, item)
     // The key of the menu has no place of the mouse.
     const box = event.currentTarget.getBoundingClientRect()
-    setMenu({ at: event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : { x: box.left + 8, y: box.bottom }, subject: subjectOf(document, track, item) })
+    setMenu({ at: event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : { x: box.left + 8, y: box.bottom }, subject: gestures.subject(track, item) })
   }
 
   const drawn = drag?.document ?? document
@@ -85,7 +85,7 @@ export default function TimelineLanes({ document, scale, music, gestures, transc
     onBlur={event => { if (event.relatedTarget) held.current = '' }}>
     <div className="timeline-lanes" style={{ '--scale': scale } as CSSProperties}>
       <TimelineRuler total={total} scale={scale}><Playhead document={document} preferred={segment?.id} /></TimelineRuler>
-      {lanesInOrder(drawn.tracks, brollTrackId).map(track => <Lane key={track.id} main={main.includes(track.id)} document={drawn} total={total} drag={drag} track={track} music={music} selected={selected?.id}
+      {lanesInOrder(drawn.tracks, brollTrackId).map(track => <Lane key={track.id} main={main.includes(track.id)} document={drawn} total={total} drag={drag} track={track} music={music} selected={selected?.id} coming={track.kind === 'graphics' ? gestures?.resizing.all : undefined}
         onChoose={item => { if (!wasDrag()) choose(track, item) }} onTake={gestures ? (event, item) => take(event, track, item) : undefined} onMenu={(event, item) => openMenu(event, track, item)} />)}
       {drag && <div className="timeline-carried" data-bad={drag.bad || undefined}>
         {drag.mark !== null && <i style={{ left: `${100 * drag.mark / total}%` }} />}
@@ -96,26 +96,34 @@ export default function TimelineLanes({ document, scale, music, gestures, transc
   </div>
 }
 
+/** Whether an item is the one in the hand. The captions of a piece all say its name, and only one of them is carried. */
+function isOf(subject: Subject, item: TrackItem) {
+  if (subject.kind === 'fixed') return false
+  if (subject.kind === 'caption') return item.segmentId === subject.id && item.id.endsWith(`:caption:${subject.cue}`)
+  return (subject.kind === 'music' ? item.id : item.segmentId) === subject.id
+}
+
 /** Where an item is drawn: in its place, or with the mouse that carries it. Everything of a piece goes with it, and an edge is of the picture and the sound. */
 function placeOf(document: SequenceDocument, track: Track, item: TrackItem, drag: Drag | null) {
   const { start, end } = framesOfItem(document, track, item)
-  const mine = drag && 'id' in drag.subject && (drag.subject.kind === 'music' ? item.id : item.segmentId) === drag.subject.id
-  if (!drag || !mine || drag.subject.kind === 'caption') return { start, end, carried: false }
+  if (!drag || !isOf(drag.subject, item)) return { start, end, carried: false }
   if (drag.subject.kind !== 'segment') return { start: drag.start, end: drag.end, carried: true }
   if (drag.edge) return ['video', 'audio'].includes(track.kind) ? { start: Math.max(start, drag.start), end: Math.min(end, drag.end), carried: true } : { start, end, carried: false }
   const by = drag.start - document.segments.find(segment => segment.id === item.segmentId)!.startFrame
   return { start: start + by, end: end + by, carried: true }
 }
 
-function Lane({ document, track, main, total, drag, music, selected, onChoose, onTake, onMenu }: {
+function Lane({ document, track, main, total, drag, music, selected, coming, onChoose, onTake, onMenu }: {
   document: SequenceDocument; track: Track; main: boolean; music: MusicAsset | null; selected?: string; onChoose: (item: TrackItem) => void
   /** Frames in the width of the lane. It stays the same while something is carried, or the ground would move under the hand. */
   total: number; drag: Drag | null
+  /** Animations that are being drawn in another size, which are still in the old one. */
+  coming?: Resizing[]
   onTake?: (event: PointerEvent<HTMLElement>, item: TrackItem) => void; onMenu: (event: MouseEvent<HTMLElement>, item: TrackItem) => void
 }) {
   const { sourceSeconds } = useDesk()
   const { stop, list } = useOneStop(track.items.length, track.items.findIndex(item => item.id === selected), 'ArrowLeft', 'ArrowRight')
-  const edges = onTake && track.kind !== 'captions' && track.kind !== 'music' && track.kind !== 'graphics' && track.id !== 'finish:titles'
+  const edges = onTake && track.id !== 'finish:titles'
   const name = trackName(document, track.id, track.kind)
   const kind = track.id === brollTrackId ? 'broll' : track.kind
   return <TimelineLane kind={kind} name={name} icon={laneIcons[kind]} main={main} empty={!track.items.length} list={list}>
@@ -128,6 +136,7 @@ function Lane({ document, track, main, total, drag, music, selected, onChoose, o
         {edges && <><i data-edge="start" /><i data-edge="end" /></>}
       </button>
     })}
+    {coming?.map(({ id, step }) => <i key={id} className="timeline-coming" style={timelinePlace(step.startFrame, step.startFrame + step.toFrame - step.fromFrame, total)} />)}
   </TimelineLane>
 }
 

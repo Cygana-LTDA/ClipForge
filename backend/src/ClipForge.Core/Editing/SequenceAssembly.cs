@@ -133,7 +133,9 @@ public static partial class SequenceAssembler
     public const int Version = 2;
     public const int FinishVersion = 3;
     public const string TitleTrackId = "finish:titles";
-    public const int MaxOperations = 50;
+    /// <summary>Changing the order of <see cref="MaxSegments"/> segments takes up to 56 (docs/index.html#gestos-linha-do-tempo). The screen has the same number
+    /// (<c>mostOperations</c>, in frontend/src/sequence/base/sequenceAssembly.ts).</summary>
+    public const int MaxOperations = 64;
     public const int MaxSegments = 50;
     public const int MaxTracksPerKind = 8;
     public const int MaxCues = 500;

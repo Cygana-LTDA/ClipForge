@@ -103,6 +103,16 @@ class Work {
         if (route) this.pieces[at] = { ...piece, entry: { ...piece.entry!, [kind]: { ...route, fade: { inFrames, outFrames } } } }
         return
       }
+      case 'put-caption': {
+        const { cueId, text, fromFrame, toFrame } = operation
+        const cue = piece.entry?.input.captions.find(cue => cue.id === cueId)
+        // Only its time. How another text is shared among the words, only the server knows.
+        if (!cue || text !== cue.text || fromFrame === undefined || toFrame === undefined || fromFrame < 0 || toFrame <= fromFrame || toFrame > length) return
+        const { sourceStartSeconds, sourceEndSeconds } = piece.segment
+        const timed = { ...cue, startSeconds: fromFrame / 30, endSeconds: toFrame === length ? sourceEndSeconds - sourceStartSeconds : toFrame / 30 }
+        this.pieces[at] = captioned({ ...piece, entry: { ...piece.entry!, input: { ...piece.entry!.input, captions: piece.entry!.input.captions.map(other => other === cue ? timed : other) } } })
+        return
+      }
       case 'delete-caption':
         this.pieces[at] = captioned({ ...piece,
           entry: piece.entry && { ...piece.entry, input: { ...piece.entry.input, captions: piece.entry.input.captions.filter(cue => cue.id !== operation.cueId) } } })
@@ -229,7 +239,7 @@ function along({ start, end, source }: TrackItem, from: number, to: number) {
 
 const captionMark = ':caption:'
 /** A place in seconds on the grid of frames. What was cut at a frame may come back from the seconds a hair beside it. */
-const onGrid = (seconds: number, round: (frames: number) => number) => { const near = Math.round(seconds * 30); return Math.abs(seconds * 30 - near) < 1e-6 ? near : round(seconds * 30) }
+export const onGrid = (seconds: number, round: (frames: number) => number) => { const near = Math.round(seconds * 30); return Math.abs(seconds * 30 - near) < 1e-6 ? near : round(seconds * 30) }
 /**
  * The captions of a piece in frames, from their seconds, by the rule of the server (`Project`, SequenceAssembly.cs): a block of words leaves the frame that it
  * would share with the next one. Cutting the items would keep that place empty after the next block went to the other piece.

@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 import { formatLabel } from '../../animation/documentFormat'
+import JobWaitReason from '../../shared/JobWaitReason'
 import { frameFormat } from '../../shared/frameFormats'
+import { overlayStage } from '../base/overlayJob'
 import type { SequenceDocument } from '../base/sequenceAssembly'
 import { clockText } from '../base/sequenceTime'
 import type { MusicAsset } from '../../audio/sequence/sequenceMusic'
@@ -9,8 +11,9 @@ import ToolButton from '../tools/ToolButton'
 import type { ToolId } from '../tools/tools'
 import TimelineLanes from './TimelineLanes'
 import { useGestures } from './useGestures'
-import type { Commit, Said } from './useGestures'
+import type { Said, TimelineEditor } from './useGestures'
 import { useMagnetOn } from './useMagnet'
+import type { Resizing } from './useResizing'
 import './timeline.css'
 
 const nearby: ToolId[] = ['split', 'delete', 'trim-start', 'trim-end', 'insert', 'pauses', 'magnet']
@@ -22,13 +25,13 @@ export type TimelineState = 'forms' | 'saving' | 'stalled'
 export default function SequenceTimeline({ document, title, state, editor, music }: {
   document: SequenceDocument; title: string; state?: TimelineState; music: MusicAsset | null
   /** Absent in a version that is only seen. `transcripts`: where the words of the recording are. */
-  editor?: { commit: Commit; transcripts: string }
+  editor?: TimelineEditor & { transcripts: string }
 }) {
   const id = useId()
   const desk = useDesk()
   const magnet = useMagnetOn()
   const [scale, setScale] = useState(1)
-  const gestures = useGestures(document, editor?.commit)
+  const gestures = useGestures(document, editor, music?.media.samples)
   const empty = !document.segments.length
   return <section className="sequence-timeline" aria-labelledby={id}>
     <header className="timeline-bar">
@@ -40,8 +43,20 @@ export default function SequenceTimeline({ document, title, state, editor, music
     </header>
     {empty ? <p className="timeline-empty">Nada nesta montagem. Use «Inserir» para trazer a gravação de volta.</p>
       : <TimelineLanes document={document} scale={scale} music={music} gestures={editor ? gestures : null} transcripts={editor?.transcripts} />}
+    {gestures.resizing.all.map(item => <Preparing key={item.id} item={item} onCancel={() => gestures.resizing.cancel(item.id)} />)}
     {editor && <Note said={gestures.said} />}
   </section>
+}
+
+/** The animation that waits for its picture in the new size. The version changes when it is ready, and until then this is the only sign of it. */
+function Preparing({ item: { name, status, ready }, onCancel }: { item: Resizing; onCancel: () => void }) {
+  const progress = ready ? 100 : status?.job.progress ?? 0
+  return <div className="timeline-preparing">
+    <p role="status"><strong>{name}</strong> {status ? overlayStage(status) : 'pedindo o preparo'}</p>
+    <progress max={100} value={progress} aria-label="Preparo da animação" /><span>{progress}%</span>
+    {status && <JobWaitReason jobId={status.job.id} status={status.job.status} />}
+    <button type="button" className="mini-button" disabled={ready} onClick={onCancel}>Cancelar</button>
+  </div>
 }
 
 /** What a gesture did, for who does not see the timeline, and in sight only why one was not done. */

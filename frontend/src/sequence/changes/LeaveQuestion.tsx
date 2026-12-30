@@ -29,6 +29,7 @@ export default function LeaveQuestion({ changes, question }: { changes: Changes;
     <h2 id={`${id}-title`}>{title}</h2>
     <p id={`${id}-text`}>{text}</p>
     {many === 0 && failure && <p role="alert">{failure.message}</p>}
+    {changes.prepares && <p role="status">Preparando a animação no tamanho novo…</p>}
     {(writing || busy === 'save') && <p role="status">Gravando a versão…</p>}
     <div>
       {!question.overtaken && <button type="button" className="primary" disabled={many > 0 ? !changes.applicable : busy === 'save'} onClick={() => void question.save()}>{many > 0 ? 'Aplicar' : 'Gravar e sair'}</button>}

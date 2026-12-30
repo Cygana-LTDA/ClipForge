@@ -14,7 +14,7 @@ Em **Editar**, abra **Som → Música de fundo**:
 2. Escolha a **Música** e ouça ali mesmo.
 3. Acerte onde ela começa e termina no vídeo (a tela sugere do ponto do vídeo até o fim), a partir de que segundo da música, o volume, a entrada e a saída suaves.
 4. Se o usuário quiser, marque **Baixar a música quando alguém fala** e **Repetir a música se ela acabar antes**.
-5. **Pôr a música**. Ela grava na hora, toca no vídeo do centro e aparece na linha do tempo, na faixa **Música**.
+5. **Pôr a música**. Ela grava na hora, toca no vídeo do centro e aparece na linha do tempo, na faixa **Música**. Ali, arraste o meio para mudar onde ela começa e as bordas para aparar. Aparar o começo não tira o resto do lugar; se ela repete, escute a emenda, porque a repetição volta para o ponto novo.
 
 Com música no vídeo, **Trocar a música** substitui tudo o que foi escolhido antes. **Tirar a música** remove. Os números que a tela mostra ao abrir são só um ponto de partida.
 

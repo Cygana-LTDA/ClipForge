@@ -166,7 +166,8 @@ public static partial class SequenceWordCaptions
     /// <summary>Changes what is displayed and keeps every time: only the ownership of the text is redistributed.</summary>
     internal static SequenceCaption Retext(SequenceCaption cue, string text)
     {
-        if (cue.Words is not { } words) return cue with { Text = text };
+        // The same text, as when only the time changes, keeps what each word shows, also what somebody corrected by hand.
+        if (cue.Words is not { } words || text == cue.Text) return cue with { Text = text };
         var previous = Pieces(cue.Text);
         var at = 0;
         var current = words.Select(word => string.Join(' ', previous.Skip(at).Take(Advance(word)))).ToArray();

@@ -44,6 +44,9 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
   /** Lets go of what the hand is still changing in a form. */
   const hand = useRef<(() => void) | null>(null)
   const [held, setHeld] = useState(false)
+  /** Gives up what the timeline is still preparing for a gesture, which has nothing to save yet and would be lost all the same. */
+  const preparing = useRef<(() => void) | null>(null)
+  const [prepares, setPrepares] = useState(false)
   useEffect(() => {
     writer.listen({ onActivity, nameOf: nameOfChanges, onWritten: (revision, how) => {
       // With everything saved, showing the new version loses nothing.
@@ -55,13 +58,13 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
   const [question, setQuestion] = useState<{ go: () => void; overtaken: boolean } | null>(null)
   const [hintedFrames, setHintedFrames] = useState(() => new Map<CaptionLayout, number>())
   const { list, saving, undo, redo } = writing
-  const waits = list.length > 0 || saving || held
+  const waits = list.length > 0 || saving || held || prepares
 
   const stay = useRef(stays)
   useEffect(() => { stay.current = stays })
   useEffect(() => {
     if (!waits) return
-    release.current = keepWork({ keeps: to => stay.current(to, writer.read().saved.revision.id), ask: (go, overtaken) => { hand.current?.(); setQuestion({ go, overtaken }) } })
+    release.current = keepWork({ keeps: to => stay.current(to, writer.read().saved.revision.id), ask: (go, overtaken) => { hand.current?.(); writer.settle(); setQuestion({ go, overtaken }) } })
     return () => release.current()
   }, [waits, writer])
   useEffect(() => {
@@ -84,10 +87,14 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
       if (taken) focusChanges()
       return taken
     },
-    gesture: (name: string, steps: Operation[], document?: SequenceDocument) => writer.gesture(name, steps, document),
+    /** `run`: one more step of the same gesture, that is only saved with `settle` (SequenceWriter). */
+    gesture: (name: string, steps: Operation[], document?: SequenceDocument, run?: string) => writer.gesture(name, steps, document, undefined, run),
+    settle: () => writer.settle(),
     /** A gesture that nobody tried yet. */
     tried: (name: string, steps: Operation[], trial: Trial) => writer.gesture(name, steps, undefined, trial),
     holdHand: (settle: (() => void) | null) => { hand.current = settle; setHeld(settle !== null) },
+    holdPreparation: (giveUp: (() => void) | null) => { preparing.current = giveUp; setPrepares(giveUp !== null) },
+    prepares,
     /** The same as this, at this very moment: what one gesture changed is there before the screen draws it. */
     now: () => writer.read(),
     remove(id: string) {
@@ -101,7 +108,7 @@ export function useChanges({ path, basis, history, stays, onWritten, onActivity 
     question: question && {
       overtaken: question.overtaken,
       stay: () => setQuestion(null),
-      discard: () => writer.discard(),
+      discard: () => { preparing.current?.(); writer.discard() },
       /** A problem in the saving stays on the strip, with the person on the page. */
       async save() {
         if (!await writer.finish()) setQuestion(null)

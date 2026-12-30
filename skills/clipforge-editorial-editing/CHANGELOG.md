@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Música e legenda na linha do tempo:** arraste o meio para mudar de lugar e as bordas para mudar o começo e o fim. A legenda feita da fala para na palavra, e a tela diz qual.
+- **O gráfico muda de tamanho pela borda.** A tela prepara o tamanho novo, com andamento e **Cancelar**, e só então grava.
+- **Um lote aceita 64 operações** (eram 50), e a troca de ordem cabe em montagens de até 50 trechos. Na API, `maxOperations` diz o número.
+- **Alt com as setas** seguidas grava uma versão só.
+- `put-caption` com o mesmo texto não muda mais o que cada palavra mostra.
+
 ## 1.37.0 (2026-12-29)
 
 - **Os anúncios verticais abrem na mesma tela**, separados dos projetos na entrada e no seletor do topo. Eles são de outra Skill: um anúncio se muda pelo `edit.json`, em `clipforge-vertical-ad`, nunca pelas operações da sequência.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Operation, RevisionInfo, SequenceDocument, SequenceRevision } from '../src/sequence/base/sequenceAssembly.ts'
+import { mostOperations } from '../src/sequence/base/sequenceAssembly.ts'
 import { projectOperations } from '../src/sequence/base/projectOperations.ts'
 import { undoTargets } from '../src/sequence/base/sequenceUndo.ts'
 import { SequenceWriter } from '../src/sequence/changes/sequenceWriter.ts'
@@ -358,11 +359,11 @@ test('a version that somebody else saved is not written over', async () => {
   assert.deepEqual([versions.length, writer.read().failure?.message, writer.read().draft.segments.length], [2, 'A montagem mudou em outro lugar.', 1])
 })
 
-test('fifty operations are the most of one version, and a gesture that needs more is not taken', () => {
+test('a version takes so many operations, and a gesture that needs more is not taken', () => {
   const { writer } = desk()
-  const many = Array.from({ length: 51 }, (_, index) => split(index + 1))
+  const many = Array.from({ length: mostOperations + 1 }, (_, index) => split(index + 1))
   assert.equal(writer.gesture('demais', many), false)
-  assert.ok(writer.add(many.slice(0, 50)))
+  assert.ok(writer.add(many.slice(0, mostOperations)))
   assert.equal(writer.read().room, 0)
   assert.equal(writer.gesture('mais um', [split(700)]), false)
 })
@@ -380,6 +381,69 @@ test('leaving saves what is on its way, and giving up leaves nothing', async () 
   await quiet()
   writer.discard()
   assert.deepEqual([writer.clean, cuts(writer.read().draft), names().length], [true, [0, 300], 2])
+})
+
+/** The arrows carry the piece: each step says the whole way from where it was. */
+const carry = (writer: SequenceWriter, atFrame: number, run = 'seta') => writer.gesture('Mover', atFrame ? [{ op: 'move', segmentId: 'a', atFrame }] : [], undefined, undefined, run)
+
+test('a gesture that grows is on the screen at each step, and is one version when the hand rests, that one «Desfazer» takes back', async () => {
+  const { writer, asked, names } = desk()
+  for (const frame of [30, 60, 90]) { assert.ok(carry(writer, frame)); assert.deepEqual(cuts(writer.read().draft), [frame]) }
+  await quiet()
+  assert.deepEqual([asked.length, writer.read().running, writer.clean], [0, 'seta', false])
+  writer.settle()
+  assert.equal(writer.read().running, null)
+  await quiet()
+  assert.deepEqual(asked.map(({ request }) => request.operations), [[{ op: 'move', segmentId: 'a', atFrame: 90 }]])
+  writer.undo()
+  await quiet()
+  assert.deepEqual([names(), cuts(writer.read().draft)], [['Primeira', 'Mover', 'Primeira'], [0]])
+  // Back where it began, nothing was done.
+  carry(writer, 30)
+  carry(writer, 0)
+  writer.settle()
+  await quiet()
+  assert.deepEqual([names().length, writer.clean], [3, true])
+})
+
+test('what is done after a gesture that grows comes after it, and leaving takes it along', async () => {
+  const acts: Record<string, (writer: SequenceWriter) => unknown> = {
+    outro: writer => writer.gesture('Dividir', [split(300)]), desfazer: writer => writer.undo(), painel: writer => writer.save([split(300)]), sair: writer => writer.finish(),
+    seta: writer => carry(writer, 45, 'de novo') && writer.settle(),
+  }
+  const after: Record<string, string[]> = { outro: ['Dividir'], desfazer: ['Primeira'], painel: ['split'], sair: [], seta: ['Mover'] }
+  for (const [name, act] of Object.entries(acts)) {
+    const { writer, names } = desk()
+    carry(writer, 30)
+    act(writer)
+    await quiet()
+    assert.deepEqual([names(), writer.clean], [['Primeira', 'Mover', ...after[name]], true], name)
+  }
+  // With a form waiting it is one change of the list, that waits for «Aplicar» as the others.
+  const { writer, asked, names } = desk()
+  writer.add([split(600)], 'Formulário')
+  await quiet()
+  for (const frame of [30, 60]) carry(writer, frame)
+  await quiet()
+  assert.deepEqual([writer.read().list.map(({ name }) => name), cuts(writer.read().draft), asked.length], [['Formulário', 'Mover'], [60, 600], 1])
+  writer.apply()
+  await quiet()
+  await quiet()
+  assert.deepEqual([names().length, cuts(writer.read().draft)], [2, [60, 600]])
+})
+
+test('a refusal of what came before takes the gesture that was growing, and the next step is another one', async () => {
+  const { writer, refuse, hold, letGo, names } = desk()
+  refuse(operations => operations.some(step => step.op === 'split') ? 'Não cabe.' : undefined)
+  hold()
+  writer.gesture('Dividir', [split(300)])
+  carry(writer, 30)
+  await letGo()
+  assert.deepEqual([writer.read().failure?.lost, writer.read().running, cuts(writer.read().draft)], ['Dividir', null, [0]])
+  carry(writer, 60)
+  writer.settle()
+  await quiet()
+  assert.deepEqual(names(), ['Primeira', 'Mover'])
 })
 
 /** A control that was let go, and what its form was told. */
