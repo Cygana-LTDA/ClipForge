@@ -72,6 +72,15 @@ public sealed partial class JobDefinitionTests : IClassFixture<AnimationLintQueu
         Assert.All(JobTestSupport.All, job => Assert.Equal(job.Lane is null, job.RunAsync is null));
     }
 
+    /// <summary>Who lists the jobs says the project of each. A kind that says nothing would show a job that seems to be of none.</summary>
+    [Fact]
+    public void Every_kind_says_how_to_find_the_project_of_its_jobs_or_that_it_has_none()
+    {
+        Assert.Equal([], JobTestSupport.All.Where(job => job.ProjectsAsync is null).Select(job => job.Kind));
+        Assert.Equal(["download_audio", "download_reference", "narration_test", "narration_test_transcribe"],
+            JobTestSupport.All.Where(job => job.ProjectsAsync == JobProjects.None).Select(job => job.Kind).Order(StringComparer.Ordinal));
+    }
+
     /// <summary>A kind that the queue never heard of, with everything a description can say; and one that nobody described.</summary>
     [Fact]
     public async Task A_new_kind_only_needs_its_description()

@@ -7,7 +7,7 @@ namespace ClipForge.Api.Services.Radar;
 public sealed class RadarReferenceDownload(AppPaths paths, MediaService media, YoutubeDownloadService youtube, DownloadProgressStore downloadProgress,
     ILogger<RadarReferenceDownload> logger)
 {
-    internal JobDefinition Definition => new(JobKinds.DownloadReference, JobLane.Downloads, RunAsync) { KeepsOutcome = true };
+    internal JobDefinition Definition => new(JobKinds.DownloadReference, JobLane.Downloads, RunAsync) { KeepsOutcome = true, ProjectsAsync = JobProjects.None };
 
     private async Task RunAsync(AppDbContext db, Job job, CancellationToken ct)
     {

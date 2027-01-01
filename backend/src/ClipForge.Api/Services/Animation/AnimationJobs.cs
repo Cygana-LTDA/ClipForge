@@ -19,12 +19,14 @@ internal static class AnimationJobs
         // A delivery whose lint is still to run takes the small turn of a lint first, and comes back for the turn of the
         // render, so one browser never keeps the whole machine.
         FirstStep = LintStep(animation, workFollows: true),
+        ProjectsAsync = JobProjects.InFiles(animation.ProjectOfAsync),
     };
 
     internal static JobDefinition Lint(AnimationRendering animation) => new(JobKinds.AnimationLint, Lints, (_, job, ct) => animation.ProcessAsync(job.Id, ct))
     {
         Demand = LintDemand,
         FirstStep = LintStep(animation, workFollows: false),
+        ProjectsAsync = JobProjects.InFiles(animation.ProjectOfAsync),
     };
 
     private static JobFirstStep LintStep(AnimationRendering animation, bool workFollows) => new(JobKinds.AnimationLint, "lint", Lints, LintDemand, workFollows,

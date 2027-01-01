@@ -12,7 +12,10 @@ public static class MotionEndpoints
             .AddSingleton<MotionStore>().AddSingleton<MotionRendering>()
             .AddSingleton(provider => new JobDefinition(JobKinds.MotionRender, JobLane.NarrativeRenders,
                 (_, job, ct) => provider.GetRequiredService<MotionRendering>().ProcessAsync(job.Id, ct))
-                { Demand = new(JobWeight.Slot, "api-ffmpeg-render", "motion") });
+                {
+                    Demand = new(JobWeight.Slot, "api-ffmpeg-render", "motion"),
+                    ProjectsAsync = JobProjects.InFiles((id, ct) => provider.GetRequiredService<MotionRendering>().ProjectOfAsync(id, ct)),
+                });
 
     public static void MapMotion(this WebApplication app)
     {

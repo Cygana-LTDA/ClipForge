@@ -55,6 +55,10 @@ public sealed class MotionRendering(MotionStore store, IDbContextFactory<AppDbCo
         finally { _requests.Release(); }
     }
 
+    internal async Task<JobProject?> ProjectOfAsync(Guid jobId, CancellationToken ct) =>
+        await MotionStore.ReadAsync<MotionRenderRequest>(Request(jobId), ct) is { } request && await store.FindProjectAsync(request.ProjectId, ct) is { } project
+            ? new("carousel", project.Id.ToString(), project.Name) : null;
+
     internal async Task ProcessAsync(Guid jobId, CancellationToken ct)
     {
         var request = await MotionStore.ReadAsync<MotionRenderRequest>(Request(jobId), ct)

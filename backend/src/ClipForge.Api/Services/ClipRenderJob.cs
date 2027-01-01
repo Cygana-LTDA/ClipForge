@@ -12,6 +12,7 @@ public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderVali
         Demand = new(JobWeight.Slot, "api-ffmpeg-render", "clip"),
         CleanupAsync = MarkEndedAsync,
         RecoverAsync = ReleaseStuckAsync,
+        ProjectsAsync = RecordedJobProjects.Find,
     };
 
     /// <summary>A cut that was edited again belongs to its newer job, and keeps the status of that one.</summary>

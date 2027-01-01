@@ -161,6 +161,9 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
         return revisions.OrderBy(revision => revision.Number).ToArray();
     }
 
+    /// <summary>The name alone: the format of the project would be read from its revisions.</summary>
+    internal async Task<string?> ProjectNameAsync(Guid id, CancellationToken ct) => (await ReadAsync<AnimationProject>(ProjectFile(id), ct))?.Name;
+
     public async Task<AnimationProject> RequireProjectAsync(Guid id, CancellationToken ct) =>
         await WithFormatAsync(await ReadAsync<AnimationProject>(ProjectFile(id), ct)
             ?? throw new KeyNotFoundException("Projeto de animação não encontrado."), ct);

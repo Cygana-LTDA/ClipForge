@@ -509,11 +509,17 @@ public sealed record ClipDto(Guid Id, Guid ProjectId, int SequenceNumber, string
         c.SubtitlesEnabled, c.CaptionStyle, CaptionStyles.ParseOptions(c.CaptionStyleOptionsJson), c.Status, c.OutputPath is not null, c.ErrorMessage, c.CreatedAt,
         ClipAppearance.Parse(c.AppearanceJson));
 }
+/// <summary>The project a job works for.</summary>
+/// <param name="Type">Which of the kinds of project (docs/index.html#api-projetos), for programs to read: each has its own routes.</param>
+/// <param name="Id">As those routes take it: a UUID, or the name of the folder of a vertical ad.</param>
+public sealed record JobProject(string Type, string Id, string Name);
 public sealed record JobDto(Guid Id, string Kind, string Status, Guid? ProjectId, Guid? ClipId, Guid? AnalysisRunId, int Progress, string? ErrorMessage, DateTimeOffset CreatedAt, DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt,
     string? Stage = null, long? DownloadedBytes = null, long? TotalBytes = null, double? SpeedBytesPerSecond = null, int? EtaSeconds = null,
     DateTimeOffset? ActivityAt = null, IReadOnlyDictionary<string, PipelineStageTiming>? Timings = null,
-    // Only GET /api/jobs/{id} and the reads of an animation render fill it (JobWaitReasons): the reason lives in the scheduler's files, not in the job row.
-    string? WaitReason = null)
+    // Only GET /api/jobs, GET /api/jobs/{id} and the reads of an animation render fill it (JobWaitReasons): the reason lives in the scheduler's files, not in the job row.
+    string? WaitReason = null,
+    // Only GET /api/jobs and GET /api/jobs/{id} fill it (JobDefinition.ProjectsAsync): most kinds keep the link in tables or files of their own.
+    JobProject? Project = null)
 {
     public static JobDto From(Job j, DownloadProgress? download = null) => new(j.Id, j.Kind, j.Status, j.ProjectId, j.ClipId, j.AnalysisRunId,
         download is null ? j.Progress : (int)Math.Round(download.Percent), j.ErrorMessage, j.CreatedAt, j.StartedAt, j.CompletedAt,

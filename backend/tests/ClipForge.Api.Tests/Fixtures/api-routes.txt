@@ -476,8 +476,18 @@
   usa ApiError.Result
   responde Ok EditorialQualityReport
 
+/api/jobs GET
+  para que serve: Diz o que está rodando e esperando agora, de qualquer tipo, com o andamento, o projeto e o motivo da espera. Só traz o que já terminou se status pedir.
+  consulta status: string[]?
+  consulta kind: string[]?
+  consulta projectId: string?
+  consulta limit: int??
+  usa ApiError.Result
+  monta { accepted: string[]? }
+  responde Ok JobDto[]
+
 /api/jobs/{id:guid} GET
-  para que serve: Lê o estado, o progresso e a falha de qualquer trabalho da fila e, se ele espera, por quê.
+  para que serve: Lê o estado, o progresso, o projeto e a falha de um trabalho da fila e, se ele espera, por quê.
   endereço id: Guid
   usa ApiError.Result
   responde Ok JobDto
@@ -2361,7 +2371,8 @@ HandoffVideoPlanRequest { expectedRevisionId: Guid; confirmed: bool; actor: Prod
 ImportResearchDossierRequest { package: ResearchImportPackage?; actor: ProductionActor?; e mais nada }
 Input { name: string?; grade: JsonElement? }
 InsertSegment { newSegmentId: Guid; editRevisionId: Guid? obrigatório; atFrame: long obrigatório; placement: string; words: WordRange? }
-JobDto { id: Guid; kind: string; status: string; projectId: Guid?; clipId: Guid?; analysisRunId: Guid?; progress: int; errorMessage: string?; createdAt: DateTimeOffset; startedAt: DateTimeOffset?; completedAt: DateTimeOffset?; stage: string?; downloadedBytes: long?; totalBytes: long?; speedBytesPerSecond: double?; etaSeconds: int?; activityAt: DateTimeOffset?; timings: {string: PipelineStageTiming}?; waitReason: string? }
+JobDto { id: Guid; kind: string; status: string; projectId: Guid?; clipId: Guid?; analysisRunId: Guid?; progress: int; errorMessage: string?; createdAt: DateTimeOffset; startedAt: DateTimeOffset?; completedAt: DateTimeOffset?; stage: string?; downloadedBytes: long?; totalBytes: long?; speedBytesPerSecond: double?; etaSeconds: int?; activityAt: DateTimeOffset?; timings: {string: PipelineStageTiming}?; waitReason: string?; project: JobProject? }
+JobProject { type: string; id: string; name: string }
 KeepSourceRequest { requestId: Guid; marginSeconds: decimal?; extraRanges: SourceRange[]? }
 LayoutCaption { segmentId: Guid; cueId: string; text: string?; position: CaptionPosition?; clearPosition: bool }
 LibraryDto { kinds: {string: string}; items: LibraryItemDto[]; notices: string[] }

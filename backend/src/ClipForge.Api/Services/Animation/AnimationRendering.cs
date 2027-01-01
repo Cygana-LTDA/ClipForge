@@ -241,6 +241,10 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         finally { _requests.Release(); }
     }
 
+    internal async Task<JobProject?> ProjectOfAsync(Guid jobId, CancellationToken ct) =>
+        await AnimationStore.ReadAsync<AnimationRenderRequest>(Request(jobId), ct) is { } request && await store.ProjectNameAsync(request.ProjectId, ct) is { } name
+            ? new("animation", request.ProjectId.ToString(), name) : null;
+
     /// <summary>Runs a claimed job. Called by the queue, also after a restart (the job was re-queued as interrupted).</summary>
     internal Task ProcessAsync(Guid jobId, CancellationToken ct) => WithFailureFileAsync(jobId, () => RenderAsync(jobId, ct));
 

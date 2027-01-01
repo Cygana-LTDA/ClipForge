@@ -630,6 +630,7 @@ internal sealed class VerticalAdSandbox : IAsyncDisposable
         services.AddVerticalAds(builder.Configuration);
         services.AddSingleton<IVerticalAdMusicRunner>(Runner);
         if (machine is not null) services.AddSingleton(machine);
+        services.AddSingleton<JobList>();
         services.AddSingleton<JobQueue>();
         services.AddHostedService(provider => provider.GetRequiredService<JobQueue>());
 

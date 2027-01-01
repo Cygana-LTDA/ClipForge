@@ -39,6 +39,12 @@ public sealed record JobDefinition(string Kind, JobLane? Lane, Func<AppDbContext
     /// <summary>The screen of the downloads still reads the progress of the ones that ended. The others leave it when they end.</summary>
     public bool KeepsOutcome { get; init; }
 
+    /// <summary>
+    /// The project of some jobs of the kind, by job. Who keeps the link knows where it is: in the row, in a table or in a file. A job whose project is
+    /// gone is left out. A kind whose jobs are of no project says so with <see cref="JobProjects.None"/>; one that says nothing fails JobDefinitionTests.
+    /// </summary>
+    public FindJobProjects? ProjectsAsync { get; init; }
+
     /// <summary>Why a kind that no longer runs is not resumed. Its jobs, in old databases, are cancelled with this message at the start.</summary>
     public string? Retired { get; init; }
 }
