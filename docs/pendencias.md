@@ -116,9 +116,9 @@ intervalo de 60 a 90 s e ver se o arquivo começa no segundo pedido, arrastar a 
     Nas 74 emendas em que a gravação continua não sobrou silêncio. Nos 19 cortes que saltam para outro ponto do episódio, 15 têm de 3 a 31 ms de silêncio,
     porque o som para no fim pedido e a imagem completa o quadro (em «cheques-queimados», aos 5,9 s e aos 16,1 s). A saída é deixar o som ir até o fim do
     quadro; o risco é entrar o começo da palavra seguinte. Se o silêncio incomodar, mudar?
-286. **Nomes do vídeo e «ouvir de novo» na tela (decisão do usuário).** A transcrição já aceita os nomes do vídeo e refaz só um trecho com um modelo
+286. **Nomes do vídeo e «ouvir de novo» na tela (o usuário disse sim em 01/01/2027; falta fazer).** A transcrição já aceita os nomes do vídeo e refaz só um trecho com um modelo
     maior, mas só pela API (`docs/index.html#transcricao`). Na tela faltam o campo de nomes, o botão para ouvir de novo um trecho, a contagem de palavras
-    antes e depois, e o aviso de que já há uma transcrição em andamento. Fazer?
+    antes e depois, e o aviso de que já há uma transcrição em andamento.
 287. **Transcrição: o que falta.** Fala baixa, que o detector de voz não ouve, continua com a legenda adiantada («Because», no Beast Games). Os nomes
     alongam a transcrição em perto de metade. Falta conferir num vídeo em português, num episódio inteiro e numa live de horas.
 
@@ -416,8 +416,8 @@ relato de quem produziu.
 
 ### Fila e testes
 
-288. **Trabalho pequeno com a memória cheia (decisão do usuário).** Com a memória no limite, a fila segura até um trabalho de 50 MiB, e a prévia de um clipe espera o
-    jogo fechar. Proposta: deixar passar um por vez, de até 256 MiB, se sobrar ao menos 1 GB livre. Muda a regra para a máquina toda. Fazer?
+288. **Trabalho pequeno com a memória cheia (o usuário disse sim em 01/01/2027; falta fazer).** Com a memória no limite, a fila segura até um trabalho de 50 MiB, e a prévia de um clipe espera o
+    jogo fechar. Proposta: deixar passar um por vez, de até 256 MiB, se sobrar ao menos 1 GB livre. Muda a regra para a máquina toda.
 45. **Testes de sequência e de montagem: o que sobrou.** Falta o desfoque em tamanho menor, que muda um pouco o tom do fundo e não
     foi aprovado. Guardar o resultado do FFmpeg e
     conferir o plano do anúncio sem gerar vídeo ficaram de fora.
